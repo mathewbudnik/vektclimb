@@ -14,6 +14,7 @@ import {
   hasLink,
   randomProblemName,
   roleCounts,
+  textProblem,
   type SprayRole,
 } from './sprayProblems';
 
@@ -116,38 +117,61 @@ describe('text hygiene', () => {
   });
 });
 
-describe('text hygiene bypasses', () => {
+describe('text rules', () => {
   const bad = (schema: { safeParse: (v: unknown) => { success: boolean } }, t: unknown) => expect(schema.safeParse(t).success, JSON.stringify(t)).toBe(false);
-  it('refuses invisible, control and separator characters in every text field', () => {
-    for (const ch of ['\u200b', '\u200c', '\u200d', '\u200e', '\u200f', '\u2060', '\u2064', '\ufeff', '\u202e', '\u2028', '\u2029', '\u0007', '\t', '\r']) {
+  const good = (schema: { safeParse: (v: unknown) => { success: boolean } }, t: unknown) => expect(schema.safeParse(t).success, JSON.stringify(t)).toBe(true);
+  it('refuses bidi controls, other control characters and line separators in every text field', () => {
+    for (const ch of ['\u202e', '\u202a', '\u2066', '\u2069', '\u200e', '\u200f', '\u061c', '\u0000', '\u001b', '\u0007', '\t', '\r', '\u2028', '\u2029']) {
       bad(SprayProblemNameSchema, `a${ch}b`);
       bad(SprayProblemDescSchema, `a${ch}b`);
       bad(SprayProblemCreateSchema, body({ footRule: { key: 'custom', text: `a${ch}b` } }));
     }
     bad(SprayProblemNameSchema, 'a\nb');
-    expect(SprayProblemDescSchema.safeParse('a\nb').success).toBe(true);
+    good(SprayProblemDescSchema, 'a\nb');
   });
-  it('wants a letter or number, and caps combining marks', () => {
-    for (const t of ['!!!', '❤️', '...']) {
+  it('keeps text that needs joiners: Persian, emoji sequences, subdivision flags, soft hyphens', () => {
+    for (const t of ['می\u200cروم', '🏳️\u200d🌈', '👨\u200d👩\u200d👧', '🏴\u{e0067}\u{e0062}\u{e0073}\u{e0063}\u{e0074}\u{e007f}', 'cru\u00adx', '🔥', '🔥🔥']) {
+      good(SprayProblemNameSchema, t);
+      good(SprayProblemDescSchema, t);
+      good(SprayProblemCreateSchema, body({ footRule: { key: 'custom', text: t } }));
+    }
+  });
+  it('wants something visible, and caps combining marks', () => {
+    for (const t of ['!!!', '...', '\u200b', '\u200d\u200d']) {
       bad(SprayProblemNameSchema, t);
       bad(SprayProblemDescSchema, t);
     }
-    expect(SprayProblemNameSchema.safeParse('V4!').success).toBe(true);
+    good(SprayProblemNameSchema, 'V4!');
     bad(SprayProblemNameSchema, 'a\u0301\u0302\u0303\u0304');
     bad(SprayProblemDescSchema, 'a\u0301\u0302\u0303\u0304');
-    expect(SprayProblemNameSchema.safeParse('a\u0301\u0302\u0303').success).toBe(true);
+    good(SprayProblemNameSchema, 'a\u0301\u0302\u0303');
   });
   it('counts code points, not UTF-16 units', () => {
-    expect(SprayProblemNameSchema.safeParse('𝐚'.repeat(40)).success).toBe(true);
+    good(SprayProblemNameSchema, '𝐚'.repeat(40));
     bad(SprayProblemNameSchema, '𝐚'.repeat(41));
-    expect(SprayProblemCreateSchema.safeParse(body({ footRule: { key: 'custom', text: '𝐚'.repeat(30) } })).success).toBe(true);
+    good(SprayProblemCreateSchema, body({ footRule: { key: 'custom', text: '𝐚'.repeat(30) } }));
     bad(SprayProblemCreateSchema, body({ footRule: { key: 'custom', text: '𝐚'.repeat(31) } }));
-    expect(SprayProblemDescSchema.safeParse('𝐚'.repeat(500)).success).toBe(true);
+    good(SprayProblemDescSchema, '𝐚'.repeat(500));
     bad(SprayProblemDescSchema, '𝐚'.repeat(501));
   });
-  it('sees a link through width, joiners and combining marks', () => {
-    for (const t of ['ｈｔｔｐｓ：／／x.io', 'w\u034Fww.spam', 'ｗｗｗ．ｓｐａｍ', 'h\u200bttp://a', 'ftp:\u2060//a']) expect(hasLink(t), t).toBe(true);
-    expect(hasLink('V4.no')).toBe(false);
+  it('sees a link through width, joiners and combining marks, but not "Awww."', () => {
+    for (const t of ['ｈｔｔｐｓ：／／x.io', 'w\u034Fww.spam', 'ｗｗｗ．ｘ．ｃｏｍ', 'https:\u200b//evil.com', 'w\u200cww.x', 'see www.x.io', 'ftp:\u2060//a']) expect(hasLink(t), t).toBe(true);
+    for (const t of ['Awww. so close', 'V4.no', 'awww.', 'a:b']) expect(hasLink(t), t).toBe(false);
+  });
+  it('textProblem names the rule that failed, and agrees with the schemas', () => {
+    expect(textProblem('name', 'Crimp line')).toBeNull();
+    expect(textProblem('name', '   ')).toBe('empty');
+    expect(textProblem('name', 'x'.repeat(41))).toBe('too_long');
+    expect(textProblem('name', 'a\u202eb')).toBe('bidi');
+    expect(textProblem('name', 'a\u0000b')).toBe('control');
+    expect(textProblem('name', 'a\nb')).toBe('control');
+    expect(textProblem('description', 'a\nb')).toBeNull();
+    expect(textProblem('description', '!!!')).toBe('unreadable');
+    expect(textProblem('name', 'a\u0301\u0302\u0303\u0304')).toBe('marks');
+    expect(textProblem('footRule', 'x'.repeat(31))).toBe('too_long');
+    expect(textProblem('name', 'see https://x.io')).toBe('link');
+    expect(textProblem('description', '')).toBeNull();
+    for (const t of ['ok', '', '!!!', 'a\u202eb', '🔥']) expect(textProblem('description', t) === null, t).toBe(SprayProblemDescSchema.safeParse(t).success && !hasLink(t));
   });
 });
 
@@ -165,6 +189,14 @@ describe('patch body', () => {
     expect(SprayProblemPatchSchema.safeParse({ baseVersion: 0, name: 'A', x: 1 }).success).toBe(false);
     expect(SprayProblemPatchSchema.safeParse({ baseVersion: 0, status: 'hidden' }).success).toBe(false);
     expect(SprayProblemPatchSchema.safeParse({ baseVersion: -1, name: 'A' }).success).toBe(false);
+  });
+});
+
+describe('photo id', () => {
+  it('is optional on create and patch, and not a change by itself', () => {
+    expect(shape({ photoId: 'p1' })).toBe(true);
+    expect(SprayProblemPatchSchema.safeParse({ baseVersion: 0, photoId: 'p1' }).success).toBe(false);
+    expect(SprayProblemPatchSchema.safeParse({ baseVersion: 0, photoId: 'p1', name: 'A' }).success).toBe(true);
   });
 });
 

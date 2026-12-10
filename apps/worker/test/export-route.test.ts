@@ -298,4 +298,19 @@ describe('export route', () => {
     expect(text).not.toContain('k4');
     expect(text).not.toContain('0.1,0.1'); // no outlines: they are the gym's data
   });
+
+  it('exports 200 spray problems with their own holds only (S3)', async () => {
+    const me = await player('Mat');
+    f.db.exec(`insert into spray_walls (id, gym_id, name, angle_deg, status, current_photo_id, created_at, updated_at, published_at) values ('sw1', 'sst', 'Spray A', 40, 'published', 'sp1', 1, 1, 1)`);
+    f.db.exec(`insert into spray_wall_photos (id, wall_id, gym_id, version, blob_key, content_type, bytes, width, height, created_at, published_at) values ('sp1', 'sw1', 'sst', 1, 'k', 'image/jpeg', 1, 2048, 1536, 1, 1)`);
+    for (let i = 0; i < 200; i++) {
+      f.db.exec(`insert into spray_problems (id, wall_id, gym_id, photo_id, setter_id, name, foot_rule, status, created_at, updated_at) values ('p${i}', 'sw1', 'sst', 'sp1', '${me.id}', 'P${i}', 'marked', 'published', ${i}, ${i})`);
+      f.db.exec(`insert into spray_problem_holds (problem_id, hold_id, role) values ('p${i}', 'a${i}', 'start'), ('p${i}', 'b${i}', 'finish')`);
+    }
+    const t0 = performance.now();
+    const body = JSON.parse(await (await call(me.cookie)).text()) as { sprayProblems: { id: string; holds: { holdId: string }[] }[] };
+    expect(performance.now() - t0).toBeLessThan(3000);
+    expect(body.sprayProblems).toHaveLength(200);
+    for (const [i, p] of body.sprayProblems.entries()) expect(p.holds.map((h) => h.holdId)).toEqual([`a${i}`, `b${i}`]);
+  });
 });

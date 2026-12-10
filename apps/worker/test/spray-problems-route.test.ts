@@ -835,6 +835,70 @@ describe('fix wave 1', () => {
   });
 });
 
+describe('fix wave 2', () => {
+  let x: World;
+  let pr: string;
+  beforeEach(async () => {
+    x = await world();
+    pr = (await create(x.P, x)).id;
+  });
+  const holdRows = (id: string) => count('spray_problem_holds', `where problem_id = '${id}'`);
+
+  it('a retry with the same body answers the stored problem; a changed body is 409 id_taken', async () => {
+    const b = body(x, { name: 'Same' });
+    expect((await post(x.P, x.w, b)).status).toBe(201);
+    expect((await post(x.P, x.w, b)).status).toBe(200);
+    for (const over of [{ name: 'Other' }, { grade: 4 }, { description: 'More' }, { tags: [SETTER_TAGS[3]] }, { footRule: { key: 'any' } }, { status: 'draft' }, { holds: roles(x).slice(0, 8).concat([{ h: x.H[9]!, r: 'finish' }]) }]) {
+      const r = await post(x.P, x.w, { ...b, ...over });
+      expect(r.status, JSON.stringify(over)).toBe(409);
+      expect((await r.json()).error).toBe('id_taken');
+    }
+    expect(count('spray_problems', `where name = 'Same'`)).toBe(1);
+  });
+  it('a draft patched to draft is a no-op: 200, same version, nothing written', async () => {
+    const dr = (await create(x.P, x, { status: 'draft' })).id;
+    const saves = count('spray_problem_saves');
+    const r = await patch(x.P, dr, { baseVersion: 0, status: 'draft' });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toMatchObject({ id: dr, version: 0, status: 'draft' });
+    expect(count('spray_problem_saves')).toBe(saves);
+    expect(rowsOf('select version v from spray_problems where id = ?', dr)[0]).toEqual({ v: 0 });
+  });
+  it('a text-only edit leaves hold rows alone, also for a removed hold that comes back; a holds edit replaces', async () => {
+    expect(holdRows(pr)).toBe(9);
+    f.db.prepare('update spray_holds set removed_at = 1 where id = ?').run(x.H[3]!);
+    const r = await patch(x.P, pr, { baseVersion: 0, name: 'Renamed' });
+    expect(r.status).toBe(200);
+    expect(holdRows(pr)).toBe(9);
+    const gone = (await r.json()).holds.find((h: { id: string }) => h.id === x.H[3]);
+    expect(gone.removed).toBe(true);
+    f.db.prepare('update spray_holds set removed_at = null where id = ?').run(x.H[3]!);
+    expect((await read(x.Q, pr)).holds.find((h) => h.id === x.H[3])!.removed).toBe(false);
+    const swap = roles(x).filter((h) => h.h !== x.H[3]);
+    expect((await patch(x.P, pr, { baseVersion: 1, holds: swap })).status).toBe(200);
+    expect(holdRows(pr)).toBe(8);
+  });
+  it('a photoId that is not the wall’s current photo is 409 not_current on create and edit, before hold checks', async () => {
+    const stale = await post(x.P, x.w, body(x, { photoId: x.p1 }));
+    expect(stale.status).toBe(409);
+    expect((await stale.json()).error).toBe('not_current');
+    // Holds of the old photo's set too: not_current, not hold_gone.
+    const old = await post(x.P, x.w, body(x, { photoId: x.p1, holds: [{ h: x.G[0], r: 'start' }, { h: x.G[1], r: 'finish' }] }));
+    expect((await old.json()).error).toBe('not_current');
+    nothingWrittenExcept(pr);
+    expect((await post(x.P, x.w, body(x, { photoId: x.p2 }))).status).toBe(201);
+    const e = await patch(x.P, pr, { baseVersion: 0, photoId: x.p1, name: 'N' });
+    expect(e.status).toBe(409);
+    expect((await e.json()).error).toBe('not_current');
+    expect((await patch(x.P, pr, { baseVersion: 0, photoId: x.p2, name: 'N' })).status).toBe(200);
+  });
+});
+
+function nothingWrittenExcept(id: string) {
+  expect(count('spray_problems')).toBe(1);
+  expect(count('spray_problems', `where id = '${id}'`)).toBe(1);
+}
+
 describe('statements per request', () => {
   it('stays within the budget for create, a 60-hold edit, a read with 60 holds and the list', async () => {
     const x = await world();

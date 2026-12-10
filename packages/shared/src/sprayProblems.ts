@@ -23,29 +23,45 @@ export const SPRAY_FOOT_RULES = { marked: 'Marked feet only', any: 'Any feet', f
 export type FootRuleKey = keyof typeof SPRAY_FOOT_RULES | 'custom';
 
 /**
- * A link to anywhere: a scheme separator or `www.`. Not a domain matcher, so grade-like text such as "V4.no" passes. Looked at after
- * NFKC (fullwidth `ｈｔｔｐｓ：／／` folds to ASCII) and with invisible and combining characters removed (`w͏ww.`).
+ * A link to anywhere: a scheme separator, or `www.` at the start of the text or after a non-letter (so "Awww. so close" is fine).
+ * Not a domain matcher, so grade-like text such as "V4.no" passes. Looked at after NFKC (fullwidth `ｈｔｔｐｓ：／／` folds to
+ * ASCII) and with invisible and combining characters removed (`w͏ww.`).
  */
-export const hasLink = (s: string): boolean => /:\/\/|www\./i.test(s.normalize('NFKC').replace(/[\p{Cf}\p{M}]/gu, ''));
+export const hasLink = (s: string): boolean => /:\/\/|(^|[^\p{L}\p{N}])www\./iu.test(s.normalize('NFKC').replace(/[\p{Cf}\p{M}]/gu, ''));
+
+export type TextField = 'name' | 'description' | 'footRule';
+/** Which rule a free text breaks: for the phone to say what to fix. */
+export type TextRule = 'empty' | 'too_long' | 'bidi' | 'control' | 'marks' | 'unreadable' | 'link';
+const TEXT_MAX: Record<TextField, number> = { name: SPRAY_PROBLEM_NAME_MAX, description: SPRAY_PROBLEM_DESC_MAX, footRule: SPRAY_FOOT_RULE_TEXT_MAX };
 
 /** Length in code points, so one astral character counts once. */
 const cpLen = (s: string) => [...s].length;
-/** At least one letter or number, and no run of more than 3 combining marks. */
-const readable = (s: string) => /[\p{L}\p{N}]/u.test(s) && !/\p{M}{4,}/u.test(s);
-/** One line: no control, format (zero-width, bidi) or line and paragraph separator characters. */
-const oneLine = (s: string) => !/[\p{Cc}\p{Cf}\u2028\u2029]/u.test(s);
-/** As one line, but newlines stay. */
-const multiLine = (s: string) => !/[\p{Cf}\u2028\u2029]/u.test(s) && !/[^\P{Cc}\n]/u.test(s);
-const lineText = (max: number) => z.string().trim().min(1).refine((s) => cpLen(s) <= max).refine(oneLine).refine(readable);
-export const SprayProblemNameSchema = lineText(SPRAY_PROBLEM_NAME_MAX);
-const FootTextSchema = lineText(SPRAY_FOOT_RULE_TEXT_MAX);
-/** Empty becomes null; otherwise at most 500 code points, newlines allowed, a letter or number, no bidi or invisible characters. */
-export const SprayProblemDescSchema = z
-  .string()
-  .trim()
-  .refine((b) => cpLen(b) <= SPRAY_PROBLEM_DESC_MAX)
-  .refine((b) => b === '' || (multiLine(b) && readable(b)))
-  .transform((b) => (b === '' ? null : b));
+// Only the controls that reorder or hide text are refused. Joiners (U+200C and U+200D: Persian, Indic, emoji sequences), the tag
+// block (subdivision flags) and the soft hyphen stay allowed; text that is nothing but invisible characters fails `unreadable`.
+const BIDI = /[\u202A-\u202E\u2066-\u2069\u200E\u200F\u061C]/u;
+const LINE_CONTROL = /[\p{Cc}\u2028\u2029]/u;
+const MULTILINE_CONTROL = /[^\P{Cc}\n]|[\u2028\u2029]/u;
+
+/** The first rule broken by `value` (trimmed first), or null. A description may be empty (stored as null) and may hold newlines. */
+export function textProblem(field: TextField, value: string): TextRule | null {
+  const s = value.trim();
+  if (s === '') return field === 'description' ? null : 'empty';
+  if (cpLen(s) > TEXT_MAX[field]) return 'too_long';
+  if (BIDI.test(s)) return 'bidi';
+  if ((field === 'description' ? MULTILINE_CONTROL : LINE_CONTROL).test(s)) return 'control';
+  if (/\p{M}{4,}/u.test(s)) return 'marks';
+  if (!/[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(s)) return 'unreadable';
+  return hasLink(s) ? 'link' : null;
+}
+/** Everything but the link rule, which the worker answers with its own reason. */
+const shapeOk = (field: TextField) => (s: string) => {
+  const r = textProblem(field, s);
+  return r === null || r === 'link';
+};
+export const SprayProblemNameSchema = z.string().trim().refine(shapeOk('name'));
+const FootTextSchema = z.string().trim().refine(shapeOk('footRule'));
+/** Empty becomes null. */
+export const SprayProblemDescSchema = z.string().trim().refine(shapeOk('description')).transform((b) => (b === '' ? null : b));
 
 const RoleSchema = z.enum(SPRAY_PROBLEM_ROLES);
 export const SprayProblemHoldSchema = z.strictObject({ h: z.uuid(), r: RoleSchema });
@@ -60,8 +76,11 @@ const TagsSchema = z
   .max(SPRAY_PROBLEM_TAGS_MAX)
   .refine((t) => new Set(t).size === t.length);
 
+const PhotoIdSchema = z.string().min(1).max(64);
 export const SprayProblemCreateSchema = z.strictObject({
   id: z.uuid(),
+  /** The photo the phone drew on; when it isn't the wall's current one the answer is 409 `not_current`. */
+  photoId: PhotoIdSchema.optional(),
   name: SprayProblemNameSchema,
   grade: GradeSchema,
   footRule: FootRuleSchema,
@@ -77,6 +96,7 @@ export const SprayProblemCreateSchema = z.strictObject({
 export const SprayProblemPatchSchema = z
   .strictObject({
     baseVersion: z.number().int().min(0),
+    photoId: PhotoIdSchema.optional(),
     name: SprayProblemNameSchema.optional(),
     grade: GradeSchema.optional(),
     footRule: FootRuleSchema.optional(),
@@ -85,7 +105,7 @@ export const SprayProblemPatchSchema = z
     status: z.enum(['draft', 'published']).optional(),
     holds: HoldsSchema.optional(),
   })
-  .refine((p) => Object.entries(p).some(([k, v]) => k !== 'baseVersion' && v !== undefined));
+  .refine((p) => Object.entries(p).some(([k, v]) => k !== 'baseVersion' && k !== 'photoId' && v !== undefined));
 export type SprayProblemCreate = z.infer<typeof SprayProblemCreateSchema>;
 export type SprayProblemPatch = z.infer<typeof SprayProblemPatchSchema>;
 

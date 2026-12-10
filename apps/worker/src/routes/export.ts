@@ -78,6 +78,13 @@ exportRoutes.get('/', async (c) => {
        WHERE k.setter_id = ? ORDER BY ph.problem_id, CASE ph.role WHEN 'start' THEN 0 WHEN 'hand' THEN 1 WHEN 'foot' THEN 2 ELSE 3 END, ph.hold_id`),
   ]);
 
+  // Hold rows grouped once by problem (they arrive in draw order), not filtered per problem.
+  const holdsByProblem = new Map<string, { holdId: string; role: string }[]>();
+  for (const h of sprayProblemHolds.results as { problemId: string; holdId: string; role: string }[]) {
+    const list = holdsByProblem.get(h.problemId) ?? [];
+    list.push({ holdId: h.holdId, role: h.role });
+    holdsByProblem.set(h.problemId, list);
+  }
   const day = new Date(now).toISOString().slice(0, 10);
   c.header('Content-Type', 'application/json; charset=utf-8');
   c.header('Content-Disposition', `attachment; filename="vekt-export-${day}.json"`);
@@ -128,9 +135,7 @@ exportRoutes.get('/', async (c) => {
             footRule: { key: footRule, text: footRuleText },
             tags: JSON.parse(tags) as string[],
             hidden: hiddenAt !== null,
-            holds: (sprayProblemHolds.results as { problemId: string; holdId: string; role: string }[])
-              .filter((h) => h.problemId === k.id)
-              .map(({ holdId, role }) => ({ holdId, role })),
+            holds: holdsByProblem.get(k.id) ?? [],
           }),
         ),
         lists: (lists.results as { id: string; name: string; isPublic: number; createdAt: number; updatedAt: number }[]).map(({ isPublic, ...l }) => ({

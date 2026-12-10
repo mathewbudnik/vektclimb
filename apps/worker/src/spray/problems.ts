@@ -303,6 +303,8 @@ sprayProblemRoutes.post('/walls/:id/problems', async (c) => {
   if (roleBad) return invalid(roleBad);
   const dirty = dirtyIn(texts);
   if (dirty) return fail('text_not_allowed', 400, { field: dirty });
+  // The phone drew on a photo that has since been replaced: say so before anything about its holds.
+  if (body.photoId !== undefined && body.photoId !== wall.current_photo_id) return fail('not_current', 409);
 
   const token = crypto.randomUUID();
   const now = Date.now();
@@ -325,8 +327,16 @@ sprayProblemRoutes.post('/walls/:id/problems', async (c) => {
     if (why.taken) {
       if (why.owner === player.id && why.on_wall === wall.id) {
         const stored = await problemFor(c, body.id, player.id);
-        // Deleted (or otherwise gone from view): the id is spent.
-        return stored instanceof Response ? fail('id_taken', 409) : c.json(toProblem(stored, await holdsOf(db, body.id), player.id, await setterOf(db, viewer, stored), stored.staff, now));
+        // Deleted (or otherwise gone from view): the id is spent. A retry answers only when it is the same problem: a changed body
+        // for a spent id must not be dropped quietly behind a 200.
+        if (stored instanceof Response) return fail('id_taken', 409);
+        const storedHolds = await holdsOf(db, body.id);
+        const same =
+          stored.name === body.name && stored.grade === body.grade && stored.foot_rule === body.footRule.key && stored.foot_rule_text === footText &&
+          stored.description === description && stored.tags === JSON.stringify(body.tags) && stored.status === body.status &&
+          storedHolds.length === body.holds.length && body.holds.every((h) => storedHolds.some((r) => r.hold_id === h.h && r.role === h.r));
+        if (!same) return fail('id_taken', 409);
+        return c.json(toProblem(stored, storedHolds, player.id, await setterOf(db, viewer, stored), stored.staff, now));
       }
       return fail('id_taken', 409);
     }
@@ -447,8 +457,12 @@ sprayProblemRoutes.patch('/problems/:id', async (c) => {
   if (!parsed.success) return invalid('shape');
   const b = parsed.data;
   if (b.status === 'draft' && before.status === 'published') return invalid('status');
-  // A draft stays a draft: asking for it again changes nothing.
+  if (b.photoId !== undefined && b.photoId !== before.current_photo_id) return fail('not_current', 409);
+  // A draft stays a draft: asking for it again changes nothing, and with nothing else to change there is nothing to write.
   const status = b.status === 'published' ? 'published' : null;
+  if (b.status === 'draft' && [b.name, b.grade, b.footRule, b.description, b.tags, b.holds].every((v) => v === undefined)) {
+    return c.json(await respondOwn(c, before, { id: player.id, name: player.displayName }, Date.now()));
+  }
   if (b.holds) {
     const roleBad = checkRoles(b.holds);
     if (roleBad) return invalid(roleBad);
