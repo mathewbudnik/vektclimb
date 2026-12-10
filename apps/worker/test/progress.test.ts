@@ -41,6 +41,17 @@ describe('progressOf', () => {
       expect(p.pyramid.d90.hardest).toBe(6);
       expect(p.pyramid.all.sends).toBe(2);
     });
+    it('adds imported climbs to the pyramid windows only, never to bests or runs', () => {
+      const imported = [{ at: NOW - 40 * DAY, grade: 8, flash: false }, { at: NOW - DAY, grade: 4, flash: true }];
+      const rows = [row(NOW - HOUR, 3)];
+      const p = progressOf(rows, NOW, TZ, imported);
+      expect(p.pyramid.all).toMatchObject({ sends: 3, flashes: 1, hardest: 8 });
+      expect(p.pyramid.d30).toMatchObject({ sends: 2, hardest: 4 });
+      expect(p.pyramid.d90.sends).toBe(3);
+      const without = progressOf(rows, NOW, TZ);
+      expect(p.bests.hardestSend?.value).toBe(3);
+      expect({ ...p, pyramid: null }).toEqual({ ...without, pyramid: null });
+    });
     it('counts a climb once even if two non-repeat rows exist', () => {
       const p = progressOf([row(NOW - 2 * HOUR, 2, { climbId: 'same' }), row(NOW - HOUR, 2, { climbId: 'same' })], NOW, TZ);
       expect(p.pyramid.all.sends).toBe(1);

@@ -252,4 +252,20 @@ describe('export route', () => {
     expect(text).not.toContain('theirs');
     expect(text).not.toContain(other.id);
   });
+
+  it('has your imported climbs and imports, without user id, row key or import id', async () => {
+    const me = await player('Mat');
+    const other = await player('Zed');
+    f.db.exec(`insert into logbook_imports (id, user_id, created_at, rows_added) values ('li1', '${me.id}', ${NOW - HOUR}, 1), ('li2', '${other.id}', ${NOW}, 1)`);
+    f.db.exec(`insert into imported_sends (id, import_id, user_id, day, at, grade_label, grade_numeric, flash, stars, note, row_key, created_at) values
+      ('is1', 'li1', '${me.id}', '2024-03-15', 1, 'V4', 4, 1, 4, 'Crimpy arete', 'key-mine', ${NOW - HOUR}),
+      ('is2', 'li2', '${other.id}', '2024-03-16', 1, 'V9', 9, 0, null, 'theirs', 'key-theirs', ${NOW})`);
+    const text = await (await call(me.cookie)).text();
+    const body = JSON.parse(text) as { imported_sends: Record<string, unknown>[]; logbook_imports: Record<string, unknown>[] };
+    expect(body.imported_sends).toEqual([
+      { id: 'is1', day: '2024-03-15', at: 1, gradeLabel: 'V4', gradeNumeric: 4, flash: 1, stars: 4, note: 'Crimpy arete', createdAt: NOW - HOUR },
+    ]);
+    expect(body.logbook_imports).toEqual([{ id: 'li1', createdAt: NOW - HOUR, rowsAdded: 1, rowsSkipped: 0, removedAt: null }]);
+    for (const leak of ['key-mine', 'key-theirs', 'theirs', 'li2']) expect(text).not.toContain(leak);
+  });
 });

@@ -34,5 +34,13 @@ progressRoutes.get('/', async (c) => {
     if (!isGymSlug(r.slug)) continue;
     rows.push({ id: r.id, at: r.at, climbId: r.climb_id, flash: r.flash === 1, repeat: r.repeat === 1, grade: r.grade, slug: r.slug, tz: r.tz });
   }
-  return c.json(progressOf(rows, now, home?.timezone ?? FALLBACK_TZ) satisfies Progress);
+  // K24: climbs imported from a CSV feed the pyramid and nothing else.
+  const { results: imported } = await db
+    .prepare('SELECT at, grade_numeric AS grade, flash FROM imported_sends WHERE user_id = ? AND at <= ?')
+    .bind(player.id, now)
+    .all<{ at: number; grade: number; flash: number }>();
+  return c.json(
+    progressOf(rows, now, home?.timezone ?? FALLBACK_TZ, imported.map((r) => ({ at: r.at, grade: r.grade, flash: r.flash === 1 })),
+    ) satisfies Progress,
+  );
 });

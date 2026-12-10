@@ -11,6 +11,7 @@ import { sessionPrivacyListRoutes, sessionPrivacyRoutes } from './routes/session
 import { crewRoutes } from './routes/crew';
 import { faRoutes } from './routes/fa';
 import { gymRoutes } from './routes/gym';
+import { importRoutes } from './routes/imports';
 import { inboxRoutes } from './routes/inbox';
 import { exportRoutes, pruneExportRequests } from './routes/export';
 import { sessionsRoutes } from './routes/sessions';
@@ -111,6 +112,7 @@ app.get('/api/health', (c) => c.json({ ok: true, version: pkg.version }));
 app.route('/api/gyms', gymRoutes);
 app.route('/api/gyms', leagueRoutes);
 app.route('/api/gyms', gymPageRoutes);
+app.route('/api/me/imports', importRoutes);
 app.route('/api/me/inbox', inboxRoutes);
 app.route('/api/me/export', exportRoutes);
 app.route('/api/me/lists', myListRoutes);

@@ -237,4 +237,29 @@ describe('sessions route', () => {
     expect(s.map((x) => [x.day, x.gym, x.sends])).toEqual([['2026-11-26', 'sst', 1], ['2026-11-26', 'memorial', 1]]);
     expect(weeks[7]?.sends).toBe(2);
   });
+
+  it('imported days: grouped, newest first, capped at 100 days with the rest counted, and not mixed into sessions', async () => {
+    const me = await player('Mat');
+    send(me.id, NOW - 2 * HOUR);
+    f.db.exec(`insert into logbook_imports (id, user_id, created_at, rows_added) values ('li1', '${me.id}', ${NOW}, 1)`);
+    const insert = (id: string, day: string, label: string, n: number, flash: number) =>
+      f.db.exec(`insert into imported_sends (id, import_id, user_id, day, at, grade_label, grade_numeric, flash, stars, note, row_key, created_at)
+        values ('${id}', 'li1', '${me.id}', '${day}', 1, '${label}', ${n}, ${flash}, null, null, 'k-${id}', 1)`);
+    insert('i1', '2024-03-15', 'V4', 4, 1);
+    insert('i2', '2024-03-15', 'V6', 6, 0);
+    insert('i3', '2024-03-22', 'VB', 0, 0);
+    const out = await sessions(me.cookie);
+    expect(out.sessions).toHaveLength(1);
+    expect(out.imported?.map((d) => [d.day, d.sends, d.flashes, d.hardest])).toEqual([['2024-03-22', 1, 0, 'VB'], ['2024-03-15', 2, 1, 'V6']]);
+    expect(out.importedMoreDays).toBe(0);
+
+    for (let d = 0; d < 101; d++) {
+      const day = new Date(Date.UTC(2020, 0, 1 + d)).toISOString().slice(0, 10);
+      insert(`j${d}`, day, 'V1', 1, 0);
+    }
+    const big = await sessions(me.cookie);
+    expect(big.imported).toHaveLength(100);
+    expect(big.importedMoreDays).toBe(3);
+    expect(big.imported?.[0]?.day).toBe('2024-03-22');
+  });
 });

@@ -316,6 +316,48 @@ export const ascentVoids = sqliteTable(
   (t) => [index('ascent_voids_user_idx').on(t.userId, t.voidedAt)],
 );
 
+/** 0072 (K24): one row per committed CSV import. Its rows also count against the hourly import limit. */
+export const logbookImports = sqliteTable(
+  'logbook_imports',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull(),
+    createdAt: integer('created_at').notNull(),
+    rowsAdded: integer('rows_added').notNull().default(0),
+    rowsSkipped: integer('rows_skipped').notNull().default(0),
+    removedAt: integer('removed_at'),
+  },
+  (t) => [index('logbook_imports_user_idx').on(t.userId, t.createdAt)],
+);
+
+/** 0072 (K24): a climb logged before VEKT. Never an ascent: only the pyramid and the sessions list read it. */
+export const importedSends = sqliteTable(
+  'imported_sends',
+  {
+    id: text('id').primaryKey(),
+    importId: text('import_id').notNull(),
+    userId: text('user_id').notNull(),
+    day: text('day').notNull(),
+    at: integer('at').notNull(),
+    gradeLabel: text('grade_label').notNull(),
+    gradeNumeric: integer('grade_numeric').notNull(),
+    flash: integer('flash').notNull(),
+    stars: integer('stars'),
+    note: text('note'),
+    rowKey: text('row_key').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('imported_sends_key').on(t.userId, t.rowKey),
+    index('imported_sends_user_at').on(t.userId, t.at),
+    index('imported_sends_import').on(t.importId),
+    check('imported_sends_grade_ck', sql`grade_numeric BETWEEN 0 AND 17`),
+    check('imported_sends_flash_ck', sql`flash IN (0, 1)`),
+    check('imported_sends_stars_ck', sql`stars BETWEEN 1 AND 5`),
+    check('imported_sends_note_ck', sql`note IS NULL OR length(note) <= 500`),
+  ],
+);
+
 export const bankEvents = sqliteTable(
   'bank_events',
   {

@@ -80,6 +80,8 @@ function seedEverything(id: string) {
   f.db.exec(`insert into reports (id, reporter_id, target_type, target_id, reason, created_at) values ('rpk-${id}', 'mate', 'climb_comment', 'kc-${id}', 'spam', ${t})`);
   f.db.exec(`insert into moderation_holds (target_type, target_id, held_at) values ('climb_comment', 'kc-${id}', ${t})`);
   f.db.exec(`insert into gym_follows (user_id, gym_slug, created_at) values ('${id}', 'sst', ${t})`);
+  f.db.exec(`insert into logbook_imports (id, user_id, created_at, rows_added) values ('li-${id}', '${id}', ${t}, 1)`);
+  f.db.exec(`insert into imported_sends (id, import_id, user_id, day, at, grade_label, grade_numeric, flash, row_key, created_at) values ('is-${id}', 'li-${id}', '${id}', '2024-03-15', ${t}, 'V4', 4, 0, 'k-${id}', ${t})`);
   f.db.exec(`insert into gym_posts (id, gym_id, author_id, staff_id, body, created_at) values
     ('gpost-${id}', 'sst', '${id}', null, 'theirs', ${t}), ('gpost-mate-${id}', 'sst', 'mate', null, 'mates', ${t})`);
   f.db.exec(`insert into reports (id, reporter_id, target_type, target_id, reason, created_at) values ('rpg-${id}', 'mate', 'gym_post', 'gpost-${id}', 'spam', ${t})`);
@@ -121,6 +123,8 @@ const ROWS_OF: Record<string, string> = {
   reports_on_climb_comments: "select count(*) n from reports where target_type = 'climb_comment' and target_id = 'kc-' || ?",
   holds_on_climb_comments: "select count(*) n from moderation_holds where target_type = 'climb_comment' and target_id = 'kc-' || ?",
   gym_follows: 'select count(*) n from gym_follows where user_id = ?',
+  imported_sends: 'select count(*) n from imported_sends where user_id = ?',
+  logbook_imports: 'select count(*) n from logbook_imports where user_id = ?',
   gym_posts: 'select count(*) n from gym_posts where author_id = ?',
   reports_on_gym_posts: "select count(*) n from reports where target_type = 'gym_post' and target_id = 'gpost-' || ?",
   holds_on_gym_posts: "select count(*) n from moderation_holds where target_type = 'gym_post' and target_id = 'gpost-' || ?",

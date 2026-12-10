@@ -1,6 +1,6 @@
 // GET /api/me/sessions: the player's ascents at every gym, grouped by (gym, gym-local calendar day) (a "session"),
 // newest first, over the last 12 weeks, plus sends per local week for the last 8 weeks. Derived at read time; nothing stored.
-import { DEFAULT_GYM, isGymSlug, type PlayerSession, type Sessions } from '@vekt/shared';
+import { DEFAULT_GYM, isGymSlug, type ImportedDay, type PlayerSession, type Sessions } from '@vekt/shared';
 import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
 import type { Env } from '../index';
@@ -11,6 +11,7 @@ import { NOT_VOID, REPEAT_LIVE } from '../voids';
 const DAY_MS = 86_400_000;
 const WINDOW_DAYS = 84;
 const WEEKS = 8;
+const IMPORTED_DAYS_MAX = 100;
 
 type Row = {
   id: string; userId: string; at: number; flash: 0 | 1; repeat: 0 | 1; tries_before: number | null; counts: 0 | 1; hold_until: number | null; reason: string | null;
@@ -86,5 +87,23 @@ sessionsRoutes.get('/', async (c) => {
     const v = visitByDay.get(`${s.gym}|${s.day}`);
     if (v) Object.assign(s, { seenFrom: v.first, seenTo: v.last });
   }
-  return c.json({ sessions, weeks: weekStarts.map((weekStart) => ({ weekStart, sends: perWeek.get(weekStart) ?? 0 })) } satisfies Sessions);
+
+  // K24: climbs imported from a CSV, one entry per day, newest first. Left out entirely when there are none.
+  const { results: importedRows } = await db
+    .prepare('SELECT id, day, grade_label, grade_numeric, flash, stars, note FROM imported_sends WHERE user_id = ? ORDER BY day DESC, id')
+    .bind(player.id)
+    .all<{ id: string; day: string; grade_label: string; grade_numeric: number; flash: number; stars: number | null; note: string | null }>();
+  const importedByDay = new Map<string, ImportedDay & { top: number }>();
+  for (const r of importedRows) {
+    let d = importedByDay.get(r.day);
+    if (!d) importedByDay.set(r.day, (d = { day: r.day, sends: 0, flashes: 0, hardest: null, climbs: [], top: -1 }));
+    d.sends += 1;
+    d.flashes += r.flash;
+    if (r.grade_numeric > d.top) Object.assign(d, { top: r.grade_numeric, hardest: r.grade_label });
+    d.climbs.push({ id: r.id, grade: r.grade_label, flash: r.flash === 1, stars: r.stars, note: r.note });
+  }
+  const importedDays = [...importedByDay.values()].map(({ top: _t, ...d }) => d);
+  const imported = importedDays.length === 0 ? {} : { imported: importedDays.slice(0, IMPORTED_DAYS_MAX), importedMoreDays: Math.max(0, importedDays.length - IMPORTED_DAYS_MAX) };
+
+  return c.json({ sessions, weeks: weekStarts.map((weekStart) => ({ weekStart, sends: perWeek.get(weekStart) ?? 0 })), ...imported } satisfies Sessions);
 });

@@ -21,7 +21,9 @@ export const mondayOf = (day: string) => {
 
 type Send = ProgressRow & { grade: number };
 
-const pyramidOf = (sends: Send[], since: number): Pyramid => {
+type Imported = { at: number; grade: number; flash: boolean };
+
+const pyramidOf = (sends: Imported[], since: number): Pyramid => {
   const inRange = sends.filter((s) => s.at > since);
   if (inRange.length === 0) return { sends: 0, flashes: 0, hardest: null, rows: [] };
   const hardest = Math.max(...inRange.map((s) => s.grade));
@@ -86,7 +88,8 @@ const runsOf = (mondays: string[]): Run[] => {
   return runs;
 };
 
-export function progressOf(rows: ProgressRow[], now: number, homeTz: string): Progress {
+/** `imported` (K24, climbs logged before VEKT) feeds the pyramid only: no best, run or session count reads it. */
+export function progressOf(rows: ProgressRow[], now: number, homeTz: string, imported: Imported[] = []): Progress {
   const sorted = [...rows].sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
   const seen = new Set<string>();
@@ -96,6 +99,8 @@ export function progressOf(rows: ProgressRow[], now: number, homeTz: string): Pr
     seen.add(r.climbId);
     sends.push({ ...r, grade: r.grade });
   }
+
+  const shown: Imported[] = [...sends, ...imported];
 
   const byWeek = new Map<string, ProgressRow[]>();
   for (const r of sorted) {
@@ -124,7 +129,11 @@ export function progressOf(rows: ProgressRow[], now: number, homeTz: string): Pr
   const ending = runs.find((r) => r.weeks[r.weeks.length - 1] === thisMonday) ?? runs.find((r) => r.weeks[r.weeks.length - 1] === lastMonday);
 
   return {
-    pyramid: { d30: pyramidOf(sends, now - 30 * DAY_MS), d90: pyramidOf(sends, now - 90 * DAY_MS), all: pyramidOf(sends, -Infinity) },
+    pyramid: {
+      d30: pyramidOf(shown, now - 30 * DAY_MS),
+      d90: pyramidOf(shown, now - 90 * DAY_MS),
+      all: pyramidOf(shown, -Infinity),
+    },
     bests: {
       hardestSend: hardestOf(sends),
       hardestFlash: hardestOf(sends.filter((s) => s.flash)),
