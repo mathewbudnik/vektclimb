@@ -561,6 +561,15 @@ There is **no switch today**. The game runs through the core flows (audit of `08
 | **TV** | Off, or (later) a plain board of the week's sends. |
 | **Server** | `POST /api/log` saves the send and skips territory, XP and bounties for that gym. |
 
+### 7.1 The game as its own mini game (owner, 2026-12-09)
+
+The core app is the Kaya/Strava side: map, wall sheet, climb page, logging, feed, You. **Territory, XP, divisions and crowns become one separate mini game you opt into**, not woven through those screens.
+
+- **Core screens stay game-free.** Every new climber item (K3 onward) builds with no game lines at all. K1/K2's `useGameOn()` branches are the seam: when the mini game is built, the game layers move out of Map, WallSheet, the log flow and Profile into the mini game, and the core paths keep only the game-off branch.
+- **Entry point:** one tab in the tab bar ("Game", where Divisions sits today, shown only to climbers who opted in), or a single card at the top of You that opens it for those who haven't. The mini game owns its own map view (territory layers, crowns, crew colours), its log payoff (XP, capture, tick moment) and its profile rows (level, division, trophies, ink).
+- **Data stays shared.** Sends are logged once in the core app; the mini game reads them. `counts_for_territory`, `reason` and XP rows keep working, so turning the mini game on for a climber needs no data change.
+- **Not built now.** Nothing in K3 onward may depend on the game being on, or block moving it out later.
+
 ## 8. VEKT now, at a glance
 
 | Area | Verdict |
