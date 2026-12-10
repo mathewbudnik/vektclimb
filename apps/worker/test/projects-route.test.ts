@@ -45,10 +45,10 @@ async function player(name: string) {
 const climb = (id: string, set = 's1') =>
   f.db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, style_tags_json, is_feature)
     values ('${id}', '${set}', ${++seq}, 0, 0, 'V4', 4, '#7f0f7e', '[]', 0)`);
-const send = (user: string, climbId: string, o: { at?: number; flash?: boolean; before?: number | null; set?: string } = {}) => {
+const send = (user: string, climbId: string, o: { at?: number; eff?: number; flash?: boolean; before?: number | null; set?: string } = {}) => {
   const at = o.at ?? NOW;
   f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, is_flash, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory, tries_before)
-    values ('a${++seq}', 'ca${seq}', '${user}', '${climbId}', '${o.set ?? 's1'}', 'w1', 'sst', 'vekt', ${o.flash ? 1 : 0}, 'CORE', ${at}, ${at}, 'verified', 1, ${o.before ?? 'null'})`);
+    values ('a${++seq}', 'ca${seq}', '${user}', '${climbId}', '${o.set ?? 's1'}', 'w1', 'sst', 'vekt', ${o.flash ? 1 : 0}, 'CORE', ${at}, ${o.eff ?? at}, 'verified', 1, ${o.before ?? 'null'})`);
 };
 const tries = async (cookie: string, climbId: string, delta: 1 | -1) => {
   const res = await call('POST', `/api/climbs/${climbId}/tries`, { delta }, cookie);
@@ -215,6 +215,15 @@ describe('projects and tries routes', () => {
     ]);
     expect(p.open[1]).toMatchObject({ gym: 'sst', wallId: 'w1', wall: 'The Arch', grade: 'V4', holdColor: '#7f0f7e', tries: 2, sentOnTry: null, sentAt: null });
     expect(p.open[1]!.setStartedAt).toBe(NOW - 5 * DAY);
+  });
+
+  it('sentAt is when the send happened, not when it arrived', async () => {
+    const me = await player('Mat');
+    climb('c1');
+    f.db.exec(`insert into projects (user_id, climb_id, created_at) values ('${me.id}', 'c1', 0)`);
+    send(me.id, 'c1', { at: NOW, eff: NOW - 3 * DAY });
+    const p = await projects(me.cookie);
+    expect(p.sent.map((r) => r.sentAt)).toEqual([NOW - 3 * DAY]);
   });
 
   it('a project sent with no tries logged and not flashed has sentOnTry null', async () => {

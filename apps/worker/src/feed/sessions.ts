@@ -13,24 +13,26 @@ const MAX_GRADES = 8;
 
 export type FeedWindow = { since: number; now: number };
 
-export const SEND_COLUMNS = `a.id, a.user_id AS userId, a.wall_id AS wallId, a.logged_at AS at, a.is_flash AS flash, a.counts_for_territory AS counts,
+export const SEND_COLUMNS = `a.id, a.user_id AS userId, a.wall_id AS wallId, a.effective_at AS at, a.is_flash AS flash, a.counts_for_territory AS counts,
   a.hold_until AS holdUntil, a.reason, c.grade_label AS label, c.hold_color AS color, c.grade_numeric AS grade, w.name AS wall, g.slug AS slug, g.timezone AS tz, 0 AS xp`;
 export const SEND_FROM = `FROM ascents a JOIN climbs c ON c.id = a.climb_id JOIN walls w ON w.id = a.wall_id JOIN gyms g ON g.id = a.gym_id
   JOIN players p ON p.id = a.user_id`;
 // Characters and deleted accounts never post; unscored sends never show. Held sends are dropped by groupSessions until the hold ends.
 const SEND_WHERE = "(a.counts_for_territory = 1 OR a.reason = 'game_off') AND p.is_character = 0 AND p.deleted_at IS NULL AND a.logged_at > ? AND a.logged_at <= ?";
 
-export async function sendRows(db: D1Database, authors: string[] | { gymId: string }, w: FeedWindow): Promise<SendRow[]> {
+// `at` is when the send happened (effective_at); milestones pass 'logged_at' to keep meaning when it arrived. The window is always on logged_at.
+export async function sendRows(db: D1Database, authors: string[] | { gymId: string }, w: FeedWindow, atColumn: 'effective_at' | 'logged_at' = 'effective_at'): Promise<SendRow[]> {
+  const columns = SEND_COLUMNS.replace('a.effective_at AS at', `a.${atColumn} AS at`);
   if (!Array.isArray(authors)) {
     const { results } = await db
-      .prepare(`SELECT ${SEND_COLUMNS} ${SEND_FROM} WHERE a.gym_id = ? AND ${SEND_WHERE}`)
+      .prepare(`SELECT ${columns} ${SEND_FROM} WHERE a.gym_id = ? AND ${SEND_WHERE}`)
       .bind(authors.gymId, w.since, w.now)
       .all<SendRow>();
     return results;
   }
   return inChunks(authors, async (chunk) => {
     const { results } = await db
-      .prepare(`SELECT ${SEND_COLUMNS} ${SEND_FROM} WHERE a.user_id IN (${marks(chunk.length)}) AND ${SEND_WHERE}`)
+      .prepare(`SELECT ${columns} ${SEND_FROM} WHERE a.user_id IN (${marks(chunk.length)}) AND ${SEND_WHERE}`)
       .bind(...chunk, w.since, w.now)
       .all<SendRow>();
     return results;

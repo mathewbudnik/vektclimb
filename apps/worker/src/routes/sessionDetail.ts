@@ -55,7 +55,7 @@ async function openSession(
   // The local day spans at most 25 hours, so a ±1-day window around UTC midnight always holds it.
   const mid = Date.parse(`${day}T00:00:00Z`);
   const { results } = await db
-    .prepare(`SELECT ${SEND_COLUMNS}, a.climb_id AS climbId, a.tries_before AS triesBefore, a.is_repeat AS repeat ${SEND_FROM} WHERE a.user_id = ? AND a.gym_id = ? AND a.logged_at >= ? AND a.logged_at < ?`)
+    .prepare(`SELECT ${SEND_COLUMNS}, a.climb_id AS climbId, a.tries_before AS triesBefore, a.is_repeat AS repeat ${SEND_FROM} WHERE a.user_id = ? AND a.gym_id = ? AND a.effective_at >= ? AND a.effective_at < ?`)
     .bind(userId, gymRow.id, mid - DAY_MS, mid + 2 * DAY_MS)
     .all<SendRow & { climbId: string }>();
   const own = userId === viewerId;

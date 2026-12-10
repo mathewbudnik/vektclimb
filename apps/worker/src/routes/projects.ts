@@ -115,10 +115,10 @@ meProjectRoutes.get('/projects', async (c) => {
       `SELECT p.climb_id, p.created_at, g.slug, w.id AS wall_id, w.name AS wall, c.grade_label AS grade, c.hold_color AS color,
               s.started_at AS set_started_at,
               (SELECT COALESCE(SUM(t.tries), 0) FROM climb_tries t WHERE t.user_id = p.user_id AND t.climb_id = p.climb_id) AS tries,
-              a.logged_at AS sent_at, a.tries_before, a.is_flash AS flash
+              a.effective_at AS sent_at, a.tries_before, a.is_flash AS flash
        FROM projects p
        JOIN climbs c ON c.id = p.climb_id JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id JOIN gyms g ON g.id = w.gym_id
-       LEFT JOIN ascents a ON a.id = (SELECT a2.id FROM ascents a2 WHERE a2.user_id = p.user_id AND a2.climb_id = p.climb_id ORDER BY a2.logged_at, a2.id LIMIT 1)
+       LEFT JOIN ascents a ON a.id = (SELECT a2.id FROM ascents a2 WHERE a2.user_id = p.user_id AND a2.climb_id = p.climb_id ORDER BY a2.effective_at, a2.id LIMIT 1)
        WHERE p.user_id = ? AND s.status != 'archived' AND c.removed_at IS NULL`,
     )
     .bind(player.id)

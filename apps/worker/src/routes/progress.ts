@@ -20,10 +20,10 @@ progressRoutes.get('/', async (c) => {
   const home = await db.prepare('SELECT timezone FROM gyms WHERE slug = ?').bind(DEFAULT_GYM).first<{ timezone: string }>();
   const { results } = await db
     .prepare(
-      `SELECT a.id, a.logged_at AS at, a.climb_id, a.is_flash AS flash, a.is_repeat AS repeat, c.grade_numeric AS grade, g.slug AS slug, g.timezone AS tz
+      `SELECT a.id, a.effective_at AS at, a.climb_id, a.is_flash AS flash, a.is_repeat AS repeat, c.grade_numeric AS grade, g.slug AS slug, g.timezone AS tz
        FROM ascents a JOIN climbs c ON c.id = a.climb_id JOIN gyms g ON g.id = a.gym_id
-       WHERE a.user_id = ? AND a.logged_at <= ?
-       ORDER BY a.logged_at, a.id`,
+       WHERE a.user_id = ? AND a.effective_at <= ?
+       ORDER BY a.effective_at, a.id`,
     )
     .bind(player.id, now)
     .all<Row>();

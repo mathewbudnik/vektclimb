@@ -63,11 +63,11 @@ const climb = (label = 'V4', grade = 4, color = '#7f0f7e') => {
     values ('${id}', 's1', ${seq}, 0, 0, '${label}', ${grade}, '${color}', '[]', 0)`);
   return id;
 };
-const send = (user: string, at: number, o: { label?: string; grade?: number; flash?: boolean; counts?: boolean; holdUntil?: number; wall?: string; climbId?: string; gym?: string; reason?: string } = {}) => {
+const send = (user: string, at: number, o: { eff?: number; label?: string; grade?: number; flash?: boolean; counts?: boolean; holdUntil?: number; wall?: string; climbId?: string; gym?: string; reason?: string } = {}) => {
   const id = `a${++seq}`;
   const climbId = o.climbId ?? climb(o.label, o.grade);
   f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, is_flash, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory, hold_until, reason)
-    values ('${id}', 'ca${seq}', '${user}', '${climbId}', 's1', '${o.wall ?? (o.gym === 'memorial' ? 'memorial-w1' : 'w1')}', '${o.gym ?? 'sst'}', 'vekt', ${o.flash ? 1 : 0}, 'CORE', ${at}, ${at}, 'verified', ${o.counts === false ? 0 : 1}, ${o.holdUntil ?? 'null'}, ${o.reason ? `'${o.reason}'` : 'null'})`);
+    values ('${id}', 'ca${seq}', '${user}', '${climbId}', 's1', '${o.wall ?? (o.gym === 'memorial' ? 'memorial-w1' : 'w1')}', '${o.gym ?? 'sst'}', 'vekt', ${o.flash ? 1 : 0}, 'CORE', ${at}, ${o.eff ?? at}, 'verified', ${o.counts === false ? 0 : 1}, ${o.holdUntil ?? 'null'}, ${o.reason ? `'${o.reason}'` : 'null'})`);
   return id;
 };
 /** A hard scored send from before the window, so a day of new highs (V3 then V5) is no grade milestone (feed-milestones.test.ts). */
@@ -113,6 +113,16 @@ describe('feed route', () => {
     send(b.id, NOW - HOUR, { counts: false, reason: 'stale' });
     const [card] = await sessions(a);
     expect(card).toMatchObject({ sends: 2, hardest: 'V5' });
+  });
+
+  it('a send logged now for an earlier day shows on that day\'s card; a long-ago logged_at stays out of the window', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    await follow(a, b.id);
+    send(b.id, NOW - HOUR, { eff: NOW - 2 * DAY, label: 'V3', grade: 3, counts: false, reason: 'game_off' });
+    send(b.id, NOW - 40 * DAY, { eff: NOW - 41 * DAY, label: 'V4', grade: 4, counts: false, reason: 'game_off' });
+    const cards = await sessions(a);
+    expect(cards.map((c) => [c.day, c.sends])).toEqual([['2026-11-16', 1]]);
   });
 
   it('two followed climbers with overlapping sessions come back as one together card; a private one stays out', async () => {

@@ -14,10 +14,10 @@ async function weeksFor(env: Env, userId: string, now: number): Promise<Weeks> {
   const home = await db.prepare('SELECT timezone FROM gyms WHERE slug = ?').bind(DEFAULT_GYM).first<{ timezone: string }>();
   const { results } = await db
     .prepare(
-      `SELECT a.id, a.logged_at AS at, a.is_flash AS flash, c.grade_numeric AS grade, w.name AS wall, g.slug AS slug, g.timezone AS tz
+      `SELECT a.id, a.effective_at AS at, a.is_flash AS flash, c.grade_numeric AS grade, w.name AS wall, g.slug AS slug, g.timezone AS tz
        FROM ascents a JOIN climbs c ON c.id = a.climb_id JOIN walls w ON w.id = a.wall_id JOIN gyms g ON g.id = a.gym_id
-       WHERE a.user_id = ? AND a.logged_at <= ?
-       ORDER BY a.logged_at, a.id`,
+       WHERE a.user_id = ? AND a.effective_at <= ?
+       ORDER BY a.effective_at, a.id`,
     )
     .bind(userId, now)
     .all<Row>();

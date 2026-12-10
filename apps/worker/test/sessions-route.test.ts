@@ -49,11 +49,11 @@ const climb = () => {
     values ('${id}', 's1', ${seq}, 0, 0, 'V4', 4, '#7f0f7e', '[]', 0)`);
   return id;
 };
-const send = (user: string, at: number, o: { flash?: boolean; counts?: boolean; reason?: string; xp?: number; wall?: string; before?: number; repeat?: boolean } = {}) => {
+const send = (user: string, at: number, o: { eff?: number; flash?: boolean; counts?: boolean; reason?: string; xp?: number; wall?: string; before?: number; repeat?: boolean } = {}) => {
   const id = `a${++seq}`;
   const climbId = climb();
   f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, is_flash, is_repeat, tries_before, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory, reason)
-    values ('${id}', 'ca${seq}', '${user}', '${climbId}', 's1', '${o.wall ?? 'w1'}', 'sst', 'vekt', ${o.flash ? 1 : 0}, ${o.repeat ? 1 : 0}, ${o.before ?? 'null'}, 'CORE', ${at}, ${at}, 'verified', ${o.counts === false ? 0 : 1}, ${o.reason ? `'${o.reason}'` : 'null'})`);
+    values ('${id}', 'ca${seq}', '${user}', '${climbId}', 's1', '${o.wall ?? 'w1'}', 'sst', 'vekt', ${o.flash ? 1 : 0}, ${o.repeat ? 1 : 0}, ${o.before ?? 'null'}, 'CORE', ${at}, ${o.eff ?? at}, 'verified', ${o.counts === false ? 0 : 1}, ${o.reason ? `'${o.reason}'` : 'null'})`);
   if (o.xp) f.db.exec(`insert into xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at) values ('x${seq}', '${user}', 'sst', ${o.xp}, 'send', '${id}', ${at})`);
   return id;
 };
@@ -78,6 +78,17 @@ describe('sessions route', () => {
       ('cap1', '${me.id}', 'sst', 15, 'capture', '${id}', ${NOW - HOUR}), ('cap2', '${me.id}', 'sst', 30, 'capture_wall', '${id}', ${NOW - HOUR})`);
     const { sessions: s } = await sessions(me.cookie);
     expect(s[0]!.xp).toBe(55);
+  });
+
+  it('a send logged now for an earlier day lands in that day\'s session, inside the 84-day window', async () => {
+    const me = await player('Mat');
+    const id = send(me.id, NOW - HOUR, { eff: NOW - 2 * DAY, xp: 7 });
+    const old = send(me.id, NOW - HOUR, { eff: NOW - 80 * DAY });
+    const { sessions: s } = await sessions(me.cookie);
+    expect(s.map((x) => x.day)).toEqual(['2026-11-24', '2026-09-07']);
+    expect(s[0]).toMatchObject({ sends: 1, xp: 7, start: NOW - 2 * DAY, end: NOW - 2 * DAY });
+    expect(s[0]?.climbs[0]).toMatchObject({ at: NOW - 2 * DAY });
+    expect(id).not.toBe(old);
   });
 
   it('two days make two sessions, newest first, with totals, walls and climbs', async () => {

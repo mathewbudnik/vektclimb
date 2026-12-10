@@ -39,9 +39,9 @@ async function player(name: string) {
   return { cookie, id };
 }
 
-const send = (user: string, o: { climb?: string; at?: number; counts?: boolean; reason?: string; flash?: boolean; repeat?: boolean } = {}) =>
+const send = (user: string, o: { climb?: string; at?: number; eff?: number; counts?: boolean; reason?: string; flash?: boolean; repeat?: boolean } = {}) =>
   f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, is_flash, is_repeat, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory, reason)
-    values ('a${++seq}', 'ca${seq}', '${user}', '${o.climb ?? 'c1'}', 's1', 'w1', 'sst', 'vekt', ${o.flash ? 1 : 0}, ${o.repeat ? 1 : 0}, 'CORE', ${o.at ?? NOW - seq * 1000}, ${o.at ?? NOW - seq * 1000}, 'verified',
+    values ('a${++seq}', 'ca${seq}', '${user}', '${o.climb ?? 'c1'}', 's1', 'w1', 'sst', 'vekt', ${o.flash ? 1 : 0}, ${o.repeat ? 1 : 0}, 'CORE', ${o.at ?? NOW - seq * 1000}, ${o.eff ?? o.at ?? NOW - seq * 1000}, 'verified',
     ${o.counts === false ? 0 : 1}, ${o.reason ? `'${o.reason}'` : 'null'})`);
 
 describe('climb page route', () => {
@@ -124,6 +124,16 @@ describe('climb page route', () => {
     const p = await page('c1', me.cookie);
     expect(p.sends).toBe(2);
     expect(p.recentSenders).toEqual([{ id: 'p2', name: 'Bo', at: NOW - 1000, flash: true }]);
+  });
+
+  it('orders senders by when the send happened, not when it arrived', async () => {
+    const me = await player('Mat');
+    addPlayer(f.db, 'p1', 'Ann');
+    addPlayer(f.db, 'p2', 'Bo');
+    send('p1', { at: NOW - 1000, eff: NOW - 3 * DAY });
+    send('p2', { at: NOW - 2000, eff: NOW - DAY });
+    const p = await page('c1', me.cookie);
+    expect(p.recentSenders.map((s) => [s.name, s.at])).toEqual([['Bo', NOW - DAY], ['Ann', NOW - 3 * DAY]]);
   });
 
   it('leaves out hidden names and private sessions, but keeps the viewer', async () => {

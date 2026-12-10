@@ -154,9 +154,9 @@ async function sendersFor(db: D1Database, viewer: string, row: Row, now: number)
     crewOf(db, viewer),
     db
       .prepare(
-        `SELECT a.user_id, a.logged_at AS at, a.is_flash AS flash, p.show_name FROM ascents a JOIN players p ON p.id = a.user_id
+        `SELECT a.user_id, a.effective_at AS at, a.is_flash AS flash, p.show_name FROM ascents a JOIN players p ON p.id = a.user_id
          WHERE a.climb_id = ? AND p.is_character = 0 AND p.deleted_at IS NULL AND ${REAL_SEND}
-         ORDER BY a.logged_at DESC, a.id DESC LIMIT 200`,
+         ORDER BY a.effective_at DESC, a.id DESC LIMIT 200`,
       )
       .bind(row.id, now)
       .all<{ user_id: string; at: number; flash: number; show_name: number }>(),

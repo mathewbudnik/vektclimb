@@ -31,11 +31,11 @@ sessionPrivacyRoutes.put('/:gym/:day/privacy', async (c) => {
   // The local day spans at most 25 hours, so a ±1-day window around UTC midnight always holds it.
   const mid = Date.parse(`${day}T00:00:00Z`);
   const { results } = await db
-    .prepare('SELECT logged_at FROM ascents WHERE user_id = ? AND gym_id = ? AND logged_at >= ? AND logged_at < ?')
+    .prepare('SELECT effective_at FROM ascents WHERE user_id = ? AND gym_id = ? AND effective_at >= ? AND effective_at < ?')
     .bind(player.id, gym.id, mid - DAY_MS, mid + 2 * DAY_MS)
-    .all<{ logged_at: number }>();
+    .all<{ effective_at: number }>();
   const dayOf = localDay(gym.timezone);
-  if (!results.some((r) => dayOf(r.logged_at) === day)) return c.json({ error: 'not_found' }, 404);
+  if (!results.some((r) => dayOf(r.effective_at) === day)) return c.json({ error: 'not_found' }, 404);
   await db
     .prepare(
       `INSERT INTO session_privacy (user_id, gym_slug, day, private, updated_at) VALUES (?, ?, ?, ?, ?)

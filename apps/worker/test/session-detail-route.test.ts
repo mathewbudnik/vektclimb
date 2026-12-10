@@ -48,10 +48,10 @@ const climb = (label = 'V4', grade = 4, color = '#7f0f7e') => {
     values ('${id}', 's1', ${seq}, 0, 0, '${label}', ${grade}, '${color}', '[]', 0)`);
   return id;
 };
-const send = (user: string, at: number, o: { label?: string; grade?: number; flash?: boolean; counts?: boolean; reason?: string } = {}) => {
+const send = (user: string, at: number, o: { eff?: number; label?: string; grade?: number; flash?: boolean; counts?: boolean; reason?: string } = {}) => {
   const id = `a${++seq}`;
   f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, is_flash, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory, reason)
-    values ('${id}', 'ca${seq}', '${user}', '${climb(o.label, o.grade)}', 's1', 'w1', 'sst', 'vekt', ${o.flash ? 1 : 0}, 'CORE', ${at}, ${at}, 'verified', ${o.counts === false ? 0 : 1}, ${o.reason ? `'${o.reason}'` : 'null'})`);
+    values ('${id}', 'ca${seq}', '${user}', '${climb(o.label, o.grade)}', 's1', 'w1', 'sst', 'vekt', ${o.flash ? 1 : 0}, 'CORE', ${at}, ${o.eff ?? at}, 'verified', ${o.counts === false ? 0 : 1}, ${o.reason ? `'${o.reason}'` : 'null'})`);
   return id;
 };
 const visit = (user: string, first: number, last: number) =>
@@ -70,6 +70,16 @@ const follow = async (by: P, who: P) => expect((await call('POST', `/api/follows
 describe('session detail route', () => {
   it('signed out gets 401', async () => {
     expect((await call('GET', `/api/sessions/x/sst/${TODAY}`)).status).toBe(401);
+  });
+
+  it('a send logged now for an earlier day opens that day\'s session, not today\'s', async () => {
+    const a = await player('Ada');
+    send(a.id, NOW - HOUR, { eff: NOW - 2 * DAY, label: 'V3', grade: 3 });
+    const earlier = '2026-11-16';
+    const res = await call('GET', path(a, earlier), undefined, a.cookie);
+    expect(res.status).toBe(200);
+    expect(SessionDetailSchema.parse(await res.json())).toMatchObject({ day: earlier, sends: 1, startAt: NOW - 2 * DAY });
+    expect((await call('GET', path(a), undefined, a.cookie)).status).toBe(404);
   });
 
   it('the owner sees every send, with the reason for an unscored one; hardest first, then time', async () => {

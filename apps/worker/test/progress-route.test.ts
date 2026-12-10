@@ -43,14 +43,14 @@ const progress = async (cookie: string) => {
   expect(res.headers.get('cache-control')).toBe('private, no-store');
   return ProgressSchema.parse(await res.json());
 };
-const send = (user: string, at: number, o: { grade?: number | null; flash?: boolean; counts?: boolean; reason?: string } = {}) => {
+const send = (user: string, at: number, o: { eff?: number; grade?: number | null; flash?: boolean; counts?: boolean; reason?: string } = {}) => {
   const id = `a${++seq}`;
   const climbId = `c${seq}`;
   const grade = o.grade === undefined ? 4 : o.grade;
   f.db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, style_tags_json, is_feature)
     values ('${climbId}', 's1', ${seq}, 0, 0, 'V?', ${grade === null ? 'null' : grade}, '#7f0f7e', '[]', 0)`);
   f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, is_flash, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory, reason)
-    values ('${id}', 'ca${seq}', '${user}', '${climbId}', 's1', 'w1', 'sst', 'vekt', ${o.flash ? 1 : 0}, 'CORE', ${at}, ${at}, 'verified', ${o.counts === false ? 0 : 1}, ${o.reason ? `'${o.reason}'` : 'null'})`);
+    values ('${id}', 'ca${seq}', '${user}', '${climbId}', 's1', 'w1', 'sst', 'vekt', ${o.flash ? 1 : 0}, 'CORE', ${at}, ${o.eff ?? at}, 'verified', ${o.counts === false ? 0 : 1}, ${o.reason ? `'${o.reason}'` : 'null'})`);
   return id;
 };
 
@@ -73,6 +73,16 @@ describe('progress route', () => {
     const p = await progress(me.cookie);
     expect(p.pyramid.all.hardest).toBe(3);
     expect(p.pyramid.all.rows.find((r) => r.grade === 3)?.sends).toBe(1);
+  });
+
+  it('a back-dated send counts in the window of the day it happened, and the first send per climb follows that day', async () => {
+    const me = await player('Mat');
+    send(me.id, NOW - HOUR, { grade: 5, eff: NOW - 60 * DAY });
+    send(me.id, NOW - 2 * HOUR, { grade: 3 });
+    const p = await progress(me.cookie);
+    expect(p.pyramid.d30.sends).toBe(1);
+    expect(p.pyramid.d90.sends).toBe(2);
+    expect(p.pyramid.d30.hardest).toBe(3);
   });
 
   it("leaves out another player's sends", async () => {
