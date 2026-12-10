@@ -1,11 +1,13 @@
 // GET /api/me/export: everything VEKT stores about the signed-in player, as a JSON download.
 // Own rows only. No other player's id or name, no email, no session tokens.
-import { isGymSlug, pieceName } from '@vekt/shared';
+import { gymInfo, holdName, isGymSlug, pieceName, toCsv } from '@vekt/shared';
 import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
 import type { Env } from '../index';
 import { pushPrefsOf } from './push';
-import { NOT_VOID } from '../voids';
+import { sentOnTry } from '../projects';
+import { localDay } from '../visits';
+import { NOT_VOID, REPEAT_LIVE } from '../voids';
 
 export const exportRoutes = new Hono<{ Bindings: Env }>();
 
@@ -109,4 +111,106 @@ exportRoutes.get('/', async (c) => {
       2,
     ),
   );
+});
+
+// ---------- GET /api/me/export/ascents.csv: the climber's logbook as a spreadsheet (K13) ----------
+
+export const ASCENTS_CSV_HEADER = ['date', 'time', 'gym', 'wall', 'climb', 'grade', 'result', 'try', 'note', 'stars', 'grade_feel'];
+export const ASCENTS_CSV_MAX = 50_000;
+export const ASCENTS_CSV_PAGE = 5_000;
+export const CSV_EXPORTS_PER_HOUR = 10;
+const HOUR_MS = 3_600_000;
+
+type CsvCell = string | number | null;
+type CsvRow = {
+  id: string; effective_at: number; logged_at: number; is_flash: number; repeat: number; tries_before: number | null; note: string | null;
+  grade_label: string; hold_color: string; wall: string; slug: string; timezone: string; stars: number | null; grade_vote: number | null;
+};
+
+const timeFmts = new Map<string, Intl.DateTimeFormat>();
+const localTime = (ms: number, timeZone: string): string => {
+  let fmt = timeFmts.get(timeZone);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    timeFmts.set(timeZone, fmt);
+  }
+  return fmt.format(ms);
+};
+
+const FEEL: Record<number, string> = { [-1]: 'Softer', 0: 'As set', 1: 'Harder' };
+
+const csvCells = (r: CsvRow): CsvCell[] => {
+  const day = localDay(r.effective_at, r.timezone);
+  // A back-dated or moved send has no real time of day; a blank cell is honest.
+  const time = localDay(r.logged_at, r.timezone) === day ? localTime(r.effective_at, r.timezone) : '';
+  const repeat = r.repeat === 1;
+  return [
+    day, time,
+    isGymSlug(r.slug) ? gymInfo(r.slug).name : r.slug,
+    isGymSlug(r.slug) ? pieceName(r.slug, r.wall) : r.wall,
+    holdName(r.hold_color), r.grade_label,
+    repeat ? 'Repeat' : r.is_flash === 1 ? 'Flash' : 'Send',
+    sentOnTry(r.tries_before, r.is_flash === 1, repeat),
+    r.note ?? '',
+    r.stars,
+    r.grade_vote === null ? null : (FEEL[r.grade_vote] ?? null),
+  ];
+};
+
+const PAGE_SQL = `SELECT a.id, a.effective_at, a.logged_at, a.is_flash, CASE WHEN ${REPEAT_LIVE} THEN 0 ELSE a.is_repeat END AS repeat,
+    a.tries_before, a.note, c.grade_label, c.hold_color, w.name AS wall, g.slug, g.timezone, r.stars, r.grade_vote
+  FROM ascents a JOIN climbs c ON c.id = a.climb_id JOIN walls w ON w.id = a.wall_id JOIN gyms g ON g.id = a.gym_id
+  LEFT JOIN climb_ratings r ON r.user_id = a.user_id AND r.climb_id = a.climb_id
+  WHERE a.user_id = ?1 AND ${NOT_VOID} AND (a.effective_at > ?2 OR (a.effective_at = ?2 AND a.id > ?3))
+  ORDER BY a.effective_at, a.id LIMIT ?4`;
+
+/** The player's live ascents, oldest first, in keyset pages. One extra row is read past `max` to tell whether the cap cut the list. */
+export async function ascentCsvRows(
+  db: D1Database,
+  userId: string,
+  opts: { page?: number; max?: number } = {},
+): Promise<{ rows: CsvCell[][]; capped: boolean }> {
+  const page = opts.page ?? ASCENTS_CSV_PAGE;
+  const max = opts.max ?? ASCENTS_CSV_MAX;
+  const rows: CsvCell[][] = [];
+  let at = -1;
+  let id = '';
+  for (;;) {
+    const want = Math.min(page, max - rows.length + 1);
+    const { results } = await db.prepare(PAGE_SQL).bind(userId, at, id, want).all<CsvRow>();
+    for (const r of results) {
+      if (rows.length === max) return { rows, capped: true };
+      rows.push(csvCells(r));
+    }
+    const last = results[results.length - 1];
+    if (!last || results.length < want) return { rows, capped: false };
+    at = last.effective_at;
+    id = last.id;
+  }
+}
+
+/** One download per call, counted and recorded in one statement (same shape as crew attempts). False when the hour's ten are used. */
+async function takeExport(db: D1Database, userId: string, now: number): Promise<boolean> {
+  await db.prepare('DELETE FROM export_requests WHERE user_id = ? AND at <= ?').bind(userId, now - HOUR_MS).run();
+  const r = await db
+    .prepare(
+      `INSERT INTO export_requests (user_id, at)
+       SELECT ?1, ?2 WHERE (SELECT count(*) FROM export_requests WHERE user_id = ?1 AND at > ?3) < ?4`,
+    )
+    .bind(userId, now, now - HOUR_MS, CSV_EXPORTS_PER_HOUR)
+    .run();
+  return r.meta.changes > 0;
+}
+
+exportRoutes.get('/ascents.csv', async (c) => {
+  const player = await requirePlayer(c);
+  const now = Date.now();
+  if (!(await takeExport(c.env.DB, player.id, now))) return c.json({ error: 'rate_limited' }, 429);
+  const { rows, capped } = await ascentCsvRows(c.env.DB, player.id);
+  c.header('Content-Type', 'text/csv; charset=utf-8');
+  c.header('Content-Disposition', `attachment; filename="vekt-ascents-${new Date(now).toISOString().slice(0, 10)}.csv"`);
+  c.header('Cache-Control', 'private, no-store');
+  if (capped) c.header('X-Vekt-Capped', String(ASCENTS_CSV_MAX));
+  // The BOM tells Excel the file is UTF-8.
+  return c.body('\uFEFF' + toCsv(ASCENTS_CSV_HEADER, rows));
 });

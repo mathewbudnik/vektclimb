@@ -47,6 +47,7 @@ function seedEverything(id: string) {
   f.db.exec(`insert into bank_events (id, set_id, tier, user_id, xp, share, created_at) values ('be-${id}', 's1', 'CORE', '${id}', 30, 'top', ${t})`);
   f.db.exec(`insert into banners (id, user_id, set_id, tier, created_at) values ('bn-${id}', '${id}', 's1', 'CORE', ${t})`);
   f.db.exec(`insert into crew_attempts (user_id, at) values ('${id}', ${t})`);
+  f.db.exec(`insert into export_requests (user_id, at) values ('${id}', ${t})`);
   f.db.exec(`insert into xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at) values ('x-${id}', '${id}', 'sst', 30, 'send', 'a-${id}', ${t})`);
   f.db.exec(`insert into player_tiers (user_id, gym_id, tier) values ('${id}', 'sst', 'CORE')`);
   f.db.exec(`insert into player_grades (user_id, gym_id, seen_at) values ('${id}', 'sst', ${t})`);
@@ -97,6 +98,7 @@ const ROWS_OF: Record<string, string> = {
   bank_events: 'select count(*) n from bank_events where user_id = ?',
   banners: 'select count(*) n from banners where user_id = ?',
   crew_attempts: 'select count(*) n from crew_attempts where user_id = ?',
+  export_requests: 'select count(*) n from export_requests where user_id = ?',
   xp_ledger: 'select count(*) n from xp_ledger where user_id = ?',
   player_tiers: 'select count(*) n from player_tiers where user_id = ?',
   player_grades: 'select count(*) n from player_grades where user_id = ?',

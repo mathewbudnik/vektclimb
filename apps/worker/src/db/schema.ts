@@ -559,6 +559,16 @@ export const crewAttempts = sqliteTable(
   (t) => [index('crew_attempts_user_idx').on(t.userId, t.at)],
 );
 
+// GET /api/me/export/ascents.csv downloads per player, counted for the hourly limit.
+export const exportRequests = sqliteTable(
+  'export_requests',
+  {
+    userId: text('user_id').notNull(),
+    at: integer('at').notNull(),
+  },
+  (t) => [index('export_requests_user_idx').on(t.userId, t.at)],
+);
+
 // Holder changes, written by the GymRoom when a recompute moves a layer (append-only, trigger in
 // migrations/0007_crew_replay.sql). Feeds the since-last-visit replay.
 // - held: `userId` took the layer from `prevUserId` (null = it had no holder).
