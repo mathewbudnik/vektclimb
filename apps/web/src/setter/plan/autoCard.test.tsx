@@ -108,6 +108,10 @@ describe('planFill', () => {
     expect(two.after['12']).toBeUndefined(); // the rope wall's climbs stay out of the boulder curve
   });
 
+  it('is null until the ropes read is in, so no wall is filled or counted as a boulder', () => {
+    expect(planFill(day(walls), { a: {} }, new Set(['a']), { a: 6 }, null)).toBeNull();
+  });
+
   it('treats a rope wall in auto as hand-entered', () => {
     const fill = planFill(day(walls), { r: { red: { '12': 1 } } }, new Set(['r']), { r: 6 }, isRope)!;
     expect(fill.counts.r).toEqual({ red: { '12': 1 } });

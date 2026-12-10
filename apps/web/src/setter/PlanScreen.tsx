@@ -10,7 +10,7 @@ import { pill } from '../design/pill';
 import { SetterError, call, useRefreshSetter, useSetterDay, useSetterDue, useSetterFloor, useSetterGym, wallLabel } from './api';
 import { kindOf, useSetterRopes } from './apiRopes';
 import { dayLabel, dayOfMs } from './calendar';
-import { planFill, sizeOf } from './autoPlan';
+import { hasWeight, planFill, sizeOf } from './autoPlan';
 import { CountGrid } from './CountGrid';
 import { ageLabel } from './due';
 import { gradeLabel, nClimbs } from './grades';
@@ -58,7 +58,8 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
 
   const ropes = useSetterRopes(g.slug).data; // rope walls (round 3): 5.x columns and anchor checks
   // A gym with a curve fills its auto zones from it; rope walls and a gym with no curve keep the hand-entered counts.
-  const fill = useMemo(() => planFill(day, manual, auto, sizes, (id) => kindOf(ropes, id) === 'rope'), [day, manual, auto, sizes, ropes]);
+  // Until the ropes read is in (pending or failed) no wall is filled, so a rope wall never counts as a boulder.
+  const fill = useMemo(() => planFill(day, manual, auto, sizes, ropes ? (id) => kindOf(ropes, id) === 'rope' : null), [day, manual, auto, sizes, ropes]);
   const counts = fill?.counts ?? manual;
   const { plan, removed } = useMemo(() => planPayload(day, counts), [day, counts]);
   const slots = useMemo(() => planSlots(day, plan), [day, plan]);
@@ -307,7 +308,7 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
                 </AutoCard>
               ) : (
                 <>
-                  {!fill && kindOf(ropes, shown) !== 'rope' && (
+                  {!hasWeight(day.targets) && kindOf(ropes, shown) !== 'rope' && (
                     <p className="mb-2 text-[13px] text-fg-muted">
                       No gym curve yet. Set one in{' '}
                       <Link to="/setter/$gym/targets" params={{ gym: g.slug }} className="font-semibold text-fg underline">

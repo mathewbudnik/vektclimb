@@ -13,7 +13,7 @@ export function sizeOf(w: DayWall): number {
 /** The most climbs of one grade a zone of `size` gets: 6 climbs → 1 of each grade, 12 → 2. */
 export const capOf = (size: number) => Math.ceil(size / 8);
 
-const hasWeight = (t: GradeTargets | null): t is GradeTargets => !!t && Object.values(t).some((w) => w > 0);
+export const hasWeight = (t: GradeTargets | null): t is GradeTargets => !!t && Object.values(t).some((w) => w > 0);
 const add = (into: Record<string, number>, g: string, n: number) => (into[g] = (into[g] ?? 0) + n);
 
 /**
@@ -144,16 +144,17 @@ export function autoPlan(
 /**
  * Plan a day's counts: `manual` holds every picked wall (its entry for an auto zone is a placeholder). The boulder zones
  * in `auto` are filled from the curve; every other picked boulder wall stands at its hand-entered counts. Rope walls stay
- * as entered and out of the boulder curve. Null when the gym has no curve: the caller keeps `manual`.
+ * as entered and out of the boulder curve. Null when the gym has no curve, or while `isRope` is null because the ropes
+ * read isn't in (a rope wall would otherwise count as a boulder): the caller keeps `manual`.
  */
 export function planFill(
   day: SetterDay,
   manual: Record<string, Counts>,
   auto: ReadonlySet<string>,
   sizes: Record<string, number>,
-  isRope: (wallId: string) => boolean,
+  isRope: ((wallId: string) => boolean) | null,
 ): { counts: Record<string, Counts>; need: Record<string, number>; after: Record<string, number> } | null {
-  if (!hasWeight(day.targets)) return null;
+  if (!hasWeight(day.targets) || !isRope) return null;
   const boulders = { ...day, walls: day.walls.filter((w) => !isRope(w.id)) };
   const filled = Object.keys(manual).filter((id) => auto.has(id) && !isRope(id));
   const fixed = Object.fromEntries(Object.entries(manual).filter(([id]) => !auto.has(id) && !isRope(id)));

@@ -13,7 +13,7 @@ import { joinNames } from '../wallList';
 import { PoolSheet } from './PoolSheet';
 import { SlotChip } from './SlotChip';
 import { AgeChip } from '../age/AgeChip';
-import { kindOf, layoutFor, useSetterRopes } from '../apiRopes';
+import { kindIfKnown, kindOf, layoutFor, useSetterRopes } from '../apiRopes';
 import { useGymTags } from '../apiTags';
 import { AnchorBoard } from '../ropes/AnchorBoard';
 import { SectionStrip } from '../sections/SectionStrip';
@@ -185,7 +185,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
                   )}
                 </div>
               )}
-              {canTakeStretch(wall, s.n, day.me, kind) && (
+              {canTakeStretch(wall, s.n, day.me, kindIfKnown(ropes, wall.id) ?? 'rope') && (
                 <button type="button" className={pill} disabled={busy} onClick={() => void on.takeStretch(wall, s.n)}>
                   Take my stretch
                 </button>
