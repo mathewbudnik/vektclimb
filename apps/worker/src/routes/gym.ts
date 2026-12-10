@@ -320,10 +320,12 @@ gymRoutes.get('/:slug', async (c) => {
   const viewerId = c.req.header('cookie') ? await sessionUserId(c) : null;
   c.header('Vary', 'Cookie');
   c.header('Cache-Control', viewerId ? 'private, no-store' : 'public, max-age=60');
-  try {
-    await ensureBounties(c.env.DB, gym.id, Date.now(), { layers: async () => (await room(c.env, gym.slug).getState(gym.slug)).layers });
-  } catch (err) {
-    console.error(`bounties failed for gym ${gym.id}`, err); // serve the gym without them; the cron retries
+  if (gameOn(c.env, gym.slug)) {
+    try {
+      await ensureBounties(c.env.DB, gym.id, Date.now(), { layers: async () => (await room(c.env, gym.slug).getState(gym.slug)).layers });
+    } catch (err) {
+      console.error(`bounties failed for gym ${gym.id}`, err); // serve the gym without them; the cron retries
+    }
   }
   return c.json(await loadGymPayload(c.env.DB, gym, viewerId, c.env));
 });
