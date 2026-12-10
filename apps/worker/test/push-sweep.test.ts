@@ -205,14 +205,26 @@ describe('pushSweep', () => {
     expect(bodies().slice(1)).toEqual(['New set on Slab at Silver Street: 1 climb']);
   });
 
-  it('a player with no home gym gets no new-set push (no default gym)', async () => {
+  it('a player with no home gym gets no new-set push, burns no claim, and gets it after following', async () => {
     subscribe('me');
     baselined('me');
-    f.db.exec(`update players set home_gym_id = null where id = 'me'`);
     newSet('s1', 'w1', NOW - 2 * MIN);
     climb('c1', 's1');
+    // Positive control: the same wall with a home gym does push.
+    await pushSweep(f.env, NOW);
+    expect(sendPush).toHaveBeenCalledOnce();
+    sendPush.mockClear();
+    f.db.exec(`delete from push_sent; delete from push_throttle;`);
+
+    f.db.exec(`update players set home_gym_id = null where id = 'me'`);
     await pushSweep(f.env, NOW);
     expect(sendPush).not.toHaveBeenCalled();
+    expect(f.db.prepare(`select count(*) n from push_sent where item_id like '%newset:%'`).get()).toEqual({ n: 0 });
+
+    // Following the gym inside the freshness window sends the push that was never claimed.
+    f.db.exec(`insert into gym_follows (user_id, gym_slug, created_at) values ('me', 'sst', ${NOW})`);
+    await pushSweep(f.env, NOW + 10 * MIN);
+    expect(bodies()).toEqual(['New set on The Arch at Silver Street: 1 climb']);
   });
 
   it('a new-set push writes one hourly key, across gyms and walls', async () => {

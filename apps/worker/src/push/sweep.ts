@@ -5,13 +5,15 @@ import type { Env } from '../index';
 import { allUnitNames, inboxItems, type SourcedItem } from '../inbox/items';
 import { apnsConfig, sendApns } from './apns';
 import { composePushes, isQuiet, isSocial } from './compose';
-import { canBeReady } from './newSetDue';
+import { PUT_BACK_SQL, canBeReady } from './newSetDue';
 import { sendPush, type PushSub } from './webpush';
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 const LOOKBACK_MS = 2 * DAY;
 const SENT_KEEP_MS = 14 * DAY;
+/** The inbox window (14 days, widened a day for new sets) plus a margin: a pruned record would move its item to the 18:00 fallback. */
+const READY_KEEP_MS = 16 * DAY;
 /** Longer than any throttle window (60 minutes, one local day). */
 const THROTTLE_KEEP_MS = 2 * DAY;
 /** At most one new-set push per player per hour, across gyms (push_throttle key `newset`). */
@@ -62,18 +64,22 @@ const playersSql = (env: Env) => `SELECT p.id, p.home_gym_id, g.timezone, p.push
 
 /** `sent` counts pushes that reached at least one of the player's devices. */
 export async function pushSweep(env: Env, now: number): Promise<{ players: number; sent: number }> {
-  await markReady(env.DB, now);
+  try {
+    await markReady(env.DB, now);
+  } catch (err) {
+    console.error('push sweep: markReady failed', err); // wall takes and league pushes still go; new sets wait for the next tick
+  }
   const { results: players } = await env.DB.prepare(`${playersSql(env)} ORDER BY p.id`).all<PlayerRow>();
   const sent = await sweepPlayers(env, players, now);
   await env.DB.batch([
     env.DB.prepare('DELETE FROM push_sent WHERE at < ?').bind(now - SENT_KEEP_MS),
     env.DB.prepare('DELETE FROM push_throttle WHERE at < ?').bind(now - THROTTLE_KEEP_MS),
-    env.DB.prepare('DELETE FROM new_set_ready WHERE ready_at < ?').bind(now - SENT_KEEP_MS),
+    env.DB.prepare('DELETE FROM new_set_ready WHERE ready_at < ?').bind(now - READY_KEEP_MS),
   ]);
   return { players: players.length, sent };
 }
 
-type ReadyRow = { id: string; started_at: number; set_date: number | null; tz: string; pending: number };
+type ReadyRow = { id: string; started_at: number; set_date: number | null; tz: string; pending: number; put_back: number };
 
 /**
  * K15: records the first tick that sees a live set complete (no held-back setter climb) and dated on its publish day.
@@ -83,7 +89,7 @@ type ReadyRow = { id: string; started_at: number; set_date: number | null; tz: s
 async function markReady(db: D1Database, now: number): Promise<void> {
   const { results } = await db
     .prepare(
-      `SELECT s.id, s.started_at, ss.set_date, g.timezone AS tz,
+      `SELECT s.id, s.started_at, ss.set_date, g.timezone AS tz, ${PUT_BACK_SQL} AS put_back,
          (SELECT count(*) FROM setter_climbs sc WHERE sc.set_id = ss.id AND sc.deleted_at IS NULL AND sc.stripped_at IS NULL AND sc.live_climb_id IS NULL) AS pending
        FROM sets s JOIN walls w ON w.id = s.wall_id JOIN gyms g ON g.id = w.gym_id
        LEFT JOIN setter_sets ss ON ss.live_set_id = s.id AND ss.status = 'current'
@@ -93,7 +99,7 @@ async function markReady(db: D1Database, now: number): Promise<void> {
     )
     .bind(now)
     .all<ReadyRow>();
-  const done = results.filter((r) => canBeReady({ startedAt: r.started_at, setDate: r.set_date, pending: r.pending, timeZone: r.tz }));
+  const done = results.filter((r) => canBeReady({ startedAt: r.started_at, setDate: r.set_date, pending: r.pending, timeZone: r.tz, putBack: r.put_back === 1 }));
   if (done.length === 0) return;
   await db.batch(done.map((r) => db.prepare('INSERT OR IGNORE INTO new_set_ready (set_id, ready_at) VALUES (?, ?)').bind(r.id, now)));
 }
@@ -194,7 +200,9 @@ async function sweepPlayer(env: Env, player: PlayerRow, now: number, units: Map<
   const quiet = player.push_quiet === 1 && isQuiet(now, timeZone);
   // Weeks close at Thursday 00:00 (Wednesday night), always inside quiet hours, so a league result waits (unrecorded) for 08:00
   // instead of being skipped. Every other kind that comes due in quiet hours is skipped (spec).
-  const unsent = items.filter((i) => !already.has(sentKey(i)) && !(quiet && i.kind === 'league_week'));
+  // A new set at a gym the player neither calls home nor follows is not theirs to push, so it is never claimed: following later still sends it.
+  const myGyms = new Set([...(player.home_gym_id ? [player.home_gym_id] : []), ...(JSON.parse(player.followed) as string[])]);
+  const unsent = items.filter((i) => !already.has(sentKey(i)) && !(quiet && i.kind === 'league_week') && !(i.kind === 'new_set' && !myGyms.has(i.gymSlug)));
   if (unsent.length === 0) return 0;
   const { results: throttleRows } = await db.prepare('SELECT key, at FROM push_throttle WHERE user_id = ?').bind(player.id).all<{ key: string; at: number }>();
   const lastPushed = new Map(throttleRows.map((r) => [r.key, r.at]));
@@ -208,7 +216,6 @@ async function sweepPlayer(env: Env, player: PlayerRow, now: number, units: Map<
   const fresh = claimable.filter((_, n) => claims[n]!.meta.changes === 1);
   if (fresh.length === 0) return 0;
 
-  const myGyms = new Set([...(player.home_gym_id ? [player.home_gym_id] : []), ...(JSON.parse(player.followed) as string[])]);
   const suspendedNow = (player.suspended_until ?? 0) > now;
   const throttleKey = (i: SourcedItem) => `wall:${i.wallId}`;
   const due = fresh.filter((i) => {

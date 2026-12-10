@@ -10,7 +10,7 @@ import { gameOn } from '../game';
 import { HIDDEN_NAME, namesSeenBy } from '../names';
 import { unitNames } from '../routes/crew';
 import { milestoneAuthor } from '../routes/feedReactions';
-import { newSetDue } from '../push/newSetDue';
+import { PUT_BACK_SQL, newSetDue } from '../push/newSetDue';
 import { NOT_VOID, REPEAT_LIVE } from '../voids';
 
 const DAY_MS = 86_400_000;
@@ -49,7 +49,7 @@ const ordinal = (n: number) => {
 };
 
 export type LostRow = { id: string; unit: string; tier: string; at: number; prev_user_id: string | null; slug: string };
-type SetRow = { id: string; wall_id: string; wall: string; slug: string; tz: string; started_at: number; set_date: number | null; ready_at: number | null; climbs: number };
+type SetRow = { id: string; wall_id: string; wall: string; slug: string; tz: string; started_at: number; set_date: number | null; ready_at: number | null; put_back: number; climbs: number };
 type LeagueRow = { week_start: number; floor: number; result: 'up' | 'stay' | 'down'; final_rank: number | null; slug: string; tz: string };
 type SendRow = { id: string; who_id: string; label: string; color: string; at: number; flash: number; wall: string; slug: string };
 type PaidRow = { week_start: number; slug: string; xp: number; n: number; wall_id: string; at: number };
@@ -284,7 +284,7 @@ export async function inboxItems(db: D1Database, playerId: string, opts: InboxOp
     db
       .prepare(
         `SELECT s.id, w.id AS wall_id, w.name AS wall, g.slug AS slug, g.timezone AS tz, s.started_at,
-           ss.set_date, r.ready_at,
+           ss.set_date, r.ready_at, ${PUT_BACK_SQL} AS put_back,
            (SELECT count(*) FROM climbs c WHERE c.set_id = s.id AND c.removed_at IS NULL) AS climbs
          FROM sets s JOIN walls w ON w.id = s.wall_id JOIN gyms g ON g.id = w.gym_id
          LEFT JOIN setter_sets ss ON ss.live_set_id = s.id AND ss.status = 'current'
@@ -362,7 +362,7 @@ export async function inboxItems(db: D1Database, playerId: string, opts: InboxOp
   // Sets and sends carry the stored wall name; climbers read Plastic's "Zone 15" as "Comp Wall 15".
   for (const r of [...sets.results, ...sends.results]) if (isGymSlug(r.slug)) r.wall = pieceName(r.slug, r.wall);
   const dueSets = sets.results.flatMap((r) => {
-    const due = newSetDue({ startedAt: r.started_at, setDate: r.set_date, readyAt: r.ready_at, timeZone: r.tz });
+    const due = newSetDue({ startedAt: r.started_at, setDate: r.set_date, readyAt: r.ready_at, timeZone: r.tz, putBack: r.put_back === 1 });
     return due && due.due > since && due.due <= now ? [{ ...r, ...due }] : [];
   });
   const items: SourcedItem[] = [

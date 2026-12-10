@@ -2,6 +2,7 @@
 // the inbox's own titles, and where a tap opens.
 import { SOCIAL_KINDS, type InboxItem } from '@vekt/shared';
 import type { SourcedItem } from '../inbox/items';
+import { safeZone } from './newSetDue';
 
 export type Push = {
   kind: InboxItem['kind'];
@@ -66,6 +67,6 @@ export const composePushes = (items: SourcedItem[], ctx: { gymNames: Map<string,
 
 /** 22:00 up to (not including) 08:00 in `timeZone`. */
 export const isQuiet = (now: number, timeZone: string): boolean => {
-  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone, hour: 'numeric', hourCycle: 'h23' }).format(now));
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: safeZone(timeZone), hour: 'numeric', hourCycle: 'h23' }).format(now));
   return hour >= QUIET_FROM_HOUR || hour < QUIET_UNTIL_HOUR;
 };

@@ -869,6 +869,6 @@ export const betaClips = sqliteTable(
 
 /** K15: the tick that first saw a live set complete and dated on its publish day. Never updated; pins its push hour. No player ids. */
 export const newSetReady = sqliteTable('new_set_ready', {
-  setId: text('set_id').primaryKey().references(() => sets.id),
+  setId: text('set_id').primaryKey(),
   readyAt: integer('ready_at').notNull(),
 });

@@ -53,6 +53,25 @@ describe('newSetDue', () => {
   });
 });
 
+describe('not new', () => {
+  it('a set dated after its publish day waits and never falls back to 18:00 today', () => {
+    expect(newSetDue({ startedAt: chi(10), setDate: chi(10) + 24 * H, readyAt: null, timeZone: CHI })).toBeNull();
+    expect(canBeReady({ startedAt: chi(10), setDate: chi(10) + 24 * H, pending: 0, timeZone: CHI })).toBe(false);
+  });
+  it('a set put back up (dated 1-7 days earlier) gives no push', () => {
+    const f = { startedAt: chi(10), setDate: chi(10) - 3 * 24 * H, readyAt: null, timeZone: CHI };
+    expect(newSetDue(f)).not.toBeNull();
+    expect(newSetDue({ ...f, putBack: true })).toBeNull();
+  });
+});
+
+describe('a bad time zone', () => {
+  it('falls back to Chicago instead of throwing', () => {
+    expect(localDayOf(chi(10), 'Not/AZone')).toBe('2026-11-25');
+    expect(newSetDue({ startedAt: chi(10), setDate: null, readyAt: null, timeZone: 'Not/AZone' })?.due).toBe(chi(18));
+  });
+});
+
 describe('canBeReady', () => {
   const base = { startedAt: chi(10), setDate: chi(9), pending: 0, timeZone: CHI };
   it('needs a wall dated on its publish day with nothing held back', () => {

@@ -65,6 +65,12 @@ function publish(setId: string, startedAt: number, o: Publish = {}) {
       values ('sc-gone-${setId}-${n}', 'ss-${setId}', '${wall}', ${startedAt}, ${startedAt}, ${n % 2 ? startedAt : 'null'}, ${n % 2 ? 'null' : startedAt})`);
   }
 }
+/** Puts a set back up the way publishSet(wasLive) does: its setter climbs already had live rows in an older game set. */
+const putBack = (setId: string) => {
+  f.db.exec(`insert into sets (id, wall_id, status, started_at, ended_at) values ('old-${setId}', 'w1', 'archived', 0, 1)`);
+  f.db.exec(`insert into climbs (id, set_id, source_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, style_tags_json, is_feature)
+    values ('oc-${setId}', 'old-${setId}', 'sc-${setId}-c0', 1, 0, 0, 'V5', 5, '#7f0f7e', '[]', 0)`);
+};
 const addLive = (setId: string, id: string) =>
   f.db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, style_tags_json, is_feature)
     values ('${id}', '${setId}', ${++seq}, 0, 0, 'V5', 5, '#7f0f7e', '[]', 0)`);
@@ -318,5 +324,54 @@ describe('following a gym (K21)', () => {
     await tick(chi(12));
     const theirs = sendPush.mock.calls.filter(([, sub]) => sub.endpoint.includes(`/${s.id}/`)).map(([, , p]) => p.body);
     expect(theirs).toEqual(['New set on Memorial Wall at Memorial City: 2 climbs']);
+  });
+});
+
+describe('fix wave', () => {
+  it('keeps a ready record for 16 days, and the inbox row does not move', async () => {
+    publish('s1', chi(12) - 14.5 * 24 * HOUR);
+    f.db.exec(`insert into new_set_ready (set_id, ready_at) values ('s1', ${chi(12) - 14.5 * 24 * HOUR})`);
+    await tick(chi(12));
+    expect(ready()).toEqual([{ set_id: 's1', ready_at: chi(12) - 14.5 * 24 * HOUR }]);
+    f.db.exec(`update new_set_ready set ready_at = ${chi(12) - 16.5 * 24 * HOUR}`);
+    await tick(chi(12, 10));
+    expect(ready()).toEqual([]);
+  });
+
+  it('a markReady failure is logged and the rest of the sweep still runs', async () => {
+    addPlayer(f.db, 'ana', 'Ana');
+    f.db.exec(`insert into layer_events (id, gym_id, layer_key, unit, unit_kind, tier, type, user_id, prev_user_id, at)
+      values ('e1', 'sst', 'w1:BASE', 'w1', 'wall', 'BASE', 'lost', 'me', 'ana', ${chi(12) - 60_000})`);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const prepare = f.env.DB.prepare.bind(f.env.DB);
+    vi.spyOn(f.env.DB, 'prepare').mockImplementation((q: string) => {
+      if (q.includes('AS pending')) throw new Error('d1 down');
+      return prepare(q);
+    });
+    await tick(chi(12));
+    expect(error).toHaveBeenCalled();
+    expect(pushes().map((p) => p[0])).toEqual(['Ana took The Arch']);
+  });
+
+  it('a gym with a bad time zone still sweeps, on the Chicago fallback', async () => {
+    f.db.exec(`update gyms set timezone = 'Not/AZone' where id = 'sst'`);
+    publish('s1', chi(11, 10));
+    await tick(chi(11, 10));
+    await tick(chi(12));
+    expect(sendPush).toHaveBeenCalledOnce();
+  });
+
+  it('a set dated tomorrow does not push at 18:00 today', async () => {
+    publish('s1', chi(10), { setDate: chi(10) + 24 * HOUR });
+    for (const t of [chi(10, 5), chi(18), chi(19)]) await tick(t);
+    expect(sendPush).not.toHaveBeenCalled();
+    expect(claims()).toBe(0);
+  });
+
+  it('a put-back of a set dated a few days earlier does not push at 18:00', async () => {
+    publish('s1', chi(10), { setDate: chi(10) - 3 * 24 * HOUR });
+    putBack('s1');
+    for (const t of [chi(10, 5), chi(18), chi(19)]) await tick(t);
+    expect(sendPush).not.toHaveBeenCalled();
   });
 });
