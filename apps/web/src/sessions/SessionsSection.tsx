@@ -1,13 +1,14 @@
 // Profile: the session list, one row per gym-day that opens its session page (sessions-feed spec, call 9), each with its private switch.
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { gymInfo, sessionId, type LogReason, type PlayerSession, type SessionPrivacyList } from '@vekt/shared';
+import { gymInfo, sessionId, type ImportedDay, type LogReason, type PlayerSession, type SessionPrivacyList } from '@vekt/shared';
 import { useState } from 'react';
 import { setSessionPrivate } from '../feed/api';
 import { privateNote } from '../feed/cards/SessionCard';
 import { useGameOn } from '../gym/useGameOn';
 import { SESSION_PRIVACY_KEY, useSessionPrivacy } from '../feed/useFeed';
 import { Switch } from '../push/NotificationSettings';
+import { importClimbLine, importDayLine } from '../safety/importCopy';
 import { sentOnTryLine, sessionLine } from './sessionCopy';
 import { useMe } from '../session';
 import { useSessions } from './useSessions';
@@ -125,6 +126,36 @@ function SessionList({ sessions }: { sessions: PlayerSession[] }) {
   );
 }
 
+/** K24: days of climbs imported from a CSV. No links, no privacy switch, no XP: nothing here was logged in VEKT. */
+export function ImportedDays({ days, moreDays }: { days: ImportedDay[]; moreDays: number }) {
+  if (days.length === 0) return null;
+  return (
+    <div data-imported-days className="flex flex-col pt-3">
+      <h3 className="text-[15px] font-semibold">Logged before VEKT</h3>
+      <ul>
+        {days.map((d) => (
+          <li key={d.day} data-imported-day={d.day} className="border-t border-hair first:border-t-0">
+            <details>
+              <summary className="vekt-press flex min-h-11 cursor-pointer list-none flex-col items-start justify-center gap-0.5 py-2 [&::-webkit-details-marker]:hidden">
+                <span className="text-[15px] font-semibold">{dayLabel(d.day)}</span>
+                <span className="text-[13px] text-fg-muted tabular-nums">{importDayLine(d)}</span>
+              </summary>
+              <ul className="flex flex-col gap-1 pb-2">
+                {d.climbs.map((c) => (
+                  <li key={c.id} className="break-words text-[15px] leading-[1.4]">
+                    {importClimbLine(c)}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </li>
+        ))}
+      </ul>
+      {moreDays > 0 ? <p className={note}>And {moreDays.toLocaleString('en-US')} earlier {moreDays === 1 ? 'day' : 'days'}.</p> : null}
+    </div>
+  );
+}
+
 export function SessionsSection({ enabled }: { enabled: boolean }) {
   const q = useSessions(enabled);
   if (q.isError) {
@@ -138,6 +169,19 @@ export function SessionsSection({ enabled }: { enabled: boolean }) {
     );
   }
   if (!q.data) return <p className={note} aria-busy="true">Reading your sessions.</p>;
-  if (q.data.sessions.length === 0) return <p className="text-[15px] leading-[1.4]">No sessions yet. Log a climb and it shows up here.</p>;
-  return <SessionList sessions={q.data.sessions} />;
+  const imported = <ImportedDays days={q.data.imported ?? []} moreDays={q.data.importedMoreDays ?? 0} />;
+  if (q.data.sessions.length === 0) {
+    return (
+      <>
+        <p className="text-[15px] leading-[1.4]">No sessions yet. Log a climb and it shows up here.</p>
+        {imported}
+      </>
+    );
+  }
+  return (
+    <>
+      <SessionList sessions={q.data.sessions} />
+      {imported}
+    </>
+  );
 }

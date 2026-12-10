@@ -2,7 +2,7 @@
 // download everything VEKT stores about you, or delete it.
 import { Link, useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { CREW_KEY } from '../crew/useCrew';
 import { Frame } from '../design/Frame';
 import { pill } from '../design/pill';
@@ -19,7 +19,11 @@ import { CrewSettings } from '../settings/CrewSettings';
 import { FollowingSettings } from '../settings/FollowingSettings';
 import { climberKey } from '../climber/api';
 import { cappedNote, downloadErrorLine } from '../safety/exportFile';
-import { BLOCKS_KEY, downloadMyClimbsCsv, downloadMyData, fetchBlocks, postPrivacy, postPrivateAccount, unblockPlayer } from '../safety/api';
+import { BLOCKS_KEY, IMPORTS_KEY, commitImport, downloadMyClimbsCsv, downloadMyData, fetchBlocks, fetchImports, postPrivacy, postPrivateAccount, previewImport, removeImport, unblockPlayer } from '../safety/api';
+import { ImportCsvView, type ImportPhase } from '../safety/ImportCsvView';
+import { importErrorLine } from '../safety/importCopy';
+import { PROGRESS_KEY } from '../profile/progress/useProgress';
+import { SESSIONS_KEY } from '../sessions/useSessions';
 import { ApiError, saveProfile, useMe, useRefreshMe } from '../session';
 import { LEAGUE_KEY } from '../stack/useLeague';
 import { Lede } from './Stage';
@@ -325,6 +329,84 @@ export function DownloadCsv() {
   );
 }
 
+/** K24: pick a CSV made from the template, see what it would do, then add it. Online only. */
+export function ImportCsv() {
+  const qc = useQueryClient();
+  const list = useQuery({ queryKey: IMPORTS_KEY, queryFn: fetchImports, retry: false });
+  const input = useRef<HTMLInputElement>(null);
+  const file = useRef<File | null>(null);
+  const [phase, setPhase] = useState<ImportPhase>({ kind: 'idle' });
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [removing, setRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState('');
+
+  const refreshYou = () => Promise.all([IMPORTS_KEY, PROGRESS_KEY, SESSIONS_KEY].map((queryKey) => qc.invalidateQueries({ queryKey })));
+
+  async function onFile(e: ChangeEvent<HTMLInputElement>) {
+    const picked = e.target.files?.[0];
+    e.target.value = ''; // so choosing the same file again fires a change
+    if (!picked) return;
+    file.current = picked;
+    setPhase({ kind: 'checking' });
+    try {
+      setPhase({ kind: 'preview', preview: await previewImport(picked) });
+    } catch (err) {
+      setPhase({ kind: 'error', line: importErrorLine(err) });
+    }
+  }
+
+  async function add() {
+    if (phase.kind !== 'preview' || !file.current) return;
+    setPhase({ kind: 'adding', preview: phase.preview });
+    try {
+      const { added } = await commitImport(file.current);
+      setPhase({ kind: 'done', added });
+      file.current = null;
+      void refreshYou();
+    } catch (err) {
+      setPhase({ kind: 'error', line: importErrorLine(err) });
+    }
+  }
+
+  async function remove(id: string) {
+    setRemoving(true);
+    setRemoveError('');
+    try {
+      await removeImport(id);
+      setConfirmId(null);
+      await refreshYou();
+    } catch {
+      setRemoveError('Couldn’t remove. Try again.');
+    } finally {
+      setRemoving(false);
+    }
+  }
+
+  return (
+    <ImportCsvView
+      phase={phase}
+      imports={list.data ?? []}
+      confirmId={confirmId}
+      removing={removing}
+      removeError={removeError}
+      inputRef={input}
+      onFile={(e) => void onFile(e)}
+      onPick={() => input.current?.click()}
+      onAdd={() => void add()}
+      onCancel={() => {
+        file.current = null;
+        setPhase({ kind: 'idle' });
+      }}
+      onAskRemove={(id) => {
+        setRemoveError('');
+        setConfirmId(id);
+      }}
+      onRemove={(id) => void remove(id)}
+      onKeep={() => setConfirmId(null)}
+    />
+  );
+}
+
 const MODES: { mode: ThemeMode; label: string }[] = [
   { mode: 'system', label: 'System' },
   { mode: 'light', label: 'Light' },
@@ -434,6 +516,7 @@ export function SettingsScreen() {
         <Section title="Your data">
           <Download />
           <DownloadCsv />
+          <ImportCsv />
           <div className="flex flex-col">
             <Link to="/settings/delete" className={rowLink}>
               Delete account

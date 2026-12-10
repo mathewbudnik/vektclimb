@@ -1,4 +1,4 @@
-import type { AdminAction, AdminReports, Report, ReportTarget } from '@vekt/shared';
+import { IMPORT_MAX_BYTES, type AdminAction, type AdminReports, type ImportList, type ImportPreview, type ImportResult, type Report, type ReportTarget } from '@vekt/shared';
 import { ApiError } from '../session';
 import { fileNameFrom } from './exportFile';
 
@@ -93,6 +93,40 @@ export async function saveDownload(path: string, fallbackName: string): Promise<
 
 export const downloadMyData = () => saveDownload('/api/me/export', 'vekt-export.json');
 export const downloadMyClimbsCsv = () => saveDownload('/api/me/export/ascents.csv', 'vekt-ascents.csv');
+
+// ---------- K24: import a past logbook ----------
+
+export const IMPORTS_KEY = ['imports'] as const;
+
+/** Every failure is `Error(code)` with the server's JSON body on `cause` (`bad_header` carries its message there). */
+async function importFailure(res: Response): Promise<Error> {
+  const body = (await res.json().catch(() => null)) as { error?: string } | null;
+  const code = body?.error ?? (res.status === 413 ? 'too_large' : res.status === 429 ? 'rate_limited' : res.status === 403 ? 'suspended' : String(res.status));
+  return new Error(code, { cause: body });
+}
+
+async function postCsv<T>(url: string, file: File): Promise<T> {
+  if (file.size > IMPORT_MAX_BYTES) throw new Error('too_large');
+  const res = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'text/csv' }, body: file });
+  if (!res.ok) throw await importFailure(res);
+  return (await res.json()) as T;
+}
+
+/** What the file would do. Writes nothing. */
+export const previewImport = (file: File) => postCsv<ImportPreview>('/api/me/imports/preview', file);
+/** Adds the file's climbs, all or none. */
+export const commitImport = (file: File) => postCsv<ImportResult>('/api/me/imports', file);
+
+export async function fetchImports(): Promise<ImportList['imports']> {
+  const res = await fetch('/api/me/imports', { credentials: 'same-origin' });
+  if (!res.ok) throw await importFailure(res);
+  return ((await res.json()) as ImportList).imports;
+}
+
+export async function removeImport(id: string): Promise<void> {
+  const res = await fetch(`/api/me/imports/${encodeURIComponent(id)}`, { method: 'DELETE', credentials: 'same-origin' });
+  if (!res.ok) throw await importFailure(res);
+}
 
 // ---------- the owner's review page (/admin/reports) ----------
 
