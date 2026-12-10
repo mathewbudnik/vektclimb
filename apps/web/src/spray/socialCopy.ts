@@ -1,5 +1,5 @@
 // Plain words for logging, voting, liking and commenting on a spray problem. Pure: no React, no game wording.
-import { gradeLabelOf, type SprayActivityPage, type SprayLog, type SprayLogResult } from '@vekt/shared';
+import { SPRAY_CROWD_MIN, gradeLabelOf, type SprayActivityPage, type SprayLog, type SprayLogResult } from '@vekt/shared';
 import { commentErrorFor } from '../climb/comments';
 import { GYM_TZ } from '../feed/cards/parts';
 import { whenLabel } from '../log/LogWhenPicker';
@@ -42,10 +42,14 @@ export const save = 'Save';
 export const cancel = 'Cancel';
 
 export const setAs = (grade: number | null): string => `Set as ${gradeLabelOf(grade, 'boulder')}`;
-/** "Climbers say V5 · 7 votes", or "2 of 3 votes in" with no number yet. null with no votes. */
-export function crowdLine(c: { grade: number | null; votes: number }): string | null {
+/**
+ * "Climbers say V5 · 7 votes", or "2 of 3 votes in" with no number yet. null with no votes. The number needs 3 votes other than the
+ * viewer's own, so a voter (`voted`) is told how many others have voted: "2 others voted so far".
+ */
+export function crowdLine(c: { grade: number | null; votes: number }, voted = false): string | null {
   if (c.grade !== null) return `Climbers say ${gradeLabelOf(c.grade, 'boulder')} · ${plural(c.votes, 'vote')}`;
-  return c.votes > 0 ? `${c.votes} of 3 votes in` : null;
+  if (voted) return c.votes > 1 ? `${plural(c.votes - 1, 'other')} voted so far` : null;
+  return c.votes > 0 ? `${c.votes} of ${SPRAY_CROWD_MIN} votes in` : null;
 }
 const shortDay = (at: number): string => {
   const f = new Intl.DateTimeFormat('en-US', { timeZone: GYM_TZ, day: 'numeric', month: 'short' }).formatToParts(at);

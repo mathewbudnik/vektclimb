@@ -96,6 +96,17 @@ describe('POST', () => {
     // Newlines, joiners and emoji stay allowed.
     for (const body of ['line one\nline two', 'a\u200db', 'fam 👨‍👩‍👧', 'می\u200cخواهم']) expect((await say(x.Q, x.a, body)).status, JSON.stringify(body)).toBe(201);
   });
+  it('an uppercase UUID id is stored lowercase, so the list, its cursor and the edit all find it', async () => {
+    const id = uuid().toUpperCase();
+    expect((await say(x.Q, x.a, 'first', id)).status).toBe(201);
+    expect(rowsOf('select id from spray_comments')).toEqual([{ id: id.toLowerCase() }]);
+    seedComments(x.a, 24, { start: Date.now() + 1000 });
+    const p1 = await page(x.Q, x.a);
+    expect(p1.nextCursor).not.toBeNull();
+    const p2 = await page(x.Q, x.a, p1.nextCursor!);
+    expect(p2.items.map((c) => c.id)).toContain(id.toLowerCase());
+    expect((await edit(x.Q, id.toLowerCase(), { body: 'changed' })).status).toBe(200);
+  });
   it('a suspended player is 403, a signed-out caller 401', async () => {
     expect((await say(x.X, x.a, 'hi')).status).toBe(403);
     expect((await say(null, x.a, 'hi')).status).toBe(401);

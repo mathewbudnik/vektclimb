@@ -24,9 +24,15 @@ describe('spray history readers', () => {
   it('feed/milestones.ts leaves spray sends out of grade milestones', () => {
     expect(read('feed/milestones.ts')).toMatch(/sendRows\([^)]*\{ spray: false \}\)/);
   });
-  it('no other file outside spray/ reads spray_logs', () => {
-    const allowed = new Set([...SPRAY_HISTORY_READERS, 'purge.ts', 'routes/export.ts', 'db/schema.ts']);
-    const offenders = walk(SRC).filter((f) => !f.startsWith('spray/') && !allowed.has(f) && /spray_logs/.test(read(f)));
-    expect(offenders).toEqual([]);
+  // The files that may touch spray_logs or import spray/history besides the readers, by path. A new file has to be added here on purpose.
+  const OTHER_USERS = ['purge.ts', 'routes/export.ts', 'spray/browse.ts', 'spray/problems.ts', 'spray/social.ts'];
+  const IMPORTS_HISTORY = /from '(\.\.?\/)+(spray\/)?history'|from '\.\/history'|from '(\.\.\/)+spray\/history'|from '\.\/spray\/history'/;
+  it('no file outside the readers and the named spray code reads spray_logs', () => {
+    const allowed = new Set([...SPRAY_HISTORY_READERS, ...OTHER_USERS, 'db/schema.ts', 'spray/history.ts']);
+    expect(walk(SRC).filter((f) => !allowed.has(f) && /spray_logs/.test(read(f)))).toEqual([]);
+  });
+  it('no file outside the readers and the named spray code imports spray/history', () => {
+    const allowed = new Set([...SPRAY_HISTORY_READERS, ...OTHER_USERS, 'spray/history.ts']);
+    expect(walk(SRC).filter((f) => !allowed.has(f) && IMPORTS_HISTORY.test(read(f)))).toEqual([]);
   });
 });

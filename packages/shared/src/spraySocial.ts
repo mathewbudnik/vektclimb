@@ -121,7 +121,8 @@ export const SprayActivityPageSchema = z.strictObject({
 });
 export type SprayActivityPage = z.infer<typeof SprayActivityPageSchema>;
 
-export const SprayCommentCreateSchema = z.strictObject({ id: z.string().uuid(), body: SprayCommentBodySchema });
+/** The id is stored lowercase: the comment cursor and the id routes only match lowercase. */
+export const SprayCommentCreateSchema = z.strictObject({ id: z.string().uuid().transform((s) => s.toLowerCase()), body: SprayCommentBodySchema });
 export type SprayCommentCreate = z.infer<typeof SprayCommentCreateSchema>;
 export const SprayCommentPatchSchema = z.strictObject({ body: SprayCommentBodySchema });
 export type SprayCommentPatch = z.infer<typeof SprayCommentPatchSchema>;

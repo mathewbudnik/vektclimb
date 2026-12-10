@@ -141,7 +141,7 @@ function atFor(day: string, tz: string, publishedAt: number | null, now: number)
 }
 
 const INSERT_LOG = `WITH r AS (
-    SELECT CASE WHEN ?8 = 'flash' AND EXISTS (SELECT 1 FROM spray_logs e WHERE e.user_id = ?4 AND e.problem_id = ?5 AND e.voided_at IS NULL AND e.at <= ?11)
+    SELECT CASE WHEN ?8 = 'flash' AND EXISTS (SELECT 1 FROM spray_logs e WHERE e.user_id = ?4 AND e.problem_id = ?5 AND e.voided_at IS NULL AND (e.at <= ?11 OR e.result = 'flash'))
                 THEN 'send' ELSE ?8 END AS result)
   INSERT INTO spray_logs (id, client_id, user_id, problem_id, wall_id, gym_id, result, tries, day, at, logged_at, note, updated_at)
   SELECT ?2, ?3, ?4, ?5, ?6, ?7, r.result, CASE r.result WHEN 'flash' THEN 1 WHEN 'attempt' THEN ifnull(?9, 1) ELSE ?9 END, ?10, ?11, ?12, ?13, ?12
@@ -216,7 +216,7 @@ const OWN_LIVE = 'EXISTS (SELECT 1 FROM spray_logs WHERE id = ?6 AND user_id = ?
 const noLog = () => fail('no_log', 404);
 
 const UPDATE_LOG = `WITH r AS (
-    SELECT CASE WHEN ?3 = 'flash' AND EXISTS (SELECT 1 FROM spray_logs e WHERE e.user_id = ?4 AND e.problem_id = ?5 AND e.id != ?2 AND e.voided_at IS NULL AND e.at <= ?7)
+    SELECT CASE WHEN ?3 = 'flash' AND EXISTS (SELECT 1 FROM spray_logs e WHERE e.user_id = ?4 AND e.problem_id = ?5 AND e.id != ?2 AND e.voided_at IS NULL AND (e.at <= ?7 OR e.result = 'flash'))
                 THEN 'send' ELSE ?3 END AS result)
   UPDATE spray_logs SET result = (SELECT result FROM r),
     tries = CASE (SELECT result FROM r) WHEN 'flash' THEN 1 WHEN 'attempt' THEN ifnull(?6, 1) ELSE ?6 END,
@@ -237,6 +237,9 @@ spraySocialRoutes.patch('/logs/:id', async (c) => {
   const db = c.env.DB;
   const own = await ownLog(db, id, player.id);
   if (!own) return noLog();
+  // An edit can turn an attempt into a send, so the problem must still be open to writes (undo, below, is always allowed).
+  const found = await problemForWrite(c, own.problem_id, player.id);
+  if (found instanceof Response) return found;
 
   const now = Date.now();
   const day = b.day ?? own.day;
@@ -246,11 +249,11 @@ spraySocialRoutes.patch('/logs/:id', async (c) => {
   const tries = b.tries === undefined ? own.tries : b.tries;
   const token = crypto.randomUUID();
   const results = await db.batch([
-    db.prepare(actGate('log_edit', OWN_LIVE)).bind(...actBinds(token, player.id, 'log_edit', now), id),
+    db.prepare(actGate('log_edit', `${OWN_LIVE} AND ${writableSql('?7', '?8')}`)).bind(...actBinds(token, player.id, 'log_edit', now), id, own.problem_id, found.staff ? 1 : 0),
     db.prepare(UPDATE_LOG).bind(token, id, b.result ?? own.result, player.id, own.problem_id, tries, at, day, note, now),
     byId(db, id),
   ]);
-  if (results[0]!.meta.changes === 0) return (await ownLog(db, id, player.id)) ? ((await explain(c, 'log_edit', player.id, null)) ?? changed()) : noLog();
+  if (results[0]!.meta.changes === 0) return (await ownLog(db, id, player.id)) ? ((await explain(c, 'log_edit', player.id, own.problem_id)) ?? changed()) : noLog();
   const made = results[2]!.results?.[0] as LogRow | undefined;
   return made ? c.json(answer(made)) : noLog();
 });

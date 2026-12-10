@@ -39,7 +39,7 @@ export async function sendRows(
   // With 'logged_at' the send's own time still comes along as effectiveAt: the session a send belongs to is its day.
   const late = atColumn === 'logged_at';
   const withSpray = opts.spray !== false;
-  const ascentColumns = SEND_COLUMNS.replace('a.effective_at AS at', `a.${atColumn} AS at`) + (withSpray ? ', NULL AS problemId' : '') + (late ? ', a.effective_at AS effectiveAt' : '');
+  const ascentColumns = SEND_COLUMNS.replace('a.effective_at AS at', `a.${atColumn} AS at`) + (withSpray ? ', NULL AS problemId, NULL AS problemAvailable' : '') + (late ? ', a.effective_at AS effectiveAt' : '');
   const sprayColumns = SPRAY_SEND_COLUMNS.replace('s.at AS at', `s.${atColumn === 'logged_at' ? 'logged_at' : 'at'} AS at`) + (late ? ', s.at AS effectiveAt' : '');
   const ascents = (who: string, since: string, until: string) => `SELECT ${ascentColumns} ${SEND_FROM} WHERE ${who} AND ${SEND_WHERE(since, until)}`;
   const spray = (who: string, since: string, until: string) => `SELECT ${sprayColumns} ${SPRAY_SEND_FROM} WHERE ${who} AND ${SPRAY_WHERE(since, until)}`;

@@ -2,7 +2,7 @@
 // first-run list). A spray send is a `spray_logs` row; no game table moves for it.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { FeedResponseSchema, ProgressSchema, SessionDetailSchema, SessionsSchema, WeeksSchema, type SessionCard } from '@vekt/shared';
-import { call, count, counted, db, h, logSpray, nowDay, patchLog, seedLogs, seedProblem, setup, undoLog, world, type P, type World } from './spray-social-helpers';
+import { call, count, counted, db, h, holdOn, logSpray, nowDay, patchLog, seedLogs, seedProblem, setup, undoLog, world, type P, type World } from './spray-social-helpers';
 
 let x: World;
 beforeEach(async () => {
@@ -55,6 +55,32 @@ describe('You: sessions', () => {
     await sendAs(x.Q, x.a, { day });
     const s = await sessions(x.Q);
     expect(s.sessions.find((d) => d.day === day)).toMatchObject({ sends: 1 });
+  });
+});
+
+describe('a send on a problem that is gone', () => {
+  it('still counts, but its row says the problem is not available (sessions and session page; the feed card has no per-climb links)', async () => {
+    await sendAs(x.Q, x.a);
+    await sendAs(x.Q, x.b);
+    await follow(x.R, x.Q);
+    const flags = async () => {
+      const mine = (await sessions(x.Q)).sessions.find((d) => d.day === nowDay())!;
+      const detail = SessionDetailSchema.parse(await json(await page(x.R, x.Q)));
+      const by = (k: { spray?: { problemId: string; problemAvailable: boolean } }[]) => Object.fromEntries(k.map((c) => [c.spray!.problemId, c.spray!.problemAvailable]));
+      return [by(mine.climbs), by(detail.climbs)];
+    };
+    for (const f of await flags()) expect(f).toEqual({ [x.a]: true, [x.b]: true });
+    const before = await progress(x.Q);
+    db().prepare('update spray_problems set hidden_at = 1 where id = ?').run(x.a);
+    db().prepare('update spray_problems set deleted_at = 1 where id = ?').run(x.b);
+    for (const f of await flags()) expect(f).toEqual({ [x.a]: false, [x.b]: false });
+    expect((await sessions(x.Q)).sessions.find((d) => d.day === nowDay())).toMatchObject({ sends: 2 });
+    expect(await progress(x.Q)).toEqual(before);
+    // A hold makes it unavailable too, and a retired wall.
+    db().prepare('update spray_problems set hidden_at = null, deleted_at = null where id in (?, ?)').run(x.a, x.b);
+    holdOn(x.a);
+    db().prepare("update spray_walls set status = 'retired' where id = ?").run(x.w);
+    for (const f of await flags()) expect(f).toEqual({ [x.a]: false, [x.b]: false });
   });
 });
 

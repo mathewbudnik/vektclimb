@@ -284,7 +284,8 @@ export const SessionDetailSchema = z.object({
       /** The owner may move this send to another day (it took no territory and holds nothing); the owner only. */
       canMoveDay: z.boolean().optional(),
       /** S5: a spray wall send; the problem it was on (`climbId` is the same id). */
-      spray: z.strictObject({ problemId: z.string() }).optional(),
+      /** `problemAvailable` is false once the problem is deleted, hidden, held or unpublished: no link on the row. */
+      spray: z.strictObject({ problemId: z.string(), problemAvailable: z.boolean() }).optional(),
     }),
   ),
   /** Tries counted that day at that gym; the owner only. */

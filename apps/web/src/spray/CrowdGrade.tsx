@@ -3,7 +3,7 @@ import { SPRAY_HISTORY_SHOWN, gradeLabelOf, type SprayCrowd, type SpraySocial } 
 import { crowdLine, historyHeading, historyRow, setAs } from './socialCopy';
 
 export function CrowdGrade({ grade, crowd, history, voted }: { grade: number | null; crowd: SprayCrowd; history: SpraySocial['history']; voted: number | null }) {
-  const line = crowdLine(crowd);
+  const line = crowdLine(crowd, voted !== null);
   const shown = history.slice(0, SPRAY_HISTORY_SHOWN);
   return (
     <section data-crowd aria-label="Grade" className="flex flex-col gap-1 px-4 pt-4 text-[15px] leading-[1.4]">

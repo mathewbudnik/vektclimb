@@ -57,6 +57,10 @@ describe('crowd grade and history', () => {
     expect(c.crowdLine({ grade: 5, votes: 1 })).toBe('Climbers say V5 · 1 vote');
     expect(c.crowdLine({ grade: null, votes: 2 })).toBe('2 of 3 votes in');
     expect(c.crowdLine({ grade: null, votes: 0 })).toBeNull();
+    // A voter's own vote is in `votes` but not in the 3 the number needs.
+    expect(c.crowdLine({ grade: null, votes: 3 }, true)).toBe('2 others voted so far');
+    expect(c.crowdLine({ grade: null, votes: 2 }, true)).toBe('1 other voted so far');
+    expect(c.crowdLine({ grade: null, votes: 1 }, true)).toBeNull();
   });
   it('historyRow', () => {
     const at = Date.UTC(2026, 11, 3, 18);

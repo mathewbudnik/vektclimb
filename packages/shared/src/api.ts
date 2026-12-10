@@ -677,8 +677,8 @@ export const SessionClimbSchema = z.object({
   scored: z.boolean(),
   reason: z.enum(LOG_REASONS).nullable(),
   sentOnTry: z.number().int().min(1).nullable().optional(),
-  /** S5: a spray wall send; the problem it was on. It is outside the game and always shows. */
-  spray: z.strictObject({ problemId: z.string() }).optional(),
+  /** S5: a spray wall send; the problem it was on. It is outside the game and always shows. `problemAvailable` is false once the problem is deleted, hidden, held or unpublished: the send still counts, but the row has no link. */
+  spray: z.strictObject({ problemId: z.string(), problemAvailable: z.boolean() }).optional(),
 });
 /** One gym-local calendar day of the player's ascents at one gym. `day` is YYYY-MM-DD in that gym's timezone. */
 export const SessionSchema = z.object({

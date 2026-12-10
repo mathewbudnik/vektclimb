@@ -45,6 +45,41 @@ describe('log', () => {
     // The same answer for another player on the same problem: their flash is their own first.
     expect(await (await logSpray(x.R, x.a, { result: 'flash' })).json()).toMatchObject({ log: { result: 'flash', tries: 1 } });
   });
+  it('at most one live flash per player and problem: a backdated flash after today’s flash is a send, in either order, and an undo promotes nothing', async () => {
+    db().prepare('update spray_problems set published_at = ? where id = ?').run(Date.now() - 10 * DAY, x.a);
+    const today = await (await logSpray(x.Q, x.a, { result: 'flash' })).json();
+    expect(today).toMatchObject({ log: { result: 'flash' } });
+    const back = (await (await logSpray(x.Q, x.a, { result: 'flash', day: dayAgo(1) })).json()) as { log: { id: string; result: string } };
+    expect(back.log.result).toBe('send');
+    expect((await undoLog(x.Q, (today as { log: { id: string } }).log.id)).status).toBe(204);
+    expect(rowsOf("select result from spray_logs where user_id = ? and voided_at is null", x.Q.id)).toEqual([{ result: 'send' }]);
+    // The other order: yesterday's flash first, today's flash is a send.
+    expect(await (await logSpray(x.R, x.a, { result: 'flash', day: dayAgo(1) })).json()).toMatchObject({ log: { result: 'flash' } });
+    expect(await (await logSpray(x.R, x.a, { result: 'flash' })).json()).toMatchObject({ log: { result: 'send' } });
+    // An edit to flash is demoted the same way while another flash is live.
+    const s = (await (await logSpray(x.R, x.a, { result: 'attempt', day: dayAgo(2) })).json()) as { log: { id: string } };
+    expect(await (await patchLog(x.R, s.log.id, { result: 'flash' })).json()).toMatchObject({ log: { result: 'send' } });
+    expect(rowsOf("select count(*) n from spray_logs where user_id = ? and result = 'flash' and voided_at is null", x.R.id)).toEqual([{ n: 1 }]);
+  });
+  it('an edit is refused on a problem that is deleted, hidden, held or retired; undo still works', async () => {
+    const made = (await (await logSpray(x.Q, x.a, { result: 'attempt' })).json()) as { log: { id: string } };
+    db().prepare('update spray_problems set hidden_at = 1 where id = ?').run(x.a);
+    const r = await patchLog(x.Q, made.log.id, { result: 'send' });
+    expect([404, 409]).toContain(r.status);
+    expect(rowsOf('select result from spray_logs where id = ?', made.log.id)).toEqual([{ result: 'attempt' }]);
+    db().prepare('update spray_problems set hidden_at = null, deleted_at = 1 where id = ?').run(x.a);
+    expect([404, 409]).toContain((await patchLog(x.Q, made.log.id, { result: 'send' })).status);
+    db().prepare('update spray_problems set deleted_at = null where id = ?').run(x.a);
+    db().prepare("insert into moderation_holds (target_type, target_id, held_at) values ('spray_problem', ?, 1)").run(x.a);
+    expect([404, 409]).toContain((await patchLog(x.Q, made.log.id, { result: 'send' })).status);
+    expect((await undoLog(x.Q, made.log.id)).status).toBe(204);
+  });
+  it('race: the problem is hidden after the edit’s reads, so nothing is written', async () => {
+    const made = (await (await logSpray(x.Q, x.a, { result: 'attempt' })).json()) as { log: { id: string } };
+    beforeBatch(() => void db().prepare('update spray_problems set hidden_at = 1 where id = ?').run(x.a));
+    expect([404, 409]).toContain((await patchLog(x.Q, made.log.id, { result: 'send' })).status);
+    expect(rowsOf('select result from spray_logs where id = ?', made.log.id)).toEqual([{ result: 'attempt' }]);
+  });
   it('a flash after an undone log is a flash again, and a same-day backdated attempt still counts as earlier', async () => {
     const first = (await (await logSpray(x.Q, x.a, { result: 'attempt' })).json()) as { log: { id: string } };
     expect((await undoLog(x.Q, first.log.id)).status).toBe(204);
@@ -328,9 +363,9 @@ describe('edit and undo', () => {
     expect((await patchLog(x.R, own, { note: 'x' })).status).toBe(403);
     expect((await undoLog(x.R, own)).status).toBe(204);
   });
-  it('an edit or undo on a hidden problem still works for the climber’s own log', async () => {
+  it('an undo on a hidden problem still works for the climber’s own log; an edit does not', async () => {
     db().prepare('update spray_problems set hidden_at = 1 where id = ?').run(x.a);
-    expect((await patchLog(x.Q, logId, { note: 'x' })).status).toBe(200);
+    expect((await patchLog(x.Q, logId, { note: 'x' })).status).toBe(404);
     expect((await undoLog(x.Q, logId)).status).toBe(204);
   });
   it('the 31st edit or undo in an hour is 429', async () => {
@@ -375,4 +410,4 @@ describe('statements', () => {
   });
 });
 // Measured: statements prepared in one request, auth and staff lookups included. D1 Free allows 50 an invocation; the plan's ceiling is 30.
-const PINNED_LOGS = { post: 15, replay: 5, edit: 8, undo: 6, refused: 10, limited: 16 };
+const PINNED_LOGS = { post: 15, replay: 5, edit: 14, undo: 6, refused: 10, limited: 16 };
