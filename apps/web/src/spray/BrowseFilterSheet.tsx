@@ -62,7 +62,8 @@ export function BrowseFilterSheet({
   ];
   return (
     <Sheet title="Filter problems" onClose={onClose}>
-      <div className="flex flex-col gap-5 pb-2">
+      <div className="flex max-h-[calc(85dvh-5rem)] flex-col">
+      <div className="flex min-h-0 flex-col gap-5 overflow-y-auto pb-2">
         <fieldset className="flex flex-col gap-2">
           <legend className="pb-1 text-[15px] font-medium">Grade</legend>
           <div className="flex gap-2">
@@ -106,7 +107,8 @@ export function BrowseFilterSheet({
           </div>
           {full && <p className="text-[13px] text-fg-muted">{stylesMax}</p>}
         </div>
-        <div className="flex flex-wrap gap-2">
+      </div>
+        <div className="flex shrink-0 flex-wrap gap-2 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <button type="button" onClick={() => change({ ...clearedBrowse(draft), q: draft.q })} className={BTN}>{clearFilters}</button>
           <button type="button" data-apply disabled={count === 0} onClick={() => onApply(draft)} className={`${BTN} bg-fg text-bg`}>{showCount(count)}</button>
         </div>

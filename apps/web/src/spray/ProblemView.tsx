@@ -18,7 +18,7 @@ import { signedOut } from './problemsApi';
 import { PhotoViewer } from './PhotoViewer';
 import { Legend, ProblemLayer } from './ProblemLayer';
 import { hiddenLine, removedLine, roleSummaryText, saveError } from './problemsCopy';
-import { neighbours, problemHref } from './problemNav';
+import { navigateOptions, neighbours, problemHref } from './problemNav';
 import { useBrowse } from './useBrowse';
 import { useHolds } from './useHolds';
 import { usePhotoUrl } from './usePhotoUrl';
@@ -128,20 +128,21 @@ function Ask({ text, yes, no, onYes, onNo }: { text: string; yes: string; no: st
   );
 }
 
-type Steps = { nav: NonNullable<ReturnType<typeof neighbours>>; list: string; go: (href: string) => void; more: () => Promise<string | null> };
+type Go = (href: string, opts?: { replace?: boolean }) => void;
+type Steps = { nav: NonNullable<ReturnType<typeof neighbours>>; list: string; go: Go; more: () => Promise<string | null> };
 
 /** Previous and Next through the list this problem was opened from. Buttons only: the arrow keys stay with the photo's pan. */
 function StepRow({ steps }: { steps: Steps }) {
   const { nav, list, go, more } = steps;
   return (
     <div role="group" aria-label="Problems in this list" className="flex gap-2 px-4 pb-2">
-      <button type="button" disabled={nav.prev === null} onClick={() => nav.prev && go(problemHref(nav.prev, list))} className={BTN}>{prevWord}</button>
+      <button type="button" disabled={nav.prev === null} onClick={() => nav.prev && go(problemHref(nav.prev, list), { replace: true })} className={BTN}>{prevWord}</button>
       <button
         type="button"
         disabled={nav.next === null && !nav.needsMore}
         onClick={() => {
-          if (nav.next) go(problemHref(nav.next, list));
-          else void more().then((id) => id && go(problemHref(id, list)));
+          if (nav.next) go(problemHref(nav.next, list), { replace: true });
+          else void more().then((id) => id && go(problemHref(id, list), { replace: true }));
         }}
         className={BTN}
       >
@@ -302,7 +303,7 @@ function Loaded({ p, go, steps, offline }: { p: SprayProblem; go: (href: string)
 }
 
 /** The screen for one problem id. Router-free: links go through `go`, the back control comes in as `back`. `list` is the list it was opened from. */
-export function ProblemViewView({ problemId, list, go, back }: { problemId: string; list?: string; go: (href: string) => void; back?: ReactNode }) {
+export function ProblemViewView({ problemId, list, go, back }: { problemId: string; list?: string; go: Go; back?: ReactNode }) {
   const me = useMe();
   const user = me.data ?? undefined;
   const ok = user?.profileComplete === true;
@@ -372,7 +373,7 @@ export function ProblemViewScreen() {
   const router = useRouter();
   const { problemId } = useParams({ from: '/spray/problem/$problemId' });
   const { list } = useSearch({ from: '/spray/problem/$problemId' });
-  const go = (href: string) => void router.navigate({ href });
+  const go: Go = (href, opts) => void router.navigate(navigateOptions(href, opts));
   // With no earlier screen in the app (a shared link), back goes to this problem's wall once it is known, else the map.
   const wall = useProblem(problemId, false).data?.wall.id;
   return <ProblemViewView problemId={problemId} list={list} go={go} back={<SprayBack go={go} fallback={wall ? `/spray/${encodeURIComponent(wall)}` : '/'} />} />;

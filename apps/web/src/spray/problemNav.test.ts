@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { neighbours, problemHref } from './problemNav';
+import { navigateOptions, neighbours, problemHref } from './problemNav';
 
 const page = (ids: string[], nextCursor: string | null = null) => ({ items: ids.map((id) => ({ id })), nextCursor });
 
@@ -38,5 +38,12 @@ describe('problemHref', () => {
   });
   it('has no list when there is none', () => {
     expect(problemHref('a1', null)).toBe('/spray/problem/a1');
+  });
+});
+
+describe('navigateOptions', () => {
+  it('replaces the history entry only when asked, keeping the address whole', () => {
+    expect(navigateOptions('/spray/problem/a?list=x', { replace: true })).toEqual({ href: '/spray/problem/a?list=x', replace: true });
+    expect(navigateOptions('/spray/w1')).toEqual({ href: '/spray/w1', replace: false });
   });
 });

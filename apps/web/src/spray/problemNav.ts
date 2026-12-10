@@ -17,3 +17,6 @@ export function neighbours(pages: Pages, id: string): { prev: string | null; nex
 /** A problem's address, with the list it was opened from (`browseKey`) when there is one. */
 export const problemHref = (id: string, listKey: string | null): string =>
   `/spray/problem/${encodeURIComponent(id)}${listKey ? `?list=${encodeURIComponent(listKey)}` : ''}`;
+
+/** What the router is given for a link. Previous and Next replace the entry, so system Back leaves the list's problems in one step. */
+export const navigateOptions = (href: string, opts?: { replace?: boolean }): { href: string; replace: boolean } => ({ href, replace: opts?.replace === true });
