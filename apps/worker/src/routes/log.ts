@@ -33,7 +33,7 @@ import { pushSweepFor } from '../push/sweep';
 import { applyFreshProgress } from '../sets/fresh';
 import { gameOn } from '../game';
 import { currentPlacement, nextPlacement, placementSends } from '../placement';
-import { gymNoonMs, hasVisit, isOpenAt, localDay, visitStatement, type OpenHours } from '../visits';
+import { backdatedAt, hasVisit, isOpenAt, localDay, visitStatement, type OpenHours } from '../visits';
 
 export { isOpenAt, type OpenHours } from '../visits';
 
@@ -84,15 +84,6 @@ async function gradesOfSets(db: D1Database, setIds: string[]): Promise<Map<strin
     .all<{ set_id: string; grade_numeric: number }>();
   for (const r of results) out.set(r.set_id, [...(out.get(r.set_id) ?? []), r.grade_numeric]);
   return out;
-}
-
-/** How far back a send can be dated: the You window (`routes/sessions.ts`). */
-const SEND_DAY_MAX_BACK = 83;
-
-/** `YYYY-MM-DD` minus `n` calendar days. */
-function dayMinus(day: string, n: number): string {
-  const [y, m, d] = day.split('-').map(Number);
-  return new Date(Date.UTC(y!, m! - 1, d! - n)).toISOString().slice(0, 10);
 }
 
 /**
@@ -293,14 +284,10 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
   };
   const today = localDay(now, gym.timezone);
   // A send that names an earlier gym day (`day`) is back-dated: filed at that day's gym noon, never proven by a position.
-  const earliestDay = dayMinus(today, SEND_DAY_MAX_BACK);
   const timeOf = (s: LogSend, climb: ClimbRow): { effectiveAt: number; backDated: boolean } | null => {
     if (s.day === undefined || s.day === today) return { effectiveAt: Math.min(s.tappedAt, now), backDated: false };
-    if (s.day > today || s.day < earliestDay || s.day < localDay(climb.set_started_at, gym.timezone)) return null;
-    const lastMs = Math.min(climb.ended_at ?? Infinity, climb.removed_at ?? Infinity) - 1;
-    const effectiveAt = Math.min(Math.max(gymNoonMs(s.day, gym.timezone), climb.set_started_at), lastMs);
-    // An impossible date (30 Feb) or a set that ended before that day: the clamped instant isn't on the named day.
-    return localDay(effectiveAt, gym.timezone) === s.day ? { effectiveAt, backDated: true } : null;
+    const effectiveAt = backdatedAt(s.day, gym.timezone, climb, today);
+    return effectiveAt === null ? null : { effectiveAt, backDated: true };
   };
   const provenAt = (s: LogSend, effectiveAt: number, backDated: boolean) =>
     !backDated && s.geo !== null && isGeoVerified(s.geo, gym, cfg) && isOpenAt(effectiveAt, gym.timezone, x.hours);

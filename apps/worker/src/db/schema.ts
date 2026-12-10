@@ -271,6 +271,18 @@ export const ascents = sqliteTable(
   ],
 );
 
+/** 0059: a deleted send. The ascents row stays (append-only, and its client_id keeps a replayed log a no-op). */
+export const ascentVoids = sqliteTable(
+  'ascent_voids',
+  {
+    ascentId: text('ascent_id').primaryKey(),
+    userId: text('user_id').notNull(),
+    clientId: text('client_id').notNull(),
+    voidedAt: integer('voided_at').notNull(),
+  },
+  (t) => [index('ascent_voids_user_idx').on(t.userId, t.voidedAt)],
+);
+
 export const bankEvents = sqliteTable(
   'bank_events',
   {

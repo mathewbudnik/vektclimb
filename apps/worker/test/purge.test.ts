@@ -43,6 +43,7 @@ function seedEverything(id: string) {
   f.db.exec(`insert into session (id, expires_at, token, created_at, updated_at, user_id) values ('sess-${id}', ${NOW + DAY}, 'tok-${id}', ${t}, ${t}, '${id}')`);
   f.db.exec(`insert into account (id, account_id, provider_id, user_id, created_at, updated_at) values ('acc-${id}', '${id}', 'google', '${id}', ${t}, ${t})`);
   ascent(`a-${id}`, id, 'c1');
+  f.db.exec(`insert into ascent_voids (ascent_id, user_id, client_id, voided_at) values ('a-${id}', '${id}', 'c-a-${id}', ${t})`);
   f.db.exec(`insert into bank_events (id, set_id, tier, user_id, xp, share, created_at) values ('be-${id}', 's1', 'CORE', '${id}', 30, 'top', ${t})`);
   f.db.exec(`insert into banners (id, user_id, set_id, tier, created_at) values ('bn-${id}', '${id}', 's1', 'CORE', ${t})`);
   f.db.exec(`insert into crew_attempts (user_id, at) values ('${id}', ${t})`);
@@ -79,6 +80,7 @@ const count = (sql: string, id: string) => (f.db.prepare(sql).get(id) as { n: nu
 
 const ROWS_OF: Record<string, string> = {
   ascents: 'select count(*) n from ascents where user_id = ?',
+  ascent_voids: 'select count(*) n from ascent_voids where user_id = ?',
   bank_events: 'select count(*) n from bank_events where user_id = ?',
   banners: 'select count(*) n from banners where user_id = ?',
   crew_attempts: 'select count(*) n from crew_attempts where user_id = ?',

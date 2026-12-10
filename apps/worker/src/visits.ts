@@ -66,6 +66,32 @@ export function gymNoonMs(day: string, timeZone: string): number {
   return naive - zoneOffsetMinutes(first, timeZone) * 60_000;
 }
 
+/** How far back a send can be dated: the You window (`routes/sessions.ts`). */
+export const SEND_DAY_MAX_BACK = 83;
+
+/** `YYYY-MM-DD` minus `n` calendar days. */
+export function dayMinus(day: string, n: number): string {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(Date.UTC(y!, m! - 1, d! - n)).toISOString().slice(0, 10);
+}
+
+/**
+ * The instant a send is filed at when it names a gym day other than today, or null when that day is refused:
+ * in the future, more than SEND_DAY_MAX_BACK days back, before the climb's set started, or an impossible date
+ * (30 Feb) or a set that ended before that day, where the clamped instant isn't on the named day.
+ */
+export function backdatedAt(
+  day: string,
+  tz: string,
+  climb: { set_started_at: number; ended_at: number | null; removed_at: number | null },
+  today: string,
+): number | null {
+  if (day > today || day < dayMinus(today, SEND_DAY_MAX_BACK) || day < localDay(climb.set_started_at, tz)) return null;
+  const lastMs = Math.min(climb.ended_at ?? Infinity, climb.removed_at ?? Infinity) - 1;
+  const at = Math.min(Math.max(gymNoonMs(day, tz), climb.set_started_at), lastMs);
+  return localDay(at, tz) === day ? at : null;
+}
+
 // ---------- rows ----------
 
 /** The upsert as a statement: first sighting of the day inserts, later ones move `last_seen` only. */

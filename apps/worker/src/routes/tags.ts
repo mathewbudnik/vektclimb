@@ -59,10 +59,17 @@ tagsRoutes.put('/sends/:clientId/note', async (c) => {
   if (!parsed.success) return c.json({ error: 'invalid', field: 'note' }, 400);
   c.header('Cache-Control', 'no-store');
   const r = await c.env.DB
-    .prepare('UPDATE ascents SET note = ? WHERE client_id = ? AND user_id = ?')
+    .prepare(
+      `UPDATE ascents SET note = ? WHERE client_id = ? AND user_id = ?
+       AND NOT EXISTS (SELECT 1 FROM ascent_voids v WHERE v.ascent_id = ascents.id)`,
+    )
     .bind(parsed.data.note || null, c.req.param('clientId'), player.id)
     .run();
-  if (r.meta.changes === 0) return c.json({ error: 'no_send' }, 404);
+  if (r.meta.changes === 0) {
+    // A deleted send keeps no note, and says so quietly: the climber's device may still hold a queued edit of it.
+    const row = await c.env.DB.prepare('SELECT 1 AS x FROM ascents WHERE client_id = ? AND user_id = ?').bind(c.req.param('clientId'), player.id).first();
+    if (!row) return c.json({ error: 'no_send' }, 404);
+  }
   return c.json({ ok: true });
 });
 

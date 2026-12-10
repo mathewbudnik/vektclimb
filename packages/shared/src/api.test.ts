@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LayerStateSchema, TerritorySchema, TerritoryStateSchema, BountySchema, GymPayloadSchema, GymWallSchema, LeagueBoardSchema, LogResponseSchema, LogSendSchema, LOG_REJECT_REASONS, TriesBodySchema, ProjectBodySchema, ProjectRowSchema, MeSchema } from './api';
+import { EditAscentSchema } from './tags';
 
 const wall = {
   id: 'w1',
@@ -164,5 +165,22 @@ describe('projects and tries schemas', () => {
     const row = { climbId: 'c1', gym: 'sst', wallId: 'w1', wall: 'Zone 1', grade: 'V4', hold: 'Purple', holdColor: '#7f0f7e', setStartedAt: null, tries: 3, sentOnTry: null, sentAt: null, createdAt: 1 };
     expect(ProjectRowSchema.safeParse(row).success).toBe(true);
     expect(ProjectRowSchema.safeParse({ ...row, gym: 'nope' }).success).toBe(false);
+  });
+});
+
+describe('EditAscentSchema', () => {
+  it('takes a day, a note or both; trims the note; an empty note is a clear', () => {
+    expect(EditAscentSchema.parse({ day: '2026-11-15' })).toEqual({ day: '2026-11-15' });
+    expect(EditAscentSchema.parse({ note: '  beta  ' })).toEqual({ note: 'beta' });
+    expect(EditAscentSchema.parse({ note: '' })).toEqual({ note: '' });
+    expect(EditAscentSchema.parse({ day: '2026-11-15', note: 'x' })).toEqual({ day: '2026-11-15', note: 'x' });
+  });
+
+  it('refuses an empty body, a malformed day and a note over 500', () => {
+    expect(EditAscentSchema.safeParse({}).success).toBe(false);
+    expect(EditAscentSchema.safeParse({ day: '15 Nov' }).success).toBe(false);
+    expect(EditAscentSchema.safeParse({ day: '2026-1-5' }).success).toBe(false);
+    expect(EditAscentSchema.safeParse({ note: 'x'.repeat(501) }).success).toBe(false);
+    expect(EditAscentSchema.safeParse({ note: 'x'.repeat(500) }).success).toBe(true);
   });
 });
