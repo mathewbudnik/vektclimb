@@ -76,8 +76,8 @@ export function ProblemLayer({ holds, allHolds, photo, k, dim, chosen }: Props) 
         ?.filter((h) => !used.has(h.id))
         .map((h) => (
           <g key={h.id} data-hold={h.id} data-faint="true" {...chosenAttr(h.id)}>
-            <polygon points={attr(h.points, photo)} fill="none" stroke="black" strokeOpacity={0.3} strokeWidth={2.5} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-            <polygon points={attr(h.points, photo)} fill="none" stroke="white" strokeOpacity={h.id === chosen ? 1 : 0.5} strokeWidth={h.id === chosen ? 2.5 : 1} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+            <polygon points={attr(h.points, photo)} fill="none" stroke={HALO_DARK} strokeOpacity={0.6} strokeWidth={3.5} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+            <polygon points={attr(h.points, photo)} fill="none" stroke={HALO_LIGHT} strokeOpacity={h.id === chosen ? 1 : 0.7} strokeWidth={h.id === chosen ? 2.5 : 1.5} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
           </g>
         ))}
       {holds.map((h) => {
@@ -86,16 +86,16 @@ export function ProblemLayer({ holds, allHolds, photo, k, dim, chosen }: Props) 
         return (
           <g key={h.id} data-hold={h.id} data-role={h.role} data-removed={h.removed ? 'true' : 'false'} {...chosenAttr(h.id)}>
             {h.id === chosen && <polygon data-chosen-ring points={attr(h.points, photo)} fill="none" className="stroke-yours" strokeWidth={7} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
-            <Outline points={h.points} photo={photo} ink={ink} width={h.role === 'foot' ? 1.5 : 2} fill={h.role === 'foot'} dashed={h.removed} />
+            <Outline points={h.points} photo={photo} ink={ink} width={h.role === 'foot' ? 2 : 2.5} fill={h.role === 'foot'} dashed={h.removed} />
             {h.role === 'finish' && (
               <g data-finish-ring>
-                <Outline points={finishRing(h.points, photo)} photo={photo} ink={ink} width={2} dashed={h.removed} />
+                <Outline points={finishRing(h.points, photo)} photo={photo} ink={ink} width={2.5} dashed={h.removed} />
               </g>
             )}
             {h.role === 'start' &&
               tails(h.points, photo, starts === 1 ? 2 : 1, k).map(([a, b], i) => (
                 <g key={i} data-tail>
-                  {[[HALO_LIGHT, 7], [HALO_DARK, 5], [ink, 3]].map(([stroke, w]) => (
+                  {[[HALO_LIGHT, 7.5], [HALO_DARK, 5.5], [ink, 3.5]].map(([stroke, w]) => (
                     <line key={stroke} x1={a[0] * photo.width} y1={a[1] * photo.height} x2={b[0] * photo.width} y2={b[1] * photo.height} stroke={stroke as string} strokeWidth={w as number} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
                   ))}
                 </g>

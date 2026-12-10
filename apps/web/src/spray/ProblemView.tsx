@@ -183,7 +183,7 @@ function Loaded({ p, go }: { p: SprayProblem; go: (href: string) => void }) {
         />
       )}
       <div className="flex flex-wrap gap-2 px-4 pt-4">
-        {p.canEdit && (
+        {p.canEdit && !(p.own && p.hidden) && (
           <A href={`/spray/problem/${encodeURIComponent(p.id)}/edit`} go={go} className={BTN}>Edit</A>
         )}
         {p.own && ask === null && (

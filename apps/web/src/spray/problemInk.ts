@@ -3,7 +3,8 @@
 // (problemInk.test.ts computes it). Colour is the second cue; shape and letters say the role first.
 import type { SprayRole } from '@vekt/shared';
 
-export const ROLE_INK: Record<SprayRole, string> = { start: '#4ade80', hand: '#ffffff', foot: '#22d3ee', finish: '#f472b6' };
+/** Light inks: 3:1 against the dimmed wall even for a pale photo (grey 220 under the dim is about grey 121). */
+export const ROLE_INK: Record<SprayRole, string> = { start: '#b7f7c8', hand: '#ffffff', foot: '#a5f3fc', finish: '#fbcfe8' };
 export const HALO_DARK = '#000000';
 export const HALO_LIGHT = '#ffffff';
 /** The ruling: the dimmed wall is 45% black. */
@@ -23,4 +24,10 @@ const luminance = (hex: string): number => {
 export function contrast(a: string, b: string): number {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (hi! + 0.05) / (lo! + 0.05);
+}
+
+/** What a wall of grey level `grey` (0 to 255) looks like under the dim. */
+export function dimmedWall(grey: number): string {
+  const v = Math.round(grey * (1 - DIM_OPACITY)).toString(16).padStart(2, '0');
+  return `#${v}${v}${v}`;
 }

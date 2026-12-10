@@ -142,12 +142,13 @@ export function DetailsStep({
     <div data-details className="flex flex-col gap-4 pb-6">
       <StepLine step="details" />
       <p className="px-4 text-[15px] text-fg-muted">{angleDeg}° wall</p>
-      <Field label="Name">
-        <div className="flex gap-2">
+      <div className="flex gap-2 px-4 text-[15px]">
+        <label className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="font-medium">Name</span>
           <input type="text" value={f.name} maxLength={SPRAY_PROBLEM_NAME_MAX} onChange={(e) => dispatch({ type: 'name', value: e.target.value })} className={FIELD} autoComplete="off" />
-          <button type="button" onClick={() => dispatch({ type: 'random', rand })} className={BTN}>Random</button>
-        </div>
-      </Field>
+        </label>
+        <button type="button" aria-label="Random name" onClick={() => dispatch({ type: 'random', rand })} className={`${BTN} self-end`}>Random</button>
+      </div>
       <Field label="Grade">
         <select data-grade value={f.grade === null ? '' : String(f.grade)} onChange={(e) => dispatch({ type: 'grade', value: e.target.value === '' ? null : Number(e.target.value) })} className={FIELD}>
           <option value="">{gradeLabelOf(null, 'boulder')}</option>

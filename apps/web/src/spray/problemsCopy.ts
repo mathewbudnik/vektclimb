@@ -80,6 +80,8 @@ export function saveError(e: unknown): string {
       return 'This problem was already saved from another place. Open it from Your problems.';
     case 'too_large':
       return 'This problem is too big to save. Remove some holds or text.';
+    case 'hidden':
+      return 'Staff hid this problem. You can delete it but not change it.';
     case 'not_staff':
       return "Only this gym's staff can do that.";
     case 'not_found':

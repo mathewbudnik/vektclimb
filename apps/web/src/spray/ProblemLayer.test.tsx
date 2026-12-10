@@ -82,7 +82,24 @@ describe('ProblemLayer marks', () => {
   it('a start tail has the same three strokes', () => {
     const h = render({ holds: [mk(1, 'start'), mk(3, 'finish')] });
     const tail = h.match(/<g data-tail="true">.*?<\/g>/)![0];
-    expect([...tail.matchAll(/<line[^>]*stroke="([^"]+)"/g)].map((m) => m[1])).toEqual(['#ffffff', '#000000', '#4ade80']);
+    expect([...tail.matchAll(/<line[^>]*stroke="([^"]+)"/g)].map((m) => m[1])).toEqual(['#ffffff', '#000000', '#b7f7c8']);
+  });
+  it('unused holds in the picker are 1.5 px, 70% white over a dark halo', () => {
+    const all = [mk(5, 'hand')].map((h) => ({ id: h.id, points: h.points }));
+    const g = render({ holds: [mk(1, 'start')], allHolds: all }).match(/<g[^>]*data-faint="true"[^>]*>.*?<\/g>/)![0];
+    const polys = [...g.matchAll(/<polygon[^>]*>/g)].map((m) => m[0]);
+    expect(polys).toHaveLength(2);
+    expect(polys[0]).toContain('stroke="#000000"');
+    expect(polys[0]).toContain('stroke-width="3.5"');
+    expect(polys[1]).toContain('stroke="#ffffff"');
+    expect(polys[1]).toContain('stroke-opacity="0.7"');
+    expect(polys[1]).toContain('stroke-width="1.5"');
+  });
+  it('role strokes are 2.5 px and tails 3.5 px', () => {
+    const h = render({ holds: [mk(1, 'start'), mk(2, 'hand'), mk(3, 'finish')] });
+    const hand = h.match(/<g[^>]*data-role="hand"[^>]*>.*?<\/g>/)![0];
+    expect([...hand.matchAll(/<polygon[^>]*stroke-width="([\d.]+)"/g)].map((m) => m[1])).toEqual(['6.5', '4.5', '2.5']);
+    expect(h.match(/<g data-tail="true">.*?<\/g>/)![0]).toContain('stroke-width="3.5"');
   });
   it('dims at the ruled 45%', () => {
     expect(render({ holds: [mk(2, 'hand')], dim: true }).match(/<rect[^>]*data-dim[^>]*>/)![0]).toContain('fill-opacity="0.45"');

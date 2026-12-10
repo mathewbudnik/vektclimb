@@ -53,6 +53,7 @@ describe('problemsCopy', () => {
     expect(saveError(err('rate_limited', { limit: 'drafts' }))).toBe('You have 10 drafts on this wall. Publish or delete one first.');
     expect(saveError(err('rate_limited', { limit: 'hour' }))).toBe('Too many changes in the last hour. Try again later.');
     expect(saveError(err('rate_limited', { limit: 'photo' }))).toBe('This wall has 2,000 problems, the most it can hold.');
+    expect(saveError(err('hidden', { status: 403 }))).toBe('Staff hid this problem. You can delete it but not change it.');
     expect(saveError(err('suspended'))).toBe("Your account can't set problems right now.");
     expect(saveError(err('id_taken'))).toBe('This problem was already saved from another place. Open it from Your problems.');
     expect(saveError(new TypeError('x'))).toBe("Couldn't save. Check your connection and try again.");

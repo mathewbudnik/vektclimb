@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DIM_OPACITY, HALO_DARK, HALO_LIGHT, ROLE_INK, contrast } from './problemInk';
+import { DIM_OPACITY, HALO_DARK, HALO_LIGHT, ROLE_INK, contrast, dimmedWall } from './problemInk';
 
 describe('contrast (WCAG)', () => {
   it('is 21 for black on white and 1 for the same colour', () => {
@@ -22,6 +22,14 @@ describe('role marks read on any wall', () => {
   });
   it('the outer halo against a white, mid-grey and black wall: one of the two halos is always 3:1 off it', () => {
     for (const wall of ['#ffffff', '#808080', '#000000']) expect(Math.max(contrast(HALO_DARK, wall), contrast(HALO_LIGHT, wall)), wall).toBeGreaterThanOrEqual(3);
+  });
+  it('dimmedWall is the wall grey under 45% black', () => {
+    expect(dimmedWall(200)).toBe('#6e6e6e');
+    expect(dimmedWall(0)).toBe('#000000');
+  });
+  it('every ink is 3:1 or better against a pale (220) and a mid (120) wall under the dim', () => {
+    for (const grey of [220, 120])
+      for (const [role, ink] of Object.entries(ROLE_INK)) expect(contrast(ink, dimmedWall(grey)), `${role} at ${grey}`).toBeGreaterThanOrEqual(3);
   });
   it('the dim is the ruled 45%', () => {
     expect(DIM_OPACITY).toBe(0.45);

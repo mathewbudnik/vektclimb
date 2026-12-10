@@ -117,6 +117,13 @@ describe('ProblemViewView loaded', () => {
     expect(t).not.toContain('Report');
     expect(t).not.toContain('Hide');
   });
+  it('a setter whose problem staff hid can delete but not edit it', () => {
+    q = ready(problem({ own: true, canEdit: true, hidden: true }));
+    const h = html();
+    expect(h).not.toContain('/edit"');
+    expect(text(h)).toContain('Delete');
+    expect(text(h)).toContain('The gym hid this problem.');
+  });
   it('staff get Hide, and Show again with the gym line when hidden', () => {
     q = ready(problem({ canHide: true }));
     expect(text(html())).toContain('Hide');

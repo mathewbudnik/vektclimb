@@ -218,6 +218,13 @@ describe('DetailsStep', () => {
     expect(t).toContain('30° wall');
     expect(h).toContain('maxLength="40"');
   });
+  it('the Name label wraps only the input; Random is its own button', () => {
+    const h = view();
+    const label = h.match(/<label[^>]*>(?:(?!<\/label>).)*<input[^>]*maxLength="40"[^>]*>(?:(?!<\/label>).)*<\/label>/)?.[0] ?? '';
+    expect(label).toContain('Name');
+    expect(label).not.toContain('Random');
+    expect(h).toMatch(/<button[^>]*aria-label="Random name"[^>]*>Random</);
+  });
   it('the grade select runs V? then V0 to V17', () => {
     const h = view();
     const grade = h.match(/<select[^>]*data-grade[^>]*>.*?<\/select>/)?.[0] ?? '';
