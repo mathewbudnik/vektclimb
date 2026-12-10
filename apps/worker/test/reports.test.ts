@@ -1002,3 +1002,63 @@ describe('reporting a spray problem (S3)', () => {
     expect(row.suspended_until).toBeGreaterThan(NOW);
   });
 });
+
+describe('reporting a spray comment (S5)', () => {
+  /** A published wall and problem by `setter`, with a comment `kc` by `author`. */
+  function seeded(setter: P, author: P) {
+    f.db.exec(`insert into spray_walls (id, gym_id, name, angle_deg, status, current_photo_id, created_at, updated_at, published_at) values ('sw1', 'sst', 'Spray A', 40, 'published', 'sp1', 1, 1, 1)`);
+    f.db.exec(`insert into spray_wall_photos (id, wall_id, gym_id, version, blob_key, content_type, bytes, width, height, created_at, published_at) values ('sp1', 'sw1', 'sst', 1, 'k', 'image/jpeg', 1, 2048, 1536, 1, 1)`);
+    f.db.exec(`insert into spray_problems (id, wall_id, gym_id, photo_id, setter_id, name, foot_rule, status, created_at, updated_at, published_at)
+      values ('pr', 'sw1', 'sst', 'sp1', '${setter.id}', 'Test line', 'marked', 'published', 1, 1, 1)`);
+    f.db.exec(`insert into spray_comments (id, problem_id, author_id, body, created_at) values ('kc', 'pr', '${author.id}', 'rude words', ${NOW - 1000})`);
+  }
+  const list = async (p: P) => (await json<{ items: { id: string }[] }>(await call('GET', '/api/spray/problems/pr/comments', undefined, p.cookie))).items.map((i) => i.id);
+
+  it('a report is accepted, the reporter stops seeing it, the author cannot report their own', async () => {
+    const setter = await player('Sam');
+    const author = await player('Quin');
+    const a = await player('Ann');
+    const b = await player('Bea');
+    seeded(setter, author);
+    expect((await report(a, 'spray_comment', 'kc', { reason: 'spam' })).status).toBe(200);
+    expect(await list(a)).toEqual([]);
+    expect(await list(b)).toEqual(['kc']);
+    expect(await json(await call('GET', '/api/reports/mine', undefined, a.cookie))).toEqual({ items: [{ targetType: 'spray_comment', targetId: 'kc' }] });
+    const own = await report(author, 'spray_comment', 'kc');
+    expect(own.status).toBe(400);
+    expect(await json(own)).toEqual({ error: 'self' });
+    expect((await report(a, 'spray_comment', 'nope')).status).toBe(404);
+  });
+
+  it('three reporters hold it: gone for a stranger, still there for its author', async () => {
+    const setter = await player('Sam');
+    const author = await player('Quin');
+    const other = await player('Other');
+    seeded(setter, author);
+    await threeReports('spray_comment', 'kc');
+    expect(held('spray_comment', 'kc').n).toBe(1);
+    expect(await list(other)).toEqual([]);
+    expect(await list(author)).toEqual(['kc']);
+  });
+
+  it('the owner sees the body, and remove wipes it and takes the comment out of every list', async () => {
+    const setter = await player('Sam');
+    const author = await player('Quin');
+    const boss = await owner(await player('Boss'));
+    seeded(setter, author);
+    await threeReports('spray_comment', 'kc');
+    expect((await adminList(boss)).items[0]).toMatchObject({ targetType: 'spray_comment', targetId: 'kc', label: 'rude words', held: true });
+    expect((await resolve(boss, 'spray_comment', 'kc', 'remove')).status).toBe(200);
+    expect(f.db.prepare("select body, deleted_at is not null as gone from spray_comments where id = 'kc'").get()).toEqual({ body: '', gone: 1 });
+    expect(await list(author)).toEqual([]);
+  });
+
+  it('a comment on a problem the reporter cannot open is not found', async () => {
+    const setter = await player('Sam');
+    const author = await player('Quin');
+    const q = await player('Reed');
+    seeded(setter, author);
+    f.db.exec("update spray_problems set hidden_at = 1 where id = 'pr'");
+    expect(await json(await report(q, 'spray_comment', 'kc'))).toEqual({ error: 'target_not_found' });
+  });
+});

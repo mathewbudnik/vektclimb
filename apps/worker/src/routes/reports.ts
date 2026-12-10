@@ -9,6 +9,7 @@ import { requireOwner, requirePlayer } from '../auth';
 import { deleteClipObjects, extFor, signMedia } from '../beta';
 import type { Env } from '../index';
 import { forgetEverywhere } from '../names';
+import { problemVisibleSql } from '../spray/problems';
 import { crewChanged } from './crew';
 import { openList } from './lists';
 import { WALL_NAME_SQL } from '../setter/admin';
@@ -48,6 +49,19 @@ async function ownerOf(db: D1Database, type: ReportTarget, id: string, includeDe
       .first<{ owner: string | null; named: number }>();
     return row && { owner: row.owner, named: true };
   }
+  // Only someone who can read the problem can report a comment on it, and not one they can't see (held, blocked or already reported).
+  if (type === 'spray_comment' && viewerId) {
+    const row = await db
+      .prepare(
+        `SELECT sc.author_id AS owner FROM spray_comments sc JOIN spray_problems k ON k.id = sc.problem_id JOIN spray_walls w ON w.id = k.wall_id JOIN spray_wall_photos p ON p.id = k.photo_id
+         WHERE sc.id = ?1 AND sc.deleted_at IS NULL AND ${problemVisibleSql('?2', '0')}
+           AND sc.author_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?2 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?2)
+           AND (sc.author_id = ?2 OR NOT EXISTS (SELECT 1 FROM moderation_holds h2 WHERE h2.target_type = 'spray_comment' AND h2.target_id = sc.id AND h2.resolved_at IS NULL))`,
+      )
+      .bind(id, viewerId)
+      .first<{ owner: string }>();
+    return row && { owner: row.owner, named: true };
+  }
   const sql = {
     player: 'SELECT id AS owner, 1 AS named FROM players WHERE id = ?',
     crew: 'SELECT created_by AS owner, 1 AS named FROM crews WHERE id = ?',
@@ -59,6 +73,7 @@ async function ownerOf(db: D1Database, type: ReportTarget, id: string, includeDe
     list: 'SELECT owner_id AS owner, 1 AS named FROM lists WHERE id = ?',
     gym_post: 'SELECT author_id AS owner, 1 AS named FROM gym_posts WHERE id = ?' + (includeDeleted ? '' : ' AND deleted_at IS NULL'),
     spray_problem: 'SELECT setter_id AS owner, 1 AS named FROM spray_problems WHERE id = ?' + (includeDeleted ? '' : ' AND deleted_at IS NULL'),
+    spray_comment: 'SELECT author_id AS owner, 1 AS named FROM spray_comments WHERE id = ?' + (includeDeleted ? '' : ' AND deleted_at IS NULL'),
     missing_climb: 'SELECT NULL AS owner, 1 AS named FROM walls WHERE id = ?',
   }[type];
   const row = await db.prepare(sql).bind(id).first<{ owner: string | null; named: number }>();
@@ -70,7 +85,7 @@ async function ownerOf(db: D1Database, type: ReportTarget, id: string, includeDe
  * (and the crews themselves), or the FA's namer. Best effort: the write it follows is already committed.
  */
 async function refreshNames(env: Env, type: ReportTarget, id: string): Promise<void> {
-  if (type === 'comment' || type === 'climb_comment' || type === 'list' || type === 'gym_post' || type === 'spray_problem' || type === 'clip' || type === 'climb' || type === 'missing_climb') return; // none carries a name
+  if (type === 'comment' || type === 'climb_comment' || type === 'list' || type === 'gym_post' || type === 'spray_problem' || type === 'spray_comment' || type === 'clip' || type === 'climb' || type === 'missing_climb') return; // none carries a name
   try {
     let ids: string[] = [];
     if (type === 'player') ids = [id];
@@ -191,6 +206,7 @@ async function realLabel(db: D1Database, type: ReportTarget, id: string): Promis
     climb_comment: 'SELECT body AS label FROM climb_comments WHERE id = ? AND deleted_at IS NULL',
     list: 'SELECT name AS label FROM lists WHERE id = ? AND deleted_at IS NULL',
     gym_post: 'SELECT body AS label FROM gym_posts WHERE id = ? AND deleted_at IS NULL',
+    spray_comment: 'SELECT body AS label FROM spray_comments WHERE id = ? AND deleted_at IS NULL',
     spray_problem: "SELECT name || CASE WHEN description IS NULL THEN '' ELSE ' · ' || substr(description, 1, 80) END || CASE WHEN foot_rule_text IS NULL THEN '' ELSE ' · ' || foot_rule_text END AS label FROM spray_problems WHERE id = ? AND deleted_at IS NULL",
     clip: '', // read below: it needs the hold colour's name
     climb: '', // read below: grade, hold colour and wall
@@ -310,6 +326,7 @@ adminReportRoutes.post('/resolve', async (c) => {
         clip: () => q('DELETE FROM beta_clips WHERE id = ?', targetId),
         gym_post: () => q("UPDATE gym_posts SET deleted_at = ?, body = '' WHERE id = ? AND deleted_at IS NULL", now, targetId),
         list: () => q("UPDATE lists SET name = 'Untitled list', is_public = 0, updated_at = ? WHERE id = ? AND deleted_at IS NULL", now, targetId),
+        spray_comment: () => q("UPDATE spray_comments SET deleted_at = ?, body = '' WHERE id = ? AND deleted_at IS NULL", now, targetId),
         spray_problem: () => q("UPDATE spray_problems SET deleted_at = ?, description = NULL, foot_rule = 'marked', foot_rule_text = NULL, name = 'Removed problem', updated_at = ? WHERE id = ? AND deleted_at IS NULL", now, now, targetId),
       }[targetType](),
     );

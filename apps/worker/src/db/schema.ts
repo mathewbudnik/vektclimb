@@ -839,6 +839,8 @@ export const sprayProblems = sqliteTable(
     deletedAt: integer('deleted_at'),
     hiddenAt: integer('hidden_at'),
     hiddenByStaff: text('hidden_by_staff'),
+    /** S5: the last log or comment, for the Recent activity sort; NULL reads as `publishedAt`. */
+    activityAt: integer('activity_at'),
   },
   (t) => [
     index('spray_problems_photo_idx').on(t.photoId, t.status, t.deletedAt, t.publishedAt),
@@ -848,7 +850,86 @@ export const sprayProblems = sqliteTable(
     index('spray_problems_browse_new').on(t.photoId, sql`${t.publishedAt} DESC`, sql`${t.id} DESC`).where(sql`${t.status} = 'published' AND ${t.deletedAt} IS NULL`),
     index('spray_problems_browse_easy').on(t.photoId, sql`ifnull(${t.grade}, 18)`, sql`${t.publishedAt} DESC`, sql`${t.id} DESC`).where(sql`${t.status} = 'published' AND ${t.deletedAt} IS NULL`),
     index('spray_problems_browse_hard').on(t.photoId, sql`ifnull(${t.grade}, -1) DESC`, sql`${t.publishedAt} DESC`, sql`${t.id} DESC`).where(sql`${t.status} = 'published' AND ${t.deletedAt} IS NULL`),
+    index('spray_problems_browse_activity').on(t.photoId, sql`ifnull(${t.activityAt}, ${t.publishedAt}) DESC`, sql`${t.id} DESC`).where(sql`${t.status} = 'published' AND ${t.deletedAt} IS NULL`),
   ],
+);
+
+/** One log of a spray problem (S5): a send, a flash or an attempt. Never an `ascents` row; `voidedAt` is an undo. `day` is the gym-local day. */
+export const sprayLogs = sqliteTable(
+  'spray_logs',
+  {
+    id: text('id').primaryKey(),
+    clientId: text('client_id').notNull(),
+    userId: text('user_id').notNull(),
+    problemId: text('problem_id').notNull(),
+    wallId: text('wall_id').notNull(),
+    gymId: text('gym_id').notNull(),
+    result: text('result').notNull(),
+    tries: integer('tries'),
+    day: text('day').notNull(),
+    at: integer('at').notNull(),
+    loggedAt: integer('logged_at').notNull(),
+    note: text('note'),
+    updatedAt: integer('updated_at').notNull(),
+    voidedAt: integer('voided_at'),
+  },
+  (t) => [
+    uniqueIndex('spray_logs_client_uq').on(t.clientId),
+    index('spray_logs_user_at_idx').on(t.userId, t.at),
+    index('spray_logs_user_problem_idx').on(t.userId, t.problemId, t.at),
+    index('spray_logs_problem_user_idx').on(t.problemId, t.userId).where(sql`${t.voidedAt} IS NULL AND ${t.result} != 'attempt'`),
+    index('spray_logs_problem_at_idx').on(t.problemId, sql`${t.at} DESC`, sql`${t.id} DESC`).where(sql`${t.voidedAt} IS NULL AND ${t.result} != 'attempt'`),
+    index('spray_logs_gym_logged_idx').on(t.gymId, t.loggedAt),
+  ],
+);
+
+/** A like on a spray problem (S5), one per player. */
+export const sprayLikes = sqliteTable(
+  'spray_likes',
+  { userId: text('user_id').notNull(), problemId: text('problem_id').notNull(), createdAt: integer('created_at').notNull() },
+  (t) => [primaryKey({ columns: [t.userId, t.problemId] }), index('spray_likes_problem_idx').on(t.problemId)],
+);
+
+/** A crowd-grade vote (S5), a V grade 0 to 17, one per player. It counts only while the player has a live send. */
+export const sprayVotes = sqliteTable(
+  'spray_votes',
+  {
+    userId: text('user_id').notNull(),
+    problemId: text('problem_id').notNull(),
+    grade: integer('grade').notNull(),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.problemId] }), index('spray_votes_problem_idx').on(t.problemId, t.grade)],
+);
+
+/** A comment on a spray problem (S5). The id is made on the phone; a deleted one keeps its row with the body wiped. */
+export const sprayComments = sqliteTable(
+  'spray_comments',
+  {
+    id: text('id').primaryKey(),
+    problemId: text('problem_id').notNull(),
+    authorId: text('author_id').notNull(),
+    body: text('body').notNull(),
+    createdAt: integer('created_at').notNull(),
+    editedAt: integer('edited_at'),
+    deletedAt: integer('deleted_at'),
+  },
+  (t) => [index('spray_comments_problem_idx').on(t.problemId, t.createdAt), index('spray_comments_author_idx').on(t.authorId, t.createdAt)],
+);
+
+/** The setter's grade over time for a published problem (S5). */
+export const sprayGradeHistory = sqliteTable(
+  'spray_grade_history',
+  { problemId: text('problem_id').notNull(), grade: integer('grade'), at: integer('at').notNull() },
+  (t) => [primaryKey({ columns: [t.problemId, t.at] })],
+);
+
+/** One counted S5 write (S5): the hourly limits, and the token a write's later statements are guarded on. */
+export const sprayActs = sqliteTable(
+  'spray_acts',
+  { id: text('id').primaryKey(), userId: text('user_id').notNull(), kind: text('kind').notNull(), createdAt: integer('created_at').notNull() },
+  (t) => [index('spray_acts_user_idx').on(t.userId, t.kind, t.createdAt)],
 );
 
 /** A staff foot-rule preset for a gym (S4), shared by its spray walls and soft-removed. A problem stores the label as its own custom text. */
