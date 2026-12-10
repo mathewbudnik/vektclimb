@@ -213,6 +213,14 @@ describe('gym targets from Plastic', () => {
     expect(r.documents.every((d) => !/mutation/i.test(d))).toBe(true);
   });
 
+  it('takes the largest count when rows repeat a V grade, and keys without leading zeros', async () => {
+    const r = plastic(['a', 'b', 'c', 'd'], ['e', 'f']);
+    const rec = withTargets([{ id: '1', grade_id: '504', target: 20 }, { id: '2', grade_id: '600', target: 38 }, { id: '3', grade_id: '601', target: 7 }], r);
+    Object.values(r)[0]!.grades = [{ id: '504', name: 'V4' }, { id: '600', name: 'V04' }, { id: '601', name: 'V4' }];
+    await turn(turnOf('sst'), rec);
+    expect(targetsOf()!.j).toBe('{"4":38}');
+  });
+
   it('never overwrites targets VEKT already has', async () => {
     f.db.exec("insert into setter_gyms (gym_id, grade_targets_json) select id, '{\"2\":10}' from gyms where slug = 'sst'");
     await turn(turnOf('sst'), withTargets([{ id: '1', grade_id: '504', target: 38 }]));

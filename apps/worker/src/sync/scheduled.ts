@@ -87,7 +87,8 @@ async function fillGymTargets(env: Env, query: Query, gym: GymInfo, grades: Plas
       const v = /^V(\d+)$/i.exec((nameOf.get(String(t.grade_id)) ?? '').trim())?.[1];
       const count = Math.min(99, Math.floor(Number(t.target)));
       if (v === undefined || Number(v) > 17 || !(count > 0)) continue;
-      targets[v] = Math.min(99, (targets[v] ?? 0) + count);
+      const key = String(Number(v));
+      targets[key] = Math.max(targets[key] ?? 0, count); // repeated rows for one V grade: the largest, never the sum
     }
     if (Object.keys(targets).length === 0) return;
     await env.DB
