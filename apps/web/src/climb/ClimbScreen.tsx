@@ -26,6 +26,7 @@ import { Sheet } from '../safety/PersonMenu';
 import { ReportSheet } from '../safety/ReportSheet';
 import { useNameFor } from '../safety/useNameFor';
 import { useSent } from '../sent/useSent';
+import { ClimbComments } from './ClimbComments';
 import { RatingPanel } from './RatingPanel';
 import { climbPageKey, useClimbPage, type ClimbOffline } from './useClimbPage';
 
@@ -281,6 +282,7 @@ function Body({ id }: { id: string }) {
       {!p || p.live ? <Actions c={c} gym={asGym(c.gymSlug, slug)} youSent={p?.youSent ?? false} setDate={p?.setDate ?? null} /> : null}
       {p && <RatingPanel p={p} />}
       {p && <Details p={p} />}
+      {p && <ClimbComments p={p} />}
       {p?.live ? <ReportGate id={p.id} /> : null}
     </article>
   );

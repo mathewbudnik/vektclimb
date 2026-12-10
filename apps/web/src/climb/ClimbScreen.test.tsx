@@ -40,6 +40,9 @@ vi.mock('../projects/useClimbState', () => ({
   useProjectToggle: () => ({ mutate: noop }),
 }));
 vi.mock('../log/TagOnly', () => ({ TagOnly: () => <i data-tag-only />, tagRunFor: () => null }));
+vi.mock('./useClimbComments', () => ({
+  useClimbComments: () => ({ status: 'success', rows: [], total: 0, hasNext: false, fetchingNext: false, loadMore: noop, retry: noop, post: async () => {}, remove: async () => {}, refresh: noop }),
+}));
 vi.mock('./useClimbPage', async (orig) => ({ ...(await orig<typeof import('./useClimbPage')>()), useClimbPage: () => mockState }));
 
 const { ClimbView } = await import('./ClimbScreen');
@@ -365,5 +368,30 @@ describe('ReportSheet thanks line', () => {
     const { thanksLine } = await import('../safety/ReportSheet');
     expect(thanksLine('climb')).toBe('Thanks. Sent to the gym team.');
     expect(thanksLine('player')).toBe("Thanks. We'll take a look.");
+  });
+});
+
+describe('comments on the page', () => {
+  it('sit after the details and before the report link', () => {
+    const html = render();
+    expect(html).toContain('data-climb-comments');
+    expect(html.indexOf('data-climb-facts')).toBeLessThan(html.indexOf('data-climb-comments'));
+    expect(html.indexOf('data-climb-comments')).toBeLessThan(html.indexOf('data-climb-report'));
+  });
+  it('show on a retired climb with the box closed', () => {
+    mockState = { kind: 'page', page: page({ live: false }) };
+    const html = render();
+    expect(html).toContain('data-climb-comments');
+    expect(html).toContain('Comments are closed.');
+  });
+  it('are absent signed out and offline', () => {
+    mockSignedIn = false;
+    expect(render()).not.toContain('data-climb-comments');
+    mockSignedIn = true;
+    mockState = {
+      kind: 'offline',
+      climb: { id: 'c1', gymSlug: 'sst', wallId: 'w1', wallName: 'Comp Wall 15', grade: 'V4', holdColor: '#f5d90a', holdColor2: null },
+    };
+    expect(render()).not.toContain('data-climb-comments');
   });
 });
