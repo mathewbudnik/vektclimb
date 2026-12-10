@@ -10,7 +10,7 @@ export function FixListLink({ slug, date }: Props) {
   const line = ready.data ? fixLine(readyCounts(ready.data)) : null;
   if (!line) return null;
   return (
-    <Link to="/setter/$gym/fix/$date" params={{ gym: slug, date }} className="mx-4 mt-3 flex min-h-11 items-center justify-between rounded-xl border border-hair px-4 text-body lg:mx-8">
+    <Link to="/setter/$gym/fix/$date" params={{ gym: slug, date }} className="mx-4 mt-3 flex min-h-11 items-center justify-between rounded-2xl bg-tile px-4 text-body lg:mx-8">
       <span className="font-semibold">Fix list</span>
       <span className={line.urgent ? 'font-semibold text-ink-vermilion-text' : 'text-fg-muted'}>{line.text}</span>
     </Link>

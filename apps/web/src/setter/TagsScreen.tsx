@@ -214,7 +214,7 @@ export function TagsScreen() {
         {groupTags(tags.data ?? []).map((group) => (
           <section key={group.type} className="px-4 pt-5 lg:px-8" aria-labelledby={`tag-group-${group.type}`}>
             <h2 id={`tag-group-${group.type}`} className="pb-2 text-meta font-semibold text-fg-muted">{group.title}</h2>
-            <ul className="divide-y divide-hair rounded-xl border border-hair">
+            <ul className="divide-y divide-hair rounded-2xl bg-tile">
               {group.tags.map((t) => (
                 <li key={t.id} className="px-4 py-3">
                   {editing === t.id ? (

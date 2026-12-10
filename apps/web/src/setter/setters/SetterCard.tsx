@@ -39,7 +39,7 @@ function Gems({ gems }: { gems: SetterStats['gems'] }) {
 export function SetterCard({ setter }: { setter: SetterCardView }) {
   const s = setter.stats;
   return (
-    <li className="flex min-w-0 flex-col gap-4 rounded-2xl border border-hair p-4" data-setter={setter.staffId}>
+    <li className="flex min-w-0 flex-col gap-4 rounded-2xl bg-tile p-4" data-setter={setter.staffId}>
       <div>
         <h2 className="truncate text-heading font-semibold">{setter.name}</h2>
         {!setter.onTeam && <p className="text-meta text-fg-muted">No longer on the team</p>}

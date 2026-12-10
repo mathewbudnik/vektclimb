@@ -73,7 +73,7 @@ function AddTask({ g }: { g: SetterGym }) {
     );
   }
   return (
-    <form onSubmit={add} aria-label="Add a task" className="mx-4 mt-4 flex flex-col gap-3 rounded-xl border border-hair p-4 lg:mx-8 lg:max-w-[720px]">
+    <form onSubmit={add} aria-label="Add a task" className="mx-4 mt-4 flex flex-col gap-3 rounded-2xl bg-tile p-4 lg:mx-8 lg:max-w-[720px]">
       <p className="text-body font-semibold">Add a task</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <TaskFields g={g} draft={draft} set={setDraft} />

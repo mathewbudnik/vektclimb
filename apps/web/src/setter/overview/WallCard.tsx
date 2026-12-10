@@ -19,7 +19,7 @@ export function WallCard({ slug, wall, polyline, parts, onEdit }: { slug: string
   const name = wallLabel(slug, wall.name);
   const tone = ageTone(wall.ageDays, wall.rotationWeeks, wall.limitWeeks);
   return (
-    <li className="flex flex-col rounded-xl border border-hair">
+    <li className="flex flex-col rounded-2xl bg-tile">
       <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} className="flex flex-1 items-center gap-3 rounded-xl p-4">
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="truncate text-heading font-semibold">{name}</span>

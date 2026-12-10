@@ -88,7 +88,7 @@ function RangePicker({ today, from, to, onChange }: { today: string; from: strin
 function SetterCard({ s, tags }: { s: SetterReportSettersPlus['setters'][number]; tags: SetterTag[] }) {
   const styles = topStyles(s.styles);
   return (
-    <li className="flex flex-col gap-3 rounded-lg border border-hair p-4" aria-label={s.name}>
+    <li className="flex flex-col gap-3 rounded-2xl bg-tile p-4" aria-label={s.name}>
       <h3 className="text-heading font-semibold">{s.name}</h3>
       <div className="grid grid-cols-3 gap-3">
         {stat(s.climbs, s.climbs === 1 ? 'climb' : 'climbs')}
@@ -208,7 +208,7 @@ function SpreadTab({ slug, colors: gymColors }: { slug: string; colors: SetterCo
       <Section title="By wall">
         <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {r.walls.map((w) => (
-            <li key={w.id} className="flex flex-col gap-2 rounded-lg border border-hair p-4" aria-label={wallLabel(slug, w.name)}>
+            <li key={w.id} className="flex flex-col gap-2 rounded-2xl bg-tile p-4" aria-label={wallLabel(slug, w.name)}>
               <div className="flex items-baseline justify-between gap-2">
                 <h3 className="truncate text-body font-semibold">{wallLabel(slug, w.name)}</h3>
                 <span className="text-meta text-fg-muted">{plural(w.total, 'climb')}</span>

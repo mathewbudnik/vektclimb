@@ -155,7 +155,7 @@ function SettingsSheet({ slug, wall, gymDefault, onClose }: { slug: string; wall
 
 function TodayCard({ slug, today }: { slug: string; today: NonNullable<SetterDue['day']> }) {
   return (
-    <Link to="/setter/$gym/day/$date" params={{ gym: slug, date: today.date }} className="mx-4 mt-4 block rounded-xl border border-hair p-4 lg:mx-8">
+    <Link to="/setter/$gym/day/$date" params={{ gym: slug, date: today.date }} className="mx-4 mt-4 block rounded-2xl bg-tile p-4 lg:mx-8">
       <h2 className="text-body font-semibold">Today</h2>
       <ul className="mt-2 flex flex-col gap-2">
         {today.walls.map((w) => (
@@ -315,7 +315,7 @@ function GymLinks({ slug }: { slug: string }) {
     { to: `/setter/${slug}/manage`, label: 'Settings' },
   ];
   return (
-    <nav aria-label="Gym" className="mx-4 mt-4 overflow-hidden rounded-xl border border-hair lg:mx-8">
+    <nav aria-label="Gym" className="mx-4 mt-4 overflow-hidden rounded-2xl bg-tile lg:mx-8">
       <ul className="divide-y divide-hair">
         {links.map((l) => (
           <li key={l.to}>
