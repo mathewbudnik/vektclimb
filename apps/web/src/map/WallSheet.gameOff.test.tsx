@@ -104,6 +104,7 @@ describe('WallSheet with the game off', () => {
       expect(html).not.toContain(marker);
     }
     expect(html).not.toContain('Open. One send takes it');
+    expect(html).not.toContain('This month');
   });
 
   it('game off: a sent climb shows a Sent mark', () => {
@@ -131,6 +132,7 @@ describe('WallSheet with the game off', () => {
     expect(html).toContain('Harder than V3');
     expect(html).toContain('data-more-climbs');
     expect(html).toContain('data-race');
+    expect(html).toContain('This month');
     expect(html).not.toContain('data-climb-sent-mark');
     expect(html).not.toContain('of 8 sent');
   });

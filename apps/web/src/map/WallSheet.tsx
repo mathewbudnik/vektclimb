@@ -583,7 +583,7 @@ function SheetContent({
             {wall.name}
           </h2>
           <div className="flex shrink-0 items-start">
-            <p className="pt-2.5 text-right text-[13px] text-fg-muted">This month</p>
+            {gameOn && <p className="pt-2.5 text-right text-[13px] text-fg-muted">This month</p>}
             <button
               type="button"
               aria-label="Close wall"
