@@ -50,7 +50,7 @@ type ClimbRow = {
   grade_numeric: number | null;
   removed_at: number | null;
   ended_at: number | null;
-  started_at: number;
+  set_started_at: number;
 };
 type StoredRow = {
   id: string;
@@ -243,7 +243,7 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
   const climbIds = [...new Set(fresh.map((s) => s.climbId))];
   const { results: climbRows } = await db
     .prepare(
-      `SELECT c.id, c.set_id, s.wall_id, c.grade_numeric, c.removed_at, s.ended_at, s.started_at
+      `SELECT c.id, c.set_id, s.wall_id, c.grade_numeric, c.removed_at, s.ended_at, s.started_at AS set_started_at
        FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id
        WHERE w.gym_id = ? AND c.id IN (${placeholders(climbIds.length)})`,
     )
@@ -296,9 +296,9 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
   const earliestDay = dayMinus(today, SEND_DAY_MAX_BACK);
   const timeOf = (s: LogSend, climb: ClimbRow): { effectiveAt: number; backDated: boolean } | null => {
     if (s.day === undefined || s.day === today) return { effectiveAt: Math.min(s.tappedAt, now), backDated: false };
-    if (s.day > today || s.day < earliestDay || s.day < localDay(climb.started_at, gym.timezone)) return null;
+    if (s.day > today || s.day < earliestDay || s.day < localDay(climb.set_started_at, gym.timezone)) return null;
     const lastMs = Math.min(climb.ended_at ?? Infinity, climb.removed_at ?? Infinity) - 1;
-    const effectiveAt = Math.min(Math.max(gymNoonMs(s.day, gym.timezone), climb.started_at), lastMs);
+    const effectiveAt = Math.min(Math.max(gymNoonMs(s.day, gym.timezone), climb.set_started_at), lastMs);
     // An impossible date (30 Feb) or a set that ended before that day: the clamped instant isn't on the named day.
     return localDay(effectiveAt, gym.timezone) === s.day ? { effectiveAt, backDated: true } : null;
   };

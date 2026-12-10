@@ -200,16 +200,43 @@ describe('POST /api/log: day', () => {
     expect(body.rejected).toEqual([{ clientId: s.clientId, reason: 'bad_day' }]);
   });
 
-  it('accepts exactly 84 days back when the set reaches it, and the first day of the set', async () => {
+  it('accepts exactly 84 days back when the set reaches it', async () => {
     db.exec(`update sets set started_at = ${NOW - 100 * DAY_MS} where id = 's1'`);
     const { cookie } = await player();
-    const s = send('v1', { day: daysAgo(84) });
+    expect((await log(cookie, [send('v1', { day: daysAgo(84) })])).rejected).toEqual([]);
+  });
+
+  it('clamps up to the set start when the set started after noon of the named day', async () => {
+    const day = daysAgo(5);
+    const startedAt = gymNoonMs(day, TZ) + 2 * HOUR; // 14:00 local
+    db.exec(`update sets set started_at = ${startedAt} where id = 's1'`);
+    const { cookie } = await player();
+    const s = send('v1', { day });
     expect((await log(cookie, [s])).rejected).toEqual([]);
-    const first = send('v2', { day: localDay(NOW - 10 * DAY_MS, TZ) });
-    db.exec(`update sets set started_at = ${NOW - 10 * DAY_MS} where id = 's1'`);
-    const body = await log(cookie, [first]);
-    expect(body.rejected).toEqual([]);
-    expect(ascent(first.clientId).effective_at as number).toBeGreaterThanOrEqual(NOW - 10 * DAY_MS);
+    expect(ascent(s.clientId).effective_at).toBe(startedAt);
+  });
+
+  it('clamps down to the set end when the set ended before noon of the named day', async () => {
+    const day = daysAgo(2);
+    const endedAt = gymNoonMs(day, TZ) - 3 * HOUR; // 09:00 local
+    db.exec(`update sets set ended_at = ${endedAt} where id = 's2'`);
+    const { cookie } = await player();
+    const s = send('e1', { day });
+    expect((await log(cookie, [s])).rejected).toEqual([]);
+    expect(ascent(s.clientId).effective_at).toBe(endedAt - 1);
+  });
+
+  it.each([
+    ['game on', undefined, 'stale'],
+    ['game off', 'sst', 'game_off'],
+  ])('a visit already on the back-dated day does not make it count (%s)', async (_n, off, reason) => {
+    if (off) env = { ...env, GAME_OFF_GYMS: off } as Env;
+    const { cookie, id } = await player();
+    const day = daysAgo(3);
+    db.exec(`insert into visits (user_id, gym_id, local_day, first_seen, last_seen) values ('${id}', 'sst', '${day}', 1, 1)`);
+    const s = send('v1', { day });
+    await log(cookie, [s]);
+    expect(ascent(s.clientId)).toMatchObject({ reason, counts_for_territory: 0, geo_status: 'none' });
   });
 
   it('a day equal to the gym-local today behaves as no day: a proven geo still counts', async () => {
@@ -242,11 +269,36 @@ describe('POST /api/log: day', () => {
     expect(xpCount()).toBe(1);
   });
 
-  it('a back-dated first send is unique; a later same-day-less send of it is a repeat', async () => {
+  it('a back-dated first send is unique and a later send of it today is a repeat; XP once', async () => {
     const { cookie } = await player();
     const back = send('v1', { day: daysAgo(3) });
     await log(cookie, [back]);
     expect(ascent(back.clientId)).toMatchObject({ is_repeat: 0 });
+    expect(xpCount()).toBe(1);
+    // The back-dated send did not count, so today's send of the climb is still its first counting send.
+    const later = send('v1');
+    await log(cookie, [later]);
+    expect(xpCount()).toBe(1);
+    expect(ascent(later.clientId)).toMatchObject({ is_repeat: 0, counts_for_territory: 1 });
+  });
+
+  it('in one request, today then back-dated of the same climb: the back-dated one is a repeat', async () => {
+    const { cookie } = await player();
+    const today = send('v1');
+    const back = send('v1', { day: daysAgo(3) });
+    await log(cookie, [today, back]);
+    expect(ascent(today.clientId)).toMatchObject({ is_repeat: 0, counts_for_territory: 1 });
+    expect(ascent(back.clientId)).toMatchObject({ is_repeat: 1 });
+    expect(xpCount()).toBe(1);
+  });
+
+  it('in one request, back-dated then today of the same climb: both unique rows, XP once', async () => {
+    const { cookie } = await player();
+    const back = send('v1', { day: daysAgo(3) });
+    const today = send('v1');
+    await log(cookie, [back, today]);
+    expect(ascent(back.clientId)).toMatchObject({ is_repeat: 0, counts_for_territory: 0 });
+    expect(ascent(today.clientId)).toMatchObject({ is_repeat: 0, counts_for_territory: 1 });
     expect(xpCount()).toBe(1);
   });
 
