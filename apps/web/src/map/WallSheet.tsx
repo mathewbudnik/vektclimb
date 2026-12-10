@@ -20,6 +20,7 @@ import { cachedFix, getFix, useLogQueue, type LogOutcome } from '../log/useLogQu
 import { CheckInStatus, useCheckIn } from '../log/CheckInStatus';
 import { canTake, fixAtGym, tappedAtFor, type LogWhen } from '../log/checkIn';
 import { useGym } from '../gym/GymContext';
+import { useGameOn } from '../gym/useGameOn';
 import { nearestGym } from '../gym/nearestGym';
 import { NameIt } from '../profile/NameIt';
 import { useProfile } from '../profile/useProfile';
@@ -407,6 +408,7 @@ function SheetContent({
   const triesOf = (id: string) => climbState[id]?.tries ?? 0;
   const hasProjects = Object.values(climbState).some((c) => c.project);
   const sentIds = useSent(slug, canLog).data;
+  const gameOn = useGameOn();
   const beta = useBetaStatus();
   const betaCounts = useBetaCounts(climbs.map((c) => c.id), canLog && beta.enabled).data;
   // Like climbState: a disabled query still hands back its cache, so signed out or beta off, no counts show.
@@ -456,9 +458,12 @@ function SheetContent({
   // A mark on a folded climb (kept from before sign-in, say) keeps the fold open, so nothing is logged unseen.
   const moreOpen = moreOpened || more.some((c) => (marks[c.id] ?? 'idle') !== 'idle');
   const twins = twinNumbers(climbs);
-  const anyTried = [...mine, ...harder, ...(moreOpen ? more : [])].some((c) => triesOf(c.id) > 0);
-  const holdBounty = bounties.find((b) => b.kind === 'hold');
-  const climbBounty = (id: string) => bounties.find((b) => b.kind === 'climb' && b.climbId === id);
+  // The game off: no tiers, one list of every climb in wall order (features keep their own list below).
+  const plain = [...climbs].filter((c) => !c.isFeature).sort((a, b) => a.spatialIndex - b.spatialIndex);
+  const sentCount = plain.filter((c) => canLog && sentIds?.has(c.id)).length;
+  const anyTried = (gameOn ? [...mine, ...harder, ...(moreOpen ? more : [])] : plain).some((c) => triesOf(c.id) > 0);
+  const holdBounty = gameOn ? bounties.find((b) => b.kind === 'hold') : undefined;
+  const climbBounty = (id: string) => (gameOn ? bounties.find((b) => b.kind === 'climb' && b.climbId === id) : undefined);
 
   /** `answered`: the climber already answered the wrong-gym prompt for this LOG. */
   async function onLog(answered = false) {
@@ -591,19 +596,28 @@ function SheetContent({
           </div>
         </div>
         <div className="mt-1 max-w-[46ch]">
+          {!gameOn && canLog && (
+            <p data-sent-count className="text-[15px] leading-[1.4] tabular-nums">
+              {sentCount} of {plain.length} sent
+            </p>
+          )}
+          {gameOn && (
           <div className="flex items-start justify-between gap-1">
             <Sentence wall={wall} layer={layer} viewer={viewer} perSend={perSend} />
             {wall.setStatus === 'turf' && layer?.holder && <HolderMenu holder={layer.holder} />}
           </div>
+          )}
           {holdBounty && (
             <p data-bounty-hold className="mt-1 text-[13px] leading-[1.4] font-semibold text-yours tabular-nums">
               {holdLine(holdBounty)}
             </p>
           )}
-          <div data-area-line className="mt-1 text-[13px] leading-[1.4] text-fg-muted tabular-nums empty:hidden">
-            {area?.line}
-          </div>
-          <SegmentDuel layer={layer} viewer={viewer} view={view} />
+          {gameOn && (
+            <div data-area-line className="mt-1 text-[13px] leading-[1.4] text-fg-muted tabular-nums empty:hidden">
+              {area?.line}
+            </div>
+          )}
+          {gameOn && <SegmentDuel layer={layer} viewer={viewer} view={view} />}
         </div>
       </header>
 
@@ -617,12 +631,12 @@ function SheetContent({
             ))}
           </div>
         )}
-        {standIn && (
+        {gameOn && standIn && (
           <p data-stand-in className="mt-2 text-[15px] leading-[1.4]">
             No {label(tier)} climbs here this set. {label(standIn)} climbs count as {label(tier)}.
           </p>
         )}
-        {[
+        {(gameOn ? [
           { key: 'mine', list: mine, open: true, label: `${tier} climbs, left to right on the wall`, head: null },
           {
             key: 'harder',
@@ -654,10 +668,10 @@ function SheetContent({
               </button>
             ),
           },
-        ].map((group) => (
+        ] : [{ key: 'all', list: plain, open: true, label: 'Climbs, left to right on the wall', head: null }]).map((group) => (
           <Fragment key={group.key}>
             {group.head}
-            {group.open && (group.key === 'mine' || group.list.length > 0) && (
+            {group.open && (group.key === 'mine' || group.key === 'all' || group.list.length > 0) && (
         <ul aria-label={group.label} data-climbs={group.key} className="mt-1">
           {group.list.map((c) => {
             const tried = triesOf(c.id) > 0;
@@ -705,6 +719,12 @@ function SheetContent({
                     </span>
                     <span className="truncate text-[13px] text-fg-muted">
                       {setLine}
+                      {!gameOn && canLog && sentIds?.has(c.id) && (
+                        <>
+                          {' · '}
+                          <span data-climb-sent-mark className="text-fg-muted">Sent</span>
+                        </>
+                      )}
                       {meta && (
                         <span data-climb-project-meta>
                           {' · '}
