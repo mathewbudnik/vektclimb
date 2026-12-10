@@ -67,6 +67,31 @@ describe('inspectImage: JPEG', () => {
   });
 });
 
+describe('inspectImage: JPEG segments and fill', () => {
+  const withSegments = (...segs: Uint8Array[]) => {
+    const src = jpeg({ w: 640, h: 480 });
+    return concat(src.slice(0, 2), ...segs, src.slice(2));
+  };
+  const tag = (m: number, text: string) => jpegSegment(m, text);
+
+  it('drops an MPF APP2 that holds an embedded APP1 marker, and other APPn, but keeps ICC, APP0 and Adobe APP14', () => {
+    const mpf = jpegSegment(0xe2, concat(new TextEncoder().encode('MPF\0'), new Uint8Array([0xff, 0xe1, 0x00, 0x08]), new TextEncoder().encode('Exif\0\0GPS-in-mpf')));
+    const r = ok(inspectImage(withSegments(mpf, tag(0xe2, 'ICC_PROFILE\0keep-icc'), tag(0xee, 'Adobe-keep'), tag(0xec, 'ducky-drop'), tag(0xe3, 'meta-drop'), tag(0xef, 'x-drop'))));
+    for (const gone of ['MPF', 'GPS-in-mpf', 'ducky-drop', 'meta-drop', 'x-drop']) expect(has(r.bytes, gone)).toBe(false);
+    for (const kept of ['keep-icc', 'Adobe-keep', 'JFIF']) expect(has(r.bytes, kept)).toBe(true);
+    expect(ok(inspectImage(r.bytes)).width).toBe(640);
+  });
+
+  it('skips fill bytes before a marker', () => {
+    const src = jpeg({ w: 640, h: 480 });
+    const at = indexOfBytes(src, 'JFIF') - 4; // the APP0 marker
+    const filled = concat(src.slice(0, at), new Uint8Array([0xff, 0xff, 0xff]), src.slice(at));
+    const r = ok(inspectImage(filled));
+    expect([r.width, r.height]).toEqual([640, 480]);
+    expect(end(r.bytes)).toEqual([0xff, 0xd9]);
+  });
+});
+
 describe('inspectImage: PNG', () => {
   it('reads the size', () => {
     const src = png({ w: 800, h: 600 });
@@ -82,6 +107,11 @@ describe('inspectImage: PNG', () => {
     expect(has(r.bytes, COMMENT_MARK)).toBe(false);
     expect(has(r.bytes, 'IDAT')).toBe(true);
     expect(ok(inspectImage(r.bytes)).width).toBe(800);
+  });
+
+  it('refuses a PNG with no IDAT, and an animated one (acTL)', () => {
+    expect(refused(inspectImage(png({ w: 800, h: 600, idat: false })))).toBe('not_image');
+    expect(refused(inspectImage(png({ w: 800, h: 600, actl: true })))).toBe('not_image');
   });
 
   it('refuses bytes after IEND, a missing IEND, and IHDR not first', () => {
@@ -100,6 +130,12 @@ describe('inspectImage: WebP', () => {
   it('refuses EXIF and XMP chunks as metadata, without stripping', () => {
     expect(refused(inspectImage(webp({ w: 1000, h: 700, kind: 'VP8X', exif: true })))).toBe('metadata');
     expect(refused(inspectImage(webp({ w: 1000, h: 700, kind: 'VP8X', xmp: true })))).toBe('metadata');
+  });
+
+  it('refuses an animated WebP: the flag, ANIM or ANMF', () => {
+    expect(refused(inspectImage(webp({ w: 1000, h: 700, kind: 'VP8X', animFlag: true })))).toBe('not_image');
+    expect(refused(inspectImage(webp({ w: 1000, h: 700, kind: 'VP8X', animChunk: 'ANIM' })))).toBe('not_image');
+    expect(refused(inspectImage(webp({ w: 1000, h: 700, kind: 'VP8X', animChunk: 'ANMF' })))).toBe('not_image');
   });
 
   it('refuses a RIFF size that does not match the file', () => {

@@ -46,13 +46,14 @@ export const pngChunk = (type: string, data: Uint8Array | string = '') => {
   const d = typeof data === 'string' ? enc.encode(data) : data;
   return bytes(be32(d.length), type, d, be32(0));
 };
-export type PngOpts = { w: number; h: number; text?: boolean; exif?: boolean; trailing?: Uint8Array | string; ihdrFirst?: boolean; iend?: boolean };
+export type PngOpts = { w: number; h: number; idat?: boolean; actl?: boolean; text?: boolean; exif?: boolean; trailing?: Uint8Array | string; ihdrFirst?: boolean; iend?: boolean };
 export function png(o: PngOpts): Uint8Array {
   const ihdr = pngChunk('IHDR', bytes(be32(o.w), be32(o.h), 8, 2, 0, 0, 0));
   const body = [
     o.text ? pngChunk('tEXt', `Comment\0${COMMENT_MARK}`) : [],
     o.exif ? pngChunk('eXIf', EXIF_MARK) : [],
-    pngChunk('IDAT', bytes(1, 2, 3, 4, 5, 6)),
+    o.actl ? pngChunk('acTL', bytes(be32(2), be32(0))) : [],
+    o.idat === false ? [] : pngChunk('IDAT', bytes(1, 2, 3, 4, 5, 6)),
   ];
   const iend = o.iend === false ? [] : pngChunk('IEND');
   return o.ihdrFirst === false
@@ -61,18 +62,18 @@ export function png(o: PngOpts): Uint8Array {
 }
 
 const riffChunk = (type: string, data: Uint8Array) => bytes(type, le32(data.length), data, data.length % 2 ? [0] : []);
-export type WebpOpts = { w: number; h: number; kind: 'VP8' | 'VP8L' | 'VP8X'; exif?: boolean; xmp?: boolean; badSize?: boolean };
+export type WebpOpts = { w: number; h: number; kind: 'VP8' | 'VP8L' | 'VP8X'; exif?: boolean; xmp?: boolean; badSize?: boolean; animFlag?: boolean; animChunk?: 'ANIM' | 'ANMF' };
 export function webp(o: WebpOpts): Uint8Array {
   const vp8 = bytes(0x10, 0, 0, 0x9d, 0x01, 0x2a, le16(o.w & 0x3fff), le16(o.h & 0x3fff), 1, 2, 3, 4);
   const w1 = o.w - 1;
   const h1 = o.h - 1;
   const packed = (w1 & 0x3fff) | ((h1 & 0x3fff) << 14);
   const vp8l = bytes(0x2f, le32(packed >>> 0), 1, 2, 3, 4);
-  const vp8x = bytes(0x08 | (o.exif ? 0x08 : 0), 0, 0, 0, le24(w1), le24(h1));
+  const vp8x = bytes((o.exif ? 0x08 : 0) | (o.animFlag ? 0x02 : 0), 0, 0, 0, le24(w1), le24(h1));
   const chunks =
     o.kind === 'VP8X'
-      ? [riffChunk('VP8X', vp8x), riffChunk('VP8 ', vp8), o.exif ? riffChunk('EXIF', enc.encode(EXIF_MARK)) : [], o.xmp ? riffChunk('XMP ', enc.encode('<x/>')) : []]
-      : [o.kind === 'VP8' ? riffChunk('VP8 ', vp8) : riffChunk('VP8L', vp8l), o.exif ? riffChunk('EXIF', enc.encode(EXIF_MARK)) : [], o.xmp ? riffChunk('XMP ', enc.encode('<x/>')) : []];
+      ? [riffChunk('VP8X', vp8x), riffChunk('VP8 ', vp8), o.exif ? riffChunk('EXIF', enc.encode(EXIF_MARK)) : [], o.xmp ? riffChunk('XMP ', enc.encode('<x/>')) : [], o.animChunk ? riffChunk(o.animChunk, bytes(0, 0, 0, 0, 0, 0)) : []]
+      : [o.kind === 'VP8' ? riffChunk('VP8 ', vp8) : riffChunk('VP8L', vp8l), o.exif ? riffChunk('EXIF', enc.encode(EXIF_MARK)) : [], o.xmp ? riffChunk('XMP ', enc.encode('<x/>')) : [], o.animChunk ? riffChunk(o.animChunk, bytes(0, 0, 0, 0, 0, 0)) : []];
   const body = bytes('WEBP', ...chunks);
   return bytes('RIFF', le32(body.length + (o.badSize ? 4 : 0)), body);
 }

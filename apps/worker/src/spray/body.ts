@@ -26,5 +26,5 @@ export async function readImageBody(c: C, max: number): Promise<Uint8Array> {
     total += value.byteLength;
   }
   if (total === 0) refuse(c, 400, { error: 'empty' });
-  return bytes.slice(0, total);
+  return bytes.subarray(0, total);
 }

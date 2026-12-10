@@ -24,7 +24,14 @@ function join(parts: Uint8Array[]): Uint8Array {
   return out;
 }
 
-const DROPPED_JPEG = new Set([0xe1, 0xed, 0xfe]); // APP1 (EXIF, XMP), APP13 (IPTC), COM
+const ICC = 'ICC_PROFILE\0';
+/** Kept: APP0 (JFIF), an ICC profile in APP2, APP14 (Adobe colour). Everything else in APP1..APP15 (EXIF, XMP, MPF, IPTC, vendor data) and COM goes. */
+const keepJpegSegment = (b: Uint8Array, m: number, at: number, end: number): boolean => {
+  if (m === 0xfe) return false;
+  if (m === 0xe0 || m === 0xee) return true;
+  if (m === 0xe2) return end - at >= ICC.length && ascii(b, at, ICC.length) === ICC;
+  return !(m >= 0xe1 && m <= 0xef);
+};
 const SOF = new Set([0xc0, 0xc1, 0xc2]);
 
 function inspectJpeg(b: Uint8Array): Inspected {
@@ -35,7 +42,8 @@ function inspectJpeg(b: Uint8Array): Inspected {
   let scanned = false;
   let i = 2;
   for (;;) {
-    // A marker boundary: FF, then the marker byte.
+    // A marker boundary: FF, then the marker byte. Extra FF bytes before it are fill and are left out.
+    while (b[i] === 0xff && b[i + 1] === 0xff) i += 1;
     if (i + 2 > n || b[i] !== 0xff) return NOT_IMAGE;
     const m = b[i + 1]!;
     if (m === 0xd9) {
@@ -44,7 +52,7 @@ function inspectJpeg(b: Uint8Array): Inspected {
       out.push(b.subarray(i, n));
       return { ok: true, type: 'image/jpeg', width, height, bytes: join(out) };
     }
-    if (m === 0xd8 || m === 0x00 || m === 0xff) return NOT_IMAGE;
+    if (m === 0xd8 || m === 0x00) return NOT_IMAGE;
     if (m === 0x01 || (m >= 0xd0 && m <= 0xd7)) {
       out.push(b.subarray(i, i + 2));
       i += 2;
@@ -60,7 +68,7 @@ function inspectJpeg(b: Uint8Array): Inspected {
       width = be16(b, i + 7);
       if (!width || !height) return NOT_IMAGE;
     }
-    if (!DROPPED_JPEG.has(m)) out.push(b.subarray(i, end));
+    if (keepJpegSegment(b, m, i + 4, end)) out.push(b.subarray(i, end));
     i = end;
     if (m !== 0xda) continue;
 
@@ -92,6 +100,7 @@ function inspectPng(b: Uint8Array): Inspected {
   const out: Uint8Array[] = [b.subarray(0, 8)];
   let width = 0;
   let height = 0;
+  let data = false;
   let pos = 8;
   while (pos + 12 <= n) {
     const len = be32(b, pos);
@@ -104,9 +113,11 @@ function inspectPng(b: Uint8Array): Inspected {
       height = be32(b, pos + 12);
       if (!width || !height) return NOT_IMAGE;
     }
+    if (type === 'acTL') return NOT_IMAGE; // animated
+    if (type === 'IDAT') data = true;
     if (!DROPPED_PNG.has(type)) out.push(b.subarray(pos, end));
     if (type === 'IEND') {
-      if (end !== n) return NOT_IMAGE;
+      if (end !== n || !data) return NOT_IMAGE;
       return { ok: true, type: 'image/png', width, height, bytes: join(out) };
     }
     pos = end;
@@ -128,6 +139,8 @@ function inspectWebp(b: Uint8Array): Inspected {
     const at = pos + 8;
     const next = at + size + (size & 1);
     if (next > n) return NOT_IMAGE;
+    if (type === 'ANIM' || type === 'ANMF') return NOT_IMAGE; // animated
+    if (type === 'VP8X' && size >= 1 && b[at]! & 0x02) return NOT_IMAGE;
     if (type === 'EXIF' || type === 'XMP ') metadata = true;
     if (!width && type === 'VP8 ' && size >= 10 && b[at + 3] === 0x9d && b[at + 4] === 0x01 && b[at + 5] === 0x2a) {
       width = le16(b, at + 6) & 0x3fff;

@@ -458,6 +458,109 @@ describe('publishing', () => {
   });
 });
 
+describe('races', () => {
+  let s: P;
+  let w: string;
+  beforeEach(async () => {
+    s = await staff('Sam');
+    w = await mkWall(s);
+  });
+  /** Runs `before` just before the next batch (or prepare of a matching statement) reaches the database. */
+  const beforeBatch = (before: () => void) => {
+    const real = f.env.DB.batch.bind(f.env.DB);
+    f.env.DB.batch = (async (stmts: Parameters<typeof real>[0]) => {
+      f.env.DB.batch = real;
+      before();
+      return real(stmts);
+    }) as typeof f.env.DB.batch;
+  };
+  const retireInDb = () => f.db.prepare("update spray_walls set status = 'retired', retired_at = 1 where id = ?").run(w);
+
+  it('does not publish a photo on a wall retired meanwhile: 404, the photo stays a draft', async () => {
+    const photoId = await mkPhoto(s, w);
+    beforeBatch(retireInDb);
+    const r = await publish(s, w, { photoId });
+    expect(r.status).toBe(404);
+    expect(f.db.prepare('select published_at p, version v from spray_wall_photos where id = ?').get(photoId)).toEqual({ p: null, v: null });
+    expect(f.db.prepare('select status, current_photo_id c from spray_walls where id = ?').get(w)).toEqual({ status: 'retired', c: null });
+  });
+
+  it('answers an upload to a wall retired meanwhile with 404, and leaves no row or KV value', async () => {
+    beforeBatch(retireInDb);
+    const r = await put(s, w, good());
+    expect(r.res.status).toBe(404);
+    expect(count('spray_wall_photos')).toBe(0);
+    expect(kvKeys()).toEqual([]);
+  });
+
+  it('answers an upload that loses the hourly count in the insert with 429 and no KV value', async () => {
+    beforeBatch(() => {
+      for (let i = 0; i < SPRAY_UPLOADS_PER_HOUR; i++) {
+        f.db.prepare(`insert into spray_wall_photos (id, wall_id, gym_id, blob_key, content_type, bytes, width, height, created_at, discarded_at) values (?, ?, 'sst', 'k', 'image/jpeg', 1, 640, 480, ?, 1)`).run(`r${i}`, w, Date.now());
+      }
+    });
+    const r = await put(s, w, good());
+    expect(r.res.status).toBe(429);
+    expect(kvKeys()).toEqual([]);
+  });
+
+  it('keeps one live draft when a slow upload finishes after a later one: the last insert wins', async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((res) => (release = res));
+    const img = good();
+    // A sends its first bytes, then waits; B starts and finishes; then A finishes.
+    let sent = false;
+    const slow = new ReadableStream<Uint8Array>(
+      {
+        async pull(ctl) {
+          if (!sent) {
+            sent = true;
+            ctl.enqueue(img.subarray(0, 40));
+            await gate;
+            return;
+          }
+          ctl.enqueue(img.subarray(40));
+          ctl.close();
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    const a = app.request(`${ORIGIN}/api/spray/walls/${w}/photo`, { method: 'PUT', headers: { origin: ORIGIN, 'content-type': 'image/jpeg', cookie: s.cookie, 'cf-connecting-ip': '10.9.5.1' }, body: slow, duplex: 'half' } as RequestInit, f.env);
+    await new Promise((r) => setTimeout(r, 20));
+    const b = await put(s, w, jpeg({ w: 800, h: 600 }));
+    expect(b.res.status).toBe(201);
+    release();
+    const ra = await a;
+    expect(ra.status).toBe(201);
+    const live = f.db.prepare('select id from spray_wall_photos where published_at is null and discarded_at is null').all();
+    expect(live).toHaveLength(1);
+    expect(live[0]).toEqual({ id: ((await ra.json()) as { id: string }).id });
+    expect(kvKeys()).toHaveLength(1);
+  });
+
+  it('answers a PATCH of the angle on a wall retired or published meanwhile with 404 or 409', async () => {
+    const real = f.env.DB.prepare.bind(f.env.DB);
+    const hook = (sql: string) => {
+      if (sql.startsWith('UPDATE spray_walls SET name = coalesce')) retireInDb();
+      return real(sql);
+    };
+    f.env.DB.prepare = hook as typeof f.env.DB.prepare;
+    const gone = await patch(s, w, { angleDeg: 35 });
+    f.env.DB.prepare = real as typeof f.env.DB.prepare;
+    expect(gone.status).toBe(404);
+
+    const w2 = await mkWall(s, 'Second', 30);
+    f.env.DB.prepare = ((sql: string) => {
+      if (sql.startsWith('UPDATE spray_walls SET name = coalesce')) f.db.prepare('update spray_walls set published_at = 5 where id = ?').run(w2);
+      return real(sql);
+    }) as typeof f.env.DB.prepare;
+    const locked = await patch(s, w2, { angleDeg: 35 });
+    f.env.DB.prepare = real as typeof f.env.DB.prepare;
+    expect(locked.status).toBe(409);
+    expect((await locked.json()).error).toBe('angle_fixed');
+  });
+});
+
 describe('two walls per gym, names and angles', () => {
   let s: P;
   beforeEach(async () => {

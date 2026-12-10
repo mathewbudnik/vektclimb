@@ -212,7 +212,12 @@ sprayRoutes.patch('/walls/:id', async (c) => {
       )
       .bind(p.name ?? null, p.angleDeg ?? null, p.symmetric === undefined ? null : p.symmetric ? 1 : 0, Date.now(), wall.id)
       .run();
-    if (r.meta.changes === 0) return p.angleDeg !== undefined ? fail('angle_fixed', 409) : fail('not_found', 404);
+    if (r.meta.changes === 0) {
+      // Lost a race: the wall was retired (404), or published so the angle is now fixed (409).
+      const now = await c.env.DB.prepare('SELECT status, published_at FROM spray_walls WHERE id = ?').bind(wall.id).first<{ status: string; published_at: number | null }>();
+      if (!now || now.status === 'retired') return fail('not_found', 404);
+      return p.angleDeg !== undefined && now.published_at !== null ? fail('angle_fixed', 409) : fail('not_found', 404);
+    }
   } catch (e) {
     if (isUnique(e)) return fail('name_taken', 409);
     throw e;
@@ -239,9 +244,7 @@ sprayRoutes.put('/walls/:id/photo', async (c) => {
   if (!headerType) return fail('unsupported_type', 415);
 
   const db = c.env.DB;
-  const now = Date.now();
-  const since = now - HOUR_MS;
-  const recent = await db.prepare('SELECT count(*) AS n FROM spray_wall_photos WHERE gym_id = ? AND created_at > ?').bind(wall.gym_id, since).first<{ n: number }>();
+  const recent = await db.prepare('SELECT count(*) AS n FROM spray_wall_photos WHERE gym_id = ? AND created_at > ?').bind(wall.gym_id, Date.now() - HOUR_MS).first<{ n: number }>();
   if ((recent?.n ?? 0) >= SPRAY_UPLOADS_PER_HOUR) return fail('rate_limited', 429);
 
   const body = await readImageBody(c, SPRAY_PHOTO_MAX_BYTES);
@@ -255,15 +258,23 @@ sprayRoutes.put('/walls/:id/photo', async (c) => {
   const id = crypto.randomUUID();
   const key = `spray/${wall.gym_id}/${wall.id}/${id}.${SPRAY_PHOTO_TYPES[seen.type]}`;
   await c.env.BLOBS.put(key, seen.bytes);
+  // The body took a while to arrive, so the time is taken now, at insert. The insert gets a created_at strictly after every photo of
+  // this wall (not just the clock), and then discards every other live draft: when two uploads overlap, the one that inserts last
+  // is the one live draft, and a slow earlier upload can never discard a draft that landed after it began.
+  const now = Date.now();
+  const since = now - HOUR_MS;
+  const dropKey = () => c.env.BLOBS.delete(key).catch(() => undefined);
   let results;
   try {
-    // The hourly count is repeated inside the insert, so parallel uploads can't pass it. Retaking replaces the earlier draft.
+    // The hourly count and the wall still being live are repeated inside the insert, so parallel uploads and a retire can't slip past.
     results = await db.batch([
       db
         .prepare(
           `INSERT INTO spray_wall_photos (id, wall_id, gym_id, blob_key, content_type, bytes, width, height, created_by_staff, created_at)
-           SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10
-           WHERE (SELECT count(*) FROM spray_wall_photos WHERE gym_id = ?3 AND created_at > ?11) < ?12`,
+           SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9,
+                  max(?10, (SELECT coalesce(max(created_at), 0) + 1 FROM spray_wall_photos WHERE wall_id = ?2))
+           WHERE (SELECT count(*) FROM spray_wall_photos WHERE gym_id = ?3 AND created_at > ?11) < ?12
+             AND EXISTS (SELECT 1 FROM spray_walls WHERE id = ?2 AND status != 'retired')`,
         )
         .bind(id, wall.id, wall.gym_id, key, seen.type, seen.bytes.length, seen.width, seen.height, staffId, now, since, SPRAY_UPLOADS_PER_HOUR),
       db
@@ -275,12 +286,13 @@ sprayRoutes.put('/walls/:id/photo', async (c) => {
         .bind(now, wall.id, id),
     ]);
   } catch (e) {
-    await c.env.BLOBS.delete(key).catch(() => undefined); // no KV value without a row
+    await dropKey(); // no KV value without a row
     throw e;
   }
   if (results[0]!.meta.changes === 0) {
-    await c.env.BLOBS.delete(key).catch(() => undefined);
-    return fail('rate_limited', 429);
+    await dropKey();
+    const live = await db.prepare('SELECT status FROM spray_walls WHERE id = ?').bind(wall.id).first<{ status: string }>();
+    return !live || live.status === 'retired' ? fail('not_found', 404) : fail('rate_limited', 429);
   }
   for (const old of (results[1]!.results ?? []) as { blob_key: string }[]) await c.env.BLOBS.delete(old.blob_key).catch(() => undefined);
   const photo: SprayPhoto = { id, width: seen.width, height: seen.height, version: null };
@@ -305,7 +317,8 @@ sprayRoutes.post('/walls/:id/publish', async (c) => {
       .prepare(
         `UPDATE spray_wall_photos SET published_at = ?1,
            version = (SELECT coalesce(max(version), 0) + 1 FROM spray_wall_photos WHERE wall_id = ?2)
-         WHERE id = ?3 AND wall_id = ?2 AND published_at IS NULL AND discarded_at IS NULL`,
+         WHERE id = ?3 AND wall_id = ?2 AND published_at IS NULL AND discarded_at IS NULL
+           AND EXISTS (SELECT 1 FROM spray_walls WHERE id = ?2 AND status != 'retired')`,
       )
       .bind(now, wall.id, parsed.data.photoId),
     db
@@ -317,7 +330,11 @@ sprayRoutes.post('/walls/:id/publish', async (c) => {
       )
       .bind(now, wall.id, parsed.data.photoId),
   ]);
-  if (photo!.meta.changes === 0) return fail('no_photo', 409);
+  if (photo!.meta.changes === 0) {
+    // Nothing changed: the wall was retired meanwhile (404), or the photo is not this wall's live draft (409).
+    const live = await db.prepare('SELECT status FROM spray_walls WHERE id = ?').bind(wall.id).first<{ status: string }>();
+    return !live || live.status === 'retired' ? fail('not_found', 404) : fail('no_photo', 409);
+  }
   const row = await db
     .prepare('SELECT id AS p_id, width AS p_w, height AS p_h, version AS p_ver FROM spray_wall_photos WHERE id = ?')
     .bind(parsed.data.photoId)

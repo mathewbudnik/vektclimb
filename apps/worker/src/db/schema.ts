@@ -753,7 +753,10 @@ export const sprayWalls = sqliteTable(
     publishedAt: integer('published_at'),
     retiredAt: integer('retired_at'),
   },
-  (t) => [index('spray_walls_gym_idx').on(t.gymId, t.status)],
+  (t) => [
+    index('spray_walls_gym_idx').on(t.gymId, t.status),
+    uniqueIndex('spray_walls_gym_name_uq').on(t.gymId, sql`lower(${t.name})`).where(sql`${t.status} != 'retired'`),
+  ],
 );
 
 /** One uploaded spray wall photo (S1). `version` is NULL while a draft; a published row is never deleted. Bytes live in BLOBS at `blobKey`. */
@@ -774,7 +777,11 @@ export const sprayWallPhotos = sqliteTable(
     publishedAt: integer('published_at'),
     discardedAt: integer('discarded_at'),
   },
-  (t) => [index('spray_wall_photos_wall_idx').on(t.wallId, t.createdAt), index('spray_wall_photos_gym_idx').on(t.gymId, t.createdAt)],
+  (t) => [
+    uniqueIndex('spray_wall_photos_version_uq').on(t.wallId, t.version).where(sql`${t.version} IS NOT NULL`),
+    index('spray_wall_photos_wall_idx').on(t.wallId, t.createdAt),
+    index('spray_wall_photos_gym_idx').on(t.gymId, t.createdAt),
+  ],
 );
 
 /** A climber follows a gym (K21): its new sets push like the home gym's. At most 20 per player. */
