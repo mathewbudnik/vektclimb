@@ -764,3 +764,10 @@ svg[data-crest] {
   .vekt-sheet[data-leaving] { animation: vekt-scrim-out 90ms linear forwards; }
   .vekt-tick path { animation: none; }
 }
+
+/* Light mode: sheets and the drawer are white like the raised level, so a hovered, pressed or current row falls back to the page grey. */
+@layer components {
+  html[data-theme='light'] :is(.vekt-sheet, .vekt-drawer) :is([class*='hover:bg-tile']:hover, [class*='hover:bg-tile']:active, [class*='data-[status=active]:bg-tile'][data-status='active']) {
+    background-color: var(--bg);
+  }
+}

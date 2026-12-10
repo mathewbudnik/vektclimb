@@ -120,7 +120,7 @@ export function ClimbCard({ climb, onOpen, onStatus, onMenu, onSetter, selectabl
             type="button"
             onClick={onStatus}
             aria-label={`Status: ${climb.statusLabel}`}
-            className={`vekt-press ml-auto inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-body font-semibold ${climb.statusLabel === 'Complete' ? 'bg-done-tint text-done' : 'bg-overlay text-fg'}`}
+            className={`vekt-press ml-auto inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-body font-semibold ${climb.statusLabel === 'Complete' ? 'bg-done-tint text-done' : 'bg-bg text-fg'}`}
           >
             {/* Green once the climb is Complete; the accent stays for the screen's one main action. */}
             <span aria-hidden="true" className={`size-2.5 rounded-full ${climb.statusLabel === 'Complete' ? 'bg-done' : 'bg-fg-muted'}`} />

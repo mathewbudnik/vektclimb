@@ -100,13 +100,13 @@ export function ClimbTop({ dateSet, onDate, status, statusChoices, onStatus, men
             aria-haspopup="menu"
             aria-expanded={open === 'status'}
             aria-label={`Status: ${status.name}`}
-            className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-body font-semibold ${status.value >= SETTER_STATUS.COMPLETE ? 'bg-done-tint text-done' : 'bg-overlay text-fg'}`}
+            className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-body font-semibold ${status.value >= SETTER_STATUS.COMPLETE ? 'bg-done-tint text-done' : 'bg-bg text-fg'}`}
             onClick={() => setOpen(open === 'status' ? null : 'status')}
           >
             <StatusMark status={status.value} name={status.name} />
           </button>
         ) : (
-          <span className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-body font-semibold ${status.value >= SETTER_STATUS.COMPLETE ? 'bg-done-tint text-done' : 'bg-overlay text-fg'}`} aria-label={`Status: ${status.name}`}>
+          <span className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-body font-semibold ${status.value >= SETTER_STATUS.COMPLETE ? 'bg-done-tint text-done' : 'bg-bg text-fg'}`} aria-label={`Status: ${status.name}`}>
             <StatusMark status={status.value} name={status.name} />
           </span>
         )}
