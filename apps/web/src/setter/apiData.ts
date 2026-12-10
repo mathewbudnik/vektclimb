@@ -1,6 +1,10 @@
 // Track C's calls: what climbers see, the gym's tag choice, feedback, engagement, the report additions and the CSV links.
 import { useQuery } from '@tanstack/react-query';
 import {
+  AutoReportConfigSchema,
+  AutoReportsSchema,
+  ReportRunHtmlSchema,
+  ReportRunSchema,
   ClimberViewReadSchema,
   GymMenuSchema,
   ContactSchema,
@@ -9,6 +13,9 @@ import {
   SetterFeedbackSchema,
   SetterReportClimbsPlusSchema,
   SetterReportSettersPlusSchema,
+  type AutoReportConfig,
+  type NewAutoReport,
+  type ReportRun,
   type ClimberView,
   type ClimberViewRead,
   type GymMenu,
@@ -26,6 +33,7 @@ export const DATA_KEYS = {
   view: (slug: string) => ['setter', 'data', 'view', slug] as const,
   gymMenu: (slug: string) => ['setter', 'data', 'gym-menu', slug] as const,
   contacts: (slug: string) => ['setter', 'data', 'contacts', slug] as const,
+  autoReports: (slug: string) => ['setter', 'data', 'auto-reports', slug] as const,
   feedback: (slug: string, mine: boolean) => ['setter', 'data', 'feedback', slug, mine] as const,
   engagement: (slug: string) => ['setter', 'data', 'engagement', slug] as const,
   climbs: (slug: string) => ['setter', 'data', 'climbs', slug] as const,
@@ -49,6 +57,16 @@ export const useContacts = (slug: string) =>
 export const addContact = async (slug: string, c: NewContact) => ContactSchema.parse(await call('POST', `/gyms/${slug}/contacts`, c));
 export const saveContact = async (id: string, c: NewContact) => ContactSchema.parse(await call('PUT', `/contacts/${id}`, c));
 export const removeContact = async (id: string) => void (await call('DELETE', `/contacts/${id}`));
+
+export const useAutoReports = (slug: string) =>
+  useQuery({ queryKey: DATA_KEYS.autoReports(slug), queryFn: async (): Promise<AutoReportConfig[]> => AutoReportsSchema.parse(await call('GET', `/gyms/${slug}/auto-reports`)).configs, retry: false });
+
+export const addAutoReport = async (slug: string, r: NewAutoReport) => AutoReportConfigSchema.parse(await call('POST', `/gyms/${slug}/auto-reports`, r));
+export const saveAutoReport = async (id: string, r: NewAutoReport) => AutoReportConfigSchema.omit({ runs: true }).parse(await call('PUT', `/auto-reports/${id}`, r));
+export const removeAutoReport = async (id: string) => void (await call('DELETE', `/auto-reports/${id}`));
+export const makeReportNow = async (id: string): Promise<ReportRun> => ReportRunSchema.parse(await call('POST', `/auto-reports/${id}/run`));
+export const useRunHtml = (runId: string | null) =>
+  useQuery({ queryKey: ['setter', 'data', 'auto-report-run', runId] as const, queryFn: async () => ReportRunHtmlSchema.parse(await call('GET', `/auto-report-runs/${runId}`)).html, enabled: runId != null, retry: false });
 
 export const useFeedback = (slug: string, mine: boolean) =>
   useQuery({

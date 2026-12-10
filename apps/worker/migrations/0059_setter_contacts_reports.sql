@@ -26,3 +26,18 @@ CREATE TABLE `setter_report_config_contacts` (
 	`contact_id` text NOT NULL REFERENCES `setter_contacts`(`id`),
 	PRIMARY KEY (`config_id`, `contact_id`)
 );
+--> statement-breakpoint
+-- One stored run per config and finished period: a unique index keeps one when the tick and "Make it now" race. The HTML
+-- is the report as it read when made. sent_at stays NULL while email is off; send_note says why.
+CREATE TABLE `setter_report_runs` (
+	`id` text PRIMARY KEY NOT NULL,
+	`config_id` text NOT NULL REFERENCES `setter_report_configs`(`id`),
+	`period_start` text NOT NULL,
+	`period_end` text NOT NULL,
+	`html` text NOT NULL,
+	`created_at` integer NOT NULL,
+	`sent_at` integer,
+	`send_note` text
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `setter_report_runs_period` ON `setter_report_runs` (`config_id`, `period_start`);

@@ -23,6 +23,7 @@ export * from './setterMedia';
 export * from './setterAdmin';
 export * from './setterRopes';
 export * from './setterData';
+export * from './setterReports';
 export * from './setterAge';
 export * from './setterLive';
 export * from './setterPublish';

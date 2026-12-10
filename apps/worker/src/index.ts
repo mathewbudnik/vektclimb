@@ -41,6 +41,7 @@ import { tagRoutes, tagsRoutes } from './routes/tags';
 import { lockDueScouts } from './scout';
 import { adminSyncRoutes } from './routes/sync';
 import { setterRoutes } from './setter/routes';
+import { makeDueRuns } from './setter/autoReports';
 import { SYNC_CRON, syncTurn } from './sync/scheduled';
 
 export type Env = {
@@ -70,6 +71,8 @@ export type Env = {
   REVIEW_LOGIN_EMAIL?: string;
   REVIEW_LOGIN_CODE?: string;
   EMAIL_FROM?: string;
+  /** 'on' turns on report sending, but no sender is wired yet: runs are kept and noted `no_sender`. Unset: sending is off. */
+  REPORT_EMAIL?: string;
   /** Email sending binding for magic links and emailed codes; not configured yet. */
   EMAIL?: { send(msg: { from: string; to: string; subject: string; text: string }): Promise<unknown> };
   PREVIEW_LOGIN_KEY?: string;
@@ -196,6 +199,11 @@ const scheduled: ExportedHandlerScheduledHandler<Env> = async (controller, env) 
     await pushSweep(env, controller.scheduledTime);
   } catch (err) {
     console.error('push sweep failed', err);
+  }
+  try {
+    await makeDueRuns(env, controller.scheduledTime);
+  } catch (err) {
+    console.error('automated reports failed', err); // the next tick retries
   }
 };
 
