@@ -15,6 +15,7 @@ import { applyDrop, planDrop, type DragSource } from './drag';
 import { dropId, useDrag, type DragHandlers } from './useDrag';
 import { SlotChip } from './SlotChip';
 import { AgeChip } from '../age/AgeChip';
+import { useSetterWall } from '../api';
 import { kindOf, layoutFor, useSetterRopes } from '../apiRopes';
 import { useGymTags } from '../apiTags';
 import { AnchorBoard } from '../ropes/AnchorBoard';
@@ -170,18 +171,21 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
   const acting = wall.set?.climbs.find((c) => c.id === finishing && c.claimedBy === day.me && wall.set?.status === 'pending') ?? null;
   const left = poolOf(wall);
   const groups = groupWarnings(day.warnings);
+  // The wall's line, to tell a spot the app worked out from one a setter tapped (only a boulder wall works spots out).
+  const wallLine = useSetterWall(wall.id).data?.polyline;
+  const line = kind === 'rope' || !wallLine?.length ? null : wallLine;
   // Press and drag: a pool slot or one of my placed slots onto a place, through the same actions the buttons use.
   const find = (src: DragSource) => wall.set?.climbs.find((c) => c.id === src.climbId && !c.stripped);
-  const { bind, ghost, overId } = useDrag({
+  const { bind, ghost, overId, swallowClickCapture, clearSwallow } = useDrag({
     scope: wall.id,
     canDrop: (src, dst) => {
-      const plan = planDrop(wall, day.me, admin, src, dst);
+      const plan = planDrop(wall, day.me, admin, src, dst, line);
       return plan.do !== 'none' && plan.do !== 'refuse';
     },
     onDrop: (src, dst) => {
       const climb = find(src);
       if (busy || !dst || !climb) return;
-      void applyDrop(planDrop(wall, day.me, admin, src, dst), wall, climb, on);
+      void applyDrop(planDrop(wall, day.me, admin, src, dst, line), wall, climb, on);
     },
     renderGhost: (src) => {
       const c = find(src);
@@ -217,7 +221,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
   }
 
   return (
-    <section id={`wall-${wall.id}`} data-wall={wall.id} aria-label={wall.name} className="flex scroll-mt-16 flex-col gap-2 py-4">
+    <section id={`wall-${wall.id}`} data-wall={wall.id} aria-label={wall.name} className="flex scroll-mt-16 flex-col gap-2 py-4" onClickCapture={swallowClickCapture} onPointerDownCapture={clearSwallow}>
       <div className="flex items-baseline justify-between gap-3 px-4 lg:px-0">
         <h2 className="text-[17px] font-semibold">
           <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} search={{ set: wall.set!.id }} className="inline-flex min-h-11 items-center underline underline-offset-4">

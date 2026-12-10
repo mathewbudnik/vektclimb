@@ -31,7 +31,13 @@ export type DragHandlers = HTMLAttributes<HTMLElement> & { 'data-drag': DragSour
 
 type Live = { src: DragSource; x: number; y: number; over: string | null };
 
-export function useDrag(opts: Opts): { bind: (src: DragSource) => DragHandlers; ghost: ReactNode; overId: string | null } {
+export function useDrag(opts: Opts): {
+  bind: (src: DragSource) => DragHandlers;
+  ghost: ReactNode;
+  overId: string | null;
+  swallowClickCapture: (e: { preventDefault: () => void; stopPropagation: () => void }) => void;
+  clearSwallow: () => void;
+} {
   const [live, setLive] = useState<Live | null>(null);
   const latest = useRef(opts);
   latest.current = opts;
@@ -43,16 +49,22 @@ export function useDrag(opts: Opts): { bind: (src: DragSource) => DragHandlers; 
     setTimeout(() => (justDragged.current = false), 400); // a slow machine can deliver the click late; a new press clears it sooner
   };
 
+  /** Put on a stable ancestor of the chips (a chip loses its handlers while the board is busy): the click that follows letting go of a drag is not a tap. */
+  const swallowClickCapture = (e: { preventDefault: () => void; stopPropagation: () => void }) => {
+    if (!justDragged.current) return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  /** Put beside it: any new press ends the swallow, so a button tapped after a drag still works. */
+  const clearSwallow = () => {
+    justDragged.current = false;
+  };
+
   const bind = (src: DragSource): DragHandlers => ({
     'data-drag': src.kind,
     draggable: false,
     style: { WebkitTouchCallout: 'none', WebkitUserSelect: 'none', userSelect: 'none' },
     onContextMenu: (e) => e.preventDefault(), // a long press on a phone would open the menu instead
-    onClickCapture: (e) => {
-      if (!justDragged.current) return;
-      e.preventDefault(); // the click that follows letting go of a drag is not a tap
-      e.stopPropagation();
-    },
     onPointerDown: (e) => {
       if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
       justDragged.current = false;
@@ -137,5 +149,5 @@ export function useDrag(opts: Opts): { bind: (src: DragSource) => DragHandlers; 
       {opts.renderGhost(live.src)}
     </div>
   );
-  return { bind, ghost, overId: live?.over ?? null };
+  return { bind, ghost, overId: live?.over ?? null, swallowClickCapture, clearSwallow };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { SetterClimb, SetterDay } from '@vekt/shared';
+import { placeInSections, type SetterClimb, type SetterDay } from '@vekt/shared';
 import { applyDrop, planDrop, startsOnMove, type DropActions } from './drag';
 
 type DayWall = SetterDay['walls'][number];
@@ -8,7 +8,10 @@ const climb = (id: string, over: Partial<SetterClimb> = {}): SetterClimb => ({
   id, setId: 's', wallId: 'a', colorId: 'r', grade: 3, status: 1, setterIds: [], tags: [], risk: 0, intensity: 0, complexity: 0, notes: null, name: null,
   gem: false, benchmark: false, points: null, pin: null, dateSet: null, live: false, stripped: false, version: 1, claimedBy: null, stretch: null, pos: null, ...over,
 });
-const held = (id: string, by: string, stretch: number, pos: number, over: Partial<SetterClimb> = {}) => climb(id, { claimedBy: by, stretch, pos, setterIds: [by], ...over });
+// A held boulder climb as the worker returns it: placeHeld has given it the spot the app works out for its place.
+const LINE: [number, number][] = [[0, 0], [100, 0]];
+const worked = (stretch: number, pos: number) => placeInSections(LINE, 4, 4, stretch, pos);
+const held = (id: string, by: string, stretch: number, pos: number, over: Partial<SetterClimb> = {}) => climb(id, { claimedBy: by, stretch, pos, setterIds: [by], pin: worked(stretch, pos), ...over });
 
 const wall = (climbs: SetterClimb[], stretches: DayWall['stretches']): DayWall => ({
   id: 'a', name: 'Comp Wall a', structure: 'Comp Wall', wallOrder: 1, stretchSize: 4, targets: null, stretches, otherPending: null, live: [], ageDays: null, rotationWeeks: 8,
@@ -41,7 +44,7 @@ describe('planDrop', () => {
   });
 
   it('a slot dropped in another of my stretches transfers', () => {
-    expect(planDrop(w, 'me', false, { kind: 'slot', climbId: 'm0', stretch: 0, pos: 0 }, { stretch: 1, pos: 1 })).toEqual({ do: 'transfer', climbId: 'm0', fromStretch: 0, stretch: 1, pos: 1 });
+    expect(planDrop(w, 'me', false, { kind: 'slot', climbId: 'm0', stretch: 0, pos: 0 }, { stretch: 1, pos: 1 }, LINE)).toEqual({ do: 'transfer', climbId: 'm0', fromStretch: 0, stretch: 1, pos: 1 });
   });
 
   it('a transfer onto an occupied place is refused before anything is released', () => {
@@ -59,12 +62,16 @@ describe('planDrop', () => {
   it('a transfer is refused for a climb that is more than plainly planned, since the release would clear it', () => {
     const line = { do: 'refuse', reason: 'Release it first. Moving it would clear its finish, tags and spot.' };
     const src = { kind: 'slot', climbId: 'x', stretch: 0, pos: 0 } as const;
-    for (const over of [{ status: 5 }, { status: 7 }, { tags: ['crimp'] }, { tags: ['terrain-slab'] }, { pin: [0.5, 0.5] }] as Partial<SetterClimb>[]) {
-      expect(planDrop(wall([held('x', 'me', 0, 0, over)], STRETCHES), 'me', false, src, { stretch: 1, pos: 1 })).toEqual(line);
+    const plan = (over: Partial<SetterClimb>, spotLine: typeof LINE | null = LINE) => planDrop(wall([held('x', 'me', 0, 0, over)], STRETCHES), 'me', false, src, { stretch: 1, pos: 1 }, spotLine);
+    for (const over of [{ status: 5 }, { status: 7 }, { tags: ['crimp'] }, { tags: ['terrain-slab'] }, { pin: [0.5, 0.5] as [number, number] }, { setterIds: ['me', 'z'] }] as Partial<SetterClimb>[]) {
+      expect(plan(over)).toEqual(line);
     }
-    // a plain planned climb still transfers, and any climb still moves inside its stretch
-    expect(planDrop(wall([held('x', 'me', 0, 0)], STRETCHES), 'me', false, src, { stretch: 1, pos: 1 })).toMatchObject({ do: 'transfer' });
-    expect(planDrop(wall([held('x', 'me', 0, 0, { status: 5, tags: ['crimp'] })], STRETCHES), 'me', false, src, { stretch: 0, pos: 2 })).toEqual({ do: 'move', climbId: 'x', pos: 2 });
+    // a spot the app worked out is recomputed on the take, so it is safe to lose; a spot with no line to check it against is not
+    expect(plan({})).toMatchObject({ do: 'transfer' });
+    expect(plan({ pin: null })).toMatchObject({ do: 'transfer' });
+    expect(plan({}, null)).toEqual(line);
+    // any climb still moves inside its stretch
+    expect(planDrop(wall([held('x', 'me', 0, 0, { status: 5, tags: ['crimp'], setterIds: ['me', 'z'] })], STRETCHES), 'me', false, src, { stretch: 0, pos: 2 }, LINE)).toEqual({ do: 'move', climbId: 'x', pos: 2 });
   });
 
   it('an admin dropping on a stretch someone else holds is still refused: the worker only places into your own stretch', () => {
@@ -74,7 +81,7 @@ describe('planDrop', () => {
 
   it('an open stretch is claimed first, then the slot goes in', () => {
     expect(planDrop(w, 'me', false, { kind: 'pool', climbId: 'p1' }, { stretch: 3, pos: 0 })).toEqual({ do: 'take', climbId: 'p1', stretch: 3, pos: 0, claim: true });
-    expect(planDrop(w, 'me', false, { kind: 'slot', climbId: 'm0', stretch: 0, pos: 0 }, { stretch: 3, pos: 2 })).toEqual({ do: 'transfer', climbId: 'm0', fromStretch: 0, stretch: 3, pos: 2, claim: true });
+    expect(planDrop(w, 'me', false, { kind: 'slot', climbId: 'm0', stretch: 0, pos: 0 }, { stretch: 3, pos: 2 }, LINE)).toEqual({ do: 'transfer', climbId: 'm0', fromStretch: 0, stretch: 3, pos: 2, claim: true });
   });
 
   it('can’t pick up someone else’s climb, a climb that isn’t where the source says, or one already held from the pool', () => {

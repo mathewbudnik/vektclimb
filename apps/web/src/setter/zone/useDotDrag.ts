@@ -69,6 +69,8 @@ export function useDotDrag(opts: Opts): { spot: Pt | null; handle: { onPointerDo
     const cancel = (ev: PointerEvent) => ev.pointerId === pointerId && done();
     const key = (ev: KeyboardEvent) => {
       if (ev.key !== 'Escape') return;
+      // Capture phase on window, so a sheet's own Esc listener on document never sees the press that cancelled the drag.
+      if (started) ev.stopPropagation();
       if (started && moved) window.addEventListener('pointerup', swallowClick, { once: true });
       done();
     };
@@ -77,7 +79,7 @@ export function useDotDrag(opts: Opts): { spot: Pt | null; handle: { onPointerDo
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', cancel);
-      window.removeEventListener('keydown', key);
+      window.removeEventListener('keydown', key, true);
       window.removeEventListener('touchmove', block);
       try {
         el.releasePointerCapture(pointerId);
@@ -90,7 +92,7 @@ export function useDotDrag(opts: Opts): { spot: Pt | null; handle: { onPointerDo
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', cancel);
-    window.addEventListener('keydown', key);
+    window.addEventListener('keydown', key, true);
     window.addEventListener('touchmove', block, { passive: false });
     stop.current = done;
   };
