@@ -125,6 +125,10 @@ async function serve(page: Page): Promise<Mock> {
     if (req.method() === 'PATCH') {
       const body = JSON.parse(req.postData() ?? '{}') as Record<string, unknown>;
       mock.patches.push(body);
+      if (mock.next === 'abort') {
+        mock.next = null;
+        return r.abort('failed');
+      }
       if (mock.next) {
         const n = mock.next;
         mock.next = null;
