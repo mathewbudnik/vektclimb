@@ -3,6 +3,7 @@ import { DEFAULT_GYM, GoalBodySchema, isGymSlug, pieceName, type Weeks } from '@
 import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
 import type { Env } from '../index';
+import { spraySendsOf } from '../spray/history';
 import { goalRowWeek, weeksOf, type GoalRow, type WeekRow } from '../weeks';
 import { NOT_VOID } from '../voids';
 
@@ -32,6 +33,11 @@ async function weeksFor(env: Env, userId: string, now: number): Promise<Weeks> {
     if (!isGymSlug(r.slug)) continue;
     rows.push({ id: r.id, at: r.at, flash: r.flash === 1, grade: r.grade, wall: pieceName(r.slug, r.wall), slug: r.slug, tz: r.tz });
   }
+  // S5: spray sends count toward the goal (their wall already reads `Spray wall · …`).
+  for (const r of await spraySendsOf(db, userId, { since: 0, until: now })) {
+    if (isGymSlug(r.slug)) rows.push({ id: r.id, at: r.at, flash: r.flash === 1, grade: r.grade, wall: r.wall, slug: r.slug, tz: r.tz });
+  }
+  rows.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   return weeksOf(rows, goalRows, now, home?.timezone ?? FALLBACK_TZ);
 }
 

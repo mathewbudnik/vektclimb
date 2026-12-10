@@ -23,6 +23,7 @@ import { inChunks } from '../names';
 import { feedContext, visibleTo, type FeedCtx } from '../feed/visible';
 import type { Env } from '../index';
 import { groupSessions, type GroupedSession, type SendRow } from '../sessionGroups';
+import { spraySendsOf } from '../spray/history';
 import { triedDays } from '../triedDays';
 import { dayEditable } from '../voids';
 
@@ -42,7 +43,7 @@ async function openSession(
   viewerId: string,
   target: Target,
   now: number,
-): Promise<{ ctx: FeedCtx; group: GroupedSession; person: FeedPerson; id: string; isPrivate: boolean; gymId: string; climbIds: Map<string, string>; tries: number } | null> {
+): Promise<{ ctx: FeedCtx; group: GroupedSession; person: FeedPerson; id: string; isPrivate: boolean; gymId: string; climbIds: Map<string, string>; sprayNotes: Map<string, string | null>; tries: number } | null> {
   const { userId, gym, day } = target;
   const id = sessionId(userId, gym, day);
   const gymRow = await db.prepare('SELECT id FROM gyms WHERE slug = ?').bind(gym).first<{ id: string }>();
@@ -62,8 +63,10 @@ async function openSession(
     .bind(userId, gymRow.id, mid - DAY_MS, mid + 2 * DAY_MS)
     .all<SendRow & { climbId: string }>();
   const own = userId === viewerId;
+  // S5: spray sends of the same window (a spray send is always scored: it is outside the game).
+  const spray = await spraySendsOf(db, userId, { since: mid - DAY_MS - 1, until: mid + 2 * DAY_MS - 1, gymId: gymRow.id });
   // Others see scored sends only; the owner sees every send.
-  let group = groupSessions(results, { now, scoredOnly: !own }).find((g) => g.day === day);
+  let group = groupSessions([...results, ...spray], { now, scoredOnly: !own }).find((g) => g.day === day);
   // The day's tries are the owner's alone. A day with tries and no send is still a session, for its owner only.
   const tried = own ? (await triedDays(db, userId, day, { gymId: gymRow.id, day }))[0] : undefined;
   if (!group && tried) group = { userId, gym, day, start: tried.start, end: tried.end, sends: 0, flashes: 0, scored: 0, xp: 0, walls: tried.walls, climbs: [] };
@@ -75,7 +78,7 @@ async function openSession(
     reactions: emptyTally(), comments: 0,
   };
   if (!visibleTo(viewerId, stub, ctx)) return null;
-  return { ctx, group, person, id, isPrivate: stub.private, gymId: gymRow.id, climbIds: new Map(results.map((r) => [r.id, r.climbId])), tries: tried?.tries ?? 0 };
+  return { ctx, group, person, id, isPrivate: stub.private, gymId: gymRow.id, climbIds: new Map([...results, ...spray].map((r) => [r.id, r.climbId])), sprayNotes: new Map(spray.map((r) => [r.id, r.note])), tries: tried?.tries ?? 0 };
 }
 
 type CommentRow = { id: string; author_id: string; body: string; created_at: number };
@@ -135,7 +138,7 @@ sessionDetailRoutes.get('/:userId/:gym/:day', async (c) => {
   const now = Date.now();
   const open = await openSession(db, player.id, target, now);
   if (!open) return notFound();
-  const { ctx, group, person, id, isPrivate, gymId, climbIds, tries } = open;
+  const { ctx, group, person, id, isPrivate, gymId, climbIds, sprayNotes, tries } = open;
   const own = target.userId === player.id;
 
   const [pieces, visit, tallies, comments, clips] = await Promise.all([
@@ -155,9 +158,10 @@ sessionDetailRoutes.get('/:userId/:gym/:day', async (c) => {
   const notes = new Map<string, string | null>();
   const dayMovable = new Map<string, boolean>();
   if (own && group.climbs.length > 0) {
-    const ids = group.climbs.map((k) => k.ascentId);
+    for (const [sendId, note] of sprayNotes) notes.set(sendId, note);
+    const ids = group.climbs.filter((k) => !k.spray).map((k) => k.ascentId);
     // Chunked: a day can hold more sends than one statement has parameters.
-    const rows = await inChunks(ids, async (chunk) => {
+    const rows = ids.length === 0 ? [] : await inChunks(ids, async (chunk) => {
       const { results } = await db
         .prepare(`SELECT id, note, counts_for_territory, hold_until FROM ascents WHERE user_id = ? AND id IN (${chunk.map(() => '?').join(',')})`)
         .bind(player.id, ...chunk)
@@ -187,6 +191,7 @@ sessionDetailRoutes.get('/:userId/:gym/:day', async (c) => {
     pieceNames: pieces.names,
     climbs: sorted.map((k) => ({
       ascentId: k.ascentId, climbId: climbIds.get(k.ascentId)!, clipId: clips.get(climbIds.get(k.ascentId)!) ?? null, at: k.at, grade: k.grade, hold: k.hold, holdHex: k.color, wall: k.wall, flash: k.flash, scored: k.scored, reason: k.reason,
+      ...(k.spray ? { spray: k.spray } : {}),
       // Which try a send was is the climber's own business, like the tries behind it.
       ...(own ? { sentOnTry: k.sentOnTry ?? null, note: notes.get(k.ascentId) ?? null, canMoveDay: dayMovable.get(k.ascentId) ?? false } : {}),
     })),

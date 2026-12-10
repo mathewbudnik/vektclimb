@@ -7,6 +7,7 @@ import { BodySizeSchema, type Checklist } from '@vekt/shared';
 import { Hono, type Context } from 'hono';
 import { requirePlayer } from '../auth';
 import type { Env } from '../index';
+import { SPRAY_ANY_LOG } from '../spray/history';
 import { NOT_VOID } from '../voids';
 
 export const firstRunRoutes = new Hono<{ Bindings: Env }>();
@@ -35,7 +36,7 @@ firstRunRoutes.get('/checklist', async (c) => {
         EXISTS (SELECT 1 FROM follows f JOIN players q ON q.id = f.followee_id
                 WHERE f.follower_id = ?1 AND q.deleted_at IS NULL AND q.is_character = 0
                   AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = ?1 AND b.blocked_id = q.id) OR (b.blocker_id = q.id AND b.blocked_id = ?1))) AS follow,
-        EXISTS (SELECT 1 FROM ascents a WHERE a.user_id = ?1 AND ${NOT_VOID}) AS climb
+        (EXISTS (SELECT 1 FROM ascents a WHERE a.user_id = ?1 AND ${NOT_VOID}) OR ${SPRAY_ANY_LOG}) AS climb
        FROM players p WHERE p.id = ?1`,
     )
     .bind(u.id)

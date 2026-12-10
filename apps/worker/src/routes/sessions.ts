@@ -4,7 +4,8 @@ import { DEFAULT_GYM, isGymSlug, type ImportedDay, type PlayerSession, type Sess
 import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
 import type { Env } from '../index';
-import { groupSessions, localDay } from '../sessionGroups';
+import { groupSessions, localDay, type SendRow } from '../sessionGroups';
+import { spraySendsOf } from '../spray/history';
 import { triedDays } from '../triedDays';
 import { NOT_VOID, REPEAT_LIVE } from '../voids';
 
@@ -52,17 +53,21 @@ sessionsRoutes.get('/', async (c) => {
     .bind(player.id, now - WINDOW_DAYS * DAY_MS, now)
     .all<Row>();
 
+  // S5: spray sends, from their own table, newest first with the ascents.
+  const spray = await spraySendsOf(db, player.id, { since: now - WINDOW_DAYS * DAY_MS, until: now });
+  const rows: SendRow[] = [
+    ...results.map(({ hold_until, tries_before, ...r }) => ({ ...r, holdUntil: hold_until, triesBefore: tries_before })),
+    ...spray,
+  ].sort((a, b) => b.at - a.at || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
+
   const perWeek = new Map(weekStarts.map((w) => [w, 0]));
-  for (const r of results) {
+  for (const r of rows) {
     if (!isGymSlug(r.slug)) continue;
     const wk = mondayOf(localDay(r.tz)(r.at));
     if (perWeek.has(wk)) perWeek.set(wk, (perWeek.get(wk) ?? 0) + 1);
   }
 
-  const sessions: PlayerSession[] = groupSessions(
-    results.map(({ hold_until, tries_before, ...r }) => ({ ...r, holdUntil: hold_until, triesBefore: tries_before })),
-    { now, scoredOnly: false },
-  ).map(({ userId: _u, climbs, ...s }) => ({ ...s, climbs: climbs.map(({ gradeNum: _g, color: _c, wallId: _w, ...k }) => k) }));
+  const sessions: PlayerSession[] = groupSessions(rows, { now, scoredOnly: false }).map(({ userId: _u, climbs, ...s }) => ({ ...s, climbs: climbs.map(({ gradeNum: _g, color: _c, wallId: _w, ...k }) => k) }));
 
   // Tries per (gym, day) over the same window. A day with tries and no send is a session of its own, with no climbs.
   const tried = await triedDays(db, player.id, dayString(Math.floor((now - WINDOW_DAYS * DAY_MS) / DAY_MS) - 1));

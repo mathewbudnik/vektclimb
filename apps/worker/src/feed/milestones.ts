@@ -50,7 +50,7 @@ async function gradeEvents(db: D1Database, ids: string[], w: FeedWindow): Promis
         .all<{ user_id: string; best: number }>();
       return results;
     }),
-    sendRows(db, ids, w, 'logged_at'),
+    sendRows(db, ids, w, 'logged_at', { spray: false }),
   ]);
   const best = new Map(before.map((r) => [r.user_id, r.best]));
   const out = new Map<string, Event>();

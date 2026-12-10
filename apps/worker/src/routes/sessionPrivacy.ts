@@ -5,6 +5,7 @@ import { requirePlayer } from '../auth';
 import { privateSessions } from '../feed/audience';
 import type { Env } from '../index';
 import { localDay } from '../sessionGroups';
+import { hasSpraySendOn } from '../spray/history';
 import { NOT_VOID } from '../voids';
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -36,7 +37,8 @@ sessionPrivacyRoutes.put('/:gym/:day/privacy', async (c) => {
     .bind(player.id, gym.id, mid - DAY_MS, mid + 2 * DAY_MS)
     .all<{ effective_at: number }>();
   const dayOf = localDay(gym.timezone);
-  if (!results.some((r) => dayOf(r.effective_at) === day)) return c.json({ error: 'not_found' }, 404);
+  // S5: a day with only a spray send is a session too.
+  if (!results.some((r) => dayOf(r.effective_at) === day) && !(await hasSpraySendOn(db, player.id, gym.id, day))) return c.json({ error: 'not_found' }, 404);
   await db
     .prepare(
       `INSERT INTO session_privacy (user_id, gym_slug, day, private, updated_at) VALUES (?, ?, ?, ?, ?)

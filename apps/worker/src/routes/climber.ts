@@ -11,6 +11,7 @@ import type { Env } from '../index';
 import { HIDDEN_NAME } from '../names';
 import { progressOf, type ProgressRow } from '../progress';
 import { groupSessions, localDay, type SendRow } from '../sessionGroups';
+import { spraySendsOf } from '../spray/history';
 import { REPEAT_LIVE } from '../voids';
 
 const DAY_MS = 86_400_000;
@@ -43,7 +44,7 @@ type ClimbingRow = SendRow & { climbId: string };
 
 /** The climber's page of climbing: real sends only, private days removed before anything is counted. */
 export async function climbingOf(db: D1Database, userId: string, now: number): Promise<ClimberClimbing> {
-  const [{ results }, priv] = await Promise.all([
+  const [{ results: ascents }, spray, priv] = await Promise.all([
     db
       .prepare(
         `SELECT ${SEND_COLUMNS}, a.climb_id AS climbId, CASE WHEN ${REPEAT_LIVE} THEN 0 ELSE a.is_repeat END AS repeat ${SEND_FROM}
@@ -52,11 +53,14 @@ export async function climbingOf(db: D1Database, userId: string, now: number): P
       )
       .bind(userId, now, now)
       .all<ClimbingRow>(),
+    // S5: the climber's spray sends join the same list, so a private day hides them too.
+    spraySendsOf(db, userId, { since: 0, until: now }),
     privateSessions(db, [userId], '0000-01-01'),
   ]);
+  const results: ClimbingRow[] = [...ascents, ...spray];
   const kept = results.filter((r) => isGymSlug(r.slug) && !priv.has(sessionId(userId, r.slug, localDay(r.tz)(r.at))));
 
-  const progressRows = kept.map((r): ProgressRow => ({ id: r.id, at: r.at, climbId: r.climbId, flash: r.flash === 1, repeat: r.repeat === 1, grade: r.grade, slug: r.slug as ProgressRow['slug'], tz: r.tz }));
+  const progressRows = kept.map((r): ProgressRow => ({ id: r.id, at: r.at, climbId: r.problemId ? `spray:${r.problemId}` : r.climbId, flash: r.flash === 1, repeat: r.repeat === 1, grade: r.grade, slug: r.slug as ProgressRow['slug'], tz: r.tz }));
   const p = progressOf(progressRows, now, FALLBACK_TZ);
 
   const sessions = groupSessions(kept.filter((r) => r.at > now - SESSION_DAYS * DAY_MS), { now, scoredOnly: true })

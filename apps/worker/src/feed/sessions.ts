@@ -3,6 +3,7 @@ import { isGymSlug, pieceName, sessionId, type SessionCard } from '@vekt/shared'
 import { allUnitNames } from '../inbox/items';
 import { inChunks, marks } from '../names';
 import { groupSessions, localDay, type GroupedSession, type SendRow } from '../sessionGroups';
+import { SPRAY_SEND_COLUMNS, SPRAY_SEND_FROM, SPRAY_SEND_LIVE } from '../spray/history';
 import { privateSessions } from './audience';
 import { feedPeople } from './person';
 import { emptyTally } from './reactions';
@@ -19,26 +20,37 @@ export const SEND_COLUMNS = `a.id, a.user_id AS userId, a.wall_id AS wallId, a.e
 export const SEND_FROM = `FROM ascents a JOIN climbs c ON c.id = a.climb_id JOIN walls w ON w.id = a.wall_id JOIN gyms g ON g.id = a.gym_id
   JOIN players p ON p.id = a.user_id AND ${NOT_VOID}`;
 // Characters and deleted accounts never post; unscored sends never show. Held sends are dropped by groupSessions until the hold ends.
-const SEND_WHERE = "(a.counts_for_territory = 1 OR a.reason = 'game_off') AND p.is_character = 0 AND p.deleted_at IS NULL AND a.logged_at > ? AND a.logged_at <= ?";
+// `since` and `until` are numbered placeholders: both arms of the statement read the same bound values.
+const SEND_WHERE = (since: string, until: string) =>
+  `(a.counts_for_territory = 1 OR a.reason = 'game_off') AND p.is_character = 0 AND p.deleted_at IS NULL AND a.logged_at > ${since} AND a.logged_at <= ${until}`;
+const SPRAY_WHERE = (since: string, until: string) =>
+  `${SPRAY_SEND_LIVE} AND p.is_character = 0 AND p.deleted_at IS NULL AND s.logged_at > ${since} AND s.logged_at <= ${until}`;
 
 // `at` is when the send happened (effective_at); milestones pass 'logged_at' to keep meaning when it arrived. The window is always on logged_at.
-export async function sendRows(db: D1Database, authors: string[] | { gymId: string }, w: FeedWindow, atColumn: 'effective_at' | 'logged_at' = 'effective_at'): Promise<(SendRow & { effectiveAt?: number })[]> {
+// S5: spray sends come in the same statement (UNION ALL, so no extra statement per chunk) unless `opts.spray` is false: milestones leave
+// them out, because a grade milestone feeds a push and a spray send sends none.
+export async function sendRows(
+  db: D1Database,
+  authors: string[] | { gymId: string },
+  w: FeedWindow,
+  atColumn: 'effective_at' | 'logged_at' = 'effective_at',
+  opts: { spray?: boolean } = {},
+): Promise<(SendRow & { effectiveAt?: number })[]> {
   // With 'logged_at' the send's own time still comes along as effectiveAt: the session a send belongs to is its day.
-  const columns = SEND_COLUMNS.replace('a.effective_at AS at', `a.${atColumn} AS at`) + (atColumn === 'logged_at' ? ', a.effective_at AS effectiveAt' : '');
-  if (!Array.isArray(authors)) {
-    const { results } = await db
-      .prepare(`SELECT ${columns} ${SEND_FROM} WHERE a.gym_id = ? AND ${SEND_WHERE}`)
-      .bind(authors.gymId, w.since, w.now)
-      .all<SendRow>();
-    return results;
-  }
-  return inChunks(authors, async (chunk) => {
-    const { results } = await db
-      .prepare(`SELECT ${columns} ${SEND_FROM} WHERE a.user_id IN (${marks(chunk.length)}) AND ${SEND_WHERE}`)
-      .bind(...chunk, w.since, w.now)
-      .all<SendRow>();
-    return results;
-  });
+  const late = atColumn === 'logged_at';
+  const withSpray = opts.spray !== false;
+  const ascentColumns = SEND_COLUMNS.replace('a.effective_at AS at', `a.${atColumn} AS at`) + (withSpray ? ', NULL AS problemId' : '') + (late ? ', a.effective_at AS effectiveAt' : '');
+  const sprayColumns = SPRAY_SEND_COLUMNS.replace('s.at AS at', `s.${atColumn === 'logged_at' ? 'logged_at' : 'at'} AS at`) + (late ? ', s.at AS effectiveAt' : '');
+  const ascents = (who: string, since: string, until: string) => `SELECT ${ascentColumns} ${SEND_FROM} WHERE ${who} AND ${SEND_WHERE(since, until)}`;
+  const spray = (who: string, since: string, until: string) => `SELECT ${sprayColumns} ${SPRAY_SEND_FROM} WHERE ${who} AND ${SPRAY_WHERE(since, until)}`;
+  const run = async (who: (side: 'a' | 's') => string, binds: (string | number)[], since: string, until: string) => {
+    const sql = !withSpray ? ascents(who('a'), since, until) : `${ascents(who('a'), since, until)} UNION ALL ${spray(who('s'), since, until)}`;
+    return (await db.prepare(sql).bind(...binds).all<SendRow>()).results;
+  };
+  if (!Array.isArray(authors)) return run((side) => `${side}.gym_id = ?1`, [authors.gymId, w.since, w.now], '?2', '?3');
+  return inChunks(authors, (chunk) =>
+    run((side) => `${side}.user_id IN (${chunk.map((_, i) => `?${i + 1}`).join(', ')})`, [...chunk, w.since, w.now], `?${chunk.length + 1}`, `?${chunk.length + 2}`),
+  );
 }
 
 const key = (userId: string, slug: string, day: string) => `${userId}|${slug}|${day}`;
