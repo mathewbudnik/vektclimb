@@ -654,6 +654,25 @@ export const sessionComments = sqliteTable(
   ],
 );
 
+/** A comment on a climb (K8). `parentId` is reserved for replies; a deleted comment keeps its row with `body` wiped. */
+export const climbComments = sqliteTable(
+  'climb_comments',
+  {
+    id: text('id').primaryKey(),
+    climbId: text('climb_id').notNull(),
+    authorId: text('author_id').notNull(),
+    parentId: text('parent_id'),
+    body: text('body').notNull(),
+    createdAt: integer('created_at').notNull(),
+    deletedAt: integer('deleted_at'),
+  },
+  (t) => [
+    index('climb_comments_climb_idx').on(t.climbId, t.createdAt),
+    index('climb_comments_author_idx').on(t.authorId, t.createdAt),
+    index('climb_comments_parent_idx').on(t.parentId),
+  ],
+);
+
 // ---------- safety ----------
 
 export const blocks = sqliteTable(

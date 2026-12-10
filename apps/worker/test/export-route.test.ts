@@ -95,6 +95,23 @@ describe('export route', () => {
     expect(JSON.stringify(body)).not.toContain(other.id);
   });
 
+  it('has your climb comments (deleted ones without a body), and not anyone else\'s', async () => {
+    const me = await player('Mat');
+    const other = await player('Zed');
+    const climbId = send(me.id, 30).replace('a', 'c'); // send makes its own climb
+    f.db.exec(`insert into climb_comments (id, climb_id, author_id, parent_id, body, created_at, deleted_at) values
+      ('k1', '${climbId}', '${me.id}', null, 'my beta', ${NOW - 3 * HOUR}, null),
+      ('k2', '${climbId}', '${me.id}', null, '', ${NOW - 2 * HOUR}, ${NOW - HOUR}),
+      ('k3', '${climbId}', '${other.id}', null, 'their beta', ${NOW - HOUR}, null)`);
+    const text = await (await call(me.cookie)).text();
+    const body = JSON.parse(text) as { climbComments: unknown[] };
+    expect(body.climbComments).toEqual([
+      { id: 'k1', climbId, body: 'my beta', createdAt: NOW - 3 * HOUR, deletedAt: null },
+      { id: 'k2', climbId, body: '', createdAt: NOW - 2 * HOUR, deletedAt: NOW - HOUR },
+    ]);
+    expect(text).not.toContain('their beta');
+  });
+
   it('has your weekly goals, and not anyone else\'s', async () => {
     const me = await player('Mat');
     const other = await player('Zed');

@@ -41,7 +41,7 @@ export async function fetchBlocks(): Promise<{ userId: string; displayName: stri
 
 /** What you reported, by kind: each reads hidden for you at once ("A climber", "A crew", no FA name). */
 /** A climb report hides nothing, so it isn't kept here. */
-export type MyReportIds = Record<Exclude<ReportTarget, 'climb'>, ReadonlySet<string>>;
+export type MyReportIds = Record<Exclude<ReportTarget, 'climb' | 'climb_comment'>, ReadonlySet<string>>;
 
 export async function fetchMyReports(): Promise<MyReportIds> {
   const res = await fetch('/api/reports/mine', { credentials: 'same-origin' });

@@ -74,6 +74,10 @@ function seedEverything(id: string) {
     ('r4-${id}', 'mate', 'fa', 'c1', 'SEND', ${t})`);
   f.db.exec(`insert into follows (follower_id, followee_id, created_at) values ('${id}', 'mate', ${t}), ('mate', '${id}', ${t})`);
   f.db.exec(`insert into session_privacy (user_id, gym_slug, day, private, updated_at) values ('${id}', 'sst', '2026-11-24', 1, ${t}), ('mate', 'sst', '2026-11-24', 1, ${t})`);
+  f.db.exec(`insert into climb_comments (id, climb_id, author_id, parent_id, body, created_at) values
+    ('kc-${id}', 'c1', '${id}', null, 'theirs', ${t}), ('kc-mate-${id}', 'c1', 'mate', null, 'mates', ${t})`);
+  f.db.exec(`insert into reports (id, reporter_id, target_type, target_id, reason, created_at) values ('rpk-${id}', 'mate', 'climb_comment', 'kc-${id}', 'spam', ${t})`);
+  f.db.exec(`insert into moderation_holds (target_type, target_id, held_at) values ('climb_comment', 'kc-${id}', ${t})`);
   f.kv.set(`recap/s1/${id}.svg`, '<svg/>');
 }
 
@@ -98,6 +102,9 @@ const ROWS_OF: Record<string, string> = {
   weekly_goals: 'select count(*) n from weekly_goals where user_id = ?',
   follows: 'select count(*) n from follows where follower_id = ?1 or followee_id = ?1',
   session_privacy: 'select count(*) n from session_privacy where user_id = ?',
+  climb_comments: 'select count(*) n from climb_comments where author_id = ?',
+  reports_on_climb_comments: "select count(*) n from reports where target_type = 'climb_comment' and target_id = 'kc-' || ?",
+  holds_on_climb_comments: "select count(*) n from moderation_holds where target_type = 'climb_comment' and target_id = 'kc-' || ?",
   kaya_links: 'select count(*) n from kaya_links where user_id = ?',
   reactions_made: 'select count(*) n from reactions where user_id = ?',
   reactions_on_them: "select count(*) n from reactions where target_id in (?1 || '', 'a-' || ?1, 'bn-' || ?1, 'c1')",
@@ -148,6 +155,7 @@ describe('purgeDeleted', () => {
     // The crewmate's own rows are untouched.
     expect(count('select count(*) n from ascents where user_id = ?', 'mate')).toBe(1);
     expect(count('select count(*) n from session_privacy where user_id = ?', 'mate')).toBe(1);
+    expect(count('select count(*) n from climb_comments where author_id = ?', 'mate')).toBe(1); // the crewmate's own comment stays
     expect(f.kv.has('recap/s1/mate.svg')).toBe(true);
     expect(rebuilds).toEqual(['sst']);
   });

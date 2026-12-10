@@ -17,7 +17,7 @@ exportRoutes.get('/', async (c) => {
   const named = (rows: unknown[]) =>
     (rows as { wall: string; gymId: string }[]).map(({ gymId, ...r }) => ({ ...r, wall: isGymSlug(gymId) ? pieceName(gymId, r.wall) : r.wall }));
 
-  const [me, ascents, xp, scouts, reactions, league, banners, visits, tags, ratings, tries, projects, follows, sessionPrivacy, comments, pushDevices, betaClips, weeklyGoals] = await Promise.all([
+  const [me, ascents, xp, scouts, reactions, league, banners, visits, tags, ratings, tries, projects, follows, sessionPrivacy, comments, pushDevices, betaClips, weeklyGoals, climbComments] = await Promise.all([
     db
       .prepare('SELECT display_name, birth_year, created_at, terms_version, terms_accepted_at FROM players WHERE id = ?')
       .bind(player.id)
@@ -55,6 +55,7 @@ exportRoutes.get('/', async (c) => {
        FROM beta_clips b JOIN climbs c ON c.id = b.climb_id JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id
        WHERE b.user_id = ? ORDER BY b.created_at, b.id`),
     q('SELECT week_start AS weekStart, sessions, updated_at AS updatedAt FROM weekly_goals WHERE user_id = ? ORDER BY week_start'),
+    q('SELECT id, climb_id AS climbId, body, created_at AS createdAt, deleted_at AS deletedAt FROM climb_comments WHERE author_id = ? ORDER BY created_at, id'),
   ]);
 
   const day = new Date(now).toISOString().slice(0, 10);
@@ -89,6 +90,7 @@ exportRoutes.get('/', async (c) => {
         pushDevices: pushDevices.results,
         betaClips: named(betaClips.results),
         weeklyGoals: weeklyGoals.results,
+        climbComments: climbComments.results,
       },
       null,
       2,

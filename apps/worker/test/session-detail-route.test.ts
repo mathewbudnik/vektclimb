@@ -259,6 +259,32 @@ describe('session comments', () => {
     expect(forA.comments).toEqual([{ ...posted, own: false, author: { ...posted.author, followable: true } }]); // followable is from Ada's side
   });
 
+  it('a NEVER word is 400 comment_not_allowed: no row, no echo, the hourly count does not move; swearing still posts', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    send(a.id, NOW - HOUR);
+    const res = await comment(b, a, { body: 'you are a f a g g o t' });
+    expect(res.status).toBe(400);
+    const text = await res.text();
+    expect(JSON.parse(text)).toEqual({ error: 'comment_not_allowed' });
+    expect(text).not.toMatch(/g g o t/);
+    expect((f.db.prepare('select count(*) n from session_comments').get() as { n: number }).n).toBe(0);
+    for (let i = 0; i < 30; i++) expect((await comment(b, a, { body: 'heil hitler' })).status).toBe(400); // refusals never count toward the limit
+    expect((await comment(b, a, { body: 'that crimp is fucking sharp' })).status).toBe(201);
+    expect((f.db.prepare('select count(*) n from session_comments').get() as { n: number }).n).toBe(1);
+  });
+
+  it('a suspended player cannot comment on a session: 403 suspended, no row', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    send(a.id, NOW - HOUR);
+    f.db.exec(`update players set suspended_until = ${NOW + DAY} where id = '${b.id}'`);
+    const res = await comment(b, a);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: 'suspended' });
+    expect((f.db.prepare('select count(*) n from session_comments').get() as { n: number }).n).toBe(0);
+  });
+
   it('501 characters and whitespace only are 400; 500 is fine', async () => {
     const a = await player('Ada');
     send(a.id, NOW - HOUR);

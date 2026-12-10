@@ -13,6 +13,7 @@ import {
 } from '@vekt/shared';
 import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
+import { guardCommentPost } from '../comments';
 import { VISIBLE_CLIPS_SQL } from '../beta';
 import { privateSessions } from '../feed/audience';
 import { feedPeople, fillGrades } from '../feed/person';
@@ -201,6 +202,8 @@ sessionDetailRoutes.post('/:userId/:gym/:day/comments', async (c) => {
   c.header('Cache-Control', 'no-store');
   const parsed = CommentBodySchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: 'invalid', field: 'body', max: COMMENT_MAX }, 400);
+  const refused = await guardCommentPost(c, player.id, parsed.data.body);
+  if (refused) return refused;
   const target = targetOf(c.req.param('userId'), c.req.param('gym'), c.req.param('day'));
   if (!target) return notFound();
   const db = c.env.DB;

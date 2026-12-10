@@ -618,3 +618,65 @@ describe('reporting a beta clip', () => {
     expect((await adminList(own)).items).toHaveLength(1);
   });
 });
+
+describe('reporting a climb comment', () => {
+  /** A live climb c1 with one comment, cm1, by `author`. */
+  function commented(author: P) {
+    f.db.exec(`insert into climb_comments (id, climb_id, author_id, parent_id, body, created_at) values ('kc1', 'c1', '${author.id}', null, 'rude words', ${NOW - 1000})`);
+  }
+  const bodies = async (viewer: P) =>
+    ((await json<{ items: { body: string }[] }>(await call('GET', '/api/climbs/c1/comments', undefined, viewer.cookie))).items).map((k) => k.body);
+
+  it('a report is accepted, the reporter stops seeing it, others still do', async () => {
+    const troll = await player('Troll');
+    const a = await player('Ada');
+    const other = await player('Other');
+    commented(troll);
+    expect(await bodies(a)).toEqual(['rude words']);
+    expect((await report(a, 'climb_comment', 'kc1')).status).toBe(200);
+    expect(await json(await call('GET', '/api/reports/mine', undefined, a.cookie))).toEqual({ items: [{ targetType: 'climb_comment', targetId: 'kc1' }] });
+    expect(await bodies(a)).toEqual([]);
+    expect(await bodies(other)).toEqual(['rude words']);
+    expect((await report(a, 'climb_comment', 'nope')).status).toBe(404);
+  });
+
+  it('three reporters open a hold and it leaves other viewers\' lists; its author still sees it', async () => {
+    const troll = await player('Troll');
+    const other = await player('Other');
+    commented(troll);
+    await threeReports('climb_comment', 'kc1');
+    expect(held('climb_comment', 'kc1').n).toBe(1);
+    expect(await bodies(other)).toEqual([]);
+    expect(await bodies(troll)).toEqual(['rude words']);
+  });
+
+  it('reporting your own comment is 400 self', async () => {
+    const troll = await player('Troll');
+    commented(troll);
+    const res = await report(troll, 'climb_comment', 'kc1');
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'self' });
+  });
+
+  it('a climb reason on a climb comment is refused', async () => {
+    const troll = await player('Troll');
+    const a = await player('Ada');
+    commented(troll);
+    expect((await report(a, 'climb_comment', 'kc1', { reason: 'loose_hold' })).status).toBe(400);
+  });
+
+  it('the owner sees the body; Remove soft-deletes it, Keep lifts the hold', async () => {
+    const troll = await player('Troll');
+    const other = await player('Other');
+    const own = await owner(await player('Boss'));
+    commented(troll);
+    await threeReports('climb_comment', 'kc1');
+    expect((await adminList(own)).items[0]).toMatchObject({ targetType: 'climb_comment', targetId: 'kc1', label: 'rude words', held: true });
+    expect((await resolve(own, 'climb_comment', 'kc1', 'keep')).status).toBe(200);
+    expect(await bodies(other)).toEqual(['rude words']);
+    expect((await resolve(own, 'climb_comment', 'kc1', 'remove')).status).toBe(200);
+    expect(f.db.prepare("select body, deleted_at is not null as gone from climb_comments where id = 'kc1'").get()).toEqual({ body: '', gone: 1 });
+    expect(await bodies(other)).toEqual([]);
+    expect(await bodies(troll)).toEqual([]);
+  });
+});

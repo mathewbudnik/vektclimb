@@ -223,6 +223,23 @@ export const SessionCommentSchema = z.object({
 });
 export type SessionComment = z.infer<typeof SessionCommentSchema>;
 
+// ---------- comments on a climb ----------
+
+/** A comment on a climb: the same shape as one on a session. */
+export const ClimbCommentSchema = SessionCommentSchema;
+export type ClimbComment = SessionComment;
+
+/** Comments per page of a climb's thread. */
+export const CLIMB_COMMENTS_PAGE = 20;
+
+export const ClimbCommentsPageSchema = z.object({
+  items: z.array(ClimbCommentSchema),
+  /** Every comment the viewer may see on the climb, not just this page. */
+  total: z.number().int().min(0),
+  nextCursor: z.string().nullable(),
+});
+export type ClimbCommentsPage = z.infer<typeof ClimbCommentsPageSchema>;
+
 export const SessionDetailSchema = z.object({
   id: z.string(),
   person: FeedPersonSchema,

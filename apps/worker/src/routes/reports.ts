@@ -30,6 +30,7 @@ async function ownerOf(db: D1Database, type: ReportTarget, id: string): Promise<
     crew: 'SELECT created_by AS owner, 1 AS named FROM crews WHERE id = ?',
     fa: 'SELECT fa_user_id AS owner, fa_name IS NOT NULL AS named FROM climbs WHERE id = ?',
     comment: 'SELECT author_id AS owner, 1 AS named FROM session_comments WHERE id = ?',
+    climb_comment: 'SELECT author_id AS owner, 1 AS named FROM climb_comments WHERE id = ? AND deleted_at IS NULL',
     clip: 'SELECT user_id AS owner, 1 AS named FROM beta_clips WHERE id = ?',
     climb: 'SELECT NULL AS owner, 1 AS named FROM climbs WHERE id = ?',
   }[type];
@@ -42,7 +43,7 @@ async function ownerOf(db: D1Database, type: ReportTarget, id: string): Promise<
  * (and the crews themselves), or the FA's namer. Best effort: the write it follows is already committed.
  */
 async function refreshNames(env: Env, type: ReportTarget, id: string): Promise<void> {
-  if (type === 'comment' || type === 'clip' || type === 'climb') return; // none carries a name
+  if (type === 'comment' || type === 'climb_comment' || type === 'clip' || type === 'climb') return; // none carries a name
   try {
     let ids: string[] = [];
     if (type === 'player') ids = [id];
@@ -158,6 +159,7 @@ async function realLabel(db: D1Database, type: ReportTarget, id: string): Promis
     crew: 'SELECT name AS label FROM crews WHERE id = ?',
     fa: 'SELECT fa_name AS label FROM climbs WHERE id = ?',
     comment: 'SELECT body AS label FROM session_comments WHERE id = ?',
+    climb_comment: 'SELECT body AS label FROM climb_comments WHERE id = ? AND deleted_at IS NULL',
     clip: '', // read below: it needs the hold colour's name
     climb: '', // read below: grade, hold colour and wall
   }[type];
@@ -264,6 +266,7 @@ adminReportRoutes.post('/resolve', async (c) => {
         crew: () => q('UPDATE crews SET name = ? WHERE id = ?', `Crew-${fourDigits()}`, targetId),
         fa: () => q('UPDATE climbs SET fa_name = NULL WHERE id = ?', targetId),
         comment: () => q('DELETE FROM session_comments WHERE id = ?', targetId),
+        climb_comment: () => q("UPDATE climb_comments SET deleted_at = ?, body = '' WHERE id = ? AND deleted_at IS NULL", now, targetId),
         clip: () => q('DELETE FROM beta_clips WHERE id = ?', targetId),
       }[targetType](),
     );

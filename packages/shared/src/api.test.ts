@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LayerStateSchema, TerritorySchema, TerritoryStateSchema, BountySchema, GymPayloadSchema, GymWallSchema, LeagueBoardSchema, LogResponseSchema, LogSendSchema, LOG_REJECT_REASONS, TriesBodySchema, ProjectBodySchema, ProjectRowSchema, MeSchema, RatingBodySchema, ClimbRatingSchema, RATING_MIN_VOTES } from './api';
+import { LayerStateSchema, TerritorySchema, TerritoryStateSchema, BountySchema, GymPayloadSchema, GymWallSchema, LeagueBoardSchema, LogResponseSchema, LogSendSchema, LOG_REJECT_REASONS, TriesBodySchema, ProjectBodySchema, ProjectRowSchema, MeSchema, RatingBodySchema, ClimbRatingSchema, RATING_MIN_VOTES, ReportSchema, REPORT_TARGETS } from './api';
 import { EditAscentSchema } from './tags';
 
 const wall = {
@@ -206,5 +206,13 @@ describe('ratings schemas', () => {
     expect(ClimbRatingSchema.safeParse({ ...base, canRate: undefined }).success).toBe(false);
     expect(ClimbRatingSchema.safeParse({ ...base, stars: { average: 3 } }).success).toBe(false);
     expect(ClimbRatingSchema.parse({ ...base, stars: { average: null, othersNeeded: 1, votes: 2 } }).stars).toEqual({ average: null, othersNeeded: 1 });
+  });
+});
+
+describe('ReportSchema and climb comments', () => {
+  it('accepts a climb comment with a person reason and refuses a climb reason', () => {
+    expect(REPORT_TARGETS).toContain('climb_comment');
+    expect(ReportSchema.safeParse({ targetType: 'climb_comment', targetId: 'k1', reason: 'harassment' }).success).toBe(true);
+    expect(ReportSchema.safeParse({ targetType: 'climb_comment', targetId: 'k1', reason: 'loose_hold' }).success).toBe(false);
   });
 });
