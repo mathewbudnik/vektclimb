@@ -43,7 +43,15 @@ def main(src: str, migrations: str) -> None:
     out = sys.stdout
     out.write("PRAGMA defer_foreign_keys = true;\n")
     tables = [r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY rowid")]
-    for t in tables:
+    # Parents before children: D1 imports in batches, so deferred foreign keys alone aren't enough.
+    deps = {t: {r[2] for r in db.execute(f'PRAGMA foreign_key_list("{t}")')} - {t} for t in tables}
+    ordered: list[str] = []
+    while len(ordered) < len(tables):
+        ready = [t for t in tables if t not in ordered and deps[t] <= set(ordered)]
+        if not ready:
+            sys.exit("refusing: foreign key cycle between tables")
+        ordered += ready
+    for t in ordered:
         if t in SKIP or t.startswith("_cf") or t.startswith("sqlite_"):
             continue
         cols = [r[1] for r in db.execute(f'PRAGMA table_info("{t}")')]
