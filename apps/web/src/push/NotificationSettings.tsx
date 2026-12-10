@@ -1,7 +1,7 @@
 // Settings → Notifications: push on this device, which pushes you want, and quiet hours.
 import type { PushPrefs } from '@vekt/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { ME_KEY } from '../session';
 import { postPushPrefs } from './api';
 import { InstallSteps } from './InstallSteps';
@@ -13,6 +13,14 @@ const KINDS: { key: keyof PushPrefs; label: string }[] = [
   { key: 'league', label: 'Week ends: league and bounties' },
   { key: 'crewSend', label: 'A crewmate sends' },
   { key: 'quiet', label: 'Quiet hours (10pm to 8am)' },
+];
+
+const SOCIAL_KINDS: { key: keyof PushPrefs; label: string }[] = [
+  { key: 'comment', label: 'Comments on my sessions' },
+  { key: 'reply', label: 'Comments after mine' },
+  { key: 'respect', label: 'Respect on my sessions' },
+  { key: 'follow', label: 'New followers' },
+  { key: 'friendGrade', label: 'Someone I follow sends a new grade' },
 ];
 
 const note = 'text-[15px] leading-[1.4] text-fg-muted';
@@ -53,12 +61,21 @@ export function NotificationSettings({ prefs: initial }: { prefs: PushPrefs }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  if (push.state === 'off') return <p className={note}>Notifications aren&apos;t switched on for VEKT yet.</p>;
-  if (push.state === 'install-needed') return <InstallSteps />;
-  if (push.state === 'denied') return <p className={note}>Notifications are blocked for VEKT. Allow them in your phone or browser settings.</p>;
-  if (push.state === 'unsupported') return <p className={note}>This browser can&apos;t show notifications.</p>;
-
   const on = push.state === 'on';
+
+  let top: ReactNode;
+  if (push.state === 'off') top = <p className={note}>Notifications aren&apos;t switched on for VEKT yet.</p>;
+  else if (push.state === 'install-needed') top = <InstallSteps />;
+  else if (push.state === 'denied') top = <p className={note}>Notifications are blocked for VEKT. Allow them in your phone or browser settings.</p>;
+  else if (push.state === 'unsupported') top = <p className={note}>This browser can&apos;t show notifications.</p>;
+  else {
+    top = (
+      <>
+        <Switch label="Push notifications" on={push.checked ? on : null} disabled={push.busy} onToggle={() => void toggleMaster()} />
+        {on && KINDS.map(({ key, label }) => <Switch key={key} label={label} on={prefs[key]} disabled={saving} onToggle={() => void toggleKind(key)} />)}
+      </>
+    );
+  }
 
   async function toggleMaster() {
     setError('');
@@ -87,8 +104,12 @@ export function NotificationSettings({ prefs: initial }: { prefs: PushPrefs }) {
 
   return (
     <div className="flex flex-col gap-1">
-      <Switch label="Push notifications" on={push.checked ? on : null} disabled={push.busy} onToggle={() => void toggleMaster()} />
-      {on && KINDS.map(({ key, label }) => <Switch key={key} label={label} on={prefs[key]} disabled={saving} onToggle={() => void toggleKind(key)} />)}
+      {top}
+      <h3 className="mt-3 text-[15px] font-semibold">From other climbers</h3>
+      <p className={note}>These also hide them from your inbox.</p>
+      {SOCIAL_KINDS.map(({ key, label }) => (
+        <Switch key={key} label={label} on={prefs[key]} disabled={saving} onToggle={() => void toggleKind(key)} />
+      ))}
       <p role="alert" className="min-h-5 text-[15px] font-medium">
         {error}
       </p>
