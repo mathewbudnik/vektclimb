@@ -38,6 +38,34 @@ export function localDay(ms: number, timeZone: string): string {
   return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
+const hourFmtCache = new Map<string, Intl.DateTimeFormat>();
+
+/** Minutes the zone is ahead of UTC at the instant `ms`. */
+function zoneOffsetMinutes(ms: number, timeZone: string): number {
+  let fmt = hourFmtCache.get(timeZone);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat('en-US', {
+      timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
+    });
+    hourFmtCache.set(timeZone, fmt);
+  }
+  const p = Object.fromEntries(fmt.formatToParts(ms).map((x) => [x.type, Number(x.value)]));
+  const asUtc = Date.UTC(p.year!, p.month! - 1, p.day!, p.hour!, p.minute!, p.second!);
+  return Math.round((asUtc - Math.floor(ms / 1000) * 1000) / 60_000);
+}
+
+/**
+ * The instant of 12:00 on the calendar day `day` (`YYYY-MM-DD`) on the clock of `timeZone`. Noon sits
+ * clear of every DST change, so the day stays the same either side of it. The offset is probed twice:
+ * once at the naive instant, once at the corrected one.
+ */
+export function gymNoonMs(day: string, timeZone: string): number {
+  const [y, m, d] = day.split('-').map(Number);
+  const naive = Date.UTC(y!, m! - 1, d!, 12);
+  const first = naive - zoneOffsetMinutes(naive, timeZone) * 60_000;
+  return naive - zoneOffsetMinutes(first, timeZone) * 60_000;
+}
+
 // ---------- rows ----------
 
 /** The upsert as a statement: first sighting of the day inserts, later ones move `last_seen` only. */

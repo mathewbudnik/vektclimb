@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LayerStateSchema, TerritorySchema, TerritoryStateSchema, BountySchema, GymPayloadSchema, GymWallSchema, LeagueBoardSchema, LogResponseSchema, LogSendSchema, TriesBodySchema, ProjectBodySchema, ProjectRowSchema, MeSchema } from './api';
+import { LayerStateSchema, TerritorySchema, TerritoryStateSchema, BountySchema, GymPayloadSchema, GymWallSchema, LeagueBoardSchema, LogResponseSchema, LogSendSchema, LOG_REJECT_REASONS, TriesBodySchema, ProjectBodySchema, ProjectRowSchema, MeSchema } from './api';
 
 const wall = {
   id: 'w1',
@@ -135,6 +135,16 @@ describe('projects and tries schemas', () => {
     expect(LogSendSchema.safeParse(send).success).toBe(true);
     expect(LogSendSchema.parse({ ...send, tries: 5 }).tries).toBe(5);
     expect(LogSendSchema.safeParse({ ...send, tries: -1 }).success).toBe(false);
+  });
+  it('LogSendSchema takes an optional YYYY-MM-DD day and rejects other shapes', () => {
+    expect(LogSendSchema.parse({ ...send, day: '2026-11-15' }).day).toBe('2026-11-15');
+    expect(LogSendSchema.parse(send).day).toBeUndefined();
+    for (const bad of ['not-a-date', '2026-1-5', '20261115', '2026-11-15T00:00', '']) {
+      expect(LogSendSchema.safeParse({ ...send, day: bad }).success).toBe(false);
+    }
+  });
+  it('bad_day is a reject reason', () => {
+    expect(LOG_REJECT_REASONS).toContain('bad_day');
   });
   it('TriesBodySchema only takes +1 or -1', () => {
     expect(TriesBodySchema.safeParse({ delta: 1 }).success).toBe(true);

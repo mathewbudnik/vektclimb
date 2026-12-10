@@ -33,7 +33,7 @@ import { pushSweepFor } from '../push/sweep';
 import { applyFreshProgress } from '../sets/fresh';
 import { gameOn } from '../game';
 import { currentPlacement, nextPlacement, placementSends } from '../placement';
-import { hasVisit, isOpenAt, localDay, visitStatement, type OpenHours } from '../visits';
+import { gymNoonMs, hasVisit, isOpenAt, localDay, visitStatement, type OpenHours } from '../visits';
 
 export { isOpenAt, type OpenHours } from '../visits';
 
@@ -50,6 +50,7 @@ type ClimbRow = {
   grade_numeric: number | null;
   removed_at: number | null;
   ended_at: number | null;
+  started_at: number;
 };
 type StoredRow = {
   id: string;
@@ -83,6 +84,15 @@ async function gradesOfSets(db: D1Database, setIds: string[]): Promise<Map<strin
     .all<{ set_id: string; grade_numeric: number }>();
   for (const r of results) out.set(r.set_id, [...(out.get(r.set_id) ?? []), r.grade_numeric]);
   return out;
+}
+
+/** How far back a send can be dated: the You window (`routes/sessions.ts`). */
+const SEND_DAY_MAX_BACK = 84;
+
+/** `YYYY-MM-DD` minus `n` calendar days. */
+function dayMinus(day: string, n: number): string {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(Date.UTC(y!, m! - 1, d! - n)).toISOString().slice(0, 10);
 }
 
 /**
@@ -233,7 +243,7 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
   const climbIds = [...new Set(fresh.map((s) => s.climbId))];
   const { results: climbRows } = await db
     .prepare(
-      `SELECT c.id, c.set_id, s.wall_id, c.grade_numeric, c.removed_at, s.ended_at
+      `SELECT c.id, c.set_id, s.wall_id, c.grade_numeric, c.removed_at, s.ended_at, s.started_at
        FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id
        WHERE w.gym_id = ? AND c.id IN (${placeholders(climbIds.length)})`,
     )
@@ -282,17 +292,29 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
     return visitedDays.get(day)!;
   };
   const today = localDay(now, gym.timezone);
-  const provenAt = (s: LogSend, effectiveAt: number) =>
-    (s.geo !== null && isGeoVerified(s.geo, gym, cfg)) && isOpenAt(effectiveAt, gym.timezone, x.hours);
+  // A send that names an earlier gym day (`day`) is back-dated: filed at that day's gym noon, never proven by a position.
+  const earliestDay = dayMinus(today, SEND_DAY_MAX_BACK);
+  const timeOf = (s: LogSend, climb: ClimbRow): { effectiveAt: number; backDated: boolean } | null => {
+    if (s.day === undefined || s.day === today) return { effectiveAt: Math.min(s.tappedAt, now), backDated: false };
+    if (s.day > today || s.day < earliestDay || s.day < localDay(climb.started_at, gym.timezone)) return null;
+    const lastMs = Math.min(climb.ended_at ?? Infinity, climb.removed_at ?? Infinity) - 1;
+    const effectiveAt = Math.min(Math.max(gymNoonMs(s.day, gym.timezone), climb.started_at), lastMs);
+    // An impossible date (30 Feb) or a set that ended before that day: the clamped instant isn't on the named day.
+    return localDay(effectiveAt, gym.timezone) === s.day ? { effectiveAt, backDated: true } : null;
+  };
+  const provenAt = (s: LogSend, effectiveAt: number, backDated: boolean) =>
+    !backDated && s.geo !== null && isGeoVerified(s.geo, gym, cfg) && isOpenAt(effectiveAt, gym.timezone, x.hours);
   // Before judging any send: a day with a send proven at the tap (a saveable one: its climb is here and its
   // set had not ended) is a visited day for the whole request, whatever order the sends arrive in.
   for (const s of fresh) {
     const climb = climbs.get(s.climbId);
-    const effectiveAt = Math.min(s.tappedAt, now);
     if (!climb) continue;
+    const when = timeOf(s, climb);
+    if (!when) continue;
+    const { effectiveAt, backDated } = when;
     if ((climb.ended_at !== null && effectiveAt >= climb.ended_at) || (climb.removed_at !== null && effectiveAt >= climb.removed_at)) continue;
     const day = localDay(effectiveAt, gym.timezone);
-    if (provenAt(s, effectiveAt) && visitedDays.get(day) !== true) {
+    if (provenAt(s, effectiveAt, backDated) && visitedDays.get(day) !== true) {
       statements.push(visitStatement(db, userId, gym.id, day, effectiveAt));
       visitedDays.set(day, true);
     }
@@ -304,7 +326,12 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
       rejected.push({ clientId: s.clientId, reason: 'unknown_climb' });
       continue;
     }
-    const effectiveAt = Math.min(s.tappedAt, now);
+    const when = timeOf(s, climb);
+    if (!when) {
+      rejected.push({ clientId: s.clientId, reason: 'bad_day' });
+      continue;
+    }
+    const { effectiveAt, backDated } = when;
     const endedAt = climb.ended_at;
     // Tapped after the set ended, or after the climb left Plastic: not saved.
     if ((endedAt !== null && effectiveAt >= endedAt) || (climb.removed_at !== null && effectiveAt >= climb.removed_at)) {
@@ -317,15 +344,17 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
     }
     room--;
 
-    const geoStatus = s.geo === null ? 'none' : isGeoVerified(s.geo, gym, cfg) ? 'verified' : 'unverified';
-    const isRepeat = s.isRepeat || scored.has(climb.id);
+    const geo = backDated ? null : s.geo;
+    const geoStatus = geo === null ? 'none' : isGeoVerified(geo, gym, cfg) ? 'verified' : 'unverified';
+    // A back-dated send of a climb already sent is a repeat: the climb keeps one unique send.
+    const isRepeat = s.isRepeat || scored.has(climb.id) || (backDated && sentBefore.has(climb.id));
     const outlier =
       climb.grade_numeric !== null &&
       tierIndex(tierForGrade(climb.grade_numeric, cfg)) - tierIndex(before.tier) >= cfg.outlier.tierJump;
     // A send takes territory when the gym saw its player that day (a visit) and it is logged the same
     // day, or when the position sent with it, taken at the tap, was at the gym while it was open.
     const sendDay = localDay(effectiveAt, gym.timezone);
-    const provenAtTap = provenAt(s, effectiveAt);
+    const provenAtTap = provenAt(s, effectiveAt, backDated);
     const visited = provenAtTap || (await visitedOn(sendDay));
     // First reason that applies wins: game_off > stale > old_set > outside_hours > unverified > ungraded > held.
     let reason: LogReason | null = null;
@@ -352,7 +381,7 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
     statements.push(
       insertAscent.bind(
         id, s.clientId, userId, climb.id, climb.set_id, climb.wall_id, gym.id, isFlash ? 1 : 0, isRepeat ? 1 : 0,
-        before.tier, now, effectiveAt, geoStatus, s.geo ? JSON.stringify(s.geo) : null, holdUntil, counts ? 1 : 0, reason, tries,
+        before.tier, now, effectiveAt, geoStatus, geo ? JSON.stringify(geo) : null, holdUntil, counts ? 1 : 0, reason, tries,
       ),
     );
     if (!isRepeat) sentBefore.add(climb.id);

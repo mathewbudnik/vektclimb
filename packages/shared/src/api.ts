@@ -368,6 +368,12 @@ export const LogSendSchema = z.object({
   geo: GeoFixSchema.nullable(),
   /** Tries counted on the send's climb before its first send, on any day, from the tries counter. Absent when the client never counted. */
   tries: z.number().int().min(0).max(999).optional(),
+  /**
+   * The gym-local calendar day the climber says the send happened (`YYYY-MM-DD`). Absent, or equal to the
+   * gym's today, means the send is for now. Any other day is a back-dated send: the server files it at that
+   * day's gym noon and ignores `geo` for it.
+   */
+  day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 });
 
 export const LogRequestSchema = z.object({
@@ -383,7 +389,7 @@ export const LogRequestSchema = z.object({
  * closed, no visit. `unverified`: no visit and no position at the gym.
  */
 export const LOG_REASONS = ['game_off', 'stale', 'old_set', 'outside_hours', 'unverified', 'ungraded', 'held'] as const;
-export const LOG_REJECT_REASONS = ['unknown_climb', 'set_ended_before_tap', 'rate_limited', 'duplicate_client_id'] as const;
+export const LOG_REJECT_REASONS = ['unknown_climb', 'set_ended_before_tap', 'rate_limited', 'duplicate_client_id', 'bad_day'] as const;
 
 /** A wall this log just took from a real climber, for the capture moment. */
 export const LogTakeSchema = z.object({
