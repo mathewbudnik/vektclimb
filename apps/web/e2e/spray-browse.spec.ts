@@ -41,6 +41,10 @@ const CARDS = Array.from({ length: 60 }, (_, i) => ({
   updatedAt: Date.UTC(2026, 10, 1) + (60 - i) * 3_600_000,
   holds: `s${HOLDS[0]!.id},s${HOLDS[1]!.id},h${HOLDS[2]!.id},h${HOLDS[3]!.id},f${HOLDS[4]!.id},t${HOLDS[5]!.id}`,
   gone: 0,
+  sends: 0,
+  likes: 0,
+  sent: false,
+  liked: false,
 }));
 
 const collectErrors = (page: Page) => {
@@ -100,6 +104,7 @@ const problemOf = (i: number) => ({
   own: false,
   canEdit: false,
   canEditHolds: false,
+  canDelete: false,
   canHide: false,
   hidden: false,
   holds: [0, 1, 2, 3, 4, 5].map((n) => ({ id: HOLDS[n]!.id, role: (['start', 'start', 'hand', 'hand', 'foot', 'finish'] as const)[n]!, points: HOLDS[n]!.points, removed: false })),
