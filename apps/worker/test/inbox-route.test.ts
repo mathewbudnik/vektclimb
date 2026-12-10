@@ -264,4 +264,42 @@ describe('inbox route', () => {
     f.db.exec(`update players set home_gym_id = 'memorial' where id = '${me.id}'`);
     expect(await kinds()).toContain('new_set');
   });
+
+  describe('social kinds (K9)', () => {
+    const social = (me: { id: string }) => {
+      addPlayer(f.db, 'sam', 'Sam');
+      f.db.exec(`insert into session_comments (id, owner_id, gym_slug, day, author_id, body, created_at) values ('k1', '${me.id}', 'sst', '2026-11-25', 'sam', 'SECRET-BODY', ${NOW - HOUR})`);
+      f.db.exec(`insert into follows (follower_id, followee_id, created_at) values ('sam', '${me.id}', ${NOW - 2 * HOUR})`);
+    };
+    const prefs = (cookie: string, body: object) => app.request(`${ORIGIN}/api/push/prefs`, {
+      method: 'POST', headers: { origin: ORIGIN, 'content-type': 'application/json', 'cf-connecting-ip': `10.5.4.${++ip}`, cookie }, body: JSON.stringify(body),
+    }, f.env);
+
+    it('shows comment and follow rows with an href, and no actorId, url or comment text', async () => {
+      const me = await player('Mat');
+      social(me);
+      const res = await call('GET', '/api/me/inbox', me.cookie);
+      const raw = await res.json() as { items: Record<string, unknown>[] };
+      const parsed = InboxSchema.parse(raw);
+      expect(parsed.items.map((i) => [i.kind, i.title, i.href])).toEqual([
+        ['comment', 'Sam commented on your session', `/session/${encodeURIComponent(`${me.id}:sst:2026-11-25`)}`],
+        ['follow', 'Sam followed you', '/feed'],
+      ]);
+      for (const i of raw.items) {
+        expect(i).not.toHaveProperty('actorId');
+        expect(i).not.toHaveProperty('url');
+        expect(i).not.toHaveProperty('gymSlug');
+      }
+      expect(JSON.stringify(raw)).not.toContain('SECRET-BODY');
+    });
+
+    it('switching comment off through the prefs route hides it, and follow stays', async () => {
+      const me = await player('Mat');
+      social(me);
+      expect((await prefs(me.cookie, { comment: false })).status).toBe(200);
+      expect((await inbox(me.cookie)).items.map((i) => i.kind)).toEqual(['follow']);
+      await prefs(me.cookie, { comment: true });
+      expect((await inbox(me.cookie)).items.map((i) => i.kind)).toEqual(['comment', 'follow']);
+    });
+  });
 });

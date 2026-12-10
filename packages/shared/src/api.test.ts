@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LayerStateSchema, TerritorySchema, TerritoryStateSchema, BountySchema, GymPayloadSchema, GymWallSchema, LeagueBoardSchema, LogResponseSchema, LogSendSchema, LOG_REJECT_REASONS, TriesBodySchema, ProjectBodySchema, ProjectRowSchema, MeSchema, RatingBodySchema, ClimbRatingSchema, RATING_MIN_VOTES, ReportSchema, REPORT_TARGETS } from './api';
+import { LayerStateSchema, TerritorySchema, TerritoryStateSchema, BountySchema, GymPayloadSchema, GymWallSchema, LeagueBoardSchema, LogResponseSchema, LogSendSchema, LOG_REJECT_REASONS, TriesBodySchema, ProjectBodySchema, ProjectRowSchema, MeSchema, RatingBodySchema, ClimbRatingSchema, RATING_MIN_VOTES, ReportSchema, REPORT_TARGETS, SOCIAL_KINDS, SOCIAL_PREF, INBOX_KINDS } from './api';
 import { EditAscentSchema } from './tags';
 
 const wall = {
@@ -85,7 +85,18 @@ describe('league', () => {
   });
 
   it('a me without push gets the default switches and no devices', () => {
-    expect(MeSchema.parse({ ...me, grade }).push).toEqual({ wallTaken: true, newSet: true, league: true, crewSend: false, quiet: true, devices: 0 });
+    expect(MeSchema.parse({ ...me, grade }).push).toEqual({ wallTaken: true, newSet: true, league: true, crewSend: false, quiet: true, comment: true, reply: true, respect: true, follow: true, friendGrade: true, devices: 0 });
+  });
+
+  it('a push object with only the old five keys fills the five social switches as on', () => {
+    const old = { wallTaken: false, newSet: true, league: true, crewSend: true, quiet: false, devices: 2 };
+    expect(MeSchema.parse({ ...me, grade, push: old }).push).toEqual({ ...old, comment: true, reply: true, respect: true, follow: true, friendGrade: true });
+  });
+
+  it('SOCIAL_PREF maps each social kind to its switch', () => {
+    expect(SOCIAL_KINDS).toEqual(['comment', 'reply', 'respect', 'follow', 'friend_grade']);
+    expect(SOCIAL_PREF).toEqual({ comment: 'comment', reply: 'reply', respect: 'respect', follow: 'follow', friend_grade: 'friendGrade' });
+    for (const k of SOCIAL_KINDS) expect(INBOX_KINDS).toContain(k);
   });
 });
 

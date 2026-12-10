@@ -112,6 +112,15 @@ describe('export route', () => {
     expect(text).not.toContain('their beta');
   });
 
+  it('has all ten notification switches', async () => {
+    const me = await player('Mat');
+    f.db.exec(`update players set push_comment = 0, push_friend_grade = 0, push_crew_send = 1 where id = '${me.id}'`);
+    const body = (await (await call(me.cookie)).json()) as { notifications: unknown };
+    expect(body.notifications).toEqual({
+      wallTaken: true, newSet: true, league: true, crewSend: true, quiet: true, comment: false, reply: true, respect: true, follow: true, friendGrade: false,
+    });
+  });
+
   it('has your weekly goals, and not anyone else\'s', async () => {
     const me = await player('Mat');
     const other = await player('Zed');

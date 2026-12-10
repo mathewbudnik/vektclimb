@@ -180,6 +180,39 @@ async function authorsAt(db: D1Database, gymId: string, w: FeedWindow): Promise<
 }
 
 /**
+ * The events the viewer may see, each with its card: authors' names and private days are read (and added to `ctx`), then the
+ * same privacy and visibility rules apply to every milestone kind: a private day's event shows to its climber only, never in
+ * This gym, and a card shows to whoever its author's posts reach.
+ */
+async function visibleEvents(db: D1Database, viewerId: string, c: FeedCtx, events: Event[], window: FeedWindow): Promise<{ event: Event; card: MilestoneCard }[]> {
+  const eventAuthors = [...new Set(events.map((e) => e.userId))];
+  // A late-synced send's level can sit on a day before the window: read privacy from the earliest day any event sits on.
+  const sinceDay = events.reduce((min, e) => (e.day !== null && e.day < min ? e.day : min), new Date(window.since - DAY_MS).toISOString().slice(0, 10));
+  const [{ people, hidden, gone }, priv] = await Promise.all([feedPeople(db, c, eventAuthors), privateSessions(db, eventAuthors, sinceDay)]);
+  for (const id of hidden) c.hidden.add(id);
+  for (const id of gone) c.gone.add(id);
+  for (const id of priv) c.private.add(id);
+
+  return events
+    .filter((e) => !e.session || !c.private.has(e.session) || (e.userId === viewerId && c.view !== 'gym'))
+    .map((e) => ({
+      event: e,
+      card: {
+        id: milestoneId(e.userId, e.kind, e.idValue),
+        type: 'milestone',
+        at: e.at,
+        person: people.get(e.userId)!,
+        kind: e.kind,
+        value: e.value,
+        detail: e.detail,
+        congrats: 0,
+        mine: false,
+      } satisfies MilestoneCard,
+    }))
+    .filter(({ card }) => visibleTo(viewerId, card, c));
+}
+
+/**
  * Milestones of these authors, or of anyone at one gym (This gym: only events at that gym), that the viewer may see.
  * They follow the author's session posts: the same people, and an event from a private day shows to its climber only,
  * never in This gym. What is learned about the authors is added to `ctx`. Congratulations come back empty: the route
@@ -202,29 +235,25 @@ export async function milestoneCards(
     .flat()
     .filter((e) => atGym === null || e.slug === atGym);
   if (events.length === 0) return [];
+  return (await visibleEvents(db, viewerId, c, events, window)).map((v) => v.card);
+}
 
-  const eventAuthors = [...new Set(events.map((e) => e.userId))];
-  // A late-synced send's level can sit on a day before the window: read privacy from the earliest day any event sits on.
-  const sinceDay = events.reduce((min, e) => (e.day !== null && e.day < min ? e.day : min), new Date(window.since - DAY_MS).toISOString().slice(0, 10));
-  const [{ people, hidden, gone }, priv] = await Promise.all([feedPeople(db, c, eventAuthors), privateSessions(db, eventAuthors, sinceDay)]);
-  for (const id of hidden) c.hidden.add(id);
-  for (const id of gone) c.gone.add(id);
-  for (const id of priv) c.private.add(id);
-
-  return events
-    .filter((e) => !e.session || !c.private.has(e.session) || (e.userId === viewerId && c.view !== 'gym'))
-    .map(
-      (e): MilestoneCard => ({
-        id: milestoneId(e.userId, e.kind, e.idValue),
-        type: 'milestone',
-        at: e.at,
-        person: people.get(e.userId)!,
-        kind: e.kind,
-        value: e.value,
-        detail: e.detail,
-        congrats: 0,
-        mine: false,
-      }),
-    )
-    .filter((card) => visibleTo(viewerId, card, c));
+/**
+ * Only the new-grade milestones of these authors that the viewer may see (K9's "a friend sent a new grade"): the same
+ * events and the same privacy, block and name rules as the feed's cards, without levels and promotions (game milestones).
+ */
+export async function visibleGradeEvents(
+  db: D1Database,
+  viewerId: string,
+  authors: string[],
+  window: FeedWindow,
+): Promise<{ id: string; userId: string; value: string; detail: string; at: number; slug: string; session: string | null }[]> {
+  const c = await feedContext(db, viewerId, 'following');
+  const ids = [...new Set(authors)].filter((id) => !c.blocked.has(id));
+  if (ids.length === 0) return [];
+  const events = await gradeEvents(db, ids, window);
+  if (events.length === 0) return [];
+  return (await visibleEvents(db, viewerId, c, events, window)).map(({ event: e, card }) => ({
+    id: card.id, userId: e.userId, value: e.value, detail: e.detail, at: e.at, slug: e.slug, session: e.session,
+  }));
 }

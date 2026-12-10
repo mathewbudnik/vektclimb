@@ -4,6 +4,7 @@ import { isGymSlug, pieceName } from '@vekt/shared';
 import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
 import type { Env } from '../index';
+import { pushPrefsOf } from './push';
 import { NOT_VOID } from '../voids';
 
 export const exportRoutes = new Hono<{ Bindings: Env }>();
@@ -88,6 +89,7 @@ exportRoutes.get('/', async (c) => {
         sessionPrivacy: sessionPrivacy.results,
         comments: comments.results,
         pushDevices: pushDevices.results,
+        notifications: await pushPrefsOf(db, player.id),
         betaClips: named(betaClips.results),
         weeklyGoals: weeklyGoals.results,
         climbComments: climbComments.results,

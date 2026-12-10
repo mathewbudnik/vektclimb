@@ -144,6 +144,12 @@ export const players = sqliteTable('players', {
   pushLeague: bool('push_league').notNull().default(true),
   pushCrewSend: bool('push_crew_send').notNull().default(false),
   pushQuiet: bool('push_quiet').notNull().default(true),
+  // Social switches (0062): each also hides its kind from the inbox. All on by default.
+  pushComment: bool('push_comment').notNull().default(true),
+  pushReply: bool('push_reply').notNull().default(true),
+  pushRespect: bool('push_respect').notNull().default(true),
+  pushFollow: bool('push_follow').notNull().default(true),
+  pushFriendGrade: bool('push_friend_grade').notNull().default(true),
   pushBaselineAt: integer('push_baseline_at'), // null = not baselined yet, so nothing old gets pushed
   // Terms (0022): the TERMS_VERSION the player agreed to, and when; null = not yet.
   termsVersion: text('terms_version'),

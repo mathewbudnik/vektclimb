@@ -4,7 +4,7 @@ import { DEFAULT_GYM, GYMS } from '@vekt/shared';
 import type { Env } from '../index';
 import { allUnitNames, inboxItems, type SourcedItem } from '../inbox/items';
 import { apnsConfig, sendApns } from './apns';
-import { composePushes, isQuiet } from './compose';
+import { composePushes, isQuiet, isSocial } from './compose';
 import { sendPush, type PushSub } from './webpush';
 
 const MINUTE = 60_000;
@@ -16,6 +16,10 @@ const THROTTLE_KEEP_MS = 2 * DAY;
 const WALL_THROTTLE_MS = 60 * MINUTE;
 /** A take's nudge waits this long after the player's last wall push; the cron groups what came meanwhile. */
 const NUDGE_QUIET_MS = 10 * MINUTE;
+/** A social item older than this when a sweep first sees it is claimed, not pushed (no backlog after a deploy or a switch turned back on). */
+const SOCIAL_FRESH_MS = 30 * MINUTE;
+/** At most one social push per actor per recipient in this time (push_throttle key `from:<actorId>`). */
+const SOCIAL_ACTOR_THROTTLE_MS = 60 * MINUTE;
 /** Comfortably more than one player's items in the lookback, so none is cut. */
 const ITEM_LIMIT = 200;
 const FALLBACK_TIME_ZONE = 'America/Chicago';
@@ -30,12 +34,17 @@ type PlayerRow = {
   push_league: number;
   push_crew_send: number;
   push_quiet: number;
+  push_comment: number;
+  push_reply: number;
+  push_respect: number;
+  push_follow: number;
+  push_friend_grade: number;
   push_baseline_at: number | null;
 };
 
 /** Players with a device: a browser, or an iOS app once APNs is set up (without it, native tokens wait unswept). */
 const playersSql = (env: Env) => `SELECT p.id, p.home_gym_id, g.timezone, p.push_wall_taken, p.push_new_set, p.push_league, p.push_crew_send,
-         p.push_quiet, p.push_baseline_at
+         p.push_quiet, p.push_comment, p.push_reply, p.push_respect, p.push_follow, p.push_friend_grade, p.push_baseline_at
   FROM players p LEFT JOIN gyms g ON g.slug = p.home_gym_id
   WHERE p.deleted_at IS NULL AND (EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.user_id = p.id)${
     apnsConfig(env) ? ' OR EXISTS (SELECT 1 FROM native_push_tokens n WHERE n.player_id = p.id)' : ''
@@ -80,8 +89,19 @@ async function sweepPlayers(env: Env, players: PlayerRow[], now: number, nudge =
   return sent;
 }
 
-/** League ids repeat across gyms, so every sent id carries its gym. */
-const sentKey = (item: SourcedItem) => `${item.gymSlug}|${item.id}`;
+/** League ids repeat across gyms, so every sent id carries its gym. A social id has none: a follow has no gym, and a home gym can change. */
+const sentKey = (item: SourcedItem) => (isSocial(item.kind) ? `social|${item.id}` : `${item.gymSlug}|${item.id}`);
+
+/** Items come newest first: of each actor's, only the newest. */
+const newestPerActor = (items: SourcedItem[]): SourcedItem[] => {
+  const seen = new Set<string | undefined>();
+  return items.filter((i) => {
+    if (!isSocial(i.kind)) return true;
+    if (seen.has(i.actorId)) return false;
+    seen.add(i.actorId);
+    return true;
+  });
+};
 
 const localDay = (now: number, timeZone: string) =>
   new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
@@ -116,6 +136,18 @@ async function sweepPlayer(env: Env, player: PlayerRow, now: number, units: Map<
     limit: ITEM_LIMIT,
     unitNames: units,
     env,
+    // The take nudge keeps only wall takes: no social statements on every take.
+    ...(nudge
+      ? {}
+      : {
+          social: {
+            comment: player.push_comment === 1,
+            reply: player.push_reply === 1,
+            respect: player.push_respect === 1,
+            follow: player.push_follow === 1,
+            friend_grade: player.push_friend_grade === 1,
+          },
+        }),
   });
   const items = nudge ? inbox.filter((i) => i.kind === 'wall_taken') : inbox;
   const record = (list: SourcedItem[]) =>
@@ -143,7 +175,7 @@ async function sweepPlayer(env: Env, player: PlayerRow, now: number, units: Map<
   const { results: throttleRows } = await db.prepare('SELECT key, at FROM push_throttle WHERE user_id = ?').bind(player.id).all<{ key: string; at: number }>();
   const lastPushed = new Map(throttleRows.map((r) => [r.key, r.at]));
   const throttleKey = (i: SourcedItem) => (i.kind === 'wall_taken' ? `wall:${i.wallId}` : `set:${i.gymSlug}:${localDay(now, timeZone)}`);
-  const wanted = fresh.filter((i) => {
+  const due = fresh.filter((i) => {
     switch (i.kind) {
       case 'wall_taken':
         return player.push_wall_taken === 1 && i.hasTaker && (lastPushed.get(throttleKey(i)) ?? -Infinity) <= now - WALL_THROTTLE_MS;
@@ -158,8 +190,21 @@ async function sweepPlayer(env: Env, player: PlayerRow, now: number, units: Map<
         return player.push_league === 1;
       case 'bounties_up':
         return player.push_new_set === 1 && i.gymSlug === player.home_gym_id;
+      // Social kinds: the switch also gates the item itself; here the 30-minute window, so nothing old is pushed late.
+      case 'comment':
+        return player.push_comment === 1 && i.at > now - SOCIAL_FRESH_MS;
+      case 'reply':
+        return player.push_reply === 1 && i.at > now - SOCIAL_FRESH_MS;
+      case 'respect':
+        return player.push_respect === 1 && i.at > now - SOCIAL_FRESH_MS;
+      case 'follow':
+        return player.push_follow === 1 && i.at > now - SOCIAL_FRESH_MS;
+      case 'friend_grade':
+        return player.push_friend_grade === 1 && i.at > now - SOCIAL_FRESH_MS;
     }
   });
+  // One push per actor per hour: those with a push inside the hour are dropped (claimed, not delayed), then the newest of each actor.
+  const wanted = newestPerActor(due.filter((i) => !isSocial(i.kind) || (lastPushed.get(`from:${i.actorId}`) ?? -Infinity) <= now - SOCIAL_ACTOR_THROTTLE_MS));
   if (wanted.length === 0 || quiet) return 0;
 
   let devices = (
@@ -182,7 +227,11 @@ async function sweepPlayer(env: Env, player: PlayerRow, now: number, units: Map<
     for (const t of goneNatives) await db.prepare('DELETE FROM native_push_tokens WHERE token = ?').bind(t).run();
     if (!outcomes.includes('ok') && !nativeOutcomes.includes('ok')) continue;
     delivered++;
-    const keys = new Set(wanted.filter((i) => push.ids.includes(i.id) && (i.kind === 'wall_taken' || i.kind === 'new_set')).map(throttleKey));
+    const inPush = wanted.filter((i) => push.ids.includes(i.id));
+    const keys = new Set([
+      ...inPush.filter((i) => i.kind === 'wall_taken' || i.kind === 'new_set').map(throttleKey),
+      ...inPush.filter((i) => isSocial(i.kind)).map((i) => `from:${i.actorId}`),
+    ]);
     for (const key of keys) {
       await db
         .prepare('INSERT INTO push_throttle (user_id, key, at) VALUES (?, ?, ?) ON CONFLICT(user_id, key) DO UPDATE SET at = excluded.at')

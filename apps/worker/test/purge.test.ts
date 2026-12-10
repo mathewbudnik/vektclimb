@@ -78,6 +78,7 @@ function seedEverything(id: string) {
     ('kc-${id}', 'c1', '${id}', null, 'theirs', ${t}), ('kc-mate-${id}', 'c1', 'mate', null, 'mates', ${t})`);
   f.db.exec(`insert into reports (id, reporter_id, target_type, target_id, reason, created_at) values ('rpk-${id}', 'mate', 'climb_comment', 'kc-${id}', 'spam', ${t})`);
   f.db.exec(`insert into moderation_holds (target_type, target_id, held_at) values ('climb_comment', 'kc-${id}', ${t})`);
+  f.db.exec(`insert or ignore into push_throttle (user_id, key, at) values ('mate', 'from:${id}', ${t}), ('mate', 'from:mate', ${t})`);
   f.kv.set(`recap/s1/${id}.svg`, '<svg/>');
 }
 
@@ -119,6 +120,7 @@ const ROWS_OF: Record<string, string> = {
   players: 'select count(*) n from players where id = ?',
   layer_events: 'select count(*) n from layer_events where user_id = ?1 or prev_user_id = ?1',
   climbs_fa: 'select count(*) n from climbs where fa_user_id = ?',
+  throttle_naming_them: "select count(*) n from push_throttle where key = 'from:' || ?",
 };
 const rowsOf = (id: string) => Object.fromEntries(Object.entries(ROWS_OF).map(([t, sql]) => [t, count(sql, id)]));
 
@@ -155,6 +157,7 @@ describe('purgeDeleted', () => {
     // The crewmate's own rows are untouched.
     expect(count('select count(*) n from ascents where user_id = ?', 'mate')).toBe(1);
     expect(count('select count(*) n from session_privacy where user_id = ?', 'mate')).toBe(1);
+    expect(count("select count(*) n from push_throttle where key = 'from:' || ?", 'mate')).toBe(1); // another actor's throttle row stays
     expect(count('select count(*) n from climb_comments where author_id = ?', 'mate')).toBe(1); // the crewmate's own comment stays
     expect(f.kv.has('recap/s1/mate.svg')).toBe(true);
     expect(rebuilds).toEqual(['sst']);

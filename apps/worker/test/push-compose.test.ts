@@ -94,6 +94,30 @@ describe('composePushes', () => {
   });
 });
 
+describe('composePushes, social kinds (K9)', () => {
+  const social = (id: string, kind: SourcedItem['kind'], title: string, url?: string, gymSlug = 'sst') => item({ id, kind, title, gymSlug, ...(url ? { url } : {}), actorId: id });
+
+  it('the tag is the kind, whatever the gym', () => {
+    const push = composePushes([social('comment:1', 'comment', 'Sam commented on your session', '/session/x', 'memorial')], { gymNames })[0]!;
+    expect(push.payload.tag).toBe('comment');
+    expect(push.payload.body).toBe('Sam commented on your session');
+  });
+
+  it('a single item opens its own url; without one, the inbox', () => {
+    expect(composePushes([social('follow:1', 'follow', 'Sam followed you', '/feed')], { gymNames })[0]!.payload.url).toBe('/feed');
+    expect(composePushes([social('reply:c:1', 'reply', 'Sam also commented on V4', '/climb/c1')], { gymNames })[0]!.payload.url).toBe('/climb/c1');
+    expect(composePushes([social('follow:1', 'follow', 'Sam followed you')], { gymNames })[0]!.payload.url).toBe('/inbox');
+  });
+
+  it('two or more open the inbox, with "and N more"', () => {
+    const push = composePushes([
+      social('comment:1', 'comment', 'Sam commented on your session', '/session/a'),
+      social('comment:2', 'comment', 'Ana commented on your session', '/session/b'),
+    ], { gymNames })[0]!;
+    expect(push.payload).toEqual({ title: 'VEKT', body: 'Sam commented on your session and 1 more', url: '/inbox', tag: 'comment' });
+  });
+});
+
 describe('isQuiet', () => {
   // 2026-11-27 is CST (UTC-6).
   const chicago = (h: number, m = 0) => Date.UTC(2026, 10, 27, h + 6, m);

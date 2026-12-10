@@ -246,10 +246,16 @@ export const PushPrefsSchema = z.object({
   league: z.boolean(),
   crewSend: z.boolean(),
   quiet: z.boolean(),
+  // K9: the social kinds. Each also hides its kind from the inbox. Older payloads without them read as on.
+  comment: z.boolean().default(true),
+  reply: z.boolean().default(true),
+  respect: z.boolean().default(true),
+  follow: z.boolean().default(true),
+  friendGrade: z.boolean().default(true),
 });
 export type PushPrefs = z.infer<typeof PushPrefsSchema>;
-/** Matches the players column defaults (migration 0019). */
-export const PUSH_DEFAULTS: PushPrefs = { wallTaken: true, newSet: true, league: true, crewSend: false, quiet: true };
+/** Matches the players column defaults (migrations 0019 and 0062). */
+export const PUSH_DEFAULTS: PushPrefs = { wallTaken: true, newSet: true, league: true, crewSend: false, quiet: true, comment: true, reply: true, respect: true, follow: true, friendGrade: true };
 
 /** The current terms and privacy policy version (its date). A change here asks every player to agree again. */
 export const TERMS_VERSION = '2026-12-06';
@@ -614,7 +620,12 @@ export type ReplayEvent = z.infer<typeof ReplayEventSchema>;
 
 // ---------- GET /api/me/inbox (in-app notifications, derived at read time) ----------
 
-export const INBOX_KINDS = ['wall_taken', 'new_set', 'league_week', 'crew_send', 'bounty_paid', 'bounties_up'] as const;
+export const INBOX_KINDS = ['wall_taken', 'new_set', 'league_week', 'crew_send', 'bounty_paid', 'bounties_up', 'comment', 'reply', 'respect', 'follow', 'friend_grade'] as const;
+/** Kinds that come from other climbers (K9). Each has its own switch, which also hides it from the inbox. */
+export const SOCIAL_KINDS = ['comment', 'reply', 'respect', 'follow', 'friend_grade'] as const;
+export type SocialKind = (typeof SOCIAL_KINDS)[number];
+/** The PushPrefs key that switches each social kind. */
+export const SOCIAL_PREF: Record<SocialKind, keyof PushPrefs> = { comment: 'comment', reply: 'reply', respect: 'respect', follow: 'follow', friend_grade: 'friendGrade' };
 export const InboxItemSchema = z.object({
   /** Stable per source row, e.g. `lost:<layer_events id>`. */
   id: z.string(),

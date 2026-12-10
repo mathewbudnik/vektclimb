@@ -1,6 +1,6 @@
 // What a sweep's new inbox items read as on the lock screen (spec C2 push notifications): one push per kind,
 // the inbox's own titles, and where a tap opens.
-import type { InboxItem } from '@vekt/shared';
+import { SOCIAL_KINDS, type InboxItem } from '@vekt/shared';
 import type { SourcedItem } from '../inbox/items';
 
 export type Push = {
@@ -8,6 +8,9 @@ export type Push = {
   ids: string[];
   payload: { title: 'VEKT'; body: string; url: string; tag: string };
 };
+
+/** Comments, replies, Respect, follows and friends' grades: from other climbers, not tied to a gym's map. */
+export const isSocial = (kind: InboxItem['kind']): boolean => (SOCIAL_KINDS as readonly string[]).includes(kind);
 
 const QUIET_FROM_HOUR = 22;
 const QUIET_UNTIL_HOUR = 8;
@@ -21,6 +24,7 @@ const bodyOf = (kind: InboxItem['kind'], items: SourcedItem[], gymName: string):
 
 /** Where a push, or a tap on the notification, opens. A single wall_taken opens that wall. */
 export const urlOf = (kind: InboxItem['kind'], gymSlug: string, group: SourcedItem[]): string => {
+  if (isSocial(kind)) return group.length === 1 ? (group[0]!.url ?? '/inbox') : '/inbox';
   if (kind === 'crew_send') return '/inbox';
   if (kind === 'league_week') return `/stack?gym=${gymSlug}`;
   const wallId = group[0]!.wallId;
@@ -34,7 +38,7 @@ export const composePushes = (items: SourcedItem[], ctx: { gymNames: Map<string,
   for (const item of items) byKind.set(item.kind, [...(byKind.get(item.kind) ?? []), item]);
   return [...byKind].map(([kind, group]) => {
     const gymSlug = group[0]!.gymSlug;
-    const perGym = kind !== 'wall_taken' && kind !== 'crew_send';
+    const perGym = kind !== 'wall_taken' && kind !== 'crew_send' && !isSocial(kind);
     return {
       kind,
       ids: group.map((i) => i.id),
