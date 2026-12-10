@@ -33,6 +33,7 @@ import { isClean } from '../moderation';
 import { HIDDEN_NAME, playersSeenBy } from '../names';
 import { staffAt } from '../routes/gymPage';
 import { readImageBody } from './body';
+import { SPRAY_SEND_LIVE } from './history';
 import { problemVisibleSql } from './problems';
 import { ID_SHAPE, NO_STORE, fail } from './routes';
 
@@ -88,6 +89,12 @@ export type ListRow = {
   setter_gone: number;
   holds: string | null;
   gone: number;
+  sends: number;
+  likes: number;
+  sent: number;
+  liked: number;
+  /** The `activity` sort's key: the last log or comment, else the publish time. */
+  activity_key: number | null;
 };
 
 /** The grade a keyset compares on: `V?` sorts after every grade in both directions. */
@@ -108,7 +115,7 @@ export function buildPage(
   const last = items.at(-1);
   const more = rows.length > SPRAY_BROWSE_PAGE && last !== undefined;
   const keys = (r: ListRow): number[] =>
-    at.s === 'mine' ? [r.updated_at] : at.s === 'new' ? [r.published_at ?? 0] : [gradeKey(r.grade, at.s), r.published_at ?? 0];
+    at.s === 'mine' ? [r.updated_at] : at.s === 'new' ? [r.published_at ?? 0] : at.s === 'activity' ? [r.activity_key ?? 0] : [gradeKey(r.grade, at.s), r.published_at ?? 0];
   return SprayProblemPageSchema.parse({
     items: items.map((r) => {
       const own = r.setter_id === viewer.id;
@@ -127,6 +134,10 @@ export function buildPage(
         updatedAt: r.updated_at,
         holds: r.holds ?? '',
         gone: r.gone,
+        sends: r.sends,
+        likes: r.likes,
+        sent: r.sent === 1,
+        liked: r.liked === 1,
       };
     }),
     nextCursor: more ? encodeCursor({ v: 1, s: at.s, f: at.f, k: keys(last), id: last.id }) : null,
@@ -142,6 +153,7 @@ const ORDER: Record<BrowseCursor['s'], string> = {
   easy: 'ifnull(k.grade, 18) ASC, k.published_at DESC, k.id DESC',
   hard: 'ifnull(k.grade, -1) DESC, k.published_at DESC, k.id DESC',
   mine: 'k.updated_at DESC, k.id DESC',
+  activity: 'ifnull(k.activity_at, k.published_at) DESC, k.id DESC',
 };
 
 const FROM = `FROM spray_problems k JOIN spray_walls w ON w.id = k.wall_id JOIN spray_wall_photos p ON p.id = k.photo_id`;
@@ -164,8 +176,13 @@ function whereOf(q: Omit<SprayBrowseQuery, 'cursor'>, o: { photoId: string; gymI
   if (q.tags.length > 0) and.push(`EXISTS (SELECT 1 FROM json_each(k.tags) WHERE value IN (${q.tags.map(bind).join(', ')}))`);
   if (q.setter) and.push(`k.setter_id = ${bind(q.setter)}`);
   if (q.q) and.push(`instr(lower(k.name), ${bind(asciiLower(q.q))}) > 0`);
+  if (q.sent) and.push(`${q.sent === 'sent' ? '' : 'NOT '}${SENT_BY_VIEWER}`);
+  if (q.liked) and.push('EXISTS (SELECT 1 FROM spray_likes l WHERE l.problem_id = k.id AND l.user_id = ?2)');
   return { and, binds, bind };
 }
+
+/** The viewer (?2) has a live send or flash of the problem. */
+const SENT_BY_VIEWER = `EXISTS (SELECT 1 FROM spray_logs s WHERE s.problem_id = k.id AND s.user_id = ?2 AND ${SPRAY_SEND_LIVE})`;
 
 /** Rows strictly after the cursor's, in the sort's order: expanded ORs, never row values with mixed directions. */
 function keysetOf(cur: BrowseCursor, bind: (v: string | number) => string): string {
@@ -173,6 +190,10 @@ function keysetOf(cur: BrowseCursor, bind: (v: string | number) => string): stri
   if (cur.s === 'mine') {
     const u = bind(a);
     return `(k.updated_at < ${u} OR (k.updated_at = ${u} AND k.id < ${bind(cur.id)}))`;
+  }
+  if (cur.s === 'activity') {
+    const t = bind(a);
+    return `(ifnull(k.activity_at, k.published_at) < ${t} OR (ifnull(k.activity_at, k.published_at) = ${t} AND k.id < ${bind(cur.id)}))`;
   }
   if (cur.s === 'new') {
     const t = bind(a);
@@ -188,7 +209,12 @@ const LIST_COLUMNS = `k.id, k.name, k.grade, k.foot_rule, k.foot_rule_text, k.ta
   (k.setter_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM players s WHERE s.id = k.setter_id AND s.deleted_at IS NULL AND s.is_character = 0)) AS setter_gone,
   (SELECT group_concat(CASE ph.role WHEN 'start' THEN 's' WHEN 'hand' THEN 'h' WHEN 'foot' THEN 'f' ELSE 't' END || ph.hold_id, ',')
      FROM spray_problem_holds ph JOIN spray_holds h ON h.id = ph.hold_id WHERE ph.problem_id = k.id AND h.removed_at IS NULL) AS holds,
-  (SELECT count(*) FROM spray_problem_holds ph JOIN spray_holds h ON h.id = ph.hold_id WHERE ph.problem_id = k.id AND h.removed_at IS NOT NULL) AS gone`;
+  (SELECT count(*) FROM spray_problem_holds ph JOIN spray_holds h ON h.id = ph.hold_id WHERE ph.problem_id = k.id AND h.removed_at IS NOT NULL) AS gone,
+  (SELECT count(DISTINCT s.user_id) FROM spray_logs s WHERE s.problem_id = k.id AND ${SPRAY_SEND_LIVE}) AS sends,
+  (SELECT count(*) FROM spray_likes l WHERE l.problem_id = k.id) AS likes,
+  ${SENT_BY_VIEWER} AS sent,
+  EXISTS (SELECT 1 FROM spray_likes l WHERE l.problem_id = k.id AND l.user_id = ?2) AS liked,
+  ifnull(k.activity_at, k.published_at) AS activity_key`;
 
 sprayBrowseRoutes.get('/photos/:id/problems', async (c) => {
   begin(c);

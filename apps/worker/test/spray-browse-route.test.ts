@@ -548,7 +548,7 @@ describe('cards', () => {
     const holds = Array.from({ length: 60 }, (_, i) => `${'shft'[i % 4]}${uuid()}`).join(',');
     const rows = Array.from({ length: 24 }, (_, i) => ({
       id: uuid(), name: `Problem ${i}`, grade: i % 12, foot_rule: 'marked', foot_rule_text: null, tags: '["holds-crimp"]', status: 'published' as const, hidden: 0,
-      setter_id: `s${i}`, published_at: T0 + i, updated_at: T0 + i, setter_gone: 0, holds, gone: 0,
+      setter_id: `s${i}`, published_at: T0 + i, updated_at: T0 + i, setter_gone: 0, holds, gone: 0, sends: 0, likes: 0, sent: 0, liked: 0, activity_key: T0 + i,
     }));
     const names = new Map(rows.map((r) => [r.setter_id, 'Name']));
     const times: number[] = [];
@@ -602,6 +602,137 @@ describe('statements and reads', () => {
     const c = decodeCursor(pg.nextCursor!)!;
     expect(c.s).toBe('easy');
     expect(c.f).toMatch(/^[0-9a-f]{8}$/);
-    expect(browseKey(x.p2, { view: 'all', sort: 'easy', gmin: null, gmax: null, vq: true, foot: null, tags: [], setter: null, q: null })).toContain(x.p2);
+    expect(browseKey(x.p2, { view: 'all', sort: 'easy', gmin: null, gmax: null, vq: true, foot: null, tags: [], setter: null, q: null, sent: null, liked: false })).toContain(x.p2);
+  });
+});
+
+describe('S5 additions: counts, ticks, sent and liked filters, recent activity', () => {
+  const logAs = (user: string, problem: string, over: { result?: string; voided?: boolean; at?: number } = {}) =>
+    f.db
+      .prepare(
+        `insert into spray_logs (id, client_id, user_id, problem_id, wall_id, gym_id, result, tries, day, at, logged_at, updated_at, voided_at)
+         values (?, ?, ?, ?, (select wall_id from spray_problems where id = ?), 'sst', ?, null, '2026-12-01', ?, ?, ?, ?)`,
+      )
+      .run(uuid(), uuid(), user, problem, problem, over.result ?? 'send', over.at ?? T0, over.at ?? T0, over.at ?? T0, over.voided ? T0 : null);
+  const likeBy = (user: string, problem: string) => f.db.prepare('insert into spray_likes (user_id, problem_id, created_at) values (?, ?, 1)').run(user, problem);
+  const card = async (p: P, photo: string, q: string, id: string) => (await pageOf(p, photo, q)).items.find((i) => i.id === id)!;
+
+  it('cards carry distinct senders, likes, the viewer’s tick and like', async () => {
+    const x = await world();
+    const n = named(x);
+    logAs(x.Q.id, n.a, { result: 'flash' });
+    logAs(x.Q.id, n.a);
+    logAs(x.P.id, n.a);
+    logAs(x.M.id, n.a, { result: 'attempt' });
+    logAs(x.S.id, n.a, { voided: true });
+    likeBy(x.Q.id, n.a);
+    likeBy(x.P.id, n.a);
+    const q = await card(x.Q, x.p2, 'q=crimp line', n.a);
+    expect(q).toMatchObject({ sends: 2, likes: 2, sent: true, liked: true });
+    const s = await card(x.S, x.p2, 'q=crimp line', n.a);
+    expect(s).toMatchObject({ sends: 2, likes: 2, sent: false, liked: false });
+    const m = await card(x.M, x.p2, 'q=crimp line', n.a);
+    expect(m.sent).toBe(false);
+    expect(await card(x.Q, x.p2, 'q=slab', n.b)).toMatchObject({ sends: 0, likes: 0, sent: false, liked: false });
+  });
+  it('sent=1 and sent=0 split the list for the viewer; liked=1 keeps liked ones', async () => {
+    const x = await world();
+    const n = named(x);
+    logAs(x.Q.id, n.a);
+    logAs(x.Q.id, n.b, { result: 'attempt' });
+    logAs(x.P.id, n.c);
+    likeBy(x.Q.id, n.d);
+    likeBy(x.Q.id, n.a);
+    expect(names(await pageOf(x.Q, x.p2, 'sent=1'))).toEqual(['Crimp line']);
+    const unsent = await pageOf(x.Q, x.p2, 'sent=0');
+    expect(names(unsent)).not.toContain('Crimp line');
+    expect(unsent.total).toBe((await pageOf(x.Q, x.p2)).total! - 1);
+    expect(names(await pageOf(x.Q, x.p2, 'liked=1')).sort()).toEqual(['Crimp line', 'Crimpy again']);
+    expect(names(await pageOf(x.Q, x.p2, 'liked=1&sent=1'))).toEqual(['Crimp line']);
+    expect(names(await pageOf(x.Q, x.p2, 'liked=1&sent=0'))).toEqual(['Crimpy again']);
+    expect(await (await browse(x.Q, x.p2, 'sent=maybe')).json()).toMatchObject({ error: 'invalid' });
+  });
+  it('a send that is undone no longer ticks or filters', async () => {
+    const x = await world();
+    const n = named(x);
+    logAs(x.Q.id, n.a, { voided: true });
+    expect((await card(x.Q, x.p2, 'q=crimp line', n.a)).sent).toBe(false);
+    expect(names(await pageOf(x.Q, x.p2, 'sent=1'))).toEqual([]);
+  });
+  it('a cursor made under one sent or liked filter is refused under another', async () => {
+    const x = await world();
+    seedMany(x, 40);
+    for (const p of seedMany(x, 0)) void p;
+    const all = (await pageOf(x.Q, x.p2, 'sent=0')).nextCursor!;
+    for (const qs of ['sent=1', 'liked=1', '']) expect((await browse(x.Q, x.p2, `${qs}&cursor=${encodeURIComponent(all)}`)).status, qs).toBe(400);
+    expect((await browse(x.Q, x.p2, `sent=0&cursor=${encodeURIComponent(all)}`)).status).toBe(200);
+  });
+  it('sort=activity: newest log or comment first, a never-touched problem at its publish time, no repeats across pages', async () => {
+    const x = await world();
+    const ids = seedMany(x, 60);
+    // Untouched ones sort by published_at; touched ones by activity_at, with ties broken by id.
+    ids.forEach((id, i) => i % 7 === 0 && f.db.prepare('update spray_problems set activity_at = ? where id = ?').run(T0 + 90_000 + (i % 3) * 1000, id));
+    const pages = await walk(x.Q, x.p2, 'sort=activity');
+    const seen = pages.flatMap((pg) => pg.items.map((i) => i.id));
+    expect(new Set(seen).size).toBe(seen.length);
+    expect(seen).toHaveLength(60);
+    const key = (id: string) => (f.db.prepare('select ifnull(activity_at, published_at) as k, id from spray_problems where id = ?').get(id) as { k: number; id: string });
+    const keys = seen.map(key);
+    const sorted = [...keys].sort((a, b) => b.k - a.k || (a.id < b.id ? 1 : -1));
+    expect(keys).toEqual(sorted);
+    expect(decodeCursor(pages[0]!.nextCursor!)).toMatchObject({ s: 'activity', k: [expect.any(Number)] });
+    expect((decodeCursor(pages[0]!.nextCursor!)!.k).length).toBe(1);
+    // Same photo, same filter, another sort: the cursor is refused.
+    expect((await browse(x.Q, x.p2, `sort=new&cursor=${encodeURIComponent(pages[0]!.nextCursor!)}`)).status).toBe(400);
+  });
+  it('plans the activity sort, first page and cursor page, on its own index with no sort step', async () => {
+    const x = await world();
+    named(x);
+    seedMany(x, 60);
+    const log: { sql: string; binds: unknown[] }[] = [];
+    const real = f.env.DB;
+    f.env.DB = {
+      ...real,
+      prepare: (sql: string) => {
+        const st = real.prepare(sql);
+        const bind = st.bind.bind(st);
+        st.bind = ((...a: unknown[]) => (log.push({ sql, binds: a }), bind(...a))) as typeof st.bind;
+        return st;
+      },
+      batch: real.batch.bind(real),
+    } as unknown as D1Database;
+    try {
+      const first = await pageOf(x.Q, x.p2, 'sort=activity');
+      await pageOf(x.Q, x.p2, `sort=activity&cursor=${encodeURIComponent(first.nextCursor!)}`);
+    } finally {
+      f.env.DB = real;
+    }
+    const lists = log.filter((l) => l.sql.includes('FROM spray_problems') && l.sql.includes('ORDER BY') && l.sql.includes('LIMIT'));
+    expect(lists).toHaveLength(2);
+    for (const l of lists) {
+      const rows = f.db.prepare(`EXPLAIN QUERY PLAN ${l.sql}`).all(...(l.binds as [])) as { parent: number; detail: string }[];
+      const plan = rows.map((r) => `${r.parent}: ${r.detail}`).join('\n');
+      expect(plan, plan).toContain('spray_problems_browse_activity');
+      expect(rows.filter((r) => r.parent === 0).map((r) => r.detail), plan).not.toContain('USE TEMP B-TREE FOR ORDER BY');
+    }
+  });
+  it('the statement budget holds with the new columns', async () => {
+    const x = await world();
+    named(x);
+    seedMany(x, 30);
+    const counted = async <T>(run: () => Promise<T>) => {
+      const real = f.env.DB;
+      let n = 0;
+      f.env.DB = { ...real, prepare: (sql: string) => (n++, real.prepare(sql)), batch: real.batch.bind(real) } as unknown as D1Database;
+      try {
+        return { out: await run(), n };
+      } finally {
+        f.env.DB = real;
+      }
+    };
+    const a = await counted(() => browse(x.Q, x.p2, 'sort=activity&sent=0&liked=1'));
+    const b = await counted(() => browse(x.Q, x.p2));
+    expect(a.n).toBeLessThanOrEqual(15);
+    expect(b.n).toBeLessThanOrEqual(15);
   });
 });

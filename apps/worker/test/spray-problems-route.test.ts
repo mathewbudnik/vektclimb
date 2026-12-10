@@ -245,7 +245,7 @@ describe('a plain flow', () => {
     expect(q.holds.find((h) => h.id === x.H[0])!.points).toEqual(ring(0, x.H[0]!).points);
     expect(q).toMatchObject({ own: false, canEdit: false, canEditHolds: false, canHide: false, setter: { userId: x.P.id, name: 'Pat' } });
     expect(Object.keys(q).sort()).toEqual(
-      ['canEdit', 'canEditHolds', 'canHide', 'createdAt', 'description', 'footRule', 'grade', 'gym', 'hidden', 'holds', 'id', 'name', 'own', 'photo', 'publishedAt', 'setter', 'status', 'tags', 'updatedAt', 'version', 'wall'],
+      ['canDelete', 'canEdit', 'canEditHolds', 'canHide', 'createdAt', 'description', 'footRule', 'grade', 'gym', 'hidden', 'holds', 'id', 'name', 'own', 'photo', 'publishedAt', 'setter', 'status', 'tags', 'updatedAt', 'version', 'wall'],
     );
   });
 });
@@ -946,5 +946,104 @@ describe('random names', () => {
         expect(isClean(name, 'comment'), name).toBe(true);
       }
     }
+  });
+});
+
+describe('S5: sends, deleting and the grade history', () => {
+  const logOf = (p: P, problem: string, over: Record<string, unknown> = {}) => f.call('POST', `/api/spray/problems/${problem}/logs`, { clientId: uuid(), result: 'send', ...over }, p.cookie);
+  const history = (problem: string) => rowsOf('select grade, at from spray_grade_history where problem_id = ? order by at', problem) as { grade: number | null; at: number }[];
+  const sendBy = async (p: P, id: string, over: Record<string, unknown> = {}) => {
+    const r = await logOf(p, id, over);
+    expect(r.status).toBe(201);
+    return ((await r.json()) as { log: { id: string } }).log.id;
+  };
+
+  it('canDelete is true with only the setter’s own send and another’s attempt, false with another’s send, true again after an undo', async () => {
+    const x = await world();
+    const { id } = await create(x.P, x);
+    await sendBy(x.P, id);
+    await sendBy(x.Q, id, { result: 'attempt', tries: 3 });
+    expect((await read(x.P, id)).canDelete).toBe(true);
+    const sent = await sendBy(x.Q, id);
+    expect((await read(x.P, id)).canDelete).toBe(false);
+    expect((await read(x.Q, id)).canDelete).toBe(false);
+    expect((await f.call('DELETE', `/api/spray/logs/${sent}`, undefined, x.Q.cookie)).status).toBe(204);
+    expect((await read(x.P, id)).canDelete).toBe(true);
+  });
+  it('DELETE with another climber’s send is 409 has_sends and the row stays live; without one it is 204', async () => {
+    const x = await world();
+    const { id } = await create(x.P, x);
+    await sendBy(x.Q, id);
+    const r = await del(x.P, id);
+    expect(r.status).toBe(409);
+    expect(await r.json()).toMatchObject({ error: 'has_sends' });
+    expect(rowsOf('select deleted_at from spray_problems where id = ?', id)).toEqual([{ deleted_at: null }]);
+    expect(count('spray_problem_saves', "where kind = 'delete'")).toBe(0);
+    const { id: two } = await create(x.P, x);
+    await sendBy(x.P, two);
+    expect((await del(x.P, two)).status).toBe(204);
+  });
+  it('a race: a send lands after the reads, so the delete writes nothing', async () => {
+    const x = await world();
+    const { id } = await create(x.P, x);
+    beforeBatch(() => void f.db.prepare("insert into spray_logs (id, client_id, user_id, problem_id, wall_id, gym_id, result, tries, day, at, logged_at, updated_at) values (?, ?, ?, ?, ?, 'sst', 'send', null, '2026-12-01', 1, 1, 1)").run(uuid(), uuid(), x.Q.id, id, x.w));
+    expect((await del(x.P, id)).status).toBe(409);
+    expect(rowsOf('select deleted_at from spray_problems where id = ?', id)).toEqual([{ deleted_at: null }]);
+  });
+  it('a holds PATCH with another climber’s send is 409 has_sends; a name and grade PATCH is 200', async () => {
+    const x = await world();
+    const { id } = await create(x.P, x);
+    await sendBy(x.Q, id);
+    const swapped = roles(x).map((h, i) => (i === 7 ? { ...h, r: 'hand' as const } : h));
+    const r = await patch(x.P, id, { baseVersion: 0, holds: swapped });
+    expect(r.status).toBe(409);
+    expect(await r.json()).toMatchObject({ error: 'has_sends' });
+    expect(count('spray_problem_saves', "where kind = 'edit'")).toBe(0);
+    const ok = await patch(x.P, id, { baseVersion: 0, name: 'Renamed', grade: 5 });
+    expect(ok.status).toBe(200);
+    expect(history(id).map((h) => h.grade)).toEqual([3, 5]);
+  });
+  it('the grade history: a row at publish, one per real change, none for the same grade or a name edit', async () => {
+    const x = await world();
+    const { id } = await create(x.P, x, { grade: 4 });
+    expect(history(id)).toMatchObject([{ grade: 4 }]);
+    expect((await patch(x.P, id, { baseVersion: 0, grade: 4 })).status).toBe(200);
+    expect((await patch(x.P, id, { baseVersion: 1, name: 'New name' })).status).toBe(200);
+    expect(history(id)).toHaveLength(1);
+    expect((await patch(x.P, id, { baseVersion: 2, grade: 6 })).status).toBe(200);
+    expect((await patch(x.P, id, { baseVersion: 3, grade: null })).status).toBe(200);
+    const rows = history(id);
+    expect(rows.map((h) => h.grade)).toEqual([4, 6, null]);
+    expect(new Set(rows.map((h) => h.at)).size).toBe(3);
+    // A draft writes no row until it is published, then one.
+    const { id: d } = await create(x.P, x, { status: 'draft', grade: 2 });
+    expect(history(d)).toEqual([]);
+    expect((await patch(x.P, d, { baseVersion: 0, grade: 7 })).status).toBe(200);
+    expect(history(d)).toEqual([]);
+    expect((await patch(x.P, d, { baseVersion: 1, status: 'published' })).status).toBe(200);
+    expect(history(d).map((h) => h.grade)).toEqual([7]);
+  });
+  it('a publish and a regrade in the same millisecond keep both rows', async () => {
+    const x = await world();
+    const real = Date.now;
+    const fixed = real();
+    Date.now = () => fixed;
+    try {
+      const { id } = await create(x.P, x, { grade: 4 });
+      expect((await patch(x.P, id, { baseVersion: 0, grade: 5 })).status).toBe(200);
+      expect(history(id).map((h) => h.grade)).toEqual([4, 5]);
+    } finally {
+      Date.now = real;
+    }
+  });
+  it('stays inside the statement budget with the history row', async () => {
+    const x = await world();
+    const b = body(x);
+    const c = await counted(() => post(x.P, x.w, b));
+    expect(c.out.status).toBe(201);
+    const e = await counted(() => patch(x.P, b.id as string, { baseVersion: 0, grade: 6 }));
+    expect(e.out.status).toBe(200);
+    expect(c.n).toBeLessThanOrEqual(10);
+    expect(e.n).toBeLessThanOrEqual(10);
   });
 });

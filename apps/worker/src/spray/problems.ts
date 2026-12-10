@@ -33,6 +33,7 @@ import { isClean } from '../moderation';
 import { HIDDEN_NAME, playersSeenBy } from '../names';
 import { staffAt } from '../routes/gymPage';
 import { readImageBody } from './body';
+import { SPRAY_SEND_LIVE } from './history';
 import { ID_SHAPE, NO_STORE, fail } from './routes';
 
 type C = Context<{ Bindings: Env }>;
@@ -87,12 +88,15 @@ type ProblemRow = {
   gym_name: string;
   suspended_until: number | null;
   setter_gone: number;
+  /** 1 when a player other than the setter has a live send or flash of it. */
+  has_sends: number;
 };
 const PROBLEM_COLUMNS = `k.id, k.wall_id, k.gym_id, k.photo_id, k.setter_id, k.name, k.grade, k.foot_rule, k.foot_rule_text, k.description, k.tags,
   k.status, k.version, k.created_at, k.updated_at, k.published_at, k.hidden_at,
   w.name AS wall_name, w.angle_deg, w.status AS wall_status, w.current_photo_id, p.width, p.height, p.version AS photo_version,
   g.slug AS gym_slug, g.name AS gym_name, (SELECT suspended_until FROM players WHERE id = ?2) AS suspended_until,
-  (k.setter_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM players s WHERE s.id = k.setter_id AND s.deleted_at IS NULL AND s.is_character = 0)) AS setter_gone`;
+  (k.setter_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM players s WHERE s.id = k.setter_id AND s.deleted_at IS NULL AND s.is_character = 0)) AS setter_gone,
+  EXISTS (SELECT 1 FROM spray_logs s WHERE s.problem_id = k.id AND s.user_id IS NOT k.setter_id AND ${SPRAY_SEND_LIVE}) AS has_sends`;
 const PROBLEM_JOINS = `FROM spray_problems k JOIN spray_walls w ON w.id = k.wall_id JOIN spray_wall_photos p ON p.id = k.photo_id JOIN gyms g ON g.id = k.gym_id`;
 
 /**
@@ -198,6 +202,7 @@ function toProblem(row: ProblemRow, holds: HoldRow[], viewerId: string, setter: 
     setter,
     own,
     canEdit,
+    canDelete: own && row.has_sends === 0,
     canEditHolds: canEdit && row.current_photo_id === row.photo_id && row.wall_status !== 'retired',
     canHide: staff && row.status === 'published',
     hidden: row.hidden_at !== null,
@@ -323,6 +328,7 @@ sprayProblemRoutes.post('/walls/:id/problems', async (c) => {
       .bind(token, body.id, player.id, now, now - DAY_MS, SPRAY_PROBLEMS_PER_DAY, now - HOUR_MS, SPRAY_PROBLEM_SAVES_PER_HOUR, body.status, wall.id, SPRAY_DRAFTS_PER_WALL, photoId, SPRAY_PROBLEMS_PER_PHOTO, holds),
     db.prepare(CREATE_ROW).bind(token, body.id, wall.id, wall.gym_id, photoId, player.id, body.name, body.grade, body.footRule.key, footText, description, JSON.stringify(body.tags), body.status, now),
     db.prepare(CREATE_HOLDS).bind(token, body.id, holds),
+    ...(body.status === 'published' ? [db.prepare(GRADE_HISTORY).bind(token, body.id, now)] : []),
   ]);
   const viewer = { id: player.id, name: player.displayName };
   if (results[0]!.meta.changes === 0) {
@@ -360,7 +366,7 @@ sprayProblemRoutes.post('/walls/:id/problems', async (c) => {
     foot_rule: body.footRule.key, foot_rule_text: footText, description, tags: JSON.stringify(body.tags), status: body.status, version: 0,
     created_at: now, updated_at: now, published_at: body.status === 'published' ? now : null, hidden_at: null,
     wall_name: wall.name, angle_deg: wall.angle_deg, wall_status: wall.status, current_photo_id: photoId, width: wall.width, height: wall.height,
-    photo_version: wall.photo_version, gym_slug: wall.gym_slug, gym_name: wall.gym_name, suspended_until: null, setter_gone: 0,
+    photo_version: wall.photo_version, gym_slug: wall.gym_slug, gym_name: wall.gym_name, suspended_until: null, setter_gone: 0, has_sends: 0,
   };
   return c.json(await respondOwn(c, row, viewer, now), 201);
 });
@@ -422,7 +428,9 @@ const EDIT_GATE = (live: string) => `INSERT INTO spray_problem_saves (id, proble
   WHERE EXISTS (SELECT 1 FROM spray_problems WHERE id = ?2 AND version = ?5 AND setter_id = ?3 AND deleted_at IS NULL)
     AND (SELECT count(*) FROM spray_problem_saves WHERE user_id = ?3 AND created_at > ?6) < ?7
     AND (?8 = 0 OR (${live}))`;
-const EDIT_GATE_SENT = EDIT_GATE(LIVE_SENT);
+/** Changing the holds is refused once another climber has a live send of the problem. */
+const OTHERS_SENT = (problem: string, user: string) => `EXISTS (SELECT 1 FROM spray_logs s WHERE s.problem_id = ${problem} AND s.user_id != ${user} AND ${SPRAY_SEND_LIVE})`;
+const EDIT_GATE_SENT = EDIT_GATE(LIVE_SENT) + ` AND NOT ${OTHERS_SENT('?2', '?3')}`;
 const EDIT_GATE_STORED = EDIT_GATE(LIVE_STORED);
 const EDIT_UPDATE = `UPDATE spray_problems SET
     name = CASE WHEN ?3 = 1 THEN ?4 ELSE name END,
@@ -435,6 +443,12 @@ const EDIT_UPDATE = `UPDATE spray_problems SET
     published_at = COALESCE(published_at, CASE WHEN ?14 = 'published' THEN ?15 END),
     version = version + 1, updated_at = ?15
   WHERE id = ?2 AND EXISTS (SELECT 1 FROM spray_problem_saves WHERE id = ?1)`;
+/** One row in the grade history when a published problem's grade differs from its latest row (?1 save, ?2 problem, ?3 now). The time moves past the last row so two writes in one millisecond keep both. */
+const GRADE_HISTORY = `INSERT INTO spray_grade_history (problem_id, grade, at)
+  SELECT k.id, k.grade, max(?3, ifnull((SELECT max(at) FROM spray_grade_history WHERE problem_id = k.id), 0) + 1)
+  FROM spray_problems k WHERE k.id = ?2 AND k.status = 'published' AND EXISTS (SELECT 1 FROM spray_problem_saves WHERE id = ?1)
+    AND (NOT EXISTS (SELECT 1 FROM spray_grade_history WHERE problem_id = k.id)
+         OR (SELECT grade FROM spray_grade_history WHERE problem_id = k.id ORDER BY at DESC LIMIT 1) IS NOT k.grade)`;
 const EDIT_DROP = `DELETE FROM spray_problem_holds WHERE problem_id = ?2
   AND hold_id NOT IN (SELECT json_extract(value, '$.h') FROM json_each(?3)) AND EXISTS (SELECT 1 FROM spray_problem_saves WHERE id = ?1)`;
 const EDIT_UPSERT = `INSERT INTO spray_problem_holds (problem_id, hold_id, role)
@@ -442,6 +456,7 @@ const EDIT_UPSERT = `INSERT INTO spray_problem_holds (problem_id, hold_id, role)
   ON CONFLICT (problem_id, hold_id) DO UPDATE SET role = excluded.role WHERE role != excluded.role`;
 /** One read that says why an edit's gate wrote nothing. ?1 id, ?2 holds json or NULL. */
 const EDIT_WHY = `SELECT k.setter_id, k.version, k.deleted_at, w.status AS wall_status, w.current_photo_id, k.photo_id,
+  EXISTS (SELECT 1 FROM spray_logs s WHERE s.problem_id = k.id AND s.user_id IS NOT k.setter_id AND ${SPRAY_SEND_LIVE}) AS has_sends,
   CASE WHEN ?2 IS NULL THEN (SELECT count(*) FROM spray_problem_holds WHERE problem_id = k.id) ELSE json_array_length(?2) END AS wanted,
   CASE WHEN ?2 IS NULL
     THEN (SELECT count(*) FROM spray_problem_holds ph JOIN spray_holds h ON h.id = ph.hold_id WHERE ph.problem_id = k.id AND h.photo_id = k.photo_id AND h.removed_at IS NULL)
@@ -501,12 +516,14 @@ sprayProblemRoutes.patch('/problems/:id', async (c) => {
       status, now,
     ),
     ...(holds !== null ? [db.prepare(EDIT_DROP).bind(token, id, holds), db.prepare(EDIT_UPSERT).bind(token, id, holds)] : []),
+    ...(b.grade !== undefined || status === 'published' ? [db.prepare(GRADE_HISTORY).bind(token, id, now)] : []),
   ];
   const results = await db.batch(stmts);
   if (results[0]!.meta.changes === 0) {
-    const why = await db.prepare(EDIT_WHY).bind(id, holds).first<{ setter_id: string | null; version: number; deleted_at: number | null; wall_status: string; current_photo_id: string | null; photo_id: string; wanted: number; live: number }>();
+    const why = await db.prepare(EDIT_WHY).bind(id, holds).first<{ setter_id: string | null; version: number; deleted_at: number | null; wall_status: string; current_photo_id: string | null; photo_id: string; has_sends: number; wanted: number; live: number }>();
     if (!why || why.deleted_at !== null || why.setter_id !== player.id || why.wall_status === 'retired') return fail('not_found', 404);
     if (why.version !== b.baseVersion) return fail('problem_changed', 409, { version: why.version });
+    if (holds !== null && why.has_sends === 1) return fail('has_sends', 409);
     if (checkHolds && (why.wall_status !== 'published' || why.current_photo_id !== why.photo_id)) return fail('not_current', 409);
     if (checkHolds && why.live !== why.wanted) return invalid('hold_gone');
     return limited('hour');
@@ -546,7 +563,8 @@ sprayProblemRoutes.delete('/problems/:id', async (c) => {
         `INSERT INTO spray_problem_saves (id, problem_id, user_id, kind, created_at)
          SELECT ?1, ?2, ?3, 'delete', ?4
          WHERE EXISTS (SELECT 1 FROM spray_problems WHERE id = ?2 AND setter_id = ?3 AND deleted_at IS NULL)
-           AND (SELECT count(*) FROM spray_problem_saves WHERE user_id = ?3 AND created_at > ?5) < ?6`,
+           AND (SELECT count(*) FROM spray_problem_saves WHERE user_id = ?3 AND created_at > ?5) < ?6
+           AND NOT ${OTHERS_SENT('?2', '?3')}`,
       )
       .bind(token, id, player.id, now, now - HOUR_MS, SPRAY_PROBLEM_SAVES_PER_HOUR),
     db
@@ -554,8 +572,12 @@ sprayProblemRoutes.delete('/problems/:id', async (c) => {
       .bind(token, now, id),
   ]);
   if (gate!.meta.changes === 0) {
-    const still = await db.prepare('SELECT id FROM spray_problems WHERE id = ? AND setter_id = ? AND deleted_at IS NULL').bind(id, player.id).first();
-    return still ? limited('hour') : fail('not_found', 404);
+    const still = await db
+      .prepare(`SELECT id, ${OTHERS_SENT('?1', '?2')} AS has_sends FROM spray_problems WHERE id = ?1 AND setter_id = ?2 AND deleted_at IS NULL`)
+      .bind(id, player.id)
+      .first<{ has_sends: number }>();
+    if (!still) return fail('not_found', 404);
+    return still.has_sends === 1 ? fail('has_sends', 409) : limited('hour');
   }
   return c.body(null, 204);
 });
