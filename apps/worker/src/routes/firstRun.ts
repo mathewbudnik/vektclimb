@@ -33,17 +33,19 @@ firstRunRoutes.get('/checklist', async (c) => {
         (EXISTS (SELECT 1 FROM push_subscriptions WHERE user_id = ?1)
           OR EXISTS (SELECT 1 FROM native_push_tokens WHERE player_id = ?1)) AS notifications,
         EXISTS (SELECT 1 FROM follows f JOIN players q ON q.id = f.followee_id
-                WHERE f.follower_id = ?1 AND q.deleted_at IS NULL AND q.is_character = 0) AS follow,
+                WHERE f.follower_id = ?1 AND q.deleted_at IS NULL AND q.is_character = 0
+                  AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = ?1 AND b.blocked_id = q.id) OR (b.blocker_id = q.id AND b.blocked_id = ?1))) AS follow,
         EXISTS (SELECT 1 FROM ascents a WHERE a.user_id = ?1 AND ${NOT_VOID}) AS climb
        FROM players p WHERE p.id = ?1`,
     )
     .bind(u.id)
     .first<Read>();
   const done = { notifications: r?.notifications === 1, follow: r?.follow === 1, climb: r?.climb === 1, invite: r?.invited_at != null };
-  const show = r != null && r.checklist_hidden_at == null && r.created_at > now - CHECKLIST_DAYS * DAY_MS;
-  // The first read that finds every step done still shows it; after that it stays hidden.
+  let show = r != null && r.checklist_hidden_at == null && r.created_at > now - CHECKLIST_DAYS * DAY_MS;
+  // The one read that latches (its UPDATE changes a row) still shows the list with four ticks; a racing read that lost does not.
   if (show && done.notifications && done.follow && done.climb && done.invite) {
-    await db.prepare('UPDATE players SET checklist_hidden_at = ?1 WHERE id = ?2 AND checklist_hidden_at IS NULL').bind(now, u.id).run();
+    const latched = await db.prepare('UPDATE players SET checklist_hidden_at = ?1 WHERE id = ?2 AND checklist_hidden_at IS NULL').bind(now, u.id).run();
+    if (latched.meta.changes === 0) show = false;
   }
   noStore(c);
   return c.json({ show, done } satisfies Checklist);

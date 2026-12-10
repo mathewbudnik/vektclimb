@@ -193,6 +193,36 @@ describe('checklist: the steps', () => {
   });
 });
 
+describe('checklist: blocks and a racing latch', () => {
+  it('a block in either direction stops a follow from counting', async () => {
+    const me = await player('Mat');
+    const a = await player('Ann');
+    const b = await player('Bo');
+    await followReal(me, a);
+    await followReal(me, b);
+    expect((await list(me)).done.follow).toBe(true);
+    f.db.exec(`insert into blocks (blocker_id, blocked_id, created_at) values ('${me.id}', '${a.id}', ${NOW})`);
+    expect((await list(me)).done.follow).toBe(true); // Bo still counts
+    f.db.exec(`insert into blocks (blocker_id, blocked_id, created_at) values ('${b.id}', '${me.id}', ${NOW})`);
+    expect((await list(me)).done.follow).toBe(false);
+  });
+
+  it('when another read latches between the SELECT and the UPDATE, this one answers show false', async () => {
+    const me = await player('Mat');
+    const other = await player('Bo');
+    send(me.id);
+    await call('POST', '/api/me/checklist/invited', me.cookie);
+    await followReal(me, other);
+    subscribe(me.id);
+    const realPrepare = f.env.DB.prepare.bind(f.env.DB);
+    (f.env.DB as { prepare: unknown }).prepare = (sql: string) => {
+      if (sql.startsWith('UPDATE players SET checklist_hidden_at = ?1')) f.db.prepare('update players set checklist_hidden_at = ? where id = ?').run(NOW - 1, me.id);
+      return realPrepare(sql);
+    };
+    expect(await list(me)).toEqual({ show: false, done: { notifications: true, follow: true, climb: true, invite: true } });
+  });
+});
+
 describe('checklist: age and hide', () => {
   it('an account 31 days old gets show false, and 29 days still shows', async () => {
     const me = await player('Mat');

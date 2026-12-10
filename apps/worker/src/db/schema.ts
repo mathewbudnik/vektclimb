@@ -160,6 +160,7 @@ export const players = sqliteTable('players', {
   // First run and body size (0071, K22): the invite was shared, the setup list was hidden, optional size in whole cm (own eyes only).
   invitedAt: integer('invited_at'),
   checklistHiddenAt: integer('checklist_hidden_at'),
+  // The CHECKs on height_cm (100-250) and reach_cm (100-280) live in migration 0071; a table rebuild must keep them.
   heightCm: integer('height_cm'), // 100-250
   reachCm: integer('reach_cm'), // arm span, 100-280
 });
