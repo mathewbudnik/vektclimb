@@ -9,7 +9,7 @@ const visits = new Map<string, Visit>();
 export const rememberVisit = (wallId: string, state: BrowseState, setterName: string | null): void => void visits.set(wallId, { state, setterName });
 
 /** The list as left this session, else the remembered filters. */
-export const startVisit = (wallId: string, known: KnownOptions): Visit => visits.get(wallId) ?? { state: readBrowse(wallId, known), setterName: null };
+export const startVisit = (wallId: string, known: KnownOptions, userId?: string): Visit => visits.get(wallId) ?? { state: readBrowse(wallId, known, userId), setterName: null };
 
 /** The wall's list shows only this setter's problems (the sort stays). */
 export function showSetter(wallId: string, setter: { id: string; name: string }, known: KnownOptions): void {

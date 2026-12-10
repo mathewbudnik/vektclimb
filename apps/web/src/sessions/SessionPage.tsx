@@ -79,10 +79,20 @@ function OwnClimbRow({ c, detail, gameOn, onChanged, onGone }: { c: SessionDetai
 const RING = 'outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-fg';
 
 /** A spray wall send: the server's label, no hold dot and no ⋯ menu (its edit and undo live on the problem page), and a link there. */
-function SprayClimbRow({ c, problemId, go }: { c: SessionDetail['climbs'][number]; problemId: string; go: (href: string) => void }) {
+function SprayClimbRow({ c, problemId, available, go }: { c: SessionDetail['climbs'][number]; problemId: string; available: boolean; go: (href: string) => void }) {
   const href = problemHref(problemId, null);
+  const cells = (
+    <>
+      <span className="min-w-[34px] text-[15px] font-semibold tabular-nums">{c.grade}</span>
+      <span className="min-w-0 shrink truncate text-[15px]">{c.wall}</span>
+      <span className={`${quiet} min-w-0 flex-1 shrink-[2] truncate text-right`}>{climbTryNote(c)}</span>
+    </>
+  );
   return (
     <li data-session-climb={c.ascentId} data-scored="true" className="flex flex-col border-t border-hair px-4">
+      {!available ? (
+        <div className="flex min-h-11 items-center gap-2.5 py-3">{cells}</div>
+      ) : (
       <a
         href={href}
         aria-label={openProblem(c.grade, c.wall)}
@@ -93,10 +103,9 @@ function SprayClimbRow({ c, problemId, go }: { c: SessionDetail['climbs'][number
         }}
         className={`vekt-press flex min-h-11 items-center gap-2.5 py-3 ${RING}`}
       >
-        <span className="min-w-[34px] text-[15px] font-semibold tabular-nums">{c.grade}</span>
-        <span className="min-w-0 shrink truncate text-[15px]">{c.wall}</span>
-        <span className={`${quiet} min-w-0 flex-1 shrink-[2] truncate text-right`}>{climbTryNote(c)}</span>
+        {cells}
       </a>
+      )}
       {c.note ? (
         <p data-session-note className={`${quiet} pb-3 whitespace-pre-line break-words`}>
           {c.note}
@@ -193,7 +202,7 @@ function Body({ detail, now, focusComment, share, shareNote, go }: { detail: Ses
               {n} {n === 1 ? 'climb' : 'climbs'}
             </h2>
             <ul data-session-climbs className="flex flex-col">
-              {detail.climbs.map((c) => (c.spray ? <SprayClimbRow key={c.ascentId} c={c} problemId={c.spray.problemId} go={go} /> : detail.own ? <OwnClimbRow key={c.ascentId} c={c} detail={detail} gameOn={gameOn} onChanged={changed} onGone={() => void refreshAfterAscentChange(qc)} /> : <ClimbRow key={c.ascentId} c={c} />))}
+              {detail.climbs.map((c) => (c.spray ? <SprayClimbRow key={c.ascentId} c={c} problemId={c.spray.problemId} available={c.spray.problemAvailable} go={go} /> : detail.own ? <OwnClimbRow key={c.ascentId} c={c} detail={detail} gameOn={gameOn} onChanged={changed} onGone={() => void refreshAfterAscentChange(qc)} /> : <ClimbRow key={c.ascentId} c={c} />))}
             </ul>
           </section>
         </>

@@ -37,7 +37,7 @@ import { clearBackup, readBackup, writeBackup, type Backup } from './problemBack
 import { initPick, loadDropped, pick, pickCounts, pickProblem, pickedHolds } from './problemPick';
 import { holdsChanged, isDirty, makeOnce, runSave, sentItLog, type SaveKind } from './problemSave';
 import { signedOut, type ProblemError } from './problemsApi';
-import { iSentIt } from './socialCopy';
+import { iSentIt, sentUnsaved } from './socialCopy';
 import { droppedLine, holdGoneNote, holdsLocked, leavePrompt, noHolds, notPublished, notYours, notice, pickHelp, roleProblem, roleSummaryText, saveError, stylesMax } from './problemsCopy';
 import { selectionOrder } from './holdEdits';
 import { useFootRules } from './useBrowse';
@@ -310,6 +310,7 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
   const [step, setStep] = useState<Step>('holds');
   const [newId] = useState(() => crypto.randomUUID());
   const [sentIt, setSentIt] = useState(false);
+  const [unsavedId, setUnsavedId] = useState<string | null>(null);
   const me = useMe();
   const [k, setK] = useState(1);
   const [saving, setSaving] = useState(false);
@@ -390,7 +391,11 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
         clearBackup(scope);
         // `I sent it`: the send goes through the same queue as any log, so it is kept if there is no signal.
         const log = sentItLog({ kind, sentIt, saved, userId: me.data?.id ?? '', clientId: crypto.randomUUID(), now: Date.now() });
-        if (log && log.userId) await actions.sentIt(log);
+        if (log && log.userId && (await actions.sentIt(log)) === 'unsaved') {
+          // Published, but the send could not be kept anywhere: say so instead of leaving silently.
+          setUnsavedId(saved.id);
+          return;
+        }
         go(`/spray/problem/${encodeURIComponent(saved.id)}`);
       } catch (e) {
         const o = e as { status?: unknown; code?: unknown; reason?: unknown };
@@ -493,6 +498,12 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
           sentIt={sentIt}
           onSentIt={setSentIt}
           error={
+            unsavedId !== null ? (
+              <div className="flex flex-col items-start gap-1 px-4 pt-3">
+                <p role="status" className="text-[15px] leading-[1.4]">{sentUnsaved}</p>
+                <button type="button" onClick={() => go(`/spray/problem/${encodeURIComponent(unsavedId)}`)} className={BTN}>Open the problem</button>
+              </div>
+            ) :
             error !== null &&
             (asking ? (
               <Ask name="load-saved" text="Load the saved version? Your changes on this phone will be lost." yes="Load the saved version" no="Cancel" onYes={() => void loadSaved()} onNo={() => setAsking(false)} />

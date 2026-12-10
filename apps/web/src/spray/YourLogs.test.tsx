@@ -48,6 +48,7 @@ describe('LogEditForm', () => {
     expect(h).toContain('aria-label="When"');
     expect(h).toContain('aria-label="Tries"');
     expect(h).toContain('value="3"');
+    expect(h).toContain('pattern="[0-9]*"');
     expect(h).toContain('left hand');
     for (const w of ['Sent', 'Flashed', 'Attempt', 'Save', 'Cancel']) expect(text(h)).toContain(w);
     expect(h).toContain('maxLength="500"');

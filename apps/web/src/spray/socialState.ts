@@ -1,17 +1,29 @@
 // The pure parts of the problem page's social side: the log request, who may flash, the tick, optimistic like and vote state,
 // the vote chips' arrow keys and how pages of comments merge. No React, no game wording.
 import { MAX_BOULDER_GRADE, type SprayComment, type SprayCommentsPage, type SprayLikeAnswer, type SprayLogCreate, type SprayLogResult, type SpraySocial, type SprayVoteAnswer } from '@vekt/shared';
-import type { LogWhen } from '../log/checkIn';
+import { GYM_TZ } from '../feed/cards/parts';
+import { gymToday, type LogWhen } from '../log/checkIn';
 import type { PendingLog } from './logQueue';
 import { sentLine } from './socialCopy';
 
 export const VOTE_GRADES: readonly number[] = Array.from({ length: MAX_BOULDER_GRADE + 1 }, (_, i) => i);
 
-/** The request for one tap. Today sends no day; an earlier day is sent as picked. `today` is the gym's today. */
-export function logBody(i: { clientId: string; result: SprayLogResult; when: LogWhen; today: string }): SprayLogCreate {
-  const day = i.when === 'today' || i.when === i.today ? undefined : i.when;
-  return { clientId: i.clientId, result: i.result, ...(day ? { day } : {}) };
+/**
+ * The request for one tap. It always carries the gym's day of the tap (`now`), so a log that waits on the phone past midnight still
+ * lands on the day it was tapped. An earlier day is sent as picked.
+ */
+export function logBody(i: { clientId: string; result: SprayLogResult; when: LogWhen; now: number }): SprayLogCreate {
+  return { clientId: i.clientId, result: i.result, day: i.when === 'today' ? gymToday(GYM_TZ, i.now) : i.when };
 }
+
+/** Which vote control a climber gets on the page: Vote, or Change vote with a way to take it back. null when they can't vote. */
+export function voteControls(you: Pick<SpraySocial['you'], 'canVote' | 'vote'>): { label: 'Vote' | 'Change vote'; canRemove: boolean } | null {
+  if (!you.canVote) return null;
+  return you.vote === null ? { label: 'Vote', canRemove: false } : { label: 'Change vote', canRemove: true };
+}
+
+/** The try-count box keeps whole numbers only. */
+export const wholeNumber = (text: string): string => text.replace(/\D/g, '');
 
 /** Flash is offered only with no log of yours on the problem, sent or waiting on this phone. */
 export const canFlash = (social: SpraySocial | undefined, pending: PendingLog[]): boolean => (social?.you.logs.length ?? 0) === 0 && pending.length === 0;

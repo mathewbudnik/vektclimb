@@ -28,14 +28,17 @@ export function ProblemBrowser({
   photo,
   url,
   go,
+  userId,
 }: {
   wall: { id: string };
   gym: { slug: string; name: string };
   photo: { id: string; width: number; height: number };
   url: string | null;
   go: (href: string) => void;
+  /** Whose remembered filters these are. */
+  userId?: string;
 }) {
-  const [visit] = useState(() => startVisit(wall.id, KNOWN));
+  const [visit] = useState(() => startVisit(wall.id, KNOWN, userId));
   const [state, setState] = useState<BrowseState>(visit.state);
   const key = browseKey(photo.id, state);
   const [setterName, setSetterName] = useState(visit.setterName);
@@ -65,8 +68,8 @@ export function ProblemBrowser({
   // What the list looks like is kept for the visit (going back from a problem) and the filters for next time.
   useEffect(() => {
     rememberVisit(wall.id, state, setterName);
-    writeBrowse(wall.id, state);
-  }, [wall.id, state, setterName]);
+    writeBrowse(wall.id, state, userId);
+  }, [wall.id, state, setterName, userId]);
 
   // The search is applied 300 ms after the last keystroke.
   useEffect(() => {

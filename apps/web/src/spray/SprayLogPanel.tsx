@@ -9,8 +9,8 @@ import { LogWhenPicker } from '../log/LogWhenPicker';
 import { earliestDay, gymToday, type LogWhen } from '../log/checkIn';
 import { FOCUS_RING } from './chipStyle';
 import type { PendingLog } from './logQueue';
-import { hiddenNoLog, like, liked, logButtons, logError, logGroup, queued, sendsLine, sentLine, sentOn, skip, voteAsk, voteSaved } from './socialCopy';
-import { VOTE_GRADES, canFlash, logBody, radioStep, tickOf } from './socialState';
+import { changeVote, hiddenNoLog, like, liked, logButtons, logError, logGroup, queued, sendsLine, sentLine, sentOn, skip, voteAsk, voteButton, voteSaved, removeVote } from './socialCopy';
+import { VOTE_GRADES, canFlash, logBody, radioStep, tickOf, voteControls } from './socialState';
 import { useLike, useLogActions, useVote } from './useSocial';
 
 const ACTION = `vekt-press inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full border border-hair-strong px-4 text-[15px] font-semibold disabled:opacity-40 ${FOCUS_RING}`;
@@ -111,7 +111,7 @@ export function SprayLogPanel({ problem, social, pending, onQueued }: Props) {
     setError('');
     const day = when;
     try {
-      const out = await actions.log(logBody({ clientId: crypto.randomUUID(), result, when: day, today }));
+      const out = await actions.log(logBody({ clientId: crypto.randomUUID(), result, when: day, now: Date.now() }));
       if (!alive.current) return;
       setWhen('today');
       if (out.status === 'queued') onQueued?.();
@@ -141,6 +141,16 @@ export function SprayLogPanel({ problem, social, pending, onQueued }: Props) {
     }
   }
 
+  async function removeMyVote() {
+    setError('');
+    try {
+      await votes.vote(null);
+      setVoteMsg('');
+    } catch (e) {
+      setError(logError(e));
+    }
+  }
+
   async function toggleLike() {
     setError('');
     try {
@@ -151,6 +161,7 @@ export function SprayLogPanel({ problem, social, pending, onQueued }: Props) {
   }
 
   const isLiked = you?.liked ?? false;
+  const vc = you ? voteControls(you) : null;
   return (
     <section data-spray-log aria-label="Log" className="flex flex-col gap-2 px-4 pt-4">
       {social && <p data-counts className="text-[15px] text-fg-muted tabular-nums">{sendsLine(social.sends, social.likes)}</p>}
@@ -182,6 +193,12 @@ export function SprayLogPanel({ problem, social, pending, onQueued }: Props) {
           {isLiked ? liked : like}
         </button>
       </div>
+      {vc && !asking && (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" data-vote-open onClick={() => setAsking(true)} className={ACTION}>{vc.label === 'Vote' ? voteButton : changeVote}</button>
+          {vc.canRemove && <button type="button" data-vote-remove onClick={() => void removeMyVote()} className={ACTION}>{removeVote}</button>}
+        </div>
+      )}
       {asking && <VoteStep value={you?.vote ?? null} onVote={(g) => void vote(g)} onSkip={() => setAsking(false)} />}
       {voteMsg && <p role="status" className="text-[15px]">{voteMsg}</p>}
       {error && <p role="alert" className="text-[15px] leading-[1.4]">{error}</p>}

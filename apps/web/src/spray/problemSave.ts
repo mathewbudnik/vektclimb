@@ -1,6 +1,8 @@
 // What pressing Save does, apart from the screen: which fields go in the request, never two requests at once, and what counts as
 // unsaved work. Pure or with the calls handed in, so each rule is tested without a screen.
 import type { SprayProblem, SprayProblemCreate, SprayProblemPatch, SprayRole } from '@vekt/shared';
+import { GYM_TZ } from '../feed/cards/parts';
+import { gymToday } from '../log/checkIn';
 import type { PendingLog } from './logQueue';
 import { formCreate, formDirty, formPatch, initForm, type Form } from './problemForm';
 
@@ -75,10 +77,33 @@ export function isDirty(i: { problem: SprayProblem | null; form: Form; picked: P
 }
 
 /**
- * The send `I sent it` puts on the phone's log queue: one send for today, no tries, on the problem just saved. Only a publish with the
+ * The send `I sent it` puts on the phone's log queue: one send for the gym's day of the tap, no tries, on the problem just saved. Only a publish with the
  * switch on makes one; a draft or a change to a published problem never does.
  */
 export function sentItLog(i: { kind: SaveKind; sentIt: boolean; saved: SprayProblem; userId: string; clientId: string; now: number }): PendingLog | null {
   if (i.kind !== 'publish' || !i.sentIt || i.saved.status !== 'published') return null;
-  return { userId: i.userId, problemId: i.saved.id, body: { clientId: i.clientId, result: 'send' }, at: i.now };
+  return { userId: i.userId, problemId: i.saved.id, body: { clientId: i.clientId, result: 'send', day: gymToday(GYM_TZ, i.now) }, at: i.now };
+}
+
+/**
+ * Gets the `I sent it` send to the server: through the phone's queue when storage works, else straight to the network.
+ * 'unsaved' when neither held it, so the screen can say so.
+ */
+export async function deliverSentIt(
+  log: PendingLog,
+  queue: { put: (p: PendingLog) => Promise<void>; flush: (userId: string) => Promise<void> },
+  post: (problemId: string, body: PendingLog['body']) => Promise<unknown>,
+): Promise<'sent' | 'unsaved'> {
+  try {
+    await queue.put(log);
+    await queue.flush(log.userId);
+    return 'sent';
+  } catch {
+    try {
+      await post(log.problemId, log.body);
+      return 'sent';
+    } catch {
+      return 'unsaved';
+    }
+  }
 }

@@ -38,4 +38,20 @@ describe('SprayActivity', () => {
     expect(h).toContain('role="alert"');
     expect(h).toContain('Try again');
   });
+  it('an empty page with more behind it is not "No sends yet": it keeps paging, then offers Show more', () => {
+    const empty = (n: number): Q => ({ ...ok([], true), data: { pages: Array.from({ length: n }, () => ({ items: [], nextCursor: 'n' })) } });
+    q = empty(1);
+    const h = renderToStaticMarkup(<SprayActivity problemId="p1" />);
+    expect(h).not.toContain('No sends yet');
+    expect(h).toContain('aria-busy');
+    q = empty(5);
+    const t = text(<SprayActivity problemId="p1" />);
+    expect(t).not.toContain('No sends yet');
+    expect(t).toContain('Show more');
+  });
+  it('rows use the inset solid focus ring', () => {
+    q = ok([row(1)]);
+    const h = renderToStaticMarkup(<SprayActivity problemId="p1" />);
+    expect(h).toContain('outline-hidden focus-visible:outline-solid focus-visible:outline-2');
+  });
 });

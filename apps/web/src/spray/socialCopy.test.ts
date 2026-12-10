@@ -96,12 +96,28 @@ describe('errors', () => {
     expect(c.logError(err(403, 'no_send'))).toBe('Log a send first, then vote.');
     expect(c.logError(new TypeError('offline'))).toBe("Couldn't save. Check your connection and try again.");
     expect(c.logError(err(500, 'failed'))).toBe("Couldn't save. Check your connection and try again.");
+    expect(c.logError(err(403, 'suspended'))).toBe("Your account can't log or vote right now.");
+    expect(c.logError(err(403, 'profile_incomplete'))).toBe('Finish your profile to log.');
+    expect(c.logError(err(409, 'problem_held'))).toBe('This problem is on hold. Nobody can log or comment on it right now.');
+    expect(c.logError(err(409, 'not_published'))).toBe("This problem isn't published yet.");
+    expect(c.logError(err(404, 'not_found'))).toBe("This problem isn't available.");
+    expect(c.logError(err(400, 'invalid', { reason: 'shape' }))).toBe("That can't be saved. Check what you entered and try again.");
   });
   it('commentError reuses the climb lines and adds links', () => {
     expect(c.commentError(err(400, 'invalid', { reason: 'link' }))).toBe("Links aren't allowed.");
     expect(c.commentError(err(400, 'comment_not_allowed'))).toBe("That comment can't be posted. Change the wording and try again.");
     expect(c.commentError(err(409, 'problem_hidden'))).toBe(c.hiddenNoLog);
+    expect(c.commentError(err(409, 'problem_held'))).toBe('This problem is on hold. Nobody can log or comment on it right now.');
+    expect(c.commentError(err(409, 'not_published'))).toBe("This problem isn't published yet.");
+    expect(c.commentError(err(404, 'not_found'))).toBe("This problem isn't available.");
     expect(c.commentError(new TypeError('x'))).toBe("Couldn't post. Check your connection and try again.");
+  });
+});
+
+describe('vote words', () => {
+  it('has Vote, Change vote and Remove my vote', () => {
+    expect([c.voteButton, c.changeVote, c.removeVote]).toEqual(['Vote', 'Change vote', 'Remove my vote']);
+    expect(c.sentUnsaved).toBe("Published. Your send couldn't be saved on this phone. Open the problem and tap Sent it.");
   });
 });
 

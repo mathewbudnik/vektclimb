@@ -1,7 +1,7 @@
 // Your logs on this problem: each with Edit and Undo, and the ones still waiting on this phone. Edit and Undo of a log the server holds
 // need a connection; a log still waiting on the phone is taken back with no call.
 import { NOTE_MAX, SPRAY_LOG_RESULTS, SPRAY_TRIES_MAX, SPRAY_YOUR_LOGS_SHOWN, type SprayLog, type SprayLogPatch, type SprayLogResult } from '@vekt/shared';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { GYM_TZ } from '../feed/cards/parts';
 import { LogWhenPicker } from '../log/LogWhenPicker';
 import { earliestDay, gymToday, type LogWhen } from '../log/checkIn';
@@ -10,6 +10,7 @@ import { FIELD } from '../lists/styles';
 import { pill } from '../design/pill';
 import type { PendingLog } from './logQueue';
 import { FOCUS_RING } from './chipStyle';
+import { wholeNumber } from './socialState';
 import { cancel, edit, keep, logError, logRow, save, undo, undoAsk, waiting, yourLogs } from './socialCopy';
 import { useLogActions } from './useSocial';
 
@@ -39,7 +40,7 @@ export function LogEditForm({ log, minDay, today, busy, error, onSave, onCancel 
   const submit = () => {
     const patch: SprayLogPatch = {};
     if (result !== log.result) patch.result = result;
-    if (n !== log.tries) patch.tries = n;
+    if (n !== log.tries && (n === null || (n >= 1 && n <= SPRAY_TRIES_MAX))) patch.tries = n;
     if (day !== log.day) patch.day = day;
     if (note.trim() !== (log.note ?? '')) patch.note = note.trim();
     if (Object.keys(patch).length === 0) return onCancel();
@@ -56,14 +57,14 @@ export function LogEditForm({ log, minDay, today, busy, error, onSave, onCancel 
     >
       <div role="radiogroup" aria-label="Result" className="flex flex-wrap gap-2">
         {SPRAY_LOG_RESULTS.map((r) => (
-          <button key={r} type="button" role="radio" aria-checked={result === r} onClick={() => setResult(r)} className={`vekt-press inline-flex min-h-11 items-center rounded-full border border-hair-strong px-4 text-[15px] font-semibold ${FOCUS_RING} aria-checked:border-fg aria-checked:bg-fg aria-checked:text-bg aria-checked:focus-visible:outline-bg`}>
+          <button key={r} type="button" role="radio" aria-checked={result === r} autoFocus={log.result === r} onClick={() => setResult(r)} className={`vekt-press inline-flex min-h-11 items-center rounded-full border border-hair-strong px-4 text-[15px] font-semibold ${FOCUS_RING} aria-checked:border-fg aria-checked:bg-fg aria-checked:text-bg aria-checked:focus-visible:outline-bg`}>
             {WORD[r]}
           </button>
         ))}
       </div>
       <label className="flex flex-col gap-1 text-[15px]">
         <span className="font-medium">Tries</span>
-        <input aria-label="Tries" type="number" inputMode="numeric" min={1} max={SPRAY_TRIES_MAX} value={tries} onChange={(e) => setTries(e.target.value)} className={`${FIELD} min-h-11 w-24 ${FOCUS_RING}`} />
+        <input aria-label="Tries" type="text" inputMode="numeric" pattern="[0-9]*" maxLength={String(SPRAY_TRIES_MAX).length} value={tries} onChange={(e) => setTries(wholeNumber(e.target.value))} className={`${FIELD} min-h-11 w-24 ${FOCUS_RING}`} />
       </label>
       <LogWhenPicker value={when} onChange={setWhen} min={minDay} max={today} />
       <label className="flex flex-col gap-1 text-[15px]">
@@ -85,6 +86,14 @@ export function YourLogs({ logs, pending, problemId, publishedAt, onQueueChange 
   const [asking, setAsking] = useState<SprayLog | { clientId: string; result: SprayLogResult } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // Closing the edit form puts focus back on the Edit button it came from.
+  const opener = useRef<string | null>(null);
+  useEffect(() => {
+    if (editing === null && opener.current) {
+      document.querySelector<HTMLElement>(`[data-edit-for="${opener.current}"]`)?.focus();
+      opener.current = null;
+    }
+  }, [editing]);
   if (logs.length === 0 && pending.length === 0) return null;
   const today = gymToday(GYM_TZ);
   const minDay = earliestDay(publishedAt, GYM_TZ);
@@ -132,7 +141,7 @@ export function YourLogs({ logs, pending, problemId, publishedAt, onQueueChange 
               <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2 text-[15px]">
                 <span className="py-2">{logRow(l)}</span>
                 <span className="flex">
-                  <button type="button" onClick={() => setEditing(l.id)} className={`${BTN} border-0`}>{edit}</button>
+                  <button type="button" data-edit-for={l.id} onClick={() => { opener.current = l.id; setEditing(l.id); }} className={`${BTN} border-0`}>{edit}</button>
                   <button type="button" onClick={() => setAsking(l)} className={`${BTN} border-0`}>{undo}</button>
                 </span>
               </div>

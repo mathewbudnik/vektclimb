@@ -1,6 +1,6 @@
 import type { SprayComment, SprayCommentsPage, SpraySocial } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
-import { VOTE_GRADES, canFlash, editedIn, logBody, optimisticLike, postedInto, radioStep, removedFrom, rowsOf, tickOf, withLike, withVote } from './socialState';
+import { VOTE_GRADES, canFlash, editedIn, logBody, voteControls, wholeNumber, optimisticLike, postedInto, radioStep, removedFrom, rowsOf, tickOf, withLike, withVote } from './socialState';
 
 const social = (over: Partial<SpraySocial['you']> = {}, rest: Partial<SpraySocial> = {}): SpraySocial => ({
   you: { logs: [], sent: false, flashed: false, liked: false, vote: null, canVote: false, ...over },
@@ -15,10 +15,33 @@ const CID = '00000000-0000-4000-8000-000000000001';
 const log = { id: 'l1', clientId: CID, result: 'send' as const, tries: null, day: '2026-12-09', at: 1, note: null };
 
 describe('logBody', () => {
-  it('sends today with no day, and an earlier day as picked', () => {
-    expect(logBody({ clientId: CID, result: 'send', when: 'today', today: '2026-12-10' })).toEqual({ clientId: CID, result: 'send' });
-    expect(logBody({ clientId: CID, result: 'send', when: '2026-12-10', today: '2026-12-10' })).toEqual({ clientId: CID, result: 'send' });
-    expect(logBody({ clientId: CID, result: 'attempt', when: '2026-12-08', today: '2026-12-10' })).toEqual({ clientId: CID, result: 'attempt', day: '2026-12-08' });
+  // 2026-12-10 05:30 UTC is 23:30 on the 9th in Houston; an hour later it is the 10th.
+  const MON_NIGHT = Date.UTC(2026, 11, 10, 5, 30);
+  const AFTER_MIDNIGHT = Date.UTC(2026, 11, 10, 6, 30);
+  it('always carries the gym day of the tap, so a queued log lands on that day', () => {
+    expect(logBody({ clientId: CID, result: 'send', when: 'today', now: MON_NIGHT })).toEqual({ clientId: CID, result: 'send', day: '2026-12-09' });
+    expect(logBody({ clientId: CID, result: 'send', when: 'today', now: AFTER_MIDNIGHT })).toEqual({ clientId: CID, result: 'send', day: '2026-12-10' });
+  });
+  it('an earlier day is sent as picked', () => {
+    expect(logBody({ clientId: CID, result: 'attempt', when: '2026-12-08', now: AFTER_MIDNIGHT })).toEqual({ clientId: CID, result: 'attempt', day: '2026-12-08' });
+  });
+});
+
+describe('voteControls', () => {
+  const you = (over = {}) => social({ canVote: true, ...over }).you;
+  it('offers Vote, or Change vote and Remove my vote once voted, only to a climber who can vote', () => {
+    expect(voteControls(you())).toEqual({ label: 'Vote', canRemove: false });
+    expect(voteControls(you({ vote: 5 }))).toEqual({ label: 'Change vote', canRemove: true });
+    expect(voteControls(you({ canVote: false }))).toBeNull();
+  });
+});
+
+describe('wholeNumber', () => {
+  it('keeps digits only', () => {
+    expect(wholeNumber('3')).toBe('3');
+    expect(wholeNumber('2.5')).toBe('25');
+    expect(wholeNumber('-1e3')).toBe('13');
+    expect(wholeNumber('')).toBe('');
   });
 });
 

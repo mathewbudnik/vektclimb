@@ -1,6 +1,6 @@
 import { SETTER_TAGS } from '@vekt/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_BROWSE, activeCount, clearedBrowse, readBrowse, setGrade, writeBrowse, type BrowseState } from './browseFilter';
+import { DEFAULT_BROWSE, activeCount, clearStoredBrowse, clearedBrowse, readBrowse, setGrade, writeBrowse, type BrowseState } from './browseFilter';
 
 let store: Map<string, string>;
 let blocked = false;
@@ -18,6 +18,10 @@ beforeEach(() => {
     setItem: (k: string, v: string) => {
       if (blocked) throw new Error('blocked');
       store.set(k, v);
+    },
+    key: (i: number) => [...store.keys()][i] ?? null,
+    get length() {
+      return store.size;
     },
     removeItem: (k: string) => {
       if (blocked) throw new Error('blocked');
@@ -143,5 +147,21 @@ describe('S5 sent and liked', () => {
     expect(activeCount({ ...DEFAULT_BROWSE, sent: 'sent' })).toBe(1);
     expect(activeCount({ ...DEFAULT_BROWSE, sent: 'unsent', liked: true })).toBe(2);
     expect(clearedBrowse({ ...some, sent: 'sent', liked: true })).toEqual({ ...DEFAULT_BROWSE, view: 'mine', sort: 'hard' });
+  });
+});
+
+describe('per user memory', () => {
+  it('one player never reads another player filters on the same phone', () => {
+    writeBrowse('w1', { ...some, sort: 'easy' }, 'u1');
+    expect(readBrowse('w1', known, 'u1').sort).toBe('easy');
+    expect(readBrowse('w1', known, 'u2')).toEqual(DEFAULT_BROWSE);
+    expect(readBrowse('w1', known)).toEqual(DEFAULT_BROWSE);
+  });
+  it('clearStoredBrowse drops every wall and player', () => {
+    writeBrowse('w1', some, 'u1');
+    writeBrowse('w2', some, 'u2');
+    store.set('other', 'keep');
+    clearStoredBrowse();
+    expect([...store.keys()]).toEqual(['other']);
   });
 });

@@ -79,6 +79,25 @@ describe('SprayLogPanel', () => {
   });
 });
 
+describe('vote control', () => {
+  const sent = (you = {}) => html(<SprayLogPanel problem={problem()} social={socialOf({ sent: true, logs: [logOf()], ...you })} pending={[]} />);
+  it('offers Vote to a climber who can vote and has not', () => {
+    const t = text(sent({ canVote: true }));
+    expect(t).toContain('Vote');
+    expect(t).not.toContain('Change vote');
+    expect(t).not.toContain('Remove my vote');
+  });
+  it('offers Change vote and Remove my vote once voted', () => {
+    const t = text(sent({ canVote: true, vote: 5 }));
+    expect(t).toContain('Change vote');
+    expect(t).toContain('Remove my vote');
+  });
+  it('offers nothing when the climber cannot vote', () => {
+    const t = text(sent({ canVote: false }));
+    expect(t).not.toMatch(/\bVote\b/);
+  });
+});
+
 describe('TickLine', () => {
   it('has the check and the word, fading in only where motion is welcome', () => {
     const h = html(<TickLine result="send" />);

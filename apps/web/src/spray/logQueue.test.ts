@@ -9,7 +9,7 @@ const B = 'u-b';
 const answer = (status: number, body: unknown = {}) => new Response(JSON.stringify(body), { status });
 const id = (k: number) => `00000000-0000-4000-8000-${String(k).padStart(12, '0')}`;
 const row = (k: number, over: Partial<PendingLog> = {}): PendingLog => ({ userId: A, problemId: 'p1', body: { clientId: id(k), result: 'send' }, at: 1_000, ...over });
-const fresh = (post: (p: string, b: SprayLogCreate) => Promise<Response>, now = () => 1_000) => createSprayLogQueue(`vekt-spray-logs-test-${++n}`, { post, now });
+const fresh = (post: (p: string, b: SprayLogCreate) => Promise<Response>, now = () => 1_000, getUser?: () => Promise<string | null>) => createSprayLogQueue(`vekt-spray-logs-test-${++n}`, { post, now, getUser });
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -92,5 +92,35 @@ describe('spray log queue', () => {
     release();
     await Promise.all([a, b, c]);
     expect(post).toHaveBeenCalledTimes(1);
+  });
+  it('checks who is signed in before each post and stops when it is not the row owner', async () => {
+    const post = vi.fn(async () => answer(201));
+    let who: string | null = A;
+    const q = fresh(post, () => 1_000, async () => who);
+    await q.put(row(1, { at: 1 }));
+    await q.put(row(2, { at: 2 }));
+    await q.put(row(3, { at: 3 }));
+    post.mockImplementation(async () => {
+      who = B; // signed out and in as someone else during the first post
+      return answer(201);
+    });
+    await q.flush(A);
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(await q.pending(A, 'p1')).toHaveLength(2);
+  });
+  it('posts nothing when nobody is signed in', async () => {
+    const post = vi.fn(async () => answer(201));
+    const q = fresh(post, () => 1_000, async () => null);
+    await q.put(row(1));
+    await q.flush(A);
+    expect(post).not.toHaveBeenCalled();
+    expect(await q.pending(A, 'p1')).toHaveLength(1);
+  });
+  it('a coalesced second run for another player posts only that player rows, each checked', async () => {
+    const post = vi.fn(async () => answer(201));
+    const q = fresh(post, () => 1_000, async () => A);
+    await q.put(row(1, { userId: B }));
+    await q.flush(B); // signed in as A: B's row is never posted
+    expect(post).not.toHaveBeenCalled();
   });
 });

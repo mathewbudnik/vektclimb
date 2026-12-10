@@ -13,6 +13,10 @@ export const sendsLine = (sends: number, likes: number): string => [sends === 0 
 export const logGroup = 'Log this problem';
 export const logButtons = { sentIt: 'Sent it', flash: 'Flash', attempt: 'Attempt' } as const;
 export const iSentIt = 'I sent it';
+export const voteButton = 'Vote';
+export const changeVote = 'Change vote';
+export const removeVote = 'Remove my vote';
+export const sentUnsaved = "Published. Your send couldn't be saved on this phone. Open the problem and tap Sent it.";
 export const like = 'Like';
 export const liked = 'Liked';
 
@@ -75,6 +79,10 @@ export const deleteAsk = 'Delete this comment?';
 export const hiddenNoLog = 'The gym hid this problem. Nobody can log or comment on it.';
 
 const field = (e: unknown, k: 'code' | 'reason' | 'limit'): string => (typeof e === 'object' && e !== null && typeof (e as Record<string, unknown>)[k] === 'string' ? ((e as Record<string, string>)[k] as string) : '');
+const HELD = 'This problem is on hold. Nobody can log or comment on it right now.';
+const NOT_PUBLISHED = "This problem isn't published yet.";
+const UNAVAILABLE = "This problem isn't available.";
+const status = (e: unknown): number => (typeof e === 'object' && e !== null && typeof (e as { status?: unknown }).status === 'number' ? (e as { status: number }).status : 0);
 const CONNECTION = "Couldn't save. Check your connection and try again.";
 
 /** A failed log, vote or like: the plain reason. */
@@ -90,8 +98,18 @@ export function logError(e: unknown): string {
       return 'You set this problem, so its grade is yours.';
     case 'no_send':
       return 'Log a send first, then vote.';
+    case 'suspended':
+      return "Your account can't log or vote right now.";
+    case 'profile_incomplete':
+      return 'Finish your profile to log.';
+    case 'problem_held':
+      return HELD;
+    case 'not_published':
+      return NOT_PUBLISHED;
+    case 'invalid':
+      return "That can't be saved. Check what you entered and try again.";
     default:
-      return CONNECTION;
+      return status(e) === 404 ? UNAVAILABLE : CONNECTION;
   }
 }
 
@@ -99,6 +117,9 @@ export function logError(e: unknown): string {
 export function commentError(e: unknown): string {
   if (field(e, 'code') === 'invalid' && field(e, 'reason') === 'link') return "Links aren't allowed.";
   if (field(e, 'code') === 'problem_hidden') return hiddenNoLog;
+  if (field(e, 'code') === 'problem_held') return HELD;
+  if (field(e, 'code') === 'not_published') return NOT_PUBLISHED;
+  if (status(e) === 404 && field(e, 'code') !== 'no_comment') return UNAVAILABLE;
   return commentErrorFor(e);
 }
 

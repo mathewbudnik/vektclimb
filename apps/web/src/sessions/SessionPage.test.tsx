@@ -308,7 +308,7 @@ describe('the send menu', () => {
 
 describe('a spray send on the session page (S5)', () => {
   const spray = (over: Partial<SessionDetail['climbs'][number]> = {}): SessionDetail['climbs'][number] => ({
-    ascentId: 'spray:l1', climbId: 'prob 1', clipId: null, at: START, grade: 'V5', hold: '', holdHex: null, wall: 'Spray wall · Steep', flash: false, scored: true, reason: null, spray: { problemId: 'prob 1' }, ...over,
+    ascentId: 'spray:l1', climbId: 'prob 1', clipId: null, at: START, grade: 'V5', hold: '', holdHex: null, wall: 'Spray wall · Steep', flash: false, scored: true, reason: null, spray: { problemId: 'prob 1', problemAvailable: true }, ...over,
   });
   const own = (climbs: SessionDetail['climbs']) => render(detail({ own: true, person: person({ userId: 'u-me', name: 'Boodnik', followable: false, following: false }), climbs, sends: climbs.length }));
   it('shows the server label, a link to the problem, no hold dot and no menu', () => {
@@ -320,6 +320,12 @@ describe('a spray send on the session page (S5)', () => {
       expect(html).not.toContain('data-ascent-menu');
       expect(html).not.toMatch(/size-2 shrink-0 rounded-full/);
     }
+  });
+  it('a problem that is gone, hidden or held shows the row with no link', () => {
+    const html = render(detail({ climbs: [spray({ spray: { problemId: 'prob 1', problemAvailable: false } })] }));
+    expect(text(html)).toContain('Spray wall · Steep');
+    expect(html).not.toContain('open the problem');
+    expect(html).not.toContain('/spray/problem/');
   });
   it('the link is a 44 px target with the focus ring', () => {
     const a = render(detail({ climbs: [spray()] })).match(/<a [^>]*open the problem[^>]*>/)?.[0] ?? '';

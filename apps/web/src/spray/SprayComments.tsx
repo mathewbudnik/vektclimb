@@ -1,7 +1,7 @@
 // The Comments tab: a compose box, then the rows newest first with Show more. Your own comment can be edited (shown `Edited`) and
 // deleted; someone else's can be reported. Online only. No game, no ink.
 import { COMMENT_MAX, type SprayComment } from '@vekt/shared';
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { counterText } from '../climb/comments';
 import { age, quiet } from '../feed/cards/parts';
 import { pill } from '../design/pill';
@@ -74,7 +74,7 @@ function EditForm({ c, actions, onDone }: { c: SprayComment; actions: Actions; o
   }
   return (
     <form data-spray-comment-edit onSubmit={(e) => void submit(e)} className="flex flex-col gap-1.5 pb-2">
-      <textarea aria-label="Edit your comment" rows={2} value={text} maxLength={COMMENT_MAX} onChange={(e) => setText(e.target.value)} className={`${FIELD} h-auto resize-none py-2.5 leading-[1.4] ${FOCUS_RING}`} />
+      <textarea aria-label="Edit your comment" autoFocus rows={2} value={text} maxLength={COMMENT_MAX} onChange={(e) => setText(e.target.value)} className={`${FIELD} h-auto resize-none py-2.5 leading-[1.4] ${FOCUS_RING}`} />
       {error && <p role="alert" className="text-[13px]">{error}</p>}
       <div className="flex gap-2">
         <button type="submit" disabled={!body || busy} className={`${BTN} bg-fg text-bg`}>{save}</button>
@@ -95,6 +95,21 @@ export function SprayComments({ problemId, canPost }: { problemId: string; canPo
   const [busy, setBusy] = useState(false);
   const rows = rowsOf(q.data as CommentPages | undefined);
   const now = Date.now();
+  // Closing the edit form puts focus back on its Edit button; Show more puts it on the first new row.
+  const opener = useRef<string | null>(null);
+  useEffect(() => {
+    if (editing === null && opener.current) {
+      document.querySelector<HTMLElement>(`[data-edit-comment="${opener.current}"]`)?.focus();
+      opener.current = null;
+    }
+  }, [editing]);
+  const before = useRef<number | null>(null);
+  const firstNew = useRef<HTMLLIElement | null>(null);
+  useEffect(() => {
+    if (before.current !== null && rows.length > before.current) firstNew.current?.focus();
+    before.current = null;
+  }, [rows.length]);
+  const mark = before.current ?? rows.length;
 
   async function remove(c: SprayComment) {
     if (busy) return;
@@ -124,8 +139,8 @@ export function SprayComments({ problemId, canPost }: { problemId: string; canPo
         <p className={`${quiet} border-t border-hair px-4 py-3`}>No comments yet.</p>
       ) : (
         <ul className="flex flex-col">
-          {rows.map((c) => (
-            <li key={c.id} data-spray-comment={c.id} className="flex flex-col border-t border-hair px-4 py-3">
+          {rows.map((c, i) => (
+            <li key={c.id} ref={i === mark ? firstNew : undefined} tabIndex={-1} data-spray-comment={c.id} className={`flex flex-col border-t border-hair px-4 py-3 ${FOCUS_RING}`}>
               <p className="flex items-baseline gap-1.5">
                 <span className="truncate text-[15px] font-semibold">{c.own ? 'You' : c.author.name}</span>
                 <span className={`${quiet} shrink-0`}>{age(c.at, now)}</span>
@@ -139,7 +154,7 @@ export function SprayComments({ problemId, canPost }: { problemId: string; canPo
                   <div className="-mx-2 flex">
                     {c.own ? (
                       <>
-                        <button type="button" onClick={() => setEditing(c.id)} className={LINK}>{edit}</button>
+                        <button type="button" data-edit-comment={c.id} onClick={() => { opener.current = c.id; setEditing(c.id); }} className={LINK}>{edit}</button>
                         <button type="button" onClick={() => setAsk({ kind: 'delete', c })} className={LINK}>Delete</button>
                       </>
                     ) : (
@@ -154,7 +169,7 @@ export function SprayComments({ problemId, canPost }: { problemId: string; canPo
       )}
       {q.hasNextPage && (
         <div className="px-2">
-          <button type="button" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()} className={LINK}>{showMore}</button>
+          <button type="button" disabled={q.isFetchingNextPage} onClick={() => { before.current = rows.length; void q.fetchNextPage(); }} className={LINK}>{showMore}</button>
         </div>
       )}
       {ask?.kind === 'delete' && (

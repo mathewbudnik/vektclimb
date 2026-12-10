@@ -6,7 +6,9 @@ export type BrowseState = Omit<SprayBrowseQuery, 'cursor'>;
 
 export const DEFAULT_BROWSE: BrowseState = { view: 'all', sort: 'new', gmin: null, gmax: null, vq: true, foot: null, tags: [], setter: null, q: null, sent: null, liked: false };
 
-const keyFor = (wallId: string) => `vekt.spray.browse.${wallId}`;
+const PREFIX = 'vekt.spray.browse.';
+/** Per wall and per player, so a shared phone never shows one climber the other's filters. */
+const keyFor = (wallId: string, userId?: string) => `${PREFIX}${userId ? `${userId}.` : ''}${wallId}`;
 
 /** What is stored: everything but the search and the setter. */
 const kept = (s: BrowseState) => ({ view: s.view, sort: s.sort, gmin: s.gmin, gmax: s.gmax, vq: s.vq, foot: s.foot, tags: s.tags, sent: s.sent, liked: s.liked });
@@ -45,22 +47,32 @@ function parse(raw: unknown, known: KnownOptions): BrowseState {
 }
 
 // Storage can be blocked (private windows, cleared site data), so every access is wrapped.
-export function readBrowse(wallId: string, known: KnownOptions): BrowseState {
+export function readBrowse(wallId: string, known: KnownOptions, userId?: string): BrowseState {
   try {
-    const text = localStorage.getItem(keyFor(wallId));
+    const text = localStorage.getItem(keyFor(wallId, userId));
     return text === null ? DEFAULT_BROWSE : parse(JSON.parse(text), known);
   } catch {
     return DEFAULT_BROWSE;
   }
 }
 
-export function writeBrowse(wallId: string, s: BrowseState): void {
+export function writeBrowse(wallId: string, s: BrowseState, userId?: string): void {
   try {
     const empty = JSON.stringify(kept(s)) === JSON.stringify(kept(DEFAULT_BROWSE));
-    if (empty) localStorage.removeItem(keyFor(wallId));
-    else localStorage.setItem(keyFor(wallId), JSON.stringify(kept(s)));
+    if (empty) localStorage.removeItem(keyFor(wallId, userId));
+    else localStorage.setItem(keyFor(wallId, userId), JSON.stringify(kept(s)));
   } catch {
     // Not remembered; the choice still holds for this visit.
+  }
+}
+
+/** Sign-out: every remembered filter on this phone goes. */
+export function clearStoredBrowse(): void {
+  try {
+    const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter((k): k is string => k !== null && k.startsWith(PREFIX));
+    for (const k of keys) localStorage.removeItem(k);
+  } catch {
+    // Storage blocked: nothing was kept.
   }
 }
 

@@ -35,6 +35,8 @@ export type SprayLogQueue = {
 type Options = {
   post?: (problemId: string, body: SprayLogCreate) => Promise<Response>;
   now?: () => number;
+  /** Who is signed in right now (null when nobody). Asked before every post: a row is only ever sent as the player who tapped it. */
+  getUser?: () => Promise<string | null>;
 };
 
 const postLog = (problemId: string, body: SprayLogCreate): Promise<Response> =>
@@ -45,7 +47,7 @@ const postLog = (problemId: string, body: SprayLogCreate): Promise<Response> =>
     body: JSON.stringify(body),
   });
 
-export function createSprayLogQueue(name = 'vekt-spray-logs', { post = postLog, now = Date.now }: Options = {}): SprayLogQueue {
+export function createSprayLogQueue(name = 'vekt-spray-logs', { post = postLog, now = Date.now, getUser }: Options = {}): SprayLogQueue {
   let db: Promise<IDBPDatabase<SprayLogDB>> | null = null;
   const open = () =>
     (db ??= openDB<SprayLogDB>(name, 1, {
@@ -66,17 +68,23 @@ export function createSprayLogQueue(name = 'vekt-spray-logs', { post = postLog, 
     return code !== 'suspended' && code !== 'profile_incomplete';
   }
 
-  async function sendOne(row: PendingLog) {
-    if (now() - row.at > SPRAY_LOG_MAX_AGE_MS) return drop(row.body.clientId);
+  /** false: the session changed under this run, so the rest must wait. */
+  async function sendOne(row: PendingLog): Promise<boolean> {
+    if (now() - row.at > SPRAY_LOG_MAX_AGE_MS) {
+      await drop(row.body.clientId);
+      return true;
+    }
     try {
+      if (getUser && (await getUser().catch(() => null)) !== row.userId) return false;
       if (await isFinal(await post(row.problemId, row.body))) await drop(row.body.clientId);
     } catch {
       // offline: keep it
     }
+    return true;
   }
 
   async function run(userId: string) {
-    for (const row of await all()) if (row.userId === userId) await sendOne(row);
+    for (const row of await all()) if (row.userId === userId && !(await sendOne(row))) return;
   }
 
   let inFlight: Promise<void> | null = null;
@@ -116,4 +124,9 @@ export function createSprayLogQueue(name = 'vekt-spray-logs', { post = postLog, 
 }
 
 /** The app's spray log queue. */
-export const sprayLogQueue: SprayLogQueue = createSprayLogQueue('vekt-spray-logs');
+export const sprayLogQueue: SprayLogQueue = createSprayLogQueue('vekt-spray-logs', {
+  getUser: async () => {
+    const res = await fetch('/api/me', { credentials: 'same-origin' });
+    return res.ok ? (((await res.json()) as { id?: unknown }).id as string | undefined) ?? null : null;
+  },
+});

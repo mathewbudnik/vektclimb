@@ -1,7 +1,7 @@
 import type { SprayProblem } from '@vekt/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { initForm } from './problemForm';
-import { composePatch, holdsChanged, isDirty, makeOnce, runSave, sentItLog, type SaveActions } from './problemSave';
+import { composePatch, deliverSentIt, holdsChanged, isDirty, makeOnce, runSave, sentItLog, type SaveActions } from './problemSave';
 
 const A = '00000000-0000-4000-8000-000000000001';
 const B = '00000000-0000-4000-8000-000000000002';
@@ -142,14 +142,33 @@ describe('dirty', () => {
 
 describe('sentItLog', () => {
   const CID = '00000000-0000-4000-8000-0000000000cc';
-  const input = { kind: 'publish' as const, sentIt: true, saved: stored({ status: 'published', id: 'made' }), userId: 'u1', clientId: CID, now: 99 };
+  const input = { kind: 'publish' as const, sentIt: true, saved: stored({ status: 'published', id: 'made' }), userId: 'u1', clientId: CID, now: Date.UTC(2026, 11, 10, 5, 30) };
   it('is one send for today, no tries, on the saved problem, when publishing with the switch on', () => {
-    expect(sentItLog(input)).toEqual({ userId: 'u1', problemId: 'made', body: { clientId: CID, result: 'send' }, at: 99 });
+    expect(sentItLog(input)).toEqual({ userId: 'u1', problemId: 'made', body: { clientId: CID, result: 'send', day: '2026-12-09' }, at: input.now });
   });
   it('is nothing with the switch off, on a draft save, on a changes save or when the problem did not publish', () => {
     expect(sentItLog({ ...input, sentIt: false })).toBeNull();
     expect(sentItLog({ ...input, kind: 'draft' })).toBeNull();
     expect(sentItLog({ ...input, kind: 'changes' })).toBeNull();
     expect(sentItLog({ ...input, saved: stored({ status: 'draft' }) })).toBeNull();
+  });
+});
+
+describe('deliverSentIt', () => {
+  const log = { userId: 'u1', problemId: 'made', body: { clientId: '00000000-0000-4000-8000-0000000000cc', result: 'send' as const, day: '2026-12-10' }, at: 1 };
+  it('queues then flushes', async () => {
+    const q = { put: vi.fn(async () => {}), flush: vi.fn(async () => {}) };
+    const post = vi.fn();
+    expect(await deliverSentIt(log, q, post)).toBe('sent');
+    expect(q.flush).toHaveBeenCalledWith('u1');
+    expect(post).not.toHaveBeenCalled();
+  });
+  it('with storage blocked still tries the network, and says so when that fails too', async () => {
+    const q = { put: vi.fn(async () => Promise.reject(new Error('blocked'))), flush: vi.fn(async () => {}) };
+    const ok = vi.fn(async () => {});
+    expect(await deliverSentIt(log, q, ok)).toBe('sent');
+    expect(ok).toHaveBeenCalledWith('made', log.body);
+    const bad = vi.fn(async () => Promise.reject(new TypeError('offline')));
+    expect(await deliverSentIt(log, q, bad)).toBe('unsaved');
   });
 });

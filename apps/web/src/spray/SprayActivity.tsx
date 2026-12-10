@@ -5,6 +5,7 @@ import { FOCUS_RING } from './chipStyle';
 import { activityEmpty, activityRow } from './socialCopy';
 import { useActivity } from './useSocial';
 
+const AUTO_PAGES = 5;
 const MORE = `vekt-press inline-flex min-h-11 items-center px-2 text-[15px] font-medium underline underline-offset-4 disabled:opacity-60 ${FOCUS_RING}`;
 
 export function SprayActivity({ problemId }: { problemId: string }) {
@@ -18,7 +19,14 @@ export function SprayActivity({ problemId }: { problemId: string }) {
     before.current = null;
   }, [rows.length]);
 
-  if (q.isPending) return <p className="px-4 py-3 text-[15px] text-fg-muted" aria-busy="true">Loading</p>;
+  // A page can come back with no rows but more behind it (left-out climbers): keep paging a few times before saying anything.
+  const pages = q.data?.pages.length ?? 0;
+  const keepPaging = rows.length === 0 && q.hasNextPage && pages < AUTO_PAGES;
+  useEffect(() => {
+    if (keepPaging && !q.isFetchingNextPage) void q.fetchNextPage();
+  }, [keepPaging, pages, q.isFetchingNextPage]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (q.isPending || keepPaging) return <p className="px-4 py-3 text-[15px] text-fg-muted" aria-busy="true">Loading</p>;
   if (q.isError)
     return (
       <div className="flex flex-col items-start px-4 py-3">
@@ -26,13 +34,13 @@ export function SprayActivity({ problemId }: { problemId: string }) {
         <button type="button" onClick={() => void q.refetch()} className={MORE}>{tryAgain}</button>
       </div>
     );
-  if (rows.length === 0) return <p className="px-4 py-3 text-[15px] text-fg-muted">{activityEmpty}</p>;
+  if (rows.length === 0 && !q.hasNextPage) return <p className="px-4 py-3 text-[15px] text-fg-muted">{activityEmpty}</p>;
   const mark = before.current ?? rows.length;
   return (
     <div className="flex flex-col">
       <ul data-activity className="flex flex-col">
         {rows.map((a, i) => (
-          <li key={a.id} ref={i === mark ? firstNew : undefined} tabIndex={-1} className="border-t border-hair px-4 py-3 text-[15px] leading-[1.4] outline-hidden first:border-t-0">
+          <li key={a.id} ref={i === mark ? firstNew : undefined} tabIndex={-1} className={`border-t border-hair px-4 py-3 text-[15px] leading-[1.4] ${FOCUS_RING} first:border-t-0`}>
             {activityRow(a)}
           </li>
         ))}

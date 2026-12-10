@@ -73,6 +73,7 @@ function Photo({ page, photoUrl: { url, failed, retry } }: { page: SprayWallPage
 }
 
 function Loaded({ page, go, offline }: { page: SprayWallPage; go: (href: string) => void; offline: boolean }) {
+  const userId = useMe().data?.id;
   const { wall, gym } = page;
   // One photo fetch for the page: the photo and every thumbnail in the list use this URL.
   const photoUrl = usePhotoUrl(wall.photo?.id ?? null);
@@ -89,7 +90,7 @@ function Loaded({ page, go, offline }: { page: SprayWallPage; go: (href: string)
           <div className="px-2 pt-2">
             <A href={`/spray/${encodeURIComponent(wall.id)}/new`} go={go} className={TEXT_BUTTON} data-set-problem="">Set a problem</A>
           </div>
-          <ProblemBrowser wall={wall} gym={gym} photo={wall.photo} url={photoUrl.url} go={go} />
+          <ProblemBrowser wall={wall} gym={gym} photo={wall.photo} url={photoUrl.url} go={go} userId={userId} />
         </>
       )}
       {page.canEdit && <FootPresets wallId={wall.id} />}
