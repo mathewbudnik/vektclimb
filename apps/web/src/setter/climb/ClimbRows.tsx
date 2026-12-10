@@ -60,7 +60,7 @@ function StatusMark({ status, name }: { status: number; name: string }) {
   const done = status >= SETTER_STATUS.COMPLETE;
   return (
     <>
-      <span aria-hidden="true" className={`size-3.5 shrink-0 rounded-[3px] border-2 border-indigo ${done ? 'bg-indigo' : ''}`} />
+      <span aria-hidden="true" className={`size-3 shrink-0 rounded-full ${done ? 'bg-done' : 'bg-fg-muted'}`} />
       {name}
     </>
   );
@@ -100,13 +100,13 @@ export function ClimbTop({ dateSet, onDate, status, statusChoices, onStatus, men
             aria-haspopup="menu"
             aria-expanded={open === 'status'}
             aria-label={`Status: ${status.name}`}
-            className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-indigo/10 px-3 text-body font-semibold text-indigo"
+            className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-body font-semibold ${status.value >= SETTER_STATUS.COMPLETE ? 'bg-done-tint text-done' : 'bg-overlay text-fg'}`}
             onClick={() => setOpen(open === 'status' ? null : 'status')}
           >
             <StatusMark status={status.value} name={status.name} />
           </button>
         ) : (
-          <span className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-indigo/10 px-3 text-body font-semibold text-indigo" aria-label={`Status: ${status.name}`}>
+          <span className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-body font-semibold ${status.value >= SETTER_STATUS.COMPLETE ? 'bg-done-tint text-done' : 'bg-overlay text-fg'}`} aria-label={`Status: ${status.name}`}>
             <StatusMark status={status.value} name={status.name} />
           </span>
         )}

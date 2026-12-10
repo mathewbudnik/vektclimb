@@ -220,7 +220,7 @@ export function ProgressBar({ done, total }: { done: number; total: number }) {
   const label = `${done} of ${total} climbs complete`;
   return (
     <div role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} aria-label={label} title={label} className="h-1.5 w-full overflow-hidden bg-tile lg:rounded-full">
-      <div className="h-full bg-indigo transition-[width]" style={{ width: `${Math.round((done / total) * 100)}%` }} />
+      <div className="h-full bg-done transition-[width]" style={{ width: `${Math.round((done / total) * 100)}%` }} />
     </div>
   );
 }

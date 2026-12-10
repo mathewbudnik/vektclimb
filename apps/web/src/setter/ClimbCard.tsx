@@ -88,7 +88,7 @@ export function SetterAvatar({ setterName, onSetter, label }: { setterName: stri
 export function ClimbCard({ climb, onOpen, onStatus, onMenu, onSetter, selectable = false, selected = false, onSelect, selectLabel }: Props) {
   const name = `${climb.grade} on ${climb.wallName}`;
   return (
-    <article aria-label={name} data-climb-card={climb.id} className={`relative flex gap-3 rounded-xl border bg-bg p-3 pl-2.5 ${selected ? 'border-indigo' : 'border-hair'}`}>
+    <article aria-label={name} data-climb-card={climb.id} className={`relative flex gap-3 rounded-2xl bg-tile p-3 pl-2.5 ${selected ? 'ring-2 ring-indigo' : ''}`}>
       {selectable && (
         <label className="-my-1 -ml-1 flex min-w-11 cursor-pointer items-center justify-center">
           <input type="checkbox" className="size-5 accent-[var(--color-indigo)]" checked={selected} onChange={() => onSelect?.()} aria-label={selectLabel ?? `Select ${name}`} />
@@ -120,10 +120,10 @@ export function ClimbCard({ climb, onOpen, onStatus, onMenu, onSetter, selectabl
             type="button"
             onClick={onStatus}
             aria-label={`Status: ${climb.statusLabel}`}
-            className="vekt-press ml-auto inline-flex min-h-11 items-center gap-2 rounded-full border border-hair px-4 text-body font-semibold"
+            className={`vekt-press ml-auto inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-body font-semibold ${climb.statusLabel === 'Complete' ? 'bg-done-tint text-done' : 'bg-overlay text-fg'}`}
           >
-            {/* Plastic's status button leads with a square in the accent colour. */}
-            <span aria-hidden="true" className="size-3.5 rounded-[3px] bg-indigo" />
+            {/* Green once the climb is Complete; the accent stays for the screen's one main action. */}
+            <span aria-hidden="true" className={`size-2.5 rounded-full ${climb.statusLabel === 'Complete' ? 'bg-done' : 'bg-fg-muted'}`} />
             {climb.statusLabel}
           </button>
         </div>
