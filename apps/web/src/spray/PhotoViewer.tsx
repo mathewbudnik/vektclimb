@@ -31,6 +31,8 @@ type Props = {
   onKey?: (e: ReactKeyboardEvent, ctx: KeyContext) => boolean;
   /** 'gated' (a page that scrolls): the wheel zooms only with ctrl or cmd held (trackpad pinch) or once already zoomed. */
   wheel?: 'always' | 'gated';
+  /** The line a screen reader hears about the viewer. Default: the hold editor's. */
+  help?: string;
 };
 
 const BTN =
@@ -52,7 +54,7 @@ function Glyph({ d }: { d: string }) {
 const PLUS = 'M11 11V5h2v6h6v2h-6v6h-2v-6H5v-2h6Z';
 const MINUS = 'M5 11h14v2H5v-2Z';
 
-export function PhotoViewer({ photo, url, alt, mode, touch, className = '', style, children, onIntent, findTarget, onSettle, onKey, wheel = 'always' }: Props) {
+export function PhotoViewer({ photo, url, alt, mode, touch, className = '', style, children, onIntent, findTarget, onSettle, onKey, wheel = 'always', help }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
   const view = useRef<View | null>(null);
@@ -253,7 +255,7 @@ export function PhotoViewer({ photo, url, alt, mode, touch, className = '', styl
         {children}
       </div>
       {mode === 'edit' && <Crosshair className="top-1/2 left-1/2 hidden -translate-x-1/2 -translate-y-1/2 group-focus-visible:block" />}
-      <p id={helpId} className="sr-only">{viewerHelp(mode)}</p>
+      <p id={helpId} className="sr-only">{help ?? viewerHelp(mode)}</p>
       <div className="absolute right-2 bottom-2 flex gap-2" onPointerDown={(e) => e.stopPropagation()}>
         <button type="button" aria-label="Zoom out" className={BTN} onClick={() => zoomBy(1 / ZOOM_STEP)}>
           <Glyph d={MINUS} />

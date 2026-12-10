@@ -13,6 +13,7 @@ vi.mock('./useSpray', () => ({
   useSprayWall: () => q,
   useSprayActions: () => ({ create: noop, save: noop, upload: noop, publish: noop, retire: noop }),
 }));
+vi.mock('./useProblems', () => ({ useMyProblems: () => ({ isPending: false, isError: false, data: { items: [] }, refetch: noop }) }));
 vi.mock('./usePhotoUrl', () => ({ usePhotoUrl: () => photoUrl }));
 vi.mock('../session', async (orig) => ({ ...(await orig<typeof import('../session')>()), useMe: () => me }));
 vi.mock('@tanstack/react-router', () => ({ useRouter: () => ({ navigate: noop, history: { back: noop } }), useParams: () => ({ wallId: 'w1' }) }));
@@ -100,8 +101,26 @@ describe('SprayWallView', () => {
     expect(viewer).not.toContain('touch-none');
     expect(viewer).toContain('aspect-ratio:2048 / 1536');
     for (const name of ['Zoom in', 'Zoom out', 'Fit']) expect(h).toContain(`aria-label="${name}"`);
-    expect(t).toContain("Problems for this wall aren't in the app yet.");
+    expect(t).not.toContain("Problems for this wall aren't in the app yet.");
     expect(h).not.toContain('For staff');
+  });
+  it('a published wall offers Set a problem to any signed-in player, then Your problems', () => {
+    for (const canEdit of [false, true]) {
+      q = ready(page({ canEdit }));
+      const h = html();
+      const link = h.match(/<a[^>]*data-set-problem[^>]*>[^<]*<\/a>/)?.[0] ?? '';
+      expect(link).toContain('href="/spray/w1/new"');
+      expect(link).toContain('Set a problem');
+      expect(link).toContain('min-h-11');
+      expect(h).toContain('data-my-problems');
+      expect(h.indexOf('data-set-problem')).toBeLessThan(h.indexOf('data-my-problems'));
+    }
+  });
+  it('a draft wall (staff only) has no Set a problem and no Your problems', () => {
+    q = ready(page({ canEdit: true, angleLocked: false, wall: { ...page().wall, status: 'draft' } }));
+    const h = html();
+    expect(h).not.toContain('data-set-problem');
+    expect(h).not.toContain('data-my-problems');
   });
   it('the zoom buttons are 44 px with inset focus rings', () => {
     const buttons = html().match(/<button[^>]*aria-label="(?:Zoom in|Zoom out|Fit)"[^>]*>/g) ?? [];
@@ -128,6 +147,7 @@ describe('SprayWallView', () => {
     expect(t).toContain('40° · Momentum Silver Street · Draft');
     expect(t).toContain('No photo yet.');
     expect(t).not.toContain("Problems for this wall aren't in the app yet.");
+    expect(h).not.toContain('data-set-problem');
     expect(h).not.toContain('data-spray-photo');
   });
   it('has no game words', () => {

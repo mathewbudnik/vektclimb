@@ -1,0 +1,262 @@
+// One problem (/spray/problem/$problemId): the photo with the holds drawn by role, the legend, the same facts as text, and what you
+// can do with it (edit and delete your own, hide as gym staff, report someone else's). Game-free. `ProblemViewView` is router-free.
+import { useParams, useRouter } from '@tanstack/react-router';
+import { footRuleLabel, gradeLabelOf, roleCounts, type FootRuleKey, type SprayProblem } from '@vekt/shared';
+import { useState, type ReactNode } from 'react';
+import { Frame } from '../design/Frame';
+import { pill } from '../design/pill';
+import { BackButton } from '../gympage/GymPageLoading';
+import { TEXT_BUTTON } from '../lists/styles';
+import { Sheet } from '../safety/PersonMenu';
+import { ReportSheet } from '../safety/ReportSheet';
+import { useMe } from '../session';
+import { BUILTIN_SETTER_TAGS, tagName } from '../setter/tags';
+import { signedOut } from './problemsApi';
+import { PhotoViewer } from './PhotoViewer';
+import { Legend, ProblemLayer } from './ProblemLayer';
+import { hiddenLine, removedLine, roleSummaryText, saveError } from './problemsCopy';
+import { usePhotoUrl } from './usePhotoUrl';
+import { useProblem, useProblemActions } from './useProblems';
+
+const RING = 'outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-fg';
+const BTN = `${pill} px-4 ${RING}`;
+const DIM_KEY = 'vekt.spray.dim';
+
+/** The "Dim the wall" choice, remembered on this phone. On unless it was turned off. */
+function useDim(): [boolean, (on: boolean) => void] {
+  const [dim, set] = useState(() => {
+    try {
+      return localStorage.getItem(DIM_KEY) !== '0';
+    } catch {
+      return true;
+    }
+  });
+  return [
+    dim,
+    (on) => {
+      set(on);
+      try {
+        localStorage.setItem(DIM_KEY, on ? '1' : '0');
+      } catch {
+        // Private mode: the choice lasts for this screen only.
+      }
+    },
+  ];
+}
+
+function A({ href, go, className, children }: { href: string; go: (href: string) => void; className: string; children: ReactNode }) {
+  return (
+    <a
+      href={href}
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+        e.preventDefault();
+        go(href);
+      }}
+      className={className}
+    >
+      {children}
+    </a>
+  );
+}
+
+const Quiet = ({ children }: { children: ReactNode }) => <div className="flex flex-col items-start gap-3 px-4 py-6">{children}</div>;
+
+function Photo({ p, dim, onSettle, k }: { p: SprayProblem; dim: boolean; k: number; onSettle: (s: { k: number; zoomed: boolean }) => void }) {
+  const { url, failed, retry } = usePhotoUrl(p.photo.id);
+  const [zoomed, setZoomed] = useState(false);
+  const ratio = { aspectRatio: `${p.photo.width} / ${p.photo.height}`, maxHeight: '70dvh' };
+  if (url)
+    return (
+      <PhotoViewer
+        photo={p.photo}
+        url={url}
+        alt={`Photo of ${p.wall.name}, the ${p.wall.angleDeg}° spray wall at ${p.gym.name}, with the holds of ${p.name}`}
+        mode="view"
+        wheel="gated"
+        touch={zoomed ? 'none' : 'pan-y'}
+        onSettle={(s) => {
+          setZoomed(s.zoomed);
+          onSettle(s);
+        }}
+        className="w-full bg-tile"
+        style={ratio}
+      >
+        <ProblemLayer holds={p.holds} photo={p.photo} k={k} dim={dim} chosen={null} />
+      </PhotoViewer>
+    );
+  if (failed)
+    return (
+      <Quiet>
+        <p role="alert" className="text-[17px] font-semibold">Couldn't load the photo.</p>
+        <button type="button" onClick={retry} className={TEXT_BUTTON}>Try again</button>
+      </Quiet>
+    );
+  return (
+    <div className="grid w-full place-items-center bg-tile text-[15px] text-fg-muted" style={ratio} aria-busy="true">
+      Loading the photo
+    </div>
+  );
+}
+
+function DimSwitch({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className={`vekt-press flex min-h-11 items-center gap-3 px-4 text-[15px] ${RING}`}>
+      Dim the wall
+      <span aria-hidden="true" className={`relative h-6 w-10 shrink-0 rounded-full ring-1 ring-inset ring-hair-strong ${on ? 'bg-fg' : 'bg-tile'}`}>
+        <span className={`absolute top-0.5 left-0.5 size-5 rounded-full bg-bg shadow-[0_1px_3px_rgb(0_0_0/0.3)] motion-safe:transition-transform motion-safe:duration-100 ${on ? 'translate-x-4' : ''}`} />
+      </span>
+    </button>
+  );
+}
+
+function Ask({ text, yes, no, onYes, onNo }: { text: string; yes: string; no: string; onYes: () => void; onNo: () => void }) {
+  return (
+    <div role="alert" className="flex flex-col items-start gap-1 border-y border-hair px-4 py-2">
+      <p className="text-[15px] leading-[1.4]">{text}</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={onYes} className={BTN}>{yes}</button>
+        <button type="button" onClick={onNo} className={BTN}>{no}</button>
+      </div>
+    </div>
+  );
+}
+
+function Loaded({ p, go }: { p: SprayProblem; go: (href: string) => void }) {
+  const actions = useProblemActions();
+  const [dim, setDim] = useDim();
+  const [k, setK] = useState(1);
+  const [ask, setAsk] = useState<'delete' | null>(null);
+  const [report, setReport] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const removed = p.holds.filter((h) => h.removed).length;
+  const rule = footRuleLabel(p.footRule.key as FootRuleKey, p.footRule.text);
+  const wallHref = `/spray/${encodeURIComponent(p.wall.id)}`;
+
+  async function run(job: () => Promise<unknown>, then?: () => void) {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await job();
+      then?.();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <article data-problem-page={p.id} className="flex flex-col pb-6">
+      <p className="px-4 pt-3 pb-3 text-[15px] text-fg-muted">
+        {gradeLabelOf(p.grade, 'boulder')} · {rule} · {p.wall.name} {p.wall.angleDeg}°
+      </p>
+      <Photo p={p} dim={dim} k={k} onSettle={(s) => setK(s.k)} />
+      <DimSwitch on={dim} onChange={setDim} />
+      <Legend />
+      <p data-role-list className="px-4 text-[15px] leading-[1.4]">{roleSummaryText(roleCounts(p.holds.map((h) => ({ r: h.role }))))}</p>
+      {removed > 0 && <p className="px-4 pt-1 text-[15px] leading-[1.4] text-fg-muted">{removedLine(removed)}</p>}
+      {p.tags.length > 0 && (
+        <ul className="flex flex-wrap gap-2 px-4 pt-3">
+          {p.tags.map((t) => (
+            <li key={t} className="inline-flex min-h-8 items-center rounded-full border border-hair-strong px-3 text-[13px]">{tagName(BUILTIN_SETTER_TAGS, t)}</li>
+          ))}
+        </ul>
+      )}
+      {p.description && <p className="px-4 pt-3 text-[15px] leading-[1.4] whitespace-pre-line">{p.description}</p>}
+      <p className="px-4 pt-3 text-[13px] text-fg-muted">Set by {p.setter?.name ?? 'A climber'}</p>
+      {p.status === 'draft' && <p data-draft className="px-4 pt-1 text-[13px] text-fg-muted">Draft</p>}
+      {p.hidden && <p data-hidden role="status" className="px-4 pt-1 text-[15px]">{hiddenLine}</p>}
+      {error !== null && <p role="alert" className="px-4 pt-3 text-[15px]">{saveError(error)}</p>}
+      {ask === 'delete' && (
+        <Ask
+          text="Delete this problem? It will be taken off the wall for everyone."
+          yes="Delete"
+          no="Cancel"
+          onYes={() => {
+            setAsk(null);
+            void run(() => actions.remove(p.id), () => go(wallHref));
+          }}
+          onNo={() => setAsk(null)}
+        />
+      )}
+      <div className="flex flex-wrap gap-2 px-4 pt-4">
+        {p.canEdit && (
+          <A href={`/spray/problem/${encodeURIComponent(p.id)}/edit`} go={go} className={BTN}>Edit</A>
+        )}
+        {p.own && ask === null && (
+          <button type="button" disabled={busy} onClick={() => setAsk('delete')} className={BTN}>Delete</button>
+        )}
+        {p.canHide && (
+          <button type="button" disabled={busy} onClick={() => void run(() => actions.hide(p.id, !p.hidden))} className={BTN}>{p.hidden ? 'Show again' : 'Hide'}</button>
+        )}
+        {!p.own && (
+          <button type="button" onClick={() => setReport(true)} className={BTN}>Report</button>
+        )}
+      </div>
+      {report && (
+        <Sheet title="Report problem" onClose={() => setReport(false)}>
+          <ReportSheet target={{ type: 'spray_problem', id: p.id }} onDone={() => setReport(false)} onSent={() => go(wallHref)} />
+        </Sheet>
+      )}
+    </article>
+  );
+}
+
+/** The screen for one problem id. Router-free: links go through `go`, the back control comes in as `back`. */
+export function ProblemViewView({ problemId, go, back }: { problemId: string; go: (href: string) => void; back?: ReactNode }) {
+  const me = useMe();
+  const user = me.data ?? undefined;
+  const ok = user?.profileComplete === true;
+  const q = useProblem(problemId, ok);
+  const offline = (typeof navigator !== 'undefined' && navigator.onLine === false) || q.error instanceof TypeError;
+
+  let body: ReactNode;
+  if ((!me.isPending && !me.isError && !ok) || signedOut(q.error))
+    body = (
+      <Quiet>
+        <p className="text-[17px] leading-[1.4]">Sign in to see this problem.</p>
+        <A href="/onboarding" go={go} className="vekt-cta text-[15px]">{user ? 'Finish profile' : 'Sign in'}</A>
+      </Quiet>
+    );
+  else if (offline)
+    body = (
+      <Quiet>
+        <p role="status" className="text-[17px] leading-[1.4]">You're offline. Problems need a connection.</p>
+        <button type="button" onClick={() => void q.refetch()} className={TEXT_BUTTON}>Try again</button>
+      </Quiet>
+    );
+  else if (q.data === null)
+    body = (
+      <Quiet>
+        <p data-problem-missing className="text-[17px] leading-[1.4]">This problem isn't available.</p>
+        <A href="/" go={go} className={TEXT_BUTTON}>Back to the map</A>
+      </Quiet>
+    );
+  else if (me.isPending || q.isPending) body = <Quiet><p className="text-[15px] text-fg-muted" aria-busy="true">Loading the problem</p></Quiet>;
+  else if (q.isError || me.isError || q.data === undefined)
+    body = (
+      <Quiet>
+        <p role="alert" className="text-[17px] font-semibold">Couldn't load this problem.</p>
+        <button type="button" onClick={() => void q.refetch()} className={TEXT_BUTTON}>Try again</button>
+      </Quiet>
+    );
+  else body = <Loaded p={q.data} go={go} />;
+
+  return (
+    <Frame title={q.data?.name ?? 'Problem'} back={back}>
+      <div className="absolute inset-0 flex flex-col overflow-y-auto">
+        <div className="mx-auto flex min-h-full w-full max-w-xl shrink-0 flex-col">{body}</div>
+      </div>
+    </Frame>
+  );
+}
+
+export function ProblemViewScreen() {
+  const router = useRouter();
+  const { problemId } = useParams({ from: '/spray/problem/$problemId' });
+  const go = (href: string) => void router.navigate({ href });
+  return <ProblemViewView problemId={problemId} go={go} back={<BackButton go={go} />} />;
+}

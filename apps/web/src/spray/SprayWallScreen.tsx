@@ -10,6 +10,7 @@ import { useMe } from '../session';
 import { signedOut } from './api';
 import { PhotoViewer } from './PhotoViewer';
 import { angleLine } from './copy';
+import { MyProblems } from './MyProblems';
 import { StaffPhotoPanel } from './StaffPhotoPanel';
 import { usePhotoUrl } from './usePhotoUrl';
 import { useSprayWall } from './useSpray';
@@ -77,7 +78,14 @@ function Loaded({ page, go }: { page: SprayWallPage; go: (href: string) => void 
         {page.canEdit && wall.status === 'draft' ? ' · Draft' : ''}
       </p>
       <Photo page={page} />
-      {!page.canEdit && <p className="px-4 pt-3 text-[13px] text-fg-muted">Problems for this wall aren't in the app yet.</p>}
+      {wall.status === 'published' && wall.photo && (
+        <>
+          <div className="px-2 pt-2">
+            <A href={`/spray/${encodeURIComponent(wall.id)}/new`} go={go} className={TEXT_BUTTON} data-set-problem="">Set a problem</A>
+          </div>
+          <MyProblems wallId={wall.id} go={go} />
+        </>
+      )}
       {page.canEdit && <StaffPhotoPanel page={page} go={go} onRetired={() => go('/')} />}
     </article>
   );
