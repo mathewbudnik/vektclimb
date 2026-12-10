@@ -21,8 +21,9 @@ export const SEND_FROM = `FROM ascents a JOIN climbs c ON c.id = a.climb_id JOIN
 const SEND_WHERE = "(a.counts_for_territory = 1 OR a.reason = 'game_off') AND p.is_character = 0 AND p.deleted_at IS NULL AND a.logged_at > ? AND a.logged_at <= ?";
 
 // `at` is when the send happened (effective_at); milestones pass 'logged_at' to keep meaning when it arrived. The window is always on logged_at.
-export async function sendRows(db: D1Database, authors: string[] | { gymId: string }, w: FeedWindow, atColumn: 'effective_at' | 'logged_at' = 'effective_at'): Promise<SendRow[]> {
-  const columns = SEND_COLUMNS.replace('a.effective_at AS at', `a.${atColumn} AS at`);
+export async function sendRows(db: D1Database, authors: string[] | { gymId: string }, w: FeedWindow, atColumn: 'effective_at' | 'logged_at' = 'effective_at'): Promise<(SendRow & { effectiveAt?: number })[]> {
+  // With 'logged_at' the send's own time still comes along as effectiveAt: the session a send belongs to is its day.
+  const columns = SEND_COLUMNS.replace('a.effective_at AS at', `a.${atColumn} AS at`) + (atColumn === 'logged_at' ? ', a.effective_at AS effectiveAt' : '');
   if (!Array.isArray(authors)) {
     const { results } = await db
       .prepare(`SELECT ${columns} ${SEND_FROM} WHERE a.gym_id = ? AND ${SEND_WHERE}`)

@@ -18,6 +18,7 @@ import { privateSessions } from '../feed/audience';
 import { feedPeople, fillGrades } from '../feed/person';
 import { emptyTally, reactionTallies } from '../feed/reactions';
 import { SEND_COLUMNS, SEND_FROM, piecesOnDay } from '../feed/sessions';
+import { inChunks } from '../names';
 import { feedContext, visibleTo, type FeedCtx } from '../feed/visible';
 import type { Env } from '../index';
 import { groupSessions, type GroupedSession, type SendRow } from '../sessionGroups';
@@ -152,11 +153,15 @@ sessionDetailRoutes.get('/:userId/:gym/:day', async (c) => {
   const notes = new Map<string, string | null>();
   if (own && group.climbs.length > 0) {
     const ids = group.climbs.map((k) => k.ascentId);
-    const { results } = await db
-      .prepare(`SELECT id, note FROM ascents WHERE user_id = ? AND id IN (${ids.map(() => '?').join(',')})`)
-      .bind(player.id, ...ids)
-      .all<{ id: string; note: string | null }>();
-    for (const r of results) notes.set(r.id, r.note);
+    // Chunked: a day can hold more sends than one statement has parameters.
+    const rows = await inChunks(ids, async (chunk) => {
+      const { results } = await db
+        .prepare(`SELECT id, note FROM ascents WHERE user_id = ? AND id IN (${chunk.map(() => '?').join(',')})`)
+        .bind(player.id, ...chunk)
+        .all<{ id: string; note: string | null }>();
+      return results;
+    });
+    for (const r of rows) notes.set(r.id, r.note);
   }
   const sorted = [...group.climbs].sort((a, b) => (b.gradeNum ?? -Infinity) - (a.gradeNum ?? -Infinity) || a.at - b.at);
   const minutes = visit ? Math.round((visit.last_seen - visit.first_seen) / 60_000) : null;

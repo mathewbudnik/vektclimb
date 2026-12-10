@@ -82,6 +82,16 @@ describe('session detail route', () => {
     expect((await call('GET', path(a), undefined, a.cookie)).status).toBe(404);
   });
 
+  it('a day with 120 sends reads the owner notes within the parameter limit', async () => {
+    const a = await player('Ada');
+    const first = send(a.id, NOW - 5 * HOUR);
+    for (let i = 1; i < 120; i++) send(a.id, NOW - 5 * HOUR + i * 1000);
+    f.db.exec(`update ascents set note = 'left heel' where id = '${first}'`);
+    const d = await detail(a, a);
+    expect(d.climbs).toHaveLength(120);
+    expect(d.climbs.find((k) => k.ascentId === first)?.note).toBe('left heel');
+  });
+
   it('the owner sees every send, with the reason for an unscored one; hardest first, then time', async () => {
     const a = await player('Ada');
     send(a.id, NOW - 3 * HOUR, { label: 'V3', grade: 3 });

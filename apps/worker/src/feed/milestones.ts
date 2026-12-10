@@ -63,6 +63,7 @@ async function gradeEvents(db: D1Database, ids: string[], w: FeedWindow): Promis
     best.set(r.userId, r.grade!);
     if (prior === undefined) continue;
     const day = localDay(r.tz)(r.at);
+    const sessionDay = localDay(r.tz)(r.effectiveAt ?? r.at); // a back-dated send sits in the session of the day it happened
     const wall = pieceName(r.slug, r.wall);
     const hold = r.color ? holdName(r.color).toLowerCase() : '';
     const e: Event = {
@@ -73,8 +74,8 @@ async function gradeEvents(db: D1Database, ids: string[], w: FeedWindow): Promis
       at: r.at,
       slug: r.slug,
       detail: hold ? `The ${hold} one on ${wall}.` : `On ${wall}.`,
-      session: sessionId(r.userId, r.slug, day),
-      day,
+      session: sessionId(r.userId, r.slug, sessionDay),
+      day: sessionDay,
     };
     perDay(out, e, day);
   }
@@ -94,7 +95,7 @@ async function levelEvents(db: D1Database, ids: string[], w: FeedWindow): Promis
     inChunks(ids, async (chunk) => {
       const { results } = await db
         .prepare(
-          `SELECT l.id, l.user_id, l.xp, l.kind, l.created_at AS at, a.logged_at AS sentAt, g.slug, g.timezone AS tz
+          `SELECT l.id, l.user_id, l.xp, l.kind, l.created_at AS at, a.effective_at AS sentAt, g.slug, g.timezone AS tz
            FROM xp_ledger l JOIN gyms g ON g.id = l.gym_id LEFT JOIN ascents a ON a.id = l.ref_id AND a.user_id = l.user_id
            WHERE l.user_id IN (${marks(chunk.length)}) AND l.created_at > ? AND l.created_at <= ?`,
         )

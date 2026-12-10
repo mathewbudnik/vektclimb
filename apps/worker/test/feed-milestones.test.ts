@@ -242,6 +242,30 @@ describe('milestone audiences (Review Focus 2)', () => {
     expect((await ofType(b, 'milestone')).map((m) => m.kind)).toEqual(['level']);
   });
 
+  it('a back-dated send in a private day gives no grade milestone to a follower', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    await follow(a, b.id);
+    send(b.id, NOW - 40 * DAY, 'V4', 4);
+    const back = send(b.id, NOW - HOUR, 'V6', 6, { counts: false, reason: 'game_off' });
+    f.db.exec(`update ascents set effective_at = ${NOW - 26 * HOUR} where id = '${back}'`);
+    keepPrivate(b.id, YESTERDAY);
+    expect(await ofType(a, 'milestone')).toEqual([]);
+    expect((await ofType(b, 'milestone')).map((m) => m.value)).toEqual(['V6']);
+  });
+
+  it('a level paid for a back-dated send in a private day stays hidden from a follower', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    await follow(a, b.id);
+    xp(b.id, 390, NOW - 40 * DAY);
+    const back = send(b.id, NOW - HOUR, 'V0', 0, { counts: false, reason: 'game_off' });
+    f.db.exec(`update ascents set effective_at = ${NOW - 26 * HOUR} where id = '${back}'`);
+    xp(b.id, 20, NOW - HOUR, 'send', back);
+    keepPrivate(b.id, YESTERDAY);
+    expect(await ofType(a, 'milestone')).toEqual([]);
+  });
+
   it('This gym shows only milestones from the home gym; Following shows them all', async () => {
     const a = await player('Ada');
     const b = await player('Bo');
