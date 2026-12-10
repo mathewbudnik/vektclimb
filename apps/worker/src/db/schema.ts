@@ -736,6 +736,47 @@ export const gymPosts = sqliteTable(
   (t) => [index('gym_posts_gym_idx').on(t.gymId, t.createdAt), index('gym_posts_author_idx').on(t.authorId)],
 );
 
+/** A spray wall (S1): separate from Plastic `walls`, never synced, never in the game. `status` and the angle are checked in the app. */
+export const sprayWalls = sqliteTable(
+  'spray_walls',
+  {
+    id: text('id').primaryKey(),
+    gymId: text('gym_id').notNull(),
+    name: text('name').notNull(),
+    angleDeg: integer('angle_deg').notNull(),
+    symmetric: integer('symmetric').notNull().default(0),
+    status: text('status').notNull().default('draft'),
+    currentPhotoId: text('current_photo_id'),
+    createdByStaff: text('created_by_staff'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+    publishedAt: integer('published_at'),
+    retiredAt: integer('retired_at'),
+  },
+  (t) => [index('spray_walls_gym_idx').on(t.gymId, t.status)],
+);
+
+/** One uploaded spray wall photo (S1). `version` is NULL while a draft; a published row is never deleted. Bytes live in BLOBS at `blobKey`. */
+export const sprayWallPhotos = sqliteTable(
+  'spray_wall_photos',
+  {
+    id: text('id').primaryKey(),
+    wallId: text('wall_id').notNull(),
+    gymId: text('gym_id').notNull(),
+    version: integer('version'),
+    blobKey: text('blob_key').notNull(),
+    contentType: text('content_type').notNull(),
+    bytes: integer('bytes').notNull(),
+    width: integer('width').notNull(),
+    height: integer('height').notNull(),
+    createdByStaff: text('created_by_staff'),
+    createdAt: integer('created_at').notNull(),
+    publishedAt: integer('published_at'),
+    discardedAt: integer('discarded_at'),
+  },
+  (t) => [index('spray_wall_photos_wall_idx').on(t.wallId, t.createdAt), index('spray_wall_photos_gym_idx').on(t.gymId, t.createdAt)],
+);
+
 /** A climber follows a gym (K21): its new sets push like the home gym's. At most 20 per player. */
 export const gymFollows = sqliteTable(
   'gym_follows',

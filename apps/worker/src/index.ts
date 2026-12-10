@@ -43,6 +43,7 @@ import { scoutRoutes } from './routes/scout';
 import { climbProjectRoutes, meProjectRoutes } from './routes/projects';
 import { climbPageRoutes } from './routes/climb';
 import { betaRoutes } from './routes/beta';
+import { sprayGymRoutes, sprayRoutes } from './spray/routes';
 import { ascentRoutes } from './routes/ascents';
 import { ratingRoutes } from './routes/ratings';
 import { climbCommentDeleteRoutes, climbCommentRoutes } from './routes/climbComments';
@@ -112,6 +113,7 @@ app.get('/api/health', (c) => c.json({ ok: true, version: pkg.version }));
 app.route('/api/gyms', gymRoutes);
 app.route('/api/gyms', leagueRoutes);
 app.route('/api/gyms', gymPageRoutes);
+app.route('/api/gyms', sprayGymRoutes);
 app.route('/api/me/imports', importRoutes);
 app.route('/api/me/inbox', inboxRoutes);
 app.route('/api/me/export', exportRoutes);
@@ -160,6 +162,7 @@ app.route('/api/climb-comments', climbCommentDeleteRoutes);
 app.route('/api/climbs', climbProjectRoutes);
 app.route('/api/setter', setterRoutes);
 app.route('/api/beta', betaRoutes);
+app.route('/api/spray', sprayRoutes);
 
 // Before the Better Auth catch-all, so these are ours.
 app.get('/api/auth/providers', (c) => c.json(enabled(c.env)));

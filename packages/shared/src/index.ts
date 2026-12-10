@@ -36,3 +36,4 @@ export * from './gymPage';
 export * from './missingClimb';
 export * from './csvParse';
 export * from './logbookImport';
+export * from './spray';

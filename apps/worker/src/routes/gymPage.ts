@@ -53,7 +53,7 @@ async function gymFor(c: C): Promise<GymRef | Response> {
  * The viewer's staff standing at a gym: their `setter_staff` row there (any role, not removed), matched by lower-cased email,
  * or an owner (`OWNER_EMAILS`) with no row. Null when neither. Reads only.
  */
-async function staffAt(c: C, gymId: string): Promise<{ staffId: string | null } | null> {
+export async function staffAt(c: C, gymId: string): Promise<{ staffId: string | null } | null> {
   const session = await getAuth(c).api.getSession({ headers: c.req.raw.headers });
   const email = session?.user.email?.trim().toLowerCase();
   if (!email) return null;
