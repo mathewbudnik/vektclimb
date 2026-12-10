@@ -3,13 +3,12 @@
 import { DEFAULT_LEAGUE } from '@vekt/engine';
 import type { GymState, LayerStateDTO } from '@vekt/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Navigate } from '@tanstack/react-router';
 import { AnimatePresence } from 'motion/react';
 import { useCallback, useMemo, useState } from 'react';
 import { useCrew } from '../crew/useCrew';
 import { Frame } from '../design/Frame';
 import { useGym } from '../gym/GymContext';
-import { useGameOn } from '../gym/useGameOn';
+import { GameGate } from '../gym/GameGate';
 import { InboxBell } from '../inbox/InboxBell';
 import { useMe } from '../session';
 import { Board } from '../stack/Board';
@@ -28,7 +27,11 @@ async function fetchGymState(slug: string): Promise<GymState> {
 
 /** With the game off at this gym there are no Divisions: back to the map. */
 export function StackScreen() {
-  return useGameOn() ? <DivisionsBoard /> : <Navigate to="/" replace />;
+  return (
+    <GameGate>
+      <DivisionsBoard />
+    </GameGate>
+  );
 }
 
 function DivisionsBoard() {
