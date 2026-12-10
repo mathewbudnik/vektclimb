@@ -264,7 +264,7 @@ Rows in order:
 | The rows above | **Match** for rows 1–7 and 11–14 (`climb/ClimbRows.tsx`); RIC is placed last by the owner's choice |
 | RIC scored **1–5**, shown only when the gym turns RIC on | **Differs**: VEKT stores 0–3 (`ClimbEditSchema`). RIC looks switched off at Silver Street: the live zone page had no RIC tab and the cards had no RIC button. So this only matters if a gym uses RIC. |
 | Tags: built-in groups plus the gym's own tags with icons | **Match** (PR 4): the gym's tags in Plastic's groups with their icons. VEKT's 18 skills are the built-ins. A key the gym doesn't have (a Plastic number, a removed tag) still shows on the climb and can be taken off |
-| Comments & ratings row | **Missing**: VEKT has no climber comments or star ratings yet; Reports → Feedback stands in |
+| Comments & ratings row | **Part**: a read-only row on the climb page (PR 8) with counts only: sends, tries, consensus grade and the easier / as set / harder votes. No stars or comments, which VEKT doesn't collect |
 | Competition categories | **Missing** (fine; no comps yet) |
 | Solo / Collab setter picker (opened from the avatar on the card): Solo saves on tap, Collab saves on OK | **Match** (PR 6): the card's avatar opens the climb page at the Setter row, with a Solo / Collab switch. VEKT keeps its Save button (§6) |
 | **No Save button. Every control saves itself:** | **Differs**: VEKT saves through a version-checked `PUT /climbs/:id`, which returns 409 when the climb is stale |
