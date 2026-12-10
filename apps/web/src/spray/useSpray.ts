@@ -14,23 +14,19 @@ export function useSprayActions() {
   const create = useMutation({ mutationFn: ({ slug, body }: { slug: string; body: WallBody }) => createSprayWall(slug, body), onSuccess: done });
   const save = useMutation({ mutationFn: ({ id, body }: { id: string; body: Partial<WallBody> }) => patchSprayWall(id, body), onSuccess: done });
   const publish = useMutation({ mutationFn: ({ id, photoId }: { id: string; photoId: string }) => publishSprayPhoto(id, photoId), onSuccess: done });
-  const retire = useMutation({
-    mutationFn: (id: string) => retireSprayWall(id),
-    onSuccess: (_v, id) => {
-      qc.removeQueries({ queryKey: sprayWallKey(id) });
-      return done();
-    },
-  });
+  const retire = useMutation({ mutationFn: (id: string) => retireSprayWall(id) });
   return {
     create: (slug: string, body: WallBody) => create.mutateAsync({ slug, body }),
     save: (id: string, body: Partial<WallBody>) => save.mutateAsync({ id, body }),
     publish: (id: string, photoId: string) => publish.mutateAsync({ id, photoId }),
     retire: (id: string) => retire.mutateAsync(id),
+    /** After the screen has left a retired wall: refresh the lists. The wall's own query is left alone, so nothing flashes "isn't available". */
+    retired: () => qc.invalidateQueries({ queryKey: ['spray', 'list'] }),
     /** Shrink, then send. `stage` hears "uploading" once the shrinking is done. */
-    upload: async (id: string, file: File, stage: (s: 'uploading') => void) => {
+    upload: async (id: string, file: File, stage: (s: 'uploading') => void, signal?: AbortSignal) => {
       const { blob } = await prepareSprayPhoto(file);
       stage('uploading');
-      await uploadSprayPhoto(id, blob);
+      await uploadSprayPhoto(id, blob, signal);
       await done();
     },
   };

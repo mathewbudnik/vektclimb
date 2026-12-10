@@ -4,8 +4,12 @@ export const wallLinkLabel = (w: { name: string; angleDeg: number }): string => 
 
 const codeOf = (e: unknown): string => (typeof e === 'object' && e !== null && typeof (e as { code?: unknown }).code === 'string' ? (e as { code: string }).code : '');
 
+const SIGN_IN = 'Sign in to see this spray wall.';
+const signedOut = (e: unknown): boolean => (e as { status?: unknown } | null)?.status === 401 || codeOf(e) === 'profile_incomplete';
+
 /** One line for a photo that was refused here (PhotoError) or by the worker (ApiError). Offline and unknown read as a connection problem. */
 export function uploadError(e: unknown): string {
+  if (signedOut(e)) return SIGN_IN;
   switch (codeOf(e)) {
     case 'too_large':
       return 'This photo is too big. Try another one.';
@@ -18,6 +22,10 @@ export function uploadError(e: unknown): string {
     case 'bad_size':
     case 'too_small':
       return 'This photo is too small. Use one at least 320 pixels on each side.';
+    case 'too_narrow':
+      return 'That photo is too narrow. Take one that shows more of the wall.';
+    case 'timeout':
+      return 'That took too long. Check your connection and try again.';
     case 'unreadable':
       return "This photo couldn't be read on this device. Try another one, or a JPEG.";
     case 'rate_limited':
@@ -32,6 +40,7 @@ export function uploadError(e: unknown): string {
 }
 
 export function wallError(e: unknown): string {
+  if (signedOut(e)) return SIGN_IN;
   switch (codeOf(e)) {
     case 'name_taken':
       return 'This gym already has a spray wall with that name.';
@@ -48,4 +57,4 @@ export function wallError(e: unknown): string {
   }
 }
 
-export const publishError = (e: unknown): string => (codeOf(e) === 'no_photo' ? 'Upload a photo first.' : "Couldn't publish. Check your connection and try again.");
+export const publishError = (e: unknown): string => (signedOut(e) ? SIGN_IN : codeOf(e) === 'no_photo' ? 'Upload a photo first.' : "Couldn't publish. Check your connection and try again.");

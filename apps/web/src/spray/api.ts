@@ -52,8 +52,31 @@ export async function patchSprayWall(id: string, body: Partial<WallBody>): Promi
 }
 
 /** The raw image is the body, with its own Content-Type. */
-export async function uploadSprayPhoto(id: string, blob: Blob): Promise<SprayPhoto> {
-  const res = await fetch(`${wallBase(id)}/photo`, { method: 'PUT', credentials: 'same-origin', headers: { 'content-type': blob.type }, body: blob });
+export const UPLOAD_TIMEOUT_MS = 60_000;
+
+/** `signal` is the caller's (unmount); a 60 s timeout throws ApiError(0, 'timeout'). */
+export async function uploadSprayPhoto(id: string, blob: Blob, signal?: AbortSignal): Promise<SprayPhoto> {
+  const timeout = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    timeout.abort();
+  }, UPLOAD_TIMEOUT_MS);
+  let res: Response;
+  try {
+    res = await fetch(`${wallBase(id)}/photo`, {
+      method: 'PUT',
+      credentials: 'same-origin',
+      headers: { 'content-type': blob.type },
+      body: blob,
+      signal: signal ? AbortSignal.any([signal, timeout.signal]) : timeout.signal,
+    });
+  } catch (e) {
+    if (timedOut) throw new ApiError(0, 'timeout');
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
   if (!res.ok) return fail(res);
   const { SprayPhotoSchema } = await import('@vekt/shared');
   return SprayPhotoSchema.parse(await res.json());

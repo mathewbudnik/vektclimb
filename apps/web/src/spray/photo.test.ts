@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PhotoError, prepareSprayPhoto } from './photo';
+import { PhotoError, decodeBitmap, drawSize, prepareSprayPhoto } from './photo';
 
 const MB = 1_000_000;
 let sizes: Record<number, number>; // jpeg size by quality
@@ -93,5 +93,52 @@ describe('prepareSprayPhoto', () => {
     const r = await prepareSprayPhoto(file).then((v) => v, (e: unknown) => e);
     expect((r as PhotoError).code).toBe('unreadable');
     expect(closed).toHaveBeenCalledTimes(1);
+  });
+  it('draws a 4000x600 panorama at 2133x320 instead of refusing it', async () => {
+    bitmap = { width: 4000, height: 600, close: closed };
+    const r = await prepareSprayPhoto(file);
+    expect([r.width, r.height]).toEqual([2133, 320]);
+  });
+  it('says too_narrow, not too_large, for an extreme ratio', async () => {
+    bitmap = { width: 20000, height: 400, close: closed };
+    const r = await prepareSprayPhoto(file).then((v) => v, (e: unknown) => e);
+    expect((r as PhotoError).code).toBe('too_narrow');
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+  it('zeroes the canvas after each encode', async () => {
+    const made: { width: number }[] = [];
+    const orig = (document as unknown as { createElement: () => { width: number } }).createElement;
+    vi.stubGlobal('document', { createElement: () => { const c = orig(); made.push(c); return c; } });
+    await prepareSprayPhoto(file);
+    expect(made.every((c) => c.width === 0)).toBe(true);
+  });
+});
+
+describe('decodeBitmap', () => {
+  it('retries without options on a TypeError, and is unreadable only if that fails too', async () => {
+    const ok = { width: 1 } as ImageBitmap;
+    const calls: unknown[] = [];
+    const create = async (_f: File, o?: ImageBitmapOptions) => {
+      calls.push(o);
+      if (o) throw new TypeError('bad option');
+      return ok;
+    };
+    expect(await decodeBitmap(file, create)).toBe(ok);
+    expect(calls).toEqual([{ imageOrientation: 'from-image' }, undefined]);
+    const e = await decodeBitmap(file, async () => { throw new TypeError('x'); }).then((v) => v, (x: unknown) => x);
+    expect((e as PhotoError).code).toBe('unreadable');
+  });
+  it('does not retry on another error', async () => {
+    let n = 0;
+    await decodeBitmap(file, async () => { n++; throw new Error('corrupt'); }).catch(() => {});
+    expect(n).toBe(1);
+  });
+});
+
+describe('drawSize', () => {
+  it('shrinks normally, and holds the short side at 320 for a wide photo', () => {
+    expect(drawSize(4000, 3000, 2048)).toEqual({ width: 2048, height: 1536 });
+    expect(drawSize(4000, 600, 2048)).toEqual({ width: 2133, height: 320 });
+    expect(drawSize(4000, 500, 2048)).toEqual({ width: 2560, height: 320 });
   });
 });

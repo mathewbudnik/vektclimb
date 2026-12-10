@@ -1,6 +1,6 @@
 // The "For staff" panel on a spray wall: take or choose a photo, check the preview, publish it, edit the wall or retire it.
 import type { SprayWallPage } from '@vekt/shared';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { pill } from '../design/pill';
 import { publishError, uploadError } from './copy';
 import { AddSprayWallSheet } from './AddSprayWallSheet';
@@ -118,6 +118,12 @@ export function StaffPhotoPanel({ page, onRetired }: { page: SprayWallPage; onRe
   const [error, setError] = useState('');
   const [confirmRetire, setConfirmRetire] = useState(false);
   const [editing, setEditing] = useState(false);
+  const unmounted = useRef(new AbortController());
+  useEffect(() => {
+    const c = new AbortController();
+    unmounted.current = c;
+    return () => c.abort();
+  }, []);
 
   async function run(next: Stage, work: () => Promise<unknown>, word: (e: unknown) => string) {
     setError('');
@@ -140,11 +146,15 @@ export function StaffPhotoPanel({ page, onRetired }: { page: SprayWallPage; onRe
       error={error}
       confirmRetire={confirmRetire}
       draftUrl={draftUrl}
-      onPick={(file) => void run('preparing', () => actions.upload(page.wall.id, file, setStage), uploadError)}
+      onPick={(file) => void run('preparing', () => actions.upload(page.wall.id, file, setStage, unmounted.current.signal), uploadError)}
       onPublish={() => page.draftPhoto && void run('publishing', () => actions.publish(page.wall.id, page.draftPhoto!.id), publishError)}
       onAskRetire={() => setConfirmRetire(true)}
       onCancelRetire={() => setConfirmRetire(false)}
-      onRetire={() => void run('retiring', () => actions.retire(page.wall.id), () => "Couldn't retire the wall. Check your connection and try again.").then((ok) => ok && onRetired())}
+      onRetire={() => void run('retiring', () => actions.retire(page.wall.id), () => "Couldn't retire the wall. Check your connection and try again.").then((ok) => {
+        if (!ok) return;
+        onRetired();
+        void actions.retired();
+      })}
       onEdit={() => setEditing(true)}
     />
   );

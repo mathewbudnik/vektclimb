@@ -39,4 +39,14 @@ describe('spray copy', () => {
     expect(publishError(new ApiError(409, 'no_photo'))).toBe('Upload a photo first.');
     expect(publishError(new ApiError(500, 'failed'))).toBe("Couldn't publish. Check your connection and try again.");
   });
+  it('words a signed-out or unfinished-profile failure as the sign-in line', () => {
+    for (const f of [uploadError, wallError, publishError]) {
+      expect(f(new ApiError(401, 'unauthorized'))).toBe('Sign in to see this spray wall.');
+      expect(f(new ApiError(403, 'profile_incomplete'))).toBe('Sign in to see this spray wall.');
+    }
+  });
+  it('words a timeout and a too-narrow photo', () => {
+    expect(uploadError(new ApiError(0, 'timeout'))).toBe('That took too long. Check your connection and try again.');
+    expect(uploadError(new PhotoError('too_narrow'))).toBe('That photo is too narrow. Take one that shows more of the wall.');
+  });
 });
