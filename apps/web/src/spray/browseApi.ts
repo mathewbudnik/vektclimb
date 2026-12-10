@@ -27,6 +27,9 @@ async function fail(res: Response): Promise<never> {
   throw err;
 }
 
+/** The worker refused the cursor of a next page (the list changed under it): only a fresh start from page 1 helps. */
+export const isCursorRefused = (e: unknown): boolean => e instanceof ApiError && e.status === 400 && e.code === 'invalid' && (e as BrowseError).reason === 'cursor';
+
 /** One page of a photo's problems. A photo that isn't there (404) throws like any other refusal. */
 export async function fetchBrowsePage(photoId: string, query: BrowseState, cursor: string | null): Promise<SprayProblemPage> {
   const res = await fetch(`/api/spray/photos/${encodeURIComponent(photoId)}/problems?${browseParams(query, cursor)}`, { credentials: 'same-origin' });

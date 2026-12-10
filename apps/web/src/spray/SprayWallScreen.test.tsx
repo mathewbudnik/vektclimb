@@ -74,13 +74,14 @@ describe('SprayWallView', () => {
     vi.stubGlobal('navigator', { onLine: false });
     q = ready(page());
     const h = html();
-    expect(text(h)).toContain("You're offline. Showing what was loaded earlier.");
+    // The problem list prints the line itself (this test mocks it), so the wall page prints none beside it.
+    expect(text(h)).not.toContain("Showing what was loaded earlier");
     expect(text(h)).not.toContain('needs a connection');
     expect(h).toContain('data-problem-browser="w1"');
     expect(h).toContain('data-spray-photo');
     vi.stubGlobal('navigator', { onLine: true });
-    q = { ...ready(page()), isError: true, error: new TypeError('Failed to fetch') };
-    expect(text(html())).toContain("You're offline. Showing what was loaded earlier.");
+    q = { ...ready(page({ canEdit: true, angleLocked: false, wall: { ...page().wall, status: 'draft' } })), isError: true, error: new TypeError('Failed to fetch') };
+    expect(text(html()).match(/Showing what was loaded earlier/g)).toHaveLength(1);
   });
   it('signed out, 401 and profile not finished', () => {
     me = { isPending: false, isError: false, data: undefined };

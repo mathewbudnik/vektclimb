@@ -1,6 +1,6 @@
 // The gym's own foot rules, for its staff, on the wall page: add one, remove one. A problem that used a removed rule keeps its text.
 import { SPRAY_FOOT_RULE_TEXT_MAX } from '@vekt/shared';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { pill } from '../design/pill';
 import { FIELD } from '../lists/styles';
 import { presetAdd, presetError, presetInput, presetRemoveAsk, presetsBuiltIn, presetsHeading } from './browseCopy';
@@ -16,6 +16,13 @@ export function FootPresets({ wallId }: { wallId: string }) {
   const [asking, setAsking] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const confirm = useRef<HTMLDivElement>(null);
+  // The confirm opens below the list, maybe behind the bottom nav: bring it into view and put focus on its button.
+  useEffect(() => {
+    if (asking === null) return;
+    confirm.current?.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+    confirm.current?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+  }, [asking]);
   if (!q.data?.canEdit) return null;
 
   async function run(job: () => Promise<unknown>, then?: () => void) {
@@ -34,7 +41,7 @@ export function FootPresets({ wallId }: { wallId: string }) {
 
   const presets = q.data.presets;
   return (
-    <section data-foot-presets aria-labelledby="foot-presets-h" className="flex flex-col gap-2 border-t border-hair px-4 pt-4">
+    <section data-foot-presets aria-labelledby="foot-presets-h" className="flex flex-col gap-2 border-t border-hair px-4 pt-4 pb-24">
       <h2 id="foot-presets-h" className="text-[17px] font-semibold">{presetsHeading}</h2>
       <p className="text-[15px] text-fg-muted">{presetsBuiltIn}</p>
       {presets.length > 0 && (
@@ -48,7 +55,7 @@ export function FootPresets({ wallId }: { wallId: string }) {
         </ul>
       )}
       {asking !== null && (
-        <div role="alert" className="flex flex-col items-start gap-1 border-y border-hair py-2">
+        <div ref={confirm} role="alert" className="flex flex-col items-start gap-1 border-y border-hair py-2">
           <p className="text-[15px] leading-[1.4]">{presetRemoveAsk(presets.find((p) => p.id === asking)?.label ?? '')}</p>
           <div className="flex gap-2">
             <button type="button" disabled={busy} onClick={() => { const id = asking; setAsking(null); void run(() => actions.remove(id)); }} className={BTN}>Remove</button>

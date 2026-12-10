@@ -327,9 +327,7 @@ test('offline back on the wall: the cards, photo and marks stay with the offline
   expect(mock.lists.length).toBeGreaterThan(before);
 });
 
-// S4 review fix kept the previous list on screen while a new one loads (keepPreviousData), so with no connection a sort that was
-// never loaded shows the old cards under the new sort instead of the line below. The brief wants the line. Unskip with the fix.
-test.fixme('offline: a sort never loaded says it needs a connection, back online loads it', async ({ page, context }) => {
+test('offline: a sort never loaded says it needs a connection, back online loads it', async ({ page, context }) => {
   const mock = await serve(page);
   await page.goto(`/spray/${WALL}`);
   await expect(cards(page)).toHaveCount(24);
@@ -352,8 +350,18 @@ test('a refused cursor on Show more says so and keeps the list', async ({ page }
   await expect(cards(page)).toHaveCount(24);
 });
 
-// The brief wants `Try again` after a refused cursor to start again from page 1; the list has only Show more, which resends the same cursor.
-test.fixme('a refused cursor: Try again restarts from page 1', async () => {});
+test('a refused cursor: Try again restarts from page 1', async ({ page }) => {
+  const mock = await serve(page);
+  await page.goto(`/spray/${WALL}`);
+  await expect(cards(page)).toHaveCount(24);
+  mock.badCursor = true;
+  await page.getByRole('button', { name: 'Show more' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: "Couldn't load more. Try again." })).toBeVisible();
+  mock.badCursor = false;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(cards(page)).toHaveCount(24);
+  await expect(page.getByRole('button', { name: 'Show more' })).toBeVisible();
+});
 
 test('staff: add a foot rule, a taken name gets its line, remove asks first', async ({ page }) => {
   const mock = await serve(page, { staff: true });

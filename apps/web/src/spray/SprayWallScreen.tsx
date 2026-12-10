@@ -82,7 +82,7 @@ function Loaded({ page, go, offline }: { page: SprayWallPage; go: (href: string)
         {angleLine(wall.angleDeg)} · {gym.name}
         {page.canEdit && wall.status === 'draft' ? ' · Draft' : ''}
       </p>
-      {offline && <p role="status" className="px-4 pb-2 text-[13px] text-fg-muted">{offlineCached}</p>}
+      {offline && !(wall.status === 'published' && wall.photo) && <p role="status" className="px-4 pb-2 text-[13px] text-fg-muted">{offlineCached}</p>}
       <Photo page={page} photoUrl={photoUrl} />
       {wall.status === 'published' && wall.photo && (
         <>

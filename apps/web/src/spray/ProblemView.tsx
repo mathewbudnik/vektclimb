@@ -2,7 +2,7 @@
 // can do with it (edit and delete your own, hide as gym staff, report someone else's). Game-free. `ProblemViewView` is router-free.
 import { useParams, useRouter, useSearch } from '@tanstack/react-router';
 import { SETTER_TAGS, decodeCardHolds, footRuleLabel, gradeLabelOf, parseBrowseKey, roleCounts, type FootRuleKey, type SprayProblem, type SprayProblemCard } from '@vekt/shared';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
 import { pill } from '../design/pill';
 import { TEXT_BUTTON } from '../lists/styles';
@@ -149,6 +149,16 @@ function StepRow({ steps }: { steps: Steps }) {
       </button>
     </div>
   );
+}
+
+/** The loading line shows only after 150 ms, so a problem that is there at once never flashes it. It is in the page from the start, for assistive technology. */
+function LoadingLine({ children }: { children: ReactNode }) {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setShown(true), 150);
+    return () => clearTimeout(t);
+  }, []);
+  return <p className={`text-[15px] text-fg-muted ${shown ? '' : 'invisible'}`} aria-busy="true">{children}</p>;
 }
 
 const KNOWN = { presets: null, tags: SETTER_TAGS } as const;
@@ -340,7 +350,7 @@ export function ProblemViewView({ problemId, list, go, back }: { problemId: stri
         <button type="button" onClick={() => void q.refetch()} className={TEXT_BUTTON}>Try again</button>
       </Quiet>
     );
-  else if (me.isPending || q.isPending) body = <Quiet><p className="text-[15px] text-fg-muted" aria-busy="true">Loading the problem</p></Quiet>;
+  else if (me.isPending || q.isPending) body = <Quiet><LoadingLine>Loading the problem</LoadingLine></Quiet>;
   else
     body = (
       <Quiet>

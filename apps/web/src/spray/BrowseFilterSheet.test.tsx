@@ -61,6 +61,12 @@ describe('BrowseFilterSheet', () => {
     expect(html(DEFAULT_BROWSE, 0).match(/<button[^>]*data-apply[^>]*>/)?.[0]).toContain('disabled=""');
     expect(html(DEFAULT_BROWSE, 5).match(/<button[^>]*data-apply[^>]*>/)?.[0]).not.toContain('disabled=""');
   });
+  it('gives every chip its own key (Any rule and Any feet differ)', () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    html();
+    expect(err.mock.calls.map((c) => String(c[0])).filter((m) => m.includes('same key'))).toEqual([]);
+    err.mockRestore();
+  });
   it('has Clear filters', () => {
     expect(text(html())).toContain('Clear filters');
   });

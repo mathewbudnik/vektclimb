@@ -55,10 +55,10 @@ export function BrowseFilterSheet({
     onDraft?.(next);
   };
   const full = draft.tags.length >= SPRAY_BROWSE_TAGS_MAX;
-  const foot: { value: string | null; label: string }[] = [
-    { value: null, label: 'Any rule' },
-    ...Object.entries(SPRAY_FOOT_RULES).map(([key, label]) => ({ value: key, label })),
-    ...presets.map((p) => ({ value: `p:${p.id}`, label: p.label })),
+  const foot: { id: string; value: string | null; label: string }[] = [
+    { id: 'no-rule', value: null, label: 'Any rule' },
+    ...Object.entries(SPRAY_FOOT_RULES).map(([key, label]) => ({ id: `builtin:${key}`, value: key, label })),
+    ...presets.map((p) => ({ id: `preset:${p.id}`, value: `p:${p.id}`, label: p.label })),
   ];
   return (
     <Sheet title="Filter problems" onClose={onClose}>
@@ -80,7 +80,7 @@ export function BrowseFilterSheet({
           <p className="text-[15px] font-medium">Foot rule</p>
           <div role="radiogroup" aria-label="Foot rule" className="flex flex-wrap gap-2">
             {foot.map((f) => (
-              <button key={f.value ?? 'any'} type="button" role="radio" aria-checked={draft.foot === f.value} onClick={() => change({ ...draft, foot: f.value as BrowseState['foot'] })} className={RADIO}>{f.label}</button>
+              <button key={f.id} type="button" role="radio" aria-checked={draft.foot === f.value} onClick={() => change({ ...draft, foot: f.value as BrowseState['foot'] })} className={RADIO}>{f.label}</button>
             ))}
           </div>
         </div>

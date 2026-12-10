@@ -16,6 +16,7 @@ type B = {
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
   isFetchNextPageError: boolean;
+  isPlaceholderData: boolean;
   fetchStatus: 'idle' | 'fetching' | 'paused';
   fetchNextPage: () => Promise<unknown>;
   refetch: () => void;
@@ -29,7 +30,7 @@ vi.mock('../safety/PersonMenu', () => ({ Sheet: ({ children }: { children: React
 const { ProblemBrowser } = await import('./ProblemBrowser');
 
 const page = (items: SprayProblemCard[], nextCursor: string | null = null, total: number | null = items.length) => ({ items, nextCursor, total });
-const ready = (pages: ReturnType<typeof page>[]): B => ({ isPending: false, isError: false, error: null, data: { pages }, hasNextPage: pages[pages.length - 1]?.nextCursor != null, isFetchingNextPage: false, isFetchNextPageError: false, fetchStatus: 'idle', fetchNextPage: async () => ({}), refetch: noop });
+const ready = (pages: ReturnType<typeof page>[]): B => ({ isPending: false, isError: false, error: null, data: { pages }, hasNextPage: pages[pages.length - 1]?.nextCursor != null, isFetchingNextPage: false, isFetchNextPageError: false, isPlaceholderData: false, fetchStatus: 'idle', fetchNextPage: async () => ({}), refetch: noop });
 const html = () =>
   renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
@@ -105,6 +106,32 @@ describe('ProblemBrowser list', () => {
   it('says so when loading more failed', () => {
     b = { ...b, isFetchNextPageError: true };
     expect(text(html())).toContain("Couldn't load more. Try again.");
+  });
+  it('offline, a previous list kept only as a placeholder is not shown: these problems need a connection, with Try again', () => {
+    vi.stubGlobal('navigator', { onLine: false });
+    b = { ...b, isPlaceholderData: true, fetchStatus: 'paused', isPending: true };
+    const h = html();
+    const t = text(h);
+    expect(t).toContain("You're offline. These problems need a connection.");
+    expect(t).toContain('Try again');
+    expect(t).not.toContain('Showing what was loaded earlier');
+    expect(h).not.toContain('data-problem-list');
+  });
+  it('online, a placeholder list stays, dimmed and busy', () => {
+    b = { ...b, isPlaceholderData: true, fetchStatus: 'fetching', isPending: false };
+    const ul = html().match(/<ul[^>]*data-problem-list[^>]*>/)?.[0] ?? '';
+    expect(ul).toContain('aria-busy="true"');
+    expect(ul).toContain('opacity-50');
+  });
+  it('a refused cursor offers Try again that starts from page 1, not Show more', () => {
+    b = { ...b, isFetchNextPageError: true, error: Object.assign(new ApiError(400, 'invalid'), { reason: 'cursor' }) };
+    const h = html();
+    expect(text(h)).toContain("Couldn't load more. Try again.");
+    expect(h).toMatch(/<button[^>]*data-restart[^>]*>Try again<\/button>/);
+    expect(h).not.toContain('>Show more<');
+  });
+  it('the search box hides the browser own clear button, so there is one', () => {
+    expect(html().match(/<input[^>]*type="search"[^>]*>/)?.[0]).toContain('webkit-search-cancel-button');
   });
   it('loading', () => {
     b = { ...b, isPending: true, data: undefined, fetchStatus: 'fetching' };

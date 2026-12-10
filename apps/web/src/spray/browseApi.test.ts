@@ -1,7 +1,8 @@
 import { browseKey } from '@vekt/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_BROWSE } from './browseFilter';
-import { SPRAY_BROWSE_GC_MS, SPRAY_GC_MS, addFootRule, fetchBrowsePage, fetchFootRules, removeFootRule, sprayBrowseCountKey, sprayBrowseKey, sprayFootRulesKey } from './browseApi';
+import { ApiError } from '../session';
+import { SPRAY_BROWSE_GC_MS, isCursorRefused, SPRAY_GC_MS, addFootRule, fetchBrowsePage, fetchFootRules, removeFootRule, sprayBrowseCountKey, sprayBrowseKey, sprayFootRulesKey } from './browseApi';
 
 const reply = (status: number, body: unknown = {}) => vi.fn(async () => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }));
 afterEach(() => vi.unstubAllGlobals());
@@ -73,5 +74,15 @@ describe('foot rules', () => {
     await expect(addFootRule('w1', 'x')).rejects.toMatchObject({ code: 'invalid', reason: 'link' });
     vi.stubGlobal('fetch', reply(409, { error: 'name_taken' }));
     await expect(addFootRule('w1', 'x')).rejects.toMatchObject({ status: 409, code: 'name_taken' });
+  });
+});
+
+describe('isCursorRefused', () => {
+  it('is a 400 invalid with reason cursor, and nothing else', () => {
+    expect(isCursorRefused(Object.assign(new ApiError(400, 'invalid'), { reason: 'cursor' }))).toBe(true);
+    expect(isCursorRefused(Object.assign(new ApiError(400, 'invalid'), { reason: 'grade' }))).toBe(false);
+    expect(isCursorRefused(new ApiError(500, 'failed'))).toBe(false);
+    expect(isCursorRefused(new TypeError('x'))).toBe(false);
+    expect(isCursorRefused(null)).toBe(false);
   });
 });

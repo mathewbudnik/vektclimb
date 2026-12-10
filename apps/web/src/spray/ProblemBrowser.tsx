@@ -1,10 +1,12 @@
 // "Problems" on a wall page: everyone's published problems on the wall's current photo, or just yours, with a name search, a sort,
 // a filter sheet and a cut-out photo on every card. Router-free: links go through `go`. Game-free.
 import { SETTER_TAGS, SPRAY_BROWSE_SORTS, SPRAY_SEARCH_MAX, browseKey, type Pt, type SprayBrowseSort } from '@vekt/shared';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Segmented } from '../design/Segmented';
 import { pill } from '../design/pill';
 import { FIELD, TEXT_BUTTON } from '../lists/styles';
+import { isCursorRefused, sprayBrowseKey } from './browseApi';
 import { BrowseFilterSheet } from './BrowseFilterSheet';
 import * as copy from './browseCopy';
 import { activeCount, clearedBrowse, writeBrowse, type BrowseState } from './browseFilter';
@@ -35,6 +37,7 @@ export function ProblemBrowser({
 }) {
   const [visit] = useState(() => startVisit(wall.id, KNOWN));
   const [state, setState] = useState<BrowseState>(visit.state);
+  const key = browseKey(photo.id, state);
   const [setterName, setSetterName] = useState(visit.setterName);
   const [text, setText] = useState(visit.state.q ?? '');
   const [sheet, setSheet] = useState(false);
@@ -47,12 +50,17 @@ export function ProblemBrowser({
   const rules = useFootRules(wall.id);
   const holds = useHolds(photo.id, true, true);
   const count = useBrowseCount(photo.id, sheet ? (draft ?? state) : null);
-  const pages = browse.data?.pages;
+  const qc = useQueryClient();
+  const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  // The previous list stays on screen while a new filter loads online; with no connection it is not this filter's list, so it goes.
+  const stale = browse.isPlaceholderData && (offline || browse.fetchStatus === 'paused');
+  const pages = stale ? undefined : browse.data?.pages;
+  // Cards link with the key of the list they came from, which is the previous one while a placeholder shows.
+  const shownKey = useRef(key);
+  if (!browse.isPlaceholderData) shownKey.current = key;
   const items = pages?.flatMap((p) => p.items) ?? [];
   const total = pages?.[0]?.total ?? null;
-  const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
   const holdMap = useMemo(() => new Map<string, Pt[]>((holds.data?.holds ?? []).map((h) => [h.id, h.points as Pt[]])), [holds.data]);
-  const key = browseKey(photo.id, state);
 
   // What the list looks like is kept for the visit (going back from a problem) and the filters for next time.
   useEffect(() => {
@@ -129,14 +137,17 @@ export function ProblemBrowser({
       ) : (
         <ul ref={list} data-problem-list aria-labelledby="problems-h" aria-busy={browse.isPlaceholderData} className={`flex flex-col ${browse.isPlaceholderData ? 'opacity-50' : ''}`}>
           {items.map((c) => (
-            <ProblemCard key={c.id} card={c} href={problemHref(c.id, key)} holds={holdMap} photo={photo} url={url} go={go} view={state.view} />
+            <ProblemCard key={c.id} card={c} href={problemHref(c.id, shownKey.current)} holds={holdMap} photo={photo} url={url} go={go} view={state.view} />
           ))}
         </ul>
       );
   } else if (browse.isPending || !browse.isError) {
     body =
       offline || browse.fetchStatus === 'paused' ? (
-        <p role="status" className="px-4 py-2 text-[15px] text-fg-muted">{copy.offlineMissing}</p>
+        <div className="flex flex-col items-start gap-1 px-4">
+          <p role="status" className="text-[15px] text-fg-muted">{copy.offlineMissing}</p>
+          <button type="button" onClick={() => void browse.refetch()} className={TEXT_BUTTON}>{copy.tryAgain}</button>
+        </div>
       ) : (
         <p role="status" className="px-4 py-2 text-[15px] text-fg-muted" aria-busy="true">{copy.loading}</p>
       );
@@ -173,7 +184,7 @@ export function ProblemBrowser({
             onChange={(e) => setText(e.target.value)}
             autoComplete="off"
             enterKeyHint="search"
-            className={`${FIELD} min-h-11 pr-11 ${FOCUS_RING}`}
+            className={`${FIELD} min-h-11 pr-11 [&::-webkit-search-cancel-button]:hidden ${FOCUS_RING}`}
           />
           {text !== '' && (
             <button type="button" aria-label={copy.clearSearch} onClick={() => setText('')} className={`vekt-press absolute inset-y-0 right-0 grid min-h-11 min-w-11 place-items-center text-fg-muted ${FOCUS_RING}`}>
@@ -223,22 +234,29 @@ export function ProblemBrowser({
           )}
         </div>
       </div>
-      {pages && (offline || browse.error instanceof TypeError) && <p role="status" className="px-4 pb-2 text-[13px] text-fg-muted">{copy.offlineCached}</p>}
+      {pages && (offline || (browse.isError && browse.error instanceof TypeError)) && <p role="status" className="px-4 pb-2 text-[13px] text-fg-muted">{copy.offlineCached}</p>}
       {body}
       {pages && browse.hasNextPage && (
         <div className="flex flex-col items-start gap-1 px-4 pt-2">
           {browse.isFetchNextPageError && <p role="alert" className="text-[15px]">{copy.moreError}</p>}
-          <button
-            type="button"
-            disabled={browse.isFetchingNextPage}
-            onClick={() => {
-              setFocusAt(items.length);
-              void browse.fetchNextPage();
-            }}
-            className={BTN}
-          >
-            {copy.showMore}
-          </button>
+          {browse.isFetchNextPageError && isCursorRefused(browse.error) ? (
+            // The list changed under the cursor: start again from page 1.
+            <button type="button" data-restart onClick={() => void qc.resetQueries({ queryKey: sprayBrowseKey(photo.id, key) })} className={BTN}>
+              {copy.tryAgain}
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={browse.isFetchingNextPage}
+              onClick={() => {
+                setFocusAt(items.length);
+                void browse.fetchNextPage();
+              }}
+              className={BTN}
+            >
+              {copy.showMore}
+            </button>
+          )}
         </div>
       )}
       {sheet && (
