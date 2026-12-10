@@ -5,7 +5,7 @@ import type { BulkTag, BulkTagResult, SetterClimb, SetterTag, SetterWall } from 
 import { ClimbCard } from '../ClimbCard';
 import { KEYS, SetterError } from '../api';
 import { TagModeBar } from './TagModeBar';
-import { createTapper, hasTag, pickTag, revert, settle, tapFailLine, tapFullLine, tagModeLabel, withSavedTags, writeSavedTags, type Pending, type Sent } from './tagMode';
+import { bulkTagLine, createTapper, hasTag, pickTag, revert, settle, tapFailLine, tapFullLine, tagModeLabel, withSavedTags, writeSavedTags, type Pending, type Sent } from './tagMode';
 import { hideCompleted } from './zoneList';
 
 const climb = (id: string, over: Partial<SetterClimb> = {}) => ({ id, grade: 3, colorId: 'red', status: 1, setterIds: [], tags: [], dateSet: 0, ...over }) as SetterClimb;
@@ -79,10 +79,10 @@ describe('the tag mode bar', () => {
   });
 
   it('shows a failed tap in the bar, which stays on screen (audit S2)', () => {
-    const line = tapFailLine('League Boulder', 'V4 on Hummingbird 7');
-    expect(line).toBe('Couldn’t save League Boulder on V4 on Hummingbird 7. Tap it again.');
+    const line = tapFailLine('League Boulder', 'Red V4 on Hummingbird 7');
+    expect(line).toBe('Couldn’t tag Red V4 on Hummingbird 7 with League Boulder. Tap it again.');
     const html = renderToStaticMarkup(<TagModeBar tags={[gymTag('tag-a', 'Comp')]} picked="tag-a" onPick={noop} count={0} onDone={noop} problem={line} />);
-    expect(html).toMatch(/role="alert"[^>]*>Couldn’t save League Boulder on V4 on Hummingbird 7\. Tap it again\.</);
+    expect(html).toMatch(/role="alert"[^>]*>Couldn’t tag Red V4 on Hummingbird 7 with League Boulder\. Tap it again\.</);
     expect(renderToStaticMarkup(<TagModeBar tags={[]} picked="tag-a" onPick={noop} count={0} onDone={noop} />)).not.toContain('role="alert"');
   });
 
@@ -95,13 +95,13 @@ describe('the tag mode bar', () => {
 describe('a card in tag mode', () => {
   it('names the tag in the checkbox label', () => {
     const card = { id: 'c1', grade: 'V4', hex: '#000', hex2: null, setAt: null, wallName: 'Hummingbird 7', setterName: null, hasTags: false, hasMedia: false, placed: false, statusLabel: 'Complete' };
-    const html = renderToStaticMarkup(<ClimbCard climb={card} onOpen={noop} onStatus={noop} onMenu={noop} selectable onSelect={noop} selectLabel="League Boulder on V4 on Hummingbird 7" />);
-    expect(html).toContain('aria-label="League Boulder on V4 on Hummingbird 7"');
+    const html = renderToStaticMarkup(<ClimbCard climb={card} onOpen={noop} onStatus={noop} onMenu={noop} selectable onSelect={noop} selectLabel="Tag Red V4 on Hummingbird 7 with League Boulder" />);
+    expect(html).toContain('aria-label="Tag Red V4 on Hummingbird 7 with League Boulder"');
     expect(html).not.toContain('aria-label="Select V4');
   });
 
   it('labels the checkbox with the picked tag and the climb', () => {
-    expect(tagModeLabel('tag-a', [gymTag('tag-a', 'League Boulder')], 'V4 on Hummingbird 7')).toBe('League Boulder on V4 on Hummingbird 7');
+    expect(tagModeLabel('tag-a', [gymTag('tag-a', 'League Boulder')], 'Red V4 on Hummingbird 7')).toBe('Tag Red V4 on Hummingbird 7 with League Boulder');
   });
 });
 
@@ -196,7 +196,7 @@ describe('tapping cards in tag mode', () => {
       throw new SetterError(400, 'invalid', [], undefined, undefined, undefined, 'tags');
     });
     expect(await full.tap({ tag: 'tag-a', pending: new Map() }, climb('c1'), new Set(['c1']))!.done).toEqual({ ok: false, notice: null, full: true });
-    expect(tapFullLine('V4 on Hummingbird 7')).toBe('V4 on Hummingbird 7 already has 30 tags.');
+    expect(tapFullLine('Red V4 on Hummingbird 7')).toBe('Red V4 on Hummingbird 7 already has 30 tags.');
   });
 
   it('a tap kept on the phone stays lit until a read agrees: it never counts as finished (audit S3)', async () => {
@@ -247,5 +247,21 @@ describe('the wall cache after a tap (audit S1)', () => {
     expect(qc.getQueryState(KEYS.wall('w1'))!.dataUpdatedAt).toBe(1000);
     expect(qc.getQueryData<SetterWall>(KEYS.wall('w1', 'p'))!.current!.climbs[0]).toMatchObject({ version: 2 });
     expect(qc.getQueryState(KEYS.wall('w1', 'p'))!.dataUpdatedAt).toBe(2000);
+  });
+});
+
+describe('the bulk Tag sheet’s refusals (final review minor 1)', () => {
+  const climbs = [
+    { name: 'Red V3 on Hummingbird 7', tags: ['tag-a'] },
+    { name: 'Red V4 on Hummingbird 7', tags: Array.from({ length: 30 }, (_, i) => String(i)) },
+  ];
+  it('names the climb that would pass 30 tags', () => {
+    expect(bulkTagLine(new SetterError(400, 'invalid', [], undefined, undefined, undefined, 'tags'), climbs, ['tag-b'])).toBe('Red V4 on Hummingbird 7 already has 30 tags.');
+  });
+  it('says a removed tag should be reloaded', () => {
+    expect(bulkTagLine(new SetterError(400, 'unknown_tag'), climbs, ['tag-b'])).toBe('That tag was removed. Reload the tags and try again.');
+  });
+  it('keeps the old line for anything else', () => {
+    expect(bulkTagLine(new TypeError('Failed to fetch'), climbs, ['tag-b'])).toBe('That didn’t go through. Reload and try again.');
   });
 });

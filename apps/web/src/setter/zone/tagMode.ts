@@ -33,14 +33,25 @@ export function settle(pending: Pending, climbs: Tagged[], tag: string, { sentAf
 /** Picking the tag already picked keeps its taps; another tag starts with none. */
 export const pickTag = (mode: TagMode, tag: string): TagMode => (mode.tag === tag ? mode : { tag, pending: new Map() });
 
-/** A card's checkbox label in tag mode, once a tag is picked; `climb` is "V4 on Hummingbird 7". */
-export const tagModeLabel = (tag: string, tags: SetterTag[], climb: string): string => `${tagName(tags, tag)} on ${climb}`;
+/** A card's checkbox label in tag mode, once a tag is picked; `climb` is climbName's "Red V4 on Hummingbird 7". */
+export const tagModeLabel = (tag: string, tags: SetterTag[], climb: string): string => `Tag ${climb} with ${tagName(tags, tag)}`;
 
-/** The tag mode bar's line for a tap that didn't save; `climb` is "V4 on Hummingbird 7". */
-export const tapFailLine = (tag: string, climb: string): string => `Couldn’t save ${tag} on ${climb}. Tap it again.`;
+/** The tag mode bar's line for a tap that didn't save. */
+export const tapFailLine = (tag: string, climb: string): string => `Couldn’t tag ${climb} with ${tag}. Tap it again.`;
 
-/** The line for a tap refused because the climb has the most tags a climb can have. */
+/** The line for a tag refused because the climb has the most tags a climb can have. */
 export const tapFullLine = (climb: string): string => `${climb} already has 30 tags.`;
+
+/** The bulk Tag sheet's line for a refused save: the climb that would pass 30 tags, a tag removed meanwhile, else the
+ *  general line. `climbs` are the picked ones, named. */
+export function bulkTagLine(e: unknown, climbs: { name: string; tags: string[] }[], add: string[]): string {
+  if (e instanceof SetterError && e.status === 400 && e.field === 'tags') {
+    const full = climbs.find((c) => new Set([...c.tags, ...add]).size > 30);
+    return full ? tapFullLine(full.name) : 'A climb would have more than 30 tags.';
+  }
+  if (e instanceof SetterError && e.code === 'unknown_tag') return 'That tag was removed. Reload the tags and try again.';
+  return 'That didn’t go through. Reload and try again.';
+}
 
 /** Undoes a failed tap: the card goes back to what the server says, unless a later tap has changed it since. */
 export function revert(pending: Pending, id: string, on: boolean): Pending {

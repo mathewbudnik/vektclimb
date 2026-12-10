@@ -19,7 +19,7 @@ import { dayOfMs } from './calendar';
 import { holdersLine, notYoursLine, othersRemoved, setTitle, readHideFinished, setEditBody, setEditMessage, statusChoices, statusMessage, writeHideFinished } from './wallList';
 import { Sheet } from './Sheet';
 import { Field, input, toDay } from './fields';
-import { gradeLabel, nClimbs } from './grades';
+import { climbName, gradeLabel, nClimbs } from './grades';
 import { useWallKind } from './apiRopes';
 import { useGymTags } from './apiTags';
 import { useMediaEnabled, useSetMedia } from './apiMedia';
@@ -40,7 +40,7 @@ import { TagsView } from './zone/TagsTab';
 import { PhotoTab } from './zone/PhotoTab';
 import { readZoneTab, setterCards, tagCounts, writeZoneTab, type ZoneTab } from './zone/tabData';
 import { TagModeBar } from './zone/TagModeBar';
-import { createTapper, hasTag, pickTag, revert, sendTap, settle, tagModeLabel, tapFailLine, tapFullLine, writeSavedTags, type TagMode } from './zone/tagMode';
+import { bulkTagLine, createTapper, hasTag, pickTag, revert, sendTap, settle, tagModeLabel, tapFailLine, tapFullLine, writeSavedTags, type TagMode } from './zone/tagMode';
 import { NO_FILTER, filterClimbs, hideCompleted, menuItems, setProgress, sortClimbs, toggleId, withPicked, type Dir, type Filter, type MenuId, type Sort } from './zone/zoneList';
 
 type Shown = { kind: SetterSet['status']; shown: SetterSet | null };
@@ -210,7 +210,7 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
     void refresh().catch(() => undefined);
   };
   const shownIds = new Set(rows.map((c) => c.id));
-  const climbLine = (c: Pick<SetterClimb, 'grade'>) => `${gradeLabel(c.grade, wallKind)} on ${name}`;
+  const climbLine = (c: Pick<SetterClimb, 'colorId' | 'grade'>) => climbName(c, colors, wallKind, name);
   aboutTap.current = (body) => {
     const key = body.add[0] ?? body.remove[0] ?? '';
     const c = climbs.find((x) => x.id === body.ids[0]);
@@ -262,8 +262,9 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
       setSelecting(false);
       setPickedRaw([]);
       await refresh().catch(() => undefined); // the tags are saved; a failed re-read is not "didn't go through"
-    } catch {
-      setError('That didn’t go through. Reload and try again.');
+    } catch (e) {
+      const named = climbs.filter((c) => picked.includes(c.id)).map((c) => ({ name: climbLine(c), tags: c.tags.filter((t) => !remove.includes(t)) }));
+      setError(bulkTagLine(e, named, add));
     } finally {
       setBusy(false);
     }
@@ -561,7 +562,7 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
                 path: `/climbs/${c.id}`,
                 body: statusEdit(c, status, myStaffId(me.data?.email, g.staff)),
                 what: `Status: ${STATUS_NAMES[status] ?? status}`,
-                climb: `${colors.get(c.colorId ?? '')?.name.toLowerCase() ?? 'unpainted'} ${gradeLabel(c.grade, wallKind)} on ${name}`,
+                climb: climbLine(c),
                 climbId: c.id,
                 slug,
               });

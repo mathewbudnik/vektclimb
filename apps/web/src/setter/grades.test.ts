@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ROPE_GRADES } from '@vekt/shared';
-import { GRADES, gradeLabel, gradesFor } from './grades';
+import { GRADES, climbName, gradeLabel, gradesFor } from './grades';
 
 describe('gradeLabel', () => {
   it('shows V? for no grade and V{n} otherwise', () => {
@@ -21,5 +21,16 @@ describe('rope walls', () => {
   it('lists 5.Intro to 5.14d for a rope wall and V0 to V17 for a boulder wall', () => {
     expect(gradesFor('rope').map((g) => gradeLabel(g, 'rope'))).toEqual([...ROPE_GRADES]);
     expect(gradesFor('boulder')).toEqual(GRADES);
+  });
+});
+
+describe('climbName', () => {
+  const colors = new Map([['red', { name: 'Red' }]]);
+  it('names a climb by colour, grade and wall, the colour as the colour list has it', () => {
+    expect(climbName({ colorId: 'red', grade: 4 }, colors, 'boulder', 'Hummingbird 7')).toBe('Red V4 on Hummingbird 7');
+  });
+  it('leaves out a colour it doesn’t know', () => {
+    expect(climbName({ colorId: null, grade: 4 }, colors, 'boulder', 'Hummingbird 7')).toBe('V4 on Hummingbird 7');
+    expect(climbName({ colorId: 'gone', grade: 4 }, colors, 'boulder', 'Hummingbird 7')).toBe('V4 on Hummingbird 7');
   });
 });
