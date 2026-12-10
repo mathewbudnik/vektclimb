@@ -19,6 +19,7 @@ import { Sheet } from './Sheet';
 import { Field, input, toDay } from './fields';
 import { gradeLabel, nClimbs } from './grades';
 import { useWallKind } from './apiRopes';
+import { useGymTags } from './apiTags';
 import { useMediaEnabled, useSetMedia } from './apiMedia';
 import { Note, SetterShell, primary } from './SetterShell';
 import { TagSheet } from './TagSheet';
@@ -84,6 +85,7 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
   const navigate = useNavigate();
   const refresh = useRefreshSetter();
   const gym = useSetterGym(slug);
+  const gymTags = useGymTags(slug).data ?? [];
   const me = useSetterMe();
   const [sort, setSort] = useState<Sort>('wall');
   const [dir, setDir] = useState<Dir>('asc');
@@ -342,7 +344,7 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
             wall: <WallTab slug={slug} wallId={w.id} climbs={climbs} colors={g.colors} kind={wallKind} />,
             gym: <GymTab slug={slug} colors={g.colors} kind={wallKind} />,
             setters: <SettersView cards={setterCards(climbs, staff, g.colors)} kind={wallKind} />,
-            tags: <TagsView counts={tagCounts(climbs)} group={tagGroup} onGroup={setTagGroup} />,
+            tags: <TagsView counts={tagCounts(climbs, gymTags)} group={tagGroup} onGroup={setTagGroup} />,
             photo: <PhotoTab slug={slug} wall={w} set={shown} role={g.role} />,
           }}
         />
@@ -431,7 +433,7 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
           }}
         />
       )}
-      {filtering && <FilterSheet filter={filter} onChange={setFilter} onClose={() => setFiltering(false)} grades={usedGrades} statuses={usedStatuses} colorIds={[...new Set([...usedColors, ...filter.colorIds])]} colors={colors} setters={usedSetters} tags={withPicked(usedTags, filter.tags)} />}
+      {filtering && <FilterSheet filter={filter} onChange={setFilter} onClose={() => setFiltering(false)} grades={usedGrades} statuses={usedStatuses} colorIds={[...new Set([...usedColors, ...filter.colorIds])]} colors={colors} setters={usedSetters} tags={withPicked(usedTags, filter.tags)} gymTags={gymTags} />}
       {stripBy && (
         <StripSheet
           by={stripBy.by}
@@ -444,6 +446,7 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
           colorIds={usedColors}
           colors={colors}
           tags={usedTags}
+          gymTags={gymTags}
         />
       )}
       {menuFor && (
@@ -485,7 +488,7 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
           }}
         />
       )}
-      {tagging && <TagSheet count={picked.length} busy={busy} onApply={(add, remove) => void tag(add, remove)} onClose={() => setTagging(false)} />}
+      {tagging && <TagSheet count={picked.length} tags={gymTags} busy={busy} onApply={(add, remove) => void tag(add, remove)} onClose={() => setTagging(false)} />}
     </Shell>
   );
 }

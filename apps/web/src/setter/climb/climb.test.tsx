@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SetterClimb, SetterColor, SetterGym, SetterStaff } from '@vekt/shared';
+import type { SetterClimb, SetterColor, SetterGym, SetterStaff, SetterTag } from '@vekt/shared';
 import { KEYS, editOf } from '../api';
 import { MEDIA_KEYS } from '../apiMedia';
 import { AddClimbDialog, addClimb } from '../AddClimbDialog';
@@ -35,6 +35,11 @@ function buttons(node: ReactNode): ReactElement<{ onClick?: () => void; 'aria-la
 }
 const textOf = (node: ReactNode): string =>
   Array.isArray(node) ? node.map(textOf).join('') : isValidElement(node) ? textOf((node.props as { children?: ReactNode }).children) : node == null || typeof node === 'boolean' ? '' : String(node);
+
+const gymTags: SetterTag[] = [
+  { id: 'tag-1', key: 'tag-1', name: 'League Boulder', type: 'custom', color: '#000000', icon: 'circle', builtin: false, retired: false },
+  { id: 'holds-crimp', key: 'holds-crimp', name: 'Crimp', type: 'grip', color: '#e07b24', icon: 'hand-paper', builtin: true, retired: false },
+];
 
 beforeEach(() => vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200 }))));
 
@@ -98,7 +103,7 @@ describe('add a climb: Select colour & grade', () => {
 describe('the climb sheet as Plastic’s rows', () => {
   const value: RowFields = { colorId: 'red', grade: 1, setterIds: ['jul'], notes: 'Heel hook start', pin: [3, 4], tags: [], points: 120, benchmark: true, gem: false, name: null, risk: 1, intensity: 2, complexity: 0 };
   const rows = (o: Partial<Parameters<typeof ClimbRows>[0]> = {}, media = false) =>
-    html(<ClimbRows climbId="c1" value={value} set={() => undefined} colors={colors} staff={staff} kind="boulder" readOnly={false} wall={null} others={[]} media={<span>photos</span>} {...o} />, { media });
+    html(<ClimbRows climbId="c1" value={value} set={() => undefined} colors={colors} staff={staff} kind="boulder" readOnly={false} wall={null} others={[]} media={<span>photos</span>} tags={gymTags} {...o} />, { media });
 
   it('has Plastic’s rows in Plastic’s order, with Risk, Intensity and Complexity last', () => {
     const page = rows({}, true);
@@ -117,6 +122,10 @@ describe('the climb sheet as Plastic’s rows', () => {
     expect(page).toMatch(/Location<\/span><span[^>]*><svg/); // the ✓
     expect(page).toMatch(/Benchmark<\/span><input type="checkbox"[^>]*checked=""/);
     expect(rows({ value: { ...value, pin: null } })).toContain('Not placed');
+  });
+
+  it('names the Tags summary from the gym’s tags', () => {
+    expect(rows({ value: { ...value, tags: ['tag-1', 'holds-crimp'] } })).toContain('League Boulder, Crimp');
   });
 
   it('leaves Media out while media is off', () => {
@@ -162,7 +171,7 @@ describe('moving a climb to another wall', () => {
   const home = { id: 'w13', name: 'Hummingbird 13' };
   const choices = [{ id: 'w12', name: 'Hummingbird 12' }];
   const rows = (o: Partial<Parameters<typeof ClimbRows>[0]> = {}) =>
-    html(<ClimbRows climbId="c1" value={value} set={() => undefined} colors={colors} staff={staff} kind="boulder" readOnly={false} wall={null} others={[]} media={null} {...o} />);
+    html(<ClimbRows climbId="c1" value={value} set={() => undefined} colors={colors} staff={staff} kind="boulder" readOnly={false} wall={null} others={[]} media={null} tags={gymTags} {...o} />);
 
   it('a Wall row sits before Location and names the climb’s wall', () => {
     const page = rows({ move: { wallId: 'w13', home, choices, onWall: () => undefined } });

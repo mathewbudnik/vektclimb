@@ -3,13 +3,14 @@
 // "Mine" keeps the signed-in setter's climbs. Counts only; no climber names.
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
-import { feedbackLean, type FeedbackClimb, type SetterColor } from '@vekt/shared';
+import { feedbackLean, type FeedbackClimb, type SetterColor, type SetterTag } from '@vekt/shared';
 import { wallLabel } from '../api';
 import { csvHref, useFeedback } from '../apiData';
 import { chipTall } from '../fields';
 import { gradeLabel } from '../grades';
 import { Swatch } from '../Swatch';
-import { tagLabel } from '../tags';
+import { useGymTags } from '../apiTags';
+import { tagName } from '../tags';
 
 type Lean = 'harder' | 'easier' | 'all';
 const LEANS: { id: Lean; label: string }[] = [
@@ -33,7 +34,7 @@ export function leanLine(c: Pick<FeedbackClimb, 'grade' | 'consensus' | 'votes'>
   return c.consensus != null ? `Climbers say ${gradeLabel(c.consensus)}: ${lean}${votes}` : `Climbers lean ${lean}${votes}`;
 }
 
-function Row({ slug, c, colors }: { slug: string; c: FeedbackClimb; colors: SetterColor[] }) {
+function Row({ slug, c, colors, tags }: { slug: string; c: FeedbackClimb; colors: SetterColor[]; tags: SetterTag[] }) {
   const paint = colors.find((k) => k.name === c.colorName) ?? { name: c.colorName ?? 'colour', hex: c.hex, hex2: c.hex2 };
   const styles = top(c.climberStyles);
   const reactions = top(c.reactions, 4);
@@ -56,11 +57,11 @@ function Row({ slug, c, colors }: { slug: string; c: FeedbackClimb; colors: Sett
       <td className={`${cell} text-right tabular-nums`}>{c.sends}</td>
       <td className={`${cell} text-right tabular-nums`}>{c.tries}</td>
       <td className={`${cell} min-w-[12rem]`}>
-        {styles.length ? styles.map(([s, n]) => `${tagLabel(s)} ${n}`).join(' · ') : <span className="text-fg-muted">None tagged</span>}
+        {styles.length ? styles.map(([s, n]) => `${tagName(tags, s)} ${n}`).join(' · ') : <span className="text-fg-muted">None tagged</span>}
         {c.setterTags.length > 0 && (
           <span className="mt-1 block text-[12px] text-fg-muted">
-            Set as {c.setterTags.map(tagLabel).join(', ')}
-            {shared.length ? `; climbers agree on ${shared.map(tagLabel).join(', ')}` : ''}
+            Set as {c.setterTags.map((t) => tagName(tags, t)).join(', ')}
+            {shared.length ? `; climbers agree on ${shared.map((t) => tagName(tags, t)).join(', ')}` : ''}
           </span>
         )}
       </td>
@@ -74,6 +75,7 @@ export function FeedbackTab({ slug, colors }: { slug: string; colors: SetterColo
   const [mine, setMine] = useState(false);
   const [lean, setLean] = useState<Lean>('all');
   const report = useFeedback(slug, mine);
+  const gymTags = useGymTags(slug).data ?? [];
   const rows = (report.data?.climbs ?? []).filter((c) => lean === 'all' || feedbackLean(c) === lean);
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -114,7 +116,7 @@ export function FeedbackTab({ slug, colors }: { slug: string; colors: SetterColo
               </thead>
               <tbody>
                 {rows.map((c) => (
-                  <Row key={c.id} slug={slug} c={c} colors={colors} />
+                  <Row key={c.id} slug={slug} c={c} colors={colors} tags={gymTags} />
                 ))}
               </tbody>
             </table>

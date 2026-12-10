@@ -1,11 +1,12 @@
 // The pool as a sheet: the wall's unclaimed slots, those that fit this place first, each marked "fits" or with what taking it would raise. Tap a slot,
 // then one style chip (or "Place without a style") and it is placed.
 import { useMemo, useState } from 'react';
-import { anchorOfPlace, DNA_SKILLS, type SetterDay, type SetterRopes } from '@vekt/shared';
+import { anchorOfPlace, DNA_SKILLS, type SetterDay, type SetterRopes, type SetterTag } from '@vekt/shared';
 import { pill } from '../../design/pill';
 import { Sheet } from '../Sheet';
 import { GradeDot } from '../Swatch';
 import { StyleChips } from '../StyleChips';
+import { BUILTIN_SETTER_TAGS } from '../tags';
 import { isNote, poolOf, poolOrder, reasonLine, styleWarnings, wouldWarn, type DayWall } from './board';
 import { kindOf, layoutFor } from '../apiRopes';
 
@@ -23,9 +24,14 @@ type Props = {
   onClose: () => void;
   /** The gym's rope read: a rope wall's warnings are checked anchor by anchor and its grades read 5.x. */
   ropes?: SetterRopes;
+  /** The gym's tags: the built-in skills' colours and icons for the chips. */
+  tags?: SetterTag[];
 };
 
-export function PoolSheet({ day, wall, stretch, pos, picked: chosen, busy, refusal = null, onTake, onClose, ropes }: Props) {
+// A slot's style is a skill from Holds or Movement; terrain is the wall's, so it isn't offered.
+const skillTags = (tags: SetterTag[]) => (tags.length > 0 ? tags : BUILTIN_SETTER_TAGS).filter((t) => !t.key.startsWith('terrain-'));
+
+export function PoolSheet({ day, wall, stretch, pos, picked: chosen, busy, refusal = null, onTake, onClose, ropes, tags = [] }: Props) {
   const kind = kindOf(ropes, wall.id);
   const layout = layoutFor(ropes, wall.id);
   const anchor = layout ? anchorOfPlace(layout, stretch * wall.stretchSize + pos) : null;
@@ -56,7 +62,7 @@ export function PoolSheet({ day, wall, stretch, pos, picked: chosen, busy, refus
           {colors.get(picked.colorId ?? '')?.name ?? 'No colour'}
         </h2>
         {refusal ? <p className="text-[15px] font-semibold text-ink-vermilion-text" role="alert">{refusal}</p> : gone && <p className="text-[15px] text-ink-vermilion-text" role="alert">{holder(picked.id)} took that a moment ago.</p>}
-        <StyleChips groups={['holds', 'movement']} single value={[]} disabled={busy || gone} warnings={gone ? {} : styleNotes} onChange={([t]) => onTake(picked.id, t ?? null)} />
+        <StyleChips tags={skillTags(tags)} skillsOnly single value={[]} disabled={busy || gone} warnings={gone ? {} : styleNotes} onChange={([t]) => onTake(picked.id, t ?? null)} />
         <button type="button" className={pill} disabled={busy || gone} onClick={() => onTake(picked.id, null)}>
           Place without a style
         </button>

@@ -12,6 +12,7 @@ import { DATA_KEYS, saveTagSettings, useClimberView } from '../apiData';
 import { chipTall, select } from '../fields';
 import { gradeLabel } from '../grades';
 import { useWallKind } from '../apiRopes';
+import { useGymTags } from '../apiTags';
 import { Note, SetterShell, primary } from '../SetterShell';
 import { GAP_MM, LAYOUT_MM, MARGIN_MM, PAPER_MM, grid, pages, tagContent, type TagContent } from './tagLayout';
 import './cards.css';
@@ -139,6 +140,7 @@ function Chooser({ slug, wallId, which }: { slug: string; wallId: string; which:
   const gym = useSetterGym(slug);
   const wall = useSetterWall(wallId);
   const kind = useWallKind(slug, wallId);
+  const gymTags = useGymTags(slug).data ?? [];
   const view = useClimberView(slug);
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -154,9 +156,9 @@ function Chooser({ slug, wallId, which }: { slug: string; wallId: string; which:
   const climbs = useMemo(() => (set ? set.climbs.filter((c) => !c.stripped) : []), [set]);
   const tags = useMemo(() => {
     if (!gym.data || !wall.data || !set) return [];
-    const ctx = { gymSlug: gym.data.slug, wallId: wall.data.id, wallLine: wallLabel(slug, wall.data.name), colors: gym.data.colors, staffNames, setDate: set.setDate, kind };
+    const ctx = { gymSlug: gym.data.slug, wallId: wall.data.id, wallLine: wallLabel(slug, wall.data.name), colors: gym.data.colors, staffNames, setDate: set.setDate, kind, tags: gymTags };
     return climbs.filter((c) => !picked || picked.has(c.id)).map((c) => tagContent(c, ctx, settings));
-  }, [gym.data, wall.data, set, climbs, picked, settings, staffNames, slug, kind]);
+  }, [gym.data, wall.data, set, climbs, picked, settings, staffNames, slug, kind, gymTags]);
 
   const save = async (next: TagSettings) => {
     qc.setQueryData(DATA_KEYS.view(slug), (old: typeof view.data) => (old ? { ...old, tags: next } : old));

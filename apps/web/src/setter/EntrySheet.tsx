@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react';
 import { STATUS_NAMES, type SetterClimb } from '@vekt/shared';
 import { pill } from '../design/pill';
 import { openingAngle } from '../map/camera';
+import { useGymTags } from './apiTags';
 import { SetterError, myStaffId, useRefreshSetter, useSetterClimb, useSetterGym, useSetterMe, useSetterWall, wallLabel } from './api';
 import { sendOrQueue } from './live/offlineQueue';
 import { afterSwap, doneEdit, heldBy, isDirty, spotOf } from './entry';
@@ -38,6 +39,7 @@ const MESSAGES: Record<Exclude<Problem, null>, string> = {
 export function EntrySheet({ slug, climbId, onClose, slot }: Props) {
   const refresh = useRefreshSetter();
   const gym = useSetterGym(slug);
+  const gymTags = useGymTags(slug).data ?? [];
   const me = useSetterMe();
   const climb = useSetterClimb(climbId);
   const wall = useSetterWall(climb.data?.wallId ?? '');
@@ -194,6 +196,7 @@ export function EntrySheet({ slug, climbId, onClose, slot }: Props) {
         set={rowSet}
         colors={g.colors}
         staff={g.staff}
+        tags={gymTags}
         kind={kind}
         readOnly={!editable}
         planned={pending}

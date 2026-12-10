@@ -1,7 +1,9 @@
+import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { TAG_ICONS, type SetterTag } from '@vekt/shared';
 import { TagBadge, TAG_ICON_PATHS } from './TagBadge';
+import { StyleChips } from './StyleChips';
 import { groupTags, tagLabel, tagName } from './tags';
 
 describe('tagLabel', () => {
@@ -38,6 +40,7 @@ describe('tagName', () => {
     expect(tagName(tags, 'holds-crimp')).toBe('Crimp');
   });
   it('falls back to the skill words for a key the list doesn’t have yet', () => expect(tagName([], 'movement-drop-knee')).toBe('drop knee'));
+  it('calls an all-digit key a Plastic tag', () => expect(tagName(tags, '252')).toBe('Plastic tag 252'));
 });
 
 describe('tag icons', () => {
@@ -48,5 +51,42 @@ describe('tag icons', () => {
     const html = renderToStaticMarkup(<TagBadge tag={{ color: '#aa2200', icon: 'star' }} />);
     expect(html).toContain('#aa2200');
     expect(html).toContain('aria-hidden="true"');
+  });
+});
+
+type El = ReactElement<{ onClick?: () => void; 'aria-pressed'?: boolean; children?: ReactNode }>;
+const buttons = (node: ReactNode): El[] => {
+  if (Array.isArray(node)) return node.flatMap(buttons);
+  if (!isValidElement(node)) return [];
+  const el = node as El;
+  return [...(el.type === 'button' ? [el] : []), ...buttons(el.props.children)];
+};
+const textOf = (node: ReactNode): string =>
+  Array.isArray(node) ? node.map(textOf).join('') : isValidElement(node) ? textOf((node.props as { children?: ReactNode }).children) : node == null || typeof node === 'boolean' ? '' : String(node);
+const noop = () => undefined;
+
+describe('StyleChips', () => {
+  it('groups a gym tag under Custom', () => {
+    const html = renderToStaticMarkup(<StyleChips tags={[tag({ key: 'tag-1', name: 'League Boulder', type: 'custom' }), ...tags]} value={[]} onChange={noop} />);
+    expect(html).toMatch(/<fieldset[^>]*><legend[^>]*>Custom<\/legend>.*?League Boulder.*?<\/fieldset>/);
+  });
+
+  it('shows a stored key that is not in the list, pressed, and lets it come off', () => {
+    const onChange = vi.fn();
+    const chips = buttons(StyleChips({ tags, value: ['252'], onChange }));
+    const on = chips.find((b) => textOf(b).includes('Plastic tag 252'))!;
+    expect(on.props['aria-pressed']).toBe(true);
+    on.props.onClick!();
+    expect(onChange).toHaveBeenCalledWith([]);
+  });
+
+  it('skillsOnly hides gym tags', () => {
+    const html = renderToStaticMarkup(<StyleChips tags={[tag({ key: 'tag-1', name: 'League Boulder' }), ...tags]} value={[]} onChange={noop} skillsOnly />);
+    expect(html).not.toContain('League Boulder');
+    expect(html).toContain('Crimp');
+  });
+
+  it('shows the built-in tags before the gym’s have loaded', () => {
+    expect(renderToStaticMarkup(<StyleChips tags={[]} value={[]} onChange={noop} />)).toContain('Heel hook');
   });
 });
