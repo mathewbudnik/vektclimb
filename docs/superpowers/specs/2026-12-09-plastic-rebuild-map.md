@@ -229,7 +229,7 @@ From the fragments in `graphql/fragment/`. Shapes only.
 | Tabs: Map, Wall, Gym, RIC, Setters, Tags, Photo | live check, source | **Missing**: VEKT's zone page is one long scroll, with no Wall, Gym, Setters or Tags charts |
 | Set notes save themselves 10 s after typing stops or when the box loses focus | `component/Common/Form/TextAreaInput.jsx` | **Match** in content: VEKT has set notes (`setter_sets.notes`, edited through Edit set and `PUT /sets/:id`). How it saves was not compared. |
 | Filter (Grade, Colour, Setter, Status; ropes add Lead and Anchor). Sort (Grade, Colour, Setter, Status, Date, Location across, Location up-down; ropes add Anchor and Lead) with Asc/Desc. Hide Completed (status ≥ 5). Climb count. Remembered per climb type, so the same filter carries to every wall. | `WallSetFilterModal.jsx`, `SingleWallContainer.jsx` | **Differs**: VEKT filters by grade, status, colour, setter and tag (grade and status added in PR 6; no Lead or Anchor for ropes), and sorts left to right, by grade, colour, status or date |
-| Select mode: N selected, Select All, Deselect, ×, Edit Selected. Bulk delete, strip, print, plus a bulk edit that **replaces** the setter or tag list on every selected climb | `component/Common/List/MultiSelectOptions.jsx`, `ClimbModal` | **Match** (Tag, Strip, Delete, Edit). VEKT's bulk edit is atomic. |
+| Select mode: N selected, Select All, Deselect, ×, Edit Selected. Bulk delete, strip, print, plus a bulk edit that **replaces** the setter or tag list on every selected climb | `component/Common/List/MultiSelectOptions.jsx`, `ClimbModal` | **Match** (Tag, Strip, Delete, Edit). VEKT's bulk edit is atomic. VEKT adds **tag mode** (PR 4): pick one tag, then tap every climb that has it; each tap saves. |
 | Climb card: | `component/Climb/ClimbCard.jsx` | **Differs**: VEKT's `ClimbCard.tsx` follows the layout but has no "Published to KAYA" footer and no RIC button |
 | • a colour bar; set date with an age colour; grade | | |
 | • small labels: anchor, Benchmark, points, RIC word, Lead, gem | | |
@@ -263,7 +263,7 @@ Rows in order:
 |---|---|
 | The rows above | **Match** for rows 1–7 and 11–14 (`climb/ClimbRows.tsx`); RIC is placed last by the owner's choice |
 | RIC scored **1–5**, shown only when the gym turns RIC on | **Differs**: VEKT stores 0–3 (`ClimbEditSchema`). RIC looks switched off at Silver Street: the live zone page had no RIC tab and the cards had no RIC button. So this only matters if a gym uses RIC. |
-| Tags: built-in groups plus the gym's own tags with icons | **Differs**: VEKT has a fixed list of 18 VEKT skills, with no groups and no gym tags |
+| Tags: built-in groups plus the gym's own tags with icons | **Match** (PR 4): the gym's tags in Plastic's groups with their icons. VEKT's 18 skills are the built-ins. A key the gym doesn't have (a Plastic number, a removed tag) still shows on the climb and can be taken off |
 | Comments & ratings row | **Missing**: VEKT has no climber comments or star ratings yet; Reports → Feedback stands in |
 | Competition categories | **Missing** (fine; no comps yet) |
 | Solo / Collab setter picker (opened from the avatar on the card): Solo saves on tap, Collab saves on OK | **Missing**: VEKT has one multi-pick list |
@@ -378,7 +378,7 @@ Full detail is in the note sent to the `setter-dots-card` session (`side-session
 | • preset palette, including "Unassigned" | | |
 | • one Save replaces the whole list | | |
 | **Custom circuits** (a second grouping, not hold colour) | `CircuitCustomSettingsView.jsx` | **Missing**. Momentum doesn't appear to use them (only colour circuits showed live). Confirm with the owner. |
-| **Tags**: the gym's own tags, each with a name, colour and one of 24 icons; one Save replaces the list | `container/Settings/TagSettings.jsx` | **Missing**: VEKT's tag list is fixed (`SETTER_TAGS`) |
+| **Tags**: the gym's own tags, each with a name, colour and one of 24 icons; one Save replaces the list | `container/Settings/TagSettings.jsx` | **Match** (PR 4, `TagsScreen.tsx`): add, edit, remove per row, not one Save for the list. Removing a gym tag retires it. Built-ins keep their name and group. Only the 18 skills reach climbers |
 | **Targets**: | `container/Settings/GradeTargetSettingsView.jsx` | **Match** for the screens (`TargetsScreen.tsx`). The warning and alert thresholds were not compared. |
 | • gym chart with a Grade \| Target table | | |
 | • a Walls dropdown for each wall's targets | | |
@@ -463,7 +463,7 @@ Keep all of these through the rebuild. "Faithful" means the screens and flows, n
    - This is the crew's biggest ask, and the first thing to add beyond Plastic.
 2. **Zone page tabs.** Wall, Gym, Setters, Tags and Photo are how setters check the spread while they set. VEKT has the data but not the tabs.
 3. **Setters page in the wrong place.** In Plastic, the sidebar's Setters opens setter stats. On `main`, VEKT's opens user management. A fix is already built on branch `claude/setter-setters-page-e1fa8e` (3 commits, unpushed; note `plastic-baseline-setters-page.md`). It waits on the owner's review, not on new work.
-4. **Tags.**
+4. **Tags.** Done in PR 4 (gym tags and tag mode).
    - No gym tags, no tag groups and no icons.
    - The live gym has about 30 custom tags (Crimps, Slopers, Two-handed Start, League Boulder, Zero-G 2025 …) next to Plastic's Movement, Grip and Footwork groups.
    - VEKT's fixed 18 VEKT skills can't hold "League Boulder" or "Zero-G 2025".
