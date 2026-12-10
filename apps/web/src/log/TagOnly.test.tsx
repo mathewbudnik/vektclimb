@@ -5,6 +5,7 @@ import type { TickRun } from './TickMoment';
 let mockGameOn = false;
 vi.mock('../gym/useGameOn', () => ({ useGameOn: () => mockGameOn }));
 vi.mock('./NoteStep', () => ({ NoteStep: () => <i data-note-step /> }));
+vi.mock('./RateStep', () => ({ RateStep: () => <i data-rate-step /> }));
 vi.mock('./TagStep', () => ({ TagStep: () => <i data-tag-step />, ScoutResultLine: () => null }));
 
 const { TagOnly, tagRunFor } = await import('./TagOnly');
@@ -24,6 +25,8 @@ describe('the game-off tag step', () => {
     expect(html).toContain('data-tag-step');
     expect(html).toContain('data-note-step');
     expect(html.indexOf('data-tag-step')).toBeLessThan(html.indexOf('data-note-step'));
+    expect(html).toContain('data-rate-step');
+    expect(html.indexOf('data-note-step')).toBeLessThan(html.indexOf('data-rate-step'));
     expect(html).toContain('Done');
     for (const t of ['XP', 'LV', 'No change', 'data-tick-tile']) expect(html).not.toContain(t);
   });

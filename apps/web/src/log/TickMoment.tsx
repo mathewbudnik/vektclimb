@@ -17,6 +17,7 @@ import type { TakeStatus } from './takeLine';
 import { MiniHelix } from '../helix/MiniHelix';
 import { tickTries } from '../projects/copy';
 import { NoteStep } from './NoteStep';
+import { RateStep } from './RateStep';
 import { TagStep } from './TagStep';
 import { ASIDE, CountUp, GAIN, Head, Row, SendsLine, Title, ordinal, type HeadState } from './TickRows';
 import { GAUGE_HELIX_DELAY_MS, SendGauge } from './SendGauge';
@@ -301,6 +302,7 @@ export function TickMoment({ run, onContinue, capture }: { run: TickRun; onConti
           <TagStep run={run} accepted={accepted} userId={me.id} onDone={() => button.current?.focus({ preventScroll: true })} />
         )}
         {me && <NoteStep run={run} userId={me.id} />}
+        {me && <RateStep run={run} userId={me.id} />}
       </div>
 
       <button

@@ -2,6 +2,7 @@
 // over the map with the tag rows and Done. No XP, gauge, helix or wall-change text.
 import type { LogOutcome } from './useLogQueue';
 import { NoteStep } from './NoteStep';
+import { RateStep } from './RateStep';
 import { TagStep } from './TagStep';
 import type { TickRun } from './TickMoment';
 
@@ -21,6 +22,7 @@ export function TagOnly({ run, userId, onDone }: { run: TickRun; userId: string;
     >
       <TagStep run={run} accepted={accepted} userId={userId} onDone={() => {}} />
       <NoteStep run={run} userId={userId} />
+      <RateStep run={run} userId={userId} />
       <button type="button" onClick={onDone} className="vekt-cta h-12 w-full shrink-0 text-[15px]">
         Done
       </button>
