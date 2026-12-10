@@ -161,7 +161,7 @@ describe('the Tags tab', () => {
     const html = renderToStaticMarkup(<TagsView counts={t} group="all" onGroup={noop} />);
     expect(html).toContain('crimp');
     expect(html).toContain('slab');
-    expect(html).toContain('capitalize'); // "heel hook" reads "Heel Hook", as on the tag sheet
+    expect(html).not.toContain('capitalize'); // names show as the gym typed them
     expect(html).toMatch(/aria-pressed="true"[^>]*>All</);
     expect(html).toContain('Holds');
   });

@@ -15,7 +15,7 @@ const climb = (over: Partial<SetterClimb> = {}): SetterClimb => ({
   risk: 0, intensity: 0, complexity: 0, notes: null, name: null, gem: true, benchmark: false, points: null, pin: null,
   dateSet: Date.UTC(2026, 11, 3, 12), live: true, stripped: false, version: 1, claimedBy: null, stretch: null, pos: null, ...over,
 });
-const ctx = { gymSlug: 'sst', wallId: 'w1', wallLine: 'Comp Wall 15', colors: [red], staffNames: new Map([['ana', 'Ana']]), setDate: Date.UTC(2026, 11, 1, 12) };
+const ctx = { gymSlug: 'sst', wallId: 'w1', wallLine: 'Comp Wall 15', colors: [red], staffNames: new Map([['ana', 'Ana']]), setDate: Date.UTC(2026, 11, 1, 12), tags: [] };
 const all: TagSettings = { ...DEFAULT_TAG_SETTINGS, fields: { setters: true, dateSet: true, style: true, gem: true } };
 
 describe('a tag', () => {

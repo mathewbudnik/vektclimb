@@ -82,7 +82,7 @@ export function MapFilterSheet(p: {
   walls: { id: string; name: string }[];
   setters: { id: string; name: string }[];
   tags: string[];
-  gymTags?: SetterTag[];
+  gymTags: SetterTag[];
 }) {
   const f = p.filter;
   const set = (o: Partial<MapFilter>) => p.onChange({ ...f, ...o });
@@ -196,7 +196,7 @@ export function MapStripSheet(p: {
   colorIds: string[];
   colors: Map<string, SetterColor>;
   tags: string[];
-  gymTags?: SetterTag[];
+  gymTags: SetterTag[];
 }) {
   const title = p.by === 'colour' ? 'Strip by colours' : 'Strip by tags';
   const none = p.by === 'colour' ? p.colorIds.length === 0 : p.tags.length === 0;

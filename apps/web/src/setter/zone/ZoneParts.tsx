@@ -145,7 +145,7 @@ export const ColourChips = ({ ids, colors, on, toggle }: { ids: string[]; colors
     </button>
   ));
 
-export const TagChips = ({ tags, gymTags = [], on, toggle }: { tags: string[]; gymTags?: SetterTag[]; on: string[]; toggle: (t: string) => void }) =>
+export const TagChips = ({ tags, gymTags, on, toggle }: { tags: string[]; gymTags: SetterTag[]; on: string[]; toggle: (t: string) => void }) =>
   tags.map((t) => (
     <button key={t} type="button" className={chip} aria-pressed={on.includes(t)} onClick={() => toggle(t)}>
       {tagName(gymTags, t)}
@@ -162,7 +162,7 @@ const NumberChips = ({ choices, on, toggle }: { choices: Choice[]; on: number[];
   ));
 
 /** Plastic's filter order (grade, colour, setter, status), then VEKT's tag. Each lists what this set uses, plus anything already picked. */
-export function FilterSheet(p: { filter: Filter; onChange: (f: Filter) => void; onClose: () => void; grades: Choice[]; statuses: Choice[]; colorIds: string[]; colors: Map<string, SetterColor>; setters: { id: string; name: string }[]; tags: string[]; gymTags?: SetterTag[] }) {
+export function FilterSheet(p: { filter: Filter; onChange: (f: Filter) => void; onClose: () => void; grades: Choice[]; statuses: Choice[]; colorIds: string[]; colors: Map<string, SetterColor>; setters: { id: string; name: string }[]; tags: string[]; gymTags: SetterTag[] }) {
   const flip = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   const f = p.filter;
   return (
@@ -226,7 +226,7 @@ export function ProgressBar({ done, total }: { done: number; total: number }) {
 }
 
 /** Strip by colours or by tags: pick some, then strip every climb that has one. */
-export function StripSheet(p: { by: 'colour' | 'tag'; picked: string[]; onToggle: (v: string) => void; count: number; busy: boolean; onStrip: () => void; onClose: () => void; colorIds: string[]; colors: Map<string, SetterColor>; tags: string[]; gymTags?: SetterTag[] }) {
+export function StripSheet(p: { by: 'colour' | 'tag'; picked: string[]; onToggle: (v: string) => void; count: number; busy: boolean; onStrip: () => void; onClose: () => void; colorIds: string[]; colors: Map<string, SetterColor>; tags: string[]; gymTags: SetterTag[] }) {
   const title = p.by === 'colour' ? 'Strip by colours' : 'Strip by tags';
   return (
     <Sheet

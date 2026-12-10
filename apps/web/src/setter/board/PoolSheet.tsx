@@ -25,13 +25,13 @@ type Props = {
   /** The gym's rope read: a rope wall's warnings are checked anchor by anchor and its grades read 5.x. */
   ropes?: SetterRopes;
   /** The gym's tags: the built-in skills' colours and icons for the chips. */
-  tags?: SetterTag[];
+  tags: SetterTag[];
 };
 
 // A slot's style is a skill from Holds or Movement; terrain is the wall's, so it isn't offered.
 const skillTags = (tags: SetterTag[]) => (tags.length > 0 ? tags : BUILTIN_SETTER_TAGS).filter((t) => !t.key.startsWith('terrain-'));
 
-export function PoolSheet({ day, wall, stretch, pos, picked: chosen, busy, refusal = null, onTake, onClose, ropes, tags = [] }: Props) {
+export function PoolSheet({ day, wall, stretch, pos, picked: chosen, busy, refusal = null, onTake, onClose, ropes, tags }: Props) {
   const kind = kindOf(ropes, wall.id);
   const layout = layoutFor(ropes, wall.id);
   const anchor = layout ? anchorOfPlace(layout, stretch * wall.stretchSize + pos) : null;

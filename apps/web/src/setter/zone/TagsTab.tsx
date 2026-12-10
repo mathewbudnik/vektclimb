@@ -26,7 +26,7 @@ export function TagsView({ counts, group: picked, onGroup }: { counts: TagCounts
       <ul className="flex flex-col gap-2" aria-label="Climbs per tag">
         {rows.map((r) => (
           <li key={r.tag} className="grid grid-cols-[7.5rem_1fr_2rem] items-center gap-3">
-            <span className="truncate text-[14px] capitalize">{r.label}</span>
+            <span className="truncate text-[14px]">{r.label}</span>
             <span className="h-1.5 overflow-hidden rounded-full bg-tile" aria-hidden="true">
               <span className="block h-full rounded-full bg-fg" style={{ width: `${(r.count / max) * 100}%` }} />
             </span>

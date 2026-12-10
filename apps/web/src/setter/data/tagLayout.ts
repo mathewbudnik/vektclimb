@@ -49,7 +49,7 @@ type Context = {
   colors: SetterColor[];
   staffNames: Map<string, string>;
   setDate: number;
-  tags?: SetterTag[]; // the gym's tags, to name the style; left out, the skill words
+  tags: SetterTag[]; // the gym's tags, to name the style
   kind?: WallKind; // a rope wall prints 5.x; boulder when left out
 };
 
@@ -62,7 +62,7 @@ export function tagContent(climb: SetterClimb, ctx: Context, settings: TagSettin
   const extras: TagContent['extras'] = [];
   if (f.setters && climb.setterIds.length) extras.push({ key: 'setters', text: climb.setterIds.map((id) => ctx.staffNames.get(id) ?? 'Former setter').join(', ') });
   if (f.dateSet) extras.push({ key: 'dateSet', text: `Set ${shortDate(climb.dateSet ?? ctx.setDate)}` });
-  if (f.style && climb.tags.length) extras.push({ key: 'style', text: climb.tags.slice(0, 2).map((k) => tagName(ctx.tags ?? [], k)).join(', ') });
+  if (f.style && climb.tags.length) extras.push({ key: 'style', text: climb.tags.slice(0, 2).map((k) => tagName(ctx.tags, k)).join(', ') });
   if (f.gem && climb.gem) extras.push({ key: 'gem', text: 'Gem' });
   return {
     id: climb.id,

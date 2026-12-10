@@ -15,10 +15,10 @@ type Props = {
   /** The wall's kind: a route's grade reads 5.x. */
   kind?: WallKind;
   /** The gym's tags, to name the style. */
-  tags?: SetterTag[];
+  tags: SetterTag[];
 };
 
-export function SlotChip({ climb, color, warned, highlighted, onClick, kind = 'boulder', tags = [] }: Props) {
+export function SlotChip({ climb, color, warned, highlighted, onClick, kind = 'boulder', tags }: Props) {
   const style = climb.tags.find((t) => !t.startsWith('terrain-'));
   const finished = climb.status === SETTER_STATUS.COMPLETE || climb.status === SETTER_STATUS.CHECKED_OFF;
   const filter = useBoardFilter();

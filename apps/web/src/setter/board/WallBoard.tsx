@@ -124,6 +124,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
       {!layout && kind !== 'rope' && <SectionStrip slug={slug} wall={wall} me={day.me} admin={admin} onClaim={(n) => void on.claim(wall, n)} />}
       {layout ? (
         <AnchorBoard
+          tags={gymTags}
           day={day}
           wall={wall}
           layout={layout}

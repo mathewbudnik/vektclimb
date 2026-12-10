@@ -40,6 +40,7 @@ describe('tagName', () => {
     expect(tagName(tags, 'holds-crimp')).toBe('Crimp');
   });
   it('falls back to the skill words for a key the list doesn’t have yet', () => expect(tagName([], 'movement-drop-knee')).toBe('drop knee'));
+  it('calls an unlisted gym tag key a Gym tag, not its id', () => expect(tagName([], 'tag-9f3a2c')).toBe('Gym tag'));
   it('calls an all-digit key a Plastic tag', () => expect(tagName(tags, '252')).toBe('Plastic tag 252'));
 });
 

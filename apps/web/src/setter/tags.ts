@@ -5,9 +5,9 @@ import { BUILTIN_TAGS, TAG_TYPES, TAG_TYPE_NAMES, type SetterTag, type TagType }
 export const tagLabel = (tag: string): string => tag.split('-').slice(1).join(' ');
 
 /** A stored tag key's name from the gym's tags (removed ones too). A key the gym doesn't have: "Plastic tag 252" for an
- *  all-digit key from Plastic's import, else the skill words (also what shows before the tags load). */
+ *  all-digit key from Plastic's import, a gym tag's key ("tag-…", before the tags load or if it is gone) "Gym tag", else the skill words. */
 export const tagName = (tags: SetterTag[], key: string): string =>
-  tags.find((t) => t.key === key)?.name ?? (/^\d+$/.test(key) ? `Plastic tag ${key}` : tagLabel(key));
+  tags.find((t) => t.key === key)?.name ?? (/^\d+$/.test(key) ? `Plastic tag ${key}` : key.startsWith('tag-') ? 'Gym tag' : tagLabel(key));
 
 /** The 18 built-in tags as a gym's list, for before the gym's own tags load. */
 export const BUILTIN_SETTER_TAGS: SetterTag[] = BUILTIN_TAGS.map((t) => ({ ...t, id: t.key, builtin: true, retired: false }));
