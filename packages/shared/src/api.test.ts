@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LayerStateSchema, TerritorySchema, TerritoryStateSchema, BountySchema, GymPayloadSchema, GymWallSchema, LeagueBoardSchema, LogResponseSchema, LogSendSchema, LOG_REJECT_REASONS, TriesBodySchema, ProjectBodySchema, ProjectRowSchema, MeSchema, ClimberProfileSchema, RatingBodySchema, ClimbRatingSchema, RATING_MIN_VOTES, ReportSchema, REPORT_TARGETS, SOCIAL_KINDS, SOCIAL_PREF, INBOX_KINDS } from './api';
+import { LayerStateSchema, TerritorySchema, TerritoryStateSchema, BountySchema, GymPayloadSchema, GymWallSchema, LeagueBoardSchema, LogResponseSchema, LogSendSchema, LOG_REJECT_REASONS, TriesBodySchema, ProjectBodySchema, ProjectRowSchema, MeSchema, BodySizeSchema, BODY_LIMITS, ChecklistSchema, ClimberProfileSchema, RatingBodySchema, ClimbRatingSchema, RATING_MIN_VOTES, ReportSchema, REPORT_TARGETS, SOCIAL_KINDS, SOCIAL_PREF, INBOX_KINDS } from './api';
 import { EditAscentSchema } from './tags';
 
 const wall = {
@@ -263,5 +263,35 @@ describe('ReportSchema and gym posts', () => {
     expect(REPORT_TARGETS).toContain('gym_post');
     expect(ReportSchema.safeParse({ targetType: 'gym_post', targetId: 'g1', reason: 'spam' }).success).toBe(true);
     expect(ReportSchema.safeParse({ targetType: 'gym_post', targetId: 'g1', reason: 'loose_hold' }).success).toBe(false);
+  });
+});
+
+describe('first run and body size (K22)', () => {
+  it('BodySizeSchema accepts in-range whole centimetres and null', () => {
+    expect(BODY_LIMITS).toEqual({ height: { min: 100, max: 250 }, reach: { min: 100, max: 280 } });
+    for (const v of [{ heightCm: 100, reachCm: 280 }, { heightCm: 250, reachCm: null }, { heightCm: null, reachCm: null }]) {
+      expect(BodySizeSchema.safeParse(v).success).toBe(true);
+    }
+  });
+
+  it('BodySizeSchema refuses wrong units, types, a missing key and an extra key', () => {
+    const bad: unknown[] = [6, 99, 251, -5, 180.5, '180', 1e9, true, Infinity];
+    for (const h of bad) expect(BodySizeSchema.safeParse({ heightCm: h, reachCm: null }).success, String(h)).toBe(false);
+    expect(BodySizeSchema.safeParse({ heightCm: 180, reachCm: 281 }).success).toBe(false);
+    expect(BodySizeSchema.safeParse({ heightCm: 180 }).success).toBe(false);
+    expect(BodySizeSchema.safeParse({ reachCm: 180 }).success).toBe(false);
+    expect(BodySizeSchema.safeParse({ heightCm: 180, reachCm: 180, public: true }).success).toBe(false);
+  });
+
+  it('MeSchema without body parses to nulls, and keeps one that is sent', () => {
+    const me = { id: 'u1', displayName: 'Mat', birthYear: 1990, profileComplete: true, tier: { tier: 'PRIME', provisional: false }, kaya: { linked: false }, crewId: null, grade: { consistent: 6, hardest: 7 } };
+    expect(MeSchema.parse(me).body).toEqual({ heightCm: null, reachCm: null });
+    expect(MeSchema.parse({ ...me, body: { heightCm: 187, reachCm: 239 } }).body).toEqual({ heightCm: 187, reachCm: 239 });
+  });
+
+  it('ChecklistSchema parses the route shape', () => {
+    const c = { show: true, done: { notifications: false, follow: true, climb: false, invite: false } };
+    expect(ChecklistSchema.parse(c)).toEqual(c);
+    expect(ChecklistSchema.safeParse({ show: true }).success).toBe(false);
   });
 });

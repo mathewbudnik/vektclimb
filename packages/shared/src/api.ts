@@ -287,7 +287,25 @@ export const MeSchema = z.object({
   push: PushPrefsSchema.extend({ devices: z.number().int() }).default({ ...PUSH_DEFAULTS, devices: 0 }),
   /** The player agreed to the current TERMS_VERSION. False until then; the app asks before anything else. */
   termsAccepted: z.boolean().default(false),
+  /** Height and reach in whole centimetres, set by PUT /api/me/body. Only the player's own; older servers send none. */
+  body: z.object({ heightCm: z.number().int().nullable(), reachCm: z.number().int().nullable() }).default({ heightCm: null, reachCm: null }),
 });
+
+export const BODY_LIMITS = { height: { min: 100, max: 250 }, reach: { min: 100, max: 280 } } as const;
+/** PUT /api/me/body: whole centimetres; null clears. Both keys every time; nothing else. */
+export const BodySizeSchema = z
+  .object({
+    heightCm: z.number().int().min(BODY_LIMITS.height.min).max(BODY_LIMITS.height.max).nullable(),
+    reachCm: z.number().int().min(BODY_LIMITS.reach.min).max(BODY_LIMITS.reach.max).nullable(),
+  })
+  .strict();
+export type BodySize = z.infer<typeof BodySizeSchema>;
+/** GET /api/me/checklist. */
+export const ChecklistSchema = z.object({
+  show: z.boolean(),
+  done: z.object({ notifications: z.boolean(), follow: z.boolean(), climb: z.boolean(), invite: z.boolean() }),
+});
+export type Checklist = z.infer<typeof ChecklistSchema>;
 
 /** GET /api/auth/providers: which sign-in methods this deployment offers. */
 export const ProvidersSchema = z.object({

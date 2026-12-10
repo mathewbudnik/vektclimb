@@ -51,7 +51,7 @@ meRoutes.get('/', async (c) => {
       .first<{ kaya_username: string }>(),
     db.prepare('SELECT crew_id FROM crew_members WHERE user_id = ?').bind(u.id).first<{ crew_id: string }>(),
     db
-      .prepare('SELECT show_name, private_account, name_reset, suspended_until, ink, home_gym_id, terms_version FROM players WHERE id = ?')
+      .prepare('SELECT show_name, private_account, name_reset, suspended_until, ink, home_gym_id, terms_version, height_cm, reach_cm FROM players WHERE id = ?')
       .bind(u.id)
       .first<{
         show_name: number;
@@ -61,6 +61,8 @@ meRoutes.get('/', async (c) => {
         ink: string | null;
         home_gym_id: string | null;
         terms_version: string | null;
+        height_cm: number | null;
+        reach_cm: number | null;
       }>(),
     pushPrefsOf(db, u.id),
     db
@@ -95,6 +97,7 @@ meRoutes.get('/', async (c) => {
     gradeSeen: seen ? { consistent: seen.seen_consistent, hardest: seen.seen_hardest } : null,
     push: { ...(pushPrefs ?? PUSH_DEFAULTS), devices: Number(devices?.n ?? 0) },
     termsAccepted: privacy?.terms_version === TERMS_VERSION,
+    body: { heightCm: privacy?.height_cm ?? null, reachCm: privacy?.reach_cm ?? null },
   };
   c.header('Cache-Control', 'no-store');
   return c.json(me);

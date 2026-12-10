@@ -228,4 +228,12 @@ describe('export route', () => {
     expect(text).not.toContain('k1');
     expect(text).not.toContain(other.id);
   });
+
+  it('has height, reach, invite and list-hidden times on the player: nulls for a fresh one, values once set', async () => {
+    const me = await player('Mat');
+    const get = async () => ((await (await call(me.cookie)).json()) as { player: Record<string, unknown> }).player;
+    expect(await get()).toMatchObject({ heightCm: null, reachCm: null, invitedAt: null, checklistHiddenAt: null });
+    f.db.exec(`update players set height_cm = 187, reach_cm = 239, invited_at = ${NOW - HOUR}, checklist_hidden_at = ${NOW} where id = '${me.id}'`);
+    expect(await get()).toMatchObject({ heightCm: 187, reachCm: 239, invitedAt: NOW - HOUR, checklistHiddenAt: NOW });
+  });
 });

@@ -166,3 +166,16 @@ describe('personal ink', () => {
     expect(await res.json()).toMatchObject({ error: 'invalid', field: 'ink' });
   });
 });
+
+describe('GET /api/me body (K22)', () => {
+  it('is nulls for a fresh player and matches what PUT /api/me/body stored', async () => {
+    const me = await player('Mat');
+    expect(MeSchema.parse(await (await call('GET', '/api/me', me.cookie)).json()).body).toEqual({ heightCm: null, reachCm: null });
+    const put = await app.request(`${ORIGIN}/api/me/body`, {
+      method: 'PUT', headers: { origin: ORIGIN, 'content-type': 'application/json', cookie: me.cookie, 'cf-connecting-ip': `10.7.9.${++ip}` },
+      body: JSON.stringify({ heightCm: 187, reachCm: 239 }),
+    }, f.env);
+    expect(put.status).toBe(200);
+    expect(MeSchema.parse(await (await call('GET', '/api/me', me.cookie)).json()).body).toEqual({ heightCm: 187, reachCm: 239 });
+  });
+});

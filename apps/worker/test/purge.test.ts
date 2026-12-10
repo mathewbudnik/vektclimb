@@ -197,6 +197,13 @@ describe('purgeDeleted', () => {
     expect(count('select count(*) n from players where id = ?', 'hush')).toBe(0);
   });
 
+  it('a purge takes height, reach and the first-run times with the players row (K22)', async () => {
+    deleted('tall', 31);
+    f.db.exec(`update players set height_cm = 187, reach_cm = 239, invited_at = ${NOW - DAY}, checklist_hidden_at = ${NOW - DAY} where id = 'tall'`);
+    expect(await purgeDeleted(f.env, NOW)).toEqual({ purged: 1 });
+    expect(count('select count(*) n from players where id = ?', 'tall')).toBe(0);
+  });
+
   it('one rebuild per gym, however many players a run purges; a failed purge does not stop the rest', async () => {
     deleted('gone', 31);
     seedEverything('gone');

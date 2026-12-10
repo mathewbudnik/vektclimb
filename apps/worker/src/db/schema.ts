@@ -157,6 +157,11 @@ export const players = sqliteTable('players', {
   termsAcceptedAt: integer('terms_accepted_at'),
   // Game characters (0025): computer-run rivals, always labelled. Never paid, never in the league.
   isCharacter: bool('is_character').notNull().default(false),
+  // First run and body size (0071, K22): the invite was shared, the setup list was hidden, optional size in whole cm (own eyes only).
+  invitedAt: integer('invited_at'),
+  checklistHiddenAt: integer('checklist_hidden_at'),
+  heightCm: integer('height_cm'), // 100-250
+  reachCm: integer('reach_cm'), // arm span, 100-280
 });
 
 // Sends by game characters (0025). Apart from `ascents` on purpose: that ledger feeds first ascents, grade
