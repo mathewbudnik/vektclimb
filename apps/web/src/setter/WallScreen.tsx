@@ -38,7 +38,8 @@ import { TagsView } from './zone/TagsTab';
 import { PhotoTab } from './zone/PhotoTab';
 import { readZoneTab, setterCards, tagCounts, writeZoneTab, type ZoneTab } from './zone/tabData';
 import { TagModeBar } from './zone/TagModeBar';
-import { createTapper, hasTag, revert, settle, type TagMode } from './zone/tagMode';
+import { createTapper, hasTag, pickTag, revert, settle, type TagMode } from './zone/tagMode';
+import { tagName } from './tags';
 import { NO_FILTER, filterClimbs, hideCompleted, menuItems, setProgress, sortClimbs, toggleId, withPicked, type Dir, type Filter, type MenuId, type Sort } from './zone/zoneList';
 
 type Shown = { kind: SetterSet['status']; shown: SetterSet | null };
@@ -140,11 +141,13 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
     const read = (shown?.climbs ?? []).filter((c) => !c.stripped && !tapper.busy(c.id));
     setTagMode((m) => {
       if (!m?.tag) return m;
-      const pending = settle(m.pending, read, m.tag);
+      const pending = settle(m.pending, read, m.tag, { readAt: wall.dataUpdatedAt, finishedAt: tapper.finishedAt });
       return pending === m.pending ? m : { ...m, pending };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs on each read of the wall
   }, [wall.dataUpdatedAt]);
+  // Another wall or set: tag mode and its taps don't carry over.
+  useEffect(() => setTagMode(null), [wallId, shown?.id]);
 
   const back = { to: `/setter/${slug}`, label: 'Map' };
   if (gym.isPending || wall.isPending) return <Shell title="Wall" back={back}><Note>Loading…</Note></Shell>;
@@ -367,7 +370,7 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
           </SelectBar>
         )}
         {tagMode && (
-          <TagModeBar tags={gymTags} picked={tagMode.tag} onPick={(tag) => setTagMode({ tag, pending: new Map() })} count={tagCount} onDone={leaveTagMode} />
+          <TagModeBar tags={gymTags} picked={tagMode.tag} onPick={(tag) => setTagMode(pickTag(tagMode, tag))} count={tagCount} onDone={leaveTagMode} />
         )}
 
         {/* Plastic's tabs over the notes: the drawing, this set's chart, the gym's, one card per setter, the tags, the photo. */}
@@ -450,6 +453,7 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
                   selectable={selecting || tagMode !== null}
                   selected={tagMode ? tagMode.tag !== null && hasTag(c, tagMode.tag, tagMode.pending) : picked.includes(c.id)}
                   onSelect={tagMode ? () => tapTag(c) : pick}
+                  selectLabel={tagMode?.tag ? `${tagName(gymTags, tagMode.tag)} on ${gradeLabel(c.grade, wallKind)} on ${name}` : undefined}
                 />
               </li>
             );

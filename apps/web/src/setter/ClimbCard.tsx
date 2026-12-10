@@ -31,6 +31,8 @@ type Props = {
   selectable?: boolean;
   selected?: boolean;
   onSelect?: () => void;
+  /** The checkbox's label; "Select <climb>" by default. */
+  selectLabel?: string;
 };
 
 const shortDate = (ms: number) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -52,13 +54,13 @@ function Mark({ name, on, label }: { name: RemixName; on: boolean; label: string
   );
 }
 
-export function ClimbCard({ climb, onOpen, onStatus, onMenu, selectable = false, selected = false, onSelect }: Props) {
+export function ClimbCard({ climb, onOpen, onStatus, onMenu, selectable = false, selected = false, onSelect, selectLabel }: Props) {
   const name = `${climb.grade} on ${climb.wallName}`;
   return (
     <article aria-label={name} data-climb-card={climb.id} className={`relative flex gap-3 rounded-xl border bg-bg p-3 pl-2.5 ${selected ? 'border-indigo' : 'border-hair'}`}>
       {selectable && (
         <label className="-my-1 -ml-1 flex min-w-11 cursor-pointer items-center justify-center">
-          <input type="checkbox" className="size-5 accent-[var(--color-indigo)]" checked={selected} onChange={() => onSelect?.()} aria-label={`Select ${name}`} />
+          <input type="checkbox" className="size-5 accent-[var(--color-indigo)]" checked={selected} onChange={() => onSelect?.()} aria-label={selectLabel ?? `Select ${name}`} />
         </label>
       )}
       <div className="flex self-stretch [&>span]:h-auto">

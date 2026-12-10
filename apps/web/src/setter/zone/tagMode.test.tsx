@@ -1,8 +1,9 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { BulkTag, BulkTagResult, SetterClimb, SetterTag } from '@vekt/shared';
+import { ClimbCard } from '../ClimbCard';
 import { TagModeBar } from './TagModeBar';
-import { createTapper, hasTag, revert, settle, type Pending } from './tagMode';
+import { createTapper, hasTag, pickTag, revert, settle, type Pending } from './tagMode';
 import { hideCompleted } from './zoneList';
 
 const climb = (id: string, over: Partial<SetterClimb> = {}) => ({ id, grade: 3, colorId: 'red', status: 1, setterIds: [], tags: [], dateSet: 0, ...over }) as SetterClimb;
@@ -28,6 +29,20 @@ describe('tag mode state', () => {
     expect(settle(pending, [{ id: 'c1', tags: [] }], 'tag-a')).toBe(pending);
   });
 
+  it('settle drops a finished tap on the first read after it, even if the read disagrees', () => {
+    const pending: Pending = new Map([['c1', true]]);
+    const finishedAt = (id: string) => (id === 'c1' ? 100 : undefined);
+    expect(settle(pending, [{ id: 'c1', tags: [] }], 'tag-a', { readAt: 50, finishedAt }).has('c1')).toBe(true);
+    expect(settle(pending, [{ id: 'c1', tags: [] }], 'tag-a', { readAt: 150, finishedAt }).size).toBe(0);
+  });
+
+  it('picking the same tag again keeps the taps; another tag starts fresh', () => {
+    const mode = { tag: 'tag-a', pending: new Map([['c1', true]]) };
+    expect(pickTag(mode, 'tag-a')).toBe(mode);
+    expect(pickTag(mode, 'tag-b')).toEqual({ tag: 'tag-b', pending: new Map() });
+    expect(pickTag({ tag: null, pending: new Map() }, 'tag-a')).toEqual({ tag: 'tag-a', pending: new Map() });
+  });
+
   it('a revert drops the entry only while it still holds the failed tap', () => {
     expect(revert(new Map([['c1', true]]), 'c1', true).has('c1')).toBe(false);
     expect(revert(new Map([['c1', false]]), 'c1', true).get('c1')).toBe(false);
@@ -49,6 +64,15 @@ describe('the tag mode bar', () => {
   it('asks for a tag before any is picked', () => {
     const html = renderToStaticMarkup(<TagModeBar tags={[gymTag('tag-a', 'Comp')]} picked={null} onPick={noop} count={0} onDone={noop} />);
     expect(html).toContain('Pick a tag, then tap the climbs that have it.');
+  });
+});
+
+describe('a card in tag mode', () => {
+  it('names the tag in the checkbox label', () => {
+    const card = { id: 'c1', grade: 'V4', hex: '#000', hex2: null, setAt: null, wallName: 'Hummingbird 7', setterName: null, hasTags: false, hasMedia: false, placed: false, statusLabel: 'Complete' };
+    const html = renderToStaticMarkup(<ClimbCard climb={card} onOpen={noop} onStatus={noop} onMenu={noop} selectable onSelect={noop} selectLabel="League Boulder on V4 on Hummingbird 7" />);
+    expect(html).toContain('aria-label="League Boulder on V4 on Hummingbird 7"');
+    expect(html).not.toContain('aria-label="Select V4');
   });
 });
 
@@ -85,6 +109,7 @@ describe('tapping cards in tag mode', () => {
     await second.done;
     expect(send).toHaveBeenCalledTimes(2);
     expect(tapper.busy('c1')).toBe(false);
+    expect(tapper.finishedAt('c1')).toEqual(expect.any(Number));
   });
 
   it('a hidden climb is never tagged', () => {
