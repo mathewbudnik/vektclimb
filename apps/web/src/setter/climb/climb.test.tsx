@@ -177,6 +177,12 @@ describe('the climb sheet as Plastic’s rows', () => {
     expect(page).toMatch(/aria-pressed="false"[^>]*>Solo</);
   });
 
+  it('shows Collab when two setters are picked even though the mode is Solo', () => {
+    const page = renderToStaticMarkup(<>{SetterChoices({ ids: ['jul', 'zm'], staff, mode: 'solo', onMode: () => undefined, set: () => undefined, readOnly: false })}</>);
+    expect(page).toMatch(/aria-pressed="true"[^>]*>Collab</);
+    expect(page).toMatch(/aria-pressed="false"[^>]*>Solo</);
+  });
+
   it('the switch changes the mode', () => {
     let mode = '';
     buttons(SetterChoices({ ids: [], staff, mode: 'solo', onMode: (m) => (mode = m), set: () => undefined, readOnly: false })).find((b) => textOf(b.props.children) === 'Collab')!.props.onClick!();

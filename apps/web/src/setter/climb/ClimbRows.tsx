@@ -159,7 +159,9 @@ export type WallMove = { wallId: string; home: MoveWall; choices: MoveWall[] | n
 export type SetterMode = 'solo' | 'collab';
 
 /** The Setter row: a Solo | Collab switch over the gym's setters. Solo keeps one setter (a tap on the picked one clears it); Collab adds and removes. */
-export function SetterChoices({ ids, staff, mode, onMode, set, readOnly }: { ids: string[]; staff: readonly SetterStaff[]; mode: SetterMode; onMode: (m: SetterMode) => void; set: (key: 'setterIds', value: string[]) => void; readOnly: boolean }) {
+export function SetterChoices({ ids, staff, mode: picked, onMode, set, readOnly }: { ids: string[]; staff: readonly SetterStaff[]; mode: SetterMode; onMode: (m: SetterMode) => void; set: (key: 'setterIds', value: string[]) => void; readOnly: boolean }) {
+  // Two or more setters picked always read as Collab, even if the switch was left on Solo (a reload can bring a second setter in).
+  const mode = picked === 'solo' && ids.length >= 2 ? 'collab' : picked;
   const tap = (id: string) => {
     const on = ids.includes(id);
     set('setterIds', mode === 'solo' ? (on ? [] : [id]) : on ? ids.filter((x) => x !== id) : [...ids, id]);
