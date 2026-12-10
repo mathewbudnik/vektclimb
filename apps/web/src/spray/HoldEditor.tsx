@@ -126,7 +126,7 @@ type BodyProps = {
 function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard }: BodyProps) {
   const photoMeta = page.wall.photo!;
   const photoId = photoMeta.id;
-  const photo: PhotoSize = { width: set.width, height: set.height };
+  const photo = useMemo<PhotoSize>(() => ({ width: set.width, height: set.height }), [set.width, set.height]);
   const saver = useSaveHolds(photoId);
 
   const [s, setS] = useState<EditState>(() => initEdit(set));
@@ -286,7 +286,7 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard }: Bo
           no="Discard"
           onYes={() => {
             setAsk(null);
-            apply({ type: 'restore', holds: pending.holds as SprayHold[] });
+            apply({ type: 'restore', holds: pending.holds as SprayHold[], baseVersion: pending.baseVersion });
           }}
           onNo={() => {
             setAsk(null);

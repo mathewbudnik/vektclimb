@@ -52,7 +52,7 @@ export type EditAction =
   | { type: 'undo' }
   | { type: 'redo' }
   | { type: 'load'; set: HoldSetLike }
-  | { type: 'restore'; holds: SprayHold[] }
+  | { type: 'restore'; holds: SprayHold[]; baseVersion?: number }
   | { type: 'markSaved'; version: number };
 
 const defaultRadius = (photo: PhotoSize) => SPRAY_HOLD_DEFAULT_RADIUS * Math.min(photo.width, photo.height);
@@ -173,7 +173,8 @@ export function edit(s: EditState, a: EditAction, photo: PhotoSize): EditState {
     case 'load':
       return initEdit(a.set);
     case 'restore':
-      return commit(s, a.holds, { selected: null, point: null });
+      // The backup's own base version comes back with it, so saving it over someone else's newer holds takes the conflict prompt.
+      return commit(s, a.holds, { selected: null, point: null, ...(a.baseVersion === undefined ? {} : { version: a.baseVersion }) });
     case 'markSaved':
       return { ...s, savedHolds: s.holds, version: a.version };
   }

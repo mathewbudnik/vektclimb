@@ -208,6 +208,13 @@ describe('saved, load, restore', () => {
     expect(isDirty(s)).toBe(true);
     expect(run(s, { type: 'undo' }).holds).toHaveLength(1);
   });
+  it('restore with the backup base version keeps that version, so a stale base reaches the conflict prompt', () => {
+    const s = run(initEdit(set([square(1, 0.5, 0.5)], 7)), { type: 'restore', holds: [square(1, 0.5, 0.5), square(2, 0.2, 0.2)], baseVersion: 4 });
+    expect(s.version).toBe(4);
+    expect(isDirty(s)).toBe(true);
+    expect(run(s, { type: 'markSaved', version: 8 }).version).toBe(8);
+    expect(run(initEdit(set([], 7)), { type: 'restore', holds: [square(1, 0.5, 0.5)] }).version).toBe(7);
+  });
   it('changeCount counts added, changed and removed holds against the saved set', () => {
     const s0 = initEdit(set([square(1, 0.2, 0.2), square(2, 0.5, 0.5), square(3, 0.8, 0.8)]));
     const s = run(s0, place(4, [0.5, 0.2]), { type: 'moveHold', id: id(1), dx: 0.05, dy: 0 }, { type: 'select', id: id(3) }, { type: 'delete' });
