@@ -26,6 +26,11 @@ vi.mock('../session', () => ({
     data: mockSignedIn ? { id: 'u1', profileComplete: true, tier: { tier: 'V3' } } : undefined,
   }),
 }));
+let mockHidden = new Set<string>();
+vi.mock('../safety/useNameFor', async (orig) => ({
+  ...(await orig<typeof import('../safety/useNameFor')>()),
+  useNameFor: () => (id: string, name: string) => (mockHidden.has(id) ? 'A climber' : name),
+}));
 vi.mock('../sent/useSent', () => ({ useSent: () => ({ data: new Set<string>() }) }));
 vi.mock('../log/useLogQueue', () => ({ useLogQueue: () => ({ log: noop }), cachedFix: () => null }));
 vi.mock('../projects/useClimbState', () => ({
@@ -39,7 +44,7 @@ vi.mock('./useClimbPage', async (orig) => ({ ...(await orig<typeof import('./use
 
 const { ClimbView } = await import('./ClimbScreen');
 const { climbFromGymCache, climbPageOptions, climbStateOf } = await import('./useClimbPage');
-const { dotColours } = await import('./ClimbScreen');
+const { dotColours, sendFailed, cameFromMap } = await import('./ClimbScreen');
 const { QueryObserver } = await import('@tanstack/react-query');
 const { homeSearch, wallMayOpen } = await import('../map/wallParam');
 
@@ -50,6 +55,7 @@ const page = (over: Partial<ClimbPage> = {}): ClimbPage => ({
   wallName: 'Comp Wall 15',
   grade: 'V4',
   gradeNumeric: 4,
+  kind: 'boulder',
   holdColor: '#f5d90a',
   holdColor2: null,
   setDate: Date.UTC(2026, 10, 5, 18),
@@ -78,6 +84,7 @@ beforeEach(() => {
   mockSent = false;
   mockProject = false;
   mockTries = 0;
+  mockHidden = new Set();
 });
 
 describe('ClimbView', () => {
@@ -178,6 +185,40 @@ describe('ClimbView', () => {
   });
 });
 
+describe('names and grades on the page', () => {
+  it('shows a climber you reported as A climber, as everywhere else', () => {
+    mockHidden = new Set(['u1']);
+    const html = render();
+    expect(html).toContain('A climber');
+    expect(html).not.toContain('Climber 1<');
+    expect(html).toContain('Climber 2');
+  });
+
+  it('writes the crowd grade on the wall kind’s scale', () => {
+    mockState = { kind: 'page', page: page({ kind: 'rope', crowdGrade: 10 }) };
+    const html = render();
+    expect(html).not.toContain('Crowd grade V10');
+    expect(html).toMatch(/Crowd grade 5\./);
+  });
+});
+
+describe('sendFailed', () => {
+  it('is true for a failed log and for one the server refused, false for saved or queued', () => {
+    expect(sendFailed({ status: 'failed' })).toBe(true);
+    expect(sendFailed({ status: 'synced', accepted: [], rejected: [{ clientId: 'x', reason: 'set_ended_before_tap' }] } as never)).toBe(true);
+    expect(sendFailed({ status: 'synced', accepted: [{ clientId: 'x' }], rejected: [] } as never)).toBe(false);
+    expect(sendFailed({ status: 'queued' })).toBe(false);
+  });
+});
+
+describe('cameFromMap', () => {
+  it('is true only when the map put it in the history state', () => {
+    expect(cameFromMap({ from: 'map' })).toBe(true);
+    expect(cameFromMap({})).toBe(false);
+    expect(cameFromMap(undefined)).toBe(false);
+  });
+});
+
 describe('climbFromGymCache', () => {
   const gym = (slug: string) =>
     ({
@@ -230,6 +271,25 @@ describe('climbStateOf (offline)', () => {
     expect((await run(false)).kind).toBe('error');
   });
 
+  const net = (error: unknown, cache = true) => {
+    const qc = new QueryClient();
+    if (cache) qc.setQueryData(['gym', 'sst'], gymPayload);
+    return climbStateOf({ isPending: false, isError: true, error, data: undefined, fetchStatus: 'idle', refetch: async () => undefined } as never, qc, 'c1').kind;
+  };
+
+  it('a server error or a parse error with a cached gym reads error, not offline', () => {
+    expect(net(Object.assign(new Error('failed'), { status: 500 }))).toBe('error');
+    expect(net(new Error('parse'))).toBe('error');
+    expect(net(new TypeError('Failed to fetch'))).toBe('offline');
+  });
+
+  it('a failed refetch keeps the page it already has', () => {
+    const qc = new QueryClient();
+    qc.setQueryData(['gym', 'sst'], gymPayload);
+    const failed = { isPending: false, isError: true, error: new TypeError('x'), data: page(), fetchStatus: 'idle', refetch: async () => undefined };
+    expect(climbStateOf(failed as never, qc, 'c1')).toEqual({ kind: 'page', page: page() });
+  });
+
   it('a paused request reads offline, not loading forever', () => {
     const qc = new QueryClient();
     qc.setQueryData(['gym', 'sst'], gymPayload);
@@ -276,5 +336,13 @@ describe('ReportSheet for a climb', () => {
     expect(html).not.toContain('Harassment');
     expect(html.match(/data-reason=/g)).toHaveLength(5);
     expect(html).toContain('Which hold? (optional)');
+  });
+});
+
+describe('ReportSheet thanks line', () => {
+  it('a climb report is sent to the gym team, others to us', async () => {
+    const { thanksLine } = await import('../safety/ReportSheet');
+    expect(thanksLine('climb')).toBe('Thanks. Sent to the gym team.');
+    expect(thanksLine('player')).toBe("Thanks. We'll take a look.");
   });
 });

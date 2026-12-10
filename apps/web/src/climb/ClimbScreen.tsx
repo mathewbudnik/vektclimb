@@ -4,14 +4,14 @@
 // mocked); `ClimbScreen` is the route.
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useRouter } from '@tanstack/react-router';
-import { holdName, isGymSlug, type ClimbPage, type GymSlug } from '@vekt/shared';
+import { gradeLabelOf, holdName, isGymSlug, type ClimbPage, type GymSlug } from '@vekt/shared';
 import { useState, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
 import { RemixIcon } from '../design/remixIcons';
 import { pressFeedback } from '../design/haptics';
 import { GYM_TZ, quiet } from '../feed/cards/parts';
 import { useGym } from '../gym/GymContext';
-import { LogResultLine, type LogResult } from '../map/WallSheet';
+import { LogResultLine, notices, type LogResult } from '../map/WallSheet';
 import { shortDate } from '../map/territoryCopy';
 import { TryStrip } from '../projects/TryStrip';
 import { useClimbState, useProjectToggle, useTry } from '../projects/useClimbState';
@@ -22,6 +22,7 @@ import { cachedFix, useLogQueue, type LogOutcome } from '../log/useLogQueue';
 import { useMe } from '../session';
 import { Sheet } from '../safety/PersonMenu';
 import { ReportSheet } from '../safety/ReportSheet';
+import { useNameFor } from '../safety/useNameFor';
 import { useSent } from '../sent/useSent';
 import { climbPageKey, useClimbPage, type ClimbOffline } from './useClimbPage';
 
@@ -30,6 +31,12 @@ const band = 'h-2 shrink-0 bg-tile';
 
 /** The map with this climb's wall open. */
 export const mapHref = (wallId: string, gym: string): string => `/?wall=${encodeURIComponent(wallId)}&gym=${encodeURIComponent(gym)}`;
+
+/** A log that saved nothing: it failed outright, or the server refused the send. Queued (saved offline) is not. */
+export const sendFailed = (o: LogOutcome): boolean => o.status === 'failed' || (o.status === 'synced' && o.accepted.length === 0);
+
+/** The map marks the history entry it opens this page from, so Back can pop to the open wall. */
+export const cameFromMap = (state: unknown): boolean => (state as { from?: unknown } | null | undefined)?.from === 'map';
 
 const asGym = (slug: string, fallback: GymSlug): GymSlug => (isGymSlug(slug) ? slug : fallback);
 
@@ -114,6 +121,8 @@ function Actions({ c, gym, youSent }: { c: Facts; gym: GymSlug; youSent: boolean
     ).catch(() => ({ status: 'failed' }) as const);
     void qc.invalidateQueries({ queryKey: climbPageKey(c.id) });
     setResult(outcome.status === 'synced' ? { sends: 1, xp: 0, state: 'saved', outcome } : { sends: 1, xp: 0, state: outcome.status, outcome });
+    // Nothing was saved: take the Sent mark back (the notice below says why).
+    if (sendFailed(outcome)) setDone(null);
     const run: TickRun = {
       id: tappedAt,
       wallId: c.wallId,
@@ -148,6 +157,11 @@ function Actions({ c, gym, youSent }: { c: Facts; gym: GymSlug; youSent: boolean
         )}
       </div>
       {result && <LogResultLine result={result} gameOn={false} />}
+      {result && notices(result).map((n) => (
+        <p key={n.code} role="status" data-climb-notice className="max-w-[44ch] text-[13px] leading-[1.35] text-fg-muted">
+          {n.text}
+        </p>
+      ))}
       {/* TryStrip indents its row (pl-6) for the wall sheet's grid; this page has no such grid, so pull it back. */}
       <div className="-ml-6">
         <TryStrip
@@ -169,6 +183,7 @@ function Actions({ c, gym, youSent }: { c: Facts; gym: GymSlug; youSent: boolean
 const tagList = (p: ClimbPage): string[] => [...new Set([...p.setterTags, ...p.climberTags.map((t) => t.tag)])].map((t) => skillLabel(t as never));
 
 function Details({ p }: { p: ClimbPage }) {
+  const nameFor = useNameFor();
   const tags = tagList(p);
   const senders = p.recentSenders;
   return (
@@ -176,7 +191,7 @@ function Details({ p }: { p: ClimbPage }) {
       <div data-climb-facts className="flex flex-col gap-1 px-4 pt-4 text-[15px]">
         <p>{p.setDate ? `Set ${shortDate(p.setDate, GYM_TZ)}` : 'No set date'}</p>
         {p.setters.length > 0 && <p className="text-fg-muted">Set by {p.setters.join(', ')}</p>}
-        {p.crowdGrade !== null && <p className="text-fg-muted">Crowd grade V{p.crowdGrade}</p>}
+        {p.crowdGrade !== null && <p className="text-fg-muted">Crowd grade {gradeLabelOf(p.crowdGrade, p.kind)}</p>}
       </div>
       {tags.length > 0 && (
         <ul data-climb-tags aria-label="Tags" className="flex flex-wrap gap-1.5 px-4 pt-3">
@@ -196,7 +211,7 @@ function Details({ p }: { p: ClimbPage }) {
           <ul className="flex flex-col">
             {senders.map((s) => (
               <li key={s.id} data-climb-sender={s.id} className="flex min-h-[52px] items-center gap-2.5 border-t border-hair px-4">
-                <span className="min-w-0 flex-1 truncate text-[15px]">{s.name}</span>
+                <span className="min-w-0 flex-1 truncate text-[15px]">{nameFor(s.id, s.name)}</span>
                 <span className={quiet}>{s.flash ? 'Flash · ' : ''}{shortDate(s.at, GYM_TZ)}</span>
               </li>
             ))}
@@ -243,32 +258,21 @@ function Body({ id }: { id: string }) {
       </Quiet>
     );
   if (state.kind === 'missing') return <Quiet><p data-climb-missing className="text-[17px] leading-[1.4]">This climb isn't available.</p></Quiet>;
-  if (state.kind === 'offline') {
-    const c: ClimbOffline = state.climb;
-    return (
-      <article data-climb-page={c.id} className="flex min-h-full shrink-0 flex-col">
-        <Head c={c} />
-        <p data-climb-offline className={`${quiet} px-4 pt-4`}>Details show when you're online</p>
-        <Actions c={c} gym={asGym(c.gymSlug, slug)} youSent={false} />
-      </article>
-    );
-  }
-  const p = state.page;
+  const offline = state.kind === 'offline';
+  const c: ClimbOffline = offline ? state.climb : state.page;
+  const p = offline ? null : state.page;
+  // One tree for both: Actions keeps its place (and its done/result/tag state) when the view flips between them.
   return (
-    <article data-climb-page={p.id} className="flex min-h-full shrink-0 flex-col">
-      <Head c={p} />
-      {p.live ? (
-        <>
-          <Actions c={p} gym={asGym(p.gymSlug, slug)} youSent={p.youSent} />
-          <Details p={p} />
-          <ReportGate id={p.id} />
-        </>
-      ) : (
-        <>
-          <p data-climb-retired className="px-4 pt-4 text-[17px] leading-[1.4]">This climb is no longer on the wall</p>
-          <Details p={p} />
-        </>
-      )}
+    <article data-climb-page={c.id} className="flex min-h-full shrink-0 flex-col">
+      <Head c={c} />
+      {offline ? (
+        <p data-climb-offline className={`${quiet} px-4 pt-4`}>Details show when you're online</p>
+      ) : p && !p.live ? (
+        <p data-climb-retired className="px-4 pt-4 text-[17px] leading-[1.4]">This climb is no longer on the wall</p>
+      ) : null}
+      {!p || p.live ? <Actions c={c} gym={asGym(c.gymSlug, slug)} youSent={p?.youSent ?? false} /> : null}
+      {p && <Details p={p} />}
+      {p?.live ? <ReportGate id={p.id} /> : null}
     </article>
   );
 }
@@ -286,10 +290,10 @@ export function ClimbView({ id, back }: { id: string; back?: ReactNode }) {
   );
 }
 
-/** Back goes to the map with this climb's wall open. */
-function BackButton({ go, href }: { go: (href: string) => void; href: string }) {
+/** Back returns to the map with this climb's wall open: popping history when the map opened this page, else replacing this entry so Back doesn't loop. */
+function BackButton({ back }: { back: () => void }) {
   return (
-    <button type="button" aria-label="Back to the map" onClick={() => go(href)} className="vekt-press grid size-11 place-items-center">
+    <button type="button" aria-label="Back to the map" onClick={back} className="vekt-press grid size-11 place-items-center">
       <RemixIcon className="size-6" name="arrowLeft" />
     </button>
   );
@@ -299,8 +303,9 @@ export function ClimbScreen() {
   const router = useRouter();
   const { slug } = useGym();
   const params = useParams({ strict: false }) as { id?: string };
-  const go = (href: string) => void router.navigate({ href });
   const state = useClimbPage(params.id ?? '');
   const wall = state.kind === 'page' ? state.page : state.kind === 'offline' ? state.climb : null;
-  return <ClimbView id={params.id ?? ''} back={<BackButton go={go} href={wall ? mapHref(wall.wallId, wall.gymSlug) : `/?gym=${slug}`} />} />;
+  const href = wall ? mapHref(wall.wallId, wall.gymSlug) : `/?gym=${slug}`;
+  const back = () => (cameFromMap(router.state.location.state) ? router.history.back() : void router.navigate({ href, replace: true }));
+  return <ClimbView id={params.id ?? ''} back={<BackButton back={back} />} />;
 }

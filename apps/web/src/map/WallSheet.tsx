@@ -312,6 +312,9 @@ function SignInNote({ signedIn, marked }: { signedIn: boolean; marked: boolean }
   );
 }
 
+/** Any chip lit on the sheet. */
+export const hasLitMarks = (marks: Record<string, ChipState>): boolean => Object.values(marks).some((m) => m !== 'idle');
+
 /** The last log from this sheet: the XP the server paid (none before it answers), and how it stands. */
 export type LogResult = { sends: number; xp: number; state: 'syncing' | 'queued' | 'saved' | 'failed'; outcome?: LogOutcome };
 
@@ -785,16 +788,22 @@ function SheetContent({
                   </span>
                 </button>
                 <span className="flex shrink-0 items-center">
-                {/* Opens the climb's page. A sibling of the row button, so the row still picks. */}
-                <Link
-                  to="/climb/$id"
-                  params={{ id: c.id }}
-                  data-climb-link
-                  aria-label={`${name}, open climb page`}
-                  className="vekt-press grid size-11 shrink-0 place-items-center text-fg-muted"
-                >
-                  <RemixIcon name="arrowRightS" className="size-5" />
-                </Link>
+                {/* Opens the climb's page. A sibling of the row button, so the row still picks. Hidden while marks are lit:
+                    the trip would unmount this sheet and drop them. */}
+                {hasLitMarks(marks) ? (
+                  <span className="size-11 shrink-0" aria-hidden="true" />
+                ) : (
+                  <Link
+                    to="/climb/$id"
+                    params={{ id: c.id }}
+                    state={{ from: 'map' } as never}
+                    data-climb-link
+                    aria-label={`${name}, open climb page`}
+                    className="vekt-press grid size-11 shrink-0 place-items-center text-fg-muted"
+                  >
+                    <RemixIcon name="arrowRightS" className="size-5" />
+                  </Link>
+                )}
                 {saved && state === 'idle' ? (
                   <span data-climb-sent={saved} className="px-2 text-[13px] text-fg-muted">
                     {saved === 'flash' ? 'Flashed' : 'Sent'}

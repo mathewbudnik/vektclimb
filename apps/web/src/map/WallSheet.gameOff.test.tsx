@@ -42,7 +42,7 @@ vi.mock('../beta/BetaStrip', () => ({ BetaStrip: () => null }));
 vi.mock('../profile/useProfile', () => ({ useProfile: () => ({ data: undefined }) }));
 vi.mock('./useRecaps', () => ({ useRecaps: () => ({ data: undefined }) }));
 
-const { WallSheet, LogResultLine } = await import('./WallSheet');
+const { WallSheet, LogResultLine, hasLitMarks } = await import('./WallSheet');
 
 let mockSetStatus = 'turf';
 const wallNow = () => ({ id: 'w1', name: 'Wall 1', setStatus: mockSetStatus, setStartedAt: null, freshProgress: 0, freshTarget: null }) as unknown as GymWall;
@@ -190,5 +190,14 @@ describe('the result line after logging', () => {
     expect(html).toContain('+40 XP');
     expect(html).toContain('3 sent, saved');
     expect(html).not.toContain('Logged 3');
+  });
+});
+
+describe('climb page chevrons', () => {
+  it('are hidden while any mark is lit, since leaving for the page would drop the marks', () => {
+    expect(hasLitMarks({})).toBe(false);
+    expect(hasLitMarks({ c1: 'idle' })).toBe(false);
+    expect(hasLitMarks({ c1: 'idle', c2: 'sent' })).toBe(true);
+    expect(hasLitMarks({ c3: 'flash' })).toBe(true);
   });
 });

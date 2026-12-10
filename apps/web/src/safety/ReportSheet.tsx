@@ -38,6 +38,8 @@ type Props = {
   onSent?: () => void;
 };
 
+export const thanksLine = (type: ReportTarget): string => (type === 'climb' ? 'Thanks. Sent to the gym team.' : "Thanks. We'll take a look.");
+
 export function ReportSheet({ target, onDone, onBlock, onSent }: Props) {
   const qc = useQueryClient();
   const REASONS = reasonsFor(target.type);
@@ -86,7 +88,7 @@ export function ReportSheet({ target, onDone, onBlock, onSent }: Props) {
     return (
       <div data-report-sent className="flex flex-col gap-2">
         <p role="status" className="text-[17px] leading-[1.4]">
-          {target.type === 'climb' ? 'Thanks. The setting crew will see this.' : "Thanks. We'll take a look."}
+          {thanksLine(target.type)}
         </p>
         <div className="-ml-2 flex gap-4">
           {target.type === 'player' && onBlock && (

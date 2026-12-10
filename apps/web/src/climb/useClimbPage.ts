@@ -55,17 +55,28 @@ export const climbPageOptions = (id: string) => ({
   networkMode: 'always' as const,
 });
 
-type Result = Pick<UseQueryResult<ClimbPage | null>, 'isPending' | 'isError' | 'fetchStatus'> & { data: ClimbPage | null | undefined; refetch: () => unknown };
+type Result = Pick<UseQueryResult<ClimbPage | null>, 'isPending' | 'isError' | 'fetchStatus'> & {
+  data: ClimbPage | null | undefined;
+  error?: unknown;
+  refetch: () => unknown;
+};
 
-/** A failed or paused request reads offline when a cached gym has the climb; error when none does. */
+/** The request never reached the server: fetch threw (a TypeError) or the browser says it is offline. */
+const isNetworkError = (e: unknown): boolean => e instanceof TypeError || (typeof navigator !== 'undefined' && navigator.onLine === false);
+
+/**
+ * A page already in hand always shows, even when a later refetch fails. With none, a request that never got through
+ * (or is paused) reads offline when a cached gym has the climb; a server or parse error reads error.
+ */
 export function climbStateOf(q: Result, qc: QueryClient, id: string): ClimbPageState {
-  const offline = q.isError || (q.isPending && q.fetchStatus === 'paused');
+  if (q.data !== undefined) return q.data === null ? { kind: 'missing' } : { kind: 'page', page: q.data };
+  const offline = (q.isError && isNetworkError(q.error)) || (q.isPending && q.fetchStatus === 'paused');
   if (offline) {
     const cached = climbFromGymCache(qc.getQueriesData<GymPayload>({ queryKey: ['gym'] }).map(([, data]) => data), id);
     return cached ? { kind: 'offline', climb: cached } : { kind: 'error', retry: () => void q.refetch() };
   }
-  if (q.isPending) return { kind: 'loading' };
-  return q.data == null ? { kind: 'missing' } : { kind: 'page', page: q.data };
+  if (q.isError) return { kind: 'error', retry: () => void q.refetch() };
+  return { kind: 'loading' };
 }
 
 export function useClimbPage(id: string): ClimbPageState {
