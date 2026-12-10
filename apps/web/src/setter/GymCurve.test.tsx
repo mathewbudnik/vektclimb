@@ -17,6 +17,11 @@ describe('GymCurve', () => {
     expect(html).toContain('V3 3');
     expect(html).not.toContain('On target.');
   });
+  it('gives a targeted grade past V10 its own column even with nothing up there', () => {
+    const html = renderToStaticMarkup(<GymCurve standing={{ '3': 5 }} targets={{ '3': 1, '12': 1 }} />);
+    expect(html).toContain('>V12<');
+    expect(html).toContain('2 short at V12');
+  });
   it('says when nothing is up', () => {
     expect(renderToStaticMarkup(<GymCurve standing={{}} targets={{ '3': 1 }} />)).toContain('No boulders are up right now.');
   });

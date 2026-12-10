@@ -18,8 +18,8 @@ const step = 'grid size-11 shrink-0 place-items-center rounded-full border borde
 const PREVIEW = 40;
 
 type Weights = Record<string, number>;
-/** The boulders up now per grade; null while today's read is loading, 'failed' when it didn't load. */
-type Standing = Record<string, number> | null | 'failed';
+/** The boulders up now per grade; null while today's read is loading, 'failed' when it didn't load, 'plastic' when the gym's climbs still come from Plastic. */
+type Standing = Record<string, number> | null | 'failed' | 'plastic';
 const weightsOf = (t: GradeTargets | null): Weights => ({ ...(t ?? {}) });
 const same = (a: GradeTargets | null, b: GradeTargets | null) => JSON.stringify(Object.entries(a ?? {}).sort()) === JSON.stringify(Object.entries(b ?? {}).sort());
 
@@ -116,7 +116,7 @@ function GymTargets({ slug, saved, maxGrade, standing }: { slug: string; saved: 
         <p className="text-[13px] text-fg-muted">How many climbs each grade should get, relative to the others. 2 at V3 and 1 at V4 means twice as many V3s. Leave everything at 0 for no target.</p>
       </div>
       <CurveNow standing={standing} targets={next} />
-      {!saved && standing && standing !== 'failed' && Object.keys(standing).length > 0 && (
+      {!targetsOf(weightsOf(saved)) && typeof standing === 'object' && standing !== null && Object.keys(standing).length > 0 && (
         <div>
           <button type="button" className={pill} onClick={() => setWeights(spreadOf(standing))}>Use today’s spread</button>
           <p className="mt-1 text-[13px] text-fg-muted">Fills the weights below from the boulders up now. Nothing changes until you save.</p>
@@ -245,7 +245,9 @@ function CurveNow({ standing, targets }: { standing: Standing; targets: GradeTar
   return (
     <div>
       <p className="mb-1 text-[13px] text-fg-muted">Up now{targets ? ', with a tick where the curve says each grade should be' : ''}</p>
-      {standing === 'failed' ? (
+      {standing === 'plastic' ? (
+        <p className="text-[15px] text-fg-muted">This gym’s climbs still come from Plastic, so the climbs up now show here once it moves to VEKT.</p>
+      ) : standing === 'failed' ? (
         <p className="text-[15px] text-fg-muted">The climbs up now didn’t load. Reload and try again.</p>
       ) : standing ? (
         <GymCurve standing={standing} targets={targets} />
@@ -266,7 +268,7 @@ export function TargetsScreen() {
   const day = useSetterDay(slug, due.data?.today ?? '', { poll: false });
   const ropes = useSetterRopes(slug);
   const standing: Standing =
-    due.isError || day.isError ? 'failed' : day.data && !ropes.isPending ? standingOf(day.data, (id) => kindOf(ropes.data, id)) : null;
+    gym.data && !gym.data.runByVekt ? 'plastic' : due.isError || day.isError ? 'failed' : day.data && !ropes.isPending ? standingOf(day.data, (id) => kindOf(ropes.data, id)) : null;
   const title = 'Targets';
   if (gym.isPending || targets.isPending) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
   if (!gym.data) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
