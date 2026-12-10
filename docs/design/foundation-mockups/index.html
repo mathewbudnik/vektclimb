@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VEKT design foundation, mockups (2026-12-09)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;500;600&display=swap">
+<style>
+:root{
+  /* type scale: six named sizes, Chivo 400/500/600 */
+  --t-display:600 28px/32px Chivo,system-ui,sans-serif;
+  --t-title:600 20px/26px Chivo,system-ui,sans-serif;
+  --t-heading:600 17px/24px Chivo,system-ui,sans-serif;
+  --t-body:400 15px/22px Chivo,system-ui,sans-serif;
+  --t-label:500 15px/20px Chivo,system-ui,sans-serif;
+  --t-meta:400 13px/18px Chivo,system-ui,sans-serif;
+  --t-caption:500 12px/16px Chivo,system-ui,sans-serif;
+  /* motion */
+  --ease-out:cubic-bezier(.2,.9,.25,1);
+  --ease-in:cubic-bezier(.4,0,1,1);
+  --d-press:80ms; --d-release:240ms; --d-sheet:320ms; --d-sheet-out:200ms; --d-page:220ms; --d-confirm:240ms;
+  --r-card:16px; --r-pill:999px;
+}
+[data-theme=dark]{
+  --bg:#0F0F11; --raise:#18181B; --overlay:#222227; --hair:rgba(255,255,255,.08); --hair-2:rgba(255,255,255,.14);
+  --fg:#F4F4F5; --fg2:#A3A3AB; --fg3:#6F6F78;
+  --accent:#7C1FFF; --accent-fg:#fff; --accent-soft:rgba(124,31,255,.18); --accent-text:#B38BFF;
+  --done:#3FBF82; --done-soft:rgba(63,191,130,.16); --warn:#F2A13A; --warn-soft:rgba(242,161,58,.16); --bad:#FF6B7B; --bad-soft:rgba(255,107,123,.16);
+  --scrim:rgba(0,0,0,.55); --shadow:0 -8px 32px rgba(0,0,0,.45);
+  --map-a:#202026; --map-b:#2C2C34; --map-c:#3A3A44;
+}
+[data-theme=light]{
+  --bg:#F3F3F6; --raise:#FFFFFF; --overlay:#FFFFFF; --hair:rgba(22,20,28,.08); --hair-2:rgba(22,20,28,.16);
+  --fg:#16141C; --fg2:#625F6C; --fg3:#9A98A4;
+  --accent:#6F00FF; --accent-fg:#fff; --accent-soft:rgba(111,0,255,.09); --accent-text:#5A00D1;
+  --done:#12805A; --done-soft:rgba(18,128,90,.11); --warn:#A35F00; --warn-soft:rgba(242,161,58,.2); --bad:#B0182E; --bad-soft:rgba(176,24,46,.09);
+  --scrim:rgba(22,20,28,.38); --shadow:0 -8px 32px rgba(22,20,28,.16);
+  --map-a:#E6E6EB; --map-b:#D6D6DE; --map-c:#C4C4CE;
+}
+*{box-sizing:border-box;margin:0}
+body{background:#050506;color:var(--fg);font:var(--t-body);-webkit-font-smoothing:antialiased}
+[data-theme=light] body{background:#E3E3E8}
+svg.i{width:24px;height:24px;fill:currentColor;flex:none}
+svg.i.s{width:20px;height:20px}
+.page{max-width:1700px;margin:0 auto;padding:28px 24px 80px}
+h1{font:var(--t-display);color:#F4F4F5;margin-bottom:6px} [data-theme=light] h1{color:#16141C}
+.lede{font:var(--t-body);color:#A3A3AB;max-width:760px} [data-theme=light] .lede{color:#625F6C}
+.bar{display:flex;gap:10px;align-items:center;margin:18px 0 28px;flex-wrap:wrap}
+.tgl{font:var(--t-label);padding:8px 14px;border-radius:var(--r-pill);border:1px solid #3a3a42;background:transparent;color:#F4F4F5;cursor:pointer}
+[data-theme=light] .tgl{color:#16141C;border-color:#bbb}
+.tgl[aria-pressed=true]{background:#F4F4F5;color:#0F0F11} [data-theme=light] .tgl[aria-pressed=true]{background:#16141C;color:#fff}
+h2.sec{font:var(--t-title);margin:36px 0 14px;color:#F4F4F5} [data-theme=light] h2.sec{color:#16141C}
+.cap{font:var(--t-meta);color:#A3A3AB;max-width:760px;margin:-6px 0 16px} [data-theme=light] .cap{color:#625F6C}
+
+/* ---------- phone frame ---------- */
+.phones{display:grid;grid-template-columns:repeat(auto-fill,minmax(390px,1fr));gap:36px 28px;justify-items:center}
+.pw{display:flex;flex-direction:column;gap:10px;align-items:center}
+.plabel{font:var(--t-meta);color:#A3A3AB} [data-theme=light] .plabel{color:#625F6C}
+.phone{width:390px;height:844px;background:var(--bg);border-radius:44px;border:1px solid var(--hair-2);position:relative;overflow:hidden;display:flex;flex-direction:column;color:var(--fg);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.status{height:44px;flex:none;display:flex;justify-content:space-between;align-items:flex-end;padding:0 28px 6px;font:var(--t-caption);color:var(--fg)}
+.screen{flex:1;min-height:0;position:relative;display:flex;flex-direction:column;overflow:hidden}
+.scroll{flex:1;overflow:hidden;position:relative}
+
+/* ---------- shared components ---------- */
+.press{transition:transform var(--d-release) var(--ease-out),background-color var(--d-release) var(--ease-out),opacity var(--d-release);cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none}
+.press:active,.press.is-pressed{transform:scale(.97);transition-duration:var(--d-press),var(--d-press),var(--d-press)}
+.row.press:active,.row.press.is-pressed{transform:none;background:var(--overlay)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 22px;border-radius:var(--r-pill);border:0;font:var(--t-label);color:var(--fg);background:transparent;box-shadow:inset 0 0 0 1px var(--hair-2)}
+.btn.primary{background:var(--accent);color:var(--accent-fg);box-shadow:none}
+.btn.primary:active,.btn.primary.is-pressed{filter:brightness(.9)}
+.btn.sm{height:36px;padding:0 14px;font:var(--t-meta);font-weight:500}
+.btn.block{width:100%}
+.btn.tonal{background:var(--overlay);box-shadow:none}
+.icon-btn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--fg);background:transparent;border:0}
+.icon-btn:active,.icon-btn.is-pressed{background:var(--overlay);transform:scale(.94)}
+.chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:var(--r-pill);font:var(--t-meta);font-weight:500;background:var(--overlay);color:var(--fg)}
+.sheet .chip{background:var(--bg)}
+.chip.sel{background:var(--fg);color:var(--bg)}
+.chip.done{background:var(--done-soft);color:var(--done)}
+.chip.warn{background:var(--warn-soft);color:var(--warn)}
+.chip.bad{background:var(--bad-soft);color:var(--bad)}
+.dot{width:12px;height:12px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+.dot.lg{width:20px;height:20px}
+.group{background:var(--raise);border-radius:var(--r-card);overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 16px;position:relative}
+.row+.row::before{content:"";position:absolute;left:16px;right:0;top:0;height:1px;background:var(--hair)}
+.t-display{font:var(--t-display)} .t-title{font:var(--t-title)} .t-heading{font:var(--t-heading)} .t-body{font:var(--t-body)} .t-meta{font:var(--t-meta);color:var(--fg2)} .t-caption{font:var(--t-caption);color:var(--fg2)}
+.grow{flex:1;min-width:0}
+.topbar{height:52px;flex:none;display:flex;align-items:center;padding:0 4px;gap:4px;border-bottom:1px solid var(--hair)}
+.topbar .ttl{flex:1;text-align:center;font:var(--t-heading)}
+.topbar .sp{width:44px}
+
+/* tab bar: always five slots, never changes shape */
+.tabbar{flex:none;display:grid;background:var(--raise);border-top:1px solid var(--hair);padding:6px 4px calc(6px + 18px);}
+.tabbar.c4{grid-template-columns:repeat(4,1fr)} .tabbar.c5{grid-template-columns:repeat(5,1fr)}
+.tab{display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--fg2);font:var(--t-caption);padding:0;border:0;background:none}
+.tab .pill{width:56px;height:32px;border-radius:var(--r-pill);display:grid;place-items:center;transition:background-color var(--d-release) var(--ease-out),transform var(--d-release) var(--ease-out)}
+.tab[aria-current=page]{color:var(--fg);font-weight:600}
+.tab[aria-current=page] .pill{background:var(--accent-soft);color:var(--accent-text)}
+.tab:active .pill{transform:scale(.92);background:var(--overlay)}
+.tab[aria-current=page]:active .pill{background:var(--accent-soft)}
+
+/* sheet over a screen */
+.scrim{position:absolute;inset:0;background:var(--scrim);opacity:1}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--overlay);border-radius:24px 24px 0 0;box-shadow:var(--shadow);display:flex;flex-direction:column}
+.grab{width:36px;height:4px;border-radius:2px;background:var(--hair-2);margin:8px auto 4px}
+
+/* map placeholder */
+.mapbg{position:relative;background:var(--bg);overflow:hidden}
+.mapbg svg{position:absolute;inset:0;width:100%;height:100%}
+
+/* ---------- foundation board ---------- */
+.board{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:20px}
+.card{background:var(--raise);border:1px solid var(--hair);border-radius:20px;padding:20px;color:var(--fg)}
+.card h3{font:var(--t-heading);margin-bottom:12px}
+.sw{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sw div{border-radius:12px;padding:10px;font:var(--t-caption);min-height:70px;display:flex;flex-direction:column;justify-content:flex-end;border:1px solid var(--hair)}
+.sw b{display:block;font:var(--t-label)}
+.scale td{padding:6px 0;vertical-align:baseline} .scale td:first-child{width:128px;font:var(--t-caption);color:var(--fg2)}
+.scale{border-collapse:collapse;width:100%}
+.rule{font:var(--t-meta);color:var(--fg2);margin-top:12px}
+.rule b{color:var(--fg);font-weight:600}
+.demo{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.tbl{width:100%;border-collapse:collapse;font:var(--t-meta)}
+.tbl td,.tbl th{padding:6px 8px 6px 0;text-align:left;border-bottom:1px solid var(--hair);vertical-align:top}
+.tbl th{font:var(--t-caption);color:var(--fg2)}
+.mini{position:relative;width:100%;height:230px;border-radius:16px;overflow:hidden;background:var(--bg);border:1px solid var(--hair)}
+.mini .pg{position:absolute;inset:0;padding:16px;display:flex;flex-direction:column;gap:8px;background:var(--bg)}
+.mini .pg.b{transform:translateX(24px);opacity:0;pointer-events:none}
+.mini.go .pg.a{opacity:0;transform:translateX(-12px);transition:transform var(--d-page) var(--ease-in),opacity 120ms linear}
+.mini.go .pg.b{opacity:1;transform:none;transition:transform var(--d-page) var(--ease-out),opacity var(--d-page) var(--ease-out)}
+.mini .scrim{opacity:0;pointer-events:none;transition:opacity 200ms linear}
+.mini .sheet{transform:translateY(105%);transition:transform var(--d-sheet-out) var(--ease-in);padding:6px 16px 16px;gap:8px}
+.mini.open .scrim{opacity:1;pointer-events:auto}
+.mini.open .sheet{transform:none;transition:transform var(--d-sheet) var(--ease-out)}
+.sendbtn{position:relative;overflow:hidden}
+.sendbtn .lbl,.sendbtn .ok{transition:opacity 120ms,transform var(--d-confirm) var(--ease-out)}
+.sendbtn .ok{position:absolute;inset:0;display:grid;place-items:center;opacity:0;transform:scale(.6);color:var(--done)}
+.sendbtn.sent{background:var(--done-soft);box-shadow:none}
+.sendbtn.sent .lbl{opacity:0}
+.sendbtn.sent .ok{opacity:1;transform:none}
+.sendbtn.sent .ok path{stroke-dasharray:30;stroke-dashoffset:0}
+.savebtn .st{display:none} .savebtn[data-s=idle] .st.idle,.savebtn[data-s=busy] .st.busy,.savebtn[data-s=done] .st.done{display:inline-flex;align-items:center;gap:8px}
+.spin{width:18px;height:18px;border-radius:50%;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;animation:sp .7s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.savebtn[data-s=done]{background:var(--done);}
+.flash-row{transition:background-color 700ms var(--ease-out)} .flash-row.hit{background:var(--done-soft);transition-duration:60ms}
+@keyframes draw{from{stroke-dashoffset:30}to{stroke-dashoffset:0}}
+.sendbtn.sent .ok path{animation:draw var(--d-confirm) var(--ease-out)}
+.rm *{transition-duration:90ms !important;animation:none !important;transform:none !important}
+.rm .mini .sheet{transform:none;opacity:0;transition:opacity 90ms !important}
+.rm .mini.open .sheet{opacity:1}
+.rm .spin{animation:sp 1.4s linear infinite !important}
+.fade-r{-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+.seg{display:flex;background:var(--overlay);border-radius:var(--r-pill);padding:3px;gap:2px}
+.seg>*{flex:1;height:34px;display:grid;place-items:center;border-radius:var(--r-pill);font:var(--t-label);color:var(--fg2)}
+.seg>.on{background:var(--bg);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.tabs{display:flex;gap:22px;padding:0 16px;border-bottom:1px solid var(--hair);overflow:hidden;white-space:nowrap}
+.tabs>div{padding:12px 0;font:var(--t-label);color:var(--fg2);position:relative}
+.tabs>.on{color:var(--fg);font-weight:600}
+.tabs>.on::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--fg);border-radius:2px}
+.card-climb{display:flex;gap:0;background:var(--raise);border-radius:var(--r-card);overflow:hidden;min-height:92px}
+.card-climb .bar{width:6px;flex:none;margin:0}
+.card-climb .bd{flex:1;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.prog{height:6px;background:var(--overlay);border-radius:3px;overflow:hidden}
+.prog>i{display:block;height:100%;background:var(--fg);border-radius:3px}
+</style>
+</head>
+<body>
+<div class="page">
+<h1>VEKT design foundation: mockups for your yes</h1>
+<p class="lede">Drawn with the real data from the staging site (Hummingbird 7, the V5 Pink and V9 Green climbs, Silver Street's walls) and the real Remix Line icons. Nothing here is built into the app yet. Everything on the board is live: press a button, open the sheet, run the confirm.</p>
+<div class="bar">
+  <button class="tgl" data-theme-btn="dark" aria-pressed="true">Dark</button>
+  <button class="tgl" data-theme-btn="light" aria-pressed="false">Light</button>
+  <button class="tgl" id="rm" aria-pressed="false">Reduced motion</button>
+</div>
+
+<h2 class="sec">The system</h2>
+<div class="board">
+
+<div class="card">
+  <h3>Colour roles</h3>
+  <div class="sw">
+    <div style="background:var(--bg)"><b>Page</b>base, behind everything</div>
+    <div style="background:var(--raise)"><b>Raised</b>cards, grouped rows, nav</div>
+    <div style="background:var(--overlay)"><b>Overlay</b>sheets, menus, chips, pressed rows</div>
+    <div style="background:var(--accent);color:#fff;border-color:transparent"><b>Accent</b>one primary action</div>
+    <div style="background:var(--done-soft);color:var(--done)"><b>Done</b>sent, complete, saved</div>
+    <div style="background:var(--warn-soft);color:var(--warn)"><b>Warn</b>age, warnings</div>
+  </div>
+  <p class="rule"><b>Accent is for one thing per screen</b>: the main button, and the active tab. Selected chips and tabs go white-on-dark instead. Progress and "Complete" use Done green, so a screen of finished climbs is green and neutral, not all purple. Red is only for problems.</p>
+</div>
+
+<div class="card">
+  <h3>Type: one family, six names</h3>
+  <table class="scale">
+    <tr><td>display 28/32 · 600</td><td><span class="t-display">V9 · 4 sends</span></td></tr>
+    <tr><td>title 20/26 · 600</td><td><span class="t-title">Hummingbird 7</span></td></tr>
+    <tr><td>heading 17/24 · 600</td><td><span class="t-heading">V5 Pink</span></td></tr>
+    <tr><td>body 15/22 · 400</td><td><span class="t-body">Set 5 Nov, left to right</span></td></tr>
+    <tr><td>label 15/20 · 500</td><td><span style="font:var(--t-label)">Log send</span> <span class="t-meta">(buttons, chips, tabs)</span></td></tr>
+    <tr><td>meta 13/18 · 400</td><td><span class="t-meta">16 climbs · 1 sent</span></td></tr>
+    <tr><td>caption 12/16 · 500</td><td><span class="t-caption">Map · nav labels, chart axes</span></td></tr>
+  </table>
+  <p class="rule">Replaces 14 sizes (10, 11, 12, 12.5, 13, 14, 15, 16, 17, 18, 20, 22, 24, 32). Only headings and numbers are 600. Chivo is self-hosted so the first paint is already Chivo.</p>
+</div>
+
+<div class="card">
+  <h3>Press feedback, everywhere</h3>
+  <div class="demo">
+    <button class="btn primary press">Log send</button>
+    <button class="btn press">Flash</button>
+    <button class="icon-btn press" aria-label="More"><svg class="i" viewBox="0 0 24 24"><path d="M4.5 10.5C3.675 10.5 3 11.175 3 12C3 12.825 3.675 13.5 4.5 13.5C5.325 13.5 6 12.825 6 12C6 11.175 5.325 10.5 4.5 10.5ZM19.5 10.5C18.675 10.5 18 11.175 18 12C18 12.825 18.675 13.5 19.5 13.5C20.325 13.5 21 12.825 21 12C21 11.175 20.325 10.5 19.5 10.5ZM12 10.5C11.175 10.5 10.5 11.175 10.5 12C10.5 12.825 11.175 13.5 12 13.5C12.825 13.5 13.5 12.825 13.5 12C13.5 11.175 12.825 10.5 12 10.5Z"/></svg></button>
+    <span class="chip press">Left to right</span>
+  </div>
+  <div class="group" style="margin-top:12px">
+    <div class="row press"><span class="dot lg" style="background:#E84FC2"></span><div class="grow"><div class="t-heading">V5 Pink</div><div class="t-meta">Set 5 Nov</div></div><svg class="i" viewBox="0 0 24 24" style="transform:rotate(180deg)"><path d="M7.82843 10.9999H20V12.9999H7.82843L13.1924 18.3638L11.7782 19.778L4 11.9999L11.7782 4.22168L13.1924 5.63589L7.82843 10.9999Z"/></svg></div>
+    <div class="row press"><span class="dot lg" style="background:#4C9A6A"></span><div class="grow"><div class="t-heading">V9 Green</div><div class="t-meta">Set 5 Nov</div></div><svg class="i" viewBox="0 0 24 24" style="transform:rotate(180deg)"><path d="M7.82843 10.9999H20V12.9999H7.82843L13.1924 18.3638L11.7782 19.778L4 11.9999L11.7782 4.22168L13.1924 5.63589L7.82843 10.9999Z"/></svg></div>
+  </div>
+  <p class="rule"><b>One rule in the global stylesheet</b>, not per component: buttons and pills squeeze to 0.97 in 80 ms and spring back in 240 ms; rows go one step lighter (Overlay); the primary button darkens 10%; light haptic on touch devices. Every <code>button</code>, <code>a</code> and <code>[role=button]</code> gets it by default, so nothing can be missed. 44 px minimum target.</p>
+</div>
+
+<div class="card">
+  <h3>Motion: four moves, used everywhere</h3>
+  <div class="mini" id="mini">
+    <div class="pg a"><div class="t-heading">Hummingbird 7</div><div class="t-meta">16 climbs</div>
+      <div class="demo" style="margin-top:6px">
+        <button class="btn sm press" id="openSheet">Open sheet</button>
+        <button class="btn sm press" id="goPage">Next page</button>
+      </div></div>
+    <div class="pg b"><div class="t-heading">V9 Green</div><div class="t-meta">Page two. Back slides the other way.</div><button class="btn sm press" id="backPage" style="width:90px">Back</button></div>
+    <div class="scrim" id="scrim"></div>
+    <div class="sheet"><div class="grab"></div><div class="t-heading">What did it use?</div>
+      <div class="demo"><span class="chip">Crimp</span><span class="chip">Jug</span><span class="chip">Sidepull</span></div>
+      <button class="btn primary press block" id="closeSheet" style="margin-top:6px">Done</button></div>
+  </div>
+  <div class="demo" style="margin-top:12px">
+    <button class="btn primary press sendbtn" id="send" style="min-width:132px"><span class="lbl">Log send</span><span class="ok"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
+    <button class="btn primary press savebtn" id="save" data-s="idle" style="min-width:132px"><span class="st idle">Save</span><span class="st busy"><span class="spin"></span>Saving</span><span class="st done"><svg class="i s" viewBox="0 0 24 24"><path d="M9.9997 15.1709L19.1921 5.97852L20.6063 7.39273L9.9997 17.9993L3.63574 11.6354L5.04996 10.2212L9.9997 15.1709Z"/></svg>Saved</span></button>
+  </div>
+  <table class="tbl" style="margin-top:12px">
+    <tr><th>Move</th><th>What it does</th><th>Time</th></tr>
+    <tr><td>Sheet</td><td>Slides up with a soft overshoot; backdrop fades; closes faster</td><td>320 / 200 ms</td></tr>
+    <tr><td>Page</td><td>New page slides in 24 px and fades; old fades out; back reverses</td><td>220 ms</td></tr>
+    <tr><td>Confirm</td><td>Button swaps to a drawn tick, row flashes green once, haptic</td><td>240 ms</td></tr>
+    <tr><td>Save</td><td>Button holds its size: Save, spinner (only if over 150 ms), Saved, back to Save</td><td>900 ms</td></tr>
+  </table>
+  <p class="rule"><b>Reduced motion</b> (try the toggle at the top): every move becomes a 90 ms fade, no travel, no scaling. Respects the phone's own setting by default.</p>
+</div>
+
+<div class="card">
+  <h3>Bottom nav: same five slots, always</h3>
+  <div style="display:flex;flex-direction:column;gap:12px">
+    <div style="border-radius:16px;overflow:hidden;border:1px solid var(--hair)"><div class="tabbar c4" style="padding-bottom:8px"><button class="tab press" aria-current="page"><span class="pill"><svg class="i" viewBox="0 0 24 24"><path d="M2 5L9 2L15 5L21.303 2.2987C21.5569 2.18992 21.8508 2.30749 21.9596 2.56131C21.9862 2.62355 22 2.69056 22 2.75827V19L15 22L9 19L2.69696 21.7013C2.44314 21.8101 2.14921 21.6925 2.04043 21.4387C2.01375 21.3765 2 21.3094 2 21.2417V5ZM15 19.7639V7.17594L14.9352 7.20369L9 4.23607V16.8241L9.06476 16.7963L15 19.7639Z"/></svg></span>Map</button><button class="tab press"><span class="pill"><svg class="i" viewBox="0 0 24 24"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM11 11H7V13H11V17H13V13H17V11H13V7H11V11Z"/></svg></span>Log</button><button class="tab press"><span class="pill"><svg class="i" viewBox="0 0 24 24"><path d="M7.29117 20.8242L2 22L3.17581 16.7088C2.42544 15.3056 2 13.7025 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22C10.2975 22 8.6944 21.5746 7.29117 20.8242ZM7.58075 18.711L8.23428 19.0605C9.38248 19.6745 10.6655 20 12 20C16.4183 20 20 16.4183 20 12C20 7.58172 16.4183 4 12 4C7.58172 4 4 7.58172 4 12C4 13.3345 4.32549 14.6175 4.93949 15.7657L5.28896 16.4192L4.63416 19.3658L7.58075 18.711Z"/></svg></span>Feed</button><button class="tab press"><span class="pill"><svg class="i" viewBox="0 0 24 24"><path d="M20 22H4V20C4 17.2386 6.23858 15 9 15H15C17.7614 15 20 17.2386 20 20V22ZM12 13C8.68629 13 6 10.3137 6 7C6 3.68629 8.68629 1 12 1C15.3137 1 18 3.68629 18 7C18 10.3137 15.3137 13 12 13Z"/></svg></span>You</button></div></div>
+    <div style="border-radius:16px;overflow:hidden;border:1px solid var(--hair)"><div class="tabbar c5" style="padding-bottom:8px"><button class="tab press"><span class="pill"><svg class="i" viewBox="0 0 24 24"><path d="M2 5L9 2L15 5L21.303 2.2987C21.5569 2.18992 21.8508 2.30749 21.9596 2.56131C21.9862 2.62355 22 2.69056 22 2.75827V19L15 22L9 19L2.69696 21.7013C2.44314 21.8101 2.14921 21.6925 2.04043 21.4387C2.01375 21.3765 2 21.3094 2 21.2417V5ZM15 19.7639V7.17594L14.9352 7.20369L9 4.23607V16.8241L9.06476 16.7963L15 19.7639Z"/></svg></span>Map</button><button class="tab press" aria-current="page"><span class="pill"><svg class="i" viewBox="0 0 24 24"><path d="M9 1V3H15V1H17V3H21C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3H7V1H9ZM20 11H4V19H20V11ZM11 13V17H6V13H11ZM7 5H4V9H20V5H17V7H15V5H9V7H7V5Z"/></svg></span>Assignment</button><button class="tab press"><span class="pill"><svg class="i" viewBox="0 0 24 24"><path d="M20.0834 15.1999L21.2855 15.9212C21.5223 16.0633 21.599 16.3704 21.457 16.6072C21.4147 16.6776 21.3559 16.7365 21.2855 16.7787L12.5145 22.0412C12.1979 22.2313 11.8022 22.2313 11.4856 22.0412L2.71463 16.7787C2.47784 16.6366 2.40106 16.3295 2.54313 16.0927C2.58536 16.0223 2.64425 15.9634 2.71463 15.9212L3.91672 15.1999L12.0001 20.0499L20.0834 15.1999ZM20.0834 10.4999L21.2855 11.2212C21.5223 11.3633 21.599 11.6704 21.457 11.9072C21.4147 11.9776 21.3559 12.0365 21.2855 12.0787L12.0001 17.6499L2.71463 12.0787C2.47784 11.9366 2.40106 11.6295 2.54313 11.3927C2.58536 11.3223 2.64425 11.2634 2.71463 11.2212L3.91672 10.4999L12.0001 15.3499L20.0834 10.4999ZM12.5145 1.30864L21.2855 6.5712C21.5223 6.71327 21.599 7.0204 21.457 7.25719C21.4147 7.32757 21.3559 7.38647 21.2855 7.42869L12.0001 12.9999L2.71463 7.42869C2.47784 7.28662 2.40106 6.97949 2.54313 6.7427C2.58536 6.67232 2.64425 6.61343 2.71463 6.5712L11.4856 1.30864C11.8022 1.11864 12.1979 1.11864 12.5145 1.30864ZM12.0001 3.33233L5.88735 6.99995L12.0001 10.6676L18.1128 6.99995L12.0001 3.33233Z"/></svg></span>Gym</button><button class="tab press"><span class="pill"><svg class="i" viewBox="0 0 24 24"><path d="M12 10C14.2091 10 16 8.20914 16 6 16 3.79086 14.2091 2 12 2 9.79086 2 8 3.79086 8 6 8 8.20914 9.79086 10 12 10ZM5.5 13C6.88071 13 8 11.8807 8 10.5 8 9.11929 6.88071 8 5.5 8 4.11929 8 3 9.11929 3 10.5 3 11.8807 4.11929 13 5.5 13ZM21 10.5C21 11.8807 19.8807 13 18.5 13 17.1193 13 16 11.8807 16 10.5 16 9.11929 17.1193 8 18.5 8 19.8807 8 21 9.11929 21 10.5ZM12 11C14.7614 11 17 13.2386 17 16V22H7V16C7 13.2386 9.23858 11 12 11ZM5 15.9999C5 15.307 5.10067 14.6376 5.28818 14.0056L5.11864 14.0204C3.36503 14.2104 2 15.6958 2 17.4999V21.9999H5V15.9999ZM22 21.9999V17.4999C22 15.6378 20.5459 14.1153 18.7118 14.0056 18.8993 14.6376 19 15.307 19 15.9999V21.9999H22Z"/></svg></span>Setters</button><button class="tab press"><span class="pill"><svg class="i" viewBox="0 0 24 24"><path d="M4.5 10.5C3.675 10.5 3 11.175 3 12C3 12.825 3.675 13.5 4.5 13.5C5.325 13.5 6 12.825 6 12C6 11.175 5.325 10.5 4.5 10.5ZM19.5 10.5C18.675 10.5 18 11.175 18 12C18 12.825 18.675 13.5 19.5 13.5C20.325 13.5 21 12.825 21 12C21 11.175 20.325 10.5 19.5 10.5ZM12 10.5C11.175 10.5 10.5 11.175 10.5 12C10.5 12.825 11.175 13.5 12 13.5C12.825 13.5 13.5 12.825 13.5 12C13.5 11.175 12.825 10.5 12 10.5Z"/></svg></span>More</button></div></div>
+  </div>
+  <p class="rule"><b>What changes:</b> the active tab sits in a soft indigo pill with a bolder label, 12 px labels (was 11), icons keep the Remix Line set. The bar never loses a tab: when a wall sheet is open, the sheet sits above the bar instead of replacing Log. Feed gets a different icon from Home. Setters get their own bar (Map, Assignment, Gym, Setters, More) instead of the hamburger drawer; More holds the 20-wall list, Tags, Settings and a switch to the climber app.</p>
+</div>
+
+<div class="card">
+  <h3>Surfaces</h3>
+  <p class="t-body" style="margin-bottom:10px">Three levels, so a screen has a floor, things on it, and things over it. The hairline stays for the one place it helps: between rows inside a group.</p>
+  <div style="background:var(--bg);padding:14px;border-radius:16px;border:1px solid var(--hair)">
+    <div class="t-meta" style="margin-bottom:6px">Page</div>
+    <div style="background:var(--raise);border-radius:14px;padding:14px">
+      <div class="t-meta" style="margin-bottom:8px">Raised (cards, groups)</div>
+      <div style="background:var(--overlay);border-radius:12px;padding:12px;box-shadow:var(--shadow)"><span class="t-meta">Overlay (sheets, menus, pressed rows)</span></div>
+    </div>
+  </div>
+  <p class="rule">Radius: 16 on cards, 24 on sheets, full pill on buttons and chips. Spacing on a 4 px grid, page padding 16.</p>
+</div>
+</div>
+
+<h2 class="sec">Four screens, redrawn at 390 × 844</h2>
+<p class="cap">Same data and the same functions as today. Only the surfaces, type, colour use, nav and press states change.</p>
+<div class="phones">
+
+<!-- 1 climber wall -->
+<div class="pw"><div class="plabel">Climber: wall sheet (Map)</div>
+<div class="phone"><div class="status"><span>9:41</span><span>5G ▮▮▮</span></div>
+<div class="screen">
+  <div class="topbar"><div class="sp"></div><div class="ttl press" style="display:flex;justify-content:center;align-items:center;gap:4px">Silver Street <svg class="i s" viewBox="0 0 24 24"><path d="M11.9999 13.1714L16.9497 8.22168L18.3639 9.63589L11.9999 15.9999L5.63599 9.63589L7.0502 8.22168L11.9999 13.1714Z"/></svg></div><button class="icon-btn press" aria-label="Notifications"><svg class="i" viewBox="0 0 24 24"><path d="M20 17H22V19H2V17H4V10C4 5.58172 7.58172 2 12 2C16.4183 2 20 5.58172 20 10V17ZM18 17V10C18 6.68629 15.3137 4 12 4C8.68629 4 6 6.68629 6 10V17H18ZM9 21H15V23H9V21Z"/></svg></button></div>
+  <div class="mapbg" style="height:178px;flex:none"><svg viewBox="0 0 390 178" preserveAspectRatio="xMidYMid slice"><defs><pattern id="g" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="var(--map-c)" opacity=".5"/></pattern></defs>
+<path d="M20 120 L190 40 L370 110 L200 176 Z" fill="url(#g)"/>
+<g stroke="var(--fg)" stroke-width="1.4" stroke-linejoin="round">
+<path d="M52 118 l60 -26 l6 12 l-60 26 z" fill="var(--map-b)"/>
+<path d="M150 82 l90 -36 l8 14 l-90 38 z" fill="var(--map-b)"/>
+<path d="M120 138 l110 -44 l10 16 l-110 46 z" fill="var(--fg)" fill-opacity=".9" stroke="var(--fg)"/>
+<path d="M268 96 l60 -22 l6 12 l-60 24 z" fill="var(--map-b)"/>
+<path d="M262 56 l40 -14 l6 10 l-40 16 z" fill="var(--map-b)"/></g>
+<g style="font-family:Chivo,system-ui,sans-serif" font-size="11" font-weight="600" fill="var(--fg)"><text x="170" y="112" text-anchor="middle" transform="rotate(-22 170 112)">Hummingbird 7</text></g></svg></div>
+  <div class="sheet" style="position:relative;flex:1;min-height:0;border-radius:24px 24px 0 0;margin-top:-16px;box-shadow:var(--shadow);overflow:hidden">
+    <div class="grab"></div>
+    <div style="padding:6px 16px 10px;display:flex;align-items:flex-start;gap:8px"><div class="grow"><div class="t-title">Hummingbird 7</div><div class="t-meta">16 climbs · 1 sent</div></div><button class="icon-btn press" style="margin-top:-6px" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M10.5859 12L2.79297 4.20706L4.20718 2.79285L12.0001 10.5857L19.793 2.79285L21.2072 4.20706L13.4143 12L21.2072 19.7928L19.793 21.2071L12.0001 13.4142L4.20718 21.2071L2.79297 19.7928L10.5859 12Z"/></svg></button></div>
+    <div style="padding:0 16px 10px"><div class="prog"><i style="width:6%"></i></div></div>
+    <div class="scroll" style="padding:0 16px">
+      <div class="group" style="background:var(--raise)">
+        <div class="row press flash-row"><span class="dot lg" style="background:#E84FC2"></span><div class="grow"><div class="t-heading">V5 Pink</div><div class="t-meta">Set 5 Nov</div></div><span class="chip done"><svg class="i s" viewBox="0 0 24 24"><path d="M9.9997 15.1709L19.1921 5.97852L20.6063 7.39273L9.9997 17.9993L3.63574 11.6354L5.04996 10.2212L9.9997 15.1709Z"/></svg>Sent</span></div>
+        <div class="row press" style="flex-wrap:wrap;background:var(--raise)"><span class="dot lg" style="background:#4C9A6A"></span><div class="grow"><div class="t-heading">V9 Green</div><div class="t-meta">Set 5 Nov</div></div><button class="btn sm press">Log</button>
+          <div style="flex-basis:100%;display:flex;gap:8px;padding:6px 0 4px 32px"><button class="btn sm press">+ Try</button><button class="btn sm press"><svg class="i s" viewBox="0 0 24 24"><path d="M13 9H21L11 24V15H4L13 0V9ZM11 11V7.22063L7.53238 13H13V17.3944L17.263 11H11Z"/></svg>Flash</button><span class="grow"></span><button class="btn sm press">Project</button></div></div>
+        <div class="row press"><span class="dot lg" style="background:#111;box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)"></span><div class="grow"><div class="t-heading">V6 Black <span class="t-meta">#3</span></div><div class="t-meta">Set 5 Nov</div></div><button class="btn sm press">Log</button></div>
+        <div class="row press"><span class="dot lg" style="background:#3B6BE0"></span><div class="grow"><div class="t-heading">V2 Blue</div><div class="t-meta">Set 5 Nov</div></div><button class="btn sm press">Log</button></div>
+        <div class="row press"><span class="dot lg" style="background:#F1D84A"></span><div class="grow"><div class="t-heading">V3 Yellow</div><div class="t-meta">Set 5 Nov</div></div><button class="btn sm press">Log</button></div>
+      </div>
+    </div>
+    <div style="padding:10px 16px 12px;display:flex;gap:10px;align-items:center;border-top:1px solid var(--hair);background:var(--overlay)"><div class="seg" style="width:164px"><div class="on">Today</div><div>Yesterday</div></div><button class="btn primary press grow">Log 2</button></div>
+  </div>
+  <div class="tabbar c4"><button class="tab press" aria-current="page"><span class="pill"><svg class="i" viewBox="0 0 24 24"><path d="M2 5L9 2L15 5L21.303 2.2987C21.5569 2.18992 21.8508 2.30749 21.9596 2.56131C21.9862 2.62355 22 2.69056 22 2.75827V19L15 22L9 19L2.69696 21.7013C2.44314 21.8101 2.14921 21.6925 2.04043 21.4387C2.01375 21.3765 2 21.3094 2 21.2417V5ZM15 19.7639V7.17594L14.9352 7.20369L9 4.23607V16.8241L9.06476 16.7963L15 19.7639Z"/></svg></span>Map</button><button class="tab press"><span class="pill"><svg class="i" viewBox="0 0 24 24"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM11 11H7V13H11V17H13V13H17V11H13V7H11V11Z"/></svg></span>Log</button><button class="tab press"><span class="pill"><svg class="i" viewBox="0 0 24 24"><path d="M7.29117 20.8242L2 22L3.17581 16.7088C2.42544 15.3056 2 13.7025 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22C10.2975 22 8.6944 21.5746 7.29117 20.8242ZM7.58075 18.711L8.23428 19.0605C9.38248 19.6745 10.6655 20 12 20C16.4183 20 20 16.4183 20 12C20 7.58172 16.4183 4 12 4C7.58172 4 4 7.58172 4 12C4 13.3345 4.32549 14.6175 4.93949 15.7657L5.28896 16.4192L4.63416 19.3658L7.58075 18.711Z"/></svg></span>Feed</button><button class="tab press"><span class="pill"><svg class="i" viewBox="0 0 24 24"><path d="M20 22H4V20C4 17.2386 6.23858 15 9 15H15C17.7614 15 20 17.2386 20 20V22ZM12 13C8.68629 13 6 10.3137 6 7C6 3.68629 8.68629 1 12 1C15.3137 1 18 3.68629 18 7C18 10.3137 15.3137 13 12 13Z"/></svg></span>You</button></div>
+</div></div></div>
+
+<!-- 2 climb page -->
+<div class="pw"><div class="plabel">Climber: climb page</div>
+<div class="phone"><div class="status"><span>9:41</span><span>5G ▮▮▮</span></div>
+<div class="screen">
+  <div class="topbar"><button class="icon-btn press" aria-label="Back"><svg class="i" viewBox="0 0 24 24"><path d="M7.82843 10.9999H20V12.9999H7.82843L13.1924 18.3638L11.7782 19.778L4 11.9999L11.7782 4.22168L13.1924 5.63589L7.82843 10.9999Z"/></svg></button><div class="ttl">Climb</div><button class="icon-btn press" aria-label="More"><svg class="i" viewBox="0 0 24 24"><path d="M4.5 10.5C3.675 10.5 3 11.175 3 12C3 12.825 3.675 13.5 4.5 13.5C5.325 13.5 6 12.825 6 12C6 11.175 5.325 10.5 4.5 10.5ZM19.5 10.5C18.675 10.5 18 11.175 18 12C18 12.825 18.675 13.5 19.5 13.5C20.325 13.5 21 12.825 21 12C21 11.175 20.325 10.5 19.5 10.5ZM12 10.5C11.175 10.5 10.5 11.175 10.5 12C10.5 12.825 11.175 13.5 12 13.5C12.825 13.5 13.5 12.825 13.5 12C13.5 11.175 12.825 10.5 12 10.5Z"/></svg></button></div>
+  <div class="scroll" style="padding:20px 16px;display:flex;flex-direction:column;gap:20px">
+    <div style="display:flex;gap:14px;align-items:center"><span class="dot" style="width:44px;height:44px;background:#4C9A6A"></span><div><div class="t-display">V9 Green</div><div class="t-body" style="color:var(--fg2)">Hummingbird 7 · Set 5 Nov</div></div></div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <button class="btn primary press block" style="height:52px">Log send</button>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"><button class="btn press"><svg class="i s" viewBox="0 0 24 24"><path d="M13 9H21L11 24V15H4L13 0V9ZM11 11V7.22063L7.53238 13H13V17.3944L17.263 11H11Z"/></svg>Flash</button><button class="btn press">+ Try</button><button class="btn press"><svg class="i s" viewBox="0 0 24 24"><path d="M10.9042 2.10025L20.8037 3.51446L22.2179 13.414L13.0255 22.6063C12.635 22.9969 12.0019 22.9969 11.6113 22.6063L1.71184 12.7069C1.32131 12.3163 1.32131 11.6832 1.71184 11.2926L10.9042 2.10025ZM11.6113 4.22157L3.83316 11.9997L12.3184 20.485L20.0966 12.7069L19.036 5.28223L11.6113 4.22157ZM13.7327 10.5855C12.9516 9.80448 12.9516 8.53815 13.7327 7.7571C14.5137 6.97606 15.78 6.97606 16.5611 7.7571C17.3421 8.53815 17.3421 9.80448 16.5611 10.5855C15.78 11.3666 14.5137 11.3666 13.7327 10.5855Z"/></svg>Project</button></div>
+    </div>
+    <div class="group">
+      <div class="row"><div class="grow"><div class="t-meta">Sends</div><div class="t-title">0</div></div><div class="grow"><div class="t-meta">Tries</div><div class="t-title">0</div></div><div class="grow"><div class="t-meta">Your status</div><div class="t-heading" style="padding-top:3px">Not tried</div></div></div>
+    </div>
+    <div><div class="t-heading" style="margin-bottom:8px">Sends</div>
+      <div class="group"><div class="row" style="min-height:72px"><div class="t-body" style="color:var(--fg2)">No sends yet. Yours will show here with the date.</div></div></div></div>
+    <div class="group"><div class="row press"><span style="color:var(--fg2)"><svg class="i s" viewBox="0 0 24 24"><path d="M12.382 3C12.7607 3 13.107 3.214 13.2764 3.55279L14 5H20C20.5523 5 21 5.44772 21 6V17C21 17.5523 20.5523 18 20 18H13.618C13.2393 18 12.893 17.786 12.7236 17.4472L12 16H5V22H3V3H12.382ZM11.7639 5H5V14H13.2361L14.2361 16H19V7H12.7639L11.7639 5Z"/></svg></span><div class="grow t-body">Report this climb</div></div></div>
+  </div>
+  <div class="tabbar c4"><button class="tab press" aria-current="page"><span class="pill"><svg class="i" viewBox="0 0 24 24"><path d="M2 5L9 2L15 5L21.303 2.2987C21.5569 2.18992 21.8508 2.30749 21.9596 2.56131C21.9862 2.62355 22 2.69056 22 2.75827V19L15 22L9 19L2.69696 21.7013C2.44314 21.8101 2.14921 21.6925 2.04043 21.4387C2.01375 21.3765 2 21.3094 2 21.2417V5ZM15 19.7639V7.17594L14.9352 7.20369L9 4.23607V16.8241L9.06476 16.7963L15 19.7639Z"/></svg></span>Map</button><button class="tab press"><span class="pill"><svg class="i" viewBox="0 0 24 24"><path d="M12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22ZM11 11H7V13H11V17H13V13H17V11H13V7H11V11Z"/></svg></span>Log</button><button class="tab press"><span class="pill"><svg class="i" viewBox="0 0 24 24"><path d="M7.29117 20.8242L2 22L3.17581 16.7088C2.42544 15.3056 2 13.7025 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22C10.2975 22 8.6944 21.5746 7.29117 20.8242ZM7.58075 18.711L8.23428 19.0605C9.38248 19.6745 10.6655 20 12 20C16.4183 20 20 16.4183 20 12C20 7.58172 16.4183 4 12 4C7.58172 4 4 7.58172 4 12C4 13.3345 4.32549 14.6175 4.93949 15.7657L5.28896 16.4192L4.63416 19.3658L7.58075 18.711Z"/></svg></span>Feed</button><button class="tab press"><span class="pill"><svg class="i" viewBox="0 0 24 24"><path d="M20 22H4V20C4 17.2386 6.23858 15 9 15H15C17.7614 15 20 17.2386 20 20V22ZM12 13C8.68629 13 6 10.3137 6 7C6 3.68629 8.68629 1 12 1C15.3137 1 18 3.68629 18 7C18 10.3137 15.3137 13 12 13Z"/></svg></span>You</button></div>
+</div></div></div>
+
+<!-- 3 setter zone -->
+<div class="pw"><div class="plabel">Setter: zone page</div>
+<div class="phone"><div class="status"><span>9:41</span><span>5G ▮▮▮</span></div>
+<div class="screen">
+  <div class="topbar"><button class="icon-btn press" aria-label="Back"><svg class="i" viewBox="0 0 24 24"><path d="M7.82843 10.9999H20V12.9999H7.82843L13.1924 18.3638L11.7782 19.778L4 11.9999L11.7782 4.22168L13.1924 5.63589L7.82843 10.9999Z"/></svg></button><div class="ttl">Hummingbird 7</div><button class="icon-btn press" aria-label="Notifications"><svg class="i" viewBox="0 0 24 24"><path d="M20 17H22V19H2V17H4V10C4 5.58172 7.58172 2 12 2C16.4183 2 20 5.58172 20 10V17ZM18 17V10C18 6.68629 15.3137 4 12 4C8.68629 4 6 6.68629 6 10V17H18ZM9 21H15V23H9V21Z"/></svg></button></div>
+  <div style="padding:12px 16px 4px;display:flex;flex-direction:column;gap:10px;flex:none">
+    <div style="display:flex;align-items:center;gap:8px"><span class="t-meta">Nov 5 set</span><span class="chip warn" style="height:24px">4 weeks up</span><span class="grow"></span><span class="t-meta">0 of 16 complete</span></div>
+    <div class="prog"><i style="width:0%"></i></div>
+  </div>
+  <div class="tabs fade-r" style="flex:none"><div>Map</div><div class="on">Wall</div><div>Gym</div><div>Setters</div><div>Tags</div><div>Photo</div></div>
+  <div style="padding:10px 16px;display:flex;gap:8px;align-items:center;flex:none"><span class="chip press"><svg class="i s" viewBox="0 0 24 24"><path d="M10.9042 2.10025L20.8037 3.51446L22.2179 13.414L13.0255 22.6063C12.635 22.9969 12.0019 22.9969 11.6113 22.6063L1.71184 12.7069C1.32131 12.3163 1.32131 11.6832 1.71184 11.2926L10.9042 2.10025ZM11.6113 4.22157L3.83316 11.9997L12.3184 20.485L20.0966 12.7069L19.036 5.28223L11.6113 4.22157ZM13.7327 10.5855C12.9516 9.80448 12.9516 8.53815 13.7327 7.7571C14.5137 6.97606 15.78 6.97606 16.5611 7.7571C17.3421 8.53815 17.3421 9.80448 16.5611 10.5855C15.78 11.3666 14.5137 11.3666 13.7327 10.5855Z"/></svg>Filter</span><span class="chip press">Left to right <svg class="i s" viewBox="0 0 24 24"><path d="M11.9999 13.1714L16.9497 8.22168L18.3639 9.63589L11.9999 15.9999L5.63599 9.63589L7.0502 8.22168L11.9999 13.1714Z"/></svg></span><span class="grow"></span><span class="t-meta">16 climbs</span></div>
+  <div class="scroll" style="padding:0 16px;display:flex;flex-direction:column;gap:10px">
+    <div class="card-climb press"><div class="bar" style="background:#E84FC2"></div><div class="bd"><div style="display:flex;align-items:center"><div class="grow"><div class="t-heading">V5</div><div class="t-meta">Hummingbird 7 · Nov 5</div></div><button class="icon-btn press" style="margin:-8px -8px 0 0" aria-label="Climb menu"><svg class="i" viewBox="0 0 24 24"><path d="M12 3C11.175 3 10.5 3.675 10.5 4.5C10.5 5.325 11.175 6 12 6C12.825 6 13.5 5.325 13.5 4.5C13.5 3.675 12.825 3 12 3ZM12 18C11.175 18 10.5 18.675 10.5 19.5C10.5 20.325 11.175 21 12 21C12.825 21 13.5 20.325 13.5 19.5C13.5 18.675 12.825 18 12 18ZM12 10.5C11.175 10.5 10.5 11.175 10.5 12C10.5 12.825 11.175 13.5 12 13.5C12.825 13.5 13.5 12.825 13.5 12C13.5 11.175 12.825 10.5 12 10.5Z"/></svg></button></div><div style="display:flex;align-items:center;gap:10px"><span class="chip done">Complete</span><span class="grow"></span><span style="color:var(--fg3);display:flex;gap:10px"><svg class="i s" viewBox="0 0 24 24"><path d="M10.9042 2.10025L20.8037 3.51446L22.2179 13.414L13.0255 22.6063C12.635 22.9969 12.0019 22.9969 11.6113 22.6063L1.71184 12.7069C1.32131 12.3163 1.32131 11.6832 1.71184 11.2926L10.9042 2.10025ZM11.6113 4.22157L3.83316 11.9997L12.3184 20.485L20.0966 12.7069L19.036 5.28223L11.6113 4.22157ZM13.7327 10.5855C12.9516 9.80448 12.9516 8.53815 13.7327 7.7571C14.5137 6.97606 15.78 6.97606 16.5611 7.7571C17.3421 8.53815 17.3421 9.80448 16.5611 10.5855C15.78 11.3666 14.5137 11.3666 13.7327 10.5855Z"/></svg><svg class="i s" viewBox="0 0 24 24"><path d="M2.9918 21C2.44405 21 2 20.5551 2 20.0066V3.9934C2 3.44476 2.45531 3 2.9918 3H21.0082C21.556 3 22 3.44495 22 3.9934V20.0066C22 20.5552 21.5447 21 21.0082 21H2.9918ZM20 15V5H4V19L14 9L20 15ZM20 17.8284L14 11.8284L6.82843 19H20V17.8284ZM8 11C6.89543 11 6 10.1046 6 9C6 7.89543 6.89543 7 8 7C9.10457 7 10 7.89543 10 9C10 10.1046 9.10457 11 8 11Z"/></svg><span style="color:var(--fg)"><svg class="i s" viewBox="0 0 24 24"><path d="M12 20.8995L16.9497 15.9497C19.6834 13.2161 19.6834 8.78392 16.9497 6.05025C14.2161 3.31658 9.78392 3.31658 7.05025 6.05025C4.31658 8.78392 4.31658 13.2161 7.05025 15.9497L12 20.8995ZM12 23.7279L5.63604 17.364C2.12132 13.8492 2.12132 8.15076 5.63604 4.63604C9.15076 1.12132 14.8492 1.12132 18.364 4.63604C21.8787 8.15076 21.8787 13.8492 18.364 17.364L12 23.7279ZM12 13C13.1046 13 14 12.1046 14 11C14 9.89543 13.1046 9 12 9C10.8954 9 10 9.89543 10 11C10 12.1046 10.8954 13 12 13ZM12 15C9.79086 15 8 13.2091 8 11C8 8.79086 9.79086 7 12 7C14.2091 7 16 8.79086 16 11C16 13.2091 14.2091 15 12 15Z"/></svg></span></span></div></div></div>
+    <div class="card-climb press"><div class="bar" style="background:#4C9A6A"></div><div class="bd"><div style="display:flex;align-items:center"><div class="grow"><div class="t-heading">V9</div><div class="t-meta">Hummingbird 7 · Nov 5</div></div><button class="icon-btn press" style="margin:-8px -8px 0 0" aria-label="Climb menu"><svg class="i" viewBox="0 0 24 24"><path d="M12 3C11.175 3 10.5 3.675 10.5 4.5C10.5 5.325 11.175 6 12 6C12.825 6 13.5 5.325 13.5 4.5C13.5 3.675 12.825 3 12 3ZM12 18C11.175 18 10.5 18.675 10.5 19.5C10.5 20.325 11.175 21 12 21C12.825 21 13.5 20.325 13.5 19.5C13.5 18.675 12.825 18 12 18ZM12 10.5C11.175 10.5 10.5 11.175 10.5 12C10.5 12.825 11.175 13.5 12 13.5C12.825 13.5 13.5 12.825 13.5 12C13.5 11.175 12.825 10.5 12 10.5Z"/></svg></button></div><div style="display:flex;align-items:center;gap:10px"><span class="chip done">Complete</span><span class="grow"></span><span style="color:var(--fg3);display:flex;gap:10px"><svg class="i s" viewBox="0 0 24 24"><path d="M10.9042 2.10025L20.8037 3.51446L22.2179 13.414L13.0255 22.6063C12.635 22.9969 12.0019 22.9969 11.6113 22.6063L1.71184 12.7069C1.32131 12.3163 1.32131 11.6832 1.71184 11.2926L10.9042 2.10025ZM11.6113 4.22157L3.83316 11.9997L12.3184 20.485L20.0966 12.7069L19.036 5.28223L11.6113 4.22157ZM13.7327 10.5855C12.9516 9.80448 12.9516 8.53815 13.7327 7.7571C14.5137 6.97606 15.78 6.97606 16.5611 7.7571C17.3421 8.53815 17.3421 9.80448 16.5611 10.5855C15.78 11.3666 14.5137 11.3666 13.7327 10.5855Z"/></svg><svg class="i s" viewBox="0 0 24 24"><path d="M2.9918 21C2.44405 21 2 20.5551 2 20.0066V3.9934C2 3.44476 2.45531 3 2.9918 3H21.0082C21.556 3 22 3.44495 22 3.9934V20.0066C22 20.5552 21.5447 21 21.0082 21H2.9918ZM20 15V5H4V19L14 9L20 15ZM20 17.8284L14 11.8284L6.82843 19H20V17.8284ZM8 11C6.89543 11 6 10.1046 6 9C6 7.89543 6.89543 7 8 7C9.10457 7 10 7.89543 10 9C10 10.1046 9.10457 11 8 11Z"/></svg><span style="color:var(--fg)"><svg class="i s" viewBox="0 0 24 24"><path d="M12 20.8995L16.9497 15.9497C19.6834 13.2161 19.6834 8.78392 16.9497 6.05025C14.2161 3.31658 9.78392 3.31658 7.05025 6.05025C4.31658 8.78392 4.31658 13.2161 7.05025 15.9497L12 20.8995ZM12 23.7279L5.63604 17.364C2.12132 13.8492 2.12132 8.15076 5.63604 4.63604C9.15076 1.12132 14.8492 1.12132 18.364 4.63604C21.8787 8.15076 21.8787 13.8492 18.364 17.364L12 23.7279ZM12 13C13.1046 13 14 12.1046 14 11C14 9.89543 13.1046 9 12 9C10.8954 9 10 9.89543 10 11C10 12.1046 10.8954 13 12 13ZM12 15C9.79086 15 8 13.2091 8 11C8 8.79086 9.79086 7 12 7C14.2091 7 16 8.79086 16 11C16 13.2091 14.2091 15 12 15Z"/></svg></span></span></div></div></div>
+    <div class="card-climb press"><div class="bar" style="background:#111;box-shadow:inset -1px 0 0 rgba(255,255,255,.25)"></div><div class="bd"><div style="display:flex;align-items:center"><div class="grow"><div class="t-heading">V4</div><div class="t-meta">Hummingbird 7 · Dec 4</div></div><button class="icon-btn press" style="margin:-8px -8px 0 0" aria-label="Climb menu"><svg class="i" viewBox="0 0 24 24"><path d="M12 3C11.175 3 10.5 3.675 10.5 4.5C10.5 5.325 11.175 6 12 6C12.825 6 13.5 5.325 13.5 4.5C13.5 3.675 12.825 3 12 3ZM12 18C11.175 18 10.5 18.675 10.5 19.5C10.5 20.325 11.175 21 12 21C12.825 21 13.5 20.325 13.5 19.5C13.5 18.675 12.825 18 12 18ZM12 10.5C11.175 10.5 10.5 11.175 10.5 12C10.5 12.825 11.175 13.5 12 13.5C12.825 13.5 13.5 12.825 13.5 12C13.5 11.175 12.825 10.5 12 10.5Z"/></svg></button></div><div style="display:flex;align-items:center;gap:10px"><span class="chip">Not set</span><span class="grow"></span><span style="color:var(--fg3);display:flex;gap:10px"><svg class="i s" viewBox="0 0 24 24"><path d="M10.9042 2.10025L20.8037 3.51446L22.2179 13.414L13.0255 22.6063C12.635 22.9969 12.0019 22.9969 11.6113 22.6063L1.71184 12.7069C1.32131 12.3163 1.32131 11.6832 1.71184 11.2926L10.9042 2.10025ZM11.6113 4.22157L3.83316 11.9997L12.3184 20.485L20.0966 12.7069L19.036 5.28223L11.6113 4.22157ZM13.7327 10.5855C12.9516 9.80448 12.9516 8.53815 13.7327 7.7571C14.5137 6.97606 15.78 6.97606 16.5611 7.7571C17.3421 8.53815 17.3421 9.80448 16.5611 10.5855C15.78 11.3666 14.5137 11.3666 13.7327 10.5855Z"/></svg><svg class="i s" viewBox="0 0 24 24"><path d="M2.9918 21C2.44405 21 2 20.5551 2 20.0066V3.9934C2 3.44476 2.45531 3 2.9918 3H21.0082C21.556 3 22 3.44495 22 3.9934V20.0066C22 20.5552 21.5447 21 21.0082 21H2.9918ZM20 15V5H4V19L14 9L20 15ZM20 17.8284L14 11.8284L6.82843 19H20V17.8284ZM8 11C6.89543 11 6 10.1046 6 9C6 7.89543 6.89543 7 8 7C9.10457 7 10 7.89543 10 9C10 10.1046 9.10457 11 8 11Z"/></svg><svg class="i s" viewBox="0 0 24 24"><path d="M12 20.8995L16.9497 15.9497C19.6834 13.2161 19.6834 8.78392 16.9497 6.05025C14.2161 3.31658 9.78392 3.31658 7.05025 6.05025C4.31658 8.78392 4.31658 13.2161 7.05025 15.9497L12 20.8995ZM12 23.7279L5.63604 17.364C2.12132 13.8492 2.12132 8.15076 5.63604 4.63604C9.15076 1.12132 14.8492 1.12132 18.364 4.63604C21.8787 8.15076 21.8787 13.8492 18.364 17.364L12 23.7279ZM12 13C13.1046 13 14 12.1046 14 11C14 9.89543 13.1046 9 12 9C10.8954 9 10 9.89543 10 11C10 12.1046 10.8954 13 12 13ZM12 15C9.79086 15 8 13.2091 8 11C8 8.79086 9.79086 7 12 7C14.2091 7 16 8.79086 16 11C16 13.2091 14.2091 15 12 15Z"/></svg></span></div></div></div>
+  </div>
+  <button class="btn primary press" style="position:absolute;right:16px;bottom:100px;height:52px;box-shadow:0 8px 24px rgba(0,0,0,.4)">+ Add climb</button>
+  <div class="tabbar c5"><button class="tab press" aria-current="page"><span class="pill"><svg class="i" viewBox="0 0 24 24"><path d="M2 5L9 2L15 5L21.303 2.2987C21.5569 2.18992 21.8508 2.30749 21.9596 2.56131C21.9862 2.62355 22 2.69056 22 2.75827V19L15 22L9 19L2.69696 21.7013C2.44314 21.8101 2.14921 21.6925 2.04043 21.4387C2.01375 21.3765 2 21.3094 2 21.2417V5ZM15 19.7639V7.17594L14.9352 7.20369L9 4.23607V16.8241L9.06476 16.7963L15 19.7639Z"/></svg></span>Map</button><button class="tab press"><span class="pill"><svg class="i" viewBox="0 0 24 24"><path d="M9 1V3H15V1H17V3H21C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3H7V1H9ZM20 11H4V19H20V11ZM11 13V17H6V13H11ZM7 5H4V9H20V5H17V7H15V5H9V7H7V5Z"/></svg></span>Assignment</button><button class="tab press"><span class="pill"><svg class="i" viewBox="0 0 24 24"><path d="M20.0834 15.1999L21.2855 15.9212C21.5223 16.0633 21.599 16.3704 21.457 16.6072C21.4147 16.6776 21.3559 16.7365 21.2855 16.7787L12.5145 22.0412C12.1979 22.2313 11.8022 22.2313 11.4856 22.0412L2.71463 16.7787C2.47784 16.6366 2.40106 16.3295 2.54313 16.0927C2.58536 16.0223 2.64425 15.9634 2.71463 15.9212L3.91672 15.1999L12.0001 20.0499L20.0834 15.1999ZM20.0834 10.4999L21.2855 11.2212C21.5223 11.3633 21.599 11.6704 21.457 11.9072C21.4147 11.9776 21.3559 12.0365 21.2855 12.0787L12.0001 17.6499L2.71463 12.0787C2.47784 11.9366 2.40106 11.6295 2.54313 11.3927C2.58536 11.3223 2.64425 11.2634 2.71463 11.2212L3.91672 10.4999L12.0001 15.3499L20.0834 10.4999ZM12.5145 1.30864L21.2855 6.5712C21.5223 6.71327 21.599 7.0204 21.457 7.25719C21.4147 7.32757 21.3559 7.38647 21.2855 7.42869L12.0001 12.9999L2.71463 7.42869C2.47784 7.28662 2.40106 6.97949 2.54313 6.7427C2.58536 6.67232 2.64425 6.61343 2.71463 6.5712L11.4856 1.30864C11.8022 1.11864 12.1979 1.11864 12.5145 1.30864ZM12.0001 3.33233L5.88735 6.99995L12.0001 10.6676L18.1128 6.99995L12.0001 3.33233Z"/></svg></span>Gym</button><button class="tab press"><span class="pill"><svg class="i" viewBox="0 0 24 24"><path d="M12 10C14.2091 10 16 8.20914 16 6 16 3.79086 14.2091 2 12 2 9.79086 2 8 3.79086 8 6 8 8.20914 9.79086 10 12 10ZM5.5 13C6.88071 13 8 11.8807 8 10.5 8 9.11929 6.88071 8 5.5 8 4.11929 8 3 9.11929 3 10.5 3 11.8807 4.11929 13 5.5 13ZM21 10.5C21 11.8807 19.8807 13 18.5 13 17.1193 13 16 11.8807 16 10.5 16 9.11929 17.1193 8 18.5 8 19.8807 8 21 9.11929 21 10.5ZM12 11C14.7614 11 17 13.2386 17 16V22H7V16C7 13.2386 9.23858 11 12 11ZM5 15.9999C5 15.307 5.10067 14.6376 5.28818 14.0056L5.11864 14.0204C3.36503 14.2104 2 15.6958 2 17.4999V21.9999H5V15.9999ZM22 21.9999V17.4999C22 15.6378 20.5459 14.1153 18.7118 14.0056 18.8993 14.6376 19 15.307 19 15.9999V21.9999H22Z"/></svg></span>Setters</button><button class="tab press"><span class="pill"><svg class="i" viewBox="0 0 24 24"><path d="M4.5 10.5C3.675 10.5 3 11.175 3 12C3 12.825 3.675 13.5 4.5 13.5C5.325 13.5 6 12.825 6 12C6 11.175 5.325 10.5 4.5 10.5ZM19.5 10.5C18.675 10.5 18 11.175 18 12C18 12.825 18.675 13.5 19.5 13.5C20.325 13.5 21 12.825 21 12C21 11.175 20.325 10.5 19.5 10.5ZM12 10.5C11.175 10.5 10.5 11.175 10.5 12C10.5 12.825 11.175 13.5 12 13.5C12.825 13.5 13.5 12.825 13.5 12C13.5 11.175 12.825 10.5 12 10.5Z"/></svg></span>More</button></div>
+</div></div></div>
+
+<!-- 4 plan a day -->
+<div class="pw"><div class="plabel">Setter: Plan a day</div>
+<div class="phone"><div class="status"><span>9:41</span><span>5G ▮▮▮</span></div>
+<div class="screen">
+  <div class="topbar"><button class="icon-btn press" aria-label="Back"><svg class="i" viewBox="0 0 24 24"><path d="M7.82843 10.9999H20V12.9999H7.82843L13.1924 18.3638L11.7782 19.778L4 11.9999L11.7782 4.22168L13.1924 5.63589L7.82843 10.9999Z"/></svg></button><div class="ttl">Plan a day</div><button class="icon-btn press" aria-label="Notifications"><svg class="i" viewBox="0 0 24 24"><path d="M20 17H22V19H2V17H4V10C4 5.58172 7.58172 2 12 2C16.4183 2 20 5.58172 20 10V17ZM18 17V10C18 6.68629 15.3137 4 12 4C8.68629 4 6 6.68629 6 10V17H18ZM9 21H15V23H9V21Z"/></svg></button></div>
+  <div style="display:flex;align-items:center;padding:6px 8px;flex:none"><button class="icon-btn press" aria-label="Previous day" style="transform:rotate(0)"><svg class="i" viewBox="0 0 24 24" style="transform:rotate(90deg)"><path d="M11.9999 13.1714L16.9497 8.22168L18.3639 9.63589L11.9999 15.9999L5.63599 9.63589L7.0502 8.22168L11.9999 13.1714Z"/></svg></button><div class="grow t-heading" style="text-align:center">Today, Wed 9 Dec</div><button class="icon-btn press" aria-label="Next day"><svg class="i" viewBox="0 0 24 24" style="transform:rotate(-90deg)"><path d="M11.9999 13.1714L16.9497 8.22168L18.3639 9.63589L11.9999 15.9999L5.63599 9.63589L7.0502 8.22168L11.9999 13.1714Z"/></svg></button></div>
+  <div style="padding:4px 16px 10px;display:flex;gap:12px;align-items:center;flex:none"><div class="seg" style="width:170px"><div class="on">Map</div><div>List</div></div><span class="t-meta grow">Pick the walls being reset on this day.</span></div>
+  <div class="mapbg" style="flex:1;min-height:0;border-top:1px solid var(--hair)"><svg viewBox="0 0 390 330" preserveAspectRatio="xMidYMid slice"><defs><pattern id="g2" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="var(--map-c)" opacity=".45"/></pattern></defs>
+<path d="M10 200 L180 70 L385 170 L210 320 Z" fill="url(#g2)"/>
+<g stroke="var(--fg2)" stroke-width="1.2" stroke-linejoin="round" fill="var(--map-b)">
+<path d="M30 190 l70 -34 l8 14 l-70 36 z"/><path d="M118 140 l60 -28 l8 12 l-60 30 z"/><path d="M210 112 l90 -34 l8 14 l-90 38 z"/>
+<path d="M300 150 l50 -18 l6 12 l-50 20 z"/><path d="M60 236 l120 -60 l10 18 l-120 64 z"/><path d="M240 230 l60 -28 l8 14 l-60 30 z"/></g>
+<path d="M120 252 l130 -64 l10 18 l-130 66 z" fill="var(--accent)" stroke="var(--accent-text)" stroke-width="1.4"/>
+<g style="font-family:Chivo,system-ui,sans-serif" font-size="11" font-weight="600" fill="var(--fg)" text-anchor="middle">
+<text x="70" y="176">Geo 19</text><text x="146" y="134">Geo 20</text><text x="262" y="100">Comp Wall 15</text><text x="330" y="140">Wave 4</text>
+<text x="196" y="226" fill="#fff" transform="rotate(-24 196 226)">Hummingbird 7</text></g></svg></div>
+  <div style="flex:none;background:var(--raise);border-top:1px solid var(--hair);padding:12px 16px;display:flex;flex-direction:column;gap:10px">
+    <div style="display:flex;align-items:center;gap:8px"><div class="grow"><div class="t-heading">Hummingbird 7</div><div class="t-meta">16 climbs on 1 wall</div></div><span class="chip warn">9 warnings</span></div>
+    <div style="display:flex;gap:10px"><button class="btn press grow">Fill in the wall</button></div>
+  </div>
+  <div style="flex:none;display:flex;gap:10px;padding:10px 16px;background:var(--raise);border-top:1px solid var(--hair)"><button class="btn press" style="width:120px">Board</button><button class="btn primary press grow">Save plan</button></div>
+  <div class="tabbar c5" style="border-top:1px solid var(--hair)"><button class="tab press"><span class="pill"><svg class="i" viewBox="0 0 24 24"><path d="M2 5L9 2L15 5L21.303 2.2987C21.5569 2.18992 21.8508 2.30749 21.9596 2.56131C21.9862 2.62355 22 2.69056 22 2.75827V19L15 22L9 19L2.69696 21.7013C2.44314 21.8101 2.14921 21.6925 2.04043 21.4387C2.01375 21.3765 2 21.3094 2 21.2417V5ZM15 19.7639V7.17594L14.9352 7.20369L9 4.23607V16.8241L9.06476 16.7963L15 19.7639Z"/></svg></span>Map</button><button class="tab press" aria-current="page"><span class="pill"><svg class="i" viewBox="0 0 24 24"><path d="M9 1V3H15V1H17V3H21C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3H7V1H9ZM20 11H4V19H20V11ZM11 13V17H6V13H11ZM7 5H4V9H20V5H17V7H15V5H9V7H7V5Z"/></svg></span>Assignment</button><button class="tab press"><span class="pill"><svg class="i" viewBox="0 0 24 24"><path d="M20.0834 15.1999L21.2855 15.9212C21.5223 16.0633 21.599 16.3704 21.457 16.6072C21.4147 16.6776 21.3559 16.7365 21.2855 16.7787L12.5145 22.0412C12.1979 22.2313 11.8022 22.2313 11.4856 22.0412L2.71463 16.7787C2.47784 16.6366 2.40106 16.3295 2.54313 16.0927C2.58536 16.0223 2.64425 15.9634 2.71463 15.9212L3.91672 15.1999L12.0001 20.0499L20.0834 15.1999ZM20.0834 10.4999L21.2855 11.2212C21.5223 11.3633 21.599 11.6704 21.457 11.9072C21.4147 11.9776 21.3559 12.0365 21.2855 12.0787L12.0001 17.6499L2.71463 12.0787C2.47784 11.9366 2.40106 11.6295 2.54313 11.3927C2.58536 11.3223 2.64425 11.2634 2.71463 11.2212L3.91672 10.4999L12.0001 15.3499L20.0834 10.4999ZM12.5145 1.30864L21.2855 6.5712C21.5223 6.71327 21.599 7.0204 21.457 7.25719C21.4147 7.32757 21.3559 7.38647 21.2855 7.42869L12.0001 12.9999L2.71463 7.42869C2.47784 7.28662 2.40106 6.97949 2.54313 6.7427C2.58536 6.67232 2.64425 6.61343 2.71463 6.5712L11.4856 1.30864C11.8022 1.11864 12.1979 1.11864 12.5145 1.30864ZM12.0001 3.33233L5.88735 6.99995L12.0001 10.6676L18.1128 6.99995L12.0001 3.33233Z"/></svg></span>Gym</button><button class="tab press"><span class="pill"><svg class="i" viewBox="0 0 24 24"><path d="M12 10C14.2091 10 16 8.20914 16 6 16 3.79086 14.2091 2 12 2 9.79086 2 8 3.79086 8 6 8 8.20914 9.79086 10 12 10ZM5.5 13C6.88071 13 8 11.8807 8 10.5 8 9.11929 6.88071 8 5.5 8 4.11929 8 3 9.11929 3 10.5 3 11.8807 4.11929 13 5.5 13ZM21 10.5C21 11.8807 19.8807 13 18.5 13 17.1193 13 16 11.8807 16 10.5 16 9.11929 17.1193 8 18.5 8 19.8807 8 21 9.11929 21 10.5ZM12 11C14.7614 11 17 13.2386 17 16V22H7V16C7 13.2386 9.23858 11 12 11ZM5 15.9999C5 15.307 5.10067 14.6376 5.28818 14.0056L5.11864 14.0204C3.36503 14.2104 2 15.6958 2 17.4999V21.9999H5V15.9999ZM22 21.9999V17.4999C22 15.6378 20.5459 14.1153 18.7118 14.0056 18.8993 14.6376 19 15.307 19 15.9999V21.9999H22Z"/></svg></span>Setters</button><button class="tab press"><span class="pill"><svg class="i" viewBox="0 0 24 24"><path d="M4.5 10.5C3.675 10.5 3 11.175 3 12C3 12.825 3.675 13.5 4.5 13.5C5.325 13.5 6 12.825 6 12C6 11.175 5.325 10.5 4.5 10.5ZM19.5 10.5C18.675 10.5 18 11.175 18 12C18 12.825 18.675 13.5 19.5 13.5C20.325 13.5 21 12.825 21 12C21 11.175 20.325 10.5 19.5 10.5ZM12 10.5C11.175 10.5 10.5 11.175 10.5 12C10.5 12.825 11.175 13.5 12 13.5C12.825 13.5 13.5 12.825 13.5 12C13.5 11.175 12.825 10.5 12 10.5Z"/></svg></span>More</button></div>
+</div></div></div>
+
+</div>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+document.querySelectorAll('[data-theme-btn]').forEach(b=>b.onclick=()=>{document.documentElement.dataset.theme=b.dataset.themeBtn;document.querySelectorAll('[data-theme-btn]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+$('#rm').onclick=e=>{const on=e.target.getAttribute('aria-pressed')!=='true';e.target.setAttribute('aria-pressed',on);document.body.classList.toggle('rm',on)};
+const mini=$('#mini');
+$('#openSheet').onclick=()=>mini.classList.add('open'); $('#closeSheet').onclick=()=>mini.classList.remove('open'); $('#scrim').onclick=()=>mini.classList.remove('open');
+$('#goPage').onclick=()=>mini.classList.add('go'); $('#backPage').onclick=()=>mini.classList.remove('go');
+const send=$('#send');send.onclick=()=>{send.classList.add('sent');setTimeout(()=>send.classList.remove('sent'),1800)};
+const save=$('#save');save.onclick=()=>{if(save.dataset.s!=='idle')return;save.dataset.s='busy';setTimeout(()=>save.dataset.s='done',900);setTimeout(()=>save.dataset.s='idle',1900)};
+if(matchMedia('(prefers-reduced-motion: reduce)').matches){$('#rm').click()}
+</script>
+</body></html>
