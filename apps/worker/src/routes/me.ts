@@ -225,14 +225,14 @@ meRoutes.get('/profile', async (c) => {
 
   const [xpRow, sends, banners, faNames, faRights, history, leagueHist, podiumRow] = await Promise.all([
     db.prepare('SELECT COALESCE(SUM(xp), 0) AS xp FROM xp_ledger WHERE user_id = ?').bind(u.id).first<{ xp: number }>(),
-    // One row per unique climb: counting, verified-for-territory, not held.
+    // One row per unique climb: counting (or sent at a game-off gym), verified-for-territory, not held.
     db
       .prepare(
         `SELECT c.style_tags_json AS tags, s.wall_id AS wall_id, a.gym_id AS gym_id, c.scout_locked_at AS locked_at, c.consensus_styles_json AS consensus,
                 (SELECT cs.styles_json FROM climb_scouts cs WHERE cs.climb_id = a.climb_id AND cs.user_id = a.user_id) AS own_vote
          FROM ascents a
          JOIN climbs c ON c.id = a.climb_id JOIN sets s ON s.id = c.set_id
-         WHERE a.user_id = ? AND a.counts_for_territory = 1 AND (a.hold_until IS NULL OR a.hold_until <= ?)
+         WHERE a.user_id = ? AND (a.counts_for_territory = 1 OR a.reason = 'game_off') AND (a.hold_until IS NULL OR a.hold_until <= ?)
          GROUP BY a.climb_id`,
       )
       .bind(u.id, Date.now())
