@@ -44,6 +44,7 @@ vektclimb.com runs `main` at `0863f502`, deployed 2026-12-09. Remote migrations 
 
 | Work | Branch | State |
 |---|---|---|
+| Kaya and Stōkt rebuild map for the climber side: Kaya's gym features, the spray wall, the game-off switch, build order K1–K20 and S1–S7 (`docs/superpowers/specs/2026-12-09-kaya-rebuild-map.md`) | `claude/kaya-climber-map-532c02` | Committed, not pushed; waits on the owner's yes to open the PR |
 | Plastic setter history import | session `import-plastic-setter-hi` | Holds migration 0042; no commits yet. |
 | Gym tags with tag mode (rebuild map PR 4): each gym's own tags in Plastic's groups, and tag mode on the zone page (pick a tag, tap the climbs that have it) | merged as #80 (`2c8e3c3f`) | On `main`, not deployed. Before the worker deploy, apply migration 0056 remotely. |
 | Zone polish, parts 3–4 (rebuild map PR 6): Solo/Collab setter picker (tap a card's setter avatar to open it), and after a status change the climb opens on Location (not placed) or Tags (finished, untagged), as Plastic does | merged as #81 (`886a3905`) | On `main`, not deployed. No migration. |
