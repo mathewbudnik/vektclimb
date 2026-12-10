@@ -31,7 +31,7 @@ import { staffAt } from '../routes/gymPage';
 import { readImageBody } from './body';
 import { inspectImage } from './image';
 
-const NO_STORE = 'private, no-store';
+export const NO_STORE = 'private, no-store';
 const IMMUTABLE = 'private, max-age=31536000, immutable';
 const HOUR_MS = 3_600_000;
 /** Uploads a gym may make in any rolling hour (discarded drafts count). */
@@ -39,7 +39,7 @@ export const SPRAY_UPLOADS_PER_HOUR = 10;
 
 type C = Context<{ Bindings: Env }>;
 
-const fail = (error: string, status: 400 | 403 | 404 | 409 | 415 | 422 | 429, extra: Record<string, unknown> = {}) =>
+export const fail = (error: string, status: 400 | 403 | 404 | 409 | 415 | 422 | 429, extra: Record<string, unknown> = {}) =>
   Response.json({ error, ...extra }, { status, headers: { 'Cache-Control': NO_STORE } });
 const notStaff = () => fail('not_staff', 403);
 const isUnique = (e: unknown) => /UNIQUE/i.test(e instanceof Error ? `${e.message} ${String((e as { cause?: unknown }).cause ?? '')}` : String(e));
@@ -73,7 +73,7 @@ const toWall = (r: Pick<WallRow, 'id' | 'name' | 'angle_deg' | 'symmetric' | 'st
   photo: toPhoto(r),
 });
 
-const ID_SHAPE = /^[\w-]{1,64}$/;
+export const ID_SHAPE = /^[\w-]{1,64}$/;
 
 /** A non-retired wall (drafts included) with its gym and current photo, or the 404 to send. A draft is the caller's to hide from non-staff. */
 async function wallFor(c: C, id: string): Promise<WallRow | Response> {

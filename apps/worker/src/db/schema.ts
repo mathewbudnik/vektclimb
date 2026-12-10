@@ -776,12 +776,44 @@ export const sprayWallPhotos = sqliteTable(
     createdAt: integer('created_at').notNull(),
     publishedAt: integer('published_at'),
     discardedAt: integer('discarded_at'),
+    /** Bumped by every hold save (S2); a save names the version it was made against. */
+    holdsVersion: integer('holds_version').notNull().default(0),
   },
   (t) => [
     uniqueIndex('spray_wall_photos_version_uq').on(t.wallId, t.version).where(sql`${t.version} IS NOT NULL`),
     index('spray_wall_photos_wall_idx').on(t.wallId, t.createdAt),
     index('spray_wall_photos_gym_idx').on(t.gymId, t.createdAt),
   ],
+);
+
+/** One hold on a spray wall photo (S2): `points` is JSON [[x,y],...] in 0..1 of the photo. A deleted hold keeps its row (`removedAt`). */
+export const sprayHolds = sqliteTable(
+  'spray_holds',
+  {
+    id: text('id').primaryKey(),
+    photoId: text('photo_id').notNull(),
+    wallId: text('wall_id').notNull(),
+    points: text('points').notNull(),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+    removedAt: integer('removed_at'),
+  },
+  (t) => [index('spray_holds_photo_idx').on(t.photoId, t.removedAt)],
+);
+
+/** One hold save (S2): the hourly limit, the token a save's statements are guarded on, and the staff row that made it (NULL for an owner). */
+export const sprayHoldSaves = sqliteTable(
+  'spray_hold_saves',
+  {
+    id: text('id').primaryKey(),
+    photoId: text('photo_id').notNull(),
+    gymId: text('gym_id').notNull(),
+    version: integer('version').notNull(),
+    holdCount: integer('hold_count').notNull(),
+    createdByStaff: text('created_by_staff'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('spray_hold_saves_gym_idx').on(t.gymId, t.createdAt), index('spray_hold_saves_photo_idx').on(t.photoId, t.createdAt)],
 );
 
 /** A climber follows a gym (K21): its new sets push like the home gym's. At most 20 per player. */
