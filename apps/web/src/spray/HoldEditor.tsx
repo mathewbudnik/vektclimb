@@ -14,8 +14,8 @@ import { angleLine } from './copy';
 import type { Intent, Mode } from './gesture';
 import { clearBackup, readBackup, writeBackup, type Backup } from './holdsBackup';
 import { HoldLayer, type HoldPreview } from './HoldLayer';
-import { changeCount, edit, initEdit, isDirty, selectionOrder, targetAt, type EditAction, type EditState } from './holdEdits';
-import { holdCount, leavePrompt, loadTheirsConfirm, restorePrompt, saveError, unsaved } from './holdsCopy';
+import { changeCount, edit, initEdit, isDirty, isSmallOnScreen, selectionOrder, targetAt, type EditAction, type EditState } from './holdEdits';
+import { holdCount, leavePrompt, loadTheirsConfirm, restorePrompt, saveError, unsaved, zoomHint } from './holdsCopy';
 import { PhotoViewer, type KeyContext } from './PhotoViewer';
 import { toNorm, toPhotoPx, type View } from './viewer';
 import { usePhotoUrl } from './usePhotoUrl';
@@ -103,14 +103,16 @@ export function EditBar(p: BarProps) {
         <button type="button" data-save disabled={p.saveLabel !== 'Save'} onClick={p.onSave} className={BTN}>{p.saveLabel}</button>
       </div>
       {(p.editing ?? p.selected) && (
-        <div data-hold-actions className="flex h-11 items-center gap-2 overflow-x-auto">
+        <div data-hold-actions className="flex h-11 items-center gap-2">
           {p.selected ? (
             <>
-              <button type="button" onClick={p.onSmaller} className={ACT}>Smaller</button>
-              <button type="button" onClick={p.onBigger} className={ACT}>Bigger</button>
-              {p.hasPoint && <button type="button" onClick={p.onRemovePoint} className={ACT}>Remove point</button>}
-              <button type="button" onClick={p.onDelete} className={ACT}>Delete hold</button>
-              <button type="button" onClick={p.onDone} className={ACT}>Done</button>
+              <div data-hold-scroll className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto">
+                <button type="button" onClick={p.onSmaller} className={ACT}>Smaller</button>
+                <button type="button" onClick={p.onBigger} className={ACT}>Bigger</button>
+                {p.hasPoint && <button type="button" onClick={p.onRemovePoint} className={ACT}>Remove point</button>}
+                <button type="button" aria-label="Delete hold" onClick={p.onDelete} className={ACT}>Delete</button>
+              </div>
+              <button type="button" data-done onClick={p.onDone} className={ACT}>Done</button>
             </>
           ) : (
             <p className="text-[15px] text-fg-muted">Tap the photo to add a hold. Tap a hold to change it.</p>
@@ -273,6 +275,8 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard, offl
   };
 
   const order = useMemo(() => selectionOrder(s.holds, photo), [s.holds, photo]);
+  const selHold = mode === 'edit' && s.selected !== null ? s.holds.find((h) => h.id === s.selected) : undefined;
+  const showZoomHint = selHold !== undefined && isSmallOnScreen(selHold.points, photo, k);
   const saveLabel = saving ? 'Saving' : dirty ? 'Save' : 'Saved';
   return (
     <div className="absolute inset-0 flex flex-col" onKeyDown={rootKey}>
@@ -312,6 +316,7 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard, offl
       {guard.blocked && <Ask name="leave" text={leavePrompt} yes="Leave" no="Stay" onYes={guard.proceed} onNo={guard.stay} />}
       {problem !== null && <SaveProblem error={problem} onLoadTheirs={() => setAsk('loadTheirs')} onSaveMine={() => void save((problem as { version?: number }).version)} />}
       {url ? (
+        <div className="relative flex min-h-0 flex-1 flex-col">
         <PhotoViewer
           photo={photo}
           url={url}
@@ -326,6 +331,8 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard, offl
         >
           <HoldLayer holds={s.holds} selected={mode === 'edit' ? s.selected : null} point={s.point} preview={preview} photo={photo} k={k} />
         </PhotoViewer>
+        {showZoomHint && <p data-zoom-hint className="pointer-events-none absolute top-2 left-2 rounded-full bg-bg/90 px-3 py-1 text-[13px] ring-1 ring-inset ring-hair-strong">{zoomHint}</p>}
+        </div>
       ) : failed ? (
         <div className="flex min-h-0 flex-1 flex-col items-start gap-3 px-4 py-6">
           <p role="alert" className="text-[17px] font-semibold">Couldn't load the photo.</p>

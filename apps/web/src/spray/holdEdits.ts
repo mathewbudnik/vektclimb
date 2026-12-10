@@ -190,6 +190,14 @@ export function selectionOrder(holds: SprayHold[], photo: PhotoSize): string[] {
 
 /** A hold this small on screen (longest side, px) is moved by its body: its handles would cover it. */
 const SMALL_ON_SCREEN_PX = 60;
+/** True when the hold's longest side is under 60 screen px: its points are too close to drag one by one. */
+export function isSmallOnScreen(points: readonly Pt[], photo: PhotoSize, k: number): boolean {
+  const px = points.map((p) => toPx(p, photo));
+  const xs = px.map((q) => q[0]);
+  const ys = px.map((q) => q[1]);
+  return Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) * k < SMALL_ON_SCREEN_PX;
+}
+
 const EDGE_SHARE = 1 / 3;
 const DOT_PX = 6;
 const MID_DOT_PX = 3.5;
@@ -229,10 +237,7 @@ export function targetAt(holds: SprayHold[], selected: string | null, p: Pt, k: 
     const px = sel.points.map((q) => toPx(q, photo));
     const n = px.length;
     const sizes = handleSizes(sel.points, photo, k);
-    const xs = px.map((q) => q[0]);
-    const ys = px.map((q) => q[1]);
-    const small = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) * k < SMALL_ON_SCREEN_PX;
-    if (small && pointInPolygon(p, sel.points as Pt[], photo)) return { kind: 'hold', id: sel.id, selected: true };
+    if (isSmallOnScreen(sel.points, photo, k) && pointInPolygon(p, sel.points as Pt[], photo)) return { kind: 'hold', id: sel.id, selected: true };
     let best: Target = { kind: 'empty' };
     let bestD = Infinity;
     for (let i = 0; i < n; i++) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../session';
-import { holdCount, leavePrompt, loadTheirsConfirm, restorePrompt, saveError, unsaved, viewerHelp } from './holdsCopy';
+import { zoomHint, holdCount, leavePrompt, loadTheirsConfirm, restorePrompt, saveError, unsaved, viewerHelp } from './holdsCopy';
 
 const err = (status: number, code: string, extra: Record<string, unknown> = {}) => Object.assign(new ApiError(status, code), extra);
 
@@ -47,6 +47,9 @@ describe('prompts and help', () => {
     expect(loadTheirsConfirm).toBe('Load their holds? Your unsaved changes on this phone will be lost.');
     expect(viewerHelp('view')).toBe('Pinch or use the zoom buttons to zoom. Drag to move around.');
     expect(viewerHelp('edit')).toBe('Pinch or use the zoom buttons to zoom. Drag to move around. Tap the photo to add a hold. Tap a hold to change it.');
+  });
+  it('has the zoom hint', () => {
+    expect(zoomHint).toBe('Zoom in to move a single point.');
   });
   it('uses no game words and no "due"', () => {
     const all = [restorePrompt, leavePrompt, loadTheirsConfirm, viewerHelp('edit'), saveError(err(409, 'holds_changed'))].join(' ');

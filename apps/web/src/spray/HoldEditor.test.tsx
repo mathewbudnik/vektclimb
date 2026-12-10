@@ -203,7 +203,15 @@ describe('EditBar', () => {
     expect(text(idle)).not.toContain('Done');
     expect(bar()).not.toContain('data-hold-actions');
     // Every hold button keeps its size so Done stays on the one row.
-    for (const b of picked.match(/<button[^>]*>(?:Smaller|Bigger|Remove point|Delete hold|Done)</g) ?? []) expect(b).toContain('shrink-0');
+    for (const b of picked.match(/<button[^>]*>(?:Smaller|Bigger|Remove point|Delete|Done)</g) ?? []) expect(b).toContain('shrink-0');
+  });
+  it('Done is outside the scrolling area, so it is always on screen', () => {
+    const h = bar({ editing: true, selected: true, hasPoint: true });
+    const scroll = h.match(/<div[^>]*data-hold-scroll[^>]*>.*?<\/div>/)?.[0] ?? '';
+    expect(scroll).toContain('overflow-x-auto');
+    expect(scroll).toContain('Remove point');
+    expect(scroll).not.toContain('Done');
+    expect(h).toMatch(/<button[^>]*data-done[^>]*>Done</);
   });
   it('Saving and Saved disable Save', () => {
     for (const saveLabel of ['Saving', 'Saved'] as const) {
@@ -215,7 +223,8 @@ describe('EditBar', () => {
   });
   it('a selected hold adds Smaller, Bigger, Delete hold and Done; Remove point only with a point', () => {
     const t = text(bar({ selected: true }));
-    for (const word of ['Smaller', 'Bigger', 'Delete hold', 'Done']) expect(t).toContain(word);
+    for (const word of ['Smaller', 'Bigger', 'Delete', 'Done']) expect(t).toContain(word);
+    expect(bar({ selected: true })).toContain('aria-label="Delete hold"');
     expect(t).not.toContain('Remove point');
     expect(text(bar({ selected: true, hasPoint: true }))).toContain('Remove point');
     expect(text(bar())).not.toContain('Smaller');

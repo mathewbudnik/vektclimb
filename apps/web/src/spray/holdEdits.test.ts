@@ -1,6 +1,6 @@
 import { SPRAY_HOLD_MIN_AREA_PX, polygonAreaPx, toPx, type PhotoSize, type Pt, type SprayHold } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
-import { UNDO_DEPTH, changeCount, edit, handleSizes, initEdit, isDirty, selectionOrder, targetAt, type EditAction, type EditState } from './holdEdits';
+import { UNDO_DEPTH, changeCount, edit, handleSizes, initEdit, isDirty, isSmallOnScreen, selectionOrder, targetAt, type EditAction, type EditState } from './holdEdits';
 
 const photo: PhotoSize = { width: 2048, height: 1536 };
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -360,5 +360,14 @@ describe('handles on short edges', () => {
     const tiny = handleSizes([[0.5, 0.5], [0.5 + 12 / 2048, 0.5], [0.5 + 12 / 2048, 0.5 + 12 / 1536], [0.5, 0.5 + 12 / 1536]], photo, 0.19);
     expect(tiny.dot).toBeLessThanOrEqual(0.25 * 12 + 1e-9);
     expect(tiny.mid.every((m) => m <= 4 + 1e-9)).toBe(true);
+  });
+});
+
+describe('isSmallOnScreen', () => {
+  it('is true under 60 screen px on the longest side, at fit and not when zoomed', () => {
+    const sq = square(1, 0.5, 0.5, 0.01).points; // 41 x 31 photo px
+    expect(isSmallOnScreen(sq, photo, 0.19)).toBe(true);
+    expect(isSmallOnScreen(sq, photo, 1)).toBe(true);
+    expect(isSmallOnScreen(sq, photo, 2)).toBe(false);
   });
 });
