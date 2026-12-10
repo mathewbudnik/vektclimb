@@ -1033,6 +1033,13 @@ describe('POST /api/log: game off', () => {
     expect(body.accepted[0]).toMatchObject({ reason: 'game_off', countsForTerritory: false });
   });
 
+  it('game_off wins over stale', async () => {
+    gameOffEnv('sst');
+    const { cookie } = await player();
+    const body = await log(cookie, [send('v1', { tappedAt: NOW - 25 * HOUR })]);
+    expect(body.accepted[0]).toMatchObject({ reason: 'game_off', countsForTerritory: false });
+  });
+
   it('a game-off send still shows in progress', async () => {
     gameOffEnv('sst');
     const { cookie } = await player();
