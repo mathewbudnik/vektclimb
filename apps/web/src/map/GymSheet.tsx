@@ -93,6 +93,8 @@ type Props = {
   crewMap?: CrewMapDTO;
   /** False when the gym has the game off: the sheet is a plain list of walls, with no holders, areas or bounties. */
   game?: boolean;
+  /** Opens the gym's page; passed when signed in and online. */
+  onGymPage?: () => void;
 };
 
 type WallCount = { done: number; total: number };
@@ -246,7 +248,7 @@ function Enter({ reduced, className, children, as = 'div' }: { reduced: boolean;
   );
 }
 
-function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties = [], climbs = [], shownClimbs = climbs, progressClimbs = shownClimbs, sent, signedIn = false, filtered = false, onClearFilter, onArea, onWall, offline, firstDay, reduced, onClose, view = 'crew', crewMap, game = true }: Props & { reduced: boolean }) {
+function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties = [], climbs = [], shownClimbs = climbs, progressClimbs = shownClimbs, sent, signedIn = false, filtered = false, onClearFilter, onArea, onWall, offline, firstDay, reduced, onClose, view = 'crew', crewMap, game = true, onGymPage }: Props & { reduced: boolean }) {
   const [bountiesOpen, setBountiesOpen] = useState(false);
   const who: Who = { sides, mine: viewer.sideId ?? null, crewed: viewer.crewed };
   const now = Date.now();
@@ -264,6 +266,7 @@ function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties 
               <CloseSheet onClose={onClose} />
             </div>
           </div>
+          {onGymPage && <button type="button" data-gym-page onClick={onGymPage} className={`${TEXT_ACTION} -ml-2`}>Gym page</button>}
           <OfflineSlot>
             {offline && (
               <Enter reduced={reduced}>
@@ -323,6 +326,7 @@ function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties 
             <CloseSheet onClose={onClose} />
           </div>
         </div>
+        {onGymPage && <button type="button" data-gym-page onClick={onGymPage} className={`${TEXT_ACTION} -ml-2`}>Gym page</button>}
         <OfflineSlot>
           {offline && (
             <Enter reduced={reduced}>

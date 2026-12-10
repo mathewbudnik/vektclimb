@@ -28,7 +28,7 @@ const crewMap: CrewMapDTO = {
 };
 const viewer = { userId: 'me', crewUserIds: new Set(['me']), sideId: 'cMine', crewed: true };
 
-const render = (areaId: string | null, view: 'crew' | 'individual', cm: CrewMapDTO | undefined = crewMap) =>
+const render = (areaId: string | null, view: 'crew' | 'individual', cm: CrewMapDTO | undefined = crewMap, gymPage = false) =>
   renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
       <GymSheet
@@ -45,6 +45,7 @@ const render = (areaId: string | null, view: 'crew' | 'individual', cm: CrewMapD
         onClose={() => {}}
         view={view}
         crewMap={cm}
+        onGymPage={gymPage ? () => {} : undefined}
       />
     </QueryClientProvider>,
   );
@@ -292,5 +293,15 @@ describe('GymSheet counts and the filter', () => {
       );
     expect(plain(gameHtml(null))).toContain('1 of 5 topped');
     expect(row(gameHtml('r1'), 'w1')).toContain('1/4');
+  });
+});
+
+describe('GymSheet gym page link', () => {
+  it('shows in the Crew Map and the plain header when onGymPage is passed, and not otherwise', () => {
+    expect(render(null, 'crew', crewMap, true)).toContain('data-gym-page');
+    expect(render(null, 'individual', crewMap, true)).toContain('data-gym-page');
+    expect(plain(render(null, 'individual', crewMap, true))).toContain('Gym page');
+    expect(render(null, 'crew')).not.toContain('data-gym-page');
+    expect(render(null, 'individual')).not.toContain('data-gym-page');
   });
 });

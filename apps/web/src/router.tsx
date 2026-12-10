@@ -33,6 +33,8 @@ const SettingsScreen = lazyRouteComponent(() => import('./screens/Settings'), 'S
 const ProjectsScreen = lazyRouteComponent(() => import('./projects/ProjectsScreen'), 'ProjectsScreen');
 const ListsScreen = lazyRouteComponent(() => import('./lists/ListsScreen'), 'ListsScreen');
 const ListPage = lazyRouteComponent(() => import('./lists/ListPage'), 'ListPage');
+const GymPageScreen = lazyRouteComponent(() => import('./gympage/GymPage'), 'GymPageScreen');
+const GymPageLoading = () => <p className="px-4 py-6 text-[15px] text-fg-muted" aria-busy="true">Loading the gym page</p>;
 const ListsLoading = () => <p className="px-4 py-6 text-[15px] text-fg-muted" aria-busy="true">Loading your lists</p>;
 const ListLoading = () => <p className="px-4 py-6 text-[15px] text-fg-muted" aria-busy="true">Loading the list</p>;
 const DeleteAccountScreen = lazyRouteComponent(() => import('./screens/DeleteAccount'), 'DeleteAccountScreen');
@@ -224,6 +226,7 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/projects', component: ProjectsScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/lists', component: ListsScreen, pendingComponent: ListsLoading, pendingMs: 0 }),
   createRoute({ getParentRoute: () => rootRoute, path: '/lists/$id', component: ListPage, pendingComponent: ListLoading, pendingMs: 0 }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/gym/$slug', component: GymPageScreen, pendingComponent: GymPageLoading, pendingMs: 0 }),
   createRoute({ getParentRoute: () => rootRoute, path: '/settings', component: SettingsScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/settings/delete', component: DeleteAccountScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/restore', component: RestoreScreen }),

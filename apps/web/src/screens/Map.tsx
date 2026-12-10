@@ -554,6 +554,7 @@ export function MapScreen() {
               progressClimbs={progressClimbs}
               sent={sentForFilter}
               signedIn={signedIn}
+              onGymPage={signedIn && !offline ? () => void navigate({ to: '/gym/$slug', params: { slug: payload.gym.slug } }) : undefined}
               onClearFilter={clearFilter}
               filtered={filterOn > 0}
               layerFor={(w) => layers.find((l) => l.unit === w.id)}
