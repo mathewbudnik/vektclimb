@@ -61,6 +61,7 @@ test('climber: the gym sheet lists two walls steepest first, a wall opens its ph
   const photoCalls: string[] = [];
   await page.route('**/api/gyms/sst/spray-walls', (r) => json(r, { canEdit: false, canAdd: false, walls: [wall(W40, '40° wall', 40), wall(W30, '30° wall', 30)] }));
   await page.route(`**/api/spray/walls/${W40}`, (r) => json(r, pageOf(wall(W40, '40° wall', 40))));
+  await page.route(`**/api/spray/walls/${W40}/problems`, (r) => json(r, { items: [] }));
   const jpeg = await testJpeg(page);
   await page.route('**/api/spray/photos/*', (r) => {
     photoCalls.push(new URL(r.request().url()).pathname);
@@ -77,7 +78,8 @@ test('climber: the gym sheet lists two walls steepest first, a wall opens its ph
   await expect(page).toHaveURL(new RegExp(`/spray/${W40}$`));
   await expect(page.locator('[data-spray-photo]')).toHaveAttribute('src', /^blob:/);
   expect(photoCalls).toEqual([`/api/spray/photos/${PHOTO}`]);
-  await expect(page.getByText("Problems for this wall aren't in the app yet.")).toBeVisible();
+  await expect(page.locator('[data-set-problem]')).toBeVisible();
+  await expect(page.getByText('Problems you set on this wall show here.')).toBeVisible();
   await expect(page.getByText('For staff')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
