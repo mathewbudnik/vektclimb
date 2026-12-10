@@ -67,8 +67,9 @@ function PrivateSwitch({ s, userId, on }: { s: PlayerSession; userId: string; on
   );
 }
 
-function SessionCard({ s, userId, isPrivate }: { s: PlayerSession; userId: string | null; isPrivate: boolean | null }) {
-  const unscored = s.sends - s.scored;
+export function SessionCard({ s, userId, isPrivate }: { s: PlayerSession; userId: string | null; isPrivate: boolean | null }) {
+  // A send at a game-off gym is not a miss: nothing was scoring there.
+  const unscored = s.sends - s.scored - s.climbs.filter((c) => !c.scored && c.reason === 'game_off').length;
   const tryLine = sentOnTryLine(s.climbs);
   const row = 'vekt-press flex min-h-11 w-full flex-col items-start gap-0.5 py-2 text-left text-fg';
   const summary = (

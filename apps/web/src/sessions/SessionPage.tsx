@@ -65,12 +65,14 @@ function BackButton({ go }: { go: (href: string) => void }) {
 
 function ClimbRow({ c }: { c: SessionDetail['climbs'][number] }) {
   const hex = c.holdHex ?? HOLD_HEX[c.hold] ?? 'transparent';
-  const right = !c.scored && c.reason ? `Not scored: ${NOT_SCORED[c.reason]}` : !c.scored ? 'Not scored' : climbTryNote(c);
+  // A game-off send is a plain send: the game is off at that gym, so nothing was missed.
+  const missed = !c.scored && c.reason !== 'game_off';
+  const right = missed && c.reason ? `Not scored: ${NOT_SCORED[c.reason]}` : missed ? 'Not scored' : climbTryNote(c);
   return (
-    <li data-session-climb={c.ascentId} data-scored={c.scored} className="flex min-h-[52px] items-center gap-2.5 border-t border-hair px-4">
+    <li data-session-climb={c.ascentId} data-scored={!missed} className="flex min-h-[52px] items-center gap-2.5 border-t border-hair px-4">
       <span className="size-2 shrink-0 rounded-full ring-1 ring-fg/35" style={{ background: hex }} aria-hidden="true" />
-      <span className={`min-w-[34px] text-[15px] font-semibold tabular-nums ${c.scored ? '' : 'text-fg-muted'}`}>{c.grade}</span>
-      <span className={`min-w-0 shrink truncate text-[15px] ${c.scored ? '' : 'text-fg-muted'}`}>
+      <span className={`min-w-[34px] text-[15px] font-semibold tabular-nums ${missed ? 'text-fg-muted' : ''}`}>{c.grade}</span>
+      <span className={`min-w-0 shrink truncate text-[15px] ${missed ? 'text-fg-muted' : ''}`}>
         {c.wall}
         <span className="sr-only">, {c.hold.toLowerCase()}</span>
       </span>

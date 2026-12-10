@@ -143,6 +143,18 @@ describe('SessionView', () => {
     expect(t).toContain('Not scored: outside hours');
   });
 
+  it('a game-off send reads like any send: no Not scored wording, no muted row, the try note shows', () => {
+    const climbs = [
+      { ascentId: 'a3', climbId: 'c3', clipId: null, at: START, grade: 'V3', hold: 'Blue', holdHex: null, wall: 'Arch 2', flash: false, scored: false, reason: 'game_off' as const, sentOnTry: 3 },
+    ];
+    const html = render(detail({ own: true, climbs }));
+    const t = text(html);
+    expect(t).not.toContain('Not scored');
+    expect(t).not.toContain('territory game is off');
+    expect(t).toContain('3rd try');
+    expect(html).not.toContain('text-fg-muted">V3');
+  });
+
   it('shows your tries and which try each send was', () => {
     const climbs = detail().climbs.map((c, i) => ({ ...c, flash: false, sentOnTry: i === 0 ? 4 : null }));
     const t = text(render(detail({ own: true, tries: 9, climbs })));
