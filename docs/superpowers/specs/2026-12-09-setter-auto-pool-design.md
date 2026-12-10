@@ -1,6 +1,6 @@
 # Setter tool: the auto pool (plan a reset from the gym's curve)
 
-Date: 2026-12-09. Status: design. The owner's request (from testing staging) was relayed by the parent session.
+Date: 2026-12-09. Status: built (local branch claude/setter-auto-pool, 2026-12-10). The owner's request (from testing staging) was relayed by the parent session.
 
 ## The problem
 
