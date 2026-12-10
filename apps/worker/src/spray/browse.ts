@@ -14,6 +14,7 @@ import {
   SprayBrowseQuerySchema,
   SprayFootPresetsSchema,
   SprayProblemPageSchema,
+  asciiLower,
   browseKey,
   decodeCursor,
   encodeCursor,
@@ -162,7 +163,7 @@ function whereOf(q: Omit<SprayBrowseQuery, 'cursor'>, o: { photoId: string; gymI
   } else if (q.foot) and.push(`k.foot_rule = ${bind(q.foot)}`);
   if (q.tags.length > 0) and.push(`EXISTS (SELECT 1 FROM json_each(k.tags) WHERE value IN (${q.tags.map(bind).join(', ')}))`);
   if (q.setter) and.push(`k.setter_id = ${bind(q.setter)}`);
-  if (q.q) and.push(`instr(lower(k.name), ${bind(q.q.toLowerCase())}) > 0`);
+  if (q.q) and.push(`instr(lower(k.name), ${bind(asciiLower(q.q))}) > 0`);
   return { and, binds, bind };
 }
 

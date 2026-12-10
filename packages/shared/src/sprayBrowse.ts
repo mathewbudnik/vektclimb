@@ -17,6 +17,9 @@ export const SPRAY_LIST_PARAM_MAX = 400;
 
 const ID = /^[\w-]{1,64}$/;
 const FOOT_KEYS = Object.keys(SPRAY_FOOT_RULES) as (keyof typeof SPRAY_FOOT_RULES)[];
+/** Folds A-Z only, as SQLite's `lower()` does, so the query and the stored name fold the same way: other letters match case-exactly. */
+export const asciiLower = (s: string): string => s.replace(/[A-Z]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 32));
+
 export type SprayBrowseFoot = keyof typeof SPRAY_FOOT_RULES | `p:${string}`;
 
 export type SprayBrowseQuery = {
@@ -89,7 +92,7 @@ const filterEntries = (q: Filter): [string, string][] => {
   if (q.foot) e.push(['foot', q.foot]);
   for (const t of [...q.tags].sort()) e.push(['tag', t]);
   if (q.setter) e.push(['setter', q.setter]);
-  if (q.q) e.push(['q', q.q.normalize('NFKC').trim().toLowerCase()]);
+  if (q.q) e.push(['q', asciiLower(q.q.normalize('NFKC').trim())]);
   return e;
 };
 
@@ -107,7 +110,7 @@ export function parseBrowseKey(key: string): { photoId: string; query: Filter } 
   const parsed = SprayBrowseQuerySchema.safeParse(raw);
   if (!parsed.success) return null;
   const { cursor: _cursor, ...query } = parsed.data;
-  return { photoId, query: { ...query, tags: [...query.tags].sort(), q: query.q?.toLowerCase() ?? null } };
+  return { photoId, query: { ...query, tags: [...query.tags].sort(), q: query.q ? asciiLower(query.q) : null } };
 }
 
 /** The request parameters for one page of a filter. */

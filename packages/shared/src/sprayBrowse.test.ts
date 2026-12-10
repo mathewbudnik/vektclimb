@@ -13,6 +13,7 @@ import {
   encodeCursor,
   filterHash,
   parseBrowseKey,
+  asciiLower,
   type SprayBrowseQuery,
 } from './sprayBrowse';
 
@@ -136,5 +137,13 @@ describe('page and preset schemas', () => {
     for (const label of ['', ' ', 'x'.repeat(31), 'see www.x', '‮x']) expect(FootPresetCreateSchema.safeParse({ label }).success, label).toBe(false);
     expect(FootPresetCreateSchema.parse({ label: '  Red feet ' })).toEqual({ label: 'Red feet' });
     expect(FootPresetCreateSchema.safeParse({ label: 'a', extra: 1 }).success).toBe(false);
+  });
+});
+
+describe('asciiLower', () => {
+  it('folds A-Z only, as SQLite lower() does', () => {
+    expect(asciiLower('Crimp É Ñandú')).toBe('crimp É Ñandú');
+    expect(browseKey(PHOTO, { ...base, q: 'ÉLAN' })).toBe(browseKey(PHOTO, { ...base, q: 'ÉLAN' }));
+    expect(parseBrowseKey(browseKey(PHOTO, { ...base, q: 'Élan' }))?.query.q).toBe('Élan');
   });
 });

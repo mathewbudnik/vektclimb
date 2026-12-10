@@ -850,6 +850,7 @@ describe('problem counts on the gym list (S4)', () => {
     // The same number the climber's list reports as its total.
     const total = ((await (await f.call('GET', `/api/spray/photos/${next}/problems`, undefined, q.cookie)).json()) as { total: number }).total;
     expect(total).toBe(4);
+    // Hidden is left out of the count (it is what a climber sees), though staff and the setter see it in the list.
     // Staff do not count the hidden one either; the setter's own draft is not published.
     expect(await counts(s)).toEqual([{ id, n: 4 }, { id: other, n: 0 }]);
     expect(await counts(pat)).toEqual([{ id, n: 4 }, { id: other, n: 0 }]);

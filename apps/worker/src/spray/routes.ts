@@ -118,6 +118,7 @@ sprayGymRoutes.get('/:slug/spray-walls', async (c) => {
   const rows = await c.env.DB
     .prepare(
       `SELECT ${WALL_COLUMNS},
+         -- Hidden problems are not counted, even for staff and the setter: the count is what a climber will see.
          (SELECT count(*) FROM spray_problems k JOIN spray_wall_photos p ON p.id = k.photo_id
            WHERE k.wall_id = w.id AND k.photo_id = w.current_photo_id AND k.status = 'published' AND k.deleted_at IS NULL AND k.hidden_at IS NULL
              AND ${problemVisibleSql('?3', '?2')}) AS problem_count

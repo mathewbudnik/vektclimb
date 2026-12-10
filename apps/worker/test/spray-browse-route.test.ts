@@ -434,6 +434,20 @@ describe('filters', () => {
     expect(bad.status).toBe(400);
     expect(await bad.json()).toMatchObject({ reason: 'search' });
   });
+  it('folds ASCII only, on both sides', async () => {
+    const x = await world();
+    named(x);
+    const a = seed({ photo: x.p2, wall: x.w, setter: x.P.id, name: 'Élan', at: T0 + 10_000 });
+    const b = seed({ photo: x.p2, wall: x.w, setter: x.P.id, name: 'Ñandú', at: T0 + 11_000 });
+    const ids = async (q: string) => new Set(await idsIn(x.Q, x.p2, `q=${encodeURIComponent(q)}`));
+    expect(await ids('Élan')).toEqual(new Set([a]));
+    expect(await ids('Ñandú')).toEqual(new Set([b]));
+    expect(await ids('élan')).toEqual(new Set());
+    expect(await ids('ÉLAN')).toEqual(new Set([a]));
+    expect((await ids('elan')).has(a)).toBe(false);
+    seed({ photo: x.p2, wall: x.w, setter: x.P.id, name: 'Elan', at: T0 + 12_000 });
+    expect((await ids('elan')).size).toBe(1);
+  });
   it('filters by setter and gives a hidden or missing setter the empty page', async () => {
     const x = await world();
     const n = named(x);
