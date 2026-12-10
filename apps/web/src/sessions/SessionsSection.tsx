@@ -4,6 +4,8 @@ import { Link } from '@tanstack/react-router';
 import { gymInfo, sessionId, type LogReason, type PlayerSession, type SessionPrivacyList } from '@vekt/shared';
 import { useState } from 'react';
 import { setSessionPrivate } from '../feed/api';
+import { privateNote } from '../feed/cards/SessionCard';
+import { useGameOn } from '../gym/useGameOn';
 import { SESSION_PRIVACY_KEY, useSessionPrivacy } from '../feed/useFeed';
 import { Switch } from '../push/NotificationSettings';
 import { sentOnTryLine, sessionLine } from './sessionCopy';
@@ -33,6 +35,7 @@ export const sessionKey = (s: Pick<PlayerSession, 'gym' | 'day'>) => `${s.gym}-$
 /** Keep one session out of the feed. `on: null` while the list of private sessions loads. Saves at once, puts itself back on failure. */
 function PrivateSwitch({ s, userId, on }: { s: PlayerSession; userId: string; on: boolean | null }) {
   const qc = useQueryClient();
+  const gameOn = useGameOn();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const id = sessionId(userId, s.gym, s.day);
@@ -57,7 +60,7 @@ function PrivateSwitch({ s, userId, on }: { s: PlayerSession; userId: string; on
   return (
     <div data-session-private className="pb-2">
       <Switch label="Keep this session private" on={on} disabled={busy} onToggle={() => void toggle()} />
-      <p className={note}>Hidden from the feed. Walls you take still show your name.</p>
+      <p className={note}>{privateNote(gameOn)}</p>
       {error ? (
         <p role="alert" className="text-[15px] font-medium">
           {error}

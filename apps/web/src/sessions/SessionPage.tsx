@@ -10,12 +10,13 @@ import { HeartRateRow } from '../health/HeartRateRow';
 import { useRef, useState, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
 import { RemixIcon } from '../design/remixIcons';
-import { HOLD_HEX, PRIVATE_NOTE, PostMenu, sessionTitle, shareTitle } from '../feed/cards/SessionCard';
+import { HOLD_HEX, PostMenu, privateNote, sessionTitle, shareTitle } from '../feed/cards/SessionCard';
 import { Avatar, GYM_TZ, Header, Stats, gymName, inkOf, quiet } from '../feed/cards/parts';
 import { RespectBar, sessionRespectCache } from '../feed/Respect';
 import { sessionPath } from '../feed/share';
 import { ShareNote, useShare } from '../feed/ShareNote';
 import { WallDrawing } from '../feed/WallDrawing';
+import { useGameOn } from '../gym/useGameOn';
 import { PersonMenu } from '../safety/PersonMenu';
 import { useMe } from '../session';
 import { Comments } from './Comments';
@@ -100,6 +101,7 @@ function WatchBeta({ climbId, clipId, name, label }: { climbId: string; clipId: 
 
 function Body({ detail, now, focusComment, share, shareNote }: { detail: SessionDetail; now: number; focusComment: boolean; share: () => void; shareNote: ReactNode }) {
   const qc = useQueryClient();
+  const gameOn = useGameOn();
   const input = useRef<HTMLInputElement>(null);
   const refresh = () => void qc.invalidateQueries({ queryKey: sessionDetailKey(detail.id) });
   const ink = inkOf(detail.person, detail.own);
@@ -141,7 +143,7 @@ function Body({ detail, now, focusComment, share, shareNote }: { detail: Session
       {detail.private ? (
         <div data-session-private className="flex flex-col gap-0.5 px-4 pt-3.5 pb-4">
           <p className="text-[15px] font-semibold text-fg-muted">Private</p>
-          <p className={quiet}>{PRIVATE_NOTE}</p>
+          <p className={quiet}>{privateNote(gameOn)}</p>
         </div>
       ) : (
         <div className="pt-1">

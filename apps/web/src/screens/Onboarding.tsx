@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useId, useRef, useState, type For
 import { Frame } from '../design/Frame';
 import { gymFromUrl, useGym } from '../gym/GymContext';
 import { readGym } from '../gym/storage';
+import { useGameOn } from '../gym/useGameOn';
 import { Icon, type IconName } from '../design/icons';
 import { LegalLinks } from '../legal/Legal';
 import { isNative } from '../native/platform';
@@ -47,6 +48,28 @@ const HOWTO: Record<After, { head: string; body: string; icon: IconName }> = {
     icon: 'divisions',
   },
 };
+
+/** With the game off the last two panels say what the app still does: no walls, divisions, crews or XP. */
+export const howto = (game: boolean): Record<After, { head: string; body: string; icon: IconName }> =>
+  game
+    ? HOWTO
+    : {
+        ...HOWTO,
+        'howto-2': {
+          head: 'See your progress',
+          body: 'Every climb you log is kept. Your grades and sessions are on You.',
+          icon: 'map',
+        },
+        'howto-3': {
+          head: 'Climb with friends',
+          body: 'Follow friends to see their sessions in your feed. You can keep any of your own sessions private.',
+          icon: 'crew',
+        },
+      };
+
+/** The profile step's line about the name and birth year. */
+export const profileLede = (game: boolean) =>
+  `${game ? 'Your name shows on walls you hold.' : 'Your name shows on your profile and sessions.'} We keep your birth year only, to check you’re 18 or older.`;
 
 const input =
   'h-12 w-full rounded-none border-0 border-b border-fg bg-transparent px-0 text-[17px] text-fg outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg';
@@ -385,7 +408,7 @@ function SignIn() {
 function ProfileStep({
   initialName,
   initialYear,
-  lede = 'Your name shows on walls you hold. We keep your birth year only, to check you’re 18 or older.',
+  lede,
   askTerms = false,
   onDone,
 }: {
@@ -397,6 +420,8 @@ function ProfileStep({
   onDone: () => void;
 }) {
   const refresh = useRefreshMe();
+  const gameOn = useGameOn();
+  lede ??= profileLede(gameOn);
   const [name, setName] = useState(initialName);
   const [year, setYear] = useState(initialYear == null ? '' : String(initialYear));
   const [agreed, setAgreed] = useState(false);
@@ -498,6 +523,7 @@ function ProfileStep({
 /** Gym (when none is remembered) → sign in → profile (18+) → three how-to panels → MAP. */
 export function OnboardingScreen() {
   const me = useMe();
+  const gameOn = useGameOn();
   const navigate = useNavigate();
   const { setGym } = useGym();
   const named = useRouterState({ select: (s) => gymFromUrl(s.location.pathname, s.location.search) });
@@ -543,7 +569,7 @@ export function OnboardingScreen() {
     );
   } else {
     closable = false;
-    const h = HOWTO[after];
+    const h = howto(gameOn)[after];
     const next = ({ 'howto-1': 'howto-2', 'howto-2': 'howto-3' } as const)[after as 'howto-1' | 'howto-2'];
     body = (
       <Panel step={after} head={h.head} lede={h.body} icon={h.icon}>
