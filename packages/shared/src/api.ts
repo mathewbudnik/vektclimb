@@ -853,6 +853,8 @@ export const ClimbPageSchema = z.object({
   wallName: z.string(),
   grade: z.string(),
   gradeNumeric: z.number().nullable(),
+  /** Which grade scale the wall uses: V grades on a boulder wall, YDS on a rope wall. */
+  kind: z.enum(['boulder', 'rope']),
   holdColor: z.string(),
   holdColor2: z.string().nullable(),
   setDate: z.number().nullable(),

@@ -563,6 +563,32 @@ describe('reporting a beta clip', () => {
     expect(f.db.prepare('select count(*) n from reports where target_id = ?').get('c1')).toEqual({ n: 4 });
   });
 
+  it('a later climb report replaces the earlier one once it was reviewed, and reopens it', async () => {
+    const a = await player('Ana');
+    const own = await owner(await player('Boss'));
+    await report(a, 'climb', 'c1', { reason: 'loose_hold', note: 'first' });
+    await resolve(own, 'climb', 'c1', 'keep');
+    expect((await adminList(own)).items).toHaveLength(0);
+    vi.setSystemTime(NOW + 1000);
+    expect((await report(a, 'climb', 'c1', { reason: 'broken_hold', note: 'second' })).status).toBe(200);
+    expect(f.db.prepare('select count(*) n from reports where target_id = ?').get('c1')).toEqual({ n: 1 });
+    expect(f.db.prepare('select reason, note, created_at from reports where reporter_id = ?').get(a.id)).toEqual({ reason: 'broken_hold', note: 'second', created_at: NOW + 1000 });
+    const list = await adminList(own);
+    expect(list.items).toHaveLength(1);
+    expect(list.items[0]!.reports[0]!.reason).toBe('broken_hold');
+  });
+
+  it('a later climb report replaces one older than a day, but not a recent unreviewed one', async () => {
+    const a = await player('Ana');
+    await report(a, 'climb', 'c1', { reason: 'loose_hold' });
+    vi.setSystemTime(NOW + HOUR);
+    await report(a, 'climb', 'c1', { reason: 'broken_hold' });
+    expect(f.db.prepare('select reason from reports where reporter_id = ?').get(a.id)).toEqual({ reason: 'loose_hold' });
+    vi.setSystemTime(NOW + DAY + HOUR);
+    await report(a, 'climb', 'c1', { reason: 'broken_hold' });
+    expect(f.db.prepare('select reason from reports where reporter_id = ?').get(a.id)).toEqual({ reason: 'broken_hold' });
+  });
+
   it('refuses a person reason on a climb, a climb reason on a person, and a climb that does not exist', async () => {
     const a = await player('Ana');
     const b = await player('Ben');

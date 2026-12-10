@@ -32,8 +32,8 @@ type Row = {
 };
 
 const MAX_SENDERS = 10;
-// A real send: scored or logged with the game off, not a repeat, and past any hold (as the feed counts them).
-const REAL_SEND = "a.is_repeat = 0 AND (a.counts_for_territory = 1 OR a.reason = 'game_off') AND (a.hold_until IS NULL OR a.hold_until <= ?)";
+// A real send: not a repeat and past any hold. Whether it scored for territory is none of this page's business.
+const REAL_SEND = 'a.is_repeat = 0 AND (a.hold_until IS NULL OR a.hold_until <= ?)';
 
 const strings = (json: string | null): string[] => {
   try {
@@ -127,6 +127,7 @@ climbPageRoutes.get('/:id', async (c) => {
     wallName: isGymSlug(row.gym_slug) ? pieceName(row.gym_slug, row.wall_name) : row.wall_name,
     grade: hidden ? gradeLabelOf(null, kind) : row.grade_label,
     gradeNumeric: hidden ? null : row.grade_numeric,
+    kind,
     holdColor: row.hold_color,
     holdColor2: row.hold_color2,
     setDate: row.set_at ?? row.set_started_at,

@@ -50,7 +50,7 @@ describe('climb page route', () => {
     send('p1');
     const p = await page('c1');
     expect(p).toMatchObject({
-      id: 'c1', gymSlug: 'sst', wallId: 'w1', wallName: 'The Arch', grade: 'V4', gradeNumeric: 4, holdColor: '#7f0f7e', holdColor2: null,
+      id: 'c1', gymSlug: 'sst', wallId: 'w1', wallName: 'The Arch', grade: 'V4', gradeNumeric: 4, kind: 'boulder', holdColor: '#7f0f7e', holdColor2: null,
       setDate: NOW - 20 * DAY, setters: [], setterTags: ['crimpy'], crowdGrade: 5, sends: 1, recentSenders: [], youSent: false, youProject: false, live: true,
     });
   });
@@ -58,6 +58,11 @@ describe('climb page route', () => {
   it('is game-free', async () => {
     const body = (await (await get('c1')).json()) as Record<string, unknown>;
     for (const k of ['xp', 'holder', 'holderId', 'bounty', 'bounties', 'scout', 'scouts', 'faName', 'faOpen', 'territory', 'canScout']) expect(body).not.toHaveProperty(k);
+  });
+
+  it('says which grade scale the wall uses', async () => {
+    f.db.exec(`update walls set kind = 'rope' where id = 'w1'`);
+    expect((await page('c1')).kind).toBe('rope');
   });
 
   it('404s an unknown climb', async () => {
@@ -89,14 +94,24 @@ describe('climb page route', () => {
     expect((await page('c1')).setters).toEqual([]);
   });
 
-  it('counts game-off, drops unscored, repeats and each climber past the first', async () => {
-    for (const u of ['p1', 'p2', 'p3', 'p4']) addPlayer(f.db, u);
+  it('counts every real send whatever the game said (unverified, stale, outside hours), not repeats', async () => {
+    for (const u of ['p1', 'p2', 'p3', 'p4', 'p5', 'p6']) addPlayer(f.db, u);
     send('p1');
     send('p1', { repeat: true });
     send('p2', { counts: false, reason: 'game_off' });
     send('p3', { counts: false, reason: 'unverified' });
+    send('p5', { counts: false, reason: 'stale' });
+    send('p6', { counts: false, reason: 'outside_hours' });
     send('p4', { repeat: true });
-    expect((await page('c1')).sends).toBe(2);
+    expect((await page('c1')).sends).toBe(5);
+  });
+
+  it('lists and marks as youSent a send the game did not score', async () => {
+    const t = await player('Tess');
+    send(t.id, { counts: false, reason: 'unverified' });
+    const p = await page('c1', t.cookie);
+    expect(p.youSent).toBe(true);
+    expect(p.recentSenders.map((s) => s.id)).toEqual([t.id]);
   });
 
   it('lists senders for a signed-in viewer, newest first, flash marked, and counts a blocked one without listing them', async () => {

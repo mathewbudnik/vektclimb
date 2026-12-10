@@ -81,11 +81,24 @@ reportRoutes.post('/', async (c) => {
   const target = await ownerOf(db, targetType, targetId);
   if (!target?.named) return c.json({ error: 'target_not_found' }, 404);
   if (target.owner === u.id) return c.json({ error: 'self' }, 400);
-  // One report per player per item, ever: a repeat is thanked, and counts for nothing, even after a review.
-  if (await alreadyReported(db, u.id, targetType, targetId)) return c.json({ ok: true });
+  const now = Date.now();
+  // One report per player per item: a repeat is thanked, and counts for nothing. A climb is the exception: its
+  // condition changes, so once the crew has reviewed the earlier report (or it is a day old) a new one replaces it.
+  if (await alreadyReported(db, u.id, targetType, targetId)) {
+    if (targetType !== 'climb') return c.json({ ok: true });
+    await db
+      .prepare(
+        `UPDATE reports SET reason = ?1, note = ?2, created_at = ?3
+         WHERE reporter_id = ?4 AND target_type = 'climb' AND target_id = ?5
+           AND (created_at <= ?6 OR created_at <= COALESCE((SELECT reviewed_at FROM moderation_holds WHERE target_type = 'climb' AND target_id = ?5), 0))
+           AND (SELECT count(*) FROM reports WHERE reporter_id = ?4 AND created_at > ?6) < ?7`,
+      )
+      .bind(reason, note, now, u.id, targetId, now - DAY_MS, REPORTS_PER_DAY)
+      .run();
+    return c.json({ ok: true });
+  }
 
   // The rolling-day count and the insert are one statement, so parallel reports can't slip past the limit.
-  const now = Date.now();
   const r = await db
     .prepare(
       `INSERT INTO reports (id, reporter_id, target_type, target_id, reason, note, created_at)
