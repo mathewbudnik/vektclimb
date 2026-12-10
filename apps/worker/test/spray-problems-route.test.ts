@@ -763,12 +763,24 @@ describe('edit, publish, delete, hide', () => {
     expect(row(pr)).toMatchObject({ version: 0 });
     expect(row(pr).hidden_at).not.toBeNull();
     expect(row(pr).hidden_by_staff).toBe((f.db.prepare('select id from setter_staff where email = ?').get(x.S.email.toLowerCase()) as { id: string }).id);
-    expect((await patch(x.P, pr, { baseVersion: 0, name: 'Still editable' })).status).toBe(200);
+    // While hidden the setter still sees it, but cannot edit or publish it.
+    const blocked = await patch(x.P, pr, { baseVersion: 0, name: 'Nope' });
+    expect(blocked.status).toBe(403);
+    expect((await blocked.json()).error).toBe('hidden');
+    expect(row(pr).name).toBe('Test crimp line');
+    expect(await read(x.P, pr)).toMatchObject({ hidden: true, canEdit: false, canEditHolds: false });
+    expect(await (await hide(x.S, pr, { hidden: false })).json()).toEqual({ hidden: false });
+    expect((await patch(x.P, pr, { baseVersion: 0, name: 'Editable again' })).status).toBe(200);
     expect(await (await hide(x.S, pr, { hidden: false })).json()).toEqual({ hidden: false });
     expect(row(pr).hidden_at).toBeNull();
     expect((await hide(x.O, pr)).status).toBe(200);
     expect(row(pr).hidden_by_staff).toBeNull();
     expect((await hide(x.S, pr, { hidden: 'yes' })).status).toBe(400);
+  });
+  it('lets the setter delete a problem staff hid', async () => {
+    expect((await hide(x.S, pr)).status).toBe(200);
+    expect((await del(x.P, pr)).status).toBe(204);
+    expect(row(pr).deleted_at).not.toBeNull();
   });
   it('refuses a suspended staff member’s hide before reading the body', async () => {
     f.db.prepare('update players set suspended_until = ? where id = ?').run(Date.now() + DAY, x.S.id);

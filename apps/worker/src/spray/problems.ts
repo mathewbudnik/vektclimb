@@ -172,7 +172,7 @@ async function isStaff(c: C, gymId: string, userId: string): Promise<boolean> {
 
 function toProblem(row: ProblemRow, holds: HoldRow[], viewerId: string, setter: SprayProblem['setter'], staff: boolean, now: number): SprayProblem {
   const own = row.setter_id === viewerId;
-  const canEdit = own && !((row.suspended_until ?? 0) > now);
+  const canEdit = own && !((row.suspended_until ?? 0) > now) && row.hidden_at === null;
   return SprayProblemSchema.parse({
     id: row.id,
     version: row.version,
@@ -450,6 +450,8 @@ sprayProblemRoutes.patch('/problems/:id', async (c) => {
   const before = await ownProblem(db, id, player.id);
   if (!before) return fail('not_found', 404);
   refuseSuspended(c, before.suspended_until, Date.now());
+  // Hidden by staff: the setter still sees it and can delete it, but cannot change or publish it until it is unhidden.
+  if (before.hidden_at !== null) return fail('hidden', 403);
 
   const raw = await readJson(c, SPRAY_PROBLEM_MAX_BYTES);
   if (raw instanceof Response) return raw;
