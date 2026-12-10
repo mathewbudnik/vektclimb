@@ -211,7 +211,15 @@ export type SessionPrivacyList = z.infer<typeof SessionPrivacyListSchema>;
 /** The most characters one comment on a session may hold. */
 export const COMMENT_MAX = 500;
 
-export const CommentBodySchema = z.object({ body: z.string().trim().min(1).max(COMMENT_MAX) });
+/** A comment needs a visible character and no bidi controls. Newlines and emoji joiners (U+200D, variation selectors) stay allowed. */
+export const CommentBodySchema = z.object({
+  body: z
+    .string()
+    .trim()
+    .min(1)
+    .max(COMMENT_MAX)
+    .refine((b) => !/[\u202A-\u202E\u2066-\u2069]/.test(b) && /[^\s\p{Cf}\p{Cc}]/u.test(b)),
+});
 export type CommentBody = z.infer<typeof CommentBodySchema>;
 
 export const SessionCommentSchema = z.object({

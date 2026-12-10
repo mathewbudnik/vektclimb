@@ -24,3 +24,13 @@ describe('lists schemas', () => {
     expect(out).not.toHaveProperty('future');
   });
 });
+
+describe('invisible list names', () => {
+  it.each([['zero-width only', '​'], ['padded zero-width', '  ​  '], ['bidi override', 'ab‮cd'], ['newline', 'a\nb'], ['tab', 'a\tb']])('%s is refused', (_n, name) => {
+    expect(NewListSchema.safeParse({ name }).success).toBe(false);
+    expect(ListPatchSchema.safeParse({ name }).success).toBe(false);
+  });
+  it('emoji, accents and apostrophes pass', () => {
+    for (const name of ['Café crimps 🧗', "Mat's list", 'Über']) expect(NewListSchema.safeParse({ name }).success).toBe(true);
+  });
+});

@@ -49,6 +49,10 @@ async function ownedList(db: D1Database, viewerId: string, listId: string): Prom
   return r != null;
 }
 
+/** 400 naming the first failing field (`name` or `public`). */
+const invalid = (c: C, e: { issues: { path: PropertyKey[] }[] }) =>
+  c.json({ error: 'invalid', field: e.issues[0]?.path[0] === 'public' ? 'public' : 'name', max: LIST_NAME_MAX }, 400);
+
 const countOf = async (db: D1Database, listId: string) =>
   (await db.prepare('SELECT count(*) AS n FROM list_items WHERE list_id = ?').bind(listId).first<{ n: number }>())?.n ?? 0;
 
@@ -84,7 +88,7 @@ listRoutes.post('/', async (c) => {
   c.header('Cache-Control', NO_STORE);
   await refuseIfSuspended(c, player.id);
   const parsed = NewListSchema.safeParse(await c.req.json().catch(() => null));
-  if (!parsed.success) return c.json({ error: 'invalid', field: 'name', max: LIST_NAME_MAX }, 400);
+  if (!parsed.success) return invalid(c, parsed.error);
   const refused = nameRefused(c, parsed.data.name);
   if (refused) return refused;
   const db = c.env.DB;
@@ -169,19 +173,20 @@ listRoutes.patch('/:id', async (c) => {
   const db = c.env.DB;
   const id = c.req.param('id');
   if (!(await ownedList(db, player.id, id))) return notFound();
+  await refuseIfSuspended(c, player.id);
   const parsed = ListPatchSchema.safeParse(await c.req.json().catch(() => null));
-  if (!parsed.success) return c.json({ error: 'invalid', field: 'name', max: LIST_NAME_MAX }, 400);
+  if (!parsed.success) return invalid(c, parsed.error);
   const { name, public: isPublic } = parsed.data;
   if (name !== undefined) {
-    await refuseIfSuspended(c, player.id);
     const refused = nameRefused(c, name);
     if (refused) return refused;
   }
   const now = Date.now();
-  await db
+  const upd = await db
     .prepare('UPDATE lists SET name = coalesce(?, name), is_public = coalesce(?, is_public), updated_at = ? WHERE id = ? AND owner_id = ? AND deleted_at IS NULL')
     .bind(name ?? null, isPublic === undefined ? null : isPublic ? 1 : 0, now, id, player.id)
     .run();
+  if (upd.meta.changes === 0) return notFound(); // deleted between the ownership check and the write
   const [row, count] = await Promise.all([
     db.prepare('SELECT name, is_public FROM lists WHERE id = ?').bind(id).first<{ name: string; is_public: number }>(),
     countOf(db, id),
@@ -228,16 +233,18 @@ listRoutes.put('/:id/climbs/:climbId', async (c) => {
   const r = await db
     .prepare(
       `INSERT INTO list_items (list_id, climb_id, added_at) SELECT ?1, ?2, ?3
-       WHERE (SELECT count(*) FROM list_items WHERE list_id = ?1) < ?4 ON CONFLICT DO NOTHING`,
+       WHERE (SELECT count(*) FROM list_items WHERE list_id = ?1) < ?4
+         AND EXISTS (SELECT 1 FROM lists WHERE id = ?1 AND deleted_at IS NULL) ON CONFLICT DO NOTHING`,
     )
     .bind(id, climbId, now, LIST_ITEMS_MAX)
     .run();
   if (r.meta.changes === 0) {
     // A parallel add of the same climb won, or the list is full.
     if (await has()) return c.json({ added: false, count: await countOf(db, id) });
+    if (!(await ownedList(db, player.id, id))) return notFound(); // deleted since the check
     return c.json({ error: 'list_full', max: LIST_ITEMS_MAX }, 409);
   }
-  await db.prepare('UPDATE lists SET updated_at = ? WHERE id = ?').bind(now, id).run();
+  await db.prepare('UPDATE lists SET updated_at = ? WHERE id = ? AND deleted_at IS NULL').bind(now, id).run();
   return c.json({ added: true, count: await countOf(db, id) });
 });
 
@@ -248,6 +255,6 @@ listRoutes.delete('/:id/climbs/:climbId', async (c) => {
   const id = c.req.param('id');
   if (!(await ownedList(db, player.id, id))) return notFound();
   const r = await db.prepare('DELETE FROM list_items WHERE list_id = ? AND climb_id = ?').bind(id, c.req.param('climbId')).run();
-  if (r.meta.changes > 0) await db.prepare('UPDATE lists SET updated_at = ? WHERE id = ?').bind(Date.now(), id).run();
+  if (r.meta.changes > 0) await db.prepare('UPDATE lists SET updated_at = ? WHERE id = ? AND deleted_at IS NULL').bind(Date.now(), id).run();
   return c.body(null, 204);
 });

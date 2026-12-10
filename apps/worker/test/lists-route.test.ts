@@ -363,7 +363,7 @@ describe('Review focus 5: names, suspension, game-off', () => {
     expect(listRows()).toHaveLength(1);
   });
 
-  it('a suspended climber cannot create or rename (403) but can add', async () => {
+  it('a suspended climber cannot create or patch (403) but can add', async () => {
     const me = await player('Mat');
     const L = await make(me);
     f.db.exec(`update players set suspended_until = ${NOW + DAY} where id = '${me.id}'`);
@@ -371,7 +371,7 @@ describe('Review focus 5: names, suspension, game-off', () => {
     expect(made.status).toBe(403);
     expect(await made.json()).toEqual({ error: 'suspended' });
     expect((await call('PATCH', `/api/lists/${L}`, me.cookie, { name: 'Renamed' })).status).toBe(403);
-    expect((await call('PATCH', `/api/lists/${L}`, me.cookie, { public: true })).status).toBe(200);
+    expect((await call('PATCH', `/api/lists/${L}`, me.cookie, { public: true })).status).toBe(403);
     expect((await add(L, 'c1', me.cookie)).status).toBe(200);
   });
 
@@ -401,6 +401,57 @@ describe('Review focus 5: names, suspension, game-off', () => {
 /** Measured: 10 statements for a one-gym list of 3 climbs. */
 const BUDGET = 10;
 
+describe('fix wave', () => {
+  it('invisible names are 400 invalid', async () => {
+    const me = await player('Mat');
+    for (const name of ['\u200b', 'ab\u202ecd', 'a\nb']) expect((await create(me.cookie, { name })).status).toBe(400);
+  });
+
+  it('a bad body names the failing field', async () => {
+    const me = await player('Mat');
+    const L = await make(me);
+    expect(await (await create(me.cookie, { name: 'ok', public: 'yes' })).json()).toMatchObject({ error: 'invalid', field: 'public' });
+    expect(await (await call('PATCH', `/api/lists/${L}`, me.cookie, { public: 'x' })).json()).toMatchObject({ field: 'public' });
+  });
+
+  it('a suspended owner gets 403 before a 400 on PATCH, a stranger still the 404', async () => {
+    const me = await player('Mat');
+    const other = await player('Bea');
+    const L = await make(me);
+    f.db.exec(`update players set suspended_until = ${NOW + DAY} where id = '${me.id}'`);
+    expect((await call('PATCH', `/api/lists/${L}`, me.cookie, {})).status).toBe(403);
+    expect((await call('PATCH', `/api/lists/${L}`, other.cookie, {})).status).toBe(404);
+  });
+
+  it('the write guards hold when the list is deleted after the ownership check', async () => {
+    const me = await player('Mat');
+    const L = await make(me);
+    f.db.exec(`update lists set deleted_at = ${NOW}, name = '' where id = '${L}'`);
+    // The SQL itself: an insert and an update against a deleted list change nothing.
+    const ins = f.db.prepare(`INSERT INTO list_items (list_id, climb_id, added_at) SELECT ?1, 'c1', 1 WHERE EXISTS (SELECT 1 FROM lists WHERE id = ?1 AND deleted_at IS NULL)`).run(L);
+    expect(ins.changes).toBe(0);
+    expect((await add(L, 'c1', me.cookie)).status).toBe(404);
+    expect((await call('PATCH', `/api/lists/${L}`, me.cookie, { public: true })).status).toBe(404);
+    expect(itemCount(L)).toBe(0);
+  });
+
+  it('a 200-climb list reads whole, with youSent across chunks', async () => {
+    const me = await player('Mat');
+    const L = await make(me);
+    f.db.exec('begin');
+    for (let i = 0; i < LIST_ITEMS_MAX; i++) {
+      f.db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, style_tags_json, is_feature, set_at) values ('y${i}', 's1', ${300 + i}, 0, 0, 'V1', 1, '#111111', '[]', 0, ${NOW})`);
+      f.db.exec(`insert into list_items (list_id, climb_id, added_at) values ('${L}', 'y${i}', ${i})`);
+    }
+    f.db.exec('commit');
+    send(me.id, 'y0');
+    send(me.id, 'y199');
+    const page = ListPageSchema.parse(await (await getList(L, me.cookie)).json());
+    expect(page.items).toHaveLength(200);
+    expect(page.items.filter((i) => i.youSent).map((i) => i.climbId)).toEqual(['y0', 'y199']);
+  });
+});
+
 describe('statement count', () => {
   it('a one-gym list of 3 climbs reads in a bounded number of statements', async () => {
     const me = await player('Mat');
@@ -414,7 +465,7 @@ describe('statement count', () => {
     };
     expect((await getList(L, me.cookie)).status).toBe(200);
     (f.env.DB as { prepare: unknown }).prepare = real;
-    expect(n).toBeLessThanOrEqual(BUDGET + 2);
+    expect(n).toBeLessThanOrEqual(BUDGET);
   });
 });
 

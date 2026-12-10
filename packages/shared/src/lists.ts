@@ -4,7 +4,13 @@ export const LIST_NAME_MAX = 40;
 export const LISTS_MAX = 50;
 export const LIST_ITEMS_MAX = 200;
 
-const ListName = z.string().trim().min(1).max(LIST_NAME_MAX);
+/** No format or control characters (zero-width, bidi, newline, tab), and at least one visible character. */
+const ListName = z
+  .string()
+  .trim()
+  .min(1)
+  .max(LIST_NAME_MAX)
+  .refine((n) => !/[\p{Cf}\p{Cc}]/u.test(n) && /[^\s\p{Cf}\p{Cc}]/u.test(n));
 
 /** POST /api/lists. New lists are private unless `public` is true. */
 export const NewListSchema = z.object({ name: ListName, public: z.boolean().default(false) });
