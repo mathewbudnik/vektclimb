@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { AdminWall, GymDrawing } from '@vekt/shared';
 import { KEYS } from '../api';
 import { ADMIN_KEYS } from '../apiAdmin';
-import { WallLineEditor, WallLineScreen, canSaveLine } from './WallLineScreen';
+import { GymDrawing as Floor } from './GymDrawing';
+import { REDRAW_HELP, WallLineEditor, WallLineScreen, canSaveLine } from './WallLineScreen';
 import { wallFacts } from './WallsAdminScreen';
 
 vi.mock('@tanstack/react-router', async (orig) => ({
@@ -43,6 +44,26 @@ describe('wall line editor', () => {
     expect(canSaveLine([[0, 0], [20, 0]])).toBe(true);
     expect(html([[5, 5]])).toMatch(/<button[^>]*disabled=""[^>]*>Save line<\/button>/);
     expect(html([[0, 0], [100, 0]])).not.toMatch(/<button[^>]*disabled=""[^>]*>Save line<\/button>/);
+  });
+});
+
+describe('an empty or one-point line', () => {
+  it('has no Move controls to press (Turn is disabled the same way)', () => {
+    const h = html([]);
+    for (const d of ['Up', 'Down', 'Left', 'Right']) expect(h).toMatch(new RegExp(`<button[^>]*disabled=""[^>]*>${d}</button>`));
+  });
+});
+
+describe('redrawing', () => {
+  const floor = (props: object) => renderToStaticMarkup(<Floor drawing={drawing} line={[[10, 10], [60, 10]]} onTap={noop} {...props} />);
+  it('shows the old line faintly and labels the new line’s start', () => {
+    const h = floor({ ghost: [[10, 80], [60, 80]], startLabel: true });
+    expect(h).toContain('>Start<');
+    expect(h).toContain('opacity="0.35"');
+    expect(floor({})).not.toContain('>Start<');
+  });
+  it('says where climbs start', () => {
+    expect(REDRAW_HELP).toBe('Climbs run from the first point you tap.');
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { carryPin, faceOf, midpoint, moveLine, turnLine, type LinePt } from './setterWallLine';
+import { carryPin, clampToFrame, faceOf, midpoint, moveLine, turnLine, type LinePt } from './setterWallLine';
 
 const near = (a: LinePt, b: LinePt, tol = 0.11) => {
   expect(Math.abs(a[0] - b[0])).toBeLessThanOrEqual(tol);
@@ -74,5 +74,12 @@ describe('faceOf', () => {
   });
   it('leaves an open line alone', () => {
     expect(faceOf([[0, 0], [10, 0], [20, 5]])).toEqual([[0, 0], [10, 0], [20, 5]]);
+  });
+});
+
+describe('clampToFrame', () => {
+  it('keeps a point inside the gym frame, rounded to 0.1', () => {
+    expect(clampToFrame([-5, 700.04])).toEqual([0, 600]);
+    expect(clampToFrame([12.34, 56.78])).toEqual([12.3, 56.8]);
   });
 });
