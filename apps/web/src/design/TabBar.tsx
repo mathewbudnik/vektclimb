@@ -22,7 +22,9 @@ export function isTabActive(pathname: string, to: string): boolean {
 }
 
 const TAB_CLASS =
-  'vekt-press flex h-14 w-full flex-col items-center justify-center gap-0.5 lg:h-12 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-lg lg:px-3';
+  'vekt-press flex h-16 w-full flex-col items-center justify-center gap-0.5 pt-1 lg:h-12 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-lg lg:px-3 lg:pt-0';
+/** The icon sits in a pill that fills with the accent tint on the current tab (design pass, 2026-12-09). */
+const PILL_CLASS = 'grid h-8 w-14 place-items-center rounded-full transition-colors duration-200 lg:h-auto lg:w-auto';
 
 /**
  * Strava's tab bar: icon over a small label, thin outline icons, the active tab filled in your
@@ -41,17 +43,19 @@ export function TabBar() {
         aria-label="Log a climb"
         onPointerDown={() => pressFeedback('commit')}
         onClick={startLog}
-        className={`${TAB_CLASS} text-fg font-medium`}
+        className={`${TAB_CLASS} text-fg-muted font-medium`}
       >
-        <RemixIcon name="log" className="vekt-tab-icon size-6" />
-        <span className="text-[11px] lg:text-[15px]">Log</span>
+        <span className={PILL_CLASS}>
+          <RemixIcon name="log" className="vekt-tab-icon size-6" />
+        </span>
+        <span className="text-caption lg:text-body">Log</span>
       </button>
     </li>
   );
   return (
     <nav
       aria-label="Main"
-      className="border-t border-hair bg-bg pb-[env(safe-area-inset-bottom)] lg:h-full lg:border-t-0 lg:border-r lg:pt-6 lg:pb-0"
+      className="border-t border-hair bg-tile pb-[env(safe-area-inset-bottom)] lg:h-full lg:border-t-0 lg:border-r lg:pt-6 lg:pb-0"
     >
       <ul className="grid grid-cols-5 lg:grid-cols-1 lg:gap-1 lg:px-3">
         {TABS.flatMap((tab, i) => {
@@ -66,10 +70,12 @@ export function TabBar() {
                   pressFeedback('tick');
                   if (tab.to === '/profile') preloadHelix();
                 }}
-                className={`${TAB_CLASS} ${active ? 'text-yours font-semibold' : 'text-fg font-medium'}`}
+                className={`${TAB_CLASS} ${active ? 'text-fg font-semibold' : 'text-fg-muted font-medium'}`}
               >
-                <RemixIcon name={tab.icon} filled={active} className="vekt-tab-icon size-6" />
-                <span className="text-[11px] lg:text-[15px]">{tab.label}</span>
+                <span className={`${PILL_CLASS} ${active ? 'bg-yours-tint text-yours' : ''}`}>
+                  <RemixIcon name={tab.icon} filled={active} className="vekt-tab-icon size-6" />
+                </span>
+                <span className="text-caption lg:text-body">{tab.label}</span>
               </Link>
             </li>
           );

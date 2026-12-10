@@ -4,7 +4,7 @@
 import { Link, Navigate, useNavigate, useRouterState, useSearch } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
-import { RemixIcon } from '../design/remixIcons';
+import { RemixIcon, type RemixName } from '../design/remixIcons';
 import { signOut } from '../session';
 import { useSetterGym, useSetterMe, wallLabel } from './api';
 import { kindOf, useSetterRopes } from './apiRopes';
@@ -93,6 +93,7 @@ function Sidebar({ gym, onPick }: { gym: Props['gym']; onPick?: () => void }) {
     <>
       <p className="truncate px-3 text-[13px] text-fg-muted">{me.data.email}</p>
       {(me.data.gyms.length ?? 0) > 1 && <NavLink to="/setter" onClick={onPick}>Switch gym</NavLink>}
+      <NavLink to="/" onClick={onPick}>Climber app</NavLink>
       <button type="button" onClick={out} className={`${navItem} text-fg-muted`}>
         Sign out
       </button>
@@ -128,6 +129,46 @@ function Sidebar({ gym, onPick }: { gym: Props['gym']; onPick?: () => void }) {
   );
 }
 
+const TAB = 'vekt-press flex h-16 w-full flex-col items-center justify-center gap-0.5 pt-1';
+const PILL = 'grid h-8 w-14 place-items-center rounded-full transition-colors duration-200';
+
+/** The phone's bottom bar: the same five slots on every setter screen. More opens the full menu with the walls and the account. */
+function BottomNav({ gym, onMore }: { gym: NonNullable<Props['gym']>; onMore: () => void }) {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const { view } = useSearch({ strict: false }) as { view?: string };
+  const base = `/setter/${gym.slug}`;
+  const items: { key: string; label: string; icon: RemixName; to: string; search?: Record<string, string>; active: boolean }[] = [
+    { key: 'map', label: 'Map', icon: 'map', to: base, active: (pathname === base && view !== 'list') || pathname.startsWith(`${base}/wall/`) || pathname.startsWith(`${base}/climb/`) },
+    { key: 'assignment', label: 'Assignment', icon: 'calendarPlus', to: `${base}/assignment`, active: [`${base}/assignment`, `${base}/plan`].includes(pathname) || pathname.startsWith(`${base}/day/`) },
+    { key: 'gym', label: 'Gym', icon: 'sections', to: base, search: { view: 'list' }, active: pathname === base && view === 'list' },
+    { key: 'setters', label: 'Setters', icon: 'crew', to: `${base}/setters`, active: [`${base}/setters`, `${base}/users`].includes(pathname) },
+  ];
+  return (
+    <nav aria-label="Setter" className="border-t border-hair bg-tile pb-[env(safe-area-inset-bottom)] lg:hidden">
+      <ul className="grid grid-cols-5">
+        {items.map((it) => (
+          <li key={it.key}>
+            <Link to={it.to} search={it.search ?? {}} aria-current={it.active ? 'page' : undefined} className={`${TAB} ${it.active ? 'text-fg font-semibold' : 'text-fg-muted font-medium'}`}>
+              <span className={`${PILL} ${it.active ? 'bg-yours-tint text-yours' : ''}`}>
+                <RemixIcon name={it.icon} className="size-6" />
+              </span>
+              <span className="text-caption">{it.label}</span>
+            </Link>
+          </li>
+        ))}
+        <li>
+          <button type="button" onClick={onMore} className={`${TAB} text-fg-muted font-medium`}>
+            <span className={PILL}>
+              <RemixIcon name="dotsThree" className="size-6" />
+            </span>
+            <span className="text-caption">More</span>
+          </button>
+        </li>
+      </ul>
+    </nav>
+  );
+}
+
 export function SetterShell({ gym, title, back, action, children }: Props) {
   const [open, setOpen] = useState(false);
   const me = useSetterMe();
@@ -135,24 +176,24 @@ export function SetterShell({ gym, title, back, action, children }: Props) {
   // Signed out (or the session ran out) anywhere past the sign-in screen: back to sign-in.
   if (me.data === null && pathname !== '/setter') return <Navigate to="/setter" replace />;
   return (
-    <div className="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] bg-bg text-fg lg:grid-cols-[240px_minmax(0,1fr)]">
-      <aside className="hidden min-h-0 border-r border-hair lg:block">
+    <div className="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto] bg-bg text-fg lg:grid-cols-[240px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
+      <aside className="hidden min-h-0 border-r border-hair bg-tile lg:block lg:row-span-1 lg:col-start-1 lg:row-start-1">
         <Sidebar gym={gym} />
       </aside>
-      <div className="flex min-h-0 flex-col">
+      <div className="flex min-h-0 flex-col lg:col-start-2 lg:row-start-1">
         <header className="box-content grid h-14 shrink-0 grid-cols-[3rem_1fr_auto] items-center border-b border-hair px-2 pt-[env(safe-area-inset-top)] lg:grid-cols-[auto_1fr_auto] lg:px-6">
           {back ? (
             <Link to={back.to} aria-label={back.label} className="grid size-11 place-items-center">
               <RemixIcon name="arrowLeft" />
             </Link>
           ) : (
-            <button type="button" aria-label="Menu" onClick={() => setOpen(true)} className="grid size-11 place-items-center lg:invisible lg:w-0">
+            <button type="button" aria-label="Menu" onClick={() => setOpen(true)} className={`grid size-11 place-items-center lg:invisible lg:w-0 ${gym ? 'invisible' : ''}`}>
               <svg viewBox="0 0 24 24" className="size-6" fill="currentColor" aria-hidden="true">
                 <path d={MENU} />
               </svg>
             </button>
           )}
-          <h1 className="truncate text-center text-[17px] font-semibold lg:text-left">{title}</h1>
+          <h1 className="truncate text-center text-heading font-semibold lg:text-left">{title}</h1>
           <div className="flex min-w-11 items-center justify-end gap-1">
             {gym && <Bell slug={gym.slug} />}
             {action}
@@ -161,10 +202,11 @@ export function SetterShell({ gym, title, back, action, children }: Props) {
         <OfflineBar />
         <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
       </div>
+      {gym && <BottomNav gym={gym} onMore={() => setOpen(true)} />}
       {open && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Setter sections">
-          <button type="button" aria-label="Close menu" className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
-          <div className="absolute inset-y-0 left-0 w-[280px] bg-bg pt-[env(safe-area-inset-top)] shadow-xl">
+          <button type="button" aria-label="Close menu" className="vekt-scrim absolute inset-0 bg-black/50" onClick={() => setOpen(false)} />
+          <div className="vekt-drawer absolute inset-y-0 left-0 w-[280px] bg-overlay pt-[env(safe-area-inset-top)] shadow-xl">
             <Sidebar gym={gym} onPick={() => setOpen(false)} />
           </div>
         </div>

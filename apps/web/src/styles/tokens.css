@@ -18,14 +18,25 @@
   --spring-ms: 290ms;
   --press-ms: 60ms;
   --fade-ms: 200ms;
+  --release-ms: 240ms;
+  --sheet-ms: 320ms;
+  --sheet-out-ms: 200ms;
+  --page-ms: 220ms;
+  --confirm-ms: 240ms;
 }
 
 /* Strava pass (2026-12-06): plain white / near-black pages, one rationed indigo accent. */
 :root,
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #FFFFFF;
-  --tile: #F2F2F4;
+  --bg: #F3F3F6;
+  --tile: #FFFFFF; /* raised: cards, grouped rows, nav */
+  --overlay: #FFFFFF; /* over the raised level: sheets, menus, chips, pressed rows */
+  --overlay-shadow: 0 -8px 32px rgb(22 20 28 / 0.16);
+  --done: #12805A;
+  --done-tint: rgb(18 128 90 / 0.11);
+  --warn: #A35F00;
+  --warn-tint: rgb(242 161 58 / 0.2);
   --fg: #16141C;
   --fg-muted: #6B6875;
   --hair: #E4E3E8;
@@ -56,8 +67,14 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #121214;
-  --tile: #1C1C1F;
+  --bg: #0F0F11;
+  --tile: #18181B;
+  --overlay: #222227;
+  --overlay-shadow: 0 -8px 32px rgb(0 0 0 / 0.45);
+  --done: #3FBF82;
+  --done-tint: rgb(63 191 130 / 0.16);
+  --warn: #F2A13A;
+  --warn-tint: rgb(242 161 58 / 0.16);
   --fg: #F2F2F3;
   --fg-muted: #9A99A1;
   --hair: #2A2A2E;
@@ -182,6 +199,12 @@
   --color-red: var(--red);
   --color-bg: var(--bg);
   --color-tile: var(--tile);
+  --color-raise: var(--tile);
+  --color-overlay: var(--overlay);
+  --color-done: var(--done);
+  --color-done-tint: var(--done-tint);
+  --color-warn: var(--warn);
+  --color-warn-tint: var(--warn-tint);
   --color-yours: var(--ink-yours-text);
   --color-yours-tint: var(--yours-tint);
   --color-bar: var(--bar);
@@ -206,6 +229,24 @@
 }
 
 @theme {
+  /* The one type scale (design pass, 2026-12-09). Chivo 400/500/600 only: headings and numbers are 600. */
+  --text-display: 28px;
+  --text-display--line-height: 32px;
+  --text-title: 20px;
+  --text-title--line-height: 26px;
+  --text-heading: 17px;
+  --text-heading--line-height: 24px;
+  --text-body: 15px;
+  --text-body--line-height: 22px;
+  --text-meta: 13px;
+  --text-meta--line-height: 18px;
+  --text-caption: 12px;
+  --text-caption--line-height: 16px;
+
+  /* Motion set: sheet, page, confirm, save (see tokens below). */
+  --ease-out-soft: cubic-bezier(0.2, 0.9, 0.25, 1);
+  --ease-in-quick: cubic-bezier(0.4, 0, 1, 1);
+
   /* 4 px base (Tailwind's own --spacing is 0.25rem = 4 px; restated so it can't drift). */
   --spacing: 4px;
 
@@ -655,4 +696,71 @@ svg[data-crest] {
     animation-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/*
+ * Design pass (2026-12-09): press feedback on every tappable thing, and the four motion moves.
+ * `:where` keeps specificity at zero, so a component's own transition or press class always wins.
+ * Anything with `.vekt-press`, `.vekt-cta` or `.vekt-chip` already squeezes; everything else dims a step.
+ */
+@layer base {
+  :where(button, a[href], [role='button'], summary, [role='tab'], [role='menuitem']) {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    transition: opacity var(--release-ms) var(--ease-out-soft);
+  }
+  :where(button, a[href], [role='button'], summary, [role='tab'], [role='menuitem']):active:not(:disabled):not(.vekt-press):not(.vekt-cta):not(.vekt-chip):not([data-no-press]) {
+    opacity: 0.6;
+    transition-duration: 60ms;
+  }
+}
+
+@keyframes vekt-sheet-in {
+  from { transform: translateY(100%); }
+}
+@keyframes vekt-sheet-out {
+  to { transform: translateY(100%); }
+}
+@keyframes vekt-drawer-in {
+  from { transform: translateX(-100%); }
+}
+@keyframes vekt-scrim-in {
+  from { opacity: 0; }
+}
+@keyframes vekt-scrim-out {
+  to { opacity: 0; }
+}
+@keyframes vekt-page-in {
+  from { opacity: 0; transform: translateX(16px); }
+}
+@keyframes vekt-pop-in {
+  from { opacity: 0; transform: scale(0.96); }
+}
+@keyframes vekt-confirm-flash {
+  from { background-color: var(--done-tint); }
+}
+@keyframes vekt-draw {
+  from { stroke-dashoffset: 30; }
+  to { stroke-dashoffset: 0; }
+}
+@layer components {
+  /* Sheet: slides up with a soft settle, backdrop fades; both go faster on the way out. */
+  .vekt-sheet { animation: vekt-sheet-in var(--sheet-ms) var(--ease-out-soft) backwards; }
+  .vekt-sheet[data-leaving] { animation: vekt-sheet-out var(--sheet-out-ms) var(--ease-in-quick) forwards; }
+  .vekt-scrim { animation: vekt-scrim-in var(--sheet-ms) linear backwards; }
+  .vekt-scrim[data-leaving] { animation: vekt-scrim-out var(--sheet-out-ms) linear forwards; }
+  .vekt-drawer { animation: vekt-drawer-in var(--sheet-ms) var(--ease-out-soft) backwards; }
+  /* Page: the new screen slides in 16 px and fades. */
+  .vekt-page-in { animation: vekt-page-in var(--page-ms) var(--ease-out-soft) backwards; }
+  /* Menu or popover. */
+  .vekt-pop-in { animation: vekt-pop-in 160ms var(--ease-out-soft) backwards; transform-origin: top right; }
+  /* Confirm: a row flashes green once; the tick draws itself. */
+  .vekt-confirm-flash { animation: vekt-confirm-flash 700ms var(--ease-out-soft); }
+  .vekt-tick path { stroke-dasharray: 30; animation: vekt-draw var(--confirm-ms) var(--ease-out-soft) backwards; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(button, a[href], [role='button'], summary):active:not(:disabled) { opacity: 1; }
+  .vekt-sheet, .vekt-drawer, .vekt-page-in, .vekt-pop-in { animation: vekt-scrim-in 90ms linear backwards; }
+  .vekt-sheet[data-leaving] { animation: vekt-scrim-out 90ms linear forwards; }
+  .vekt-tick path { animation: none; }
 }

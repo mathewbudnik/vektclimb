@@ -115,7 +115,11 @@ Both apps use a left rail. The climber rail is 4 icons with labels; the setter r
 
 ## Where the "geo with routes" at Silver Street comes from
 
-The map's wall list on staging shows "Geo 19", "Geo 20", "Geo 21" and "Geo 22" ("Geo 19, 12 climbs"). They are Plastic's zones 19 to 22, renamed by `packages/shared/src/wallNames.ts` (`NAMED_WALLS.sst`: `{ name: 'Geo', pieces: zones('Geo', 19, 22) }`). The owner's own naming from 2026-12-02 ("Geo" is one of the six structures at Silver Street; Plastic's `Zone 19`…`Zone 22`). The setter map, Plan a day and the climber walls list all print them. They are real Plastic walls with climbs, not a bug in the data. If "geo with routes" meant a wall of routes (rope climbs, 5.x grades), none exist at Silver Street; ropes are Katy only. The words on screen are "Geo N", and each opens as a normal boulder wall. This is a naming question for the owner (call them Zone 19–22, or keep VEKT floor names). Fix would be in `wallNames.ts`, a shared data file that both build sessions read, so I have not touched it.
+Most likely test data, not code. In the local D1 copy that staging was seeded from, `setter_walls` has one row with `kind = 'rope'` for **Zone 20, which VEKT names Geo 20** (the other 24 Silver Street walls have no kind). The setter menu then lists Geo 20 under a second heading, **Walls (Routes)**, apart from the other Geo walls under **Walls (Bouldering)** (seen at 390 px on a local run of the same data). That reads as "a geo with routes". It is a leftover from rope testing (setter round 3) that rode into the staging seed, and Silver Street has no rope walls (ropes are Katy only).
+
+The "Geo 19 … Geo 22" names themselves come from `packages/shared/src/wallNames.ts` (`NAMED_WALLS.sst`, owner's naming of 2026-12-02) and are intended.
+
+Fix is a data change (set Zone 20's `kind` back to null in staging, or re-seed without it), or the setter UI could refuse to show a rope heading for a gym with no rope anchors. Neither is a design-pass file, so I have not touched it.
 
 ## Biggest wins, in order
 

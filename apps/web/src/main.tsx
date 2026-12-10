@@ -1,3 +1,6 @@
+import '@fontsource/chivo/latin-400.css';
+import '@fontsource/chivo/latin-500.css';
+import '@fontsource/chivo/latin-600.css';
 import './styles/tokens.css';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';

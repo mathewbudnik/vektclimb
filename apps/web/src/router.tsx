@@ -129,7 +129,9 @@ function Shell() {
     return (
       <MotionConfig reducedMotion="user">
         <DitherDefs />
-        <Outlet />
+        <div key={pathname} className="vekt-page-in">
+          <Outlet />
+        </div>
       </MotionConfig>
     );
   }
@@ -146,7 +148,10 @@ function Shell() {
         <ProfilePrefetch />
         <div className="grid h-dvh grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-[240px_minmax(0,1fr)] lg:grid-rows-1">
           <main className="flex min-h-0 flex-col lg:order-2">
-            <Outlet />
+            {/* Keyed by path: each new screen slides in once (design pass, 2026-12-09). */}
+            <div key={pathname} className="vekt-page-in flex min-h-0 flex-1 flex-col">
+              <Outlet />
+            </div>
           </main>
           <div className="relative lg:order-1">
             <QueueBanner />
