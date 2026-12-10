@@ -38,7 +38,7 @@ export function saveError(e: unknown): string {
 }
 
 export const restorePrompt = 'You have unsaved holds on this phone from earlier. Restore them?';
-export const leavePrompt = 'Leave without saving? Your changes on this photo will be lost.';
+export const leavePrompt = "You have changes that aren't saved yet. They stay on this phone, and you can restore them next time.";
 export const loadTheirsConfirm = 'Load their holds? Your unsaved changes on this phone will be lost.';
 
 export const viewerHelp = (mode: Mode): string =>

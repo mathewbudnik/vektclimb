@@ -10,6 +10,7 @@ import {
   fromPx,
   holdAt,
   moveBy,
+  pointInPolygon,
   ringAt,
   roundCoord,
   scaleAbout,
@@ -22,6 +23,7 @@ import {
 import type { Target } from './gesture';
 
 export const UNDO_DEPTH = 100;
+export const COALESCE_MS = 400;
 /** Handles and taps reach this far on screen: the radius of a 44 px target. */
 export const HANDLE_RADIUS_PX = 22;
 
@@ -37,13 +39,15 @@ export type EditState = {
   savedHolds: SprayHold[];
   version: number;
   lastRadiusPx: number;
+  /** The last hold move and when (ms), so a held arrow key or a run of nudges is one undo step. */
+  lastMove: { id: string; at: number } | null;
 };
 
 export type EditAction =
   | { type: 'place'; at: Pt; id: string }
   | { type: 'select'; id: string | null }
   | { type: 'selectPoint'; index: number | null }
-  | { type: 'moveHold'; id: string; dx: number; dy: number }
+  | { type: 'moveHold'; id: string; dx: number; dy: number; /** ms; moves of one hold within COALESCE_MS of each other share an undo step */ at?: number }
   | { type: 'movePoint'; id: string; index: number; to: Pt }
   | { type: 'addPoint'; id: string; afterIndex: number }
   | { type: 'removePoint' }
@@ -59,7 +63,7 @@ const defaultRadius = (photo: PhotoSize) => SPRAY_HOLD_DEFAULT_RADIUS * Math.min
 
 export function initEdit(set: HoldSetLike): EditState {
   const photo = { width: set.width, height: set.height };
-  return { holds: set.holds, selected: null, point: null, past: [], future: [], savedHolds: set.holds, version: set.version, lastRadiusPx: defaultRadius(photo) };
+  return { holds: set.holds, selected: null, point: null, past: [], future: [], savedHolds: set.holds, version: set.version, lastRadiusPx: defaultRadius(photo), lastMove: null };
 }
 
 export const isDirty = (s: EditState): boolean => s.holds !== s.savedHolds && JSON.stringify(s.holds) !== JSON.stringify(s.savedHolds);
@@ -87,7 +91,7 @@ const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 
 /** `next` becomes the working set as one undo step. */
 function commit(s: EditState, holds: SprayHold[], extra: Partial<EditState> = {}): EditState {
-  return { ...s, ...extra, holds, past: [...s.past, s.holds].slice(-UNDO_DEPTH), future: [] };
+  return { ...s, lastMove: null, ...extra, holds, past: [...s.past, s.holds].slice(-UNDO_DEPTH), future: [] };
 }
 
 const replace = (s: EditState, id: string, points: Pt[]): SprayHold[] => s.holds.map((h) => (h.id === id ? { id, points } : h));
@@ -121,7 +125,10 @@ export function edit(s: EditState, a: EditAction, photo: PhotoSize): EditState {
       if (!h) return s;
       const points = moveBy(h.points, a.dx, a.dy);
       if (points.every((p, i) => p[0] === h.points[i]![0] && p[1] === h.points[i]![1]) || checkHold(points, photo)) return s;
-      return commit(s, replace(s, a.id, points), { selected: a.id });
+      const moved = a.at === undefined ? null : { id: a.id, at: a.at };
+      if (moved && s.lastMove && s.lastMove.id === a.id && moved.at - s.lastMove.at <= COALESCE_MS && s.past.length > 0)
+        return { ...s, holds: replace(s, a.id, points), selected: a.id, lastMove: moved };
+      return commit(s, replace(s, a.id, points), { selected: a.id, lastMove: moved });
     }
     case 'movePoint': {
       const h = hold(a.id);
@@ -163,12 +170,12 @@ export function edit(s: EditState, a: EditAction, photo: PhotoSize): EditState {
     case 'undo': {
       const holds = s.past.at(-1);
       if (!holds) return s;
-      return { ...s, holds, past: s.past.slice(0, -1), future: [s.holds, ...s.future], selected: holds.some((h) => h.id === s.selected) ? s.selected : null, point: null };
+      return { ...s, holds, past: s.past.slice(0, -1), future: [s.holds, ...s.future], lastMove: null, selected: holds.some((h) => h.id === s.selected) ? s.selected : null, point: null };
     }
     case 'redo': {
       const holds = s.future[0];
       if (!holds) return s;
-      return { ...s, holds, past: [...s.past, s.holds].slice(-UNDO_DEPTH), future: s.future.slice(1), selected: holds.some((h) => h.id === s.selected) ? s.selected : null, point: null };
+      return { ...s, holds, past: [...s.past, s.holds].slice(-UNDO_DEPTH), future: s.future.slice(1), lastMove: null, selected: holds.some((h) => h.id === s.selected) ? s.selected : null, point: null };
     }
     case 'load':
       return initEdit(a.set);
@@ -180,34 +187,52 @@ export function edit(s: EditState, a: EditAction, photo: PhotoSize): EditState {
   }
 }
 
-/** What a finger landing at `p` (a fraction of the photo) is on. The selected hold's handles come first, then hold bodies. */
+/** Holds in the order a keyboard walks them: top to bottom, then left to right, by centre. */
+export function selectionOrder(holds: SprayHold[], photo: PhotoSize): string[] {
+  return holds
+    .map((h) => ({ id: h.id, c: centroid(h.points as Pt[], photo) }))
+    .sort((a, b) => a.c[1] - b.c[1] || a.c[0] - b.c[0])
+    .map((h) => h.id);
+}
+
+/** A hold this small on screen (longest side, px) is moved by its body: its handles would cover it. */
+const SMALL_ON_SCREEN_PX = 60;
+const HANDLE_EDGE_SHARE = 0.35;
+
+/**
+ * What a finger landing at `p` (a fraction of the photo) is on. The selected hold's handles come first (the nearest of its points
+ * and edge middles, each reaching min(22 screen px, 35% of the edge it sits on)), then hold bodies. A small selected hold gives
+ * its body to a finger inside it.
+ */
 export function targetAt(holds: SprayHold[], selected: string | null, p: Pt, k: number, photo: PhotoSize): Target {
   const tol = HANDLE_RADIUS_PX / k;
   const sel = selected === null ? undefined : holds.find((h) => h.id === selected);
   if (sel) {
     const [x, y] = toPx(p, photo);
+    const px = sel.points.map((q) => toPx(q, photo));
+    const n = px.length;
+    const edge = (i: number) => Math.hypot(px[(i + 1) % n]![0] - px[i]![0], px[(i + 1) % n]![1] - px[i]![1]);
+    const xs = px.map((q) => q[0]);
+    const ys = px.map((q) => q[1]);
+    const small = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) * k < SMALL_ON_SCREEN_PX;
+    if (small && pointInPolygon(p, sel.points as Pt[], photo)) return { kind: 'hold', id: sel.id, selected: true };
     let best: Target = { kind: 'empty' };
-    let bestD = tol;
-    const n = sel.points.length;
+    let bestD = Infinity;
     for (let i = 0; i < n; i++) {
-      const a = toPx(sel.points[i]!, photo);
-      const d = Math.hypot(a[0] - x, a[1] - y);
-      if (d <= bestD) {
+      const vertexTol = Math.min(tol, HANDLE_EDGE_SHARE * Math.min(edge(i), edge((i + n - 1) % n)));
+      const d = Math.hypot(px[i]![0] - x, px[i]![1] - y);
+      if (d <= vertexTol && d < bestD) {
         bestD = d;
         best = { kind: 'point', id: sel.id, index: i };
       }
-    }
-    if (best.kind === 'point') return best;
-    for (let i = 0; i < n; i++) {
-      const a = toPx(sel.points[i]!, photo);
-      const b = toPx(sel.points[(i + 1) % n]!, photo);
-      const d = Math.hypot((a[0] + b[0]) / 2 - x, (a[1] + b[1]) / 2 - y);
-      if (d <= bestD) {
-        bestD = d;
+      const midTol = Math.min(tol, HANDLE_EDGE_SHARE * edge(i));
+      const dm = Math.hypot((px[i]![0] + px[(i + 1) % n]![0]) / 2 - x, (px[i]![1] + px[(i + 1) % n]![1]) / 2 - y);
+      if (dm <= midTol && dm < bestD) {
+        bestD = dm;
         best = { kind: 'mid', id: sel.id, index: i };
       }
     }
-    if (best.kind === 'mid') return best;
+    if (best.kind !== 'empty') return best;
   }
   const hit = holdAt(holds, p, photo, tol);
   return hit ? { kind: 'hold', id: hit.id, selected: hit.id === selected } : { kind: 'empty' };

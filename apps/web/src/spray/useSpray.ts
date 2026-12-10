@@ -4,8 +4,9 @@ import { prepareSprayPhoto } from './photo';
 
 export const useSprayList = (slug: string) => useQuery({ queryKey: sprayListKey(slug), queryFn: () => fetchSprayWalls(slug), retry: false, staleTime: 30_000 });
 
-/** `enabled` is false while signed out. The wall is refetched on mount so a published photo shows. */
-export const useSprayWall = (id: string, enabled = true) => useQuery({ queryKey: sprayWallKey(id), queryFn: () => fetchSprayWall(id), enabled, retry: false, staleTime: 0 });
+/** `enabled` is false while signed out. The wall is refetched on mount so a published photo shows; `live` false stops refetching on focus and reconnect (the hold editor). */
+export const useSprayWall = (id: string, enabled = true, live = true) =>
+  useQuery({ queryKey: sprayWallKey(id), queryFn: () => fetchSprayWall(id), enabled, retry: false, staleTime: 0, refetchOnWindowFocus: live, refetchOnReconnect: live });
 
 /** Every write refreshes the spray lists and walls it touched. Each throws the ApiError (or PhotoError) for copy.ts to word. */
 export function useSprayActions() {

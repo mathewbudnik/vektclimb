@@ -1,6 +1,6 @@
 import { SPRAY_HOLD_MIN_AREA_PX, polygonAreaPx, toPx, type PhotoSize, type Pt, type SprayHold } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
-import { UNDO_DEPTH, changeCount, edit, initEdit, isDirty, targetAt, type EditAction, type EditState } from './holdEdits';
+import { UNDO_DEPTH, changeCount, edit, initEdit, isDirty, selectionOrder, targetAt, type EditAction, type EditState } from './holdEdits';
 
 const photo: PhotoSize = { width: 2048, height: 1536 };
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -254,5 +254,63 @@ describe('targetAt', () => {
     const p = px([corner[0] + 30, corner[1]]);
     expect(targetAt(holds, id(1), p, 0.5, photo).kind).toBe('point');
     expect(targetAt(holds, id(1), p, 3, photo).kind).not.toBe('point');
+  });
+});
+
+describe('targetAt on small holds and between handles', () => {
+  const px = (p: Pt): Pt => [p[0] / photo.width, p[1] / photo.height];
+  it('inside a small selected hold the body wins over its vertices', () => {
+    const small = [square(1, 0.5, 0.5, 0.004)]; // about 16 px wide on the photo, 3 px at k = 0.19
+    const k = 0.19;
+    expect(targetAt(small, id(1), [0.5, 0.5], k, photo)).toEqual({ kind: 'hold', id: id(1), selected: true });
+    const corner = small[0]!.points[1]!;
+    // just inside the corner: still the body
+    expect(targetAt(small, id(1), [corner[0] - 0.0005, corner[1] + 0.0005], k, photo)).toMatchObject({ kind: 'hold' });
+  });
+  it('a vertex pick never reaches past 35% of its shortest adjacent edge', () => {
+    const mid = [square(1, 0.5, 0.5, 0.02)]; // 82 x 61 px: shortest edge 61, tolerance min(44, 21.5)
+    const c = toPx(mid[0]!.points[1]!, photo);
+    expect(targetAt(mid, id(1), px([c[0] + 15, c[1]]), 0.5, photo).kind).toBe('point');
+    expect(targetAt(mid, id(1), px([c[0] + 30, c[1]]), 0.5, photo).kind).not.toBe('point');
+  });
+  it('a middle handle wins over a vertex when it is nearer', () => {
+    const big = [square(1, 0.5, 0.5, 0.05)];
+    const a = toPx(big[0]!.points[0]!, photo);
+    const b = toPx(big[0]!.points[1]!, photo);
+    const nearMid = px([(a[0] + b[0]) / 2 - 20, (a[1] + b[1]) / 2]);
+    expect(targetAt(big, id(1), nearMid, 0.5, photo)).toEqual({ kind: 'mid', id: id(1), index: 0 });
+  });
+});
+
+describe('coalescing and order', () => {
+  const start = () => run(initEdit(set([square(1, 0.5, 0.5)])), { type: 'select', id: id(1) });
+  it('moves of the same hold within 400 ms are one undo step', () => {
+    let s = start();
+    for (let i = 0; i < 20; i++) s = edit(s, { type: 'moveHold', id: id(1), dx: 0.001, dy: 0, at: 1000 + i * 30 }, photo);
+    expect(s.past).toHaveLength(1);
+    expect(s.holds[0]!.points[0]![0]).toBeCloseTo(0.48 + 0.02, 4);
+    expect(run(s, { type: 'undo' }).holds[0]!.points[0]).toEqual([0.48, 0.48]);
+  });
+  it('a pause, another hold or another edit starts a new step', () => {
+    let s = edit(start(), { type: 'moveHold', id: id(1), dx: 0.001, dy: 0, at: 1000 }, photo);
+    s = edit(s, { type: 'moveHold', id: id(1), dx: 0.001, dy: 0, at: 1600 }, photo);
+    expect(s.past).toHaveLength(2);
+    s = edit(s, { type: 'scale', factor: 1.2 }, photo);
+    s = edit(s, { type: 'moveHold', id: id(1), dx: 0.001, dy: 0, at: 1650 }, photo);
+    expect(s.past).toHaveLength(4);
+  });
+  it('moves without a time are never coalesced', () => {
+    const s = run(start(), { type: 'moveHold', id: id(1), dx: 0.001, dy: 0 }, { type: 'moveHold', id: id(1), dx: 0.001, dy: 0 });
+    expect(s.past).toHaveLength(2);
+  });
+  it('markSaved after a refused edit still marks what is on screen', () => {
+    const s = run(start(), place(2, [0.2, 0.2]));
+    const refused = edit(s, { type: 'movePoint', id: id(2), index: 0, to: [5, 5] }, photo);
+    expect(run(refused, { type: 'markSaved', version: 9 })).toMatchObject({ version: 9 });
+    expect(isDirty(run(refused, { type: 'markSaved', version: 9 }))).toBe(false);
+  });
+  it('selectionOrder reads top to bottom, then left to right', () => {
+    const hs = [square(1, 0.8, 0.5), square(2, 0.2, 0.5), square(3, 0.5, 0.2), square(4, 0.5, 0.8)];
+    expect(selectionOrder(hs, photo)).toEqual([id(3), id(2), id(1), id(4)]);
   });
 });

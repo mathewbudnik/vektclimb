@@ -14,7 +14,7 @@ import { angleLine } from './copy';
 import type { Intent, Mode } from './gesture';
 import { clearBackup, readBackup, writeBackup, type Backup } from './holdsBackup';
 import { HoldLayer, type HoldPreview } from './HoldLayer';
-import { changeCount, edit, initEdit, isDirty, targetAt, type EditAction, type EditState } from './holdEdits';
+import { changeCount, edit, initEdit, isDirty, selectionOrder, targetAt, type EditAction, type EditState } from './holdEdits';
 import { holdCount, leavePrompt, loadTheirsConfirm, restorePrompt, saveError, unsaved } from './holdsCopy';
 import { PhotoViewer, type KeyContext } from './PhotoViewer';
 import { toNorm, toPhotoPx, type View } from './viewer';
@@ -121,9 +121,10 @@ type BodyProps = {
   retryPhoto: () => void;
   reload: () => Promise<SprayHoldSet | null | undefined>;
   useGuard: UseGuard;
+  offline: boolean;
 };
 
-function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard }: BodyProps) {
+function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard, offline }: BodyProps) {
   const photoMeta = page.wall.photo!;
   const photoId = photoMeta.id;
   const photo = useMemo<PhotoSize>(() => ({ width: set.width, height: set.height }), [set.width, set.height]);
@@ -183,6 +184,7 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard }: Bo
     try {
       const out = await saver.save({ baseVersion: baseVersion ?? sRef.current.version, holds: sent });
       apply({ type: 'markSaved', version: out.version });
+      setProblem(null);
       setSay(`Saved. ${holdCount(sent.length)}.`);
     } catch (e) {
       setProblem(e);
@@ -248,7 +250,7 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard }: Bo
     const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (dir && selected && sRef.current.selected) {
       const px = e.shiftKey ? KEY_MOVE_SHIFT_PX : KEY_MOVE_PX;
-      act({ type: 'moveHold', id: sRef.current.selected, dx: (dir[0]! * px) / ctx.k / photo.width, dy: (dir[1]! * px) / ctx.k / photo.height });
+      act({ type: 'moveHold', id: sRef.current.selected, dx: (dir[0]! * px) / ctx.k / photo.width, dy: (dir[1]! * px) / ctx.k / photo.height, at: Date.now() });
       return true;
     }
     return false;
@@ -260,6 +262,7 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard }: Bo
     act({ type: e.shiftKey ? 'redo' : 'undo' });
   };
 
+  const order = useMemo(() => selectionOrder(s.holds, photo), [s.holds, photo]);
   const saveLabel = saving ? 'Saving' : dirty ? 'Save' : 'Saved';
   return (
     <div className="absolute inset-0 flex flex-col" onKeyDown={rootKey}>
@@ -278,6 +281,7 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard }: Bo
           }}
         />
       </div>
+      {offline && <p role="status" data-offline-banner className="shrink-0 border-b border-hair px-4 py-2 text-[15px]">You're offline. Your changes are kept on this phone.</p>}
       {ask === 'restore' && pending && (
         <Ask
           name="restore"
@@ -320,6 +324,22 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard }: Bo
       ) : (
         <div className="grid min-h-0 flex-1 place-items-center bg-tile text-[15px] text-fg-muted" aria-busy="true">Loading the photo</div>
       )}
+      {mode === 'edit' && s.holds.length > 0 && (
+        <label className="sr-only focus-within:not-sr-only flex shrink-0 items-center gap-2 border-t border-hair px-4 py-1 text-[15px]">
+          Select a hold
+          <select
+            data-hold-picker
+            value={s.selected ?? ''}
+            onChange={(e) => void act({ type: 'select', id: e.target.value || null })}
+            className="min-h-11 min-w-11 rounded-full border border-hair bg-bg px-3 outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-fg"
+          >
+            <option value="">None</option>
+            {order.map((hid, i) => (
+              <option key={hid} value={hid}>{`Hold ${i + 1}`}</option>
+            ))}
+          </select>
+        </label>
+      )}
       <EditBar
         count={s.holds.length}
         unsavedCount={changes}
@@ -342,40 +362,44 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard }: Bo
   );
 }
 
-function Editor({ page, go, useGuard }: { page: SprayWallPage; go: (href: string) => void; useGuard: UseGuard }) {
+function Editor({ page, go, useGuard, offline: wallOffline }: { page: SprayWallPage; go: (href: string) => void; useGuard: UseGuard; offline: boolean }) {
   const photoId = page.wall.photo!.id;
   const q = useHolds(photoId);
+  // Once the holds have loaded the editor stays up whatever a later refetch does: its own copy is the truth.
+  const first = useRef<SprayHoldSet | null>(null);
+  if (q.data && !first.current) first.current = q.data;
+  const data = first.current;
   const { url, failed, retry } = usePhotoUrl(photoId);
   const offline = (typeof navigator !== 'undefined' && navigator.onLine === false) || q.error instanceof TypeError;
-  if (offline)
+  if (!data && offline)
     return (
       <Quiet>
         <p role="status" className="text-[17px] leading-[1.4]">You're offline. Marking holds needs a connection.</p>
         <button type="button" onClick={() => void q.refetch()} className={TEXT_BUTTON}>Try again</button>
       </Quiet>
     );
-  if (q.data === null)
+  if (!data && q.data === null)
     return (
       <Quiet>
         <p data-spray-missing className="text-[17px] leading-[1.4]">This photo isn't available.</p>
         <a href="/" onClick={(e) => (e.preventDefault(), go('/'))} className={TEXT_BUTTON}>Back to the map</a>
       </Quiet>
     );
-  if (q.isPending) return <Quiet><p className="text-[15px] text-fg-muted" aria-busy="true">Loading the holds</p></Quiet>;
-  if (q.isError || q.data === undefined)
+  if (!data && q.isPending) return <Quiet><p className="text-[15px] text-fg-muted" aria-busy="true">Loading the holds</p></Quiet>;
+  if (!data)
     return (
       <Quiet>
         <p role="alert" className="text-[17px] font-semibold">Couldn't load the holds.</p>
         <button type="button" onClick={() => void q.refetch()} className={TEXT_BUTTON}>Try again</button>
       </Quiet>
     );
-  if (!q.data.editable)
+  if (!data.editable)
     return (
       <Quiet>
         <p className="text-[17px] leading-[1.4]">{saveError({ code: 'not_current' })}</p>
       </Quiet>
     );
-  return <EditorBody key={photoId} page={page} set={q.data} url={url} failed={failed} retryPhoto={retry} reload={async () => {
+  return <EditorBody key={photoId} page={page} set={data} offline={wallOffline || offline} url={url} failed={failed} retryPhoto={retry} reload={async () => {
         const r = await q.refetch();
         return r.isError ? null : r.data;
       }} useGuard={useGuard} />;
@@ -386,14 +410,18 @@ export function HoldEditorView({ wallId, go, back, useGuard = noGuard }: { wallI
   const me = useMe();
   const user = me.data ?? undefined;
   const ok = user?.profileComplete === true;
-  const q = useSprayWall(wallId, ok);
+  const q = useSprayWall(wallId, ok, false);
   const offline = (typeof navigator !== 'undefined' && navigator.onLine === false) || q.error instanceof TypeError;
+  // Once the editor is up it stays up: a failed refetch of the wall shows a banner, never a different screen.
+  const kept = useRef<SprayWallPage | null>(null);
+  if (ok && q.data?.canEdit && q.data.wall.photo && !kept.current) kept.current = q.data;
   const link = (href: string, className: string, label: string) => (
     <a href={href} onClick={(e) => (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0 ? undefined : (e.preventDefault(), go(href)))} className={className}>{label}</a>
   );
 
   let body: ReactNode;
-  if ((!me.isPending && !me.isError && !ok) || signedOut(q.error))
+  if (kept.current) body = <Editor page={kept.current} go={go} useGuard={useGuard} offline={offline} />;
+  else if ((!me.isPending && !me.isError && !ok) || signedOut(q.error))
     body = (
       <Quiet>
         <p className="text-[17px] leading-[1.4]">Sign in to see this spray wall.</p>
@@ -424,7 +452,7 @@ export function HoldEditorView({ wallId, go, back, useGuard = noGuard }: { wallI
     );
   else if (!q.data.canEdit) body = <Quiet><p data-not-staff className="text-[17px] leading-[1.4]">Only this gym's staff can mark holds.</p></Quiet>;
   else if (!q.data.wall.photo) body = <Quiet><p data-no-photo className="text-[17px] leading-[1.4]">Publish a photo before marking holds.</p></Quiet>;
-  else body = <Editor page={q.data} go={go} useGuard={useGuard} />;
+  else body = <Editor page={q.data} go={go} useGuard={useGuard} offline={offline} />;
 
   return (
     <Frame title="Mark holds" back={back}>

@@ -43,7 +43,7 @@ describe('saveError', () => {
 describe('prompts and help', () => {
   it('has the exact strings', () => {
     expect(restorePrompt).toBe('You have unsaved holds on this phone from earlier. Restore them?');
-    expect(leavePrompt).toBe('Leave without saving? Your changes on this photo will be lost.');
+    expect(leavePrompt).toBe("You have changes that aren't saved yet. They stay on this phone, and you can restore them next time.");
     expect(loadTheirsConfirm).toBe('Load their holds? Your unsaved changes on this phone will be lost.');
     expect(viewerHelp('view')).toBe('Pinch or use the zoom buttons to zoom. Drag to move around.');
     expect(viewerHelp('edit')).toBe('Pinch or use the zoom buttons to zoom. Drag to move around. Tap the photo to add a hold. Tap a hold to change it.');

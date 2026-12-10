@@ -47,6 +47,7 @@ function Photo({ page }: { page: SprayWallPage }) {
         url={url}
         alt={`Photo of ${wall.name}, the ${wall.angleDeg}° spray wall at ${gym.name}`}
         mode="view"
+        wheel="gated"
         touch={zoomed ? 'none' : 'pan-y'}
         onSettle={(v) => setZoomed(v.zoomed)}
         className="w-full bg-tile"

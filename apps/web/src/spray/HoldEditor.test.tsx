@@ -83,6 +83,17 @@ describe('HoldEditorView states', () => {
     wallQ = ready(page({ wall: { ...page().wall, photo: null } }));
     expect(text(html())).toContain('Publish a photo before marking holds.');
   });
+  it('a wall refetch that fails keeps the editor up with an offline banner', () => {
+    wallQ = { ...ready(page()), isError: true, error: new TypeError('Failed to fetch') };
+    const h = html();
+    expect(h).toContain('role="application"');
+    expect(text(h)).toContain("You're offline. Your changes are kept on this phone.");
+    wallQ = ready(page());
+    expect(html()).not.toContain('data-offline-banner');
+    vi.stubGlobal('navigator', { onLine: false });
+    expect(html()).toContain('role="application"');
+    expect(html()).toContain('data-offline-banner');
+  });
   it('holds loading, failed, missing and not editable', () => {
     holdsQ = { ...ready(undefined), isPending: true, refetch: async () => ({ data: undefined }) };
     expect(text(html())).toContain('Loading the holds');

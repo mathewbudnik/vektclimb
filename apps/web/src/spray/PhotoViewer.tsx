@@ -29,6 +29,8 @@ type Props = {
   onSettle?: (s: Settled) => void;
   /** First look at a key on the viewer; return true when handled. */
   onKey?: (e: ReactKeyboardEvent, ctx: KeyContext) => boolean;
+  /** 'gated' (a page that scrolls): the wheel zooms only with ctrl or cmd held (trackpad pinch) or once already zoomed. */
+  wheel?: 'always' | 'gated';
 };
 
 const BTN =
@@ -50,7 +52,7 @@ function Glyph({ d }: { d: string }) {
 const PLUS = 'M11 11V5h2v6h6v2h-6v6h-2v-6H5v-2h6Z';
 const MINUS = 'M5 11h14v2H5v-2Z';
 
-export function PhotoViewer({ photo, url, alt, mode, touch, className = '', style, children, onIntent, findTarget, onSettle, onKey }: Props) {
+export function PhotoViewer({ photo, url, alt, mode, touch, className = '', style, children, onIntent, findTarget, onSettle, onKey, wheel = 'always' }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
   const view = useRef<View | null>(null);
@@ -63,8 +65,8 @@ export function PhotoViewer({ photo, url, alt, mode, touch, className = '', styl
   const size: Size = { w: photo.width, h: photo.height };
 
   // The props the handlers need, current as of the last render, so the handlers themselves never change.
-  const latest = useRef({ mode, onIntent, findTarget, onSettle, onKey, size });
-  latest.current = { mode, onIntent, findTarget, onSettle, onKey, size };
+  const latest = useRef({ mode, onIntent, findTarget, onSettle, onKey, size, wheel });
+  latest.current = { mode, onIntent, findTarget, onSettle, onKey, size, wheel };
 
   const paint = useCallback((v: View, animate = false) => {
     view.current = v;
@@ -165,6 +167,8 @@ export function PhotoViewer({ photo, url, alt, mode, touch, className = '', styl
     const onWheel = (e: WheelEvent) => {
       const v = view.current;
       if (!v) return;
+      const { size: sz, wheel: policy } = latest.current;
+      if (policy === 'gated' && !e.ctrlKey && !e.metaKey && v.k <= fitView(sz, screen.current).k * 1.01) return;
       e.preventDefault();
       const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
       const next = zoomAt(v, Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0015)), local(e), latest.current.size, screen.current);
@@ -241,6 +245,7 @@ export function PhotoViewer({ photo, url, alt, mode, touch, className = '', styl
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerCancel}
+      onLostPointerCapture={onPointerCancel}
       onKeyDown={onKeyDown}
     >
       <div ref={layer} className="absolute top-0 left-0 will-change-transform" style={{ width: photo.width, height: photo.height, transformOrigin: '0 0', visibility: ready ? 'visible' : 'hidden' }}>
