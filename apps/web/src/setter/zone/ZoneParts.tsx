@@ -14,7 +14,7 @@ import { ZoneIcon, type ZoneIconName } from './icons';
 import { NO_FILTER, SORTS, filterCount, filterLabel, type Dir, type Filter, type MenuId, type MenuItem, type Sort } from './zoneList';
 
 /** A 44px round icon button for the header row. */
-export function IconButton({ icon, label, onClick, pressed, disabled }: { icon: ZoneIconName | 'more'; label: string; onClick: () => void; pressed?: boolean; disabled?: boolean }) {
+export function IconButton({ icon, label, onClick, pressed, disabled }: { icon: ZoneIconName | 'more' | 'tag'; label: string; onClick: () => void; pressed?: boolean; disabled?: boolean }) {
   return (
     <button
       type="button"
@@ -25,7 +25,7 @@ export function IconButton({ icon, label, onClick, pressed, disabled }: { icon: 
       onClick={onClick}
       className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-fg hover:bg-tile disabled:opacity-40 aria-pressed:bg-fg aria-pressed:text-bg"
     >
-      {icon === 'more' ? <RemixIcon name="moreVertical" className="size-6" /> : <ZoneIcon name={icon} className="size-6" />}
+      {icon === 'more' ? <RemixIcon name="moreVertical" className="size-6" /> : icon === 'tag' ? <RemixIcon name="tag" className="size-6" /> : <ZoneIcon name={icon} className="size-6" />}
     </button>
   );
 }

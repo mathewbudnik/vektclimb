@@ -3,9 +3,9 @@
 // wall with its grade dots; Wall, Gym, Setters, Tags, Photo: zone/ZoneTabs), the set's notes, a bar (Filter, Sort + Asc/Desc, Hide Completed, N Climbs), then the
 // climbs as cards. Switch between the current set, a pending one and past
 // ones; publish a pending set; reset, fill in, print cards, strip by colours or tags from ⋮; tag, strip or delete picked
-// climbs in select mode.
+// climbs in select mode; in tag mode, pick one tag and tap the climbs that have it.
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { SETTER_STATUS, STATUS_NAMES, type SetterClimb, type SetterSet, type SetterWall } from '@vekt/shared';
 import { pill } from '../design/pill';
 import { SetterError, call, day, myStaffId, tagClimbs, wallLabel, useRefreshSetter, useSetterGym, useSetterMe, useSetterWall } from './api';
@@ -37,6 +37,8 @@ import { SettersView } from './zone/SettersTab';
 import { TagsView } from './zone/TagsTab';
 import { PhotoTab } from './zone/PhotoTab';
 import { readZoneTab, setterCards, tagCounts, writeZoneTab, type ZoneTab } from './zone/tabData';
+import { TagModeBar } from './zone/TagModeBar';
+import { createTapper, hasTag, revert, settle, type TagMode } from './zone/tagMode';
 import { NO_FILTER, filterClimbs, hideCompleted, menuItems, setProgress, sortClimbs, toggleId, withPicked, type Dir, type Filter, type MenuId, type Sort } from './zone/zoneList';
 
 type Shown = { kind: SetterSet['status']; shown: SetterSet | null };
@@ -121,6 +123,10 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
     setTabRaw(t);
   };
   const [tagGroup, setTagGroup] = useState('all');
+  // Tag mode: pick one tag, then tap the climbs that have it. The wall keeps polling; `pending` keeps a tap on screen
+  // until a read agrees with it.
+  const [tagModeOn, setTagMode] = useState<TagMode | null>(null);
+  const [tapper] = useState(() => createTapper(tagClimbs));
   // The wall is re-read every 10 seconds, except while something is open or being picked: the list mustn't move under a tap.
   const wallKind = useWallKind(slug, wallId);
   const still = entry === null && !tagging && !selecting && !editingSet && statusFor === null && !menuOpen && !filtering && stripBy === null && cardMenu === null && !deleting;
@@ -129,6 +135,16 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
   // One read of the set's media for every card's photo/video mark.
   const mediaOn = useMediaEnabled();
   const media = useSetMedia(shown?.id, mediaOn);
+  useEffect(() => {
+    // A climb with a call still on its way is left alone: a read from before the call would undo the tap.
+    const read = (shown?.climbs ?? []).filter((c) => !c.stripped && !tapper.busy(c.id));
+    setTagMode((m) => {
+      if (!m?.tag) return m;
+      const pending = settle(m.pending, read, m.tag);
+      return pending === m.pending ? m : { ...m, pending };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs on each read of the wall
+  }, [wall.dataUpdatedAt]);
 
   const back = { to: `/setter/${slug}`, label: 'Map' };
   if (gym.isPending || wall.isPending) return <Shell title="Wall" back={back}><Note>Loading…</Note></Shell>;
@@ -144,6 +160,8 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
   const rows = hideCompleted(filtered, hide);
   const stripped = (shown?.climbs ?? []).filter((c) => c.stripped);
   const editable = g.runByVekt && kind !== 'past';
+  // Switching to a past set (or one with no climbs) leaves tag mode.
+  const tagMode = editable && climbs.length > 0 ? tagModeOn : null;
   const mediaIds = new Set((media.data ?? []).map((i) => i.climbId));
   const name = wallLabel(slug, w.name);
   // A slot not finished yet in a pending set opens the one-sheet entry; anything else opens the full editor.
@@ -161,6 +179,34 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
     setSelecting(false);
     setPicked([]);
   };
+  const enterTagMode = () => {
+    leaveSelect();
+    setNotice(null);
+    setError(null);
+    setTagMode({ tag: null, pending: new Map() });
+  };
+  const leaveTagMode = () => {
+    setTagMode(null);
+    void refresh().catch(() => undefined);
+  };
+  const shownIds = new Set(rows.map((c) => c.id));
+  const tapTag = (c: SetterClimb) => {
+    if (!tagMode) return;
+    const t = tapper.tap(tagMode, c, shownIds);
+    if (!t) return;
+    const tag = tagMode.tag;
+    setNotice(null);
+    setError(null);
+    setTagMode({ ...tagMode, pending: t.pending });
+    void t.done.then((out) => {
+      if (out.ok) return;
+      setTagMode((m) => (m && m.tag === tag ? { ...m, pending: revert(m.pending, c.id, t.on) } : m));
+      if (out.notice) setNotice(out.notice);
+      else setError('That didn’t go through. Reload and try again.');
+      void refresh().catch(() => undefined);
+    });
+  };
+  const tagCount = tagMode?.tag ? climbs.filter((c) => hasTag(c, tagMode.tag!, tagMode.pending)).length : 0;
   const act = async (run: () => Promise<unknown>, failure: (e: unknown) => string | null = notYoursLine) => {
     setBusy(true);
     setError(null);
@@ -279,7 +325,10 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
             {named && <p className="truncate text-[15px] font-semibold text-fg">{setTitle(shown.name)}</p>}
           </div>
           {editable && shown && climbs.length > 0 && (
-            <IconButton icon="select" label={selecting ? 'Leave select mode' : 'Select climbs'} pressed={selecting} onClick={() => (selecting ? leaveSelect() : (setNotice(null), setSelecting(true)))} />
+            <IconButton icon="select" label={selecting ? 'Leave select mode' : 'Select climbs'} pressed={selecting} onClick={() => (selecting ? leaveSelect() : (setTagMode(null), setNotice(null), setSelecting(true)))} />
+          )}
+          {editable && shown && climbs.length > 0 && (
+            <IconButton icon="tag" label={tagMode ? 'Leave tag mode' : 'Tag climbs'} pressed={tagMode !== null} onClick={() => (tagMode ? leaveTagMode() : enterTagMode())} />
           )}
           <WallHeaderActions slug={slug} role={g.role} wall={w} set={shown} refresh={() => void refresh()} part="add" />
           <IconButton icon="refresh" label="Refresh" disabled={reading} onClick={() => void reread()} />
@@ -317,6 +366,9 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
             {picked.length > 0 && <WallSelectionActions slug={slug} role={g.role} wall={w} set={shown} selectedIds={picked} clearSelection={() => setPicked([])} refresh={() => void refresh()} />}
           </SelectBar>
         )}
+        {tagMode && (
+          <TagModeBar tags={gymTags} picked={tagMode.tag} onPick={(tag) => setTagMode({ tag, pending: new Map() })} count={tagCount} onDone={leaveTagMode} />
+        )}
 
         {/* Plastic's tabs over the notes: the drawing, this set's chart, the gym's, one card per setter, the tags, the photo. */}
         <ZoneTabs
@@ -332,7 +384,7 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
                   parts={w.parts}
                   angle={PLASTIC_ANGLE}
                   climbs={climbs.map((c) => ({ id: c.id, pin: c.pin, hex: colors.get(c.colorId ?? '')?.hex ?? '#888888', hex2: colors.get(c.colorId ?? '')?.hex2 ?? null, label: gradeLabel(c.grade, wallKind) }))}
-                  onSelect={selecting ? (id) => setPicked(toggleId(picked, id)) : open}
+                  onSelect={tagMode ? () => undefined : selecting ? (id) => setPicked(toggleId(picked, id)) : open}
                 />
                 {climbs.some((c) => !c.pin) && (
                   <p className="px-4 pt-2 text-[13px] text-fg-muted lg:px-0">
@@ -391,12 +443,13 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
                     statusLabel: STATUS_NAMES[c.status] ?? `Status ${c.status}`,
                   }}
                   // In select mode a tap anywhere on the card picks it, as the checkbox does.
-                  onOpen={selecting ? pick : g.runByVekt ? () => open(c.id) : idle}
+                  // In tag mode a tap puts the picked tag on or takes it off.
+                  onOpen={tagMode ? () => tapTag(c) : selecting ? pick : g.runByVekt ? () => open(c.id) : idle}
                   onStatus={editable ? () => setStatusFor(c.id) : idle}
                   onMenu={g.runByVekt ? () => setCardMenu(c.id) : idle}
-                  selectable={selecting}
-                  selected={picked.includes(c.id)}
-                  onSelect={pick}
+                  selectable={selecting || tagMode !== null}
+                  selected={tagMode ? tagMode.tag !== null && hasTag(c, tagMode.tag, tagMode.pending) : picked.includes(c.id)}
+                  onSelect={tagMode ? () => tapTag(c) : pick}
                 />
               </li>
             );
