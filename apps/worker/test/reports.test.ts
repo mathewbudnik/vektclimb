@@ -550,4 +550,37 @@ describe('reporting a beta clip', () => {
     expect((await resolve(own, 'clip', 'k1', 'suspend7')).status).toBe(200);
     expect(f.db.prepare('select suspended_until from players where id = ?').get(lena.id)).toEqual({ suspended_until: NOW + 7 * DAY });
   });
+  it('stores a climb report with a note, lists it under mine, and never holds the climb', async () => {
+    const [a, b, c, d] = [await player('Ana'), await player('Ben'), await player('Cy'), await player('Di')];
+    const res = await report(a, 'climb', 'c1', { reason: 'loose_hold', note: 'Second hold spins' });
+    expect(res.status).toBe(200);
+    expect(f.db.prepare('select reason, note from reports where reporter_id = ? and target_id = ?').get(a.id, 'c1')).toEqual({ reason: 'loose_hold', note: 'Second hold spins' });
+    expect(await json(await call('GET', '/api/reports/mine', undefined, a.cookie))).toEqual({ items: [{ targetType: 'climb', targetId: 'c1' }] });
+    for (const p of [b, c, d]) expect((await report(p, 'climb', 'c1', { reason: 'safety' })).status).toBe(200);
+    expect(held('climb', 'c1')).toEqual({ n: 0 });
+    // a repeat is thanked and counts for nothing
+    expect((await report(a, 'climb', 'c1', { reason: 'other' })).status).toBe(200);
+    expect(f.db.prepare('select count(*) n from reports where target_id = ?').get('c1')).toEqual({ n: 4 });
+  });
+
+  it('refuses a person reason on a climb, a climb reason on a person, and a climb that does not exist', async () => {
+    const a = await player('Ana');
+    const b = await player('Ben');
+    expect((await report(a, 'climb', 'c1', { reason: 'harassment' })).status).toBe(400);
+    expect((await report(a, 'player', b.id, { reason: 'loose_hold' })).status).toBe(400);
+    expect((await report(a, 'climb', 'nope', { reason: 'loose_hold' })).status).toBe(404);
+  });
+
+  it('shows a climb report to the owner with the grade, colour and wall, and a keep closes it', async () => {
+    const a = await player('Ana');
+    const own = await owner(await player('Boss'));
+    await report(a, 'climb', 'c1', { reason: 'broken_hold' });
+    const list = await adminList(own);
+    expect(list.items).toHaveLength(1);
+    expect(list.items[0]).toMatchObject({ targetType: 'climb', targetId: 'c1', held: false });
+    expect(list.items[0]!.label).toContain('V3');
+    expect(list.items[0]!.reports[0]!.reason).toBe('broken_hold');
+    expect((await resolve(own, 'climb', 'c1', 'keep')).status).toBe(200);
+    expect((await adminList(own)).items).toHaveLength(0);
+  });
 });

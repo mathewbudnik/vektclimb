@@ -31,6 +31,7 @@ async function ownerOf(db: D1Database, type: ReportTarget, id: string): Promise<
     fa: 'SELECT fa_user_id AS owner, fa_name IS NOT NULL AS named FROM climbs WHERE id = ?',
     comment: 'SELECT author_id AS owner, 1 AS named FROM session_comments WHERE id = ?',
     clip: 'SELECT user_id AS owner, 1 AS named FROM beta_clips WHERE id = ?',
+    climb: 'SELECT NULL AS owner, 1 AS named FROM climbs WHERE id = ?',
   }[type];
   const row = await db.prepare(sql).bind(id).first<{ owner: string | null; named: number }>();
   return row && { owner: row.owner, named: row.named === 1 };
@@ -41,7 +42,7 @@ async function ownerOf(db: D1Database, type: ReportTarget, id: string): Promise<
  * (and the crews themselves), or the FA's namer. Best effort: the write it follows is already committed.
  */
 async function refreshNames(env: Env, type: ReportTarget, id: string): Promise<void> {
-  if (type === 'comment' || type === 'clip') return; // neither carries a name
+  if (type === 'comment' || type === 'clip' || type === 'climb') return; // none carries a name
   try {
     let ids: string[] = [];
     if (type === 'player') ids = [id];
@@ -107,7 +108,8 @@ reportRoutes.post('/', async (c) => {
     )
     .bind(targetType, targetId)
     .first<{ n: number }>();
-  if ((reporters?.n ?? 0) >= HIDE_AT) {
+  // A climb's condition is for the setting crew to read: it is never hidden from anyone.
+  if (targetType !== 'climb' && (reporters?.n ?? 0) >= HIDE_AT) {
     // A resolved hold from an earlier review opens again; an open one is left as it is.
     const held = await db
       .prepare(
@@ -144,7 +146,16 @@ async function realLabel(db: D1Database, type: ReportTarget, id: string): Promis
     fa: 'SELECT fa_name AS label FROM climbs WHERE id = ?',
     comment: 'SELECT body AS label FROM session_comments WHERE id = ?',
     clip: '', // read below: it needs the hold colour's name
+    climb: '', // read below: grade, hold colour and wall
   }[type];
+  if (type === 'climb') {
+    const c = await db
+      .prepare('SELECT c.grade_label, c.hold_color, w.name AS wall FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id WHERE c.id = ?')
+      .bind(id)
+      .first<{ grade_label: string; hold_color: string | null; wall: string }>();
+    if (!c) return '';
+    return `${[c.grade_label, c.hold_color ? holdName(c.hold_color) : ''].filter(Boolean).join(' ')}, ${c.wall}`;
+  }
   if (type === 'clip') {
     const clip = await db
       .prepare(
@@ -231,7 +242,7 @@ adminReportRoutes.post('/resolve', async (c) => {
     action !== 'keep' && targetType === 'clip'
       ? await db.prepare('SELECT content_type FROM beta_clips WHERE id = ?').bind(targetId).first<{ content_type: string }>()
       : null;
-  if (action !== 'keep') {
+  if (action !== 'keep' && targetType !== 'climb') {
     stmts.push(
       {
         player: () => q('UPDATE players SET display_name = ?, name_reset = 1 WHERE id = ?', `Climber-${fourDigits()}`, targetId),
@@ -239,6 +250,7 @@ adminReportRoutes.post('/resolve', async (c) => {
         fa: () => q('UPDATE climbs SET fa_name = NULL WHERE id = ?', targetId),
         comment: () => q('DELETE FROM session_comments WHERE id = ?', targetId),
         clip: () => q('DELETE FROM beta_clips WHERE id = ?', targetId),
+        climb: () => q('SELECT 1'), // unreachable: a climb report is only reviewed, never removed
       }[targetType](),
     );
   }

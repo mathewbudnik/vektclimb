@@ -250,4 +250,30 @@ describe('back to the map', () => {
     expect(wallMayOpen(true, null, 'sst')).toBe(false);
     expect(wallMayOpen(true, 'sst', 'sst')).toBe(true);
   });
+
+  it('offers Report this climb at the bottom when signed in and the climb is live', () => {
+    expect(render()).toContain('Report this climb');
+  });
+
+  it('leaves Report this climb out when signed out, retired or offline', () => {
+    mockSignedIn = false;
+    expect(render()).not.toContain('Report this climb');
+    mockSignedIn = true;
+    mockState = { kind: 'page', page: page({ live: false }) };
+    expect(render()).not.toContain('Report this climb');
+  });
+});
+
+describe('ReportSheet for a climb', () => {
+  it('lists the five climb reasons in plain words and none of the person reasons', async () => {
+    const { ReportSheet } = await import('../safety/ReportSheet');
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <ReportSheet target={{ type: 'climb', id: 'c1' }} onDone={noop} />
+      </QueryClientProvider>,
+    );
+    for (const t of ['Loose or spinning hold', 'Broken hold', 'Safety problem', 'Wrong grade or colour', 'Something else']) expect(html).toContain(t);
+    expect(html).not.toContain('Harassment');
+    expect(html.match(/data-reason=/g)).toHaveLength(5);
+  });
 });

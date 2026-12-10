@@ -20,6 +20,8 @@ import type { TickRun } from '../log/TickMoment';
 import { skillLabel } from '../log/tags';
 import { cachedFix, useLogQueue, type LogOutcome } from '../log/useLogQueue';
 import { useMe } from '../session';
+import { Sheet } from '../safety/PersonMenu';
+import { ReportSheet } from '../safety/ReportSheet';
 import { useSent } from '../sent/useSent';
 import { climbPageKey, useClimbPage, type ClimbOffline } from './useClimbPage';
 
@@ -205,6 +207,30 @@ function Details({ p }: { p: ClimbPage }) {
   );
 }
 
+/** Only for a signed-in climber. */
+function ReportGate({ id }: { id: string }) {
+  const me = useMe();
+  return me.data ? <ReportClimb id={id} /> : null;
+}
+
+/** A text button at the bottom: what's wrong with the climb goes to the setting crew. */
+function ReportClimb({ id }: { id: string }) {
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  return (
+    <div data-climb-report className="flex flex-col items-start px-4 pt-4">
+      <button type="button" onClick={() => setOpen(true)} className={`${link} text-fg-muted`}>
+        Report this climb
+      </button>
+      {open && (
+        <Sheet title="Report this climb" onClose={close}>
+          <ReportSheet target={{ type: 'climb', id }} onDone={close} />
+        </Sheet>
+      )}
+    </div>
+  );
+}
+
 function Body({ id }: { id: string }) {
   const state = useClimbPage(id);
   const { slug } = useGym();
@@ -235,6 +261,7 @@ function Body({ id }: { id: string }) {
         <>
           <Actions c={p} gym={asGym(p.gymSlug, slug)} youSent={p.youSent} />
           <Details p={p} />
+          <ReportGate id={p.id} />
         </>
       ) : (
         <>

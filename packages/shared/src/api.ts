@@ -793,15 +793,17 @@ export type ScoutResponse = z.infer<typeof ScoutResponseSchema>;
 
 /** In the order the report sheet lists them. */
 export const REPORT_REASONS = ['spam', 'harassment', 'hate', 'sexual', 'violence', 'impersonation', 'other'] as const;
-export const REPORT_TARGETS = ['player', 'crew', 'fa', 'comment', 'clip'] as const;
+/** Reasons for a climb's condition; they apply only when the target is a climb. */
+export const CLIMB_REPORT_REASONS = ['loose_hold', 'broken_hold', 'safety', 'wrong_info', 'other'] as const;
+export const REPORT_TARGETS = ['player', 'crew', 'fa', 'comment', 'clip', 'climb'] as const;
 export const REPORT_NOTE_MAX = 200;
 
-export const ReportSchema = z.object({
-  targetType: z.enum(REPORT_TARGETS),
-  targetId: z.string().min(1).max(64),
-  reason: z.enum(REPORT_REASONS),
-  note: z.string().trim().max(REPORT_NOTE_MAX).optional(),
-});
+const reportBase = { targetId: z.string().min(1).max(64), note: z.string().trim().max(REPORT_NOTE_MAX).optional() };
+/** A climb takes the climb reasons and every other target the person reasons, and neither may cross over. */
+export const ReportSchema = z.discriminatedUnion('targetType', [
+  z.object({ ...reportBase, targetType: z.enum(['player', 'crew', 'fa', 'comment', 'clip']), reason: z.enum(REPORT_REASONS) }),
+  z.object({ ...reportBase, targetType: z.literal('climb'), reason: z.enum(CLIMB_REPORT_REASONS) }),
+]);
 
 export const MyReportsSchema = z.object({
   items: z.array(z.object({ targetType: z.enum(REPORT_TARGETS), targetId: z.string() })),
@@ -825,12 +827,13 @@ export const AdminReportsSchema = z.object({
       held: z.boolean(),
       /** A signed link to watch a reported clip; only on clip items, and only when the beta bucket is bound. */
       mediaUrl: z.string().optional(),
-      reports: z.array(z.object({ reason: z.enum(REPORT_REASONS), note: z.string().nullable(), at: z.number() })),
+      reports: z.array(z.object({ reason: z.enum([...REPORT_REASONS, 'loose_hold', 'broken_hold', 'safety', 'wrong_info']), note: z.string().nullable(), at: z.number() })),
     }),
   ),
 });
 
 export type ReportReason = (typeof REPORT_REASONS)[number];
+export type ClimbReportReason = (typeof CLIMB_REPORT_REASONS)[number];
 export type ReportTarget = (typeof REPORT_TARGETS)[number];
 export type AdminAction = (typeof ADMIN_ACTIONS)[number];
 export type Report = z.infer<typeof ReportSchema>;

@@ -1,6 +1,6 @@
 // /admin/reports: the owner's review page (spec C1 §4). A plain tool, not a game screen. Anyone not on the
 // server's owner list sees the same page an unknown address shows.
-import type { AdminAction, AdminReports, ReportReason, ReportTarget } from '@vekt/shared';
+import type { AdminAction, AdminReports, ClimbReportReason, ReportReason, ReportTarget } from '@vekt/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -11,7 +11,7 @@ import { BackButton, action } from './Settings';
 
 const KEY = ['admin-reports'] as const;
 
-const REASON: Record<ReportReason, string> = {
+const REASON: Record<ReportReason | ClimbReportReason, string> = {
   spam: 'Spam',
   harassment: 'Harassment or bullying',
   hate: 'Hate',
@@ -19,8 +19,12 @@ const REASON: Record<ReportReason, string> = {
   violence: 'Violence or threats',
   impersonation: 'Impersonation',
   other: 'Something else',
+  loose_hold: 'Loose or spinning hold',
+  broken_hold: 'Broken hold',
+  safety: 'Safety problem',
+  wrong_info: 'Wrong grade or colour',
 };
-const TYPE: Record<ReportTarget, string> = { player: 'Player name', crew: 'Crew name', fa: 'FA name', comment: 'Comment', clip: 'Beta video' };
+const TYPE: Record<ReportTarget, string> = { player: 'Player name', crew: 'Crew name', fa: 'FA name', comment: 'Comment', clip: 'Beta video', climb: 'Climb' };
 const ACTIONS: { id: AdminAction; label: string }[] = [
   { id: 'keep', label: 'Keep' },
   { id: 'remove', label: 'Remove' },
