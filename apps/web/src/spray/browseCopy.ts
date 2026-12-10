@@ -9,7 +9,7 @@ export const views = [
 export const searchLabel = 'Search by name';
 export const clearSearch = 'Clear search';
 export const sortLabel = 'Sort';
-export const sortLabels: Record<SprayBrowseSort, string> = { new: 'Newest', easy: 'Easiest first', hard: 'Hardest first' };
+export const sortLabels: Record<SprayBrowseSort, string> = { new: 'Newest', easy: 'Easiest first', hard: 'Hardest first', activity: 'Recent activity' };
 
 export const filtersButton = (n: number): string => (n > 0 ? `Filters, ${n} on` : 'Filters');
 export const setterChip = (name: string): string => `Set by ${name}`;

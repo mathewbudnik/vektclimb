@@ -130,6 +130,8 @@ export const SprayProblemSchema = z.strictObject({
   canEdit: z.boolean(),
   canEditHolds: z.boolean(),
   canHide: z.boolean(),
+  /** Own, and no other player has a live send of it. */
+  canDelete: z.boolean(),
   hidden: z.boolean(),
   holds: z.array(z.strictObject({ id: z.string(), role: RoleSchema, points: z.array(PtSchema), removed: z.boolean() })),
 });

@@ -13,7 +13,7 @@ const stored = (over: Partial<SprayProblem> = {}): SprayProblem => ({
   id: 'p1', version: 4, name: 'Quiet Otter', grade: 3, footRule: { key: 'marked', text: null }, description: null, tags: [], status: 'draft',
   createdAt: 1, updatedAt: 1, publishedAt: null,
   wall: { id: 'w1', name: '30° wall', angleDeg: 30 }, gym: { slug: 'sst', name: 'SST' }, photo: { id: 'ph1', width: 2048, height: 1536, version: 1, current: true },
-  setter: null, own: true, canEdit: true, canEditHolds: true, canHide: false, hidden: false,
+  setter: null, own: true, canEdit: true, canEditHolds: true, canHide: false, canDelete: false, hidden: false,
   holds: [{ id: A, role: 'start', points: [], removed: false }, { id: B, role: 'finish', points: [], removed: false }], ...over,
 });
 const actions = (): SaveActions & { create: ReturnType<typeof vi.fn>; patch: ReturnType<typeof vi.fn> } => ({

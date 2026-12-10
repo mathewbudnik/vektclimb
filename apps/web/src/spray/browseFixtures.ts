@@ -19,5 +19,9 @@ export const card = (over: Partial<SprayProblemCard> = {}): SprayProblemCard => 
   updatedAt: new Date(2026, 11, 2).getTime(),
   holds: 'sh0,sh1,hh2,hh3,fh4,th5',
   gone: 0,
+  sends: 0,
+  likes: 0,
+  sent: false,
+  liked: false,
   ...over,
 });

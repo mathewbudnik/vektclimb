@@ -11,7 +11,7 @@ describe('browseCopy', () => {
     expect(c.heading(0)).toBe('Problems · 0');
     expect(c.views).toEqual([{ value: 'all', label: 'All' }, { value: 'mine', label: 'Yours' }]);
     expect(c.searchLabel).toBe('Search by name');
-    expect(c.sortLabels).toEqual({ new: 'Newest', easy: 'Easiest first', hard: 'Hardest first' });
+    expect(c.sortLabels).toEqual({ new: 'Newest', easy: 'Easiest first', hard: 'Hardest first', activity: 'Recent activity' });
   });
   it('filters button and setter chip', () => {
     expect(c.filtersButton(0)).toBe('Filters');

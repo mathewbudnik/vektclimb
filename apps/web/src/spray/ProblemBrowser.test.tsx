@@ -58,7 +58,7 @@ describe('ProblemBrowser controls', () => {
     expect(h).toMatch(/<input[^>]*type="search"[^>]*/);
     expect(h).toContain('aria-label="Search by name"');
     const sort = h.match(/<select[^>]*aria-label="Sort"[^>]*>.*?<\/select>/)?.[0] ?? '';
-    expect(text(sort)).toBe(' Newest Easiest first Hardest first ');
+    expect(text(sort)).toBe(' Newest Easiest first Hardest first Recent activity ');
     expect(text(h)).toMatch(/Filters(?!,)/);
     expect(h).toContain('aria-haspopup="dialog"');
   });

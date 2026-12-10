@@ -233,12 +233,14 @@ describe('read shapes', () => {
     createdAt: 1, updatedAt: 1, publishedAt: 1,
     wall: { id: 'w', name: 'Wall', angleDeg: 40 }, gym: { slug: 'sst', name: 'SST' },
     photo: { id: 'p', width: 10, height: 10, version: 1, current: true },
-    setter: null, own: false, canEdit: false, canEditHolds: false, canHide: false, hidden: false,
+    setter: null, own: false, canEdit: false, canEditHolds: false, canHide: false, canDelete: false, hidden: false,
     holds: [{ id: id(2), role: 'start', points: [[0.1, 0.1], [0.2, 0.1], [0.2, 0.2]], removed: false }],
   };
   it('parses a problem and a list', () => {
     expect(SprayProblemSchema.safeParse(problem).success).toBe(true);
     expect(SprayProblemSchema.safeParse({ ...problem, ink: 'x' }).success).toBe(false);
+    const { canDelete: _c, ...noDelete } = problem;
+    expect(SprayProblemSchema.safeParse(noDelete).success).toBe(false);
     expect(SprayMyProblemsSchema.safeParse({ items: [{ id: 'a', name: 'A', grade: null, status: 'draft', hidden: false, holdCount: 3, updatedAt: 1, publishedAt: null }] }).success).toBe(true);
   });
 });

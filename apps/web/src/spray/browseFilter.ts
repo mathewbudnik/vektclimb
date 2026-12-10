@@ -4,7 +4,7 @@ import { MAX_BOULDER_GRADE, SPRAY_BROWSE_SORTS, SPRAY_BROWSE_TAGS_MAX, SPRAY_FOO
 
 export type BrowseState = Omit<SprayBrowseQuery, 'cursor'>;
 
-export const DEFAULT_BROWSE: BrowseState = { view: 'all', sort: 'new', gmin: null, gmax: null, vq: true, foot: null, tags: [], setter: null, q: null };
+export const DEFAULT_BROWSE: BrowseState = { view: 'all', sort: 'new', gmin: null, gmax: null, vq: true, foot: null, tags: [], setter: null, q: null, sent: null, liked: false };
 
 const keyFor = (wallId: string) => `vekt.spray.browse.${wallId}`;
 
@@ -39,6 +39,8 @@ function parse(raw: unknown, known: KnownOptions): BrowseState {
     tags: [...new Set(tags)].slice(0, SPRAY_BROWSE_TAGS_MAX),
     setter: null,
     q: null,
+    sent: null,
+    liked: false,
   };
 }
 

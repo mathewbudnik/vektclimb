@@ -20,10 +20,10 @@ import {
 const PHOTO = 'photo-1';
 const parse = (o: Record<string, string | string[]>) => SprayBrowseQuerySchema.safeParse(o);
 type Q = Omit<SprayBrowseQuery, 'cursor'>;
-const base: Q = { view: 'all', sort: 'new', gmin: null, gmax: null, vq: true, foot: null, tags: [], setter: null, q: null };
+const base: Q = { view: 'all', sort: 'new', gmin: null, gmax: null, vq: true, foot: null, tags: [], setter: null, q: null, sent: null, liked: false };
 const card = {
   id: 'a', name: 'n', grade: 3, footRule: { key: 'marked', text: null }, tags: [], status: 'published', hidden: false, own: false,
-  setter: { userId: 'u', name: 'U' }, publishedAt: 1, updatedAt: 2, holds: 'sA,hB', gone: 0,
+  setter: { userId: 'u', name: 'U' }, publishedAt: 1, updatedAt: 2, holds: 'sA,hB', gone: 0, sends: 0, likes: 0, sent: false, liked: false,
 };
 
 describe('SprayBrowseQuerySchema', () => {
@@ -49,13 +49,14 @@ describe('SprayBrowseQuerySchema', () => {
 });
 
 describe('browseKey', () => {
-  const full: Q = { view: 'mine', sort: 'hard', gmin: 2, gmax: 9, vq: false, foot: 'p:abc', tags: [SETTER_TAGS[1]!, SETTER_TAGS[0]!], setter: 'sss', q: 'a&b=c,%d#' };
+  const full: Q = { view: 'mine', sort: 'hard', gmin: 2, gmax: 9, vq: false, foot: 'p:abc', tags: [SETTER_TAGS[1]!, SETTER_TAGS[0]!], setter: 'sss', q: 'a&b=c,%d#', sent: 'sent', liked: true };
   it('is stable across tag order and differs when any field changes', () => {
     const k = browseKey(PHOTO, full);
     expect(browseKey(PHOTO, { ...full, tags: [...full.tags].reverse() })).toBe(k);
     const changed: Q[] = [
       { ...full, view: 'all' }, { ...full, sort: 'new' }, { ...full, gmin: 3 }, { ...full, gmax: 8 }, { ...full, vq: true },
       { ...full, foot: 'none' }, { ...full, tags: [SETTER_TAGS[0]!] }, { ...full, setter: 'ttt' }, { ...full, q: 'zzz' },
+      { ...full, sent: 'unsent' }, { ...full, sent: null }, { ...full, liked: false },
     ];
     for (const c of changed) expect(browseKey(PHOTO, c)).not.toBe(k);
     expect(browseKey('photo-2', full)).not.toBe(k);
@@ -145,5 +146,48 @@ describe('asciiLower', () => {
     expect(asciiLower('Crimp É Ñandú')).toBe('crimp É Ñandú');
     expect(browseKey(PHOTO, { ...base, q: 'ÉLAN' })).toBe(browseKey(PHOTO, { ...base, q: 'ÉLAN' }));
     expect(parseBrowseKey(browseKey(PHOTO, { ...base, q: 'Élan' }))?.query.q).toBe('Élan');
+  });
+});
+
+describe('S5 additions', () => {
+  it('reads the activity sort, sent and liked', () => {
+    expect(parse({ sort: 'activity' })).toMatchObject({ success: true, data: { sort: 'activity' } });
+    expect(parse({ sent: '1' })).toMatchObject({ success: true, data: { sent: 'sent' } });
+    expect(parse({ sent: '0' })).toMatchObject({ success: true, data: { sent: 'unsent' } });
+    expect(parse({})).toMatchObject({ success: true, data: { sent: null, liked: false } });
+    expect(parse({ liked: '1' })).toMatchObject({ success: true, data: { liked: true } });
+    expect(parse({ liked: '0' })).toMatchObject({ success: true, data: { liked: false } });
+    expect(parse({ sent: '2' }).success).toBe(false);
+    expect(parse({ liked: 'yes' }).success).toBe(false);
+  });
+  it('browseKey leaves an unset sent and liked out, so an S4-era key still hashes the same', () => {
+    expect(browseKey(PHOTO, base)).toBe('photo=photo-1&mine=0&sort=new&vq=1');
+    const k = browseKey(PHOTO, { ...base, sent: 'sent', liked: true });
+    expect(k).toContain('sent=1');
+    expect(k).toContain('liked=1');
+    expect(browseKey(PHOTO, { ...base, sent: 'unsent' })).toContain('sent=0');
+  });
+  it('parseBrowseKey round-trips sent and liked, and reads an S4-era key', () => {
+    for (const q of [{ ...base, sent: 'sent' as const }, { ...base, sent: 'unsent' as const, liked: true }, { ...base, liked: true }]) {
+      expect(parseBrowseKey(browseKey(PHOTO, q))).toEqual({ photoId: PHOTO, query: q });
+    }
+    expect(parseBrowseKey('photo=photo-1&mine=0&sort=new&vq=1')).toEqual({ photoId: PHOTO, query: base });
+  });
+  it('browseParams carries them', () => {
+    const p = browseParams({ ...base, sent: 'unsent', liked: true });
+    expect(SprayBrowseQuerySchema.parse(Object.fromEntries(p))).toMatchObject({ sent: 'unsent', liked: true });
+  });
+  it('the cursor takes the activity sort with one key', () => {
+    const c = { v: 1 as const, s: 'activity' as const, f: filterHash('x'), k: [1700000000000], id: 'abc' };
+    expect(decodeCursor(encodeCursor(c))).toEqual(c);
+    const enc = (o: unknown) => btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    expect(decodeCursor(enc({ ...c, k: [1, 2] }))).toBeNull();
+  });
+  it('a card needs sends, likes, sent and liked', () => {
+    for (const key of ['sends', 'likes', 'sent', 'liked'] as const) {
+      const { [key]: _gone, ...without } = card;
+      expect(SprayProblemPageSchema.safeParse({ items: [without], nextCursor: null, total: 1 }).success, key).toBe(false);
+    }
+    expect(SprayProblemPageSchema.safeParse({ items: [{ ...card, sends: -1 }], nextCursor: null, total: 1 }).success).toBe(false);
   });
 });

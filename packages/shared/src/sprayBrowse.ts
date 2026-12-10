@@ -7,7 +7,7 @@ import { SETTER_TAGS } from './setter';
 import { SPRAY_FOOT_RULES, SPRAY_FOOT_RULE_TEXT_MAX, SPRAY_PROBLEM_TAGS_MAX, textProblem, type SprayRole } from './sprayProblems';
 
 export const SPRAY_BROWSE_PAGE = 24;
-export const SPRAY_BROWSE_SORTS = ['new', 'easy', 'hard'] as const;
+export const SPRAY_BROWSE_SORTS = ['new', 'easy', 'hard', 'activity'] as const;
 export type SprayBrowseSort = (typeof SPRAY_BROWSE_SORTS)[number];
 export const SPRAY_SEARCH_MAX = 40;
 export const SPRAY_BROWSE_TAGS_MAX = 3;
@@ -33,6 +33,10 @@ export type SprayBrowseQuery = {
   tags: string[];
   setter: string | null;
   q: string | null;
+  /** S5: only problems the viewer has sent (`sent`) or has not (`unsent`); null for any. */
+  sent: 'sent' | 'unsent' | null;
+  /** S5: only problems the viewer liked. */
+  liked: boolean;
   cursor: string | null;
 };
 
@@ -63,6 +67,8 @@ export const SprayBrowseQuerySchema = z
     tag: tagList.optional(),
     setter: text.pipe(z.string().regex(ID)).optional(),
     q: search.optional(),
+    sent: flag.optional(),
+    liked: flag.optional(),
     cursor: text.pipe(z.string().min(1).max(SPRAY_LIST_PARAM_MAX)).optional(),
   })
   .refine((o) => o.gmin === undefined || o.gmax === undefined || o.gmin <= o.gmax, { path: ['gmin'] })
@@ -77,6 +83,8 @@ export const SprayBrowseQuerySchema = z
       tags: [...new Set(o.tag ?? [])],
       setter: o.setter ?? null,
       q: o.q ?? null,
+      sent: o.sent === undefined ? null : o.sent ? 'sent' : 'unsent',
+      liked: o.liked ?? false,
       cursor: o.cursor ?? null,
     }),
   );
@@ -93,6 +101,8 @@ const filterEntries = (q: Filter): [string, string][] => {
   for (const t of [...q.tags].sort()) e.push(['tag', t]);
   if (q.setter) e.push(['setter', q.setter]);
   if (q.q) e.push(['q', asciiLower(q.q.normalize('NFKC').trim())]);
+  if (q.sent) e.push(['sent', q.sent === 'sent' ? '1' : '0']);
+  if (q.liked) e.push(['liked', '1']);
   return e;
 };
 
@@ -189,6 +199,12 @@ export const SprayProblemCardSchema = z.strictObject({
   holds: z.string(),
   /** Holds of this problem taken off the wall since. */
   gone: z.number().int().min(0),
+  /** S5: players with a live send of it. */
+  sends: z.number().int().min(0),
+  likes: z.number().int().min(0),
+  /** The viewer has a live send of it. */
+  sent: z.boolean(),
+  liked: z.boolean(),
 });
 export const SprayProblemPageSchema = z.strictObject({
   items: z.array(SprayProblemCardSchema).max(SPRAY_BROWSE_PAGE),
