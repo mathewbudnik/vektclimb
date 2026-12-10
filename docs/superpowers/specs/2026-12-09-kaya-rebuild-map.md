@@ -511,7 +511,7 @@ Ondra [5] confirms the core gestures: tap to select, double-tap for feet only, a
   - spray sends, tries, votes, likes and lists reuse the climber-side tables where they fit
 - **Photo storage** (proposal, behind a switch): the photo is the one asset that needs storage, and R2 is off.
   - **Workers KV** fits the free plan: 1 GB per account, 25 MiB per value (Cloudflare KV limits page, last updated Oct 30 2026). One straightened JPEG of a spray wall is a few MB.
-  - Making the KV namespace on the live account needs the owner's yes. Locally, Wrangler's dev server emulates KV, so everything can be built and checked without it.
+  - VEKT already has a live KV namespace, `BLOBS` (`apps/worker/wrangler.jsonc`), which holds sync snapshots and recap cards while R2 is off. Spray photos can go there under a `spray/` key prefix, with no new namespace and no new cost. Locally, Wrangler's dev server emulates it.
   - If the owner turns on R2 later, the photos move there.
 - **Ascents**: spray sends count in the logbook, sessions, the pyramid and the feed like any other climb. Whether they count in the territory game is the owner's call; by default they don't.
 
@@ -642,7 +642,7 @@ From K3 on, each is also checked in the Android emulator.
 
 | # | PR | Done when | Waits on |
 |---|---|---|---|
-| S1 | **Spray wall data and photo.** The tables in §6.8, a photo upload stored in KV behind a switch (local emulation until the owner says yes), and the spray wall as a place on the gym map. | A spray wall with its photo opens from the map, locally | The owner's answers to §10 Q1–3. A live KV namespace needs the owner's yes. |
+| S1 | **Spray wall data and photo.** The tables in §6.8, a photo upload stored in the existing `BLOBS` KV namespace, and the spray wall as a place on the gym map. | A spray wall with its photo opens from the map, locally | The owner's answers to §10 Q1–3 |
 | S2 | **Hold editor** for staff: draw, move, reshape and delete hold outlines on the photo, with pinch zoom on a phone | 50 holds marked on a phone without a desktop | S1 |
 | S3 | **Set a problem**: tap holds, double-tap for feet, start (with matched starts), finish, foot rule, name, grade, angle, tags, draft or public, "I sent it" | A problem saved on a phone shows its roles drawn correctly | S2 |
 | S4 | **Browse and view**: list and filters (grade, foot rule, setter, unsent, liked, newest), the problem view with role marks, next and previous, cached for offline | Problems browse in airplane mode after one load | S3 |
