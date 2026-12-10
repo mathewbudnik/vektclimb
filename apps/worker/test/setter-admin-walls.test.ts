@@ -1,6 +1,6 @@
 // Gym admin, walls: names, order, retire and restore, delete, create from a tapped line; who may do each.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { NOW } from './sets-fixture';
+import { NOW, addMemorial } from './sets-fixture';
 import { owner, setterFixture, type SetterFixture } from './setter-fixture';
 
 let f: SetterFixture;
@@ -228,6 +228,40 @@ describe('wall line', () => {
     // a 90 degree turn takes the same pin to the matching spot beside the turned line
     expect((await putLine(id, [[450, 300], [450, 400]])).status).toBe(200);
     expect(f.db.prepare('select pin_x, pin_y from setter_climbs where wall_id = ? and pin_x = 445', ).all(id)).toEqual([{ pin_x: 445, pin_y: 350 }]);
+  });
+
+  it('moves the live climb with its setter climb, and leaves it when the setter climb was skipped', async () => {
+    const id = await made();
+    await setUp(id);
+    const row = f.db.prepare('select id, live_climb_id as l from setter_climbs where pin_x = 350 and wall_id = ?').get(id) as { id: string; l: string };
+    expect(row.l).toBeTruthy();
+    const liveBefore = f.db.prepare('select pin_x, pin_y from climbs where id = ?').get(row.l);
+    // a save that slips in between makes the setter update do nothing; the map's dot must then stay too
+    f.db.exec(`create trigger skip_it before update on setter_climbs when new.id = '${row.id}' begin select raise(ignore); end`);
+    expect((await putLine(id, [[400, 350], [500, 350]])).status).toBe(200);
+    expect(f.db.prepare('select pin_x, pin_y from climbs where id = ?').get(row.l)).toEqual(liveBefore);
+    f.db.exec('drop trigger skip_it');
+    // the next save moves both together
+    expect((await putLine(id, [[400, 400], [500, 400]])).status).toBe(200);
+    const setterPin = f.db.prepare('select pin_x, pin_y from setter_climbs where id = ?').get(row.id);
+    expect(setterPin).not.toEqual({ pin_x: 350, pin_y: 305 });
+    expect(f.db.prepare('select pin_x, pin_y from climbs where id = ?').get(row.l)).toEqual(setterPin);
+  });
+
+  it('carries the pins of a planned set too', async () => {
+    const id = await made();
+    f.db.exec(`insert into setter_sets (id, gym_id, wall_id, name, set_date, status, created_at) values ('ps', 'sst', '${id}', 'Plan', 1, 'pending', 0)`);
+    f.db.exec(`insert into setter_climbs (id, set_id, wall_id, status, pin_x, pin_y, created_at, updated_at) values ('pc', 'ps', '${id}', 1, 350, 305, 0, 0)`);
+    expect((await putLine(id, [[400, 350], [500, 350]])).status).toBe(200);
+    expect(f.db.prepare("select pin_x, pin_y from setter_climbs where id = 'pc'").get()).toEqual({ pin_x: 450, pin_y: 355 });
+  });
+
+  it('refuses another gym’s wall', async () => {
+    addMemorial(f.db);
+    const s = await f.signIn('sam');
+    f.addStaff(s.email, 'admin');
+    const res = await putLine('memorial-w1', [[0, 0], [90, 0]], s.cookie);
+    expect([403, 404]).toContain(res.status);
   });
 
   it('refuses a line too short to be a wall, and a setter, and a Plastic-run gym', async () => {

@@ -374,20 +374,30 @@ adminRoutes.put('/walls/:id/line', async (c) => {
   const { outline, iso, labelAt } = wallGeometry(face);
   const { results: pins } = await db
     .prepare(
-      `SELECT c.id, c.pin_x, c.pin_y, c.live_climb_id FROM setter_climbs c JOIN setter_sets s ON s.id = c.set_id
-       WHERE s.wall_id = ? AND s.status = 'current' AND c.deleted_at IS NULL AND c.pin_x IS NOT NULL AND c.pin_y IS NOT NULL`,
+      `SELECT c.id, c.pin_x, c.pin_y, c.live_climb_id, c.version FROM setter_climbs c JOIN setter_sets s ON s.id = c.set_id
+       WHERE s.wall_id = ? AND s.status IN ('current', 'pending') AND c.deleted_at IS NULL AND c.pin_x IS NOT NULL AND c.pin_y IS NOT NULL`,
     )
     .bind(w.id)
-    .all<{ id: string; pin_x: number; pin_y: number; live_climb_id: string | null }>();
+    .all<{ id: string; pin_x: number; pin_y: number; live_climb_id: string | null; version: number }>();
   const at = Date.now();
   const moves = pins.flatMap((p) => {
     const [x, y] = carryPin(was, face, [p.pin_x, p.pin_y]);
     return [
       // Guarded on the pin read above, so a climb moved since then keeps the spot it was just given.
       db
-        .prepare('UPDATE setter_climbs SET pin_x = ?, pin_y = ?, version = version + 1, updated_at = max(updated_at + 1, ?) WHERE id = ? AND pin_x IS ? AND pin_y IS ?')
-        .bind(x, y, at, p.id, p.pin_x, p.pin_y),
-      ...(p.live_climb_id ? [db.prepare('UPDATE climbs SET pin_x = ?, pin_y = ? WHERE id = ?').bind(x, y, p.live_climb_id)] : []),
+        .prepare('UPDATE setter_climbs SET pin_x = ?, pin_y = ?, version = version + 1, updated_at = max(updated_at + 1, ?) WHERE id = ? AND version = ? AND pin_x IS ? AND pin_y IS ?')
+        .bind(x, y, at, p.id, p.version, p.pin_x, p.pin_y),
+      // The map's dot moves only if the setter climb's save above landed (its next version, the new spot), and only a climb of this wall.
+      ...(p.live_climb_id
+        ? [
+            db
+              .prepare(
+                `UPDATE climbs SET pin_x = ?, pin_y = ? WHERE id = ? AND set_id IN (SELECT id FROM sets WHERE wall_id = ?)
+                 AND EXISTS (SELECT 1 FROM setter_climbs WHERE id = ? AND version = ? AND pin_x = ? AND pin_y = ?)`,
+              )
+              .bind(x, y, p.live_climb_id, w.id, p.id, p.version + 1, x, y),
+          ]
+        : []),
     ];
   });
   await db.batch([
