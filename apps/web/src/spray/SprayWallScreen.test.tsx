@@ -13,8 +13,12 @@ vi.mock('./useSpray', () => ({
   useSprayWall: () => q,
   useSprayActions: () => ({ create: noop, save: noop, upload: noop, publish: noop, retire: noop }),
 }));
-vi.mock('./useProblems', () => ({ useMyProblems: () => ({ isPending: false, isError: false, data: { items: [] }, refetch: noop }) }));
-vi.mock('./usePhotoUrl', () => ({ usePhotoUrl: () => photoUrl }));
+const photoCalls: (string | null)[] = [];
+vi.mock('./usePhotoUrl', () => ({ usePhotoUrl: (id: string | null) => (photoCalls.push(id), photoUrl) }));
+vi.mock('./ProblemBrowser', () => ({
+  ProblemBrowser: (p: { wall: { id: string }; photo: { id: string }; url: string | null }) => <div data-problem-browser={p.wall.id} data-photo={p.photo.id} data-url={p.url ?? ''} />,
+}));
+vi.mock('./FootPresets', () => ({ FootPresets: ({ wallId }: { wallId: string }) => <div data-foot-presets={wallId} /> }));
 vi.mock('../session', async (orig) => ({ ...(await orig<typeof import('../session')>()), useMe: () => me }));
 vi.mock('@tanstack/react-router', () => ({ useRouter: () => ({ navigate: noop, history: { back: noop } }), useParams: () => ({ wallId: 'w1' }) }));
 
@@ -41,6 +45,7 @@ beforeEach(() => {
   me = { isPending: false, isError: false, data: { id: 'u1', profileComplete: true } };
   q = ready(page());
   photoUrl = { url: 'blob:abc', failed: false, retry: noop };
+  photoCalls.length = 0;
   vi.stubGlobal('navigator', { onLine: true });
 });
 
@@ -57,13 +62,25 @@ describe('SprayWallView', () => {
     expect(t).toContain("Couldn't load the spray wall.");
     expect(t).toContain('Try again');
   });
-  it('offline by flag and by network failure', () => {
+  it('offline with nothing loaded says the wall needs a connection', () => {
     q = { ...ready(undefined), isError: true, error: new TypeError('Failed to fetch') };
     expect(text(html())).toContain("You're offline. The spray wall needs a connection.");
     expect(text(html())).toContain('Try again');
     vi.stubGlobal('navigator', { onLine: false });
-    q = ready(page());
+    q = { ...ready(undefined), isPending: true };
     expect(text(html())).toContain("You're offline. The spray wall needs a connection.");
+  });
+  it('offline with the wall already loaded shows the wall, its problems and the offline line', () => {
+    vi.stubGlobal('navigator', { onLine: false });
+    q = ready(page());
+    const h = html();
+    expect(text(h)).toContain("You're offline. Showing what was loaded earlier.");
+    expect(text(h)).not.toContain('needs a connection');
+    expect(h).toContain('data-problem-browser="w1"');
+    expect(h).toContain('data-spray-photo');
+    vi.stubGlobal('navigator', { onLine: true });
+    q = { ...ready(page()), isError: true, error: new TypeError('Failed to fetch') };
+    expect(text(html())).toContain("You're offline. Showing what was loaded earlier.");
   });
   it('signed out, 401 and profile not finished', () => {
     me = { isPending: false, isError: false, data: undefined };
@@ -104,7 +121,7 @@ describe('SprayWallView', () => {
     expect(t).not.toContain("Problems for this wall aren't in the app yet.");
     expect(h).not.toContain('For staff');
   });
-  it('a published wall offers Set a problem to any signed-in player, then Your problems', () => {
+  it('a published wall offers Set a problem to any signed-in player, then the problem list', () => {
     for (const canEdit of [false, true]) {
       q = ready(page({ canEdit }));
       const h = html();
@@ -112,15 +129,29 @@ describe('SprayWallView', () => {
       expect(link).toContain('href="/spray/w1/new"');
       expect(link).toContain('Set a problem');
       expect(link).toContain('min-h-11');
-      expect(h).toContain('data-my-problems');
-      expect(h.indexOf('data-set-problem')).toBeLessThan(h.indexOf('data-my-problems'));
+      expect(h).toContain('data-problem-browser="w1"');
+      expect(h.indexOf('data-set-problem')).toBeLessThan(h.indexOf('data-problem-browser'));
+      expect(text(h)).not.toContain('Your problems');
+      expect(h).not.toContain('data-my-problems');
     }
   });
-  it('a draft wall (staff only) has no Set a problem and no Your problems', () => {
+  it('the photo and the list share one photo URL from one usePhotoUrl call', () => {
+    const h = html();
+    expect(h).toContain('data-url="blob:abc"');
+    expect(h).toContain('data-photo="p1"');
+    expect(photoCalls).toEqual(['p1']);
+  });
+  it('a draft wall (staff only) has no Set a problem and no problem list', () => {
     q = ready(page({ canEdit: true, angleLocked: false, wall: { ...page().wall, status: 'draft' } }));
     const h = html();
     expect(h).not.toContain('data-set-problem');
-    expect(h).not.toContain('data-my-problems');
+    expect(h).not.toContain('data-problem-browser');
+  });
+  it('staff get the gym foot rules panel, other climbers do not', () => {
+    q = ready(page({ canEdit: true }));
+    expect(html()).toContain('data-foot-presets="w1"');
+    q = ready(page({ canEdit: false }));
+    expect(html()).not.toContain('data-foot-presets');
   });
   it('the zoom buttons are 44 px with inset focus rings', () => {
     const buttons = html().match(/<button[^>]*aria-label="(?:Zoom in|Zoom out|Fit)"[^>]*>/g) ?? [];

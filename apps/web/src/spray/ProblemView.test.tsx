@@ -2,13 +2,23 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Pt, SprayProblem, SprayRole } from '@vekt/shared';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { browseKey } from '@vekt/shared';
 import { ApiError } from '../session';
+import { card as listCard } from './browseFixtures';
+import { DEFAULT_BROWSE } from './browseFilter';
+import { forgetVisits, startVisit } from './browseSession';
 
 const noop = () => {};
 type Q = { isPending: boolean; isError: boolean; data: SprayProblem | null | undefined; error: unknown; refetch: () => void };
 let q: Q;
 let me: { isPending: boolean; isError: boolean; data: { id: string; profileComplete: boolean } | undefined };
 let photoUrl: { url: string | null; failed: boolean; retry: () => void };
+type Pages = { items: ReturnType<typeof listCard>[]; nextCursor: string | null; total: number | null }[];
+let pages: Pages | undefined;
+const fetchNext = vi.fn(async () => ({}));
+let holdsQ: { data: { photoId: string; width: number; height: number; holds: { id: string; points: [number, number][] }[] } | null | undefined };
+vi.mock('./useBrowse', () => ({ useBrowse: () => ({ data: pages ? { pages } : undefined, hasNextPage: !!pages?.[pages.length - 1]?.nextCursor, fetchNextPage: fetchNext }) }));
+vi.mock('./useHolds', () => ({ useHolds: () => holdsQ }));
 vi.mock('./useProblems', () => ({ useProblem: () => q, useProblemActions: () => ({ remove: noop, hide: noop }) }));
 vi.mock('./usePhotoUrl', () => ({ usePhotoUrl: () => photoUrl }));
 vi.mock('../session', async (orig) => ({ ...(await orig<typeof import('../session')>()), useMe: () => me }));
@@ -27,10 +37,12 @@ const problem = (over: Partial<SprayProblem> = {}): SprayProblem => ({
   ...over,
 });
 const ready = (data: SprayProblem | null | undefined): Q => ({ isPending: false, isError: false, data, error: null, refetch: noop });
+let list: string | undefined;
+const LIST = browseKey('ph1', DEFAULT_BROWSE);
 const html = () =>
   renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
-      <ProblemViewView problemId="p1" go={noop} back={<i />} />
+      <ProblemViewView problemId="p1" list={list} go={noop} back={<i />} />
     </QueryClientProvider>,
   );
 const text = (h: string) => h.replace(/<[^>]*>/g, ' ').replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ');
@@ -39,6 +51,10 @@ beforeEach(() => {
   me = { isPending: false, isError: false, data: { id: 'u1', profileComplete: true } };
   q = ready(problem());
   photoUrl = { url: 'blob:abc', failed: false, retry: noop };
+  list = undefined;
+  pages = undefined;
+  forgetVisits();
+  holdsQ = { data: { photoId: 'ph1', width: 2048, height: 1536, holds: [1, 2, 3, 4, 5, 6].map((n) => ({ id: `h${n}`, points: sq(n) as [number, number][] })) } };
   vi.stubGlobal('navigator', { onLine: true });
 });
 
@@ -154,5 +170,122 @@ describe('ProblemViewView loaded', () => {
   it('has no game words, no due wording and no ink or grade for the setter', () => {
     q = ready(problem({ own: true, canEdit: true, canHide: true }));
     expect(text(html())).not.toMatch(/\b(xp|level|division|territory|ink|crown|scout|bounty|league|due|overdue)\b/i);
+  });
+});
+
+const mini = (id: string, over: Partial<ReturnType<typeof listCard>> = {}) => listCard({ id, name: `Problem ${id}`, holds: 'sh1,hh2,fh3,th4', ...over });
+const buttons = (h: string) => h.match(/<button[^>]*>[^<]*<\/button>/g) ?? [];
+const nav = (h: string, name: string) => buttons(h).find((b) => b.includes(`>${name}<`));
+
+describe('ProblemViewView previous and next', () => {
+  it('has neither without a list, with a list that is not a list, or when the problem is not in it', () => {
+    pages = [{ items: [mini('a'), mini('p1')], nextCursor: null, total: 2 }];
+    for (const l of [undefined, 'garbage', 'photo=ph1&sort=fresh']) {
+      list = l;
+      const t = text(html());
+      expect(t).not.toContain('Previous problem');
+      expect(t).not.toContain('Next problem');
+    }
+    list = LIST;
+    pages = [{ items: [mini('a'), mini('b')], nextCursor: null, total: 2 }];
+    expect(text(html())).not.toContain('Next problem');
+    pages = undefined;
+    expect(text(html())).not.toContain('Next problem');
+  });
+  it('has Previous problem and Next problem from the list, under the title line, both enabled in the middle', () => {
+    list = LIST;
+    pages = [{ items: [mini('a'), mini('p1'), mini('c')], nextCursor: null, total: 3 }];
+    const h = html();
+    expect(nav(h, 'Previous problem')).toBeDefined();
+    expect(nav(h, 'Next problem')).toBeDefined();
+    expect(nav(h, 'Previous problem')).not.toContain('disabled=""');
+    expect(nav(h, 'Next problem')).not.toContain('disabled=""');
+    expect(h.indexOf('V3 · Marked feet only')).toBeLessThan(h.indexOf('Previous problem'));
+    expect(h.indexOf('Next problem')).toBeLessThan(h.indexOf('data-role-list'));
+    for (const b of [nav(h, 'Previous problem')!, nav(h, 'Next problem')!]) {
+      expect(b).toContain('min-h-11');
+      expect(b).toContain('focus-visible:outline-offset-[-2px]');
+    }
+  });
+  it('disables Previous at the first item and Next at the last, but not Next when more pages remain', () => {
+    list = LIST;
+    pages = [{ items: [mini('p1'), mini('b')], nextCursor: null, total: 2 }];
+    expect(nav(html(), 'Previous problem')).toContain('disabled=""');
+    pages = [{ items: [mini('a'), mini('p1')], nextCursor: null, total: 2 }];
+    expect(nav(html(), 'Next problem')).toContain('disabled=""');
+    pages = [{ items: [mini('a'), mini('p1')], nextCursor: 'more', total: 30 }];
+    expect(nav(html(), 'Next problem')).not.toContain('disabled=""');
+  });
+  it('is a labelled group', () => {
+    list = LIST;
+    pages = [{ items: [mini('a'), mini('p1')], nextCursor: null, total: 2 }];
+    expect(html()).toMatch(/<div[^>]*role="group"[^>]*aria-label="Problems in this list"/);
+  });
+});
+
+describe('ProblemViewView more by the setter', () => {
+  it('links to the setter list on the wall, only when the setter has an id', () => {
+    const h = html();
+    const a = h.match(/<a[^>]*data-more-by[^>]*>[^<]*<\/a>/)?.[0] ?? '';
+    expect(a).toContain('href="/spray/w1"');
+    expect(a).toContain('More by Sam');
+    expect(a).toContain('min-h-11');
+    q = ready(problem({ setter: { userId: null, name: 'A climber' } }));
+    expect(text(html())).not.toContain('More by');
+    q = ready(problem({ setter: null }));
+    expect(text(html())).not.toContain('More by');
+  });
+  it('puts the setter on that wall\'s list for this visit', async () => {
+    const { showSetter } = await import('./browseSession');
+    const { SETTER_TAGS } = await import('@vekt/shared');
+    showSetter('w1', { id: 'u9', name: 'Sam' }, { presets: null, tags: SETTER_TAGS });
+    expect(startVisit('w1', { presets: null, tags: SETTER_TAGS }).state.setter).toBe('u9');
+  });
+});
+
+describe('ProblemViewView placeholder and offline', () => {
+  it('while the problem loads, draws from the card in the list and the wall holds', () => {
+    list = LIST;
+    pages = [{ items: [mini('a'), mini('p1', { name: 'Open Heron', grade: 2, footRule: { key: 'custom', text: 'Red feet' } })], nextCursor: null, total: 2 }];
+    q = { ...ready(undefined), isPending: true };
+    const h = html();
+    const t = text(h);
+    expect(h).toContain('data-problem-placeholder');
+    expect(t).toContain('Open Heron');
+    expect(t).toContain('V2 · Red feet');
+    expect(t).toContain('Set by Sam');
+    expect(h.match(/data-hold="/g)).toHaveLength(4);
+    expect(t).toContain('Previous problem');
+    expect(t).not.toContain('Delete');
+    expect(t).not.toContain('Report');
+  });
+  it('with no card, still the plain loading line', () => {
+    list = LIST;
+    pages = [{ items: [mini('a')], nextCursor: null, total: 1 }];
+    q = { ...ready(undefined), isPending: true };
+    expect(text(html())).toContain('Loading the problem');
+    expect(html()).not.toContain('data-problem-placeholder');
+  });
+  it('offline with the problem already loaded shows it, with the offline line', () => {
+    vi.stubGlobal('navigator', { onLine: false });
+    const h = html();
+    expect(text(h)).toContain("You're offline. Showing what was loaded earlier.");
+    expect(text(h)).toContain('Quiet Otter');
+    expect(h).toContain('data-problem-page');
+  });
+  it('offline and not loaded, but in the list, shows the card with the offline line', () => {
+    vi.stubGlobal('navigator', { onLine: false });
+    list = LIST;
+    pages = [{ items: [mini('p1', { name: 'Open Heron' })], nextCursor: null, total: 1 }];
+    q = { ...ready(undefined), isPending: true };
+    const h = html();
+    expect(h).toContain('data-problem-placeholder');
+    expect(text(h)).toContain("You're offline. Showing what was loaded earlier.");
+    expect(text(h)).toContain('Open Heron');
+  });
+  it('offline, not loaded and not in the list, says problems need a connection', () => {
+    vi.stubGlobal('navigator', { onLine: false });
+    q = { ...ready(undefined), isPending: true };
+    expect(text(html())).toContain("You're offline. Problems need a connection.");
   });
 });

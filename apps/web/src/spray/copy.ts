@@ -1,6 +1,9 @@
 // Plain words for the spray wall screens: the angle line, link labels and one line per refused or failed write.
 export const angleLine = (deg: number): string => `${deg}°`;
-export const wallLinkLabel = (w: { name: string; angleDeg: number }): string => `${w.name} · ${angleLine(w.angleDeg)}`;
+export const wallCount = (n: number): string => (n === 0 ? 'No problems yet' : n === 1 ? '1 problem' : `${n} problems`);
+/** `Steep · 40° · 12 problems`. A draft wall (staff only) has no problems to count, and a list item without a count reads as before. */
+export const wallLinkLabel = (w: { name: string; angleDeg: number; problemCount?: number; status?: string }): string =>
+  `${w.name} · ${angleLine(w.angleDeg)}${w.problemCount === undefined || w.status === 'draft' ? '' : ` · ${wallCount(w.problemCount)}`}`;
 
 const codeOf = (e: unknown): string => (typeof e === 'object' && e !== null && typeof (e as { code?: unknown }).code === 'string' ? (e as { code: string }).code : '');
 

@@ -1,6 +1,6 @@
 import { SprayProblemCreateSchema, randomProblemName, type SprayProblem } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
-import { form, formCreate, formDirty, formIssue, formPatch, initForm, issueLine } from './problemForm';
+import { form, formCreate, formDirty, formIssue, formPatch, initForm, issueLine, presetOf } from './problemForm';
 
 const H = '00000000-0000-4000-8000-000000000001';
 const U = '00000000-0000-4000-8000-0000000000aa';
@@ -99,5 +99,21 @@ describe('formPatch', () => {
   it('a blank description over none is no change; clearing one sends null', () => {
     expect(formPatch({ ...same, description: '   ' }, p)).toEqual({});
     expect(formPatch({ ...same, description: '' }, stored({ description: 'Old' }))).toEqual({ description: null });
+  });
+});
+
+describe('gym foot-rule presets', () => {
+  const presets = [{ id: 'a', label: 'Red feet' }, { id: 'b', label: 'No heel hooks' }];
+  it('choosing one sets custom with the preset text, which is what is sent', () => {
+    const f = form(initForm(null), { type: 'preset', label: 'Red feet' });
+    expect(f).toMatchObject({ footKey: 'custom', footText: 'Red feet' });
+    expect(formIssue({ ...f, name: 'Quiet Otter' })).toBeNull();
+    expect(formCreate({ ...f, name: 'Quiet Otter' }, U, 'draft', holds).footRule).toEqual({ key: 'custom', text: 'Red feet' });
+  });
+  it('finds the preset a form matches, ignoring case and spaces', () => {
+    expect(presetOf({ ...initForm(null), footKey: 'custom', footText: ' red FEET ' }, presets)).toEqual(presets[0]);
+    expect(presetOf({ ...initForm(null), footKey: 'custom', footText: 'Own words' }, presets)).toBeNull();
+    expect(presetOf({ ...initForm(null), footKey: 'marked', footText: 'Red feet' }, presets)).toBeNull();
+    expect(presetOf({ ...initForm(null), footKey: 'custom', footText: 'Red feet' }, [])).toBeNull();
   });
 });

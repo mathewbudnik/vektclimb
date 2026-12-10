@@ -17,6 +17,7 @@ export type FormAction =
   | { type: 'grade'; value: number | null }
   | { type: 'footKey'; value: FootRuleKey }
   | { type: 'footText'; value: string }
+  | { type: 'preset'; label: string }
   | { type: 'tag'; value: string }
   | { type: 'description'; value: string };
 
@@ -37,6 +38,9 @@ export function form(f: Form, a: FormAction): Form {
       return { ...f, footKey: a.value };
     case 'footText':
       return { ...f, footText: a.value };
+    case 'preset':
+      // A gym preset is stored as the problem's own words, so removing the preset later changes nothing.
+      return { ...f, footKey: 'custom', footText: a.label };
     case 'description':
       return { ...f, description: a.value };
     case 'tag':
@@ -44,6 +48,10 @@ export function form(f: Form, a: FormAction): Form {
       return f.tags.length >= SPRAY_PROBLEM_TAGS_MAX ? f : { ...f, tags: [...f.tags, a.value] };
   }
 }
+
+/** The gym preset a custom foot rule reads as, if any. Case and outer spaces don't matter, as in the worker's filter. */
+export const presetOf = (f: Form, presets: { id: string; label: string }[]): { id: string; label: string } | null =>
+  f.footKey === 'custom' ? (presets.find((p) => p.label.trim().toLowerCase() === f.footText.trim().toLowerCase()) ?? null) : null;
 
 export type Issue = 'name_empty' | 'name_long' | 'name_chars' | 'description_long' | 'description_chars' | 'foot_empty' | 'foot_long' | 'foot_chars' | 'link';
 

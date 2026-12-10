@@ -13,6 +13,8 @@ let me: { isPending: boolean; isError: boolean; data: { id: string; profileCompl
 let photoUrl: { url: string | null; failed: boolean; retry: () => void };
 vi.mock('./useSpray', () => ({ useSprayWall: () => wallQ }));
 vi.mock('./useHolds', () => ({ useHolds: () => holdsQ }));
+let rules: { data: { canEdit: boolean; presets: { id: string; label: string }[] } | undefined } = { data: undefined };
+vi.mock('./useBrowse', () => ({ useFootRules: () => rules }));
 vi.mock('./useProblems', () => ({ useProblem: () => problemQ, useProblemActions: () => ({ create: noop, patch: noop }) }));
 vi.mock('./usePhotoUrl', () => ({ usePhotoUrl: () => photoUrl }));
 vi.mock('../session', async (orig) => ({ ...(await orig<typeof import('../session')>()), useMe: () => me }));
@@ -57,6 +59,7 @@ beforeEach(() => {
   holdsQ = ready(holdSet());
   problemQ = ready(undefined);
   photoUrl = { url: 'blob:abc', failed: false, retry: noop };
+  rules = { data: undefined };
   vi.stubGlobal('navigator', { onLine: true });
 });
 
@@ -239,6 +242,27 @@ describe('DetailsStep', () => {
     for (const w of ['Marked feet only', 'Any feet', 'Feet follow hands', 'No feet', 'Your own words']) expect(text(h)).toContain(w);
     expect(h).not.toContain('data-foot-text');
     expect(view({ form: { ...initForm(null), footKey: 'custom' } })).toContain('data-foot-text');
+  });
+  it('lists the gym presets after the four built-ins and before Your own words', () => {
+    const presets = [{ id: 'a', label: 'Red feet' }, { id: 'b', label: 'No heel hooks' }];
+    const h = view({ presets });
+    expect(h.match(/type="radio"/g)).toHaveLength(7);
+    const t = text(h);
+    const at = (w: string) => t.indexOf(w);
+    expect(at('No feet')).toBeLessThan(at('Red feet'));
+    expect(at('Red feet')).toBeLessThan(at('No heel hooks'));
+    expect(at('No heel hooks')).toBeLessThan(at('Your own words'));
+    expect(view()).not.toContain('Red feet');
+  });
+  it('checks the preset a custom rule matches, and shows no text box for it', () => {
+    const presets = [{ id: 'a', label: 'Red feet' }];
+    const h = view({ presets, form: { ...initForm(null), footKey: 'custom', footText: 'Red feet' } });
+    expect(h.match(/type="radio"[^>]*checked=""/g)).toHaveLength(1);
+    expect(h).toMatch(/<label[^>]*>\s*<input[^>]*checked=""[^>]*>\s*Red feet/);
+    expect(h).not.toContain('data-foot-text');
+    const own = view({ presets, form: { ...initForm(null), footKey: 'custom', footText: 'My words' } });
+    expect(own).toContain('data-foot-text');
+    expect(own).toMatch(/<label[^>]*>\s*<input[^>]*checked=""[^>]*>\s*Your own words/);
   });
   it('has 18 style chips; with 3 chosen the rest are disabled and the limit is said', () => {
     const none = view();

@@ -1,0 +1,259 @@
+// "Problems" on a wall page: everyone's published problems on the wall's current photo, or just yours, with a name search, a sort,
+// a filter sheet and a cut-out photo on every card. Router-free: links go through `go`. Game-free.
+import { SETTER_TAGS, SPRAY_BROWSE_SORTS, SPRAY_SEARCH_MAX, browseKey, type Pt, type SprayBrowseSort } from '@vekt/shared';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Segmented } from '../design/Segmented';
+import { pill } from '../design/pill';
+import { FIELD, TEXT_BUTTON } from '../lists/styles';
+import { BrowseFilterSheet } from './BrowseFilterSheet';
+import * as copy from './browseCopy';
+import { activeCount, clearedBrowse, writeBrowse, type BrowseState } from './browseFilter';
+import { rememberVisit, startVisit } from './browseSession';
+import { FOCUS_RING } from './chipStyle';
+import { ProblemCard } from './ProblemCard';
+import { problemHref } from './problemNav';
+import { useBrowse, useBrowseCount, useFootRules } from './useBrowse';
+import { useHolds } from './useHolds';
+
+const BTN = `${pill} px-4 ${FOCUS_RING}`;
+const SEARCH_DEBOUNCE_MS = 300;
+const KNOWN = { presets: null, tags: SETTER_TAGS } as const;
+
+const normal = (s: string): string | null => s.trim().slice(0, SPRAY_SEARCH_MAX) || null;
+
+export function ProblemBrowser({
+  wall,
+  photo,
+  url,
+  go,
+}: {
+  wall: { id: string };
+  gym: { slug: string; name: string };
+  photo: { id: string; width: number; height: number };
+  url: string | null;
+  go: (href: string) => void;
+}) {
+  const [visit] = useState(() => startVisit(wall.id, KNOWN));
+  const [state, setState] = useState<BrowseState>(visit.state);
+  const [setterName, setSetterName] = useState(visit.setterName);
+  const [text, setText] = useState(visit.state.q ?? '');
+  const [sheet, setSheet] = useState(false);
+  const [draft, setDraft] = useState<BrowseState | null>(null);
+  const [focusAt, setFocusAt] = useState<number | null>(null);
+  const filtersButton = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+
+  const browse = useBrowse(photo.id, state);
+  const rules = useFootRules(wall.id);
+  const holds = useHolds(photo.id, true, true);
+  const count = useBrowseCount(photo.id, sheet ? (draft ?? state) : null);
+  const pages = browse.data?.pages;
+  const items = pages?.flatMap((p) => p.items) ?? [];
+  const total = pages?.[0]?.total ?? null;
+  const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  const holdMap = useMemo(() => new Map<string, Pt[]>((holds.data?.holds ?? []).map((h) => [h.id, h.points as Pt[]])), [holds.data]);
+  const key = browseKey(photo.id, state);
+
+  // What the list looks like is kept for the visit (going back from a problem) and the filters for next time.
+  useEffect(() => {
+    rememberVisit(wall.id, state, setterName);
+    writeBrowse(wall.id, state);
+  }, [wall.id, state, setterName]);
+
+  // The search is applied 300 ms after the last keystroke.
+  useEffect(() => {
+    const q = normal(text);
+    if (q === state.q) return;
+    const timer = setTimeout(() => setState((s) => ({ ...s, q })), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [text, state.q]);
+
+  // A remembered gym foot rule that the gym has since removed is dropped, but only once the gym's rules have really loaded.
+  useEffect(() => {
+    const presets = rules.data?.presets;
+    if (!presets || !state.foot?.startsWith('p:')) return;
+    if (!presets.some((p) => `p:${p.id}` === state.foot)) setState((s) => ({ ...s, foot: null }));
+  }, [rules.data, state.foot]);
+
+  // The problem page opens from here, so its code is fetched now: a card opened later with no connection still opens.
+  useEffect(() => {
+    void import('./ProblemView');
+  }, []);
+
+  useEffect(() => {
+    if (focusAt === null) return;
+    if (browse.isFetchNextPageError) return setFocusAt(null);
+    if (items.length > focusAt) {
+      list.current?.querySelectorAll<HTMLElement>('a')[focusAt]?.focus();
+      setFocusAt(null);
+    }
+  }, [focusAt, items.length, browse.isFetchNextPageError]);
+
+  const closeSheet = () => {
+    setSheet(false);
+    setDraft(null);
+    filtersButton.current?.focus();
+  };
+  const filters = activeCount(state);
+  const narrowed = filters > 0 || state.q !== null;
+
+  let body;
+  if (pages) {
+    body =
+      items.length === 0 ? (
+        <div className="flex flex-col items-start gap-1 px-4 py-2">
+          {state.view === 'mine' && !narrowed ? (
+            <p className="text-[15px] text-fg-muted">{copy.emptyYours}</p>
+          ) : narrowed ? (
+            <>
+              <p className="text-[15px]">{copy.emptyFilter}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setState(clearedBrowse(state));
+                  setText('');
+                  setSetterName(null);
+                }}
+                className={TEXT_BUTTON}
+              >
+                {copy.clearFilters}
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="text-[15px] text-fg-muted">{copy.emptyWall}</p>
+              <a href={`/spray/${encodeURIComponent(wall.id)}/new`} onClick={(e) => (e.preventDefault(), go(`/spray/${encodeURIComponent(wall.id)}/new`))} className={TEXT_BUTTON}>Set a problem</a>
+            </>
+          )}
+        </div>
+      ) : (
+        <ul ref={list} data-problem-list aria-labelledby="problems-h" className="flex flex-col">
+          {items.map((c) => (
+            <ProblemCard key={c.id} card={c} href={problemHref(c.id, key)} holds={holdMap} photo={photo} url={url} go={go} view={state.view} />
+          ))}
+        </ul>
+      );
+  } else if (browse.isPending || !browse.isError) {
+    body =
+      offline || browse.fetchStatus === 'paused' ? (
+        <p role="status" className="px-4 py-2 text-[15px] text-fg-muted">{copy.offlineMissing}</p>
+      ) : (
+        <p role="status" className="px-4 py-2 text-[15px] text-fg-muted" aria-busy="true">{copy.loading}</p>
+      );
+  } else {
+    body =
+      offline || browse.error instanceof TypeError ? (
+        <div className="flex flex-col items-start gap-1 px-4">
+          <p role="status" className="text-[15px]">{copy.offlineMissing}</p>
+          <button type="button" onClick={() => void browse.refetch()} className={TEXT_BUTTON}>{copy.tryAgain}</button>
+        </div>
+      ) : (
+        <div className="flex flex-col items-start gap-1 px-4">
+          <p role="alert" className="text-[15px]">{copy.loadError}</p>
+          <button type="button" onClick={() => void browse.refetch()} className={TEXT_BUTTON}>{copy.tryAgain}</button>
+        </div>
+      );
+  }
+
+  return (
+    <section data-problems className="flex flex-col pt-4">
+      <div className="flex items-baseline gap-2 px-4 pb-2">
+        <h2 id="problems-h" className="text-[17px] font-semibold">Problems</h2>
+        <span role="status" data-count className="text-[15px] text-fg-muted">{total === null ? '' : `· ${total}`}</span>
+      </div>
+      <div className="flex flex-col gap-2 px-4 pb-2">
+        <Segmented label="Show" value={state.view} options={copy.views} onChange={(view) => setState({ ...state, view })} />
+        <div className="relative">
+          <input
+            type="search"
+            aria-label={copy.searchLabel}
+            placeholder={copy.searchLabel}
+            value={text}
+            maxLength={SPRAY_SEARCH_MAX}
+            onChange={(e) => setText(e.target.value)}
+            autoComplete="off"
+            enterKeyHint="search"
+            className={`${FIELD} min-h-11 pr-11 ${FOCUS_RING}`}
+          />
+          {text !== '' && (
+            <button type="button" aria-label={copy.clearSearch} onClick={() => setText('')} className={`vekt-press absolute inset-y-0 right-0 grid min-h-11 min-w-11 place-items-center text-fg-muted ${FOCUS_RING}`}>
+              <span aria-hidden="true" className="text-[20px] leading-none">×</span>
+            </button>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {state.view === 'all' && (
+            <label className="flex items-center gap-2 text-[13px] text-fg-muted">
+              {copy.sortLabel}
+              <select aria-label={copy.sortLabel} value={state.sort} onChange={(e) => setState({ ...state, sort: e.target.value as SprayBrowseSort })} className={`${FIELD} min-h-11 w-auto ${FOCUS_RING}`}>
+                {SPRAY_BROWSE_SORTS.map((s) => (
+                  <option key={s} value={s}>{copy.sortLabels[s]}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          <button
+            ref={filtersButton}
+            type="button"
+            data-open-filters
+            aria-haspopup="dialog"
+            onClick={() => {
+              setDraft(state);
+              setSheet(true);
+            }}
+            className={BTN}
+          >
+            {copy.filtersButton(filters)}
+          </button>
+          {state.setter && (
+            <span data-setter-chip className="inline-flex min-h-11 items-center gap-1 rounded-full bg-tile pl-4 text-[15px] ring-1 ring-inset ring-hair-strong">
+              {copy.setterChip(setterName ?? copy.anon)}
+              <button
+                type="button"
+                aria-label={`Remove ${copy.setterChip(setterName ?? copy.anon)}`}
+                onClick={() => {
+                  setState({ ...state, setter: null });
+                  setSetterName(null);
+                }}
+                className={`vekt-press grid min-h-11 min-w-11 place-items-center rounded-full ${FOCUS_RING}`}
+              >
+                <span aria-hidden="true" className="text-[20px] leading-none">×</span>
+              </button>
+            </span>
+          )}
+        </div>
+      </div>
+      {pages && (offline || browse.error instanceof TypeError) && <p role="status" className="px-4 pb-2 text-[13px] text-fg-muted">{copy.offlineCached}</p>}
+      {body}
+      {pages && browse.hasNextPage && (
+        <div className="flex flex-col items-start gap-1 px-4 pt-2">
+          {browse.isFetchNextPageError && <p role="alert" className="text-[15px]">{copy.moreError}</p>}
+          <button
+            type="button"
+            disabled={browse.isFetchingNextPage}
+            onClick={() => {
+              setFocusAt(items.length);
+              void browse.fetchNextPage();
+            }}
+            className={BTN}
+          >
+            {copy.showMore}
+          </button>
+        </div>
+      )}
+      {sheet && (
+        <BrowseFilterSheet
+          state={state}
+          presets={rules.data?.presets ?? []}
+          count={count}
+          onDraft={setDraft}
+          onClose={closeSheet}
+          onApply={(s) => {
+            setState(s);
+            closeSheet();
+          }}
+        />
+      )}
+    </section>
+  );
+}

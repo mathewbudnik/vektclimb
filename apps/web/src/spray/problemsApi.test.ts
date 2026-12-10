@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../session';
-import { createProblem, deleteProblem, fetchMyProblems, fetchProblem, hideProblem, patchProblem, sprayMyProblemsKey, sprayProblemKey, type ProblemError } from './problemsApi';
+import { createProblem, deleteProblem, fetchProblem, hideProblem, patchProblem, sprayProblemKey, type ProblemError } from './problemsApi';
 
 const reply = (status: number, body?: unknown) => new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const stub = (res: Response) => {
@@ -23,7 +23,6 @@ const body = { id: 'u', name: 'N', grade: 3, footRule: { key: 'marked' as const 
 describe('keys', () => {
   it('are stable arrays under spray', () => {
     expect(sprayProblemKey('p1')).toEqual(['spray', 'problem', 'p1']);
-    expect(sprayMyProblemsKey('w1')).toEqual(['spray', 'myProblems', 'w1']);
   });
 });
 
@@ -60,11 +59,5 @@ describe('calls', () => {
     const f = stub(reply(200, { hidden: true }));
     expect(await hideProblem('p1', true)).toEqual({ hidden: true });
     expect(f).toHaveBeenCalledWith('/api/spray/problems/p1/hide', expect.objectContaining({ method: 'POST', body: JSON.stringify({ hidden: true }) }));
-  });
-  it('my problems parses the list and a 404 reads as empty', async () => {
-    stub(reply(200, { items: [{ id: 'a', name: 'A', grade: null, status: 'draft', hidden: false, holdCount: 3, updatedAt: 1, publishedAt: null }] }));
-    expect((await fetchMyProblems('w1')).items).toHaveLength(1);
-    stub(reply(404, { error: 'not_found' }));
-    expect((await fetchMyProblems('w1')).items).toEqual([]);
   });
 });

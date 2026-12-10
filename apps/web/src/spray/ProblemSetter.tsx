@@ -32,13 +32,14 @@ import { CHIP } from './chipStyle';
 import { HoldPicker } from './HoldPicker';
 import { PhotoViewer, type KeyContext } from './PhotoViewer';
 import { ProblemLayer, type ProblemHold } from './ProblemLayer';
-import { form, formIssue, initForm, issueLine, type Form, type FormAction, type Issue } from './problemForm';
+import { form, formIssue, initForm, issueLine, presetOf, type Form, type FormAction, type Issue } from './problemForm';
 import { clearBackup, readBackup, writeBackup, type Backup } from './problemBackup';
 import { initPick, loadDropped, pick, pickCounts, pickProblem, pickedHolds } from './problemPick';
 import { holdsChanged, isDirty, makeOnce, runSave, type SaveKind } from './problemSave';
 import { signedOut, type ProblemError } from './problemsApi';
 import { droppedLine, holdGoneNote, leavePrompt, noHolds, notPublished, notYours, notice, pickHelp, roleProblem, roleSummaryText, saveError, stylesMax } from './problemsCopy';
 import { selectionOrder } from './holdEdits';
+import { useFootRules } from './useBrowse';
 import { useHolds } from './useHolds';
 import { usePhotoUrl } from './usePhotoUrl';
 import { useProblem, useProblemActions } from './useProblems';
@@ -115,7 +116,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-const FOOT_KEYS = [...(Object.keys(SPRAY_FOOT_RULES) as (keyof typeof SPRAY_FOOT_RULES)[]), 'custom'] as const;
+const FOOT_KEYS = Object.keys(SPRAY_FOOT_RULES) as (keyof typeof SPRAY_FOOT_RULES)[];
 const GRADES = Array.from({ length: MAX_BOULDER_GRADE + 1 }, (_, i) => i);
 const DESC_SHOW_AT = 450;
 
@@ -125,6 +126,7 @@ export function DetailsStep({
   dispatch,
   angleDeg,
   issue,
+  presets = [],
   rand = Math.random,
   onBack,
   onNext,
@@ -133,11 +135,17 @@ export function DetailsStep({
   dispatch: Dispatch<FormAction>;
   angleDeg: number;
   issue: Issue | null;
+  /** The gym's own foot rules. One is stored as the problem's own words, so the problem keeps it if the gym removes the rule. */
+  presets?: { id: string; label: string }[];
   rand?: () => number;
   onBack?: () => void;
   onNext?: () => void;
 }) {
   const full = f.tags.length >= 3;
+  // Own words that read exactly as a gym rule show as that rule, unless "Your own words" was picked on purpose (so typing never flips the box away).
+  const [own, setOwn] = useState<boolean | null>(null);
+  const matched = presetOf(f, presets);
+  const isOwn = f.footKey === 'custom' && (own ?? matched === null);
   return (
     <div data-details className="flex flex-col gap-4 pb-6">
       <StepLine step="details" />
@@ -161,11 +169,21 @@ export function DetailsStep({
         <legend className="pb-1 text-[15px] font-medium">Foot rule</legend>
         {FOOT_KEYS.map((key) => (
           <label key={key} className="flex min-h-11 items-center gap-3 text-[15px]">
-            <input type="radio" name="foot-rule" value={key} checked={f.footKey === key} onChange={() => dispatch({ type: 'footKey', value: key })} className="size-5 accent-[var(--fg)]" />
-            {key === 'custom' ? 'Your own words' : SPRAY_FOOT_RULES[key]}
+            <input type="radio" name="foot-rule" value={key} checked={f.footKey === key} onChange={() => (setOwn(null), dispatch({ type: 'footKey', value: key }))} className="size-5 accent-[var(--fg)]" />
+            {SPRAY_FOOT_RULES[key]}
           </label>
         ))}
-        {f.footKey === 'custom' && (
+        {presets.map((p) => (
+          <label key={p.id} className="flex min-h-11 items-center gap-3 text-[15px]">
+            <input type="radio" name="foot-rule" value={`p:${p.id}`} checked={!isOwn && matched?.id === p.id} onChange={() => (setOwn(false), dispatch({ type: 'preset', label: p.label }))} className="size-5 accent-[var(--fg)]" />
+            {p.label}
+          </label>
+        ))}
+        <label className="flex min-h-11 items-center gap-3 text-[15px]">
+          <input type="radio" name="foot-rule" value="custom" checked={isOwn} onChange={() => (setOwn(true), dispatch({ type: 'footKey', value: 'custom' }))} className="size-5 accent-[var(--fg)]" />
+          Your own words
+        </label>
+        {isOwn && (
           <input data-foot-text type="text" aria-label="Your own foot rule" value={f.footText} maxLength={SPRAY_FOOT_RULE_TEXT_MAX} onChange={(e) => dispatch({ type: 'footText', value: e.target.value })} className={FIELD} autoComplete="off" />
         )}
       </fieldset>
@@ -286,6 +304,7 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
   const [asking, setAsking] = useState(false);
   const [goneNote, setGoneNote] = useState(false);
   const { url, failed, retry } = usePhotoUrl(photoMeta.id);
+  const presets = useFootRules(wallId).data?.presets ?? [];
   const dropped = problem ? loadDropped(problem.holds) : 0;
   const canPickHolds = live !== null;
 
@@ -446,7 +465,7 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
           </div>
         </div>
       )}
-      {step === 'details' && <DetailsStep form={f} dispatch={dispatchForm} angleDeg={angleDeg} issue={issue} onBack={() => goStep('holds')} onNext={() => goStep('check')} />}
+      {step === 'details' && <DetailsStep form={f} dispatch={dispatchForm} angleDeg={angleDeg} issue={issue} presets={presets} onBack={() => goStep('holds')} onNext={() => goStep('check')} />}
       {step === 'check' && (
         <CheckStep
           kind={problem ? problem.status : 'new'}

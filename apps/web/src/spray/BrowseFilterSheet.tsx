@@ -1,0 +1,116 @@
+// The filter sheet over a wall's problem list: a grade range, a foot rule and up to 3 styles, with the number of problems
+// each choice leaves. Nothing applies until the last button.
+import { MAX_BOULDER_GRADE, SETTER_TAGS, SPRAY_BROWSE_TAGS_MAX, SPRAY_FOOT_RULES, gradeLabelOf } from '@vekt/shared';
+import { useState } from 'react';
+import { pill } from '../design/pill';
+import { FIELD } from '../lists/styles';
+import { Sheet } from '../safety/PersonMenu';
+import { BUILTIN_SETTER_TAGS, tagName } from '../setter/tags';
+import { clearFilters, showCount } from './browseCopy';
+import { clearedBrowse, setGrade, type BrowseState } from './browseFilter';
+import { CHIP, FOCUS_RING } from './chipStyle';
+import { stylesMax } from './problemsCopy';
+
+const GRADES = Array.from({ length: MAX_BOULDER_GRADE + 1 }, (_, i) => i);
+const SELECT = `${FIELD} min-h-11 ${FOCUS_RING}`;
+const BTN = `${pill} px-4 ${FOCUS_RING}`;
+const RADIO = `vekt-press inline-flex min-h-11 shrink-0 items-center rounded-full border border-hair-strong px-4 text-[15px] font-semibold ${FOCUS_RING} aria-checked:border-fg aria-checked:bg-fg aria-checked:text-bg aria-checked:focus-visible:outline-bg aria-checked:focus-visible:ring-2 aria-checked:focus-visible:ring-fg`;
+
+const grade = (v: string): number | null => (v === '' ? null : Number(v));
+
+function GradeSelect({ label, value, onChange }: { label: string; value: number | null; onChange: (v: number | null) => void }) {
+  return (
+    <label className="flex min-w-0 flex-1 flex-col gap-1 text-[15px]">
+      <span className="font-medium">{label}</span>
+      <select aria-label={label} value={value === null ? '' : String(value)} onChange={(e) => onChange(grade(e.target.value))} className={SELECT}>
+        <option value="">Any</option>
+        {GRADES.map((g) => (
+          <option key={g} value={g}>{gradeLabelOf(g, 'boulder')}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+export function BrowseFilterSheet({
+  state,
+  presets,
+  onApply,
+  onClose,
+  count,
+  onDraft,
+}: {
+  state: BrowseState;
+  presets: { id: string; label: string }[];
+  onApply: (s: BrowseState) => void;
+  onClose: () => void;
+  /** How many problems the choices in the sheet leave; null while counting or with no connection. */
+  count: number | null;
+  /** Hears every change, so the count can be asked for. */
+  onDraft?: (s: BrowseState) => void;
+}) {
+  const [draft, setDraft] = useState(state);
+  const change = (next: BrowseState) => {
+    setDraft(next);
+    onDraft?.(next);
+  };
+  const full = draft.tags.length >= SPRAY_BROWSE_TAGS_MAX;
+  const foot: { value: string | null; label: string }[] = [
+    { value: null, label: 'Any rule' },
+    ...Object.entries(SPRAY_FOOT_RULES).map(([key, label]) => ({ value: key, label })),
+    ...presets.map((p) => ({ value: `p:${p.id}`, label: p.label })),
+  ];
+  return (
+    <Sheet title="Filter problems" onClose={onClose}>
+      <div className="flex flex-col gap-5 pb-2">
+        <fieldset className="flex flex-col gap-2">
+          <legend className="pb-1 text-[15px] font-medium">Grade</legend>
+          <div className="flex gap-2">
+            <GradeSelect label="From" value={draft.gmin} onChange={(v) => change(setGrade(draft, v, draft.gmax))} />
+            <GradeSelect label="To" value={draft.gmax} onChange={(v) => change(setGrade(draft, draft.gmin, v))} />
+          </div>
+          <button type="button" role="switch" aria-checked={draft.vq} onClick={() => change({ ...draft, vq: !draft.vq })} className={`vekt-press flex min-h-11 items-center justify-between gap-3 text-[15px] ${FOCUS_RING}`}>
+            Include V?
+            <span aria-hidden="true" className={`relative h-6 w-10 shrink-0 rounded-full ring-1 ring-inset ring-hair-strong ${draft.vq ? 'bg-fg' : 'bg-tile'}`}>
+              <span className={`absolute top-0.5 left-0.5 size-5 rounded-full bg-bg shadow-[0_1px_3px_rgb(0_0_0/0.3)] motion-safe:transition-transform motion-safe:duration-100 ${draft.vq ? 'translate-x-4' : ''}`} />
+            </span>
+          </button>
+        </fieldset>
+        <div className="flex flex-col gap-2">
+          <p className="text-[15px] font-medium">Foot rule</p>
+          <div role="radiogroup" aria-label="Foot rule" className="flex flex-wrap gap-2">
+            {foot.map((f) => (
+              <button key={f.value ?? 'any'} type="button" role="radio" aria-checked={draft.foot === f.value} onClick={() => change({ ...draft, foot: f.value as BrowseState['foot'] })} className={RADIO}>{f.label}</button>
+            ))}
+          </div>
+        </div>
+        <div className="flex flex-col gap-2">
+          <p className="text-[15px] font-medium">Style</p>
+          <div role="group" aria-label="Style" className="flex flex-wrap gap-2">
+            {SETTER_TAGS.map((t) => {
+              const on = draft.tags.includes(t);
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  data-style={t}
+                  aria-pressed={on}
+                  disabled={!on && full}
+                  onClick={() => change({ ...draft, tags: on ? draft.tags.filter((x) => x !== t) : [...draft.tags, t] })}
+                  className={CHIP}
+                >
+                  {tagName(BUILTIN_SETTER_TAGS, t)}
+                </button>
+              );
+            })}
+          </div>
+          {full && <p className="text-[13px] text-fg-muted">{stylesMax}</p>}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => change({ ...clearedBrowse(draft), q: draft.q })} className={BTN}>{clearFilters}</button>
+          <button type="button" data-apply disabled={count === 0} onClick={() => onApply(draft)} className={`${BTN} bg-fg text-bg`}>{showCount(count)}</button>
+        </div>
+      </div>
+    </Sheet>
+  );
+}

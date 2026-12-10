@@ -1,12 +1,11 @@
 // The problem calls (/api/spray/walls/:id/problems, /api/spray/problems/:id). Online only. A 404 on a read is data ("not available");
 // a failed write throws an ApiError that also carries what the worker said (reason, limit, field, version) for problemsCopy.ts.
-import type { SprayMyProblems, SprayProblem, SprayProblemCreate, SprayProblemPatch } from '@vekt/shared';
+import type { SprayProblem, SprayProblemCreate, SprayProblemPatch } from '@vekt/shared';
 import { ApiError } from '../session';
 
 export { signedOut } from '../climber/api';
 
 export const sprayProblemKey = (id: string) => ['spray', 'problem', id] as const;
-export const sprayMyProblemsKey = (wallId: string) => ['spray', 'myProblems', wallId] as const;
 
 export type ProblemError = ApiError & { reason?: string; limit?: string; version?: number };
 
@@ -60,13 +59,4 @@ export async function hideProblem(id: string, hidden: boolean): Promise<{ hidden
   if (!res.ok) return fail(res);
   const o = (await res.json()) as { hidden?: unknown };
   return { hidden: o.hidden === true };
-}
-
-/** The caller's own problems on a wall. A wall that isn't there reads as no problems. */
-export async function fetchMyProblems(wallId: string): Promise<SprayMyProblems> {
-  const res = await fetch(wallBase(wallId), { credentials: 'same-origin' });
-  if (res.status === 404) return { items: [] };
-  if (!res.ok) return fail(res);
-  const { SprayMyProblemsSchema } = await import('@vekt/shared');
-  return SprayMyProblemsSchema.parse(await res.json());
 }

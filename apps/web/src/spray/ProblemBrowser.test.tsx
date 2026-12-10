@@ -1,0 +1,164 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { SprayProblemCard } from '@vekt/shared';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../session';
+import { card, PHOTO } from './browseFixtures';
+import { forgetVisits, rememberVisit } from './browseSession';
+import { DEFAULT_BROWSE } from './browseFilter';
+
+const noop = () => {};
+type B = {
+  isPending: boolean;
+  isError: boolean;
+  error: unknown;
+  data: { pages: { items: SprayProblemCard[]; nextCursor: string | null; total: number | null }[] } | undefined;
+  hasNextPage: boolean;
+  isFetchingNextPage: boolean;
+  isFetchNextPageError: boolean;
+  fetchStatus: 'idle' | 'fetching' | 'paused';
+  fetchNextPage: () => Promise<unknown>;
+  refetch: () => void;
+};
+let b: B;
+let rules: { isPending: boolean; isError: boolean; data: { canEdit: boolean; presets: { id: string; label: string }[] } | undefined };
+let holdsQ: { data: { holds: { id: string; points: [number, number][] }[] } | null | undefined };
+vi.mock('./useBrowse', () => ({ useBrowse: () => b, useBrowseCount: () => null, useFootRules: () => rules, useFootRuleActions: () => ({ add: noop, remove: noop }) }));
+vi.mock('./useHolds', () => ({ useHolds: () => holdsQ }));
+vi.mock('../safety/PersonMenu', () => ({ Sheet: ({ children }: { children: React.ReactNode }) => <section>{children}</section> }));
+const { ProblemBrowser } = await import('./ProblemBrowser');
+
+const page = (items: SprayProblemCard[], nextCursor: string | null = null, total: number | null = items.length) => ({ items, nextCursor, total });
+const ready = (pages: ReturnType<typeof page>[]): B => ({ isPending: false, isError: false, error: null, data: { pages }, hasNextPage: pages[pages.length - 1]?.nextCursor != null, isFetchingNextPage: false, isFetchNextPageError: false, fetchStatus: 'idle', fetchNextPage: async () => ({}), refetch: noop });
+const html = () =>
+  renderToStaticMarkup(
+    <QueryClientProvider client={new QueryClient()}>
+      <ProblemBrowser wall={{ id: 'w1' }} gym={{ slug: 'sst', name: 'SST' }} photo={{ id: 'p1', ...PHOTO }} url="blob:abc" go={noop} />
+    </QueryClientProvider>,
+  );
+const text = (h: string) => h.replace(/<[^>]*>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ');
+
+beforeEach(() => {
+  forgetVisits();
+  b = ready([page([card(), card({ id: 'a2', name: 'Open Heron', grade: null })], 'more', 23)]);
+  rules = { isPending: false, isError: false, data: { canEdit: false, presets: [] } };
+  holdsQ = { data: { holds: Array.from({ length: 8 }, (_, i) => ({ id: `h${i}`, points: [[0.1 + i * 0.05, 0.2], [0.12 + i * 0.05, 0.2], [0.12 + i * 0.05, 0.25]] })) } };
+  vi.stubGlobal('navigator', { onLine: true });
+});
+
+describe('ProblemBrowser controls', () => {
+  it('has the heading with the count, All and Yours, the search, Sort and Filters', () => {
+    const h = html();
+    expect(h).toMatch(/<h2[^>]*id="problems-h"[^>]*>Problems</);
+    expect(h).toMatch(/<[^>]*role="status"[^>]*>[^<]*· 23/);
+    expect(h).toMatch(/role="radiogroup"[^>]*aria-label="Show"/);
+    expect(text(h)).toContain('All');
+    expect(text(h)).toContain('Yours');
+    expect(h).toMatch(/<input[^>]*type="search"[^>]*/);
+    expect(h).toContain('aria-label="Search by name"');
+    const sort = h.match(/<select[^>]*aria-label="Sort"[^>]*>.*?<\/select>/)?.[0] ?? '';
+    expect(text(sort)).toBe(' Newest Easiest first Hardest first ');
+    expect(text(h)).toMatch(/Filters(?!,)/);
+    expect(h).toContain('aria-haspopup="dialog"');
+  });
+  it('hides Sort in Yours', () => {
+    rememberVisit('w1', { ...DEFAULT_BROWSE, view: 'mine' }, null);
+    expect(html()).not.toContain('aria-label="Sort"');
+  });
+  it('names the number of filters on the button, and shows the setter chip with Remove', () => {
+    rememberVisit('w1', { ...DEFAULT_BROWSE, gmin: 3, gmax: 5, vq: false, setter: 'u9' }, 'Sam');
+    const h = html();
+    expect(h).toContain('Filters, 2 on');
+    expect(text(h)).toContain('Set by Sam');
+    expect(h).toMatch(/<button[^>]*aria-label="Remove Set by Sam"/);
+  });
+  it('shows the remembered search in the box with a Clear search button', () => {
+    rememberVisit('w1', { ...DEFAULT_BROWSE, q: 'crimp' }, null);
+    const h = html();
+    expect(h).toMatch(/<input[^>]*value="crimp"/);
+    expect(h).toContain('aria-label="Clear search"');
+    expect(html()).toContain('Clear search');
+  });
+  it('every button, select and field has 44 px and an inset focus ring', () => {
+    for (const el of html().match(/<(?:button|select|input)[^>]*>/g) ?? []) {
+      if (/role="radio"/.test(el)) continue; // the segments are the shared Segmented, which is 44 px tall
+      expect(el, el).toContain('min-h-11');
+      expect(el, el).toContain('focus-visible:outline-offset-[-2px]');
+    }
+  });
+});
+
+describe('ProblemBrowser list', () => {
+  it('is a list named by the heading, one link per card, in order', () => {
+    const h = html();
+    expect(h).toMatch(/<ul[^>]*aria-labelledby="problems-h"/);
+    expect(h.match(/<li[ >]/g)).toHaveLength(2);
+    expect(h.indexOf('Quiet Otter')).toBeLessThan(h.indexOf('Open Heron'));
+    const href = h.match(/<a [^>]*href="([^"]+)"/)?.[1] ?? '';
+    expect(href.replace(/&amp;/g, '&')).toBe('/spray/problem/a1?list=photo%3Dp1%26mine%3D0%26sort%3Dnew%26vq%3D1');
+  });
+  it('shows Show more while there is another page, and not on the last', () => {
+    expect(html()).toMatch(/<button[^>]*>Show more<\/button>/);
+    b = ready([page([card()], null)]);
+    expect(html()).not.toContain('Show more');
+  });
+  it('says so when loading more failed', () => {
+    b = { ...b, isFetchNextPageError: true };
+    expect(text(html())).toContain("Couldn't load more. Try again.");
+  });
+  it('loading', () => {
+    b = { ...b, isPending: true, data: undefined, fetchStatus: 'fetching' };
+    const h = html();
+    expect(text(h)).toContain('Loading problems');
+    expect(h).toContain('aria-busy');
+  });
+  it('error with Try again', () => {
+    b = { ...b, isPending: false, isError: true, data: undefined, error: new ApiError(500, 'failed') };
+    const t = text(html());
+    expect(t).toContain("Couldn't load the problems.");
+    expect(t).toContain('Try again');
+  });
+  it('empty wall says so and offers Set a problem', () => {
+    b = ready([page([], null, 0)]);
+    const h = html();
+    expect(text(h)).toContain('No problems on this wall yet.');
+    expect(h).toMatch(/<a[^>]*href="\/spray\/w1\/new"[^>]*>Set a problem</);
+  });
+  it('no matches under a filter offers Clear filters', () => {
+    rememberVisit('w1', { ...DEFAULT_BROWSE, foot: 'none' }, null);
+    b = ready([page([], null, 0)]);
+    const t = text(html());
+    expect(t).toContain('No problems match these filters.');
+    expect(t).toContain('Clear filters');
+  });
+  it('a search with no matches is the same', () => {
+    rememberVisit('w1', { ...DEFAULT_BROWSE, q: 'zzz' }, null);
+    b = ready([page([], null, 0)]);
+    expect(text(html())).toContain('No problems match these filters.');
+  });
+  it('empty Yours', () => {
+    rememberVisit('w1', { ...DEFAULT_BROWSE, view: 'mine' }, null);
+    b = ready([page([], null, 0)]);
+    expect(text(html())).toContain('Problems you set on this wall show here.');
+  });
+  it('offline with what was loaded keeps the list and says so', () => {
+    vi.stubGlobal('navigator', { onLine: false });
+    const t = text(html());
+    expect(t).toContain("You're offline. Showing what was loaded earlier.");
+    expect(t).toContain('Quiet Otter');
+  });
+  it('offline with nothing loaded for this filter says these problems need a connection, not Loading', () => {
+    vi.stubGlobal('navigator', { onLine: false });
+    b = { ...b, isPending: true, data: undefined, fetchStatus: 'paused' };
+    const t = text(html());
+    expect(t).toContain("You're offline. These problems need a connection.");
+    expect(t).not.toContain('Loading problems');
+  });
+  it('a failed fetch that is a network failure reads the same', () => {
+    b = { ...b, isPending: false, isError: true, data: undefined, error: new TypeError('Failed to fetch') };
+    expect(text(html())).toContain("You're offline. These problems need a connection.");
+  });
+  it('has no game words, and no due wording', () => {
+    expect(text(html())).not.toMatch(/\b(xp|level|division|territory|ink|crown|scout|bounty|league|due|overdue)\b/i);
+  });
+});

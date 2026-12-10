@@ -1,0 +1,125 @@
+import { SETTER_TAGS } from '@vekt/shared';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_BROWSE, activeCount, clearedBrowse, readBrowse, setGrade, writeBrowse, type BrowseState } from './browseFilter';
+
+let store: Map<string, string>;
+let blocked = false;
+const known = { presets: ['p1', 'p2'], tags: SETTER_TAGS };
+const KEY = 'vekt.spray.browse.w1';
+
+beforeEach(() => {
+  store = new Map();
+  blocked = false;
+  vi.stubGlobal('localStorage', {
+    getItem: (k: string) => {
+      if (blocked) throw new Error('blocked');
+      return store.get(k) ?? null;
+    },
+    setItem: (k: string, v: string) => {
+      if (blocked) throw new Error('blocked');
+      store.set(k, v);
+    },
+    removeItem: (k: string) => {
+      if (blocked) throw new Error('blocked');
+      store.delete(k);
+    },
+  });
+});
+
+const some: BrowseState = { view: 'mine', sort: 'hard', gmin: 3, gmax: 5, vq: false, foot: 'p:p1', tags: ['holds-crimp'], setter: 'u9', q: 'otter' };
+
+describe('DEFAULT_BROWSE', () => {
+  it('is everything, newest first, V? in', () => {
+    expect(DEFAULT_BROWSE).toEqual({ view: 'all', sort: 'new', gmin: null, gmax: null, vq: true, foot: null, tags: [], setter: null, q: null });
+  });
+});
+
+describe('readBrowse and writeBrowse', () => {
+  it('give the defaults when nothing is stored', () => {
+    expect(readBrowse('w1', known)).toEqual(DEFAULT_BROWSE);
+  });
+  it('round-trip, but never store the search or the setter', () => {
+    writeBrowse('w1', some);
+    const raw = store.get(KEY) ?? '';
+    expect(raw).not.toContain('otter');
+    expect(raw).not.toContain('u9');
+    expect(readBrowse('w1', known)).toEqual({ ...some, setter: null, q: null });
+  });
+  it('is per wall', () => {
+    writeBrowse('w1', some);
+    expect(readBrowse('w2', known)).toEqual(DEFAULT_BROWSE);
+  });
+  it('removes the key when what is left is the default', () => {
+    writeBrowse('w1', some);
+    writeBrowse('w1', { ...DEFAULT_BROWSE, q: 'x', setter: 'u9' });
+    expect(store.has(KEY)).toBe(false);
+  });
+  it('blocked storage gives the defaults and does not throw', () => {
+    blocked = true;
+    expect(() => writeBrowse('w1', some)).not.toThrow();
+    expect(readBrowse('w1', known)).toEqual(DEFAULT_BROWSE);
+  });
+  it('drops a stored preset id or tag that is no longer known', () => {
+    writeBrowse('w1', { ...some, foot: 'p:gone', tags: ['holds-crimp', 'holds-nope'] });
+    expect(readBrowse('w1', known)).toMatchObject({ foot: null, tags: ['holds-crimp'] });
+  });
+  it('keeps a stored preset id while the presets have not loaded (null)', () => {
+    writeBrowse('w1', some);
+    expect(readBrowse('w1', { presets: null, tags: SETTER_TAGS }).foot).toBe('p:p1');
+  });
+  it('keeps a built-in foot rule whatever the presets are', () => {
+    writeBrowse('w1', { ...DEFAULT_BROWSE, foot: 'marked' });
+    expect(readBrowse('w1', { presets: [], tags: SETTER_TAGS }).foot).toBe('marked');
+  });
+  it('ignores garbage: bad JSON, wrong types, a reversed grade range', () => {
+    store.set(KEY, '{nope');
+    expect(readBrowse('w1', known)).toEqual(DEFAULT_BROWSE);
+    store.set(KEY, JSON.stringify({ view: 'x', sort: 'fresh', gmin: 99, gmax: 'a', vq: 3, foot: 7, tags: 'crimp' }));
+    expect(readBrowse('w1', known)).toEqual(DEFAULT_BROWSE);
+    store.set(KEY, JSON.stringify({ gmin: 6, gmax: 2 }));
+    const s = readBrowse('w1', known);
+    expect([s.gmin, s.gmax]).toEqual([2, 6]);
+  });
+  it('keeps at most 3 stored tags', () => {
+    store.set(KEY, JSON.stringify({ tags: SETTER_TAGS.slice(0, 5) }));
+    expect(readBrowse('w1', known).tags).toHaveLength(3);
+  });
+});
+
+describe('activeCount', () => {
+  it('is 0 for the default, whatever the view, sort, search', () => {
+    expect(activeCount(DEFAULT_BROWSE)).toBe(0);
+    expect(activeCount({ ...DEFAULT_BROWSE, view: 'mine', sort: 'easy', q: 'x' })).toBe(0);
+  });
+  it('counts the grade range, V? out, foot, tags and setter once each', () => {
+    expect(activeCount({ ...DEFAULT_BROWSE, gmin: 3, vq: false })).toBe(1);
+    expect(activeCount({ ...DEFAULT_BROWSE, gmax: 3, vq: true })).toBe(1);
+    expect(activeCount({ ...DEFAULT_BROWSE, vq: false })).toBe(1);
+    expect(activeCount({ ...DEFAULT_BROWSE, foot: 'none' })).toBe(1);
+    expect(activeCount({ ...DEFAULT_BROWSE, tags: ['holds-crimp', 'holds-jug'] })).toBe(1);
+    expect(activeCount({ ...DEFAULT_BROWSE, setter: 'u9' })).toBe(1);
+    expect(activeCount(some)).toBe(4);
+  });
+});
+
+describe('clearedBrowse', () => {
+  it('keeps the view and the sort and drops the rest', () => {
+    expect(clearedBrowse(some)).toEqual({ ...DEFAULT_BROWSE, view: 'mine', sort: 'hard' });
+  });
+});
+
+describe('setGrade', () => {
+  it('turns V? off when a range is first set and on again when it is cleared', () => {
+    const a = setGrade(DEFAULT_BROWSE, 3, null);
+    expect(a).toMatchObject({ gmin: 3, gmax: null, vq: false });
+    expect(setGrade(a, 3, 6)).toMatchObject({ gmin: 3, gmax: 6, vq: false });
+    expect(setGrade(a, null, null)).toMatchObject({ gmin: null, gmax: null, vq: true });
+  });
+  it('leaves a V? choice made with a range alone', () => {
+    const on = { ...setGrade(DEFAULT_BROWSE, 3, 5), vq: true };
+    expect(setGrade(on, 3, 6).vq).toBe(true);
+  });
+  it('swaps a reversed range', () => {
+    expect(setGrade(DEFAULT_BROWSE, 6, 2)).toMatchObject({ gmin: 2, gmax: 6 });
+  });
+});

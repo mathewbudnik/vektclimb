@@ -1,12 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../session';
 import { PhotoError } from './photo';
-import { angleLine, publishError, uploadError, wallError, wallLinkLabel } from './copy';
+import { angleLine, publishError, uploadError, wallCount, wallError, wallLinkLabel } from './copy';
 
 describe('spray copy', () => {
   it('angle and link label', () => {
     expect(angleLine(40)).toBe('40°');
     expect(wallLinkLabel({ name: '30° wall', angleDeg: 30 })).toBe('30° wall · 30°');
+  });
+  it('wall count and the link label with it', () => {
+    expect(wallCount(0)).toBe('No problems yet');
+    expect(wallCount(1)).toBe('1 problem');
+    expect(wallCount(12)).toBe('12 problems');
+    expect(wallLinkLabel({ name: 'Steep', angleDeg: 40, problemCount: 12 })).toBe('Steep · 40° · 12 problems');
+    expect(wallLinkLabel({ name: 'Steep', angleDeg: 40, problemCount: 1 })).toBe('Steep · 40° · 1 problem');
+    expect(wallLinkLabel({ name: 'Steep', angleDeg: 40, problemCount: 0 })).toBe('Steep · 40° · No problems yet');
+    expect(wallLinkLabel({ name: 'Steep', angleDeg: 40, problemCount: 0, status: 'draft' })).toBe('Steep · 40°');
   });
   it('uploadError', () => {
     const e = (code: string) => uploadError(new ApiError(400, code));

@@ -2,7 +2,7 @@ import { Link, Navigate, Outlet, createRootRoute, createRoute, createRouter, laz
 import { useQueryClient } from '@tanstack/react-query';
 import { MotionConfig } from 'motion/react';
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef } from 'react';
-import type { FeedView } from '@vekt/shared';
+import { SPRAY_LIST_PARAM_MAX, type FeedView } from '@vekt/shared';
 import { DitherDefs } from './design/Dither';
 import { Frame } from './design/Frame';
 import { whenIdle } from './design/idle';
@@ -237,7 +237,15 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/spray/$wallId/holds', component: HoldEditorScreen, pendingComponent: SprayWallLoading, pendingMs: 0 }),
   createRoute({ getParentRoute: () => rootRoute, path: '/spray/$wallId/new', component: ProblemNewScreen, pendingComponent: SprayWallLoading, pendingMs: 0 }),
   // The static `problem` segment ranks above `$wallId`, so /spray/problem/abc is a problem and never a wall called "problem".
-  createRoute({ getParentRoute: () => rootRoute, path: '/spray/problem/$problemId', component: ProblemViewScreen, pendingComponent: SprayWallLoading, pendingMs: 0 }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/spray/problem/$problemId',
+    // `list` is the problem list this problem was opened from (a browse key), for Previous and Next.
+    validateSearch: (s: Record<string, unknown>): { list?: string } => (typeof s.list === 'string' && s.list.length <= SPRAY_LIST_PARAM_MAX ? { list: s.list } : {}),
+    component: ProblemViewScreen,
+    pendingComponent: SprayWallLoading,
+    pendingMs: 0,
+  }),
   createRoute({ getParentRoute: () => rootRoute, path: '/spray/problem/$problemId/edit', component: ProblemEditScreen, pendingComponent: SprayWallLoading, pendingMs: 0 }),
   createRoute({ getParentRoute: () => rootRoute, path: '/settings', component: SettingsScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/settings/delete', component: DeleteAccountScreen }),

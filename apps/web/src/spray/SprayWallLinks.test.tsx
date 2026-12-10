@@ -7,7 +7,7 @@ let q: { isPending: boolean; isError: boolean; data: SprayWallList | undefined }
 vi.mock('./useSpray', () => ({ useSprayList: () => q, useSprayActions: () => ({ create: async () => ({}), save: async () => ({}) }) }));
 const { SprayWallLinks } = await import('./SprayWallLinks');
 
-const wall = (id: string, name: string, angleDeg: number, status: 'draft' | 'published' = 'published') => ({ id, name, angleDeg, symmetric: false, status, photo: null, problemCount: 0 });
+const wall = (id: string, name: string, angleDeg: number, status: 'draft' | 'published' = 'published', problemCount = 0) => ({ id, name, angleDeg, symmetric: false, status, photo: null, problemCount });
 const html = () =>
   renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
@@ -46,8 +46,16 @@ describe('SprayWallLinks', () => {
     expect(h).toContain('data-add-spray-wall');
     expect(text(h)).toContain('Add a spray wall');
   });
-  it('marks a draft for staff', () => {
+  it('marks a draft for staff, with no count', () => {
     q = { isPending: false, isError: false, data: { canEdit: true, canAdd: false, walls: [wall('a', '40° wall', 40, 'draft')] } };
     expect(text(html())).toContain('40° wall · 40° · Draft');
+    expect(text(html())).not.toContain('No problems yet');
+  });
+  it('shows each wall its problem count', () => {
+    q = { isPending: false, isError: false, data: { canEdit: false, canAdd: false, walls: [wall('a', 'Steep', 40, 'published', 12), wall('b', 'Slab', 20, 'published', 1), wall('c', 'Roof', 50, 'published', 0)] } };
+    const t = text(html());
+    expect(t).toContain('Steep · 40° · 12 problems');
+    expect(t).toContain('Slab · 20° · 1 problem');
+    expect(t).toContain('Roof · 50° · No problems yet');
   });
 });

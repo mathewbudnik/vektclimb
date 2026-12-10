@@ -1,7 +1,7 @@
 // One problem (/spray/problem/$problemId): the photo with the holds drawn by role, the legend, the same facts as text, and what you
 // can do with it (edit and delete your own, hide as gym staff, report someone else's). Game-free. `ProblemViewView` is router-free.
-import { useParams, useRouter } from '@tanstack/react-router';
-import { footRuleLabel, gradeLabelOf, roleCounts, type FootRuleKey, type SprayProblem } from '@vekt/shared';
+import { useParams, useRouter, useSearch } from '@tanstack/react-router';
+import { SETTER_TAGS, decodeCardHolds, footRuleLabel, gradeLabelOf, parseBrowseKey, roleCounts, type FootRuleKey, type SprayProblem, type SprayProblemCard } from '@vekt/shared';
 import { useState, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
 import { pill } from '../design/pill';
@@ -10,11 +10,17 @@ import { Sheet } from '../safety/PersonMenu';
 import { ReportSheet } from '../safety/ReportSheet';
 import { useMe } from '../session';
 import { BUILTIN_SETTER_TAGS, tagName } from '../setter/tags';
+import { anon, moreBy, next as nextWord, offlineCached, prev as prevWord } from './browseCopy';
+import { DEFAULT_BROWSE } from './browseFilter';
+import { showSetter } from './browseSession';
 import { SprayBack } from './SprayBack';
 import { signedOut } from './problemsApi';
 import { PhotoViewer } from './PhotoViewer';
 import { Legend, ProblemLayer } from './ProblemLayer';
 import { hiddenLine, removedLine, roleSummaryText, saveError } from './problemsCopy';
+import { neighbours, problemHref } from './problemNav';
+import { useBrowse } from './useBrowse';
+import { useHolds } from './useHolds';
 import { usePhotoUrl } from './usePhotoUrl';
 import { useProblem, useProblemActions } from './useProblems';
 
@@ -122,7 +128,67 @@ function Ask({ text, yes, no, onYes, onNo }: { text: string; yes: string; no: st
   );
 }
 
-function Loaded({ p, go }: { p: SprayProblem; go: (href: string) => void }) {
+type Steps = { nav: NonNullable<ReturnType<typeof neighbours>>; list: string; go: (href: string) => void; more: () => Promise<string | null> };
+
+/** Previous and Next through the list this problem was opened from. Buttons only: the arrow keys stay with the photo's pan. */
+function StepRow({ steps }: { steps: Steps }) {
+  const { nav, list, go, more } = steps;
+  return (
+    <div role="group" aria-label="Problems in this list" className="flex gap-2 px-4 pb-2">
+      <button type="button" disabled={nav.prev === null} onClick={() => nav.prev && go(problemHref(nav.prev, list))} className={BTN}>{prevWord}</button>
+      <button
+        type="button"
+        disabled={nav.next === null && !nav.needsMore}
+        onClick={() => {
+          if (nav.next) go(problemHref(nav.next, list));
+          else void more().then((id) => id && go(problemHref(id, list)));
+        }}
+        className={BTN}
+      >
+        {nextWord}
+      </button>
+    </div>
+  );
+}
+
+const KNOWN = { presets: null, tags: SETTER_TAGS } as const;
+
+/** What a card in the list can already show of its problem while the whole problem loads, or with no connection: the holds, the name and the rule. */
+function Placeholder({ card, photoId, steps, offline }: { card: SprayProblemCard; photoId: string; steps: Steps | null; offline: boolean }) {
+  const set = useHolds(photoId, true, true).data;
+  const { url, failed, retry } = usePhotoUrl(photoId);
+  const [k, setK] = useState(1);
+  const holds = new Map((set?.holds ?? []).map((h) => [h.id, h.points]));
+  const marks = decodeCardHolds(card.holds).flatMap(({ h, r }) => {
+    const points = holds.get(h);
+    return points ? [{ id: h, role: r, points, removed: false }] : [];
+  });
+  const ratio = { aspectRatio: set ? `${set.width} / ${set.height}` : '4 / 3', maxHeight: '70dvh' };
+  return (
+    <article data-problem-placeholder={card.id} className="flex flex-col pb-6">
+      <p className="px-4 pt-3 pb-3 text-[15px] text-fg-muted">
+        {gradeLabelOf(card.grade, 'boulder')} · {footRuleLabel(card.footRule.key as FootRuleKey, card.footRule.text)}
+      </p>
+      {offline && <p role="status" className="px-4 pb-2 text-[13px] text-fg-muted">{offlineCached}</p>}
+      {steps && <StepRow steps={steps} />}
+      {url && set ? (
+        <PhotoViewer photo={set} url={url} alt={`Photo of the wall with the holds of ${card.name}`} mode="view" wheel="gated" touch="pan-y" onSettle={(v) => setK(v.k)} className="w-full bg-tile" style={ratio}>
+          <ProblemLayer holds={marks} photo={set} k={k} dim chosen={null} />
+        </PhotoViewer>
+      ) : failed ? (
+        <Quiet>
+          <p role="alert" className="text-[17px] font-semibold">Couldn't load the photo.</p>
+          <button type="button" onClick={retry} className={TEXT_BUTTON}>Try again</button>
+        </Quiet>
+      ) : (
+        <div className="grid w-full place-items-center bg-tile text-[15px] text-fg-muted" style={ratio} aria-busy="true">Loading the photo</div>
+      )}
+      <p className="px-4 pt-3 text-[13px] text-fg-muted">Set by {card.setter?.name ?? anon}</p>
+    </article>
+  );
+}
+
+function Loaded({ p, go, steps, offline }: { p: SprayProblem; go: (href: string) => void; steps: Steps | null; offline: boolean }) {
   const actions = useProblemActions();
   const [dim, setDim] = useDim();
   const [k, setK] = useState(1);
@@ -153,6 +219,8 @@ function Loaded({ p, go }: { p: SprayProblem; go: (href: string) => void }) {
       <p className="px-4 pt-3 pb-3 text-[15px] text-fg-muted">
         {gradeLabelOf(p.grade, 'boulder')} · {rule} · {p.wall.name} {p.wall.angleDeg}°
       </p>
+      {offline && <p role="status" className="px-4 pb-2 text-[13px] text-fg-muted">{offlineCached}</p>}
+      {steps && <StepRow steps={steps} />}
       <Photo p={p} dim={dim} k={k} onSettle={(s) => setK(s.k)} />
       <DimSwitch on={dim} onChange={setDim} />
       <Legend />
@@ -166,7 +234,25 @@ function Loaded({ p, go }: { p: SprayProblem; go: (href: string) => void }) {
         </ul>
       )}
       {p.description && <p className="px-4 pt-3 text-[15px] leading-[1.4] whitespace-pre-line">{p.description}</p>}
-      <p className="px-4 pt-3 text-[13px] text-fg-muted">Set by {p.setter?.name ?? 'A climber'}</p>
+      <p className="px-4 pt-3 text-[13px] text-fg-muted">Set by {p.setter?.name ?? anon}</p>
+      {p.setter?.userId && (
+        <div className="px-2">
+          <a
+            data-more-by=""
+            href={wallHref}
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+              e.preventDefault();
+              // The wall page's address has no filters, so the setter travels in the session and shows as a removable chip.
+              showSetter(p.wall.id, { id: p.setter!.userId!, name: p.setter!.name }, KNOWN);
+              go(wallHref);
+            }}
+            className={TEXT_BUTTON}
+          >
+            {moreBy(p.setter.name)}
+          </a>
+        </div>
+      )}
       {p.status === 'draft' && <p data-draft className="px-4 pt-1 text-[13px] text-fg-muted">Draft</p>}
       {p.hidden && <p data-hidden role="status" className="px-4 pt-1 text-[15px]">{hiddenLine}</p>}
       {error !== null && <p role="alert" className="px-4 pt-3 text-[15px]">{saveError(error)}</p>}
@@ -205,12 +291,29 @@ function Loaded({ p, go }: { p: SprayProblem; go: (href: string) => void }) {
   );
 }
 
-/** The screen for one problem id. Router-free: links go through `go`, the back control comes in as `back`. */
-export function ProblemViewView({ problemId, go, back }: { problemId: string; go: (href: string) => void; back?: ReactNode }) {
+/** The screen for one problem id. Router-free: links go through `go`, the back control comes in as `back`. `list` is the list it was opened from. */
+export function ProblemViewView({ problemId, list, go, back }: { problemId: string; list?: string; go: (href: string) => void; back?: ReactNode }) {
   const me = useMe();
   const user = me.data ?? undefined;
   const ok = user?.profileComplete === true;
   const q = useProblem(problemId, ok);
+  const parsed = list ? parseBrowseKey(list) : null;
+  const browse = useBrowse(parsed?.photoId ?? null, parsed?.query ?? DEFAULT_BROWSE, ok && parsed !== null);
+  const pages = parsed ? (browse.data?.pages ?? []) : [];
+  const nav = list ? neighbours(pages, problemId) : null;
+  const card = pages.flatMap((pg) => pg.items).find((i) => i.id === problemId) ?? null;
+  const steps: Steps | null =
+    nav && list
+      ? {
+          nav,
+          list,
+          go,
+          more: async () => {
+            const r = await browse.fetchNextPage();
+            return neighbours(r.data?.pages ?? [], problemId)?.next ?? null;
+          },
+        }
+      : null;
   const offline = (typeof navigator !== 'undefined' && navigator.onLine === false) || q.error instanceof TypeError;
 
   let body: ReactNode;
@@ -221,13 +324,7 @@ export function ProblemViewView({ problemId, go, back }: { problemId: string; go
         <A href="/onboarding" go={go} className="vekt-cta text-[15px]">{user ? 'Finish profile' : 'Sign in'}</A>
       </Quiet>
     );
-  else if (offline)
-    body = (
-      <Quiet>
-        <p role="status" className="text-[17px] leading-[1.4]">You're offline. Problems need a connection.</p>
-        <button type="button" onClick={() => void q.refetch()} className={TEXT_BUTTON}>Try again</button>
-      </Quiet>
-    );
+  else if (q.data) body = <Loaded p={q.data} go={go} steps={steps} offline={offline} />;
   else if (q.data === null)
     body = (
       <Quiet>
@@ -235,18 +332,25 @@ export function ProblemViewView({ problemId, go, back }: { problemId: string; go
         <A href="/" go={go} className={TEXT_BUTTON}>Back to the map</A>
       </Quiet>
     );
+  else if (card && parsed && (offline || q.isPending)) body = <Placeholder card={card} photoId={parsed.photoId} steps={steps} offline={offline} />;
+  else if (offline)
+    body = (
+      <Quiet>
+        <p role="status" className="text-[17px] leading-[1.4]">You're offline. Problems need a connection.</p>
+        <button type="button" onClick={() => void q.refetch()} className={TEXT_BUTTON}>Try again</button>
+      </Quiet>
+    );
   else if (me.isPending || q.isPending) body = <Quiet><p className="text-[15px] text-fg-muted" aria-busy="true">Loading the problem</p></Quiet>;
-  else if (q.isError || me.isError || q.data === undefined)
+  else
     body = (
       <Quiet>
         <p role="alert" className="text-[17px] font-semibold">Couldn't load this problem.</p>
         <button type="button" onClick={() => void q.refetch()} className={TEXT_BUTTON}>Try again</button>
       </Quiet>
     );
-  else body = <Loaded p={q.data} go={go} />;
 
   return (
-    <Frame title={q.data?.name ?? 'Problem'} back={back}>
+    <Frame title={q.data?.name ?? card?.name ?? 'Problem'} back={back}>
       <div className="absolute inset-0 flex flex-col overflow-y-auto">
         <div className="mx-auto flex min-h-full w-full max-w-xl shrink-0 flex-col">{body}</div>
       </div>
@@ -257,8 +361,9 @@ export function ProblemViewView({ problemId, go, back }: { problemId: string; go
 export function ProblemViewScreen() {
   const router = useRouter();
   const { problemId } = useParams({ from: '/spray/problem/$problemId' });
+  const { list } = useSearch({ from: '/spray/problem/$problemId' });
   const go = (href: string) => void router.navigate({ href });
   // With no earlier screen in the app (a shared link), back goes to this problem's wall once it is known, else the map.
   const wall = useProblem(problemId, false).data?.wall.id;
-  return <ProblemViewView problemId={problemId} go={go} back={<SprayBack go={go} fallback={wall ? `/spray/${encodeURIComponent(wall)}` : '/'} />} />;
+  return <ProblemViewView problemId={problemId} list={list} go={go} back={<SprayBack go={go} fallback={wall ? `/spray/${encodeURIComponent(wall)}` : '/'} />} />;
 }

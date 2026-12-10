@@ -17,4 +17,12 @@ describe('spray problem routes', () => {
     expect(routeIds('/spray/w1')).toContain('/spray/$wallId');
     expect(routeIds('/spray/w1/holds')).toContain('/spray/$wallId/holds');
   });
+  it('the problem route keeps a list search param of at most 400 characters', () => {
+    const route = router.routesById['/spray/problem/$problemId'] as unknown as { options: { validateSearch: (s: Record<string, unknown>) => unknown } };
+    const search = (q: Record<string, unknown>) => route.options.validateSearch(q);
+    expect(search({ list: 'photo=p1&sort=new' })).toEqual({ list: 'photo=p1&sort=new' });
+    expect(search({})).toEqual({});
+    expect(search({ list: 'x'.repeat(401) })).toEqual({});
+    expect(search({ list: 7 })).toEqual({});
+  });
 });
