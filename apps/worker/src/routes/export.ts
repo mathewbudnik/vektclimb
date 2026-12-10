@@ -4,6 +4,7 @@ import { isGymSlug, pieceName } from '@vekt/shared';
 import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
 import type { Env } from '../index';
+import { NOT_VOID } from '../voids';
 
 export const exportRoutes = new Hono<{ Bindings: Env }>();
 
@@ -26,7 +27,7 @@ exportRoutes.get('/', async (c) => {
               a.hold_until AS holdUntil, a.counts_for_territory AS countsForTerritory, a.reason, a.note,
               c.grade_label AS gradeLabel, c.hold_color AS holdColor, w.name AS wall, w.gym_id AS gymId
        FROM ascents a JOIN climbs c ON c.id = a.climb_id JOIN walls w ON w.id = a.wall_id
-       WHERE a.user_id = ? ORDER BY a.logged_at, a.id`),
+       WHERE a.user_id = ? AND ${NOT_VOID} ORDER BY a.logged_at, a.id`),
     q('SELECT id, gym_id AS gymId, xp, kind, ref_id AS refId, created_at AS createdAt FROM xp_ledger WHERE user_id = ? ORDER BY created_at, id'),
     q(`SELECT s.id, s.climb_id AS climbId, s.ascent_id AS ascentId, s.grade_offset AS gradeOffset, s.styles_json AS stylesJson, s."at" AS at,
               c.grade_label AS gradeLabel, c.hold_color AS holdColor, w.name AS wall, w.gym_id AS gymId

@@ -2,6 +2,7 @@
 import { DNA_SKILLS, skillOf, type DnaClimb, type Strand } from '@vekt/shared';
 import { gradeBadges } from './grade';
 import { gymLeague } from './league';
+import { NOT_VOID } from './voids';
 
 type SendRow = {
   climb_id: string;
@@ -53,7 +54,7 @@ export async function dnaClimbs(db: D1Database, userId: string, now: number): Pr
               t.terrain AS tag_terrain, t.hold AS tag_hold, t.movement AS tag_movement
        FROM ascents a JOIN climbs c ON c.id = a.climb_id
        LEFT JOIN climb_tags t ON t.climb_id = a.climb_id AND t.user_id = a.user_id
-       WHERE a.user_id = ? AND (a.hold_until IS NULL OR a.hold_until <= ?)
+       WHERE a.user_id = ? AND (a.hold_until IS NULL OR a.hold_until <= ?) AND ${NOT_VOID}
        GROUP BY a.climb_id`,
     )
     .bind(userId, now)

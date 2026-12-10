@@ -5,6 +5,7 @@ import { requirePlayer } from '../auth';
 import { privateSessions } from '../feed/audience';
 import type { Env } from '../index';
 import { localDay } from '../sessionGroups';
+import { NOT_VOID } from '../voids';
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_MS = 86_400_000;
@@ -31,7 +32,7 @@ sessionPrivacyRoutes.put('/:gym/:day/privacy', async (c) => {
   // The local day spans at most 25 hours, so a ±1-day window around UTC midnight always holds it.
   const mid = Date.parse(`${day}T00:00:00Z`);
   const { results } = await db
-    .prepare('SELECT effective_at FROM ascents WHERE user_id = ? AND gym_id = ? AND effective_at >= ? AND effective_at < ?')
+    .prepare(`SELECT effective_at FROM ascents a WHERE a.user_id = ? AND a.gym_id = ? AND ${NOT_VOID} AND a.effective_at >= ? AND effective_at < ?`)
     .bind(player.id, gym.id, mid - DAY_MS, mid + 2 * DAY_MS)
     .all<{ effective_at: number }>();
   const dayOf = localDay(gym.timezone);

@@ -4,6 +4,7 @@ import { DNA_SKILLS, MAX_TAG_CLIMBS, NoteBodySchema, TagBodySchema, skillOf, typ
 import { Hono } from 'hono';
 import { refuseIfSuspended, requirePlayer } from '../auth';
 import type { Env } from '../index';
+import { NOT_VOID } from '../voids';
 
 const SLOTS = [
   ['terrain', 'terrain'],
@@ -36,7 +37,7 @@ tagRoutes.put('/:id/tag', async (c) => {
   const climbId = c.req.param('id');
   const climb = await db.prepare('SELECT id FROM climbs WHERE id = ?').bind(climbId).first();
   if (!climb) return c.json({ error: 'climb_not_found' }, 404);
-  const send = await db.prepare('SELECT 1 AS x FROM ascents WHERE user_id = ? AND climb_id = ? LIMIT 1').bind(player.id, climbId).first();
+  const send = await db.prepare(`SELECT 1 AS x FROM ascents a WHERE a.user_id = ? AND a.climb_id = ? AND ${NOT_VOID} LIMIT 1`).bind(player.id, climbId).first();
   if (!send) return c.json({ error: 'no_send' }, 403);
 
   await db

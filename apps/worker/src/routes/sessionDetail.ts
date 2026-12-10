@@ -23,6 +23,7 @@ import { feedContext, visibleTo, type FeedCtx } from '../feed/visible';
 import type { Env } from '../index';
 import { groupSessions, type GroupedSession, type SendRow } from '../sessionGroups';
 import { triedDays } from '../triedDays';
+import { dayEditable } from '../voids';
 
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
@@ -151,17 +152,21 @@ sessionDetailRoutes.get('/:userId/:gym/:day', async (c) => {
 
   // A note is the owner's alone: read only for their own page, never part of a shared send row.
   const notes = new Map<string, string | null>();
+  const dayMovable = new Map<string, boolean>();
   if (own && group.climbs.length > 0) {
     const ids = group.climbs.map((k) => k.ascentId);
     // Chunked: a day can hold more sends than one statement has parameters.
     const rows = await inChunks(ids, async (chunk) => {
       const { results } = await db
-        .prepare(`SELECT id, note FROM ascents WHERE user_id = ? AND id IN (${chunk.map(() => '?').join(',')})`)
+        .prepare(`SELECT id, note, counts_for_territory, hold_until FROM ascents WHERE user_id = ? AND id IN (${chunk.map(() => '?').join(',')})`)
         .bind(player.id, ...chunk)
-        .all<{ id: string; note: string | null }>();
+        .all<{ id: string; note: string | null; counts_for_territory: number; hold_until: number | null }>();
       return results;
     });
-    for (const r of rows) notes.set(r.id, r.note);
+    for (const r of rows) {
+      notes.set(r.id, r.note);
+      dayMovable.set(r.id, dayEditable(r));
+    }
   }
   const sorted = [...group.climbs].sort((a, b) => (b.gradeNum ?? -Infinity) - (a.gradeNum ?? -Infinity) || a.at - b.at);
   const minutes = visit ? Math.round((visit.last_seen - visit.first_seen) / 60_000) : null;
@@ -182,7 +187,7 @@ sessionDetailRoutes.get('/:userId/:gym/:day', async (c) => {
     climbs: sorted.map((k) => ({
       ascentId: k.ascentId, climbId: climbIds.get(k.ascentId)!, clipId: clips.get(climbIds.get(k.ascentId)!) ?? null, at: k.at, grade: k.grade, hold: k.hold, holdHex: k.color, wall: k.wall, flash: k.flash, scored: k.scored, reason: k.reason,
       // Which try a send was is the climber's own business, like the tries behind it.
-      ...(own ? { sentOnTry: k.sentOnTry ?? null, note: notes.get(k.ascentId) ?? null } : {}),
+      ...(own ? { sentOnTry: k.sentOnTry ?? null, note: notes.get(k.ascentId) ?? null, canMoveDay: dayMovable.get(k.ascentId) ?? false } : {}),
     })),
     ...(own ? { tries } : {}),
     reactions: tallies.get(id) ?? emptyTally(),

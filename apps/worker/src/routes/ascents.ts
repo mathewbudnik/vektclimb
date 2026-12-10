@@ -5,7 +5,7 @@ import { EditAscentSchema, sessionId } from '@vekt/shared';
 import { Hono } from 'hono';
 import { refuseIfSuspended, requirePlayer } from '../auth';
 import type { Env } from '../index';
-import { DELETES_PER_HOUR } from '../voids';
+import { DELETES_PER_HOUR, dayEditable } from '../voids';
 import { backdatedAt, localDay } from '../visits';
 
 const HOUR_MS = 3_600_000;
@@ -78,7 +78,7 @@ ascentRoutes.patch('/ascents/:id', async (c) => {
   let effectiveAt = send.effective_at;
   if (day !== undefined) {
     // A send that took territory (or holds) feeds the rebuild and the fresh-set bar: its day stays put.
-    if (send.counts_for_territory === 1 || send.hold_until !== null) return c.json({ error: 'day_locked' }, 409);
+    if (!dayEditable(send)) return c.json({ error: 'day_locked' }, 409);
     const now = Date.now();
     const today = localDay(now, send.timezone);
     const climb = { set_started_at: send.set_started_at, ended_at: send.ended_at, removed_at: send.removed_at };

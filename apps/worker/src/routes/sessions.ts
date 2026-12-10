@@ -6,6 +6,7 @@ import { requirePlayer } from '../auth';
 import type { Env } from '../index';
 import { groupSessions, localDay } from '../sessionGroups';
 import { triedDays } from '../triedDays';
+import { NOT_VOID, REPEAT_LIVE } from '../voids';
 
 const DAY_MS = 86_400_000;
 const WINDOW_DAYS = 84;
@@ -40,11 +41,11 @@ sessionsRoutes.get('/', async (c) => {
 
   const { results } = await db
     .prepare(
-      `SELECT a.id, a.user_id AS userId, a.wall_id AS wallId, a.effective_at AS at, a.is_flash AS flash, a.is_repeat AS repeat, a.tries_before, a.counts_for_territory AS counts, a.hold_until, a.reason,
+      `SELECT a.id, a.user_id AS userId, a.wall_id AS wallId, a.effective_at AS at, a.is_flash AS flash, CASE WHEN ${REPEAT_LIVE} THEN 0 ELSE a.is_repeat END AS repeat, a.tries_before, a.counts_for_territory AS counts, a.hold_until, a.reason,
               c.grade_label AS label, c.hold_color AS color, c.grade_numeric AS grade, w.name AS wall, g.slug AS slug, g.timezone AS tz,
               COALESCE((SELECT sum(x.xp) FROM xp_ledger x WHERE x.kind IN ('send', 'capture', 'capture_wall') AND x.ref_id = a.id), 0) AS xp
        FROM ascents a JOIN climbs c ON c.id = a.climb_id JOIN walls w ON w.id = a.wall_id JOIN gyms g ON g.id = a.gym_id
-       WHERE a.user_id = ? AND a.effective_at > ? AND a.effective_at <= ?
+       WHERE a.user_id = ? AND ${NOT_VOID} AND a.effective_at > ? AND a.effective_at <= ?
        ORDER BY a.effective_at DESC, a.id DESC`,
     )
     .bind(player.id, now - WINDOW_DAYS * DAY_MS, now)

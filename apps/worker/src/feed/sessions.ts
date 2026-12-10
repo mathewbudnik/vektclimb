@@ -7,6 +7,7 @@ import { privateSessions } from './audience';
 import { feedPeople } from './person';
 import { emptyTally } from './reactions';
 import { feedContext, visibleTo, type FeedCtx } from './visible';
+import { NOT_VOID } from '../voids';
 
 const DAY_MS = 86_400_000;
 const MAX_GRADES = 8;
@@ -16,7 +17,7 @@ export type FeedWindow = { since: number; now: number };
 export const SEND_COLUMNS = `a.id, a.user_id AS userId, a.wall_id AS wallId, a.effective_at AS at, a.is_flash AS flash, a.counts_for_territory AS counts,
   a.hold_until AS holdUntil, a.reason, c.grade_label AS label, c.hold_color AS color, c.grade_numeric AS grade, w.name AS wall, g.slug AS slug, g.timezone AS tz, 0 AS xp`;
 export const SEND_FROM = `FROM ascents a JOIN climbs c ON c.id = a.climb_id JOIN walls w ON w.id = a.wall_id JOIN gyms g ON g.id = a.gym_id
-  JOIN players p ON p.id = a.user_id`;
+  JOIN players p ON p.id = a.user_id AND ${NOT_VOID}`;
 // Characters and deleted accounts never post; unscored sends never show. Held sends are dropped by groupSessions until the hold ends.
 const SEND_WHERE = "(a.counts_for_territory = 1 OR a.reason = 'game_off') AND p.is_character = 0 AND p.deleted_at IS NULL AND a.logged_at > ? AND a.logged_at <= ?";
 

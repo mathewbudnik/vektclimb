@@ -256,6 +256,8 @@ export const SessionDetailSchema = z.object({
       sentOnTry: z.number().int().min(1).nullable().optional(),
       /** The climber's private note on this send; the owner only, null when none. */
       note: z.string().nullable().optional(),
+      /** The owner may move this send to another day (it took no territory and holds nothing); the owner only. */
+      canMoveDay: z.boolean().optional(),
     }),
   ),
   /** Tries counted that day at that gym; the owner only. */

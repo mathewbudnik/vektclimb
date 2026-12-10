@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
 import type { Env } from '../index';
 import { goalRowWeek, weeksOf, type GoalRow, type WeekRow } from '../weeks';
+import { NOT_VOID } from '../voids';
 
 const FALLBACK_TZ = 'America/Chicago';
 
@@ -16,7 +17,7 @@ async function weeksFor(env: Env, userId: string, now: number): Promise<Weeks> {
     .prepare(
       `SELECT a.id, a.effective_at AS at, a.is_flash AS flash, c.grade_numeric AS grade, w.name AS wall, g.slug AS slug, g.timezone AS tz
        FROM ascents a JOIN climbs c ON c.id = a.climb_id JOIN walls w ON w.id = a.wall_id JOIN gyms g ON g.id = a.gym_id
-       WHERE a.user_id = ? AND a.effective_at <= ?
+       WHERE a.user_id = ? AND ${NOT_VOID} AND a.effective_at <= ?
        ORDER BY a.effective_at, a.id`,
     )
     .bind(userId, now)

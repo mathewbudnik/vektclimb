@@ -7,6 +7,7 @@ import { feedPeople } from './person';
 import { sendRows, type FeedWindow } from './sessions';
 import { feedContext, visibleTo, type FeedCtx } from './visible';
 import { weekEndsAt } from './week';
+import { NOT_VOID } from '../voids';
 
 const DAY_MS = 86_400_000;
 // A league week is 7 days, the bridge week 10: a week closing in the window started at most this long before it.
@@ -42,7 +43,7 @@ async function gradeEvents(db: D1Database, ids: string[], w: FeedWindow): Promis
       const { results } = await db
         .prepare(
           `SELECT a.user_id, MAX(c.grade_numeric) AS best FROM ascents a JOIN climbs c ON c.id = a.climb_id
-           WHERE a.user_id IN (${marks(chunk.length)}) AND (a.counts_for_territory = 1 OR a.reason = 'game_off') AND (a.hold_until IS NULL OR a.hold_until <= ?)
+           WHERE a.user_id IN (${marks(chunk.length)}) AND (a.counts_for_territory = 1 OR a.reason = 'game_off') AND (a.hold_until IS NULL OR a.hold_until <= ?) AND ${NOT_VOID}
              AND a.logged_at <= ? AND c.grade_numeric IS NOT NULL GROUP BY a.user_id`,
         )
         .bind(...chunk, w.now, w.since)
