@@ -125,13 +125,12 @@ describe('WallSheet with the game off', () => {
     mockSignedIn = true;
   });
 
-  it('game off: no "FA open" on a fresh wall; game on still shows it', () => {
-    mockSetStatus = 'fresh';
+  it('game off: no "of N sent" count while the sent list loads', () => {
     mockGameOn = false;
-    expect(shown()).not.toContain('data-climb-fa');
-    mockGameOn = true;
-    expect(shown()).toContain('data-climb-fa');
-    mockSetStatus = 'turf';
+    mockSent = undefined;
+    expect(shown()).not.toContain('data-sent-count');
+    mockSent = new Set(['c0', 'c2', 'c5']);
+    expect(shown()).toContain('data-sent-count');
   });
 
   it('game on: tier groups are unchanged', () => {

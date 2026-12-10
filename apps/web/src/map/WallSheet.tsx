@@ -616,7 +616,7 @@ function SheetContent({
           </div>
         </div>
         <div className="mt-1 max-w-[46ch]">
-          {!gameOn && canLog && (
+          {!gameOn && canLog && sentIds && (
             <p data-sent-count className="text-[15px] leading-[1.4] tabular-nums">
               {sentCount} of {plain.length} sent
             </p>
