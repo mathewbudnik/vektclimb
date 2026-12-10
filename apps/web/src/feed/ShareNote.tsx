@@ -21,7 +21,7 @@ export function useShare() {
   return { note, share };
 }
 
-export function ShareNote({ note }: { note: Note }) {
+export function ShareNote({ note, label = 'Session link' }: { note: Note; label?: string }) {
   return (
     <div role="status" data-share-note={note?.kind} className={note ? 'flex flex-col gap-1 px-4 pb-2.5 text-[13px] text-fg-muted' : 'sr-only'}>
       {note?.kind === 'copied' && 'Link copied'}
@@ -30,7 +30,7 @@ export function ShareNote({ note }: { note: Note }) {
           <span>Couldn't copy. Here's the link:</span>
           <input
             readOnly
-            aria-label="Session link"
+            aria-label={label}
             value={note.url}
             onFocus={(e) => e.currentTarget.select()}
             onClick={(e) => e.currentTarget.select()}

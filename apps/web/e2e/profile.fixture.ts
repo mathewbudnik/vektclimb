@@ -75,6 +75,7 @@ export async function mockProfile(page: Page, me: typeof ME | null | number, pro
   const pyramid = { sends: 0, flashes: 0, hardest: null, rows: [] };
   await page.route('**/api/me/climbs?*', (r) => r.fulfill(json({ climbs: {} })));
   await page.route('**/api/me/projects', (r) => r.fulfill(json({ open: [], sent: [], tries: 0 })));
+  await page.route('**/api/me/lists', (r) => r.fulfill(json({ lists: [] })));
   await page.route('**/api/me/progress', (r) =>
     r.fulfill(json({ pyramid: { d30: pyramid, d90: pyramid, all: pyramid }, bests: { hardestSend: null, hardestFlash: null, sessionSends: null, weekRun: null }, currentRun: 0 })),
   );

@@ -13,6 +13,7 @@ import { ClimberDna, DnaView } from '../profile/dna/ClimberDna';
 import { MADE_UP_DNA } from '../profile/dna/fixtures';
 import { ProgressSection } from '../profile/progress/ProgressSection';
 import { useProfile } from '../profile/useProfile';
+import { ListsEntry } from '../lists/ListsEntry';
 import { ProjectsEntry } from '../projects/ProjectsEntry';
 import { SessionsSection } from '../sessions/SessionsSection';
 import { WeekModule } from '../sessions/WeekModule';
@@ -234,6 +235,7 @@ function Signed({ name, tier, provisional, profile, grade, ink, meId }: { name: 
             <Section title="Sessions" className={gameOn ? 'lg:col-span-7' : 'lg:col-span-12'}>
               <SessionsSection enabled />
               <ProjectsEntry />
+              <ListsEntry />
             </Section>
             {gameOn && (
             <Section title="Trophies" className="lg:col-span-5">

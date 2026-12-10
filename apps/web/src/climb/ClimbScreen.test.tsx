@@ -346,6 +346,17 @@ describe('back to the map', () => {
     mockState = { kind: 'page', page: page({ live: false }) };
     expect(render()).not.toContain('Report this climb');
   });
+
+  it('offers Add to list on a live page for a signed-in climber only', () => {
+    expect(render()).toContain('data-add-to-list');
+    mockSignedIn = false;
+    expect(render()).not.toContain('data-add-to-list');
+    mockSignedIn = true;
+    mockState = { kind: 'page', page: page({ live: false }) };
+    expect(render()).not.toContain('data-add-to-list');
+    mockState = { kind: 'offline', climb: { id: 'c1', gymSlug: 'sst', wallId: 'w1', wallName: 'Comp Wall 15', grade: 'V4', holdColor: '#f5d90a', holdColor2: null } } as never;
+    expect(render()).not.toContain('data-add-to-list');
+  });
 });
 
 describe('ReportSheet for a climb', () => {

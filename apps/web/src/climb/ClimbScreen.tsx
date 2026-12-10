@@ -21,6 +21,7 @@ import { TagOnly, tagRunFor } from '../log/TagOnly';
 import type { TickRun } from '../log/TickMoment';
 import { skillLabel } from '../log/tags';
 import { cachedFix, useLogQueue, type LogOutcome } from '../log/useLogQueue';
+import { ListsGate } from '../lists/AddToList';
 import { useMe } from '../session';
 import { Sheet } from '../safety/PersonMenu';
 import { ReportSheet } from '../safety/ReportSheet';
@@ -280,6 +281,7 @@ function Body({ id }: { id: string }) {
         <p data-climb-retired className="px-4 pt-4 text-[17px] leading-[1.4]">This climb is no longer on the wall</p>
       ) : null}
       {!p || p.live ? <Actions c={c} gym={asGym(c.gymSlug, slug)} youSent={p?.youSent ?? false} setDate={p?.setDate ?? null} /> : null}
+      {p?.live ? <ListsGate climbId={p.id} /> : null}
       {p && <RatingPanel p={p} />}
       {p && <Details p={p} />}
       {p && <ClimbComments p={p} />}

@@ -31,6 +31,8 @@ const ClimbScreen = lazyRouteComponent(() => import('./climb/ClimbScreen'), 'Cli
 const InboxScreen = lazyRouteComponent(() => import('./screens/Inbox'), 'InboxScreen');
 const SettingsScreen = lazyRouteComponent(() => import('./screens/Settings'), 'SettingsScreen');
 const ProjectsScreen = lazyRouteComponent(() => import('./projects/ProjectsScreen'), 'ProjectsScreen');
+const ListsScreen = lazyRouteComponent(() => import('./lists/ListsScreen'), 'ListsScreen');
+const ListPage = lazyRouteComponent(() => import('./lists/ListPage'), 'ListPage');
 const DeleteAccountScreen = lazyRouteComponent(() => import('./screens/DeleteAccount'), 'DeleteAccountScreen');
 const RestoreScreen = lazyRouteComponent(() => import('./screens/Restore'), 'RestoreScreen');
 const OnboardingScreen = lazyRouteComponent(() => import('./screens/Onboarding'), 'OnboardingScreen');
@@ -218,6 +220,8 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/climb/$id', component: ClimbScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/inbox', component: InboxScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/projects', component: ProjectsScreen }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/lists', component: ListsScreen }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/lists/$id', component: ListPage }),
   createRoute({ getParentRoute: () => rootRoute, path: '/settings', component: SettingsScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/settings/delete', component: DeleteAccountScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/restore', component: RestoreScreen }),
