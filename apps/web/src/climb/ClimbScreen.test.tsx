@@ -68,6 +68,7 @@ const page = (over: Partial<ClimbPage> = {}): ClimbPage => ({
   youSent: false,
   youProject: false,
   live: true,
+  rating: null,
   ...over,
 });
 
