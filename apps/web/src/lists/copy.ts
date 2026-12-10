@@ -21,6 +21,10 @@ export function errorLine(e: unknown): string {
       return "You've made a lot of lists in the last hour. Try again later.";
     case 'climb_retired':
       return 'This climb is no longer on the wall.';
+    case 'not_found':
+      return "This list isn't available.";
+    case 'climb_not_found':
+      return "This climb isn't available.";
     default:
       return FALLBACK;
   }

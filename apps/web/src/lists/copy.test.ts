@@ -14,7 +14,8 @@ describe('errorLine', () => {
     [new ApiError(409, 'climb_retired'), 'This climb is no longer on the wall.'],
     [new ApiError(403, 'suspended'), "Your account can't name lists right now."],
     [new ApiError(500, 'failed'), FALLBACK],
-    [new ApiError(404, 'not_found'), FALLBACK],
+    [new ApiError(404, 'not_found'), "This list isn't available."],
+    [new ApiError(404, 'climb_not_found'), "This climb isn't available."],
     [new TypeError('Failed to fetch'), FALLBACK],
     ['nope', FALLBACK],
   ])('%#', (e, line) => expect(errorLine(e)).toBe(line));

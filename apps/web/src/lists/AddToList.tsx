@@ -18,8 +18,8 @@ export function ListsGate({ climbId }: { climbId: string }) {
 export function AddToList({ climbId }: { climbId: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="flex flex-col items-start px-4 pt-1">
-      <button type="button" data-add-to-list aria-haspopup="dialog" onClick={() => setOpen(true)} className="vekt-press inline-flex min-h-11 items-center text-[15px] font-semibold underline underline-offset-4">
+    <div className="flex flex-col items-start px-2 pt-1">
+      <button type="button" data-add-to-list aria-haspopup="dialog" onClick={() => setOpen(true)} className={`vekt-press inline-flex min-h-11 items-center px-2 text-[15px] font-semibold underline underline-offset-4 ${FOCUS}`}>
         Add to list
       </button>
       {open && (
@@ -96,7 +96,7 @@ export function ListRows({ climbId }: { climbId: string }) {
                 aria-checked={has}
                 data-list-choice={l.id}
                 onClick={() => void toggle(l.id, has)}
-                className={`vekt-press flex min-h-[52px] w-full items-center gap-3 text-left text-[16px] font-medium ${FOCUS}`}
+                className={`vekt-press flex min-h-[52px] w-full items-center gap-3 px-2 py-1 text-left text-[16px] font-medium ${FOCUS}`}
               >
                 <span className="min-w-0 flex-1 truncate">{l.name}</span>
                 {has && <RemixIcon name="check" className="size-5 shrink-0" />}

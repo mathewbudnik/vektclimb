@@ -28,8 +28,9 @@ export function useListActions() {
     },
     remove: async (id: string) => {
       await deleteList(id);
+      // Refresh your lists but not this page: it is mounted and would refetch a 404 before the screen leaves.
+      await qc.invalidateQueries({ queryKey: MY_LISTS_KEY });
       qc.removeQueries({ queryKey: listKey(id) });
-      await done();
     },
     add: async (id: string, climbId: string) => {
       await addToList(id, climbId);
