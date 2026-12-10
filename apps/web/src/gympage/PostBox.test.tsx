@@ -8,13 +8,13 @@ vi.mock('./useGymPage', () => ({ useGymPage: noop, usePostActions: () => ({ post
 
 const { PostBox, submitPost } = await import('./PostBox');
 
-const html = () =>
+const html = (extra: { initialText?: string; initialError?: string } = {}) =>
   renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
-      <PostBox slug="sst" gymName="Momentum Silver Street" />
+      <PostBox slug="sst" gymName="Momentum Silver Street" {...extra} />
     </QueryClientProvider>,
   );
-const text = (h: string) => h.replace(/<[^>]*>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ');
+const text = (h: string) => h.replace(/<!-- -->/g, '').replace(/<[^>]*>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ');
 
 describe('PostBox', () => {
   it('renders the label, counter, note, and a disabled Post button', () => {
@@ -26,6 +26,17 @@ describe('PostBox', () => {
     expect(text(h)).toContain('0/500');
     expect(text(h)).toContain("Climbers at Momentum Silver Street see this on the gym page. Posts can't be edited: delete one and post again to fix it.");
     expect(h).toMatch(/<button[^>]*disabled[^>]*>Post<\/button>/);
+  });
+});
+
+describe('PostBox after a failure', () => {
+  it('keeps the text and shows the error line', () => {
+    const h = html({ initialText: 'Closed Monday', initialError: "Couldn't post. Check your connection and try again." });
+    expect(h).toContain('Closed Monday');
+    expect(h).toContain('role="alert"');
+    expect(text(h)).toContain("Couldn't post. Check your connection and try again.");
+    expect(text(h)).toContain('13/500');
+    expect(h).not.toContain('disabled=""');
   });
 });
 

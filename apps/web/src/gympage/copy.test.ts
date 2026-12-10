@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../session';
-import { climbsLine, deleteError, moreLine, postError, setLine } from './copy';
+import { climbsLine, deleteError, deleteErrorLine, moreLine, postError, setLine } from './copy';
 
 const FALLBACK = "Couldn't post. Check your connection and try again.";
 
@@ -28,4 +28,13 @@ describe('lines', () => {
     expect(climbsLine(12)).toBe('12 climbs');
   });
   it('more', () => expect(moreLine(63, 60)).toBe('And 3 more on the map'));
+});
+
+describe('deleteErrorLine', () => {
+  it.each([
+    [new ApiError(403, 'not_staff'), "You can't post to this gym page."],
+    [new ApiError(404, 'not_found'), 'That post is already gone.'],
+    [new ApiError(500, 'failed'), "Couldn't delete. Check your connection and try again."],
+    [new TypeError('Failed to fetch'), "Couldn't delete. Check your connection and try again."],
+  ])('%#', (e, line) => expect(deleteErrorLine(e)).toBe(line));
 });

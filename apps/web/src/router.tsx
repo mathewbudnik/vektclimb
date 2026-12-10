@@ -15,6 +15,7 @@ import { CheckInProvider } from './log/CheckInStatus';
 import { LogQueueProvider, QueueBanner } from './log/useLogQueue';
 import { homeSearch } from './map/wallParam';
 import { MapScreen } from './screens/Map';
+import { GymPageLoading } from './gympage/GymPageLoading';
 import { useMe } from './session';
 import { isSetterPath, setterRoutes } from './setter/routes';
 import { PALETTE } from './styles/palette';
@@ -34,7 +35,6 @@ const ProjectsScreen = lazyRouteComponent(() => import('./projects/ProjectsScree
 const ListsScreen = lazyRouteComponent(() => import('./lists/ListsScreen'), 'ListsScreen');
 const ListPage = lazyRouteComponent(() => import('./lists/ListPage'), 'ListPage');
 const GymPageScreen = lazyRouteComponent(() => import('./gympage/GymPage'), 'GymPageScreen');
-const GymPageLoading = () => <p className="px-4 py-6 text-[15px] text-fg-muted" aria-busy="true">Loading the gym page</p>;
 const ListsLoading = () => <p className="px-4 py-6 text-[15px] text-fg-muted" aria-busy="true">Loading your lists</p>;
 const ListLoading = () => <p className="px-4 py-6 text-[15px] text-fg-muted" aria-busy="true">Loading the list</p>;
 const DeleteAccountScreen = lazyRouteComponent(() => import('./screens/DeleteAccount'), 'DeleteAccountScreen');

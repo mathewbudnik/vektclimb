@@ -16,24 +16,25 @@ export async function submitPost(post: (body: string) => Promise<void>, body: st
   }
 }
 
-export function PostBox({ slug, gymName }: { slug: string; gymName: string }) {
+export function PostBox({ slug, gymName, initialText = '', initialError = '' }: { slug: string; gymName: string; initialText?: string; initialError?: string }) {
   const actions = usePostActions(slug);
   const field = useRef<HTMLTextAreaElement>(null);
-  const [text, setText] = useState('');
+  const [text, setText] = useState(initialText);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(initialError);
 
   async function send(e: FormEvent) {
     e.preventDefault();
     const body = text.trim();
     if (busy || !body) return;
+    field.current?.focus();
     setBusy(true);
     setError('');
     const failed = await submitPost(actions.post, body);
     setBusy(false);
+    field.current?.focus();
     if (failed) return setError(failed);
     setText('');
-    field.current?.focus();
   }
 
   return (

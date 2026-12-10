@@ -6,14 +6,14 @@ import { gymInfo, holdName, isGymSlug, type GymClimbRow, type GymNewsItem, type 
 import { useState, type ReactNode } from 'react';
 import { dotColours, mapHref } from '../climb/ClimbScreen';
 import { Frame } from '../design/Frame';
-import { Icon } from '../design/icons';
 import { shortDate } from '../map/territoryCopy';
 import { FOCUS, MUTED, TEXT_BUTTON } from '../lists/styles';
 import { Sheet } from '../safety/PersonMenu';
 import { ReportSheet } from '../safety/ReportSheet';
 import { useMe } from '../session';
 import { gymPageKey, signedOut } from './api';
-import { climbsLine, deleteError, moreLine, setLine } from './copy';
+import { climbsLine, deleteErrorLine, moreLine, setLine } from './copy';
+import { BackButton } from './GymPageLoading';
 import { PostBox } from './PostBox';
 import { useGymPage, usePostActions } from './useGymPage';
 
@@ -70,8 +70,9 @@ function PostItem({ item, slug, canPost }: { item: GymNewsPost; slug: string; ca
     setError('');
     try {
       await actions.remove(item.id);
-    } catch {
-      setError(deleteError);
+    } catch (e) {
+      setError(deleteErrorLine(e));
+    } finally {
       setBusy(false);
     }
   }
@@ -123,11 +124,11 @@ type GymNewsSet = Extract<GymNewsItem, { kind: 'set' }>;
 
 function SetItem({ item, slug, go }: { item: GymNewsSet; slug: string; go: (href: string) => void }) {
   return (
-    <li data-news-set={item.wallId} className="flex flex-col border-t border-hair py-3">
-      <A href={mapHref(item.wallId, slug)} go={go} className={`vekt-press inline-flex min-h-11 items-center text-[16px] font-semibold underline underline-offset-4 ${FOCUS}`}>
-        {setLine(item)}
+    <li data-news-set={item.wallId} className="border-t border-hair">
+      <A href={mapHref(item.wallId, slug)} go={go} className={`vekt-press flex min-h-14 flex-col justify-center py-2.5 ${FOCUS}`}>
+        <span className="text-[16px] font-semibold">{setLine(item)}</span>
+        <span className={MUTED}>{climbsLine(item.climbs)} · {shortDate(item.at)}</span>
       </A>
-      <p className={MUTED}>{climbsLine(item.climbs)} · {shortDate(item.at)}</p>
     </li>
   );
 }
@@ -231,15 +232,6 @@ export function GymPageView({ slug, go, back }: { slug: string; go: (href: strin
         <div className="mx-auto flex min-h-full w-full max-w-xl shrink-0 flex-col">{body}</div>
       </div>
     </Frame>
-  );
-}
-
-function BackButton({ go }: { go: (href: string) => void }) {
-  const router = useRouter();
-  return (
-    <button type="button" aria-label="Back" onClick={() => (window.history.length > 1 ? router.history.back() : go('/'))} className="vekt-press grid size-11 place-items-center">
-      <Icon name="arrowLeft" className="size-6" />
-    </button>
   );
 }
 

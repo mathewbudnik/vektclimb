@@ -5,6 +5,13 @@ import { ApiError } from '../session';
 const POST_FALLBACK = "Couldn't post. Check your connection and try again.";
 export const deleteError = "Couldn't delete. Check your connection and try again.";
 
+/** The line under a post when Delete fails. */
+export function deleteErrorLine(e: unknown): string {
+  if (e instanceof ApiError && e.status === 403 && e.code === 'not_staff') return "You can't post to this gym page.";
+  if (e instanceof ApiError && e.status === 404) return 'That post is already gone.';
+  return deleteError;
+}
+
 /** The line under the post box when a post fails. The typed text stays in the box. */
 export function postError(e: unknown): string {
   if (!(e instanceof ApiError)) return POST_FALLBACK;

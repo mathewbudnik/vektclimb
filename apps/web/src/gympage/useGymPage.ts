@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import type { GymPage } from '@vekt/shared';
 import { deletePost, fetchGymPage, gymPageKey, postToGym } from './api';
 
 /** `enabled` is false while signed out or for a slug that isn't a gym. */
@@ -17,6 +18,8 @@ export function usePostActions(slug: string) {
     },
     remove: async (id: string) => {
       await deletePost(slug, id);
+      // Gone at once; the refetch below only confirms it, and its failure can't bring the post back.
+      qc.setQueryData<GymPage | null>(gymPageKey(slug), (old) => (old ? { ...old, news: old.news.filter((n) => !(n.kind === 'post' && n.id === id)) } : old));
       await done();
     },
   };
