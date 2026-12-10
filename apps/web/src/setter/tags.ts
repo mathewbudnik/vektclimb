@@ -2,7 +2,7 @@
 import { BUILTIN_TAGS, TAG_TYPES, TAG_TYPE_NAMES, type SetterTag, type TagType } from '@vekt/shared';
 
 /** "holds-crimp" is shown "crimp"; "movement-drop-knee" "drop knee". */
-export const tagLabel = (tag: string): string => tag.split('-').slice(1).join(' ');
+const tagLabel = (tag: string): string => tag.split('-').slice(1).join(' ');
 
 /** A stored tag key's name from the gym's tags (removed ones too). A key the gym doesn't have: "Plastic tag 252" for an
  *  all-digit key from Plastic's import, a gym tag's key ("tag-…", before the tags load or if it is gone) "Gym tag", a

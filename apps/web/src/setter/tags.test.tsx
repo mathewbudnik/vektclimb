@@ -5,14 +5,14 @@ import { QueryClient } from '@tanstack/react-query';
 import { TAG_COLORS, TAG_ICONS, type SetterTag } from '@vekt/shared';
 import { TagBadge, TAG_COLOR_NAMES, TAG_ICON_NAMES, TAG_ICON_PATHS, badgeInk } from './TagBadge';
 import { StyleChips } from './StyleChips';
-import { groupTags, tagLabel, tagName } from './tags';
+import { groupTags, tagName } from './tags';
 import { gymTagsOptions } from './apiTags';
 import { TagForm, gymLoadLine, putTags } from './TagsScreen';
 import { printBlocked } from './data/CardsScreen';
 import { SetterError } from './api';
 
-describe('tagLabel', () => {
-  it('drops the group', () => expect(tagLabel('movement-drop-knee')).toBe('drop knee'));
+describe('a skill id the tag list lacks', () => {
+  it('drops the group', () => expect(tagName([], 'movement-drop-knee')).toBe('drop knee'));
 });
 
 const tag = (over: Partial<SetterTag>): SetterTag => ({

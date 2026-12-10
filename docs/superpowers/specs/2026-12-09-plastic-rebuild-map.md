@@ -464,9 +464,9 @@ Keep all of these through the rebuild. "Faithful" means the screens and flows, n
 2. **Zone page tabs.** Wall, Gym, Setters, Tags and Photo are how setters check the spread while they set. VEKT has the data but not the tabs.
 3. **Setters page in the wrong place.** In Plastic, the sidebar's Setters opens setter stats. On `main`, VEKT's opens user management. A fix is already built on branch `claude/setter-setters-page-e1fa8e` (3 commits, unpushed; note `plastic-baseline-setters-page.md`). It waits on the owner's review, not on new work.
 4. **Tags.** Done in PR 4 (gym tags and tag mode).
-   - No gym tags, no tag groups and no icons.
+   - The gap it closed: VEKT had no gym tags, no tag groups and no icons.
    - The live gym has about 30 custom tags (Crimps, Slopers, Two-handed Start, League Boulder, Zero-G 2025 …) next to Plastic's Movement, Grip and Footwork groups.
-   - VEKT's fixed 18 VEKT skills can't hold "League Boulder" or "Zero-G 2025".
+   - VEKT's fixed 18 skills couldn't hold "League Boulder" or "Zero-G 2025". Each gym now has its own tags in Plastic's groups, with a colour and icon, next to the 18 built-ins.
 5. **Comments & ratings on a climb.** Missing, and setters read it in Plastic.
 6. **Smaller gaps:**
    - the progress bar
