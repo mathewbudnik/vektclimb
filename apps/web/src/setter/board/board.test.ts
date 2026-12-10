@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SetterClimb, SetterColor, SetterDay, Warning } from '@vekt/shared';
-import { dottedSlots, firstOpenPlace, groupWarnings, handsOf, isNote, placed, poolOf, poolOrder, reasonLine, slotsOf, styleWarnings, warningCount, wouldWarn } from './board';
+import { dottedSlots, firstOpenPlace, groupWarnings, handsOf, isNote, placed, poolOf, pickStretch, poolOrder, reasonLine, slotsOf, styleWarnings, warningCount, wouldWarn } from './board';
 
 type DayWall = SetterDay['walls'][number];
 
@@ -240,5 +240,57 @@ describe('firstOpenPlace', () => {
     expect(firstOpenPlace(wall({ id: 'a', stretches: [{ n: 0, staffId: 'z' }], set: pending([]) }), 'me')).toBeNull();
     const full = [0, 1, 2, 3].map((p) => held(`f${p}`, 'r', p, 'me', 0, p));
     expect(firstOpenPlace(wall({ id: 'a', stretches: [{ n: 0, staffId: 'me' }], set: pending(full) }), 'me')).toBeNull();
+  });
+});
+
+describe('pickStretch', () => {
+  // 8 colours: 4 warm, 4 cool, one per grade V1..V8, warm and cool alternating by grade parity of pairs
+  const palette = [
+    colour('w1', 'Red', 'warm'), colour('w2', 'Orange', 'warm'), colour('w3', 'Pink', 'warm'), colour('w4', 'Yellow', 'warm'),
+    colour('c1', 'Green', 'cool'), colour('c2', 'Blue', 'cool'), colour('c3', 'Teal', 'cool'), colour('c4', 'Purple', 'cool'),
+  ];
+  const familyOf = (d: SetterDay, id: string) => d.colors.find((c) => c.id === id)!.family;
+
+  it('takes a stretch of different grades and colours with no warm pair side by side', () => {
+    // the low and high ends are all warm: the pick still has to be arrangeable
+    const climbs = [
+      climb('v1', 'w1', 1), climb('v2', 'w2', 2), climb('v3', 'w3', 3), climb('v4', 'w4', 4),
+      climb('v5', 'c1', 5), climb('v6', 'c2', 6), climb('v7', 'c3', 7), climb('v8', 'c4', 8),
+    ];
+    const w = wall({ id: 'a', stretchSize: 4, stretches: [{ n: 0, staffId: null }], set: pending(climbs) });
+    const d = day([w], { colors: palette, clashes: [] });
+    const ids = pickStretch(d, w, 0);
+    const got = ids.map((id) => climbs.find((c) => c.id === id)!);
+    expect(got).toHaveLength(4);
+    expect(new Set(got.map((c) => c.grade)).size).toBe(4);
+    expect(new Set(got.map((c) => c.colorId)).size).toBe(4);
+    const fams = got.map((c) => familyOf(d, c.colorId!));
+    for (let i = 1; i < fams.length; i++) expect(fams[i] === 'warm' && fams[i - 1] === 'warm').toBe(false);
+  });
+  it('spreads from both ends of the pool', () => {
+    const climbs = [climb('v1', 'w1', 1), climb('v2', 'c1', 2), climb('v3', 'w2', 3), climb('v4', 'c2', 4), climb('v5', 'w3', 5), climb('v6', 'c3', 6), climb('v7', 'w4', 7), climb('v8', 'c4', 8)];
+    const w = wall({ id: 'a', stretchSize: 4, stretches: [{ n: 0, staffId: null }], set: pending(climbs) });
+    const ids = pickStretch(day([w], { colors: palette, clashes: [] }), w, 0);
+    expect(new Set(ids)).toEqual(new Set(['v1', 'v8', 'v2', 'v7']));
+  });
+  it('takes what there is when the pool is short', () => {
+    const w = wall({ id: 'a', stretchSize: 4, stretches: [{ n: 0, staffId: null }], set: pending([climb('a1', 'w1', 2), climb('a2', 'c1', 5), climb('a3', 'c2', 7)]) });
+    expect(pickStretch(day([w], { colors: palette, clashes: [] }), w, 0)).toHaveLength(3);
+  });
+  it('is empty for an empty pool', () => {
+    const w = wall({ id: 'a', stretches: [{ n: 0, staffId: null }], set: pending([]) });
+    expect(pickStretch(day([w], { colors: palette, clashes: [] }), w, 0)).toEqual([]);
+  });
+  it('never takes two of one grade while another grade is left', () => {
+    const climbs = [climb('a', 'w1', 3), climb('b', 'c1', 3), climb('c', 'w2', 4), climb('d', 'c2', 5), climb('e', 'c3', 6)];
+    const w = wall({ id: 'a', stretchSize: 4, stretches: [{ n: 0, staffId: null }], set: pending(climbs) });
+    const ids = pickStretch(day([w], { colors: palette, clashes: [] }), w, 0);
+    expect(ids).toHaveLength(4);
+    expect(new Set(ids.map((id) => climbs.find((c) => c.id === id)!.grade)).size).toBe(4);
+  });
+  it('uses the wall’s stretch size', () => {
+    const climbs2 = [climb('n0', 'k', 1), climb('n1', 'c1', 2), climb('n2', 'c2', 3), climb('n3', 'c3', 4), climb('n4', 'c4', 5), climb('n5', 'w1', 6)];
+    const w = wall({ id: 'a', stretchSize: 2, stretches: [{ n: 0, staffId: null }], set: pending(climbs2) });
+    expect(pickStretch(day([w], { colors: palette.concat(colour('k', 'Black', 'neutral')), clashes: [] }), w, 0)).toHaveLength(2);
   });
 });

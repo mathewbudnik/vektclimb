@@ -156,3 +156,49 @@ export function styleWarnings(day: SetterDay, climbId: string, stretch: number, 
   }
   return out;
 }
+
+/** `day` with the picked slots already placed in `stretch` (position = index) for the caller, so each later pick is checked against the earlier ones. */
+const withPlaced = (day: SetterDay, stretch: number, ids: string[]): SetterDay => ({
+  ...day,
+  walls: day.walls.map((w) => (w.set ? { ...w, set: { ...w.set, climbs: w.set.climbs.map((c) => (ids.includes(c.id) ? { ...c, claimedBy: day.me, stretch, pos: ids.indexOf(c.id) } : c)) } } : w)),
+});
+
+/**
+ * Up to `wall.stretchSize` pool slots for one stretch, left to right: grades all different, spread by taking from the low and high
+ * ends of the pool in turn; colours all different; no warm colour next to another warm (neutral fits anywhere); and, among the
+ * arrangements that fit, the one that adds no warning (`wouldWarn`). A rule that cannot be kept for lack of climbs is dropped, grade last.
+ */
+export function pickStretch(day: SetterDay, wall: DayWall, stretch: number): string[] {
+  const pool = poolOf(wall);
+  const size = Math.min(wall.stretchSize, pool.length);
+  const familyOf = (c: SetterClimb) => day.colors.find((k) => k.id === c.colorId)?.family;
+  const graded = pool.filter((c) => c.grade !== null);
+  const order = [...graded.flatMap((_, i) => (i % 2 === 0 ? [graded[i / 2]!] : [graded[graded.length - 1 - (i - 1) / 2]!])), ...pool.filter((c) => c.grade === null)];
+  const seen = new Set<string>();
+  const alternating = order.filter((c) => !seen.has(c.id) && !!seen.add(c.id));
+  // Most warm climbs a row of `size` can hold with none side by side.
+  const warmCap = Math.ceil(size / 2);
+  const rules: ((c: SetterClimb, chosen: SetterClimb[]) => boolean)[][] = [
+    [(c, ch) => !ch.some((x) => x.grade === c.grade), (c, ch) => !ch.some((x) => x.colorId === c.colorId), (c, ch) => familyOf(c) !== 'warm' || ch.filter((x) => familyOf(x) === 'warm').length < warmCap],
+    [(c, ch) => !ch.some((x) => x.grade === c.grade), (c, ch) => !ch.some((x) => x.colorId === c.colorId)],
+    [(c, ch) => !ch.some((x) => x.grade === c.grade)],
+    [],
+  ];
+  const chosen: SetterClimb[] = [];
+  for (const tier of rules) for (const c of alternating) if (chosen.length < size && !chosen.includes(c) && tier.every((ok) => ok(c, chosen))) chosen.push(c);
+
+  // Arrange them: depth first over the places, trying slots that add no warning first.
+  const clean = (placedIds: string[], c: SetterClimb) => wouldWarn(withPlaced(day, stretch, placedIds), c.id, stretch, placedIds.length).length === 0;
+  const arrange = (placedIds: string[], left: SetterClimb[], strict: boolean): string[] | null => {
+    if (left.length === 0) return placedIds;
+    const prev = chosen.find((c) => c.id === placedIds[placedIds.length - 1]);
+    const fits = left.filter((c) => !(strict && prev && familyOf(prev) === 'warm' && familyOf(c) === 'warm'));
+    const ranked = [...fits.filter((c) => clean(placedIds, c)), ...fits.filter((c) => !clean(placedIds, c))];
+    for (const c of ranked) {
+      const done = arrange([...placedIds, c.id], left.filter((x) => x !== c), strict);
+      if (done) return done;
+    }
+    return null;
+  };
+  return arrange([], chosen, true) ?? arrange([], chosen, false) ?? [];
+}

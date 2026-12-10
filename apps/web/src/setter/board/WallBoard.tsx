@@ -31,6 +31,8 @@ export type BoardActions = {
   take: (wall: DayWall, climb: SetterClimb, stretch: number, pos: number, tag: string | null) => Promise<string | null>;
   move: (climb: SetterClimb, pos: number) => Promise<unknown>;
   releaseSlot: (climb: SetterClimb) => Promise<unknown>;
+  /** Claims the stretch if it is open, then takes a stretch's worth of pool slots chosen to pass the crew's checks. */
+  takeStretch: (wall: DayWall, n: number) => Promise<unknown>;
 };
 
 type Props = {
@@ -182,6 +184,11 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
                     </button>
                   )}
                 </div>
+              )}
+              {left.length > 0 && (s.staffId === null || (mine && row.every((c) => c === null))) && (
+                <button type="button" className={pill} disabled={busy} onClick={() => void on.takeStretch(wall, s.n)}>
+                  Take my stretch
+                </button>
               )}
               {canRelease && (
                 <button type="button" className="min-h-11 text-[15px] font-semibold text-fg-muted" disabled={busy} onClick={() => void on.releaseStretch(wall, s.n)}>
