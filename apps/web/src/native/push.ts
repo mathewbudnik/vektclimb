@@ -1,10 +1,13 @@
 // Push in the iOS app (spec 2026-12-06 §4): iOS permission, the APNs device token, and taps on a notification.
 // The plugin is a dynamic import, so the web build never loads it. usePush calls these in place of the
 // service-worker path when the app runs natively.
+import { Capacitor } from '@capacitor/core';
 import { postNativeRelease, postNativeToken } from '../push/api';
 import { isNative } from './platform';
 
-export type NativePushState = 'ready' | 'on' | 'denied';
+// 'unavailable': Android has no push yet (the server only sends through APNs), so the app never asks or registers.
+export type NativePushState = 'ready' | 'on' | 'denied' | 'unavailable';
+const pushUnavailable = () => Capacitor.getPlatform() !== 'ios';
 
 // Resolves the module, never the plugin: Capacitor's plugin is a proxy whose every property (`then` too) is a
 // method, so a promise resolved with it, or an `await` of it, never settles. Destructure it after the await.
@@ -60,6 +63,7 @@ async function registerAndSave(push: Plugin): Promise<void> {
 
 /** 'on' once iOS allows notifications and this app has saved a token; 'denied' when the climber said no. */
 export async function nativePushState(): Promise<NativePushState> {
+  if (pushUnavailable()) return 'unavailable';
   const { PushNotifications: push } = await load();
   const { receive } = await push.checkPermissions();
   if (receive === 'denied') return 'denied';
@@ -68,6 +72,7 @@ export async function nativePushState(): Promise<NativePushState> {
 
 /** Asks iOS (once; later calls just read the answer), then registers and saves the token. Does nothing if not allowed. */
 export async function enableNativePush(): Promise<void> {
+  if (pushUnavailable()) return;
   const { PushNotifications: push } = await load();
   let { receive } = await push.checkPermissions();
   if (receive === 'prompt' || receive === 'prompt-with-rationale') ({ receive } = await push.requestPermissions());
@@ -77,6 +82,7 @@ export async function enableNativePush(): Promise<void> {
 
 /** On each look while signed in: registers again and saves the token for this player. True when it is saved. */
 export async function syncNativePush(): Promise<boolean> {
+  if (pushUnavailable()) return false;
   try {
     const { PushNotifications: push } = await load();
     await registerAndSave(push);

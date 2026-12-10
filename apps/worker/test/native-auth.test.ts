@@ -8,6 +8,7 @@ import { d1, migratedDb } from './d1';
 const KEY = 'a'.repeat(32);
 const WEB = 'http://localhost';
 const NATIVE = 'capacitor://localhost';
+const ANDROID = 'https://localhost';
 let db: DatabaseSync;
 let env: Env;
 let ipSeq = 0;
@@ -77,6 +78,43 @@ describe('CORS for the native app', () => {
     const res = await send('POST', '/api/auth/preview', { origin: 'https://evil.example' }, { key: KEY, name: 'Test Climber' });
     expect(res.status).toBe(403);
     expect(await res.json()).toEqual({ error: 'bad_origin' });
+  });
+});
+
+describe('CORS for the Android app (https://localhost)', () => {
+  it('answers the preflight with its own origin', async () => {
+    const res = await send('OPTIONS', '/api/log', { origin: ANDROID, 'access-control-request-method': 'POST' });
+    expect(res.status).toBe(204);
+    expect(res.headers.get('access-control-allow-origin')).toBe(ANDROID);
+    expect(res.headers.get('access-control-allow-headers')).toContain('authorization');
+  });
+
+  it('exposes set-auth-token on a real response', async () => {
+    const res = await send('GET', '/api/health', { origin: ANDROID });
+    expect(res.headers.get('access-control-allow-origin')).toBe(ANDROID);
+    expect(res.headers.get('access-control-expose-headers')).toContain('set-auth-token');
+  });
+
+  it('gives look-alike origins nothing', async () => {
+    for (const origin of ['http://localhost', 'https://localhost.evil.com', 'https://localhost:8443']) {
+      const pre = await send('OPTIONS', '/api/log', { origin });
+      expect(pre.headers.get('access-control-allow-origin')).toBeNull();
+      const get = await send('GET', '/api/health', { origin });
+      expect(get.headers.get('access-control-allow-origin')).toBeNull();
+    }
+  });
+
+  it('a POST from https://localhost passes originCheck; a look-alike does not', async () => {
+    const ok = await send('POST', '/api/auth/preview', { origin: ANDROID }, { key: 'b'.repeat(32), name: 'Test Climber' });
+    expect(await ok.json()).toEqual({ error: 'forbidden' });
+    const bad = await send('POST', '/api/auth/preview', { origin: 'https://localhost.evil.com' }, { key: KEY, name: 'Test Climber' });
+    expect(await bad.json()).toEqual({ error: 'bad_origin' });
+  });
+
+  it('preview login from https://localhost returns a bearer token', async () => {
+    const login = await send('POST', '/api/auth/preview', { origin: ANDROID }, { key: KEY, name: 'Test Climber' });
+    expect(login.status).toBe(200);
+    expect(login.headers.get('set-auth-token')).toBeTruthy();
   });
 });
 

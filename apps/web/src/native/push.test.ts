@@ -24,6 +24,8 @@ const { plugin, listeners, proxy } = vi.hoisted(() => {
   return { plugin, listeners, proxy };
 });
 vi.mock('@capacitor/push-notifications', () => ({ PushNotifications: proxy }));
+const { platform } = vi.hoisted(() => ({ platform: { name: 'ios' } }));
+vi.mock('@capacitor/core', () => ({ Capacitor: { getPlatform: () => platform.name } }));
 vi.mock('./platform', () => ({ isNative: () => true, API_BASE: 'https://vektclimb.com' }));
 
 import { enableNativePush, installNativePushTaps, nativePushState, releaseNativePush, syncNativePush } from './push';
@@ -34,6 +36,7 @@ let fetch: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   listeners.clear();
+  platform.name = 'ios';
   store = new Map();
   vi.stubGlobal('localStorage', {
     getItem: (k: string) => store.get(k) ?? null,
@@ -154,5 +157,29 @@ describe('installNativePushTaps', () => {
     tap({ url: 'https://evil.example/' });
     tap({});
     expect(go.mock.calls).toEqual([['/?wall=w1']]);
+  });
+});
+
+describe('on Android', () => {
+  beforeEach(() => {
+    platform.name = 'android';
+  });
+
+  it('never registers or posts a token: push is iOS-only until the server takes FCM', async () => {
+    await enableNativePush();
+    expect(await syncNativePush()).toBe(false);
+    expect(plugin.requestPermissions).not.toHaveBeenCalled();
+    expect(plugin.register).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('says push is not available here', async () => {
+    expect(await nativePushState()).toBe('unavailable');
+  });
+
+  it('names its own platform if a token is ever posted', async () => {
+    const { postNativeToken } = await import('../push/api');
+    await postNativeToken(TOKEN);
+    expect(posts()).toEqual([['/api/push/native', { token: TOKEN, platform: 'android' }]]);
   });
 });

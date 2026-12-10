@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import type { PushPrefs } from '@vekt/shared';
 import { ApiError } from '../session';
 
@@ -19,8 +20,8 @@ async function post(url: string, body: unknown): Promise<Response> {
 
 export const postSubscribe = async (sub: { endpoint: string; keys: { p256dh: string; auth: string } }) => void (await post('/api/push/subscribe', sub));
 export const postUnsubscribe = async (endpoint: string) => void (await post('/api/push/unsubscribe', { endpoint }));
-/** The iOS app's APNs device token, for whoever is signed in; release drops it (sign-out, or push switched off). */
-export const postNativeToken = async (token: string) => void (await post('/api/push/native', { token, platform: 'ios' }));
+/** The app's device token (APNs on iOS), for whoever is signed in; release drops it (sign-out, or push switched off). */
+export const postNativeToken = async (token: string) => void (await post('/api/push/native', { token, platform: Capacitor.getPlatform() }));
 export const postNativeRelease = async (token: string) => void (await post('/api/push/native/release', { token }));
 
 /** Saves the switches you changed; answers with all of them. */
