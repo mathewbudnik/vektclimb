@@ -1,7 +1,10 @@
 // Tag mode on the zone page: pick one tag, then tap every climb that has it. A tap shows at once (`pending`) and is sent
-// on its own; the wall keeps polling, and each read drops the taps the server now agrees with.
-import type { BulkTag, BulkTagResult, SetterTag } from '@vekt/shared';
+// on its own (or kept on the phone with no signal, as status changes are); the wall keeps polling, and each read drops
+// the taps the server now agrees with.
+import type { QueryClient } from '@tanstack/react-query';
+import type { BulkTag, BulkTagResult, SetterTag, SetterWall } from '@vekt/shared';
 import { tagNotice } from '../entry';
+import { sendOrQueue } from '../live/offlineQueue';
 import { tagName } from '../tags';
 
 /** Climb id → has the tag after the tap. */
@@ -29,8 +32,11 @@ export function settle(pending: Pending, climbs: Tagged[], tag: string, { sentAf
 /** Picking the tag already picked keeps its taps; another tag starts with none. */
 export const pickTag = (mode: TagMode, tag: string): TagMode => (mode.tag === tag ? mode : { tag, pending: new Map() });
 
-/** A card's checkbox label in tag mode; `climb` is "V4 on Hummingbird 7". */
-export const tagModeLabel = (tag: string | null, tags: SetterTag[], climb: string): string => (tag === null ? 'Pick a tag first' : `${tagName(tags, tag)} on ${climb}`);
+/** A card's checkbox label in tag mode, once a tag is picked; `climb` is "V4 on Hummingbird 7". */
+export const tagModeLabel = (tag: string, tags: SetterTag[], climb: string): string => `${tagName(tags, tag)} on ${climb}`;
+
+/** The tag mode bar's line for a tap that didn't save; `climb` is "V4 on Hummingbird 7". */
+export const tapFailLine = (tag: string, climb: string): string => `Couldn’t save ${tag} on ${climb}. Tap it again.`;
 
 /** Undoes a failed tap: the card goes back to what the server says, unless a later tap has changed it since. */
 export function revert(pending: Pending, id: string, on: boolean): Pending {
@@ -40,11 +46,20 @@ export function revert(pending: Pending, id: string, on: boolean): Pending {
   return next;
 }
 
-/** `notice`: the line for a skipped climb; null when the call itself failed. */
-export type TapOutcome = { ok: true } | { ok: false; notice: string | null };
+/** `queued`: kept on the phone until there's a connection. `notice`: the line for a skipped climb; null when the call
+ *  itself failed. */
+export type TapOutcome = { ok: true; queued: boolean } | { ok: false; notice: string | null };
+/** What sendOrQueue answers. */
+export type Sent = { queued: true } | { queued: false; result: BulkTagResult };
 
-/** Sends each tap as its own call; calls for one climb go one after another. */
-export function createTapper(send: (body: BulkTag) => Promise<BulkTagResult>) {
+/** Sends a tap now, or keeps it on the phone when there's no connection. `what` and `climb` name it in the offline list. */
+export const sendTap = (body: BulkTag, about: { what: string; climb: string; slug: string }): Promise<Sent> =>
+  sendOrQueue<BulkTagResult>({ method: 'POST', path: '/climbs/tag', body, climbId: body.ids[0]!, ...about });
+
+/** Sends each tap as its own call; calls for one climb go one after another. `onSaved` gets each saved answer before
+ *  the tap counts as finished, so the page's copy of the climb is up to date before a read can settle the tap. A tap
+ *  kept on the phone never counts as finished: only a read that agrees with it settles it. */
+export function createTapper(send: (body: BulkTag) => Promise<Sent>, { onSaved }: { onSaved?: (res: BulkTagResult) => void } = {}) {
   const chains = new Map<string, Promise<TapOutcome>>();
   const finished = new Map<string, number>();
   return {
@@ -58,16 +73,47 @@ export function createTapper(send: (body: BulkTag) => Promise<BulkTagResult>) {
       const on = !hasTag(climb, tag, mode.pending);
       const body = { ids: [climb.id], add: on ? [tag] : [], remove: on ? [] : [tag] };
       const done = (chains.get(climb.id) ?? Promise.resolve()).then(() => send(body)).then(
-        (res): TapOutcome => (res.skipped.some((s) => s.id === climb.id) ? { ok: false, notice: tagNotice(res) } : { ok: true }),
+        (sent): TapOutcome => {
+          if (sent.queued) return { ok: true, queued: true };
+          onSaved?.(sent.result);
+          return sent.result.skipped.some((s) => s.id === climb.id) ? { ok: false, notice: tagNotice(sent.result) } : { ok: true, queued: false };
+        },
         (): TapOutcome => ({ ok: false, notice: null }),
       );
       chains.set(climb.id, done);
-      void done.then(() => {
+      void done.then((out) => {
         if (chains.get(climb.id) !== done) return;
         chains.delete(climb.id);
-        finished.set(climb.id, Date.now());
+        if (out.ok && out.queued) finished.delete(climb.id);
+        else finished.set(climb.id, Date.now());
       });
       return { pending: new Map(mode.pending).set(climb.id, on), on, done };
     },
   };
+}
+
+/** The wall with each saved climb's new version and tags, in whichever of the current and planned sets holds it. The
+ *  same wall when none of them is on it. */
+export function withSavedTags(wall: SetterWall, saved: BulkTagResult['saved']): SetterWall {
+  const byId = new Map(saved.map((x) => [x.id, x]));
+  const patch = (set: SetterWall['current']) => {
+    if (!set || !set.climbs.some((c) => byId.has(c.id))) return set;
+    return { ...set, climbs: set.climbs.map((c) => (byId.has(c.id) ? { ...c, version: byId.get(c.id)!.version, tags: byId.get(c.id)!.tags } : c)) };
+  };
+  const current = patch(wall.current);
+  const pending = patch(wall.pending);
+  return current === wall.current && pending === wall.pending ? wall : { ...wall, current, pending };
+}
+
+/** Puts saved climbs into every cached read of a wall. A poll on its way is cancelled (it may have left before the save),
+ *  and each read keeps its time, so tag mode doesn't take the write for a new read of the server. */
+export function writeSavedTags(qc: QueryClient, saved: BulkTagResult['saved']): void {
+  if (saved.length === 0) return;
+  for (const [key, wall] of qc.getQueriesData<SetterWall>({ queryKey: ['setter', 'wall'] })) {
+    if (!wall) continue;
+    const next = withSavedTags(wall, saved);
+    if (next === wall) continue;
+    void qc.cancelQueries({ queryKey: key, exact: true });
+    qc.setQueryData(key, next, { updatedAt: qc.getQueryState(key)?.dataUpdatedAt });
+  }
 }

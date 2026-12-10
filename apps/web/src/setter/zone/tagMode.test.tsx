@@ -1,14 +1,16 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import type { BulkTag, BulkTagResult, SetterClimb, SetterTag } from '@vekt/shared';
+import { QueryClient } from '@tanstack/react-query';
+import type { BulkTag, BulkTagResult, SetterClimb, SetterTag, SetterWall } from '@vekt/shared';
 import { ClimbCard } from '../ClimbCard';
+import { KEYS } from '../api';
 import { TagModeBar } from './TagModeBar';
-import { createTapper, hasTag, pickTag, revert, settle, tagModeLabel, type Pending } from './tagMode';
+import { createTapper, hasTag, pickTag, revert, settle, tapFailLine, tagModeLabel, withSavedTags, writeSavedTags, type Pending, type Sent } from './tagMode';
 import { hideCompleted } from './zoneList';
 
 const climb = (id: string, over: Partial<SetterClimb> = {}) => ({ id, grade: 3, colorId: 'red', status: 1, setterIds: [], tags: [], dateSet: 0, ...over }) as SetterClimb;
 const gymTag = (key: string, name: string, over: Partial<SetterTag> = {}): SetterTag => ({ id: key, key, name, type: 'custom', color: '#d33', icon: 'star', builtin: false, retired: false, ...over });
-const ok = (id: string): BulkTagResult => ({ changed: [id], skipped: [] });
+const ok = (id: string): Sent => ({ queued: false, result: { changed: [id], skipped: [], saved: [{ id, version: 2, tags: ['tag-a'] }] } });
 const noop = () => undefined;
 
 describe('tag mode state', () => {
@@ -75,6 +77,19 @@ describe('the tag mode bar', () => {
     const html = renderToStaticMarkup(<TagModeBar tags={[gymTag('tag-a', 'Comp')]} picked={null} onPick={noop} count={0} onDone={noop} />);
     expect(html).toContain('Pick a tag, then tap the climbs that have it.');
   });
+
+  it('shows a failed tap in the bar, which stays on screen (audit S2)', () => {
+    const line = tapFailLine('League Boulder', 'V4 on Hummingbird 7');
+    expect(line).toBe('Couldn’t save League Boulder on V4 on Hummingbird 7. Tap it again.');
+    const html = renderToStaticMarkup(<TagModeBar tags={[gymTag('tag-a', 'Comp')]} picked="tag-a" onPick={noop} count={0} onDone={noop} problem={line} />);
+    expect(html).toMatch(/role="alert"[^>]*>Couldn’t save League Boulder on V4 on Hummingbird 7\. Tap it again\.</);
+    expect(renderToStaticMarkup(<TagModeBar tags={[]} picked="tag-a" onPick={noop} count={0} onDone={noop} />)).not.toContain('role="alert"');
+  });
+
+  it('wraps the chips from lg up and scrolls them on phones (audit S13)', () => {
+    const html = renderToStaticMarkup(<TagModeBar tags={[gymTag('tag-a', 'Comp')]} picked={null} onPick={noop} count={0} onDone={noop} />);
+    expect(html).toMatch(/class="[^"]*overflow-x-auto[^"]*lg:flex-wrap[^"]*lg:overflow-visible/);
+  });
 });
 
 describe('a card in tag mode', () => {
@@ -85,9 +100,7 @@ describe('a card in tag mode', () => {
     expect(html).not.toContain('aria-label="Select V4');
   });
 
-  it('asks for a tag when none is picked', () => {
-    const card = { id: 'c1', grade: 'V4', hex: '#000', hex2: null, setAt: null, wallName: 'Hummingbird 7', setterName: null, hasTags: false, hasMedia: false, placed: false, statusLabel: 'Complete' };
-    expect(renderToStaticMarkup(<ClimbCard climb={card} onOpen={noop} onStatus={noop} onMenu={noop} selectable onSelect={noop} selectLabel={tagModeLabel(null, [], 'V4 on Hummingbird 7')} />)).toContain('aria-label="Pick a tag first"');
+  it('labels the checkbox with the picked tag and the climb', () => {
     expect(tagModeLabel('tag-a', [gymTag('tag-a', 'League Boulder')], 'V4 on Hummingbird 7')).toBe('League Boulder on V4 on Hummingbird 7');
   });
 });
@@ -104,8 +117,8 @@ describe('tapping cards in tag mode', () => {
     expect(first.pending.get('c1')).toBe(true);
     const second = tapper.tap({ tag: 'tag-a', pending: first.pending }, c, shown)!;
     expect(second.pending.get('c1')).toBe(false);
-    expect(await first.done).toEqual({ ok: true });
-    expect(await second.done).toEqual({ ok: true });
+    expect(await first.done).toEqual({ ok: true, queued: false });
+    expect(await second.done).toEqual({ ok: true, queued: false });
     expect(send.mock.calls.map(([b]) => b)).toEqual([
       { ids: ['c1'], add: ['tag-a'], remove: [] },
       { ids: ['c1'], add: [], remove: ['tag-a'] },
@@ -114,7 +127,7 @@ describe('tapping cards in tag mode', () => {
 
   it('calls for one climb run in order', async () => {
     let release = noop as () => void;
-    const send = vi.fn((b: BulkTag) => (send.mock.calls.length === 1 ? new Promise<BulkTagResult>((r) => (release = () => r(ok(b.ids[0]!)))) : Promise.resolve(ok(b.ids[0]!))));
+    const send = vi.fn((b: BulkTag) => (send.mock.calls.length === 1 ? new Promise<Sent>((r) => (release = () => r(ok(b.ids[0]!)))) : Promise.resolve(ok(b.ids[0]!))));
     const tapper = createTapper(send);
     const first = tapper.tap({ tag: 'tag-a', pending: new Map() }, climb('c1'), new Set(['c1']))!;
     const second = tapper.tap({ tag: 'tag-a', pending: first.pending }, climb('c1'), new Set(['c1']))!;
@@ -145,11 +158,64 @@ describe('tapping cards in tag mode', () => {
   });
 
   it('a skipped climb or a failed call is reported so the page can revert it', async () => {
-    const skipped = createTapper(async () => ({ changed: [], skipped: [{ id: 'c1', reason: 'not_yours' as const }] }));
+    const skipped = createTapper(async (): Promise<Sent> => ({ queued: false, result: { changed: [], skipped: [{ id: 'c1', reason: 'not_yours' as const }], saved: [] } }));
     expect(await skipped.tap({ tag: 'tag-a', pending: new Map() }, climb('c1'), new Set(['c1']))!.done).toEqual({ ok: false, notice: '1 skipped: they’re someone else’s.' });
     const failed = createTapper(async () => {
       throw new Error('offline');
     });
     expect(await failed.tap({ tag: 'tag-a', pending: new Map() }, climb('c1'), new Set(['c1']))!.done).toEqual({ ok: false, notice: null });
+  });
+
+  it('hands the saved climb to onSaved before the tap counts as finished (audit S1)', async () => {
+    const seen: { busy: boolean; finished: number | undefined; saved: BulkTagResult['saved'] }[] = [];
+    const tapper = createTapper(async (b: BulkTag) => ok(b.ids[0]!), {
+      onSaved: (res) => seen.push({ busy: tapper.busy('c1'), finished: tapper.finishedAt('c1'), saved: res.saved }),
+    });
+    await tapper.tap({ tag: 'tag-a', pending: new Map() }, climb('c1'), new Set(['c1']))!.done;
+    expect(seen).toEqual([{ busy: true, finished: undefined, saved: [{ id: 'c1', version: 2, tags: ['tag-a'] }] }]);
+    expect(tapper.finishedAt('c1')).toEqual(expect.any(Number));
+  });
+
+  it('a tap kept on the phone stays lit until a read agrees: it never counts as finished (audit S3)', async () => {
+    const onSaved = vi.fn();
+    const tapper = createTapper(async (): Promise<Sent> => ({ queued: true }), { onSaved });
+    const t = tapper.tap({ tag: 'tag-a', pending: new Map() }, climb('c1'), new Set(['c1']))!;
+    expect(await t.done).toEqual({ ok: true, queued: true });
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(tapper.busy('c1')).toBe(false);
+    expect(tapper.finishedAt('c1')).toBeUndefined();
+    const later = { sentAfter: Date.now() + 60_000, finishedAt: tapper.finishedAt };
+    expect(settle(t.pending, [{ id: 'c1', tags: [] }], 'tag-a', later).get('c1')).toBe(true);
+    expect(settle(t.pending, [{ id: 'c1', tags: ['tag-a'] }], 'tag-a', later).size).toBe(0);
+  });
+});
+
+// The status sheet builds its save from the cached climb (version and tags), so a tap's answer goes into the wall's cache.
+describe('the wall cache after a tap (audit S1)', () => {
+  const set = (climbs: SetterClimb[]) => ({ id: 's', name: 'S', setDate: 0, notes: null, status: 'current' as const, climbs });
+  const wall = (over: Partial<SetterWall> = {}) => ({ id: 'w1', current: set([climb('c1', { version: 1 }), climb('c2', { version: 4 })]), pending: null, past: [], rev: 'r1', ...over }) as unknown as SetterWall;
+
+  it('puts the saved version and tags on the climb, in the current or the planned set', () => {
+    const w = wall({ pending: set([climb('p1', { version: 7 })]) });
+    const next = withSavedTags(w, [{ id: 'c1', version: 2, tags: ['tag-a'] }, { id: 'p1', version: 8, tags: ['tag-b'] }]);
+    expect(next.current!.climbs[0]).toMatchObject({ id: 'c1', version: 2, tags: ['tag-a'] });
+    expect(next.current!.climbs[1]).toBe(w.current!.climbs[1]);
+    expect(next.pending!.climbs[0]).toMatchObject({ id: 'p1', version: 8, tags: ['tag-b'] });
+  });
+
+  it('hands back the same wall when none of its climbs were saved', () => {
+    const w = wall();
+    expect(withSavedTags(w, [{ id: 'elsewhere', version: 2, tags: [] }])).toBe(w);
+  });
+
+  it('writes every cached read of the wall and keeps its read time, so the tap isn’t mistaken for a new read', () => {
+    const qc = new QueryClient();
+    qc.setQueryData(KEYS.wall('w1'), wall(), { updatedAt: 1000 });
+    qc.setQueryData(KEYS.wall('w1', 'p'), wall(), { updatedAt: 2000 });
+    writeSavedTags(qc, [{ id: 'c1', version: 2, tags: ['tag-a'] }]);
+    expect(qc.getQueryData<SetterWall>(KEYS.wall('w1'))!.current!.climbs[0]).toMatchObject({ version: 2, tags: ['tag-a'] });
+    expect(qc.getQueryState(KEYS.wall('w1'))!.dataUpdatedAt).toBe(1000);
+    expect(qc.getQueryData<SetterWall>(KEYS.wall('w1', 'p'))!.current!.climbs[0]).toMatchObject({ version: 2 });
+    expect(qc.getQueryState(KEYS.wall('w1', 'p'))!.dataUpdatedAt).toBe(2000);
   });
 });
