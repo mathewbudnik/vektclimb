@@ -236,7 +236,7 @@ From the fragments in `graphql/fragment/`. Shapes only.
 | • round buttons for tag, photo, location and RIC | | |
 | • setter avatars (2, then "+N"); a status chip; ⋮ | | |
 | • "Published to KAYA" when status is 5–7 | | |
-| After a status change: an unplaced climb opens straight to **Location**. A finished climb with no tags opens to **Tags**. | `SingleWallContainer.jsx` | **Missing** |
+| After a status change: an unplaced climb opens straight to **Location**. A finished climb with no tags opens to **Tags**. | `SingleWallContainer.jsx` | **Match** (PR 6, `zone/afterStatus.ts`): the climb page opens with that row open, also when the change was queued offline |
 
 ### 5.2 Climb dialog (`component/Climb/modals/ClimbModal/index.jsx`)
 
@@ -266,7 +266,7 @@ Rows in order:
 | Tags: built-in groups plus the gym's own tags with icons | **Match** (PR 4): the gym's tags in Plastic's groups with their icons. VEKT's 18 skills are the built-ins. A key the gym doesn't have (a Plastic number, a removed tag) still shows on the climb and can be taken off |
 | Comments & ratings row | **Missing**: VEKT has no climber comments or star ratings yet; Reports → Feedback stands in |
 | Competition categories | **Missing** (fine; no comps yet) |
-| Solo / Collab setter picker (opened from the avatar on the card): Solo saves on tap, Collab saves on OK | **Missing**: VEKT has one multi-pick list |
+| Solo / Collab setter picker (opened from the avatar on the card): Solo saves on tap, Collab saves on OK | **Match** (PR 6): the card's avatar opens the climb page at the Setter row, with a Solo / Collab switch. VEKT keeps its Save button (§6) |
 | **No Save button. Every control saves itself:** | **Differs**: VEKT saves through a version-checked `PUT /climbs/:id`, which returns 409 when the climb is stale |
 | • status, colour, grade, location, the checkboxes and date save on tap | |
 | • name saves on **every keystroke** | |
