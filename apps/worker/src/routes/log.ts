@@ -31,6 +31,7 @@ import type { Env } from '../index';
 import { sentOnTry, triesBefore } from '../projects';
 import { pushSweepFor } from '../push/sweep';
 import { applyFreshProgress } from '../sets/fresh';
+import { gameOn } from '../game';
 import { currentPlacement, nextPlacement, placementSends } from '../placement';
 import { hasVisit, isOpenAt, localDay, visitStatement, type OpenHours } from '../visits';
 
@@ -200,6 +201,7 @@ type Ctx = {
 
 async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
   const { db, userId, gym, cfg, now } = x;
+  const game = gameOn(x.env, gym.slug);
   const accepted: LogAccepted[] = [];
   const rejected: LogResponse['rejected'] = [];
 
@@ -323,9 +325,11 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
     const sendDay = localDay(effectiveAt, gym.timezone);
     const provenAtTap = provenAt(s, effectiveAt);
     const visited = provenAtTap || (await visitedOn(sendDay));
-    // First reason that applies wins: stale > old_set > outside_hours > unverified > ungraded > held.
+    // First reason that applies wins: game_off > stale > old_set > outside_hours > unverified > ungraded > held.
     let reason: LogReason | null = null;
-    if (effectiveAt < now - cfg.limits.maxBackdateHours * HOUR_MS || (!provenAtTap && sendDay !== today)) reason = 'stale';
+    // A gym with the game off saves the send and nothing else, whatever else is true of it.
+    if (!game) reason = 'game_off';
+    else if (effectiveAt < now - cfg.limits.maxBackdateHours * HOUR_MS || (!provenAtTap && sendDay !== today)) reason = 'stale';
     else if (endedAt !== null) reason = 'old_set';
     else if (!provenAtTap && !visited && geoStatus === 'verified' && !isOpenAt(effectiveAt, gym.timezone, x.hours)) reason = 'outside_hours';
     else if (!provenAtTap && !visited) reason = 'unverified';
@@ -351,8 +355,10 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
     );
     let xp = 0;
     if (!isRepeat && !xpGiven.has(climb.id)) {
-      xp = cfg.xpPerSend;
-      statements.push(insertXp.bind(crypto.randomUUID(), userId, gym.id, cfg.xpPerSend, id, now, climb.id));
+      if (game) {
+        xp = cfg.xpPerSend;
+        statements.push(insertXp.bind(crypto.randomUUID(), userId, gym.id, cfg.xpPerSend, id, now, climb.id));
+      }
       xpGiven.add(climb.id);
     }
     if (!isRepeat && counts) scored.add(climb.id); // a later tap of it in this batch is a repeat
@@ -407,6 +413,9 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
   );
   await db.batch(statements);
   const tier = { tier: next.tier, provisional: next.provisional };
+
+  // Game off: the send is saved; no live state, takes, capture XP, fresh-set progress or bounties.
+  if (!game) return { accepted, rejected, tier };
 
   // 5. Live state. The ledger is already the truth, so a GymRoom hiccup doesn't fail the log.
   const gymRoom = x.env.GYM_ROOM.get(x.env.GYM_ROOM.idFromName(gym.slug));

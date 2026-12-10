@@ -2,7 +2,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_CONFIG } from '@vekt/engine';
-import { LogResponseSchema, type LogResponse, type LogSend } from '@vekt/shared';
+import { LogResponseSchema, ProgressSchema, type LogResponse, type LogSend } from '@vekt/shared';
 import { app, type Env } from '../src/index';
 import { SEND_XP_SQL, isOpenAt, type OpenHours } from '../src/routes/log';
 import { d1, migratedDb } from './d1';
@@ -1007,5 +1007,48 @@ describe('tries are frozen on the send', () => {
     const first = await log(cookie, sends);
     expect(first.accepted.map((a) => a.sentOnTry)).toEqual([6, 1]);
     expect(await log(cookie, sends)).toEqual(first);
+  });
+});
+
+describe('POST /api/log: game off', () => {
+  const gameOffEnv = (slugs: string) => {
+    env = { ...env, GAME_OFF_GYMS: slugs } as Env;
+  };
+
+  it('a send at a game-off gym is saved with reason game_off, 0 points, no XP, and GymRoom is not told', async () => {
+    gameOffEnv('sst');
+    const { cookie, id } = await player();
+    const s = send('v1');
+    const body = await log(cookie, [s]);
+    expect(body.accepted[0]).toMatchObject({ reason: 'game_off', countsForTerritory: false, points: 0, xp: 0 });
+    expect(ascent(s.clientId)).toMatchObject({ counts_for_territory: 0, reason: 'game_off' });
+    expect(count('xp_ledger where user_id = ?', id)).toBe(0);
+    expect(applied).toEqual([]);
+  });
+
+  it('game_off wins over stale and unverified', async () => {
+    gameOffEnv('sst');
+    const { cookie } = await player();
+    const body = await log(cookie, [send('v1', { geo: FAR })]);
+    expect(body.accepted[0]).toMatchObject({ reason: 'game_off', countsForTerritory: false });
+  });
+
+  it('a game-off send still shows in progress', async () => {
+    gameOffEnv('sst');
+    const { cookie } = await player();
+    await log(cookie, [send('v1')]);
+    const res = await app.request(`${ORIGIN}/api/me/progress`, { headers: { origin: ORIGIN, 'cf-connecting-ip': `10.9.0.${++ipSeq}`, cookie } }, env);
+    expect(res.status).toBe(200);
+    const progress = ProgressSchema.parse(await res.json());
+    expect(progress.pyramid.all.rows.find((r) => r.grade === 1)?.sends).toBe(1);
+  });
+
+  it('a game-on gym is unchanged', async () => {
+    gameOffEnv('memorial');
+    const { cookie } = await player();
+    const s = send('v1');
+    const body = await log(cookie, [s]);
+    expect(body.accepted[0]).toMatchObject({ points: 100, kind: 'at', countsForTerritory: true, xp: 10 });
+    expect(applied).toHaveLength(1);
   });
 });

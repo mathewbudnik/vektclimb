@@ -13,6 +13,7 @@ import { useSessions } from './useSessions';
 const note = 'text-[15px] leading-[1.4] text-fg-muted';
 
 export const NOT_SCORED: Record<LogReason, string> = {
+  game_off: 'territory game is off here',
   outside_hours: 'outside hours',
   unverified: 'location not confirmed',
   stale: 'logged too late',
