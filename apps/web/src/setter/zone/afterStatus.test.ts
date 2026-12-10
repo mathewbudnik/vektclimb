@@ -1,4 +1,4 @@
-import { createRootRoute } from '@tanstack/react-router';
+import { createMemoryHistory, createRootRoute, createRouter } from '@tanstack/react-router';
 import { describe, expect, it } from 'vitest';
 import { setterRoutes } from '../routes';
 import { QueryClient } from '@tanstack/react-query';
@@ -33,6 +33,16 @@ describe('the climb route’s ?row=', () => {
   it('keeps a known row and ignores an unknown one', () => {
     expect(parse({ row: 'tags' })).toEqual({ row: 'tags' });
     expect(parse({ row: 'bogus' })).toEqual({});
+  });
+
+  // ClimbScreen navigates with { to: '.', search: {}, replace: true } once it has read ?row=, so a reload doesn't open the
+  // row again. Node's router doesn't commit navigations, so this checks where that navigate leads.
+  it('is dropped by the climb page’s navigate, which stays on the same climb', async () => {
+    const root = createRootRoute();
+    const history = createMemoryHistory({ initialEntries: ['/setter/sst/climb/c1?row=tags'] });
+    const router = createRouter({ routeTree: root.addChildren(setterRoutes(root)), history });
+    await router.load();
+    expect(router.buildLocation({ to: '.', search: {} }).href).toBe('/setter/sst/climb/c1');
   });
 });
 
