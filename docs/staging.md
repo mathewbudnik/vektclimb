@@ -42,5 +42,7 @@ From a worktree checked out on the local `staging` branch:
 
 It resets `staging` to `origin/main`, merges this setup branch and the named branches, runs typecheck and
 tests, builds the web app, applies migrations to the staging D1 and deploys the staging Worker. `staging` is
-throwaway: never push it, PR it or merge it into main. A merge conflict stops the script; resolve it on
+throwaway: never push it, PR it or merge it into main. Fixes needed only once the branches are merged sit as one-commit local branches
+`staging-fix/*` and are cherry-picked after the merges (now: `staging-fix/kaya-fixtures`, test fixtures on the
+climber branch that lack `setAt` and `tags`). A merge conflict stops the script; resolve it on
 `staging` only, never on the merged branches.

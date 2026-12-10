@@ -26,6 +26,11 @@ git reset --hard origin/main
 for b in "$SETUP_BRANCH" "${BRANCHES[@]}"; do
   git merge --no-ff --no-edit "$b"
 done
+# Fixes that only make sense once the branches are merged (each a one-commit local branch staging-fix/*).
+# Drop one when its branch catches up with main.
+for f in $(git for-each-ref --format='%(refname:short)' 'refs/heads/staging-fix/'); do
+  git cherry-pick "$f"
+done
 
 source ~/.nvm/nvm.sh && nvm use 24
 npm ci --no-audit --no-fund
