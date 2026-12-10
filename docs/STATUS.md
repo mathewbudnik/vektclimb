@@ -45,8 +45,8 @@ vektclimb.com runs `main` at `0863f502`, deployed 2026-12-09. Remote migrations 
 | Work | Branch | State |
 |---|---|---|
 | Plastic setter history import | session `import-plastic-setter-hi` | Holds migration 0042; no commits yet. |
-| Gym tags with tag mode (rebuild map PR 4): each gym's own tags in Plastic's groups, and tag mode on the zone page (pick a tag, tap the climbs that have it) | `claude/setter-plastic-finish-2f16f1` | Committed, not pushed. Carries migration 0056 (applied locally only); on ship, apply 0056 remotely before deploying the worker. Plan: `docs/superpowers/plans/2026-12-09-plastic-rebuild-finish.md`. |
-| Zone polish, parts 3–4 (rebuild map PR 6): Solo/Collab setter picker (tap a card's setter avatar to open it), and after a status change the climb opens on Location (not placed) or Tags (finished, untagged), as Plastic does | `claude/setter-zone-polish-34` | Committed, not pushed. Stacked on PR 4's branch; rebase on main after PR 4 merges. No migration. |
+| Gym tags with tag mode (rebuild map PR 4): each gym's own tags in Plastic's groups, and tag mode on the zone page (pick a tag, tap the climbs that have it) | merged as #80 (`2c8e3c3f`) | On `main`, not deployed. Before the worker deploy, apply migration 0056 remotely. |
+| Zone polish, parts 3–4 (rebuild map PR 6): Solo/Collab setter picker (tap a card's setter avatar to open it), and after a status change the climb opens on Location (not placed) or Tags (finished, untagged), as Plastic does | `claude/setter-zone-polish-34` | Committed, not pushed. On top of `main` after #80. No migration. |
 | TestFlight beta for 5–20 Silver Street climbers. Run sheet `docs/testflight.md` | none | Waits on the owner: Apple Developer enrollment (owner will pay when ready), then App IDs, signing, a .p8 key, App Store Connect. Live sign-in is still off (`apple:false, emailOtp:false`). Cloudflare Email Sending is on hold under the no-paid-services rule. |
 
 ## Next
