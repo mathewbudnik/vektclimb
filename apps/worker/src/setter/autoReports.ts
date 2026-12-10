@@ -6,6 +6,7 @@ import type { Env } from '../index';
 import { body, fail, gymOf, requireStaff, type C, type GymRef } from './access';
 import { localDay } from './assignment';
 import { noonOn } from './day';
+import { daysBetween } from './days';
 import { settersReport } from './reports';
 
 export const autoReportsRoutes = new Hono<{ Bindings: Env }>();
@@ -56,7 +57,7 @@ const RUN_COLS = 'id, period_start, period_end, created_at, sent_at, send_note';
 
 /** Email is off. With the switch on there is still no provider wired, so the run stays unsent and says so. */
 export async function sendRun(env: Env, run: { id: string }): Promise<void> {
-  const note = env.REPORT_EMAIL === 'on' ? 'no_sender' : 'email_off';
+  const note = noteFor(env);
   await env.DB.prepare('UPDATE setter_report_runs SET send_note = ? WHERE id = ? AND sent_at IS NULL').bind(note, run.id).run();
 }
 
@@ -82,29 +83,59 @@ async function wallsSetIn(db: D1Database, gym: GymRef, from: string, to: string)
 
 type ConfigRow = { id: string; gym_id: string; name: string; period: ReportPeriod };
 
-/** The config's run for the last finished period: made now when missing. The unique index keeps one when two callers race. */
-async function ensureRun(env: Env, gym: GymRef, cfg: ConfigRow, now: number): Promise<RunRow> {
-  const { from, to } = periodBefore(localDay(now, gym.timezone), cfg.period);
-  const find = () => env.DB.prepare(`SELECT ${RUN_COLS} FROM setter_report_runs WHERE config_id = ? AND period_start = ?`).bind(cfg.id, from).first<RunRow>();
-  const existing = await find();
-  if (existing) return existing;
-  const html = buildRunHtml(gym.name, from, to, await settersReport(env.DB, gym, from, to), await wallsSetIn(env.DB, gym, from, to));
-  const id = crypto.randomUUID();
-  const ins = await env.DB
-    .prepare('INSERT OR IGNORE INTO setter_report_runs (id, config_id, period_start, period_end, html, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-    .bind(id, cfg.id, from, to, html, Date.now())
-    .run();
-  if (ins.meta.changes > 0) await sendRun(env, { id }); // only the insert that won
-  return (await find())!;
+/** A run is made once the period has been over this many full days in the gym's zone, so a set published a day late is in it. */
+export const REPORT_WAIT_DAYS = 2;
+
+const noteFor = (env: Env) => (env.REPORT_EMAIL === 'on' ? 'no_sender' : 'email_off');
+
+async function isRunByVekt(db: D1Database, gymId: string): Promise<boolean> {
+  const sg = await db.prepare('SELECT run_by_vekt FROM setter_gyms WHERE gym_id = ?').bind(gymId).first<{ run_by_vekt: number }>();
+  return sg?.run_by_vekt === 1;
 }
 
-/** The ten-minute tick: every config whose last finished period has no run gets one. A config that fails doesn't stop the rest. */
+/**
+ * The config's run for the last finished period, made when missing; with `remake` an existing one is rebuilt in place. The
+ * unique index keeps one row when two callers race, and the row carries its send note from the moment it exists. Null when
+ * the config was removed meanwhile.
+ */
+async function ensureRun(env: Env, gym: GymRef, cfg: ConfigRow, now: number, remake = false): Promise<{ run: RunRow; remade: boolean } | null> {
+  const { from, to } = periodBefore(localDay(now, gym.timezone), cfg.period);
+  const find = () => env.DB.prepare(`SELECT ${RUN_COLS} FROM setter_report_runs WHERE config_id = ? AND period_start = ? AND period_end = ?`).bind(cfg.id, from, to).first<RunRow>();
+  const existing = await find();
+  if (existing && !remake) return { run: existing, remade: false };
+  const html = buildRunHtml(gym.name, from, to, await settersReport(env.DB, gym, from, to), await wallsSetIn(env.DB, gym, from, to));
+  if (existing) {
+    await env.DB.prepare('UPDATE setter_report_runs SET html = ?, sent_at = NULL, send_note = NULL WHERE id = ?').bind(html, existing.id).run();
+    await sendRun(env, existing);
+    const run = await find();
+    return run ? { run, remade: true } : null;
+  }
+  const id = crypto.randomUUID();
+  try {
+    const ins = await env.DB
+      .prepare('INSERT OR IGNORE INTO setter_report_runs (id, config_id, period_start, period_end, html, created_at, send_note) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .bind(id, cfg.id, from, to, html, Date.now(), noteFor(env))
+      .run();
+    if (ins.meta.changes > 0) await sendRun(env, { id }); // only the insert that won
+  } catch (err) {
+    if (await env.DB.prepare('SELECT 1 FROM setter_report_configs WHERE id = ?').bind(cfg.id).first()) throw err;
+  }
+  const run = await find();
+  return run ? { run, remade: false } : null;
+}
+
+/** The ten-minute tick: every config whose last finished period has been over for REPORT_WAIT_DAYS and has no run gets one. Gyms still on Plastic have no sets to report and are skipped. A config that fails doesn't stop the rest. */
 export async function makeDueRuns(env: Env, now: number): Promise<void> {
   const { results } = await env.DB
-    .prepare('SELECT c.id, c.gym_id, c.name, c.period, g.slug, g.name AS gym_name, g.timezone FROM setter_report_configs c JOIN gyms g ON g.id = c.gym_id')
+    .prepare(
+      `SELECT c.id, c.gym_id, c.name, c.period, g.slug, g.name AS gym_name, g.timezone FROM setter_report_configs c
+       JOIN gyms g ON g.id = c.gym_id JOIN setter_gyms sg ON sg.gym_id = c.gym_id AND sg.run_by_vekt = 1`,
+    )
     .all<ConfigRow & { slug: string; gym_name: string; timezone: string }>();
   for (const r of results) {
     try {
+      const today = localDay(now, r.timezone);
+      if (daysBetween(periodBefore(today, r.period).to, today) <= REPORT_WAIT_DAYS) continue;
       await ensureRun(env, { id: r.gym_id, slug: r.slug, name: r.gym_name, timezone: r.timezone }, r, now);
     } catch (err) {
       console.error(`automated report ${r.id} failed`, err); // the next tick retries
@@ -195,7 +226,10 @@ autoReportsRoutes.delete('/auto-reports/:id', async (c) => {
 
 autoReportsRoutes.post('/auto-reports/:id/run', async (c) => {
   const { cfg, gym } = await ownConfig(c, c.req.param('id'));
-  return c.json(runOut(await ensureRun(c.env, gym, cfg, Date.now())));
+  if (!(await isRunByVekt(c.env.DB, gym.id))) return fail(c, 409, 'not_run_by_vekt');
+  const made = await ensureRun(c.env, gym, cfg, Date.now(), true);
+  if (!made) return fail(c, 404, 'not_found');
+  return c.json({ ...runOut(made.run), remade: made.remade });
 });
 
 autoReportsRoutes.get('/auto-report-runs/:id', async (c) => {

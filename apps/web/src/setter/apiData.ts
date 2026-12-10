@@ -4,7 +4,7 @@ import {
   AutoReportConfigSchema,
   AutoReportsSchema,
   ReportRunHtmlSchema,
-  ReportRunSchema,
+  ReportRunMadeSchema,
   ClimberViewReadSchema,
   GymMenuSchema,
   ContactSchema,
@@ -64,7 +64,7 @@ export const useAutoReports = (slug: string) =>
 export const addAutoReport = async (slug: string, r: NewAutoReport) => AutoReportConfigSchema.parse(await call('POST', `/gyms/${slug}/auto-reports`, r));
 export const saveAutoReport = async (id: string, r: NewAutoReport) => AutoReportConfigSchema.omit({ runs: true }).parse(await call('PUT', `/auto-reports/${id}`, r));
 export const removeAutoReport = async (id: string) => void (await call('DELETE', `/auto-reports/${id}`));
-export const makeReportNow = async (id: string): Promise<ReportRun> => ReportRunSchema.parse(await call('POST', `/auto-reports/${id}/run`));
+export const makeReportNow = async (id: string): Promise<ReportRun & { remade: boolean }> => ReportRunMadeSchema.parse(await call('POST', `/auto-reports/${id}/run`));
 export const useRunHtml = (runId: string | null) =>
   useQuery({ queryKey: ['setter', 'data', 'auto-report-run', runId] as const, queryFn: async () => ReportRunHtmlSchema.parse(await call('GET', `/auto-report-runs/${runId}`)).html, enabled: runId != null, retry: false });
 

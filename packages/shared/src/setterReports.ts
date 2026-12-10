@@ -21,6 +21,8 @@ export const ReportRunSchema = z.object({
   sendNote: z.string().nullable(),
 });
 export type ReportRun = z.infer<typeof ReportRunSchema>;
+/** What "Make it now" answers: the run, and whether it rebuilt one that was already there. */
+export const ReportRunMadeSchema = ReportRunSchema.extend({ remade: z.boolean() });
 
 export const AutoReportConfigSchema = NewAutoReportSchema.extend({ id: z.string().min(1).max(64), runs: z.array(ReportRunSchema) });
 export const AutoReportsSchema = z.object({ configs: z.array(AutoReportConfigSchema) });

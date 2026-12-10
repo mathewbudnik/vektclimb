@@ -58,6 +58,8 @@ describe('the automated reports screen', () => {
 
   it('says in plain words when a contact is no longer there', () => {
     expect(autoReportError(new SetterError(400, 'bad_contact'))).toBe('One of those contacts is no longer there. Reload and pick again.');
+    expect(autoReportError(new SetterError(409, 'not_run_by_vekt'))).toBe('This gym’s sets still come from Plastic, so there’s nothing to report yet.');
+    expect(autoReportError(new SetterError(404, 'not_found'))).toBe('That report is gone. Reload the page.');
     expect(autoReportError(new Error('x'))).toBe('That didn’t save. Try again.');
   });
 });

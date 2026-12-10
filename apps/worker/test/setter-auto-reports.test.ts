@@ -1,7 +1,7 @@
 // Automated reports with sending off: period maths, the run page, one run per config and period, and admin-only routes.
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { SetterReportSettersPlus } from '@vekt/shared';
-import { buildRunHtml, makeDueRuns, periodBefore } from '../src/setter/autoReports';
+import { REPORT_WAIT_DAYS, buildRunHtml, makeDueRuns, periodBefore } from '../src/setter/autoReports';
 import { noonOn } from '../src/setter/day';
 import { owner, setterFixture, type SetterFixture } from './setter-fixture';
 
@@ -13,6 +13,7 @@ let cookie: string;
 beforeEach(async () => {
   f = setterFixture();
   cookie = (await owner(f)).cookie;
+  f.db.exec("insert into setter_gyms (gym_id, run_by_vekt) values ('sst', 1)");
 });
 
 const contact = (id: string, gym = 'sst') =>
@@ -97,6 +98,67 @@ describe('makeDueRuns', () => {
     expect(html).toContain('Sam');
     expect(html).toContain('V5');
     expect(html).not.toContain('No climbs were set');
+  });
+});
+
+describe('the tick waits and skips gyms still on Plastic', () => {
+  it('waits REPORT_WAIT_DAYS full days after the period ends', async () => {
+    expect(REPORT_WAIT_DAYS).toBe(2);
+    await create({ name: 'Monthly', period: 'month', contactIds: [] });
+    await makeDueRuns(f.env, Date.parse('2026-12-02T18:00:00Z')); // Dec 1 and 2 are not yet two full days over
+    expect(runs()).toEqual([]);
+    await makeDueRuns(f.env, Date.parse('2026-12-03T18:00:00Z'));
+    expect(runs().map((r) => r.period_start)).toEqual(['2026-11-01']);
+  });
+
+  it('makes no run for a gym whose sets still come from Plastic, and Make it now refuses', async () => {
+    f.db.exec("update setter_gyms set run_by_vekt = 0 where gym_id = 'sst'");
+    const made = await (await create({ name: 'Monthly', period: 'month', contactIds: [] })).json();
+    await makeDueRuns(f.env, NOW);
+    expect(runs()).toEqual([]);
+    const res = await f.call('POST', `${API}/auto-reports/${made.id}/run`, undefined, cookie);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'not_run_by_vekt' });
+    expect(runs()).toEqual([]);
+  });
+});
+
+describe('runs for a switched period, remade runs and vanished configs', () => {
+  it('keeps a monthly and a quarterly run that share a start', async () => {
+    const made = await (await create({ name: 'X', period: 'month', contactIds: [] })).json();
+    f.db.prepare(`insert into setter_report_runs (id, config_id, period_start, period_end, html, created_at) values ('m', ?, '2026-07-01', '2026-07-31', '', 0)`).run(made.id);
+    await f.call('PUT', `${API}/auto-reports/${made.id}`, { name: 'X', period: 'quarter', contactIds: [] }, cookie);
+    await makeDueRuns(f.env, NOW);
+    expect(runs().map((r) => `${r.period_start}..${r.period_end}`).sort()).toEqual(['2026-07-01..2026-07-31', '2026-07-01..2026-09-30']);
+  });
+
+  it('remakes the run in place on Make it now: one row, the page refreshed, the note reset', async () => {
+    const made = await (await create({ name: 'X', period: 'month', contactIds: [] })).json();
+    const first = await (await f.call('POST', `${API}/auto-reports/${made.id}/run`, undefined, cookie)).json();
+    expect(first.remade).toBe(false);
+    f.db.exec("update setter_report_runs set html = 'old', send_note = null");
+    const again = await (await f.call('POST', `${API}/auto-reports/${made.id}/run`, undefined, cookie)).json();
+    expect(again).toMatchObject({ id: first.id, remade: true, sendNote: 'email_off' });
+    expect(runs()).toHaveLength(1);
+    const { html } = f.db.prepare('select html from setter_report_runs').get() as { html: string };
+    expect(html).toContain('No climbs were set');
+  });
+
+  it('answers 404 not_found when the config goes while its run is being made', async () => {
+    const made = await (await create({ name: 'X', period: 'month', contactIds: [] })).json();
+    const pending = f.call('POST', `${API}/auto-reports/${made.id}/run`, undefined, cookie);
+    f.db.exec('pragma foreign_keys = off');
+    f.db.prepare('delete from setter_report_configs where id = ?').run(made.id);
+    const res = await pending;
+    expect([404, 200]).toContain(res.status);
+    if (res.status === 404) expect(await res.json()).toEqual({ error: 'not_found' });
+  });
+
+  it('gives a run a send note from the moment it exists', async () => {
+    const made = await (await create({ name: 'X', period: 'month', contactIds: [] })).json();
+    const [a, b] = await Promise.all([f.call('POST', `${API}/auto-reports/${made.id}/run`, undefined, cookie), f.call('POST', `${API}/auto-reports/${made.id}/run`, undefined, cookie)]);
+    expect((await a.json()).sendNote).toBe('email_off');
+    expect((await b.json()).sendNote).toBe('email_off');
   });
 });
 

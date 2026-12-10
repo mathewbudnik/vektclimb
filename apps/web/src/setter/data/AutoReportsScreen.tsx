@@ -16,6 +16,8 @@ const countLabel = (n: number) => `${n} ${n === 1 ? 'contact' : 'contacts'}`;
 /** What the screen says when a save fails. */
 export function autoReportError(e: unknown): string {
   if (e instanceof SetterError && e.status === 400 && e.code === 'bad_contact') return 'One of those contacts is no longer there. Reload and pick again.';
+  if (e instanceof SetterError && e.code === 'not_run_by_vekt') return 'This gym’s sets still come from Plastic, so there’s nothing to report yet.';
+  if (e instanceof SetterError && e.status === 404) return 'That report is gone. Reload the page.';
   return 'That didn’t save. Try again.';
 }
 
@@ -84,9 +86,11 @@ function ConfigRow({ slug, config, contacts }: { slug: string; config: AutoRepor
   const [draft, setDraft] = useState<NewAutoReport>(config);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const run = async (job: () => Promise<unknown>, done: () => void) => {
     setBusy(true);
     setError(null);
+    setNotice(null);
     try {
       await job();
       await qc.invalidateQueries({ queryKey: DATA_KEYS.autoReports(slug) });
@@ -124,11 +128,12 @@ function ConfigRow({ slug, config, contacts }: { slug: string; config: AutoRepor
         </div>
       ) : (
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={chipTall} disabled={busy} onClick={() => run(() => makeReportNow(config.id), () => undefined)}>Make it now</button>
+          <button type="button" className={chipTall} disabled={busy} onClick={() => run(async () => { const r = await makeReportNow(config.id); setNotice(r.remade ? 'Remade.' : 'Made.'); }, () => undefined)}>Make it now</button>
           <button type="button" className={chipTall} aria-label={`Edit ${config.name}`} onClick={() => { setDraft(config); setMode('edit'); }}>Edit</button>
           <button type="button" className={chipTall} aria-label={`Remove ${config.name}`} onClick={() => setMode('confirm')}>Remove</button>
         </div>
       )}
+      {notice && <p className="text-[15px] text-fg-muted" role="status">{notice}</p>}
       {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
     </li>
   );
