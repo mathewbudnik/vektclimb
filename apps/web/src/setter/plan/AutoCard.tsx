@@ -5,7 +5,7 @@ import { gaps, gradeLabelOf, type GradeTargets, type SetterColor } from '@vekt/s
 import { pill } from '../../design/pill';
 import type { DayWall } from '../board/board';
 import { nClimbs } from '../grades';
-import type { Counts } from '../plan';
+import { prefillOf, type Counts } from '../plan';
 import { GradeDot } from '../Swatch';
 import { joinNames } from '../wallList';
 
@@ -26,6 +26,18 @@ export function reasonLine(counts: Counts, need: Record<string, number>): string
 export function afterLine(targets: GradeTargets | null, after: Record<string, number>): string {
   const off = gaps(targets, after).map((x) => x.text);
   return `Gym after this day: ${off.length ? joinNames(off) : 'on target'}.`;
+}
+
+const cells = (c: Counts) =>
+  Object.entries(c)
+    .flatMap(([colorId, row]) => Object.entries(row).filter(([, n]) => n > 0).map(([g, n]) => `${colorId}|${g}|${n}`))
+    .sort()
+    .join(',');
+
+/** A hand-entered card's mark: "Already planned" while it still holds its saved plan, "Edited" once its counts changed. */
+export function markOf(wall: DayWall, counts: Counts): 'Already planned' | 'Edited' {
+  const saved = wall.set?.status === 'pending' || Boolean(wall.otherPending);
+  return saved && cells(counts) === cells(prefillOf(wall)) ? 'Already planned' : 'Edited';
 }
 
 /** One entry per climb, by grade then colour sort; an ungraded climb last. */
@@ -50,6 +62,7 @@ export function AutoCard({
   edited,
   onEdit,
   onRefill,
+  mark = 'Edited',
   showGrid = false,
   children,
 }: {
@@ -64,6 +77,8 @@ export function AutoCard({
   edited: boolean;
   onEdit(): void;
   onRefill(): void;
+  /** What an `edited` card says it is ("Edited", or "Already planned" for a saved plan left as it was). */
+  mark?: string;
   showGrid?: boolean;
   children: ReactNode;
 }) {
@@ -76,7 +91,7 @@ export function AutoCard({
           {wall.name} · {nClimbs(size)}
         </h3>
         {edited ? (
-          <span className="text-[13px] font-semibold text-fg-muted">Edited</span>
+          <span className="text-[13px] font-semibold text-fg-muted">{mark}</span>
         ) : (
           <>
             <button type="button" className={step} aria-label="Fewer climbs" disabled={size <= MIN_CLIMBS} onClick={() => onSize(Math.max(MIN_CLIMBS, size - 1))}>

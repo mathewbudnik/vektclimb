@@ -10,6 +10,9 @@ export function sizeOf(w: DayWall): number {
   return pending || w.stretchSize;
 }
 
+/** Only a zone with no saved plan, on this day or another, starts filled from the curve; a planned one keeps its counts. */
+export const startsFromCurve = (w: DayWall): boolean => w.set?.status !== 'pending' && !w.otherPending;
+
 /** The most climbs of one grade a zone of `size` gets: 6 climbs → 1 of each grade, 12 → 2. */
 export const capOf = (size: number) => Math.ceil(size / 8);
 

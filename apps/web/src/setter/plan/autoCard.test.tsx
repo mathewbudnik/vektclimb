@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import type { SetterColor, SetterDay } from '@vekt/shared';
 import type { DayWall } from '../board/board';
 import type { Counts } from '../plan';
-import { planFill } from '../autoPlan';
-import { AutoCard, afterLine, reasonLine } from './AutoCard';
+import { planFill, startsFromCurve } from '../autoPlan';
+import { AutoCard, afterLine, markOf, reasonLine } from './AutoCard';
 
 const TARGETS = { '0': 2, '1': 3, '2': 4, '3': 6, '4': 7, '5': 6, '6': 4, '7': 3, '8': 2 };
 const colour = (id: string, sort: number): SetterColor => ({ id, name: id, hex: '#376bfb', hex2: null, gradeStart: null, gradeEnd: null, sort, family: 'cool' });
@@ -65,6 +65,13 @@ describe('AutoCard', () => {
     expect(html).not.toContain('Refills');
   });
 
+  it('names a wall already planned as such, not Edited, and still offers Refill from curve', () => {
+    const html = card({ edited: true, mark: 'Already planned' });
+    expect(html).toContain('Already planned');
+    expect(html).not.toContain('Edited');
+    expect(html).toContain('Refill from curve');
+  });
+
   it('hides the grid until it is shown', () => {
     expect(card()).not.toContain('data-grid');
     expect(card()).toContain('Change counts');
@@ -115,5 +122,24 @@ describe('planFill', () => {
   it('treats a rope wall in auto as hand-entered', () => {
     const fill = planFill(day(walls), { r: { red: { '12': 1 } } }, new Set(['r']), { r: 6 }, isRope)!;
     expect(fill.counts.r).toEqual({ red: { '12': 1 } });
+  });
+});
+
+describe('a wall with a saved plan', () => {
+  const planned = { id: 'p', setId: 's', wallId: '6', colorId: 'red', grade: 4, stripped: false } as unknown as NonNullable<DayWall['set']>['climbs'][number];
+  const onThisDay = wall({ id: '6', set: { status: 'pending', climbs: [planned] } as unknown as DayWall['set'] });
+  const onAnother = wall({ id: '6', otherPending: { setDate: 1, climbs: [planned] } as unknown as DayWall['otherPending'] });
+
+  it('starts from its saved counts, not the curve', () => {
+    expect(startsFromCurve(onThisDay)).toBe(false);
+    expect(startsFromCurve(onAnother)).toBe(false);
+    expect(startsFromCurve(wall({ id: '6' }))).toBe(true);
+  });
+
+  it('is marked Already planned until its counts change, then Edited', () => {
+    expect(markOf(onThisDay, { red: { '4': 1 } })).toBe('Already planned');
+    expect(markOf(onAnother, { red: { '4': 1 } })).toBe('Already planned');
+    expect(markOf(onThisDay, { red: { '4': 2 } })).toBe('Edited');
+    expect(markOf(wall({ id: '6' }), {})).toBe('Edited');
   });
 });

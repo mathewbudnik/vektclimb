@@ -10,7 +10,7 @@ import { pill } from '../design/pill';
 import { SetterError, call, useRefreshSetter, useSetterDay, useSetterDue, useSetterFloor, useSetterGym, wallLabel } from './api';
 import { kindOf, useSetterRopes } from './apiRopes';
 import { dayLabel, dayOfMs } from './calendar';
-import { hasWeight, planFill, sizeOf } from './autoPlan';
+import { hasWeight, planFill, sizeOf, startsFromCurve } from './autoPlan';
 import { CountGrid } from './CountGrid';
 import { ageLabel } from './due';
 import { gradeLabel, nClimbs } from './grades';
@@ -24,7 +24,7 @@ import { ViewSwitch } from './fields';
 import { joinNames } from './wallList';
 import { GapLines, SpreadChart } from './SpreadChart';
 import { expectedOf, targetsFor } from './targets';
-import { AutoCard, MAX_CLIMBS, MIN_CLIMBS } from './plan/AutoCard';
+import { AutoCard, MAX_CLIMBS, MIN_CLIMBS, markOf } from './plan/AutoCard';
 
 
 type DayWall = SetterDay['walls'][number];
@@ -85,7 +85,7 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
 
   const toggle = (w: DayWall) => {
     const { [w.id]: was, ...rest } = manual;
-    const fromCurve = !was && fill && kindOf(ropes, w.id) !== 'rope';
+    const fromCurve = !was && fill && kindOf(ropes, w.id) !== 'rope' && startsFromCurve(w);
     setManual(was ? rest : { ...manual, [w.id]: prefillOf(w) });
     setAuto((a) => {
       const next = new Set(a);
@@ -295,6 +295,7 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
                   after={fill!.after}
                   targets={day.targets}
                   edited={!auto.has(shown)}
+                  mark={markOf(sw, counts[shown]!)}
                   onEdit={() => setGridOf(shown)}
                   onRefill={() => refill(sw)}
                   showGrid={gridOf === shown}
