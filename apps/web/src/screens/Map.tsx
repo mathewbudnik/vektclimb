@@ -16,6 +16,7 @@ import { readAsk, recordDone, recordNotNow, shouldAsk } from '../push/askPolicy'
 import { PushAskSheet } from '../push/PushAskSheet';
 import { pushDenied, usePush } from '../push/usePush';
 import type { PayoffRun } from '../log/Payoff';
+import { TagOnly, tagRunFor } from '../log/TagOnly';
 import { TickMoment, type CaptureContext, type TickRun } from '../log/TickMoment';
 import { useLogQueue, type LogOutcome } from '../log/useLogQueue';
 import { showsTakeLine, tickView } from '../log/tickView';
@@ -163,6 +164,9 @@ export function MapScreen() {
   const [tick, setTick] = useState<TickRun | null>(null);
   const pendingTick = useRef<TickRun | null>(null);
   const tickSeq = useRef(0);
+  // Game off: the log waiting for the server's answer, then the run whose tag step is open.
+  const plainRun = useRef<TickRun | null>(null);
+  const [tagRun, setTagRun] = useState<TickRun | null>(null);
   // The walls you hold when LOG is pressed, for the capture moment (layers come from the live state further down).
   const layersNow = useRef<LayerStateDTO[]>([]);
   const meNow = useRef<string | null>(null);
@@ -171,13 +175,19 @@ export function MapScreen() {
     const id = ++tickSeq.current;
     const userId = meNow.current;
     const holding = userId ? layersNow.current.filter((l) => l.unitKind === 'wall' && l.holder?.userId === userId).length : undefined;
-    // Game off: no tick moment to queue up.
+    // Game off: no tick moment to queue up; the tag step waits for the answer.
     if (gameOn) pendingTick.current = { ...run, id, holding };
+    else plainRun.current = { ...run, id };
     return id;
   }, [gameOn]);
   /** The server's answer for a log: the tick moment shows its numbers, whether it is up yet or still waiting for the payoff. */
   const onTickOutcome = useCallback((id: number, outcome: LogOutcome) => {
     if (pendingTick.current?.id === id) pendingTick.current = { ...pendingTick.current, outcome };
+    if (plainRun.current?.id === id) {
+      const next = tagRunFor(plainRun.current, outcome);
+      if (next) setTagRun(next);
+      plainRun.current = null;
+    }
     setTick((t) => (t?.id === id ? { ...t, outcome } : t));
     // The map's payoff is still up and the answer says the send didn't count: drop its predicted take line, as the tick moment does.
     if (id === tickSeq.current && outcome.status === 'synced' && !showsTakeLine(tickView(outcome, false))) setPayoff((p) => (p?.line ? { ...p, line: null } : p));
@@ -535,6 +545,7 @@ export function MapScreen() {
             />
           )}
         </AnimatePresence>
+        {!gameOn && tagRun && me.data && <TagOnly key={tagRun.id} run={tagRun} userId={me.data.id} onDone={() => setTagRun(null)} />}
         <AnimatePresence onExitComplete={onTickGone}>{tick && <TickMoment key={tick.id} run={tick} onContinue={onContinue} capture={capture} />}</AnimatePresence>
         {ask && <PushAskSheet state={ask} busy={push.busy} failed={askFailed} onTurnOn={() => void turnOnPush()} onNotNow={notNowPush} />}
         {toast && (

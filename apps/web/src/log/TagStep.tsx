@@ -6,6 +6,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { DNA_SKILLS, MAX_TAG_CLIMBS, MyTagsSchema, type ClimbTag, type LogAccepted, type MyTags, type ScoutResponse, type SkillsByStrand, type Strand, type StyleId } from '@vekt/shared';
 import { SCOUT_CAP } from '@vekt/shared/scout';
+import { useGameOn } from '../gym/useGameOn';
 import { PROFILE_KEY } from '../profile/useProfile';
 import { scoutTarget, type Scoutable } from './scout';
 import { skillLabel, suggestions, tagOrder } from './tags';
@@ -86,7 +87,18 @@ function useClimbsToTag(run: TickRun, accepted: LogAccepted[] | null, userId: st
 }
 
 /** `accepted` null: the send is queued offline. Needs a signed-in player, whose tags these are. */
+/** The scout step's XP line; with the game off there is no XP to show. */
+export function ScoutResultLine({ paid, gameOn }: { paid: number; gameOn: boolean }) {
+  if (!gameOn) return null;
+  return (
+    <p data-scout-result role="status" className="text-center text-[15px] font-semibold text-yours">
+      {paid > 15 ? `+${paid} XP: scout, accurate` : `+${paid} XP scout`}
+    </p>
+  );
+}
+
 export function TagStep({ run, accepted, userId, onDone }: { run: TickRun; accepted: LogAccepted[] | null; userId: string; onDone: () => void }) {
+  const gameOn = useGameOn();
   const { order, target, server, own } = useClimbsToTag(run, accepted, userId);
   const [at, setAt] = useState(0);
   const [paid, setPaid] = useState<number | null>(null);
@@ -98,11 +110,7 @@ export function TagStep({ run, accepted, userId, onDone }: { run: TickRun; accep
   const left = order.length - at - 1;
   return (
     <>
-      {paid !== null && (
-        <p data-scout-result role="status" className="text-center text-[15px] font-semibold text-yours">
-          {paid > 15 ? `+${paid} XP: scout, accurate` : `+${paid} XP scout`}
-        </p>
-      )}
+      {paid !== null && <ScoutResultLine paid={paid} gameOn={gameOn} />}
       {climb && (
         <ClimbTags
           key={climb.clientId}
