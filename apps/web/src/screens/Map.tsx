@@ -8,6 +8,7 @@ import { useCrew } from '../crew/useCrew';
 import { Frame } from '../design/Frame';
 import { RemixIcon } from '../design/remixIcons';
 import { GymPicker } from '../gym/GymPicker';
+import { useGameOn } from '../gym/useGameOn';
 import { useGym } from '../gym/GymContext';
 import { GymNotFoundError, fetchGym, noRetryIfMissing } from '../gym/fetchGym';
 import { InboxBell } from '../inbox/InboxBell';
@@ -50,12 +51,17 @@ import { useSent } from '../sent/useSent';
 
 export { GymNotFoundError, fetchGym };
 
+const NO_LAYERS: LayerStateDTO[] = [];
+const NO_FLIPS = new Map<string, number>();
+
 export function MapScreen() {
   const { slug, info } = useGym();
   const search = useSearch({ from: '/' });
   const navigate = useNavigate();
+  // With the game off the map is the gym's climbs only: Individual, whatever the URL or the stored view says.
+  const gameOn = useGameOn();
   // The URL wins; without one the remembered choice holds, and Individual leads until Crew is picked.
-  const view: MapView = search.view ?? readMapView();
+  const view: MapView = gameOn ? (search.view ?? readMapView()) : 'individual';
   const setView = useCallback(
     (next: MapView) => {
       writeMapView(next);
@@ -165,9 +171,10 @@ export function MapScreen() {
     const id = ++tickSeq.current;
     const userId = meNow.current;
     const holding = userId ? layersNow.current.filter((l) => l.unitKind === 'wall' && l.holder?.userId === userId).length : undefined;
-    pendingTick.current = { ...run, id, holding };
+    // Game off: no tick moment to queue up.
+    if (gameOn) pendingTick.current = { ...run, id, holding };
     return id;
-  }, []);
+  }, [gameOn]);
   /** The server's answer for a log: the tick moment shows its numbers, whether it is up yet or still waiting for the payoff. */
   const onTickOutcome = useCallback((id: number, outcome: LogOutcome) => {
     if (pendingTick.current?.id === id) pendingTick.current = { ...pendingTick.current, outcome };
@@ -236,8 +243,10 @@ export function MapScreen() {
     setAsk(null);
   }, []);
   const startPayoff = useCallback(
-    (wallId: string, points: number, prediction: Prediction, line: string | null) => setPayoff({ ...prediction, id: ++payoffSeq.current, wallId, points, line }),
-    [],
+    (wallId: string, points: number, prediction: Prediction, line: string | null) => {
+      if (gameOn) setPayoff({ ...prediction, id: ++payoffSeq.current, wallId, points, line });
+    },
+    [gameOn],
   );
   const endPayoff = useCallback(() => {
     setPayoff(null);
@@ -408,8 +417,8 @@ export function MapScreen() {
         <GymMap
           key={payload.gym.slug}
           payload={payload}
-          layers={layers}
-          flips={flips}
+          layers={gameOn ? layers : NO_LAYERS}
+          flips={gameOn ? flips : NO_FLIPS}
           selectedWallId={selected}
           onSelectWall={setSelected}
           payoff={payoff}
@@ -417,25 +426,26 @@ export function MapScreen() {
           settled={settled}
           viewer={viewer}
           pickedClimbId={picked}
-          territory={territory ?? undefined}
+          territory={gameOn ? (territory ?? undefined) : undefined}
           sides={sides}
           selectedAreaId={area}
           onSelectArea={setArea}
           stale={offline}
           sheetUp={zonesOpen && !wall}
-          bounties={view === 'individual' ? myBounties : undefined}
+          bounties={gameOn && view === 'individual' ? myBounties : undefined}
           view={view}
-          crewMap={live.territory?.crewMap}
+          crewMap={gameOn ? live.territory?.crewMap : undefined}
           hudBottom={hudAway ? 0 : hudBottom}
           sentIds={sent.data}
           chipsOff={Boolean(tick || payoff)}
-          keyExtra={view === 'individual' ? <IndividualKey layers={layers} viewer={viewer} bare /> : undefined}
+          keyExtra={gameOn && view === 'individual' ? <IndividualKey layers={layers} viewer={viewer} bare /> : undefined}
           tools={
-            !wall && !zonesOpen && (live.territory || offline) ? (
+            !wall && !zonesOpen && (!gameOn || live.territory || offline) ? (
               <ToolButton icon="sections" label="Walls" data-open-zones onClick={() => setZonesOpen(true)} />
             ) : undefined
           }
         />
+        {gameOn && (
         <div
           ref={hudRef}
           data-map-hud
@@ -461,6 +471,7 @@ export function MapScreen() {
             )}
           </div>
         </div>
+        )}
         </div>
         {logging && !wall && (
           <div data-log-ask role="status" className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center px-16">
@@ -472,19 +483,19 @@ export function MapScreen() {
             </div>
           </div>
         )}
-        <SinceLastVisit onFlip={replayFlip} onQuiet={setReplayQuietFor} />
+        {gameOn && <SinceLastVisit onFlip={replayFlip} onQuiet={setReplayQuietFor} />}
         <AnimatePresence>
-          {!wall && zonesOpen && (live.territory || offline) && (
+          {!wall && zonesOpen && (!gameOn || live.territory || offline) && (
             <GymSheet
               onClose={() => setZonesOpen(false)}
               key="gym-sheet"
               gymName={payload.gym.name}
-              territory={territory}
+              territory={gameOn ? territory : null}
               sides={sides ?? {}}
               timeZone={live.territory?.timeZone}
               viewer={viewer}
               walls={payload.walls}
-              bounties={myBounties}
+              bounties={gameOn ? myBounties : []}
               climbs={payload.climbs}
               layerFor={(w) => layers.find((l) => l.unit === w.id)}
               perSend={payload.gym.config.atTierPoints}
@@ -495,7 +506,8 @@ export function MapScreen() {
               firstDay={firstDay}
               hold={intro === 'wait'}
               view={view}
-              crewMap={live.territory?.crewMap}
+              crewMap={gameOn ? live.territory?.crewMap : undefined}
+              game={gameOn}
             />
           )}
           {wall && (

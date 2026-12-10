@@ -79,6 +79,8 @@ type Props = {
   /** The Crew Map (the default) or the Individual Map: the Crew Map's section view adds crew standings and what your crew added. */
   view?: MapView;
   crewMap?: CrewMapDTO;
+  /** False when the gym has the game off: the sheet is a plain list of walls, with no holders, areas or bounties. */
+  game?: boolean;
 };
 
 /** The sheet's X, the same mark as the wall sheet's. */
@@ -154,7 +156,7 @@ function Enter({ reduced, className, children, as = 'div' }: { reduced: boolean;
   );
 }
 
-function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties = [], climbs = [], onArea, onWall, offline, firstDay, reduced, onClose, view = 'crew', crewMap }: Props & { reduced: boolean }) {
+function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties = [], climbs = [], onArea, onWall, offline, firstDay, reduced, onClose, view = 'crew', crewMap, game = true }: Props & { reduced: boolean }) {
   const [bountiesOpen, setBountiesOpen] = useState(false);
   const who: Who = { sides, mine: viewer.sideId ?? null, crewed: viewer.crewed };
   const now = Date.now();
@@ -255,7 +257,14 @@ function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties 
         </ul>
       ) : (
       <ul aria-label="Walls" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 lg:px-6">
-        {(territory?.areas ?? []).map((a) => {
+        {!game && walls.map((w) => (
+          <Enter as="li" reduced={reduced} key={w.id} className="border-t border-hair">
+            <button type="button" data-area-wall={w.id} onClick={() => onWall(w.id)} className="vekt-press flex min-h-[52px] w-full items-center py-2 text-left">
+              <span className="text-[15px] font-medium">{w.name}</span>
+            </button>
+          </Enter>
+        ))}
+        {(game ? (territory?.areas ?? []) : []).map((a) => {
           // The Individual Map has no section holder: name and counts only, the same for everyone.
           const individual = view === 'individual';
           const r = areaRow(a, individual ? { sides, mine: null } : who);

@@ -105,3 +105,38 @@ describe('GymSheet words', () => {
     expect(html).not.toContain('holds');
   });
 });
+
+describe('GymSheet with the game off', () => {
+  const html = renderToStaticMarkup(
+    <QueryClientProvider client={new QueryClient()}>
+      <GymSheet
+        gymName="Momentum"
+        territory={null}
+        sides={{}}
+        viewer={{ userId: 'me', crewUserIds: new Set(['me']), sideId: null, crewed: false }}
+        walls={[
+          { id: 'w1', name: 'Hummingbird 1', regionId: 'r1' },
+          { id: 'w2', name: 'Cave', regionId: null },
+        ] as never}
+        bounties={[]}
+        layerFor={() => undefined}
+        perSend={100}
+        areaId={null}
+        onArea={() => {}}
+        onWall={() => {}}
+        onClose={() => {}}
+        game={false}
+      />
+    </QueryClientProvider>,
+  );
+  it('lists every wall without a holder or an area row', () => {
+    expect(html).toContain('data-area-wall="w1"');
+    expect(html).toContain('data-area-wall="w2"');
+    expect(html).toContain('Hummingbird 1');
+    expect(html).not.toContain('data-holder');
+    expect(html).not.toContain('data-area-row');
+    expect(html).not.toContain('data-bounties-row');
+    expect(html).not.toContain('data-month');
+  });
+});
+
