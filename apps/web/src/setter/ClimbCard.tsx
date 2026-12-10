@@ -27,6 +27,8 @@ type Props = {
   onOpen: () => void;
   onStatus: () => void;
   onMenu: () => void;
+  /** Tapping the setter's avatar; without it the avatar is only shown. */
+  onSetter?: () => void;
   /** Select mode: a checkbox before the card. */
   selectable?: boolean;
   selected?: boolean;
@@ -54,7 +56,36 @@ function Mark({ name, on, label }: { name: RemixName; on: boolean; label: string
   );
 }
 
-export function ClimbCard({ climb, onOpen, onStatus, onMenu, selectable = false, selected = false, onSelect, selectLabel }: Props) {
+/** The 32 px setter circle. With onSetter it is a button whose hit area grows to 44 px without moving the circle. */
+export function SetterAvatar({ setterName, onSetter, label }: { setterName: string | null; onSetter?: () => void; label: string }) {
+  const circle = `inline-flex size-8 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold ${setterName ? 'bg-tile text-fg' : 'border border-dashed border-fg-muted text-fg-muted'}`;
+  if (!onSetter) {
+    return (
+      <span title={setterName ?? 'No setter'} className={circle}>
+        <span aria-hidden="true">{setterName ? initialsOf(setterName) : '?'}</span>
+        <span className="sr-only">{setterName ? `Set by ${setterName}` : 'No setter yet'}</span>
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      title={setterName ?? 'No setter'}
+      aria-label={label}
+      onClick={(e) => {
+        e.stopPropagation();
+        onSetter();
+      }}
+      className="-m-1.5 inline-flex shrink-0 items-center justify-center p-1.5"
+    >
+      <span aria-hidden="true" className={circle}>
+        {setterName ? initialsOf(setterName) : '?'}
+      </span>
+    </button>
+  );
+}
+
+export function ClimbCard({ climb, onOpen, onStatus, onMenu, onSetter, selectable = false, selected = false, onSelect, selectLabel }: Props) {
   const name = `${climb.grade} on ${climb.wallName}`;
   return (
     <article aria-label={name} data-climb-card={climb.id} className={`relative flex gap-3 rounded-xl border bg-bg p-3 pl-2.5 ${selected ? 'border-indigo' : 'border-hair'}`}>
@@ -84,10 +115,7 @@ export function ClimbCard({ climb, onOpen, onStatus, onMenu, selectable = false,
           <Mark name="mapPin" on={climb.placed} label={climb.placed ? 'Placed on the wall' : 'Not placed yet'} />
         </div>
         <div className="mt-2 flex items-center gap-3">
-          <span title={climb.setterName ?? 'No setter'} className={`inline-flex size-8 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold ${climb.setterName ? 'bg-tile text-fg' : 'border border-dashed border-fg-muted text-fg-muted'}`}>
-            <span aria-hidden="true">{climb.setterName ? initialsOf(climb.setterName) : '?'}</span>
-            <span className="sr-only">{climb.setterName ? `Set by ${climb.setterName}` : 'No setter yet'}</span>
-          </span>
+          <SetterAvatar setterName={climb.setterName} onSetter={onSetter} label={`Change setter for ${name}`} />
           <button
             type="button"
             onClick={onStatus}

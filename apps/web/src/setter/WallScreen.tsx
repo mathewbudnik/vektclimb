@@ -479,6 +479,8 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
                   onStatus={editable ? () => setStatusFor(c.id) : idle}
                   onMenu={g.runByVekt ? () => setCardMenu(c.id) : idle}
                   // Tag mode shows a checkbox only once a tag is picked.
+                  // The avatar opens the climb page on its Setter row, only where a tap would open the full editor.
+                  onSetter={g.runByVekt && !selecting && !tagMode && !quick(c) ? () => void navigate({ to: '/setter/$gym/climb/$climb', params: { gym: slug, climb: c.id }, search: { row: 'setter' } }) : undefined}
                   selectable={selecting || !!tagMode?.tag}
                   selected={tagMode?.tag ? hasTag(c, tagMode.tag, tagMode.pending) : picked.includes(c.id)}
                   onSelect={tagMode ? () => tapTag(c) : pick}

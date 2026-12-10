@@ -40,7 +40,14 @@ export const setterRoutes = <R extends AnyRoute>(root: R) => [
     // `?set=` shows a pending or past set instead of the current one.
     validateSearch: (search: Record<string, unknown>): { set?: string } => (typeof search.set === 'string' && search.set ? { set: search.set } : {}),
   }),
-  createRoute({ getParentRoute: () => root, path: '/setter/$gym/climb/$climb', component: ClimbScreen }),
+  createRoute({
+    getParentRoute: () => root,
+    path: '/setter/$gym/climb/$climb',
+    component: ClimbScreen,
+    // `?row=` opens that row of the climb page (the card's setter avatar opens Setter).
+    validateSearch: (search: Record<string, unknown>): { row?: 'setter' | 'location' | 'tags' } =>
+      search.row === 'setter' || search.row === 'location' || search.row === 'tags' ? { row: search.row } : {},
+  }),
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/setters', component: SettersScreen }),
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/users', component: UsersScreen }),
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/colors', component: ColorsScreen }),

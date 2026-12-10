@@ -3,7 +3,7 @@
 // row moves the climb to another wall set the same day. A save carries the version it started from; if someone else saved first,
 // nothing of theirs is overwritten: their climb comes back with this setter's changes put on top, to check and save again.
 import { PLASTIC_ANGLE } from './GymFloorMap';
-import { useNavigate, useParams } from '@tanstack/react-router';
+import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { STATUS_NAMES, type ClimbEdit, type SetterClimb } from '@vekt/shared';
 import { pill } from '../design/pill';
@@ -21,6 +21,7 @@ import { ClimbMedia } from './media/ClimbMedia';
 
 export function ClimbScreen() {
   const { gym: slug, climb: climbId } = useParams({ strict: false }) as { gym: string; climb: string };
+  const { row } = useSearch({ strict: false }) as { row?: 'setter' | 'location' | 'tags' };
   const navigate = useNavigate();
   const refresh = useRefreshSetter();
   const gym = useSetterGym(slug);
@@ -172,6 +173,7 @@ export function ClimbScreen() {
         />
         <ClimbRows
           climbId={c.id}
+          initiallyOpen={row ?? null}
           value={edit}
           set={(k, v) => setEdit({ ...edit, [k]: v })}
           colors={colors}
