@@ -257,3 +257,11 @@ describe('ReportSchema and lists', () => {
     expect(ReportSchema.safeParse({ targetType: 'list', targetId: 'l1', reason: 'loose_hold' }).success).toBe(false);
   });
 });
+
+describe('ReportSchema and gym posts', () => {
+  it('accepts a gym post with a person reason and refuses a climb reason', () => {
+    expect(REPORT_TARGETS).toContain('gym_post');
+    expect(ReportSchema.safeParse({ targetType: 'gym_post', targetId: 'g1', reason: 'spam' }).success).toBe(true);
+    expect(ReportSchema.safeParse({ targetType: 'gym_post', targetId: 'g1', reason: 'loose_hold' }).success).toBe(false);
+  });
+});

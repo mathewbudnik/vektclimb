@@ -692,6 +692,83 @@ describe('reporting a climb comment', () => {
   });
 });
 
+describe('reporting a gym post', () => {
+  /** A post gp1 at SST by `author`, and `staffer` as staff there. */
+  function posted(author: P) {
+    f.db.exec(`insert into gym_posts (id, gym_id, author_id, staff_id, body, created_at) values ('gp1', 'sst', '${author.id}', null, 'rude notice', ${NOW - 1000})`);
+  }
+  const bodies = async (viewer: P) =>
+    ((await json<{ news: { kind: string; body?: string }[] }>(await call('GET', '/api/gyms/sst/page', undefined, viewer.cookie))).news)
+      .flatMap((n) => (n.kind === 'post' ? [n.body] : []));
+
+  it('a report is accepted, the reporter stops seeing it, others still do', async () => {
+    const troll = await player('Troll');
+    const a = await player('Ada');
+    const other = await player('Other');
+    posted(troll);
+    expect(await bodies(a)).toEqual(['rude notice']);
+    expect((await report(a, 'gym_post', 'gp1', { reason: 'spam' })).status).toBe(200);
+    expect(await bodies(a)).toEqual([]);
+    expect(await bodies(other)).toEqual(['rude notice']);
+  });
+
+  it('three reporters hold it: gone for a stranger, still there for its author', async () => {
+    const troll = await player('Troll');
+    const other = await player('Other');
+    posted(troll);
+    await threeReports('gym_post', 'gp1');
+    expect(held('gym_post', 'gp1').n).toBe(1);
+    expect(await bodies(other)).toEqual([]);
+    expect(await bodies(troll)).toEqual(['rude notice']);
+  });
+
+  it('reporting your own post is 400 self; a deleted post is 404 target_not_found', async () => {
+    const troll = await player('Troll');
+    const a = await player('Ada');
+    posted(troll);
+    const own = await report(troll, 'gym_post', 'gp1');
+    expect(own.status).toBe(400);
+    expect(await own.json()).toEqual({ error: 'self' });
+    f.db.exec("update gym_posts set deleted_at = 1, body = '' where id = 'gp1'");
+    const gone = await report(a, 'gym_post', 'gp1');
+    expect(gone.status).toBe(404);
+    expect(await gone.json()).toEqual({ error: 'target_not_found' });
+  });
+
+  it('a climb reason on a gym post is refused', async () => {
+    const troll = await player('Troll');
+    const a = await player('Ada');
+    posted(troll);
+    expect((await report(a, 'gym_post', 'gp1', { reason: 'loose_hold' })).status).toBe(400);
+  });
+
+  it('the owner sees the body; Remove wipes it and sets deleted_at', async () => {
+    const troll = await player('Troll');
+    const other = await player('Other');
+    const own = await owner(await player('Boss'));
+    posted(troll);
+    await threeReports('gym_post', 'gp1');
+    expect((await adminList(own)).items[0]).toMatchObject({ targetType: 'gym_post', targetId: 'gp1', label: 'rude notice', held: true });
+    expect((await resolve(own, 'gym_post', 'gp1', 'remove')).status).toBe(200);
+    expect(f.db.prepare("select body, deleted_at is not null as gone from gym_posts where id = 'gp1'").get()).toEqual({ body: '', gone: 1 });
+    expect(await bodies(other)).toEqual([]);
+  });
+
+  it('suspend7 suspends the author, who then cannot post (suspended)', async () => {
+    const own = await owner(await player('Boss'));
+    const troll = await player('Troll');
+    f.db.exec(`insert into setter_staff (id, gym_id, email, name, role, added_at) values ('st1', 'sst', '${troll.email}', 'Troll', 'setter', 0)`);
+    f.db.exec(`insert into gym_posts (id, gym_id, author_id, staff_id, body, created_at) values ('gp1', 'sst', '${troll.id}', 'st1', 'rude notice', ${NOW - 1000})`);
+    await threeReports('gym_post', 'gp1');
+    expect((await resolve(own, 'gym_post', 'gp1', 'suspend7')).status).toBe(200);
+    const row = f.db.prepare('select suspended_until from players where id = ?').get(troll.id) as { suspended_until: number | null };
+    expect(row.suspended_until).toBeGreaterThan(NOW);
+    const blocked = await call('POST', '/api/gyms/sst/posts', { body: 'again' }, troll.cookie);
+    expect(blocked.status).toBe(403);
+    expect(await blocked.json()).toEqual({ error: 'suspended' });
+  });
+});
+
 describe('reporting a list', () => {
   const listOf = (owner: P, id = 'L1', o: { pub?: number; name?: string; deleted?: boolean } = {}) =>
     f.db.exec(

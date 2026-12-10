@@ -41,6 +41,7 @@ async function ownerOf(db: D1Database, type: ReportTarget, id: string, includeDe
     clip: 'SELECT user_id AS owner, 1 AS named FROM beta_clips WHERE id = ?',
     climb: 'SELECT NULL AS owner, 1 AS named FROM climbs WHERE id = ?',
     list: 'SELECT owner_id AS owner, 1 AS named FROM lists WHERE id = ?',
+    gym_post: 'SELECT author_id AS owner, 1 AS named FROM gym_posts WHERE id = ?' + (includeDeleted ? '' : ' AND deleted_at IS NULL'),
   }[type];
   const row = await db.prepare(sql).bind(id).first<{ owner: string | null; named: number }>();
   return row && { owner: row.owner, named: row.named === 1 };
@@ -51,7 +52,7 @@ async function ownerOf(db: D1Database, type: ReportTarget, id: string, includeDe
  * (and the crews themselves), or the FA's namer. Best effort: the write it follows is already committed.
  */
 async function refreshNames(env: Env, type: ReportTarget, id: string): Promise<void> {
-  if (type === 'comment' || type === 'climb_comment' || type === 'list' || type === 'clip' || type === 'climb') return; // none carries a name
+  if (type === 'comment' || type === 'climb_comment' || type === 'list' || type === 'gym_post' || type === 'clip' || type === 'climb') return; // none carries a name
   try {
     let ids: string[] = [];
     if (type === 'player') ids = [id];
@@ -171,6 +172,7 @@ async function realLabel(db: D1Database, type: ReportTarget, id: string): Promis
     comment: 'SELECT body AS label FROM session_comments WHERE id = ?',
     climb_comment: 'SELECT body AS label FROM climb_comments WHERE id = ? AND deleted_at IS NULL',
     list: 'SELECT name AS label FROM lists WHERE id = ? AND deleted_at IS NULL',
+    gym_post: 'SELECT body AS label FROM gym_posts WHERE id = ? AND deleted_at IS NULL',
     clip: '', // read below: it needs the hold colour's name
     climb: '', // read below: grade, hold colour and wall
   }[type];
@@ -279,6 +281,7 @@ adminReportRoutes.post('/resolve', async (c) => {
         comment: () => q('DELETE FROM session_comments WHERE id = ?', targetId),
         climb_comment: () => q("UPDATE climb_comments SET deleted_at = ?, body = '' WHERE id = ? AND deleted_at IS NULL", now, targetId),
         clip: () => q('DELETE FROM beta_clips WHERE id = ?', targetId),
+        gym_post: () => q("UPDATE gym_posts SET deleted_at = ?, body = '' WHERE id = ? AND deleted_at IS NULL", now, targetId),
         list: () => q("UPDATE lists SET name = 'Untitled list', is_public = 0, updated_at = ? WHERE id = ? AND deleted_at IS NULL", now, targetId),
       }[targetType](),
     );

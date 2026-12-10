@@ -79,6 +79,10 @@ function seedEverything(id: string) {
     ('kc-${id}', 'c1', '${id}', null, 'theirs', ${t}), ('kc-mate-${id}', 'c1', 'mate', null, 'mates', ${t})`);
   f.db.exec(`insert into reports (id, reporter_id, target_type, target_id, reason, created_at) values ('rpk-${id}', 'mate', 'climb_comment', 'kc-${id}', 'spam', ${t})`);
   f.db.exec(`insert into moderation_holds (target_type, target_id, held_at) values ('climb_comment', 'kc-${id}', ${t})`);
+  f.db.exec(`insert into gym_posts (id, gym_id, author_id, staff_id, body, created_at) values
+    ('gpost-${id}', 'sst', '${id}', null, 'theirs', ${t}), ('gpost-mate-${id}', 'sst', 'mate', null, 'mates', ${t})`);
+  f.db.exec(`insert into reports (id, reporter_id, target_type, target_id, reason, created_at) values ('rpg-${id}', 'mate', 'gym_post', 'gpost-${id}', 'spam', ${t})`);
+  f.db.exec(`insert into moderation_holds (target_type, target_id, held_at) values ('gym_post', 'gpost-${id}', ${t})`);
   f.db.exec(`insert into lists (id, owner_id, name, is_public, created_at, updated_at) values ('l-${id}', '${id}', 'Theirs', 1, ${t}, ${t}), ('l-mate-${id}', 'mate', 'Mates', 1, ${t}, ${t})`);
   f.db.exec(`insert into list_items (list_id, climb_id, added_at) values ('l-${id}', 'c1', ${t}), ('l-mate-${id}', 'c1', ${t})`);
   f.db.exec(`insert into reports (id, reporter_id, target_type, target_id, reason, created_at) values ('rpl-${id}', 'mate', 'list', 'l-${id}', 'spam', ${t})`);
@@ -115,6 +119,9 @@ const ROWS_OF: Record<string, string> = {
   climb_comments: 'select count(*) n from climb_comments where author_id = ?',
   reports_on_climb_comments: "select count(*) n from reports where target_type = 'climb_comment' and target_id = 'kc-' || ?",
   holds_on_climb_comments: "select count(*) n from moderation_holds where target_type = 'climb_comment' and target_id = 'kc-' || ?",
+  gym_posts: 'select count(*) n from gym_posts where author_id = ?',
+  reports_on_gym_posts: "select count(*) n from reports where target_type = 'gym_post' and target_id = 'gpost-' || ?",
+  holds_on_gym_posts: "select count(*) n from moderation_holds where target_type = 'gym_post' and target_id = 'gpost-' || ?",
   lists: 'select count(*) n from lists where owner_id = ?',
   list_items: "select count(*) n from list_items where list_id = 'l-' || ?",
   reports_on_lists: "select count(*) n from reports where target_type = 'list' and target_id = 'l-' || ?",
@@ -174,6 +181,7 @@ describe('purgeDeleted', () => {
     expect(count("select count(*) n from push_throttle where key = 'from:' || ?", 'mate')).toBe(1);
     expect(count("select count(*) n from push_sent where item_id in ('social|follow:mate2', 'social|comment:k-gone') and ?1 = ?1", 'mate')).toBe(2); // other ids stay // another actor's throttle row stays
     expect(count('select count(*) n from climb_comments where author_id = ?', 'mate')).toBe(1); // the crewmate's own comment stays
+    expect(count('select count(*) n from gym_posts where author_id = ?', 'mate')).toBe(1); // and the other staff member's gym post
     expect(count('select count(*) n from lists where owner_id = ?', 'mate')).toBe(1); // the crewmate's list, with the same climb, stays
     expect(count("select count(*) n from list_items where list_id = 'l-mate-gone' and ?1 = ?1", 'mate')).toBe(1);
     expect(f.kv.has('recap/s1/mate.svg')).toBe(true);

@@ -671,6 +671,21 @@ export const sessionComments = sqliteTable(
   ],
 );
 
+/** A staff post on a gym page (K14). A deleted post keeps its row with `body` wiped, so the daily count holds. */
+export const gymPosts = sqliteTable(
+  'gym_posts',
+  {
+    id: text('id').primaryKey(),
+    gymId: text('gym_id').notNull(),
+    authorId: text('author_id').notNull(),
+    staffId: text('staff_id'),
+    body: text('body').notNull(),
+    createdAt: integer('created_at').notNull(),
+    deletedAt: integer('deleted_at'),
+  },
+  (t) => [index('gym_posts_gym_idx').on(t.gymId, t.createdAt), index('gym_posts_author_idx').on(t.authorId)],
+);
+
 /** A comment on a climb (K8). `parentId` is reserved for replies; a deleted comment keeps its row with `body` wiped. */
 export const climbComments = sqliteTable(
   'climb_comments',

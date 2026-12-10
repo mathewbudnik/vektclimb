@@ -120,6 +120,19 @@ describe('export route', () => {
     expect(text).not.toContain('their beta');
   });
 
+  it('has your live gym posts, not deleted ones or anyone else\'s', async () => {
+    const me = await player('Mat');
+    const other = await player('Zed');
+    f.db.exec(`insert into gym_posts (id, gym_id, author_id, staff_id, body, created_at, deleted_at) values
+      ('g1', 'sst', '${me.id}', null, 'Hours: 6-10', ${NOW - 3 * HOUR}, null),
+      ('g2', 'sst', '${me.id}', null, '', ${NOW - 2 * HOUR}, ${NOW - HOUR}),
+      ('g3', 'sst', '${other.id}', null, 'their notice', ${NOW - HOUR}, null)`);
+    const text = await (await call(me.cookie)).text();
+    const body = JSON.parse(text) as { gymPosts: unknown[] };
+    expect(body.gymPosts).toEqual([{ id: 'g1', gymSlug: 'sst', body: 'Hours: 6-10', createdAt: NOW - 3 * HOUR }]);
+    expect(text).not.toContain('their notice');
+  });
+
   it('has your live lists with their climbs in added order, not deleted or anyone else\'s', async () => {
     const me = await player('Mat');
     const other = await player('Zed');

@@ -114,6 +114,11 @@ async function purgeOne(env: Env, id: string, gyms: Gym[], now: number): Promise
       q(`DELETE FROM ${t} WHERE target_type = 'climb_comment' AND target_id IN (SELECT id FROM climb_comments WHERE author_id = ?1)`, id),
     ),
     q('DELETE FROM climb_comments WHERE author_id = ?1', id),
+    // Their gym posts go too, with the reports and holds on them.
+    ...['reports', 'moderation_holds'].map((t) =>
+      q(`DELETE FROM ${t} WHERE target_type = 'gym_post' AND target_id IN (SELECT id FROM gym_posts WHERE author_id = ?1)`, id),
+    ),
+    q('DELETE FROM gym_posts WHERE author_id = ?1', id),
     // Their lists go, with the reports and holds on them, then the climbs in them.
     ...['reports', 'moderation_holds'].map((t) =>
       q(`DELETE FROM ${t} WHERE target_type = 'list' AND target_id IN (SELECT id FROM lists WHERE owner_id = ?1)`, id),

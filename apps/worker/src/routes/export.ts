@@ -20,7 +20,7 @@ exportRoutes.get('/', async (c) => {
   const named = (rows: unknown[]) =>
     (rows as { wall: string; gymId: string }[]).map(({ gymId, ...r }) => ({ ...r, wall: isGymSlug(gymId) ? pieceName(gymId, r.wall) : r.wall }));
 
-  const [me, ascents, xp, scouts, reactions, league, banners, visits, tags, ratings, tries, projects, follows, sessionPrivacy, comments, pushDevices, betaClips, weeklyGoals, climbComments, lists, listItems] = await Promise.all([
+  const [me, ascents, xp, scouts, reactions, league, banners, visits, tags, ratings, tries, projects, follows, sessionPrivacy, comments, pushDevices, betaClips, weeklyGoals, climbComments, lists, listItems, gymPosts] = await Promise.all([
     db
       .prepare('SELECT display_name, birth_year, private_account, created_at, terms_version, terms_accepted_at FROM players WHERE id = ?')
       .bind(player.id)
@@ -62,6 +62,7 @@ exportRoutes.get('/', async (c) => {
     q('SELECT id, name, is_public AS isPublic, created_at AS createdAt, updated_at AS updatedAt FROM lists WHERE owner_id = ? AND deleted_at IS NULL ORDER BY created_at, id'),
     q(`SELECT i.list_id AS listId, i.climb_id AS climbId, i.added_at AS addedAt FROM list_items i JOIN lists l ON l.id = i.list_id
        WHERE l.owner_id = ? AND l.deleted_at IS NULL ORDER BY i.added_at, i.climb_id`),
+    q('SELECT k.id, g.slug AS gymSlug, k.body, k.created_at AS createdAt FROM gym_posts k JOIN gyms g ON g.id = k.gym_id WHERE k.author_id = ? AND k.deleted_at IS NULL ORDER BY k.created_at, k.id'),
   ]);
 
   const day = new Date(now).toISOString().slice(0, 10);
@@ -99,6 +100,7 @@ exportRoutes.get('/', async (c) => {
         betaClips: named(betaClips.results),
         weeklyGoals: weeklyGoals.results,
         climbComments: climbComments.results,
+        gymPosts: gymPosts.results,
         lists: (lists.results as { id: string; name: string; isPublic: number; createdAt: number; updatedAt: number }[]).map(({ isPublic, ...l }) => ({
           ...l,
           public: isPublic === 1,
