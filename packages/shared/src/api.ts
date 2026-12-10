@@ -86,6 +86,10 @@ export const GymClimbSchema = z.object({
   spatialIndex: z.number(),
   isFeature: z.boolean(),
   faName: z.string().nullable(),
+  /** When the climb was set (ms): its own set date, else its set's start. Defaults so older fixtures still parse. */
+  setAt: z.number().nullable().default(null),
+  /** The setter's tags, then the crowd's styles not already listed. */
+  tags: z.array(z.string()).default([]),
   /** Always sent by the API; optional so older fixtures still parse. */
   scout: ClimbScoutSchema.optional(),
 });

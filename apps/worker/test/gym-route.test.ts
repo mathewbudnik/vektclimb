@@ -68,6 +68,47 @@ describe('GET /api/gyms/:slug', () => {
     }
   });
 
+  describe('set date and tags', () => {
+    const id = 'sst-c2234295';
+    const climb = async () =>
+      GymPayloadSchema.parse(await (await app.request('/api/gyms/sst', {}, env)).json()).climbs.find((c) => c.id === id)!;
+    const reset = () => db.exec(`update climbs set set_at = null, style_tags_json = '[]', consensus_styles_json = '[]' where id = '${id}'`);
+
+    it('setAt is the climb\'s own set date, else its set\'s start', async () => {
+      try {
+        db.exec(`update climbs set set_at = 1700000000000 where id = '${id}'`);
+        expect((await climb()).setAt).toBe(1700000000000);
+        db.exec(`update climbs set set_at = null where id = '${id}'`);
+        const started = db.prepare(`select s.started_at as t from sets s join climbs c on c.set_id = s.id where c.id = ?`).get(id) as { t: number };
+        expect((await climb()).setAt).toBe(started.t);
+      } finally {
+        reset();
+      }
+    });
+
+    it('tags are the setter\'s tags then the crowd\'s styles, without repeats', async () => {
+      try {
+        db.exec(
+          `update climbs set style_tags_json = '["holds-crimp","movement-dyno"]', consensus_styles_json = '["movement-dyno","terrain-slab"]' where id = '${id}'`,
+        );
+        expect((await climb()).tags).toEqual(['holds-crimp', 'movement-dyno', 'terrain-slab']);
+      } finally {
+        reset();
+      }
+    });
+
+    it('unreadable JSON in either column leaves that part empty, not a 500', async () => {
+      try {
+        db.exec(`update climbs set style_tags_json = 'not json', consensus_styles_json = '["terrain-slab"]' where id = '${id}'`);
+        expect((await climb()).tags).toEqual(['terrain-slab']);
+        db.exec(`update climbs set style_tags_json = '["holds-crimp"]', consensus_styles_json = '{oops' where id = '${id}'`);
+        expect((await climb()).tags).toEqual(['holds-crimp']);
+      } finally {
+        reset();
+      }
+    });
+  });
+
   it('says whether the territory game is on: yes by default, no when GAME_OFF_GYMS lists the gym', async () => {
     const on = (await (await app.request('/api/gyms/sst', {}, env)).json()) as GymPayload;
     expect(on.gym.game).toBe(true);

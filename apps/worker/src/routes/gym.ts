@@ -47,6 +47,8 @@ type ClimbRow = {
   scouts: number;
   consensus_grade: number | null;
   consensus_styles_json: string | null;
+  set_at: number | null;
+  style_tags_json: string | null;
   scout_locked_at: number | null;
   set_started_at: number;
   wall_kind: string;
@@ -76,7 +78,7 @@ const CLIMBS_SQL = `
                    AND EXISTS (SELECT 1 FROM moderation_holds h WHERE h.target_type = 'fa' AND h.target_id = c.id AND h.resolved_at IS NULL)
               THEN NULL ELSE c.fa_name END AS fa_name,
          (SELECT count(*) FROM climb_scouts cs WHERE cs.climb_id = c.id) AS scouts,
-         c.consensus_grade, c.consensus_styles_json, c.scout_locked_at, s.started_at AS set_started_at,
+         c.consensus_grade, c.consensus_styles_json, c.set_at, c.style_tags_json, c.scout_locked_at, s.started_at AS set_started_at,
          -- The wall's kind as the setter app has it (ropes.ts): a hidden grade follows the boulder or the rope setting.
          coalesce(sw.kind, w.kind) AS wall_kind
   FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id LEFT JOIN setter_walls sw ON sw.wall_id = w.id
@@ -212,6 +214,16 @@ async function loadBounties(db: D1Database, gymId: string, viewerId: string | nu
   });
 }
 
+/** A JSON array's strings; unreadable JSON reads as none. */
+function strings(json: string | null): string[] {
+  try {
+    const v: unknown = JSON.parse(json ?? '[]');
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
 function scoutOf(c: ClimbRow, viewer: Awaited<ReturnType<typeof viewerScouting>> | null): ClimbScoutDTO {
   const locked = c.scout_locked_at !== null;
   const youScouted = viewer?.scouted.has(c.id) ?? false;
@@ -293,6 +305,8 @@ export async function loadGymPayload(db: D1Database, gym: GymRow, viewerId: stri
           spatialIndex: c.spatial_index,
           isFeature: c.is_feature === 1,
           faName: c.fa_name,
+          setAt: c.set_at ?? c.set_started_at,
+          tags: [...new Set([...strings(c.style_tags_json), ...strings(c.consensus_styles_json)])],
           scout: scoutOf(c, viewer),
         }),
       ),

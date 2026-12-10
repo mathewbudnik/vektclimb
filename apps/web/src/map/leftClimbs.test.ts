@@ -4,7 +4,7 @@ import { leftClimbs, pinsById } from './leftClimbs';
 import type { Pt } from './model';
 
 const climb = (id: string, grade: number | null, spatialIndex = 0): GymClimb => ({
-  id, wallId: 'w', setId: 's', grade: grade === null ? 'V?' : `V${grade}`, gradeNumeric: grade, holdColor: `#${id}`, holdColor2: null, spatialIndex, isFeature: false, faName: null,
+  id, wallId: 'w', setId: 's', grade: grade === null ? 'V?' : `V${grade}`, gradeNumeric: grade, holdColor: `#${id}`, holdColor2: null, spatialIndex, isFeature: false, faName: null, setAt: null, tags: [],
 });
 const ids = (list: ReturnType<typeof leftClimbs>) => list?.map((c) => c.id);
 
