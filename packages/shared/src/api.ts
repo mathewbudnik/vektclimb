@@ -836,3 +836,30 @@ export type AdminAction = (typeof ADMIN_ACTIONS)[number];
 export type Report = z.infer<typeof ReportSchema>;
 export type MyReports = z.infer<typeof MyReportsSchema>;
 export type AdminReports = z.infer<typeof AdminReportsSchema>;
+
+/** The climb page's read (K3): one live or retired climb, game-free. A hidden grade reads "V?" with a null number. */
+export const ClimbPageSchema = z.object({
+  id: z.string(),
+  gymSlug: z.string(),
+  wallId: z.string(),
+  wallName: z.string(),
+  grade: z.string(),
+  gradeNumeric: z.number().nullable(),
+  holdColor: z.string(),
+  holdColor2: z.string().nullable(),
+  setDate: z.number().nullable(),
+  /** Empty when the gym hides setter names. */
+  setters: z.array(z.string()),
+  setterTags: z.array(z.string()),
+  climberTags: z.array(z.object({ tag: z.string(), count: z.number().int() })),
+  /** The climbers' consensus grade; null while unsettled or while the set grade is hidden. */
+  crowdGrade: z.number().int().nullable(),
+  sends: z.number().int(),
+  /** Newest first, at most 10; empty when signed out. */
+  recentSenders: z.array(z.object({ id: z.string(), name: z.string(), at: z.number(), flash: z.boolean() })).max(10),
+  youSent: z.boolean(),
+  youProject: z.boolean(),
+  /** False for a retired climb; the page still opens so old links work. */
+  live: z.boolean(),
+});
+export type ClimbPage = z.infer<typeof ClimbPageSchema>;
