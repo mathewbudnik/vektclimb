@@ -120,7 +120,13 @@ async function socialRaw(db: D1Database, playerId: string, opts: InboxOptions): 
         FROM session_comments mine
         JOIN session_comments k ON k.owner_id = mine.owner_id AND k.gym_slug = mine.gym_slug AND k.day = mine.day AND k.created_at > mine.created_at
         JOIN players ap ON ap.id = k.author_id
+        JOIN players op ON op.id = k.owner_id
         WHERE mine.author_id = ?1 AND mine.owner_id != ?1 ${WINDOW} AND ${actorOk('k.author_id')}
+          -- The owner as the session page treats them (personVisible): present, and a hidden or held name only to my crew and follows.
+          AND op.deleted_at IS NULL AND op.is_character = 0
+          AND ((op.show_name = 1 AND NOT EXISTS (SELECT 1 FROM moderation_holds oh WHERE oh.target_type = 'player' AND oh.target_id = op.id AND oh.resolved_at IS NULL))
+               OR op.id IN (SELECT followee_id FROM follows WHERE follower_id = ?1)
+               OR op.id IN (SELECT m.user_id FROM crew_members m JOIN crew_members me ON me.crew_id = m.crew_id WHERE me.user_id = ?1))
           AND k.owner_id NOT IN (${BLOCKED_WITH_ME}) AND ${notPrivate('k.owner_id')} AND ${commentOk('comment')}
         ORDER BY k.created_at DESC LIMIT ?4`,
     });
@@ -144,6 +150,8 @@ async function socialRaw(db: D1Database, playerId: string, opts: InboxOptions): 
         FROM reactions k JOIN players ap ON ap.id = k.user_id
         WHERE k.kind = 'RESPECT' AND k.target_type IN ('session', 'milestone') AND k.target_id > ?1 || ':' AND k.target_id < ?1 || ';'
           ${WINDOW} AND ${actorOk('k.user_id')}
+          -- Reactions on a private session show to nobody, its owner included.
+          AND (k.target_type != 'session' OR NOT EXISTS (SELECT 1 FROM session_privacy sp WHERE sp.private = 1 AND sp.user_id = ?1 AND ?1 || ':' || sp.gym_slug || ':' || sp.day = k.target_id))
         ORDER BY k.created_at DESC LIMIT ?4`,
     });
   }

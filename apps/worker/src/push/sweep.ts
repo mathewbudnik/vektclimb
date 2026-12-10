@@ -140,13 +140,9 @@ async function sweepPlayer(env: Env, player: PlayerRow, now: number, units: Map<
     ...(nudge
       ? {}
       : {
-          social: {
-            comment: player.push_comment === 1,
-            reply: player.push_reply === 1,
-            respect: player.push_respect === 1,
-            follow: player.push_follow === 1,
-            friend_grade: player.push_friend_grade === 1,
-          },
+          // Derived (so claimed) even with the switch off: turning it back on must not push what came while it was off.
+          // The inbox route hides an off kind on its own. A friend's grade costs about nine queries, so it is claimed only while on.
+          social: { comment: true, reply: true, respect: true, follow: true, friend_grade: player.push_friend_grade === 1 },
         }),
   });
   const items = nudge ? inbox.filter((i) => i.kind === 'wall_taken') : inbox;

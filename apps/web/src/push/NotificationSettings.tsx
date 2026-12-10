@@ -18,7 +18,7 @@ const KINDS: { key: keyof PushPrefs; label: string }[] = [
 const SOCIAL_KINDS: { key: keyof PushPrefs; label: string }[] = [
   { key: 'comment', label: 'Comments on my sessions' },
   { key: 'reply', label: 'Comments after mine' },
-  { key: 'respect', label: 'Respect on my sessions' },
+  { key: 'respect', label: 'Respect I get' },
   { key: 'follow', label: 'New followers' },
   { key: 'friendGrade', label: 'Someone I follow sends a new grade' },
 ];
@@ -106,7 +106,7 @@ export function NotificationSettings({ prefs: initial }: { prefs: PushPrefs }) {
     <div className="flex flex-col gap-1">
       {top}
       <h3 className="mt-3 text-[15px] font-semibold">From other climbers</h3>
-      <p className={note}>These also hide them from your inbox.</p>
+      <p className={note}>{on ? 'These also hide them from your inbox.' : 'These switches hide them from your inbox.'}</p>
       {SOCIAL_KINDS.map(({ key, label }) => (
         <Switch key={key} label={label} on={prefs[key]} disabled={saving} onToggle={() => void toggleKind(key)} />
       ))}

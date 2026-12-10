@@ -285,6 +285,27 @@ describe('reply', () => {
     expect(kind(await items(), 'reply')).toEqual([]);
   });
 
+  it('a session owner who is deleted, hidden or a character gives no reply; hidden but followed or in my crew does', async () => {
+    sComment('kmine', 'ana', 'me', NOW - HOUR);
+    sComment('kr', 'ana', 'sam');
+    expect(kind(await items(), 'reply')).toHaveLength(1);
+    f.db.exec(`update players set show_name = 0 where id = 'ana'`);
+    expect(kind(await items(), 'reply')).toEqual([]);
+    follow('me', 'ana');
+    expect(kind(await items(), 'reply')).toHaveLength(1);
+    f.db.exec(`delete from follows`);
+    f.db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('cr1', 'sst', 'Low Tide', 'ABC234', 'me', 0)`);
+    f.db.exec(`insert into crew_members (crew_id, user_id, joined_at) values ('cr1', 'me', 0), ('cr1', 'ana', 0)`);
+    expect(kind(await items(), 'reply')).toHaveLength(1);
+    f.db.exec(`delete from crew_members`);
+    expect(kind(await items(), 'reply')).toEqual([]);
+    f.db.exec(`update players set show_name = 1, deleted_at = 1 where id = 'ana'`);
+    expect(kind(await items(), 'reply')).toEqual([]);
+    f.db.exec(`update players set deleted_at = null where id = 'ana'`);
+    f.db.exec(`insert into moderation_holds (target_type, target_id, held_at) values ('player', 'ana', 0)`);
+    expect(kind(await items(), 'reply')).toEqual([]);
+  });
+
   it('switch off: no reply rows', async () => {
     sComment('kmine', 'ana', 'me', NOW - HOUR);
     sComment('kr', 'ana', 'sam');
@@ -322,6 +343,13 @@ describe('respect', () => {
     f.db.exec(`insert into reactions (id, user_id, target_type, target_id, kind, created_at) values ('rx1', 'sam', 'session', '${SESSION}', 'SEND', ${NOW - 1000})`);
     respect('sam', 'ascent', `${SESSION}`);
     expect(kind(await items(), 'respect')).toEqual([]);
+  });
+
+  it('Respect on a session that is now private gives nothing; a milestone is unaffected', async () => {
+    respect('sam', 'session', SESSION);
+    respect('ana', 'milestone', 'me:grade:5');
+    priv('me');
+    expect(kind(await items(), 'respect').map((i) => i.actorId)).toEqual(['ana']);
   });
 
   it('toggling gives one item (same id)', async () => {

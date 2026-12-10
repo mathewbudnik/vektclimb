@@ -506,6 +506,18 @@ describe('social pushes (K9)', () => {
     expect(sendPush).toHaveBeenCalledTimes(1);
   });
 
+  it('off at 0, event at 10 minutes, on at 20, sweep at 25: nothing pushed (the event was claimed while off)', async () => {
+    f.db.exec(`update players set push_comment = 0, push_follow = 0, push_respect = 0 where id = 'me'`);
+    await pushSweep(f.env, NOW);
+    sComment('k1', 'me', 'sam', NOW + 10 * MIN);
+    follow('ana', 'me', NOW + 10 * MIN);
+    respect('sam', NOW + 10 * MIN);
+    await pushSweep(f.env, NOW + 12 * MIN);
+    f.db.exec(`update players set push_comment = 1, push_follow = 1, push_respect = 1 where id = 'me'`);
+    await pushSweep(f.env, NOW + 25 * MIN);
+    expect(sendPush).not.toHaveBeenCalled();
+  });
+
   it('each switch gates only its own kind', async () => {
     f.db.exec(`update players set push_follow = 0 where id = 'me'`);
     sComment('k1', 'me', 'sam', NOW - MIN);

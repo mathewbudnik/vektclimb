@@ -12,7 +12,7 @@ vi.mock('./InstallSteps', () => ({ InstallSteps: () => <p>install steps</p> }));
 
 const { NotificationSettings } = await import('./NotificationSettings');
 
-const SOCIAL = ['Comments on my sessions', 'Comments after mine', 'Respect on my sessions', 'New followers', 'Someone I follow sends a new grade'];
+const SOCIAL = ['Comments on my sessions', 'Comments after mine', 'Respect I get', 'New followers', 'Someone I follow sends a new grade'];
 const GAME = ['Someone takes my wall', 'New sets and bounties at my gym', 'Week ends: league and bounties', 'A crewmate sends', 'Quiet hours (10pm to 8am)'];
 
 function render(state: PushState, prefs: PushPrefs = PUSH_DEFAULTS): string {
@@ -33,7 +33,7 @@ describe('NotificationSettings social group', () => {
   it.each(['on', 'off', 'denied', 'unsupported', 'install-needed'] as const)('shows the heading, the line and the five switches when push is %s', (state) => {
     const html = render(state);
     expect(html).toContain('From other climbers');
-    expect(html).toContain('These also hide them from your inbox.');
+    expect(html).toContain(state === 'on' ? 'These also hide them from your inbox.' : 'These switches hide them from your inbox.');
     for (const label of SOCIAL) expect(html).toContain(label);
   });
 
@@ -53,7 +53,7 @@ describe('NotificationSettings social group', () => {
 
   it('follows the prefs it is given', () => {
     const html = render('off', { ...PUSH_DEFAULTS, respect: false });
-    expect(checkedOf(html, 'Respect on my sessions')).toBe('false');
+    expect(checkedOf(html, 'Respect I get')).toBe('false');
     expect(checkedOf(html, 'Comments on my sessions')).toBe('true');
   });
 });

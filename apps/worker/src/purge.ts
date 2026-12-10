@@ -154,6 +154,12 @@ async function purgeOne(env: Env, id: string, gyms: Gym[], now: number): Promise
     q('DELETE FROM user WHERE id = ?', id),
     q('DELETE FROM native_push_tokens WHERE player_id = ?', id),
     q("DELETE FROM push_throttle WHERE key = 'from:' || ?1", id), // other players' once-an-hour rows naming them
+    // Other players' claimed social ids that embed them: a follow, a grade (id first) and a Respect (id last).
+    q(
+      `DELETE FROM push_sent WHERE item_id = 'social|follow:' || ?1 OR instr(item_id, 'social|grade:' || ?1 || ':') = 1
+         OR (instr(item_id, 'social|respect:') = 1 AND substr(item_id, -(length(?1) + 1)) = ':' || ?1)`,
+      id,
+    ),
     q('DELETE FROM players WHERE id = ?', id),
     // In the same batch, so a committed purge always leaves its rebuild owed.
     ...touched.results.map((r) => q('UPDATE gyms SET rebuild_due_at = ? WHERE id = ?', now, r.gym_id)),

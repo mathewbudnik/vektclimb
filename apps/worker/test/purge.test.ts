@@ -79,6 +79,9 @@ function seedEverything(id: string) {
   f.db.exec(`insert into reports (id, reporter_id, target_type, target_id, reason, created_at) values ('rpk-${id}', 'mate', 'climb_comment', 'kc-${id}', 'spam', ${t})`);
   f.db.exec(`insert into moderation_holds (target_type, target_id, held_at) values ('climb_comment', 'kc-${id}', ${t})`);
   f.db.exec(`insert or ignore into push_throttle (user_id, key, at) values ('mate', 'from:${id}', ${t}), ('mate', 'from:mate', ${t})`);
+  f.db.exec(`insert or ignore into push_sent (user_id, item_id, at) values
+    ('mate', 'social|follow:${id}', ${t}), ('mate', 'social|respect:session:mate:sst:2026-11-24:${id}', ${t}), ('mate', 'social|respect:milestone:mate:grade:5:${id}', ${t}),
+    ('mate', 'social|grade:${id}:grade:5', ${t}), ('mate', 'social|follow:mate2', ${t}), ('mate', 'social|comment:k-${id}', ${t})`);
   f.kv.set(`recap/s1/${id}.svg`, '<svg/>');
 }
 
@@ -120,6 +123,7 @@ const ROWS_OF: Record<string, string> = {
   players: 'select count(*) n from players where id = ?',
   layer_events: 'select count(*) n from layer_events where user_id = ?1 or prev_user_id = ?1',
   climbs_fa: 'select count(*) n from climbs where fa_user_id = ?',
+  sent_naming_them: "select count(*) n from push_sent where user_id = 'mate' and (item_id in ('social|follow:' || ?1, 'social|grade:' || ?1 || ':grade:5') or item_id like 'social|respect:%:' || ?1)",
   throttle_naming_them: "select count(*) n from push_throttle where key = 'from:' || ?",
 };
 const rowsOf = (id: string) => Object.fromEntries(Object.entries(ROWS_OF).map(([t, sql]) => [t, count(sql, id)]));
@@ -157,7 +161,8 @@ describe('purgeDeleted', () => {
     // The crewmate's own rows are untouched.
     expect(count('select count(*) n from ascents where user_id = ?', 'mate')).toBe(1);
     expect(count('select count(*) n from session_privacy where user_id = ?', 'mate')).toBe(1);
-    expect(count("select count(*) n from push_throttle where key = 'from:' || ?", 'mate')).toBe(1); // another actor's throttle row stays
+    expect(count("select count(*) n from push_throttle where key = 'from:' || ?", 'mate')).toBe(1);
+    expect(count("select count(*) n from push_sent where item_id in ('social|follow:mate2', 'social|comment:k-gone') and ?1 = ?1", 'mate')).toBe(2); // other ids stay // another actor's throttle row stays
     expect(count('select count(*) n from climb_comments where author_id = ?', 'mate')).toBe(1); // the crewmate's own comment stays
     expect(f.kv.has('recap/s1/mate.svg')).toBe(true);
     expect(rebuilds).toEqual(['sst']);
