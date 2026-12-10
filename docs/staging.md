@@ -44,5 +44,7 @@ It resets `staging` to `origin/main`, merges this setup branch and the named bra
 tests, builds the web app, applies migrations to the staging D1 and deploys the staging Worker. `staging` is
 throwaway: never push it, PR it or merge it into main. Fixes needed only once the branches are merged sit as one-commit local branches
 `staging-fix/*` and are cherry-picked after the merges (now: `staging-fix/kaya-fixtures`, test fixtures on the
-climber branch that lack `setAt` and `tags`). A merge conflict stops the script; resolve it on
+climber branch that lack `setAt` and `tags`; `staging-fix/setter-reports-game-off`, setter reports in
+`apps/worker/src/setter/reports.ts` counting game-off sends, without which Comments & ratings reads zero with the
+game off). A merge conflict stops the script; resolve it on
 `staging` only, never on the merged branches.
