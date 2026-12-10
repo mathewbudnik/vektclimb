@@ -1,7 +1,7 @@
 // GET /api/me/export/ascents.csv: the player's own live ascents as a spreadsheet file (K13).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { app } from '../src/index';
-import { ASCENTS_CSV_HEADER, ascentCsvRows } from '../src/routes/export';
+import worker, { app } from '../src/index';
+import { ASCENTS_CSV_HEADER, ascentCsvRows, PAGE_SQL } from '../src/routes/export';
 import { fixture, type Fixture } from './sets-fixture';
 
 const HOUR = 3_600_000;
@@ -179,23 +179,49 @@ describe('ascents csv', () => {
     for (const w of ['xp', 'territory', 'counts', 'tier', 'geo']) expect(body).not.toContain(w);
   });
 
-  it('pages without gaps or repeats and reports the cap', async () => {
+  it('pages in exact (effective_at, id) order across page boundaries, and reports the cap', async () => {
     const me = await player('Mat');
     const same = NOW - 2 * HOUR;
-    const ids = [send(me.id, { at: NOW - 5 * HOUR }), send(me.id, { at: same }), send(me.id, { at: same }), send(me.id, { at: same }), send(me.id, { at: NOW - HOUR })].map((s) => s.id);
-    const all = await ascentCsvRows(f.env.DB, me.id, { page: 2, max: 100 });
-    expect(all.capped).toBe(false);
-    expect(all.rows).toHaveLength(5);
-    const dates = all.rows.map((r) => `${r[0]} ${r[1]}`);
-    expect(dates).toEqual([...dates].sort());
-    expect(ids).toHaveLength(5);
+    // Ties on effective_at must fall back to the id; note = id so the order can be read back.
+    const sent = [NOW - 5 * HOUR, same, same, same, same, NOW - HOUR, NOW - 3 * HOUR, same, same, same, same].map((at) => {
+      const s = send(me.id, { at });
+      f.db.exec(`update ascents set note = '${s.id}' where id = '${s.id}'`);
+      return { id: s.id, at };
+    });
+    const expected = [...sent].sort((x, y) => x.at - y.at || (x.id < y.id ? -1 : 1)).map((x) => x.id);
+    for (const page of [1, 2, 3, 4, 100]) {
+      const all = await ascentCsvRows(f.env.DB, me.id, { page, max: 100 });
+      expect(all.capped).toBe(false);
+      expect(all.rows.map((r) => r[COL.note!])).toEqual(expected);
+    }
     const capped = await ascentCsvRows(f.env.DB, me.id, { page: 2, max: 3 });
-    expect(capped.rows).toHaveLength(3);
+    expect(capped.rows.map((r) => r[COL.note!])).toEqual(expected.slice(0, 3));
     expect(capped.capped).toBe(true);
-    const exact = await ascentCsvRows(f.env.DB, me.id, { page: 2, max: 5 });
-    expect(exact.rows).toHaveLength(5);
+    const exact = await ascentCsvRows(f.env.DB, me.id, { page: 4, max: 11 });
+    expect(exact.rows).toHaveLength(11);
     expect(exact.capped).toBe(false);
     expect((await call(me.cookie)).headers.get('x-vekt-capped')).toBeNull();
+  });
+
+  it('keeps a note that already starts with an apostrophe as it is', async () => {
+    const me = await player('Mat');
+    send(me.id, { note: "'quoted" });
+    const body = await bodyOf(await call(me.cookie));
+    expect(body).toContain(",'quoted,");
+    expect(body).not.toContain("''quoted");
+  });
+
+  it('plans the page query as an index range, sorting only ties on id', () => {
+    const plan = (f.db.prepare(`explain query plan ${PAGE_SQL.replace(/\?4/, '5').replace(/\?1/g, "'u'").replace(/\?2/g, '-1').replace(/\?3/g, "''")}`).all() as { detail: string }[]).map((r) => r.detail).join('\n');
+    expect(plan).toContain('ascents_user_idx');
+    expect(plan).toContain('effective_at>?'); // the range is bounded by the cursor
+    expect(plan).not.toMatch(/TEMP B-TREE FOR ORDER BY/); // only the tie-break (LAST TERM) sorts
+  });
+
+  it('the cron drops export_requests rows older than a day and keeps newer ones', async () => {
+    f.db.exec(`insert into export_requests (user_id, at) values ('u', ${NOW - 25 * HOUR}), ('u', ${NOW - 23 * HOUR})`);
+    await worker.scheduled!({ cron: '*/10 * * * *', scheduledTime: NOW } as ScheduledController, f.env, {} as ExecutionContext);
+    expect((f.db.prepare('select at from export_requests').all() as { at: number }[]).map((r) => r.at)).toEqual([NOW - 23 * HOUR]);
   });
 
   it('allows 10 an hour, then 429, and recovers', async () => {

@@ -157,11 +157,11 @@ const csvCells = (r: CsvRow): CsvCell[] => {
   ];
 };
 
-const PAGE_SQL = `SELECT a.id, a.effective_at, a.logged_at, a.is_flash, CASE WHEN ${REPEAT_LIVE} THEN 0 ELSE a.is_repeat END AS repeat,
+export const PAGE_SQL = `SELECT a.id, a.effective_at, a.logged_at, a.is_flash, CASE WHEN ${REPEAT_LIVE} THEN 0 ELSE a.is_repeat END AS repeat,
     a.tries_before, a.note, c.grade_label, c.hold_color, w.name AS wall, g.slug, g.timezone, r.stars, r.grade_vote
   FROM ascents a JOIN climbs c ON c.id = a.climb_id JOIN walls w ON w.id = a.wall_id JOIN gyms g ON g.id = a.gym_id
   LEFT JOIN climb_ratings r ON r.user_id = a.user_id AND r.climb_id = a.climb_id
-  WHERE a.user_id = ?1 AND ${NOT_VOID} AND (a.effective_at > ?2 OR (a.effective_at = ?2 AND a.id > ?3))
+  WHERE a.user_id = ?1 AND ${NOT_VOID} AND a.effective_at >= ?2 AND (a.effective_at > ?2 OR (a.effective_at = ?2 AND a.id > ?3))
   ORDER BY a.effective_at, a.id LIMIT ?4`;
 
 /** The player's live ascents, oldest first, in keyset pages. One extra row is read past `max` to tell whether the cap cut the list. */
@@ -188,6 +188,10 @@ export async function ascentCsvRows(
     id = last.id;
   }
 }
+
+/** Drops export_requests rows past the one-hour window by a day (the cron calls this). */
+export const pruneExportRequests = (db: D1Database, now: number) =>
+  db.prepare('DELETE FROM export_requests WHERE at < ?').bind(now - 24 * HOUR_MS).run();
 
 /** One download per call, counted and recorded in one statement (same shape as crew attempts). False when the hour's ten are used. */
 async function takeExport(db: D1Database, userId: string, now: number): Promise<boolean> {

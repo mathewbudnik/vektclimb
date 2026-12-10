@@ -12,7 +12,7 @@ import { crewRoutes } from './routes/crew';
 import { faRoutes } from './routes/fa';
 import { gymRoutes } from './routes/gym';
 import { inboxRoutes } from './routes/inbox';
-import { exportRoutes } from './routes/export';
+import { exportRoutes, pruneExportRequests } from './routes/export';
 import { sessionsRoutes } from './routes/sessions';
 import { climberRoutes } from './routes/climber';
 import { progressRoutes } from './routes/progress';
@@ -214,6 +214,11 @@ const scheduled: ExportedHandlerScheduledHandler<Env> = async (controller, env) 
     await pushSweep(env, controller.scheduledTime);
   } catch (err) {
     console.error('push sweep failed', err);
+  }
+  try {
+    await pruneExportRequests(env.DB, controller.scheduledTime);
+  } catch (err) {
+    console.error('export request prune failed', err); // the next tick retries
   }
 };
 
