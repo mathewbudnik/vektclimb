@@ -7,7 +7,8 @@ import type { SetterClimb, SetterColor, SetterGym, SetterStaff, SetterTag } from
 import { KEYS, editOf } from '../api';
 import { MEDIA_KEYS } from '../apiMedia';
 import { AddClimbDialog, addClimb } from '../AddClimbDialog';
-import { ClimbRows, ClimbTop, WallChoices, type RowFields } from './ClimbRows';
+import { ClimbRows, ClimbTop, SetterChoices, WallChoices, type RowFields } from './ClimbRows';
+import { ClimbCard, SetterAvatar } from '../ClimbCard';
 import { reapply } from './reapply';
 import { ColourGradePicker, colourShort } from './ColourGradePicker';
 
@@ -144,6 +145,68 @@ describe('the climb sheet as Plastic’s rows', () => {
     const page = rows({ initiallyOpen: 'setter' });
     expect(page).toMatch(/aria-pressed="true"[^>]*>Juliana</);
     expect(page).toMatch(/aria-pressed="false"[^>]*>Zed</);
+  });
+
+  const choose = (ids: string[], mode: 'solo' | 'collab', name: string) => {
+    const calls: unknown[][] = [];
+    const tree = SetterChoices({ ids, staff, mode, onMode: () => undefined, set: (...a) => calls.push(a), readOnly: false });
+    buttons(tree).find((b) => textOf(b.props.children) === name)!.props.onClick!();
+    return calls;
+  };
+
+  it('Solo replaces the setter', () => {
+    expect(choose(['jul'], 'solo', 'Zed')).toEqual([['setterIds', ['zm']]]);
+  });
+
+  it('Solo clears the setter when the picked one is tapped again', () => {
+    expect(choose(['jul'], 'solo', 'Juliana')).toEqual([['setterIds', []]]);
+  });
+
+  it('Collab adds', () => {
+    expect(choose(['jul'], 'collab', 'Zed')).toEqual([['setterIds', ['jul', 'zm']]]);
+  });
+
+  it('Collab removes', () => {
+    expect(choose(['jul', 'zm'], 'collab', 'Zed')).toEqual([['setterIds', ['jul']]]);
+  });
+
+  it('starts on Solo with one setter and on Collab with two', () => {
+    expect(rows({ initiallyOpen: 'setter' })).toMatch(/aria-pressed="true"[^>]*>Solo</);
+    const page = rows({ initiallyOpen: 'setter', value: { ...value, setterIds: ['jul', 'zm'] } });
+    expect(page).toMatch(/aria-pressed="true"[^>]*>Collab</);
+    expect(page).toMatch(/aria-pressed="false"[^>]*>Solo</);
+  });
+
+  it('shows Collab when two setters are picked even though the mode is Solo', () => {
+    const page = renderToStaticMarkup(<>{SetterChoices({ ids: ['jul', 'zm'], staff, mode: 'solo', onMode: () => undefined, set: () => undefined, readOnly: false })}</>);
+    expect(page).toMatch(/aria-pressed="true"[^>]*>Collab</);
+    expect(page).toMatch(/aria-pressed="false"[^>]*>Solo</);
+  });
+
+  it('the switch changes the mode', () => {
+    let mode = '';
+    buttons(SetterChoices({ ids: [], staff, mode: 'solo', onMode: (m) => (mode = m), set: () => undefined, readOnly: false })).find((b) => textOf(b.props.children) === 'Collab')!.props.onClick!();
+    expect(mode).toBe('collab');
+  });
+});
+
+describe('the card’s setter avatar', () => {
+  const card = { id: 'c1', grade: 'V4', hex: '#000', hex2: null, setAt: null, wallName: 'Hummingbird 7', setterName: 'Juliana', hasTags: false, hasMedia: false, placed: false, statusLabel: 'Complete' };
+  const noop = () => undefined;
+
+  it('card avatar calls onSetter and not the card’s own open', () => {
+    let setter = 0;
+    const avatar = buttons(SetterAvatar({ setterName: 'Juliana', label: 'Change setter for V4 on Hummingbird 7', onSetter: () => setter++ }))[0]!;
+    const e = { stopPropagation: vi.fn() };
+    (avatar.props.onClick as unknown as (e: unknown) => void)(e);
+    expect(setter).toBe(1);
+    // The click stops here, so the card's own tap never sees it.
+    expect(e.stopPropagation).toHaveBeenCalled();
+  });
+
+  it('is only a button when onSetter is given', () => {
+    expect(renderToStaticMarkup(<ClimbCard climb={card} onOpen={noop} onStatus={noop} onMenu={noop} />)).not.toContain('Change setter for');
+    expect(renderToStaticMarkup(<ClimbCard climb={card} onOpen={noop} onStatus={noop} onMenu={noop} onSetter={noop} />)).toContain('aria-label="Change setter for V4 on Hummingbird 7"');
   });
 });
 

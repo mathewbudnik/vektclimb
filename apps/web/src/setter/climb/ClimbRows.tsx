@@ -156,6 +156,37 @@ function CheckRow({ label, checked, onChange, disabled }: { label: string; check
 /** The Wall row: the climb's own wall (`home`), the walls it can move to, and the one picked now (`wallId`). */
 export type WallMove = { wallId: string; home: MoveWall; choices: MoveWall[] | null; logged?: boolean; onWall: (id: string) => void };
 
+export type SetterMode = 'solo' | 'collab';
+
+/** The Setter row: a Solo | Collab switch over the gym's setters. Solo keeps one setter (a tap on the picked one clears it); Collab adds and removes. */
+export function SetterChoices({ ids, staff, mode: picked, onMode, set, readOnly }: { ids: string[]; staff: readonly SetterStaff[]; mode: SetterMode; onMode: (m: SetterMode) => void; set: (key: 'setterIds', value: string[]) => void; readOnly: boolean }) {
+  // Two or more setters picked always read as Collab, even if the switch was left on Solo (a reload can bring a second setter in).
+  const mode = picked === 'solo' && ids.length >= 2 ? 'collab' : picked;
+  const tap = (id: string) => {
+    const on = ids.includes(id);
+    set('setterIds', mode === 'solo' ? (on ? [] : [id]) : on ? ids.filter((x) => x !== id) : [...ids, id]);
+  };
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex gap-2" role="group" aria-label="Solo or collab">
+        {(['solo', 'collab'] as const).map((m) => (
+          <button key={m} type="button" aria-pressed={mode === m} onClick={() => onMode(m)} className="min-h-11 flex-1 rounded-full border border-hair-strong px-4 text-[15px] font-semibold capitalize aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg">
+            {m === 'solo' ? 'Solo' : 'Collab'}
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {staff.map((s) => (
+          <button key={s.id} type="button" className={chip} disabled={readOnly} aria-pressed={ids.includes(s.id)} onClick={() => tap(s.id)}>
+            {s.name}
+          </button>
+        ))}
+        {staff.length === 0 && <span className="text-[15px] text-fg-muted">No setters added yet.</span>}
+      </div>
+    </div>
+  );
+}
+
 /** The Wall row's choices: the climb's own wall first, then the walls set the same day. */
 export function WallChoices({ wallId, home, choices, logged = false, onWall, disabled }: WallMove & { disabled: boolean }) {
   if (choices === null) return <p className="text-[15px] text-fg-muted">Loading the walls…</p>;
@@ -202,6 +233,8 @@ export type RowName = 'colour' | 'setter' | 'notes' | 'wall' | 'location' | 'med
 
 export function ClimbRows({ climbId, value: v, set, colors, staff, kind, readOnly, planned = false, wall, others, media, tags, initiallyOpen = null, move }: Props) {
   const [open, setOpen] = useState<RowName | null>(initiallyOpen);
+  // Two or more setters on the climb start the row on Collab, otherwise on Solo.
+  const [setterMode, setSetterMode] = useState<SetterMode>(v.setterIds.length >= 2 ? 'collab' : 'solo');
   const mediaOn = useMediaEnabled();
   const toggle = (r: RowName) => setOpen(open === r ? null : r);
   const color = colors.find((k) => k.id === v.colorId);
@@ -228,21 +261,7 @@ export function ClimbRows({ climbId, value: v, set, colors, staff, kind, readOnl
       </Row>
 
       <Row label="Setter" summary={setters.join(', ') || 'None'} open={open === 'setter'} onToggle={() => toggle('setter')}>
-        <div className="flex flex-wrap gap-2">
-          {staff.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              className={chip}
-              disabled={readOnly}
-              aria-pressed={v.setterIds.includes(s.id)}
-              onClick={() => set('setterIds', v.setterIds.includes(s.id) ? v.setterIds.filter((x) => x !== s.id) : [...v.setterIds, s.id])}
-            >
-              {s.name}
-            </button>
-          ))}
-          {staff.length === 0 && <span className="text-[15px] text-fg-muted">No setters added yet.</span>}
-        </div>
+        <SetterChoices ids={v.setterIds} staff={staff} mode={setterMode} onMode={setSetterMode} set={set} readOnly={readOnly} />
       </Row>
 
       <Row label="Notes" summary={v.notes ?? ''} open={open === 'notes'} onToggle={() => toggle('notes')}>

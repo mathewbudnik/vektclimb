@@ -15,6 +15,7 @@ import { EntrySheet } from './EntrySheet';
 import { statusEdit, tagNotice } from './entry';
 import { notReadyLine, publishWall } from './apiPublish';
 import { sendOrQueue } from './live/offlineQueue';
+import { afterStatus, seedClimbPage } from './zone/afterStatus';
 import { dayOfMs } from './calendar';
 import { holdersLine, notYoursLine, othersRemoved, setTitle, readHideFinished, setEditBody, setEditMessage, statusChoices, statusMessage, writeHideFinished } from './wallList';
 import { Sheet } from './Sheet';
@@ -479,6 +480,8 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
                   onStatus={editable ? () => setStatusFor(c.id) : idle}
                   onMenu={g.runByVekt ? () => setCardMenu(c.id) : idle}
                   // Tag mode shows a checkbox only once a tag is picked.
+                  // The avatar opens the climb page on its Setter row, only where a tap would open the full editor.
+                  onSetter={g.runByVekt && !selecting && !tagMode && !quick(c) ? () => void navigate({ to: '/setter/$gym/climb/$climb', params: { gym: slug, climb: c.id }, search: { row: 'setter' } }) : undefined}
                   selectable={selecting || !!tagMode?.tag}
                   selected={tagMode?.tag ? hasTag(c, tagMode.tag, tagMode.pending) : picked.includes(c.id)}
                   onSelect={tagMode ? () => tapTag(c) : pick}
@@ -554,13 +557,14 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
           // Resolves to the refusal's line, or null once saved (the sheet then closes). The list is re-read either way.
           onPick={async (status) => {
             const c = climbs.find((x) => x.id === statusFor)!;
+            const edit = statusEdit(c, status, myStaffId(me.data?.email, g.staff));
             let line: string | null = null;
             try {
               // with no signal the change is kept on this phone and sent when the connection is back (track B)
               await sendOrQueue({
                 method: 'PUT',
                 path: `/climbs/${c.id}`,
-                body: statusEdit(c, status, myStaffId(me.data?.email, g.staff)),
+                body: edit,
                 what: `Status: ${STATUS_NAMES[status] ?? status}`,
                 climb: climbLine(c),
                 climbId: c.id,
@@ -570,6 +574,13 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
               line = statusMessage(e);
             }
             await refresh().catch(() => undefined);
+            // Saved or queued: an unplaced climb opens on Location, a finished untagged one on Tags. A refusal opens nothing.
+            const row = line === null ? afterStatus(c, status) : null;
+            if (row) {
+              // offline the climb page can't fetch the climb, so it starts from the wall's copy with this change
+              seedClimbPage(qc, c, { status, setterIds: edit.setterIds });
+              void navigate({ to: '/setter/$gym/climb/$climb', params: { gym: slug, climb: c.id }, search: { row } });
+            }
             return line;
           }}
         />
