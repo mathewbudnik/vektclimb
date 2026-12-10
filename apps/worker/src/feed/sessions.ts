@@ -117,7 +117,9 @@ export async function sessionCards(
   if (groups.length === 0) return [];
 
   const authorIds = [...new Set(groups.map((g) => g.userId))];
-  const sinceDay = new Date(window.since - DAY_MS).toISOString().slice(0, 10);
+  // A back-dated send's session can be older than the window: privacy, pieces and FA names must reach back to it.
+  const earliest = Math.min(window.since, ...groups.map((g) => g.start));
+  const sinceDay = new Date(earliest - DAY_MS).toISOString().slice(0, 10);
   const [{ people, hidden, gone }, priv] = await Promise.all([feedPeople(db, c, authorIds), privateSessions(db, authorIds, sinceDay)]);
   for (const id of hidden) c.hidden.add(id);
   for (const id of gone) c.gone.add(id);
@@ -153,8 +155,9 @@ export async function sessionCards(
     .filter((card) => visibleTo(viewerId, card, c));
   if (cards.length === 0) return [];
 
+  const reach = { since: earliest, now: window.now };
   const shownAuthors = [...new Set(cards.map((card) => card.person.userId))];
-  const [pieces, fa] = await Promise.all([piecesBySession(db, shownAuthors, window), faBySession(db, viewerId, shownAuthors, window)]);
+  const [pieces, fa] = await Promise.all([piecesBySession(db, shownAuthors, reach), faBySession(db, viewerId, shownAuthors, reach)]);
   const units = pieces.size > 0 ? await allUnitNames(db) : new Map<string, string>();
   for (const card of cards) {
     const k = key(card.person.userId, card.gym, card.day);

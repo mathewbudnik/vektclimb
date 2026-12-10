@@ -125,6 +125,16 @@ describe('feed route', () => {
     expect(cards.map((c) => [c.day, c.sends])).toEqual([['2026-11-16', 1]]);
   });
 
+  it('a private day older than the feed window stays private for a send logged now', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    await follow(a, b.id);
+    send(b.id, NOW - HOUR, { eff: NOW - 40 * DAY, counts: false, reason: 'game_off' });
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(NOW - 40 * DAY);
+    f.db.exec(`insert into session_privacy (user_id, gym_slug, day, private, updated_at) values ('${b.id}', 'sst', '${day}', 1, 0)`);
+    expect(await sessions(a)).toEqual([]);
+  });
+
   it('two followed climbers with overlapping sessions come back as one together card; a private one stays out', async () => {
     const a = await player('Ada');
     const b = await player('Bo');

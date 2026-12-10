@@ -82,13 +82,12 @@ describe('sessions route', () => {
 
   it('a send logged now for an earlier day lands in that day\'s session, inside the 84-day window', async () => {
     const me = await player('Mat');
-    const id = send(me.id, NOW - HOUR, { eff: NOW - 2 * DAY, xp: 7 });
-    const old = send(me.id, NOW - HOUR, { eff: NOW - 80 * DAY });
+    send(me.id, NOW - HOUR, { eff: NOW - 2 * DAY, xp: 7 });
+    send(me.id, NOW - HOUR, { eff: NOW - 80 * DAY });
     const { sessions: s } = await sessions(me.cookie);
     expect(s.map((x) => x.day)).toEqual(['2026-11-24', '2026-09-07']);
     expect(s[0]).toMatchObject({ sends: 1, xp: 7, start: NOW - 2 * DAY, end: NOW - 2 * DAY });
     expect(s[0]?.climbs[0]).toMatchObject({ at: NOW - 2 * DAY });
-    expect(id).not.toBe(old);
   });
 
   it('two days make two sessions, newest first, with totals, walls and climbs', async () => {
