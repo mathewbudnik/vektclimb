@@ -3,8 +3,9 @@ import type { CapacitorConfig } from '@capacitor/cli';
 // Launch-screen indigo: the middle of the icon's background gradient (#8A2BFF -> #5200C2).
 const INDIGO = '#6E16E0';
 
-// `npm run android:local` points the app at the emulator's host machine over plain http; a release build never does.
-const localApi = (process.env.VITE_API_BASE ?? '').startsWith('http://');
+// Only `npm run android:local` sets CAP_ANDROID_LOCAL: it lets the emulator reach the host machine over plain http.
+// An env var like VITE_API_BASE never turns cleartext on by itself.
+const localApi = process.env.CAP_ANDROID_LOCAL === '1';
 
 const config: CapacitorConfig = {
   appId: 'com.vektclimb.app',
