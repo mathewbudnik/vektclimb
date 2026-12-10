@@ -15,7 +15,7 @@ import { EntrySheet } from './EntrySheet';
 import { statusEdit, tagNotice } from './entry';
 import { notReadyLine, publishWall } from './apiPublish';
 import { sendOrQueue } from './live/offlineQueue';
-import { afterStatus } from './zone/afterStatus';
+import { afterStatus, seedClimbPage } from './zone/afterStatus';
 import { dayOfMs } from './calendar';
 import { holdersLine, notYoursLine, othersRemoved, setTitle, readHideFinished, setEditBody, setEditMessage, statusChoices, statusMessage, writeHideFinished } from './wallList';
 import { Sheet } from './Sheet';
@@ -557,13 +557,14 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
           // Resolves to the refusal's line, or null once saved (the sheet then closes). The list is re-read either way.
           onPick={async (status) => {
             const c = climbs.find((x) => x.id === statusFor)!;
+            const edit = statusEdit(c, status, myStaffId(me.data?.email, g.staff));
             let line: string | null = null;
             try {
               // with no signal the change is kept on this phone and sent when the connection is back (track B)
               await sendOrQueue({
                 method: 'PUT',
                 path: `/climbs/${c.id}`,
-                body: statusEdit(c, status, myStaffId(me.data?.email, g.staff)),
+                body: edit,
                 what: `Status: ${STATUS_NAMES[status] ?? status}`,
                 climb: climbLine(c),
                 climbId: c.id,
@@ -575,7 +576,11 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
             await refresh().catch(() => undefined);
             // Saved or queued: an unplaced climb opens on Location, a finished untagged one on Tags. A refusal opens nothing.
             const row = line === null ? afterStatus(c, status) : null;
-            if (row) void navigate({ to: '/setter/$gym/climb/$climb', params: { gym: slug, climb: c.id }, search: { row } });
+            if (row) {
+              // offline the climb page can't fetch the climb, so it starts from the wall's copy with this change
+              seedClimbPage(qc, c, { status, setterIds: edit.setterIds });
+              void navigate({ to: '/setter/$gym/climb/$climb', params: { gym: slug, climb: c.id }, search: { row } });
+            }
             return line;
           }}
         />

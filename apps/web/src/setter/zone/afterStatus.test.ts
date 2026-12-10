@@ -1,7 +1,10 @@
 import { createRootRoute } from '@tanstack/react-router';
 import { describe, expect, it } from 'vitest';
 import { setterRoutes } from '../routes';
-import { afterStatus } from './afterStatus';
+import { QueryClient } from '@tanstack/react-query';
+import type { SetterClimb } from '@vekt/shared';
+import { KEYS } from '../api';
+import { afterStatus, seedClimbPage } from './afterStatus';
 
 const pin = { x: 1, y: 2 };
 
@@ -30,5 +33,24 @@ describe('the climb route’s ?row=', () => {
   it('keeps a known row and ignores an unknown one', () => {
     expect(parse({ row: 'tags' })).toEqual({ row: 'tags' });
     expect(parse({ row: 'bogus' })).toEqual({});
+  });
+});
+
+// A queued (offline) status change still opens the climb page: it starts from the wall's copy of the climb.
+describe('seedClimbPage', () => {
+  const climb = { id: 'c1', setId: 's1', wallId: 'w1', colorId: 'red', grade: 4, status: 1, setterIds: [], tags: [], risk: 0, intensity: 0, complexity: 0, notes: null, name: null, gem: false, benchmark: false, points: null, pin: null, dateSet: null, live: false, stripped: false, version: 3, claimedBy: null, stretch: null, pos: null } as SetterClimb;
+
+  it('puts the wall’s copy, with the saved change, where the climb page reads it', () => {
+    const qc = new QueryClient();
+    seedClimbPage(qc, climb, { status: 5, setterIds: ['me'] });
+    expect(qc.getQueryData(KEYS.climb('c1'))).toEqual({ ...climb, status: 5, setterIds: ['me'] });
+  });
+
+  it('leaves a copy the page already has alone', () => {
+    const qc = new QueryClient();
+    const had = { ...climb, version: 9, notes: 'newer' };
+    qc.setQueryData(KEYS.climb('c1'), had);
+    seedClimbPage(qc, climb, { status: 5 });
+    expect(qc.getQueryData(KEYS.climb('c1'))).toBe(had);
   });
 });
