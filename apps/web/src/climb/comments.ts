@@ -10,12 +10,28 @@ export const CONNECTION_LINE = "Couldn't post. Check your connection and try aga
 export function commentErrorFor(e: unknown): string {
   if (e instanceof ApiError) {
     if (e.status === 400 && e.code === 'comment_not_allowed') return FILTERED_LINE;
+    if (e.status === 400 && e.code === 'invalid') return "That comment can't be posted.";
     if (e.status === 429) return 'Too many comments. Try again in a bit.';
-    if (e.status === 403 && e.code === 'suspended') return 'Comments are paused on your account.';
-    if (e.status === 409 && e.code === 'climb_retired') return 'This climb is no longer on the wall.';
+    if (e.status === 403 && e.code === 'suspended') return "Your account can't post right now.";
+    if (e.status === 403 && e.code === 'profile_incomplete') return 'Finish your profile to comment.';
+    if (e.status === 404 && e.code === 'climb_not_found') return "This climb isn't available.";
+    if (e.status === 409 && e.code === 'climb_retired') return 'This climb is retired. Comments are read-only.';
   }
   return CONNECTION_LINE;
 }
+
+/** The session screen's line: server refusals as above, anything else (network, 5xx) keeps its plain "try again". */
+export const sessionCommentError = (e: unknown): string =>
+  e instanceof ApiError && e.status >= 400 && e.status < 500 ? commentErrorFor(e) : 'Couldn’t post. Try again.';
+
+/** What the list shows when it can't load: no retry for an unfinished profile (retrying changes nothing). */
+export function loadErrorLine(e: unknown): { text: string; retry: boolean } {
+  if (e instanceof ApiError && e.status === 403 && e.code === 'profile_incomplete') return { text: 'Finish your profile to see comments.', retry: false };
+  return { text: "Couldn't load comments.", retry: true };
+}
+
+/** The composer after the text changes: the old error line goes. */
+export const editedComposer = (_prev: { text: string; error: string }, text: string) => ({ text, error: '' });
 
 /** The counter shows only once the text is long enough to matter. */
 export const COUNTER_FROM = 400;

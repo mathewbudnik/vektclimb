@@ -8,6 +8,7 @@ import { RemixIcon } from '../design/remixIcons';
 import { Avatar, age, quiet } from '../feed/cards/parts';
 import { BlockStep, Sheet } from '../safety/PersonMenu';
 import { ReportSheet, SHEET_ROW } from '../safety/ReportSheet';
+import { sessionCommentError } from '../climb/comments';
 import { ApiError } from '../session';
 import { sessionApiPath, sessionDetailKey } from './useSessionDetail';
 
@@ -33,8 +34,7 @@ export async function deleteComment(commentId: string): Promise<void> {
   if (!res.ok && res.status !== 404) throw new ApiError(res.status, 'failed'); // 404: already gone
 }
 
-export const commentError = (err: unknown): string =>
-  err instanceof ApiError && err.status === 429 ? 'Too many comments. Try again in a bit.' : 'Couldn’t post. Try again.';
+export const commentError = sessionCommentError;
 
 const patchComments = (qc: QueryClient, sessionId: string, fn: (c: SessionComment[]) => SessionComment[]) =>
   qc.setQueryData<SessionDetail | null>(sessionDetailKey(sessionId), (d) => d && { ...d, comments: fn(d.comments) });

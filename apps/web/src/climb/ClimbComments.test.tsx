@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClimbComment, ClimbPage } from '@vekt/shared';
 
 let mockSignedIn = true;
-type Mock = { status: 'pending' | 'error' | 'success'; items: ClimbComment[]; total: number; hasNext: boolean; fetchingNext: boolean };
+type Mock = { status: 'pending' | 'error' | 'success'; error?: unknown; items: ClimbComment[]; total: number; hasNext: boolean; fetchingNext: boolean };
 let mock: Mock = { status: 'success', items: [], total: 0, hasNext: false, fetchingNext: false };
 const noop = () => {};
 
@@ -15,6 +15,7 @@ vi.mock('../session', async (orig) => ({
 vi.mock('./useClimbComments', () => ({
   useClimbComments: () => ({
     status: mock.status,
+    error: mock.error,
     rows: mock.items,
     total: mock.total,
     hasNext: mock.hasNext,
@@ -68,7 +69,7 @@ describe('ClimbComments', () => {
     mock = { ...mock, items: [c('a')], total: 21 };
     expect(render()).toContain('>21 comments</h2>');
   });
-  it('shows the empty state signed in', () => expect(render()).toContain('No comments yet. Be the first.'));
+  it('shows the empty state signed in', () => expect(render()).toContain('No comments yet.'));
   it('shows rows with name, "You" for own, the body, and a 44px menu', () => {
     mock = { ...mock, items: [c('a'), c('b', { own: true, author: { userId: 'u1', name: 'Me' } as ClimbComment['author'] })], total: 2 };
     const html = render();
@@ -108,6 +109,13 @@ describe('ClimbComments', () => {
     expect(html).toContain('Couldn&#x27;t load comments.');
     expect(html).toContain('Try again');
     expect(html).not.toContain('No comments yet');
+  });
+  it('says to finish the profile, with no Try again, on 403 profile_incomplete', async () => {
+    const { ApiError } = await import('../session');
+    mock = { ...mock, status: 'error', error: new ApiError(403, 'profile_incomplete') };
+    const html = render();
+    expect(html).toContain('Finish your profile to see comments.');
+    expect(html).not.toContain('Try again');
   });
   it('renders nothing signed out', () => {
     mockSignedIn = false;

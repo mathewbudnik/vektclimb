@@ -665,6 +665,17 @@ describe('reporting a climb comment', () => {
     expect((await report(a, 'climb_comment', 'kc1', { reason: 'loose_hold' })).status).toBe(400);
   });
 
+  it('suspend7 still suspends the author after the comment was soft-deleted', async () => {
+    const troll = await player('Troll');
+    const own = await owner(await player('Boss'));
+    commented(troll);
+    await threeReports('climb_comment', 'kc1');
+    f.db.exec("update climb_comments set deleted_at = " + NOW + ", body = '' where id = 'kc1'");
+    expect((await resolve(own, 'climb_comment', 'kc1', 'suspend7')).status).toBe(200);
+    const row = f.db.prepare('select suspended_until from players where id = ?').get(troll.id) as { suspended_until: number | null };
+    expect(row.suspended_until).toBeGreaterThan(0);
+  });
+
   it('the owner sees the body; Remove soft-deletes it, Keep lifts the hold', async () => {
     const troll = await player('Troll');
     const other = await player('Other');

@@ -6,6 +6,9 @@ import {
   CONNECTION_LINE,
   FILTERED_LINE,
   commentErrorFor,
+  editedComposer,
+  loadErrorLine,
+  sessionCommentError,
   counterText,
   headingText,
   menuActions,
@@ -33,16 +36,44 @@ describe('commentErrorFor', () => {
     expect(commentErrorFor(new ApiError(400, 'comment_not_allowed'))).toBe("That comment can't be posted. Change the wording and try again.");
     expect(FILTERED_LINE).toBe("That comment can't be posted. Change the wording and try again.");
   });
-  it('maps 429, suspended and retired', () => {
+  it('maps 429 and the other server refusals to plain lines', () => {
     expect(commentErrorFor(new ApiError(429, 'rate_limited'))).toBe('Too many comments. Try again in a bit.');
-    expect(commentErrorFor(new ApiError(403, 'suspended'))).toBe('Comments are paused on your account.');
-    expect(commentErrorFor(new ApiError(409, 'climb_retired'))).toBe('This climb is no longer on the wall.');
+    expect(commentErrorFor(new ApiError(403, 'suspended'))).toBe("Your account can't post right now.");
+    expect(commentErrorFor(new ApiError(403, 'profile_incomplete'))).toBe('Finish your profile to comment.');
+    expect(commentErrorFor(new ApiError(404, 'climb_not_found'))).toBe("This climb isn't available.");
+    expect(commentErrorFor(new ApiError(409, 'climb_retired'))).toBe('This climb is retired. Comments are read-only.');
+    expect(commentErrorFor(new ApiError(400, 'invalid'))).toBe("That comment can't be posted.");
   });
-  it('falls back to the connection line for anything else', () => {
+  it('uses the connection line only for network failures and 5xx', () => {
     expect(commentErrorFor(new ApiError(500, 'failed'))).toBe(CONNECTION_LINE);
-    expect(commentErrorFor(new ApiError(400, 'invalid'))).toBe(CONNECTION_LINE);
-    expect(commentErrorFor(new ApiError(403, 'profile_incomplete'))).toBe(CONNECTION_LINE);
+    expect(commentErrorFor(new ApiError(503, 'failed'))).toBe(CONNECTION_LINE);
     expect(commentErrorFor(new TypeError('Failed to fetch'))).toBe("Couldn't post. Check your connection and try again.");
+  });
+});
+
+describe('sessionCommentError', () => {
+  it('keeps the 429 line and the old fallback, but names server refusals', () => {
+    expect(sessionCommentError(new ApiError(429, 'rate_limited'))).toBe('Too many comments. Try again in a bit.');
+    expect(sessionCommentError(new ApiError(400, 'comment_not_allowed'))).toBe(FILTERED_LINE);
+    expect(sessionCommentError(new ApiError(403, 'suspended'))).toBe("Your account can't post right now.");
+    expect(sessionCommentError(new ApiError(500, 'failed'))).toBe('Couldn’t post. Try again.');
+    expect(sessionCommentError(new TypeError('offline'))).toBe('Couldn’t post. Try again.');
+  });
+});
+
+describe('loadErrorLine', () => {
+  it('says to finish the profile on 403 profile_incomplete, no retry', () => {
+    expect(loadErrorLine(new ApiError(403, 'profile_incomplete'))).toEqual({ text: 'Finish your profile to see comments.', retry: false });
+  });
+  it('otherwise offers a retry', () => {
+    expect(loadErrorLine(new ApiError(500, 'failed'))).toEqual({ text: "Couldn't load comments.", retry: true });
+    expect(loadErrorLine(undefined)).toEqual({ text: "Couldn't load comments.", retry: true });
+  });
+});
+
+describe('editedComposer', () => {
+  it('clears the error line when the text changes', () => {
+    expect(editedComposer({ text: 'a', error: "That comment can't be posted." }, 'ab')).toEqual({ text: 'ab', error: '' });
   });
 });
 

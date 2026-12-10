@@ -46,6 +46,7 @@ export function useClimbComments(climbId: string) {
   const rows = rowsOf(q.data as CommentPages | undefined);
   return {
     status: q.status,
+    error: q.error as unknown,
     rows,
     total: q.data?.pages[0]?.total ?? rows.length,
     hasNext: q.hasNextPage,

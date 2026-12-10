@@ -8,11 +8,11 @@ import { Avatar, age, quiet } from '../feed/cards/parts';
 import { BlockStep, Sheet } from '../safety/PersonMenu';
 import { ReportSheet, SHEET_ROW } from '../safety/ReportSheet';
 import { useMe } from '../session';
-import { commentErrorFor, counterText, headingText, menuActions, type CommentAction } from './comments';
+import { commentErrorFor, counterText, editedComposer, headingText, loadErrorLine, menuActions, type CommentAction } from './comments';
 import { useClimbComments } from './useClimbComments';
 
 type Thread = ReturnType<typeof useClimbComments>;
-type Step = 'menu' | 'reportComment' | 'reportClimber' | 'block';
+type Step = 'menu' | 'confirmDelete' | 'reportComment' | 'reportClimber' | 'block';
 
 function CommentSheet({ comment, thread, onClose }: { comment: ClimbComment; thread: Thread; onClose: () => void }) {
   const [step, setStep] = useState<Step>('menu');
@@ -39,13 +39,13 @@ function CommentSheet({ comment, thread, onClose }: { comment: ClimbComment; thr
   }
 
   const pick: Record<CommentAction, () => void> = {
-    Delete: () => void remove(),
+    Delete: () => setStep('confirmDelete'),
     'Report comment': () => setStep('reportComment'),
     Block: () => setStep('block'),
     'Report climber': () => setStep('reportClimber'),
   };
   const who = comment.author.name;
-  const title = step === 'block' ? `Block ${who}?` : step === 'reportComment' ? 'Report comment' : step === 'reportClimber' ? `Report ${who}` : comment.own ? 'Your comment' : who;
+  const title = step === 'confirmDelete' ? 'Delete comment' : step === 'block' ? `Block ${who}?` : step === 'reportComment' ? 'Report comment' : step === 'reportClimber' ? `Report ${who}` : comment.own ? 'Your comment' : who;
 
   return (
     <Sheet title={title} onClose={close}>
@@ -61,6 +61,25 @@ function CommentSheet({ comment, thread, onClose }: { comment: ClimbComment; thr
               {error}
             </p>
           )}
+        </div>
+      )}
+      {step === 'confirmDelete' && (
+        <div data-comment-confirm role="group" aria-label="Delete this comment" className="flex flex-col gap-1 pb-3">
+          <p className="text-[15px] font-semibold">Delete this comment?</p>
+          <p className="text-[13px] text-fg-muted">This can't be undone.</p>
+          {error && (
+            <p role="alert" className="text-[15px] font-medium">
+              {error}
+            </p>
+          )}
+          <div className="flex items-center gap-2 pt-1">
+            <button type="button" disabled={busy} onClick={() => void remove()} className="vekt-press inline-flex min-h-[44px] items-center rounded-full border border-red px-4 text-[15px] font-semibold text-red disabled:opacity-40">
+              Delete
+            </button>
+            <button type="button" disabled={busy} onClick={() => setStep('menu')} className="vekt-press min-h-[44px] px-3 text-[15px] font-medium underline underline-offset-4">
+              Keep
+            </button>
+          </div>
         </div>
       )}
       {step === 'reportComment' && <ReportSheet target={{ type: 'climb_comment', id: comment.id }} onDone={close} onSent={() => setChanged(true)} />}
@@ -107,9 +126,8 @@ function Row({ comment, now, onMore }: { comment: ClimbComment; now: number; onM
 }
 
 function Composer({ thread }: { thread: Thread }) {
-  const [text, setText] = useState('');
+  const [{ text, error }, setComposer] = useState({ text: '', error: '' });
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
   const body = text.trim();
   const counter = counterText(text.length);
   const id = useId();
@@ -118,11 +136,11 @@ function Composer({ thread }: { thread: Thread }) {
     e.preventDefault();
     if (!body || busy) return;
     setBusy(true);
-    setError('');
+    setComposer((c) => ({ ...c, error: '' }));
     try {
-      if (await thread.post(body)) setText('');
+      if (await thread.post(body)) setComposer({ text: '', error: '' });
     } catch (err) {
-      setError(commentErrorFor(err)); // the text stays in the box
+      setComposer((c) => ({ ...c, error: commentErrorFor(err) })); // the text stays in the box
     } finally {
       setBusy(false);
     }
@@ -138,7 +156,7 @@ function Composer({ thread }: { thread: Thread }) {
         rows={2}
         value={text}
         maxLength={COMMENT_MAX}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => setComposer((c) => editedComposer(c, e.target.value))}
         className="w-full resize-none rounded-xl border border-hair bg-tile px-3.5 py-2.5 text-[16px] leading-[1.4] text-fg"
       />
       {error && (
@@ -153,6 +171,22 @@ function Composer({ thread }: { thread: Thread }) {
         </button>
       </div>
     </form>
+  );
+}
+
+function LoadError({ error, retry }: { error: unknown; retry: () => void }) {
+  const line = loadErrorLine(error);
+  return (
+    <div className="flex flex-col items-start gap-1 border-t border-hair px-4 py-3">
+      <p role="alert" className="text-[15px]">
+        {line.text}
+      </p>
+      {line.retry && (
+        <button type="button" onClick={retry} className="vekt-press min-h-11 text-[15px] font-medium underline underline-offset-4">
+          Try again
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -171,20 +205,13 @@ function Thread({ p }: { p: ClimbPage }) {
         </p>
       )}
       {thread.status === 'error' ? (
-        <div className="flex flex-col items-start gap-1 border-t border-hair px-4 py-3">
-          <p role="alert" className="text-[15px]">
-            Couldn't load comments.
-          </p>
-          <button type="button" onClick={thread.retry} className="vekt-press min-h-11 text-[15px] font-medium underline underline-offset-4">
-            Try again
-          </button>
-        </div>
+        <LoadError error={thread.error} retry={thread.retry} />
       ) : thread.status === 'pending' ? (
         <p className={`${quiet} border-t border-hair px-4 py-3`} aria-busy="true">
           Loading
         </p>
       ) : thread.rows.length === 0 ? (
-        <p className={`${quiet} border-t border-hair px-4 py-3`}>No comments yet. Be the first.</p>
+        <p className={`${quiet} border-t border-hair px-4 py-3`}>No comments yet.</p>
       ) : (
         <ul className="flex flex-col">
           {thread.rows.map((c) => (

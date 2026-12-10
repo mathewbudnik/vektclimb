@@ -24,13 +24,13 @@ export const SUSPENDED_FOREVER = 8.64e15;
  * The player behind a target: the player, the crew's founder, or the FA's namer. Null when it doesn't
  * exist; `named` is false for a climb whose FA has no name (nothing there to report).
  */
-async function ownerOf(db: D1Database, type: ReportTarget, id: string): Promise<{ owner: string | null; named: boolean } | null> {
+async function ownerOf(db: D1Database, type: ReportTarget, id: string, includeDeleted = false): Promise<{ owner: string | null; named: boolean } | null> {
   const sql = {
     player: 'SELECT id AS owner, 1 AS named FROM players WHERE id = ?',
     crew: 'SELECT created_by AS owner, 1 AS named FROM crews WHERE id = ?',
     fa: 'SELECT fa_user_id AS owner, fa_name IS NOT NULL AS named FROM climbs WHERE id = ?',
     comment: 'SELECT author_id AS owner, 1 AS named FROM session_comments WHERE id = ?',
-    climb_comment: 'SELECT author_id AS owner, 1 AS named FROM climb_comments WHERE id = ? AND deleted_at IS NULL',
+    climb_comment: 'SELECT author_id AS owner, 1 AS named FROM climb_comments WHERE id = ?' + (includeDeleted ? '' : ' AND deleted_at IS NULL'),
     clip: 'SELECT user_id AS owner, 1 AS named FROM beta_clips WHERE id = ?',
     climb: 'SELECT NULL AS owner, 1 AS named FROM climbs WHERE id = ?',
   }[type];
@@ -273,7 +273,7 @@ adminReportRoutes.post('/resolve', async (c) => {
   }
   if (action === 'suspend7' || action === 'suspend_forever') {
     // A crew's founder or an FA's namer is the one suspended.
-    const owner = (await ownerOf(db, targetType, targetId))?.owner;
+    const owner = (await ownerOf(db, targetType, targetId, true))?.owner;
     const until = action === 'suspend7' ? now + SUSPEND_7_MS : SUSPENDED_FOREVER;
     if (owner) stmts.push(q('UPDATE players SET suspended_until = ? WHERE id = ?', until, owner));
   }

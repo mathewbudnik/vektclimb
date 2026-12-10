@@ -56,6 +56,33 @@ describe('isClean modes', () => {
     expect(isClean('that crimp is fucking sharp', 'comment')).toBe(true);
     expect(isClean('shit beta', 'comment')).toBe(true);
   });
+  it.each([
+    'nig\u200Bger', 'nig\u00ADger', 'nig\u200Dger', 'nig\uFEFFger', 'nig\u2060ger',
+    'nigGer', 'fagGot', 'retArd', 'hitLer',
+    'nig.ger', 'fag-got', 'n.i.g.g.e.r', 'n\u200B.i-g_g.e.r',
+    'fag', 'you fag', 'spic', 'kike', 'chink', 'tranny', 'dyke', 'rape', 'raped', 'rapes',
+    'n\u0131gger', 'ni\u0261\u0261er', 'f\u0251ggot', 'f\u0251g',
+  ])('comment mode refuses the bypass %s', (s) => {
+    expect(isClean(s, 'comment')).toBe(false);
+  });
+  it('comment mode maps dotless i, IPA g and a, and palochka', () => {
+    expect(isClean('n\u0131\u0261\u0261er', 'comment')).toBe(false);
+    expect(isClean('f\u0251\u0261\u0261ot', 'comment')).toBe(false);
+    expect(isClean('hit\u04C0er', 'comment')).toBe(false);
+  });
+  it('comment mode keeps ordinary climbing comments', () => {
+    for (const s of [
+      'Great beta on the crimps, send it', 'The crux is the dyno to the pass-through', 'grape', 'Scunthorpe',
+      'the hitchcock route', 'assistant', 'therapist', 'class-ic', 'pass-ion', 'Hit. Then pull', 'cassette ass sex',
+    ]) expect(isClean(s, 'comment'), s).toBe(true);
+  });
+  it('name mode is unchanged for those words', () => {
+    for (const s of ['grape', 'Scunthorpe', 'the hitchcock route', 'assistant', 'therapist', 'Great beta on the crimps']) {
+      expect(isClean(s, 'name'), s).toBe(true);
+    }
+    for (const s of ['fag', 'dyke', 'rape']) expect(isClean(s, 'name'), s).toBe(false);
+    expect(isClean('nig\u200Bger', 'name')).toBe(false);
+  });
   it('comment mode still blocks slurs and hate', () => {
     expect(isClean('you f a g g o t', 'comment')).toBe(false);
     expect(isClean('heil hitler', 'comment')).toBe(false);

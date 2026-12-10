@@ -228,7 +228,8 @@ describe('comments', () => {
     const err = await addComment(client(), ID, 'again').catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiError);
     expect(commentError(err)).toBe('Too many comments. Try again in a bit.');
-    expect(commentError(new ApiError(400, 'invalid'))).toBe('Couldn’t post. Try again.');
+    expect(commentError(new ApiError(500, 'failed'))).toBe('Couldn’t post. Try again.');
+    expect(commentError(new ApiError(400, 'comment_not_allowed'))).toBe("That comment can't be posted. Change the wording and try again.");
     expect(commentError(new TypeError('offline'))).toBe('Couldn’t post. Try again.');
   });
 
