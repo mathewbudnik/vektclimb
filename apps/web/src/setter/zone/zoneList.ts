@@ -100,13 +100,14 @@ export const AGE_PICKS: { id: AgePick; label: string }[] = [
 ];
 
 /**
- * Plastic's map filter, the parts VEKT has data for, in Plastic's order: grade range, date set, age, walls, setters, tags,
+ * Plastic's map filter, the parts VEKT has data for, in Plastic's order: grade range, colours, date set, age, walls, setters, tags,
  * benchmark, gem. Grades are a range per wall kind (boulder and rope grades are separate scales). Dates are local days,
- * "YYYY-MM-DD", either end open. Walls and setters match any pick; tags must all be on the climb, as in Plastic.
+ * "YYYY-MM-DD", either end open. Colours, walls and setters match any pick; tags must all be on the climb, as in Plastic.
  */
 export type MapFilter = {
   boulderGrades: [number, number] | null;
   ropeGrades: [number, number] | null;
+  colorIds: string[];
   setFrom: string | null;
   setTo: string | null;
   ages: AgePick[];
@@ -116,9 +117,9 @@ export type MapFilter = {
   benchmark: boolean;
   gem: boolean;
 };
-export const NO_MAP_FILTER: MapFilter = { boulderGrades: null, ropeGrades: null, setFrom: null, setTo: null, ages: [], wallIds: [], setterIds: [], tags: [], benchmark: false, gem: false };
+export const NO_MAP_FILTER: MapFilter = { boulderGrades: null, ropeGrades: null, colorIds: [], setFrom: null, setTo: null, ages: [], wallIds: [], setterIds: [], tags: [], benchmark: false, gem: false };
 
-export type MapClimb = { wallId: string; grade: number | null; dateSet: number | null; setterIds: string[]; tags: string[]; gem: boolean; benchmark: boolean };
+export type MapClimb = { wallId: string; grade: number | null; colorId: string | null; dateSet: number | null; setterIds: string[]; tags: string[]; gem: boolean; benchmark: boolean };
 export type MapContext = { kindOf: (wallId: string) => WallKind; ageToneOf: (wallId: string, ageDays: number) => AgeTone; now: number };
 
 const DAY_MS = 86_400_000;
@@ -130,6 +131,7 @@ const dayStart = (ymd: string): number => {
 export function passesMapFilter(c: MapClimb, f: MapFilter, ctx: MapContext): boolean {
   const range = ctx.kindOf(c.wallId) === 'rope' ? f.ropeGrades : f.boulderGrades;
   if (range && (c.grade === null || c.grade < range[0] || c.grade > range[1])) return false;
+  if (f.colorIds.length > 0 && (c.colorId === null || !f.colorIds.includes(c.colorId))) return false;
   if ((f.setFrom || f.setTo || f.ages.length > 0) && c.dateSet === null) return false;
   if (f.setFrom && c.dateSet! < dayStart(f.setFrom)) return false;
   if (f.setTo && c.dateSet! >= dayStart(f.setTo) + DAY_MS) return false;
@@ -149,6 +151,7 @@ export function passesMapFilter(c: MapClimb, f: MapFilter, ctx: MapContext): boo
 export const mapFilterCount = (f: MapFilter): number =>
   (f.boulderGrades ? 1 : 0) +
   (f.ropeGrades ? 1 : 0) +
+  f.colorIds.length +
   (f.setFrom || f.setTo ? 1 : 0) +
   f.ages.length +
   f.wallIds.length +
@@ -169,6 +172,7 @@ type FloorClimb = FloorWall['climbs'][number];
 export const mapClimbOf = (w: Pick<FloorWall, 'id' | 'setDate'>, c: FloorClimb): MapClimb => ({
   wallId: w.id,
   grade: c.grade,
+  colorId: c.colorId,
   dateSet: c.dateSet ?? w.setDate,
   setterIds: c.setterIds ?? [],
   tags: climbTags(c),
@@ -215,7 +219,7 @@ export function readMapFilter(slug: string): MapFilter {
     const v = JSON.parse(sessionStorage.getItem(mapFilterKey(slug)) ?? 'null') as Record<string, unknown> | null;
     if (!v) return NO_MAP_FILTER;
     const ok =
-      range(v.boulderGrades) && range(v.ropeGrades) && day(v.setFrom) && day(v.setTo) && strings(v.ages) && strings(v.wallIds) &&
+      range(v.boulderGrades) && range(v.ropeGrades) && (v.colorIds === undefined || strings(v.colorIds)) && day(v.setFrom) && day(v.setTo) && strings(v.ages) && strings(v.wallIds) &&
       strings(v.setterIds) && strings(v.tags) && typeof v.benchmark === 'boolean' && typeof v.gem === 'boolean';
     return ok ? ({ ...NO_MAP_FILTER, ...v } as MapFilter) : NO_MAP_FILTER;
   } catch {
