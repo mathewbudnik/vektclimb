@@ -1,0 +1,48 @@
+// The climb page's Comments & ratings row, read-only: what climbers already give on the live climb (VEKT has no climber
+// comments or star ratings). Counts only, from the gym feedback list, which holds live climbs only: a setter climb with
+// no entry is not published yet.
+import { feedbackLean, type FeedbackClimb } from '@vekt/shared';
+import { useFeedback } from '../apiData';
+import { gradeLabel } from '../grades';
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const muted = 'text-[15px] text-fg-muted';
+
+function Counts({ c }: { c: FeedbackClimb }) {
+  const { easier, asSet, harder } = c.votes;
+  const reactions = Object.values(c.reactions).reduce((a, b) => a + b, 0);
+  const lean = feedbackLean(c);
+  const line = [plural(c.sends, 'send'), plural(c.tries, 'try', 'tries'), c.consensus != null ? `Climbers say ${gradeLabel(c.consensus)}` : null, reactions ? plural(reactions, 'reaction') : null].filter(Boolean).join(' · ');
+  return (
+    <div className="flex flex-col gap-1 text-[15px]">
+      <p>{line}</p>
+      <p className="text-fg-muted">
+        Soft {easier} · Solid {asSet} · Hard {harder}
+        {lean ? `: ${lean}` : ''}
+      </p>
+    </div>
+  );
+}
+
+/** `climbId` is the setter climb's id. */
+export function FeedbackRow({ slug, climbId }: { slug: string; climbId: string }) {
+  const feedback = useFeedback(slug, false);
+  const entry = feedback.data?.climbs.find((c) => c.setterClimbId === climbId);
+  const empty = !!entry && entry.sends + entry.tries + entry.votes.easier + entry.votes.asSet + entry.votes.harder === 0;
+  return (
+    <div className="flex flex-col gap-1 border-b border-hair py-4">
+      <span className="text-[13px] font-semibold uppercase tracking-wide">Comments &amp; ratings</span>
+      {feedback.isError ? (
+        <p className={muted}>Couldn’t load climber feedback.</p>
+      ) : !feedback.data ? (
+        <p className={muted}>Loading…</p>
+      ) : !entry ? (
+        <p className={muted}>Climbers see this climb once it’s published.</p>
+      ) : empty ? (
+        <p className={muted}>No sends or grade votes yet.</p>
+      ) : (
+        <Counts c={entry} />
+      )}
+    </div>
+  );
+}

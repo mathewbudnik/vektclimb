@@ -3,9 +3,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SetterClimb, SetterColor, SetterGym, SetterStaff, SetterTag } from '@vekt/shared';
+import type { FeedbackClimb, SetterClimb, SetterColor, SetterGym, SetterStaff, SetterTag } from '@vekt/shared';
 import { KEYS, editOf } from '../api';
 import { MEDIA_KEYS } from '../apiMedia';
+import { DATA_KEYS } from '../apiData';
+import { FeedbackRow } from './FeedbackRow';
 import { AddClimbDialog, addClimb } from '../AddClimbDialog';
 import { ClimbRows, ClimbTop, SetterChoices, WallChoices, type RowFields } from './ClimbRows';
 import { ClimbCard, SetterAvatar } from '../ClimbCard';
@@ -299,5 +301,49 @@ describe('a save someone else beat', () => {
     const mine = { ...editOf(climb), pin: [9, 9] as [number, number] };
     const theirs = { ...climb, wallId: 'w12', setId: 's12', pin: null, version: 4 };
     expect(reapply(climb, mine, theirs)).toMatchObject({ wallId: 'w12', pin: null });
+  });
+});
+
+describe('the Comments & ratings row', () => {
+  const entry: FeedbackClimb = {
+    id: 'live1', setterClimbId: 'c1', wallName: 'Wall 3', colorName: 'Red', hex: '#e02020', hex2: null, grade: 4, consensus: 4,
+    votes: { easier: 1, asSet: 2, harder: 0 }, sends: 4, tries: 9, setterTags: [], climberStyles: {}, reactions: { fire: 2, wow: 1 }, setters: [], mine: false,
+  };
+  const show = (climbs: FeedbackClimb[]) => {
+    const qc = new QueryClient();
+    qc.setQueryData(DATA_KEYS.feedback('sst', false), { climbs });
+    return renderToStaticMarkup(<QueryClientProvider client={qc}><FeedbackRow slug="sst" climbId="c1" /></QueryClientProvider>);
+  };
+
+  it('shows sends and votes', () => {
+    const page = show([entry]);
+    expect(page).toContain('Comments &amp; ratings');
+    expect(page).toContain('4 sends');
+    expect(page).toContain('9 tries');
+    expect(page).toContain('V4');
+    expect(page).toContain('Soft 1');
+    expect(page).toContain('Solid 2');
+    expect(page).toContain('Hard 0');
+    expect(page).toContain('3 reactions');
+  });
+
+  it('says so when the climb has no live climb yet', () => {
+    expect(show([{ ...entry, setterClimbId: 'other' }])).toContain('Climbers see this climb once it’s published.');
+  });
+
+  it('says so when a live climb has nothing logged', () => {
+    const page = show([{ ...entry, sends: 0, tries: 0, consensus: null, votes: { easier: 0, asSet: 0, harder: 0 }, reactions: {} }]);
+    expect(page).toContain('No sends or grade votes yet.');
+    expect(page).not.toContain('Soft');
+  });
+
+  it('is a row on the climb sheet, after Name and before the scales, only when given', () => {
+    const value: RowFields = { colorId: 'red', grade: 1, setterIds: [], notes: null, pin: null, tags: [], points: null, benchmark: false, gem: false, name: null, risk: 1, intensity: 2, complexity: 0 };
+    const sheet = (feedback?: ReactNode) =>
+      html(<ClimbRows climbId="c1" value={value} set={() => undefined} colors={colors} staff={staff} kind="boulder" readOnly={false} wall={null} others={[]} media={null} tags={[]} feedback={feedback} />);
+    const page = sheet(<span>FB</span>);
+    expect(page.indexOf('>Name<')).toBeLessThan(page.indexOf('FB'));
+    expect(page.indexOf('FB')).toBeLessThan(page.indexOf('>Risk<'));
+    expect(sheet()).not.toContain('FB');
   });
 });
