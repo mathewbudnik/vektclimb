@@ -42,7 +42,7 @@ vi.mock('../beta/BetaStrip', () => ({ BetaStrip: () => null }));
 vi.mock('../profile/useProfile', () => ({ useProfile: () => ({ data: undefined }) }));
 vi.mock('./useRecaps', () => ({ useRecaps: () => ({ data: undefined }) }));
 
-const { WallSheet } = await import('./WallSheet');
+const { WallSheet, LogResultLine } = await import('./WallSheet');
 
 const wall = { id: 'w1', name: 'Wall 1', setStatus: 'turf', setStartedAt: null, freshProgress: 0, freshTarget: null } as unknown as GymWall;
 // Grades V3 (own tier), V5 (harder), V1 and ungraded (easier), set out of wall order on purpose.
@@ -135,5 +135,35 @@ describe('WallSheet with the game off', () => {
     expect(html).toContain('This month');
     expect(html).not.toContain('data-climb-sent-mark');
     expect(html).not.toContain('of 8 sent');
+  });
+});
+
+describe('the result line after logging', () => {
+  const acc = (id: string) => ({ clientId: id, climbId: id, counts: false, reason: 'game_off', xp: 0 });
+  const synced = { sends: 3, xp: 0, state: 'saved', outcome: { status: 'synced', accepted: [acc('a'), acc('b'), acc('c')], rejected: [] } } as never;
+  const queued = { sends: 3, xp: 0, state: 'queued', outcome: { status: 'queued' } } as never;
+  const line = (result: never) => renderToStaticMarkup(<LogResultLine result={result} gameOn={mockGameOn} />);
+
+  it('game off: logging 3 shows "Logged 3" as a status line, with no XP', () => {
+    mockGameOn = false;
+    const html = line(synced);
+    expect(html).toContain('role="status"');
+    expect(html).toContain('Logged 3');
+    expect(html).not.toContain('XP');
+  });
+
+  it('game off: a queued (offline) log keeps the sheet\'s queued text', () => {
+    mockGameOn = false;
+    const html = line(queued);
+    expect(html).toContain('3 sent, queued');
+    expect(html).not.toContain('Logged');
+  });
+
+  it('game on: the line is unchanged', () => {
+    mockGameOn = true;
+    const html = line({ ...(synced as object), xp: 40 } as never);
+    expect(html).toContain('+40 XP');
+    expect(html).toContain('3 sent, saved');
+    expect(html).not.toContain('Logged 3');
   });
 });

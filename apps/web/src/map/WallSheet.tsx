@@ -322,6 +322,26 @@ const STATE_TEXT: Record<LogResult['state'], string> = {
   failed: 'not saved',
 };
 
+/** The line beside LOG after a log. With the game off a synced log reads "Logged N": nothing was scored, so no XP or territory words. */
+export function LogResultLine({ result, gameOn }: { result: LogResult; gameOn: boolean }) {
+  if (!gameOn && result.state === 'saved' && result.outcome?.status === 'synced') {
+    return (
+      <p data-log-result role="status" className="text-[13px] text-fg-muted tabular-nums">
+        Logged {result.outcome.accepted.length}
+      </p>
+    );
+  }
+  return (
+    <p data-log-result aria-live="polite" className="flex items-baseline gap-2 text-[13px] text-fg-muted tabular-nums">
+      {/* The one score name is XP; a repeat earns none, and "+0" read as nothing counted. */}
+      {result.xp > 0 && <span className="text-[22px] leading-none font-medium text-fg">+{result.xp} XP</span>}
+      <span>
+        {result.sends} sent, {STATE_TEXT[result.state]}
+      </span>
+    </p>
+  );
+}
+
 /** Why some of this log earned no territory, in plain words. */
 export function notices(r: LogResult): { code: string; text: string }[] {
   if (r.state === 'failed') {
@@ -900,13 +920,7 @@ function SheetContent({
         {me.isPending ? null : !canLog ? (
           <SignInNote signedIn={Boolean(me.data)} marked={count > 0} />
         ) : result ? (
-          <p data-log-result aria-live="polite" className="flex items-baseline gap-2 text-[13px] text-fg-muted tabular-nums">
-            {/* The one score name is XP; a repeat earns none, and "+0" read as nothing counted. */}
-            {result.xp > 0 && <span className="text-[22px] leading-none font-medium text-fg">+{result.xp} XP</span>}
-            <span>
-              {result.sends} sent, {STATE_TEXT[result.state]}
-            </span>
-          </p>
+          <LogResultLine result={result} gameOn={gameOn} />
         ) : (
           <p className="max-w-[24ch] text-[13px] leading-[1.35] text-fg-muted">
             {anyTried ? 'Tap what you sent. A climb you’ve tried can’t be flashed.' : 'Tap what you sent. Mark a first try as a flash.'}
