@@ -17,8 +17,22 @@ export function noteTarget(run: TickRun): string | null {
 
 const BUTTON = 'vekt-press inline-flex min-h-11 items-center px-2 text-[15px] font-medium underline underline-offset-4';
 
-/** The open note: a text area with a counter. */
-export function NoteForm({ initial = '', onSave, onCancel }: { initial?: string; onSave: (note: string) => void; onCancel: () => void }) {
+/** Whether Save is allowed: some text, or an empty text over a saved note (which clears it). */
+export const canSave = (text: string, initial: string) => text.trim() !== '' || initial !== '';
+
+/** Writes the note to the offline queue, then asks it to flush. False when the queue write failed (nothing was kept). */
+export async function saveNote(userId: string, clientId: string, note: string, queue: Pick<typeof noteQueue, 'put' | 'flush'> = noteQueue): Promise<boolean> {
+  try {
+    await queue.put(userId, clientId, note);
+  } catch {
+    return false; // no IndexedDB: the note is not kept
+  }
+  void queue.flush(userId).catch(() => undefined);
+  return true;
+}
+
+/** The open note: a text area with a counter. `initial` is the saved note being edited; saving it empty clears it. */
+export function NoteForm({ initial = '', failed = false, onSave, onCancel }: { initial?: string; failed?: boolean; onSave: (note: string) => void; onCancel: () => void }) {
   const [text, setText] = useState(initial);
   return (
     <form
@@ -26,7 +40,7 @@ export function NoteForm({ initial = '', onSave, onCancel }: { initial?: string;
       className="flex flex-col gap-2"
       onSubmit={(e) => {
         e.preventDefault();
-        onSave(text.trim());
+        if (canSave(text, initial)) onSave(text.trim());
       }}
     >
       <label className="flex flex-col gap-1">
@@ -40,6 +54,11 @@ export function NoteForm({ initial = '', onSave, onCancel }: { initial?: string;
           className="min-h-[88px] w-full resize-none rounded-lg border border-hair bg-bg p-3 text-[16px] text-fg placeholder:text-fg-muted"
         />
       </label>
+      {failed && (
+        <p role="alert" data-note-error className="text-[15px] font-medium">
+          Couldn't save the note
+        </p>
+      )}
       <div className="flex items-center gap-2">
         <span data-note-count className="text-[13px] text-fg-muted tabular-nums">
           {text.length}/{NOTE_MAX}
@@ -47,7 +66,7 @@ export function NoteForm({ initial = '', onSave, onCancel }: { initial?: string;
         <button type="button" onClick={onCancel} className={`${BUTTON} ml-auto`}>
           Cancel
         </button>
-        <button type="submit" disabled={text.trim() === ''} className="vekt-cta min-h-11 px-4 text-[15px] disabled:opacity-40">
+        <button type="submit" disabled={!canSave(text, initial)} className="vekt-cta min-h-11 px-4 text-[15px] disabled:opacity-40">
           Save note
         </button>
       </div>
@@ -58,17 +77,20 @@ export function NoteForm({ initial = '', onSave, onCancel }: { initial?: string;
 export function NoteStep({ run, userId }: { run: TickRun; userId: string }) {
   const target = noteTarget(run);
   const [open, setOpen] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [failed, setFailed] = useState(false);
+  /** What was saved on this send, so Edit opens it. */
+  const [saved, setSaved] = useState('');
   if (!target) return null;
-  const save = (note: string) => {
-    setOpen(false);
-    setSaved(true);
-    void noteQueue
-      .put(userId, target, note)
-      .then(() => noteQueue.flush(userId))
-      .catch(() => undefined); // no IndexedDB: the note is not kept
+  const save = async (note: string) => {
+    if (await saveNote(userId, target, note)) {
+      setSaved(note);
+      setFailed(false);
+      setOpen(false);
+    } else {
+      setFailed(true); // the form stays open with its text
+    }
   };
-  if (open) return <NoteForm onSave={save} onCancel={() => setOpen(false)} />;
+  if (open) return <NoteForm initial={saved} failed={failed} onSave={(note) => void save(note)} onCancel={() => { setFailed(false); setOpen(false); }} />;
   return (
     <div data-note-step className="flex items-center">
       <button type="button" onClick={() => setOpen(true)} className={BUTTON}>

@@ -87,7 +87,7 @@ async function gradesOfSets(db: D1Database, setIds: string[]): Promise<Map<strin
 }
 
 /** How far back a send can be dated: the You window (`routes/sessions.ts`). */
-const SEND_DAY_MAX_BACK = 84;
+const SEND_DAY_MAX_BACK = 83;
 
 /** `YYYY-MM-DD` minus `n` calendar days. */
 function dayMinus(day: string, n: number): string {
@@ -256,10 +256,10 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
   // - `scored`: a counting unique send exists, so a new one is a repeat (0 points).
   // - `sentBefore`: any unique send exists, so tries were already frozen on it (game_off sends included).
   // - `xpGiven`: a unique send exists that could pay, so its XP is already paid (once per climb per set).
-  // A send that didn't count (unverified, outside hours, stale…) doesn't use up the climb; a game_off send paid no XP, so it doesn't either.
+  // A send that didn't count (unverified, outside hours, stale…) doesn't use up the climb; a game_off or back-dated send paid no XP, so it doesn't either.
   const { results: priorRows } = await db
     .prepare(
-      `SELECT climb_id, max(counts_for_territory) AS counted, max(reason IS NOT 'game_off') AS payable FROM ascents
+      `SELECT climb_id, max(counts_for_territory) AS counted, max(EXISTS (SELECT 1 FROM xp_ledger x WHERE x.kind = 'send' AND x.ref_id = ascents.id)) AS payable FROM ascents
        WHERE user_id = ? AND is_repeat = 0 AND climb_id IN (${placeholders(climbIds.length)})
        GROUP BY climb_id`,
     )
@@ -386,7 +386,8 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
     );
     if (!isRepeat) sentBefore.add(climb.id);
     let xp = 0;
-    if (!isRepeat && !xpGiven.has(climb.id)) {
+    // A back-dated send pays no XP and leaves the climb's one XP for a later send of it.
+    if (!isRepeat && !backDated && !xpGiven.has(climb.id)) {
       if (game) {
         xp = cfg.xpPerSend;
         statements.push(insertXp.bind(crypto.randomUUID(), userId, gym.id, cfg.xpPerSend, id, now, climb.id));

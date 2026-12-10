@@ -153,7 +153,7 @@ test.describe('at the gym, location allowed', () => {
     const day = gymDay(5);
     const input = sheet.locator('input[data-log-when="pick"]');
     await expect(input).toHaveAttribute('max', gymDay(0));
-    await expect(input).toHaveAttribute('min', gymDay(84));
+    await expect(input).toHaveAttribute('min', gymDay(83));
     expect((await input.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await input.fill(day);
     await expect(sheet.locator('[data-log-when-confirm]')).toContainText('Logging for');

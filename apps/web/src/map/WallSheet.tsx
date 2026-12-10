@@ -19,7 +19,7 @@ import { clearPendingMarks, pendingMarksFor, savePendingMarks } from './pendingM
 import { predictLog, type Prediction } from './logReaction';
 import { cachedFix, getFix, useLogQueue, type LogOutcome } from '../log/useLogQueue';
 import { CheckInStatus, useCheckIn } from '../log/CheckInStatus';
-import { canTake, dayFor, earliestDay, fixAtGym, gymToday, type LogWhen } from '../log/checkIn';
+import { canTake, clampWhen, dayFor, earliestDay, fixAtGym, gymToday, type LogWhen } from '../log/checkIn';
 import { LogWhenPicker } from '../log/LogWhenPicker';
 import { GYM_TZ } from '../feed/cards/parts';
 import { useGym } from '../gym/GymContext';
@@ -557,6 +557,9 @@ function SheetContent({
   const climbBounty = (id: string) => (gameOn ? bounties.find((b) => b.kind === 'climb' && b.climbId === id) : undefined);
 
   /** `answered`: the climber already answered the wrong-gym prompt for this LOG. */
+  /** A climb marked after the day was picked can make that day too early for it: the pick then falls back to today. */
+  const minDay = earliestDay(latestSetAt(climbs, marks), zone);
+  const whenDay = clampWhen(when, minDay);
   async function onLog(answered = false) {
     const picks = climbs
       .filter((c) => (marks[c.id] ?? 'idle') !== 'idle')
@@ -574,7 +577,7 @@ function SheetContent({
     const fix = cachedFix();
     const tappedAt = Date.now();
     // Without a check-in or a position at the gym, or for an earlier day, the server will not give the wall: the map must not promise it.
-    const day = dayFor(when, zone);
+    const day = dayFor(whenDay, zone);
     const takes = canTake(checkIn, day ?? 'today', fixAtGym(fix, gymInfo(slug)), closed);
     // Payoff first, from the local engine pass: nothing waits on GPS or the network.
     const points = predictPoints(picks, me.data.tier.tier, bands, wallGrades);
@@ -1010,9 +1013,9 @@ function SheetContent({
         // wrap-reverse: when the check-in line doesn't fit beside the chips, it takes its own row above them.
         <div data-log-when-row className="flex shrink-0 flex-wrap-reverse items-center gap-x-3 gap-y-1 border-t border-hair px-4 py-1 lg:px-6">
           <LogWhenPicker
-            value={when}
+            value={whenDay}
             onChange={setWhen}
-            min={earliestDay(latestSetAt(climbs, marks), zone)}
+            min={minDay}
             max={gymToday(zone)}
           />
           {gameOn && <CheckInStatus />}

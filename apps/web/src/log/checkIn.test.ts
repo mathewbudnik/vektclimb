@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerFor, canTake, checkInLabel, fixAtGym, nextAttemptDue, reduceCheckIn, shouldApply, shownAfterFailure, stateFrom, dayFor, earliestDay, gymToday, gymYesterday } from "./checkIn";
+import { answerFor, canTake, checkInLabel, fixAtGym, nextAttemptDue, reduceCheckIn, shouldApply, shownAfterFailure, stateFrom, dayFor, earliestDay, gymToday, clampWhen } from "./checkIn";
 
 const res = (state: "checked_in" | "not_at_gym" | "closed") => ({
   state,
@@ -145,9 +145,11 @@ describe("the gym's day", () => {
     expect(gymToday("America/Chicago", now)).toBe("2026-12-03");
     expect(gymToday("Asia/Tokyo", now)).toBe("2026-12-04");
   });
-  it("yesterday is the day before the gym's today, across a month start", () => {
-    expect(gymYesterday("America/Chicago", now)).toBe("2026-12-02");
-    expect(gymYesterday("UTC", Date.UTC(2026, 11, 1, 12))).toBe("2026-11-30");
+  it("clampWhen resets a picked day earlier than the allowed minimum to today, and keeps the rest", () => {
+    expect(clampWhen("2026-11-01", "2026-11-20")).toBe("today");
+    expect(clampWhen("2026-11-20", "2026-11-20")).toBe("2026-11-20");
+    expect(clampWhen("2026-12-01", "2026-11-20")).toBe("2026-12-01");
+    expect(clampWhen("today", "2026-11-20")).toBe("today");
   });
   it("dayFor is undefined for today, and for a picked day that is the gym's today", () => {
     expect(dayFor("today", "America/Chicago", now)).toBeUndefined();
@@ -157,11 +159,11 @@ describe("the gym's day", () => {
     expect(dayFor("2026-12-02", "America/Chicago", now)).toBe("2026-12-02");
     expect(dayFor("2026-12-03", "Asia/Tokyo", now)).toBe("2026-12-03");
   });
-  it("earliestDay is the later of the set's start day and 84 days back", () => {
+  it("earliestDay is the later of the set's start day and 83 days back", () => {
     const tz = "America/Chicago";
-    expect(earliestDay(null, tz, now)).toBe("2026-09-10");
+    expect(earliestDay(null, tz, now)).toBe("2026-09-11");
     expect(earliestDay(Date.UTC(2026, 10, 20, 18), tz, now)).toBe("2026-11-20");
-    expect(earliestDay(Date.UTC(2025, 0, 1), tz, now)).toBe("2026-09-10");
+    expect(earliestDay(Date.UTC(2025, 0, 1), tz, now)).toBe("2026-09-11");
   });
 });
 

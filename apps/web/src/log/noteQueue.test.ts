@@ -88,4 +88,37 @@ describe('note queue', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(JSON.parse(fetch.mock.calls[0]![1].body as string)).toEqual({ note: 'two' });
   });
+
+  it('drops a note older than 14 days without sending it', async () => {
+    let t = 1_000_000;
+    const q = createNoteQueue(`vekt-notes-test-${++n}`, { now: () => t });
+    const fetch = stub(async () => answer(200));
+    await q.put(A, 'c1', 'old');
+    t += 14 * 86_400_000 + 1;
+    await q.flush(A);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(await q.pending(A)).toEqual({});
+  });
+
+  it('keeps a note just under 14 days old', async () => {
+    let t = 1_000_000;
+    const q = createNoteQueue(`vekt-notes-test-${++n}`, { now: () => t });
+    stub(async () => answer(404, { error: 'no_send' }));
+    await q.put(A, 'c1', 'fresh');
+    t += 14 * 86_400_000;
+    await q.flush(A);
+    expect(await q.pending(A)).toEqual({ c1: 'fresh' });
+  });
+
+  it('on 404 no_send, drops the note when its send is no longer queued here, keeps it while it is', async () => {
+    let queued = true;
+    const q = createNoteQueue(`vekt-notes-test-${++n}`, { isQueued: async () => queued });
+    stub(async () => answer(404, { error: 'no_send' }));
+    await q.put(A, 'c1', 'x');
+    await q.flush(A);
+    expect(await q.pending(A)).toEqual({ c1: 'x' });
+    queued = false;
+    await q.flush(A);
+    expect(await q.pending(A)).toEqual({});
+  });
 });

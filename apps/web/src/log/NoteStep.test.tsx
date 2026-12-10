@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
-import { NoteForm, NoteStep, noteTarget } from './NoteStep';
+import { describe, expect, it, vi } from 'vitest';
+import { NoteForm, NoteStep, canSave, noteTarget, saveNote } from './NoteStep';
 import type { TickRun } from './TickMoment';
 
 const scoutable = (clientId: string) => ({ clientId, climbId: `climb-${clientId}`, grade: 'V3', holdName: 'Blue', canScout: false });
@@ -40,5 +40,31 @@ describe('the note after logging', () => {
     expect(html).toContain('Save note');
     expect(html).toContain('min-h-11');
     expect(html).not.toMatch(/\b(XP|territory|tier|holder)\b/i);
+  });
+
+  it('editing opens the saved text, and a saved note may be saved empty to clear it', () => {
+    const html = renderToStaticMarkup(<NoteForm initial="old note" onSave={() => {}} onCancel={() => {}} />);
+    expect(html).toContain('old note');
+    expect(html).toContain('8/500');
+    expect(canSave('', 'old note')).toBe(true);
+    expect(canSave('   ', '')).toBe(false);
+    expect(canSave('hi', '')).toBe(true);
+  });
+
+  it('shows a plain error line, keeping the text, when the save failed', () => {
+    const html = renderToStaticMarkup(<NoteForm initial="keep me" failed onSave={() => {}} onCancel={() => {}} />);
+    expect(html).toContain("Couldn&#x27;t save the note");
+    expect(html).toContain('keep me');
+    expect(renderToStaticMarkup(<NoteForm onSave={() => {}} onCancel={() => {}} />)).not.toContain('save the note');
+  });
+
+  it('saveNote is true once the queue holds the note (and asks it to flush), false when the write fails', async () => {
+    const ok = { put: vi.fn(async () => {}), flush: vi.fn(async () => {}) };
+    expect(await saveNote('u1', 's1', 'hi', ok)).toBe(true);
+    expect(ok.put).toHaveBeenCalledWith('u1', 's1', 'hi');
+    expect(ok.flush).toHaveBeenCalledWith('u1');
+    const bad = { put: vi.fn(async () => { throw new Error('no idb'); }), flush: vi.fn(async () => {}) };
+    expect(await saveNote('u1', 's1', 'hi', bad)).toBe(false);
+    expect(bad.flush).not.toHaveBeenCalled();
   });
 });

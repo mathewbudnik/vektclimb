@@ -99,6 +99,14 @@ type Ctx = {
 
 const LogQueueContext = createContext<Ctx | null>(null);
 
+/** Deletes what other players left on this device: their sends, tags, notes and tries. */
+export async function discardHeldFor(userId: string, queue: LogQueue) {
+  await queue.discardOthers(userId);
+  await tagQueue.discardOthers(userId).catch(() => undefined); // no IndexedDB: nothing is held
+  await noteQueue.discardOthers(userId).catch(() => undefined);
+  await tryQueue.discardOthers(userId).catch(() => undefined);
+}
+
 export function LogQueueProvider({ children, queue = logQueue }: { children: ReactNode; queue?: LogQueue }) {
   const qc = useQueryClient();
   const me = useMe();
@@ -280,9 +288,7 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
   );
   const discardOthers = useCallback(async () => {
     if (!me.data) return;
-    await queue.discardOthers(me.data.id);
-    await tagQueue.discardOthers(me.data.id).catch(() => undefined); // no IndexedDB: nothing is held
-    await tryQueue.discardOthers(me.data.id).catch(() => undefined);
+    await discardHeldFor(me.data.id, queue);
     await refresh();
   }, [queue, refresh, me.data]);
 

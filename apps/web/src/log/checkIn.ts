@@ -84,8 +84,8 @@ export function reduceCheckIn(
 export type LogWhen = 'today' | string;
 
 const DAY_MS = 86_400_000;
-/** How far back a send may be dated (the You window; the server refuses older with bad_day). */
-export const LOG_BACK_DAYS = 84;
+/** How far back a send may be dated: one inside the You window of 84 days, so it always shows there (the server refuses older with bad_day). */
+export const LOG_BACK_DAYS = 83;
 
 /** The calendar day (YYYY-MM-DD) `ms` falls on in `tz`. */
 const dayIn = (ms: number, tz: string): string => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(ms);
@@ -96,14 +96,14 @@ export const addDays = (day: string, n: number): string => new Date(Date.parse(`
 /** The gym's local today, whatever zone the phone is in. */
 export const gymToday = (tz: string, now: number = Date.now()): string => dayIn(now, tz);
 
-/** The gym's local day before today. */
-export const gymYesterday = (tz: string, now: number = Date.now()): string => addDays(gymToday(tz, now), -1);
+/** The picked day, or today when it falls before the earliest day now allowed (a newer climb marked after the pick). */
+export const clampWhen = (when: LogWhen, min: string): LogWhen => (when !== 'today' && when < min ? 'today' : when);
 
 /** The `day` sent with a log: undefined for today (the send then behaves as before), else the picked day. */
 export const dayFor = (when: LogWhen, tz: string, now: number = Date.now()): string | undefined =>
   when === 'today' || when === gymToday(tz, now) ? undefined : when;
 
-/** The earliest day the picker offers: the later of the climb's set start day and 84 days back. */
+/** The earliest day the picker offers: the later of the climb's set start day and 83 days back. */
 export const earliestDay = (setAt: number | null, tz: string, now: number = Date.now()): string => {
   const back = addDays(gymToday(tz, now), -LOG_BACK_DAYS);
   const set = setAt === null ? back : dayIn(setAt, tz);

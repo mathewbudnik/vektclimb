@@ -200,10 +200,12 @@ describe('POST /api/log: day', () => {
     expect(body.rejected).toEqual([{ clientId: s.clientId, reason: 'bad_day' }]);
   });
 
-  it('accepts exactly 84 days back when the set reaches it', async () => {
+  it('accepts exactly 83 days back when the set reaches it, and refuses 84', async () => {
     db.exec(`update sets set started_at = ${NOW - 100 * DAY_MS} where id = 's1'`);
     const { cookie } = await player();
-    expect((await log(cookie, [send('v1', { day: daysAgo(84) })])).rejected).toEqual([]);
+    expect((await log(cookie, [send('v1', { day: daysAgo(83) })])).rejected).toEqual([]);
+    const tooOld = send('v1', { day: daysAgo(84) });
+    expect((await log(cookie, [tooOld])).rejected).toEqual([{ clientId: tooOld.clientId, reason: 'bad_day' }]);
   });
 
   it('clamps up to the set start when the set started after noon of the named day', async () => {
@@ -269,12 +271,12 @@ describe('POST /api/log: day', () => {
     expect(xpCount()).toBe(1);
   });
 
-  it('a back-dated first send is unique and a later send of it today is a repeat; XP once', async () => {
+  it('a back-dated first send is unique and earns no XP; a later send of it today is still its first counting send and pays XP once', async () => {
     const { cookie } = await player();
     const back = send('v1', { day: daysAgo(3) });
     await log(cookie, [back]);
     expect(ascent(back.clientId)).toMatchObject({ is_repeat: 0 });
-    expect(xpCount()).toBe(1);
+    expect(xpCount()).toBe(0);
     // The back-dated send did not count, so today's send of the climb is still its first counting send.
     const later = send('v1');
     await log(cookie, [later]);
