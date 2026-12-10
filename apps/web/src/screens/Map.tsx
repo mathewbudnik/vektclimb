@@ -1,4 +1,4 @@
-import type { GymPayload, GymSlug, InkId, LayerStateDTO } from '@vekt/shared';
+import type { GymSlug, InkId, LayerStateDTO } from '@vekt/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { AnimatePresence, useReducedMotion } from 'motion/react';
@@ -33,7 +33,7 @@ import { loadInPlayed, playLoadIn, wallsDrawn } from '../map/loadIn';
 import { openingAngle } from '../map/camera';
 import { FloorOnly, StatePanel, StillLoading, bundledFloorFor, floorFromLines } from '../map/MapStates';
 import { OfflineNotice, OfflineSlot } from '../map/OfflineNotice';
-import { climbsByWall, shownGym } from '../map/model';
+import { climbsByWall } from '../map/model';
 import { CrewLegend, MapHeader } from '../map/CrewMapKey';
 import { CrownLine } from '../map/CrownLine';
 import { crownLine } from '../map/crown';
