@@ -9,7 +9,7 @@ import { Frame } from '../design/Frame';
 import { RemixIcon } from '../design/remixIcons';
 import { GymPicker } from '../gym/GymPicker';
 import { useGym } from '../gym/GymContext';
-import { GymNotFoundError, fetchGym } from '../gym/fetchGym';
+import { GymNotFoundError, fetchGym, noRetryIfMissing } from '../gym/fetchGym';
 import { InboxBell } from '../inbox/InboxBell';
 import { readAsk, recordDone, recordNotNow, shouldAsk } from '../push/askPolicy';
 import { PushAskSheet } from '../push/PushAskSheet';
@@ -49,8 +49,6 @@ import { useMe } from '../session';
 import { useSent } from '../sent/useSent';
 
 export { GymNotFoundError, fetchGym };
-
-export const noRetryIfMissing = (failures: number, error: Error) => !(error instanceof GymNotFoundError) && failures < 1;
 
 export function MapScreen() {
   const { slug, info } = useGym();
