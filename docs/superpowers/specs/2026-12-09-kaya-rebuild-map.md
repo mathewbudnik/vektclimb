@@ -515,6 +515,26 @@ Ondra [5] confirms the core gestures: tap to select, double-tap for feet only, a
   - If the owner turns on R2 later, the photos move there.
 - **Ascents**: spray sends count in the logbook, sessions, the pyramid and the feed like any other climb. Whether they count in the territory game is the owner's call; by default they don't.
 
+### 6.9 Stōkt parity checklist
+
+Every Stōkt feature in §6.1–6.4, and the item that covers it:
+
+| Stōkt feature | VEKT item |
+|---|---|
+| Wall photo, polygon holds, editor (fix, split, add, delete) | S1, S2 |
+| Set a problem: tap holds, feet-only, start tails and matched starts, finish holds, foot rule, name with random button, description, angle, grade, style tags, public or draft, "I sent it" | S3 |
+| Circuits | S7 |
+| List cards, filters (grade range with count, sort, tags, setter, hold, liked, saved, sent, mine), problem view with role marks, fullscreen, next and previous | S4 (filters remembered, sort by publish date, foot-rule filter: fixing Stōkt's complaints) |
+| Log send, flash, attempt; activity rows; crowd grade vote; likes, saves, comments | S5 (with edit and delete of your own comments) |
+| Personal lists, official lists, benchmarks | S7 |
+| Comps | S9 |
+| Stats, insights, hold heatmap, setting accuracy | S10 |
+| Partial and full resets | S6 (old problems kept on their photo version, not deleted) |
+| Symmetric mirror, adjustable angle | S8 |
+| Offline | S4 (cached after one load; Stōkt has none) |
+| Beta video | K20, when R2 is on (Stōkt has none) |
+| Automatic hold detection, LEDs | Later |
+
 ## 7. The map and You with the territory game switched off
 
 There is **no switch today**. The game runs through the core flows (audit of `0863f502`):
@@ -592,12 +612,15 @@ There is **no switch today**. The game runs through the core flows (audit of `08
 - Whether climbers can export their Kaya logbook. This decides whether a Kaya import is possible without touching Kaya.
 - Stōkt: how start holds are assigned, LED colours per role, the free plan's setter limit, what happens to logbooks when a reset deletes a problem.
 
-**For the owner, about how Momentum works** (only these need asking):
-1. **Spray wall**: which gyms have one; one fixed angle or adjustable; LEDs or not.
-2. **Who sets spray problems**: any climber, or the crew only? Are there official crew problems or benchmarks?
-3. **Spray resets**: how often holds change, and do climbers expect old problems to survive a change?
-4. **What Momentum used in Stōkt**: lists, circuits, comps? Which plan and how many resets made it too expensive?
-5. **Kaya today**: does Momentum run challenges or leagues in Kaya, post gym news, or fill in the front desk menus? Do climbers use Kaya's beta videos much?
+**Owner answers (2026-12-09):**
+1. **Spray wall use**: Momentum's climbers used Stōkt to create boulders, grade them, climb them and log sends. **The rebuild has everything Stōkt does** (full parity, §6.9), so the gym can run its spray wall without Stōkt.
+2. **Who sets**: follows Stōkt: any climber can set, staff can curate (official lists, benchmarks).
+3. **Resets**: follows Stōkt's model, minus its worst part: old problems survive a reset on their photo version (S6) instead of being deleted.
+4. **Game on the climber side**: for now the climber app is the Kaya/Strava side only. The game is **off by default** and You shows no XP or level, whichever gym is picked (K1b). XP and the game come back later.
+5. **Gym news**: the owner and team post it for now. K14 stays small: automatic news from our own data (new sets, recent events) plus a simple staff post. Manager-coordinated events and front-desk menus come later, once the app has traction.
+6. **Android**: installing Android Studio on this Mac is approved (K2a). Stop any emulator after each check.
+
+**Still open for the owner:** one fixed angle or adjustable, and LEDs or not, on Momentum's spray wall. Until answered, S1–S7 build one fixed angle and no LEDs; adjustable angles and mirror are S8.
 
 ## 11. Build order (small PRs, one session each)
 
@@ -613,7 +636,8 @@ From K3 on, each is also checked in the Android emulator.
 |---|---|---|---|---|
 | K1 | **Game switch, data and server.** A per-gym switch: the `GAME_OFF_GYMS` worker var, a comma list of gym slugs (`""` = the game is on everywhere). No migration. `POST /api/log` skips territory, XP and bounties when it's off. Tab bar hides Divisions. You hides the game rows (§7). | `A/game.ts`, `A/routes/log.ts`, `A/routes/gym.ts`, `S/gyms.ts`, `W/design/TabBar.tsx`, `W/screens/Profile.tsx` | With the game off at a local gym, a send logs, shows in sessions and the pyramid, and earns no territory or XP. With it on, nothing changes. | — |
 | K2 | **Map and wall sheet with the game off.** Plain walls with done/total, grade chips as the overlay, a plain left-to-right wall list with sent ticks, the plain after-logging line. | `W/map/*`, `W/screens/Map.tsx`, `W/log/*` | §7's Map, Wall sheet and After-logging rows, checked at 390 px | K1 |
-| K2a | **Android app.** `@capacitor/android`, the `android/` project, a build that runs in the emulator, Google sign-in on Android. Every PR after it is checked on Android too. | `apps/web/capacitor.config.ts`, `apps/web/package.json`, new `apps/web/android/` | VEKT opens and logs offline in the Android emulator | This Mac has no Android SDK or emulator: installing Android Studio (free) needs the owner's okay. A Play listing later needs the owner's Play account ($25 one-time). |
+| K1b | **Game off by default.** `GAME_OFF_GYMS` accepts `*` (every gym), and the live value becomes `*`. You shows no XP, level, division or trophies at any gym. | `A/game.ts`, `apps/worker/wrangler.jsonc`, `W/screens/Profile.tsx` | Every gym behaves as game-off; listing no gym (`""`) brings the game back | K1, K2 |
+| K2a | **Android app.** `@capacitor/android`, the `android/` project, a build that runs in the emulator, Google sign-in on Android. Every PR after it is checked on Android too. | `apps/web/capacitor.config.ts`, `apps/web/package.json`, new `apps/web/android/` | VEKT opens and logs offline in the Android emulator | Android Studio install approved (owner, 2026-12-09). A Play listing later needs the owner's Play account ($25 one-time). |
 | K3 | **Climb page** `/climb/$id`. Grade, colour, wall, per-climb set date, tags, crowd grade, sends count and recent public senders, Log Send / + Try / Project, Report this climb. Rows on the wall sheet open it. The setter's name shows unless the gym hides setters. | `W/router.tsx`, new `W/climb/*`, a climb read route, `S/api.ts` | A row on Silver Street opens its page; logging from it works offline | — |
 | K4 | **Filters and sort.** Grade range, colour, unsent, new (last 7 days), tags. Remembered per gym. Done/total per wall, and "X of Y topped" in the gym sheet. Works with the game on or off. | `W/map/*`, a new `W/filters/*` | A filter narrows the map chips and the wall list; it survives a reload | — |
 | K5 | **Log any date, and a note.** A date picker on the log (any past date in the gym's time zone) and an optional note after logging. | `S/api.ts` (`LogSendSchema`), `A/routes/log.ts`, `W/log/*` | A send logged for last Tuesday lands in last Tuesday's session | — |
@@ -630,7 +654,7 @@ From K3 on, each is also checked in the Android emulator.
 
 | # | PR | Done when | Waits on |
 |---|---|---|---|
-| K14 | **Gym page**: hours and front-desk menus, News (edit allowed, one push per post), New this week, Classics. Climber side reads; staff write. | A news post shows on the gym page and pushes once | Who builds the staff screens: the setter session (Plastic's `/news` and `/settings/kaya` sit on that side) or a small `/admin/gym` here. Owner decides. |
+| K14 | **Gym page, small**: automatic news from our own data (new sets, recent events), a simple staff post (owner and team), New this week, Classics. No front-desk role or menus yet. | A new set and a staff post both show on the gym page | — (owner, 2026-12-09: the team posts for now) |
 | K15 | **New-set push on Kaya's rule**: once every climb on a wall dated today is published, at the next hour, with an evening fallback. | Publishing a whole wall in the setter tool sends one push | Setter session confirming the publish signal |
 | K16 | **Android push (FCM)** and **App Links / iOS associated domains** | A push opens the right wall on both phones | The owner's Firebase project and Apple account |
 | K17 | **Climb QR on tags** opens the climb page | Scanning a printed card opens the climb | K3, and the setter session changing `setter/data/CardsScreen.tsx` |
@@ -642,20 +666,23 @@ From K3 on, each is also checked in the Android emulator.
 
 | # | PR | Done when | Waits on |
 |---|---|---|---|
-| S1 | **Spray wall data and photo.** The tables in §6.8, a photo upload stored in the existing `BLOBS` KV namespace, and the spray wall as a place on the gym map. | A spray wall with its photo opens from the map, locally | The owner's answers to §10 Q1–3 |
+| S1 | **Spray wall data and photo.** The tables in §6.8, a photo upload stored in the existing `BLOBS` KV namespace, and the spray wall as a place on the gym map. | A spray wall with its photo opens from the map, locally | — |
 | S2 | **Hold editor** for staff: draw, move, reshape and delete hold outlines on the photo, with pinch zoom on a phone | 50 holds marked on a phone without a desktop | S1 |
 | S3 | **Set a problem**: tap holds, double-tap for feet, start (with matched starts), finish, foot rule, name, grade, angle, tags, draft or public, "I sent it" | A problem saved on a phone shows its roles drawn correctly | S2 |
 | S4 | **Browse and view**: list and filters (grade, foot rule, setter, unsent, liked, newest), the problem view with role marks, next and previous, cached for offline | Problems browse in airplane mode after one load | S3 |
 | S5 | **Log, vote, like, comment** on spray problems, counting in sessions, the pyramid and the feed | A spray send shows in that day's session | S4, K7, K8 |
 | S6 | **Reset that keeps old problems** on their photo version, with a warning listing what a removed hold breaks, and a hold-use heatmap for staff | After a new photo, old problems still open on the old one | S5 |
-| S7 | **Official lists, benchmarks and circuits** | A crew benchmark list shows first on the wall | S5 |
-| Later | Automatic hold detection; adjustable angles and mirror; spray comps; LEDs | — | Owner |
+| S7 | **Official lists, benchmarks, circuits, saves and personal lists** | A crew benchmark list shows first on the wall | S5 |
+| S8 | **Adjustable angles and mirror** (per-angle grades and sends; mirrored problems on symmetric walls) | A problem logged at 40° shows apart from 30° | S5; owner says whether the wall adjusts |
+| S9 | **Spray comps**: categories, rules, a live board, private problems going public at the start | A test comp scores a logged send | S5 |
+| S10 | **Stats and insights**: hardest send and flash, charts, setting accuracy (setter grade against the crowd), hold heatmap for staff | The heatmap shows the most-used holds | S5 |
+| Later | Automatic hold detection; LEDs | — | Owner |
 
 **Order notes:**
 - K1 and K2 come first: everything after them has to look right with the game off.
 - K3 unlocks most of the rest (stars, comments, lists, QR).
 - K2a (Android) comes right after the game switch, so every later PR is checked on both phones. It touches only the native shell.
-- The spray wall can start once the owner answers §10 Q1–3. S1 touches only new files plus one map entry point.
+- The spray wall is full Stōkt parity (owner, 2026-12-09): S1–S10 together cover every row of §6.9. S1 touches only new files plus one map entry point.
 
 **Not rebuilding, and why:**
 - Outdoor guidebooks, GPS maps, PRO Outdoor: not gym work.
