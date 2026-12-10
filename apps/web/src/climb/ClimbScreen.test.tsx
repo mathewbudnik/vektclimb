@@ -186,6 +186,26 @@ describe('ClimbView', () => {
   });
 });
 
+describe('rating panel on the page', () => {
+  const rated = { canRate: true, canVoteGrade: true, mine: null, stars: null, grade: null };
+  it('shows between the actions and the details when the viewer can rate', () => {
+    mockState = { kind: 'page', page: page({ rating: rated }) };
+    const html = render();
+    expect(html).toContain('data-climb-rating');
+    expect(html.indexOf('data-climb-rating')).toBeLessThan(html.indexOf('data-climb-facts'));
+  });
+  it('is absent for a signed-out viewer, without a send and offline', () => {
+    mockState = { kind: 'page', page: page({ rating: null }) };
+    expect(render()).not.toContain('data-climb-rating');
+    mockState = { kind: 'page', page: page({ rating: { ...rated, canRate: false } }) };
+    expect(render()).not.toContain('data-climb-rating');
+  });
+  it('keeps the page game-free', () => {
+    mockState = { kind: 'page', page: page({ rating: { ...rated, mine: { stars: 4, gradeVote: 1 }, stars: { votes: 5, average: 4 }, grade: { votes: 5, softer: 1, asSet: 1, harder: 3 } } }) };
+    expect(render()).not.toMatch(/\bXP\b|territory|scout|holder|\btier\b/i);
+  });
+});
+
 describe('names and grades on the page', () => {
   it('shows a climber you reported as A climber, as everywhere else', () => {
     mockHidden = new Set(['u1']);

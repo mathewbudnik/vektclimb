@@ -26,6 +26,7 @@ import { Sheet } from '../safety/PersonMenu';
 import { ReportSheet } from '../safety/ReportSheet';
 import { useNameFor } from '../safety/useNameFor';
 import { useSent } from '../sent/useSent';
+import { RatingPanel } from './RatingPanel';
 import { climbPageKey, useClimbPage, type ClimbOffline } from './useClimbPage';
 
 const link = 'vekt-press inline-flex min-h-11 items-center text-[15px] font-semibold underline underline-offset-4';
@@ -278,6 +279,7 @@ function Body({ id }: { id: string }) {
         <p data-climb-retired className="px-4 pt-4 text-[17px] leading-[1.4]">This climb is no longer on the wall</p>
       ) : null}
       {!p || p.live ? <Actions c={c} gym={asGym(c.gymSlug, slug)} youSent={p?.youSent ?? false} setDate={p?.setDate ?? null} /> : null}
+      {p && <RatingPanel p={p} />}
       {p && <Details p={p} />}
       {p?.live ? <ReportGate id={p.id} /> : null}
     </article>
