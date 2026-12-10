@@ -29,7 +29,7 @@ type Event = {
 /** One card per climber per gym-local day: the last (highest) event of the day replaces the earlier ones. */
 const perDay = (events: Map<string, Event>, e: Event, day: string) => events.set(`${e.userId}|${day}`, e);
 
-const scored = (counts: number, holdUntil: number | null, now: number) => counts === 1 && (holdUntil === null || holdUntil <= now);
+const scored = (counts: number, reason: string | null, holdUntil: number | null, now: number) => (counts === 1 || reason === 'game_off') && (holdUntil === null || holdUntil <= now);
 
 /**
  * A scored send in the window harder than every earlier scored send of that climber (all time, all gyms, the window's
@@ -42,7 +42,7 @@ async function gradeEvents(db: D1Database, ids: string[], w: FeedWindow): Promis
       const { results } = await db
         .prepare(
           `SELECT a.user_id, MAX(c.grade_numeric) AS best FROM ascents a JOIN climbs c ON c.id = a.climb_id
-           WHERE a.user_id IN (${marks(chunk.length)}) AND a.counts_for_territory = 1 AND (a.hold_until IS NULL OR a.hold_until <= ?)
+           WHERE a.user_id IN (${marks(chunk.length)}) AND (a.counts_for_territory = 1 OR a.reason = 'game_off') AND (a.hold_until IS NULL OR a.hold_until <= ?)
              AND a.logged_at <= ? AND c.grade_numeric IS NOT NULL GROUP BY a.user_id`,
         )
         .bind(...chunk, w.now, w.since)
@@ -54,7 +54,7 @@ async function gradeEvents(db: D1Database, ids: string[], w: FeedWindow): Promis
   const best = new Map(before.map((r) => [r.user_id, r.best]));
   const out = new Map<string, Event>();
   const inOrder = rows
-    .filter((r) => r.grade !== null && r.label && scored(r.counts, r.holdUntil, w.now))
+    .filter((r) => r.grade !== null && r.label && scored(r.counts, r.reason, r.holdUntil, w.now))
     .sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
   for (const r of inOrder) {
     if (!isGymSlug(r.slug)) continue;

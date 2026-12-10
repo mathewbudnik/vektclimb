@@ -18,7 +18,7 @@ export const SEND_COLUMNS = `a.id, a.user_id AS userId, a.wall_id AS wallId, a.l
 export const SEND_FROM = `FROM ascents a JOIN climbs c ON c.id = a.climb_id JOIN walls w ON w.id = a.wall_id JOIN gyms g ON g.id = a.gym_id
   JOIN players p ON p.id = a.user_id`;
 // Characters and deleted accounts never post; unscored sends never show. Held sends are dropped by groupSessions until the hold ends.
-const SEND_WHERE = 'a.counts_for_territory = 1 AND p.is_character = 0 AND p.deleted_at IS NULL AND a.logged_at > ? AND a.logged_at <= ?';
+const SEND_WHERE = "(a.counts_for_territory = 1 OR a.reason = 'game_off') AND p.is_character = 0 AND p.deleted_at IS NULL AND a.logged_at > ? AND a.logged_at <= ?";
 
 export async function sendRows(db: D1Database, authors: string[] | { gymId: string }, w: FeedWindow): Promise<SendRow[]> {
   if (!Array.isArray(authors)) {

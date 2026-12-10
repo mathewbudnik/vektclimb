@@ -51,12 +51,12 @@ const ofType = async <T extends FeedCard['type']>(p: P, type: T, query = '') => 
 const follow = async (by: P, who: string) => expect((await call('POST', `/api/follows/${who}`, undefined, by.cookie)).status).toBe(200);
 const block = async (by: P, who: string) => expect((await call('POST', '/api/blocks', { userId: who }, by.cookie)).status).toBe(200);
 
-const send = (user: string, at: number, label = 'V4', grade = 4, o: { counts?: boolean; holdUntil?: number; gym?: string } = {}) => {
+const send = (user: string, at: number, label = 'V4', grade = 4, o: { counts?: boolean; holdUntil?: number; gym?: string; reason?: string } = {}) => {
   const climbId = `c${++seq}`;
   f.db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, style_tags_json, is_feature)
     values ('${climbId}', 's1', ${seq}, 0, 0, '${label}', ${grade}, '#7f0f7e', '[]', 0)`);
-  f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, is_flash, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory, hold_until)
-    values ('a${seq}', 'ca${seq}', '${user}', '${climbId}', 's1', '${o.gym === 'memorial' ? 'memorial-w1' : 'w1'}', '${o.gym ?? 'sst'}', 'vekt', 0, 'CORE', ${at}, ${at}, 'verified', ${o.counts === false ? 0 : 1}, ${o.holdUntil ?? 'null'})`);
+  f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, is_flash, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory, hold_until, reason)
+    values ('a${seq}', 'ca${seq}', '${user}', '${climbId}', 's1', '${o.gym === 'memorial' ? 'memorial-w1' : 'w1'}', '${o.gym ?? 'sst'}', 'vekt', 0, 'CORE', ${at}, ${at}, 'verified', ${o.counts === false ? 0 : 1}, ${o.holdUntil ?? 'null'}, ${o.reason ? `'${o.reason}'` : 'null'})`);
   return `a${seq}`;
 };
 const xp = (user: string, amount: number, at: number, kind = 'send', ref?: string) =>
@@ -84,6 +84,16 @@ describe('grade milestones', () => {
     expect(grades).toHaveLength(1);
     expect(grades[0]).toMatchObject({ id: `${b.id}:grade:5`, type: 'milestone', kind: 'grade', value: 'V5', at: NOW - 3 * DAY, congrats: 0, mine: false });
     expect(grades[0]!.person).toMatchObject({ userId: b.id, name: 'Bo' });
+  });
+
+  it('game-off sends count as sends: a new hardest grade from them still gives a card', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    await follow(a, b.id);
+    send(b.id, NOW - 40 * DAY, 'V3', 3, { counts: false, reason: 'game_off' });
+    send(b.id, NOW - 3 * DAY, 'V5', 5, { counts: false, reason: 'game_off' });
+    const grades = (await ofType(a, 'milestone')).filter((m) => m.kind === 'grade');
+    expect(grades.map((m) => m.id)).toEqual([`${b.id}:grade:5`]);
   });
 
   it("a climber's first scored send ever is no milestone: it beats nothing", async () => {

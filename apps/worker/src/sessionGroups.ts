@@ -32,7 +32,7 @@ export function groupSessions(rows: SendRow[], opts: { now: number; scoredOnly: 
   const byKey = new Map<string, GroupedSession>();
   for (const r of rows) {
     if (!isGymSlug(r.slug)) continue;
-    const scored = r.counts === 1 && (r.holdUntil === null || r.holdUntil <= opts.now);
+    const scored = (r.counts === 1 || r.reason === 'game_off') && (r.holdUntil === null || r.holdUntil <= opts.now);
     if (opts.scoredOnly && !scored) continue;
     const day = localDay(r.tz)(r.at);
     const wall = pieceName(r.slug, r.wall);
