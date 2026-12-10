@@ -96,5 +96,6 @@ describe('the input focus ring', () => {
     expect(input).toContain('outline-hidden');
     expect(input).not.toContain('outline-none');
     expect(input).toContain('focus-visible:outline-2');
+    expect(input).toContain('focus-visible:outline-solid');
   });
 });
