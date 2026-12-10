@@ -77,7 +77,7 @@ export function saveError(e: unknown): string {
     case 'suspended':
       return "Your account can't set problems right now.";
     case 'id_taken':
-      return 'This problem was already saved from another place. Open it from Your problems.';
+      return 'This problem was already saved from another place. Find it under Problems, in Yours, below the wall photo.';
     case 'too_large':
       return 'This problem is too big to save. Remove some holds or text.';
     case 'hidden':

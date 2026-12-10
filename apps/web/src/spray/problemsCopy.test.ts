@@ -55,7 +55,7 @@ describe('problemsCopy', () => {
     expect(saveError(err('rate_limited', { limit: 'photo' }))).toBe('This wall has 2,000 problems, the most it can hold.');
     expect(saveError(err('hidden', { status: 403 }))).toBe('Staff hid this problem. You can delete it but not change it.');
     expect(saveError(err('suspended'))).toBe("Your account can't set problems right now.");
-    expect(saveError(err('id_taken'))).toBe('This problem was already saved from another place. Open it from Your problems.');
+    expect(saveError(err('id_taken'))).toBe('This problem was already saved from another place. Find it under Problems, in Yours, below the wall photo.');
     expect(saveError(new TypeError('x'))).toBe("Couldn't save. Check your connection and try again.");
     expect(saveError(err('invalid', { reason: 'shape' }))).toBe("That text can't be saved. Remove symbols or hidden characters.");
     expect(saveError(err('invalid', { reason: 'shape', field: 'name' }))).toBe("The name can't be saved. Remove symbols or hidden characters.");

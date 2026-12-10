@@ -43,6 +43,11 @@ export function dropPhotoUrl(photoId: string): void {
   if (entry.url) URL.revokeObjectURL(entry.url);
 }
 
+/** Sign-out: no photo URL outlives the player who fetched it. */
+export function dropAllPhotoUrls(): void {
+  for (const id of [...cache.keys()]) dropPhotoUrl(id);
+}
+
 /** A spray photo as an object URL from the session cache. */
 export function usePhotoUrl(photoId: string | null): { url: string | null; failed: boolean; retry: () => void } {
   const [state, setState] = useState<{ id: string; url: string } | { id: string; failed: true } | null>(null);

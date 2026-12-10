@@ -1,7 +1,7 @@
 import { browseKey } from '@vekt/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_BROWSE } from './browseFilter';
-import { SPRAY_GC_MS, addFootRule, fetchBrowsePage, fetchFootRules, removeFootRule, sprayBrowseKey, sprayFootRulesKey } from './browseApi';
+import { SPRAY_BROWSE_GC_MS, SPRAY_GC_MS, addFootRule, fetchBrowsePage, fetchFootRules, removeFootRule, sprayBrowseCountKey, sprayBrowseKey, sprayFootRulesKey } from './browseApi';
 
 const reply = (status: number, body: unknown = {}) => vi.fn(async () => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }));
 afterEach(() => vi.unstubAllGlobals());
@@ -12,6 +12,15 @@ describe('keys', () => {
     const k = browseKey('p1', DEFAULT_BROWSE);
     expect(sprayBrowseKey('p1', k)).toEqual(['spray', 'browse', 'p1', k]);
     expect(sprayFootRulesKey('w1')).toEqual(['spray', 'footRules', 'w1']);
+  });
+  it('the count has a key of its own, so counting never refetches (and so cuts down) a loaded list', () => {
+    const k = browseKey('p1', DEFAULT_BROWSE);
+    expect(sprayBrowseCountKey('p1', k)).toEqual(['spray', 'browseCount', 'p1', k]);
+    expect(sprayBrowseCountKey('p1', k)).not.toEqual(sprayBrowseKey('p1', k));
+    expect(sprayBrowseCountKey('p1', k).slice(0, 2)).not.toEqual(sprayBrowseKey('p1', k).slice(0, 2));
+  });
+  it('browse pages are kept 30 minutes, the rest of the spray data a day', () => {
+    expect(SPRAY_BROWSE_GC_MS).toBe(1_800_000);
   });
 });
 

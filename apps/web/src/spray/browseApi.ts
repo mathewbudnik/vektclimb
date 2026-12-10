@@ -9,7 +9,12 @@ export { signedOut } from '../climber/api';
 /** Spray queries keep what they loaded for a day, so a list opened once reads again with no connection while the app stays open. */
 export const SPRAY_GC_MS = 86_400_000;
 
+/** Problem lists are the biggest thing kept, so 30 minutes; the wall, holds and problems keep a day. */
+export const SPRAY_BROWSE_GC_MS = 1_800_000;
+
 export const sprayBrowseKey = (photoId: string, key: string) => ['spray', 'browse', photoId, key] as const;
+/** The sheet's count asks under its own key: counting must never refetch a list that is already loaded (a refetch keeps only its first pages). */
+export const sprayBrowseCountKey = (photoId: string, key: string) => ['spray', 'browseCount', photoId, key] as const;
 export const sprayFootRulesKey = (wallId: string) => ['spray', 'footRules', wallId] as const;
 
 export type BrowseError = ApiError & { reason?: string };

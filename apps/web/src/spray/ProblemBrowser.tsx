@@ -127,7 +127,7 @@ export function ProblemBrowser({
           )}
         </div>
       ) : (
-        <ul ref={list} data-problem-list aria-labelledby="problems-h" className="flex flex-col">
+        <ul ref={list} data-problem-list aria-labelledby="problems-h" aria-busy={browse.isPlaceholderData} className={`flex flex-col ${browse.isPlaceholderData ? 'opacity-50' : ''}`}>
           {items.map((c) => (
             <ProblemCard key={c.id} card={c} href={problemHref(c.id, key)} holds={holdMap} photo={photo} url={url} go={go} view={state.view} />
           ))}

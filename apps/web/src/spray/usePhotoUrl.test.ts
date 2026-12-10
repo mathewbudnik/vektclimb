@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const fetchBlob = vi.fn();
 vi.mock('./api', () => ({ fetchSprayPhotoBlob: (id: string) => fetchBlob(id) }));
-const { PHOTO_CACHE_MAX, dropPhotoUrl, photoUrlFor } = await import('./usePhotoUrl');
+const { PHOTO_CACHE_MAX, dropAllPhotoUrls, dropPhotoUrl, photoUrlFor } = await import('./usePhotoUrl');
 
 let n = 0;
 const revoked: string[] = [];
@@ -59,5 +59,11 @@ describe('photo URL cache', () => {
     await photoUrlFor('a');
     expect(fetchBlob).toHaveBeenCalledTimes(2);
     dropPhotoUrl('zzz');
+  });
+  it('dropAllPhotoUrls revokes every kept photo', async () => {
+    const a = await photoUrlFor('a');
+    const b = await photoUrlFor('b');
+    dropAllPhotoUrls();
+    expect(revoked.sort()).toEqual([a, b].sort());
   });
 });

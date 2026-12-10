@@ -1,12 +1,13 @@
 // The problem list for one photo and filter, the live count in the filter sheet, and the gym's foot-rule presets.
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { browseKey } from '@vekt/shared';
 import { useEffect, useState } from 'react';
-import { SPRAY_GC_MS, addFootRule, fetchBrowsePage, fetchFootRules, removeFootRule, sprayBrowseKey, sprayFootRulesKey } from './browseApi';
+import { SPRAY_BROWSE_GC_MS, SPRAY_GC_MS, addFootRule, fetchBrowsePage, fetchFootRules, removeFootRule, sprayBrowseCountKey, sprayBrowseKey, sprayFootRulesKey } from './browseApi';
 import type { BrowseState } from './browseFilter';
 
 export const COUNT_DEBOUNCE_MS = 300;
 const FRESH_MS = 30_000;
+const COUNT_GC_MS = 60_000;
 
 /** The pages of one filter on one photo. The same key is read by the problem page for Previous and Next. */
 export function useBrowse(photoId: string | null, query: BrowseState, enabled = true) {
@@ -18,14 +19,16 @@ export function useBrowse(photoId: string | null, query: BrowseState, enabled = 
     enabled: enabled && photoId !== null,
     retry: false,
     staleTime: FRESH_MS,
-    gcTime: SPRAY_GC_MS,
+    gcTime: SPRAY_BROWSE_GC_MS,
+    // A new search or filter keeps the old list on screen until the new one arrives.
+    placeholderData: keepPreviousData,
     refetchOnWindowFocus: false,
   });
 }
 
 /**
  * How many problems a filter in the sheet would show: the first page of that filter, fetched 300 ms after the last change.
- * It lands in the list's cache, so applying the filter shows it at once. Null while counting, with no connection, or when `pending` is null.
+ * Under its own cache key, so it never touches a list that is loaded. Null while counting, with no connection, or when `pending` is null.
  */
 export function useBrowseCount(photoId: string, pending: BrowseState | null): number | null {
   const qc = useQueryClient();
@@ -35,16 +38,13 @@ export function useBrowseCount(photoId: string, pending: BrowseState | null): nu
     if (!pending || !key) return;
     let live = true;
     const timer = setTimeout(() => {
-      qc.fetchInfiniteQuery({
-        queryKey: sprayBrowseKey(photoId, key),
-        queryFn: ({ pageParam }) => fetchBrowsePage(photoId, pending, pageParam),
-        initialPageParam: null as string | null,
-        getNextPageParam: (last) => last.nextCursor,
-        pages: 1,
+      qc.fetchQuery({
+        queryKey: sprayBrowseCountKey(photoId, key),
+        queryFn: () => fetchBrowsePage(photoId, pending, null).then((page) => page.total ?? 0),
         staleTime: FRESH_MS,
-        gcTime: SPRAY_GC_MS,
+        gcTime: COUNT_GC_MS,
       }).then(
-        (data) => live && setGot({ key, total: data.pages[0]?.total ?? 0 }),
+        (total) => live && setGot({ key, total }),
         () => {},
       );
     }, COUNT_DEBOUNCE_MS);
