@@ -62,9 +62,10 @@ export const enabled = (env: Env) => ({
   magicLink: Boolean(env.EMAIL_FROM && env.EMAIL),
   preview: Boolean(env.PREVIEW_LOGIN_KEY) && env.ENVIRONMENT !== 'production',
   apple: Boolean(env.APPLE_CLIENT_ID && env.APPLE_TEAM_ID && env.APPLE_KEY_ID && env.APPLE_PRIVATE_KEY && env.APPLE_APP_BUNDLE_ID),
-  emailOtp: Boolean(env.EMAIL && env.EMAIL_FROM) || env.ENVIRONMENT !== 'production',
-  // Local test servers only (ENVIRONMENT "development"): sign in by email with no code.
-  devSignIn: env.ENVIRONMENT === 'development',
+  emailOtp: Boolean(env.EMAIL && env.EMAIL_FROM) || (env.ENVIRONMENT !== 'production' && env.ENVIRONMENT !== 'staging'),
+  // Local test servers (ENVIRONMENT "development"): sign in by email with no code. The staging test site
+  // ("staging") also needs its STAGING_PASSCODE secret, and there only @vekt.test accounts get in.
+  devSignIn: env.ENVIRONMENT === 'development' || (env.ENVIRONMENT === 'staging' && Boolean(env.STAGING_PASSCODE)),
 });
 
 /** AUTH_URL when set (wrangler.jsonc: the public URL; .dev.vars: the dev server); else the request's origin (tests). */
@@ -501,13 +502,20 @@ export async function previewLogin(c: C) {
   return c.json({ ok: true });
 }
 
-const DevBody = z.object({ email: z.string().trim().toLowerCase().email().max(254) });
+const DevBody = z.object({ email: z.string().trim().toLowerCase().email().max(254), passcode: z.string().max(200).optional() });
 
-/** POST /api/auth/dev {email}: sign in with no code. 404 unless ENVIRONMENT is "development" (local test servers). */
+/**
+ * POST /api/auth/dev {email, passcode?}: sign in with no code. 404 unless ENVIRONMENT is "development" (local
+ * test servers) or "staging" with STAGING_PASSCODE set. On staging only @vekt.test emails with the passcode.
+ */
 export async function devSignIn(c: C) {
   if (!enabled(c.env).devSignIn) return c.json({ error: 'not_found' }, 404);
   const body = DevBody.safeParse(await c.req.json().catch(() => null));
   if (!body.success) return c.json({ error: 'invalid', field: 'email' }, 400);
+  if (c.env.ENVIRONMENT === 'staging') {
+    if (!body.data.email.endsWith('@vekt.test')) return c.json({ error: 'test_accounts_only', field: 'email' }, 403);
+    if (!(await safeEqual(body.data.passcode ?? '', c.env.STAGING_PASSCODE!))) return c.json({ error: 'wrong_passcode', field: 'passcode' }, 403);
+  }
   const { headers } = await getAuth(c).api.devSession({ body: { email: body.data.email }, headers: c.req.raw.headers, returnHeaders: true });
   for (const cookie of headers.getSetCookie()) c.header('Set-Cookie', cookie, { append: true });
   const token = headers.get('set-auth-token');

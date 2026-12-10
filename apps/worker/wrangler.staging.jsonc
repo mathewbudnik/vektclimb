@@ -1,0 +1,38 @@
+// The staging test site: its own Worker, D1 and KV, nothing shared with live. Deploy only with
+// `tools/staging/deploy.sh` (it passes `--config wrangler.staging.jsonc`); never `npm run deploy`,
+// which ships live. Free tier only: no R2, no custom domain, no cron (no Plastic sync, no token).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "vektclimb-staging",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "../web/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "vektclimb-staging-db",
+      "database_id": "56987ee1-d2a3-4e1a-905a-401045c08da7"
+    }
+  ],
+  "kv_namespaces": [{ "binding": "BLOBS", "id": "52d034c10f834aec8c8a405be812cf12" }],
+  "durable_objects": { "bindings": [{ "name": "GYM_ROOM", "class_name": "GymRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GymRoom"] }],
+  "routes": [],
+  "workers_dev": true,
+  "preview_urls": false,
+  "triggers": { "crons": [] },
+  // ENVIRONMENT "staging" turns on the test sign-in, and only with the STAGING_PASSCODE secret set
+  // (plus BETTER_AUTH_SECRET); both are Worker secrets on vektclimb-staging, never in the repo.
+  "vars": {
+    "ENVIRONMENT": "staging",
+    "KAYA_IMPORT_ENABLED": "false",
+    // The climber branch's game switch: off at every gym, as that branch ships it.
+    "GAME_OFF_GYMS": "*",
+    "AUTH_URL": "https://vektclimb-staging.dailylab.workers.dev"
+  }
+}

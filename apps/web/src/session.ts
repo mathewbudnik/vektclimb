@@ -67,8 +67,8 @@ export async function post(url: string, body: unknown): Promise<unknown> {
   return json;
 }
 
-/** Local test servers only: sign in by email with no code. */
-export const devSignIn = (email: string) => post('/api/auth/dev', { email });
+/** Test servers only: sign in by email with no code (the staging test site also wants its passcode). */
+export const devSignIn = (email: string, passcode?: string) => post('/api/auth/dev', passcode ? { email, passcode } : { email });
 
 export const previewSignIn = (key: string, name: string) => post('/api/auth/preview', { key, name });
 

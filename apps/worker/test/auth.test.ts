@@ -73,6 +73,45 @@ describe('POST /api/auth/dev', () => {
     expect(res.status).toBe(200);
     expect(res.headers.getSetCookie().join(';')).toContain('session_token');
   });
+
+  describe('on staging', () => {
+    const PASS = 'p'.repeat(24);
+    const staging = () => ({ ...env, ENVIRONMENT: 'staging', STAGING_PASSCODE: PASS });
+
+    it('is 404 without the STAGING_PASSCODE secret', async () => {
+      const res = await post('/api/auth/dev', { email: 'sam.setter@vekt.test', passcode: PASS }, {}, { ...env, ENVIRONMENT: 'staging' });
+      expect(res.status).toBe(404);
+      expect(res.headers.getSetCookie()).toEqual([]);
+    });
+
+    it('rejects a missing or wrong passcode', async () => {
+      for (const passcode of [undefined, '', 'q'.repeat(24)]) {
+        const res = await post('/api/auth/dev', { email: 'sam.setter@vekt.test', passcode }, {}, staging());
+        expect(res.status).toBe(403);
+        expect(await res.json()).toEqual({ error: 'wrong_passcode', field: 'passcode' });
+        expect(res.headers.getSetCookie()).toEqual([]);
+      }
+    });
+
+    it('rejects any email outside @vekt.test, even with the passcode', async () => {
+      for (const email of ['owner@example.com', 'sam@vekt.test.example.com']) {
+        const res = await post('/api/auth/dev', { email, passcode: PASS }, {}, staging());
+        expect(res.status).toBe(403);
+        expect(res.headers.getSetCookie()).toEqual([]);
+      }
+    });
+
+    it('signs a @vekt.test account in with the passcode', async () => {
+      const res = await post('/api/auth/dev', { email: 'Casey.Climber@vekt.test', passcode: PASS }, {}, staging());
+      expect(res.status).toBe(200);
+      expect(res.headers.getSetCookie().join(';')).toContain('session_token');
+    });
+
+    it('reports dev sign-in on and the emailed code off', async () => {
+      const res = await app.request(`${ORIGIN}/api/auth/providers`, {}, { ...staging(), EMAIL: undefined, PREVIEW_LOGIN_KEY: undefined });
+      expect(ProvidersSchema.parse(await res.json())).toMatchObject({ devSignIn: true, emailOtp: false, preview: false });
+    });
+  });
 });
 
 describe('POST /api/auth/preview', () => {
