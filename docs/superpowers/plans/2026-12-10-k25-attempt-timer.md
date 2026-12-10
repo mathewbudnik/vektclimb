@@ -70,7 +70,7 @@ The time shown is always worked out from a stored start time. It stays correct a
 | Clock moved backwards | Any running stretch with `now < startedAt` counts as **0**. `carriedMs` is never reduced. Pausing at such a moment adds 0. | The display must not go negative or show `-0:05`. | Time already run before the change is kept. The stretch since the change starts from 0. |
 | `@capacitor/app` resume events | **Not used.** The `visibilitychange` listener plus the 500 ms interval are enough. | The time is worked out from the clock, so a resume event has nothing to fix. The WebView fires `visibilitychange` on resume on both platforms, and the interval catches the case where it doesn't. Plugin listeners would mean native wiring for no gain. | At worst, the first frame after unlock shows the old time for up to 500 ms. |
 | Storage key and format | `vekt.timer.<climbId>` (spec'd), holding `JSON.stringify({ v: 1, startedAt, carriedMs, restMs })`. **Reset and idle remove the key**: nothing is stored for a climb with no timer. | One key per climb gives two climbs two timers with no shared state. Removing the key on reset stops keys piling up. | Keys stay behind for climbs whose timer was never reset. They are bounded by the stale rule below. |
-| Stale and hostile values | `parseTimer(raw, now)` returns `IDLE` for anything that is not exactly valid: non-JSON, not a plain object, `v !== 1`, `startedAt` not `null` and not a finite number > 0, `carriedMs` not a finite number in `[0, MAX_MS]`, or `restMs` not `null` or in `REST_PRESETS_MS`. A running timer whose `startedAt` is more than `MAX_MS` before `now` also reads as `IDLE`. `readTimer` then removes the bad key (best-effort). `MAX_MS = 6 h`. Extra keys are ignored. | Storage can hold anything: a bad build, another tab, a hand edit or a browser extension. Six hours is longer than any session in the gym, so an old timer from a past visit reads as cleared. | A climber who leaves a timer running for more than 6 h sees it cleared. While the page stays open past 6 h, the display stops at `6:00:00`. |
+| Stale and hostile values | `parseTimer(raw, now)` returns `IDLE` for anything that is not exactly valid: non-JSON, not a plain object, `v !== 1`, `startedAt` not `null` and not a finite number > 0, `carriedMs` not a finite number in `[0, MAX_MS]`, or `restMs` not `null` or in `REST_PRESETS_MS`. A running timer whose `startedAt` is more than `MAX_MS` before `now`, **or more than `MAX_MS` after `now`**, also reads as `IDLE`. The second case catches a far-future value that would otherwise sit at `0:00` for good. A small step back of the clock is still handled by the clamp. `readTimer` then removes the bad key (best-effort). `MAX_MS = 6 h`. Extra keys are ignored. | Storage can hold anything: a bad build, another tab, a hand edit or a browser extension. Six hours is longer than any session in the gym, so an old timer from a past visit reads as cleared. | A climber who leaves a timer running for more than 6 h sees it cleared. While the page stays open past 6 h, the display stops at `6:00:00`. |
 | Storage unavailable or full | `timerStore(storage)` keeps a `Map` in memory for the page session. **Write:** set the memory value (or delete it on idle), then try `localStorage` and ignore any throw. **Read:** the memory entry if there is one, else `localStorage` (a throw counts as `null`). `browserStorage()` returns `null` if reading `globalThis.localStorage` throws (older Safari private mode). | In private mode or when storage is full, the timer still works while the climber moves between climbs. Only a reload loses it. | After a reload in private mode, the timer is gone. That is acceptable. |
 | Rest preset | **One preset: `Rest 3:00`** (`REST_PRESETS_MS = [180_000]`). There is no picker and no custom time. | The spec asks for "a rest timer". Three minutes is a common rest between hard boulder tries, and one button keeps the item small. | A climber who wants 2 or 5 minutes uses the stopwatch. A picker later means adding values to the allow-list and buttons. |
 | Alert at zero | When the time left goes from above zero to `0` **while the page is on screen and the timer is mounted**, call `haptic('commit')` once for that `startedAt`, with a ref as the guard. There is no sound, no Notification permission, no local notification and no Wake Lock. The display reads `0:00` and `Rest over`, and the state stays (Reset or Start clears it). | Locked phones don't run page JavaScript, so a buzz at zero from the background would need local notifications (a permission and a plugin). The spec's bar is that the timer survives a lock, and it does: on return it reads the right time or `Rest over`. `haptic()` is already guarded and permission-free. | No buzz on iOS, and no buzz on a locked phone. The climber looks at the screen. A local-notification alert is a later item. |
@@ -78,7 +78,7 @@ The time shown is always worked out from a stored start time. It stays correct a
 | The timer and logging | The timer never calls `log`, `useTry` or any fetch, and it doesn't read or change the try count or the sent state. Logging a send doesn't stop or reset the timer. | It is a stopwatch, not a logger. Keeping it separate means it can't send anything by mistake. | A climber who wants a fresh timer after a send taps Reset. |
 | Display format | `m:ss` under an hour, `h:mm:ss` from an hour up (for example `0:00`, `2:59`, `59:59` and `1:00:00`). The stopwatch rounds down to whole seconds. The countdown rounds **up**, so it shows `3:00` at start and `0:00` only at zero. Digits use `tabular-nums`. | The brief said mm:ss, but a timer left running through a lock can pass an hour, and `60:00` reads worse than `1:00:00`. | None. |
 | Where on the page | In `Body`, directly after `Actions`, with the same condition: `{!p \|\| p.live ? <ClimbTimer key={c.id} climbId={c.id} /> : null}`. That puts it under **+ Try** and Project, works offline (`p === null`), and hides it on a retired climb. | It sits next to the try count it goes with. The `key` resets component state when the page moves to another climb. | A signed-out visitor also sees it. That is harmless (it is device-only), and it is how Kaya's timer reads in the gap check. |
-| Copy (exact) | Section `aria-label="Rest timer"`. Heading `Timer` (15 px semibold, like the `Sends` heading). Buttons: `Start`, `Pause`, `Resume`, `Reset`, `Rest 3:00`. Status line under the time: nothing when idle or running the stopwatch, `Paused` when paused, `Resting` during a countdown, `Rest over` at zero. Accessible names: Start `Start the timer`, Rest `Start a 3 minute rest`, Reset `Reset the timer`. | Plain, game-free and specific. No XP, streak, "due", "session score" or "attempt timer" jargon. | None. |
+| Copy (exact) | Section `aria-label="Rest timer"`. Heading `Timer` (15 px semibold, like the `Sends` heading). Buttons: `Start`, `Pause`, `Resume`, `Reset`, `Rest 3:00`. Status line under the time: nothing when idle or running the stopwatch, `Paused` when paused (a stopwatch or a rest), `Resting` during a running countdown, `Rest over` at zero. Accessible names: Start `Start the timer`, Rest `Start a 3 minute rest`, Reset `Reset the timer`. | Plain, game-free and specific. No XP, streak, "due", "session score" or "attempt timer" jargon. | None. |
 | Screen readers | The time sits in `role="timer"` (implicitly `aria-live="off"`), so it is not read out every second. The status line is `role="status"`, so `Rest over` is announced once. | A changing number must not flood a screen reader. | None. |
 | Look | A plain block inside the page's `px-4` column: the heading, the time at 28 px semibold `tabular-nums`, the status line (13 px `text-fg-muted`), and then one row of buttons. Every button is `vekt-chip px-3 text-[14px]` plus `FOCUS` from `lists/styles`, so it is at least 44 px tall and its focus ring sits inside the box. No icons, no new tokens and no ring or progress art. | The page's existing parts (Flash chip, Sends heading). The inset ring is needed because the page scrolls in an overflow container. | None. |
 | Reduced motion | There is no animation. The digits change in place with no transition, so reduced motion needs nothing extra. | Nothing moves that could need slowing down. | None. |
@@ -107,7 +107,7 @@ Each has a pure test in `apps/web/src/climb/timer.test.ts` (Task 1). A reviewer 
    - A Rest started at `t0` and read at `t0 + 10 min` has `remainingMs === 0`, and the text is `0:00`, not negative.
    - Pause at `t0 + 90 s`, then read at `t0 + 1 h`: the time is still `1:30`.
 2. **Device clock moved backwards.**
-   - Started at `t0`, read at `t0 − 60_000`: elapsed is `0`.
+   - Started at `t0`, read at `t0 − 60_000`: elapsed is `0`. `parseTimer` keeps that state, because one minute ahead is within `MAX_MS`.
    - With `carriedMs = 30_000`, running from `t0`, read at `t0 − 5_000`: elapsed is `30_000`, never less.
    - `pause(s, t0 − 5_000)` keeps `carriedMs` at `30_000`.
    - A Rest read before its start: the time left is `180_000`, not more.
@@ -115,6 +115,7 @@ Each has a pure test in `apps/web/src/climb/timer.test.ts` (Task 1). A reviewer 
    - `null`, `''`, `'NaN'`, `'"text"'`, `'[]'`, `'null'`, `'{'`, `'42'`;
    - `{"v":2,…}`, `{"startedAt":"123",…}`, `{"startedAt":-5,…}`, `{"startedAt":1e400,…}` (parses to `Infinity`), `{"carriedMs":-1,…}`, `{"carriedMs":1e308,…}`, `{"restMs":999,…}`;
    - a running timer started 7 h before `now`;
+   - a running timer whose `startedAt` is 7 h after `now`, or `9e15`;
    - `{"__proto__":{"startedAt":1}}`.
 
    A valid value with an extra key parses. `readTimer` removes the key for each bad value. `clockText` never returns `NaN`, `Infinity` or `-`, including for a huge input, which is capped at `MAX_MS`.
@@ -206,13 +207,14 @@ export function timerStore(storage: StorageLike | null): {
 - `ClimbTimer.tsx`:
   ```tsx
   // K25: the rest timer on the climb page. Device-only: it never logs, never counts a try, never calls the server.
-  export function ClimbTimer({ climbId, store = defaultStore }: { climbId: string; store?: ReturnType<typeof timerStore> }): JSX.Element;
+  export function ClimbTimer({ climbId }: { climbId: string }) // no return annotation (React 19 has no global JSX namespace), like the file's other components
   ```
-  - `const defaultStore = timerStore(browserStorage())` is created **lazily on first use** inside an effect, not at module load, so importing it under `renderToStaticMarkup` is safe.
+  - There is one store for the whole page session, a module-level singleton: `let store: ReturnType<typeof timerStore> | null = null; const getStore = () => (store ??= timerStore(browserStorage()));`. It is called **only** inside effects and click handlers, never during render or at module load, so `renderToStaticMarkup` never touches `localStorage`.
+  - It must be one singleton. `key={c.id}` remounts the component on every climb, so a store made per instance would lose its memory, and with it the private-mode ruling.
   - State: `const [s, setS] = useState<TimerState>(IDLE)` and `const [now, setNow] = useState(0)`.
-  - Effect on `[climbId]`: `setS(store.read(climbId, Date.now()))` and `setNow(Date.now())`.
+  - Effect on `[climbId]`: `setS(getStore().read(climbId, Date.now()))` and `setNow(Date.now())`.
   - Effect on `[s.startedAt]`: while running, `setInterval(() => setNow(Date.now()), 500)`. Always add a `visibilitychange` listener that does `setNow(Date.now())` when `document.visibilityState === 'visible'`. Clean both up.
-  - `act(next)`: `store.write(climbId, next)`, then `setS(next)`, then `setNow(Date.now())`. The buttons call `act(start(s, Date.now()))`, `act(pause(s, Date.now()))`, `act(IDLE)` and `act(startRest(Date.now(), REST_PRESETS_MS[0]))`.
+  - `act(next)`: `getStore().write(climbId, next)`, then `setS(next)`, then `setNow(Date.now())`. The buttons call `act(start(s, Date.now()))`, `act(pause(s, Date.now()))`, `act(IDLE)` and `act(startRest(Date.now(), REST_PRESETS_MS[0]))`.
   - Buzz: a `useRef<number | null>` holds the `startedAt` already buzzed for. An effect on `[now]`: if `s.restMs !== null`, `isRunning(s)`, `remainingMs(s, now) === 0`, `document.visibilityState === 'visible'`, the ref differs from `s.startedAt`, and the previous render's time left was above 0, then `haptic('commit')` and set the ref.
     - "The previous render was above 0" is another ref. On the first read after a return from lock it starts as `null`, so returning to a rest that ended while locked does **not** buzz.
   - Render, as Rulings → Look and Copy:
@@ -226,7 +228,8 @@ export function timerStore(storage: StorageLike | null): {
     - idle: `Start` and `Rest 3:00`;
     - running: `Pause` and `Reset`;
     - paused: `Resume` and `Reset`;
-    - rest at 0: `Reset` and `Rest 3:00`.
+    - rest at 0: `Reset` and `Rest 3:00`;
+    - a paused rest: `Resume` and `Reset`, with the status `Paused` and the time left frozen.
 
     Every button is `type="button"`, has `className={\`vekt-chip px-3 text-[14px] ${FOCUS}\`}` and calls `onPointerDown={() => pressFeedback('tick')}`. On the server render (`now === 0`, `IDLE`), the markup reads `0:00` with `Start` and `Rest 3:00`.
 - `ClimbScreen.tsx`, the only edits:
@@ -244,7 +247,7 @@ export function timerStore(storage: StorageLike | null): {
   Run `npx vitest run --root apps/web src/climb/ClimbScreen.test.tsx` and confirm cases 1 and 3 fail.
 - [ ] **Step 2: Implement** `ClimbTimer.tsx` and the two lines. `git diff apps/web/src/climb/ClimbScreen.tsx` shows exactly two added lines.
 - [ ] **Step 3: Web suite and `npm run typecheck`: green.** `git diff --stat` shows nothing under `apps/web/src/design/`, `apps/web/src/styles/`, `apps/web/src/setter/`, `apps/worker/` or `packages/shared/`. Also `grep -n "fetch\|useQuery\|useMutation\|useTry\|log(" apps/web/src/climb/ClimbTimer.tsx` finds nothing.
-- [ ] **Step 4: e2e** `climb-timer.spec.ts`: mock the climb page as `missing-climb.spec.ts` does (`mockFeed`, `mockProfile`, `**/api/gyms/sst`, `**/api/climbs/c1` and a second `**/api/climbs/c2`). Call `await page.clock.install({ time: T0 })` before `goto`. Collect console errors as that spec does.
+- [ ] **Step 4: e2e** `climb-timer.spec.ts`: mock the climb page as `missing-climb.spec.ts` does (`mockFeed`, `mockProfile`, `**/api/gyms/sst`, `**/api/climbs/c1` and a second `**/api/climbs/c2`). Call `await page.clock.install({ time: T0 })` before `goto`, then `await page.clock.pauseAt(T0 + 1_000)` once the page is drawn. A paused clock keeps real time from leaking into the assertions, and `runFor` and `setSystemTime` still work on it. (`e2e/shell.spec.ts` :142 and `e2e/tv-shots.spec.ts` :31 use `install` and `runFor`. Neither reloads, so reloading with a fake clock is new here.) Collect console errors as that spec does.
   - **Stopwatch.** Open `/climb/c1` and tap `Start`. Run `page.clock.runFor(5_000)`: the time reads `0:05`. Tap `Pause`, then `runFor(60_000)`: it still reads `0:05`, and the status reads `Paused`. Tap `Resume`.
   - **A screen lock, simulated.** Run `page.clock.setSystemTime(T0 + 3_600_000)` (this fires no timers, like a frozen WebView). Then dispatch the resume:
 
@@ -256,7 +259,7 @@ export function timerStore(storage: StorageLike | null): {
     ```
 
     The time reads `1:00:0x` (match `/^1:00:0\d$/`).
-  - **Reload stands in for the app being killed.** `page.reload()`: the time still reads `1:00:..` and is running. The `localStorage` key `vekt.timer.c1` holds `"v":1`.
+  - **Reload stands in for the app being killed.** `page.reload()`. If the fake clock did not survive the reload (check: `await page.evaluate(() => Date.now())` is far from `T0 + 3_600_000`), call `page.clock.setSystemTime(T0 + 3_600_000)` again before asserting. The time still reads `1:00:..` and is running. The `localStorage` key `vekt.timer.c1` holds `"v":1`.
   - **Rest.** Tap `Reset`: the key is gone. Tap `Rest 3:00`: the time reads `3:00` and the status reads `Resting`. `runFor(180_000)`: the time reads `0:00` and the status reads `Rest over`.
   - **Two climbs.** Start `c1`, go to `/climb/c2`: it reads `0:00` and is idle. Start it, go back to `/climb/c1`: `c1` is still running with its own time.
   - **No server traffic from the timer.** Record every request to `**/api/**` after the page has loaded, then tap through all of the above. No new `POST`, `PUT` or `DELETE` appears, and no request to `/api/climbs/c1/tries` or `/api/log`.
@@ -272,7 +275,7 @@ export function timerStore(storage: StorageLike | null): {
   6. Turn on reduced motion in DevTools (emulated): nothing changes, because nothing animates.
   7. Check desktop width too. The console must be clean. Screenshot at 390 px the timer running, and the `Rest over` state.
 - [ ] **Step 6: Android emulator (spec :639).**
-  1. Build and run in the emulator as K3 did (`docs/superpowers/plans/2026-12-09-k3-climb-page.md`).
+  1. Run the local worker (`npm run dev` in `apps/worker`, port 8787). Then, in `apps/web`, run `npm run android:local && npx cap run android` (or open `apps/web/android` in Android Studio and run it on the emulator). Sign in with the preview sign-in and seed test values, never real credentials.
   2. Start Rest 3:00, lock the emulator (power button), wait at least 60 s, then unlock. The time left is lower by the time spent locked, not frozen.
   3. Start the stopwatch, send the app to the background with Home for 60 s, then reopen it: the time includes the 60 s.
   4. Kill the app from Recents, reopen it, and go back to the climb: the timer is still running.
