@@ -158,6 +158,14 @@ describe('SessionView', () => {
     expect(html).not.toContain('text-fg-muted">V3');
   });
 
+  it('shows your private note under the send, to its owner', () => {
+    const climbs = detail().climbs.map((c, i) => ({ ...c, note: i === 0 ? 'Left heel, then dyno.' : null }));
+    const html = render(detail({ own: true, climbs }));
+    expect(html).toContain('data-session-note');
+    expect(text(html)).toContain('Left heel, then dyno.');
+    expect(html.match(/data-session-note/g)).toHaveLength(1);
+  });
+
   it('shows your tries and which try each send was', () => {
     const climbs = detail().climbs.map((c, i) => ({ ...c, flash: false, sentOnTry: i === 0 ? 4 : null }));
     const t = text(render(detail({ own: true, tries: 9, climbs })));

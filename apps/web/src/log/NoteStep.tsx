@@ -1,0 +1,79 @@
+// The note step: after a log, one optional private note for the run, kept on the first send that was saved. Collapsed
+// by default ("Add a note"); saved through the offline note queue, which waits for the send to be on the server.
+import { useState } from 'react';
+import { NOTE_MAX } from '@vekt/shared';
+import { noteQueue } from './noteQueue';
+import type { TickRun } from './TickMoment';
+
+/** The send the run's note belongs to: the first logged climb the server kept, or the first one while the log is queued offline. Null when none was saved. */
+export function noteTarget(run: TickRun): string | null {
+  const outcome = run.outcome;
+  const sends = run.scoutables ?? [];
+  if (outcome?.status === 'queued') return sends[0]?.clientId ?? null;
+  if (outcome?.status !== 'synced') return null;
+  const kept = new Set(outcome.accepted.map((a) => a.clientId));
+  return sends.find((s) => kept.has(s.clientId))?.clientId ?? null;
+}
+
+const BUTTON = 'vekt-press inline-flex min-h-11 items-center px-2 text-[15px] font-medium underline underline-offset-4';
+
+/** The open note: a text area with a counter. */
+export function NoteForm({ initial = '', onSave, onCancel }: { initial?: string; onSave: (note: string) => void; onCancel: () => void }) {
+  const [text, setText] = useState(initial);
+  return (
+    <form
+      data-note-form
+      className="flex flex-col gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave(text.trim());
+      }}
+    >
+      <label className="flex flex-col gap-1">
+        <span className="sr-only">Note</span>
+        <textarea
+          value={text}
+          maxLength={NOTE_MAX}
+          rows={3}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Beta, how it felt, what to try next"
+          className="min-h-[88px] w-full resize-none rounded-lg border border-hair bg-bg p-3 text-[16px] text-fg placeholder:text-fg-muted"
+        />
+      </label>
+      <div className="flex items-center gap-2">
+        <span data-note-count className="text-[13px] text-fg-muted tabular-nums">
+          {text.length}/{NOTE_MAX}
+        </span>
+        <button type="button" onClick={onCancel} className={`${BUTTON} ml-auto`}>
+          Cancel
+        </button>
+        <button type="submit" disabled={text.trim() === ''} className="vekt-cta min-h-11 px-4 text-[15px] disabled:opacity-40">
+          Save note
+        </button>
+      </div>
+    </form>
+  );
+}
+
+export function NoteStep({ run, userId }: { run: TickRun; userId: string }) {
+  const target = noteTarget(run);
+  const [open, setOpen] = useState(false);
+  const [saved, setSaved] = useState(false);
+  if (!target) return null;
+  const save = (note: string) => {
+    setOpen(false);
+    setSaved(true);
+    void noteQueue
+      .put(userId, target, note)
+      .then(() => noteQueue.flush(userId))
+      .catch(() => undefined); // no IndexedDB: the note is not kept
+  };
+  if (open) return <NoteForm onSave={save} onCancel={() => setOpen(false)} />;
+  return (
+    <div data-note-step className="flex items-center">
+      <button type="button" onClick={() => setOpen(true)} className={BUTTON}>
+        {saved ? 'Note saved. Edit' : 'Add a note'}
+      </button>
+    </div>
+  );
+}

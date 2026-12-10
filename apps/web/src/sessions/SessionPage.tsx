@@ -70,16 +70,23 @@ function ClimbRow({ c }: { c: SessionDetail['climbs'][number] }) {
   const missed = !c.scored && c.reason !== 'game_off';
   const right = missed && c.reason ? `Not scored: ${NOT_SCORED[c.reason]}` : missed ? 'Not scored' : climbTryNote(c);
   return (
-    <li data-session-climb={c.ascentId} data-scored={!missed} className="flex min-h-[52px] items-center gap-2.5 border-t border-hair px-4">
-      <span className="size-2 shrink-0 rounded-full ring-1 ring-fg/35" style={{ background: hex }} aria-hidden="true" />
-      <span className={`min-w-[34px] text-[15px] font-semibold tabular-nums ${missed ? 'text-fg-muted' : ''}`}>{c.grade}</span>
-      <span className={`min-w-0 shrink truncate text-[15px] ${missed ? 'text-fg-muted' : ''}`}>
-        {c.wall}
-        <span className="sr-only">, {c.hold.toLowerCase()}</span>
-      </span>
-      {/* The note takes what's left and shrinks twice as fast as the wall name, so a short name stays whole beside the play button. */}
-      <span className={`${quiet} min-w-0 flex-1 shrink-[2] truncate text-right`}>{right}</span>
-      {c.clipId && <WatchBeta climbId={c.climbId} clipId={c.clipId} name={`${c.grade} ${c.hold}`} label={`Watch beta, ${c.grade} ${c.wall}`} />}
+    <li data-session-climb={c.ascentId} data-scored={!missed} className="flex flex-col border-t border-hair px-4">
+      <div className="flex min-h-[52px] items-center gap-2.5">
+        <span className="size-2 shrink-0 rounded-full ring-1 ring-fg/35" style={{ background: hex }} aria-hidden="true" />
+        <span className={`min-w-[34px] text-[15px] font-semibold tabular-nums ${missed ? 'text-fg-muted' : ''}`}>{c.grade}</span>
+        <span className={`min-w-0 shrink truncate text-[15px] ${missed ? 'text-fg-muted' : ''}`}>
+          {c.wall}
+          <span className="sr-only">, {c.hold.toLowerCase()}</span>
+        </span>
+        {/* The note takes what's left and shrinks twice as fast as the wall name, so a short name stays whole beside the play button. */}
+        <span className={`${quiet} min-w-0 flex-1 shrink-[2] truncate text-right`}>{right}</span>
+        {c.clipId && <WatchBeta climbId={c.climbId} clipId={c.clipId} name={`${c.grade} ${c.hold}`} label={`Watch beta, ${c.grade} ${c.wall}`} />}
+      </div>
+      {c.note ? (
+        <p data-session-note className={`${quiet} pb-3 whitespace-pre-line break-words`}>
+          {c.note}
+        </p>
+      ) : null}
     </li>
   );
 }
