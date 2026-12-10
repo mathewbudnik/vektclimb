@@ -118,6 +118,8 @@ test.describe('Division ranks', () => {
         totalPlayers: 247,
       },
     });
+    // The game rows show only when the gym says the game is on (K1b: off while unknown).
+    await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: gymFixture }));
     await page.goto('/profile');
     await expect(page.locator('[data-level]')).toHaveText('Level 7 in Core · 480 XP to level 8');
     await expect(page.locator('[data-you-division]')).toContainText('Jade League');
