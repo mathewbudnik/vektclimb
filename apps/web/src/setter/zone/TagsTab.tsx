@@ -3,10 +3,10 @@
 import { TAG_TYPE_NAMES, type TagType } from '@vekt/shared';
 import type { TagCounts } from './tabData';
 
-const GROUP_NAME: Record<string, string> = { terrain: 'Terrain', holds: 'Holds', movement: 'Movement' };
 // The tag sheet's chip, so a picked group looks like a picked tag.
 const chip = 'inline-flex min-h-11 items-center rounded-full border border-hair-strong px-4 text-[15px] font-semibold aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg';
-const groupName = (g: string) => TAG_TYPE_NAMES[g as TagType] ?? GROUP_NAME[g] ?? g.charAt(0).toUpperCase() + g.slice(1);
+// A group named in the gym's tags, else (before they load: terrain, holds) the word with a capital.
+const groupName = (g: string) => TAG_TYPE_NAMES[g as TagType] ?? g.charAt(0).toUpperCase() + g.slice(1);
 
 export function TagsView({ counts, group: picked, onGroup }: { counts: TagCounts; group: string; onGroup: (group: string) => void }) {
   // A group picked on another wall that this one doesn't use shows everything.
