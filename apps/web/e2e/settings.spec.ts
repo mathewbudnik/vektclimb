@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { ME, mockProfile } from './profile.fixture';
 
@@ -42,6 +43,32 @@ test('download triggers a file', async ({ page }) => {
   await page.goto('/settings');
   const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download my data' }).click()]);
   expect(dl.suggestedFilename()).toBe('vekt-export-2026-11-26.json');
+});
+
+test('CSV download triggers a file with a BOM and a header', async ({ page }) => {
+  await mockProfile(page, ME);
+  await page.route('**/api/me/export/ascents.csv', (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: 'text/csv; charset=utf-8',
+      headers: { 'content-disposition': 'attachment; filename="vekt-ascents-2026-11-26.csv"' },
+      body: '\uFEFFdate,gym,wall,grade,result,notes\r\n2026-11-25,SST,W1,V4,send,\r\n2026-11-24,SST,W2,V3,flash,ok\r\n',
+    }),
+  );
+  await page.goto('/settings');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download my climbs (CSV)' }).click()]);
+  expect(dl.suggestedFilename()).toBe('vekt-ascents-2026-11-26.csv');
+  const text = readFileSync((await dl.path())!, 'utf8');
+  expect(text.charCodeAt(0)).toBe(0xfeff);
+  expect(text.trim().split(/\r?\n/)).toHaveLength(3);
+});
+
+test('CSV download shows the hourly limit inline', async ({ page }) => {
+  await mockProfile(page, ME);
+  await page.route('**/api/me/export/ascents.csv', (r) => r.fulfill(json({ error: 'rate_limited' }, 429)));
+  await page.goto('/settings');
+  await page.getByRole('button', { name: 'Download my climbs (CSV)' }).click();
+  await expect(page.getByText('Too many downloads this hour. Try again later.')).toBeVisible();
 });
 
 test('signed out shows a sign-in link', async ({ page }) => {

@@ -1,5 +1,6 @@
 import type { AdminAction, AdminReports, Report, ReportTarget } from '@vekt/shared';
 import { ApiError } from '../session';
+import { fileNameFrom } from './exportFile';
 
 async function postPrivacyKey(body: { showName: boolean } | { privateAccount: boolean }): Promise<void> {
   const res = await fetch('/api/me/privacy', {
@@ -71,11 +72,14 @@ export const deleteAccount = () => postEmpty('/api/me/delete');
 /** Undoes a delete within 30 days; ApiError `gone` (410) after that. */
 export const restoreAccount = () => postEmpty('/api/me/restore');
 
-/** GET /api/me/export, saved as the JSON file the server names. */
-export async function downloadMyData(): Promise<void> {
-  const res = await fetch('/api/me/export', { credentials: 'same-origin' });
+/** GET path, saved as the file the server names. `capped` is the row limit when the server cut the file short. */
+export async function saveDownload(path: string, fallbackName: string): Promise<{ capped: number | null }> {
+  const res = await fetch(path, { credentials: 'same-origin' });
+  if (res.status === 429) throw new Error('rate_limited');
   if (!res.ok) throw new Error(String(res.status));
-  const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'vekt-export.json';
+  const header = res.headers.get('x-vekt-capped');
+  const capped = header && Number.isFinite(Number(header)) ? Number(header) : null;
+  const name = fileNameFrom(res.headers.get('content-disposition'), fallbackName);
   const url = URL.createObjectURL(await res.blob());
   const a = document.createElement('a');
   a.href = url;
@@ -84,7 +88,11 @@ export async function downloadMyData(): Promise<void> {
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
+  return { capped };
 }
+
+export const downloadMyData = () => saveDownload('/api/me/export', 'vekt-export.json');
+export const downloadMyClimbsCsv = () => saveDownload('/api/me/export/ascents.csv', 'vekt-ascents.csv');
 
 // ---------- the owner's review page (/admin/reports) ----------
 

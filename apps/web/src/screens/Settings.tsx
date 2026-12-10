@@ -17,7 +17,8 @@ import { NotificationSettings } from '../push/NotificationSettings';
 import { CrewSettings } from '../settings/CrewSettings';
 import { FollowingSettings } from '../settings/FollowingSettings';
 import { climberKey } from '../climber/api';
-import { BLOCKS_KEY, downloadMyData, fetchBlocks, postPrivacy, postPrivateAccount, unblockPlayer } from '../safety/api';
+import { cappedNote, downloadErrorLine } from '../safety/exportFile';
+import { BLOCKS_KEY, downloadMyClimbsCsv, downloadMyData, fetchBlocks, postPrivacy, postPrivateAccount, unblockPlayer } from '../safety/api';
 import { ApiError, saveProfile, useMe, useRefreshMe } from '../session';
 import { LEAGUE_KEY } from '../stack/useLeague';
 import { Lede } from './Stage';
@@ -283,6 +284,46 @@ export function Download({ label = 'Download my data', blurb = true }: { label?:
   );
 }
 
+export function DownloadCsv() {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const label = 'Download my climbs (CSV)';
+
+  if (isNative())
+    return (
+      <div className="flex flex-col gap-1">
+        <button type="button" onClick={() => void openInBrowser(WEB_SETTINGS)} className={action}>
+          {label} on vektclimb.com
+        </button>
+      </div>
+    );
+
+  async function download() {
+    setBusy(true);
+    setMessage('');
+    try {
+      const { capped } = await downloadMyClimbsCsv();
+      setMessage(cappedNote(capped));
+    } catch (err) {
+      setMessage(downloadErrorLine(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="text-[15px] leading-[1.4]">A spreadsheet of every climb you’ve logged: date, gym, wall, grade, result and your notes.</p>
+      <button type="button" disabled={busy} onClick={() => void download()} className={action}>
+        {label}
+      </button>
+      <p role="alert" className="min-h-5 text-[15px] font-medium">
+        {message}
+      </p>
+    </div>
+  );
+}
+
 const MODES: { mode: ThemeMode; label: string }[] = [
   { mode: 'system', label: 'System' },
   { mode: 'light', label: 'Light' },
@@ -388,6 +429,7 @@ export function SettingsScreen() {
         )}
         <Section title="Your data">
           <Download />
+          <DownloadCsv />
           <div className="flex flex-col">
             <Link to="/settings/delete" className={rowLink}>
               Delete account
