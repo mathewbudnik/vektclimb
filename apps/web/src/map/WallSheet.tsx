@@ -41,6 +41,7 @@ import { PROJECTS_KEY } from '../projects/useProjects';
 import { rowMeta } from '../projects/copy';
 import { TryStrip } from '../projects/TryStrip';
 import { useSent } from '../sent/useSent';
+import { orderRows, type ClimbFilter } from '../filters/climbFilter';
 
 export const PANEL_W = 440;
 export const SHEET_FRAC = 0.62;
@@ -75,7 +76,17 @@ type Props = {
   wall: GymWall;
   /** The gym's IANA zone: the set date reads in it. */
   timeZone?: string;
+  /** The wall's climbs after the climber's filter (all of them when none is set). */
   climbs: GymClimb[];
+  /** The wall's whole list: the stand-in tier and twin numbers read it, so a filter never changes them. Defaults to `climbs`. */
+  allClimbs?: GymClimb[];
+  /** How many non-feature climbs the wall has before filtering. */
+  allCount?: number;
+  /** A filter is narrowing the list: the sheet says how many of the wall's climbs show, and offers to clear it. */
+  filtered?: boolean;
+  /** Row order inside a list: left to right on the wall, or by grade. */
+  order?: ClimbFilter['order'];
+  onClearFilter?: () => void;
   layer: LayerStateDTO | undefined;
   /** The wall's area: its short section name ("Zones 6–12"), and the line on what this wall does for it. */
   area?: { name: string; line: string };
@@ -218,7 +229,7 @@ function HolderMenu({ holder }: { holder: { userId: string; displayName: string 
  */
 const label = (t: TierName) => t.charAt(0) + t.slice(1).toLowerCase();
 
-export function WallSheet({ notice, wall, timeZone, climbs, layer, area, sideName, bounties, bands, perSend, viewer, view = 'crew', picked, onPick, onClose, onPayoff, onSettled, onLogged, onTickOutcome }: Props) {
+export function WallSheet({ notice, wall, timeZone, climbs, allClimbs, allCount, filtered, order, onClearFilter, layer, area, sideName, bounties, bands, perSend, viewer, view = 'crew', picked, onPick, onClose, onPayoff, onSettled, onLogged, onTickOutcome }: Props) {
   useDomTheme(); // re-render on a live theme flip: the ink colours are read at render
   const wide = useWide();
   const reduced = useReducedMotion() ?? false;
@@ -274,6 +285,11 @@ export function WallSheet({ notice, wall, timeZone, climbs, layer, area, sideNam
         wall={wall}
         timeZone={timeZone}
         climbs={climbs}
+        allClimbs={allClimbs}
+        allCount={allCount}
+        filtered={filtered}
+        order={order}
+        onClearFilter={onClearFilter}
         layer={layer}
         area={area}
         sideName={sideName}
@@ -382,10 +398,23 @@ const ACTION_TEXT: Record<ChipState, string> = { idle: 'Log', sent: 'Sent', flas
 /** A chip's next state. Flash means first try, so once a climb has tries it cycles Log and Sent only. */
 const nextMark = (state: ChipState, tried: boolean): ChipState => (tried && state === 'sent' ? 'idle' : nextChipState(state));
 
+function ClearFilters({ onClick }: { onClick?: () => void }) {
+  return (
+    <button type="button" data-clear-filters onClick={onClick} className="vekt-press inline-flex min-h-11 items-center text-[15px] font-medium underline underline-offset-4">
+      Clear filters
+    </button>
+  );
+}
+
 function SheetContent({
   wall,
   timeZone,
   climbs,
+  allClimbs = climbs,
+  allCount = climbs.filter((c) => !c.isFeature).length,
+  filtered = false,
+  order = 'wall',
+  onClearFilter,
   layer,
   area,
   sideName,
@@ -469,12 +498,12 @@ function SheetContent({
   const faRights = new Set(profile?.faRights.map((r) => r.climbId));
   const reportedFa = useMyReports(Boolean(me.data)).fa;
   // Graded climbs on this wall's set: the stand-in rule reads them (spec 2026-11-25-tier-brackets).
-  const wallGrades = climbs.flatMap((c) => (c.gradeNumeric === null ? [] : [c.gradeNumeric]));
+  const wallGrades = allClimbs.flatMap((c) => (c.gradeNumeric === null ? [] : [c.gradeNumeric]));
   // Your own tier comes first: it is what a send scores against. Signed out, Base, where a new climber starts.
   const tier = me.data?.tier.tier ?? 'BASE';
   const ownTier = Boolean(me.data);
   const standIn = ownTier ? standInTier(wallGrades, tier, { ...DEFAULT_CONFIG, tierBands: bands }) : null;
-  const mine = climbs.filter((c) => tierOf(c.gradeNumeric, bands) === (standIn ?? tier));
+  const mine = orderRows(climbs.filter((c) => tierOf(c.gradeNumeric, bands) === (standIn ?? tier)), order);
   // The rest of the wall, still loggable: harder climbs sit under your own (the send people chase), easier
   // and ungraded ones fold behind one row. Features have their own list below.
   const rank = (c: GymClimb) => {
@@ -482,17 +511,18 @@ function SheetContent({
     return t ? TIERS.indexOf(t) : -1;
   };
   const rest = climbs.filter((c) => !c.isFeature && !mine.includes(c));
-  const harder = rest.filter((c) => rank(c) > TIERS.indexOf(tier));
-  const more = rest.filter((c) => !harder.includes(c));
+  const harder = orderRows(rest.filter((c) => rank(c) > TIERS.indexOf(tier)), order);
+  const more = orderRows(rest.filter((c) => rank(c) <= TIERS.indexOf(tier)), order);
   const ungraded = more.filter((c) => c.gradeNumeric === null).length;
   const easier = more.length - ungraded;
   const moreLabel = [easier > 0 && `${easier} easier`, ungraded > 0 && `${ungraded} ungraded`].filter(Boolean).join(' and ') + (more.length === 1 ? ' climb' : ' climbs');
   const [moreOpened, setMoreOpen] = useState(false);
   // A mark on a folded climb (kept from before sign-in, say) keeps the fold open, so nothing is logged unseen.
   const moreOpen = moreOpened || more.some((c) => (marks[c.id] ?? 'idle') !== 'idle');
-  const twins = twinNumbers(climbs);
+  const twins = twinNumbers(allClimbs);
   // The game off: no tiers, one list of every climb in wall order (features keep their own list below).
-  const plain = [...climbs].filter((c) => !c.isFeature).sort((a, b) => a.spatialIndex - b.spatialIndex);
+  const plain = orderRows(climbs.filter((c) => !c.isFeature), order);
+  const noMatch = filtered && plain.length === 0;
   const sentCount = plain.filter((c) => canLog && sentIds?.has(c.id)).length;
   const anyTried = (gameOn ? [...mine, ...harder, ...(moreOpen ? more : [])] : plain).some((c) => triesOf(c.id) > 0);
   const holdBounty = gameOn ? bounties.find((b) => b.kind === 'hold') : undefined;
@@ -635,6 +665,14 @@ function SheetContent({
               {sentCount} of {plain.length} sent
             </p>
           )}
+          {filtered && (
+            <div data-filter-line className="flex flex-wrap items-center gap-x-3">
+              <p className="text-[15px] leading-[1.4] tabular-nums">
+                Showing {plain.length} of {allCount} climbs
+              </p>
+              {!noMatch && <ClearFilters onClick={onClearFilter} />}
+            </div>
+          )}
           {gameOn && (
           <div className="flex items-start justify-between gap-1">
             <Sentence wall={wall} layer={layer} viewer={viewer} perSend={perSend} />
@@ -665,7 +703,13 @@ function SheetContent({
             ))}
           </div>
         )}
-        {gameOn && standIn && (
+        {noMatch && (
+          <div data-no-match className="py-4">
+            <p className="text-[15px] leading-[1.4]">No climbs match your filters</p>
+            <ClearFilters onClick={onClearFilter} />
+          </div>
+        )}
+        {gameOn && standIn && !noMatch && (
           <p data-stand-in className="mt-2 text-[15px] leading-[1.4]">
             No {label(tier)} climbs here this set. {label(standIn)} climbs count as {label(tier)}.
           </p>
@@ -702,7 +746,7 @@ function SheetContent({
               </button>
             ),
           },
-        ] : [{ key: 'all', list: plain, open: true, label: 'Climbs, left to right on the wall', head: null }]).map((group) => (
+        ] : [{ key: 'all', list: plain, open: true, label: 'Climbs, left to right on the wall', head: null }]).filter(() => !noMatch).map((group) => (
           <Fragment key={group.key}>
             {group.head}
             {group.open && (group.key === 'mine' || group.key === 'all' || group.list.length > 0) && (

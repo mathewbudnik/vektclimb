@@ -150,3 +150,96 @@ describe('GymSheet with the game off', () => {
     expect(out).not.toContain('New this week');
   });
 });
+
+describe('GymSheet counts and the filter', () => {
+  const wall = (id: string, name: string, regionId: string | null) => ({ id, name, regionId, setStatus: 'turf' }) as never;
+  const climb = (id: string, wallId: string, isFeature = false) => ({ id, wallId, isFeature, grade: 'V3', holdColor: '#ff0000', holdColor2: null }) as never;
+  const walls = [wall('w1', 'Hummingbird 1', 'r1'), wall('w2', 'Cave', null), wall('w3', 'Slab', null)];
+  // w1 has 4 shown (2 sent), w2 has 1 shown, w3 none; a feature on w1 is not counted.
+  const shown = [climb('a', 'w1'), climb('b', 'w1'), climb('c', 'w1'), climb('d', 'w1'), climb('f', 'w1', true), climb('e', 'w2')];
+  const html = (extra: Record<string, unknown>) =>
+    renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <GymSheet
+          gymName="Momentum"
+          territory={null}
+          sides={{}}
+          viewer={{ userId: 'me', crewUserIds: new Set(['me']), sideId: null, crewed: false }}
+          walls={walls}
+          layerFor={() => undefined}
+          perSend={100}
+          areaId={null}
+          onArea={() => {}}
+          onWall={() => {}}
+          onClose={() => {}}
+          game={false}
+          {...extra}
+        />
+      </QueryClientProvider>,
+    );
+  const row = (h: string, id: string) => h.split(`data-area-wall="${id}"`)[1]!.split('</li>')[0]!.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+
+  it('signed in: each wall ends with done/total and the header reads "X of Y topped"', () => {
+    const h = html({ shownClimbs: shown, sent: new Set(['a', 'c', 'e']), filtered: false });
+    expect(row(h, 'w1')).toContain('2/4');
+    expect(row(h, 'w2')).toContain('1/1');
+    expect(h.replace(/<[^>]+>/g, ' ')).toContain('3 of 5 topped');
+  });
+
+  it('signed out: "14 climbs" on the row and "Y climbs" in the header', () => {
+    const h = html({ shownClimbs: shown, sent: undefined, filtered: false });
+    expect(row(h, 'w1')).toContain('4 climbs');
+    expect(row(h, 'w2')).toContain('1 climb');
+    expect(row(h, 'w2')).not.toContain('1 climbs');
+    expect(h).toContain('data-gym-count');
+    expect(h.replace(/<[^>]+>/g, ' ')).toContain('5 climbs');
+    expect(h).not.toContain('topped');
+  });
+
+  it('filtered: a wall with nothing shown is listed last, dimmed, with "None match"', () => {
+    const h = html({ shownClimbs: shown, sent: new Set(), filtered: true });
+    expect(row(h, 'w3')).toContain('None match');
+    expect(h.indexOf('data-area-wall="w3"')).toBeGreaterThan(h.indexOf('data-area-wall="w2"'));
+    const reordered = html({ shownClimbs: [climb('x', 'w3')], sent: new Set(), filtered: true });
+    expect(reordered.indexOf('data-area-wall="w3"')).toBeLessThan(reordered.indexOf('data-area-wall="w1"'));
+    expect(reordered.match(/data-none-match/g)).toHaveLength(2);
+    expect(row(reordered, 'w1')).toContain('None match');
+  });
+
+  it('not filtered: an empty wall reads 0 climbs, not "None match"', () => {
+    const h = html({ shownClimbs: shown, sent: undefined, filtered: false });
+    expect(row(h, 'w3')).not.toContain('None match');
+  });
+
+  it('game words stay out of the new copy with the game off', () => {
+    const h = html({ shownClimbs: shown, sent: new Set(['a']), filtered: true }).replace(/<[^>]+>/g, ' ');
+    expect(h).not.toMatch(/\b(XP|territory|tier|holder)\b/i);
+  });
+
+  it('game on: the gym header also reads the count, and the wall rows in an area carry done/total', () => {
+    const gameHtml = (areaId: string | null) =>
+      renderToStaticMarkup(
+        <QueryClientProvider client={new QueryClient()}>
+          <GymSheet
+            gymName="Momentum"
+            territory={territory}
+            sides={sides}
+            viewer={viewer}
+            walls={walls}
+            layerFor={() => undefined}
+            perSend={100}
+            areaId={areaId}
+            onArea={() => {}}
+            onWall={() => {}}
+            onClose={() => {}}
+            view="individual"
+            shownClimbs={shown}
+            sent={new Set(['a'])}
+            filtered
+          />
+        </QueryClientProvider>,
+      );
+    expect(plain(gameHtml(null))).toContain('1 of 5 topped');
+    expect(row(gameHtml('r1'), 'w1')).toContain('1/4');
+  });
+});

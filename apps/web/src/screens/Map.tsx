@@ -49,7 +49,7 @@ import { SinceLastVisit } from '../replay/SinceLastVisit';
 import { mapSides, useMyReports } from '../safety/useNameFor';
 import { useMe } from '../session';
 import { useSent } from '../sent/useSent';
-import { activeCount, filterClimbs } from '../filters/climbFilter';
+import { activeCount, filterClimbs, NO_FILTER } from '../filters/climbFilter';
 import { FilterButton, FilterSheet } from '../filters/FilterSheet';
 import { effectiveFilter, useClimbFilter } from '../filters/useClimbFilter';
 
@@ -328,6 +328,10 @@ export function MapScreen() {
     if (!payload || filterOn === 0) return undefined;
     return new Set(filterClimbs(payload.climbs, filter, { sent: sent.data, now: Date.now() }).map((c) => c.id));
   }, [payload, filter, filterOn, sent.data]);
+  // The same narrowing for the lists: the wall sheet and the walls list read these, so they agree with the chips.
+  const shownClimbs = useMemo(() => (payload && shown ? payload.climbs.filter((c) => shown.has(c.id)) : payload?.climbs), [payload, shown]);
+  // Clearing drops the narrowing choices and keeps how the climber likes rows ordered.
+  const clearFilter = useCallback(() => setFilter({ ...NO_FILTER, order: filter.order }), [setFilter, filter.order]);
   // One territory for the whole gym; older servers sent one per tier, and the first stands in.
   const territory = live.territory?.territory[0] ?? null;
   const layers = useMemo(() => [...live.layers.values()], [live.layers]);
@@ -348,6 +352,7 @@ export function MapScreen() {
     if (!payload) return null;
     return { bands: payload.gym.config.tierBands, byWall: climbsByWall(payload.climbs) };
   }, [payload]);
+  const shownByWall = useMemo(() => (shownClimbs && shown ? climbsByWall(shownClimbs) : derived?.byWall), [shownClimbs, shown, derived]);
   // Either query failing means what is on screen may be out of date. The saved map is as old as the older of the two.
   const missing = gym.error instanceof GymNotFoundError;
   const offline = (gym.isError && !missing) || (gameOn && live.failed);
@@ -537,6 +542,9 @@ export function MapScreen() {
               walls={payload.walls}
               bounties={gameOn ? myBounties : []}
               climbs={payload.climbs}
+              shownClimbs={shownClimbs}
+              sent={signedIn ? sent.data : undefined}
+              filtered={filterOn > 0}
               layerFor={(w) => layers.find((l) => l.unit === w.id)}
               perSend={payload.gym.config.atTierPoints}
               areaId={area}
@@ -556,7 +564,12 @@ export function MapScreen() {
               notice={offline ? <OfflineNotice short since={since} onRetry={retry} /> : undefined}
               wall={wall}
               timeZone={live.territory?.timeZone}
-              climbs={derived.byWall.get(wall.id) ?? []}
+              climbs={shownByWall?.get(wall.id) ?? []}
+              allClimbs={derived.byWall.get(wall.id) ?? []}
+              allCount={(derived.byWall.get(wall.id) ?? []).filter((c) => !c.isFeature).length}
+              filtered={filterOn > 0}
+              order={filter.order}
+              onClearFilter={clearFilter}
               layer={wallLayer}
               area={wallArea}
               sideName={(id) => sides?.[id]?.name ?? ''}

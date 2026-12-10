@@ -62,6 +62,12 @@ type Props = {
   /** The viewer's tier's bounties, and the climbs they point at. */
   bounties?: Bounty[];
   climbs?: GymClimb[];
+  /** The climbs the climber's filter lets through (all of them when none is set); the counts read these. */
+  shownClimbs?: GymClimb[];
+  /** Climb ids the signed-in climber has sent; undefined signed out or while they load. */
+  sent?: ReadonlySet<string>;
+  /** A filter is narrowing the list: walls with nothing shown go last and say so. */
+  filtered?: boolean;
   layerFor: (w: GymWall) => LayerStateDTO | undefined;
   perSend: number;
   /** The area being looked at; null is the gym. */
@@ -82,6 +88,51 @@ type Props = {
   /** False when the gym has the game off: the sheet is a plain list of walls, with no holders, areas or bounties. */
   game?: boolean;
 };
+
+type WallCount = { done: number; total: number };
+
+/** Per wall: how many of its shown climbs (features aside) are sent, and how many show. */
+function wallCounts(shown: GymClimb[], sent: ReadonlySet<string> | undefined): Map<string, WallCount> {
+  const out = new Map<string, WallCount>();
+  for (const c of shown) {
+    if (c.isFeature) continue;
+    const n = out.get(c.wallId) ?? { done: 0, total: 0 };
+    n.total += 1;
+    if (sent?.has(c.id)) n.done += 1;
+    out.set(c.wallId, n);
+  }
+  return out;
+}
+
+const climbsText = (n: number) => `${n} ${n === 1 ? 'climb' : 'climbs'}`;
+
+/** Under the gym name: how many shown climbs the climber has topped, or just how many there are signed out. */
+function GymCount({ counts, sent, filtered }: { counts: Map<string, WallCount>; sent: ReadonlySet<string> | undefined; filtered: boolean }) {
+  const all = [...counts.values()];
+  const total = all.reduce((n, c) => n + c.total, 0);
+  if (total === 0 && !filtered) return null;
+  const done = all.reduce((n, c) => n + c.done, 0);
+  return (
+    <p data-gym-count className="text-[15px] leading-[1.4] tabular-nums">
+      {sent ? `${done} of ${total} topped` : climbsText(total)}
+    </p>
+  );
+}
+
+/** The end of a wall's row: done/total signed in, the climb count signed out, "None match" when a filter empties it. */
+function WallCountText({ count, sent, filtered }: { count: WallCount | undefined; sent: ReadonlySet<string> | undefined; filtered: boolean }) {
+  if (filtered && !count) return <span data-none-match className="text-[13px] text-fg-muted">None match</span>;
+  const n = count ?? { done: 0, total: 0 };
+  return (
+    <span data-wall-count className="shrink-0 text-[13px] text-fg-muted tabular-nums">
+      {sent ? `${n.done}/${n.total}` : climbsText(n.total)}
+    </span>
+  );
+}
+
+/** Walls with nothing shown go after the others when a filter is on; otherwise the order is kept. */
+const emptiedLast = (walls: GymWall[], counts: Map<string, WallCount>, filtered: boolean) =>
+  filtered ? [...walls.filter((w) => counts.has(w.id)), ...walls.filter((w) => !counts.has(w.id))] : walls;
 
 /** The sheet's X, the same mark as the wall sheet's. */
 function CloseSheet({ onClose }: { onClose?: () => void }) {
@@ -156,10 +207,11 @@ function Enter({ reduced, className, children, as = 'div' }: { reduced: boolean;
   );
 }
 
-function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties = [], climbs = [], onArea, onWall, offline, firstDay, reduced, onClose, view = 'crew', crewMap, game = true }: Props & { reduced: boolean }) {
+function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties = [], climbs = [], shownClimbs = climbs, sent, filtered = false, onArea, onWall, offline, firstDay, reduced, onClose, view = 'crew', crewMap, game = true }: Props & { reduced: boolean }) {
   const [bountiesOpen, setBountiesOpen] = useState(false);
   const who: Who = { sides, mine: viewer.sideId ?? null, crewed: viewer.crewed };
   const now = Date.now();
+  const counts = wallCounts(shownClimbs, sent);
   // The Crew Map's gym sheet reads the whole-gym sections; an older payload without `crewMap` keeps the walls view.
   if (view === 'crew' && crewMap) {
     return (
@@ -181,6 +233,7 @@ function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties 
           </OfflineSlot>
           {offline ? null : (
             <Enter reduced={reduced} className="mt-1 max-w-[46ch]">
+              <GymCount counts={counts} sent={sent} filtered={filtered} />
               <p data-crew-header className="text-[15px] leading-[1.4] font-semibold tabular-nums">{crewHeader(crewMap, viewer.sideId ?? null, sides)}</p>
               <p data-gym-line className="text-[15px] leading-[1.4] tabular-nums">
                 <Parts parts={crewGymLine(crewMap.gym, who, now, timeZone)} />
@@ -233,11 +286,14 @@ function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties 
           )}
         </OfflineSlot>
         {offline ? null : (
-          territory && (
+          (territory || !game) && (
             <Enter reduced={reduced} className="mt-1 max-w-[46ch]">
-              <p data-gym-line className="text-[15px] leading-[1.4] tabular-nums">
-                {game && firstDay ? `${firstDay.month} starts today, so every piece is open. Send any climb to take its piece.` : view === 'individual' ? bandHeldLine(...heldOf(territory.areas)) : <Parts parts={gymSentence(territory.gym, who, now, timeZone)} />}
-              </p>
+              <GymCount counts={counts} sent={sent} filtered={filtered} />
+              {territory && (
+                <p data-gym-line className="text-[15px] leading-[1.4] tabular-nums">
+                  {game && firstDay ? `${firstDay.month} starts today, so every piece is open. Send any climb to take its piece.` : view === 'individual' ? bandHeldLine(...heldOf(territory.areas)) : <Parts parts={gymSentence(territory.gym, who, now, timeZone)} />}
+                </p>
+              )}
             </Enter>
           )
         )}
@@ -257,10 +313,11 @@ function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties 
         </ul>
       ) : (
       <ul aria-label="Walls" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 lg:px-6">
-        {!game && walls.map((w) => (
-          <Enter as="li" reduced={reduced} key={w.id} className="border-t border-hair">
-            <button type="button" data-area-wall={w.id} onClick={() => onWall(w.id)} className="vekt-press flex min-h-[52px] w-full items-center py-2 text-left">
+        {!game && emptiedLast(walls, counts, filtered).map((w) => (
+          <Enter as="li" reduced={reduced} key={w.id} className={`border-t border-hair ${filtered && !counts.has(w.id) ? 'opacity-60' : ''}`}>
+            <button type="button" data-area-wall={w.id} onClick={() => onWall(w.id)} className="vekt-press flex min-h-[52px] w-full items-center justify-between gap-3 py-2 text-left">
               <span className="text-[15px] font-medium">{w.name}</span>
+              <WallCountText count={counts.get(w.id)} sent={sent} filtered={filtered} />
             </button>
           </Enter>
         ))}
@@ -358,13 +415,14 @@ function SectionStats({ stats, section, who, viewerSide, sides }: { stats: Retur
   );
 }
 
-function AreaView({ territory, sides, viewer, walls, layerFor, perSend, areaId, onArea, onWall, offline, reduced, onClose, view = 'crew', crewMap }: Props & { areaId: string; reduced: boolean }) {
+function AreaView({ territory, sides, viewer, walls, climbs = [], shownClimbs = climbs, sent, filtered = false, layerFor, perSend, areaId, onArea, onWall, offline, reduced, onClose, view = 'crew', crewMap }: Props & { areaId: string; reduced: boolean }) {
   const nameFor = useNameFor();
   const area = territory?.areas.find((a) => a.regionId === areaId);
   const who: Who = { sides, mine: viewer.sideId ?? null, crewed: viewer.crewed };
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
-  const members = walls.filter((w) => w.regionId === areaId);
+  const counts = wallCounts(shownClimbs, sent);
+  const members = emptiedLast(walls.filter((w) => w.regionId === areaId), counts, filtered);
   // The Crew Map's section view; an older payload without `crewMap` falls back to the area view.
   const section = view === 'crew' ? crewMap?.sections.find((x) => x.regionId === areaId) : undefined;
   const standings = section ? sectionStandings(section, who) : [];
@@ -443,10 +501,11 @@ function AreaView({ territory, sides, viewer, walls, layerFor, perSend, areaId, 
           const name = holder ? (viewer.userId !== null && holder.userId === viewer.userId ? 'You' : nameFor(holder.userId, holder.displayName).trim() || 'Someone') : null;
           const status = w.setStatus === 'fresh' ? 'Fresh set' : w.setStatus === 'stripped' ? 'Stripped' : null;
           return (
-            <Enter as="li" reduced={reduced} key={w.id} className="border-t border-hair">
+            <Enter as="li" reduced={reduced} key={w.id} className={`border-t border-hair ${filtered && !counts.has(w.id) ? 'opacity-60' : ''}`}>
               <button type="button" data-area-wall={w.id} onClick={() => onWall(w.id)} className="vekt-press flex min-h-[52px] w-full flex-col justify-center py-2 text-left">
                 <span className="flex items-baseline justify-between gap-3">
                   <span className="text-[15px] font-medium">{w.name}</span>
+                  <WallCountText count={counts.get(w.id)} sent={sent} filtered={filtered} />
                   <span data-holder className={`text-[13px] font-semibold ${name ? (mine ? INK.c : INK.v) : status ? 'font-normal text-fg-muted' : ''}`}>
                     {name ?? status ?? 'Open'}
                   </span>

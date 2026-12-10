@@ -62,7 +62,7 @@ const layer = {
   standings: [{ userId: 'u9', displayName: 'Rival', live: 9, ink: 'teal' }, { userId: 'u1', displayName: 'Me', live: 4, ink: 'teal' }],
 } as never;
 
-const shown = () => {
+const shown = (extra: Record<string, unknown> = {}) => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return renderToStaticMarkup(
     <QueryClientProvider client={qc}>
@@ -79,6 +79,7 @@ const shown = () => {
         onPick={noop}
         onClose={noop}
         onPayoff={noop}
+        {...extra}
       />
     </QueryClientProvider>,
   );
@@ -160,6 +161,73 @@ describe('WallSheet with the game off', () => {
     expect(html).toContain('This month');
     expect(html).not.toContain('data-climb-sent-mark');
     expect(html).not.toContain('of 8 sent');
+  });
+});
+
+describe('WallSheet with a filter', () => {
+  const some = climbs.filter((c) => c.id === 'c6' || c.id === 'c1');
+  it('order grade: rows run easiest to hardest, ungraded last, ties by wall spot', () => {
+    mockGameOn = false;
+    mockSignedIn = true;
+    // grades by id: c0=5 c1=3 c2=1 c3=? c4=3 c5=5 c6=1 c7=?  spots: c7=0 ... c0=7
+    expect(rowIds(shown({ order: 'grade' }))).toEqual(['c6', 'c2', 'c4', 'c1', 'c5', 'c0', 'c7', 'c3']);
+    expect(rowIds(shown({ order: 'wall' }))).toEqual(['c7', 'c6', 'c5', 'c4', 'c3', 'c2', 'c1', 'c0']);
+  });
+
+  it('filtered: says "Showing 2 of 14 climbs" with a Clear filters button', () => {
+    mockGameOn = false;
+    const html = shown({ climbs: some, allCount: 14, filtered: true, onClearFilter: noop });
+    expect(html).toContain('data-filter-line');
+    expect(html).toContain('Showing 2 of 14 climbs');
+    expect(html).toContain('data-clear-filters');
+    expect(html).toContain('Clear filters');
+    expect(rowIds(html)).toEqual(['c6', 'c1']);
+  });
+
+  it('not filtered: no filter line', () => {
+    mockGameOn = false;
+    const html = shown({ allCount: 8, filtered: false });
+    expect(html).not.toContain('data-filter-line');
+    expect(html).not.toContain('Clear filters');
+  });
+
+  it('the sent count counts the shown climbs', () => {
+    mockGameOn = false;
+    mockSignedIn = true;
+    // c2 is sent, c6 and c1 are not
+    expect(shown({ climbs: climbs.filter((c) => c.id === 'c2' || c.id === 'c6' || c.id === 'c1'), allCount: 8, filtered: true, onClearFilter: noop })).toContain('1 of 3 sent');
+  });
+
+  it('no matches: the list is replaced by the message and the same button', () => {
+    mockGameOn = false;
+    const html = shown({ climbs: [], allCount: 14, filtered: true, onClearFilter: noop });
+    expect(html).toContain('No climbs match your filters');
+    expect(html).toContain('Showing 0 of 14 climbs');
+    expect(html.match(/Clear filters/g)).toHaveLength(1);
+    expect(html).not.toContain('data-climbs=');
+  });
+
+  it('game off: no XP, territory, tier or holder words in the filter copy', () => {
+    mockGameOn = false;
+    const html = shown({ climbs: [], allCount: 14, filtered: true, onClearFilter: noop }).replace(/<[^>]+>/g, ' ');
+    expect(html).not.toMatch(/\b(XP|territory|tier|holder|holds)\b/i);
+  });
+
+  it('game on: tier groups still apply to the filtered rows, and order sorts inside each group', () => {
+    mockGameOn = true;
+    const html = shown({ climbs: climbs.filter((c) => c.id !== 'c4'), allCount: 8, filtered: true, order: 'grade', onClearFilter: noop });
+    expect(html).toContain('data-climbs="mine"');
+    expect(html).toContain('data-climbs="harder"');
+    expect(rowIds(html).slice(0, 1)).toEqual(['c1']); // the only V3 left
+    expect(html).toContain('Showing 7 of 8 climbs');
+    mockGameOn = true;
+  });
+
+  it('game on: the stand-in tier reads the whole wall, not the filtered rows', () => {
+    mockGameOn = true;
+    const onlyHard = climbs.filter((c) => c.gradeNumeric === 5);
+    const html = shown({ climbs: onlyHard, allClimbs: climbs, allCount: 8, filtered: true, onClearFilter: noop });
+    expect(html).not.toContain('data-stand-in');
   });
 });
 
