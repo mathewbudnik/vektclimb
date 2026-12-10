@@ -165,6 +165,13 @@ describe('readLogbook: whole-file refusals', () => {
     expect(read(`${H}\n${rows(2000)}`).ok).toBe(true);
     expect(read(`${H}\n${rows(2001)}`)).toMatchObject({ ok: false, error: 'too_many_rows' });
   });
+  it('rows of only commas or spaces do not count toward the row cap', () => {
+    const real = (n: number) => Array.from({ length: n }, () => '2024-03-15,V1,,,');
+    const out = read(`${H}\n${[...real(1500), ...Array.from({ length: 600 }, (_, i) => (i % 2 ? ',,,,' : '  ,  ,,,'))].join('\n')}`);
+    expect(out.ok).toBe(true);
+    if (out.ok) expect(out.rows).toHaveLength(1500);
+    expect(read(`${H}\n${real(2001).join('\n')}`)).toMatchObject({ ok: false, error: 'too_many_rows' });
+  });
   it('2,001 data rows hiding behind blank lines still passes if only 2,000 are real', () => {
     const rows = Array.from({ length: 2000 }, () => '2024-03-15,V1,,,').join('\n\n');
     expect(read(`${H}\n${rows}`).ok).toBe(true);

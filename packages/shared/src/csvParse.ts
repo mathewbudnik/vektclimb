@@ -10,7 +10,7 @@ type State = 'start' | 'plain' | 'quoted' | 'closed';
 
 /**
  * `line` is the 1-based physical line where each record starts. A line with nothing on it is returned as `['']`
- * and does not count toward `maxRows`. Parsing stops at the first record past `maxRows`, so a huge file costs little.
+ * and and a record whose cells are all blank do not count toward `maxRows`. Parsing stops at the first record past `maxRows`, so a huge file costs little.
  */
 export const parseCsv = (text: string, opts: { maxRows: number; maxCell: number }): CsvResult => {
   const rows: CsvRow[] = [];
@@ -25,7 +25,7 @@ export const parseCsv = (text: string, opts: { maxRows: number; maxCell: number 
   const fail = (error: CsvError, at = recLine): CsvResult => ({ ok: false, error, line: at });
   const endRecord = (): CsvResult | null => {
     cells.push(cur);
-    if (touched) {
+    if (cells.some((c) => c.trim() !== '')) {
       counted += 1;
       if (counted > opts.maxRows) return fail('too_many_rows');
     }

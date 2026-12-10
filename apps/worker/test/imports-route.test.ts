@@ -48,7 +48,8 @@ const call = (method: string, path: string, body?: BodyInit, o: Opts = {}) =>
       ...o.headers,
     },
     body,
-  }, o.env ?? f.env);
+    ...(body instanceof ReadableStream ? { duplex: 'half' } : {}),
+  } as RequestInit, o.env ?? f.env);
 const preview = (p: P, body: BodyInit) => call('POST', '/api/me/imports/preview', body, { cookie: p.cookie });
 const commit = (p: P, body: BodyInit) => call('POST', '/api/me/imports', body, { cookie: p.cookie });
 const count = (table: string, where = '') => (f.db.prepare(`select count(*) n from ${table} ${where}`).get() as { n: number }).n;
@@ -292,7 +293,7 @@ describe('all or nothing', () => {
 });
 
 describe('D1 budget', () => {
-  it('commits 2,000 rows in four chunk inserts, one batch, and about ten statements', async () => {
+  it('commits 2,000 rows in a handful of 64 KB chunk inserts, one batch, and about ten statements', async () => {
     const me = await player('Me');
     const seen: string[] = [];
     let batches = 0;
@@ -306,7 +307,9 @@ describe('D1 budget', () => {
     const res = await call('POST', '/api/me/imports', bigFile(2_000), { cookie: me.cookie, env });
     expect(res.status).toBe(200);
     expect(batches).toBe(1);
-    expect(seen.filter((s) => /INSERT INTO imported_sends/i.test(s))).toHaveLength(4);
+    const inserts = seen.filter((s) => /INSERT INTO imported_sends/i.test(s)).length;
+    expect(inserts).toBeGreaterThanOrEqual(4);
+    expect(inserts).toBeLessThanOrEqual(8);
     expect(seen.filter((s) => /INSERT INTO logbook_imports/i.test(s))).toHaveLength(1);
     expect(seen.filter((s) => /json_each/i.test(s) && /INSERT INTO imported_sends/i.test(s)).every((s) => s.length < 2_000)).toBe(true);
     expect(seen.length).toBeLessThanOrEqual(20);
@@ -424,11 +427,104 @@ describe('export and purge', () => {
     const me = await player('Me');
     await commit(me, TEMPLATE);
     const res = await call('GET', '/api/me/export', undefined, { cookie: me.cookie });
-    const body = (await res.json()) as { imported_sends: Record<string, unknown>[]; logbook_imports: Record<string, unknown>[] };
-    expect(body.imported_sends).toHaveLength(3);
-    expect(body.logbook_imports).toHaveLength(1);
-    const text = JSON.stringify(body.imported_sends);
+    const body = (await res.json()) as { importedSends: Record<string, unknown>[]; logbookImports: Record<string, unknown>[] };
+    expect(body.importedSends).toHaveLength(3);
+    expect(body.logbookImports).toHaveLength(1);
+    const text = JSON.stringify(body.importedSends);
     for (const k of ['user_id', 'userId', 'row_key', 'rowKey', 'import_id', 'importId']) expect(text).not.toContain(`"${k}"`);
-    expect(JSON.stringify(body.logbook_imports)).not.toContain('user');
+    expect(JSON.stringify(body.logbookImports)).not.toContain('user');
+  });
+});
+
+describe('fix wave', () => {
+  const row = (n: number, o: Partial<{ g: number; note: string | null }> = {}) => ({
+    id: `r${n}`, day: '2024-03-15', at: NOW - 1000, gradeLabel: 'V3', gradeNumeric: o.g ?? 3, flash: false, stars: null, note: o.note ?? null, key: `k${n}`,
+  });
+
+  it("shows a climb dated today in the pyramid before gym noon", async () => {
+    vi.setSystemTime(Date.UTC(2026, 10, 26, 15)); // 09:00 Chicago
+    const me = await player('Me');
+    expect((await commit(me, `${HEADER}\n2026-11-26,V4,flash,,\n`)).status).toBe(200);
+    const p = (await (await call('GET', '/api/me/progress', undefined, { cookie: me.cookie })).json()) as { pyramid: { all: { sends: number }; d30: { sends: number } } };
+    expect(p.pyramid.all.sends).toBe(1);
+    expect(p.pyramid.d30.sends).toBe(1);
+  });
+
+  it('splits by a 64 KB JSON budget per statement, and still commits 2,000 empty-note rows', async () => {
+    const me = await player('Me');
+    const bound: number[] = [];
+    const real = f.env.DB;
+    const spy = {
+      prepare: (sql: string) => {
+        const st = real.prepare(sql);
+        return /INSERT INTO imported_sends/i.test(sql)
+          ? { bind: (...a: unknown[]) => (bound.push(new TextEncoder().encode(String(a[2])).length), st.bind(...a)) }
+          : st;
+      },
+      batch: (x: never[]) => real.batch(x),
+    } as unknown as D1Database;
+    const rows = Array.from({ length: 500 }, (_, n) => row(n, { note: 'n'.repeat(500) }));
+    await commitRows(spy, me.id, 'big', rows, NOW);
+    expect(bound.length).toBeGreaterThan(3);
+    expect(Math.max(...bound)).toBeLessThanOrEqual(65_536);
+    expect(count('imported_sends')).toBe(500);
+
+    const other = await player('Other');
+    expect((await commit(other, bigFile(2_000))).status).toBe(200);
+    expect(count('imported_sends', `where user_id = '${other.id}'`)).toBe(2_000);
+  });
+
+  it('keeps the statement count of a worst-case 256 KB file at 40 or fewer', async () => {
+    const me = await player('Me');
+    const seen: string[] = [];
+    const real = f.env.DB;
+    const env = { ...f.env, DB: { prepare: (sql: string) => (seen.push(sql), real.prepare(sql)), batch: (x: never[]) => real.batch(x) } as unknown as D1Database };
+    // 2,000 rows, notes padded so the file sits just under the cap. The batch counts as one query on D1; prepares are counted here to stay honest.
+    const note = 'x'.repeat(Math.floor((IMPORT_MAX_BYTES - 2_000 * 20) / 2_000));
+    const file = `${HEADER}\n${Array.from({ length: 2_000 }, (_, i) => `2024-${String((i % 12) + 1).padStart(2, '0')}-${String((Math.floor(i / 12) % 28) + 1).padStart(2, '0')},V${i % 8},,,${note}`).join('\n')}`;
+    expect(new TextEncoder().encode(file).length).toBeLessThanOrEqual(IMPORT_MAX_BYTES);
+    expect((await call('POST', '/api/me/imports', file, { cookie: me.cookie, env })).status).toBe(200);
+    expect(seen.length).toBeLessThanOrEqual(40);
+    expect(count('imported_sends')).toBe(2_000);
+  });
+
+  it('stops reading a streamed body at the cap, and still takes a chunked tiny body', async () => {
+    const me = await player('Me');
+    let pulled = 0;
+    const chunk = new TextEncoder().encode('x'.repeat(10_000));
+    const big = new ReadableStream<Uint8Array>({
+      pull(ctl) {
+        pulled += 1;
+        if (pulled > 30) return ctl.close();
+        ctl.enqueue(chunk);
+      },
+    });
+    const res = await call('POST', '/api/me/imports', big, { cookie: me.cookie, headers: { 'content-type': 'text/csv' } });
+    expect(res.status).toBe(413);
+    expect(pulled).toBeLessThan(30);
+
+    const tiny = new ReadableStream<Uint8Array>({ start(ctl) { ctl.enqueue(new TextEncoder().encode(`${HEADER}\n2024-03-15,V4,,,\n`)); ctl.close(); } });
+    const ok = await call('POST', '/api/me/imports', tiny, { cookie: me.cookie });
+    expect(ok.status).toBe(200);
+  });
+
+  it('enforces the 10,000 cap inside the batch', async () => {
+    const me = await player('Me');
+    f.db.exec(`insert into logbook_imports (id, user_id, created_at) values ('seed', '${me.id}', ${NOW - 48 * HOUR})`);
+    f.db.exec(`with recursive n(i) as (select 1 union all select i + 1 from n where i < 9999)
+      insert into imported_sends (id, import_id, user_id, day, at, grade_label, grade_numeric, flash, row_key, created_at)
+      select 's' || i, 'seed', '${me.id}', '2020-01-01', 1, 'V1', 1, 0, 'seedkey' || i, 1 from n`);
+    await expect(commitRows(f.env.DB, me.id, 'race', [row(1), row(2)], NOW, { toAdd: 2 })).rejects.toThrow();
+    expect(count('imported_sends')).toBe(9_999);
+    expect(count('logbook_imports', `where id = 'race'`)).toBe(0);
+    expect(await commitRows(f.env.DB, me.id, 'ok', [row(3)], NOW, { toAdd: 1 })).toEqual({ added: 1 });
+  });
+
+  it('leaves no empty import when every row was already there', async () => {
+    const me = await player('Me');
+    await commitRows(f.env.DB, me.id, 'first', [row(1), row(2)], NOW);
+    expect(await commitRows(f.env.DB, me.id, 'second', [row(1), row(2)], NOW)).toEqual({ added: 0 });
+    expect(count('logbook_imports', `where id = 'second'`)).toBe(0);
+    expect(count('logbook_imports')).toBe(1);
   });
 });

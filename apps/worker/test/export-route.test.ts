@@ -261,11 +261,11 @@ describe('export route', () => {
       ('is1', 'li1', '${me.id}', '2024-03-15', 1, 'V4', 4, 1, 4, 'Crimpy arete', 'key-mine', ${NOW - HOUR}),
       ('is2', 'li2', '${other.id}', '2024-03-16', 1, 'V9', 9, 0, null, 'theirs', 'key-theirs', ${NOW})`);
     const text = await (await call(me.cookie)).text();
-    const body = JSON.parse(text) as { imported_sends: Record<string, unknown>[]; logbook_imports: Record<string, unknown>[] };
-    expect(body.imported_sends).toEqual([
+    const body = JSON.parse(text) as { importedSends: Record<string, unknown>[]; logbookImports: Record<string, unknown>[] };
+    expect(body.importedSends).toEqual([
       { id: 'is1', day: '2024-03-15', at: 1, gradeLabel: 'V4', gradeNumeric: 4, flash: 1, stars: 4, note: 'Crimpy arete', createdAt: NOW - HOUR },
     ]);
-    expect(body.logbook_imports).toEqual([{ id: 'li1', createdAt: NOW - HOUR, rowsAdded: 1, rowsSkipped: 0, removedAt: null }]);
+    expect(body.logbookImports).toEqual([{ id: 'li1', createdAt: NOW - HOUR, rowsAdded: 1, rowsSkipped: 0, removedAt: null }]);
     for (const leak of ['key-mine', 'key-theirs', 'theirs', 'li2']) expect(text).not.toContain(leak);
   });
 });

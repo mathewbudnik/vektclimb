@@ -114,8 +114,8 @@ exportRoutes.get('/', async (c) => {
         gymPosts: gymPosts.results,
         gymFollows: gymFollows.results,
         missingClimbReports: named(missingClimbReports.results),
-        imported_sends: importedSends.results,
-        logbook_imports: logbookImports.results,
+        importedSends: importedSends.results,
+        logbookImports: logbookImports.results,
         lists: (lists.results as { id: string; name: string; isPublic: number; createdAt: number; updatedAt: number }[]).map(({ isPublic, ...l }) => ({
           ...l,
           public: isPublic === 1,

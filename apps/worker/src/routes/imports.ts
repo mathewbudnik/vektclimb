@@ -17,7 +17,7 @@ import { gymNoonMs, localDay } from '../visits';
 const FALLBACK_TZ = 'America/Chicago';
 const HOUR_MS = 3_600_000;
 const PRUNE_AFTER_MS = 30 * 24 * HOUR_MS;
-const CHUNK = 500;
+const CHUNK = 500; // rows, as well as the byte budget
 const SAMPLE = 5;
 
 type C = Context<{ Bindings: Env }>;
@@ -37,10 +37,22 @@ const refuse = (c: C, status: 413 | 422 | 429, body: Record<string, unknown>): n
 /** The raw file as text. 413 over the size cap (whatever Content-Length says), 422 `not_text` for bad UTF-8 or a NUL byte. */
 export async function readBody(c: C): Promise<string> {
   if (Number(c.req.header('content-length')) > IMPORT_MAX_BYTES) refuse(c, 413, { error: 'too_large', max: IMPORT_MAX_BYTES });
-  const bytes = await c.req.arrayBuffer();
-  if (bytes.byteLength > IMPORT_MAX_BYTES) refuse(c, 413, { error: 'too_large', max: IMPORT_MAX_BYTES });
+  // Read as a stream and stop at the cap: a lying or missing Content-Length can't make the worker buffer more.
+  const reader = c.req.raw.body?.getReader();
+  const bytes = new Uint8Array(IMPORT_MAX_BYTES);
+  let total = 0;
+  while (reader) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (total + value.byteLength > IMPORT_MAX_BYTES) {
+      await reader.cancel();
+      refuse(c, 413, { error: 'too_large', max: IMPORT_MAX_BYTES });
+    }
+    bytes.set(value, total);
+    total += value.byteLength;
+  }
   try {
-    const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(bytes);
+    const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(bytes.subarray(0, total));
     if (!text.includes('\u0000')) return text;
   } catch {
     // falls through to the refusal
@@ -55,21 +67,30 @@ export type KeyedRow = {
   id: string; day: string; at: number; gradeLabel: string; gradeNumeric: number; flash: boolean; stars: number | null; note: string | null; key: string;
 };
 
-const keyed = async (rows: ImportRow[], tz: string): Promise<KeyedRow[]> =>
+/** A climb dated today is stored at `now` when gym noon hasn't come yet, so the readers' `at <= now` still finds it. */
+const keyed = async (rows: ImportRow[], tz: string, now: number): Promise<KeyedRow[]> =>
   Promise.all(
     rows.map(async (r) => ({
-      id: crypto.randomUUID(), day: r.day, at: gymNoonMs(r.day, tz), gradeLabel: r.gradeLabel, gradeNumeric: r.gradeNumeric,
+      id: crypto.randomUUID(), day: r.day, at: Math.min(gymNoonMs(r.day, tz), now), gradeLabel: r.gradeLabel, gradeNumeric: r.gradeNumeric,
       flash: r.flash, stars: r.stars, note: r.note, key: await sha256Hex(rowKeySource(r)),
     })),
   );
 
-/** How many of these keys the player already has. Each key is counted once, whatever the file repeats. */
+const KEYS_PER_QUERY = 500;
+const JSON_BUDGET = 64 * 1024;
+
+/** How many of these keys the player already has. Each key is counted once, whatever the file repeats; 500 keys (about 34 KB) per query. */
 async function alreadyHave(db: D1Database, userId: string, keys: string[]): Promise<number> {
-  const { results } = await db
-    .prepare('SELECT row_key FROM imported_sends WHERE user_id = ?1 AND row_key IN (SELECT value FROM json_each(?2))')
-    .bind(userId, JSON.stringify([...new Set(keys)]))
-    .all();
-  return results.length;
+  const unique = [...new Set(keys)];
+  let have = 0;
+  for (let i = 0; i < unique.length; i += KEYS_PER_QUERY) {
+    const { results } = await db
+      .prepare('SELECT row_key FROM imported_sends WHERE user_id = ?1 AND row_key IN (SELECT value FROM json_each(?2))')
+      .bind(userId, JSON.stringify(unique.slice(i, i + KEYS_PER_QUERY)))
+      .all();
+    have += results.length;
+  }
+  return have;
 }
 
 const INSERT_CHUNK = `INSERT INTO imported_sends (id, import_id, user_id, day, at, grade_label, grade_numeric, flash, stars, note, row_key, created_at)
@@ -79,34 +100,53 @@ const INSERT_CHUNK = `INSERT INTO imported_sends (id, import_id, user_id, day, a
   WHERE EXISTS (SELECT 1 FROM logbook_imports WHERE id = ?1)
   ON CONFLICT (user_id, row_key) DO NOTHING`;
 
-class ImportRateLimited extends Error {}
+/** The header insert wrote nothing: the hour's imports are used, or the file would pass IMPORTED_MAX. Nothing else was written. */
+class ImportRefused extends Error {}
+
+const byteLength = (text: string) => new TextEncoder().encode(text).length;
 
 /**
- * One batch (one D1 transaction): the header row that counts against the hourly limit, the chunk inserts, then the counts.
- * Rows the player already has are skipped. Throws `ImportRateLimited` when the hour's imports are used, with nothing written.
+ * One batch (one D1 transaction): the header row that counts against the hourly limit and the 10,000 cap, the chunk inserts,
+ * then the counts. A chunk is as many rows as fit in 64 KB of JSON (and at most `opts.chunk` rows). Rows the player already
+ * has are skipped. A batch that adds nothing leaves no header row. Throws `ImportRefused` with nothing written when the header
+ * insert was refused. `opts.toAdd` is how many rows are new (default: all of them).
  */
 export async function commitRows(
-  db: D1Database, userId: string, importId: string, rows: KeyedRow[], now: number, opts: { chunk?: number } = {},
+  db: D1Database, userId: string, importId: string, rows: KeyedRow[], now: number, opts: { chunk?: number; toAdd?: number } = {},
 ): Promise<{ added: number }> {
-  const size = opts.chunk ?? CHUNK;
+  const maxRows = opts.chunk ?? CHUNK;
   const limitInsert = db
-    .prepare(`INSERT INTO logbook_imports (id, user_id, created_at) SELECT ?1, ?2, ?3 WHERE (SELECT count(*) FROM logbook_imports WHERE user_id = ?2 AND created_at > ?4) < ?5`)
-    .bind(importId, userId, now, now - HOUR_MS, IMPORTS_PER_HOUR);
+    .prepare(
+      `INSERT INTO logbook_imports (id, user_id, created_at) SELECT ?1, ?2, ?3
+       WHERE (SELECT count(*) FROM logbook_imports WHERE user_id = ?2 AND created_at > ?4) < ?5
+         AND (SELECT count(*) FROM imported_sends WHERE user_id = ?2) + ?6 <= ?7`,
+    )
+    .bind(importId, userId, now, now - HOUR_MS, IMPORTS_PER_HOUR, opts.toAdd ?? rows.length, IMPORTED_MAX);
   const chunks: D1PreparedStatement[] = [];
-  for (let i = 0; i < rows.length; i += size) {
-    const json = JSON.stringify(
-      rows.slice(i, i + size).map((r) => ({ id: r.id, day: r.day, at: r.at, gl: r.gradeLabel, gn: r.gradeNumeric, f: r.flash ? 1 : 0, s: r.stars, n: r.note, k: r.key })),
-    );
-    chunks.push(db.prepare(INSERT_CHUNK).bind(importId, userId, json, now));
+  let part: string[] = [];
+  let bytes = 2;
+  const flush = () => {
+    if (part.length > 0) chunks.push(db.prepare(INSERT_CHUNK).bind(importId, userId, `[${part.join(',')}]`, now));
+    part = [];
+    bytes = 2;
+  };
+  for (const r of rows) {
+    const item = JSON.stringify({ id: r.id, day: r.day, at: r.at, gl: r.gradeLabel, gn: r.gradeNumeric, f: r.flash ? 1 : 0, s: r.stars, n: r.note, k: r.key });
+    const size = byteLength(item) + 1;
+    if (part.length > 0 && (part.length >= maxRows || bytes + size > JSON_BUDGET)) flush();
+    part.push(item);
+    bytes += size;
   }
+  flush();
   const counts = db
     .prepare(
       `UPDATE logbook_imports SET rows_added = (SELECT count(*) FROM imported_sends WHERE import_id = ?1),
          rows_skipped = ?2 - (SELECT count(*) FROM imported_sends WHERE import_id = ?1) WHERE id = ?1`,
     )
     .bind(importId, rows.length);
-  const [limit, ...rest] = await db.batch([limitInsert, ...chunks, counts]);
-  if (limit!.meta.changes === 0) throw new ImportRateLimited();
+  const noEmpty = db.prepare('DELETE FROM logbook_imports WHERE id = ?1 AND rows_added = 0').bind(importId);
+  const [limit, ...rest] = await db.batch([limitInsert, ...chunks, counts, noEmpty]);
+  if (limit!.meta.changes === 0) throw new ImportRefused();
   return { added: rest.slice(0, chunks.length).reduce((sum, r) => sum + r.meta.changes, 0) };
 }
 
@@ -124,7 +164,7 @@ importRoutes.post('/preview', async (c) => {
   await refuseIfSuspended(c, player.id);
   const db = c.env.DB;
   const { rows, errors, tz } = await readFile(c, db, Date.now());
-  const keys = await keyed(rows, tz);
+  const keys = await keyed(rows, tz, Date.now());
   const have = await alreadyHave(db, player.id, keys.map((k) => k.key));
   return c.json({
     toAdd: new Set(keys.map((k) => k.key)).size - have,
@@ -144,7 +184,7 @@ importRoutes.post('/', async (c) => {
   if (errors.length > 0) {
     return c.json({ error: 'invalid_rows', errorCount: errors.length, errors: errors.slice(0, IMPORT_ERRORS_SHOWN) satisfies RowError[] }, 422);
   }
-  const keys = await keyed(rows, tz);
+  const keys = await keyed(rows, tz, now);
   const toAdd = new Set(keys.map((k) => k.key)).size - (await alreadyHave(db, player.id, keys.map((k) => k.key)));
   const held = await db.prepare('SELECT count(*) AS n FROM imported_sends WHERE user_id = ?').bind(player.id).first<{ n: number }>();
   if ((held?.n ?? 0) + toAdd > IMPORTED_MAX) return c.json({ error: 'import_limit', max: IMPORTED_MAX }, 422);
@@ -161,11 +201,15 @@ importRoutes.post('/', async (c) => {
 
   const id = crypto.randomUUID();
   try {
-    const { added } = await commitRows(db, player.id, id, keys, now);
+    const { added } = await commitRows(db, player.id, id, keys, now, { toAdd });
+    if (added === 0) return c.json({ error: 'nothing_to_add', message: 'Every climb in this file is already imported' }, 422);
     return c.json({ id, added, skipped: keys.length - added } satisfies ImportResult);
   } catch (e) {
-    if (e instanceof ImportRateLimited) return c.json({ error: 'rate_limited' }, 429);
-    throw e;
+    if (!(e instanceof ImportRefused)) throw e;
+    // Another commit got in between the checks and the batch: say which limit it was.
+    const now2 = await db.prepare('SELECT count(*) AS n FROM imported_sends WHERE user_id = ?').bind(player.id).first<{ n: number }>();
+    if ((now2?.n ?? 0) + toAdd > IMPORTED_MAX) return c.json({ error: 'import_limit', max: IMPORTED_MAX }, 422);
+    return c.json({ error: 'rate_limited' }, 429);
   }
 });
 
