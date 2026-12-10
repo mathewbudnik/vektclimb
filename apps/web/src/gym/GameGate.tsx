@@ -5,7 +5,7 @@ import { InboxBell } from '../inbox/InboxBell';
 import { useGameOn } from './useGameOn';
 import { useGymPayloadPending } from './useGymPayload';
 
-/** A screen that exists only where the territory game is on. A loading line until the gym has loaded (useGameOn says on while loading), then the screen or a redirect to the map. Offline with no saved gym nothing is loading, so the screen shows (game assumed on). */
+/** A screen that exists only where the territory game is on. A loading line until the gym has loaded (useGameOn says off while loading), then the screen or a redirect to the map. Offline with no saved gym nothing is loading and the game counts as off, so it redirects to the map. */
 export function GameGate({ children }: { children: ReactNode }) {
   const pending = useGymPayloadPending();
   const gameOn = useGameOn();

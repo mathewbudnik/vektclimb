@@ -57,6 +57,9 @@ const session = (over: Partial<SessionCardData> = {}): SessionCardData => ({
   ...over,
 });
 
+// These tests cover the game-on wording; useGameOn is false until a gym loads.
+vi.mock('../gym/useGameOn', () => ({ useGameOn: () => true }));
+
 const response = (over: Partial<FeedResponse> = {}): FeedResponse => ({ cards: [], nextBefore: null, caughtUp: false, suggestions: null, ...over });
 
 function render(node: ReactNode, seed?: { view: 'following' | 'crew' | 'gym'; data: FeedResponse }) {

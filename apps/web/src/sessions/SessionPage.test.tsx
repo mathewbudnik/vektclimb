@@ -64,6 +64,9 @@ const detail = (over: Partial<SessionDetail> = {}): SessionDetail => ({
   ...over,
 });
 
+// These tests cover the game-on wording; useGameOn is false until a gym loads.
+vi.mock('../gym/useGameOn', () => ({ useGameOn: () => true }));
+
 /** Signed in as Boodnik (u-me), so the safety menus know who "you" are. */
 const client = () => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });

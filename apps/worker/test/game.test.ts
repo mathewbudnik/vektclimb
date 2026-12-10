@@ -11,4 +11,9 @@ describe('gameOn', () => {
     expect(gameOn({ GAME_OFF_GYMS: ' SST , memorial' }, 'memorial')).toBe(false);
     expect(gameOn({ GAME_OFF_GYMS: ' SST , memorial' }, 'katy')).toBe(true);
   });
+  it('is off for every gym when the list has a star', () => {
+    for (const slug of ['sst', 'memorial', 'KATY']) expect(gameOn({ GAME_OFF_GYMS: '*' }, slug)).toBe(false);
+    expect(gameOn({ GAME_OFF_GYMS: ' * ' }, 'sst')).toBe(false);
+    expect(gameOn({ GAME_OFF_GYMS: 'sst,*' }, 'memorial')).toBe(false);
+  });
 });

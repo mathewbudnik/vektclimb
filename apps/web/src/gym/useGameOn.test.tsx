@@ -18,8 +18,8 @@ const shown = (seed?: { game: boolean }) => {
 };
 
 describe('useGameOn', () => {
-  it('is true while the gym is loading', () => {
-    expect(shown()).toContain('true');
+  it('is false while the gym is loading', () => {
+    expect(shown()).toContain('false');
   });
   it('is true when the gym has the game on', () => {
     expect(shown({ game: true })).toContain('true');
