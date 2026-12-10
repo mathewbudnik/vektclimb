@@ -236,6 +236,29 @@ describe('exports', () => {
     expect(feedback).not.toMatch(/terrain-|holds-/);
   });
 
+  it('Spread and Feedback count the gym’s own tags from the setter climb, as Setters does (final review #2)', async () => {
+    const { sc1 } = seedGym();
+    const league = ((await (await f.call('POST', `${API}/tags`, { name: 'League Boulder', type: 'general', color: '#aa2200', icon: 'star' }, cookie)).json()) as { key: string; name: string }[]).find((t) => t.name === 'League Boulder')!;
+    // The climber map holds only the skills; the setter climb holds the gym tag too.
+    f.db.prepare('update setter_climbs set tags_json = ? where id = ?').run(JSON.stringify(['terrain-overhang', league.key]), sc1);
+    const spread = await json('reports/spread');
+    expect(spread.styles).toMatchObject({ 'terrain-overhang': 1, [league.key]: 1 });
+    const l1 = (await json('feedback')).climbs.find((c: { id: string }) => c.id === 'L1');
+    expect(l1.setterTags).toEqual(['terrain-overhang', league.key]);
+    expect(await (await get('export/spread.csv')).text()).toContain('Style,League Boulder,1');
+    expect(await (await get('export/feedback.csv')).text()).toContain('League Boulder');
+  });
+
+  it('a climb with no setter climb (a gym still on Plastic) keeps its own styles in Spread and Feedback', async () => {
+    seedGym();
+    const spread = await json('reports/spread');
+    // L1 is linked (setter climb: terrain-overhang); L3 has no setter climb and no styles of its own.
+    expect(spread.styles).toEqual({ 'terrain-overhang': 1 });
+    liveClimb('L4', 'ls1', 3, null, ['holds-jug']);
+    expect((await json('reports/spread')).styles).toMatchObject({ 'holds-jug': 1 });
+    expect((await json('feedback')).climbs.find((c: { id: string }) => c.id === 'L4').setterTags).toEqual(['holds-jug']);
+  });
+
   it('needs staff', async () => {
     const stranger = await f.signIn('Stranger');
     expect((await get('export/climbs.csv', stranger.cookie)).status).toBe(403);

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { ClimbEdit, SetterClimb, SetterTag } from '@vekt/shared';
 import { NOW } from './sets-fixture';
 import { owner, setterFixture, type SetterFixture } from './setter-fixture';
+import { addLiveClimb } from '../src/setter/publish';
 
 const API = '/api/setter';
 let f: SetterFixture;
@@ -123,7 +124,16 @@ describe('climbers only get the skills', () => {
     expect(row.style_tags_json).toBe('["holds-crimp"]');
   });
 
-  it("the board's style stays a skill", async () => {
+  it('a climb added to a set already up carries only the skills to the map', async () => {
+    f.db.exec(`insert into setter_climbs (id, set_id, wall_id, color_id, grade, tags_json, created_at, updated_at)
+      select 'late', set_id, wall_id, color_id, grade, '${JSON.stringify([gymKey, 'holds-crimp'])}', 0, 0 from setter_climbs where id = '${ids[0]}'`);
+    expect(await addLiveClimb(f.env, 'late', NOW)).toBe(true);
+    const row = f.db.prepare('select c.style_tags_json from climbs c join setter_climbs sc on sc.live_climb_id = c.id where sc.id = ?').get('late') as { style_tags_json: string };
+    expect(row.style_tags_json).toBe('["holds-crimp"]');
+    expect(tagsOf('late')).toEqual([gymKey, 'holds-crimp']);
+  });
+
+    it("the board's style stays a skill", async () => {
     const { slot } = await plan();
     const res = await f.call('POST', `${API}/climbs/${slot}/style`, { tag: gymKey }, cookie);
     expect(res.status).toBe(400);
