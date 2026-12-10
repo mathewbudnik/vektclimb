@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
 import type { BulkTag, BulkTagResult, SetterClimb, SetterTag, SetterWall } from '@vekt/shared';
 import { ClimbCard } from '../ClimbCard';
-import { KEYS } from '../api';
+import { KEYS, SetterError } from '../api';
 import { TagModeBar } from './TagModeBar';
-import { createTapper, hasTag, pickTag, revert, settle, tapFailLine, tagModeLabel, withSavedTags, writeSavedTags, type Pending, type Sent } from './tagMode';
+import { createTapper, hasTag, pickTag, revert, settle, tapFailLine, tapFullLine, tagModeLabel, withSavedTags, writeSavedTags, type Pending, type Sent } from './tagMode';
 import { hideCompleted } from './zoneList';
 
 const climb = (id: string, over: Partial<SetterClimb> = {}) => ({ id, grade: 3, colorId: 'red', status: 1, setterIds: [], tags: [], dateSet: 0, ...over }) as SetterClimb;
@@ -163,7 +163,7 @@ describe('tapping cards in tag mode', () => {
     const failed = createTapper(async () => {
       throw new Error('offline');
     });
-    expect(await failed.tap({ tag: 'tag-a', pending: new Map() }, climb('c1'), new Set(['c1']))!.done).toEqual({ ok: false, notice: null });
+    expect(await failed.tap({ tag: 'tag-a', pending: new Map() }, climb('c1'), new Set(['c1']))!.done).toEqual({ ok: false, notice: null, full: false });
   });
 
   it('hands the saved climb to onSaved before the tap counts as finished (audit S1)', async () => {
@@ -174,6 +174,29 @@ describe('tapping cards in tag mode', () => {
     await tapper.tap({ tag: 'tag-a', pending: new Map() }, climb('c1'), new Set(['c1']))!.done;
     expect(seen).toEqual([{ busy: true, finished: undefined, saved: [{ id: 'c1', version: 2, tags: ['tag-a'] }] }]);
     expect(tapper.finishedAt('c1')).toEqual(expect.any(Number));
+  });
+
+  it('a throwing onSaved never wedges the climb: the tap still finishes and the next one is sent', async () => {
+    const send = vi.fn(async (b: BulkTag) => ok(b.ids[0]!));
+    const tapper = createTapper(send, {
+      onSaved: () => {
+        throw new Error('cache write failed');
+      },
+    });
+    const first = tapper.tap({ tag: 'tag-a', pending: new Map() }, climb('c1'), new Set(['c1']))!;
+    expect(await first.done).toEqual({ ok: true, queued: false });
+    await Promise.resolve();
+    expect(tapper.busy('c1')).toBe(false);
+    await tapper.tap({ tag: 'tag-a', pending: first.pending }, climb('c1'), new Set(['c1']))!.done;
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('a climb already at 30 tags is reported as full, not as a failed call', async () => {
+    const full = createTapper(async () => {
+      throw new SetterError(400, 'invalid', [], undefined, undefined, undefined, 'tags');
+    });
+    expect(await full.tap({ tag: 'tag-a', pending: new Map() }, climb('c1'), new Set(['c1']))!.done).toEqual({ ok: false, notice: null, full: true });
+    expect(tapFullLine('V4 on Hummingbird 7')).toBe('V4 on Hummingbird 7 already has 30 tags.');
   });
 
   it('a tap kept on the phone stays lit until a read agrees: it never counts as finished (audit S3)', async () => {
@@ -201,6 +224,13 @@ describe('the wall cache after a tap (audit S1)', () => {
     expect(next.current!.climbs[0]).toMatchObject({ id: 'c1', version: 2, tags: ['tag-a'] });
     expect(next.current!.climbs[1]).toBe(w.current!.climbs[1]);
     expect(next.pending!.climbs[0]).toMatchObject({ id: 'p1', version: 8, tags: ['tag-b'] });
+  });
+
+  it('keeps a cached climb a later read already has at a newer version (another setter’s edit)', () => {
+    const w = wall({ current: set([climb('c1', { version: 5, tags: ['tag-b'] })]) });
+    expect(withSavedTags(w, [{ id: 'c1', version: 3, tags: ['tag-a'] }])).toBe(w);
+    expect(withSavedTags(w, [{ id: 'c1', version: 5, tags: ['tag-a'] }])).toBe(w);
+    expect(withSavedTags(w, [{ id: 'c1', version: 6, tags: ['tag-a'] }]).current!.climbs[0]).toMatchObject({ version: 6, tags: ['tag-a'] });
   });
 
   it('hands back the same wall when none of its climbs were saved', () => {

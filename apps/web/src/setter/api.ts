@@ -44,6 +44,8 @@ export class SetterError extends Error {
     readonly holder?: string,
     readonly count?: number,
     readonly wall?: string,
+    /** A 400's field ("tags": a climb would pass 30 tags). */
+    readonly field?: string,
   ) {
     super(code);
   }
@@ -56,8 +58,8 @@ export async function call<T = unknown>(method: string, path: string, body?: unk
     headers: body === undefined ? undefined : { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  const json = (await res.json().catch(() => null)) as { error?: string; holders?: string[]; holder?: string; count?: number; wall?: string } | null;
-  if (!res.ok) throw new SetterError(res.status, json?.error ?? `http_${res.status}`, json?.holders, json?.holder, json?.count, json?.wall);
+  const json = (await res.json().catch(() => null)) as { error?: string; holders?: string[]; holder?: string; count?: number; wall?: string; field?: string } | null;
+  if (!res.ok) throw new SetterError(res.status, json?.error ?? `http_${res.status}`, json?.holders, json?.holder, json?.count, json?.wall, json?.field);
   return json as T;
 }
 

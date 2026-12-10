@@ -59,12 +59,11 @@ describe('tag icons', () => {
     expect(html).toContain('#aa2200');
     expect(html).toContain('aria-hidden="true"');
   });
-  it('draws a dark icon on yellow and orange, white on red: whichever reads better against the fill (audit S9)', () => {
+  it('draws a white icon unless white is under 3:1 on the fill, then a dark one (audit S9)', () => {
     expect(badgeInk('#d9a400')).toBe('dark');
     expect(badgeInk('#e07b24')).toBe('dark');
     expect(badgeInk('#ffffff')).toBe('dark');
-    expect(badgeInk('#d14343')).toBe('white');
-    expect(badgeInk('#6e56cf')).toBe('white');
+    for (const c of ['#d14343', '#3c9a5f', '#2f7fd1', '#6e56cf', '#c2469b', '#6b7280']) expect(badgeInk(c), c).toBe('white');
     expect(renderToStaticMarkup(<TagBadge tag={{ color: '#d9a400', icon: 'star' }} />)).not.toContain('text-white');
     expect(renderToStaticMarkup(<TagBadge tag={{ color: '#d14343', icon: 'star' }} />)).toContain('text-white');
   });

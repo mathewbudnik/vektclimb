@@ -39,7 +39,8 @@ export async function listTags(db: D1Database, gymId: string): Promise<SetterTag
 }
 
 /** A stored tag key's name, for CSVs: the gym's tag (removed ones too), "Plastic tag 252" for a key from Plastic's
- *  import, else the key itself. The web's tagName reads the same way. */
+ *  import, else the key itself. (The web's tagName falls back differently: "Gym tag" for an unknown tag- key and the
+ *  skill words for a skill id; a CSV keeps the raw key so nothing is lost.) */
 export async function tagNamer(db: D1Database, gymId: string): Promise<(key: string) => string> {
   const names = new Map((await listTags(db, gymId)).map((t) => [t.key, t.name]));
   return (key) => names.get(key) ?? (/^\d+$/.test(key) ? `Plastic tag ${key}` : key);

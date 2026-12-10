@@ -103,7 +103,8 @@ export const TAG_COLOR_NAMES: Record<(typeof TAG_COLORS)[number], string> = {
   '#6b7280': 'Grey',
 };
 
-/** The icon colour that stands out more from the fill (WCAG contrast): white, or the near-black of dark pages. */
+/** The icon colour on a fill: white, unless white's WCAG contrast on it is under 3:1 (yellow, orange, white); then the
+ *  near-black of dark pages. */
 const DARK_INK = '#121214';
 const luminance = (hex: string): number => {
   const [r, g, b] = [1, 3, 5].map((i) => {
@@ -114,11 +115,11 @@ const luminance = (hex: string): number => {
 };
 export const badgeInk = (fill: string): 'white' | 'dark' => {
   const l = luminance(fill);
-  return 1.05 / (l + 0.05) >= (l + 0.05) / (luminance(DARK_INK) + 0.05) ? 'white' : 'dark';
+  return 1.05 / (l + 0.05) >= 3 ? 'white' : 'dark';
 };
 
-/** The icon on a disc of the tag's colour, in white or near-black, whichever reads better on that colour. Decorative:
- *  the tag's name sits beside it. */
+/** The icon on a disc of the tag's colour, in white, or near-black on a fill too light for white. Decorative: the tag's
+ *  name sits beside it. */
 export function TagBadge({ tag, size = 'size-7' }: { tag: Pick<SetterTag, 'color' | 'icon'>; size?: string }) {
   const dark = badgeInk(tag.color) === 'dark';
   return (

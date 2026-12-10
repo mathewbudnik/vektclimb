@@ -40,7 +40,7 @@ import { TagsView } from './zone/TagsTab';
 import { PhotoTab } from './zone/PhotoTab';
 import { readZoneTab, setterCards, tagCounts, writeZoneTab, type ZoneTab } from './zone/tabData';
 import { TagModeBar } from './zone/TagModeBar';
-import { createTapper, hasTag, pickTag, revert, sendTap, settle, tagModeLabel, tapFailLine, writeSavedTags, type TagMode } from './zone/tagMode';
+import { createTapper, hasTag, pickTag, revert, sendTap, settle, tagModeLabel, tapFailLine, tapFullLine, writeSavedTags, type TagMode } from './zone/tagMode';
 import { NO_FILTER, filterClimbs, hideCompleted, menuItems, setProgress, sortClimbs, toggleId, withPicked, type Dir, type Filter, type MenuId, type Sort } from './zone/zoneList';
 
 type Shown = { kind: SetterSet['status']; shown: SetterSet | null };
@@ -230,7 +230,7 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
         return;
       }
       setTagMode((m) => (m && m.tag === tag ? { ...m, pending: revert(m.pending, c.id, t.on) } : m));
-      setTapProblem(out.notice ?? tapFailLine(tagName(gymTags, tag), climbLine(c)));
+      setTapProblem(out.notice ?? (out.full ? tapFullLine(climbLine(c)) : tapFailLine(tagName(gymTags, tag), climbLine(c))));
       void refresh().catch(() => undefined);
     });
   };

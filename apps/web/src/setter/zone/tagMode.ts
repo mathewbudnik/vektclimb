@@ -3,6 +3,7 @@
 // the taps the server now agrees with.
 import type { QueryClient } from '@tanstack/react-query';
 import type { BulkTag, BulkTagResult, SetterTag, SetterWall } from '@vekt/shared';
+import { SetterError } from '../api';
 import { tagNotice } from '../entry';
 import { sendOrQueue } from '../live/offlineQueue';
 import { tagName } from '../tags';
@@ -38,6 +39,9 @@ export const tagModeLabel = (tag: string, tags: SetterTag[], climb: string): str
 /** The tag mode bar's line for a tap that didn't save; `climb` is "V4 on Hummingbird 7". */
 export const tapFailLine = (tag: string, climb: string): string => `Couldn’t save ${tag} on ${climb}. Tap it again.`;
 
+/** The line for a tap refused because the climb has the most tags a climb can have. */
+export const tapFullLine = (climb: string): string => `${climb} already has 30 tags.`;
+
 /** Undoes a failed tap: the card goes back to what the server says, unless a later tap has changed it since. */
 export function revert(pending: Pending, id: string, on: boolean): Pending {
   if (pending.get(id) !== on) return pending;
@@ -47,8 +51,8 @@ export function revert(pending: Pending, id: string, on: boolean): Pending {
 }
 
 /** `queued`: kept on the phone until there's a connection. `notice`: the line for a skipped climb; null when the call
- *  itself failed. */
-export type TapOutcome = { ok: true; queued: boolean } | { ok: false; notice: string | null };
+ *  itself failed. `full`: refused because the climb already has 30 tags. */
+export type TapOutcome = { ok: true; queued: boolean } | { ok: false; notice: string | null; full?: boolean };
 /** What sendOrQueue answers. */
 export type Sent = { queued: true } | { queued: false; result: BulkTagResult };
 
@@ -75,10 +79,15 @@ export function createTapper(send: (body: BulkTag) => Promise<Sent>, { onSaved }
       const done = (chains.get(climb.id) ?? Promise.resolve()).then(() => send(body)).then(
         (sent): TapOutcome => {
           if (sent.queued) return { ok: true, queued: true };
-          onSaved?.(sent.result);
+          // The save landed whatever the page does with it: a throw here must not turn the tap into a failure.
+          try {
+            onSaved?.(sent.result);
+          } catch {
+            /* the next read brings the cache up to date */
+          }
           return sent.result.skipped.some((s) => s.id === climb.id) ? { ok: false, notice: tagNotice(sent.result) } : { ok: true, queued: false };
         },
-        (): TapOutcome => ({ ok: false, notice: null }),
+        (e): TapOutcome => ({ ok: false, notice: null, full: e instanceof SetterError && e.status === 400 && e.field === 'tags' }),
       );
       chains.set(climb.id, done);
       void done.then((out) => {
@@ -92,13 +101,15 @@ export function createTapper(send: (body: BulkTag) => Promise<Sent>, { onSaved }
   };
 }
 
-/** The wall with each saved climb's new version and tags, in whichever of the current and planned sets holds it. The
- *  same wall when none of them is on it. */
+/** The wall with each saved climb's new version and tags, in whichever of the current and planned sets holds it. A cached
+ *  climb already at that version or newer (a read brought in someone else's edit) is kept. The same wall when nothing
+ *  changes. */
 export function withSavedTags(wall: SetterWall, saved: BulkTagResult['saved']): SetterWall {
   const byId = new Map(saved.map((x) => [x.id, x]));
+  const newer = (c: { id: string; version: number }) => byId.has(c.id) && byId.get(c.id)!.version > c.version;
   const patch = (set: SetterWall['current']) => {
-    if (!set || !set.climbs.some((c) => byId.has(c.id))) return set;
-    return { ...set, climbs: set.climbs.map((c) => (byId.has(c.id) ? { ...c, version: byId.get(c.id)!.version, tags: byId.get(c.id)!.tags } : c)) };
+    if (!set || !set.climbs.some(newer)) return set;
+    return { ...set, climbs: set.climbs.map((c) => (newer(c) ? { ...c, version: byId.get(c.id)!.version, tags: byId.get(c.id)!.tags } : c)) };
   };
   const current = patch(wall.current);
   const pending = patch(wall.pending);
