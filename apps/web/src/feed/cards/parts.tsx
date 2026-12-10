@@ -138,7 +138,7 @@ export function PersonName({ person, you, go }: { person: FeedPerson; you: boole
       href={href}
       data-climber-link={person.userId}
       onClick={open(href, go)}
-      className="-my-[11px] inline-block max-w-full py-[11px] align-top text-fg hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
+      className="-my-[11px] inline-block max-w-full py-[11px] align-top text-fg hover:underline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-fg"
     >
       {person.name}
     </a>
