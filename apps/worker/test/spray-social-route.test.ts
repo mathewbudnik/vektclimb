@@ -106,6 +106,20 @@ describe('crowd grade', () => {
     db().prepare('update players set deleted_at = 1 where id = ?').run(users[2]!);
     expect((await read(x.R, x.a)).crowd).toMatchObject({ grade: null, votes: 2 });
   });
+  it('a voter changing their own vote never reads the others back out (0 then 17 with two other votes)', async () => {
+    seedVotes(x.a, [4, 9]);
+    await logSpray(x.Q, x.a);
+    for (const g of [0, 17]) {
+      expect((await putVote(x.Q, x.a, g)).status).toBe(200);
+      const s = await read(x.Q, x.a);
+      expect(s.crowd).toMatchObject({ grade: null, votes: 3, spread: null });
+      expect(s.you.vote).toBe(g);
+    }
+    // A non-voter sees the three; once a third other vote exists the voter sees the median of the others only.
+    expect((await read(x.R, x.a)).crowd.grade).toBe(9);
+    seedVotes(x.a, [6]);
+    expect((await read(x.Q, x.a)).crowd).toMatchObject({ grade: 6, votes: 4 });
+  });
   it('after the only send is undone the vote leaves the count and canVote is false; a new send wakes it', async () => {
     seedVotes(x.a, [4, 5]);
     const sent = (await (await logSpray(x.Q, x.a)).json()) as { log: { id: string } };
@@ -119,7 +133,7 @@ describe('crowd grade', () => {
     await logSpray(x.Q, x.a);
     const back = await read(x.Q, x.a);
     expect(back.you).toMatchObject({ canVote: true, vote: 9 });
-    expect(back.crowd).toMatchObject({ grade: 5, votes: 3 });
+    expect(back.crowd).toMatchObject({ grade: null, votes: 3 });
   });
 });
 
@@ -303,6 +317,16 @@ describe('GET /activity', () => {
       cursor = next.nextCursor;
     }
     expect(total).toBe(5);
+  });
+  it('a budget spent on hidden rows answers an empty page with a cursor that reaches the rest', async () => {
+    seedLogs(x.a, 70, { users: Array(70).fill(x.T.id), start: Date.now() - 2 * DAY, step: 1000 });
+    seedLogs(x.a, 5, { start: Date.now() - 3 * DAY, step: 1000 });
+    const page = await sends(await activity(x.R, x.a));
+    expect(page.items).toEqual([]);
+    expect(typeof page.nextCursor).toBe('string');
+    const next = await sends(await activity(x.R, x.a, page.nextCursor!));
+    expect(next.items).toHaveLength(5);
+    expect(next.nextCursor).toBeNull();
   });
   it('answers a forged or malformed cursor 400 invalid cursor', async () => {
     for (const cursor of ['!!!', 'e30', btoa(JSON.stringify({ v: 1, at: 'x', id: 'y' })), btoa(JSON.stringify({ v: 9, at: 1, id: 'y' })), 'x'.repeat(500)]) {

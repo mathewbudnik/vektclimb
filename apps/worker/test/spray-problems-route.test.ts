@@ -1000,7 +1000,9 @@ describe('S5: sends, deleting and the grade history', () => {
   it('a holds PATCH with another climber’s send is 409 has_sends; a name and grade PATCH is 200', async () => {
     const x = await world();
     const { id } = await create(x.P, x);
+    expect(await read(x.P, id)).toMatchObject({ canEdit: true, canEditHolds: true });
     await sendBy(x.Q, id);
+    expect(await read(x.P, id)).toMatchObject({ canEdit: true, canEditHolds: false });
     const swapped = roles(x).map((h, i) => (i === 7 ? { ...h, r: 'hand' as const } : h));
     const r = await patch(x.P, id, { baseVersion: 0, holds: swapped });
     expect(r.status).toBe(409);

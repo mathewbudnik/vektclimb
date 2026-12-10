@@ -1,3 +1,4 @@
+import { COMMENT_MAX } from './feed';
 // S3: problems on a spray wall. A problem is a set of holds on one photo, each with one role, plus a name, a V grade (or none),
 // a foot rule, up to 3 style tags and a description. Pure rules only: the worker validates with these and the phone uses them to
 // stop bad input before sending. Game-free: no XP, territory or league.
@@ -29,10 +30,10 @@ export type FootRuleKey = keyof typeof SPRAY_FOOT_RULES | 'custom';
  */
 export const hasLink = (s: string): boolean => /:\/\/|(^|[^\p{L}\p{N}])www\./iu.test(s.normalize('NFKC').replace(/[\p{Cf}\p{M}]/gu, ''));
 
-export type TextField = 'name' | 'description' | 'footRule';
+export type TextField = 'name' | 'description' | 'footRule' | 'comment';
 /** Which rule a free text breaks: for the phone to say what to fix. */
 export type TextRule = 'empty' | 'too_long' | 'bidi' | 'control' | 'marks' | 'unreadable' | 'link';
-const TEXT_MAX: Record<TextField, number> = { name: SPRAY_PROBLEM_NAME_MAX, description: SPRAY_PROBLEM_DESC_MAX, footRule: SPRAY_FOOT_RULE_TEXT_MAX };
+const TEXT_MAX: Record<TextField, number> = { name: SPRAY_PROBLEM_NAME_MAX, description: SPRAY_PROBLEM_DESC_MAX, footRule: SPRAY_FOOT_RULE_TEXT_MAX, comment: COMMENT_MAX };
 
 /** Length in code points, so one astral character counts once. */
 const cpLen = (s: string) => [...s].length;
@@ -48,7 +49,7 @@ export function textProblem(field: TextField, value: string): TextRule | null {
   if (s === '') return field === 'description' ? null : 'empty';
   if (cpLen(s) > TEXT_MAX[field]) return 'too_long';
   if (BIDI.test(s)) return 'bidi';
-  if ((field === 'description' ? MULTILINE_CONTROL : LINE_CONTROL).test(s)) return 'control';
+  if ((field === 'description' || field === 'comment' ? MULTILINE_CONTROL : LINE_CONTROL).test(s)) return 'control';
   if (/\p{M}{4,}/u.test(s)) return 'marks';
   if (!/[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(s)) return 'unreadable';
   return hasLink(s) ? 'link' : null;
@@ -58,6 +59,8 @@ const shapeOk = (field: TextField) => (s: string) => {
   const r = textProblem(field, s);
   return r === null || r === 'link';
 };
+/** A comment on a spray problem: the same text hygiene as a problem's text (newlines allowed), 500 characters, link refused by the route. */
+export const SprayCommentBodySchema = z.string().trim().refine(shapeOk('comment'));
 export const SprayProblemNameSchema = z.string().trim().refine(shapeOk('name'));
 const FootTextSchema = z.string().trim().refine(shapeOk('footRule'));
 /** Empty becomes null. */

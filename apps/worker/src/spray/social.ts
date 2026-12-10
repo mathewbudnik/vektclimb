@@ -191,7 +191,7 @@ spraySocialRoutes.post('/problems/:id/logs', async (c) => {
     if (!isUnique(e)) throw e;
     // A parallel post with the same client id got there first (the batch rolled back, act row and all).
     const won = await byClientId(db, body.clientId).first<LogRow>();
-    if (!won || won.user_id !== player.id) return fail('duplicate_client_id', 409);
+    if (!won || won.user_id !== player.id || won.problem_id !== id) return fail('duplicate_client_id', 409);
     return won.voided_at !== null ? c.json({ voided: true }) : c.json(answer(won));
   }
   if (results[0]!.meta.changes === 0) return (await explain(c, 'log', player.id, id)) ?? changed();
@@ -298,14 +298,18 @@ const LIVE_VOTES = (db: D1Database, problemId: string, viewerId: string) =>
     .bind(problemId, viewerId);
 
 type VoteRow = { grade: number; mine: number };
-/** The crowd as one viewer sees it: the lower median from three votes, and the spread only to a voter with three other voters. */
+/**
+ * The crowd as one viewer sees it. The grade needs `SPRAY_CROWD_MIN` votes other than the viewer's own and is their lower median, so
+ * a voter can't change their vote to read the others' back out of the answer (K7's rule). The spread shows only to a voter, with the
+ * same count of other voters; `votes` is every live vote.
+ */
 function crowdOf(rows: VoteRow[]): { crowd: SprayCrowd; mine: number | null } {
   const mine = rows.find((r) => r.mine === 1)?.grade ?? null;
-  const grades = rows.map((r) => r.grade);
+  const others = rows.filter((r) => r.mine !== 1).map((r) => r.grade);
   const tally = new Map<number, number>();
-  for (const g of grades) tally.set(g, (tally.get(g) ?? 0) + 1);
-  const spread = mine !== null && grades.length - 1 >= SPRAY_CROWD_MIN ? [...tally].sort((a, b) => a[0] - b[0]).map(([grade, n]) => ({ grade, n })) : null;
-  return { crowd: { grade: crowdGrade(grades), votes: grades.length, spread }, mine };
+  for (const r of rows) tally.set(r.grade, (tally.get(r.grade) ?? 0) + 1);
+  const spread = mine !== null && others.length >= SPRAY_CROWD_MIN ? [...tally].sort((a, b) => a[0] - b[0]).map(([grade, n]) => ({ grade, n })) : null;
+  return { crowd: { grade: crowdGrade(others), votes: rows.length, spread }, mine };
 }
 
 spraySocialRoutes.get('/problems/:id/social', async (c) => {
@@ -559,7 +563,7 @@ const COMMENT_FIELDS = 'sc.id, sc.problem_id, sc.author_id, sc.body, sc.created_
 const commentById = (db: D1Database, id: string) => db.prepare(`SELECT ${COMMENT_FIELDS} FROM spray_comments sc WHERE sc.id = ?1`).bind(id);
 const toComment = (r: CommentRow, viewerId: string, name: string): SprayComment => ({
   id: r.id,
-  author: { userId: r.author_id, name },
+  author: name === HIDDEN_NAME && r.author_id !== viewerId ? { userId: null, name } : { userId: r.author_id, name },
   body: r.body,
   at: r.created_at,
   editedAt: r.edited_at,

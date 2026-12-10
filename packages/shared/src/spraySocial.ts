@@ -1,7 +1,7 @@
 // S5: logs, votes, likes and comments on spray problems. Limits, body schemas, response schemas and the crowd grade. Pure rules:
 // the worker validates with these and the phone builds requests from them. Game-free: no XP, territory or league.
 import { z } from 'zod';
-import { CommentBodySchema } from './feed';
+import { SprayCommentBodySchema } from './sprayProblems';
 import { MAX_BOULDER_GRADE } from './setterRopes';
 import { NOTE_MAX } from './tags';
 
@@ -102,6 +102,10 @@ export const SpraySocialSchema = z.strictObject({
 });
 export type SpraySocial = z.infer<typeof SpraySocialSchema>;
 
+/**
+ * One page of sends. A page can come back with no `items` and a `nextCursor`: the read budget (3 rounds) went on rows this viewer may not see
+ * (hidden names, blocks, private days), so ask again with the cursor. `nextCursor` is null only when the list has ended.
+ */
 export const SprayActivityPageSchema = z.strictObject({
   items: z.array(
     z.strictObject({
@@ -117,9 +121,9 @@ export const SprayActivityPageSchema = z.strictObject({
 });
 export type SprayActivityPage = z.infer<typeof SprayActivityPageSchema>;
 
-export const SprayCommentCreateSchema = z.strictObject({ id: z.string().uuid(), body: CommentBodySchema.shape.body });
+export const SprayCommentCreateSchema = z.strictObject({ id: z.string().uuid(), body: SprayCommentBodySchema });
 export type SprayCommentCreate = z.infer<typeof SprayCommentCreateSchema>;
-export const SprayCommentPatchSchema = z.strictObject({ body: CommentBodySchema.shape.body });
+export const SprayCommentPatchSchema = z.strictObject({ body: SprayCommentBodySchema });
 export type SprayCommentPatch = z.infer<typeof SprayCommentPatchSchema>;
 
 export const SprayCommentSchema = z.strictObject({

@@ -203,7 +203,7 @@ function toProblem(row: ProblemRow, holds: HoldRow[], viewerId: string, setter: 
     own,
     canEdit,
     canDelete: own && row.has_sends === 0,
-    canEditHolds: canEdit && row.current_photo_id === row.photo_id && row.wall_status !== 'retired',
+    canEditHolds: canEdit && row.has_sends === 0 && row.current_photo_id === row.photo_id && row.wall_status !== 'retired',
     canHide: staff && row.status === 'published',
     hidden: row.hidden_at !== null,
     holds: holds.map((h) => ({ id: h.hold_id, role: h.role, points: JSON.parse(h.points) as Pt[], removed: h.removed_at !== null })),

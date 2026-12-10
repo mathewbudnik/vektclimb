@@ -90,6 +90,19 @@ describe('replays', () => {
     expect((await logSpray(x.Q, x.b, { clientId })).status).toBe(409);
     expect(count('spray_logs')).toBe(1);
   });
+  it('race: the same climber’s client id lands on another problem after the reads, so it is 409 duplicate_client_id, not a replay', async () => {
+    const clientId = uuid();
+    beforeBatch(() => {
+      const prob = db().prepare('select wall_id, gym_id from spray_problems where id = ?').get(x.b) as { wall_id: string; gym_id: string };
+      db()
+        .prepare(`insert into spray_logs (id, client_id, user_id, problem_id, wall_id, gym_id, result, tries, day, at, logged_at, note, updated_at) values (?, ?, ?, ?, ?, ?, 'send', 1, ?, 1, 1, null, 1)`)
+        .run(uuid(), clientId, x.Q.id, x.b, prob.wall_id, prob.gym_id, nowDay());
+    });
+    const r = await logSpray(x.Q, x.a, { clientId });
+    expect(r.status).toBe(409);
+    expect(await r.json()).toMatchObject({ error: 'duplicate_client_id' });
+    expect(count('spray_logs')).toBe(1);
+  });
   it('after an undo, a replay answers { voided: true } and the row stays voided', async () => {
     const clientId = uuid();
     const made = (await (await logSpray(x.Q, x.a, { clientId })).json()) as { log: { id: string } };

@@ -5,7 +5,7 @@
 // same accounts can't hide it again, and the daily limit still counts every report filed.
 import { AdminResolveSchema, ReportSchema, holdName, isCharacterId, isGymSlug, pieceName, type AdminReports, type ReportTarget } from '@vekt/shared';
 import { Hono } from 'hono';
-import { requireOwner, requirePlayer } from '../auth';
+import { ownerEmails, requireOwner, requirePlayer } from '../auth';
 import { deleteClipObjects, extFor, signMedia } from '../beta';
 import type { Env } from '../index';
 import { forgetEverywhere } from '../names';
@@ -27,7 +27,11 @@ export const SUSPENDED_FOREVER = 8.64e15;
  * The player behind a target: the player, the crew's founder, or the FA's namer. Null when it doesn't
  * exist; `named` is false for a climb whose FA has no name (nothing there to report).
  */
-async function ownerOf(db: D1Database, type: ReportTarget, id: string, includeDeleted = false, viewerId?: string): Promise<{ owner: string | null; named: boolean } | null> {
+/** The reporter is staff at the comment's gym (a `setter_staff` row, or an owner email in ?3), so a comment on a hidden problem can be reported by them. */
+const STAFF_OF_COMMENT_GYM = `EXISTS (SELECT 1 FROM user u WHERE u.id = ?2 AND (lower(trim(u.email)) IN (SELECT value FROM json_each(?3))
+  OR EXISTS (SELECT 1 FROM setter_staff st WHERE st.gym_id = k.gym_id AND st.email = lower(trim(u.email)) AND st.removed_at IS NULL)))`;
+
+async function ownerOf(db: D1Database, type: ReportTarget, id: string, includeDeleted = false, viewerId?: string, owners: ReadonlySet<string> = new Set()): Promise<{ owner: string | null; named: boolean } | null> {
   // A list is reportable only by someone who can open it (private, blocked, held, deleted and unknown are all null);
   // a suspend after it was deleted still finds its owner.
   if (type === 'list' && viewerId) {
@@ -54,11 +58,11 @@ async function ownerOf(db: D1Database, type: ReportTarget, id: string, includeDe
     const row = await db
       .prepare(
         `SELECT sc.author_id AS owner FROM spray_comments sc JOIN spray_problems k ON k.id = sc.problem_id JOIN spray_walls w ON w.id = k.wall_id JOIN spray_wall_photos p ON p.id = k.photo_id
-         WHERE sc.id = ?1 AND sc.deleted_at IS NULL AND ${problemVisibleSql('?2', '0')}
+         WHERE sc.id = ?1 AND sc.deleted_at IS NULL AND ${problemVisibleSql('?2', STAFF_OF_COMMENT_GYM)}
            AND sc.author_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?2 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?2)
            AND (sc.author_id = ?2 OR NOT EXISTS (SELECT 1 FROM moderation_holds h2 WHERE h2.target_type = 'spray_comment' AND h2.target_id = sc.id AND h2.resolved_at IS NULL))`,
       )
-      .bind(id, viewerId)
+      .bind(id, viewerId, JSON.stringify([...owners]))
       .first<{ owner: string }>();
     return row && { owner: row.owner, named: true };
   }
@@ -123,7 +127,7 @@ reportRoutes.post('/', async (c) => {
   if (targetType === 'clip' && !c.env.BETA) return c.json({ error: 'target_not_found' }, 404);
   // A list the reporter already reported is hidden from them by openList, so a repeat is answered before that lookup.
   if (targetType === 'list' && (await alreadyReported(db, u.id, targetType, targetId))) return c.json({ ok: true });
-  const target = await ownerOf(db, targetType, targetId, false, u.id);
+  const target = await ownerOf(db, targetType, targetId, false, u.id, ownerEmails(c.env));
   if (!target?.named) return c.json({ error: 'target_not_found' }, 404);
   if (target.owner === u.id) return c.json({ error: 'self' }, 400);
   const now = Date.now();

@@ -85,6 +85,17 @@ describe('POST', () => {
     expect(count('spray_comments')).toBe(0);
     expect(count('spray_acts')).toBe(0);
   });
+  it('refuses controls, line separators, implicit bidi marks, mark runs and punctuation-only text, on create and on edit', async () => {
+    const [ok] = seedComments(x.a, 1, { author: x.Q.id });
+    const bad = ['a\u0000b', 'a\u0007b', 'a\u2028b', 'a\u2029b', 'a\u200eb', 'a\u200fb', 'a\u061cb', 'a\u202eb', 'ab\u0301\u0302\u0303\u0304c', '...', '!!! ???', '\u200b\u200c'];
+    for (const body of bad) {
+      expect((await post(x.Q, x.a, { id: uuid(), body })).status, JSON.stringify(body)).toBe(400);
+      expect((await edit(x.Q, ok!, { body })).status, JSON.stringify(body)).toBe(400);
+    }
+    expect(count('spray_comments')).toBe(1);
+    // Newlines, joiners and emoji stay allowed.
+    for (const body of ['line one\nline two', 'a\u200db', 'fam 👨‍👩‍👧', 'می\u200cخواهم']) expect((await say(x.Q, x.a, body)).status, JSON.stringify(body)).toBe(201);
+  });
   it('a suspended player is 403, a signed-out caller 401', async () => {
     expect((await say(x.X, x.a, 'hi')).status).toBe(403);
     expect((await say(null, x.a, 'hi')).status).toBe(401);
@@ -147,6 +158,14 @@ describe('GET', () => {
     db().prepare("insert into reports (id, reporter_id, target_type, target_id, reason, created_at) values (?, ?, 'spray_comment', ?, 'spam', 1)").run(uuid(), x.S.id, q1!);
     expect(await ids(x.S)).toEqual([]);
     expect((await page(x.S, x.a)).total).toBe(0);
+  });
+  it('a hidden name carries no user id, except on the viewer’s own comment', async () => {
+    const [t] = seedComments(x.a, 1, { author: x.T.id });
+    const find = async (p: P) => (await page(p, x.a)).items.find((c) => c.id === t)!;
+    expect((await find(x.R)).author).toEqual({ userId: null, name: expect.any(String) });
+    expect((await find(x.Q)).author.userId).toBeNull(); // crewmate of P, not of T
+    expect((await find(x.T)).author).toMatchObject({ userId: x.T.id, name: 'Tess' });
+    expect((await find(x.R)).author.name).not.toBe('Tess');
   });
   it('hidden problem: P and S read, Q gets 404; a deleted comment is gone from the list and the total', async () => {
     seedComments(x.hp, 1);
@@ -236,6 +255,11 @@ describe('reports', () => {
     // A comment on a hidden problem is out of reach of anyone who can't read the problem.
     const [onHidden] = seedComments(x.hp, 1);
     expect((await report(x.Q, onHidden!)).status).toBe(404);
+  });
+  it('gym staff can report a comment on a hidden problem at their gym, a staffer of another gym cannot', async () => {
+    const [onHidden] = seedComments(x.hp, 1);
+    expect((await report(x.M, onHidden!)).status).toBe(404);
+    expect((await report(x.S, onHidden!)).status).toBe(200);
   });
   it('mine lists it', async () => {
     const [id] = seedComments(x.a, 1, { author: x.Q.id });
