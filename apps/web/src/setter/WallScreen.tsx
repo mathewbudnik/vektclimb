@@ -15,6 +15,7 @@ import { EntrySheet } from './EntrySheet';
 import { statusEdit, tagNotice } from './entry';
 import { notReadyLine, publishWall } from './apiPublish';
 import { sendOrQueue } from './live/offlineQueue';
+import { afterStatus } from './zone/afterStatus';
 import { dayOfMs } from './calendar';
 import { holdersLine, notYoursLine, othersRemoved, setTitle, readHideFinished, setEditBody, setEditMessage, statusChoices, statusMessage, writeHideFinished } from './wallList';
 import { Sheet } from './Sheet';
@@ -572,6 +573,9 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
               line = statusMessage(e);
             }
             await refresh().catch(() => undefined);
+            // Saved or queued: an unplaced climb opens on Location, a finished untagged one on Tags. A refusal opens nothing.
+            const row = line === null ? afterStatus(c, status) : null;
+            if (row) void navigate({ to: '/setter/$gym/climb/$climb', params: { gym: slug, climb: c.id }, search: { row } });
             return line;
           }}
         />
