@@ -688,6 +688,21 @@ From K3 on, each is also checked in the Android emulator.
 | S10 | **Stats and insights**: hardest send and flash, charts, setting accuracy (setter grade against the crowd), hold heatmap for staff | The heatmap shows the most-used holds | S5 |
 | Later | Automatic hold detection (no LEDs at Momentum) | — | Owner |
 
+**Additions from the gap check (2026-12-10; `docs/research/kaya/gap-check-2026-12-10.md`, public sources only).** Owner direction: parity first, so these join the order.
+
+| # | PR | Done when | Waits on |
+|---|---|---|---|
+| K21 | **Follow any gym.** Follow a gym from its page; new-set and news pushes come from every followed gym, not only the home gym. Can fold into K15. | Following Memorial sends its new-set push to a climber whose home gym is Silver Street | K15 |
+| K22 | **First-run checklist and body size.** A short Home checklist (turn on notifications, follow a friend, log a first climb, invite a friend with a link); optional height and reach on the profile. | A new account sees the checklist and ticks it off as it goes | — |
+| K23 | **Report a missing climb.** A button on the wall sheet and climb page that tells the gym a climb isn't in the app (arrives where setter feedback does). | The report reaches the setter's queue | K3 |
+| K24 | **CSV import of a past logbook.** One documented template (date, grade, optional stars, blanks allowed). | A sample CSV adds its rows to sessions and the pyramid | K6 |
+| K25 | **Attempt timer** on the climb page. Optional; last in the climber tier. | A rest timer runs and survives a screen lock | K3 |
+| S11 | **Spray-wall leaderboards:** this month and all time, climbers and setters, on the wall's page. | The leaderboard counts a test send | S5 |
+
+Folds into existing items (no new number):
+- **K10:** follow a setter's or climber's profile. **K18:** a scorecard line saying why a send isn't counting; a leaderboard that can be hidden until the end; restricted sign-up. **K19:** auto-placement into a category and the sandbag check. **K18 and S9:** a winner notice and a comp-start push.
+- **S3:** ungraded "?" problems; staff-managed foot-rule presets with free text still allowed; setter rules (a setter can always rename or regrade, can delete only if nobody has sent it, and a deleted account leaves the problem anonymous). **S4:** the foot-rule filter uses the presets; a try-me example problem on a new wall. **S5:** a problem's grade history. **S10:** week, month and all-time spray stats for climbers; staff monthly activity (active climbers, problems made, sends, grade breakdown).
+
 **Order notes:**
 - K1 and K2 come first: everything after them has to look right with the game off.
 - K3 unlocks most of the rest (stars, comments, lists, QR).
