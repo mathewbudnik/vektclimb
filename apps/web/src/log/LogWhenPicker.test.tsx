@@ -26,5 +26,15 @@ describe('LogWhenPicker', () => {
     expect(html).toContain('Logging for Fri 20 Nov');
     expect(html).toMatch(/data-log-when="today"[^>]*aria-pressed="false"/);
   });
+  it('shows "Pick a date" on the chip until a day is picked, then the day in words, with the input transparent over it', () => {
+    const empty = render('today');
+    expect(empty).toMatch(/data-log-when-label[^>]*>Pick a date</);
+    expect(empty).toContain('aria-label="Pick a date"');
+    expect(empty).toContain('opacity-0');
+    expect(empty).toContain('h-11');
+    const picked = render('2026-11-20');
+    expect(picked).toMatch(/data-log-when-label[^>]*>Fri 20 Nov</);
+    expect(picked).not.toMatch(/data-log-when-label[^>]*>Pick a date</);
+  });
   it('names a day in words', () => expect(whenLabel('2026-12-02')).toBe('Wed 2 Dec'));
 });

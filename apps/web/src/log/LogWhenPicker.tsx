@@ -31,21 +31,26 @@ export function LogWhenPicker({ value, onChange, min, max }: Props) {
         <button type="button" data-log-when="yesterday" aria-pressed={value === yesterday} onClick={() => onChange(yesterday)} className="vekt-chip px-3 text-[13px]">
           Yesterday
         </button>
-        <input
-          type="date"
-          data-log-when="pick"
-          aria-label="Pick a date"
-          min={min}
-          max={max}
-          value={picked ? value : ''}
-          onChange={(e) => {
-            const v = e.target.value;
-            if (v === '' || v === max) onChange('today');
-            else if (v >= min && v < max) onChange(v);
-          }}
-          className="h-11 min-w-0 rounded-full border border-hair bg-transparent px-3 text-[13px] data-[picked=true]:border-fg"
-          data-picked={picked}
-        />
+        {/* The chip shows its own text ("Pick a date", or the day in words): a native date input has no placeholder on Android and clips its value. The input sits over it, transparent, so the whole chip taps. */}
+        <span data-picked={picked} className="relative inline-flex h-11 min-w-[7rem] items-center justify-center rounded-full border border-hair px-3 text-[13px] data-[picked=true]:border-fg">
+          <span data-log-when-label aria-hidden="true" className="pointer-events-none whitespace-nowrap">
+            {picked ? whenLabel(value) : 'Pick a date'}
+          </span>
+          <input
+            type="date"
+            data-log-when="pick"
+            aria-label="Pick a date"
+            min={min}
+            max={max}
+            value={picked ? value : ''}
+            onChange={(e) => {
+              const v = e.target.value;
+              if (v === '' || v === max) onChange('today');
+              else if (v >= min && v < max) onChange(v);
+            }}
+            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+          />
+        </span>
       </div>
       {value !== 'today' && (
         <p data-log-when-confirm role="status" className="pb-1 text-[13px] text-fg-muted">
