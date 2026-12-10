@@ -54,11 +54,11 @@ function Card({ card, view, now, meId, meName, go }: { card: FeedCard; view: Fee
     case 'session':
       return <SessionCard card={card} view={view} now={now} go={go} />;
     case 'together':
-      return <TogetherCard card={card} view={view} now={now} meId={meId} />;
+      return <TogetherCard card={card} view={view} now={now} meId={meId} go={go} />;
     case 'raid':
       return <RaidCard card={card} view={view} now={now} go={go} />;
     case 'milestone':
-      return <MilestoneCard card={card} view={view} now={now} meId={meId} />;
+      return <MilestoneCard card={card} view={view} now={now} meId={meId} go={go} />;
     case 'night':
       return <NightCard card={card} view={view} now={now} />;
     case 'newSet':

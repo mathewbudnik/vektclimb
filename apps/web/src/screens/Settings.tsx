@@ -16,7 +16,7 @@ import { isNative } from '../native/platform';
 import { NotificationSettings } from '../push/NotificationSettings';
 import { CrewSettings } from '../settings/CrewSettings';
 import { FollowingSettings } from '../settings/FollowingSettings';
-import { BLOCKS_KEY, downloadMyData, fetchBlocks, postPrivacy, unblockPlayer } from '../safety/api';
+import { BLOCKS_KEY, downloadMyData, fetchBlocks, postPrivacy, postPrivateAccount, unblockPlayer } from '../safety/api';
 import { ApiError, saveProfile, useMe, useRefreshMe } from '../session';
 import { LEAGUE_KEY } from '../stack/useLeague';
 import { Lede } from './Stage';
@@ -100,9 +100,10 @@ function NameForm({ initialName, birthYear }: { initialName: string; birthYear: 
   );
 }
 
-function PrivacyToggle({ showName }: { showName: boolean }) {
+/** One optimistic privacy switch: a label, a note under it, and a line for a failed save. */
+function PrivacySwitch({ id, label, note, value, save }: { id: string; label: string; note: string; value: boolean; save: (on: boolean) => Promise<void> }) {
   const refresh = useRefreshMe();
-  const [on, setOn] = useState(showName);
+  const [on, setOn] = useState(value);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -112,7 +113,7 @@ function PrivacyToggle({ showName }: { showName: boolean }) {
     setBusy(true);
     setError('');
     try {
-      await postPrivacy(next);
+      await save(next);
       await refresh();
     } catch {
       setOn(!next);
@@ -125,14 +126,14 @@ function PrivacyToggle({ showName }: { showName: boolean }) {
   return (
     <div className="flex flex-col gap-1">
       <div className="flex min-h-11 items-center justify-between gap-4">
-        <span id="privacy-label" className="text-[15px]">
-          Show my name to everyone
+        <span id={id} className="text-[15px]">
+          {label}
         </span>
         <button
           type="button"
           role="switch"
           aria-checked={on}
-          aria-labelledby="privacy-label"
+          aria-labelledby={id}
           disabled={busy}
           onClick={() => void toggle()}
           className={`vekt-press relative h-7 w-12 shrink-0 rounded-full transition-colors after:absolute after:-inset-x-1 after:-inset-y-2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-50 ${on ? 'bg-indigo' : 'bg-hair-strong'}`}
@@ -143,13 +144,35 @@ function PrivacyToggle({ showName }: { showName: boolean }) {
           />
         </button>
       </div>
-      <p className="text-[15px] leading-[1.4] text-fg-muted">
-        When off, people outside your crew see &quot;A climber&quot;. Your sends count the same.
-      </p>
+      <p className="text-[15px] leading-[1.4] text-fg-muted">{note}</p>
       <p role="alert" className="min-h-5 text-[15px] font-medium">
         {error}
       </p>
     </div>
+  );
+}
+
+function PrivacyToggle({ showName }: { showName: boolean }) {
+  return (
+    <PrivacySwitch
+      id="privacy-label"
+      label="Show my name to everyone"
+      note={'When off, people outside your crew see "A climber". Your sends count the same.'}
+      value={showName}
+      save={postPrivacy}
+    />
+  );
+}
+
+function PrivateAccountToggle({ privateAccount }: { privateAccount: boolean }) {
+  return (
+    <PrivacySwitch
+      id="private-account-label"
+      label="Private account"
+      note="Others see only your name on your profile. Your sessions still show in the feed; to hide one, make that session private."
+      value={privateAccount}
+      save={postPrivateAccount}
+    />
   );
 }
 
@@ -345,6 +368,7 @@ export function SettingsScreen() {
         </Section>
         <Section title="Privacy">
           <PrivacyToggle showName={me.data.showName} />
+          <PrivateAccountToggle privateAccount={me.data.privateAccount} />
           <BlockedList />
         </Section>
         <Section title="Notifications">

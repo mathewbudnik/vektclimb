@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider, type InfiniteData } from '@tanstack/react-query';
-import type { FeedPerson, FeedResponse, SessionCard as SessionCardData, SessionDetail, TogetherCard as TogetherCardData } from '@vekt/shared';
+import type { FeedPerson, FeedResponse, MilestoneCard as MilestoneCardData, SessionCard as SessionCardData, SessionDetail, TogetherCard as TogetherCardData } from '@vekt/shared';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeedList } from '../screens/Feed';
 import { PRIVATE_NOTE, SessionCard, shareTitle } from './cards/SessionCard';
+import { MilestoneCard } from './cards/MilestoneCard';
 import { TogetherCard } from './cards/TogetherCard';
 import { feedKey } from './useFeed';
 import { feedRespectCache, sessionRespectCache, socialLine, toggleRespect } from './Respect';
@@ -297,5 +298,54 @@ describe('TogetherCard', () => {
     expect(html).toMatch(/data-respect="u-lena:sst:2026-12-04"[^>]*aria-pressed="false"/);
     expect(html).toMatch(/data-respect="me:sst:2026-12-04"[^>]*disabled=""/);
     expect(html).toContain('Respect on your session: 2');
+  });
+});
+
+describe('names open the climber page', () => {
+  const link = (html: string) => html.match(/data-climber-link="([^"]+)"/g) ?? [];
+
+  it('a session card links a shown person to /climber/<id>', () => {
+    const html = card(session());
+    expect(html).toMatch(/<a[^>]*href="\/climber\/u-lena"[^>]*data-climber-link="u-lena"|<a[^>]*data-climber-link="u-lena"[^>]*href="\/climber\/u-lena"/);
+    // Name and avatar are two links, one tab stop.
+    expect(link(html)).toHaveLength(2);
+    expect(html).toContain('tabindex="-1"');
+  });
+
+  it('encodes the id in the path', () => {
+    expect(card(session({ person: person({ userId: 'u a/b' }) }))).toContain('href="/climber/u%20a%2Fb"');
+  });
+
+  it('"A climber" and your own session have no link', () => {
+    expect(link(card(session({ person: person({ name: 'A climber' }) })))).toHaveLength(0);
+    expect(link(card(session({ own: true })))).toHaveLength(0);
+  });
+
+  it('a milestone card links the person', () => {
+    const m = { id: 'm1', type: 'milestone', at: NOW, person: person(), kind: 'grade', value: 'V5', detail: 'x', congrats: 0, mine: false } as unknown as MilestoneCardData;
+    const html = render(<MilestoneCard card={m} view="following" now={NOW} meId="me" go={go} />);
+    expect(link(html).length).toBeGreaterThan(0);
+    expect(html).toContain('href="/climber/u-lena"');
+    expect(link(render(<MilestoneCard card={{ ...m, person: person({ name: 'A climber' }) }} view="following" now={NOW} meId="me" go={go} />))).toHaveLength(0);
+  });
+
+  it('a together row links another climber, not you', () => {
+    const t: TogetherCardData = {
+      id: 'together:x',
+      type: 'together',
+      at: NOW,
+      gym: 'sst',
+      day: '2026-12-04',
+      start: NOW - 1000,
+      end: NOW,
+      people: [
+        { person: person(), sessionId: 'u-lena:sst:2026-12-04', sends: 6, hardest: 'V5', piecesTaken: [], reactions: { counts: { SEND: 0, BURL: 0, CLEAN: 0, RESPECT: 0 }, mine: [] } },
+        { person: person({ userId: 'me', name: 'Max' }), sessionId: 'me:sst:2026-12-04', sends: 4, hardest: 'V3', piecesTaken: [], reactions: { counts: { SEND: 0, BURL: 0, CLEAN: 0, RESPECT: 0 }, mine: [] } },
+      ],
+      pieceNames: [],
+    };
+    const html = render(<TogetherCard card={t} view="following" now={NOW} meId="me" go={go} />);
+    expect(html).toContain('href="/climber/u-lena"');
+    expect(html).not.toContain('href="/climber/me"');
   });
 });

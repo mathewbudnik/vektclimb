@@ -1,19 +1,24 @@
 import type { AdminAction, AdminReports, Report, ReportTarget } from '@vekt/shared';
 import { ApiError } from '../session';
 
-/** Private mode: false hides your name from people outside your crew. */
-export async function postPrivacy(showName: boolean): Promise<void> {
+async function postPrivacyKey(body: { showName: boolean } | { privateAccount: boolean }): Promise<void> {
   const res = await fetch('/api/me/privacy', {
     method: 'POST',
     credentials: 'same-origin',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ showName }),
+    body: JSON.stringify(body),
   });
   if (!res.ok) {
     const json = (await res.json().catch(() => ({}))) as { error?: string; field?: string };
     throw new ApiError(res.status, json.error ?? 'failed', json.field);
   }
 }
+
+/** Private mode: false hides your name from people outside your crew. */
+export const postPrivacy = (showName: boolean) => postPrivacyKey({ showName });
+
+/** Private account: true cuts your climber page down to your name for everyone else. */
+export const postPrivateAccount = (on: boolean) => postPrivacyKey({ privateAccount: on });
 
 async function send(url: string, method: 'POST' | 'DELETE', body: unknown): Promise<void> {
   const res = await fetch(url, { method, credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });

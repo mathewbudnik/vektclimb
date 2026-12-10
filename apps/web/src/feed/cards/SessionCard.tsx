@@ -161,7 +161,7 @@ export function SessionCard({ card, view, now, go }: CardProps<SessionCardData> 
 
   return (
     <article data-feed-card="session" data-private={card.private || undefined} className={cardClass}>
-      <Who person={card.person} you={card.own} gym={card.gym} at={card.at} now={now} extra={card.private ? ' · Private' : undefined} right={right} />
+      <Who person={card.person} you={card.own} gym={card.gym} at={card.at} now={now} extra={card.private ? ' · Private' : undefined} right={right} go={go} />
       <a
         href={href}
         data-session-link={card.id}
