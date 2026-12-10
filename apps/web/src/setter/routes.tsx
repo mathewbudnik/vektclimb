@@ -24,6 +24,7 @@ const CardsScreen = lazyRouteComponent(() => import('./data/CardsScreen'), 'Card
 const ExportScreen = lazyRouteComponent(() => import('./data/ExportScreen'), 'ExportScreen');
 const ClimberViewSettings = lazyRouteComponent(() => import('./data/ClimberViewSettings'), 'ClimberViewSettings');
 const GymMenuScreen = lazyRouteComponent(() => import('./data/GymMenuScreen'), 'GymMenuScreen');
+const ContactsScreen = lazyRouteComponent(() => import('./data/ContactsScreen'), 'ContactsScreen');
 const ManageScreen = lazyRouteComponent(() => import('./ManageScreen'), 'ManageScreen');
 const FixListScreen = lazyRouteComponent(() => import('./publishing/FixListScreen'), 'FixListScreen');
 
@@ -113,6 +114,7 @@ export const setterRoutes = <R extends AnyRoute>(root: R) => [
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/export', component: ExportScreen }),
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/climber-view', component: ClimberViewSettings }),
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/gym-menu', component: GymMenuScreen }),
+  createRoute({ getParentRoute: () => root, path: '/setter/$gym/contacts', component: ContactsScreen }),
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/fix/$date', component: FixListScreen }),
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/manage', component: ManageScreen }),
 ];

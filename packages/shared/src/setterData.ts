@@ -252,3 +252,16 @@ export const GymMenuSchema = z.object({ items: z.array(GymMenuItemSchema).max(10
 export type GymMenuEntry = z.infer<typeof GymMenuEntrySchema>;
 export type GymMenuItem = z.infer<typeof GymMenuItemSchema>;
 export type GymMenu = z.infer<typeof GymMenuSchema>;
+
+// Contacts: the people who would receive a gym's automated reports. Admins only; the email is stored lower-case.
+
+export const NewContactSchema = z.object({
+  firstName: z.string().trim().min(1).max(40),
+  lastName: z.string().trim().max(40),
+  email: z.string().trim().toLowerCase().max(120).email(),
+  role: z.string().trim().max(40),
+});
+export const ContactSchema = NewContactSchema.extend({ id: z.string().min(1).max(64) });
+export const ContactsSchema = z.object({ contacts: z.array(ContactSchema) });
+export type Contact = z.infer<typeof ContactSchema>;
+export type NewContact = z.infer<typeof NewContactSchema>;

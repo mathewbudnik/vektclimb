@@ -26,6 +26,7 @@ import { swapRoutes } from './swaps';
 import { setterCardRoutes } from './setterCards';
 import { tagRoutes } from './tags';
 import { gymMenuRoutes } from './gymMenu';
+import { contactsRoutes } from './contacts';
 
 export const setterRoutes = new Hono<{ Bindings: Env }>();
 
@@ -54,3 +55,4 @@ setterRoutes.route('/', dataRoutes);
 setterRoutes.route('/', publishDayRoutes);
 setterRoutes.route('/', setterCardRoutes);
 setterRoutes.route('/', gymMenuRoutes);
+setterRoutes.route('/', contactsRoutes);
