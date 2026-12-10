@@ -29,3 +29,6 @@ export function sentOnTryLine(climbs: { grade: string; sentOnTry?: number | null
 /** The note on a session page climb: "Flash", "4th try", or nothing. */
 export const climbTryNote = (c: { flash: boolean; sentOnTry?: number | null }): string =>
   c.flash ? 'Flash' : c.sentOnTry != null && c.sentOnTry >= 2 ? `${ordinal(c.sentOnTry)} try` : '';
+
+/** The one game-aware line on the delete confirm: only with the game on and a send that was scored. */
+export const deleteNote = (gameOn: boolean, scored: boolean): string | null => (gameOn && scored ? 'Points and walls it took stay as they are.' : null);

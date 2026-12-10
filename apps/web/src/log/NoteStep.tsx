@@ -32,7 +32,22 @@ export async function saveNote(userId: string, clientId: string, note: string, q
 }
 
 /** The open note: a text area with a counter. `initial` is the saved note being edited; saving it empty clears it. */
-export function NoteForm({ initial = '', failed = false, onSave, onCancel }: { initial?: string; failed?: boolean; onSave: (note: string) => void; onCancel: () => void }) {
+export function NoteForm({
+  initial = '',
+  failed = false,
+  dirty = false,
+  saveLabel = 'Save note',
+  onSave,
+  onCancel,
+}: {
+  initial?: string;
+  failed?: boolean;
+  /** Something beside the text changed (the edit panel's day), so Save is allowed on an unchanged empty note. */
+  dirty?: boolean;
+  saveLabel?: string;
+  onSave: (note: string) => void;
+  onCancel: () => void;
+}) {
   const [text, setText] = useState(initial);
   return (
     <form
@@ -40,7 +55,7 @@ export function NoteForm({ initial = '', failed = false, onSave, onCancel }: { i
       className="flex flex-col gap-2"
       onSubmit={(e) => {
         e.preventDefault();
-        if (canSave(text, initial)) onSave(text.trim());
+        if (dirty || canSave(text, initial)) onSave(text.trim());
       }}
     >
       <label className="flex flex-col gap-1">
@@ -66,8 +81,8 @@ export function NoteForm({ initial = '', failed = false, onSave, onCancel }: { i
         <button type="button" onClick={onCancel} className={`${BUTTON} ml-auto`}>
           Cancel
         </button>
-        <button type="submit" disabled={!canSave(text, initial)} className="vekt-cta min-h-11 px-4 text-[15px] disabled:opacity-40">
-          Save note
+        <button type="submit" disabled={!dirty && !canSave(text, initial)} className="vekt-cta min-h-11 px-4 text-[15px] disabled:opacity-40">
+          {saveLabel}
         </button>
       </div>
     </form>

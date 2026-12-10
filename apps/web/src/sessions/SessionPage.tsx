@@ -20,6 +20,8 @@ import { useGameOn } from '../gym/useGameOn';
 import { PersonMenu } from '../safety/PersonMenu';
 import { useMe } from '../session';
 import { Comments } from './Comments';
+import { useAscentMenu } from './AscentMenu';
+import { refreshAfterAscentChange, whereToAfter, type AscentChange } from './ascentApi';
 import { climbTryNote } from './sessionCopy';
 import { NOT_SCORED } from './SessionsSection';
 import { idFromParam, sessionDetailKey, useSessionDetail } from './useSessionDetail';
@@ -64,7 +66,15 @@ function BackButton({ go }: { go: (href: string) => void }) {
   );
 }
 
-function ClimbRow({ c }: { c: SessionDetail['climbs'][number] }) {
+type Menu = { trigger: ReactNode; panel: ReactNode };
+
+/** One of your own sends: the row with its ⋯, and the confirm or Edit panel under it. */
+function OwnClimbRow({ c, detail, gameOn, onChanged }: { c: SessionDetail['climbs'][number]; detail: SessionDetail; gameOn: boolean; onChanged: (change: AscentChange) => void }) {
+  const menu = useAscentMenu({ c, sessionDay: detail.day, gameOn, onChanged });
+  return <ClimbRow c={c} menu={menu} />;
+}
+
+function ClimbRow({ c, menu }: { c: SessionDetail['climbs'][number]; menu?: Menu }) {
   const hex = c.holdHex ?? HOLD_HEX[c.hold] ?? 'transparent';
   // A game-off send is a plain send: the game is off at that gym, so nothing was missed.
   const missed = !c.scored && c.reason !== 'game_off';
@@ -81,12 +91,14 @@ function ClimbRow({ c }: { c: SessionDetail['climbs'][number] }) {
         {/* The note takes what's left and shrinks twice as fast as the wall name, so a short name stays whole beside the play button. */}
         <span className={`${quiet} min-w-0 flex-1 shrink-[2] truncate text-right`}>{right}</span>
         {c.clipId && <WatchBeta climbId={c.climbId} clipId={c.clipId} name={`${c.grade} ${c.hold}`} label={`Watch beta, ${c.grade} ${c.wall}`} />}
+        {menu?.trigger}
       </div>
       {c.note ? (
         <p data-session-note className={`${quiet} pb-3 whitespace-pre-line break-words`}>
           {c.note}
         </p>
       ) : null}
+      {menu?.panel}
     </li>
   );
 }
@@ -110,7 +122,17 @@ function Body({ detail, now, focusComment, share, shareNote }: { detail: Session
   const qc = useQueryClient();
   const gameOn = useGameOn();
   const input = useRef<HTMLInputElement>(null);
+  const router = useRouter();
   const refresh = () => void qc.invalidateQueries({ queryKey: sessionDetailKey(detail.id) });
+  // A delete or a day move changes more than this page; the last climb gone leaves it (it would now say "isn't available").
+  const changed = (change: AscentChange) => {
+    const where = whereToAfter(change, detail.id, detail.climbs.length);
+    void refreshAfterAscentChange(qc);
+    if (where === 'back') {
+      if (window.history.length > 1) router.history.back();
+      else void router.navigate({ href: '/you' });
+    } else if (where !== 'stay') void router.navigate({ href: sessionPath(where.to) });
+  };
   const ink = inkOf(detail.person, detail.own);
   const inks = Object.fromEntries(detail.piecesTaken.map((w) => [w, ink]));
   const n = detail.climbs.length;
@@ -139,9 +161,7 @@ function Body({ detail, now, focusComment, share, shareNote }: { detail: Session
               {n} {n === 1 ? 'climb' : 'climbs'}
             </h2>
             <ul data-session-climbs className="flex flex-col">
-              {detail.climbs.map((c) => (
-                <ClimbRow key={c.ascentId} c={c} />
-              ))}
+              {detail.climbs.map((c) => (detail.own ? <OwnClimbRow key={c.ascentId} c={c} detail={detail} gameOn={gameOn} onChanged={changed} /> : <ClimbRow key={c.ascentId} c={c} />))}
             </ul>
           </section>
         </>

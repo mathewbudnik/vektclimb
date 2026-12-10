@@ -296,3 +296,11 @@ describe('formatting', () => {
     expect(commentFromSearch({})).toBe(false);
   });
 });
+
+describe('the send menu', () => {
+  it('your own rows carry the ⋯, a viewer\'s rows do not', () => {
+    const own = render(detail({ own: true, person: person({ userId: 'u-me', name: 'Boodnik', followable: false, following: false }) }));
+    expect(own.match(/aria-label="More for this send"/g)?.length).toBe(2);
+    expect(render(detail())).not.toContain('More for this send');
+  });
+});
