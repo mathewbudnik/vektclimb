@@ -56,6 +56,17 @@ describe('planDrop', () => {
     expect(planDrop(w, 'me', false, { kind: 'pool', climbId: 'p1' }, { stretch: 2, pos: 0 })).toEqual(line);
   });
 
+  it('a transfer is refused for a climb that is more than plainly planned, since the release would clear it', () => {
+    const line = { do: 'refuse', reason: 'Release it first. Moving it would clear its finish, tags and spot.' };
+    const src = { kind: 'slot', climbId: 'x', stretch: 0, pos: 0 } as const;
+    for (const over of [{ status: 5 }, { status: 7 }, { tags: ['crimp'] }, { tags: ['terrain-slab'] }, { pin: [0.5, 0.5] }] as Partial<SetterClimb>[]) {
+      expect(planDrop(wall([held('x', 'me', 0, 0, over)], STRETCHES), 'me', false, src, { stretch: 1, pos: 1 })).toEqual(line);
+    }
+    // a plain planned climb still transfers, and any climb still moves inside its stretch
+    expect(planDrop(wall([held('x', 'me', 0, 0)], STRETCHES), 'me', false, src, { stretch: 1, pos: 1 })).toMatchObject({ do: 'transfer' });
+    expect(planDrop(wall([held('x', 'me', 0, 0, { status: 5, tags: ['crimp'] })], STRETCHES), 'me', false, src, { stretch: 0, pos: 2 })).toEqual({ do: 'move', climbId: 'x', pos: 2 });
+  });
+
   it('an admin dropping on a stretch someone else holds is still refused: the worker only places into your own stretch', () => {
     const plan = planDrop(w, 'me', true, { kind: 'pool', climbId: 'p1' }, { stretch: 2, pos: 1 });
     expect(plan).toEqual({ do: 'refuse', reason: 'Release that stretch first, then take it.' });
@@ -105,11 +116,12 @@ describe('applyDrop', () => {
       claim: vi.fn(async (_w: DayWall, n: number) => (log.push(`claim:${n}`), res(over, 'claim'))),
       take: vi.fn(async (_w: DayWall, c: SetterClimb, s: number, p: number) => (log.push(`take:${c.id}@${s}:${p}`), res(over, 'take'))),
       move: vi.fn(async (c: SetterClimb, p: number) => (log.push(`move:${c.id}@${p}`), res(over, 'move'))),
+      releaseStretch: vi.fn(async (_w: DayWall, n: number) => (log.push(`unclaim:${n}`), res(over, 'releaseStretch'))),
       releaseSlot: vi.fn(async (c: SetterClimb) => (log.push(`release:${c.id}`), res(over, 'releaseSlot'))),
     } as DropActions;
     return { on, log };
   };
-  const m0 = held('m0', 'me', 0, 0, { tags: ['terrain-slab', 'crimp'] });
+  const m0 = held('m0', 'me', 0, 0);
 
   it('none does nothing, refuse says its line', async () => {
     const a = mk();
@@ -137,11 +149,11 @@ describe('applyDrop', () => {
     }
   });
 
-  it('a transfer releases, then takes into the new place keeping the style tag', async () => {
+  it('a transfer releases, then takes into the new place', async () => {
     const a = mk();
     await applyDrop({ do: 'transfer', climbId: 'm0', fromStretch: 0, stretch: 1, pos: 1 }, w, m0, a.on);
     expect(a.log).toEqual(['release:m0', 'take:m0@1:1']);
-    expect(a.on.take).toHaveBeenCalledWith(w, m0, 1, 1, 'crimp');
+    expect(a.on.take).toHaveBeenCalledWith(w, m0, 1, 1, null);
   });
 
   it('a transfer whose release is refused stops there', async () => {
@@ -154,6 +166,28 @@ describe('applyDrop', () => {
     const a = mk({ take: 'place_full' });
     await applyDrop({ do: 'transfer', climbId: 'm0', fromStretch: 0, stretch: 1, pos: 1 }, w, m0, a.on);
     expect(a.log).toEqual(['release:m0', 'take:m0@1:1', 'say:Couldn’t move it. It’s back in the pool.']);
+  });
+
+  it('a take that fails after a transfer that was refused as taken does not claim the climb is in the pool', async () => {
+    const a = mk({ take: 'taken' });
+    await applyDrop({ do: 'transfer', climbId: 'm0', fromStretch: 0, stretch: 1, pos: 1 }, w, m0, a.on);
+    expect(a.log).toEqual(['release:m0', 'take:m0@1:1']);
+  });
+
+  it('a stretch claimed for a drop is given back when the take is refused, if it held nothing before', async () => {
+    const a = mk({ take: 'place_full' });
+    await applyDrop({ do: 'take', climbId: 'p1', stretch: 3, pos: 0, claim: true }, w, climb('p1'), a.on);
+    expect(a.log).toEqual(['claim:3', 'take:p1@3:0', 'unclaim:3', 'say:Couldn’t place it. The stretch is open again.']);
+    const b = mk({ take: 'place_full' });
+    await applyDrop({ do: 'transfer', climbId: 'm0', fromStretch: 0, stretch: 3, pos: 0, claim: true }, w, m0, b.on);
+    expect(b.log).toEqual(['claim:3', 'release:m0', 'take:m0@3:0', 'unclaim:3', 'say:Couldn’t move it. It’s back in the pool. The stretch is open again.']);
+  });
+
+  it('a claimed stretch that already held climbs is left claimed', async () => {
+    const busy = wall([held('x', 'z', 3, 0), climb('p1')], STRETCHES);
+    const a = mk({ take: 'place_full' });
+    await applyDrop({ do: 'take', climbId: 'p1', stretch: 3, pos: 1, claim: true }, busy, climb('p1'), a.on);
+    expect(a.log).toEqual(['claim:3', 'take:p1@3:1']);
   });
 
   it('a transfer into an open stretch claims before it releases, so a refused claim moves nothing', async () => {

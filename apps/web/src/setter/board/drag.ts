@@ -1,5 +1,5 @@
 // Drag and drop on the setting-day board: what a drop means (pure), and how it is carried out through the same actions the buttons use.
-import type { SetterClimb, SetterDay } from '@vekt/shared';
+import { SETTER_STATUS, type SetterClimb, type SetterDay } from '@vekt/shared';
 import { placed } from './board';
 
 type DayWall = SetterDay['walls'][number];
@@ -39,6 +39,8 @@ export function planDrop(wall: DayWall, me: string, admin: boolean, src: DragSou
   if (stretch.staffId !== null && stretch.staffId !== me) return refuse(admin ? 'Release that stretch first, then take it.' : 'That stretch is someone else’s.');
   if (src.kind === 'slot' && src.stretch === dst.stretch) return { do: 'move', climbId: src.climbId, pos: dst.pos };
   if (placed(wall, dst.stretch)[dst.pos]) return refuse('That place is taken.');
+  // A transfer is a release then a take, and a release resets the climb to planned and clears its tags and spot.
+  if (src.kind === 'slot' && (climb.status !== SETTER_STATUS.NOT_SET || climb.tags.length > 0 || climb.pin !== null)) return refuse('Release it first. Moving it would clear its finish, tags and spot.');
   const claim = stretch.staffId === null ? ({ claim: true } as const) : {};
   if (src.kind === 'pool') return { do: 'take', climbId: src.climbId, stretch: dst.stretch, pos: dst.pos, ...claim };
   return { do: 'transfer', climbId: src.climbId, fromStretch: src.stretch, stretch: dst.stretch, pos: dst.pos, ...claim };
@@ -51,6 +53,7 @@ export type DropActions = {
   take: (wall: DayWall, climb: SetterClimb, stretch: number, pos: number, tag: string | null) => Promise<string | null>;
   move: (climb: SetterClimb, pos: number) => Promise<unknown>;
   releaseSlot: (climb: SetterClimb) => Promise<unknown>;
+  releaseStretch: (wall: DayWall, n: number) => Promise<unknown>;
 };
 
 /** Carries a plan out. A transfer claims first when the stretch is open, so a refusal there moves nothing; it releases, then takes, and if the take fails the climb is in the pool and the board says so. */
@@ -62,11 +65,20 @@ export async function applyDrop(plan: DropPlan, wall: DayWall, climb: SetterClim
     return;
   }
   if (plan.claim && (await on.claim(wall, plan.stretch)) !== null) return;
+  // A stretch claimed only for this drop goes back if the drop fails; one that already held climbs stays.
+  const fresh = plan.claim === true && !wall.set?.climbs.some((c) => !c.stripped && c.stretch === plan.stretch && c.claimedBy !== null);
+  const unclaim = async () => fresh && (await on.releaseStretch(wall, plan.stretch)) === null;
   if (plan.do === 'take') {
-    await on.take(wall, climb, plan.stretch, plan.pos, null);
+    if ((await on.take(wall, climb, plan.stretch, plan.pos, null)) !== null && (await unclaim())) on.say('Couldn’t place it. The stretch is open again.');
     return;
   }
   if ((await on.releaseSlot(climb)) !== null) return;
-  const style = climb.tags.find((t) => !t.startsWith('terrain-')) ?? null;
-  if ((await on.take(wall, climb, plan.stretch, plan.pos, style)) !== null) on.say('Couldn’t move it. It’s back in the pool.');
+  const code = await on.take(wall, climb, plan.stretch, plan.pos, null);
+  if (code === null) return;
+  const open = (await unclaim()) ? ' The stretch is open again.' : '';
+  // "Back in the pool" only when it is: not when someone else took it, or the plan or wall changed under us.
+  if (!NOT_POOL.includes(String(code))) on.say(`Couldn’t move it. It’s back in the pool.${open}`);
+  else if (open) on.say(`That slot is no longer free.${open}`);
 }
+
+const NOT_POOL = ['taken', 'climb_not_found', 'not_pending', 'use_move'];

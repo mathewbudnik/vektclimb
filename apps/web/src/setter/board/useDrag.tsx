@@ -2,7 +2,7 @@
 // drag, so a tap still opens the climb and a finger that scrolls never drags. Once it has started, the page does not scroll under
 // the finger. Esc, or letting go off any target, cancels. Targets are elements marked `data-drop="stretch:pos"` inside `scope`.
 import { useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
-import { HOLD_MS, startsOnMove, type DragSource, type DropTarget } from './drag';
+import { HOLD_MS, MOVE_PX, startsOnMove, type DragSource, type DropTarget } from './drag';
 
 export const dropId = (t: DropTarget): string => `${t.stretch}:${t.pos}`;
 
@@ -38,6 +38,10 @@ export function useDrag(opts: Opts): { bind: (src: DragSource) => DragHandlers; 
   const stop = useRef<() => void>(() => undefined);
   const justDragged = useRef(false);
   useEffect(() => () => stop.current(), []);
+  const swallowClick = () => {
+    justDragged.current = true;
+    setTimeout(() => (justDragged.current = false), 80);
+  };
 
   const bind = (src: DragSource): DragHandlers => ({
     'data-drag': src.kind,
@@ -55,6 +59,7 @@ export function useDrag(opts: Opts): { bind: (src: DragSource) => DragHandlers; 
       const el = e.currentTarget;
       const { pointerId, pointerType, clientX: x0, clientY: y0 } = e;
       let started = false;
+      let moved = false; // went 8 px or more from where it was pressed: a held press that never moved is a slow tap
       let last = { x: x0, y: y0 };
       const at = (x: number, y: number): Live => {
         const dst = targetAt(x, y, latest.current.scope);
@@ -73,6 +78,7 @@ export function useDrag(opts: Opts): { bind: (src: DragSource) => DragHandlers; 
       const move = (ev: PointerEvent) => {
         if (ev.pointerId !== pointerId) return;
         last = { x: ev.clientX, y: ev.clientY };
+        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) >= MOVE_PX) moved = true;
         if (started) return setLive(at(ev.clientX, ev.clientY));
         // Moving before the hold: a mouse starts the drag, a finger was scrolling (or just shifting), so the press is let go.
         const far = Math.hypot(ev.clientX - x0, ev.clientY - y0);
@@ -87,16 +93,20 @@ export function useDrag(opts: Opts): { bind: (src: DragSource) => DragHandlers; 
       };
       const up = (ev: PointerEvent) => {
         if (ev.pointerId !== pointerId) return;
-        const was = started;
+        const was = started && moved;
         const dst = was ? targetAt(ev.clientX, ev.clientY, latest.current.scope) : null;
         done();
         if (!was) return;
-        justDragged.current = true;
-        setTimeout(() => (justDragged.current = false), 80);
+        swallowClick();
         latest.current.onDrop(src, dst);
       };
       const cancel = (ev: PointerEvent) => ev.pointerId === pointerId && done();
-      const key = (ev: KeyboardEvent) => ev.key === 'Escape' && done();
+      const key = (ev: KeyboardEvent) => {
+        if (ev.key !== 'Escape') return;
+        // the release that follows must not count as a tap on the chip
+        if (started && moved) window.addEventListener('pointerup', swallowClick, { once: true });
+        done();
+      };
       function done() {
         clearTimeout(hold);
         window.removeEventListener('pointermove', move);
