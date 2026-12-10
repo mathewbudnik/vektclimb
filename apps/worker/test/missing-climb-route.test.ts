@@ -120,7 +120,6 @@ describe('spam: dedupe, rate limit, suspended', () => {
     const p = await player('Ada');
     const boss = owner(await player('Boss'));
     await miss(p, 'w1', { note: 'first' });
-    await resolve(boss, 'missing_climb', 'w1', 'keep');
     advance(25 * HOUR);
     expect((await miss(p, 'w1', { note: 'third' })).status).toBe(200);
     expect(rows(p.id)).toEqual([{ reporter_id: p.id, target_id: 'w1', note: 'third', created_at: NOW + 25 * HOUR }]);
@@ -138,6 +137,21 @@ describe('spam: dedupe, rate limit, suspended', () => {
     expect((await miss(p, 'w1', { note: 'again' })).status).toBe(200);
     expect(rows(p.id)[0]).toMatchObject({ note: 'again', created_at: NOW + 120_000 });
     expect((await adminList(boss)).items.map((i) => i.targetId)).toEqual(['w1']);
+  });
+
+  it('a re-report in the same millisecond as Seen still shows in the queue', async () => {
+    const p = await player('Ada');
+    const boss = owner(await player('Boss'));
+    await miss(p, 'w1', { note: 'first' });
+    await resolve(boss, 'missing_climb', 'w1', 'keep'); // clock is frozen: same ms
+    expect((await miss(p, 'w1', { note: 'again' })).status).toBe(200);
+    expect((await adminList(boss)).items.map((i) => i.reports[0]?.note)).toEqual(['again']);
+  });
+
+  it('signed-out errors carry no-store too', async () => {
+    const res = await call('POST', '/api/missing-climbs', { gym: 'sst', wallId: 'w1' });
+    expect(res.status).toBe(401);
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
   });
 
   it('five different walls in an hour are fine and the sixth is 429', async () => {

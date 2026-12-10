@@ -885,4 +885,14 @@ describe('reporting a list', () => {
     expect(res.status).toBe(400);
     expect(await json(res)).toEqual({ error: 'invalid', field: 'action' });
   });
+
+  it('the generic climb replace count ignores missing_climb rows', async () => {
+    const a = await player('Ada');
+    expect((await report(a, 'climb', 'c1', { reason: 'loose_hold' })).status).toBe(200);
+    for (let i = 0; i < 20; i++) f.db.exec(`insert into reports (id, reporter_id, target_type, target_id, reason, created_at) values ('mx${i}', '${a.id}', 'missing_climb', 'wx${i}', 'missing_climb', ${NOW})`);
+    f.db.exec(`update reports set created_at = ${NOW - 2 * DAY} where target_type = 'climb'`);
+    expect((await report(a, 'climb', 'c1', { reason: 'safety', note: 'new' })).status).toBe(200);
+    expect(f.db.prepare("select reason, note from reports where target_type = 'climb'").get()).toEqual({ reason: 'safety', note: 'new' });
+    expect(f.db.prepare("select count(*) n from reports where target_type = 'missing_climb' and created_at = ?").get(NOW)).toEqual({ n: 20 });
+  });
 });

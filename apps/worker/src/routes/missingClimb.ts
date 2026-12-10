@@ -17,8 +17,9 @@ export const MISSING_CLIMB_PER_DAY = 20;
 export const missingClimbRoutes = new Hono<{ Bindings: Env }>();
 
 missingClimbRoutes.post('/', async (c) => {
-  const u = await requirePlayer(c);
   c.header('Cache-Control', NO_STORE);
+  c.header('Vary', 'Cookie');
+  const u = await requirePlayer(c);
   const parsed = MissingClimbReportSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: 'invalid', field: String(parsed.error.issues[0]?.path[0] ?? 'body') }, 400);
   await refuseIfSuspended(c, u.id);
@@ -50,7 +51,8 @@ missingClimbRoutes.post('/', async (c) => {
        SELECT ?1, ?2, 'missing_climb', ?3, 'missing_climb', ?4, ?5
        WHERE (SELECT count(*) FROM reports WHERE reporter_id = ?2 AND target_type = 'missing_climb' AND created_at > ?6) < ?7
          AND (SELECT count(*) FROM reports WHERE reporter_id = ?2 AND target_type = 'missing_climb' AND created_at > ?8) < ?9
-       ON CONFLICT (reporter_id, target_type, target_id) DO UPDATE SET note = excluded.note, created_at = excluded.created_at
+       ON CONFLICT (reporter_id, target_type, target_id) DO UPDATE SET note = excluded.note,
+         created_at = max(excluded.created_at, COALESCE((SELECT reviewed_at FROM moderation_holds WHERE target_type = 'missing_climb' AND target_id = ?3), 0) + 1)
        WHERE reports.created_at <= ?8
           OR reports.created_at <= COALESCE((SELECT reviewed_at FROM moderation_holds WHERE target_type = 'missing_climb' AND target_id = ?3), 0)`,
     )
