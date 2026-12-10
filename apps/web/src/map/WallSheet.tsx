@@ -408,7 +408,10 @@ function SheetContent({
   /** Before leaving for a climb page, the map's history entry takes `?wall=` so Back reopens this sheet. */
   const keepWallInHistory = () => {
     const { pathname, search } = router.state.location;
-    router.history.replace(router.buildLocation({ to: pathname, search: withWallParam(search as Record<string, unknown>, wall.id) } as never).href);
+    const { href } = router.buildLocation({ to: pathname, search: withWallParam(search as Record<string, unknown>, wall.id) } as never);
+    // Straight to the browser, not router.history.replace: the router queues history writes and flushes only the latest
+    // in a microtask, so a replace right before the Link's push is dropped. The existing state keeps the router's key and index.
+    window.history.replaceState(window.history.state, '', href);
   };
   const [marks, setMarks] = useState<Record<string, ChipState>>({});
   /** Climbs logged from this sheet this visit. The server doesn't tell the client which it has seen. */
