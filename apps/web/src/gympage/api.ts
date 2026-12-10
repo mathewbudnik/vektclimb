@@ -1,6 +1,6 @@
 // The gym page calls (/api/gyms/:slug/page and /posts). Online only. A 404 on the read is data ("not available");
 // a failed write throws ApiError(status, code) so the screen can word it (see copy.ts).
-import type { GymPage } from '@vekt/shared';
+import { GymFollowSchema, type GymPage } from '@vekt/shared';
 import { ApiError } from '../session';
 
 export { signedOut } from '../climber/api';
@@ -39,6 +39,5 @@ export async function deletePost(slug: string, id: string): Promise<void> {
 export async function followGym(slug: string, on: boolean): Promise<boolean> {
   const res = await fetch(`${base(slug)}/follow`, { method: on ? 'PUT' : 'DELETE', credentials: 'same-origin' });
   if (!res.ok) throw new ApiError(res.status, codeOf(await res.json().catch(() => ({}))));
-  const { GymFollowSchema } = await import('@vekt/shared');
   return GymFollowSchema.parse(await res.json()).following;
 }

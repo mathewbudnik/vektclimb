@@ -179,21 +179,21 @@ describe('follow control', () => {
   it('not following: a Follow button, not pressed, with the push line', () => {
     const h = html();
     expect(h).toMatch(/<button[^>]*aria-pressed="false"[^>]*>Follow<\/button>/);
-    expect(text(h)).toContain('Get a push when a wall here is reset.');
+    expect(text(h)).toContain('New sets at gyms you follow show in your inbox.');
     expect(h).not.toContain('Home gym');
   });
   it('following: Following, aria-pressed true, no push line', () => {
     q = ready(page({ following: true }));
     const h = html();
     expect(h).toMatch(/<button[^>]*aria-pressed="true"[^>]*>Following<\/button>/);
-    expect(text(h)).not.toContain('Get a push when');
+    expect(text(h)).not.toContain('New sets at gyms you follow');
   });
   it('home gym: plain text, no button, no push line', () => {
     q = ready(page({ home: true }));
     const h = html();
     expect(text(h)).toContain('Home gym');
     expect(h).not.toContain('aria-pressed');
-    expect(text(h)).not.toContain('Get a push when');
+    expect(text(h)).not.toContain('New sets at gyms you follow');
   });
   it('a failed save shows the plain error and keeps the button', () => {
     follow = { follow: noop, busy: false, error: "Couldn't save. Try again." };

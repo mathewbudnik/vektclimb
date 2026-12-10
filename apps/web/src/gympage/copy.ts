@@ -33,7 +33,7 @@ export function postError(e: unknown): string {
 
 export const followError = "Couldn't save. Try again.";
 export const followTooMany = "You follow 20 gyms already. Unfollow one first.";
-export const pushLine = 'Get a push when a wall here is reset.';
+export const pushLine = 'New sets at gyms you follow show in your inbox.';
 
 /** The line under the Follow button when a save fails. The button keeps its old state. */
 export function followErrorLine(e: unknown): string {
