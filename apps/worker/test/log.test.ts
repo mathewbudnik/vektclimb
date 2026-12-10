@@ -1068,6 +1068,17 @@ describe('POST /api/log: game off', () => {
     expect(count('xp_ledger where user_id = ?', id)).toBe(1);
   });
 
+  it('re-logging a climb at a game-off gym freezes tries on the first send only', async () => {
+    gameOffEnv('sst');
+    const { cookie } = await player();
+    const first = send('v1', { tries: 3 });
+    expect((await log(cookie, [first])).accepted[0]).toMatchObject({ sentOnTry: 4 });
+    expect(ascent(first.clientId)).toMatchObject({ tries_before: 3 });
+    const second = send('v1', { tries: 5, isFlash: true });
+    await log(cookie, [second]);
+    expect(ascent(second.clientId)).toMatchObject({ tries_before: null });
+  });
+
   it('a game-on gym is unchanged', async () => {
     gameOffEnv('memorial');
     const { cookie } = await player();

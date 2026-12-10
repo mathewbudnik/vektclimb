@@ -244,6 +244,7 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
 
   // This player's earlier sends of these climbs (a climb belongs to one set):
   // - `scored`: a counting unique send exists, so a new one is a repeat (0 points).
+  // - `sentBefore`: any unique send exists, so tries were already frozen on it (game_off sends included).
   // - `xpGiven`: a unique send exists that could pay, so its XP is already paid (once per climb per set).
   // A send that didn't count (unverified, outside hours, stale…) doesn't use up the climb; a game_off send paid no XP, so it doesn't either.
   const { results: priorRows } = await db
@@ -255,6 +256,7 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
     .bind(userId, ...climbIds)
     .all<{ climb_id: string; counted: number; payable: number }>();
   const scored = new Set(priorRows.filter((r) => r.counted === 1).map((r) => r.climb_id));
+  const sentBefore = new Set(priorRows.map((r) => r.climb_id));
   const xpGiven = new Set(priorRows.filter((r) => r.payable === 1).map((r) => r.climb_id));
   const window = await placementSends(db, userId, gym.id, now, cfg);
 
@@ -342,7 +344,7 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
 
     // Tries are frozen on the climb's first send (counting or not, the same "sent" the tries routes use): the larger
     // of what the client counted and the server's sum. Any try makes it no flash. Later sends carry no count.
-    const firstSend = !isRepeat && !xpGiven.has(climb.id);
+    const firstSend = !isRepeat && !sentBefore.has(climb.id);
     const tries = firstSend ? Math.max(s.tries ?? 0, await triesBefore(db, userId, climb.id)) : null;
     const isFlash = s.isFlash && !tries;
 
@@ -353,6 +355,7 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
         before.tier, now, effectiveAt, geoStatus, s.geo ? JSON.stringify(s.geo) : null, holdUntil, counts ? 1 : 0, reason, tries,
       ),
     );
+    if (!isRepeat) sentBefore.add(climb.id);
     let xp = 0;
     if (!isRepeat && !xpGiven.has(climb.id)) {
       if (game) {
