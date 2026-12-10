@@ -1,7 +1,7 @@
 import type { SprayProblem } from '@vekt/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { initForm } from './problemForm';
-import { composePatch, holdsChanged, isDirty, makeOnce, runSave, type SaveActions } from './problemSave';
+import { composePatch, holdsChanged, isDirty, makeOnce, runSave, sentItLog, type SaveActions } from './problemSave';
 
 const A = '00000000-0000-4000-8000-000000000001';
 const B = '00000000-0000-4000-8000-000000000002';
@@ -137,5 +137,19 @@ describe('dirty', () => {
     expect(isDirty({ problem: p, form: initForm(p), picked: loaded, initialPicks: loaded, canPick: true })).toBe(false);
     expect(isDirty({ problem: p, form: { ...initForm(p), name: 'x' }, picked: loaded, initialPicks: loaded, canPick: true })).toBe(true);
     expect(isDirty({ problem: p, form: initForm(p), picked: picks(['start', A], ['hand', C]), initialPicks: loaded, canPick: true })).toBe(true);
+  });
+});
+
+describe('sentItLog', () => {
+  const CID = '00000000-0000-4000-8000-0000000000cc';
+  const input = { kind: 'publish' as const, sentIt: true, saved: stored({ status: 'published', id: 'made' }), userId: 'u1', clientId: CID, now: 99 };
+  it('is one send for today, no tries, on the saved problem, when publishing with the switch on', () => {
+    expect(sentItLog(input)).toEqual({ userId: 'u1', problemId: 'made', body: { clientId: CID, result: 'send' }, at: 99 });
+  });
+  it('is nothing with the switch off, on a draft save, on a changes save or when the problem did not publish', () => {
+    expect(sentItLog({ ...input, sentIt: false })).toBeNull();
+    expect(sentItLog({ ...input, kind: 'draft' })).toBeNull();
+    expect(sentItLog({ ...input, kind: 'changes' })).toBeNull();
+    expect(sentItLog({ ...input, saved: stored({ status: 'draft' }) })).toBeNull();
   });
 });

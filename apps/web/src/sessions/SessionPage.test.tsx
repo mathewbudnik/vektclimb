@@ -305,3 +305,33 @@ describe('the send menu', () => {
     expect(render(detail())).not.toContain('More for this send');
   });
 });
+
+describe('a spray send on the session page (S5)', () => {
+  const spray = (over: Partial<SessionDetail['climbs'][number]> = {}): SessionDetail['climbs'][number] => ({
+    ascentId: 'spray:l1', climbId: 'prob 1', clipId: null, at: START, grade: 'V5', hold: '', holdHex: null, wall: 'Spray wall · Steep', flash: false, scored: true, reason: null, spray: { problemId: 'prob 1' }, ...over,
+  });
+  const own = (climbs: SessionDetail['climbs']) => render(detail({ own: true, person: person({ userId: 'u-me', name: 'Boodnik', followable: false, following: false }), climbs, sends: climbs.length }));
+  it('shows the server label, a link to the problem, no hold dot and no menu', () => {
+    for (const html of [render(detail({ climbs: [spray()] })), own([spray()])]) {
+      expect(text(html)).toContain('V5');
+      expect(text(html)).toContain('Spray wall · Steep');
+      expect(html).toContain('href="/spray/problem/prob%201"');
+      expect(html).toContain('aria-label="V5 on Spray wall · Steep, open the problem"');
+      expect(html).not.toContain('data-ascent-menu');
+      expect(html).not.toMatch(/size-2 shrink-0 rounded-full/);
+    }
+  });
+  it('the link is a 44 px target with the focus ring', () => {
+    const a = render(detail({ climbs: [spray()] })).match(/<a [^>]*open the problem[^>]*>/)?.[0] ?? '';
+    expect(a).toContain('min-h-11');
+    expect(a).toContain('focus-visible:outline-2');
+  });
+  it('is never marked not scored', () => {
+    expect(text(render(detail({ climbs: [spray()] })))).not.toContain('Not scored');
+  });
+  it('a climb with no spray field is unchanged', () => {
+    const html = own(detail().climbs);
+    expect(html).toContain('data-ascent-menu');
+    expect(html).not.toContain('open the problem');
+  });
+});

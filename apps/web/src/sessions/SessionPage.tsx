@@ -23,6 +23,8 @@ import { Comments } from './Comments';
 import { useAscentMenu } from './AscentMenu';
 import { refreshAfterAscentChange, whereToAfter, type AscentChange } from './ascentApi';
 import { climbTryNote } from './sessionCopy';
+import { problemHref } from '../spray/problemNav';
+import { openProblem } from '../spray/socialCopy';
 import { NOT_SCORED } from './SessionsSection';
 import { idFromParam, sessionDetailKey, useSessionDetail } from './useSessionDetail';
 
@@ -74,6 +76,36 @@ function OwnClimbRow({ c, detail, gameOn, onChanged, onGone }: { c: SessionDetai
   return <ClimbRow c={c} menu={menu} />;
 }
 
+const RING = 'outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-fg';
+
+/** A spray wall send: the server's label, no hold dot and no ⋯ menu (its edit and undo live on the problem page), and a link there. */
+function SprayClimbRow({ c, problemId, go }: { c: SessionDetail['climbs'][number]; problemId: string; go: (href: string) => void }) {
+  const href = problemHref(problemId, null);
+  return (
+    <li data-session-climb={c.ascentId} data-scored="true" className="flex flex-col border-t border-hair px-4">
+      <a
+        href={href}
+        aria-label={openProblem(c.grade, c.wall)}
+        onClick={(e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+          e.preventDefault();
+          go(href);
+        }}
+        className={`vekt-press flex min-h-11 items-center gap-2.5 py-3 ${RING}`}
+      >
+        <span className="min-w-[34px] text-[15px] font-semibold tabular-nums">{c.grade}</span>
+        <span className="min-w-0 shrink truncate text-[15px]">{c.wall}</span>
+        <span className={`${quiet} min-w-0 flex-1 shrink-[2] truncate text-right`}>{climbTryNote(c)}</span>
+      </a>
+      {c.note ? (
+        <p data-session-note className={`${quiet} pb-3 whitespace-pre-line break-words`}>
+          {c.note}
+        </p>
+      ) : null}
+    </li>
+  );
+}
+
 function ClimbRow({ c, menu }: { c: SessionDetail['climbs'][number]; menu?: Menu }) {
   const hex = c.holdHex ?? HOLD_HEX[c.hold] ?? 'transparent';
   // A game-off send is a plain send: the game is off at that gym, so nothing was missed.
@@ -118,7 +150,7 @@ function WatchBeta({ climbId, clipId, name, label }: { climbId: string; clipId: 
   );
 }
 
-function Body({ detail, now, focusComment, share, shareNote }: { detail: SessionDetail; now: number; focusComment: boolean; share: () => void; shareNote: ReactNode }) {
+function Body({ detail, now, focusComment, share, shareNote, go }: { detail: SessionDetail; now: number; focusComment: boolean; share: () => void; shareNote: ReactNode; go: (href: string) => void }) {
   const qc = useQueryClient();
   const gameOn = useGameOn();
   const input = useRef<HTMLInputElement>(null);
@@ -161,7 +193,7 @@ function Body({ detail, now, focusComment, share, shareNote }: { detail: Session
               {n} {n === 1 ? 'climb' : 'climbs'}
             </h2>
             <ul data-session-climbs className="flex flex-col">
-              {detail.climbs.map((c) => (detail.own ? <OwnClimbRow key={c.ascentId} c={c} detail={detail} gameOn={gameOn} onChanged={changed} onGone={() => void refreshAfterAscentChange(qc)} /> : <ClimbRow key={c.ascentId} c={c} />))}
+              {detail.climbs.map((c) => (c.spray ? <SprayClimbRow key={c.ascentId} c={c} problemId={c.spray.problemId} go={go} /> : detail.own ? <OwnClimbRow key={c.ascentId} c={c} detail={detail} gameOn={gameOn} onChanged={changed} onGone={() => void refreshAfterAscentChange(qc)} /> : <ClimbRow key={c.ascentId} c={c} />))}
             </ul>
           </section>
         </>
@@ -233,7 +265,7 @@ export function SessionView({ id, go, back, focusComment = false }: { id: string
         </a>
       </Quiet>
     );
-  else body = <Body detail={q.data} now={now} focusComment={focusComment} share={share} shareNote={<ShareNote note={note} />} />;
+  else body = <Body detail={q.data} now={now} focusComment={focusComment} share={share} shareNote={<ShareNote note={note} />} go={go} />;
 
   const shareButton = q.data ? (
     <button type="button" aria-label="Share this session" data-session-share onClick={share} className="vekt-press -mr-1 grid size-11 place-items-center">

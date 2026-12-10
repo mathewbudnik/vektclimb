@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { Pt, SprayProblem, SprayRole } from '@vekt/shared';
+import type { Pt, SprayProblem, SprayRole, SpraySocial } from '@vekt/shared';
+import { socialOf } from './socialFixtures';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { browseKey } from '@vekt/shared';
@@ -21,6 +22,18 @@ vi.mock('./useBrowse', () => ({ useBrowse: () => ({ data: pages ? { pages } : un
 vi.mock('./useHolds', () => ({ useHolds: () => holdsQ }));
 vi.mock('./useProblems', () => ({ useProblem: () => q, useProblemActions: () => ({ remove: noop, hide: noop }) }));
 vi.mock('./usePhotoUrl', () => ({ usePhotoUrl: () => photoUrl }));
+let social: SpraySocial | undefined;
+const idle = { isPending: false, isError: false, data: { pages: [{ items: [], total: 0, nextCursor: null }], pageParams: [''] }, hasNextPage: false, isFetchingNextPage: false, fetchNextPage: noop, refetch: noop };
+vi.mock('./useSocial', () => ({
+  useSocial: () => ({ data: social }),
+  usePendingLogs: () => ({ rows: [], reload: noop }),
+  useActivity: () => idle,
+  useSprayComments: () => idle,
+  useLogActions: () => ({ log: noop, edit: noop, undo: noop, removeQueued: noop }),
+  useLike: () => ({ set: noop, busy: false }),
+  useVote: () => ({ vote: noop, busy: false }),
+  useCommentActions: () => ({ post: noop, edit: noop, remove: noop, refresh: noop }),
+}));
 vi.mock('../session', async (orig) => ({ ...(await orig<typeof import('../session')>()), useMe: () => me }));
 
 const { ProblemViewView } = await import('./ProblemView');
@@ -49,6 +62,7 @@ const text = (h: string) => h.replace(/<[^>]*>/g, ' ').replace(/&#x27;/g, "'").r
 
 beforeEach(() => {
   me = { isPending: false, isError: false, data: { id: 'u1', profileComplete: true } };
+  social = socialOf({}, { crowd: { grade: 5, votes: 7, spread: null } });
   q = ready(problem());
   photoUrl = { url: 'blob:abc', failed: false, retry: noop };
   list = undefined;
@@ -123,7 +137,7 @@ describe('ProblemViewView loaded', () => {
     for (const w of ['Edit', 'Delete', 'Hide']) expect(t).not.toMatch(new RegExp(`\\b${w}\\b`));
   });
   it('the setter gets Edit and Delete and no Report; a draft says Draft', () => {
-    q = ready(problem({ own: true, canEdit: true, status: 'draft', publishedAt: null }));
+    q = ready(problem({ own: true, canEdit: true, canDelete: true, status: 'draft', publishedAt: null }));
     const h = html();
     const t = text(h);
     expect(h).toContain('href="/spray/problem/p1/edit"');
@@ -134,7 +148,7 @@ describe('ProblemViewView loaded', () => {
     expect(t).not.toContain('Hide');
   });
   it('a setter whose problem staff hid can delete but not edit it', () => {
-    q = ready(problem({ own: true, canEdit: true, hidden: true }));
+    q = ready(problem({ own: true, canEdit: true, canDelete: true, hidden: true }));
     const h = html();
     expect(h).not.toContain('/edit"');
     expect(text(h)).toContain('Delete');
@@ -153,8 +167,9 @@ describe('ProblemViewView loaded', () => {
   it('every button has 44 px and an inset focus ring', () => {
     q = ready(problem({ own: true, canEdit: true, canHide: true }));
     const buttons = html().match(/<(?:button|a)[^>]*>/g) ?? [];
+    // The When chips and the Show segments are shared parts (44 px in the stylesheet and as `h-11`).
     expect(buttons.length).toBeGreaterThan(6);
-    for (const b of buttons.filter((x) => /^<(?:button|a) /.test(x) && !x.includes('href="/"'))) {
+    for (const b of buttons.filter((x) => /^<(?:button|a) /.test(x) && !x.includes('href="/"') && !x.includes('data-log-when') && !x.includes('items-stretch'))) {
       expect(b, b).toContain('min-h-11');
       expect(b, b).toContain('focus-visible:outline-offset-[-2px]');
     }
@@ -287,5 +302,53 @@ describe('ProblemViewView placeholder and offline', () => {
     vi.stubGlobal('navigator', { onLine: false });
     q = { ...ready(undefined), isPending: true };
     expect(text(html())).toContain("You're offline. Problems need a connection.");
+  });
+});
+
+
+describe('ProblemViewView social side (S5)', () => {
+  it('a published problem has the log group, the counts, the crowd grade and Activity / Comments', () => {
+    const h = html();
+    const t = text(h);
+    expect(h).toContain('aria-label="Log this problem"');
+    expect(t).toContain('12 sends · 4 likes');
+    expect(t).toContain('Climbers say V5 · 7 votes');
+    expect(t).toContain('Set as V3');
+    expect(h).toContain('role="radiogroup" aria-label="Show"');
+    expect(t).toContain('Activity');
+    expect(t).toContain('Comments (2)');
+    expect(t).toContain('No sends yet. Be the first.');
+  });
+  it('a draft has no log group, no like and no comments', () => {
+    q = ready(problem({ own: true, canEdit: true, canDelete: true, status: 'draft', publishedAt: null }));
+    const h = html();
+    expect(h).not.toContain('Log this problem');
+    expect(text(h)).not.toContain('Comments');
+    expect(text(h)).not.toContain('Like');
+  });
+  it('a hidden problem has only the hidden line: no log group, no like, no comment box', () => {
+    q = ready(problem({ own: true, canEdit: true, canDelete: true, hidden: true }));
+    const h = html();
+    expect(text(h)).toContain('The gym hid this problem. Nobody can log or comment on it.');
+    expect(h).not.toContain('Log this problem');
+    expect(h).not.toContain('<textarea');
+    expect(text(h)).not.toContain('Like');
+    expect(text(h)).not.toContain('Comments');
+  });
+  it('Delete appears only with canDelete; otherwise the line says why', () => {
+    q = ready(problem({ own: true, canEdit: true, canDelete: false }));
+    const t = text(html());
+    expect(t).not.toMatch(/\bDelete\b/);
+    expect(t).toContain("Others have sent this problem, so it can't be deleted. You can still change the name, grade and description.");
+    q = ready(problem({ own: true, canEdit: true, canDelete: true }));
+    const t2 = text(html());
+    expect(t2).toMatch(/\bDelete\b/);
+    expect(t2).not.toContain("so it can't be deleted");
+  });
+  it('someone else does not see the own-problem line', () => {
+    expect(text(html())).not.toContain("so it can't be deleted");
+  });
+  it('the vote step never shows on load', () => {
+    expect(html()).not.toContain('How hard did it feel?');
   });
 });

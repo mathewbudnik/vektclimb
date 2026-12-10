@@ -74,3 +74,12 @@ describe('problemsCopy', () => {
     expect(all).not.toMatch(/\b(xp|level|division|territory|ink|crown|scout|bounty|due|overdue)\b/i);
   });
 });
+
+describe('S5 lines', () => {
+  it('words has_sends', async () => {
+    const c = await import('./problemsCopy');
+    expect(c.hasSends).toBe("Others have sent this problem, so it can't be deleted. You can still change the name, grade and description.");
+    expect(c.holdsLocked).toBe("Others have sent this problem, so its holds can't be changed. You can still change the name, grade and description.");
+    expect(c.saveError({ status: 409, code: 'has_sends' })).toBe(c.hasSends);
+  });
+});

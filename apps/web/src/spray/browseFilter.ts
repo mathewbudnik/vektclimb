@@ -9,7 +9,7 @@ export const DEFAULT_BROWSE: BrowseState = { view: 'all', sort: 'new', gmin: nul
 const keyFor = (wallId: string) => `vekt.spray.browse.${wallId}`;
 
 /** What is stored: everything but the search and the setter. */
-const kept = (s: BrowseState) => ({ view: s.view, sort: s.sort, gmin: s.gmin, gmax: s.gmax, vq: s.vq, foot: s.foot, tags: s.tags });
+const kept = (s: BrowseState) => ({ view: s.view, sort: s.sort, gmin: s.gmin, gmax: s.gmax, vq: s.vq, foot: s.foot, tags: s.tags, sent: s.sent, liked: s.liked });
 
 const grade = (v: unknown): number | null => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= MAX_BOULDER_GRADE ? v : null);
 const BUILT_IN = Object.keys(SPRAY_FOOT_RULES);
@@ -39,8 +39,8 @@ function parse(raw: unknown, known: KnownOptions): BrowseState {
     tags: [...new Set(tags)].slice(0, SPRAY_BROWSE_TAGS_MAX),
     setter: null,
     q: null,
-    sent: null,
-    liked: false,
+    sent: o.sent === 'sent' || o.sent === 'unsent' ? o.sent : null,
+    liked: o.liked === true,
   };
 }
 
@@ -64,9 +64,9 @@ export function writeBrowse(wallId: string, s: BrowseState): void {
   }
 }
 
-/** How many narrowing choices are on: the grade range (or V? out), the foot rule, the styles and the setter, once each. */
+/** How many narrowing choices are on: the grade range (or V? out), the foot rule, the styles, the setter, sent or not sent and liked only, once each. */
 export const activeCount = (s: BrowseState): number =>
-  [s.gmin !== null || s.gmax !== null || !s.vq, s.foot !== null, s.tags.length > 0, s.setter !== null].filter(Boolean).length;
+  [s.gmin !== null || s.gmax !== null || !s.vq, s.foot !== null, s.tags.length > 0, s.setter !== null, s.sent !== null, s.liked].filter(Boolean).length;
 
 /** Every narrowing choice dropped; the view and the sort stay. */
 export const clearedBrowse = (s: BrowseState): BrowseState => ({ ...DEFAULT_BROWSE, view: s.view, sort: s.sort });

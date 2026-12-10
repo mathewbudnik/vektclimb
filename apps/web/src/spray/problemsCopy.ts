@@ -42,6 +42,11 @@ export function roleSummary(n: Record<SprayRole, number>): string[] {
 }
 export const roleSummaryText = (n: Record<SprayRole, number>): string => roleSummary(n).join(' · ');
 
+/** Why the setter's own problem has no Delete once someone else has sent it. */
+export const hasSends = "Others have sent this problem, so it can't be deleted. You can still change the name, grade and description.";
+/** The same reason on the holds step of an edit. */
+export const holdsLocked = "Others have sent this problem, so its holds can't be changed. You can still change the name, grade and description.";
+
 export const removedLine = (n: number): string => (n === 1 ? '1 hold on this problem was taken off the wall.' : `${n} holds on this problem were taken off the wall.`);
 export const droppedLine = (n: number): string => (n === 1 ? '1 hold was taken off the wall and has been left out.' : `${n} holds were taken off the wall and have been left out.`);
 
@@ -59,6 +64,8 @@ export function saveError(e: unknown): string {
   switch (o.code) {
     case 'problem_changed':
       return 'This problem was changed on another phone after you opened it.';
+    case 'has_sends':
+      return hasSends;
     case 'not_current':
       return "This wall has a newer photo now. Holds on this problem can't be changed.";
     case 'text_not_allowed':

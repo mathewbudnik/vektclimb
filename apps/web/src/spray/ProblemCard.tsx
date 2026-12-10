@@ -1,7 +1,9 @@
 // One problem in the list: the cut-out, then the name, the grade and foot rule, who set it and when. One link to the problem.
 import { footRuleLabel, gradeLabelOf, type FootRuleKey, type PhotoSize, type Pt, type SprayProblemCard } from '@vekt/shared';
 import { useRef } from 'react';
+import { RemixIcon } from '../design/remixIcons';
 import { anon, cardName, dateLine, draft, goneLine, hidden } from './browseCopy';
+import { sendsLine, sentLine } from './socialCopy';
 import { ProblemThumb } from './ProblemThumb';
 import { useNear } from './useNear';
 
@@ -54,6 +56,15 @@ export function ProblemCard({
           </span>
           <span className="truncate text-[13px] text-fg-muted">
             Set by {card.setter?.name ?? anon} · {dateLine(card.publishedAt ?? card.updatedAt, Date.now())}
+          </span>
+          <span data-card-counts className="flex items-center gap-1.5 text-[13px] text-fg-muted tabular-nums">
+            {card.sent && (
+              <span data-sent className="inline-flex items-center text-yours">
+                <RemixIcon name="check" className="size-4" />
+                <span className="sr-only">{sentLine('send')}</span>
+              </span>
+            )}
+            <span>{sendsLine(card.sends, card.likes)}</span>
           </span>
           {note && <span className="text-[13px] text-fg-muted">{note}</span>}
           {card.gone > 0 && <span className="text-[13px] text-fg-muted">{goneLine(card.gone)}</span>}

@@ -1,6 +1,7 @@
 // What pressing Save does, apart from the screen: which fields go in the request, never two requests at once, and what counts as
 // unsaved work. Pure or with the calls handed in, so each rule is tested without a screen.
 import type { SprayProblem, SprayProblemCreate, SprayProblemPatch, SprayRole } from '@vekt/shared';
+import type { PendingLog } from './logQueue';
 import { formCreate, formDirty, formPatch, initForm, type Form } from './problemForm';
 
 export type SaveKind = 'draft' | 'publish' | 'changes';
@@ -71,4 +72,13 @@ export const holdsChanged = (picked: Pick[], initial: Pick[], canPick: boolean):
 export function isDirty(i: { problem: SprayProblem | null; form: Form; picked: Pick[]; initialPicks: Pick[]; canPick: boolean }): boolean {
   if (!i.problem) return i.picked.length > 0 || JSON.stringify(i.form) !== JSON.stringify(initForm(null));
   return holdsChanged(i.picked, i.initialPicks, i.canPick) || formDirty(i.form, i.problem);
+}
+
+/**
+ * The send `I sent it` puts on the phone's log queue: one send for today, no tries, on the problem just saved. Only a publish with the
+ * switch on makes one; a draft or a change to a published problem never does.
+ */
+export function sentItLog(i: { kind: SaveKind; sentIt: boolean; saved: SprayProblem; userId: string; clientId: string; now: number }): PendingLog | null {
+  if (i.kind !== 'publish' || !i.sentIt || i.saved.status !== 'published') return null;
+  return { userId: i.userId, problemId: i.saved.id, body: { clientId: i.clientId, result: 'send' }, at: i.now };
 }

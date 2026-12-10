@@ -35,9 +35,10 @@ import { ProblemLayer, type ProblemHold } from './ProblemLayer';
 import { form, formIssue, initForm, issueLine, presetOf, type Form, type FormAction, type Issue } from './problemForm';
 import { clearBackup, readBackup, writeBackup, type Backup } from './problemBackup';
 import { initPick, loadDropped, pick, pickCounts, pickProblem, pickedHolds } from './problemPick';
-import { holdsChanged, isDirty, makeOnce, runSave, type SaveKind } from './problemSave';
+import { holdsChanged, isDirty, makeOnce, runSave, sentItLog, type SaveKind } from './problemSave';
 import { signedOut, type ProblemError } from './problemsApi';
-import { droppedLine, holdGoneNote, leavePrompt, noHolds, notPublished, notYours, notice, pickHelp, roleProblem, roleSummaryText, saveError, stylesMax } from './problemsCopy';
+import { iSentIt } from './socialCopy';
+import { droppedLine, holdGoneNote, holdsLocked, leavePrompt, noHolds, notPublished, notYours, notice, pickHelp, roleProblem, roleSummaryText, saveError, stylesMax } from './problemsCopy';
 import { selectionOrder } from './holdEdits';
 import { useFootRules } from './useBrowse';
 import { useHolds } from './useHolds';
@@ -221,6 +222,8 @@ export function CheckStep({
   kind,
   busy,
   summary,
+  sentIt,
+  onSentIt,
   children,
   error,
   onDraft,
@@ -231,6 +234,9 @@ export function CheckStep({
   kind: 'new' | 'draft' | 'published';
   busy: boolean;
   summary: Summary;
+  /** `I sent it`: publishing also logs a send of this problem. Only offered while there is still a Publish. */
+  sentIt: boolean;
+  onSentIt: (on: boolean) => void;
   children: ReactNode;
   error?: ReactNode;
   onDraft: () => void;
@@ -249,6 +255,14 @@ export function CheckStep({
         {summary.tags.length > 0 && <p className="text-fg-muted">{summary.tags.join(' · ')}</p>}
       </div>
       {error}
+      {kind !== 'published' && (
+        <button type="button" role="switch" aria-checked={sentIt} data-sent-it onClick={() => onSentIt(!sentIt)} className={`vekt-press mx-4 mt-3 flex min-h-11 items-center justify-between gap-3 text-[15px] ${RING}`}>
+          {iSentIt}
+          <span aria-hidden="true" className={`relative h-6 w-10 shrink-0 rounded-full ring-1 ring-inset ring-hair-strong ${sentIt ? 'bg-fg' : 'bg-tile'}`}>
+            <span className={`absolute top-0.5 left-0.5 size-5 rounded-full bg-bg shadow-[0_1px_3px_rgb(0_0_0/0.3)] motion-safe:transition-transform motion-safe:duration-100 ${sentIt ? 'translate-x-4' : ''}`} />
+          </span>
+        </button>
+      )}
       <div className="flex flex-wrap gap-2 px-4 pt-4">
         <button type="button" disabled={busy} onClick={onBack} className={BTN}>Back</button>
         {kind === 'published' ? (
@@ -295,6 +309,8 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
   const [initialPicks] = useState(() => pickedHolds(startState(problem, null)));
   const [step, setStep] = useState<Step>('holds');
   const [newId] = useState(() => crypto.randomUUID());
+  const [sentIt, setSentIt] = useState(false);
+  const me = useMe();
   const [k, setK] = useState(1);
   const [saving, setSaving] = useState(false);
   const once = useRef(makeOnce()).current;
@@ -372,6 +388,9 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
         const saved = await runSave({ problem, form: f, picked, holdsChanged: changedHolds, kind, photoId: photoMeta.id, newId, wallId, baseVersion, overwrite }, actions);
         savedRef.current = true;
         clearBackup(scope);
+        // `I sent it`: the send goes through the same queue as any log, so it is kept if there is no signal.
+        const log = sentItLog({ kind, sentIt, saved, userId: me.data?.id ?? '', clientId: crypto.randomUUID(), now: Date.now() });
+        if (log && log.userId) await actions.sentIt(log);
         go(`/spray/problem/${encodeURIComponent(saved.id)}`);
       } catch (e) {
         const o = e as { status?: unknown; code?: unknown; reason?: unknown };
@@ -457,7 +476,7 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
               <p data-reason className="px-4 text-[15px] leading-[1.4]">{pk.notice ? notice(pk.notice) : holdsProblem ? roleProblem(holdsProblem) : ''}</p>
             </>
           ) : (
-            <p className="px-4 text-[15px] leading-[1.4]">{saveError({ code: 'not_current' })}</p>
+            <p className="px-4 text-[15px] leading-[1.4]">{problem && problem.own && !problem.canDelete ? holdsLocked : saveError({ code: 'not_current' })}</p>
           )}
           <p role="status" aria-live="polite" className="sr-only">{pk.notice ? notice(pk.notice) : roleSummaryText(counts)}</p>
           <div className="px-4">
@@ -471,6 +490,8 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
           kind={problem ? problem.status : 'new'}
           busy={saving}
           summary={summary}
+          sentIt={sentIt}
+          onSentIt={setSentIt}
           error={
             error !== null &&
             (asking ? (

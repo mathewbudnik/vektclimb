@@ -46,6 +46,8 @@ describe('browseCopy', () => {
     expect(c.cardName(card)).toBe('Quiet Otter, V4, Marked feet only, set by Sam');
     expect(c.cardName({ ...card, grade: null, footRule: { key: 'custom', text: 'Red feet' }, setter: null, status: 'draft' })).toBe('Quiet Otter, V?, Red feet, set by A climber, draft');
     expect(c.cardName({ ...card, hidden: true })).toBe('Quiet Otter, V4, Marked feet only, set by Sam, hidden by the gym');
+    expect(c.cardName({ ...card, sent: true, sends: 1 })).toBe('Quiet Otter, V4, Marked feet only, set by Sam, sent by you, 1 send');
+    expect(c.cardName({ ...card, sends: 12 })).toBe('Quiet Otter, V4, Marked feet only, set by Sam, 12 sends');
   });
   it('dateLine drops the year for this year', () => {
     const now = new Date(2026, 11, 10).getTime();

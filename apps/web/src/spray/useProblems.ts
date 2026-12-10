@@ -1,6 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { SprayProblem, SprayProblemCreate, SprayProblemPatch } from '@vekt/shared';
 import { SPRAY_GC_MS } from './browseApi';
+import { refreshAfterAscentChange } from '../sessions/ascentApi';
+import { sprayLogQueue, type PendingLog } from './logQueue';
+import { spraySocialKey } from './socialApi';
 import { createProblem, deleteProblem, fetchProblem, hideProblem, patchProblem, sprayProblemKey } from './problemsApi';
 
 /** One problem. `live` false stops refetching on focus and reconnect (the setter, which works on its own copy). */
@@ -25,7 +28,14 @@ export function useProblemActions() {
     },
   });
   const hide = useMutation({ mutationFn: ({ id, hidden }: { id: string; hidden: boolean }) => hideProblem(id, hidden), onSuccess: (_, v) => Promise.all([qc.invalidateQueries({ queryKey: sprayProblemKey(v.id) }), lists()]) });
+  /** `I sent it`: the send goes on the phone's log queue and out at once; then the page's counts, the sessions and the lists reload. */
+  const sentIt = async (log: PendingLog) => {
+    await sprayLogQueue.put(log).catch(() => undefined); // storage blocked: the send is not kept
+    await sprayLogQueue.flush(log.userId).catch(() => undefined);
+    await Promise.all([qc.invalidateQueries({ queryKey: spraySocialKey(log.problemId) }), qc.invalidateQueries({ queryKey: ['spray', 'activity', log.problemId] }), lists(), refreshAfterAscentChange(qc)]);
+  };
   return {
+    sentIt,
     create: (wallId: string, body: SprayProblemCreate) => create.mutateAsync({ wallId, body }),
     patch: (id: string, body: SprayProblemPatch) => patch.mutateAsync({ id, body }),
     remove: (id: string) => remove.mutateAsync(id),

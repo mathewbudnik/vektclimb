@@ -17,6 +17,7 @@ import { WEEKS_KEY } from '../sessions/useWeeks';
 import { LogPostError, backoffMs, logQueue, submit, type FlushResult, type LogQueue } from './queue';
 import { noteQueue } from './noteQueue';
 import { rateQueue } from './rateQueue';
+import { sprayLogQueue } from '../spray/logQueue';
 import { tagQueue } from './tagQueue';
 import { tryQueue } from './tryQueue';
 
@@ -106,6 +107,7 @@ export async function discardHeldFor(userId: string, queue: LogQueue) {
   await tagQueue.discardOthers(userId).catch(() => undefined); // no IndexedDB: nothing is held
   await noteQueue.discardOthers(userId).catch(() => undefined);
   await rateQueue.discardOthers(userId).catch(() => undefined);
+  await sprayLogQueue.discardOthers(userId).catch(() => undefined);
   await tryQueue.discardOthers(userId).catch(() => undefined);
 }
 
@@ -142,6 +144,7 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
       void tagQueue.flush(userId); // tags left from an earlier visit
       void noteQueue.flush(userId);
       void rateQueue.flush(userId);
+      void sprayLogQueue.flush(userId);
     }
   }, [userId]);
 
@@ -199,6 +202,7 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
         void tagQueue.flush(userId); // tags wait for their send to be on the server
         void noteQueue.flush(userId);
         void rateQueue.flush(userId);
+        void sprayLogQueue.flush(userId);
       }
       if (res?.dropped.length) setDropped((n) => n + res.dropped.length);
       const left = (await queue.pending()).filter((s) => s.userId === userId).length;
@@ -233,6 +237,7 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
         void tagQueue.flush(userId); // a tag whose send is already on the server needn't wait for a log
         void noteQueue.flush(userId);
         void rateQueue.flush(userId);
+        void sprayLogQueue.flush(userId);
       }
     };
     window.addEventListener('online', online);

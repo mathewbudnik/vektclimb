@@ -1,4 +1,4 @@
-// The filter sheet over a wall's problem list: a grade range, a foot rule and up to 3 styles, with the number of problems
+// The filter sheet over a wall's problem list: a grade range, a foot rule, up to 3 styles, sent or not sent and liked only, with the number of problems
 // each choice leaves. Nothing applies until the last button.
 import { MAX_BOULDER_GRADE, SETTER_TAGS, SPRAY_BROWSE_TAGS_MAX, SPRAY_FOOT_RULES, gradeLabelOf } from '@vekt/shared';
 import { useState } from 'react';
@@ -10,6 +10,7 @@ import { clearFilters, showCount } from './browseCopy';
 import { clearedBrowse, setGrade, type BrowseState } from './browseFilter';
 import { CHIP, FOCUS_RING } from './chipStyle';
 import { stylesMax } from './problemsCopy';
+import { likedOnly, sentFilters, yourClimbing } from './socialCopy';
 
 const GRADES = Array.from({ length: MAX_BOULDER_GRADE + 1 }, (_, i) => i);
 const SELECT = `${FIELD} min-h-11 ${FOCUS_RING}`;
@@ -106,6 +107,23 @@ export function BrowseFilterSheet({
             })}
           </div>
           {full && <p className="text-[13px] text-fg-muted">{stylesMax}</p>}
+        </div>
+        <div className="flex flex-col gap-2">
+          <p className="text-[15px] font-medium">{yourClimbing}</p>
+          <div role="radiogroup" aria-label={yourClimbing} className="flex flex-wrap gap-2">
+            {sentFilters.map((f) => {
+              const value = f.value === 'any' ? null : f.value;
+              return (
+                <button key={f.value} type="button" role="radio" aria-checked={draft.sent === value} onClick={() => change({ ...draft, sent: value })} className={RADIO}>{f.label}</button>
+              );
+            })}
+          </div>
+          <button type="button" role="switch" aria-checked={draft.liked} onClick={() => change({ ...draft, liked: !draft.liked })} className={`vekt-press flex min-h-11 items-center justify-between gap-3 text-[15px] ${FOCUS_RING}`}>
+            {likedOnly}
+            <span aria-hidden="true" className={`relative h-6 w-10 shrink-0 rounded-full ring-1 ring-inset ring-hair-strong ${draft.liked ? 'bg-fg' : 'bg-tile'}`}>
+              <span className={`absolute top-0.5 left-0.5 size-5 rounded-full bg-bg shadow-[0_1px_3px_rgb(0_0_0/0.3)] motion-safe:transition-transform motion-safe:duration-100 ${draft.liked ? 'translate-x-4' : ''}`} />
+            </span>
+          </button>
         </div>
       </div>
         <div className="flex shrink-0 flex-wrap gap-2 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">

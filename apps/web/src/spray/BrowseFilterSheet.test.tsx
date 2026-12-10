@@ -76,4 +76,14 @@ describe('BrowseFilterSheet', () => {
       expect(b).toContain('focus-visible:outline-offset-[-2px]');
     }
   });
+  it('has Your climbing (Any, Not sent, Sent) and Liked only', () => {
+    const h = html();
+    expect(text(h)).toContain('Your climbing');
+    const group = h.match(/<div[^>]*role="radiogroup"[^>]*aria-label="Your climbing"[^>]*>.*?<\/div>/)?.[0] ?? '';
+    expect([...group.matchAll(/role="radio"[^>]*>([^<]*)</g)].map((m) => m[1])).toEqual(['Any', 'Not sent', 'Sent']);
+    expect(group).toMatch(/aria-checked="true"[^>]*>Any</);
+    expect(h).toMatch(/role="switch"[^>]*aria-checked="false"[^>]*>\s*Liked only/);
+    expect(html({ ...DEFAULT_BROWSE, sent: 'unsent', liked: true })).toMatch(/aria-checked="true"[^>]*>Not sent</);
+    expect(html({ ...DEFAULT_BROWSE, liked: true })).toMatch(/role="switch"[^>]*aria-checked="true"[^>]*>\s*Liked only/);
+  });
 });

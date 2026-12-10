@@ -123,3 +123,25 @@ describe('setGrade', () => {
     expect(setGrade(DEFAULT_BROWSE, 6, 2)).toMatchObject({ gmin: 2, gmax: 6 });
   });
 });
+
+describe('S5 sent and liked', () => {
+  it('are stored and read back', () => {
+    writeBrowse('w1', { ...some, sent: 'unsent', liked: true });
+    expect(readBrowse('w1', known)).toMatchObject({ sent: 'unsent', liked: true });
+    writeBrowse('w1', { ...some, sent: 'sent', liked: false });
+    expect(readBrowse('w1', known)).toMatchObject({ sent: 'sent', liked: false });
+  });
+  it('are absent in a value stored by S4', () => {
+    store.set(KEY, JSON.stringify({ view: 'mine', sort: 'hard', gmin: 3, gmax: 5, vq: false, foot: null, tags: [] }));
+    expect(readBrowse('w1', known)).toMatchObject({ sent: null, liked: false });
+  });
+  it('ignore a stored sent that is not one of the three', () => {
+    store.set(KEY, JSON.stringify({ sent: 'maybe', liked: 'yes', sort: 'activity' }));
+    expect(readBrowse('w1', known)).toMatchObject({ sent: null, liked: false, sort: 'activity' });
+  });
+  it('count once each in activeCount, and clearedBrowse drops them', () => {
+    expect(activeCount({ ...DEFAULT_BROWSE, sent: 'sent' })).toBe(1);
+    expect(activeCount({ ...DEFAULT_BROWSE, sent: 'unsent', liked: true })).toBe(2);
+    expect(clearedBrowse({ ...some, sent: 'sent', liked: true })).toEqual({ ...DEFAULT_BROWSE, view: 'mine', sort: 'hard' });
+  });
+});

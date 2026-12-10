@@ -40,7 +40,7 @@ const problem = (over: Partial<SprayProblem> = {}): SprayProblem => ({
   id: 'p1', version: 1, name: 'Quiet Otter', grade: 3, footRule: { key: 'marked', text: null }, description: null, tags: [], status: 'draft',
   createdAt: 1, updatedAt: 1, publishedAt: null,
   wall: { id: 'w1', name: '30° wall', angleDeg: 30 }, gym: { slug: 'sst', name: 'Momentum Silver Street' }, photo: { id: 'ph1', width: 2048, height: 1536, version: 1, current: true },
-  setter: { userId: 'u1', name: 'Me' }, own: true, canEdit: true, canEditHolds: true, canHide: false, canDelete: false, hidden: false,
+  setter: { userId: 'u1', name: 'Me' }, own: true, canEdit: true, canEditHolds: true, canHide: false, canDelete: true, hidden: false,
   holds: [hold(1, 'start'), hold(2, 'hand'), hold(3, 'finish')], ...over,
 });
 // `never` so one helper fits every query: the data is only ever read by the screen under test.
@@ -299,8 +299,8 @@ describe('DetailsStep', () => {
 
 describe('CheckStep', () => {
   const summary = { name: 'Quiet Otter', grade: 3, rule: 'Marked feet only', roles: 'Start: 2 holds · Hands: 4 holds · Feet: 2 holds · Finish: 1 hold', tags: ['Crimp'], angleDeg: 30 };
-  const view = (kind: 'new' | 'draft' | 'published', busy = false) =>
-    renderToStaticMarkup(<CheckStep kind={kind} busy={busy} summary={summary} onDraft={noop} onPublish={noop} onChanges={noop} onBack={noop}><i data-photo /></CheckStep>);
+  const view = (kind: 'new' | 'draft' | 'published', busy = false, sentIt = false) =>
+    renderToStaticMarkup(<CheckStep kind={kind} busy={busy} summary={summary} sentIt={sentIt} onSentIt={noop} onDraft={noop} onPublish={noop} onChanges={noop} onBack={noop}><i data-photo /></CheckStep>);
   it('shows the photo, the summary and the step name', () => {
     const h = view('new');
     const t = text(h);
@@ -319,6 +319,15 @@ describe('CheckStep', () => {
       expect(t).toContain('Publish');
       expect(t).not.toContain('Save changes');
     }
+  });
+  it('a new or draft problem has the I sent it switch, off unless set; a published one does not', () => {
+    for (const k of ['new', 'draft'] as const) {
+      const h = view(k);
+      expect(h).toMatch(/role="switch"[^>]*aria-checked="false"[^>]*>\s*I sent it/);
+      expect(h).toContain('min-h-11');
+      expect(view(k, false, true)).toMatch(/role="switch"[^>]*aria-checked="true"/);
+    }
+    expect(text(view('published'))).not.toContain('I sent it');
   });
   it('a published problem only has Save changes', () => {
     const t = text(view('published'));
@@ -357,5 +366,16 @@ describe('ProblemSaveError', () => {
     expect(text(h)).toContain("This wall has a newer photo now. Holds on this problem can't be changed.");
     expect(h).not.toContain('<button');
     expect(text(view(new TypeError('x')))).toContain("Couldn't save. Check your connection and try again.");
+  });
+});
+
+describe('hold edits after others sent the problem', () => {
+  it('say so in plain words instead of the newer-photo line', () => {
+    problemQ = ready(problem({ status: 'published', publishedAt: 1, canEditHolds: false, canDelete: false }));
+    const h = html({ problemId: 'p1' });
+    const t = text(h);
+    expect(t).toContain("Others have sent this problem, so its holds can't be changed. You can still change the name, grade and description.");
+    expect(t).not.toContain('newer photo');
+    expect(h).not.toContain('data-hold-picker');
   });
 });

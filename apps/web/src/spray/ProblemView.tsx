@@ -4,6 +4,7 @@ import { useParams, useRouter, useSearch } from '@tanstack/react-router';
 import { SETTER_TAGS, decodeCardHolds, footRuleLabel, gradeLabelOf, parseBrowseKey, roleCounts, type FootRuleKey, type SprayProblem, type SprayProblemCard } from '@vekt/shared';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
+import { Segmented } from '../design/Segmented';
 import { pill } from '../design/pill';
 import { TEXT_BUTTON } from '../lists/styles';
 import { Sheet } from '../safety/PersonMenu';
@@ -17,12 +18,19 @@ import { SprayBack } from './SprayBack';
 import { signedOut } from './problemsApi';
 import { PhotoViewer } from './PhotoViewer';
 import { Legend, ProblemLayer } from './ProblemLayer';
-import { hiddenLine, removedLine, roleSummaryText, saveError } from './problemsCopy';
+import { hasSends, hiddenLine, removedLine, roleSummaryText, saveError } from './problemsCopy';
 import { navigateOptions, neighbours, problemHref } from './problemNav';
 import { useBrowse } from './useBrowse';
 import { useHolds } from './useHolds';
 import { usePhotoUrl } from './usePhotoUrl';
 import { useProblem, useProblemActions } from './useProblems';
+import { CrowdGrade } from './CrowdGrade';
+import { SprayActivity } from './SprayActivity';
+import { SprayComments } from './SprayComments';
+import { SprayLogPanel } from './SprayLogPanel';
+import { YourLogs } from './YourLogs';
+import { activityTab, commentsTab } from './socialCopy';
+import { usePendingLogs, useSocial } from './useSocial';
 
 const RING = 'outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-fg';
 const BTN = `${pill} px-4 ${RING}`;
@@ -199,6 +207,38 @@ function Placeholder({ card, photoId, steps, offline }: { card: SprayProblemCard
   );
 }
 
+type Tab = 'activity' | 'comments';
+
+/** Logging, your logs, the grade, and Activity / Comments for a published problem. The page keys it by problem, so Next and Previous start fresh. */
+function SocialPanels({ p }: { p: SprayProblem }) {
+  const social = useSocial(p.id, !p.hidden).data;
+  const pending = usePendingLogs(p.id);
+  const [tab, setTab] = useState<Tab>('activity');
+  return (
+    <>
+      <SprayLogPanel problem={p} social={social} pending={pending.rows} onQueued={pending.reload} />
+      {!p.hidden && (
+        <>
+          <YourLogs logs={social?.you.logs ?? []} pending={pending.rows} problemId={p.id} publishedAt={p.publishedAt} onQueueChange={pending.reload} />
+          {social && <CrowdGrade grade={p.grade} crowd={social.crowd} history={social.history} voted={social.you.vote} />}
+          <div className="flex px-4 pt-4 pb-2">
+            <Segmented
+              label="Show"
+              value={tab}
+              options={[
+                { value: 'activity', label: activityTab },
+                { value: 'comments', label: commentsTab(social?.comments ?? 0) },
+              ]}
+              onChange={setTab}
+            />
+          </div>
+          {tab === 'activity' ? <SprayActivity problemId={p.id} /> : <SprayComments problemId={p.id} canPost />}
+        </>
+      )}
+    </>
+  );
+}
+
 function Loaded({ p, go, steps, offline }: { p: SprayProblem; go: (href: string) => void; steps: Steps | null; offline: boolean }) {
   const actions = useProblemActions();
   const [dim, setDim] = useDim();
@@ -265,7 +305,8 @@ function Loaded({ p, go, steps, offline }: { p: SprayProblem; go: (href: string)
         </div>
       )}
       {p.status === 'draft' && <p data-draft className="px-4 pt-1 text-[13px] text-fg-muted">Draft</p>}
-      {p.hidden && <p data-hidden role="status" className="px-4 pt-1 text-[15px]">{hiddenLine}</p>}
+      {p.hidden && p.status !== 'published' && <p data-hidden role="status" className="px-4 pt-1 text-[15px]">{hiddenLine}</p>}
+      {p.status === 'published' && <SocialPanels key={p.id} p={p} />}
       {error !== null && <p role="alert" className="px-4 pt-3 text-[15px]">{saveError(error)}</p>}
       {ask === 'delete' && (
         <Ask
@@ -279,11 +320,12 @@ function Loaded({ p, go, steps, offline }: { p: SprayProblem; go: (href: string)
           onNo={() => setAsk(null)}
         />
       )}
+      {p.own && !p.canDelete && <p data-has-sends className="px-4 pt-3 text-[15px] leading-[1.4] text-fg-muted">{hasSends}</p>}
       <div className="flex flex-wrap gap-2 px-4 pt-4">
         {p.canEdit && !(p.own && p.hidden) && (
           <A href={`/spray/problem/${encodeURIComponent(p.id)}/edit`} go={go} className={BTN}>Edit</A>
         )}
-        {p.own && ask === null && (
+        {p.canDelete && ask === null && (
           <button type="button" disabled={busy} onClick={() => setAsk('delete')} className={BTN}>Delete</button>
         )}
         {p.canHide && (

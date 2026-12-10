@@ -60,4 +60,18 @@ describe('ProblemCard', () => {
   it('has no game words', () => {
     expect(text(html())).not.toMatch(/\b(xp|level|division|territory|ink|crown|scout|bounty|league)\b/i);
   });
+  it('shows the send and like counts, and says No sends yet', () => {
+    expect(text(html(card({ sends: 12, likes: 4 })))).toContain('12 sends · 4 likes');
+    expect(text(html(card({ sends: 1, likes: 0 })))).toContain('1 send');
+    expect(text(html(card({ sends: 0, likes: 0 })))).toContain('No sends yet');
+  });
+  it('a problem you sent has the check with sr-only Sent, and the name says so', () => {
+    const h = html(card({ sent: true, sends: 3 }));
+    expect(h).toContain('data-sent');
+    expect(h).toMatch(/<span class="sr-only">Sent<\/span>/);
+    expect(h).toContain('set by Sam, sent by you, 3 sends"');
+    const none = html(card({ sent: false, sends: 0 }));
+    expect(none).not.toContain('data-sent');
+    expect(none).toContain('aria-label="Quiet Otter, V4, Marked feet only, set by Sam"');
+  });
 });

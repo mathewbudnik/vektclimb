@@ -26,3 +26,13 @@ describe('SessionCard unscored count', () => {
     expect(out).toContain('1 not scored');
   });
 });
+
+describe('SessionCard with a spray send (S5)', () => {
+  it('lists the spray wall, counts the send and does not call it not scored', () => {
+    const out = html({ ...session([climb({ ascentId: 'spray:l1', grade: 'V5', hold: '', wall: 'Spray wall · Steep', spray: { problemId: 'p1' } })], 1), walls: ['Spray wall · Steep'] });
+    expect(out).toContain('Spray wall · Steep');
+    expect(out).toContain('1 send');
+    expect(out).not.toContain('not scored');
+    expect(out).not.toContain('XP');
+  });
+});
