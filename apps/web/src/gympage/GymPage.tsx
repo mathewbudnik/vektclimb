@@ -12,10 +12,10 @@ import { Sheet } from '../safety/PersonMenu';
 import { ReportSheet } from '../safety/ReportSheet';
 import { useMe } from '../session';
 import { gymPageKey, signedOut } from './api';
-import { climbsLine, deleteErrorLine, moreLine, setLine } from './copy';
+import { climbsLine, deleteErrorLine, moreLine, pushLine, setLine } from './copy';
 import { BackButton } from './GymPageLoading';
 import { PostBox } from './PostBox';
-import { useGymPage, usePostActions } from './useGymPage';
+import { useFollowGym, useGymPage, usePostActions } from './useGymPage';
 
 /** A same-tab link that goes through the router on a plain click. */
 function A({ href, go, className, children, ...rest }: { href: string; go: (href: string) => void; className: string; children: ReactNode } & Record<`data-${string}`, string | undefined>) {
@@ -152,9 +152,35 @@ function ClimbRow({ row, attr, go }: { row: GymClimbRow; attr: 'data-new-climb' 
   );
 }
 
+function FollowRow({ page, slug }: { page: GymData; slug: string }) {
+  const { follow, busy, error } = useFollowGym(slug);
+  if (page.home)
+    return (
+      <div data-gym-home className="flex min-h-11 items-center px-4">
+        <p className={MUTED}>Home gym</p>
+      </div>
+    );
+  return (
+    <div className="flex flex-col items-start gap-1 px-4 pt-3">
+      <button
+        type="button"
+        aria-pressed={page.following}
+        disabled={busy}
+        onClick={() => follow(!page.following)}
+        className={`vekt-press inline-flex min-h-11 items-center rounded-full border px-5 text-[15px] font-semibold disabled:opacity-40 ${page.following ? 'border-hair-strong text-fg' : 'border-fg bg-fg text-bg'} ${FOCUS}`}
+      >
+        {page.following ? 'Following' : 'Follow'}
+      </button>
+      {!page.following && <p className={MUTED}>{pushLine}</p>}
+      {error && <p role="alert" className="text-[15px]">{error}</p>}
+    </div>
+  );
+}
+
 function Loaded({ page, slug, go }: { page: GymData; slug: string; go: (href: string) => void }) {
   return (
     <article data-gym-page-body={slug} className="flex flex-col pb-6">
+      <FollowRow page={page} slug={slug} />
       {page.canPost && <PostBox slug={slug} gymName={page.gym.name} />}
       <Section id="gym-news" title="News">
         {page.news.length === 0 ? (

@@ -1,6 +1,7 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { GymPage } from '@vekt/shared';
-import { deletePost, fetchGymPage, gymPageKey, postToGym } from './api';
+import { followErrorLine } from './copy';
+import { deletePost, fetchGymPage, followGym, gymPageKey, postToGym } from './api';
 
 /** `enabled` is false while signed out or for a slug that isn't a gym. */
 export function useGymPage(slug: string, enabled = true) {
@@ -23,4 +24,15 @@ export function usePostActions(slug: string) {
       await done();
     },
   };
+}
+
+/** Follow or unfollow. The cached page flips on success and refetches on settle; on failure nothing changes and `error` has the line. */
+export function useFollowGym(slug: string) {
+  const qc = useQueryClient();
+  const m = useMutation({
+    mutationFn: (on: boolean) => followGym(slug, on),
+    onSuccess: (following) => qc.setQueryData<GymPage | null>(gymPageKey(slug), (old) => (old ? { ...old, following } : old)),
+    onSettled: () => qc.invalidateQueries({ queryKey: gymPageKey(slug) }),
+  });
+  return { follow: (on: boolean) => m.mutate(on), busy: m.isPending, error: m.isError ? followErrorLine(m.error) : '' };
 }

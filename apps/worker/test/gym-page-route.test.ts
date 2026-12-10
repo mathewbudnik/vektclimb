@@ -563,7 +563,7 @@ describe('shape and privacy', () => {
     const text = await res.text();
     const body = JSON.parse(text);
     GymPageSchema.parse(body);
-    expect(Object.keys(body).sort()).toEqual(['canPost', 'classics', 'gym', 'newThisWeek', 'newThisWeekTotal', 'news']);
+    expect(Object.keys(body).sort()).toEqual(['canPost', 'classics', 'following', 'gym', 'home', 'newThisWeek', 'newThisWeekTotal', 'news']);
     expect(body.gym).toEqual({ slug: 'sst', name: 'SST' });
     const post = body.news.find((n: { kind: string }) => n.kind === 'post');
     const set = body.news.find((n: { kind: string }) => n.kind === 'set');

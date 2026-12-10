@@ -60,7 +60,13 @@ export const GymPageSchema = z.object({
   newThisWeek: z.array(GymClimbRowSchema).max(NEW_THIS_WEEK_MAX),
   newThisWeekTotal: z.number().int(),
   classics: z.array(GymClimbRowSchema).max(CLASSICS_MAX),
+  /** The viewer follows this gym (K21). */
+  following: z.boolean().default(false),
+  /** This gym is the viewer's home gym: its sets push without a follow. */
+  home: z.boolean().default(false),
 });
+/** The answer to PUT / DELETE /api/gyms/:slug/follow. */
+export const GymFollowSchema = z.object({ following: z.boolean() });
 
 export type GymClimbRow = z.infer<typeof GymClimbRowSchema>;
 export type GymNewsItem = z.infer<typeof GymNewsItemSchema>;

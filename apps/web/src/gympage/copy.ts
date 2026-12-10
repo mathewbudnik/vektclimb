@@ -31,6 +31,15 @@ export function postError(e: unknown): string {
   }
 }
 
+export const followError = "Couldn't save. Try again.";
+export const followTooMany = "You follow 20 gyms already. Unfollow one first.";
+export const pushLine = 'Get a push when a wall here is reset.';
+
+/** The line under the Follow button when a save fails. The button keeps its old state. */
+export function followErrorLine(e: unknown): string {
+  return e instanceof ApiError && e.status === 409 && e.code === 'too_many' ? followTooMany : followError;
+}
+
 export const setLine = (item: { wallName: string }): string => `New set on ${theIfNamed(item.wallName)}`;
 export const climbsLine = (n: number): string => (n === 1 ? '1 climb' : `${n} climbs`);
 export const moreLine = (total: number, shown: number): string => `And ${total - shown} more on the map`;

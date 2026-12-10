@@ -34,3 +34,11 @@ export async function deletePost(slug: string, id: string): Promise<void> {
   const res = await fetch(`${base(slug)}/posts/${encodeURIComponent(id)}`, { method: 'DELETE', credentials: 'same-origin' });
   if (!res.ok && res.status !== 404) throw new ApiError(res.status, codeOf(await res.json().catch(() => ({}))));
 }
+
+/** PUT follows, DELETE unfollows; the answer is the new state. 409 too_many at the 20-gym cap. */
+export async function followGym(slug: string, on: boolean): Promise<boolean> {
+  const res = await fetch(`${base(slug)}/follow`, { method: on ? 'PUT' : 'DELETE', credentials: 'same-origin' });
+  if (!res.ok) throw new ApiError(res.status, codeOf(await res.json().catch(() => ({}))));
+  const { GymFollowSchema } = await import('@vekt/shared');
+  return GymFollowSchema.parse(await res.json()).following;
+}

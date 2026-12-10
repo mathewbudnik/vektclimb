@@ -9,7 +9,7 @@ import { usePush } from './usePush';
 
 const KINDS: { key: keyof PushPrefs; label: string }[] = [
   { key: 'wallTaken', label: 'Someone takes my wall' },
-  { key: 'newSet', label: 'New sets and bounties at my gym' },
+  { key: 'newSet', label: 'New sets at my gyms, and bounties' },
   { key: 'league', label: 'Week ends: league and bounties' },
   { key: 'crewSend', label: 'A crewmate sends' },
   { key: 'quiet', label: 'Quiet hours (10pm to 8am)' },

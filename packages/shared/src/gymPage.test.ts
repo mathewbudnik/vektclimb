@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RATING_MIN_VOTES } from './api';
-import { CLASSIC_MIN_RATERS, GYM_POST_MAX, GymPageSchema, GymPostBodySchema } from './gymPage';
+import { CLASSIC_MIN_RATERS, GYM_POST_MAX, GymFollowSchema, GymPageSchema, GymPostBodySchema } from './gymPage';
 
 const ok = (body: string) => GymPostBodySchema.safeParse({ body });
 
@@ -48,7 +48,19 @@ describe('GymPageSchema', () => {
   it('strips an unknown key instead of rejecting it', () => {
     const body = { gym: { slug: 'sst', name: 'SST', extra: 1 }, canPost: false, news: [], newThisWeek: [], newThisWeekTotal: 0, classics: [], more: true };
     const parsed = GymPageSchema.parse(body);
-    expect(parsed).toEqual({ gym: { slug: 'sst', name: 'SST' }, canPost: false, news: [], newThisWeek: [], newThisWeekTotal: 0, classics: [] });
+    expect(parsed).toEqual({ gym: { slug: 'sst', name: 'SST' }, canPost: false, news: [], newThisWeek: [], newThisWeekTotal: 0, classics: [], following: false, home: false });
+  });
+
+  it('reads following and home when sent', () => {
+    const body = { gym: { slug: 'sst', name: 'SST' }, canPost: false, news: [], newThisWeek: [], newThisWeekTotal: 0, classics: [], following: true, home: true };
+    expect(GymPageSchema.parse(body)).toMatchObject({ following: true, home: true });
+  });
+});
+
+describe('GymFollowSchema', () => {
+  it('is { following }', () => {
+    expect(GymFollowSchema.parse({ following: true, x: 1 })).toEqual({ following: true });
+    expect(GymFollowSchema.safeParse({}).success).toBe(false);
   });
 });
 

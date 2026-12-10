@@ -13,7 +13,7 @@ vi.mock('./InstallSteps', () => ({ InstallSteps: () => <p>install steps</p> }));
 const { NotificationSettings } = await import('./NotificationSettings');
 
 const SOCIAL = ['Comments on my sessions', 'Comments after mine', 'Respect I get', 'New followers', 'Someone I follow sends a new grade'];
-const GAME = ['Someone takes my wall', 'New sets and bounties at my gym', 'Week ends: league and bounties', 'A crewmate sends', 'Quiet hours (10pm to 8am)'];
+const GAME = ['Someone takes my wall', 'New sets at my gyms, and bounties', 'Week ends: league and bounties', 'A crewmate sends', 'Quiet hours (10pm to 8am)'];
 
 function render(state: PushState, prefs: PushPrefs = PUSH_DEFAULTS): string {
   hook.state = state;

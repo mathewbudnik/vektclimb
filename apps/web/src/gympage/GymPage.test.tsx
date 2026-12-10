@@ -9,6 +9,7 @@ type Q = { isPending: boolean; isError: boolean; data: GymPage | null | undefine
 let q: Q;
 let me: { isPending: boolean; isError: boolean; data: { id: string; profileComplete: boolean } | undefined };
 const fetched = vi.fn();
+let follow: { follow: () => void; busy: boolean; error: string };
 
 vi.mock('./useGymPage', () => ({
   useGymPage: (slug: string, enabled: boolean) => {
@@ -16,6 +17,7 @@ vi.mock('./useGymPage', () => ({
     return q;
   },
   usePostActions: () => ({ post: noop, remove: noop }),
+  useFollowGym: () => follow,
 }));
 vi.mock('../session', async (orig) => ({ ...(await orig<typeof import('../session')>()), useMe: () => me }));
 vi.mock('@tanstack/react-router', () => ({ useRouter: () => ({ navigate: noop, history: { back: noop } }), useParams: () => ({ slug: 'sst' }) }));
@@ -36,7 +38,7 @@ const set = (over: Partial<SetItem> = {}): GymNewsItem => ({
 });
 const page = (over: Partial<GymPage> = {}): GymPage => ({
   gym: { slug: 'sst', name: 'Momentum Silver Street' }, canPost: false, news: [post(), set()],
-  newThisWeek: [row()], newThisWeekTotal: 1, classics: [row({ climbId: 'c2', grade: 'V5' })], ...over,
+  newThisWeek: [row()], newThisWeekTotal: 1, classics: [row({ climbId: 'c2', grade: 'V5' })], following: false, home: false, ...over,
 });
 const ready = (data: GymPage | null | undefined) => ({ isPending: false, isError: false, data, error: null, refetch: noop });
 
@@ -52,6 +54,7 @@ beforeEach(() => {
   fetched.mockClear();
   me = { isPending: false, isError: false, data: { id: 'u1', profileComplete: true } };
   q = ready(page());
+  follow = { follow: noop, busy: false, error: '' };
 });
 
 describe('GymPageView states', () => {
@@ -169,5 +172,37 @@ describe('GymPageView content', () => {
   it('is game-free', () => {
     q = ready(page({ canPost: true, news: [post({ canDelete: true }), set()] }));
     expect(text(html())).not.toMatch(/\b(XP|Level|Division|Territory|scout)\b/i);
+  });
+});
+
+describe('follow control', () => {
+  it('not following: a Follow button, not pressed, with the push line', () => {
+    const h = html();
+    expect(h).toMatch(/<button[^>]*aria-pressed="false"[^>]*>Follow<\/button>/);
+    expect(text(h)).toContain('Get a push when a wall here is reset.');
+    expect(h).not.toContain('Home gym');
+  });
+  it('following: Following, aria-pressed true, no push line', () => {
+    q = ready(page({ following: true }));
+    const h = html();
+    expect(h).toMatch(/<button[^>]*aria-pressed="true"[^>]*>Following<\/button>/);
+    expect(text(h)).not.toContain('Get a push when');
+  });
+  it('home gym: plain text, no button, no push line', () => {
+    q = ready(page({ home: true }));
+    const h = html();
+    expect(text(h)).toContain('Home gym');
+    expect(h).not.toContain('aria-pressed');
+    expect(text(h)).not.toContain('Get a push when');
+  });
+  it('a failed save shows the plain error and keeps the button', () => {
+    follow = { follow: noop, busy: false, error: "Couldn't save. Try again." };
+    const h = html();
+    expect(h).toContain('role="alert"');
+    expect(text(h)).toContain("Couldn't save. Try again.");
+    expect(h).toContain('aria-pressed="false"');
+  });
+  it('the button is at least 44px tall', () => {
+    expect(html()).toMatch(/<button[^>]*aria-pressed[^>]*min-h-11/);
   });
 });

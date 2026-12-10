@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../session';
-import { climbsLine, deleteError, deleteErrorLine, moreLine, postError, setLine } from './copy';
+import { climbsLine, deleteError, deleteErrorLine, followErrorLine, moreLine, postError, setLine } from './copy';
 
 const FALLBACK = "Couldn't post. Check your connection and try again.";
 
@@ -37,4 +37,12 @@ describe('deleteErrorLine', () => {
     [new ApiError(500, 'failed'), "Couldn't delete. Check your connection and try again."],
     [new TypeError('Failed to fetch'), "Couldn't delete. Check your connection and try again."],
   ])('%#', (e, line) => expect(deleteErrorLine(e)).toBe(line));
+});
+
+describe('followErrorLine', () => {
+  it('words the cap, and everything else as a retry', () => {
+    expect(followErrorLine(new ApiError(409, 'too_many'))).toBe('You follow 20 gyms already. Unfollow one first.');
+    expect(followErrorLine(new ApiError(500, 'failed'))).toBe("Couldn't save. Try again.");
+    expect(followErrorLine(new TypeError('offline'))).toBe("Couldn't save. Try again.");
+  });
 });
