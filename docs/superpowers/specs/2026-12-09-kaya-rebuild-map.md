@@ -503,10 +503,10 @@ Ondra [5] confirms the core gestures: tap to select, double-tap for feet only, a
 
 - **Where it lives**: the spray wall is one more place on the gym map. Tapping it opens `/spray/$wallId`, a full-screen wall photo with the problem list in a sheet. It uses VEKT's own look (Remix icons, one indigo accent, hold-colour dots), not Stōkt's.
 - **Data** (new tables, proposal):
-  - `spray_walls` (gym, name, angle or angles, symmetric)
+  - `spray_walls` (gym, name, fixed angle in degrees, symmetric). Two per gym (SST: 40° and 30°; Katy the same).
   - `spray_photos` (wall, version, width, height, storage key)
   - `spray_holds` (photo version, polygon in 0–1 coordinates)
-  - `spray_problems` (wall, photo version, name, grade, foot rule, angle, setter, public or draft, created, retired)
+  - `spray_problems` (wall, photo version, name, grade, foot rule, setter, public or draft, created, retired); the angle comes from the wall
   - `spray_problem_holds` (problem, hold, role: start, hand, foot, finish)
   - spray sends, tries, votes, likes and lists reuse the climber-side tables where they fit
 - **Photo storage** (proposal, behind a switch): the photo is the one asset that needs storage, and R2 is off.
@@ -530,10 +530,10 @@ Every Stōkt feature in §6.1–6.4, and the item that covers it:
 | Comps | S9 |
 | Stats, insights, hold heatmap, setting accuracy | S10 |
 | Partial and full resets | S6 (old problems kept on their photo version, not deleted) |
-| Symmetric mirror, adjustable angle | S8 |
+| Symmetric mirror | S8 (adjustable angle not needed: Momentum's angles are fixed) |
 | Offline | S4 (cached after one load; Stōkt has none) |
 | Beta video | K20, when R2 is on (Stōkt has none) |
-| Automatic hold detection, LEDs | Later |
+| Automatic hold detection | Later (LEDs not needed: Momentum has none) |
 
 ## 7. The map and You with the territory game switched off
 
@@ -629,7 +629,8 @@ The core app is the Kaya/Strava side: map, wall sheet, climb page, logging, feed
 5. **Gym news**: the owner and team post it for now. K14 stays small: automatic news from our own data (new sets, recent events) plus a simple staff post. Manager-coordinated events and front-desk menus come later, once the app has traction.
 6. **Android**: installing Android Studio on this Mac is approved (K2a). Stop any emulator after each check.
 
-**Still open for the owner:** one fixed angle or adjustable, and LEDs or not, on Momentum's spray wall. Until answered, S1–S7 build one fixed angle and no LEDs; adjustable angles and mirror are S8.
+7. **Spray walls (answered 2026-12-09)**: each gym has **two spray walls**, each at a **fixed angle** that never changes: at Silver Street one is 40° and one is 30°, and Katy is the same. **No LEDs.** The angle is fixed wall metadata, not a per-problem choice. The Stōkt flow to match, in order: take a picture of the wall, publish it, mark the holds, then create, grade, climb and log problems on it (S1 → S2 → S3 → S5).
+8. **Google sign-in and push on Android**: the owner sets up the Android OAuth client and the Firebase project by hand. Parked as an owner step with a checklist in `docs/owner-setup/android-sign-in-and-push.md`; K16 waits on it.
 
 ## 11. Build order (small PRs, one session each)
 
@@ -665,7 +666,7 @@ From K3 on, each is also checked in the Android emulator.
 |---|---|---|---|
 | K14 | **Gym page, small**: automatic news from our own data (new sets, recent events), a simple staff post (owner and team), New this week, Classics. No front-desk role or menus yet. | A new set and a staff post both show on the gym page | — (owner, 2026-12-09: the team posts for now) |
 | K15 | **New-set push on Kaya's rule**: once every climb on a wall dated today is published, at the next hour, with an evening fallback. | Publishing a whole wall in the setter tool sends one push | Setter session confirming the publish signal |
-| K16 | **Android push (FCM)** and **App Links / iOS associated domains** | A push opens the right wall on both phones | The owner's Firebase project and Apple account |
+| K16 | **Android Google sign-in, Android push (FCM)** and **App Links / iOS associated domains** | Google sign-in works on Android; a push opens the right wall on both phones | The owner's setup steps in `docs/owner-setup/android-sign-in-and-push.md`, and the Apple account |
 | K17 | **Climb QR on tags** opens the climb page | Scanning a printed card opens the climb | K3, and the setter session changing `setter/data/CardsScreen.tsx` |
 | K18 | **Gym challenges, part 1**: a challenge with dates, climbs that count, points (absolute, custom or volume), solo entry, a live board | A test challenge scores a logged send | The owner confirming Momentum still runs challenges |
 | K19 | **Gym challenges, part 2**: teams, categories, attempt deductions, multi-week intervals, the TV board | — | K18 |
@@ -675,17 +676,17 @@ From K3 on, each is also checked in the Android emulator.
 
 | # | PR | Done when | Waits on |
 |---|---|---|---|
-| S1 | **Spray wall data and photo.** The tables in §6.8, a photo upload stored in the existing `BLOBS` KV namespace, and the spray wall as a place on the gym map. | A spray wall with its photo opens from the map, locally | — |
+| S1 | **Spray wall data and photo.** The tables in §6.8, two spray walls per gym each with its fixed angle, take or upload a photo and publish it (stored in the existing `BLOBS` KV namespace), and each spray wall as a place on the gym map. | Both Silver Street spray walls (40°, 30°) with their photos open from the map, locally | — |
 | S2 | **Hold editor** for staff: draw, move, reshape and delete hold outlines on the photo, with pinch zoom on a phone | 50 holds marked on a phone without a desktop | S1 |
-| S3 | **Set a problem**: tap holds, double-tap for feet, start (with matched starts), finish, foot rule, name, grade, angle, tags, draft or public, "I sent it" | A problem saved on a phone shows its roles drawn correctly | S2 |
+| S3 | **Set a problem**: tap holds, double-tap for feet, start (with matched starts), finish, foot rule, name, grade, tags, draft or public, "I sent it" (the angle shows from the wall) | A problem saved on a phone shows its roles drawn correctly | S2 |
 | S4 | **Browse and view**: list and filters (grade, foot rule, setter, unsent, liked, newest), the problem view with role marks, next and previous, cached for offline | Problems browse in airplane mode after one load | S3 |
 | S5 | **Log, vote, like, comment** on spray problems, counting in sessions, the pyramid and the feed | A spray send shows in that day's session | S4, K7, K8 |
 | S6 | **Reset that keeps old problems** on their photo version, with a warning listing what a removed hold breaks, and a hold-use heatmap for staff | After a new photo, old problems still open on the old one | S5 |
 | S7 | **Official lists, benchmarks, circuits, saves and personal lists** | A crew benchmark list shows first on the wall | S5 |
-| S8 | **Adjustable angles and mirror** (per-angle grades and sends; mirrored problems on symmetric walls) | A problem logged at 40° shows apart from 30° | S5; owner says whether the wall adjusts |
+| S8 | **Mirror** on symmetric walls (adjustable angles dropped: both walls are fixed, owner 2026-12-09) | A mirrored problem logs apart from its original | S5; only if a wall is symmetric |
 | S9 | **Spray comps**: categories, rules, a live board, private problems going public at the start | A test comp scores a logged send | S5 |
 | S10 | **Stats and insights**: hardest send and flash, charts, setting accuracy (setter grade against the crowd), hold heatmap for staff | The heatmap shows the most-used holds | S5 |
-| Later | Automatic hold detection; LEDs | — | Owner |
+| Later | Automatic hold detection (no LEDs at Momentum) | — | Owner |
 
 **Order notes:**
 - K1 and K2 come first: everything after them has to look right with the game off.
