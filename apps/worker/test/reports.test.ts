@@ -691,3 +691,105 @@ describe('reporting a climb comment', () => {
     expect(await bodies(troll)).toEqual([]);
   });
 });
+
+describe('reporting a list', () => {
+  const listOf = (owner: P, id = 'L1', o: { pub?: number; name?: string; deleted?: boolean } = {}) =>
+    f.db.exec(
+      `insert into lists (id, owner_id, name, is_public, created_at, updated_at, deleted_at) values ('${id}', '${owner.id}', '${o.name ?? 'Rude list'}', ${o.pub ?? 1}, ${NOW - 1000}, ${NOW - 1000}, ${o.deleted ? NOW - 500 : 'null'})`,
+    );
+  const read = async (viewer: P, id = 'L1') => (await call('GET', `/api/lists/${id}`, undefined, viewer.cookie)).status;
+
+  it('a report is accepted, the reporter gets the 404 at once, a repeat is 200 ok', async () => {
+    const b = await player('Bea');
+    const a = await player('Ada');
+    const other = await player('Other');
+    listOf(b);
+    expect(await read(a)).toBe(200);
+    expect((await report(a, 'list', 'L1')).status).toBe(200);
+    expect(await read(a)).toBe(404);
+    expect(await read(other)).toBe(200);
+    const again = await report(a, 'list', 'L1');
+    expect(again.status).toBe(200);
+    expect(await json(again)).toEqual({ ok: true });
+    expect(f.db.prepare("select count(*) n from reports where target_type = 'list'").get()).toEqual({ n: 1 });
+  });
+
+  it('three reporters hold it: a 404 for a stranger, 200 for its owner', async () => {
+    const b = await player('Bea');
+    const stranger = await player('Stranger');
+    listOf(b);
+    await threeReports('list', 'L1');
+    expect(held('list', 'L1').n).toBe(1);
+    expect(await read(stranger)).toBe(404);
+    expect(await read(b)).toBe(200);
+  });
+
+  it('private, blocked, deleted and unknown lists are all the same 404 target_not_found', async () => {
+    const b = await player('Bea');
+    const a = await player('Ada');
+    const c = await player('Cy');
+    listOf(b, 'priv', { pub: 0 });
+    listOf(b, 'gone', { deleted: true });
+    listOf(c, 'blk');
+    f.db.exec(`insert into blocks (blocker_id, blocked_id, created_at) values ('${c.id}', '${a.id}', ${NOW})`);
+    const seen: { status: number; body: string }[] = [];
+    for (const id of ['priv', 'gone', 'blk', crypto.randomUUID()]) {
+      const res = await report(a, 'list', id);
+      seen.push({ status: res.status, body: await res.text() });
+    }
+    for (const s of seen) expect(s).toEqual({ status: 404, body: JSON.stringify({ error: 'target_not_found' }) });
+    expect(f.db.prepare("select count(*) n from reports where target_type = 'list'").get()).toEqual({ n: 0 });
+  });
+
+  it('reporting your own list is 400 self', async () => {
+    const b = await player('Bea');
+    listOf(b);
+    const res = await report(b, 'list', 'L1');
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'self' });
+  });
+
+  it('a climb reason on a list is refused', async () => {
+    const b = await player('Bea');
+    const a = await player('Ada');
+    listOf(b);
+    expect((await report(a, 'list', 'L1', { reason: 'loose_hold' })).status).toBe(400);
+  });
+
+  it('the owner sees the name; Remove renames it Untitled list and makes it private', async () => {
+    const b = await player('Bea');
+    const a = await player('Ada');
+    const own = await owner(await player('Boss'));
+    listOf(b);
+    await threeReports('list', 'L1');
+    expect((await adminList(own)).items[0]).toMatchObject({ targetType: 'list', targetId: 'L1', label: 'Rude list', held: true });
+    expect((await resolve(own, 'list', 'L1', 'remove')).status).toBe(200);
+    expect(f.db.prepare("select name, is_public from lists where id = 'L1'").get()).toEqual({ name: 'Untitled list', is_public: 0 });
+    expect(await read(a)).toBe(404);
+    expect(await read(b)).toBe(200);
+  });
+
+  it('Keep lifts the hold', async () => {
+    const b = await player('Bea');
+    const other = await player('Other');
+    const own = await owner(await player('Boss'));
+    listOf(b);
+    await threeReports('list', 'L1');
+    expect((await resolve(own, 'list', 'L1', 'keep')).status).toBe(200);
+    expect(await read(other)).toBe(200);
+  });
+
+  it('suspend7 suspends the owner, also after the list was deleted, and hides their other public lists', async () => {
+    const b = await player('Bea');
+    const a = await player('Ada');
+    const own = await owner(await player('Boss'));
+    listOf(b);
+    listOf(b, 'L2', { name: 'Fine list' });
+    await threeReports('list', 'L1');
+    f.db.exec("update lists set deleted_at = " + NOW + ", name = '', is_public = 0 where id = 'L1'");
+    expect((await resolve(own, 'list', 'L1', 'suspend7')).status).toBe(200);
+    const row = f.db.prepare('select suspended_until from players where id = ?').get(b.id) as { suspended_until: number | null };
+    expect(row.suspended_until).toBeGreaterThan(NOW);
+    expect(await read(a, 'L2')).toBe(404);
+  });
+});

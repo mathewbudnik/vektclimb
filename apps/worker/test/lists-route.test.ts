@@ -157,7 +157,19 @@ describe('Review focus 1: the private list oracle', () => {
     expect((await getList(L, b.cookie)).status).toBe(200);
   });
 
-  it.todo('POST /api/reports on a private list id is 404 target_not_found (Task 2)');
+  it('POST /api/reports on a private list id is 404 target_not_found, equal to an unknown id', async () => {
+    const a = await player('Ann');
+    const b = await player('Bea');
+    const L = await make(b);
+    const post = (id: string) => call('POST', '/api/reports', a.cookie, { targetType: 'list', targetId: id, reason: 'spam' });
+    const real = await shape(await post(L));
+    const none = await shape(await post(crypto.randomUUID()));
+    expect(real.status).toBe(404);
+    expect(JSON.parse(real.body)).toEqual({ error: 'target_not_found' });
+    expect(real).toEqual(none);
+    await call('PATCH', `/api/lists/${L}`, b.cookie, { public: true });
+    expect((await post(L)).status).toBe(200);
+  });
 });
 
 describe('Review focus 2: retired climbs stay', () => {

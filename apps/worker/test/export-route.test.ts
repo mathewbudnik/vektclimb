@@ -120,6 +120,25 @@ describe('export route', () => {
     expect(text).not.toContain('their beta');
   });
 
+  it('has your live lists with their climbs in added order, not deleted or anyone else\'s', async () => {
+    const me = await player('Mat');
+    const other = await player('Zed');
+    f.db.exec(`insert into lists (id, owner_id, name, is_public, created_at, updated_at, deleted_at) values
+      ('l1', '${me.id}', 'Warm up', 0, ${NOW - 3 * HOUR}, ${NOW - 2 * HOUR}, null),
+      ('l2', '${me.id}', 'Trip', 1, ${NOW - 2 * HOUR}, ${NOW - HOUR}, null),
+      ('l3', '${me.id}', '', 0, ${NOW - HOUR}, ${NOW - HOUR}, ${NOW - HOUR}),
+      ('l4', '${other.id}', 'Theirs', 1, ${NOW - HOUR}, ${NOW - HOUR}, null)`);
+    f.db.exec(`insert into list_items (list_id, climb_id, added_at) values
+      ('l1', 'cB', ${NOW - 2 * HOUR}), ('l1', 'cA', ${NOW - 3 * HOUR}), ('l2', 'cA', ${NOW - HOUR}), ('l3', 'cA', ${NOW}), ('l4', 'cZ', ${NOW})`);
+    const text = await (await call(me.cookie)).text();
+    const body = JSON.parse(text) as { lists: unknown[] };
+    expect(body.lists).toEqual([
+      { id: 'l1', name: 'Warm up', public: false, createdAt: NOW - 3 * HOUR, updatedAt: NOW - 2 * HOUR, climbs: [{ climbId: 'cA', addedAt: NOW - 3 * HOUR }, { climbId: 'cB', addedAt: NOW - 2 * HOUR }] },
+      { id: 'l2', name: 'Trip', public: true, createdAt: NOW - 2 * HOUR, updatedAt: NOW - HOUR, climbs: [{ climbId: 'cA', addedAt: NOW - HOUR }] },
+    ]);
+    expect(text).not.toContain('Theirs');
+  });
+
   it('has all ten notification switches', async () => {
     const me = await player('Mat');
     f.db.exec(`update players set push_comment = 0, push_friend_grade = 0, push_crew_send = 1 where id = '${me.id}'`);

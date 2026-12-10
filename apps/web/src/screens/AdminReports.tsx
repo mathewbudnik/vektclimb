@@ -24,7 +24,7 @@ const REASON: Record<ReportReason | ClimbReportReason, string> = {
   safety: 'Safety problem',
   wrong_info: 'Wrong grade or colour',
 };
-const TYPE: Record<ReportTarget, string> = { player: 'Player name', crew: 'Crew name', fa: 'FA name', comment: 'Comment', clip: 'Beta video', climb: 'Climb', climb_comment: 'Climb comment' };
+const TYPE: Record<ReportTarget, string> = { player: 'Player name', crew: 'Crew name', fa: 'FA name', comment: 'Comment', clip: 'Beta video', climb: 'Climb', climb_comment: 'Climb comment', list: 'List name' };
 const ACTIONS: { id: AdminAction; label: string }[] = [
   { id: 'keep', label: 'Keep' },
   { id: 'remove', label: 'Remove' },

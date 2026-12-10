@@ -10,6 +10,7 @@ import { deleteClipObjects, extFor, signMedia } from '../beta';
 import type { Env } from '../index';
 import { forgetEverywhere } from '../names';
 import { crewChanged } from './crew';
+import { openList } from './lists';
 
 const DAY_MS = 86_400_000;
 /** Reports a player may file in any rolling 24 hours. */
@@ -24,7 +25,13 @@ export const SUSPENDED_FOREVER = 8.64e15;
  * The player behind a target: the player, the crew's founder, or the FA's namer. Null when it doesn't
  * exist; `named` is false for a climb whose FA has no name (nothing there to report).
  */
-async function ownerOf(db: D1Database, type: ReportTarget, id: string, includeDeleted = false): Promise<{ owner: string | null; named: boolean } | null> {
+async function ownerOf(db: D1Database, type: ReportTarget, id: string, includeDeleted = false, viewerId?: string): Promise<{ owner: string | null; named: boolean } | null> {
+  // A list is reportable only by someone who can open it (private, blocked, held, deleted and unknown are all null);
+  // a suspend after it was deleted still finds its owner.
+  if (type === 'list' && viewerId) {
+    const l = await openList(db, viewerId, id, Date.now());
+    return l && { owner: l.ownerId, named: true };
+  }
   const sql = {
     player: 'SELECT id AS owner, 1 AS named FROM players WHERE id = ?',
     crew: 'SELECT created_by AS owner, 1 AS named FROM crews WHERE id = ?',
@@ -33,6 +40,7 @@ async function ownerOf(db: D1Database, type: ReportTarget, id: string, includeDe
     climb_comment: 'SELECT author_id AS owner, 1 AS named FROM climb_comments WHERE id = ?' + (includeDeleted ? '' : ' AND deleted_at IS NULL'),
     clip: 'SELECT user_id AS owner, 1 AS named FROM beta_clips WHERE id = ?',
     climb: 'SELECT NULL AS owner, 1 AS named FROM climbs WHERE id = ?',
+    list: 'SELECT owner_id AS owner, 1 AS named FROM lists WHERE id = ?',
   }[type];
   const row = await db.prepare(sql).bind(id).first<{ owner: string | null; named: number }>();
   return row && { owner: row.owner, named: row.named === 1 };
@@ -43,7 +51,7 @@ async function ownerOf(db: D1Database, type: ReportTarget, id: string, includeDe
  * (and the crews themselves), or the FA's namer. Best effort: the write it follows is already committed.
  */
 async function refreshNames(env: Env, type: ReportTarget, id: string): Promise<void> {
-  if (type === 'comment' || type === 'climb_comment' || type === 'clip' || type === 'climb') return; // none carries a name
+  if (type === 'comment' || type === 'climb_comment' || type === 'list' || type === 'clip' || type === 'climb') return; // none carries a name
   try {
     let ids: string[] = [];
     if (type === 'player') ids = [id];
@@ -79,7 +87,9 @@ reportRoutes.post('/', async (c) => {
 
   // No bucket, no clips (and maybe no beta_clips table yet): nothing to report.
   if (targetType === 'clip' && !c.env.BETA) return c.json({ error: 'target_not_found' }, 404);
-  const target = await ownerOf(db, targetType, targetId);
+  // A list the reporter already reported is hidden from them by openList, so a repeat is answered before that lookup.
+  if (targetType === 'list' && (await alreadyReported(db, u.id, targetType, targetId))) return c.json({ ok: true });
+  const target = await ownerOf(db, targetType, targetId, false, u.id);
   if (!target?.named) return c.json({ error: 'target_not_found' }, 404);
   if (target.owner === u.id) return c.json({ error: 'self' }, 400);
   const now = Date.now();
@@ -160,6 +170,7 @@ async function realLabel(db: D1Database, type: ReportTarget, id: string): Promis
     fa: 'SELECT fa_name AS label FROM climbs WHERE id = ?',
     comment: 'SELECT body AS label FROM session_comments WHERE id = ?',
     climb_comment: 'SELECT body AS label FROM climb_comments WHERE id = ? AND deleted_at IS NULL',
+    list: 'SELECT name AS label FROM lists WHERE id = ? AND deleted_at IS NULL',
     clip: '', // read below: it needs the hold colour's name
     climb: '', // read below: grade, hold colour and wall
   }[type];
@@ -268,6 +279,7 @@ adminReportRoutes.post('/resolve', async (c) => {
         comment: () => q('DELETE FROM session_comments WHERE id = ?', targetId),
         climb_comment: () => q("UPDATE climb_comments SET deleted_at = ?, body = '' WHERE id = ? AND deleted_at IS NULL", now, targetId),
         clip: () => q('DELETE FROM beta_clips WHERE id = ?', targetId),
+        list: () => q("UPDATE lists SET name = 'Untitled list', is_public = 0, updated_at = ? WHERE id = ? AND deleted_at IS NULL", now, targetId),
       }[targetType](),
     );
   }

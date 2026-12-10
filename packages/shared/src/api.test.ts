@@ -249,3 +249,11 @@ describe('climber page schemas (K10)', () => {
     expect(parsed).not.toHaveProperty('followers');
   });
 });
+
+describe('ReportSchema and lists', () => {
+  it('accepts a list with a person reason and refuses a climb reason', () => {
+    expect(REPORT_TARGETS).toContain('list');
+    expect(ReportSchema.safeParse({ targetType: 'list', targetId: 'l1', reason: 'spam' }).success).toBe(true);
+    expect(ReportSchema.safeParse({ targetType: 'list', targetId: 'l1', reason: 'loose_hold' }).success).toBe(false);
+  });
+});
