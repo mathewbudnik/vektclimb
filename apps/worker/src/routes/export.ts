@@ -20,7 +20,7 @@ exportRoutes.get('/', async (c) => {
   const named = (rows: unknown[]) =>
     (rows as { wall: string; gymId: string }[]).map(({ gymId, ...r }) => ({ ...r, wall: isGymSlug(gymId) ? pieceName(gymId, r.wall) : r.wall }));
 
-  const [me, ascents, xp, scouts, reactions, league, banners, visits, tags, ratings, tries, projects, follows, sessionPrivacy, comments, pushDevices, betaClips, weeklyGoals, climbComments, lists, listItems, gymPosts, gymFollows] = await Promise.all([
+  const [me, ascents, xp, scouts, reactions, league, banners, visits, tags, ratings, tries, projects, follows, sessionPrivacy, comments, pushDevices, betaClips, weeklyGoals, climbComments, lists, listItems, gymPosts, gymFollows, missingClimbReports] = await Promise.all([
     db
       .prepare('SELECT display_name, birth_year, private_account, created_at, terms_version, terms_accepted_at, height_cm, reach_cm, invited_at, checklist_hidden_at FROM players WHERE id = ?')
       .bind(player.id)
@@ -64,6 +64,9 @@ exportRoutes.get('/', async (c) => {
        WHERE l.owner_id = ? AND l.deleted_at IS NULL ORDER BY i.added_at, i.climb_id`),
     q('SELECT k.id, g.slug AS gymSlug, k.body, k.created_at AS createdAt FROM gym_posts k JOIN gyms g ON g.id = k.gym_id WHERE k.author_id = ? AND k.deleted_at IS NULL ORDER BY k.created_at, k.id'),
     q('SELECT gym_slug AS gymSlug, created_at AS createdAt FROM gym_follows WHERE user_id = ? ORDER BY created_at, gym_slug'),
+    q(`SELECT g.slug AS gymSlug, w.name AS wall, w.gym_id AS gymId, r.note, r.created_at AS createdAt
+       FROM reports r LEFT JOIN walls w ON w.id = r.target_id LEFT JOIN gyms g ON g.id = w.gym_id
+       WHERE r.reporter_id = ? AND r.target_type = 'missing_climb' ORDER BY r.created_at, r.id`),
   ]);
 
   const day = new Date(now).toISOString().slice(0, 10);
@@ -107,6 +110,7 @@ exportRoutes.get('/', async (c) => {
         climbComments: climbComments.results,
         gymPosts: gymPosts.results,
         gymFollows: gymFollows.results,
+        missingClimbReports: named(missingClimbReports.results),
         lists: (lists.results as { id: string; name: string; isPublic: number; createdAt: number; updatedAt: number }[]).map(({ isPublic, ...l }) => ({
           ...l,
           public: isPublic === 1,

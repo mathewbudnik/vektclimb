@@ -328,3 +328,15 @@ describe('purge of beta clips', () => {
     expect(f.db.prepare("select target_id from moderation_holds where target_type = 'clip'").all()).toEqual([{ target_id: 'k3' }]);
   });
 });
+
+describe('purge of missing-climb reports (K23)', () => {
+  it('removes the purged player\'s rows and leaves another reporter\'s on the same wall', async () => {
+    deleted('gone', 31);
+    addPlayer(f.db, 'rep', 'Rep');
+    f.db.exec(`insert into reports (id, reporter_id, target_type, target_id, reason, note, created_at) values
+      ('m1', 'gone', 'missing_climb', 'w1', 'missing_climb', 'x', ${NOW}), ('m2', 'rep', 'missing_climb', 'w1', 'missing_climb', 'y', ${NOW})`);
+    expect(await purgeDeleted(f.env, NOW)).toEqual({ purged: 1 });
+    expect(f.db.prepare("select reporter_id from reports where target_type = 'missing_climb'").all()).toEqual([{ reporter_id: 'rep' }]);
+  });
+});
+

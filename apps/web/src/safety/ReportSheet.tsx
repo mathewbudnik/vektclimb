@@ -72,7 +72,7 @@ export function ReportSheet({ target, onDone, onBlock, onSent }: Props) {
       await postReport(
         target.type === 'climb'
           ? { targetType: 'climb', targetId: target.id, reason: reason as ClimbReportReason, ...withNote }
-          : { targetType: target.type, targetId: target.id, reason: reason as ReportReason, ...withNote },
+          : { targetType: target.type as Exclude<ReportTarget, 'climb' | 'missing_climb'>, targetId: target.id, reason: reason as ReportReason, ...withNote },
       );
       setSent(true);
       void qc.invalidateQueries({ queryKey: MY_REPORTS_KEY });

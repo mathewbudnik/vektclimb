@@ -3,7 +3,7 @@
 // tells the reported person: a hold reads exactly like name privacy. A review keeps the reports as history and
 // stamps the hold's reviewed_at: after it, only reporters whose one report on the item is newer count, so the
 // same accounts can't hide it again, and the daily limit still counts every report filed.
-import { AdminResolveSchema, ReportSchema, holdName, isCharacterId, type AdminReports, type ReportTarget } from '@vekt/shared';
+import { AdminResolveSchema, ReportSchema, holdName, isCharacterId, isGymSlug, pieceName, type AdminReports, type ReportTarget } from '@vekt/shared';
 import { Hono } from 'hono';
 import { requireOwner, requirePlayer } from '../auth';
 import { deleteClipObjects, extFor, signMedia } from '../beta';
@@ -11,6 +11,7 @@ import type { Env } from '../index';
 import { forgetEverywhere } from '../names';
 import { crewChanged } from './crew';
 import { openList } from './lists';
+import { WALL_NAME_SQL } from '../setter/admin';
 
 const DAY_MS = 86_400_000;
 /** Reports a player may file in any rolling 24 hours. */
@@ -42,6 +43,7 @@ async function ownerOf(db: D1Database, type: ReportTarget, id: string, includeDe
     climb: 'SELECT NULL AS owner, 1 AS named FROM climbs WHERE id = ?',
     list: 'SELECT owner_id AS owner, 1 AS named FROM lists WHERE id = ?',
     gym_post: 'SELECT author_id AS owner, 1 AS named FROM gym_posts WHERE id = ?' + (includeDeleted ? '' : ' AND deleted_at IS NULL'),
+    missing_climb: 'SELECT NULL AS owner, 1 AS named FROM walls WHERE id = ?',
   }[type];
   const row = await db.prepare(sql).bind(id).first<{ owner: string | null; named: number }>();
   return row && { owner: row.owner, named: row.named === 1 };
@@ -52,7 +54,7 @@ async function ownerOf(db: D1Database, type: ReportTarget, id: string, includeDe
  * (and the crews themselves), or the FA's namer. Best effort: the write it follows is already committed.
  */
 async function refreshNames(env: Env, type: ReportTarget, id: string): Promise<void> {
-  if (type === 'comment' || type === 'climb_comment' || type === 'list' || type === 'gym_post' || type === 'clip' || type === 'climb') return; // none carries a name
+  if (type === 'comment' || type === 'climb_comment' || type === 'list' || type === 'gym_post' || type === 'clip' || type === 'climb' || type === 'missing_climb') return; // none carries a name
   try {
     let ids: string[] = [];
     if (type === 'player') ids = [id];
@@ -103,7 +105,7 @@ reportRoutes.post('/', async (c) => {
         `UPDATE reports SET reason = ?1, note = ?2, created_at = ?3
          WHERE reporter_id = ?4 AND target_type = 'climb' AND target_id = ?5
            AND (created_at <= ?6 OR created_at <= COALESCE((SELECT reviewed_at FROM moderation_holds WHERE target_type = 'climb' AND target_id = ?5), 0))
-           AND (SELECT count(*) FROM reports WHERE reporter_id = ?4 AND created_at > ?6) < ?7`,
+           AND (SELECT count(*) FROM reports WHERE reporter_id = ?4 AND target_type != 'missing_climb' AND created_at > ?6) < ?7`,
       )
       .bind(reason, note, now, u.id, targetId, now - DAY_MS, REPORTS_PER_DAY)
       .run();
@@ -115,7 +117,7 @@ reportRoutes.post('/', async (c) => {
     .prepare(
       `INSERT INTO reports (id, reporter_id, target_type, target_id, reason, note, created_at)
        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
-       WHERE (SELECT count(*) FROM reports WHERE reporter_id = ?2 AND created_at > ?8) < ?9
+       WHERE (SELECT count(*) FROM reports WHERE reporter_id = ?2 AND target_type != 'missing_climb' AND created_at > ?8) < ?9
        ON CONFLICT DO NOTHING`,
     )
     .bind(crypto.randomUUID(), u.id, targetType, targetId, reason, note, now, now - DAY_MS, REPORTS_PER_DAY)
@@ -175,6 +177,7 @@ async function realLabel(db: D1Database, type: ReportTarget, id: string): Promis
     gym_post: 'SELECT body AS label FROM gym_posts WHERE id = ? AND deleted_at IS NULL',
     clip: '', // read below: it needs the hold colour's name
     climb: '', // read below: grade, hold colour and wall
+    missing_climb: '', // read below: the wall and its gym
   }[type];
   if (type === 'climb') {
     const c = await db
@@ -183,6 +186,13 @@ async function realLabel(db: D1Database, type: ReportTarget, id: string): Promis
       .first<{ grade_label: string; hold_color: string | null; wall: string }>();
     if (!c) return '';
     return `${[c.grade_label, c.hold_color ? holdName(c.hold_color) : ''].filter(Boolean).join(' ')}, ${c.wall}`;
+  }
+  if (type === 'missing_climb') {
+    const w = await db
+      .prepare(`SELECT g.slug, g.name AS gym, ${WALL_NAME_SQL} AS wall FROM walls w JOIN gyms g ON g.id = w.gym_id WHERE w.id = ?`)
+      .bind(id)
+      .first<{ slug: string; gym: string; wall: string }>();
+    return w ? `${isGymSlug(w.slug) ? pieceName(w.slug, w.wall) : w.wall}, ${w.gym}` : '';
   }
   if (type === 'clip') {
     const clip = await db
@@ -260,8 +270,8 @@ adminReportRoutes.post('/resolve', async (c) => {
   const parsed = AdminResolveSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: 'invalid', field: String(parsed.error.issues[0]?.path[0] ?? 'body') }, 400);
   const { targetType, targetId, action } = parsed.data;
-  // A climb's condition is read by the setting crew: there is nothing to remove and no one to suspend.
-  if (targetType === 'climb' && action !== 'keep') return c.json({ error: 'invalid', field: 'action' }, 400);
+  // A climb's condition (or a missing climb) is read by the setting crew: there is nothing to remove and no one to suspend.
+  if ((targetType === 'climb' || targetType === 'missing_climb') && action !== 'keep') return c.json({ error: 'invalid', field: 'action' }, 400);
   const db = c.env.DB;
   const now = Date.now();
   const q = (sql: string, ...args: unknown[]) => db.prepare(sql).bind(...args);
@@ -272,7 +282,7 @@ adminReportRoutes.post('/resolve', async (c) => {
     action !== 'keep' && targetType === 'clip'
       ? await db.prepare('SELECT content_type FROM beta_clips WHERE id = ?').bind(targetId).first<{ content_type: string }>()
       : null;
-  if (action !== 'keep' && targetType !== 'climb') {
+  if (action !== 'keep' && targetType !== 'climb' && targetType !== 'missing_climb') {
     stmts.push(
       {
         player: () => q('UPDATE players SET display_name = ?, name_reset = 1 WHERE id = ?', `Climber-${fourDigits()}`, targetId),

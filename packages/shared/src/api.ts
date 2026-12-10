@@ -858,11 +858,11 @@ export const REPORT_REASONS = ['spam', 'harassment', 'hate', 'sexual', 'violence
 /** Reasons for a climb's condition; they apply only when the target is a climb. */
 export const CLIMB_REPORT_REASONS = ['loose_hold', 'broken_hold', 'safety', 'wrong_info', 'other'] as const;
 /** Every reason a report can carry ('other' is in both lists). */
-export const ANY_REPORT_REASONS = [...REPORT_REASONS, ...CLIMB_REPORT_REASONS.filter((r) => r !== 'other')] as [
-  (typeof REPORT_REASONS)[number] | (typeof CLIMB_REPORT_REASONS)[number],
-  ...((typeof REPORT_REASONS)[number] | (typeof CLIMB_REPORT_REASONS)[number])[],
+export const ANY_REPORT_REASONS = [...REPORT_REASONS, ...CLIMB_REPORT_REASONS.filter((r) => r !== 'other'), 'missing_climb'] as [
+  (typeof REPORT_REASONS)[number] | (typeof CLIMB_REPORT_REASONS)[number] | 'missing_climb',
+  ...((typeof REPORT_REASONS)[number] | (typeof CLIMB_REPORT_REASONS)[number] | 'missing_climb')[],
 ];
-export const REPORT_TARGETS = ['player', 'crew', 'fa', 'comment', 'clip', 'climb', 'climb_comment', 'list', 'gym_post'] as const;
+export const REPORT_TARGETS = ['player', 'crew', 'fa', 'comment', 'clip', 'climb', 'climb_comment', 'list', 'gym_post', 'missing_climb'] as const;
 export const REPORT_NOTE_MAX = 200;
 
 const reportBase = { targetId: z.string().min(1).max(64), note: z.string().trim().max(REPORT_NOTE_MAX).optional() };
@@ -900,6 +900,7 @@ export const AdminReportsSchema = z.object({
 });
 
 export type ReportReason = (typeof REPORT_REASONS)[number];
+export type MissingClimbReason = 'missing_climb';
 export type ClimbReportReason = (typeof CLIMB_REPORT_REASONS)[number];
 export type ReportTarget = (typeof REPORT_TARGETS)[number];
 export type AdminAction = (typeof ADMIN_ACTIONS)[number];

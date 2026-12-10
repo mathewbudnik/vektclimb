@@ -236,4 +236,20 @@ describe('export route', () => {
     f.db.exec(`update players set height_cm = 187, reach_cm = 239, invited_at = ${NOW - HOUR}, checklist_hidden_at = ${NOW} where id = '${me.id}'`);
     expect(await get()).toMatchObject({ heightCm: 187, reachCm: 239, invitedAt: NOW - HOUR, checklistHiddenAt: NOW });
   });
+
+  it('has your missing-climb reports only, with the exact keys', async () => {
+    const me = await player('Mat');
+    const other = await player('Zed');
+    f.db.exec(`insert into reports (id, reporter_id, target_type, target_id, reason, note, created_at) values
+      ('m1', '${me.id}', 'missing_climb', 'w1', 'missing_climb', 'Orange V4', ${NOW - HOUR}), ('m2', '${me.id}', 'missing_climb', 'w2', 'missing_climb', null, ${NOW}),
+      ('m3', '${other.id}', 'missing_climb', 'w1', 'missing_climb', 'theirs', ${NOW})`);
+    const text = await (await call(me.cookie)).text();
+    const body = JSON.parse(text) as { missingClimbReports: unknown[] };
+    expect(body.missingClimbReports).toEqual([
+      { gymSlug: 'sst', wall: 'The Arch', note: 'Orange V4', createdAt: NOW - HOUR },
+      { gymSlug: 'sst', wall: 'Cave', note: null, createdAt: NOW },
+    ]);
+    expect(text).not.toContain('theirs');
+    expect(text).not.toContain(other.id);
+  });
 });

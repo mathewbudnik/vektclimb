@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LayerStateSchema, TerritorySchema, TerritoryStateSchema, BountySchema, GymPayloadSchema, GymWallSchema, LeagueBoardSchema, LogResponseSchema, LogSendSchema, LOG_REJECT_REASONS, TriesBodySchema, ProjectBodySchema, ProjectRowSchema, MeSchema, BodySizeSchema, BODY_LIMITS, ChecklistSchema, ClimberProfileSchema, RatingBodySchema, ClimbRatingSchema, RATING_MIN_VOTES, ReportSchema, REPORT_TARGETS, SOCIAL_KINDS, SOCIAL_PREF, INBOX_KINDS } from './api';
+import { LayerStateSchema, TerritorySchema, TerritoryStateSchema, BountySchema, GymPayloadSchema, GymWallSchema, LeagueBoardSchema, LogResponseSchema, LogSendSchema, LOG_REJECT_REASONS, TriesBodySchema, ProjectBodySchema, ProjectRowSchema, MeSchema, BodySizeSchema, BODY_LIMITS, ChecklistSchema, ClimberProfileSchema, RatingBodySchema, ClimbRatingSchema, RATING_MIN_VOTES, ReportSchema, AdminReportsSchema, REPORT_TARGETS, SOCIAL_KINDS, SOCIAL_PREF, INBOX_KINDS } from './api';
 import { EditAscentSchema } from './tags';
 
 const wall = {
@@ -293,5 +293,17 @@ describe('first run and body size (K22)', () => {
     const c = { show: true, done: { notifications: false, follow: true, climb: false, invite: false } };
     expect(ChecklistSchema.parse(c)).toEqual(c);
     expect(ChecklistSchema.safeParse({ show: true }).success).toBe(false);
+  });
+});
+
+describe('missing climb reports (K23)', () => {
+  it('is a report target and a reason, but ReportSchema (the generic door) refuses it', () => {
+    expect(REPORT_TARGETS).toContain('missing_climb');
+    expect(ReportSchema.safeParse({ targetType: 'missing_climb', targetId: 'w1', reason: 'missing_climb' }).success).toBe(false);
+    expect(ReportSchema.safeParse({ targetType: 'missing_climb', targetId: 'w1', reason: 'other' }).success).toBe(false);
+  });
+  it('AdminReportsSchema accepts a missing climb item', () => {
+    const item = { targetType: 'missing_climb', targetId: 'w1', label: 'The Arch, SST', held: false, reports: [{ reason: 'missing_climb', note: 'Orange V4', at: 1 }] };
+    expect(AdminReportsSchema.safeParse({ items: [item] }).success).toBe(true);
   });
 });

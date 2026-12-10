@@ -869,4 +869,20 @@ describe('reporting a list', () => {
     expect(row.suspended_until).toBeGreaterThan(NOW);
     expect(await read(a, 'L2')).toBe(404);
   });
+
+  it('missing_climb: the generic door refuses it, its rows do not count toward the daily limit, and remove is 400', async () => {
+    const a = await player('Ada');
+    const boss = await owner(await player('Boss'));
+    for (const reason of ['missing_climb', 'other']) {
+      const res = await report(a, 'missing_climb', 'w1', { reason });
+      expect(res.status).toBe(400);
+    }
+    for (let i = 0; i < 20; i++) f.db.exec(`insert into reports (id, reporter_id, target_type, target_id, reason, created_at) values ('mc${i}', '${a.id}', 'missing_climb', 'wx${i}', 'missing_climb', ${NOW - 1000})`);
+    const t = await player('Troll');
+    expect((await report(a, 'player', t.id, { reason: 'spam' })).status).toBe(200);
+    f.db.exec(`insert into reports (id, reporter_id, target_type, target_id, reason, created_at) values ('mcw', '${a.id}', 'missing_climb', 'w1', 'missing_climb', ${NOW - 1000})`);
+    const res = await resolve(boss, 'missing_climb', 'w1', 'remove');
+    expect(res.status).toBe(400);
+    expect(await json(res)).toEqual({ error: 'invalid', field: 'action' });
+  });
 });
