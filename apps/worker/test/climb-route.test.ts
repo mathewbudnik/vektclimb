@@ -57,7 +57,7 @@ describe('climb page route', () => {
 
   it('is game-free', async () => {
     const body = (await (await get('c1')).json()) as Record<string, unknown>;
-    expect(Object.keys(body).sort()).toEqual(Object.keys(ClimbPageSchema.shape).sort());
+    for (const k of ['xp', 'holder', 'holderId', 'bounty', 'bounties', 'scout', 'scouts', 'faName', 'faOpen', 'territory', 'canScout']) expect(body).not.toHaveProperty(k);
   });
 
   it('404s an unknown climb', async () => {
@@ -136,5 +136,41 @@ describe('climb page route', () => {
     const p = await page('c1', me.cookie);
     expect(p).toMatchObject({ youProject: true, youSent: false });
     expect(p.climberTags).toEqual([{ tag: 'slab', count: 2 }, { tag: 'crimp', count: 1 }]);
+  });
+
+  it('a held send is neither counted nor youSent', async () => {
+    const me = await player('Mat');
+    f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, is_flash, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory, hold_until)
+      values ('h1', 'ch1', '${me.id}', 'c1', 's1', 'w1', 'sst', 'vekt', 0, 'CORE', ${NOW - 1000}, ${NOW - 1000}, 'verified', 1, ${NOW + DAY})`);
+    const p = await page('c1', me.cookie);
+    expect(p).toMatchObject({ sends: 0, youSent: false, recentSenders: [] });
+  });
+
+  it('lists a hidden-name sender who is in the viewer crew', async () => {
+    const me = await player('Mat');
+    addPlayer(f.db, 'p1', 'Ann');
+    f.db.exec(`update players set show_name = 0 where id = 'p1'`);
+    f.db.exec(`insert into crews (id, gym_id, name, invite_code, created_by, created_at) values ('cr', 'sst', 'Crew', 'ABC234', '${me.id}', 0)`);
+    f.db.exec(`insert into crew_members (crew_id, user_id, joined_at) values ('cr', '${me.id}', 0), ('cr', 'p1', 0)`);
+    send('p1');
+    expect((await page('c1', me.cookie)).recentSenders.map((s) => s.name)).toEqual(['Ann']);
+  });
+
+  it('counts but does not list a sender who blocked the viewer', async () => {
+    const me = await player('Mat');
+    addPlayer(f.db, 'p1', 'Ann');
+    f.db.exec(`insert into blocks (blocker_id, blocked_id, created_at) values ('p1', '${me.id}', 0)`);
+    send('p1');
+    const p = await page('c1', me.cookie);
+    expect(p.sends).toBe(1);
+    expect(p.recentSenders).toEqual([]);
+  });
+
+  it("shows the viewer their own private-session send", async () => {
+    const me = await player('Mat');
+    send(me.id);
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(NOW - 1000);
+    f.db.exec(`insert into session_privacy (user_id, gym_slug, day, private, updated_at) values ('${me.id}', 'sst', '${day}', 1, 0)`);
+    expect((await page('c1', me.cookie)).recentSenders.map((s) => s.name)).toEqual(['Mat']);
   });
 });

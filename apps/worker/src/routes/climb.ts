@@ -89,24 +89,29 @@ climbPageRoutes.get('/:id', async (c) => {
       .bind(id, now)
       .first<{ n: number }>(),
     db
-      .prepare(`SELECT t.terrain, t.hold, t.movement FROM climb_tags t JOIN players p ON p.id = t.user_id WHERE t.climb_id = ? AND p.deleted_at IS NULL`)
+      .prepare(
+        `SELECT tag, count(*) AS count FROM (
+           SELECT terrain AS tag, user_id FROM climb_tags WHERE climb_id = ?1 UNION ALL
+           SELECT hold, user_id FROM climb_tags WHERE climb_id = ?1 UNION ALL
+           SELECT movement, user_id FROM climb_tags WHERE climb_id = ?1
+         ) t JOIN players p ON p.id = t.user_id WHERE t.tag IS NOT NULL AND p.deleted_at IS NULL
+         GROUP BY t.tag ORDER BY count(*) DESC, t.tag`,
+      )
       .bind(id)
-      .all<{ terrain: string | null; hold: string | null; movement: string | null }>(),
+      .all<{ tag: string; count: number }>(),
     db.prepare('SELECT id, name FROM setter_staff WHERE gym_id = ?').bind(row.gym_id).all<{ id: string; name: string }>(),
   ]);
 
   const hidden = gradeHidden?.(row.set_started_at, kind) ?? false;
   const staffNames = new Map(staff.results.map((s) => [s.id, s.name]));
-  const counts = new Map<string, number>();
-  for (const t of tags.results) for (const tag of [t.terrain, t.hold, t.movement]) if (tag) counts.set(tag, (counts.get(tag) ?? 0) + 1);
-  const climberTags = [...counts.entries()].map(([tag, count]) => ({ tag, count })).sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+  const climberTags = tags.results;
 
   let youSent = false;
   let youProject = false;
   let recentSenders: ClimbPage['recentSenders'] = [];
   if (viewer) {
     const [mine, project, senders] = await Promise.all([
-      db.prepare('SELECT 1 AS x FROM ascents a WHERE a.user_id = ? AND a.climb_id = ? AND a.is_repeat = 0 AND (a.counts_for_territory = 1 OR a.reason = \'game_off\') LIMIT 1').bind(viewer, id).first(),
+      db.prepare(`SELECT 1 AS x FROM ascents a WHERE a.user_id = ? AND a.climb_id = ? AND ${REAL_SEND} LIMIT 1`).bind(viewer, id, now).first(),
       db.prepare('SELECT 1 AS x FROM projects WHERE user_id = ? AND climb_id = ?').bind(viewer, id).first(),
       sendersFor(db, viewer, row, now),
     ]);
