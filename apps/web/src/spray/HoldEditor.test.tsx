@@ -184,7 +184,7 @@ describe('HoldEditorView editor', () => {
 });
 
 describe('EditBar', () => {
-  const props = { count: 12, unsavedCount: 3, canUndo: true, canRedo: false, saveLabel: 'Save' as 'Save' | 'Saving' | 'Saved', selected: false, hasPoint: false, onUndo: noop, onRedo: noop, onSave: noop, onSmaller: noop, onBigger: noop, onRemovePoint: noop, onDelete: noop, onDone: noop };
+  const props = { editing: undefined as boolean | undefined, count: 12, unsavedCount: 3, canUndo: true, canRedo: false, saveLabel: 'Save' as 'Save' | 'Saving' | 'Saved', selected: false, hasPoint: false, onUndo: noop, onRedo: noop, onSave: noop, onSmaller: noop, onBigger: noop, onRemovePoint: noop, onDelete: noop, onDone: noop };
   const bar = (over: Partial<typeof props> = {}) => renderToStaticMarkup(<EditBar {...props} {...over} />);
   it('Save is enabled with changes and shows the unsaved count', () => {
     const h = bar();
@@ -192,6 +192,18 @@ describe('EditBar', () => {
     expect(text(h)).toContain('12 holds');
     expect(text(h)).toContain('3 unsaved changes');
     expect(h).toMatch(/<button[^>]*data-redo="true"[^>]*\sdisabled=""/);
+  });
+  it('in Edit the second row is always there at one fixed height, so selecting a hold moves nothing', () => {
+    const rowOf = (h: string) => h.match(/<div[^>]*data-hold-actions[^>]*>/)?.[0] ?? '';
+    const idle = bar({ editing: true, selected: false });
+    const picked = bar({ editing: true, selected: true, hasPoint: true });
+    expect(rowOf(idle)).toContain('h-11');
+    expect(rowOf(idle)).toBe(rowOf(picked));
+    expect(text(idle)).toContain('Tap the photo to add a hold.');
+    expect(text(idle)).not.toContain('Done');
+    expect(bar()).not.toContain('data-hold-actions');
+    // Every hold button keeps its size so Done stays on the one row.
+    for (const b of picked.match(/<button[^>]*>(?:Smaller|Bigger|Remove point|Delete hold|Done)</g) ?? []) expect(b).toContain('shrink-0');
   });
   it('Saving and Saved disable Save', () => {
     for (const saveLabel of ['Saving', 'Saved'] as const) {

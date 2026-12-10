@@ -33,6 +33,14 @@ describe('HoldLayer', () => {
   it('the handle size follows the zoom', () => {
     expect(render({ selected: id(1), k: 2 })).toContain('r="11"');
   });
+  it('handles on a tiny hold are capped to a quarter of its size, and an unselected hold has none', () => {
+    const tiny: SprayHold = { id: id(9), points: [[0.5, 0.5], [0.5 + 12 / 2048, 0.5], [0.5 + 12 / 2048, 0.5 + 12 / 1536], [0.5, 0.5 + 12 / 1536]] };
+    const h = render({ holds: [tiny], selected: id(9), k: 0.19 });
+    const dots = [...h.matchAll(/<circle[^>]*class="fill-bg stroke-yours"[^>]*>/g)].map((m) => Number(m[0].match(/ r="([\d.]+)"/)![1]));
+    expect(dots).toHaveLength(4);
+    for (const r of dots) expect(r).toBeLessThanOrEqual(3 + 1e-6);
+    expect(render({ holds: [tiny], selected: null })).not.toContain('data-hold-point');
+  });
   it('a preview replaces the hold outline and an error preview is marked', () => {
     const moved = sq(1, 0.3).points;
     const h = render({ preview: { id: id(1), points: moved, bad: true } });

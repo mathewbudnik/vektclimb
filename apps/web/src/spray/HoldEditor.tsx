@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 import { Frame } from '../design/Frame';
 import { pill } from '../design/pill';
 import { Segmented } from '../design/Segmented';
-import { BackButton } from '../gympage/GymPageLoading';
+import { Icon } from '../design/icons';
 import { TEXT_BUTTON } from '../lists/styles';
 import { useMe } from '../session';
 import { signedOut } from './api';
@@ -29,6 +29,8 @@ const noGuard: UseGuard = () => ({ blocked: false, proceed: () => {}, stay: () =
 
 const RING = 'outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-fg';
 const BTN = `${pill} px-4 ${RING}`;
+/** The hold buttons: tighter, and never shrunk, so Done fits one row at 390 px (the row scrolls sideways if Remove point joins). */
+const ACT = `${pill} shrink-0 px-3! ${RING}`;
 const MODES = [
   { value: 'view', label: 'View' },
   { value: 'edit', label: 'Edit' },
@@ -73,6 +75,8 @@ type BarProps = {
   canUndo: boolean;
   canRedo: boolean;
   saveLabel: 'Save' | 'Saving' | 'Saved';
+  /** Edit mode: the second row is there (at one fixed height) so nothing moves when a hold is selected. */
+  editing?: boolean;
   selected: boolean;
   hasPoint: boolean;
   onUndo: () => void;
@@ -98,13 +102,19 @@ export function EditBar(p: BarProps) {
         </p>
         <button type="button" data-save disabled={p.saveLabel !== 'Save'} onClick={p.onSave} className={BTN}>{p.saveLabel}</button>
       </div>
-      {p.selected && (
-        <div data-hold-actions className="flex flex-wrap gap-2">
-          <button type="button" onClick={p.onSmaller} className={BTN}>Smaller</button>
-          <button type="button" onClick={p.onBigger} className={BTN}>Bigger</button>
-          {p.hasPoint && <button type="button" onClick={p.onRemovePoint} className={BTN}>Remove point</button>}
-          <button type="button" onClick={p.onDelete} className={BTN}>Delete hold</button>
-          <button type="button" onClick={p.onDone} className={BTN}>Done</button>
+      {(p.editing ?? p.selected) && (
+        <div data-hold-actions className="flex h-11 items-center gap-2 overflow-x-auto">
+          {p.selected ? (
+            <>
+              <button type="button" onClick={p.onSmaller} className={ACT}>Smaller</button>
+              <button type="button" onClick={p.onBigger} className={ACT}>Bigger</button>
+              {p.hasPoint && <button type="button" onClick={p.onRemovePoint} className={ACT}>Remove point</button>}
+              <button type="button" onClick={p.onDelete} className={ACT}>Delete hold</button>
+              <button type="button" onClick={p.onDone} className={ACT}>Done</button>
+            </>
+          ) : (
+            <p className="text-[15px] text-fg-muted">Tap the photo to add a hold. Tap a hold to change it.</p>
+          )}
         </div>
       )}
     </div>
@@ -346,6 +356,7 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard, offl
         canUndo={s.past.length > 0}
         canRedo={s.future.length > 0}
         saveLabel={saveLabel}
+        editing={mode === 'edit'}
         selected={mode === 'edit' && s.selected !== null}
         hasPoint={s.point !== null}
         onUndo={() => void act({ type: 'undo' })}
@@ -466,9 +477,23 @@ function useLeaveGuard(dirty: boolean): Guard {
   return b.status === 'blocked' ? { blocked: true, proceed: b.proceed, stay: b.reset } : { blocked: false, proceed: () => {}, stay: () => {} };
 }
 
+/**
+ * Back. `history.length` counts entries from before the app (a new tab, a shared link), and going back past the app's first entry
+ * leaves the page without asking, so the router's own "is there an app entry before this one" decides. Otherwise it goes to the wall
+ * through the router, where the leave guard can stop it.
+ */
+function HoldBackButton({ go, wallId }: { go: (href: string) => void; wallId: string }) {
+  const router = useRouter();
+  return (
+    <button type="button" aria-label="Back" onClick={() => (router.history.canGoBack() ? router.history.back() : go(`/spray/${encodeURIComponent(wallId)}`))} className="vekt-press grid size-11 place-items-center">
+      <Icon name="arrowLeft" className="size-6" />
+    </button>
+  );
+}
+
 export function HoldEditorScreen() {
   const router = useRouter();
   const { wallId } = useParams({ from: '/spray/$wallId/holds' });
   const go = (href: string) => void router.navigate({ href });
-  return <HoldEditorView wallId={wallId} go={go} back={<BackButton go={go} />} useGuard={useLeaveGuard} />;
+  return <HoldEditorView wallId={wallId} go={go} back={<HoldBackButton go={go} wallId={wallId} />} useGuard={useLeaveGuard} />;
 }

@@ -1,6 +1,6 @@
 import { SPRAY_HOLD_MIN_AREA_PX, polygonAreaPx, toPx, type PhotoSize, type Pt, type SprayHold } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
-import { UNDO_DEPTH, changeCount, edit, initEdit, isDirty, selectionOrder, targetAt, type EditAction, type EditState } from './holdEdits';
+import { UNDO_DEPTH, changeCount, edit, handleSizes, initEdit, isDirty, selectionOrder, targetAt, type EditAction, type EditState } from './holdEdits';
 
 const photo: PhotoSize = { width: 2048, height: 1536 };
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -74,16 +74,19 @@ describe('the ring', () => {
     const radii = px.map((p) => Math.hypot(p[0] - cx, p[1] - cy));
     expect(Math.max(...radii) - Math.min(...radii)).toBeLessThan(0.5);
   });
-  it('the next hold is sized like the last one resized', () => {
-    const s1 = run(initEdit(set()), place(1), { type: 'scale', factor: 1.2 }, { type: 'scale', factor: 1.2 });
-    expect(s1.lastRadiusPx).toBeGreaterThan(initEdit(set()).lastRadiusPx * 1.3);
-    const s2 = run(s1, place(2, [0.2, 0.2]));
-    const area1 = polygonAreaPx(s2.holds[0]!.points, photo);
-    const area2 = polygonAreaPx(s2.holds[1]!.points, photo);
-    expect(Math.abs(area1 - area2) / area1).toBeLessThan(0.05);
+  it('every new hold has the default size, whatever the last hold was resized to', () => {
+    const s1 = run(initEdit(set()), place(1), { type: 'scale', factor: 1.2 }, { type: 'scale', factor: 1.2 }, place(2, [0.2, 0.2]));
+    const first = polygonAreaPx(s1.holds[0]!.points, photo);
+    const second = polygonAreaPx(s1.holds[1]!.points, photo);
+    expect(first).toBeGreaterThan(second * 1.8);
+    const fresh = run(initEdit(set()), place(1, [0.2, 0.2]));
+    expect(polygonAreaPx(fresh.holds[0]!.points, photo)).toBeCloseTo(second, 6);
   });
-  it('the first hold uses 2% of the short side', () => {
-    expect(initEdit(set()).lastRadiusPx).toBeCloseTo(0.02 * 1536, 9);
+  it('the default radius is 2% of the short side', () => {
+    const s = run(initEdit(set()), place(1));
+    const c = toPx([0.5, 0.5], photo);
+    const r = Math.hypot(toPx(s.holds[0]!.points[0]!, photo)[0] - c[0], toPx(s.holds[0]!.points[0]!, photo)[1] - c[1]);
+    expect(r).toBeCloseTo(0.02 * 1536, 0);
   });
 });
 
@@ -240,9 +243,9 @@ describe('targetAt', () => {
     const far = px([corner[0] + 60, corner[1] - 60]);
     expect(targetAt(holds, id(1), far, k, photo).kind).not.toBe('point');
   });
-  it('no handles for an unselected hold', () => {
+  it('no handles for an unselected hold: a tap just inside its corner is the hold', () => {
     const corner = toPx(holds[0]!.points[1]!, photo);
-    expect(targetAt(holds, null, px([corner[0] + 5, corner[1] - 5]), k, photo)).toMatchObject({ kind: 'hold' });
+    expect(targetAt(holds, null, px([corner[0] - 5, corner[1] + 5]), k, photo)).toMatchObject({ kind: 'hold' });
   });
   it('the middle of an edge hands out a mid handle', () => {
     const a = toPx(holds[0]!.points[0]!, photo);
@@ -312,5 +315,50 @@ describe('coalescing and order', () => {
   it('selectionOrder reads top to bottom, then left to right', () => {
     const hs = [square(1, 0.8, 0.5), square(2, 0.2, 0.5), square(3, 0.5, 0.2), square(4, 0.5, 0.8)];
     expect(selectionOrder(hs, photo)).toEqual([id(3), id(2), id(1), id(4)]);
+  });
+});
+
+describe('what selects a hold (the rule)', () => {
+  const px = (p: Pt): Pt => [p[0] / photo.width, p[1] / photo.height];
+  const two = [square(1, 0.3, 0.5, 0.05), square(2, 0.7, 0.5, 0.05)];
+  it('a tap outside every outline places, even right next to an unselected hold, at any zoom', () => {
+    const edge = toPx(two[1]!.points[1]!, photo); // top right corner of hold 2
+    for (const k of [0.19, 0.5, 3]) expect(targetAt(two, null, px([edge[0] + 3, edge[1] - 3]), k, photo)).toEqual({ kind: 'empty' });
+  });
+  it('a tap inside an unselected outline selects it', () => {
+    expect(targetAt(two, null, [0.7, 0.5], 0.19, photo)).toEqual({ kind: 'hold', id: id(2), selected: false });
+  });
+  it('a tap within reach of the selected hold only counts as that hold', () => {
+    const edge = toPx(two[0]!.points[1]!, photo);
+    const near = px([edge[0] + 12, edge[1] - 12]);
+    const t = targetAt(two, id(1), near, 0.5, photo);
+    expect(t.kind === 'point' || t.kind === 'hold').toBe(true);
+    expect(targetAt(two, id(2), near, 0.5, photo)).toEqual({ kind: 'empty' });
+  });
+});
+
+describe('handles on short edges', () => {
+  const px = (p: Pt): Pt => [p[0] / photo.width, p[1] / photo.height];
+  it('a middle handle is reachable on a 30 px edge: nearer to the middle than to a vertex means the middle', () => {
+    // A 100 x 30 px rectangle on screen at k = 1; its left edge (30 px) runs from point 3 up to point 0.
+    const w = 100 / photo.width;
+    const h = 30 / photo.height;
+    const r: SprayHold = { id: id(1), points: [[0.5, 0.5], [0.5 + w, 0.5], [0.5 + w, 0.5 + h], [0.5, 0.5 + h]] };
+    const top = toPx(r.points[0]!, photo);
+    const sizes = handleSizes(r.points, photo, 1);
+    expect(sizes.vertex[0]).toBeCloseTo(10, 6);
+    expect(sizes.mid[3]).toBeCloseTo(10, 6);
+    // 12 px up from the bottom-left point: 3 px from the middle of the left edge, 12 from the point.
+    expect(targetAt([r], id(1), px([top[0], top[1] + 18]), 1, photo)).toEqual({ kind: 'mid', id: id(1), index: 3 });
+    // 4 px from the top-left point: the point is nearer.
+    expect(targetAt([r], id(1), px([top[0], top[1] + 4]), 1, photo)).toEqual({ kind: 'point', id: id(1), index: 0 });
+  });
+  it('handle sizes: hit reach is at most 22 screen px and a third of the edge; drawn dots are at most 25% of the hold', () => {
+    const big = handleSizes([[0.1, 0.1], [0.3, 0.1], [0.3, 0.3], [0.1, 0.3]], photo, 0.5);
+    expect(big.vertex.every((v) => v <= 44 + 1e-9)).toBe(true);
+    expect(big.dot).toBeCloseTo(12, 6); // 6 screen px at 0.5
+    const tiny = handleSizes([[0.5, 0.5], [0.5 + 12 / 2048, 0.5], [0.5 + 12 / 2048, 0.5 + 12 / 1536], [0.5, 0.5 + 12 / 1536]], photo, 0.19);
+    expect(tiny.dot).toBeLessThanOrEqual(0.25 * 12 + 1e-9);
+    expect(tiny.mid.every((m) => m <= 4 + 1e-9)).toBe(true);
   });
 });

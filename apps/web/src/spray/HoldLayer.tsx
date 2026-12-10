@@ -2,7 +2,7 @@
 // vector-effect non-scaling-stroke, so they read on any wall colour and keep their width when the photo is zoomed.
 import type { PhotoSize, Pt, SprayHold } from '@vekt/shared';
 import { memo } from 'react';
-import { HANDLE_RADIUS_PX } from './holdEdits';
+import { handleSizes } from './holdEdits';
 
 export type HoldStyle = 'plain' | 'selected' | (string & {});
 export type HoldPreview = { id: string; points: Pt[]; bad?: boolean } | null;
@@ -33,7 +33,7 @@ const Outline = memo(function Outline({ id, points, photo, style, bad }: { id: s
 });
 
 function Handles({ points, point, photo, k }: { points: Pt[]; point: number | null; photo: PhotoSize; k: number }) {
-  const hit = HANDLE_RADIUS_PX / k;
+  const sizes = handleSizes(points, photo, k);
   const n = points.length;
   return (
     <g>
@@ -43,15 +43,15 @@ function Handles({ points, point, photo, k }: { points: Pt[]; point: number | nu
         const my = ((p[1] + q[1]) / 2) * photo.height;
         return (
           <g key={`m${i}`} data-hold-mid={i}>
-            <circle cx={mx} cy={my} r={hit} fill="transparent" />
-            <circle cx={mx} cy={my} r={3.5 / k} className="fill-yours" />
+            <circle cx={mx} cy={my} r={sizes.mid[i]} fill="transparent" />
+            <circle cx={mx} cy={my} r={sizes.midDot} className="fill-yours" />
           </g>
         );
       })}
       {points.map((p, i) => (
         <g key={`p${i}`} data-hold-point={i} data-selected={point === i ? 'true' : undefined}>
-          <circle cx={p[0] * photo.width} cy={p[1] * photo.height} r={hit} fill="transparent" />
-          <circle cx={p[0] * photo.width} cy={p[1] * photo.height} r={6 / k} className={point === i ? 'fill-yours stroke-bg' : 'fill-bg stroke-yours'} strokeWidth={2} vectorEffect="non-scaling-stroke" />
+          <circle cx={p[0] * photo.width} cy={p[1] * photo.height} r={sizes.vertex[i]} fill="transparent" />
+          <circle cx={p[0] * photo.width} cy={p[1] * photo.height} r={sizes.dot} className={point === i ? 'fill-yours stroke-bg' : 'fill-bg stroke-yours'} strokeWidth={2} vectorEffect="non-scaling-stroke" />
         </g>
       ))}
     </g>

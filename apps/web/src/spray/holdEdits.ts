@@ -8,7 +8,8 @@ import {
   centroid,
   checkHold,
   fromPx,
-  holdAt,
+  distanceToOutlinePx,
+  polygonAreaPx,
   moveBy,
   pointInPolygon,
   ringAt,
@@ -38,7 +39,6 @@ export type EditState = {
   future: SprayHold[][];
   savedHolds: SprayHold[];
   version: number;
-  lastRadiusPx: number;
   /** The last hold move and when (ms), so a held arrow key or a run of nudges is one undo step. */
   lastMove: { id: string; at: number } | null;
 };
@@ -62,8 +62,7 @@ export type EditAction =
 const defaultRadius = (photo: PhotoSize) => SPRAY_HOLD_DEFAULT_RADIUS * Math.min(photo.width, photo.height);
 
 export function initEdit(set: HoldSetLike): EditState {
-  const photo = { width: set.width, height: set.height };
-  return { holds: set.holds, selected: null, point: null, past: [], future: [], savedHolds: set.holds, version: set.version, lastRadiusPx: defaultRadius(photo), lastMove: null };
+  return { holds: set.holds, selected: null, point: null, past: [], future: [], savedHolds: set.holds, version: set.version, lastMove: null };
 }
 
 export const isDirty = (s: EditState): boolean => s.holds !== s.savedHolds && JSON.stringify(s.holds) !== JSON.stringify(s.savedHolds);
@@ -81,12 +80,6 @@ export function changeCount(s: EditState): number {
   return n + saved.size;
 }
 
-const meanRadiusPx = (points: Pt[], photo: PhotoSize): number => {
-  const [cx, cy] = toPx(centroid(points, photo), photo);
-  const px = points.map((p) => toPx(p, photo));
-  return px.reduce((sum, p) => sum + Math.hypot(p[0] - cx, p[1] - cy), 0) / px.length;
-};
-
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 
 /** `next` becomes the working set as one undo step. */
@@ -101,7 +94,7 @@ export function edit(s: EditState, a: EditAction, photo: PhotoSize): EditState {
   switch (a.type) {
     case 'place': {
       if (s.holds.length >= SPRAY_HOLDS_MAX || hold(a.id)) return s;
-      const r = s.lastRadiusPx;
+      const r = defaultRadius(photo);
       const [px, py] = toPx(a.at, photo);
       // Slide the centre inward so the whole ring fits on the photo and stays round.
       const cx = Math.min(Math.max(px, r), Math.max(r, photo.width - r));
@@ -161,7 +154,7 @@ export function edit(s: EditState, a: EditAction, photo: PhotoSize): EditState {
       if (!h) return s;
       const points = scaleAbout(h.points, a.factor, photo);
       if (points.every((p, i) => p[0] === h.points[i]![0] && p[1] === h.points[i]![1]) || checkHold(points, photo)) return s;
-      return commit(s, replace(s, h.id, points), { lastRadiusPx: meanRadiusPx(points, photo) });
+      return commit(s, replace(s, h.id, points), {});
     }
     case 'delete': {
       if (!hold(s.selected)) return s;
@@ -197,21 +190,45 @@ export function selectionOrder(holds: SprayHold[], photo: PhotoSize): string[] {
 
 /** A hold this small on screen (longest side, px) is moved by its body: its handles would cover it. */
 const SMALL_ON_SCREEN_PX = 60;
-const HANDLE_EDGE_SHARE = 0.35;
+const EDGE_SHARE = 1 / 3;
+const DOT_PX = 6;
+const MID_DOT_PX = 3.5;
+const DOT_MAX_SHARE = 0.25;
 
 /**
- * What a finger landing at `p` (a fraction of the photo) is on. The selected hold's handles come first (the nearest of its points
- * and edge middles, each reaching min(22 screen px, 35% of the edge it sits on)), then hold bodies. A small selected hold gives
- * its body to a finger inside it.
+ * Sizes of the selected hold's handles in photo pixels at `k` screen px per photo px. A handle reaches 22 screen px at most and a
+ * third of the edge it sits on (a vertex: the shorter of its two edges), so on a short edge the middle and the ends don't cover
+ * each other. The drawn dot is 6 screen px but never more than a quarter of the hold's size.
+ */
+export function handleSizes(points: readonly Pt[], photo: PhotoSize, k: number): { vertex: number[]; mid: number[]; dot: number; midDot: number } {
+  const px = points.map((p) => toPx(p, photo));
+  const n = px.length;
+  const tol = HANDLE_RADIUS_PX / k;
+  const edge = px.map((p, i) => Math.hypot(px[(i + 1) % n]![0] - p[0], px[(i + 1) % n]![1] - p[1]));
+  const xs = px.map((q) => q[0]);
+  const ys = px.map((q) => q[1]);
+  const size = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+  return {
+    vertex: px.map((_, i) => Math.min(tol, EDGE_SHARE * Math.min(edge[i]!, edge[(i + n - 1) % n]!))),
+    mid: edge.map((e) => Math.min(tol, EDGE_SHARE * e)),
+    dot: Math.min(DOT_PX / k, DOT_MAX_SHARE * size),
+    midDot: Math.min(MID_DOT_PX / k, DOT_MAX_SHARE * size * 0.6),
+  };
+}
+
+/**
+ * What a finger landing at `p` (a fraction of the photo) is on. The rule: only the selected hold has handles, and the nearest of
+ * its points and edge middles within reach wins. Otherwise a hold is picked only by a tap inside its outline (the smallest one),
+ * or, for the selected hold, within reach of its outline. A tap anywhere else places a hold. A small selected hold gives its body
+ * to a finger inside it.
  */
 export function targetAt(holds: SprayHold[], selected: string | null, p: Pt, k: number, photo: PhotoSize): Target {
-  const tol = HANDLE_RADIUS_PX / k;
   const sel = selected === null ? undefined : holds.find((h) => h.id === selected);
   if (sel) {
     const [x, y] = toPx(p, photo);
     const px = sel.points.map((q) => toPx(q, photo));
     const n = px.length;
-    const edge = (i: number) => Math.hypot(px[(i + 1) % n]![0] - px[i]![0], px[(i + 1) % n]![1] - px[i]![1]);
+    const sizes = handleSizes(sel.points, photo, k);
     const xs = px.map((q) => q[0]);
     const ys = px.map((q) => q[1]);
     const small = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) * k < SMALL_ON_SCREEN_PX;
@@ -219,21 +236,24 @@ export function targetAt(holds: SprayHold[], selected: string | null, p: Pt, k: 
     let best: Target = { kind: 'empty' };
     let bestD = Infinity;
     for (let i = 0; i < n; i++) {
-      const vertexTol = Math.min(tol, HANDLE_EDGE_SHARE * Math.min(edge(i), edge((i + n - 1) % n)));
       const d = Math.hypot(px[i]![0] - x, px[i]![1] - y);
-      if (d <= vertexTol && d < bestD) {
+      if (d <= sizes.vertex[i]! && d < bestD) {
         bestD = d;
         best = { kind: 'point', id: sel.id, index: i };
       }
-      const midTol = Math.min(tol, HANDLE_EDGE_SHARE * edge(i));
       const dm = Math.hypot((px[i]![0] + px[(i + 1) % n]![0]) / 2 - x, (px[i]![1] + px[(i + 1) % n]![1]) / 2 - y);
-      if (dm <= midTol && dm < bestD) {
+      if (dm <= sizes.mid[i]! && dm < bestD) {
         bestD = dm;
         best = { kind: 'mid', id: sel.id, index: i };
       }
     }
     if (best.kind !== 'empty') return best;
   }
-  const hit = holdAt(holds, p, photo, tol);
-  return hit ? { kind: 'hold', id: hit.id, selected: hit.id === selected } : { kind: 'empty' };
+  const inside = holds.filter((h) => pointInPolygon(p, h.points as Pt[], photo));
+  if (inside.length > 0) {
+    const smallest = inside.reduce((a, b) => (polygonAreaPx(b.points as Pt[], photo) < polygonAreaPx(a.points as Pt[], photo) ? b : a));
+    return { kind: 'hold', id: smallest.id, selected: smallest.id === selected };
+  }
+  if (sel && distanceToOutlinePx(p, sel.points as Pt[], photo) <= HANDLE_RADIUS_PX / k) return { kind: 'hold', id: sel.id, selected: true };
+  return { kind: 'empty' };
 }

@@ -311,9 +311,8 @@ test('leaving with unsaved holds asks first; Stay keeps them, Leave goes', async
   await expect(page).toHaveURL(new RegExp(`/spray/${WALL}$`));
 });
 
-// Defect found in the S2 check: when the editor is opened by a direct load or a refresh (not by the Mark holds link), Back and the tab bar
-// leave without the prompt, with unsaved holds. Remove `fixme` once the guard fires there too.
-test.fixme('opened directly (a refresh or a shared link), leaving with unsaved holds still asks first', async ({ page }) => {
+// Opened by a direct load or a refresh (not by the Mark holds link), Back and the tab bar must still ask before leaving with unsaved holds.
+test('opened directly (a refresh or a shared link), leaving with unsaved holds still asks first', async ({ page }) => {
   await serve(page, { staff: true });
   await page.goto(`/spray/${WALL}/holds`);
   await expect(page.locator('[data-spray-photo]')).toBeVisible();
@@ -323,4 +322,9 @@ test.fixme('opened directly (a refresh or a shared link), leaving with unsaved h
   await expect(count(page)).toHaveText(/^1 hold/);
   await page.getByRole('button', { name: 'Back' }).click();
   await expect(page.locator('[data-ask=leave]')).toBeVisible();
+  await page.getByRole('button', { name: 'Stay' }).click();
+  await expect(page.locator('[data-ask=leave]')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Map' }).click();
+  await expect(page.locator('[data-ask=leave]')).toBeVisible();
+  await expect(page).toHaveURL(/\/holds$/);
 });
