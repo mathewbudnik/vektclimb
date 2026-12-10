@@ -5,6 +5,7 @@ import { SCOUT_CAP, GymSlugSchema, PadsSchema, gradeLabelOf, type WallKind, type
 import { getAuth } from '../auth';
 import { weekOf } from '@vekt/engine';
 import { ensureBounties } from '../bounties';
+import { gameOn } from '../game';
 import { gymLeague } from '../league';
 import type { Env } from '../index';
 import { topCrews } from './crew';
@@ -226,7 +227,7 @@ function scoutOf(c: ClimbRow, viewer: Awaited<ReturnType<typeof viewerScouting>>
 }
 
 /** `viewerId` (a signed-in player) fills each climb's `youScouted` and `canScout`. */
-export async function loadGymPayload(db: D1Database, gym: GymRow, viewerId: string | null = null): Promise<GymPayload> {
+export async function loadGymPayload(db: D1Database, gym: GymRow, viewerId: string | null = null, env: { GAME_OFF_GYMS?: string } = {}): Promise<GymPayload> {
   const now = Date.now();
   const [wallRows, climbRows, viewer, bounties, gradeHidden] = await Promise.all([
     db.prepare(WALLS_SQL).bind(gym.id).all<WallRow>(),
@@ -275,7 +276,7 @@ export async function loadGymPayload(db: D1Database, gym: GymRow, viewerId: stri
   }
   const kept = new Set(walls.map((w) => w.id));
   return {
-    gym: { slug: gym.slug, name: gym.name, config: publicConfig(gym.config_json), floorLines: parseFloorLines(gym), pads: parsePads(gym) },
+    gym: { slug: gym.slug, name: gym.name, game: gameOn(env, gym.slug), config: publicConfig(gym.config_json), floorLines: parseFloorLines(gym), pads: parsePads(gym) },
     walls,
     climbs: climbRows.results
       .filter((c) => kept.has(c.wall_id))
@@ -324,7 +325,7 @@ gymRoutes.get('/:slug', async (c) => {
   } catch (err) {
     console.error(`bounties failed for gym ${gym.id}`, err); // serve the gym without them; the cron retries
   }
-  return c.json(await loadGymPayload(c.env.DB, gym, viewerId));
+  return c.json(await loadGymPayload(c.env.DB, gym, viewerId, c.env));
 });
 
 const room = (env: Env, slug: string) => env.GYM_ROOM.get(env.GYM_ROOM.idFromName(slug));

@@ -117,6 +117,8 @@ export const GymPayloadSchema = z.object({
   gym: z.object({
     slug: z.string(),
     name: z.string(),
+    /** False when this gym runs with the territory game off (worker var GAME_OFF_GYMS). */
+    game: z.boolean().default(true),
     /** Only what the client needs; the rest of the gym config stays server-side. Unknown keys are stripped. */
     config: z.object({ tierBands: z.array(TierBandSchema), atTierPoints: z.number().default(100) }),
     /** Traced floor outlines (pad edges, building edges, stairs), plan coordinates. */

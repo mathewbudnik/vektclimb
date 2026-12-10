@@ -68,6 +68,13 @@ describe('GET /api/gyms/:slug', () => {
     }
   });
 
+  it('says whether the territory game is on: yes by default, no when GAME_OFF_GYMS lists the gym', async () => {
+    const on = (await (await app.request('/api/gyms/sst', {}, env)).json()) as GymPayload;
+    expect(on.gym.game).toBe(true);
+    const off = (await (await app.request('/api/gyms/sst', {}, { ...env, GAME_OFF_GYMS: 'sst' })).json()) as GymPayload;
+    expect(off.gym.game).toBe(false);
+  });
+
   it('sends only the config the client needs (no anti-abuse thresholds)', async () => {
     const body = (await (await app.request('/api/gyms/sst', {}, env)).json()) as GymPayload;
     expect(Object.keys(body.gym.config)).toEqual(['tierBands', 'atTierPoints']);

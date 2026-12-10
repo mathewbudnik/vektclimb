@@ -53,6 +53,8 @@ export type Env = {
   GYM_ROOM: DurableObjectNamespace<GymRoom>;
   ENVIRONMENT: string;
   KAYA_IMPORT_ENABLED: string;
+  /** Comma-separated gym slugs with the territory game off; unset or empty = on everywhere. */
+  GAME_OFF_GYMS?: string;
   BETTER_AUTH_SECRET: string;
   /** Public base URL for auth callbacks; unset in tests (the request origin is used). */
   AUTH_URL?: string;
