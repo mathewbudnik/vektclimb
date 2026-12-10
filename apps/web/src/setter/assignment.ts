@@ -40,4 +40,4 @@ export const setParam = (set: ZoneTab['set']): string | undefined => (set.status
 export const boardDay = (date: string, today: string): string => (date > today ? date : today);
 
 export const tabClass = (on: boolean) =>
-  `flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-3 text-[15px] font-semibold ${on ? 'border-indigo text-fg' : 'border-transparent text-fg-muted'}`;
+  `flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-3 text-body font-semibold ${on ? 'border-indigo text-fg' : 'border-transparent text-fg-muted'}`;
