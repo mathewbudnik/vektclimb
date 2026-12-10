@@ -16,18 +16,18 @@ export function CountGrid({ colors, counts, maxGrade, onChange, kind = 'boulder'
     <ul className="flex flex-col divide-y divide-hair border-y border-hair">
       {colors.map((k) => (
         <li key={k.id} className="py-3">
-          <p className="mb-2 flex items-center gap-2 text-[15px] font-semibold">
+          <p className="mb-2 flex items-center gap-2 text-body font-semibold">
             <Swatch color={k} />
             {k.name}
-            <span className="ml-auto text-[13px] font-normal text-fg-muted tabular-nums">{nClimbs(totalOf({ [k.id]: counts[k.id] ?? {} }))}</span>
+            <span className="ml-auto text-meta font-normal text-fg-muted tabular-nums">{nClimbs(totalOf({ [k.id]: counts[k.id] ?? {} }))}</span>
           </p>
           <div className={kind === 'rope' ? 'flex gap-1.5 overflow-x-auto pb-1' : 'grid grid-cols-6 gap-1.5 sm:grid-cols-12'}>
             {cols.map((col) => (
-              <label key={col} className={`flex flex-col items-center gap-0.5 text-[12px] text-fg-muted ${kind === 'rope' ? 'w-14 shrink-0' : ''}`}>
+              <label key={col} className={`flex flex-col items-center gap-0.5 text-caption text-fg-muted ${kind === 'rope' ? 'w-14 shrink-0' : ''}`}>
                 {col === 'none' ? none : gradeLabel(Number(col), kind)}
                 <input
                   aria-label={`${k.name} ${col === 'none' ? 'no grade' : gradeLabel(Number(col), kind)}`}
-                  className="h-10 w-full rounded-lg border border-hair-strong bg-bg text-center text-[16px] tabular-nums text-fg outline-none focus:border-fg"
+                  className="h-10 w-full rounded-lg border border-hair-strong bg-bg text-center text-body tabular-nums text-fg outline-none focus:border-fg"
                   inputMode="numeric"
                   value={counts[k.id]?.[col] || ''}
                   placeholder="0"

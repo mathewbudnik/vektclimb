@@ -39,9 +39,9 @@ function WarningList({ title, items, highlighted, toggle, collapsible = false }:
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-3">
-        <h3 className="text-[15px] font-semibold">{folded ? `${title} · ${items.length}` : title}</h3>
+        <h3 className="text-body font-semibold">{folded ? `${title} · ${items.length}` : title}</h3>
         {collapsible && items.length > 3 && (
-          <button type="button" aria-expanded={open} className="min-h-11 px-2 text-[15px] font-semibold text-fg-muted" onClick={() => setOpen(!open)}>
+          <button type="button" aria-expanded={open} className="min-h-11 px-2 text-body font-semibold text-fg-muted" onClick={() => setOpen(!open)}>
             {open ? 'Hide' : 'Show'}
           </button>
         )}
@@ -50,7 +50,7 @@ function WarningList({ title, items, highlighted, toggle, collapsible = false }:
         <ul className="flex flex-col gap-2">
           {items.map((w) => (
             <li key={`${w.kind}|${w.slotIds.join(',')}|${w.text}`}>
-              <button type="button" aria-pressed={w.slotIds.join() === highlighted.join()} onClick={() => toggle(w.slotIds)} className="min-h-11 w-full rounded-lg border border-hair px-3 py-2 text-left text-[15px] text-ink-vermilion-text aria-pressed:border-fg">
+              <button type="button" aria-pressed={w.slotIds.join() === highlighted.join()} onClick={() => toggle(w.slotIds)} className="min-h-11 w-full rounded-lg border border-hair px-3 py-2 text-left text-body text-ink-vermilion-text aria-pressed:border-fg">
                 {w.text}
               </button>
             </li>
@@ -173,14 +173,14 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
       <div>
         <header className="flex flex-col gap-2 border-b border-hair px-4 py-3 lg:px-0">
           <div className="flex items-baseline justify-between gap-3">
-            <h2 className="text-[17px] font-semibold">{dayLabel(day.date, 'weekday')} · {structures.join(', ')}</h2>
-            <span className={`shrink-0 text-[15px] ${groups.next.length + groups.hands.length ? 'font-semibold text-ink-vermilion-text' : 'text-fg-muted'}`}>{warningCount(groups)}</span>
+            <h2 className="text-heading font-semibold">{dayLabel(day.date, 'weekday')} · {structures.join(', ')}</h2>
+            <span className={`shrink-0 text-body ${groups.next.length + groups.hands.length ? 'font-semibold text-ink-vermilion-text' : 'text-fg-muted'}`}>{warningCount(groups)}</span>
           </div>
           <PublishDayButton slug={slug} date={day.date} day={day} />
           <SpreadChart planned={planned} expected={ropeDay ? null : expectedOf(targetsFor(null, day.targets), planned)} compact kind={ropeDay ? 'rope' : 'boulder'} />
           {/* Filters fold away so the walls come first; the summary says what is on. */}
           <details className="group border-y border-hair" open={isFiltering(filter)}>
-            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-[15px] font-semibold">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-body font-semibold">
               <span>Filter{isFiltering(filter) ? ` · ${matching} of ${boardClimbs.length} shown` : ''}</span>
               <span aria-hidden="true" className="text-fg-muted transition-transform group-open:rotate-90">›</span>
             </summary>
@@ -206,7 +206,7 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
                 onChange={(v) => setFilter({ ...filter, color: v || null })}
               />
             </div>
-            <div className="flex items-center justify-between gap-3 text-[15px] text-fg-muted">
+            <div className="flex items-center justify-between gap-3 text-body text-fg-muted">
               <button type="button" aria-pressed={filter.unfinished} className={`${pill} text-fg aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg`} onClick={() => setFilter({ ...filter, unfinished: !filter.unfinished })}>
                 Not done yet
               </button>
@@ -221,7 +221,7 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
           </details>
           <div className="flex items-start justify-between gap-3">
             {!ropeDay && <GapLines targets={targetsFor(null, day.targets)} planned={planned} />}
-            <span className="ml-auto shrink-0 text-[15px] tabular-nums text-fg-muted">Pool · {poolLeft} left</span>
+            <span className="ml-auto shrink-0 text-body tabular-nums text-fg-muted">Pool · {poolLeft} left</span>
           </div>
         </header>
         <div className={`2xl:grid 2xl:gap-6 ${walls.length > 1 ? '2xl:grid-cols-2' : ''}`}>
@@ -230,9 +230,9 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
           ))}
         </div>
         <section aria-label="Warnings" className="border-t border-hair px-4 py-4 lg:px-0">
-          <h2 className="mb-2 text-[17px] font-semibold">Warnings</h2>
+          <h2 className="mb-2 text-heading font-semibold">Warnings</h2>
           {day.warnings.length === 0 ? (
-            <p className="text-[15px] text-fg-muted">Nothing to warn about.</p>
+            <p className="text-body text-fg-muted">Nothing to warn about.</p>
           ) : (
             <div className="flex flex-col gap-4">
               <WarningList title="Next to each other" items={groups.next} highlighted={highlighted} toggle={toggle} />
@@ -248,7 +248,7 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
       <div className="pointer-events-none fixed inset-x-0 top-0 z-40 px-4 pt-[calc(env(safe-area-inset-top)+4rem)] lg:left-[240px] lg:px-8">
         {error && !error.inSheet && (
           <div key={error.at} role="alert" className="pointer-events-auto mx-auto max-w-md">
-            <button type="button" aria-label="Dismiss" className="w-full rounded-xl bg-fg px-4 py-3 text-left text-[15px] font-semibold text-bg shadow-lg" onClick={() => setError(null)}>
+            <button type="button" aria-label="Dismiss" className="w-full rounded-xl bg-fg px-4 py-3 text-left text-body font-semibold text-bg shadow-lg" onClick={() => setError(null)}>
               <span aria-hidden="true">{error.text}</span>
             </button>
             <span className="sr-only">{error.text}</span>
@@ -275,7 +275,7 @@ export function BoardScreen() {
     return (
       <SetterShell gym={shell} title={title}>
         <div className="flex flex-col items-start gap-4 px-4 py-6 lg:px-8">
-          <p className="text-[15px]">Nothing is planned for {dayLabel(date, 'weekday')}.</p>
+          <p className="text-body">Nothing is planned for {dayLabel(date, 'weekday')}.</p>
           <Link to="/setter/$gym/plan" params={{ gym: slug }} search={{ date }} className={primary}>
             Plan this day
           </Link>

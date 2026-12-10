@@ -54,7 +54,7 @@ export function TogetherCard({ card, view, now, meId }: CardProps<TogetherCardDa
             <li key={p.person.userId} className="flex min-h-14 items-center gap-3 border-t border-hair px-4 first:border-t-0">
               <Avatar name={p.person.name} you={you} size={32} />
               <div className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-[15px] font-semibold">{you ? 'You' : p.person.name}</span>
+                <span className="truncate text-body font-semibold">{you ? 'You' : p.person.name}</span>
                 <span className={`${quiet} ${num}`}>
                   {plural(p.sends, 'send')} · {p.hardest ?? '–'} · {plural(p.piecesTaken.length, 'piece')}
                 </span>

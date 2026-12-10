@@ -65,12 +65,12 @@ export function WeekResult({ result, floors, onContinue }: { result: Result; flo
           <DivisionCrest floor={result.toFloor} size={crest} animated={false} />
         </div>
 
-        <h2 id={titleId} className="text-center text-[22px] leading-[1.2] font-semibold text-fg">
+        <h2 id={titleId} className="text-center text-title leading-[1.2] font-semibold text-fg">
           {weekResultTitle(result, floors)}
         </h2>
 
         {moved && (
-          <motion.p data-week-move className="flex items-center gap-2 text-[14px] text-fg-muted" {...land(0.1)}>
+          <motion.p data-week-move className="flex items-center gap-2 text-body text-fg-muted" {...land(0.1)}>
             <span>{floors[result.fromFloor]}</span>
             <Icon name="arrowLeft" className="size-4 rotate-180" />
             <span className={up ? 'text-yours' : undefined} style={up ? undefined : { color: toColor }}>
@@ -81,12 +81,12 @@ export function WeekResult({ result, floors, onContinue }: { result: Result; flo
 
         <div data-week-slabs className="grid w-full grid-cols-2 gap-3 text-center">
           <motion.p className="flex flex-col items-center gap-0.5" {...land(0.2)}>
-            <span className="text-[13px] text-fg-muted">Rank</span>{' '}
-            <span className="text-[22px] leading-tight font-semibold tabular-nums text-fg">{ordinal(result.rank)}</span>
+            <span className="text-meta text-fg-muted">Rank</span>{' '}
+            <span className="text-title leading-tight font-semibold tabular-nums text-fg">{ordinal(result.rank)}</span>
           </motion.p>
           <motion.p className="flex flex-col items-center gap-0.5" {...land(0.28)}>
-            <span className="text-[13px] text-fg-muted">This week</span>{' '}
-            <span className="text-[22px] leading-tight font-semibold tabular-nums text-fg">{result.veks} XP</span>
+            <span className="text-meta text-fg-muted">This week</span>{' '}
+            <span className="text-title leading-tight font-semibold tabular-nums text-fg">{result.veks} XP</span>
           </motion.p>
         </div>
 
@@ -97,7 +97,7 @@ export function WeekResult({ result, floors, onContinue }: { result: Result; flo
               return (
                 <motion.li key={row.key} className="flex min-h-11 items-center gap-3 border-b border-hair py-2" {...land(0.5 + i * 0.08)}>
                   <Icon name={row.icon} className="size-6 shrink-0" />
-                  <p {...row.attr} className="flex min-w-0 flex-1 items-baseline justify-between gap-3 text-[15px] tabular-nums text-fg">
+                  <p {...row.attr} className="flex min-w-0 flex-1 items-baseline justify-between gap-3 text-body tabular-nums text-fg">
                     <span className="min-w-0 truncate">{label}</span>{' '}
                     {pay && (
                       <span className="shrink-0 font-semibold text-fg">

@@ -28,7 +28,7 @@ export function Crosshair({ className }: { className: string }) {
  * an optional action on the right, then the screen edge to edge.
  */
 export function Frame({ title, caption, action, back, children }: FrameProps) {
-  const heading = <h1 className="flex justify-center truncate text-[17px] font-semibold">{title}</h1>;
+  const heading = <h1 className="flex justify-center truncate text-heading font-semibold">{title}</h1>;
   return (
     <section className="relative flex min-h-0 flex-1 flex-col">
       {/* With a caption the bar sits over the screen below it, so a 44 px hit area in the caption can reach past the hairline. */}

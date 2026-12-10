@@ -73,7 +73,7 @@ export function StatePanel({ name, busy, children }: { name: string; busy?: bool
       className="absolute inset-x-0 bottom-0 z-10 flex h-[40%] flex-col border-t border-hair-strong bg-tile lg:inset-y-0 lg:right-0 lg:left-auto lg:h-auto lg:w-[440px] lg:border-t-0 lg:border-l"
     >
       <header className="shrink-0 px-4 pt-3 pb-2 lg:px-6 lg:pt-6">
-        <h2 className="text-[22px] leading-[1.2] font-semibold">{name}</h2>
+        <h2 className="text-title leading-[1.2] font-semibold">{name}</h2>
         {children}
       </header>
     </section>
@@ -88,7 +88,7 @@ export function StillLoading() {
     return () => clearTimeout(t);
   }, []);
   return (
-    <p data-still-loading className="mt-1 min-h-[21px] text-[15px] leading-[1.4] text-fg-muted">
+    <p data-still-loading className="mt-1 min-h-[21px] text-body leading-[1.4] text-fg-muted">
       {late ? 'Still loading the map' : ''}
     </p>
   );

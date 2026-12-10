@@ -12,7 +12,7 @@ export function RaidCard({ card, now, go }: CardProps<RaidCardData> & { go: (hre
     <article data-feed-card="raid" className={`${cardClass} pb-3.5`}>
       <Header avatar={<Avatar name={card.taker.name} you={false} />} name={card.taker.name} meta={`${gymName(card.gym)} · ${age(card.at, now)}`} />
       <h3 className={title}>Took {card.pieceName} from you</h3>
-      {card.note && <p className="px-4 pt-1 text-[13px] text-ink-vermilion-text">{card.note}</p>}
+      {card.note && <p className="px-4 pt-1 text-meta text-ink-vermilion-text">{card.note}</p>}
       <div className="pt-3">
         <WallDrawing gym={card.gym} wallIds={[card.wallId]} inks={{ [card.wallId]: inkOf(card.taker, false) }} outline={[card.wallId]} height={120} />
       </div>
@@ -24,7 +24,7 @@ export function RaidCard({ card, now, go }: CardProps<RaidCardData> & { go: (hre
           e.preventDefault();
           go(href);
         }}
-        className="vekt-cta mx-4 mt-3.5 self-start text-[15px]"
+        className="vekt-cta mx-4 mt-3.5 self-start text-body"
       >
         Take it back
       </a>

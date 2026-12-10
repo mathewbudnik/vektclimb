@@ -15,14 +15,14 @@ const KINDS: { key: keyof PushPrefs; label: string }[] = [
   { key: 'quiet', label: 'Quiet hours (10pm to 8am)' },
 ];
 
-const note = 'text-[15px] leading-[1.4] text-fg-muted';
+const note = 'text-body leading-[1.4] text-fg-muted';
 
 /** The Settings switch look. `on: null` is "not known yet": the knob sits in the middle. A disabled switch keeps focus (aria-disabled) and ignores taps. */
 export function Switch({ label, on, disabled, onToggle }: { label: string; on: boolean | null; disabled: boolean; onToggle: () => void }) {
   const id = useId();
   return (
     <div className="flex min-h-11 items-center justify-between gap-4">
-      <span id={id} className="text-[15px]">
+      <span id={id} className="text-body">
         {label}
       </span>
       <button
@@ -89,7 +89,7 @@ export function NotificationSettings({ prefs: initial }: { prefs: PushPrefs }) {
     <div className="flex flex-col gap-1">
       <Switch label="Push notifications" on={push.checked ? on : null} disabled={push.busy} onToggle={() => void toggleMaster()} />
       {on && KINDS.map(({ key, label }) => <Switch key={key} label={label} on={prefs[key]} disabled={saving} onToggle={() => void toggleKind(key)} />)}
-      <p role="alert" className="min-h-5 text-[15px] font-medium">
+      <p role="alert" className="min-h-5 text-body font-medium">
         {error}
       </p>
     </div>

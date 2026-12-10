@@ -341,7 +341,7 @@ export function Planes({ gym, floors, mine, maxFloor, focus, onFocus, layers = E
         {mapReady && <FloorMap gym={gym} plate={plate} k={k} floor={inked} layers={layers} viewer={viewer} />}
       </svg>
       {counts && (
-        <p data-count-key className="absolute top-1 left-4 flex items-center gap-1.5 text-[12px] text-fg-muted">
+        <p data-count-key className="absolute top-1 left-4 flex items-center gap-1.5 text-caption text-fg-muted">
           <svg viewBox="0 0 14 10" className="h-2.5 w-3.5" aria-hidden="true">
             <path d="M3 0.5H13.5V6.5L10.5 9.5H0.5V3.5Z" fill="var(--tile)" stroke="currentColor" />
           </svg>

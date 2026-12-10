@@ -44,14 +44,14 @@ export function PushAskSheet({ state, busy, failed = false, onTurnOn, onNotNow }
         data-push-ask
         className="w-full max-w-[440px] rounded-t-2xl border border-hair-strong bg-tile px-4 pt-5 pb-[max(env(safe-area-inset-bottom),1rem)] lg:rounded-2xl lg:pb-4"
       >
-        <h2 id="push-ask" className="text-[22px] leading-[1.2] font-semibold">
+        <h2 id="push-ask" className="text-title leading-[1.2] font-semibold">
           Get told when someone takes your wall
         </h2>
         {state === 'ready' ? (
           <>
-            <p className="mt-2 text-[15px] leading-[1.4] text-fg-muted">One ping when your wall flips, so you can go take it back. Change it any time in Settings.</p>
+            <p className="mt-2 text-body leading-[1.4] text-fg-muted">One ping when your wall flips, so you can go take it back. Change it any time in Settings.</p>
             {failed && (
-              <p role="alert" className="mt-3 text-[15px] leading-[1.4] font-semibold">
+              <p role="alert" className="mt-3 text-body leading-[1.4] font-semibold">
                 Couldn't turn it on. Try again, or use Settings.
               </p>
             )}
@@ -59,11 +59,11 @@ export function PushAskSheet({ state, busy, failed = false, onTurnOn, onNotNow }
               type="button"
               onClick={onTurnOn}
               disabled={busy}
-              className="vekt-cta mt-5 min-h-12 w-full text-[17px]"
+              className="vekt-cta mt-5 min-h-12 w-full text-heading"
             >
               Turn on
             </button>
-            <button type="button" onClick={onNotNow} disabled={busy} className="vekt-press mt-2 min-h-11 w-full text-[15px] text-fg-muted">
+            <button type="button" onClick={onNotNow} disabled={busy} className="vekt-press mt-2 min-h-11 w-full text-body text-fg-muted">
               Not now
             </button>
           </>
@@ -75,7 +75,7 @@ export function PushAskSheet({ state, busy, failed = false, onTurnOn, onNotNow }
             <button
               type="button"
               onClick={onNotNow}
-              className="vekt-cta mt-5 min-h-12 w-full text-[17px]"
+              className="vekt-cta mt-5 min-h-12 w-full text-heading"
             >
               Got it
             </button>

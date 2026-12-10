@@ -41,9 +41,9 @@ export const inkOn = (hex: string, hex2?: string | null): typeof DARK_INK | type
   return [hex, ...(hex2 ? [hex2] : [])].every(carriesWhite) ? LIGHT_INK : DARK_INK;
 };
 
-const DOT_SIZE = { xs: 'size-6 text-[10px]', sm: 'size-8 text-[12px]', md: 'size-10 text-[14px]' } as const;
+const DOT_SIZE = { xs: 'size-6 text-caption', sm: 'size-8 text-caption', md: 'size-10 text-body' } as const;
 // A label past three characters ("Intro", "13a/b") drops a size so it stays inside the circle.
-const DOT_SIZE_LONG = { xs: 'size-6 text-[7px]', sm: 'size-8 text-[9px]', md: 'size-10 text-[11px]' } as const;
+const DOT_SIZE_LONG = { xs: 'size-6 text-[7px]', sm: 'size-8 text-[9px]', md: 'size-10 text-caption' } as const;
 
 const fill = (color: Paint | undefined, angle: number) =>
   color ? (color.hex2 ? `linear-gradient(${angle}deg, ${color.hex} 50%, ${color.hex2} 50%)` : color.hex) : 'transparent';

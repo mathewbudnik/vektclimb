@@ -33,12 +33,12 @@ export function DivisionRow({ div, meId }: { div: DivisionProfile; meId: string 
       <span className="flex items-center gap-3">
         <DivisionCrest floor={div.floor} size={44} animated={false} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[17px] leading-tight font-semibold">{name} League</span>
-          <span className="mt-0.5 block truncate text-[13px] text-fg-muted tabular-nums">{meta}</span>
+          <span className="block truncate text-heading leading-tight font-semibold">{name} League</span>
+          <span className="mt-0.5 block truncate text-meta text-fg-muted tabular-nums">{meta}</span>
         </span>
         <Icon name="caretDown" className="size-5 shrink-0 -rotate-90 text-fg-muted" />
       </span>
-      <span data-goal className="mt-2.5 flex justify-between gap-3 text-[14px] tabular-nums">
+      <span data-goal className="mt-2.5 flex justify-between gap-3 text-body tabular-nums">
         <span className="min-w-0 truncate font-semibold">{goal.lead}</span>
         {goal.aside && <span className="shrink-0 truncate text-fg-muted">{goal.aside}</span>}
       </span>

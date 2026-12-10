@@ -211,15 +211,15 @@ function Chooser({ slug, wallId, which }: { slug: string; wallId: string; which:
       </div>
 
       {!set ? (
-        <p className="text-[15px] text-fg-muted">{which === 'pending' ? 'This wall has no planned set.' : 'Nothing is up on this wall.'}</p>
+        <p className="text-body text-fg-muted">{which === 'pending' ? 'This wall has no planned set.' : 'Nothing is up on this wall.'}</p>
       ) : climbs.length === 0 ? (
-        <p className="text-[15px] text-fg-muted">This set has no climbs yet.</p>
+        <p className="text-body text-fg-muted">This set has no climbs yet.</p>
       ) : (
         <>
           <fieldset className="flex flex-col gap-2">
-            <legend className="mb-2 flex w-full items-center justify-between gap-3 text-[17px] font-semibold">
+            <legend className="mb-2 flex w-full items-center justify-between gap-3 text-heading font-semibold">
               <span>Climbs</span>
-              <span className="flex gap-2 text-[15px]">
+              <span className="flex gap-2 text-body">
                 <button type="button" className="min-h-11 px-2 font-semibold underline underline-offset-2" onClick={() => setPicked(null)}>All</button>
                 <button type="button" className="min-h-11 px-2 font-semibold underline underline-offset-2" onClick={() => setPicked(new Set())}>None</button>
               </span>
@@ -229,7 +229,7 @@ function Chooser({ slug, wallId, which }: { slug: string; wallId: string; which:
                 const color = gym.data?.colors.find((k) => k.id === c.colorId);
                 return (
                   <li key={c.id}>
-                    <label className="flex min-h-11 items-center gap-3 border-b border-hair text-[15px]">
+                    <label className="flex min-h-11 items-center gap-3 border-b border-hair text-body">
                       <input type="checkbox" className="size-5 accent-[var(--color-fg)]" checked={!picked || picked.has(c.id)} onChange={() => toggle(c.id)} />
                       <span className="size-4 shrink-0 rounded-full border border-hair-strong" style={{ background: color?.hex ?? 'transparent' }} aria-hidden="true" />
                       <span className="min-w-0 flex-1 truncate">{color?.name.toLowerCase() ?? 'no colour'}</span>
@@ -242,8 +242,8 @@ function Chooser({ slug, wallId, which }: { slug: string; wallId: string; which:
           </fieldset>
 
           <section className="flex flex-col gap-3" aria-label="What tags show">
-            <h2 className="text-[17px] font-semibold">What tags show</h2>
-            <p className="text-[14px] text-fg-muted">Always: the grade, the colour band with its name, the QR and the wall. Add:</p>
+            <h2 className="text-heading font-semibold">What tags show</h2>
+            <p className="text-body text-fg-muted">Always: the grade, the colour band with its name, the QR and the wall. Add:</p>
             <div className="flex flex-wrap gap-2">
               {TAG_FIELDS_OPTIONAL.map((field) => {
                 const locked = field.key === 'setters' && hideSetters;
@@ -261,8 +261,8 @@ function Chooser({ slug, wallId, which }: { slug: string; wallId: string; which:
                 );
               })}
             </div>
-            {hideSetters && <p className="text-[14px] text-fg-muted">Setter names are off: the gym hides them from climbers.</p>}
-            <h3 className="mt-2 text-[15px] font-semibold">Layout</h3>
+            {hideSetters && <p className="text-body text-fg-muted">Setter names are off: the gym hides them from climbers.</p>}
+            <h3 className="mt-2 text-body font-semibold">Layout</h3>
             <div className="flex flex-wrap gap-2" role="group" aria-label="Layout">
               {TAG_LAYOUTS.map((l) => (
                 <button key={l} type="button" className={chipTall} aria-pressed={settings.layout === l} onClick={() => void save({ ...settings, layout: l })}>
@@ -270,7 +270,7 @@ function Chooser({ slug, wallId, which }: { slug: string; wallId: string; which:
                 </button>
               ))}
             </div>
-            <h3 className="mt-2 text-[15px] font-semibold">Paper</h3>
+            <h3 className="mt-2 text-body font-semibold">Paper</h3>
             <div className="flex flex-wrap gap-2" role="group" aria-label="Paper">
               {TAG_PAPERS.map((p) => (
                 <button key={p} type="button" className={chipTall} aria-pressed={settings.paper === p} onClick={() => void save({ ...settings, paper: p })}>
@@ -278,20 +278,20 @@ function Chooser({ slug, wallId, which }: { slug: string; wallId: string; which:
                 </button>
               ))}
             </div>
-            {saveNote && <p className="text-[14px] text-fg-muted" role="status">{saveNote}</p>}
+            {saveNote && <p className="text-body text-fg-muted" role="status">{saveNote}</p>}
           </section>
 
           <section className="flex flex-col gap-3" aria-label="Sheets">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-[15px]">
+              <p className="text-body">
                 {tags.length} {tags.length === 1 ? 'tag' : 'tags'} on {sheetCount} {PAPER_MM[settings.paper].label} {sheetCount === 1 ? 'sheet' : 'sheets'}, {cols * rows} to a sheet.
               </p>
               <button type="button" className={primary} disabled={tags.length === 0 || held.blocked} onClick={() => window.print()}>
                 Print tags
               </button>
             </div>
-            {held.line && <p className="text-[14px] text-ink-vermilion-text" role="alert">{held.line}</p>}
-            <p className="text-[14px] text-fg-muted">Print at 100% scale (not “fit to page”). Cut along the corner marks. Each QR opens this wall on the VEKT map.</p>
+            {held.line && <p className="text-body text-ink-vermilion-text" role="alert">{held.line}</p>}
+            <p className="text-body text-fg-muted">Print at 100% scale (not “fit to page”). Cut along the corner marks. Each QR opens this wall on the VEKT map.</p>
             <div ref={ref} className="min-w-0">
               <div className="flex flex-col gap-4" style={{ zoom }}>
                 <Sheets tags={tags} settings={settings} />
@@ -318,8 +318,8 @@ export function CardsScreen() {
   return (
     <SetterShell gym={shell} title={title}>
       <div className="flex min-w-0 flex-col gap-5 px-4 py-5 lg:max-w-[1100px] lg:px-8">
-        <p className="text-[15px] text-fg-muted">Print the tags that go up beside each climb.</p>
-        <label className="flex flex-col gap-1 text-[15px] font-semibold sm:max-w-md">
+        <p className="text-body text-fg-muted">Print the tags that go up beside each climb.</p>
+        <label className="flex flex-col gap-1 text-body font-semibold sm:max-w-md">
           Wall
           <select
             className={select}

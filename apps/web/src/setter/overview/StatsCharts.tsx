@@ -71,7 +71,7 @@ export function GradeChart({ bars, kind, ghost, stackGhost = false, targets = nu
             const dotPx = v ? px(want, max) : null;
             return (
               <div key={key} className={`relative flex h-full flex-1 flex-col items-center justify-end gap-1 ${kind === 'rope' ? 'min-w-6' : 'min-w-5'}`}>
-                <span className="text-[11px] font-medium tabular-nums text-fg-muted" style={{ marginBottom: labelLift(Math.max(barPx, old && !stackGhost ? px(old.total, max) : 0), dotPx === null ? null : dotPx + 4) }}>
+                <span className="text-caption font-medium tabular-nums text-fg-muted" style={{ marginBottom: labelLift(Math.max(barPx, old && !stackGhost ? px(old.total, max) : 0), dotPx === null ? null : dotPx + 4) }}>
                   {total || ''}
                 </span>
                 <div className="relative flex w-full max-w-6 flex-col justify-end" style={{ height: `${Math.max(barPx, old && !stackGhost ? px(old.total, max) : 0)}px` }}>
@@ -102,7 +102,7 @@ export function GradeChart({ bars, kind, ghost, stackGhost = false, targets = nu
         </div>
         <div className="mt-1.5 flex gap-1.5">
           {cols.map(({ key, bar }) => (
-            <span key={key} className={`flex-1 whitespace-nowrap text-center text-[11px] tabular-nums text-fg-muted ${kind === 'rope' ? 'min-w-6' : 'min-w-5'}`}>
+            <span key={key} className={`flex-1 whitespace-nowrap text-center text-caption tabular-nums text-fg-muted ${kind === 'rope' ? 'min-w-6' : 'min-w-5'}`}>
               {short(bar.grade, kind)}
             </span>
           ))}
@@ -118,7 +118,7 @@ export function ColourChart({ colours }: { colours: Count[] }) {
     <ul className="flex flex-col gap-2" aria-label="Climbs per hold colour">
       {colours.map((c) => (
         <li key={c.paint.key} className="grid grid-cols-[5.5rem_1fr_2rem] items-center gap-3" title={`${c.paint.name}: ${c.count}`}>
-          <span className="flex min-w-0 items-center gap-2 text-[13px]">
+          <span className="flex min-w-0 items-center gap-2 text-meta">
             {/* The ring keeps black and white holds apart from the page in both themes. */}
             <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ring-1 ring-hair-strong ${c.paint.hex == null ? 'bg-tile' : ''}`} style={{ background: fill(c.paint) }} />
             <span className="truncate">{c.paint.name}</span>
@@ -126,7 +126,7 @@ export function ColourChart({ colours }: { colours: Count[] }) {
           <span className="h-1.5 overflow-hidden rounded-full bg-tile" aria-hidden="true">
             <span data-colour={c.paint.key} className={`block h-full rounded-full shadow-[inset_0_0_0_1px_var(--color-hair-strong)] ${c.paint.hex == null ? 'bg-hair-strong' : ''}`} style={{ width: `${(c.count / max) * 100}%`, background: fill(c.paint) }} />
           </span>
-          <span className="text-right text-[13px] tabular-nums text-fg-muted">{c.count}</span>
+          <span className="text-right text-meta tabular-nums text-fg-muted">{c.count}</span>
         </li>
       ))}
     </ul>

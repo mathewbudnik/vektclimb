@@ -15,7 +15,7 @@ export function DnaSpikeScreen() {
   return (
     <div className="absolute inset-0 overflow-y-auto">
       <div className="mx-auto flex max-w-[720px] flex-col gap-3 px-4 py-5">
-        <p className="text-[13px] text-fg-muted">Dev preview: made-up climber from the Blender renders.</p>
+        <p className="text-meta text-fg-muted">Dev preview: made-up climber from the Blender renders.</p>
         <DnaView dna={dna} />
       </div>
     </div>

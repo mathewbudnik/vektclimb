@@ -45,7 +45,7 @@ export function TryStrip({
           aria-label={`${name}, add a try`}
           onPointerDown={() => pressFeedback("tick")}
           onClick={onTry}
-          className="vekt-chip px-3 text-[14px]"
+          className="vekt-chip px-3 text-body"
         >
           <svg {...ICON}>
             <path d="M8 3v10M3 8h10" strokeLinecap="round" />
@@ -55,7 +55,7 @@ export function TryStrip({
         <span
           data-tries={tries}
           aria-live="polite"
-          className="text-[14px] font-semibold whitespace-nowrap tabular-nums"
+          className="text-body font-semibold whitespace-nowrap tabular-nums"
         >
           {triesText(tries)}
         </span>
@@ -65,7 +65,7 @@ export function TryStrip({
             data-try-undo
             aria-label={`${name}, undo a try`}
             onClick={onUndo}
-            className="vekt-press inline-flex min-h-11 items-center px-2 text-[13px] text-fg-muted"
+            className="vekt-press inline-flex min-h-11 items-center px-2 text-meta text-fg-muted"
           >
             Undo
           </button>
@@ -77,7 +77,7 @@ export function TryStrip({
           aria-pressed={project}
           aria-label={`${name}, project`}
           onClick={() => onProject(!project)}
-          className={`vekt-chip shrink-0 px-3 text-[14px] ${project ? "text-yours" : ""}`}
+          className={`vekt-chip shrink-0 px-3 text-body ${project ? "text-yours" : ""}`}
         >
           <svg {...ICON} fill={project ? "currentColor" : "none"}>
             <path d="M4 2.5h8v11l-4-2.6-4 2.6z" strokeLinejoin="round" />
@@ -89,7 +89,7 @@ export function TryStrip({
         <Link
           to="/projects"
           data-projects-link
-          className="vekt-press -mt-1 inline-flex min-h-11 items-center text-[13px] font-medium text-fg-muted underline underline-offset-4"
+          className="vekt-press -mt-1 inline-flex min-h-11 items-center text-meta font-medium text-fg-muted underline underline-offset-4"
         >
           All projects
         </Link>

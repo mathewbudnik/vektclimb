@@ -20,14 +20,14 @@ function LegalPage({ doc }: { doc: LegalDoc }) {
     <Frame title={doc.title} back={<BackButton />}>
       <article className="flex flex-col gap-6 px-4 py-6 lg:max-w-[720px] lg:px-8 lg:py-10">
         <header className="flex flex-col gap-2">
-          <p className="text-[14px] text-fg-muted">Updated {versionDate}</p>
-          <p className="text-[17px] leading-[1.5] lg:text-[18px]">{doc.intro}</p>
+          <p className="text-body text-fg-muted">Updated {versionDate}</p>
+          <p className="text-heading leading-[1.5] lg:text-heading">{doc.intro}</p>
         </header>
         {doc.sections.map((s) => (
           <section key={s.head} className="flex flex-col gap-2 border-t border-hair-strong pt-3">
-            <h2 className="text-[17px] font-semibold">{s.head}</h2>
+            <h2 className="text-heading font-semibold">{s.head}</h2>
             {s.body.map((p) => (
-              <p key={p} className="max-w-[62ch] text-[16px] leading-[1.5]">
+              <p key={p} className="max-w-[62ch] text-body leading-[1.5]">
                 {p}
               </p>
             ))}
@@ -84,14 +84,14 @@ export function AgreeScreen() {
     <Frame title="VEKT">
       <div className="flex min-h-full flex-col justify-end gap-6 px-4 py-6 lg:max-w-[720px] lg:justify-center lg:px-8 lg:py-10">
         <h2 className="text-[44px] leading-[1] font-bold tracking-[-0.02em] lg:text-[72px]">New terms</h2>
-        <p className="max-w-[38ch] text-[17px] leading-[1.4] lg:text-[20px]">
+        <p className="max-w-[38ch] text-heading leading-[1.4] lg:text-title">
           VEKT now has <LegalLinks />. The short version: you’re 18 or older, you log honestly, and there’s no tolerance
           for abuse. We don’t sell your data or show ads.
         </p>
-        <button type="button" disabled={busy || !me.data} onClick={() => void agree()} className="vekt-cta min-h-12 w-full text-[17px] lg:w-auto lg:self-start lg:px-8">
+        <button type="button" disabled={busy || !me.data} onClick={() => void agree()} className="vekt-cta min-h-12 w-full text-heading lg:w-auto lg:self-start lg:px-8">
           Agree and continue
         </button>
-        <p role="alert" className="min-h-5 text-[15px] font-medium">
+        <p role="alert" className="min-h-5 text-body font-medium">
           {error}
         </p>
       </div>

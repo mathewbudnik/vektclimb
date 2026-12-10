@@ -13,10 +13,10 @@ import { ZonePage } from './WallScreen';
 /** Plastic's "Select Set Date" list: Today, then the set days before it, five at a time. */
 export function DateSheet({ days, today, date, onPick, onClose }: { days: string[]; today: string; date: string; onPick: (day: string) => void; onClose: () => void }) {
   const [shown, setShown] = useState(DAYS_PER_PAGE);
-  const row = 'flex min-h-12 w-full items-center justify-center px-5 text-[16px] font-semibold hover:bg-tile aria-[current]:bg-tile';
+  const row = 'flex min-h-12 w-full items-center justify-center px-5 text-body font-semibold hover:bg-tile aria-[current]:bg-tile';
   return (
     <Sheet label="Select set date" onClose={onClose}>
-      <h2 className="text-center text-[17px] font-semibold">Select set date</h2>
+      <h2 className="text-center text-heading font-semibold">Select set date</h2>
       <ul className="-mx-5 flex flex-col divide-y divide-hair border-y border-hair">
         {[today, ...days.slice(0, shown)].map((d) => (
           <li key={d}>
@@ -26,7 +26,7 @@ export function DateSheet({ days, today, date, onPick, onClose }: { days: string
           </li>
         ))}
       </ul>
-      {days.length === 0 && <p className="text-center text-[15px] text-fg-muted">No sets before today yet.</p>}
+      {days.length === 0 && <p className="text-center text-body text-fg-muted">No sets before today yet.</p>}
       {shown < days.length && (
         <button type="button" className={`${pill} self-center`} onClick={() => setShown(shown + DAYS_PER_PAGE)}>
           Load more
@@ -78,10 +78,10 @@ export function AssignmentScreen() {
   return (
     <SetterShell gym={shell} title="Assignment">
       <div className="flex items-center gap-2 border-b border-hair px-4 py-1 lg:px-8">
-        <button type="button" aria-haspopup="dialog" onClick={() => setPicking(true)} className="flex min-h-11 items-center gap-1.5 text-[20px] font-semibold">
+        <button type="button" aria-haspopup="dialog" onClick={() => setPicking(true)} className="flex min-h-11 items-center gap-1.5 text-title font-semibold">
           <span className="sr-only">Set date: </span>
           {dayTitle(date, today)}
-          <span aria-hidden="true" className="text-[17px]">▾</span>
+          <span aria-hidden="true" className="text-heading">▾</span>
         </button>
         {g.runByVekt && (
           <Link to="/setter/$gym/plan" params={{ gym: slug }} search={{ date: boardDay(date, today) }} className={`${pill} ml-auto`}>
@@ -99,8 +99,8 @@ export function AssignmentScreen() {
         <ZonePage key={tab.set.id} slug={slug} wallId={tab.wall.id} set={setParam(tab.set)} embedded />
       ) : (
         <div className="px-4 py-10 text-center lg:px-8">
-          <h2 className="text-[20px] font-semibold">{emptyLine(date, today)}</h2>
-          <p className="mt-2 text-[15px] text-fg-muted">Pick another day from the date at the top to see its sets.</p>
+          <h2 className="text-title font-semibold">{emptyLine(date, today)}</h2>
+          <p className="mt-2 text-body text-fg-muted">Pick another day from the date at the top to see its sets.</p>
         </div>
       )}
       {picking && <DateSheet days={pastSetDays(dates.data ?? [], today)} today={today} date={date} onPick={pickDay} onClose={() => setPicking(false)} />}

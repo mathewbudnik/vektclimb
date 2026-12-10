@@ -57,7 +57,7 @@ function RopeSettings({ slug, wall, kind, start, end, places, staleWeeksRope, li
   };
   return (
     <Sheet label="Rope wall settings" onClose={onClose}>
-      <h2 className="text-[17px] font-semibold">{wall.name}</h2>
+      <h2 className="text-heading font-semibold">{wall.name}</h2>
       <div className="flex gap-2" role="group" aria-label="Wall kind">
         {(['boulder', 'rope'] as const).map((x) => (
           <button key={x} type="button" className={`${chip} min-h-11`} aria-pressed={k === x} onClick={() => setK(x)}>
@@ -68,19 +68,19 @@ function RopeSettings({ slug, wall, kind, start, end, places, staleWeeksRope, li
       {k === 'rope' && (
         <>
           <div className="flex gap-3">
-            <label className="flex flex-1 flex-col gap-1 text-[15px] font-semibold">
+            <label className="flex flex-1 flex-col gap-1 text-body font-semibold">
               First anchor
               <input className={input} inputMode="numeric" value={from} onChange={(e) => setFrom(e.target.value.replace(/\D/g, ''))} />
             </label>
-            <label className="flex flex-1 flex-col gap-1 text-[15px] font-semibold">
+            <label className="flex flex-1 flex-col gap-1 text-body font-semibold">
               Last anchor
               <input className={input} inputMode="numeric" value={to} onChange={(e) => setTo(e.target.value.replace(/\D/g, ''))} />
             </label>
           </div>
           {range ? (
             <fieldset className="flex flex-col gap-2">
-              <legend className="pb-1 text-[15px] font-semibold">Routes per anchor</legend>
-              <p className="text-[13px] text-fg-muted">Tap an anchor to switch it between 1 and 2 routes.</p>
+              <legend className="pb-1 text-body font-semibold">Routes per anchor</legend>
+              <p className="text-meta text-fg-muted">Tap an anchor to switch it between 1 and 2 routes.</p>
               <div className="flex flex-wrap gap-2">
                 {shown.map((n, i) => (
                   <button
@@ -96,36 +96,36 @@ function RopeSettings({ slug, wall, kind, start, end, places, staleWeeksRope, li
                   </button>
                 ))}
               </div>
-              <p className="text-[13px] text-fg-muted">{shown.reduce((s, n) => s + n, 0)} routes: each setter takes two, on one anchor or across two.</p>
+              <p className="text-meta text-fg-muted">{shown.reduce((s, n) => s + n, 0)} routes: each setter takes two, on one anchor or across two.</p>
             </fieldset>
           ) : (
-            <p className="text-[15px] text-ink-vermilion-text">The last anchor has to be the first or later.</p>
+            <p className="text-body text-ink-vermilion-text">The last anchor has to be the first or later.</p>
           )}
           <fieldset className="flex flex-col gap-2">
-            <legend className="pb-1 text-[15px] font-semibold">Rope walls’ turnover, in weeks (whole gym)</legend>
+            <legend className="pb-1 text-body font-semibold">Rope walls’ turnover, in weeks (whole gym)</legend>
             <div className="flex gap-3">
-              <label className="flex flex-1 flex-col gap-1 text-[15px] font-semibold">
+              <label className="flex flex-1 flex-col gap-1 text-body font-semibold">
                 Aim
                 <input className={input} inputMode="numeric" placeholder={String(ROPE_TARGET_WEEKS)} value={rotation} onChange={(e) => setRotation(e.target.value.replace(/\D/g, ''))} />
               </label>
-              <label className="flex flex-1 flex-col gap-1 text-[15px] font-semibold">
+              <label className="flex flex-1 flex-col gap-1 text-body font-semibold">
                 Limit
                 <input className={input} inputMode="numeric" placeholder={String(ROPE_LIMIT_WEEKS)} value={limit} onChange={(e) => setLimit(e.target.value.replace(/\D/g, ''))} />
               </label>
             </div>
             {turnoverOk ? (
-              <p className="text-[13px] text-fg-muted">A rope set turns orange at half the aim and red at the limit. A wall with its own rotation on Targets keeps it.</p>
+              <p className="text-meta text-fg-muted">A rope set turns orange at half the aim and red at the limit. A wall with its own rotation on Targets keeps it.</p>
             ) : (
-              <p className="text-[15px] text-ink-vermilion-text">The limit has to be the aim or later.</p>
+              <p className="text-body text-ink-vermilion-text">The limit has to be the aim or later.</p>
             )}
           </fieldset>
         </>
       )}
-      {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
+      {error && <p className="text-body text-ink-vermilion-text" role="alert">{error}</p>}
       <button type="button" className={primary} disabled={busy || (k === 'rope' && (!range || !turnoverOk))} onClick={() => void save()}>
         Save
       </button>
-      <button type="button" className="min-h-11 text-[15px] font-semibold text-fg-muted" onClick={onClose}>
+      <button type="button" className="min-h-11 text-body font-semibold text-fg-muted" onClick={onClose}>
         Cancel
       </button>
     </Sheet>
@@ -156,7 +156,7 @@ export function WallRopeControls({ slug, role, wall, set, refresh }: Props) {
   return (
     <section aria-label="Rope wall" className="flex flex-col gap-3 border-b border-hair px-4 pb-4 lg:px-0">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <p className="text-[15px]">
+        <p className="text-body">
           {w.kind === 'rope' ? (
             <>
               <span className="font-semibold">Rope wall</span>
@@ -183,10 +183,10 @@ export function WallRopeControls({ slug, role, wall, set, refresh }: Props) {
             ))}
           </div>
           {rows.length === 0 ? (
-            <p className="text-[15px] text-fg-muted">{filter === 'lead' ? 'No lead-only routes.' : 'Every route is lead only.'}</p>
+            <p className="text-body text-fg-muted">{filter === 'lead' ? 'No lead-only routes.' : 'Every route is lead only.'}</p>
           ) : (
-            <table className="w-full text-left text-[15px]">
-              <thead className="text-[13px] text-fg-muted">
+            <table className="w-full text-left text-body">
+              <thead className="text-meta text-fg-muted">
                 <tr>
                   <th className="w-20 py-1 font-semibold">Anchor</th>
                   <th className="py-1 font-semibold">Route</th>

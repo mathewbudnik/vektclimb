@@ -121,16 +121,16 @@ export function SinceLastVisit({ onFlip, onQuiet, stepMs = STEP_MS }: Props) {
     return (
       <section aria-label="Since your last visit" data-replay="static" className="absolute inset-x-0 bottom-0 z-20 flex max-h-[60%] flex-col border-t border-fg bg-tile">
         <header className="flex items-center justify-between gap-3 px-3 pt-2 lg:px-8">
-          <h2 className="text-[17px] font-semibold">
-            Since your last visit <span className="text-[14px] font-normal tabular-nums text-fg-muted">{events.length}</span>
+          <h2 className="text-heading font-semibold">
+            Since your last visit <span className="text-body font-normal tabular-nums text-fg-muted">{events.length}</span>
           </h2>
-          <button type="button" onClick={finish} className="vekt-press inline-flex min-h-11 items-center text-[16px] font-semibold underline underline-offset-4">
+          <button type="button" onClick={finish} className="vekt-press inline-flex min-h-11 items-center text-body font-semibold underline underline-offset-4">
             Dismiss
           </button>
         </header>
         <ul className="min-h-0 overflow-y-auto px-3 pb-3 lg:px-8">
           {events.map((e, i) => (
-            <li key={i} className="flex min-h-11 items-center border-t border-hair text-[16px]">
+            <li key={i} className="flex min-h-11 items-center border-t border-hair text-body">
               {caption(e)}
             </li>
           ))}
@@ -143,15 +143,15 @@ export function SinceLastVisit({ onFlip, onQuiet, stepMs = STEP_MS }: Props) {
   return (
     <section aria-label="Since your last visit" data-replay="playing" data-replay-step={step} className="absolute inset-x-0 bottom-0 z-20 border-t border-fg bg-tile px-3 pt-2 pb-3 lg:px-8">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-[14px] text-fg-muted">
+        <p className="text-body text-fg-muted">
           Since your last visit, <span className="tabular-nums">{step + 1}</span> of <span className="tabular-nums">{seq.length}</span>
           {events.length > seq.length && <>, and <span className="tabular-nums">{events.length - seq.length}</span> older</>}
         </p>
-        <button type="button" onClick={finish} className="vekt-press inline-flex min-h-11 items-center text-[16px] font-semibold underline underline-offset-4">
+        <button type="button" onClick={finish} className="vekt-press inline-flex min-h-11 items-center text-body font-semibold underline underline-offset-4">
           Skip
         </button>
       </div>
-      <p data-replay-caption className="text-[18px] font-medium lg:text-[22px]">
+      <p data-replay-caption className="text-heading font-medium lg:text-title">
         {caption(cur)}
       </p>
     </section>

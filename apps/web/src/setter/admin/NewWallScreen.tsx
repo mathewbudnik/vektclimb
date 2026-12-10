@@ -8,7 +8,7 @@ import { Note, SetterShell, primary } from '../SetterShell';
 import { GymDrawing } from './GymDrawing';
 
 type Pt = [number, number];
-const pill = 'inline-flex min-h-11 items-center rounded-full border border-hair-strong px-4 text-[15px] font-semibold disabled:opacity-40';
+const pill = 'inline-flex min-h-11 items-center rounded-full border border-hair-strong px-4 text-body font-semibold disabled:opacity-40';
 
 export function NewWallScreen() {
   const { gym: slug } = useParams({ strict: false }) as { gym: string };
@@ -53,24 +53,24 @@ export function NewWallScreen() {
   return (
     <SetterShell gym={shell} title="Add a wall" back={back}>
       <div className="flex flex-col gap-4 px-4 py-4 lg:max-w-3xl lg:px-8">
-        <label className="flex flex-col gap-1 text-[15px] font-semibold">
+        <label className="flex flex-col gap-1 text-body font-semibold">
           Name
           <input className={input} maxLength={40} value={name} onChange={(e) => setName(e.target.value)} placeholder="Training wall" />
         </label>
         <div className="flex flex-col gap-2">
-          <p className="text-[15px] font-semibold">Its line on the floor</p>
-          <p className="text-[15px] text-fg-muted" aria-live="polite">{hint} Climbs spread along the line in the order you tap.</p>
+          <p className="text-body font-semibold">Its line on the floor</p>
+          <p className="text-body text-fg-muted" aria-live="polite">{hint} Climbs spread along the line in the order you tap.</p>
           <GymDrawing drawing={drawing.data} line={line} onTap={(p) => setLine((l) => (l.length >= 20 ? l : [...l, p]))} />
           <div className="flex gap-2">
             <button type="button" className={pill} disabled={line.length === 0} onClick={() => setLine((l) => l.slice(0, -1))}>Undo last point</button>
             <button type="button" className={pill} disabled={line.length === 0} onClick={() => setLine([])}>Clear</button>
           </div>
         </div>
-        {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
+        {error && <p className="text-body text-ink-vermilion-text" role="alert">{error}</p>}
         <button type="button" className={`${primary} self-start`} disabled={busy || !name.trim() || line.length < 2} onClick={() => void save()}>
           Add wall
         </button>
-        <p className="text-[13px] text-fg-muted">The wall shows in the setter app straight away. Climbers see its climbs once its first set is published.</p>
+        <p className="text-meta text-fg-muted">The wall shows in the setter app straight away. Climbers see its climbs once its first set is published.</p>
       </div>
     </SetterShell>
   );

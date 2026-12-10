@@ -17,7 +17,7 @@ type Props = {
   skillsOnly?: boolean;
 };
 
-const chip = 'vekt-press inline-flex min-h-11 items-center gap-2 rounded-full border border-hair-strong pl-2.5 pr-4 text-[15px] font-semibold disabled:opacity-50 aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg';
+const chip = 'vekt-press inline-flex min-h-11 items-center gap-2 rounded-full border border-hair-strong pl-2.5 pr-4 text-body font-semibold disabled:opacity-50 aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg';
 
 export function StyleChips({ tags, value, onChange, single = false, disabled = false, warnings = {}, skillsOnly = false }: Props) {
   // Before the gym's tags load, the built-ins, so the dialog is never empty.
@@ -32,7 +32,7 @@ export function StyleChips({ tags, value, onChange, single = false, disabled = f
     <div className="flex flex-col gap-3">
       {extra.length > 0 && (
         <fieldset className="flex min-w-0 flex-col gap-2">
-          <legend className="pb-1 text-[13px] font-semibold text-fg-muted">On this climb</legend>
+          <legend className="pb-1 text-meta font-semibold text-fg-muted">On this climb</legend>
           <div className="flex flex-wrap gap-2">
             {extra.map((k) => (
               <button key={k} type="button" aria-pressed disabled={disabled} onClick={() => tap(k)} className={chip.replace('pl-2.5', 'pl-4')}>
@@ -44,7 +44,7 @@ export function StyleChips({ tags, value, onChange, single = false, disabled = f
       )}
       {groups.map((g) => (
         <fieldset key={g.type} className="flex min-w-0 flex-col gap-2">
-          <legend className="pb-1 text-[13px] font-semibold text-fg-muted">{g.title}</legend>
+          <legend className="pb-1 text-meta font-semibold text-fg-muted">{g.title}</legend>
           <div className="flex flex-wrap gap-2">
             {g.tags.map((t) => (
               <button
@@ -63,7 +63,7 @@ export function StyleChips({ tags, value, onChange, single = false, disabled = f
             ))}
           </div>
           {g.tags.filter((t) => warnings[t.key]).map((t) => (
-            <p key={t.key} id={`style-warning-${t.key}`} className="text-[13px] text-ink-vermilion-text">
+            <p key={t.key} id={`style-warning-${t.key}`} className="text-meta text-ink-vermilion-text">
               <span aria-hidden="true">! </span>
               {t.name}: {warnings[t.key]}
             </p>

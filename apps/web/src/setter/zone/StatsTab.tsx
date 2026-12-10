@@ -9,7 +9,7 @@ import { ColourChart, GradeChart } from '../overview/StatsCharts';
 import { targetsFor } from '../targets';
 import { wallStats } from './tabData';
 
-const note = 'px-4 py-6 text-[15px] text-fg-muted lg:px-0';
+const note = 'px-4 py-6 text-body text-fg-muted lg:px-0';
 
 /** Climbs per grade, as the GapLines read them ("none" for no grade). */
 const plannedOf = (stats: KindStats) => Object.fromEntries(stats.bars.filter((b) => b.total > 0).map((b) => [b.grade == null ? 'none' : String(b.grade), b.total]));
@@ -19,8 +19,8 @@ export function StatsView({ stats, kind, targets, empty, label }: { stats: KindS
   return (
     <div className="flex flex-col gap-4 px-4 pb-2 lg:px-0">
       <p className="flex items-baseline gap-2">
-        {label && <span className="text-[15px] font-semibold">{label}</span>}
-        <span className="text-[15px] tabular-nums text-fg-muted">
+        {label && <span className="text-body font-semibold">{label}</span>}
+        <span className="text-body tabular-nums text-fg-muted">
           {stats.total} {stats.total === 1 ? 'climb' : 'climbs'}
         </span>
       </p>

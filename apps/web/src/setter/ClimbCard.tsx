@@ -58,7 +58,7 @@ function Mark({ name, on, label }: { name: RemixName; on: boolean; label: string
 
 /** The 32 px setter circle. With onSetter it is a button whose hit area grows to 44 px without moving the circle. */
 export function SetterAvatar({ setterName, onSetter, label }: { setterName: string | null; onSetter?: () => void; label: string }) {
-  const circle = `inline-flex size-8 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold ${setterName ? 'bg-tile text-fg' : 'border border-dashed border-fg-muted text-fg-muted'}`;
+  const circle = `inline-flex size-8 shrink-0 items-center justify-center rounded-full text-caption font-semibold ${setterName ? 'bg-tile text-fg' : 'border border-dashed border-fg-muted text-fg-muted'}`;
   if (!onSetter) {
     return (
       <span title={setterName ?? 'No setter'} className={circle}>
@@ -101,9 +101,9 @@ export function ClimbCard({ climb, onOpen, onStatus, onMenu, onSetter, selectabl
         <div className="flex items-start gap-2">
           {/* The card's tap area: date, grade and wall. The buttons sit beside it, not inside it. */}
           <button type="button" onClick={onOpen} className="flex min-h-11 min-w-0 flex-1 flex-col items-start text-left">
-            <span className="text-[13px] tabular-nums text-fg-muted">{climb.setAt == null ? 'Not up yet' : shortDate(climb.setAt)}</span>
-            <span className="text-[20px] font-semibold leading-tight tabular-nums">{climb.grade}</span>
-            <span className="mt-1 truncate text-[15px] text-fg-muted">{climb.wallName}</span>
+            <span className="text-meta tabular-nums text-fg-muted">{climb.setAt == null ? 'Not up yet' : shortDate(climb.setAt)}</span>
+            <span className="text-title font-semibold leading-tight tabular-nums">{climb.grade}</span>
+            <span className="mt-1 truncate text-body text-fg-muted">{climb.wallName}</span>
           </button>
           <button type="button" onClick={onMenu} aria-label={`More for ${name}`} className="-mr-1.5 -mt-1 inline-flex size-11 shrink-0 items-center justify-center rounded-full text-fg-muted hover:bg-tile">
             <RemixIcon name="moreVertical" className="size-5" />
@@ -120,7 +120,7 @@ export function ClimbCard({ climb, onOpen, onStatus, onMenu, onSetter, selectabl
             type="button"
             onClick={onStatus}
             aria-label={`Status: ${climb.statusLabel}`}
-            className="vekt-press ml-auto inline-flex min-h-11 items-center gap-2 rounded-full border border-hair px-4 text-[15px] font-semibold"
+            className="vekt-press ml-auto inline-flex min-h-11 items-center gap-2 rounded-full border border-hair px-4 text-body font-semibold"
           >
             {/* Plastic's status button leads with a square in the accent colour. */}
             <span aria-hidden="true" className="size-3.5 rounded-[3px] bg-indigo" />

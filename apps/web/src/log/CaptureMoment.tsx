@@ -11,8 +11,8 @@ import type { CaptureView } from './capture';
 function Stat({ label, value, className }: { label: string; value: number; className?: string }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <span className="text-[13px] text-fg-muted">{label}</span>
-      <span className={`text-[22px] leading-tight font-semibold tabular-nums ${className ?? 'text-fg'}`}>
+      <span className="text-meta text-fg-muted">{label}</span>
+      <span className={`text-title leading-tight font-semibold tabular-nums ${className ?? 'text-fg'}`}>
         {Math.round(value)}
       </span>
     </div>
@@ -47,7 +47,7 @@ export function CaptureMoment({
   return (
     <div role="dialog" aria-modal="true" aria-labelledby={titleId} data-capture-moment="" className="fixed inset-0 z-[60] flex flex-col">
       <div className="flex shrink-0 items-center justify-center bg-bg pt-[env(safe-area-inset-top)] lg:hidden">
-        <p className="flex h-14 items-center text-[17px] font-semibold text-fg">{gymName}</p>
+        <p className="flex h-14 items-center text-heading font-semibold text-fg">{gymName}</p>
       </div>
       {/* The map shows through here, but takes no taps. */}
       <div className="min-h-0 flex-1" />
@@ -60,26 +60,26 @@ export function CaptureMoment({
         style={{ '--sheet-h': `${SHEET_FRAC * 100}dvh` } as CSSProperties}
       >
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-4">
-          <p className="text-[13px] text-fg-muted">{sendLine}</p>
-          <h2 id={titleId} className="mt-1 text-[22px] leading-tight font-semibold text-fg">
+          <p className="text-meta text-fg-muted">{sendLine}</p>
+          <h2 id={titleId} className="mt-1 text-title leading-tight font-semibold text-fg">
             <span className="text-yours">You</span> took {view.title.wall} from <span style={{ color: fromHex }}>{view.title.from}</span>
           </h2>
-          {view.held && <p className="mt-1 text-[13px] text-fg-muted">{view.held}</p>}
+          {view.held && <p className="mt-1 text-meta text-fg-muted">{view.held}</p>}
           <div className="mt-5 flex gap-8">
             <Stat label="You" value={view.mine} className="text-yours" />
             <Stat label={view.title.from} value={view.theirs} />
             {view.holding !== null && <Stat label="Walls you hold" value={view.holding} />}
           </div>
-          <p data-capture-takeback="" className="mt-5 border-t border-hair py-4 text-[15px] text-fg">
+          <p data-capture-takeback="" className="mt-5 border-t border-hair py-4 text-body text-fg">
             {view.takeBack}
           </p>
           {view.also.map((a) => (
-            <p key={a.wallId} data-capture-also="" className="border-t border-hair py-4 text-[15px] text-fg">
+            <p key={a.wallId} data-capture-also="" className="border-t border-hair py-4 text-body text-fg">
               {a.line}
             </p>
           ))}
         </div>
-        <button ref={button} type="button" onClick={onContinue} className="vekt-cta h-12 w-full shrink-0 text-[15px]">
+        <button ref={button} type="button" onClick={onContinue} className="vekt-cta h-12 w-full shrink-0 text-body">
           Continue
         </button>
       </motion.div>

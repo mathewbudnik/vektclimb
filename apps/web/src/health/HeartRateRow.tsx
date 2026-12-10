@@ -24,8 +24,8 @@ export function HeartRateView({ hr }: { hr: HeartRate | null }) {
   if (!hr || hr.avg == null) return null;
   return (
     <dl data-heart-rate className="flex items-baseline justify-between gap-4 px-4 pb-3.5">
-      <dt className="text-[13px] leading-snug text-fg-muted">Heart rate (Apple Health)</dt>
-      <dd className="text-[15px] font-semibold tabular-nums">{heartLabel(hr)} bpm</dd>
+      <dt className="text-meta leading-snug text-fg-muted">Heart rate (Apple Health)</dt>
+      <dd className="text-body font-semibold tabular-nums">{heartLabel(hr)} bpm</dd>
     </dl>
   );
 }

@@ -22,8 +22,8 @@ export function FixWall({ wall, me, admin, busy, onOpen, onPublish }: WallProps)
   return (
     <section className="border-b border-hair py-4" aria-label={wall.wallName}>
       <header className="flex items-baseline justify-between gap-3 px-4 pb-1 lg:px-0">
-        <h2 className="text-[17px] font-semibold">{wall.wallName}</h2>
-        <span className="text-[13px] text-fg-muted">{up ? `Live · ${wall.ready} on the map` : `Planned · ${wall.ready} ready`}</span>
+        <h2 className="text-heading font-semibold">{wall.wallName}</h2>
+        <span className="text-meta text-fg-muted">{up ? `Live · ${wall.ready} on the map` : `Planned · ${wall.ready} ready`}</span>
       </header>
       <ul className="divide-y divide-hair">
         {wall.problems.map((row) => {
@@ -33,10 +33,10 @@ export function FixWall({ wall, me, admin, busy, onOpen, onPublish }: WallProps)
             <li key={row.climbId} className="flex items-center gap-2 pr-4 lg:pr-0">
               <button type="button" className="grid min-h-14 min-w-0 flex-1 grid-cols-[auto_3.5rem_1fr] items-center gap-3 py-1 pl-4 text-left lg:pl-0" onClick={() => onOpen(row, wall)}>
                 <Swatch color={row.color ?? undefined} />
-                <span className="text-[15px] font-semibold tabular-nums">{row.grade}</span>
+                <span className="text-body font-semibold tabular-nums">{row.grade}</span>
                 <span className="min-w-0">
-                  <span className="block truncate text-[15px]">{row.holderName ?? 'Nobody yet'}</span>
-                  <span className={`block text-[13px] ${why ? 'text-ink-vermilion-text' : 'text-fg-muted'}`}>
+                  <span className="block truncate text-body">{row.holderName ?? 'Nobody yet'}</span>
+                  <span className={`block text-meta ${why ? 'text-ink-vermilion-text' : 'text-fg-muted'}`}>
                     {[why || (up ? 'ready' : ''), row.color?.retired ? 'colour retired' : ''].filter(Boolean).join(' · ')}
                   </span>
                 </span>
@@ -94,18 +94,18 @@ export function FixListScreen() {
   };
 
   return (
-    <SetterShell gym={shell} title={title} back={back} action={<span className="text-[15px] text-fg-muted">{dayLabel(date, 'weekday')}</span>}>
-      {problem && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">{problem}</p>}
+    <SetterShell gym={shell} title={title} back={back} action={<span className="text-body text-fg-muted">{dayLabel(date, 'weekday')}</span>}>
+      {problem && <p className="px-4 py-3 text-body text-ink-vermilion-text lg:px-8" role="alert">{problem}</p>}
       {walls.length === 0 ? (
         <div className="flex flex-col items-start gap-4 px-4 py-6 lg:px-8">
-          <p className="text-[15px]">Nothing to fix. {ready.data.walls.length ? 'Every climb set this day is ready or live.' : 'Nothing is planned for this day.'}</p>
+          <p className="text-body">Nothing to fix. {ready.data.walls.length ? 'Every climb set this day is ready or live.' : 'Nothing is planned for this day.'}</p>
           <Link to="/setter/$gym/day/$date" params={{ gym: slug, date }} className={primary}>
             Open the board
           </Link>
         </div>
       ) : (
         <div className="lg:px-8">
-          <p className="px-4 pt-3 text-[13px] text-fg-muted lg:px-0">{nClimbs(count)} not on the map</p>
+          <p className="px-4 pt-3 text-meta text-fg-muted lg:px-0">{nClimbs(count)} not on the map</p>
           <div className="lg:grid lg:grid-cols-2 lg:gap-x-8">
             {walls.map((w) => (
               <FixWall key={w.setId} wall={w} me={myStaffId(me.data?.email, g.staff)} admin={g.role === 'admin'} busy={busy} onOpen={open} onPublish={(row) => void publish(row)} />

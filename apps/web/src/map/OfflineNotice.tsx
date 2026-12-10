@@ -1,6 +1,6 @@
 import { clockTime } from './territoryCopy';
 
-const TEXT_ACTION = 'vekt-press inline-flex min-h-11 items-center px-2 text-[15px] font-medium underline underline-offset-4';
+const TEXT_ACTION = 'vekt-press inline-flex min-h-11 items-center px-2 text-body font-medium underline underline-offset-4';
 
 /**
  * The live region the notice appears in. It is mounted before the notice, so a screen reader that has
@@ -22,7 +22,7 @@ export function OfflineSlot({ children }: { children?: React.ReactNode }) {
 export function OfflineNotice({ since, onRetry, short = false }: { since: number | null; onRetry: () => void; short?: boolean }) {
   return (
     <div data-offline className="mt-1 max-w-[46ch]">
-      <p className="text-[15px] leading-[1.4]">
+      <p className="text-body leading-[1.4]">
         {since === null
           ? 'Can’t reach VEKT. Check your connection and try again.'
           : short

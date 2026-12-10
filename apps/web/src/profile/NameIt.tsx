@@ -48,18 +48,18 @@ export function NameIt({ climbId, label }: { climbId: string; label: string }) {
           placeholder="Name this feature"
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-err` : undefined}
-          className="h-11 min-w-0 flex-1 rounded-none border-b border-fg bg-transparent px-1 text-[15px] text-fg placeholder:text-fg-muted"
+          className="h-11 min-w-0 flex-1 rounded-none border-b border-fg bg-transparent px-1 text-body text-fg placeholder:text-fg-muted"
         />
         <button
           type="submit"
           disabled={busy || name.trim().length < 3}
-          className="vekt-press inline-flex h-11 shrink-0 items-center px-3 text-[15px] font-medium underline underline-offset-4 disabled:no-underline disabled:opacity-40"
+          className="vekt-press inline-flex h-11 shrink-0 items-center px-3 text-body font-medium underline underline-offset-4 disabled:no-underline disabled:opacity-40"
         >
           Name it
         </button>
       </div>
       {error && (
-        <p id={`${id}-err`} role="alert" data-name-error className="text-[15px] text-[var(--ink-vermilion-text)]">
+        <p id={`${id}-err`} role="alert" data-name-error className="text-body text-[var(--ink-vermilion-text)]">
           {error}
         </p>
       )}

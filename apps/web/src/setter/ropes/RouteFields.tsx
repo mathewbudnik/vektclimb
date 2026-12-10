@@ -37,17 +37,17 @@ export function RouteFields({ slug, wallId, climb, readOnly, onSaved }: Props) {
 
   return (
     <fieldset className="flex flex-col gap-3" aria-label="Route">
-      <legend className="pb-1 text-[15px] font-semibold">Route · {gradeLabelOf(climb.grade, 'rope')}</legend>
+      <legend className="pb-1 text-body font-semibold">Route · {gradeLabelOf(climb.grade, 'rope')}</legend>
       {readOnly ? (
-        <p className="text-[15px]">
+        <p className="text-body">
           {facts.anchor == null ? 'No anchor' : `Anchor ${facts.anchor}`} · {facts.leadOnly ? 'Lead only' : 'Lead or top rope'}
         </p>
       ) : (
         <>
-          <label className="flex flex-col gap-1 text-[15px] font-semibold">
+          <label className="flex flex-col gap-1 text-body font-semibold">
             Anchor
             {anchors.length === 0 ? (
-              <span className="text-[15px] font-normal text-fg-muted">This wall has no anchors yet. A head setter sets them on the wall screen.</span>
+              <span className="text-body font-normal text-fg-muted">This wall has no anchors yet. A head setter sets them on the wall screen.</span>
             ) : (
               <select className={select} disabled={busy} value={own ?? ''} onChange={(e) => void save(e.target.value === '' ? null : Number(e.target.value), facts.leadOnly)}>
                 <option value="">{fromPlace != null ? `From its place (anchor ${fromPlace})` : 'Not set'}</option>
@@ -57,13 +57,13 @@ export function RouteFields({ slug, wallId, climb, readOnly, onSaved }: Props) {
               </select>
             )}
           </label>
-          <label className="flex min-h-11 items-center gap-3 text-[15px] font-semibold">
+          <label className="flex min-h-11 items-center gap-3 text-body font-semibold">
             <input type="checkbox" className="size-5 accent-fg" disabled={busy} checked={facts.leadOnly} onChange={(e) => void save(own, e.target.checked)} />
             Lead only
           </label>
         </>
       )}
-      {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
+      {error && <p className="text-body text-ink-vermilion-text" role="alert">{error}</p>}
     </fieldset>
   );
 }

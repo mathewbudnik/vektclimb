@@ -7,7 +7,7 @@ import { ApiError, devSignIn, sendEmailCode, signInWithCode, useProviders } from
 import { useSetterMe } from './api';
 import { Note, SetterShell, primary } from './SetterShell';
 
-const field = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-3 text-[16px] outline-none focus:border-fg';
+const field = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-3 text-body outline-none focus:border-fg';
 
 const TEST_ACCOUNTS = [
   { email: 'sam.setter@vekt.test', label: 'Sam (admin)' },
@@ -44,7 +44,7 @@ function DevSignInForm() {
 
   return (
     <div className="mx-auto flex max-w-[400px] flex-col gap-4 px-4 py-8">
-      <p className="text-[15px] text-fg-muted">Test server: no code needed.</p>
+      <p className="text-body text-fg-muted">Test server: no code needed.</p>
       <div className="flex flex-col gap-2">
         {TEST_ACCOUNTS.map((a) => (
           <button key={a.email} type="button" className={primary} disabled={busy} onClick={() => go(a.email)}>
@@ -59,7 +59,7 @@ function DevSignInForm() {
         }}
         className="flex flex-col gap-3"
       >
-        <label className="flex flex-col gap-1 text-[15px] font-semibold">
+        <label className="flex flex-col gap-1 text-body font-semibold">
           Or another email
           <input className={field} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
@@ -67,7 +67,7 @@ function DevSignInForm() {
           Sign in
         </button>
       </form>
-      {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
+      {error && <p className="text-body text-ink-vermilion-text" role="alert">{error}</p>}
     </div>
   );
 }
@@ -115,10 +115,10 @@ function CodeSignInForm() {
 
   return (
     <div className="mx-auto flex max-w-[400px] flex-col gap-4 px-4 py-8">
-      <p className="text-[15px] text-fg-muted">For route setters. Your head setter adds you by email.</p>
+      <p className="text-body text-fg-muted">For route setters. Your head setter adds you by email.</p>
       {!sent ? (
         <form onSubmit={send} className="flex flex-col gap-3">
-          <label className="flex flex-col gap-1 text-[15px] font-semibold">
+          <label className="flex flex-col gap-1 text-body font-semibold">
             Email
             <input className={field} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
           </label>
@@ -128,8 +128,8 @@ function CodeSignInForm() {
         </form>
       ) : (
         <form onSubmit={verify} className="flex flex-col gap-3">
-          <p className="text-[15px]">We sent a 6-digit code to {email}.</p>
-          <label className="flex flex-col gap-1 text-[15px] font-semibold">
+          <p className="text-body">We sent a 6-digit code to {email}.</p>
+          <label className="flex flex-col gap-1 text-body font-semibold">
             Code
             <input
               className={field}
@@ -149,7 +149,7 @@ function CodeSignInForm() {
           </button>
         </form>
       )}
-      {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
+      {error && <p className="text-body text-ink-vermilion-text" role="alert">{error}</p>}
     </div>
   );
 }
@@ -169,9 +169,9 @@ export function SetterHome() {
         <ul className="divide-y divide-hair">
           {gyms.map((g) => (
             <li key={g.slug}>
-              <Link to="/setter/$gym" params={{ gym: g.slug }} className="flex min-h-14 items-center justify-between px-4 text-[17px] font-semibold lg:px-8">
+              <Link to="/setter/$gym" params={{ gym: g.slug }} className="flex min-h-14 items-center justify-between px-4 text-heading font-semibold lg:px-8">
                 {g.name}
-                <span className="text-[13px] font-normal text-fg-muted">{g.role === 'admin' ? 'Admin' : 'Setter'}</span>
+                <span className="text-meta font-normal text-fg-muted">{g.role === 'admin' ? 'Admin' : 'Setter'}</span>
               </Link>
             </li>
           ))}

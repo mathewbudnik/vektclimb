@@ -95,7 +95,7 @@ export function Payoff({ run, wall, view, lift, reduced, onDone }: Props) {
         {run.line && (
           <span
             data-payoff-line
-            className="block max-w-[260px] text-center text-[18px] leading-tight font-semibold text-fg"
+            className="block max-w-[260px] text-center text-heading leading-tight font-semibold text-fg"
             style={{ WebkitTextStroke: '4px var(--bg)', paintOrder: 'stroke fill' }}
           >
             {run.line}

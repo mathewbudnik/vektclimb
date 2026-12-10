@@ -65,11 +65,11 @@ function ChangePairForm({ climb, day, colors, ropes, onClose, onDone }: Props & 
 
   return (
     <Sheet label="Change" onClose={onClose} footer={footer}>
-      <h2 className="flex items-center gap-2 text-[17px] font-semibold">
+      <h2 className="flex items-center gap-2 text-heading font-semibold">
         <GradeDot color={day.colors.find((c) => c.id === mine.colorId) ?? colors.find((c) => c.id === mine.colorId)} grade={mine.grade} kind={kind} size="md" />
         Change
       </h2>
-      {error && <p className="text-[15px] font-semibold text-ink-vermilion-text" role="alert">{error}</p>}
+      {error && <p className="text-body font-semibold text-ink-vermilion-text" role="alert">{error}</p>}
       <div className="flex flex-wrap gap-2" role="group" aria-label="Colour">
         {colors.map((c) => (
           <button key={c.id} type="button" className={chipWithSwatch} aria-pressed={c.id === colorId} onClick={() => setColorId(c.id)}>

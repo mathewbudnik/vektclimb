@@ -51,7 +51,7 @@ export function CameraButton({ climb, readOnly }: Props) {
         >
           <img src={shot.preview} alt="" className={`size-full object-cover ${shot.state === 'uploading' ? 'opacity-50' : ''}`} />
           {shot.state === 'uploading' && <span aria-hidden="true" className="absolute inset-0 m-auto size-5 animate-spin rounded-full border-2 border-white border-t-transparent" />}
-          {shot.state === 'failed' && <span aria-hidden="true" className="absolute inset-0 grid place-items-center bg-black/40 text-[17px] font-semibold text-white">!</span>}
+          {shot.state === 'failed' && <span aria-hidden="true" className="absolute inset-0 grid place-items-center bg-black/40 text-heading font-semibold text-white">!</span>}
         </button>
       )}
       <span role="status" className="sr-only">{status}</span>

@@ -22,10 +22,10 @@ const themeBlock = (t: ThemeName): string => {
 
 describe('PALETTE', () => {
   it('locks the canvas and tile values', () => {
-    expect(PALETTE.light.bg).toBe('#FFFFFF');
-    expect(PALETTE.light.tile).toBe('#F2F2F4');
-    expect(PALETTE.dark.bg).toBe('#121214');
-    expect(PALETTE.dark.tile).toBe('#1C1C1F');
+    expect(PALETTE.light.bg).toBe('#F3F3F6');
+    expect(PALETTE.light.tile).toBe('#FFFFFF');
+    expect(PALETTE.dark.bg).toBe('#0F0F11');
+    expect(PALETTE.dark.tile).toBe('#18181B');
   });
 
   for (const t of THEMES) {
@@ -152,9 +152,12 @@ describe('type', () => {
   });
 
   it('loads Chivo at 400, 500 and 600 only', () => {
+    // Self-hosted (design pass, 2026-12-09): main.tsx imports the three weights, and the page no longer calls Google Fonts.
+    const main = readFileSync(new URL('../main.tsx', import.meta.url), 'utf8');
     const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
-    expect(html).toContain('family=Chivo:wght@400;500;600&');
-    expect(html).not.toContain('wght@400;500;600;700');
+    for (const w of ['400', '500', '600']) expect(main).toContain(`@fontsource/chivo/latin-${w}.css`);
+    expect(main).not.toMatch(/chivo\/latin-[789]00/);
+    expect(html).not.toContain('fonts.googleapis.com');
   });
 });
 

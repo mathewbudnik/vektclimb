@@ -12,7 +12,7 @@ type CalDay = SetterCalendar['days'][number];
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const monthTitle = (m: string) => new Date(`${m}-01T12:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', month: 'long', year: 'numeric' });
 const MAX_DOTS = 3;
-const linkPill = 'vekt-press inline-flex min-h-11 items-center self-start rounded-full border border-hair px-4 text-[15px] font-semibold';
+const linkPill = 'vekt-press inline-flex min-h-11 items-center self-start rounded-full border border-hair px-4 text-body font-semibold';
 
 function Cell({ day, inMonth, today, selected, info, onPick }: { day: string; inMonth: boolean; today: boolean; selected: boolean; info: CalDay | undefined; onPick: () => void }) {
   const sets = info?.sets.length ?? 0;
@@ -31,17 +31,17 @@ function Cell({ day, inMonth, today, selected, info, onPick }: { day: string; in
       aria-label={`${dayLabel(day, 'long')}${said ? `: ${said}` : ''}`}
       className={`flex min-h-[3.75rem] min-w-0 flex-col items-center gap-1 border-b border-r border-hair px-0.5 py-1 lg:min-h-24 lg:items-start lg:px-2 lg:py-2 ${inMonth ? '' : 'text-fg-muted opacity-50'} ${selected ? 'bg-tile' : ''}`}
     >
-      <span className={`grid size-6 place-items-center rounded-full text-[13px] font-semibold tabular-nums ${today ? 'border-2 border-fg' : ''}`}>{Number(day.slice(8))}</span>
+      <span className={`grid size-6 place-items-center rounded-full text-meta font-semibold tabular-nums ${today ? 'border-2 border-fg' : ''}`}>{Number(day.slice(8))}</span>
       {sets > 0 && (
         <span className="flex items-center gap-0.5" aria-hidden="true">
           {Array.from({ length: Math.min(sets, MAX_DOTS) }, (_, i) => (
             <span key={i} className="size-1.5 rounded-full bg-fg-muted" />
           ))}
-          {sets > MAX_DOTS && <span className="text-[10px] font-semibold leading-none">+{sets - MAX_DOTS}</span>}
+          {sets > MAX_DOTS && <span className="text-caption font-semibold leading-none">+{sets - MAX_DOTS}</span>}
         </span>
       )}
       {(off > 0 || tasks > 0) && (
-        <span className="flex flex-wrap items-center justify-center gap-1 text-[10px] font-semibold leading-none text-fg-muted lg:justify-start" aria-hidden="true">
+        <span className="flex flex-wrap items-center justify-center gap-1 text-caption font-semibold leading-none text-fg-muted lg:justify-start" aria-hidden="true">
           {off > 0 && <span className="rounded-sm border border-hair-strong px-0.5">off</span>}
           {tasks > 0 && <span className="rounded-sm bg-tile px-1 py-0.5 text-fg">{tasks}</span>}
         </span>
@@ -68,16 +68,16 @@ function OffToggle({ slug, staffId, day, name, off, label }: { slug: string; sta
   };
   return (
     <div className="flex flex-col">
-      <button type="button" role="switch" aria-checked={off} aria-label={`${label} ${name}`} disabled={busy} onClick={toggle} className="flex min-h-11 items-center justify-between gap-3 text-left text-[15px] disabled:opacity-40">
+      <button type="button" role="switch" aria-checked={off} aria-label={`${label} ${name}`} disabled={busy} onClick={toggle} className="flex min-h-11 items-center justify-between gap-3 text-left text-body disabled:opacity-40">
         <span className="font-semibold">{name}</span>
-        <span className={`rounded-full border px-3 py-1 text-[13px] font-semibold ${off ? 'border-fg bg-fg text-bg' : 'border-hair-strong text-fg-muted'}`}>{off ? 'Off' : 'Working'}</span>
+        <span className={`rounded-full border px-3 py-1 text-meta font-semibold ${off ? 'border-fg bg-fg text-bg' : 'border-hair-strong text-fg-muted'}`}>{off ? 'Off' : 'Working'}</span>
       </button>
-      {failed && <span className="text-[13px] text-ink-vermilion-text" role="alert">That didn’t save. Try again.</span>}
+      {failed && <span className="text-meta text-ink-vermilion-text" role="alert">That didn’t save. Try again.</span>}
     </div>
   );
 }
 
-const Heading = ({ children }: { children: string }) => <h3 className="text-[15px] font-semibold">{children}</h3>;
+const Heading = ({ children }: { children: string }) => <h3 className="text-body font-semibold">{children}</h3>;
 
 function DayPanel({ g, day, info, names, myId, tasks, tasksFailed }: { g: SetterGym; day: string; info: CalDay | undefined; names: Record<string, string>; myId: string | undefined; tasks: SetterTask[]; tasksFailed: boolean }) {
   const staffName = new Map(g.staff.map((s) => [s.id, s.name]));
@@ -88,18 +88,18 @@ function DayPanel({ g, day, info, names, myId, tasks, tasksFailed }: { g: Setter
   const toggles = g.role === 'admin' ? g.staff : mine ? [mine] : [];
   return (
     <section aria-label={dayLabel(day, 'long')} className="flex flex-col gap-5 border-t border-hair px-4 py-5 lg:px-8">
-      <h2 className="text-[17px] font-semibold">{dayLabel(day, 'long')}</h2>
+      <h2 className="text-heading font-semibold">{dayLabel(day, 'long')}</h2>
 
       <div className="flex flex-col gap-2">
         <Heading>Sets</Heading>
         {sets.length === 0 ? (
-          <p className="text-[15px] text-fg-muted">Nothing planned.</p>
+          <p className="text-body text-fg-muted">Nothing planned.</p>
         ) : (
           <ul className="flex flex-col gap-1">
             {sets.map((s) => (
-              <li key={s.wallId} className="flex items-baseline justify-between gap-3 text-[15px]">
+              <li key={s.wallId} className="flex items-baseline justify-between gap-3 text-body">
                 <span className="font-semibold">{wallLabel(g.slug, s.wallName)}</span>
-                <span className="text-right text-[13px] text-fg-muted">{s.status === 'pending' ? `Planned · ${s.taken} of ${s.slots} taken` : `Live · ${nClimbs(s.slots)}`}</span>
+                <span className="text-right text-meta text-fg-muted">{s.status === 'pending' ? `Planned · ${s.taken} of ${s.slots} taken` : `Live · ${nClimbs(s.slots)}`}</span>
               </li>
             ))}
           </ul>
@@ -119,34 +119,34 @@ function DayPanel({ g, day, info, names, myId, tasks, tasksFailed }: { g: Setter
 
       <div className="flex flex-col gap-2">
         <Heading>Off</Heading>
-        {offIds.length === 0 ? <p className="text-[15px] text-fg-muted">Nobody is off.</p> : <p className="text-[15px]">{offIds.map(nameOf).join(', ')}</p>}
+        {offIds.length === 0 ? <p className="text-body text-fg-muted">Nobody is off.</p> : <p className="text-body">{offIds.map(nameOf).join(', ')}</p>}
         {info?.conflicts.map((c) => (
-          <p key={c} className="text-[15px] font-semibold text-ink-vermilion-text">{c}</p>
+          <p key={c} className="text-body font-semibold text-ink-vermilion-text">{c}</p>
         ))}
         <div className="flex flex-col divide-y divide-hair">
           {toggles.map((s) => (
             <OffToggle key={s.id} slug={g.slug} staffId={s.id} day={day} name={s.id === myId ? `${s.name} (you)` : s.name} off={offIds.includes(s.id)} label={s.id === myId ? 'I’m off on' : 'Off on'} />
           ))}
         </div>
-        {toggles.length === 0 && <p className="text-[13px] text-fg-muted">Ask a head setter to add you to this gym’s team.</p>}
+        {toggles.length === 0 && <p className="text-meta text-fg-muted">Ask a head setter to add you to this gym’s team.</p>}
       </div>
 
       <div className="flex flex-col gap-2">
         <Heading>Tasks</Heading>
         {tasksFailed ? (
-          <p className="text-[15px] text-ink-vermilion-text" role="alert">The tasks didn’t load. Reload and try again.</p>
+          <p className="text-body text-ink-vermilion-text" role="alert">The tasks didn’t load. Reload and try again.</p>
         ) : tasks.length === 0 ? (
-          <p className="text-[15px] text-fg-muted">No tasks on this day.</p>
+          <p className="text-body text-fg-muted">No tasks on this day.</p>
         ) : (
           <ul className="flex flex-col gap-1">
             {tasks.map((t) => (
-              <li key={t.id} className="text-[15px]">
+              <li key={t.id} className="text-body">
                 <span className="block min-w-0 truncate font-semibold">{t.title}</span>
               </li>
             ))}
           </ul>
         )}
-        <Link to="/setter/$gym/tasks" params={{ gym: g.slug }} className="inline-flex min-h-11 items-center self-start text-[15px] font-semibold underline">
+        <Link to="/setter/$gym/tasks" params={{ gym: g.slug }} className="inline-flex min-h-11 items-center self-start text-body font-semibold underline">
           All tasks
         </Link>
       </div>
@@ -170,7 +170,7 @@ function CalendarBody({ g, month, todayDay, myId }: { g: SetterGym; month: strin
     void navigate({ to: '/setter/$gym/calendar', params: { gym: g.slug }, search: { month: m }, replace: true });
   };
   const byDay = new Map(calData?.days.map((d) => [d.day, d]));
-  const arrow = 'grid size-11 place-items-center rounded-full text-[22px] leading-none hover:bg-tile';
+  const arrow = 'grid size-11 place-items-center rounded-full text-title leading-none hover:bg-tile';
   return (
     <div className="lg:max-w-[980px]">
       <div className="flex items-center justify-between px-2 py-2 lg:px-6">
@@ -178,9 +178,9 @@ function CalendarBody({ g, month, todayDay, myId }: { g: SetterGym; month: strin
           ‹
         </button>
         <div className="flex items-center gap-2">
-          <h2 className="text-[17px] font-semibold">{monthTitle(month)}</h2>
+          <h2 className="text-heading font-semibold">{monthTitle(month)}</h2>
           {month !== monthOf(todayDay) && (
-            <button type="button" className="min-h-11 px-2 text-[13px] font-semibold underline" onClick={() => go(monthOf(todayDay))}>
+            <button type="button" className="min-h-11 px-2 text-meta font-semibold underline" onClick={() => go(monthOf(todayDay))}>
               This month
             </button>
           )}
@@ -192,7 +192,7 @@ function CalendarBody({ g, month, todayDay, myId }: { g: SetterGym; month: strin
       {cal.isError && <Note>The calendar didn’t load. Reload and try again.</Note>}
       <div className="grid grid-cols-7 border-l border-t border-hair" role="group" aria-label={monthTitle(month)}>
         {WEEKDAYS.map((w) => (
-          <span key={w} className="border-b border-r border-hair py-1 text-center text-[12px] font-semibold text-fg-muted">
+          <span key={w} className="border-b border-r border-hair py-1 text-center text-caption font-semibold text-fg-muted">
             {w}
           </span>
         ))}
@@ -200,11 +200,11 @@ function CalendarBody({ g, month, todayDay, myId }: { g: SetterGym; month: strin
           <Cell key={d} day={d} inMonth={monthOf(d) === month} today={d === todayDay} selected={d === selected} info={byDay.get(d)} onPick={() => setPicked(d)} />
         ))}
       </div>
-      {cal.data && !cal.isFetching && cal.data.days.length === 0 && <p className="px-4 pt-3 text-[15px] text-fg-muted lg:px-8">Nothing is planned in this month.</p>}
+      {cal.data && !cal.isFetching && cal.data.days.length === 0 && <p className="px-4 pt-3 text-body text-fg-muted lg:px-8">Nothing is planned in this month.</p>}
       {selected ? (
         <DayPanel g={g} day={selected} info={byDay.get(selected)} names={calData?.names ?? {}} myId={myId} tasks={(tasks.data?.tasks ?? []).filter((t) => t.dueDay === selected)} tasksFailed={tasks.isError} />
       ) : (
-        <p className="px-4 py-5 text-[15px] text-fg-muted lg:px-8">Tap a day to see what’s on it.</p>
+        <p className="px-4 py-5 text-body text-fg-muted lg:px-8">Tap a day to see what’s on it.</p>
       )}
     </div>
   );

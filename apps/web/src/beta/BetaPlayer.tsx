@@ -32,7 +32,7 @@ export function firstError(seen: Set<string>, clipId: string): boolean {
 
 /** The line over the black when a clip can't be decoded or its link is dead; the sides still step. */
 export const WontPlay = () => (
-  <p role="alert" className="pointer-events-none absolute inset-x-8 top-1/2 -translate-y-1/2 text-center text-[17px] leading-[1.4]">
+  <p role="alert" className="pointer-events-none absolute inset-x-8 top-1/2 -translate-y-1/2 text-center text-heading leading-[1.4]">
     {WONT_PLAY}
   </p>
 );
@@ -191,7 +191,7 @@ export function BetaPlayer({ climbId, name, startClipId, onClose }: Props) {
               <span key={c.id} className={`h-0.5 flex-1 rounded-full ${i <= index ? 'bg-white' : 'bg-white/35'}`} />
             ))}
           </div>
-          <div className="absolute inset-x-2 top-[max(1.5rem,calc(env(safe-area-inset-top)+0.75rem))] flex items-center justify-between text-[13px]">
+          <div className="absolute inset-x-2 top-[max(1.5rem,calc(env(safe-area-inset-top)+0.75rem))] flex items-center justify-between text-meta">
             <button ref={closeButton} type="button" aria-label="Close" onClick={onClose} className="vekt-press grid size-11 place-items-center">
               <RemixIcon name="closeSmall" />
             </button>
@@ -207,13 +207,13 @@ export function BetaPlayer({ climbId, name, startClipId, onClose }: Props) {
                 {clip.own ? (
                   <Avatar name={shownName} you />
                 ) : (
-                  <span aria-hidden="true" className="grid size-10 place-items-center rounded-full bg-[#2a2a2e] text-[14px] font-semibold">
+                  <span aria-hidden="true" className="grid size-10 place-items-center rounded-full bg-[#2a2a2e] text-body font-semibold">
                     {initials(shownName)}
                   </span>
                 )}
                 <span className="min-w-0">
-                  <b className="block truncate text-[15px] font-semibold">{who}</b>
-                  <small className="text-[13px] text-white/80">
+                  <b className="block truncate text-body font-semibold">{who}</b>
+                  <small className="text-meta text-white/80">
                     {clip.kind === 'send' ? 'Sent' : 'Try'} · {DAY.format(clip.createdAt)}
                   </small>
                 </span>
@@ -241,13 +241,13 @@ export function BetaPlayer({ climbId, name, startClipId, onClose }: Props) {
                 }}
                 className="block h-3 w-full cursor-pointer accent-white"
               />
-              <div className="mt-1 flex justify-between text-[12px] text-white/75 tabular-nums">
+              <div className="mt-1 flex justify-between text-caption text-white/75 tabular-nums">
                 <span>{clipLength(time * 1000)}</span>
                 <span>{clipLength(shown * 1000)}</span>
               </div>
 
               {menu && (
-                <div role="menu" className="absolute right-3 bottom-[calc(100%-0.5rem)] w-[200px] overflow-hidden rounded-xl bg-[#1C1C1F] text-[15px]">
+                <div role="menu" className="absolute right-3 bottom-[calc(100%-0.5rem)] w-[200px] overflow-hidden rounded-xl bg-[#1C1C1F] text-body">
                   {clip.own ? (
                     <MenuItem icon="deleteBin" label="Delete clip" onSelect={() => setStep({ kind: 'delete', clip })} close={() => setMenu(false)} />
                   ) : (
@@ -325,9 +325,9 @@ function DeleteStep({ onDelete, onDone }: { onDelete: () => Promise<void>; onDon
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-[17px] leading-[1.4]">It goes for everyone, and can’t be undone.</p>
+      <p className="text-heading leading-[1.4]">It goes for everyone, and can’t be undone.</p>
       {error && (
-        <p role="alert" className="text-[15px] font-medium">
+        <p role="alert" className="text-body font-medium">
           {error}
         </p>
       )}

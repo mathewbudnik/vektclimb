@@ -82,7 +82,7 @@ export function DivisionsSheet({ floors, focus, mine, counts, onPick, onClose }:
       >
         <span aria-hidden="true" className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-hair" />
         <header className="flex items-center justify-between gap-3 pr-1 pl-4">
-          <h2 className="truncate text-[17px] font-semibold">All divisions</h2>
+          <h2 className="truncate text-heading font-semibold">All divisions</h2>
           <button ref={close} type="button" aria-label="Close" onClick={onClose} className="vekt-press grid size-11 shrink-0 place-items-center text-fg">
             <RemixIcon name="closeSmall" className="size-6" />
           </button>
@@ -102,8 +102,8 @@ export function DivisionsSheet({ floors, focus, mine, counts, onPick, onClose }:
                 >
                   <DivisionCrest floor={i} size={28} animated={false} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[15px] font-semibold">{name}</span>
-                    {meta && <span className={`block text-[13px] ${i === mine ? 'text-yours' : 'text-fg-muted'}`}>{meta}</span>}
+                    <span className="block truncate text-body font-semibold">{name}</span>
+                    {meta && <span className={`block text-meta ${i === mine ? 'text-yours' : 'text-fg-muted'}`}>{meta}</span>}
                   </span>
                   {i === focus && (
                     <RemixIcon name="check" className="size-6 shrink-0" />

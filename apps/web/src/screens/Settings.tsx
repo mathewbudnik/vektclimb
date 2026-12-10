@@ -23,11 +23,11 @@ import { Lede } from './Stage';
 
 const NAME_RULE = '2–24 characters: letters, numbers, spaces, . _ -. Keep it clean.';
 const input =
-  'h-12 w-full rounded-none border-0 border-b border-hair-strong bg-transparent px-0 text-[17px] text-fg outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg';
+  'h-12 w-full rounded-none border-0 border-b border-hair-strong bg-transparent px-0 text-heading text-fg outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg';
 export const action =
-  'vekt-press inline-flex min-h-11 items-center self-start text-[15px] font-medium text-yours disabled:opacity-50';
+  'vekt-press inline-flex min-h-11 items-center self-start text-body font-medium text-yours disabled:opacity-50';
 /** A plain row link, split by hairlines. */
-const rowLink = 'vekt-press flex min-h-14 items-center border-t border-hair text-[15px] first:border-t-0';
+const rowLink = 'vekt-press flex min-h-14 items-center border-t border-hair text-body first:border-t-0';
 
 export function BackButton() {
   const router = useRouter();
@@ -75,7 +75,7 @@ function NameForm({ initialName, birthYear }: { initialName: string; birthYear: 
   return (
     <form onSubmit={submit} aria-label="Display name" className="flex max-w-[420px] flex-col gap-2">
       <label className="flex flex-col gap-1">
-        <span className="text-[14px] text-fg-muted">Display name</span>
+        <span className="text-body text-fg-muted">Display name</span>
         <input
           className={input}
           autoComplete="nickname"
@@ -90,10 +90,10 @@ function NameForm({ initialName, birthYear }: { initialName: string; birthYear: 
           aria-invalid={Boolean(error)}
         />
       </label>
-      <p role="alert" data-name-status className="min-h-5 text-[15px] font-medium">
+      <p role="alert" data-name-status className="min-h-5 text-body font-medium">
         {error || (saved ? 'Saved' : '')}
       </p>
-      <button type="submit" disabled={busy} className="vekt-cta self-start text-[15px]">
+      <button type="submit" disabled={busy} className="vekt-cta self-start text-body">
         Save
       </button>
     </form>
@@ -125,7 +125,7 @@ function PrivacyToggle({ showName }: { showName: boolean }) {
   return (
     <div className="flex flex-col gap-1">
       <div className="flex min-h-11 items-center justify-between gap-4">
-        <span id="privacy-label" className="text-[15px]">
+        <span id="privacy-label" className="text-body">
           Show my name to everyone
         </span>
         <button
@@ -143,10 +143,10 @@ function PrivacyToggle({ showName }: { showName: boolean }) {
           />
         </button>
       </div>
-      <p className="text-[15px] leading-[1.4] text-fg-muted">
+      <p className="text-body leading-[1.4] text-fg-muted">
         When off, people outside your crew see &quot;A climber&quot;. Your sends count the same.
       </p>
-      <p role="alert" className="min-h-5 text-[15px] font-medium">
+      <p role="alert" className="min-h-5 text-body font-medium">
         {error}
       </p>
     </div>
@@ -175,22 +175,22 @@ function BlockedList() {
   const list = blocks.data ?? [];
   return (
     <div className="flex flex-col gap-1 pt-2">
-      <h3 id="blocked-label" className="text-[15px] font-semibold">
+      <h3 id="blocked-label" className="text-body font-semibold">
         Blocked climbers
       </h3>
       {blocks.isPending ? (
-        <p className="text-[15px] text-fg-muted" aria-busy="true">Loading</p>
+        <p className="text-body text-fg-muted" aria-busy="true">Loading</p>
       ) : blocks.isError ? (
         <button type="button" onClick={() => void blocks.refetch()} className={action}>
           Couldn’t load. Try again
         </button>
       ) : list.length === 0 ? (
-        <p className="text-[15px] text-fg-muted">Nobody blocked.</p>
+        <p className="text-body text-fg-muted">Nobody blocked.</p>
       ) : (
         <ul aria-labelledby="blocked-label" data-blocked className="flex flex-col">
           {list.map((b) => (
             <li key={b.userId} className="flex min-h-14 items-center justify-between gap-4 border-t border-hair">
-              <span className="truncate text-[15px]">{b.displayName}</span>
+              <span className="truncate text-body">{b.displayName}</span>
               <button
                 type="button"
                 aria-label={`Unblock ${b.displayName}`}
@@ -204,7 +204,7 @@ function BlockedList() {
           ))}
         </ul>
       )}
-      <p role="alert" className="min-h-5 text-[15px] font-medium">
+      <p role="alert" className="min-h-5 text-body font-medium">
         {error}
       </p>
     </div>
@@ -221,7 +221,7 @@ export function Download({ label = 'Download my data', blurb = true }: { label?:
   if (isNative())
     return (
       <div className="flex flex-col gap-1">
-        {blurb && <p className="text-[15px] leading-[1.4]">Your data export downloads from the website. Sign in at vektclimb.com and download it from Settings.</p>}
+        {blurb && <p className="text-body leading-[1.4]">Your data export downloads from the website. Sign in at vektclimb.com and download it from Settings.</p>}
         <button type="button" onClick={() => void openInBrowser(WEB_SETTINGS)} className={action}>
           {label} on vektclimb.com
         </button>
@@ -242,11 +242,11 @@ export function Download({ label = 'Download my data', blurb = true }: { label?:
 
   return (
     <div className="flex flex-col gap-1">
-      {blurb && <p className="text-[15px] leading-[1.4]">Download everything VEKT has stored about you as a JSON file.</p>}
+      {blurb && <p className="text-body leading-[1.4]">Download everything VEKT has stored about you as a JSON file.</p>}
       <button type="button" disabled={busy} onClick={() => void download()} className={action}>
         {label}
       </button>
-      <p role="alert" className="min-h-5 text-[15px] font-medium">
+      <p role="alert" className="min-h-5 text-body font-medium">
         {error}
       </p>
     </div>
@@ -285,13 +285,13 @@ function Appearance() {
             data-mode={m}
             data-active={mode === m || undefined}
             onClick={() => setMode(m)}
-            className="vekt-chip flex-1 text-[15px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
+            className="vekt-chip flex-1 text-body focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
           >
             {label}
           </button>
         ))}
       </div>
-      <p className="text-[15px] leading-[1.4] text-fg-muted">System follows your phone.</p>
+      <p className="text-body leading-[1.4] text-fg-muted">System follows your phone.</p>
     </div>
   );
 }
@@ -300,7 +300,7 @@ function Appearance() {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-3 border-b-8 border-tile px-4 py-4 last:border-b-0 lg:px-8">
-      <h2 className="text-[15px] font-semibold">{title}</h2>
+      <h2 className="text-body font-semibold">{title}</h2>
       {children}
     </section>
   );
@@ -309,11 +309,11 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 export function SettingsScreen() {
   const me = useMe();
   let body: ReactNode;
-  if (me.isPending) body = <p className="p-4 text-[14px] text-fg-muted" aria-busy="true">Loading settings</p>;
+  if (me.isPending) body = <p className="p-4 text-body text-fg-muted" aria-busy="true">Loading settings</p>;
   else if (me.isError)
     body = (
       <div role="alert" className="flex flex-col items-start gap-2 px-4 py-6 lg:px-8 lg:py-10">
-        <p className="text-[15px] leading-[1.3] font-semibold">Could not load settings.</p>
+        <p className="text-body leading-[1.3] font-semibold">Could not load settings.</p>
         <button type="button" onClick={() => void me.refetch()} className={action}>
           Try again
         </button>

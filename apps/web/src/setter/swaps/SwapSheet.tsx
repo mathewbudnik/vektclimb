@@ -59,7 +59,7 @@ export function SwapSheet({ slug, date, climb, onClose, onDone }: Props) {
 
   const footer = picked && (
     <div className="flex items-center gap-3">
-      <span className="flex min-w-0 flex-1 items-center gap-2 text-[13px] text-fg-muted">
+      <span className="flex min-w-0 flex-1 items-center gap-2 text-meta text-fg-muted">
         {after(mine, picked)}
         <span className="truncate">{who(mine)}</span>
         {after(picked, mine)}
@@ -73,7 +73,7 @@ export function SwapSheet({ slug, date, climb, onClose, onDone }: Props) {
 
   return (
     <Sheet label="Swap" onClose={onClose} footer={footer}>
-      <h2 className="flex items-center gap-2 text-[17px] font-semibold">
+      <h2 className="flex items-center gap-2 text-heading font-semibold">
         {dot(mine, mine.colorId, mine.grade)}
         Swap
       </h2>
@@ -85,8 +85,8 @@ export function SwapSheet({ slug, date, climb, onClose, onDone }: Props) {
           Colour
         </button>
       </div>
-      {error && <p className="text-[15px] font-semibold text-ink-vermilion-text" role="alert">{error}</p>}
-      {partners.length === 0 && <p className="text-[15px] text-fg-muted">Nothing to swap with.</p>}
+      {error && <p className="text-body font-semibold text-ink-vermilion-text" role="alert">{error}</p>}
+      {partners.length === 0 && <p className="text-body text-fg-muted">Nothing to swap with.</p>}
       <ul className="flex flex-col">
         {partners.map((c) => (
           <li key={c.id} className="border-b border-hair last:border-0">
@@ -100,9 +100,9 @@ export function SwapSheet({ slug, date, climb, onClose, onDone }: Props) {
               }}
             >
               {dot(c, c.colorId, c.grade)}
-              <span className="min-w-0 flex-1 truncate text-[15px]">{walls.get(c.wallId)}</span>
-              <span className="shrink-0 text-[13px] text-fg-muted">{who(c)}</span>
-              {c.id === pickedId && <span className="shrink-0 text-[15px]" aria-hidden="true">✓</span>}
+              <span className="min-w-0 flex-1 truncate text-body">{walls.get(c.wallId)}</span>
+              <span className="shrink-0 text-meta text-fg-muted">{who(c)}</span>
+              {c.id === pickedId && <span className="shrink-0 text-body" aria-hidden="true">✓</span>}
             </button>
           </li>
         ))}

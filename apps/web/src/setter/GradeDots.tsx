@@ -108,7 +108,7 @@ export function GradeDots({ dots, focusId, onPick }: { dots: GradeDot[]; focusId
         const dot = (
           <span
             aria-hidden="true"
-            className={`inline-flex h-6 w-10 items-center justify-center rounded-[9px] border border-hair-strong font-semibold tabular-nums leading-none tracking-tight ${text.length > 3 ? 'text-[10px]' : 'text-[12px]'} ${d.id === focusId ? 'ring-2 ring-indigo ring-offset-1 ring-offset-bg' : ''}`}
+            className={`inline-flex h-6 w-10 items-center justify-center rounded-[9px] border border-hair-strong font-semibold tabular-nums leading-none tracking-tight ${text.length > 3 ? 'text-caption' : 'text-caption'} ${d.id === focusId ? 'ring-2 ring-indigo ring-offset-1 ring-offset-bg' : ''}`}
             style={{ background: d.hex2 ? `linear-gradient(135deg, ${d.hex} 50%, ${d.hex2} 50%)` : d.hex, color: inkOn(d.hex, d.hex2) }}
           >
             {text}

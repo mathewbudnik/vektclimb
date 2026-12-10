@@ -38,15 +38,15 @@ function Form({ slug, start }: { slug: string; start: AdminGymSettings }) {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4 px-4 py-4 lg:max-w-xl lg:px-8">
-      <label className="flex flex-col gap-1 text-[15px] font-semibold">
+      <label className="flex flex-col gap-1 text-body font-semibold">
         Gym name
         <input className={input} required maxLength={40} value={s.name} onChange={(e) => setS({ ...s, name: e.target.value })} />
       </label>
-      <label className="flex flex-col gap-1 text-[15px] font-semibold">
+      <label className="flex flex-col gap-1 text-body font-semibold">
         Address
         <input className={input} maxLength={200} value={s.address ?? ''} onChange={(e) => setS({ ...s, address: e.target.value })} placeholder="Street, city" />
       </label>
-      <label className="flex flex-col gap-1 text-[15px] font-semibold">
+      <label className="flex flex-col gap-1 text-body font-semibold">
         Timezone
         <select className={select} value={s.timezone} onChange={(e) => setS({ ...s, timezone: e.target.value })}>
           {zoneChoices(saved.timezone).map((z) => (
@@ -55,16 +55,16 @@ function Form({ slug, start }: { slug: string; start: AdminGymSettings }) {
         </select>
       </label>
       {zoneMoved && (
-        <p className="rounded-lg border border-hair-strong p-3 text-[15px]" role="note">
+        <p className="rounded-lg border border-hair-strong p-3 text-body" role="note">
           Changing the timezone moves which day existing sets fall on: a set made at 11 pm can land on the day before or after. Plans, the calendar and Home all follow the new zone.
         </p>
       )}
-      <label className="flex flex-col gap-1 text-[15px] font-semibold">
+      <label className="flex flex-col gap-1 text-body font-semibold">
         Default rotation, in weeks
         <input className={`${input} w-32`} type="number" inputMode="numeric" min={1} max={104} required value={s.staleWeeks} onChange={(e) => setS({ ...s, staleWeeks: Number(e.target.value) })} />
-        <span className="text-[13px] font-normal text-fg-muted">How long a wall usually stays up, unless it has its own rotation in Targets. Sets turn orange at half of it and red at all of it.</span>
+        <span className="text-meta font-normal text-fg-muted">How long a wall usually stays up, unless it has its own rotation in Targets. Sets turn orange at half of it and red at all of it.</span>
       </label>
-      {note && <p className={`text-[15px] ${note.ok ? '' : 'text-ink-vermilion-text'}`} role={note.ok ? 'status' : 'alert'}>{note.text}</p>}
+      {note && <p className={`text-body ${note.ok ? '' : 'text-ink-vermilion-text'}`} role={note.ok ? 'status' : 'alert'}>{note.text}</p>}
       <button type="submit" className={`${primary} self-start`} disabled={busy || !dirty || !s.name.trim()}>
         Save settings
       </button>

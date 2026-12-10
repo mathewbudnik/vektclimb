@@ -22,9 +22,9 @@ export function CountUp({ to, prefix = '', run, delay = 0.35, duration = 0.8, ea
   );
 }
 
-const LABEL = 'text-[13px] text-fg-muted';
-export const GAIN = 'text-right text-[17px] leading-none font-semibold text-fg tabular-nums';
-export const ASIDE = 'text-right text-[14px] text-fg-muted tabular-nums';
+const LABEL = 'text-meta text-fg-muted';
+export const GAIN = 'text-right text-heading leading-none font-semibold text-fg tabular-nums';
+export const ASIDE = 'text-right text-body text-fg-muted tabular-nums';
 
 /** One fact: small label, bold value, an aside on the right (styled ASIDE or GAIN by the caller), a hairline above. */
 export function Row({ label, value, aside, ...data }: { label: string; value?: ReactNode; aside?: ReactNode } & Record<`data-${string}`, string | undefined>) {
@@ -33,7 +33,7 @@ export function Row({ label, value, aside, ...data }: { label: string; value?: R
       <span data-tick-label className={`${LABEL} whitespace-nowrap`}>
         {label}
       </span>
-      <span className="min-w-0 truncate text-[15px] font-semibold tabular-nums">{value}</span>
+      <span className="min-w-0 truncate text-body font-semibold tabular-nums">{value}</span>
       {aside ?? <span />}
     </div>
   );
@@ -44,7 +44,7 @@ export type HeadState = TakeStatus & { kind: 'take' | 'note' | 'failed' | 'count
 /** The piece's name, small and on top: what you climbed on. */
 export function Title({ titleId, piece }: { titleId: string; piece: string }) {
   return (
-    <h2 id={titleId} className="min-w-0 truncate text-[15px] font-semibold text-fg">
+    <h2 id={titleId} className="min-w-0 truncate text-body font-semibold text-fg">
       {piece}
     </h2>
   );
@@ -54,7 +54,7 @@ export function Title({ titleId, piece }: { titleId: string; piece: string }) {
 export function Head({ head }: { head: HeadState | null }) {
   if (!head) return null;
   return (
-    <p data-tick-take={head.kind === 'take' ? '' : undefined} className="text-[15px] leading-[1.4] text-fg-muted">
+    <p data-tick-take={head.kind === 'take' ? '' : undefined} className="text-body leading-[1.4] text-fg-muted">
       <span data-tick-status-word className="font-semibold text-yours">
         {head.status}
       </span>
@@ -78,7 +78,7 @@ export function SendsLine({ sends, count }: { sends: { grade: string; flash: boo
   const one = sends.length === 1;
   return (
     <div className="flex items-center gap-3">
-      <p className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-[22px] leading-tight font-semibold tabular-nums">
+      <p className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-title leading-tight font-semibold tabular-nums">
         {sends.slice(0, SHOWN_SENDS).map((s, i) => (
           <span key={i} className="inline-flex items-center gap-2">
             {s.hex && <span data-send-hold aria-hidden="true" className="size-3 shrink-0 rounded-full ring-[1.5px] ring-hair-strong" style={{ background: s.hex }} />}
@@ -87,7 +87,7 @@ export function SendsLine({ sends, count }: { sends: { grade: string; flash: boo
               {one && s.hold ? ` ${s.hold}` : ''}
             </span>
             {s.flash && (
-              <span data-send-flash className="text-[13px] font-medium text-fg-muted">
+              <span data-send-flash className="text-meta font-medium text-fg-muted">
                 Flash
               </span>
             )}

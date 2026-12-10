@@ -52,13 +52,13 @@ export function NoticesSheet({ slug, onClose }: { slug: string; onClose: () => v
         </div>
       }
     >
-      <h2 className="text-[17px] font-semibold">Notices</h2>
+      <h2 className="text-heading font-semibold">Notices</h2>
       {list.isPending ? (
-        <p className="text-[15px] text-fg-muted">Loading…</p>
+        <p className="text-body text-fg-muted">Loading…</p>
       ) : list.isError ? (
-        <p className="text-[15px] text-fg-muted">The notices didn’t load. Close this and try again.</p>
+        <p className="text-body text-fg-muted">The notices didn’t load. Close this and try again.</p>
       ) : notices.length === 0 ? (
-        <p className="text-[15px] text-fg-muted">Nothing yet. You’ll hear here when someone’s climb lands next to yours, you’re given a stretch or a task, or a wall you’re on changes.</p>
+        <p className="text-body text-fg-muted">Nothing yet. You’ll hear here when someone’s climb lands next to yours, you’re given a stretch or a task, or a wall you’re on changes.</p>
       ) : (
         <ul className="-mx-5 flex flex-col divide-y divide-hair border-y border-hair">
           {notices.map((n) => (
@@ -66,8 +66,8 @@ export function NoticesSheet({ slug, onClose }: { slug: string; onClose: () => v
               <button type="button" className="vekt-press flex w-full items-start gap-3 px-5 py-3 text-left" onClick={() => void open(n.id, n.link, n.read)}>
                 <span aria-hidden="true" className={`mt-2 size-2 shrink-0 rounded-full ${n.read ? 'bg-transparent' : 'bg-indigo'}`} />
                 <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className={`text-[15px] ${n.read ? 'text-fg-muted' : 'font-semibold'}`}>{n.text}</span>
-                  <span className="text-[13px] text-fg-muted">
+                  <span className={`text-body ${n.read ? 'text-fg-muted' : 'font-semibold'}`}>{n.text}</span>
+                  <span className="text-meta text-fg-muted">
                     {n.read ? '' : 'New · '}
                     {ago(n.createdAt)}
                   </span>

@@ -40,7 +40,7 @@ export function AnchorBoard({ day, wall, layout, colors, admin, busy, warned, hi
         {anchors.map((a) => (
           <div
             key={a.anchor}
-            className="flex items-end gap-1 border-l-2 border-hair-strong px-1.5 pb-1 text-[13px] font-semibold text-fg-muted"
+            className="flex items-end gap-1 border-l-2 border-hair-strong px-1.5 pb-1 text-meta font-semibold text-fg-muted"
             style={{ gridRow: 1, gridColumn: `${a.from + 1} / span ${a.n}` }}
           >
             <span>Anchor</span>
@@ -66,7 +66,7 @@ export function AnchorBoard({ day, wall, layout, colors, admin, busy, warned, hi
                 {c ? (
                   <SlotChip climb={c} color={colors.get(c.colorId ?? '')} warned={warned.has(c.id)} highlighted={highlighted.has(c.id)} kind="rope" tags={tags} onClick={() => onSlot(c, mine)} />
                 ) : mine ? (
-                  <button type="button" aria-label={`Place a route on ${anchorsText(anchorAt[s.n * size + pos] === undefined ? [] : [anchorAt[s.n * size + pos]!])}`} className="vekt-press min-h-12 w-full rounded-lg border border-dashed border-hair-strong text-[20px] font-semibold text-fg-muted" onClick={() => onPlace(s.n, pos)}>
+                  <button type="button" aria-label={`Place a route on ${anchorsText(anchorAt[s.n * size + pos] === undefined ? [] : [anchorAt[s.n * size + pos]!])}`} className="vekt-press min-h-12 w-full rounded-lg border border-dashed border-hair-strong text-title font-semibold text-fg-muted" onClick={() => onPlace(s.n, pos)}>
                     +
                   </button>
                 ) : (
@@ -75,7 +75,7 @@ export function AnchorBoard({ day, wall, layout, colors, admin, busy, warned, hi
               </div>
             )),
             <div key={`f-${s.n}`} className="relative z-10 flex flex-col gap-1 px-1.5 pb-1.5" style={{ gridRow: 3, gridColumn: `${col} / span ${size}` }}>
-              <p className="truncate text-[13px] font-semibold" title={anchorsText(on)}>
+              <p className="truncate text-meta font-semibold" title={anchorsText(on)}>
                 {s.n + 1} · {holder ?? 'open'}
                 <span className="font-normal text-fg-muted"> · {on.length === 1 ? 'one anchor' : on.length === 2 ? 'two anchors' : 'no anchor'}</span>
               </p>
@@ -92,7 +92,7 @@ export function AnchorBoard({ day, wall, layout, colors, admin, busy, warned, hi
                 </div>
               ) : (
                 (mine || admin) && (
-                  <button type="button" className="min-h-10 text-left text-[13px] font-semibold text-fg-muted" disabled={busy} onClick={() => onRelease(s.n)}>
+                  <button type="button" className="min-h-10 text-left text-meta font-semibold text-fg-muted" disabled={busy} onClick={() => onRelease(s.n)}>
                     Release pair
                   </button>
                 )

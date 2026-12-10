@@ -22,10 +22,10 @@ export function WallCard({ slug, wall, polyline, parts, onEdit }: { slug: string
     <li className="flex flex-col rounded-xl border border-hair">
       <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} className="flex flex-1 items-center gap-3 rounded-xl p-4">
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="truncate text-[17px] font-semibold">{name}</span>
-          <span className="text-[15px]">{nClimbs(wall.climbs)}</span>
-          {wall.setDate != null && <span className="text-[15px] text-fg-muted">Set {day(wall.setDate)}</span>}
-          <span className={`text-[13px] ${AGE[tone]}`} data-age={tone} title={ageStanding(wall.ageDays, wall.rotationWeeks, wall.limitWeeks) ?? undefined}>
+          <span className="truncate text-heading font-semibold">{name}</span>
+          <span className="text-body">{nClimbs(wall.climbs)}</span>
+          {wall.setDate != null && <span className="text-body text-fg-muted">Set {day(wall.setDate)}</span>}
+          <span className={`text-meta ${AGE[tone]}`} data-age={tone} title={ageStanding(wall.ageDays, wall.rotationWeeks, wall.limitWeeks) ?? undefined}>
             {/* The map's wording ("9+ weeks old"), so a wall's age reads the same on its card and on the map. */}
             {wall.ageDays == null ? ageLabel(wall).text : `${ageLine(0, wall.ageDays * 86_400_000)}${wall.rotationWeeks > 0 ? '' : ', no rotation'}`}
           </span>
@@ -39,14 +39,14 @@ export function WallCard({ slug, wall, polyline, parts, onEdit }: { slug: string
       {(wall.pendingDate != null || onEdit) && (
         <div className="flex items-center justify-between gap-2 border-t border-hair px-2">
           {wall.pendingDate != null ? (
-            <Link to="/setter/$gym/day/$date" params={{ gym: slug, date: dayOfMs(wall.pendingDate) }} className="inline-flex min-h-11 items-center px-2 text-[13px] font-semibold" aria-label={`Board for ${day(wall.pendingDate)}`}>
+            <Link to="/setter/$gym/day/$date" params={{ gym: slug, date: dayOfMs(wall.pendingDate) }} className="inline-flex min-h-11 items-center px-2 text-meta font-semibold" aria-label={`Board for ${day(wall.pendingDate)}`}>
               Planned {day(wall.pendingDate)}
             </Link>
           ) : (
             <span />
           )}
           {onEdit && (
-            <button type="button" className="min-h-11 rounded-full px-3 text-[13px] font-semibold text-fg-muted hover:bg-tile" onClick={onEdit} aria-label={`Edit ${name} settings`}>
+            <button type="button" className="min-h-11 rounded-full px-3 text-meta font-semibold text-fg-muted hover:bg-tile" onClick={onEdit} aria-label={`Edit ${name} settings`}>
               Edit
             </button>
           )}

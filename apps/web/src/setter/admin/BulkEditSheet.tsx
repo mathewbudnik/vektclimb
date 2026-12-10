@@ -30,14 +30,14 @@ export function BulkEditSheet({ count, planned, colors, staff, busy, error, onAp
   const [setters, setSetters] = useState<string[] | null>(null);
   const [date, setDate] = useState('');
   const change = changeOf({ status, color, grade, setters, date });
-  const label = 'flex flex-col gap-1 text-[15px] font-semibold';
+  const label = 'flex flex-col gap-1 text-body font-semibold';
   return (
     <Sheet label="Edit climbs" onClose={onClose}>
-      <h2 className="text-[17px] font-semibold">Edit {nClimbs(count)}</h2>
-      <p className="text-[15px] text-fg-muted">Only the fields you change are saved, on every picked climb.</p>
+      <h2 className="text-heading font-semibold">Edit {nClimbs(count)}</h2>
+      <p className="text-body text-fg-muted">Only the fields you change are saved, on every picked climb.</p>
       <Choice label="Status" value={status} options={[{ value: KEEP, label: 'Leave as is' }, ...Object.entries(STATUS_NAMES).map(([n, name]) => ({ value: n, label: name }))]} onChange={setStatus} />
       {planned ? (
-        <p className="text-[13px] text-fg-muted">Colour and grade come from the day’s plan in a planned set, so they aren’t here.</p>
+        <p className="text-meta text-fg-muted">Colour and grade come from the day’s plan in a planned set, so they aren’t here.</p>
       ) : (
         <>
           <Choice
@@ -56,8 +56,8 @@ export function BulkEditSheet({ count, planned, colors, staff, busy, error, onAp
         </>
       )}
       <fieldset className="flex flex-col gap-2">
-        <legend className="text-[15px] font-semibold">Setters</legend>
-        <label className="flex min-h-11 items-center gap-2 text-[15px]">
+        <legend className="text-body font-semibold">Setters</legend>
+        <label className="flex min-h-11 items-center gap-2 text-body">
           <input type="checkbox" className="size-5" checked={setters !== null} onChange={(e) => setSetters(e.target.checked ? [] : null)} />
           Change setters
         </label>
@@ -74,13 +74,13 @@ export function BulkEditSheet({ count, planned, colors, staff, busy, error, onAp
       <label className={label}>
         Date set
         <input type="date" className={select} value={date} onChange={(e) => setDate(e.target.value)} />
-        <span className="text-[13px] font-normal text-fg-muted">Empty leaves each climb’s date as it is.</span>
+        <span className="text-meta font-normal text-fg-muted">Empty leaves each climb’s date as it is.</span>
       </label>
-      {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
+      {error && <p className="text-body text-ink-vermilion-text" role="alert">{error}</p>}
       <button type="button" className={primary} disabled={busy || !change} onClick={() => change && onApply(change)}>
         Save {nClimbs(count)}
       </button>
-      <button type="button" className="min-h-11 text-[15px] font-semibold text-fg-muted" onClick={onClose}>
+      <button type="button" className="min-h-11 text-body font-semibold text-fg-muted" onClick={onClose}>
         Cancel
       </button>
     </Sheet>

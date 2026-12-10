@@ -35,19 +35,19 @@ function HideGrades({ kind, label, hide }: { kind: WallKind; label: string; hide
   const { mode, setMode, days, setDays, value, valid } = hide;
   return (
     <div className="flex flex-col gap-3">
-      <h3 className="text-[15px] font-semibold">{label}</h3>
+      <h3 className="text-body font-semibold">{label}</h3>
       <div className="flex flex-wrap gap-2" role="group" aria-label={`Hide ${NOUN[kind].one} grades`}>
         <button type="button" className={chipTall} aria-pressed={mode === 'off'} onClick={() => setMode('off')}>Show</button>
         <button type="button" className={chipTall} aria-pressed={mode === 'days'} onClick={() => setMode('days')}>Hide for a few days</button>
         <button type="button" className={chipTall} aria-pressed={mode === 'always'} onClick={() => setMode('always')}>Always hide</button>
       </div>
       {mode === 'days' && (
-        <label className="flex flex-col gap-1 text-[15px] font-semibold sm:max-w-[12rem]">
+        <label className="flex flex-col gap-1 text-body font-semibold sm:max-w-[12rem]">
           Days
           <input type="number" inputMode="numeric" min={1} max={60} className={input} value={Number.isNaN(days) ? '' : days} onChange={(e) => setDays(e.target.valueAsNumber)} />
         </label>
       )}
-      <p className="text-[15px] text-fg-muted">{valid ? hideGradesLine(value, kind) : 'Pick 1 to 60 days.'}</p>
+      <p className="text-body text-fg-muted">{valid ? hideGradesLine(value, kind) : 'Pick 1 to 60 days.'}</p>
     </div>
   );
 }
@@ -83,24 +83,24 @@ function Form({ slug, start }: { slug: string; start: ClimberView }) {
   return (
     <form onSubmit={submit} className="flex flex-col gap-6 px-4 py-5 lg:max-w-xl lg:px-8">
       <fieldset className="flex flex-col gap-5">
-        <legend className="mb-1 text-[17px] font-semibold">Grades on new sets</legend>
+        <legend className="mb-1 text-heading font-semibold">Grades on new sets</legend>
         <HideGrades kind="boulder" label="Boulders" hide={boulders} />
         <HideGrades kind="rope" label="Ropes" hide={ropes} />
-        <p className="text-[14px] text-fg-muted">Setters still see every grade. Points for a send still follow the set grade.</p>
+        <p className="text-body text-fg-muted">Setters still see every grade. Points for a send still follow the set grade.</p>
       </fieldset>
       <fieldset className="flex flex-col gap-3">
-        <legend className="mb-1 text-[17px] font-semibold">Setter names</legend>
-        <label className="flex min-h-11 items-center gap-3 text-[15px]">
+        <legend className="mb-1 text-heading font-semibold">Setter names</legend>
+        <label className="flex min-h-11 items-center gap-3 text-body">
           <input type="checkbox" className="size-5 accent-[var(--color-fg)]" checked={hideSetters} onChange={(e) => setHideSetters(e.target.checked)} />
           Hide setter names from climbers
         </label>
-        <p className="text-[14px] text-fg-muted">Climbers don’t see setter names anywhere today. With this on, printed tags leave them off too, whatever the Cards screen is set to.</p>
+        <p className="text-body text-fg-muted">Climbers don’t see setter names anywhere today. With this on, printed tags leave them off too, whatever the Cards screen is set to.</p>
       </fieldset>
       <button type="submit" className={`${primary} self-start`} disabled={busy || !dirty || !valid}>
         Save
       </button>
       {note && (
-        <p className={`text-[15px] ${note.ok ? 'text-fg-muted' : 'text-ink-vermilion-text'}`} role={note.ok ? 'status' : 'alert'}>
+        <p className={`text-body ${note.ok ? 'text-fg-muted' : 'text-ink-vermilion-text'}`} role={note.ok ? 'status' : 'alert'}>
           {note.text}
         </p>
       )}

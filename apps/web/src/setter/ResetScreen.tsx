@@ -16,7 +16,7 @@ import { perGrade, pourColour, pourInto, projectReset, targetLines } from './res
 import { Note, SetterShell, primary } from './SetterShell';
 import { expectedOf, targetsFor } from './targets';
 
-const input = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-3 text-[16px] outline-none focus:border-fg';
+const input = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-3 text-body outline-none focus:border-fg';
 
 /** An empty chart still shows its grades: V0 to V10 on boulders (a route chart has no fixed range). */
 const EMPTY: Record<WallKind, GradeBar[]> = { boulder: Array.from({ length: 11 }, (_, grade) => ({ grade, total: 0, parts: [] })), rope: [] };
@@ -29,13 +29,13 @@ function Projected({ title, count, stats, ghost, stackGhost, kind, targets }: { 
   const lines = targetLines(planned, want);
   return (
     <section className="flex min-w-0 flex-col gap-2" aria-label={title}>
-      <p className="flex items-baseline gap-2 text-[15px]">
+      <p className="flex items-baseline gap-2 text-body">
         <span className="font-semibold">{title}</span>
         <span className="tabular-nums text-fg-muted">{count}</span>
       </p>
       <GradeChart bars={stats?.bars ?? EMPTY[kind]} ghost={ghost?.bars} stackGhost={stackGhost} kind={kind} targets={want} />
       {want && (
-        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[14px]" aria-label={`${title} against the targets`}>
+        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-body" aria-label={`${title} against the targets`}>
           {lines.length === 0 && <li className="text-fg-muted">Every grade on target</li>}
           {lines.map((l) => (
             <li key={l.grade} className={l.verdict === 'off' ? 'font-semibold text-ink-vermilion-text' : 'text-fg-muted'}>
@@ -124,21 +124,21 @@ export function ResetScreen() {
     <SetterShell gym={shell} title={`${title}: ${wallLabel(slug, w.name)}`} back={back}>
       <div className="flex flex-col gap-5 px-4 py-5 lg:max-w-[980px] lg:px-8">
         {fill ? (
-          <p className="text-[15px]">
+          <p className="text-body">
             Adds climbs to {target === w.pending ? 'the planned set' : 'the set that’s up now'}: <span className="font-semibold">{target!.name}</span>, {day(target!.setDate)}.
             {target === w.current && ' They go on the climber map straight away.'}
           </p>
         ) : (
           <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
-            <label className="flex flex-col gap-1 text-[15px] font-semibold">
+            <label className="flex flex-col gap-1 text-body font-semibold">
               Set name
               <input className={input} maxLength={60} value={name ?? wallLabel(slug, w.name)} onChange={(e) => setName(e.target.value)} />
             </label>
-            <label className="flex flex-col gap-1 text-[15px] font-semibold">
+            <label className="flex flex-col gap-1 text-body font-semibold">
               Set date
               <input className={input} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
             </label>
-            <label className="flex flex-col gap-1 text-[15px] font-semibold sm:col-span-2">
+            <label className="flex flex-col gap-1 text-body font-semibold sm:col-span-2">
               Notes
               <textarea className={`${input} min-h-20 py-2`} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} />
             </label>
@@ -147,9 +147,9 @@ export function ResetScreen() {
 
         <div className="flex flex-col gap-4 border-t border-hair pt-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-[15px] font-semibold">Projected stats</p>
+            <p className="text-body font-semibold">Projected stats</p>
             {p.previous && (
-              <label className="flex min-h-11 items-center gap-2 text-[15px]">
+              <label className="flex min-h-11 items-center gap-2 text-body">
                 <input type="checkbox" className="size-5 accent-fg" checked={showOld} onChange={(e) => setShowOld(e.target.checked)} />
                 {oldLabel}
               </label>
@@ -168,13 +168,13 @@ export function ResetScreen() {
             {floor.data ? (
               <Projected title={kind === 'rope' ? 'Routes in the gym' : 'Boulders in the gym'} count={nClimbs(p.gym?.total ?? 0)} stats={p.gym} kind={kind} targets={targetsView?.gym ?? null} />
             ) : (
-              <p className="text-[15px] text-fg-muted">{floor.isError ? 'The gym’s numbers didn’t load.' : 'Loading the gym’s numbers…'}</p>
+              <p className="text-body text-fg-muted">{floor.isError ? 'The gym’s numbers didn’t load.' : 'Loading the gym’s numbers…'}</p>
             )}
           </div>
         </div>
 
         <div className="flex flex-col gap-3 border-t border-hair pt-5">
-          <p className="text-[15px] font-semibold">Climbs by colour and grade</p>
+          <p className="text-body font-semibold">Climbs by colour and grade</p>
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" className={pill} disabled={grand === 0} onClick={() => setCounts({})}>
               Clear all
@@ -189,7 +189,7 @@ export function ResetScreen() {
                 <button type="button" className={pill} disabled={grand === 0} onClick={() => setCounts(pourInto(counts, pour))}>
                   Reset colours to
                 </button>
-                <select aria-label="Colour to reset to" className="min-h-11 rounded-lg border border-hair-strong bg-bg px-2 text-[16px]" value={pour} onChange={(e) => setPour(e.target.value)}>
+                <select aria-label="Colour to reset to" className="min-h-11 rounded-lg border border-hair-strong bg-bg px-2 text-body" value={pour} onChange={(e) => setPour(e.target.value)}>
                   {g.colors.map((k) => (
                     <option key={k.id} value={k.id}>{k.name}</option>
                   ))}
@@ -202,11 +202,11 @@ export function ResetScreen() {
         <CountGrid colors={g.colors} counts={counts} kind={kind} maxGrade={Math.max(0, ...g.colors.map((k) => k.gradeEnd ?? 0))} onChange={setCounts} />
 
         <div className="flex flex-wrap items-center gap-3">
-          <p className="w-full text-[15px]">
+          <p className="w-full text-body">
             <span className="font-semibold tabular-nums">{nClimbs(grand)}</span>
             {fill && target && <span className="text-fg-muted"> · {target.climbs.filter((c) => !c.stripped).length + grand} on the set after this</span>}
           </p>
-          {error && <p className="w-full text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
+          {error && <p className="w-full text-body text-ink-vermilion-text" role="alert">{error}</p>}
           {fill ? (
             <button type="button" className={primary} disabled={busy || grand === 0} onClick={() => submit(false)}>
               Add {nClimbs(grand)}

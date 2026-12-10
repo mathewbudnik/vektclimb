@@ -74,16 +74,16 @@ function AddTask({ g }: { g: SetterGym }) {
   }
   return (
     <form onSubmit={add} aria-label="Add a task" className="mx-4 mt-4 flex flex-col gap-3 rounded-xl border border-hair p-4 lg:mx-8 lg:max-w-[720px]">
-      <p className="text-[15px] font-semibold">Add a task</p>
+      <p className="text-body font-semibold">Add a task</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <TaskFields g={g} draft={draft} set={setDraft} />
       </div>
-      {failed && <p className="text-[15px] text-ink-vermilion-text" role="alert">That didn’t save. Try again.</p>}
+      {failed && <p className="text-body text-ink-vermilion-text" role="alert">That didn’t save. Try again.</p>}
       <div className="flex gap-2">
         <button type="submit" className={`${primary} disabled:bg-tile disabled:text-fg-muted disabled:opacity-100`} disabled={busy || draft.title.trim() === ''}>
           Add task
         </button>
-        <button type="button" className="min-h-11 rounded-full px-5 text-[15px] font-semibold text-fg-muted" onClick={() => setOpen(false)}>
+        <button type="button" className="min-h-11 rounded-full px-5 text-body font-semibold text-fg-muted" onClick={() => setOpen(false)}>
           Cancel
         </button>
       </div>
@@ -111,21 +111,21 @@ function EditSheet({ g, task, mine, onClose }: { g: SetterGym; task: SetterTask;
   };
   return (
     <Sheet label="Edit task" onClose={onClose}>
-      <h2 className="text-[17px] font-semibold">Edit task</h2>
+      <h2 className="text-heading font-semibold">Edit task</h2>
       <TaskFields g={g} draft={draft} set={setDraft} />
-      {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
+      {error && <p className="text-body text-ink-vermilion-text" role="alert">{error}</p>}
       <div className="flex flex-wrap justify-end gap-2">
         {canDelete && (
           <button
             type="button"
-            className="mr-auto min-h-11 rounded-full px-3 text-[15px] font-semibold text-ink-vermilion-text"
+            className="mr-auto min-h-11 rounded-full px-3 text-body font-semibold text-ink-vermilion-text"
             disabled={busy}
             onClick={() => run(() => call('DELETE', `/tasks/${task.id}`), (e) => (e instanceof SetterError && e.code === 'done' ? 'Someone ticked it off already.' : 'That didn’t delete. Try again.'))}
           >
             Delete
           </button>
         )}
-        <button type="button" className="min-h-11 rounded-full px-5 text-[15px] font-semibold text-fg-muted" onClick={onClose}>
+        <button type="button" className="min-h-11 rounded-full px-5 text-body font-semibold text-fg-muted" onClick={onClose}>
           Cancel
         </button>
         <button type="button" className={primary} disabled={busy || draft.title.trim() === ''} onClick={() => run(() => call('PUT', `/tasks/${task.id}`, bodyOf(draft)), () => 'That didn’t save. Try again.')}>
@@ -154,10 +154,10 @@ function TaskRow({ task, today, pending, nameOf, onTick, onEdit }: RowProps) {
         </span>
       </button>
       <button type="button" onClick={onEdit} className="flex min-h-14 min-w-0 flex-1 flex-col justify-center py-2 text-left">
-        <span className={`truncate text-[15px] font-semibold ${done ? 'text-fg-muted line-through' : ''}`}>{task.title}</span>
-        <span className="truncate text-[13px] text-fg-muted">{done ? `${meta} · ticked by ${nameOf(task.doneBy) ?? 'someone'}` : meta}</span>
+        <span className={`truncate text-body font-semibold ${done ? 'text-fg-muted line-through' : ''}`}>{task.title}</span>
+        <span className="truncate text-meta text-fg-muted">{done ? `${meta} · ticked by ${nameOf(task.doneBy) ?? 'someone'}` : meta}</span>
       </button>
-      {!done && <span className="shrink-0 pl-3 text-[13px] text-fg-muted">{taskDayText(task.dueDay, today)}</span>}
+      {!done && <span className="shrink-0 pl-3 text-meta text-fg-muted">{taskDayText(task.dueDay, today)}</span>}
     </li>
   );
 }
@@ -166,7 +166,7 @@ function Group({ title, tasks, ...row }: { title: string; tasks: SetterTask[] } 
   if (tasks.length === 0) return null;
   return (
     <section aria-label={title}>
-      <h2 className="px-4 pb-1 pt-4 text-[15px] font-semibold lg:px-8">{title}</h2>
+      <h2 className="px-4 pb-1 pt-4 text-body font-semibold lg:px-8">{title}</h2>
       <ul className="border-t border-hair">
         {tasks.map((t) => (
           <TaskRow key={t.id} task={t} today={row.today} pending={row.pendingIds.has(t.id)} nameOf={row.nameOf} onTick={() => row.tick(t)} onEdit={() => row.edit(t)} />
@@ -234,7 +234,7 @@ function TasksBody({ g, today, data, myId }: { g: SetterGym; today: string; data
           </button>
         ))}
       </div>
-      {failed && <p className="px-4 pt-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">That didn’t go through. The list is back as it was.</p>}
+      {failed && <p className="px-4 pt-3 text-body text-ink-vermilion-text lg:px-8" role="alert">That didn’t go through. The list is back as it was.</p>}
       {open.length === 0 && done.length === 0 && <Note>{filter === 'all' ? 'No tasks yet. Add the first one above.' : 'No tasks match this filter.'}</Note>}
       {open.length === 0 && done.length > 0 && <Note>Nothing open.</Note>}
       <div className="lg:max-w-[720px]">
@@ -242,7 +242,7 @@ function TasksBody({ g, today, data, myId }: { g: SetterGym; today: string; data
         <Group title="No date" tasks={undated} {...row} />
         {done.length > 0 && (
           <section aria-label="Done" className="pb-8">
-            <button type="button" className="flex min-h-11 w-full items-center px-4 pt-4 text-left text-[15px] font-semibold lg:px-8" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
+            <button type="button" className="flex min-h-11 w-full items-center px-4 pt-4 text-left text-body font-semibold lg:px-8" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
               Done ({done.length}) <span className="ml-2 text-fg-muted">{showDone ? 'Hide' : 'Show'}</span>
             </button>
             {showDone && (

@@ -77,7 +77,7 @@ export function SectionStrip({ slug, wall, me, onClaim }: Props) {
                   className={`vekt-press ${base} border-dashed border-hair-strong text-fg-muted`}
                   onClick={() => onClaim(p.stretch)}
                 >
-                  <span className="text-[17px] leading-none font-semibold">+</span>
+                  <span className="text-heading leading-none font-semibold">+</span>
                   {dots}
                 </button>
               ) : (
@@ -87,7 +87,7 @@ export function SectionStrip({ slug, wall, me, onClaim }: Props) {
                   aria-label={`${wall.name}, ${p.place}: ${p.mine ? 'yours' : who}`}
                   className={`${base} ${p.mine ? 'border-fg bg-bg outline-2 -outline-offset-2 outline-fg' : 'border-hair bg-tile'}`}
                 >
-                  <span className="text-[13px] leading-none font-semibold">{initialsOf(who)}</span>
+                  <span className="text-meta leading-none font-semibold">{initialsOf(who)}</span>
                   {dots}
                 </div>
               )}

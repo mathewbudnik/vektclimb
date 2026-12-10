@@ -17,12 +17,12 @@ type Props = { slug: string; date: string; ready: DayReady; onClose: () => void 
 /** One climb that stayed off the map: its colour, grade, whose it is and why. */
 export function HeldRow({ row, problems }: { row: ReadyRow | undefined; problems: PublishProblem[] }) {
   return (
-    <li className="grid min-h-11 grid-cols-[auto_3.5rem_1fr] items-center gap-3 text-[15px]">
+    <li className="grid min-h-11 grid-cols-[auto_3.5rem_1fr] items-center gap-3 text-body">
       <Swatch color={row?.color ?? undefined} />
       <span className="font-semibold tabular-nums">{row?.grade ?? ''}</span>
       <span className="min-w-0">
         <span className="block truncate">{row?.holderName ?? 'Nobody yet'}</span>
-        <span className="block text-[13px] text-ink-vermilion-text">{problemsText(problems) || 'ready'}</span>
+        <span className="block text-meta text-ink-vermilion-text">{problemsText(problems) || 'ready'}</span>
       </span>
     </li>
   );
@@ -73,9 +73,9 @@ export function PublishDaySheet({ slug, date, ready, onClose }: Props) {
           </div>
         }
       >
-        <h2 className="text-[17px] font-semibold">{live > 0 ? `${nClimbs(live)} live on the map` : 'Nothing was published'}</h2>
+        <h2 className="text-heading font-semibold">{live > 0 ? `${nClimbs(live)} live on the map` : 'Nothing was published'}</h2>
         {result.published.length > 0 && (
-          <ul className="flex flex-col gap-1 text-[15px]">
+          <ul className="flex flex-col gap-1 text-body">
             {result.published.map((p) => (
               <li key={p.wallId} className="flex justify-between gap-3">
                 <span className="font-semibold">{wallName.get(p.wallId) ?? 'Wall'}</span>
@@ -86,7 +86,7 @@ export function PublishDaySheet({ slug, date, ready, onClose }: Props) {
         )}
         {result.heldBack.length > 0 && (
           <>
-            <h3 className="pt-1 text-[15px] font-semibold text-ink-vermilion-text">{nClimbs(result.heldBack.length)} not published</h3>
+            <h3 className="pt-1 text-body font-semibold text-ink-vermilion-text">{nClimbs(result.heldBack.length)} not published</h3>
             <ul className="flex flex-col divide-y divide-hair">
               {result.heldBack.map((h) => (
                 <HeldRow key={h.climbId} row={rows.get(h.climbId)} problems={h.problems as PublishProblem[]} />
@@ -113,23 +113,23 @@ export function PublishDaySheet({ slug, date, ready, onClose }: Props) {
         </div>
       }
     >
-      <h2 className="text-[17px] font-semibold">Publish {dayLabel(date, 'weekday')}</h2>
+      <h2 className="text-heading font-semibold">Publish {dayLabel(date, 'weekday')}</h2>
       {counts.walls.length > 0 ? (
-        <p className="text-[15px]">
+        <p className="text-body">
           <span className="font-semibold">{counts.walls.join(', ')}</span>
           <span className="text-fg-muted"> · what’s up there now comes off the map</span>
         </p>
       ) : (
-        <p className="text-[15px] text-fg-muted">No climb is ready yet.</p>
+        <p className="text-body text-fg-muted">No climb is ready yet.</p>
       )}
       {counts.notReady > 0 && (
         <div className="flex items-center justify-between gap-3">
-          <p className="text-[15px] text-ink-vermilion-text">{nClimbs(counts.notReady)} not ready: kept off the map, and their setters are told.</p>
+          <p className="text-body text-ink-vermilion-text">{nClimbs(counts.notReady)} not ready: kept off the map, and their setters are told.</p>
           {fixList}
         </div>
       )}
-      {counts.staying.length > 0 && <p className="text-[15px] text-fg-muted">{counts.staying.join(', ')}: nothing ready, stays planned.</p>}
-      {failed && <p className="text-[15px] text-ink-vermilion-text" role="alert">That didn’t go through. Try again.</p>}
+      {counts.staying.length > 0 && <p className="text-body text-fg-muted">{counts.staying.join(', ')}: nothing ready, stays planned.</p>}
+      {failed && <p className="text-body text-ink-vermilion-text" role="alert">That didn’t go through. Try again.</p>}
     </Sheet>
   );
 }

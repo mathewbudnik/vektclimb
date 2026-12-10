@@ -57,16 +57,16 @@ export function PoolSheet({ day, wall, stretch, pos, picked: chosen, busy, refus
     const gone = !free(picked.id);
     return (
       <Sheet label="Pick a style" onClose={onClose}>
-        <h2 className="flex items-center gap-2 text-[17px] font-semibold">
+        <h2 className="flex items-center gap-2 text-heading font-semibold">
           <GradeDot color={colors.get(picked.colorId ?? '')} grade={picked.grade} kind={kind} size="md" />
           {colors.get(picked.colorId ?? '')?.name ?? 'No colour'}
         </h2>
-        {refusal ? <p className="text-[15px] font-semibold text-ink-vermilion-text" role="alert">{refusal}</p> : gone && <p className="text-[15px] text-ink-vermilion-text" role="alert">{holder(picked.id)} took that a moment ago.</p>}
+        {refusal ? <p className="text-body font-semibold text-ink-vermilion-text" role="alert">{refusal}</p> : gone && <p className="text-body text-ink-vermilion-text" role="alert">{holder(picked.id)} took that a moment ago.</p>}
         <StyleChips tags={skillTags(tags)} skillsOnly single value={[]} disabled={busy || gone} warnings={gone ? {} : styleNotes} onChange={([t]) => onTake(picked.id, t ?? null)} />
         <button type="button" className={pill} disabled={busy || gone} onClick={() => onTake(picked.id, null)}>
           Place without a style
         </button>
-        <button type="button" className="min-h-11 text-[15px] font-semibold text-fg-muted" onClick={() => setPickedId(null)}>
+        <button type="button" className="min-h-11 text-body font-semibold text-fg-muted" onClick={() => setPickedId(null)}>
           Back to the pool
         </button>
       </Sheet>
@@ -74,9 +74,9 @@ export function PoolSheet({ day, wall, stretch, pos, picked: chosen, busy, refus
   }
   return (
     <Sheet label="The pool" onClose={onClose}>
-      <h2 className="text-[17px] font-semibold">{kind === 'rope' ? `${wall.name}: pair ${stretch + 1}, ${anchor == null ? `route ${pos + 1}` : `anchor ${anchor}`}` : `${wall.name}: place ${pos + 1} of stretch ${stretch + 1}`}</h2>
-      {openedWith.length === 0 && <p className="text-[15px] text-fg-muted">Nothing is left in the pool.</p>}
-      {refusal && <p className="text-[15px] font-semibold text-ink-vermilion-text" role="alert">{refusal}</p>}
+      <h2 className="text-heading font-semibold">{kind === 'rope' ? `${wall.name}: pair ${stretch + 1}, ${anchor == null ? `route ${pos + 1}` : `anchor ${anchor}`}` : `${wall.name}: place ${pos + 1} of stretch ${stretch + 1}`}</h2>
+      {openedWith.length === 0 && <p className="text-body text-fg-muted">Nothing is left in the pool.</p>}
+      {refusal && <p className="text-body font-semibold text-ink-vermilion-text" role="alert">{refusal}</p>}
       <ul className="flex flex-col">
         {openedWith.map((id) => {
           const c = every.get(id);
@@ -88,12 +88,12 @@ export function PoolSheet({ day, wall, stretch, pos, picked: chosen, busy, refus
               <button type="button" disabled={taken} className={`vekt-press flex min-h-12 w-full items-center gap-3 py-2 text-left ${taken ? 'opacity-50' : ''}`} onClick={() => setPickedId(id)}>
                 <GradeDot color={colors.get(c.colorId ?? '')} grade={c.grade} kind={kind} size="md" />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="text-[15px] text-fg-muted">{colors.get(c.colorId ?? '')?.name.toLowerCase() ?? 'no colour'}</span>
+                  <span className="text-body text-fg-muted">{colors.get(c.colorId ?? '')?.name.toLowerCase() ?? 'no colour'}</span>
                   {taken ? (
-                    <span className="text-[13px] text-fg-muted">{holder(id)} took it</span>
+                    <span className="text-meta text-fg-muted">{holder(id)} took it</span>
                   ) : (
                     w.length > 0 && (
-                      <span className={`text-[13px] ${isNote(w[0]!) ? 'text-fg-muted' : 'text-ink-vermilion-text'}`}>
+                      <span className={`text-meta ${isNote(w[0]!) ? 'text-fg-muted' : 'text-ink-vermilion-text'}`}>
                         {!isNote(w[0]!) && <span className="font-semibold" aria-hidden="true">! </span>}
                         {reasonLine(day, w[0]!, id)}
                         {w.length > 1 && ` and ${w.length - 1} more`}
@@ -101,13 +101,13 @@ export function PoolSheet({ day, wall, stretch, pos, picked: chosen, busy, refus
                     )
                   )}
                 </span>
-                {!taken && w.length === 0 && <span className="shrink-0 text-[13px] font-semibold text-fg-muted">✓ fits</span>}
+                {!taken && w.length === 0 && <span className="shrink-0 text-meta font-semibold text-fg-muted">✓ fits</span>}
               </button>
             </li>
           );
         })}
       </ul>
-      <button type="button" className="min-h-11 text-[15px] font-semibold text-fg-muted" onClick={onClose}>
+      <button type="button" className="min-h-11 text-body font-semibold text-fg-muted" onClick={onClose}>
         Cancel
       </button>
     </Sheet>

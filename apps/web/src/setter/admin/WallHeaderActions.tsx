@@ -19,7 +19,7 @@ import { ZoneIcon } from '../zone/icons';
 type Props = { slug: string; role: SetterRole; wall: SetterWall; set: SetterSet | null; refresh: () => void; part?: 'add' | 'delete'; onDelete?: () => void };
 
 const iconButton = 'inline-flex size-11 shrink-0 items-center justify-center rounded-full text-fg hover:bg-tile disabled:opacity-40';
-const menuRow = 'flex min-h-12 w-full items-center gap-4 px-5 text-left text-[16px] font-semibold text-ink-vermilion-text hover:bg-tile';
+const menuRow = 'flex min-h-12 w-full items-center gap-4 px-5 text-left text-body font-semibold text-ink-vermilion-text hover:bg-tile';
 
 /** What deleting does to this set, in words, for the confirm. */
 export function deleteWords(set: SetterSet, wallName: string): { title: string; body: string } {
@@ -57,17 +57,17 @@ export function DeleteSheet({ set, wallName, onDone, onClose }: { set: SetterSet
   };
   return (
     <Sheet label={words.title} onClose={onClose}>
-      <h2 className="text-[17px] font-semibold">{words.title}?</h2>
-      <p className="text-[15px] text-fg-muted">{words.body}</p>
-      <label className="flex flex-col gap-1 text-[15px] font-semibold">
+      <h2 className="text-heading font-semibold">{words.title}?</h2>
+      <p className="text-body text-fg-muted">{words.body}</p>
+      <label className="flex flex-col gap-1 text-body font-semibold">
         Type “{DELETE_WORD}” to confirm
         <input className={input} value={typed} onChange={(e) => setTyped(e.target.value)} autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false} />
       </label>
-      {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
+      {error && <p className="text-body text-ink-vermilion-text" role="alert">{error}</p>}
       <button type="button" className={`${primary} !bg-ink-vermilion-text`} disabled={busy || typed.trim().toLowerCase() !== DELETE_WORD} onClick={() => void go()}>
         {words.title}
       </button>
-      <button type="button" className="min-h-11 text-[15px] font-semibold text-fg-muted" onClick={onClose}>
+      <button type="button" className="min-h-11 text-body font-semibold text-fg-muted" onClick={onClose}>
         Cancel
       </button>
     </Sheet>

@@ -68,14 +68,14 @@ export function ClimbMedia({ climb, readOnly }: Props) {
         <button type="button" className={pill} onClick={() => setConfirming(null)}>Keep</button>
       </span>
     ) : (
-      <button type="button" className="min-h-11 text-[13px] font-semibold text-fg-muted underline decoration-hair-strong underline-offset-4" onClick={() => setConfirming(item.id)}>
+      <button type="button" className="min-h-11 text-meta font-semibold text-fg-muted underline decoration-hair-strong underline-offset-4" onClick={() => setConfirming(item.id)}>
         Delete
       </button>
     );
 
   return (
     <section className="flex flex-col gap-3" aria-label="Photos and video">
-      <h3 className="text-[15px] font-semibold">Photos</h3>
+      <h3 className="text-body font-semibold">Photos</h3>
       {photos.length > 0 && (
         <ul className="flex flex-wrap gap-3">
           {photos.map((p, i) => (
@@ -86,7 +86,7 @@ export function ClimbMedia({ climb, readOnly }: Props) {
           ))}
         </ul>
       )}
-      {photos.length === 0 && media.isSuccess && <p className="text-[15px] text-fg-muted">No photos yet.</p>}
+      {photos.length === 0 && media.isSuccess && <p className="text-body text-fg-muted">No photos yet.</p>}
       {!readOnly && photos.length < SETTER_CLIMB_MAX_PHOTOS && (
         <label className={`${pill} cursor-pointer self-start ${busy ? 'pointer-events-none opacity-40' : ''}`}>
           <input type="file" accept="image/*" className="sr-only" disabled={busy !== null} onChange={(e) => { addPhoto(e.target.files?.[0]); e.target.value = ''; }} />
@@ -94,15 +94,15 @@ export function ClimbMedia({ climb, readOnly }: Props) {
         </label>
       )}
 
-      <h3 className="pt-2 text-[15px] font-semibold">Video</h3>
+      <h3 className="pt-2 text-body font-semibold">Video</h3>
       {video ? (
         <div className="flex flex-col items-start gap-2">
           <video src={video.url} controls playsInline preload="metadata" className="aspect-video w-full max-w-md rounded-lg bg-black" aria-label="Video of this climb" />
-          <p className="text-[13px] text-fg-muted">{Math.round(video.durationS ?? 0)} seconds</p>
+          <p className="text-meta text-fg-muted">{Math.round(video.durationS ?? 0)} seconds</p>
           {!readOnly && del(video, 'video')}
         </div>
       ) : (
-        media.isSuccess && <p className="text-[15px] text-fg-muted">No video yet. Up to 60 seconds.</p>
+        media.isSuccess && <p className="text-body text-fg-muted">No video yet. Up to 60 seconds.</p>
       )}
       {!readOnly && (
         <label className={`${pill} cursor-pointer self-start ${busy ? 'pointer-events-none opacity-40' : ''}`}>
@@ -110,7 +110,7 @@ export function ClimbMedia({ climb, readOnly }: Props) {
           {busy === 'video' ? 'Uploading video…' : video ? 'Replace video' : 'Add video'}
         </label>
       )}
-      {line && <p className="text-[15px] text-ink-vermilion-text" role="alert">{line}</p>}
+      {line && <p className="text-body text-ink-vermilion-text" role="alert">{line}</p>}
     </section>
   );
 }

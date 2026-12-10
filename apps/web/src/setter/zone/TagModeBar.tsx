@@ -5,7 +5,7 @@ import { pill } from '../../design/pill';
 import { TagBadge } from '../TagBadge';
 import { BUILTIN_SETTER_TAGS, groupTags } from '../tags';
 
-const chip = 'vekt-press inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-hair-strong pl-2.5 pr-4 text-[15px] font-semibold aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg';
+const chip = 'vekt-press inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-hair-strong pl-2.5 pr-4 text-body font-semibold aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg';
 
 export function TagModeBar({ tags, picked, onPick, count, onDone, problem = null }: { tags: SetterTag[]; picked: string | null; onPick: (tag: string) => void; count: number; onDone: () => void; problem?: string | null }) {
   // Before the gym's tags load, the built-ins, as the tag sheets do.
@@ -13,7 +13,7 @@ export function TagModeBar({ tags, picked, onPick, count, onDone, problem = null
   return (
     <div className="sticky top-0 z-10 border-y border-hair bg-bg py-1" role="toolbar" aria-label="Tag climbs">
       <div className="flex items-center gap-2 px-4 lg:px-0">
-        <span className="mr-auto text-[15px] font-semibold tabular-nums" role="status">
+        <span className="mr-auto text-body font-semibold tabular-nums" role="status">
           {picked === null ? 'Pick a tag, then tap the climbs that have it.' : `${count} ${count === 1 ? 'climb has' : 'climbs have'} it`}
         </span>
         <button type="button" className={pill} onClick={onDone}>
@@ -21,7 +21,7 @@ export function TagModeBar({ tags, picked, onPick, count, onDone, problem = null
         </button>
       </div>
       {problem && (
-        <p className="px-4 pt-1 text-[15px] text-ink-vermilion-text lg:px-0" role="alert">
+        <p className="px-4 pt-1 text-body text-ink-vermilion-text lg:px-0" role="alert">
           {problem}
         </p>
       )}

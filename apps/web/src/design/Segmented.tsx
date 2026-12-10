@@ -53,7 +53,7 @@ export function Segmented<T extends string>({
               pressFeedback('tick');
             }}
             onClick={() => onChange(o.value)}
-            className="vekt-press flex h-11 min-w-11 items-stretch rounded-full text-[13px] font-medium sm:text-[15px]"
+            className="vekt-press flex h-11 min-w-11 items-stretch rounded-full text-meta font-medium sm:text-body"
           >
             <span className={['m-0.5 flex flex-1 items-center justify-center rounded-full px-3', on ? 'bg-bg text-yours font-semibold shadow-[0_1px_3px_rgb(0_0_0/0.12)] ring-1 ring-hair' : 'text-fg-muted'].join(' ')}>
               {o.label}

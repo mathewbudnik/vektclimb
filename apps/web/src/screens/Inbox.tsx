@@ -9,7 +9,7 @@ import { useInbox, useMarkSeen } from '../inbox/useInbox';
 import { useMe } from '../session';
 import { Lede } from './Stage';
 
-const action = 'vekt-press inline-flex min-h-11 items-center self-start text-[16px] font-semibold underline underline-offset-4';
+const action = 'vekt-press inline-flex min-h-11 items-center self-start text-body font-semibold underline underline-offset-4';
 
 function BackButton() {
   const router = useRouter();
@@ -31,15 +31,15 @@ function Row({ item, now }: { item: InboxItem; now: number }) {
     <>
       <Icon name={KIND_ICON[item.kind]} className="mt-0.5 size-6 shrink-0" />
       <div className="min-w-0 flex-1">
-        <p className="text-[16px] leading-[1.3] font-bold">{item.title}</p>
-        {item.detail && <p className="text-[14px] leading-[1.3] text-fg-muted">{item.detail}</p>}
+        <p className="text-body leading-[1.3] font-bold">{item.title}</p>
+        {item.detail && <p className="text-body leading-[1.3] text-fg-muted">{item.detail}</p>}
         {item.cta && item.href && (
-          <span data-inbox-cta className="mt-2 inline-flex h-10 items-center rounded-full bg-indigo px-4 text-[15px] font-semibold text-white">
+          <span data-inbox-cta className="mt-2 inline-flex h-10 items-center rounded-full bg-indigo px-4 text-body font-semibold text-white">
             {item.cta}
           </span>
         )}
       </div>
-      <time dateTime={new Date(item.at).toISOString()} className="shrink-0 pt-0.5 text-[12px] tabular-nums text-fg-muted">
+      <time dateTime={new Date(item.at).toISOString()} className="shrink-0 pt-0.5 text-caption tabular-nums text-fg-muted">
         {relativeTime(item.at, now)}
       </time>
       {item.href && !item.cta && <Icon name="caretDown" className="mt-0.5 size-5 shrink-0 -rotate-90 text-fg-muted" />}
@@ -83,7 +83,7 @@ export function InboxScreen() {
   }, [unread]); // eslint-disable-line react-hooks/exhaustive-deps
 
   let body: ReactNode;
-  if (me.isPending) body = <p className="p-4 text-[14px] text-fg-muted" aria-busy="true">Loading notifications</p>;
+  if (me.isPending) body = <p className="p-4 text-body text-fg-muted" aria-busy="true">Loading notifications</p>;
   else if (me.isError)
     body = <Retry onRetry={() => void me.refetch()} />;
   else if (!me.data)
@@ -105,7 +105,7 @@ export function InboxScreen() {
       </div>
     );
   else if (inbox.isError) body = <Retry onRetry={() => void inbox.refetch()} />;
-  else if (!inbox.data) body = <p className="p-4 text-[14px] text-fg-muted" aria-busy="true">Loading notifications</p>;
+  else if (!inbox.data) body = <p className="p-4 text-body text-fg-muted" aria-busy="true">Loading notifications</p>;
   else if (inbox.data.items.length === 0)
     body = (
       <div data-inbox-empty className="flex flex-col gap-3 px-4 py-6 lg:px-8 lg:py-10">
@@ -131,7 +131,7 @@ export function InboxScreen() {
 function Retry({ onRetry }: { onRetry: () => void }) {
   return (
     <div role="alert" data-retry className="flex flex-col items-start gap-2 px-4 py-6 lg:px-8 lg:py-10">
-      <p className="text-[20px] leading-[1.2] font-bold">Could not load notifications.</p>
+      <p className="text-title leading-[1.2] font-bold">Could not load notifications.</p>
       <button type="button" onClick={onRetry} className={action}>
         Try again
       </button>

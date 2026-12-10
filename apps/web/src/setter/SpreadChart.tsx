@@ -32,10 +32,10 @@ export function SpreadChart({ planned, expected = null, compact = false, kind = 
         const tick = expected?.[k] ? px(expected[k] ?? 0) : null;
         return (
           <div key={k} className="relative flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
-            <span className="text-[12px] font-semibold tabular-nums" style={{ marginBottom: labelLift(bar, tick) }}>{planned[k] ?? ''}</span>
+            <span className="text-caption font-semibold tabular-nums" style={{ marginBottom: labelLift(bar, tick) }}>{planned[k] ?? ''}</span>
             <div className={`w-full rounded-t ${planned[k] ? 'bg-fg' : 'bg-hair'}`} style={{ height: `${bar}px` }} />
             {tick !== null && <div className="absolute inset-x-0 h-0.5 bg-ink-vermilion-text" style={{ bottom: `${tick + 18}px` }} aria-hidden="true" />}
-            <span className="text-[11px] text-fg-muted">{kind === 'rope' ? shortRope(k) : k === 'none' ? 'V?' : `V${k}`}</span>
+            <span className="text-caption text-fg-muted">{kind === 'rope' ? shortRope(k) : k === 'none' ? 'V?' : `V${k}`}</span>
           </div>
         );
       })}
@@ -48,7 +48,7 @@ export function GapLines({ targets, planned }: { targets: GradeTargets | null; p
   const found = gaps(targets, planned);
   if (found.length === 0) return null;
   return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[14px]" aria-label="Against the targets">
+    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-body" aria-label="Against the targets">
       {found.map((g) => (
         <li key={g.grade} className={g.diff < 0 ? 'font-semibold text-ink-vermilion-text' : 'text-fg-muted'}>{g.text}</li>
       ))}

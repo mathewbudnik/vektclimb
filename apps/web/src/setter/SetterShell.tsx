@@ -24,7 +24,7 @@ type Props = {
   children: ReactNode;
 };
 
-const navItem = 'flex min-h-11 items-center rounded-lg px-3 text-left text-[15px] font-semibold hover:bg-tile';
+const navItem = 'flex min-h-11 items-center rounded-lg px-3 text-left text-body font-semibold hover:bg-tile';
 
 /** A section link. `active` decides the highlight when the address alone can't (Gym and Map share a path). */
 function NavLink({ to, search, active, children, onClick }: { to: string; search?: Record<string, string>; active?: boolean; children: ReactNode; onClick?: () => void }) {
@@ -59,13 +59,13 @@ function WallLinks({ slug, onPick }: { slug: string; onPick?: () => void }) {
         .filter(([, list]) => list.length > 0)
         .map(([label, list]) => (
           <div key={label} className="mt-4 flex flex-col">
-            <p className="px-3 pb-1 text-[13px] font-semibold text-fg-muted">{label}</p>
+            <p className="px-3 pb-1 text-meta font-semibold text-fg-muted">{label}</p>
             {list.map((w) => (
               <Link
                 key={w.id}
                 to={`/setter/${slug}/wall/${w.id}`}
                 onClick={onPick}
-                className="flex min-h-10 items-center rounded-lg px-3 text-[15px] text-fg-muted hover:bg-tile data-[status=active]:bg-tile data-[status=active]:text-fg"
+                className="flex min-h-10 items-center rounded-lg px-3 text-body text-fg-muted hover:bg-tile data-[status=active]:bg-tile data-[status=active]:text-fg"
               >
                 {wallLabel(slug, w.name)}
               </Link>
@@ -91,7 +91,7 @@ function Sidebar({ gym, onPick }: { gym: Props['gym']; onPick?: () => void }) {
   const home = gym ? pathname === `/setter/${gym.slug}` : false;
   const account = me.data && (
     <>
-      <p className="truncate px-3 text-[13px] text-fg-muted">{me.data.email}</p>
+      <p className="truncate px-3 text-meta text-fg-muted">{me.data.email}</p>
       {(me.data.gyms.length ?? 0) > 1 && <NavLink to="/setter" onClick={onPick}>Switch gym</NavLink>}
       <NavLink to="/" onClick={onPick}>Climber app</NavLink>
       <button type="button" onClick={out} className={`${navItem} text-fg-muted`}>
@@ -102,8 +102,8 @@ function Sidebar({ gym, onPick }: { gym: Props['gym']; onPick?: () => void }) {
   return (
     <nav className="flex h-full flex-col overflow-y-auto overscroll-contain p-3" aria-label="Setter sections">
       <div className="px-3 pb-3 pt-1">
-        <p className="text-[13px] font-semibold text-fg-muted">VEKT setter</p>
-        {gym && <p className="mt-1 text-[17px] font-semibold">{gym.name}</p>}
+        <p className="text-meta font-semibold text-fg-muted">VEKT setter</p>
+        {gym && <p className="mt-1 text-heading font-semibold">{gym.name}</p>}
       </div>
       {gym && (
         <>
@@ -116,7 +116,7 @@ function Sidebar({ gym, onPick }: { gym: Props['gym']; onPick?: () => void }) {
             <NavLink to={`/setter/${gym.slug}/assignment`} active={[`/setter/${gym.slug}/assignment`, `/setter/${gym.slug}/plan`].includes(pathname)} onClick={onPick}>Assignment</NavLink>
             <button type="button" aria-expanded={profile} onClick={() => setProfile((p) => !p)} className={`${navItem} justify-between ${profile ? 'text-fg' : 'text-fg-muted'}`}>
               Profile
-              <span aria-hidden="true" className="text-[13px]">{profile ? '▴' : '▾'}</span>
+              <span aria-hidden="true" className="text-meta">{profile ? '▴' : '▾'}</span>
             </button>
             {profile && <div className="ml-3 flex flex-col gap-1 border-l border-hair pl-2">{account}</div>}
           </div>
@@ -217,9 +217,9 @@ export function SetterShell({ gym, title, back, action, children }: Props) {
 
 /** A full-width message in the content area: loading, errors, empty lists. */
 export function Note({ children }: { children: ReactNode }) {
-  return <p className="px-4 py-6 text-[15px] text-fg-muted lg:px-8">{children}</p>;
+  return <p className="px-4 py-6 text-body text-fg-muted lg:px-8">{children}</p>;
 }
 
 /** The indigo pill for a screen's one main action. */
 export const primary =
-  'vekt-press inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-indigo px-5 text-[15px] font-semibold text-white disabled:opacity-40';
+  'vekt-press inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-indigo px-5 text-body font-semibold text-white disabled:opacity-40';

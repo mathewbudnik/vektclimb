@@ -117,7 +117,7 @@ export function RespectBar({ sessionId, tally, own, name, onComment, onShare, co
   return (
     <div className="flex flex-col">
       {line && (
-        <p data-social-line className="px-4 pt-2.5 text-[13px] text-fg-muted tabular-nums">
+        <p data-social-line className="px-4 pt-2.5 text-meta text-fg-muted tabular-nums">
           {line}
         </p>
       )}
@@ -141,7 +141,7 @@ export function RespectBar({ sessionId, tally, own, name, onComment, onShare, co
         </button>
       </div>
       {error && (
-        <p role="alert" className="px-4 pb-2 text-[13px] text-fg">
+        <p role="alert" className="px-4 pb-2 text-meta text-fg">
           Could not give respect. Try again.
         </p>
       )}
@@ -163,13 +163,13 @@ export function RespectButton({ sessionId, tally, own, name, cache }: { sessionI
         aria-label={own ? `Respect on your session: ${count}` : `Give ${name} respect`}
         disabled={own}
         onClick={() => void toggle()}
-        className={`vekt-press -mr-2 inline-flex min-h-11 min-w-11 items-center justify-center gap-1 px-2 text-[13px] tabular-nums disabled:cursor-default ${on && !own ? 'text-yours' : 'text-fg-muted'}`}
+        className={`vekt-press -mr-2 inline-flex min-h-11 min-w-11 items-center justify-center gap-1 px-2 text-meta tabular-nums disabled:cursor-default ${on && !own ? 'text-yours' : 'text-fg-muted'}`}
       >
         <RemixIcon filled={on && !own} className="size-[18px]" name="thumbUp" />
         {count > 0 && <span>{count}</span>}
       </button>
       {error && (
-        <span role="alert" className="text-[12px] text-fg">
+        <span role="alert" className="text-caption text-fg">
           Could not give respect. Try again.
         </span>
       )}

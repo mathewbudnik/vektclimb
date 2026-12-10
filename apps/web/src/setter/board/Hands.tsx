@@ -8,14 +8,14 @@ export function Hands({ hands, me, ropeWalls }: { hands: Hand[]; me: string; rop
   const holding = hands.filter((h) => h.stretches.length > 0);
   return (
     <section aria-label="Hands" className="px-4 py-4 lg:px-0">
-      <h2 className="mb-2 text-[17px] font-semibold">Hands</h2>
+      <h2 className="mb-2 text-heading font-semibold">Hands</h2>
       {holding.length === 0 ? (
-        <p className="text-[15px] text-fg-muted">Nobody has picked yet.</p>
+        <p className="text-body text-fg-muted">Nobody has picked yet.</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {holding.map((h) =>
             h.stretches.map((s, i) => (
-              <li key={`${h.staffId}|${s.wallName}|${s.n}`} className="flex gap-2 text-[15px]">
+              <li key={`${h.staffId}|${s.wallName}|${s.n}`} className="flex gap-2 text-body">
                 <span className="w-20 shrink-0 truncate font-semibold">
                   {i === 0 ? (h.staffId === me ? 'You' : h.name) : <span className="sr-only">{h.staffId === me ? 'You' : h.name}</span>}
                 </span>

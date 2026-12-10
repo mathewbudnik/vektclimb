@@ -45,7 +45,7 @@ function writeFeedView(view: FeedView): void {
   }
 }
 
-const quiet = 'px-4 py-4 text-[15px] text-fg-muted';
+const quiet = 'px-4 py-4 text-body text-fg-muted';
 /** The 8 px tile band between cards and sections (Strava pass). */
 const band = 'border-b-8 border-tile';
 
@@ -71,7 +71,7 @@ function Card({ card, view, now, meId, meName, go }: { card: FeedCard; view: Fee
 function LoadError({ retry }: { retry: () => void }) {
   return (
     <div role="alert" className="flex flex-col items-start gap-3 px-4 py-6">
-      <p className="text-[17px] font-semibold">Could not load the feed.</p>
+      <p className="text-heading font-semibold">Could not load the feed.</p>
       <button type="button" onClick={retry} className={pill}>
         Try again
       </button>
@@ -96,7 +96,7 @@ export function FeedList({ view, meId, meName = 'You', go }: { view: FeedView; m
     <>
       {suggestions !== null && (
         <section data-feed-empty className={`flex flex-col ${band}`}>
-          <h2 className="px-4 pt-4 pb-1 text-[15px] font-semibold">You don't follow anyone yet</h2>
+          <h2 className="px-4 pt-4 pb-1 text-body font-semibold">You don't follow anyone yet</h2>
           <Suggestions people={suggestions} />
         </section>
       )}
@@ -108,7 +108,7 @@ export function FeedList({ view, meId, meName = 'You', go }: { view: FeedView; m
         ))}
       </ul>
       {last?.caughtUp ? (
-        <p data-feed-end className="px-4 py-6 text-center text-[15px] text-fg-muted">
+        <p data-feed-end className="px-4 py-6 text-center text-body text-fg-muted">
           That's the last four weeks. Go climb.
         </p>
       ) : (
@@ -154,7 +154,7 @@ export function FeedScreen() {
   else if (!user || !user.profileComplete)
     body = (
       <div className="flex flex-col items-start gap-3 px-4 py-6">
-        <Link to="/onboarding" className="vekt-cta text-[15px]">
+        <Link to="/onboarding" className="vekt-cta text-body">
           {user ? 'Finish profile' : 'Sign in'}
         </Link>
       </div>

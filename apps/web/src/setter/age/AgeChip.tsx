@@ -18,7 +18,7 @@ const STYLE = {
   slow: 'bg-tile text-fg-muted',
 } as const;
 const DOT = { orange: 'bg-age-orange-dot', red: 'bg-age-red-dot' } as const;
-const CHIP = 'inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 align-middle text-[12px] font-semibold leading-5 tabular-nums';
+const CHIP = 'inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 align-middle text-caption font-semibold leading-5 tabular-nums';
 
 export function AgeChip({ ageDays, rotationWeeks, limitWeeks = rotationWeeks, where }: Props) {
   if (ageDays == null) return null;

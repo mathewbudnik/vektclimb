@@ -80,8 +80,8 @@ export function MapKeyRows({ view }: { view: MapView }) {
       {KEY_LINES[view].map((r) => (
         <li key={r.title} data-key-row className="flex items-center gap-3">
           <SwatchArt kind={r.swatch} />
-          <span className="min-w-0 text-[13px] leading-snug text-fg-muted">
-            <span className="text-[14px] font-semibold text-fg">{r.title}</span> — {r.text}
+          <span className="min-w-0 text-meta leading-snug text-fg-muted">
+            <span className="text-body font-semibold text-fg">{r.title}</span> — {r.text}
           </span>
         </li>
       ))}

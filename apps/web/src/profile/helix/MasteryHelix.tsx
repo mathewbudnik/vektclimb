@@ -141,7 +141,7 @@ export function MasteryHelix({ mastery }: { mastery: HelixMastery }) {
               type="button"
               data-pillar-pill={p}
               onClick={() => enterInspect({ pillar: p })}
-              className="vekt-press inline-flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-full border border-hair-strong bg-tile px-1.5 text-[11px] font-semibold whitespace-nowrap hover:border-fg sm:gap-1.5 sm:px-3 sm:text-[13px]"
+              className="vekt-press inline-flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-full border border-hair-strong bg-tile px-1.5 text-caption font-semibold whitespace-nowrap hover:border-fg sm:gap-1.5 sm:px-3 sm:text-meta"
             >
               <span
                 className="size-2 shrink-0 rounded-full ring-1 ring-ink/25"
@@ -165,15 +165,15 @@ export function MasteryHelix({ mastery }: { mastery: HelixMastery }) {
       {/* Clean typographic header (matches Divisions header: bold title left, muted count right, zero boxes) */}
       <div className="flex items-baseline justify-between gap-3">
         <div className="min-w-0">
-          <h2 data-helix-archetype className="text-[20px] leading-tight font-bold">
+          <h2 data-helix-archetype className="text-title leading-tight font-bold">
             {metrics.archetype}
           </h2>
-          <p className="mt-0.5 text-[14px] text-fg-muted tabular-nums">
+          <p className="mt-0.5 text-body text-fg-muted tabular-nums">
             Level {metrics.overallLevel} · {metrics.masteredCount} mastered
           </p>
         </div>
         {/* Counts only sends of climbs with a style, so "0 sends" after real sends read as lost climbs. */}
-        <span data-helix-sends className="shrink-0 text-[15px] text-fg-muted tabular-nums">
+        <span data-helix-sends className="shrink-0 text-body text-fg-muted tabular-nums">
           {metrics.totalSends === 0 ? 'No styles yet' : `${metrics.totalSends} ${metrics.totalSends === 1 ? 'send' : 'sends'}`}
         </span>
       </div>
@@ -196,18 +196,18 @@ export function MasteryHelix({ mastery }: { mastery: HelixMastery }) {
               type="button"
               data-helix-back
               onClick={back}
-              className="vekt-press -ml-1 inline-flex min-h-11 items-center gap-1 px-2 text-[15px] font-semibold"
+              className="vekt-press -ml-1 inline-flex min-h-11 items-center gap-1 px-2 text-body font-semibold"
             >
               <svg viewBox="0 0 16 16" className="size-4" aria-hidden="true">
                 <path d="M10 2 4 8l6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
               Back
             </button>
-            <span data-helix-inspect-title className="truncate text-[16px] font-bold">
+            <span data-helix-inspect-title className="truncate text-body font-bold">
               {inspectTitle}
             </span>
             {wide ? (
-              <span className="text-[13px] text-fg-muted">
+              <span className="text-meta text-fg-muted">
                 {nav.depth === 'inspect' ? 'Drag to rotate · Tap style' : PILLAR_TITLE[selectedNode?.pillar ?? 'terrain']}
               </span>
             ) : (
@@ -216,7 +216,7 @@ export function MasteryHelix({ mastery }: { mastery: HelixMastery }) {
                 data-helix-3d
                 aria-pressed={force3d}
                 onClick={() => setForce3d((on) => !on)}
-                className="vekt-press min-h-11 shrink-0 rounded-full border border-hair-strong px-3 text-[14px] font-semibold"
+                className="vekt-press min-h-11 shrink-0 rounded-full border border-hair-strong px-3 text-body font-semibold"
               >
                 {force3d ? '2D' : '3D'}
               </button>
@@ -268,7 +268,7 @@ export function MasteryHelix({ mastery }: { mastery: HelixMastery }) {
         {expanded && nav.depth === 'inspect' && (
           <div className="flex shrink-0 justify-center border-t border-hair bg-bg px-3 py-2">
             <div
-              className="grid w-full max-w-[440px] grid-cols-4 rounded-full border border-hair-strong p-0.5 text-[13px] font-semibold"
+              className="grid w-full max-w-[440px] grid-cols-4 rounded-full border border-hair-strong p-0.5 text-meta font-semibold"
               role="group"
               aria-label="Spotlight pillar"
             >
@@ -312,7 +312,7 @@ export function MasteryHelix({ mastery }: { mastery: HelixMastery }) {
 
 function HelixPending() {
   return (
-    <div data-helix-pending className="flex size-full items-center justify-center text-[14px] text-fg-muted">
+    <div data-helix-pending className="flex size-full items-center justify-center text-body text-fg-muted">
       Drawing your helix…
     </div>
   );

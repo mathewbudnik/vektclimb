@@ -6,7 +6,7 @@ import type { Sides } from './territoryCopy';
 /** The one line over the map, beside the view switch: "Low Tide holds 3 of 6 sections" on the Crew Map, "4 held · 2 contested" on the Individual Map. */
 export function MapHeader({ text }: { text: string }) {
   return (
-    <p data-map-header role="status" className="line-clamp-2 min-w-0 text-[13px] leading-tight text-fg-muted">
+    <p data-map-header role="status" className="line-clamp-2 min-w-0 text-meta leading-tight text-fg-muted">
       {text}
     </p>
   );
@@ -20,7 +20,7 @@ export function CrewLegend({ map, viewerSide, sides }: { map: CrewMapDTO; viewer
     <ChipRow>
       <ul data-crew-legend className="flex h-8 shrink-0 items-center gap-x-3 rounded-full bg-tile/90 px-3">
         {rows.map((r) => (
-          <li key={r.side} data-legend-side={r.side} className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[12.5px]">
+          <li key={r.side} data-legend-side={r.side} className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-meta">
             <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full border border-hair-strong" style={{ background: r.ink }} />
             <span className={r.side === viewerSide ? 'font-semibold' : undefined}>{r.side === viewerSide ? `${r.name} (you)` : r.name}</span>
             <span className="tabular-nums text-fg-muted">{r.held}</span>

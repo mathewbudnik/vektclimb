@@ -11,7 +11,7 @@ import { useDna } from './useDna';
 
 const LazyDnaHelix3d = lazy(() => import('./DnaHelix3d').then((m) => ({ default: m.DnaHelix3d })));
 
-const ACTION = 'vekt-press inline-flex min-h-11 items-center self-start px-2 text-[15px] font-medium underline underline-offset-4';
+const ACTION = 'vekt-press inline-flex min-h-11 items-center self-start px-2 text-body font-medium underline underline-offset-4';
 
 /** Can this browser open a WebGL context? Checked once; the test context is released straight away. */
 let webglChecked: boolean | null = null;
@@ -47,16 +47,16 @@ function Heading({ dna }: { dna: Dna }) {
   const top = dna.top.map((id) => dna.skills.find((s) => s.id === id)).filter((s) => s != null);
   return (
     <div className="flex flex-col gap-1">
-      <p data-dna-style className="text-[22px] leading-[1.15] font-semibold">
+      <p data-dna-style className="text-title leading-[1.15] font-semibold">
         {title}
       </p>
       {note && (
-        <p data-dna-note className="text-[15px] text-fg-muted">
+        <p data-dna-note className="text-body text-fg-muted">
           {note}
         </p>
       )}
       {top.length > 0 && (
-        <p data-dna-top className="flex flex-wrap gap-x-4 text-[15px] font-medium tabular-nums">
+        <p data-dna-top className="flex flex-wrap gap-x-4 text-body font-medium tabular-nums">
           {top.map((s) => (
             <span key={s.id}>{skillWithGrade(s)}</span>
           ))}
@@ -143,7 +143,7 @@ export function ClimberDna() {
   const dna = useDna(true);
   if (dna.isPending) {
     return (
-      <p className="text-[15px] text-fg-muted" aria-busy="true">
+      <p className="text-body text-fg-muted" aria-busy="true">
         Reading your DNA.
       </p>
     );
@@ -151,7 +151,7 @@ export function ClimberDna() {
   if (dna.isError) {
     return (
       <div className="flex flex-col gap-1">
-        <p className="text-[15px]">Your DNA didn't load.</p>
+        <p className="text-body">Your DNA didn't load.</p>
         <button type="button" className={`${ACTION} -ml-2`} onClick={() => void dna.refetch()}>
           Try again
         </button>

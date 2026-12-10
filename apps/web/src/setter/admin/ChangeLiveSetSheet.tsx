@@ -38,8 +38,8 @@ const row = 'flex min-h-14 w-full items-center justify-between gap-3 rounded-xl 
 function SetLine({ s }: { s: LiveSetChoice }) {
   return (
     <span className="min-w-0">
-      <span className="block truncate text-[15px] font-semibold">{s.name}</span>
-      <span className="block text-[13px] text-fg-muted">
+      <span className="block truncate text-body font-semibold">{s.name}</span>
+      <span className="block text-meta text-fg-muted">
         Set {day(s.setDate)} · {s.climbs > 0 ? nClimbs(s.climbs) : 'Nothing left to put up'}
       </span>
     </span>
@@ -53,7 +53,7 @@ export function ChangeLiveSetSheet({ wall, onDone, onClose }: { wall: AdminWall;
   const [error, setError] = useState<string | null>(null);
   const label = `Change the live set on ${wall.shown}`;
   const cancel = (
-    <button type="button" className="min-h-11 text-[15px] font-semibold text-fg-muted" onClick={onClose}>
+    <button type="button" className="min-h-11 text-body font-semibold text-fg-muted" onClick={onClose}>
       Cancel
     </button>
   );
@@ -61,8 +61,8 @@ export function ChangeLiveSetSheet({ wall, onDone, onClose }: { wall: AdminWall;
   if (!choices.data)
     return (
       <Sheet label={label} onClose={onClose}>
-        <h2 className="text-[17px] font-semibold">{label}</h2>
-        <p className="text-[15px] text-fg-muted">{choices.isError ? 'The sets didn’t load. Try again.' : 'Loading…'}</p>
+        <h2 className="text-heading font-semibold">{label}</h2>
+        <p className="text-body text-fg-muted">{choices.isError ? 'The sets didn’t load. Try again.' : 'Loading…'}</p>
         {cancel}
       </Sheet>
     );
@@ -85,17 +85,17 @@ export function ChangeLiveSetSheet({ wall, onDone, onClose }: { wall: AdminWall;
     };
     return (
       <Sheet label={words.title} onClose={onClose}>
-        <h2 className="text-[17px] font-semibold">{words.title}?</h2>
-        <ul className="flex flex-col gap-2 text-[15px]">
+        <h2 className="text-heading font-semibold">{words.title}?</h2>
+        <ul className="flex flex-col gap-2 text-body">
           {words.lines.map((l, i) => (
             <li key={l} className={i === 2 ? 'text-fg-muted' : 'text-fg'}>{l}</li>
           ))}
         </ul>
-        {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
+        {error && <p className="text-body text-ink-vermilion-text" role="alert">{error}</p>}
         <button type="button" className={primary} disabled={busy} onClick={() => void go()}>
           Put it back up
         </button>
-        <button type="button" className="min-h-11 text-[15px] font-semibold text-fg-muted" disabled={busy} onClick={() => (setPicked(null), setError(null))}>
+        <button type="button" className="min-h-11 text-body font-semibold text-fg-muted" disabled={busy} onClick={() => (setPicked(null), setError(null))}>
           Back
         </button>
       </Sheet>
@@ -104,20 +104,20 @@ export function ChangeLiveSetSheet({ wall, onDone, onClose }: { wall: AdminWall;
 
   return (
     <Sheet label={label} onClose={onClose}>
-      <h2 className="text-[17px] font-semibold">{label}</h2>
+      <h2 className="text-heading font-semibold">{label}</h2>
       <section className="flex flex-col gap-1">
-        <h3 className="text-[13px] font-semibold uppercase tracking-wide text-fg-muted">Up now</h3>
-        {current ? <SetLine s={current} /> : <p className="text-[15px] text-fg-muted">Nothing is up.</p>}
+        <h3 className="text-meta font-semibold uppercase tracking-wide text-fg-muted">Up now</h3>
+        {current ? <SetLine s={current} /> : <p className="text-body text-fg-muted">Nothing is up.</p>}
       </section>
       <section className="flex flex-col gap-2">
-        <h3 className="text-[13px] font-semibold uppercase tracking-wide text-fg-muted">Older sets</h3>
+        <h3 className="text-meta font-semibold uppercase tracking-wide text-fg-muted">Older sets</h3>
         {past.length === 0 ? (
-          <p className="text-[15px] text-fg-muted">This wall has no older set to put back up.</p>
+          <p className="text-body text-fg-muted">This wall has no older set to put back up.</p>
         ) : (
           past.map((s) => (
             <button key={s.id} type="button" className={row} disabled={s.climbs === 0} onClick={() => setPicked(s)}>
               <SetLine s={s} />
-              <span aria-hidden="true" className="text-[20px] text-fg-muted">›</span>
+              <span aria-hidden="true" className="text-title text-fg-muted">›</span>
             </button>
           ))
         )}

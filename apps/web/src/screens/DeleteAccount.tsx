@@ -35,24 +35,24 @@ function DeleteForm() {
   return (
     <div className="flex max-w-[480px] flex-col gap-5">
       <section className="flex flex-col gap-2">
-        <h2 className="text-[17px] font-semibold">What goes</h2>
-        <ul className="flex list-disc flex-col gap-1 pl-5 text-[17px] leading-[1.4]">
+        <h2 className="text-heading font-semibold">What goes</h2>
+        <ul className="flex list-disc flex-col gap-1 pl-5 text-heading leading-[1.4]">
           {GOES.map((g) => (
             <li key={g}>{g}</li>
           ))}
         </ul>
       </section>
-      <p className="text-[17px] leading-[1.4] font-medium">You have 30 days to change your mind by signing back in.</p>
+      <p className="text-heading leading-[1.4] font-medium">You have 30 days to change your mind by signing back in.</p>
       <Download label="Export first" blurb={false} />
       <button
         type="button"
         disabled={busy}
         onClick={() => void remove()}
-        className="vekt-press min-h-12 self-start rounded-lg bg-red px-5 text-[17px] font-bold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-50"
+        className="vekt-press min-h-12 self-start rounded-lg bg-red px-5 text-heading font-bold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-50"
       >
         Delete my account
       </button>
-      <p role="alert" className="min-h-5 text-[15px] font-medium">
+      <p role="alert" className="min-h-5 text-body font-medium">
         {error}
       </p>
     </div>
@@ -62,7 +62,7 @@ function DeleteForm() {
 export function DeleteAccountScreen() {
   const me = useMe();
   let body;
-  if (me.isPending) body = <p className="text-[14px] text-fg-muted" aria-busy="true">Loading</p>;
+  if (me.isPending) body = <p className="text-body text-fg-muted" aria-busy="true">Loading</p>;
   else if (!me.data || me.data.birthYear == null)
     body = (
       <div className="flex flex-col gap-4">

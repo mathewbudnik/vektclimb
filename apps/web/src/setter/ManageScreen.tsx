@@ -38,11 +38,11 @@ export function ManageScreen() {
           if (rows.length === 0) return null;
           return (
             <section key={group.title} className="mb-6">
-              <h2 className="pb-2 text-[13px] font-semibold text-fg-muted">{group.title}</h2>
+              <h2 className="pb-2 text-meta font-semibold text-fg-muted">{group.title}</h2>
               <ul className="divide-y divide-hair rounded-xl border border-hair">
                 {rows.map((r) => (
                   <li key={r.to}>
-                    <Link to={`/setter/${slug}/${r.to}`} className="flex min-h-12 items-center justify-between px-4 text-[16px] font-semibold">
+                    <Link to={`/setter/${slug}/${r.to}`} className="flex min-h-12 items-center justify-between px-4 text-body font-semibold">
                       {r.label}
                       <span aria-hidden="true" className="text-fg-muted">›</span>
                     </Link>

@@ -11,14 +11,14 @@ import { pill } from '../design/pill';
 import { Note, SetterShell, primary } from './SetterShell';
 import { Swatch } from './Swatch';
 
-const input = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-2 text-[16px] outline-none focus:border-fg';
+const input = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-2 text-body outline-none focus:border-fg';
 
 type Draft = { name: string; hex: string; hex2: string | null; gradeStart: number | null; gradeEnd: number | null; sort: number; family: ColorFamily | null };
 const draftOf = (c: SetterColor): Draft => ({ name: c.name, hex: c.hex, hex2: c.hex2, gradeStart: c.gradeStart, gradeEnd: c.gradeEnd, sort: c.sort, family: c.family });
 
 function GradeSelect({ label, value, onChange }: { label: string; value: number | null; onChange: (n: number | null) => void }) {
   return (
-    <label className="flex flex-col gap-1 text-[13px] font-semibold text-fg-muted">
+    <label className="flex flex-col gap-1 text-meta font-semibold text-fg-muted">
       {label}
       <select className={input} value={value ?? ''} onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))}>
         <option value="">—</option>
@@ -34,7 +34,7 @@ const FAMILIES: ColorFamily[] = ['warm', 'cool', 'neutral'];
 
 function FamilyControl({ value, onChange }: { value: ColorFamily; onChange: (f: ColorFamily) => void }) {
   return (
-    <fieldset className="flex flex-col gap-1 text-[13px] font-semibold text-fg-muted">
+    <fieldset className="flex flex-col gap-1 text-meta font-semibold text-fg-muted">
       <legend className="mb-1">Family</legend>
       <div className="flex gap-1">
         {FAMILIES.map((f) => (
@@ -42,7 +42,7 @@ function FamilyControl({ value, onChange }: { value: ColorFamily; onChange: (f: 
             key={f}
             type="button"
             aria-pressed={value === f}
-            className={`min-h-11 flex-1 rounded-lg border px-2 text-[15px] capitalize ${value === f ? 'border-fg bg-tile text-fg' : 'border-hair-strong text-fg-muted'}`}
+            className={`min-h-11 flex-1 rounded-lg border px-2 text-body capitalize ${value === f ? 'border-fg bg-tile text-fg' : 'border-hair-strong text-fg-muted'}`}
             onClick={() => onChange(f)}
           >
             {f}
@@ -72,7 +72,7 @@ function ColorForm({ start, onSave, onCancel, label }: { start: Draft; onSave: (
     <div className="grid grid-cols-[3rem_1fr] gap-x-3 gap-y-2 lg:grid-cols-[3rem_minmax(8rem,1fr)_14rem_6rem_6rem_6rem_5rem_auto] lg:items-end">
       <div className="row-span-4 flex flex-col gap-1 lg:row-span-1">
         <input aria-label="Colour" type="color" className="h-11 w-12 rounded-lg border border-hair-strong bg-bg" value={d.hex} onChange={(e) => setD({ ...d, hex: e.target.value })} />
-        <label className="flex min-h-11 items-center gap-1.5 text-[13px] text-fg-muted">
+        <label className="flex min-h-11 items-center gap-1.5 text-meta text-fg-muted">
           <input type="checkbox" className="size-5" checked={d.hex2 != null} onChange={(e) => setD({ ...d, hex2: e.target.checked ? '#000000' : null })} />
           2nd
         </label>
@@ -80,7 +80,7 @@ function ColorForm({ start, onSave, onCancel, label }: { start: Draft; onSave: (
           <input aria-label="Second colour" type="color" className="h-11 w-12 rounded-lg border border-hair-strong bg-bg" value={d.hex2} onChange={(e) => setD({ ...d, hex2: e.target.value })} />
         )}
       </div>
-      <label className="flex flex-col gap-1 text-[13px] font-semibold text-fg-muted">
+      <label className="flex flex-col gap-1 text-meta font-semibold text-fg-muted">
         Name
         <input className={input} maxLength={30} value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} />
       </label>
@@ -90,7 +90,7 @@ function ColorForm({ start, onSave, onCancel, label }: { start: Draft; onSave: (
       <div className="grid grid-cols-3 gap-2 lg:contents">
         <GradeSelect label="From" value={d.gradeStart} onChange={(n) => setD({ ...d, gradeStart: n })} />
         <GradeSelect label="To" value={d.gradeEnd} onChange={(n) => setD({ ...d, gradeEnd: n })} />
-        <label className="flex flex-col gap-1 text-[13px] font-semibold text-fg-muted">
+        <label className="flex flex-col gap-1 text-meta font-semibold text-fg-muted">
           Order
           <input className={input} inputMode="numeric" value={d.sort} onChange={(e) => setD({ ...d, sort: Number(e.target.value.replace(/\D/g, '')) || 0 })} />
         </label>
@@ -100,11 +100,11 @@ function ColorForm({ start, onSave, onCancel, label }: { start: Draft; onSave: (
           {label}
         </button>
         {onCancel && (
-          <button type="button" className="min-h-11 rounded-full px-3 text-[15px] font-semibold text-fg-muted" onClick={onCancel}>
+          <button type="button" className="min-h-11 rounded-full px-3 text-body font-semibold text-fg-muted" onClick={onCancel}>
             Cancel
           </button>
         )}
-        {failed && <span className="text-[13px] text-ink-vermilion-text" role="alert">Didn’t save</span>}
+        {failed && <span className="text-meta text-ink-vermilion-text" role="alert">Didn’t save</span>}
       </div>
     </div>
   );
@@ -129,7 +129,7 @@ function ClashSection({ slug, colors, readOnly = false }: { slug: string; colors
     }
   };
   const pick = (label: string, value: string, set: (v: string) => void) => (
-    <label className="flex flex-col gap-1 text-[13px] font-semibold text-fg-muted">
+    <label className="flex flex-col gap-1 text-meta font-semibold text-fg-muted">
       {label}
       <select className={input} value={value} onChange={(e) => set(e.target.value)}>
         <option value="">—</option>
@@ -141,22 +141,22 @@ function ClashSection({ slug, colors, readOnly = false }: { slug: string; colors
   );
   return (
     <section className="border-t border-hair px-4 py-4 lg:px-8" aria-labelledby="clash-title">
-      <h2 id="clash-title" className="mb-1 text-[17px] font-semibold">Hard to tell apart</h2>
-      <p className="mb-3 text-[13px] text-fg-muted">Setting these two on one wall raises a warning.</p>
+      <h2 id="clash-title" className="mb-1 text-heading font-semibold">Hard to tell apart</h2>
+      <p className="mb-3 text-meta text-fg-muted">Setting these two on one wall raises a warning.</p>
       <ul className="mb-3 divide-y divide-hair">
         {(clashes.data ?? []).map((p) => (
-          <li key={`${p.a}:${p.b}`} className="flex items-center justify-between gap-3 py-2 text-[15px]">
+          <li key={`${p.a}:${p.b}`} className="flex items-center justify-between gap-3 py-2 text-body">
             <span>{nameOf(p.a)} and {nameOf(p.b)}</span>
             {!readOnly && (
-              <button type="button" className="min-h-11 rounded-full px-3 text-[15px] font-semibold text-fg-muted" aria-label={`Remove ${nameOf(p.a)} and ${nameOf(p.b)}`} onClick={() => write('DELETE', p)}>
+              <button type="button" className="min-h-11 rounded-full px-3 text-body font-semibold text-fg-muted" aria-label={`Remove ${nameOf(p.a)} and ${nameOf(p.b)}`} onClick={() => write('DELETE', p)}>
                 Remove
               </button>
             )}
           </li>
         ))}
       </ul>
-      {clashes.isError && <p className="mb-3 text-[15px] text-ink-vermilion-text" role="alert">The pairs didn’t load.</p>}
-      {clashes.data?.length === 0 && <p className="mb-3 text-[15px] text-fg-muted">No pairs yet.</p>}
+      {clashes.isError && <p className="mb-3 text-body text-ink-vermilion-text" role="alert">The pairs didn’t load.</p>}
+      {clashes.data?.length === 0 && <p className="mb-3 text-body text-fg-muted">No pairs yet.</p>}
       {!readOnly && (
         <div className="grid grid-cols-2 gap-2 lg:max-w-xl lg:grid-cols-[1fr_1fr_auto] lg:items-end">
           {pick('First colour', a, setA)}
@@ -176,7 +176,7 @@ function ClashSection({ slug, colors, readOnly = false }: { slug: string; colors
           </button>
         </div>
       )}
-      {failed && <p className="mt-2 text-[13px] text-ink-vermilion-text" role="alert">Didn’t save</p>}
+      {failed && <p className="mt-2 text-meta text-ink-vermilion-text" role="alert">Didn’t save</p>}
     </section>
   );
 }
@@ -207,12 +207,12 @@ function RetireColor({ slug, color }: { slug: string; color: SetterColor }) {
             Retire
           </button>
         </div>
-        {problem && <p className="text-[15px] text-ink-vermilion-text" role="alert">{problem}</p>}
+        {problem && <p className="text-body text-ink-vermilion-text" role="alert">{problem}</p>}
       </div>
     );
   return (
     <div className="mt-3 flex flex-col gap-2" role="group" aria-label={`Retire ${color.name}`}>
-      <p className="text-[15px]">{retireAsk(color.name)}</p>
+      <p className="text-body">{retireAsk(color.name)}</p>
       <div className="flex gap-2">
         <button type="button" className={`${pill} text-ink-vermilion-text`} disabled={busy} onClick={() => void retire()}>
           Retire {color.name.toLowerCase()}
@@ -238,10 +238,10 @@ export function ColorsScreen() {
   if (g.role !== 'admin') {
     return (
       <SetterShell gym={shell} title="Colours">
-        <p className="px-4 py-3 text-[15px] text-fg-muted lg:px-8">Only a head setter can change these.</p>
+        <p className="px-4 py-3 text-body text-fg-muted lg:px-8">Only a head setter can change these.</p>
         <ul className="divide-y divide-hair">
           {g.colors.map((c) => (
-            <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-[15px] lg:px-8">
+            <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-body lg:px-8">
               <Swatch color={c} />
               <span className="font-semibold">{c.name}</span>
               <span className="capitalize text-fg-muted">{c.family}</span>
@@ -283,7 +283,7 @@ export function ColorsScreen() {
       <ul className="divide-y divide-hair">
         {g.colors.map((c) => (
           <li key={`${c.id}:${c.name}:${c.hex}:${c.hex2}:${c.gradeStart}:${c.gradeEnd}:${c.sort}`} className="px-4 py-4 lg:px-8">
-            <p className="mb-2 flex items-center gap-2 text-[15px] font-semibold">
+            <p className="mb-2 flex items-center gap-2 text-body font-semibold">
               <Swatch color={c} />
               {c.name}
               {c.gradeStart != null && <span className="font-normal text-fg-muted">{gradeLabel(c.gradeStart)}–{gradeLabel(c.gradeEnd)}</span>}

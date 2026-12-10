@@ -13,7 +13,7 @@ import { SetterError, call, useRefreshSetter, useSetterGym, useSetterMe } from '
 import { changeRole } from './apiAdmin';
 import { Note, SetterShell, primary } from './SetterShell';
 
-const input = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-3 text-[16px] outline-none focus:border-fg';
+const input = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-3 text-body outline-none focus:border-fg';
 
 export function UsersScreen() {
   const { gym: slug } = useParams({ strict: false }) as { gym: string };
@@ -72,11 +72,11 @@ export function UsersScreen() {
   return (
     <SetterShell gym={shell} title="Users" back={back}>
       <form onSubmit={add} className="grid grid-cols-[minmax(0,1fr)] gap-3 border-b border-hair px-4 py-4 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end lg:px-8">
-        <label className="flex flex-col gap-1 text-[15px] font-semibold">
+        <label className="flex flex-col gap-1 text-body font-semibold">
           Email
           <input className={input} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
-        <label className="flex flex-col gap-1 text-[15px] font-semibold">
+        <label className="flex flex-col gap-1 text-body font-semibold">
           Name
           <input className={input} required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
         </label>
@@ -85,13 +85,13 @@ export function UsersScreen() {
           Add
         </button>
       </form>
-      {error && <p className="px-4 pt-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">{error}</p>}
+      {error && <p className="px-4 pt-3 text-body text-ink-vermilion-text lg:px-8" role="alert">{error}</p>}
       <ul className="divide-y divide-hair">
         {g.staff.map((s) => (
           <li key={s.id} className="flex min-h-16 items-center gap-3 px-4 lg:px-8">
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[17px] font-semibold">{s.name}</p>
-              <p className="truncate text-[13px] text-fg-muted">
+              <p className="truncate text-heading font-semibold">{s.name}</p>
+              <p className="truncate text-meta text-fg-muted">
                 {s.email}
                 {!s.joined && ' · hasn’t signed in yet'}
               </p>
@@ -104,7 +104,7 @@ export function UsersScreen() {
               ))}
             </div>
             {s.email !== me.data?.email && (
-              <button type="button" className="min-h-11 rounded-full px-3 text-[15px] font-semibold text-ink-vermilion-text" onClick={() => remove(s.id, s.name)}>
+              <button type="button" className="min-h-11 rounded-full px-3 text-body font-semibold text-ink-vermilion-text" onClick={() => remove(s.id, s.name)}>
                 Remove
               </button>
             )}

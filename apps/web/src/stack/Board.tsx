@@ -54,8 +54,8 @@ function initials(name: string): string {
 function Stat({ label, value, ...rest }: { label: string; value: string } & Record<`data-${string}`, boolean>) {
   return (
     <div>
-      <span className="block text-[13px] text-fg-muted">{label}</span>
-      <span className="text-[22px] font-semibold tabular-nums" {...rest}>
+      <span className="block text-meta text-fg-muted">{label}</span>
+      <span className="text-title font-semibold tabular-nums" {...rest}>
         {value}
       </span>
     </div>
@@ -78,20 +78,20 @@ function Row({ row, me, week, going, zone }: { row: LeagueRow; me: boolean; week
         me ? 'sticky top-0 bottom-0 z-10 border-t-transparent bg-[var(--yours-tint)]' : 'border-hair'
       }`}
     >
-      <span className={`text-center text-[15px] tabular-nums ${me ? 'text-yours' : 'text-fg-muted'}`} aria-label={`Rank ${row.rank}`}>
+      <span className={`text-center text-body tabular-nums ${me ? 'text-yours' : 'text-fg-muted'}`} aria-label={`Rank ${row.rank}`}>
         {row.rank}
       </span>
-      <span aria-hidden="true" className={`grid size-9 place-items-center rounded-full text-[13px] font-semibold ${me ? 'bg-indigo text-white' : 'bg-tile text-fg-muted'}`}>
+      <span aria-hidden="true" className={`grid size-9 place-items-center rounded-full text-meta font-semibold ${me ? 'bg-indigo text-white' : 'bg-tile text-fg-muted'}`}>
         {initials(name)}
       </span>
       <span className="min-w-0">
-        <span className={`block truncate text-[15px] font-semibold ${me ? 'text-yours' : ''}`}>{name}</span>
-        <span className="block truncate text-[13px] text-fg-muted tabular-nums">{g == null ? sends : `V${g} · ${sends}`}</span>
+        <span className={`block truncate text-body font-semibold ${me ? 'text-yours' : ''}`}>{name}</span>
+        <span className="block truncate text-meta text-fg-muted tabular-nums">{g == null ? sends : `V${g} · ${sends}`}</span>
       </span>
       <span className="text-right">
-        <span className="block text-[15px] font-semibold tabular-nums">{row.veks} XP</span>
+        <span className="block text-body font-semibold tabular-nums">{row.veks} XP</span>
         {week === 'last' && row.result && (
-          <span data-outcome className="block text-[13px] text-fg-muted">
+          <span data-outcome className="block text-meta text-fg-muted">
             {OUTCOME[row.result]}
           </span>
         )}
@@ -106,7 +106,7 @@ function ZoneLine({ kind, children }: { kind: 'up' | 'down'; children: string })
   return (
     <li
       data-zone={kind}
-      className={`border-t border-hair px-4 py-2 text-[13px] font-medium ${kind === 'up' ? 'text-yours' : ''}`}
+      className={`border-t border-hair px-4 py-2 text-meta font-medium ${kind === 'up' ? 'text-yours' : ''}`}
       style={kind === 'down' ? { color: 'var(--ink-vermilion-text)' } : undefined}
     >
       {children}
@@ -147,9 +147,9 @@ export function Board({ board, current, week, onWeek, meId, signedOut, offlineSi
           <DivisionCrest floor={head.floor} size={44} animated={false} />
         </button>
         <div className="min-w-0">
-          <h2 className="truncate text-[22px] leading-tight font-semibold">{focusName} League</h2>
+          <h2 className="truncate text-title leading-tight font-semibold">{focusName} League</h2>
           {current && (
-            <p className="mt-0.5 truncate text-[14px] text-fg-muted">
+            <p className="mt-0.5 truncate text-body text-fg-muted">
               {gymInfo(slug).name} · {endsLine(current.endsAt, now)}
             </p>
           )}
@@ -172,7 +172,7 @@ export function Board({ board, current, week, onWeek, meId, signedOut, offlineSi
 
       {!current ? null : signedOut ? (
         <div data-join className="px-4 pt-2.5 pb-4.5 [@media(max-height:700px)]:pb-3">
-          <p className="mb-3.5 text-[14px] text-fg-muted">Every send scores XP. Climb this week to join the {focusName} League.</p>
+          <p className="mb-3.5 text-body text-fg-muted">Every send scores XP. Climb this week to join the {focusName} League.</p>
           <Link to="/onboarding" className="vekt-cta w-full">
             Sign in to join
           </Link>
@@ -180,7 +180,7 @@ export function Board({ board, current, week, onWeek, meId, signedOut, offlineSi
       ) : (
         goal && (
           <div data-goal className="px-4 pt-2.5 pb-4.5 [@media(max-height:700px)]:pb-3">
-            <div className="flex justify-between gap-3 text-[14px]">
+            <div className="flex justify-between gap-3 text-body">
               <span className="min-w-0 truncate font-semibold">{goal.lead}</span>
               {goal.aside && <span className="shrink-0 truncate text-fg-muted">{goal.aside}</span>}
             </div>
@@ -202,7 +202,7 @@ export function Board({ board, current, week, onWeek, meId, signedOut, offlineSi
             type="button"
             aria-pressed={week === w}
             onClick={() => onWeek(w)}
-            className={`vekt-press flex-1 border-b-2 pt-[13px] pb-[11px] text-[15px] ${week === w ? 'border-indigo font-semibold text-fg' : 'border-transparent font-medium text-fg-muted'}`}
+            className={`vekt-press flex-1 border-b-2 pt-[13px] pb-[11px] text-body ${week === w ? 'border-indigo font-semibold text-fg' : 'border-transparent font-medium text-fg-muted'}`}
           >
             {w === 'this' ? 'This week' : 'Last week'}
           </button>
@@ -211,7 +211,7 @@ export function Board({ board, current, week, onWeek, meId, signedOut, offlineSi
 
       <div className="flex flex-col gap-1 px-4 empty:hidden">
         {offlineSince != null && (
-          <p data-offline className="pt-3 text-[13px] text-fg-muted">
+          <p data-offline className="pt-3 text-meta text-fg-muted">
             Offline. Board from{' '}
             {new Date(offlineSince).toLocaleTimeString([], {
               hour: 'numeric',
@@ -220,12 +220,12 @@ export function Board({ board, current, week, onWeek, meId, signedOut, offlineSi
             .
           </p>
         )}
-        {week === 'this' && alone && mineHere && <p className="pt-3 text-[15px] text-fg-muted">Just you on {name} this week</p>}
-        {week === 'this' && mineHere && mineHere.veks === 0 && <p className="pt-3 text-[15px] text-fg-muted">Log a climb to get on the board</p>}
-        {n === 0 && <p className="pt-3 text-[15px] text-fg-muted">{week === 'last' ? `Nobody played ${name} last week` : `Nobody on ${name} yet this week`}</p>}
+        {week === 'this' && alone && mineHere && <p className="pt-3 text-body text-fg-muted">Just you on {name} this week</p>}
+        {week === 'this' && mineHere && mineHere.veks === 0 && <p className="pt-3 text-body text-fg-muted">Log a climb to get on the board</p>}
+        {n === 0 && <p className="pt-3 text-body text-fg-muted">{week === 'last' ? `Nobody played ${name} last week` : `Nobody on ${name} yet this week`}</p>}
       </div>
 
-      {n > 0 && <h3 className="px-4 pt-4 pb-1.5 [@media(max-height:700px)]:pt-3 text-[15px] font-semibold">{`${n === 1 ? '1 climber' : `${n} climbers`}${elsewhere ? ` in ${name}` : ''}`}</h3>}
+      {n > 0 && <h3 className="px-4 pt-4 pb-1.5 [@media(max-height:700px)]:pt-3 text-body font-semibold">{`${n === 1 ? '1 climber' : `${n} climbers`}${elsewhere ? ` in ${name}` : ''}`}</h3>}
 
       <ol>
         {rows.map((r) => {
@@ -242,7 +242,7 @@ export function Board({ board, current, week, onWeek, meId, signedOut, offlineSi
         })}
       </ol>
 
-      {n > 1 && <p className="border-t border-hair px-4 py-3.5 text-[13px] text-fg-muted">Ties go to whoever got there first.</p>}
+      {n > 1 && <p className="border-t border-hair px-4 py-3.5 text-meta text-fg-muted">Ties go to whoever got there first.</p>}
     </div>
   );
 }

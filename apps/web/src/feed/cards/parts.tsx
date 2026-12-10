@@ -12,8 +12,8 @@ import { when } from '../time';
 
 export const card = 'flex flex-col pt-3.5';
 export const num = 'tabular-nums';
-export const quiet = 'text-[13px] text-fg-muted';
-export const title = 'px-4 pt-2.5 text-[17px] leading-snug font-semibold';
+export const quiet = 'text-meta text-fg-muted';
+export const title = 'px-4 pt-2.5 text-heading leading-snug font-semibold';
 export { pill } from '../../design/pill';
 
 /** All three gyms are in Houston; the gym payload carries no zone of its own yet. */
@@ -93,7 +93,7 @@ export function FollowButton({ person }: { person: FeedPerson }) {
         Follow
       </button>
       {error && (
-        <span role="alert" className="text-[12px] text-fg">
+        <span role="alert" className="text-caption text-fg">
           Could not follow. Try again.
         </span>
       )}
@@ -107,7 +107,7 @@ export function Header({ avatar, name, meta, right }: { avatar: ReactNode; name:
     <div className="flex items-center gap-3 px-4">
       {avatar}
       <div className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-[15px] font-semibold">{name}</span>
+        <span className="truncate text-body font-semibold">{name}</span>
         <span className={`${quiet} truncate`}>{meta}</span>
       </div>
       {right}
@@ -139,7 +139,7 @@ export function Stats({ items }: { items: [string, string | number][] }) {
       {items.map(([k, v]) => (
         <div key={k} className="flex flex-col">
           <dt className={quiet}>{k}</dt>
-          <dd className={`${num} text-[22px] leading-tight font-semibold`}>{v}</dd>
+          <dd className={`${num} text-title leading-tight font-semibold`}>{v}</dd>
         </div>
       ))}
     </dl>

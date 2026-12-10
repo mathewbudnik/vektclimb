@@ -87,20 +87,20 @@ function Adopt({ slug, name }: { slug: string; name: string }) {
   };
   return (
     <div className="flex flex-col gap-3 border-b border-hair px-4 py-4 lg:px-8">
-      <p className="text-[15px]">
+      <p className="text-body">
         {name}’s climbs come from Plastic. Running the gym in VEKT copies today’s climbs over and stops the Plastic sync for this gym.
       </p>
       <button type="button" className={`${primary} self-start`} disabled={busy} onClick={adopt}>
         Run this gym in VEKT
       </button>
-      {failed && <p className="text-[15px] text-ink-vermilion-text" role="alert">That didn’t go through. Reload and try again.</p>}
+      {failed && <p className="text-body text-ink-vermilion-text" role="alert">That didn’t go through. Reload and try again.</p>}
     </div>
   );
 }
 
 type DueWall = SetterDue['walls'][number];
 
-const field = 'min-h-11 w-full rounded-lg border border-hair bg-bg px-3 text-[15px] tabular-nums';
+const field = 'min-h-11 w-full rounded-lg border border-hair bg-bg px-3 text-body tabular-nums';
 
 function SettingsSheet({ slug, wall, gymDefault, onClose }: { slug: string; wall: DueWall; gymDefault: number; onClose: () => void }) {
   const refresh = useRefreshSetter();
@@ -129,20 +129,20 @@ function SettingsSheet({ slug, wall, gymDefault, onClose }: { slug: string; wall
   };
   return (
     <Sheet label={`${wallLabel(slug, wall.name)} settings`} onClose={onClose}>
-      <h2 className="text-[17px] font-semibold">{wallLabel(slug, wall.name)}</h2>
-      <label className="flex flex-col gap-1 text-[15px] font-semibold">
+      <h2 className="text-heading font-semibold">{wallLabel(slug, wall.name)}</h2>
+      <label className="flex flex-col gap-1 text-body font-semibold">
         Rotation in weeks
         <input className={field} inputMode="numeric" value={rotation} placeholder={String(gymDefault)} onChange={(e) => setRotation(e.target.value)} />
-        <span className="text-[13px] font-normal text-fg-muted">Empty uses the gym’s {gymDefault} weeks. 0 means this wall isn’t rotated.</span>
+        <span className="text-meta font-normal text-fg-muted">Empty uses the gym’s {gymDefault} weeks. 0 means this wall isn’t rotated.</span>
       </label>
-      <label className="flex flex-col gap-1 text-[15px] font-semibold">
+      <label className="flex flex-col gap-1 text-body font-semibold">
         Stretch size
         <input className={field} inputMode="numeric" value={stretch} onChange={(e) => setStretch(e.target.value)} />
-        <span className="text-[13px] font-normal text-fg-muted">Climbs reset in one go, 1 to 12.</span>
+        <span className="text-meta font-normal text-fg-muted">Climbs reset in one go, 1 to 12.</span>
       </label>
-      {failed && <p className="text-[15px] text-ink-vermilion-text" role="alert">That didn’t save. Try again.</p>}
+      {failed && <p className="text-body text-ink-vermilion-text" role="alert">That didn’t save. Try again.</p>}
       <div className="flex justify-end gap-2">
-        <button type="button" className="min-h-11 rounded-full px-5 text-[15px] font-semibold text-fg-muted" onClick={onClose}>
+        <button type="button" className="min-h-11 rounded-full px-5 text-body font-semibold text-fg-muted" onClick={onClose}>
           Cancel
         </button>
         <button type="button" className={primary} disabled={busy || !valid} onClick={save}>
@@ -156,14 +156,14 @@ function SettingsSheet({ slug, wall, gymDefault, onClose }: { slug: string; wall
 function TodayCard({ slug, today }: { slug: string; today: NonNullable<SetterDue['day']> }) {
   return (
     <Link to="/setter/$gym/day/$date" params={{ gym: slug, date: today.date }} className="mx-4 mt-4 block rounded-xl border border-hair p-4 lg:mx-8">
-      <h2 className="text-[15px] font-semibold">Today</h2>
+      <h2 className="text-body font-semibold">Today</h2>
       <ul className="mt-2 flex flex-col gap-2">
         {today.walls.map((w) => (
-          <li key={w.id} className="flex flex-col text-[15px]">
+          <li key={w.id} className="flex flex-col text-body">
             <span className="font-semibold">
               {wallLabel(slug, w.name)} <span className="font-normal text-fg-muted">· {w.done} of {w.slots} finished</span>
             </span>
-            {w.setters.length > 0 && <span className="text-[13px] text-fg-muted">{w.setters.join(', ')}</span>}
+            {w.setters.length > 0 && <span className="text-meta text-fg-muted">{w.setters.join(', ')}</span>}
           </li>
         ))}
       </ul>
@@ -171,7 +171,7 @@ function TodayCard({ slug, today }: { slug: string; today: NonNullable<SetterDue
   );
 }
 
-const barLabel = 'text-[13px] font-semibold text-fg-muted';
+const barLabel = 'text-meta font-semibold text-fg-muted';
 
 /** Plastic's bar over the cards: the wall filter with × to clear it, Sort with Asc, Hide Completed, and the count. */
 function CardBar({ wallName, onClear, sort, onSort, asc, onAsc, hide, onHide, count }: {
@@ -187,7 +187,7 @@ function CardBar({ wallName, onClear, sort, onSort, asc, onAsc, hide, onHide, co
 }) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-hair px-4 py-2 lg:px-8">
-      <span className="inline-flex min-h-11 items-center gap-1 rounded-full bg-tile pl-3 text-[14px] font-semibold">
+      <span className="inline-flex min-h-11 items-center gap-1 rounded-full bg-tile pl-3 text-body font-semibold">
         <span className="sr-only">Filter: </span>
         {wallName}
         <button type="button" onClick={onClear} aria-label="Clear the filter" className="grid size-11 place-items-center rounded-full text-fg-muted hover:text-fg">
@@ -196,12 +196,12 @@ function CardBar({ wallName, onClear, sort, onSort, asc, onAsc, hide, onHide, co
       </span>
       <span className="flex items-center gap-1">
         <label className="sr-only" htmlFor="card-sort">Sort</label>
-        <select id="card-sort" value={sort} onChange={(e) => onSort(e.target.value as CardSort)} className="min-h-11 rounded-lg border border-hair bg-bg px-2 text-[14px]">
+        <select id="card-sort" value={sort} onChange={(e) => onSort(e.target.value as CardSort)} className="min-h-11 rounded-lg border border-hair bg-bg px-2 text-body">
           {SORTS.map((o) => (
             <option key={o.id} value={o.id}>{o.label}</option>
           ))}
         </select>
-        <button type="button" onClick={onAsc} aria-label={asc ? 'Ascending, tap for descending' : 'Descending, tap for ascending'} className="min-h-11 rounded-lg px-2 text-[14px] font-semibold">
+        <button type="button" onClick={onAsc} aria-label={asc ? 'Ascending, tap for descending' : 'Descending, tap for ascending'} className="min-h-11 rounded-lg px-2 text-body font-semibold">
           <span aria-hidden="true">{asc ? '↑ Asc' : '↓ Desc'}</span>
         </button>
       </span>
@@ -219,7 +219,7 @@ function CardBar({ wallName, onClear, sort, onSort, asc, onAsc, hide, onHide, co
         </button>
       </label>
       {count != null && (
-        <span className="ml-auto text-[14px] tabular-nums">
+        <span className="ml-auto text-body tabular-nums">
           <span className="font-semibold">{count}</span> {count === 1 ? 'Climb' : 'Climbs'}
         </span>
       )}
@@ -319,9 +319,9 @@ function GymLinks({ slug }: { slug: string }) {
       <ul className="divide-y divide-hair">
         {links.map((l) => (
           <li key={l.to}>
-            <Link to={l.to} className="flex min-h-12 items-center gap-3 px-4 text-[15px] hover:bg-tile">
+            <Link to={l.to} className="flex min-h-12 items-center gap-3 px-4 text-body hover:bg-tile">
               <span className="flex-1">{l.label}</span>
-              {'count' in l && <span className="min-w-6 rounded-full bg-tile px-2 text-center text-[13px] font-semibold tabular-nums">{l.count}</span>}
+              {'count' in l && <span className="min-w-6 rounded-full bg-tile px-2 text-center text-meta font-semibold tabular-nums">{l.count}</span>}
               <RemixIcon name="caretDown" className="size-4 -rotate-90 text-fg-muted" />
             </Link>
           </li>

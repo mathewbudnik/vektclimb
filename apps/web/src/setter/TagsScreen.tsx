@@ -11,7 +11,7 @@ import { useGymTags } from './apiTags';
 import { TAG_COLOR_NAMES, TAG_ICON_NAMES, TagBadge, TagIconSvg } from './TagBadge';
 import { groupTags } from './tags';
 
-const input = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-2 text-[16px] outline-none focus:border-fg disabled:opacity-60';
+const input = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-2 text-body outline-none focus:border-fg disabled:opacity-60';
 
 const problemOf = (e: unknown): string => {
   const code = e instanceof SetterError ? e.code : '';
@@ -49,12 +49,12 @@ export function TagForm({ start, builtin = false, label, onSave, onCancel, remov
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-3">
         <TagBadge tag={d} size="size-11" />
-        <label className="flex flex-1 flex-col gap-1 text-[13px] font-semibold text-fg-muted">
+        <label className="flex flex-1 flex-col gap-1 text-meta font-semibold text-fg-muted">
           Name
           <input className={input} maxLength={30} value={d.name} disabled={builtin} onChange={(e) => setD({ ...d, name: e.target.value })} />
         </label>
       </div>
-      <label className="flex flex-col gap-1 text-[13px] font-semibold text-fg-muted">
+      <label className="flex flex-col gap-1 text-meta font-semibold text-fg-muted">
         Group
         <select className={input} value={d.type} disabled={builtin} onChange={(e) => setD({ ...d, type: e.target.value as TagType })}>
           {TAG_TYPES.map((t) => (
@@ -62,9 +62,9 @@ export function TagForm({ start, builtin = false, label, onSave, onCancel, remov
           ))}
         </select>
       </label>
-      {builtin && <p className="-mt-2 text-[13px] text-fg-muted">Built in: the name and group stay as they are. Climbers’ profiles read these.</p>}
+      {builtin && <p className="-mt-2 text-meta text-fg-muted">Built in: the name and group stay as they are. Climbers’ profiles read these.</p>}
       <fieldset className="flex flex-col gap-2">
-        <legend className="pb-1 text-[13px] font-semibold text-fg-muted">Colour</legend>
+        <legend className="pb-1 text-meta font-semibold text-fg-muted">Colour</legend>
         <div className="flex flex-wrap items-center gap-2">
           {TAG_COLORS.map((c) => (
             <button
@@ -82,7 +82,7 @@ export function TagForm({ start, builtin = false, label, onSave, onCancel, remov
         </div>
       </fieldset>
       <fieldset className="flex flex-col gap-2">
-        <legend className="pb-1 text-[13px] font-semibold text-fg-muted">Icon</legend>
+        <legend className="pb-1 text-meta font-semibold text-fg-muted">Icon</legend>
         <div className="grid grid-cols-6 gap-1 sm:grid-cols-8 lg:grid-cols-12">
           {TAG_ICONS.map((icon) => (
             <button
@@ -102,10 +102,10 @@ export function TagForm({ start, builtin = false, label, onSave, onCancel, remov
         <button type="button" className={`${primary} min-h-11 px-4`} disabled={busy || !d.name.trim()} onClick={() => void save()}>
           {label}
         </button>
-        <button type="button" className="min-h-11 rounded-full px-3 text-[15px] font-semibold text-fg-muted" onClick={onCancel}>
+        <button type="button" className="min-h-11 rounded-full px-3 text-body font-semibold text-fg-muted" onClick={onCancel}>
           Cancel
         </button>
-        {problem && <span className="text-[13px] text-ink-vermilion-text" role="alert">{problem}</span>}
+        {problem && <span className="text-meta text-ink-vermilion-text" role="alert">{problem}</span>}
       </div>
       {remove && <div className="flex flex-wrap border-t border-hair pt-4">{remove}</div>}
     </div>
@@ -125,7 +125,7 @@ function RemoveTag({ slug, tag, onDone }: { slug: string; tag: SetterTag; onDone
     );
   return (
     <div className="flex basis-full flex-col gap-2" role="group" aria-label={`Remove ${tag.name}`}>
-      <p className="text-[15px]">Remove {tag.name}? It leaves the tag pickers. Climbs that have it keep it.</p>
+      <p className="text-body">Remove {tag.name}? It leaves the tag pickers. Climbs that have it keep it.</p>
       <div className="flex gap-2">
         <button
           type="button"
@@ -148,7 +148,7 @@ function RemoveTag({ slug, tag, onDone }: { slug: string; tag: SetterTag; onDone
           Keep it
         </button>
       </div>
-      {failed && <p className="text-[13px] text-ink-vermilion-text" role="alert">Didn’t remove.</p>}
+      {failed && <p className="text-meta text-ink-vermilion-text" role="alert">Didn’t remove.</p>}
     </div>
   );
 }
@@ -194,10 +194,10 @@ export function TagsScreen() {
       }
     >
       <div className="mx-auto max-w-2xl">
-        {!admin && <p className="px-4 pt-3 text-[15px] text-fg-muted lg:px-8">Only a head setter can change these.</p>}
+        {!admin && <p className="px-4 pt-3 text-body text-fg-muted lg:px-8">Only a head setter can change these.</p>}
         {adding && (
           <section className="border-b border-hair bg-tile px-4 py-4 lg:px-8" aria-label="New tag">
-            <h2 className="mb-3 text-[17px] font-semibold">New tag</h2>
+            <h2 className="mb-3 text-heading font-semibold">New tag</h2>
             <TagForm
               label="Add tag"
               start={{ name: '', type: 'custom', color: TAG_COLORS[0], icon: 'certificate' }}
@@ -213,7 +213,7 @@ export function TagsScreen() {
         {tags.isError && <Note>The tags didn’t load.</Note>}
         {groupTags(tags.data ?? []).map((group) => (
           <section key={group.type} className="px-4 pt-5 lg:px-8" aria-labelledby={`tag-group-${group.type}`}>
-            <h2 id={`tag-group-${group.type}`} className="pb-2 text-[13px] font-semibold text-fg-muted">{group.title}</h2>
+            <h2 id={`tag-group-${group.type}`} className="pb-2 text-meta font-semibold text-fg-muted">{group.title}</h2>
             <ul className="divide-y divide-hair rounded-xl border border-hair">
               {group.tags.map((t) => (
                 <li key={t.id} className="px-4 py-3">
@@ -232,8 +232,8 @@ export function TagsScreen() {
                   ) : (
                     <div className="flex flex-wrap items-center gap-3">
                       <TagBadge tag={t} />
-                      <span className="flex-1 text-[16px] font-semibold">{t.name}</span>
-                      {t.builtin && <span className="text-[13px] text-fg-muted">Built in</span>}
+                      <span className="flex-1 text-body font-semibold">{t.name}</span>
+                      {t.builtin && <span className="text-meta text-fg-muted">Built in</span>}
                       {admin && (
                         <button type="button" className={pill} aria-label={`Edit ${t.name}`} onClick={() => { setEditing(t.id); setAdding(false); }}>
                           Edit

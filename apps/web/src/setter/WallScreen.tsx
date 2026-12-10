@@ -64,9 +64,9 @@ function SetPicker({ wall, shown, onPick }: { wall: { current: SetterSet | null;
   ];
   if (options.length < 2) return null;
   return (
-    <label className="flex items-center gap-2 text-[15px] font-semibold">
+    <label className="flex items-center gap-2 text-body font-semibold">
       Set
-      <select className="min-h-11 rounded-lg border border-hair-strong bg-bg px-2 text-[15px]" value={shown ?? ''} onChange={(e) => onPick(e.target.value || undefined)}>
+      <select className="min-h-11 rounded-lg border border-hair-strong bg-bg px-2 text-body" value={shown ?? ''} onChange={(e) => onPick(e.target.value || undefined)}>
         {options.map((o) => (
           <option key={o.id} value={o.id}>{o.label}</option>
         ))}
@@ -341,7 +341,7 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
         <ProgressBar done={progress.done} total={progress.total} />
         {/* Plastic's header: the set date small over the name (the name is the bar's title), then select, +, refresh and ⋮. */}
         <div className="flex items-center gap-1 px-4 pt-2 lg:px-0">
-          <div className="mr-auto min-w-0 text-[13px] text-fg-muted">
+          <div className="mr-auto min-w-0 text-meta text-fg-muted">
             {!shown ? (
               'No set up'
             ) : kind === 'pending' ? (
@@ -354,7 +354,7 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
             ) : (
               <>{kind === 'past' ? 'Past · ' : ''}{setDay(shown.setDate)} Set</>
             )}
-            {named && <p className="truncate text-[15px] font-semibold text-fg">{setTitle(shown.name)}</p>}
+            {named && <p className="truncate text-body font-semibold text-fg">{setTitle(shown.name)}</p>}
           </div>
           {editable && shown && climbs.length > 0 && (
             <IconButton icon="select" label={selecting ? 'Leave select mode' : 'Select climbs'} pressed={selecting} onClick={() => (selecting ? leaveSelect() : (tagMode && leaveTagMode(), setNotice(null), setSelecting(true)))} />
@@ -419,7 +419,7 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
                   onSelect={tagMode ? showCard : selecting ? (id) => setPicked(toggleId(picked, id)) : open}
                 />
                 {climbs.some((c) => !c.pin) && (
-                  <p className="px-4 pt-2 text-[13px] text-fg-muted lg:px-0">
+                  <p className="px-4 pt-2 text-meta text-fg-muted lg:px-0">
                     {nClimbs(climbs.filter((c) => !c.pin).length)} without a spot yet{kind === 'pending' ? '. Publishing spreads them along the wall until someone places them.' : '.'}
                   </p>
                 )}
@@ -436,17 +436,17 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
         {/* The set's notes, in Plastic's grey box. Tapping it opens Edit set, where the notes are written. */}
         <div className="px-4 py-3 lg:px-0">
           {g.runByVekt && shown ? (
-            <button type="button" onClick={() => setEditingSet(true)} aria-label={shown.notes ? `Notes: ${shown.notes}. Edit` : 'Add notes'} className="block min-h-16 w-full whitespace-pre-wrap rounded-lg bg-tile px-3 py-2 text-left text-[15px]">
+            <button type="button" onClick={() => setEditingSet(true)} aria-label={shown.notes ? `Notes: ${shown.notes}. Edit` : 'Add notes'} className="block min-h-16 w-full whitespace-pre-wrap rounded-lg bg-tile px-3 py-2 text-left text-body">
               {shown.notes ?? <span className="text-fg-muted">Notes</span>}
             </button>
           ) : (
-            <p className="min-h-16 whitespace-pre-wrap rounded-lg bg-tile px-3 py-2 text-[15px]">{shown?.notes ?? <span className="text-fg-muted">Notes</span>}</p>
+            <p className="min-h-16 whitespace-pre-wrap rounded-lg bg-tile px-3 py-2 text-body">{shown?.notes ?? <span className="text-fg-muted">Notes</span>}</p>
           )}
         </div>
         <WallRopeControls slug={slug} role={g.role} wall={w} set={shown} refresh={() => void refresh()} />
 
-        {error && <p className="px-4 py-2 text-[15px] text-ink-vermilion-text lg:px-0" role="alert">{error}</p>}
-        {notice && <p className="px-4 py-2 text-[15px] lg:px-0" role="status">{notice}</p>}
+        {error && <p className="px-4 py-2 text-body text-ink-vermilion-text lg:px-0" role="alert">{error}</p>}
+        {notice && <p className="px-4 py-2 text-body lg:px-0" role="status">{notice}</p>}
 
         {climbs.length > 0 && (
           <ListBar filter={filter} onFilter={() => setFiltering(true)} sort={sort} onSort={setSort} dir={dir} onDir={() => setDir(dir === 'asc' ? 'desc' : 'asc')} hide={hide} onHide={setHide} count={rows.length} />
@@ -495,7 +495,7 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
         {shown && climbs.length > 0 && filtered.length === 0 && <Note>No climb matches the filter.</Note>}
         {shown && filtered.length > 0 && rows.length === 0 && <Note>Every climb here is completed. Turn off Hide Completed to see them.</Note>}
         {!shown && <Note>Nothing is up on this wall. Plan a reset to set it.</Note>}
-        {stripped.length > 0 && <p className="px-4 pb-4 text-[13px] text-fg-muted lg:px-0">{stripped.length} stripped</p>}
+        {stripped.length > 0 && <p className="px-4 pb-4 text-meta text-fg-muted lg:px-0">{stripped.length} stripped</p>}
       </div>
 
       {menuOpen && (
@@ -605,8 +605,8 @@ function StatusSheet({ climb, onPick, onClose }: { climb: SetterClimb; onPick: (
   };
   return (
     <Sheet label="Change status" onClose={onClose}>
-      <h2 className="text-[17px] font-semibold">Status</h2>
-      {problem && <p className="text-[15px] text-ink-vermilion-text" role="alert">{problem}</p>}
+      <h2 className="text-heading font-semibold">Status</h2>
+      {problem && <p className="text-body text-ink-vermilion-text" role="alert">{problem}</p>}
       <ul className="flex flex-col gap-2">
         {statusChoices(climb.status).map((o) => (
           <li key={o.status}>
@@ -656,7 +656,7 @@ function SetEditSheet({ set, onSaved, onClose }: { set: SetterSet; onSaved: () =
         </div>
       }
     >
-      <h2 className="text-[17px] font-semibold">Edit set</h2>
+      <h2 className="text-heading font-semibold">Edit set</h2>
       <Field label="Name">
         <input className={input} maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
@@ -668,7 +668,7 @@ function SetEditSheet({ set, onSaved, onClose }: { set: SetterSet; onSaved: () =
           <input className={input} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
       )}
-      {problem && <p className="text-[15px] text-ink-vermilion-text" role="alert">{problem}</p>}
+      {problem && <p className="text-body text-ink-vermilion-text" role="alert">{problem}</p>}
     </Sheet>
   );
 }

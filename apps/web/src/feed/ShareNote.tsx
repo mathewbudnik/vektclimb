@@ -23,7 +23,7 @@ export function useShare() {
 
 export function ShareNote({ note }: { note: Note }) {
   return (
-    <div role="status" data-share-note={note?.kind} className={note ? 'flex flex-col gap-1 px-4 pb-2.5 text-[13px] text-fg-muted' : 'sr-only'}>
+    <div role="status" data-share-note={note?.kind} className={note ? 'flex flex-col gap-1 px-4 pb-2.5 text-meta text-fg-muted' : 'sr-only'}>
       {note?.kind === 'copied' && 'Link copied'}
       {note?.kind === 'failed' && (
         <>
@@ -34,7 +34,7 @@ export function ShareNote({ note }: { note: Note }) {
             value={note.url}
             onFocus={(e) => e.currentTarget.select()}
             onClick={(e) => e.currentTarget.select()}
-            className="h-9 w-full rounded-lg border border-hair bg-tile px-2.5 text-[15px] text-fg"
+            className="h-9 w-full rounded-lg border border-hair bg-tile px-2.5 text-body text-fg"
           />
         </>
       )}

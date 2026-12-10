@@ -68,7 +68,7 @@ export function EntrySheet({ slug, climbId, onClose, slot }: Props) {
   if (!gym.data || !me.data || !climb.data || !wall.data || !loaded) {
     return (
       <Sheet label="Finish climb" onClose={onClose}>
-        <p className="text-[15px] text-fg-muted">{climb.isError || gym.isError || wall.isError ? 'This climb couldn’t be loaded.' : 'Loading…'}</p>
+        <p className="text-body text-fg-muted">{climb.isError || gym.isError || wall.isError ? 'This climb couldn’t be loaded.' : 'Loading…'}</p>
       </Sheet>
     );
   }
@@ -134,7 +134,7 @@ export function EntrySheet({ slug, climbId, onClose, slot }: Props) {
 
   const footer = confirming ? (
     <div className="flex flex-col gap-2" role="alert">
-      <p className="text-[15px] font-semibold">Close without saving?</p>
+      <p className="text-body font-semibold">Close without saving?</p>
       <div className="flex gap-2">
         <button type="button" className={`${pill} flex-1`} onClick={() => setConfirming(false)}>
           Keep editing
@@ -181,13 +181,13 @@ export function EntrySheet({ slug, climbId, onClose, slot }: Props) {
         menu={menu}
         onClose={requestClose}
       />
-      {holderName && <p className="text-[15px] text-ink-vermilion-text">This one is {holderName}’s.</p>}
-      {c.stripped && <p className="text-[15px] text-fg-muted">This climb has been stripped. It can be read but not changed.</p>}
-      {problem && <p className="text-[15px] text-ink-vermilion-text" role="alert">{(problem === 'not_yours' && refusal) || MESSAGES[problem]}</p>}
+      {holderName && <p className="text-body text-ink-vermilion-text">This one is {holderName}’s.</p>}
+      {c.stripped && <p className="text-body text-fg-muted">This climb has been stripped. It can be read but not changed.</p>}
+      {problem && <p className="text-body text-ink-vermilion-text" role="alert">{(problem === 'not_yours' && refusal) || MESSAGES[problem]}</p>}
       {slot?.warnings.map((w) => (
-        <p key={w} className="text-[15px] text-ink-vermilion-text">{w}</p>
+        <p key={w} className="text-body text-ink-vermilion-text">{w}</p>
       ))}
-      {slot?.refusal && <p className="text-[15px] font-semibold text-ink-vermilion-text" role="alert">{slot.refusal}</p>}
+      {slot?.refusal && <p className="text-body font-semibold text-ink-vermilion-text" role="alert">{slot.refusal}</p>}
 
       <ClimbRows
         climbId={c.id}

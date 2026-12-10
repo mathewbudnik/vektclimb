@@ -18,7 +18,7 @@ export function WeekCard({ card, meName }: CardProps<WeekCardData> & { meName: s
     <article data-feed-card="week" className={cardClass}>
       <Header avatar={<Avatar name={meName} you />} name="You" meta={`Week of ${short(card.weekStart)}`} />
       <h3 className={title}>Your week</h3>
-      {division && <p className="px-4 pt-1 text-[15px]">{division}</p>}
+      {division && <p className="px-4 pt-1 text-body">{division}</p>}
       <Stats items={[['Sessions', card.sessions], ['Pieces held', card.piecesHeld], ['Hold XP', card.holdXp]]} />
     </article>
   );

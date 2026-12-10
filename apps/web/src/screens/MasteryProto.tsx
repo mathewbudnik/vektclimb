@@ -36,7 +36,7 @@ export function MasteryProtoScreen() {
                 data-fixture={key}
                 aria-pressed={active}
                 onClick={() => setFixtureKey(key)}
-                className={`vekt-press min-h-9 shrink-0 rounded-full px-3.5 text-[13px] font-semibold whitespace-nowrap ${
+                className={`vekt-press min-h-9 shrink-0 rounded-full px-3.5 text-meta font-semibold whitespace-nowrap ${
                   active ? 'bg-fg text-bg' : 'border border-hair-strong bg-bg text-fg'
                 }`}
               >
@@ -50,11 +50,11 @@ export function MasteryProtoScreen() {
           <div className="flex min-w-0 flex-col gap-3 lg:col-span-4">
             <div>
               <p className="text-[28px] leading-[1.1] font-semibold">{fixture.climber}</p>
-              <p className="mt-2 flex items-baseline gap-2.5 text-[16px]">
+              <p className="mt-2 flex items-baseline gap-2.5 text-body">
                 <span className="rounded-sm border border-hair-strong px-2 font-semibold tabular-nums">{fixture.grade}</span>
                 {fixture.hardest && <span className="text-fg-muted">Hardest {fixture.hardest}</span>}
               </p>
-              <p className="mt-2 text-[15px] leading-[1.4] text-fg-muted">
+              <p className="mt-2 text-body leading-[1.4] text-fg-muted">
                 Momentum Silver Street · Terrain, Holds, and Movement across 30 climbing styles.
               </p>
             </div>
@@ -66,10 +66,10 @@ export function MasteryProtoScreen() {
         </div>
 
         <section className="flex flex-col gap-2 border-t border-hair-strong pt-3">
-          <h2 className="text-[17px] font-semibold">Recent banked sets</h2>
+          <h2 className="text-heading font-semibold">Recent banked sets</h2>
           <ul>
             {SAMPLE_HISTORY.map((h) => (
-              <li key={h.wall} className="flex min-h-11 items-center gap-3 border-t border-hair py-1 text-[15px]">
+              <li key={h.wall} className="flex min-h-11 items-center gap-3 border-t border-hair py-1 text-body">
                 <span>
                   {h.wall}, {h.tier}
                 </span>

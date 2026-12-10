@@ -50,7 +50,7 @@ export function MilestoneCard({ card, view, now, meId }: CardProps<MilestoneCard
         </div>
       )}
       {error && (
-        <p role="alert" className="px-4 pt-2 text-[13px]">
+        <p role="alert" className="px-4 pt-2 text-meta">
           Could not congratulate. Try again.
         </p>
       )}

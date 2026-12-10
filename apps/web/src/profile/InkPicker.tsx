@@ -63,9 +63,9 @@ export function InkPicker({ current, label = 'Your ink', note = OWN_NOTE, save =
           </button>
         ))}
       </div>
-      <p className="text-[15px] leading-[1.4] text-fg-muted">{note}</p>
+      <p className="text-body leading-[1.4] text-fg-muted">{note}</p>
       {error && (
-        <p role="alert" className="text-[15px] font-medium">
+        <p role="alert" className="text-body font-medium">
           Couldn't save. Try again.
         </p>
       )}

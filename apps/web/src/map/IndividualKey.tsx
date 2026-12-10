@@ -33,13 +33,13 @@ export function IndividualKey({ layers, viewer, bare = false }: { layers: LayerS
     <div data-individual-key className={bare ? undefined : 'rounded-xl border border-hair bg-tile px-3 py-2 shadow-sm lg:max-w-[680px]'}>
       <ul aria-label="Climbers on the map" className="flex flex-wrap gap-x-3 gap-y-0.5">
         {shown.map((r, i) => (
-          <li key={r.userId} className={`flex items-center gap-1.5 text-[12.5px] ${!bare && i >= PHONE_ROWS ? 'max-lg:hidden' : ''}`}>
+          <li key={r.userId} className={`flex items-center gap-1.5 text-meta ${!bare && i >= PHONE_ROWS ? 'max-lg:hidden' : ''}`}>
             <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full border border-fg/50" style={{ background: r.hex }} />
             <span className={r.userId === viewer.userId ? 'font-semibold' : undefined}>{r.userId === viewer.userId ? `${r.name} (you)` : r.name}</span>
           </li>
         ))}
-        {!bare && more(PHONE_ROWS) > 0 && <li className="text-[12.5px] text-fg-muted lg:hidden">+{more(PHONE_ROWS)} more</li>}
-        {!bare && more(MAX_ROWS) > 0 && <li className="text-[12.5px] text-fg-muted max-lg:hidden">+{more(MAX_ROWS)} more</li>}
+        {!bare && more(PHONE_ROWS) > 0 && <li className="text-meta text-fg-muted lg:hidden">+{more(PHONE_ROWS)} more</li>}
+        {!bare && more(MAX_ROWS) > 0 && <li className="text-meta text-fg-muted max-lg:hidden">+{more(MAX_ROWS)} more</li>}
       </ul>
     </div>
   );

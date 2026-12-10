@@ -63,7 +63,7 @@ export function GymPicker() {
               onClick={(e) => e.stopPropagation()}
               className="w-full max-w-[440px] rounded-t-2xl border border-hair-strong bg-tile px-4 pt-5 pb-4 text-left lg:rounded-2xl"
             >
-              <h2 id="gym-picker-title" className="text-[22px] leading-[1.2] font-semibold">Choose your gym</h2>
+              <h2 id="gym-picker-title" className="text-title leading-[1.2] font-semibold">Choose your gym</h2>
               <div role="radiogroup" aria-labelledby="gym-picker-title" className="mt-4 flex flex-col gap-2">
                 {PLAYABLE_GYMS.map((g) => {
                   const current = g.slug === slug;
@@ -74,7 +74,7 @@ export function GymPicker() {
                       role="radio"
                       aria-checked={current}
                       onClick={() => choose(g.slug)}
-                      className="vekt-press flex min-h-11 w-full items-center justify-between rounded-lg border border-hair-strong px-4 text-left text-[17px] font-semibold"
+                      className="vekt-press flex min-h-11 w-full items-center justify-between rounded-lg border border-hair-strong px-4 text-left text-heading font-semibold"
                     >
                       {g.name}
                       {current && <Icon name="check" className="size-5" />}

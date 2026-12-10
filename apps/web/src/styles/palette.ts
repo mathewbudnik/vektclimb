@@ -5,8 +5,8 @@ type Palette = { bg: string; tile: string; fg: string; fgMuted: string; hair: st
 
 /** Opaque hex for canvas code (Konva, theme-color meta) and for contrast tests. `fgMuted` is the opaque muted hex. */
 export const PALETTE: Record<ThemeName, Palette> = {
-  light: { bg: '#FFFFFF', tile: '#F2F2F4', fg: '#16141C', fgMuted: '#6B6875', hair: '#E4E3E8', accent: '#6F00FF', bar: '#6F00FF', yoursText: '#5A00D1', rivalText: '#B0182E', goldText: '#7A5800' },
-  dark: { bg: '#121214', tile: '#1C1C1F', fg: '#F2F2F3', fgMuted: '#9A99A1', hair: '#2A2A2E', accent: '#7C1FFF', bar: '#B38BFF', yoursText: '#B38BFF', rivalText: '#FF6B7B', goldText: '#E0A800' },
+  light: { bg: '#F3F3F6', tile: '#FFFFFF', fg: '#16141C', fgMuted: '#6B6875', hair: '#E4E3E8', accent: '#6F00FF', bar: '#6F00FF', yoursText: '#5A00D1', rivalText: '#B0182E', goldText: '#7A5800' },
+  dark: { bg: '#0F0F11', tile: '#18181B', fg: '#F2F2F3', fgMuted: '#9A99A1', hair: '#2A2A2E', accent: '#7C1FFF', bar: '#B38BFF', yoursText: '#B38BFF', rivalText: '#FF6B7B', goldText: '#E0A800' },
 };
 
 const channel = (c: number): number => {

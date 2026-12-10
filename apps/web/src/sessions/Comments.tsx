@@ -108,7 +108,7 @@ function CommentSheet({ comment, sessionId, sessionOwn, onClose }: { comment: Se
             </button>
           ))}
           {error && (
-            <p role="alert" className="py-2 text-[15px] font-medium">
+            <p role="alert" className="py-2 text-body font-medium">
               {error}
             </p>
           )}
@@ -141,10 +141,10 @@ function CommentRow({ comment, now, onMore }: { comment: SessionComment; now: nu
       <Avatar name={comment.author.name} you={comment.own} size={36} />
       <div className="flex min-w-0 flex-col">
         <p className="flex items-baseline gap-1.5">
-          <span className="truncate text-[15px] font-semibold">{comment.own ? 'You' : comment.author.name}</span>
+          <span className="truncate text-body font-semibold">{comment.own ? 'You' : comment.author.name}</span>
           <span className={`${quiet} shrink-0`}>{age(comment.at, now)}</span>
         </p>
-        <p className="mt-0.5 text-[15px] leading-[1.4] break-words whitespace-pre-line">{comment.body}</p>
+        <p className="mt-0.5 text-body leading-[1.4] break-words whitespace-pre-line">{comment.body}</p>
       </div>
       <button
         type="button"
@@ -189,7 +189,7 @@ function Composer({ sessionId, input, autoFocus }: { sessionId: string; input: R
       className="sticky bottom-0 z-[1] mt-auto flex flex-col border-t border-hair bg-bg px-4 pt-2.5 pb-3"
     >
       {error && (
-        <p role="alert" className="pb-1.5 text-[13px] text-fg">
+        <p role="alert" className="pb-1.5 text-meta text-fg">
           {error}
         </p>
       )}
@@ -203,9 +203,9 @@ function Composer({ sessionId, input, autoFocus }: { sessionId: string; input: R
           value={text}
           maxLength={COMMENT_MAX}
           onChange={(e) => setText(e.target.value)}
-          className="h-10 min-w-0 flex-1 rounded-full border border-hair bg-tile px-3.5 text-[16px] text-fg placeholder:text-fg-muted"
+          className="h-10 min-w-0 flex-1 rounded-full border border-hair bg-tile px-3.5 text-body text-fg placeholder:text-fg-muted"
         />
-        <button type="submit" disabled={!body || busy} className="vekt-press min-h-11 px-2 text-[15px] font-semibold text-yours disabled:opacity-40">
+        <button type="submit" disabled={!body || busy} className="vekt-press min-h-11 px-2 text-body font-semibold text-yours disabled:opacity-40">
           Post
         </button>
       </div>
@@ -221,7 +221,7 @@ export function Comments({ detail, now, input, autoFocus }: { detail: SessionDet
     <>
       {n > 0 && (
         <section data-session-comments aria-label="Comments" className="flex flex-col">
-          <h2 className="px-4 pt-4 pb-1.5 text-[15px] font-semibold tabular-nums">
+          <h2 className="px-4 pt-4 pb-1.5 text-body font-semibold tabular-nums">
             {n} {n === 1 ? 'comment' : 'comments'}
           </h2>
           <ul className="flex flex-col">

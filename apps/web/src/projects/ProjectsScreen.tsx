@@ -14,7 +14,7 @@ import { useProjects } from './useProjects';
 // The wall sheet's short date.
 const fmtDate = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
-const MUTED = 'text-[13px] text-fg-muted';
+const MUTED = 'text-meta text-fg-muted';
 
 function BackButton() {
   const router = useRouter();
@@ -34,7 +34,7 @@ function Stat({ label, value }: { label: string; value: number }) {
   return (
     <div className="flex flex-col gap-0.5">
       <span className={MUTED}>{label}</span>
-      <span className="text-[22px] leading-tight font-semibold tabular-nums">{value}</span>
+      <span className="text-title leading-tight font-semibold tabular-nums">{value}</span>
     </div>
   );
 }
@@ -62,13 +62,13 @@ function ProjectLine({ row, meta, right, sub }: { row: ProjectRow; meta: string;
       >
         <span aria-hidden="true" className="size-3 shrink-0 rounded-full ring-[1.5px] ring-hair-strong" style={{ background: row.holdColor }} />
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-[16px] font-semibold">
+          <span className="truncate text-body font-semibold">
             {row.grade} {row.hold}
           </span>
           <span className={`truncate ${MUTED}`}>{meta}</span>
         </span>
         <span className="flex shrink-0 flex-col items-end">
-          {right && <span className="text-[16px] font-semibold tabular-nums">{right}</span>}
+          {right && <span className="text-body font-semibold tabular-nums">{right}</span>}
           {sub && <span className={MUTED}>{sub}</span>}
         </span>
       </a>
@@ -79,7 +79,7 @@ function ProjectLine({ row, meta, right, sub }: { row: ProjectRow; meta: string;
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="px-4 pt-4 pb-2 lg:px-8">
-      <h2 className="pb-2 text-[16px] font-semibold">{title}</h2>
+      <h2 className="pb-2 text-body font-semibold">{title}</h2>
       <ul>{children}</ul>
     </section>
   );
@@ -88,7 +88,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 const BAND = <div aria-hidden="true" className="h-2 bg-tile" />;
 
 function Line({ children }: { children: ReactNode }) {
-  return <p className="px-4 py-6 text-[15px] leading-[1.4] text-fg-muted lg:px-8">{children}</p>;
+  return <p className="px-4 py-6 text-body leading-[1.4] text-fg-muted lg:px-8">{children}</p>;
 }
 
 export function ProjectsScreen() {
@@ -102,8 +102,8 @@ export function ProjectsScreen() {
   else if (!signedIn)
     body = (
       <div data-projects-signed-out className="flex flex-col items-start gap-2 px-4 py-6 lg:px-8">
-        <p className="text-[15px] leading-[1.4]">Sign in to keep projects.</p>
-        <Link to="/onboarding" className="vekt-press -ml-2 inline-flex min-h-11 items-center px-2 text-[15px] font-semibold underline underline-offset-4">
+        <p className="text-body leading-[1.4]">Sign in to keep projects.</p>
+        <Link to="/onboarding" className="vekt-press -ml-2 inline-flex min-h-11 items-center px-2 text-body font-semibold underline underline-offset-4">
           Sign in
         </Link>
       </div>
@@ -111,15 +111,15 @@ export function ProjectsScreen() {
   else if (!data)
     body = (
       <div role="alert" className="flex flex-col items-start gap-2 px-4 py-6 lg:px-8">
-        <p className="text-[15px]">Could not load your projects.</p>
-        <button type="button" onClick={() => void projects.refetch()} className="vekt-press -ml-2 inline-flex min-h-11 items-center px-2 text-[15px] font-semibold underline underline-offset-4">
+        <p className="text-body">Could not load your projects.</p>
+        <button type="button" onClick={() => void projects.refetch()} className="vekt-press -ml-2 inline-flex min-h-11 items-center px-2 text-body font-semibold underline underline-offset-4">
           Try again
         </button>
       </div>
     );
   else if (data.open.length === 0 && data.sent.length === 0)
     body = (
-      <p data-projects-empty className="px-4 py-6 text-[15px] leading-[1.4] lg:px-8">
+      <p data-projects-empty className="px-4 py-6 text-body leading-[1.4] lg:px-8">
         No projects yet. Tap a climb on the map, then Project.
       </p>
     );
@@ -157,7 +157,7 @@ export function ProjectsScreen() {
             </Section>
           </>
         )}
-        <p className="px-4 pt-2 pb-8 text-[13px] leading-[1.4] text-fg-muted lg:px-8">
+        <p className="px-4 pt-2 pb-8 text-meta leading-[1.4] text-fg-muted lg:px-8">
           Only you see your projects. A project leaves this list when its set comes down.
         </p>
       </div>

@@ -27,11 +27,11 @@ export function SlotChip({ climb, color, warned, highlighted, onClick, kind = 'b
     <>
       <span className="flex items-center gap-1">
         <GradeDot color={color} grade={climb.grade} kind={kind} />
-        {finished && <span className="text-[13px] font-semibold" role="img" aria-label="Complete">✓</span>}
-        {warned && <span className="text-[15px] font-semibold text-ink-vermilion-text" role="img" aria-label="Has a warning">!</span>}
+        {finished && <span className="text-meta font-semibold" role="img" aria-label="Complete">✓</span>}
+        {warned && <span className="text-body font-semibold text-ink-vermilion-text" role="img" aria-label="Has a warning">!</span>}
       </span>
-      <span className="w-full truncate text-[12px] text-fg-muted">{[color?.name.toLowerCase() ?? 'no colour', style && tagName(tags, style)].filter(Boolean).join(' · ')}</span>
-      {climb.status === SETTER_STATUS.CUT_SHORT && <span className="text-[12px] font-semibold">cut short</span>}
+      <span className="w-full truncate text-caption text-fg-muted">{[color?.name.toLowerCase() ?? 'no colour', style && tagName(tags, style)].filter(Boolean).join(' · ')}</span>
+      {climb.status === SETTER_STATUS.CUT_SHORT && <span className="text-caption font-semibold">cut short</span>}
     </>
   );
   const base = `flex min-h-12 min-w-0 flex-col items-start justify-center rounded-lg bg-tile px-2 py-1 text-left ${ring}`;

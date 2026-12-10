@@ -207,7 +207,7 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
           return isOrbit ? (
             <div key={r.rung} className="flex items-center gap-1.5">
               <span className="h-px w-2.5 bg-hair-strong" />
-              <span className="text-[11px] font-medium tabular-nums text-fg-muted">{r.label}</span>
+              <span className="text-caption font-medium tabular-nums text-fg-muted">{r.label}</span>
             </div>
           ) : (
             <button
@@ -219,7 +219,7 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
               }}
               onClick={() => onScrubRung(r.rung)}
               style={pinned ? { visibility: 'hidden' } : undefined}
-              className={`vekt-press flex min-h-11 items-center gap-1.5 text-left text-[12px] tabular-nums transition-colors ${pinned ? 'absolute top-0 left-0' : ''} ${
+              className={`vekt-press flex min-h-11 items-center gap-1.5 text-left text-caption tabular-nums transition-colors ${pinned ? 'absolute top-0 left-0' : ''} ${
                 active ? 'font-bold text-fg' : 'font-medium text-fg-muted hover:text-fg'
               }`}
             >
@@ -263,7 +263,7 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
               }}
               onClick={() => onSelectNode(sig)}
               style={{ opacity: 0 }}
-              className="absolute top-0 left-0 z-10 inline-flex min-h-11 items-center text-[12px] font-semibold whitespace-nowrap text-fg active:scale-95"
+              className="absolute top-0 left-0 z-10 inline-flex min-h-11 items-center text-caption font-semibold whitespace-nowrap text-fg active:scale-95"
             >
               <span className="inline-flex items-center gap-1.5 rounded-full bg-tile/92 px-2 py-0.5">
                 <span
@@ -283,7 +283,7 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
       {/* Depth 1 bottom bar */}
       {isOrbit && (
         <div className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex items-end justify-between gap-3">
-          <div className="pointer-events-auto flex min-w-0 items-center gap-2 rounded-2xl bg-tile/90 px-3 py-1.5 text-[13px] text-fg-muted">
+          <div className="pointer-events-auto flex min-w-0 items-center gap-2 rounded-2xl bg-tile/90 px-3 py-1.5 text-meta text-fg-muted">
             <span className="size-2 shrink-0 rounded-full bg-indigo" aria-hidden="true" />
             {dayOne ? (
               <span data-day-one-hint className="leading-snug font-medium text-fg">
@@ -299,7 +299,7 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
             type="button"
             data-helix-inspect
             onClick={onInspect}
-            className="vekt-press pointer-events-auto min-h-11 shrink-0 rounded-full border border-hair-strong bg-tile px-4 text-[14px] font-semibold text-fg hover:border-fg"
+            className="vekt-press pointer-events-auto min-h-11 shrink-0 rounded-full border border-hair-strong bg-tile px-4 text-body font-semibold text-fg hover:border-fg"
           >
             Inspect
           </button>
@@ -387,7 +387,7 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
               </svg>
 
               <span
-                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[12px] leading-tight whitespace-nowrap ${
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-caption leading-tight whitespace-nowrap ${
                   selected
                     ? 'border-fg bg-fg font-bold text-bg'
                     : st === 'mastered'

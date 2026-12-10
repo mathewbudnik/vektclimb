@@ -48,7 +48,7 @@ export function SetPhotos({ slug, set }: Props) {
 
   return (
     <section className="flex flex-col gap-2 px-4 pb-3 lg:px-0" aria-label="Photo of the set">
-      <h3 className="text-[15px] font-semibold">Photo of the set</h3>
+      <h3 className="text-body font-semibold">Photo of the set</h3>
       {photos.length > 0 && (
         <ul className="-mx-4 flex gap-3 overflow-x-auto px-4 lg:mx-0 lg:px-0">
           {photos.map((p, i) => (
@@ -61,7 +61,7 @@ export function SetPhotos({ slug, set }: Props) {
                     <button type="button" className={pill} onClick={() => setConfirming(null)}>Keep</button>
                   </span>
                 ) : (
-                  <button type="button" className="min-h-11 text-[13px] font-semibold text-fg-muted underline decoration-hair-strong underline-offset-4" onClick={() => setConfirming(p.id)}>
+                  <button type="button" className="min-h-11 text-meta font-semibold text-fg-muted underline decoration-hair-strong underline-offset-4" onClick={() => setConfirming(p.id)}>
                     Delete
                   </button>
                 ))}
@@ -75,7 +75,7 @@ export function SetPhotos({ slug, set }: Props) {
           {busy ? 'Uploading photo…' : photos.length ? 'Add another photo' : 'Add a photo of the set'}
         </label>
       )}
-      {line && <p className="text-[15px] text-ink-vermilion-text" role="alert">{line}</p>}
+      {line && <p className="text-body text-ink-vermilion-text" role="alert">{line}</p>}
     </section>
   );
 }

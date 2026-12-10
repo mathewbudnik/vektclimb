@@ -15,7 +15,7 @@ export function Stage({ figure, caption, children }: StageProps) {
     <div className="grid min-h-full grid-rows-[1fr_auto] gap-6 px-4 py-6 lg:grid-cols-12 lg:grid-rows-1 lg:gap-8 lg:px-8 lg:py-10">
       <figure className="flex min-h-0 flex-col justify-center lg:order-2 lg:col-span-8 lg:col-start-5">
         {figure}
-        <figcaption className="mt-3 text-[14px] text-fg-muted">
+        <figcaption className="mt-3 text-body text-fg-muted">
           {caption}
         </figcaption>
       </figure>
@@ -27,5 +27,5 @@ export function Stage({ figure, caption, children }: StageProps) {
 }
 
 export function Lede({ children }: { children: ReactNode }) {
-  return <p className="max-w-[34ch] text-[17px] leading-[1.4] lg:text-[20px]">{children}</p>;
+  return <p className="max-w-[34ch] text-heading leading-[1.4] lg:text-title">{children}</p>;
 }

@@ -5,7 +5,7 @@ import { isNative } from '../native/platform';
 import { Switch } from '../push/NotificationSettings';
 import type { HealthStatus } from './bridge';
 
-const note = 'text-[15px] leading-[1.4] text-fg-muted';
+const note = 'text-body leading-[1.4] text-fg-muted';
 
 export const HEALTH_NOTE = 'Each gym session goes into Health as a climbing workout with its start and end. Your heart rate from Health shows on your session pages. It stays on this phone.';
 export const HEALTH_DENIED = 'Health access is off for VEKT. Turn it on in Settings: Privacy & Security, Health, VEKT.';

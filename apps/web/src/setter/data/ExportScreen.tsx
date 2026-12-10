@@ -8,7 +8,7 @@ import { input } from '../fields';
 import { rangeOf } from '../reports';
 import { Note, SetterShell, primary } from '../SetterShell';
 
-const link = 'flex min-h-11 items-center justify-between gap-3 border-b border-hair text-[15px] font-semibold';
+const link = 'flex min-h-11 items-center justify-between gap-3 border-b border-hair text-body font-semibold';
 const MAX_DAYS = 366;
 const dayCount = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000) + 1;
 
@@ -26,14 +26,14 @@ function Body({ slug, today }: { slug: string; today: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-8 px-4 py-5 lg:max-w-2xl lg:px-8">
       <section className="flex flex-col gap-3" aria-label="Setting data">
-        <h2 className="text-[17px] font-semibold">Setting data</h2>
-        <p className="text-[15px] text-fg-muted">One row per climb set in the range: wall, colour, grade, setters, style, date set, date stripped and status.</p>
+        <h2 className="text-heading font-semibold">Setting data</h2>
+        <p className="text-body text-fg-muted">One row per climb set in the range: wall, colour, grade, setters, style, date set, date stripped and status.</p>
         <div className="grid grid-cols-2 gap-3">
-          <label className="flex flex-col gap-1 text-[15px] font-semibold">
+          <label className="flex flex-col gap-1 text-body font-semibold">
             From
             <input type="date" className={input} value={range.from} max={range.to} onChange={(e) => e.target.value && setRange({ ...range, from: e.target.value })} />
           </label>
-          <label className="flex flex-col gap-1 text-[15px] font-semibold">
+          <label className="flex flex-col gap-1 text-body font-semibold">
             To
             <input type="date" className={input} value={range.to} min={range.from} onChange={(e) => e.target.value && setRange({ ...range, to: e.target.value })} />
           </label>
@@ -43,25 +43,25 @@ function Body({ slug, today }: { slug: string; today: string }) {
             Download setting data
           </a>
         ) : (
-          <p className="text-[15px] text-ink-vermilion-text" role="alert">Pick a range of 1 to {MAX_DAYS} days, with From before To.</p>
+          <p className="text-body text-ink-vermilion-text" role="alert">Pick a range of 1 to {MAX_DAYS} days, with From before To.</p>
         )}
       </section>
       <section className="flex flex-col gap-1" aria-label="Reports">
-        <h2 className="mb-2 text-[17px] font-semibold">Reports</h2>
+        <h2 className="mb-2 text-heading font-semibold">Reports</h2>
         <ul>
           {REPORT_FILES.map((r) => (
             <li key={r.file}>
               <a className={link} href={csvHref(slug, r.file, r.file === 'setters.csv' && valid ? range : {})} download>
                 <span className="flex flex-col py-2">
                   {r.label}
-                  <span className="text-[14px] font-normal text-fg-muted">{r.what}</span>
+                  <span className="text-body font-normal text-fg-muted">{r.what}</span>
                 </span>
-                <span className="text-[14px] text-fg-muted">CSV</span>
+                <span className="text-body text-fg-muted">CSV</span>
               </a>
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-[14px] text-fg-muted">Each report tab has its own Download CSV link, which keeps the tab’s filter and sort.</p>
+        <p className="mt-2 text-body text-fg-muted">Each report tab has its own Download CSV link, which keeps the tab’s filter and sort.</p>
       </section>
     </div>
   );

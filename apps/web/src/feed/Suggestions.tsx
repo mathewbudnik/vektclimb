@@ -10,7 +10,7 @@ export function Suggestions({ people }: { people: FeedPerson[] }) {
         <li key={p.userId} className="flex min-h-16 items-center gap-3 border-t border-hair px-4 first:border-t-0">
           <Avatar name={p.name} you={false} />
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-[15px] font-semibold">{p.name}</span>
+            <span className="truncate text-body font-semibold">{p.name}</span>
             {p.grade && <span className={`${quiet} tabular-nums`}>Climbs {p.grade}</span>}
           </span>
           <FollowButton person={p} />

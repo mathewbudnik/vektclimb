@@ -7,7 +7,7 @@ import { clampToWeek, dayMonth, delta, heroLine, pendingLabel, rangeLabel, strea
 import { GoalSheet } from './GoalSheet';
 import { useWeeks } from './useWeeks';
 
-const textButton = 'vekt-press inline-flex min-h-11 items-center px-2 text-[15px] font-medium underline underline-offset-4';
+const textButton = 'vekt-press inline-flex min-h-11 items-center px-2 text-body font-medium underline underline-offset-4';
 const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -66,7 +66,7 @@ function DayStrip({ week, past }: { week: Week; past: boolean }) {
               : 'ring-1 ring-inset ring-hair';
         return (
           <li key={day} className="flex flex-col items-center">
-            <span aria-hidden="true" className="text-[12px] text-fg-muted">
+            <span aria-hidden="true" className="text-caption text-fg-muted">
               {LETTERS[i]}
             </span>
             <span role="img" aria-label={label} data-day={day} className={`mt-1.5 grid size-[30px] place-items-center rounded-full ${look}`}>
@@ -90,9 +90,9 @@ function Stats({ week, before, picked }: { week: Week; before: Week | undefined;
     <dl className="mt-4 grid grid-cols-3 gap-3 border-t border-hair pt-3.5">
       {stats.map((s) => (
         <div key={s.key} data-week-stat={s.key} className="flex min-w-0 flex-col">
-          <dt className="text-[13px] text-fg-muted">{s.label}</dt>
-          <dd className="text-[22px] leading-tight font-semibold tabular-nums">{s.value}</dd>
-          {s.note && <dd className="text-[12px] text-fg-muted tabular-nums">{s.note}</dd>}
+          <dt className="text-meta text-fg-muted">{s.label}</dt>
+          <dd className="text-title leading-tight font-semibold tabular-nums">{s.value}</dd>
+          {s.note && <dd className="text-caption text-fg-muted tabular-nums">{s.note}</dd>}
         </div>
       ))}
     </dl>
@@ -126,7 +126,7 @@ function Chart({ data, picked, onPick }: { data: Weeks; picked: number; onPick: 
 
   return (
     <div data-week-chart className="mt-4 border-t border-hair pt-3.5">
-      <div className="flex justify-between text-[13px] text-fg-muted">
+      <div className="flex justify-between text-meta text-fg-muted">
         <span>Sessions, last 12 weeks</span>
         <span>Tap a week</span>
       </div>
@@ -206,7 +206,7 @@ export function WeekModule({ enabled }: { enabled: boolean }) {
     return (
       <section data-week-module aria-label="This week" className={band}>
         <div role="alert" data-week-error className="flex flex-wrap items-center gap-x-2">
-          <p className="text-[15px] leading-[1.4]">Couldn't load this week.</p>
+          <p className="text-body leading-[1.4]">Couldn't load this week.</p>
           <button type="button" onClick={() => void q.refetch()} className={textButton}>
             Retry
           </button>
@@ -228,8 +228,8 @@ export function WeekModule({ enabled }: { enabled: boolean }) {
     <section data-week-module aria-label="This week" className={band}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-[15px] font-semibold">{past ? weekOfLabel(week.weekStart) : 'This week'}</h2>
-          <p className="text-[13px] text-fg-muted">{rangeLabel(week.weekStart)}</p>
+          <h2 className="text-body font-semibold">{past ? weekOfLabel(week.weekStart) : 'This week'}</h2>
+          <p className="text-meta text-fg-muted">{rangeLabel(week.weekStart)}</p>
         </div>
         {past ? (
           <button type="button" data-week-back onClick={() => setPickedStart(null)} className={`${textButton} -mt-3 -mr-2 shrink-0 whitespace-nowrap`}>
@@ -245,10 +245,10 @@ export function WeekModule({ enabled }: { enabled: boolean }) {
       <div data-week-hero className="mt-3.5 flex items-center gap-4">
         {week.goal !== null && <Ring n={week.sessions} goal={week.goal} />}
         <div className="min-w-0">
-          <p className="text-[22px] leading-tight font-semibold tabular-nums">{hero.title}</p>
-          {hero.sub && <p className="mt-0.5 text-[13px] text-fg-muted tabular-nums">{hero.sub}</p>}
+          <p className="text-title leading-tight font-semibold tabular-nums">{hero.title}</p>
+          {hero.sub && <p className="mt-0.5 text-meta text-fg-muted tabular-nums">{hero.sub}</p>}
           {!past && data.nextGoal && (
-            <p data-week-pending className="mt-0.5 text-[13px] text-fg-muted tabular-nums">
+            <p data-week-pending className="mt-0.5 text-meta text-fg-muted tabular-nums">
               {pendingLabel(data.nextGoal)}
             </p>
           )}

@@ -18,7 +18,7 @@ const LEANS: { id: Lean; label: string }[] = [
   { id: 'harder', label: 'Graded harder' },
   { id: 'easier', label: 'Graded easier' },
 ];
-const cell = 'border-b border-hair px-3 py-2 text-[14px] align-top';
+const cell = 'border-b border-hair px-3 py-2 text-body align-top';
 
 const top = (counts: Record<string, number>, n = 3) =>
   Object.entries(counts)
@@ -51,7 +51,7 @@ function Row({ slug, c, colors, tags }: { slug: string; c: FeedbackClimb; colors
             <span className="truncate">{title}</span>
           )}
         </span>
-        {c.mine && <span className="mt-1 block text-[12px] font-normal text-fg-muted">Yours</span>}
+        {c.mine && <span className="mt-1 block text-caption font-normal text-fg-muted">Yours</span>}
       </th>
       <td className={`${cell} min-w-[12rem]`}>{leanLine(c)}</td>
       <td className={`${cell} text-right tabular-nums`}>{c.sends}</td>
@@ -59,7 +59,7 @@ function Row({ slug, c, colors, tags }: { slug: string; c: FeedbackClimb; colors
       <td className={`${cell} min-w-[12rem]`}>
         {styles.length ? styles.map(([s, n]) => `${tagName(tags, s)} ${n}`).join(' · ') : <span className="text-fg-muted">None tagged</span>}
         {c.setterTags.length > 0 && (
-          <span className="mt-1 block text-[12px] text-fg-muted">
+          <span className="mt-1 block text-caption text-fg-muted">
             Set as {c.setterTags.map((t) => tagName(tags, t)).join(', ')}
             {shared.length ? `; climbers agree on ${shared.map((t) => tagName(tags, t)).join(', ')}` : ''}
           </span>
@@ -79,7 +79,7 @@ export function FeedbackTab({ slug, colors }: { slug: string; colors: SetterColo
   const rows = (report.data?.climbs ?? []).filter((c) => lean === 'all' || feedbackLean(c) === lean);
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <p className="text-[14px] text-fg-muted">What climbers give today: sends, tries, grade votes, the styles they tag and reactions on sends. Counts only.</p>
+      <p className="text-body text-fg-muted">What climbers give today: sends, tries, grade votes, the styles they tag and reactions on sends. Counts only.</p>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Whose climbs">
         <button type="button" className={chipTall} aria-pressed={!mine} onClick={() => setMine(false)}>Everyone’s</button>
         <button type="button" className={chipTall} aria-pressed={mine} onClick={() => setMine(true)}>Mine</button>
@@ -90,16 +90,16 @@ export function FeedbackTab({ slug, colors }: { slug: string; colors: SetterColo
         ))}
       </div>
       {report.isPending ? (
-        <p className="text-[15px] text-fg-muted">Loading…</p>
+        <p className="text-body text-fg-muted">Loading…</p>
       ) : !report.data ? (
-        <p className="text-[15px] text-ink-vermilion-text" role="alert">The report didn’t load. Reload and try again.</p>
+        <p className="text-body text-ink-vermilion-text" role="alert">The report didn’t load. Reload and try again.</p>
       ) : rows.length === 0 ? (
-        <p className="text-[15px] text-fg-muted">{mine ? 'None of your climbs are up, or none match.' : 'No climbs match.'}</p>
+        <p className="text-body text-fg-muted">{mine ? 'None of your climbs are up, or none match.' : 'No climbs match.'}</p>
       ) : (
         <>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-[14px] text-fg-muted">{rows.length} {rows.length === 1 ? 'climb' : 'climbs'}</p>
-            <a className="min-h-11 content-center text-[15px] font-semibold underline underline-offset-2" href={csvHref(slug, 'feedback.csv', { mine: mine ? '1' : undefined })} download>
+            <p className="text-body text-fg-muted">{rows.length} {rows.length === 1 ? 'climb' : 'climbs'}</p>
+            <a className="min-h-11 content-center text-body font-semibold underline underline-offset-2" href={csvHref(slug, 'feedback.csv', { mine: mine ? '1' : undefined })} download>
               Download CSV
             </a>
           </div>
@@ -108,7 +108,7 @@ export function FeedbackTab({ slug, colors }: { slug: string; colors: SetterColo
               <thead>
                 <tr>
                   {['Climb', 'Climbers’ grade', 'Sends', 'Tries', 'Styles climbers tagged', 'Reactions', 'Setters'].map((h, i) => (
-                    <th key={h} scope="col" className={`whitespace-nowrap border-b border-hair bg-tile px-3 py-3 text-left text-[13px] font-semibold text-fg-muted ${i === 0 ? 'sticky left-0 z-10' : ''} ${i === 2 || i === 3 ? 'text-right' : ''}`}>
+                    <th key={h} scope="col" className={`whitespace-nowrap border-b border-hair bg-tile px-3 py-3 text-left text-meta font-semibold text-fg-muted ${i === 0 ? 'sticky left-0 z-10' : ''} ${i === 2 || i === 3 ? 'text-right' : ''}`}>
                       {h}
                     </th>
                   ))}

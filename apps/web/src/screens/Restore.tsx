@@ -40,20 +40,20 @@ export function RestoreScreen() {
     <Frame title="Restore">
       <div className="absolute inset-0 overflow-y-auto px-4 py-6 lg:px-8 lg:py-10">
         <div className="flex max-w-[480px] flex-col gap-4">
-          <h2 className="text-[24px] leading-[1.2] font-bold">Restore your account?</h2>
-          <p className="text-[17px] leading-[1.4]">You deleted it. Restore it to bring back your name, sends and crew.</p>
+          <h2 className="text-title leading-[1.2] font-bold">Restore your account?</h2>
+          <p className="text-heading leading-[1.4]">You deleted it. Restore it to bring back your name, sends and crew.</p>
           <button
             type="button"
             disabled={busy}
             onClick={() => void restore()}
-            className="vekt-press min-h-12 self-start rounded-lg bg-fg px-5 text-[17px] font-bold text-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-50"
+            className="vekt-press min-h-12 self-start rounded-lg bg-fg px-5 text-heading font-bold text-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-50"
           >
             Restore
           </button>
           <button type="button" disabled={busy} onClick={() => void keepDeleted()} className={action}>
             Keep it deleted
           </button>
-          <p role="alert" className="min-h-5 text-[15px] font-medium">
+          <p role="alert" className="min-h-5 text-body font-medium">
             {error}
           </p>
         </div>

@@ -31,21 +31,21 @@ export function StripByAnchor({ setId, anchors, counts, onDone }: Props) {
   };
   return (
     <section aria-label="Strip by anchor" className="flex flex-col gap-2">
-      <h3 className="text-[15px] font-semibold">Strip by anchor</h3>
+      <h3 className="text-body font-semibold">Strip by anchor</h3>
       <AnchorPicker anchors={anchors} picked={picked} counts={counts} disabled={busy} onChange={(p) => { setPicked(p); setSure(false); }} />
       {picked.length > 0 &&
         (sure ? (
           <div className="flex flex-wrap items-center gap-2" role="alert">
-            <p className="text-[15px]">Strip {routes} {routes === 1 ? 'route' : 'routes'} from the map?</p>
+            <p className="text-body">Strip {routes} {routes === 1 ? 'route' : 'routes'} from the map?</p>
             <button type="button" className={pill} disabled={busy} onClick={() => void strip()}>Strip</button>
-            <button type="button" className="min-h-11 px-2 text-[15px] font-semibold text-fg-muted" onClick={() => setSure(false)}>Cancel</button>
+            <button type="button" className="min-h-11 px-2 text-body font-semibold text-fg-muted" onClick={() => setSure(false)}>Cancel</button>
           </div>
         ) : (
           <button type="button" className={`${pill} self-start`} disabled={busy || routes === 0} onClick={() => setSure(true)}>
             Strip {routes} {routes === 1 ? 'route' : 'routes'} on {picked.length === 1 ? `anchor ${picked[0]}` : `${picked.length} anchors`}
           </button>
         ))}
-      {note && <p className="text-[15px] text-fg-muted" role="status">{note}</p>}
+      {note && <p className="text-body text-fg-muted" role="status">{note}</p>}
     </section>
   );
 }

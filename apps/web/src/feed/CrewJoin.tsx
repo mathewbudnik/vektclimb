@@ -42,7 +42,7 @@ function Entry({ name, field, placeholder, action: verb, max, code, primary, onS
   }
   return (
     <form onSubmit={submit} aria-label={name} data-crew-form={name} className="flex flex-col gap-1">
-      <h2 className="text-[15px] font-semibold">{name}</h2>
+      <h2 className="text-body font-semibold">{name}</h2>
       <div className="flex items-center gap-3">
         <input
           id={id}
@@ -56,14 +56,14 @@ function Entry({ name, field, placeholder, action: verb, max, code, primary, onS
           aria-label={field}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-err` : undefined}
-          className={`h-11 min-w-0 flex-1 rounded-full border border-hair bg-tile px-4 text-[15px] text-fg placeholder:text-fg-muted ${code ? 'tracking-[0.2em] placeholder:tracking-normal' : ''}`}
+          className={`h-11 min-w-0 flex-1 rounded-full border border-hair bg-tile px-4 text-body text-fg placeholder:text-fg-muted ${code ? 'tracking-[0.2em] placeholder:tracking-normal' : ''}`}
         />
-        <button type="submit" disabled={busy || !ready(value.trim())} className={`${primary ? 'vekt-cta' : 'vekt-chip'} shrink-0 text-[15px]`}>
+        <button type="submit" disabled={busy || !ready(value.trim())} className={`${primary ? 'vekt-cta' : 'vekt-chip'} shrink-0 text-body`}>
           {verb}
         </button>
       </div>
       {error && (
-        <p id={`${id}-err`} role="alert" data-crew-error className="text-[13px]">
+        <p id={`${id}-err`} role="alert" data-crew-error className="text-meta">
           {error}
         </p>
       )}
@@ -74,7 +74,7 @@ function Entry({ name, field, placeholder, action: verb, max, code, primary, onS
 export function CrewJoin() {
   return (
     <div data-crew-join className="flex flex-col gap-5 px-4 py-4">
-      <p className="text-[15px] leading-[1.4] text-fg-muted">Hold walls together. Start a crew and pass on its code, or join with one a crewmate gave you.</p>
+      <p className="text-body leading-[1.4] text-fg-muted">Hold walls together. Start a crew and pass on its code, or join with one a crewmate gave you.</p>
       <div className="flex flex-col gap-5">
         <Entry name="Start a crew" field="Crew name" placeholder="Crew name" action="Create" max={24} primary onSubmit={createCrew} ready={(v) => v.length >= 3} />
         <Entry name="Join with a code" field="Invite code" placeholder="6-character code" action="Join" max={6} code onSubmit={joinCrew} ready={(v) => v.length === 6} />

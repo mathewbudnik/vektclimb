@@ -40,17 +40,17 @@ export function GymFirstRun() {
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-fg/40 lg:items-center">
       <section role="dialog" aria-modal="true" aria-labelledby="gym-ask" className="w-full max-w-[440px] rounded-t-2xl border border-hair-strong bg-tile px-4 pt-5 pb-4 lg:rounded-2xl">
-        <h2 id="gym-ask" className="text-[22px] leading-[1.2] font-semibold">Which gym do you climb at?</h2>
+        <h2 id="gym-ask" className="text-title leading-[1.2] font-semibold">Which gym do you climb at?</h2>
         <ul className="mt-4 flex flex-col gap-2">
           {PLAYABLE_GYMS.map((g) => (
             <li key={g.slug}>
-              <button type="button" onClick={() => choose(g.slug)} className="vekt-press flex min-h-11 w-full items-center rounded-lg border border-hair-strong px-4 text-left text-[17px] font-semibold">
+              <button type="button" onClick={() => choose(g.slug)} className="vekt-press flex min-h-11 w-full items-center rounded-lg border border-hair-strong px-4 text-left text-heading font-semibold">
                 {g.name}
               </button>
             </li>
           ))}
         </ul>
-        <button type="button" onClick={dismiss} className="vekt-press mt-2 min-h-11 w-full text-[15px] text-fg-muted">
+        <button type="button" onClick={dismiss} className="vekt-press mt-2 min-h-11 w-full text-body text-fg-muted">
           Not now
         </button>
       </section>

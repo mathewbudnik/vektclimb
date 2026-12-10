@@ -17,12 +17,12 @@ export function MapBar({ filter, count, onFilter, children }: { filter: MapFilte
   const on = mapFilterCount(filter) > 0;
   return (
     <div className="flex items-center gap-1 whitespace-nowrap border-b border-hair px-2 py-2 lg:gap-2 lg:px-8">
-      <button type="button" onClick={onFilter} aria-label={`Filter: ${mapFilterLabel(filter)}`} className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-2 text-[14px] font-semibold hover:bg-tile">
+      <button type="button" onClick={onFilter} aria-label={`Filter: ${mapFilterLabel(filter)}`} className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-2 text-body font-semibold hover:bg-tile">
         <ZoneIcon name="filter" className="size-5 shrink-0" />
         <span className={on ? 'text-indigo' : ''}>{mapFilterLabel(filter)}</span>
       </button>
       {on && (
-        <span className="min-w-0 truncate text-[14px] text-fg-muted" role="status">
+        <span className="min-w-0 truncate text-body text-fg-muted" role="status">
           <span className="font-semibold tabular-nums text-fg">{count}</span> {count === 1 ? 'Climb' : 'Climbs'}
         </span>
       )}
@@ -31,7 +31,7 @@ export function MapBar({ filter, count, onFilter, children }: { filter: MapFilte
   );
 }
 
-const select = 'min-h-11 flex-1 rounded-lg border border-hair-strong bg-bg px-2 text-[15px]';
+const select = 'min-h-11 flex-1 rounded-lg border border-hair-strong bg-bg px-2 text-body';
 
 /** From / To selects over one kind's grades; "Any" at either end leaves that end open. */
 function GradeRange({ kind, value, onChange }: { kind: WallKind; value: [number, number] | null; onChange: (r: [number, number] | null) => void }) {
@@ -54,7 +54,7 @@ function GradeRange({ kind, value, onChange }: { kind: WallKind; value: [number,
           <option value="">Any</option>
           {opts}
         </select>
-        <span className="text-[15px] text-fg-muted">to</span>
+        <span className="text-body text-fg-muted">to</span>
         <select aria-label={`${label} to`} className={select} value={to ?? ''} onChange={(e) => set(from, e.target.value === '' ? null : Number(e.target.value))}>
           <option value="">Any</option>
           {opts}
@@ -101,13 +101,13 @@ export function MapFilterSheet(p: {
         </div>
       }
     >
-      <h2 className="text-[17px] font-semibold">Filter</h2>
+      <h2 className="text-heading font-semibold">Filter</h2>
       {p.kinds.includes('boulder') && <GradeRange kind="boulder" value={f.boulderGrades} onChange={(r) => set({ boulderGrades: r })} />}
       {p.kinds.includes('rope') && <GradeRange kind="rope" value={f.ropeGrades} onChange={(r) => set({ ropeGrades: r })} />}
       <Group label="Date set">
         <div className="flex w-full items-center gap-2">
           <input type="date" aria-label="Set on or after" className={select} value={f.setFrom ?? ''} max={f.setTo ?? undefined} onChange={(e) => set({ setFrom: e.target.value || null })} />
-          <span className="text-[15px] text-fg-muted">to</span>
+          <span className="text-body text-fg-muted">to</span>
           <input type="date" aria-label="Set on or before" className={select} value={f.setTo ?? ''} min={f.setFrom ?? undefined} onChange={(e) => set({ setTo: e.target.value || null })} />
         </div>
       </Group>
@@ -155,11 +155,11 @@ export function MapFilterSheet(p: {
 
 /** The map's ⋮: Strip by colours or by tags, over the walls the filter covers (every wall while it's off). */
 export function MapMenu({ scope, onPick, onClose }: { scope: string; onPick: (by: 'colour' | 'tag') => void; onClose: () => void }) {
-  const row = 'flex min-h-12 w-full items-center gap-4 px-5 text-left text-[16px] font-semibold hover:bg-tile';
+  const row = 'flex min-h-12 w-full items-center gap-4 px-5 text-left text-body font-semibold hover:bg-tile';
   return (
     <Sheet label="More for the map" onClose={onClose}>
-      <h2 className="text-[17px] font-semibold">More</h2>
-      <p className="text-[15px] text-fg-muted">Strip climbs on {scope}.</p>
+      <h2 className="text-heading font-semibold">More</h2>
+      <p className="text-body text-fg-muted">Strip climbs on {scope}.</p>
       <div className="-mx-5 flex flex-col">
         <button type="button" data-menu="stripColours" className={row} onClick={() => onPick('colour')}>
           <ZoneIcon name="strip" className="size-5 shrink-0" />
@@ -211,10 +211,10 @@ export function MapStripSheet(p: {
         </button>
       }
     >
-      <h2 className="text-[17px] font-semibold">{title}</h2>
-      <p className="text-[15px] text-fg-muted">On {p.scope}. Stripped climbs come off the climber map.</p>
+      <h2 className="text-heading font-semibold">{title}</h2>
+      <p className="text-body text-fg-muted">On {p.scope}. Stripped climbs come off the climber map.</p>
       {none ? (
-        <p className="text-[15px]">{p.by === 'colour' ? 'No climbs are up there.' : 'No climb up there has a tag.'}</p>
+        <p className="text-body">{p.by === 'colour' ? 'No climbs are up there.' : 'No climb up there has a tag.'}</p>
       ) : p.by === 'colour' ? (
         <Group label="Colours">
           <ColourChips ids={p.colorIds} colors={p.colors} on={p.picked} toggle={p.onToggle} />
@@ -225,7 +225,7 @@ export function MapStripSheet(p: {
         </Group>
       )}
       {p.failed && (
-        <p className="text-[15px] text-ink-vermilion-text" role="alert">
+        <p className="text-body text-ink-vermilion-text" role="alert">
           Some climbs didn’t strip. Check the map and try again.
         </p>
       )}

@@ -77,14 +77,14 @@ export function AddClimbDialog({ slug, wallId, setId, onDone, onClose }: Props) 
           </button>
         }
       >
-        <h2 className="text-center text-[17px] font-semibold">Select colour & grade</h2>
+        <h2 className="text-center text-heading font-semibold">Select colour & grade</h2>
         {gym.data ? (
           <ColourGradePicker colors={colors} kind={kind} colorId={colorId} grade={grade} onColor={setColorId} onGrade={setGrade} />
         ) : (
-          <p className="text-[15px] text-fg-muted">{gym.isError ? 'The gym’s colours couldn’t be loaded.' : 'Loading…'}</p>
+          <p className="text-body text-fg-muted">{gym.isError ? 'The gym’s colours couldn’t be loaded.' : 'Loading…'}</p>
         )}
-        {!setId && <p className="text-[15px] text-fg-muted">This wall has no set to add a climb to yet.</p>}
-        {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
+        {!setId && <p className="text-body text-fg-muted">This wall has no set to add a climb to yet.</p>}
+        {error && <p className="text-body text-ink-vermilion-text" role="alert">{error}</p>}
       </Sheet>
     );
   }
@@ -112,8 +112,8 @@ export function AddClimbDialog({ slug, wallId, setId, onDone, onClose }: Props) 
         </div>
       }
     >
-      <h2 className="text-[17px] font-semibold">Tap where it goes</h2>
-      <p className="text-[15px] text-fg-muted">The new climb’s dot is the bright one. Tap the spot along the wall where it starts, or skip and place it later from Location.</p>
+      <h2 className="text-heading font-semibold">Tap where it goes</h2>
+      <p className="text-body text-fg-muted">The new climb’s dot is the bright one. Tap the spot along the wall where it starts, or skip and place it later from Location.</p>
       {wall.data ? (
         <div className="-mx-5">
           <WallView3D
@@ -129,9 +129,9 @@ export function AddClimbDialog({ slug, wallId, setId, onDone, onClose }: Props) 
           />
         </div>
       ) : (
-        <p className="text-[15px] text-fg-muted">Loading the wall…</p>
+        <p className="text-body text-fg-muted">Loading the wall…</p>
       )}
-      {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
+      {error && <p className="text-body text-ink-vermilion-text" role="alert">{error}</p>}
     </Sheet>
   );
 }

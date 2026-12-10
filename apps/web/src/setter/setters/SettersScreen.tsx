@@ -43,13 +43,13 @@ export function SettersScreen() {
       {cards.isError && <Note>The setters didn’t load. Reload and try again.</Note>}
       {cards.data && (
         <>
-          <p className="px-4 pt-4 text-[15px] text-fg-muted lg:px-8">
+          <p className="px-4 pt-4 text-body text-fg-muted lg:px-8">
             {anyCredited(cards.data)
               ? 'Every climb each setter is credited on at this gym, including climbs that have come down.'
               : 'No climb at this gym has a setter on it yet. A card fills in when its setter is picked on a climb.'}
           </p>
           {g.role === 'admin' && (
-            <Link to="/setter/$gym/users" params={{ gym: g.slug }} className="mx-4 mt-1 inline-flex min-h-11 items-center text-[15px] font-semibold text-indigo lg:mx-8">
+            <Link to="/setter/$gym/users" params={{ gym: g.slug }} className="mx-4 mt-1 inline-flex min-h-11 items-center text-body font-semibold text-indigo lg:mx-8">
               Add or remove setters
             </Link>
           )}

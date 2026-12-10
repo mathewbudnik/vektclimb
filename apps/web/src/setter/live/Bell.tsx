@@ -28,7 +28,7 @@ export function Bell({ slug }: { slug: string }) {
       >
         <RemixIcon name="bell" />
         {unread > 0 && (
-          <span aria-hidden="true" className="absolute right-1 top-1 grid min-w-[18px] place-items-center rounded-full bg-indigo px-1 text-[11px] font-semibold leading-[18px] text-white tabular-nums">
+          <span aria-hidden="true" className="absolute right-1 top-1 grid min-w-[18px] place-items-center rounded-full bg-indigo px-1 text-caption font-semibold leading-[18px] text-white tabular-nums">
             {badgeText(unread)}
           </span>
         )}

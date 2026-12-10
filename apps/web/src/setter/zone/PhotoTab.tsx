@@ -4,7 +4,7 @@ import { useSetterGym } from '../api';
 import { useMediaEnabled, useSetMedia } from '../apiMedia';
 import { SetPhotos } from '../media/SetPhotos';
 
-const note = 'px-4 py-6 text-[15px] text-fg-muted lg:px-0';
+const note = 'px-4 py-6 text-body text-fg-muted lg:px-0';
 
 export function PhotoTab({ slug, wall, set, role }: { slug: string; wall: SetterWall; set: SetterSet | null; role: SetterRole }) {
   const on = useMediaEnabled();

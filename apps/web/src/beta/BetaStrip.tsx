@@ -28,7 +28,7 @@ export function BetaStrip({ climbId, name, signedIn, sentHere }: Props) {
   if (!status.enabled) return null;
   if (!signedIn)
     return (
-      <p data-beta-strip className="col-span-2 pb-3 pl-6 text-[13px] text-fg-muted">
+      <p data-beta-strip className="col-span-2 pb-3 pl-6 text-meta text-fg-muted">
         Sign in to watch beta
       </p>
     );
@@ -38,8 +38,8 @@ export function BetaStrip({ climbId, name, signedIn, sentHere }: Props) {
   return (
     <div data-beta-strip className="col-span-2 pb-3.5 pl-6">
       <div className="mb-2 flex items-baseline justify-between">
-        <h3 className="text-[14px] font-semibold">Beta</h3>
-        <span className="text-[13px] text-fg-muted tabular-nums">{clips.length === 1 ? '1 clip' : `${clips.length} clips`}</span>
+        <h3 className="text-body font-semibold">Beta</h3>
+        <span className="text-meta text-fg-muted tabular-nums">{clips.length === 1 ? '1 clip' : `${clips.length} clips`}</span>
       </div>
       <div className="-mr-4 flex gap-2 overflow-x-auto pr-4 [scrollbar-width:none]">
         <button
@@ -47,7 +47,7 @@ export function BetaStrip({ climbId, name, signedIn, sentHere }: Props) {
           data-beta-add
           aria-label={`Add beta for ${name}`}
           onClick={() => setAdding(true)}
-          className={`vekt-press ${TILE} border border-hair text-[12px] font-medium text-fg`}
+          className={`vekt-press ${TILE} border border-hair text-caption font-medium text-fg`}
         >
           <span className="flex flex-col items-center gap-1">
             <RemixIcon name="videoAdd" className="size-[22px]" />
@@ -73,13 +73,13 @@ function ClipTile({ clip, onOpen }: { clip: BetaClip; onOpen: () => void }) {
         {clip.posterUrl && <img src={apiUrl(clip.posterUrl)} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />}
         <RemixIcon name="play" filled className="relative size-[22px] opacity-90 drop-shadow" />
         {clip.kind === 'try' && (
-          <span data-beta-try className="absolute top-1 left-[5px] rounded-md bg-black/45 px-1 text-[11px] font-medium">
+          <span data-beta-try className="absolute top-1 left-[5px] rounded-md bg-black/45 px-1 text-caption font-medium">
             Try
           </span>
         )}
-        {clip.durationMs > 0 && <span className="absolute right-[5px] bottom-1 text-[11px] font-medium tabular-nums drop-shadow">{clipLength(clip.durationMs)}</span>}
+        {clip.durationMs > 0 && <span className="absolute right-[5px] bottom-1 text-caption font-medium tabular-nums drop-shadow">{clipLength(clip.durationMs)}</span>}
       </span>
-      <span className={`mt-1 block truncate text-[12px] ${clip.own ? 'font-medium text-yours' : 'text-fg-muted'}`}>{who}</span>
+      <span className={`mt-1 block truncate text-caption ${clip.own ? 'font-medium text-yours' : 'text-fg-muted'}`}>{who}</span>
     </button>
   );
 }

@@ -14,8 +14,8 @@ import { PersonMenu } from '../safety/PersonMenu';
 import { leaveCrew, useMe, useRefreshMe } from '../session';
 import { DivisionCrest } from '../stack/DivisionCrest';
 
-const quiet = 'text-[13px] text-fg-muted';
-const heading = 'text-[15px] font-semibold';
+const quiet = 'text-meta text-fg-muted';
+const heading = 'text-body font-semibold';
 const num = 'tabular-nums';
 
 function Code({ code }: { code: string }) {
@@ -24,7 +24,7 @@ function Code({ code }: { code: string }) {
     <div className="flex min-h-16 items-center justify-between gap-4 border-t border-hair py-2">
       <div className="flex min-w-0 flex-col">
         <span className={quiet}>Invite code</span>
-        <span data-invite-code className="text-[22px] font-semibold tracking-[0.18em] tabular-nums">
+        <span data-invite-code className="text-title font-semibold tracking-[0.18em] tabular-nums">
           {code}
         </span>
       </div>
@@ -40,7 +40,7 @@ function Code({ code }: { code: string }) {
             /* clipboard can be blocked; the code is on screen */
           }
         }}
-        className="vekt-cta shrink-0 text-[15px]"
+        className="vekt-cta shrink-0 text-body"
       >
         {copied ? 'Copied' : 'Copy'}
       </button>
@@ -56,7 +56,7 @@ function LeaveConfirm({ onStay }: { onStay: () => void }) {
   const [error, setError] = useState(false);
   return (
     <div role="alertdialog" aria-label="Leave crew" data-leave-confirm className="flex flex-col gap-2 border-t border-hair py-3">
-      <p className="text-[15px]">Leave this crew? The last one out closes it.</p>
+      <p className="text-body">Leave this crew? The last one out closes it.</p>
       <div className="flex items-center gap-3">
         <button
           type="button"
@@ -81,7 +81,7 @@ function LeaveConfirm({ onStay }: { onStay: () => void }) {
         </button>
       </div>
       {error && (
-        <p id="leave-err" role="alert" data-crew-error className="text-[13px]">
+        <p id="leave-err" role="alert" data-crew-error className="text-meta">
           Could not leave. Try again.
         </p>
       )}
@@ -102,12 +102,12 @@ function Roster({ crew }: { crew: CrewMine }) {
             key={m.userId}
             className={`flex min-h-14 items-center justify-between gap-3 border-t border-hair py-1.5 ${m.you ? '-mx-4 bg-[var(--yours-tint)] px-4 lg:-mx-8 lg:px-8' : ''}`}
           >
-            <span className="flex min-w-0 items-center gap-3 text-[15px] font-semibold">
+            <span className="flex min-w-0 items-center gap-3 text-body font-semibold">
               {crestFloor != null && <DivisionCrest floor={crestFloor} size={28} animated={false} />}
               <span className={`truncate ${m.you ? 'text-yours' : 'text-fg'}`}>{m.displayName}</span>
-              {m.you ? <span className="text-[13px] font-normal text-fg-muted">you</span> : <PersonMenu userId={m.userId} name={m.displayName} className="-my-2 -ml-2" />}
+              {m.you ? <span className="text-meta font-normal text-fg-muted">you</span> : <PersonMenu userId={m.userId} name={m.displayName} className="-my-2 -ml-2" />}
             </span>
-            <span className={`${num} shrink-0 text-[15px] ${walls === 0 ? 'text-fg-muted' : m.you ? 'text-yours' : 'text-fg'}`}>{wallCount(walls)}</span>
+            <span className={`${num} shrink-0 text-body ${walls === 0 ? 'text-fg-muted' : m.you ? 'text-yours' : 'text-fg'}`}>{wallCount(walls)}</span>
           </li>
           );
         })}
@@ -124,7 +124,7 @@ function Joined({ crew }: { crew: CrewMine }) {
     <div className="flex flex-col">
       <header data-crew-header className="flex min-h-16 items-center gap-3 pb-2">
         <div className="min-w-0 flex-1">
-          <p data-crew-name className="text-[15px] leading-snug font-semibold break-words">
+          <p data-crew-name className="text-body leading-snug font-semibold break-words">
             {crew.name}
           </p>
           <p data-crew-seats className={`${quiet} ${num}`}>
@@ -150,7 +150,7 @@ function Joined({ crew }: { crew: CrewMine }) {
 
 function NoCrew() {
   return (
-    <p className="text-[15px] leading-[1.4]">
+    <p className="text-body leading-[1.4]">
       <Link to="/feed" search={{ view: 'crew' }} className="vekt-press inline-flex min-h-11 items-center text-yours">
         Join or start a crew in Feed, Crew.
       </Link>
@@ -168,14 +168,14 @@ export function CrewSettings() {
   if (!inCrew) body = <NoCrew />;
   else if (crew.error instanceof GymNotFoundError)
     body = (
-      <p data-gym-missing className="max-w-[34ch] text-[15px] leading-[1.4]">
+      <p data-gym-missing className="max-w-[34ch] text-body leading-[1.4]">
         We don’t have this gym’s walls yet.
       </p>
     );
   else if (crew.isError)
     body = (
       <div role="alert" className="flex flex-col items-start gap-1">
-        <p className="text-[15px]">Could not load your crew.</p>
+        <p className="text-body">Could not load your crew.</p>
         <button type="button" onClick={() => void crew.refetch()} className={pill}>
           Try again
         </button>

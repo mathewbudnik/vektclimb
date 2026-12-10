@@ -12,8 +12,8 @@ const dot = 'shrink-0 rounded-full ring-1 ring-hair-strong';
 function Figure({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
-      <dd className="flex min-h-8 items-center gap-2 text-[22px] font-semibold leading-none tabular-nums">{children}</dd>
-      <dt className="text-[13px] text-fg-muted">{label}</dt>
+      <dd className="flex min-h-8 items-center gap-2 text-title font-semibold leading-none tabular-nums">{children}</dd>
+      <dt className="text-meta text-fg-muted">{label}</dt>
     </div>
   );
 }
@@ -21,7 +21,7 @@ function Figure({ label, children }: { label: string; children: ReactNode }) {
 function Gems({ gems }: { gems: SetterStats['gems'] }) {
   const total = gems.reduce((n, g) => n + g.count, 0);
   return (
-    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]" data-gems={total}>
+    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta" data-gems={total}>
       <span className="text-fg-muted">Gems</span>
       {total === 0 && <span className="tabular-nums">0</span>}
       {gems.map((g) => (
@@ -41,8 +41,8 @@ export function SetterCard({ setter }: { setter: SetterCardView }) {
   return (
     <li className="flex min-w-0 flex-col gap-4 rounded-2xl border border-hair p-4" data-setter={setter.staffId}>
       <div>
-        <h2 className="truncate text-[17px] font-semibold">{setter.name}</h2>
-        {!setter.onTeam && <p className="text-[13px] text-fg-muted">No longer on the team</p>}
+        <h2 className="truncate text-heading font-semibold">{setter.name}</h2>
+        {!setter.onTeam && <p className="text-meta text-fg-muted">No longer on the team</p>}
       </div>
       <dl className="grid grid-cols-3 gap-3">
         <Figure label={NOUN[setter.kind][setter.total === 1 ? 0 : 1]}>{setter.total}</Figure>
@@ -53,7 +53,7 @@ export function SetterCard({ setter }: { setter: SetterCardView }) {
               {s.topColour ? (
                 <>
                   <span aria-hidden="true" className={`size-5 ${dot}`} style={{ background: fill(s.topColour) }} />
-                  <span className="truncate text-[15px] font-semibold">{s.topColour.name}</span>
+                  <span className="truncate text-body font-semibold">{s.topColour.name}</span>
                 </>
               ) : (
                 '–'

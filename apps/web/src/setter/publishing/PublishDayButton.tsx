@@ -37,7 +37,7 @@ export function PublishDayButton({ slug, date, day }: Props) {
         <span />
       )}
       {line && (
-        <Link to="/setter/$gym/fix/$date" params={{ gym: slug, date }} className={`inline-flex min-h-11 items-center text-[15px] underline decoration-hair-strong underline-offset-4 ${line.urgent ? 'font-semibold text-ink-vermilion-text' : 'text-fg-muted'}`}>
+        <Link to="/setter/$gym/fix/$date" params={{ gym: slug, date }} className={`inline-flex min-h-11 items-center text-body underline decoration-hair-strong underline-offset-4 ${line.urgent ? 'font-semibold text-ink-vermilion-text' : 'text-fg-muted'}`}>
           {line.text}
         </Link>
       )}

@@ -51,7 +51,7 @@ type Props = {
 const card = 'flex w-56 shrink-0 snap-start flex-col gap-2 rounded-xl border p-2';
 
 /** A refusal line inside a sheet. */
-const Refusal = ({ text }: { text: string | null }) => (text ? <p className="text-[15px] font-semibold text-ink-vermilion-text" role="alert">{text}</p> : null);
+const Refusal = ({ text }: { text: string | null }) => (text ? <p className="text-body font-semibold text-ink-vermilion-text" role="alert">{text}</p> : null);
 
 /** A sheet closes once its action went through (null) or needed nothing more (use_move); a refusal keeps it open with the line in it. */
 const wentThrough = (code: unknown) => code == null || code === 'use_move';
@@ -91,14 +91,14 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
     const climbs = (wall.set?.climbs ?? []).filter((c) => !c.stripped).sort((a, b) => (a.grade ?? 99) - (b.grade ?? 99));
     return (
       <section id={`wall-${wall.id}`} aria-label={wall.name} className="flex scroll-mt-16 flex-col gap-2 px-4 py-4 lg:px-0">
-        <h2 className="flex items-center gap-2 text-[17px] font-semibold">
+        <h2 className="flex items-center gap-2 text-heading font-semibold">
           <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} className="inline-flex min-h-11 items-center underline underline-offset-4">
             {wall.name}
           </Link>
-          <span className="rounded-full bg-tile px-2 text-[12px] font-semibold">Live</span>
+          <span className="rounded-full bg-tile px-2 text-caption font-semibold">Live</span>
           <AgeChip ageDays={wall.ageDays} rotationWeeks={wall.rotationWeeks} limitWeeks={wall.limitWeeks} where="board" />
         </h2>
-        <p className="text-[13px] text-fg-muted">Already up on the wall. Its stretches and slots can’t be changed here.</p>
+        <p className="text-meta text-fg-muted">Already up on the wall. Its stretches and slots can’t be changed here.</p>
         <div className="flex flex-wrap gap-2">
           {climbs.map((c) => (
             <SlotChip key={c.id} climb={c} color={colors.get(c.colorId ?? '')} warned={warned.has(c.id)} highlighted={highlighted.has(c.id)} kind={kind} tags={gymTags} />
@@ -111,13 +111,13 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
   return (
     <section id={`wall-${wall.id}`} aria-label={wall.name} className="flex scroll-mt-16 flex-col gap-2 py-4">
       <div className="flex items-baseline justify-between gap-3 px-4 lg:px-0">
-        <h2 className="text-[17px] font-semibold">
+        <h2 className="text-heading font-semibold">
           <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} search={{ set: wall.set!.id }} className="inline-flex min-h-11 items-center underline underline-offset-4">
             {wall.name}
           </Link>
           <AgeChip ageDays={wall.ageDays} rotationWeeks={wall.rotationWeeks} limitWeeks={wall.limitWeeks} where="board" />
         </h2>
-        <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} search={{ set: wall.set!.id }} className="inline-flex min-h-11 items-center text-[13px] font-semibold text-fg-muted underline underline-offset-2">
+        <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} search={{ set: wall.set!.id }} className="inline-flex min-h-11 items-center text-meta font-semibold text-fg-muted underline underline-offset-2">
           Publish…
         </Link>
       </div>
@@ -148,7 +148,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
           const canRelease = s.staffId !== null && (mine || admin);
           return (
             <div key={s.n} className={`${card} ${mine ? 'border-fg' : 'border-hair'}`}>
-              <h3 className="px-1 text-[15px] font-semibold">{s.n + 1} · {holder}</h3>
+              <h3 className="px-1 text-body font-semibold">{s.n + 1} · {holder}</h3>
               <div className="grid grid-cols-2 gap-2">
                 {row.map((c, pos) =>
                   c ? (
@@ -163,7 +163,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
                       onClick={() => setFinishing(c.id)}
                     />
                   ) : mine ? (
-                    <button key={pos} type="button" aria-label={`Place a slot in place ${pos + 1}`} className="vekt-press min-h-12 rounded-lg border border-dashed border-hair-strong text-[20px] font-semibold text-fg-muted" onClick={() => setPool({ stretch: s.n, pos })}>
+                    <button key={pos} type="button" aria-label={`Place a slot in place ${pos + 1}`} className="vekt-press min-h-12 rounded-lg border border-dashed border-hair-strong text-title font-semibold text-fg-muted" onClick={() => setPool({ stretch: s.n, pos })}>
                       +
                     </button>
                   ) : (
@@ -184,7 +184,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
                 </div>
               )}
               {canRelease && (
-                <button type="button" className="min-h-11 text-[15px] font-semibold text-fg-muted" disabled={busy} onClick={() => void on.releaseStretch(wall, s.n)}>
+                <button type="button" className="min-h-11 text-body font-semibold text-fg-muted" disabled={busy} onClick={() => void on.releaseStretch(wall, s.n)}>
                   Release stretch
                 </button>
               )}
@@ -194,7 +194,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
       </div>
       )}
       <div className="flex flex-col gap-2 px-4 lg:px-0">
-        <p className="text-[13px] font-semibold text-fg-muted">Pool · {left.length} left</p>
+        <p className="text-meta font-semibold text-fg-muted">Pool · {left.length} left</p>
         <div className="flex flex-wrap gap-2">
           {left.map((c) => (
             <SlotChip key={c.id} climb={c} color={colors.get(c.colorId ?? '')} warned={warned.has(c.id)} highlighted={highlighted.has(c.id)} kind={kind} tags={gymTags} onClick={busy ? undefined : () => pickFromPool(c.id)} />
@@ -242,17 +242,17 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
       )}
       {assigning !== null && (
         <Sheet label="Assign a stretch" onClose={() => setAssigning(null)}>
-          <h2 className="text-[17px] font-semibold">
+          <h2 className="text-heading font-semibold">
             {wall.name}: {kind === 'rope' ? 'pair' : 'stretch'} {assigning + 1}
           </h2>
-          <p className="text-[15px] text-fg-muted">Who sets it?</p>
+          <p className="text-body text-fg-muted">Who sets it?</p>
           <Refusal text={refusal} />
           <ul className="flex flex-col divide-y divide-hair border-y border-hair">
             {day.staff.map((p) => (
               <li key={p.id}>
                 <button
                   type="button"
-                  className="vekt-press flex min-h-12 w-full items-center text-left text-[15px] font-semibold disabled:opacity-40"
+                  className="vekt-press flex min-h-12 w-full items-center text-left text-body font-semibold disabled:opacity-40"
                   disabled={busy}
                   onClick={() => void on.assign(wall, assigning, p.id).then((code) => wentThrough(code) && setAssigning(null))}
                 >
@@ -262,7 +262,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
               </li>
             ))}
           </ul>
-          <button type="button" className="min-h-11 text-[15px] font-semibold text-fg-muted" onClick={() => setAssigning(null)}>
+          <button type="button" className="min-h-11 text-body font-semibold text-fg-muted" onClick={() => setAssigning(null)}>
             Cancel
           </button>
         </Sheet>

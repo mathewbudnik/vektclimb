@@ -86,13 +86,13 @@ function useSignalLost(lastUpdate: number): boolean {
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col border-t border-hair px-8 py-3 first:border-t-0">
-      <h2 className="mb-2 text-[24px] font-semibold">{title}</h2>
+      <h2 className="mb-2 text-title font-semibold">{title}</h2>
       {children}
     </section>
   );
 }
 
-const Empty = ({ children }: { children: string }) => <p className="text-[22px] text-fg-muted">{children}</p>;
+const Empty = ({ children }: { children: string }) => <p className="text-title text-fg-muted">{children}</p>;
 
 export function TvView({ slug, crews = [], fresh: freshProp, fa: faProp }: Extras & { slug: GymSlug }) {
   const gym = useQuery({ queryKey: ['gym', slug], queryFn: () => fetchGym(slug),
@@ -143,9 +143,9 @@ export function TvView({ slug, crews = [], fresh: freshProp, fa: faProp }: Extra
           </div>
           <div className="flex flex-col items-end gap-2 pb-1 text-right">
             {lost ? (
-              <p role="status" className="text-[32px] font-semibold text-[color:var(--ink-vermilion-text)]">Signal lost, retrying</p>
+              <p role="status" className="text-display font-semibold text-[color:var(--ink-vermilion-text)]">Signal lost, retrying</p>
             ) : (
-              <p className="flex items-center gap-3 text-[32px] font-semibold tabular-nums">
+              <p className="flex items-center gap-3 text-display font-semibold tabular-nums">
                 <span aria-hidden="true" className="tv-live size-3 bg-fg" />
                 Live <Clock />
               </p>
@@ -165,9 +165,9 @@ export function TvView({ slug, crews = [], fresh: freshProp, fa: faProp }: Extra
             <ol data-testid="tv-holders" className="flex flex-col">
               {holders.slice(0, MAX_HOLDERS).map((h, i) => (
                 <li key={h.id} className="flex items-baseline gap-4 border-t border-hair py-1.5 first:border-t-0">
-                  <span className="w-8 text-[20px] tabular-nums text-fg-muted">{i + 1}</span>
+                  <span className="w-8 text-title tabular-nums text-fg-muted">{i + 1}</span>
                   <span className="min-w-0 flex-1 truncate text-[26px] leading-tight">{h.name}</span>
-                  <span className="text-[20px] tabular-nums text-fg-muted">{wallCount(h.layers)}</span>
+                  <span className="text-title tabular-nums text-fg-muted">{wallCount(h.layers)}</span>
                 </li>
               ))}
             </ol>
@@ -183,13 +183,13 @@ export function TvView({ slug, crews = [], fresh: freshProp, fa: faProp }: Extra
                   <svg aria-hidden="true" width={16} height={16} className="shrink-0 overflow-visible">
                     <StateGlyph kind={r.glyph} ink="c" x={0} y={0} size={14} />
                   </svg>
-                  <span className="w-16 shrink-0 text-[20px] tabular-nums text-fg-muted">{r.tag}</span>
-                  <span className="min-w-0 flex-1 truncate text-[22px]">{r.name}</span>
-                  <span className="text-[20px] tabular-nums text-fg-muted">{r.state}</span>
+                  <span className="w-16 shrink-0 text-title tabular-nums text-fg-muted">{r.tag}</span>
+                  <span className="min-w-0 flex-1 truncate text-title">{r.name}</span>
+                  <span className="text-title tabular-nums text-fg-muted">{r.state}</span>
                 </li>
               ))}
               {rows.length > MAX_WALL_ROWS && (
-                <li className="border-t border-hair pt-1 text-[18px] text-fg-muted">{rows.length - MAX_WALL_ROWS} more {rows.length - MAX_WALL_ROWS === 1 ? 'wall' : 'walls'}</li>
+                <li className="border-t border-hair pt-1 text-heading text-fg-muted">{rows.length - MAX_WALL_ROWS} more {rows.length - MAX_WALL_ROWS === 1 ? 'wall' : 'walls'}</li>
               )}
             </ul>
           )}
@@ -201,9 +201,9 @@ export function TvView({ slug, crews = [], fresh: freshProp, fa: faProp }: Extra
             <ol className="flex flex-col">
               {crews.slice(0, 5).map((c, i) => (
                 <li key={c.id} className="flex items-baseline gap-4 border-t border-hair py-1 first:border-t-0">
-                  <span className="w-8 text-[20px] tabular-nums text-fg-muted">{i + 1}</span>
-                  <span className="min-w-0 flex-1 truncate text-[24px]">{c.name}</span>
-                  <span className="text-[22px] tabular-nums">{wallCount(c.walls)}</span>
+                  <span className="w-8 text-title tabular-nums text-fg-muted">{i + 1}</span>
+                  <span className="min-w-0 flex-1 truncate text-title">{c.name}</span>
+                  <span className="text-title tabular-nums">{wallCount(c.walls)}</span>
                 </li>
               ))}
             </ol>
@@ -216,8 +216,8 @@ export function TvView({ slug, crews = [], fresh: freshProp, fa: faProp }: Extra
             <ul className="flex flex-col">
               {fresh.slice(0, 4).map((f) => (
                 <li key={f.id} className="flex items-baseline gap-4 border-t border-hair py-1 first:border-t-0">
-                  <span className="min-w-0 flex-1 truncate text-[22px]">{f.wall}</span>
-                  <span className="text-[20px] tabular-nums text-fg-muted">{Math.round(f.pct * 100)}% broken in</span>
+                  <span className="min-w-0 flex-1 truncate text-title">{f.wall}</span>
+                  <span className="text-title tabular-nums text-fg-muted">{Math.round(f.pct * 100)}% broken in</span>
                 </li>
               ))}
             </ul>
@@ -231,7 +231,7 @@ export function TvView({ slug, crews = [], fresh: freshProp, fa: faProp }: Extra
               {fa.slice(0, 4).map((f) => (
                 <li key={f.id} className="flex items-baseline gap-4 border-t border-hair py-1.5 first:border-t-0">
                   <span className="min-w-0 flex-1 truncate text-[26px]">{f.name}</span>
-                  <span className="text-[20px] text-fg-muted">{f.climb}</span>
+                  <span className="text-title text-fg-muted">{f.climb}</span>
                 </li>
               ))}
             </ul>
@@ -254,7 +254,7 @@ function TvMissing({ name }: { name?: string }) {
   return (
     <div className="flex h-dvh flex-col items-center justify-center gap-3 p-6 text-center">
       {name && <h1 className="text-[64px] leading-[1.05] font-bold tracking-[-0.02em]">{name}</h1>}
-      <p data-gym-missing className="text-[32px] text-fg-muted">We don’t have this gym’s walls yet.</p>
+      <p data-gym-missing className="text-display text-fg-muted">We don’t have this gym’s walls yet.</p>
     </div>
   );
 }

@@ -41,7 +41,7 @@ function Menu({ items, onClose }: { items: MenuItem[]; onClose: () => void }) {
             type="button"
             role="menuitem"
             disabled={it.disabled}
-            className="min-h-11 px-4 text-left text-[15px] font-semibold disabled:opacity-40"
+            className="min-h-11 px-4 text-left text-body font-semibold disabled:opacity-40"
             onClick={() => {
               onClose();
               it.onClick();
@@ -83,10 +83,10 @@ export function ClimbTop({ dateSet, onDate, status, statusChoices, onStatus, men
   const canStatus = !!onStatus && !!statusChoices?.length;
   return (
     <div className="flex items-center gap-2">
-      <label className="flex min-w-0 flex-1 flex-col text-[11px] font-semibold uppercase tracking-wide text-fg-muted sm:flex-row sm:items-center sm:gap-2 sm:text-[13px]">
+      <label className="flex min-w-0 flex-1 flex-col text-caption font-semibold uppercase tracking-wide text-fg-muted sm:flex-row sm:items-center sm:gap-2 sm:text-meta">
         <span className="shrink-0 whitespace-nowrap">Date set</span>
         <input
-          className="min-h-9 w-full min-w-0 rounded-lg bg-transparent text-[15px] font-normal normal-case tracking-normal text-fg outline-none disabled:opacity-100 sm:min-h-11"
+          className="min-h-9 w-full min-w-0 rounded-lg bg-transparent text-body font-normal normal-case tracking-normal text-fg outline-none disabled:opacity-100 sm:min-h-11"
           type="date"
           disabled={!onDate}
           value={toDay(dateSet)}
@@ -100,13 +100,13 @@ export function ClimbTop({ dateSet, onDate, status, statusChoices, onStatus, men
             aria-haspopup="menu"
             aria-expanded={open === 'status'}
             aria-label={`Status: ${status.name}`}
-            className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-indigo/10 px-3 text-[14px] font-semibold text-indigo"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-indigo/10 px-3 text-body font-semibold text-indigo"
             onClick={() => setOpen(open === 'status' ? null : 'status')}
           >
             <StatusMark status={status.value} name={status.name} />
           </button>
         ) : (
-          <span className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-indigo/10 px-3 text-[14px] font-semibold text-indigo" aria-label={`Status: ${status.name}`}>
+          <span className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-indigo/10 px-3 text-body font-semibold text-indigo" aria-label={`Status: ${status.name}`}>
             <StatusMark status={status.value} name={status.name} />
           </span>
         )}
@@ -134,8 +134,8 @@ function Row({ label, summary, open, onToggle, children }: { label: ReactNode; s
   return (
     <div className="border-b border-hair">
       <button type="button" aria-expanded={open} className="flex min-h-14 w-full items-center gap-3 text-left" onClick={onToggle}>
-        {typeof label === 'string' ? <span className="shrink-0 text-[13px] font-semibold uppercase tracking-wide">{label}</span> : label}
-        <span className="flex min-w-0 flex-1 items-center justify-end gap-2 truncate text-[15px] text-fg-muted">{summary}</span>
+        {typeof label === 'string' ? <span className="shrink-0 text-meta font-semibold uppercase tracking-wide">{label}</span> : label}
+        <span className="flex min-w-0 flex-1 items-center justify-end gap-2 truncate text-body text-fg-muted">{summary}</span>
         <RemixIcon name="caretDown" className={`size-5 shrink-0 text-fg-muted transition-transform ${open ? '' : '-rotate-90'}`} />
       </button>
       {open && <div className="flex flex-col gap-3 pb-4">{children}</div>}
@@ -147,7 +147,7 @@ function Row({ label, summary, open, onToggle, children }: { label: ReactNode; s
 function CheckRow({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled: boolean }) {
   return (
     <label className="flex min-h-14 items-center justify-between gap-3 border-b border-hair">
-      <span className="text-[13px] font-semibold uppercase tracking-wide">{label}</span>
+      <span className="text-meta font-semibold uppercase tracking-wide">{label}</span>
       <input type="checkbox" className="size-5 accent-indigo" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
     </label>
   );
@@ -170,7 +170,7 @@ export function SetterChoices({ ids, staff, mode: picked, onMode, set, readOnly 
     <div className="flex flex-col gap-3">
       <div className="flex gap-2" role="group" aria-label="Solo or collab">
         {(['solo', 'collab'] as const).map((m) => (
-          <button key={m} type="button" aria-pressed={mode === m} onClick={() => onMode(m)} className="min-h-11 flex-1 rounded-full border border-hair-strong px-4 text-[15px] font-semibold capitalize aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg">
+          <button key={m} type="button" aria-pressed={mode === m} onClick={() => onMode(m)} className="min-h-11 flex-1 rounded-full border border-hair-strong px-4 text-body font-semibold capitalize aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg">
             {m === 'solo' ? 'Solo' : 'Collab'}
           </button>
         ))}
@@ -181,7 +181,7 @@ export function SetterChoices({ ids, staff, mode: picked, onMode, set, readOnly 
             {s.name}
           </button>
         ))}
-        {staff.length === 0 && <span className="text-[15px] text-fg-muted">No setters added yet.</span>}
+        {staff.length === 0 && <span className="text-body text-fg-muted">No setters added yet.</span>}
       </div>
     </div>
   );
@@ -189,9 +189,9 @@ export function SetterChoices({ ids, staff, mode: picked, onMode, set, readOnly 
 
 /** The Wall row's choices: the climb's own wall first, then the walls set the same day. */
 export function WallChoices({ wallId, home, choices, logged = false, onWall, disabled }: WallMove & { disabled: boolean }) {
-  if (choices === null) return <p className="text-[15px] text-fg-muted">Loading the walls…</p>;
+  if (choices === null) return <p className="text-body text-fg-muted">Loading the walls…</p>;
   // Each send holds the wall it was logged on, so a logged climb moving would leave its sends behind.
-  if (logged) return <p className="text-[15px] text-fg-muted">Climbers have logged this climb on {home.name}, so it stays there. If it’s on the wrong wall, strip it here and add it on the right one.</p>;
+  if (logged) return <p className="text-body text-fg-muted">Climbers have logged this climb on {home.name}, so it stays there. If it’s on the wrong wall, strip it here and add it on the right one.</p>;
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap gap-2">
@@ -201,7 +201,7 @@ export function WallChoices({ wallId, home, choices, logged = false, onWall, dis
           </button>
         ))}
       </div>
-      <p className="text-[13px] text-fg-muted">{choices.length ? 'A climb can move to a wall with a set from the same day. Its spot is cleared, so place it again after saving.' : 'No other wall has a set from the same day.'}</p>
+      <p className="text-meta text-fg-muted">{choices.length ? 'A climb can move to a wall with a set from the same day. Its spot is cleared, so place it again after saving.' : 'No other wall has a set from the same day.'}</p>
     </div>
   );
 }
@@ -248,7 +248,7 @@ export function ClimbRows({ climbId, value: v, set, colors, staff, kind, readOnl
     <div className="flex flex-col">
       <Row
         label={
-          <span className="flex min-w-0 items-center gap-3 text-[17px] font-semibold">
+          <span className="flex min-w-0 items-center gap-3 text-heading font-semibold">
             <ColorBar color={color} />
             <span className="truncate">
               {color?.name ?? 'Undecided'}, {gradeLabel(v.grade, kind)}
@@ -259,7 +259,7 @@ export function ClimbRows({ climbId, value: v, set, colors, staff, kind, readOnl
         onToggle={() => toggle('colour')}
       >
         <ColourGradePicker colors={colors} kind={kind} colorId={v.colorId} grade={v.grade} disabled={readOnly || planned} onColor={(id) => set('colorId', id)} onGrade={(g) => set('grade', g)} />
-        {planned && <p className="text-[13px] text-fg-muted">This climb’s colour and grade come from the day’s plan. Change them in Plan a day.</p>}
+        {planned && <p className="text-meta text-fg-muted">This climb’s colour and grade come from the day’s plan. Change them in Plan a day.</p>}
       </Row>
 
       <Row label="Setter" summary={setters.join(', ') || 'None'} open={open === 'setter'} onToggle={() => toggle('setter')}>
@@ -283,7 +283,7 @@ export function ClimbRows({ climbId, value: v, set, colors, staff, kind, readOnl
         onToggle={() => toggle('location')}
       >
         {movedTo ? (
-          <p className="text-[15px] text-fg-muted">Place it on {movedTo.name} after saving.</p>
+          <p className="text-body text-fg-muted">Place it on {movedTo.name} after saving.</p>
         ) : wall ? (
           <div className="-mx-5">
             <WallView3D
@@ -299,9 +299,9 @@ export function ClimbRows({ climbId, value: v, set, colors, staff, kind, readOnl
             />
           </div>
         ) : (
-          <p className="text-[15px] text-fg-muted">Loading the wall…</p>
+          <p className="text-body text-fg-muted">Loading the wall…</p>
         )}
-        {!readOnly && !movedTo && <p className="text-[13px] text-fg-muted">{v.pin ? 'Tap the wall or the floor to move this climb.' : 'Tap the wall or the floor where this climb starts.'}</p>}
+        {!readOnly && !movedTo && <p className="text-meta text-fg-muted">{v.pin ? 'Tap the wall or the floor to move this climb.' : 'Tap the wall or the floor where this climb starts.'}</p>}
       </Row>
 
       {mediaOn && (

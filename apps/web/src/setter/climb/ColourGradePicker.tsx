@@ -31,7 +31,7 @@ export function ColourGradePicker({ colors, kind, colorId, grade, onColor, onGra
           type="button"
           aria-pressed={colorId === null}
           aria-label="Undecided"
-          className={`grid size-11 shrink-0 place-items-center rounded-full border-2 border-hair-strong bg-bg text-[12px] font-semibold text-fg-muted disabled:opacity-50 ${ring}`}
+          className={`grid size-11 shrink-0 place-items-center rounded-full border-2 border-hair-strong bg-bg text-caption font-semibold text-fg-muted disabled:opacity-50 ${ring}`}
           onClick={() => onColor(null)}
         >
           UD
@@ -43,7 +43,7 @@ export function ColourGradePicker({ colors, kind, colorId, grade, onColor, onGra
             aria-pressed={colorId === k.id}
             aria-label={k.name}
             title={k.name}
-            className={`grid size-11 shrink-0 place-items-center rounded-full border border-hair-strong text-[12px] font-semibold disabled:opacity-50 ${ring}`}
+            className={`grid size-11 shrink-0 place-items-center rounded-full border border-hair-strong text-caption font-semibold disabled:opacity-50 ${ring}`}
             style={{ background: k.hex2 ? `linear-gradient(135deg, ${k.hex} 50%, ${k.hex2} 50%)` : k.hex, color: inkOn(k.hex, k.hex2) }}
             onClick={() => onColor(k.id)}
           >
@@ -57,7 +57,7 @@ export function ColourGradePicker({ colors, kind, colorId, grade, onColor, onGra
             key={n ?? 'none'}
             type="button"
             aria-pressed={grade === n}
-            className="min-h-11 min-w-11 shrink-0 rounded-lg px-2 text-[16px] font-semibold tabular-nums text-fg-muted aria-pressed:bg-fg aria-pressed:text-bg disabled:opacity-50"
+            className="min-h-11 min-w-11 shrink-0 rounded-lg px-2 text-body font-semibold tabular-nums text-fg-muted aria-pressed:bg-fg aria-pressed:text-bg disabled:opacity-50"
             onClick={() => onGrade(n)}
           >
             {gradeLabel(n, kind)}

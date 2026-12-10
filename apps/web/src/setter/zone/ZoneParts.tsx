@@ -44,7 +44,7 @@ const menuIcon: Record<MenuId, ZoneIconName> = {
 export function ZoneMenu({ items, onPick, onClose, last }: { items: MenuItem[]; onPick: (id: MenuId) => void; onClose: () => void; last?: ReactNode }) {
   return (
     <Sheet label="More for this wall" onClose={onClose}>
-      <h2 className="text-[17px] font-semibold">More</h2>
+      <h2 className="text-heading font-semibold">More</h2>
       <ul className="-mx-5 flex flex-col">
         {items.map((it) => (
           <li key={it.id}>
@@ -52,7 +52,7 @@ export function ZoneMenu({ items, onPick, onClose, last }: { items: MenuItem[]; 
               type="button"
               data-menu={it.id}
               onClick={() => onPick(it.id)}
-              className="flex min-h-12 w-full items-center gap-4 px-5 text-left text-[16px] font-semibold hover:bg-tile"
+              className="flex min-h-12 w-full items-center gap-4 px-5 text-left text-body font-semibold hover:bg-tile"
             >
               <ZoneIcon name={menuIcon[it.id]} className="size-5 shrink-0" />
               {it.label}
@@ -67,11 +67,11 @@ export function ZoneMenu({ items, onPick, onClose, last }: { items: MenuItem[]; 
 
 /** Select mode's bar: "N selected · Select All · Deselect · ×", then what can be done to the picks. */
 export function SelectBar({ count, total, onAll, onNone, onClose, children }: { count: number; total: number; onAll: () => void; onNone: () => void; onClose: () => void; children?: ReactNode }) {
-  const link = 'min-h-11 px-2 text-[15px] font-semibold text-indigo disabled:opacity-40';
+  const link = 'min-h-11 px-2 text-body font-semibold text-indigo disabled:opacity-40';
   return (
     <div className="sticky top-0 z-10 border-y border-hair bg-bg px-4 py-1 lg:px-0" role="toolbar" aria-label="Selected climbs">
       <div className="flex items-center gap-1">
-        <span className="mr-auto text-[15px] font-semibold tabular-nums" role="status">
+        <span className="mr-auto text-body font-semibold tabular-nums" role="status">
           {count} selected
         </span>
         <button type="button" className={link} disabled={count === total} onClick={onAll}>
@@ -93,7 +93,7 @@ export function SelectBar({ count, total, onAll, onNone, onClose, children }: { 
 export function ListBar(p: { filter: Filter; onFilter: () => void; sort: Sort; onSort: (s: Sort) => void; dir: Dir; onDir: () => void; hide: boolean; onHide: (on: boolean) => void; count: number }) {
   const cell = 'flex min-h-14 items-center justify-center gap-2 px-2';
   return (
-    <div className="grid grid-cols-2 border-y border-hair text-[14px] sm:grid-cols-4 sm:divide-x sm:divide-hair">
+    <div className="grid grid-cols-2 border-y border-hair text-body sm:grid-cols-4 sm:divide-x sm:divide-hair">
       <button type="button" className={`${cell} font-semibold`} onClick={p.onFilter} aria-label={`Filter: ${filterLabel(p.filter)}`}>
         <ZoneIcon name="filter" className="size-5 shrink-0" />
         <span className={filterCount(p.filter) ? 'text-indigo' : ''}>{filterLabel(p.filter)}</span>
@@ -102,7 +102,7 @@ export function ListBar(p: { filter: Filter; onFilter: () => void; sort: Sort; o
         <label className="sr-only" htmlFor="zone-sort">
           Sort by
         </label>
-        <select id="zone-sort" className="min-h-11 rounded-lg border border-hair-strong bg-bg px-2 text-[14px]" value={p.sort} onChange={(e) => p.onSort(e.target.value as Sort)}>
+        <select id="zone-sort" className="min-h-11 rounded-lg border border-hair-strong bg-bg px-2 text-body" value={p.sort} onChange={(e) => p.onSort(e.target.value as Sort)}>
           {SORTS.map((s) => (
             <option key={s.id} value={s.id}>
               {s.label}
@@ -126,12 +126,12 @@ export function ListBar(p: { filter: Filter; onFilter: () => void; sort: Sort; o
   );
 }
 
-export const chip = 'inline-flex min-h-11 items-center gap-2 rounded-full border border-hair-strong px-3 text-[15px] font-semibold aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg';
+export const chip = 'inline-flex min-h-11 items-center gap-2 rounded-full border border-hair-strong px-3 text-body font-semibold aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg';
 
 export function Group({ label, children }: { label: string; children: ReactNode }) {
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="pb-1 text-[13px] font-semibold text-fg-muted">{label}</legend>
+      <legend className="pb-1 text-meta font-semibold text-fg-muted">{label}</legend>
       <div className="flex flex-wrap gap-2">{children}</div>
     </fieldset>
   );
@@ -180,7 +180,7 @@ export function FilterSheet(p: { filter: Filter; onChange: (f: Filter) => void; 
         </div>
       }
     >
-      <h2 className="text-[17px] font-semibold">Filter</h2>
+      <h2 className="text-heading font-semibold">Filter</h2>
       {p.grades.length > 0 && (
         <Group label="Grade">
           <NumberChips choices={p.grades} on={f.grades} toggle={(g) => p.onChange({ ...f, grades: flip(f.grades, g) })} />
@@ -238,8 +238,8 @@ export function StripSheet(p: { by: 'colour' | 'tag'; picked: string[]; onToggle
         </button>
       }
     >
-      <h2 className="text-[17px] font-semibold">{title}</h2>
-      <p className="text-[15px] text-fg-muted">Stripped climbs come off the climber map.</p>
+      <h2 className="text-heading font-semibold">{title}</h2>
+      <p className="text-body text-fg-muted">Stripped climbs come off the climber map.</p>
       {p.by === 'colour' ? (
         <Group label="Colours">
           <ColourChips ids={p.colorIds} colors={p.colors} on={p.picked} toggle={p.onToggle} />
@@ -249,7 +249,7 @@ export function StripSheet(p: { by: 'colour' | 'tag'; picked: string[]; onToggle
           <TagChips tags={p.tags} gymTags={p.gymTags} on={p.picked} toggle={p.onToggle} />
         </Group>
       ) : (
-        <p className="text-[15px]">No climb on this set has a tag.</p>
+        <p className="text-body">No climb on this set has a tag.</p>
       )}
     </Sheet>
   );
@@ -257,10 +257,10 @@ export function StripSheet(p: { by: 'colour' | 'tag'; picked: string[]; onToggle
 
 /** A card's ⋮: open it, or strip or delete just this one. */
 export function CardMenu({ title, editable, onOpen, onStrip, onDelete, onClose }: { title: string; editable: boolean; onOpen: () => void; onStrip: () => void; onDelete: () => void; onClose: () => void }) {
-  const row = 'flex min-h-12 w-full items-center px-5 text-left text-[16px] font-semibold hover:bg-tile';
+  const row = 'flex min-h-12 w-full items-center px-5 text-left text-body font-semibold hover:bg-tile';
   return (
     <Sheet label={`More for ${title}`} onClose={onClose}>
-      <h2 className="text-[17px] font-semibold">{title}</h2>
+      <h2 className="text-heading font-semibold">{title}</h2>
       <div className="-mx-5 flex flex-col">
         <button type="button" className={row} onClick={onOpen}>
           Open climb

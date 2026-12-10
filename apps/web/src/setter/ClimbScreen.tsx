@@ -139,8 +139,8 @@ export function ClimbScreen() {
     >
       {theirs && dirty && kept !== theirs.version && problem !== 'reapplied' && (
         <div className="flex flex-col gap-2 border-b border-hair bg-tile px-4 py-3 lg:px-8" role="alert">
-          <p className="text-[15px] font-semibold">Someone else changed this climb.</p>
-          <p className="text-[15px]">Load theirs to see it (your changes here are dropped), or keep editing. Saving over theirs will be refused, so nothing of theirs is lost.</p>
+          <p className="text-body font-semibold">Someone else changed this climb.</p>
+          <p className="text-body">Load theirs to see it (your changes here are dropped), or keep editing. Saving over theirs will be refused, so nothing of theirs is lost.</p>
           <div className="flex gap-2">
             <button type="button" className={pill} onClick={loadTheirs}>
               Load theirs
@@ -153,18 +153,18 @@ export function ClimbScreen() {
       )}
       {problem === 'reapplied' && (
         <div className="flex flex-col gap-2 border-b border-hair bg-tile px-4 py-3 lg:px-8" role="alert">
-          <p className="text-[15px] font-semibold">Someone else saved this climb after you opened it.</p>
-          <p className="text-[15px]">This is their version with your changes put back on top. Check it and save again.</p>
+          <p className="text-body font-semibold">Someone else saved this climb after you opened it.</p>
+          <p className="text-body">This is their version with your changes put back on top. Check it and save again.</p>
           <button type="button" className={`${pill} self-start`} onClick={reload}>
             Drop my changes
           </button>
         </div>
       )}
-      {problem === 'logged' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">Climbers have logged this climb since you opened it, so it stays on its wall. If it’s on the wrong wall, strip it here and add it on the right one.</p>}
-      {problem === 'wall_not_in_day' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">That wall no longer has a set from the same day. Pick another wall.</p>}
-      {problem === 'planned_in_day' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">This climb’s colour and grade come from the day’s plan. Change them in Plan a day.</p>}
-      {problem === 'not_yours' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">{refusal ?? (holder ? `This one is ${holder}’s.` : 'This one is someone else’s.')}</p>}
-      {problem === 'failed' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">That didn’t save. Check your connection and try again.</p>}
+      {problem === 'logged' && <p className="px-4 py-3 text-body text-ink-vermilion-text lg:px-8" role="alert">Climbers have logged this climb since you opened it, so it stays on its wall. If it’s on the wrong wall, strip it here and add it on the right one.</p>}
+      {problem === 'wall_not_in_day' && <p className="px-4 py-3 text-body text-ink-vermilion-text lg:px-8" role="alert">That wall no longer has a set from the same day. Pick another wall.</p>}
+      {problem === 'planned_in_day' && <p className="px-4 py-3 text-body text-ink-vermilion-text lg:px-8" role="alert">This climb’s colour and grade come from the day’s plan. Change them in Plan a day.</p>}
+      {problem === 'not_yours' && <p className="px-4 py-3 text-body text-ink-vermilion-text lg:px-8" role="alert">{refusal ?? (holder ? `This one is ${holder}’s.` : 'This one is someone else’s.')}</p>}
+      {problem === 'failed' && <p className="px-4 py-3 text-body text-ink-vermilion-text lg:px-8" role="alert">That didn’t save. Check your connection and try again.</p>}
       {c.stripped && <Note>This climb has been stripped. It can be read but not changed.</Note>}
 
       <div className="mx-auto flex w-full max-w-xl flex-col gap-2 px-5 py-3 lg:py-6">

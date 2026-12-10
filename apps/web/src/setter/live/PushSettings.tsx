@@ -105,28 +105,28 @@ export function PushSettings({ onClose }: { onClose: () => void }) {
 
   return (
     <Sheet label="Push settings" onClose={onClose} footer={<button type="button" className={`${pill} w-full`} onClick={onClose}>Done</button>}>
-      <h2 className="text-[17px] font-semibold">Push settings</h2>
-      <p className="text-[15px]">{deviceLine(state, on)}</p>
-      {problem && <p className="text-[15px] text-ink-vermilion-text" role="alert">{problem}</p>}
+      <h2 className="text-heading font-semibold">Push settings</h2>
+      <p className="text-body">{deviceLine(state, on)}</p>
+      {problem && <p className="text-body text-ink-vermilion-text" role="alert">{problem}</p>}
       {state !== 'unsupported' && state !== 'install-needed' && state !== 'denied' && (
         <button type="button" className={on ? `${pill} self-start` : `${primary} self-start`} disabled={busy || settings.isPending} onClick={() => void (on ? turnOff() : turnOn())}>
           {on ? 'Turn off on this device' : 'Turn on push'}
         </button>
       )}
       <section aria-label="On an iPhone" className="flex flex-col gap-1 rounded-xl bg-tile p-3">
-        <h3 className="text-[15px] font-semibold">On an iPhone</h3>
-        <ol className="list-decimal pl-5 text-[15px]">
+        <h3 className="text-body font-semibold">On an iPhone</h3>
+        <ol className="list-decimal pl-5 text-body">
           <li>Open this page in Safari.</li>
           <li>Tap Share, then Add to Home Screen.</li>
           <li>Open VEKT from the Home Screen, sign in, and turn push on here.</li>
         </ol>
-        <p className="text-[13px] text-fg-muted">iPhones only send web push to apps on the Home Screen. The bell works either way.</p>
+        <p className="text-meta text-fg-muted">iPhones only send web push to apps on the Home Screen. The bell works either way.</p>
       </section>
       {s && (
         <fieldset className="flex flex-col gap-1">
-          <legend className="pb-1 text-[15px] font-semibold">Buzz me for</legend>
+          <legend className="pb-1 text-body font-semibold">Buzz me for</legend>
           {NOTICE_KINDS.map((k) => (
-            <label key={k} className="flex min-h-11 items-center gap-3 text-[15px]">
+            <label key={k} className="flex min-h-11 items-center gap-3 text-body">
               <input type="checkbox" className="size-5 accent-indigo" checked={!s.off.includes(k)} disabled={busy} onChange={() => void toggle(k)} />
               {NOTICE_KIND_LABELS[k]}
             </label>

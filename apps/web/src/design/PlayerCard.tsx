@@ -187,9 +187,9 @@ export function PlayerCard({ name, loadout, subtitle, action, compact = false }:
           </div>
           <div className="min-w-0">
             <div className="truncate font-bold tracking-tight leading-tight">
-              <span className={compact ? 'text-[16px]' : 'text-[19px]'}>{name}</span>
+              <span className={compact ? 'text-body' : 'text-[19px]'}>{name}</span>
             </div>
-            <div className="truncate text-[12px] font-semibold opacity-90">
+            <div className="truncate text-caption font-semibold opacity-90">
               <span data-player-title>{title.label}</span>
               {subtitle ? <span className="opacity-75"> · {subtitle}</span> : null}
             </div>
@@ -248,7 +248,7 @@ export function CardCustomizer({
                 aria-selected={on}
                 data-active={on || undefined}
                 onClick={() => setSection(id)}
-                className={`vekt-press min-h-10 border-b-2 pb-1.5 text-[13px] ${
+                className={`vekt-press min-h-10 border-b-2 pb-1.5 text-meta ${
                   on ? 'border-indigo font-bold text-yours' : 'border-transparent font-medium text-fg-muted hover:text-fg'
                 }`}
               >
@@ -257,7 +257,7 @@ export function CardCustomizer({
             );
           })}
         </div>
-        <button type="button" onClick={onClose} className="vekt-press min-h-10 text-[13px] font-semibold underline underline-offset-4">
+        <button type="button" onClick={onClose} className="vekt-press min-h-10 text-meta font-semibold underline underline-offset-4">
           Done
         </button>
       </div>
@@ -282,7 +282,7 @@ export function CardCustomizer({
                   className="pointer-events-none absolute inset-y-0 left-0 w-3/4"
                   style={{ background: `linear-gradient(90deg, ${b.bgHex} 0%, ${b.bgHex}cc 48%, transparent 100%)` }}
                 />
-                <span className="relative z-10 text-[12px] font-bold leading-tight">{b.label}</span>
+                <span className="relative z-10 text-caption font-bold leading-tight">{b.label}</span>
               </button>
             );
           })}
@@ -300,7 +300,7 @@ export function CardCustomizer({
                 aria-pressed={on}
                 data-emblem-pick={e.id}
                 onClick={() => pick({ emblemId: e.id as VektGlyphName })}
-                className={`vekt-press flex min-h-14 flex-col items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 text-[11px] font-medium transition-colors ${
+                className={`vekt-press flex min-h-14 flex-col items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 text-caption font-medium transition-colors ${
                   on ? 'bg-indigo/10 font-bold text-yours ring-1 ring-indigo/50' : 'text-fg-muted hover:bg-fg/5 hover:text-fg'
                 }`}
               >
@@ -323,7 +323,7 @@ export function CardCustomizer({
                 aria-pressed={on}
                 data-title-pick={t.id}
                 onClick={() => pick({ titleId: t.id })}
-                className={`vekt-press min-h-9 rounded-full border px-3 text-[13px] transition-colors ${
+                className={`vekt-press min-h-9 rounded-full border px-3 text-meta transition-colors ${
                   on
                     ? 'border-indigo bg-indigo/10 font-bold text-yours'
                     : 'border-hair text-fg hover:border-hair-strong hover:bg-fg/5'
@@ -347,7 +347,7 @@ export function CardCustomizer({
                 aria-pressed={on}
                 data-trim-pick={tr.id}
                 onClick={() => pick({ trimId: tr.id as TrimId })}
-                className={`vekt-press flex min-h-10 items-center gap-2 rounded-lg border px-2.5 text-[13px] transition-colors ${
+                className={`vekt-press flex min-h-10 items-center gap-2 rounded-lg border px-2.5 text-meta transition-colors ${
                   on
                     ? 'border-indigo bg-indigo/10 font-bold text-yours'
                     : 'border-hair text-fg hover:border-hair-strong hover:bg-fg/5'

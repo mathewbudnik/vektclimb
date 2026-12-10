@@ -72,28 +72,28 @@ export function GoalSheet({ weeks, onClose }: { weeks: Weeks; onClose: () => voi
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-[440px] rounded-t-2xl border border-hair-strong bg-tile px-4 pt-5 pb-[max(env(safe-area-inset-bottom),1rem)] lg:rounded-2xl lg:pb-4"
       >
-        <h2 id="goal-sheet" className="text-[17px] font-semibold">
+        <h2 id="goal-sheet" className="text-heading font-semibold">
           Weekly goal
         </h2>
-        <p className="mt-1 text-[15px] leading-[1.4] text-fg-muted">Sessions per week. A session is a day you log at a gym.</p>
+        <p className="mt-1 text-body leading-[1.4] text-fg-muted">Sessions per week. A session is a day you log at a gym.</p>
         <div className="mt-4 [&>div]:w-full [&_[role=radio]]:flex-1">
           <Segmented label="Sessions per week" value={String(pick)} options={OPTIONS} onChange={(v) => setPick(Number(v))} />
         </div>
-        <p className="mt-4 text-[15px] leading-[1.4]">{sheetHint(weeks.weeks, pick)}</p>
-        <p className="mt-1.5 text-[13px] leading-[1.4] text-fg-muted">
+        <p className="mt-4 text-body leading-[1.4]">{sheetHint(weeks.weeks, pick)}</p>
+        <p className="mt-1.5 text-meta leading-[1.4] text-fg-muted">
           Your streak counts the weeks you meet it.
           {hasGoal && last && ` The new goal starts ${nextMondayLabel(last.weekStart)}.${weeks.goal !== null ? ` This week keeps ${weeks.goal}.` : ' This week has no goal.'}`}
         </p>
         {failed && (
-          <p role="alert" className="mt-3 text-[15px] leading-[1.4] font-semibold">
+          <p role="alert" className="mt-3 text-body leading-[1.4] font-semibold">
             Couldn't save. Try again.
           </p>
         )}
-        <button type="button" data-goal-save onClick={() => void save(pick)} disabled={busy} className="vekt-cta mt-5 min-h-12 w-full text-[17px]">
+        <button type="button" data-goal-save onClick={() => void save(pick)} disabled={busy} className="vekt-cta mt-5 min-h-12 w-full text-heading">
           Save goal
         </button>
         {canRemove && (
-          <button type="button" data-goal-remove onClick={() => void save(null)} disabled={busy} className="vekt-press mt-2 min-h-11 w-full text-[15px] font-medium underline underline-offset-4">
+          <button type="button" data-goal-remove onClick={() => void save(null)} disabled={busy} className="vekt-press mt-2 min-h-11 w-full text-body font-medium underline underline-offset-4">
             Remove goal
           </button>
         )}

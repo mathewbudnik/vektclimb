@@ -8,7 +8,7 @@ import { useWallKind } from '../apiRopes';
 
 type Props = { slug: string; role: SetterRole; wall: SetterWall; set: SetterSet | null; selectedIds: string[]; clearSelection: () => void; refresh: () => void };
 
-const pill = 'min-h-11 rounded-full border border-hair-strong px-4 text-[15px] font-semibold disabled:opacity-40';
+const pill = 'min-h-11 rounded-full border border-hair-strong px-4 text-body font-semibold disabled:opacity-40';
 
 export const editError = (e: unknown): string => {
   const code = e instanceof SetterError ? e.code : '';

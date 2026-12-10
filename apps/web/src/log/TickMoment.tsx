@@ -227,7 +227,7 @@ export function TickMoment({ run, onContinue, capture }: { run: TickRun; onConti
         )}
 
         {view.kind === 'saving' && (
-          <p data-tick-status="saving" role="status" className="h-[74px] pt-6 text-[15px] text-fg-muted">
+          <p data-tick-status="saving" role="status" className="h-[74px] pt-6 text-body text-fg-muted">
             Saving…
           </p>
         )}
@@ -285,12 +285,12 @@ export function TickMoment({ run, onContinue, capture }: { run: TickRun; onConti
         </motion.div>
 
         {view.kind === 'queued' && (
-          <p data-tick-status="queued" className="text-[15px] text-fg-muted">
+          <p data-tick-status="queued" className="text-body text-fg-muted">
             Saved, counts once synced.
           </p>
         )}
         {synced?.note && (
-          <p data-tick-note className="text-[15px] text-fg-muted">
+          <p data-tick-note className="text-body text-fg-muted">
             {synced.note}
           </p>
         )}
@@ -305,7 +305,7 @@ export function TickMoment({ run, onContinue, capture }: { run: TickRun; onConti
         ref={button}
         type="button"
         onClick={onContinue}
-        className="vekt-cta h-12 w-full shrink-0 text-[15px]"
+        className="vekt-cta h-12 w-full shrink-0 text-body"
       >
         Continue
       </button>

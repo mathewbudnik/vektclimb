@@ -11,7 +11,7 @@ import { Note, SetterShell, primary } from '../SetterShell';
 import { Sheet } from '../Sheet';
 import { ChangeLiveSetSheet, canChangeLiveSet } from './ChangeLiveSetSheet';
 
-const pill = 'inline-flex min-h-11 items-center rounded-full border border-hair-strong px-4 text-[15px] font-semibold disabled:opacity-40';
+const pill = 'inline-flex min-h-11 items-center rounded-full border border-hair-strong px-4 text-body font-semibold disabled:opacity-40';
 const UP = 'M13 7.828V20h-2V7.828l-5.364 5.364-1.414-1.414L12 4l7.778 7.778-1.414 1.414L13 7.828z';
 const DOWN = 'M13 16.172l5.364-5.364 1.414 1.414L12 20l-7.778-7.778 1.414-1.414L11 16.172V4h2v12.172z';
 
@@ -56,13 +56,13 @@ function RenameSheet({ slug, wall, onDone, onClose }: { slug: string; wall: Admi
   };
   return (
     <Sheet label={`Rename ${wall.shown}`} onClose={onClose}>
-      <h2 className="text-[17px] font-semibold">Rename {wall.shown}</h2>
-      <p className="text-[15px] text-fg-muted">The setter app shows the new name, except Today’s board, the plan and Home, which still say “{wallLabel(slug, wall.name)}” for now. Climbers keep seeing “{wallLabel(slug, wall.name)}” on the map.</p>
-      <label className="flex flex-col gap-1 text-[15px] font-semibold">
+      <h2 className="text-heading font-semibold">Rename {wall.shown}</h2>
+      <p className="text-body text-fg-muted">The setter app shows the new name, except Today’s board, the plan and Home, which still say “{wallLabel(slug, wall.name)}” for now. Climbers keep seeing “{wallLabel(slug, wall.name)}” on the map.</p>
+      <label className="flex flex-col gap-1 text-body font-semibold">
         Name
         <input className={input} maxLength={40} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
       </label>
-      {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
+      {error && <p className="text-body text-ink-vermilion-text" role="alert">{error}</p>}
       <button type="button" className={primary} disabled={busy || !name.trim()} onClick={() => void save(name.trim())}>
         Save name
       </button>
@@ -71,7 +71,7 @@ function RenameSheet({ slug, wall, onDone, onClose }: { slug: string; wall: Admi
           Go back to the usual name
         </button>
       )}
-      <button type="button" className="min-h-11 text-[15px] font-semibold text-fg-muted" onClick={onClose}>
+      <button type="button" className="min-h-11 text-body font-semibold text-fg-muted" onClick={onClose}>
         Cancel
       </button>
     </Sheet>
@@ -126,10 +126,10 @@ export function WallsAdminScreen() {
     <SetterShell
       gym={shell}
       title="Walls"
-      action={vekt ? <Link to="/setter/$gym/walls/new" params={{ gym: slug }} className={`${primary} min-h-10 px-4 text-[14px]`}>Add a wall</Link> : undefined}
+      action={vekt ? <Link to="/setter/$gym/walls/new" params={{ gym: slug }} className={`${primary} min-h-10 px-4 text-body`}>Add a wall</Link> : undefined}
     >
       {!vekt && <Note>This gym is still run in Plastic: you can rename and reorder walls here, but adding, retiring and deleting wait until VEKT runs it.</Note>}
-      {error && <p className="px-4 pt-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">{error}</p>}
+      {error && <p className="px-4 pt-3 text-body text-ink-vermilion-text lg:px-8" role="alert">{error}</p>}
       <ol className="divide-y divide-hair" aria-label="Walls in order">
         {list.map((w, i) => (
           <li key={w.id} className={`flex flex-col gap-2 px-4 py-3 lg:flex-row lg:items-center lg:px-8`}>
@@ -143,11 +143,11 @@ export function WallsAdminScreen() {
                 </button>
               </div>
               <div className="min-w-0">
-                <p className={`truncate text-[15px] font-semibold ${w.retiredAt != null ? 'text-fg-muted' : 'text-fg'}`}>
+                <p className={`truncate text-body font-semibold ${w.retiredAt != null ? 'text-fg-muted' : 'text-fg'}`}>
                   {w.shown}
-                  {w.retiredAt != null && <span className="ml-2 rounded-full bg-tile px-2 py-0.5 text-[12px] font-semibold text-fg-muted">Retired</span>}
+                  {w.retiredAt != null && <span className="ml-2 rounded-full bg-tile px-2 py-0.5 text-caption font-semibold text-fg-muted">Retired</span>}
                 </p>
-                <p className="text-[13px] text-fg-muted">{wallFacts(w, slug)}</p>
+                <p className="text-meta text-fg-muted">{wallFacts(w, slug)}</p>
               </div>
             </div>
             <div className="flex flex-wrap gap-2 pl-11 lg:pl-0">
@@ -163,7 +163,7 @@ export function WallsAdminScreen() {
               )}
             </div>
             {w.retiredAt == null && (
-              <label className="flex min-h-11 items-center gap-3 pl-11 text-[15px] lg:pl-0">
+              <label className="flex min-h-11 items-center gap-3 pl-11 text-body lg:pl-0">
                 <input type="checkbox" role="switch" className="size-5 accent-fg" checked={w.rotationWeeks === 0} disabled={busy} onChange={(e) => void run(() => setSlowWall(w, e.target.checked))} />
                 Slow wall: no rotation, no age colour
               </label>

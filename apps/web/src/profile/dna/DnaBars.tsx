@@ -27,7 +27,7 @@ export function DnaBars({ dna, theme, selected, onSelect }: Props) {
 
   return (
     <div data-dna-bars className="flex flex-col gap-2">
-      <div className="flex text-[13px] text-fg-muted tabular-nums" aria-hidden>
+      <div className="flex text-meta text-fg-muted tabular-nums" aria-hidden>
         <span style={{ width: LABEL_W }} />
         <span className="relative h-4 flex-1">
           {grades.map((g) => (
@@ -66,7 +66,7 @@ export function DnaBars({ dna, theme, selected, onSelect }: Props) {
               className={`absolute inset-x-0 flex items-center rounded-sm text-left transition-opacity duration-150 ${on ? 'bg-tile' : ''} ${faded ? 'opacity-30' : ''}`}
               style={{ top: y, height: ROW }}
             >
-              <span className={`shrink-0 truncate pl-1 text-[15px] ${empty ? 'text-fg-muted' : 'font-semibold'}`} style={{ width: LABEL_W }}>
+              <span className={`shrink-0 truncate pl-1 text-body ${empty ? 'text-fg-muted' : 'font-semibold'}`} style={{ width: LABEL_W }}>
                 {skillName(skill.id)}
               </span>
               <span className="relative h-full flex-1">
@@ -90,7 +90,7 @@ export function DnaBars({ dna, theme, selected, onSelect }: Props) {
                 {empty && <span className="absolute top-1/2 left-0 h-1.5 w-1.5 -translate-y-1/2 rounded-full" style={{ background: ink.pale[strand] }} />}
               </span>
               <span
-                className={`shrink-0 text-right text-[15px] font-semibold tabular-nums ${empty || skill.level == null ? 'text-fg-muted' : ''}`}
+                className={`shrink-0 text-right text-body font-semibold tabular-nums ${empty || skill.level == null ? 'text-fg-muted' : ''}`}
                 style={{ width: VALUE_W, color: skill.level != null ? ink.lit[strand] : undefined }}
               >
                 {value}
@@ -114,10 +114,10 @@ export function DnaCard({ dna, selected, hint }: { dna: Dna; selected: StyleId |
     const s = skill ?? { id: selected, strand: 'terrain' as const, level: null, tip: null, sends: 0, next: null };
     return (
       <div data-dna-card aria-live="polite">
-        <p className="text-[17px] font-semibold">{skillWithGrade(s)}</p>
-        <p className="text-[15px] leading-[1.4] text-fg-muted">{skillDetail(s)}</p>
+        <p className="text-heading font-semibold">{skillWithGrade(s)}</p>
+        <p className="text-body leading-[1.4] text-fg-muted">{skillDetail(s)}</p>
         {links.length > 0 && (
-          <p data-dna-card-links className="text-[15px] leading-[1.4]">
+          <p data-dna-card-links className="text-body leading-[1.4]">
             Linked with {links.map((l) => `${skillName(l.a === selected ? l.b : l.a)} at V${l.grade}`).join(', ')}.
           </p>
         )}
@@ -128,11 +128,11 @@ export function DnaCard({ dna, selected, hint }: { dna: Dna; selected: StyleId |
   return (
     <div data-dna-card>
       {strongest && (
-        <p className="text-[15px] leading-[1.4]">
+        <p className="text-body leading-[1.4]">
           Strongest pair: {skillName(strongest.a)} + {skillName(strongest.b)}, V{strongest.grade}
         </p>
       )}
-      <p className="text-[15px] leading-[1.4] text-fg-muted">{hint}</p>
+      <p className="text-body leading-[1.4] text-fg-muted">{hint}</p>
     </div>
   );
 }

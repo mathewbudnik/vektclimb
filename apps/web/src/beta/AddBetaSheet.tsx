@@ -126,7 +126,7 @@ export function AddBetaSheet({ climbId, name, sentHere, onClose }: Props) {
         className="fixed inset-x-0 bottom-0 z-50 rounded-t-2xl bg-bg px-4 pt-2 pb-[max(1.625rem,env(safe-area-inset-bottom))] lg:inset-x-auto lg:right-0 lg:w-[440px]"
       >
         <div aria-hidden="true" className="mx-auto mb-3 h-[5px] w-9 rounded-full bg-hair" />
-        <h2 ref={heading} id={titleId} tabIndex={-1} className="text-[17px] font-semibold outline-none">
+        <h2 ref={heading} id={titleId} tabIndex={-1} className="text-heading font-semibold outline-none">
           Beta for {name}
         </h2>
         <input ref={input} type="file" accept="video/*" hidden onChange={(e) => void pick(e.target.files?.[0])} />
@@ -145,18 +145,18 @@ export function AddBetaSheet({ climbId, name, sentHere, onClose }: Props) {
               <>
                 {picked.posterUrl && <img src={picked.posterUrl} alt="" className="absolute inset-0 size-full object-cover" />}
                 <RemixIcon name="play" filled className="relative size-[22px] opacity-90" />
-                {picked.durationMs > 0 && <span className="absolute right-[5px] bottom-1 text-[11px] font-medium tabular-nums">{clipLength(picked.durationMs)}</span>}
+                {picked.durationMs > 0 && <span className="absolute right-[5px] bottom-1 text-caption font-medium tabular-nums">{clipLength(picked.durationMs)}</span>}
               </>
             ) : (
-              <span className="flex flex-col items-center gap-1 text-[12px] font-medium">
+              <span className="flex flex-col items-center gap-1 text-caption font-medium">
                 <RemixIcon name="videoAdd" className="size-[22px]" />
                 Add beta
               </span>
             )}
           </button>
           {picked && (
-            <p className="min-w-0 text-[13px] text-fg-muted tabular-nums">
-              <b className="mb-0.5 block truncate text-[15px] font-medium text-fg">{picked.file.name}</b>
+            <p className="min-w-0 text-meta text-fg-muted tabular-nums">
+              <b className="mb-0.5 block truncate text-body font-medium text-fg">{picked.file.name}</b>
               {picked.durationMs > 0 ? `${clipLength(picked.durationMs)} · ` : ''}
               {mb(picked.file.size)} MB
             </p>
@@ -173,7 +173,7 @@ export function AddBetaSheet({ climbId, name, sentHere, onClose }: Props) {
               data-beta-kind={k.value}
               disabled={uploading}
               onClick={() => setKind(k.value)}
-              className={`vekt-press h-[34px] rounded-full text-[14px] ${kind === k.value ? 'bg-tile font-semibold text-fg' : 'font-medium text-fg-muted'}`}
+              className={`vekt-press h-[34px] rounded-full text-body ${kind === k.value ? 'bg-tile font-semibold text-fg' : 'font-medium text-fg-muted'}`}
             >
               {k.label}
             </button>
@@ -181,7 +181,7 @@ export function AddBetaSheet({ climbId, name, sentHere, onClose }: Props) {
         </div>
 
         {blocked ? (
-          <p role="alert" data-beta-problem className="mt-4 text-[15px] font-medium">
+          <p role="alert" data-beta-problem className="mt-4 text-body font-medium">
             {blocked}
           </p>
         ) : progress ? (
@@ -189,26 +189,26 @@ export function AddBetaSheet({ climbId, name, sentHere, onClose }: Props) {
             <div className="h-1 overflow-hidden rounded-full bg-hair">
               <div className="h-full rounded-full bg-bar transition-[width]" style={{ width: `${progress.total ? (progress.sent / progress.total) * 100 : 0}%` }} />
             </div>
-            <p className="mt-1.5 text-[13px] text-fg-muted tabular-nums">
+            <p className="mt-1.5 text-meta text-fg-muted tabular-nums">
               Uploading · {mb(progress.sent)} of {mb(progress.total)} MB
             </p>
-            <button type="button" data-beta-cancel onClick={close} className="vekt-press -ml-2 mt-2 inline-flex min-h-11 items-center px-2 text-[15px] font-medium underline underline-offset-4">
+            <button type="button" data-beta-cancel onClick={close} className="vekt-press -ml-2 mt-2 inline-flex min-h-11 items-center px-2 text-body font-medium underline underline-offset-4">
               Cancel
             </button>
           </div>
         ) : (
           <>
             {error && (
-              <p role="alert" className="mt-4 text-[15px] font-medium">
+              <p role="alert" className="mt-4 text-body font-medium">
                 {error.text}
               </p>
             )}
-            <button type="button" data-beta-post disabled={!picked || reading} onClick={() => void post()} className="vekt-cta mt-4 h-[46px] w-full text-[15px]">
+            <button type="button" data-beta-post disabled={!picked || reading} onClick={() => void post()} className="vekt-cta mt-4 h-[46px] w-full text-body">
               Post beta
             </button>
           </>
         )}
-        <p className="mt-3 text-[13px] text-fg-muted">Up to 60 seconds. Climbers signed in to VEKT can watch it. Delete it any time from the clip.</p>
+        <p className="mt-3 text-meta text-fg-muted">Up to 60 seconds. Climbers signed in to VEKT can watch it. Delete it any time from the clip.</p>
       </section>
     </div>,
     document.body,
