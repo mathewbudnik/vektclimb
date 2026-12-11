@@ -32,8 +32,9 @@ const html = (overId: string | null = null, busy = false) =>
       overId={overId}
       colors={new Map([['r', red]])}
       kind="boulder"
+      takeKind="boulder"
       tags={[]}
-      on={{ onPlace: () => undefined, onSlot: () => undefined, onClaim: () => undefined, onAssign: () => undefined, onRelease: () => undefined }}
+      on={{ onPlace: () => undefined, onSlot: () => undefined, onClaim: () => undefined, onAssign: () => undefined, onRelease: () => undefined, onTakeStretch: () => undefined }}
     />,
   );
 
