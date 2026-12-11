@@ -48,6 +48,7 @@ import { sprayBrowseRoutes } from './spray/browse';
 import { sprayProblemRoutes } from './spray/problems';
 import { spraySocialRoutes } from './spray/social';
 import { sprayResetRoutes } from './spray/reset';
+import { sprayListRoutes } from './spray/lists';
 import { sprayGymRoutes, sprayRoutes } from './spray/routes';
 import { ascentRoutes } from './routes/ascents';
 import { ratingRoutes } from './routes/ratings';
@@ -179,6 +180,7 @@ app.route('/api/spray', sprayProblemRoutes);
 app.route('/api/spray', sprayBrowseRoutes);
 app.route('/api/spray', spraySocialRoutes);
 app.route('/api/spray', sprayResetRoutes);
+app.route('/api/spray', sprayListRoutes);
 
 // Before the Better Auth catch-all, so these are ours.
 app.get('/api/auth/providers', (c) => c.json(enabled(c.env)));

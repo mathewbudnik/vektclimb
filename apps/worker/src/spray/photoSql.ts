@@ -11,3 +11,11 @@ export const REPLACED_AT_SQL = (p: string): string =>
 
 /** A problem that counts for hold use and the reset counts, over alias `k`: published, not deleted, not hidden. Drafts are counted apart. */
 export const HOLD_USE_PROBLEM = (k: string): string => `${k}.status = 'published' AND ${k}.deleted_at IS NULL AND ${k}.hidden_at IS NULL`;
+
+/**
+ * S7: the problem under alias `k` is in its wall's live benchmark list. A problem is a benchmark when it is in that list; there is no
+ * column. One seek on `spray_list_items_problem_idx`, then the list by its primary key. `lists.ts` re-exports it; it lives here so
+ * `problems.ts` (which builds its column list at load) and `browse.ts` can read it without a cycle.
+ */
+export const BENCHMARK_SQL = (k: string): string =>
+  `EXISTS (SELECT 1 FROM spray_list_items bi JOIN spray_lists bl ON bl.id = bi.list_id WHERE bi.problem_id = ${k}.id AND bl.kind = 'benchmarks' AND bl.deleted_at IS NULL)`;
