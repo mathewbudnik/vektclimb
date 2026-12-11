@@ -27,7 +27,7 @@ const ctx: MapContext = {
   ageToneOf: (_wallId, ageDays) => (ageDays >= 56 ? 'red' : ageDays >= 28 ? 'orange' : 'none'),
   now: NOW,
 };
-const climb = (o: Partial<MapClimb> = {}): MapClimb => ({ wallId: 'w1', grade: 3, dateSet: NOW - 2 * DAY, setterIds: [], tags: [], gem: false, benchmark: false, ...o });
+const climb = (o: Partial<MapClimb> = {}): MapClimb => ({ wallId: 'w1', grade: 3, colorId: 'y', dateSet: NOW - 2 * DAY, setterIds: [], tags: [], gem: false, benchmark: false, ...o });
 const on = (o: Partial<MapFilter>): MapFilter => ({ ...NO_MAP_FILTER, ...o });
 const passes = (c: MapClimb, o: Partial<MapFilter>) => passesMapFilter(c, on(o), ctx);
 
@@ -74,6 +74,13 @@ describe('the map filter', () => {
     expect(passes(climb({ tags: ['holds-crimp'] }), { tags: ['holds-crimp', 'dyno'] })).toBe(false);
   });
 
+  it('colours match any pick, hide a climb with no colour, and show all when none is picked', () => {
+    expect(passes(climb({ colorId: 'y' }), { colorIds: ['y', 'p'] })).toBe(true);
+    expect(passes(climb({ colorId: 'g' }), { colorIds: ['y', 'p'] })).toBe(false);
+    expect(passes(climb({ colorId: null }), { colorIds: ['y'] })).toBe(false);
+    expect(passes(climb({ colorId: null }), { colorIds: [] })).toBe(true);
+  });
+
   it('gem and benchmark keep only those climbs', () => {
     expect(passes(climb({ gem: true }), { gem: true })).toBe(true);
     expect(passes(climb(), { gem: true })).toBe(false);
@@ -85,6 +92,8 @@ describe('the map filter', () => {
     const f = on({ boulderGrades: [1, 3], setFrom: '2026-12-01', setTo: '2026-12-05', wallIds: ['w1', 'w2'], tags: ['dyno'], gem: true });
     expect(mapFilterCount(f)).toBe(6);
     expect(mapFilterLabel(f)).toBe('6 filters on');
+    expect(mapFilterCount(on({ colorIds: ['y', 'p'] }))).toBe(2);
+    expect(mapFilterLabel(on({ colorIds: ['y', 'p'] }))).toBe('2 filters on');
     expect(mapFilterLabel(on({ gem: true }))).toBe('1 filter on');
   });
 });
@@ -106,6 +115,10 @@ const floor: SetterFloor = {
 const idsOf = (f: SetterFloor) => Object.fromEntries(f.walls.map((w) => [w.id, w.climbs.map((c) => c.id)]));
 
 describe('narrowing the floor for the map', () => {
+  it('a colour pick keeps only those colours, and an unknown colour keeps nothing', () => {
+    expect(idsOf(narrowFloor(floor, on({ colorIds: ['p'] }), ctx))).toEqual({ w1: ['b'], w2: ['e'], w3: [] });
+    expect(idsOf(narrowFloor(floor, on({ colorIds: ['gone'] }), ctx))).toEqual({ w1: [], w2: [], w3: [] });
+  });
   it('keeps every wall drawn and narrows only their climbs', () => {
     expect(idsOf(narrowFloor(floor, on({ boulderGrades: [3, 6] }), ctx))).toEqual({ w1: ['a', 'b'], w2: ['d', 'e'], w3: [] });
     expect(idsOf(narrowFloor(floor, on({ gem: true }), ctx))).toEqual({ w1: ['a'], w2: [], w3: [] });
@@ -160,6 +173,18 @@ describe('remembering the map filter', () => {
     expect(readMapFilter('sst')).toEqual(f);
     expect(readMapFilter('memorial')).toEqual(NO_MAP_FILTER);
     writeMapFilter('sst', NO_MAP_FILTER);
+    expect(readMapFilter('sst')).toEqual(NO_MAP_FILTER);
+  });
+  it('keeps the colours through a write and a read, an unknown id included', () => {
+    writeMapFilter('sst', on({ colorIds: ['y', 'gone'] }));
+    expect(readMapFilter('sst').colorIds).toEqual(['y', 'gone']);
+  });
+  it('reads a filter stored before colours existed as no colours', () => {
+    sessionStorage.setItem('vekt.setter.mapFilter.sst', JSON.stringify({ ...NO_MAP_FILTER, colorIds: undefined, gem: true }));
+    expect(readMapFilter('sst')).toEqual({ ...NO_MAP_FILTER, gem: true });
+  });
+  it('reads colours that are not a list of ids as no filter', () => {
+    sessionStorage.setItem('vekt.setter.mapFilter.sst', JSON.stringify({ ...NO_MAP_FILTER, colorIds: 'y' }));
     expect(readMapFilter('sst')).toEqual(NO_MAP_FILTER);
   });
   it('reads a broken or old entry as no filter', () => {
