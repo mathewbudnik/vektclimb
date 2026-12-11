@@ -80,3 +80,15 @@ export function presetError(e: unknown): string {
   if (code === 'text_not_allowed') return "That foot rule isn't allowed. Change it and try again.";
   return "Couldn't save. Check your connection and try again.";
 }
+
+// Benchmarks, saved and lists in the filter sheet (S7).
+export const benchRow = 'Benchmarks only';
+export const savedRow = 'Saved only';
+export const inListRow = 'In a list';
+export const anyList = 'Any list';
+export const benchChip = 'Benchmarks';
+export const savedChip = 'Saved';
+export const inListChip = (name: string): string => `In ${name}`;
+export const emptyIn = 'No problems from this list on the current photo. Open the list to see past versions.';
+export const emptyBench = 'No benchmarks on the current photo.';
+export const openList = 'Open the list';
