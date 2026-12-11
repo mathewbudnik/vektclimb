@@ -32,7 +32,7 @@ import { HIDDEN_NAME, playersSeenBy } from '../names';
 import { staffAt } from '../routes/gymPage';
 import { readImageBody } from './body';
 import { SPRAY_SEND_LIVE } from './history';
-import { REPLACED_AT_SQL } from './photoSql';
+import { BENCHMARK_SQL, REPLACED_AT_SQL } from './photoSql';
 import { ID_SHAPE, NO_STORE, fail } from './routes';
 
 type C = Context<{ Bindings: Env }>;
@@ -91,13 +91,16 @@ type ProblemRow = {
   setter_gone: number;
   /** 1 when a player other than the setter has a live send or flash of it. */
   has_sends: number;
+  /** S7: 1 when it is in its wall's benchmark list. */
+  benchmark: number;
 };
 const PROBLEM_COLUMNS = `k.id, k.wall_id, k.gym_id, k.photo_id, k.setter_id, k.name, k.grade, k.foot_rule, k.foot_rule_text, k.description, k.tags,
   k.status, k.version, k.created_at, k.updated_at, k.published_at, k.hidden_at,
   w.name AS wall_name, w.angle_deg, w.status AS wall_status, w.current_photo_id, p.width, p.height, p.version AS photo_version, ${REPLACED_AT_SQL('p')} AS replaced_at,
   g.slug AS gym_slug, g.name AS gym_name, (SELECT suspended_until FROM players WHERE id = ?2) AS suspended_until,
   (k.setter_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM players s WHERE s.id = k.setter_id AND s.deleted_at IS NULL AND s.is_character = 0)) AS setter_gone,
-  EXISTS (SELECT 1 FROM spray_logs s WHERE s.problem_id = k.id AND s.user_id IS NOT k.setter_id AND ${SPRAY_SEND_LIVE}) AS has_sends`;
+  EXISTS (SELECT 1 FROM spray_logs s WHERE s.problem_id = k.id AND s.user_id IS NOT k.setter_id AND ${SPRAY_SEND_LIVE}) AS has_sends,
+  ${BENCHMARK_SQL('k')} AS benchmark`;
 const PROBLEM_JOINS = `FROM spray_problems k JOIN spray_walls w ON w.id = k.wall_id JOIN spray_wall_photos p ON p.id = k.photo_id JOIN gyms g ON g.id = k.gym_id`;
 
 /**
@@ -217,6 +220,7 @@ function toProblem(row: ProblemRow, holds: HoldRow[], viewerId: string, setter: 
     canEditHolds: canEdit && row.has_sends === 0 && row.current_photo_id === row.photo_id && row.wall_status !== 'retired',
     canHide: staff && row.status === 'published',
     hidden: row.hidden_at !== null,
+    benchmark: row.benchmark === 1,
     holds: holds.map((h) => ({ id: h.hold_id, role: h.role, points: JSON.parse(h.points) as Pt[], removed: h.removed_at !== null })),
   });
 }
@@ -377,7 +381,7 @@ sprayProblemRoutes.post('/walls/:id/problems', async (c) => {
     foot_rule: body.footRule.key, foot_rule_text: footText, description, tags: JSON.stringify(body.tags), status: body.status, version: 0,
     created_at: now, updated_at: now, published_at: body.status === 'published' ? now : null, hidden_at: null,
     wall_name: wall.name, angle_deg: wall.angle_deg, wall_status: wall.status, current_photo_id: photoId, width: wall.width, height: wall.height,
-    photo_version: wall.photo_version, replaced_at: null, gym_slug: wall.gym_slug, gym_name: wall.gym_name, suspended_until: null, setter_gone: 0, has_sends: 0,
+    photo_version: wall.photo_version, replaced_at: null, gym_slug: wall.gym_slug, gym_name: wall.gym_name, suspended_until: null, setter_gone: 0, has_sends: 0, benchmark: 0,
   };
   return c.json(await respondOwn(c, row, viewer, now), 201);
 });

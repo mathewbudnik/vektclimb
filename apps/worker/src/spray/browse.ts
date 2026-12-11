@@ -34,6 +34,8 @@ import { HIDDEN_NAME, playersSeenBy } from '../names';
 import { staffAt } from '../routes/gymPage';
 import { readImageBody } from './body';
 import { SPRAY_SEND_LIVE } from './history';
+import { BENCHMARK_SQL } from './photoSql';
+import { openSprayList } from './lists';
 import { problemVisibleSql } from './problems';
 import { ID_SHAPE, NO_STORE, fail } from './routes';
 
@@ -93,6 +95,7 @@ export type ListRow = {
   likes: number;
   sent: number;
   liked: number;
+  benchmark: number;
   /** The `activity` sort's key: the last log or comment, else the publish time. */
   activity_key: number | null;
 };
@@ -138,6 +141,7 @@ export function buildPage(
         likes: r.likes,
         sent: r.sent === 1,
         liked: r.liked === 1,
+        benchmark: r.benchmark === 1,
       };
     }),
     nextCursor: more ? encodeCursor({ v: 1, s: at.s, f: at.f, k: keys(last), id: last.id }) : null,
@@ -179,6 +183,9 @@ function whereOf(q: Omit<SprayBrowseQuery, 'cursor'>, o: { photoId: string; gymI
   if (q.sent) and.push(`${q.sent === 'sent' ? '' : 'NOT '}${SENT_BY_VIEWER}`);
   if (q.liked) and.push('EXISTS (SELECT 1 FROM spray_likes l WHERE l.problem_id = k.id AND l.user_id = ?2)');
   if (q.hold) and.push(`EXISTS (SELECT 1 FROM spray_problem_holds ph WHERE ph.problem_id = k.id AND ph.hold_id = ${bind(q.hold)})`);
+  if (q.bench) and.push(BENCHMARK_SQL('k'));
+  if (q.saved) and.push('EXISTS (SELECT 1 FROM spray_bookmarks b WHERE b.user_id = ?2 AND b.problem_id = k.id)');
+  if (q.inList) and.push(`EXISTS (SELECT 1 FROM spray_list_items i WHERE i.list_id = ${bind(q.inList)} AND i.problem_id = k.id)`);
   return { and, binds, bind };
 }
 
@@ -215,6 +222,7 @@ const LIST_COLUMNS = `k.id, k.name, k.grade, k.foot_rule, k.foot_rule_text, k.ta
   (SELECT count(*) FROM spray_likes l WHERE l.problem_id = k.id) AS likes,
   ${SENT_BY_VIEWER} AS sent,
   EXISTS (SELECT 1 FROM spray_likes l WHERE l.problem_id = k.id AND l.user_id = ?2) AS liked,
+  ${BENCHMARK_SQL('k')} AS benchmark,
   ifnull(k.activity_at, k.published_at) AS activity_key`;
 
 sprayBrowseRoutes.get('/photos/:id/problems', async (c) => {
@@ -243,6 +251,8 @@ sprayBrowseRoutes.get('/photos/:id/problems', async (c) => {
   const viewer = { id: player.id, name: player.displayName };
   // A setter this viewer can't see by name (hidden, deleted or unknown) gets the same page as one with no problems.
   if (query.setter && (await playersSeenBy(db, player.id, [query.setter])).get(query.setter)?.name === HIDDEN_NAME) return c.json(EMPTY_PAGE());
+  // S7: a list this viewer can't open, or one on another wall, is the same page as a list with nothing on this photo.
+  if (query.inList && (await openSprayList(c, player.id, query.inList, Date.now()))?.wallId !== photo.wallId) return c.json(EMPTY_PAGE());
 
   const w = whereOf(query, { photoId: photo.photoId, gymId: photo.gymId, viewer: player.id, staff: photo.staff });
   const filterWhere = w.and.join(' AND ');

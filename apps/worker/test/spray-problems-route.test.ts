@@ -245,7 +245,7 @@ describe('a plain flow', () => {
     expect(q.holds.find((h) => h.id === x.H[0])!.points).toEqual(ring(0, x.H[0]!).points);
     expect(q).toMatchObject({ own: false, canEdit: false, canEditHolds: false, canHide: false, setter: { userId: x.P.id, name: 'Pat' } });
     expect(Object.keys(q).sort()).toEqual(
-      ['canDelete', 'canEdit', 'canEditHolds', 'canHide', 'createdAt', 'description', 'footRule', 'grade', 'gym', 'hidden', 'holds', 'id', 'name', 'own', 'photo', 'publishedAt', 'setter', 'status', 'tags', 'updatedAt', 'version', 'wall'],
+      ['benchmark', 'canDelete', 'canEdit', 'canEditHolds', 'canHide', 'createdAt', 'description', 'footRule', 'grade', 'gym', 'hidden', 'holds', 'id', 'name', 'own', 'photo', 'publishedAt', 'setter', 'status', 'tags', 'updatedAt', 'version', 'wall'],
     );
   });
 });

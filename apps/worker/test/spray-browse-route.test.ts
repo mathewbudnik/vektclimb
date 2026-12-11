@@ -548,7 +548,7 @@ describe('cards', () => {
     const holds = Array.from({ length: 60 }, (_, i) => `${'shft'[i % 4]}${uuid()}`).join(',');
     const rows = Array.from({ length: 24 }, (_, i) => ({
       id: uuid(), name: `Problem ${i}`, grade: i % 12, foot_rule: 'marked', foot_rule_text: null, tags: '["holds-crimp"]', status: 'published' as const, hidden: 0,
-      setter_id: `s${i}`, published_at: T0 + i, updated_at: T0 + i, setter_gone: 0, holds, gone: 0, sends: 0, likes: 0, sent: 0, liked: 0, activity_key: T0 + i,
+      setter_id: `s${i}`, published_at: T0 + i, updated_at: T0 + i, setter_gone: 0, holds, gone: 0, sends: 0, likes: 0, sent: 0, liked: 0, benchmark: 0, activity_key: T0 + i,
     }));
     const names = new Map(rows.map((r) => [r.setter_id, 'Name']));
     const times: number[] = [];
@@ -602,7 +602,7 @@ describe('statements and reads', () => {
     const c = decodeCursor(pg.nextCursor!)!;
     expect(c.s).toBe('easy');
     expect(c.f).toMatch(/^[0-9a-f]{8}$/);
-    expect(browseKey(x.p2, { view: 'all', sort: 'easy', gmin: null, gmax: null, vq: true, foot: null, tags: [], setter: null, q: null, sent: null, liked: false, hold: null })).toContain(x.p2);
+    expect(browseKey(x.p2, { view: 'all', sort: 'easy', gmin: null, gmax: null, vq: true, foot: null, tags: [], setter: null, q: null, sent: null, liked: false, hold: null, bench: false, saved: false, inList: null })).toContain(x.p2);
   });
 });
 
