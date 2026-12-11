@@ -16,6 +16,7 @@ const GROUPS: { title: string; rows: Row[] }[] = [
       { to: 'targets', label: 'Targets' },
       { to: 'settings', label: 'Gym settings', admin: true },
       { to: 'climber-view', label: 'What climbers see', admin: true },
+      { to: 'gym-menu', label: 'Gym info menu', admin: true },
     ],
   },
   { title: 'Crew', rows: [{ to: 'users', label: 'Users', admin: true }, { to: 'tasks', label: 'Tasks' }] },

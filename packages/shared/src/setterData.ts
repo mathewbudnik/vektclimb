@@ -215,3 +215,40 @@ export const toCsv = (header: string[], rows: (string | number | boolean | null 
 /** The report CSVs the export screen offers, by tab. */
 export const REPORT_CSVS = ['setters', 'spread', 'climbs', 'feedback', 'engagement'] as const;
 export type ReportCsv = (typeof REPORT_CSVS)[number];
+
+// The gym info menu (KAYA's gym menu): a short list of links and text a gym wants climbers to find. Admins edit it.
+
+export const MENU_KINDS = [
+  { kind: 'hours', title: 'Hours & Info' },
+  { kind: 'waiver', title: 'Waiver' },
+  { kind: 'classes', title: 'Classes' },
+  { kind: 'membership', title: 'Membership' },
+  { kind: 'custom', title: 'Custom' },
+] as const;
+export type GymMenuKind = (typeof MENU_KINDS)[number]['kind'];
+
+const menuTitle = z.string().trim().min(1).max(40);
+/** A menu link: parses as a URL, is https, and has a dotted host (so not "localhost" and not "https://http://x"). */
+export const isMenuUrl = (s: string): boolean => {
+  try {
+    const u = new URL(s);
+    return u.protocol === 'https:' && u.hostname.includes('.') && !u.hostname.includes('%');
+  } catch {
+    return false;
+  }
+};
+const MenuLinkSchema = z.object({ type: z.literal('link'), url: z.string().max(500).refine(isMenuUrl, 'Use a full web address starting with https://.') });
+const MenuTextSchema = z.object({ type: z.literal('text'), text: z.string().min(1).max(2000) });
+const MenuLeafSchema = z.discriminatedUnion('type', [MenuLinkSchema, MenuTextSchema]);
+/** An entry of a submenu: a title and a link or text, one level deep. */
+export const GymMenuEntrySchema = z.object({ title: menuTitle, body: MenuLeafSchema });
+export const GymMenuItemSchema = z.object({
+  id: z.string().min(1).max(64),
+  kind: z.enum(['hours', 'waiver', 'classes', 'membership', 'custom']),
+  title: menuTitle,
+  body: z.discriminatedUnion('type', [MenuLinkSchema, MenuTextSchema, z.object({ type: z.literal('submenu'), items: z.array(GymMenuEntrySchema).min(1).max(10) })]),
+});
+export const GymMenuSchema = z.object({ items: z.array(GymMenuItemSchema).max(10) });
+export type GymMenuEntry = z.infer<typeof GymMenuEntrySchema>;
+export type GymMenuItem = z.infer<typeof GymMenuItemSchema>;
+export type GymMenu = z.infer<typeof GymMenuSchema>;
