@@ -8,14 +8,11 @@ import {
   SprayProblemListsSchema,
   SpraySaveAnswerSchema,
   SprayWallListsSchema,
-  type SprayBenchmarkAnswer,
-  type SprayListAdd,
   type SprayListCreate,
   type SprayListPage,
   type SprayListPatch,
   type SprayListSummary,
   type SprayProblemLists,
-  type SpraySaveAnswer,
   type SprayWallLists,
 } from '@vekt/shared';
 import { ApiError } from '../session';
@@ -24,6 +21,10 @@ export const wallListsKey = (wallId: string) => ['spray', 'lists', wallId] as co
 export const listKey = (listId: string) => ['spray', 'list', listId] as const;
 export const savedKey = (wallId: string) => ['spray', 'saved', wallId] as const;
 export const problemListsKey = (problemId: string) => ['spray', 'problemLists', problemId] as const;
+
+type SprayListAdd = ReturnType<typeof SprayListAddSchema.parse>;
+type SprayBenchmarkAnswer = ReturnType<typeof SprayBenchmarkAnswerSchema.parse>;
+type SpraySaveAnswer = ReturnType<typeof SpraySaveAnswerSchema.parse>;
 
 export type ListError = ApiError & { reason?: string; limit?: string; max?: number };
 

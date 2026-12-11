@@ -42,7 +42,7 @@ const problem = (over: Partial<SprayProblem> = {}): SprayProblem => ({
   id: 'p1', version: 1, name: 'Quiet Otter', grade: 3, footRule: { key: 'marked', text: null }, description: null, tags: [], status: 'draft',
   createdAt: 1, updatedAt: 1, publishedAt: null,
   wall: { id: 'w1', name: '30° wall', angleDeg: 30 }, gym: { slug: 'sst', name: 'Momentum Silver Street' }, photo: { id: 'ph1', width: 2048, height: 1536, version: 1, current: true, replacedAt: null },
-  setter: { userId: 'u1', name: 'Me' }, own: true, canEdit: true, canEditHolds: true, canHide: false, canDelete: true, hidden: false,
+  setter: { userId: 'u1', name: 'Me' }, own: true, canEdit: true, canEditHolds: true, canHide: false, canDelete: true, hidden: false, benchmark: false,
   holds: [hold(1, 'start'), hold(2, 'hand'), hold(3, 'finish')], ...over,
 });
 // `never` so one helper fits every query: the data is only ever read by the screen under test.
