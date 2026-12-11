@@ -14,7 +14,7 @@ import { angleLine } from './copy';
 import type { Intent, Mode } from './gesture';
 import { clearBackup, readBackup, writeBackup, type Backup } from './holdsBackup';
 import { HoldLayer, type HoldPreview } from './HoldLayer';
-import { changeCount, copyCandidates, edit, initEdit, isDirty, isSmallOnScreen, removedIds, reviewRemoval, selectionOrder, targetAt, type EditAction, type EditState } from './holdEdits';
+import { changeCount, copyCandidates, copyNoteShown, edit, initEdit, isDirty, isSmallOnScreen, removedIds, reviewRemoval, selectionOrder, targetAt, type EditAction, type EditState } from './holdEdits';
 import { checkFailed, copiedLine, copyHoldsButton, copyHoldsNote, holdCheckHeadline, holdCheckLines, holdCount, keepEditing, leavePrompt, loadTheirsConfirm, restorePrompt, saveAnyway, saveError, unsaved, zoomHint } from './holdsCopy';
 import { PhotoViewer, type KeyContext } from './PhotoViewer';
 import { toNorm, toPhotoPx, type View } from './viewer';
@@ -194,7 +194,7 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard, offl
   // Taking holds off asks which problems use them first: `check` is the answer on screen, `checking` while it is out.
   const [check, setCheck] = useState<{ removed: number; result: SprayHoldCheck | 'failed'; theirs?: SprayHoldSet } | null>(null);
   const [checking, setChecking] = useState(false);
-  const [copied, setCopied] = useState<number | null>(null);
+  const [copied, setCopied] = useState<SprayHold[] | null>(null);
 
   const dirty = useMemo(() => isDirty(s), [s.holds, s.savedHolds]); // eslint-disable-line react-hooks/exhaustive-deps
   const changes = useMemo(() => changeCount(s), [s.holds, s.savedHolds]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -407,13 +407,13 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard, offl
           copied={null}
           onCopy={() => {
             if (act({ type: 'copyIn', holds: copyable })) {
-              setCopied(copyable.length);
+              setCopied(sRef.current.holds);
               setSay(copiedLine(copyable.length));
             }
           }}
         />
       )}
-      {copied !== null && !empty && <CopyOutlines copied={copied} onCopy={() => {}} />}
+      {copied !== null && copyNoteShown(copied, s.holds) && <CopyOutlines copied={copied.length} onCopy={() => {}} />}
       {problem !== null && <SaveProblem error={problem} onLoadTheirs={() => setAsk('loadTheirs')} onSaveMine={() => void saveOverTheirs()} />}
       {url ? (
         <div className="relative flex min-h-0 flex-1 flex-col">

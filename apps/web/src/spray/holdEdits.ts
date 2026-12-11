@@ -93,6 +93,9 @@ export function removedIds(saved: SprayHold[], next: SprayHold[]): string[] {
 
 type Shot = { id: string; version: number | null; width: number; height: number };
 
+/** The `Copied n holds` line stays only while the working set is the very set the copy made. */
+export const copyNoteShown = (copied: SprayHold[] | null, holds: SprayHold[]): boolean => copied !== null && holds === copied;
+
 /** How many older versions are tried when looking for one with holds. */
 export const COPY_TRIES = 5;
 

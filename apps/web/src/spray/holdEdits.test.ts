@@ -1,6 +1,6 @@
 import { SPRAY_HOLD_MIN_AREA_PX, polygonAreaPx, toPx, type PhotoSize, type Pt, type SprayHold } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
-import { UNDO_DEPTH, changeCount, edit, handleSizes, initEdit, isDirty, isSmallOnScreen, removedIds, copyCandidates, reviewRemoval, selectionOrder, targetAt, type EditAction, type EditState } from './holdEdits';
+import { UNDO_DEPTH, changeCount, edit, handleSizes, initEdit, isDirty, isSmallOnScreen, removedIds, copyCandidates, copyNoteShown, reviewRemoval, selectionOrder, targetAt, type EditAction, type EditState } from './holdEdits';
 
 const photo: PhotoSize = { width: 2048, height: 1536 };
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -469,5 +469,21 @@ describe('reviewRemoval (the check before a save)', () => {
   });
   it('a refused or failed check is its own answer, not a save', async () => {
     expect(await reviewRemoval(['h1'], async () => Promise.reject(new TypeError('offline')))).toEqual({ kind: 'failed' });
+  });
+});
+
+describe('copyNoteShown (the Copied n holds line)', () => {
+  const from: SprayHold[] = [square(11, 0.2, 0.2), square(12, 0.5, 0.5)];
+  it('shows only while the copied set is untouched: not after Undo, nor after a hand edit', () => {
+    const s0 = initEdit(set([]));
+    const s1 = edit(s0, { type: 'copyIn', holds: from }, photo);
+    expect(copyNoteShown(s1.holds, s1.holds)).toBe(true);
+    const undone = edit(s1, { type: 'undo' }, photo);
+    expect(copyNoteShown(s1.holds, undone.holds)).toBe(false);
+    const handed = run(undone, place(1), place(2, [0.2, 0.2]), place(3, [0.8, 0.8]));
+    expect(copyNoteShown(s1.holds, handed.holds)).toBe(false);
+    const moved = edit(s1, { type: 'moveHold', id: s1.holds[0]!.id, dx: 0.01, dy: 0 }, photo);
+    expect(copyNoteShown(s1.holds, moved.holds)).toBe(false);
+    expect(copyNoteShown(null, s1.holds)).toBe(false);
   });
 });
