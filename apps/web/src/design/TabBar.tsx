@@ -1,14 +1,16 @@
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { pressFeedback } from './haptics';
-import { useGameOn } from '../gym/useGameOn';
+import { useGym } from '../gym/GymContext';
 import { preloadHelix } from '../profile/preloadHelix';
 import { RemixIcon, type RemixName } from './remixIcons';
 
-/** Four route tabs; Log sits between Divisions and Crew as a plain tab (owner, 2026-12-02: territory first, log from anywhere). */
+/**
+ * Map, Gym, Log, Feed, You (owner, 2026-12-10: "connect all the pages"). Log is a plain tab between Gym and Feed.
+ * Gym opens the selected gym's page. Divisions left the bar: on game-on gyms it opens from You's division row.
+ */
 export const TABS = [
   { to: '/', label: 'Map', icon: 'map' },
-  { to: '/stack', label: 'Divisions', icon: 'divisions' },
-  // Feed replaces Crew (owner, 2026-12-04), in Crew's slot: Map, Divisions, Log, Feed, You.
+  { to: '/gym/$slug', label: 'Gym', icon: 'gym' },
   { to: '/feed', label: 'Feed', icon: 'home' },
   { to: '/profile', label: 'You', icon: 'you' },
 ] as const satisfies readonly { to: string; label: string; icon: RemixName }[];
@@ -16,10 +18,11 @@ export const TABS = [
 /** `/feed/` and `/feed` are the same route. */
 const normalize = (pathname: string) => pathname.replace(/\/+$/, '') || '/';
 
-/** A session page belongs to Feed: the tab stays lit while you read one. */
+/** A session page belongs to Feed, a gym page or spray wall to Gym, Divisions to You: the tab stays lit while you read one. */
 export function isTabActive(pathname: string, to: string): boolean {
   const path = normalize(pathname);
-  return path === to || (to === '/feed' && path.startsWith('/session/'));
+  if (to === '/gym/$slug') return path.startsWith('/gym/') || path.startsWith('/spray/');
+  return path === to || (to === '/feed' && path.startsWith('/session/')) || (to === '/profile' && path === '/stack');
 }
 
 const TAB_CLASS =
@@ -32,8 +35,7 @@ const TAB_CLASS =
 export function TabBar() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
-  const gameOn = useGameOn();
-  const tabs = gameOn ? TABS : TABS.filter((t) => t.to !== '/stack');
+  const { slug } = useGym();
   // Log goes to the map, which asks where you climbed: the gym itself is the picker.
   const startLog = () => void navigate({ to: '/', search: ((prev: { view?: string }) => ({ ...(prev.view ? { view: prev.view } : {}), log: true })) as never });
   const logTab = (
@@ -56,13 +58,16 @@ export function TabBar() {
       aria-label="Main"
       className="border-t border-hair bg-bg pb-[env(safe-area-inset-bottom)] lg:h-full lg:border-t-0 lg:border-r lg:pt-6 lg:pb-0"
     >
-      <ul className={`grid ${gameOn ? 'grid-cols-5' : 'grid-cols-4'} lg:grid-cols-1 lg:gap-1 lg:px-3`}>
-        {tabs.flatMap((tab, i) => {
+      <ul className="grid grid-cols-5 lg:grid-cols-1 lg:gap-1 lg:px-3">
+        {TABS.flatMap((tab, i) => {
           const active = isTabActive(pathname, tab.to);
           const item = (
             <li key={tab.to}>
               <Link
                 to={tab.to}
+                params={tab.to === '/gym/$slug' ? { slug } : undefined}
+                state={tab.to === '/gym/$slug' ? ({ fromTab: true } as never) : undefined}
+                data-tab={tab.label.toLowerCase()}
                 aria-current={active ? 'page' : undefined}
                 onPointerEnter={tab.to === '/profile' ? preloadHelix : undefined}
                 onPointerDown={() => {
@@ -76,7 +81,7 @@ export function TabBar() {
               </Link>
             </li>
           );
-          return i === (gameOn ? 1 : 0) ? [item, logTab] : [item];
+          return i === 1 ? [item, logTab] : [item];
         })}
       </ul>
     </nav>

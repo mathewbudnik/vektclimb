@@ -11,7 +11,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
 import { RemixIcon } from '../design/remixIcons';
 import { HOLD_HEX, PostMenu, privateNote, sessionTitle, shareTitle } from '../feed/cards/SessionCard';
-import { Avatar, GYM_TZ, Header, Stats, gymName, inkOf, quiet } from '../feed/cards/parts';
+import { Avatar, GYM_TZ, Header, PersonAvatarLink, PersonName, Stats, gymName, inkOf, quiet } from '../feed/cards/parts';
 import { RespectBar, sessionRespectCache } from '../feed/Respect';
 import { sessionPath } from '../feed/share';
 import { ShareNote, useShare } from '../feed/ShareNote';
@@ -183,8 +183,12 @@ function Body({ detail, now, focusComment, share, shareNote, go }: { detail: Ses
     <article data-session-page={detail.id} data-private={detail.private || undefined} className="flex min-h-full shrink-0 flex-col">
       <div className="flex flex-col pt-3.5">
         <Header
-          avatar={<Avatar name={detail.person.name} you={detail.own} />}
-          name={detail.own ? 'You' : detail.person.name}
+          avatar={
+            <PersonAvatarLink person={detail.person} you={detail.own} go={go}>
+              <Avatar name={detail.person.name} you={detail.own} />
+            </PersonAvatarLink>
+          }
+          name={<PersonName person={detail.person} you={detail.own} go={go} />}
           meta={`${startLabel(detail.startAt)} · ${gymName(detail.gym)}`}
           right={more}
         />
@@ -228,7 +232,7 @@ function Body({ detail, now, focusComment, share, shareNote, go }: { detail: Ses
       )}
       {shareNote}
       {/* No wrapper: the field's sticky box is the whole page, so it stays on screen from the top. */}
-      <Comments detail={detail} now={now} input={input} autoFocus={focusComment} />
+      <Comments detail={detail} now={now} input={input} autoFocus={focusComment} go={go} />
     </article>
   );
 }

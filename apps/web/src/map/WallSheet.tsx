@@ -38,6 +38,8 @@ import { joinTake, takeStatus } from '../log/takeLine';
 import { climbFlag, faOpen, holdLine } from './bountyCopy';
 import { raceSentence } from './race';
 import { twinNumbers } from './twins';
+import { GradeSquircle } from '../design/GradeSquircle';
+import { ordinal } from '../log/TickRows';
 import { useRecaps } from './useRecaps';
 import { MY_CLIMBS_KEY, useClimbState, useProjectToggle, useTry } from '../projects/useClimbState';
 import { PROJECTS_KEY } from '../projects/useProjects';
@@ -546,6 +548,13 @@ function SheetContent({
   // A mark on a folded climb (kept from before sign-in, say) keeps the fold open, so nothing is logged unseen.
   const moreOpen = moreOpened || more.some((c) => (marks[c.id] ?? 'idle') !== 'idle');
   const twins = twinNumbers(allClimbs);
+  // "Arch · 3rd from left": each climb's place on the wall, counted over every climb on it (owner, 2026-12-10).
+  const place = new Map([...allClimbs].filter((c) => !c.isFeature).sort((a, b) => a.spatialIndex - b.spatialIndex).map((c, i) => [c.id, i + 1]));
+  const locationOf = (id: string) => {
+    const n = place.get(id);
+    return n ? `${wall.name} · ${ordinal(n)} from left` : wall.name;
+  };
+  const setDateLine = wall.setStartedAt ? `Set ${shortDate(wall.setStartedAt, timeZone)}` : 'No set date';
   // The game off: no tiers, one list of every climb in wall order (features keep their own list below).
   const plain = orderRows(climbs.filter((c) => !c.isFeature), order);
   const noMatch = filtered && plain.length === 0 && allCount > 0;
@@ -682,6 +691,7 @@ function SheetContent({
           <h2 ref={heading} id={titleId} tabIndex={-1} className="text-[22px] leading-[1.2] font-semibold outline-none">
             {wall.name}
           </h2>
+          <p data-wall-set-date className="ml-auto pt-2.5 text-[13px] whitespace-nowrap text-fg-muted">{setDateLine}</p>
           <div className="flex shrink-0 items-start">
             {gameOn && <p className="pt-2.5 text-right text-[13px] text-fg-muted">This month</p>}
             <button
@@ -800,88 +810,75 @@ function SheetContent({
             const looks = `${c.grade} ${holdName(c.holdColor)}`.trim();
             const name = twin ? `${looks} #${twin}` : looks;
             const scoutLine = scoutRowLabel(c.scout, c.grade);
-            const setLine = wall.setStartedAt ? `Set ${shortDate(wall.setStartedAt, timeZone)}` : 'No set date';
             const bounty = climbBounty(c.id);
             const fa = gameOn && faOpen(wall, c);
             return (
               <li
                 key={c.id}
                 data-climb={c.id}
-                className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-t border-hair py-1 pl-2.5 -ml-2.5 ${picked === c.id ? 'bg-indigo/[0.045] shadow-[inset_3px_0_0_var(--indigo)]' : ''}`}
+                className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-t border-hair pl-2.5 -ml-2.5 ${picked === c.id ? 'bg-indigo/[0.045] shadow-[inset_3px_0_0_var(--indigo)]' : ''}`}
               >
                 <button
                   type="button"
                   data-climb-row
                   aria-pressed={picked === c.id}
                   onClick={() => onPick(picked === c.id ? null : c.id)}
-                  className="vekt-press flex min-h-[52px] min-w-0 items-center gap-3 text-left"
+                  className="vekt-press flex min-h-12 min-w-0 items-center gap-2.5 py-1 text-left"
                 >
-                  <span
-                    aria-hidden="true"
-                    data-hold-dot
-                    className="size-3 shrink-0 rounded-full ring-1 ring-fg/50"
-                    style={{ backgroundColor: c.holdColor }}
-                  />
-                  <span className="flex min-w-0 flex-col justify-center">
-                    <span data-climb-grade className={`truncate text-[15px] ${picked === c.id ? 'font-semibold' : 'font-medium'}`}>
-                      {looks}
-                      {twin && (
-                        <span data-climb-twin={twin} className="text-fg-muted tabular-nums">
-                          {' '}#{twin}
-                        </span>
-                      )}
+                  {/* The grade text stays "V4 Red #2" for screen readers and e2e; the squircle shows the colour. */}
+                  <span data-climb-grade className="flex shrink-0">
+                    <GradeSquircle grade={c.grade} hold={c.holdColor} hold2={c.holdColor2} />
+                    <span className="sr-only">
+                      {' '}{holdName(c.holdColor)}
+                      {twin && <span data-climb-twin={twin}>{' '}#{twin}</span>}
                     </span>
-                    <span className="truncate text-[13px] text-fg-muted">
-                      {setLine}
-                      {!gameOn && canLog && sentIds?.has(c.id) && (
-                        <>
-                          {' · '}
-                          <span data-climb-sent-mark className="text-fg-muted">Sent</span>
-                        </>
-                      )}
-                      {meta && (
-                        <span data-climb-project-meta>
-                          {' · '}
-                          {climbState[c.id]?.project ? (
-                            <>
-                              <span className="text-yours">Project</span>
-                              {meta.slice('Project'.length)}
-                            </>
-                          ) : (
-                            meta
-                          )}
-                        </span>
-                      )}
-                      {clips > 0 && (
-                        <>
-                          {' · '}
-                          <span data-climb-beta={clips} className="inline-flex items-center gap-0.5 align-bottom">
+                  </span>
+                  <span className="flex min-w-0 flex-col justify-center">
+                    <span data-climb-location className={`truncate text-[15px] ${picked === c.id ? 'font-semibold' : 'font-medium'}`}>
+                      {locationOf(c.id)}
+                    </span>
+                    {(() => {
+                      const parts = [
+                        !gameOn && canLog && sentIds?.has(c.id) && <span key="sent" data-climb-sent-mark className="text-fg-muted">Sent</span>,
+                        meta && (
+                          <span key="meta" data-climb-project-meta>
+                            {climbState[c.id]?.project ? (
+                              <>
+                                <span className="text-yours">Project</span>
+                                {meta.slice('Project'.length)}
+                              </>
+                            ) : (
+                              meta
+                            )}
+                          </span>
+                        ),
+                        clips > 0 && (
+                          <span key="beta" data-climb-beta={clips} className="inline-flex items-center gap-0.5 align-bottom">
                             <RemixIcon name="playCircle" className="size-[14px]" />
                             {`${clips} beta`}
                           </span>
-                        </>
-                      )}
-                    </span>
-                  </span>
-                  <span className="text-[13px] text-fg-muted">
-                    {[
-                      bounty && (
-                        <span key="bounty" data-climb-bounty={bounty.sealed && bounty.rewardXp === null ? 'sealed' : 'open'} className="font-semibold text-yours">
-                          {climbFlag(bounty)}
+                        ),
+                        bounty && (
+                          <span key="bounty" data-climb-bounty={bounty.sealed && bounty.rewardXp === null ? 'sealed' : 'open'} className="font-semibold text-yours">
+                            {climbFlag(bounty)}
+                          </span>
+                        ),
+                        fa && <span key="fa" data-climb-fa className="font-semibold">FA open</span>,
+                        scoutLine && <span key="scout" data-climb-scout>{scoutLine}</span>,
+                      ].filter(Boolean);
+                      return parts.length > 0 ? (
+                        <span className="truncate text-[13px] text-fg-muted">
+                          {parts.map((part, i) => (i === 0 ? part : <Fragment key={i}>{' · '}{part}</Fragment>))}
                         </span>
-                      ),
-                      fa && <span key="fa" data-climb-fa className="font-semibold">FA open</span>,
-                      scoutLine && <span key="scout" data-climb-scout>{scoutLine}</span>,
-                    ]
-                      .filter(Boolean)
-                      .map((part, i) => (i === 0 ? part : <Fragment key={i}>{' · '}{part}</Fragment>))}
+                      ) : null;
+                    })()}
                   </span>
                 </button>
                 <span className="flex shrink-0 items-center">
                 {/* Opens the climb's page. A sibling of the row button, so the row still picks. Hidden while marks are lit:
                     the trip would unmount this sheet and drop them. */}
                 {hasLitMarks(marks) ? (
-                  <span className="size-11 shrink-0" aria-hidden="true" />
+                  <span className="h-11 w-8 shrink-0" aria-hidden="true" />
                 ) : (
                   <Link
                     to="/climb/$id"
@@ -890,7 +887,7 @@ function SheetContent({
                     onClick={keepWallInHistory}
                     data-climb-link
                     aria-label={`${name}, open climb page`}
-                    className="vekt-press grid size-11 shrink-0 place-items-center text-fg-muted"
+                    className="vekt-press grid h-11 w-8 shrink-0 place-items-center text-fg-muted"
                   >
                     <RemixIcon name="arrowRightS" className="size-5" />
                   </Link>
@@ -922,7 +919,7 @@ function SheetContent({
                       aria-label={`${name}, ${state === 'idle' ? 'not sent' : state}`}
                       onPointerDown={() => pressFeedback('tick')}
                       onClick={() => setMarks((m) => ({ ...m, [c.id]: nextMark(state, tried) }))}
-                      className="vekt-chip min-w-[82px] text-[14px]"
+                      className="vekt-chip min-w-[72px] text-[14px]"
                     >
                       {state !== 'idle' && <RemixIcon name={state === 'flash' ? 'flash' : 'check'} className="size-4" />}
                       <span>{ACTION_TEXT[state]}</span>

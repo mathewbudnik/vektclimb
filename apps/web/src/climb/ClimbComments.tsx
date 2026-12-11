@@ -4,7 +4,7 @@
 import { COMMENT_MAX, type ClimbComment, type ClimbPage } from '@vekt/shared';
 import { useId, useState, type FormEvent } from 'react';
 import { RemixIcon } from '../design/remixIcons';
-import { Avatar, age, quiet } from '../feed/cards/parts';
+import { Avatar, PersonAvatarLink, PersonName, age, quiet } from '../feed/cards/parts';
 import { BlockStep, Sheet } from '../safety/PersonMenu';
 import { ReportSheet, SHEET_ROW } from '../safety/ReportSheet';
 import { useMe } from '../session';
@@ -100,13 +100,15 @@ function CommentSheet({ comment, thread, onClose }: { comment: ClimbComment; thr
   );
 }
 
-function Row({ comment, now, onMore }: { comment: ClimbComment; now: number; onMore: () => void }) {
+function Row({ comment, now, onMore, go }: { comment: ClimbComment; now: number; onMore: () => void; go?: (href: string) => void }) {
   return (
     <li data-climb-comment={comment.id} className="grid grid-cols-[36px_minmax(0,1fr)_auto] gap-2.5 border-t border-hair py-3 pl-4 pr-2">
-      <Avatar name={comment.author.name} you={comment.own} size={36} />
+      <PersonAvatarLink person={comment.author} you={comment.own} go={go}>
+        <Avatar name={comment.author.name} you={comment.own} size={36} />
+      </PersonAvatarLink>
       <div className="flex min-w-0 flex-col">
         <p className="flex items-baseline gap-1.5">
-          <span className="truncate text-[15px] font-semibold">{comment.own ? 'You' : comment.author.name}</span>
+          <span className="truncate text-[15px] font-semibold"><PersonName person={comment.author} you={comment.own} go={go} /></span>
           <span className={`${quiet} shrink-0`}>{age(comment.at, now)}</span>
         </p>
         <p className="mt-0.5 text-[15px] leading-[1.4] break-words whitespace-pre-line">{comment.body}</p>
@@ -190,7 +192,7 @@ function LoadError({ error, retry }: { error: unknown; retry: () => void }) {
   );
 }
 
-function Thread({ p }: { p: ClimbPage }) {
+function Thread({ p, go }: { p: ClimbPage; go?: (href: string) => void }) {
   const thread = useClimbComments(p.id);
   const [open, setOpen] = useState<ClimbComment | null>(null);
   const now = Date.now();
@@ -215,7 +217,7 @@ function Thread({ p }: { p: ClimbPage }) {
       ) : (
         <ul className="flex flex-col">
           {thread.rows.map((c) => (
-            <Row key={c.id} comment={c} now={now} onMore={() => setOpen(c)} />
+            <Row key={c.id} comment={c} now={now} onMore={() => setOpen(c)} go={go} />
           ))}
         </ul>
       )}
@@ -234,8 +236,8 @@ function Thread({ p }: { p: ClimbPage }) {
   );
 }
 
-/** Only for a signed-in climber; the page passes `p` only when it is online. */
-export function ClimbComments({ p }: { p: ClimbPage }) {
+/** Only for a signed-in climber; the page passes `p` only when it is online. With `go`, names open climber pages. */
+export function ClimbComments({ p, go }: { p: ClimbPage; go?: (href: string) => void }) {
   const me = useMe();
-  return me.data ? <Thread p={p} /> : null;
+  return me.data ? <Thread p={p} go={go} /> : null;
 }

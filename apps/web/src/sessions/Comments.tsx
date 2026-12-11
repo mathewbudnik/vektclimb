@@ -5,7 +5,7 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { COMMENT_MAX, type SessionComment, type SessionDetail } from '@vekt/shared';
 import { useState, type FormEvent, type RefObject } from 'react';
 import { RemixIcon } from '../design/remixIcons';
-import { Avatar, age, quiet } from '../feed/cards/parts';
+import { Avatar, PersonAvatarLink, PersonName, age, quiet } from '../feed/cards/parts';
 import { BlockStep, Sheet } from '../safety/PersonMenu';
 import { ReportSheet, SHEET_ROW } from '../safety/ReportSheet';
 import { sessionCommentError } from '../climb/comments';
@@ -135,13 +135,15 @@ function CommentSheet({ comment, sessionId, sessionOwn, onClose }: { comment: Se
 
 // ---------- the list and the field ----------
 
-function CommentRow({ comment, now, onMore }: { comment: SessionComment; now: number; onMore: () => void }) {
+function CommentRow({ comment, now, onMore, go }: { comment: SessionComment; now: number; onMore: () => void; go?: (href: string) => void }) {
   return (
     <li data-session-comment={comment.id} className="grid grid-cols-[36px_minmax(0,1fr)_auto] gap-2.5 border-t border-hair py-3 pl-4 pr-2">
-      <Avatar name={comment.author.name} you={comment.own} size={36} />
+      <PersonAvatarLink person={comment.author} you={comment.own} go={go}>
+        <Avatar name={comment.author.name} you={comment.own} size={36} />
+      </PersonAvatarLink>
       <div className="flex min-w-0 flex-col">
         <p className="flex items-baseline gap-1.5">
-          <span className="truncate text-[15px] font-semibold">{comment.own ? 'You' : comment.author.name}</span>
+          <span className="truncate text-[15px] font-semibold"><PersonName person={comment.author} you={comment.own} go={go} /></span>
           <span className={`${quiet} shrink-0`}>{age(comment.at, now)}</span>
         </p>
         <p className="mt-0.5 text-[15px] leading-[1.4] break-words whitespace-pre-line">{comment.body}</p>
@@ -214,7 +216,7 @@ function Composer({ sessionId, input, autoFocus }: { sessionId: string; input: R
 }
 
 /** "N comments" and the rows; then the field, unless the session is private. */
-export function Comments({ detail, now, input, autoFocus }: { detail: SessionDetail; now: number; input: RefObject<HTMLInputElement | null>; autoFocus: boolean }) {
+export function Comments({ detail, now, input, autoFocus, go }: { detail: SessionDetail; now: number; input: RefObject<HTMLInputElement | null>; autoFocus: boolean; go?: (href: string) => void }) {
   const [open, setOpen] = useState<SessionComment | null>(null);
   const n = detail.comments.length;
   return (
@@ -226,7 +228,7 @@ export function Comments({ detail, now, input, autoFocus }: { detail: SessionDet
           </h2>
           <ul className="flex flex-col">
             {detail.comments.map((c) => (
-              <CommentRow key={c.id} comment={c} now={now} onMore={() => setOpen(c)} />
+              <CommentRow key={c.id} comment={c} now={now} onMore={() => setOpen(c)} go={go} />
             ))}
           </ul>
         </section>

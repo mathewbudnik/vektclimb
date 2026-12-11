@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
 import { useGameOn } from '../gym/useGameOn';
 import { Icon } from '../design/icons';
+import { RemixIcon } from '../design/remixIcons';
 import { InboxBell } from '../inbox/InboxBell';
 import { DivisionRow } from '../profile/DivisionRow';
 import { InkPicker } from '../profile/InkPicker';
@@ -29,9 +30,9 @@ const date = (ms: number) => DATE.format(ms);
 /** The Strava pass's section: the 8 px tile band above it, then a sentence-case header. */
 const SECTION = 'border-t-8 border-tile px-4 pt-4 pb-4';
 
-function Section({ title, children, className = '' }: { title: string; children: ReactNode; className?: string }) {
+function Section({ title, children, className = '', id }: { title: string; children: ReactNode; className?: string; id?: string }) {
   return (
-    <section className={`${SECTION} ${className}`}>
+    <section id={id} className={`${SECTION} ${className}`}>
       <h2 className="pb-2 text-[15px] font-semibold">{title}</h2>
       {children}
     </section>
@@ -57,6 +58,34 @@ function Banner({ champion }: { champion: boolean }) {
 }
 
 const ROW = 'vekt-press flex min-h-14 w-full items-center gap-3 px-4 text-left text-[15px] text-fg';
+
+/** Your own pages, one tap from the top of You (owner, 2026-12-10). Sessions jumps to the list further down this page. */
+function Shortcuts() {
+  return (
+    <nav aria-label="Your pages" data-you-shortcuts className="px-4">
+      <button
+        type="button"
+        data-sessions-entry
+        onClick={() => document.getElementById('you-sessions')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+        className="vekt-press flex min-h-14 w-full items-center gap-3 border-t border-hair text-left text-fg"
+      >
+        <span className="flex-1 text-[15px]">Sessions</span>
+        <Icon name="caretDown" className="size-5 shrink-0 -rotate-90 text-fg-muted" />
+      </button>
+      <ProjectsEntry />
+      <ListsEntry />
+    </nav>
+  );
+}
+
+/** The header's way in to Settings, beside the inbox bell. */
+function SettingsGear() {
+  return (
+    <Link to="/settings" aria-label="Settings" data-settings-gear className="vekt-press grid size-11 place-items-center text-fg">
+      <RemixIcon name="settings" className="size-6" />
+    </Link>
+  );
+}
 
 function Account() {
   const refresh = useRefreshMe();
@@ -199,6 +228,7 @@ function Signed({ name, tier, provisional, profile, grade, ink, meId }: { name: 
     <div className="min-w-0 pb-6 lg:grid lg:grid-cols-12 lg:items-start">
       <div className="min-w-0 lg:col-span-4 lg:border-r lg:border-hair">
         <Identity name={name} tier={tier} provisional={provisional} profile={profile} grade={grade} />
+        <Shortcuts />
         {gameOn && division && (
           <div className="border-t-8 border-tile">
             <DivisionRow div={division} meId={meId} />
@@ -232,10 +262,8 @@ function Signed({ name, tier, provisional, profile, grade, ink, meId }: { name: 
 
           {/* Strava's activity list, then the trophy case; empty trophy kinds stay out of the way. */}
           <div className="lg:grid lg:grid-cols-12">
-            <Section title="Sessions" className={gameOn ? 'lg:col-span-7' : 'lg:col-span-12'}>
+            <Section id="you-sessions" title="Sessions" className={gameOn ? 'lg:col-span-7' : 'lg:col-span-12'}>
               <SessionsSection enabled />
-              <ProjectsEntry />
-              <ListsEntry />
             </Section>
             {gameOn && (
             <Section title="Trophies" className="lg:col-span-5">
@@ -336,7 +364,15 @@ export function ProfileScreen() {
   else body = <Signed name={user.displayName} tier={user.tier.tier} provisional={user.tier.provisional} profile={profile.data} grade={user.grade} ink={user.ink ?? defaultInk(user.id)} meId={user.id} />;
 
   return (
-    <Frame title="You" action={<InboxBell />}>
+    <Frame
+      title="You"
+      action={
+        <span className="flex items-center">
+          <InboxBell />
+          <SettingsGear />
+        </span>
+      }
+    >
       <div className="absolute inset-0 overflow-y-auto">{body}</div>
     </Frame>
   );

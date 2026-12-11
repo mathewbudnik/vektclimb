@@ -25,44 +25,49 @@ const pathOf = (li: string) => /<path d="([^"]+)"/.exec(li)![1];
 describe('TabBar', () => {
   it('has five tabs in order, Log is a plain outline tab', () => {
     const lis = items();
-    expect(lis.map(text)).toEqual(['Map', 'Divisions', 'Log', 'Feed', 'You']);
+    expect(lis.map(text)).toEqual(['Map', 'Gym', 'Log', 'Feed', 'You']);
     expect(lis[2]).toContain('<button');
     expect(lis[2]).toContain('data-log-anywhere');
     expect(lis[2]).toContain('aria-label="Log a climb"');
     expect(pathOf(lis[2])).toBe(REMIX.log);
+    expect(html()).toContain('grid-cols-5');
     expect(html()).not.toContain('vekt-cta');
-    expect(html()).not.toContain('data-tab-notch');
+  });
+
+  it('keeps five tabs with the game on or off: Divisions opens from You', () => {
+    for (const on of [true, false]) {
+      mockGameOn = on;
+      expect(texts()).toEqual(['Map', 'Gym', 'Log', 'Feed', 'You']);
+    }
+    mockGameOn = true;
   });
 
   it('fills only the active tab', () => {
-    const lis = items();
-    expect(pathOf(lis[1])).toBe(REMIX_FILL.divisions);
-    expect(lis[1]).toContain('aria-current="page"');
-    expect(pathOf(lis[0])).toBe(REMIX.map);
-    expect(pathOf(lis[3])).toBe(REMIX.home);
-    expect(pathOf(lis[4])).toBe(REMIX.you);
-    expect(html().match(/aria-current/g)).toHaveLength(1);
-  });
-
-  it('keeps Feed lit on a session page', () => {
-    mockPath = '/session/u-lena%3Asst%3A2026-12-01';
+    mockPath = '/gym/sst';
     try {
       const lis = items();
-      expect(lis[3]).toContain('aria-current="page"');
-      expect(pathOf(lis[3])).toBe(REMIX_FILL.home);
+      expect(pathOf(lis[1])).toBe(REMIX_FILL.gym);
+      expect(lis[1]).toContain('aria-current="page"');
+      expect(pathOf(lis[0])).toBe(REMIX.map);
+      expect(pathOf(lis[3])).toBe(REMIX.home);
+      expect(pathOf(lis[4])).toBe(REMIX.you);
       expect(html().match(/aria-current/g)).toHaveLength(1);
     } finally {
       mockPath = '/stack';
     }
   });
 
-  it('drops Divisions when the game is off', () => {
-    mockGameOn = false;
+  it('keeps Feed lit on a session page, Gym on a spray wall, You on Divisions', () => {
+    const lit = (path: string) => {
+      mockPath = path;
+      return items().findIndex((li) => li.includes('aria-current="page"'));
+    };
     try {
-      expect(texts()).toEqual(['Map', 'Log', 'Feed', 'You']);
-      expect(html()).toContain('grid-cols-4');
+      expect(lit('/session/u-lena%3Asst%3A2026-12-01')).toBe(3);
+      expect(lit('/spray/w1')).toBe(1);
+      expect(lit('/stack')).toBe(4);
     } finally {
-      mockGameOn = true;
+      mockPath = '/stack';
     }
   });
 });

@@ -259,6 +259,8 @@ function ReportClimb({ id }: { id: string }) {
 }
 
 function Body({ id }: { id: string }) {
+  const router = useRouter();
+  const go = (href: string) => void router.navigate({ href });
   const state = useClimbPage(id);
   const { slug } = useGym();
   if (state.kind === 'loading') return <Quiet><p className="text-[15px] text-fg-muted" aria-busy="true">Loading the climb</p></Quiet>;
@@ -287,7 +289,7 @@ function Body({ id }: { id: string }) {
       {p?.live ? <ListsGate climbId={p.id} /> : null}
       {p && <RatingPanel p={p} />}
       {p && <Details p={p} />}
-      {p && <ClimbComments p={p} />}
+      {p && <ClimbComments p={p} go={go} />}
       {p?.live ? <ReportGate id={p.id} /> : null}
       {p && <MissingClimbLink gym={p.gymSlug} wallId={p.wallId} wallName={p.wallName} />}
     </article>
