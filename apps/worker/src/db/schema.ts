@@ -890,6 +890,54 @@ export const sprayLikes = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId, t.problemId] }), index('spray_likes_problem_idx').on(t.problemId)],
 );
 
+/**
+ * A spray wall list (S7), on one wall. `kind` (personal, official, circuit, benchmarks) is checked in the app. `ownerId` is set for
+ * personal lists only; gym kinds carry `createdByStaff` (a setter_staff id), never a player id. A deleted list keeps its row with the text wiped.
+ */
+export const sprayLists = sqliteTable(
+  'spray_lists',
+  {
+    id: text('id').primaryKey(),
+    gymId: text('gym_id').notNull(),
+    wallId: text('wall_id').notNull(),
+    kind: text('kind').notNull(),
+    ownerId: text('owner_id'),
+    createdByStaff: text('created_by_staff'),
+    name: text('name').notNull(),
+    description: text('description'),
+    color: text('color'),
+    isPublic: integer('is_public').notNull().default(0),
+    position: integer('position').notNull().default(0),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+    deletedAt: integer('deleted_at'),
+  },
+  (t) => [
+    check('spray_lists_public_check', sql`${t.isPublic} IN (0, 1)`),
+    index('spray_lists_wall_idx').on(t.wallId, t.kind, t.position).where(sql`${t.deletedAt} IS NULL`),
+    index('spray_lists_owner_idx').on(t.ownerId, t.wallId, t.createdAt),
+    uniqueIndex('spray_lists_bench_uq').on(t.wallId).where(sql`${t.kind} = 'benchmarks' AND ${t.deletedAt} IS NULL`),
+  ],
+);
+
+/** A list's problems in order (S7). Rows of deleted or hidden problems stay until removed; reads filter them per viewer. */
+export const sprayListItems = sqliteTable(
+  'spray_list_items',
+  { listId: text('list_id').notNull(), problemId: text('problem_id').notNull(), position: integer('position').notNull(), addedAt: integer('added_at').notNull() },
+  (t) => [
+    primaryKey({ columns: [t.listId, t.problemId] }),
+    index('spray_list_items_order_idx').on(t.listId, t.position, t.problemId),
+    index('spray_list_items_problem_idx').on(t.problemId),
+  ],
+);
+
+/** A save on a spray problem (S7), one per player. Private: no count is ever shown. Not `spray_problem_saves`, S3's write ledger. */
+export const sprayBookmarks = sqliteTable(
+  'spray_bookmarks',
+  { userId: text('user_id').notNull(), problemId: text('problem_id').notNull(), createdAt: integer('created_at').notNull() },
+  (t) => [primaryKey({ columns: [t.userId, t.problemId] }), index('spray_bookmarks_user_idx').on(t.userId, t.createdAt), index('spray_bookmarks_problem_idx').on(t.problemId)],
+);
+
 /** A crowd-grade vote (S5), a V grade 0 to 17, one per player. It counts only while the player has a live send. */
 export const sprayVotes = sqliteTable(
   'spray_votes',
