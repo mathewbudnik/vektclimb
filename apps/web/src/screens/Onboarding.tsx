@@ -6,6 +6,7 @@ import { gymFromUrl, useGym } from '../gym/GymContext';
 import { readGym } from '../gym/storage';
 import { Icon, type IconName } from '../design/icons';
 import { LegalLinks } from '../legal/Legal';
+import { TestSignIn, type TestAccount } from '../TestSignIn';
 import { isNative } from '../native/platform';
 import { NATIVE_GOOGLE_READY, visibleProviders } from '../native/social';
 import {
@@ -258,6 +259,14 @@ function EmailCode({ onSignedIn }: { onSignedIn: () => Promise<unknown> }) {
   );
 }
 
+/** Test servers only: climbers first, then the setter test staff (they climb too). */
+const CLIMBER_TEST_ACCOUNTS: TestAccount[] = [
+  { email: 'casey.climber@vekt.test', label: 'Casey (climber)' },
+  { email: 'alex.climber@vekt.test', label: 'Alex (climber)' },
+  { email: 'sam.setter@vekt.test', label: 'Sam (setter admin)' },
+];
+const TEST_STYLES = { button: primary, secondary: outlineButton, input, label, error: 'text-[15px] font-medium' };
+
 function SignIn() {
   const providers = useProviders();
   const refresh = useRefreshMe();
@@ -307,6 +316,7 @@ function SignIn() {
   return (
     <Panel step="signin" head="Sign in" lede="Sign in to log climbs and hold walls.">
       {providers.isPending && <p className={label}>Checking sign-in</p>}
+      {p?.devSignIn && <TestSignIn accounts={CLIMBER_TEST_ACCOUNTS} onSignedIn={refresh} styles={TEST_STYLES} />}
       {native && (showApple || showGoogle) && (
         <div className="flex max-w-[420px] flex-col gap-3 lg:max-w-none">
           {showApple && (
@@ -371,7 +381,7 @@ function SignIn() {
           </ActionBar>
         </form>
       )}
-      {p && methods.length === 0 && !p.preview && (
+      {p && methods.length === 0 && !p.preview && !p.devSignIn && (
         <p className={label}>Sign-in isn’t open yet.</p>
       )}
       {providers.isError && <p className={label}>Couldn’t reach sign-in. Reload to try again.</p>}

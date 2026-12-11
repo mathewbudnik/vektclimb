@@ -73,6 +73,8 @@ export type Env = {
   /** Email sending binding for magic links and emailed codes; not configured yet. */
   EMAIL?: { send(msg: { from: string; to: string; subject: string; text: string }): Promise<unknown> };
   PREVIEW_LOGIN_KEY?: string;
+  /** The staging test site's sign-in passcode (ENVIRONMENT "staging" only). A server secret, never in the repo. */
+  STAGING_PASSCODE?: string;
   /** Comma-separated sign-in emails allowed on /admin/reports. A server secret, never in the repo. */
   OWNER_EMAILS?: string;
   /** Web push (VAPID) keys and contact. Server secrets, never in the repo. */
