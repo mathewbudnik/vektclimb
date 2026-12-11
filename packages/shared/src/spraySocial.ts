@@ -17,7 +17,7 @@ export const SPRAY_HISTORY_SHOWN = 20;
 export const SPRAY_YOUR_LOGS_SHOWN = 20;
 
 /** Counted writes per player per rolling hour. */
-export const SPRAY_LIMITS = { log: 60, log_edit: 30, like: 120, vote: 60, comment: 20, comment_edit: 30 } as const;
+export const SPRAY_LIMITS = { log: 60, log_edit: 30, like: 120, vote: 60, comment: 20, comment_edit: 30, list: 20, list_item: 240, save: 120 } as const;
 export type SprayActKind = keyof typeof SPRAY_LIMITS;
 
 const isRealDay = (day: string): boolean => {

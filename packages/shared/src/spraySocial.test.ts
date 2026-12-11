@@ -142,6 +142,6 @@ describe('page schemas', () => {
 
 describe('SPRAY_LIMITS', () => {
   it('are the per player hourly caps', () => {
-    expect(SPRAY_LIMITS).toEqual({ log: 60, log_edit: 30, like: 120, vote: 60, comment: 20, comment_edit: 30 });
+    expect(SPRAY_LIMITS).toEqual({ log: 60, log_edit: 30, like: 120, vote: 60, comment: 20, comment_edit: 30, list: 20, list_item: 240, save: 120 });
   });
 });

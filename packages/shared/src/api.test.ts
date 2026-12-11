@@ -258,6 +258,14 @@ describe('ReportSchema and lists', () => {
   });
 });
 
+describe('ReportSchema and spray lists', () => {
+  it('accepts a spray list with a person reason and refuses a climb reason', () => {
+    expect(REPORT_TARGETS).toContain('spray_list');
+    expect(ReportSchema.safeParse({ targetType: 'spray_list', targetId: 'l1', reason: 'spam' }).success).toBe(true);
+    expect(ReportSchema.safeParse({ targetType: 'spray_list', targetId: 'l1', reason: 'loose_hold' }).success).toBe(false);
+  });
+});
+
 describe('ReportSchema and gym posts', () => {
   it('accepts a gym post with a person reason and refuses a climb reason', () => {
     expect(REPORT_TARGETS).toContain('gym_post');

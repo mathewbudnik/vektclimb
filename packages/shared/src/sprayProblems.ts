@@ -136,6 +136,8 @@ export const SprayProblemSchema = z.strictObject({
   /** Own, and no other player has a live send of it. */
   canDelete: z.boolean(),
   hidden: z.boolean(),
+  /** S7: in its wall's benchmark list. */
+  benchmark: z.boolean(),
   holds: z.array(z.strictObject({ id: z.string(), role: RoleSchema, points: z.array(PtSchema), removed: z.boolean() })),
 });
 export type SprayProblem = Omit<z.infer<typeof SprayProblemSchema>, 'holds'> & {

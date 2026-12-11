@@ -39,6 +39,12 @@ export type SprayBrowseQuery = {
   liked: boolean;
   /** S6: only problems that use this hold. Never remembered: a hold id belongs to one photo. */
   hold: string | null;
+  /** S7: only benchmarks. */
+  bench: boolean;
+  /** S7: only problems the viewer saved. */
+  saved: boolean;
+  /** S7: only problems in this list. Never remembered: a list can be deleted. */
+  inList: string | null;
   cursor: string | null;
 };
 
@@ -72,6 +78,9 @@ export const SprayBrowseQuerySchema = z
     sent: flag.optional(),
     liked: flag.optional(),
     hold: text.pipe(z.uuid()).transform((s) => s.toLowerCase()).optional(),
+    bench: flag.optional(),
+    saved: flag.optional(),
+    in: text.pipe(z.uuid()).transform((s) => s.toLowerCase()).optional(),
     cursor: text.pipe(z.string().min(1).max(SPRAY_LIST_PARAM_MAX)).optional(),
   })
   .refine((o) => o.gmin === undefined || o.gmax === undefined || o.gmin <= o.gmax, { path: ['gmin'] })
@@ -89,6 +98,9 @@ export const SprayBrowseQuerySchema = z
       sent: o.sent === undefined ? null : o.sent ? 'sent' : 'unsent',
       liked: o.liked ?? false,
       hold: o.hold ?? null,
+      bench: o.bench ?? false,
+      saved: o.saved ?? false,
+      inList: o.in ?? null,
       cursor: o.cursor ?? null,
     }),
   );
@@ -108,6 +120,9 @@ const filterEntries = (q: Filter): [string, string][] => {
   if (q.sent) e.push(['sent', q.sent === 'sent' ? '1' : '0']);
   if (q.liked) e.push(['liked', '1']);
   if (q.hold) e.push(['hold', q.hold]);
+  if (q.bench) e.push(['bench', '1']);
+  if (q.saved) e.push(['saved', '1']);
+  if (q.inList) e.push(['in', q.inList]);
   return e;
 };
 
@@ -210,6 +225,8 @@ export const SprayProblemCardSchema = z.strictObject({
   /** The viewer has a live send of it. */
   sent: z.boolean(),
   liked: z.boolean(),
+  /** S7: in its wall's benchmark list. */
+  benchmark: z.boolean(),
 });
 export const SprayProblemPageSchema = z.strictObject({
   items: z.array(SprayProblemCardSchema).max(SPRAY_BROWSE_PAGE),

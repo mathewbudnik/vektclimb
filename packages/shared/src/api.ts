@@ -907,13 +907,13 @@ export const ANY_REPORT_REASONS = [...REPORT_REASONS, ...CLIMB_REPORT_REASONS.fi
   (typeof REPORT_REASONS)[number] | (typeof CLIMB_REPORT_REASONS)[number] | 'missing_climb',
   ...((typeof REPORT_REASONS)[number] | (typeof CLIMB_REPORT_REASONS)[number] | 'missing_climb')[],
 ];
-export const REPORT_TARGETS = ['player', 'crew', 'fa', 'comment', 'clip', 'climb', 'climb_comment', 'list', 'gym_post', 'missing_climb', 'spray_problem', 'spray_comment'] as const;
+export const REPORT_TARGETS = ['player', 'crew', 'fa', 'comment', 'clip', 'climb', 'climb_comment', 'list', 'gym_post', 'missing_climb', 'spray_problem', 'spray_comment', 'spray_list'] as const;
 export const REPORT_NOTE_MAX = 200;
 
 const reportBase = { targetId: z.string().min(1).max(64), note: z.string().trim().max(REPORT_NOTE_MAX).optional() };
 /** A climb takes the climb reasons and every other target the person reasons, and neither may cross over. */
 export const ReportSchema = z.discriminatedUnion('targetType', [
-  z.object({ ...reportBase, targetType: z.enum(['player', 'crew', 'fa', 'comment', 'clip', 'climb_comment', 'list', 'gym_post', 'spray_problem', 'spray_comment']), reason: z.enum(REPORT_REASONS) }),
+  z.object({ ...reportBase, targetType: z.enum(['player', 'crew', 'fa', 'comment', 'clip', 'climb_comment', 'list', 'gym_post', 'spray_problem', 'spray_comment', 'spray_list']), reason: z.enum(REPORT_REASONS) }),
   z.object({ ...reportBase, targetType: z.literal('climb'), reason: z.enum(CLIMB_REPORT_REASONS) }),
 ]);
 
