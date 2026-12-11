@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { installAndroidBackButton } from './native/backButton';
 import { armSplashFallback, hideSplash } from './native/feel';
 import { installNativePushTaps } from './native/push';
 import { isNative } from './native/platform';
@@ -15,6 +16,8 @@ armSplashFallback();
 await installNativeShim();
 // A tapped notification opens its page (no-op on the web).
 void installNativePushTaps((url) => router.history.push(url)).catch(() => {});
+// Android's back button goes back one page, and leaves the app only from the first page (no-op elsewhere).
+void installAndroidBackButton().catch(() => {});
 // Apple Health: writes finished sessions when the climber turned it on in Settings. The web never loads it.
 if (isNative()) void import('./health/sync').then((m) => m.installHealthSync()).catch(() => {});
 

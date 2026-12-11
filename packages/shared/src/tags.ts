@@ -6,6 +6,17 @@ import type { StyleId } from './styles';
 
 const strandSkill = (strand: keyof typeof DNA_SKILLS) => z.enum(DNA_SKILLS[strand] as [StyleId, ...StyleId[]]).nullable();
 
+/** A private note on a send. Empty clears it. */
+export const NOTE_MAX = 500;
+export const NoteBodySchema = z.object({ note: z.string().trim().max(NOTE_MAX) });
+export type NoteBody = z.infer<typeof NoteBodySchema>;
+
+/** PATCH /api/me/ascents/:id: move a send to another gym day, change its note, or both. An empty note clears it. */
+export const EditAscentSchema = z
+  .object({ day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), note: z.string().trim().max(NOTE_MAX).optional() })
+  .refine((b) => b.day !== undefined || b.note !== undefined);
+export type EditAscent = z.infer<typeof EditAscentSchema>;
+
 export const TagBodySchema = z.object({
   terrain: strandSkill('terrain'),
   hold: strandSkill('holds'),

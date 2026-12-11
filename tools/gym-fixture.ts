@@ -29,6 +29,7 @@ const stmt = (sql: string, args: unknown[] = []) => ({
 });
 const gym = db.prepare("SELECT id, slug, name, config_json, floor_lines_json FROM gyms WHERE slug = 'sst'").get() as never;
 const payload = await loadGymPayload({ prepare: (sql: string) => stmt(sql) } as unknown as D1Database, gym);
-const json = JSON.stringify(payload);
+// The route adds `game` from GAME_OFF_GYMS; the mocked e2e specs need the game on (useGameOn is false when the key is missing).
+const json = JSON.stringify({ ...payload, gym: { ...payload.gym, game: true } });
 writeFileSync('apps/web/e2e/fixtures/sst-gym.json', `${json}\n`);
 console.log(`walls ${payload.walls.length}, climbs ${payload.climbs.length}, ${(json.length / 1024).toFixed(1)} KB`);

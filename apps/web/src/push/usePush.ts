@@ -92,6 +92,7 @@ async function serverCanSend(): Promise<boolean> {
 export async function lookAtDevice(sync: boolean): Promise<{ state: PushState; on: boolean }> {
   if (isNative()) {
     const native = await nativePushState();
+    if (native === 'unavailable') return { state: 'unsupported', on: false };
     return { state: native === 'denied' ? 'denied' : 'ready', on: native === 'on' && sync && (await syncNativePush()) };
   }
   const browser = pushSupport(readPushEnv());

@@ -1,0 +1,21 @@
+// S6: the SQL text that says when a spray photo stopped being current and which problems a reset counts. A leaf module on purpose
+// (it imports nothing from spray/): problems.ts reads it at load time to build its column list, as it does with history.ts.
+
+/**
+ * When photo alias `p` stopped being current: the publish time of the next version of the same wall, or null for the newest. Versions
+ * are consecutive per wall (a publish takes max + 1, published photos are never deleted, and there is no unpublish), so the next
+ * version is the replacement. One seek on `spray_wall_photos_version_uq`.
+ */
+export const REPLACED_AT_SQL = (p: string): string =>
+  `(SELECT n.published_at FROM spray_wall_photos n WHERE n.wall_id = ${p}.wall_id AND n.version = ${p}.version + 1)`;
+
+/** A problem that counts for hold use and the reset counts, over alias `k`: published, not deleted, not hidden. Drafts are counted apart. */
+export const HOLD_USE_PROBLEM = (k: string): string => `${k}.status = 'published' AND ${k}.deleted_at IS NULL AND ${k}.hidden_at IS NULL`;
+
+/**
+ * S7: the problem under alias `k` is in its wall's live benchmark list. A problem is a benchmark when it is in that list; there is no
+ * column. One seek on `spray_list_items_problem_idx`, then the list by its primary key. `lists.ts` re-exports it; it lives here so
+ * `problems.ts` (which builds its column list at load) and `browse.ts` can read it without a cycle.
+ */
+export const BENCHMARK_SQL = (k: string): string =>
+  `EXISTS (SELECT 1 FROM spray_list_items bi JOIN spray_lists bl ON bl.id = bi.list_id WHERE bi.problem_id = ${k}.id AND bl.kind = 'benchmarks' AND bl.deleted_at IS NULL)`;

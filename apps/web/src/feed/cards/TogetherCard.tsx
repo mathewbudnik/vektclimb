@@ -3,7 +3,7 @@
 import type { TogetherCard as TogetherCardData } from '@vekt/shared';
 import { RespectButton, feedRespectCache } from '../Respect';
 import { WallDrawing } from '../WallDrawing';
-import { Avatar, Header, age, card as cardClass, gymName, inkOf, list, num, quiet, title, type CardProps } from './parts';
+import { Avatar, Header, PersonAvatarLink, PersonName, age, card as cardClass, gymName, inkOf, list, num, quiet, title, type CardProps } from './parts';
 
 const SHOWN_NAMES = 3;
 
@@ -16,7 +16,7 @@ export function togetherNames(names: string[], you: boolean): string {
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
-export function TogetherCard({ card, view, now, meId }: CardProps<TogetherCardData> & { meId: string | null }) {
+export function TogetherCard({ card, view, now, meId, go }: CardProps<TogetherCardData> & { meId: string | null; go?: (href: string) => void }) {
   const isYou = (userId: string) => userId === meId;
   const youThere = card.people.some((p) => isYou(p.person.userId));
   const others = card.people.filter((p) => !isYou(p.person.userId));
@@ -52,9 +52,13 @@ export function TogetherCard({ card, view, now, meId }: CardProps<TogetherCardDa
           const you = isYou(p.person.userId);
           return (
             <li key={p.person.userId} className="flex min-h-14 items-center gap-3 border-t border-hair px-4 first:border-t-0">
-              <Avatar name={p.person.name} you={you} size={32} />
+              <PersonAvatarLink person={p.person} you={you} go={go}>
+                <Avatar name={p.person.name} you={you} size={32} />
+              </PersonAvatarLink>
               <div className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-[15px] font-semibold">{you ? 'You' : p.person.name}</span>
+                <span className="truncate text-[15px] font-semibold">
+                  <PersonName person={p.person} you={you} go={go} />
+                </span>
                 <span className={`${quiet} ${num}`}>
                   {plural(p.sends, 'send')} · {p.hardest ?? '–'} · {plural(p.piecesTaken.length, 'piece')}
                 </span>

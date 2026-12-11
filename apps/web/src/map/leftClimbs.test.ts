@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { GymClimb } from '@vekt/shared';
-import { leftClimbs, pinsById } from './leftClimbs';
+import { leftClimbs, narrowLeft, pinsById } from './leftClimbs';
 import type { Pt } from './model';
 
 const climb = (id: string, grade: number | null, spatialIndex = 0): GymClimb => ({
-  id, wallId: 'w', setId: 's', grade: grade === null ? 'V?' : `V${grade}`, gradeNumeric: grade, holdColor: `#${id}`, holdColor2: null, spatialIndex, isFeature: false, faName: null,
+  id, wallId: 'w', setId: 's', grade: grade === null ? 'V?' : `V${grade}`, gradeNumeric: grade, holdColor: `#${id}`, holdColor2: null, spatialIndex, isFeature: false, faName: null, setAt: null, tags: [],
 });
 const ids = (list: ReturnType<typeof leftClimbs>) => list?.map((c) => c.id);
 
@@ -53,5 +53,35 @@ describe('pinsById', () => {
     const at = pinsById([climb('a', 1, 0), climb('b', 1, 1)], [[5, 5]]);
     expect(at.get('a')).toEqual([5, 5]);
     expect(at.has('b')).toBe(false);
+  });
+});
+
+describe('narrowLeft', () => {
+  const list = [
+    { id: 'a', grade: 'V1', hex: '#a' },
+    { id: 'b', grade: 'V2', hex: '#b' },
+  ];
+  it('keeps every chip with no filter', () => {
+    expect(narrowLeft(list, undefined)).toEqual(list);
+  });
+  it('keeps only the shown chips', () => {
+    expect(narrowLeft(list, new Set(['b']))?.map((c) => c.id)).toEqual(['b']);
+  });
+  it('a wall the filter emptied is null, so it draws nothing, not the cleared check', () => {
+    expect(narrowLeft(list, new Set(['z']))).toBeNull();
+  });
+  it('a wall already fully sent stays an empty list, which draws the check', () => {
+    expect(narrowLeft([], new Set(['z']))).toEqual([]);
+    expect(narrowLeft([], undefined)).toEqual([]);
+  });
+});
+
+describe('narrowLeft with pins', () => {
+  it('a kept chip keeps the pin of its own climb, as without the filter', () => {
+    const wall = [climb('a', 1, 0), climb('b', 2, 1), climb('c', 3, 2)];
+    const pins: Pt[] = [[0, 0], [10, 10], [20, 20]];
+    const at = pinsById(wall, pins);
+    const kept = narrowLeft(leftClimbs(wall, undefined)!, new Set(['c']))!;
+    expect(kept.map((c) => [c.id, at.get(c.id)])).toEqual([['c', [20, 20]]]);
   });
 });

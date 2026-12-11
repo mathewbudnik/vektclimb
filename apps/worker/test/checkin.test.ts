@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_CONFIG } from '@vekt/engine';
 import { CheckInResponseSchema, type CheckInResponse } from '@vekt/shared';
 import { app, type Env } from '../src/index';
-import { localDay, type OpenHours } from '../src/visits';
+import { localDay, visitStatement, type OpenHours } from '../src/visits';
 import { d1, migratedDb } from './d1';
 
 const KEY = 'a'.repeat(32);
@@ -90,6 +90,15 @@ describe('POST /api/checkin', () => {
     const rows = visits();
     expect(rows).toEqual([{ user_id: id, gym_id: 'sst', local_day: '2026-11-18', first_seen: NOW, last_seen: NOW }]);
     expect(Object.keys(rows[0]!)).toEqual(['user_id', 'gym_id', 'local_day', 'first_seen', 'last_seen']);
+  });
+
+  it('last_seen never moves backwards when an older sighting arrives late', async () => {
+    const { cookie, id } = await player();
+    await checkIn(cookie, AT_GYM);
+    vi.setSystemTime(NOW + HOUR);
+    await checkIn(cookie, AT_GYM);
+    await visitStatement(d1(db), id, 'sst', '2026-11-18', NOW + 10 * 60_000).run();
+    expect(visits()).toMatchObject([{ first_seen: NOW, last_seen: NOW + HOUR }]);
   });
 
   it('a second check-in the same day moves last_seen only', async () => {

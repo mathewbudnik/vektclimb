@@ -1,5 +1,6 @@
 // POST /api/climbs/:id/scout: a counting sender votes a new climb's grade and styles (Scout & Lock spec).
 // The first 5 scouts lock it; the 5th vote locks in the same batch. Scoring stays on the setter's grade.
+import { climbGradeHidden } from '../ratings';
 import { SCOUT_CAP, SCOUT_XP, ScoutVoteSchema, shouldLock, type ScoutResponse } from '@vekt/shared';
 import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
@@ -76,6 +77,18 @@ scoutRoutes.post('/:id/scout', async (c) => {
   if (full || shouldLock({ scouts: all.length, firstScoutAt: all[0]!.at, setEnded: climb.ended_at !== null && climb.ended_at <= now, now })) {
     statements.push(...lockStatements(db, { climbId: climb.id, gymId: climb.gym_id, setterGrade: climb.grade_numeric, scouts: all, now }));
   }
+  // The grade answer also becomes the climber's open grade vote when they have none yet (K7); never overwrites,
+  // and nothing is copied while the grade is hidden or the climb has none.
+  const copied = (await climbGradeHidden(db, climb.id, now)) === false ? vote.gradeOffset : null;
+  statements.push(
+    db
+      .prepare(
+        `INSERT INTO climb_ratings (user_id, climb_id, stars, grade_vote, created_at, updated_at)
+         SELECT ?1, ?2, NULL, ?3, ?4, ?4 WHERE ?3 IS NOT NULL AND EXISTS (SELECT 1 FROM climb_scouts WHERE id = ?5)
+         ON CONFLICT (user_id, climb_id) DO UPDATE SET grade_vote = COALESCE(grade_vote, excluded.grade_vote)`,
+      )
+      .bind(player.id, climb.id, copied, now, id),
+  );
   const results = await db.batch(statements);
   if ((results[0] as { meta: { changes: number } }).meta.changes === 0) return c.json({ error: 'window_full' }, 409);
 

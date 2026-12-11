@@ -32,6 +32,11 @@ const PrefsSchema = z.object({
   league: z.boolean().optional(),
   crewSend: z.boolean().optional(),
   quiet: z.boolean().optional(),
+  comment: z.boolean().optional(),
+  reply: z.boolean().optional(),
+  respect: z.boolean().optional(),
+  follow: z.boolean().optional(),
+  friendGrade: z.boolean().optional(),
 });
 
 const COLUMN: Record<keyof PushPrefs, string> = {
@@ -40,14 +45,25 @@ const COLUMN: Record<keyof PushPrefs, string> = {
   league: 'push_league',
   crewSend: 'push_crew_send',
   quiet: 'push_quiet',
+  comment: 'push_comment',
+  reply: 'push_reply',
+  respect: 'push_respect',
+  follow: 'push_follow',
+  friendGrade: 'push_friend_grade',
 };
 
-type PrefRow = { push_wall_taken: number; push_new_set: number; push_league: number; push_crew_send: number; push_quiet: number };
+type PrefRow = {
+  push_wall_taken: number; push_new_set: number; push_league: number; push_crew_send: number; push_quiet: number;
+  push_comment: number; push_reply: number; push_respect: number; push_follow: number; push_friend_grade: number;
+};
 
-/** The player's five switches as stored. */
+/** The player's ten switches as stored. */
 export async function pushPrefsOf(db: D1Database, userId: string): Promise<PushPrefs | null> {
   const row = await db
-    .prepare('SELECT push_wall_taken, push_new_set, push_league, push_crew_send, push_quiet FROM players WHERE id = ?')
+    .prepare(
+      `SELECT push_wall_taken, push_new_set, push_league, push_crew_send, push_quiet,
+              push_comment, push_reply, push_respect, push_follow, push_friend_grade FROM players WHERE id = ?`,
+    )
     .bind(userId)
     .first<PrefRow>();
   if (!row) return null;
@@ -57,6 +73,11 @@ export async function pushPrefsOf(db: D1Database, userId: string): Promise<PushP
     league: row.push_league === 1,
     crewSend: row.push_crew_send === 1,
     quiet: row.push_quiet === 1,
+    comment: row.push_comment === 1,
+    reply: row.push_reply === 1,
+    respect: row.push_respect === 1,
+    follow: row.push_follow === 1,
+    friendGrade: row.push_friend_grade === 1,
   };
 }
 

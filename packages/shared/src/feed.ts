@@ -211,7 +211,15 @@ export type SessionPrivacyList = z.infer<typeof SessionPrivacyListSchema>;
 /** The most characters one comment on a session may hold. */
 export const COMMENT_MAX = 500;
 
-export const CommentBodySchema = z.object({ body: z.string().trim().min(1).max(COMMENT_MAX) });
+/** A comment needs a visible character and no bidi controls. Newlines and emoji joiners (U+200D, variation selectors) stay allowed. */
+export const CommentBodySchema = z.object({
+  body: z
+    .string()
+    .trim()
+    .min(1)
+    .max(COMMENT_MAX)
+    .refine((b) => !/[\u202A-\u202E\u2066-\u2069]/.test(b) && /[^\s\p{Cf}\p{Cc}]/u.test(b)),
+});
 export type CommentBody = z.infer<typeof CommentBodySchema>;
 
 export const SessionCommentSchema = z.object({
@@ -222,6 +230,23 @@ export const SessionCommentSchema = z.object({
   own: z.boolean(),
 });
 export type SessionComment = z.infer<typeof SessionCommentSchema>;
+
+// ---------- comments on a climb ----------
+
+/** A comment on a climb: the same shape as one on a session. */
+export const ClimbCommentSchema = SessionCommentSchema;
+export type ClimbComment = SessionComment;
+
+/** Comments per page of a climb's thread. */
+export const CLIMB_COMMENTS_PAGE = 20;
+
+export const ClimbCommentsPageSchema = z.object({
+  items: z.array(ClimbCommentSchema),
+  /** Every comment the viewer may see on the climb, not just this page. */
+  total: z.number().int().min(0),
+  nextCursor: z.string().nullable(),
+});
+export type ClimbCommentsPage = z.infer<typeof ClimbCommentsPageSchema>;
 
 export const SessionDetailSchema = z.object({
   id: z.string(),
@@ -254,6 +279,13 @@ export const SessionDetailSchema = z.object({
       reason: z.enum(LOG_REASONS).nullable(),
       /** Which try this send was; the owner only, null when unknown. */
       sentOnTry: z.number().int().min(1).nullable().optional(),
+      /** The climber's private note on this send; the owner only, null when none. */
+      note: z.string().nullable().optional(),
+      /** The owner may move this send to another day (it took no territory and holds nothing); the owner only. */
+      canMoveDay: z.boolean().optional(),
+      /** S5: a spray wall send; the problem it was on (`climbId` is the same id). */
+      /** `problemAvailable` is false once the problem is deleted, hidden, held or unpublished: no link on the row. */
+      spray: z.strictObject({ problemId: z.string(), problemAvailable: z.boolean() }).optional(),
     }),
   ),
   /** Tries counted that day at that gym; the owner only. */

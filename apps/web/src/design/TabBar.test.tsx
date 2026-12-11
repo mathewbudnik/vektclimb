@@ -11,10 +11,14 @@ vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => vi.fn(),
 }));
 
+let mockGameOn = true;
+vi.mock('../gym/useGameOn', () => ({ useGameOn: () => mockGameOn }));
+
 const { TabBar } = await import('./TabBar');
 
 const html = () => renderToStaticMarkup(<TabBar />);
 const items = () => html().split('<li>').slice(1) as [string, string, string, string, string];
+const texts = () => html().split('<li>').slice(1).map((li) => li.replace(/<[^>]+>/g, ''));
 const text = (li: string) => li.replace(/<[^>]+>/g, '');
 const pathOf = (li: string) => /<path d="([^"]+)"/.exec(li)![1];
 
@@ -49,6 +53,16 @@ describe('TabBar', () => {
       expect(html().match(/aria-current/g)).toHaveLength(1);
     } finally {
       mockPath = '/stack';
+    }
+  });
+
+  it('drops Divisions when the game is off', () => {
+    mockGameOn = false;
+    try {
+      expect(texts()).toEqual(['Map', 'Log', 'Feed', 'You']);
+      expect(html()).toContain('grid-cols-4');
+    } finally {
+      mockGameOn = true;
     }
   });
 });

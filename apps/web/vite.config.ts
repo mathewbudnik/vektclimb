@@ -3,10 +3,10 @@ import type { Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
-// `vite build --mode ios` bundles the app for Capacitor: Chivo comes from @fontsource (native/fonts.ts),
-// and the web-only head scripts (www redirect, early /api preloads) would misfire on capacitor://localhost.
-const iosHtml = (): Plugin => ({
-  name: 'vekt-ios-html',
+// `vite build --mode ios` (or `android`) bundles the app for Capacitor: Chivo comes from @fontsource (native/fonts.ts),
+// and the web-only head scripts (www redirect, early /api preloads) would misfire on the app's local origin.
+const nativeHtml = (): Plugin => ({
+  name: 'vekt-native-html',
   transformIndexHtml: (html) =>
     html
       .replace(/\s*<link rel="preconnect" href="https:\/\/fonts\.(googleapis|gstatic)\.com"[^>]*>/g, '')
@@ -16,7 +16,7 @@ const iosHtml = (): Plugin => ({
 });
 
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), tailwindcss(), ...(mode === 'ios' ? [iosHtml()] : [])],
+  plugins: [react(), tailwindcss(), ...(mode === 'ios' || mode === 'android' ? [nativeHtml()] : [])],
   build: {
     rolldownOptions: {
       output: {

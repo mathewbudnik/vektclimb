@@ -187,21 +187,53 @@ describe('pushSweep', () => {
     climb('mc0', 'old');
     ascent('a0', 'me', 'mc0', 'old', 'memorial-w1', 'memorial', NOW - 30 * DAY);
     newSet('ms1', 'memorial-w1', NOW - 2 * MIN);
+    climb('mc1', 'ms1');
     newSet('s1', 'w1', NOW - 2 * MIN);
+    climb('c1', 's1');
     newSet('s2', 'w2', NOW - MIN);
+    climb('c2', 's2');
     await pushSweep(f.env, NOW);
-    expect(sendPush.mock.calls.map(([, , p]) => [p.body, p.url, p.tag])).toEqual([['2 new sets at Silver Street', '/?gym=sst', 'new_set:sst']]);
+    expect(sendPush.mock.calls.map(([, , p]) => [p.body, p.url, p.tag])).toEqual([['2 new sets at Silver Street', '/?gym=sst', 'new_set']]);
 
-    // At most one new-set push per gym per local day.
-    newSet('s3', 'w1', NOW + HOUR);
+    // A third wall waits for its own full hour.
+    f.db.exec(`insert into walls (id, gym_id, name, polyline_json, iso_geometry_json, display_order) values ('w3', 'sst', 'Slab', '[]', '{}', 9)`);
+    newSet('s3', 'w3', NOW + HOUR);
+    climb('c3', 's3');
     await pushSweep(f.env, NOW + HOUR + MIN);
     expect(sendPush).toHaveBeenCalledOnce();
+    await pushSweep(f.env, NOW + 2 * HOUR);
+    expect(bodies().slice(1)).toEqual(['New set on Slab at Silver Street: 1 climb']);
+  });
 
-    // No home gym: no new-set pushes at all.
-    f.db.exec(`update players set home_gym_id = null where id = 'me'`);
-    newSet('s4', 'w2', NOW + 2 * DAY);
-    await pushSweep(f.env, NOW + 2 * DAY + MIN);
+  it('a player with no home gym gets no new-set push, burns no claim, and gets it after following', async () => {
+    subscribe('me');
+    baselined('me');
+    newSet('s1', 'w1', NOW - 2 * MIN);
+    climb('c1', 's1');
+    // Positive control: the same wall with a home gym does push.
+    await pushSweep(f.env, NOW);
     expect(sendPush).toHaveBeenCalledOnce();
+    sendPush.mockClear();
+    f.db.exec(`delete from push_sent; delete from push_throttle;`);
+
+    f.db.exec(`update players set home_gym_id = null where id = 'me'`);
+    await pushSweep(f.env, NOW);
+    expect(sendPush).not.toHaveBeenCalled();
+    expect(f.db.prepare(`select count(*) n from push_sent where item_id like '%newset:%'`).get()).toEqual({ n: 0 });
+
+    // Following the gym inside the freshness window sends the push that was never claimed.
+    f.db.exec(`insert into gym_follows (user_id, gym_slug, created_at) values ('me', 'sst', ${NOW})`);
+    await pushSweep(f.env, NOW + 10 * MIN);
+    expect(bodies()).toEqual(['New set on The Arch at Silver Street: 1 climb']);
+  });
+
+  it('a new-set push writes one hourly key, across gyms and walls', async () => {
+    subscribe('me');
+    baselined('me');
+    newSet('s1', 'w1', NOW - 2 * MIN);
+    climb('c1', 's1');
+    await pushSweep(f.env, NOW);
+    expect(f.db.prepare(`select key, at from push_throttle where user_id = 'me'`).all()).toEqual([{ key: 'newset', at: NOW }]);
   });
 
   describe('bounties', () => {
@@ -409,6 +441,169 @@ describe('pushSweep', () => {
     expect(f.db.prepare(`select item_id from push_sent where item_id not like '%lost:%'`).all()).toEqual([]);
 
     await pushSweep(f.env, NOW + MIN);
-    expect(bodies().slice(1).sort()).toEqual(['New set on Cave', 'Sam sent V4 Purple on Cave'].sort());
+    expect(bodies().slice(1)).toEqual(['Sam sent V4 Purple on Cave']);
+
+    // The wall is complete at that sweep; its push goes at the next full hour.
+    await pushSweep(f.env, NOW + HOUR);
+    expect(bodies().slice(2)).toEqual(['New set on Cave at Silver Street: 1 climb']);
+  });
+});
+
+describe('social pushes (K9)', () => {
+  const DAY_KEY = '2026-11-25';
+  const SESSION = `me:sst:${DAY_KEY}`;
+  const SESSION_URL = `/session/${encodeURIComponent(SESSION)}`;
+  const payloads = () => sendPush.mock.calls.map(([, , p]) => p as { body: string; url: string; tag: string });
+  const sComment = (id: string, owner: string, author: string, at: number, day = DAY_KEY) =>
+    f.db.exec(`insert into session_comments (id, owner_id, gym_slug, day, author_id, body, created_at) values ('${id}', '${owner}', 'sst', '${day}', '${author}', 'body-${id}', ${at})`);
+  const follow = (a: string, b: string, at: number) => f.db.exec(`insert into follows (follower_id, followee_id, created_at) values ('${a}', '${b}', ${at})`);
+  const respect = (user: string, at: number, target = SESSION) =>
+    f.db.exec(`insert into reactions (id, user_id, target_type, target_id, kind, created_at) values ('r${++seq}', '${user}', 'session', '${target}', 'RESPECT', ${at})`);
+
+  beforeEach(() => {
+    addPlayer(f.db, 'sam', 'Sam');
+    addPlayer(f.db, 'ana', 'Ana');
+    subscribe('me');
+    baselined('me');
+  });
+
+  it('one comment pushes once, with the inbox title and the session url, no comment text', async () => {
+    sComment('k1', 'me', 'sam', NOW - MIN);
+    expect(await pushSweep(f.env, NOW)).toEqual({ players: 1, sent: 1 });
+    expect(payloads()).toEqual([{ title: 'VEKT', body: 'Sam commented on your session', url: SESSION_URL, tag: 'comment' }]);
+    expect(JSON.stringify(sendPush.mock.calls.map((c) => c[2]))).not.toContain('body-k1');
+    expect(await pushSweep(f.env, NOW + 5 * MIN)).toEqual({ players: 1, sent: 0 });
+  });
+
+  it('two comments by two people in one sweep give one push opening the inbox', async () => {
+    sComment('k1', 'me', 'sam', NOW - 2 * MIN);
+    sComment('k2', 'me', 'ana', NOW - MIN);
+    await pushSweep(f.env, NOW);
+    expect(payloads()).toEqual([{ title: 'VEKT', body: 'Ana commented on your session and 1 more', url: '/inbox', tag: 'comment' }]);
+  });
+
+  it('comment, Respect and follow by one actor within an hour give one push', async () => {
+    sComment('k1', 'me', 'sam', NOW - 3 * MIN);
+    respect('sam', NOW - 2 * MIN);
+    follow('sam', 'me', NOW - MIN);
+    await pushSweep(f.env, NOW);
+    expect(payloads().map((p) => p.body)).toEqual(['Sam followed you']);
+    expect(f.db.prepare(`select count(*) n from push_throttle where key = 'from:sam'`).get()).toEqual({ n: 1 });
+    // The dropped two are claimed, not delayed.
+    await pushSweep(f.env, NOW + 5 * MIN);
+    expect(sendPush).toHaveBeenCalledTimes(1);
+  });
+
+  it('the same actor 61 minutes later pushes again; 59 minutes later does not', async () => {
+    sComment('k1', 'me', 'sam', NOW - MIN);
+    await pushSweep(f.env, NOW);
+    sComment('k2', 'me', 'sam', NOW + 58 * MIN);
+    await pushSweep(f.env, NOW + 59 * MIN);
+    expect(sendPush).toHaveBeenCalledTimes(1);
+    sComment('k3', 'me', 'sam', NOW + 60 * MIN);
+    await pushSweep(f.env, NOW + 61 * MIN);
+    expect(payloads().map((p) => p.body)).toEqual(['Sam commented on your session', 'Sam commented on your session']);
+  });
+
+  it('a retried comment (two rows) pushes once', async () => {
+    sComment('k1', 'me', 'sam', NOW - 2 * MIN);
+    sComment('k2', 'me', 'sam', NOW - MIN);
+    await pushSweep(f.env, NOW);
+    expect(sendPush).toHaveBeenCalledTimes(1);
+    expect(payloads()[0]!.body).toBe('Sam commented on your session');
+  });
+
+  it('Respect toggled off and on pushes once', async () => {
+    respect('sam', NOW - 2 * MIN);
+    await pushSweep(f.env, NOW);
+    f.db.exec('delete from reactions');
+    respect('sam', NOW + 70 * MIN);
+    await pushSweep(f.env, NOW + 71 * MIN);
+    expect(payloads().map((p) => p.body)).toEqual(['Sam gave you Respect']);
+  });
+
+  it('a comment deleted before the sweep is never pushed', async () => {
+    sComment('k1', 'me', 'sam', NOW - MIN);
+    f.db.exec(`delete from session_comments where id = 'k1'`);
+    await pushSweep(f.env, NOW);
+    expect(sendPush).not.toHaveBeenCalled();
+  });
+
+  it('comment off: nothing pushed; on again 2 hours later: still nothing for the old comment', async () => {
+    f.db.exec(`update players set push_comment = 0 where id = 'me'`);
+    sComment('k1', 'me', 'sam', NOW - MIN);
+    await pushSweep(f.env, NOW);
+    expect(sendPush).not.toHaveBeenCalled();
+    f.db.exec(`update players set push_comment = 1 where id = 'me'`);
+    await pushSweep(f.env, NOW + 2 * HOUR);
+    expect(sendPush).not.toHaveBeenCalled();
+    sComment('k2', 'me', 'sam', NOW + 2 * HOUR + 5 * MIN);
+    await pushSweep(f.env, NOW + 2 * HOUR + 10 * MIN);
+    expect(sendPush).toHaveBeenCalledTimes(1);
+  });
+
+  it('off at 0, event at 10 minutes, on at 20, sweep at 25: nothing pushed (the event was claimed while off)', async () => {
+    f.db.exec(`update players set push_comment = 0, push_follow = 0, push_respect = 0 where id = 'me'`);
+    await pushSweep(f.env, NOW);
+    sComment('k1', 'me', 'sam', NOW + 10 * MIN);
+    follow('ana', 'me', NOW + 10 * MIN);
+    respect('sam', NOW + 10 * MIN);
+    await pushSweep(f.env, NOW + 12 * MIN);
+    f.db.exec(`update players set push_comment = 1, push_follow = 1, push_respect = 1 where id = 'me'`);
+    await pushSweep(f.env, NOW + 25 * MIN);
+    expect(sendPush).not.toHaveBeenCalled();
+  });
+
+  it('each switch gates only its own kind', async () => {
+    f.db.exec(`update players set push_follow = 0 where id = 'me'`);
+    sComment('k1', 'me', 'sam', NOW - MIN);
+    follow('ana', 'me', NOW - MIN);
+    await pushSweep(f.env, NOW);
+    expect(payloads().map((p) => p.body)).toEqual(['Sam commented on your session']);
+  });
+
+  it('a social item older than 30 minutes on the first sweep after baseline is claimed, not pushed', async () => {
+    sComment('k1', 'me', 'sam', NOW - 31 * MIN);
+    sComment('k2', 'me', 'ana', NOW - 29 * MIN);
+    await pushSweep(f.env, NOW);
+    expect(payloads().map((p) => p.body)).toEqual(['Ana commented on your session']);
+    expect(f.db.prepare(`select count(*) n from push_sent where item_id = 'social|comment:k1'`).get()).toEqual({ n: 1 });
+  });
+
+  it('quiet hours drop a comment for good (not held like a league week)', async () => {
+    const night = NOW + 11 * HOUR; // 23:00 Chicago
+    sComment('k1', 'me', 'sam', night - MIN);
+    await pushSweep(f.env, night);
+    await pushSweep(f.env, night + 10 * 60 * MIN);
+    expect(sendPush).not.toHaveBeenCalled();
+  });
+
+  it('a blocked actor is never pushed', async () => {
+    f.db.exec(`insert into blocks (blocker_id, blocked_id, created_at) values ('me', 'sam', 0)`);
+    sComment('k1', 'me', 'sam', NOW - MIN);
+    follow('sam', 'me', NOW - MIN);
+    await pushSweep(f.env, NOW);
+    expect(sendPush).not.toHaveBeenCalled();
+  });
+
+  it('a follow opens the climber page; the tap of a single Respect on a session opens it', async () => {
+    follow('sam', 'me', NOW - MIN);
+    respect('ana', NOW - MIN);
+    await pushSweep(f.env, NOW);
+    expect(payloads().sort((a, b) => a.tag.localeCompare(b.tag))).toEqual([
+      { title: 'VEKT', body: 'Sam followed you', url: '/climber/sam', tag: 'follow' },
+      { title: 'VEKT', body: 'Ana gave you Respect', url: SESSION_URL, tag: 'respect' },
+    ].sort((a, b) => a.tag.localeCompare(b.tag)));
+  });
+
+  it('a take nudge sends no social item and leaves it for the cron', async () => {
+    addPlayer(f.db, 'bo', 'Bo');
+    sComment('k1', 'me', 'sam', NOW - MIN);
+    lost('me', 'bo', NOW - MIN);
+    await pushSweepFor(f.env, ['me'], NOW);
+    expect(payloads().map((p) => p.body)).toEqual(['Bo took The Arch']);
+    expect(f.db.prepare(`select count(*) n from push_sent where item_id like 'social|%'`).get()).toEqual({ n: 0 });
+    await pushSweep(f.env, NOW + MIN);
+    expect(payloads().map((p) => p.body)).toEqual(['Bo took The Arch', 'Sam commented on your session']);
   });
 });

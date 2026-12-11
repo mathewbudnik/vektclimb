@@ -41,10 +41,10 @@ async function player(name: string) {
 }
 type P = Awaited<ReturnType<typeof player>>;
 
-const ascent = (user: string, at: number) => {
+const ascent = (user: string, at: number, eff = at) => {
   const id = `as${++seq}`;
   f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory)
-    values ('${id}', 'cl${seq}', '${user}', 'c1', 's1', 'w1', 'sst', 'vekt', 'CORE', ${at}, ${at}, 'verified', 1)`);
+    values ('${id}', 'cl${seq}', '${user}', 'c1', 's1', 'w1', 'sst', 'vekt', 'CORE', ${at}, ${eff}, 'verified', 1)`);
 };
 const tz = () => (f.db.prepare("select timezone from gyms where slug = 'sst'").get() as { timezone: string }).timezone;
 const dayOf = (ms: number) => new Intl.DateTimeFormat('en-CA', { timeZone: tz(), year: 'numeric', month: '2-digit', day: '2-digit' }).format(ms);
@@ -70,6 +70,13 @@ describe('session privacy', () => {
     expect((await put(a, 'sst', dayOf(NOW - HOUR), { private: true })).status).toBe(404);
     expect((await put(a, 'sst', dayOf(NOW - 3 * DAY), { private: true })).status).toBe(404);
     expect(f.db.prepare('select count(*) as n from session_privacy').get()).toEqual({ n: 0 });
+  });
+
+  it('a send logged now for an earlier day can make that day private', async () => {
+    const a = await player('Ada');
+    ascent(a.id, NOW - HOUR, NOW - 3 * DAY);
+    expect((await put(a, 'sst', dayOf(NOW - 3 * DAY), { private: true })).status).toBe(200);
+    expect((await put(a, 'sst', dayOf(NOW - HOUR), { private: true })).status).toBe(404);
   });
 
   it('bad body, unknown gym and bad day are 400', async () => {

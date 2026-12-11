@@ -1,5 +1,6 @@
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { pressFeedback } from './haptics';
+import { useGameOn } from '../gym/useGameOn';
 import { preloadHelix } from '../profile/preloadHelix';
 import { RemixIcon, type RemixName } from './remixIcons';
 
@@ -31,6 +32,8 @@ const TAB_CLASS =
 export function TabBar() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
+  const gameOn = useGameOn();
+  const tabs = gameOn ? TABS : TABS.filter((t) => t.to !== '/stack');
   // Log goes to the map, which asks where you climbed: the gym itself is the picker.
   const startLog = () => void navigate({ to: '/', search: ((prev: { view?: string }) => ({ ...(prev.view ? { view: prev.view } : {}), log: true })) as never });
   const logTab = (
@@ -53,8 +56,8 @@ export function TabBar() {
       aria-label="Main"
       className="border-t border-hair bg-bg pb-[env(safe-area-inset-bottom)] lg:h-full lg:border-t-0 lg:border-r lg:pt-6 lg:pb-0"
     >
-      <ul className="grid grid-cols-5 lg:grid-cols-1 lg:gap-1 lg:px-3">
-        {TABS.flatMap((tab, i) => {
+      <ul className={`grid ${gameOn ? 'grid-cols-5' : 'grid-cols-4'} lg:grid-cols-1 lg:gap-1 lg:px-3`}>
+        {tabs.flatMap((tab, i) => {
           const active = isTabActive(pathname, tab.to);
           const item = (
             <li key={tab.to}>
@@ -73,7 +76,7 @@ export function TabBar() {
               </Link>
             </li>
           );
-          return i === 1 ? [item, logTab] : [item];
+          return i === (gameOn ? 1 : 0) ? [item, logTab] : [item];
         })}
       </ul>
     </nav>

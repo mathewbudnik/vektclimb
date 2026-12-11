@@ -11,12 +11,15 @@ import { sessionPrivacyListRoutes, sessionPrivacyRoutes } from './routes/session
 import { crewRoutes } from './routes/crew';
 import { faRoutes } from './routes/fa';
 import { gymRoutes } from './routes/gym';
+import { importRoutes } from './routes/imports';
 import { inboxRoutes } from './routes/inbox';
-import { exportRoutes } from './routes/export';
+import { exportRoutes, pruneExportRequests } from './routes/export';
 import { sessionsRoutes } from './routes/sessions';
+import { climberRoutes } from './routes/climber';
 import { progressRoutes } from './routes/progress';
 import { goalRoutes, weeksRoutes } from './routes/weeks';
 import { sentRoutes } from './routes/sent';
+import { gymPageRoutes } from './routes/gymPage';
 import { leagueRoutes } from './routes/league';
 import { ensureBounties } from './bounties';
 import { runCharacters } from './characters';
@@ -24,6 +27,7 @@ import { ensureWeek } from './league';
 import { checkinRoutes } from './routes/checkin';
 import { dnaRoutes } from './routes/dna';
 import { logRoutes } from './routes/log';
+import { firstRunRoutes } from './routes/firstRun';
 import { meRoutes } from './routes/me';
 import { privacyRoutes } from './routes/privacy';
 import { sweepBeta } from './beta';
@@ -32,17 +36,31 @@ import { pushSweep } from './push/sweep';
 import { pushRoutes } from './routes/push';
 import { reactionRoutes } from './routes/reactions';
 import { adminReportRoutes, reportRoutes } from './routes/reports';
+import { missingClimbRoutes } from './routes/missingClimb';
 import { recapRoutes } from './routes/recap';
 import { replayRoutes } from './routes/replay';
 import { scoutRoutes } from './routes/scout';
 import { climbProjectRoutes, meProjectRoutes } from './routes/projects';
+import { climbPageRoutes } from './routes/climb';
 import { betaRoutes } from './routes/beta';
+import { sprayHoldRoutes } from './spray/holds';
+import { sprayBrowseRoutes } from './spray/browse';
+import { sprayProblemRoutes } from './spray/problems';
+import { spraySocialRoutes } from './spray/social';
+import { sprayResetRoutes } from './spray/reset';
+import { sprayListRoutes } from './spray/lists';
+import { sprayGymRoutes, sprayRoutes } from './spray/routes';
+import { ascentRoutes } from './routes/ascents';
+import { ratingRoutes } from './routes/ratings';
+import { climbCommentDeleteRoutes, climbCommentRoutes } from './routes/climbComments';
+import { listRoutes, myListRoutes } from './routes/lists';
 import { tagRoutes, tagsRoutes } from './routes/tags';
 import { lockDueScouts } from './scout';
 import { adminSyncRoutes } from './routes/sync';
 import { setterRoutes } from './setter/routes';
 import { makeDueRuns } from './setter/autoReports';
 import { SYNC_CRON, syncTurn } from './sync/scheduled';
+import { gameOn } from './game';
 
 export type Env = {
   DB: D1Database;
@@ -54,6 +72,8 @@ export type Env = {
   GYM_ROOM: DurableObjectNamespace<GymRoom>;
   ENVIRONMENT: string;
   KAYA_IMPORT_ENABLED: string;
+  /** Comma-separated gym slugs with the territory game off; unset or empty = on everywhere. */
+  GAME_OFF_GYMS?: string;
   BETTER_AUTH_SECRET: string;
   /** Public base URL for auth callbacks; unset in tests (the request origin is used). */
   AUTH_URL?: string;
@@ -98,13 +118,23 @@ export { GymRoom };
 
 export const app = new Hono<{ Bindings: Env }>();
 
+// S6: the hold check's refusals (a bad origin included) are as uncacheable as its answers, so its headers are set before the origin check.
+app.use('/api/spray/photos/:id/hold-check', async (c, next) => {
+  c.header('Cache-Control', 'private, no-store');
+  c.header('Vary', 'Cookie');
+  await next();
+});
 app.use('/api/*', nativeCors, originCheck);
 
 app.get('/api/health', (c) => c.json({ ok: true, version: pkg.version }));
 app.route('/api/gyms', gymRoutes);
 app.route('/api/gyms', leagueRoutes);
+app.route('/api/gyms', gymPageRoutes);
+app.route('/api/gyms', sprayGymRoutes);
+app.route('/api/me/imports', importRoutes);
 app.route('/api/me/inbox', inboxRoutes);
 app.route('/api/me/export', exportRoutes);
+app.route('/api/me/lists', myListRoutes);
 app.route('/api/me/sessions', sessionsRoutes);
 app.route('/api/me/progress', progressRoutes);
 app.route('/api/me/weeks', weeksRoutes);
@@ -117,11 +147,15 @@ app.route('/api/feed/reactions', feedReactionRoutes);
 app.route('/api/feed', feedRoutes);
 app.route('/api/sessions', sessionPrivacyRoutes);
 app.route('/api/sessions', sessionDetailRoutes);
+app.route('/api/climbers', climberRoutes);
 app.route('/api/comments', commentRoutes);
+app.route('/api/lists', listRoutes);
 app.route('/api/me', privacyRoutes);
+app.route('/api/me', firstRunRoutes);
 app.route('/api/me', meRoutes);
 app.route('/api/me', dnaRoutes);
 app.route('/api/me', tagsRoutes);
+app.route('/api/me', ascentRoutes);
 app.route('/api/me', meProjectRoutes);
 app.route('/api/log', logRoutes);
 app.route('/api/checkin', checkinRoutes);
@@ -132,14 +166,26 @@ app.route('/api/reactions', reactionRoutes);
 app.route('/api/blocks', blockRoutes);
 app.route('/api/push', pushRoutes);
 app.route('/api/reports', reportRoutes);
+app.route('/api/missing-climbs', missingClimbRoutes);
 app.route('/api/admin/reports', adminReportRoutes);
 app.route('/api/admin/sync', adminSyncRoutes);
 app.route('/api/replay', replayRoutes);
+app.route('/api/climbs', climbPageRoutes);
 app.route('/api/climbs', scoutRoutes);
 app.route('/api/climbs', tagRoutes);
+app.route('/api/climbs', ratingRoutes);
+app.route('/api/climbs', climbCommentRoutes);
+app.route('/api/climb-comments', climbCommentDeleteRoutes);
 app.route('/api/climbs', climbProjectRoutes);
 app.route('/api/setter', setterRoutes);
 app.route('/api/beta', betaRoutes);
+app.route('/api/spray', sprayRoutes);
+app.route('/api/spray', sprayHoldRoutes);
+app.route('/api/spray', sprayProblemRoutes);
+app.route('/api/spray', sprayBrowseRoutes);
+app.route('/api/spray', spraySocialRoutes);
+app.route('/api/spray', sprayResetRoutes);
+app.route('/api/spray', sprayListRoutes);
 
 // Before the Better Auth catch-all, so these are ours.
 app.get('/api/auth/providers', (c) => c.json(enabled(c.env)));
@@ -164,6 +210,7 @@ const scheduled: ExportedHandlerScheduledHandler<Env> = async (controller, env) 
   }
   const { results } = await env.DB.prepare('SELECT id, slug FROM gyms').all<{ id: string; slug: string }>();
   for (const g of results) {
+    if (!gameOn(env, g.slug)) continue; // no bounties or league weeks where the game is off
     const room = env.GYM_ROOM.get(env.GYM_ROOM.idFromName(g.slug));
     try {
       // One try, bounties first: a failed hold settle keeps the league week open (the payout lands before
@@ -206,6 +253,11 @@ const scheduled: ExportedHandlerScheduledHandler<Env> = async (controller, env) 
     await makeDueRuns(env, controller.scheduledTime);
   } catch (err) {
     console.error('automated reports failed', err); // the next tick retries
+  }
+  try {
+    await pruneExportRequests(env.DB, controller.scheduledTime);
+  } catch (err) {
+    console.error('export request prune failed', err); // the next tick retries
   }
 };
 

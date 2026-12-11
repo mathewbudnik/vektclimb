@@ -7,7 +7,7 @@ import { waitForMapReady } from './ready';
 // Settings → Notifications. The API is mocked, and so are the browser's push pieces (service worker, PushManager, Notification).
 
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
-const PUSH = { wallTaken: true, newSet: true, league: true, crewSend: false, quiet: true, devices: 0 };
+const PUSH = { wallTaken: true, newSet: true, league: true, crewSend: false, quiet: true, comment: true, reply: true, respect: true, follow: true, friendGrade: true, devices: 0 };
 const IPHONE_SAFARI =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
 
@@ -54,6 +54,7 @@ async function mockSettings(page: Page) {
   await page.route('**/api/blocks', (r) => r.fulfill(json({ blocked: [] })));
   await page.route('**/api/crews/mine*', (r) => r.fulfill(json({ error: 'not_in_crew' }, 404))); // Settings, Crew
   await page.route('**/api/me/following', (r) => r.fulfill(json({ people: [] }))); // Settings, Following
+  await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: fixture })); // the shell loads the gym; without it the preview proxy answers 502 when no local worker runs
   await page.route('**/api/push/key', (r) => r.fulfill(json({ publicKey: 'BAECAwQ' })));
   await page.route('**/api/push/subscribe', (r) => r.fulfill(json({ ok: true })));
   await page.route('**/api/push/unsubscribe', (r) => r.fulfill(json({ ok: true })));
@@ -87,7 +88,7 @@ test('turning push on shows the kind switches, and a switch saves', async ({ pag
 
   await master.click();
   await expect(master).toHaveAttribute('aria-checked', 'true');
-  for (const name of ['Someone takes my wall', 'New sets and bounties at my gym', 'Week ends: league and bounties'])
+  for (const name of ['Someone takes my wall', 'New sets at my gyms, and bounties', 'Week ends: league and bounties'])
     await expect(page.getByRole('switch', { name })).toHaveAttribute('aria-checked', 'true');
   const crew = page.getByRole('switch', { name: 'A crewmate sends' });
   await expect(crew).toHaveAttribute('aria-checked', 'false');
@@ -102,6 +103,52 @@ test('turning push on shows the kind switches, and a switch saves', async ({ pag
   await expect(master).toHaveAttribute('aria-checked', 'false');
   await expect(crew).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+const SOCIAL = ['Comments on my sessions', 'Comments after mine', 'Respect I get', 'New followers', 'Someone I follow sends a new grade'];
+
+test('the five social switches show with push off, and a switch saves', async ({ page }) => {
+  const errors = watchErrors(page);
+  await fakePushBrowser(page);
+  await mockSettings(page);
+  const sent: unknown[] = [];
+  await page.route('**/api/push/prefs', (r) => {
+    const body = r.request().postDataJSON() as Record<string, boolean>;
+    sent.push(body);
+    const { devices: _devices, ...prefs } = PUSH;
+    return r.fulfill(json({ ...prefs, ...body }));
+  });
+  await page.goto('/settings');
+  await expect(page.getByRole('heading', { name: 'From other climbers' })).toBeVisible();
+  await expect(page.getByText('These switches hide them from your inbox.')).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'Push notifications' })).toHaveAttribute('aria-checked', 'false');
+  for (const name of SOCIAL) await expect(page.getByRole('switch', { name })).toHaveAttribute('aria-checked', 'true');
+  const comments = page.getByRole('switch', { name: 'Comments on my sessions' });
+  await comments.click();
+  await expect(comments).toHaveAttribute('aria-checked', 'false');
+  await expect.poll(() => sent).toEqual([{ comment: false }]);
+  expect(errors).toEqual([]);
+});
+
+test('a social switch that fails to save flips back and says so', async ({ page }) => {
+  await fakePushBrowser(page);
+  await mockSettings(page);
+  await page.route('**/api/push/prefs', (r) => r.fulfill(json({ error: 'boom' }, 500)));
+  await page.goto('/settings');
+  const comments = page.getByRole('switch', { name: 'Comments on my sessions' });
+  await expect(comments).toBeEnabled();
+  await comments.click();
+  await expect(page.getByText("Couldn't save. Try again.")).toBeVisible();
+  await expect(comments).toHaveAttribute('aria-checked', 'true');
+});
+
+test('with push on, the game switches and the five social switches all show', async ({ page }) => {
+  await fakePushBrowser(page, 'granted', true);
+  await mockSettings(page);
+  await page.goto('/settings');
+  await expect(page.getByRole('switch', { name: 'Push notifications' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByText('These also hide them from your inbox.')).toBeVisible();
+  for (const name of ['Someone takes my wall', 'A crewmate sends', ...SOCIAL]) await expect(page.getByRole('switch', { name })).toBeVisible();
 });
 
 test('a failed subscribe says so and leaves the switch off', async ({ page }) => {

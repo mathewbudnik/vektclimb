@@ -3,7 +3,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { HIDDEN_GREY, defaultInk, gymInfo, inkHex, type FeedPerson, type FeedResponse, type FeedView, type GymSlug } from '@vekt/shared';
 import type { InfiniteData } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useState, type MouseEvent, type ReactNode } from 'react';
 import { pill } from '../../design/pill';
 import { HIDDEN_NAME } from '../../safety/useNameFor';
 import { follow } from '../api';
@@ -107,7 +107,8 @@ export function Header({ avatar, name, meta, right }: { avatar: ReactNode; name:
     <div className="flex items-center gap-3 px-4">
       {avatar}
       <div className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-[15px] font-semibold">{name}</span>
+        {/* Room around the name so a link's focus ring and 44 px hit area aren't clipped by the truncate. */}
+        <span className="-mx-0.5 -my-[11px] truncate px-0.5 py-[11px] text-[15px] font-semibold">{name}</span>
         <span className={`${quiet} truncate`}>{meta}</span>
       </div>
       {right}
@@ -115,12 +116,56 @@ export function Header({ avatar, name, meta, right }: { avatar: ReactNode; name:
   );
 }
 
+export const climberPath = (id: string) => `/climber/${encodeURIComponent(id)}`;
+
+/** Whether a feed person has a page to open: not you, not "A climber" (Rulings: no page). */
+export const opensPage = (person: FeedPerson, you: boolean) => !you && person.name !== HIDDEN_NAME;
+
+/** A plain click opens the page through `go`; modifier keys and middle click fall through to the browser. */
+const open = (href: string, go: (href: string) => void) => (e: MouseEvent<HTMLAnchorElement>) => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+  e.preventDefault();
+  go(href);
+};
+
+/** A person's name in a feed card: a link to their climber page when `opensPage` and `go` is given, plain text otherwise. */
+export function PersonName({ person, you, go }: { person: FeedPerson; you: boolean; go?: (href: string) => void }) {
+  if (you) return <>You</>;
+  if (!go || !opensPage(person, you)) return <>{person.name}</>;
+  const href = climberPath(person.userId);
+  return (
+    <a
+      href={href}
+      data-climber-link={person.userId}
+      onClick={open(href, go)}
+      className="-my-[11px] inline-block max-w-full py-[11px] align-top text-fg hover:underline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-fg"
+    >
+      {person.name}
+    </a>
+  );
+}
+
+/** The same, around the avatar: a 40 px tap target that doesn't get clipped. */
+export function PersonAvatarLink({ person, you, go, children }: { person: FeedPerson; you: boolean; go?: (href: string) => void; children: ReactNode }) {
+  if (!go || !opensPage(person, you)) return <>{children}</>;
+  const href = climberPath(person.userId);
+  return (
+    <a href={href} data-climber-link={person.userId} tabIndex={-1} aria-hidden="true" onClick={open(href, go)} className="relative shrink-0 after:absolute after:-inset-1.5 after:content-['']">
+      {children}
+    </a>
+  );
+}
+
 /** Avatar, then the name over "Silver Street · 2h ago"; Follow or the ⋯ at the right. */
-export function Who({ person, you, gym, at, now, extra, right }: { person: FeedPerson; you: boolean; gym: GymSlug; at: number; now: number; extra?: ReactNode; right?: ReactNode }) {
+export function Who({ person, you, gym, at, now, extra, right, go }: { person: FeedPerson; you: boolean; gym: GymSlug; at: number; now: number; extra?: ReactNode; right?: ReactNode; go?: (href: string) => void }) {
   return (
     <Header
-      avatar={<Avatar name={person.name} you={you} />}
-      name={you ? 'You' : person.name}
+      avatar={
+        <PersonAvatarLink person={person} you={you} go={go}>
+          <Avatar name={person.name} you={you} />
+        </PersonAvatarLink>
+      }
+      name={<PersonName person={person} you={you} go={go} />}
       meta={
         <>
           {gymName(gym)} · {age(at, now)}

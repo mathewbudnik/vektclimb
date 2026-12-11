@@ -48,10 +48,10 @@ const climb = (label = 'V4', grade = 4, color = '#7f0f7e') => {
     values ('${id}', 's1', ${seq}, 0, 0, '${label}', ${grade}, '${color}', '[]', 0)`);
   return id;
 };
-const send = (user: string, at: number, o: { label?: string; grade?: number; flash?: boolean; counts?: boolean; reason?: string } = {}) => {
+const send = (user: string, at: number, o: { eff?: number; label?: string; grade?: number; flash?: boolean; counts?: boolean; reason?: string } = {}) => {
   const id = `a${++seq}`;
   f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, is_flash, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory, reason)
-    values ('${id}', 'ca${seq}', '${user}', '${climb(o.label, o.grade)}', 's1', 'w1', 'sst', 'vekt', ${o.flash ? 1 : 0}, 'CORE', ${at}, ${at}, 'verified', ${o.counts === false ? 0 : 1}, ${o.reason ? `'${o.reason}'` : 'null'})`);
+    values ('${id}', 'ca${seq}', '${user}', '${climb(o.label, o.grade)}', 's1', 'w1', 'sst', 'vekt', ${o.flash ? 1 : 0}, 'CORE', ${at}, ${o.eff ?? at}, 'verified', ${o.counts === false ? 0 : 1}, ${o.reason ? `'${o.reason}'` : 'null'})`);
   return id;
 };
 const visit = (user: string, first: number, last: number) =>
@@ -70,6 +70,26 @@ const follow = async (by: P, who: P) => expect((await call('POST', `/api/follows
 describe('session detail route', () => {
   it('signed out gets 401', async () => {
     expect((await call('GET', `/api/sessions/x/sst/${TODAY}`)).status).toBe(401);
+  });
+
+  it('a send logged now for an earlier day opens that day\'s session, not today\'s', async () => {
+    const a = await player('Ada');
+    send(a.id, NOW - HOUR, { eff: NOW - 2 * DAY, label: 'V3', grade: 3 });
+    const earlier = '2026-11-16';
+    const res = await call('GET', path(a, earlier), undefined, a.cookie);
+    expect(res.status).toBe(200);
+    expect(SessionDetailSchema.parse(await res.json())).toMatchObject({ day: earlier, sends: 1, startAt: NOW - 2 * DAY });
+    expect((await call('GET', path(a), undefined, a.cookie)).status).toBe(404);
+  });
+
+  it('a day with 120 sends reads the owner notes within the parameter limit', async () => {
+    const a = await player('Ada');
+    const first = send(a.id, NOW - 5 * HOUR);
+    for (let i = 1; i < 120; i++) send(a.id, NOW - 5 * HOUR + i * 1000);
+    f.db.exec(`update ascents set note = 'left heel' where id = '${first}'`);
+    const d = await detail(a, a);
+    expect(d.climbs).toHaveLength(120);
+    expect(d.climbs.find((k) => k.ascentId === first)?.note).toBe('left heel');
   });
 
   it('the owner sees every send, with the reason for an unscored one; hardest first, then time', async () => {
@@ -237,6 +257,32 @@ describe('session comments', () => {
     expect(forB.comments).toEqual([posted]);
     const forA = await detail(a, a);
     expect(forA.comments).toEqual([{ ...posted, own: false, author: { ...posted.author, followable: true } }]); // followable is from Ada's side
+  });
+
+  it('a NEVER word is 400 comment_not_allowed: no row, no echo, the hourly count does not move; swearing still posts', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    send(a.id, NOW - HOUR);
+    const res = await comment(b, a, { body: 'you are a f a g g o t' });
+    expect(res.status).toBe(400);
+    const text = await res.text();
+    expect(JSON.parse(text)).toEqual({ error: 'comment_not_allowed' });
+    expect(text).not.toMatch(/g g o t/);
+    expect((f.db.prepare('select count(*) n from session_comments').get() as { n: number }).n).toBe(0);
+    for (let i = 0; i < 30; i++) expect((await comment(b, a, { body: 'heil hitler' })).status).toBe(400); // refusals never count toward the limit
+    expect((await comment(b, a, { body: 'that crimp is fucking sharp' })).status).toBe(201);
+    expect((f.db.prepare('select count(*) n from session_comments').get() as { n: number }).n).toBe(1);
+  });
+
+  it('a suspended player cannot comment on a session: 403 suspended, no row', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    send(a.id, NOW - HOUR);
+    f.db.exec(`update players set suspended_until = ${NOW + DAY} where id = '${b.id}'`);
+    const res = await comment(b, a);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: 'suspended' });
+    expect((f.db.prepare('select count(*) n from session_comments').get() as { n: number }).n).toBe(0);
   });
 
   it('501 characters and whitespace only are 400; 500 is fine', async () => {

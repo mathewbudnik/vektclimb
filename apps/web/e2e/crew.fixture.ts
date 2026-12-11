@@ -59,6 +59,8 @@ export async function mockFeed(page: Page) {
   await page.route('**/api/feed?*', (r) => r.fulfill(json({ cards: [], nextBefore: null, caughtUp: true, suggestions: null })));
   await page.route('**/api/me/following', (r) => r.fulfill(json({ people: [] })));
   await page.route('**/api/me/session-privacy', (r) => r.fulfill(json({ private: [] })));
+  // The first-run setup list (K22): not shown unless a spec routes its own.
+  await page.route('**/api/me/checklist', (r) => r.fulfill(json({ show: false, done: { notifications: false, follow: false, climb: false, invite: false } })));
 }
 
 export const gymFixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');

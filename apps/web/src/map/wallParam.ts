@@ -1,3 +1,5 @@
+import type { MapView } from './print';
+
 /** The wall a push opened the map for (`?wall=`), or null when the URL has none. */
 export function wallFromSearch(search: unknown): string | null {
   const wall = (search as { wall?: unknown } | null)?.wall;
@@ -8,6 +10,11 @@ export function wallFromSearch(search: unknown): string | null {
 export function withoutWallParam(search: Record<string, unknown>): Record<string, unknown> {
   const { wall: _wall, ...rest } = search;
   return rest;
+}
+
+/** A search object carrying the open wall, so the map's history entry reopens it when Back returns to it. */
+export function withWallParam(search: Record<string, unknown>, wall: string): Record<string, unknown> {
+  return { ...search, wall };
 }
 
 /** The tab bar's Log button opens the map at `?log=true`: the map asks where you climbed until you tap a piece. */
@@ -21,3 +28,16 @@ export function withoutLogParam(search: Record<string, unknown>): Record<string,
   const { log: _log, ...rest } = search;
   return rest;
 }
+
+/** The map route's search: a view, the Log ask, and the wall to open (the climb page's back control). Anything else is dropped. */
+export function homeSearch(search: Record<string, unknown>): { view?: MapView; log?: true; wall?: string } {
+  const wall = wallFromSearch(search);
+  return {
+    ...(search.view === 'individual' || search.view === 'crew' ? { view: search.view as MapView } : {}),
+    ...(logFromSearch(search) ? { log: true as const } : {}),
+    ...(wall ? { wall } : {}),
+  };
+}
+
+/** A held wall (from `?wall=`) may open once the since-last-visit replay has ended; with the game off there is no replay to wait for. */
+export const wallMayOpen = (gameOn: boolean, quietFor: string | null, slug: string): boolean => !gameOn || quietFor === slug;

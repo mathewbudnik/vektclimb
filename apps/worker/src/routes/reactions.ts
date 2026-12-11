@@ -9,7 +9,7 @@ import type { Env } from '../index';
 export const reactionRoutes = new Hono<{ Bindings: Env }>();
 
 const OWNER_SQL = {
-  ascent: 'SELECT user_id FROM ascents WHERE id = ?',
+  ascent: 'SELECT user_id FROM ascents WHERE id = ? AND NOT EXISTS (SELECT 1 FROM ascent_voids v WHERE v.ascent_id = ascents.id)',
   banner: 'SELECT user_id FROM banners WHERE id = ?',
   // An FA name is public once it is given.
   fa: 'SELECT fa_user_id AS user_id FROM climbs WHERE id = ? AND fa_name IS NOT NULL AND fa_user_id IS NOT NULL',

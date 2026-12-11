@@ -7,6 +7,7 @@ import { feedPeople } from './person';
 import { sendRows, type FeedWindow } from './sessions';
 import { feedContext, visibleTo, type FeedCtx } from './visible';
 import { weekEndsAt } from './week';
+import { NOT_VOID } from '../voids';
 
 const DAY_MS = 86_400_000;
 // A league week is 7 days, the bridge week 10: a week closing in the window started at most this long before it.
@@ -29,7 +30,7 @@ type Event = {
 /** One card per climber per gym-local day: the last (highest) event of the day replaces the earlier ones. */
 const perDay = (events: Map<string, Event>, e: Event, day: string) => events.set(`${e.userId}|${day}`, e);
 
-const scored = (counts: number, holdUntil: number | null, now: number) => counts === 1 && (holdUntil === null || holdUntil <= now);
+const scored = (counts: number, reason: string | null, holdUntil: number | null, now: number) => (counts === 1 || reason === 'game_off') && (holdUntil === null || holdUntil <= now);
 
 /**
  * A scored send in the window harder than every earlier scored send of that climber (all time, all gyms, the window's
@@ -42,19 +43,19 @@ async function gradeEvents(db: D1Database, ids: string[], w: FeedWindow): Promis
       const { results } = await db
         .prepare(
           `SELECT a.user_id, MAX(c.grade_numeric) AS best FROM ascents a JOIN climbs c ON c.id = a.climb_id
-           WHERE a.user_id IN (${marks(chunk.length)}) AND a.counts_for_territory = 1 AND (a.hold_until IS NULL OR a.hold_until <= ?)
+           WHERE a.user_id IN (${marks(chunk.length)}) AND (a.counts_for_territory = 1 OR a.reason = 'game_off') AND (a.hold_until IS NULL OR a.hold_until <= ?) AND ${NOT_VOID}
              AND a.logged_at <= ? AND c.grade_numeric IS NOT NULL GROUP BY a.user_id`,
         )
         .bind(...chunk, w.now, w.since)
         .all<{ user_id: string; best: number }>();
       return results;
     }),
-    sendRows(db, ids, w),
+    sendRows(db, ids, w, 'logged_at', { spray: false }),
   ]);
   const best = new Map(before.map((r) => [r.user_id, r.best]));
   const out = new Map<string, Event>();
   const inOrder = rows
-    .filter((r) => r.grade !== null && r.label && scored(r.counts, r.holdUntil, w.now))
+    .filter((r) => r.grade !== null && r.label && scored(r.counts, r.reason, r.holdUntil, w.now))
     .sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
   for (const r of inOrder) {
     if (!isGymSlug(r.slug)) continue;
@@ -63,6 +64,7 @@ async function gradeEvents(db: D1Database, ids: string[], w: FeedWindow): Promis
     best.set(r.userId, r.grade!);
     if (prior === undefined) continue;
     const day = localDay(r.tz)(r.at);
+    const sessionDay = localDay(r.tz)(r.effectiveAt ?? r.at); // a back-dated send sits in the session of the day it happened
     const wall = pieceName(r.slug, r.wall);
     const hold = r.color ? holdName(r.color).toLowerCase() : '';
     const e: Event = {
@@ -73,8 +75,8 @@ async function gradeEvents(db: D1Database, ids: string[], w: FeedWindow): Promis
       at: r.at,
       slug: r.slug,
       detail: hold ? `The ${hold} one on ${wall}.` : `On ${wall}.`,
-      session: sessionId(r.userId, r.slug, day),
-      day,
+      session: sessionId(r.userId, r.slug, sessionDay),
+      day: sessionDay,
     };
     perDay(out, e, day);
   }
@@ -94,7 +96,7 @@ async function levelEvents(db: D1Database, ids: string[], w: FeedWindow): Promis
     inChunks(ids, async (chunk) => {
       const { results } = await db
         .prepare(
-          `SELECT l.id, l.user_id, l.xp, l.kind, l.created_at AS at, a.logged_at AS sentAt, g.slug, g.timezone AS tz
+          `SELECT l.id, l.user_id, l.xp, l.kind, l.created_at AS at, a.effective_at AS sentAt, g.slug, g.timezone AS tz
            FROM xp_ledger l JOIN gyms g ON g.id = l.gym_id LEFT JOIN ascents a ON a.id = l.ref_id AND a.user_id = l.user_id
            WHERE l.user_id IN (${marks(chunk.length)}) AND l.created_at > ? AND l.created_at <= ?`,
         )
@@ -178,6 +180,39 @@ async function authorsAt(db: D1Database, gymId: string, w: FeedWindow): Promise<
 }
 
 /**
+ * The events the viewer may see, each with its card: authors' names and private days are read (and added to `ctx`), then the
+ * same privacy and visibility rules apply to every milestone kind: a private day's event shows to its climber only, never in
+ * This gym, and a card shows to whoever its author's posts reach.
+ */
+async function visibleEvents(db: D1Database, viewerId: string, c: FeedCtx, events: Event[], window: FeedWindow): Promise<{ event: Event; card: MilestoneCard }[]> {
+  const eventAuthors = [...new Set(events.map((e) => e.userId))];
+  // A late-synced send's level can sit on a day before the window: read privacy from the earliest day any event sits on.
+  const sinceDay = events.reduce((min, e) => (e.day !== null && e.day < min ? e.day : min), new Date(window.since - DAY_MS).toISOString().slice(0, 10));
+  const [{ people, hidden, gone }, priv] = await Promise.all([feedPeople(db, c, eventAuthors), privateSessions(db, eventAuthors, sinceDay)]);
+  for (const id of hidden) c.hidden.add(id);
+  for (const id of gone) c.gone.add(id);
+  for (const id of priv) c.private.add(id);
+
+  return events
+    .filter((e) => !e.session || !c.private.has(e.session) || (e.userId === viewerId && c.view !== 'gym'))
+    .map((e) => ({
+      event: e,
+      card: {
+        id: milestoneId(e.userId, e.kind, e.idValue),
+        type: 'milestone',
+        at: e.at,
+        person: people.get(e.userId)!,
+        kind: e.kind,
+        value: e.value,
+        detail: e.detail,
+        congrats: 0,
+        mine: false,
+      } satisfies MilestoneCard,
+    }))
+    .filter(({ card }) => visibleTo(viewerId, card, c));
+}
+
+/**
  * Milestones of these authors, or of anyone at one gym (This gym: only events at that gym), that the viewer may see.
  * They follow the author's session posts: the same people, and an event from a private day shows to its climber only,
  * never in This gym. What is learned about the authors is added to `ctx`. Congratulations come back empty: the route
@@ -200,29 +235,25 @@ export async function milestoneCards(
     .flat()
     .filter((e) => atGym === null || e.slug === atGym);
   if (events.length === 0) return [];
+  return (await visibleEvents(db, viewerId, c, events, window)).map((v) => v.card);
+}
 
-  const eventAuthors = [...new Set(events.map((e) => e.userId))];
-  // A late-synced send's level can sit on a day before the window: read privacy from the earliest day any event sits on.
-  const sinceDay = events.reduce((min, e) => (e.day !== null && e.day < min ? e.day : min), new Date(window.since - DAY_MS).toISOString().slice(0, 10));
-  const [{ people, hidden, gone }, priv] = await Promise.all([feedPeople(db, c, eventAuthors), privateSessions(db, eventAuthors, sinceDay)]);
-  for (const id of hidden) c.hidden.add(id);
-  for (const id of gone) c.gone.add(id);
-  for (const id of priv) c.private.add(id);
-
-  return events
-    .filter((e) => !e.session || !c.private.has(e.session) || (e.userId === viewerId && c.view !== 'gym'))
-    .map(
-      (e): MilestoneCard => ({
-        id: milestoneId(e.userId, e.kind, e.idValue),
-        type: 'milestone',
-        at: e.at,
-        person: people.get(e.userId)!,
-        kind: e.kind,
-        value: e.value,
-        detail: e.detail,
-        congrats: 0,
-        mine: false,
-      }),
-    )
-    .filter((card) => visibleTo(viewerId, card, c));
+/**
+ * Only the new-grade milestones of these authors that the viewer may see (K9's "a friend sent a new grade"): the same
+ * events and the same privacy, block and name rules as the feed's cards, without levels and promotions (game milestones).
+ */
+export async function visibleGradeEvents(
+  db: D1Database,
+  viewerId: string,
+  authors: string[],
+  window: FeedWindow,
+): Promise<{ id: string; userId: string; value: string; detail: string; at: number; slug: string; session: string | null }[]> {
+  const c = await feedContext(db, viewerId, 'following');
+  const ids = [...new Set(authors)].filter((id) => !c.blocked.has(id));
+  if (ids.length === 0) return [];
+  const events = await gradeEvents(db, ids, window);
+  if (events.length === 0) return [];
+  return (await visibleEvents(db, viewerId, c, events, window)).map(({ event: e, card }) => ({
+    id: card.id, userId: e.userId, value: e.value, detail: e.detail, at: e.at, slug: e.slug, session: e.session,
+  }));
 }

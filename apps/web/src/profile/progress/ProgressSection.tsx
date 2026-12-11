@@ -1,5 +1,5 @@
 // You: the grade pyramid (flash vs sent after tries, over 30 days / 3 months / all time) and personal bests.
-import type { Pyramid } from '@vekt/shared';
+import type { Progress, Pyramid } from '@vekt/shared';
 import { useState } from 'react';
 import { bestRows } from './copy';
 import './progress.css';
@@ -69,12 +69,35 @@ function PyramidView({ p }: { p: Pyramid }) {
   );
 }
 
+/** The range tabs (30 days / 3 months / all time, 3 months first) over one pyramid. Shared by You and the climber page. */
+export function PyramidTabs({ pyramid }: { pyramid: Progress['pyramid'] }) {
+  const [range, setRange] = useState<RangeId>('d90');
+  const p = pyramid[range];
+  return (
+    <>
+      <div role="tablist" aria-label="Range" className="flex border-b border-hair">
+        {RANGES.map((r) => (
+          <button
+            key={r.id}
+            type="button"
+            role="tab"
+            aria-selected={range === r.id}
+            onClick={() => setRange(r.id)}
+            className={`vekt-press -mb-px min-h-11 flex-1 border-b-2 text-[15px] ${range === r.id ? 'border-yours font-medium text-fg' : 'border-transparent text-fg-muted'}`}
+          >
+            {r.label}
+          </button>
+        ))}
+      </div>
+      {p.sends === 0 ? <p className="pt-2 text-[15px] leading-[1.4]">{RANGES.find((r) => r.id === range)?.empty}</p> : <PyramidView p={p} />}
+    </>
+  );
+}
+
 export function ProgressSection({ enabled }: { enabled: boolean }) {
   const q = useProgress(enabled);
-  const [range, setRange] = useState<RangeId>('d90');
   const data = q.data;
   const none = data && data.pyramid.all.sends === 0;
-  const p = data?.pyramid[range];
   const rows = data ? bestRows(data.bests, data.currentRun) : [];
   return (
     <div data-progress className="lg:grid lg:grid-cols-12">
@@ -92,23 +115,7 @@ export function ProgressSection({ enabled }: { enabled: boolean }) {
         ) : none ? (
           <p className="text-[15px] leading-[1.4]">No sends yet. Log a climb and your pyramid starts here.</p>
         ) : (
-          <>
-            <div role="tablist" aria-label="Range" className="flex border-b border-hair">
-              {RANGES.map((r) => (
-                <button
-                  key={r.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={range === r.id}
-                  onClick={() => setRange(r.id)}
-                  className={`vekt-press -mb-px min-h-11 flex-1 border-b-2 text-[15px] ${range === r.id ? 'border-yours font-medium text-fg' : 'border-transparent text-fg-muted'}`}
-                >
-                  {r.label}
-                </button>
-              ))}
-            </div>
-            {p && p.sends === 0 ? <p className="pt-2 text-[15px] leading-[1.4]">{RANGES.find((r) => r.id === range)?.empty}</p> : p ? <PyramidView p={p} /> : null}
-          </>
+          <PyramidTabs pyramid={data.pyramid} />
         )}
       </section>
       <section aria-label="Personal bests" className={`${header} lg:col-span-5`}>

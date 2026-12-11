@@ -1,4 +1,5 @@
 // POST /api/me/privacy: private mode. With showName off, strangers see "A climber"; the player and their crew still see the name.
+// With privateAccount on, other climbers see only the name on the climber page (K10).
 // POST /api/me/delete and /api/me/restore: a deleted account is hidden at once and purged after 30 days (purge.ts).
 // POST /api/me/terms: agree to the current terms and privacy policy (the one-time agree screen).
 import { Hono } from 'hono';
@@ -13,10 +14,16 @@ export const privacyRoutes = new Hono<{ Bindings: Env }>();
 
 privacyRoutes.post('/privacy', async (c) => {
   const u = await requirePlayer(c);
-  const body = (await c.req.json().catch(() => null)) as { showName?: unknown } | null;
-  if (typeof body?.showName !== 'boolean') return c.json({ error: 'invalid', field: 'showName' }, 400);
-  await c.env.DB.prepare('UPDATE players SET show_name = ? WHERE id = ?').bind(body.showName ? 1 : 0, u.id).run();
-  await forgetEverywhere(c.env, [u.id]);
+  const body = (await c.req.json().catch(() => null)) as { showName?: unknown; privateAccount?: unknown } | null;
+  const has = (k: 'showName' | 'privateAccount') => typeof body === 'object' && body != null && k in body;
+  if (!has('showName') && !has('privateAccount')) return c.json({ error: 'invalid', field: 'showName' }, 400);
+  for (const k of ['showName', 'privateAccount'] as const) if (has(k) && typeof body![k] !== 'boolean') return c.json({ error: 'invalid', field: k }, 400);
+  const db = c.env.DB;
+  const updates = [];
+  if (has('showName')) updates.push(db.prepare('UPDATE players SET show_name = ? WHERE id = ?').bind(body!.showName ? 1 : 0, u.id));
+  if (has('privateAccount')) updates.push(db.prepare('UPDATE players SET private_account = ? WHERE id = ?').bind(body!.privateAccount ? 1 : 0, u.id));
+  await db.batch(updates);
+  if (has('showName')) await forgetEverywhere(c.env, [u.id]);
   return c.json({ ok: true });
 });
 

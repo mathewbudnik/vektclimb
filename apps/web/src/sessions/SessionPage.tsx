@@ -10,16 +10,21 @@ import { HeartRateRow } from '../health/HeartRateRow';
 import { useRef, useState, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
 import { RemixIcon } from '../design/remixIcons';
-import { HOLD_HEX, PRIVATE_NOTE, PostMenu, sessionTitle, shareTitle } from '../feed/cards/SessionCard';
+import { HOLD_HEX, PostMenu, privateNote, sessionTitle, shareTitle } from '../feed/cards/SessionCard';
 import { Avatar, GYM_TZ, Header, Stats, gymName, inkOf, quiet } from '../feed/cards/parts';
 import { RespectBar, sessionRespectCache } from '../feed/Respect';
 import { sessionPath } from '../feed/share';
 import { ShareNote, useShare } from '../feed/ShareNote';
 import { WallDrawing } from '../feed/WallDrawing';
+import { useGameOn } from '../gym/useGameOn';
 import { PersonMenu } from '../safety/PersonMenu';
 import { useMe } from '../session';
 import { Comments } from './Comments';
+import { useAscentMenu } from './AscentMenu';
+import { refreshAfterAscentChange, whereToAfter, type AscentChange } from './ascentApi';
 import { climbTryNote } from './sessionCopy';
+import { problemHref } from '../spray/problemNav';
+import { openProblem } from '../spray/socialCopy';
 import { NOT_SCORED } from './SessionsSection';
 import { idFromParam, sessionDetailKey, useSessionDetail } from './useSessionDetail';
 
@@ -63,20 +68,78 @@ function BackButton({ go }: { go: (href: string) => void }) {
   );
 }
 
-function ClimbRow({ c }: { c: SessionDetail['climbs'][number] }) {
-  const hex = c.holdHex ?? HOLD_HEX[c.hold] ?? 'transparent';
-  const right = !c.scored && c.reason ? `Not scored: ${NOT_SCORED[c.reason]}` : !c.scored ? 'Not scored' : climbTryNote(c);
+type Menu = { trigger: ReactNode; panel: ReactNode };
+
+/** One of your own sends: the row with its ⋯, and the confirm or Edit panel under it. */
+function OwnClimbRow({ c, detail, gameOn, onChanged, onGone }: { c: SessionDetail['climbs'][number]; detail: SessionDetail; gameOn: boolean; onChanged: (change: AscentChange) => void; onGone: () => void }) {
+  const menu = useAscentMenu({ c, sessionDay: detail.day, gameOn, onChanged, onGone });
+  return <ClimbRow c={c} menu={menu} />;
+}
+
+const RING = 'outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-fg';
+
+/** A spray wall send: the server's label, no hold dot and no ⋯ menu (its edit and undo live on the problem page), and a link there. */
+function SprayClimbRow({ c, problemId, available, go }: { c: SessionDetail['climbs'][number]; problemId: string; available: boolean; go: (href: string) => void }) {
+  const href = problemHref(problemId, null);
+  const cells = (
+    <>
+      <span className="min-w-[34px] text-[15px] font-semibold tabular-nums">{c.grade}</span>
+      <span className="min-w-0 shrink truncate text-[15px]">{c.wall}</span>
+      <span className={`${quiet} min-w-0 flex-1 shrink-[2] truncate text-right`}>{climbTryNote(c)}</span>
+    </>
+  );
   return (
-    <li data-session-climb={c.ascentId} data-scored={c.scored} className="flex min-h-[52px] items-center gap-2.5 border-t border-hair px-4">
-      <span className="size-2 shrink-0 rounded-full ring-1 ring-fg/35" style={{ background: hex }} aria-hidden="true" />
-      <span className={`min-w-[34px] text-[15px] font-semibold tabular-nums ${c.scored ? '' : 'text-fg-muted'}`}>{c.grade}</span>
-      <span className={`min-w-0 shrink truncate text-[15px] ${c.scored ? '' : 'text-fg-muted'}`}>
-        {c.wall}
-        <span className="sr-only">, {c.hold.toLowerCase()}</span>
-      </span>
-      {/* The note takes what's left and shrinks twice as fast as the wall name, so a short name stays whole beside the play button. */}
-      <span className={`${quiet} min-w-0 flex-1 shrink-[2] truncate text-right`}>{right}</span>
-      {c.clipId && <WatchBeta climbId={c.climbId} clipId={c.clipId} name={`${c.grade} ${c.hold}`} label={`Watch beta, ${c.grade} ${c.wall}`} />}
+    <li data-session-climb={c.ascentId} data-scored="true" className="flex flex-col border-t border-hair px-4">
+      {!available ? (
+        <div className="flex min-h-11 items-center gap-2.5 py-3">{cells}</div>
+      ) : (
+      <a
+        href={href}
+        aria-label={openProblem(c.grade, c.wall)}
+        onClick={(e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+          e.preventDefault();
+          go(href);
+        }}
+        className={`vekt-press flex min-h-11 items-center gap-2.5 py-3 ${RING}`}
+      >
+        {cells}
+      </a>
+      )}
+      {c.note ? (
+        <p data-session-note className={`${quiet} pb-3 whitespace-pre-line break-words`}>
+          {c.note}
+        </p>
+      ) : null}
+    </li>
+  );
+}
+
+function ClimbRow({ c, menu }: { c: SessionDetail['climbs'][number]; menu?: Menu }) {
+  const hex = c.holdHex ?? HOLD_HEX[c.hold] ?? 'transparent';
+  // A game-off send is a plain send: the game is off at that gym, so nothing was missed.
+  const missed = !c.scored && c.reason !== 'game_off';
+  const right = missed && c.reason ? `Not scored: ${NOT_SCORED[c.reason]}` : missed ? 'Not scored' : climbTryNote(c);
+  return (
+    <li data-session-climb={c.ascentId} data-scored={!missed} className="flex flex-col border-t border-hair px-4">
+      <div className="flex min-h-[52px] items-center gap-2.5">
+        <span className="size-2 shrink-0 rounded-full ring-1 ring-fg/35" style={{ background: hex }} aria-hidden="true" />
+        <span className={`min-w-[34px] text-[15px] font-semibold tabular-nums ${missed ? 'text-fg-muted' : ''}`}>{c.grade}</span>
+        <span className={`min-w-0 shrink truncate text-[15px] ${missed ? 'text-fg-muted' : ''}`}>
+          {c.wall}
+          <span className="sr-only">, {c.hold.toLowerCase()}</span>
+        </span>
+        {/* The note takes what's left and shrinks twice as fast as the wall name, so a short name stays whole beside the play button. */}
+        <span className={`${quiet} min-w-0 flex-1 shrink-[2] truncate text-right`}>{right}</span>
+        {c.clipId && <WatchBeta climbId={c.climbId} clipId={c.clipId} name={`${c.grade} ${c.hold}`} label={`Watch beta, ${c.grade} ${c.wall}`} />}
+        {menu?.trigger}
+      </div>
+      {c.note ? (
+        <p data-session-note className={`${quiet} pb-3 whitespace-pre-line break-words`}>
+          {c.note}
+        </p>
+      ) : null}
+      {menu?.panel}
     </li>
   );
 }
@@ -96,10 +159,21 @@ function WatchBeta({ climbId, clipId, name, label }: { climbId: string; clipId: 
   );
 }
 
-function Body({ detail, now, focusComment, share, shareNote }: { detail: SessionDetail; now: number; focusComment: boolean; share: () => void; shareNote: ReactNode }) {
+function Body({ detail, now, focusComment, share, shareNote, go }: { detail: SessionDetail; now: number; focusComment: boolean; share: () => void; shareNote: ReactNode; go: (href: string) => void }) {
   const qc = useQueryClient();
+  const gameOn = useGameOn();
   const input = useRef<HTMLInputElement>(null);
+  const router = useRouter();
   const refresh = () => void qc.invalidateQueries({ queryKey: sessionDetailKey(detail.id) });
+  // A delete or a day move changes more than this page; the last climb gone leaves it (it would now say "isn't available").
+  const changed = (change: AscentChange) => {
+    const where = whereToAfter(change, detail.id, detail.climbs.length);
+    void refreshAfterAscentChange(qc);
+    if (where === 'back') {
+      if (window.history.length > 1) router.history.back();
+      else void router.navigate({ href: '/you' });
+    } else if (where !== 'stay') void router.navigate({ href: sessionPath(where.to) });
+  };
   const ink = inkOf(detail.person, detail.own);
   const inks = Object.fromEntries(detail.piecesTaken.map((w) => [w, ink]));
   const n = detail.climbs.length;
@@ -128,9 +202,7 @@ function Body({ detail, now, focusComment, share, shareNote }: { detail: Session
               {n} {n === 1 ? 'climb' : 'climbs'}
             </h2>
             <ul data-session-climbs className="flex flex-col">
-              {detail.climbs.map((c) => (
-                <ClimbRow key={c.ascentId} c={c} />
-              ))}
+              {detail.climbs.map((c) => (c.spray ? <SprayClimbRow key={c.ascentId} c={c} problemId={c.spray.problemId} available={c.spray.problemAvailable} go={go} /> : detail.own ? <OwnClimbRow key={c.ascentId} c={c} detail={detail} gameOn={gameOn} onChanged={changed} onGone={() => void refreshAfterAscentChange(qc)} /> : <ClimbRow key={c.ascentId} c={c} />))}
             </ul>
           </section>
         </>
@@ -139,7 +211,7 @@ function Body({ detail, now, focusComment, share, shareNote }: { detail: Session
       {detail.private ? (
         <div data-session-private className="flex flex-col gap-0.5 px-4 pt-3.5 pb-4">
           <p className="text-[15px] font-semibold text-fg-muted">Private</p>
-          <p className={quiet}>{PRIVATE_NOTE}</p>
+          <p className={quiet}>{privateNote(gameOn)}</p>
         </div>
       ) : (
         <div className="pt-1">
@@ -202,7 +274,7 @@ export function SessionView({ id, go, back, focusComment = false }: { id: string
         </a>
       </Quiet>
     );
-  else body = <Body detail={q.data} now={now} focusComment={focusComment} share={share} shareNote={<ShareNote note={note} />} />;
+  else body = <Body detail={q.data} now={now} focusComment={focusComment} share={share} shareNote={<ShareNote note={note} />} go={go} />;
 
   const shareButton = q.data ? (
     <button type="button" aria-label="Share this session" data-session-share onClick={share} className="vekt-press -mr-1 grid size-11 place-items-center">

@@ -3,38 +3,54 @@ import { isGymSlug, pieceName, sessionId, type SessionCard } from '@vekt/shared'
 import { allUnitNames } from '../inbox/items';
 import { inChunks, marks } from '../names';
 import { groupSessions, localDay, type GroupedSession, type SendRow } from '../sessionGroups';
+import { SPRAY_SEND_COLUMNS, SPRAY_SEND_FROM, SPRAY_SEND_LIVE } from '../spray/history';
 import { privateSessions } from './audience';
 import { feedPeople } from './person';
 import { emptyTally } from './reactions';
 import { feedContext, visibleTo, type FeedCtx } from './visible';
+import { NOT_VOID } from '../voids';
 
 const DAY_MS = 86_400_000;
 const MAX_GRADES = 8;
 
 export type FeedWindow = { since: number; now: number };
 
-export const SEND_COLUMNS = `a.id, a.user_id AS userId, a.wall_id AS wallId, a.logged_at AS at, a.is_flash AS flash, a.counts_for_territory AS counts,
+export const SEND_COLUMNS = `a.id, a.user_id AS userId, a.wall_id AS wallId, a.effective_at AS at, a.is_flash AS flash, a.counts_for_territory AS counts,
   a.hold_until AS holdUntil, a.reason, c.grade_label AS label, c.hold_color AS color, c.grade_numeric AS grade, w.name AS wall, g.slug AS slug, g.timezone AS tz, 0 AS xp`;
 export const SEND_FROM = `FROM ascents a JOIN climbs c ON c.id = a.climb_id JOIN walls w ON w.id = a.wall_id JOIN gyms g ON g.id = a.gym_id
-  JOIN players p ON p.id = a.user_id`;
+  JOIN players p ON p.id = a.user_id AND ${NOT_VOID}`;
 // Characters and deleted accounts never post; unscored sends never show. Held sends are dropped by groupSessions until the hold ends.
-const SEND_WHERE = 'a.counts_for_territory = 1 AND p.is_character = 0 AND p.deleted_at IS NULL AND a.logged_at > ? AND a.logged_at <= ?';
+// `since` and `until` are numbered placeholders: both arms of the statement read the same bound values.
+const SEND_WHERE = (since: string, until: string) =>
+  `(a.counts_for_territory = 1 OR a.reason = 'game_off') AND p.is_character = 0 AND p.deleted_at IS NULL AND a.logged_at > ${since} AND a.logged_at <= ${until}`;
+const SPRAY_WHERE = (since: string, until: string) =>
+  `${SPRAY_SEND_LIVE} AND p.is_character = 0 AND p.deleted_at IS NULL AND s.logged_at > ${since} AND s.logged_at <= ${until}`;
 
-export async function sendRows(db: D1Database, authors: string[] | { gymId: string }, w: FeedWindow): Promise<SendRow[]> {
-  if (!Array.isArray(authors)) {
-    const { results } = await db
-      .prepare(`SELECT ${SEND_COLUMNS} ${SEND_FROM} WHERE a.gym_id = ? AND ${SEND_WHERE}`)
-      .bind(authors.gymId, w.since, w.now)
-      .all<SendRow>();
-    return results;
-  }
-  return inChunks(authors, async (chunk) => {
-    const { results } = await db
-      .prepare(`SELECT ${SEND_COLUMNS} ${SEND_FROM} WHERE a.user_id IN (${marks(chunk.length)}) AND ${SEND_WHERE}`)
-      .bind(...chunk, w.since, w.now)
-      .all<SendRow>();
-    return results;
-  });
+// `at` is when the send happened (effective_at); milestones pass 'logged_at' to keep meaning when it arrived. The window is always on logged_at.
+// S5: spray sends come in the same statement (UNION ALL, so no extra statement per chunk) unless `opts.spray` is false: milestones leave
+// them out, because a grade milestone feeds a push and a spray send sends none.
+export async function sendRows(
+  db: D1Database,
+  authors: string[] | { gymId: string },
+  w: FeedWindow,
+  atColumn: 'effective_at' | 'logged_at' = 'effective_at',
+  opts: { spray?: boolean } = {},
+): Promise<(SendRow & { effectiveAt?: number })[]> {
+  // With 'logged_at' the send's own time still comes along as effectiveAt: the session a send belongs to is its day.
+  const late = atColumn === 'logged_at';
+  const withSpray = opts.spray !== false;
+  const ascentColumns = SEND_COLUMNS.replace('a.effective_at AS at', `a.${atColumn} AS at`) + (withSpray ? ', NULL AS problemId, NULL AS problemAvailable' : '') + (late ? ', a.effective_at AS effectiveAt' : '');
+  const sprayColumns = SPRAY_SEND_COLUMNS.replace('s.at AS at', `s.${atColumn === 'logged_at' ? 'logged_at' : 'at'} AS at`) + (late ? ', s.at AS effectiveAt' : '');
+  const ascents = (who: string, since: string, until: string) => `SELECT ${ascentColumns} ${SEND_FROM} WHERE ${who} AND ${SEND_WHERE(since, until)}`;
+  const spray = (who: string, since: string, until: string) => `SELECT ${sprayColumns} ${SPRAY_SEND_FROM} WHERE ${who} AND ${SPRAY_WHERE(since, until)}`;
+  const run = async (who: (side: 'a' | 's') => string, binds: (string | number)[], since: string, until: string) => {
+    const sql = !withSpray ? ascents(who('a'), since, until) : `${ascents(who('a'), since, until)} UNION ALL ${spray(who('s'), since, until)}`;
+    return (await db.prepare(sql).bind(...binds).all<SendRow>()).results;
+  };
+  if (!Array.isArray(authors)) return run((side) => `${side}.gym_id = ?1`, [authors.gymId, w.since, w.now], '?2', '?3');
+  return inChunks(authors, (chunk) =>
+    run((side) => `${side}.user_id IN (${chunk.map((_, i) => `?${i + 1}`).join(', ')})`, [...chunk, w.since, w.now], `?${chunk.length + 1}`, `?${chunk.length + 2}`),
+  );
 }
 
 const key = (userId: string, slug: string, day: string) => `${userId}|${slug}|${day}`;
@@ -115,7 +131,9 @@ export async function sessionCards(
   if (groups.length === 0) return [];
 
   const authorIds = [...new Set(groups.map((g) => g.userId))];
-  const sinceDay = new Date(window.since - DAY_MS).toISOString().slice(0, 10);
+  // A back-dated send's session can be older than the window: privacy, pieces and FA names must reach back to it.
+  const earliest = Math.min(window.since, ...groups.map((g) => g.start));
+  const sinceDay = new Date(earliest - DAY_MS).toISOString().slice(0, 10);
   const [{ people, hidden, gone }, priv] = await Promise.all([feedPeople(db, c, authorIds), privateSessions(db, authorIds, sinceDay)]);
   for (const id of hidden) c.hidden.add(id);
   for (const id of gone) c.gone.add(id);
@@ -151,8 +169,9 @@ export async function sessionCards(
     .filter((card) => visibleTo(viewerId, card, c));
   if (cards.length === 0) return [];
 
+  const reach = { since: earliest, now: window.now };
   const shownAuthors = [...new Set(cards.map((card) => card.person.userId))];
-  const [pieces, fa] = await Promise.all([piecesBySession(db, shownAuthors, window), faBySession(db, viewerId, shownAuthors, window)]);
+  const [pieces, fa] = await Promise.all([piecesBySession(db, shownAuthors, reach), faBySession(db, viewerId, shownAuthors, reach)]);
   const units = pieces.size > 0 ? await allUnitNames(db) : new Map<string, string>();
   for (const card of cards) {
     const k = key(card.person.userId, card.gym, card.day);

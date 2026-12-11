@@ -10,7 +10,10 @@ export const DAY = 24 * HOUR;
 export const NOW = Date.UTC(2026, 10, 18, 18, 0, 0);
 
 export type R2Stored = { bytes: Uint8Array; contentType: string | undefined };
-export type Fixture = { db: DatabaseSync; env: Env; events: SetEvent[]; kv: Map<string, string>; r2: Map<string, R2Stored> };
+/** `kv` holds the string values (as before); values put as bytes live in `bytes`, so existing tests keep their string typing. */
+export type Fixture = {
+  db: DatabaseSync; env: Env; events: SetEvent[]; kv: Map<string, string>; bytes: Map<string, Uint8Array>; r2: Map<string, R2Stored>;
+};
 
 type StubRange = { offset?: number; length?: number; suffix?: number };
 
@@ -53,6 +56,7 @@ export function fixture(opts: { beta?: boolean } = {}): Fixture {
     ('w1', 'sst', 'The Arch', '[]', '{}', 0), ('w2', 'sst', 'Cave', '[]', '{}', 1)`);
   const events: SetEvent[] = [];
   const kv = new Map<string, string>();
+  const bytes = new Map<string, Uint8Array>();
   const r2 = new Map<string, R2Stored>();
   const room = {
     getState: async () => ({ layers: [] }),
@@ -62,9 +66,22 @@ export function fixture(opts: { beta?: boolean } = {}): Fixture {
   const env = {
     DB: d1(db),
     BLOBS: {
-      put: async (k: string, v: string) => void kv.set(k, v),
-      get: async (k: string) => kv.get(k) ?? null,
-      delete: async (k: string) => void kv.delete(k),
+      put: async (k: string, v: string | ArrayBuffer | Uint8Array) => {
+        kv.delete(k);
+        bytes.delete(k);
+        if (typeof v === 'string') kv.set(k, v);
+        else bytes.set(k, new Uint8Array(v instanceof Uint8Array ? v : new Uint8Array(v)).slice());
+      },
+      get: async (k: string, type?: 'text' | 'arrayBuffer') => {
+        const b = bytes.get(k);
+        if (type === 'arrayBuffer') return b ? b.slice().buffer : kv.has(k) ? new TextEncoder().encode(kv.get(k)).buffer : null;
+        if (b) return new TextDecoder().decode(b);
+        return kv.get(k) ?? null;
+      },
+      delete: async (k: string) => {
+        kv.delete(k);
+        bytes.delete(k);
+      },
     },
     GYM_ROOM: { idFromName: (n: string) => n, get: () => room },
     ENVIRONMENT: 'preview',
@@ -73,7 +90,7 @@ export function fixture(opts: { beta?: boolean } = {}): Fixture {
     PREVIEW_LOGIN_KEY: 'a'.repeat(32),
     ...(opts.beta === false ? {} : { BETA: r2Stub(r2) }),
   } as unknown as Env;
-  return { db, env, events, kv, r2 };
+  return { db, env, events, kv, bytes, r2 };
 }
 
 export const addPlayer = (db: DatabaseSync, id: string, name = id) =>

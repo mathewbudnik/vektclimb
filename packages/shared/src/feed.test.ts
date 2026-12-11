@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FeedReactionBodySchema, FeedResponseSchema, parseSessionId, sessionId } from './feed';
+import { CLIMB_COMMENTS_PAGE, ClimbCommentsPageSchema, FeedReactionBodySchema, FeedResponseSchema, parseSessionId, sessionId } from './feed';
 
 const person = { userId: 'u1', name: 'Ada', ink: 'teal', grade: 'V4', followable: true, following: false };
 const tally = { counts: { SEND: 0, BURL: 1, CLEAN: 0, RESPECT: 2 }, mine: ['BURL'] };
@@ -55,4 +55,18 @@ describe('FeedResponseSchema', () => {
   it('rejects an unknown card type', () => {
     expect(FeedResponseSchema.safeParse({ cards: [{ type: 'post', id: 'x', at: 1 }], nextBefore: null, caughtUp: false, suggestions: null }).success).toBe(false);
   });
+});
+
+describe('ClimbCommentsPageSchema', () => {
+  const comment = { id: 'k1', author: person, body: 'Sharp crimp', at: 5, own: false };
+  it('accepts a page, with and without a cursor', () => {
+    expect(ClimbCommentsPageSchema.safeParse({ items: [comment], total: 25, nextCursor: '5:k1' }).success).toBe(true);
+    expect(ClimbCommentsPageSchema.safeParse({ items: [], total: 0, nextCursor: null }).success).toBe(true);
+  });
+  it('refuses a negative or fractional total and a missing cursor key', () => {
+    expect(ClimbCommentsPageSchema.safeParse({ items: [], total: -1, nextCursor: null }).success).toBe(false);
+    expect(ClimbCommentsPageSchema.safeParse({ items: [], total: 1.5, nextCursor: null }).success).toBe(false);
+    expect(ClimbCommentsPageSchema.safeParse({ items: [], total: 0 }).success).toBe(false);
+  });
+  it('pages by 20', () => expect(CLIMB_COMMENTS_PAGE).toBe(20));
 });

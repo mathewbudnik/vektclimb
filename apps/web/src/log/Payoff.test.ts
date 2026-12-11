@@ -5,7 +5,7 @@ import { predictPoints } from './Payoff';
 
 const bands = DEFAULT_CONFIG.tierBands;
 const climb = (gradeNumeric: number): GymClimb => ({
-  id: `c${gradeNumeric}`, wallId: 'w', setId: 's', grade: `V${gradeNumeric}`, gradeNumeric, holdColor: '#000', holdColor2: null, spatialIndex: 0, isFeature: false, faName: null,
+  id: `c${gradeNumeric}`, wallId: 'w', setId: 's', grade: `V${gradeNumeric}`, gradeNumeric, holdColor: '#000', holdColor2: null, spatialIndex: 0, isFeature: false, faName: null, setAt: null, tags: [],
 });
 
 describe('predictPoints: stand-in tier', () => {

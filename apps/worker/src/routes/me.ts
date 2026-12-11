@@ -23,6 +23,7 @@ import { gradeBadges } from '../grade';
 import { gymLeague, standings } from '../league';
 import type { Env } from '../index';
 import { forgetEverywhere } from '../names';
+import { NOT_VOID } from '../voids';
 import { gymFromQuery, type GymRow } from './gymParam';
 import { pushPrefsOf } from './push';
 
@@ -50,15 +51,18 @@ meRoutes.get('/', async (c) => {
       .first<{ kaya_username: string }>(),
     db.prepare('SELECT crew_id FROM crew_members WHERE user_id = ?').bind(u.id).first<{ crew_id: string }>(),
     db
-      .prepare('SELECT show_name, name_reset, suspended_until, ink, home_gym_id, terms_version FROM players WHERE id = ?')
+      .prepare('SELECT show_name, private_account, name_reset, suspended_until, ink, home_gym_id, terms_version, height_cm, reach_cm FROM players WHERE id = ?')
       .bind(u.id)
       .first<{
         show_name: number;
+        private_account: number;
         name_reset: number;
         suspended_until: number | null;
         ink: string | null;
         home_gym_id: string | null;
         terms_version: string | null;
+        height_cm: number | null;
+        reach_cm: number | null;
       }>(),
     pushPrefsOf(db, u.id),
     db
@@ -84,6 +88,7 @@ meRoutes.get('/', async (c) => {
     crewId: crew?.crew_id ?? null,
     ink: InkIdSchema.safeParse(privacy?.ink).data ?? null,
     showName: privacy?.show_name !== 0,
+    privateAccount: privacy?.private_account === 1,
     deletedAt: u.deletedAt,
     // Only asked for once the name can be saved: a suspended player keeps the generated name until then.
     nameReset: privacy?.name_reset === 1 && !(privacy.suspended_until != null && privacy.suspended_until > Date.now()),
@@ -92,6 +97,7 @@ meRoutes.get('/', async (c) => {
     gradeSeen: seen ? { consistent: seen.seen_consistent, hardest: seen.seen_hardest } : null,
     push: { ...(pushPrefs ?? PUSH_DEFAULTS), devices: Number(devices?.n ?? 0) },
     termsAccepted: privacy?.terms_version === TERMS_VERSION,
+    body: { heightCm: privacy?.height_cm ?? null, reachCm: privacy?.reach_cm ?? null },
   };
   c.header('Cache-Control', 'no-store');
   return c.json(me);
@@ -225,14 +231,14 @@ meRoutes.get('/profile', async (c) => {
 
   const [xpRow, sends, banners, faNames, faRights, history, leagueHist, podiumRow] = await Promise.all([
     db.prepare('SELECT COALESCE(SUM(xp), 0) AS xp FROM xp_ledger WHERE user_id = ?').bind(u.id).first<{ xp: number }>(),
-    // One row per unique climb: counting, verified-for-territory, not held.
+    // One row per unique climb: counting (or sent at a game-off gym), verified-for-territory, not held.
     db
       .prepare(
         `SELECT c.style_tags_json AS tags, s.wall_id AS wall_id, a.gym_id AS gym_id, c.scout_locked_at AS locked_at, c.consensus_styles_json AS consensus,
                 (SELECT cs.styles_json FROM climb_scouts cs WHERE cs.climb_id = a.climb_id AND cs.user_id = a.user_id) AS own_vote
          FROM ascents a
          JOIN climbs c ON c.id = a.climb_id JOIN sets s ON s.id = c.set_id
-         WHERE a.user_id = ? AND a.counts_for_territory = 1 AND (a.hold_until IS NULL OR a.hold_until <= ?)
+         WHERE a.user_id = ? AND (a.counts_for_territory = 1 OR a.reason = 'game_off') AND (a.hold_until IS NULL OR a.hold_until <= ?) AND ${NOT_VOID}
          GROUP BY a.climb_id`,
       )
       .bind(u.id, Date.now())

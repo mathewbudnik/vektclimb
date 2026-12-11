@@ -13,6 +13,7 @@ async function fetchMe(gym: GymSlug, qc: QueryClient): Promise<Me | null> {
   if (res.status === 401) {
     qc.removeQueries({ queryKey: [MY_CLIMBS_KEY] });
     qc.removeQueries({ queryKey: PROJECTS_KEY });
+    void import('./spray/sessionReset').then((m) => m.clearSpraySession(qc));
     return null;
   }
   if (!res.ok) throw new Error(`/api/me → ${res.status}`);

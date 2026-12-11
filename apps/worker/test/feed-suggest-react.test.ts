@@ -65,6 +65,20 @@ const send = (user: string, at: number, o: { wall?: string; label?: string; grad
 const sessionOf = (id: string, day = TODAY) => `${id}:sst:${day}`;
 
 describe('suggestions', () => {
+  it('counts game-off sends, not unscored ones', async () => {
+    const a = await player('Ada');
+    const b = await player('Bo');
+    const c = await player('Cy');
+    const off = (user: string, at: number, reason: string) => {
+      const id = send(user, at);
+      f.db.exec(`update ascents set counts_for_territory = 0, reason = '${reason}' where id = '${id}'`);
+    };
+    off(a.id, NOW - 5 * DAY, 'game_off');
+    off(b.id, NOW - 4 * DAY, 'game_off');
+    off(c.id, NOW - 3 * DAY, 'stale');
+    expect((await suggestions(f.env.DB, a.id, 'sst', NOW)).map((p) => p.userId)).toEqual([b.id]);
+  });
+
   it('a climber who follows nobody gets climbers on the same walls, most shared first, and the gym page below', async () => {
     const a = await player('Ada');
     const b = await player('Bo');

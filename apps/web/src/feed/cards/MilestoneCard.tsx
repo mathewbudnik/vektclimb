@@ -4,7 +4,7 @@ import type { MilestoneCard as MilestoneCardData } from '@vekt/shared';
 import { useState } from 'react';
 import { reactFeed } from '../api';
 import { feedKey } from '../useFeed';
-import { Avatar, Header, age, card as cardClass, num, patchCard, pill, quiet, title, type CardProps } from './parts';
+import { Avatar, Header, PersonAvatarLink, PersonName, age, card as cardClass, num, patchCard, pill, quiet, title, type CardProps } from './parts';
 
 export function milestoneTitle(card: MilestoneCardData, you: boolean): string {
   const name = you ? 'You' : card.person.name;
@@ -15,7 +15,7 @@ export function milestoneTitle(card: MilestoneCardData, you: boolean): string {
 
 const countLine = (n: number) => (n === 1 ? '1 climber congratulated' : `${n} climbers congratulated`);
 
-export function MilestoneCard({ card, view, now, meId }: CardProps<MilestoneCardData> & { meId: string | null }) {
+export function MilestoneCard({ card, view, now, meId, go }: CardProps<MilestoneCardData> & { meId: string | null; go?: (href: string) => void }) {
   const qc = useQueryClient();
   const [error, setError] = useState(false);
   const you = card.person.userId === meId;
@@ -36,7 +36,15 @@ export function MilestoneCard({ card, view, now, meId }: CardProps<MilestoneCard
 
   return (
     <article data-feed-card="milestone" className={`${cardClass} pb-3.5`}>
-      <Header avatar={<Avatar name={card.person.name} you={you} />} name={you ? 'You' : card.person.name} meta={age(card.at, now)} />
+      <Header
+        avatar={
+          <PersonAvatarLink person={card.person} you={you} go={go}>
+            <Avatar name={card.person.name} you={you} />
+          </PersonAvatarLink>
+        }
+        name={<PersonName person={card.person} you={you} go={go} />}
+        meta={age(card.at, now)}
+      />
       <h3 className={title}>{milestoneTitle(card, you)}</h3>
       <p className={`${quiet} px-4 pt-1`}>{card.detail}</p>
       {(!you || card.congrats > 0) && (

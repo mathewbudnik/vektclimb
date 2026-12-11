@@ -2,7 +2,7 @@ import { Link, Navigate, Outlet, createRootRoute, createRoute, createRouter, laz
 import { useQueryClient } from '@tanstack/react-query';
 import { MotionConfig } from 'motion/react';
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef } from 'react';
-import type { FeedView } from '@vekt/shared';
+import { SPRAY_LIST_PARAM_MAX, type FeedView } from '@vekt/shared';
 import { DitherDefs } from './design/Dither';
 import { Frame } from './design/Frame';
 import { whenIdle } from './design/idle';
@@ -13,9 +13,10 @@ import { TabBar } from './design/TabBar';
 import { useResolvedTheme } from './design/themeMode';
 import { CheckInProvider } from './log/CheckInStatus';
 import { LogQueueProvider, QueueBanner } from './log/useLogQueue';
-import type { MapView } from './map/print';
-import { logFromSearch } from './map/wallParam';
+import { homeSearch } from './map/wallParam';
 import { MapScreen } from './screens/Map';
+import { GymPageLoading } from './gympage/GymPageLoading';
+import { SprayWallLoading } from './spray/SprayWallLoading';
 import { useMe } from './session';
 import { isSetterPath, setterRoutes } from './setter/routes';
 import { PALETTE } from './styles/palette';
@@ -27,9 +28,25 @@ const StackScreen = lazyRouteComponent(() => import('./screens/Stack'), 'StackSc
 const FeedScreen = lazyRouteComponent(() => import('./screens/Feed'), 'FeedScreen');
 const ProfileScreen = lazyRouteComponent(() => import('./screens/Profile'), 'ProfileScreen');
 const SessionScreen = lazyRouteComponent(() => import('./sessions/SessionPage'), 'SessionScreen');
+const ClimberScreen = lazyRouteComponent(() => import('./climber/ClimberScreen'), 'ClimberScreen');
+const ClimbScreen = lazyRouteComponent(() => import('./climb/ClimbScreen'), 'ClimbScreen');
 const InboxScreen = lazyRouteComponent(() => import('./screens/Inbox'), 'InboxScreen');
 const SettingsScreen = lazyRouteComponent(() => import('./screens/Settings'), 'SettingsScreen');
 const ProjectsScreen = lazyRouteComponent(() => import('./projects/ProjectsScreen'), 'ProjectsScreen');
+const ListsScreen = lazyRouteComponent(() => import('./lists/ListsScreen'), 'ListsScreen');
+const ListPage = lazyRouteComponent(() => import('./lists/ListPage'), 'ListPage');
+const GymPageScreen = lazyRouteComponent(() => import('./gympage/GymPage'), 'GymPageScreen');
+const SprayWallScreen = lazyRouteComponent(() => import('./spray/SprayWallScreen'), 'SprayWallScreen');
+const HoldEditorScreen = lazyRouteComponent(() => import('./spray/HoldEditor'), 'HoldEditorScreen');
+const ProblemNewScreen = lazyRouteComponent(() => import('./spray/ProblemSetter'), 'ProblemNewScreen');
+const ProblemEditScreen = lazyRouteComponent(() => import('./spray/ProblemSetter'), 'ProblemEditScreen');
+const ProblemViewScreen = lazyRouteComponent(() => import('./spray/ProblemView'), 'ProblemViewScreen');
+const PastVersionsScreen = lazyRouteComponent(() => import('./spray/PastVersions'), 'PastVersionsScreen');
+const PastPhotoScreen = lazyRouteComponent(() => import('./spray/PastPhoto'), 'PastPhotoScreen');
+const SprayListScreen = lazyRouteComponent(() => import('./spray/SprayListPage'), 'SprayListScreen');
+const SprayWallSavedScreen = lazyRouteComponent(() => import('./spray/SprayListPage'), 'SavedScreen');
+const ListsLoading = () => <p className="px-4 py-6 text-[15px] text-fg-muted" aria-busy="true">Loading your lists</p>;
+const ListLoading = () => <p className="px-4 py-6 text-[15px] text-fg-muted" aria-busy="true">Loading the list</p>;
 const DeleteAccountScreen = lazyRouteComponent(() => import('./screens/DeleteAccount'), 'DeleteAccountScreen');
 const RestoreScreen = lazyRouteComponent(() => import('./screens/Restore'), 'RestoreScreen');
 const OnboardingScreen = lazyRouteComponent(() => import('./screens/Onboarding'), 'OnboardingScreen');
@@ -189,10 +206,7 @@ const routeTree = rootRoute.addChildren([
     component: MapScreen,
     // `?view=individual` prints each climber's own ink and `?view=crew` the crews'; with neither, the remembered choice holds (Individual at first).
     // `?log=true` is the tab bar's Log button: the map asks where you climbed.
-    validateSearch: (search: Record<string, unknown>): { view?: MapView; log?: true } => ({
-      ...(search.view === 'individual' || search.view === 'crew' ? { view: search.view as MapView } : {}),
-      ...(logFromSearch(search) ? { log: true as const } : {}),
-    }),
+    validateSearch: homeSearch,
   }),
   createRoute({ getParentRoute: () => rootRoute, path: '/stack', component: StackScreen }),
   createRoute({
@@ -214,8 +228,34 @@ const routeTree = rootRoute.addChildren([
     validateSearch: (search: Record<string, unknown>): { comment?: true } =>
       search.comment === true || search.comment === 1 || search.comment === '1' || search.comment === 'true' ? { comment: true } : {},
   }),
+  // One climber's page, opened from a name in the feed.
+  createRoute({ getParentRoute: () => rootRoute, path: '/climber/$id', component: ClimberScreen }),
+  // One climb's page, opened from the wall sheet's rows.
+  createRoute({ getParentRoute: () => rootRoute, path: '/climb/$id', component: ClimbScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/inbox', component: InboxScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/projects', component: ProjectsScreen }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/lists', component: ListsScreen, pendingComponent: ListsLoading, pendingMs: 0 }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/lists/$id', component: ListPage, pendingComponent: ListLoading, pendingMs: 0 }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/gym/$slug', component: GymPageScreen, pendingComponent: GymPageLoading, pendingMs: 0 }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/spray/$wallId', component: SprayWallScreen, pendingComponent: SprayWallLoading, pendingMs: 0 }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/spray/$wallId/holds', component: HoldEditorScreen, pendingComponent: SprayWallLoading, pendingMs: 0 }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/spray/$wallId/new', component: ProblemNewScreen, pendingComponent: SprayWallLoading, pendingMs: 0 }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/spray/$wallId/past', component: PastVersionsScreen, pendingComponent: SprayWallLoading, pendingMs: 0 }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/spray/$wallId/past/$photoId', component: PastPhotoScreen, pendingComponent: SprayWallLoading, pendingMs: 0 }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/spray/$wallId/saved', component: SprayWallSavedScreen, pendingComponent: SprayWallLoading, pendingMs: 0 }),
+  // The static `list` segment ranks above `$wallId`, as `problem` does: /spray/list/abc is a list, never a wall called "list".
+  createRoute({ getParentRoute: () => rootRoute, path: '/spray/list/$listId', component: SprayListScreen, pendingComponent: SprayWallLoading, pendingMs: 0 }),
+  // The static `problem` segment ranks above `$wallId`, so /spray/problem/abc is a problem and never a wall called "problem".
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/spray/problem/$problemId',
+    // `list` is the problem list this problem was opened from (a browse key), for Previous and Next.
+    validateSearch: (s: Record<string, unknown>): { list?: string } => (typeof s.list === 'string' && s.list.length <= SPRAY_LIST_PARAM_MAX ? { list: s.list } : {}),
+    component: ProblemViewScreen,
+    pendingComponent: SprayWallLoading,
+    pendingMs: 0,
+  }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/spray/problem/$problemId/edit', component: ProblemEditScreen, pendingComponent: SprayWallLoading, pendingMs: 0 }),
   createRoute({ getParentRoute: () => rootRoute, path: '/settings', component: SettingsScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/settings/delete', component: DeleteAccountScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/restore', component: RestoreScreen }),

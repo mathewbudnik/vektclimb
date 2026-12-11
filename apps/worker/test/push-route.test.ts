@@ -5,6 +5,7 @@ import { app } from '../src/index';
 import { NOW, fixture, type Fixture } from './sets-fixture';
 
 const ORIGIN = 'http://localhost';
+const DEFAULTS = { wallTaken: true, newSet: true, league: true, crewSend: false, quiet: true, comment: true, reply: true, respect: true, follow: true, friendGrade: true };
 let f: Fixture;
 let ip = 0;
 
@@ -54,7 +55,7 @@ describe('/api/push', () => {
 
   it('subscribe stores a device and me reports devices 1', async () => {
     const a = await player('Ada');
-    expect((await me(a)).push).toEqual({ wallTaken: true, newSet: true, league: true, crewSend: false, quiet: true, devices: 0 });
+    expect((await me(a)).push).toEqual({ ...DEFAULTS, devices: 0 });
     const res = await subscribe(a, 1);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true });
@@ -88,15 +89,27 @@ describe('/api/push', () => {
     expect(rows().map((r) => r.user_id)).toEqual([b.id]);
   });
 
-  it('prefs saves a partial update and returns all five', async () => {
+  it('prefs saves a partial update and returns all ten', async () => {
     const a = await player('Ada');
     const res = await call('POST', '/api/push/prefs', { crewSend: true, quiet: false }, a.cookie);
     expect(res.status).toBe(200);
-    const all = { wallTaken: true, newSet: true, league: true, crewSend: true, quiet: false };
+    const all = { ...DEFAULTS, crewSend: true, quiet: false };
     expect(await res.json()).toEqual(all);
     expect(await (await call('POST', '/api/push/prefs', { league: false }, a.cookie)).json()).toEqual({ ...all, league: false });
     expect((await me(a)).push).toEqual({ ...all, league: false, devices: 0 });
     expect((await call('POST', '/api/push/prefs', { league: 'no' }, a.cookie)).status).toBe(400);
+  });
+
+  it('the five social switches default on and round-trip; a bad value is 400', async () => {
+    const a = await player('Ada');
+    expect(await (await call('POST', '/api/push/prefs', {}, a.cookie)).json()).toMatchObject({ comment: true, reply: true, respect: true, follow: true, friendGrade: true });
+    const off = await call('POST', '/api/push/prefs', { comment: false, reply: false, respect: false, follow: false, friendGrade: false }, a.cookie);
+    expect(await off.json()).toEqual({ ...DEFAULTS, comment: false, reply: false, respect: false, follow: false, friendGrade: false });
+    expect(f.db.prepare('select push_comment c, push_reply r, push_respect p, push_follow f, push_friend_grade g from players where id = ?').get(a.id)).toEqual({ c: 0, r: 0, p: 0, f: 0, g: 0 });
+    expect(await (await call('POST', '/api/push/prefs', { friendGrade: true }, a.cookie)).json()).toMatchObject({ friendGrade: true, comment: false });
+    const bad = await call('POST', '/api/push/prefs', { friendGrade: 'yes' }, a.cookie);
+    expect(bad.status).toBe(400);
+    expect(await bad.json()).toEqual({ error: 'invalid', field: 'friendGrade' });
   });
 
   it('subscribe rejects a non-https endpoint with 400', async () => {

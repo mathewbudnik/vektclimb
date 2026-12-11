@@ -3,7 +3,9 @@ import { DEFAULT_GYM, GoalBodySchema, isGymSlug, pieceName, type Weeks } from '@
 import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
 import type { Env } from '../index';
+import { spraySendsOf } from '../spray/history';
 import { goalRowWeek, weeksOf, type GoalRow, type WeekRow } from '../weeks';
+import { NOT_VOID } from '../voids';
 
 const FALLBACK_TZ = 'America/Chicago';
 
@@ -14,10 +16,10 @@ async function weeksFor(env: Env, userId: string, now: number): Promise<Weeks> {
   const home = await db.prepare('SELECT timezone FROM gyms WHERE slug = ?').bind(DEFAULT_GYM).first<{ timezone: string }>();
   const { results } = await db
     .prepare(
-      `SELECT a.id, a.logged_at AS at, a.is_flash AS flash, c.grade_numeric AS grade, w.name AS wall, g.slug AS slug, g.timezone AS tz
+      `SELECT a.id, a.effective_at AS at, a.is_flash AS flash, c.grade_numeric AS grade, w.name AS wall, g.slug AS slug, g.timezone AS tz
        FROM ascents a JOIN climbs c ON c.id = a.climb_id JOIN walls w ON w.id = a.wall_id JOIN gyms g ON g.id = a.gym_id
-       WHERE a.user_id = ? AND a.logged_at <= ?
-       ORDER BY a.logged_at, a.id`,
+       WHERE a.user_id = ? AND ${NOT_VOID} AND a.effective_at <= ?
+       ORDER BY a.effective_at, a.id`,
     )
     .bind(userId, now)
     .all<Row>();
@@ -31,6 +33,11 @@ async function weeksFor(env: Env, userId: string, now: number): Promise<Weeks> {
     if (!isGymSlug(r.slug)) continue;
     rows.push({ id: r.id, at: r.at, flash: r.flash === 1, grade: r.grade, wall: pieceName(r.slug, r.wall), slug: r.slug, tz: r.tz });
   }
+  // S5: spray sends count toward the goal (their wall already reads `Spray wall · …`).
+  for (const r of await spraySendsOf(db, userId, { since: 0, until: now })) {
+    if (isGymSlug(r.slug)) rows.push({ id: r.id, at: r.at, flash: r.flash === 1, grade: r.grade, wall: r.wall, slug: r.slug, tz: r.tz });
+  }
+  rows.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   return weeksOf(rows, goalRows, now, home?.timezone ?? FALLBACK_TZ);
 }
 

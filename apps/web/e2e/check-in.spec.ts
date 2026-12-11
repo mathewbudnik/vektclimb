@@ -11,7 +11,7 @@ const SST = { latitude: 29.7712244, longitude: -95.3774621 };
 const FAR = { latitude: 30.2672, longitude: -97.7431 };
 const json = (r: Route, body: unknown, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
-/** Signed in at Silver Street. /api/checkin says checked_in for a position within 0.01 degrees of the gym; /api/log marks a send stale when it is from before today. */
+/** Signed in at Silver Street. /api/checkin says checked_in for a position within 0.01 degrees of the gym; /api/log marks a send stale when it carries an earlier `day`. */
 async function mockApi(page: Page) {
   await page.addInitScript(() => localStorage.setItem('vekt.pushAsk', JSON.stringify({ notNow: 0, lastAt: 0, done: true })));
   const posts: LogRequest[] = [];
@@ -45,11 +45,9 @@ async function mockApi(page: Page) {
     if (hold.gate) await hold.gate;
     const req = r.request().postDataJSON() as LogRequest;
     posts.push(req);
-    const midnight = new Date();
-    midnight.setHours(0, 0, 0, 0);
     const res: LogResponse = {
       accepted: req.sends.map((s) => {
-        const stale = s.tappedAt < midnight.getTime();
+        const stale = s.day !== undefined;
         return {
           clientId: s.clientId,
           ascentId: `a-${s.clientId}`,
@@ -67,6 +65,12 @@ async function mockApi(page: Page) {
   });
   return { posts, checkins, hold };
 }
+
+/** A calendar day in the gym's zone (Chicago, the page's default), `back` days before today. */
+const gymDay = (back: number) => {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(Date.now());
+  return new Date(Date.parse(`${today}T12:00:00Z`) - back * 86_400_000).toISOString().slice(0, 10);
+};
 
 /** How many times the page asked the phone for a position. */
 const countPositionAsks = (page: Page) =>
@@ -130,17 +134,44 @@ test.describe('at the gym, location allowed', () => {
     await expect(yesterday).toHaveAttribute('aria-pressed', 'false');
     await yesterday.click();
     await expect(yesterday).toHaveAttribute('aria-pressed', 'true');
-    const before = Date.now();
     await sheet.getByRole('button', { name: 'LOG 1' }).click();
     await expect(page.locator('[data-payoff-line]')).toHaveCount(0);
     await expect(sheet.locator('[data-log-result]')).toContainText('1 sent, saved', { timeout: 6000 });
     await expect(sheet.locator('[data-log-notice]')).toContainText('same-day check-in');
     expect(posts).toHaveLength(1);
-    const midnight = new Date(before);
-    midnight.setHours(0, 0, 0, 0);
-    expect(posts[0]!.sends[0]!.tappedAt).toBe(midnight.getTime() - 60_000);
+    // The send names the gym's yesterday and keeps the press time as tappedAt.
+    expect(posts[0]!.sends[0]!.day).toBe(gymDay(1));
+    expect(Math.abs(posts[0]!.sends[0]!.tappedAt - Date.now())).toBeLessThan(5000);
     // Today's position says nothing about yesterday.
     expect(posts[0]!.sends[0]!.geo).toBeNull();
+  });
+
+  test('Pick a date: the confirm line names the day, the send carries it with no position and no fix', async ({ page }) => {
+    const { posts } = await mockApi(page);
+    await page.goto('/');
+    const sheet = await markOne(page);
+    const day = gymDay(5);
+    const input = sheet.locator('input[data-log-when="pick"]');
+    await expect(input).toHaveAttribute('max', gymDay(0));
+    await expect(input).toHaveAttribute('min', gymDay(83));
+    expect((await input.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await input.fill(day);
+    await expect(sheet.locator('[data-log-when-confirm]')).toContainText('Logging for');
+    await expect(sheet.locator('[data-log-when="today"]')).toHaveAttribute('aria-pressed', 'false');
+    await sheet.getByRole('button', { name: 'LOG 1' }).click();
+    await expect(sheet.locator('[data-log-result]')).toContainText('1 sent, saved', { timeout: 6000 });
+    expect(posts).toHaveLength(1);
+    expect(posts[0]!.sends[0]!.day).toBe(day);
+    expect(posts[0]!.sends[0]!.geo).toBeNull();
+  });
+
+  test('a send with no earlier day carries no day', async ({ page }) => {
+    const { posts } = await mockApi(page);
+    await page.goto('/');
+    const sheet = await markOne(page);
+    await sheet.getByRole('button', { name: 'LOG 1' }).click();
+    await expect.poll(() => posts.length, { timeout: 6000 }).toBe(1);
+    expect('day' in posts[0]!.sends[0]!).toBe(false);
   });
 
   test('after a Yesterday log, the next climb on the same piece goes out as today', async ({ page }) => {

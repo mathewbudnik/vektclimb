@@ -25,7 +25,7 @@ type Labels = { report?: string };
 export function PersonMenu({ userId, name, className, onChanged, labels }: { userId: string; name: string; className?: string; onChanged?: () => void; labels?: Labels }) {
   const me = useMe().data ?? null;
   const crew = useCrew(me?.crewId != null).data?.members ?? [];
-  const reported = useMyReports(me !== null).player.has(userId);
+  const reported = useMyReports(me?.profileComplete === true).player.has(userId);
   const crewmate = crew.some((m) => m.userId === userId && !m.you);
   // "A climber" you made by reporting them keeps the menu, so you can still block them; anyone else's doesn't.
   const offered = me !== null && userId !== me.id && (name !== HIDDEN_NAME || crewmate || reported);
@@ -37,7 +37,7 @@ export function ReportMenu({ target, name, className }: { target: { type: 'crew'
   const me = useMe().data ?? null;
   const complete = me?.profileComplete === true;
   const profile = useProfile(target.type === 'fa' && complete);
-  const reported = useMyReports(me !== null)[target.type].has(target.id);
+  const reported = useMyReports(complete)[target.type].has(target.id);
   // An FA you named: unknown while your profile loads. Without a finished profile you can't have named one.
   // A clip: the caller offers this only on someone else's.
   const yours =

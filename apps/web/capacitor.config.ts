@@ -3,6 +3,10 @@ import type { CapacitorConfig } from '@capacitor/cli';
 // Launch-screen indigo: the middle of the icon's background gradient (#8A2BFF -> #5200C2).
 const INDIGO = '#6E16E0';
 
+// Only `npm run android:local` sets CAP_ANDROID_LOCAL: it lets the emulator reach the host machine over plain http.
+// An env var like VITE_API_BASE never turns cleartext on by itself.
+const localApi = process.env.CAP_ANDROID_LOCAL === '1';
+
 const config: CapacitorConfig = {
   appId: 'com.vektclimb.app',
   appName: 'VEKT',
@@ -11,6 +15,10 @@ const config: CapacitorConfig = {
   ios: {
     contentInset: 'never',
   },
+  android: {
+    allowMixedContent: localApi,
+  },
+  ...(localApi ? { server: { cleartext: true } } : {}),
   plugins: {
     Keyboard: {
       resize: 'body',

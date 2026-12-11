@@ -1,19 +1,25 @@
-import type { AdminAction, AdminReports, Report, ReportTarget } from '@vekt/shared';
+import { IMPORT_MAX_BYTES, type AdminAction, type AdminReports, type ImportList, type ImportPreview, type ImportResult, type Report, type ReportTarget } from '@vekt/shared';
 import { ApiError } from '../session';
+import { fileNameFrom } from './exportFile';
 
-/** Private mode: false hides your name from people outside your crew. */
-export async function postPrivacy(showName: boolean): Promise<void> {
+async function postPrivacyKey(body: { showName: boolean } | { privateAccount: boolean }): Promise<void> {
   const res = await fetch('/api/me/privacy', {
     method: 'POST',
     credentials: 'same-origin',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ showName }),
+    body: JSON.stringify(body),
   });
   if (!res.ok) {
     const json = (await res.json().catch(() => ({}))) as { error?: string; field?: string };
     throw new ApiError(res.status, json.error ?? 'failed', json.field);
   }
 }
+
+/** Private mode: false hides your name from people outside your crew. */
+export const postPrivacy = (showName: boolean) => postPrivacyKey({ showName });
+
+/** Private account: true cuts your climber page down to your name for everyone else. */
+export const postPrivateAccount = (on: boolean) => postPrivacyKey({ privateAccount: on });
 
 async function send(url: string, method: 'POST' | 'DELETE', body: unknown): Promise<void> {
   const res = await fetch(url, { method, credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -40,7 +46,8 @@ export async function fetchBlocks(): Promise<{ userId: string; displayName: stri
 }
 
 /** What you reported, by kind: each reads hidden for you at once ("A climber", "A crew", no FA name). */
-export type MyReportIds = Record<ReportTarget, ReadonlySet<string>>;
+/** A climb report hides nothing, and a comment or list is hidden server-side, so none of those is kept here. */
+export type MyReportIds = Record<Exclude<ReportTarget, 'climb' | 'climb_comment' | 'list' | 'gym_post' | 'missing_climb' | 'spray_problem' | 'spray_comment' | 'spray_list'>, ReadonlySet<string>>;
 
 export async function fetchMyReports(): Promise<MyReportIds> {
   const res = await fetch('/api/reports/mine', { credentials: 'same-origin' });
@@ -65,11 +72,14 @@ export const deleteAccount = () => postEmpty('/api/me/delete');
 /** Undoes a delete within 30 days; ApiError `gone` (410) after that. */
 export const restoreAccount = () => postEmpty('/api/me/restore');
 
-/** GET /api/me/export, saved as the JSON file the server names. */
-export async function downloadMyData(): Promise<void> {
-  const res = await fetch('/api/me/export', { credentials: 'same-origin' });
+/** GET path, saved as the file the server names. `capped` is the row limit when the server cut the file short. */
+export async function saveDownload(path: string, fallbackName: string): Promise<{ capped: number | null }> {
+  const res = await fetch(path, { credentials: 'same-origin' });
+  if (res.status === 429) throw new Error('rate_limited');
   if (!res.ok) throw new Error(String(res.status));
-  const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'vekt-export.json';
+  const header = res.headers.get('x-vekt-capped');
+  const capped = header && Number.isFinite(Number(header)) ? Number(header) : null;
+  const name = fileNameFrom(res.headers.get('content-disposition'), fallbackName);
   const url = URL.createObjectURL(await res.blob());
   const a = document.createElement('a');
   a.href = url;
@@ -78,6 +88,44 @@ export async function downloadMyData(): Promise<void> {
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
+  return { capped };
+}
+
+export const downloadMyData = () => saveDownload('/api/me/export', 'vekt-export.json');
+export const downloadMyClimbsCsv = () => saveDownload('/api/me/export/ascents.csv', 'vekt-ascents.csv');
+
+// ---------- K24: import a past logbook ----------
+
+export const IMPORTS_KEY = ['imports'] as const;
+
+/** Every failure is `Error(code)` with the server's JSON body on `cause` (`bad_header` carries its message there). */
+async function importFailure(res: Response): Promise<Error> {
+  const body = (await res.json().catch(() => null)) as { error?: string } | null;
+  const code = body?.error ?? (res.status === 413 ? 'too_large' : res.status === 429 ? 'rate_limited' : res.status === 403 ? 'suspended' : String(res.status));
+  return new Error(code, { cause: body });
+}
+
+async function postCsv<T>(url: string, file: File): Promise<T> {
+  if (file.size > IMPORT_MAX_BYTES) throw new Error('too_large');
+  const res = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'text/csv' }, body: file });
+  if (!res.ok) throw await importFailure(res);
+  return (await res.json()) as T;
+}
+
+/** What the file would do. Writes nothing. */
+export const previewImport = (file: File) => postCsv<ImportPreview>('/api/me/imports/preview', file);
+/** Adds the file's climbs, all or none. */
+export const commitImport = (file: File) => postCsv<ImportResult>('/api/me/imports', file);
+
+export async function fetchImports(): Promise<ImportList['imports']> {
+  const res = await fetch('/api/me/imports', { credentials: 'same-origin' });
+  if (!res.ok) throw await importFailure(res);
+  return ((await res.json()) as ImportList).imports;
+}
+
+export async function removeImport(id: string): Promise<void> {
+  const res = await fetch(`/api/me/imports/${encodeURIComponent(id)}`, { method: 'DELETE', credentials: 'same-origin' });
+  if (!res.ok) throw await importFailure(res);
 }
 
 // ---------- the owner's review page (/admin/reports) ----------

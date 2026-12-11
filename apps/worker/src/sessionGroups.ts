@@ -7,6 +7,10 @@ export type SendRow = {
   label: string | null; color: string | null; grade: number | null; wall: string; wallId: string; slug: string; tz: string; xp: number;
   /** You's own sessions read these to say which try a send was; the feed leaves them out. */
   repeat?: 0 | 1; triesBefore?: number | null;
+  /** S5: set for a spray send, which is outside the game and always shows. Its wall is already the label to print. */
+  problemId?: string | null;
+  /** 1 when the spray problem still opens (not deleted, hidden, held or unpublished, wall not retired); 0 otherwise. Null off a spray row. */
+  problemAvailable?: number | null;
 };
 
 export type GroupedClimb = SessionClimb & { gradeNum: number | null; color: string | null; wallId: string };
@@ -32,10 +36,11 @@ export function groupSessions(rows: SendRow[], opts: { now: number; scoredOnly: 
   const byKey = new Map<string, GroupedSession>();
   for (const r of rows) {
     if (!isGymSlug(r.slug)) continue;
-    const scored = r.counts === 1 && (r.holdUntil === null || r.holdUntil <= opts.now);
+    const spray = r.problemId != null;
+    const scored = spray || ((r.counts === 1 || r.reason === 'game_off') && (r.holdUntil === null || r.holdUntil <= opts.now));
     if (opts.scoredOnly && !scored) continue;
     const day = localDay(r.tz)(r.at);
-    const wall = pieceName(r.slug, r.wall);
+    const wall = spray ? r.wall : pieceName(r.slug, r.wall);
     const reasonParsed = LOG_REASONS.find((x) => x === r.reason) ?? null;
     const climb: GroupedClimb = {
       ascentId: r.id,
@@ -50,6 +55,7 @@ export function groupSessions(rows: SendRow[], opts: { now: number; scoredOnly: 
       gradeNum: r.grade,
       color: r.color,
       wallId: r.wallId,
+      ...(spray ? { spray: { problemId: r.problemId!, problemAvailable: r.problemAvailable === 1 } } : {}),
     };
     const key = `${r.userId}|${r.slug}|${day}`;
     let s = byKey.get(key);

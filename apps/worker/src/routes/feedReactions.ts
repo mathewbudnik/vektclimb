@@ -15,7 +15,7 @@ const DAY_MS = 86_400_000;
 const WINDOW_DAYS = 28;
 
 /** The author of a milestone id `{userId}:{kind}:{value}`; a user id may hold colons, the kind and value do not. */
-const milestoneAuthor = (id: string): string | null => {
+export const milestoneAuthor = (id: string): string | null => {
   const parts = id.split(':');
   if (parts.length < 3 || !MilestoneKindSchema.safeParse(parts[parts.length - 2]).success) return null;
   return parts.slice(0, -2).join(':') || null;

@@ -7,6 +7,7 @@ import { pieceName, type FeedbackClimb, type GymSlug, type SetterFeedback } from
 import type { Env } from '../index';
 import { gymOf, requireStaff, type GymRef } from './access';
 import { colorsOf, gradeOf, liveClimbs, setterTagsOf } from './reports';
+import { NOT_VOID } from '../voids';
 
 export const feedbackRoutes = new Hono<{ Bindings: Env }>();
 
@@ -43,7 +44,7 @@ export async function feedbackReport(db: D1Database, gym: GymRef, viewer: string
       .all<{ climb_id: string; user_id: string; styles_json: string }>(),
     db
       .prepare(
-        `SELECT a.climb_id, r.kind, count(*) AS n FROM reactions r JOIN ascents a ON a.id = r.target_id
+        `SELECT a.climb_id, r.kind, count(*) AS n FROM reactions r JOIN ascents a ON a.id = r.target_id AND ${NOT_VOID}
          JOIN (SELECT c.id ${LIVE_JOIN}) l ON l.id = a.climb_id
          WHERE r.target_type = 'ascent' GROUP BY a.climb_id, r.kind`,
       )

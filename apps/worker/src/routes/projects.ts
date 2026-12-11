@@ -6,6 +6,7 @@ import { requirePlayer } from '../auth';
 import type { Env } from '../index';
 import { sentOnTry, triesBefore } from '../projects';
 import { localDay } from '../visits';
+import { NOT_VOID } from '../voids';
 
 export const climbProjectRoutes = new Hono<{ Bindings: Env }>();
 
@@ -26,7 +27,7 @@ climbProjectRoutes.post('/:id/tries', async (c) => {
     .bind(climbId)
     .first<{ gym_id: string; tz: string }>();
   if (!live) return c.json({ error: 'climb_not_found' }, 404);
-  const sent = await db.prepare('SELECT 1 AS x FROM ascents WHERE user_id = ? AND climb_id = ? LIMIT 1').bind(player.id, climbId).first();
+  const sent = await db.prepare(`SELECT 1 AS x FROM ascents a WHERE a.user_id = ? AND a.climb_id = ? AND ${NOT_VOID} LIMIT 1`).bind(player.id, climbId).first();
   if (sent) return c.json({ error: 'sent' }, 409);
 
   const now = Date.now();
@@ -81,7 +82,7 @@ meProjectRoutes.get('/climbs', async (c) => {
 
   const live = `FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id JOIN gyms g ON g.id = w.gym_id
      WHERE g.slug = ?2 AND s.status != 'archived' AND c.removed_at IS NULL`;
-  const unsent = 'NOT EXISTS (SELECT 1 FROM ascents a WHERE a.user_id = ?1 AND a.climb_id = c.id)';
+  const unsent = `NOT EXISTS (SELECT 1 FROM ascents a WHERE a.user_id = ?1 AND a.climb_id = c.id AND ${NOT_VOID})`;
   const [tried, projects] = await Promise.all([
     db
       .prepare(`SELECT c.id, (SELECT COALESCE(SUM(t.tries), 0) FROM climb_tries t WHERE t.user_id = ?1 AND t.climb_id = c.id) AS tries ${live} AND ${unsent}`)
@@ -115,10 +116,10 @@ meProjectRoutes.get('/projects', async (c) => {
       `SELECT p.climb_id, p.created_at, g.slug, w.id AS wall_id, w.name AS wall, c.grade_label AS grade, c.hold_color AS color,
               s.started_at AS set_started_at,
               (SELECT COALESCE(SUM(t.tries), 0) FROM climb_tries t WHERE t.user_id = p.user_id AND t.climb_id = p.climb_id) AS tries,
-              a.logged_at AS sent_at, a.tries_before, a.is_flash AS flash
+              a.effective_at AS sent_at, a.tries_before, a.is_flash AS flash
        FROM projects p
        JOIN climbs c ON c.id = p.climb_id JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id JOIN gyms g ON g.id = w.gym_id
-       LEFT JOIN ascents a ON a.id = (SELECT a2.id FROM ascents a2 WHERE a2.user_id = p.user_id AND a2.climb_id = p.climb_id ORDER BY a2.logged_at, a2.id LIMIT 1)
+       LEFT JOIN ascents a ON a.id = (SELECT a2.id FROM ascents a2 WHERE a2.user_id = p.user_id AND a2.climb_id = p.climb_id AND NOT EXISTS (SELECT 1 FROM ascent_voids v2 WHERE v2.ascent_id = a2.id) ORDER BY a2.effective_at, a2.id LIMIT 1)
        WHERE p.user_id = ? AND s.status != 'archived' AND c.removed_at IS NULL`,
     )
     .bind(player.id)

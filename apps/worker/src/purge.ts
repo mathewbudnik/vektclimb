@@ -6,6 +6,7 @@
 import { weekOf } from '@vekt/engine';
 import { deleteClipObjects, extFor } from './beta';
 import type { Env } from './index';
+import { SPRAY_SEND_LIVE } from './spray/history';
 
 /** Days a deleted account can still be restored by signing back in. */
 export const RESTORE_DAYS = 30;
@@ -16,9 +17,18 @@ type Gym = { id: string; slug: string; timezone: string };
 
 /** Tables whose rows belong to one player, by `user_id`. */
 const OWN_TABLES = [
-  'ascents', 'bank_events', 'banners', 'xp_ledger', 'player_tiers', 'player_grades', 'log_requests', 'crew_attempts', 'kaya_links',
-  'push_subscriptions', 'push_sent', 'push_throttle', 'visits', 'climb_tags', 'climb_tries', 'projects', 'session_privacy', 'beta_clips', 'weekly_goals',
+  'ascent_voids', // before 'ascents': a void row names a send, and both go in the same batch in this order
+  'ascents', 'bank_events', 'banners', 'xp_ledger', 'player_tiers', 'player_grades', 'log_requests', 'crew_attempts', 'export_requests', 'kaya_links',
+  'push_subscriptions', 'push_sent', 'push_throttle', 'visits', 'climb_tags', 'climb_ratings', 'climb_tries', 'projects', 'session_privacy', 'beta_clips', 'weekly_goals', 'gym_follows',
+  'imported_sends', 'logbook_imports', 'spray_problem_saves', 'spray_logs', 'spray_likes', 'spray_votes', 'spray_acts', 'spray_bookmarks',
 ] as const;
+
+/**
+ * The setter's spray problems that are hard-deleted (?1 is the setter): a draft, or a deleted one that no other player has a live send of.
+ * A deleted problem others sent (a moderation removal) is anonymised like a published one, so their history keeps its join.
+ */
+const SPRAY_GONE = `(status = 'draft' OR (deleted_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM spray_logs s WHERE s.problem_id = spray_problems.id AND s.user_id != ?1 AND ${SPRAY_SEND_LIVE})))`;
+const SPRAY_GONE_IDS = `SELECT id FROM spray_problems WHERE setter_id = ?1 AND ${SPRAY_GONE}`;
 
 export async function purgeDeleted(env: Env, now: number): Promise<{ purged: number }> {
   const db = env.DB;
@@ -108,6 +118,43 @@ async function purgeOne(env: Env, id: string, gyms: Gym[], now: number): Promise
       q(`DELETE FROM ${t} WHERE target_type = 'comment' AND target_id IN (SELECT id FROM session_comments WHERE author_id = ?1 OR owner_id = ?1)`, id),
     ),
     q('DELETE FROM session_comments WHERE author_id = ?1 OR owner_id = ?1', id),
+    // Comments they wrote on climbs go too, with the reports and holds on them.
+    ...['reports', 'moderation_holds'].map((t) =>
+      q(`DELETE FROM ${t} WHERE target_type = 'climb_comment' AND target_id IN (SELECT id FROM climb_comments WHERE author_id = ?1)`, id),
+    ),
+    q('DELETE FROM climb_comments WHERE author_id = ?1', id),
+    // Their gym posts go too, with the reports and holds on them.
+    ...['reports', 'moderation_holds'].map((t) =>
+      q(`DELETE FROM ${t} WHERE target_type = 'gym_post' AND target_id IN (SELECT id FROM gym_posts WHERE author_id = ?1)`, id),
+    ),
+    q('DELETE FROM gym_posts WHERE author_id = ?1', id),
+    // Their lists go, with the reports and holds on them, then the climbs in them.
+    ...['reports', 'moderation_holds'].map((t) =>
+      q(`DELETE FROM ${t} WHERE target_type = 'list' AND target_id IN (SELECT id FROM lists WHERE owner_id = ?1)`, id),
+    ),
+    q('DELETE FROM list_items WHERE list_id IN (SELECT id FROM lists WHERE owner_id = ?1)', id),
+    q('DELETE FROM lists WHERE owner_id = ?1', id),
+    // S7: their personal spray lists go the same way. Gym lists carry a setter_staff id, never a player id, so they stay.
+    ...['reports', 'moderation_holds'].map((t) =>
+      q(`DELETE FROM ${t} WHERE target_type = 'spray_list' AND target_id IN (SELECT id FROM spray_lists WHERE owner_id = ?1)`, id),
+    ),
+    q('DELETE FROM spray_list_items WHERE list_id IN (SELECT id FROM spray_lists WHERE owner_id = ?1)', id),
+    q('DELETE FROM spray_lists WHERE owner_id = ?1', id),
+    // Comments they wrote on spray problems go, with the reports and holds on them.
+    ...['reports', 'moderation_holds'].map((t) =>
+      q(`DELETE FROM ${t} WHERE target_type = 'spray_comment' AND target_id IN (SELECT id FROM spray_comments WHERE author_id = ?1)`, id),
+    ),
+    q('DELETE FROM spray_comments WHERE author_id = ?1', id),
+    // Their spray problems that go (drafts, and deleted ones nobody else sent): what others left on them goes first (comments with their
+    // reports and holds, likes, votes, attempts and undone logs, the grade history), then the problems with their holds, reports and holds.
+    ...['reports', 'moderation_holds'].map((t) =>
+      q(`DELETE FROM ${t} WHERE target_type = 'spray_comment' AND target_id IN (SELECT id FROM spray_comments WHERE problem_id IN (${SPRAY_GONE_IDS}))`, id),
+    ),
+    ...['spray_comments', 'spray_likes', 'spray_votes', 'spray_logs', 'spray_grade_history', 'spray_list_items', 'spray_bookmarks'].map((t) => q(`DELETE FROM ${t} WHERE problem_id IN (${SPRAY_GONE_IDS})`, id)),
+    ...['reports', 'moderation_holds'].map((t) => q(`DELETE FROM ${t} WHERE target_type = 'spray_problem' AND target_id IN (${SPRAY_GONE_IDS})`, id)),
+    q(`DELETE FROM spray_problem_holds WHERE problem_id IN (${SPRAY_GONE_IDS})`, id),
+    q(`DELETE FROM spray_problems WHERE setter_id = ?1 AND ${SPRAY_GONE}`, id),
+    q('UPDATE spray_problems SET setter_id = NULL WHERE setter_id = ?', id),
     // Reports and holds on their clips go before the clips do.
     ...(beta
       ? ['reports', 'moderation_holds'].map((t) =>
@@ -147,6 +194,13 @@ async function purgeOne(env: Env, id: string, gyms: Gym[], now: number): Promise
     q('DELETE FROM session WHERE user_id = ?', id),
     q('DELETE FROM user WHERE id = ?', id),
     q('DELETE FROM native_push_tokens WHERE player_id = ?', id),
+    q("DELETE FROM push_throttle WHERE key = 'from:' || ?1", id), // other players' once-an-hour rows naming them
+    // Other players' claimed social ids that embed them: a follow, a grade (id first) and a Respect (id last).
+    q(
+      `DELETE FROM push_sent WHERE item_id = 'social|follow:' || ?1 OR instr(item_id, 'social|grade:' || ?1 || ':') = 1
+         OR (instr(item_id, 'social|respect:') = 1 AND substr(item_id, -(length(?1) + 1)) = ':' || ?1)`,
+      id,
+    ),
     q('DELETE FROM players WHERE id = ?', id),
     // In the same batch, so a committed purge always leaves its rebuild owed.
     ...touched.results.map((r) => q('UPDATE gyms SET rebuild_due_at = ? WHERE id = ?', now, r.gym_id)),

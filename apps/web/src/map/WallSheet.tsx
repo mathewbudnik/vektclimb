@@ -1,6 +1,7 @@
 import { HIDDEN_GREY, TIERS, gymInfo, holdName, isCharacterId, type Bounty, type GymClimb, type GymPayload, type GymSlug, type GymWall, type LayerStateDTO } from '@vekt/shared';
 import { motion, useDragControls, useReducedMotion } from 'motion/react';
-import { Link } from '@tanstack/react-router';
+import { Link, useRouter } from '@tanstack/react-router';
+import { withWallParam } from './wallParam';
 import { useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_CONFIG, standInTier } from '@vekt/engine';
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
@@ -18,11 +19,15 @@ import { clearPendingMarks, pendingMarksFor, savePendingMarks } from './pendingM
 import { predictLog, type Prediction } from './logReaction';
 import { cachedFix, getFix, useLogQueue, type LogOutcome } from '../log/useLogQueue';
 import { CheckInStatus, useCheckIn } from '../log/CheckInStatus';
-import { canTake, fixAtGym, tappedAtFor, type LogWhen } from '../log/checkIn';
+import { canTake, clampWhen, dayFor, earliestDay, fixAtGym, gymToday, type LogWhen } from '../log/checkIn';
+import { LogWhenPicker } from '../log/LogWhenPicker';
+import { GYM_TZ } from '../feed/cards/parts';
 import { useGym } from '../gym/GymContext';
+import { useGameOn } from '../gym/useGameOn';
 import { nearestGym } from '../gym/nearestGym';
 import { NameIt } from '../profile/NameIt';
 import { useProfile } from '../profile/useProfile';
+import { MissingClimbLink } from '../missing/MissingClimbLink';
 import { PersonMenu, ReportMenu } from '../safety/PersonMenu';
 import { useMyReports, useNameFor } from '../safety/useNameFor';
 import { useMe } from '../session';
@@ -39,6 +44,7 @@ import { PROJECTS_KEY } from '../projects/useProjects';
 import { rowMeta } from '../projects/copy';
 import { TryStrip } from '../projects/TryStrip';
 import { useSent } from '../sent/useSent';
+import { keepListed, orderRows, type ClimbFilter } from '../filters/climbFilter';
 
 export const PANEL_W = 440;
 export const SHEET_FRAC = 0.62;
@@ -73,7 +79,19 @@ type Props = {
   wall: GymWall;
   /** The gym's IANA zone: the set date reads in it. */
   timeZone?: string;
+  /** The wall's climbs after the climber's filter (all of them when none is set). */
   climbs: GymClimb[];
+  /** The wall's whole list: the stand-in tier and twin numbers read it, so a filter never changes them. Defaults to `climbs`. */
+  allClimbs?: GymClimb[];
+  /** The wall's climbs with every choice but Unsent applied: "n of m sent" reads these, so "Unsent only" never makes progress look like zero. Defaults to the shown list. */
+  progressClimbs?: GymClimb[];
+  /** How many non-feature climbs the wall has before filtering. */
+  allCount?: number;
+  /** A filter is narrowing the list: the sheet says how many of the wall's climbs show, and offers to clear it. */
+  filtered?: boolean;
+  /** Row order inside a list: left to right on the wall, or by grade. */
+  order?: ClimbFilter['order'];
+  onClearFilter?: () => void;
   layer: LayerStateDTO | undefined;
   /** The wall's area: its short section name ("Zones 6–12"), and the line on what this wall does for it. */
   area?: { name: string; line: string };
@@ -216,7 +234,7 @@ function HolderMenu({ holder }: { holder: { userId: string; displayName: string 
  */
 const label = (t: TierName) => t.charAt(0) + t.slice(1).toLowerCase();
 
-export function WallSheet({ notice, wall, timeZone, climbs, layer, area, sideName, bounties, bands, perSend, viewer, view = 'crew', picked, onPick, onClose, onPayoff, onSettled, onLogged, onTickOutcome }: Props) {
+export function WallSheet({ notice, wall, timeZone, climbs, allClimbs, progressClimbs, allCount, filtered, order, onClearFilter, layer, area, sideName, bounties, bands, perSend, viewer, view = 'crew', picked, onPick, onClose, onPayoff, onSettled, onLogged, onTickOutcome }: Props) {
   useDomTheme(); // re-render on a live theme flip: the ink colours are read at render
   const wide = useWide();
   const reduced = useReducedMotion() ?? false;
@@ -272,6 +290,12 @@ export function WallSheet({ notice, wall, timeZone, climbs, layer, area, sideNam
         wall={wall}
         timeZone={timeZone}
         climbs={climbs}
+        allClimbs={allClimbs}
+        progressClimbs={progressClimbs}
+        allCount={allCount}
+        filtered={filtered}
+        order={order}
+        onClearFilter={onClearFilter}
         layer={layer}
         area={area}
         sideName={sideName}
@@ -311,8 +335,11 @@ function SignInNote({ signedIn, marked }: { signedIn: boolean; marked: boolean }
   );
 }
 
+/** Any chip lit on the sheet. */
+export const hasLitMarks = (marks: Record<string, ChipState>): boolean => Object.values(marks).some((m) => m !== 'idle');
+
 /** The last log from this sheet: the XP the server paid (none before it answers), and how it stands. */
-type LogResult = { sends: number; xp: number; state: 'syncing' | 'queued' | 'saved' | 'failed'; outcome?: LogOutcome };
+export type LogResult = { sends: number; xp: number; state: 'syncing' | 'queued' | 'saved' | 'failed'; outcome?: LogOutcome };
 
 const STATE_TEXT: Record<LogResult['state'], string> = {
   syncing: 'syncing',
@@ -321,8 +348,28 @@ const STATE_TEXT: Record<LogResult['state'], string> = {
   failed: 'not saved',
 };
 
+/** The line beside LOG after a log. With the game off a synced log reads "Logged N": nothing was scored, so no XP or territory words. */
+export function LogResultLine({ result, gameOn }: { result: LogResult; gameOn: boolean }) {
+  if (!gameOn && result.state === 'saved' && result.outcome?.status === 'synced') {
+    return (
+      <p data-log-result role="status" className="text-[13px] text-fg-muted tabular-nums">
+        Logged {result.outcome.accepted.length}
+      </p>
+    );
+  }
+  return (
+    <p data-log-result aria-live="polite" className="flex items-baseline gap-2 text-[13px] text-fg-muted tabular-nums">
+      {/* The one score name is XP; a repeat earns none, and "+0" read as nothing counted. */}
+      {result.xp > 0 && <span className="text-[22px] leading-none font-medium text-fg">+{result.xp} XP</span>}
+      <span>
+        {result.sends} sent, {STATE_TEXT[result.state]}
+      </span>
+    </p>
+  );
+}
+
 /** Why some of this log earned no territory, in plain words. */
-function notices(r: LogResult): { code: string; text: string }[] {
+export function notices(r: LogResult): { code: string; text: string }[] {
   if (r.state === 'failed') {
     return [
       {
@@ -346,6 +393,9 @@ function notices(r: LogResult): { code: string; text: string }[] {
   if (accepted.some((a) => a.reason === 'held')) {
     out.push({ code: 'held', text: 'Held for a day. Saved. A send this far above your tier waits 24 hours before it takes territory.' });
   }
+  if (rejected.some((x) => x.reason === 'bad_day')) {
+    out.push({ code: 'bad-day', text: "That day isn't open for this climb" });
+  }
   if (rejected.some((x) => x.reason === 'set_ended_before_tap')) {
     out.push({ code: 'new-set', text: 'New set. This wall was reset before these sends were tapped, so they weren’t saved.' });
   }
@@ -357,10 +407,28 @@ const ACTION_TEXT: Record<ChipState, string> = { idle: 'Log', sent: 'Sent', flas
 /** A chip's next state. Flash means first try, so once a climb has tries it cycles Log and Sent only. */
 const nextMark = (state: ChipState, tried: boolean): ChipState => (tried && state === 'sent' ? 'idle' : nextChipState(state));
 
+function ClearFilters({ onClick }: { onClick?: () => void }) {
+  return (
+    <button type="button" data-clear-filters onClick={onClick} className="vekt-press inline-flex min-h-11 items-center text-[15px] font-medium underline underline-offset-4">
+      Clear filters
+    </button>
+  );
+}
+
+/** The latest set start among the marked climbs (a day before it is not open for all of them); null when none is marked. */
+const latestSetAt = (climbs: GymClimb[], marks: Record<string, ChipState>): number | null =>
+  climbs.reduce<number | null>((m, c) => ((marks[c.id] ?? 'idle') === 'idle' || c.setAt === null ? m : Math.max(m ?? 0, c.setAt)), null);
+
 function SheetContent({
   wall,
   timeZone,
-  climbs,
+  climbs: shownIn,
+  allClimbs = shownIn,
+  progressClimbs,
+  allCount = shownIn.filter((c) => !c.isFeature).length,
+  filtered = false,
+  order = 'wall',
+  onClearFilter,
   layer,
   area,
   sideName,
@@ -379,9 +447,24 @@ function SheetContent({
   titleId,
   onDragStart,
 }: Props & { titleId: string; onDragStart: (e: React.PointerEvent) => void }) {
+  const router = useRouter();
+  /** Before leaving for a climb page, the map's history entry takes `?wall=` so Back reopens this sheet. */
+  const keepWallInHistory = () => {
+    const { pathname, search } = router.state.location;
+    const { href } = router.buildLocation({ to: pathname, search: withWallParam(search as Record<string, unknown>, wall.id) } as never);
+    // Straight to the browser, not router.history.replace: the router queues history writes and flushes only the latest
+    // in a microtask, so a replace right before the Link's push is dropped. The existing state keeps the router's key and index.
+    window.history.replaceState(window.history.state, '', href);
+  };
   const [marks, setMarks] = useState<Record<string, ChipState>>({});
   /** Climbs logged from this sheet this visit. The server doesn't tell the client which it has seen. */
   const [done, setDone] = useState<Map<string, 'sent' | 'flash'>>(() => new Map());
+  /**
+   * Climbs this sheet logged or restored marks for stay listed until it closes, even when a filter (Unsent only) would now
+   * drop them. The sheet is keyed by wall, so a new wall starts empty.
+   */
+  const [kept, setKept] = useState<ReadonlySet<string>>(() => new Set());
+  const climbs = keepListed(shownIn, allClimbs, kept);
   const [result, setResult] = useState<LogResult | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const reduceMotion = useReducedMotion();
@@ -397,6 +480,8 @@ function SheetContent({
   const { state: checkIn, closed } = useCheckIn();
   /** Which day this LOG is for; a LOG and the sheet closing reset it to today. */
   const [when, setWhen] = useState<LogWhen>('today');
+  /** Days are the gym's own; the payload's zone, else the pilot gym's. */
+  const zone = timeZone ?? GYM_TZ;
   /** Set when the phone is at another gym than the selected one; LOG waits for the climber's answer. */
   const [wrongGym, setWrongGym] = useState<{ near: GymSlug } | null>(null);
   const canLog = me.data?.profileComplete === true;
@@ -407,6 +492,7 @@ function SheetContent({
   const triesOf = (id: string) => climbState[id]?.tries ?? 0;
   const hasProjects = Object.values(climbState).some((c) => c.project);
   const sentIds = useSent(slug, canLog).data;
+  const gameOn = useGameOn();
   const beta = useBetaStatus();
   const betaCounts = useBetaCounts(climbs.map((c) => c.id), canLog && beta.enabled).data;
   // Like climbState: a disabled query still hands back its cache, so signed out or beta off, no counts show.
@@ -422,9 +508,13 @@ function SheetContent({
   // Signed in, marks kept from before sign-in come back once, if they are for this wall's climbs.
   useEffect(() => {
     if (!canLog) return;
-    const ids = new Set(climbs.map((c) => c.id));
-    const kept = Object.entries(pendingMarksFor(slug, wall.id)).filter(([id]) => ids.has(id));
-    if (kept.length > 0) setMarks(Object.fromEntries(kept));
+    // Any climb on the whole wall: one the filter hides is listed with its mark rather than dropped.
+    const ids = new Set(allClimbs.map((c) => c.id));
+    const restored = Object.entries(pendingMarksFor(slug, wall.id)).filter(([id]) => ids.has(id));
+    if (restored.length > 0) {
+      setMarks(Object.fromEntries(restored));
+      setKept((k) => new Set([...k, ...restored.map(([id]) => id)]));
+    }
     clearPendingMarks();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when logging becomes possible on this sheet
   }, [canLog]);
@@ -434,12 +524,12 @@ function SheetContent({
   const faRights = new Set(profile?.faRights.map((r) => r.climbId));
   const reportedFa = useMyReports(Boolean(me.data)).fa;
   // Graded climbs on this wall's set: the stand-in rule reads them (spec 2026-11-25-tier-brackets).
-  const wallGrades = climbs.flatMap((c) => (c.gradeNumeric === null ? [] : [c.gradeNumeric]));
+  const wallGrades = allClimbs.flatMap((c) => (c.gradeNumeric === null ? [] : [c.gradeNumeric]));
   // Your own tier comes first: it is what a send scores against. Signed out, Base, where a new climber starts.
   const tier = me.data?.tier.tier ?? 'BASE';
   const ownTier = Boolean(me.data);
   const standIn = ownTier ? standInTier(wallGrades, tier, { ...DEFAULT_CONFIG, tierBands: bands }) : null;
-  const mine = climbs.filter((c) => tierOf(c.gradeNumeric, bands) === (standIn ?? tier));
+  const mine = orderRows(climbs.filter((c) => tierOf(c.gradeNumeric, bands) === (standIn ?? tier)), order);
   // The rest of the wall, still loggable: harder climbs sit under your own (the send people chase), easier
   // and ungraded ones fold behind one row. Features have their own list below.
   const rank = (c: GymClimb) => {
@@ -447,20 +537,30 @@ function SheetContent({
     return t ? TIERS.indexOf(t) : -1;
   };
   const rest = climbs.filter((c) => !c.isFeature && !mine.includes(c));
-  const harder = rest.filter((c) => rank(c) > TIERS.indexOf(tier));
-  const more = rest.filter((c) => !harder.includes(c));
+  const harder = orderRows(rest.filter((c) => rank(c) > TIERS.indexOf(tier)), order);
+  const more = orderRows(rest.filter((c) => rank(c) <= TIERS.indexOf(tier)), order);
   const ungraded = more.filter((c) => c.gradeNumeric === null).length;
   const easier = more.length - ungraded;
   const moreLabel = [easier > 0 && `${easier} easier`, ungraded > 0 && `${ungraded} ungraded`].filter(Boolean).join(' and ') + (more.length === 1 ? ' climb' : ' climbs');
   const [moreOpened, setMoreOpen] = useState(false);
   // A mark on a folded climb (kept from before sign-in, say) keeps the fold open, so nothing is logged unseen.
   const moreOpen = moreOpened || more.some((c) => (marks[c.id] ?? 'idle') !== 'idle');
-  const twins = twinNumbers(climbs);
-  const anyTried = [...mine, ...harder, ...(moreOpen ? more : [])].some((c) => triesOf(c.id) > 0);
-  const holdBounty = bounties.find((b) => b.kind === 'hold');
-  const climbBounty = (id: string) => bounties.find((b) => b.kind === 'climb' && b.climbId === id);
+  const twins = twinNumbers(allClimbs);
+  // The game off: no tiers, one list of every climb in wall order (features keep their own list below).
+  const plain = orderRows(climbs.filter((c) => !c.isFeature), order);
+  const noMatch = filtered && plain.length === 0 && allCount > 0;
+  // Progress ignores the Unsent choice; the list above still honours it.
+  const progress = progressClimbs ? keepListed(progressClimbs, allClimbs, kept).filter((c) => !c.isFeature) : plain;
+  const sentCount = progress.filter((c) => canLog && sentIds?.has(c.id)).length;
+  const tierOnWall = allClimbs.some((c) => !c.isFeature && tierOf(c.gradeNumeric, bands) === (standIn ?? tier));
+  const anyTried = (gameOn ? [...mine, ...harder, ...(moreOpen ? more : [])] : plain).some((c) => triesOf(c.id) > 0);
+  const holdBounty = gameOn ? bounties.find((b) => b.kind === 'hold') : undefined;
+  const climbBounty = (id: string) => (gameOn ? bounties.find((b) => b.kind === 'climb' && b.climbId === id) : undefined);
 
   /** `answered`: the climber already answered the wrong-gym prompt for this LOG. */
+  /** A climb marked after the day was picked can make that day too early for it: the pick then falls back to today. */
+  const minDay = earliestDay(latestSetAt(climbs, marks), zone);
+  const whenDay = clampWhen(when, minDay);
   async function onLog(answered = false) {
     const picks = climbs
       .filter((c) => (marks[c.id] ?? 'idle') !== 'idle')
@@ -478,7 +578,8 @@ function SheetContent({
     const fix = cachedFix();
     const tappedAt = Date.now();
     // Without a check-in or a position at the gym, or for an earlier day, the server will not give the wall: the map must not promise it.
-    const takes = canTake(checkIn, when, fixAtGym(fix, gymInfo(slug)), closed);
+    const day = dayFor(whenDay, zone);
+    const takes = canTake(checkIn, day ?? 'today', fixAtGym(fix, gymInfo(slug)), closed);
     // Payoff first, from the local engine pass: nothing waits on GPS or the network.
     const points = predictPoints(picks, me.data.tier.tier, bands, wallGrades);
     const predicted = predictLog({
@@ -508,7 +609,7 @@ function SheetContent({
       startedAt: tappedAt,
       // Still claimable by you: a bounty on a climb you have not yet been paid for. No number until the server answers.
       bountyClimb: picks.some((p) => climbBounty(p.climb.id)?.youClaimed === null),
-      firstAscents: picks.filter((p) => faOpen(wall, p.climb)).map((p) => p.clientId),
+      firstAscents: picks.filter((p) => gameOn && faOpen(wall, p.climb)).map((p) => p.clientId),
       scoutables: picks.map(({ climb, clientId, tries }) => ({
         clientId,
         climbId: climb.id,
@@ -526,6 +627,7 @@ function SheetContent({
     });
     setMarks({});
     setWhen('today');
+    setKept((k) => new Set([...k, ...picks.map((p) => p.climb.id)]));
     setDone((d) => new Map([...d, ...picks.map((p) => [p.climb.id, p.isFlash ? 'flash' : 'sent'] as const)]));
     setResult({ sends: picks.length, xp: 0, state: 'syncing' });
 
@@ -536,11 +638,12 @@ function SheetContent({
         climbId: climb.id,
         isFlash,
         isRepeat: false,
-        tappedAt: tappedAtFor(when, tappedAt),
+        tappedAt,
+        ...(day ? { day } : {}),
         ...(tries > 0 ? { tries } : {}),
       })),
-      // Today's position says nothing about yesterday: an earlier day's send goes out with none.
-      when === 'yesterday' ? false : fix,
+      // Today's position says nothing about an earlier day: that send goes out with none.
+      day ? false : fix,
     ).catch(() => ({ status: 'failed' }) as const);
     // The sent climbs' tries are frozen now, and a sent project moves lists.
     void qc.invalidateQueries({ queryKey: [MY_CLIMBS_KEY, slug] });
@@ -563,12 +666,14 @@ function SheetContent({
   }
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
-  const count = Object.values(marks).filter((s) => s !== 'idle').length;
+  // The marks LOG will send: the listed climbs' marks, the same set onLog reads.
+  const count = climbs.filter((c) => (marks[c.id] ?? 'idle') !== 'idle').length;
   // Ask for the position at the first mark (not on opening the sheet), so the wrong-gym check at LOG reads it from the cache.
   const marked = count > 0;
   useEffect(() => {
-    if (canLog && marked) void getFix();
-  }, [canLog, marked]);
+    // The position only gates territory, so with the game off there is nothing to ask for.
+    if (canLog && marked && gameOn) void getFix();
+  }, [canLog, marked, gameOn]);
 
   return (
     <>
@@ -578,7 +683,7 @@ function SheetContent({
             {wall.name}
           </h2>
           <div className="flex shrink-0 items-start">
-            <p className="pt-2.5 text-right text-[13px] text-fg-muted">This month</p>
+            {gameOn && <p className="pt-2.5 text-right text-[13px] text-fg-muted">This month</p>}
             <button
               type="button"
               aria-label="Close wall"
@@ -591,19 +696,36 @@ function SheetContent({
           </div>
         </div>
         <div className="mt-1 max-w-[46ch]">
+          {!gameOn && canLog && sentIds && !noMatch && (
+            <p data-sent-count className="text-[15px] leading-[1.4] tabular-nums">
+              {sentCount} of {progress.length} sent
+            </p>
+          )}
+          {filtered && (
+            <div data-filter-line className="flex flex-wrap items-center gap-x-3">
+              <p className="text-[15px] leading-[1.4] tabular-nums">
+                Showing {plain.length} of {allCount} climbs
+              </p>
+              {!noMatch && <ClearFilters onClick={onClearFilter} />}
+            </div>
+          )}
+          {gameOn && (
           <div className="flex items-start justify-between gap-1">
             <Sentence wall={wall} layer={layer} viewer={viewer} perSend={perSend} />
             {wall.setStatus === 'turf' && layer?.holder && <HolderMenu holder={layer.holder} />}
           </div>
+          )}
           {holdBounty && (
             <p data-bounty-hold className="mt-1 text-[13px] leading-[1.4] font-semibold text-yours tabular-nums">
               {holdLine(holdBounty)}
             </p>
           )}
-          <div data-area-line className="mt-1 text-[13px] leading-[1.4] text-fg-muted tabular-nums empty:hidden">
-            {area?.line}
-          </div>
-          <SegmentDuel layer={layer} viewer={viewer} view={view} />
+          {gameOn && (
+            <div data-area-line className="mt-1 text-[13px] leading-[1.4] text-fg-muted tabular-nums empty:hidden">
+              {area?.line}
+            </div>
+          )}
+          {gameOn && <SegmentDuel layer={layer} viewer={viewer} view={view} />}
         </div>
       </header>
 
@@ -617,12 +739,18 @@ function SheetContent({
             ))}
           </div>
         )}
-        {standIn && (
+        {noMatch && (
+          <div data-no-match className="py-4">
+            <p className="text-[15px] leading-[1.4]">No climbs match your filters</p>
+            <ClearFilters onClick={onClearFilter} />
+          </div>
+        )}
+        {gameOn && standIn && !noMatch && (
           <p data-stand-in className="mt-2 text-[15px] leading-[1.4]">
             No {label(tier)} climbs here this set. {label(standIn)} climbs count as {label(tier)}.
           </p>
         )}
-        {[
+        {(gameOn ? [
           { key: 'mine', list: mine, open: true, label: `${tier} climbs, left to right on the wall`, head: null },
           {
             key: 'harder',
@@ -654,10 +782,10 @@ function SheetContent({
               </button>
             ),
           },
-        ].map((group) => (
+        ] : [{ key: 'all', list: plain, open: true, label: 'Climbs, left to right on the wall', head: null }]).filter(() => !noMatch).map((group) => (
           <Fragment key={group.key}>
             {group.head}
-            {group.open && (group.key === 'mine' || group.list.length > 0) && (
+            {group.open && (group.key === 'mine' || group.key === 'all' || group.list.length > 0) && (
         <ul aria-label={group.label} data-climbs={group.key} className="mt-1">
           {group.list.map((c) => {
             const tried = triesOf(c.id) > 0;
@@ -674,7 +802,7 @@ function SheetContent({
             const scoutLine = scoutRowLabel(c.scout, c.grade);
             const setLine = wall.setStartedAt ? `Set ${shortDate(wall.setStartedAt, timeZone)}` : 'No set date';
             const bounty = climbBounty(c.id);
-            const fa = faOpen(wall, c);
+            const fa = gameOn && faOpen(wall, c);
             return (
               <li
                 key={c.id}
@@ -705,6 +833,12 @@ function SheetContent({
                     </span>
                     <span className="truncate text-[13px] text-fg-muted">
                       {setLine}
+                      {!gameOn && canLog && sentIds?.has(c.id) && (
+                        <>
+                          {' · '}
+                          <span data-climb-sent-mark className="text-fg-muted">Sent</span>
+                        </>
+                      )}
                       {meta && (
                         <span data-climb-project-meta>
                           {' · '}
@@ -743,6 +877,24 @@ function SheetContent({
                       .map((part, i) => (i === 0 ? part : <Fragment key={i}>{' · '}{part}</Fragment>))}
                   </span>
                 </button>
+                <span className="flex shrink-0 items-center">
+                {/* Opens the climb's page. A sibling of the row button, so the row still picks. Hidden while marks are lit:
+                    the trip would unmount this sheet and drop them. */}
+                {hasLitMarks(marks) ? (
+                  <span className="size-11 shrink-0" aria-hidden="true" />
+                ) : (
+                  <Link
+                    to="/climb/$id"
+                    params={{ id: c.id }}
+                    state={{ from: 'map' } as never}
+                    onClick={keepWallInHistory}
+                    data-climb-link
+                    aria-label={`${name}, open climb page`}
+                    className="vekt-press grid size-11 shrink-0 place-items-center text-fg-muted"
+                  >
+                    <RemixIcon name="arrowRightS" className="size-5" />
+                  </Link>
+                )}
                 {saved && state === 'idle' ? (
                   <span data-climb-sent={saved} className="px-2 text-[13px] text-fg-muted">
                     {saved === 'flash' ? 'Flashed' : 'Sent'}
@@ -777,6 +929,7 @@ function SheetContent({
                     </button>
                   </span>
                 )}
+                </span>
                 {showStrip && (
                   <TryStrip
                     climbId={c.id}
@@ -798,7 +951,9 @@ function SheetContent({
           })}
         </ul>
             )}
-            {group.key === 'mine' && mine.length === 0 && <p className="mt-2 text-[15px] leading-[1.4]">No {tier} climbs on this wall right now.</p>}
+            {group.key === 'mine' && mine.length === 0 && (
+              <p className="mt-2 text-[15px] leading-[1.4]">{filtered && tierOnWall ? 'None match your filters' : `No ${tier} climbs on this wall right now.`}</p>
+            )}
           </Fragment>
         ))}
         {features.length > 0 && (
@@ -832,6 +987,7 @@ function SheetContent({
             New set recap, {fmtDate(recap.endedAt)}
           </a>
         )}
+        <MissingClimbLink gym={slug} wallId={wall.id} wallName={wall.name} />
       </div>
 
       {wrongGym && (
@@ -858,14 +1014,13 @@ function SheetContent({
       {canLog && (
         // wrap-reverse: when the check-in line doesn't fit beside the chips, it takes its own row above them.
         <div data-log-when-row className="flex shrink-0 flex-wrap-reverse items-center gap-x-3 gap-y-1 border-t border-hair px-4 py-1 lg:px-6">
-          <div role="group" aria-label="When" className="flex shrink-0 gap-2">
-            {(['today', 'yesterday'] as const).map((w) => (
-              <button key={w} type="button" data-log-when={w} aria-pressed={when === w} onClick={() => setWhen(w)} className="vekt-chip px-3 text-[13px]">
-                {w === 'today' ? 'Today' : 'Yesterday'}
-              </button>
-            ))}
-          </div>
-          <CheckInStatus />
+          <LogWhenPicker
+            value={whenDay}
+            onChange={setWhen}
+            min={minDay}
+            max={gymToday(zone)}
+          />
+          {gameOn && <CheckInStatus />}
         </div>
       )}
       <footer className="flex shrink-0 items-center gap-4 border-t border-hair px-4 py-2 lg:px-6 lg:py-3">
@@ -880,13 +1035,7 @@ function SheetContent({
         {me.isPending ? null : !canLog ? (
           <SignInNote signedIn={Boolean(me.data)} marked={count > 0} />
         ) : result ? (
-          <p data-log-result aria-live="polite" className="flex items-baseline gap-2 text-[13px] text-fg-muted tabular-nums">
-            {/* The one score name is XP; a repeat earns none, and "+0" read as nothing counted. */}
-            {result.xp > 0 && <span className="text-[22px] leading-none font-medium text-fg">+{result.xp} XP</span>}
-            <span>
-              {result.sends} sent, {STATE_TEXT[result.state]}
-            </span>
-          </p>
+          <LogResultLine result={result} gameOn={gameOn} />
         ) : (
           <p className="max-w-[24ch] text-[13px] leading-[1.35] text-fg-muted">
             {anyTried ? 'Tap what you sent. A climb you’ve tried can’t be flashed.' : 'Tap what you sent. Mark a first try as a flash.'}

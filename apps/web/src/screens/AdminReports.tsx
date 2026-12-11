@@ -1,6 +1,6 @@
 // /admin/reports: the owner's review page (spec C1 §4). A plain tool, not a game screen. Anyone not on the
 // server's owner list sees the same page an unknown address shows.
-import type { AdminAction, AdminReports, ReportReason, ReportTarget } from '@vekt/shared';
+import type { AdminAction, AdminReports, ClimbReportReason, MissingClimbReason, ReportReason, ReportTarget } from '@vekt/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -11,7 +11,7 @@ import { BackButton, action } from './Settings';
 
 const KEY = ['admin-reports'] as const;
 
-const REASON: Record<ReportReason, string> = {
+const REASON: Record<ReportReason | ClimbReportReason | MissingClimbReason, string> = {
   spam: 'Spam',
   harassment: 'Harassment or bullying',
   hate: 'Hate',
@@ -19,14 +19,22 @@ const REASON: Record<ReportReason, string> = {
   violence: 'Violence or threats',
   impersonation: 'Impersonation',
   other: 'Something else',
+  loose_hold: 'Loose or spinning hold',
+  broken_hold: 'Broken hold',
+  safety: 'Safety problem',
+  wrong_info: 'Wrong grade or colour',
+  missing_climb: 'Not in the app',
 };
-const TYPE: Record<ReportTarget, string> = { player: 'Player name', crew: 'Crew name', fa: 'FA name', comment: 'Comment', clip: 'Beta video' };
+const TYPE: Record<ReportTarget, string> = { player: 'Player name', crew: 'Crew name', fa: 'FA name', comment: 'Comment', clip: 'Beta video', climb: 'Climb', climb_comment: 'Climb comment', list: 'List name', gym_post: 'Gym post', missing_climb: 'Missing climb', spray_problem: 'Spray problem', spray_comment: 'Spray comment', spray_list: 'Spray list name' };
 const ACTIONS: { id: AdminAction; label: string }[] = [
   { id: 'keep', label: 'Keep' },
   { id: 'remove', label: 'Remove' },
   { id: 'suspend7', label: 'Suspend 7 days' },
   { id: 'suspend_forever', label: 'Suspend for good' },
 ];
+
+/** A climb's condition is only read, so the one action is marking it seen. */
+const CLIMB_ACTIONS: { id: AdminAction; label: string }[] = [{ id: 'keep', label: 'Seen' }];
 
 const when = (at: number) => new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -88,7 +96,7 @@ function ItemCard({ item }: { item: Item }) {
         </div>
       ) : (
         <div className="flex flex-wrap gap-x-5">
-          {ACTIONS.map((a) => (
+          {(item.targetType === 'climb' || item.targetType === 'missing_climb' ? CLIMB_ACTIONS : ACTIONS).map((a) => (
             <button
               key={a.id}
               type="button"

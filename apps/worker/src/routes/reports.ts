@@ -3,13 +3,17 @@
 // tells the reported person: a hold reads exactly like name privacy. A review keeps the reports as history and
 // stamps the hold's reviewed_at: after it, only reporters whose one report on the item is newer count, so the
 // same accounts can't hide it again, and the daily limit still counts every report filed.
-import { AdminResolveSchema, ReportSchema, holdName, isCharacterId, type AdminReports, type ReportTarget } from '@vekt/shared';
+import { AdminResolveSchema, ReportSchema, holdName, isCharacterId, isGymSlug, pieceName, type AdminReports, type ReportTarget } from '@vekt/shared';
 import { Hono } from 'hono';
-import { requireOwner, requirePlayer } from '../auth';
+import { ownerEmails, requireOwner, requirePlayer } from '../auth';
 import { deleteClipObjects, extFor, signMedia } from '../beta';
 import type { Env } from '../index';
 import { forgetEverywhere } from '../names';
+import { readOpenList } from '../spray/lists';
+import { problemVisibleSql } from '../spray/problems';
 import { crewChanged } from './crew';
+import { openList } from './lists';
+import { WALL_NAME_SQL } from '../setter/admin';
 
 const DAY_MS = 86_400_000;
 /** Reports a player may file in any rolling 24 hours. */
@@ -24,13 +28,65 @@ export const SUSPENDED_FOREVER = 8.64e15;
  * The player behind a target: the player, the crew's founder, or the FA's namer. Null when it doesn't
  * exist; `named` is false for a climb whose FA has no name (nothing there to report).
  */
-async function ownerOf(db: D1Database, type: ReportTarget, id: string): Promise<{ owner: string | null; named: boolean } | null> {
+/** The reporter is staff at the comment's gym (a `setter_staff` row, or an owner email in ?3), so a comment on a hidden problem can be reported by them. */
+const STAFF_OF_COMMENT_GYM = `EXISTS (SELECT 1 FROM user u WHERE u.id = ?2 AND (lower(trim(u.email)) IN (SELECT value FROM json_each(?3))
+  OR EXISTS (SELECT 1 FROM setter_staff st WHERE st.gym_id = k.gym_id AND st.email = lower(trim(u.email)) AND st.removed_at IS NULL)))`;
+
+async function ownerOf(db: D1Database, type: ReportTarget, id: string, includeDeleted = false, viewerId?: string, owners: ReadonlySet<string> = new Set()): Promise<{ owner: string | null; named: boolean } | null> {
+  // A list is reportable only by someone who can open it (private, blocked, held, deleted and unknown are all null);
+  // a suspend after it was deleted still finds its owner.
+  if (type === 'list' && viewerId) {
+    const l = await openList(db, viewerId, id, Date.now());
+    return l && { owner: l.ownerId, named: true };
+  }
+  // S7: only a public personal list can be reported, and only by someone who can open it (private, gym, blocked, held, deleted, reported
+  // and unknown are all null). The wall is read as a climber would: staff of a draft wall report nothing there.
+  if (type === 'spray_list' && viewerId) {
+    const l = await readOpenList(db, viewerId, id, false, Date.now());
+    return l && l.kind === 'personal' ? { owner: l.ownerId, named: true } : null;
+  }
+  // Only someone who can open the problem can report it: the same rules as reading it (not deleted, published or their own,
+  // no block either way, not hidden, no open moderation hold, wall not retired, photo not discarded).
+  if (type === 'spray_problem' && viewerId) {
+    const row = await db
+      .prepare(
+        `SELECT k.setter_id AS owner, 1 AS named FROM spray_problems k JOIN spray_walls w ON w.id = k.wall_id JOIN spray_wall_photos p ON p.id = k.photo_id
+         WHERE k.id = ?1 AND k.deleted_at IS NULL AND w.status != 'retired' AND p.discarded_at IS NULL
+           AND (k.status = 'published' OR k.setter_id = ?2) AND (k.hidden_at IS NULL OR k.setter_id = ?2)
+           AND (k.setter_id IS NULL OR k.setter_id = ?2 OR k.setter_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?2 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?2))
+           AND (k.setter_id = ?2 OR NOT EXISTS (SELECT 1 FROM moderation_holds h WHERE h.target_type = 'spray_problem' AND h.target_id = k.id AND h.resolved_at IS NULL))`,
+      )
+      .bind(id, viewerId)
+      .first<{ owner: string | null; named: number }>();
+    return row && { owner: row.owner, named: true };
+  }
+  // Only someone who can read the problem can report a comment on it, and not one they can't see (held, blocked or already reported).
+  if (type === 'spray_comment' && viewerId) {
+    const row = await db
+      .prepare(
+        `SELECT sc.author_id AS owner FROM spray_comments sc JOIN spray_problems k ON k.id = sc.problem_id JOIN spray_walls w ON w.id = k.wall_id JOIN spray_wall_photos p ON p.id = k.photo_id
+         WHERE sc.id = ?1 AND sc.deleted_at IS NULL AND ${problemVisibleSql('?2', STAFF_OF_COMMENT_GYM)}
+           AND sc.author_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?2 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?2)
+           AND (sc.author_id = ?2 OR NOT EXISTS (SELECT 1 FROM moderation_holds h2 WHERE h2.target_type = 'spray_comment' AND h2.target_id = sc.id AND h2.resolved_at IS NULL))`,
+      )
+      .bind(id, viewerId, JSON.stringify([...owners]))
+      .first<{ owner: string }>();
+    return row && { owner: row.owner, named: true };
+  }
   const sql = {
     player: 'SELECT id AS owner, 1 AS named FROM players WHERE id = ?',
     crew: 'SELECT created_by AS owner, 1 AS named FROM crews WHERE id = ?',
     fa: 'SELECT fa_user_id AS owner, fa_name IS NOT NULL AS named FROM climbs WHERE id = ?',
     comment: 'SELECT author_id AS owner, 1 AS named FROM session_comments WHERE id = ?',
+    climb_comment: 'SELECT author_id AS owner, 1 AS named FROM climb_comments WHERE id = ?' + (includeDeleted ? '' : ' AND deleted_at IS NULL'),
     clip: 'SELECT user_id AS owner, 1 AS named FROM beta_clips WHERE id = ?',
+    climb: 'SELECT NULL AS owner, 1 AS named FROM climbs WHERE id = ?',
+    list: 'SELECT owner_id AS owner, 1 AS named FROM lists WHERE id = ?',
+    spray_list: "SELECT owner_id AS owner, 1 AS named FROM spray_lists WHERE kind = 'personal' AND id = ?" + (includeDeleted ? '' : ' AND deleted_at IS NULL'),
+    gym_post: 'SELECT author_id AS owner, 1 AS named FROM gym_posts WHERE id = ?' + (includeDeleted ? '' : ' AND deleted_at IS NULL'),
+    spray_problem: 'SELECT setter_id AS owner, 1 AS named FROM spray_problems WHERE id = ?' + (includeDeleted ? '' : ' AND deleted_at IS NULL'),
+    spray_comment: 'SELECT author_id AS owner, 1 AS named FROM spray_comments WHERE id = ?' + (includeDeleted ? '' : ' AND deleted_at IS NULL'),
+    missing_climb: 'SELECT NULL AS owner, 1 AS named FROM walls WHERE id = ?',
   }[type];
   const row = await db.prepare(sql).bind(id).first<{ owner: string | null; named: number }>();
   return row && { owner: row.owner, named: row.named === 1 };
@@ -41,7 +97,7 @@ async function ownerOf(db: D1Database, type: ReportTarget, id: string): Promise<
  * (and the crews themselves), or the FA's namer. Best effort: the write it follows is already committed.
  */
 async function refreshNames(env: Env, type: ReportTarget, id: string): Promise<void> {
-  if (type === 'comment' || type === 'clip') return; // neither carries a name
+  if (type === 'comment' || type === 'climb_comment' || type === 'list' || type === 'gym_post' || type === 'spray_problem' || type === 'spray_comment' || type === 'spray_list' || type === 'clip' || type === 'climb' || type === 'missing_climb') return; // none carries a name
   try {
     let ids: string[] = [];
     if (type === 'player') ids = [id];
@@ -77,19 +133,34 @@ reportRoutes.post('/', async (c) => {
 
   // No bucket, no clips (and maybe no beta_clips table yet): nothing to report.
   if (targetType === 'clip' && !c.env.BETA) return c.json({ error: 'target_not_found' }, 404);
-  const target = await ownerOf(db, targetType, targetId);
+  // A list the reporter already reported is hidden from them by openList, so a repeat is answered before that lookup.
+  if ((targetType === 'list' || targetType === 'spray_list') && (await alreadyReported(db, u.id, targetType, targetId))) return c.json({ ok: true });
+  const target = await ownerOf(db, targetType, targetId, false, u.id, ownerEmails(c.env));
   if (!target?.named) return c.json({ error: 'target_not_found' }, 404);
   if (target.owner === u.id) return c.json({ error: 'self' }, 400);
-  // One report per player per item, ever: a repeat is thanked, and counts for nothing, even after a review.
-  if (await alreadyReported(db, u.id, targetType, targetId)) return c.json({ ok: true });
+  const now = Date.now();
+  // One report per player per item: a repeat is thanked, and counts for nothing. A climb is the exception: its
+  // condition changes, so once the crew has reviewed the earlier report (or it is a day old) a new one replaces it.
+  if (await alreadyReported(db, u.id, targetType, targetId)) {
+    if (targetType !== 'climb') return c.json({ ok: true });
+    await db
+      .prepare(
+        `UPDATE reports SET reason = ?1, note = ?2, created_at = ?3
+         WHERE reporter_id = ?4 AND target_type = 'climb' AND target_id = ?5
+           AND (created_at <= ?6 OR created_at <= COALESCE((SELECT reviewed_at FROM moderation_holds WHERE target_type = 'climb' AND target_id = ?5), 0))
+           AND (SELECT count(*) FROM reports WHERE reporter_id = ?4 AND target_type != 'missing_climb' AND created_at > ?6) < ?7`,
+      )
+      .bind(reason, note, now, u.id, targetId, now - DAY_MS, REPORTS_PER_DAY)
+      .run();
+    return c.json({ ok: true });
+  }
 
   // The rolling-day count and the insert are one statement, so parallel reports can't slip past the limit.
-  const now = Date.now();
   const r = await db
     .prepare(
       `INSERT INTO reports (id, reporter_id, target_type, target_id, reason, note, created_at)
        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
-       WHERE (SELECT count(*) FROM reports WHERE reporter_id = ?2 AND created_at > ?8) < ?9
+       WHERE (SELECT count(*) FROM reports WHERE reporter_id = ?2 AND target_type != 'missing_climb' AND created_at > ?8) < ?9
        ON CONFLICT DO NOTHING`,
     )
     .bind(crypto.randomUUID(), u.id, targetType, targetId, reason, note, now, now - DAY_MS, REPORTS_PER_DAY)
@@ -107,7 +178,8 @@ reportRoutes.post('/', async (c) => {
     )
     .bind(targetType, targetId)
     .first<{ n: number }>();
-  if ((reporters?.n ?? 0) >= HIDE_AT) {
+  // A climb's condition is for the setting crew to read: it is never hidden from anyone.
+  if (targetType !== 'climb' && (reporters?.n ?? 0) >= HIDE_AT) {
     // A resolved hold from an earlier review opens again; an open one is left as it is.
     const held = await db
       .prepare(
@@ -143,8 +215,31 @@ async function realLabel(db: D1Database, type: ReportTarget, id: string): Promis
     crew: 'SELECT name AS label FROM crews WHERE id = ?',
     fa: 'SELECT fa_name AS label FROM climbs WHERE id = ?',
     comment: 'SELECT body AS label FROM session_comments WHERE id = ?',
+    climb_comment: 'SELECT body AS label FROM climb_comments WHERE id = ? AND deleted_at IS NULL',
+    list: 'SELECT name AS label FROM lists WHERE id = ? AND deleted_at IS NULL',
+    spray_list: 'SELECT name AS label FROM spray_lists WHERE id = ? AND deleted_at IS NULL',
+    gym_post: 'SELECT body AS label FROM gym_posts WHERE id = ? AND deleted_at IS NULL',
+    spray_comment: 'SELECT body AS label FROM spray_comments WHERE id = ? AND deleted_at IS NULL',
+    spray_problem: "SELECT name || CASE WHEN description IS NULL THEN '' ELSE ' · ' || substr(description, 1, 80) END || CASE WHEN foot_rule_text IS NULL THEN '' ELSE ' · ' || foot_rule_text END AS label FROM spray_problems WHERE id = ? AND deleted_at IS NULL",
     clip: '', // read below: it needs the hold colour's name
+    climb: '', // read below: grade, hold colour and wall
+    missing_climb: '', // read below: the wall and its gym
   }[type];
+  if (type === 'climb') {
+    const c = await db
+      .prepare('SELECT c.grade_label, c.hold_color, w.name AS wall FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id WHERE c.id = ?')
+      .bind(id)
+      .first<{ grade_label: string; hold_color: string | null; wall: string }>();
+    if (!c) return '';
+    return `${[c.grade_label, c.hold_color ? holdName(c.hold_color) : ''].filter(Boolean).join(' ')}, ${c.wall}`;
+  }
+  if (type === 'missing_climb') {
+    const w = await db
+      .prepare(`SELECT g.slug, g.name AS gym, ${WALL_NAME_SQL} AS wall FROM walls w JOIN gyms g ON g.id = w.gym_id WHERE w.id = ?`)
+      .bind(id)
+      .first<{ slug: string; gym: string; wall: string }>();
+    return w ? `${isGymSlug(w.slug) ? pieceName(w.slug, w.wall) : w.wall}, ${w.gym}` : '';
+  }
   if (type === 'clip') {
     const clip = await db
       .prepare(
@@ -221,6 +316,8 @@ adminReportRoutes.post('/resolve', async (c) => {
   const parsed = AdminResolveSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: 'invalid', field: String(parsed.error.issues[0]?.path[0] ?? 'body') }, 400);
   const { targetType, targetId, action } = parsed.data;
+  // A climb's condition (or a missing climb) is read by the setting crew: there is nothing to remove and no one to suspend.
+  if ((targetType === 'climb' || targetType === 'missing_climb') && action !== 'keep') return c.json({ error: 'invalid', field: 'action' }, 400);
   const db = c.env.DB;
   const now = Date.now();
   const q = (sql: string, ...args: unknown[]) => db.prepare(sql).bind(...args);
@@ -231,20 +328,26 @@ adminReportRoutes.post('/resolve', async (c) => {
     action !== 'keep' && targetType === 'clip'
       ? await db.prepare('SELECT content_type FROM beta_clips WHERE id = ?').bind(targetId).first<{ content_type: string }>()
       : null;
-  if (action !== 'keep') {
+  if (action !== 'keep' && targetType !== 'climb' && targetType !== 'missing_climb') {
     stmts.push(
       {
         player: () => q('UPDATE players SET display_name = ?, name_reset = 1 WHERE id = ?', `Climber-${fourDigits()}`, targetId),
         crew: () => q('UPDATE crews SET name = ? WHERE id = ?', `Crew-${fourDigits()}`, targetId),
         fa: () => q('UPDATE climbs SET fa_name = NULL WHERE id = ?', targetId),
         comment: () => q('DELETE FROM session_comments WHERE id = ?', targetId),
+        climb_comment: () => q("UPDATE climb_comments SET deleted_at = ?, body = '' WHERE id = ? AND deleted_at IS NULL", now, targetId),
         clip: () => q('DELETE FROM beta_clips WHERE id = ?', targetId),
+        gym_post: () => q("UPDATE gym_posts SET deleted_at = ?, body = '' WHERE id = ? AND deleted_at IS NULL", now, targetId),
+        list: () => q("UPDATE lists SET name = 'Untitled list', is_public = 0, updated_at = ? WHERE id = ? AND deleted_at IS NULL", now, targetId),
+        spray_list: () => q("UPDATE spray_lists SET name = 'Untitled list', is_public = 0, updated_at = ? WHERE id = ? AND kind = 'personal' AND deleted_at IS NULL", now, targetId),
+        spray_comment: () => q("UPDATE spray_comments SET deleted_at = ?, body = '' WHERE id = ? AND deleted_at IS NULL", now, targetId),
+        spray_problem: () => q("UPDATE spray_problems SET deleted_at = ?, description = NULL, foot_rule = 'marked', foot_rule_text = NULL, name = 'Removed problem', updated_at = ? WHERE id = ? AND deleted_at IS NULL", now, now, targetId),
       }[targetType](),
     );
   }
   if (action === 'suspend7' || action === 'suspend_forever') {
     // A crew's founder or an FA's namer is the one suspended.
-    const owner = (await ownerOf(db, targetType, targetId))?.owner;
+    const owner = (await ownerOf(db, targetType, targetId, true))?.owner;
     const until = action === 'suspend7' ? now + SUSPEND_7_MS : SUSPENDED_FOREVER;
     if (owner) stmts.push(q('UPDATE players SET suspended_until = ? WHERE id = ?', until, owner));
   }
