@@ -6,7 +6,7 @@ import { pill } from '../design/pill';
 import { FIELD } from '../lists/styles';
 import { Sheet } from '../safety/PersonMenu';
 import { BUILTIN_SETTER_TAGS, tagName } from '../setter/tags';
-import { clearFilters, clearHold, holdChip, holdRow, pickHold, pickerTitle, showCount } from './browseCopy';
+import { anyList, benchRow, clearFilters, clearHold, holdChip, holdRow, inListRow, pickHold, pickerTitle, savedRow, showCount } from './browseCopy';
 import { clearedBrowse, setGrade, type BrowseState } from './browseFilter';
 import { CHIP, FOCUS_RING } from './chipStyle';
 import { HoldFilterPicker } from './HoldFilterPicker';
@@ -19,6 +19,17 @@ const BTN = `${pill} px-4 ${FOCUS_RING}`;
 const RADIO = `vekt-press inline-flex min-h-11 shrink-0 items-center rounded-full border border-hair-strong px-4 text-[15px] font-semibold ${FOCUS_RING} aria-checked:border-fg aria-checked:bg-fg aria-checked:text-bg aria-checked:focus-visible:outline-bg aria-checked:focus-visible:ring-2 aria-checked:focus-visible:ring-fg`;
 
 const grade = (v: string): number | null => (v === '' ? null : Number(v));
+
+function Toggle({ label, on, onToggle }: { label: string; on: boolean; onToggle: () => void }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} onClick={onToggle} className={`vekt-press flex min-h-11 items-center justify-between gap-3 text-[15px] ${FOCUS_RING}`}>
+      {label}
+      <span aria-hidden="true" className={`relative h-6 w-10 shrink-0 rounded-full ring-1 ring-inset ring-hair-strong ${on ? 'bg-fg' : 'bg-tile'}`}>
+        <span className={`absolute top-0.5 left-0.5 size-5 rounded-full bg-bg shadow-[0_1px_3px_rgb(0_0_0/0.3)] motion-safe:transition-transform motion-safe:duration-100 ${on ? 'translate-x-4' : ''}`} />
+      </span>
+    </button>
+  );
+}
 
 function GradeSelect({ label, value, onChange }: { label: string; value: number | null; onChange: (v: number | null) => void }) {
   return (
@@ -43,6 +54,7 @@ export function BrowseFilterSheet({
   onDraft,
   photo,
   url,
+  lists,
 }: {
   state: BrowseState;
   presets: { id: string; label: string }[];
@@ -55,6 +67,8 @@ export function BrowseFilterSheet({
   /** The photo the list is on, so a hold can be picked from it (S6). Without it the sheet has no hold row. */
   photo?: { id: string; width: number; height: number };
   url?: string | null;
+  /** The wall's lists, for the In a list row (S7). Without any the row is left out. */
+  lists?: { gym: { id: string; name: string }[]; mine: { id: string; name: string }[] };
 }) {
   const [draft, setDraft] = useState(state);
   const [picking, setPicking] = useState(false);
@@ -157,6 +171,21 @@ export function BrowseFilterSheet({
               <span className={`absolute top-0.5 left-0.5 size-5 rounded-full bg-bg shadow-[0_1px_3px_rgb(0_0_0/0.3)] motion-safe:transition-transform motion-safe:duration-100 ${draft.liked ? 'translate-x-4' : ''}`} />
             </span>
           </button>
+        </div>
+        <div className="flex flex-col gap-2">
+          <Toggle label={benchRow} on={draft.bench} onToggle={() => change({ ...draft, bench: !draft.bench })} />
+          <Toggle label={savedRow} on={draft.saved} onToggle={() => change({ ...draft, saved: !draft.saved })} />
+          {lists && lists.gym.length + lists.mine.length > 0 && (
+            <label className="flex flex-col gap-1 text-[15px]">
+              <span className="font-medium">{inListRow}</span>
+              <select aria-label={inListRow} value={draft.inList ?? ''} onChange={(e) => change({ ...draft, inList: e.target.value === '' ? null : e.target.value })} className={SELECT}>
+                <option value="">{anyList}</option>
+                {[...lists.gym, ...lists.mine].map((l) => (
+                  <option key={l.id} value={l.id}>{l.name}</option>
+                ))}
+              </select>
+            </label>
+          )}
         </div>
       </div>
         <div className="flex shrink-0 flex-wrap gap-2 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">

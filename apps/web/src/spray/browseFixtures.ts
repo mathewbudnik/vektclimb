@@ -23,5 +23,6 @@ export const card = (over: Partial<SprayProblemCard> = {}): SprayProblemCard => 
   likes: 0,
   sent: false,
   liked: false,
+  benchmark: false,
   ...over,
 });

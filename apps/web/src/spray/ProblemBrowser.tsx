@@ -16,12 +16,25 @@ import { ProblemCard } from './ProblemCard';
 import { problemHref } from './problemNav';
 import { useBrowse, useBrowseCount, useFootRules } from './useBrowse';
 import { useHolds } from './useHolds';
+import { useWallLists } from './useSprayLists';
 
 const BTN = `${pill} px-4 ${FOCUS_RING}`;
 const SEARCH_DEBOUNCE_MS = 300;
 const KNOWN = { presets: null, tags: SETTER_TAGS } as const;
 
 const normal = (s: string): string | null => s.trim().slice(0, SPRAY_SEARCH_MAX) || null;
+
+/** One narrowing choice on the wall page, with a button that clears just it. */
+function FilterChip({ attr, label, onClear }: { attr: string; label: string; onClear: () => void }) {
+  return (
+    <span {...{ [attr]: '' }} className="inline-flex min-h-11 items-center gap-1 rounded-full bg-tile pl-4 text-[15px] ring-1 ring-inset ring-hair-strong">
+      {label}
+      <button type="button" aria-label={`Clear ${label}`} onClick={onClear} className={`vekt-press grid min-h-11 min-w-11 place-items-center rounded-full ${FOCUS_RING}`}>
+        <span aria-hidden="true" className="text-[20px] leading-none">×</span>
+      </button>
+    </span>
+  );
+}
 
 export function ProblemBrowser({
   wall,
@@ -62,6 +75,9 @@ export function ProblemBrowser({
   const browse = useBrowse(photo.id, state);
   const rules = useFootRules(wall.id);
   const holds = useHolds(photo.id, true, true);
+  const wallLists = useWallLists(wall.id, true).data;
+  const lists = wallLists ? { gym: wallLists.gym.map(({ id, name }) => ({ id, name })), mine: wallLists.mine.map(({ id, name }) => ({ id, name })) } : undefined;
+  const listName = lists ? [...lists.gym, ...lists.mine].find((l) => l.id === state.inList)?.name : undefined;
   const count = useBrowseCount(photo.id, sheet ? (draft ?? state) : null);
   const qc = useQueryClient();
   const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
@@ -113,6 +129,12 @@ export function ProblemBrowser({
     if (!presets.some((p) => `p:${p.id}` === state.foot)) setState((s) => ({ ...s, foot: null }));
   }, [rules.data, state.foot]);
 
+  // A list that has since been deleted (or isn't the player's to see) is dropped, but only once the wall's lists have really loaded.
+  useEffect(() => {
+    if (lists && state.inList && listName === undefined) setState((s) => ({ ...s, inList: null }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wallLists, state.inList]);
+
   // The problem page opens from here, so its code is fetched now: a card opened later with no connection still opens.
   useEffect(() => {
     void import('./ProblemView');
@@ -144,7 +166,10 @@ export function ProblemBrowser({
             <p className="text-[15px] text-fg-muted">{copy.emptyYours}</p>
           ) : narrowed ? (
             <>
-              <p className="text-[15px]">{copy.emptyFilter}</p>
+              <p className="text-[15px]">{state.inList ? copy.emptyIn : state.bench ? copy.emptyBench : copy.emptyFilter}</p>
+              {state.inList && (
+                <a href={`/spray/list/${encodeURIComponent(state.inList)}`} onClick={(e) => (e.preventDefault(), go(`/spray/list/${encodeURIComponent(state.inList!)}`))} className={TEXT_BUTTON}>{copy.openList}</a>
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -262,6 +287,9 @@ export function ProblemBrowser({
               </button>
             </span>
           )}
+          {state.bench && <FilterChip attr="data-bench-chip" label={copy.benchChip} onClear={() => setState({ ...state, bench: false })} />}
+          {state.saved && <FilterChip attr="data-saved-chip" label={copy.savedChip} onClear={() => setState({ ...state, saved: false })} />}
+          {state.inList && <FilterChip attr="data-list-chip" label={listName ? copy.inListChip(listName) : copy.inListRow} onClear={() => setState({ ...state, inList: null })} />}
           {state.hold && (
             <span data-hold-chip className="inline-flex min-h-11 items-center gap-1 rounded-full bg-tile pl-4 text-[15px] ring-1 ring-inset ring-hair-strong">
               {copy.holdChip}
@@ -304,6 +332,7 @@ export function ProblemBrowser({
           count={count}
           photo={photo}
           url={url}
+          lists={lists}
           onDraft={setDraft}
           onClose={closeSheet}
           onApply={(s) => {

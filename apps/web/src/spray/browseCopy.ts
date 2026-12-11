@@ -45,11 +45,11 @@ export const draft = 'Draft';
 export const hidden = 'Hidden by the gym';
 export const anon = 'A climber';
 
-type NameCard = { name: string; grade: number | null; footRule: { key: string; text: string | null }; setter: { name: string } | null; status: 'draft' | 'published'; hidden: boolean; sent?: boolean; sends?: number };
+type NameCard = { name: string; grade: number | null; footRule: { key: string; text: string | null }; setter: { name: string } | null; status: 'draft' | 'published'; hidden: boolean; sent?: boolean; sends?: number; benchmark?: boolean };
 
 /** The card's one spoken line. */
 export const cardName = (c: NameCard): string =>
-  `${c.name}, ${gradeLabelOf(c.grade, 'boulder')}, ${footRuleLabel(c.footRule.key as FootRuleKey, c.footRule.text)}, set by ${c.setter?.name ?? anon}${c.status === 'draft' ? ', draft' : ''}${c.hidden ? ', hidden by the gym' : ''}${c.sent ? ', sent by you' : ''}${c.sends ? `, ${c.sends === 1 ? '1 send' : `${c.sends} sends`}` : ''}`;
+  `${c.name}, ${gradeLabelOf(c.grade, 'boulder')}, ${footRuleLabel(c.footRule.key as FootRuleKey, c.footRule.text)}, set by ${c.setter?.name ?? anon}${c.benchmark ? ', benchmark' : ''}${c.status === 'draft' ? ', draft' : ''}${c.hidden ? ', hidden by the gym' : ''}${c.sent ? ', sent by you' : ''}${c.sends ? `, ${c.sends === 1 ? '1 send' : `${c.sends} sends`}` : ''}`;
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** `12 Dec`, with the year when it is not this year. */

@@ -2,6 +2,7 @@
 import { footRuleLabel, gradeLabelOf, type FootRuleKey, type PhotoSize, type Pt, type SprayProblemCard } from '@vekt/shared';
 import { useRef } from 'react';
 import { RemixIcon } from '../design/remixIcons';
+import { BenchmarkBadge } from './BenchmarkBadge';
 import { anon, cardName, dateLine, draft, goneLine, hidden } from './browseCopy';
 import { sendsLine, sentLine } from './socialCopy';
 import { ProblemThumb } from './ProblemThumb';
@@ -53,6 +54,7 @@ export function ProblemCard({
             <span className="truncate">
               {gradeLabelOf(card.grade, 'boulder')} · {footRuleLabel(card.footRule.key as FootRuleKey, card.footRule.text)}
             </span>
+            {card.benchmark && <BenchmarkBadge size="sm" />}
           </span>
           <span className="truncate text-[13px] text-fg-muted">
             Set by {card.setter?.name ?? anon} · {dateLine(card.publishedAt ?? card.updatedAt, Date.now())}

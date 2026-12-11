@@ -8,6 +8,7 @@ import { forgetVisits, rememberVisit } from './browseSession';
 import { DEFAULT_BROWSE } from './browseFilter';
 
 const noop = () => {};
+const LIST = '00000000-0000-4000-8000-000000000001';
 type B = {
   isPending: boolean;
   isError: boolean;
@@ -27,6 +28,8 @@ let holdsQ: { data: { holds: { id: string; points: [number, number][] }[] } | nu
 vi.mock('./useBrowse', () => ({ useBrowse: () => b, useBrowseCount: () => null, useFootRules: () => rules, useFootRuleActions: () => ({ add: noop, remove: noop }) }));
 vi.mock('./useHolds', () => ({ useHolds: () => holdsQ }));
 vi.mock('../safety/PersonMenu', () => ({ Sheet: ({ children }: { children: React.ReactNode }) => <section>{children}</section> }));
+let wallLists: { data: { gym: { id: string; name: string }[]; mine: { id: string; name: string }[] } | null | undefined };
+vi.mock('./useSprayLists', () => ({ useWallLists: () => wallLists }));
 const { ProblemBrowser } = await import('./ProblemBrowser');
 
 const page = (items: SprayProblemCard[], nextCursor: string | null = null, total: number | null = items.length) => ({ items, nextCursor, total });
@@ -43,6 +46,7 @@ beforeEach(() => {
   forgetVisits();
   b = ready([page([card(), card({ id: 'a2', name: 'Open Heron', grade: null })], 'more', 23)]);
   rules = { isPending: false, isError: false, data: { canEdit: false, presets: [] } };
+  wallLists = { data: { gym: [{ id: LIST, name: 'Warm-ups' }], mine: [] } };
   holdsQ = { data: { holds: Array.from({ length: 8 }, (_, i) => ({ id: `h${i}`, points: [[0.1 + i * 0.05, 0.2], [0.12 + i * 0.05, 0.2], [0.12 + i * 0.05, 0.25]] })) } };
   vi.stubGlobal('navigator', { onLine: true });
 });
@@ -218,5 +222,41 @@ describe('ProblemBrowser on a past version (S6)', () => {
     const t = text(htmlWith({ canSet: false }));
     expect(t).not.toContain('Set a problem');
     expect(t).toContain('No problems on this wall yet.');
+  });
+});
+
+describe('benchmarks, saved and lists (S7)', () => {
+  it('shows a chip for each, with Clear, and counts them as filters', () => {
+    rememberVisit('w1', { ...DEFAULT_BROWSE, bench: true, saved: true, inList: LIST }, null);
+    const h = html();
+    expect(h).toContain('Filters, 3 on');
+    for (const [attr, label] of [['data-bench-chip', 'Benchmarks'], ['data-saved-chip', 'Saved'], ['data-list-chip', 'In Warm-ups']] as const) {
+      expect(h).toMatch(new RegExp(`<span[^>]*${attr}[^>]*>`));
+      expect(h).toContain(`aria-label="Clear ${label}"`);
+    }
+  });
+  it('a chip for a list says In a list until its name is known', () => {
+    rememberVisit('w1', { ...DEFAULT_BROWSE, inList: LIST }, null);
+    wallLists = { data: undefined };
+    expect(text(html())).toContain('In a list');
+  });
+  it('an empty list filter says so and links to the list', () => {
+    rememberVisit('w1', { ...DEFAULT_BROWSE, inList: LIST }, null);
+    b = ready([page([], null, 0)]);
+    const h = html();
+    expect(text(h)).toContain('No problems from this list on the current photo. Open the list to see past versions.');
+    expect(h).toMatch(new RegExp(`<a[^>]*href="/spray/list/${LIST}"[^>]*>Open the list<`));
+    expect(text(h)).toContain('Clear filters');
+  });
+  it('an empty benchmark filter says so', () => {
+    rememberVisit('w1', { ...DEFAULT_BROWSE, bench: true }, null);
+    b = ready([page([], null, 0)]);
+    expect(text(html())).toContain('No benchmarks on the current photo.');
+    expect(text(html())).not.toContain('No problems match these filters.');
+  });
+  it('an empty Saved filter is the plain no-match line', () => {
+    rememberVisit('w1', { ...DEFAULT_BROWSE, saved: true }, null);
+    b = ready([page([], null, 0)]);
+    expect(text(html())).toContain('No problems match these filters.');
   });
 });

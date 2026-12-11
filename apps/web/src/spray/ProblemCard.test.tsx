@@ -74,4 +74,13 @@ describe('ProblemCard', () => {
     expect(none).not.toContain('data-sent');
     expect(none).toContain('aria-label="Quiet Otter, V4, Marked feet only, set by Sam"');
   });
+  it('a benchmark shows the badge after the grade and says so in its one line', () => {
+    const h = html(card({ benchmark: true }));
+    expect(h).toContain('data-benchmark-badge');
+    expect(h).toContain('text-[13px]');
+    expect(h.indexOf('V4 · Marked feet only')).toBeLessThan(h.indexOf('data-benchmark-badge'));
+    expect(h.indexOf('data-benchmark-badge')).toBeLessThan(h.indexOf('Set by Sam'));
+    expect(h).toContain('aria-label="Quiet Otter, V4, Marked feet only, set by Sam, benchmark"');
+    expect(html()).not.toContain('data-benchmark-badge');
+  });
 });

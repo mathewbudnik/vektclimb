@@ -114,3 +114,30 @@ describe('the hold filter row (S6)', () => {
     }
   });
 });
+
+describe('benchmarks, saved and list rows (S7)', () => {
+  const L1 = '00000000-0000-4000-8000-000000000001';
+  const L2 = '00000000-0000-4000-8000-000000000002';
+  const lists = { gym: [{ id: L1, name: 'Warm-ups' }], mine: [{ id: L2, name: 'Projects' }] };
+  const withLists = (state: BrowseState = DEFAULT_BROWSE, l: typeof lists = lists) =>
+    renderToStaticMarkup(<BrowseFilterSheet state={state} presets={[]} onApply={noop} onClose={noop} count={5} lists={l} />);
+  it('has Benchmarks only and Saved only as switches', () => {
+    const h = withLists();
+    expect(h).toMatch(/role="switch"[^>]*aria-checked="false"[^>]*>\s*Benchmarks only/);
+    expect(h).toMatch(/role="switch"[^>]*aria-checked="false"[^>]*>\s*Saved only/);
+    const on = withLists({ ...DEFAULT_BROWSE, bench: true, saved: true });
+    expect(on).toMatch(/aria-checked="true"[^>]*>\s*Benchmarks only/);
+    expect(on).toMatch(/aria-checked="true"[^>]*>\s*Saved only/);
+  });
+  it('has an In a list select: Any list, the gym lists, then yours', () => {
+    const sel = withLists().match(/<select[^>]*aria-label="In a list"[^>]*>.*?<\/select>/)?.[0] ?? '';
+    expect(sel).toContain('min-h-11');
+    expect([...sel.matchAll(/<option[^>]*>([^<]*)</g)].map((m) => m[1])).toEqual(['Any list', 'Warm-ups', 'Projects']);
+    expect(withLists({ ...DEFAULT_BROWSE, inList: L2 }).match(/<select[^>]*aria-label="In a list"[^>]*>.*?<\/select>/)?.[0]).toMatch(new RegExp(`<option value="${L2}" selected="">Projects`));
+  });
+  it('has no In a list row when the wall has no lists, and none when the sheet is not given any', () => {
+    expect(withLists(DEFAULT_BROWSE, { gym: [], mine: [] })).not.toContain('In a list');
+    expect(html()).not.toContain('In a list');
+    expect(text(html())).toContain('Benchmarks only');
+  });
+});
