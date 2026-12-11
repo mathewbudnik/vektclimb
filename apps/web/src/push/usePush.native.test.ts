@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const native = vi.hoisted(() => ({
-  nativePushState: vi.fn(async () => 'ready' as 'ready' | 'on' | 'denied'),
+  nativePushState: vi.fn(async () => 'ready' as 'ready' | 'on' | 'denied' | 'unavailable'),
   enableNativePush: vi.fn(async () => {}),
   syncNativePush: vi.fn(async () => true),
   releaseNativePush: vi.fn(async () => {}),
@@ -38,6 +38,12 @@ describe('usePush in the iOS app', () => {
     expect(native.syncNativePush).toHaveBeenCalledOnce();
     native.syncNativePush.mockResolvedValueOnce(false);
     expect(await lookAtDevice(true)).toEqual({ state: 'ready', on: false });
+  });
+
+  it('is unsupported where the app cannot do push (Android): no switch, nothing saved', async () => {
+    native.nativePushState.mockResolvedValueOnce('unavailable');
+    expect(await lookAtDevice(true)).toEqual({ state: 'unsupported', on: false });
+    expect(native.syncNativePush).not.toHaveBeenCalled();
   });
 
   it('enable, disable and release go to the plugin', async () => {

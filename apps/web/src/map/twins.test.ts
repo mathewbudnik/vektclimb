@@ -3,7 +3,7 @@ import type { GymClimb } from '@vekt/shared';
 import { twinNumbers } from './twins';
 
 const climb = (id: string, grade: string, holdColor: string, holdColor2: string | null = null): GymClimb => ({
-  id, wallId: 'w', setId: 's', grade, gradeNumeric: 2, holdColor, holdColor2, spatialIndex: 0, isFeature: false, faName: null,
+  id, wallId: 'w', setId: 's', grade, gradeNumeric: 2, holdColor, holdColor2, spatialIndex: 0, isFeature: false, faName: null, setAt: null, tags: [],
 });
 
 describe('twinNumbers', () => {

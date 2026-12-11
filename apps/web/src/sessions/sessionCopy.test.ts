@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { climbTryNote, sessionLine, sentOnTryLine } from './sessionCopy';
+import { climbTryNote, deleteNote, sessionLine, sentOnTryLine } from './sessionCopy';
 
 const base = { walls: ['The Arch', 'Cave'], sends: 4, flashes: 1, tries: 0 };
 
@@ -44,5 +44,13 @@ describe('climbTryNote', () => {
     expect(climbTryNote({ flash: false, sentOnTry: 4 })).toBe('4th try');
     expect(climbTryNote({ flash: false, sentOnTry: null })).toBe('');
     expect(climbTryNote({ flash: false })).toBe('');
+  });
+});
+
+describe('deleteNote', () => {
+  it('only a scored send with the game on gets the line', () => {
+    expect(deleteNote(true, true)).toBe('Points and walls it took stay as they are.');
+    expect(deleteNote(true, false)).toBeNull();
+    expect(deleteNote(false, true)).toBeNull();
   });
 });

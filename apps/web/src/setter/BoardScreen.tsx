@@ -11,7 +11,7 @@ import { Choice } from './fields';
 import { pill } from '../design/pill';
 import { isNoConnection } from './live/offlineQueue';
 import { kindOf, useSetterRopes } from './apiRopes';
-import { dottedSlots, groupWarnings, handsOf, poolOf, warningCount, type DayWall } from './board/board';
+import { dottedSlots, groupWarnings, handsOf, pickStretch, poolOf, warningCount, type DayWall } from './board/board';
 import { Hands } from './board/Hands';
 import { WallBoard, type BoardActions } from './board/WallBoard';
 import { dayLabel } from './calendar';
@@ -89,6 +89,7 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
   // when the next action goes through, when a sheet opens, or after 6 s.
   const [error, setError] = useState<{ text: string; at: number; inSheet: boolean } | null>(null);
   const sheets = useRef(0);
+  const taking = useRef(false);
   const refuse = (text: string) => setError({ text, at: Date.now(), inSheet: sheets.current > 0 });
   useEffect(() => {
     if (!error) return;
@@ -150,6 +151,26 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
     // a move bumps the climb's version: the finish sheet re-reads it so its Done isn't refused as stale
     move: (c, pos) => run(post(`/climbs/${c.id}/move`, { pos }), that(c)).finally(() => void qc.invalidateQueries({ queryKey: KEYS.climb(c.id) })),
     releaseSlot: (c) => run(post(`/climbs/${c.id}/release`), that(c)),
+    // One tap: claim the stretch if it is open, then take the picked slots one after another, stopping at the first refusal (whose line is already up).
+    takeStretch: async (w, n) => {
+      if (taking.current) return;
+      taking.current = true;
+      try {
+      const picks = pickStretch(day, w, n).flatMap((id) => w.set!.climbs.filter((c) => c.id === id));
+      if (w.stretches.find((s) => s.n === n)?.staffId !== day.me) {
+        if (offToday && !window.confirm('You’re marked off this day. Claim anyway?')) return;
+        if ((await run(post(`/sets/${w.set!.id}/stretches/${n}/claim`), 'that stretch')) !== null) return;
+      }
+      let took = 0;
+      for (const [pos, c] of picks.entries()) {
+        if ((await run(post(`/climbs/${c.id}/take`, { stretch: n, pos, tag: null }), that(c))) !== null) return;
+        took += 1;
+      }
+      refuse(took < w.stretchSize ? `Took ${took}. The pool is empty.` : `Took ${took}.`);
+      } finally {
+        taking.current = false;
+      }
+    },
   };
 
   const walls: DayWall[] = day.walls.filter((w) => w.set);

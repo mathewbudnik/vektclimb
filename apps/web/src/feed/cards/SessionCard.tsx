@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { SessionCard as SessionCardData } from '@vekt/shared';
 import { useEffect, useRef, useState } from 'react';
 import { RemixIcon } from '../../design/remixIcons';
+import { useGameOn } from '../../gym/useGameOn';
 import { setSessionPrivate, unfollow } from '../api';
 import { RespectBar, feedRespectCache } from '../Respect';
 import { sessionPath } from '../share';
@@ -27,6 +28,8 @@ export const HOLD_HEX: Record<string, string> = {
 };
 
 export const PRIVATE_NOTE = 'Hidden from the feed. Walls you take still show your name.';
+/** With the game off there are no walls to take, so the note says only what privacy does. */
+export const privateNote = (gameOn: boolean) => (gameOn ? PRIVATE_NOTE : 'Hidden from the feed.');
 
 /** "Took Comp Wall 15 and Geo 20" when pieces were taken, else "Wednesday session" from the gym-local day. */
 export const sessionTitle = (card: Pick<SessionCardData, 'pieceNames' | 'day'>): string =>
@@ -63,6 +66,7 @@ function Grades({ grades, more }: { grades: SessionCardData['grades']; more: num
  */
 export function PostMenu({ card, onSaved }: { card: Pick<SessionCardData, 'own' | 'private' | 'gym' | 'day' | 'person'>; onSaved?: () => void }) {
   const qc = useQueryClient();
+  const gameOn = useGameOn();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
@@ -129,7 +133,7 @@ export function PostMenu({ card, onSaved }: { card: Pick<SessionCardData, 'own' 
             className="vekt-press flex min-h-11 flex-col items-start justify-center rounded-lg px-3 py-2 text-left hover:bg-fg/5 disabled:opacity-40"
           >
             <span className="text-[15px] font-semibold">{label}</span>
-            {card.own && !card.private && <span className={quiet}>{PRIVATE_NOTE}</span>}
+            {card.own && !card.private && <span className={quiet}>{privateNote(gameOn)}</span>}
           </button>
           {error && (
             <p role="alert" className="px-3 pb-2 text-[13px]">
@@ -144,6 +148,7 @@ export function PostMenu({ card, onSaved }: { card: Pick<SessionCardData, 'own' 
 
 export function SessionCard({ card, view, now, go }: CardProps<SessionCardData> & { go: (href: string) => void }) {
   const { note, share } = useShare();
+  const gameOn = useGameOn();
   const ink = inkOf(card.person, card.own);
   const inks = Object.fromEntries(card.piecesTaken.map((w) => [w, ink]));
   const href = sessionPath(card.id);
@@ -156,7 +161,7 @@ export function SessionCard({ card, view, now, go }: CardProps<SessionCardData> 
 
   return (
     <article data-feed-card="session" data-private={card.private || undefined} className={cardClass}>
-      <Who person={card.person} you={card.own} gym={card.gym} at={card.at} now={now} extra={card.private ? ' · Private' : undefined} right={right} />
+      <Who person={card.person} you={card.own} gym={card.gym} at={card.at} now={now} extra={card.private ? ' · Private' : undefined} right={right} go={go} />
       <a
         href={href}
         data-session-link={card.id}
@@ -180,7 +185,7 @@ export function SessionCard({ card, view, now, go }: CardProps<SessionCardData> 
         ))}
       </a>
       {card.private ? (
-        <p className={`${quiet} px-4 pt-2.5 pb-3.5`}>{PRIVATE_NOTE}</p>
+        <p className={`${quiet} px-4 pt-2.5 pb-3.5`}>{privateNote(gameOn)}</p>
       ) : (
         <RespectBar
           sessionId={card.id}

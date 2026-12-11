@@ -11,6 +11,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useGameOn } from "../gym/useGameOn";
 import { useGym } from "../gym/GymContext";
 import { useMe } from "../session";
 import {
@@ -82,6 +83,8 @@ async function readPermission(): Promise<LocationPermission> {
 export function CheckInProvider({ children }: { children: ReactNode }) {
   const me = useMe();
   const { slug, info } = useGym();
+  // Check-in only gates territory: with the game off the app never tries one on its own.
+  const gameOn = useGameOn();
   const signedIn = Boolean(me.data?.profileComplete);
   const [state, setState] = useState<CheckInState>("unknown");
   const [closed, setClosed] = useState(false);
@@ -132,9 +135,9 @@ export function CheckInProvider({ children }: { children: ReactNode }) {
   );
 
   const attempt = useCallback(() => {
-    if (!signedIn || !nextAttemptDue(lastAttempt.current, Date.now())) return;
+    if (!signedIn || !gameOn || !nextAttemptDue(lastAttempt.current, Date.now())) return;
     void run(false);
-  }, [signedIn, run]);
+  }, [signedIn, gameOn, run]);
 
   // A new gym or sign-in starts over; the stored check-in belonged to the other gym.
   useEffect(() => {

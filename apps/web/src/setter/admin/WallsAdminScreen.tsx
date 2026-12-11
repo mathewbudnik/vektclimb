@@ -158,6 +158,9 @@ export function WallsAdminScreen() {
               ) : (
                 <button type="button" className={pill} disabled={busy} onClick={() => void run(() => restoreWall(w.id))}>Bring back</button>
               )}
+              {vekt && w.editable && w.retiredAt == null && (
+                <Link to="/setter/$gym/walls/$wall/line" params={{ gym: slug, wall: w.id }} className={pill}>Edit line</Link>
+              )}
               {vekt && !w.everSet && (
                 <button type="button" className={`${pill} text-ink-vermilion-text`} disabled={busy} onClick={() => remove(w)}>Delete</button>
               )}

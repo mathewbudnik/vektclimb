@@ -8,6 +8,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { useCrew } from '../crew/useCrew';
 import { Frame } from '../design/Frame';
 import { useGym } from '../gym/GymContext';
+import { GameGate } from '../gym/GameGate';
 import { InboxBell } from '../inbox/InboxBell';
 import { useMe } from '../session';
 import { Board } from '../stack/Board';
@@ -24,7 +25,16 @@ async function fetchGymState(slug: string): Promise<GymState> {
   return (await res.json()) as GymState;
 }
 
+/** With the game off at this gym there are no Divisions: back to the map. */
 export function StackScreen() {
+  return (
+    <GameGate>
+      <DivisionsBoard />
+    </GameGate>
+  );
+}
+
+function DivisionsBoard() {
   const me = useMe();
   const user = me.data ?? undefined;
   const { slug } = useGym();

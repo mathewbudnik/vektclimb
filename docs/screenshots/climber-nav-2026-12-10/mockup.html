@@ -1,0 +1,123 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Climber nav + climb rows mockup</title>
+<link href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fff;--tile:#F2F2F4;--fg:#16141C;--mut:#6B6875;--hair:#E4E3E8;--ind:#6F00FF;--yours:#5A00D1}
+*{box-sizing:border-box}body{margin:0;background:#d9d9de;font-family:Chivo,system-ui;color:var(--fg);font-variant-numeric:tabular-nums;padding:24px}
+.row{display:flex;gap:28px;align-items:flex-start}
+.ph{width:390px;height:780px;background:var(--bg);border-radius:28px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 2px 10px #0002;position:relative}
+.cap{font-size:15px;font-weight:600;margin:0 0 8px 6px}
+.top{height:52px;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:600;border-bottom:1px solid var(--hair);position:relative}
+.top .r{position:absolute;right:10px;display:flex;gap:4px}.top .l{position:absolute;left:14px;font-size:15px;color:var(--mut)}
+.body{flex:1;overflow:hidden}
+.tabs{border-top:1px solid var(--hair);display:grid;grid-template-columns:repeat(5,1fr);height:62px}
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:500}
+.tab.on{color:var(--yours);font-weight:600}
+svg.i{width:24px;height:24px;fill:currentColor}
+.sec{border-top:8px solid var(--tile);padding:14px 16px 6px}.sec h2{font-size:22px;font-weight:600;margin:0 0 6px}
+.mut{color:var(--mut);font-size:13px}
+.li{display:flex;align-items:center;gap:12px;min-height:52px;border-top:1px solid var(--hair);font-size:15px}
+.li .grow{flex:1;min-width:0}.chev{color:var(--mut)}
+.sq{width:38px;height:28px;border-radius:9px;display:grid;place-items:center;font-size:14px;font-weight:600;flex-shrink:0;position:relative;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(22,20,28,.18)}
+.sq span{position:relative}
+.pill{min-width:72px;height:36px;border-radius:999px;border:1px solid #CFCDD6;display:inline-flex;align-items:center;justify-content:center;gap:4px;font-size:14px;font-weight:500;flex-shrink:0}
+.pill.on{background:var(--ind);border-color:var(--ind);color:#fff}
+.cr{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;border-top:1px solid var(--hair);min-height:48px;padding:0 16px}
+.cr .l{display:flex;align-items:center;gap:10px;min-width:0}
+.t1{font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.t2{font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.old{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;border-top:1px solid var(--hair);min-height:60px;padding:0 16px}
+.dot{width:12px;height:12px;border-radius:99px;box-shadow:0 0 0 1px #16141C80;flex-shrink:0}
+.tag{display:inline-block;font-size:12px;font-weight:600;background:var(--ind);color:#fff;border-radius:6px;padding:2px 6px;margin-left:6px}
+.note{font-size:12.5px;color:#4a4855;background:#FFF8D6;border-radius:8px;padding:8px 10px;margin:8px 12px;line-height:1.35}
+table{border-collapse:collapse;font-size:13.5px;background:#fff;border-radius:16px;overflow:hidden}td,th{border-bottom:1px solid var(--hair);padding:7px 10px;text-align:left;vertical-align:top}th{background:var(--tile)}
+</style></head><body>
+<div class="row">
+
+<!-- 1. Gym tab -->
+<div><p class="cap">1 · New Gym tab (Map · Gym · Log · Feed · You)</p>
+<div class="ph">
+  <div class="top">Momentum Silver Street<div class="r"><svg class="i" viewBox="0 0 24 24"><path d="M20 17h2v2H2v-2h2v-7a8 8 0 1 1 16 0v7Zm-2 0v-7a6 6 0 1 0-12 0v7h12Zm-9 4h6v2H9v-2Z"/></svg></div></div>
+  <div class="body">
+    <div style="padding:12px 16px 14px"><span class="mut">Home gym · Houston</span></div>
+    <div class="sec"><h2>Spray walls</h2>
+      <p style="font-size:15px;margin:6px 0 12px">No spray walls at Silver Street yet.</p></div>
+    <div class="sec"><h2>New climbs</h2>
+      <div class="li"><div class="sq" style="background:#F5D90A;color:#16141C"><span>V3</span></div><div class="grow"><div class="t1">Yellow</div><div class="t2">Arch · Set 8 Dec</div></div><span class="chev">›</span></div>
+      <div class="li"><div class="sq" style="background:#1E5BD8;color:#fff"><span>V5</span></div><div class="grow"><div class="t1">Blue</div><div class="t2">Cave · Set 8 Dec</div></div><span class="chev">›</span></div>
+      <div class="li"><div class="sq" style="background:#F2F2F0;color:#16141C"><span>V0</span></div><div class="grow"><div class="t1">White</div><div class="t2">Slab · Set 6 Dec</div></div><span class="chev">›</span></div>
+    </div>
+    <div class="sec"><h2>Classics</h2>
+      <div class="li"><div class="sq" style="background:#7f0f7e;color:#fff"><span>V6</span></div><div class="grow"><div class="t1">Purple</div><div class="t2">Right 45 · Set 2 Nov</div></div><span class="chev">›</span></div>
+    </div>
+  </div>
+  <div class="tabs">
+    <div class="tab"><svg class="i" viewBox="0 0 24 24"><path d="M2 5 9 2l6 3 6.3-2.7a.5.5 0 0 1 .7.46V19l-7 3-6-3-6.3 2.7a.5.5 0 0 1-.7-.46V5Zm14 14.4 4-1.72V5.03l-4 1.72V19.4Zm-2-.13V6.74l-4-2v12.53l4 2Zm-6-2.02V4.6L4 6.32v12.65l4-1.72Z"/></svg>Map</div>
+    <div class="tab on"><svg class="i" viewBox="0 0 24 24"><path d="M21 19h2v2H1v-2h2V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v15h4v-8h-2V9h3a1 1 0 0 1 1 1v9ZM7 11v2h4v-2H7Zm0-4v2h4V7H7Z"/></svg>Gym</div>
+    <div class="tab"><svg class="i" viewBox="0 0 24 24"><path d="M11 11V7h2v4h4v2h-4v4h-2v-4H7v-2h4Zm1 11a10 10 0 1 1 0-20 10 10 0 0 1 0 20Zm0-2a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z"/></svg>Log</div>
+    <div class="tab"><svg class="i" viewBox="0 0 24 24"><path d="M13 19h6V9.98l-7-5.45-7 5.45V19h6v-6h2v6Zm8 1a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.49a1 1 0 0 1 .39-.79l8-6.22a1 1 0 0 1 1.22 0l8 6.22a1 1 0 0 1 .39.79V20Z"/></svg>Feed</div>
+    <div class="tab"><svg class="i" viewBox="0 0 24 24"><path d="M20 22h-2v-2a3 3 0 0 0-3-3H9a3 3 0 0 0-3 3v2H4v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2Zm-8-9a6 6 0 1 1 0-12 6 6 0 0 1 0 12Zm0-2a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z"/></svg>You</div>
+  </div>
+</div></div>
+
+<!-- 2. You -->
+<div><p class="cap">2 · You: shortcuts under your name, gear opens Settings</p>
+<div class="ph">
+  <div class="top">You<div class="r"><svg class="i" viewBox="0 0 24 24"><path d="M20 17h2v2H2v-2h2v-7a8 8 0 1 1 16 0v7Zm-2 0v-7a6 6 0 1 0-12 0v7h12Zm-9 4h6v2H9v-2Z"/></svg><svg class="i" viewBox="0 0 24 24"><path d="M12 1 21.5 6.5v11L12 23l-9.5-5.5v-11L12 1Zm0 2.31L4.5 7.65v8.7l7.5 4.34 7.5-4.34v-8.7L12 3.31ZM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8Zm0-2a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/></svg></div></div>
+  <div class="body">
+    <div style="display:flex;gap:12px;align-items:center;padding:16px"><div style="width:56px;height:56px;border-radius:99px;background:var(--tile)"></div><div><div style="font-size:22px;font-weight:600">Mat B.</div><div class="mut">Silver Street · V5 climber</div></div></div>
+    <div style="padding:0 16px">
+      <div class="li"><span class="grow">Sessions</span><span class="mut">12</span><span class="chev">›</span></div>
+      <div class="li"><span class="grow">Projects</span><span class="mut">3</span><span class="chev">›</span></div>
+      <div class="li"><span class="grow">Lists</span><span class="mut">2</span><span class="chev">›</span></div>
+    </div>
+    <div class="sec"><h2>This week</h2><p class="mut">…the rest of You as today (week, DNA, progress)…</p></div>
+    <p class="note">Sessions jumps down to your Sessions list on this page. Projects and Lists open their pages. Inbox stays the bell on Map, Gym, Feed and You.</p>
+  </div>
+  <div class="tabs">
+    <div class="tab"><svg class="i" viewBox="0 0 24 24"><path d="M2 5 9 2l6 3 6.3-2.7a.5.5 0 0 1 .7.46V19l-7 3-6-3-6.3 2.7a.5.5 0 0 1-.7-.46V5Zm14 14.4 4-1.72V5.03l-4 1.72V19.4Zm-2-.13V6.74l-4-2v12.53l4 2Zm-6-2.02V4.6L4 6.32v12.65l4-1.72Z"/></svg>Map</div>
+    <div class="tab"><svg class="i" viewBox="0 0 24 24"><path d="M21 19h2v2H1v-2h2V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v15h4v-8h-2V9h3a1 1 0 0 1 1 1v9ZM5 5v14h8V5H5Zm2 6h4v2H7v-2Zm0-4h4v2H7V7Z"/></svg>Gym</div>
+    <div class="tab"><svg class="i" viewBox="0 0 24 24"><path d="M11 11V7h2v4h4v2h-4v4h-2v-4H7v-2h4Zm1 11a10 10 0 1 1 0-20 10 10 0 0 1 0 20Zm0-2a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z"/></svg>Log</div>
+    <div class="tab"><svg class="i" viewBox="0 0 24 24"><path d="M13 19h6V9.98l-7-5.45-7 5.45V19h6v-6h2v6Zm8 1a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.49a1 1 0 0 1 .39-.79l8-6.22a1 1 0 0 1 1.22 0l8 6.22a1 1 0 0 1 .39.79V20Z"/></svg>Feed</div>
+    <div class="tab on"><svg class="i" viewBox="0 0 24 24"><path d="M20 22H4v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2Zm-8-9a6 6 0 1 1 0-12 6 6 0 0 1 0 12Z"/></svg>You</div>
+  </div>
+</div></div>
+
+<!-- 3. Rows -->
+<div><p class="cap">3 · Wall sheet rows: before / after</p>
+<div class="ph">
+  <div class="top"><span class="l">‹</span>Arch<div class="r"><span class="mut" style="padding-right:8px">Set 8 Dec</span></div></div>
+  <div class="body">
+    <p class="mut" style="margin:10px 16px 4px">Before (today)</p>
+    <div class="old"><div style="display:flex;gap:12px;align-items:center"><span class="dot" style="background:#E02424"></span><div><div class="t1">V? Red</div><div class="t2">Set 19 Oct</div></div></div><div style="display:flex;align-items:center;gap:6px"><span class="chev" style="width:44px;text-align:center">›</span><span class="pill" style="min-width:82px">Log</span></div></div>
+    <p class="mut" style="margin:14px 16px 4px">After</p>
+    <div class="cr"><div class="l"><div class="sq" style="background:#E02424;color:#fff"><span>V?</span></div><div style="min-width:0"><div class="t1">Arch · 1st from left</div></div></div><div style="display:flex;align-items:center;gap:2px"><span class="chev" style="width:32px;text-align:center">›</span><span class="pill">Log</span></div></div>
+    <div class="cr"><div class="l"><div class="sq" style="background:#F5D90A;color:#16141C"><span>V2</span></div><div style="min-width:0"><div class="t1">Arch · 2nd from left</div></div></div><div style="display:flex;align-items:center;gap:2px"><span class="chev" style="width:32px;text-align:center">›</span><span class="pill">Log</span></div></div>
+    <div class="cr"><div class="l"><div class="sq" style="background:#F2F2F0;color:#16141C"><span>V0</span></div><div style="min-width:0"><div class="t1">Arch · 3rd from left</div></div></div><div style="display:flex;align-items:center;gap:2px"><span class="chev" style="width:32px;text-align:center">›</span><span class="pill on">✓ Sent</span></div></div>
+    <div class="cr"><div class="l"><div class="sq" style="background:#16141C;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)"><span>V7</span></div><div style="min-width:0"><div class="t1">Arch · 4th from left</div></div></div><div style="display:flex;align-items:center;gap:2px"><span class="chev" style="width:32px;text-align:center">›</span><span class="pill">Log</span></div></div>
+    <div class="cr"><div class="l"><div class="sq" style="background:linear-gradient(135deg,#F28C28 0 62%,#1E5BD8 62%);color:#16141C"><span>V4</span></div><div style="min-width:0"><div class="t1">Arch · 5th from left</div><div class="t2"><span style="color:var(--yours)">Project</span> · 3 tries · ▶ 2 beta</div></div></div><div style="display:flex;align-items:center;gap:2px"><span class="chev" style="width:32px;text-align:center">›</span><span class="pill">Log</span></div></div>
+    <div class="cr"><div class="l"><div class="sq" style="background:#2BA84A;color:#16141C"><span>V1</span></div><div style="min-width:0"><div class="t1">Arch · 6th from left <span class="mut">#2</span></div></div></div><div style="display:flex;align-items:center;gap:2px"><span class="mut" style="padding-right:10px">Flashed</span></div></div>
+    <p class="note">Row 48 px (was 60). Squircle = hold colour, grade in black or white, whichever reads better; a thin edge so white and black holds still show. Two-colour holds get a corner of the second colour. The set date moves to the sheet header (it's the same for every climb on the wall). Second line only when there's something to say: Project, tries, beta, Sent. › still opens the climb page; tapping the row still lights it on the map.</p>
+  </div>
+</div></div>
+
+<!-- 4. Table -->
+<div><p class="cap">4 · How every climber page is reached</p>
+<table>
+<tr><th>Page</th><th>Way in</th></tr>
+<tr><td>Map</td><td>Tab</td></tr>
+<tr><td>Gym page (new tab)</td><td><b>Gym tab</b> (your selected gym); also the gym sheet on the Map</td></tr>
+<tr><td>Spray walls</td><td><b>Gym tab → Spray walls</b>: one row per wall, or "No spray walls yet"</td></tr>
+<tr><td>Climb page</td><td>› on a wall-sheet row; rows on Gym, Lists, Projects, Session</td></tr>
+<tr><td>Log</td><td>Tab (opens the map's log)</td></tr>
+<tr><td>Feed</td><td>Tab</td></tr>
+<tr><td>Session page</td><td>Feed post; You → Sessions</td></tr>
+<tr><td>Climber page</td><td>Name in the Feed; list owner; <b>new:</b> names in climb comments and on a session page</td></tr>
+<tr><td>You</td><td>Tab</td></tr>
+<tr><td>Projects / Lists</td><td><b>You → rows under your name</b> (were at the bottom)</td></tr>
+<tr><td>Settings</td><td><b>Gear in You's header</b> (was at the very bottom)</td></tr>
+<tr><td>Inbox</td><td>Bell on Map, Gym, Feed, You</td></tr>
+<tr><td>Divisions</td><td>Game-on gyms only: You → division row (it leaves the bar so it stays at 5 tabs)</td></tr>
+<tr><td>Setter app</td><td>Unchanged, staff only, own frame</td></tr>
+</table></div>
+
+</div></body></html>

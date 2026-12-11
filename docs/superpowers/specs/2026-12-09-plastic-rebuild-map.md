@@ -84,7 +84,7 @@ Every route in `container/App/Routes.jsx`. The router checks no roles; each page
 |---|---|---|---|
 | `/`, `/home`, `/gym/:gym/:climb_type?` | Gym overview | everyone; Download and Settings for admins | **Match** (Gym `?view=list`, `overview/GymOverview.tsx`) |
 | `/map/:gym` | Gym map, routesetting view | everyone | **Differs**, by the owner's choice: a 3D map with tap-to-select (`GymScreen.tsx`, `GymFloorMap.tsx`) |
-| `/map/:gym/edit` | Map editor | Super (button); the route itself has no check | **Missing** |
+| `/map/:gym/edit` | Map editor | Super (button); the route itself has no check | **Part**: an admin can move, turn or redraw the line of a wall added in VEKT (`/setter/$gym/walls/$wall/line`). No sectors, photos or scaling; seeded walls stay read-only |
 | `/embed/map/:id/:referrer` | Public embed | the gym's website | **Missing** (out of scope for the setter tool) |
 | `/gym/:gym/wall/:wall[/set/:set[/climb/:climb]]` | Zone page; a climb URL opens its dialog | everyone | **Match** (`WallScreen.tsx`, `ClimbScreen.tsx`). VEKT has no `/set/` or `/climb/` deep link inside the zone page; it uses `?set=` and a separate climb page. |
 | `/gym/:gym/wall/:wall/reset/:from_map?` | Reset (Full or Fill-in) | **everyone** | **Match** (`ResetScreen.tsx`) |
@@ -351,8 +351,8 @@ Full detail is in the note sent to the `setter-dots-card` session (`side-session
 | • walls, setters, tags (must have all), RIC ranges | | |
 | • rating, ascents, comments, beta videos, grade accuracy | | |
 | • setter media, benchmark, gem, points; anchors and lead | | |
-| Map editor: add sectors with a photo, place walls, drag, scale with 8 handles, rotate (Shift snaps to 45°). Plastic staff only. | `container/GymMap/GymMapEditView.jsx` | **Missing** |
-| Drawing a wall: two polygons (background, then foreground), Shift for straight lines, clicks within 5 px close the shape, Undo, a photo to trace (not saved), Mark Lanes. **Plastic staff only**; gym staff are told to contact support. | `component/Wall/WallMapModal.jsx`, `Canvas/PolylineCanvas.jsx` | **Part**: an admin can add a wall by tapping its line (`admin/NewWallScreen.tsx`). No way to edit an existing wall's shape. |
+| Map editor: add sectors with a photo, place walls, drag, scale with 8 handles, rotate (Shift snaps to 45°). Plastic staff only. | `container/GymMap/GymMapEditView.jsx` | **Part**: move and turn a VEKT-made wall’s line (`admin/WallLineScreen.tsx`); no sectors, photos, scaling or dragging |
+| Drawing a wall: two polygons (background, then foreground), Shift for straight lines, clicks within 5 px close the shape, Undo, a photo to trace (not saved), Mark Lanes. **Plastic staff only**; gym staff are told to contact support. | `component/Wall/WallMapModal.jsx`, `Canvas/PolylineCanvas.jsx` | **Part**: an admin can add a wall by tapping its line (`admin/NewWallScreen.tsx`). An admin can also move, turn or redraw the line of a wall added in VEKT (`admin/WallLineScreen.tsx`); seeded walls’ shapes are not editable. |
 | No 3D | source-map path list | VEKT has more here |
 
 ### 5.7 Roles, users and accounts
@@ -412,7 +412,7 @@ Full detail is in the note sent to the `setter-dots-card` session (`side-session
 | • active users, ascents, sessions, videos | | |
 | • gender by grade | | |
 | • a comments table | | |
-| **Automated reports**: monthly or quarterly email to Contacts, past runs kept | `AutomatedReportsView.jsx` | **Missing**. Needs email sending, which is on hold under the no-paid-services rule. |
+| **Automated reports**: monthly or quarterly email to Contacts, past runs kept | `AutomatedReportsView.jsx` | **Part (sending off)**. Configs, contacts per config, a stored run per finished period and "Make it now" are built under Settings, Automated reports. Nothing is emailed: that needs an email provider, on hold under the no-paid-services rule. |
 | **Export Setting Data**: | `container/Gym/GymView.jsx` | **Match** (`export/setting.csv`) |
 | • CSV of the current set or a date range, one gym or several | | |
 | • REST `/api/gym/export`; columns: **server** | | |
@@ -423,7 +423,7 @@ Full detail is in the note sent to the `setter-dots-card` session (`side-session
 | • wall cards sorted **oldest first** | | |
 | • setter cards | | |
 | • first-run steps: contacts → colours → setters → walls | | |
-| **News posts**, **Contacts** | `container/GymNewsPost/`, `ContactsSettingsView.jsx` | **Missing** (out of scope for setting) |
+| **News posts**, **Contacts** | `container/GymNewsPost/`, `ContactsSettingsView.jsx` | News posts **Missing** (out of scope for setting). Contacts **Part (sending off)**: the list is built, nothing is sent to it. |
 
 ## 6. Why setters lose work in Plastic (the owner's complaint, explained)
 

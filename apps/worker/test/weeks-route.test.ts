@@ -53,13 +53,13 @@ const setGoal = async (cookie: string, sessions: number | null) => {
   expect(res.status).toBe(200);
   return WeeksSchema.parse(await res.json());
 };
-const send = (user: string, at: number) => {
+const send = (user: string, at: number, eff = at) => {
   const id = `a${++seq}`;
   const climbId = `c${seq}`;
   f.db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, style_tags_json, is_feature)
     values ('${climbId}', 's1', ${seq}, 0, 0, 'V?', 4, '#7f0f7e', '[]', 0)`);
   f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, is_flash, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory)
-    values ('${id}', 'ca${seq}', '${user}', '${climbId}', 's1', 'w1', 'sst', 'vekt', 0, 'CORE', ${at}, ${at}, 'verified', 1)`);
+    values ('${id}', 'ca${seq}', '${user}', '${climbId}', 's1', 'w1', 'sst', 'vekt', 0, 'CORE', ${at}, ${eff}, 'verified', 1)`);
   return id;
 };
 
@@ -121,6 +121,14 @@ describe('weeks route', () => {
     const id = send(me.id, NOW - HOUR);
     const w = await weeks(me.cookie);
     expect(w.weeks.at(-1)?.sessionDays).toEqual([{ day: '2026-11-26', gym: 'sst', ascentIds: [id] }]);
+  });
+
+  it('a send logged now for an earlier day counts on that day, in that day\'s week', async () => {
+    const me = await player('Mat');
+    const id = send(me.id, NOW - HOUR, NOW - 9 * DAY);
+    const w = await weeks(me.cookie);
+    expect(w.weeks.at(-1)?.sessionDays).toEqual([]);
+    expect(w.weeks.at(-2)?.sessionDays).toEqual([{ day: '2026-11-17', gym: 'sst', ascentIds: [id] }]);
   });
 
   it('the first goal applies this week; later changes wait for next Monday', async () => {

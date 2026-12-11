@@ -5,6 +5,8 @@ import { requirePlayer } from '../auth';
 import { privateSessions } from '../feed/audience';
 import type { Env } from '../index';
 import { localDay } from '../sessionGroups';
+import { hasSpraySendOn } from '../spray/history';
+import { NOT_VOID } from '../voids';
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_MS = 86_400_000;
@@ -31,11 +33,12 @@ sessionPrivacyRoutes.put('/:gym/:day/privacy', async (c) => {
   // The local day spans at most 25 hours, so a ±1-day window around UTC midnight always holds it.
   const mid = Date.parse(`${day}T00:00:00Z`);
   const { results } = await db
-    .prepare('SELECT logged_at FROM ascents WHERE user_id = ? AND gym_id = ? AND logged_at >= ? AND logged_at < ?')
+    .prepare(`SELECT effective_at FROM ascents a WHERE a.user_id = ? AND a.gym_id = ? AND ${NOT_VOID} AND a.effective_at >= ? AND effective_at < ?`)
     .bind(player.id, gym.id, mid - DAY_MS, mid + 2 * DAY_MS)
-    .all<{ logged_at: number }>();
+    .all<{ effective_at: number }>();
   const dayOf = localDay(gym.timezone);
-  if (!results.some((r) => dayOf(r.logged_at) === day)) return c.json({ error: 'not_found' }, 404);
+  // S5: a day with only a spray send is a session too.
+  if (!results.some((r) => dayOf(r.effective_at) === day) && !(await hasSpraySendOn(db, player.id, gym.id, day))) return c.json({ error: 'not_found' }, 404);
   await db
     .prepare(
       `INSERT INTO session_privacy (user_id, gym_slug, day, private, updated_at) VALUES (?, ?, ?, ?, ?)

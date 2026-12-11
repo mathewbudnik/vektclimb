@@ -44,10 +44,15 @@ const TOKEN = new Set([
   'wanker', 'dyke', 'anal', 'penis', 'vagina', 'kike', 'chink', 'tranny', 'bastard', 'bastards',
 ]);
 
+// Slurs and sexual-violence words that are blocked as whole words in comments too (the full TOKEN list isn't:
+// "ass" and "sex" are fine in a climbing comment).
+const COMMENT_TOKEN = new Set(['fag', 'fags', 'spic', 'kike', 'chink', 'tranny', 'dyke', 'rape', 'raped', 'rapes']);
+
 // Latin small capitals and similar letters that read as plain ones.
 const SMALL_CAPS: Record<string, string> = {
   ᴀ: 'a', ʙ: 'b', ᴄ: 'c', ᴅ: 'd', ᴇ: 'e', ꜰ: 'f', ɢ: 'g', ʜ: 'h', ɪ: 'i', ᴊ: 'j', ᴋ: 'k', ʟ: 'l', ᴍ: 'm',
   ɴ: 'n', ᴏ: 'o', ᴘ: 'p', ꞯ: 'q', ʀ: 'r', ꜱ: 's', ᴛ: 't', ᴜ: 'u', ᴠ: 'v', ᴡ: 'w', ʏ: 'y', ᴢ: 'z',
+  ı: 'i', ɡ: 'g', ɑ: 'a',
 };
 
 // Cyrillic and Greek letters that read as Latin ones. Upper and lower case are listed
@@ -57,7 +62,7 @@ const CONFUSABLES: Record<string, string> = {
   А: 'a', В: 'b', Е: 'e', К: 'k', М: 'm', Н: 'h', О: 'o', Р: 'p', С: 'c', Т: 't', Х: 'x', У: 'y', Ѕ: 's', І: 'i', Ј: 'j',
   // Cyrillic lower
   а: 'a', в: 'b', е: 'e', к: 'k', м: 'm', н: 'h', о: 'o', р: 'p', с: 'c', т: 't', у: 'y', х: 'x', ѕ: 's', і: 'i',
-  ј: 'j', ԁ: 'd', һ: 'h', ӏ: 'l', ԛ: 'q', ԝ: 'w', ү: 'y',
+  ј: 'j', ԁ: 'd', һ: 'h', ӏ: 'l', Ӏ: 'l', ԛ: 'q', ԝ: 'w', ү: 'y',
   // Greek upper
   Α: 'a', Β: 'b', Ε: 'e', Ζ: 'z', Η: 'h', Ι: 'i', Κ: 'k', Μ: 'm', Ν: 'n', Ο: 'o', Ρ: 'p', Τ: 't', Υ: 'y', Χ: 'x', Ϲ: 'c',
   // Greek lower
@@ -68,13 +73,14 @@ const CONFUSABLES: Record<string, string> = {
 const LEET: Record<string, string> = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '8': 'b', '@': 'a', $: 's', '!': 'i' };
 
 const deconfuse = (s: string) =>
-  s.replace(/[\p{Script=Greek}\p{Script=Cyrillic}\u1D00-\u1D2B\u0250-\u02AF\uA720-\uA7FF]/gu, (ch) => CONFUSABLES[ch] ?? SMALL_CAPS[ch] ?? ch);
+  s.replace(/[\p{Script=Greek}\p{Script=Cyrillic}\u1D00-\u1D2B\u0131\u0250-\u02AF\uA720-\uA7FF]/gu, (ch) => CONFUSABLES[ch] ?? SMALL_CAPS[ch] ?? ch);
 
 // Look-alikes are mapped before NFKD (which turns lunate Ϲ into Σ) and again after it
-// (which strips accents off Cyrillic letters).
-const fold = (s: string) =>
-  deconfuse(deconfuse(s).normalize('NFKD').replace(/\p{M}/gu, ''))
-    .replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2') // camelCase → words
+// (which strips accents off Cyrillic letters). Invisible format characters (zero-width, soft hyphen, BOM)
+// are dropped first. `camel` splits camelCase into words ("BigShit").
+const fold = (s: string, camel = true) =>
+  deconfuse(deconfuse(s.replace(/\p{Cf}/gu, '')).normalize('NFKD').replace(/\p{M}/gu, ''))
+    .replace(camel ? /(\p{Ll})(\p{Lu})/gu : /$^/g, '$1 $2') // camelCase → words
     .toLowerCase()
     .replace(/[0-9@$!]/g, (ch) => LEET[ch] ?? ch);
 
@@ -120,15 +126,29 @@ function rootCandidates(tokens: string[]): string[] {
 // "…" menu, so nobody could block or report it. Matched after folding, with spaces and punctuation dropped.
 const RESERVED = new Set(['aclimber', 'acrew']);
 
+const lettersOf = (tokens: string[]) => tokens.join('');
+
 /** True when `text` contains no denylisted word. 'comment' mode checks only the NEVER list; names also refuse RESERVED. */
 export function isClean(text: string, mode: FilterMode = 'name'): boolean {
-  const tokens = fold(text).split(/[^a-z]+/).filter(Boolean);
+  const split = (t: string) => t.split(/[^a-z]+/).filter(Boolean);
+  const tokens = split(fold(text));
   if (mode === 'name' && RESERVED.has(tokens.join(''))) return false;
-  const pieces = rootCandidates(tokens).flatMap((w) => w.replace(EXCEPTION_PARTS, ' ').split(' ').filter(Boolean));
   const roots = mode === 'name' ? [...NEVER, ...NAMES_ONLY] : NEVER;
-  if (pieces.some((w) => hasRoot(w, roots))) return false;
-  if (mode === 'comment') return true;
-  return !tokens.some((t) => variants(t).some((v) => TOKEN.has(v)));
+  const rootHit = (ts: string[]) =>
+    rootCandidates(ts)
+      .flatMap((w) => w.replace(EXCEPTION_PARTS, ' ').split(' ').filter(Boolean))
+      .some((w) => hasRoot(w, roots));
+  if (rootHit(tokens)) return false;
+  if (mode === 'name') return !tokens.some((t) => variants(t).some((v) => TOKEN.has(v)));
+  // Comments: also look at the text without the camelCase split ("nigGer"), at each word with its punctuation
+  // removed ("nig.ger", "fag-got"; a real space still separates words), and at a few whole-word slurs.
+  const flat = split(fold(text, false));
+  if (rootHit(flat)) return false;
+  const words = text.split(/\s+/).filter(Boolean);
+  for (const camel of [true, false]) {
+    if (words.some((w) => rootHit([lettersOf(split(fold(w, camel)))]))) return false;
+  }
+  return ![tokens, flat].some((ts) => ts.some((t) => variants(t).some((v) => COMMENT_TOKEN.has(v))));
 }
 
 /** True when `text` mixes Latin letters with Cyrillic or Greek ones (a homoglyph trick). */

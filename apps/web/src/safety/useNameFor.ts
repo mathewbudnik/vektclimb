@@ -28,7 +28,7 @@ export function nameFor(
 export function useNameFor(): (userId: string, shown: string) => string {
   const me = useMe().data ?? null;
   const crew = useCrew(me?.crewId != null).data?.members ?? [];
-  const reported = useMyReports(me !== null).player;
+  const reported = useMyReports(me?.profileComplete === true).player;
   return (userId, shown) => nameFor(userId, shown, me, crew, reported);
 }
 

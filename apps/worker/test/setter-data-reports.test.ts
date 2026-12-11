@@ -142,6 +142,20 @@ describe('engagement', () => {
     expect(r.untriedLive).toBe(2); // L2 and L3
   });
 
+  it('counts a send logged with the game off', async () => {
+    seedGym();
+    const at = Date.now() - DAY_MS;
+    f.db
+      .prepare(
+        `insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory, reason)
+         values ('go1', 'cgo1', 'p3', 'L2', 'ls1', 'w1', 'sst', 'vekt', 'CORE', ?, ?, 'verified', 0, 'game_off')`,
+      )
+      .run(at, at);
+    const r = EngagementSchema.parse(await json('reports/engagement'));
+    expect(r.months.reduce((a, m) => a + m.sends, 0)).toBe(3);
+    expect(r.sendsByGrade).toEqual({ '3': 2, '5': 1 });
+  });
+
   it('lists 12 months ending with this one, across a year end', () => {
     expect(lastMonths('2026-02-14')).toEqual(['2025-03', '2025-04', '2025-05', '2025-06', '2025-07', '2025-08', '2025-09', '2025-10', '2025-11', '2025-12', '2026-01', '2026-02']);
   });

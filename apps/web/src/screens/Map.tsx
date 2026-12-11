@@ -1,4 +1,4 @@
-import type { GymPayload, GymSlug, InkId, LayerStateDTO } from '@vekt/shared';
+import type { GymSlug, InkId, LayerStateDTO } from '@vekt/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { AnimatePresence, useReducedMotion } from 'motion/react';
@@ -8,12 +8,16 @@ import { useCrew } from '../crew/useCrew';
 import { Frame } from '../design/Frame';
 import { RemixIcon } from '../design/remixIcons';
 import { GymPicker } from '../gym/GymPicker';
+import { SprayWallLinks } from '../spray/SprayWallLinks';
+import { useGameOn } from '../gym/useGameOn';
 import { useGym } from '../gym/GymContext';
+import { GymNotFoundError, fetchGym, noRetryIfMissing } from '../gym/fetchGym';
 import { InboxBell } from '../inbox/InboxBell';
 import { readAsk, recordDone, recordNotNow, shouldAsk } from '../push/askPolicy';
 import { PushAskSheet } from '../push/PushAskSheet';
 import { pushDenied, usePush } from '../push/usePush';
 import type { PayoffRun } from '../log/Payoff';
+import { TagOnly, tagRunFor } from '../log/TagOnly';
 import { TickMoment, type CaptureContext, type TickRun } from '../log/TickMoment';
 import { useLogQueue, type LogOutcome } from '../log/useLogQueue';
 import { showsTakeLine, tickView } from '../log/tickView';
@@ -23,14 +27,14 @@ import { useGymLive } from '../live/useGymLive';
 import { GymMap } from '../map/GymMap';
 import { GymSheet } from '../map/GymSheet';
 import { areaName } from '../map/areaName';
-import { logFromSearch, wallFromSearch, withoutLogParam, withoutWallParam } from '../map/wallParam';
+import { logFromSearch, wallFromSearch, wallMayOpen, withoutLogParam, withoutWallParam } from '../map/wallParam';
 import { pendingWall } from '../map/pendingMarks';
 import { countsTowardLine, dayOfMonth, everythingOpen, monthName, newThisWeek } from '../map/territoryCopy';
 import { loadInPlayed, playLoadIn, wallsDrawn } from '../map/loadIn';
 import { openingAngle } from '../map/camera';
 import { FloorOnly, StatePanel, StillLoading, bundledFloorFor, floorFromLines } from '../map/MapStates';
 import { OfflineNotice, OfflineSlot } from '../map/OfflineNotice';
-import { climbsByWall, shownGym } from '../map/model';
+import { climbsByWall } from '../map/model';
 import { CrewLegend, MapHeader } from '../map/CrewMapKey';
 import { CrownLine } from '../map/CrownLine';
 import { crownLine } from '../map/crown';
@@ -46,34 +50,23 @@ import { SinceLastVisit } from '../replay/SinceLastVisit';
 import { mapSides, useMyReports } from '../safety/useNameFor';
 import { useMe } from '../session';
 import { useSent } from '../sent/useSent';
+import { activeCount, cleared, progressIds, shownIds } from '../filters/climbFilter';
+import { FilterButton, FilterSheet } from '../filters/FilterSheet';
+import { effectiveFilter, useClimbFilter } from '../filters/useClimbFilter';
 
-/** The gym is not in the database (404): not a connection problem, so no retry and no offline notice. */
-export class GymNotFoundError extends Error {}
+export { GymNotFoundError, fetchGym };
 
-async function getJson(url: string): Promise<unknown> {
-  const res = await fetch(url);
-  if (res.status === 404) throw new GymNotFoundError(`${url} → 404`);
-  if (!res.ok) throw new Error(`${url} → ${res.status}`);
-  return res.json();
-}
-
-// Responses are validated against the shared zod schemas. The schemas load as their own
-// chunk, in parallel with the request, so zod stays out of the main bundle.
-const schemas = () => import('@vekt/shared');
-
-export async function fetchGym(slug: GymSlug): Promise<GymPayload> {
-  const [body, api] = await Promise.all([getJson(`/api/gyms/${slug}`), schemas()]);
-  return shownGym(slug, api.GymPayloadSchema.parse(body));
-}
-
-export const noRetryIfMissing = (failures: number, error: Error) => !(error instanceof GymNotFoundError) && failures < 1;
+const NO_LAYERS: LayerStateDTO[] = [];
+const NO_FLIPS = new Map<string, number>();
 
 export function MapScreen() {
   const { slug, info } = useGym();
   const search = useSearch({ from: '/' });
   const navigate = useNavigate();
+  // With the game off the map is the gym's climbs only: Individual, whatever the URL or the stored view says.
+  const gameOn = useGameOn();
   // The URL wins; without one the remembered choice holds, and Individual leads until Crew is picked.
-  const view: MapView = search.view ?? readMapView();
+  const view: MapView = gameOn ? (search.view ?? readMapView()) : 'individual';
   const setView = useCallback(
     (next: MapView) => {
       writeMapView(next);
@@ -83,11 +76,11 @@ export function MapScreen() {
   );
   const qc = useQueryClient();
   const gym = useQuery({ queryKey: ['gym', slug], queryFn: () => fetchGym(slug), retry: noRetryIfMissing });
-  const live = useGymLive(slug);
+  const live = useGymLive(slug, { enabled: gameOn });
   const bundled = bundledFloorFor(slug);
   const me = useMe();
   const crew = useCrew(Boolean(me.data?.crewId));
-  const reported = useMyReports(Boolean(me.data));
+  const reported = useMyReports(me.data?.profileComplete === true);
   const sent = useSent(slug, Boolean(me.data));
   const viewer = useMemo(
     () => ({
@@ -127,10 +120,12 @@ export function MapScreen() {
   const [heldWall, setHeldWall] = useState<{ gym: GymSlug; wall: string } | null>(null);
   const [replayQuietFor, setReplayQuietFor] = useState<GymSlug | null>(null);
   useEffect(() => {
-    if (!wallParam || !gym.data) return;
+    // The sheet already shows this wall (a chevron tap put the param there for Back): leave it until the sheet closes.
+    if (!wallParam || !gym.data || wallParam === selected) return;
     if (gym.data.walls.some((w) => w.id === wallParam)) setHeldWall({ gym: slug, wall: wallParam });
     const { pathname, search } = router.state.location;
     void router.navigate({ to: pathname, search: withoutWallParam(search as Record<string, unknown>), replace: true } as never);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `selected` only gates a param already shown
   }, [wallParam, gym.data, router, slug]);
   // Back from sign-in with marks made signed out: reopen their wall, where the sheet lights them again.
   const canLog = me.data?.profileComplete === true;
@@ -142,10 +137,10 @@ export function MapScreen() {
   useEffect(() => {
     if (!heldWall) return;
     if (heldWall.gym !== slug) return setHeldWall(null);
-    if (replayQuietFor !== slug) return;
+    if (!wallMayOpen(gameOn, replayQuietFor, slug)) return;
     setSelected(heldWall.wall);
     setHeldWall(null);
-  }, [heldWall, replayQuietFor, slug]);
+  }, [heldWall, replayQuietFor, slug, gameOn]);
   /** The area the map is framing and the sheet is listing; null shows the gym. */
   const [area, setAreaState] = useState<string | null>(null);
   // The map opens whole: the zones sheet waits for the Zones button, or an area picked on the map.
@@ -154,7 +149,12 @@ export function MapScreen() {
     setAreaState(id);
     if (id) setZonesOpen(true);
   }, []);
-  const close = useCallback(() => setSelected(null), []);
+  const close = useCallback(() => {
+    setSelected(null);
+    // A wall left in the URL for Back must not reopen a sheet closed by hand on reload.
+    const { pathname, search } = router.state.location;
+    if (wallFromSearch(search)) void router.navigate({ to: pathname, search: withoutWallParam(search as Record<string, unknown>), replace: true } as never);
+  }, [router]);
   // The tab bar's Log button: the map asks where you climbed until a piece is tapped or the ask is closed.
   const logging = useRouterState({ select: (s) => logFromSearch(s.location.search) });
   const endLogging = useCallback(() => {
@@ -175,6 +175,9 @@ export function MapScreen() {
   const [tick, setTick] = useState<TickRun | null>(null);
   const pendingTick = useRef<TickRun | null>(null);
   const tickSeq = useRef(0);
+  // Game off: the log waiting for the server's answer, then the run whose tag step is open.
+  const plainRun = useRef<TickRun | null>(null);
+  const [tagRun, setTagRun] = useState<TickRun | null>(null);
   // The walls you hold when LOG is pressed, for the capture moment (layers come from the live state further down).
   const layersNow = useRef<LayerStateDTO[]>([]);
   const meNow = useRef<string | null>(null);
@@ -183,12 +186,19 @@ export function MapScreen() {
     const id = ++tickSeq.current;
     const userId = meNow.current;
     const holding = userId ? layersNow.current.filter((l) => l.unitKind === 'wall' && l.holder?.userId === userId).length : undefined;
-    pendingTick.current = { ...run, id, holding };
+    // Game off: no tick moment to queue up; the tag step waits for the answer.
+    if (gameOn) pendingTick.current = { ...run, id, holding };
+    else plainRun.current = { ...run, id };
     return id;
-  }, []);
+  }, [gameOn]);
   /** The server's answer for a log: the tick moment shows its numbers, whether it is up yet or still waiting for the payoff. */
   const onTickOutcome = useCallback((id: number, outcome: LogOutcome) => {
     if (pendingTick.current?.id === id) pendingTick.current = { ...pendingTick.current, outcome };
+    if (plainRun.current?.id === id) {
+      const next = tagRunFor(plainRun.current, outcome);
+      if (next) setTagRun(next);
+      plainRun.current = null;
+    }
     setTick((t) => (t?.id === id ? { ...t, outcome } : t));
     // The map's payoff is still up and the answer says the send didn't count: drop its predicted take line, as the tick moment does.
     if (id === tickSeq.current && outcome.status === 'synced' && !showsTakeLine(tickView(outcome, false))) setPayoff((p) => (p?.line ? { ...p, line: null } : p));
@@ -254,8 +264,10 @@ export function MapScreen() {
     setAsk(null);
   }, []);
   const startPayoff = useCallback(
-    (wallId: string, points: number, prediction: Prediction, line: string | null) => setPayoff({ ...prediction, id: ++payoffSeq.current, wallId, points, line }),
-    [],
+    (wallId: string, points: number, prediction: Prediction, line: string | null) => {
+      if (gameOn) setPayoff({ ...prediction, id: ++payoffSeq.current, wallId, points, line });
+    },
+    [gameOn],
   );
   const endPayoff = useCallback(() => {
     setPayoff(null);
@@ -301,6 +313,33 @@ export function MapScreen() {
   }, [selected]);
 
   const payload = gym.data;
+  // The climber's filter. Stale colours and tags are dropped in memory only; storage changes when they change it.
+  const [storedFilter, setFilter] = useClimbFilter(slug);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filter = useMemo(() => effectiveFilter(storedFilter, payload?.climbs ?? []), [storedFilter, payload]);
+  // Closing the sheet puts focus back on the button that opened it.
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !filtersOpen) document.querySelector<HTMLElement>('[data-open-filters]')?.focus({ preventScroll: true });
+    wasOpen.current = filtersOpen;
+  }, [filtersOpen]);
+  const filterOn = activeCount(filter, Boolean(me.data));
+  // Taken once per change of the filter or the climbs, not per climb.
+  // Signed out, the last player's sends narrow nothing: this one value feeds every place the filter is matched or counted.
+  const sentForFilter = signedIn ? sent.data : undefined;
+  const shown = useMemo(
+    () => (payload ? shownIds(payload.climbs, filter, { signedIn, sent: sentForFilter, now: Date.now() }) : undefined),
+    [payload, filter, signedIn, sentForFilter],
+  );
+  // The same narrowing for the lists: the wall sheet and the walls list read these, so they agree with the chips.
+  const shownClimbs = useMemo(() => (payload && shown ? payload.climbs.filter((c) => shown.has(c.id)) : payload?.climbs), [payload, shown]);
+  // Done/total counts ignore the Unsent choice (it only decides what is listed), so they never read as nothing topped.
+  const progressClimbs = useMemo(() => {
+    const ids = payload ? progressIds(payload.climbs, filter, { signedIn, sent: sentForFilter, now: Date.now() }) : undefined;
+    return payload && ids ? payload.climbs.filter((c) => ids.has(c.id)) : payload?.climbs;
+  }, [payload, filter, signedIn, sentForFilter]);
+  // Clearing drops the narrowing choices and keeps how the climber likes rows ordered.
+  const clearFilter = useCallback(() => setFilter(cleared(filter)), [setFilter, filter]);
   // One territory for the whole gym; older servers sent one per tier, and the first stands in.
   const territory = live.territory?.territory[0] ?? null;
   const layers = useMemo(() => [...live.layers.values()], [live.layers]);
@@ -321,9 +360,11 @@ export function MapScreen() {
     if (!payload) return null;
     return { bands: payload.gym.config.tierBands, byWall: climbsByWall(payload.climbs) };
   }, [payload]);
+  const progressByWall = useMemo(() => (progressClimbs && payload && progressClimbs !== payload.climbs ? climbsByWall(progressClimbs) : derived?.byWall), [progressClimbs, payload, derived]);
+  const shownByWall = useMemo(() => (shownClimbs && shown ? climbsByWall(shownClimbs) : derived?.byWall), [shownClimbs, shown, derived]);
   // Either query failing means what is on screen may be out of date. The saved map is as old as the older of the two.
   const missing = gym.error instanceof GymNotFoundError;
-  const offline = (gym.isError && !missing) || live.failed;
+  const offline = (gym.isError && !missing) || (gameOn && live.failed);
   // Losing the connection puts the sheet up: the offline notice and its retry live there.
   useEffect(() => {
     if (offline) setZonesOpen(true);
@@ -426,8 +467,8 @@ export function MapScreen() {
         <GymMap
           key={payload.gym.slug}
           payload={payload}
-          layers={layers}
-          flips={flips}
+          layers={gameOn ? layers : NO_LAYERS}
+          flips={gameOn ? flips : NO_FLIPS}
           selectedWallId={selected}
           onSelectWall={setSelected}
           payoff={payoff}
@@ -435,25 +476,30 @@ export function MapScreen() {
           settled={settled}
           viewer={viewer}
           pickedClimbId={picked}
-          territory={territory ?? undefined}
+          territory={gameOn ? (territory ?? undefined) : undefined}
           sides={sides}
           selectedAreaId={area}
           onSelectArea={setArea}
           stale={offline}
           sheetUp={zonesOpen && !wall}
-          bounties={view === 'individual' ? myBounties : undefined}
+          bounties={gameOn && view === 'individual' ? myBounties : undefined}
           view={view}
-          crewMap={live.territory?.crewMap}
+          crewMap={gameOn ? live.territory?.crewMap : undefined}
           hudBottom={hudAway ? 0 : hudBottom}
           sentIds={sent.data}
+          shown={shown}
           chipsOff={Boolean(tick || payoff)}
-          keyExtra={view === 'individual' ? <IndividualKey layers={layers} viewer={viewer} bare /> : undefined}
+          keyExtra={gameOn && view === 'individual' ? <IndividualKey layers={layers} viewer={viewer} bare /> : undefined}
           tools={
-            !wall && !zonesOpen && (live.territory || offline) ? (
-              <ToolButton icon="sections" label="Walls" data-open-zones onClick={() => setZonesOpen(true)} />
+            !wall && !zonesOpen ? (
+              <>
+                {(!gameOn || live.territory || offline) && <FilterButton count={filterOn} onClick={() => setFiltersOpen(true)} />}
+                {(!gameOn || live.territory || offline) && <ToolButton icon="sections" label="Walls" data-open-zones onClick={() => setZonesOpen(true)} />}
+              </>
             ) : undefined
           }
         />
+        {gameOn && (
         <div
           ref={hudRef}
           data-map-hud
@@ -479,6 +525,7 @@ export function MapScreen() {
             )}
           </div>
         </div>
+        )}
         </div>
         {logging && !wall && (
           <div data-log-ask role="status" className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center px-16">
@@ -490,30 +537,39 @@ export function MapScreen() {
             </div>
           </div>
         )}
-        <SinceLastVisit onFlip={replayFlip} onQuiet={setReplayQuietFor} />
+        {gameOn && <SinceLastVisit onFlip={replayFlip} onQuiet={setReplayQuietFor} />}
         <AnimatePresence>
-          {!wall && zonesOpen && (live.territory || offline) && (
+          {!wall && zonesOpen && (!gameOn || live.territory || offline) && (
             <GymSheet
               onClose={() => setZonesOpen(false)}
               key="gym-sheet"
               gymName={payload.gym.name}
-              territory={territory}
+              territory={gameOn ? territory : null}
               sides={sides ?? {}}
               timeZone={live.territory?.timeZone}
               viewer={viewer}
               walls={payload.walls}
-              bounties={myBounties}
+              bounties={gameOn ? myBounties : []}
               climbs={payload.climbs}
+              shownClimbs={shownClimbs}
+              progressClimbs={progressClimbs}
+              sent={sentForFilter}
+              signedIn={signedIn}
+              onGymPage={signedIn && !offline ? () => void navigate({ to: '/gym/$slug', params: { slug: payload.gym.slug } }) : undefined}
+              spray={signedIn && !offline ? <SprayWallLinks slug={payload.gym.slug} gymName={payload.gym.name} onOpen={(wallId) => void navigate({ to: '/spray/$wallId', params: { wallId } })} /> : undefined}
+              onClearFilter={clearFilter}
+              filtered={filterOn > 0}
               layerFor={(w) => layers.find((l) => l.unit === w.id)}
               perSend={payload.gym.config.atTierPoints}
               areaId={area}
               onArea={setArea}
               onWall={setSelected}
               offline={offline ? { since, onRetry: retry } : undefined}
-              firstDay={firstDay}
+              firstDay={gameOn ? firstDay : undefined}
               hold={intro === 'wait'}
               view={view}
-              crewMap={live.territory?.crewMap}
+              crewMap={gameOn ? live.territory?.crewMap : undefined}
+              game={gameOn}
             />
           )}
           {wall && (
@@ -522,7 +578,13 @@ export function MapScreen() {
               notice={offline ? <OfflineNotice short since={since} onRetry={retry} /> : undefined}
               wall={wall}
               timeZone={live.territory?.timeZone}
-              climbs={derived.byWall.get(wall.id) ?? []}
+              climbs={shownByWall?.get(wall.id) ?? []}
+              allClimbs={derived.byWall.get(wall.id) ?? []}
+              progressClimbs={progressByWall?.get(wall.id) ?? []}
+              allCount={(derived.byWall.get(wall.id) ?? []).filter((c) => !c.isFeature).length}
+              filtered={filterOn > 0}
+              order={filter.order}
+              onClearFilter={clearFilter}
               layer={wallLayer}
               area={wallArea}
               sideName={(id) => sides?.[id]?.name ?? ''}
@@ -541,7 +603,9 @@ export function MapScreen() {
             />
           )}
         </AnimatePresence>
+        {!gameOn && tagRun && me.data && <TagOnly key={tagRun.id} run={tagRun} userId={me.data.id} onDone={() => setTagRun(null)} />}
         <AnimatePresence onExitComplete={onTickGone}>{tick && <TickMoment key={tick.id} run={tick} onContinue={onContinue} capture={capture} />}</AnimatePresence>
+        {filtersOpen && <FilterSheet filter={filter} base={storedFilter} climbs={payload.climbs} signedIn={signedIn} sent={sentForFilter} onChange={setFilter} onClose={() => setFiltersOpen(false)} />}
         {ask && <PushAskSheet state={ask} busy={push.busy} failed={askFailed} onTurnOn={() => void turnOnPush()} onNotNow={notNowPush} />}
         {toast && (
           <div role="status" data-bounty-toast className="pointer-events-none absolute inset-x-0 bottom-20 z-40 flex flex-col items-center gap-1 px-4">
@@ -558,7 +622,7 @@ export function MapScreen() {
 
   return (
     <div data-map-root className="flex min-h-0 flex-1 flex-col">
-      <Frame title={<GymPicker />} caption={<CheckInStatus compact />} action={<InboxBell />}>
+      <Frame title={<GymPicker />} caption={gameOn ? <CheckInStatus compact /> : undefined} action={<InboxBell />}>
         {body}
       </Frame>
       {/* Paper grain over the whole MAP screen, multiplied in. */}

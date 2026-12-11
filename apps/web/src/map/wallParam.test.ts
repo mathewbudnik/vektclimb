@@ -13,3 +13,11 @@ describe('wallFromSearch', () => {
 describe('withoutWallParam', () => {
   it('drops wall and keeps the rest', () => expect(withoutWallParam({ gym: 'sst', wall: 'w1', x: '1' })).toEqual({ gym: 'sst', x: '1' }));
 });
+
+describe('withWallParam', () => {
+  it('adds the open wall and keeps every other param', async () => {
+    const { withWallParam } = await import('./wallParam');
+    expect(withWallParam({ gym: 'sst', view: 'crew' }, 'w1')).toEqual({ gym: 'sst', view: 'crew', wall: 'w1' });
+    expect(withWallParam({ wall: 'old' }, 'w2')).toEqual({ wall: 'w2' });
+  });
+});

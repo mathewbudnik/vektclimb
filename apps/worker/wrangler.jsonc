@@ -42,6 +42,8 @@
   "vars": {
     "ENVIRONMENT": "production",
     "KAYA_IMPORT_ENABLED": "false",
+    // Comma-separated list of gym slugs with the territory game off. `*` = off everywhere, `""` = on everywhere.
+    "GAME_OFF_GYMS": "*",
     "AUTH_URL": "https://vektclimb.com"
   }
 }

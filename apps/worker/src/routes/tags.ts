@@ -1,9 +1,10 @@
 // PUT /api/climbs/:id/tag and GET /api/me/tags: a climber tags a climb they sent with a terrain, hold and
 // movement skill. Whole-row writes, last one wins, no XP.
-import { DNA_SKILLS, MAX_TAG_CLIMBS, TagBodySchema, skillOf, type ClimbTag, type MyTags, type SkillsByStrand, type StyleId } from '@vekt/shared';
+import { DNA_SKILLS, MAX_TAG_CLIMBS, NoteBodySchema, TagBodySchema, skillOf, type ClimbTag, type MyTags, type SkillsByStrand, type StyleId } from '@vekt/shared';
 import { Hono } from 'hono';
 import { refuseIfSuspended, requirePlayer } from '../auth';
 import type { Env } from '../index';
+import { NOT_VOID } from '../voids';
 
 const SLOTS = [
   ['terrain', 'terrain'],
@@ -36,7 +37,7 @@ tagRoutes.put('/:id/tag', async (c) => {
   const climbId = c.req.param('id');
   const climb = await db.prepare('SELECT id FROM climbs WHERE id = ?').bind(climbId).first();
   if (!climb) return c.json({ error: 'climb_not_found' }, 404);
-  const send = await db.prepare('SELECT 1 AS x FROM ascents WHERE user_id = ? AND climb_id = ? LIMIT 1').bind(player.id, climbId).first();
+  const send = await db.prepare(`SELECT 1 AS x FROM ascents a WHERE a.user_id = ? AND a.climb_id = ? AND ${NOT_VOID} LIMIT 1`).bind(player.id, climbId).first();
   if (!send) return c.json({ error: 'no_send' }, 403);
 
   await db
@@ -50,6 +51,28 @@ tagRoutes.put('/:id/tag', async (c) => {
 });
 
 export const tagsRoutes = new Hono<{ Bindings: Env }>();
+
+// PUT /api/me/sends/:clientId/note: the climber's private note on one of their own sends. Empty clears it.
+tagsRoutes.put('/sends/:clientId/note', async (c) => {
+  const player = await requirePlayer(c);
+  await refuseIfSuspended(c, player.id);
+  const parsed = NoteBodySchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'invalid', field: 'note' }, 400);
+  c.header('Cache-Control', 'no-store');
+  const r = await c.env.DB
+    .prepare(
+      `UPDATE ascents SET note = ? WHERE client_id = ? AND user_id = ?
+       AND NOT EXISTS (SELECT 1 FROM ascent_voids v WHERE v.ascent_id = ascents.id)`,
+    )
+    .bind(parsed.data.note || null, c.req.param('clientId'), player.id)
+    .run();
+  if (r.meta.changes === 0) {
+    // A deleted send keeps no note, and says so quietly: the climber's device may still hold a queued edit of it.
+    const row = await c.env.DB.prepare('SELECT 1 AS x FROM ascents WHERE client_id = ? AND user_id = ?').bind(c.req.param('clientId'), player.id).first();
+    if (!row) return c.json({ error: 'no_send' }, 404);
+  }
+  return c.json({ ok: true });
+});
 
 tagsRoutes.get('/tags', async (c) => {
   const player = await requirePlayer(c);

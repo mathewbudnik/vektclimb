@@ -43,3 +43,14 @@ describe('externalHref', () => {
     expect(classify('not a url')).toBeNull();
   });
 });
+
+describe('externalHref on Android (https://localhost)', () => {
+  const droid = (href: string, opts: { target?: string } = {}) => externalHref(link(href, opts), 'https://localhost', BASE);
+  it('keeps in-app links, sends /api and new-tab links to the API host, other sites out', () => {
+    expect(droid('https://localhost/map')).toBeNull();
+    expect(droid('https://localhost/api/export')).toBe(`${BASE}/api/export`);
+    expect(droid('https://localhost/map', { target: '_blank' })).toBe(`${BASE}/map`);
+    expect(droid('https://example.com/x')).toBe('https://example.com/x');
+    expect(droid('https://localhost.evil.com/x')).toBe('https://localhost.evil.com/x');
+  });
+});

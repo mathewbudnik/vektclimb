@@ -31,8 +31,9 @@ import type { Env } from '../index';
 import { sentOnTry, triesBefore } from '../projects';
 import { pushSweepFor } from '../push/sweep';
 import { applyFreshProgress } from '../sets/fresh';
+import { gameOn } from '../game';
 import { currentPlacement, nextPlacement, placementSends } from '../placement';
-import { hasVisit, isOpenAt, localDay, visitStatement, type OpenHours } from '../visits';
+import { backdatedAt, hasVisit, isOpenAt, localDay, visitStatement, type OpenHours } from '../visits';
 
 export { isOpenAt, type OpenHours } from '../visits';
 
@@ -49,6 +50,7 @@ type ClimbRow = {
   grade_numeric: number | null;
   removed_at: number | null;
   ended_at: number | null;
+  set_started_at: number;
 };
 type StoredRow = {
   id: string;
@@ -200,6 +202,7 @@ type Ctx = {
 
 async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
   const { db, userId, gym, cfg, now } = x;
+  const game = gameOn(x.env, gym.slug);
   const accepted: LogAccepted[] = [];
   const rejected: LogResponse['rejected'] = [];
 
@@ -231,7 +234,7 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
   const climbIds = [...new Set(fresh.map((s) => s.climbId))];
   const { results: climbRows } = await db
     .prepare(
-      `SELECT c.id, c.set_id, s.wall_id, c.grade_numeric, c.removed_at, s.ended_at
+      `SELECT c.id, c.set_id, s.wall_id, c.grade_numeric, c.removed_at, s.ended_at, s.started_at AS set_started_at
        FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id
        WHERE w.gym_id = ? AND c.id IN (${placeholders(climbIds.length)})`,
     )
@@ -242,18 +245,20 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
 
   // This player's earlier sends of these climbs (a climb belongs to one set):
   // - `scored`: a counting unique send exists, so a new one is a repeat (0 points).
-  // - `xpGiven`: a unique send exists at all, so its XP is already paid (once per climb per set).
-  // A send that didn't count (unverified, outside hours, stale…) doesn't use up the climb.
+  // - `sentBefore`: any unique send exists, so tries were already frozen on it (game_off sends included).
+  // - `xpGiven`: a unique send exists that could pay, so its XP is already paid (once per climb per set).
+  // A send that didn't count (unverified, outside hours, stale…) doesn't use up the climb; a game_off or back-dated send paid no XP, so it doesn't either.
   const { results: priorRows } = await db
     .prepare(
-      `SELECT climb_id, max(counts_for_territory) AS counted FROM ascents
+      `SELECT climb_id, max(counts_for_territory) AS counted, max(EXISTS (SELECT 1 FROM xp_ledger x WHERE x.kind = 'send' AND x.ref_id = ascents.id)) AS payable FROM ascents
        WHERE user_id = ? AND is_repeat = 0 AND climb_id IN (${placeholders(climbIds.length)})
        GROUP BY climb_id`,
     )
     .bind(userId, ...climbIds)
-    .all<{ climb_id: string; counted: number }>();
+    .all<{ climb_id: string; counted: number; payable: number }>();
   const scored = new Set(priorRows.filter((r) => r.counted === 1).map((r) => r.climb_id));
-  const xpGiven = new Set(priorRows.map((r) => r.climb_id));
+  const sentBefore = new Set(priorRows.map((r) => r.climb_id));
+  const xpGiven = new Set(priorRows.filter((r) => r.payable === 1).map((r) => r.climb_id));
   const window = await placementSends(db, userId, gym.id, now, cfg);
 
   // 3. Hourly cap on new sends (replays above don't count against it).
@@ -278,17 +283,25 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
     return visitedDays.get(day)!;
   };
   const today = localDay(now, gym.timezone);
-  const provenAt = (s: LogSend, effectiveAt: number) =>
-    (s.geo !== null && isGeoVerified(s.geo, gym, cfg)) && isOpenAt(effectiveAt, gym.timezone, x.hours);
+  // A send that names an earlier gym day (`day`) is back-dated: filed at that day's gym noon, never proven by a position.
+  const timeOf = (s: LogSend, climb: ClimbRow): { effectiveAt: number; backDated: boolean } | null => {
+    if (s.day === undefined || s.day === today) return { effectiveAt: Math.min(s.tappedAt, now), backDated: false };
+    const effectiveAt = backdatedAt(s.day, gym.timezone, climb, today);
+    return effectiveAt === null ? null : { effectiveAt, backDated: true };
+  };
+  const provenAt = (s: LogSend, effectiveAt: number, backDated: boolean) =>
+    !backDated && s.geo !== null && isGeoVerified(s.geo, gym, cfg) && isOpenAt(effectiveAt, gym.timezone, x.hours);
   // Before judging any send: a day with a send proven at the tap (a saveable one: its climb is here and its
   // set had not ended) is a visited day for the whole request, whatever order the sends arrive in.
   for (const s of fresh) {
     const climb = climbs.get(s.climbId);
-    const effectiveAt = Math.min(s.tappedAt, now);
     if (!climb) continue;
+    const when = timeOf(s, climb);
+    if (!when) continue;
+    const { effectiveAt, backDated } = when;
     if ((climb.ended_at !== null && effectiveAt >= climb.ended_at) || (climb.removed_at !== null && effectiveAt >= climb.removed_at)) continue;
     const day = localDay(effectiveAt, gym.timezone);
-    if (provenAt(s, effectiveAt) && visitedDays.get(day) !== true) {
+    if (provenAt(s, effectiveAt, backDated) && visitedDays.get(day) !== true) {
       statements.push(visitStatement(db, userId, gym.id, day, effectiveAt));
       visitedDays.set(day, true);
     }
@@ -300,7 +313,12 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
       rejected.push({ clientId: s.clientId, reason: 'unknown_climb' });
       continue;
     }
-    const effectiveAt = Math.min(s.tappedAt, now);
+    const when = timeOf(s, climb);
+    if (!when) {
+      rejected.push({ clientId: s.clientId, reason: 'bad_day' });
+      continue;
+    }
+    const { effectiveAt, backDated } = when;
     const endedAt = climb.ended_at;
     // Tapped after the set ended, or after the climb left Plastic: not saved.
     if ((endedAt !== null && effectiveAt >= endedAt) || (climb.removed_at !== null && effectiveAt >= climb.removed_at)) {
@@ -313,19 +331,23 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
     }
     room--;
 
-    const geoStatus = s.geo === null ? 'none' : isGeoVerified(s.geo, gym, cfg) ? 'verified' : 'unverified';
-    const isRepeat = s.isRepeat || scored.has(climb.id);
+    const geo = backDated ? null : s.geo;
+    const geoStatus = geo === null ? 'none' : isGeoVerified(geo, gym, cfg) ? 'verified' : 'unverified';
+    // A back-dated send of a climb already sent is a repeat: the climb keeps one unique send.
+    const isRepeat = s.isRepeat || scored.has(climb.id) || (backDated && sentBefore.has(climb.id));
     const outlier =
       climb.grade_numeric !== null &&
       tierIndex(tierForGrade(climb.grade_numeric, cfg)) - tierIndex(before.tier) >= cfg.outlier.tierJump;
     // A send takes territory when the gym saw its player that day (a visit) and it is logged the same
     // day, or when the position sent with it, taken at the tap, was at the gym while it was open.
     const sendDay = localDay(effectiveAt, gym.timezone);
-    const provenAtTap = provenAt(s, effectiveAt);
+    const provenAtTap = provenAt(s, effectiveAt, backDated);
     const visited = provenAtTap || (await visitedOn(sendDay));
-    // First reason that applies wins: stale > old_set > outside_hours > unverified > ungraded > held.
+    // First reason that applies wins: game_off > stale > old_set > outside_hours > unverified > ungraded > held.
     let reason: LogReason | null = null;
-    if (effectiveAt < now - cfg.limits.maxBackdateHours * HOUR_MS || (!provenAtTap && sendDay !== today)) reason = 'stale';
+    // A gym with the game off saves the send and nothing else, whatever else is true of it.
+    if (!game) reason = 'game_off';
+    else if (effectiveAt < now - cfg.limits.maxBackdateHours * HOUR_MS || (!provenAtTap && sendDay !== today)) reason = 'stale';
     else if (endedAt !== null) reason = 'old_set';
     else if (!provenAtTap && !visited && geoStatus === 'verified' && !isOpenAt(effectiveAt, gym.timezone, x.hours)) reason = 'outside_hours';
     else if (!provenAtTap && !visited) reason = 'unverified';
@@ -338,21 +360,26 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
 
     // Tries are frozen on the climb's first send (counting or not, the same "sent" the tries routes use): the larger
     // of what the client counted and the server's sum. Any try makes it no flash. Later sends carry no count.
-    const firstSend = !isRepeat && !xpGiven.has(climb.id);
+    const firstSend = !isRepeat && !sentBefore.has(climb.id);
     const tries = firstSend ? Math.max(s.tries ?? 0, await triesBefore(db, userId, climb.id)) : null;
-    const isFlash = s.isFlash && !tries;
+    // A repeat is never a flash, so a deleted unique send can't leave a live "flash" behind it.
+    const isFlash = s.isFlash && !tries && !isRepeat;
 
     const id = crypto.randomUUID();
     statements.push(
       insertAscent.bind(
         id, s.clientId, userId, climb.id, climb.set_id, climb.wall_id, gym.id, isFlash ? 1 : 0, isRepeat ? 1 : 0,
-        before.tier, now, effectiveAt, geoStatus, s.geo ? JSON.stringify(s.geo) : null, holdUntil, counts ? 1 : 0, reason, tries,
+        before.tier, now, effectiveAt, geoStatus, geo ? JSON.stringify(geo) : null, holdUntil, counts ? 1 : 0, reason, tries,
       ),
     );
+    if (!isRepeat) sentBefore.add(climb.id);
     let xp = 0;
-    if (!isRepeat && !xpGiven.has(climb.id)) {
-      xp = cfg.xpPerSend;
-      statements.push(insertXp.bind(crypto.randomUUID(), userId, gym.id, cfg.xpPerSend, id, now, climb.id));
+    // A back-dated send pays no XP and leaves the climb's one XP for a later send of it.
+    if (!isRepeat && !backDated && !xpGiven.has(climb.id)) {
+      if (game) {
+        xp = cfg.xpPerSend;
+        statements.push(insertXp.bind(crypto.randomUUID(), userId, gym.id, cfg.xpPerSend, id, now, climb.id));
+      }
       xpGiven.add(climb.id);
     }
     if (!isRepeat && counts) scored.add(climb.id); // a later tap of it in this batch is a repeat
@@ -396,17 +423,22 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
 
   // 4. One D1 batch: the ascents, their XP and the new placement land together or not at all.
   const next = nextPlacement(window, before, now, cfg);
-  statements.push(
-    db
-      .prepare(
-        `INSERT INTO player_tiers (user_id, gym_id, tier, provisional, promoted_at) VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT (user_id, gym_id) DO UPDATE SET
-           tier = excluded.tier, provisional = excluded.provisional, promoted_at = excluded.promoted_at`,
-      )
-      .bind(userId, gym.id, next.tier, next.provisional ? 1 : 0, next.promotedAt),
-  );
+  if (game) {
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO player_tiers (user_id, gym_id, tier, provisional, promoted_at) VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT (user_id, gym_id) DO UPDATE SET
+             tier = excluded.tier, provisional = excluded.provisional, promoted_at = excluded.promoted_at`,
+        )
+        .bind(userId, gym.id, next.tier, next.provisional ? 1 : 0, next.promotedAt),
+    );
+  }
   await db.batch(statements);
   const tier = { tier: next.tier, provisional: next.provisional };
+
+  // Game off: the send is saved; no live state, takes, capture XP, fresh-set progress or bounties.
+  if (!game) return { accepted, rejected, tier };
 
   // 5. Live state. The ledger is already the truth, so a GymRoom hiccup doesn't fail the log.
   const gymRoom = x.env.GYM_ROOM.get(x.env.GYM_ROOM.idFromName(gym.slug));

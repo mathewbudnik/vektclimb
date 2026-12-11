@@ -2,7 +2,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_CONFIG } from '@vekt/engine';
-import { LogResponseSchema, type LogResponse, type LogSend } from '@vekt/shared';
+import { LogResponseSchema, ProgressSchema, type LogResponse, type LogSend } from '@vekt/shared';
 import { app, type Env } from '../src/index';
 import { SEND_XP_SQL, isOpenAt, type OpenHours } from '../src/routes/log';
 import { d1, migratedDb } from './d1';
@@ -954,6 +954,15 @@ describe('tries are frozen on the send', () => {
     expect(applied[0]).toEqual([expect.objectContaining({ isFlash: false })]);
   });
 
+  it('a repeat is stored as no flash, even when marked one', async () => {
+    const { cookie } = await player();
+    const first = send('v1');
+    await log(cookie, [first]);
+    const again = send('v1', { isFlash: true, isRepeat: true });
+    await log(cookie, [again]);
+    expect(ascent(again.clientId)).toMatchObject({ is_repeat: 1, is_flash: 0 });
+  });
+
   it('a flash with no tries returns sentOnTry 1', async () => {
     const { cookie } = await player();
     const s = send('v1', { isFlash: true });
@@ -1007,5 +1016,84 @@ describe('tries are frozen on the send', () => {
     const first = await log(cookie, sends);
     expect(first.accepted.map((a) => a.sentOnTry)).toEqual([6, 1]);
     expect(await log(cookie, sends)).toEqual(first);
+  });
+});
+
+describe('POST /api/log: game off', () => {
+  const gameOffEnv = (slugs: string) => {
+    env = { ...env, GAME_OFF_GYMS: slugs } as Env;
+  };
+
+  it('a send at a game-off gym is saved with reason game_off, 0 points, no XP, and GymRoom is not told', async () => {
+    gameOffEnv('sst');
+    const { cookie, id } = await player();
+    const s = send('v1');
+    const body = await log(cookie, [s]);
+    expect(body.accepted[0]).toMatchObject({ reason: 'game_off', countsForTerritory: false, points: 0, xp: 0 });
+    expect(ascent(s.clientId)).toMatchObject({ counts_for_territory: 0, reason: 'game_off' });
+    expect(count('xp_ledger where user_id = ?', id)).toBe(0);
+    expect(applied).toEqual([]);
+  });
+
+  it('game_off wins over stale and unverified', async () => {
+    gameOffEnv('sst');
+    const { cookie } = await player();
+    const body = await log(cookie, [send('v1', { geo: FAR })]);
+    expect(body.accepted[0]).toMatchObject({ reason: 'game_off', countsForTerritory: false });
+  });
+
+  it('game_off wins over stale', async () => {
+    gameOffEnv('sst');
+    const { cookie } = await player();
+    const body = await log(cookie, [send('v1', { tappedAt: NOW - 25 * HOUR })]);
+    expect(body.accepted[0]).toMatchObject({ reason: 'game_off', countsForTerritory: false });
+  });
+
+  it('a game-off send still shows in progress', async () => {
+    gameOffEnv('sst');
+    const { cookie } = await player();
+    await log(cookie, [send('v1')]);
+    const res = await app.request(`${ORIGIN}/api/me/progress`, { headers: { origin: ORIGIN, 'cf-connecting-ip': `10.9.0.${++ipSeq}`, cookie } }, env);
+    expect(res.status).toBe(200);
+    const progress = ProgressSchema.parse(await res.json());
+    expect(progress.pyramid.all.rows.find((r) => r.grade === 1)?.sends).toBe(1);
+  });
+
+  it('a game-off send writes no player_tiers row', async () => {
+    gameOffEnv('sst');
+    const { cookie, id } = await player();
+    await log(cookie, [send('v1')]);
+    expect(count('player_tiers where user_id = ?', id)).toBe(0);
+  });
+
+  it('a game-off send does not block the XP when the same climb is sent with the game on', async () => {
+    gameOffEnv('sst');
+    const { cookie, id } = await player();
+    await log(cookie, [send('v1')]);
+    expect(count('xp_ledger where user_id = ?', id)).toBe(0);
+    gameOffEnv('');
+    const body = await log(cookie, [send('v1')]);
+    expect(body.accepted[0]).toMatchObject({ xp: 10 });
+    expect(count('xp_ledger where user_id = ?', id)).toBe(1);
+  });
+
+  it('re-logging a climb at a game-off gym freezes tries on the first send only', async () => {
+    gameOffEnv('sst');
+    const { cookie } = await player();
+    const first = send('v1', { tries: 3 });
+    expect((await log(cookie, [first])).accepted[0]).toMatchObject({ sentOnTry: 4 });
+    expect(ascent(first.clientId)).toMatchObject({ tries_before: 3 });
+    const second = send('v1', { tries: 5, isFlash: true });
+    await log(cookie, [second]);
+    expect(ascent(second.clientId)).toMatchObject({ tries_before: null });
+  });
+
+  it('a game-on gym is unchanged', async () => {
+    gameOffEnv('memorial');
+    const { cookie } = await player();
+    const s = send('v1');
+    const body = await log(cookie, [s]);
+    expect(body.accepted[0]).toMatchObject({ points: 100, kind: 'at', countsForTerritory: true, xp: 10 });
+    expect(applied).toHaveLength(1);
   });
 });

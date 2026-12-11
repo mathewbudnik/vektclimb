@@ -10,6 +10,8 @@ export const useSetterRopes = (slug: string) =>
   useQuery({ queryKey: ropesKey(slug), queryFn: async (): Promise<SetterRopes> => SetterRopesSchema.parse(await call('GET', `/gyms/${slug}/ropes`)), retry: false });
 
 export const kindOf = (ropes: SetterRopes | undefined, wallId: string): WallKind => ropes?.walls.find((w) => w.id === wallId)?.kind ?? 'boulder';
+/** A wall's kind once the gym's rope read is in; null while it is pending or failed. */
+export const kindIfKnown = (ropes: SetterRopes | undefined, wallId: string): WallKind | null => (ropes ? kindOf(ropes, wallId) : null);
 /** A wall's kind, boulder until the gym's rope read says otherwise. */
 export const useWallKind = (slug: string, wallId: string | undefined): WallKind => kindOf(useSetterRopes(slug).data, wallId ?? '');
 export const layoutFor = (ropes: SetterRopes | undefined, wallId: string): AnchorLayout | null => layoutOf(ropes?.walls.find((w) => w.id === wallId));

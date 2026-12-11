@@ -1,8 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import type { Inbox } from '@vekt/shared';
 import { ME } from './crew.fixture';
+import { ZERO_PROFILE } from './profile.fixture';
 
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
+const gymFixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
 const H = 3_600_000;
 const T = Date.now();
 
@@ -27,6 +30,7 @@ async function mockInbox(page: Page, me: typeof ME | null, inbox: Inbox | number
     return r.fulfill(json({ ok: true }));
   });
   await page.route('**/api/crews/mine*', (r) => r.fulfill(json({ error: 'not_in_crew' }, 404)));
+  await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: gymFixture })); // else the preview proxy answers 502 when no local worker runs
   return state;
 }
 
@@ -96,6 +100,36 @@ test.describe('Notifications inbox', () => {
     }
     await expect(page.locator('[data-inbox-item="wall_taken"]').nth(0).getByRole('link')).toHaveAttribute('href', '/?gym=sst&wall=w-arch');
     // That the tap opens the piece's sheet is checked against the real gym in log-anywhere.spec.ts.
+  });
+
+  test('the social kinds show their titles, and each row opens its session, climb or the feed', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('console', (msg) => msg.type() === 'error' && errors.push(msg.text()));
+    page.on('pageerror', (err) => errors.push(err.message));
+    const sid = 'u-ana|sst|2026-12-09';
+    const items: Inbox['items'] = [
+      { id: 'comment:1', kind: 'comment', at: T - 1 * H, title: 'Ana commented on your session', detail: null, href: `/session/${encodeURIComponent(sid)}` },
+      { id: 'reply:c:2', kind: 'reply', at: T - 2 * H, title: 'Bo also commented on V4 Purple on Arch', detail: null, href: '/climb/c-arch-1' },
+      { id: 'respect:session:x:3', kind: 'respect', at: T - 3 * H, title: 'Cy gave you Respect', detail: null, href: '/feed' },
+      { id: 'follow:4', kind: 'follow', at: T - 4 * H, title: 'Di followed you', detail: null, href: '/feed' },
+      { id: 'grade:5', kind: 'friend_grade', at: T - 5 * H, title: 'Ed sent V5 for the first time', detail: null, href: '/feed' },
+    ];
+    await mockInbox(page, ME, { unread: 0, items });
+    await page.route('**/api/me/profile', (r) => r.fulfill(json(ZERO_PROFILE)));
+    await page.route('**/api/checkin*', (r) => r.fulfill(json({ state: 'not_at_gym', day: '2026-12-10' })));
+    await page.goto('/inbox');
+    await expect(page.locator('[data-inbox-item]')).toHaveCount(5);
+    for (const title of items.map((i) => i.title)) await expect(page.getByText(title)).toBeVisible();
+    expect(errors).toEqual([]);
+
+    await page.getByRole('link', { name: /Ana commented on your session/ }).click();
+    await expect(page).toHaveURL(/\/session\//);
+    await page.goBack();
+    await page.getByRole('link', { name: /Bo also commented/ }).click();
+    await expect(page).toHaveURL(/\/climb\/c-arch-1/);
+    await page.goBack();
+    await page.getByRole('link', { name: /Di followed you/ }).click();
+    await expect(page).toHaveURL(/\/feed/);
   });
 
   test('no unread: no dot, and opening does not post seen', async ({ page }) => {

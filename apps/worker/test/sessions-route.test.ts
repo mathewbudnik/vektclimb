@@ -49,11 +49,11 @@ const climb = () => {
     values ('${id}', 's1', ${seq}, 0, 0, 'V4', 4, '#7f0f7e', '[]', 0)`);
   return id;
 };
-const send = (user: string, at: number, o: { flash?: boolean; counts?: boolean; reason?: string; xp?: number; wall?: string; before?: number; repeat?: boolean } = {}) => {
+const send = (user: string, at: number, o: { eff?: number; flash?: boolean; counts?: boolean; reason?: string; xp?: number; wall?: string; before?: number; repeat?: boolean } = {}) => {
   const id = `a${++seq}`;
   const climbId = climb();
   f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, is_flash, is_repeat, tries_before, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory, reason)
-    values ('${id}', 'ca${seq}', '${user}', '${climbId}', 's1', '${o.wall ?? 'w1'}', 'sst', 'vekt', ${o.flash ? 1 : 0}, ${o.repeat ? 1 : 0}, ${o.before ?? 'null'}, 'CORE', ${at}, ${at}, 'verified', ${o.counts === false ? 0 : 1}, ${o.reason ? `'${o.reason}'` : 'null'})`);
+    values ('${id}', 'ca${seq}', '${user}', '${climbId}', 's1', '${o.wall ?? 'w1'}', 'sst', 'vekt', ${o.flash ? 1 : 0}, ${o.repeat ? 1 : 0}, ${o.before ?? 'null'}, 'CORE', ${at}, ${o.eff ?? at}, 'verified', ${o.counts === false ? 0 : 1}, ${o.reason ? `'${o.reason}'` : 'null'})`);
   if (o.xp) f.db.exec(`insert into xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at) values ('x${seq}', '${user}', 'sst', ${o.xp}, 'send', '${id}', ${at})`);
   return id;
 };
@@ -78,6 +78,16 @@ describe('sessions route', () => {
       ('cap1', '${me.id}', 'sst', 15, 'capture', '${id}', ${NOW - HOUR}), ('cap2', '${me.id}', 'sst', 30, 'capture_wall', '${id}', ${NOW - HOUR})`);
     const { sessions: s } = await sessions(me.cookie);
     expect(s[0]!.xp).toBe(55);
+  });
+
+  it('a send logged now for an earlier day lands in that day\'s session, inside the 84-day window', async () => {
+    const me = await player('Mat');
+    send(me.id, NOW - HOUR, { eff: NOW - 2 * DAY, xp: 7 });
+    send(me.id, NOW - HOUR, { eff: NOW - 80 * DAY });
+    const { sessions: s } = await sessions(me.cookie);
+    expect(s.map((x) => x.day)).toEqual(['2026-11-24', '2026-09-07']);
+    expect(s[0]).toMatchObject({ sends: 1, xp: 7, start: NOW - 2 * DAY, end: NOW - 2 * DAY });
+    expect(s[0]?.climbs[0]).toMatchObject({ at: NOW - 2 * DAY });
   });
 
   it('two days make two sessions, newest first, with totals, walls and climbs', async () => {
@@ -226,5 +236,30 @@ describe('sessions route', () => {
     const { sessions: s, weeks } = await sessions(me.cookie);
     expect(s.map((x) => [x.day, x.gym, x.sends])).toEqual([['2026-11-26', 'sst', 1], ['2026-11-26', 'memorial', 1]]);
     expect(weeks[7]?.sends).toBe(2);
+  });
+
+  it('imported days: grouped, newest first, capped at 100 days with the rest counted, and not mixed into sessions', async () => {
+    const me = await player('Mat');
+    send(me.id, NOW - 2 * HOUR);
+    f.db.exec(`insert into logbook_imports (id, user_id, created_at, rows_added) values ('li1', '${me.id}', ${NOW}, 1)`);
+    const insert = (id: string, day: string, label: string, n: number, flash: number) =>
+      f.db.exec(`insert into imported_sends (id, import_id, user_id, day, at, grade_label, grade_numeric, flash, stars, note, row_key, created_at)
+        values ('${id}', 'li1', '${me.id}', '${day}', 1, '${label}', ${n}, ${flash}, null, null, 'k-${id}', 1)`);
+    insert('i1', '2024-03-15', 'V4', 4, 1);
+    insert('i2', '2024-03-15', 'V6', 6, 0);
+    insert('i3', '2024-03-22', 'VB', 0, 0);
+    const out = await sessions(me.cookie);
+    expect(out.sessions).toHaveLength(1);
+    expect(out.imported?.map((d) => [d.day, d.sends, d.flashes, d.hardest])).toEqual([['2024-03-22', 1, 0, 'VB'], ['2024-03-15', 2, 1, 'V6']]);
+    expect(out.importedMoreDays).toBe(0);
+
+    for (let d = 0; d < 101; d++) {
+      const day = new Date(Date.UTC(2020, 0, 1 + d)).toISOString().slice(0, 10);
+      insert(`j${d}`, day, 'V1', 1, 0);
+    }
+    const big = await sessions(me.cookie);
+    expect(big.imported).toHaveLength(100);
+    expect(big.importedMoreDays).toBe(3);
+    expect(big.imported?.[0]?.day).toBe('2024-03-22');
   });
 });

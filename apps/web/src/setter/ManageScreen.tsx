@@ -16,10 +16,12 @@ const GROUPS: { title: string; rows: Row[] }[] = [
       { to: 'targets', label: 'Targets' },
       { to: 'settings', label: 'Gym settings', admin: true },
       { to: 'climber-view', label: 'What climbers see', admin: true },
+      { to: 'gym-menu', label: 'Gym info menu', admin: true },
+      { to: 'contacts', label: 'Contacts', admin: true },
     ],
   },
   { title: 'Crew', rows: [{ to: 'users', label: 'Users', admin: true }, { to: 'tasks', label: 'Tasks' }] },
-  { title: 'Printouts and data', rows: [{ to: 'assignment', label: 'Sets by day' }, { to: 'cards', label: 'Cards' }, { to: 'export', label: 'Export' }] },
+  { title: 'Printouts and data', rows: [{ to: 'assignment', label: 'Sets by day' }, { to: 'cards', label: 'Cards' }, { to: 'export', label: 'Export' }, { to: 'auto-reports', label: 'Automated reports', admin: true }] },
 ];
 
 export function ManageScreen() {

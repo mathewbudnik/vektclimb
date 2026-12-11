@@ -550,4 +550,515 @@ describe('reporting a beta clip', () => {
     expect((await resolve(own, 'clip', 'k1', 'suspend7')).status).toBe(200);
     expect(f.db.prepare('select suspended_until from players where id = ?').get(lena.id)).toEqual({ suspended_until: NOW + 7 * DAY });
   });
+  it('stores a climb report with a note, lists it under mine, and never holds the climb', async () => {
+    const [a, b, c, d] = [await player('Ana'), await player('Ben'), await player('Cy'), await player('Di')];
+    const res = await report(a, 'climb', 'c1', { reason: 'loose_hold', note: 'Second hold spins' });
+    expect(res.status).toBe(200);
+    expect(f.db.prepare('select reason, note from reports where reporter_id = ? and target_id = ?').get(a.id, 'c1')).toEqual({ reason: 'loose_hold', note: 'Second hold spins' });
+    expect(await json(await call('GET', '/api/reports/mine', undefined, a.cookie))).toEqual({ items: [{ targetType: 'climb', targetId: 'c1' }] });
+    for (const p of [b, c, d]) expect((await report(p, 'climb', 'c1', { reason: 'safety' })).status).toBe(200);
+    expect(held('climb', 'c1')).toEqual({ n: 0 });
+    // a repeat is thanked and counts for nothing
+    expect((await report(a, 'climb', 'c1', { reason: 'other' })).status).toBe(200);
+    expect(f.db.prepare('select count(*) n from reports where target_id = ?').get('c1')).toEqual({ n: 4 });
+  });
+
+  it('a later climb report replaces the earlier one once it was reviewed, and reopens it', async () => {
+    const a = await player('Ana');
+    const own = await owner(await player('Boss'));
+    await report(a, 'climb', 'c1', { reason: 'loose_hold', note: 'first' });
+    await resolve(own, 'climb', 'c1', 'keep');
+    expect((await adminList(own)).items).toHaveLength(0);
+    vi.setSystemTime(NOW + 1000);
+    expect((await report(a, 'climb', 'c1', { reason: 'broken_hold', note: 'second' })).status).toBe(200);
+    expect(f.db.prepare('select count(*) n from reports where target_id = ?').get('c1')).toEqual({ n: 1 });
+    expect(f.db.prepare('select reason, note, created_at from reports where reporter_id = ?').get(a.id)).toEqual({ reason: 'broken_hold', note: 'second', created_at: NOW + 1000 });
+    const list = await adminList(own);
+    expect(list.items).toHaveLength(1);
+    expect(list.items[0]!.reports[0]!.reason).toBe('broken_hold');
+  });
+
+  it('a later climb report replaces one older than a day, but not a recent unreviewed one', async () => {
+    const a = await player('Ana');
+    await report(a, 'climb', 'c1', { reason: 'loose_hold' });
+    vi.setSystemTime(NOW + HOUR);
+    await report(a, 'climb', 'c1', { reason: 'broken_hold' });
+    expect(f.db.prepare('select reason from reports where reporter_id = ?').get(a.id)).toEqual({ reason: 'loose_hold' });
+    vi.setSystemTime(NOW + DAY + HOUR);
+    await report(a, 'climb', 'c1', { reason: 'broken_hold' });
+    expect(f.db.prepare('select reason from reports where reporter_id = ?').get(a.id)).toEqual({ reason: 'broken_hold' });
+  });
+
+  it('refuses a person reason on a climb, a climb reason on a person, and a climb that does not exist', async () => {
+    const a = await player('Ana');
+    const b = await player('Ben');
+    expect((await report(a, 'climb', 'c1', { reason: 'harassment' })).status).toBe(400);
+    expect((await report(a, 'player', b.id, { reason: 'loose_hold' })).status).toBe(400);
+    expect((await report(a, 'climb', 'nope', { reason: 'loose_hold' })).status).toBe(404);
+  });
+
+  it('shows a climb report to the owner with the grade, colour and wall, and a keep closes it', async () => {
+    const a = await player('Ana');
+    const own = await owner(await player('Boss'));
+    await report(a, 'climb', 'c1', { reason: 'broken_hold' });
+    const list = await adminList(own);
+    expect(list.items).toHaveLength(1);
+    expect(list.items[0]).toMatchObject({ targetType: 'climb', targetId: 'c1', held: false });
+    expect(list.items[0]!.label).toContain('V3');
+    expect(list.items[0]!.reports[0]!.reason).toBe('broken_hold');
+    expect((await resolve(own, 'climb', 'c1', 'keep')).status).toBe(200);
+    expect((await adminList(own)).items).toHaveLength(0);
+  });
+  it('a climb report can only be kept: remove and suspend are 400 and record nothing', async () => {
+    const a = await player('Ana');
+    const own = await owner(await player('Boss'));
+    await report(a, 'climb', 'c1', { reason: 'loose_hold' });
+    for (const action of ['remove', 'suspend7', 'suspend_forever']) expect((await resolve(own, 'climb', 'c1', action)).status).toBe(400);
+    expect(f.db.prepare('select count(*) n from moderation_holds where target_id = ?').get('c1')).toEqual({ n: 0 });
+    expect((await adminList(own)).items).toHaveLength(1);
+  });
+});
+
+describe('reporting a climb comment', () => {
+  /** A live climb c1 with one comment, cm1, by `author`. */
+  function commented(author: P) {
+    f.db.exec(`insert into climb_comments (id, climb_id, author_id, parent_id, body, created_at) values ('kc1', 'c1', '${author.id}', null, 'rude words', ${NOW - 1000})`);
+  }
+  const bodies = async (viewer: P) =>
+    ((await json<{ items: { body: string }[] }>(await call('GET', '/api/climbs/c1/comments', undefined, viewer.cookie))).items).map((k) => k.body);
+
+  it('a report is accepted, the reporter stops seeing it, others still do', async () => {
+    const troll = await player('Troll');
+    const a = await player('Ada');
+    const other = await player('Other');
+    commented(troll);
+    expect(await bodies(a)).toEqual(['rude words']);
+    expect((await report(a, 'climb_comment', 'kc1')).status).toBe(200);
+    expect(await json(await call('GET', '/api/reports/mine', undefined, a.cookie))).toEqual({ items: [{ targetType: 'climb_comment', targetId: 'kc1' }] });
+    expect(await bodies(a)).toEqual([]);
+    expect(await bodies(other)).toEqual(['rude words']);
+    expect((await report(a, 'climb_comment', 'nope')).status).toBe(404);
+  });
+
+  it('three reporters open a hold and it leaves other viewers\' lists; its author still sees it', async () => {
+    const troll = await player('Troll');
+    const other = await player('Other');
+    commented(troll);
+    await threeReports('climb_comment', 'kc1');
+    expect(held('climb_comment', 'kc1').n).toBe(1);
+    expect(await bodies(other)).toEqual([]);
+    expect(await bodies(troll)).toEqual(['rude words']);
+  });
+
+  it('reporting your own comment is 400 self', async () => {
+    const troll = await player('Troll');
+    commented(troll);
+    const res = await report(troll, 'climb_comment', 'kc1');
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'self' });
+  });
+
+  it('a climb reason on a climb comment is refused', async () => {
+    const troll = await player('Troll');
+    const a = await player('Ada');
+    commented(troll);
+    expect((await report(a, 'climb_comment', 'kc1', { reason: 'loose_hold' })).status).toBe(400);
+  });
+
+  it('suspend7 still suspends the author after the comment was soft-deleted', async () => {
+    const troll = await player('Troll');
+    const own = await owner(await player('Boss'));
+    commented(troll);
+    await threeReports('climb_comment', 'kc1');
+    f.db.exec("update climb_comments set deleted_at = " + NOW + ", body = '' where id = 'kc1'");
+    expect((await resolve(own, 'climb_comment', 'kc1', 'suspend7')).status).toBe(200);
+    const row = f.db.prepare('select suspended_until from players where id = ?').get(troll.id) as { suspended_until: number | null };
+    expect(row.suspended_until).toBeGreaterThan(0);
+  });
+
+  it('the owner sees the body; Remove soft-deletes it, Keep lifts the hold', async () => {
+    const troll = await player('Troll');
+    const other = await player('Other');
+    const own = await owner(await player('Boss'));
+    commented(troll);
+    await threeReports('climb_comment', 'kc1');
+    expect((await adminList(own)).items[0]).toMatchObject({ targetType: 'climb_comment', targetId: 'kc1', label: 'rude words', held: true });
+    expect((await resolve(own, 'climb_comment', 'kc1', 'keep')).status).toBe(200);
+    expect(await bodies(other)).toEqual(['rude words']);
+    expect((await resolve(own, 'climb_comment', 'kc1', 'remove')).status).toBe(200);
+    expect(f.db.prepare("select body, deleted_at is not null as gone from climb_comments where id = 'kc1'").get()).toEqual({ body: '', gone: 1 });
+    expect(await bodies(other)).toEqual([]);
+    expect(await bodies(troll)).toEqual([]);
+  });
+});
+
+describe('reporting a gym post', () => {
+  /** A post gp1 at SST by `author`, and `staffer` as staff there. */
+  function posted(author: P) {
+    f.db.exec(`insert into gym_posts (id, gym_id, author_id, staff_id, body, created_at) values ('gp1', 'sst', '${author.id}', null, 'rude notice', ${NOW - 1000})`);
+  }
+  const bodies = async (viewer: P) =>
+    ((await json<{ news: { kind: string; body?: string }[] }>(await call('GET', '/api/gyms/sst/page', undefined, viewer.cookie))).news)
+      .flatMap((n) => (n.kind === 'post' ? [n.body] : []));
+
+  it('a report is accepted, the reporter stops seeing it, others still do', async () => {
+    const troll = await player('Troll');
+    const a = await player('Ada');
+    const other = await player('Other');
+    posted(troll);
+    expect(await bodies(a)).toEqual(['rude notice']);
+    expect((await report(a, 'gym_post', 'gp1', { reason: 'spam' })).status).toBe(200);
+    expect(await bodies(a)).toEqual([]);
+    expect(await bodies(other)).toEqual(['rude notice']);
+  });
+
+  it('three reporters hold it: gone for a stranger, still there for its author', async () => {
+    const troll = await player('Troll');
+    const other = await player('Other');
+    posted(troll);
+    await threeReports('gym_post', 'gp1');
+    expect(held('gym_post', 'gp1').n).toBe(1);
+    expect(await bodies(other)).toEqual([]);
+    expect(await bodies(troll)).toEqual(['rude notice']);
+  });
+
+  it('reporting your own post is 400 self; a deleted post is 404 target_not_found', async () => {
+    const troll = await player('Troll');
+    const a = await player('Ada');
+    posted(troll);
+    const own = await report(troll, 'gym_post', 'gp1');
+    expect(own.status).toBe(400);
+    expect(await own.json()).toEqual({ error: 'self' });
+    f.db.exec("update gym_posts set deleted_at = 1, body = '' where id = 'gp1'");
+    const gone = await report(a, 'gym_post', 'gp1');
+    expect(gone.status).toBe(404);
+    expect(await gone.json()).toEqual({ error: 'target_not_found' });
+  });
+
+  it('a climb reason on a gym post is refused', async () => {
+    const troll = await player('Troll');
+    const a = await player('Ada');
+    posted(troll);
+    expect((await report(a, 'gym_post', 'gp1', { reason: 'loose_hold' })).status).toBe(400);
+  });
+
+  it('the owner sees the body; Remove wipes it and sets deleted_at', async () => {
+    const troll = await player('Troll');
+    const other = await player('Other');
+    const own = await owner(await player('Boss'));
+    posted(troll);
+    await threeReports('gym_post', 'gp1');
+    expect((await adminList(own)).items[0]).toMatchObject({ targetType: 'gym_post', targetId: 'gp1', label: 'rude notice', held: true });
+    expect((await resolve(own, 'gym_post', 'gp1', 'remove')).status).toBe(200);
+    expect(f.db.prepare("select body, deleted_at is not null as gone from gym_posts where id = 'gp1'").get()).toEqual({ body: '', gone: 1 });
+    expect(await bodies(other)).toEqual([]);
+  });
+
+  it('suspend7 suspends the author, who then cannot post (suspended)', async () => {
+    const own = await owner(await player('Boss'));
+    const troll = await player('Troll');
+    f.db.exec(`insert into setter_staff (id, gym_id, email, name, role, added_at) values ('st1', 'sst', '${troll.email}', 'Troll', 'setter', 0)`);
+    f.db.exec(`insert into gym_posts (id, gym_id, author_id, staff_id, body, created_at) values ('gp1', 'sst', '${troll.id}', 'st1', 'rude notice', ${NOW - 1000})`);
+    await threeReports('gym_post', 'gp1');
+    expect((await resolve(own, 'gym_post', 'gp1', 'suspend7')).status).toBe(200);
+    const row = f.db.prepare('select suspended_until from players where id = ?').get(troll.id) as { suspended_until: number | null };
+    expect(row.suspended_until).toBeGreaterThan(NOW);
+    const blocked = await call('POST', '/api/gyms/sst/posts', { body: 'again' }, troll.cookie);
+    expect(blocked.status).toBe(403);
+    expect(await blocked.json()).toEqual({ error: 'suspended' });
+  });
+});
+
+describe('reporting a list', () => {
+  const listOf = (owner: P, id = 'L1', o: { pub?: number; name?: string; deleted?: boolean } = {}) =>
+    f.db.exec(
+      `insert into lists (id, owner_id, name, is_public, created_at, updated_at, deleted_at) values ('${id}', '${owner.id}', '${o.name ?? 'Rude list'}', ${o.pub ?? 1}, ${NOW - 1000}, ${NOW - 1000}, ${o.deleted ? NOW - 500 : 'null'})`,
+    );
+  const read = async (viewer: P, id = 'L1') => (await call('GET', `/api/lists/${id}`, undefined, viewer.cookie)).status;
+
+  it('a report is accepted, the reporter gets the 404 at once, a repeat is 200 ok', async () => {
+    const b = await player('Bea');
+    const a = await player('Ada');
+    const other = await player('Other');
+    listOf(b);
+    expect(await read(a)).toBe(200);
+    expect((await report(a, 'list', 'L1')).status).toBe(200);
+    expect(await read(a)).toBe(404);
+    expect(await read(other)).toBe(200);
+    const again = await report(a, 'list', 'L1');
+    expect(again.status).toBe(200);
+    expect(await json(again)).toEqual({ ok: true });
+    expect(f.db.prepare("select count(*) n from reports where target_type = 'list'").get()).toEqual({ n: 1 });
+  });
+
+  it('three reporters hold it: a 404 for a stranger, 200 for its owner', async () => {
+    const b = await player('Bea');
+    const stranger = await player('Stranger');
+    listOf(b);
+    await threeReports('list', 'L1');
+    expect(held('list', 'L1').n).toBe(1);
+    expect(await read(stranger)).toBe(404);
+    expect(await read(b)).toBe(200);
+  });
+
+  it('private, blocked, deleted and unknown lists are all the same 404 target_not_found', async () => {
+    const b = await player('Bea');
+    const a = await player('Ada');
+    const c = await player('Cy');
+    listOf(b, 'priv', { pub: 0 });
+    listOf(b, 'gone', { deleted: true });
+    listOf(c, 'blk');
+    f.db.exec(`insert into blocks (blocker_id, blocked_id, created_at) values ('${c.id}', '${a.id}', ${NOW})`);
+    const seen: { status: number; body: string }[] = [];
+    for (const id of ['priv', 'gone', 'blk', crypto.randomUUID()]) {
+      const res = await report(a, 'list', id);
+      seen.push({ status: res.status, body: await res.text() });
+    }
+    for (const s of seen) expect(s).toEqual({ status: 404, body: JSON.stringify({ error: 'target_not_found' }) });
+    expect(f.db.prepare("select count(*) n from reports where target_type = 'list'").get()).toEqual({ n: 0 });
+  });
+
+  it('reporting your own list is 400 self', async () => {
+    const b = await player('Bea');
+    listOf(b);
+    const res = await report(b, 'list', 'L1');
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'self' });
+  });
+
+  it('a climb reason on a list is refused', async () => {
+    const b = await player('Bea');
+    const a = await player('Ada');
+    listOf(b);
+    expect((await report(a, 'list', 'L1', { reason: 'loose_hold' })).status).toBe(400);
+  });
+
+  it('the owner sees the name; Remove renames it Untitled list and makes it private', async () => {
+    const b = await player('Bea');
+    const a = await player('Ada');
+    const own = await owner(await player('Boss'));
+    listOf(b);
+    await threeReports('list', 'L1');
+    expect((await adminList(own)).items[0]).toMatchObject({ targetType: 'list', targetId: 'L1', label: 'Rude list', held: true });
+    expect((await resolve(own, 'list', 'L1', 'remove')).status).toBe(200);
+    expect(f.db.prepare("select name, is_public from lists where id = 'L1'").get()).toEqual({ name: 'Untitled list', is_public: 0 });
+    expect(await read(a)).toBe(404);
+    expect(await read(b)).toBe(200);
+  });
+
+  it('Keep lifts the hold', async () => {
+    const b = await player('Bea');
+    const other = await player('Other');
+    const own = await owner(await player('Boss'));
+    listOf(b);
+    await threeReports('list', 'L1');
+    expect((await resolve(own, 'list', 'L1', 'keep')).status).toBe(200);
+    expect(await read(other)).toBe(200);
+  });
+
+  it('suspend7 suspends the owner, also after the list was deleted, and hides their other public lists', async () => {
+    const b = await player('Bea');
+    const a = await player('Ada');
+    const own = await owner(await player('Boss'));
+    listOf(b);
+    listOf(b, 'L2', { name: 'Fine list' });
+    await threeReports('list', 'L1');
+    f.db.exec("update lists set deleted_at = " + NOW + ", name = '', is_public = 0 where id = 'L1'");
+    expect((await resolve(own, 'list', 'L1', 'suspend7')).status).toBe(200);
+    const row = f.db.prepare('select suspended_until from players where id = ?').get(b.id) as { suspended_until: number | null };
+    expect(row.suspended_until).toBeGreaterThan(NOW);
+    expect(await read(a, 'L2')).toBe(404);
+  });
+
+  it('missing_climb: the generic door refuses it, its rows do not count toward the daily limit, and remove is 400', async () => {
+    const a = await player('Ada');
+    const boss = await owner(await player('Boss'));
+    for (const reason of ['missing_climb', 'other']) {
+      const res = await report(a, 'missing_climb', 'w1', { reason });
+      expect(res.status).toBe(400);
+    }
+    for (let i = 0; i < 20; i++) f.db.exec(`insert into reports (id, reporter_id, target_type, target_id, reason, created_at) values ('mc${i}', '${a.id}', 'missing_climb', 'wx${i}', 'missing_climb', ${NOW - 1000})`);
+    const t = await player('Troll');
+    expect((await report(a, 'player', t.id, { reason: 'spam' })).status).toBe(200);
+    f.db.exec(`insert into reports (id, reporter_id, target_type, target_id, reason, created_at) values ('mcw', '${a.id}', 'missing_climb', 'w1', 'missing_climb', ${NOW - 1000})`);
+    const res = await resolve(boss, 'missing_climb', 'w1', 'remove');
+    expect(res.status).toBe(400);
+    expect(await json(res)).toEqual({ error: 'invalid', field: 'action' });
+  });
+
+  it('the generic climb replace count ignores missing_climb rows', async () => {
+    const a = await player('Ada');
+    expect((await report(a, 'climb', 'c1', { reason: 'loose_hold' })).status).toBe(200);
+    for (let i = 0; i < 20; i++) f.db.exec(`insert into reports (id, reporter_id, target_type, target_id, reason, created_at) values ('mx${i}', '${a.id}', 'missing_climb', 'wx${i}', 'missing_climb', ${NOW})`);
+    f.db.exec(`update reports set created_at = ${NOW - 2 * DAY} where target_type = 'climb'`);
+    expect((await report(a, 'climb', 'c1', { reason: 'safety', note: 'new' })).status).toBe(200);
+    expect(f.db.prepare("select reason, note from reports where target_type = 'climb'").get()).toEqual({ reason: 'safety', note: 'new' });
+    expect(f.db.prepare("select count(*) n from reports where target_type = 'missing_climb' and created_at = ?").get(NOW)).toEqual({ n: 20 });
+  });
+});
+
+describe('reporting a spray problem (S3)', () => {
+  /** A published wall with a current photo and two holds, a published problem pr (with a description) and a draft dr, both by `setter`. */
+  function seeded(setter: P) {
+    f.db.exec(`insert into spray_walls (id, gym_id, name, angle_deg, status, current_photo_id, created_at, updated_at, published_at) values ('sw1', 'sst', 'Spray A', 40, 'published', 'sp1', 1, 1, 1)`);
+    f.db.exec(`insert into spray_wall_photos (id, wall_id, gym_id, version, blob_key, content_type, bytes, width, height, created_at, published_at) values ('sp1', 'sw1', 'sst', 1, 'k', 'image/jpeg', 1, 2048, 1536, 1, 1)`);
+    f.db.exec(`insert into spray_holds (id, photo_id, wall_id, points, created_at, updated_at) values
+      ('sh1', 'sp1', 'sw1', '[[0.1,0.1],[0.2,0.1],[0.2,0.2]]', 1, 1), ('sh2', 'sp1', 'sw1', '[[0.5,0.5],[0.6,0.5],[0.6,0.6]]', 1, 1)`);
+    for (const [id, status, desc] of [['pr', 'published', "'Sharp crimps, watch the heel'"], ['dr', 'draft', 'null']] as const) {
+      f.db.exec(`insert into spray_problems (id, wall_id, gym_id, photo_id, setter_id, name, description, foot_rule, status, created_at, updated_at, published_at)
+        values ('${id}', 'sw1', 'sst', 'sp1', '${setter.id}', 'Test line', ${desc}, 'marked', '${status}', 1, 1, ${status === 'published' ? 1 : 'null'})`);
+      f.db.exec(`insert into spray_problem_holds (problem_id, hold_id, role) values ('${id}', 'sh1', 'start'), ('${id}', 'sh2', 'finish')`);
+    }
+  }
+  const view = async (p: P, id: string) => (await call('GET', `/api/spray/problems/${id}`, undefined, p.cookie)).status;
+
+  it('a report is accepted, the reporter stops seeing it, the setter cannot report their own', async () => {
+    const setter = await player('Sam');
+    const q = await player('Quin');
+    const other = await player('Other');
+    seeded(setter);
+    const res = await report(q, 'spray_problem', 'pr', { reason: 'spam' });
+    expect(res.status).toBe(200);
+    expect(await json(res)).toEqual({ ok: true });
+    expect(await view(q, 'pr')).toBe(404);
+    expect(await view(other, 'pr')).toBe(200);
+    expect(await json(await call('GET', '/api/reports/mine', undefined, q.cookie))).toEqual({ items: [{ targetType: 'spray_problem', targetId: 'pr' }] });
+    const own = await report(setter, 'spray_problem', 'pr');
+    expect(own.status).toBe(400);
+    expect(await json(own)).toEqual({ error: 'self' });
+  });
+
+  it('three reporters hold it: gone for a stranger, still there for its setter', async () => {
+    const setter = await player('Sam');
+    const other = await player('Other');
+    seeded(setter);
+    await threeReports('spray_problem', 'pr');
+    expect(held('spray_problem', 'pr').n).toBe(1);
+    expect(await view(other, 'pr')).toBe(404);
+    expect(await view(setter, 'pr')).toBe(200);
+  });
+
+  it('a draft that the reporter cannot see is not found', async () => {
+    const setter = await player('Sam');
+    const q = await player('Quin');
+    seeded(setter);
+    const res = await report(q, 'spray_problem', 'dr');
+    expect(res.status).toBe(404);
+    expect(await json(res)).toEqual({ error: 'target_not_found' });
+    expect((await report(q, 'spray_problem', 'nope')).status).toBe(404);
+  });
+
+  it('the owner sees name and description, and remove wipes both and hides it from everyone', async () => {
+    const setter = await player('Sam');
+    const q = await player('Quin');
+    const boss = await owner(await player('Boss'));
+    seeded(setter);
+    await threeReports('spray_problem', 'pr');
+    expect((await adminList(boss)).items[0]).toMatchObject({ targetType: 'spray_problem', targetId: 'pr', label: 'Test line · Sharp crimps, watch the heel', held: true });
+    expect((await resolve(boss, 'spray_problem', 'pr', 'remove')).status).toBe(200);
+    const row = f.db.prepare("select name, description, deleted_at is not null as gone from spray_problems where id = 'pr'").get();
+    expect(row).toEqual({ name: 'Removed problem', description: null, gone: 1 });
+    expect(await view(q, 'pr')).toBe(404);
+    expect(await view(setter, 'pr')).toBe(404);
+  });
+
+  it('a reporter who cannot see the problem finds nothing: blocked, hidden, retired wall, discarded photo', async () => {
+    const setter = await player('Sam');
+    const q = await player('Quin');
+    seeded(setter);
+    f.db.exec(`insert into blocks (blocker_id, blocked_id, created_at) values ('${q.id}', '${setter.id}', 1)`);
+    expect(await json(await report(q, 'spray_problem', 'pr'))).toEqual({ error: 'target_not_found' });
+    f.db.exec('delete from blocks');
+    f.db.exec("update spray_problems set hidden_at = 1 where id = 'pr'");
+    expect((await report(q, 'spray_problem', 'pr')).status).toBe(404);
+    f.db.exec("update spray_problems set hidden_at = null where id = 'pr'");
+    f.db.exec("update spray_walls set status = 'retired' where id = 'sw1'");
+    expect((await report(q, 'spray_problem', 'pr')).status).toBe(404);
+    f.db.exec("update spray_walls set status = 'published' where id = 'sw1'");
+    f.db.exec('update spray_wall_photos set discarded_at = 1');
+    expect((await report(q, 'spray_problem', 'pr')).status).toBe(404);
+    f.db.exec('update spray_wall_photos set discarded_at = null');
+    expect((await report(q, 'spray_problem', 'pr')).status).toBe(200);
+  });
+
+  it('a custom foot rule shows in the owner label and is wiped on remove', async () => {
+    const setter = await player('Sam');
+    const boss = await owner(await player('Boss'));
+    seeded(setter);
+    f.db.exec("update spray_problems set foot_rule = 'custom', foot_rule_text = 'Smears only' where id = 'pr'");
+    await threeReports('spray_problem', 'pr');
+    expect((await adminList(boss)).items[0]!.label).toBe('Test line · Sharp crimps, watch the heel · Smears only');
+    expect((await resolve(boss, 'spray_problem', 'pr', 'remove')).status).toBe(200);
+    expect(f.db.prepare("select foot_rule, foot_rule_text from spray_problems where id = 'pr'").get()).toEqual({ foot_rule: 'marked', foot_rule_text: null });
+  });
+
+  it('suspend7 suspends the setter', async () => {
+    const setter = await player('Sam');
+    const boss = await owner(await player('Boss'));
+    seeded(setter);
+    await threeReports('spray_problem', 'pr');
+    expect((await resolve(boss, 'spray_problem', 'pr', 'suspend7')).status).toBe(200);
+    const row = f.db.prepare('select suspended_until from players where id = ?').get(setter.id) as { suspended_until: number | null };
+    expect(row.suspended_until).toBeGreaterThan(NOW);
+  });
+});
+
+describe('reporting a spray comment (S5)', () => {
+  /** A published wall and problem by `setter`, with a comment `kc` by `author`. */
+  function seeded(setter: P, author: P) {
+    f.db.exec(`insert into spray_walls (id, gym_id, name, angle_deg, status, current_photo_id, created_at, updated_at, published_at) values ('sw1', 'sst', 'Spray A', 40, 'published', 'sp1', 1, 1, 1)`);
+    f.db.exec(`insert into spray_wall_photos (id, wall_id, gym_id, version, blob_key, content_type, bytes, width, height, created_at, published_at) values ('sp1', 'sw1', 'sst', 1, 'k', 'image/jpeg', 1, 2048, 1536, 1, 1)`);
+    f.db.exec(`insert into spray_problems (id, wall_id, gym_id, photo_id, setter_id, name, foot_rule, status, created_at, updated_at, published_at)
+      values ('pr', 'sw1', 'sst', 'sp1', '${setter.id}', 'Test line', 'marked', 'published', 1, 1, 1)`);
+    f.db.exec(`insert into spray_comments (id, problem_id, author_id, body, created_at) values ('kc', 'pr', '${author.id}', 'rude words', ${NOW - 1000})`);
+  }
+  const list = async (p: P) => (await json<{ items: { id: string }[] }>(await call('GET', '/api/spray/problems/pr/comments', undefined, p.cookie))).items.map((i) => i.id);
+
+  it('a report is accepted, the reporter stops seeing it, the author cannot report their own', async () => {
+    const setter = await player('Sam');
+    const author = await player('Quin');
+    const a = await player('Ann');
+    const b = await player('Bea');
+    seeded(setter, author);
+    expect((await report(a, 'spray_comment', 'kc', { reason: 'spam' })).status).toBe(200);
+    expect(await list(a)).toEqual([]);
+    expect(await list(b)).toEqual(['kc']);
+    expect(await json(await call('GET', '/api/reports/mine', undefined, a.cookie))).toEqual({ items: [{ targetType: 'spray_comment', targetId: 'kc' }] });
+    const own = await report(author, 'spray_comment', 'kc');
+    expect(own.status).toBe(400);
+    expect(await json(own)).toEqual({ error: 'self' });
+    expect((await report(a, 'spray_comment', 'nope')).status).toBe(404);
+  });
+
+  it('three reporters hold it: gone for a stranger, still there for its author', async () => {
+    const setter = await player('Sam');
+    const author = await player('Quin');
+    const other = await player('Other');
+    seeded(setter, author);
+    await threeReports('spray_comment', 'kc');
+    expect(held('spray_comment', 'kc').n).toBe(1);
+    expect(await list(other)).toEqual([]);
+    expect(await list(author)).toEqual(['kc']);
+  });
+
+  it('the owner sees the body, and remove wipes it and takes the comment out of every list', async () => {
+    const setter = await player('Sam');
+    const author = await player('Quin');
+    const boss = await owner(await player('Boss'));
+    seeded(setter, author);
+    await threeReports('spray_comment', 'kc');
+    expect((await adminList(boss)).items[0]).toMatchObject({ targetType: 'spray_comment', targetId: 'kc', label: 'rude words', held: true });
+    expect((await resolve(boss, 'spray_comment', 'kc', 'remove')).status).toBe(200);
+    expect(f.db.prepare("select body, deleted_at is not null as gone from spray_comments where id = 'kc'").get()).toEqual({ body: '', gone: 1 });
+    expect(await list(author)).toEqual([]);
+  });
+
+  it('a comment on a problem the reporter cannot open is not found', async () => {
+    const setter = await player('Sam');
+    const author = await player('Quin');
+    const q = await player('Reed');
+    seeded(setter, author);
+    f.db.exec("update spray_problems set hidden_at = 1 where id = 'pr'");
+    expect(await json(await report(q, 'spray_comment', 'kc'))).toEqual({ error: 'target_not_found' });
+  });
 });

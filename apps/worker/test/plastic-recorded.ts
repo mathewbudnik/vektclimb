@@ -46,6 +46,7 @@ export function recordedFetch(
     if (field === 'circuitsForGym') return json({ data: { circuitsForGym: gym.circuits } });
     if (field === 'allGrades') return json({ data: { allGrades: gym.grades } });
     if (field === 'tags') return json({ data: { tags: gym.tags } });
+    if (field === 'gradeTargets') return json({ data: { gradeTargets: [] } });
     if (field === 'wallset') {
       const set = all.map((g) => g.wallsets[arg]).find(Boolean);
       return json({ data: { wallset: set ? { id: arg, climbs: set.climbs } : null } });

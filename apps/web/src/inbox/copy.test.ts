@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { bellLabel, relativeTime } from './copy';
+import { INBOX_KINDS } from '@vekt/shared';
+import { bellLabel, KIND_ICON, relativeTime } from './copy';
 
 const NOW = 1_000_000_000_000;
 const MIN = 60_000;
@@ -22,5 +23,11 @@ describe('bellLabel', () => {
   it('names the unread count only when there is one', () => {
     expect(bellLabel(0)).toBe('Notifications');
     expect(bellLabel(2)).toBe('Notifications, 2 unread');
+  });
+});
+
+describe('KIND_ICON', () => {
+  it('has an icon for every inbox kind', () => {
+    for (const kind of INBOX_KINDS) expect(KIND_ICON[kind]).toBeTruthy();
   });
 });

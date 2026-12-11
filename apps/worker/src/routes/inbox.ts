@@ -1,6 +1,7 @@
 // GET /api/me/inbox: the player's notifications, built by inboxItems (../inbox/items). Only the "seen" marker is stored.
 // Lost walls, new sets and crew sends span every gym; league weeks follow the selected gym (?gym=, default sst).
 // POST /api/me/inbox/seen marks everything read. Last 14 days, 50 items at most, newest first.
+import { PUSH_DEFAULTS, SOCIAL_KINDS, SOCIAL_PREF } from '@vekt/shared';
 import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
 import { inboxItems, type SourcedItem } from '../inbox/items';
@@ -9,6 +10,7 @@ import { takeBack } from '../inbox/takeBack';
 import type { Env } from '../index';
 import { gymFromQuery } from './gymParam';
 import { urlOf } from '../push/compose';
+import { pushPrefsOf } from './push';
 
 const DAY_MS = 86_400_000;
 const WINDOW_DAYS = 14;
@@ -26,11 +28,14 @@ inboxRoutes.get('/', async (c) => {
   const gym = await gymFromQuery(c);
   if (gym instanceof Response) return gym;
   const mine = await db.prepare('SELECT inbox_seen_at FROM players WHERE id = ?').bind(player.id).first<{ inbox_seen_at: number | null }>();
-  const sourced = await inboxItems(db, player.id, { since, now, selectedGym: gym.slug, leagueGyms: 'selected', limit: MAX_ITEMS });
+  // A social switch that is off hides its kind here as well as on the phone (the game switches gate push only).
+  const prefs = (await pushPrefsOf(db, player.id)) ?? PUSH_DEFAULTS;
+  const social = Object.fromEntries(SOCIAL_KINDS.map((k) => [k, prefs[SOCIAL_PREF[k]]]));
+  const sourced = await inboxItems(db, player.id, { since, now, selectedGym: gym.slug, leagueGyms: 'selected', limit: MAX_ITEMS, env: c.env, social });
   // `href`: where a tap opens, the same place its push would. Crew sends have nowhere better than the list.
   const report = await lostReport(c.env, player.id, sourced);
   const items = sourced.map((sourcedItem) => {
-    const { gymSlug, wallId: _wall, hasTaker: _taker, tier: _tier, ...item } = sourcedItem;
+    const { gymSlug, wallId: _wall, hasTaker: _taker, tier: _tier, actorId: _actor, url: _url, ...item } = sourcedItem;
     const href = urlOf(item.kind, gymSlug, [sourcedItem]);
     const now = report.get(item.id);
     const withNow = now ? { ...item, detail: now.note || item.detail, ...(now.cta ? { cta: now.cta } : {}) } : item;

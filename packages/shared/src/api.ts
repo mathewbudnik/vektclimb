@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { isGymSlug, type GymSlug } from './gyms';
 import { InkIdSchema } from './inks';
 import { LOG_MAX_SENDS } from './limits';
+import { IMPORT_COLUMNS, IMPORT_ERRORS_SHOWN } from './logbookImport';
 import { SCOUT_CAP } from './scout';
 import { STYLE_IDS } from './styles';
 import { TIERS } from './tiers';
@@ -86,6 +87,10 @@ export const GymClimbSchema = z.object({
   spatialIndex: z.number(),
   isFeature: z.boolean(),
   faName: z.string().nullable(),
+  /** When the climb was set (ms): its own set date, else its set's start. Defaults so older fixtures still parse. */
+  setAt: z.number().nullable().default(null),
+  /** The setter's tags, then the crowd's styles not already listed. */
+  tags: z.array(z.string()).default([]),
   /** Always sent by the API; optional so older fixtures still parse. */
   scout: ClimbScoutSchema.optional(),
 });
@@ -117,6 +122,8 @@ export const GymPayloadSchema = z.object({
   gym: z.object({
     slug: z.string(),
     name: z.string(),
+    /** False when this gym runs with the territory game off (worker var GAME_OFF_GYMS). */
+    game: z.boolean().default(true),
     /** Only what the client needs; the rest of the gym config stays server-side. Unknown keys are stripped. */
     config: z.object({ tierBands: z.array(TierBandSchema), atTierPoints: z.number().default(100) }),
     /** Traced floor outlines (pad edges, building edges, stairs), plan coordinates. */
@@ -240,10 +247,16 @@ export const PushPrefsSchema = z.object({
   league: z.boolean(),
   crewSend: z.boolean(),
   quiet: z.boolean(),
+  // K9: the social kinds. Each also hides its kind from the inbox. Older payloads without them read as on.
+  comment: z.boolean().default(true),
+  reply: z.boolean().default(true),
+  respect: z.boolean().default(true),
+  follow: z.boolean().default(true),
+  friendGrade: z.boolean().default(true),
 });
 export type PushPrefs = z.infer<typeof PushPrefsSchema>;
-/** Matches the players column defaults (migration 0019). */
-export const PUSH_DEFAULTS: PushPrefs = { wallTaken: true, newSet: true, league: true, crewSend: false, quiet: true };
+/** Matches the players column defaults (migrations 0019 and 0062). */
+export const PUSH_DEFAULTS: PushPrefs = { wallTaken: true, newSet: true, league: true, crewSend: false, quiet: true, comment: true, reply: true, respect: true, follow: true, friendGrade: true };
 
 /** The current terms and privacy policy version (its date). A change here asks every player to agree again. */
 export const TERMS_VERSION = '2026-12-06';
@@ -260,6 +273,8 @@ export const MeSchema = z.object({
   ink: InkIdSchema.nullable().default(null),
   /** false = private mode: strangers see "A climber" instead of the display name. */
   showName: z.boolean().default(true),
+  /** true: other climbers see only the name on the climber page. */
+  privateAccount: z.boolean().default(false),
   /** Set while a deleted account can still be restored (30 days); the app then shows only the Restore screen. */
   deletedAt: z.number().int().nullable().default(null),
   /** The owner removed the name: the app asks for a new one ("Pick a new name."). False while suspended. */
@@ -273,7 +288,25 @@ export const MeSchema = z.object({
   push: PushPrefsSchema.extend({ devices: z.number().int() }).default({ ...PUSH_DEFAULTS, devices: 0 }),
   /** The player agreed to the current TERMS_VERSION. False until then; the app asks before anything else. */
   termsAccepted: z.boolean().default(false),
+  /** Height and reach in whole centimetres, set by PUT /api/me/body. Only the player's own; older servers send none. */
+  body: z.object({ heightCm: z.number().int().nullable(), reachCm: z.number().int().nullable() }).default({ heightCm: null, reachCm: null }),
 });
+
+export const BODY_LIMITS = { height: { min: 100, max: 250 }, reach: { min: 100, max: 280 } } as const;
+/** PUT /api/me/body: whole centimetres; null clears. Both keys every time; nothing else. */
+export const BodySizeSchema = z
+  .object({
+    heightCm: z.number().int().min(BODY_LIMITS.height.min).max(BODY_LIMITS.height.max).nullable(),
+    reachCm: z.number().int().min(BODY_LIMITS.reach.min).max(BODY_LIMITS.reach.max).nullable(),
+  })
+  .strict();
+export type BodySize = z.infer<typeof BodySizeSchema>;
+/** GET /api/me/checklist. */
+export const ChecklistSchema = z.object({
+  show: z.boolean(),
+  done: z.object({ notifications: z.boolean(), follow: z.boolean(), climb: z.boolean(), invite: z.boolean() }),
+});
+export type Checklist = z.infer<typeof ChecklistSchema>;
 
 /** GET /api/auth/providers: which sign-in methods this deployment offers. */
 export const ProvidersSchema = z.object({
@@ -362,6 +395,12 @@ export const LogSendSchema = z.object({
   geo: GeoFixSchema.nullable(),
   /** Tries counted on the send's climb before its first send, on any day, from the tries counter. Absent when the client never counted. */
   tries: z.number().int().min(0).max(999).optional(),
+  /**
+   * The gym-local calendar day the climber says the send happened (`YYYY-MM-DD`). Absent, or equal to the
+   * gym's today, means the send is for now. Any other day is a back-dated send: the server files it at that
+   * day's gym noon and ignores `geo` for it.
+   */
+  day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 });
 
 export const LogRequestSchema = z.object({
@@ -376,8 +415,8 @@ export const LogRequestSchema = z.object({
  * earlier gym day without a position at the gym. `outside_hours`: a position at the gym while it was
  * closed, no visit. `unverified`: no visit and no position at the gym.
  */
-export const LOG_REASONS = ['stale', 'old_set', 'outside_hours', 'unverified', 'ungraded', 'held'] as const;
-export const LOG_REJECT_REASONS = ['unknown_climb', 'set_ended_before_tap', 'rate_limited', 'duplicate_client_id'] as const;
+export const LOG_REASONS = ['game_off', 'stale', 'old_set', 'outside_hours', 'unverified', 'ungraded', 'held'] as const;
+export const LOG_REJECT_REASONS = ['unknown_climb', 'set_ended_before_tap', 'rate_limited', 'duplicate_client_id', 'bad_day'] as const;
 
 /** A wall this log just took from a real climber, for the capture moment. */
 export const LogTakeSchema = z.object({
@@ -602,7 +641,12 @@ export type ReplayEvent = z.infer<typeof ReplayEventSchema>;
 
 // ---------- GET /api/me/inbox (in-app notifications, derived at read time) ----------
 
-export const INBOX_KINDS = ['wall_taken', 'new_set', 'league_week', 'crew_send', 'bounty_paid', 'bounties_up'] as const;
+export const INBOX_KINDS = ['wall_taken', 'new_set', 'league_week', 'crew_send', 'bounty_paid', 'bounties_up', 'comment', 'reply', 'respect', 'follow', 'friend_grade'] as const;
+/** Kinds that come from other climbers (K9). Each has its own switch, which also hides it from the inbox. */
+export const SOCIAL_KINDS = ['comment', 'reply', 'respect', 'follow', 'friend_grade'] as const;
+export type SocialKind = (typeof SOCIAL_KINDS)[number];
+/** The PushPrefs key that switches each social kind. */
+export const SOCIAL_PREF: Record<SocialKind, keyof PushPrefs> = { comment: 'comment', reply: 'reply', respect: 'respect', follow: 'follow', friend_grade: 'friendGrade' };
 export const InboxItemSchema = z.object({
   /** Stable per source row, e.g. `lost:<layer_events id>`. */
   id: z.string(),
@@ -633,6 +677,8 @@ export const SessionClimbSchema = z.object({
   scored: z.boolean(),
   reason: z.enum(LOG_REASONS).nullable(),
   sentOnTry: z.number().int().min(1).nullable().optional(),
+  /** S5: a spray wall send; the problem it was on. It is outside the game and always shows. `problemAvailable` is false once the problem is deleted, hidden, held or unpublished: the send still counts, but the row has no link. */
+  spray: z.strictObject({ problemId: z.string(), problemAvailable: z.boolean() }).optional(),
 });
 /** One gym-local calendar day of the player's ascents at one gym. `day` is YYYY-MM-DD in that gym's timezone. */
 export const SessionSchema = z.object({
@@ -652,11 +698,53 @@ export const SessionSchema = z.object({
   seenFrom: z.number().optional(),
   seenTo: z.number().optional(),
 });
+// ---------- K24: logbook import (climbs logged before VEKT) ----------
+
+export const ImportedClimbSchema = z.object({
+  id: z.string(),
+  grade: z.string(),
+  flash: z.boolean(),
+  stars: z.number().int().nullable(),
+  note: z.string().nullable(),
+});
+/** One day of imported climbs. `hardest` is a V label such as `V5`, null when the day has none. */
+export const ImportedDaySchema = z.object({
+  day: z.string(),
+  sends: z.number().int(),
+  flashes: z.number().int(),
+  hardest: z.string().nullable(),
+  climbs: z.array(ImportedClimbSchema),
+});
+export type ImportedClimb = z.infer<typeof ImportedClimbSchema>;
+export type ImportedDay = z.infer<typeof ImportedDaySchema>;
 /** `weeks`: last 8 gym-local weeks (weekStart = the Monday, YYYY-MM-DD), oldest first, zero weeks included. */
 export const SessionsSchema = z.object({
   sessions: z.array(SessionSchema),
   weeks: z.array(z.object({ weekStart: z.string(), sends: z.number().int() })),
+  /** K24: days of climbs imported from a CSV, newest first, at most 100 days. */
+  imported: z.array(ImportedDaySchema).optional(),
+  importedMoreDays: z.number().int().optional(),
 });
+
+/** `POST /api/me/imports/preview`: counts, the first problems and the first rows as they will read. Writes nothing. */
+export const ImportPreviewSchema = z.object({
+  toAdd: z.number().int(),
+  alreadyImported: z.number().int(),
+  errorCount: z.number().int(),
+  errors: z.array(z.object({ line: z.number().int(), column: z.enum(IMPORT_COLUMNS).nullable(), message: z.string() })).max(IMPORT_ERRORS_SHOWN),
+  sample: z
+    .array(z.object({ day: z.string(), grade: z.string(), flash: z.boolean(), stars: z.number().int().nullable(), note: z.string().nullable() }))
+    .max(5),
+});
+/** `POST /api/me/imports` */
+export const ImportResultSchema = z.object({ id: z.string(), added: z.number().int(), skipped: z.number().int() });
+/** `GET /api/me/imports`: imports that have not been removed, newest first. */
+export const ImportListSchema = z.object({
+  imports: z.array(z.object({ id: z.string(), at: z.number(), added: z.number().int() })),
+});
+export type ImportPreview = z.infer<typeof ImportPreviewSchema>;
+export type ImportResult = z.infer<typeof ImportResultSchema>;
+export type ImportList = z.infer<typeof ImportListSchema>;
 export type SessionClimb = z.infer<typeof SessionClimbSchema>;
 export type PlayerSession = z.infer<typeof SessionSchema>;
 export type Sessions = z.infer<typeof SessionsSchema>;
@@ -697,6 +785,27 @@ export type Pyramid = z.infer<typeof PyramidSchema>;
 export type Best = z.infer<typeof BestSchema>;
 export type WeekRun = z.infer<typeof WeekRunSchema>;
 export type Progress = z.infer<typeof ProgressSchema>;
+
+// ---------- GET /api/climbers/:id (the climber page) ----------
+
+/** One session on a climber page: `id` is the session id (`sessionPath(id)` opens it); `hardest` the top grade label. */
+export const ClimberSessionSchema = z.object({
+  id: z.string(), gym: z.custom<GymSlug>(isGymSlug), day: z.string(),
+  sends: z.number().int(), flashes: z.number().int(), hardest: z.string().nullable(),
+});
+export const ClimberClimbingSchema = z.object({
+  hardest: z.number().int().nullable(), hardestFlash: z.number().int().nullable(),
+  pyramid: z.object({ d30: PyramidSchema, d90: PyramidSchema, all: PyramidSchema }),
+  sessions: z.array(ClimberSessionSchema),
+});
+/** GET /api/climbers/:id. `climbing` is null for someone else's private account. */
+export const ClimberProfileSchema = z.object({
+  userId: z.string(), name: z.string(), own: z.boolean(), privateAccount: z.boolean(),
+  followable: z.boolean(), following: z.boolean(), climbing: ClimberClimbingSchema.nullable(),
+});
+export type ClimberSession = z.infer<typeof ClimberSessionSchema>;
+export type ClimberClimbing = z.infer<typeof ClimberClimbingSchema>;
+export type ClimberProfile = z.infer<typeof ClimberProfileSchema>;
 
 // ---------- GET /api/me/weeks, PUT /api/me/goal ----------
 
@@ -791,15 +900,22 @@ export type ScoutResponse = z.infer<typeof ScoutResponseSchema>;
 
 /** In the order the report sheet lists them. */
 export const REPORT_REASONS = ['spam', 'harassment', 'hate', 'sexual', 'violence', 'impersonation', 'other'] as const;
-export const REPORT_TARGETS = ['player', 'crew', 'fa', 'comment', 'clip'] as const;
+/** Reasons for a climb's condition; they apply only when the target is a climb. */
+export const CLIMB_REPORT_REASONS = ['loose_hold', 'broken_hold', 'safety', 'wrong_info', 'other'] as const;
+/** Every reason a report can carry ('other' is in both lists). */
+export const ANY_REPORT_REASONS = [...REPORT_REASONS, ...CLIMB_REPORT_REASONS.filter((r) => r !== 'other'), 'missing_climb'] as [
+  (typeof REPORT_REASONS)[number] | (typeof CLIMB_REPORT_REASONS)[number] | 'missing_climb',
+  ...((typeof REPORT_REASONS)[number] | (typeof CLIMB_REPORT_REASONS)[number] | 'missing_climb')[],
+];
+export const REPORT_TARGETS = ['player', 'crew', 'fa', 'comment', 'clip', 'climb', 'climb_comment', 'list', 'gym_post', 'missing_climb', 'spray_problem', 'spray_comment', 'spray_list'] as const;
 export const REPORT_NOTE_MAX = 200;
 
-export const ReportSchema = z.object({
-  targetType: z.enum(REPORT_TARGETS),
-  targetId: z.string().min(1).max(64),
-  reason: z.enum(REPORT_REASONS),
-  note: z.string().trim().max(REPORT_NOTE_MAX).optional(),
-});
+const reportBase = { targetId: z.string().min(1).max(64), note: z.string().trim().max(REPORT_NOTE_MAX).optional() };
+/** A climb takes the climb reasons and every other target the person reasons, and neither may cross over. */
+export const ReportSchema = z.discriminatedUnion('targetType', [
+  z.object({ ...reportBase, targetType: z.enum(['player', 'crew', 'fa', 'comment', 'clip', 'climb_comment', 'list', 'gym_post', 'spray_problem', 'spray_comment', 'spray_list']), reason: z.enum(REPORT_REASONS) }),
+  z.object({ ...reportBase, targetType: z.literal('climb'), reason: z.enum(CLIMB_REPORT_REASONS) }),
+]);
 
 export const MyReportsSchema = z.object({
   items: z.array(z.object({ targetType: z.enum(REPORT_TARGETS), targetId: z.string() })),
@@ -823,14 +939,83 @@ export const AdminReportsSchema = z.object({
       held: z.boolean(),
       /** A signed link to watch a reported clip; only on clip items, and only when the beta bucket is bound. */
       mediaUrl: z.string().optional(),
-      reports: z.array(z.object({ reason: z.enum(REPORT_REASONS), note: z.string().nullable(), at: z.number() })),
+      reports: z.array(z.object({ reason: z.enum(ANY_REPORT_REASONS), note: z.string().nullable(), at: z.number() })),
     }),
   ),
 });
 
 export type ReportReason = (typeof REPORT_REASONS)[number];
+export type MissingClimbReason = 'missing_climb';
+export type ClimbReportReason = (typeof CLIMB_REPORT_REASONS)[number];
 export type ReportTarget = (typeof REPORT_TARGETS)[number];
 export type AdminAction = (typeof ADMIN_ACTIONS)[number];
 export type Report = z.infer<typeof ReportSchema>;
 export type MyReports = z.infer<typeof MyReportsSchema>;
 export type AdminReports = z.infer<typeof AdminReportsSchema>;
+
+/** K7: fewest climbers before the crowd's average or grade spread shows. Counted per part. */
+export const RATING_MIN_VOTES = 3;
+
+/**
+ * PUT /api/climbs/:id/rating: a partial update of the climber's own stars and grade feel. A key left out keeps the
+ * stored value; an explicit null clears that part; the row goes when both end up null. At least one key is needed.
+ */
+export const RatingBodySchema = z
+  .object({
+    stars: z.number().int().min(1).max(5).nullable().optional(),
+    /** -1 softer, 0 as set, 1 harder than the grade shown. */
+    gradeVote: z.union([z.literal(-1), z.literal(0), z.literal(1), z.null()]).optional(),
+  })
+  .refine((b) => b.stars !== undefined || b.gradeVote !== undefined, { message: 'nothing to change' });
+export type RatingBody = z.infer<typeof RatingBodySchema>;
+
+/**
+ * What the climb page shows of ratings. The crowd's numbers are here only for a part the viewer has voted on, and
+ * only once RATING_MIN_VOTES OTHER climbers have voted that part. Below that there are no numbers and no vote count,
+ * only `othersNeeded` (how many more others it takes).
+ */
+export const ClimbRatingSchema = z.object({
+  /** A live (undeleted) send exists. */
+  canRate: z.boolean(),
+  /** False when the gym hides this set's grade, or the climb has no grade. */
+  canVoteGrade: z.boolean(),
+  mine: z.object({ stars: z.number().int().nullable(), gradeVote: z.number().int().nullable() }).nullable(),
+  /** Null until the viewer has rated stars. */
+  stars: z.object({ average: z.number().nullable(), othersNeeded: z.number().int() }).nullable(),
+  /** Null until the viewer has voted the grade. */
+  grade: z
+    .object({ softer: z.number().int().nullable(), asSet: z.number().int().nullable(), harder: z.number().int().nullable(), othersNeeded: z.number().int() })
+    .nullable(),
+});
+export type ClimbRating = z.infer<typeof ClimbRatingSchema>;
+
+/** The climb page's read (K3): one live or retired climb, game-free. A hidden grade reads "V?" with a null number. */
+export const ClimbPageSchema = z.object({
+  id: z.string(),
+  gymSlug: z.string(),
+  wallId: z.string(),
+  wallName: z.string(),
+  grade: z.string(),
+  gradeNumeric: z.number().nullable(),
+  /** Which grade scale the wall uses: V grades on a boulder wall, YDS on a rope wall. */
+  kind: z.enum(['boulder', 'rope']),
+  holdColor: z.string(),
+  holdColor2: z.string().nullable(),
+  setDate: z.number().nullable(),
+  /** Empty when the gym hides setter names. */
+  setters: z.array(z.string()),
+  setterTags: z.array(z.string()),
+  climberTags: z.array(z.object({ tag: z.string(), count: z.number().int() })),
+  /** The climbers' consensus grade; null while unsettled or while the set grade is hidden. */
+  crowdGrade: z.number().int().nullable(),
+  sends: z.number().int(),
+  /** Newest first, at most 10; empty when signed out. */
+  recentSenders: z.array(z.object({ id: z.string(), name: z.string(), at: z.number(), flash: z.boolean() })).max(10),
+  youSent: z.boolean(),
+  youProject: z.boolean(),
+  /** False for a retired climb; the page still opens so old links work. */
+  live: z.boolean(),
+  /** The viewer's ratings block (K7); null when signed out. */
+  rating: ClimbRatingSchema.nullable(),
+});
+export type ClimbPage = z.infer<typeof ClimbPageSchema>;

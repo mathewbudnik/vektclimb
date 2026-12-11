@@ -2,7 +2,7 @@
 // download everything VEKT stores about you, or delete it.
 import { Link, useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { CREW_KEY } from '../crew/useCrew';
 import { Frame } from '../design/Frame';
 import { pill } from '../design/pill';
@@ -14,9 +14,16 @@ import { openInBrowser } from '../native/feel';
 import { HealthSettings } from '../health/HealthSettings';
 import { isNative } from '../native/platform';
 import { NotificationSettings } from '../push/NotificationSettings';
+import { BodySizeForm } from '../settings/BodySize';
 import { CrewSettings } from '../settings/CrewSettings';
 import { FollowingSettings } from '../settings/FollowingSettings';
-import { BLOCKS_KEY, downloadMyData, fetchBlocks, postPrivacy, unblockPlayer } from '../safety/api';
+import { climberKey } from '../climber/api';
+import { cappedNote, downloadErrorLine } from '../safety/exportFile';
+import { BLOCKS_KEY, IMPORTS_KEY, commitImport, downloadMyClimbsCsv, downloadMyData, fetchBlocks, fetchImports, postPrivacy, postPrivateAccount, previewImport, removeImport, unblockPlayer } from '../safety/api';
+import { ImportCsvView, type ImportPhase } from '../safety/ImportCsvView';
+import { importErrorLine } from '../safety/importCopy';
+import { PROGRESS_KEY } from '../profile/progress/useProgress';
+import { SESSIONS_KEY } from '../sessions/useSessions';
 import { ApiError, saveProfile, useMe, useRefreshMe } from '../session';
 import { LEAGUE_KEY } from '../stack/useLeague';
 import { Lede } from './Stage';
@@ -100,9 +107,10 @@ function NameForm({ initialName, birthYear }: { initialName: string; birthYear: 
   );
 }
 
-function PrivacyToggle({ showName }: { showName: boolean }) {
+/** One optimistic privacy switch: a label, a note under it, and a line for a failed save. */
+function PrivacySwitch({ id, label, note, value, save }: { id: string; label: string; note: string; value: boolean; save: (on: boolean) => Promise<void> }) {
   const refresh = useRefreshMe();
-  const [on, setOn] = useState(showName);
+  const [on, setOn] = useState(value);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -112,7 +120,7 @@ function PrivacyToggle({ showName }: { showName: boolean }) {
     setBusy(true);
     setError('');
     try {
-      await postPrivacy(next);
+      await save(next);
       await refresh();
     } catch {
       setOn(!next);
@@ -125,14 +133,14 @@ function PrivacyToggle({ showName }: { showName: boolean }) {
   return (
     <div className="flex flex-col gap-1">
       <div className="flex min-h-11 items-center justify-between gap-4">
-        <span id="privacy-label" className="text-[15px]">
-          Show my name to everyone
+        <span id={id} className="text-[15px]">
+          {label}
         </span>
         <button
           type="button"
           role="switch"
           aria-checked={on}
-          aria-labelledby="privacy-label"
+          aria-labelledby={id}
           disabled={busy}
           onClick={() => void toggle()}
           className={`vekt-press relative h-7 w-12 shrink-0 rounded-full transition-colors after:absolute after:-inset-x-1 after:-inset-y-2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-50 ${on ? 'bg-indigo' : 'bg-hair-strong'}`}
@@ -143,13 +151,41 @@ function PrivacyToggle({ showName }: { showName: boolean }) {
           />
         </button>
       </div>
-      <p className="text-[15px] leading-[1.4] text-fg-muted">
-        When off, people outside your crew see &quot;A climber&quot;. Your sends count the same.
-      </p>
+      <p className="text-[15px] leading-[1.4] text-fg-muted">{note}</p>
       <p role="alert" className="min-h-5 text-[15px] font-medium">
         {error}
       </p>
     </div>
+  );
+}
+
+function PrivacyToggle({ showName }: { showName: boolean }) {
+  return (
+    <PrivacySwitch
+      id="privacy-label"
+      label="Show my name to everyone"
+      note={'When off, people outside your crew see "A climber". Your sends count the same.'}
+      value={showName}
+      save={postPrivacy}
+    />
+  );
+}
+
+function PrivateAccountToggle({ privateAccount, meId }: { privateAccount: boolean; meId: string }) {
+  const qc = useQueryClient();
+  // Your own climber page is cached for 30 s: refetch it so it shows the new setting.
+  const save = async (on: boolean) => {
+    await postPrivateAccount(on);
+    await qc.invalidateQueries({ queryKey: climberKey(meId) });
+  };
+  return (
+    <PrivacySwitch
+      id="private-account-label"
+      label="Private account"
+      note="Others see only your name on your profile. Your sessions still show in the feed; to hide one, make that session private."
+      value={privateAccount}
+      save={save}
+    />
   );
 }
 
@@ -253,6 +289,124 @@ export function Download({ label = 'Download my data', blurb = true }: { label?:
   );
 }
 
+export function DownloadCsv() {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const label = 'Download my climbs (CSV)';
+
+  if (isNative())
+    return (
+      <div className="flex flex-col gap-1">
+        <button type="button" onClick={() => void openInBrowser(WEB_SETTINGS)} className={action}>
+          {label} on vektclimb.com
+        </button>
+      </div>
+    );
+
+  async function download() {
+    setBusy(true);
+    setMessage('');
+    try {
+      const { capped } = await downloadMyClimbsCsv();
+      setMessage(cappedNote(capped));
+    } catch (err) {
+      setMessage(downloadErrorLine(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="text-[15px] leading-[1.4]">A spreadsheet of every climb you’ve logged: date, gym, wall, grade, result and your notes.</p>
+      <button type="button" disabled={busy} onClick={() => void download()} className={action}>
+        {label}
+      </button>
+      <p role="alert" className="min-h-5 text-[15px] font-medium">
+        {message}
+      </p>
+    </div>
+  );
+}
+
+/** K24: pick a CSV made from the template, see what it would do, then add it. Online only. */
+export function ImportCsv() {
+  const qc = useQueryClient();
+  const list = useQuery({ queryKey: IMPORTS_KEY, queryFn: fetchImports, retry: false });
+  const input = useRef<HTMLInputElement>(null);
+  const file = useRef<File | null>(null);
+  const [phase, setPhase] = useState<ImportPhase>({ kind: 'idle' });
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [removing, setRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState('');
+
+  const refreshYou = () => Promise.all([IMPORTS_KEY, PROGRESS_KEY, SESSIONS_KEY].map((queryKey) => qc.invalidateQueries({ queryKey })));
+
+  async function onFile(e: ChangeEvent<HTMLInputElement>) {
+    const picked = e.target.files?.[0];
+    e.target.value = ''; // so choosing the same file again fires a change
+    if (!picked) return;
+    file.current = picked;
+    setPhase({ kind: 'checking' });
+    try {
+      setPhase({ kind: 'preview', preview: await previewImport(picked) });
+    } catch (err) {
+      setPhase({ kind: 'error', line: importErrorLine(err) });
+    }
+  }
+
+  async function add() {
+    if (phase.kind !== 'preview' || !file.current) return;
+    setPhase({ kind: 'adding', preview: phase.preview });
+    try {
+      const { added } = await commitImport(file.current);
+      setPhase({ kind: 'done', added });
+      file.current = null;
+      void refreshYou();
+    } catch (err) {
+      setPhase({ kind: 'error', line: importErrorLine(err) });
+    }
+  }
+
+  async function remove(id: string) {
+    setRemoving(true);
+    setRemoveError('');
+    try {
+      await removeImport(id);
+      setConfirmId(null);
+      await refreshYou();
+    } catch {
+      setRemoveError('Couldn’t remove. Try again.');
+    } finally {
+      setRemoving(false);
+    }
+  }
+
+  return (
+    <ImportCsvView
+      phase={phase}
+      imports={list.data ?? []}
+      confirmId={confirmId}
+      removing={removing}
+      removeError={removeError}
+      inputRef={input}
+      onFile={(e) => void onFile(e)}
+      onPick={() => input.current?.click()}
+      onAdd={() => void add()}
+      onCancel={() => {
+        file.current = null;
+        setPhase({ kind: 'idle' });
+      }}
+      onAskRemove={(id) => {
+        setRemoveError('');
+        setConfirmId(id);
+      }}
+      onRemove={(id) => void remove(id)}
+      onKeep={() => setConfirmId(null)}
+    />
+  );
+}
+
 const MODES: { mode: ThemeMode; label: string }[] = [
   { mode: 'system', label: 'System' },
   { mode: 'light', label: 'Light' },
@@ -337,6 +491,9 @@ export function SettingsScreen() {
         <Section title="Your name">
           <NameForm initialName={me.data.displayName} birthYear={me.data.birthYear} />
         </Section>
+        <Section title="Height and reach">
+          <BodySizeForm initial={me.data.body} />
+        </Section>
         <Section title="Crew">
           <CrewSettings />
         </Section>
@@ -345,6 +502,7 @@ export function SettingsScreen() {
         </Section>
         <Section title="Privacy">
           <PrivacyToggle showName={me.data.showName} />
+          <PrivateAccountToggle privateAccount={me.data.privateAccount} meId={me.data.id} />
           <BlockedList />
         </Section>
         <Section title="Notifications">
@@ -357,6 +515,8 @@ export function SettingsScreen() {
         )}
         <Section title="Your data">
           <Download />
+          <DownloadCsv />
+          <ImportCsv />
           <div className="flex flex-col">
             <Link to="/settings/delete" className={rowLink}>
               Delete account

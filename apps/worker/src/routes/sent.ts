@@ -4,6 +4,7 @@ import { DEFAULT_GYM, isGymSlug, type Sent } from '@vekt/shared';
 import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
 import type { Env } from '../index';
+import { NOT_VOID } from '../voids';
 
 export const sentRoutes = new Hono<{ Bindings: Env }>();
 
@@ -16,7 +17,7 @@ sentRoutes.get('/', async (c) => {
   const { results } = await c.env.DB.prepare(
     `SELECT DISTINCT a.climb_id AS id
      FROM ascents a JOIN climbs c ON c.id = a.climb_id JOIN sets s ON s.id = c.set_id JOIN gyms g ON g.id = a.gym_id
-     WHERE a.user_id = ? AND g.slug = ? AND s.status != 'archived' AND c.removed_at IS NULL
+     WHERE a.user_id = ? AND g.slug = ? AND ${NOT_VOID} AND s.status != 'archived' AND c.removed_at IS NULL
      ORDER BY a.climb_id`,
   )
     .bind(player.id, slug)

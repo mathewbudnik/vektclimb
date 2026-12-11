@@ -1,12 +1,12 @@
 // The report sheet's content (spec C1 §4): pick a reason, add a note for "Something else", Send.
 // The thanks line never says what happens to the reported person; for a player it offers Block next.
-import { REPORT_NOTE_MAX, type ReportReason, type ReportTarget } from '@vekt/shared';
+import { REPORT_NOTE_MAX, type ClimbReportReason, type ReportReason, type ReportTarget } from '@vekt/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { ApiError } from '../session';
 import { MY_REPORTS_KEY, postReport } from './api';
 
-const REASONS: { value: ReportReason; label: string }[] = [
+const PERSON_REASONS: { value: ReportReason; label: string }[] = [
   { value: 'spam', label: 'Spam' },
   { value: 'harassment', label: 'Harassment or bullying' },
   { value: 'hate', label: 'Hate' },
@@ -15,6 +15,16 @@ const REASONS: { value: ReportReason; label: string }[] = [
   { value: 'impersonation', label: 'Impersonation' },
   { value: 'other', label: 'Something else' },
 ];
+
+const CLIMB_REASONS: { value: ClimbReportReason; label: string }[] = [
+  { value: 'loose_hold', label: 'Loose or spinning hold' },
+  { value: 'broken_hold', label: 'Broken hold' },
+  { value: 'safety', label: 'Safety problem' },
+  { value: 'wrong_info', label: 'Wrong grade or colour' },
+  { value: 'other', label: 'Something else' },
+];
+
+const reasonsFor = (type: ReportTarget): { value: ReportReason | ClimbReportReason; label: string }[] => (type === 'climb' ? CLIMB_REASONS : PERSON_REASONS);
 
 export const SHEET_ROW = 'vekt-press flex min-h-[52px] w-full items-center border-t border-hair text-left text-[16px] font-medium';
 export const SHEET_ACTION = 'vekt-press inline-flex min-h-11 items-center px-2 text-[15px] font-medium underline underline-offset-4 disabled:no-underline disabled:opacity-40';
@@ -28,9 +38,13 @@ type Props = {
   onSent?: () => void;
 };
 
+export const thanksLine = (type: ReportTarget): string => (type === 'climb' ? 'Thanks. Sent to the gym team.' : "Thanks. We'll take a look.");
+
 export function ReportSheet({ target, onDone, onBlock, onSent }: Props) {
   const qc = useQueryClient();
-  const [reason, setReason] = useState<ReportReason | null>(null);
+  const REASONS = reasonsFor(target.type);
+  const isClimb = target.type === 'climb';
+  const [reason, setReason] = useState<ReportReason | ClimbReportReason | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -54,7 +68,12 @@ export function ReportSheet({ target, onDone, onBlock, onSent }: Props) {
     setError('');
     try {
       const text = note.trim();
-      await postReport({ targetType: target.type, targetId: target.id, reason, ...(reason === 'other' && text ? { note: text } : {}) });
+      const withNote = text && (isClimb || reason === 'other') ? { note: text } : {};
+      await postReport(
+        target.type === 'climb'
+          ? { targetType: 'climb', targetId: target.id, reason: reason as ClimbReportReason, ...withNote }
+          : { targetType: target.type as Exclude<ReportTarget, 'climb' | 'missing_climb'>, targetId: target.id, reason: reason as ReportReason, ...withNote },
+      );
       setSent(true);
       void qc.invalidateQueries({ queryKey: MY_REPORTS_KEY });
       onSent?.();
@@ -69,7 +88,7 @@ export function ReportSheet({ target, onDone, onBlock, onSent }: Props) {
     return (
       <div data-report-sent className="flex flex-col gap-2">
         <p role="status" className="text-[17px] leading-[1.4]">
-          Thanks. We'll take a look.
+          {thanksLine(target.type)}
         </p>
         <div className="-ml-2 flex gap-4">
           {target.type === 'player' && onBlock && (
@@ -106,7 +125,7 @@ export function ReportSheet({ target, onDone, onBlock, onSent }: Props) {
           </button>
         ))}
       </div>
-      {reason === 'other' && (
+      {(isClimb || reason === 'other') && (
         <label className="flex flex-col gap-1">
           <textarea
             aria-label="Note"
@@ -114,7 +133,7 @@ export function ReportSheet({ target, onDone, onBlock, onSent }: Props) {
             maxLength={REPORT_NOTE_MAX}
             rows={3}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="What happened? (optional)"
+            placeholder={isClimb ? 'Which hold? (optional)' : 'What happened? (optional)'}
             className="w-full resize-none rounded-none border-0 border-b border-fg bg-transparent px-0 py-2 text-[16px] text-fg placeholder:text-fg-muted"
           />
           <span className="self-end text-[13px] text-fg-muted tabular-nums">

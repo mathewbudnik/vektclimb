@@ -4,6 +4,7 @@
 // `decideSends` is the whole rulebook and is pure; `runCharacters` is the D1 and room wrapper the cron calls.
 import { DEFAULT_CONFIG, tierForGrade, type GymConfig, type Tier } from '@vekt/engine';
 import { GAME_CHARACTERS, isCharacterId, namedWall, TIERS, type GameCharacter, type GymSlug, type LayerStateDTO } from '@vekt/shared';
+import { gameOn } from './game';
 import type { Env } from './index';
 
 const HOUR_MS = 3_600_000;
@@ -168,7 +169,7 @@ export async function runCharacters(env: Env, now: number): Promise<void> {
   for (const g of results) {
     const roster = GAME_CHARACTERS[g.slug as GymSlug];
     const cfg: GymConfig = { ...DEFAULT_CONFIG, ...(JSON.parse(g.config_json) as Partial<GymConfig>) };
-    if (!cfg.characters || !roster?.length) continue;
+    if (!gameOn(env, g.slug) || !cfg.characters || !roster?.length) continue;
     try {
       await runGym(env, g, roster, cfg, now);
     } catch (err) {

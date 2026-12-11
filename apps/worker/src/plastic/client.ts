@@ -83,6 +83,15 @@ export async function fetchGymMap(query: Query, gym: GymInfo): Promise<PlasticGy
   return gymMap;
 }
 
+/** The gym's own target count per Plastic grade id (`gradeTargets`), read-only. */
+export async function fetchGradeTargets(query: Query, gym: GymInfo): Promise<{ grade_id: string; target: number }[]> {
+  const { gradeTargets } = await query<{ gradeTargets: { id: string; grade_id: string; target: number }[] }>(
+    'gradeTargets',
+    `{ gradeTargets(gym_id: ${JSON.stringify(gym.plasticId)}) { id grade_id target } }`,
+  );
+  return gradeTargets;
+}
+
 /**
  * What changes when a wall is stripped, set, or has a climb added or taken down, as far as the wall list shows it.
  * The sync's cheap check: the same string as last time means no full read is needed.

@@ -2,18 +2,21 @@
 // live is shown as it is, read only.
 import { Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
-import type { SetterClimb, SetterDay, WallKind } from '@vekt/shared';
+import type { SetterClimb, SetterColor, SetterDay, SetterTag, WallKind } from '@vekt/shared';
 import { pill } from '../../design/pill';
 import { gradeLabel } from '../grades';
-import { firstOpenPlace, groupWarnings, placed, poolOf, type DayWall } from './board';
+import { canTakeStretch, firstOpenPlace, groupWarnings, placed, poolOf, type DayWall } from './board';
 import { EntrySheet } from '../EntrySheet';
 import { StyleChips } from '../StyleChips';
 import { Sheet } from '../Sheet';
 import { joinNames } from '../wallList';
 import { PoolSheet } from './PoolSheet';
+import { applyDrop, planDrop, type DragSource } from './drag';
+import { dropId, useDrag, type DragHandlers } from './useDrag';
 import { SlotChip } from './SlotChip';
 import { AgeChip } from '../age/AgeChip';
-import { kindOf, layoutFor, useSetterRopes } from '../apiRopes';
+import { useSetterWall } from '../api';
+import { kindIfKnown, kindOf, layoutFor, useSetterRopes } from '../apiRopes';
 import { useGymTags } from '../apiTags';
 import { AnchorBoard } from '../ropes/AnchorBoard';
 import { SectionStrip } from '../sections/SectionStrip';
@@ -31,6 +34,8 @@ export type BoardActions = {
   take: (wall: DayWall, climb: SetterClimb, stretch: number, pos: number, tag: string | null) => Promise<string | null>;
   move: (climb: SetterClimb, pos: number) => Promise<unknown>;
   releaseSlot: (climb: SetterClimb) => Promise<unknown>;
+  /** Claims the stretch if it is open, then takes a stretch's worth of pool slots chosen to pass the crew's checks. */
+  takeStretch: (wall: DayWall, n: number) => Promise<unknown>;
 };
 
 type Props = {
@@ -56,6 +61,102 @@ const Refusal = ({ text }: { text: string | null }) => (text ? <p className="tex
 /** A sheet closes once its action went through (null) or needed nothing more (use_move); a refusal keeps it open with the line in it. */
 const wentThrough = (code: unknown) => code == null || code === 'use_move';
 
+type CardActions = {
+  onPlace: (stretch: number, pos: number) => void;
+  onSlot: (c: SetterClimb) => void;
+  onClaim: (n: number) => void;
+  onAssign: (n: number) => void;
+  onRelease: (n: number) => void;
+  onTakeStretch: (n: number) => void;
+};
+
+type CardsProps = {
+  day: SetterDay;
+  wall: DayWall;
+  admin: boolean;
+  busy: boolean;
+  warned: Set<string>;
+  highlighted: Set<string>;
+  /** Press-and-drag for a placed slot; every place is a drop target either way. */
+  drag: (src: DragSource) => DragHandlers;
+  /** The place being dragged over, as "stretch:pos". */
+  overId: string | null;
+  colors: Map<string, SetterColor>;
+  kind: WallKind;
+  /** The wall's kind once the ropes read is in; until then Take my stretch stays hidden. */
+  takeKind: WallKind;
+  tags: SetterTag[];
+  on: CardActions;
+};
+
+/** The wall's stretches as cards, each with its places. Every place carries `data-drop` for a drag to land on; your own placed slots can be picked up. */
+export function StretchCards({ day, wall, admin, busy, warned, highlighted, drag, overId, colors, kind, takeKind, tags, on }: CardsProps) {
+  return (
+    <>
+      {wall.stretches.map((s) => {
+        const mine = s.staffId === day.me;
+        const holder = s.staffId ? (mine ? 'You' : (day.names[s.staffId] ?? 'Someone')) : 'open';
+        const row = placed(wall, s.n);
+        const canRelease = s.staffId !== null && (mine || admin);
+        const ring = (pos: number) => (overId === dropId({ stretch: s.n, pos }) ? 'ring-2 ring-fg' : '');
+        return (
+          <div key={s.n} className={`${card} ${mine ? 'border-fg' : 'border-hair'}`}>
+            <h3 className="px-1 text-[15px] font-semibold">{s.n + 1} · {holder}</h3>
+            <div className="grid grid-cols-2 gap-2">
+              {row.map((c, pos) => {
+                const spot = { 'data-drop': dropId({ stretch: s.n, pos }) };
+                const src: DragSource | null = c && c.claimedBy === day.me && !busy ? { kind: 'slot', climbId: c.id, stretch: s.n, pos } : null;
+                return c ? (
+                  <div key={pos} {...spot} className={`rounded-lg ${ring(pos)}`}>
+                    <SlotChip
+                      climb={c}
+                      color={colors.get(c.colorId ?? '')}
+                      warned={warned.has(c.id)}
+                      highlighted={highlighted.has(c.id)}
+                      kind={kind}
+                      tags={tags}
+                      onClick={() => on.onSlot(c)}
+                      drag={src ? drag(src) : undefined}
+                    />
+                  </div>
+                ) : mine ? (
+                  <button key={pos} type="button" {...spot} aria-label={`Place a slot in place ${pos + 1}`} className={`vekt-press min-h-12 rounded-lg border border-dashed border-hair-strong text-[20px] font-semibold text-fg-muted ${ring(pos)}`} onClick={() => on.onPlace(s.n, pos)}>
+                    +
+                  </button>
+                ) : (
+                  <div key={pos} {...spot} className={`min-h-12 rounded-lg border border-dashed border-hair ${ring(pos)}`} />
+                );
+              })}
+            </div>
+            {s.staffId === null && (
+              <div className="flex gap-2">
+                <button type="button" className={`${pill} flex-1`} disabled={busy} onClick={() => on.onClaim(s.n)}>
+                  Claim
+                </button>
+                {admin && (
+                  <button type="button" className={pill} disabled={busy} onClick={() => on.onAssign(s.n)}>
+                    Assign…
+                  </button>
+                )}
+              </div>
+            )}
+            {canTakeStretch(wall, s.n, day.me, takeKind) && (
+              <button type="button" className={pill} disabled={busy} onClick={() => on.onTakeStretch(s.n)}>
+                Take my stretch
+              </button>
+            )}
+            {canRelease && (
+              <button type="button" className="min-h-11 text-[15px] font-semibold text-fg-muted" disabled={busy} onClick={() => on.onRelease(s.n)}>
+                Release stretch
+              </button>
+            )}
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
 export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, refusal, on }: Props) {
   const [pool, setPool] = useState<{ stretch: number; pos: number; picked?: string } | null>(null);
   const [finishing, setFinishing] = useState<string | null>(null);
@@ -80,6 +181,27 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
   const acting = wall.set?.climbs.find((c) => c.id === finishing && c.claimedBy === day.me && wall.set?.status === 'pending') ?? null;
   const left = poolOf(wall);
   const groups = groupWarnings(day.warnings);
+  // The wall's line, to tell a spot the app worked out from one a setter tapped (only a boulder wall works spots out).
+  const wallLine = useSetterWall(wall.id).data?.polyline;
+  const line = kind === 'rope' || !wallLine?.length ? null : wallLine;
+  // Press and drag: a pool slot or one of my placed slots onto a place, through the same actions the buttons use.
+  const find = (src: DragSource) => wall.set?.climbs.find((c) => c.id === src.climbId && !c.stripped);
+  const { bind, ghost, overId, swallowClickCapture, clearSwallow } = useDrag({
+    scope: wall.id,
+    canDrop: (src, dst) => {
+      const plan = planDrop(wall, day.me, admin, src, dst, line);
+      return plan.do !== 'none' && plan.do !== 'refuse';
+    },
+    onDrop: (src, dst) => {
+      const climb = find(src);
+      if (busy || !dst || !climb) return;
+      void applyDrop(planDrop(wall, day.me, admin, src, dst, line), wall, climb, on);
+    },
+    renderGhost: (src) => {
+      const c = find(src);
+      return c ? <SlotChip climb={c} color={colors.get(c.colorId ?? '')} warned={false} highlighted={false} kind={kind} tags={gymTags} /> : null;
+    },
+  });
   // A pool chip on the board: into my first empty place with that slot already picked.
   const pickFromPool = (id: string) => {
     const place = firstOpenPlace(wall, day.me);
@@ -109,7 +231,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
   }
 
   return (
-    <section id={`wall-${wall.id}`} aria-label={wall.name} className="flex scroll-mt-16 flex-col gap-2 py-4">
+    <section id={`wall-${wall.id}`} data-wall={wall.id} aria-label={wall.name} className="flex scroll-mt-16 flex-col gap-2 py-4" onClickCapture={swallowClickCapture} onPointerDownCapture={clearSwallow}>
       <div className="flex items-baseline justify-between gap-3 px-4 lg:px-0">
         <h2 className="text-[17px] font-semibold">
           <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} search={{ set: wall.set!.id }} className="inline-flex min-h-11 items-center underline underline-offset-4">
@@ -141,66 +263,32 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
         />
       ) : (
       <div className="flex snap-x gap-3 overflow-x-auto px-4 pb-1 lg:flex-wrap lg:overflow-visible lg:px-0">
-        {wall.stretches.map((s) => {
-          const mine = s.staffId === day.me;
-          const holder = s.staffId ? (mine ? 'You' : (day.names[s.staffId] ?? 'Someone')) : 'open';
-          const row = placed(wall, s.n);
-          const canRelease = s.staffId !== null && (mine || admin);
-          return (
-            <div key={s.n} className={`${card} ${mine ? 'border-fg' : 'border-hair'}`}>
-              <h3 className="px-1 text-[15px] font-semibold">{s.n + 1} · {holder}</h3>
-              <div className="grid grid-cols-2 gap-2">
-                {row.map((c, pos) =>
-                  c ? (
-                    <SlotChip
-                      key={pos}
-                      climb={c}
-                      color={colors.get(c.colorId ?? '')}
-                      warned={warned.has(c.id)}
-                      highlighted={highlighted.has(c.id)}
-                      kind={kind}
-                      tags={gymTags}
-                      onClick={() => setFinishing(c.id)}
-                    />
-                  ) : mine ? (
-                    <button key={pos} type="button" aria-label={`Place a slot in place ${pos + 1}`} className="vekt-press min-h-12 rounded-lg border border-dashed border-hair-strong text-[20px] font-semibold text-fg-muted" onClick={() => setPool({ stretch: s.n, pos })}>
-                      +
-                    </button>
-                  ) : (
-                    <div key={pos} className="min-h-12 rounded-lg border border-dashed border-hair" />
-                  ),
-                )}
-              </div>
-              {s.staffId === null && (
-                <div className="flex gap-2">
-                  <button type="button" className={`${pill} flex-1`} disabled={busy} onClick={() => void on.claim(wall, s.n)}>
-                    Claim
-                  </button>
-                  {admin && (
-                    <button type="button" className={pill} disabled={busy} onClick={() => setAssigning(s.n)}>
-                      Assign…
-                    </button>
-                  )}
-                </div>
-              )}
-              {canRelease && (
-                <button type="button" className="min-h-11 text-[15px] font-semibold text-fg-muted" disabled={busy} onClick={() => void on.releaseStretch(wall, s.n)}>
-                  Release stretch
-                </button>
-              )}
-            </div>
-          );
-        })}
+        <StretchCards
+          day={day}
+          wall={wall}
+          admin={admin}
+          busy={busy}
+          warned={warned}
+          highlighted={highlighted}
+          drag={bind}
+          overId={overId}
+          colors={colors}
+          kind={kind}
+          takeKind={kindIfKnown(ropes, wall.id) ?? 'rope'}
+          tags={gymTags}
+          on={{ onPlace: (stretch, pos) => setPool({ stretch, pos }), onSlot: (c) => setFinishing(c.id), onClaim: (n) => void on.claim(wall, n), onAssign: (n) => setAssigning(n), onRelease: (n) => void on.releaseStretch(wall, n), onTakeStretch: (n) => void on.takeStretch(wall, n) }}
+        />
       </div>
       )}
       <div className="flex flex-col gap-2 px-4 lg:px-0">
         <p className="text-[13px] font-semibold text-fg-muted">Pool · {left.length} left</p>
         <div className="flex flex-wrap gap-2">
           {left.map((c) => (
-            <SlotChip key={c.id} climb={c} color={colors.get(c.colorId ?? '')} warned={warned.has(c.id)} highlighted={highlighted.has(c.id)} kind={kind} tags={gymTags} onClick={busy ? undefined : () => pickFromPool(c.id)} />
+            <SlotChip key={c.id} climb={c} color={colors.get(c.colorId ?? '')} warned={warned.has(c.id)} highlighted={highlighted.has(c.id)} kind={kind} tags={gymTags} onClick={busy ? undefined : () => pickFromPool(c.id)} drag={busy || layout ? undefined : bind({ kind: 'pool', climbId: c.id })} />
           ))}
         </div>
       </div>
+      {ghost}
       {pool && (
         <PoolSheet
           day={day}

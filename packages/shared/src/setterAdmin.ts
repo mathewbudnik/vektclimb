@@ -26,6 +26,8 @@ export const AdminWallSchema = z.object({
   pending: z.boolean(),
   /** Made in VEKT rather than brought in from Plastic. */
   madeHere: z.boolean(),
+  /** Its line can be moved, turned or redrawn here: true for a wall added in VEKT (no Plastic source), false for a seeded one. */
+  editable: z.boolean(),
   /** The wall's own rotation in weeks; null = the gym's, 0 = a slow wall, left out of what's due. */
   rotationWeeks: z.number().nullable(),
   /** Sent back unchanged with a rotation change (the wall settings route takes both). */
@@ -59,6 +61,8 @@ export const WallOrderSchema = z.object({ ids: z.array(z.string()).min(1).max(20
 /** Retiring a wall with climbs up names how many the admin was told would come down. */
 export const RetireSchema = z.object({ climbs: z.number().int().min(0) });
 export const NewWallSchema = z.object({ name: Name, line: z.array(Pt).min(2).max(20) });
+/** A wall's new line; the route cleans it and answers 400 line_too_short when it is not a wall. */
+export const WallLineSchema = z.object({ line: z.array(Pt).max(20) });
 
 /** IANA zones the settings screen offers (US gyms first; any valid zone is accepted). */
 export const TIMEZONES = [

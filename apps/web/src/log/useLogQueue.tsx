@@ -15,6 +15,9 @@ import { MY_CLIMBS_KEY } from '../projects/useClimbState';
 import { PROJECTS_KEY } from '../projects/useProjects';
 import { WEEKS_KEY } from '../sessions/useWeeks';
 import { LogPostError, backoffMs, logQueue, submit, type FlushResult, type LogQueue } from './queue';
+import { noteQueue } from './noteQueue';
+import { rateQueue } from './rateQueue';
+import { sprayLogQueue } from '../spray/logQueue';
 import { tagQueue } from './tagQueue';
 import { tryQueue } from './tryQueue';
 
@@ -98,6 +101,16 @@ type Ctx = {
 
 const LogQueueContext = createContext<Ctx | null>(null);
 
+/** Deletes what other players left on this device: their sends, tags, notes and tries. */
+export async function discardHeldFor(userId: string, queue: LogQueue) {
+  await queue.discardOthers(userId);
+  await tagQueue.discardOthers(userId).catch(() => undefined); // no IndexedDB: nothing is held
+  await noteQueue.discardOthers(userId).catch(() => undefined);
+  await rateQueue.discardOthers(userId).catch(() => undefined);
+  await sprayLogQueue.discardOthers(userId).catch(() => undefined);
+  await tryQueue.discardOthers(userId).catch(() => undefined);
+}
+
 export function LogQueueProvider({ children, queue = logQueue }: { children: ReactNode; queue?: LogQueue }) {
   const qc = useQueryClient();
   const me = useMe();
@@ -127,7 +140,12 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
 
   useEffect(() => setAuthError(null), [userId]);
   useEffect(() => {
-    if (userId) void tagQueue.flush(userId); // tags left from an earlier visit
+    if (userId) {
+      void tagQueue.flush(userId); // tags left from an earlier visit
+      void noteQueue.flush(userId);
+      void rateQueue.flush(userId);
+      void sprayLogQueue.flush(userId);
+    }
   }, [userId]);
 
   /** Bounties no live LOG will deliver go out as a toast, each once. `skipWaiting`: leave those of a LOG still waiting on its own answer. */
@@ -180,7 +198,12 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
         qc.invalidateQueries({ queryKey: WEEKS_KEY }); // the week's sessions and goal, for You and the tick row
       }
       if (res) publishLate(res.bounties, true);
-      if (res && res.accepted.length > 0) void tagQueue.flush(userId); // tags wait for their send to be on the server
+      if (res && res.accepted.length > 0) {
+        void tagQueue.flush(userId); // tags wait for their send to be on the server
+        void noteQueue.flush(userId);
+        void rateQueue.flush(userId);
+        void sprayLogQueue.flush(userId);
+      }
       if (res?.dropped.length) setDropped((n) => n + res.dropped.length);
       const left = (await queue.pending()).filter((s) => s.userId === userId).length;
       await refresh();
@@ -210,7 +233,12 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
       attempt.current = 0;
       triesAttempt.current = 0;
       void sync();
-      if (userId) void tagQueue.flush(userId); // a tag whose send is already on the server needn't wait for a log
+      if (userId) {
+        void tagQueue.flush(userId); // a tag whose send is already on the server needn't wait for a log
+        void noteQueue.flush(userId);
+        void rateQueue.flush(userId);
+        void sprayLogQueue.flush(userId);
+      }
     };
     window.addEventListener('online', online);
     return () => {
@@ -270,9 +298,7 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
   );
   const discardOthers = useCallback(async () => {
     if (!me.data) return;
-    await queue.discardOthers(me.data.id);
-    await tagQueue.discardOthers(me.data.id).catch(() => undefined); // no IndexedDB: nothing is held
-    await tryQueue.discardOthers(me.data.id).catch(() => undefined);
+    await discardHeldFor(me.data.id, queue);
     await refresh();
   }, [queue, refresh, me.data]);
 

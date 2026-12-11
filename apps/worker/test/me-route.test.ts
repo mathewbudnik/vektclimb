@@ -87,6 +87,32 @@ describe('GET /api/me/profile across gyms', () => {
   });
 });
 
+describe('game-off sends still feed You', () => {
+  it('a game-off send counts for Hardest and for style counts, though it takes no territory', async () => {
+    const me = await player('Mat');
+    const cfg = JSON.stringify({ styles: { byTag: {}, byWall: { w1: 'SLAB' } } });
+    f.db.exec(`update gyms set config_json = json_patch(config_json, '${cfg}') where id = 'sst'`);
+    f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('gs1', 'w1', 'turf', ${NOW - 5 * 86_400_000})`);
+    f.db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, style_tags_json, is_feature)
+      values ('gc1', 'gs1', 1, 0, 0, 'V3', 3, '#000', '[]', 0)`);
+    f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, is_flash, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory, reason)
+      values ('ga1', 'gcl1', '${me.id}', 'gc1', 'gs1', 'w1', 'sst', 'vekt', 0, 'BASE', ${NOW - 1000}, ${NOW - 1000}, 'verified', 0, 'game_off')`);
+    expect(MeSchema.parse(await (await call('GET', '/api/me?gym=sst', me.cookie)).json()).grade.hardest).toBe(3);
+    const body = (await (await call('GET', '/api/me/profile', me.cookie)).json()) as { styles: Record<string, number> };
+    expect(body.styles.SLAB).toBe(1);
+  });
+
+  it('a stale send (counts 0, other reason) still does not count', async () => {
+    const me = await player('Mat');
+    f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('gs1', 'w1', 'turf', ${NOW - 5 * 86_400_000})`);
+    f.db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, style_tags_json, is_feature)
+      values ('gc1', 'gs1', 1, 0, 0, 'V3', 3, '#000', '[]', 0)`);
+    f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, is_flash, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory, reason)
+      values ('ga1', 'gcl1', '${me.id}', 'gc1', 'gs1', 'w1', 'sst', 'vekt', 0, 'BASE', ${NOW - 1000}, ${NOW - 1000}, 'verified', 0, 'stale')`);
+    expect(MeSchema.parse(await (await call('GET', '/api/me?gym=sst', me.cookie)).json()).grade.hardest).toBeNull();
+  });
+});
+
 describe('POST /api/me/home-gym', () => {
   const post = (cookie: string | undefined, body: unknown) =>
     app.request(`${ORIGIN}/api/me/home-gym`, {
@@ -138,5 +164,18 @@ describe('personal ink', () => {
     const res = await postInk(me.cookie, 'indigo');
     expect(res.status).toBe(400);
     expect(await res.json()).toMatchObject({ error: 'invalid', field: 'ink' });
+  });
+});
+
+describe('GET /api/me body (K22)', () => {
+  it('is nulls for a fresh player and matches what PUT /api/me/body stored', async () => {
+    const me = await player('Mat');
+    expect(MeSchema.parse(await (await call('GET', '/api/me', me.cookie)).json()).body).toEqual({ heightCm: null, reachCm: null });
+    const put = await app.request(`${ORIGIN}/api/me/body`, {
+      method: 'PUT', headers: { origin: ORIGIN, 'content-type': 'application/json', cookie: me.cookie, 'cf-connecting-ip': `10.7.9.${++ip}` },
+      body: JSON.stringify({ heightCm: 187, reachCm: 239 }),
+    }, f.env);
+    expect(put.status).toBe(200);
+    expect(MeSchema.parse(await (await call('GET', '/api/me', me.cookie)).json()).body).toEqual({ heightCm: 187, reachCm: 239 });
   });
 });

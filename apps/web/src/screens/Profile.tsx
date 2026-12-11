@@ -2,7 +2,9 @@ import { Link } from '@tanstack/react-router';
 import { defaultInk, type GradeBadge, type InkId, type Profile } from '@vekt/shared';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
+import { useGameOn } from '../gym/useGameOn';
 import { Icon } from '../design/icons';
+import { RemixIcon } from '../design/remixIcons';
 import { InboxBell } from '../inbox/InboxBell';
 import { DivisionRow } from '../profile/DivisionRow';
 import { InkPicker } from '../profile/InkPicker';
@@ -12,6 +14,7 @@ import { ClimberDna, DnaView } from '../profile/dna/ClimberDna';
 import { MADE_UP_DNA } from '../profile/dna/fixtures';
 import { ProgressSection } from '../profile/progress/ProgressSection';
 import { useProfile } from '../profile/useProfile';
+import { ListsEntry } from '../lists/ListsEntry';
 import { ProjectsEntry } from '../projects/ProjectsEntry';
 import { SessionsSection } from '../sessions/SessionsSection';
 import { WeekModule } from '../sessions/WeekModule';
@@ -27,9 +30,9 @@ const date = (ms: number) => DATE.format(ms);
 /** The Strava pass's section: the 8 px tile band above it, then a sentence-case header. */
 const SECTION = 'border-t-8 border-tile px-4 pt-4 pb-4';
 
-function Section({ title, children, className = '' }: { title: string; children: ReactNode; className?: string }) {
+function Section({ title, children, className = '', id }: { title: string; children: ReactNode; className?: string; id?: string }) {
   return (
-    <section className={`${SECTION} ${className}`}>
+    <section id={id} className={`${SECTION} ${className}`}>
       <h2 className="pb-2 text-[15px] font-semibold">{title}</h2>
       {children}
     </section>
@@ -55,6 +58,34 @@ function Banner({ champion }: { champion: boolean }) {
 }
 
 const ROW = 'vekt-press flex min-h-14 w-full items-center gap-3 px-4 text-left text-[15px] text-fg';
+
+/** Your own pages, one tap from the top of You (owner, 2026-12-10). Sessions jumps to the list further down this page. */
+function Shortcuts() {
+  return (
+    <nav aria-label="Your pages" data-you-shortcuts className="px-4">
+      <button
+        type="button"
+        data-sessions-entry
+        onClick={() => document.getElementById('you-sessions')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+        className="vekt-press flex min-h-14 w-full items-center gap-3 border-t border-hair text-left text-fg"
+      >
+        <span className="flex-1 text-[15px]">Sessions</span>
+        <Icon name="caretDown" className="size-5 shrink-0 -rotate-90 text-fg-muted" />
+      </button>
+      <ProjectsEntry />
+      <ListsEntry />
+    </nav>
+  );
+}
+
+/** The header's way in to Settings, beside the inbox bell. */
+function SettingsGear() {
+  return (
+    <Link to="/settings" aria-label="Settings" data-settings-gear className="vekt-press grid size-11 place-items-center text-fg">
+      <RemixIcon name="settings" className="size-6" />
+    </Link>
+  );
+}
 
 function Account() {
   const refresh = useRefreshMe();
@@ -140,6 +171,7 @@ function Stat({ label, value, ...rest }: { label: string; value: string } & Reco
 
 /** Who you are: avatar, name, level and titles, then grade / hardest / XP as plain stats. */
 function Identity({ name, tier, provisional, profile, grade }: { name: string; tier: string; provisional: boolean; profile: Profile; grade: GradeBadge }) {
+  const gameOn = useGameOn();
   const lvl = levelSentence(tier, provisional, profile.level, profile.xpToNext);
   return (
     <div data-identity>
@@ -149,25 +181,27 @@ function Identity({ name, tier, provisional, profile, grade }: { name: string; t
         </span>
         <div className="min-w-0">
           <p className="truncate text-[22px] leading-tight font-semibold">{name}</p>
-          <p data-level className="mt-0.5 text-[13px] text-fg-muted tabular-nums">
-            {lvl.lead}
-            {lvl.next && (
-              <>
-                <span data-xp>{lvl.next}</span>
-                {lvl.rest}
-              </>
-            )}
-          </p>
+          {gameOn && (
+            <p data-level className="mt-0.5 text-[13px] text-fg-muted tabular-nums">
+              {lvl.lead}
+              {lvl.next && (
+                <>
+                  <span data-xp>{lvl.next}</span>
+                  {lvl.rest}
+                </>
+              )}
+            </p>
+          )}
           <p data-titles className="text-[13px] text-fg-muted">
             {titlesLine(profile.titles)}
           </p>
         </div>
       </div>
       {/* Kaya's Climbing Level: the grade you send consistently, then your hardest. */}
-      <div className="grid grid-cols-3 px-4 pt-3.5 pb-4">
+      <div className={`grid ${gameOn ? 'grid-cols-3' : 'grid-cols-2'} px-4 pt-3.5 pb-4`}>
         <Stat label="Grade" value={grade.consistent == null ? 'New' : `V${grade.consistent}`} data-grade-badge />
         <Stat label="Hardest" value={grade.hardest == null ? '–' : `V${grade.hardest}`} data-grade-hardest />
-        <Stat label="Total XP" value={profile.xp.toLocaleString('en-US')} />
+        {gameOn && <Stat label="Total XP" value={profile.xp.toLocaleString('en-US')} />}
       </div>
     </div>
   );
@@ -175,6 +209,7 @@ function Identity({ name, tier, provisional, profile, grade }: { name: string; t
 
 function Signed({ name, tier, provisional, profile, grade, ink, meId }: { name: string; tier: string; provisional: boolean; profile: Profile; grade: GradeBadge; ink: InkId; meId: string }) {
   const { banners, faNames, faRights, history, division } = profile;
+  const gameOn = useGameOn();
   // The tab mounts over three frames: the name and level, then the helix block, then everything under it
   // (off screen on a phone). Building and laying out the whole page on the tap was one long task.
   const [step, setStep] = useState(0);
@@ -193,7 +228,8 @@ function Signed({ name, tier, provisional, profile, grade, ink, meId }: { name: 
     <div className="min-w-0 pb-6 lg:grid lg:grid-cols-12 lg:items-start">
       <div className="min-w-0 lg:col-span-4 lg:border-r lg:border-hair">
         <Identity name={name} tier={tier} provisional={provisional} profile={profile} grade={grade} />
-        {division && (
+        <Shortcuts />
+        {gameOn && division && (
           <div className="border-t-8 border-tile">
             <DivisionRow div={division} meId={meId} />
           </div>
@@ -226,10 +262,10 @@ function Signed({ name, tier, provisional, profile, grade, ink, meId }: { name: 
 
           {/* Strava's activity list, then the trophy case; empty trophy kinds stay out of the way. */}
           <div className="lg:grid lg:grid-cols-12">
-            <Section title="Sessions" className="lg:col-span-7">
+            <Section id="you-sessions" title="Sessions" className={gameOn ? 'lg:col-span-7' : 'lg:col-span-12'}>
               <SessionsSection enabled />
-              <ProjectsEntry />
             </Section>
+            {gameOn && (
             <Section title="Trophies" className="lg:col-span-5">
               {faNames.length === 0 && banners.length === 0 && history.length === 0 ? (
                 <p data-trophies-empty className={note}>
@@ -288,11 +324,14 @@ function Signed({ name, tier, provisional, profile, grade, ink, meId }: { name: 
                 </div>
               )}
             </Section>
+            )}
           </div>
 
-          <Section title="Your ink">
-            <InkPicker current={ink} />
-          </Section>
+          {gameOn && (
+            <Section title="Your ink">
+              <InkPicker current={ink} />
+            </Section>
+          )}
 
           <Account />
         </div>
@@ -325,7 +364,15 @@ export function ProfileScreen() {
   else body = <Signed name={user.displayName} tier={user.tier.tier} provisional={user.tier.provisional} profile={profile.data} grade={user.grade} ink={user.ink ?? defaultInk(user.id)} meId={user.id} />;
 
   return (
-    <Frame title="You" action={<InboxBell />}>
+    <Frame
+      title="You"
+      action={
+        <span className="flex items-center">
+          <InboxBell />
+          <SettingsGear />
+        </span>
+      }
+    >
       <div className="absolute inset-0 overflow-y-auto">{body}</div>
     </Frame>
   );

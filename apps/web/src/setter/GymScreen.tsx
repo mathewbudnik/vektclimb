@@ -382,7 +382,7 @@ export function GymScreen() {
   const ageToneOf = ctx.ageToneOf;
   const filterOn = mapFilterCount(filter) > 0;
   const shownClimbs = narrowed?.walls.reduce((n, w) => n + w.climbs.length, 0) ?? 0;
-  // What the filter sheet offers: every wall, and the setters and tags the gym's climbs use, plus anything picked.
+  // What the filter sheet offers: every wall, and the colours, setters and tags the gym's climbs use, plus anything picked.
   const allClimbs = floor.data?.walls.flatMap((w) => w.climbs) ?? [];
   const staffName = new Map(g.staff.map((p) => [p.id, p.name]));
   const filterSetters = withPicked(allClimbs.flatMap((c) => c.setterIds ?? []), filter.setterIds)
@@ -402,6 +402,9 @@ export function GymScreen() {
       : `the ${coveredIds.length} walls the filter covers`;
   const inScope = (floor.data?.walls ?? []).filter((w) => !covered || covered.has(w.id)).flatMap((w) => w.climbs);
   const colorById = new Map(g.colors.map((c) => [c.id, c]));
+  const filterColors = withPicked(allClimbs.map((c) => c.colorId).filter((x): x is string => !!x), filter.colorIds)
+    .map((id) => ({ id, name: colorById.get(id)?.name ?? 'Unknown' }))
+    .sort((a, b) => (colorById.get(a.id)?.sort ?? 99) - (colorById.get(b.id)?.sort ?? 99));
   const stripColorIds = [...new Set(inScope.map((c) => c.colorId).filter((x): x is string => !!x))].sort((a, b) => (colorById.get(a)?.sort ?? 99) - (colorById.get(b)?.sort ?? 99));
   const stripTags = [...new Set(inScope.flatMap((c) => c.tags ?? []))].sort();
   const targets = stripBy && floor.data ? stripTargets(floor.data, covered, stripBy.by, stripBy.picked) : { ids: [], walls: 0 };
@@ -486,6 +489,7 @@ export function GymScreen() {
           onClose={() => setFiltering(false)}
           kinds={kinds}
           walls={g.walls.map((w) => ({ id: w.id, name: wallLabel(g.slug, w.name) }))}
+          colors={filterColors}
           setters={filterSetters}
           tags={filterTags}
           gymTags={gymTags}

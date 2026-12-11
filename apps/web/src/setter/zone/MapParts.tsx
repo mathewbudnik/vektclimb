@@ -1,5 +1,5 @@
 // The map page's pieces, as on Plastic's Map page: the bar over the map (Filter, how many climbs show, ⋮), the filter
-// sheet (GymMapFilterModal: grade range, date set, age, walls, setters, tags, benchmark, gem), and the ⋮ sheet with
+// sheet (GymMapFilterModal: grade range, colours, date set, age, walls, setters, tags, benchmark, gem), and the ⋮ sheet with
 // Strip by colours / by tags. They show state and report taps; GymScreen decides what a tap does.
 import type { ReactNode } from 'react';
 import type { SetterColor, SetterTag, WallKind } from '@vekt/shared';
@@ -80,6 +80,7 @@ export function MapFilterSheet(p: {
   onClose: () => void;
   kinds: WallKind[];
   walls: { id: string; name: string }[];
+  colors: { id: string; name: string }[];
   setters: { id: string; name: string }[];
   tags: string[];
   gymTags: SetterTag[];
@@ -104,6 +105,15 @@ export function MapFilterSheet(p: {
       <h2 className="text-[17px] font-semibold">Filter</h2>
       {p.kinds.includes('boulder') && <GradeRange kind="boulder" value={f.boulderGrades} onChange={(r) => set({ boulderGrades: r })} />}
       {p.kinds.includes('rope') && <GradeRange kind="rope" value={f.ropeGrades} onChange={(r) => set({ ropeGrades: r })} />}
+      {p.colors.length > 0 && (
+        <Group label="Colours">
+          {p.colors.map((c) => (
+            <Toggle key={c.id} on={f.colorIds.includes(c.id)} onClick={() => set({ colorIds: toggleId(f.colorIds, c.id) })}>
+              {c.name}
+            </Toggle>
+          ))}
+        </Group>
+      )}
       <Group label="Date set">
         <div className="flex w-full items-center gap-2">
           <input type="date" aria-label="Set on or after" className={select} value={f.setFrom ?? ''} max={f.setTo ?? undefined} onChange={(e) => set({ setFrom: e.target.value || null })} />
