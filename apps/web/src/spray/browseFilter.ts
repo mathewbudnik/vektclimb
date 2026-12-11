@@ -1,17 +1,17 @@
 // What a climber narrows a wall's problems by, and the per-wall memory of it. Pure: no React, no game wording.
-// The search and the setter are per visit: they are never stored.
+// The search, the setter, the hold and the list are per visit: they are never stored.
 import { MAX_BOULDER_GRADE, SPRAY_BROWSE_SORTS, SPRAY_BROWSE_TAGS_MAX, SPRAY_FOOT_RULES, type SprayBrowseFoot, type SprayBrowseQuery } from '@vekt/shared';
 
 export type BrowseState = Omit<SprayBrowseQuery, 'cursor'>;
 
-export const DEFAULT_BROWSE: BrowseState = { view: 'all', sort: 'new', gmin: null, gmax: null, vq: true, foot: null, tags: [], setter: null, q: null, sent: null, liked: false, hold: null };
+export const DEFAULT_BROWSE: BrowseState = { view: 'all', sort: 'new', gmin: null, gmax: null, vq: true, foot: null, tags: [], setter: null, q: null, sent: null, liked: false, hold: null, bench: false, saved: false, inList: null };
 
 const PREFIX = 'vekt.spray.browse.';
 /** Per wall and per player, so a shared phone never shows one climber the other's filters. */
 const keyFor = (wallId: string, userId?: string) => `${PREFIX}${userId ? `${userId}.` : ''}${wallId}`;
 
 /** What is stored: everything but the search and the setter. */
-const kept = (s: BrowseState) => ({ view: s.view, sort: s.sort, gmin: s.gmin, gmax: s.gmax, vq: s.vq, foot: s.foot, tags: s.tags, sent: s.sent, liked: s.liked });
+const kept = (s: BrowseState) => ({ view: s.view, sort: s.sort, gmin: s.gmin, gmax: s.gmax, vq: s.vq, foot: s.foot, tags: s.tags, sent: s.sent, liked: s.liked, bench: s.bench, saved: s.saved });
 
 const grade = (v: unknown): number | null => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= MAX_BOULDER_GRADE ? v : null);
 const BUILT_IN = Object.keys(SPRAY_FOOT_RULES);
@@ -44,6 +44,9 @@ function parse(raw: unknown, known: KnownOptions): BrowseState {
     sent: o.sent === 'sent' || o.sent === 'unsent' ? o.sent : null,
     liked: o.liked === true,
     hold: null,
+    bench: o.bench === true,
+    saved: o.saved === true,
+    inList: null,
   };
 }
 
@@ -77,9 +80,9 @@ export function clearStoredBrowse(): void {
   }
 }
 
-/** How many narrowing choices are on: the grade range (or V? out), the foot rule, the styles, the setter, sent or not sent, liked only and a hold, once each. */
+/** How many narrowing choices are on: the grade range (or V? out), the foot rule, the styles, the setter, sent or not sent, liked only, a hold, benchmarks only, saved only and a list, once each. */
 export const activeCount = (s: BrowseState): number =>
-  [s.gmin !== null || s.gmax !== null || !s.vq, s.foot !== null, s.tags.length > 0, s.setter !== null, s.sent !== null, s.liked, s.hold !== null].filter(Boolean).length;
+  [s.gmin !== null || s.gmax !== null || !s.vq, s.foot !== null, s.tags.length > 0, s.setter !== null, s.sent !== null, s.liked, s.hold !== null, s.bench, s.saved, s.inList !== null].filter(Boolean).length;
 
 /** Every narrowing choice dropped; the view and the sort stay. */
 export const clearedBrowse = (s: BrowseState): BrowseState => ({ ...DEFAULT_BROWSE, view: s.view, sort: s.sort });

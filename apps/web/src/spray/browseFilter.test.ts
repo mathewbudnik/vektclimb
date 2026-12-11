@@ -30,11 +30,11 @@ beforeEach(() => {
   });
 });
 
-const some: BrowseState = { view: 'mine', sort: 'hard', gmin: 3, gmax: 5, vq: false, foot: 'p:p1', tags: ['holds-crimp'], setter: 'u9', q: 'otter', sent: null, liked: false, hold: null };
+const some: BrowseState = { view: 'mine', sort: 'hard', gmin: 3, gmax: 5, vq: false, foot: 'p:p1', tags: ['holds-crimp'], setter: 'u9', q: 'otter', sent: null, liked: false, hold: null, bench: false, saved: false, inList: null };
 
 describe('DEFAULT_BROWSE', () => {
   it('is everything, newest first, V? in', () => {
-    expect(DEFAULT_BROWSE).toEqual({ view: 'all', sort: 'new', gmin: null, gmax: null, vq: true, foot: null, tags: [], setter: null, q: null, sent: null, liked: false, hold: null });
+    expect(DEFAULT_BROWSE).toEqual({ view: 'all', sort: 'new', gmin: null, gmax: null, vq: true, foot: null, tags: [], setter: null, q: null, sent: null, liked: false, hold: null, bench: false, saved: false, inList: null });
   });
 });
 
@@ -185,5 +185,36 @@ describe('the hold filter (S6)', () => {
   });
   it('clearing the filters drops the hold', () => {
     expect(clearedBrowse({ ...DEFAULT_BROWSE, hold: H, view: 'mine' }).hold).toBeNull();
+  });
+});
+
+describe('benchmarks, saved and a list (S7)', () => {
+  const L = '00000000-0000-4000-8000-000000000001';
+  it('count once each in activeCount, and clearedBrowse drops them', () => {
+    expect(activeCount({ ...DEFAULT_BROWSE, bench: true })).toBe(1);
+    expect(activeCount({ ...DEFAULT_BROWSE, saved: true })).toBe(1);
+    expect(activeCount({ ...DEFAULT_BROWSE, inList: L })).toBe(1);
+    expect(activeCount({ ...DEFAULT_BROWSE, bench: true, saved: true, inList: L })).toBe(3);
+    expect(clearedBrowse({ ...DEFAULT_BROWSE, bench: true, saved: true, inList: L, view: 'mine', sort: 'hard' })).toEqual({ ...DEFAULT_BROWSE, view: 'mine', sort: 'hard' });
+  });
+  it('bench and saved are stored and read back', () => {
+    writeBrowse('w1', { ...DEFAULT_BROWSE, bench: true, saved: true });
+    expect(readBrowse('w1', known)).toEqual({ ...DEFAULT_BROWSE, bench: true, saved: true });
+  });
+  it('a list is never stored, and a stored one is dropped on read', () => {
+    writeBrowse('w1', { ...DEFAULT_BROWSE, bench: true, inList: L });
+    expect(store.get(KEY) ?? '').not.toContain(L);
+    store.set(KEY, JSON.stringify({ bench: true, inList: L }));
+    expect(readBrowse('w1', known).inList).toBeNull();
+  });
+  it('a list alone stores nothing', () => {
+    writeBrowse('w1', { ...DEFAULT_BROWSE, inList: L });
+    expect(store.has(KEY)).toBe(false);
+  });
+  it('are absent in a value stored by S6, and a wrong type reads as off', () => {
+    store.set(KEY, JSON.stringify({ view: 'all', sort: 'new' }));
+    expect(readBrowse('w1', known)).toEqual(DEFAULT_BROWSE);
+    store.set(KEY, JSON.stringify({ bench: 'yes', saved: 1 }));
+    expect(readBrowse('w1', known)).toEqual(DEFAULT_BROWSE);
   });
 });

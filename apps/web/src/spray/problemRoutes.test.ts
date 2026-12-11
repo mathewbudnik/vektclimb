@@ -30,5 +30,12 @@ describe('spray problem routes', () => {
     expect(routeIds('/spray/w1/past/p1')).toContain('/spray/$wallId/past/$photoId');
     expect(routeIds('/spray/w1/past')).not.toContain('/spray/$wallId/holds');
   });
+  it('a list and a wall’s Saved page have their own routes (S7)', () => {
+    const list = routeIds('/spray/list/abc');
+    expect(list).toContain('/spray/list/$listId');
+    expect(list).not.toContain('/spray/$wallId');
+    const saved = routeIds('/spray/w1/saved');
+    expect(saved).toContain('/spray/$wallId/saved');
+    expect(saved).not.toContain('/spray/$wallId');
+  });
 });
-

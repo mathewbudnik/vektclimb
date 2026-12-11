@@ -37,3 +37,10 @@ export function showSetter(wallId: string, setter: { id: string; name: string },
 }
 
 export const forgetVisits = (): void => visits.clear();
+
+/** The wall's list shows only the problems in one list, or only your saves (the sort stays). A list is a thing of the wall, so a new photo keeps it. */
+export function showList(wallId: string, target: { inList: string } | 'saved', known: KnownOptions): void {
+  const base = startVisit(wallId, known).state;
+  const cleared = clearedBrowse({ ...base, view: 'all' });
+  visits.set(wallId, { state: target === 'saved' ? { ...cleared, saved: true } : { ...cleared, inList: target.inList }, setterName: null });
+}

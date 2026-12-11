@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../session';
-import { createList, deleteList, fetchList, fetchProblemLists, fetchSaved, fetchWallLists, listKey, problemListsKey, putGymOrder, putOrder, savedKey, setBenchmark, setInList, setSaved, wallListsKey, patchList, type ListError } from './listsApi';
+import { createList, deleteList, fetchList, fetchProblemLists, fetchSaved, fetchWallLists, listKey, problemListsKey, putGymOrder, putOrder, savedKey, setBenchmark, setInList, setSaved, wallListsKey, patchList, sprayListPath, sprayListShareUrl, type ListError } from './listsApi';
 
 const reply = (status: number, body?: unknown) => new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const stub = (res: Response) => {
@@ -116,5 +116,13 @@ describe('writes', () => {
     expect((await caught(setSaved('p1', true))).limit).toBe('list');
     stub(reply(400, { error: 'invalid', reason: 'shape' }));
     expect((await caught(patchList('l1', { name: 'x' }))).reason).toBe('shape');
+  });
+});
+
+describe('the share link', () => {
+  it('is the list page address on the app origin, or the site in the phone apps', () => {
+    expect(sprayListPath('a b')).toBe('/spray/list/a%20b');
+    expect(sprayListShareUrl('l1', { native: false, origin: 'https://vekt.example', apiBase: 'https://api.example' })).toBe('https://vekt.example/spray/list/l1');
+    expect(sprayListShareUrl('l1', { native: true, origin: 'capacitor://localhost', apiBase: 'https://api.example' })).toBe('https://api.example/spray/list/l1');
   });
 });

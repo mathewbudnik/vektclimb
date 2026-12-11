@@ -67,6 +67,8 @@ export const reportWord = 'Report this list';
 export const privateNote = 'Only you can see this list. Make it public to share it.';
 export const removeLabel = (name: string): string => `Remove ${name}`;
 export const deleteAsk = (benchmarks: boolean): string => (benchmarks ? 'Delete the benchmark list? Every problem on it loses its Benchmark mark.' : "Delete this list? This can't be undone.");
+export const loadingList = 'Loading the list';
+export const listLoadError = "Couldn't load this list.";
 export const anon = 'A climber';
 
 type Kinded = Pick<SprayListPage, 'kind' | 'color' | 'own' | 'public' | 'owner'>;

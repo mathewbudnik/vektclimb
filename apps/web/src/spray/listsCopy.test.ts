@@ -76,6 +76,7 @@ describe('list page words', () => {
     expect(c.privateNote).toBe('Only you can see this list. Make it public to share it.');
     expect([c.emptyList, c.missingList, c.signInList, c.savedTitle, c.emptySaved]).toEqual(['No problems on this list yet.', "This list isn't available.", 'Sign in to see this list.', 'Saved', 'Nothing saved on this wall yet.']);
     expect([c.backToWall, c.backToMap]).toEqual(['Back to the wall', 'Back to the map']);
+    expect([c.loadingList, c.listLoadError, c.reportWord]).toEqual(['Loading the list', "Couldn't load this list.", 'Report this list']);
   });
   it('has the two delete questions', () => {
     expect(c.deleteAsk(false)).toBe("Delete this list? This can't be undone.");

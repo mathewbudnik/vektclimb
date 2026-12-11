@@ -28,6 +28,10 @@ export const problemListsKey = (problemId: string) => ['spray', 'problemLists', 
 export type ListError = ApiError & { reason?: string; limit?: string; max?: number };
 
 const enc = encodeURIComponent;
+
+export const sprayListPath = (listId: string): string => `/spray/list/${enc(listId)}`;
+/** The link a share carries: the app's own origin in a browser, the site's address in the phone apps. */
+export const sprayListShareUrl = (listId: string, env: { native: boolean; origin: string; apiBase: string }): string => `${env.native ? env.apiBase : env.origin}${sprayListPath(listId)}`;
 const wall = (id: string) => `/api/spray/walls/${enc(id)}`;
 const list = (id: string) => `/api/spray/lists/${enc(id)}`;
 const problem = (id: string) => `/api/spray/problems/${enc(id)}`;

@@ -43,6 +43,8 @@ const ProblemEditScreen = lazyRouteComponent(() => import('./spray/ProblemSetter
 const ProblemViewScreen = lazyRouteComponent(() => import('./spray/ProblemView'), 'ProblemViewScreen');
 const PastVersionsScreen = lazyRouteComponent(() => import('./spray/PastVersions'), 'PastVersionsScreen');
 const PastPhotoScreen = lazyRouteComponent(() => import('./spray/PastPhoto'), 'PastPhotoScreen');
+const SprayListScreen = lazyRouteComponent(() => import('./spray/SprayListPage'), 'SprayListScreen');
+const SprayWallSavedScreen = lazyRouteComponent(() => import('./spray/SprayListPage'), 'SavedScreen');
 const ListsLoading = () => <p className="px-4 py-6 text-[15px] text-fg-muted" aria-busy="true">Loading your lists</p>;
 const ListLoading = () => <p className="px-4 py-6 text-[15px] text-fg-muted" aria-busy="true">Loading the list</p>;
 const DeleteAccountScreen = lazyRouteComponent(() => import('./screens/DeleteAccount'), 'DeleteAccountScreen');
@@ -240,6 +242,9 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/spray/$wallId/new', component: ProblemNewScreen, pendingComponent: SprayWallLoading, pendingMs: 0 }),
   createRoute({ getParentRoute: () => rootRoute, path: '/spray/$wallId/past', component: PastVersionsScreen, pendingComponent: SprayWallLoading, pendingMs: 0 }),
   createRoute({ getParentRoute: () => rootRoute, path: '/spray/$wallId/past/$photoId', component: PastPhotoScreen, pendingComponent: SprayWallLoading, pendingMs: 0 }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/spray/$wallId/saved', component: SprayWallSavedScreen, pendingComponent: SprayWallLoading, pendingMs: 0 }),
+  // The static `list` segment ranks above `$wallId`, as `problem` does: /spray/list/abc is a list, never a wall called "list".
+  createRoute({ getParentRoute: () => rootRoute, path: '/spray/list/$listId', component: SprayListScreen, pendingComponent: SprayWallLoading, pendingMs: 0 }),
   // The static `problem` segment ranks above `$wallId`, so /spray/problem/abc is a problem and never a wall called "problem".
   createRoute({
     getParentRoute: () => rootRoute,
