@@ -72,9 +72,13 @@ export const HoldUseSummary = ({ holds, unused, max }: { holds: number; unused: 
   <p className="sr-only">{heatSummary(holds, unused, max)}</p>
 );
 
-/** Each used hold's number, drawn once the photo is zoomed in (2x or more) so they stay readable. */
+const NUMBERS_ALWAYS_MAX = 12;
+
+/** Each used hold's number: always when 12 or fewer holds are used, otherwise once the photo is zoomed in (2x or more). */
 export function HeatNumbers({ holds, counts, photo, k }: { holds: SprayHold[]; counts: Map<string, RoleCounts>; photo: PhotoSize; k: number }) {
-  if (k < 2) return null;
+  // Few used holds are numbered at any zoom; with many, numbers wait for a zoom of 2x so they don't crowd.
+  const used = holds.filter((h) => total(counts.get(h.id)) > 0).length;
+  if (k < 2 && used > NUMBERS_ALWAYS_MAX) return null;
   const size = 14 / k;
   return (
     <svg viewBox={`0 0 ${photo.width} ${photo.height}`} width={photo.width} height={photo.height} className="pointer-events-none absolute top-0 left-0" aria-hidden="true">

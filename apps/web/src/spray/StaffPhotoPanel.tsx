@@ -58,15 +58,18 @@ export const needsResetConfirm = (reset: SprayWallPage['reset']): boolean => res
 
 function ResetWarning({ wall, reset, busy, onConfirm, onCancel }: { wall: string; reset: NonNullable<SprayWallPage['reset']>; busy: boolean; onConfirm: () => void; onCancel: () => void }) {
   const [title, ...rest] = resetWarning(wall, reset);
+  // The alert takes focus, so it is read out; neither button is the default, and the one that resets is last in the tab order.
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => box.current?.focus(), []);
   return (
-    <div role="alert" data-reset-warning className="flex flex-col gap-2 border-y border-hair py-3">
+    <div ref={box} tabIndex={-1} role="alert" data-reset-warning className="outline-hidden flex flex-col gap-2 border-y border-hair py-3">
       <p className="text-[15px] leading-[1.4] font-semibold">{title}</p>
       {rest.map((line) => (
         <p key={line} className="text-[15px] leading-[1.4]">{line}</p>
       ))}
       <div className="flex flex-wrap items-center gap-2 pt-1">
-        <button type="button" data-reset-first autoFocus disabled={busy} onClick={onConfirm} className={`${pill} px-5 ${RING}`}>{publishAndReset}</button>
         <button type="button" disabled={busy} onClick={onCancel} className={TEXT_BUTTON}>{cancel}</button>
+        <button type="button" data-publish-and-reset disabled={busy} onClick={onConfirm} className={`${pill} px-5 ${RING}`}>{publishAndReset}</button>
       </div>
     </div>
   );
@@ -99,7 +102,7 @@ export function PanelBody({ page, stage, error, confirmRetire, confirmReset, onC
   const line = STAGE_LINE[stage];
   return (
     <section aria-labelledby="spray-staff" className="flex flex-col gap-3 border-t-8 border-tile px-4 pt-4 pb-6">
-      <h2 id="spray-staff" className="text-[22px] leading-tight font-semibold">For staff</h2>
+      <h2 id="spray-staff" tabIndex={-1} className="text-[22px] leading-tight font-semibold outline-hidden">For staff</h2>
       <p className="text-[15px] leading-[1.4]">{wall.status === 'draft' ? "Draft: climbers can't see this wall yet." : 'Published. Climbers signed in to VEKT can see it.'}</p>
       <div className="flex flex-wrap gap-2">
         <PickButton label="Take a photo" capture disabled={busy} onPick={onPick} />
@@ -199,8 +202,13 @@ export function StaffPhotoPanel({ page, go, onRetired }: { page: SprayWallPage; 
       onConfirmReset={() => {
         setConfirmReset(false);
         publish();
+        // The warning is gone and the photo is publishing: focus goes to the panel's heading rather than to nothing.
+        setTimeout(() => document.getElementById('spray-staff')?.focus(), 0);
       }}
-      onCancelReset={() => setConfirmReset(false)}
+      onCancelReset={() => {
+        setConfirmReset(false);
+        setTimeout(() => document.querySelector<HTMLElement>('[data-publish-photo]')?.focus(), 0);
+      }}
       draftUrl={draftUrl}
       onPick={(file) => (setConfirmReset(false), void run('preparing', () => actions.upload(page.wall.id, file, setStage, unmounted.current.signal), uploadError))}
       onPublish={() => (needsResetConfirm(page.reset) ? setConfirmReset(true) : publish())}

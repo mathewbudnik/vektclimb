@@ -17,17 +17,21 @@ describe('persistVisit', () => {
     expect(write).toHaveBeenCalledWith('w1', { ...DEFAULT_BROWSE, liked: true }, 'u1');
     expect(startVisitFor(true, 'w1', { presets: null, tags: [] }, 'u1').setterName).toBe('Sam');
   });
-  it('with remember false touches neither: a past version never changes the current list', () => {
-    persistVisit(false, 'w1', { ...DEFAULT_BROWSE, liked: true }, 'Sam', 'u1');
-    expect(write).not.toHaveBeenCalled();
-    expect(startVisitFor(true, 'w1', { presets: null, tags: [] }, 'u1').setterName).toBeNull();
+  it('with remember false writes no stored filter and leaves the wall\'s own visit alone, but keeps a visit per photo', () => {
+    persistVisit(true, 'w1', { ...DEFAULT_BROWSE, liked: true }, 'Sam', 'u1', 'p3');
+    persistVisit(false, 'w1', { ...DEFAULT_BROWSE, gmin: 4, vq: false }, null, 'u1', 'p1');
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(startVisitFor(true, 'w1', { presets: null, tags: [] }, 'u1', 'p3').setterName).toBe('Sam');
+    // Back from a problem on the old photo: its own list is as it was left.
+    expect(startVisitFor(false, 'w1', { presets: null, tags: [] }, 'u1', 'p1').state.gmin).toBe(4);
+    expect(startVisitFor(false, 'w1', { presets: null, tags: [] }, 'u1', 'p2').state).toEqual(DEFAULT_BROWSE);
   });
 });
 
 describe('startVisitFor', () => {
-  it('with remember false is the defaults and reads no stored filter, whatever is stored or visited', () => {
+  it('with remember false is the defaults and reads no stored filter, whatever is stored or visited on the wall', () => {
     persistVisit(true, 'w1', { ...DEFAULT_BROWSE, liked: true }, 'Sam', 'u1');
-    expect(startVisitFor(false, 'w1', { presets: null, tags: [] }, 'u1')).toEqual({ state: DEFAULT_BROWSE, setterName: null });
+    expect(startVisitFor(false, 'w1', { presets: null, tags: [] }, 'u1', 'p1')).toEqual({ state: DEFAULT_BROWSE, setterName: null });
   });
   it('with remember true is what the session left, else the stored filters', () => {
     expect(startVisitFor(true, 'w2', { presets: null, tags: [] }, 'u1').state.liked).toBe(true);

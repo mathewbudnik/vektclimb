@@ -16,13 +16,16 @@ export function startVisit(wallId: string, known: KnownOptions, userId?: string,
   return v.photoId !== undefined && photoId !== undefined && v.photoId !== photoId ? { ...v, state: { ...v.state, hold: null } } : v;
 }
 
-/** Where a list starts. A past version (`remember` false) always starts from the defaults and reads nothing kept for the wall. */
-export const startVisitFor = (remember: boolean, wallId: string, known: KnownOptions, userId?: string, photoId?: string): Visit =>
-  remember ? startVisit(wallId, known, userId, photoId) : { state: DEFAULT_BROWSE, setterName: null };
+/** A past version's list is kept for the visit under its own key, so it never replaces the current list's. */
+const pastKey = (wallId: string, photoId?: string): string => `${wallId}/past/${photoId ?? ''}`;
 
-/** Keeps the list for this visit and the filters for next time. A past version (`remember` false) keeps neither, so it never changes the current wall's list. */
+/** Where a list starts. A past version (`remember` false) starts from its own visit this session, else the defaults, and reads no stored filter. */
+export const startVisitFor = (remember: boolean, wallId: string, known: KnownOptions, userId?: string, photoId?: string): Visit =>
+  remember ? startVisit(wallId, known, userId, photoId) : (visits.get(pastKey(wallId, photoId)) ?? { state: DEFAULT_BROWSE, setterName: null });
+
+/** Keeps the list for this visit and the filters for next time. A past version (`remember` false) keeps only its own visit (so Back from a problem finds the list as left) and stores no filter. */
 export function persistVisit(remember: boolean, wallId: string, state: BrowseState, setterName: string | null, userId?: string, photoId?: string): void {
-  if (!remember) return;
+  if (!remember) return void rememberVisit(pastKey(wallId, photoId), state, setterName, photoId);
   rememberVisit(wallId, state, setterName, photoId);
   writeBrowse(wallId, state, userId);
 }

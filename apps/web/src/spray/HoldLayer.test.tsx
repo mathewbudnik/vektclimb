@@ -60,8 +60,9 @@ describe('heat styles (S6 hold use)', () => {
       const h = heat(n);
       expect(h).toContain(`fill-opacity="${o}"`);
       expect(h).toContain(`data-hold-style="heat-${n}"`);
-      // Two outline strokes for each hold plus the fill of the shaded one.
-      expect(h.match(/<polygon/g)).toHaveLength(5);
+      // Two outline strokes for each hold, plus a light under-layer and the ink fill of the shaded one.
+      expect(h.match(/<polygon/g)).toHaveLength(6);
+      expect(h).toContain('fill="white"');
     }
   });
   it('bin 0 is a dashed outline with no fill', () => {

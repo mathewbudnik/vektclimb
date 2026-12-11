@@ -19,7 +19,7 @@ const text = (h: string) => h.replace(/<[^>]*>/g, ' ').replace(/&#x27;/g, "'").r
 
 const controls = (over: Partial<Parameters<typeof HoldUseControls>[0]> = {}) =>
   renderToStaticMarkup(
-    <HoldUseControls on={false} onToggle={noop} status="ready" onRetry={noop} counts={countsOf(use)} holdIds={holdSet.holds.map((h) => h.id)} picked={null} onShow={noop} {...over} />,
+    <HoldUseControls on={false} onToggle={noop} status="ready" onRetry={noop} counts={countsOf(use)} holdIds={holdSet.holds.map((h) => h.id)} picked={null} onShow={noop} onPick={noop} {...over} />,
   );
 
 describe('HoldUseControls', () => {
@@ -37,6 +37,14 @@ describe('HoldUseControls', () => {
     expect(text(h)).toContain('None 1–2 3–5 6–10 11 or more');
     expect(h).toContain('role="status"');
     expect(text(h)).toContain('4 holds. 2 are not in any published problem. The most used is in 4 problems.');
+  });
+  it('on, has a Select a hold list in reading order, so a keyboard or screen reader can read any hold', () => {
+    const h = controls({ on: true, picked: id(2) });
+    expect(text(h)).toContain('Select a hold');
+    expect(h.match(/<option/g)).toHaveLength(5);
+    expect(h).toMatch(/<option value="[^"]*" selected="">Hold \d</);
+    expect(h).toMatch(/<select[^>]*min-h-11/);
+    expect(text(controls())).not.toContain('Select a hold');
   });
   it('a tapped hold is read out, with Show these problems for a used one', () => {
     const t = text(controls({ on: true, picked: id(1) }));

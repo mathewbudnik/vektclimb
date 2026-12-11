@@ -34,6 +34,7 @@ const Outline = memo(function Outline({ id, points, photo, style, bad }: { id: s
   const dash = heat === 0 ? '4 3' : undefined;
   return (
     <g data-hold={id} data-hold-style={bad ? 'error' : style}>
+      {heat !== null && heat > 0 && <polygon points={attr} fill="white" fillOpacity={0.35} stroke="none" />}
       {heat !== null && heat > 0 && <polygon points={attr} fill="currentColor" fillOpacity={HEAT_OPACITY[heat]} className="text-fg" stroke="none" />}
       <polygon points={attr} fill="none" stroke="black" strokeOpacity={0.45} strokeWidth={3} strokeLinejoin="round" strokeDasharray={dash} vectorEffect="non-scaling-stroke" />
       <polygon points={attr} fill="none" className={accent} strokeWidth={style === 'selected' || bad ? 2 : 1.5} strokeLinejoin="round" strokeDasharray={dash} vectorEffect="non-scaling-stroke" />

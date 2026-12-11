@@ -3,7 +3,7 @@
 // `PastPhotoView` is router-free.
 import { useParams, useRouter } from '@tanstack/react-router';
 import type { SprayPhotoHistory } from '@vekt/shared';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
 import { TEXT_BUTTON } from '../lists/styles';
 import { useMe } from '../session';
@@ -114,6 +114,7 @@ export function PastPhotoView({ wallId, photoId, go, back }: { wallId: string; p
 export function PastPhotoScreen() {
   const router = useRouter();
   const { wallId, photoId } = useParams({ from: '/spray/$wallId/past/$photoId' });
-  const go: Go = (href, opts) => void router.navigate({ href, replace: opts?.replace === true });
+  // Stable, so the replace-redirect effect in the view fires once.
+  const go = useCallback<Go>((href, opts) => void router.navigate({ href, replace: opts?.replace === true }), [router]);
   return <PastPhotoView wallId={wallId} photoId={photoId} go={go} back={<SprayBack go={go} fallback={`/spray/${encodeURIComponent(wallId)}/past`} />} />;
 }

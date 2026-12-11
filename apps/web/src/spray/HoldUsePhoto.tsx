@@ -3,7 +3,8 @@
 import type { SprayHold } from '@vekt/shared';
 import { useMemo, useState } from 'react';
 import { TEXT_BUTTON } from '../lists/styles';
-import { CHIP } from './chipStyle';
+import { CHIP, FOCUS_RING } from './chipStyle';
+import { selectionOrder } from './holdEdits';
 import { HeatNumbers, HoldUseLegend, HoldUseReadout, HoldUseSummary, heatStyleOf, holdTapProps, holdUseTotals, countsOf, type RoleCounts } from './HoldUse';
 import { HoldLayer } from './HoldLayer';
 import { PhotoViewer } from './PhotoViewer';
@@ -23,6 +24,7 @@ export function HoldUseControls({
   holdIds,
   picked,
   onShow,
+  onPick,
 }: {
   on: boolean;
   onToggle: () => void;
@@ -32,6 +34,8 @@ export function HoldUseControls({
   holdIds: string[];
   picked: string | null;
   onShow?: (holdId: string) => void;
+  /** Picks a hold from the list, for keyboard and screen reader use (a tap on the photo does the same). */
+  onPick: (holdId: string | null) => void;
 }) {
   const totals = holdUseTotals(counts, holdIds);
   return (
@@ -51,6 +55,17 @@ export function HoldUseControls({
       {on && status === 'ready' && (
         <>
           <HoldUseLegend />
+          {holdIds.length > 0 && (
+            <label className="flex items-center gap-2 px-4 text-[15px]">
+              Select a hold
+              <select data-hold-select value={picked ?? ''} onChange={(e) => onPick(e.target.value || null)} className={`min-h-11 min-w-11 rounded-full border border-hair bg-bg px-3 ${FOCUS_RING}`}>
+                <option value="">None</option>
+                {holdIds.map((id, i) => (
+                  <option key={id} value={id}>{`Hold ${i + 1}`}</option>
+                ))}
+              </select>
+            </label>
+          )}
           <HoldUseReadout hold={picked} use={counts} onShow={onShow} />
           <HoldUseSummary {...totals} />
         </>
@@ -85,6 +100,7 @@ export function HoldUsePhoto({
   const ready = holdsQ.data != null && useQ.data != null;
   const failed = holdsQ.isError || useQ.isError || holdsQ.data === null || useQ.data === null;
   const size = useMemo(() => ({ width: photo.width, height: photo.height }), [photo.width, photo.height]);
+  const order = useMemo(() => selectionOrder(holds, size), [holds, size]);
   const tap = useMemo(() => holdTapProps(holds, size, setPicked), [holds, size]);
   const heat = live && ready;
 
@@ -128,8 +144,9 @@ export function HoldUsePhoto({
             void useQ.refetch();
           }}
           counts={counts}
-          holdIds={holds.map((h) => h.id)}
+          holdIds={order}
           picked={picked}
+          onPick={setPicked}
           onShow={onShowProblems}
         />
       )}

@@ -20,21 +20,21 @@ describe('the reset warning', () => {
   it('names the wall and all three numbers, with the closing line', () => {
     expect(c.resetWarning('40° wall', { problems: 7, sends: 31, drafts: 2 })).toEqual([
       'Publishing this photo resets 40° wall.',
-      '7 problems on the current photo move to Past versions, with their 31 sends. Climbers can still open and log them there.',
+      '7 problems on the current photo move to Past versions, with their 31 logged sends. Climbers can still open and log them there.',
       "2 drafts on the current photo can't be published after this.",
-      "Holds need marking again on the new photo. This can't be undone.",
+      "Holds need marking again on the new photo, unless you copy them from the last photo. This can't be undone.",
     ]);
   });
   it('uses singulars', () => {
     const l = c.resetWarning('W', { problems: 1, sends: 1, drafts: 1 });
-    expect(l[1]).toBe('1 problem on the current photo moves to Past versions, with its 1 send. Climbers can still open and log it there.');
+    expect(l[1]).toBe('1 problem on the current photo moves to Past versions, with its 1 logged send. Climbers can still open and log it there.');
     expect(l[2]).toBe("1 draft on the current photo can't be published after this.");
   });
   it('leaves out the drafts line at 0 drafts, the sends clause at 0 sends and the problems line at 0 problems', () => {
     expect(c.resetWarning('W', { problems: 3, sends: 0, drafts: 0 })).toEqual([
       'Publishing this photo resets W.',
       '3 problems on the current photo move to Past versions. Climbers can still open and log them there.',
-      "Holds need marking again on the new photo. This can't be undone.",
+      "Holds need marking again on the new photo, unless you copy them from the last photo. This can't be undone.",
     ]);
     const only = c.resetWarning('W', { problems: 0, sends: 0, drafts: 2 });
     expect(only).toHaveLength(3);

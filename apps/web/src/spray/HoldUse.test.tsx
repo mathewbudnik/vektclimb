@@ -80,8 +80,14 @@ describe('heatStyleOf', () => {
 describe('HeatNumbers', () => {
   const holds = [sq('a', 0.1), sq('b', 0.5)];
   const counts = countsOf({ holds: [['a', 2, 1, 0, 0]] });
-  it('shows nothing until the photo is zoomed in to 2x', () => {
-    expect(renderToStaticMarkup(<HeatNumbers holds={holds} counts={counts} photo={photo} k={1.9} />)).toBe('');
+  it('with many used holds shows nothing until the photo is zoomed in to 2x', () => {
+    const many = Array.from({ length: 13 }, (_, i) => sq(`m${i}`, 0.01 + i * 0.07));
+    const c13 = countsOf({ holds: many.map((h) => [h.id, 1, 0, 0, 0] as [string, number, number, number, number]) });
+    expect(renderToStaticMarkup(<HeatNumbers holds={many} counts={c13} photo={photo} k={1.9} />)).toBe('');
+    expect(renderToStaticMarkup(<HeatNumbers holds={many} counts={c13} photo={photo} k={2} />).match(/data-hold-number/g)).toHaveLength(13);
+  });
+  it('with 12 or fewer used holds shows every number at any zoom', () => {
+    expect(renderToStaticMarkup(<HeatNumbers holds={holds} counts={counts} photo={photo} k={1} />)).toContain('data-hold-number="a"');
   });
   it('then prints the number on each used hold only', () => {
     const h = renderToStaticMarkup(<HeatNumbers holds={holds} counts={counts} photo={photo} k={2} />);

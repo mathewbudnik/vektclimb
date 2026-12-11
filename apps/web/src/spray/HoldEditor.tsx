@@ -14,7 +14,7 @@ import { angleLine } from './copy';
 import type { Intent, Mode } from './gesture';
 import { clearBackup, readBackup, writeBackup, type Backup } from './holdsBackup';
 import { HoldLayer, type HoldPreview } from './HoldLayer';
-import { changeCount, copySource, edit, initEdit, isDirty, isSmallOnScreen, removedIds, reviewRemoval, selectionOrder, targetAt, type EditAction, type EditState } from './holdEdits';
+import { changeCount, copyCandidates, edit, initEdit, isDirty, isSmallOnScreen, removedIds, reviewRemoval, selectionOrder, targetAt, type EditAction, type EditState } from './holdEdits';
 import { checkFailed, copiedLine, copyHoldsButton, copyHoldsNote, holdCheckHeadline, holdCheckLines, holdCount, keepEditing, leavePrompt, loadTheirsConfirm, restorePrompt, saveAnyway, saveError, unsaved, zoomHint } from './holdsCopy';
 import { PhotoViewer, type KeyContext } from './PhotoViewer';
 import { toNorm, toPhotoPx, type View } from './viewer';
@@ -22,7 +22,7 @@ import { usePhotoUrl } from './usePhotoUrl';
 import { useSprayWall } from './useSpray';
 import { useHolds, useSaveHolds } from './useHolds';
 import { checkHolds } from './resetApi';
-import { usePhotoHistory } from './useReset';
+import { useCopyOutlines, usePhotoHistory } from './useReset';
 
 export type Guard = { blocked: boolean; proceed: () => void; stay: () => void };
 /** Blocks leaving the screen while there are unsaved changes. The router's blocker in the app, nothing in tests. */
@@ -72,7 +72,7 @@ function Ask({ text, yes, no, onYes, onNo, name }: { text: string; yes: string; 
 }
 
 /** The question before a save takes holds off the wall: which problems use them. They stay either way, with the hold shown as taken off. */
-export function RemovalCheck({ removed, check, onSave, onKeep }: { removed: number; check: SprayHoldCheck | 'failed'; onSave: () => void; onKeep: () => void }) {
+export function RemovalCheck({ removed, check, onSave, onKeep, onRetry }: { removed: number; check: SprayHoldCheck | 'failed'; onSave: () => void; onKeep: () => void; onRetry: () => void }) {
   const lines = check === 'failed' ? [] : holdCheckLines(check);
   return (
     <div role="alert" data-ask="removal" className="flex flex-col items-start gap-1 border-b border-hair px-4 py-2">
@@ -87,6 +87,7 @@ export function RemovalCheck({ removed, check, onSave, onKeep }: { removed: numb
       <div className="flex flex-wrap gap-2 pt-1">
         <button type="button" data-save-anyway autoFocus onClick={onSave} className={BTN}>{saveAnyway}</button>
         <button type="button" onClick={onKeep} className={BTN}>{keepEditing}</button>
+        {check === 'failed' && <button type="button" data-retry-check onClick={onRetry} className={BTN}>Try again</button>}
       </div>
     </div>
   );
@@ -191,7 +192,7 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard, offl
   });
   const [ask, setAsk] = useState<'restore' | 'loadTheirs' | null>(pending ? 'restore' : null);
   // Taking holds off asks which problems use them first: `check` is the answer on screen, `checking` while it is out.
-  const [check, setCheck] = useState<{ removed: number; result: SprayHoldCheck | 'failed' } | null>(null);
+  const [check, setCheck] = useState<{ removed: number; result: SprayHoldCheck | 'failed'; theirs?: SprayHoldSet } | null>(null);
   const [checking, setChecking] = useState(false);
   const [copied, setCopied] = useState<number | null>(null);
 
@@ -246,16 +247,26 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard, offl
   }
 
   /** Save, after asking which problems use the holds this save takes off (if any). The save itself is S2's, unchanged. */
-  async function review() {
+  async function review(theirs?: SprayHoldSet) {
     if (savingRef.current || checking) return;
-    const removed = removedIds(sRef.current.savedHolds, sRef.current.holds);
-    if (removed.length === 0) return void save();
+    // Saving over someone else's holds takes off what is in their set and not in mine, so that is what is checked.
+    const removed = removedIds(theirs ? theirs.holds : sRef.current.savedHolds, sRef.current.holds);
+    if (removed.length === 0) return void save(theirs?.version);
     setChecking(true);
     const out = await reviewRemoval(removed, (ids) => checkHolds(photoId, ids));
     setChecking(false);
-    if (out.kind === 'save') return void save();
-    setCheck({ removed: removed.length, result: out.kind === 'warn' ? out.check : 'failed' });
+    if (out.kind === 'save') return void save(theirs?.version);
+    setCheck({ removed: removed.length, result: out.kind === 'warn' ? out.check : 'failed', theirs });
   }
+
+  /** `Save mine over theirs`: fetch their set first, so the check is against what their save left on the wall. */
+  async function saveOverTheirs() {
+    const theirs = await reload().catch(() => null);
+    if (!theirs) return setProblem(new TypeError('offline'));
+    void review(theirs);
+  }
+
+  const focusSave = () => setTimeout(() => document.querySelector<HTMLElement>('[data-save]')?.focus(), 0);
 
   async function loadTheirs() {
     setAsk(null);
@@ -333,9 +344,9 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard, offl
   // A new photo with no holds yet can start from the last photo's outlines, when it was taken from about the same spot.
   const empty = s.holds.length === 0;
   const history = usePhotoHistory(page.wall.id, empty && photoMeta.version !== null && photoMeta.version > 1);
-  const source = empty ? copySource(history.data?.photos, { id: photoId, version: photoMeta.version, width: photo.width, height: photo.height }) : null;
-  const previous = useHolds(source, source !== null);
-  const copyable = empty && source !== null && previous.data ? previous.data.holds : [];
+  const sources = empty ? copyCandidates(history.data?.photos, { id: photoId, version: photoMeta.version, width: photo.width, height: photo.height }) : [];
+  const previous = useCopyOutlines(sources, empty);
+  const copyable = empty && previous.data ? previous.data.holds : [];
   return (
     <div className="absolute inset-0 flex flex-col" onKeyDown={rootKey}>
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2">
@@ -378,9 +389,17 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard, offl
           check={check.result}
           onSave={() => {
             setCheck(null);
-            void save();
+            void save(check.theirs?.version);
           }}
-          onKeep={() => setCheck(null)}
+          onKeep={() => {
+            setCheck(null);
+            focusSave();
+          }}
+          onRetry={() => {
+            const theirs = check.theirs;
+            setCheck(null);
+            void review(theirs);
+          }}
         />
       )}
       {copyable.length > 0 && (
@@ -395,7 +414,7 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard, offl
         />
       )}
       {copied !== null && !empty && <CopyOutlines copied={copied} onCopy={() => {}} />}
-      {problem !== null && <SaveProblem error={problem} onLoadTheirs={() => setAsk('loadTheirs')} onSaveMine={() => void save((problem as { version?: number }).version)} />}
+      {problem !== null && <SaveProblem error={problem} onLoadTheirs={() => setAsk('loadTheirs')} onSaveMine={() => void saveOverTheirs()} />}
       {url ? (
         <div className="relative flex min-h-0 flex-1 flex-col">
         <PhotoViewer

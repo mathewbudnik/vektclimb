@@ -13,10 +13,11 @@ let me: { isPending: boolean; isError: boolean; data: { id: string; profileCompl
 let photoUrl: { url: string | null; failed: boolean; retry: () => void };
 let backup: { baseVersion: number; holds: SprayHold[] } | null;
 let prevQ: HoldsQ;
+let copyQ: SprayHoldSet | null;
 let historyQ: { data: { photos: { id: string; version: number; width: number; height: number; publishedAt: number; replacedAt: number | null; current: boolean; problemCount: number }[] } | null | undefined };
 vi.mock('./useSpray', () => ({ useSprayWall: () => wallQ }));
 vi.mock('./useHolds', () => ({ useHolds: (id: string | null) => (id === 'p1' ? holdsQ : prevQ), useSaveHolds: () => ({ save: noop }) }));
-vi.mock('./useReset', () => ({ usePhotoHistory: () => historyQ }));
+vi.mock('./useReset', () => ({ usePhotoHistory: () => historyQ, useCopyOutlines: (ids: string[]) => ({ data: ids.length > 0 ? copyQ : undefined }) }));
 vi.mock('./usePhotoUrl', () => ({ usePhotoUrl: () => photoUrl }));
 vi.mock('./holdsBackup', () => ({ readBackup: () => backup, writeBackup: () => {}, clearBackup: () => {} }));
 vi.mock('../session', async (orig) => ({ ...(await orig<typeof import('../session')>()), useMe: () => me }));
@@ -54,6 +55,7 @@ beforeEach(() => {
   backup = null;
   prevQ = { ...ready(undefined), isPending: true, refetch: async () => ({ data: undefined }) };
   historyQ = { data: undefined };
+  copyQ = null;
   vi.stubGlobal('navigator', { onLine: true });
 });
 
@@ -263,7 +265,7 @@ describe('RemovalCheck (S6): the question before a save takes holds off', () => 
   const none = { total: 0, drafts: 0, others: 0, problems: [] };
   const row = (n: number) => ({ id: `p${n}`, name: `Otter ${n}`, grade: 3, sends: n, holds: 2 });
   const view = (check: Parameters<typeof RemovalCheck>[0]['check'], removed = 2) =>
-    renderToStaticMarkup(<RemovalCheck removed={removed} check={check} onSave={noop} onKeep={noop} />);
+    renderToStaticMarkup(<RemovalCheck removed={removed} check={check} onSave={noop} onKeep={noop} onRetry={noop} />);
   it('lists the problems with the headline, as an alert whose first button takes focus', () => {
     const h = view({ ...none, total: 3, problems: [row(1), row(2)] });
     const t = text(h);
@@ -282,8 +284,10 @@ describe('RemovalCheck (S6): the question before a save takes holds off', () => 
     expect(t).toContain("2 more problems you can't see use them.");
     expect(t).toContain("You're taking off 2 holds. The problems that use them stay");
   });
-  it('a failed check says so and still has both buttons', () => {
+  it('a failed check says so and has Try again beside the two buttons', () => {
     const h = view('failed');
+    expect(text(h)).toContain('Try again');
+    expect(h).toMatch(/<button[^>]*data-retry-check[^>]*>Try again<\/button>/);
     expect(text(h)).toContain("Couldn't check which problems use these holds.");
     expect(text(h)).toContain('Save anyway');
     expect(text(h)).toContain('Keep editing');
@@ -321,7 +325,7 @@ describe('HoldEditorView copy outlines (S6)', () => {
   const emptySet = () => holdSet([]);
   beforeEach(() => {
     holdsQ = { ...ready(emptySet()), refetch: async () => ({ data: emptySet() }) };
-    prevQ = { ...ready({ photoId: 'p0', width: 2048, height: 1536, version: 5, editable: false, holds: [sq(7), sq(8)] }), refetch: async () => ({ data: undefined }) };
+    copyQ = { photoId: 'p0', width: 2048, height: 1536, version: 5, editable: false, holds: [sq(7), sq(8)] };
     historyQ = { data: photos() };
   });
   it('offers the copy on a current photo with no holds when the last photo has holds and the same shape', () => {
@@ -336,7 +340,7 @@ describe('HoldEditorView copy outlines (S6)', () => {
     expect(text(html())).not.toContain('Copy holds from the last photo');
   });
   it('not when the last photo has no holds, or there is no last photo', () => {
-    prevQ = { ...ready({ photoId: 'p0', width: 2048, height: 1536, version: 5, editable: false, holds: [] }), refetch: async () => ({ data: undefined }) };
+    copyQ = null;
     expect(text(html())).not.toContain('Copy holds from the last photo');
     historyQ = { data: { photos: [photos().photos[0]!] } };
     expect(text(html())).not.toContain('Copy holds from the last photo');

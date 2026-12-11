@@ -1,6 +1,6 @@
 import { SPRAY_HOLD_MIN_AREA_PX, polygonAreaPx, toPx, type PhotoSize, type Pt, type SprayHold } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
-import { UNDO_DEPTH, changeCount, edit, handleSizes, initEdit, isDirty, isSmallOnScreen, removedIds, copySource, reviewRemoval, selectionOrder, targetAt, type EditAction, type EditState } from './holdEdits';
+import { UNDO_DEPTH, changeCount, edit, handleSizes, initEdit, isDirty, isSmallOnScreen, removedIds, copyCandidates, reviewRemoval, selectionOrder, targetAt, type EditAction, type EditState } from './holdEdits';
 
 const photo: PhotoSize = { width: 2048, height: 1536 };
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -418,22 +418,38 @@ describe('copyIn (copy outlines from the last photo)', () => {
   });
 });
 
-describe('copySource (which photo to copy outlines from)', () => {
+describe('copyCandidates (which photos to copy outlines from)', () => {
   const entry = (id: string, version: number, width = 2048, height = 1536) => ({ id, version, width, height });
   const cur = entry('p3', 3);
-  it('is the nearest older version when the shape matches', () => {
-    expect(copySource([cur, entry('p2', 2), entry('p1', 1)], cur)).toBe('p2');
+  it('is the older versions that fit, nearest first', () => {
+    expect(copyCandidates([cur, entry('p1', 1), entry('p2', 2)], cur)).toEqual(['p2', 'p1']);
   });
-  it('skips nothing: a newer photo or the same one is never the source', () => {
-    expect(copySource([cur], cur)).toBeNull();
-    expect(copySource([entry('p4', 4), cur], cur)).toBeNull();
-    expect(copySource(null, cur)).toBeNull();
-    expect(copySource(undefined, cur)).toBeNull();
+  it('never a newer photo or the same one, and nothing without a list', () => {
+    expect(copyCandidates([cur], cur)).toEqual([]);
+    expect(copyCandidates([entry('p4', 4), cur], cur)).toEqual([]);
+    expect(copyCandidates(null, cur)).toEqual([]);
+    expect(copyCandidates(undefined, cur)).toEqual([]);
   });
-  it('needs the width-to-height ratio within 2%', () => {
-    expect(copySource([cur, entry('p2', 2, 2048 * 1.019, 1536)], cur)).toBe('p2');
-    expect(copySource([cur, entry('p2', 2, 2048 * 1.03, 1536)], cur)).toBeNull();
-    expect(copySource([cur, entry('p2', 2, 1536, 2048)], cur)).toBeNull();
+  it('needs the width-to-height ratio within 2%, and skips a version that does not fit', () => {
+    expect(copyCandidates([cur, entry('p2', 2, 2048 * 1.019, 1536)], cur)).toEqual(['p2']);
+    expect(copyCandidates([cur, entry('p2', 2, 2048 * 1.03, 1536)], cur)).toEqual([]);
+    expect(copyCandidates([cur, entry('p2', 2, 1536, 2048), entry('p1', 1)], cur)).toEqual(['p1']);
+  });
+  it('tries at most 5', () => {
+    const many = [cur, ...[2, 1, 0, -1, -2, -3, -4].map((v) => entry(`q${v}`, v))];
+    expect(copyCandidates(many, cur)).toHaveLength(5);
+  });
+});
+
+describe('what a save over someone else\'s holds takes off', () => {
+  const a = square(1, 0.2, 0.2);
+  const b = square(2, 0.5, 0.5);
+  const c = square(3, 0.8, 0.8);
+  it('is measured against their set, not the set this editor opened with', () => {
+    // I opened with [a, b]; someone saved [a, b, c]; mine is [a, b]. Saving over theirs takes c off.
+    const mine = [a, b];
+    expect(removedIds([a, b], mine)).toEqual([]);
+    expect(removedIds([a, b, c], mine)).toEqual([id(3)]);
   });
 });
 

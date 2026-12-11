@@ -93,16 +93,21 @@ export function removedIds(saved: SprayHold[], next: SprayHold[]): string[] {
 
 type Shot = { id: string; version: number | null; width: number; height: number };
 
+/** How many older versions are tried when looking for one with holds. */
+export const COPY_TRIES = 5;
+
 /**
- * The photo to copy outlines from: the nearest older version of the same wall, when it was taken from about the same spot (the
- * width-to-height ratio within SPRAY_COPY_ASPECT_TOLERANCE). Null when there is none.
+ * The older versions of the wall to copy outlines from, nearest first: those taken from about the same spot (the width-to-height ratio
+ * within SPRAY_COPY_ASPECT_TOLERANCE), at most COPY_TRIES. The editor uses the first one that has holds.
  */
-export function copySource(photos: Shot[] | null | undefined, current: Shot): string | null {
-  if (!photos || current.version === null) return null;
-  const older = photos.filter((p) => p.version !== null && p.version < current.version!).sort((a, b) => b.version! - a.version!)[0];
-  if (!older) return null;
+export function copyCandidates(photos: Shot[] | null | undefined, current: Shot): string[] {
+  if (!photos || current.version === null) return [];
   const ratio = current.width / current.height;
-  return Math.abs(older.width / older.height - ratio) / ratio < SPRAY_COPY_ASPECT_TOLERANCE ? older.id : null;
+  return photos
+    .filter((p) => p.version !== null && p.version < current.version! && Math.abs(p.width / p.height - ratio) / ratio < SPRAY_COPY_ASPECT_TOLERANCE)
+    .sort((a, b) => b.version! - a.version!)
+    .slice(0, COPY_TRIES)
+    .map((p) => p.id);
 }
 
 export type Removal = { kind: 'save' } | { kind: 'warn'; check: SprayHoldCheck } | { kind: 'failed' };

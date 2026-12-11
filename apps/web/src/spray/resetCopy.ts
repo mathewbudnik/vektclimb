@@ -32,11 +32,11 @@ export function resetWarning(wall: string, r: { problems: number; sends: number;
   const lines = [`Publishing this photo resets ${wall}.`];
   if (r.problems > 0) {
     const one = r.problems === 1;
-    const sends = r.sends === 0 ? '' : `, with ${one ? 'its' : 'their'} ${plural(r.sends, 'send')}`;
+    const sends = r.sends === 0 ? '' : `, with ${one ? 'its' : 'their'} ${plural(r.sends, 'logged send')}`;
     lines.push(`${plural(r.problems, 'problem')} on the current photo ${one ? 'moves' : 'move'} to Past versions${sends}. Climbers can still open and log ${one ? 'it' : 'them'} there.`);
   }
   if (r.drafts > 0) lines.push(`${plural(r.drafts, 'draft')} on the current photo can't be published after this.`);
-  lines.push("Holds need marking again on the new photo. This can't be undone.");
+  lines.push("Holds need marking again on the new photo, unless you copy them from the last photo. This can't be undone.");
   return lines;
 }
 

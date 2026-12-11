@@ -106,22 +106,25 @@ describe('the reset warning (S6)', () => {
     const h = body({ page: published({ reset }), confirmReset: true });
     const t = text(h);
     expect(t).toContain('Publishing this photo resets 40° wall.');
-    expect(t).toContain('7 problems on the current photo move to Past versions, with their 31 sends. Climbers can still open and log them there.');
+    expect(t).toContain('7 problems on the current photo move to Past versions, with their 31 logged sends. Climbers can still open and log them there.');
     expect(t).toContain("2 drafts on the current photo can't be published after this.");
-    expect(t).toContain("Holds need marking again on the new photo. This can't be undone.");
+    expect(t).toContain("Holds need marking again on the new photo, unless you copy them from the last photo. This can't be undone.");
     expect(h).toMatch(/<div[^>]*role="alert"[^>]*data-reset-warning|<div[^>]*data-reset-warning[^>]*role="alert"/);
     expect(t).toContain('Publish and reset');
     expect(t).toContain('Cancel');
     // The press that asked is replaced by the answer: no second Publish this photo button.
     expect(h).not.toContain('data-publish-photo');
-    expect(t.indexOf('Publish and reset')).toBeLessThan(t.indexOf('Cancel'));
+    // The destructive button is not first in the tab order and takes no focus by default: Cancel comes first.
+    expect(t.indexOf('Cancel')).toBeLessThan(t.indexOf('Publish and reset'));
+    expect(h).not.toContain('autofocus');
   });
   it('buttons are 44 px with inset focus rings, and the first takes focus', () => {
     const h = body({ page: published({ reset }), confirmReset: true });
     const buttons = h.match(/<button[^>]*>(?:Publish and reset|Cancel)<\/button>/g) ?? [];
     expect(buttons).toHaveLength(2);
     for (const b of buttons) expect(b).toContain('focus-visible:outline-offset-[-2px]');
-    expect(h).toContain('data-reset-first');
+    // The alert itself takes focus (it can be focused by script, not tabbed to).
+    expect(h).toMatch(/<div[^>]*data-reset-warning[^>]*tabindex="-1"|<div[^>]*tabindex="-1"[^>]*data-reset-warning/);
   });
   it('with confirmReset false it is S1\'s preview, with the Publish this photo button', () => {
     const h = body({ page: published({ reset }) });
