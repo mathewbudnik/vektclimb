@@ -1,15 +1,26 @@
 // Track C's calls: what climbers see, the gym's tag choice, feedback, engagement, the report additions and the CSV links.
 import { useQuery } from '@tanstack/react-query';
 import {
+  AutoReportConfigSchema,
+  AutoReportsSchema,
+  ReportRunHtmlSchema,
+  ReportRunMadeSchema,
   ClimberViewReadSchema,
   GymMenuSchema,
+  ContactSchema,
+  ContactsSchema,
   EngagementSchema,
   SetterFeedbackSchema,
   SetterReportClimbsPlusSchema,
   SetterReportSettersPlusSchema,
+  type AutoReportConfig,
+  type NewAutoReport,
+  type ReportRun,
   type ClimberView,
   type ClimberViewRead,
   type GymMenu,
+  type Contact,
+  type NewContact,
   type Engagement,
   type SetterFeedback,
   type SetterReportClimbsPlus,
@@ -21,6 +32,8 @@ import { call } from './api';
 export const DATA_KEYS = {
   view: (slug: string) => ['setter', 'data', 'view', slug] as const,
   gymMenu: (slug: string) => ['setter', 'data', 'gym-menu', slug] as const,
+  contacts: (slug: string) => ['setter', 'data', 'contacts', slug] as const,
+  autoReports: (slug: string) => ['setter', 'data', 'auto-reports', slug] as const,
   feedback: (slug: string, mine: boolean) => ['setter', 'data', 'feedback', slug, mine] as const,
   engagement: (slug: string) => ['setter', 'data', 'engagement', slug] as const,
   climbs: (slug: string) => ['setter', 'data', 'climbs', slug] as const,
@@ -37,6 +50,23 @@ export const useGymMenu = (slug: string) =>
   useQuery({ queryKey: DATA_KEYS.gymMenu(slug), queryFn: async (): Promise<GymMenu> => GymMenuSchema.parse(await call('GET', `/gyms/${slug}/gym-menu`)), retry: false });
 
 export const saveGymMenu = async (slug: string, menu: GymMenu) => GymMenuSchema.parse(await call('PUT', `/gyms/${slug}/gym-menu`, menu));
+
+export const useContacts = (slug: string) =>
+  useQuery({ queryKey: DATA_KEYS.contacts(slug), queryFn: async (): Promise<Contact[]> => ContactsSchema.parse(await call('GET', `/gyms/${slug}/contacts`)).contacts, retry: false });
+
+export const addContact = async (slug: string, c: NewContact) => ContactSchema.parse(await call('POST', `/gyms/${slug}/contacts`, c));
+export const saveContact = async (id: string, c: NewContact) => ContactSchema.parse(await call('PUT', `/contacts/${id}`, c));
+export const removeContact = async (id: string) => void (await call('DELETE', `/contacts/${id}`));
+
+export const useAutoReports = (slug: string) =>
+  useQuery({ queryKey: DATA_KEYS.autoReports(slug), queryFn: async (): Promise<AutoReportConfig[]> => AutoReportsSchema.parse(await call('GET', `/gyms/${slug}/auto-reports`)).configs, retry: false });
+
+export const addAutoReport = async (slug: string, r: NewAutoReport) => AutoReportConfigSchema.parse(await call('POST', `/gyms/${slug}/auto-reports`, r));
+export const saveAutoReport = async (id: string, r: NewAutoReport) => AutoReportConfigSchema.omit({ runs: true }).parse(await call('PUT', `/auto-reports/${id}`, r));
+export const removeAutoReport = async (id: string) => void (await call('DELETE', `/auto-reports/${id}`));
+export const makeReportNow = async (id: string): Promise<ReportRun & { remade: boolean }> => ReportRunMadeSchema.parse(await call('POST', `/auto-reports/${id}/run`));
+export const useRunHtml = (runId: string | null) =>
+  useQuery({ queryKey: ['setter', 'data', 'auto-report-run', runId] as const, queryFn: async () => ReportRunHtmlSchema.parse(await call('GET', `/auto-report-runs/${runId}`)).html, enabled: runId != null, retry: false });
 
 export const useFeedback = (slug: string, mine: boolean) =>
   useQuery({

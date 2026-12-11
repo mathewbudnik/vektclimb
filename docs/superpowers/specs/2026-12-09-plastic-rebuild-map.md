@@ -412,7 +412,7 @@ Full detail is in the note sent to the `setter-dots-card` session (`side-session
 | • active users, ascents, sessions, videos | | |
 | • gender by grade | | |
 | • a comments table | | |
-| **Automated reports**: monthly or quarterly email to Contacts, past runs kept | `AutomatedReportsView.jsx` | **Missing**. Needs email sending, which is on hold under the no-paid-services rule. |
+| **Automated reports**: monthly or quarterly email to Contacts, past runs kept | `AutomatedReportsView.jsx` | **Part (sending off)**. Configs, contacts per config, a stored run per finished period and "Make it now" are built under Settings, Automated reports. Nothing is emailed: that needs an email provider, on hold under the no-paid-services rule. |
 | **Export Setting Data**: | `container/Gym/GymView.jsx` | **Match** (`export/setting.csv`) |
 | • CSV of the current set or a date range, one gym or several | | |
 | • REST `/api/gym/export`; columns: **server** | | |
@@ -423,7 +423,7 @@ Full detail is in the note sent to the `setter-dots-card` session (`side-session
 | • wall cards sorted **oldest first** | | |
 | • setter cards | | |
 | • first-run steps: contacts → colours → setters → walls | | |
-| **News posts**, **Contacts** | `container/GymNewsPost/`, `ContactsSettingsView.jsx` | **Missing** (out of scope for setting) |
+| **News posts**, **Contacts** | `container/GymNewsPost/`, `ContactsSettingsView.jsx` | News posts **Missing** (out of scope for setting). Contacts **Part (sending off)**: the list is built, nothing is sent to it. |
 
 ## 6. Why setters lose work in Plastic (the owner's complaint, explained)
 
