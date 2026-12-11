@@ -15,6 +15,7 @@ import { pastLink } from './resetCopy';
 import { FootPresets } from './FootPresets';
 import { ProblemBrowser } from './ProblemBrowser';
 import { StaffPhotoPanel } from './StaffPhotoPanel';
+import { WallLists } from './WallLists';
 import { usePhotoUrl } from './usePhotoUrl';
 import { useSprayWall } from './useSpray';
 
@@ -88,6 +89,7 @@ function Loaded({ page, go, offline }: { page: SprayWallPage; go: (href: string)
           <div className="px-2 pt-2">
             <A href={`/spray/${encodeURIComponent(wall.id)}/new`} go={go} className={TEXT_BUTTON} data-set-problem="">Set a problem</A>
           </div>
+          <WallLists wallId={wall.id} offline={offline} go={go} />
           <ProblemBrowser wall={wall} gym={gym} photo={wall.photo} url={photoUrl.url} go={go} userId={userId} holdRequest={holdRequest} />
           {page.pastCount > 0 && (
             <div className="px-2 pt-2">

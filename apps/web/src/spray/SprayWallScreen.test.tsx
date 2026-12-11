@@ -18,6 +18,7 @@ vi.mock('./usePhotoUrl', () => ({ usePhotoUrl: (id: string | null) => (photoCall
 vi.mock('./ProblemBrowser', () => ({
   ProblemBrowser: (p: { wall: { id: string }; photo: { id: string }; url: string | null }) => <div data-problem-browser={p.wall.id} data-photo={p.photo.id} data-url={p.url ?? ''} />,
 }));
+vi.mock('./WallLists', () => ({ WallLists: (p: { wallId: string; offline: boolean }) => <div data-wall-lists={p.wallId} data-offline={String(p.offline)} /> }));
 vi.mock('./FootPresets', () => ({ FootPresets: ({ wallId }: { wallId: string }) => <div data-foot-presets={wallId} /> }));
 vi.mock('../session', async (orig) => ({ ...(await orig<typeof import('../session')>()), useMe: () => me }));
 vi.mock('@tanstack/react-router', () => ({ useRouter: () => ({ navigate: noop, history: { back: noop } }), useParams: () => ({ wallId: 'w1' }) }));
@@ -143,6 +144,18 @@ describe('SprayWallView', () => {
     expect(h).toContain('data-url="blob:abc"');
     expect(h).toContain('data-photo="p1"');
     expect(photoCalls).toEqual(['p1']);
+  });
+  it('a published wall with a photo shows Lists between Set a problem and the problem list', () => {
+    const h = html();
+    expect(h).toContain('data-wall-lists="w1"');
+    expect(h.indexOf('data-set-problem')).toBeLessThan(h.indexOf('data-wall-lists'));
+    expect(h.indexOf('data-wall-lists')).toBeLessThan(h.indexOf('data-problem-browser'));
+  });
+  it('a draft wall, or a wall with no photo, has no Lists', () => {
+    q = ready(page({ canEdit: true, angleLocked: false, wall: { ...page().wall, status: 'draft' } }));
+    expect(html()).not.toContain('data-wall-lists');
+    q = ready(page({ canEdit: true, wall: { ...page().wall, photo: null } }));
+    expect(html()).not.toContain('data-wall-lists');
   });
   it('a draft wall (staff only) has no Set a problem and no problem list', () => {
     q = ready(page({ canEdit: true, angleLocked: false, wall: { ...page().wall, status: 'draft' } }));
