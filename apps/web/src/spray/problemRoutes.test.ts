@@ -25,4 +25,10 @@ describe('spray problem routes', () => {
     expect(search({ list: 'x'.repeat(401) })).toEqual({});
     expect(search({ list: 7 })).toEqual({});
   });
+  it('Past versions and an old photo have their own routes (S6)', () => {
+    expect(routeIds('/spray/w1/past')).toContain('/spray/$wallId/past');
+    expect(routeIds('/spray/w1/past/p1')).toContain('/spray/$wallId/past/$photoId');
+    expect(routeIds('/spray/w1/past')).not.toContain('/spray/$wallId/holds');
+  });
 });
+

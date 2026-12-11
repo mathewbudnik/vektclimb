@@ -189,3 +189,34 @@ describe('ProblemBrowser list', () => {
     expect(text(html())).not.toMatch(/\b(xp|level|division|territory|ink|crown|scout|bounty|league|due|overdue)\b/i);
   });
 });
+
+describe('ProblemBrowser on a past version (S6)', () => {
+  const htmlWith = (props: { remember?: boolean; canSet?: boolean; holdRequest?: { hold: string; n: number } | null }) =>
+    renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <ProblemBrowser wall={{ id: 'w1' }} gym={{ slug: 'sst', name: 'SST' }} photo={{ id: 'p1', ...PHOTO }} url="blob:abc" go={noop} {...props} />
+      </QueryClientProvider>,
+    );
+  it('with remember false starts from the defaults, not from what this session left on the wall', () => {
+    rememberVisit('w1', { ...DEFAULT_BROWSE, gmin: 3, vq: false, view: 'mine' }, null);
+    expect(htmlWith({})).toContain('Filters, 1 on');
+    const h = htmlWith({ remember: false });
+    expect(text(h)).not.toContain('Filters, ');
+    expect(h).toContain('aria-label="Sort"');
+  });
+  it('shows the hold chip with a Remove button, and counts it as a filter', () => {
+    rememberVisit('w1', { ...DEFAULT_BROWSE, hold: '11111111-1111-4111-8111-111111111111' }, null);
+    const h = htmlWith({});
+    expect(h).toContain('Filters, 1 on');
+    expect(h).toMatch(/<span[^>]*data-hold-chip[^>]*>/);
+    expect(text(h)).toContain('Uses the hold you picked');
+    expect(h).toMatch(/<button[^>]*aria-label="Remove Uses the hold you picked"/);
+  });
+  it('an empty past version has no Set a problem link', () => {
+    b = ready([page([], null, 0)]);
+    expect(text(htmlWith({}))).toContain('Set a problem');
+    const t = text(htmlWith({ canSet: false }));
+    expect(t).not.toContain('Set a problem');
+    expect(t).toContain('No problems on this wall yet.');
+  });
+});

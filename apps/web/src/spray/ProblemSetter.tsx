@@ -230,8 +230,11 @@ export function CheckStep({
   onPublish,
   onChanges,
   onBack,
+  canPublish = true,
 }: {
   kind: 'new' | 'draft' | 'published';
+  /** False for a draft on a photo from before a reset: it can be saved, never published. */
+  canPublish?: boolean;
   busy: boolean;
   summary: Summary;
   /** `I sent it`: publishing also logs a send of this problem. Only offered while there is still a Publish. */
@@ -255,7 +258,7 @@ export function CheckStep({
         {summary.tags.length > 0 && <p className="text-fg-muted">{summary.tags.join(' · ')}</p>}
       </div>
       {error}
-      {kind !== 'published' && (
+      {kind !== 'published' && canPublish && (
         <button type="button" role="switch" aria-checked={sentIt} data-sent-it onClick={() => onSentIt(!sentIt)} className={`vekt-press mx-4 mt-3 flex min-h-11 items-center justify-between gap-3 text-[15px] ${RING}`}>
           {iSentIt}
           <span aria-hidden="true" className={`relative h-6 w-10 shrink-0 rounded-full ring-1 ring-inset ring-hair-strong ${sentIt ? 'bg-fg' : 'bg-tile'}`}>
@@ -270,7 +273,7 @@ export function CheckStep({
         ) : (
           <>
             <button type="button" data-save disabled={busy} onClick={onDraft} className={BTN}>Save as draft</button>
-            <button type="button" data-save disabled={busy} onClick={onPublish} className={BTN}>Publish</button>
+            {canPublish && <button type="button" data-save disabled={busy} onClick={onPublish} className={BTN}>Publish</button>}
           </>
         )}
       </div>
@@ -493,6 +496,7 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
       {step === 'check' && (
         <CheckStep
           kind={problem ? problem.status : 'new'}
+          canPublish={!problem || problem.photo.current}
           busy={saving}
           summary={summary}
           sentIt={sentIt}

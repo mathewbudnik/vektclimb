@@ -80,3 +80,11 @@ describe('browseCopy', () => {
     expect(c.presetError(e('invalid', 'shape'))).toBe("Couldn't save. Check your connection and try again.");
   });
 });
+
+describe('the hold filter words (S6)', () => {
+  it('are the ones the sheet, the chip and the picker use', () => {
+    expect([c.holdRow, c.pickHold, c.holdChip, c.clearHold, c.pickerTitle, c.pickerHint, c.pickerShow, c.pickerCancel]).toEqual([
+      'Problems using a hold', 'Pick a hold', 'Uses the hold you picked', 'Clear', 'Pick a hold', 'Tap a hold on the photo.', 'Show problems using this hold', 'Cancel',
+    ]);
+  });
+});

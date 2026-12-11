@@ -8,9 +8,10 @@ import { BackButton } from '../gympage/GymPageLoading';
 import { TEXT_BUTTON } from '../lists/styles';
 import { useMe } from '../session';
 import { signedOut } from './api';
-import { PhotoViewer } from './PhotoViewer';
+import { HoldUsePhoto } from './HoldUsePhoto';
 import { offlineCached } from './browseCopy';
 import { angleLine } from './copy';
+import { pastLink } from './resetCopy';
 import { FootPresets } from './FootPresets';
 import { ProblemBrowser } from './ProblemBrowser';
 import { StaffPhotoPanel } from './StaffPhotoPanel';
@@ -39,23 +40,18 @@ const Quiet = ({ children }: { children: ReactNode }) => <div className="flex fl
 
 type PhotoUrl = ReturnType<typeof usePhotoUrl>;
 
-function Photo({ page, photoUrl: { url, failed, retry } }: { page: SprayWallPage; photoUrl: PhotoUrl }) {
+function Photo({ page, photoUrl: { url, failed, retry }, onShowProblems }: { page: SprayWallPage; photoUrl: PhotoUrl; onShowProblems: (holdId: string) => void }) {
   const { wall, gym } = page;
   const photo = wall.photo;
-  const [zoomed, setZoomed] = useState(false);
   if (!photo) return page.canEdit ? <p className="px-4 py-6 text-[15px] text-fg-muted">No photo yet.</p> : null;
   if (url)
     return (
-      <PhotoViewer
+      <HoldUsePhoto
         photo={photo}
         url={url}
         alt={`Photo of ${wall.name}, the ${wall.angleDeg}° spray wall at ${gym.name}`}
-        mode="view"
-        wheel="gated"
-        touch={zoomed ? 'none' : 'pan-y'}
-        onSettle={(v) => setZoomed(v.zoomed)}
-        className="w-full bg-tile"
-        style={{ aspectRatio: `${photo.width} / ${photo.height}`, maxHeight: '70dvh' }}
+        staff={page.canEdit && wall.status === 'published'}
+        onShowProblems={onShowProblems}
       />
     );
   if (failed)
@@ -77,6 +73,8 @@ function Loaded({ page, go, offline }: { page: SprayWallPage; go: (href: string)
   const { wall, gym } = page;
   // One photo fetch for the page: the photo and every thumbnail in the list use this URL.
   const photoUrl = usePhotoUrl(wall.photo?.id ?? null);
+  // Staff's `Show these problems` on the hold use readout narrows the list below to one hold.
+  const [holdRequest, setHoldRequest] = useState<{ hold: string; n: number } | null>(null);
   return (
     <article data-spray-wall-page={wall.id} className="flex flex-col pb-6">
       <p className="px-4 pt-3 pb-3 text-[15px] text-fg-muted">
@@ -84,13 +82,18 @@ function Loaded({ page, go, offline }: { page: SprayWallPage; go: (href: string)
         {page.canEdit && wall.status === 'draft' ? ' · Draft' : ''}
       </p>
       {offline && !(wall.status === 'published' && wall.photo) && <p role="status" className="px-4 pb-2 text-[13px] text-fg-muted">{offlineCached}</p>}
-      <Photo page={page} photoUrl={photoUrl} />
+      <Photo page={page} photoUrl={photoUrl} onShowProblems={(hold) => setHoldRequest((r) => ({ hold, n: (r?.n ?? 0) + 1 }))} />
       {wall.status === 'published' && wall.photo && (
         <>
           <div className="px-2 pt-2">
             <A href={`/spray/${encodeURIComponent(wall.id)}/new`} go={go} className={TEXT_BUTTON} data-set-problem="">Set a problem</A>
           </div>
-          <ProblemBrowser wall={wall} gym={gym} photo={wall.photo} url={photoUrl.url} go={go} userId={userId} />
+          <ProblemBrowser wall={wall} gym={gym} photo={wall.photo} url={photoUrl.url} go={go} userId={userId} holdRequest={holdRequest} />
+          {page.pastCount > 0 && (
+            <div className="px-2 pt-2">
+              <A href={`/spray/${encodeURIComponent(wall.id)}/past`} go={go} className={TEXT_BUTTON} data-past-versions="">{pastLink(page.pastCount)}</A>
+            </div>
+          )}
         </>
       )}
       {page.canEdit && <FootPresets wallId={wall.id} />}

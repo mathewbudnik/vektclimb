@@ -1,6 +1,6 @@
 import { SPRAY_HOLD_MIN_AREA_PX, polygonAreaPx, toPx, type PhotoSize, type Pt, type SprayHold } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
-import { UNDO_DEPTH, changeCount, edit, handleSizes, initEdit, isDirty, isSmallOnScreen, selectionOrder, targetAt, type EditAction, type EditState } from './holdEdits';
+import { UNDO_DEPTH, changeCount, edit, handleSizes, initEdit, isDirty, isSmallOnScreen, removedIds, copySource, reviewRemoval, selectionOrder, targetAt, type EditAction, type EditState } from './holdEdits';
 
 const photo: PhotoSize = { width: 2048, height: 1536 };
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -369,5 +369,89 @@ describe('isSmallOnScreen', () => {
     expect(isSmallOnScreen(sq, photo, 0.19)).toBe(true);
     expect(isSmallOnScreen(sq, photo, 1)).toBe(true);
     expect(isSmallOnScreen(sq, photo, 2)).toBe(false);
+  });
+});
+
+describe('removedIds (what a save takes off the wall)', () => {
+  const a = square(1, 0.2, 0.2);
+  const b = square(2, 0.5, 0.5);
+  const c = square(3, 0.8, 0.8);
+  it('is the ids in the saved set that are missing from the new one', () => {
+    expect(removedIds([a, b, c], [a, c])).toEqual([id(2)]);
+    expect(removedIds([a, b], [])).toEqual([id(1), id(2)]);
+  });
+  it('a reshaped hold is not removed', () => {
+    expect(removedIds([a, b], [a, { ...b, points: square(2, 0.52, 0.5).points }])).toEqual([]);
+  });
+  it('a hold removed and put back by undo is not removed', () => {
+    const s0 = initEdit(set([a, b]));
+    const s1 = run(s0, { type: 'select', id: id(2) }, { type: 'delete' });
+    expect(removedIds(s1.savedHolds, s1.holds)).toEqual([id(2)]);
+    const s2 = run(s1, { type: 'undo' });
+    expect(removedIds(s2.savedHolds, s2.holds)).toEqual([]);
+  });
+  it('new holds are not removed', () => {
+    expect(removedIds([a], [a, b])).toEqual([]);
+  });
+});
+
+describe('copyIn (copy outlines from the last photo)', () => {
+  const from: SprayHold[] = [square(11, 0.2, 0.2), square(12, 0.5, 0.5), square(13, 0.8, 0.8)];
+  it('fills an empty set with new ids and the same points, as one undo step', () => {
+    const s0 = initEdit(set([]));
+    const s1 = edit(s0, { type: 'copyIn', holds: from }, photo);
+    expect(s1.holds).toHaveLength(3);
+    expect(s1.holds.map((h) => h.points)).toEqual(from.map((h) => h.points));
+    expect(s1.holds.map((h) => h.id).filter((x) => from.some((f) => f.id === x))).toEqual([]);
+    expect(new Set(s1.holds.map((h) => h.id)).size).toBe(3);
+    expect(s1.past).toHaveLength(1);
+    const s2 = edit(s1, { type: 'undo' }, photo);
+    expect(s2.holds).toEqual([]);
+  });
+  it('is refused on a set that already has holds', () => {
+    const s0 = initEdit(set([square(1, 0.1, 0.1)]));
+    expect(edit(s0, { type: 'copyIn', holds: from }, photo)).toBe(s0);
+  });
+  it('is refused when there is nothing to copy', () => {
+    const s0 = initEdit(set([]));
+    expect(edit(s0, { type: 'copyIn', holds: [] }, photo)).toBe(s0);
+  });
+});
+
+describe('copySource (which photo to copy outlines from)', () => {
+  const entry = (id: string, version: number, width = 2048, height = 1536) => ({ id, version, width, height });
+  const cur = entry('p3', 3);
+  it('is the nearest older version when the shape matches', () => {
+    expect(copySource([cur, entry('p2', 2), entry('p1', 1)], cur)).toBe('p2');
+  });
+  it('skips nothing: a newer photo or the same one is never the source', () => {
+    expect(copySource([cur], cur)).toBeNull();
+    expect(copySource([entry('p4', 4), cur], cur)).toBeNull();
+    expect(copySource(null, cur)).toBeNull();
+    expect(copySource(undefined, cur)).toBeNull();
+  });
+  it('needs the width-to-height ratio within 2%', () => {
+    expect(copySource([cur, entry('p2', 2, 2048 * 1.019, 1536)], cur)).toBe('p2');
+    expect(copySource([cur, entry('p2', 2, 2048 * 1.03, 1536)], cur)).toBeNull();
+    expect(copySource([cur, entry('p2', 2, 1536, 2048)], cur)).toBeNull();
+  });
+});
+
+describe('reviewRemoval (the check before a save)', () => {
+  const none = { total: 0, drafts: 0, others: 0, problems: [] };
+  it('does not ask the worker when no hold is coming off', async () => {
+    let called = 0;
+    const out = await reviewRemoval([], async () => (called++, none));
+    expect(out).toEqual({ kind: 'save' });
+    expect(called).toBe(0);
+  });
+  it('saves when nothing uses the holds', async () => {
+    expect(await reviewRemoval(['h1'], async () => none)).toEqual({ kind: 'save' });
+  });
+  it('warns when a problem, a draft or an unseen problem uses them', async () => {
+    for (const r of [{ ...none, total: 1 }, { ...none, drafts: 1 }, { ...none, others: 1 }]) expect(await reviewRemoval(['h1'], async () => r)).toEqual({ kind: 'warn', check: r });
+  });
+  it('a refused or failed check is its own answer, not a save', async () => {
+    expect(await reviewRemoval(['h1'], async () => Promise.reject(new TypeError('offline')))).toEqual({ kind: 'failed' });
   });
 });

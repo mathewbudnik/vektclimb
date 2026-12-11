@@ -5,6 +5,12 @@ import { memo } from 'react';
 import { handleSizes } from './holdEdits';
 
 export type HoldStyle = 'plain' | 'selected' | (string & {});
+/** S6: a style `heat-0` to `heat-4` shades the hold by how many problems use it (the hold use heatmap). One ink, five steps; 0 is a dashed outline with no fill. */
+export const HEAT_OPACITY = [0, 0.2, 0.4, 0.6, 0.8] as const;
+const heatBin = (style: HoldStyle): 0 | 1 | 2 | 3 | 4 | null => {
+  const m = /^heat-([0-4])$/.exec(style);
+  return m ? (Number(m[1]) as 0 | 1 | 2 | 3 | 4) : null;
+};
 export type HoldPreview = { id: string; points: Pt[]; bad?: boolean } | null;
 
 type Props = {
@@ -24,10 +30,13 @@ const pointsAttr = (points: Pt[], photo: PhotoSize) => points.map((p) => `${(p[0
 const Outline = memo(function Outline({ id, points, photo, style, bad }: { id: string; points: Pt[]; photo: PhotoSize; style: HoldStyle; bad: boolean }) {
   const attr = pointsAttr(points, photo);
   const accent = bad ? 'stroke-red' : style === 'selected' ? 'stroke-yours' : 'stroke-white';
+  const heat = heatBin(style);
+  const dash = heat === 0 ? '4 3' : undefined;
   return (
     <g data-hold={id} data-hold-style={bad ? 'error' : style}>
-      <polygon points={attr} fill="none" stroke="black" strokeOpacity={0.45} strokeWidth={3} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-      <polygon points={attr} fill="none" className={accent} strokeWidth={style === 'selected' || bad ? 2 : 1.5} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+      {heat !== null && heat > 0 && <polygon points={attr} fill="currentColor" fillOpacity={HEAT_OPACITY[heat]} className="text-fg" stroke="none" />}
+      <polygon points={attr} fill="none" stroke="black" strokeOpacity={0.45} strokeWidth={3} strokeLinejoin="round" strokeDasharray={dash} vectorEffect="non-scaling-stroke" />
+      <polygon points={attr} fill="none" className={accent} strokeWidth={style === 'selected' || bad ? 2 : 1.5} strokeLinejoin="round" strokeDasharray={dash} vectorEffect="non-scaling-stroke" />
     </g>
   );
 });

@@ -12,14 +12,17 @@ let holdsQ: HoldsQ;
 let me: { isPending: boolean; isError: boolean; data: { id: string; profileComplete: boolean } | undefined };
 let photoUrl: { url: string | null; failed: boolean; retry: () => void };
 let backup: { baseVersion: number; holds: SprayHold[] } | null;
+let prevQ: HoldsQ;
+let historyQ: { data: { photos: { id: string; version: number; width: number; height: number; publishedAt: number; replacedAt: number | null; current: boolean; problemCount: number }[] } | null | undefined };
 vi.mock('./useSpray', () => ({ useSprayWall: () => wallQ }));
-vi.mock('./useHolds', () => ({ useHolds: () => holdsQ, useSaveHolds: () => ({ save: noop }) }));
+vi.mock('./useHolds', () => ({ useHolds: (id: string | null) => (id === 'p1' ? holdsQ : prevQ), useSaveHolds: () => ({ save: noop }) }));
+vi.mock('./useReset', () => ({ usePhotoHistory: () => historyQ }));
 vi.mock('./usePhotoUrl', () => ({ usePhotoUrl: () => photoUrl }));
 vi.mock('./holdsBackup', () => ({ readBackup: () => backup, writeBackup: () => {}, clearBackup: () => {} }));
 vi.mock('../session', async (orig) => ({ ...(await orig<typeof import('../session')>()), useMe: () => me }));
 vi.mock('@tanstack/react-router', () => ({ useRouter: () => ({ navigate: noop, history: { back: noop } }), useParams: () => ({ wallId: 'w1' }), useBlocker: () => {} }));
 
-const { HoldEditorView, SaveProblem, EditBar } = await import('./HoldEditor');
+const { HoldEditorView, SaveProblem, EditBar, RemovalCheck, CopyOutlines } = await import('./HoldEditor');
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const sq = (n: number): SprayHoldSet['holds'][number] => ({ id: id(n), points: [[0.1, 0.1], [0.2, 0.1], [0.2, 0.2], [0.1, 0.2]] });
@@ -49,6 +52,8 @@ beforeEach(() => {
   holdsQ = { ...ready(holdSet()), refetch: async () => ({ data: holdSet() }) };
   photoUrl = { url: 'blob:abc', failed: false, retry: noop };
   backup = null;
+  prevQ = { ...ready(undefined), isPending: true, refetch: async () => ({ data: undefined }) };
+  historyQ = { data: undefined };
   vi.stubGlobal('navigator', { onLine: true });
 });
 
@@ -253,3 +258,88 @@ describe('SaveProblem', () => {
     expect(text(view(new TypeError('x')))).toContain('Your changes are still on this phone.');
   });
 });
+
+describe('RemovalCheck (S6): the question before a save takes holds off', () => {
+  const none = { total: 0, drafts: 0, others: 0, problems: [] };
+  const row = (n: number) => ({ id: `p${n}`, name: `Otter ${n}`, grade: 3, sends: n, holds: 2 });
+  const view = (check: Parameters<typeof RemovalCheck>[0]['check'], removed = 2) =>
+    renderToStaticMarkup(<RemovalCheck removed={removed} check={check} onSave={noop} onKeep={noop} />);
+  it('lists the problems with the headline, as an alert whose first button takes focus', () => {
+    const h = view({ ...none, total: 3, problems: [row(1), row(2)] });
+    const t = text(h);
+    expect(h).toContain('role="alert"');
+    expect(t).toContain("You're taking off 2 holds used by 3 problems. The problems stay, with those holds shown as taken off the wall.");
+    expect(t).toContain('Otter 1 · V3 · 1 send · uses 2 of them');
+    expect(t).toContain('Otter 2 · V3 · 2 sends · uses 2 of them');
+    expect(t).toContain('And 1 more.');
+    expect(h).toMatch(/<ul[^>]*>[\s\S]*<li/);
+    expect(h).toMatch(/<button[^>]*data-save-anyway[^>]*>Save anyway<\/button>/);
+    expect(t.indexOf('Save anyway')).toBeLessThan(t.indexOf('Keep editing'));
+  });
+  it('drafts and problems you cannot see are told as lines', () => {
+    const t = text(view({ ...none, others: 2, drafts: 1 }));
+    expect(t).toContain('1 draft also uses them.');
+    expect(t).toContain("2 more problems you can't see use them.");
+    expect(t).toContain("You're taking off 2 holds. The problems that use them stay");
+  });
+  it('a failed check says so and still has both buttons', () => {
+    const h = view('failed');
+    expect(text(h)).toContain("Couldn't check which problems use these holds.");
+    expect(text(h)).toContain('Save anyway');
+    expect(text(h)).toContain('Keep editing');
+  });
+  it('the buttons are 44 px with inset focus rings', () => {
+    for (const el of view({ ...none, total: 1, problems: [row(1)] }).match(/<button[^>]*>/g) ?? []) {
+      expect(el, el).toContain('min-h-11');
+      expect(el, el).toContain('focus-visible:outline-offset-[-2px]');
+    }
+  });
+});
+
+describe('CopyOutlines (S6)', () => {
+  it('has the button and the note, 44 px', () => {
+    const h = renderToStaticMarkup(<CopyOutlines onCopy={noop} copied={null} />);
+    expect(text(h)).toContain('Copy holds from the last photo');
+    expect(text(h)).toContain('Use this only if the new photo was taken from the same spot. You can undo it.');
+    expect(h).toMatch(/<button[^>]*min-h-11[^>]*>Copy holds from the last photo<\/button>/);
+  });
+  it('after copying it says how many and what to do next', () => {
+    const h = renderToStaticMarkup(<CopyOutlines onCopy={noop} copied={120} />);
+    expect(h).toContain('role="status"');
+    expect(text(h)).toContain('Copied 120 holds. Check each one, then save.');
+    expect(text(h)).not.toContain('Copy holds from the last photo');
+  });
+});
+
+describe('HoldEditorView copy outlines (S6)', () => {
+  const photos = (over: { w?: number; h?: number } = {}) => ({
+    photos: [
+      { id: 'p1', version: 2, width: 2048, height: 1536, publishedAt: 2, replacedAt: null, current: true, problemCount: 0 },
+      { id: 'p0', version: 1, width: over.w ?? 2048, height: over.h ?? 1536, publishedAt: 1, replacedAt: 2, current: false, problemCount: 3 },
+    ],
+  });
+  const emptySet = () => holdSet([]);
+  beforeEach(() => {
+    holdsQ = { ...ready(emptySet()), refetch: async () => ({ data: emptySet() }) };
+    prevQ = { ...ready({ photoId: 'p0', width: 2048, height: 1536, version: 5, editable: false, holds: [sq(7), sq(8)] }), refetch: async () => ({ data: undefined }) };
+    historyQ = { data: photos() };
+  });
+  it('offers the copy on a current photo with no holds when the last photo has holds and the same shape', () => {
+    expect(text(html())).toContain('Copy holds from the last photo');
+  });
+  it('not when this photo already has holds', () => {
+    holdsQ = { ...ready(holdSet()), refetch: async () => ({ data: holdSet() }) };
+    expect(text(html())).not.toContain('Copy holds from the last photo');
+  });
+  it('not when the shape differs by 2% or more', () => {
+    historyQ = { data: photos({ w: 1920, h: 1536 }) };
+    expect(text(html())).not.toContain('Copy holds from the last photo');
+  });
+  it('not when the last photo has no holds, or there is no last photo', () => {
+    prevQ = { ...ready({ photoId: 'p0', width: 2048, height: 1536, version: 5, editable: false, holds: [] }), refetch: async () => ({ data: undefined }) };
+    expect(text(html())).not.toContain('Copy holds from the last photo');
+    historyQ = { data: { photos: [photos().photos[0]!] } };
+    expect(text(html())).not.toContain('Copy holds from the last photo');
+  });
+});
+

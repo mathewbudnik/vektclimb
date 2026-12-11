@@ -1,4 +1,4 @@
-// The filter sheet over a wall's problem list: a grade range, a foot rule, up to 3 styles, sent or not sent and liked only, with the number of problems
+// The filter sheet over a wall's problem list: a grade range, a foot rule, up to 3 styles, a hold, sent or not sent and liked only, with the number of problems
 // each choice leaves. Nothing applies until the last button.
 import { MAX_BOULDER_GRADE, SETTER_TAGS, SPRAY_BROWSE_TAGS_MAX, SPRAY_FOOT_RULES, gradeLabelOf } from '@vekt/shared';
 import { useState } from 'react';
@@ -6,9 +6,10 @@ import { pill } from '../design/pill';
 import { FIELD } from '../lists/styles';
 import { Sheet } from '../safety/PersonMenu';
 import { BUILTIN_SETTER_TAGS, tagName } from '../setter/tags';
-import { clearFilters, showCount } from './browseCopy';
+import { clearFilters, clearHold, holdChip, holdRow, pickHold, pickerTitle, showCount } from './browseCopy';
 import { clearedBrowse, setGrade, type BrowseState } from './browseFilter';
 import { CHIP, FOCUS_RING } from './chipStyle';
+import { HoldFilterPicker } from './HoldFilterPicker';
 import { stylesMax } from './problemsCopy';
 import { likedOnly, sentFilters, yourClimbing } from './socialCopy';
 
@@ -40,6 +41,8 @@ export function BrowseFilterSheet({
   onClose,
   count,
   onDraft,
+  photo,
+  url,
 }: {
   state: BrowseState;
   presets: { id: string; label: string }[];
@@ -49,8 +52,12 @@ export function BrowseFilterSheet({
   count: number | null;
   /** Hears every change, so the count can be asked for. */
   onDraft?: (s: BrowseState) => void;
+  /** The photo the list is on, so a hold can be picked from it (S6). Without it the sheet has no hold row. */
+  photo?: { id: string; width: number; height: number };
+  url?: string | null;
 }) {
   const [draft, setDraft] = useState(state);
+  const [picking, setPicking] = useState(false);
   const change = (next: BrowseState) => {
     setDraft(next);
     onDraft?.(next);
@@ -61,6 +68,22 @@ export function BrowseFilterSheet({
     ...Object.entries(SPRAY_FOOT_RULES).map(([key, label]) => ({ id: `builtin:${key}`, value: key, label })),
     ...presets.map((p) => ({ id: `preset:${p.id}`, value: `p:${p.id}`, label: p.label })),
   ];
+  if (picking && photo)
+    return (
+      <Sheet title={pickerTitle} onClose={() => setPicking(false)}>
+        <div className="max-h-[calc(85dvh-5rem)] overflow-y-auto">
+          <HoldFilterPicker
+            photo={photo}
+            url={url ?? null}
+            onPick={(hold) => {
+              change({ ...draft, hold });
+              setPicking(false);
+            }}
+            onCancel={() => setPicking(false)}
+          />
+        </div>
+      </Sheet>
+    );
   return (
     <Sheet title="Filter problems" onClose={onClose}>
       <div className="flex max-h-[calc(85dvh-5rem)] flex-col">
@@ -108,6 +131,16 @@ export function BrowseFilterSheet({
           </div>
           {full && <p className="text-[13px] text-fg-muted">{stylesMax}</p>}
         </div>
+        {photo && (
+          <div className="flex flex-col items-start gap-2">
+            <p className="text-[15px] font-medium">{holdRow}</p>
+            {draft.hold !== null && <p data-hold-chip className="inline-flex min-h-11 items-center rounded-full bg-tile px-4 text-[15px] ring-1 ring-inset ring-hair-strong">{holdChip}</p>}
+            <div className="flex flex-wrap gap-2">
+              <button type="button" data-pick-hold-row onClick={() => setPicking(true)} className={BTN}>{pickHold}</button>
+              {draft.hold !== null && <button type="button" data-clear-hold onClick={() => change({ ...draft, hold: null })} className={BTN}>{clearHold}</button>}
+            </div>
+          </div>
+        )}
         <div className="flex flex-col gap-2">
           <p className="text-[15px] font-medium">{yourClimbing}</p>
           <div role="radiogroup" aria-label={yourClimbing} className="flex flex-wrap gap-2">

@@ -165,3 +165,25 @@ describe('per user memory', () => {
     expect([...store.keys()]).toEqual(['other']);
   });
 });
+
+describe('the hold filter (S6)', () => {
+  const H = '11111111-1111-4111-8111-111111111111';
+  it('counts once in activeCount', () => {
+    expect(activeCount({ ...DEFAULT_BROWSE, hold: H })).toBe(1);
+    expect(activeCount({ ...DEFAULT_BROWSE, hold: H, setter: 'u9' })).toBe(2);
+  });
+  it('is never stored, and a stored value is dropped on read', () => {
+    writeBrowse('w1', { ...DEFAULT_BROWSE, hold: H, liked: true });
+    expect(store.get(KEY)).not.toContain(H);
+    expect(JSON.parse(store.get(KEY)!)).not.toHaveProperty('hold');
+    store.set(KEY, JSON.stringify({ liked: true, hold: H }));
+    expect(readBrowse('w1', known).hold).toBeNull();
+  });
+  it('a hold alone stores nothing', () => {
+    writeBrowse('w1', { ...DEFAULT_BROWSE, hold: H });
+    expect(store.has(KEY)).toBe(false);
+  });
+  it('clearing the filters drops the hold', () => {
+    expect(clearedBrowse({ ...DEFAULT_BROWSE, hold: H, view: 'mine' }).hold).toBeNull();
+  });
+});

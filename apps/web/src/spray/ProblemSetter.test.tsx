@@ -381,3 +381,18 @@ describe('hold edits after others sent the problem', () => {
     expect(h).not.toContain('data-hold-picker');
   });
 });
+
+describe('an old draft (S6)', () => {
+  const summary = { name: 'Quiet Otter', grade: 3, rule: 'Marked feet only', roles: 'Start: 2 holds', tags: [], angleDeg: 30 };
+  const view = (canPublish: boolean) =>
+    renderToStaticMarkup(<CheckStep kind="draft" busy={false} summary={summary} sentIt={false} onSentIt={noop} onDraft={noop} onPublish={noop} onChanges={noop} onBack={noop} canPublish={canPublish}><i /></CheckStep>);
+  it('keeps Save as draft and drops Publish and the I sent it switch when it cannot be published', () => {
+    const t = text(view(false));
+    expect(t).toContain('Save as draft');
+    expect(t).not.toMatch(/\bPublish\b/);
+    expect(view(false)).not.toContain('data-sent-it');
+  });
+  it('shows Publish when it can', () => {
+    expect(text(view(true))).toMatch(/\bPublish\b/);
+  });
+});

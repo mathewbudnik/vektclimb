@@ -3,6 +3,7 @@ import type { SprayWallPage } from '@vekt/shared';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { pill } from '../design/pill';
 import { publishError, uploadError } from './copy';
+import { cancel, publishAndReset, resetWarning } from './resetCopy';
 import { AddSprayWallSheet } from './AddSprayWallSheet';
 import { usePhotoUrl } from './usePhotoUrl';
 import { useSprayActions } from './useSpray';
@@ -10,6 +11,7 @@ import { useSprayActions } from './useSpray';
 export type Stage = 'idle' | 'preparing' | 'uploading' | 'publishing' | 'retiring';
 type PhotoUrl = { url: string | null; failed: boolean; retry: () => void };
 
+const RING = 'outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-fg';
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-fg';
 const TEXT_BUTTON = `vekt-press inline-flex min-h-11 items-center px-2 text-[15px] font-semibold underline underline-offset-4 ${FOCUS}`;
 const PICK = `${pill} cursor-pointer has-[:disabled]:opacity-40 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-[-2px] has-[:focus-visible]:outline-fg`;
@@ -51,11 +53,34 @@ function DraftPreview({ photo, name, draftUrl }: { photo: { width: number; heigh
   );
 }
 
+/** True when publishing would move problems or strand drafts: staff are shown the numbers first. */
+export const needsResetConfirm = (reset: SprayWallPage['reset']): boolean => reset !== null && reset.problems + reset.sends + reset.drafts > 0;
+
+function ResetWarning({ wall, reset, busy, onConfirm, onCancel }: { wall: string; reset: NonNullable<SprayWallPage['reset']>; busy: boolean; onConfirm: () => void; onCancel: () => void }) {
+  const [title, ...rest] = resetWarning(wall, reset);
+  return (
+    <div role="alert" data-reset-warning className="flex flex-col gap-2 border-y border-hair py-3">
+      <p className="text-[15px] leading-[1.4] font-semibold">{title}</p>
+      {rest.map((line) => (
+        <p key={line} className="text-[15px] leading-[1.4]">{line}</p>
+      ))}
+      <div className="flex flex-wrap items-center gap-2 pt-1">
+        <button type="button" data-reset-first autoFocus disabled={busy} onClick={onConfirm} className={`${pill} px-5 ${RING}`}>{publishAndReset}</button>
+        <button type="button" disabled={busy} onClick={onCancel} className={TEXT_BUTTON}>{cancel}</button>
+      </div>
+    </div>
+  );
+}
+
 type BodyProps = {
   page: SprayWallPage;
   stage: Stage;
   error: string;
   confirmRetire: boolean;
+  /** Publishing would reset the wall and the numbers are on screen: Publish and reset or Cancel. */
+  confirmReset: boolean;
+  onConfirmReset: () => void;
+  onCancelReset: () => void;
   draftUrl: PhotoUrl;
   onPick: (file: File) => void;
   onPublish: () => void;
@@ -68,7 +93,7 @@ type BodyProps = {
 };
 
 /** The panel's markup, with its state passed in so it can be rendered (and checked) as it is. */
-export function PanelBody({ page, stage, error, confirmRetire, draftUrl, onPick, onPublish, onAskRetire, onCancelRetire, onRetire, onEdit, go }: BodyProps) {
+export function PanelBody({ page, stage, error, confirmRetire, confirmReset, onConfirmReset, onCancelReset, draftUrl, onPick, onPublish, onAskRetire, onCancelRetire, onRetire, onEdit, go }: BodyProps) {
   const busy = stage !== 'idle';
   const { wall, gym, draftPhoto } = page;
   const line = STAGE_LINE[stage];
@@ -84,13 +109,19 @@ export function PanelBody({ page, stage, error, confirmRetire, draftUrl, onPick,
       {draftPhoto && (
         <div className="flex flex-col gap-2">
           <DraftPreview photo={draftPhoto} name={wall.name} draftUrl={draftUrl} />
-          <p className="text-[15px] leading-[1.4]">
-            Check the photo shows only the wall, with no one in it. Climbers at {gym.name} will see it once you publish.
-            {wall.photo ? ' It replaces the current photo.' : ''}
-          </p>
-          <button type="button" data-publish-photo disabled={busy} onClick={onPublish} className={`${pill} self-start px-5`}>
-            Publish this photo
-          </button>
+          {confirmReset && page.reset ? (
+            <ResetWarning wall={wall.name} reset={page.reset} busy={busy} onConfirm={onConfirmReset} onCancel={onCancelReset} />
+          ) : (
+            <>
+              <p className="text-[15px] leading-[1.4]">
+                Check the photo shows only the wall, with no one in it. Climbers at {gym.name} will see it once you publish.
+                {wall.photo ? ' It replaces the current photo.' : ''}
+              </p>
+              <button type="button" data-publish-photo disabled={busy} onClick={onPublish} className={`${pill} self-start px-5`}>
+                Publish this photo
+              </button>
+            </>
+          )}
         </div>
       )}
       {error && <p role="alert" className="text-[15px]">{error}</p>}
@@ -133,6 +164,7 @@ export function StaffPhotoPanel({ page, go, onRetired }: { page: SprayWallPage; 
   const [stage, setStage] = useState<Stage>('idle');
   const [error, setError] = useState('');
   const [confirmRetire, setConfirmRetire] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
   const [editing, setEditing] = useState(false);
   const unmounted = useRef(new AbortController());
   useEffect(() => {
@@ -155,15 +187,23 @@ export function StaffPhotoPanel({ page, go, onRetired }: { page: SprayWallPage; 
     return true;
   }
 
+  const publish = () => page.draftPhoto && void run('publishing', () => actions.publish(page.wall.id, page.draftPhoto!.id), publishError);
+
   const body: ReactNode = (
     <PanelBody
       page={page}
       stage={stage}
       error={error}
       confirmRetire={confirmRetire}
+      confirmReset={confirmReset}
+      onConfirmReset={() => {
+        setConfirmReset(false);
+        publish();
+      }}
+      onCancelReset={() => setConfirmReset(false)}
       draftUrl={draftUrl}
-      onPick={(file) => void run('preparing', () => actions.upload(page.wall.id, file, setStage, unmounted.current.signal), uploadError)}
-      onPublish={() => page.draftPhoto && void run('publishing', () => actions.publish(page.wall.id, page.draftPhoto!.id), publishError)}
+      onPick={(file) => (setConfirmReset(false), void run('preparing', () => actions.upload(page.wall.id, file, setStage, unmounted.current.signal), uploadError))}
+      onPublish={() => (needsResetConfirm(page.reset) ? setConfirmReset(true) : publish())}
       onAskRetire={() => setConfirmRetire(true)}
       onCancelRetire={() => setConfirmRetire(false)}
       onRetire={() => void run('retiring', () => actions.retire(page.wall.id), () => "Couldn't retire the wall. Check your connection and try again.").then((ok) => {

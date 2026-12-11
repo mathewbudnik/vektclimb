@@ -27,6 +27,19 @@ export const moreError = "Couldn't load more. Try again.";
 export const offlineCached = "You're offline. Showing what was loaded earlier.";
 export const offlineMissing = "You're offline. These problems need a connection.";
 
+// Filtering by a hold (S6).
+export const holdRow = 'Problems using a hold';
+export const pickHold = 'Pick a hold';
+export const holdChip = 'Uses the hold you picked';
+export const clearHold = 'Clear';
+export const pickerTitle = 'Pick a hold';
+export const pickerHint = 'Tap a hold on the photo.';
+export const pickerShow = 'Show problems using this hold';
+export const pickerCancel = 'Cancel';
+export const pickerHelp = 'Pinch or use the zoom buttons to zoom. Drag to move around. Tap a hold to pick it. With a keyboard, use Select a hold below.';
+export const noHoldsOnPhoto = 'No holds are marked on this photo.';
+export const holdPicked = 'Hold picked.';
+
 export const goneLine = (n: number): string => (n === 1 ? '1 hold taken off' : `${n} holds taken off`);
 export const draft = 'Draft';
 export const hidden = 'Hidden by the gym';

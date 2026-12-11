@@ -9,8 +9,8 @@ import { FIELD, TEXT_BUTTON } from '../lists/styles';
 import { isCursorRefused, sprayBrowseKey } from './browseApi';
 import { BrowseFilterSheet } from './BrowseFilterSheet';
 import * as copy from './browseCopy';
-import { activeCount, clearedBrowse, writeBrowse, type BrowseState } from './browseFilter';
-import { rememberVisit, startVisit } from './browseSession';
+import { DEFAULT_BROWSE, activeCount, clearedBrowse, type BrowseState } from './browseFilter';
+import { persistVisit, startVisitFor } from './browseSession';
 import { FOCUS_RING } from './chipStyle';
 import { ProblemCard } from './ProblemCard';
 import { problemHref } from './problemNav';
@@ -29,6 +29,9 @@ export function ProblemBrowser({
   url,
   go,
   userId,
+  remember = true,
+  canSet = true,
+  holdRequest = null,
 }: {
   wall: { id: string };
   gym: { slug: string; name: string };
@@ -37,8 +40,14 @@ export function ProblemBrowser({
   go: (href: string) => void;
   /** Whose remembered filters these are. */
   userId?: string;
+  /** False on a past version: the list starts from the defaults and neither keeps its filters nor changes the wall's remembered ones. */
+  remember?: boolean;
+  /** False on a past version: an empty list has no `Set a problem` link. */
+  canSet?: boolean;
+  /** Staff's `Show these problems` on the hold use readout: the list narrows to this hold. `n` makes the same hold ask again. */
+  holdRequest?: { hold: string; n: number } | null;
 }) {
-  const [visit] = useState(() => startVisit(wall.id, KNOWN, userId));
+  const [visit] = useState(() => startVisitFor(remember, wall.id, KNOWN, userId));
   const [state, setState] = useState<BrowseState>(visit.state);
   const key = browseKey(photo.id, state);
   const [setterName, setSetterName] = useState(visit.setterName);
@@ -48,6 +57,7 @@ export function ProblemBrowser({
   const [focusAt, setFocusAt] = useState<number | null>(null);
   const filtersButton = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLUListElement>(null);
+  const section = useRef<HTMLElement>(null);
 
   const browse = useBrowse(photo.id, state);
   const rules = useFootRules(wall.id);
@@ -67,9 +77,18 @@ export function ProblemBrowser({
 
   // What the list looks like is kept for the visit (going back from a problem) and the filters for next time.
   useEffect(() => {
-    rememberVisit(wall.id, state, setterName);
-    writeBrowse(wall.id, state, userId);
-  }, [wall.id, state, setterName, userId]);
+    persistVisit(remember, wall.id, state, setterName, userId);
+  }, [remember, wall.id, state, setterName, userId]);
+
+  // The hold use readout asks for the problems that use one hold: every other narrowing choice is dropped, and the list scrolls into view.
+  useEffect(() => {
+    if (!holdRequest) return;
+    setState((s) => ({ ...clearedBrowse({ ...DEFAULT_BROWSE, view: 'all', sort: s.sort }), hold: holdRequest.hold }));
+    setText('');
+    setSetterName(null);
+    section.current?.scrollIntoView?.({ block: 'start' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [holdRequest?.n]);
 
   // The search is applied 300 ms after the last keystroke.
   useEffect(() => {
@@ -133,7 +152,7 @@ export function ProblemBrowser({
           ) : (
             <>
               <p className="text-[15px] text-fg-muted">{copy.emptyWall}</p>
-              <a href={`/spray/${encodeURIComponent(wall.id)}/new`} onClick={(e) => (e.preventDefault(), go(`/spray/${encodeURIComponent(wall.id)}/new`))} className={TEXT_BUTTON}>Set a problem</a>
+              {canSet && <a href={`/spray/${encodeURIComponent(wall.id)}/new`} onClick={(e) => (e.preventDefault(), go(`/spray/${encodeURIComponent(wall.id)}/new`))} className={TEXT_BUTTON}>Set a problem</a>}
             </>
           )}
         </div>
@@ -170,7 +189,7 @@ export function ProblemBrowser({
   }
 
   return (
-    <section data-problems className="flex flex-col pt-4">
+    <section ref={section} data-problems className="flex flex-col pt-4">
       <div className="flex items-baseline gap-2 px-4 pb-2">
         <h2 id="problems-h" className="text-[17px] font-semibold">Problems</h2>
         <span role="status" data-count className="text-[15px] text-fg-muted">{total === null ? '' : `· ${total}`}</span>
@@ -235,6 +254,14 @@ export function ProblemBrowser({
               </button>
             </span>
           )}
+          {state.hold && (
+            <span data-hold-chip className="inline-flex min-h-11 items-center gap-1 rounded-full bg-tile pl-4 text-[15px] ring-1 ring-inset ring-hair-strong">
+              {copy.holdChip}
+              <button type="button" aria-label={`Remove ${copy.holdChip}`} onClick={() => setState({ ...state, hold: null })} className={`vekt-press grid min-h-11 min-w-11 place-items-center rounded-full ${FOCUS_RING}`}>
+                <span aria-hidden="true" className="text-[20px] leading-none">×</span>
+              </button>
+            </span>
+          )}
         </div>
       </div>
       {pages && (offline || (browse.isError && browse.error instanceof TypeError)) && <p role="status" className="px-4 pb-2 text-[13px] text-fg-muted">{copy.offlineCached}</p>}
@@ -267,6 +294,8 @@ export function ProblemBrowser({
           state={state}
           presets={rules.data?.presets ?? []}
           count={count}
+          photo={photo}
+          url={url}
           onDraft={setDraft}
           onClose={closeSheet}
           onApply={(s) => {

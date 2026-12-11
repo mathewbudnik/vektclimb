@@ -52,3 +52,26 @@ describe('HoldLayer', () => {
     expect(render({ styleOf: (hid) => (hid === id(2) ? 'start' : 'plain') })).toContain('data-hold-style="start"');
   });
 });
+
+describe('heat styles (S6 hold use)', () => {
+  const heat = (n: number) => render({ styleOf: (hid) => (hid === id(1) ? `heat-${n}` : 'plain') });
+  it('a used bin has a fill in the text colour at a rising opacity, with the outline still drawn', () => {
+    for (const [n, o] of [[1, '0.2'], [2, '0.4'], [3, '0.6'], [4, '0.8']] as const) {
+      const h = heat(n);
+      expect(h).toContain(`fill-opacity="${o}"`);
+      expect(h).toContain(`data-hold-style="heat-${n}"`);
+      // Two outline strokes for each hold plus the fill of the shaded one.
+      expect(h.match(/<polygon/g)).toHaveLength(5);
+    }
+  });
+  it('bin 0 is a dashed outline with no fill', () => {
+    const h = heat(0);
+    expect(h).not.toContain('fill-opacity');
+    expect(h).toContain('stroke-dasharray="4 3"');
+    expect(h.match(/<polygon/g)).toHaveLength(4);
+  });
+  it('plain holds are as before: no fill, no dash', () => {
+    expect(render()).not.toContain('fill-opacity');
+    expect(render()).not.toContain('stroke-dasharray');
+  });
+});

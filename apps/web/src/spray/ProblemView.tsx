@@ -20,6 +20,7 @@ import { PhotoViewer } from './PhotoViewer';
 import { Legend, ProblemLayer } from './ProblemLayer';
 import { hasSends, hiddenLine, removedLine, roleSummaryText, saveError } from './problemsCopy';
 import { navigateOptions, neighbours, problemHref } from './problemNav';
+import { oldDraftLine, oldProblemLine, seeWallNow } from './resetCopy';
 import { useBrowse } from './useBrowse';
 import { useHolds } from './useHolds';
 import { usePhotoUrl } from './usePhotoUrl';
@@ -207,6 +208,21 @@ function Placeholder({ card, photoId, steps, offline }: { card: SprayProblemCard
   );
 }
 
+/** Back on a direct load: the past photo's list for a problem on an old photo, the wall otherwise. */
+export const problemBackFallback = (p: SprayProblem): string => `/spray/${encodeURIComponent(p.wall.id)}${p.photo.current ? '' : `/past/${encodeURIComponent(p.photo.id)}`}`;
+
+/** A problem on a photo from before a reset says so, with the way to the wall now. Nothing on the current photo. */
+export function ResetBanner({ p, go }: { p: SprayProblem; go: (href: string) => void }) {
+  if (p.photo.current) return null;
+  const draft = p.status === 'draft' && p.own;
+  return (
+    <div data-reset-banner className="flex flex-col items-start gap-1 px-4 pt-3">
+      <p role="status" className="text-[15px] leading-[1.4]">{draft ? oldDraftLine : oldProblemLine(p.photo.replacedAt)}</p>
+      <A href={`/spray/${encodeURIComponent(p.wall.id)}`} go={go} className={`${TEXT_BUTTON} -ml-2`}>{seeWallNow}</A>
+    </div>
+  );
+}
+
 type Tab = 'activity' | 'comments';
 
 /** Logging, your logs, the grade, and Activity / Comments for a published problem. The page keys it by problem, so Next and Previous start fresh. */
@@ -273,6 +289,7 @@ function Loaded({ p, go, steps, offline }: { p: SprayProblem; go: (href: string)
       {offline && <p role="status" className="px-4 pb-2 text-[13px] text-fg-muted">{offlineCached}</p>}
       {steps && <StepRow steps={steps} />}
       <Photo p={p} dim={dim} k={k} onSettle={(s) => setK(s.k)} />
+      <ResetBanner p={p} go={go} />
       <DimSwitch on={dim} onChange={setDim} />
       <Legend />
       <p data-role-list className="px-4 text-[15px] leading-[1.4]">{roleSummaryText(roleCounts(p.holds.map((h) => ({ r: h.role }))))}</p>
@@ -416,7 +433,7 @@ export function ProblemViewScreen() {
   const { problemId } = useParams({ from: '/spray/problem/$problemId' });
   const { list } = useSearch({ from: '/spray/problem/$problemId' });
   const go: Go = (href, opts) => void router.navigate(navigateOptions(href, opts));
-  // With no earlier screen in the app (a shared link), back goes to this problem's wall once it is known, else the map.
-  const wall = useProblem(problemId, false).data?.wall.id;
-  return <ProblemViewView problemId={problemId} list={list} go={go} back={<SprayBack go={go} fallback={wall ? `/spray/${encodeURIComponent(wall)}` : '/'} />} />;
+  // With no earlier screen in the app (a shared link), back goes to this problem's wall (its past version, on an old photo) once it is known, else the map.
+  const known = useProblem(problemId, false).data;
+  return <ProblemViewView problemId={problemId} list={list} go={go} back={<SprayBack go={go} fallback={known ? problemBackFallback(known) : '/'} />} />;
 }

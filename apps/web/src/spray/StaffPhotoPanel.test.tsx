@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../session';
 import { publishError, uploadError } from './copy';
-import { PanelBody } from './StaffPhotoPanel';
+import { PanelBody, needsResetConfirm } from './StaffPhotoPanel';
 
 const noop = () => {};
 const photo = (id: string) => ({ id, width: 2048, height: 1536, version: null });
@@ -19,7 +19,7 @@ const page = (over: Partial<SprayWallPage> = {}): SprayWallPage => ({
 });
 const body = (over: Partial<Parameters<typeof PanelBody>[0]> = {}) =>
   renderToStaticMarkup(
-    <PanelBody page={page()} stage="idle" error="" confirmRetire={false} draftUrl={{ url: 'blob:x', failed: false, retry: noop }} onPick={noop} onPublish={noop} onAskRetire={noop} onCancelRetire={noop} onRetire={noop} onEdit={noop} {...over} />,
+    <PanelBody page={page()} stage="idle" error="" confirmRetire={false} confirmReset={false} onConfirmReset={noop} onCancelReset={noop} draftUrl={{ url: 'blob:x', failed: false, retry: noop }} onPick={noop} onPublish={noop} onAskRetire={noop} onCancelRetire={noop} onRetire={noop} onEdit={noop} {...over} />,
   );
 const text = (h: string) => h.replace(/<[^>]*>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ');
 
@@ -88,5 +88,48 @@ describe('StaffPhotoPanel body', () => {
     const t = text(body({ page: page({ draftPhoto: photo('d1') }), draftUrl: { url: null, failed: true, retry: noop } }));
     expect(t).toContain("Couldn't load the photo.");
     expect(t).toContain('Try again');
+  });
+});
+
+describe('the reset warning (S6)', () => {
+  const published = (over: Partial<SprayWallPage> = {}) =>
+    page({ draftPhoto: photo('d1'), wall: { ...page().wall, status: 'published', photo: { ...photo('c1'), version: 1 } }, ...over });
+  const reset = { problems: 7, sends: 31, drafts: 2 };
+  it('needsResetConfirm is false for null and all zeros, true otherwise', () => {
+    expect(needsResetConfirm(null)).toBe(false);
+    expect(needsResetConfirm({ problems: 0, sends: 0, drafts: 0 })).toBe(false);
+    expect(needsResetConfirm({ problems: 1, sends: 0, drafts: 0 })).toBe(true);
+    expect(needsResetConfirm({ problems: 0, sends: 0, drafts: 1 })).toBe(true);
+    expect(needsResetConfirm(reset)).toBe(true);
+  });
+  it('with confirmReset it shows the warning with all three numbers and the two buttons', () => {
+    const h = body({ page: published({ reset }), confirmReset: true });
+    const t = text(h);
+    expect(t).toContain('Publishing this photo resets 40° wall.');
+    expect(t).toContain('7 problems on the current photo move to Past versions, with their 31 sends. Climbers can still open and log them there.');
+    expect(t).toContain("2 drafts on the current photo can't be published after this.");
+    expect(t).toContain("Holds need marking again on the new photo. This can't be undone.");
+    expect(h).toMatch(/<div[^>]*role="alert"[^>]*data-reset-warning|<div[^>]*data-reset-warning[^>]*role="alert"/);
+    expect(t).toContain('Publish and reset');
+    expect(t).toContain('Cancel');
+    // The press that asked is replaced by the answer: no second Publish this photo button.
+    expect(h).not.toContain('data-publish-photo');
+    expect(t.indexOf('Publish and reset')).toBeLessThan(t.indexOf('Cancel'));
+  });
+  it('buttons are 44 px with inset focus rings, and the first takes focus', () => {
+    const h = body({ page: published({ reset }), confirmReset: true });
+    const buttons = h.match(/<button[^>]*>(?:Publish and reset|Cancel)<\/button>/g) ?? [];
+    expect(buttons).toHaveLength(2);
+    for (const b of buttons) expect(b).toContain('focus-visible:outline-offset-[-2px]');
+    expect(h).toContain('data-reset-first');
+  });
+  it('with confirmReset false it is S1\'s preview, with the Publish this photo button', () => {
+    const h = body({ page: published({ reset }) });
+    expect(h).toContain('data-publish-photo');
+    expect(text(h)).not.toContain('Publishing this photo resets');
+  });
+  it('confirmReset with no reset numbers falls back to the preview', () => {
+    const h = body({ page: published({ reset: null }), confirmReset: true });
+    expect(h).toContain('data-publish-photo');
   });
 });

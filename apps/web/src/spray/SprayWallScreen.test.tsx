@@ -191,3 +191,31 @@ describe('SprayWallView', () => {
     }
   });
 });
+
+describe('SprayWallView and the reset (S6)', () => {
+  it('has Past versions (n) under the list when the wall has past versions, as a 44 px link', () => {
+    q = ready(page({ pastCount: 2 }));
+    const h = html();
+    const a = h.match(/<a[^>]*data-past-versions[^>]*>[^<]*<\/a>/)?.[0] ?? '';
+    expect(a).toContain('href="/spray/w1/past"');
+    expect(a).toContain('Past versions (2)');
+    expect(a).toContain('min-h-11');
+    expect(h.indexOf('data-problem-browser')).toBeLessThan(h.indexOf('data-past-versions'));
+  });
+  it('has no link without past versions', () => {
+    expect(html()).not.toContain('data-past-versions');
+  });
+  it('staff of a published wall get the hold use toggle; other climbers do not', () => {
+    q = ready(page({ canEdit: true }));
+    const h = html();
+    expect(h).toMatch(/<button[^>]*aria-pressed="false"[^>]*>Show hold use<\/button>/);
+    expect(h.indexOf('data-spray-photo')).toBeLessThan(h.indexOf('Show hold use'));
+    q = ready(page({ canEdit: false }));
+    expect(text(html())).not.toContain('Show hold use');
+  });
+  it('a draft wall has no heatmap toggle', () => {
+    q = ready(page({ canEdit: true, angleLocked: false, wall: { ...page().wall, status: 'draft' } }));
+    expect(text(html())).not.toContain('Show hold use');
+  });
+});
+

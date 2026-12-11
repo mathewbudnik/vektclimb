@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../session';
-import { zoomHint, holdCount, leavePrompt, loadTheirsConfirm, restorePrompt, saveError, unsaved, viewerHelp } from './holdsCopy';
+import { checkFailed, copiedLine, copyHoldsButton, copyHoldsNote, holdCheckHeadline, holdCheckLines, keepEditing, saveAnyway, shouldWarn, zoomHint, holdCount, leavePrompt, loadTheirsConfirm, restorePrompt, saveError, unsaved, viewerHelp } from './holdsCopy';
 
 const err = (status: number, code: string, extra: Record<string, unknown> = {}) => Object.assign(new ApiError(status, code), extra);
 
@@ -54,5 +54,53 @@ describe('prompts and help', () => {
   it('uses no game words and no "due"', () => {
     const all = [restorePrompt, leavePrompt, loadTheirsConfirm, viewerHelp('edit'), saveError(err(409, 'holds_changed'))].join(' ');
     expect(all).not.toMatch(/\b(xp|level|division|territory|ink|crown|scout|bounty|due|overdue)\b/i);
+  });
+});
+
+describe('the removed-hold check', () => {
+  const none = { total: 0, drafts: 0, others: 0, problems: [] };
+  const row = (n: number) => ({ id: `p${n}`, name: `Otter ${n}`, grade: 3, sends: n, holds: 2 });
+  it('warns when any of the three is above 0', () => {
+    expect(shouldWarn(none)).toBe(false);
+    expect(shouldWarn({ ...none, total: 1 })).toBe(true);
+    expect(shouldWarn({ ...none, drafts: 1 })).toBe(true);
+    expect(shouldWarn({ ...none, others: 1 })).toBe(true);
+  });
+  it('the headline counts the removed holds and the problems that use them', () => {
+    expect(holdCheckHeadline(2, 3)).toBe("You're taking off 2 holds used by 3 problems. The problems stay, with those holds shown as taken off the wall.");
+    expect(holdCheckHeadline(1, 1)).toBe("You're taking off 1 hold used by 1 problem. The problems stay, with those holds shown as taken off the wall.");
+    // Only drafts or problems you can't see use them: no count of listed problems.
+    expect(holdCheckHeadline(2, 0)).toBe("You're taking off 2 holds. The problems that use them stay, with those holds shown as taken off the wall.");
+  });
+  it('lines for total only: one row per problem, then nothing else', () => {
+    expect(holdCheckLines({ ...none, total: 1, problems: [row(1)] })).toEqual(['Otter 1 · V3 · 1 send · uses 2 of them']);
+  });
+  it('a problem with no grade and 0 sends reads plainly', () => {
+    expect(holdCheckLines({ ...none, total: 1, problems: [{ ...row(0), grade: null }] })).toEqual(['Otter 0 · V? · 0 sends · uses 2 of them']);
+  });
+  it('adds And {more} more when the list is shorter than the total', () => {
+    expect(holdCheckLines({ ...none, total: 5, problems: [row(1), row(2)] })).toEqual(['Otter 1 · V3 · 1 send · uses 2 of them', 'Otter 2 · V3 · 2 sends · uses 2 of them', 'And 3 more.']);
+  });
+  it('drafts only', () => {
+    expect(holdCheckLines({ ...none, drafts: 2 })).toEqual(['2 drafts also use them.']);
+    expect(holdCheckLines({ ...none, drafts: 1 })).toEqual(['1 draft also uses them.']);
+  });
+  it("others only: problems you can't see", () => {
+    expect(holdCheckLines({ ...none, others: 2 })).toEqual(["2 more problems you can't see use them."]);
+    expect(holdCheckLines({ ...none, others: 1 })).toEqual(["1 more problem you can't see uses them."]);
+  });
+  it('all three together, in order', () => {
+    expect(holdCheckLines({ total: 3, drafts: 1, others: 2, problems: [row(1)] })).toEqual([
+      'Otter 1 · V3 · 1 send · uses 2 of them',
+      'And 2 more.',
+      '1 draft also uses them.',
+      "2 more problems you can't see use them.",
+    ]);
+  });
+  it('the words of the buttons, the failed check and copying outlines', () => {
+    expect([saveAnyway, keepEditing, checkFailed]).toEqual(['Save anyway', 'Keep editing', "Couldn't check which problems use these holds."]);
+    expect([copyHoldsButton, copyHoldsNote]).toEqual(['Copy holds from the last photo', 'Use this only if the new photo was taken from the same spot. You can undo it.']);
+    expect(copiedLine(120)).toBe('Copied 120 holds. Check each one, then save.');
+    expect(copiedLine(1)).toBe('Copied 1 hold. Check each one, then save.');
   });
 });

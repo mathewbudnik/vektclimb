@@ -87,3 +87,30 @@ describe('BrowseFilterSheet', () => {
     expect(html({ ...DEFAULT_BROWSE, liked: true })).toMatch(/role="switch"[^>]*aria-checked="true"[^>]*>\s*Liked only/);
   });
 });
+
+describe('the hold filter row (S6)', () => {
+  const H = '11111111-1111-4111-8111-111111111111';
+  const withPhoto = (state: BrowseState = DEFAULT_BROWSE) =>
+    renderToStaticMarkup(<BrowseFilterSheet state={state} presets={[]} onApply={noop} onClose={noop} count={5} photo={{ id: 'p1', width: 2048, height: 1536 }} url="blob:x" />);
+  it('has Problems using a hold and a Pick a hold button when the sheet knows the photo', () => {
+    const h = withPhoto();
+    expect(text(h)).toContain('Problems using a hold');
+    expect(h).toMatch(/<button[^>]*data-pick-hold-row[^>]*>Pick a hold<\/button>/);
+    expect(text(h)).not.toContain('Uses the hold you picked');
+  });
+  it('shows the chip and Clear once a hold is picked', () => {
+    const h = withPhoto({ ...DEFAULT_BROWSE, hold: H });
+    expect(text(h)).toContain('Uses the hold you picked');
+    expect(h).toMatch(/<button[^>]*>Clear<\/button>/);
+    expect(text(h)).toContain('Pick a hold');
+  });
+  it('has no row without a photo (as before)', () => {
+    expect(text(html())).not.toContain('Problems using a hold');
+  });
+  it('the new buttons have 44 px and an inset focus ring', () => {
+    for (const el of withPhoto({ ...DEFAULT_BROWSE, hold: H }).match(/<button[^>]*data-(?:pick-hold-row|clear-hold)[^>]*>/g) ?? []) {
+      expect(el, el).toContain('min-h-11');
+      expect(el, el).toContain('focus-visible:outline-offset-[-2px]');
+    }
+  });
+});

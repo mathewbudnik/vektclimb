@@ -1,7 +1,7 @@
 // The hold editor (/spray/$wallId/holds): staff mark the holds on a wall's published photo. View mode pans and zooms; Edit mode taps to
 // place a hold, then drags its points. One explicit Save sends the whole set. `HoldEditorView` is router-free (tests render it).
 import { useBlocker, useParams, useRouter } from '@tanstack/react-router';
-import { checkHold, moveBy, roundCoord, type PhotoSize, type Pt, type SprayHold, type SprayHoldSet, type SprayWallPage } from '@vekt/shared';
+import { checkHold, moveBy, roundCoord, type PhotoSize, type Pt, type SprayHold, type SprayHoldCheck, type SprayHoldSet, type SprayWallPage } from '@vekt/shared';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
 import { pill } from '../design/pill';
@@ -14,13 +14,15 @@ import { angleLine } from './copy';
 import type { Intent, Mode } from './gesture';
 import { clearBackup, readBackup, writeBackup, type Backup } from './holdsBackup';
 import { HoldLayer, type HoldPreview } from './HoldLayer';
-import { changeCount, edit, initEdit, isDirty, isSmallOnScreen, selectionOrder, targetAt, type EditAction, type EditState } from './holdEdits';
-import { holdCount, leavePrompt, loadTheirsConfirm, restorePrompt, saveError, unsaved, zoomHint } from './holdsCopy';
+import { changeCount, copySource, edit, initEdit, isDirty, isSmallOnScreen, removedIds, reviewRemoval, selectionOrder, targetAt, type EditAction, type EditState } from './holdEdits';
+import { checkFailed, copiedLine, copyHoldsButton, copyHoldsNote, holdCheckHeadline, holdCheckLines, holdCount, keepEditing, leavePrompt, loadTheirsConfirm, restorePrompt, saveAnyway, saveError, unsaved, zoomHint } from './holdsCopy';
 import { PhotoViewer, type KeyContext } from './PhotoViewer';
 import { toNorm, toPhotoPx, type View } from './viewer';
 import { usePhotoUrl } from './usePhotoUrl';
 import { useSprayWall } from './useSpray';
 import { useHolds, useSaveHolds } from './useHolds';
+import { checkHolds } from './resetApi';
+import { usePhotoHistory } from './useReset';
 
 export type Guard = { blocked: boolean; proceed: () => void; stay: () => void };
 /** Blocks leaving the screen while there are unsaved changes. The router's blocker in the app, nothing in tests. */
@@ -65,6 +67,38 @@ function Ask({ text, yes, no, onYes, onNo, name }: { text: string; yes: string; 
         <button type="button" onClick={onYes} className={BTN}>{yes}</button>
         <button type="button" onClick={onNo} className={BTN}>{no}</button>
       </div>
+    </div>
+  );
+}
+
+/** The question before a save takes holds off the wall: which problems use them. They stay either way, with the hold shown as taken off. */
+export function RemovalCheck({ removed, check, onSave, onKeep }: { removed: number; check: SprayHoldCheck | 'failed'; onSave: () => void; onKeep: () => void }) {
+  const lines = check === 'failed' ? [] : holdCheckLines(check);
+  return (
+    <div role="alert" data-ask="removal" className="flex flex-col items-start gap-1 border-b border-hair px-4 py-2">
+      <p className="text-[15px] leading-[1.4]">{check === 'failed' ? checkFailed : holdCheckHeadline(removed, check.total)}</p>
+      {lines.length > 0 && (
+        <ul className="flex max-h-40 w-full flex-col gap-1 overflow-y-auto text-[15px] leading-[1.4]">
+          {lines.map((l) => (
+            <li key={l}>{l}</li>
+          ))}
+        </ul>
+      )}
+      <div className="flex flex-wrap gap-2 pt-1">
+        <button type="button" data-save-anyway autoFocus onClick={onSave} className={BTN}>{saveAnyway}</button>
+        <button type="button" onClick={onKeep} className={BTN}>{keepEditing}</button>
+      </div>
+    </div>
+  );
+}
+
+/** On a new photo with no holds yet: copy the last photo's outlines as a starting point. After it, how many were copied. */
+export function CopyOutlines({ onCopy, copied }: { onCopy: () => void; copied: number | null }) {
+  if (copied !== null) return <p role="status" data-copied className="shrink-0 border-b border-hair px-4 py-2 text-[15px] leading-[1.4]">{copiedLine(copied)}</p>;
+  return (
+    <div data-copy-outlines className="flex shrink-0 flex-col items-start gap-1 border-b border-hair px-4 py-2">
+      <p className="text-[15px] leading-[1.4]">{copyHoldsNote}</p>
+      <button type="button" onClick={onCopy} className={BTN}>{copyHoldsButton}</button>
     </div>
   );
 }
@@ -156,6 +190,10 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard, offl
     return b && JSON.stringify(b.holds) !== JSON.stringify(set.holds) ? b : null;
   });
   const [ask, setAsk] = useState<'restore' | 'loadTheirs' | null>(pending ? 'restore' : null);
+  // Taking holds off asks which problems use them first: `check` is the answer on screen, `checking` while it is out.
+  const [check, setCheck] = useState<{ removed: number; result: SprayHoldCheck | 'failed' } | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [copied, setCopied] = useState<number | null>(null);
 
   const dirty = useMemo(() => isDirty(s), [s.holds, s.savedHolds]); // eslint-disable-line react-hooks/exhaustive-deps
   const changes = useMemo(() => changeCount(s), [s.holds, s.savedHolds]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -170,7 +208,7 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard, offl
     return true;
   };
   /** Edits from the person: not while a save is out or a question is waiting. */
-  const act = (a: EditAction): boolean => !savingRef.current && ask === null && apply(a);
+  const act = (a: EditAction): boolean => !savingRef.current && ask === null && check === null && !checking && apply(a);
 
   // Unsaved work is kept on this phone after each change, and dropped once it is saved or the question about it is answered.
   useEffect(() => {
@@ -196,6 +234,7 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard, offl
     try {
       const out = await saver.save({ baseVersion: baseVersion ?? sRef.current.version, holds: sent });
       apply({ type: 'markSaved', version: out.version });
+      setCopied(null);
       setProblem(null);
       setSay(`Saved. ${holdCount(sent.length)}.`);
     } catch (e) {
@@ -204,6 +243,18 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard, offl
       savingRef.current = false;
       setSaving(false);
     }
+  }
+
+  /** Save, after asking which problems use the holds this save takes off (if any). The save itself is S2's, unchanged. */
+  async function review() {
+    if (savingRef.current || checking) return;
+    const removed = removedIds(sRef.current.savedHolds, sRef.current.holds);
+    if (removed.length === 0) return void save();
+    setChecking(true);
+    const out = await reviewRemoval(removed, (ids) => checkHolds(photoId, ids));
+    setChecking(false);
+    if (out.kind === 'save') return void save();
+    setCheck({ removed: removed.length, result: out.kind === 'warn' ? out.check : 'failed' });
   }
 
   async function loadTheirs() {
@@ -277,7 +328,14 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard, offl
   const order = useMemo(() => selectionOrder(s.holds, photo), [s.holds, photo]);
   const selHold = mode === 'edit' && s.selected !== null ? s.holds.find((h) => h.id === s.selected) : undefined;
   const showZoomHint = selHold !== undefined && isSmallOnScreen(selHold.points, photo, k);
-  const saveLabel = saving ? 'Saving' : dirty ? 'Save' : 'Saved';
+  const saveLabel = saving || checking ? 'Saving' : dirty ? 'Save' : 'Saved';
+
+  // A new photo with no holds yet can start from the last photo's outlines, when it was taken from about the same spot.
+  const empty = s.holds.length === 0;
+  const history = usePhotoHistory(page.wall.id, empty && photoMeta.version !== null && photoMeta.version > 1);
+  const source = empty ? copySource(history.data?.photos, { id: photoId, version: photoMeta.version, width: photo.width, height: photo.height }) : null;
+  const previous = useHolds(source, source !== null);
+  const copyable = empty && source !== null && previous.data ? previous.data.holds : [];
   return (
     <div className="absolute inset-0 flex flex-col" onKeyDown={rootKey}>
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2">
@@ -314,6 +372,29 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard, offl
       )}
       {ask === 'loadTheirs' && <Ask name="load-theirs" text={loadTheirsConfirm} yes="Load their holds" no="Cancel" onYes={() => void loadTheirs()} onNo={() => setAsk(null)} />}
       {guard.blocked && <Ask name="leave" text={leavePrompt} yes="Leave" no="Stay" onYes={guard.proceed} onNo={guard.stay} />}
+      {check && (
+        <RemovalCheck
+          removed={check.removed}
+          check={check.result}
+          onSave={() => {
+            setCheck(null);
+            void save();
+          }}
+          onKeep={() => setCheck(null)}
+        />
+      )}
+      {copyable.length > 0 && (
+        <CopyOutlines
+          copied={null}
+          onCopy={() => {
+            if (act({ type: 'copyIn', holds: copyable })) {
+              setCopied(copyable.length);
+              setSay(copiedLine(copyable.length));
+            }
+          }}
+        />
+      )}
+      {copied !== null && !empty && <CopyOutlines copied={copied} onCopy={() => {}} />}
       {problem !== null && <SaveProblem error={problem} onLoadTheirs={() => setAsk('loadTheirs')} onSaveMine={() => void save((problem as { version?: number }).version)} />}
       {url ? (
         <div className="relative flex min-h-0 flex-1 flex-col">
@@ -368,7 +449,7 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard, offl
         hasPoint={s.point !== null}
         onUndo={() => void act({ type: 'undo' })}
         onRedo={() => void act({ type: 'redo' })}
-        onSave={() => void save()}
+        onSave={() => void review()}
         onSmaller={() => void act({ type: 'scale', factor: 1 / SCALE_STEP })}
         onBigger={() => void act({ type: 'scale', factor: SCALE_STEP })}
         onRemovePoint={() => void act({ type: 'removePoint' })}

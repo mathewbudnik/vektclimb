@@ -5,6 +5,7 @@ import {
   SPRAY_HOLD_DEFAULT_RADIUS,
   SPRAY_HOLD_POINTS_MAX,
   SPRAY_HOLD_POINTS_MIN,
+  SPRAY_COPY_ASPECT_TOLERANCE,
   centroid,
   checkHold,
   fromPx,
@@ -19,9 +20,11 @@ import {
   type PhotoSize,
   type Pt,
   type SprayHold,
+  type SprayHoldCheck,
   type SprayHoldSet,
 } from '@vekt/shared';
 import type { Target } from './gesture';
+import { shouldWarn } from './holdsCopy';
 
 export const UNDO_DEPTH = 100;
 export const COALESCE_MS = 400;
@@ -57,7 +60,9 @@ export type EditAction =
   | { type: 'redo' }
   | { type: 'load'; set: HoldSetLike }
   | { type: 'restore'; holds: SprayHold[]; baseVersion?: number }
-  | { type: 'markSaved'; version: number };
+  | { type: 'markSaved'; version: number }
+  /** Outlines copied from the last photo: only into an empty set, as one undo step. Every hold gets a new id. */
+  | { type: 'copyIn'; holds: SprayHold[] };
 
 const defaultRadius = (photo: PhotoSize) => SPRAY_HOLD_DEFAULT_RADIUS * Math.min(photo.width, photo.height);
 
@@ -78,6 +83,39 @@ export function changeCount(s: EditState): number {
     saved.delete(h.id);
   }
   return n + saved.size;
+}
+
+/** The ids in the saved set that the new set no longer has. A reshaped hold keeps its id, and one put back by undo is not missing. */
+export function removedIds(saved: SprayHold[], next: SprayHold[]): string[] {
+  const kept = new Set(next.map((h) => h.id));
+  return saved.filter((h) => !kept.has(h.id)).map((h) => h.id);
+}
+
+type Shot = { id: string; version: number | null; width: number; height: number };
+
+/**
+ * The photo to copy outlines from: the nearest older version of the same wall, when it was taken from about the same spot (the
+ * width-to-height ratio within SPRAY_COPY_ASPECT_TOLERANCE). Null when there is none.
+ */
+export function copySource(photos: Shot[] | null | undefined, current: Shot): string | null {
+  if (!photos || current.version === null) return null;
+  const older = photos.filter((p) => p.version !== null && p.version < current.version!).sort((a, b) => b.version! - a.version!)[0];
+  if (!older) return null;
+  const ratio = current.width / current.height;
+  return Math.abs(older.width / older.height - ratio) / ratio < SPRAY_COPY_ASPECT_TOLERANCE ? older.id : null;
+}
+
+export type Removal = { kind: 'save' } | { kind: 'warn'; check: SprayHoldCheck } | { kind: 'failed' };
+
+/** What a save does about the holds it takes off: nothing coming off or nothing using them saves; otherwise ask, or say the check failed. */
+export async function reviewRemoval(removed: string[], check: (ids: string[]) => Promise<SprayHoldCheck>): Promise<Removal> {
+  if (removed.length === 0) return { kind: 'save' };
+  try {
+    const c = await check(removed);
+    return shouldWarn(c) ? { kind: 'warn', check: c } : { kind: 'save' };
+  } catch {
+    return { kind: 'failed' };
+  }
 }
 
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
@@ -177,6 +215,10 @@ export function edit(s: EditState, a: EditAction, photo: PhotoSize): EditState {
       return commit(s, a.holds, { selected: null, point: null, ...(a.baseVersion === undefined ? {} : { version: a.baseVersion }) });
     case 'markSaved':
       return { ...s, savedHolds: s.holds, version: a.version };
+    case 'copyIn': {
+      if (s.holds.length > 0 || a.holds.length === 0 || a.holds.length > SPRAY_HOLDS_MAX) return s;
+      return commit(s, a.holds.map((h) => ({ id: crypto.randomUUID(), points: h.points })), { selected: null, point: null });
+    }
   }
 }
 

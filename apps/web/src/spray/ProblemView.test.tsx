@@ -36,7 +36,7 @@ vi.mock('./useSocial', () => ({
 }));
 vi.mock('../session', async (orig) => ({ ...(await orig<typeof import('../session')>()), useMe: () => me }));
 
-const { ProblemViewView } = await import('./ProblemView');
+const { ProblemViewView, ResetBanner, problemBackFallback } = await import('./ProblemView');
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const sq = (n: number): Pt[] => [[0.05 + n * 0.08, 0.2], [0.1 + n * 0.08, 0.2], [0.1 + n * 0.08, 0.25], [0.05 + n * 0.08, 0.25]];
@@ -350,5 +350,37 @@ describe('ProblemViewView social side (S5)', () => {
   });
   it('the vote step never shows on load', () => {
     expect(html()).not.toContain('How hard did it feel?');
+  });
+});
+
+describe('a problem on a photo from before the reset (S6)', () => {
+  const DEC1 = Date.UTC(2026, 11, 1, 18);
+  const old = (over: Partial<SprayProblem> = {}) => problem({ photo: { id: 'ph0', width: 2048, height: 1536, version: 1, current: false, replacedAt: DEC1 }, ...over });
+  it('says so, with the date, and links to the wall now', () => {
+    q = ready(old());
+    const h = html();
+    expect(text(h)).toContain("This problem is on the wall's photo from before the reset on 1 Dec 2026. Its holds may have changed since.");
+    expect(h).toMatch(/<a[^>]*href="\/spray\/w1"[^>]*>See the wall now/);
+  });
+  it('says nothing on the current photo', () => {
+    q = ready(problem());
+    expect(text(html())).not.toContain('before the reset');
+    expect(text(html())).not.toContain('See the wall now');
+  });
+  it('an own old draft gets the draft line', () => {
+    q = ready(old({ status: 'draft', own: true, canEdit: true, canDelete: true, publishedAt: null }));
+    expect(text(html())).toContain("This draft is on the photo from before the reset, so it can't be published. You can still edit its text or delete it.");
+  });
+  it('logging looks the same as on a current problem', () => {
+    q = ready(old());
+    expect(html()).toContain('Log this problem');
+  });
+  it('ResetBanner renders nothing for a current problem', () => {
+    expect(renderToStaticMarkup(<ResetBanner p={problem()} go={noop} />)).toBe('');
+    expect(text(renderToStaticMarkup(<ResetBanner p={old()} go={noop} />))).toContain('See the wall now');
+  });
+  it('problemBackFallback is the past photo for an old photo and the wall otherwise', () => {
+    expect(problemBackFallback(old())).toBe('/spray/w1/past/ph0');
+    expect(problemBackFallback(problem())).toBe('/spray/w1');
   });
 });

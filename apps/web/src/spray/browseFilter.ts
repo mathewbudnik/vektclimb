@@ -77,9 +77,9 @@ export function clearStoredBrowse(): void {
   }
 }
 
-/** How many narrowing choices are on: the grade range (or V? out), the foot rule, the styles, the setter, sent or not sent and liked only, once each. */
+/** How many narrowing choices are on: the grade range (or V? out), the foot rule, the styles, the setter, sent or not sent, liked only and a hold, once each. */
 export const activeCount = (s: BrowseState): number =>
-  [s.gmin !== null || s.gmax !== null || !s.vq, s.foot !== null, s.tags.length > 0, s.setter !== null, s.sent !== null, s.liked].filter(Boolean).length;
+  [s.gmin !== null || s.gmax !== null || !s.vq, s.foot !== null, s.tags.length > 0, s.setter !== null, s.sent !== null, s.liked, s.hold !== null].filter(Boolean).length;
 
 /** Every narrowing choice dropped; the view and the sort stay. */
 export const clearedBrowse = (s: BrowseState): BrowseState => ({ ...DEFAULT_BROWSE, view: s.view, sort: s.sort });
