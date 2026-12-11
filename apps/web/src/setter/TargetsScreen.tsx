@@ -4,12 +4,13 @@ import { useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { expected, MAX_BOULDER_GRADE, ROPE_GRADES, type GradeTargets, type WallKind } from '@vekt/shared';
 import { pill } from '../design/pill';
-import { call, useRefreshSetter, useSetterGym, useTargets, wallLabel, type TargetsView } from './api';
+import { call, useRefreshSetter, useSetterDay, useSetterDue, useSetterGym, useTargets, wallLabel, type TargetsView } from './api';
 import { kindOf, useSetterRopes } from './apiRopes';
 import { gradeLabel as gradeLabelBy } from './grades';
 import { Note, SetterShell, primary } from './SetterShell';
+import { GymCurve } from './GymCurve';
 import { SpreadChart } from './SpreadChart';
-import { defaultWeeks, targetsOf } from './targets';
+import { defaultWeeks, spreadOf, standingNow, targetsOf, type Standing } from './targets';
 
 const field = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-3 text-[16px] tabular-nums outline-none focus:border-fg';
 const step = 'grid size-11 shrink-0 place-items-center rounded-full border border-hair-strong text-[20px] font-semibold disabled:opacity-40';
@@ -89,7 +90,7 @@ function DefaultRotation({ slug, saved }: { slug: string; saved: number }) {
   );
 }
 
-function GymTargets({ slug, saved, maxGrade }: { slug: string; saved: GradeTargets | null; maxGrade: number }) {
+function GymTargets({ slug, saved, maxGrade, standing }: { slug: string; saved: GradeTargets | null; maxGrade: number; standing: Standing }) {
   const refresh = useRefreshSetter();
   const [weights, setWeights] = useState(() => weightsOf(saved));
   const [busy, setBusy] = useState(false);
@@ -107,11 +108,18 @@ function GymTargets({ slug, saved, maxGrade }: { slug: string; saved: GradeTarge
     setBusy(false);
   };
   return (
-    <section aria-label="Gym spread" className="flex flex-col gap-4">
+    <section aria-label="Gym curve" className="flex flex-col gap-4">
       <div>
-        <h2 className="text-[17px] font-semibold">Gym spread</h2>
+        <h2 className="text-[17px] font-semibold">Gym curve</h2>
         <p className="text-[13px] text-fg-muted">How many climbs each grade should get, relative to the others. 2 at V3 and 1 at V4 means twice as many V3s. Leave everything at 0 for no target.</p>
       </div>
+      <CurveNow standing={standing} targets={next} />
+      {!targetsOf(weightsOf(saved)) && typeof standing === 'object' && standing !== null && Object.keys(standing).length > 0 && (
+        <div>
+          <button type="button" className={pill} onClick={() => setWeights(spreadOf(standing))}>Use today’s spread</button>
+          <p className="mt-1 text-[13px] text-fg-muted">Fills the weights below from the boulders up now. Nothing changes until you save.</p>
+        </div>
+      )}
       <Steppers weights={weights} onChange={setWeights} label="Gym spread" maxGrade={maxGrade} />
       <div>
         <p className="mb-1 text-[13px] text-fg-muted">A {PREVIEW}-climb gym would have</p>
@@ -192,7 +200,7 @@ function WallTargets({ slug, wall, gymDefault, gym, maxGrade }: { slug: string; 
 }
 
 /** What a setter who isn't a head setter sees: the same numbers, nothing to change. */
-function ReadOnlyTargets({ slug, t }: { slug: string; t: TargetsView }) {
+function ReadOnlyTargets({ slug, t, standing }: { slug: string; t: TargetsView; standing: Standing }) {
   const ropes = useSetterRopes(slug).data;
   const rotation = (weeks: number | null) => (weeks == null ? `the gym’s ${t.staleWeeks} weeks` : weeks === 0 ? 'not rotated' : `${weeks} ${weeks === 1 ? 'week' : 'weeks'}`);
   return (
@@ -202,8 +210,9 @@ function ReadOnlyTargets({ slug, t }: { slug: string; t: TargetsView }) {
         <h2 className="text-[17px] font-semibold">Default rotation</h2>
         <p className="text-[15px]">{t.staleWeeks} {t.staleWeeks === 1 ? 'week' : 'weeks'}</p>
       </section>
-      <section aria-label="Gym spread" className="flex flex-col gap-2">
-        <h2 className="text-[17px] font-semibold">Gym spread</h2>
+      <section aria-label="Gym curve" className="flex flex-col gap-2">
+        <h2 className="text-[17px] font-semibold">Gym curve</h2>
+        <CurveNow standing={standing} targets={t.gym} />
         {t.gym ? (
           <>
             <p className="text-[13px] text-fg-muted">A {PREVIEW}-climb gym would have</p>
@@ -229,11 +238,34 @@ function ReadOnlyTargets({ slug, t }: { slug: string; t: TargetsView }) {
   );
 }
 
+/** The boulders up now against the targets, under the Gym curve heading. */
+function CurveNow({ standing, targets }: { standing: Standing; targets: GradeTargets | null }) {
+  return (
+    <div>
+      <p className="mb-1 text-[13px] text-fg-muted">Up now{targets ? ', with a tick where the curve says each grade should be' : ''}</p>
+      {standing === 'plastic' ? (
+        <p className="text-[15px] text-fg-muted">This gym’s climbs still come from Plastic, so the climbs up now show here once it moves to VEKT.</p>
+      ) : standing === 'failed' ? (
+        <p className="text-[15px] text-fg-muted">Couldn’t load the climbs up now.</p>
+      ) : standing ? (
+        <GymCurve standing={standing} targets={targets} />
+      ) : (
+        <p className="text-[15px] text-fg-muted">Loading the climbs up now…</p>
+      )}
+    </div>
+  );
+}
+
 export function TargetsScreen() {
   const { gym: slug } = useParams({ strict: false }) as { gym: string };
   const gym = useSetterGym(slug);
   const admin = gym.data?.role === 'admin';
   const targets = useTargets(slug);
+  // Standing: the boulders up now at their VEKT grade, from today's day read in the gym's zone.
+  const due = useSetterDue(slug);
+  const day = useSetterDay(slug, due.data?.today ?? '', { poll: false });
+  const ropes = useSetterRopes(slug);
+  const standing = standingNow({ runByVekt: gym.data?.runByVekt ?? true, failed: due.isError || day.isError, day: day.data, ropes });
   const title = 'Targets';
   if (gym.isPending || targets.isPending) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
   if (!gym.data) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
@@ -241,14 +273,14 @@ export function TargetsScreen() {
   const shell = { slug: g.slug, name: g.name, role: g.role };
   if (!targets.data) return <SetterShell gym={shell} title={title}><Note>The targets didn’t load. Reload and try again.</Note></SetterShell>;
   const t = targets.data;
-  if (!admin) return <SetterShell gym={shell} title={title}><ReadOnlyTargets slug={slug} t={t} /></SetterShell>;
+  if (!admin) return <SetterShell gym={shell} title={title}><ReadOnlyTargets slug={slug} t={t} standing={standing} /></SetterShell>;
   const maxGrade = Math.max(0, ...g.colors.map((k) => k.gradeEnd ?? 0));
   // Each form is keyed on its own saved values: a save resets that form only, and unsaved edits in the others stay.
   return (
     <SetterShell gym={shell} title={title}>
       <div className="flex flex-col gap-8 px-4 py-5 lg:max-w-[980px] lg:px-8">
         <DefaultRotation key={t.staleWeeks} slug={slug} saved={t.staleWeeks} />
-        <GymTargets key={JSON.stringify(t.gym)} slug={slug} saved={t.gym} maxGrade={maxGrade} />
+        <GymTargets key={JSON.stringify(t.gym)} slug={slug} saved={t.gym} maxGrade={maxGrade} standing={standing} />
         <section aria-label="Walls">
           <h2 className="text-[17px] font-semibold">Walls</h2>
           <ul className="divide-y divide-hair">

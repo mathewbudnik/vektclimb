@@ -4,11 +4,12 @@
 import { GYMS, type GymInfo } from '@vekt/shared';
 import { ownerEmails } from '../auth';
 import type { Env } from '../index';
-import { fetchGymData, fetchWalls, PlasticError, plasticQuery, wallsFingerprint, type Fetch } from '../plastic/client';
-import { toSnapshot } from '../plastic/toSnapshot';
+import { fetchGradeTargets, fetchGymData, fetchWalls, PlasticError, plasticQuery, wallsFingerprint, type Fetch, type Query } from '../plastic/client';
+import { toSnapshot, type PlasticGymData } from '../plastic/toSnapshot';
 import { apnsConfig, sendApns } from '../push/apns';
 import { sendPush, type PushSub } from '../push/webpush';
 import { PENDING_STRIPS_KEY, recordRun, runSync } from './apply';
+import { readTargets } from '../setter/targets';
 import { forgetBearer, PlasticAuthBlocked, plasticBearer } from './plasticAuth';
 import type { SyncSource } from './source';
 
@@ -67,6 +68,42 @@ export const notifyOwner: Notify = async (env, body, at) => {
   await Promise.all([...results.map((d) => sendPush(env, d, payload, at)), ...natives.map((n) => sendApns(env, n.token, payload, at))]);
 };
 
+/**
+ * Copies Plastic's grade targets into VEKT's gym targets, once: only while VEKT has none (null, or no weight above 0).
+ * Plastic's grade ids map to V numbers by the grade's name. A failed read is logged and skipped, never thrown.
+ */
+async function fillGymTargets(env: Env, query: Query, gym: GymInfo, grades: PlasticGymData['grades']): Promise<void> {
+  try {
+    const row = await env.DB
+      .prepare('SELECT g.id AS id, sg.grade_targets_json AS json FROM gyms g LEFT JOIN setter_gyms sg ON sg.gym_id = g.id WHERE g.slug = ?')
+      .bind(gym.slug)
+      .first<{ id: string; json: string | null }>();
+    if (!row) return;
+    const have = readTargets(row.json);
+    if (have && Object.values(have).some((w) => w > 0)) return;
+    const nameOf = new Map(grades.map((g) => [String(g.id), g.name]));
+    const targets: Record<string, number> = {};
+    for (const t of await fetchGradeTargets(query, gym)) {
+      const v = /^V(\d+)$/i.exec((nameOf.get(String(t.grade_id)) ?? '').trim())?.[1];
+      const count = Math.min(99, Math.floor(Number(t.target)));
+      if (v === undefined || Number(v) > 17 || !(count > 0)) continue;
+      const key = String(Number(v));
+      targets[key] = Math.max(targets[key] ?? 0, count); // repeated rows for one V grade: the largest, never the sum
+    }
+    if (Object.keys(targets).length === 0) return;
+    await env.DB
+      .prepare(
+        `INSERT INTO setter_gyms (gym_id, grade_targets_json) VALUES (?, ?)
+         ON CONFLICT (gym_id) DO UPDATE SET grade_targets_json = excluded.grade_targets_json
+         WHERE setter_gyms.grade_targets_json IS NULL OR setter_gyms.grade_targets_json = ? OR setter_gyms.grade_targets_json = ?`,
+      )
+      .bind(row.id, JSON.stringify(targets), row.json ?? '', '{}')
+      .run();
+  } catch (e) {
+    console.error(`plastic gym targets skipped for ${gym.slug}: ${e instanceof Error ? e.message : String(e)}`);
+  }
+}
+
 export async function syncTurn(env: Env, at: number, opts: TurnOptions = {}): Promise<{ slug: string; outcome: TurnOutcome }> {
   const gym = gymOnTurn(at);
   const slug = gym.slug;
@@ -97,7 +134,16 @@ export async function syncTurn(env: Env, at: number, opts: TurnOptions = {}): Pr
       outcome = 'unchanged';
     } else {
       recorded = true; // runSync writes the sync_runs row, on success and on failure
-      const summary = await runSync(env, plasticSource(gym, () => fetchGymData(query, gym, walls), at), at);
+      let grades: PlasticGymData['grades'] = [];
+      const summary = await runSync(
+        env,
+        plasticSource(gym, async () => {
+          const data = await fetchGymData(query, gym, walls);
+          grades = data.grades;
+          return data;
+        }, at),
+        at,
+      );
       if (summary.frozen) {
         outcome = 'frozen';
         error = summary.reason;
@@ -105,6 +151,7 @@ export async function syncTurn(env: Env, at: number, opts: TurnOptions = {}): Pr
         outcome = 'synced';
         state.fingerprint = fingerprint;
         state.fullAt = at;
+        await fillGymTargets(env, query, gym, grades);
       }
     }
   } catch (e) {

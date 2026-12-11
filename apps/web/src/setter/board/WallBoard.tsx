@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import type { SetterClimb, SetterDay, WallKind } from '@vekt/shared';
 import { pill } from '../../design/pill';
 import { gradeLabel } from '../grades';
-import { firstOpenPlace, groupWarnings, placed, poolOf, type DayWall } from './board';
+import { canTakeStretch, firstOpenPlace, groupWarnings, placed, poolOf, type DayWall } from './board';
 import { EntrySheet } from '../EntrySheet';
 import { StyleChips } from '../StyleChips';
 import { Sheet } from '../Sheet';
@@ -13,7 +13,7 @@ import { joinNames } from '../wallList';
 import { PoolSheet } from './PoolSheet';
 import { SlotChip } from './SlotChip';
 import { AgeChip } from '../age/AgeChip';
-import { kindOf, layoutFor, useSetterRopes } from '../apiRopes';
+import { kindIfKnown, kindOf, layoutFor, useSetterRopes } from '../apiRopes';
 import { useGymTags } from '../apiTags';
 import { AnchorBoard } from '../ropes/AnchorBoard';
 import { SectionStrip } from '../sections/SectionStrip';
@@ -31,6 +31,8 @@ export type BoardActions = {
   take: (wall: DayWall, climb: SetterClimb, stretch: number, pos: number, tag: string | null) => Promise<string | null>;
   move: (climb: SetterClimb, pos: number) => Promise<unknown>;
   releaseSlot: (climb: SetterClimb) => Promise<unknown>;
+  /** Claims the stretch if it is open, then takes a stretch's worth of pool slots chosen to pass the crew's checks. */
+  takeStretch: (wall: DayWall, n: number) => Promise<unknown>;
 };
 
 type Props = {
@@ -182,6 +184,11 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
                     </button>
                   )}
                 </div>
+              )}
+              {canTakeStretch(wall, s.n, day.me, kindIfKnown(ropes, wall.id) ?? 'rope') && (
+                <button type="button" className={pill} disabled={busy} onClick={() => void on.takeStretch(wall, s.n)}>
+                  Take my stretch
+                </button>
               )}
               {canRelease && (
                 <button type="button" className="min-h-11 text-[15px] font-semibold text-fg-muted" disabled={busy} onClick={() => void on.releaseStretch(wall, s.n)}>
