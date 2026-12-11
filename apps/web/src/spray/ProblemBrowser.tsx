@@ -47,7 +47,7 @@ export function ProblemBrowser({
   /** Staff's `Show these problems` on the hold use readout: the list narrows to this hold. `n` makes the same hold ask again. */
   holdRequest?: { hold: string; n: number } | null;
 }) {
-  const [visit] = useState(() => startVisitFor(remember, wall.id, KNOWN, userId));
+  const [visit] = useState(() => startVisitFor(remember, wall.id, KNOWN, userId, photo.id));
   const [state, setState] = useState<BrowseState>(visit.state);
   const key = browseKey(photo.id, state);
   const [setterName, setSetterName] = useState(visit.setterName);
@@ -77,8 +77,16 @@ export function ProblemBrowser({
 
   // What the list looks like is kept for the visit (going back from a problem) and the filters for next time.
   useEffect(() => {
-    persistVisit(remember, wall.id, state, setterName, userId);
-  }, [remember, wall.id, state, setterName, userId]);
+    persistVisit(remember, wall.id, state, setterName, userId, photo.id);
+  }, [remember, wall.id, state, setterName, userId, photo.id]);
+
+  // A hold belongs to one photo: when the wall gets a new photo (a reset while this is open), the hold filter goes.
+  const shownPhoto = useRef(photo.id);
+  useEffect(() => {
+    if (shownPhoto.current === photo.id) return;
+    shownPhoto.current = photo.id;
+    setState((s) => (s.hold === null ? s : { ...s, hold: null }));
+  }, [photo.id]);
 
   // The hold use readout asks for the problems that use one hold: every other narrowing choice is dropped, and the list scrolls into view.
   useEffect(() => {

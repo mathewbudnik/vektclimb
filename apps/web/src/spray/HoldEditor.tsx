@@ -79,8 +79,8 @@ export function RemovalCheck({ removed, check, onSave, onKeep }: { removed: numb
       <p className="text-[15px] leading-[1.4]">{check === 'failed' ? checkFailed : holdCheckHeadline(removed, check.total)}</p>
       {lines.length > 0 && (
         <ul className="flex max-h-40 w-full flex-col gap-1 overflow-y-auto text-[15px] leading-[1.4]">
-          {lines.map((l) => (
-            <li key={l}>{l}</li>
+          {lines.map((l, i) => (
+            <li key={i}>{l}</li>
           ))}
         </ul>
       )}

@@ -15,7 +15,7 @@ export type RoleCounts = [number, number, number, number];
 export const holdUseStyle = (bin: Bin): HoldStyle => `heat-${bin}`;
 
 /** The counts by hold id. A hold that is not in the map is in no published problem. */
-export const useCounts = (use: Pick<SprayHoldUse, 'holds'>): Map<string, RoleCounts> => new Map(use.holds.map(([id, s, h, f, t]) => [id, [s, h, f, t] as RoleCounts]));
+export const countsOf = (use: Pick<SprayHoldUse, 'holds'>): Map<string, RoleCounts> => new Map(use.holds.map(([id, s, h, f, t]) => [id, [s, h, f, t] as RoleCounts]));
 
 const total = (c: RoleCounts | undefined): number => (c ? c[0] + c[1] + c[2] + c[3] : 0);
 

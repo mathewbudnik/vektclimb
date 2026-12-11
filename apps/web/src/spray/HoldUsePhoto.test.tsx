@@ -1,7 +1,7 @@
 import type { SprayHoldSet, SprayHoldUse } from '@vekt/shared';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useCounts } from './HoldUse';
+import { countsOf } from './HoldUse';
 
 const noop = () => {};
 type Q<T> = { isPending: boolean; isError: boolean; data: T | null | undefined; refetch: () => void };
@@ -19,7 +19,7 @@ const text = (h: string) => h.replace(/<[^>]*>/g, ' ').replace(/&#x27;/g, "'").r
 
 const controls = (over: Partial<Parameters<typeof HoldUseControls>[0]> = {}) =>
   renderToStaticMarkup(
-    <HoldUseControls on={false} onToggle={noop} status="ready" onRetry={noop} counts={useCounts(use)} holdIds={holdSet.holds.map((h) => h.id)} picked={null} onShow={noop} {...over} />,
+    <HoldUseControls on={false} onToggle={noop} status="ready" onRetry={noop} counts={countsOf(use)} holdIds={holdSet.holds.map((h) => h.id)} picked={null} onShow={noop} {...over} />,
   );
 
 describe('HoldUseControls', () => {

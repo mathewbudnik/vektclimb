@@ -1,7 +1,7 @@
 // A wall's past versions (/spray/$wallId/past): each photo the wall has had, with its dates and how many problems climbers can see on it.
 // Reset keeps every problem on the photo it was set on, so each old photo opens its problems. Game-free. `PastVersionsView` is router-free.
 import { useParams, useRouter } from '@tanstack/react-router';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Frame } from '../design/Frame';
 import { TEXT_BUTTON } from '../lists/styles';
 import { useMe } from '../session';

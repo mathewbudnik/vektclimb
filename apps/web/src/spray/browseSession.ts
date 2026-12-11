@@ -3,22 +3,27 @@
 // wall page's address carries no filters.
 import { DEFAULT_BROWSE, clearedBrowse, readBrowse, writeBrowse, type BrowseState, type KnownOptions } from './browseFilter';
 
-type Visit = { state: BrowseState; setterName: string | null };
+type Visit = { state: BrowseState; setterName: string | null; /** The photo the list was on: a hold belongs to one photo, so it is dropped on another. */ photoId?: string };
 const visits = new Map<string, Visit>();
 
-export const rememberVisit = (wallId: string, state: BrowseState, setterName: string | null): void => void visits.set(wallId, { state, setterName });
+export const rememberVisit = (wallId: string, state: BrowseState, setterName: string | null, photoId?: string): void => void visits.set(wallId, { state, setterName, photoId });
 
 /** The list as left this session, else the remembered filters. */
-export const startVisit = (wallId: string, known: KnownOptions, userId?: string): Visit => visits.get(wallId) ?? { state: readBrowse(wallId, known, userId), setterName: null };
+export function startVisit(wallId: string, known: KnownOptions, userId?: string, photoId?: string): Visit {
+  const v = visits.get(wallId);
+  if (!v) return { state: readBrowse(wallId, known, userId), setterName: null };
+  // After a reset the wall has a new photo, and a hold from the old one would match nothing.
+  return v.photoId !== undefined && photoId !== undefined && v.photoId !== photoId ? { ...v, state: { ...v.state, hold: null } } : v;
+}
 
 /** Where a list starts. A past version (`remember` false) always starts from the defaults and reads nothing kept for the wall. */
-export const startVisitFor = (remember: boolean, wallId: string, known: KnownOptions, userId?: string): Visit =>
-  remember ? startVisit(wallId, known, userId) : { state: DEFAULT_BROWSE, setterName: null };
+export const startVisitFor = (remember: boolean, wallId: string, known: KnownOptions, userId?: string, photoId?: string): Visit =>
+  remember ? startVisit(wallId, known, userId, photoId) : { state: DEFAULT_BROWSE, setterName: null };
 
 /** Keeps the list for this visit and the filters for next time. A past version (`remember` false) keeps neither, so it never changes the current wall's list. */
-export function persistVisit(remember: boolean, wallId: string, state: BrowseState, setterName: string | null, userId?: string): void {
+export function persistVisit(remember: boolean, wallId: string, state: BrowseState, setterName: string | null, userId?: string, photoId?: string): void {
   if (!remember) return;
-  rememberVisit(wallId, state, setterName);
+  rememberVisit(wallId, state, setterName, photoId);
   writeBrowse(wallId, state, userId);
 }
 

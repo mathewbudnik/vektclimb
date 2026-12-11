@@ -4,7 +4,7 @@ import type { SprayHold } from '@vekt/shared';
 import { useMemo, useState } from 'react';
 import { TEXT_BUTTON } from '../lists/styles';
 import { CHIP } from './chipStyle';
-import { HeatNumbers, HoldUseLegend, HoldUseReadout, HoldUseSummary, heatStyleOf, holdTapProps, holdUseTotals, useCounts, type RoleCounts } from './HoldUse';
+import { HeatNumbers, HoldUseLegend, HoldUseReadout, HoldUseSummary, heatStyleOf, holdTapProps, holdUseTotals, countsOf, type RoleCounts } from './HoldUse';
 import { HoldLayer } from './HoldLayer';
 import { PhotoViewer } from './PhotoViewer';
 import { heatError, heatLoading, heatTryAgain, hideHoldUse, showHoldUse } from './resetCopy';
@@ -81,7 +81,7 @@ export function HoldUsePhoto({
   const holdsQ = useHolds(photo.id, live, true);
   const useQ = useHoldUse(photo.id, live);
   const holds = useMemo<SprayHold[]>(() => holdsQ.data?.holds ?? [], [holdsQ.data]);
-  const counts = useMemo(() => (useQ.data ? useCounts(useQ.data) : new Map<string, RoleCounts>()), [useQ.data]);
+  const counts = useMemo(() => (useQ.data ? countsOf(useQ.data) : new Map<string, RoleCounts>()), [useQ.data]);
   const ready = holdsQ.data != null && useQ.data != null;
   const failed = holdsQ.isError || useQ.isError || holdsQ.data === null || useQ.data === null;
   const size = useMemo(() => ({ width: photo.width, height: photo.height }), [photo.width, photo.height]);

@@ -33,3 +33,24 @@ describe('startVisitFor', () => {
     expect(startVisitFor(true, 'w2', { presets: null, tags: [] }, 'u1').state.liked).toBe(true);
   });
 });
+
+describe('the hold filter and the photo', () => {
+  const H = '11111111-1111-4111-8111-111111111111';
+  const noKnown = { presets: null, tags: [] };
+  it('a visit on the same photo keeps its hold filter', () => {
+    persistVisit(true, 'w1', { ...DEFAULT_BROWSE, hold: H }, null, 'u1', 'p1');
+    expect(startVisitFor(true, 'w1', noKnown, 'u1', 'p1').state.hold).toBe(H);
+  });
+  it('a visit left on an older photo drops the hold when the wall has a new photo, and keeps the rest', () => {
+    persistVisit(true, 'w1', { ...DEFAULT_BROWSE, hold: H, liked: true }, 'Sam', 'u1', 'p1');
+    const v = startVisitFor(true, 'w1', noKnown, 'u1', 'p2');
+    expect(v.state.hold).toBeNull();
+    expect(v.state.liked).toBe(true);
+    expect(v.setterName).toBe('Sam');
+  });
+  it('a visit with no photo recorded keeps what it has', () => {
+    persistVisit(true, 'w1', { ...DEFAULT_BROWSE, hold: H }, null, 'u1');
+    expect(startVisitFor(true, 'w1', noKnown, 'u1', 'p2').state.hold).toBe(H);
+  });
+});
+

@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { SprayHold } from '@vekt/shared';
-import { HeatNumbers, HoldUseLegend, HoldUseReadout, HoldUseSummary, heatStyleOf, holdTapProps, holdUseStyle, holdUseTotals, useCounts } from './HoldUse';
+import { HeatNumbers, HoldUseLegend, HoldUseReadout, HoldUseSummary, heatStyleOf, holdTapProps, holdUseStyle, holdUseTotals, countsOf } from './HoldUse';
 
 const text = (h: string) => h.replace(/<[^>]*>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ').trim();
 
@@ -11,15 +11,15 @@ describe('holdUseStyle', () => {
   });
 });
 
-describe('useCounts and totals', () => {
+describe('countsOf and totals', () => {
   const use = { photoId: 'p', problems: 5, holds: [['h1', 1, 2, 0, 0], ['h2', 0, 0, 3, 1]] as [string, number, number, number, number][] };
   it('maps the tuples by hold id', () => {
-    const m = useCounts(use);
+    const m = countsOf(use);
     expect(m.get('h1')).toEqual([1, 2, 0, 0]);
     expect(m.get('h9')).toBeUndefined();
   });
   it('counts unused holds against the photo\'s holds, and finds the most used', () => {
-    expect(holdUseTotals(useCounts(use), ['h1', 'h2', 'h3', 'h4'])).toEqual({ holds: 4, unused: 2, max: 4 });
+    expect(holdUseTotals(countsOf(use), ['h1', 'h2', 'h3', 'h4'])).toEqual({ holds: 4, unused: 2, max: 4 });
     expect(holdUseTotals(new Map(), [])).toEqual({ holds: 0, unused: 0, max: 0 });
   });
 });
@@ -71,7 +71,7 @@ const photo = { width: 1000, height: 1000 };
 
 describe('heatStyleOf', () => {
   it('styles each hold by its total, and a hold with no tuple as 0', () => {
-    const counts = useCounts({ holds: [['a', 1, 0, 0, 0], ['b', 3, 3, 0, 0], ['c', 5, 5, 1, 0]] });
+    const counts = countsOf({ holds: [['a', 1, 0, 0, 0], ['b', 3, 3, 0, 0], ['c', 5, 5, 1, 0]] });
     const f = heatStyleOf(counts);
     expect([f('a'), f('b'), f('c'), f('z')]).toEqual(['heat-1', 'heat-3', 'heat-4', 'heat-0']);
   });
@@ -79,7 +79,7 @@ describe('heatStyleOf', () => {
 
 describe('HeatNumbers', () => {
   const holds = [sq('a', 0.1), sq('b', 0.5)];
-  const counts = useCounts({ holds: [['a', 2, 1, 0, 0]] });
+  const counts = countsOf({ holds: [['a', 2, 1, 0, 0]] });
   it('shows nothing until the photo is zoomed in to 2x', () => {
     expect(renderToStaticMarkup(<HeatNumbers holds={holds} counts={counts} photo={photo} k={1.9} />)).toBe('');
   });
