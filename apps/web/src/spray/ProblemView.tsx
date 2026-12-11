@@ -25,7 +25,9 @@ import { useBrowse } from './useBrowse';
 import { useHolds } from './useHolds';
 import { usePhotoUrl } from './usePhotoUrl';
 import { useProblem, useProblemActions } from './useProblems';
+import { BenchmarkBadge } from './BenchmarkBadge';
 import { CrowdGrade } from './CrowdGrade';
+import { ProblemListActions } from './ProblemListActions';
 import { SprayActivity } from './SprayActivity';
 import { SprayComments } from './SprayComments';
 import { SprayLogPanel } from './SprayLogPanel';
@@ -189,6 +191,7 @@ function Placeholder({ card, photoId, steps, offline }: { card: SprayProblemCard
       <p className="px-4 pt-3 pb-3 text-[15px] text-fg-muted">
         {gradeLabelOf(card.grade, 'boulder')} · {footRuleLabel(card.footRule.key as FootRuleKey, card.footRule.text)}
       </p>
+      {card.benchmark && <div className="px-4 pb-2"><BenchmarkBadge /></div>}
       {offline && <p role="status" className="px-4 pb-2 text-[13px] text-fg-muted">{offlineCached}</p>}
       {steps && <StepRow steps={steps} />}
       {url && set ? (
@@ -286,6 +289,7 @@ function Loaded({ p, go, steps, offline }: { p: SprayProblem; go: (href: string)
       <p className="px-4 pt-3 pb-3 text-[15px] text-fg-muted">
         {gradeLabelOf(p.grade, 'boulder')} · {rule} · {p.wall.name} {p.wall.angleDeg}°
       </p>
+      {p.benchmark && <div className="px-4 pb-2"><BenchmarkBadge /></div>}
       {offline && <p role="status" className="px-4 pb-2 text-[13px] text-fg-muted">{offlineCached}</p>}
       {steps && <StepRow steps={steps} />}
       <Photo p={p} dim={dim} k={k} onSettle={(s) => setK(s.k)} />
@@ -324,6 +328,7 @@ function Loaded({ p, go, steps, offline }: { p: SprayProblem; go: (href: string)
       {p.status === 'draft' && <p data-draft className="px-4 pt-1 text-[13px] text-fg-muted">Draft</p>}
       {p.hidden && p.status !== 'published' && <p data-hidden role="status" className="px-4 pt-1 text-[15px]">{hiddenLine}</p>}
       {p.status === 'published' && <SocialPanels key={p.id} p={p} />}
+      {p.status === 'published' && <ProblemListActions key={p.id} problemId={p.id} wallId={p.wall.id} />}
       {error !== null && <p role="alert" className="px-4 pt-3 text-[15px]">{saveError(error)}</p>}
       {ask === 'delete' && (
         <Ask

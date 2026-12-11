@@ -22,6 +22,7 @@ vi.mock('./useBrowse', () => ({ useBrowse: () => ({ data: pages ? { pages } : un
 vi.mock('./useHolds', () => ({ useHolds: () => holdsQ }));
 vi.mock('./useProblems', () => ({ useProblem: () => q, useProblemActions: () => ({ remove: noop, hide: noop }) }));
 vi.mock('./usePhotoUrl', () => ({ usePhotoUrl: () => photoUrl }));
+vi.mock('./ProblemListActions', () => ({ ProblemListActions: (p: { problemId: string; wallId: string }) => <div data-list-actions={p.problemId} data-wall={p.wallId} /> }));
 let social: SpraySocial | undefined;
 const idle = { isPending: false, isError: false, data: { pages: [{ items: [], total: 0, nextCursor: null }], pageParams: [''] }, hasNextPage: false, isFetchingNextPage: false, fetchNextPage: noop, refetch: noop };
 vi.mock('./useSocial', () => ({
@@ -46,6 +47,7 @@ const problem = (over: Partial<SprayProblem> = {}): SprayProblem => ({
   createdAt: 1, updatedAt: 1, publishedAt: 1,
   wall: { id: 'w1', name: '30° wall', angleDeg: 30 }, gym: { slug: 'sst', name: 'Momentum Silver Street' }, photo: { id: 'ph1', width: 2048, height: 1536, version: 1, current: true, replacedAt: null },
   setter: { userId: 'u9', name: 'Sam' }, own: false, canEdit: false, canEditHolds: false, canHide: false, canDelete: false, hidden: false,
+  benchmark: false,
   holds: [hold(1, 'start'), hold(2, 'start'), hold(3, 'hand'), hold(4, 'hand'), hold(5, 'foot'), hold(6, 'finish')],
   ...over,
 });
@@ -382,5 +384,27 @@ describe('a problem on a photo from before the reset (S6)', () => {
   it('problemBackFallback is the past photo for an old photo and the wall otherwise', () => {
     expect(problemBackFallback(old())).toBe('/spray/w1/past/ph0');
     expect(problemBackFallback(problem())).toBe('/spray/w1');
+  });
+});
+
+describe('ProblemViewView lists and benchmarks (S7)', () => {
+  it('a benchmark shows the badge after the grade line; others show none', () => {
+    q = ready(problem({ benchmark: true }));
+    const h = html();
+    expect(h).toContain('data-benchmark-badge');
+    expect(h.indexOf('V3')).toBeLessThan(h.indexOf('data-benchmark-badge'));
+    expect(h.indexOf('data-benchmark-badge')).toBeLessThan(h.indexOf('data-role-list'));
+    q = ready(problem());
+    expect(html()).not.toContain('data-benchmark-badge');
+  });
+  it('a published problem has the list buttons right after the social panels', () => {
+    const h = html();
+    expect(h).toContain('data-list-actions="p1"');
+    expect(h).toContain('data-wall="w1"');
+    expect(h.indexOf('Activity')).toBeLessThan(h.indexOf('data-list-actions'));
+  });
+  it('a draft has none', () => {
+    q = ready(problem({ status: 'draft', publishedAt: null }));
+    expect(html()).not.toContain('data-list-actions');
   });
 });
