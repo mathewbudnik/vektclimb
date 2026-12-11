@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { pill } from '../design/pill';
 import { FIELD, TEXT_BUTTON } from '../lists/styles';
 import { FOCUS_RING } from './chipStyle';
+import { BenchmarkBadge } from './BenchmarkBadge';
 import { CircuitProgress } from './CircuitProgress';
 import { ListLink } from './ListLink';
 import { ListOrderEditor } from './ListOrderEditor';
@@ -34,7 +35,14 @@ function secondLine(l: SprayListSummary) {
         <CircuitProgress sent={l.sent} count={l.count} />
       </>
     );
-  return <span className="text-[13px] text-fg-muted">{l.kind === 'benchmarks' ? copy.benchLine(l.count, l.sent, l.pastCount) : l.kind === 'personal' ? copy.mineLine(l.count, l.sent, l.public) : copy.problemsLine(l.count, l.sent)}</span>;
+  if (l.kind === 'benchmarks')
+    return (
+      <span className="flex flex-wrap items-center gap-x-2 text-[13px] text-fg-muted">
+        <BenchmarkBadge size="sm" />
+        <span>{copy.benchLine(l.count, l.sent, l.pastCount)}</span>
+      </span>
+    );
+  return <span className="text-[13px] text-fg-muted">{l.kind === 'personal' ? copy.mineLine(l.count, l.sent, l.public) : copy.problemsLine(l.count, l.sent)}</span>;
 }
 
 function Row({ to, name, go, children }: { to: string; name: string; go: (href: string) => void; children: React.ReactNode }) {

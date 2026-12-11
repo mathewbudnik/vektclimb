@@ -72,6 +72,11 @@ describe('SprayListPageView', () => {
     expect(h).not.toContain('aria-label="Remove');
     expect(h).not.toContain('role="switch"');
   });
+  it('A climber, as an owner name, is not a link', () => {
+    const h = view(page({ own: false, canEdit: false, public: true, owner: { id: null, name: 'A climber' } }));
+    expect(text(h)).toContain('List by A climber');
+    expect(h).not.toMatch(/<a[^>]*>[^<]*A climber/);
+  });
   it('a circuit shows its colour, the progress and numbered rows', () => {
     const h = view(page({ kind: 'circuit', color: 'red', name: 'Red route', public: false, own: false, owner: null, canEdit: false, sent: 1, count: 2, items: [item({ sent: true }), item({ id: 'a2', name: 'Red Fox' })] }));
     const t = text(h);

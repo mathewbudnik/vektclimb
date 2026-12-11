@@ -43,6 +43,11 @@ describe('WallListsView', () => {
     expect(at('Warm-ups')).toBeLessThan(at('Saved'));
     expect(at('Saved')).toBeLessThan(at('Projects'));
   });
+  it('the Benchmarks row carries the badge', () => {
+    const h = view(data());
+    expect(h.match(/data-benchmark-badge/g)).toHaveLength(1);
+    expect(h.indexOf('data-benchmark-badge')).toBeLessThan(h.indexOf('Red route'));
+  });
   it('words each second line', () => {
     const t = text(view(data()));
     expect(t).toContain('4 problems · 2 sent · 3 on the current photo');
