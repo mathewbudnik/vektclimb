@@ -21,6 +21,8 @@ const wallPage = (canEdit: boolean) => ({
   canEdit,
   draftPhoto: null,
   angleLocked: true,
+  pastCount: 0,
+  reset: null,
 });
 
 const collectErrors = (page: Page) => {
@@ -234,7 +236,9 @@ test('a 409 holds_changed shows both buttons; Save mine over theirs re-sends on 
   const b = await photoBox(page);
   await page.mouse.click(b.x + b.width * 0.3, b.y + b.height * 0.5);
   await page.mouse.click(b.x + b.width * 0.7, b.y + b.height * 0.5);
+  // Someone else saved: the server is on version 4 now. Save mine over theirs reads their set first (S6), then sends on that version.
   server.next = { status: 409, body: { error: 'holds_changed', version: 4 } };
+  server.version = 4;
   await page.locator('[data-save]').click();
   const alert = page.getByRole('alert').filter({ hasText: 'Someone else saved holds on this photo after you opened it.' });
   await expect(alert).toBeVisible();

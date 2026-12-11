@@ -99,7 +99,7 @@ const problemOf = (i: number) => ({
   publishedAt: 1,
   wall: { id: WALL, name: '40° wall', angleDeg: 40 },
   gym: { slug: 'sst', name: 'Silver Street' },
-  photo: { id: PHOTO, width: W, height: H, version: 1, current: true },
+  photo: { id: PHOTO, width: W, height: H, version: 1, current: true, replacedAt: null },
   setter: { userId: 'u9', name: 'Sam' },
   own: false,
   canEdit: false,
@@ -128,7 +128,7 @@ async function serve(page: Page, opts: { staff?: boolean } = {}): Promise<Mock> 
   await page.route(`**/api/spray/walls/${WALL}`, (r) =>
     mock.offline
       ? gone(r)
-      : json(r, { gym: { slug: 'sst', name: 'Silver Street' }, wall: { id: WALL, name: '40° wall', angleDeg: 40, symmetric: false, status: 'published', photo: { id: PHOTO, width: W, height: H, version: 1 } }, canEdit: mock.canEdit, draftPhoto: null, angleLocked: true }),
+      : json(r, { gym: { slug: 'sst', name: 'Silver Street' }, wall: { id: WALL, name: '40° wall', angleDeg: 40, symmetric: false, status: 'published', photo: { id: PHOTO, width: W, height: H, version: 1 } }, canEdit: mock.canEdit, draftPhoto: null, angleLocked: true, pastCount: 0, reset: null }),
   );
   const jpeg = await testJpeg(page);
   await page.route(`**/api/spray/photos/${PHOTO}`, (r) => {

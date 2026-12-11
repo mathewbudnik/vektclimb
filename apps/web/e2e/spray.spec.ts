@@ -18,6 +18,8 @@ const pageOf = (w: ReturnType<typeof wall>, over: Record<string, unknown> = {}) 
   canEdit: false,
   draftPhoto: null,
   angleLocked: true,
+  pastCount: 0,
+  reset: null,
   ...over,
 });
 

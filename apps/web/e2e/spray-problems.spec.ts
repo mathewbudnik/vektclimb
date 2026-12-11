@@ -72,7 +72,7 @@ const problemOf = (s: Sent, extra: Record<string, unknown> = {}) => ({
   publishedAt: s.status === 'published' ? 1 : null,
   wall: { id: WALL, name: '40° wall', angleDeg: 40 },
   gym: { slug: 'sst', name: 'Silver Street' },
-  photo: { id: PHOTO, width: W, height: H, version: 1, current: true },
+  photo: { id: PHOTO, width: W, height: H, version: 1, current: true, replacedAt: null },
   setter: { userId: 'me', name: 'Mat' },
   own: true,
   canEdit: true,
@@ -92,17 +92,15 @@ async function serve(page: Page): Promise<Mock> {
   await page.route('**/api/me', (r) => json(r, mock.me));
   await page.route('**/api/crews/mine*', (r) => json(r, { error: 'not_in_crew' }, 404));
   await page.route(`**/api/spray/walls/${WALL}`, (r) =>
-    json(r, { gym: { slug: 'sst', name: 'Silver Street' }, wall: { id: WALL, name: '40° wall', angleDeg: 40, symmetric: false, status: 'published', photo: { id: PHOTO, width: W, height: H, version: 1 } }, canEdit: false, draftPhoto: null, angleLocked: true }),
+    json(r, { gym: { slug: 'sst', name: 'Silver Street' }, wall: { id: WALL, name: '40° wall', angleDeg: 40, symmetric: false, status: 'published', photo: { id: PHOTO, width: W, height: H, version: 1 } }, canEdit: false, draftPhoto: null, angleLocked: true, pastCount: 0, reset: null }),
   );
   const jpeg = await testJpeg(page);
   await page.route(`**/api/spray/photos/${PHOTO}`, (r) => r.fulfill({ status: 200, contentType: 'image/jpeg', body: jpeg }));
   await page.route(`**/api/spray/photos/${PHOTO}/holds`, (r) => json(r, { photoId: PHOTO, width: W, height: H, version: 1, editable: false, holds: HOLDS }));
+  await page.route(`**/api/spray/photos/${PHOTO}/problems?*`, (r) => json(r, { items: [], nextCursor: null, total: 0 }));
   await page.route(`**/api/spray/walls/${WALL}/problems`, async (r) => {
     const req = r.request();
-    if (req.method() !== 'POST') {
-      const p = mock.problem;
-      return json(r, { items: p ? [{ id: p.id, name: p.name, grade: p.grade, status: p.status, hidden: false, holdCount: (p.holds as unknown[]).length, updatedAt: 1, publishedAt: 1 }] : [] });
-    }
+    if (req.method() !== 'POST') return json(r, { error: 'not_found' }, 404);
     const body = JSON.parse(req.postData() ?? '{}') as Sent;
     mock.posts.push(body);
     if (mock.next === 'abort') {

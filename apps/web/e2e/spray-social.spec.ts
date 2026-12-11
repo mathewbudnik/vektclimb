@@ -94,7 +94,7 @@ const problemOf = (mock: Mock, id: string) => ({
   publishedAt: Date.now() - 3 * 86_400_000,
   wall: { id: WALL, name: '40° wall', angleDeg: 40 },
   gym: { slug: 'sst', name: 'Silver Street' },
-  photo: { id: PHOTO, width: W, height: H, version: 1, current: true },
+  photo: { id: PHOTO, width: W, height: H, version: 1, current: true, replacedAt: null },
   setter: mock.own ? { userId: ME.id, name: 'Mat' } : PERSON,
   own: mock.own,
   canEdit: mock.own,
@@ -163,7 +163,7 @@ async function serve(page: Page, opts: { own?: boolean; canDelete?: boolean } = 
     if (m === 'POST' && /^problems\/[^/]+\/logs$/.test(path)) mock.logAttempts.push(body());
     if (mock.offline) return gone(r);
 
-    if (path === `walls/${WALL}`) return json(r, { gym: { slug: 'sst', name: 'Silver Street' }, wall: { id: WALL, name: '40° wall', angleDeg: 40, symmetric: false, status: 'published', photo: { id: PHOTO, width: W, height: H, version: 1 } }, canEdit: false, draftPhoto: null, angleLocked: true });
+    if (path === `walls/${WALL}`) return json(r, { gym: { slug: 'sst', name: 'Silver Street' }, wall: { id: WALL, name: '40° wall', angleDeg: 40, symmetric: false, status: 'published', photo: { id: PHOTO, width: W, height: H, version: 1 } }, canEdit: false, draftPhoto: null, angleLocked: true, pastCount: 0, reset: null });
     if (path === `photos/${PHOTO}`) return r.fulfill({ status: 200, contentType: 'image/jpeg', body: jpeg });
     if (path === `photos/${PHOTO}/holds`) return json(r, { photoId: PHOTO, width: W, height: H, version: 1, editable: false, holds: HOLDS });
     if (path === `walls/${WALL}/foot-rules`) return json(r, { canEdit: false, presets: [] });
