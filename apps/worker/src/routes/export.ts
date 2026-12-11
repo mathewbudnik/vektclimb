@@ -20,7 +20,7 @@ exportRoutes.get('/', async (c) => {
   const named = (rows: unknown[]) =>
     (rows as { wall: string; gymId: string }[]).map(({ gymId, ...r }) => ({ ...r, wall: isGymSlug(gymId) ? pieceName(gymId, r.wall) : r.wall }));
 
-  const [me, ascents, xp, scouts, reactions, league, banners, visits, tags, ratings, tries, projects, follows, sessionPrivacy, comments, pushDevices, betaClips, weeklyGoals, climbComments, lists, listItems, gymPosts, gymFollows, missingClimbReports, importedSends, logbookImports, sprayProblems, sprayProblemHolds, sprayLogs, sprayLikes, sprayVotes, sprayComments] = await Promise.all([
+  const [me, ascents, xp, scouts, reactions, league, banners, visits, tags, ratings, tries, projects, follows, sessionPrivacy, comments, pushDevices, betaClips, weeklyGoals, climbComments, lists, listItems, gymPosts, gymFollows, missingClimbReports, importedSends, logbookImports, sprayProblems, sprayProblemHolds, sprayLogs, sprayLikes, sprayVotes, sprayComments, sprayLists, spraySaves] = await Promise.all([
     db
       .prepare('SELECT display_name, birth_year, private_account, created_at, terms_version, terms_accepted_at, height_cm, reach_cm, invited_at, checklist_hidden_at FROM players WHERE id = ?')
       .bind(player.id)
@@ -81,6 +81,11 @@ exportRoutes.get('/', async (c) => {
     q('SELECT problem_id AS problemId, created_at AS createdAt FROM spray_likes WHERE user_id = ? ORDER BY created_at, problem_id'),
     q('SELECT problem_id AS problemId, grade, created_at AS createdAt, updated_at AS updatedAt FROM spray_votes WHERE user_id = ? ORDER BY created_at, problem_id'),
     q('SELECT id, problem_id AS problemId, body, created_at AS createdAt, edited_at AS editedAt FROM spray_comments WHERE author_id = ? AND deleted_at IS NULL ORDER BY created_at, id'),
+    // S7: your own spray lists with their problem ids in order, and your saves. Gym lists aren't yours.
+    q(`SELECT l.id, l.name, l.is_public AS isPublic, l.wall_id AS wallId, l.created_at AS createdAt,
+         (SELECT json_group_array(o.problem_id) FROM (SELECT i.problem_id FROM spray_list_items i WHERE i.list_id = l.id ORDER BY i.position, i.problem_id) o) AS problems
+       FROM spray_lists l WHERE l.owner_id = ? AND l.kind = 'personal' AND l.deleted_at IS NULL ORDER BY l.created_at, l.id`),
+    q('SELECT problem_id AS problemId, created_at AS createdAt FROM spray_bookmarks WHERE user_id = ? ORDER BY created_at, problem_id'),
   ]);
 
   // Hold rows grouped once by problem (they arrive in draw order), not filtered per problem.
@@ -138,6 +143,8 @@ exportRoutes.get('/', async (c) => {
         sprayLikes: sprayLikes.results,
         sprayVotes: sprayVotes.results,
         sprayComments: sprayComments.results,
+        sprayLists: (sprayLists.results as { isPublic: number; problems: string }[]).map(({ isPublic, problems, ...l }) => ({ ...l, public: isPublic === 1, problems: JSON.parse(problems) as string[] })),
+        spraySaves: spraySaves.results,
         sprayProblems: (sprayProblems.results as { id: string; footRule: string; footRuleText: string | null; tags: string; hiddenAt: number | null }[]).map(
           ({ footRule, footRuleText, tags, hiddenAt, ...k }) => ({
             ...k,

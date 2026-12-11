@@ -20,7 +20,7 @@ const OWN_TABLES = [
   'ascent_voids', // before 'ascents': a void row names a send, and both go in the same batch in this order
   'ascents', 'bank_events', 'banners', 'xp_ledger', 'player_tiers', 'player_grades', 'log_requests', 'crew_attempts', 'export_requests', 'kaya_links',
   'push_subscriptions', 'push_sent', 'push_throttle', 'visits', 'climb_tags', 'climb_ratings', 'climb_tries', 'projects', 'session_privacy', 'beta_clips', 'weekly_goals', 'gym_follows',
-  'imported_sends', 'logbook_imports', 'spray_problem_saves', 'spray_logs', 'spray_likes', 'spray_votes', 'spray_acts',
+  'imported_sends', 'logbook_imports', 'spray_problem_saves', 'spray_logs', 'spray_likes', 'spray_votes', 'spray_acts', 'spray_bookmarks',
 ] as const;
 
 /**
@@ -134,6 +134,12 @@ async function purgeOne(env: Env, id: string, gyms: Gym[], now: number): Promise
     ),
     q('DELETE FROM list_items WHERE list_id IN (SELECT id FROM lists WHERE owner_id = ?1)', id),
     q('DELETE FROM lists WHERE owner_id = ?1', id),
+    // S7: their personal spray lists go the same way. Gym lists carry a setter_staff id, never a player id, so they stay.
+    ...['reports', 'moderation_holds'].map((t) =>
+      q(`DELETE FROM ${t} WHERE target_type = 'spray_list' AND target_id IN (SELECT id FROM spray_lists WHERE owner_id = ?1)`, id),
+    ),
+    q('DELETE FROM spray_list_items WHERE list_id IN (SELECT id FROM spray_lists WHERE owner_id = ?1)', id),
+    q('DELETE FROM spray_lists WHERE owner_id = ?1', id),
     // Comments they wrote on spray problems go, with the reports and holds on them.
     ...['reports', 'moderation_holds'].map((t) =>
       q(`DELETE FROM ${t} WHERE target_type = 'spray_comment' AND target_id IN (SELECT id FROM spray_comments WHERE author_id = ?1)`, id),
@@ -144,7 +150,7 @@ async function purgeOne(env: Env, id: string, gyms: Gym[], now: number): Promise
     ...['reports', 'moderation_holds'].map((t) =>
       q(`DELETE FROM ${t} WHERE target_type = 'spray_comment' AND target_id IN (SELECT id FROM spray_comments WHERE problem_id IN (${SPRAY_GONE_IDS}))`, id),
     ),
-    ...['spray_comments', 'spray_likes', 'spray_votes', 'spray_logs', 'spray_grade_history'].map((t) => q(`DELETE FROM ${t} WHERE problem_id IN (${SPRAY_GONE_IDS})`, id)),
+    ...['spray_comments', 'spray_likes', 'spray_votes', 'spray_logs', 'spray_grade_history', 'spray_list_items', 'spray_bookmarks'].map((t) => q(`DELETE FROM ${t} WHERE problem_id IN (${SPRAY_GONE_IDS})`, id)),
     ...['reports', 'moderation_holds'].map((t) => q(`DELETE FROM ${t} WHERE target_type = 'spray_problem' AND target_id IN (${SPRAY_GONE_IDS})`, id)),
     q(`DELETE FROM spray_problem_holds WHERE problem_id IN (${SPRAY_GONE_IDS})`, id),
     q(`DELETE FROM spray_problems WHERE setter_id = ?1 AND ${SPRAY_GONE}`, id),

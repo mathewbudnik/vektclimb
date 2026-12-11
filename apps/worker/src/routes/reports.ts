@@ -9,6 +9,7 @@ import { ownerEmails, requireOwner, requirePlayer } from '../auth';
 import { deleteClipObjects, extFor, signMedia } from '../beta';
 import type { Env } from '../index';
 import { forgetEverywhere } from '../names';
+import { readOpenList } from '../spray/lists';
 import { problemVisibleSql } from '../spray/problems';
 import { crewChanged } from './crew';
 import { openList } from './lists';
@@ -37,6 +38,12 @@ async function ownerOf(db: D1Database, type: ReportTarget, id: string, includeDe
   if (type === 'list' && viewerId) {
     const l = await openList(db, viewerId, id, Date.now());
     return l && { owner: l.ownerId, named: true };
+  }
+  // S7: only a public personal list can be reported, and only by someone who can open it (private, gym, blocked, held, deleted, reported
+  // and unknown are all null). The wall is read as a climber would: staff of a draft wall report nothing there.
+  if (type === 'spray_list' && viewerId) {
+    const l = await readOpenList(db, viewerId, id, false, Date.now());
+    return l && l.kind === 'personal' ? { owner: l.ownerId, named: true } : null;
   }
   // Only someone who can open the problem can report it: the same rules as reading it (not deleted, published or their own,
   // no block either way, not hidden, no open moderation hold, wall not retired, photo not discarded).
@@ -75,6 +82,7 @@ async function ownerOf(db: D1Database, type: ReportTarget, id: string, includeDe
     clip: 'SELECT user_id AS owner, 1 AS named FROM beta_clips WHERE id = ?',
     climb: 'SELECT NULL AS owner, 1 AS named FROM climbs WHERE id = ?',
     list: 'SELECT owner_id AS owner, 1 AS named FROM lists WHERE id = ?',
+    spray_list: "SELECT owner_id AS owner, 1 AS named FROM spray_lists WHERE kind = 'personal' AND id = ?" + (includeDeleted ? '' : ' AND deleted_at IS NULL'),
     gym_post: 'SELECT author_id AS owner, 1 AS named FROM gym_posts WHERE id = ?' + (includeDeleted ? '' : ' AND deleted_at IS NULL'),
     spray_problem: 'SELECT setter_id AS owner, 1 AS named FROM spray_problems WHERE id = ?' + (includeDeleted ? '' : ' AND deleted_at IS NULL'),
     spray_comment: 'SELECT author_id AS owner, 1 AS named FROM spray_comments WHERE id = ?' + (includeDeleted ? '' : ' AND deleted_at IS NULL'),
@@ -89,7 +97,7 @@ async function ownerOf(db: D1Database, type: ReportTarget, id: string, includeDe
  * (and the crews themselves), or the FA's namer. Best effort: the write it follows is already committed.
  */
 async function refreshNames(env: Env, type: ReportTarget, id: string): Promise<void> {
-  if (type === 'comment' || type === 'climb_comment' || type === 'list' || type === 'gym_post' || type === 'spray_problem' || type === 'spray_comment' || type === 'clip' || type === 'climb' || type === 'missing_climb') return; // none carries a name
+  if (type === 'comment' || type === 'climb_comment' || type === 'list' || type === 'gym_post' || type === 'spray_problem' || type === 'spray_comment' || type === 'spray_list' || type === 'clip' || type === 'climb' || type === 'missing_climb') return; // none carries a name
   try {
     let ids: string[] = [];
     if (type === 'player') ids = [id];
@@ -126,7 +134,7 @@ reportRoutes.post('/', async (c) => {
   // No bucket, no clips (and maybe no beta_clips table yet): nothing to report.
   if (targetType === 'clip' && !c.env.BETA) return c.json({ error: 'target_not_found' }, 404);
   // A list the reporter already reported is hidden from them by openList, so a repeat is answered before that lookup.
-  if (targetType === 'list' && (await alreadyReported(db, u.id, targetType, targetId))) return c.json({ ok: true });
+  if ((targetType === 'list' || targetType === 'spray_list') && (await alreadyReported(db, u.id, targetType, targetId))) return c.json({ ok: true });
   const target = await ownerOf(db, targetType, targetId, false, u.id, ownerEmails(c.env));
   if (!target?.named) return c.json({ error: 'target_not_found' }, 404);
   if (target.owner === u.id) return c.json({ error: 'self' }, 400);
@@ -209,6 +217,7 @@ async function realLabel(db: D1Database, type: ReportTarget, id: string): Promis
     comment: 'SELECT body AS label FROM session_comments WHERE id = ?',
     climb_comment: 'SELECT body AS label FROM climb_comments WHERE id = ? AND deleted_at IS NULL',
     list: 'SELECT name AS label FROM lists WHERE id = ? AND deleted_at IS NULL',
+    spray_list: 'SELECT name AS label FROM spray_lists WHERE id = ? AND deleted_at IS NULL',
     gym_post: 'SELECT body AS label FROM gym_posts WHERE id = ? AND deleted_at IS NULL',
     spray_comment: 'SELECT body AS label FROM spray_comments WHERE id = ? AND deleted_at IS NULL',
     spray_problem: "SELECT name || CASE WHEN description IS NULL THEN '' ELSE ' · ' || substr(description, 1, 80) END || CASE WHEN foot_rule_text IS NULL THEN '' ELSE ' · ' || foot_rule_text END AS label FROM spray_problems WHERE id = ? AND deleted_at IS NULL",
@@ -330,6 +339,7 @@ adminReportRoutes.post('/resolve', async (c) => {
         clip: () => q('DELETE FROM beta_clips WHERE id = ?', targetId),
         gym_post: () => q("UPDATE gym_posts SET deleted_at = ?, body = '' WHERE id = ? AND deleted_at IS NULL", now, targetId),
         list: () => q("UPDATE lists SET name = 'Untitled list', is_public = 0, updated_at = ? WHERE id = ? AND deleted_at IS NULL", now, targetId),
+        spray_list: () => q("UPDATE spray_lists SET name = 'Untitled list', is_public = 0, updated_at = ? WHERE id = ? AND kind = 'personal' AND deleted_at IS NULL", now, targetId),
         spray_comment: () => q("UPDATE spray_comments SET deleted_at = ?, body = '' WHERE id = ? AND deleted_at IS NULL", now, targetId),
         spray_problem: () => q("UPDATE spray_problems SET deleted_at = ?, description = NULL, foot_rule = 'marked', foot_rule_text = NULL, name = 'Removed problem', updated_at = ? WHERE id = ? AND deleted_at IS NULL", now, now, targetId),
       }[targetType](),
