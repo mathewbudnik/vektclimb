@@ -72,6 +72,8 @@ export const restoreWall = (wallId: string) => call('POST', `/walls/${wallId}/re
 export const deleteWall = (wallId: string) => call('DELETE', `/walls/${wallId}`);
 export const createWall = async (slug: string, name: string, line: [number, number][]) =>
   z.object({ id: z.string() }).parse(await call('POST', `/gyms/${slug}/admin/walls`, { name, line }));
+/** Move, turn or redraw the line of a wall added in VEKT; its placed climbs go with it. */
+export const saveWallLine = (wallId: string, line: [number, number][]) => call('PUT', `/walls/${wallId}/line`, { line });
 export const saveGymSettings = async (slug: string, s: AdminGymSettings) => AdminGymSettingsSchema.parse(await call('PUT', `/gyms/${slug}/admin/settings`, s));
 /** Put an older set back up; `expectCurrent` is the set the admin was told comes down. */
 export const changeLiveSet = (wallId: string, setId: string, expectCurrent: string | null) => call('POST', `/walls/${wallId}/live-set`, { setId, expectCurrent });
