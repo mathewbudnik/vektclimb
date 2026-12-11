@@ -118,6 +118,14 @@ describe('WallSheet with the game off', () => {
     expect(row('c1')).not.toContain('data-climb-sent-mark');
   });
 
+  it('rows show the grade squircle and where the climb sits on the wall; the set date sits in the header once', () => {
+    mockGameOn = false;
+    const html = shown();
+    expect(html).toContain('data-grade-squircle');
+    expect(html).toMatch(/data-climb-location[^>]*>[^<]+ · 1st from left/);
+    expect(html.match(/data-wall-set-date/g)).toHaveLength(1);
+  });
+
   it('game off: the header reads "3 of 8 sent"', () => {
     mockGameOn = false;
     mockSignedIn = true;

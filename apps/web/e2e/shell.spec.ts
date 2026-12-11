@@ -3,9 +3,9 @@ import { board } from './fixtures/league';
 import { CREW, ME, ME_IN_CREW, gymEvents, layer, mockCrew, mockMap } from './crew.fixture';
 import { ME as PROFILE_ME, ZERO_PROFILE, mockProfile } from './profile.fixture';
 
-const TABS = ['Map', 'Divisions', 'Feed', 'You'] as const;
+const TABS = ['Map', 'Gym', 'Feed', 'You'] as const;
 /** Each tab's app-bar title (Strava: the screen's name, the map's is the gym). */
-const TITLE: Record<(typeof TABS)[number], string> = { Map: 'Silver Street', Divisions: 'Divisions', Feed: 'Feed', You: 'You' };
+const TITLE: Record<(typeof TABS)[number], string> = { Map: 'Silver Street', Gym: 'Silver Street', Feed: 'Feed', You: 'You' };
 
 // The shell doesn't need gym data; keep MAP's fetch off the (absent) API server.
 test.beforeEach(async ({ page }) => {
@@ -27,12 +27,12 @@ test('navigation moves between tabs and every tab keeps the chosen mode', async 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
   const expected: Record<(typeof TABS)[number], { path: string; theme: string }> = {
-    Divisions: { path: '/stack', theme: 'dark' },
+    Gym: { path: '/gym/sst', theme: 'dark' },
     Feed: { path: '/feed', theme: 'dark' },
     You: { path: '/profile', theme: 'dark' },
     Map: { path: '/', theme: 'dark' },
   };
-  for (const label of ['Divisions', 'Feed', 'You', 'Map'] as const) {
+  for (const label of ['Gym', 'Feed', 'You', 'Map'] as const) {
     await nav.getByRole('link', { name: label, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`${expected[label].path}$`));
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(TITLE[label]);

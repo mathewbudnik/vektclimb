@@ -1,10 +1,11 @@
 // One gym's page (/gym/$slug): a post box for its staff, News (staff posts and new sets), New this week, and Classics.
 // Game-free. `GymPageView` is router-free (tests render it).
 import { useQueryClient } from '@tanstack/react-query';
-import { useParams, useRouter } from '@tanstack/react-router';
+import { useParams, useRouter, useRouterState } from '@tanstack/react-router';
 import { gymInfo, holdName, isGymSlug, type GymClimbRow, type GymNewsItem, type GymNewsPost, type GymPage as GymData } from '@vekt/shared';
 import { useState, type ReactNode } from 'react';
-import { dotColours, mapHref } from '../climb/ClimbScreen';
+import { mapHref } from '../climb/ClimbScreen';
+import { GradeSquircle } from '../design/GradeSquircle';
 import { Frame } from '../design/Frame';
 import { shortDate } from '../map/territoryCopy';
 import { FOCUS, MUTED, TEXT_BUTTON } from '../lists/styles';
@@ -15,6 +16,7 @@ import { gymPageKey, signedOut } from './api';
 import { climbsLine, deleteErrorLine, moreLine, pushLine, setLine } from './copy';
 import { BackButton } from './GymPageLoading';
 import { PostBox } from './PostBox';
+import { SpraySection } from './SpraySection';
 import { useFollowGym, useGymPage, usePostActions } from './useGymPage';
 
 /** A same-tab link that goes through the router on a plain click. */
@@ -138,13 +140,14 @@ function ClimbRow({ row, attr, go }: { row: GymClimbRow; attr: 'data-new-climb' 
   return (
     <li {...{ [attr]: row.climbId }} className="border-t border-hair">
       <A href={`/climb/${encodeURIComponent(row.climbId)}`} go={go} className={`vekt-press flex min-h-14 items-center gap-3 py-2.5 ${FOCUS}`}>
-        <span className="flex shrink-0 -space-x-1.5" aria-hidden="true">
-          {dotColours(row.holdColor, row.holdColor2).map((hex) => (
-            <span key={hex} data-hold-dot className="size-5 rounded-full ring-1 ring-fg/50" style={{ backgroundColor: hex }} />
-          ))}
+        <span aria-hidden="true" className="flex shrink-0">
+          <GradeSquircle grade={row.grade} hold={row.holdColor} hold2={row.holdColor2} />
         </span>
         <span className="flex min-w-0 flex-col">
-          <span className="truncate text-[16px] font-semibold">{name}</span>
+          <span className="truncate text-[16px] font-semibold">
+            <span className="sr-only">{row.grade} </span>
+            {holdName(row.holdColor) || name}
+          </span>
           <span className={`truncate ${MUTED}`}>{row.wallName} · Set {shortDate(row.setDate)}</span>
         </span>
       </A>
@@ -182,6 +185,9 @@ function Loaded({ page, slug, go }: { page: GymData; slug: string; go: (href: st
     <article data-gym-page-body={slug} className="flex flex-col pb-6">
       <FollowRow page={page} slug={slug} />
       {page.canPost && <PostBox slug={slug} gymName={page.gym.name} />}
+      <Section id="gym-spray" title="Spray walls">
+        <SpraySection slug={slug} gymName={page.gym.name} go={go} />
+      </Section>
       <Section id="gym-news" title="News">
         {page.news.length === 0 ? (
           <Empty>No news in the last 30 days.</Empty>
@@ -264,6 +270,8 @@ export function GymPageView({ slug, go, back }: { slug: string; go: (href: strin
 export function GymPageScreen() {
   const router = useRouter();
   const { slug } = useParams({ from: '/gym/$slug' });
+  // Opened from the Gym tab it is a tab's own page: no back arrow.
+  const fromTab = useRouterState({ select: (s) => (s.location.state as { fromTab?: boolean } | undefined)?.fromTab === true });
   const go = (href: string) => void router.navigate({ href });
-  return <GymPageView slug={slug} go={go} back={<BackButton go={go} />} />;
+  return <GymPageView slug={slug} go={go} back={fromTab ? undefined : <BackButton go={go} />} />;
 }
