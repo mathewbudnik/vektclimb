@@ -30,6 +30,8 @@ const page = (over: Partial<SprayWallPage> = {}): SprayWallPage => ({
   canEdit: false,
   draftPhoto: null,
   angleLocked: true,
+  pastCount: 0,
+  reset: null,
   ...over,
 });
 const ready = (data: SprayWallPage | null | undefined) => ({ isPending: false, isError: false, data, error: null, refetch: noop });

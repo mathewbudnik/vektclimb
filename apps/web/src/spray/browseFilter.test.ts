@@ -30,11 +30,11 @@ beforeEach(() => {
   });
 });
 
-const some: BrowseState = { view: 'mine', sort: 'hard', gmin: 3, gmax: 5, vq: false, foot: 'p:p1', tags: ['holds-crimp'], setter: 'u9', q: 'otter', sent: null, liked: false };
+const some: BrowseState = { view: 'mine', sort: 'hard', gmin: 3, gmax: 5, vq: false, foot: 'p:p1', tags: ['holds-crimp'], setter: 'u9', q: 'otter', sent: null, liked: false, hold: null };
 
 describe('DEFAULT_BROWSE', () => {
   it('is everything, newest first, V? in', () => {
-    expect(DEFAULT_BROWSE).toEqual({ view: 'all', sort: 'new', gmin: null, gmax: null, vq: true, foot: null, tags: [], setter: null, q: null, sent: null, liked: false });
+    expect(DEFAULT_BROWSE).toEqual({ view: 'all', sort: 'new', gmin: null, gmax: null, vq: true, foot: null, tags: [], setter: null, q: null, sent: null, liked: false, hold: null });
   });
 });
 

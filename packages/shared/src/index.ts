@@ -40,4 +40,5 @@ export * from './spray';
 export * from './sprayHolds';
 export * from './sprayProblems';
 export * from './sprayBrowse';
+export * from './sprayReset';
 export * from './spraySocial';

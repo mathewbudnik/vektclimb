@@ -178,6 +178,7 @@ function whereOf(q: Omit<SprayBrowseQuery, 'cursor'>, o: { photoId: string; gymI
   if (q.q) and.push(`instr(lower(k.name), ${bind(asciiLower(q.q))}) > 0`);
   if (q.sent) and.push(`${q.sent === 'sent' ? '' : 'NOT '}${SENT_BY_VIEWER}`);
   if (q.liked) and.push('EXISTS (SELECT 1 FROM spray_likes l WHERE l.problem_id = k.id AND l.user_id = ?2)');
+  if (q.hold) and.push(`EXISTS (SELECT 1 FROM spray_problem_holds ph WHERE ph.problem_id = k.id AND ph.hold_id = ${bind(q.hold)})`);
   return { and, binds, bind };
 }
 

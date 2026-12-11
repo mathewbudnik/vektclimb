@@ -8,7 +8,7 @@ const holds = [{ h: H, r: 'start' as const }, { h: '00000000-0000-4000-8000-0000
 const stored = (over: Partial<SprayProblem> = {}): SprayProblem => ({
   id: U, version: 2, name: 'Quiet Otter', grade: 3, footRule: { key: 'marked', text: null }, description: null, tags: ['holds-crimp'], status: 'draft',
   createdAt: 1, updatedAt: 1, publishedAt: null,
-  wall: { id: 'w', name: '30° wall', angleDeg: 30 }, gym: { slug: 'sst', name: 'SST' }, photo: { id: 'p', width: 2048, height: 1536, version: 1, current: true },
+  wall: { id: 'w', name: '30° wall', angleDeg: 30 }, gym: { slug: 'sst', name: 'SST' }, photo: { id: 'p', width: 2048, height: 1536, version: 1, current: true, replacedAt: null },
   setter: null, own: true, canEdit: true, canEditHolds: true, canHide: false, canDelete: false, hidden: false, holds: [], ...over,
 });
 

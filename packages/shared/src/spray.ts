@@ -51,6 +51,10 @@ export const SprayWallPageSchema = z.object({
   draftPhoto: SprayPhotoSchema.nullable(),
   /** Published at least once, so the angle can no longer change. */
   angleLocked: z.boolean(),
+  /** S6: old published photos this viewer can open (staff: all of them; others: those holding a problem they can see). */
+  pastCount: z.number().int().min(0),
+  /** S6: what publishing the draft photo would move to Past versions. Staff with a draft over a current photo only; otherwise null. */
+  reset: z.strictObject({ problems: z.number().int().min(0), sends: z.number().int().min(0), drafts: z.number().int().min(0) }).nullable(),
 });
 
 export type SprayWall = z.infer<typeof SprayWallSchema>;

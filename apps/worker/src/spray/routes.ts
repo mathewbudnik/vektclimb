@@ -30,6 +30,8 @@ import { gymBySlug } from '../routes/gym';
 import { staffAt } from '../routes/gymPage';
 import { readImageBody } from './body';
 import { inspectImage } from './image';
+import { SPRAY_SEND_LIVE } from './history';
+import { HOLD_USE_PROBLEM } from './photoSql';
 import { problemVisibleSql } from './problems';
 
 export const NO_STORE = 'private, no-store';
@@ -170,7 +172,7 @@ sprayGymRoutes.post('/:slug/spray-walls', async (c) => {
 export const sprayRoutes = new Hono<{ Bindings: Env }>();
 
 sprayRoutes.get('/walls/:id', async (c) => {
-  await requirePlayer(c);
+  const player = await requirePlayer(c);
   c.header('Cache-Control', NO_STORE);
   c.header('Vary', 'Cookie');
   const wall = await wallFor(c, c.req.param('id'));
@@ -187,6 +189,23 @@ sprayRoutes.get('/walls/:id', async (c) => {
         .bind(wall.id)
         .first<Pick<WallRow, 'p_id' | 'p_w' | 'p_h' | 'p_ver'>>()
     : null;
+  // S6, one statement: the old versions this viewer can open, and (only for staff with a draft over a current photo) what publishing would
+  // move to Past versions. ?1 wall, ?2 viewer, ?3 staff, ?4 current photo, ?5 the reset counts are wanted.
+  const resetWanted = canEdit && draft !== null && wall.p_id !== null;
+  const past = await c.env.DB
+    .prepare(
+      `SELECT
+         (SELECT count(*) FROM spray_wall_photos pp
+           WHERE pp.wall_id = ?1 AND pp.version IS NOT NULL AND pp.discarded_at IS NULL AND pp.id IS NOT ?4
+             AND (?3 = 1 OR EXISTS (SELECT 1 FROM spray_problems k JOIN spray_walls w ON w.id = k.wall_id JOIN spray_wall_photos p ON p.id = k.photo_id
+                                    WHERE k.photo_id = pp.id AND ${problemVisibleSql('?2', '?3')}))) AS past,
+         CASE WHEN ?5 = 1 THEN (SELECT count(*) FROM spray_problems k WHERE k.photo_id = ?4 AND ${HOLD_USE_PROBLEM('k')}) END AS problems,
+         CASE WHEN ?5 = 1 THEN (SELECT count(*) FROM spray_logs s JOIN spray_problems k ON k.id = s.problem_id
+                                 WHERE k.photo_id = ?4 AND ${HOLD_USE_PROBLEM('k')} AND ${SPRAY_SEND_LIVE}) END AS sends,
+         CASE WHEN ?5 = 1 THEN (SELECT count(*) FROM spray_problems k WHERE k.photo_id = ?4 AND k.status = 'draft' AND k.deleted_at IS NULL) END AS drafts`,
+    )
+    .bind(wall.id, player.id, canEdit ? 1 : 0, wall.p_id, resetWanted ? 1 : 0)
+    .first<{ past: number; problems: number | null; sends: number | null; drafts: number | null }>();
   return c.json(
     SprayWallPageSchema.parse({
       gym: { slug: wall.gym_slug, name: wall.gym_name },
@@ -194,6 +213,8 @@ sprayRoutes.get('/walls/:id', async (c) => {
       canEdit,
       draftPhoto: draft ? toPhoto(draft) : null,
       angleLocked: wall.published_at !== null,
+      pastCount: past?.past ?? 0,
+      reset: resetWanted ? { problems: past?.problems ?? 0, sends: past?.sends ?? 0, drafts: past?.drafts ?? 0 } : null,
     }),
   );
 });

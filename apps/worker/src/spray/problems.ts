@@ -1,7 +1,6 @@
 // S3: problems on spray walls. Any signed-in player who isn't suspended sets one on a published wall's current photo; the wall's
 // staff don't get extra setting rights, only the right to hide.
 //   POST   /api/spray/walls/:id/problems     create (the phone makes the id, so a retry creates nothing new)
-//   GET    /api/spray/walls/:id/problems     the caller's own problems on the wall, drafts included
 //   GET    /api/spray/problems/:id           one problem with its holds' outlines and roles
 //   PATCH  /api/spray/problems/:id           the setter's edit, guarded on `baseVersion`; can publish a draft
 //   DELETE /api/spray/problems/:id           the setter's soft delete (a suspended player may still remove their own)
@@ -16,7 +15,6 @@ import {
   SprayProblemCreateSchema,
   SprayProblemPatchSchema,
   SprayProblemSchema,
-  SprayMyProblemsSchema,
   checkRoles,
   hasLink,
   type FootRuleKey,
@@ -34,6 +32,7 @@ import { HIDDEN_NAME, playersSeenBy } from '../names';
 import { staffAt } from '../routes/gymPage';
 import { readImageBody } from './body';
 import { SPRAY_SEND_LIVE } from './history';
+import { REPLACED_AT_SQL } from './photoSql';
 import { ID_SHAPE, NO_STORE, fail } from './routes';
 
 type C = Context<{ Bindings: Env }>;
@@ -84,6 +83,8 @@ type ProblemRow = {
   width: number;
   height: number;
   photo_version: number | null;
+  /** S6: when the next photo went live (null on the current one). */
+  replaced_at: number | null;
   gym_slug: string;
   gym_name: string;
   suspended_until: number | null;
@@ -93,7 +94,7 @@ type ProblemRow = {
 };
 const PROBLEM_COLUMNS = `k.id, k.wall_id, k.gym_id, k.photo_id, k.setter_id, k.name, k.grade, k.foot_rule, k.foot_rule_text, k.description, k.tags,
   k.status, k.version, k.created_at, k.updated_at, k.published_at, k.hidden_at,
-  w.name AS wall_name, w.angle_deg, w.status AS wall_status, w.current_photo_id, p.width, p.height, p.version AS photo_version,
+  w.name AS wall_name, w.angle_deg, w.status AS wall_status, w.current_photo_id, p.width, p.height, p.version AS photo_version, ${REPLACED_AT_SQL('p')} AS replaced_at,
   g.slug AS gym_slug, g.name AS gym_name, (SELECT suspended_until FROM players WHERE id = ?2) AS suspended_until,
   (k.setter_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM players s WHERE s.id = k.setter_id AND s.deleted_at IS NULL AND s.is_character = 0)) AS setter_gone,
   EXISTS (SELECT 1 FROM spray_logs s WHERE s.problem_id = k.id AND s.user_id IS NOT k.setter_id AND ${SPRAY_SEND_LIVE}) AS has_sends`;
@@ -198,7 +199,7 @@ function toProblem(row: ProblemRow, holds: HoldRow[], viewerId: string, setter: 
     publishedAt: row.published_at,
     wall: { id: row.wall_id, name: row.wall_name, angleDeg: row.angle_deg },
     gym: { slug: row.gym_slug, name: row.gym_name },
-    photo: { id: row.photo_id, width: row.width, height: row.height, version: row.photo_version, current: row.current_photo_id === row.photo_id },
+    photo: { id: row.photo_id, width: row.width, height: row.height, version: row.photo_version, current: row.current_photo_id === row.photo_id, replacedAt: row.replaced_at },
     setter,
     own,
     canEdit,
@@ -366,35 +367,9 @@ sprayProblemRoutes.post('/walls/:id/problems', async (c) => {
     foot_rule: body.footRule.key, foot_rule_text: footText, description, tags: JSON.stringify(body.tags), status: body.status, version: 0,
     created_at: now, updated_at: now, published_at: body.status === 'published' ? now : null, hidden_at: null,
     wall_name: wall.name, angle_deg: wall.angle_deg, wall_status: wall.status, current_photo_id: photoId, width: wall.width, height: wall.height,
-    photo_version: wall.photo_version, gym_slug: wall.gym_slug, gym_name: wall.gym_name, suspended_until: null, setter_gone: 0, has_sends: 0,
+    photo_version: wall.photo_version, replaced_at: null, gym_slug: wall.gym_slug, gym_name: wall.gym_name, suspended_until: null, setter_gone: 0, has_sends: 0,
   };
   return c.json(await respondOwn(c, row, viewer, now), 201);
-});
-
-// ---------- the caller's own list ----------
-
-sprayProblemRoutes.get('/walls/:id/problems', async (c) => {
-  begin(c);
-  const player = await requirePlayer(c);
-  const id = c.req.param('id');
-  if (!ID_SHAPE.test(id)) return fail('not_found', 404);
-  const db = c.env.DB;
-  const wall = await db.prepare('SELECT gym_id, status FROM spray_walls WHERE id = ?').bind(id).first<{ gym_id: string; status: string }>();
-  if (!wall || wall.status === 'retired') return fail('not_found', 404);
-  if (wall.status === 'draft' && !(await staffAt(c, wall.gym_id))) return fail('not_found', 404);
-  const { results } = await db
-    .prepare(
-      `SELECT k.id, k.name, k.grade, k.status, k.hidden_at IS NOT NULL AS hidden, k.updated_at, k.published_at,
-              (SELECT count(*) FROM spray_problem_holds WHERE problem_id = k.id) AS hold_count
-       FROM spray_problems k WHERE k.wall_id = ? AND k.setter_id = ? AND k.deleted_at IS NULL ORDER BY k.updated_at DESC, k.id LIMIT 100`,
-    )
-    .bind(id, player.id)
-    .all<{ id: string; name: string; grade: number | null; status: 'draft' | 'published'; hidden: number; updated_at: number; published_at: number | null; hold_count: number }>();
-  return c.json(
-    SprayMyProblemsSchema.parse({
-      items: results.map((r) => ({ id: r.id, name: r.name, grade: r.grade, status: r.status, hidden: r.hidden === 1, holdCount: r.hold_count, updatedAt: r.updated_at, publishedAt: r.published_at })),
-    }),
-  );
 });
 
 // ---------- read one ----------

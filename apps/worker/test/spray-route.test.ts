@@ -808,7 +808,7 @@ describe('statements per request', () => {
     f.env.DB.prepare = real as typeof f.env.DB.prepare;
     console.info('spray statement counts', JSON.stringify(counts));
     expect(counts.list).toBeLessThanOrEqual(8);
-    expect(counts.wall).toBeLessThanOrEqual(8);
+    expect(counts.wall).toBeLessThanOrEqual(9); // S6: one more statement, the past-versions and reset counts
     // 11 prepared statements = 10 round trips: the insert-and-discard batch is one.
     expect(counts.upload).toBeLessThanOrEqual(11);
   });
@@ -871,5 +871,23 @@ describe('problem counts on the gym list (S4)', () => {
     f.env.DB.prepare = real as typeof f.env.DB.prepare;
     expect(n).toBeLessThanOrEqual(8);
     console.info('walls list statements with counts', n);
+  });
+});
+
+describe('the wall page (S6 fields)', () => {
+  it('carries pastCount 0 and no reset on a fresh wall, for staff and for a climber', async () => {
+    const s = await staff('Sam');
+    const q = await player('Quin');
+    const { id } = await live(s);
+    for (const who of [s, q]) expect(SprayWallPageSchema.parse(await (await wallGet(who, id)).json())).toMatchObject({ pastCount: 0, reset: null });
+  });
+  it('counts a second published photo as one past version for staff', async () => {
+    const s = await staff('Sam');
+    const { id } = await live(s);
+    const next = await mkPhoto(s, id);
+    expect((await publish(s, id, { photoId: next })).status).toBe(200);
+    expect(SprayWallPageSchema.parse(await (await wallGet(s, id)).json())).toMatchObject({ pastCount: 1, reset: null });
+    const q = await player('Quin');
+    expect(SprayWallPageSchema.parse(await (await wallGet(q, id)).json())).toMatchObject({ pastCount: 0 });
   });
 });

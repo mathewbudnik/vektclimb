@@ -3,7 +3,6 @@ import { SETTER_TAGS } from './setter';
 import {
   SPRAY_FOOT_RULES,
   SPRAY_PROBLEM_HOLDS_MAX,
-  SprayMyProblemsSchema,
   SprayProblemCreateSchema,
   SprayProblemDescSchema,
   SprayProblemNameSchema,
@@ -232,7 +231,7 @@ describe('read shapes', () => {
     id: id(1), version: 0, name: 'A', grade: null, footRule: { key: 'marked', text: null }, description: null, tags: [], status: 'published',
     createdAt: 1, updatedAt: 1, publishedAt: 1,
     wall: { id: 'w', name: 'Wall', angleDeg: 40 }, gym: { slug: 'sst', name: 'SST' },
-    photo: { id: 'p', width: 10, height: 10, version: 1, current: true },
+    photo: { id: 'p', width: 10, height: 10, version: 1, current: true, replacedAt: null },
     setter: null, own: false, canEdit: false, canEditHolds: false, canHide: false, canDelete: false, hidden: false,
     holds: [{ id: id(2), role: 'start', points: [[0.1, 0.1], [0.2, 0.1], [0.2, 0.2]], removed: false }],
   };
@@ -241,6 +240,8 @@ describe('read shapes', () => {
     expect(SprayProblemSchema.safeParse({ ...problem, ink: 'x' }).success).toBe(false);
     const { canDelete: _c, ...noDelete } = problem;
     expect(SprayProblemSchema.safeParse(noDelete).success).toBe(false);
-    expect(SprayMyProblemsSchema.safeParse({ items: [{ id: 'a', name: 'A', grade: null, status: 'draft', hidden: false, holdCount: 3, updatedAt: 1, publishedAt: null }] }).success).toBe(true);
+    const { replacedAt: _r, ...p0 } = problem.photo;
+    expect(SprayProblemSchema.safeParse({ ...problem, photo: p0 }).success).toBe(false);
+    expect(SprayProblemSchema.safeParse({ ...problem, photo: { ...problem.photo, current: false, replacedAt: 5 } }).success).toBe(true);
   });
 });

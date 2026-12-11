@@ -13,6 +13,8 @@ const page = (over: Partial<SprayWallPage> = {}): SprayWallPage => ({
   canEdit: true,
   draftPhoto: null,
   angleLocked: false,
+  pastCount: 0,
+  reset: null,
   ...over,
 });
 const body = (over: Partial<Parameters<typeof PanelBody>[0]> = {}) =>

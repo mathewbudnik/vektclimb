@@ -20,7 +20,7 @@ import {
 const PHOTO = 'photo-1';
 const parse = (o: Record<string, string | string[]>) => SprayBrowseQuerySchema.safeParse(o);
 type Q = Omit<SprayBrowseQuery, 'cursor'>;
-const base: Q = { view: 'all', sort: 'new', gmin: null, gmax: null, vq: true, foot: null, tags: [], setter: null, q: null, sent: null, liked: false };
+const base: Q = { view: 'all', sort: 'new', gmin: null, gmax: null, vq: true, foot: null, tags: [], setter: null, q: null, sent: null, liked: false, hold: null };
 const card = {
   id: 'a', name: 'n', grade: 3, footRule: { key: 'marked', text: null }, tags: [], status: 'published', hidden: false, own: false,
   setter: { userId: 'u', name: 'U' }, publishedAt: 1, updatedAt: 2, holds: 'sA,hB', gone: 0, sends: 0, likes: 0, sent: false, liked: false,
@@ -48,15 +48,34 @@ describe('SprayBrowseQuerySchema', () => {
   });
 });
 
+describe('the hold filter', () => {
+  const HOLD = '3f2b8c1e-5d4a-4b6e-9a7c-1d2e3f4a5b6c';
+  it('takes one hold id, and refuses anything that is not one', () => {
+    expect(parse({ hold: HOLD })).toMatchObject({ success: true, data: { hold: HOLD } });
+    expect(parse({})).toMatchObject({ success: true, data: { hold: null } });
+    expect(parse({ hold: 'x' }).success).toBe(false);
+    expect(parse({ hold: 'x y' }).success).toBe(false);
+    expect(parse({ hold: '' }).success).toBe(false);
+  });
+  it('binds the key, and an S5-era key without it still parses', () => {
+    expect(browseKey(PHOTO, { ...base, hold: HOLD })).not.toBe(browseKey(PHOTO, base));
+    expect(browseKey(PHOTO, { ...base, hold: HOLD })).toContain(`hold=${HOLD}`);
+    expect(parseBrowseKey(browseKey(PHOTO, { ...base, hold: HOLD }))?.query.hold).toBe(HOLD);
+    expect(parseBrowseKey('photo=photo-1&mine=0&sort=new&vq=1')).toMatchObject({ photoId: PHOTO, query: { hold: null } });
+    expect(browseParams({ ...base, hold: HOLD }).get('hold')).toBe(HOLD);
+    expect(browseParams(base).has('hold')).toBe(false);
+  });
+});
+
 describe('browseKey', () => {
-  const full: Q = { view: 'mine', sort: 'hard', gmin: 2, gmax: 9, vq: false, foot: 'p:abc', tags: [SETTER_TAGS[1]!, SETTER_TAGS[0]!], setter: 'sss', q: 'a&b=c,%d#', sent: 'sent', liked: true };
+  const full: Q = { view: 'mine', sort: 'hard', gmin: 2, gmax: 9, vq: false, foot: 'p:abc', tags: [SETTER_TAGS[1]!, SETTER_TAGS[0]!], setter: 'sss', q: 'a&b=c,%d#', sent: 'sent', liked: true, hold: '3f2b8c1e-5d4a-4b6e-9a7c-1d2e3f4a5b6c' };
   it('is stable across tag order and differs when any field changes', () => {
     const k = browseKey(PHOTO, full);
     expect(browseKey(PHOTO, { ...full, tags: [...full.tags].reverse() })).toBe(k);
     const changed: Q[] = [
       { ...full, view: 'all' }, { ...full, sort: 'new' }, { ...full, gmin: 3 }, { ...full, gmax: 8 }, { ...full, vq: true },
       { ...full, foot: 'none' }, { ...full, tags: [SETTER_TAGS[0]!] }, { ...full, setter: 'ttt' }, { ...full, q: 'zzz' },
-      { ...full, sent: 'unsent' }, { ...full, sent: null }, { ...full, liked: false },
+      { ...full, sent: 'unsent' }, { ...full, sent: null }, { ...full, liked: false }, { ...full, hold: '9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d' }, { ...full, hold: null },
     ];
     for (const c of changed) expect(browseKey(PHOTO, c)).not.toBe(k);
     expect(browseKey('photo-2', full)).not.toBe(k);

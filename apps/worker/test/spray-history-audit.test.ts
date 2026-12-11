@@ -25,7 +25,8 @@ describe('spray history readers', () => {
     expect(read('feed/milestones.ts')).toMatch(/sendRows\([^)]*\{ spray: false \}\)/);
   });
   // The files that may touch spray_logs or import spray/history besides the readers, by path. A new file has to be added here on purpose.
-  const OTHER_USERS = ['purge.ts', 'routes/export.ts', 'spray/browse.ts', 'spray/problems.ts', 'spray/social.ts'];
+  const OTHER_USERS = ['purge.ts', 'routes/export.ts', 'spray/browse.ts', 'spray/problems.ts', 'spray/reset.ts', 'spray/routes.ts', 'spray/social.ts'];
+  // S6: reset.ts and routes.ts count live sends (the reset warning, the removed-hold check) with SPRAY_SEND_LIVE; neither shows a send.
   const IMPORTS_HISTORY = /from '(\.\.?\/)+(spray\/)?history'|from '\.\/history'|from '(\.\.\/)+spray\/history'|from '\.\/spray\/history'/;
   it('no file outside the readers and the named spray code reads spray_logs', () => {
     const allowed = new Set([...SPRAY_HISTORY_READERS, ...OTHER_USERS, 'db/schema.ts', 'spray/history.ts']);

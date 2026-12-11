@@ -37,6 +37,8 @@ export type SprayBrowseQuery = {
   sent: 'sent' | 'unsent' | null;
   /** S5: only problems the viewer liked. */
   liked: boolean;
+  /** S6: only problems that use this hold. Never remembered: a hold id belongs to one photo. */
+  hold: string | null;
   cursor: string | null;
 };
 
@@ -69,6 +71,7 @@ export const SprayBrowseQuerySchema = z
     q: search.optional(),
     sent: flag.optional(),
     liked: flag.optional(),
+    hold: text.pipe(z.uuid()).optional(),
     cursor: text.pipe(z.string().min(1).max(SPRAY_LIST_PARAM_MAX)).optional(),
   })
   .refine((o) => o.gmin === undefined || o.gmax === undefined || o.gmin <= o.gmax, { path: ['gmin'] })
@@ -85,6 +88,7 @@ export const SprayBrowseQuerySchema = z
       q: o.q ?? null,
       sent: o.sent === undefined ? null : o.sent ? 'sent' : 'unsent',
       liked: o.liked ?? false,
+      hold: o.hold ?? null,
       cursor: o.cursor ?? null,
     }),
   );
@@ -103,6 +107,7 @@ const filterEntries = (q: Filter): [string, string][] => {
   if (q.q) e.push(['q', asciiLower(q.q.normalize('NFKC').trim())]);
   if (q.sent) e.push(['sent', q.sent === 'sent' ? '1' : '0']);
   if (q.liked) e.push(['liked', '1']);
+  if (q.hold) e.push(['hold', q.hold]);
   return e;
 };
 

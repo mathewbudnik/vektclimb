@@ -33,13 +33,15 @@ const page = (over: Partial<SprayWallPage> = {}): SprayWallPage => ({
   canEdit: false,
   draftPhoto: null,
   angleLocked: true,
+  pastCount: 0,
+  reset: null,
   ...over,
 });
 const hold = (n: number, role: SprayRole, removed = false) => ({ id: id(n), role, points: sq(n), removed });
 const problem = (over: Partial<SprayProblem> = {}): SprayProblem => ({
   id: 'p1', version: 1, name: 'Quiet Otter', grade: 3, footRule: { key: 'marked', text: null }, description: null, tags: [], status: 'draft',
   createdAt: 1, updatedAt: 1, publishedAt: null,
-  wall: { id: 'w1', name: '30° wall', angleDeg: 30 }, gym: { slug: 'sst', name: 'Momentum Silver Street' }, photo: { id: 'ph1', width: 2048, height: 1536, version: 1, current: true },
+  wall: { id: 'w1', name: '30° wall', angleDeg: 30 }, gym: { slug: 'sst', name: 'Momentum Silver Street' }, photo: { id: 'ph1', width: 2048, height: 1536, version: 1, current: true, replacedAt: null },
   setter: { userId: 'u1', name: 'Me' }, own: true, canEdit: true, canEditHolds: true, canHide: false, canDelete: true, hidden: false,
   holds: [hold(1, 'start'), hold(2, 'hand'), hold(3, 'finish')], ...over,
 });
@@ -156,7 +158,7 @@ describe('ProblemSetterView holds step', () => {
     expect(t).toContain('Hand 0');
   });
   it('a problem on an older photo keeps its holds and says they cannot change', () => {
-    problemQ = ready(problem({ canEditHolds: false, photo: { id: 'old', width: 2048, height: 1536, version: 1, current: false } }));
+    problemQ = ready(problem({ canEditHolds: false, photo: { id: 'old', width: 2048, height: 1536, version: 1, current: false, replacedAt: null } }));
     const h = html({ problemId: 'p1' });
     const t = text(h);
     expect(t).toContain("This wall has a newer photo now. Holds on this problem can't be changed.");

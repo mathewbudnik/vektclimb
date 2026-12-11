@@ -6,6 +6,7 @@ import {
   SprayWallCreateSchema,
   SprayWallListSchema,
   SprayWallNameSchema,
+  SprayWallPageSchema,
   SprayWallPatchSchema,
   sprayPhotoTypeOf,
 } from './spray';
@@ -67,5 +68,17 @@ describe('SprayWallListSchema', () => {
     const list = (n: number) => ({ canEdit: false, canAdd: false, walls: Array.from({ length: n }, (_, i) => wall(i)) });
     expect(SprayWallListSchema.safeParse(list(SPRAY_WALLS_PER_GYM)).success).toBe(true);
     expect(SprayWallListSchema.safeParse(list(3)).success).toBe(false);
+  });
+});
+
+describe('SprayWallPageSchema', () => {
+  const page = { gym: { slug: 's', name: 'S' }, wall: { id: 'w', name: 'W', angleDeg: 30, symmetric: false, status: 'published', photo: null }, canEdit: true, draftPhoto: null, angleLocked: true };
+  it('needs pastCount and reset (null allowed)', () => {
+    expect(SprayWallPageSchema.safeParse({ ...page, pastCount: 0, reset: null }).success).toBe(true);
+    expect(SprayWallPageSchema.safeParse({ ...page, pastCount: 2, reset: { problems: 2, sends: 0, drafts: 1 } }).success).toBe(true);
+    expect(SprayWallPageSchema.safeParse({ ...page, reset: null }).success).toBe(false);
+    expect(SprayWallPageSchema.safeParse({ ...page, pastCount: 0 }).success).toBe(false);
+    expect(SprayWallPageSchema.safeParse({ ...page, pastCount: -1, reset: null }).success).toBe(false);
+    expect(SprayWallPageSchema.safeParse({ ...page, pastCount: 0, reset: { problems: 1, sends: 0 } }).success).toBe(false);
   });
 });

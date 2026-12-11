@@ -44,7 +44,7 @@ const hold = (n: number, role: SprayRole, removed = false) => ({ id: id(n), role
 const problem = (over: Partial<SprayProblem> = {}): SprayProblem => ({
   id: 'p1', version: 1, name: 'Quiet Otter', grade: 3, footRule: { key: 'marked', text: null }, description: 'Stay left of the seam.', tags: ['holds-crimp'], status: 'published',
   createdAt: 1, updatedAt: 1, publishedAt: 1,
-  wall: { id: 'w1', name: '30° wall', angleDeg: 30 }, gym: { slug: 'sst', name: 'Momentum Silver Street' }, photo: { id: 'ph1', width: 2048, height: 1536, version: 1, current: true },
+  wall: { id: 'w1', name: '30° wall', angleDeg: 30 }, gym: { slug: 'sst', name: 'Momentum Silver Street' }, photo: { id: 'ph1', width: 2048, height: 1536, version: 1, current: true, replacedAt: null },
   setter: { userId: 'u9', name: 'Sam' }, own: false, canEdit: false, canEditHolds: false, canHide: false, canDelete: false, hidden: false,
   holds: [hold(1, 'start'), hold(2, 'start'), hold(3, 'hand'), hold(4, 'hand'), hold(5, 'foot'), hold(6, 'finish')],
   ...over,

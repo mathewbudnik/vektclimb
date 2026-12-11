@@ -4,7 +4,7 @@ import { MAX_BOULDER_GRADE, SPRAY_BROWSE_SORTS, SPRAY_BROWSE_TAGS_MAX, SPRAY_FOO
 
 export type BrowseState = Omit<SprayBrowseQuery, 'cursor'>;
 
-export const DEFAULT_BROWSE: BrowseState = { view: 'all', sort: 'new', gmin: null, gmax: null, vq: true, foot: null, tags: [], setter: null, q: null, sent: null, liked: false };
+export const DEFAULT_BROWSE: BrowseState = { view: 'all', sort: 'new', gmin: null, gmax: null, vq: true, foot: null, tags: [], setter: null, q: null, sent: null, liked: false, hold: null };
 
 const PREFIX = 'vekt.spray.browse.';
 /** Per wall and per player, so a shared phone never shows one climber the other's filters. */
@@ -43,6 +43,7 @@ function parse(raw: unknown, known: KnownOptions): BrowseState {
     q: null,
     sent: o.sent === 'sent' || o.sent === 'unsent' ? o.sent : null,
     liked: o.liked === true,
+    hold: null,
   };
 }
 

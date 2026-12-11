@@ -127,7 +127,7 @@ export const SprayProblemSchema = z.strictObject({
   publishedAt: z.number().nullable(),
   wall: z.strictObject({ id: z.string(), name: z.string(), angleDeg: z.number().int() }),
   gym: z.strictObject({ slug: z.string(), name: z.string() }),
-  photo: z.strictObject({ id: z.string(), width: z.number().int(), height: z.number().int(), version: z.number().int().nullable(), current: z.boolean() }),
+  photo: z.strictObject({ id: z.string(), width: z.number().int(), height: z.number().int(), version: z.number().int().nullable(), current: z.boolean(), replacedAt: z.number().int().nullable() }),
   setter: z.strictObject({ userId: z.string().nullable(), name: z.string() }).nullable(),
   own: z.boolean(),
   canEdit: z.boolean(),
@@ -141,22 +141,6 @@ export const SprayProblemSchema = z.strictObject({
 export type SprayProblem = Omit<z.infer<typeof SprayProblemSchema>, 'holds'> & {
   holds: { id: string; role: SprayRole; points: Pt[]; removed: boolean }[];
 };
-
-export const SprayMyProblemsSchema = z.strictObject({
-  items: z.array(
-    z.strictObject({
-      id: z.string(),
-      name: z.string(),
-      grade: z.number().int().nullable(),
-      status: z.enum(['draft', 'published']),
-      hidden: z.boolean(),
-      holdCount: z.number().int(),
-      updatedAt: z.number(),
-      publishedAt: z.number().nullable(),
-    }),
-  ),
-});
-export type SprayMyProblems = z.infer<typeof SprayMyProblemsSchema>;
 
 export type RoleProblem = 'no_start' | 'too_many_starts' | 'no_finish' | 'too_many_finishes' | 'too_few' | 'too_many' | 'duplicate';
 

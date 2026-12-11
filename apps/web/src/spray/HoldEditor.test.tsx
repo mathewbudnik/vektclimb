@@ -29,6 +29,8 @@ const page = (over: Partial<SprayWallPage> = {}): SprayWallPage => ({
   canEdit: true,
   draftPhoto: null,
   angleLocked: true,
+  pastCount: 0,
+  reset: null,
   ...over,
 });
 const holdSet = (holds: SprayHoldSet["holds"] = [sq(1), sq(2)], over: Partial<SprayHoldSet> = {}): SprayHoldSet => ({ photoId: 'p1', width: 2048, height: 1536, version: 3, editable: true, holds, ...over });

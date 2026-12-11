@@ -602,7 +602,7 @@ describe('statements and reads', () => {
     const c = decodeCursor(pg.nextCursor!)!;
     expect(c.s).toBe('easy');
     expect(c.f).toMatch(/^[0-9a-f]{8}$/);
-    expect(browseKey(x.p2, { view: 'all', sort: 'easy', gmin: null, gmax: null, vq: true, foot: null, tags: [], setter: null, q: null, sent: null, liked: false })).toContain(x.p2);
+    expect(browseKey(x.p2, { view: 'all', sort: 'easy', gmin: null, gmax: null, vq: true, foot: null, tags: [], setter: null, q: null, sent: null, liked: false, hold: null })).toContain(x.p2);
   });
 });
 
@@ -733,5 +733,94 @@ describe('S5 additions: counts, ticks, sent and liked filters, recent activity',
     const b = await counted(() => browse(x.Q, x.p2));
     expect(a.n).toBeLessThanOrEqual(15);
     expect(b.n).toBeLessThanOrEqual(15);
+  });
+});
+
+describe('the hold filter (S6)', () => {
+  const use = (x: World) => {
+    const [h0, h1, h2, h3] = [x.H[10]!, x.H[11]!, x.H[12]!, x.H[13]!];
+    const base = { photo: x.p2, wall: x.w };
+    const u1 = seed({ ...base, setter: x.P.id, name: 'Uses ten', at: T0 + 1000, holds: [[h0, 'start'], [h1, 'finish']] });
+    const u2 = seed({ ...base, setter: x.Q.id, name: 'Also ten', at: T0 + 2000, holds: [[h0, 'start'], [h2, 'finish']] });
+    const u3 = seed({ ...base, setter: x.P.id, name: 'Not ten', at: T0 + 3000, holds: [[h2, 'start'], [h3, 'finish']] });
+    const hp = seed({ ...base, setter: x.P.id, name: 'Hidden ten', at: T0 + 4000, hidden: true, holds: [[h0, 'start'], [h3, 'finish']] });
+    const dr = seed({ ...base, setter: x.P.id, name: 'Draft ten', status: 'draft', at: T0 + 5000, holds: [[h0, 'start'], [h3, 'finish']] });
+    return { u1, u2, u3, hp, dr, h0, h1, h2, h3 };
+  };
+  it('lists the published problems that use the hold, with the same visibility as the page', async () => {
+    const x = await world();
+    const u = use(x);
+    expect(new Set(await idsIn(x.Q, x.p2, `hold=${u.h0}`))).toEqual(new Set([u.u1, u.u2]));
+    expect(new Set(await idsIn(x.S, x.p2, `hold=${u.h0}`))).toEqual(new Set([u.u1, u.u2, u.hp]));
+    expect((await pageOf(x.Q, x.p2, `hold=${u.h0}`)).total).toBe(2);
+    expect((await pageOf(x.S, x.p2, `hold=${u.h0}`)).total).toBe(3);
+    expect(new Set(await idsIn(x.P, x.p2, `hold=${u.h0}&mine=1`))).toEqual(new Set([u.u1, u.hp, u.dr]));
+    expect(new Set(await idsIn(x.Q, x.p2, `hold=${u.h2}`))).toEqual(new Set([u.u2, u.u3]));
+    // P blocks Q: P's problems go from Q's list, Q's own stay.
+    f.db.prepare('insert into blocks (blocker_id, blocked_id, created_at) values (?, ?, 1)').run(x.P.id, x.Q.id);
+    expect(new Set(await idsIn(x.Q, x.p2, `hold=${u.h0}`))).toEqual(new Set([u.u2]));
+    expect((await pageOf(x.Q, x.p2, `hold=${u.h0}`)).total).toBe(1);
+  });
+  it('gives an empty 200 for an unused hold or one from another photo, and refuses a malformed id', async () => {
+    const x = await world();
+    use(x);
+    expect((await pageOf(x.Q, x.p2, `hold=${x.H[19]}`))).toMatchObject({ items: [], total: 0 });
+    expect(await pageOf(x.Q, x.p2, `hold=${x.G[0]}`)).toMatchObject({ items: [], total: 0 });
+    for (const hold of ['x', 'a%20b']) {
+      const bad = await browse(x.Q, x.p2, `hold=${hold}`);
+      expect(bad.status, hold).toBe(400);
+      expect(await bad.json()).toMatchObject({ error: 'invalid' });
+    }
+  });
+  it('binds the cursor to the hold', async () => {
+    const x = await world();
+    const u = use(x);
+    const ten = x.H[10]!;
+    for (let i = 0; i < 30; i++) seed({ photo: x.p2, wall: x.w, setter: x.P.id, name: `More ten ${i}`, at: T0 + 50_000 + i, holds: [[ten, 'start'], [u.h3, 'finish']] });
+    const first = await pageOf(x.Q, x.p2, `hold=${ten}`);
+    expect(first.nextCursor).not.toBeNull();
+    const r = await browse(x.Q, x.p2, `cursor=${encodeURIComponent(first.nextCursor!)}`);
+    expect(r.status).toBe(400);
+    expect(await r.json()).toMatchObject({ error: 'invalid', reason: 'cursor' });
+    const other = await browse(x.Q, x.p2, `hold=${x.H[11]}&cursor=${encodeURIComponent(first.nextCursor!)}`);
+    expect(other.status).toBe(400);
+    const ok = await pageOf(x.Q, x.p2, `hold=${ten}&cursor=${encodeURIComponent(first.nextCursor!)}`);
+    expect(ok.items.length).toBeGreaterThan(0);
+    expect(new Set((await walk(x.Q, x.p2, `hold=${ten}`)).flatMap((pg) => pg.items.map((i) => i.id))).size).toBe(32);
+  });
+  it('still lists a problem whose hold was taken off, which shows it as gone', async () => {
+    const x = await world();
+    const u = use(x);
+    await putHolds(x.S, x.p2, 1, x.H.filter((h) => h !== u.h0).map((id) => ring(x.H.indexOf(id), id)));
+    const page = await pageOf(x.Q, x.p2, `hold=${u.h0}`);
+    expect(new Set(page.items.map((i) => i.id))).toEqual(new Set([u.u1, u.u2]));
+    expect(page.items.find((i) => i.id === u.u1)).toMatchObject({ gone: 1 });
+  });
+  it('plans the hold filter on the problem-hold key, not a scan of the table', async () => {
+    const x = await world();
+    const u = use(x);
+    const log: { sql: string; binds: unknown[] }[] = [];
+    const real = f.env.DB;
+    f.env.DB = {
+      ...real,
+      prepare: (sql: string) => {
+        const st = real.prepare(sql);
+        const bind = st.bind.bind(st);
+        st.bind = ((...a: unknown[]) => (log.push({ sql, binds: a }), bind(...a))) as typeof st.bind;
+        return st;
+      },
+      batch: real.batch.bind(real),
+    } as unknown as D1Database;
+    try {
+      await pageOf(x.Q, x.p2, `hold=${u.h0}`);
+    } finally {
+      f.env.DB = real;
+    }
+    const lists = log.filter((l) => l.sql.includes('FROM spray_problems') && l.sql.includes('LIMIT') && l.sql.includes('spray_problem_holds ph WHERE ph.problem_id = k.id AND ph.hold_id'));
+    expect(lists).toHaveLength(1);
+    const rows = f.db.prepare(`EXPLAIN QUERY PLAN ${lists[0]!.sql}`).all(...(lists[0]!.binds as [])) as { detail: string }[];
+    const plan = rows.map((r) => r.detail).join('\n');
+    console.info('hold filter plan\n' + plan);
+    expect(plan).not.toMatch(/SCAN (ph|spray_problem_holds)\b/);
   });
 });

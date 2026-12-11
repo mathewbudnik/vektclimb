@@ -1,7 +1,7 @@
 // S3: /api/spray/walls/:id/problems and /api/spray/problems/:id. Helpers follow spray-holds-route.test.ts (S2); they are copied
 // rather than imported because importing a test file would register its tests here too (and its helpers close over its own `f`).
 import { beforeEach, describe, expect, it } from 'vitest';
-import { SETTER_TAGS, SprayMyProblemsSchema, SprayProblemSchema, randomProblemName, ringAt, type SprayProblem, type SprayRole } from '@vekt/shared';
+import { SETTER_TAGS, SprayProblemSchema, randomProblemName, ringAt, type SprayProblem, type SprayRole } from '@vekt/shared';
 import { app } from '../src/index';
 import { isClean } from '../src/moderation';
 import {
@@ -110,7 +110,7 @@ const patch = (p: P | null, id: string, body: Uint8Array | string | number | obj
 const hide = (p: P | null, id: string, body: Uint8Array | string | number | object = { hidden: true }) => send('POST', `/api/spray/problems/${id}/hide`, p, body);
 const get = (p: P | null, id: string) =>
   app.request(`${ORIGIN}/api/spray/problems/${id}`, { headers: { 'cf-connecting-ip': `10.9.7.${++ip % 250}`, ...(p ? { cookie: p.cookie } : {}) } }, f.env);
-const mine = (p: P | null, wallId: string) =>
+const wallProblems = (p: P | null, wallId: string) =>
   app.request(`${ORIGIN}/api/spray/walls/${wallId}/problems`, { headers: { 'cf-connecting-ip': `10.9.6.${++ip % 250}`, ...(p ? { cookie: p.cookie } : {}) } }, f.env);
 const del = (p: P | null, id: string) =>
   app.request(`${ORIGIN}/api/spray/problems/${id}`, { method: 'DELETE', headers: { origin: ORIGIN, 'cf-connecting-ip': `10.9.4.${++ip % 250}`, ...(p ? { cookie: p.cookie } : {}) } }, f.env);
@@ -554,7 +554,7 @@ describe('read and visibility', () => {
     expect((await get(x.P, pr)).status).toBe(404);
   });
   it('sends no email, no staff id and no player id but the setter’s, and no game words', async () => {
-    const texts = [await (await get(x.S, pr)).text(), await (await get(x.Q, pr)).text(), await (await mine(x.P, x.w)).text()];
+    const texts = [await (await get(x.S, pr)).text(), await (await get(x.Q, pr)).text(), await (await get(x.P, pr)).text()];
     const staffIds = rowsOf('select id from setter_staff').map((r) => r.id as string);
     for (const t of texts) {
       for (const email of [x.S.email, x.P.email, x.Q.email, x.M.email]) expect(t.toLowerCase()).not.toContain(email.toLowerCase());
@@ -572,23 +572,24 @@ describe('read and visibility', () => {
     expect(b).toBe(a);
     expect(c).toBe(a);
   });
-  it('lists only the caller’s own problems on the wall, drafts included, newest first', async () => {
-    const q = (await create(x.Q, x)).id;
-    const r = await mine(x.P, x.w);
-    expect(r.status).toBe(200);
-    expect(r.headers.get('cache-control')).toBe('private, no-store');
-    const list = SprayMyProblemsSchema.parse(await r.json());
-    expect(list.items.map((i) => i.id).sort()).toEqual([pr, dr].sort());
-    expect(list.items.find((i) => i.id === pr)).toMatchObject({ name: 'Test crimp line', grade: 3, status: 'published', hidden: false, holdCount: 9 });
-    expect(list.items.find((i) => i.id === q)).toBeUndefined();
-    await del(x.P, dr);
-    expect(SprayMyProblemsSchema.parse(await (await mine(x.P, x.w)).json()).items.map((i) => i.id)).toEqual([pr]);
-    expect((await mine(x.P, uuid())).status).toBe(404);
-    const draftWall = await mkWall(x.M, 'Mem D', 'memorial');
-    expect((await mine(x.P, draftWall)).status).toBe(404);
-    expect((await mine(x.S, draftWall)).status).toBe(404);
-    expect((await mine(x.M, draftWall)).status).toBe(200);
-    expect((await mine(null, x.w)).status).toBe(401);
+  it('has no list of the caller’s own problems on a wall any more (S6 removed GET /walls/:id/problems)', async () => {
+    await create(x.P, x);
+    for (const who of [x.P, x.S, null]) expect((await wallProblems(who, x.w)).status).toBe(404);
+  });
+  it('reads photo.replacedAt: null on the current photo, the next version’s publish time on an old one', async () => {
+    const old = seedProblem({ setter: x.P.id, photo: x.p1, wall: x.w, holds: [[x.G[0]!, 'start'], [x.G[1]!, 'finish'], [x.G[2]!, 'hand']] });
+    const at = (id: string) => (f.db.prepare('select published_at a from spray_wall_photos where id = ?').get(id) as { a: number }).a;
+    expect((await read(x.Q, pr)).photo).toMatchObject({ id: x.p2, current: true, replacedAt: null });
+    expect((await read(x.Q, old)).photo).toMatchObject({ id: x.p1, current: false, replacedAt: at(x.p2) });
+    // A reset makes the current photo old, and the answer to a write carries the field too.
+    const np = await photoUp(x.S, x.w);
+    await publish(x.S, x.w, np);
+    const after = await read(x.Q, pr);
+    expect(after.photo).toMatchObject({ current: false, replacedAt: at(np) });
+    expect(after.canEditHolds).toBe(false);
+    const edited = await patch(x.P, pr, { baseVersion: after.version, name: 'Renamed after reset' });
+    expect(edited.status).toBe(200);
+    expect(SprayProblemSchema.parse(await edited.json()).photo).toMatchObject({ current: false, replacedAt: at(np) });
   });
 });
 
@@ -912,7 +913,7 @@ function nothingWrittenExcept(id: string) {
 }
 
 describe('statements per request', () => {
-  it('stays within the budget for create, a 60-hold edit, a read with 60 holds and the list', async () => {
+  it('stays within the budget for create, a 60-hold edit and a read with 60 holds', async () => {
     const x = await world();
     const ids = Array.from({ length: 70 }, uuid);
     await putHolds(x.S, x.p2, 2, [...x.H, ...ids].map((id, i) => ring(i, id)));
@@ -925,13 +926,10 @@ describe('statements per request', () => {
     expect(e.out.status).toBe(200);
     const g = await counted(async () => await get(x.Q, b.id as string));
     expect(g.out.status).toBe(200);
-    const l = await counted(async () => await mine(x.P, x.w));
-    expect(l.out.status).toBe(200);
-    console.log(`statements: create ${c.n}, edit ${e.n}, read ${g.n}, list ${l.n}`);
+    console.log(`statements: create ${c.n}, edit ${e.n}, read ${g.n}`);
     expect(c.n).toBeLessThanOrEqual(10);
     expect(e.n).toBeLessThanOrEqual(10);
     expect(g.n).toBeLessThanOrEqual(15);
-    expect(l.n).toBeLessThanOrEqual(6);
   });
 });
 
