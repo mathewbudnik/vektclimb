@@ -52,7 +52,7 @@ export type SprayHoldUse = z.infer<typeof SprayHoldUseSchema>;
 
 export const SprayHoldCheckBodySchema = z.strictObject({
   holds: z
-    .array(z.string().uuid())
+    .array(z.uuid().transform((s) => s.toLowerCase()))
     .min(1)
     .max(SPRAY_HOLDS_MAX)
     .refine((l) => new Set(l).size === l.length),

@@ -2,7 +2,9 @@
 // GET /walls/:id/problems, and the done-when at API level (old problems still open, log, like and comment after a reset).
 import { beforeEach, describe, expect, it } from 'vitest';
 import { SPRAY_PHOTO_HISTORY_MAX, SprayPhotoHistorySchema, SprayProblemSchema, SprayWallPageSchema } from '@vekt/shared';
+import { app } from '../src/index';
 import { REPLACED_AT_SQL } from '../src/spray/photoSql';
+import { ORIGIN } from './setter-fixture';
 import { block, photoUp, publishPhoto, publishedAtOf, resetWorld, type RWorld } from './spray-reset-helpers';
 import { call, counted, db, h, logSpray, mkWall, nowDay, publishedWall, seedLogs, seedProblem, setup, type P } from './spray-social-helpers';
 
@@ -25,6 +27,39 @@ const wallPage = async (p: P, wall = x.w) => {
 };
 const problem = (p: P | null, id: string) => call('GET', `/api/spray/problems/${id}`, p);
 const publishD = () => publishPhoto(x.S, x.w, x.d);
+
+describe('error paths carry the no-store headers', () => {
+  const both = (r: Response) => {
+    expect(r.headers.get('cache-control')).toBe('private, no-store');
+    expect(r.headers.get('vary')).toMatch(/cookie/i);
+  };
+  it('401 on every new read, and 403 profile_incomplete on the wall page', async () => {
+    for (const path of [`/api/spray/walls/${x.w}`, `/api/spray/walls/${x.w}/photos`, `/api/spray/photos/${x.p3}/hold-use`]) {
+      const r = await call('GET', path, null);
+      expect(r.status, path).toBe(401);
+      both(r);
+    }
+    const fresh = await h.f.signIn('Newcomer');
+    for (const path of [`/api/spray/walls/${x.w}`, `/api/spray/walls/${x.w}/photos`, `/api/spray/photos/${x.p3}/hold-use`]) {
+      const r = await h.f.call('GET', path, undefined, fresh.cookie);
+      expect(r.status, path).toBe(403);
+      expect(await r.json()).toMatchObject({ error: 'profile_incomplete' });
+      both(r);
+    }
+  });
+  it('401 and a bad origin on POST hold-check', async () => {
+    const unauth = await call('POST', `/api/spray/photos/${x.p3}/hold-check`, null, { holds: [x.h1] });
+    expect(unauth.status).toBe(401);
+    both(unauth);
+    const res = await app.request(
+      `${ORIGIN}/api/spray/photos/${x.p3}/hold-check`,
+      { method: 'POST', headers: { origin: 'https://evil.example', 'content-type': 'application/json', cookie: x.S.cookie }, body: JSON.stringify({ holds: [x.h1] }) },
+      h.f.env,
+    );
+    expect(res.status).toBe(403);
+    both(res);
+  });
+});
 
 describe('GET /walls/:id/photos', () => {
   it('lists the current photo and each old one that holds a problem the viewer can see, newest first', async () => {
@@ -71,6 +106,18 @@ describe('GET /walls/:id/photos', () => {
     for (const secret of [x.S.email, x.P.email, x.Q.email, x.S.id, x.P.id, x.Q.id, x.R.id, ...staffIds]) expect(raw).not.toContain(secret);
     const miss = await photos(x.Q, 'nope');
     expect(miss.headers.get('cache-control')).toBe('private, no-store');
+  });
+  it('has pastCount agree with the list when there are more than 50 versions', async () => {
+    const t = db().prepare('select published_at a from spray_wall_photos where id = ?').get(x.p3) as { a: number };
+    for (let i = 0; i < 55; i++) {
+      db()
+        .prepare('insert into spray_wall_photos (id, wall_id, gym_id, blob_key, content_type, bytes, width, height, version, created_at, published_at) values (?, ?, ?, ?, ?, 1, 10, 10, ?, ?, ?)')
+        .run(crypto.randomUUID(), x.w, 'sst', `c${i}`, 'image/jpeg', 100 + i, 100 + i, t.a + 1 + i);
+    }
+    db().prepare('update spray_walls set current_photo_id = (select id from spray_wall_photos where wall_id = ? and version = 154) where id = ?').run(x.w, x.w);
+    const list = await history(x.S, x.w);
+    expect((await wallPage(x.S)).pastCount).toBe(list.length - 1);
+    expect((await wallPage(x.S)).pastCount).toBe(SPRAY_PHOTO_HISTORY_MAX - 1);
   });
   it('lists at most 50 photos', async () => {
     const t = db().prepare('select published_at a from spray_wall_photos where id = ?').get(x.p3) as { a: number };
@@ -254,12 +301,15 @@ describe('query plans of the reads', () => {
     console.info('photo list plan\n' + text);
     expect(text).not.toMatch(/SCAN (pp|spray_wall_photos|k|spray_problems)\b/);
     expect(text).toMatch(/SEARCH pp USING INDEX spray_wall_photos_(wall|version_uq)/);
-    expect(text).toContain('spray_problems_photo_idx');
+    // Every problem seek reaches past the photo into the status column (the OR in the visibility rule must not stop at the photo).
+    expect(text).not.toContain('spray_problems_photo_idx (photo_id=?)');
+    expect(text).toContain('spray_problems_photo_idx (photo_id=? AND status=? AND deleted_at=?)');
   });
   it('counts the past and reset numbers with seeks only', async () => {
     const text = await planOf(() => call('GET', `/api/spray/walls/${x.w}`, x.S), 'AS past');
     console.info('wall page plan\n' + text);
     expect(text).not.toMatch(/SCAN (pp|spray_wall_photos|k|spray_problems|s|spray_logs)\b/);
+    expect(text).not.toContain('spray_problems_photo_idx (photo_id=?)');
   });
 });
 

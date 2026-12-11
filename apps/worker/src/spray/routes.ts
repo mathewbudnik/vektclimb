@@ -7,6 +7,7 @@
 // Staff are read with K14's `staffAt` (read only; nothing under `setter/` is called). Bytes live in `BLOBS` under `spray/`, written
 // once and never overwritten. Game-free: a spray wall is never a `walls` row, so sync, territory, XP and the league never see it.
 import {
+  SPRAY_PHOTO_HISTORY_MAX,
   SPRAY_PHOTO_MAX_BYTES,
   SPRAY_PHOTO_MIN_SIDE,
   SPRAY_PHOTO_SERVER_MAX_SIDE,
@@ -32,7 +33,7 @@ import { readImageBody } from './body';
 import { inspectImage } from './image';
 import { SPRAY_SEND_LIVE } from './history';
 import { HOLD_USE_PROBLEM } from './photoSql';
-import { problemVisibleSql } from './problems';
+import { photoHasVisibleProblem, problemVisibleSql } from './problems';
 
 export const NO_STORE = 'private, no-store';
 const IMMUTABLE = 'private, max-age=31536000, immutable';
@@ -172,9 +173,10 @@ sprayGymRoutes.post('/:slug/spray-walls', async (c) => {
 export const sprayRoutes = new Hono<{ Bindings: Env }>();
 
 sprayRoutes.get('/walls/:id', async (c) => {
-  const player = await requirePlayer(c);
+  // Headers first: the 401 and 403 that requirePlayer throws are built from them.
   c.header('Cache-Control', NO_STORE);
   c.header('Vary', 'Cookie');
+  const player = await requirePlayer(c);
   const wall = await wallFor(c, c.req.param('id'));
   if (wall instanceof Response) return wall;
   const canEdit = (await staffAt(c, wall.gym_id)) !== null;
@@ -195,10 +197,10 @@ sprayRoutes.get('/walls/:id', async (c) => {
   const past = await c.env.DB
     .prepare(
       `SELECT
-         (SELECT count(*) FROM spray_wall_photos pp
+         (SELECT count(*) FROM (SELECT 1 FROM spray_wall_photos pp
            WHERE pp.wall_id = ?1 AND pp.version IS NOT NULL AND pp.discarded_at IS NULL AND pp.id IS NOT ?4
-             AND (?3 = 1 OR EXISTS (SELECT 1 FROM spray_problems k JOIN spray_walls w ON w.id = k.wall_id JOIN spray_wall_photos p ON p.id = k.photo_id
-                                    WHERE k.photo_id = pp.id AND ${problemVisibleSql('?2', '?3')}))) AS past,
+             AND (?3 = 1 OR ${photoHasVisibleProblem('pp', '?2', '?3')})
+           ORDER BY pp.version DESC LIMIT ${SPRAY_PHOTO_HISTORY_MAX - 1})) AS past,
          CASE WHEN ?5 = 1 THEN (SELECT count(*) FROM spray_problems k WHERE k.photo_id = ?4 AND ${HOLD_USE_PROBLEM('k')}) END AS problems,
          CASE WHEN ?5 = 1 THEN (SELECT count(*) FROM spray_logs s JOIN spray_problems k ON k.id = s.problem_id
                                  WHERE k.photo_id = ?4 AND ${HOLD_USE_PROBLEM('k')} AND ${SPRAY_SEND_LIVE}) END AS sends,

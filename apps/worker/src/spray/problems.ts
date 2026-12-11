@@ -113,6 +113,16 @@ export const problemVisibleSql = (viewer: string, staff: string): string =>
          AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.reporter_id = ${viewer} AND r.target_type = 'spray_problem' AND r.target_id = k.id)`;
 
 /**
+ * S6: photo alias `pp` holds a problem this viewer can open, as two index-friendly seeks (a published one, or the viewer's own draft)
+ * instead of the one OR in `problemVisibleSql`, which stops the `spray_problems_photo_idx` seek at the photo. Same answer.
+ */
+export const photoHasVisibleProblem = (pp: string, viewer: string, staff: string): string =>
+  `(EXISTS (SELECT 1 FROM spray_problems k JOIN spray_walls w ON w.id = k.wall_id JOIN spray_wall_photos p ON p.id = k.photo_id
+              WHERE k.photo_id = ${pp}.id AND k.status = 'published' AND k.deleted_at IS NULL AND ${problemVisibleSql(viewer, staff)})
+    OR EXISTS (SELECT 1 FROM spray_problems k JOIN spray_walls w ON w.id = k.wall_id JOIN spray_wall_photos p ON p.id = k.photo_id
+              WHERE k.photo_id = ${pp}.id AND k.status = 'draft' AND k.deleted_at IS NULL AND k.setter_id = ${viewer} AND ${problemVisibleSql(viewer, staff)}))`;
+
+/**
  * The problem as this viewer may see it, or the 404 to send (the same 404 for every hidden case). Reads the gym id first, because
  * whether the viewer is that gym's staff decides the hidden rule.
  */

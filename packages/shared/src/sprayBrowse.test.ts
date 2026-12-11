@@ -3,6 +3,7 @@ import { SETTER_TAGS } from './setter';
 import {
   FootPresetCreateSchema,
   SPRAY_BROWSE_PAGE,
+  SPRAY_LIST_PARAM_MAX,
   SprayBrowseQuerySchema,
   SprayFootPresetsSchema,
   SprayProblemPageSchema,
@@ -56,6 +57,18 @@ describe('the hold filter', () => {
     expect(parse({ hold: 'x' }).success).toBe(false);
     expect(parse({ hold: 'x y' }).success).toBe(false);
     expect(parse({ hold: '' }).success).toBe(false);
+  });
+  it('lower-cases the id, so a capitalised one matches the stored id', () => {
+    expect(parse({ hold: HOLD.toUpperCase() })).toMatchObject({ success: true, data: { hold: HOLD } });
+  });
+  it('parses the worst-case combined key (the problem page keeps its list)', () => {
+    const worst: Q = {
+      view: 'mine', sort: 'hard', gmin: 10, gmax: 17, vq: false, foot: `p:${'f'.repeat(36)}` as `p:${string}`, tags: [SETTER_TAGS[0]!, SETTER_TAGS[1]!, SETTER_TAGS[2]!],
+      setter: 's'.repeat(64), q: '&'.repeat(40), sent: 'unsent', liked: true, hold: HOLD,
+    };
+    const key = browseKey('p'.repeat(64), worst);
+    expect(key.length).toBeLessThanOrEqual(SPRAY_LIST_PARAM_MAX);
+    expect(parseBrowseKey(key)).not.toBeNull();
   });
   it('binds the key, and an S5-era key without it still parses', () => {
     expect(browseKey(PHOTO, { ...base, hold: HOLD })).not.toBe(browseKey(PHOTO, base));

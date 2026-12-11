@@ -13,7 +13,7 @@ export const SPRAY_SEARCH_MAX = 40;
 export const SPRAY_BROWSE_TAGS_MAX = 3;
 export const SPRAY_FOOT_PRESETS_MAX = 8;
 export const SPRAY_FOOT_PRESET_ROWS_MAX = 50;
-export const SPRAY_LIST_PARAM_MAX = 400;
+export const SPRAY_LIST_PARAM_MAX = 520;
 
 const ID = /^[\w-]{1,64}$/;
 const FOOT_KEYS = Object.keys(SPRAY_FOOT_RULES) as (keyof typeof SPRAY_FOOT_RULES)[];
@@ -71,7 +71,7 @@ export const SprayBrowseQuerySchema = z
     q: search.optional(),
     sent: flag.optional(),
     liked: flag.optional(),
-    hold: text.pipe(z.uuid()).optional(),
+    hold: text.pipe(z.uuid()).transform((s) => s.toLowerCase()).optional(),
     cursor: text.pipe(z.string().min(1).max(SPRAY_LIST_PARAM_MAX)).optional(),
   })
   .refine((o) => o.gmin === undefined || o.gmax === undefined || o.gmin <= o.gmax, { path: ['gmin'] })

@@ -3,8 +3,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { SPRAY_HOLD_CHECK_MAX_BYTES, SPRAY_HOLD_CHECK_SHOWN, SprayHoldCheckSchema, SprayHoldUseSchema } from '@vekt/shared';
 import { app } from '../src/index';
 import { ORIGIN } from './setter-fixture';
+import { SPRAY_HOLD_CHECKS_PER_HOUR } from '../src/spray/reset';
 import { block, putHolds, resetWorld, ring, useHolds, type RWorld } from './spray-reset-helpers';
-import { call, count, counted, db, h, seedLogs, seedProblem, setup, uuid, type P } from './spray-social-helpers';
+import { call, count, counted, db, h, seedActs, seedLogs, seedProblem, setup, uuid, type P } from './spray-social-helpers';
 
 let x: RWorld;
 beforeEach(async () => {
@@ -149,6 +150,21 @@ describe('POST /photos/:id/hold-check', () => {
     expect(c.problems).toHaveLength(SPRAY_HOLD_CHECK_SHOWN);
     expect(c.problems.map((p) => p.name)).toEqual(Array.from({ length: 50 }, (_, i) => `Extra ${String(i).padStart(2, '0')}`));
   });
+  it('orders the named rows by sends, then name ignoring case, then id, whatever the branch order', async () => {
+    const mk = (name: string, id: string) => {
+      const k = seedProblem({ id, setter: x.P.id, photo: x.p3, wall: x.w, name });
+      useHolds(k, [[x.h9, 'hand']]);
+      return k;
+    };
+    const z = mk('zeta', '00000000-0000-4000-8000-000000000003');
+    const t1 = mk('Alpha', '00000000-0000-4000-8000-000000000002');
+    const t2 = mk('alpha', '00000000-0000-4000-8000-000000000001');
+    const b = mk('Beta', '00000000-0000-4000-8000-000000000004');
+    seedLogs(z, 2);
+    const c = await checkOf(x.S, x.p3, [x.h9]);
+    expect(c.problems.map((p) => p.id)).toEqual([z, t2, t1, b]);
+    expect(c.total).toBe(4);
+  });
   it('is staff only, 404 alike', async () => {
     const miss = await check(x.S, 'nope', [x.h1]);
     for (const p of [x.Q, x.M]) {
@@ -172,7 +188,7 @@ describe('POST /photos/:id/hold-check', () => {
     expect((await raw(x.S, x.p3, '')).status).toBe(400);
   });
   it('binds 600 ids as one list and writes no row', async () => {
-    const tables = ['spray_problems', 'spray_problem_holds', 'spray_holds', 'spray_logs', 'spray_wall_photos', 'spray_walls', 'spray_acts', 'spray_problem_saves'];
+    const tables = ['spray_problems', 'spray_problem_holds', 'spray_holds', 'spray_logs', 'spray_wall_photos', 'spray_walls', 'spray_problem_saves'];
     const before = tables.map((t) => count(t));
     const ids = Array.from({ length: 600 }, uuid);
     const log: { sql: string; binds: unknown[] }[] = [];
@@ -201,6 +217,29 @@ describe('POST /photos/:id/hold-check', () => {
     console.info('hold-check plan\n' + text);
     expect(text).not.toMatch(/SCAN (ph|spray_problem_holds)\b/);
     expect(tables.map((t) => count(t))).toEqual(before);
+    // Only the hourly counter moves.
+    expect(count('spray_acts', "where kind = 'hold_check'")).toBe(1);
+  });
+  it('refuses a suspended staff member, and the 121st check in an hour', async () => {
+    db().prepare('update players set suspended_until = ? where id = ?').run(Date.now() + 86_400_000, x.S.id);
+    const s = await check(x.S, x.p3, [x.h1]);
+    expect(s.status).toBe(403);
+    expect(await s.json()).toMatchObject({ error: 'suspended' });
+    db().prepare('update players set suspended_until = null where id = ?').run(x.S.id);
+    seedActs(x.S.id, 'hold_check', SPRAY_HOLD_CHECKS_PER_HOUR - 1);
+    expect((await check(x.S, x.p3, [x.h1])).status).toBe(200);
+    const over = await check(x.S, x.p3, [x.h1]);
+    expect(over.status).toBe(429);
+    expect(await over.json()).toMatchObject({ error: 'rate_limited' });
+    expect(over.headers.get('cache-control')).toBe('private, no-store');
+    // An hour later it is allowed again, and another staff member is not held back.
+    db().prepare("update spray_acts set created_at = created_at - 3700000 where kind = 'hold_check'").run();
+    expect((await check(x.S, x.p3, [x.h1])).status).toBe(200);
+  });
+  it('treats a capitalised hold id as the stored one, and a capitalised repeat as a duplicate', async () => {
+    const c = await checkOf(x.S, x.p3, [x.h2.toUpperCase()]);
+    expect(c.problems.map((p) => p.id)).toEqual([x.a]);
+    expect((await check(x.S, x.p3, [x.h2, x.h2.toUpperCase()])).status).toBe(400);
   });
   it('is never cached and carries no player id or email', async () => {
     const r = await check(x.S, x.p3, [x.h1]);
@@ -220,6 +259,6 @@ describe('statements per request', () => {
     expect(b.n).toBe(HOLD_CHECK_STATEMENTS);
   });
 });
-// Measured: sign-in 3, photo 1, staff lookup 3, then one statement (the check reads the body between).
+// Measured: sign-in 3, photo 1, staff lookup 3, then one statement (the check adds the suspension read and the cap insert).
 const HOLD_USE_STATEMENTS = 8;
-const HOLD_CHECK_STATEMENTS = 8;
+const HOLD_CHECK_STATEMENTS = 10; // plus the suspension read and the hourly-cap insert

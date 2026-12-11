@@ -226,6 +226,8 @@ sprayBrowseRoutes.get('/photos/:id/problems', async (c) => {
   const raw: Record<string, string | string[]> = Object.fromEntries(new URL(c.req.url).searchParams);
   const tags = c.req.queries('tag');
   if (tags) raw.tag = tags;
+  // `hold` given twice is a mistake, not a choice between two: refuse it rather than keep the last.
+  if ((c.req.queries('hold')?.length ?? 0) > 1) return invalid('shape');
   const parsed = SprayBrowseQuerySchema.safeParse(raw);
   if (!parsed.success) {
     const field = parsed.error.issues[0]?.path[0];

@@ -15,16 +15,20 @@ import {
   SprayPhotoHistorySchema,
 } from '@vekt/shared';
 import { Hono, type Context } from 'hono';
-import { requirePlayer } from '../auth';
+import { refuseIfSuspended, requirePlayer } from '../auth';
 import type { Env } from '../index';
 import { staffAt } from '../routes/gymPage';
 import { readImageBody } from './body';
 import { SPRAY_SEND_LIVE } from './history';
 import { HOLD_USE_PROBLEM, REPLACED_AT_SQL } from './photoSql';
-import { problemVisibleSql } from './problems';
+import { photoHasVisibleProblem, problemVisibleSql } from './problems';
 import { ID_SHAPE, NO_STORE, fail } from './routes';
 
 type C = Context<{ Bindings: Env }>;
+
+/** Hold checks one staff member may make in any rolling hour (the editor makes one per save attempt). */
+export const SPRAY_HOLD_CHECKS_PER_HOUR = 120;
+const HOUR_MS = 3_600_000;
 
 const begin = (c: C) => {
   // Headers first: the 401 that requirePlayer throws is built from them.
@@ -35,10 +39,6 @@ const begin = (c: C) => {
 export const sprayResetRoutes = new Hono<{ Bindings: Env }>();
 
 // ---------- a wall's photos ----------
-
-/** A problem on photo alias `pp` that this viewer (?2, staff ?3) can open: the one rule the page and the list use. */
-const VISIBLE_ON_PHOTO = `EXISTS (SELECT 1 FROM spray_problems k JOIN spray_walls w ON w.id = k.wall_id JOIN spray_wall_photos p ON p.id = k.photo_id
-    WHERE k.photo_id = pp.id AND ${problemVisibleSql('?2', '?3')})`;
 
 sprayResetRoutes.get('/walls/:id/photos', async (c) => {
   begin(c);
@@ -58,7 +58,7 @@ sprayResetRoutes.get('/walls/:id/photos', async (c) => {
          (SELECT count(*) FROM spray_problems k JOIN spray_walls w ON w.id = k.wall_id JOIN spray_wall_photos p ON p.id = k.photo_id
            WHERE k.photo_id = pp.id AND ${HOLD_USE_PROBLEM('k')} AND ${problemVisibleSql('?2', '?3')}) AS n
        FROM spray_wall_photos pp
-       WHERE pp.wall_id = ?1 AND pp.version IS NOT NULL AND pp.discarded_at IS NULL AND (pp.id IS ?4 OR ?3 = 1 OR ${VISIBLE_ON_PHOTO})
+       WHERE pp.wall_id = ?1 AND pp.version IS NOT NULL AND pp.discarded_at IS NULL AND (pp.id IS ?4 OR ?3 = 1 OR ${photoHasVisibleProblem('pp', '?2', '?3')})
        ORDER BY pp.version DESC LIMIT ?5`,
     )
     .bind(id, player.id, staff ? 1 : 0, wall.current_photo_id, SPRAY_PHOTO_HISTORY_MAX)
@@ -128,6 +128,7 @@ sprayResetRoutes.post('/photos/:id/hold-check', async (c) => {
   const player = await requirePlayer(c);
   const found = await staffPhoto(c, c.req.param('id'));
   if (found instanceof Response) return found;
+  await refuseIfSuspended(c, player.id);
   // Nothing has been read from the body until here.
   const bytes = await readImageBody(c, SPRAY_HOLD_CHECK_MAX_BYTES);
   let json: unknown;
@@ -139,24 +140,42 @@ sprayResetRoutes.post('/photos/:id/hold-check', async (c) => {
   const body = SprayHoldCheckBodySchema.safeParse(json);
   if (!body.success) return fail('invalid', 400, { reason: 'shape' });
 
+  // The hourly cap: one insert that only lands while this staff member is under it. The check itself writes nothing about the wall.
+  const now = Date.now();
+  const gate = await c.env.DB
+    .prepare(
+      `INSERT INTO spray_acts (id, user_id, kind, created_at) SELECT ?1, ?2, 'hold_check', ?3
+       WHERE (SELECT count(*) FROM spray_acts WHERE user_id = ?2 AND kind = 'hold_check' AND created_at > ?4) < ?5`,
+    )
+    .bind(crypto.randomUUID(), player.id, now, now - HOUR_MS, SPRAY_HOLD_CHECKS_PER_HOUR)
+    .run();
+  if (gate.meta.changes === 0) return fail('rate_limited', 429, { limit: 'hold_check' });
+
   // One statement: the sent ids are bound once as a JSON list. Every problem on the photo that uses any of them, once, with how many.
-  // `pub` counts as a published problem, `vis` is whether this staff member could open it (a block hides it), a draft is counted apart.
+  // Three layers, each doing its dearer work only for the rows that survive the one before: `hit` is the cheap facts (published, draft,
+  // how many of the holds); `seen` asks the visibility rule (a block hides a problem) only of published rows; `counted` counts sends
+  // only of the published rows this staff member can see. Drafts, hidden and blocked rows never reach the sends count.
   // ?1 photo, ?2 the id list, ?3 staff member, ?4 rows to name.
   const { results } = await c.env.DB
     .prepare(
       `WITH hit AS (
          SELECT k.id, k.name, k.grade, count(*) AS holds, (${HOLD_USE_PROBLEM('k')}) AS pub, (k.status = 'draft') AS draft,
-                (${problemVisibleSql('?3', '1')}) AS vis,
-                (SELECT count(DISTINCT s.user_id) FROM spray_logs s WHERE s.problem_id = k.id AND ${SPRAY_SEND_LIVE}) AS sends
+                CASE WHEN ${HOLD_USE_PROBLEM('k')} THEN (${problemVisibleSql('?3', '1')}) ELSE 0 END AS vis
          FROM spray_problem_holds ph JOIN spray_problems k ON k.id = ph.problem_id
            JOIN spray_walls w ON w.id = k.wall_id JOIN spray_wall_photos p ON p.id = k.photo_id
          WHERE ph.hold_id IN (SELECT value FROM json_each(?2)) AND k.photo_id = ?1 AND k.deleted_at IS NULL
-         GROUP BY k.id)
+         GROUP BY k.id),
+       counted AS (
+         SELECT id, name, grade, holds, pub, draft, vis,
+                CASE WHEN pub AND vis THEN (SELECT count(DISTINCT s.user_id) FROM spray_logs s WHERE s.problem_id = hit.id AND ${SPRAY_SEND_LIVE}) ELSE 0 END AS sends
+         FROM hit)
+       SELECT * FROM (
        SELECT 'sum' AS kind, NULL AS id, NULL AS name, NULL AS grade,
-              coalesce(sum(pub AND vis), 0) AS a, coalesce(sum(draft), 0) AS b, coalesce(sum(pub AND NOT vis), 0) AS c, 0 AS sends, 0 AS holds FROM hit
+              coalesce(sum(pub AND vis), 0) AS a, coalesce(sum(draft), 0) AS b, coalesce(sum(pub AND NOT vis), 0) AS c, 0 AS sends, 0 AS holds FROM counted
        UNION ALL
        SELECT kind, id, name, grade, 0, 0, 0, sends, holds FROM
-         (SELECT 'row' AS kind, id, name, grade, sends, holds FROM hit WHERE pub AND vis ORDER BY sends DESC, name COLLATE NOCASE, id LIMIT ?4)`,
+         (SELECT 'row' AS kind, id, name, grade, sends, holds FROM counted WHERE pub AND vis ORDER BY sends DESC, name COLLATE NOCASE, id LIMIT ?4))
+       ORDER BY kind DESC, sends DESC, name COLLATE NOCASE, id`,
     )
     .bind(found.photoId, JSON.stringify(body.data.holds), player.id, SPRAY_HOLD_CHECK_SHOWN)
     .all<CheckRow>();

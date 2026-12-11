@@ -30,6 +30,12 @@ describe('SprayHoldCheckBodySchema', () => {
     expect(SprayHoldCheckBodySchema.safeParse({ holds: ids(1), extra: 1 }).success).toBe(false);
     expect(SprayHoldCheckBodySchema.safeParse({}).success).toBe(false);
   });
+  it('lower-cases the ids, and a capitalised repeat is a duplicate', () => {
+    const [a] = ids(1) as [string];
+    const up = a.replace(/[a-f]/g, (c) => c.toUpperCase()).toUpperCase();
+    expect(SprayHoldCheckBodySchema.parse({ holds: [up] }).holds).toEqual([a.toLowerCase()]);
+    expect(SprayHoldCheckBodySchema.safeParse({ holds: [a, up] }).success).toBe(false);
+  });
 });
 
 describe('SprayHoldUseSchema', () => {

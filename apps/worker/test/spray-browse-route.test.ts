@@ -772,6 +772,14 @@ describe('the hold filter (S6)', () => {
       expect(await bad.json()).toMatchObject({ error: 'invalid' });
     }
   });
+  it('takes a capitalised hold id as the stored one, and refuses two hold values', async () => {
+    const x = await world();
+    const u = use(x);
+    expect(new Set(await idsIn(x.Q, x.p2, `hold=${u.h0.toUpperCase()}`))).toEqual(new Set([u.u1, u.u2]));
+    const two = await browse(x.Q, x.p2, `hold=${u.h0}&hold=${u.h2}`);
+    expect(two.status).toBe(400);
+    expect(await two.json()).toMatchObject({ error: 'invalid' });
+  });
   it('binds the cursor to the hold', async () => {
     const x = await world();
     const u = use(x);

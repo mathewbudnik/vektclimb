@@ -112,6 +112,12 @@ export { GymRoom };
 
 export const app = new Hono<{ Bindings: Env }>();
 
+// S6: the hold check's refusals (a bad origin included) are as uncacheable as its answers, so its headers are set before the origin check.
+app.use('/api/spray/photos/:id/hold-check', async (c, next) => {
+  c.header('Cache-Control', 'private, no-store');
+  c.header('Vary', 'Cookie');
+  await next();
+});
 app.use('/api/*', nativeCors, originCheck);
 
 app.get('/api/health', (c) => c.json({ ok: true, version: pkg.version }));
