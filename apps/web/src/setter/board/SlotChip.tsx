@@ -3,6 +3,7 @@
 import { SETTER_STATUS, type SetterClimb, type SetterColor, type SetterTag, type WallKind } from '@vekt/shared';
 import { GradeDot } from '../Swatch';
 import { tagName } from '../tags';
+import type { DragHandlers } from './useDrag';
 import { isFiltering, keeps, useBoardFilter } from './filter';
 
 type Props = {
@@ -16,9 +17,11 @@ type Props = {
   kind?: WallKind;
   /** The gym's tags, to name the style. */
   tags: SetterTag[];
+  /** Press-and-drag handlers (from useDrag); the tap and the buttons work as before. */
+  drag?: DragHandlers;
 };
 
-export function SlotChip({ climb, color, warned, highlighted, onClick, kind = 'boulder', tags }: Props) {
+export function SlotChip({ climb, color, warned, highlighted, onClick, kind = 'boulder', tags, drag }: Props) {
   const style = climb.tags.find((t) => !t.startsWith('terrain-'));
   const finished = climb.status === SETTER_STATUS.COMPLETE || climb.status === SETTER_STATUS.CHECKED_OFF;
   const filter = useBoardFilter();
@@ -36,10 +39,10 @@ export function SlotChip({ climb, color, warned, highlighted, onClick, kind = 'b
   );
   const base = `flex min-h-12 min-w-0 flex-col items-start justify-center rounded-lg bg-tile px-2 py-1 text-left ${ring}`;
   return onClick ? (
-    <button type="button" className={`${base} vekt-press`} onClick={onClick}>
+    <button type="button" className={`${base} vekt-press`} onClick={onClick} {...drag}>
       {body}
     </button>
   ) : (
-    <div className={base}>{body}</div>
+    <div className={base} {...drag}>{body}</div>
   );
 }
