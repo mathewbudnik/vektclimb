@@ -1,9 +1,10 @@
-// Camera gestures for the map: drag to pan, pinch or wheel to zoom about the pointer, double-tap to
-// zoom in, twist (or Shift+drag with a mouse, or the arrow keys) to turn. The camera lives in a ref and is handed
-// to `paint` on every change; nothing here touches React state, so a gesture costs no render of its own.
+// Camera gestures for the gym maps (the climber's and the setter's): drag to pan, pinch or wheel to zoom about the
+// pointer, double-tap to zoom in, twist to turn (the map stays at whatever angle the fingers leave it), Shift+drag
+// with a mouse or the arrow keys to turn in 45° steps. The camera lives in a ref and is handed to `paint` on every
+// change; nothing here touches React state, so a gesture costs no render of its own.
 import gsap from 'gsap';
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
-import { SNAP, clampCamera, flingVelocity, hold, nearestTurn, planUnder, snapAngle, twistPast, type Camera } from './camera';
+import { SNAP, clampCamera, flingVelocity, hold, nearestTurn, pinchOf, pinchStep, planUnder, snapAngle, type Camera, type Pinch } from './camera';
 import type { Box, Pt } from './model';
 
 export type CameraHandle = {
@@ -41,7 +42,6 @@ export const SNAP_MS = 0.28;
 const FLING_S = 0.55;
 const FLING_REACH = 220;
 const FLING_MIN = 0.25;
-const wrapPi = (d: number) => d - Math.round(d / (2 * Math.PI)) * 2 * Math.PI;
 
 export function useCamera(options: Options) {
   const o = useRef(options);
@@ -61,8 +61,9 @@ export function useCamera(options: Options) {
     start: [0, 0] as Pt,
     downEl: null as Element | null,
     turnDrag: false,
-    /** The pinch's last spread, midpoint and finger angle; `twist` is its total twist and `turned` how much of it the map has taken. */
-    pinch: null as { d: number; mid: Pt; a: number; twist: number; turned: number } | null,
+    pinch: null as Pinch | null,
+    /** Where the map sits on the page, read once when a gesture starts: a read per finger move would force a layout each time. */
+    rect: null as DOMRect | null,
     /** Two fingers touched in this gesture: no fling when it ends. */
     pinched: false,
     /** Recent one-finger positions, for the fling. */
@@ -165,10 +166,10 @@ export function useCamera(options: Options) {
     // The handle is stable; everything it reads lives in refs.
   }, []);
 
-  /** Let go: ease to the nearest 45° (a plain settle when the map is already square). */
-  const release = () => {
+  /** Let go: the map settles where it is. `snap` (a mouse's Shift+drag) eases it to the nearest 45° first. */
+  const release = (snap = false) => {
     const c = cam.current;
-    const a = snapAngle(c.angle);
+    const a = snap ? snapAngle(c.angle) : c.angle;
     if (Math.abs(a - c.angle) > 1e-6) handle.tween(clampNow({ ...c, angle: a }), { duration: SNAP_MS, ease: 'power2.inOut' });
     else if (unsettled.current) apply(clampNow(c), true, true);
   };
@@ -187,13 +188,14 @@ export function useCamera(options: Options) {
   };
 
   const local = (e: { clientX: number; clientY: number }): Pt => {
-    const r = o.current.viewportRef.current!.getBoundingClientRect();
+    const r = (g.current.rect ??= o.current.viewportRef.current!.getBoundingClientRect());
     return [e.clientX - r.left, e.clientY - r.top];
   };
 
   const onPointerDown = (e: React.PointerEvent) => {
     const s = g.current;
     if (tw.current?.isActive()) stop();
+    if (s.pointers.size === 0) s.rect = null;
     s.pointers.set(e.pointerId, local(e));
     if (s.pointers.size === 1) {
       s.moved = false;
@@ -206,7 +208,7 @@ export function useCamera(options: Options) {
     }
     if (s.pointers.size === 2) {
       const [a, b] = [...s.pointers.values()] as [Pt, Pt];
-      s.pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], a: Math.atan2(b[1] - a[1], b[0] - a[0]), twist: 0, turned: 0 };
+      s.pinch = pinchOf(a, b);
       s.pinched = true;
       s.moved = true;
     }
@@ -238,15 +240,9 @@ export function useCamera(options: Options) {
     } else if (s.pointers.size === 2 && s.pinch) {
       s.pointers.set(e.pointerId, p);
       const [a, b] = [...s.pointers.values()] as [Pt, Pt];
-      const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
-      const mid: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-      const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
-      // Small twists are ignored, so a pinch zooms without turning (and without the turn's redraw).
-      const twist = s.pinch.twist + wrapPi(ang - s.pinch.a);
-      const turned = twistPast(twist);
-      const next = hold(screen, planUnder(c, screen, s.pinch.mid), mid, c.k * (d / s.pinch.d), c.angle + turned - s.pinch.turned);
-      apply(clampNow(next), false);
-      s.pinch = { d, mid, a: ang, twist, turned };
+      const next = pinchStep(c, screen, s.pinch, a, b);
+      s.pinch = next.pinch;
+      apply(clampNow(next.camera), false);
     }
   };
 
@@ -275,7 +271,7 @@ export function useCamera(options: Options) {
       o.current.onTap(id);
     }
     if (s.moved && !s.pinched && !s.turnDrag && e.type === 'pointerup' && fling(e.timeStamp)) return;
-    release();
+    release(s.turnDrag);
   };
 
   /** ← and → turn by 45° steps. Only when the map itself has focus: a focused wall keeps its keys. */
@@ -300,11 +296,11 @@ export function useCamera(options: Options) {
       stop();
       const c = cam.current;
       const factor = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015));
-      const r = el.getBoundingClientRect();
-      const at: Pt = [e.clientX - r.left, e.clientY - r.top];
+      g.current.rect = null;
+      const at = local(e);
       apply(clampNow(hold(screen, planUnder(c, screen, at), at, c.k * factor, c.angle)), false);
       clearTimeout(wheelIdle.current);
-      wheelIdle.current = setTimeout(release, 140);
+      wheelIdle.current = setTimeout(() => release(), 140);
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => {

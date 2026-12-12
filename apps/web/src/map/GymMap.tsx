@@ -121,6 +121,8 @@ const TV_VIEWER: Viewer = { ...SIGNED_OUT, tv: true };
 
 /** The stages' transform at rest (see the layout effect that sets it). */
 const STAGE_REST = 'translate(0px, 0px) scale(1)';
+/** Half degrees in a radian. */
+const HALF_DEGREES = 360 / Math.PI;
 /** How long a zoom's sharp redraw waits for the fingers to stay still. */
 const IDLE_DRAW_MS = 220;
 /** The CSS transform that shows an SVG drawn at view `from` as view `to`. Never `none`, even when they match. */
@@ -544,10 +546,11 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
   const coverBy = coverFrac ?? (territory && sheetUp ? GYM_SHEET_FRAC : 0);
   const reserve = !tv && coverBy > 0 && size && size[0] < 1024 ? Math.max(0, size[1] * coverBy - RESERVE_BOTTOM) : 0;
 
-  // The smallest zoom keeps the whole gym on screen at every 45° turn, so turning never needs a zoom.
+  // The smallest zoom keeps the whole gym on screen at every turn, so turning never needs a zoom.
   const minK = useMemo(() => {
     if (!size) return 0;
-    return Math.min(...Array.from({ length: 8 }, (_, i) => viewsFor(worldAt(payload.walls, { angle: i * SNAP }), size, tv, reserve).fit.k));
+    // Every 15°: a twist leaves the map at any angle, and the gym's box is at its widest between the 45° steps.
+    return Math.min(...Array.from({ length: 24 }, (_, i) => viewsFor(worldAt(payload.walls, { angle: (i * SNAP) / 3 }), size, tv, reserve).fit.k));
   }, [payload, size, tv, reserve]);
 
   // The world box per angle: a twist asks for it on every pointer move.
@@ -559,10 +562,13 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
   wallNow.current = selectedWallId;
   const limitsAt = useMemo(() => {
     const worlds = new Map<number, Box>();
-    return (a: number) => {
+    return (at: number) => {
+      // To the nearest half degree: a twist passes through a new angle on every finger move, and the box only keeps
+      // the middle of the screen over the gym.
+      const a = Math.round(at * HALF_DEGREES) / HALF_DEGREES;
       let world = worlds.get(a);
       if (!world) {
-        if (worlds.size > 256) worlds.clear();
+        if (worlds.size > 1024) worlds.clear();
         worlds.set(a, (world = worldAt(payload.walls, { angle: a })));
       }
       if (selectedNow.current && size && minK > 0) {
