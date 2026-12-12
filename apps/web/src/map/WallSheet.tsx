@@ -247,6 +247,18 @@ export function WallSheet({ notice, wall, timeZone, climbs, allClimbs, progressC
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
+  // A climb picked from its chip on the map may sit low in a long list: bring its row into view.
+  useEffect(() => {
+    if (!picked) return;
+    // Only the sheet's own list scrolls: scrollIntoView would also shift the map's clipped frame behind the sheet.
+    const row = document.querySelector<HTMLElement>(`[data-climb="${CSS.escape(picked)}"]`);
+    const list = row?.closest<HTMLElement>('[data-sheet-list]');
+    if (!row || !list) return;
+    const r = row.getBoundingClientRect();
+    const l = list.getBoundingClientRect();
+    const by = r.top < l.top ? r.top - l.top - 8 : r.bottom > l.bottom ? r.bottom - l.bottom + 8 : 0;
+    if (by) list.scrollBy({ top: by, behavior: reduced ? 'auto' : 'smooth' });
+  }, [picked, reduced]);
 
   const off = wide ? { x: '100%' } : { y: '100%' };
   const motionProps = reduced
@@ -739,7 +751,7 @@ function SheetContent({
         </div>
       </header>
 
-      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 lg:px-6">
+      <div ref={listRef} data-sheet-list className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3 lg:px-6">
         {result && notices(result).length > 0 && (
           <div role="status" data-log-notice className="border-b border-hair py-3">
             {notices(result).map((n) => (

@@ -45,6 +45,7 @@ import { readMapView, writeMapView } from '../map/mapViewStorage';
 import { climberHex, readableInk, type MapView } from '../map/print';
 import { ViewSwitch } from '../map/ViewSwitch';
 import { CheckInStatus } from '../log/CheckInStatus';
+import { LogPicker } from '../log/LogPicker';
 import { useWide, WallSheet } from '../map/WallSheet';
 import { SinceLastVisit } from '../replay/SinceLastVisit';
 import { mapSides, useMyReports } from '../safety/useNameFor';
@@ -155,20 +156,28 @@ export function MapScreen() {
     const { pathname, search } = router.state.location;
     if (wallFromSearch(search)) void router.navigate({ to: pathname, search: withoutWallParam(search as Record<string, unknown>), replace: true } as never);
   }, [router]);
-  // The tab bar's Log button: the map asks where you climbed until a piece is tapped or the ask is closed.
+  // The tab bar's Log button (`?log=true`): the Log screen, a list of zones and walls (owner 2026-12-11: Log is its own
+  // fast screen, not a second map). A wall opens the same sheet the map does; closing it comes back to the list.
   const logging = useRouterState({ select: (s) => logFromSearch(s.location.search) });
-  const endLogging = useCallback(() => {
-    const { pathname, search } = router.state.location;
-    void router.navigate({ to: pathname, search: withoutLogParam(search as Record<string, unknown>), replace: true } as never);
-  }, [router]);
   useEffect(() => {
-    if (!logging) return;
-    if (selected) endLogging();
-    else setZonesOpen(false); // the whole map shows, so every piece can be tapped
-  }, [logging, selected, endLogging]);
+    if (logging) setZonesOpen(false);
+  }, [logging]);
   /** The climb picked in the sheet; its tick lights on the wall. */
   const [picked, setPicked] = useState<string | null>(null);
-  useEffect(() => setPicked(null), [selected]);
+  // A grade chip opens its wall with its climb already picked; any other way in opens the wall with nothing picked.
+  const pickOnOpen = useRef<string | null>(null);
+  useEffect(() => {
+    setPicked(pickOnOpen.current);
+    pickOnOpen.current = null;
+  }, [selected]);
+  const selectClimb = useCallback(
+    (wallId: string, climbId: string) => {
+      if (wallId === selected) return setPicked(climbId);
+      pickOnOpen.current = climbId;
+      setSelected(wallId);
+    },
+    [selected],
+  );
   const [payoff, setPayoff] = useState<PayoffRun | null>(null);
   const payoffSeq = useRef(0);
   // LOG → the map's reaction plays first, then the tick moment celebrates it; Continue closes it.
@@ -471,6 +480,7 @@ export function MapScreen() {
           flips={gameOn ? flips : NO_FLIPS}
           selectedWallId={selected}
           onSelectWall={setSelected}
+          onSelectClimb={selectClimb}
           payoff={payoff}
           onPayoffDone={endPayoff}
           settled={settled}
@@ -489,6 +499,8 @@ export function MapScreen() {
           sentIds={sent.data}
           shown={shown}
           chipsOff={Boolean(tick || payoff)}
+          flatWalls={!gameOn}
+          zoneLines={!gameOn}
           keyExtra={gameOn && view === 'individual' ? <IndividualKey layers={layers} viewer={viewer} bare /> : undefined}
           tools={
             !wall && !zonesOpen ? (
@@ -527,14 +539,11 @@ export function MapScreen() {
         </div>
         )}
         </div>
-        {logging && !wall && (
-          <div data-log-ask role="status" className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center px-16">
-            <div className="pointer-events-auto flex items-center rounded-full bg-bg pl-5 text-[15px] font-medium shadow-[0_0_0_1px_var(--hair),0_1px_3px_rgb(0_0_0/0.12)]">
-              <span>Tap where you climbed</span>
-              <button type="button" aria-label="Stop logging" onClick={endLogging} className="vekt-press grid size-11 place-items-center text-fg">
-                <RemixIcon name="closeSmall" className="size-5" />
-              </button>
-            </div>
+        {/* A focused climb: a tap anywhere on the map above the sheet lets go of it (the map itself is inert under a phone's sheet). */}
+        {wall && picked && !wide && <button type="button" data-focus-off aria-label="Let go of the climb" onClick={() => setPicked(null)} className="absolute inset-0 cursor-default" />}
+        {logging && (
+          <div className="absolute inset-0 z-[5]" inert={Boolean(wall) && !wide}>
+            <LogPicker walls={payload.walls} pads={payload.gym.pads} byWall={derived.byWall} sent={sentForFilter} onWall={setSelected} />
           </div>
         )}
         {gameOn && <SinceLastVisit onFlip={replayFlip} onQuiet={setReplayQuietFor} />}
