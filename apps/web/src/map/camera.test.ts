@@ -1,6 +1,6 @@
 import { projector } from '@vekt/geometry';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_ANGLE, TWIST_GATE, clampCamera, fitTo, flingVelocity, hold, nearestTurn, openingAngle, snapAngle, twistPast, viewOf, type Camera } from './camera';
+import { DEFAULT_ANGLE, TWIST_GATE, clampCamera, fitTo, flingVelocity, hold, nearestTurn, openingAngle, pinchOf, pinchStep, planUnder, snapAngle, twistPast, viewOf, type Camera } from './camera';
 import type { Box, Pt } from './model';
 
 const SCREEN: [number, number] = [390, 760];
@@ -115,12 +115,86 @@ describe('openingAngle', () => {
 
 describe('twistPast', () => {
   it('ignores a pinch that twists less than the gate', () => {
-    expect(twistPast(0.1)).toBe(0);
-    expect(twistPast(-0.2)).toBe(0);
+    expect(twistPast(TWIST_GATE / 2)).toBe(0);
+    expect(twistPast(-TWIST_GATE)).toBe(0);
   });
   it('turns by what is past the gate, so the map does not jump when it engages', () => {
     expect(twistPast(TWIST_GATE + 0.1)).toBeCloseTo(0.1);
     expect(twistPast(-TWIST_GATE - 0.3)).toBeCloseTo(-0.3);
+  });
+  it('engages within about 6° of twist', () => {
+    expect(TWIST_GATE).toBeLessThanOrEqual((6 * Math.PI) / 180);
+  });
+});
+
+describe('pinchStep', () => {
+  const screen: [number, number] = [390, 700];
+  const start: Camera = { cx: 480, cy: 310, k: 1.2, angle: DEFAULT_ANGLE };
+  /** Two fingers `r` px either side of `mid`, on a line at angle `a`. */
+  const fingers = (mid: Pt, r: number, a: number): [Pt, Pt] => [
+    [mid[0] - r * Math.cos(a), mid[1] - r * Math.sin(a)],
+    [mid[0] + r * Math.cos(a), mid[1] + r * Math.sin(a)],
+  ];
+  /** Runs a pinch through `steps` finger positions and returns the camera it leaves. */
+  const run = (path: (t: number) => [Pt, Pt], steps: number) => {
+    let c = start;
+    let p = pinchOf(...path(0));
+    for (let i = 1; i <= steps; i++) ({ camera: c, pinch: p } = pinchStep(c, screen, p, ...path(i / steps)));
+    return c;
+  };
+
+  it('zooms by how far the fingers spread, toward the point between them', () => {
+    const mid: Pt = [120, 500];
+    const under = planUnder(start, screen, mid);
+    const c = run((t) => fingers(mid, 40 + 80 * t, 0.3), 20);
+    expect(c.k).toBeCloseTo(start.k * 3);
+    expect(c.angle).toBe(start.angle);
+    const now = planUnder(c, screen, mid);
+    expect(now[0]).toBeCloseTo(under[0], 6);
+    expect(now[1]).toBeCloseTo(under[1], 6);
+  });
+
+  it('pans with the fingers: the plan point between them stays between them', () => {
+    const under = planUnder(start, screen, [100, 200]);
+    const c = run((t) => fingers([100 + 150 * t, 200 + 90 * t], 60, 0), 15);
+    const now = planUnder(c, screen, [250, 290]);
+    expect(now[0]).toBeCloseTo(under[0], 6);
+    expect(now[1]).toBeCloseTo(under[1], 6);
+    expect(c.k).toBeCloseTo(start.k);
+  });
+
+  it('turns degree for degree with the twist once past the gate', () => {
+    const quarter = run((t) => fingers([195, 350], 70, (Math.PI / 2) * t), 30);
+    expect(quarter.angle - start.angle).toBeCloseTo(Math.PI / 2 - TWIST_GATE);
+    // Past the gate every further degree of twist is a degree of turn.
+    const more = run((t) => fingers([195, 350], 70, (Math.PI / 2 + 0.4) * t), 30);
+    expect(more.angle - quarter.angle).toBeCloseTo(0.4);
+  });
+
+  it('turns all the way round and on, in either direction', () => {
+    const round = run((t) => fingers([195, 350], 70, 2 * Math.PI * t), 120);
+    expect(round.angle - start.angle).toBeCloseTo(2 * Math.PI - TWIST_GATE);
+    const back = run((t) => fingers([195, 350], 70, -3 * Math.PI * t), 180);
+    expect(back.angle - start.angle).toBeCloseTo(-3 * Math.PI + TWIST_GATE);
+  });
+
+  it('keeps the point between the fingers still while the map turns under them', () => {
+    const mid: Pt = [300, 420];
+    const under = planUnder(start, screen, mid);
+    const c = run((t) => fingers(mid, 70, 1.3 * t), 40);
+    const now = planUnder(c, screen, mid);
+    expect(now[0]).toBeCloseTo(under[0], 6);
+    expect(now[1]).toBeCloseTo(under[1], 6);
+  });
+
+  it('a pinch that barely twists only zooms', () => {
+    const c = run((t) => fingers([195, 350], 50 + 60 * t, 0.08 * t), 20);
+    expect(c.angle).toBe(start.angle);
+  });
+
+  it('leaves the zoom alone when the fingers meet', () => {
+    const p = pinchOf([100, 100], [100, 100]);
+    expect(pinchStep(start, screen, p, [90, 100], [110, 100]).camera.k).toBe(start.k);
   });
 });
 

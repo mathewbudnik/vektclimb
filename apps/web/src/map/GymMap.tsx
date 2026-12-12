@@ -18,7 +18,7 @@ import { GRID, RESERVE_BOTTOM, SLAB, floorOf, labelBounds, project, viewsFor, wo
 import { COLOR, PrintPatterns as PrintPatternsRaw, inkFor, type MapView, type Viewer } from './print';
 import { wallParts } from '@vekt/geometry';
 import { indexWalls, restoreOrder, writeTurn, type TurnIndex } from './turnDom';
-import { useCamera } from './useCamera';
+import { IDLE_DRAW_MS, STAGE_REST, stageTransform, useCamera } from './useCamera';
 import { pinSpot, placeWall } from './viewWalls';
 import { metricsFor, type PlacedLabel } from './labels';
 import { StateGlyph } from './StateGlyph';
@@ -65,6 +65,8 @@ type Props = {
   settled?: { seq: number; wallId: string } | null;
   /** The climb picked in the sheet: its tick is emphasised on the wall. */
   pickedClimbId?: string | null;
+  /** The picked climb is sent: its chip shows the check (and pulses as it turns). */
+  pickedSent?: boolean;
   /** Read-only TV mode: no gestures, no FIT control, fitted to its whole box. */
   tv?: boolean;
   /** Who is looking: decides cobalt (you, your crew) or vermilion (anyone else). */
@@ -117,15 +119,8 @@ type Props = {
 const SIGNED_OUT: Viewer = { userId: null, crewUserIds: new Set() };
 const TV_VIEWER: Viewer = { ...SIGNED_OUT, tv: true };
 
-/** The stages' transform at rest (see the layout effect that sets it). */
-const STAGE_REST = 'translate(0px, 0px) scale(1)';
-/** How long a zoom's sharp redraw waits for the fingers to stay still. */
-const IDLE_DRAW_MS = 220;
-/** The CSS transform that shows an SVG drawn at view `from` as view `to`. Never `none`, even when they match. */
-const stageTransform = (to: View, from: View) => {
-  const s = to.k / from.k;
-  return `translate(${to.x - s * from.x}px, ${to.y - s * from.y}px) scale(${s})`;
-};
+/** Half degrees in a radian. */
+const HALF_DEGREES = 360 / Math.PI;
 const LIFT_PX = -6;
 const SHADOW: Pt = [4, 4];
 const CELL = 2;
@@ -344,7 +339,7 @@ export const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`
  * callout labels. Gestures move the layers with a CSS
  * transform (compositor only) and commit to the SVG when they end.
  */
-export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, onSelectClimb, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0, tools, keyExtra, sentIds, shown, chipsOff = false, flatWalls = false, zoneLines = false, onZone, freeArea = freeRect, coverFrac, still = false, openZone = null }: Props) {
+export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, onSelectClimb, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, pickedSent = false, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0, tools, keyExtra, sentIds, shown, chipsOff = false, flatWalls = false, zoneLines = false, onZone, freeArea = freeRect, coverFrac, still = false, openZone = null }: Props) {
   /** Framing keeps clear of the map's controls: at least the old 64 px, more when the controls run lower. */
   const top = Math.max(64, hudBottom + 8);
   const wide = useWide();
@@ -542,10 +537,11 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
   const coverBy = coverFrac ?? (territory && sheetUp ? GYM_SHEET_FRAC : 0);
   const reserve = !tv && coverBy > 0 && size && size[0] < 1024 ? Math.max(0, size[1] * coverBy - RESERVE_BOTTOM) : 0;
 
-  // The smallest zoom keeps the whole gym on screen at every 45° turn, so turning never needs a zoom.
+  // The smallest zoom keeps the whole gym on screen at every turn, so turning never needs a zoom.
   const minK = useMemo(() => {
     if (!size) return 0;
-    return Math.min(...Array.from({ length: 8 }, (_, i) => viewsFor(worldAt(payload.walls, { angle: i * SNAP }), size, tv, reserve).fit.k));
+    // Every 15°: a twist leaves the map at any angle, and the gym's box is at its widest between the 45° steps.
+    return Math.min(...Array.from({ length: 24 }, (_, i) => viewsFor(worldAt(payload.walls, { angle: (i * SNAP) / 3 }), size, tv, reserve).fit.k));
   }, [payload, size, tv, reserve]);
 
   // The world box per angle: a twist asks for it on every pointer move.
@@ -557,10 +553,13 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
   wallNow.current = selectedWallId;
   const limitsAt = useMemo(() => {
     const worlds = new Map<number, Box>();
-    return (a: number) => {
+    return (at: number) => {
+      // To the nearest half degree: a twist passes through a new angle on every finger move, and the box only keeps
+      // the middle of the screen over the gym.
+      const a = Math.round(at * HALF_DEGREES) / HALF_DEGREES;
       let world = worlds.get(a);
       if (!world) {
-        if (worlds.size > 256) worlds.clear();
+        if (worlds.size > 1024) worlds.clear();
         worlds.set(a, (world = worldAt(payload.walls, { angle: a })));
       }
       if (selectedNow.current && size && minK > 0) {
@@ -1213,7 +1212,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
             {leftMarks.length > 0 && focusIndex < 0 && <ClimbsLeft marks={leftMarks} selected={selectedWallId} />}
             {bountyMarkers.length > 0 && <BountyMarkers markers={bountyMarkers} selected={selectedWallId} />}
             {climbTile && focusIndex < 0 && <ClimbTile {...climbTile} />}
-            {focusChip && <FocusChip key={pickedClimbId} {...focusChip} reduced={reduced} />}
+            {focusChip && <FocusChip key={pickedClimbId} {...focusChip} reduced={reduced} sent={pickedSent} />}
             {payoffWall && payoff && (
               <Payoff
                 key={payoff.id}

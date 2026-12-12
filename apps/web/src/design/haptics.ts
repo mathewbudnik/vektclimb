@@ -1,5 +1,7 @@
 // Touch feedback: haptics where the device has them, plus an optional Web Audio click (default off).
 
+import { nativeHaptic } from '../native/feel';
+
 export type HapticKind = 'tick' | 'commit' | 'flip';
 
 const PATTERNS: Record<HapticKind, number | number[]> = {
@@ -8,7 +10,16 @@ const PATTERNS: Record<HapticKind, number | number[]> = {
   flip: [10, 40, 10],
 };
 
+/** Two calls for one touch (a button's own handler plus the app-wide one) count as one. */
+const SAME_TOUCH_MS = 50;
+let lastAt = -Infinity;
+
 export function haptic(kind: HapticKind): void {
+  const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  if (now - lastAt < SAME_TOUCH_MS) return;
+  lastAt = now;
+  // iPhones have no navigator.vibrate: the app's own haptics engine answers there (a no-op on the web).
+  void nativeHaptic(kind === 'tick' ? 'light' : kind === 'commit' ? 'medium' : 'success');
   try {
     if (
       typeof navigator !== 'undefined' &&
@@ -20,6 +31,27 @@ export function haptic(kind: HapticKind): void {
   } catch {
     // Unsupported or blocked: feedback is best-effort.
   }
+}
+
+/** What a touch on this element should feel like: a tick for toggles and tabs, firmer for a main action. */
+export function touchKind(target: Element | null): HapticKind | null {
+  const el = target?.closest?.('button, [role="switch"], [role="tab"], [role="checkbox"], [role="radio"]');
+  if (!el || (el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true') return null;
+  if (el.classList.contains('vekt-cta')) return 'commit';
+  if (el.hasAttribute('aria-pressed') || el.hasAttribute('aria-checked') || el.hasAttribute('aria-selected')) return 'tick';
+  return null;
+}
+
+/** App-wide touch feedback: every toggle, tab and main action answers the finger without each one wiring it up. */
+export function installTouchFeedback(): void {
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      const kind = touchKind(e.target as Element | null);
+      if (kind) haptic(kind);
+    },
+    { capture: true, passive: true },
+  );
 }
 
 const CLICK_KEY = 'vekt.sound.click';

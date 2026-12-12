@@ -1,7 +1,7 @@
 // The hold editor (/spray/$wallId/holds): staff mark the holds on a wall's published photo. View mode pans and zooms; Edit mode taps to
 // place a hold, then drags its points. One explicit Save sends the whole set. `HoldEditorView` is router-free (tests render it).
 import { useBlocker, useParams, useRouter } from '@tanstack/react-router';
-import { checkHold, moveBy, roundCoord, type PhotoSize, type Pt, type SprayHold, type SprayHoldCheck, type SprayHoldSet, type SprayWallPage } from '@vekt/shared';
+import { checkHold, moveBy, pointInPolygon, ringAt, roundCoord, type PhotoSize, type Pt, type SprayHold, type SprayHoldCheck, type SprayHoldSet, type SprayWallPage } from '@vekt/shared';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
 import { pill } from '../design/pill';
@@ -12,10 +12,11 @@ import { useMe } from '../session';
 import { signedOut } from './api';
 import { angleLine } from './copy';
 import type { Intent, Mode } from './gesture';
+import { holdDetector, type HoldDetector } from './holdDetector';
 import { clearBackup, readBackup, writeBackup, type Backup } from './holdsBackup';
 import { HoldLayer, type HoldPreview } from './HoldLayer';
-import { changeCount, copyCandidates, copyNoteShown, edit, initEdit, isDirty, isSmallOnScreen, removedIds, reviewRemoval, selectionOrder, targetAt, type EditAction, type EditState } from './holdEdits';
-import { checkFailed, copiedLine, copyHoldsButton, copyHoldsNote, holdCheckHeadline, holdCheckLines, holdCount, keepEditing, leavePrompt, loadTheirsConfirm, restorePrompt, saveAnyway, saveError, unsaved, zoomHint } from './holdsCopy';
+import { changeCount, copyCandidates, copyNoteShown, defaultRadius, edit, initEdit, isDirty, isSameHold, isSmallOnScreen, removedIds, reviewRemoval, selectionOrder, targetAt, type EditAction, type EditState } from './holdEdits';
+import { checkFailed, copiedLine, copyHoldsButton, copyHoldsNote, holdCheckHeadline, holdCheckLines, holdCount, keepEditing, leavePrompt, loadTheirsConfirm, restorePrompt, saveAnyway, saveError, unsaved, zoomHint, findingShape, shapeFound } from './holdsCopy';
 import { PhotoViewer, type KeyContext } from './PhotoViewer';
 import { toNorm, toPhotoPx, type View } from './viewer';
 import { usePhotoUrl } from './usePhotoUrl';
@@ -107,6 +108,8 @@ export function CopyOutlines({ onCopy, copied }: { onCopy: () => void; copied: n
 type BarProps = {
   count: number;
   unsavedCount: number;
+  /** A tapped hold's shape is being found. */
+  finding?: boolean;
   canUndo: boolean;
   canRedo: boolean;
   saveLabel: 'Save' | 'Saving' | 'Saved';
@@ -133,7 +136,7 @@ export function EditBar(p: BarProps) {
         <button type="button" data-redo disabled={!p.canRedo} onClick={p.onRedo} className={BTN}>Redo</button>
         <p data-hold-count className="min-w-0 flex-1 text-[15px] leading-tight">
           {holdCount(p.count)}
-          {p.unsavedCount > 0 && <span className="block text-[13px] text-fg-muted">{unsaved(p.unsavedCount)}</span>}
+          {(p.finding || p.unsavedCount > 0) && <span data-hold-note className="block text-[13px] text-fg-muted">{p.finding ? findingShape : unsaved(p.unsavedCount)}</span>}
         </p>
         <button type="button" data-save disabled={p.saveLabel !== 'Save'} onClick={p.onSave} className={BTN}>{p.saveLabel}</button>
       </div>
@@ -150,7 +153,7 @@ export function EditBar(p: BarProps) {
               <button type="button" data-done onClick={p.onDone} className={ACT}>Done</button>
             </>
           ) : (
-            <p className="text-[15px] text-fg-muted">Tap the photo to add a hold. Tap a hold to change it.</p>
+            <p className="text-[15px] text-fg-muted">Tap to add or pick a hold. Tap it again to add one on top.</p>
           )}
         </div>
       )}
@@ -195,6 +198,15 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard, offl
   const [check, setCheck] = useState<{ removed: number; result: SprayHoldCheck | 'failed'; theirs?: SprayHoldSet } | null>(null);
   const [checking, setChecking] = useState(false);
   const [copied, setCopied] = useState<SprayHold[] | null>(null);
+  const [finding, setFinding] = useState(0);
+  const detector = useRef<HoldDetector | null>(null);
+  useEffect(
+    () => () => {
+      detector.current?.close();
+      detector.current = null;
+    },
+    [url],
+  );
 
   const dirty = useMemo(() => isDirty(s), [s.holds, s.savedHolds]); // eslint-disable-line react-hooks/exhaustive-deps
   const changes = useMemo(() => changeCount(s), [s.holds, s.savedHolds]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -218,10 +230,46 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard, offl
     else clearBackup(photoId);
   }, [ask, dirty, s.holds, s.version, photoId]);
 
-  const place = (at: Pt) => {
-    if (at[0] < 0 || at[0] > 1 || at[1] < 0 || at[1] > 1) return;
-    if (act({ type: 'place', at, id: crypto.randomUUID() })) setSay(`Hold added. ${holdCount(sRef.current.holds.length)}.`);
+  // A shape arrives after later renders, so it goes through the newest `act`: not during a save or a waiting question.
+  const actRef = useRef(act);
+  actRef.current = act;
+  /** The round outline is already on the photo; if the hold's own shape can be found, it takes its place. */
+  const findShape = (hold: SprayHold, at: Pt) => {
+    if (!url) return;
+    detector.current ??= holdDetector(url);
+    setFinding((n) => n + 1);
+    void detector.current.find(at).then((points) => {
+      setFinding((n) => n - 1);
+      if (points && actRef.current({ type: 'reshape', id: hold.id, from: hold.points as Pt[], points })) setSay(shapeFound);
+    });
   };
+
+  /** A second tap on the picked hold adds one sitting on it, when a clearly smaller shape is there. No shape at all still adds the round outline. */
+  const addOnTop = (under: SprayHold, at: Pt) => {
+    if (!url) return;
+    detector.current ??= holdDetector(url);
+    setFinding((n) => n + 1);
+    void detector.current.find(at).then((points) => {
+      setFinding((n) => n - 1);
+      if (sRef.current.selected !== under.id) return;
+      // The round outline is judged too, so taps where no shape is found can't pile rings on one small hold.
+      if (isSameHold(points ?? ringAt(at, defaultRadius(photo), photo), under.points as Pt[], photo)) return;
+      placeRef.current(at, points ?? undefined);
+    });
+  };
+
+  /** A new hold at `at`: with `shape` if it is already known, else a round outline and then a look for the shape. */
+  const place = (at: Pt, shape?: Pt[]) => {
+    if (at[0] < 0 || at[0] > 1 || at[1] < 0 || at[1] > 1) return;
+    const id = crypto.randomUUID();
+    if (!act({ type: 'place', at, id })) return;
+    setSay(`Hold added. ${holdCount(sRef.current.holds.length)}.`);
+    const hold = sRef.current.holds.find((h) => h.id === id)!;
+    if (shape) act({ type: 'reshape', id, from: hold.points as Pt[], points: shape });
+    else findShape(hold, at);
+  };
+  const placeRef = useRef(place);
+  placeRef.current = place;
   const remove = () => {
     if (act({ type: 'delete' })) setSay('Hold deleted.');
   };
@@ -283,7 +331,12 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard, offl
       case 'tap': {
         const t = intent.target;
         if (t.kind === 'empty') return place(toNorm(toPhotoPx(view, intent.at), { w: photo.width, h: photo.height }));
-        if (t.kind === 'hold') return void act({ type: 'select', id: t.id });
+        if (t.kind === 'hold') {
+          const tapped = toNorm(toPhotoPx(view, intent.at), { w: photo.width, h: photo.height });
+          const under = t.selected ? holds.find((h) => h.id === t.id) : undefined;
+          if (under && pointInPolygon(tapped, under.points as Pt[], photo)) return addOnTop(under, tapped);
+          return void act({ type: 'select', id: t.id });
+        }
         if (t.kind === 'point') return void act({ type: 'selectPoint', index: t.index });
         return void act({ type: 'addPoint', id: t.id, afterIndex: t.index });
       }
@@ -429,7 +482,7 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard, offl
           onSettle={(v) => setK(v.k)}
           onKey={onKey}
         >
-          <HoldLayer holds={s.holds} selected={mode === 'edit' ? s.selected : null} point={s.point} preview={preview} photo={photo} k={k} />
+          <HoldLayer holds={s.holds} selected={mode === 'edit' ? s.selected : null} point={s.point} preview={preview} photo={photo} k={k} lit={() => true} />
         </PhotoViewer>
         {showZoomHint && <p data-zoom-hint className="pointer-events-none absolute top-2 left-2 rounded-full bg-bg/90 px-3 py-1 text-[13px] ring-1 ring-inset ring-hair-strong">{zoomHint}</p>}
         </div>
@@ -460,6 +513,7 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard, offl
       <EditBar
         count={s.holds.length}
         unsavedCount={changes}
+        finding={finding > 0}
         canUndo={s.past.length > 0}
         canRedo={s.future.length > 0}
         saveLabel={saveLabel}

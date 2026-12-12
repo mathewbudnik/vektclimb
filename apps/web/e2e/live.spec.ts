@@ -79,17 +79,36 @@ test('a flip over the socket updates the wall and plays the wipe', async ({ page
   await expect(arch).toHaveAttribute('data-mood', 'held');
   await expect(arch.locator('[data-flip-wipe]')).toHaveAttribute('data-flip-wipe', '0');
 
+  // At rest the wipe is out of the drawing; it is watched each frame to see that it shows while it plays.
+  expect(await arch.locator('[data-flip-wipe]').evaluate((g) => getComputedStyle(g).display)).toBe('none');
+  const shown = arch.evaluate(
+    (wall) =>
+      new Promise<boolean>((resolve) => {
+        const t0 = performance.now();
+        const look = () => {
+          const g = wall.querySelector('[data-flip-wipe]');
+          const s = g && getComputedStyle(g);
+          if (s && s.display !== 'none' && Number(s.opacity) > 0) resolve(true);
+          else if (performance.now() - t0 > 3000) resolve(false);
+          else requestAnimationFrame(look);
+        };
+        look();
+      }),
+  );
+
   const before = LAYERS[0]!;
   const after = layer(wallId('Arch'), 'Bo', { heldPct: 0.55, contested: true });
   ws().send(JSON.stringify({ type: 'diff', diffs: [{ key: before.key, before, after, flipped: true }] } satisfies LiveMessage));
 
   await expect(arch).toHaveAttribute('data-mood', 'contested');
   await expect(arch.locator('[data-flip-wipe]')).toHaveAttribute('data-flip-wipe', '1');
+  expect(await shown).toBe(true);
   await arch.focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('[data-label="focus"]')).toHaveText('Arch, 55% contested');
   // The wipe is over inside 600 ms.
   await expect.poll(() => arch.locator('[data-flip-wipe]').evaluate((g) => getComputedStyle(g).opacity), { timeout: 900, intervals: [50, 100] }).toBe('0'); // poll often: the default backs off to 500 ms and gives up before the next try
+  await expect.poll(() => arch.locator('[data-flip-wipe]').evaluate((g) => getComputedStyle(g).display)).toBe('none');
 });
 
 test('switching the map view does not replay an old flip', async ({ page }) => {
