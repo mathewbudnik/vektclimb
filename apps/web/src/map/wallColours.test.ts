@@ -3,9 +3,9 @@ import { faceShapes, shapePoints, wallPaint } from './wallColours';
 
 describe('wallPaint', () => {
   it('gives each Silver Street structure its colourway, by Plastic or shown name', () => {
-    expect(wallPaint('sst', 'Zone 6').colour).toEqual(wallPaint('sst', 'Wave Wall 4').colour);
-    expect(wallPaint('sst', 'Zone 15').colour).toEqual(wallPaint('sst', 'Arch').colour);
-    expect(wallPaint('sst', 'Zone 6').colour).not.toEqual(wallPaint('sst', 'Zone 15').colour);
+    expect(wallPaint('sst', 'Zone 6').base).toEqual(wallPaint('sst', 'Wave Wall 4').base);
+    expect(wallPaint('sst', 'Zone 15').base).toEqual(wallPaint('sst', 'Arch').base);
+    expect(wallPaint('sst', 'Zone 6').base).not.toEqual(wallPaint('sst', 'Zone 15').base);
   });
   it('keeps Pearl and gyms with no colourway free of shapes', () => {
     expect(faceShapes(wallPaint('sst', 'Portside'), '0.0', 200)).toEqual([]);
@@ -18,7 +18,7 @@ describe('faceShapes', () => {
   it('leaves a short face plain and keeps every corner on the face', () => {
     expect(faceShapes(paint, '0.1', 10)).toEqual([]);
     const shapes = [0, 1, 2, 3].flatMap((e) => faceShapes(paint, `0.${e}`, 140));
-    expect(shapes.some((s) => s.paint === 'colour')).toBe(true);
+    expect(shapes.some((s) => s.paint === 'white')).toBe(true);
     expect(shapes.some((s) => s.paint === 'grey')).toBe(true);
     for (const s of shapes) for (const t of s.uv) expect(t >= 0 && t <= 1).toBe(true);
   });

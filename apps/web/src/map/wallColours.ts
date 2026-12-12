@@ -1,5 +1,5 @@
-// The real walls' paint (owner 2026-12-12: walls coloured like the gym, as a mix of the wall's colour, white and grey
-// in triangles and slanted panels, not one colour per face). Every value is a pixel picked from the owner's photos in
+// The real walls' paint (owner 2026-12-12: walls coloured like the gym. The wall's own colour is the main one; white
+// and grey are secondaries, as triangles and slanted panels over it). Every value is a pixel picked from the owner's photos in
 // docs/reference/sst-wall-colours, on bare paint: the first of each pair from a lit panel, the second from a shaded one.
 import { plasticName, structureOf, type GymSlug } from '@vekt/shared';
 
@@ -15,8 +15,8 @@ const COLOURWAYS: Partial<Record<GymSlug, Record<string, Tone>>> = {
   sst: { Hummingbird: BLUE, 'Wave Wall': BLUE, 'Comp Wall': GREEN, Geo: GREEN, Arch: GREEN, Pearl: WHITE },
 };
 
-/** A wall's paint: white side faces and top; with a colourway, `colour` and `grey` shapes over the white (see `faceShapes`). */
-export type WallPaint = { base: Tone; cap: string; colour?: Tone; grey?: Tone; seed: number };
+/** A wall's paint: `base` on its side faces, `cap` on its top; a coloured wall also has `white` and `grey` shapes over the base (see `faceShapes`). */
+export type WallPaint = { base: Tone; cap: string; white?: Tone; grey?: Tone; seed: number };
 
 /** A gym with no colourway yet: white on the lit side, grey on the shaded one. */
 const PLAIN: WallPaint = { base: [WHITE[0], GREY[0]], cap: WHITE[0], seed: 0 };
@@ -26,30 +26,30 @@ export function wallPaint(slug: GymSlug, wallName: string): WallPaint {
   const tone = COLOURWAYS[slug]?.[name];
   if (!tone) return PLAIN;
   if (tone === WHITE) return { base: WHITE, cap: WHITE[0], seed: order };
-  return { base: WHITE, cap: WHITE[0], colour: tone, grey: GREY, seed: order };
+  return { base: tone, cap: WHITE[0], white: WHITE, grey: GREY, seed: order };
 }
 
 /** A shape on a side face, in the face's own frame: x along its floor edge (0 to 1), y up it (0 to 1). */
-export type FaceShape = { uv: number[]; paint: 'colour' | 'grey' };
+export type FaceShape = { uv: number[]; paint: 'white' | 'grey' };
 
 /** About how long a stretch of wall (plan units) one group of shapes takes. */
 const CELL = 46;
 
 // One group of shapes per stretch of wall, in thirds: corners sit on the stretch's edges or a third of the way along.
-// Taken in this order they run colour-heavy, quiet, colour-heavy, with a small grey shape every third stretch, the
-// way the real panels alternate.
+// Taken in this order a white shape, a quiet stretch and a small grey shape alternate, and the wall's colour keeps
+// about two thirds of the face.
 const GROUPS: [FaceShape['paint'], number[]][][] = [
-  [['colour', [0, 0, 2 / 3, 0, 0, 1]]],
+  [['white', [0, 0, 2 / 3, 0, 0, 1]]],
   [['grey', [1 / 3, 1, 1, 1, 2 / 3, 1 / 3]]],
-  [['colour', [1 / 3, 0, 1, 0, 1, 1, 2 / 3, 1]]],
+  [['white', [1 / 3, 0, 1, 0, 1, 1, 2 / 3, 1]]],
   [],
-  [['colour', [0, 1, 1, 1, 1 / 3, 0]], ['grey', [2 / 3, 0, 1, 0, 1, 2 / 3]]],
-  [['colour', [1, 0, 1, 1, 1 / 3, 1]]],
+  [['white', [0, 1, 1, 1, 1 / 3, 0]], ['grey', [2 / 3, 0, 1, 0, 1, 2 / 3]]],
+  [['white', [1, 0, 1, 1, 1 / 3, 1]]],
 ];
 
-/** The shapes on one side face. A face too short for a stretch of its own stays the wall's white. */
+/** The shapes on one side face. A face too short for a stretch of its own stays the wall's colour. */
 export function faceShapes(paint: WallPaint, key: string, span: number | undefined): FaceShape[] {
-  if (!paint.colour || !span || span < CELL * 0.6) return [];
+  if (!paint.white || !span || span < CELL * 0.6) return [];
   const edge = Number.parseInt(key.split('.')[1] ?? '0', 10) || 0;
   const n = Math.max(1, Math.round(span / CELL));
   return Array.from({ length: n }, (_, c) =>

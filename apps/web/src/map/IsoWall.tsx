@@ -179,7 +179,7 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, laye
               <polygon points={pts(f)} fill="none" stroke="var(--fg)" strokeWidth={edge} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
             </g>
           ) : flat && paint ? (
-            // A painted wall: the wall's white (or its one colour), the colourway's shapes, then the edge on top.
+            // A painted wall: the wall's colour, its white and grey shapes, then the edge on top.
             <g key={f.key} data-fk={f.key} data-flat-face display={f.hidden ? 'none' : undefined}>
               <polygon points={pts(f)} fill={f.cap ? paint.cap : paint.base[facesRight(f) ? 0 : 1]} />
               {!f.cap &&
