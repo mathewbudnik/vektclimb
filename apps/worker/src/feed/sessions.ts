@@ -3,7 +3,7 @@ import { isGymSlug, pieceName, sessionId, type SessionCard } from '@vekt/shared'
 import { allUnitNames } from '../inbox/items';
 import { inChunks, marks } from '../names';
 import { groupSessions, localDay, type GroupedSession, type SendRow } from '../sessionGroups';
-import { SPRAY_SEND_COLUMNS, SPRAY_SEND_FROM, SPRAY_SEND_LIVE } from '../spray/history';
+import { SPRAY_NAME_COLUMN, SPRAY_SEND_COLUMNS, SPRAY_SEND_FROM, SPRAY_SEND_LIVE } from '../spray/history';
 import { privateSessions } from './audience';
 import { feedPeople } from './person';
 import { emptyTally } from './reactions';
@@ -34,18 +34,22 @@ export async function sendRows(
   authors: string[] | { gymId: string },
   w: FeedWindow,
   atColumn: 'effective_at' | 'logged_at' = 'effective_at',
-  opts: { spray?: boolean } = {},
+  /** `viewerId`: name each spray problem that this viewer could open. */
+  opts: { spray?: boolean; viewerId?: string } = {},
 ): Promise<(SendRow & { effectiveAt?: number })[]> {
   // With 'logged_at' the send's own time still comes along as effectiveAt: the session a send belongs to is its day.
   const late = atColumn === 'logged_at';
   const withSpray = opts.spray !== false;
-  const ascentColumns = SEND_COLUMNS.replace('a.effective_at AS at', `a.${atColumn} AS at`) + (withSpray ? ', NULL AS problemId, NULL AS problemAvailable' : '') + (late ? ', a.effective_at AS effectiveAt' : '');
-  const sprayColumns = SPRAY_SEND_COLUMNS.replace('s.at AS at', `s.${atColumn === 'logged_at' ? 'logged_at' : 'at'} AS at`) + (late ? ', s.at AS effectiveAt' : '');
+  const ascentColumns = SEND_COLUMNS.replace('a.effective_at AS at', `a.${atColumn} AS at`) + (withSpray ? ', NULL AS problemId, NULL AS problemAvailable, NULL AS problemName' : '') + (late ? ', a.effective_at AS effectiveAt' : '');
+  const sprayColumns = (viewer: string | null) =>
+    SPRAY_SEND_COLUMNS.replace('s.at AS at', `s.${atColumn === 'logged_at' ? 'logged_at' : 'at'} AS at`) + `, ${SPRAY_NAME_COLUMN(viewer)}` + (late ? ', s.at AS effectiveAt' : '');
+  const viewerBind = withSpray && opts.viewerId ? [opts.viewerId] : [];
   const ascents = (who: string, since: string, until: string) => `SELECT ${ascentColumns} ${SEND_FROM} WHERE ${who} AND ${SEND_WHERE(since, until)}`;
-  const spray = (who: string, since: string, until: string) => `SELECT ${sprayColumns} ${SPRAY_SEND_FROM} WHERE ${who} AND ${SPRAY_WHERE(since, until)}`;
+  const spray = (who: string, since: string, until: string, viewer: string | null) => `SELECT ${sprayColumns(viewer)} ${SPRAY_SEND_FROM} WHERE ${who} AND ${SPRAY_WHERE(since, until)}`;
   const run = async (who: (side: 'a' | 's') => string, binds: (string | number)[], since: string, until: string) => {
-    const sql = !withSpray ? ascents(who('a'), since, until) : `${ascents(who('a'), since, until)} UNION ALL ${spray(who('s'), since, until)}`;
-    return (await db.prepare(sql).bind(...binds).all<SendRow>()).results;
+    const viewer = viewerBind.length > 0 ? `?${binds.length + 1}` : null;
+    const sql = !withSpray ? ascents(who('a'), since, until) : `${ascents(who('a'), since, until)} UNION ALL ${spray(who('s'), since, until, viewer)}`;
+    return (await db.prepare(sql).bind(...binds, ...viewerBind).all<SendRow>()).results;
   };
   if (!Array.isArray(authors)) return run((side) => `${side}.gym_id = ?1`, [authors.gymId, w.since, w.now], '?2', '?3');
   return inChunks(authors, (chunk) =>
@@ -127,7 +131,7 @@ export async function sessionCards(
   const c = ctx ?? (await feedContext(db, viewerId, Array.isArray(authors) ? 'following' : 'gym'));
   const ids = Array.isArray(authors) ? authors.filter((id) => !c.blocked.has(id)) : authors;
   if (Array.isArray(ids) && ids.length === 0) return [];
-  const groups = groupSessions(await sendRows(db, ids, window), { now: window.now, scoredOnly: true });
+  const groups = groupSessions(await sendRows(db, ids, window, 'effective_at', { viewerId }), { now: window.now, scoredOnly: true });
   if (groups.length === 0) return [];
 
   const authorIds = [...new Set(groups.map((g) => g.userId))];
@@ -142,6 +146,7 @@ export async function sessionCards(
   const cards = groups
     .map((g): SessionCard => {
       const sorted = byGrade(g);
+      const spray = sorted.filter((k) => k.spray);
       const id = sessionId(g.userId, g.gym, g.day);
       return {
         id,
@@ -157,6 +162,7 @@ export async function sessionCards(
         piecesTaken: [],
         pieceNames: [],
         sends: g.sends,
+        spray: spray.length > 0 ? { sends: spray.length, hardestName: spray.find((k) => k.problemName)?.problemName ?? null } : null,
         hardest: sorted[0]?.gradeNum != null ? sorted[0].grade : null,
         flashes: g.flashes,
         grades: sorted.slice(0, MAX_GRADES).map((k) => ({ grade: k.grade, hold: k.hold || null })),

@@ -11,6 +11,8 @@ export type SendRow = {
   problemId?: string | null;
   /** 1 when the spray problem still opens (not deleted, hidden, held or unpublished, wall not retired); 0 otherwise. Null off a spray row. */
   problemAvailable?: number | null;
+  /** The spray problem's name, only when the reader asked for a viewer who could open it. */
+  problemName?: string | null;
 };
 
 export type GroupedClimb = SessionClimb & { gradeNum: number | null; color: string | null; wallId: string };
@@ -55,7 +57,7 @@ export function groupSessions(rows: SendRow[], opts: { now: number; scoredOnly: 
       gradeNum: r.grade,
       color: r.color,
       wallId: r.wallId,
-      ...(spray ? { spray: { problemId: r.problemId!, problemAvailable: r.problemAvailable === 1 } } : {}),
+      ...(spray ? { spray: { problemId: r.problemId!, problemAvailable: r.problemAvailable === 1 }, problemName: r.problemName ?? null } : {}),
     };
     const key = `${r.userId}|${r.slug}|${day}`;
     let s = byKey.get(key);

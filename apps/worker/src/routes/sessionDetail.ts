@@ -64,7 +64,7 @@ async function openSession(
     .all<SendRow & { climbId: string }>();
   const own = userId === viewerId;
   // S5: spray sends of the same window (a spray send is always scored: it is outside the game).
-  const spray = await spraySendsOf(db, userId, { since: mid - DAY_MS - 1, until: mid + 2 * DAY_MS - 1, gymId: gymRow.id });
+  const spray = await spraySendsOf(db, userId, { since: mid - DAY_MS - 1, until: mid + 2 * DAY_MS - 1, gymId: gymRow.id, viewerId });
   // Others see scored sends only; the owner sees every send.
   let group = groupSessions([...results, ...spray], { now, scoredOnly: !own }).find((g) => g.day === day);
   // The day's tries are the owner's alone. A day with tries and no send is still a session, for its owner only.
@@ -191,7 +191,7 @@ sessionDetailRoutes.get('/:userId/:gym/:day', async (c) => {
     pieceNames: pieces.names,
     climbs: sorted.map((k) => ({
       ascentId: k.ascentId, climbId: climbIds.get(k.ascentId)!, clipId: clips.get(climbIds.get(k.ascentId)!) ?? null, at: k.at, grade: k.grade, hold: k.hold, holdHex: k.color, wall: k.wall, flash: k.flash, scored: k.scored, reason: k.reason,
-      ...(k.spray ? { spray: k.spray } : {}),
+      ...(k.spray ? { spray: k.spray, problemName: k.problemName ?? null } : {}),
       // Which try a send was is the climber's own business, like the tries behind it.
       ...(own ? { sentOnTry: k.sentOnTry ?? null, note: notes.get(k.ascentId) ?? null, canMoveDay: dayMovable.get(k.ascentId) ?? false } : {}),
     })),

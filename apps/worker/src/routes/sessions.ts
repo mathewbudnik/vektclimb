@@ -54,7 +54,7 @@ sessionsRoutes.get('/', async (c) => {
     .all<Row>();
 
   // S5: spray sends, from their own table, newest first with the ascents.
-  const spray = await spraySendsOf(db, player.id, { since: now - WINDOW_DAYS * DAY_MS, until: now });
+  const spray = await spraySendsOf(db, player.id, { since: now - WINDOW_DAYS * DAY_MS, until: now, viewerId: player.id });
   const rows: SendRow[] = [
     ...results.map(({ hold_until, tries_before, ...r }) => ({ ...r, holdUntil: hold_until, triesBefore: tries_before })),
     ...spray,

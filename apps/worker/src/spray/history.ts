@@ -25,6 +25,22 @@ export const SPRAY_SEND_LIVE = "s.voided_at IS NULL AND s.result != 'attempt'";
 /** For firstRun's one statement: any live log counts as a first climb. ?1 is the player. */
 export const SPRAY_ANY_LOG = 'EXISTS (SELECT 1 FROM spray_logs s WHERE s.user_id = ?1 AND s.voided_at IS NULL)';
 
+/** The problem page still opens: not deleted, hidden, held or unpublished, wall not retired. Over `k` and `sw`. */
+const PROBLEM_OPENS = `k.deleted_at IS NULL AND k.hidden_at IS NULL AND k.status = 'published' AND sw.status != 'retired'
+    AND NOT EXISTS (SELECT 1 FROM moderation_holds mh WHERE mh.target_type = 'spray_problem' AND mh.target_id = k.id AND mh.resolved_at IS NULL)`;
+
+/**
+ * The column after `SPRAY_SEND_COLUMNS`: the problem's name, only while `viewer` (a SQL placeholder) could open it, so also not
+ * when they blocked its setter or were blocked, or reported it. With no viewer, null.
+ */
+export const SPRAY_NAME_COLUMN = (viewer: string | null): string =>
+  viewer === null
+    ? 'NULL AS problemName'
+    : `CASE WHEN ${PROBLEM_OPENS}
+    AND (k.setter_id IS NULL OR k.setter_id = ${viewer} OR k.setter_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ${viewer} UNION SELECT blocker_id FROM blocks WHERE blocked_id = ${viewer}))
+    AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.reporter_id = ${viewer} AND r.target_type = 'spray_problem' AND r.target_id = k.id)
+    THEN k.name END AS problemName`;
+
 /**
  * Columns shaping a spray send as a `SendRow` (problemId set), in the order of the feed's `SEND_COLUMNS` so the two can be UNION ALLed, over `s` spray_logs, `k` spray_problems, `sw` spray_walls, `g` gyms,
  * `p` players. The wall reads `Spray wall · <name>`; the grade is the problem's current setter grade; there is no hold colour.
@@ -32,8 +48,7 @@ export const SPRAY_ANY_LOG = 'EXISTS (SELECT 1 FROM spray_logs s WHERE s.user_id
 export const SPRAY_SEND_COLUMNS = `s.id AS id, s.user_id AS userId, s.wall_id AS wallId, s.at AS at, CASE WHEN s.result = 'flash' THEN 1 ELSE 0 END AS flash, 1 AS counts,
   NULL AS holdUntil, NULL AS reason, CASE WHEN k.grade IS NULL THEN 'V?' ELSE 'V' || k.grade END AS label, NULL AS color, k.grade AS grade,
   'Spray wall · ' || sw.name AS wall, g.slug AS slug, g.timezone AS tz, 0 AS xp, s.problem_id AS problemId,
-  CASE WHEN k.deleted_at IS NULL AND k.hidden_at IS NULL AND k.status = 'published' AND sw.status != 'retired'
-    AND NOT EXISTS (SELECT 1 FROM moderation_holds mh WHERE mh.target_type = 'spray_problem' AND mh.target_id = k.id AND mh.resolved_at IS NULL) THEN 1 ELSE 0 END AS problemAvailable`;
+  CASE WHEN ${PROBLEM_OPENS} THEN 1 ELSE 0 END AS problemAvailable`;
 export const SPRAY_SEND_FROM = `FROM spray_logs s JOIN spray_problems k ON k.id = s.problem_id JOIN spray_walls sw ON sw.id = s.wall_id
   JOIN gyms g ON g.id = s.gym_id JOIN players p ON p.id = s.user_id`;
 
@@ -41,14 +56,14 @@ export const SPRAY_SEND_FROM = `FROM spray_logs s JOIN spray_problems k ON k.id 
 export async function spraySendsOf(
   db: D1Database,
   userId: string,
-  w: { since: number; until: number; gymId?: string },
+  w: { since: number; until: number; gymId?: string; viewerId?: string },
 ): Promise<(SendRow & { climbId: string; note: string | null })[]> {
   const { results } = await db
     .prepare(
-      `SELECT ${SPRAY_SEND_COLUMNS}, s.problem_id AS climbId, s.note AS note ${SPRAY_SEND_FROM}
+      `SELECT ${SPRAY_SEND_COLUMNS}, ${SPRAY_NAME_COLUMN(w.viewerId ? (w.gymId ? '?5' : '?4') : null)}, s.problem_id AS climbId, s.note AS note ${SPRAY_SEND_FROM}
        WHERE s.user_id = ?1 AND ${SPRAY_SEND_LIVE} AND s.at > ?2 AND s.at <= ?3 ${w.gymId ? 'AND s.gym_id = ?4' : ''}`,
     )
-    .bind(userId, w.since, w.until, ...(w.gymId ? [w.gymId] : []))
+    .bind(userId, w.since, w.until, ...(w.gymId ? [w.gymId] : []), ...(w.viewerId ? [w.viewerId] : []))
     .all<SendRow & { climbId: string; note: string | null }>();
   return results;
 }

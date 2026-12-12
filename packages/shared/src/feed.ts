@@ -70,6 +70,8 @@ export const SessionCardSchema = z.object({
   piecesTaken: z.array(z.string()),
   pieceNames: z.array(z.string()),
   sends: z.number(),
+  /** The spray sends among `sends`, with the name of the hardest one the viewer can open; null when there are none. */
+  spray: z.object({ sends: z.number().int(), hardestName: z.string().nullable() }).nullable().optional(),
   hardest: z.string().nullable(),
   flashes: z.number(),
   grades: z.array(z.object({ grade: z.string(), hold: z.string().nullable() })).max(8),
@@ -286,6 +288,8 @@ export const SessionDetailSchema = z.object({
       /** S5: a spray wall send; the problem it was on (`climbId` is the same id). */
       /** `problemAvailable` is false once the problem is deleted, hidden, held or unpublished: no link on the row. */
       spray: z.strictObject({ problemId: z.string(), problemAvailable: z.boolean() }).optional(),
+      /** Spray rows only: the problem's name, null when the viewer couldn't open it. */
+      problemName: z.string().nullable().optional(),
     }),
   ),
   /** Tries counted that day at that gym; the owner only. */
