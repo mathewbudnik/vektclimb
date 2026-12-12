@@ -61,6 +61,9 @@ function ListRows({ rows, has, busy, onToggle }: { rows: Row[]; has: (r: Row) =>
   );
 }
 
+/** The climber's lists plus the ones just made here; a refetch brings those back, so each shows once. */
+export const ownRows = (rows: Row[], made: Row[]): Row[] => [...rows, ...made.filter((m) => !rows.some((r) => r.id === m.id))];
+
 /** The Add to list sheet. A tap on a row adds or takes out at once; the row shows the answer. */
 export function AddToListSheet({ data, problemId, wallId, offline, onClose }: { data: SprayProblemLists; problemId: string; wallId: string; offline: boolean; onClose: () => void }) {
   const actions = useListActions();
@@ -72,7 +75,7 @@ export function AddToListSheet({ data, problemId, wallId, offline, onClose }: { 
   // The id of a new list is made once, so a retry after a lost answer can't make two.
   const newId = useRef<string>(crypto.randomUUID());
   const rows = data.lists.filter((l) => l.kind !== 'benchmarks');
-  const mine = [...rows.filter((l) => l.kind === 'personal'), ...made];
+  const mine = ownRows(rows.filter((l) => l.kind === 'personal'), made);
   const gym = rows.filter((l) => l.kind !== 'personal');
   const checked = (r: Row) => has[r.id] ?? r.has;
 

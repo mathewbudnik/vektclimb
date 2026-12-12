@@ -11,7 +11,7 @@ vi.mock('./useSprayLists', () => ({
 }));
 vi.mock('../safety/PersonMenu', () => ({ Sheet: ({ title, children }: { title: string; children: React.ReactNode }) => <section role="dialog" aria-label={title}>{children}</section> }));
 
-const { ProblemListActionsView, ProblemListActions, AddToListSheet } = await import('./ProblemListActions');
+const { ProblemListActionsView, ProblemListActions, AddToListSheet, ownRows } = await import('./ProblemListActions');
 
 const data = (over: Partial<SprayProblemLists> = {}): SprayProblemLists => ({
   saved: false, benchmark: false, canBenchmark: false,
@@ -113,5 +113,13 @@ describe('AddToListSheet', () => {
     const h = sheet(data());
     expect(h).toContain('min-h-11');
     expect(h).toContain('focus-visible:outline-2');
+  });
+});
+
+describe('ownRows', () => {
+  it('lists a just-made list once when the refetch already carries it', () => {
+    const row = { id: 'n1', kind: 'personal' as const, name: 'Projects 40', has: true };
+    expect(ownRows([row], [row]).map((r) => r.id)).toEqual(['n1']);
+    expect(ownRows([], [row]).map((r) => r.id)).toEqual(['n1']);
   });
 });
