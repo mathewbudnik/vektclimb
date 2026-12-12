@@ -5,7 +5,7 @@ Last updated: 2026-12-12.
 
 ## Live now
 
-vektclimb.com runs `main` at `0edae6c0`, deployed 2026-12-12 (version `c5287787`). `main` is ahead of the live site: the territory-core work (#91) and the `CLAUDE.md` rewrite (#99) are merged but not deployed. Every migration in `apps/worker/migrations/` is applied on the live database, up to 0079. 0042 stays off `main` for the setter history import. Production runs with `GAME_OFF_GYMS="*"`, so the territory game is off at every gym.
+vektclimb.com runs `main` at `1df7ae49`, deployed 2026-12-12 (version `61ea34fc`). That deploy brought the territory-core work (#91), the `CLAUDE.md` rewrite (#99) and the docs PRs #97, #100 and #101. Every migration in `apps/worker/migrations/` is applied on the live database, up to 0079. 0042 stays off `main` for the setter history import. Production runs with `GAME_OFF_GYMS="*"`, so the territory game is off at every gym.
 
 ### Shipped 2026-12-10 to 2026-12-12
 
@@ -50,11 +50,18 @@ vektclimb.com runs `main` at `0edae6c0`, deployed 2026-12-12 (version `c5287787`
 
 - **Setter sign-in with Google (#95):** the setter sign-in screen shows Continue with Google when emailed codes are off, as they are on the live site, and returns to `/setter` afterwards. Each setter needs a Google account under the email they were added with.
 
+- **Territory at the core (#91)**, plan `docs/superpowers/specs/2026-12-12-territory-core-design.md`. The game drives the logbook (owner, 2026-12-12).
+  - with the game on: the climb page says what a send did (+XP, which wall it took), the Log list shows each wall's race, a race line sits above Log send, and today's three goals show on the session pill, after Done and on today's session page
+  - with the game on or off: a grade path on You (Sent, 5 sends and Flash per grade, with the next step lit)
+  - production still has `GAME_OFF_GYMS="*"`, so only the grade path shows today; turning the game on at Silver Street (plan step 6) is the owner's call
+
 - **Map gestures (#98):** the climber map and the setter gym map move on one shared camera (`apps/web/src/map/camera.ts`, `useCamera.ts`).
   - one-finger pan with momentum, pinch toward the fingers, and a two-finger twist through a full 360°; desktop mouse controls are kept
   - the climber map rests at the angle the fingers leave it (it used to need a 14° twist and snapped to 45° steps); arrow keys and Shift-drag still land on 45° steps
   - the setter map rotates, carries momentum and zooms in until one wall fills the phone
   - the hidden flip-wipe layer on each wall is out of the drawing except while a flip plays; in Safari's engine on a Mac a twist went from 20–27 fps to 60 fps
+
+For #91, the live site serves the new climb page and grade path code, and a climb page loaded signed out with no console errors and no race line. The grade path was not seen on the live site (needs sign-in); everything was clicked through signed in locally at 390 px and desktop.
 
 For #98, the live climber map loaded at 390 px signed out and moved with a mouse drag and scroll. Touch gestures, rotation and the signed-in setter map were not checked on the live site; frame rates were measured on a Mac, not an iPhone.
 
@@ -105,7 +112,6 @@ Checked on the live site at 390 px, signed out: the Log screen and a climb page 
 |---|---|---|
 | Setter-side plan (owner, 2026-12-12): every setter screen and flow with its reference and state, the rules for the setter side (the map is the interface, every setter can edit everything, only inviting and removing people is admin-only), the states every screen needs, the Plastic and Kaya must-not-break guard rails with five transition steps, ten gaps that are not screens, and an eleven-step build order ending in a trial setting day. Plan `docs/plan/screen-inventory.md`. | merged as #97, 2026-12-12 | Plan only; nothing in it is built, and no "built" row has been checked signed in. The sketches were shown in chat and are not in the repo. Sections 1e and 1g hold calls Claude made that the owner has not read through. |
 | Member app and territory game plan, the other half of the screen inventory. File `docs/plan/screen-inventory-member.md`. | session `plan-the-member-app-and`, branch `claude/musing-jepsen-09e617` | Draft, not committed. Waits on the owner. |
-| Territory at the core (owner, 2026-12-12: the game drives the logbook). Plan `docs/superpowers/specs/2026-12-12-territory-core-design.md`. Steps 1–5 built: the climb page says what a send did (+XP, takes with the capture moment), Log list stakes, the race line before logging, today's goals on the session pill, and the grade path on You. All but the grade path show only with the game on; production is still `GAME_OFF_GYMS="*"`. | merged as #91, 2026-12-12 | On `main`, not deployed. Needs a deploy and the owner's call on turning the game on at Silver Street. |
 | Spray wall hold detection, what is left: outline the whole wall, combine photos, and a dim-and-light picking screen like the mockup. Test photos: steep wall IMG_8319, less steep IMG_8320. | session `spray-wall-detect-holds` | Tap-for-shape is live (#90). Not tried on a real phone, in the native app or with full-size photos. The steep wall has more holds (about 800) than the 600 limit. |
 | Setter plan-a-day redesign: the map in selection, clear zone names, no screens inside screens, a whiteboard-simple day | session `map-and-simplify-the-set` | Waits on the owner's round-4 answers. Direction from 2026-12-11: "an overglorified spreadsheet with buttons". |
 | Momentum business case: pricing research, a business case draft and a what-to-avoid list | `docs/research/momentum-business-case-2026-12-11/` | Drafts, not committed. Waits on Momentum's real spend and a timed reset. A cost story for the director and GMs is drafted from it in `docs/plan/cost-story.md` (session `plan-cost-story`, branch `claude/lucid-hofstadter-d0fd19`, not committed); it waits on facts only the owner has. |
