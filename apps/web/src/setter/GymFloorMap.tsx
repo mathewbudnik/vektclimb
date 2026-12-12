@@ -7,8 +7,9 @@
 //
 // It moves the way the climber map does, on the same camera (map/useCamera): drag to pan, pinch to zoom toward the
 // fingers, twist to turn it any amount, flick to glide; a mouse drags, scrolls to zoom and Shift-drags to turn. None of
-// that renders: a pan or a pinch moves the drawing as one layer, a turn writes the new corner points straight into the
-// SVG once a frame, and React redraws only when the map comes to rest (labels and dots get their size on screen back).
+// that renders: a pan or a pinch writes one transform on the drawing (names and dots hold their size on screen through
+// one CSS variable), a turn writes the new corner points straight into the SVG once a frame, and React redraws only
+// when the map comes to rest, to place the names afresh.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
 import { buildFaces, projector, wallParts, type Face } from '@vekt/geometry';
@@ -16,7 +17,7 @@ import type { SetterColor, SetterFloor } from '@vekt/shared';
 import { pill } from '../design/pill';
 import { DEFAULT_ANGLE, SNAP, cameraOf, clampCamera, viewOf, type Camera } from '../map/camera';
 import type { Box as WorldBox, View } from '../map/model';
-import { IDLE_DRAW_MS, STAGE_REST, stageTransform, useCamera } from '../map/useCamera';
+import { IDLE_DRAW_MS, useCamera } from '../map/useCamera';
 import { SpotPills, spotOnWall, type SpotDot } from './GradeDots';
 import { inset, openingView, placeLabels, viewOfBox, type Box, type Label, type Pt } from './gymFit';
 
@@ -145,6 +146,7 @@ export function GymFloorMap({ floor, colors, label, nameOf, onWall, picked, sele
   const reduced = useReducedMotion() ?? false;
   const viewport = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
+  const world = useRef<SVGGElement>(null);
   // The map area in screen pixels. The opening view is fitted to it, and names keep one size on screen at any zoom.
   const [size, setSize] = useState({ w: 400, h: 400 });
   useLayoutEffect(() => {
@@ -166,7 +168,7 @@ export function GymFloorMap({ floor, colors, label, nameOf, onWall, picked, sele
   const opening = useMemo(() => floorLayout(floor, nameOf, PLASTIC_ANGLE, true), [floor]);
   const homeCam = useMemo(() => cameraOf(viewOfBox(openingView(opening.geom, opening.labels, size), size), PLASTIC_ANGLE, screen), [opening, size, screen]);
 
-  /** The view and turn the SVG is drawn at. Between redraws the stage carries the camera as a CSS transform. */
+  /** The view and turn the SVG was last drawn at by React. Between draws `place` moves the drawing itself. */
   const [shown, setShown] = useState<{ view: View; angle: number; gen: number }>(() => ({ view: viewOf(homeCam, screen), angle: PLASTIC_ANGLE, gen: 0 }));
   const drawn = useRef(shown);
   /** The camera has left the opening view: "Whole gym" shows. */
@@ -289,11 +291,13 @@ export function GymFloorMap({ floor, colors, label, nameOf, onWall, picked, sele
       const w = wallOf.get(l.id);
       if (!w) continue;
       const at = pr(w.labelAt[0], w.labelAt[1], WALL_HEIGHT);
-      dom.labels.get(l.id)?.setAttribute('transform', `translate(${(at[0] - l.at[0]).toFixed(1)} ${(at[1] - l.at[1]).toFixed(1)})`);
+      const el = dom.labels.get(l.id) as SVGElement | undefined;
+      if (el) el.style.translate = `${(at[0] - l.at[0]).toFixed(1)}px ${(at[1] - l.at[1]).toFixed(1)}px`;
     }
     drawnSpots.forEach(({ climb, spot }, i) => {
       const at = pr(...spot);
-      dom.dots.get(climb.id)?.setAttribute('transform', `translate(${(at[0] - drawnDots[i]!.x).toFixed(1)} ${(at[1] - drawnDots[i]!.y).toFixed(1)})`);
+      const el = dom.dots.get(climb.id) as SVGElement | undefined;
+      if (el) el.style.translate = `${(at[0] - drawnDots[i]!.x).toFixed(1)}px ${(at[1] - drawnDots[i]!.y).toFixed(1)}px`;
     });
   };
 
@@ -306,7 +310,7 @@ export function GymFloorMap({ floor, colors, label, nameOf, onWall, picked, sele
     const hv = viewOf(h, screenRef.current);
     setAway(!(sameTurn(c.angle, h.angle) && Math.abs(v.k / hv.k - 1) < 1e-3 && Math.abs(v.x - hv.x) < 0.5 && Math.abs(v.y - hv.y) < 0.5));
     const d = drawn.current;
-    // A pan alone leaves the drawing as it is: the stage keeps carrying it.
+    // A pan alone leaves the drawing as it is.
     if (!turned && d.view.k === v.k && d.angle === c.angle) return;
     // After a turn the walls are drawn anew (a new `gen`), so nothing written in place is left behind.
     drawn.current = { view: v, angle: c.angle, gen: d.gen + (turned ? 1 : 0) };
@@ -315,11 +319,18 @@ export function GymFloorMap({ floor, colors, label, nameOf, onWall, picked, sele
 
   const screenRef = useRef(screen);
   screenRef.current = screen;
+  /** Put the drawing at view `v`: one transform, and the scale that keeps names and dots the size they were drawn at. */
+  const place = (v: View) => {
+    const g = world.current;
+    if (!g) return;
+    g.setAttribute('transform', `translate(${v.x} ${v.y}) scale(${v.k})`);
+    g.style.setProperty('--ik', String(drawn.current.view.k / v.k));
+  };
   const paint = (c: Camera, settled: boolean, idleNow = false) => {
     const v = viewOf(c, screenRef.current);
     const d = drawn.current;
     clearTimeout(idle.current);
-    if (stage.current) stage.current.style.transform = stageTransform(v, d.view);
+    place(v);
     if (!settled) {
       if (turn.current || !sameTurn(c.angle, d.angle)) {
         // Mid-turn: the walls are rewritten in place, at most once a frame, and only when the angle has moved.
@@ -329,7 +340,7 @@ export function GymFloorMap({ floor, colors, label, nameOf, onWall, picked, sele
       }
       return;
     }
-    // Fingers just lifted: the scaled layer already shows the map, so the sharp redraw waits for a pause (another
+    // Fingers just lifted: the map already shows where it is, so placing the names afresh waits for a pause (another
     // gesture often follows at once, and carries on from the same drawing).
     if (idleNow) idle.current = setTimeout(() => commit(c, v), IDLE_DRAW_MS);
     else commit(c, v);
@@ -341,11 +352,18 @@ export function GymFloorMap({ floor, colors, label, nameOf, onWall, picked, sele
     },
     [],
   );
-  // Whatever the SVG now shows, the stage sits on it: at rest, or still carrying a pan made since.
+  // After every draw: the drawing sits at the camera (a pan made since the last draw is kept), and each name and dot
+  // scales about its own spot, so `--ik` holds its size on screen while the map zooms under it.
   useLayoutEffect(() => {
-    if (stage.current) stage.current.style.transform = stageTransform(viewOf(handle.get(), screenRef.current), shown.view);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shown]);
+    place(viewOf(handle.get(), screenRef.current));
+    for (const el of world.current?.querySelectorAll<SVGGElement>('[data-label], [data-dot]') ?? []) {
+      const at = el.getAttribute('data-label') !== null ? el.querySelector('text:last-of-type') : el.querySelector('[data-pill]');
+      const x = Number(at?.getAttribute('x')) + Number(at?.getAttribute('width') ?? 0) / 2;
+      const y = Number(at?.getAttribute('y')) + Number(at?.getAttribute('height') ?? 0) / 2;
+      el.style.transformOrigin = `${x}px ${y}px`;
+      el.style.transform = 'scale(var(--ik, 1))';
+    }
+  });
 
   const { handle, bind, dragged } = useCamera({
     viewportRef: viewport,
@@ -397,9 +415,9 @@ export function GymFloorMap({ floor, colors, label, nameOf, onWall, picked, sele
         onPointerUp={bind.onPointerUp}
         onPointerCancel={bind.onPointerCancel}
       >
-        <div ref={stage} data-stage className="absolute inset-0 will-change-transform" style={{ transform: STAGE_REST, transformOrigin: '0 0' }}>
+        <div ref={stage} data-stage className="absolute inset-0">
           <svg className="absolute inset-0 block size-full overflow-visible" role="img" aria-label="The gym map">
-            <g key={shown.gen} transform={`translate(${shown.view.x} ${shown.view.y}) scale(${shown.view.k})`}>
+            <g ref={world} key={shown.gen} transform={`translate(${shown.view.x} ${shown.view.y}) scale(${shown.view.k})`}>
               {floor.pads.map((p, i) => (
                 <polygon key={i} data-pad points={poly(p.map(flat))} fill="var(--color-hair)" stroke="none" />
               ))}
