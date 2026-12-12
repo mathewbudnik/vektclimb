@@ -9,6 +9,8 @@ export const noHolds = "This wall has no holds marked yet. Ask the gym's staff t
 export const notYours = 'You can only edit problems you set.';
 export const hiddenLine = 'The gym hid this problem.';
 export const stylesMax = '3 styles at most.';
+export const needsConnection = "You're offline. This needs a connection.";
+export const stillSaving = 'Still saving your last change.';
 export const notPublished = "This wall isn't open for problems yet.";
 export const LEGEND = ['Start', 'Hand', 'Foot', 'Finish'] as const;
 
@@ -72,6 +74,7 @@ export function saveError(e: unknown): string {
       return `That ${(typeof o.field === 'string' && FIELDS[o.field]) || 'text'} isn't allowed. Change it and try again.`;
     case 'invalid':
       if (o.reason === 'hold_gone') return 'A hold you picked was just taken off the wall. Check your holds and try again.';
+      if (o.reason === 'duplicate_number') return 'Two holds have the same number. Turn Number the holds off and on again, then save.';
       if (o.reason === 'link') return "Links aren't allowed in problems.";
       if (o.reason === 'shape') return typeof o.field === 'string' && FIELDS[o.field] ? `The ${FIELDS[o.field]} can't be saved. Remove symbols or hidden characters.` : TEXT_CANT_SAVE;
       return "Couldn't save that change. Check your picks and details and try again.";

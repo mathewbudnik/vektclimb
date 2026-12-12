@@ -40,8 +40,8 @@ vi.mock('../session', async (orig) => ({ ...(await orig<typeof import('../sessio
 
 const { ProblemViewView, ResetBanner, problemBackFallback } = await import('./ProblemView');
 const { ProblemMenuBody } = await import('./ProblemMenu');
-const menu = (over: Partial<SprayProblem> = {}, lists?: { benchmark: boolean; canBenchmark: boolean }) =>
-  renderToStaticMarkup(<ProblemMenuBody p={problem(over)} dim lists={lists} busy={false} go={noop} onDim={noop} onBenchmark={noop} onHide={noop} onDelete={noop} onReport={noop} />);
+const menu = (over: Partial<SprayProblem> = {}, lists?: { benchmark: boolean; canBenchmark: boolean }, blocked: { busy?: boolean; offline?: boolean } = {}) =>
+  renderToStaticMarkup(<ProblemMenuBody p={problem(over)} dim lists={lists} busy={blocked.busy ?? false} offline={blocked.offline ?? false} go={noop} onDim={noop} onBenchmark={noop} onHide={noop} onDelete={noop} onReport={noop} />);
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const sq = (n: number): Pt[] => [[0.05 + n * 0.08, 0.2], [0.1 + n * 0.08, 0.2], [0.1 + n * 0.08, 0.25], [0.05 + n * 0.08, 0.25]];
@@ -411,5 +411,35 @@ describe('ProblemViewView lists and benchmarks (S7)', () => {
   it('a draft has none', () => {
     q = ready(problem({ status: 'draft', publishedAt: null }));
     expect(html()).not.toContain('data-list-actions');
+  });
+});
+
+describe('Hide and Benchmark say why they cannot be used', () => {
+  const staff = (blocked: { busy?: boolean; offline?: boolean }, benchmark = false) => menu({ canHide: true }, { benchmark, canBenchmark: true }, blocked);
+  const row = (h: string, key: string) => h.match(new RegExp(`<button[^>]*data-menu-row="${key}".*?</button>`))![0];
+  it('offline', () => {
+    const h = staff({ offline: true });
+    for (const k of ['hide', 'benchmark']) {
+      expect(row(h, k)).toContain('aria-disabled="true"');
+      expect(text(row(h, k))).toContain("You're offline. This needs a connection.");
+    }
+    expect(row(h, 'report')).not.toContain('aria-disabled=');
+  });
+  it('while another change is saving, keeping the benchmark On note', () => {
+    const h = staff({ busy: true }, true);
+    expect(text(row(h, 'hide'))).toContain('Still saving your last change.');
+    expect(text(row(h, 'benchmark'))).toContain('On. Still saving your last change.');
+  });
+  it('neither when nothing is in the way', () => {
+    const h = staff({});
+    expect(h).not.toContain('aria-disabled=');
+    expect(text(h)).not.toContain('offline');
+  });
+});
+
+describe('hold numbers on the problem page', () => {
+  it('draws the numbers of a numbered problem', () => {
+    q = ready(problem({ holds: [{ ...hold(1, 'start'), n: 1 }, { ...hold(6, 'finish'), n: 2 }] }));
+    expect(html().match(/data-number="/g)).toHaveLength(2);
   });
 });

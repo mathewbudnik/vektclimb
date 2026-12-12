@@ -1,6 +1,6 @@
 import { scaleAbout, type Pt } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
-import { BADGE_MIN_PX, FINISH_SCALE, TAIL_GAP_PX, TAIL_PX, badgeAt, finishRing, holdsBounds, tails } from './problemMarks';
+import { BADGE_MIN_PX, FINISH_SCALE, TAIL_GAP_PX, TAIL_PX, badgeAt, finishRing, numberAt, holdsBounds, tails } from './problemMarks';
 
 const photo = { width: 2000, height: 1000 };
 const sq = (x: number, y: number, s: number): Pt[] => [[x, y], [x + s, y], [x + s, y + s], [x, y + s]];
@@ -78,5 +78,18 @@ describe('holdsBounds', () => {
   it('is the box round every hold, and null with none', () => {
     expect(holdsBounds([{ points: [[0.2, 0.5], [0.3, 0.6]] }, { points: [[0.1, 0.7], [0.4, 0.4]] }])).toEqual([0.1, 0.4, 0.4, 0.7]);
     expect(holdsBounds([])).toBeNull();
+  });
+});
+
+describe('numberAt', () => {
+  it('sits centred just above the top of the hold, higher when there is a badge to clear', () => {
+    const [x, y] = numberAt(hold, photo, 1, false);
+    expect(x).toBeCloseTo(900, 6);
+    expect(y).toBeCloseTo(400 - 4, 6);
+    expect(numberAt(hold, photo, 1, true)[1]).toBeCloseTo(400 - 11, 6);
+    expect(numberAt(hold, photo, 0.5, false)[1]).toBeCloseTo(400 - 8, 6);
+  });
+  it('stays on the photo for a hold at its top edge', () => {
+    expect(numberAt(sq(0.4, 0, 0.1), photo, 1, false)[1]).toBeCloseTo(12, 6);
   });
 });

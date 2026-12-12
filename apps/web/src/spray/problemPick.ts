@@ -22,6 +22,8 @@ export type PickState = {
   /** The last tap: the hold, when, and the roles as they were before it. */
   last: { id: string; t: number; before: Roles } | null;
   notice: Notice | null;
+  /** "Number the holds": the numbers are the order of `roles`, so removing one never leaves a gap. */
+  numbered: boolean;
 };
 export type PickAction =
   | { type: 'tap'; id: string; t: number }
@@ -29,9 +31,10 @@ export type PickAction =
   | { type: 'choose'; id: string | null }
   | { type: 'setRole'; id: string; role: SprayRole | null }
   | { type: 'drop'; ids: string[] }
-  | { type: 'load'; holds: { id: string; role: SprayRole; removed: boolean }[] };
+  | { type: 'number'; on: boolean }
+  | { type: 'load'; holds: { id: string; role: SprayRole; removed: boolean; n?: number }[] };
 
-export const initPick = (): PickState => ({ roles: new Map(), active: 'hand', chosen: null, last: null, notice: null });
+export const initPick = (): PickState => ({ roles: new Map(), active: 'hand', chosen: null, last: null, notice: null, numbered: false });
 
 /** `id` given `role` (or removed for null): the new roles, or the notice for the limit it would break. */
 function assign(roles: Roles, id: string, role: SprayRole | null): { roles: Roles } | { notice: Notice } {
@@ -56,6 +59,8 @@ export function pick(s: PickState, a: PickAction): PickState {
   switch (a.type) {
     case 'active':
       return { ...s, active: a.role, last: null, notice: null };
+    case 'number':
+      return { ...s, numbered: a.on, last: null, notice: null };
     case 'choose':
       return { ...s, chosen: a.id };
     case 'setRole': {
@@ -71,8 +76,9 @@ export function pick(s: PickState, a: PickAction): PickState {
     }
     case 'load': {
       const roles = new Map<string, SprayRole>();
-      for (const h of a.holds) if (!h.removed) roles.set(h.id, h.role);
-      return { ...s, roles, chosen: null, last: null, notice: null };
+      const live = a.holds.filter((h) => !h.removed).sort((x, y) => (x.n ?? Infinity) - (y.n ?? Infinity) || 0);
+      for (const h of live) roles.set(h.id, h.role);
+      return { ...s, roles, chosen: null, last: null, notice: null, numbered: a.holds.some((h) => h.n !== undefined) };
     }
     case 'tap': {
       if (s.last && s.last.id === a.id && a.t - s.last.t <= DOUBLE_TAP_MS) {
@@ -90,6 +96,6 @@ export function pick(s: PickState, a: PickAction): PickState {
 /** How many of a loaded problem's holds are no longer on the wall (and are left out). */
 export const loadDropped = (holds: { removed: boolean }[]): number => holds.filter((h) => h.removed).length;
 
-export const pickedHolds = (s: PickState): { h: string; r: SprayRole }[] => [...s.roles].map(([h, r]) => ({ h, r }));
+export const pickedHolds = (s: PickState): { h: string; r: SprayRole; n?: number }[] => [...s.roles].map(([h, r], i) => (s.numbered ? { h, r, n: i + 1 } : { h, r }));
 export const pickProblem = (s: PickState): RoleProblem | null => checkRoles(pickedHolds(s));
 export const pickCounts = (s: PickState): Record<SprayRole, number> => roleCounts(pickedHolds(s));

@@ -48,6 +48,7 @@ describe('problemsCopy', () => {
     expect(saveError(err('text_not_allowed', { field: 'name' }))).toBe("That name isn't allowed. Change it and try again.");
     expect(saveError(err('text_not_allowed', { field: 'description' }))).toBe("That description isn't allowed. Change it and try again.");
     expect(saveError(err('text_not_allowed', { field: 'footRule' }))).toBe("That foot rule isn't allowed. Change it and try again.");
+    expect(saveError(err('invalid', { reason: 'duplicate_number' }))).toBe('Two holds have the same number. Turn Number the holds off and on again, then save.');
     expect(saveError(err('invalid', { reason: 'link' }))).toBe("Links aren't allowed in problems.");
     expect(saveError(err('rate_limited', { limit: 'day' }))).toBe("You've set 20 problems today. Try again tomorrow.");
     expect(saveError(err('rate_limited', { limit: 'drafts' }))).toBe('You have 10 drafts on this wall. Publish or delete one first.');

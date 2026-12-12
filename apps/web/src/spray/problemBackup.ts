@@ -3,7 +3,7 @@
 import type { SprayRole } from '@vekt/shared';
 import type { Form } from './problemForm';
 
-export type Backup = { form: Form; picks: { h: string; r: SprayRole }[] };
+export type Backup = { form: Form; picks: { h: string; r: SprayRole; n?: number }[] };
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 const keyOf = (scope: string) => `vekt.spray.problem.${scope}`;

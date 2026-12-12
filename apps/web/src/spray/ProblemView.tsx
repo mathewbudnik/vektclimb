@@ -3,7 +3,7 @@
 // switch and what the marks mean are under ⋯. Game-free. `ProblemViewView` is router-free.
 import { useParams, useRouter, useSearch } from '@tanstack/react-router';
 import { SETTER_TAGS, decodeCardHolds, footRuleLabel, gradeLabelOf, parseBrowseKey, roleCounts, type FootRuleKey, type SprayProblem, type SprayProblemCard } from '@vekt/shared';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
 import { RemixIcon } from '../design/remixIcons';
 import { Avatar } from '../feed/cards/parts';
@@ -82,7 +82,7 @@ function A({ href, go, className, children }: { href: string; go: (href: string)
 
 const Quiet = ({ children }: { children: ReactNode }) => <div className="flex flex-col items-start gap-3 px-4 py-6">{children}</div>;
 
-type Mark = { id: string; role: SprayProblem['holds'][number]['role']; points: SprayProblem['holds'][number]['points']; removed: boolean };
+type Mark = { id: string; role: SprayProblem['holds'][number]['role']; points: SprayProblem['holds'][number]['points']; removed: boolean; n?: number };
 
 /** The photo, framed on the problem's holds, about half the screen; `loading` and `failed` keep its place. */
 function Photo({ photoId, photo, marks, alt, dim, overlay }: { photoId: string; photo: { width: number; height: number } | null; marks: Mark[]; alt: string; dim: boolean; overlay: ReactNode }) {
@@ -177,7 +177,7 @@ function Placeholder({ card, photoId, steps, offline }: { card: SprayProblemCard
   const holds = new Map((set?.holds ?? []).map((h) => [h.id, h.points]));
   const marks = decodeCardHolds(card.holds).flatMap(({ h, r }) => {
     const points = holds.get(h);
-    return points ? [{ id: h, role: r, points, removed: false }] : [];
+    return points ? [{ id: h, role: r, points, removed: false, n: card.numbers?.[h] }] : [];
   });
   return (
     <article data-problem-placeholder={card.id} className="flex flex-col pb-6">
@@ -280,7 +280,7 @@ function Loaded({ p, go, steps, offline, menu, onCloseMenu }: { p: SprayProblem;
     setBusy(true);
     setError('');
     setStatus('');
-    onCloseMenu();
+    if (menu) onCloseMenu();
     try {
       await job();
     } catch (e) {
@@ -353,7 +353,8 @@ function Loaded({ p, go, steps, offline, menu, onCloseMenu }: { p: SprayProblem;
           go={go}
           dim={dim}
           onDim={setDim}
-          busy={busy || offline}
+          busy={busy}
+          offline={offline}
           lists={lists.data ? { benchmark: benchmark ?? lists.data.benchmark, canBenchmark: lists.data.canBenchmark } : undefined}
           onClose={onCloseMenu}
           onBenchmark={(on) =>
@@ -381,6 +382,12 @@ export function ProblemViewView({ problemId, list, go, back }: { problemId: stri
   const ok = user?.profileComplete === true;
   const q = useProblem(problemId, ok);
   const [menu, setMenu] = useState(false);
+  const more = useRef<HTMLButtonElement>(null);
+  // The sheet goes with the focus in it, so it is handed back to the button that opened it.
+  const closeMenu = () => {
+    setMenu(false);
+    more.current?.focus();
+  };
   const parsed = list ? parseBrowseKey(list) : null;
   const browse = useBrowse(parsed?.photoId ?? null, parsed?.query ?? DEFAULT_BROWSE, ok && parsed !== null);
   const pages = parsed ? (browse.data?.pages ?? []) : [];
@@ -408,7 +415,7 @@ export function ProblemViewView({ problemId, list, go, back }: { problemId: stri
         <A href="/onboarding" go={go} className="vekt-cta text-[15px]">{user ? 'Finish profile' : 'Sign in'}</A>
       </Quiet>
     );
-  else if (q.data) body = <Loaded key={q.data.id} p={q.data} go={go} steps={steps} offline={offline} menu={menu} onCloseMenu={() => setMenu(false)} />;
+  else if (q.data) body = <Loaded key={q.data.id} p={q.data} go={go} steps={steps} offline={offline} menu={menu} onCloseMenu={closeMenu} />;
   else if (q.data === null)
     body = (
       <Quiet>
@@ -434,7 +441,7 @@ export function ProblemViewView({ problemId, list, go, back }: { problemId: stri
     );
 
   return (
-    <Frame title={q.data?.name ?? card?.name ?? 'Problem'} back={back} action={ok && q.data ? <MoreButton onClick={() => setMenu(true)} /> : undefined}>
+    <Frame title={q.data?.name ?? card?.name ?? 'Problem'} back={back} action={ok && q.data ? <MoreButton ref={more} onClick={() => setMenu(true)} /> : undefined}>
       <div className="absolute inset-0 flex flex-col overflow-y-auto">
         <div className="mx-auto flex min-h-full w-full max-w-xl shrink-0 flex-col">{body}</div>
       </div>

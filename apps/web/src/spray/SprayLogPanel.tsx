@@ -221,6 +221,13 @@ export function GradeSheetBody({ problem, social }: { problem: SprayProblem; soc
 export function SendBar({ problem, social, pending, onQueued }: BarProps) {
   const [sheet, setSheet] = useState<'log' | 'grade' | null>(null);
   const [done, setDone] = useState<Done>(null);
+  const gradeButton = useRef<HTMLButtonElement>(null);
+  const tickButton = useRef<HTMLButtonElement>(null);
+  // A sheet goes with the focus in it, so it is handed back to the button that opened it.
+  const close = () => {
+    (sheet === 'log' ? tickButton : gradeButton).current?.focus();
+    setSheet(null);
+  };
   // Once the server's own state arrives it carries the Sent line; the tap's stand-in goes.
   useEffect(() => {
     if (social) setDone(null);
@@ -233,7 +240,7 @@ export function SendBar({ problem, social, pending, onQueued }: BarProps) {
     <>
       <div data-send-bar className="flex items-center gap-3 px-4 pt-2">
         {open ? (
-          <button type="button" data-grade aria-haspopup="dialog" aria-label={`Grade ${grade}, votes and history`} onClick={() => setSheet('grade')} className={`vekt-press inline-flex min-h-11 shrink-0 items-center gap-1 ${big} ${FOCUS_RING}`}>
+          <button ref={gradeButton} type="button" data-grade aria-haspopup="dialog" aria-label={`Grade ${grade}, votes and history`} onClick={() => setSheet('grade')} className={`vekt-press inline-flex min-h-11 shrink-0 items-center gap-1 ${big} ${FOCUS_RING}`}>
             {grade}
             <RemixIcon name="caretDown" className="size-5 text-fg-muted" />
           </button>
@@ -243,6 +250,7 @@ export function SendBar({ problem, social, pending, onQueued }: BarProps) {
         {open && social && <p data-counts className="min-w-0 flex-1 text-[15px] text-fg-muted tabular-nums">{sendsLine(social.sends, social.likes)}</p>}
         {open && (
           <button
+            ref={tickButton}
             type="button"
             data-tick
             data-tick-done={sent || undefined}
@@ -257,12 +265,12 @@ export function SendBar({ problem, social, pending, onQueued }: BarProps) {
       </div>
       {problem.hidden && problem.status === 'published' && <p data-hidden-no-log role="status" className="px-4 pt-2 text-[15px] leading-[1.4]">{hiddenNoLog}</p>}
       {sheet === 'log' && (
-        <Sheet title={logGroup} onClose={() => setSheet(null)}>
-          <LogSheetBody problem={problem} social={social} pending={pending} done={done} onDone={setDone} onClose={() => setSheet(null)} onQueued={onQueued} />
+        <Sheet title={logGroup} onClose={close}>
+          <LogSheetBody problem={problem} social={social} pending={pending} done={done} onDone={setDone} onClose={close} onQueued={onQueued} />
         </Sheet>
       )}
       {sheet === 'grade' && (
-        <Sheet title="Grade" onClose={() => setSheet(null)}>
+        <Sheet title="Grade" onClose={close}>
           {social ? <GradeSheetBody problem={problem} social={social} /> : <p className="pb-4 text-[15px] text-fg-muted" aria-busy="true">Loading</p>}
         </Sheet>
       )}

@@ -182,6 +182,12 @@ export function SprayWallView({ wallId, go, back }: { wallId: string; go: (href:
   const offline = (typeof navigator !== 'undefined' && navigator.onLine === false) || q.error instanceof TypeError;
   const [panel, setPanel] = useState<Panel | undefined>(undefined);
   const [menu, setMenu] = useState(false);
+  const more = useRef<HTMLButtonElement>(null);
+  // The sheet goes with the focus in it, so it is handed back to the button that opened it.
+  const closeMenu = () => {
+    setMenu(false);
+    more.current?.focus();
+  };
   // Staff with a draft wall or a new photo waiting see their tools without opening the menu. Set once, so publishing doesn't close them.
   if (panel === undefined && q.data) setPanel(q.data.canEdit && (q.data.draftPhoto || q.data.wall.status !== 'published' || !q.data.wall.photo) ? 'manage' : null);
   const rows = q.data ? wallMenu(q.data) : [];
@@ -220,12 +226,12 @@ export function SprayWallView({ wallId, go, back }: { wallId: string; go: (href:
     );
 
   return (
-    <Frame title={q.data?.wall.name ?? 'Spray wall'} back={back} action={ok && rows.length > 0 ? <MoreButton onClick={() => setMenu(true)} /> : undefined}>
+    <Frame title={q.data?.wall.name ?? 'Spray wall'} back={back} action={ok && rows.length > 0 ? <MoreButton ref={more} onClick={() => setMenu(true)} /> : undefined}>
       <div className="absolute inset-0 flex flex-col overflow-y-auto">
         <div className="mx-auto flex min-h-full w-full max-w-xl shrink-0 flex-col">{body}</div>
       </div>
       {menu && (
-        <Sheet title={q.data?.wall.name ?? 'Spray wall'} onClose={() => setMenu(false)}>
+        <Sheet title={q.data?.wall.name ?? 'Spray wall'} onClose={closeMenu}>
           <MenuRows
             go={go}
             rows={rows.map((r) =>
@@ -234,8 +240,9 @@ export function SprayWallView({ wallId, go, back }: { wallId: string; go: (href:
                 : {
                     ...r,
                     onSelect: () => {
+                      // Back to ⋯ first; a panel that opens then takes the focus to its own Close.
+                      closeMenu();
                       setPanel(r.key as Panel);
-                      setMenu(false);
                     },
                   },
             )}

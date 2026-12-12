@@ -8,6 +8,7 @@ export const TAIL_PX = 14;
 export const TAIL_GAP_PX = 8;
 export const FINISH_SCALE = 1.35;
 export const BADGE_MIN_PX = 24;
+export const NUMBER_PX = 14;
 
 /** `count` straight-down tails from the hold's lowest point, TAIL_PX long on screen. Two tails sit TAIL_GAP_PX apart, centred. */
 export function tails(points: Pt[], photo: PhotoSize, count: 1 | 2, k: number): Seg[] {
@@ -32,4 +33,13 @@ export function badgeAt(points: Pt[], photo: PhotoSize, k: number): Pt | null {
 export function holdsBounds(holds: { points: Pt[] }[]): [number, number, number, number] | null {
   const points = holds.flatMap((h) => h.points);
   return points.length ? boundsOf(points) : null;
+}
+
+/**
+ * Where a hold's number goes, in photo pixels: the middle of its text's baseline, just above the outline's top edge, and higher
+ * when an S or T badge sits on that edge. A hold at the top of the photo keeps its number on the photo.
+ */
+export function numberAt(points: Pt[], photo: PhotoSize, k: number, badged: boolean): Pt {
+  const [x0, y0, x1] = boundsOf(points);
+  return [((x0 + x1) / 2) * photo.width, Math.max(y0 * photo.height - (badged ? 11 : 4) / k, 12 / k)];
 }

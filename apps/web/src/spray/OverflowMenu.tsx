@@ -1,15 +1,15 @@
 // The ⋯ of the spray screens: the app bar button and the rows inside its sheet. A row is a link (`href`) or a button.
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Icon } from '../design/icons';
 import { SHEET_ROW } from '../safety/ReportSheet';
 import { FOCUS_RING } from './chipStyle';
 import { ListLink } from './ListLink';
 
-export type MenuRow = { key: string; label: string; note?: string; href?: string; onSelect?: () => void; pressed?: boolean };
+export type MenuRow = { key: string; label: string; note?: string; href?: string; onSelect?: () => void; pressed?: boolean; disabled?: boolean };
 
-export function MoreButton({ onClick }: { onClick: () => void }) {
+export function MoreButton({ onClick, ref }: { onClick: () => void; ref?: Ref<HTMLButtonElement> }) {
   return (
-    <button type="button" data-more aria-label="More" aria-haspopup="dialog" onClick={onClick} className={`vekt-press grid size-11 place-items-center ${FOCUS_RING}`}>
+    <button ref={ref} type="button" data-more aria-label="More" aria-haspopup="dialog" onClick={onClick} className={`vekt-press grid size-11 place-items-center ${FOCUS_RING}`}>
       <Icon name="dotsThree" className="size-6" />
     </button>
   );
@@ -34,7 +34,7 @@ export function MenuRows({ rows, go }: { rows: MenuRow[]; go: (href: string) => 
               <Body row={r} />
             </ListLink>
           ) : (
-            <button type="button" data-menu-row={r.key} aria-pressed={r.pressed} onClick={r.onSelect} className={`${SHEET_ROW} ${FOCUS_RING}`}>
+            <button type="button" data-menu-row={r.key} aria-pressed={r.pressed} aria-disabled={r.disabled || undefined} onClick={r.onSelect} className={`${SHEET_ROW} ${FOCUS_RING} aria-disabled:text-fg-muted`}>
               <Body row={r} />
             </button>
           )}

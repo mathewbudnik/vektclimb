@@ -9,7 +9,7 @@ import { FOCUS_RING } from './chipStyle';
 import { benchmarkWord } from './listsCopy';
 import { MenuRows, type MenuRow } from './OverflowMenu';
 import { Legend } from './ProblemLayer';
-import { hasSends, roleSummaryText } from './problemsCopy';
+import { hasSends, needsConnection, roleSummaryText, stillSaving } from './problemsCopy';
 
 const BTN = `${pill} ${FOCUS_RING}`;
 
@@ -19,6 +19,7 @@ type BodyProps = {
   /** Undefined until the lists have loaded: no Benchmark row yet. */
   lists: { benchmark: boolean; canBenchmark: boolean } | undefined;
   busy: boolean;
+  offline: boolean;
   go: (href: string) => void;
   onDim: (on: boolean) => void;
   onBenchmark: (on: boolean) => void;
@@ -27,12 +28,14 @@ type BodyProps = {
   onReport: () => void;
 };
 
-export function ProblemMenuBody({ p, dim, lists, busy, go, onDim, onBenchmark, onHide, onDelete, onReport }: BodyProps) {
+export function ProblemMenuBody({ p, dim, lists, busy, offline, go, onDim, onBenchmark, onHide, onDelete, onReport }: BodyProps) {
+  // Hide and Benchmark say why they can't be used rather than doing nothing on a tap.
+  const why = offline ? needsConnection : busy ? stillSaving : undefined;
   const rows: MenuRow[] = [
     ...(p.canEdit && !(p.own && p.hidden) ? [{ key: 'edit', label: 'Edit', href: `/spray/problem/${encodeURIComponent(p.id)}/edit` }] : []),
     ...(p.canDelete ? [{ key: 'delete', label: 'Delete', onSelect: onDelete }] : []),
-    ...(p.canHide ? [{ key: 'hide', label: p.hidden ? 'Show again' : 'Hide', onSelect: () => !busy && onHide(!p.hidden) }] : []),
-    ...(lists?.canBenchmark ? [{ key: 'benchmark', label: benchmarkWord, pressed: lists.benchmark, note: lists.benchmark ? 'On' : undefined, onSelect: () => !busy && onBenchmark(!lists.benchmark) }] : []),
+    ...(p.canHide ? [{ key: 'hide', label: p.hidden ? 'Show again' : 'Hide', note: why, disabled: why !== undefined, onSelect: () => !why && onHide(!p.hidden) }] : []),
+    ...(lists?.canBenchmark ? [{ key: 'benchmark', label: benchmarkWord, pressed: lists.benchmark, note: [lists.benchmark ? (why ? 'On.' : 'On') : '', why ?? ''].join(' ').trim() || undefined, disabled: why !== undefined, onSelect: () => !why && onBenchmark(!lists.benchmark) }] : []),
     ...(!p.own ? [{ key: 'report', label: 'Report', onSelect: onReport }] : []),
   ];
   return (
