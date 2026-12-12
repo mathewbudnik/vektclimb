@@ -68,6 +68,13 @@ describe('the spray leaderboard', () => {
     expect(await board(x.P)).toEqual([]);
   });
 
+  it('leaves out sends on a wall that is not published yet, for staff too', async () => {
+    by(x.Q, x.a);
+    db().prepare("update spray_walls set status = 'draft' where id = ?").run(x.w);
+    expect(await board(x.P)).toEqual([]);
+    expect(await board(x.O)).toEqual([]);
+  });
+
   it('leaves out private accounts, characters, deleted accounts and blocks both ways, keeping your own private row', async () => {
     for (const p of [x.P, x.Q, x.R, x.S, x.M, x.O, x.Z]) by(p, x.b);
     db().prepare('update players set private_account = 1 where id in (?, ?)').run(x.Q.id, x.P.id);

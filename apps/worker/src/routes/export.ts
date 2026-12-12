@@ -74,7 +74,7 @@ exportRoutes.get('/', async (c) => {
     q(`SELECT k.id, g.slug AS gymSlug, w.name AS wall, k.name, k.grade, k.foot_rule AS footRule, k.foot_rule_text AS footRuleText, k.description, k.tags,
               k.status, k.created_at AS createdAt, k.published_at AS publishedAt, k.updated_at AS updatedAt, k.deleted_at AS deletedAt, k.hidden_at AS hiddenAt
        FROM spray_problems k JOIN spray_walls w ON w.id = k.wall_id JOIN gyms g ON g.id = k.gym_id WHERE k.setter_id = ? ORDER BY k.created_at, k.id`),
-    q(`SELECT ph.problem_id AS problemId, ph.hold_id AS holdId, ph.role FROM spray_problem_holds ph JOIN spray_problems k ON k.id = ph.problem_id
+    q(`SELECT ph.problem_id AS problemId, ph.hold_id AS holdId, ph.role, ph.seq AS n FROM spray_problem_holds ph JOIN spray_problems k ON k.id = ph.problem_id
        WHERE k.setter_id = ? ORDER BY ph.problem_id, CASE ph.role WHEN 'start' THEN 0 WHEN 'hand' THEN 1 WHEN 'foot' THEN 2 ELSE 3 END, ph.hold_id`),
     // S5: what they logged, liked, voted and wrote on spray problems. Their own rows only; undone logs keep `voidedAt`.
     q('SELECT id, problem_id AS problemId, result, tries, day, at, logged_at AS loggedAt, note, voided_at AS voidedAt FROM spray_logs WHERE user_id = ? ORDER BY at, id'),
@@ -90,10 +90,10 @@ exportRoutes.get('/', async (c) => {
   ]);
 
   // Hold rows grouped once by problem (they arrive in draw order), not filtered per problem.
-  const holdsByProblem = new Map<string, { holdId: string; role: string }[]>();
-  for (const h of sprayProblemHolds.results as { problemId: string; holdId: string; role: string }[]) {
+  const holdsByProblem = new Map<string, { holdId: string; role: string; n?: number }[]>();
+  for (const h of sprayProblemHolds.results as { problemId: string; holdId: string; role: string; n: number | null }[]) {
     const list = holdsByProblem.get(h.problemId) ?? [];
-    list.push({ holdId: h.holdId, role: h.role });
+    list.push({ holdId: h.holdId, role: h.role, ...(h.n === null ? {} : { n: h.n }) });
     holdsByProblem.set(h.problemId, list);
   }
   const day = new Date(now).toISOString().slice(0, 10);

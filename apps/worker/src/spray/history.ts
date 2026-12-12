@@ -36,7 +36,7 @@ const PROBLEM_OPENS = `k.deleted_at IS NULL AND k.hidden_at IS NULL AND k.status
 export const SPRAY_NAME_COLUMN = (viewer: string | null): string =>
   viewer === null
     ? 'NULL AS problemName'
-    : `CASE WHEN ${PROBLEM_OPENS}
+    : `CASE WHEN ${PROBLEM_OPENS} AND sw.status = 'published'
     AND (k.setter_id IS NULL OR k.setter_id = ${viewer} OR k.setter_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ${viewer} UNION SELECT blocker_id FROM blocks WHERE blocked_id = ${viewer}))
     AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.reporter_id = ${viewer} AND r.target_type = 'spray_problem' AND r.target_id = k.id)
     THEN k.name END AS problemName`;

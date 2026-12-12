@@ -22,7 +22,7 @@ const BOARD = `WITH sent AS (
     SELECT s.user_id AS id, count(DISTINCT s.problem_id) AS sends, max(k.grade) AS hardest
     FROM spray_walls w CROSS JOIN spray_problems k ON k.wall_id = w.id CROSS JOIN spray_wall_photos p ON p.id = k.photo_id
       CROSS JOIN spray_logs s ON s.problem_id = k.id
-    WHERE w.gym_id = ?1 AND ${SPRAY_SEND_LIVE} AND s.day >= ?4 AND s.day <= ?5 AND ${problemVisibleSql('?2', '?3')}
+    WHERE w.gym_id = ?1 AND w.status != 'draft' AND ${SPRAY_SEND_LIVE} AND s.day >= ?4 AND s.day <= ?5 AND ${problemVisibleSql('?2', '?3')}
       AND (s.user_id = ?2 OR NOT EXISTS (SELECT 1 FROM session_privacy sp WHERE sp.user_id = s.user_id AND sp.gym_slug = ?6 AND sp.day = s.day AND sp.private = 1))
     GROUP BY s.user_id
   ), ranked AS (
