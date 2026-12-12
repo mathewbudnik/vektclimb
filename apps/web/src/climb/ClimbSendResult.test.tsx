@@ -7,6 +7,7 @@ import type { LogResult } from '../map/WallSheet';
 let mockGame = true;
 vi.mock('../gym/useGameOn', () => ({ useGameOn: () => mockGame }));
 vi.mock('../gym/GymContext', () => ({ useGym: () => ({ slug: 'sst', info: { name: 'Silver Street' } }) }));
+vi.mock('../map/GymMap', () => ({ GymMap: (p: { selectedWallId: string; layers: unknown[] }) => <i data-map-wall={p.selectedWallId} data-map-layers={p.layers.length} /> }));
 vi.mock('../session', () => ({ useMe: () => ({ data: { id: 'me', profileComplete: true } }) }));
 
 const { ClimbSendResult } = await import('./ClimbSendResult');
@@ -25,7 +26,7 @@ const render = (result: LogResult) => {
   qc.setQueryData(['gym', 'sst'], { gym: { config: { atTierPoints: 100 } }, walls: [{ id: 'w1', name: 'Arch' }] });
   return renderToStaticMarkup(
     <QueryClientProvider client={qc}>
-      <ClimbSendResult result={result} wallId="w1" wallName="Arch" gymSlug="sst" what="Green V4" />
+      <ClimbSendResult result={result} climbId="c1" wallId="w1" wallName="Arch" gymSlug="sst" what="Green V4" />
     </QueryClientProvider>,
   );
 };
@@ -43,6 +44,8 @@ describe('the line after a send on the climb page', () => {
     const html = render(saved({ takes: [{ wallId: 'w1', from: { userId: 'lena', name: 'Lena' }, mine: 220, theirs: 200, heldSince: null }], walls: [wall('me', [['me', 220], ['lena', 200]])] }));
     expect(html).toContain('You took the Arch from Lena');
     expect(html).toContain('data-capture-moment');
+    // The wall in its new ink behind the panel, from the answer's walls.
+    expect(html).toContain('data-map-wall="w1" data-map-layers="1"');
     expect(html).toContain('Lena needs 1 send to take it back.');
   });
 

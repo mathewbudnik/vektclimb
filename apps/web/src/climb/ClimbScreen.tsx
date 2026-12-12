@@ -270,7 +270,7 @@ function Actions({ c, gym, youSent, setDate }: { c: Facts; gym: GymSlug; youSent
           <RemixIcon name="moreVertical" className="size-5" />
         </button>
       </div>
-      {result && !sheet && <ClimbSendResult result={result} wallId={c.wallId} wallName={c.wallName} gymSlug={c.gymSlug} what={name} />}
+      {result && !sheet && <ClimbSendResult result={result} climbId={c.id} wallId={c.wallId} wallName={c.wallName} gymSlug={c.gymSlug} what={name} />}
       {!sheet && noticeLines}
       {sheet && (
         <LogSendSheet

@@ -9,6 +9,8 @@ import { fetchGym, noRetryIfMissing } from '../gym/fetchGym';
 import { useGameOn } from '../gym/useGameOn';
 import { useGym } from '../gym/GymContext';
 import { CaptureMoment } from '../log/CaptureMoment';
+import { GymMap } from '../map/GymMap';
+import { SHEET_FRAC } from '../map/WallSheet';
 import { captureView } from '../log/capture';
 import { clockTime } from '../map/territoryCopy';
 import { climberHex, readableInk } from '../map/print';
@@ -16,7 +18,7 @@ import { LogResultLine, type LogResult } from '../map/WallSheet';
 import { useMe } from '../session';
 import { sendResult } from './sendResult';
 
-export function ClimbSendResult({ result, wallId, wallName, gymSlug, what }: { result: LogResult; wallId: string; wallName: string; gymSlug: string; /** "Green V6", for the capture moment's first line. */ what: string }) {
+export function ClimbSendResult({ result, climbId, wallId, wallName, gymSlug, what }: { result: LogResult; climbId: string; wallId: string; wallName: string; gymSlug: string; /** "Green V6", for the capture moment's first line. */ what: string }) {
   const gameOn = useGameOn();
   const me = useMe().data;
   const { info } = useGym();
@@ -41,6 +43,24 @@ export function ClimbSendResult({ result, wallId, wallName, gymSlug, what }: { r
           </span>
         )}
       </p>
+      {took && gym.data && (
+        // Above the page and under the capture panel: the wall in its new ink, framed in the half the panel leaves.
+        <div data-capture-map aria-hidden="true" inert className="fixed inset-0 z-[59] bg-bg">
+          <GymMap
+            payload={gym.data}
+            layers={result.outcome?.status === 'synced' ? (result.outcome.walls ?? []) : []}
+            flips={new Map([[wallId, 1]])}
+            selectedWallId={wallId}
+            pickedClimbId={climbId}
+            onSelectWall={() => undefined}
+            viewer={viewer}
+            view="individual"
+            sheetUp={false}
+            freeArea={(size) => [16, 64, size[0] - 16, size[1] * (1 - SHEET_FRAC) - 8]}
+            still
+          />
+        </div>
+      )}
       {took && (
         <CaptureMoment
           view={took}
