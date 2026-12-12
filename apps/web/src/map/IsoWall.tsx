@@ -7,7 +7,7 @@ import { densityToLevel, type Ink } from '../design/patterns';
 import { graded, layerMood, mutedOpacity } from './model';
 import { IndividualFace, PrintFace, PrintTop, blendAxis, blendId, faceStyle, facesRight, individualInks, inkFor, type MapView, type Viewer } from './print';
 import { twinNumbers } from './twins';
-import { faceFill, type WallPaint } from './wallColours';
+import { faceShapes, shapePoints, type WallPaint } from './wallColours';
 
 /** Map-local dither tiles (they counter-scale with zoom so cells stay 2 px on screen). */
 export const mapPattern = (ink: Ink, density: number) => `url(#map-${ink}-${densityToLevel(density)})`;
@@ -178,12 +178,22 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, laye
               {flat ? null : blend ? <polygon points={pts(f)} fill={blend.a} fillOpacity={0.35} /> : <polygon points={pts(f)} fill={faceStyle(inks.faces, false).thin} />}
               <polygon points={pts(f)} fill="none" stroke="var(--fg)" strokeWidth={edge} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
             </g>
+          ) : flat && paint ? (
+            // A painted wall: the wall's white (or its one colour), the colourway's shapes, then the edge on top.
+            <g key={f.key} data-fk={f.key} data-flat-face display={f.hidden ? 'none' : undefined}>
+              <polygon points={pts(f)} fill={f.cap ? paint.cap : paint.base[facesRight(f) ? 0 : 1]} />
+              {!f.cap &&
+                faceShapes(paint, f.key, f.span).map((s, i) => (
+                  <polygon key={i} data-uv={s.uv.join(' ')} points={shapePoints(f.pts, s.uv)} fill={paint[s.paint]![facesRight(f) ? 0 : 1]} />
+                ))}
+              <polygon points={pts(f)} fill="none" stroke={PAINT_EDGE} strokeWidth={edge} strokeDasharray={f.cap ? undefined : dash} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+            </g>
           ) : flat ? (
             <g key={f.key} data-fk={f.key} data-flat-face display={f.hidden ? 'none' : undefined}>
               <polygon
                 points={pts(f)}
-                fill={paint ? (f.cap ? paint.cap : faceFill(paint, f.key, facesRight(f))) : f.cap ? 'var(--bg)' : flatFace(facesRight(f))}
-                stroke={paint ? PAINT_EDGE : 'var(--fg)'}
+                fill={f.cap ? 'var(--bg)' : flatFace(facesRight(f))}
+                stroke="var(--fg)"
                 strokeWidth={edge}
                 strokeDasharray={f.cap ? undefined : dash}
                 vectorEffect="non-scaling-stroke"

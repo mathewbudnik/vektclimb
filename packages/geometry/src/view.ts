@@ -18,6 +18,8 @@ export type Face = {
   hidden?: boolean;
   /** The floor of the channel between two ribs (a cap, drawn like a floor zone). */
   floor?: boolean;
+  /** A block's side face: the length of its floor edge on the plan, the same at every angle. */
+  span?: number;
 };
 
 const C30 = Math.cos(Math.PI / 6);
@@ -119,6 +121,7 @@ function blockFaces(poly: Pt[], height: number, view: View3, part: number, all: 
       depth: depthAt(view, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2),
       cap: false,
       key: `${part}.${i}`,
+      span: Math.hypot(b[0] - a[0], b[1] - a[1]),
       ...(hidden && { hidden }),
     });
   }

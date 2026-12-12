@@ -4,6 +4,7 @@
 // settles; in between, this module only sets `points`, `d`, `transform`, `display`, fill and mask.
 import type { Face, Pt, View3 } from '@vekt/geometry';
 import { bandQuad } from './logReaction';
+import { shapePoints } from './wallColours';
 import { blendAxis, facesRight, faceStyle, flatStyle, type Inks } from './print';
 import { paintOrder } from './paintOrder';
 import type { PlacedWall } from './viewWalls';
@@ -11,6 +12,8 @@ import type { PlacedWall } from './viewWalls';
 type FaceDom = {
   g: Element;
   polys: Element[];
+  /** A painted wall's shapes, each with its corners in the face's own frame. */
+  shapes: Array<{ el: Element; uv: number[] }>;
   /** Log-reaction bands on this face: their polygons and the span along the face. */
   bands: Array<{ polys: Element[]; t0: number; t1: number }>;
   thin: Element | null;
@@ -64,7 +67,8 @@ function indexWall(g: Element): Entry {
   for (const fg of faces?.querySelectorAll(':scope > [data-fk]') ?? []) {
     list.set(fg.getAttribute('data-fk')!, {
       g: fg,
-      polys: [...fg.querySelectorAll('polygon:not([data-band-poly])')],
+      polys: [...fg.querySelectorAll('polygon:not([data-band-poly]):not([data-uv])')],
+      shapes: [...fg.querySelectorAll('polygon[data-uv]')].map((el) => ({ el, uv: el.getAttribute('data-uv')!.split(' ').map(Number) })),
       bands: [...fg.querySelectorAll('[data-band]')].map((b) => {
         const [t0, t1] = b.getAttribute('data-band-t')!.split(' ').map(Number);
         return { polys: [...b.querySelectorAll('polygon')], t0: t0!, t1: t1! };
@@ -158,6 +162,7 @@ function writeWall({ dom }: Entry, { wall, faces }: PlacedWall, flat: boolean, r
     order += `${f.key} `;
     const p = pointsOf(f);
     for (const el of fd.polys) el.setAttribute('points', p);
+    for (const sh of fd.shapes) sh.el.setAttribute('points', shapePoints(f.pts, sh.uv));
     for (const b of fd.bands) {
       const q = pointsOf({ ...f, pts: bandQuad(f.pts, b.t0, b.t1) });
       for (const el of b.polys) el.setAttribute('points', q);
