@@ -5,7 +5,7 @@ Last updated: 2026-12-12.
 
 ## Live now
 
-vektclimb.com runs `main` at `7580dfe3`, deployed 2026-12-12 (version `6fd57b76`). Every migration in `apps/worker/migrations/` is applied on the live database, up to 0079. 0042 stays off `main` for the setter history import. Production runs with `GAME_OFF_GYMS="*"`, so the territory game is off at every gym.
+vektclimb.com runs `main` at `d1fa1e96`, deployed 2026-12-12 (version `cb1ad9f8`). Every migration in `apps/worker/migrations/` is applied on the live database, up to 0079. 0042 stays off `main` for the setter history import. Production runs with `GAME_OFF_GYMS="*"`, so the territory game is off at every gym.
 
 ### Shipped 2026-12-10 to 2026-12-12
 
@@ -48,6 +48,10 @@ vektclimb.com runs `main` at `7580dfe3`, deployed 2026-12-12 (version `6fd57b76`
   - a second tap on a picked hold adds a hold sitting on it
   - deploy now fetches the hold-detection files (about 29 MB) with `tools/fetch-hold-model.mjs`
 
+- **Setter sign-in with Google (#95):** the setter sign-in screen shows Continue with Google when emailed codes are off, as they are on the live site, and returns to `/setter` afterwards. Each setter needs a Google account under the email they were added with.
+
+For #95, the live screen showed the Google button at 390 px and the button's request handed off to Google; nobody has signed in through it yet, so the signed-in setter screens are still unchecked on the live site.
+
 For #90, the live model files match the build and the detection ran on vektclimb.com on a drawn test shape; the live hold editor was not opened.
 
 Checked on the live site at 390 px, signed out: the Log screen and a climb page opened from it. Signed-in logging and the spray pages have not been checked on the live site. For #92, the live stylesheet has the new motion styles; the motions were checked signed in locally at 390 px and desktop, not on the live site or a real iPhone.
@@ -81,8 +85,8 @@ Checked on the live site at 390 px, signed out: the Log screen and a climb page 
 - **Apple Watch mode (PR #35) and TestFlight run sheet (PRs #45, #46):** merged; the Watch app ships in the first TestFlight build.
 - **Accent colour kept (owner, 2026-12-06):** electric indigo `#6F00FF` stays after the Grape, Send green and no-accent boards. Findings and a token-rename plan in `docs/superpowers/specs/2026-12-06-accent-colour-decision.md`.
 - **Test account removed (2026-12-07):** the demo "Smoke Log Tester" held live Silver Street territory; it was purged through the worker's own purge (deleted_at backdated), and territory rebuilt. The crown reads "Crown open".
-- **Setter tool (PRs #30, #31, #51, #52, #54):** `/setter`, a phone-first Plastic replacement for setters. Rounds 1 to 3: due list, walls and stretches, colour families, claims, grade targets, tasks, admin, ropes with anchors and set-age colours (none under 4 weeks, orange 4–8, red 8+), media, notifications, and what climbers see. Migrations 0035–0041 and 0043–0047 applied 2026-12-07. Checked live signed out only (sign-in screen). Setters sign in with the emailed code, which is still off on the live site (`emailOtp:false`, email sending on hold), so nobody can sign in to it live yet.
-- **Setter tool, Plastic baseline and round 4 (PRs #58–#66, deployed 2026-12-08):** the setter app laid out like Plastic. The map shows 3D walls with grades above them and VEKT wall names, and a wall page lists its climbs left to right. + adds a climb, and there are Assignment and Gym overview pages. Round 4 adds wall sections, two statuses (Not set, Complete) with Publish day, duplicate and neighbour checks, grade and colour swaps, rope 5.x grades, and plain wall ages with no "due" wording. The cleanup pass (#66) added quieter charts, 3D walls on the wall cards, and one Gym list. Migration 0055 (planned climbs moved to the two statuses) was applied 2026-12-08. Checked live signed out only; setter sign-in is still off.
+- **Setter tool (PRs #30, #31, #51, #52, #54):** `/setter`, a phone-first Plastic replacement for setters. Rounds 1 to 3: due list, walls and stretches, colour families, claims, grade targets, tasks, admin, ropes with anchors and set-age colours (none under 4 weeks, orange 4–8, red 8+), media, notifications, and what climbers see. Migrations 0035–0041 and 0043–0047 applied 2026-12-07. Checked live signed out only (sign-in screen). Setters first signed in with the emailed code, which is off on the live site; since #95 they sign in with Google there.
+- **Setter tool, Plastic baseline and round 4 (PRs #58–#66, deployed 2026-12-08):** the setter app laid out like Plastic. The map shows 3D walls with grades above them and VEKT wall names, and a wall page lists its climbs left to right. + adds a climb, and there are Assignment and Gym overview pages. Round 4 adds wall sections, two statuses (Not set, Complete) with Publish day, duplicate and neighbour checks, grade and colour swaps, rope 5.x grades, and plain wall ages with no "due" wording. The cleanup pass (#66) added quieter charts, 3D walls on the wall cards, and one Gym list. Migration 0055 (planned climbs moved to the two statuses) was applied 2026-12-08. Checked live signed out only; setter sign-in came on with #95.
 - **Setter tool, Plastic rebuild map PRs (#68–#79, deployed 2026-12-09):** the rebuild map itself (`docs/superpowers/specs/2026-12-09-plastic-rebuild-map.md`, #68); move a climb to another wall set the same day (#70); zone page tabs Map, Wall, Gym, Setters, Tags, Photo (#69); the sidebar's Setters opens setter stats (#71); map marks at each climb's own spot (#72); progress bar and grade and status filters on the zone page (#73); sections replace (#74); small fixes (#75); change the live set from wall settings (#76); the map filter and strip by colour or tag across the filtered walls (#77); reset parity with Plastic's counts and projected charts (#78); hide grades separately for boulders and ropes, migration 0057 (#79).
 - **Climber fixes (PR #53):** the reload guard reloads once more 5 s later if the first reload is also stale, and + Try / Undo work offline (queued in IndexedDB `vekt-tries`, sent in order when back online).
 - **e2e (PR #27):** the signed-in mock answers climbs, projects and progress, and the theme checks use the pass colours. `log-anywhere`, `crew-map` and `multi-gym-fixes` hard-code `localhost:4173`, so run them on the default port.
@@ -102,7 +106,7 @@ Checked on the live site at 390 px, signed out: the Log screen and a climb page 
 - Motion plan steps 2 to 7 (`docs/motion-audit-2026-12-12.md`): one enter and exit for sheets, screen transitions, icon state changes, loading skeletons, clean-up, then the setter side. Not approved yet.
 - Feel the haptics from #92 on a real iPhone; the iOS app needs a new build first.
 - Setter tool: the owner goes through the Plastic baseline and picks what to change. The setter-side branches #58–#66 are merged and can be deleted.
-- Setter sign-in on the live site needs emailed codes turned on (on hold under the no-paid-services rule); then add the first setter and check the signed-in screens on a phone.
+- Setter sign-in is on (Google, #95). Next: the owner signs in on the live site, adds the first setter, and the signed-in setter screens get checked on a phone.
 - Rope walls still show V grades in the log sheet (`EntrySheet`) and climb screen.
 - Reload guard's second retry: it can only be seen on the next deploy (pages from before 2026-12-07's deploy still run the old guard). On that deploy, check a stale tab recovers on its own.
 - Offline + Try on a real phone in the gym: checked locally and in e2e with the network faked off, not on a phone losing signal.
