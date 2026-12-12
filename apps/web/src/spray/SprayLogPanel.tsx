@@ -1,11 +1,15 @@
-// What a climber does on a problem: Sent it, Flash or Attempt for today or an earlier day, then the tick line and a vote on the grade
-// they felt, and Like. The tick is the climb page's game-off one (a haptic and a Sent line), not the game's helix. Game-free.
-import type { SprayLogResult, SprayProblem, SpraySocial } from '@vekt/shared';
+// What a climber does on a problem. The send bar: the grade (with its sheet: the crowd's say, your vote, the history), the sends, and the
+// tick, which opens Sent it, Flash or Attempt for today or an earlier day and then asks how hard it felt. And Like. The tick is the
+// climb page's game-off one (a haptic and a Sent line), not the game's helix. Game-free.
+import { gradeLabelOf, type SprayLogResult, type SprayProblem, type SpraySocial } from '@vekt/shared';
 import { useEffect, useRef, useState } from 'react';
 import { pressFeedback } from '../design/haptics';
+import { pill } from '../design/pill';
 import { RemixIcon } from '../design/remixIcons';
 import { GYM_TZ } from '../feed/cards/parts';
 import { LogWhenPicker } from '../log/LogWhenPicker';
+import { Sheet } from '../safety/PersonMenu';
+import { CrowdGrade } from './CrowdGrade';
 import { earliestDay, gymToday, type LogWhen } from '../log/checkIn';
 import { FOCUS_RING } from './chipStyle';
 import type { PendingLog } from './logQueue';
@@ -70,7 +74,8 @@ export function VoteStep({ value, onVote, onSkip }: { value: number | null; onVo
   );
 }
 
-type Props = {
+type Done = 'send' | 'flash' | null;
+type BarProps = {
   problem: SprayProblem;
   social: SpraySocial | undefined;
   /** Logs still waiting on this phone for this problem. */
@@ -79,14 +84,21 @@ type Props = {
   onQueued?: () => void;
 };
 
-export function SprayLogPanel({ problem, social, pending, onQueued }: Props) {
+/** What shows as sent: the server's state, a tap the server hasn't answered into it yet, or a log waiting on this phone. */
+function sentState(social: SpraySocial | undefined, pending: PendingLog[], done: Done) {
+  const waiting = pending.some((p) => p.body.result !== 'attempt');
+  const sent = waiting || social?.you.sent === true || done !== null;
+  const result: SprayLogResult = done ?? (social?.you.flashed ? 'flash' : 'send');
+  return { waiting, sent, result };
+}
+
+/** The Sent it / Flash / Attempt sheet's content. After a send it stays to show the tick and ask the grade; an attempt closes it. */
+export function LogSheetBody({ problem, social, pending, done, onDone, onClose, onQueued }: BarProps & { done: Done; onDone: (d: Done) => void; onClose: () => void }) {
   const actions = useLogActions(problem.id);
-  const likes = useLike(problem.id);
   const votes = useVote(problem.id);
   const [when, setWhen] = useState<LogWhen>('today');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [done, setDone] = useState<'send' | 'flash' | null>(null);
   const [asking, setAsking] = useState(false);
   const [voteMsg, setVoteMsg] = useState('');
   const alive = useRef(true);
@@ -94,19 +106,11 @@ export function SprayLogPanel({ problem, social, pending, onQueued }: Props) {
     alive.current = true; // StrictMode runs the cleanup once and then the effect again
     return () => void (alive.current = false);
   }, []);
-  // Once the server's own state arrives it carries the Sent line; the tap's stand-in goes.
-  useEffect(() => {
-    if (social) setDone(null);
-  }, [social]);
-
-  if (problem.hidden) return <p data-hidden-no-log role="status" className="px-4 pt-3 text-[15px] leading-[1.4]">{hiddenNoLog}</p>;
 
   const you = social?.you;
   const today = gymToday(GYM_TZ);
-  const waitingSend = pending.some((p) => p.body.result !== 'attempt');
+  const { waiting, sent, result: sentResult } = sentState(social, pending, done);
   const sentLog = you?.logs.find((l) => l.result !== 'attempt');
-  const showSent = waitingSend || you?.sent === true || done !== null;
-  const sentResult: SprayLogResult = done ?? (you?.flashed ? 'flash' : 'send');
 
   async function tap(result: SprayLogResult) {
     if (busy) return;
@@ -115,17 +119,17 @@ export function SprayLogPanel({ problem, social, pending, onQueued }: Props) {
     const day = when;
     try {
       const out = await actions.log(logBody({ clientId: crypto.randomUUID(), result, when: day, now: Date.now() }));
+      if (out.status === 'queued') onQueued?.();
       if (!alive.current) return;
       setWhen('today');
-      if (out.status === 'queued') onQueued?.();
       // The server may store a flash as a send (an earlier log exists): show what it kept.
       const stored: SprayLogResult = out.status === 'saved' && 'log' in out.answer ? out.answer.log.result : result;
       const tick = tickOf({ result: stored, own: problem.own, voted: you?.vote != null });
       if (tick) {
-        setDone(stored === 'flash' ? 'flash' : 'send');
+        onDone(stored === 'flash' ? 'flash' : 'send');
         setAsking(tick.askVote && out.status === 'saved');
         setVoteMsg('');
-      }
+      } else onClose();
     } catch (e) {
       if (alive.current) setError(logError(e));
     } finally {
@@ -144,41 +148,19 @@ export function SprayLogPanel({ problem, social, pending, onQueued }: Props) {
     }
   }
 
-  async function removeMyVote() {
-    setError('');
-    try {
-      await votes.vote(null);
-      setVoteMsg('');
-    } catch (e) {
-      setError(logError(e));
-    }
-  }
-
-  async function toggleLike() {
-    setError('');
-    try {
-      await likes.set(!(you?.liked ?? false));
-    } catch (e) {
-      setError(logError(e));
-    }
-  }
-
-  const isLiked = you?.liked ?? false;
-  const vc = you ? voteControls(you) : null;
   return (
-    <section data-spray-log aria-label="Log" className="flex flex-col gap-2 px-4 pt-4">
-      {social && <p data-counts className="text-[15px] text-fg-muted tabular-nums">{sendsLine(social.sends, social.likes)}</p>}
-      {showSent && (
+    <div data-spray-log className="flex flex-col gap-3 pb-2">
+      {sent && (
         <div className="flex flex-col gap-0.5">
           <TickLine result={sentResult} />
           {sentLog && done === null && <p className="text-[13px] text-fg-muted">{sentOn(sentLog.day)}</p>}
-          {waitingSend && <p role="status" className="text-[13px] text-fg-muted">{queued}</p>}
+          {waiting && <p role="status" className="text-[13px] text-fg-muted">{queued}</p>}
         </div>
       )}
       <LogWhenPicker value={when} onChange={setWhen} min={earliestDay(problem.publishedAt, GYM_TZ)} max={today} />
       <div role="group" aria-label={logGroup} className="flex flex-wrap items-center gap-2">
-        <button type="button" data-log-sent disabled={busy} onPointerDown={() => pressFeedback('tick')} onClick={() => void tap('send')} className={showSent ? `${ACTION} text-fg-muted` : `vekt-cta min-h-11 px-5 text-[15px] ${FOCUS_RING}`}>
-          {showSent && <RemixIcon name="check" className="size-4" />}
+        <button type="button" data-log-sent disabled={busy} onPointerDown={() => pressFeedback('tick')} onClick={() => void tap('send')} className={sent ? `${ACTION} text-fg-muted` : `vekt-cta min-h-11 px-5 text-[15px] ${FOCUS_RING}`}>
+          {sent && <RemixIcon name="check" className="size-4" />}
           {logButtons.sentIt}
         </button>
         {canFlash(social, pending) && done === null && (
@@ -191,21 +173,118 @@ export function SprayLogPanel({ problem, social, pending, onQueued }: Props) {
           {logButtons.attempt}
         </button>
       </div>
-      <div className="flex">
-        <button type="button" data-like aria-pressed={isLiked} disabled={likes.busy} onClick={() => void toggleLike()} className={`vekt-press inline-flex min-h-11 shrink-0 items-center gap-1.5 pr-3 text-[15px] font-semibold disabled:opacity-40 ${FOCUS_RING} aria-pressed:text-yours`}>
-          <RemixIcon name="thumbUp" filled={isLiked} className="size-5" />
-          {isLiked ? liked : like}
-        </button>
+      {asking && <VoteStep value={you?.vote ?? null} onVote={(g) => void vote(g)} onSkip={() => setAsking(false)} />}
+      {voteMsg && <p role="status" className="text-[15px]">{voteMsg}</p>}
+      {error && <p role="alert" className="text-[15px] leading-[1.4]">{error}</p>}
+    </div>
+  );
+}
+
+/** The grade's sheet: as set, what climbers say, your vote and the history. */
+export function GradeSheetBody({ problem, social }: { problem: SprayProblem; social: SpraySocial }) {
+  const votes = useVote(problem.id);
+  const [asking, setAsking] = useState(false);
+  const [voteMsg, setVoteMsg] = useState('');
+  const [error, setError] = useState('');
+
+  async function vote(grade: number | null) {
+    setError('');
+    try {
+      await votes.vote(grade);
+      setAsking(false);
+      setVoteMsg(grade === null ? '' : voteSaved);
+    } catch (e) {
+      setError(logError(e));
+    }
+  }
+
+  const vc = voteControls(social.you);
+  return (
+    <div className="flex flex-col gap-3 pb-2">
+      <div className="-mx-4 -mt-4">
+        <CrowdGrade grade={problem.grade} crowd={social.crowd} history={social.history} voted={social.you.vote} />
       </div>
       {vc && !asking && (
         <div className="flex flex-wrap gap-2">
           <button type="button" data-vote-open onClick={() => setAsking(true)} className={ACTION}>{vc.label === 'Vote' ? voteButton : changeVote}</button>
-          {vc.canRemove && <button type="button" data-vote-remove onClick={() => void removeMyVote()} className={ACTION}>{removeVote}</button>}
+          {vc.canRemove && <button type="button" data-vote-remove onClick={() => void vote(null)} className={ACTION}>{removeVote}</button>}
         </div>
       )}
-      {asking && <VoteStep value={you?.vote ?? null} onVote={(g) => void vote(g)} onSkip={() => setAsking(false)} />}
+      {asking && <VoteStep value={social.you.vote} onVote={(g) => void vote(g)} onSkip={() => setAsking(false)} />}
       {voteMsg && <p role="status" className="text-[15px]">{voteMsg}</p>}
       {error && <p role="alert" className="text-[15px] leading-[1.4]">{error}</p>}
-    </section>
+    </div>
+  );
+}
+
+/** The grade, the sends and the tick. A draft has the grade; a hidden problem the grade and why nothing can be logged. */
+export function SendBar({ problem, social, pending, onQueued }: BarProps) {
+  const [sheet, setSheet] = useState<'log' | 'grade' | null>(null);
+  const [done, setDone] = useState<Done>(null);
+  // Once the server's own state arrives it carries the Sent line; the tap's stand-in goes.
+  useEffect(() => {
+    if (social) setDone(null);
+  }, [social]);
+  const grade = gradeLabelOf(problem.grade, 'boulder');
+  const open = problem.status === 'published' && !problem.hidden;
+  const { sent, result } = sentState(social, pending, done);
+  const big = 'text-[28px] leading-none font-semibold';
+  return (
+    <>
+      <div data-send-bar className="flex items-center gap-3 px-4 pt-2">
+        {open ? (
+          <button type="button" data-grade aria-haspopup="dialog" aria-label={`Grade ${grade}, votes and history`} onClick={() => setSheet('grade')} className={`vekt-press inline-flex min-h-11 shrink-0 items-center gap-1 ${big} ${FOCUS_RING}`}>
+            {grade}
+            <RemixIcon name="caretDown" className="size-5 text-fg-muted" />
+          </button>
+        ) : (
+          <p data-grade className={big}>{grade}</p>
+        )}
+        {open && social && <p data-counts className="min-w-0 flex-1 text-[15px] text-fg-muted tabular-nums">{sendsLine(social.sends, social.likes)}</p>}
+        {open && (
+          <button
+            type="button"
+            data-tick
+            data-tick-done={sent || undefined}
+            aria-haspopup="dialog"
+            aria-label={sent ? `${sentLine(result)}. Log again` : 'Log this climb'}
+            onClick={() => setSheet('log')}
+            className={`vekt-press ml-auto inline-flex size-12 min-h-12 shrink-0 items-center justify-center rounded-full ${sent ? 'border-2 border-yours text-yours' : 'bg-indigo text-white'} ${FOCUS_RING}`}
+          >
+            <RemixIcon name="check" className="size-6" />
+          </button>
+        )}
+      </div>
+      {problem.hidden && problem.status === 'published' && <p data-hidden-no-log role="status" className="px-4 pt-2 text-[15px] leading-[1.4]">{hiddenNoLog}</p>}
+      {sheet === 'log' && (
+        <Sheet title={logGroup} onClose={() => setSheet(null)}>
+          <LogSheetBody problem={problem} social={social} pending={pending} done={done} onDone={setDone} onClose={() => setSheet(null)} onQueued={onQueued} />
+        </Sheet>
+      )}
+      {sheet === 'grade' && (
+        <Sheet title="Grade" onClose={() => setSheet(null)}>
+          {social ? <GradeSheetBody problem={problem} social={social} /> : <p className="pb-4 text-[15px] text-fg-muted" aria-busy="true">Loading</p>}
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+export function LikeButton({ problemId, social, onError }: { problemId: string; social: SpraySocial | undefined; onError: (message: string) => void }) {
+  const likes = useLike(problemId);
+  const on = social?.you.liked ?? false;
+  async function toggle() {
+    onError('');
+    try {
+      await likes.set(!on);
+    } catch (e) {
+      onError(logError(e));
+    }
+  }
+  return (
+    <button type="button" data-like aria-pressed={on} disabled={likes.busy} onClick={() => void toggle()} className={`${pill} w-full justify-center gap-1.5 whitespace-nowrap px-2 disabled:opacity-40 ${FOCUS_RING} aria-pressed:text-yours`}>
+      <RemixIcon name="thumbUp" filled={on} className="size-5" />
+      {on ? liked : like}
+    </button>
   );
 }

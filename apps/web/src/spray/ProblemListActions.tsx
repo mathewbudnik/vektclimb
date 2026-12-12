@@ -1,7 +1,7 @@
-// What you can do with a published problem about lists: Save it, Add it to a list, and (gym staff) mark it a Benchmark. The Add to list
+// The row under a published problem's send bar: Add to list, Like, Save. (Benchmark is under the page's More.) The Add to list
 // sheet toggles it in your lists (and the gym's, for staff) and makes a new private list. Game-free. `ProblemListActionsView` is router-free.
 import type { SprayProblemLists } from '@vekt/shared';
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { pill } from '../design/pill';
 import { FIELD } from '../lists/styles';
 import { Sheet } from '../safety/PersonMenu';
@@ -10,8 +10,8 @@ import * as copy from './listsCopy';
 import { useListActions, useProblemLists } from './useSprayLists';
 
 const BTN = `${pill} px-4 disabled:opacity-40 ${FOCUS_RING}`;
+const ROW = `${BTN} w-full justify-center whitespace-nowrap`;
 const PRESSED = 'aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg aria-pressed:focus-visible:outline-bg aria-pressed:focus-visible:ring-2 aria-pressed:focus-visible:ring-fg';
-const TOGGLE = `vekt-press inline-flex min-h-11 items-center justify-center rounded-full border border-hair-strong px-4 text-[15px] font-semibold disabled:opacity-40 ${FOCUS_RING} ${PRESSED}`;
 const BOX = 'size-5 shrink-0 accent-[var(--fg)] outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg';
 
 export function ProblemListActionsView({
@@ -19,25 +19,24 @@ export function ProblemListActionsView({
   offline,
   busy,
   onSave,
-  onBenchmark,
   onOpenSheet,
+  like,
 }: {
-  data: SprayProblemLists;
+  /** Null until the lists have loaded: Add to list and Save wait, Like doesn't. */
+  data: SprayProblemLists | null;
   offline: boolean;
   busy: boolean;
   onSave: (on: boolean) => void;
-  onBenchmark: (on: boolean) => void;
   onOpenSheet: () => void;
+  like: ReactNode;
 }) {
-  const off = offline || busy;
+  const off = offline || busy || data === null;
   return (
-    <div data-list-actions className="flex flex-col gap-1 px-4 pt-4">
-      <div className="flex flex-wrap gap-2">
-        <button type="button" aria-pressed={data.saved} disabled={off} onClick={() => onSave(!data.saved)} className={TOGGLE}>{data.saved ? copy.savedWord : copy.saveWord}</button>
-        <button type="button" aria-haspopup="dialog" disabled={off} onClick={onOpenSheet} className={BTN}>{copy.addToList}</button>
-        {data.canBenchmark && (
-          <button type="button" aria-pressed={data.benchmark} disabled={off} onClick={() => onBenchmark(!data.benchmark)} className={TOGGLE}>{copy.benchmarkWord}</button>
-        )}
+    <div data-list-actions className="flex flex-col gap-1 px-4 pt-3">
+      <div className={`grid gap-2 ${like ? 'grid-cols-3' : 'grid-cols-2'}`}>
+        <button type="button" aria-haspopup="dialog" disabled={off} onClick={onOpenSheet} className={ROW}>{copy.addToList}</button>
+        {like}
+        <button type="button" aria-pressed={data?.saved ?? false} disabled={off} onClick={() => data && onSave(!data.saved)} className={`${ROW} ${PRESSED}`}>{data?.saved ? copy.savedWord : copy.saveWord}</button>
       </div>
       {offline && <p role="status" className="text-[13px] text-fg-muted">{copy.offlineLists}</p>}
     </div>
@@ -146,19 +145,17 @@ export function AddToListSheet({ data, problemId, wallId, offline, onClose }: { 
   );
 }
 
-/** For a published problem. Nothing until its lists have loaded, and nothing when they can't be (the rest of the page stands). */
-export function ProblemListActions({ problemId, wallId }: { problemId: string; wallId: string }) {
+/** For a published problem. */
+export function ProblemListActions({ problemId, wallId, like }: { problemId: string; wallId: string; like: ReactNode }) {
   const q = useProblemLists(problemId, true);
   const actions = useListActions();
-  const [local, setLocal] = useState<{ saved?: boolean; benchmark?: boolean }>({});
+  const [saved, setSaved] = useState<boolean>();
   const [busy, setBusy] = useState(false);
   const [sheet, setSheet] = useState(false);
-  const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const opener = useRef<HTMLElement | null>(null);
   const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
-  if (!q.data) return null;
-  const data: SprayProblemLists = { ...q.data, ...local };
+  const data: SprayProblemLists | null = q.data ? { ...q.data, ...(saved === undefined ? {} : { saved }) } : null;
 
   // A disabled button drops the focus: it goes back to the one that was pressed once the answer is in.
   async function run(job: () => Promise<void>) {
@@ -166,7 +163,6 @@ export function ProblemListActions({ problemId, wallId }: { problemId: string; w
     const pressed = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setBusy(true);
     setError('');
-    setStatus('');
     try {
       await job();
     } catch (e) {
@@ -188,27 +184,15 @@ export function ProblemListActions({ problemId, wallId }: { problemId: string; w
         data={data}
         offline={offline}
         busy={busy}
-        onSave={(on) =>
-          void run(async () => {
-            const a = await actions.save(problemId, on);
-            setLocal((l) => ({ ...l, saved: a.saved }));
-          })
-        }
-        onBenchmark={(on) =>
-          void run(async () => {
-            const a = await actions.benchmark(problemId, on);
-            setLocal((l) => ({ ...l, benchmark: a.benchmark }));
-            setStatus(copy.benchmarkStatus(a.benchmark));
-          })
-        }
+        like={like}
+        onSave={(on) => void run(async () => setSaved((await actions.save(problemId, on)).saved))}
         onOpenSheet={() => {
           opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
           setSheet(true);
         }}
       />
-      {status && <p role="status" className="px-4 pt-1 text-[15px]">{status}</p>}
       {error && <p role="alert" className="px-4 pt-1 text-[15px]">{error}</p>}
-      {sheet && <AddToListSheet data={data} problemId={problemId} wallId={wallId} offline={offline} onClose={close} />}
+      {sheet && data && <AddToListSheet data={data} problemId={problemId} wallId={wallId} offline={offline} onClose={close} />}
     </>
   );
 }

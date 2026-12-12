@@ -18,62 +18,53 @@ const data = (over: Partial<SprayProblemLists> = {}): SprayProblemLists => ({
   lists: [{ id: 'm1', kind: 'personal', name: 'Projects', has: true }, { id: 'm2', kind: 'personal', name: 'Warm-ups', has: false }],
   ...over,
 });
-const view = (d: SprayProblemLists, o: { offline?: boolean; busy?: boolean } = {}) =>
-  renderToStaticMarkup(<ProblemListActionsView data={d} offline={o.offline ?? false} busy={o.busy ?? false} onSave={noop} onBenchmark={noop} onOpenSheet={noop} />);
+const view = (d: SprayProblemLists | null, o: { offline?: boolean; busy?: boolean; like?: boolean } = {}) =>
+  renderToStaticMarkup(<ProblemListActionsView data={d} offline={o.offline ?? false} busy={o.busy ?? false} onSave={noop} onOpenSheet={noop} like={o.like === false ? null : <button data-like>Like</button>} />);
 const text = (h: string) => h.replace(/<[^>]*>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ');
 
 describe('ProblemListActionsView', () => {
+  it('is Add to list, Like, Save in a row', () => {
+    const h = view(data());
+    expect(text(h)).toContain('Add to list Like Save');
+    expect(h).toContain('grid-cols-3');
+    expect(view(data(), { like: false })).toContain('grid-cols-2');
+  });
   it('Save, then Saved once it is', () => {
-    const off = view(data());
-    expect(off).toMatch(/<button[^>]*aria-pressed="false"[^>]*>\s*(<[^>]*>)*Save/);
+    expect(view(data())).toMatch(/<button[^>]*aria-pressed="false"[^>]*>\s*(<[^>]*>)*Save/);
     const on = view(data({ saved: true }));
     expect(on).toMatch(/aria-pressed="true"/);
     expect(text(on)).toContain('Saved');
   });
-  it('has Add to list, which opens a dialog', () => {
-    const h = view(data());
-    expect(text(h)).toContain('Add to list');
-    expect(h).toMatch(/<button[^>]*aria-haspopup="dialog"/);
+  it('Add to list opens a dialog', () => {
+    expect(view(data())).toMatch(/<button[^>]*aria-haspopup="dialog"/);
   });
-  it('staff get a Benchmark button, pressed when on; others get none', () => {
-    expect(text(view(data()))).not.toContain('Benchmark');
-    const staff = view(data({ canBenchmark: true }));
-    expect(text(staff)).toContain('Benchmark');
-    expect(staff).toMatch(/aria-pressed="false"[^>]*>(<[^>]*>)*\s*Benchmark/);
-    expect(view(data({ canBenchmark: true, benchmark: true }))).toMatch(/aria-pressed="true"[^>]*>(<[^>]*>)*\s*Benchmark/);
+  it('has no Benchmark: that is under the page\'s More', () => {
+    expect(text(view(data({ canBenchmark: true })))).not.toContain('Benchmark');
   });
-  it('offline or busy turns every button off; offline says why', () => {
-    for (const o of [{ offline: true }, { busy: true }]) {
-      const h = view(data({ canBenchmark: true }), o);
-      const buttons = h.match(/<button[^>]*>/g) ?? [];
-      expect(buttons).toHaveLength(3);
-      for (const b of buttons) expect(b).toContain('disabled=""');
+  it('offline, busy or not loaded yet turns them off; offline says why', () => {
+    for (const [d, o] of [[data(), { offline: true }], [data(), { busy: true }], [null, {}]] as const) {
+      expect((view(d, o).match(/disabled=""/g) ?? []).length).toBe(2);
     }
     expect(text(view(data(), { offline: true }))).toContain("You're offline. Lists need a connection.");
     expect(text(view(data(), { busy: true }))).not.toContain("You're offline");
   });
   it('buttons are 44px with a focus ring', () => {
-    const h = view(data({ canBenchmark: true }));
-    expect(h.match(/min-h-11/g)?.length).toBeGreaterThanOrEqual(3);
+    const h = view(data());
+    expect(h.match(/min-h-11/g)?.length).toBeGreaterThanOrEqual(2);
     expect(h).toContain('focus-visible:outline-2');
   });
 });
 
 describe('ProblemListActions', () => {
-  const html = () => renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><ProblemListActions problemId="p1" wallId="w1" /></QueryClientProvider>);
+  const html = () => renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><ProblemListActions problemId="p1" wallId="w1" like={<i data-like />} /></QueryClientProvider>);
   beforeEach(() => {
     q = { isPending: false, isError: false, data: data() };
   });
-  it('shows the buttons once the problem’s lists are loaded', () => {
+  it('shows the row, with Like before the lists have loaded', () => {
     expect(html()).toContain('data-list-actions');
-  });
-  it('shows nothing while loading, on an error or for a problem that is not there', () => {
     q = { isPending: true, isError: false, data: undefined };
-    expect(html()).toBe('');
-    q = { isPending: false, isError: true, data: undefined };
-    expect(html()).toBe('');
-    q = { isPending: false, isError: false, data: null };
-    expect(html()).toBe('');
+    expect(html()).toContain('data-like');
+    expect(html()).toContain('disabled=""');
   });
 });
 

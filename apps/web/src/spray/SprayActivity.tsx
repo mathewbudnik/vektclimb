@@ -1,8 +1,10 @@
 // The Activity tab: who sent the problem, newest first, 20 a page. Show more moves focus to the first new row.
 import { useEffect, useRef } from 'react';
+import { Avatar, GYM_TZ } from '../feed/cards/parts';
+import { gymToday } from '../log/checkIn';
 import { showMore, tryAgain } from './browseCopy';
 import { FOCUS_RING } from './chipStyle';
-import { activityEmpty, activityRow } from './socialCopy';
+import { activityEmpty, activityParts } from './socialCopy';
 import { useActivity } from './useSocial';
 
 const AUTO_PAGES = 5;
@@ -36,14 +38,22 @@ export function SprayActivity({ problemId }: { problemId: string }) {
     );
   if (rows.length === 0 && !q.hasNextPage) return <p className="px-4 py-3 text-[15px] text-fg-muted">{activityEmpty}</p>;
   const mark = before.current ?? rows.length;
+  const today = gymToday(GYM_TZ);
   return (
     <div className="flex flex-col">
       <ul data-activity className="flex flex-col">
-        {rows.map((a, i) => (
-          <li key={a.id} ref={i === mark ? firstNew : undefined} tabIndex={-1} className={`border-t border-hair px-4 py-3 text-[15px] leading-[1.4] ${FOCUS_RING} first:border-t-0`}>
-            {activityRow(a)}
-          </li>
-        ))}
+        {rows.map((a, i) => {
+          const r = activityParts(a, today);
+          return (
+            <li key={a.id} ref={i === mark ? firstNew : undefined} tabIndex={-1} className={`flex items-center gap-3 border-t border-hair px-4 py-3 text-[15px] leading-[1.4] ${FOCUS_RING} first:border-t-0`}>
+              <Avatar name={r.name} you={false} size={32} />
+              <p className="min-w-0 flex-1">
+                <span className="font-semibold">{r.name}</span> <span>{r.what}</span>
+              </p>
+              <span className="shrink-0 text-[13px] text-fg-muted">{r.when}</span>
+            </li>
+          );
+        })}
       </ul>
       {q.hasNextPage && (
         <div className="px-2">

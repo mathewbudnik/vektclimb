@@ -16,9 +16,9 @@ describe('SprayActivity', () => {
   it('lists sends with the try and the first ascent', () => {
     q = ok([row(1, { result: 'flash', tries: 1 }), row(2, { tries: 5 }), row(3, { first: true })]);
     const t = text(<SprayActivity problemId="p1" />);
-    expect(t).toContain('Sam1 · Flashed · Wed 9 Dec');
-    expect(t).toContain('Sam2 · Sent · 5th try · Wed 9 Dec');
-    expect(t).toContain('Sam3 · Sent · Wed 9 Dec · 1st ascent');
+    expect(t).toContain('Sam1 flashed it');
+    expect(t).toContain('Sam2 sent it · 5th try');
+    expect(t).toContain('Sam3 sent it · 1st ascent');
   });
   it('is a list, with Show more only when there are more', () => {
     q = ok([row(1)], true);

@@ -1,24 +1,29 @@
-// One problem (/spray/problem/$problemId): the photo with the holds drawn by role, the legend, the same facts as text, and what you
-// can do with it (edit and delete your own, hide as gym staff, report someone else's). Game-free. `ProblemViewView` is router-free.
+// One problem (/spray/problem/$problemId): the photo with the holds drawn by role, then a sheet with the send bar (grade, sends,
+// tick), Add to list, Like and Save, who set it, and Activity or Comments. Edit, delete, hide (gym staff), benchmark, report, the dim
+// switch and what the marks mean are under ⋯. Game-free. `ProblemViewView` is router-free.
 import { useParams, useRouter, useSearch } from '@tanstack/react-router';
 import { SETTER_TAGS, decodeCardHolds, footRuleLabel, gradeLabelOf, parseBrowseKey, roleCounts, type FootRuleKey, type SprayProblem, type SprayProblemCard } from '@vekt/shared';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
-import { Segmented } from '../design/Segmented';
-import { pill } from '../design/pill';
+import { RemixIcon } from '../design/remixIcons';
+import { Avatar } from '../feed/cards/parts';
+import { UnderlineTabs } from '../feed/Tabs';
 import { TEXT_BUTTON } from '../lists/styles';
-import { Sheet } from '../safety/PersonMenu';
-import { ReportSheet } from '../safety/ReportSheet';
 import { useMe } from '../session';
 import { BUILTIN_SETTER_TAGS, tagName } from '../setter/tags';
-import { anon, moreBy, next as nextWord, offlineCached, prev as prevWord } from './browseCopy';
+import { anon, dateLine, moreBy, next as nextWord, offlineCached, prev as prevWord } from './browseCopy';
 import { DEFAULT_BROWSE } from './browseFilter';
 import { showSetter } from './browseSession';
 import { SprayBack } from './SprayBack';
 import { signedOut } from './problemsApi';
 import { PhotoViewer } from './PhotoViewer';
-import { Legend, ProblemLayer } from './ProblemLayer';
-import { hasSends, hiddenLine, removedLine, roleSummaryText, saveError } from './problemsCopy';
+import { FOCUS_RING } from './chipStyle';
+import * as listsCopy from './listsCopy';
+import { MoreButton } from './OverflowMenu';
+import { ProblemLayer } from './ProblemLayer';
+import { ProblemMenu } from './ProblemMenu';
+import { holdsBounds } from './problemMarks';
+import { hiddenLine, removedLine, roleSummaryText, saveError } from './problemsCopy';
 import { navigateOptions, neighbours, problemHref } from './problemNav';
 import { oldDraftLine, oldProblemLine, seeWallNow } from './resetCopy';
 import { useBrowse } from './useBrowse';
@@ -26,17 +31,15 @@ import { useHolds } from './useHolds';
 import { usePhotoUrl } from './usePhotoUrl';
 import { useProblem, useProblemActions } from './useProblems';
 import { BenchmarkBadge } from './BenchmarkBadge';
-import { CrowdGrade } from './CrowdGrade';
 import { ProblemListActions } from './ProblemListActions';
 import { SprayActivity } from './SprayActivity';
 import { SprayComments } from './SprayComments';
-import { SprayLogPanel } from './SprayLogPanel';
+import { LikeButton, SendBar } from './SprayLogPanel';
 import { YourLogs } from './YourLogs';
 import { activityTab, commentsTab } from './socialCopy';
 import { usePendingLogs, useSocial } from './useSocial';
+import { useListActions, useProblemLists } from './useSprayLists';
 
-const RING = 'outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-fg';
-const BTN = `${pill} px-4 ${RING}`;
 const DIM_KEY = 'vekt.spray.dim';
 
 /** The "Dim the wall" choice, remembered on this phone. On unless it was turned off. */
@@ -79,62 +82,42 @@ function A({ href, go, className, children }: { href: string; go: (href: string)
 
 const Quiet = ({ children }: { children: ReactNode }) => <div className="flex flex-col items-start gap-3 px-4 py-6">{children}</div>;
 
-function Photo({ p, dim, onSettle, k }: { p: SprayProblem; dim: boolean; k: number; onSettle: (s: { k: number; zoomed: boolean }) => void }) {
-  const { url, failed, retry } = usePhotoUrl(p.photo.id);
+type Mark = { id: string; role: SprayProblem['holds'][number]['role']; points: SprayProblem['holds'][number]['points']; removed: boolean };
+
+/** The photo, framed on the problem's holds, about half the screen; `loading` and `failed` keep its place. */
+function Photo({ photoId, photo, marks, alt, dim, overlay }: { photoId: string; photo: { width: number; height: number } | null; marks: Mark[]; alt: string; dim: boolean; overlay: ReactNode }) {
+  const { url, failed, retry } = usePhotoUrl(photoId);
+  const [k, setK] = useState(1);
   const [zoomed, setZoomed] = useState(false);
-  const ratio = { aspectRatio: `${p.photo.width} / ${p.photo.height}`, maxHeight: '70dvh' };
-  if (url)
-    return (
-      <PhotoViewer
-        photo={p.photo}
-        url={url}
-        alt={`Photo of ${p.wall.name}, the ${p.wall.angleDeg}° spray wall at ${p.gym.name}, with the holds of ${p.name}`}
-        mode="view"
-        wheel="gated"
-        touch={zoomed ? 'none' : 'pan-y'}
-        onSettle={(s) => {
-          setZoomed(s.zoomed);
-          onSettle(s);
-        }}
-        className="w-full bg-tile"
-        style={ratio}
-      >
-        <ProblemLayer holds={p.holds} photo={p.photo} k={k} dim={dim} chosen={null} />
-      </PhotoViewer>
-    );
-  if (failed)
-    return (
-      <Quiet>
-        <p role="alert" className="text-[17px] font-semibold">Couldn't load the photo.</p>
-        <button type="button" onClick={retry} className={TEXT_BUTTON}>Try again</button>
-      </Quiet>
-    );
   return (
-    <div className="grid w-full place-items-center bg-tile text-[15px] text-fg-muted" style={ratio} aria-busy="true">
-      Loading the photo
-    </div>
-  );
-}
-
-function DimSwitch({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
-  return (
-    <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className={`vekt-press flex min-h-11 items-center gap-3 px-4 text-[15px] ${RING}`}>
-      Dim the wall
-      <span aria-hidden="true" className={`relative h-6 w-10 shrink-0 rounded-full ring-1 ring-inset ring-hair-strong ${on ? 'bg-fg' : 'bg-tile'}`}>
-        <span className={`absolute top-0.5 left-0.5 size-5 rounded-full bg-bg shadow-[0_1px_3px_rgb(0_0_0/0.3)] motion-safe:transition-transform motion-safe:duration-100 ${on ? 'translate-x-4' : ''}`} />
-      </span>
-    </button>
-  );
-}
-
-function Ask({ text, yes, no, onYes, onNo }: { text: string; yes: string; no: string; onYes: () => void; onNo: () => void }) {
-  return (
-    <div role="alert" className="flex flex-col items-start gap-1 border-y border-hair px-4 py-2">
-      <p className="text-[15px] leading-[1.4]">{text}</p>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={onYes} className={BTN}>{yes}</button>
-        <button type="button" onClick={onNo} className={BTN}>{no}</button>
-      </div>
+    <div className="relative h-[50dvh] w-full bg-tile">
+      {url && photo ? (
+        <PhotoViewer
+          photo={photo}
+          url={url}
+          alt={alt}
+          mode="view"
+          wheel="gated"
+          touch={zoomed ? 'none' : 'pan-y'}
+          frame={holdsBounds(marks)}
+          controls="top"
+          onSettle={(s) => {
+            setK(s.k);
+            setZoomed(s.zoomed);
+          }}
+          className="h-full w-full"
+        >
+          <ProblemLayer holds={marks} photo={photo} k={k} dim={dim} chosen={null} />
+        </PhotoViewer>
+      ) : failed ? (
+        <Quiet>
+          <p role="alert" className="pt-12 text-[17px] font-semibold">Couldn't load the photo.</p>
+          <button type="button" onClick={retry} className={TEXT_BUTTON}>Try again</button>
+        </Quiet>
+      ) : (
+        <div className="grid h-full w-full place-items-center text-[15px] text-fg-muted" aria-busy="true">Loading the photo</div>
+      )}
+      {overlay}
     </div>
   );
 }
@@ -142,26 +125,39 @@ function Ask({ text, yes, no, onYes, onNo }: { text: string; yes: string; no: st
 type Go = (href: string, opts?: { replace?: boolean }) => void;
 type Steps = { nav: NonNullable<ReturnType<typeof neighbours>>; list: string; go: Go; more: () => Promise<string | null> };
 
-/** Previous and Next through the list this problem was opened from. Buttons only: the arrow keys stay with the photo's pan. */
-function StepRow({ steps }: { steps: Steps }) {
+const OVERLAY = `vekt-press grid size-11 place-items-center rounded-full bg-bg/90 text-fg ring-1 ring-inset ring-hair-strong disabled:opacity-40 ${FOCUS_RING}`;
+
+/** Previous and Next through the list this problem was opened from, over the photo. Buttons only: the arrow keys stay with the photo's pan. */
+function Step({ steps }: { steps: Steps }) {
   const { nav, list, go, more } = steps;
   return (
-    <div role="group" aria-label="Problems in this list" className="flex gap-2 px-4 pb-2">
-      <button type="button" disabled={nav.prev === null} onClick={() => nav.prev && go(problemHref(nav.prev, list), { replace: true })} className={BTN}>{prevWord}</button>
+    <div role="group" aria-label="Problems in this list" className="absolute top-2 left-2 flex gap-2">
+      <button type="button" aria-label={prevWord} disabled={nav.prev === null} onClick={() => nav.prev && go(problemHref(nav.prev, list), { replace: true })} className={OVERLAY}>
+        <RemixIcon name="arrowLeft" className="size-6" />
+      </button>
       <button
         type="button"
+        aria-label={nextWord}
         disabled={nav.next === null && !nav.needsMore}
         onClick={() => {
           if (nav.next) go(problemHref(nav.next, list), { replace: true });
           else void more().then((id) => id && go(problemHref(id, list), { replace: true }));
         }}
-        className={BTN}
+        className={OVERLAY}
       >
-        {nextWord}
+        <RemixIcon name="arrowRightS" className="size-6" />
       </button>
     </div>
   );
 }
+
+/** The sheet that sits over the foot of the photo. */
+const Panel = ({ children }: { children: ReactNode }) => (
+  <div className="relative -mt-3 flex flex-col rounded-t-2xl bg-bg pt-2">
+    <span aria-hidden="true" className="mx-auto h-1 w-9 rounded-full bg-hair-strong" />
+    {children}
+  </div>
+);
 
 /** The loading line shows only after 150 ms, so a problem that is there at once never flashes it. It is in the page from the start, for assistive technology. */
 function LoadingLine({ children }: { children: ReactNode }) {
@@ -178,35 +174,21 @@ const KNOWN = { presets: null, tags: SETTER_TAGS } as const;
 /** What a card in the list can already show of its problem while the whole problem loads, or with no connection: the holds, the name and the rule. */
 function Placeholder({ card, photoId, steps, offline }: { card: SprayProblemCard; photoId: string; steps: Steps | null; offline: boolean }) {
   const set = useHolds(photoId, true, true).data;
-  const { url, failed, retry } = usePhotoUrl(photoId);
-  const [k, setK] = useState(1);
   const holds = new Map((set?.holds ?? []).map((h) => [h.id, h.points]));
   const marks = decodeCardHolds(card.holds).flatMap(({ h, r }) => {
     const points = holds.get(h);
     return points ? [{ id: h, role: r, points, removed: false }] : [];
   });
-  const ratio = { aspectRatio: set ? `${set.width} / ${set.height}` : '4 / 3', maxHeight: '70dvh' };
   return (
     <article data-problem-placeholder={card.id} className="flex flex-col pb-6">
-      <p className="px-4 pt-3 pb-3 text-[15px] text-fg-muted">
-        {gradeLabelOf(card.grade, 'boulder')} · {footRuleLabel(card.footRule.key as FootRuleKey, card.footRule.text)}
-      </p>
-      {card.benchmark && <div className="px-4 pb-2"><BenchmarkBadge /></div>}
-      {offline && <p role="status" className="px-4 pb-2 text-[13px] text-fg-muted">{offlineCached}</p>}
-      {steps && <StepRow steps={steps} />}
-      {url && set ? (
-        <PhotoViewer photo={set} url={url} alt={`Photo of the wall with the holds of ${card.name}`} mode="view" wheel="gated" touch="pan-y" onSettle={(v) => setK(v.k)} className="w-full bg-tile" style={ratio}>
-          <ProblemLayer holds={marks} photo={set} k={k} dim chosen={null} />
-        </PhotoViewer>
-      ) : failed ? (
-        <Quiet>
-          <p role="alert" className="text-[17px] font-semibold">Couldn't load the photo.</p>
-          <button type="button" onClick={retry} className={TEXT_BUTTON}>Try again</button>
-        </Quiet>
-      ) : (
-        <div className="grid w-full place-items-center bg-tile text-[15px] text-fg-muted" style={ratio} aria-busy="true">Loading the photo</div>
-      )}
-      <p className="px-4 pt-3 text-[13px] text-fg-muted">Set by {card.setter?.name ?? anon}</p>
+      <Photo photoId={photoId} photo={set ?? null} marks={marks} alt={`Photo of the wall with the holds of ${card.name}`} dim overlay={steps && <Step steps={steps} />} />
+      <Panel>
+        {offline && <p role="status" className="px-4 pt-2 text-[13px] text-fg-muted">{offlineCached}</p>}
+        <p className="px-4 pt-2 text-[28px] leading-none font-semibold">{gradeLabelOf(card.grade, 'boulder')}</p>
+        <p className="px-4 pt-3 text-[15px]">Set by {card.setter?.name ?? anon}</p>
+        <p className="px-4 text-[13px] text-fg-muted">{footRuleLabel(card.footRule.key as FootRuleKey, card.footRule.text)}</p>
+        {card.benchmark && <div className="px-4 pt-2"><BenchmarkBadge /></div>}
+      </Panel>
     </article>
   );
 }
@@ -228,20 +210,124 @@ export function ResetBanner({ p, go }: { p: SprayProblem; go: (href: string) => 
 
 type Tab = 'activity' | 'comments';
 
-/** Logging, your logs, the grade, and Activity / Comments for a published problem. The page keys it by problem, so Next and Previous start fresh. */
-function SocialPanels({ p }: { p: SprayProblem }) {
-  const social = useSocial(p.id, !p.hidden).data;
-  const pending = usePendingLogs(p.id);
-  const [tab, setTab] = useState<Tab>('activity');
-  return (
+/** Who set it, when, on what: the way to their other problems on this wall when they have an account. */
+function SetterRow({ p, go }: { p: SprayProblem; go: (href: string) => void }) {
+  const name = p.setter?.name ?? anon;
+  const userId = p.setter?.userId ?? null;
+  const wallHref = `/spray/${encodeURIComponent(p.wall.id)}`;
+  const angle = `${p.wall.angleDeg}°`;
+  const facts = [
+    ...(p.publishedAt === null ? [] : [dateLine(p.publishedAt, Date.now())]),
+    footRuleLabel(p.footRule.key as FootRuleKey, p.footRule.text),
+    p.wall.name.includes(angle) ? p.wall.name : `${p.wall.name} ${angle}`,
+  ].join(' · ');
+  const body = (
     <>
-      <SprayLogPanel problem={p} social={social} pending={pending.rows} onQueued={pending.reload} />
-      {!p.hidden && (
-        <>
-          <YourLogs logs={social?.you.logs ?? []} pending={pending.rows} problemId={p.id} publishedAt={p.publishedAt} onQueueChange={pending.reload} />
-          {social && <CrowdGrade grade={p.grade} crowd={social.crowd} history={social.history} voted={social.you.vote} />}
-          <div className="flex px-4 pt-4 pb-2">
-            <Segmented
+      <Avatar name={name} you={p.own} />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-[15px] font-semibold">Set by {name}</span>
+        <span className="text-[13px] text-fg-muted">{facts}</span>
+      </span>
+      {userId && <RemixIcon name="arrowRightS" className="size-5 shrink-0 text-fg-muted" />}
+    </>
+  );
+  const row = 'flex min-h-12 items-center gap-3 px-4 py-3';
+  return (
+    <div data-set-by className="mt-3 border-t border-hair">
+      {userId ? (
+        <a
+          data-more-by=""
+          href={wallHref}
+          aria-label={`Set by ${name}. ${moreBy(name)}`}
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+            e.preventDefault();
+            // The wall page's address has no filters, so the setter travels in the session and shows as a removable chip.
+            showSetter(p.wall.id, { id: userId, name }, KNOWN);
+            go(wallHref);
+          }}
+          className={`vekt-press ${row} ${FOCUS_RING}`}
+        >
+          {body}
+        </a>
+      ) : (
+        <div className={row}>{body}</div>
+      )}
+    </div>
+  );
+}
+
+/** The page keys it by problem, so Next and Previous start fresh. */
+function Loaded({ p, go, steps, offline, menu, onCloseMenu }: { p: SprayProblem; go: (href: string) => void; steps: Steps | null; offline: boolean; menu: boolean; onCloseMenu: () => void }) {
+  const published = p.status === 'published';
+  const open = published && !p.hidden;
+  const actions = useProblemActions();
+  const social = useSocial(p.id, open).data;
+  const pending = usePendingLogs(p.id);
+  const lists = useProblemLists(p.id, published);
+  const listActions = useListActions();
+  const [dim, setDim] = useDim();
+  const [tab, setTab] = useState<Tab>('activity');
+  const [benchmark, setBenchmark] = useState<boolean>();
+  const [status, setStatus] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const removed = p.holds.filter((h) => h.removed).length;
+  const wallHref = `/spray/${encodeURIComponent(p.wall.id)}`;
+
+  async function run(job: () => Promise<unknown>, message: (e: unknown) => string = saveError) {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    setStatus('');
+    onCloseMenu();
+    try {
+      await job();
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <article data-problem-page={p.id} className="flex flex-col pb-6">
+      <Photo
+        photoId={p.photo.id}
+        photo={p.photo}
+        marks={p.holds}
+        alt={`Photo of ${p.wall.name}, the ${p.wall.angleDeg}° spray wall at ${p.gym.name}, with the holds of ${p.name}`}
+        dim={dim}
+        overlay={steps && <Step steps={steps} />}
+      />
+      <Panel>
+        <ResetBanner p={p} go={go} />
+        {offline && <p role="status" className="px-4 pt-2 text-[13px] text-fg-muted">{offlineCached}</p>}
+        {p.status === 'draft' && <p data-draft className="px-4 pt-2 text-[13px] text-fg-muted">Draft</p>}
+        {p.hidden && !published && <p data-hidden role="status" className="px-4 pt-2 text-[15px]">{hiddenLine}</p>}
+        <SendBar problem={p} social={social} pending={pending.rows} onQueued={pending.reload} />
+        {published && <ProblemListActions problemId={p.id} wallId={p.wall.id} like={p.hidden ? null : <LikeButton problemId={p.id} social={social} onError={setError} />} />}
+        {status && <p role="status" className="px-4 pt-2 text-[15px]">{status}</p>}
+        {error && <p role="alert" className="px-4 pt-2 text-[15px] leading-[1.4]">{error}</p>}
+        {removed > 0 && <p className="px-4 pt-3 text-[15px] leading-[1.4] text-fg-muted">{removedLine(removed)}</p>}
+        <SetterRow p={p} go={go} />
+        <p data-role-list className="sr-only">{roleSummaryText(roleCounts(p.holds.map((h) => ({ r: h.role }))))}</p>
+        {(p.benchmark || p.tags.length > 0) && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-2">
+            {p.benchmark && <BenchmarkBadge />}
+            {p.tags.length > 0 && (
+              <ul className="flex flex-wrap gap-x-3 text-[13px] text-fg-muted">
+                {p.tags.map((t) => (
+                  <li key={t}>{tagName(BUILTIN_SETTER_TAGS, t)}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+        {p.description && <p className="px-4 pb-3 text-[15px] leading-[1.4] whitespace-pre-line">{p.description}</p>}
+        {open && (
+          <>
+            <UnderlineTabs
               label="Show"
               value={tab}
               options={[
@@ -250,117 +336,39 @@ function SocialPanels({ p }: { p: SprayProblem }) {
               ]}
               onChange={setTab}
             />
-          </div>
-          {tab === 'activity' ? <SprayActivity problemId={p.id} /> : <SprayComments problemId={p.id} canPost />}
-        </>
-      )}
-    </>
-  );
-}
-
-function Loaded({ p, go, steps, offline }: { p: SprayProblem; go: (href: string) => void; steps: Steps | null; offline: boolean }) {
-  const actions = useProblemActions();
-  const [dim, setDim] = useDim();
-  const [k, setK] = useState(1);
-  const [ask, setAsk] = useState<'delete' | null>(null);
-  const [report, setReport] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  const [busy, setBusy] = useState(false);
-  const removed = p.holds.filter((h) => h.removed).length;
-  const rule = footRuleLabel(p.footRule.key as FootRuleKey, p.footRule.text);
-  const wallHref = `/spray/${encodeURIComponent(p.wall.id)}`;
-
-  async function run(job: () => Promise<unknown>, then?: () => void) {
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await job();
-      then?.();
-    } catch (e) {
-      setError(e);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <article data-problem-page={p.id} className="flex flex-col pb-6">
-      <p className="px-4 pt-3 pb-3 text-[15px] text-fg-muted">
-        {gradeLabelOf(p.grade, 'boulder')} · {rule} · {p.wall.name} {p.wall.angleDeg}°
-      </p>
-      {p.benchmark && <div className="px-4 pb-2"><BenchmarkBadge /></div>}
-      {offline && <p role="status" className="px-4 pb-2 text-[13px] text-fg-muted">{offlineCached}</p>}
-      {steps && <StepRow steps={steps} />}
-      <Photo p={p} dim={dim} k={k} onSettle={(s) => setK(s.k)} />
-      <ResetBanner p={p} go={go} />
-      <DimSwitch on={dim} onChange={setDim} />
-      <Legend />
-      <p data-role-list className="px-4 text-[15px] leading-[1.4]">{roleSummaryText(roleCounts(p.holds.map((h) => ({ r: h.role }))))}</p>
-      {removed > 0 && <p className="px-4 pt-1 text-[15px] leading-[1.4] text-fg-muted">{removedLine(removed)}</p>}
-      {p.tags.length > 0 && (
-        <ul className="flex flex-wrap gap-2 px-4 pt-3">
-          {p.tags.map((t) => (
-            <li key={t} className="inline-flex min-h-8 items-center rounded-full border border-hair-strong px-3 text-[13px]">{tagName(BUILTIN_SETTER_TAGS, t)}</li>
-          ))}
-        </ul>
-      )}
-      {p.description && <p className="px-4 pt-3 text-[15px] leading-[1.4] whitespace-pre-line">{p.description}</p>}
-      <p className="px-4 pt-3 text-[13px] text-fg-muted">Set by {p.setter?.name ?? anon}</p>
-      {p.setter?.userId && (
-        <div className="px-2">
-          <a
-            data-more-by=""
-            href={wallHref}
-            onClick={(e) => {
-              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-              e.preventDefault();
-              // The wall page's address has no filters, so the setter travels in the session and shows as a removable chip.
-              showSetter(p.wall.id, { id: p.setter!.userId!, name: p.setter!.name }, KNOWN);
-              go(wallHref);
-            }}
-            className={TEXT_BUTTON}
-          >
-            {moreBy(p.setter.name)}
-          </a>
-        </div>
-      )}
-      {p.status === 'draft' && <p data-draft className="px-4 pt-1 text-[13px] text-fg-muted">Draft</p>}
-      {p.hidden && p.status !== 'published' && <p data-hidden role="status" className="px-4 pt-1 text-[15px]">{hiddenLine}</p>}
-      {p.status === 'published' && <SocialPanels key={p.id} p={p} />}
-      {p.status === 'published' && <ProblemListActions key={p.id} problemId={p.id} wallId={p.wall.id} />}
-      {error !== null && <p role="alert" className="px-4 pt-3 text-[15px]">{saveError(error)}</p>}
-      {ask === 'delete' && (
-        <Ask
-          text="Delete this problem? It will be taken off the wall for everyone."
-          yes="Delete"
-          no="Cancel"
-          onYes={() => {
-            setAsk(null);
-            void run(() => actions.remove(p.id), () => go(wallHref));
-          }}
-          onNo={() => setAsk(null)}
+            {tab === 'activity' ? (
+              <>
+                <YourLogs logs={social?.you.logs ?? []} pending={pending.rows} problemId={p.id} publishedAt={p.publishedAt} onQueueChange={pending.reload} />
+                <SprayActivity problemId={p.id} />
+              </>
+            ) : (
+              <SprayComments problemId={p.id} canPost />
+            )}
+          </>
+        )}
+      </Panel>
+      {menu && (
+        <ProblemMenu
+          p={p}
+          go={go}
+          dim={dim}
+          onDim={setDim}
+          busy={busy || offline}
+          lists={lists.data ? { benchmark: benchmark ?? lists.data.benchmark, canBenchmark: lists.data.canBenchmark } : undefined}
+          onClose={onCloseMenu}
+          onBenchmark={(on) =>
+            void run(async () => {
+              const a = await listActions.benchmark(p.id, on);
+              setBenchmark(a.benchmark);
+              setStatus(listsCopy.benchmarkStatus(a.benchmark));
+            }, listsCopy.listError)
+          }
+          onHide={(hidden) => void run(() => actions.hide(p.id, hidden))}
+          onDelete={() => void run(async () => {
+            await actions.remove(p.id);
+            go(wallHref);
+          })}
         />
-      )}
-      {p.own && !p.canDelete && <p data-has-sends className="px-4 pt-3 text-[15px] leading-[1.4] text-fg-muted">{hasSends}</p>}
-      <div className="flex flex-wrap gap-2 px-4 pt-4">
-        {p.canEdit && !(p.own && p.hidden) && (
-          <A href={`/spray/problem/${encodeURIComponent(p.id)}/edit`} go={go} className={BTN}>Edit</A>
-        )}
-        {p.canDelete && ask === null && (
-          <button type="button" disabled={busy} onClick={() => setAsk('delete')} className={BTN}>Delete</button>
-        )}
-        {p.canHide && (
-          <button type="button" disabled={busy} onClick={() => void run(() => actions.hide(p.id, !p.hidden))} className={BTN}>{p.hidden ? 'Show again' : 'Hide'}</button>
-        )}
-        {!p.own && (
-          <button type="button" onClick={() => setReport(true)} className={BTN}>Report</button>
-        )}
-      </div>
-      {report && (
-        <Sheet title="Report problem" onClose={() => setReport(false)}>
-          <ReportSheet target={{ type: 'spray_problem', id: p.id }} onDone={() => setReport(false)} onSent={() => go(wallHref)} />
-        </Sheet>
       )}
     </article>
   );
@@ -372,6 +380,7 @@ export function ProblemViewView({ problemId, list, go, back }: { problemId: stri
   const user = me.data ?? undefined;
   const ok = user?.profileComplete === true;
   const q = useProblem(problemId, ok);
+  const [menu, setMenu] = useState(false);
   const parsed = list ? parseBrowseKey(list) : null;
   const browse = useBrowse(parsed?.photoId ?? null, parsed?.query ?? DEFAULT_BROWSE, ok && parsed !== null);
   const pages = parsed ? (browse.data?.pages ?? []) : [];
@@ -399,7 +408,7 @@ export function ProblemViewView({ problemId, list, go, back }: { problemId: stri
         <A href="/onboarding" go={go} className="vekt-cta text-[15px]">{user ? 'Finish profile' : 'Sign in'}</A>
       </Quiet>
     );
-  else if (q.data) body = <Loaded p={q.data} go={go} steps={steps} offline={offline} />;
+  else if (q.data) body = <Loaded key={q.data.id} p={q.data} go={go} steps={steps} offline={offline} menu={menu} onCloseMenu={() => setMenu(false)} />;
   else if (q.data === null)
     body = (
       <Quiet>
@@ -425,7 +434,7 @@ export function ProblemViewView({ problemId, list, go, back }: { problemId: stri
     );
 
   return (
-    <Frame title={q.data?.name ?? card?.name ?? 'Problem'} back={back}>
+    <Frame title={q.data?.name ?? card?.name ?? 'Problem'} back={back} action={ok && q.data ? <MoreButton onClick={() => setMenu(true)} /> : undefined}>
       <div className="absolute inset-0 flex flex-col overflow-y-auto">
         <div className="mx-auto flex min-h-full w-full max-w-xl shrink-0 flex-col">{body}</div>
       </div>
