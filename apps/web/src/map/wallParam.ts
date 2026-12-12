@@ -29,12 +29,21 @@ export function withoutLogParam(search: Record<string, unknown>): Record<string,
   return rest;
 }
 
-/** The map route's search: a view, the Log ask, and the wall to open (the climb page's back control). Anything else is dropped. */
-export function homeSearch(search: Record<string, unknown>): { view?: MapView; log?: true; wall?: string } {
+/** The zone the Log list is narrowed to (`?zone=`), so Back from a climb page comes back to the same list. */
+export function zoneFromSearch(search: unknown): string | null {
+  const zone = (search as { zone?: unknown } | null)?.zone;
+  return typeof zone === 'string' && zone !== '' ? zone : null;
+}
+
+/** The map route's search: a view, the Log screen and its zone, and the wall to open (the climb page's back control). Anything else is dropped. */
+export function homeSearch(search: Record<string, unknown>): { view?: MapView; log?: true; zone?: string; wall?: string } {
   const wall = wallFromSearch(search);
+  const log = logFromSearch(search);
+  const zone = log ? zoneFromSearch(search) : null;
   return {
     ...(search.view === 'individual' || search.view === 'crew' ? { view: search.view as MapView } : {}),
-    ...(logFromSearch(search) ? { log: true as const } : {}),
+    ...(log ? { log: true as const } : {}),
+    ...(zone ? { zone } : {}),
     ...(wall ? { wall } : {}),
   };
 }

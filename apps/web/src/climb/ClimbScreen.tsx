@@ -2,12 +2,20 @@
 // log, try and project actions as the wall sheet (same queues). A core screen: no XP, territory, scout, bounty or
 // first-ascent content, whether the game is on or off. `ClimbView` is route-free (tests render it with the data
 // mocked); `ClimbScreen` is the route.
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useRouter } from '@tanstack/react-router';
-import { gradeLabelOf, holdName, isGymSlug, type ClimbPage, type GymSlug } from '@vekt/shared';
+import { gradeLabelOf, holdName, isGymSlug, sessionId, type ClimbPage, type GymPayload, type GymSlug } from '@vekt/shared';
 import { useState, type ReactNode } from 'react';
-import { dayFor, earliestDay, gymToday, type LogWhen } from '../log/checkIn';
-import { LogWhenPicker } from '../log/LogWhenPicker';
+import { dayFor, earliestDay, gymToday } from '../log/checkIn';
+import { saveNote } from '../log/NoteStep';
+import { saveRating } from '../log/RateStep';
+import { rateQueue } from '../log/rateQueue';
+import { ordinal } from '../log/TickRows';
+import { fetchGym, noRetryIfMissing } from '../gym/fetchGym';
+import { GymMap } from '../map/GymMap';
+import { zoneShapes } from '../map/zoneOutlines';
+import { SESSIONS_KEY, useSessions } from '../sessions/useSessions';
+import { LogSendSheet, type LogSendChoice } from './LogSendSheet';
 import { Frame } from '../design/Frame';
 import { RemixIcon } from '../design/remixIcons';
 import { pressFeedback } from '../design/haptics';
@@ -15,7 +23,6 @@ import { GYM_TZ, quiet } from '../feed/cards/parts';
 import { useGym } from '../gym/GymContext';
 import { LogResultLine, notices, type LogResult } from '../map/WallSheet';
 import { shortDate } from '../map/territoryCopy';
-import { TryStrip } from '../projects/TryStrip';
 import { useClimbState, useProjectToggle, useTry } from '../projects/useClimbState';
 import { TagOnly, tagRunFor } from '../log/TagOnly';
 import type { TickRun } from '../log/TickMoment';
@@ -55,27 +62,76 @@ function Quiet({ children }: { children: ReactNode }) {
 export const dotColours = (first: string, second: string | null): string[] =>
   second && second.toLowerCase() !== first.toLowerCase() ? [first, second] : [first];
 
-type Facts = Pick<ClimbPage, 'id' | 'wallId' | 'wallName' | 'grade' | 'holdColor' | 'holdColor2'>;
+type Facts = Pick<ClimbPage, 'id' | 'wallId' | 'wallName' | 'grade' | 'holdColor' | 'holdColor2' | 'gymSlug'>;
 
-/** Colour dot(s), grade and hold name, then the wall. */
-function Head({ c }: { c: Facts }) {
-  const colour = holdName(c.holdColor);
+/** The gym's walls and climbs: the map's own query, so a page opened from the map has them already. */
+function useGymFor(slug: string) {
+  return useQuery({ queryKey: ['gym', slug], queryFn: () => fetchGym(slug as GymSlug), retry: noRetryIfMissing, staleTime: 60_000, enabled: isGymSlug(slug) });
+}
+
+const NO_LAYERS: never[] = [];
+const NO_FLIPS = new Map<string, number>();
+const HERO_FREE = (size: [number, number]): [number, number, number, number] => [16, 24, size[0] - 16, size[1] - 8];
+
+/** The map closed in on this climb, where a Kaya page has its photo (we have none). Still: the map tab is where it moves. */
+function Hero({ c }: { c: Facts }) {
+  const payload = useGymFor(c.gymSlug).data;
+  if (!payload?.walls.some((w) => w.id === c.wallId)) return null;
   return (
-    <div data-climb-head className="flex items-center gap-3 px-4 pt-5">
-      <span className="flex shrink-0 -space-x-1.5" aria-hidden="true">
-        {dotColours(c.holdColor, c.holdColor2).map((hex) => (
-          <span key={hex} data-hold-dot className="size-5 rounded-full ring-1 ring-fg/50" style={{ backgroundColor: hex }} />
-        ))}
-      </span>
-      <div className="flex min-w-0 flex-col">
-        <h2 className="truncate text-[22px] leading-tight font-semibold">{[c.grade, colour].filter(Boolean).join(' ')}</h2>
-        <p className="truncate text-[15px] text-fg-muted">{c.wallName}</p>
-      </div>
+    <div data-climb-hero aria-hidden="true" inert className="pointer-events-none relative h-[220px] shrink-0 overflow-hidden border-b border-hair">
+      <GymMap
+        payload={payload}
+        layers={NO_LAYERS}
+        flips={NO_FLIPS}
+        selectedWallId={c.wallId}
+        pickedClimbId={c.id}
+        onSelectWall={() => undefined}
+        sheetUp={false}
+        flatWalls
+        zoneLines
+        freeArea={HERO_FREE}
+        still
+      />
     </div>
   );
 }
 
-/** Log send, Flash and the try and project strip, on the wall sheet's queues. */
+/** "Hummingbird / Hummingbird 11 · 6th from left": the zone and wall from the gym's data, the wall alone without it. */
+export function whereOf(c: Facts, payload: GymPayload | undefined): { crumb: string; place: string | null } {
+  const wall = payload?.walls.find((w) => w.id === c.wallId);
+  const zone = wall?.regionId && payload ? zoneShapes(payload.walls, payload.gym.pads).find((z) => z.id === wall.regionId)?.name : undefined;
+  const onWall = (payload?.climbs ?? []).filter((x) => x.wallId === c.wallId && !x.isFeature).sort((a, b) => a.spatialIndex - b.spatialIndex);
+  const n = onWall.findIndex((x) => x.id === c.id) + 1;
+  return { crumb: [zone, c.wallName].filter(Boolean).join(' / '), place: n > 0 ? `${ordinal(n)} from left` : null };
+}
+
+/** The path to the climb, the colour and grade, then where it is, when it was set and how many have sent it. */
+function Head({ c, p }: { c: Facts; p: ClimbPage | null }) {
+  const payload = useGymFor(c.gymSlug).data;
+  const { crumb, place } = whereOf(c, payload);
+  const meta = [place, p ? (p.setDate ? `Set ${shortDate(p.setDate, GYM_TZ)}` : null) : null, p ? `${p.sends} ${p.sends === 1 ? 'send' : 'sends'}` : null].filter(Boolean).join(' · ');
+  return (
+    <div data-climb-head className="flex flex-col px-4 pt-5">
+      <p data-climb-crumb className="truncate text-[12px] font-semibold tracking-wide text-yours uppercase">
+        {crumb}
+      </p>
+      <h2 className="mt-1 flex items-center gap-2.5 text-[26px] leading-tight font-semibold uppercase">
+        <span className="flex shrink-0 -space-x-1.5" aria-hidden="true">
+          {dotColours(c.holdColor, c.holdColor2).map((hex) => (
+            <span key={hex} data-hold-dot className="size-5 rounded-full ring-1 ring-fg/50" style={{ backgroundColor: hex }} />
+          ))}
+        </span>
+        <span className="truncate">{[holdName(c.holdColor), c.grade].filter(Boolean).join(' ')}</span>
+      </h2>
+      {meta && <p className="mt-1 text-[14px] text-fg-muted tabular-nums">{meta}</p>}
+    </div>
+  );
+}
+
+const CARD = 'flex min-h-[88px] flex-col rounded-[14px] border border-hair bg-tile px-3 py-2.5';
+const CARD_LABEL = 'pb-1.5 text-[11px] font-semibold tracking-wide uppercase';
+
+/** Your history and the map, then Log send (its sheet), one-tap Try and the rest under ⋯; on the wall sheet's queues. */
 function Actions({ c, gym, youSent, setDate }: { c: Facts; gym: GymSlug; youSent: boolean; setDate: number | null }) {
   const me = useMe();
   const qc = useQueryClient();
@@ -83,18 +139,23 @@ function Actions({ c, gym, youSent, setDate }: { c: Facts; gym: GymSlug; youSent
   const canLog = me.data?.profileComplete === true;
   const climbState = useClimbState(gym, canLog, me.data?.id).data?.climbs;
   const state = climbState?.[c.id];
-  const hasProjects = Object.values(climbState ?? {}).some((x) => x.project);
   const sentIds = useSent(gym, canLog).data;
   const addTry = useTry(gym);
   const toggleProject = useProjectToggle(gym);
+  const router = useRouter();
   const [done, setDone] = useState<'sent' | 'flash' | null>(null);
   const [result, setResult] = useState<LogResult | null>(null);
   const [busy, setBusy] = useState(false);
-  const [when, setWhen] = useState<LogWhen>('today');
+  const [sheet, setSheet] = useState(false);
+  const [more, setMore] = useState(false);
   const [tagRun, setTagRun] = useState<TickRun | null>(null);
   const tries = state?.tries ?? 0;
   const sent = done !== null || youSent || Boolean(sentIds?.has(c.id));
-  const name = `${c.grade} ${holdName(c.holdColor)}`.trim();
+  const name = [holdName(c.holdColor), c.grade].filter(Boolean).join(' ');
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: climbPageKey(c.id) });
+    void qc.invalidateQueries({ queryKey: SESSIONS_KEY });
+  };
 
   if (!me.data) {
     return (
@@ -114,26 +175,36 @@ function Actions({ c, gym, youSent, setDate }: { c: Facts; gym: GymSlug; youSent
       </div>
     );
   }
+  const userId = me.data.id;
 
-  async function onLog(flash: boolean) {
-    if (busy || !me.data) return;
+  async function onLog(choice: LogSendChoice) {
+    if (busy) return;
     setBusy(true);
-    const isFlash = flash && tries === 0;
+    const isFlash = choice.flash && tries === 0 && !sent;
     const clientId = crypto.randomUUID();
     const tappedAt = Date.now();
-    const day = dayFor(when, GYM_TZ);
-    setWhen('today');
-    setDone(isFlash ? 'flash' : 'sent');
+    const day = dayFor(choice.when, GYM_TZ);
     setResult({ sends: 1, xp: 0, state: 'syncing' });
     const outcome: LogOutcome = await log(
-      [{ clientId, climbId: c.id, isFlash, isRepeat: false, tappedAt, ...(day ? { day } : {}), ...(tries > 0 ? { tries } : {}) }],
+      [{ clientId, climbId: c.id, isFlash, isRepeat: false, tappedAt, ...(day ? { day } : {}), ...(choice.tries > 0 ? { tries: choice.tries } : {}) }],
       // Today's position says nothing about an earlier day: that send goes out with none.
       day ? false : cachedFix(),
     ).catch(() => ({ status: 'failed' }) as const);
-    void qc.invalidateQueries({ queryKey: climbPageKey(c.id) });
+    refresh();
     setResult(outcome.status === 'synced' ? { sends: 1, xp: 0, state: 'saved', outcome } : { sends: 1, xp: 0, state: outcome.status, outcome });
-    // Nothing was saved: take the Sent mark back (the notice below says why).
-    if (sendFailed(outcome)) setDone(null);
+    setBusy(false);
+    // Nothing was saved: the sheet stays open with the reason, and what was typed in it.
+    if (sendFailed(outcome)) return;
+    setDone(isFlash ? 'flash' : 'sent');
+    setSheet(false);
+    // The rating and the note wait in their queues until the send is on the server.
+    // Once the rating is through, the page reads it back so the panel below shows it.
+    if (Object.keys(choice.rating).length > 0)
+      void saveRating(userId, c.id, choice.rating)
+        .then((kept) => (kept ? rateQueue.flush(userId) : undefined))
+        .then(() => qc.invalidateQueries({ queryKey: climbPageKey(c.id) }))
+        .catch(() => undefined);
+    if (choice.note) void saveNote(userId, clientId, choice.note);
     const run: TickRun = {
       id: tappedAt,
       wallId: c.wallId,
@@ -141,54 +212,137 @@ function Actions({ c, gym, youSent, setDate }: { c: Facts; gym: GymSlug; youSent
       sends: 1,
       startedAt: tappedAt,
       // Nothing is scouted from this page.
-      scoutables: [{ clientId, climbId: c.id, grade: c.grade, holdName: holdName(c.holdColor), holdColor: c.holdColor, canScout: false, tries: tries > 0 ? tries : undefined, project: state?.project ?? false }],
+      scoutables: [{ clientId, climbId: c.id, grade: c.grade, holdName: holdName(c.holdColor), holdColor: c.holdColor, canScout: false, tries: choice.tries > 0 ? choice.tries : undefined, project: state?.project ?? false }],
     };
     setTagRun(tagRunFor(run, outcome));
-    setBusy(false);
   }
 
+  const notes = result ? notices(result) : [];
+  const noticeLines = notes.map((n) => (
+    <p key={n.code} role="status" data-climb-notice className="max-w-[44ch] pt-3 text-[13px] leading-[1.35] text-fg-muted">
+      {n.text}
+    </p>
+  ));
   return (
-    <div data-climb-actions className="flex flex-col gap-2 px-4 pt-3">
-      <LogWhenPicker value={when} onChange={setWhen} min={earliestDay(setDate, GYM_TZ)} max={gymToday(GYM_TZ)} />
-      {sent && (
-        <p className="flex items-center gap-1.5 text-[15px] font-semibold text-yours">
-          <RemixIcon name="check" className="size-5" />
-          <span data-climb-sent-mark>{done === 'flash' ? 'Flashed' : 'Sent'}</span>
-        </p>
-      )}
+    <div data-climb-actions className="flex flex-col gap-3 px-4 pt-4">
+      <div className="grid grid-cols-2 gap-2.5">
+        <div data-climb-history className={CARD}>
+          <span className={CARD_LABEL}>Your history</span>
+          <span className="flex justify-between text-[14px] text-fg-muted">
+            Tries <span data-tries={tries} className="font-semibold text-fg tabular-nums">{tries || '–'}</span>
+          </span>
+          <span className="flex justify-between text-[14px] text-fg-muted">
+            Sent
+            {sent ? (
+              <span data-climb-sent-mark className="font-semibold text-yours">
+                {done === 'flash' ? 'Flashed' : 'Yes'}
+              </span>
+            ) : (
+              <span className="font-semibold text-fg">–</span>
+            )}
+          </span>
+        </div>
+        <button type="button" onClick={() => void router.navigate({ href: mapHref(c.wallId, c.gymSlug) })} data-climb-map className={`${CARD} vekt-press text-left`}>
+          <span className={CARD_LABEL}>Map</span>
+          <span className="flex flex-1 items-end justify-between text-[14px] font-medium">
+            Show on the map
+            <RemixIcon name="arrowRightS" className="size-5" />
+          </span>
+        </button>
+      </div>
       <div className="flex items-center gap-2">
         {/* On a sent climb Log send logs a repeat, as the wall sheet does. */}
-        <button type="button" data-log-send disabled={busy} onPointerDown={() => pressFeedback('tick')} onClick={() => void onLog(false)} className="vekt-cta h-11 px-5 text-[15px]">
+        <button type="button" data-log-send disabled={busy} onPointerDown={() => pressFeedback('tick')} onClick={() => setSheet(true)} className="vekt-cta h-12 flex-[1.3] text-[15px]">
           Log send
         </button>
-        {!sent && tries === 0 && (
-          <button type="button" data-log-flash disabled={busy} onPointerDown={() => pressFeedback('tick')} onClick={() => void onLog(true)} className="vekt-chip px-3 text-[14px]">
-            <RemixIcon name="flash" className="size-4" />
-            <span>Flash</span>
-          </button>
-        )}
+        <button
+          type="button"
+          data-climb-try
+          onPointerDown={() => pressFeedback('tick')}
+          onClick={() => addTry.mutate({ climbId: c.id, delta: 1 }, { onSettled: refresh })}
+          className="vekt-chip h-12 flex-1 justify-center text-[15px] font-semibold"
+        >
+          Try
+        </button>
+        <button type="button" data-climb-more aria-label="More" onClick={() => setMore(true)} className="vekt-chip size-12 shrink-0 justify-center px-0">
+          <RemixIcon name="moreVertical" className="size-5" />
+        </button>
       </div>
-      {result && <LogResultLine result={result} gameOn={false} />}
-      {result && notices(result).map((n) => (
-        <p key={n.code} role="status" data-climb-notice className="max-w-[44ch] text-[13px] leading-[1.35] text-fg-muted">
-          {n.text}
-        </p>
-      ))}
-      {/* TryStrip indents its row (pl-6) for the wall sheet's grid; this page has no such grid, so pull it back. */}
-      <div className="-ml-6">
-        <TryStrip
-          climbId={c.id}
+      {result && !sheet && <LogResultLine result={result} gameOn={false} />}
+      {!sheet && noticeLines}
+      {sheet && (
+        <LogSendSheet
           name={name}
+          grade={c.grade}
           tries={tries}
-          project={state?.project ?? false}
-          hasProjects={hasProjects}
-          onTry={() => addTry.mutate({ climbId: c.id, delta: 1 })}
-          onUndo={() => addTry.mutate({ climbId: c.id, delta: -1 })}
-          onProject={(on) => toggleProject.mutate({ climbId: c.id, on })}
+          canFlash={tries === 0 && !sent}
+          min={earliestDay(setDate, GYM_TZ)}
+          max={gymToday(GYM_TZ)}
+          busy={busy}
+          notice={noticeLines}
+          onDone={(choice) => void onLog(choice)}
+          onCancel={() => setSheet(false)}
         />
-      </div>
-      {tagRun && me.data && <TagOnly key={tagRun.id} run={tagRun} userId={me.data.id} onDone={() => setTagRun(null)} />}
+      )}
+      {more && (
+        <Sheet title={name} onClose={() => setMore(false)}>
+          <div className="flex flex-col">
+            <button
+              type="button"
+              data-project
+              aria-pressed={state?.project ?? false}
+              onClick={() => {
+                toggleProject.mutate({ climbId: c.id, on: !(state?.project ?? false) });
+                setMore(false);
+              }}
+              className="vekt-press min-h-12 text-left text-[16px]"
+            >
+              {state?.project ? 'Remove from projects' : 'Add to projects'}
+            </button>
+            {tries > 0 && (
+              <button
+                type="button"
+                data-try-undo
+                onClick={() => {
+                  addTry.mutate({ climbId: c.id, delta: -1 }, { onSettled: refresh });
+                  setMore(false);
+                }}
+                className="vekt-press min-h-12 border-t border-hair text-left text-[16px]"
+              >
+                Take back a try
+              </button>
+            )}
+          </div>
+        </Sheet>
+      )}
+      {tagRun && <TagOnly key={tagRun.id} run={tagRun} userId={userId} tagsOnly onDone={() => setTagRun(null)} />}
     </div>
+  );
+}
+
+/** Today's session at this gym, once it has a send or a try: tap for the session's page. */
+function SessionPill({ gym }: { gym: string }) {
+  const me = useMe();
+  const sessions = useSessions(Boolean(me.data)).data;
+  const today = gymToday(GYM_TZ);
+  const s = sessions?.sessions.find((x) => x.gym === gym && x.day === today);
+  const count = s ? s.sends + (s.tries ?? 0) : 0;
+  if (!me.data || !s || count === 0) return null;
+  return (
+    <Link
+      to="/session/$id"
+      params={{ id: sessionId(me.data.id, s.gym, s.day) }}
+      data-session-pill
+      className="vekt-press absolute right-3 bottom-3 z-30 flex items-center gap-2.5 rounded-full border border-hair-strong bg-tile py-1.5 pr-4 pl-1.5 shadow-lg"
+    >
+      <span className="grid size-9 place-items-center rounded-full bg-yours text-[15px] font-semibold text-bg tabular-nums">{count}</span>
+      <span className="flex flex-col leading-tight">
+        <span className="text-[14px] font-semibold">Today's session</span>
+        <span className="text-[12px] text-fg-muted">
+          {s.sends} {s.sends === 1 ? 'send' : 'sends'} · {s.tries ?? 0} {s.tries === 1 ? 'try' : 'tries'}
+        </span>
+      </span>
+    </Link>
   );
 }
 
@@ -278,7 +432,8 @@ function Body({ id }: { id: string }) {
   // One tree for both: Actions keeps its place (and its done/result/tag state) when the view flips between them.
   return (
     <article data-climb-page={c.id} className="flex min-h-full shrink-0 flex-col">
-      <Head c={c} />
+      <Hero c={c} />
+      <Head c={c} p={p} />
       {offline ? (
         <p data-climb-offline className={`${quiet} px-4 pt-4`}>Details show when you're online</p>
       ) : p && !p.live ? (
@@ -298,13 +453,15 @@ function Body({ id }: { id: string }) {
 
 /** The page for one climb id. Router-free: `back` is the back control. */
 export function ClimbView({ id, back }: { id: string; back?: ReactNode }) {
+  const { slug } = useGym();
   return (
     <Frame title="Climb" back={back}>
       <div className="absolute inset-0 flex flex-col overflow-y-auto">
-        <div className="mx-auto flex min-h-full w-full max-w-xl shrink-0 flex-col pb-6">
+        <div className="mx-auto flex min-h-full w-full max-w-xl shrink-0 flex-col pb-20">
           <Body id={id} />
         </div>
       </div>
+      <SessionPill gym={slug} />
     </Frame>
   );
 }

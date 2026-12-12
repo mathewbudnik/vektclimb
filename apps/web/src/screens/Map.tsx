@@ -26,7 +26,7 @@ import { useGymLive } from '../live/useGymLive';
 import { GymMap } from '../map/GymMap';
 import { GymSheet } from '../map/GymSheet';
 import { areaName } from '../map/areaName';
-import { logFromSearch, wallFromSearch, wallMayOpen, withoutWallParam } from '../map/wallParam';
+import { logFromSearch, wallFromSearch, wallMayOpen, withoutWallParam, zoneFromSearch } from '../map/wallParam';
 import { pendingWall } from '../map/pendingMarks';
 import { useBackLayers } from '../map/backLayers';
 import { countsTowardLine, dayOfMonth, everythingOpen, monthName, newThisWeek } from '../map/territoryCopy';
@@ -45,7 +45,7 @@ import { readMapView, writeMapView } from '../map/mapViewStorage';
 import { climberHex, readableInk, type MapView } from '../map/print';
 import { ViewSwitch } from '../map/ViewSwitch';
 import { CheckInStatus } from '../log/CheckInStatus';
-import { LogPicker } from '../log/LogPicker';
+import { LOG_SHEET_FRAC, LogList } from '../log/LogList';
 import { useWide, WallSheet } from '../map/WallSheet';
 import { SinceLastVisit } from '../replay/SinceLastVisit';
 import { mapSides, useMyReports } from '../safety/useNameFor';
@@ -59,6 +59,9 @@ export { GymNotFoundError, fetchGym };
 
 const NO_LAYERS: LayerStateDTO[] = [];
 const NO_FLIPS = new Map<string, number>();
+/** On the Log screen a phone's map frames walls and climbs in the half above the list; a wide screen's map already stops at the list. */
+const logFree = (size: [number, number], top: number): [number, number, number, number] =>
+  window.matchMedia('(min-width: 1024px)').matches ? [0, top, size[0], size[1] - 40] : [0, top, size[0], size[1] * (1 - LOG_SHEET_FRAC)];
 
 export function MapScreen() {
   const { slug, info } = useGym();
@@ -159,6 +162,16 @@ export function MapScreen() {
   // The tab bar's Log button (`?log=true`): the Log screen, a list of zones and walls (owner 2026-12-11: Log is its own
   // fast screen, not a second map). A wall opens the same sheet the map does; closing it comes back to the list.
   const logging = useRouterState({ select: (s) => logFromSearch(s.location.search) });
+  // The Log list's zone lives in the URL: a climb page opened from the list comes Back to the same list.
+  const logZone = useRouterState({ select: (s) => (logFromSearch(s.location.search) ? zoneFromSearch(s.location.search) : null) });
+  const setLogZone = useCallback(
+    (zone: string | null) => {
+      const { pathname, search } = router.state.location;
+      const { zone: _zone, ...rest } = search as Record<string, unknown>;
+      void router.navigate({ to: pathname, search: zone ? { ...rest, zone } : rest, replace: true } as never);
+    },
+    [router],
+  );
   useEffect(() => {
     if (logging) setZonesOpen(false);
   }, [logging]);
@@ -483,7 +496,8 @@ export function MapScreen() {
     body = (
       <div ref={mapRef} data-loadin={intro === 'wait' ? 'pending' : undefined} className="relative h-full overflow-hidden">
         {/* On phones the sheet is modal: the map and its controls behind it are inert. */}
-        <div data-map-region className="absolute inset-0" inert={Boolean(wall) && !wide}>
+        {/* On the Log screen a wide screen's map stops at the list's side panel. */}
+        <div data-map-region className={`absolute inset-0 ${logging ? 'lg:right-[440px]' : ''}`} inert={Boolean(wall) && !wide && !logging}>
         <GymMap
           key={payload.gym.slug}
           payload={payload}
@@ -500,7 +514,7 @@ export function MapScreen() {
           territory={gameOn ? (territory ?? undefined) : undefined}
           sides={sides}
           selectedAreaId={area}
-          onSelectArea={setArea}
+          onSelectArea={logging ? (id) => id && setLogZone(id) : setArea}
           stale={offline}
           sheetUp={zonesOpen && !wall}
           bounties={gameOn && view === 'individual' ? myBounties : undefined}
@@ -512,9 +526,13 @@ export function MapScreen() {
           chipsOff={Boolean(tick || payoff)}
           flatWalls={!gameOn}
           zoneLines={!gameOn}
+          onZone={logging ? (id) => { if (selected) close(); setLogZone(id); } : undefined}
+          freeArea={logging ? logFree : undefined}
+          coverFrac={logging ? LOG_SHEET_FRAC : undefined}
+          openZone={logging ? logZone : null}
           keyExtra={gameOn && view === 'individual' ? <IndividualKey layers={layers} viewer={viewer} bare /> : undefined}
           tools={
-            !wall && !zonesOpen ? (
+            !wall && !zonesOpen && !logging ? (
               <>
                 {(!gameOn || live.territory || offline) && <FilterButton count={filterOn} onClick={() => setFiltersOpen(true)} />}
                 {(!gameOn || live.territory || offline) && <ToolButton icon="sections" label="Walls" data-open-zones onClick={() => setZonesOpen(true)} />}
@@ -553,8 +571,27 @@ export function MapScreen() {
         {/* A focused climb: a tap anywhere on the map above the sheet lets go of it (the map itself is inert under a phone's sheet). */}
         {wall && picked && !wide && <button type="button" data-focus-off aria-label="Let go of the climb" onClick={() => setPicked(null)} className="absolute inset-0 cursor-default" />}
         {logging && (
-          <div className="absolute inset-0 z-[5]" inert={Boolean(wall) && !wide}>
-            <LogPicker walls={payload.walls} pads={payload.gym.pads} byWall={derived.byWall} sent={sentForFilter} onWall={setSelected} />
+          <div className="pointer-events-none absolute inset-0 z-[5] [&>*]:pointer-events-auto">
+            <LogList
+              gymName={info.name}
+              walls={payload.walls}
+              pads={payload.gym.pads}
+              byWall={shownByWall ?? derived.byWall}
+              sent={sentForFilter}
+              zoneId={logZone}
+              wallId={selected}
+              picked={picked}
+              filter={filter}
+              filterCount={filterOn}
+              signedIn={signedIn}
+              onFilter={setFilter}
+              onFilters={() => setFiltersOpen(true)}
+              onClear={() => {
+                close();
+                setLogZone(null);
+              }}
+              onRow={(c) => void navigate({ to: '/climb/$id', params: { id: c.id }, state: { from: 'map' } as never })}
+            />
           </div>
         )}
         {gameOn && <SinceLastVisit onFlip={replayFlip} onQuiet={setReplayQuietFor} />}
@@ -592,7 +629,7 @@ export function MapScreen() {
               game={gameOn}
             />
           )}
-          {wall && (
+          {wall && !logging && (
             <WallSheet
               key="sheet"
               notice={offline ? <OfflineNotice short since={since} onRetry={retry} /> : undefined}

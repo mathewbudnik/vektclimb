@@ -5,7 +5,8 @@ import { fillStep } from '../src/helix/miniFrames';
 import { ZERO_PROFILE } from './profile.fixture';
 import { waitForMapReady } from './ready';
 
-// The tab bar's Log button: from any tab it opens the Log list (zones, then walls); tap a wall and its sheet opens.
+// The tab bar's Log button: from any tab it opens the Log screen (the map with the gym's climbs listed below); a row
+// opens the climb's page. The wall sheet's logging is reached from the map, as a push or an inbox link opens it.
 const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
 const gym = JSON.parse(fixture) as GymPayload;
 const SST = { latitude: 29.7712244, longitude: -95.3774621 };
@@ -54,12 +55,10 @@ function watchErrors(page: Page) {
 }
 
 const logButton = (page: Page) => page.getByRole('button', { name: 'Log a climb' });
-const list = (page: Page) => page.locator('[data-log-picker]');
-/** Log, then tap the wall in the Log list. */
+const list = (page: Page) => page.locator('[data-log-list]');
+/** Open the wall's sheet on the map, the way an inbox link or a push does. */
 async function pickPiece(page: Page, raw: string) {
-  await logButton(page).click();
-  await expect(list(page)).toBeVisible();
-  await list(page).locator(`[data-log-wall="${piece(raw).id}"]`).click();
+  await page.goto(`/?gym=sst&wall=${piece(raw).id}`);
 }
 
 test.describe('Log from anywhere', () => {
@@ -67,21 +66,48 @@ test.describe('Log from anywhere', () => {
   test.use({ geolocation: SST, permissions: ['geolocation'], storageState: { cookies: [], origins: [{ origin: 'http://localhost:4173', localStorage: [{ name: 'vekt.gym', value: 'sst' }] }] } });
 
   for (const path of ['/', '/stack', '/feed', '/profile']) {
-    test(`from ${path}: Log opens the Log list; tapping a wall opens its sheet, and closing it goes back to the list`, async ({ page }) => {
+    test(`from ${path}: Log opens the map with the gym's climbs listed; a row opens the climb, and Back comes back to the list`, async ({ page }) => {
       const errors = watchErrors(page);
       await mockApi(page);
       await page.goto(path);
       if (path === '/') await waitForMapReady(page);
       await expect(logButton(page)).toBeVisible();
-      await pickPiece(page, 'Zone 15');
-      const sheet = page.getByRole('dialog', { name: pieceName('sst', 'Zone 15') });
-      await expect(sheet).toBeVisible();
+      await logButton(page).click();
+      await expect(list(page)).toBeVisible();
       await expect(page).toHaveURL((u) => u.pathname === '/' && u.search.includes('log='));
-      await sheet.getByRole('button', { name: 'Close wall' }).click();
+      const row = list(page).locator('[data-log-row]').first();
+      const id = await row.getAttribute('data-log-row');
+      await row.click();
+      await expect(page).toHaveURL((u) => u.pathname === `/climb/${id}`);
+      await page.goBack();
       await expect(list(page)).toBeVisible();
       expect(errors).toEqual([]);
     });
   }
+
+  test('a zone tapped on the map narrows the list to it, and the list keeps it through a climb page and Back', async ({ page }) => {
+    const errors = watchErrors(page);
+    await mockApi(page);
+    // Zone names are on the game-off map.
+    await page.route('**/api/gyms/sst', (r) => json(r, { ...gym, gym: { ...gym.gym, game: false } }));
+    await page.goto('/?log=true');
+    await waitForMapReady(page);
+    const all = await list(page).locator('[data-log-row]').count();
+    const label = page.locator('[data-zone-label]').first();
+    const name = (await label.textContent())!.trim();
+    await label.click();
+    await expect(list(page).locator('[data-log-title]')).toHaveText(name);
+    await expect(page).toHaveURL((u) => u.search.includes('zone='));
+    const some = await list(page).locator('[data-log-row]').count();
+    expect(some).toBeGreaterThan(0);
+    expect(some).toBeLessThan(all);
+    await list(page).locator('[data-log-row]').first().click();
+    await page.goBack();
+    await expect(list(page).locator('[data-log-title]')).toHaveText(name);
+    await list(page).locator('[data-log-clear]').click();
+    await expect(list(page).locator('[data-log-row]')).toHaveCount(all);
+    expect(errors).toEqual([]);
+  });
 
   test('the lost-wall report: Take it back opens that piece’s sheet, ready to log', async ({ page }, info) => {
     const errors = watchErrors(page);

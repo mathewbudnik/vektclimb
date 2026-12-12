@@ -119,12 +119,12 @@ describe('ClimbView', () => {
     expect(render()).not.toContain('1 sends');
   });
 
-  it('offers Log send, Flash, Try and Project when signed in', () => {
+  it('offers Log send (its sheet has Sent and Flash), one-tap Try and a More menu when signed in', () => {
     const html = render();
-    expect(html).toContain('Log send');
-    expect(html).toContain('Flash');
-    expect(html).toContain('Try');
-    expect(html).toContain('Project');
+    expect(html).toContain('data-log-send');
+    expect(html).toContain('data-climb-try');
+    expect(html).toContain('data-climb-more');
+    expect(html).toContain('data-climb-history');
   });
 
   it('marks a climb you sent, keeps Log send and Try for a repeat, and drops Flash', () => {
@@ -132,8 +132,7 @@ describe('ClimbView', () => {
     const html = render();
     expect(html).toContain('data-climb-sent-mark');
     expect(html).toContain('data-log-send');
-    expect(html).toContain('data-try-strip');
-    expect(html).not.toContain('data-log-flash');
+    expect(html).toContain('data-climb-try');
   });
 
   it('drops the first-try Flash once you have tries', () => {
