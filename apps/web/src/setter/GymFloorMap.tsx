@@ -2,15 +2,23 @@
 // wall stood up, turned the way Plastic's plan is drawn so each wall sits where setters know it, and each wall labelled
 // as Plastic labels a zone: its name, the date its set went up, and how old that set is. No climbs show until a wall is
 // picked; then each of that wall's climbs is a grade dot at its own spot, as on Plastic's map: the spot on the floor plan,
-// so close climbs overlap just as they do there. Drag to move, pinch or the buttons to zoom, tap a wall to pick it. It
-// opens, and comes back when a picked wall is cleared, with the whole gym and its labels inside the map area (gymFit).
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+// so close climbs overlap just as they do there. It opens, and comes back when a picked wall is cleared, with the whole
+// gym and its labels inside the map area (gymFit).
+//
+// It moves the way the climber map does, on the same camera (map/useCamera): drag to pan, pinch to zoom toward the
+// fingers, twist to turn it any amount, flick to glide; a mouse drags, scrolls to zoom and Shift-drags to turn. None of
+// that renders: a pan or a pinch moves the drawing as one layer, a turn writes the new corner points straight into the
+// SVG once a frame, and React redraws only when the map comes to rest (labels and dots get their size on screen back).
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useReducedMotion } from 'motion/react';
 import { buildFaces, projector, wallParts, type Face } from '@vekt/geometry';
 import type { SetterColor, SetterFloor } from '@vekt/shared';
 import { pill } from '../design/pill';
-import { DEFAULT_ANGLE, SNAP } from '../map/camera';
+import { DEFAULT_ANGLE, SNAP, cameraOf, clampCamera, viewOf, type Camera } from '../map/camera';
+import type { Box as WorldBox, View } from '../map/model';
+import { IDLE_DRAW_MS, STAGE_REST, stageTransform, useCamera } from '../map/useCamera';
 import { SpotPills, spotOnWall, type SpotDot } from './GradeDots';
-import { inset, openingView, placeLabels, type Box, type Label, type Pt } from './gymFit';
+import { inset, openingView, placeLabels, viewOfBox, type Box, type Label, type Pt } from './gymFit';
 
 type Wall = SetterFloor['walls'][number];
 
@@ -72,18 +80,19 @@ const TONE_FILL: Record<AgeTone, string> = { none: 'var(--color-fg-muted)', oran
 type Item = { kind: 'face'; wall: Wall; face: Face; depth: number };
 
 /** The floor on Plastic's plan: every wall's faces back to front, the box around the walls and floor lines, and each wall's label. */
-export function floorLayout(floor: SetterFloor, nameOf: (name: string) => string): { items: Item[]; geom: Box; labels: Label[] } {
-  const view = { angle: PLASTIC_ANGLE };
+export function floorLayout(floor: SetterFloor, nameOf: (name: string) => string, angle = PLASTIC_ANGLE, all = false): { items: Item[]; geom: Box; labels: Label[] } {
+  const view = { angle };
   const proj = projector(view);
   const items: Item[] = [];
   const labels: Label[] = [];
   const pts: Pt[] = [];
   for (const wall of floor.walls) {
     if (wall.polyline.length < 2) continue;
-    const faces = buildFaces(wallParts({ polyline: wall.polyline, parts: wall.parts }), WALL_HEIGHT, view);
+    // `all` keeps the sides turned away too (flagged hidden), so a turn has every side's element to write to.
+    const faces = buildFaces(wallParts({ polyline: wall.polyline, parts: wall.parts }), WALL_HEIGHT, view, { all });
     for (const face of faces) {
       items.push({ kind: 'face', wall, face, depth: face.depth });
-      pts.push(...face.pts);
+      if (!face.hidden) pts.push(...face.pts);
     }
     labels.push({ id: wall.id, at: proj(wall.labelAt[0], wall.labelAt[1], WALL_HEIGHT), chars: nameOf(wall.name).length, most: wall.setDate == null ? 2 : 3 });
   }
@@ -95,23 +104,51 @@ export function floorLayout(floor: SetterFloor, nameOf: (name: string) => string
   return { items, geom, labels };
 }
 
+const faceKey = (wallId: string, key: string) => `${wallId}|${key}`;
+const shadeOf = (face: Face) => 0.22 - face.shade * 0.16;
+const sameTurn = (a: number, b: number) => Math.abs(Math.sin((a - b) / 2)) < 1e-5;
+const HALF_DEGREES = 360 / Math.PI;
+
+/** The elements a turn writes to, found once when it starts. */
+type TurnDom = {
+  walls: Element;
+  faces: Map<string, { g: Element; polys: Element[]; shade: Element | null; hidden: boolean }>;
+  pads: Element[];
+  lines: Element[];
+  labels: Map<string, Element>;
+  dots: Map<string, Element>;
+  order: string;
+};
+
+function indexTurn(root: Element): TurnDom | null {
+  const walls = root.querySelector('[data-walls]');
+  if (!walls) return null;
+  const faces: TurnDom['faces'] = new Map();
+  for (const g of walls.querySelectorAll(':scope > [data-fk]')) {
+    faces.set(g.getAttribute('data-fk')!, { g, polys: [...g.querySelectorAll('polygon')], shade: g.querySelector('[data-shade]'), hidden: g.getAttribute('display') === 'none' });
+  }
+  const byAttr = (sel: string, attr: string) => new Map([...root.querySelectorAll(sel)].map((el) => [el.getAttribute(attr)!, el]));
+  return { walls, faces, pads: [...root.querySelectorAll('[data-pad]')], lines: [...root.querySelectorAll('[data-floor-line]')], labels: byAttr('[data-label]', 'data-label'), dots: byAttr('[data-dot]', 'data-dot'), order: '' };
+}
+
+/** Put `els` at the end of `parent` in this order, moving only the ones out of place (two walls swapping depth moves one element). */
+function arrange(parent: Element, els: Element[]): void {
+  let next: Element | null = null;
+  for (let i = els.length - 1; i >= 0; i--) {
+    const el = els[i]!;
+    if (el.nextElementSibling !== next) parent.insertBefore(el, next);
+    next = el;
+  }
+}
+
 export function GymFloorMap({ floor, colors, label, nameOf, onWall, picked, selectedWallId, selectedClimbId, onClimb, chips = true, ageToneOf, now = Date.now(), className = '' }: Props) {
-  const angle = PLASTIC_ANGLE;
-  const view = { angle };
-  const proj = projector(view);
-  const flat = (p: Pt): Pt => proj(p[0], p[1], 0);
-
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const { items, geom, labels } = useMemo(() => floorLayout(floor, nameOf), [floor]);
-  const walls = new Map(floor.walls.map((w) => [w.id, w]));
-  // The walls and floor with a little room around them: where the view's centre may go, and what zooming in is measured against.
-  const full: Box = [geom[0] - MARGIN, geom[1] - MARGIN, geom[2] + MARGIN * 2, geom[3] + MARGIN * 2];
-
-  const svg = useRef<SVGSVGElement>(null);
+  const reduced = useReducedMotion() ?? false;
+  const viewport = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
   // The map area in screen pixels. The opening view is fitted to it, and names keep one size on screen at any zoom.
   const [size, setSize] = useState({ w: 400, h: 400 });
   useLayoutEffect(() => {
-    const el = svg.current;
+    const el = viewport.current;
     if (!el) return;
     const measure = () => {
       const r = el.getBoundingClientRect();
@@ -122,154 +159,309 @@ export function GymFloorMap({ floor, colors, label, nameOf, onWall, picked, sele
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  // The whole gym with every label inside the map area: how the map opens, and what "Whole gym" goes back to.
-  const home = useMemo(() => openingView(geom, labels, size), [geom, labels, size]);
+  const screen = useMemo<[number, number]>(() => [size.w, size.h], [size]);
 
-  const [box, setBoxRaw] = useState<Box | null>(null);
-  // The view's centre stays over the gym, so a drag can't lose the map off the screen.
-  const setBox = (b: Box | null) => {
-    if (!b) return setBoxRaw(null);
-    const cx = Math.min(full[0] + full[2], Math.max(full[0], b[0] + b[2] / 2));
-    const cy = Math.min(full[1] + full[3], Math.max(full[1], b[1] + b[3] / 2));
-    setBoxRaw([cx - b[2] / 2, cy - b[3] / 2, b[2], b[3]]);
-  };
-  // Clearing the picked wall goes back to the whole gym.
-  useEffect(() => {
-    if (!selectedWallId) setBoxRaw(null);
-  }, [selectedWallId]);
-  const vb = box ?? home;
-  const pointers = useRef(new Map<number, Pt>());
-  // Plan units per screen pixel, so names and dots keep one size on screen at any zoom. The drawing fits the box by
-  // whichever side is tighter (a short map, with a wall picked, fits by its height), so both sides count.
-  const u = Math.max(vb[2] / size.w, vb[3] / size.h);
+  // The map as it opens, on Plastic's plan: the whole gym with every label inside the map area. What "Whole gym" goes back to.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const opening = useMemo(() => floorLayout(floor, nameOf, PLASTIC_ANGLE, true), [floor]);
+  const homeCam = useMemo(() => cameraOf(viewOfBox(openingView(opening.geom, opening.labels, size), size), PLASTIC_ANGLE, screen), [opening, size, screen]);
+
+  /** The view and turn the SVG is drawn at. Between redraws the stage carries the camera as a CSS transform. */
+  const [shown, setShown] = useState<{ view: View; angle: number; gen: number }>(() => ({ view: viewOf(homeCam, screen), angle: PLASTIC_ANGLE, gen: 0 }));
+  const drawn = useRef(shown);
+  /** The camera has left the opening view: "Whole gym" shows. */
+  const [away, setAway] = useState(false);
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const { items, geom, labels } = useMemo(() => (sameTurn(shown.angle, PLASTIC_ANGLE) ? opening : floorLayout(floor, nameOf, shown.angle, true)), [opening, shown.angle]);
+  // Where labels may go: the whole-gym view at this turn, less its margin, so none is cut by the edge when the gym fills the screen.
+  const within = useMemo(() => {
+    const fit = openingView(geom, labels, size);
+    return inset(fit, size.w);
+  }, [geom, labels, size]);
+  const walls = new Map(floor.walls.map((w) => [w.id, w]));
+  const view = { angle: shown.angle };
+  const proj = projector(view);
+  const flat = (p: Pt): Pt => proj(p[0], p[1], 0);
+  // Plan units per screen pixel, so names and dots keep one size on screen at any zoom.
+  const u = 1 / shown.view.k;
 
   // The picked wall's dots, each at its climb's spot on the plan (as Plastic draws them), sized in screen pixels so they
   // read the same at any zoom. A climb with no spot yet has no dot; its card still lists it.
   const selected = chips && selectedWallId ? floor.walls.find((w) => w.id === selectedWallId) : undefined;
   const dotSize = DOT_PX * u;
-  const dots: SpotDot[] = (selected?.climbs ?? []).flatMap((c) => {
-    if (!c.pin) return [];
+  const spots = (selected?.climbs ?? []).flatMap((c) => (c.pin ? [{ climb: c, spot: spotOnWall(c.pin, selected!.parts, WALL_HEIGHT) }] : []));
+  const dots: SpotDot[] = spots.map(({ climb: c, spot }) => {
     const col = colors.get(c.colorId ?? '');
-    const [x, y] = proj(...spotOnWall(c.pin, selected!.parts, WALL_HEIGHT));
-    return [{ id: c.id, x, y, hex: col?.hex ?? '#888888', hex2: col?.hex2 ?? null, label: label(selected!.id, c.grade) }];
+    const [x, y] = proj(...spot);
+    return { id: c.id, x, y, hex: col?.hex ?? '#888888', hex2: col?.hex2 ?? null, label: label(selected!.id, c.grade) };
   });
 
   // No label covers another (placeLabels). The picked wall's label goes first, whole, so it always shows.
   const selectedLabel = selected ? labels.find((l) => l.id === selected.id) : undefined;
   const ordered: Label[] = selectedLabel ? [{ ...selectedLabel, fixed: true }, ...labels.filter((l) => l !== selectedLabel)] : labels;
-  const shownLabels = placeLabels(ordered, u, [], inset(home, size.w)).map((p) => ({ ...p, wall: walls.get(p.id)! }));
-  const moved = useRef(0);
+  const shownLabels = placeLabels(ordered, u, [], within).map((p) => ({ ...p, wall: walls.get(p.id)! }));
 
-  const zoom = (k: number, about?: Pt) => {
-    const [x, y, w, h] = vb;
-    const nw = Math.min(home[2] * 1.2, Math.max(full[2] / 8, w * k));
-    const nh = (nw / w) * h;
-    const c = about ?? [x + w / 2, y + h / 2];
-    setBox([c[0] - ((c[0] - x) / w) * nw, c[1] - ((c[1] - y) / h) * nh, nw, nh]);
-  };
-  const toPlan = (clientX: number, clientY: number): Pt => {
-    const m = svg.current?.getScreenCTM();
-    if (!m) return [0, 0];
-    const p = new DOMPoint(clientX, clientY).matrixTransform(m.inverse());
-    return [p.x, p.y];
-  };
-  const down = (e: PointerEvent<SVGSVGElement>) => {
-    pointers.current.set(e.pointerId, [e.clientX, e.clientY]);
-    if (pointers.current.size === 1) moved.current = 0;
-  };
-  const move = (e: PointerEvent<SVGSVGElement>) => {
-    const prev = pointers.current.get(e.pointerId);
-    if (!prev || !svg.current) return;
-    const scale = u;
-    if (pointers.current.size === 1) {
-      const dx = e.clientX - prev[0];
-      const dy = e.clientY - prev[1];
-      moved.current += Math.abs(dx) + Math.abs(dy);
-      if (moved.current > 6) {
-        if (!svg.current.hasPointerCapture(e.pointerId)) svg.current.setPointerCapture(e.pointerId);
-        setBox([vb[0] - dx * scale, vb[1] - dy * scale, vb[2], vb[3]]);
+  // ----- the camera -----
+
+  // How far the middle of the screen may go and how far out the zoom goes, at any turn: the walls and floor lines with a little room.
+  const limitsAt = useMemo(() => {
+    const plan: [number, number, number][] = [];
+    for (const w of floor.walls) for (const p of w.polyline) plan.push([p[0], p[1], 0], [p[0], p[1], WALL_HEIGHT]);
+    for (const l of floor.floorLines) for (const p of l) plan.push([p[0], p[1], 0]);
+    const kept = new Map<number, { world: WorldBox; min: number }>();
+    return (at: number) => {
+      const a = Math.round(at * HALF_DEGREES) / HALF_DEGREES;
+      let hit = kept.get(a);
+      if (!hit) {
+        const pr = projector({ angle: a });
+        let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+        for (const [x, y, z] of plan) {
+          const q = pr(x, y, z);
+          x0 = Math.min(x0, q[0]);
+          y0 = Math.min(y0, q[1]);
+          x1 = Math.max(x1, q[0]);
+          y1 = Math.max(y1, q[1]);
+        }
+        const world: WorldBox = plan.length ? [x0 - MARGIN, y0 - MARGIN, x1 + MARGIN, y1 + MARGIN] : [0, 0, 100, 100];
+        // Out as far as the whole gym with room to spare, and never tighter than the opening view.
+        const fit = Math.min(size.w / (world[2] - world[0]), size.h / (world[3] - world[1]));
+        if (kept.size > 1024) kept.clear();
+        kept.set(a, (hit = { world, min: Math.min(fit * 0.8, homeCam.k) }));
       }
-    } else if (pointers.current.size === 2) {
-      const other = [...pointers.current.entries()].find(([id]) => id !== e.pointerId)?.[1];
-      if (!other) return;
-      const before = Math.hypot(prev[0] - other[0], prev[1] - other[1]);
-      const after = Math.hypot(e.clientX - other[0], e.clientY - other[1]);
-      moved.current += 100;
-      if (before > 0 && after > 0) zoom(before / after, toPlan((e.clientX + other[0]) / 2, (e.clientY + other[1]) / 2));
+      return hit;
+    };
+  }, [floor, size, homeCam.k]);
+
+  const turn = useRef<{ dom: TurnDom | null; cam: Camera; raf: number; /** The angle the walls were last written at. */ written: number } | null>(null);
+  const idle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // What a turn frame projects again: the floor, each label's foot and each dot's spot, with where React last drew them.
+  const live = useRef({ floor, labels: shownLabels.map((l) => ({ id: l.id, at: labels.find((x) => x.id === l.id)!.at })), spots, dots });
+  live.current = { floor, labels: shownLabels.map((l) => ({ id: l.id, at: labels.find((x) => x.id === l.id)!.at })), spots, dots };
+  const homeRef = useRef(homeCam);
+  homeRef.current = homeCam;
+
+  /** One frame of a turn: every wall projected at the camera's angle and written into the SVG, with no render. */
+  const turnFrame = () => {
+    const t = turn.current;
+    const root = stage.current;
+    if (!t || !root) return;
+    t.raf = 0;
+    t.dom ??= indexTurn(root);
+    const dom = t.dom;
+    if (!dom) return;
+    const v = { angle: t.cam.angle };
+    t.written = v.angle;
+    const pr = projector(v);
+    const { floor: f, labels: drawnLabels, spots: drawnSpots, dots: drawnDots } = live.current;
+    f.pads.forEach((p, i) => dom.pads[i]?.setAttribute('points', poly(p.map((q) => pr(q[0], q[1], 0)))));
+    f.floorLines.forEach((l, i) => dom.lines[i]?.setAttribute('points', poly(l.map((q) => pr(q[0], q[1], 0)))));
+    const front: { g: Element; depth: number; key: string }[] = [];
+    for (const wall of f.walls) {
+      if (wall.polyline.length < 2) continue;
+      for (const face of buildFaces(wallParts({ polyline: wall.polyline, parts: wall.parts }), WALL_HEIGHT, v, { all: true })) {
+        const key = faceKey(wall.id, face.key);
+        const fd = dom.faces.get(key);
+        if (!fd) continue;
+        const hidden = face.hidden ?? false;
+        if (hidden !== fd.hidden) {
+          if (hidden) fd.g.setAttribute('display', 'none');
+          else fd.g.removeAttribute('display');
+          fd.hidden = hidden;
+        }
+        if (hidden) continue;
+        const points = poly(face.pts);
+        for (const el of fd.polys) el.setAttribute('points', points);
+        fd.shade?.setAttribute('fill-opacity', String(shadeOf(face)));
+        front.push({ g: fd.g, depth: face.depth, key });
+      }
     }
-    pointers.current.set(e.pointerId, [e.clientX, e.clientY]);
+    // Back to front, as the settled drawing is.
+    front.sort((a, b) => a.depth - b.depth);
+    const order = front.map((x) => x.key).join(' ');
+    if (order !== dom.order) {
+      dom.order = order;
+      arrange(dom.walls, front.map((x) => x.g));
+    }
+    // Labels and dots ride with their walls; they are placed afresh when the map comes to rest.
+    const wallOf = new Map(f.walls.map((w) => [w.id, w]));
+    for (const l of drawnLabels) {
+      const w = wallOf.get(l.id);
+      if (!w) continue;
+      const at = pr(w.labelAt[0], w.labelAt[1], WALL_HEIGHT);
+      dom.labels.get(l.id)?.setAttribute('transform', `translate(${(at[0] - l.at[0]).toFixed(1)} ${(at[1] - l.at[1]).toFixed(1)})`);
+    }
+    drawnSpots.forEach(({ climb, spot }, i) => {
+      const at = pr(...spot);
+      dom.dots.get(climb.id)?.setAttribute('transform', `translate(${(at[0] - drawnDots[i]!.x).toFixed(1)} ${(at[1] - drawnDots[i]!.y).toFixed(1)})`);
+    });
   };
-  const up = (e: PointerEvent<SVGSVGElement>) => {
-    pointers.current.delete(e.pointerId);
+
+  /** Redraw the SVG at this camera: the labels and dots get their size on screen back, and a turn's in-place writes are replaced. */
+  const commit = (c: Camera, v: View) => {
+    const turned = turn.current !== null;
+    if (turn.current) cancelAnimationFrame(turn.current.raf);
+    turn.current = null;
+    const h = homeRef.current;
+    const hv = viewOf(h, screenRef.current);
+    setAway(!(sameTurn(c.angle, h.angle) && Math.abs(v.k / hv.k - 1) < 1e-3 && Math.abs(v.x - hv.x) < 0.5 && Math.abs(v.y - hv.y) < 0.5));
+    const d = drawn.current;
+    // A pan alone leaves the drawing as it is: the stage keeps carrying it.
+    if (!turned && d.view.k === v.k && d.angle === c.angle) return;
+    // After a turn the walls are drawn anew (a new `gen`), so nothing written in place is left behind.
+    drawn.current = { view: v, angle: c.angle, gen: d.gen + (turned ? 1 : 0) };
+    setShown(drawn.current);
+  };
+
+  const screenRef = useRef(screen);
+  screenRef.current = screen;
+  const paint = (c: Camera, settled: boolean, idleNow = false) => {
+    const v = viewOf(c, screenRef.current);
+    const d = drawn.current;
+    clearTimeout(idle.current);
+    if (stage.current) stage.current.style.transform = stageTransform(v, d.view);
+    if (!settled) {
+      if (turn.current || !sameTurn(c.angle, d.angle)) {
+        // Mid-turn: the walls are rewritten in place, at most once a frame, and only when the angle has moved.
+        const t = (turn.current ??= { dom: null, cam: c, raf: 0, written: d.angle });
+        t.cam = c;
+        if (c.angle !== t.written) t.raf ||= requestAnimationFrame(turnFrame);
+      }
+      return;
+    }
+    // Fingers just lifted: the scaled layer already shows the map, so the sharp redraw waits for a pause (another
+    // gesture often follows at once, and carries on from the same drawing).
+    if (idleNow) idle.current = setTimeout(() => commit(c, v), IDLE_DRAW_MS);
+    else commit(c, v);
+  };
+  useEffect(
+    () => () => {
+      clearTimeout(idle.current);
+      if (turn.current) cancelAnimationFrame(turn.current.raf);
+    },
+    [],
+  );
+  // Whatever the SVG now shows, the stage sits on it: at rest, or still carrying a pan made since.
+  useLayoutEffect(() => {
+    if (stage.current) stage.current.style.transform = stageTransform(viewOf(handle.get(), screenRef.current), shown.view);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown]);
+
+  const { handle, bind, dragged } = useCamera({
+    viewportRef: viewport,
+    screen,
+    limitsAt,
+    paint,
+    // A press on a wall, a label or a dot is a tap for it (their own click handlers answer); only bare floor takes the double-tap zoom.
+    wallOf: (el) => (el?.closest('[data-wall],[data-label],[data-dot]') ? 'on' : null),
+    onTap: () => {},
+    enabled: true,
+    reduced,
+    home: PLASTIC_ANGLE,
+  });
+  const clamp = (c: Camera) => clampCamera(c, limitsAt(c.angle).world, screen, { min: limitsAt(c.angle).min });
+
+  // The whole gym when the map area changes size (a wall picked or cleared makes it shorter or taller) or its floor
+  // loads; a map the setter has moved keeps its place.
+  const awayRef = useRef(away);
+  awayRef.current = away;
+  useLayoutEffect(() => {
+    handle.set(awayRef.current ? clamp(handle.get()) : homeCam);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [homeCam]);
+  // Clearing the picked wall goes back to the whole gym.
+  useEffect(() => {
+    if (!selectedWallId) handle.set(homeRef.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedWallId]);
+
+  const zoom = (by: number) => {
+    const c = handle.rest();
+    handle.tween(clamp({ ...c, k: c.k * by }), { duration: 0.2, ease: 'power2.out' });
   };
   const tapWall = (id: string) => {
-    if (moved.current > 6) return;
+    if (dragged()) return;
     onWall(id);
   };
 
   return (
     <div className={`relative ${className}`}>
-      <svg
-        ref={svg}
-        viewBox={vb.join(' ')}
-        className="absolute inset-0 block h-full w-full touch-none select-none bg-tile"
-        onPointerDown={down}
-        onPointerMove={move}
-        onPointerUp={up}
-        onPointerCancel={up}
-        onWheel={(e) => zoom(e.deltaY > 0 ? 1.15 : 1 / 1.15, toPlan(e.clientX, e.clientY))}
-        role="img"
-        aria-label="The gym map"
+      <div
+        ref={viewport}
+        data-setter-map
+        data-angle={Math.round((((shown.angle * 180) / Math.PI) % 360 + 360) % 360)}
+        data-zoom={shown.view.k.toFixed(2)}
+        className="absolute inset-0 touch-none overflow-hidden bg-tile select-none"
+        onPointerDown={bind.onPointerDown}
+        onPointerMove={bind.onPointerMove}
+        onPointerUp={bind.onPointerUp}
+        onPointerCancel={bind.onPointerCancel}
       >
-        {floor.pads.map((p, i) => (
-          <polygon key={i} points={poly(p.map(flat))} fill="var(--color-hair)" stroke="none" />
-        ))}
-        <g fill="none" stroke="var(--color-fg)" strokeOpacity={0.28} strokeWidth={0.6} vectorEffect="non-scaling-stroke">
-          {floor.floorLines.map((l, i) => (
-            <polyline key={i} points={poly(l.map(flat))} vectorEffect="non-scaling-stroke" />
-          ))}
-        </g>
-        {items.map((it) => {
-          const on = picked?.has(it.wall.id) ?? false;
-          const chosen = it.wall.id === selectedWallId;
-          return (
-            <g key={`${it.wall.id}-${it.face.key}`} data-wall={it.wall.id} data-picked-wall={chosen || undefined} className="cursor-pointer" onClick={() => tapWall(it.wall.id)}>
-              <polygon points={poly(it.face.pts)} fill={on ? 'var(--color-indigo)' : it.face.cap && !it.face.floor ? 'var(--color-bg)' : 'var(--color-tile)'} fillOpacity={on ? 0.85 : 1} />
-              {!on && !it.face.cap && <polygon points={poly(it.face.pts)} fill="var(--color-fg)" fillOpacity={0.22 - it.face.shade * 0.16} />}
-              {chosen && !on && <polygon points={poly(it.face.pts)} fill="var(--color-indigo)" fillOpacity={0.3} />}
-              <polygon points={poly(it.face.pts)} fill="none" stroke={chosen ? 'var(--color-indigo)' : 'var(--color-fg)'} strokeWidth={chosen ? 1.6 : 0.8} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+        <div ref={stage} data-stage className="absolute inset-0 will-change-transform" style={{ transform: STAGE_REST, transformOrigin: '0 0' }}>
+          <svg className="absolute inset-0 block size-full overflow-visible" role="img" aria-label="The gym map">
+            <g key={shown.gen} transform={`translate(${shown.view.x} ${shown.view.y}) scale(${shown.view.k})`}>
+              {floor.pads.map((p, i) => (
+                <polygon key={i} data-pad points={poly(p.map(flat))} fill="var(--color-hair)" stroke="none" />
+              ))}
+              <g fill="none" stroke="var(--color-fg)" strokeOpacity={0.28} strokeWidth={0.6} vectorEffect="non-scaling-stroke">
+                {floor.floorLines.map((l, i) => (
+                  <polyline key={i} data-floor-line points={poly(l.map(flat))} vectorEffect="non-scaling-stroke" />
+                ))}
+              </g>
+              <g data-walls>
+                {items.map((it) => {
+                  const on = picked?.has(it.wall.id) ?? false;
+                  const chosen = it.wall.id === selectedWallId;
+                  return (
+                    <g
+                      key={faceKey(it.wall.id, it.face.key)}
+                      data-fk={faceKey(it.wall.id, it.face.key)}
+                      data-wall={it.wall.id}
+                      data-picked-wall={chosen || undefined}
+                      display={it.face.hidden ? 'none' : undefined}
+                      className="cursor-pointer"
+                      onClick={() => tapWall(it.wall.id)}
+                    >
+                      <polygon points={poly(it.face.pts)} fill={on ? 'var(--color-indigo)' : it.face.cap && !it.face.floor ? 'var(--color-bg)' : 'var(--color-tile)'} fillOpacity={on ? 0.85 : 1} />
+                      {!on && !it.face.cap && <polygon data-shade points={poly(it.face.pts)} fill="var(--color-fg)" fillOpacity={shadeOf(it.face)} />}
+                      {chosen && !on && <polygon points={poly(it.face.pts)} fill="var(--color-indigo)" fillOpacity={0.3} />}
+                      <polygon points={poly(it.face.pts)} fill="none" stroke={chosen ? 'var(--color-indigo)' : 'var(--color-fg)'} strokeWidth={chosen ? 1.6 : 0.8} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+                    </g>
+                  );
+                })}
+              </g>
+              {shownLabels.map(({ wall, at, lines }) => {
+                const age = wall.setDate == null ? null : Math.max(0, Math.floor((now - wall.setDate) / DAY));
+                // Lines stack up from the label's foot: the name on top, then the date, then the age.
+                const baseline = (i: number) => at[1] - (3 + (lines - 1 - i) * 11) * u;
+                const halo = { stroke: 'var(--color-tile)', strokeWidth: 3 * u, paintOrder: 'stroke' as const };
+                return (
+                  <g key={wall.id} data-label={wall.id} className="cursor-pointer" onClick={() => tapWall(wall.id)}>
+                    <text x={at[0]} y={baseline(0)} textAnchor="middle" fontSize={12 * u} fontWeight={600} fill="var(--color-fg)" {...halo}>
+                      {nameOf(wall.name)}
+                    </text>
+                    {lines > 1 && (
+                      <text x={at[0]} y={baseline(1)} textAnchor="middle" fontSize={10 * u} fill="var(--color-fg-muted)" {...halo}>
+                        {wall.setDate == null ? 'Nothing up' : shortDate(wall.setDate)}
+                      </text>
+                    )}
+                    {lines > 2 && wall.setDate != null && age != null && (
+                      <text data-age-line x={at[0]} y={baseline(2)} textAnchor="middle" fontSize={10 * u} fontWeight={600} fill={TONE_FILL[ageToneOf?.(wall.id, age) ?? 'none']} {...halo}>
+                        {ageLine(wall.setDate, now)}
+                      </text>
+                    )}
+                  </g>
+                );
+              })}
+              <SpotPills dots={dots} size={dotSize} selectedId={selectedClimbId} onSelect={onClimb ? (id) => !dragged() && onClimb(id) : undefined} />
             </g>
-          );
-        })}
-        {shownLabels.map(({ wall, at, lines }) => {
-          const age = wall.setDate == null ? null : Math.max(0, Math.floor((now - wall.setDate) / DAY));
-          // Lines stack up from the label's foot: the name on top, then the date, then the age.
-          const baseline = (i: number) => at[1] - (3 + (lines - 1 - i) * 11) * u;
-          const halo = { stroke: 'var(--color-tile)', strokeWidth: 3 * u, paintOrder: 'stroke' as const };
-          return (
-            <g key={wall.id} data-label={wall.id} className="cursor-pointer" onClick={() => tapWall(wall.id)}>
-              <text x={at[0]} y={baseline(0)} textAnchor="middle" fontSize={12 * u} fontWeight={600} fill="var(--color-fg)" {...halo}>
-                {nameOf(wall.name)}
-              </text>
-              {lines > 1 && (
-                <text x={at[0]} y={baseline(1)} textAnchor="middle" fontSize={10 * u} fill="var(--color-fg-muted)" {...halo}>
-                  {wall.setDate == null ? 'Nothing up' : shortDate(wall.setDate)}
-                </text>
-              )}
-              {lines > 2 && wall.setDate != null && age != null && (
-                <text data-age-line x={at[0]} y={baseline(2)} textAnchor="middle" fontSize={10 * u} fontWeight={600} fill={TONE_FILL[ageToneOf?.(wall.id, age) ?? 'none']} {...halo}>
-                  {ageLine(wall.setDate, now)}
-                </text>
-              )}
-            </g>
-          );
-        })}
-        <SpotPills dots={dots} size={dotSize} selectedId={selectedClimbId} onSelect={onClimb} />
-      </svg>
+          </svg>
+        </div>
+      </div>
       <div className="absolute bottom-3 right-3 flex gap-2">
-        <button type="button" className={`${pill} min-w-11 bg-bg`} onClick={() => zoom(1 / 1.4)} aria-label="Zoom in">+</button>
-        <button type="button" className={`${pill} min-w-11 bg-bg`} onClick={() => zoom(1.4)} aria-label="Zoom out">−</button>
-        {box && <button type="button" className={`${pill} bg-bg`} onClick={() => setBox(null)}>Whole gym</button>}
+        <button type="button" className={`${pill} min-w-11 bg-bg`} onClick={() => zoom(1.4)} aria-label="Zoom in">+</button>
+        <button type="button" className={`${pill} min-w-11 bg-bg`} onClick={() => zoom(1 / 1.4)} aria-label="Zoom out">−</button>
+        {away && <button type="button" className={`${pill} bg-bg`} onClick={() => handle.tween(homeCam, { duration: reduced ? 0 : 0.35, ease: 'power2.inOut' })}>Whole gym</button>}
       </div>
     </div>
   );

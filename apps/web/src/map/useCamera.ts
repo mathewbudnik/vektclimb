@@ -5,7 +5,7 @@
 import gsap from 'gsap';
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import { SNAP, clampCamera, flingVelocity, hold, nearestTurn, pinchOf, pinchStep, planUnder, snapAngle, type Camera, type Pinch } from './camera';
-import type { Box, Pt } from './model';
+import type { Box, Pt, View } from './model';
 
 export type CameraHandle = {
   get(): Camera;
@@ -31,6 +31,16 @@ type Options = {
   reduced: boolean;
   /** The gym's opening angle, which the compass returns to. */
   home: number;
+};
+
+/** A stage's transform at rest. Never `none`: WebKit repaints a whole layer when its transform goes from none to a value. */
+export const STAGE_REST = 'translate(0px, 0px) scale(1)';
+/** How long a zoom's sharp redraw waits for the fingers to stay still. */
+export const IDLE_DRAW_MS = 220;
+/** The CSS transform that shows a drawing made at view `from` as view `to`, so a pan or a pinch moves a layer instead of redrawing it. Never `none`, even when they match. */
+export const stageTransform = (to: View, from: View) => {
+  const s = to.k / from.k;
+  return `translate(${to.x - s * from.x}px, ${to.y - s * from.y}px) scale(${s})`;
 };
 
 const SLOP = 6;
@@ -312,5 +322,8 @@ export function useCamera(options: Options) {
   // Nothing moves after unmount.
   useEffect(() => stop, []);
 
-  return { handle, bind: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onKeyDown } };
+  /** True when the gesture that just ended moved the map: the click that follows it is not a tap. */
+  const dragged = () => g.current.moved;
+
+  return { handle, dragged, bind: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onKeyDown } };
 }

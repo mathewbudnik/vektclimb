@@ -18,7 +18,7 @@ import { GRID, RESERVE_BOTTOM, SLAB, floorOf, labelBounds, project, viewsFor, wo
 import { COLOR, PrintPatterns as PrintPatternsRaw, inkFor, type MapView, type Viewer } from './print';
 import { wallParts } from '@vekt/geometry';
 import { indexWalls, restoreOrder, writeTurn, type TurnIndex } from './turnDom';
-import { useCamera } from './useCamera';
+import { IDLE_DRAW_MS, STAGE_REST, stageTransform, useCamera } from './useCamera';
 import { pinSpot, placeWall } from './viewWalls';
 import { metricsFor, type PlacedLabel } from './labels';
 import { StateGlyph } from './StateGlyph';
@@ -119,17 +119,8 @@ type Props = {
 const SIGNED_OUT: Viewer = { userId: null, crewUserIds: new Set() };
 const TV_VIEWER: Viewer = { ...SIGNED_OUT, tv: true };
 
-/** The stages' transform at rest (see the layout effect that sets it). */
-const STAGE_REST = 'translate(0px, 0px) scale(1)';
 /** Half degrees in a radian. */
 const HALF_DEGREES = 360 / Math.PI;
-/** How long a zoom's sharp redraw waits for the fingers to stay still. */
-const IDLE_DRAW_MS = 220;
-/** The CSS transform that shows an SVG drawn at view `from` as view `to`. Never `none`, even when they match. */
-const stageTransform = (to: View, from: View) => {
-  const s = to.k / from.k;
-  return `translate(${to.x - s * from.x}px, ${to.y - s * from.y}px) scale(${s})`;
-};
 const LIFT_PX = -6;
 const SHADOW: Pt = [4, 4];
 const CELL = 2;
