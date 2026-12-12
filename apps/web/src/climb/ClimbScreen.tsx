@@ -19,7 +19,7 @@ import { LogSendSheet, type LogSendChoice } from './LogSendSheet';
 import { Frame } from '../design/Frame';
 import { RemixIcon } from '../design/remixIcons';
 import { usePrevious } from '../design/useTurnedOn';
-import { pressFeedback } from '../design/haptics';
+import { haptic, pressFeedback } from '../design/haptics';
 import { GYM_TZ, quiet } from '../feed/cards/parts';
 import { useGym } from '../gym/GymContext';
 import { LogResultLine, notices, type LogResult } from '../map/WallSheet';
@@ -206,6 +206,7 @@ function Actions({ c, gym, youSent, setDate }: { c: Facts; gym: GymSlug; youSent
     if (sendFailed(outcome)) return;
     setDone(isFlash ? 'flash' : 'sent');
     setJustLogged(isFlash ? 'flash' : 'sent');
+    haptic('flip');
     setSheet(false);
     // The rating and the note wait in their queues until the send is on the server.
     // Once the rating is through, the page reads it back so the panel below shows it.

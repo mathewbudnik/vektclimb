@@ -16,8 +16,15 @@
   /* Underdamped spring (k 1000, c 42) sampled to linear(): settles in ~290 ms with ~6 % overshoot. */
   --spring: linear(0, 0.126, 0.381, 0.638, 0.839, 0.969, 1.037, 1.06, 1.058, 1.044, 1.027, 1.013, 1.004, 0.999, 0.997, 0.996, 1);
   --spring-ms: 290ms;
+  /*
+   * Motion timings (owner 2026-12-12, docs/motion-audit-2026-12-12.md). Three durations and two curves, app-wide:
+   * press 60 ms (a finger going down), fade 200 ms (colour, opacity, small moves), move 300 ms (things that
+   * arrive: sheets, screens, the send motions). --spring is for anything that lands; --ease-out for fades and exits.
+   */
   --press-ms: 60ms;
   --fade-ms: 200ms;
+  --move-ms: 300ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Strava pass (2026-12-06): plain white / near-black pages, one rationed indigo accent. */
@@ -277,7 +284,7 @@
     to { clip-path: inset(0 0 0 0); }
   }
   .vekt-check-draw {
-    animation: vekt-check-draw 360ms cubic-bezier(0.65, 0, 0.35, 1) 60ms both;
+    animation: vekt-check-draw var(--move-ms) var(--ease-out) var(--press-ms) both;
   }
   /* The climb's chip on the map: one pulse as it turns to sent. */
   @keyframes vekt-chip-sent {
@@ -288,7 +295,7 @@
   .vekt-chip-sent {
     transform-box: fill-box;
     transform-origin: center;
-    animation: vekt-chip-sent 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    animation: vekt-chip-sent var(--move-ms) var(--spring) both;
   }
   /* The chip's check draws along its stroke. */
   @keyframes vekt-stroke-draw {
@@ -297,7 +304,7 @@
   }
   .vekt-stroke-draw {
     stroke-dasharray: 1;
-    animation: vekt-stroke-draw 320ms cubic-bezier(0.65, 0, 0.35, 1) 160ms both;
+    animation: vekt-stroke-draw var(--move-ms) var(--ease-out) 120ms both;
   }
   /* Your history's Sent mark ticks in from below. */
   @keyframes vekt-tick-in {
@@ -306,7 +313,7 @@
   }
   .vekt-tick-in {
     display: inline-block;
-    animation: vekt-tick-in 280ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    animation: vekt-tick-in var(--move-ms) var(--spring) both;
   }
   /* The session pill's count rolls up: the old number out the top, the new one in from below. */
   @keyframes vekt-roll-in {
@@ -318,10 +325,10 @@
     to { transform: translateY(-100%); }
   }
   .vekt-roll-in {
-    animation: vekt-roll-in 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: vekt-roll-in var(--move-ms) var(--ease-out) both;
   }
   .vekt-roll-out {
-    animation: vekt-roll-out 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: vekt-roll-out var(--move-ms) var(--ease-out) both;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -369,6 +376,16 @@ svg[data-crest] {
   .vekt-press:active:not(:disabled) {
     transform: scale(0.96);
     transition: transform var(--press-ms) linear;
+  }
+
+  /* Quiet press for text links and full-width rows, where a squash would look wrong: dim, then fade back. */
+  .vekt-dim {
+    transition: opacity var(--fade-ms) var(--ease-out);
+    touch-action: manipulation;
+  }
+  .vekt-dim:active:not(:disabled) {
+    opacity: 0.55;
+    transition: opacity var(--press-ms) linear;
   }
 
   .vekt-display {
@@ -474,12 +491,14 @@ svg[data-crest] {
     touch-action: manipulation;
     user-select: none;
     transition:
-      transform var(--press-ms) linear,
-      box-shadow var(--press-ms) linear,
-      background-color 120ms ease;
+      transform var(--spring-ms) var(--spring),
+      box-shadow var(--fade-ms) var(--ease-out),
+      background-color var(--fade-ms) var(--ease-out),
+      color var(--fade-ms) var(--ease-out);
   }
   .vekt-chip:active:not(:disabled) {
     transform: scale(0.97);
+    transition: transform var(--press-ms) linear;
   }
   .vekt-chip[aria-pressed='true'],
   .vekt-chip[data-active='true'] {
