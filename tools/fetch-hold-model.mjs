@@ -13,7 +13,7 @@ const RUNTIME = {
   url: 'https://registry.npmjs.org/onnxruntime-web/-/onnxruntime-web-1.31.1.tgz',
   sha256: 'bdccdb9fbb9ab537247c0c734e9b1d2b1b338b4f2a09faa58f0dc1cfa27c312c',
 };
-const MODELS = 'https://huggingface.co/Xenova/slimsam-77-uniform/resolve/main/onnx/';
+const MODELS = 'https://huggingface.co/Xenova/slimsam-77-uniform/resolve/5850ab45f587c112167512ffef949107115e26a0/onnx/';
 const FILES = {
   'vision_encoder_quantized.onnx': 'cce23c7b2e5d4f330932738fb67ba518e04b0d99ccdd1cccd22a7da4e01f2971',
   'prompt_encoder_mask_decoder_quantized.onnx': 'cb90b279f549d2cab7fd6e20c38522438c65d84bdcca3d2a764cff7d857fdce2',

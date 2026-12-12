@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { holdDetector, outlineOnPhoto, pieceAt } from './holdDetector';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MAX_WAITING, holdDetector, outlineOnPhoto, pieceAt } from './holdDetector';
 import { MASK_SIDE } from './holdOutline';
 
 describe('pieceAt', () => {
@@ -41,5 +41,53 @@ describe('outlineOnPhoto', () => {
 describe('holdDetector', () => {
   it('answers null where there is no worker', async () => {
     await expect(holdDetector('blob:photo').find([0.5, 0.5])).resolves.toBeNull();
+  });
+});
+
+describe('holdDetector with a worker', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  /** A browser just real enough to post taps: the worker keeps them until the test answers. */
+  function browser() {
+    const asked: { id: number }[] = [];
+    const worker = { onmessage: null as null | ((e: { data: unknown }) => void), terminated: false };
+    vi.stubGlobal('Worker', function () {
+      return Object.assign(worker, { postMessage: (a: { id: number }) => asked.push(a), terminate: () => (worker.terminated = true) });
+    });
+    vi.stubGlobal('location', { origin: 'http://localhost' });
+    vi.stubGlobal('fetch', async () => ({ blob: async () => ({}) }));
+    vi.stubGlobal('createImageBitmap', async () => ({ width: 900, height: 600 }));
+    const ctx = { drawImage: () => {}, getImageData: () => ({ data: new Uint8ClampedArray(4) }) };
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
+    return { asked, worker, answer: (id: number) => worker.onmessage!({ data: { id, failed: 'run' } }) };
+  }
+
+  it('counts two minutes from the last answer, not from each tap', async () => {
+    vi.useFakeTimers();
+    const b = browser();
+    const d = holdDetector('blob:photo');
+    const first = d.find([0.5, 0.5]);
+    const second = d.find([0.5, 0.5]);
+    await vi.advanceTimersByTimeAsync(100_000);
+    b.answer(b.asked[0]!.id);
+    await vi.advanceTimersByTimeAsync(100_000);
+    expect(b.worker.terminated).toBe(false);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(b.worker.terminated).toBe(true);
+    await expect(first).resolves.toBeNull();
+    await expect(second).resolves.toBeNull();
+  });
+
+  it('leaves a tap alone when too many are waiting', async () => {
+    const b = browser();
+    const d = holdDetector('blob:photo');
+    const taps = Array.from({ length: MAX_WAITING + 1 }, () => d.find([0.5, 0.5]));
+    await expect(taps[MAX_WAITING]).resolves.toBeNull();
+    await vi.waitFor(() => expect(b.asked).toHaveLength(MAX_WAITING));
+    d.close();
+    await Promise.all(taps);
   });
 });

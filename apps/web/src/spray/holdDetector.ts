@@ -15,8 +15,10 @@ export type HoldDetector = {
 const PIECE_SHARE = 1 / 3;
 /** A hold is at most this share of the photo's area. */
 const MAX_HOLD_SHARE = 0.016;
-/** The first tap downloads the model; after this long the tap is given up. */
-const WAIT_MS = 120_000;
+/** With taps waiting and no answer for this long, the model is given up on. The first tap downloads it, so this is generous. */
+const IDLE_MS = 120_000;
+/** Taps being worked on at once; each holds about 4 MB. One more keeps its round outline. */
+export const MAX_WAITING = 12;
 
 export type Piece = { x: number; y: number; width: number; height: number };
 
@@ -52,6 +54,14 @@ export function holdDetector(url: string): HoldDetector {
   let photo: Promise<ImageBitmap> | null = null;
   const waiting = new Map<number, (a: ModelAnswer | null) => void>();
 
+  let busy = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  /** The clock runs while a tap waits, and starts again with every answer. */
+  const watch = () => {
+    clearTimeout(timer);
+    timer = waiting.size > 0 ? setTimeout(stop, IDLE_MS) : undefined;
+  };
+
   const stop = () => {
     off = true;
     worker?.terminate();
@@ -69,18 +79,20 @@ export function holdDetector(url: string): HoldDetector {
   const ask = (a: Omit<ModelAsk, 'id' | 'base'>): Promise<ModelAnswer | null> =>
     new Promise((resolve) => {
       const id = ++next;
-      const timer = setTimeout(stop, WAIT_MS);
+      const idle = waiting.size === 0;
       waiting.set(id, (answer) => {
-        clearTimeout(timer);
         waiting.delete(id);
+        watch();
         resolve(answer);
       });
+      if (idle) watch();
       (worker ??= start()).postMessage({ ...a, id, base: new URL('/hold-model/', location.origin).href } satisfies ModelAsk, [a.pixels]);
     });
 
   return {
     async find(at) {
-      if (off) return null;
+      if (off || busy >= MAX_WAITING) return null;
+      busy++;
       try {
         const image = await (photo ??= fetch(url)
           .then((r) => r.blob())
@@ -111,6 +123,8 @@ export function holdDetector(url: string): HoldDetector {
         return outlineOnPhoto(piece, at, image.width, image.height, answer.logits, answer.scores);
       } catch {
         return null;
+      } finally {
+        busy--;
       }
     },
     close: stop,

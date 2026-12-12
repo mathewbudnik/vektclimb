@@ -28,6 +28,15 @@ into place as before. No new screen.
 `apps/web/public/hold-model/`, checking each against a fixed SHA-256. `npm run deploy` runs it before the build. Nothing is
 committed and `package.json` gains no dependency. A native build made after fetching would bundle the files.
 
-## Measured in the spike
-On two real wall photos about 1150 px wide, a tap at a hold's middle gave the same outline as a tap beside its bolt for 83 of 85
-and 86 of 86 holds. With the limits above, 2 of 80 taps on bare wall still got a made-up outline on each photo. Full-size photos and a real phone are not yet tried.
+## Measured
+The app's own code, run in desktop Chromium on two real wall photos about 1150 px wide:
+
+| | Steep wall | Other wall |
+|---|---|---|
+| Taps at a hold's middle that got a shape | 81 of 85 | 80 of 86 |
+| Taps beside the bolt that got a shape | 81 of 85 | 80 of 86 |
+| Taps on bare wall that got a made-up outline | 2 of 80 | 2 of 80 |
+
+The holds that keep the round outline are mostly small footholds. "Middle" is the middle of the outline the model itself gave for a
+tap beside the bolt, so these counts show consistency, not agreement with a person's tracing. Full-size photos and a real phone are
+not yet tried.
