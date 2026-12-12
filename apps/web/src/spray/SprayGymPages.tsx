@@ -172,9 +172,9 @@ const PERIODS = [
 
 function BoardRow({ row }: { row: SprayLeaderboard['rows'][number] }) {
   return (
-    <li data-board-row={row.rank} data-you={row.you ? '' : undefined} className={`flex min-h-[72px] items-center gap-3 border-b border-hair px-4 py-3 ${row.you ? 'bg-yours-tint' : ''}`}>
+    <li data-board-row={row.rank} data-you={row.you ? '' : undefined} className={`flex min-h-[60px] items-center gap-3 border-b border-hair px-4 py-2.5 leading-tight ${row.you ? 'bg-yours-tint' : ''}`}>
       <span className="w-7 shrink-0 text-[15px] text-fg-muted tabular-nums">{row.rank}</span>
-      <Avatar name={row.name} you={false} />
+      <Avatar name={row.name} you={false} size={36} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-[16px] font-semibold">{row.you ? 'You' : row.name}</span>
         {row.hardest !== null && <span className="text-[13px] text-fg-muted">Hardest {gradeLabelOf(row.hardest, 'boulder')}</span>}

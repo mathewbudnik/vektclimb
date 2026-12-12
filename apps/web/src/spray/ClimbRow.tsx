@@ -31,7 +31,7 @@ export function ClimbRow({ card, href, go }: { card: SprayProblemCard; href: str
           e.preventDefault();
           go(href);
         }}
-        className={`vekt-press flex min-h-24 items-center gap-3 px-4 py-3 ${RING}`}
+        className={`vekt-press flex min-h-[78px] items-center gap-3 px-4 py-3 leading-tight ${RING}`}
       >
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex min-w-0 items-center gap-2">

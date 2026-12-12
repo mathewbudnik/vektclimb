@@ -39,8 +39,8 @@ function WallRow({ wall, staff, go }: { wall: SprayWallListItem; staff: boolean;
   const draft = staff && wall.status === 'draft';
   return (
     <li>
-      <Link href={`/spray/${encodeURIComponent(wall.id)}`} go={go} data-spray-wall={wall.id} className={`${ROW} min-h-20 py-3`}>
-        {url ? <img src={url} alt="" className="size-14 shrink-0 rounded-lg object-cover" /> : <span aria-hidden="true" className="size-14 shrink-0 rounded-lg bg-tile" />}
+      <Link href={`/spray/${encodeURIComponent(wall.id)}`} go={go} data-spray-wall={wall.id} className={`${ROW} min-h-[66px] py-2.5 leading-tight`}>
+        {url ? <img src={url} alt="" className="size-11 shrink-0 rounded-lg object-cover" /> : <span aria-hidden="true" className="size-11 shrink-0 rounded-lg bg-tile" />}
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-[16px] font-semibold">{wall.name}</span>
           <span className={MUTED}>{draft ? 'Draft' : climbsLine(wall.problemCount)}</span>
@@ -78,7 +78,7 @@ export function SpraySection({ slug, gymName, go }: { slug: string; gymName: str
           <nav aria-label="Spray walls">
             <div className={`${ROW} justify-between`}>
               {GYM_SHOWS.map((show) => (
-                <Link key={show} href={gymSprayHref(slug, show)} go={go} className="inline-flex min-h-12 items-center text-[15px] font-semibold">
+                <Link key={show} href={gymSprayHref(slug, show)} go={go} className="inline-flex min-h-11 items-center text-[15px] font-semibold">
                   {showTitle[show]}
                 </Link>
               ))}
