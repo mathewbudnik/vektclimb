@@ -100,13 +100,29 @@ Two things to know before flipping it:
 | 15f4df1e | Step 2: Log list stakes on each row, and the race sentence under a picked wall |
 | 556a3c4d | Step 3: the race line on the climb page before you log |
 | 6c279c2d | Step 3 fix: the race line steps aside once a send's result line shows, so the page never says "You hold X" twice |
+| 1b41531b | Step 4: today's goals. The session pill reads "2 sends · 2 of 3 goals", and a line after Done names the goal a send met: "Goal met: A V5 or harder · 2 of 3 today" |
+| cb1fb5e2 | Step 5: the grade path leads You's progress section. Each grade from your easiest send to one above your hardest has Sent, 5 sends and Flash, with the next step lit |
 
-Tests: typecheck is clean. Web: 3070 passed. Worker: 2806 passed and 1 failed. The failure is `climber-route.test.ts`, "the same after A follows B". It passes when run alone (twice), so it looks flaky under load. This branch doesn't touch it, but I didn't run it on the base commit to confirm.
+Tests after step 5: typecheck is clean, web 3083 passed, worker 2807 passed. Earlier in the night, one worker run had 2806 passed and 1 failed. The failure is `climber-route.test.ts`, "the same after A follows B". It passes when run alone (twice), so it looks flaky under load. This branch doesn't touch it, but I didn't run it on the base commit to confirm.
+
+### Decisions made for steps 4, 5 and 7
+- **Today's goals are three, worked out on the phone from the server's sessions list**, so they reset at the gym's midnight with the day:
+  - 3 sends
+  - one send at your grade or harder. Your grade is the hardest V grade you sent at this gym on an earlier day in the sessions window; before you have one, it's "A graded send".
+  - one send that counts on a wall
+- **On the pill, goals replace the tries count** while the game is on. With the game off, the pill is unchanged. Tapping the pill still opens the session page, which doesn't list the goals yet.
+- **The grade path is not tied to the game switch.** It is logbook progress, like Kaya's per-grade badges, and has nothing to do with territory, so it shows with the game off too. It sits above the pyramid, which stays as it was.
+- **What's lit next on the path:** the grade below your hardest, then your hardest, until each has 5 sends. After that it's a first send one grade up.
+- **The path lists every grade from your easiest send up.** For a wide range, that's long; capping it is a later call.
+- **Step 7, the feed:** the session card already names the walls taken: "Took Arch, Comp Wall 13, Pearl Portside and Hummingbird 6 between you". Nothing is missing, so no code changed. Worth a look: when two rivals take walls from each other, the joint "climbed together" card reads "between you".
 
 ### What was clicked through (local, 390 px and 1280 px)
 - Before a send: "2 sends take Comp Wall 13 from Lena", "1 send takes Pearl Portside from Lena", "You hold the Arch · Lena needs 1 send", "Open · one send takes Hummingbird 6".
 - After sends: "+10 XP · 2 more sends take Pearl Portside from Lena", then the capture moment on the third send, at both widths. On desktop the map is on the left and the panel on the right. After Continue: "+25 XP · You took Pearl Portside from Lena".
 - Found and fixed: the race line and the result line both said "You hold Hummingbird 6" after a send.
+- Step 4: with a fresh day, the first counting send gave "Goal met: A send that counts on a wall · 1 of 3 today" with the pill at "1 send · 1 of 3 goals". On desktop, a V5 gave "Goal met: A V5 or harder · 2 of 3 today". To get a fresh day, I moved Casey's local sends back one day in the local database only.
+- Step 5: You at 390 px and desktop. On desktop the list is capped at 560 px wide, so the "First send" label sits beside its row.
+- Step 7: the feed at 390 px.
 - Not explained: the local dev session dropped to signed-out twice during the night. Queued sends synced after signing in again.
 
 ### What to check
@@ -116,7 +132,9 @@ Tests: typecheck is clean. Web: 3070 passed. Worker: 2806 passed and 1 failed. T
 4. **With the game off** (production today) nothing should change. Locally, with the game off, the climb page showed no race line and made no `/state` request. That the result line says "Logged 1" and the Log list shows no stakes is covered by tests only; no send was clicked through with the game off.
 
 ### What's next
-- Steps 4 (today's goals on the session pill) and 5 (grade path on You) are planned above and not started.
-- Step 6 is the config flip, and it's your call.
-- Step 7 is a feed check with the game on.
-- One PR per step, cut from the latest `main`. This branch holds steps 1 to 3 together. Push it as one PR, or split it by commit if you prefer.
+- Steps 1 to 5 and the step 7 check are done. Step 6, turning the game on at Silver Street, is the config change and your call.
+- Possible follow-ups:
+  - list today's goals on the session page that the pill opens
+  - cap the grade path's length
+  - the feed's "between you" wording for rivals
+- One PR per step, cut from the latest `main`. This branch holds steps 1 to 5 together. Push it as one PR, or split it by commit if you prefer.
