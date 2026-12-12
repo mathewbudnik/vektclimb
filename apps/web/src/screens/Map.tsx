@@ -46,6 +46,8 @@ import { climberHex, readableInk, type MapView } from '../map/print';
 import { ViewSwitch } from '../map/ViewSwitch';
 import { CheckInStatus } from '../log/CheckInStatus';
 import { LOG_SHEET_FRAC, LogList } from '../log/LogList';
+import { hideNames, wallStakes } from '../log/wallStake';
+import { raceSentence } from '../map/race';
 import { useWide, WallSheet } from '../map/WallSheet';
 import { SinceLastVisit } from '../replay/SinceLastVisit';
 import { mapSides, useMyReports } from '../safety/useNameFor';
@@ -591,6 +593,8 @@ export function MapScreen() {
                 setLogZone(null);
               }}
               onRow={(c) => void navigate({ to: '/climb/$id', params: { id: c.id }, state: { from: 'map' } as never })}
+              stakes={gameOn && viewer.userId ? wallStakes(payload.walls, layers, viewer.userId, payload.gym.config.atTierPoints, viewer.hiddenIds) : undefined}
+              race={gameOn && viewer.userId && wall && wall.setStatus !== 'stripped' && wall.setStatus !== 'fresh' ? raceSentence(wallLayer && hideNames(wallLayer, viewer.hiddenIds), viewer, payload.gym.config.atTierPoints, wall.name).text : null}
             />
           </div>
         )}
