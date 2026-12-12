@@ -1,10 +1,11 @@
 // The climb page: one climb's grade, wall, set date, setters, tags, crowd grade and who has sent it, with the same
-// log, try and project actions as the wall sheet (same queues). A core screen: no XP, territory, scout, bounty or
-// first-ascent content, whether the game is on or off. `ClimbView` is route-free (tests render it with the data
-// mocked); `ClimbScreen` is the route.
+// log, try and project actions as the wall sheet (same queues). No scout, bounty or first-ascent content. With the
+// game on, a line above Your history says the wall's race, and the line after a send says its XP and what it did to
+// the wall (territory-core plan 2026-12-12, which reverses the game-free climb page); with it off, nothing of the game
+// shows. `ClimbView` is route-free (tests render it with the data mocked); `ClimbScreen` is the route.
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useRouter } from '@tanstack/react-router';
-import { gradeLabelOf, holdName, isGymSlug, sessionId, type ClimbPage, type GymPayload, type GymSlug } from '@vekt/shared';
+import { gradeLabelOf, holdName, isGymSlug, sessionId, type ClimbPage, type GymPayload, type GymSlug, type Sessions } from '@vekt/shared';
 import { useEffect, useState, type ReactNode } from 'react';
 import { dayFor, earliestDay, gymToday } from '../log/checkIn';
 import { saveNote } from '../log/NoteStep';
@@ -22,7 +23,12 @@ import { usePrevious } from '../design/useTurnedOn';
 import { haptic, pressFeedback } from '../design/haptics';
 import { GYM_TZ, quiet } from '../feed/cards/parts';
 import { useGym } from '../gym/GymContext';
-import { LogResultLine, notices, type LogResult } from '../map/WallSheet';
+import { notices, type LogResult } from '../map/WallSheet';
+import { ClimbSendResult } from './ClimbSendResult';
+import { ClimbRaceLine } from './ClimbRaceLine';
+import { ClimbGoalLine } from './ClimbGoalLine';
+import { pillLine, todayGoals } from '../sessions/todayGoals';
+import { useGameOn } from '../gym/useGameOn';
 import { shortDate } from '../map/territoryCopy';
 import { useClimbState, useProjectToggle, useTry } from '../projects/useClimbState';
 import { TagOnly, tagRunFor } from '../log/TagOnly';
@@ -134,7 +140,7 @@ const CARD = 'flex min-h-[88px] flex-col rounded-[14px] border border-hair bg-ti
 const CARD_LABEL = 'pb-1.5 text-[11px] font-semibold tracking-wide uppercase';
 
 /** Your history and the map, then Log send (its sheet), one-tap Try and the rest under ⋯; on the wall sheet's queues. */
-function Actions({ c, gym, youSent, setDate }: { c: Facts; gym: GymSlug; youSent: boolean; setDate: number | null }) {
+function Actions({ c, gym, youSent, setDate, live }: { c: Facts; gym: GymSlug; youSent: boolean; setDate: number | null; live: boolean }) {
   const me = useMe();
   const qc = useQueryClient();
   const { log } = useLogQueue();
@@ -158,6 +164,8 @@ function Actions({ c, gym, youSent, setDate }: { c: Facts; gym: GymSlug; youSent
   const [sheet, setSheet] = useState(false);
   const [more, setMore] = useState(false);
   const [tagRun, setTagRun] = useState<TickRun | null>(null);
+  // Today's goals already met when Done was tapped, so the line after it names only what this send met.
+  const [goalsBefore, setGoalsBefore] = useState<ReadonlySet<string> | null>(null);
   const tries = state?.tries ?? 0;
   const sent = done !== null || youSent || Boolean(sentIds?.has(c.id));
   const name = [holdName(c.holdColor), c.grade].filter(Boolean).join(' ');
@@ -194,6 +202,8 @@ function Actions({ c, gym, youSent, setDate }: { c: Facts; gym: GymSlug; youSent
     const tappedAt = Date.now();
     const day = dayFor(choice.when, GYM_TZ);
     setResult({ sends: 1, xp: 0, state: 'syncing' });
+    const known = qc.getQueryData<Sessions>(SESSIONS_KEY);
+    setGoalsBefore(known ? new Set(todayGoals(known.sessions, c.gymSlug, gymToday(GYM_TZ), me.data?.grade.consistent ?? null).filter((g) => g.met).map((g) => g.id)) : null);
     const outcome: LogOutcome = await log(
       [{ clientId, climbId: c.id, isFlash, isRepeat: false, tappedAt, ...(day ? { day } : {}), ...(choice.tries > 0 ? { tries: choice.tries } : {}) }],
       // Today's position says nothing about an earlier day: that send goes out with none.
@@ -240,6 +250,8 @@ function Actions({ c, gym, youSent, setDate }: { c: Facts; gym: GymSlug; youSent
   ));
   return (
     <div data-climb-actions className="flex flex-col gap-3 px-4 pt-4">
+      {/* The wall's race before a send; once one is logged, its result line below says it instead. */}
+      {live && !result ? <div className="-mt-2"><ClimbRaceLine wallId={c.wallId} wallName={c.wallName} gymSlug={c.gymSlug} /></div> : null}
       <div className="grid grid-cols-2 gap-2.5">
         <div data-climb-history className={CARD}>
           <span className={CARD_LABEL}>Your history</span>
@@ -293,7 +305,8 @@ function Actions({ c, gym, youSent, setDate }: { c: Facts; gym: GymSlug; youSent
           <RemixIcon name="moreVertical" className="size-5" />
         </button>
       </div>
-      {result && !sheet && <LogResultLine result={result} gameOn={false} />}
+      {result && !sheet && <ClimbSendResult result={result} climbId={c.id} wallId={c.wallId} wallName={c.wallName} gymSlug={c.gymSlug} what={name} />}
+      {result?.state === 'saved' && !sheet && goalsBefore && <ClimbGoalLine gym={c.gymSlug} before={goalsBefore} />}
       {!sheet && noticeLines}
       {sheet && (
         <LogSendSheet
@@ -348,6 +361,7 @@ function Actions({ c, gym, youSent, setDate }: { c: Facts; gym: GymSlug; youSent
 /** Today's session at this gym, once it has a send or a try: tap for the session's page. */
 function SessionPill({ gym }: { gym: string }) {
   const me = useMe();
+  const gameOn = useGameOn();
   const sessions = useSessions(Boolean(me.data)).data;
   const today = gymToday(GYM_TZ);
   const s = sessions?.sessions.find((x) => x.gym === gym && x.day === today);
@@ -364,7 +378,8 @@ function SessionPill({ gym }: { gym: string }) {
       <span className="flex flex-col leading-tight">
         <span className="text-[14px] font-semibold">Today's session</span>
         <span className="text-[12px] text-fg-muted">
-          {s.sends} {s.sends === 1 ? 'send' : 'sends'} · {s.tries ?? 0} {s.tries === 1 ? 'try' : 'tries'}
+          {/* With the game on, today's goals join the line (territory-core plan, step 4). */}
+          {pillLine(s.sends, s.tries ?? 0, gameOn && sessions ? todayGoals(sessions.sessions, gym, today, me.data.grade.consistent) : null)}
         </span>
       </span>
     </Link>
@@ -481,7 +496,7 @@ function Body({ id }: { id: string }) {
       ) : p && !p.live ? (
         <p data-climb-retired className="px-4 pt-4 text-[17px] leading-[1.4]">This climb is no longer on the wall</p>
       ) : null}
-      {!p || p.live ? <Actions c={c} gym={asGym(c.gymSlug, slug)} youSent={p?.youSent ?? false} setDate={p?.setDate ?? null} /> : null}
+      {!p || p.live ? <Actions c={c} gym={asGym(c.gymSlug, slug)} youSent={p?.youSent ?? false} setDate={p?.setDate ?? null} live={p?.live ?? false} /> : null}
       {!p || p.live ? <ClimbTimer key={c.id} climbId={c.id} /> : null}
       {p?.live ? <ListsGate climbId={p.id} /> : null}
       {p && <RatingPanel p={p} />}

@@ -4,6 +4,7 @@ import { GradeSquircle } from '../design/GradeSquircle';
 import type { ClimbFilter } from '../filters/climbFilter';
 import { zoneShapes } from '../map/zoneOutlines';
 import { ordinal } from './TickRows';
+import type { Stake } from './wallStake';
 
 /** The share of a phone's height the list sheet takes; the map frames walls and climbs in what is left above it. */
 export const LOG_SHEET_FRAC = 0.5;
@@ -69,6 +70,8 @@ export function LogList({
   onFilters,
   onClear,
   onRow,
+  stakes,
+  race,
 }: {
   gymName: string;
   walls: GymWall[];
@@ -87,6 +90,10 @@ export function LogList({
   /** Let go of the wall or zone: the whole gym again. */
   onClear: () => void;
   onRow: (c: GymClimb) => void;
+  /** Game on and signed in: what each wall's race needs from you ("Yours", "2 to take"), by wall id. */
+  stakes?: ReadonlyMap<string, Stake>;
+  /** Game on, a wall picked: its race in one sentence, under the title. */
+  race?: string | null;
 }) {
   const names = useMemo(() => zoneNames(walls, pads), [walls, pads]);
   const wall = wallId ? walls.find((w) => w.id === wallId) : undefined;
@@ -120,6 +127,11 @@ export function LogList({
           {rows.length} {rows.length === 1 ? 'climb' : 'climbs'}
         </span>
       </div>
+      {race && (
+        <p data-log-race className="shrink-0 px-4 pt-1 text-[13px] leading-[1.35] text-fg-muted tabular-nums">
+          {race}
+        </p>
+      )}
       <div className="flex shrink-0 gap-2 overflow-x-auto px-4 pt-3 pb-2 [scrollbar-width:none]">
         <Chip data="filters" on={filterCount > 0} label={filterCount > 0 ? `Filters · ${filterCount}` : 'Filters'} onClick={onFilters} />
         <Chip data="new" on={filter.newOnly} label="New" onClick={() => onFilter({ ...filter, newOnly: !filter.newOnly })} />
@@ -132,6 +144,8 @@ export function LogList({
         {rows.map(({ climb: c, wall: w, place }) => {
           const on = c.id === picked;
           const done = sent?.has(c.id);
+          // One wall picked: the race line under the title says it once, so the rows don't repeat it.
+          const stake = wall ? undefined : stakes?.get(w.id);
           return (
             <li key={c.id} className="border-b border-hair">
               <button
@@ -149,6 +163,11 @@ export function LogList({
                   </span>
                   {done && <span className="text-[13px] font-semibold text-yours">Sent</span>}
                 </span>
+                {stake && (
+                  <span data-log-stake={stake.yours ? 'yours' : ''} className={`shrink-0 text-[13px] tabular-nums ${stake.yours ? 'font-semibold text-yours' : 'text-fg-muted'}`}>
+                    {stake.text}
+                  </span>
+                )}
                 <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0 text-fg-muted">
                   <path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
