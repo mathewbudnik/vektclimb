@@ -16,6 +16,7 @@ import { ProgressSection } from '../profile/progress/ProgressSection';
 import { useProfile } from '../profile/useProfile';
 import { ListsEntry } from '../lists/ListsEntry';
 import { ProjectsEntry } from '../projects/ProjectsEntry';
+import { SetterToolsEntry } from '../profile/SetterToolsEntry';
 import { SessionsSection } from '../sessions/SessionsSection';
 import { WeekModule } from '../sessions/WeekModule';
 import { signOut, useMe, useRefreshMe } from '../session';
@@ -74,6 +75,7 @@ function Shortcuts() {
       </button>
       <ProjectsEntry />
       <ListsEntry />
+      <SetterToolsEntry />
     </nav>
   );
 }
@@ -357,6 +359,8 @@ export function ProfileScreen() {
         <Link to="/onboarding" className={`${TEXT_ACTION} -ml-2`}>
           Finish profile
         </Link>
+        {/* Staff who never finish a climber profile still need the way in. */}
+        <SetterToolsEntry />
       </div>
     );
   } else if (profile.isError) body = <Retry what="your profile" onRetry={() => void profile.refetch()} />;
