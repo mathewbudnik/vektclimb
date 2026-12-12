@@ -289,6 +289,10 @@ export function handleSizes(points: readonly Pt[], photo: PhotoSize, k: number):
   };
 }
 
+/** A shape found inside a hold is a hold of its own only when it is this much smaller, else it is the same hold again. */
+const ON_TOP_SHARE = 0.6;
+export const isSameHold = (found: Pt[], under: Pt[], photo: PhotoSize): boolean => polygonAreaPx(found, photo) >= ON_TOP_SHARE * polygonAreaPx(under, photo);
+
 /**
  * What a finger landing at `p` (a fraction of the photo) is on. The rule: only the selected hold has handles, and the nearest of
  * its points and edge middles within reach wins. Otherwise a hold is picked only by a tap inside its outline (the smallest one),

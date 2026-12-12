@@ -213,7 +213,7 @@ describe('EditBar', () => {
     const picked = bar({ editing: true, selected: true, hasPoint: true });
     expect(rowOf(idle)).toContain('h-11');
     expect(rowOf(idle)).toBe(rowOf(picked));
-    expect(text(idle)).toContain('Tap the photo to add a hold.');
+    expect(text(idle)).toContain('Tap it again to add one on top.');
     expect(text(idle)).not.toContain('Done');
     expect(bar()).not.toContain('data-hold-actions');
     // Every hold button keeps its size so Done stays on the one row.

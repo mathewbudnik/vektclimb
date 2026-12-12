@@ -1,7 +1,7 @@
 // The hold editor (/spray/$wallId/holds): staff mark the holds on a wall's published photo. View mode pans and zooms; Edit mode taps to
 // place a hold, then drags its points. One explicit Save sends the whole set. `HoldEditorView` is router-free (tests render it).
 import { useBlocker, useParams, useRouter } from '@tanstack/react-router';
-import { checkHold, moveBy, roundCoord, type PhotoSize, type Pt, type SprayHold, type SprayHoldCheck, type SprayHoldSet, type SprayWallPage } from '@vekt/shared';
+import { checkHold, moveBy, pointInPolygon, roundCoord, type PhotoSize, type Pt, type SprayHold, type SprayHoldCheck, type SprayHoldSet, type SprayWallPage } from '@vekt/shared';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
 import { pill } from '../design/pill';
@@ -15,7 +15,7 @@ import type { Intent, Mode } from './gesture';
 import { holdDetector, type HoldDetector } from './holdDetector';
 import { clearBackup, readBackup, writeBackup, type Backup } from './holdsBackup';
 import { HoldLayer, type HoldPreview } from './HoldLayer';
-import { changeCount, copyCandidates, copyNoteShown, edit, initEdit, isDirty, isSmallOnScreen, removedIds, reviewRemoval, selectionOrder, targetAt, type EditAction, type EditState } from './holdEdits';
+import { changeCount, copyCandidates, copyNoteShown, edit, initEdit, isDirty, isSameHold, isSmallOnScreen, removedIds, reviewRemoval, selectionOrder, targetAt, type EditAction, type EditState } from './holdEdits';
 import { checkFailed, copiedLine, copyHoldsButton, copyHoldsNote, holdCheckHeadline, holdCheckLines, holdCount, keepEditing, leavePrompt, loadTheirsConfirm, restorePrompt, saveAnyway, saveError, unsaved, zoomHint, findingShape, shapeFound } from './holdsCopy';
 import { PhotoViewer, type KeyContext } from './PhotoViewer';
 import { toNorm, toPhotoPx, type View } from './viewer';
@@ -153,7 +153,7 @@ export function EditBar(p: BarProps) {
               <button type="button" data-done onClick={p.onDone} className={ACT}>Done</button>
             </>
           ) : (
-            <p className="text-[15px] text-fg-muted">Tap the photo to add a hold. Tap a hold to change it.</p>
+            <p className="text-[15px] text-fg-muted">Tap to add or pick a hold. Tap it again to add one on top.</p>
           )}
         </div>
       )}
@@ -244,13 +244,31 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard, offl
     });
   };
 
-  const place = (at: Pt) => {
+  /** A second tap on the picked hold adds one sitting on it, when a clearly smaller shape is there. No shape at all still adds the round outline. */
+  const addOnTop = (under: SprayHold, at: Pt) => {
+    if (!url) return;
+    detector.current ??= holdDetector(url);
+    setFinding((n) => n + 1);
+    void detector.current.find(at).then((points) => {
+      setFinding((n) => n - 1);
+      if (sRef.current.selected !== under.id) return;
+      if (points && isSameHold(points, under.points as Pt[], photo)) return;
+      placeRef.current(at, points ?? undefined);
+    });
+  };
+
+  /** A new hold at `at`: with `shape` if it is already known, else a round outline and then a look for the shape. */
+  const place = (at: Pt, shape?: Pt[]) => {
     if (at[0] < 0 || at[0] > 1 || at[1] < 0 || at[1] > 1) return;
     const id = crypto.randomUUID();
     if (!act({ type: 'place', at, id })) return;
     setSay(`Hold added. ${holdCount(sRef.current.holds.length)}.`);
-    findShape(sRef.current.holds.find((h) => h.id === id)!, at);
+    const hold = sRef.current.holds.find((h) => h.id === id)!;
+    if (shape) act({ type: 'reshape', id, from: hold.points as Pt[], points: shape });
+    else findShape(hold, at);
   };
+  const placeRef = useRef(place);
+  placeRef.current = place;
   const remove = () => {
     if (act({ type: 'delete' })) setSay('Hold deleted.');
   };
@@ -312,7 +330,12 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard, offl
       case 'tap': {
         const t = intent.target;
         if (t.kind === 'empty') return place(toNorm(toPhotoPx(view, intent.at), { w: photo.width, h: photo.height }));
-        if (t.kind === 'hold') return void act({ type: 'select', id: t.id });
+        if (t.kind === 'hold') {
+          const tapped = toNorm(toPhotoPx(view, intent.at), { w: photo.width, h: photo.height });
+          const under = t.selected ? holds.find((h) => h.id === t.id) : undefined;
+          if (under && pointInPolygon(tapped, under.points as Pt[], photo)) return addOnTop(under, tapped);
+          return void act({ type: 'select', id: t.id });
+        }
         if (t.kind === 'point') return void act({ type: 'selectPoint', index: t.index });
         return void act({ type: 'addPoint', id: t.id, afterIndex: t.index });
       }
@@ -458,7 +481,7 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard, offl
           onSettle={(v) => setK(v.k)}
           onKey={onKey}
         >
-          <HoldLayer holds={s.holds} selected={mode === 'edit' ? s.selected : null} point={s.point} preview={preview} photo={photo} k={k} />
+          <HoldLayer holds={s.holds} selected={mode === 'edit' ? s.selected : null} point={s.point} preview={preview} photo={photo} k={k} lit={() => true} />
         </PhotoViewer>
         {showZoomHint && <p data-zoom-hint className="pointer-events-none absolute top-2 left-2 rounded-full bg-bg/90 px-3 py-1 text-[13px] ring-1 ring-inset ring-hair-strong">{zoomHint}</p>}
         </div>

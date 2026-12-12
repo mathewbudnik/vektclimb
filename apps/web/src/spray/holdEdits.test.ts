@@ -1,6 +1,6 @@
 import { SPRAY_HOLD_MIN_AREA_PX, polygonAreaPx, toPx, type PhotoSize, type Pt, type SprayHold } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
-import { UNDO_DEPTH, changeCount, edit, handleSizes, initEdit, isDirty, isSmallOnScreen, removedIds, copyCandidates, copyNoteShown, reviewRemoval, selectionOrder, targetAt, type EditAction, type EditState } from './holdEdits';
+import { UNDO_DEPTH, changeCount, edit, handleSizes, initEdit, isDirty, isSameHold, isSmallOnScreen, removedIds, copyCandidates, copyNoteShown, reviewRemoval, selectionOrder, targetAt, type EditAction, type EditState } from './holdEdits';
 
 const photo: PhotoSize = { width: 2048, height: 1536 };
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -519,5 +519,15 @@ describe('reshape: a tap\'s round outline takes the hold\'s own shape', () => {
 
   it('refuses an outline the server would refuse', () => {
     expect(run(placed, { ...reshape, points: [[0.1, 0.1], [0.2, 0.2], [0.2, 0.1], [0.1, 0.2]] })).toBe(placed);
+  });
+});
+
+describe('a shape found inside the picked hold', () => {
+  const big = square(1, 0.5, 0.5, 0.05).points as Pt[];
+  it('is the same hold when it covers about as much', () => {
+    expect(isSameHold(square(2, 0.5, 0.5, 0.045).points as Pt[], big, photo)).toBe(true);
+  });
+  it('is a hold on top when it is clearly smaller', () => {
+    expect(isSameHold(square(2, 0.5, 0.5, 0.015).points as Pt[], big, photo)).toBe(false);
   });
 });
