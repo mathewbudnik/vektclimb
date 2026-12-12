@@ -523,3 +523,17 @@ test('a session row for a spray send opens its problem', async ({ page }) => {
   await row.click();
   await expect(page).toHaveURL(new RegExp(`/spray/problem/${PID}`));
 });
+
+test('the tick and grade sheets hand focus back to the button that opened them', async ({ page }) => {
+  await serve(page);
+  await open(page);
+  for (const opener of ['[data-tick]', '[data-grade]']) {
+    await page.locator(opener).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator(opener)).toBeFocused();
+    await page.locator(opener).click();
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(page.locator(opener)).toBeFocused();
+  }
+});
