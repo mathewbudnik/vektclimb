@@ -370,8 +370,10 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
   const floor = useMemo(() => floorOf(payload), [payload]);
   const byWall = useMemo(() => climbsByWall(payload.climbs), [payload]);
   // The walls at the camera's angle: faces from buildFaces, pins, anchors and boxes re-projected to match.
-  // A turn re-projects once per frame; a settled map reuses this.
-  const placed = useMemo(() => payload.walls.map((w) => placeWall(w, { angle }, { all: turning })), [payload, angle, turning]);
+  // A turn re-projects once per frame; a settled map reuses this. The turned-away sides are always in the drawing
+  // (not displayed, in depth order with the rest): adding them when a turn began made its first frame slower (about 40 ms in
+  // Safari's engine on the Silver Street map, against 30).
+  const placed = useMemo(() => payload.walls.map((w) => placeWall(w, { angle }, { all: true })), [payload, angle]);
   const allWalls = useMemo(() => placed.map((p) => p.wall), [placed]);
   const facesOf = useMemo(() => new Map(placed.map((p) => [p.wall.id, p.faces])), [placed]);
   const walls = useMemo(() => paintOrder(allWalls, { angle }), [allWalls, angle]);
@@ -430,7 +432,8 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     const set = () => {
       setCommitted(p.view);
       setBaseView((b) => (keepBase && b !== null && b.k === p.view.k ? b : p.view));
-      setAngle(p.angle);
+      // A turn that begins leaves the walls as drawn: the frame that follows writes them in place.
+      if (p.settled) setAngle(p.angle);
       setTurning(!p.settled);
     };
     if (p.settled) {
@@ -511,10 +514,10 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
       } else if (d && Math.abs(c.angle - d.angle) < 1e-5) {
         moveStages(v);
       } else {
-        // A turn begins: one render that draws every side of every wall, then in-place writes.
+        // A turn begins: one render that takes the labels off, then in-place writes, the first before this frame paints.
         pending.current = { view: v, angle: c.angle, settled };
         draw();
-        turnDom.current = { ix: null, cam: c, raf: 0 };
+        turnDom.current = { ix: null, cam: c, raf: requestAnimationFrame(turnFrame) };
       }
     },
     [size, payload, draw, moveStages, turnFrame],
@@ -1036,7 +1039,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     playLog({
       wallEl,
       follow: all<SVGGElement>('[data-react="shadow"]'),
-      faces: wall.faces,
+      faces: wall.faces.filter((f) => !f.hidden),
       holdColor: run.holdColor,
       claim: run.claim,
       flip: run.flip,
