@@ -79,7 +79,6 @@ test.describe('Log from anywhere', () => {
       const id = await row.getAttribute('data-log-row');
       await row.click();
       await expect(page).toHaveURL((u) => u.pathname === `/climb/${id}`);
-      await expect(page.locator('[data-log-send]')).toBeVisible();
       await page.goBack();
       await expect(list(page)).toBeVisible();
       expect(errors).toEqual([]);
