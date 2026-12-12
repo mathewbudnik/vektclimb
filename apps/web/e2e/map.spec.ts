@@ -662,9 +662,17 @@ test('a two-finger twist writes the same drawing the keys do', async ({ browser 
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
   for (let i = 1; i <= 20; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at((i / 20) * 0.8) });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  // 0.8 rad (46°) of twist lands on the next 45° step.
-  await expect(vp).toHaveAttribute('data-angle', angleAt(1));
+  // A twist rests where the fingers left it: 0.8 rad (46°) less the few degrees before a twist counts.
+  const rested = Number(await vp.getAttribute('data-angle'));
+  const turned = (rested - Number(angleAt(0)) + 360) % 360;
+  expect(turned).toBeGreaterThan(35);
+  expect(turned).toBeLessThan(45);
+  // The next key press goes to the 45° step past the nearest one.
+  await vp.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(vp).toHaveAttribute('data-angle', angleAt(2));
   await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
+  await page.waitForTimeout(400);
   const twisted = await drawing(page);
 
   await page.reload();
@@ -673,6 +681,8 @@ test('a two-finger twist writes the same drawing the keys do', async ({ browser 
   await vp.focus();
   await page.keyboard.press('ArrowRight');
   await expect(vp).toHaveAttribute('data-angle', angleAt(1));
+  await page.keyboard.press('ArrowRight');
+  await expect(vp).toHaveAttribute('data-angle', angleAt(2));
   await page.waitForTimeout(400);
   expect(await drawing(page)).toEqual(twisted);
   await ctx.close();
