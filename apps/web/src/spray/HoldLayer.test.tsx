@@ -53,6 +53,26 @@ describe('HoldLayer', () => {
   });
 });
 
+describe('dimming the wall', () => {
+  const count = (h: string, mark: string) => h.split(mark).length - 1;
+  it('is off unless a hold is lit', () => {
+    expect(render()).not.toContain('data-dim');
+    expect(render({ lit: () => false })).not.toContain('data-dim');
+  });
+  it('leaves a hole for each lit hold only', () => {
+    expect(count(render({ lit: () => true }), 'data-dim-hole')).toBe(2);
+    const one = render({ lit: (hid) => hid === id(1) });
+    expect(count(one, 'data-dim-hole')).toBe(1);
+    expect(one).not.toContain('data-dim-over');
+  });
+  it('dims a hold that sits on a lit one without being lit', () => {
+    const small: SprayHold = { id: id(3), points: [[0.13, 0.13], [0.16, 0.13], [0.16, 0.16], [0.13, 0.16]] };
+    const on = render({ holds: [...holds, small], lit: (hid) => hid === id(1) });
+    expect(count(on, 'data-dim-over')).toBe(1);
+    expect(render({ holds: [...holds, small], lit: (hid) => hid !== id(2) })).not.toContain('data-dim-over');
+  });
+});
+
 describe('heat styles (S6 hold use)', () => {
   const heat = (n: number) => render({ styleOf: (hid) => (hid === id(1) ? `heat-${n}` : 'plain') });
   it('a used bin has a fill in the text colour at a rising opacity, with the outline still drawn', () => {

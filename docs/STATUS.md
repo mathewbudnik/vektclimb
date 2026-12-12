@@ -5,7 +5,7 @@ Last updated: 2026-12-12.
 
 ## Live now
 
-vektclimb.com runs `main` at `4a8ae65c`, deployed 2026-12-12 (version `8604f2a2`). Every migration in `apps/worker/migrations/` is applied on the live database, up to 0079. 0042 stays off `main` for the setter history import. Production runs with `GAME_OFF_GYMS="*"`, so the territory game is off at every gym.
+vektclimb.com runs `main` at `7580dfe3`, deployed 2026-12-12 (version `6fd57b76`). Every migration in `apps/worker/migrations/` is applied on the live database, up to 0079. 0042 stays off `main` for the setter history import. Production runs with `GAME_OFF_GYMS="*"`, so the territory game is off at every gym.
 
 ### Shipped 2026-12-10 to 2026-12-12
 
@@ -41,6 +41,14 @@ vektclimb.com runs `main` at `4a8ae65c`, deployed 2026-12-12 (version `8604f2a2`
   - chips spring back, and the crown line, the Climber DNA bars and the inline Check in link now respond to a press
   - a light haptic on toggles, a firmer one on main actions and a success haptic on a send, routed through the iOS haptics engine in the iPhone app
   - the audit and the seven-step plan are in `docs/motion-audit-2026-12-12.md`
+
+- **Spray wall holds (#90):**
+  - a tap in the hold editor takes the hold's real shape; the round outline stays when none is found
+  - chosen holds stay bright over a dimmed wall, while picking a climb's holds and while marking
+  - a second tap on a picked hold adds a hold sitting on it
+  - deploy now fetches the hold-detection files (about 29 MB) with `tools/fetch-hold-model.mjs`
+
+For #90, the live model files match the build and the detection ran on vektclimb.com on a drawn test shape; the live hold editor was not opened.
 
 Checked on the live site at 390 px, signed out: the Log screen and a climb page opened from it. Signed-in logging and the spray pages have not been checked on the live site. For #92, the live stylesheet has the new motion styles; the motions were checked signed in locally at 390 px and desktop, not on the live site or a real iPhone.
 
@@ -83,7 +91,7 @@ Checked on the live site at 390 px, signed out: the Log screen and a climb page 
 
 | Work | Branch / session | State |
 |---|---|---|
-| Spray wall hold detection. Combine wall photos, outline holds (SlimSAM through onnxruntime-web, on the phone), and a picker where the wall dims and tapped holds light up. Test photos: steep wall IMG_8319, less steep IMG_8320. | session `spray-wall-detect-holds` | A mockup, not in the app. Tapping a hold works on both walls; outlining the whole wall is a rough draft. Waits on the owner's original-size photos. |
+| Spray wall hold detection, what is left: outline the whole wall, combine photos, and a dim-and-light picking screen like the mockup. Test photos: steep wall IMG_8319, less steep IMG_8320. | session `spray-wall-detect-holds` | Tap-for-shape is live (#90). Not tried on a real phone, in the native app or with full-size photos. The steep wall has more holds (about 800) than the 600 limit. |
 | Setter plan-a-day redesign: the map in selection, clear zone names, no screens inside screens, a whiteboard-simple day | session `map-and-simplify-the-set` | Waits on the owner's round-4 answers. Direction from 2026-12-11: "an overglorified spreadsheet with buttons". |
 | Momentum business case: pricing research, a business case draft and a what-to-avoid list | `docs/research/momentum-business-case-2026-12-11/` | Drafts, not committed. Waits on Momentum's real spend and a timed reset. |
 | Plastic setter history import | session `import-plastic-setter-hi` | Holds migration 0042; no commits yet. |

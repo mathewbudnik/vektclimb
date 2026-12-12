@@ -467,7 +467,7 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
       {step === 'holds' && (
         <div data-holds className="flex flex-col gap-3 pb-6">
           <StepLine step="holds" />
-          {photoNode(canPickHolds ? 'edit' : 'view', false)}
+          {photoNode(canPickHolds ? 'edit' : 'view', marks.length > 0)}
           {canPickHolds ? (
             <>
               <div className="flex px-4">

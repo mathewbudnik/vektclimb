@@ -48,6 +48,8 @@ export type EditState = {
 
 export type EditAction =
   | { type: 'place'; at: Pt; id: string }
+  /** The hold's own shape, found after the tap. Only while its outline is still `from`, and not an undo step of its own. */
+  | { type: 'reshape'; id: string; from: Pt[]; points: Pt[] }
   | { type: 'select'; id: string | null }
   | { type: 'selectPoint'; index: number | null }
   | { type: 'moveHold'; id: string; dx: number; dy: number; /** ms; moves of one hold within COALESCE_MS of each other share an undo step */ at?: number }
@@ -64,7 +66,7 @@ export type EditAction =
   /** Outlines copied from the last photo: only into an empty set, as one undo step. Every hold gets a new id. */
   | { type: 'copyIn'; holds: SprayHold[] };
 
-const defaultRadius = (photo: PhotoSize) => SPRAY_HOLD_DEFAULT_RADIUS * Math.min(photo.width, photo.height);
+export const defaultRadius = (photo: PhotoSize) => SPRAY_HOLD_DEFAULT_RADIUS * Math.min(photo.width, photo.height);
 
 export function initEdit(set: HoldSetLike): EditState {
   return { holds: set.holds, selected: null, point: null, past: [], future: [], savedHolds: set.holds, version: set.version, lastMove: null };
@@ -148,6 +150,19 @@ export function edit(s: EditState, a: EditAction, photo: PhotoSize): EditState {
       const points = ringAt(fromPx([cx, cy], photo), r, photo);
       if (checkHold(points, photo)) return s;
       return commit(s, [...s.holds, { id: a.id, points }], { selected: a.id, point: null });
+    }
+    case 'reshape': {
+      const now = hold(a.id);
+      if ((now && now.points !== a.from) || checkHold(a.points, photo)) return s;
+      let changed = false;
+      const swap = (holds: SprayHold[]): SprayHold[] => {
+        const i = holds.findIndex((h) => h.id === a.id && h.points === a.from);
+        if (i < 0) return holds;
+        changed = true;
+        return holds.map((h, j) => (j === i ? { id: a.id, points: a.points } : h));
+      };
+      const next = { ...s, holds: swap(s.holds), past: s.past.map(swap), future: s.future.map(swap), point: s.selected === a.id ? null : s.point };
+      return changed ? next : s;
     }
     case 'select': {
       if (a.id !== null && !hold(a.id)) return s;
@@ -273,6 +288,10 @@ export function handleSizes(points: readonly Pt[], photo: PhotoSize, k: number):
     midDot: Math.min(MID_DOT_PX / k, DOT_MAX_SHARE * size * 0.6),
   };
 }
+
+/** A shape found inside a hold is a hold of its own only when it is this much smaller, else it is the same hold again. */
+const ON_TOP_SHARE = 0.6;
+export const isSameHold = (found: Pt[], under: Pt[], photo: PhotoSize): boolean => polygonAreaPx(found, photo) >= ON_TOP_SHARE * polygonAreaPx(under, photo);
 
 /**
  * What a finger landing at `p` (a fraction of the photo) is on. The rule: only the selected hold has handles, and the nearest of
