@@ -487,3 +487,37 @@ describe('copyNoteShown (the Copied n holds line)', () => {
     expect(copyNoteShown(null, s1.holds)).toBe(false);
   });
 });
+
+describe('reshape: a tap\'s round outline takes the hold\'s own shape', () => {
+  const shape: Pt[] = [[0.49, 0.49], [0.52, 0.49], [0.52, 0.52]];
+  const placed = run(initEdit(set()), place(1));
+  const ring = placed.holds[0]!.points;
+  const reshape: EditAction = { type: 'reshape', id: id(1), from: ring, points: shape };
+
+  it('swaps the points without adding an undo step or moving the selection', () => {
+    const s = run(placed, { type: 'select', id: null }, reshape);
+    expect(s.holds[0]!.points).toEqual(shape);
+    expect(s.selected).toBeNull();
+    expect(s.past).toHaveLength(1);
+    expect(run(s, { type: 'undo' }).holds).toEqual([]);
+  });
+
+  it('reaches the copies kept for undo, so undoing a later tap leaves the shape', () => {
+    const s = run(placed, place(2, [0.2, 0.2]), reshape, { type: 'undo' });
+    expect(s.holds.map((h) => h.points)).toEqual([shape]);
+  });
+
+  it('reaches the redo copy too', () => {
+    const s = run(placed, { type: 'undo' });
+    expect(run(s, reshape, { type: 'redo' }).holds[0]!.points).toEqual(shape);
+  });
+
+  it('leaves a hold alone once someone has changed it', () => {
+    const moved = run(placed, { type: 'moveHold', id: id(1), dx: 0.05, dy: 0 });
+    expect(run(moved, reshape)).toBe(moved);
+  });
+
+  it('refuses an outline the server would refuse', () => {
+    expect(run(placed, { ...reshape, points: [[0.1, 0.1], [0.2, 0.2], [0.2, 0.1], [0.1, 0.2]] })).toBe(placed);
+  });
+});

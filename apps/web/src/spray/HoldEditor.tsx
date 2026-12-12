@@ -12,10 +12,11 @@ import { useMe } from '../session';
 import { signedOut } from './api';
 import { angleLine } from './copy';
 import type { Intent, Mode } from './gesture';
+import { holdDetector, type HoldDetector } from './holdDetector';
 import { clearBackup, readBackup, writeBackup, type Backup } from './holdsBackup';
 import { HoldLayer, type HoldPreview } from './HoldLayer';
 import { changeCount, copyCandidates, copyNoteShown, edit, initEdit, isDirty, isSmallOnScreen, removedIds, reviewRemoval, selectionOrder, targetAt, type EditAction, type EditState } from './holdEdits';
-import { checkFailed, copiedLine, copyHoldsButton, copyHoldsNote, holdCheckHeadline, holdCheckLines, holdCount, keepEditing, leavePrompt, loadTheirsConfirm, restorePrompt, saveAnyway, saveError, unsaved, zoomHint } from './holdsCopy';
+import { checkFailed, copiedLine, copyHoldsButton, copyHoldsNote, holdCheckHeadline, holdCheckLines, holdCount, keepEditing, leavePrompt, loadTheirsConfirm, restorePrompt, saveAnyway, saveError, unsaved, zoomHint, findingShape, shapeFound } from './holdsCopy';
 import { PhotoViewer, type KeyContext } from './PhotoViewer';
 import { toNorm, toPhotoPx, type View } from './viewer';
 import { usePhotoUrl } from './usePhotoUrl';
@@ -107,6 +108,8 @@ export function CopyOutlines({ onCopy, copied }: { onCopy: () => void; copied: n
 type BarProps = {
   count: number;
   unsavedCount: number;
+  /** A tapped hold's shape is being found. */
+  finding?: boolean;
   canUndo: boolean;
   canRedo: boolean;
   saveLabel: 'Save' | 'Saving' | 'Saved';
@@ -133,7 +136,7 @@ export function EditBar(p: BarProps) {
         <button type="button" data-redo disabled={!p.canRedo} onClick={p.onRedo} className={BTN}>Redo</button>
         <p data-hold-count className="min-w-0 flex-1 text-[15px] leading-tight">
           {holdCount(p.count)}
-          {p.unsavedCount > 0 && <span className="block text-[13px] text-fg-muted">{unsaved(p.unsavedCount)}</span>}
+          {(p.finding || p.unsavedCount > 0) && <span data-hold-note className="block text-[13px] text-fg-muted">{p.finding ? findingShape : unsaved(p.unsavedCount)}</span>}
         </p>
         <button type="button" data-save disabled={p.saveLabel !== 'Save'} onClick={p.onSave} className={BTN}>{p.saveLabel}</button>
       </div>
@@ -195,6 +198,15 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard, offl
   const [check, setCheck] = useState<{ removed: number; result: SprayHoldCheck | 'failed'; theirs?: SprayHoldSet } | null>(null);
   const [checking, setChecking] = useState(false);
   const [copied, setCopied] = useState<SprayHold[] | null>(null);
+  const [finding, setFinding] = useState(0);
+  const detector = useRef<HoldDetector | null>(null);
+  useEffect(
+    () => () => {
+      detector.current?.close();
+      detector.current = null;
+    },
+    [url],
+  );
 
   const dirty = useMemo(() => isDirty(s), [s.holds, s.savedHolds]); // eslint-disable-line react-hooks/exhaustive-deps
   const changes = useMemo(() => changeCount(s), [s.holds, s.savedHolds]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -218,9 +230,26 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard, offl
     else clearBackup(photoId);
   }, [ask, dirty, s.holds, s.version, photoId]);
 
+  // A shape arrives after later renders, so it goes through the newest `act`: not during a save or a waiting question.
+  const actRef = useRef(act);
+  actRef.current = act;
+  /** The round outline is already on the photo; if the hold's own shape can be found, it takes its place. */
+  const findShape = (hold: SprayHold, at: Pt) => {
+    if (!url) return;
+    detector.current ??= holdDetector(url);
+    setFinding((n) => n + 1);
+    void detector.current.find(at).then((points) => {
+      setFinding((n) => n - 1);
+      if (points && actRef.current({ type: 'reshape', id: hold.id, from: hold.points as Pt[], points })) setSay(shapeFound);
+    });
+  };
+
   const place = (at: Pt) => {
     if (at[0] < 0 || at[0] > 1 || at[1] < 0 || at[1] > 1) return;
-    if (act({ type: 'place', at, id: crypto.randomUUID() })) setSay(`Hold added. ${holdCount(sRef.current.holds.length)}.`);
+    const id = crypto.randomUUID();
+    if (!act({ type: 'place', at, id })) return;
+    setSay(`Hold added. ${holdCount(sRef.current.holds.length)}.`);
+    findShape(sRef.current.holds.find((h) => h.id === id)!, at);
   };
   const remove = () => {
     if (act({ type: 'delete' })) setSay('Hold deleted.');
@@ -460,6 +489,7 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard, offl
       <EditBar
         count={s.holds.length}
         unsavedCount={changes}
+        finding={finding > 0}
         canUndo={s.past.length > 0}
         canRedo={s.future.length > 0}
         saveLabel={saveLabel}

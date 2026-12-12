@@ -20,3 +20,6 @@ apps/web/ios/App/App/capacitor.config.json
 apps/web/ios/App/App/config.xml
 apps/web/ios/capacitor-cordova-ios-plugins/
 apps/worker/wrangler.local.jsonc
+
+# The hold editor's model and runtime: fetched by tools/fetch-hold-model.mjs
+apps/web/public/hold-model/

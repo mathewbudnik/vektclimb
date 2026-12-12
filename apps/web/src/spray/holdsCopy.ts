@@ -45,6 +45,8 @@ export const loadTheirsConfirm = 'Load their holds? Your unsaved changes on this
 export const viewerHelp = (mode: Mode): string =>
   `Pinch or use the zoom buttons to zoom. Drag to move around.${mode === 'edit' ? ' Tap the photo to add a hold. Tap a hold to change it.' : ''}`;
 
+export const findingShape = 'Finding the shape';
+export const shapeFound = 'Hold shape found.';
 export const zoomHint = 'Zoom in to move a single point.';
 
 // Taking holds off: what the check says before a save, and the buttons.
