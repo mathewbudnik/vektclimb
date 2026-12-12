@@ -16,6 +16,7 @@ import {
   SprayProblemPatchSchema,
   SprayProblemSchema,
   checkRoles,
+  duplicateNumbers,
   hasLink,
   type FootRuleKey,
   type SprayProblem,
@@ -146,12 +147,12 @@ export async function problemFor(c: C, id: string, viewerId: string): Promise<(P
   return row ? { ...row, staff } : fail('not_found', 404);
 }
 
-type HoldRow = { hold_id: string; role: SprayRole; points: string; removed_at: number | null };
+type HoldRow = { hold_id: string; role: SprayRole; points: string; removed_at: number | null; seq: number | null };
 /** The problem's holds in draw order: start, hand, foot, finish, then the order the holds were marked. A removed hold keeps its last outline. */
 async function holdsOf(db: D1Database, problemId: string): Promise<HoldRow[]> {
   const { results } = await db
     .prepare(
-      `SELECT ph.hold_id, ph.role, h.points, h.removed_at FROM spray_problem_holds ph JOIN spray_holds h ON h.id = ph.hold_id
+      `SELECT ph.hold_id, ph.role, ph.seq, h.points, h.removed_at FROM spray_problem_holds ph JOIN spray_holds h ON h.id = ph.hold_id
        WHERE ph.problem_id = ?
        ORDER BY CASE ph.role WHEN 'start' THEN 0 WHEN 'hand' THEN 1 WHEN 'foot' THEN 2 ELSE 3 END, h.created_at, h.id`,
     )
@@ -221,7 +222,7 @@ function toProblem(row: ProblemRow, holds: HoldRow[], viewerId: string, setter: 
     canHide: staff && row.status === 'published',
     hidden: row.hidden_at !== null,
     benchmark: row.benchmark === 1,
-    holds: holds.map((h) => ({ id: h.hold_id, role: h.role, points: JSON.parse(h.points) as Pt[], removed: h.removed_at !== null })),
+    holds: holds.map((h) => ({ id: h.hold_id, role: h.role, points: JSON.parse(h.points) as Pt[], removed: h.removed_at !== null, ...(h.seq === null ? {} : { n: h.seq }) })),
   });
 }
 
@@ -286,8 +287,8 @@ const CREATE_GATE = `INSERT INTO spray_problem_saves (id, problem_id, user_id, k
 const CREATE_ROW = `INSERT INTO spray_problems (id, wall_id, gym_id, photo_id, setter_id, name, grade, foot_rule, foot_rule_text, description, tags, status, version, created_at, updated_at, published_at)
   SELECT ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, 0, ?14, ?14, CASE WHEN ?13 = 'published' THEN ?14 END
   WHERE EXISTS (SELECT 1 FROM spray_problem_saves WHERE id = ?1)`;
-const CREATE_HOLDS = `INSERT INTO spray_problem_holds (problem_id, hold_id, role)
-  SELECT ?2, json_extract(value, '$.h'), json_extract(value, '$.r') FROM json_each(?3) WHERE EXISTS (SELECT 1 FROM spray_problem_saves WHERE id = ?1)`;
+const CREATE_HOLDS = `INSERT INTO spray_problem_holds (problem_id, hold_id, role, seq)
+  SELECT ?2, json_extract(value, '$.h'), json_extract(value, '$.r'), json_extract(value, '$.n') FROM json_each(?3) WHERE EXISTS (SELECT 1 FROM spray_problem_saves WHERE id = ?1)`;
 /** One read that says why the gate wrote nothing. ?1 id, ?2 user, ?3 wall, ?4 photo, ?5 holds json, ?6 day start, ?7 hour start. */
 const CREATE_WHY = `SELECT (SELECT setter_id FROM spray_problems WHERE id = ?1) AS owner, (SELECT wall_id FROM spray_problems WHERE id = ?1) AS on_wall,
   (SELECT 1 FROM spray_problems WHERE id = ?1) AS taken,
@@ -328,6 +329,7 @@ sprayProblemRoutes.post('/walls/:id/problems', async (c) => {
   if (linked) return invalid('link', { field: linked });
   const roleBad = checkRoles(body.holds);
   if (roleBad) return invalid(roleBad);
+  if (duplicateNumbers(body.holds)) return invalid('duplicate_number');
   const dirty = dirtyIn(texts);
   if (dirty) return fail('text_not_allowed', 400, { field: dirty });
   // The phone drew on a photo that has since been replaced: say so before anything about its holds.
@@ -362,7 +364,7 @@ sprayProblemRoutes.post('/walls/:id/problems', async (c) => {
         const same =
           stored.name === body.name && stored.grade === body.grade && stored.foot_rule === body.footRule.key && stored.foot_rule_text === footText &&
           stored.description === description && stored.tags === JSON.stringify(body.tags) && stored.status === body.status &&
-          storedHolds.length === body.holds.length && body.holds.every((h) => storedHolds.some((r) => r.hold_id === h.h && r.role === h.r));
+          storedHolds.length === body.holds.length && body.holds.every((h) => storedHolds.some((r) => r.hold_id === h.h && r.role === h.r && r.seq === (h.n ?? null)));
         if (!same) return fail('id_taken', 409);
         return c.json(toProblem(stored, storedHolds, player.id, await setterOf(db, viewer, stored), stored.staff, now));
       }
@@ -440,9 +442,9 @@ const GRADE_HISTORY = `INSERT INTO spray_grade_history (problem_id, grade, at)
          OR (SELECT grade FROM spray_grade_history WHERE problem_id = k.id ORDER BY at DESC LIMIT 1) IS NOT k.grade)`;
 const EDIT_DROP = `DELETE FROM spray_problem_holds WHERE problem_id = ?2
   AND hold_id NOT IN (SELECT json_extract(value, '$.h') FROM json_each(?3)) AND EXISTS (SELECT 1 FROM spray_problem_saves WHERE id = ?1)`;
-const EDIT_UPSERT = `INSERT INTO spray_problem_holds (problem_id, hold_id, role)
-  SELECT ?2, json_extract(value, '$.h'), json_extract(value, '$.r') FROM json_each(?3) WHERE EXISTS (SELECT 1 FROM spray_problem_saves WHERE id = ?1)
-  ON CONFLICT (problem_id, hold_id) DO UPDATE SET role = excluded.role WHERE role != excluded.role`;
+const EDIT_UPSERT = `INSERT INTO spray_problem_holds (problem_id, hold_id, role, seq)
+  SELECT ?2, json_extract(value, '$.h'), json_extract(value, '$.r'), json_extract(value, '$.n') FROM json_each(?3) WHERE EXISTS (SELECT 1 FROM spray_problem_saves WHERE id = ?1)
+  ON CONFLICT (problem_id, hold_id) DO UPDATE SET role = excluded.role, seq = excluded.seq WHERE role != excluded.role OR seq IS NOT excluded.seq`;
 /** One read that says why an edit's gate wrote nothing. ?1 id, ?2 holds json or NULL. */
 const EDIT_WHY = `SELECT k.setter_id, k.version, k.deleted_at, w.status AS wall_status, w.current_photo_id, k.photo_id,
   EXISTS (SELECT 1 FROM spray_logs s WHERE s.problem_id = k.id AND s.user_id IS NOT k.setter_id AND ${SPRAY_SEND_LIVE}) AS has_sends,
@@ -479,6 +481,7 @@ sprayProblemRoutes.patch('/problems/:id', async (c) => {
   if (b.holds) {
     const roleBad = checkRoles(b.holds);
     if (roleBad) return invalid(roleBad);
+    if (duplicateNumbers(b.holds)) return invalid('duplicate_number');
   }
   const description = b.description;
   const footText = b.footRule ? (b.footRule.text ?? null) : undefined;

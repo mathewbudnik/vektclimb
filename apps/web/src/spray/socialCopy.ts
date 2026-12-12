@@ -1,4 +1,5 @@
 // Plain words for logging, voting, liking and commenting on a spray problem. Pure: no React, no game wording.
+import { addDays } from '../log/checkIn';
 import { SPRAY_CROWD_MIN, gradeLabelOf, type SprayActivityPage, type SprayLog, type SprayLogResult } from '@vekt/shared';
 import { commentErrorFor } from '../climb/comments';
 import { GYM_TZ } from '../feed/cards/parts';
@@ -65,10 +66,11 @@ export const historyRow = (h: { grade: number | null; at: number }, first: boole
 export const historyHeading = 'Grade history';
 
 type Row = SprayActivityPage['items'][number];
-/** "Sam · Sent · 5th try · Wed 9 Dec", with "1st ascent" last on the problem's first send. */
-export function activityRow(a: Pick<Row, 'person' | 'result' | 'tries' | 'day' | 'first'>): string {
-  const what = a.result === 'flash' ? 'Flashed' : a.tries == null ? 'Sent' : `Sent · ${tryWord(a.tries)}`;
-  return [a.person.name, what, whenLabel(a.day), ...(a.first ? ['1st ascent'] : [])].join(' · ');
+/** One Activity row: who, what they did ("sent it · 5th try"), and when ("today", "yesterday" or the day). */
+export function activityParts(a: Pick<Row, 'person' | 'result' | 'tries' | 'day' | 'first'>, today: string): { name: string; what: string; when: string } {
+  const what = [a.result === 'flash' ? 'flashed it' : 'sent it', ...(a.result !== 'flash' && a.tries != null ? [tryWord(a.tries)] : []), ...(a.first ? ['1st ascent'] : [])].join(' · ');
+  const when = a.day === today ? 'today' : a.day === addDays(today, -1) ? 'yesterday' : whenLabel(a.day);
+  return { name: a.person.name, what, when };
 }
 export const activityEmpty = 'No sends yet. Be the first.';
 

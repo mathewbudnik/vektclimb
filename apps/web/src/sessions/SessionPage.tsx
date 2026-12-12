@@ -84,7 +84,14 @@ function SprayClimbRow({ c, problemId, available, go }: { c: SessionDetail['clim
   const cells = (
     <>
       <span className="min-w-[34px] text-[15px] font-semibold tabular-nums">{c.grade}</span>
-      <span className="min-w-0 shrink truncate text-[15px]">{c.wall}</span>
+      {c.problemName ? (
+        <span className="flex min-w-0 shrink flex-col">
+          <span className="truncate text-[15px]">{c.problemName}</span>
+          <span className={`${quiet} truncate`}>{c.wall}</span>
+        </span>
+      ) : (
+        <span className="min-w-0 shrink truncate text-[15px]">{c.wall}</span>
+      )}
       <span className={`${quiet} min-w-0 flex-1 shrink-[2] truncate text-right`}>{climbTryNote(c)}</span>
     </>
   );
@@ -95,7 +102,7 @@ function SprayClimbRow({ c, problemId, available, go }: { c: SessionDetail['clim
       ) : (
       <a
         href={href}
-        aria-label={openProblem(c.grade, c.wall)}
+        aria-label={openProblem(c.problemName ? `${c.grade} ${c.problemName}` : c.grade, c.wall)}
         onClick={(e) => {
           if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
           e.preventDefault();

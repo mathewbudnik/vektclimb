@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { VIEW_MAX_SCALE, clampView, fitView, fromNorm, panBy, pinchView, toNorm, toPhotoPx, toScreen, zoomAt, type View } from './viewer';
+import { VIEW_MAX_SCALE, clampView, fitView, frameView, fromNorm, panBy, pinchView, toNorm, toPhotoPx, toScreen, zoomAt, type View } from './viewer';
 
 const photo = { w: 2048, h: 1536 };
 const screen = { w: 390, h: 700 };
@@ -108,5 +108,47 @@ describe('coordinates', () => {
     const back = toNorm(px, photo);
     near(back[0], 0.25);
     near(back[1], 0.8);
+  });
+});
+
+describe('frameView', () => {
+  const photo = { w: 2000, h: 1500 };
+  const screen = { w: 400, h: 400 };
+  const corner = (v: { k: number; x: number; y: number }, n: [number, number]) => toScreen(v, fromNorm(n, photo));
+  it('zooms in on a small group and keeps it on screen, below the top buttons', () => {
+    const v = frameView(photo, screen, [0.4, 0.4, 0.6, 0.6]);
+    expect(v.k).toBeGreaterThan(fitView(photo, screen).k);
+    for (const p of [[0.4, 0.4], [0.6, 0.6]] as [number, number][]) {
+      const [x, y] = corner(v, p);
+      expect(x).toBeGreaterThanOrEqual(0);
+      expect(x).toBeLessThanOrEqual(400);
+      expect(y).toBeGreaterThanOrEqual(80);
+      expect(y).toBeLessThanOrEqual(400 - 16);
+    }
+  });
+  it('a group as wide as the wall is the whole photo, centred', () => {
+    expect(frameView(photo, screen, [0, 0, 1, 1])).toEqual(fitView(photo, screen));
+  });
+  it('never zooms past 1.6 times filling the box, however small the group', () => {
+    expect(frameView(photo, screen, [0.5, 0.5, 0.501, 0.501]).k).toBeCloseTo((400 / 1500) * 1.6, 5);
+  });
+  it('leaves no gap at an edge for holds in a corner', () => {
+    const v = frameView(photo, screen, [0, 0, 0.1, 0.1]);
+    expect(v.x).toBeLessThanOrEqual(0);
+    expect(v.y).toBeLessThanOrEqual(0);
+    expect(v.x + photo.w * v.k).toBeGreaterThanOrEqual(screen.w);
+    expect(v.y + photo.h * v.k).toBeGreaterThanOrEqual(screen.h);
+  });
+  it('a tall problem on a phone keeps its top hold below the buttons', () => {
+    const wall = { w: 2048, h: 1536 };
+    const phone = { w: 390, h: 422 };
+    const v = frameView(wall, phone, [0.35, 0.05, 0.65, 0.95]);
+    expect(toScreen(v, fromNorm([0.5, 0.05], wall))[1]).toBeGreaterThanOrEqual(56 - 1e-6);
+    expect(toScreen(v, fromNorm([0.5, 0.95], wall))[1]).toBeLessThanOrEqual(422);
+    expect(v.k).toBeGreaterThanOrEqual(fitView(wall, phone).k);
+  });
+  it('clampView leaves a framed view as it is', () => {
+    const v = frameView(photo, screen, [0, 0, 0.1, 0.1]);
+    expect(clampView(v, photo, screen)).toEqual(v);
   });
 });

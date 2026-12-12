@@ -16,14 +16,13 @@ vi.mock('./useSpray', () => ({
 const photoCalls: (string | null)[] = [];
 vi.mock('./usePhotoUrl', () => ({ usePhotoUrl: (id: string | null) => (photoCalls.push(id), photoUrl) }));
 vi.mock('./ProblemBrowser', () => ({
-  ProblemBrowser: (p: { wall: { id: string }; photo: { id: string }; url: string | null }) => <div data-problem-browser={p.wall.id} data-photo={p.photo.id} data-url={p.url ?? ''} />,
+  ProblemBrowser: (p: { wall: { id: string }; photo: { id: string }; url: string | null; action?: React.ReactNode }) => <div data-problem-browser={p.wall.id} data-photo={p.photo.id} data-url={p.url ?? ''}>{p.action}</div>,
 }));
-vi.mock('./WallLists', () => ({ WallLists: (p: { wallId: string; offline: boolean }) => <div data-wall-lists={p.wallId} data-offline={String(p.offline)} /> }));
 vi.mock('./FootPresets', () => ({ FootPresets: ({ wallId }: { wallId: string }) => <div data-foot-presets={wallId} /> }));
 vi.mock('../session', async (orig) => ({ ...(await orig<typeof import('../session')>()), useMe: () => me }));
 vi.mock('@tanstack/react-router', () => ({ useRouter: () => ({ navigate: noop, history: { back: noop } }), useParams: () => ({ wallId: 'w1' }) }));
 
-const { SprayWallView } = await import('./SprayWallScreen');
+const { SprayWallView, WallPhotoPanel, wallMenu } = await import('./SprayWallScreen');
 
 const page = (over: Partial<SprayWallPage> = {}): SprayWallPage => ({
   gym: { slug: 'sst', name: 'Momentum Silver Street' },
@@ -81,7 +80,6 @@ describe('SprayWallView', () => {
     expect(text(h)).not.toContain("Showing what was loaded earlier");
     expect(text(h)).not.toContain('needs a connection');
     expect(h).toContain('data-problem-browser="w1"');
-    expect(h).toContain('data-spray-photo');
     vi.stubGlobal('navigator', { onLine: true });
     q = { ...ready(page({ canEdit: true, angleLocked: false, wall: { ...page().wall, status: 'draft' } })), isError: true, error: new TypeError('Failed to fetch') };
     expect(text(html()).match(/Showing what was loaded earlier/g)).toHaveLength(1);
@@ -106,37 +104,38 @@ describe('SprayWallView', () => {
     expect(text(h)).toContain('Back to the map');
     expect(h).toContain('href="/"');
   });
-  it('shows the title, the angle line and the photo with its size and alt', () => {
+  it('is back, the wall name and More, then the list: no photo block and no lists block', () => {
     const h = html();
-    const t = text(h);
-    expect(t).toContain('40° wall');
-    expect(t).toContain('40° · Momentum Silver Street');
-    expect(t).not.toContain('Draft');
+    expect(text(h)).toContain('40° wall');
+    expect(h).toMatch(/<button[^>]*aria-label="More"[^>]*>/);
+    expect(h).not.toContain('data-spray-photo');
+    expect(h).not.toContain('data-wall-lists');
+    expect(h).not.toContain('For staff');
+    expect(h).toContain('data-problem-browser="w1"');
+  });
+  it('the wall photo panel has the zoomable photo with its size and alt, the angle and gym, and Close', () => {
+    const h = renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <WallPhotoPanel page={page()} photoUrl={photoUrl} onClose={noop} onShowProblems={noop} />
+      </QueryClientProvider>,
+    );
+    expect(text(h)).toContain('40° · Momentum Silver Street');
+    expect(text(h)).toContain('Close');
     const img = h.match(/<img[^>]*data-spray-photo[^>]*>/)?.[0] ?? '';
     expect(img).toContain('src="blob:abc"');
     expect(img).toContain('width="2048"');
-    expect(img).toContain('height="1536"');
     const viewer = h.match(/<div[^>]*role="application"[^>]*>/)?.[0] ?? '';
     expect(viewer).toContain('aria-label="Photo of 40° wall, the 40° spray wall at Momentum Silver Street"');
     expect(viewer).toContain('touch-pan-y');
-    expect(viewer).not.toContain('touch-none');
-    expect(viewer).toContain('aspect-ratio:2048 / 1536');
     for (const name of ['Zoom in', 'Zoom out', 'Fit']) expect(h).toContain(`aria-label="${name}"`);
-    expect(t).not.toContain("Problems for this wall aren't in the app yet.");
-    expect(h).not.toContain('For staff');
   });
-  it('a published wall offers Set a problem to any signed-in player, then the problem list', () => {
+  it('a published wall offers Create new climb to any signed-in player, under the search', () => {
     for (const canEdit of [false, true]) {
       q = ready(page({ canEdit }));
-      const h = html();
-      const link = h.match(/<a[^>]*data-set-problem[^>]*>[^<]*<\/a>/)?.[0] ?? '';
+      const link = html().match(/<a[^>]*data-set-problem[^>]*>[^<]*<\/a>/)?.[0] ?? '';
       expect(link).toContain('href="/spray/w1/new"');
-      expect(link).toContain('Set a problem');
-      expect(link).toContain('min-h-11');
-      expect(h).toContain('data-problem-browser="w1"');
-      expect(h.indexOf('data-set-problem')).toBeLessThan(h.indexOf('data-problem-browser'));
-      expect(text(h)).not.toContain('Your problems');
-      expect(h).not.toContain('data-my-problems');
+      expect(link).toContain('Create new climb');
+      expect(link).toContain('vekt-cta');
     }
   });
   it('the photo and the list share one photo URL from one usePhotoUrl call', () => {
@@ -144,18 +143,6 @@ describe('SprayWallView', () => {
     expect(h).toContain('data-url="blob:abc"');
     expect(h).toContain('data-photo="p1"');
     expect(photoCalls).toEqual(['p1']);
-  });
-  it('a published wall with a photo shows Lists between Set a problem and the problem list', () => {
-    const h = html();
-    expect(h).toContain('data-wall-lists="w1"');
-    expect(h.indexOf('data-set-problem')).toBeLessThan(h.indexOf('data-wall-lists'));
-    expect(h.indexOf('data-wall-lists')).toBeLessThan(h.indexOf('data-problem-browser'));
-  });
-  it('a draft wall, or a wall with no photo, has no Lists', () => {
-    q = ready(page({ canEdit: true, angleLocked: false, wall: { ...page().wall, status: 'draft' } }));
-    expect(html()).not.toContain('data-wall-lists');
-    q = ready(page({ canEdit: true, wall: { ...page().wall, photo: null } }));
-    expect(html()).not.toContain('data-wall-lists');
   });
   it('a draft wall (staff only) has no Set a problem and no problem list', () => {
     q = ready(page({ canEdit: true, angleLocked: false, wall: { ...page().wall, status: 'draft' } }));
@@ -169,22 +156,17 @@ describe('SprayWallView', () => {
     q = ready(page({ canEdit: false }));
     expect(html()).not.toContain('data-foot-presets');
   });
-  it('the zoom buttons are 44 px with inset focus rings', () => {
-    const buttons = html().match(/<button[^>]*aria-label="(?:Zoom in|Zoom out|Fit)"[^>]*>/g) ?? [];
-    expect(buttons).toHaveLength(3);
-    for (const b of buttons) {
-      expect(b).toContain('min-h-11');
-      expect(b).toContain('min-w-11');
-      expect(b).toContain('focus-visible:outline-offset-[-2px]');
-    }
+  it('a draft wall shows the staff tools on the page, in the same wrapper the published wall tucks away', () => {
+    q = ready(page({ canEdit: true, wall: { ...page().wall, status: 'draft', photo: null } }));
+    expect(html()).toMatch(/<div[^>]*data-manage-wall/);
+    expect(html()).not.toMatch(/<div[^>]*data-manage-wall[^>]*hidden=""/);
   });
-  it('shows a loading box with the photo ratio, then a failure with Try again', () => {
-    photoUrl = { url: null, failed: false, retry: noop };
-    const h = html();
-    expect(text(h)).toContain('Loading the photo');
-    expect(h).toContain('aspect-ratio:2048 / 1536');
-    photoUrl = { url: null, failed: true, retry: noop };
-    expect(text(html())).toContain("Couldn't load the photo.");
+  it('on a published wall the staff tools are tucked away until asked for, or a new photo is waiting', () => {
+    q = ready(page({ canEdit: true }));
+    expect(html()).toMatch(/<div[^>]*data-manage-wall[^>]*hidden=""/);
+    q = ready(page({ canEdit: true, draftPhoto: { id: 'd', width: 800, height: 600, version: null } }));
+    expect(html()).toMatch(/<div[^>]*data-manage-wall/);
+    expect(html()).not.toMatch(/<div[^>]*data-manage-wall[^>]*hidden=""/);
   });
   it('staff see the panel and the Draft mark; a photo-less draft says No photo yet.', () => {
     q = ready(page({ canEdit: true, angleLocked: false, wall: { ...page().wall, status: 'draft', photo: null } }));
@@ -205,30 +187,22 @@ describe('SprayWallView', () => {
   });
 });
 
-describe('SprayWallView and the reset (S6)', () => {
-  it('has Past versions (n) under the list when the wall has past versions, as a 44 px link', () => {
-    q = ready(page({ pastCount: 2 }));
-    const h = html();
-    const a = h.match(/<a[^>]*data-past-versions[^>]*>[^<]*<\/a>/)?.[0] ?? '';
-    expect(a).toContain('href="/spray/w1/past"');
-    expect(a).toContain('Past versions (2)');
-    expect(a).toContain('min-h-11');
-    expect(h.indexOf('data-problem-browser')).toBeLessThan(h.indexOf('data-past-versions'));
+describe('wallMenu', () => {
+  const keys = (p: SprayWallPage) => wallMenu(p).map((r) => r.label);
+  it('climbers: the wall photo, and past versions when there are any', () => {
+    expect(keys(page())).toEqual(['Wall photo']);
+    expect(keys(page({ pastCount: 2 }))).toEqual(['Wall photo', 'Past versions (2)']);
   });
-  it('has no link without past versions', () => {
-    expect(html()).not.toContain('data-past-versions');
+  it('staff: mark holds, the photo with hold use, manage wall, past versions', () => {
+    expect(keys(page({ canEdit: true, pastCount: 1 }))).toEqual(['Mark holds', 'Wall photo and hold use', 'Manage wall', 'Past versions (1)']);
   });
-  it('staff of a published wall get the hold use toggle; other climbers do not', () => {
-    q = ready(page({ canEdit: true }));
-    const h = html();
-    expect(h).toMatch(/<button[^>]*aria-pressed="false"[^>]*>Show hold use<\/button>/);
-    expect(h.indexOf('data-spray-photo')).toBeLessThan(h.indexOf('Show hold use'));
-    q = ready(page({ canEdit: false }));
-    expect(text(html())).not.toContain('Show hold use');
+  it('the links go to the wall\'s own pages', () => {
+    const rows = wallMenu(page({ canEdit: true, pastCount: 1 }));
+    expect(rows.find((r) => r.label === 'Mark holds')!.href).toBe('/spray/w1/holds');
+    expect(rows.find((r) => r.label === 'Past versions (1)')!.href).toBe('/spray/w1/past');
   });
-  it('a draft wall has no heatmap toggle', () => {
-    q = ready(page({ canEdit: true, angleLocked: false, wall: { ...page().wall, status: 'draft' } }));
-    expect(text(html())).not.toContain('Show hold use');
+  it('a draft or photo-less wall has no menu: its tools are on the page', () => {
+    expect(wallMenu(page({ canEdit: true, wall: { ...page().wall, status: 'draft' } }))).toEqual([]);
+    expect(wallMenu(page({ wall: { ...page().wall, photo: null } }))).toEqual([]);
   });
 });
-

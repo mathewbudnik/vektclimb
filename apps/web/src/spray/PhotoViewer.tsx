@@ -6,7 +6,7 @@ import { Crosshair } from '../design/Frame';
 import { REMIX } from '../design/remixIcons';
 import { initialGesture, step, type GestureState, type Intent, type Mode, type PointerIn, type Target } from './gesture';
 import { viewerHelp } from './holdsCopy';
-import { clampView, fitView, panBy, pinchView, toNorm, toPhotoPx, zoomAt, type Size, type View } from './viewer';
+import { clampView, fitView, frameView, panBy, pinchView, toNorm, toPhotoPx, zoomAt, type Bounds, type Size, type View } from './viewer';
 
 export type Settled = { k: number; zoomed: boolean };
 export type KeyContext = { view: View; k: number; /** The middle of what is on screen, as a fraction of the photo. */ centre: Pt };
@@ -33,6 +33,10 @@ type Props = {
   wheel?: 'always' | 'gated';
   /** The line a screen reader hears about the viewer. Default: the hold editor's. */
   help?: string;
+  /** Open on these holds, not the whole photo (Fit still shows all of it). */
+  frame?: Bounds | null;
+  /** Where the zoom buttons sit. */
+  controls?: 'top' | 'bottom';
 };
 
 const BTN =
@@ -54,7 +58,7 @@ function Glyph({ d }: { d: string }) {
 const PLUS = 'M11 11V5h2v6h6v2h-6v6h-2v-6H5v-2h6Z';
 const MINUS = 'M5 11h14v2H5v-2Z';
 
-export function PhotoViewer({ photo, url, alt, mode, touch, className = '', style, children, onIntent, findTarget, onSettle, onKey, wheel = 'always', help }: Props) {
+export function PhotoViewer({ photo, url, alt, mode, touch, className = '', style, children, onIntent, findTarget, onSettle, onKey, wheel = 'always', help, frame = null, controls = 'bottom' }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
   const view = useRef<View | null>(null);
@@ -67,8 +71,10 @@ export function PhotoViewer({ photo, url, alt, mode, touch, className = '', styl
   const size: Size = { w: photo.width, h: photo.height };
 
   // The props the handlers need, current as of the last render, so the handlers themselves never change.
-  const latest = useRef({ mode, onIntent, findTarget, onSettle, onKey, size, wheel });
-  latest.current = { mode, onIntent, findTarget, onSettle, onKey, size, wheel };
+  const latest = useRef({ mode, onIntent, findTarget, onSettle, onKey, size, wheel, frame });
+  latest.current = { mode, onIntent, findTarget, onSettle, onKey, size, wheel, frame };
+  /** Where the viewer opens, and what "not zoomed" is measured against. */
+  const home = useCallback((sz: Size): View => (latest.current.frame ? frameView(sz, screen.current, latest.current.frame) : fitView(sz, screen.current)), []);
 
   const paint = useCallback((v: View, animate = false) => {
     view.current = v;
@@ -80,8 +86,8 @@ export function PhotoViewer({ photo, url, alt, mode, touch, className = '', styl
 
   const settle = useCallback((v: View) => {
     const { size: sz, onSettle: cb } = latest.current;
-    cb?.({ k: v.k, zoomed: v.k > fitView(sz, screen.current).k * 1.01 });
-  }, []);
+    cb?.({ k: v.k, zoomed: v.k > home(sz).k * 1.01 });
+  }, [home]);
 
   // Refit when the box changes size: stay at fit if it was at fit, otherwise keep the view inside the new limits.
   useEffect(() => {
@@ -91,9 +97,9 @@ export function PhotoViewer({ photo, url, alt, mode, touch, className = '', styl
       const r = el.getBoundingClientRect();
       if (r.width < 1 || r.height < 1) return;
       const sz = latest.current.size;
-      const before = view.current && screen.current.w > 0 ? fitView(sz, screen.current) : null;
+      const before = view.current && screen.current.w > 0 ? home(sz) : null;
       screen.current = { w: r.width, h: r.height };
-      const v = !view.current || (before && sameK(view.current.k, before.k)) ? fitView(sz, screen.current) : clampView(view.current, sz, screen.current);
+      const v = !view.current || (before && sameK(view.current.k, before.k)) ? home(sz) : clampView(view.current, sz, screen.current);
       paint(v);
       setReady(true);
       settle(v);
@@ -106,7 +112,7 @@ export function PhotoViewer({ photo, url, alt, mode, touch, className = '', styl
       ro.disconnect();
       view.current = null;
     };
-  }, [photo.width, photo.height, paint, settle]);
+  }, [photo.width, photo.height, frame?.join(), paint, settle, home]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const local = (e: { clientX: number; clientY: number }): Pt => {
     const r = box.current!.getBoundingClientRect();
@@ -170,7 +176,7 @@ export function PhotoViewer({ photo, url, alt, mode, touch, className = '', styl
       const v = view.current;
       if (!v) return;
       const { size: sz, wheel: policy } = latest.current;
-      if (policy === 'gated' && !e.ctrlKey && !e.metaKey && v.k <= fitView(sz, screen.current).k * 1.01) return;
+      if (policy === 'gated' && !e.ctrlKey && !e.metaKey && v.k <= home(sz).k * 1.01) return;
       e.preventDefault();
       const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
       const next = zoomAt(v, Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0015)), local(e), latest.current.size, screen.current);
@@ -183,7 +189,7 @@ export function PhotoViewer({ photo, url, alt, mode, touch, className = '', styl
       el.removeEventListener('wheel', onWheel);
       clearTimeout(wheelTimer.current);
     };
-  }, [paint, settle]);
+  }, [paint, settle, home]);
 
   const zoomBy = (factor: number) => {
     const v = view.current;
@@ -256,7 +262,7 @@ export function PhotoViewer({ photo, url, alt, mode, touch, className = '', styl
       </div>
       {mode === 'edit' && <Crosshair className="top-1/2 left-1/2 hidden -translate-x-1/2 -translate-y-1/2 group-focus-visible:block" />}
       <p id={helpId} className="sr-only">{help ?? viewerHelp(mode)}</p>
-      <div className="absolute right-2 bottom-2 flex gap-2" onPointerDown={(e) => e.stopPropagation()}>
+      <div className={`absolute right-2 flex gap-2 ${controls === 'top' ? 'top-2' : 'bottom-2'}`} onPointerDown={(e) => e.stopPropagation()}>
         <button type="button" aria-label="Zoom out" className={BTN} onClick={() => zoomBy(1 / ZOOM_STEP)}>
           <Glyph d={MINUS} />
         </button>

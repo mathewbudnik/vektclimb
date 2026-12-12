@@ -97,6 +97,7 @@ const problem = (over: Record<string, unknown> = {}) => ({
   canDelete: false,
   canHide: false,
   hidden: false,
+  benchmark: false,
   holds: OLD_HOLDS.map((h, i) => ({ id: h.id, role: (['start', 'hand', 'finish'] as const)[i]!, points: h.points, removed: false })),
   ...over,
 });
@@ -119,6 +120,7 @@ const card = (id: string, name: string, photoHolds: ReturnType<typeof holdsOf>) 
   likes: 0,
   sent: false,
   liked: false,
+  benchmark: false,
 });
 
 async function serve(page: Page, opts: { staff?: boolean; draft?: boolean; pastCount?: number; reset?: Mock['reset'] } = {}): Promise<Mock> {
@@ -286,6 +288,8 @@ test.describe('staff', () => {
     const mock = await serve(page, { staff: true });
     await page.goto(`/spray/${WALL}`);
     await expect(page.locator('[data-problem-card]')).toHaveCount(1);
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('button', { name: 'Wall photo and hold use' }).click();
     const toggle = page.getByRole('button', { name: 'Show hold use' });
     expect((await toggle.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await toggle.click();
@@ -330,6 +334,7 @@ test.describe('climber', () => {
     const errors = collectErrors(page);
     const mock = await serve(page);
     await page.goto(`/spray/${WALL}`);
+    await page.getByRole('button', { name: 'More', exact: true }).click();
     await page.getByRole('link', { name: 'Past versions (1)' }).click();
     await expect(page).toHaveURL(new RegExp(`/spray/${WALL}/past$`));
     const row = page.getByRole('link', { name: 'Photo 1 · 3 Oct to 3 Nov 2026 · 1 problem' });
@@ -340,11 +345,12 @@ test.describe('climber', () => {
     await expect(page.getByText('The wall was reset on 3 Nov 2026.')).toBeVisible();
     await expect.poll(() => mock.lists.some((l) => l.photo === OLD)).toBe(true);
     expect(mock.lists.some((l) => l.photo === NEW)).toBe(false);
-    await expect(page.getByRole('button', { name: 'Set a problem' })).toHaveCount(0);
+    await expect(page.locator('[data-set-problem]')).toHaveCount(0);
 
     await page.locator('[data-problem-card]').first().click();
     await expect(page).toHaveURL(new RegExp(`/spray/problem/${PID}(\\?|$)`));
     await expect(page.getByText("This problem is on the wall's photo from before the reset on 3 Nov 2026.")).toBeVisible();
+    await page.getByRole('button', { name: 'Log this climb' }).click();
     await page.getByRole('group', { name: 'Log this problem' }).getByRole('button', { name: 'Sent it', exact: true }).click();
     await expect(page.locator('[data-sent-line]')).toHaveText('Sent');
     expect(mock.logPosts).toHaveLength(1);
@@ -371,7 +377,7 @@ test.describe('climber', () => {
     const mock = await serve(page);
     await page.goto(`/spray/${WALL}`);
     await expect(page.locator('[data-problem-card]')).toHaveCount(1);
-    await page.getByRole('button', { name: 'Filters', exact: true }).click();
+    await page.getByRole('button', { name: 'Filter', exact: true }).click();
     await page.locator('[data-pick-hold-row]').click();
     await expect(page.locator('[data-hold-picker-body] [data-spray-photo]')).toBeVisible();
     await tapHold(page, NEW_HOLDS, 1, '[data-hold-picker-body]');

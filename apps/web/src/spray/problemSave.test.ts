@@ -24,6 +24,22 @@ const input = (over: Partial<Parameters<typeof runSave>[0]> = {}): Parameters<ty
   problem: stored(), form: initForm(stored()), picked: base, holdsChanged: false, kind: 'draft', photoId: 'ph1', newId: NEW, wallId: 'w1', ...over,
 });
 
+describe('numbered holds', () => {
+  const numbered = base.map((h, i) => ({ ...h, n: i + 1 }));
+  it('turning numbers on, off or round is a change to the holds; the same numbers are not', () => {
+    expect(holdsChanged(numbered, base, true)).toBe(true);
+    expect(holdsChanged(base, numbered, true)).toBe(true);
+    expect(holdsChanged(base.map((h, i) => ({ ...h, n: 2 - i })), numbered, true)).toBe(true);
+    expect(holdsChanged([...numbered].reverse(), numbered, true)).toBe(false);
+  });
+  it('a holds change sends n back on patch and on create', async () => {
+    expect(composePatch(input({ picked: numbered, holdsChanged: true }))).toEqual({ holds: numbered, photoId: 'ph1' });
+    const a = actions();
+    await runSave(input({ problem: null, picked: numbered }), a);
+    expect(a.create.mock.calls[0]![1].holds).toEqual(numbered);
+  });
+});
+
 describe('composePatch', () => {
   it('sends only what changed, and never holds that were not touched', () => {
     const p = stored();

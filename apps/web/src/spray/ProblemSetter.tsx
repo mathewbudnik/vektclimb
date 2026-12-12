@@ -299,7 +299,7 @@ type BodyProps = {
 
 /** A hold that is gone from the wall is dropped from the picks; this is what the rest of the picks look like without it. */
 const startState = (problem: SprayProblem | null, backup: Backup | null) =>
-  backup ? pick(initPick(), { type: 'load', holds: backup.picks.map((p) => ({ id: p.h, role: p.r, removed: false })) }) : problem ? pick(initPick(), { type: 'load', holds: problem.holds }) : initPick();
+  backup ? pick(initPick(), { type: 'load', holds: backup.picks.map((p) => ({ id: p.h, role: p.r, removed: false, n: p.n })) }) : problem ? pick(initPick(), { type: 'load', holds: problem.holds }) : initPick();
 
 function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, live, problem, go, useGuard, reload, refreshLive }: BodyProps) {
   const actions = useProblemActions();
@@ -363,7 +363,7 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
   const marks: ProblemHold[] = canPickHolds
     ? picked.flatMap((h) => {
         const points = pointsOf.get(h.h);
-        return points ? [{ id: h.h, role: h.r, points: [...points], removed: false }] : [];
+        return points ? [{ id: h.h, role: h.r, points: [...points], removed: false, n: h.n }] : [];
       })
     : (problem?.holds ?? []);
   const counts = pickCounts(pk);
@@ -478,6 +478,12 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
                   onChange={(role) => dispatchPick({ type: 'active', role })}
                 />
               </div>
+              <button type="button" role="switch" aria-checked={pk.numbered} data-number-holds onClick={() => dispatchPick({ type: 'number', on: !pk.numbered })} className={`vekt-press mx-4 flex min-h-11 items-center justify-between gap-3 text-[15px] ${RING}`}>
+                Number the holds
+                <span aria-hidden="true" className={`relative h-6 w-10 shrink-0 rounded-full ring-1 ring-inset ring-hair-strong ${pk.numbered ? 'bg-fg' : 'bg-tile'}`}>
+                  <span className={`absolute top-0.5 left-0.5 size-5 rounded-full bg-bg shadow-[0_1px_3px_rgb(0_0_0/0.3)] motion-safe:transition-transform motion-safe:duration-100 ${pk.numbered ? 'translate-x-4' : ''}`} />
+                </span>
+              </button>
               <HoldPicker order={order} state={pk} dispatch={dispatchPick} />
               {dropped > 0 && <p className="px-4 text-[15px] leading-[1.4]">{droppedLine(dropped)}</p>}
               {goneNote && <p data-gone-note role="status" className="px-4 text-[15px] leading-[1.4]">{holdGoneNote}</p>}

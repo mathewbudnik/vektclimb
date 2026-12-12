@@ -9,13 +9,12 @@ describe('browseCopy', () => {
     expect(c.heading(null)).toBe('Problems');
     expect(c.heading(23)).toBe('Problems · 23');
     expect(c.heading(0)).toBe('Problems · 0');
-    expect(c.views).toEqual([{ value: 'all', label: 'All' }, { value: 'mine', label: 'Yours' }]);
-    expect(c.searchLabel).toBe('Search by name');
+    expect(c.searchLabel).toBe('Search climbs');
     expect(c.sortLabels).toEqual({ new: 'Newest', easy: 'Easiest first', hard: 'Hardest first', activity: 'Recent activity' });
   });
   it('filters button and setter chip', () => {
-    expect(c.filtersButton(0)).toBe('Filters');
-    expect(c.filtersButton(3)).toBe('Filters, 3 on');
+    expect(c.filtersButton(0)).toBe('Filter');
+    expect(c.filtersButton(3)).toBe('Filter · 3');
     expect(c.setterChip('Sam')).toBe('Set by Sam');
   });
   it('showCount', () => {

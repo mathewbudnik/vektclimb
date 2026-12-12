@@ -22,7 +22,8 @@ vi.mock('./useBrowse', () => ({ useBrowse: () => ({ data: pages ? { pages } : un
 vi.mock('./useHolds', () => ({ useHolds: () => holdsQ }));
 vi.mock('./useProblems', () => ({ useProblem: () => q, useProblemActions: () => ({ remove: noop, hide: noop }) }));
 vi.mock('./usePhotoUrl', () => ({ usePhotoUrl: () => photoUrl }));
-vi.mock('./ProblemListActions', () => ({ ProblemListActions: (p: { problemId: string; wallId: string }) => <div data-list-actions={p.problemId} data-wall={p.wallId} /> }));
+vi.mock('./ProblemListActions', () => ({ ProblemListActions: (p: { problemId: string; wallId: string; like: React.ReactNode }) => <div data-list-actions={p.problemId} data-wall={p.wallId}>{p.like}</div> }));
+vi.mock('./useSprayLists', () => ({ useProblemLists: () => ({ data: undefined }), useListActions: () => ({ benchmark: noop }) }));
 let social: SpraySocial | undefined;
 const idle = { isPending: false, isError: false, data: { pages: [{ items: [], total: 0, nextCursor: null }], pageParams: [''] }, hasNextPage: false, isFetchingNextPage: false, fetchNextPage: noop, refetch: noop };
 vi.mock('./useSocial', () => ({
@@ -38,6 +39,9 @@ vi.mock('./useSocial', () => ({
 vi.mock('../session', async (orig) => ({ ...(await orig<typeof import('../session')>()), useMe: () => me }));
 
 const { ProblemViewView, ResetBanner, problemBackFallback } = await import('./ProblemView');
+const { ProblemMenuBody } = await import('./ProblemMenu');
+const menu = (over: Partial<SprayProblem> = {}, lists?: { benchmark: boolean; canBenchmark: boolean }, blocked: { busy?: boolean; offline?: boolean } = {}) =>
+  renderToStaticMarkup(<ProblemMenuBody p={problem(over)} dim lists={lists} busy={blocked.busy ?? false} offline={blocked.offline ?? false} go={noop} onDim={noop} onBenchmark={noop} onHide={noop} onDelete={noop} onReport={noop} />);
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const sq = (n: number): Pt[] => [[0.05 + n * 0.08, 0.2], [0.1 + n * 0.08, 0.2], [0.1 + n * 0.08, 0.25], [0.05 + n * 0.08, 0.25]];
@@ -95,26 +99,32 @@ describe('ProblemViewView states', () => {
 });
 
 describe('ProblemViewView loaded', () => {
-  it('shows the name as the title and the top line', () => {
-    const t = text(html());
+  it('shows the name as the title, More, the grade, and who set it with the date, foot rule and wall', () => {
+    const h = html();
+    const t = text(h);
     expect(t).toContain('Quiet Otter');
-    expect(t).toContain('V3 · Marked feet only · 30° wall 30°');
+    expect(h).toMatch(/<button[^>]*aria-label="More"/);
+    expect(t).toMatch(/Set by Sam \d+ (Dec|Jan) (1969|1970) · Marked feet only · 30° wall/);
+    expect(t).not.toContain('30° wall 30°');
   });
-  it('draws every mark, the legend and the text list', () => {
+  it('a wall name without its angle gets it', () => {
+    q = ready(problem({ wall: { id: 'w1', name: 'Steep', angleDeg: 40 } }));
+    expect(text(html())).toContain('Steep 40°');
+  });
+  it('draws every mark over the photo and says them for screen readers; the legend is under More', () => {
     const h = html();
     for (const r of ['start', 'hand', 'foot', 'finish']) expect(h).toContain(`data-role="${r}"`);
     expect(h.match(/data-hold="/g)).toHaveLength(6);
-    expect(h).toContain('data-legend');
-    const t = text(h);
-    expect(t).toContain('Start: 2 holds · Hands: 2 holds · Feet: 1 hold · Finish: 1 hold');
+    expect(h).not.toContain('data-legend');
+    expect(h).toMatch(/<p data-role-list="true" class="sr-only">Start: 2 holds · Hands: 2 holds · Feet: 1 hold · Finish: 1 hold/);
+    expect(menu()).toContain('data-legend');
     const viewer = h.match(/<div[^>]*role="application"[^>]*>/)?.[0] ?? '';
     expect(viewer).toContain('data-photo-viewer="view"');
     expect(viewer).toContain('touch-pan-y');
   });
-  it('has the Dim the wall switch, on by default', () => {
-    const h = html();
-    expect(h).toMatch(/<button[^>]*role="switch"[^>]*aria-checked="true"[^>]*>[^<]*Dim the wall/);
-    expect(h).toContain('data-dim');
+  it('dims the wall by default, with the switch under More', () => {
+    expect(html()).toContain('data-dim');
+    expect(menu()).toMatch(/<button[^>]*role="switch"[^>]*aria-checked="true"[^>]*>[^<]*Dim the wall/);
   });
   it('lists removed holds, tags, the description and who set it', () => {
     q = ready(problem({ holds: [hold(1, 'start'), hold(2, 'hand', true), hold(3, 'finish')] }));
@@ -130,50 +140,59 @@ describe('ProblemViewView loaded', () => {
   });
   it('a custom foot rule and V? read as written', () => {
     q = ready(problem({ grade: null, footRule: { key: 'custom', text: 'No heel hooks' } }));
-    expect(text(html())).toContain('V? · No heel hooks · 30° wall 30°');
+    const t = text(html());
+    expect(t).toContain('V?');
+    expect(t).toContain('No heel hooks · 30° wall');
   });
-  it('others get Report, and nothing else', () => {
-    const h = html();
-    const t = text(h);
+  it('More: others get Report, and no edit, delete or hide', () => {
+    const t = text(menu());
     expect(t).toContain('Report');
-    for (const w of ['Edit', 'Delete', 'Hide']) expect(t).not.toMatch(new RegExp(`\\b${w}\\b`));
+    for (const w of ['Edit', 'Delete', 'Hide', 'Benchmark']) expect(t).not.toMatch(new RegExp(`\\b${w}\\b`));
   });
-  it('the setter gets Edit and Delete and no Report; a draft says Draft', () => {
-    q = ready(problem({ own: true, canEdit: true, canDelete: true, status: 'draft', publishedAt: null }));
-    const h = html();
-    const t = text(h);
+  it('More: the setter gets Edit and Delete and no Report; a draft says Draft on the page', () => {
+    const own = { own: true, canEdit: true, canDelete: true, status: 'draft' as const, publishedAt: null };
+    const h = menu(own);
     expect(h).toContain('href="/spray/problem/p1/edit"');
-    expect(t).toContain('Edit');
-    expect(t).toContain('Delete');
-    expect(t).toContain('Draft');
-    expect(t).not.toContain('Report');
-    expect(t).not.toContain('Hide');
+    expect(text(h)).toContain('Delete');
+    expect(text(h)).not.toContain('Report');
+    expect(text(h)).not.toContain('Hide');
+    q = ready(problem(own));
+    expect(text(html())).toContain('Draft');
   });
   it('a setter whose problem staff hid can delete but not edit it', () => {
-    q = ready(problem({ own: true, canEdit: true, canDelete: true, hidden: true }));
-    const h = html();
+    const own = { own: true, canEdit: true, canDelete: true, hidden: true };
+    const h = menu(own);
     expect(h).not.toContain('/edit"');
     expect(text(h)).toContain('Delete');
-    expect(text(h)).toContain('The gym hid this problem.');
-  });
-  it('staff get Hide, and Show again with the gym line when hidden', () => {
-    q = ready(problem({ canHide: true }));
-    expect(text(html())).toContain('Hide');
-    q = ready(problem({ canHide: true, hidden: true }));
-    const t = text(html());
-    expect(t).toContain('Show again');
-    expect(t).toContain('The gym hid this problem.');
-    q = ready(problem({ own: true, canEdit: true, hidden: true }));
+    q = ready(problem(own));
     expect(text(html())).toContain('The gym hid this problem.');
+  });
+  it('staff get Hide, Show again when hidden, and Benchmark when they may', () => {
+    expect(text(menu({ canHide: true }))).toContain('Hide');
+    expect(text(menu({ canHide: true, hidden: true }))).toContain('Show again');
+    q = ready(problem({ canHide: true, hidden: true }));
+    expect(text(html())).toContain('The gym hid this problem.');
+    expect(menu({}, { benchmark: false, canBenchmark: true })).toMatch(/<button[^>]*aria-pressed="false"[^>]*>(<[^>]*>)*Benchmark/);
+    expect(menu({}, { benchmark: true, canBenchmark: true })).toMatch(/aria-pressed="true"/);
+    expect(text(menu({}, { benchmark: false, canBenchmark: false }))).not.toContain('Benchmark');
+  });
+  it('More: Delete appears only with canDelete; otherwise the line says why', () => {
+    const t = text(menu({ own: true, canEdit: true, canDelete: false }));
+    expect(t).not.toMatch(/\bDelete\b/);
+    expect(t).toContain("Others have sent this problem, so it can't be deleted. You can still change the name, grade and description.");
+    const t2 = text(menu({ own: true, canEdit: true, canDelete: true }));
+    expect(t2).toMatch(/\bDelete\b/);
+    expect(t2).not.toContain("so it can't be deleted");
+    expect(text(menu())).not.toContain("so it can't be deleted");
   });
   it('every button has 44 px and an inset focus ring', () => {
     q = ready(problem({ own: true, canEdit: true, canHide: true }));
-    const buttons = html().match(/<(?:button|a)[^>]*>/g) ?? [];
-    // The When chips and the Show segments are shared parts (44 px in the stylesheet and as `h-11`).
+    const buttons = (html() + menu({ own: true, canEdit: true, canHide: true, canDelete: true }, { benchmark: false, canBenchmark: true })).match(/<(?:button|a)\b[^>]*>/g) ?? [];
     expect(buttons.length).toBeGreaterThan(6);
-    for (const b of buttons.filter((x) => /^<(?:button|a) /.test(x) && !x.includes('href="/"') && !x.includes('data-log-when') && !x.includes('items-stretch'))) {
-      expect(b, b).toContain('min-h-11');
-      expect(b, b).toContain('focus-visible:outline-offset-[-2px]');
+    // The underline tabs are the shared ones (48 px, their own inset ring).
+    for (const b of buttons.filter((x) => !x.includes('role="tab"'))) {
+      expect(b, b).toMatch(/min-h-(11|12|\[52px\])|size-11/);
+      expect(b, b).toMatch(/focus-visible:outline-offset-\[-2px\]/);
     }
   });
   it('the photo loading and failed states keep the page', () => {
@@ -191,8 +210,7 @@ describe('ProblemViewView loaded', () => {
 });
 
 const mini = (id: string, over: Partial<ReturnType<typeof listCard>> = {}) => listCard({ id, name: `Problem ${id}`, holds: 'sh1,hh2,fh3,th4', ...over });
-const buttons = (h: string) => h.match(/<button[^>]*>[^<]*<\/button>/g) ?? [];
-const nav = (h: string, name: string) => buttons(h).find((b) => b.includes(`>${name}<`));
+const nav = (h: string, name: string) => (h.match(/<button[^>]*>/g) ?? []).find((b) => b.includes(`aria-label="${name}"`));
 
 describe('ProblemViewView previous and next', () => {
   it('has neither without a list, with a list that is not a list, or when the problem is not in it', () => {
@@ -200,16 +218,16 @@ describe('ProblemViewView previous and next', () => {
     for (const l of [undefined, 'garbage', 'photo=ph1&sort=fresh']) {
       list = l;
       const t = text(html());
-      expect(t).not.toContain('Previous problem');
-      expect(t).not.toContain('Next problem');
+      expect(html()).not.toContain('Previous problem');
+      expect(html()).not.toContain('Next problem');
     }
     list = LIST;
     pages = [{ items: [mini('a'), mini('b')], nextCursor: null, total: 2 }];
-    expect(text(html())).not.toContain('Next problem');
+    expect(html()).not.toContain('Next problem');
     pages = undefined;
-    expect(text(html())).not.toContain('Next problem');
+    expect(html()).not.toContain('Next problem');
   });
-  it('has Previous problem and Next problem from the list, under the title line, both enabled in the middle', () => {
+  it('has Previous problem and Next problem from the list, over the photo, both enabled in the middle', () => {
     list = LIST;
     pages = [{ items: [mini('a'), mini('p1'), mini('c')], nextCursor: null, total: 3 }];
     const h = html();
@@ -217,10 +235,9 @@ describe('ProblemViewView previous and next', () => {
     expect(nav(h, 'Next problem')).toBeDefined();
     expect(nav(h, 'Previous problem')).not.toContain('disabled=""');
     expect(nav(h, 'Next problem')).not.toContain('disabled=""');
-    expect(h.indexOf('V3 · Marked feet only')).toBeLessThan(h.indexOf('Previous problem'));
-    expect(h.indexOf('Next problem')).toBeLessThan(h.indexOf('data-role-list'));
+    expect(h.indexOf('Next problem')).toBeLessThan(h.indexOf('data-tick'));
     for (const b of [nav(h, 'Previous problem')!, nav(h, 'Next problem')!]) {
-      expect(b).toContain('min-h-11');
+      expect(b).toContain('size-11');
       expect(b).toContain('focus-visible:outline-offset-[-2px]');
     }
   });
@@ -241,16 +258,14 @@ describe('ProblemViewView previous and next', () => {
 });
 
 describe('ProblemViewView more by the setter', () => {
-  it('links to the setter list on the wall, only when the setter has an id', () => {
-    const h = html();
-    const a = h.match(/<a[^>]*data-more-by[^>]*>[^<]*<\/a>/)?.[0] ?? '';
+  it('the setter row links to their list on the wall, only when the setter has an id', () => {
+    const a = html().match(/<a[^>]*data-more-by[^>]*>/)?.[0] ?? '';
     expect(a).toContain('href="/spray/w1"');
-    expect(a).toContain('More by Sam');
-    expect(a).toContain('min-h-11');
+    expect(a).toContain('aria-label="Set by Sam. More by Sam"');
     q = ready(problem({ setter: { userId: null, name: 'A climber' } }));
-    expect(text(html())).not.toContain('More by');
+    expect(html()).not.toContain('More by');
     q = ready(problem({ setter: null }));
-    expect(text(html())).not.toContain('More by');
+    expect(html()).not.toContain('More by');
   });
   it('puts the setter on that wall\'s list for this visit', async () => {
     const { showSetter } = await import('./browseSession');
@@ -269,10 +284,12 @@ describe('ProblemViewView placeholder and offline', () => {
     const t = text(h);
     expect(h).toContain('data-problem-placeholder');
     expect(t).toContain('Open Heron');
-    expect(t).toContain('V2 · Red feet');
+    expect(t).toContain('V2');
+    expect(t).toContain('Red feet');
     expect(t).toContain('Set by Sam');
     expect(h.match(/data-hold="/g)).toHaveLength(4);
-    expect(t).toContain('Previous problem');
+    expect(h).toContain('Previous problem');
+    expect(h).not.toContain('aria-label="More"');
     expect(t).not.toContain('Delete');
     expect(t).not.toContain('Report');
   });
@@ -309,46 +326,36 @@ describe('ProblemViewView placeholder and offline', () => {
 
 
 describe('ProblemViewView social side (S5)', () => {
-  it('a published problem has the log group, the counts, the crowd grade and Activity / Comments', () => {
+  it('a published problem has the grade, sends and tick, Like, and Activity / Comments tabs', () => {
     const h = html();
     const t = text(h);
-    expect(h).toContain('aria-label="Log this problem"');
+    expect(h).toContain('data-tick="true"');
+    expect(h).toContain('data-like="true"');
     expect(t).toContain('12 sends · 4 likes');
-    expect(t).toContain('Climbers say V5 · 7 votes');
-    expect(t).toContain('Set as V3');
-    expect(h).toContain('role="radiogroup" aria-label="Show"');
+    expect(h).toContain('role="tablist" aria-label="Show"');
     expect(t).toContain('Activity');
     expect(t).toContain('Comments (2)');
     expect(t).toContain('No sends yet. Be the first.');
+    expect(t).not.toContain('Climbers say'); // in the grade sheet
+    expect(h.indexOf('data-tick')).toBeLessThan(h.indexOf('data-list-actions'));
+    expect(h.indexOf('data-list-actions')).toBeLessThan(h.indexOf('data-set-by'));
+    expect(h.indexOf('data-set-by')).toBeLessThan(h.indexOf('role="tablist"'));
   });
-  it('a draft has no log group, no like and no comments', () => {
+  it('a draft has no tick, no like and no comments', () => {
     q = ready(problem({ own: true, canEdit: true, canDelete: true, status: 'draft', publishedAt: null }));
     const h = html();
-    expect(h).not.toContain('Log this problem');
+    expect(h).not.toContain('data-tick');
     expect(text(h)).not.toContain('Comments');
-    expect(text(h)).not.toContain('Like');
+    expect(h).not.toContain('data-like');
   });
-  it('a hidden problem has only the hidden line: no log group, no like, no comment box', () => {
+  it('a hidden problem has only the hidden line: no tick, no like, no comment box', () => {
     q = ready(problem({ own: true, canEdit: true, canDelete: true, hidden: true }));
     const h = html();
     expect(text(h)).toContain('The gym hid this problem. Nobody can log or comment on it.');
-    expect(h).not.toContain('Log this problem');
+    expect(h).not.toContain('data-tick');
     expect(h).not.toContain('<textarea');
-    expect(text(h)).not.toContain('Like');
+    expect(h).not.toContain('data-like');
     expect(text(h)).not.toContain('Comments');
-  });
-  it('Delete appears only with canDelete; otherwise the line says why', () => {
-    q = ready(problem({ own: true, canEdit: true, canDelete: false }));
-    const t = text(html());
-    expect(t).not.toMatch(/\bDelete\b/);
-    expect(t).toContain("Others have sent this problem, so it can't be deleted. You can still change the name, grade and description.");
-    q = ready(problem({ own: true, canEdit: true, canDelete: true }));
-    const t2 = text(html());
-    expect(t2).toMatch(/\bDelete\b/);
-    expect(t2).not.toContain("so it can't be deleted");
-  });
-  it('someone else does not see the own-problem line', () => {
-    expect(text(html())).not.toContain("so it can't be deleted");
   });
   it('the vote step never shows on load', () => {
     expect(html()).not.toContain('How hard did it feel?');
@@ -375,7 +382,7 @@ describe('a problem on a photo from before the reset (S6)', () => {
   });
   it('logging looks the same as on a current problem', () => {
     q = ready(old());
-    expect(html()).toContain('Log this problem');
+    expect(html()).toContain('data-tick');
   });
   it('ResetBanner renders nothing for a current problem', () => {
     expect(renderToStaticMarkup(<ResetBanner p={problem()} go={noop} />)).toBe('');
@@ -388,23 +395,51 @@ describe('a problem on a photo from before the reset (S6)', () => {
 });
 
 describe('ProblemViewView lists and benchmarks (S7)', () => {
-  it('a benchmark shows the badge after the grade line; others show none', () => {
+  it('a benchmark shows the badge by who set it; others show none', () => {
     q = ready(problem({ benchmark: true }));
     const h = html();
     expect(h).toContain('data-benchmark-badge');
-    expect(h.indexOf('V3')).toBeLessThan(h.indexOf('data-benchmark-badge'));
-    expect(h.indexOf('data-benchmark-badge')).toBeLessThan(h.indexOf('data-role-list'));
+    expect(h.indexOf('data-set-by')).toBeLessThan(h.indexOf('data-benchmark-badge'));
     q = ready(problem());
     expect(html()).not.toContain('data-benchmark-badge');
   });
-  it('a published problem has the list buttons right after the social panels', () => {
+  it('a published problem has the list row for its wall', () => {
     const h = html();
     expect(h).toContain('data-list-actions="p1"');
     expect(h).toContain('data-wall="w1"');
-    expect(h.indexOf('Activity')).toBeLessThan(h.indexOf('data-list-actions'));
   });
   it('a draft has none', () => {
     q = ready(problem({ status: 'draft', publishedAt: null }));
     expect(html()).not.toContain('data-list-actions');
+  });
+});
+
+describe('Hide and Benchmark say why they cannot be used', () => {
+  const staff = (blocked: { busy?: boolean; offline?: boolean }, benchmark = false) => menu({ canHide: true }, { benchmark, canBenchmark: true }, blocked);
+  const row = (h: string, key: string) => h.match(new RegExp(`<button[^>]*data-menu-row="${key}".*?</button>`))![0];
+  it('offline', () => {
+    const h = staff({ offline: true });
+    for (const k of ['hide', 'benchmark']) {
+      expect(row(h, k)).toContain('aria-disabled="true"');
+      expect(text(row(h, k))).toContain("You're offline. This needs a connection.");
+    }
+    expect(row(h, 'report')).not.toContain('aria-disabled=');
+  });
+  it('while another change is saving, keeping the benchmark On note', () => {
+    const h = staff({ busy: true }, true);
+    expect(text(row(h, 'hide'))).toContain('Still saving your last change.');
+    expect(text(row(h, 'benchmark'))).toContain('On. Still saving your last change.');
+  });
+  it('neither when nothing is in the way', () => {
+    const h = staff({});
+    expect(h).not.toContain('aria-disabled=');
+    expect(text(h)).not.toContain('offline');
+  });
+});
+
+describe('hold numbers on the problem page', () => {
+  it('draws the numbers of a numbered problem', () => {
+    q = ready(problem({ holds: [{ ...hold(1, 'start'), n: 1 }, { ...hold(6, 'finish'), n: 2 }] }));
+    expect(html().match(/data-number="/g)).toHaveLength(2);
   });
 });

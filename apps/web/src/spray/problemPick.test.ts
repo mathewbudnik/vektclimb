@@ -7,6 +7,34 @@ const run = (actions: PickAction[], from: PickState = initPick()): PickState => 
 const tap = (n: number, t = 0): PickAction => ({ type: 'tap', id: id(n), t });
 const roleOf = (s: PickState, n: number) => s.roles.get(id(n));
 
+describe('pick: numbered holds', () => {
+  const on: PickAction = { type: 'number', on: true };
+  const nums = (s: PickState) => pickedHolds(s).map((h) => [h.h, h.n]);
+  it('leaves n off altogether until Number the holds is on', () => {
+    expect(pickedHolds(run([tap(1, 0)]))).toEqual([{ h: id(1), r: 'hand' }]);
+  });
+  it('numbers in tap order, whether the switch was on before or after the taps', () => {
+    expect(nums(run([tap(3, 0), tap(1, 1000), on, tap(2, 2000)]))).toEqual([[id(3), 1], [id(1), 2], [id(2), 3]]);
+  });
+  it('removing renumbers with no gaps, and a hold picked again goes to the end', () => {
+    const s = run([on, tap(1, 0), tap(2, 1000), tap(3, 2000), tap(1, 3000)]);
+    expect(nums(s)).toEqual([[id(2), 1], [id(3), 2]]);
+    expect(nums(pick(s, tap(1, 4000)))).toEqual([[id(2), 1], [id(3), 2], [id(1), 3]]);
+    expect(nums(pick(s, { type: 'drop', ids: [id(2)] }))).toEqual([[id(3), 1]]);
+  });
+  it('a change of role keeps the number, and so does a double-tap to a foot', () => {
+    const s = run([on, tap(1, 0), tap(2, 1000), { type: 'active', role: 'finish' }, tap(1, 2000)]);
+    expect(nums(s)).toEqual([[id(1), 1], [id(2), 2]]);
+    expect(nums(run([tap(1, 2100)], s))).toEqual([[id(1), 1], [id(2), 2]]);
+  });
+  it('loads saved numbers in their order with the switch on', () => {
+    const s = run([{ type: 'load', holds: [{ id: id(1), role: 'start', removed: false, n: 2 }, { id: id(2), role: 'finish', removed: false, n: 1 }] }]);
+    expect(s.numbered).toBe(true);
+    expect(nums(s)).toEqual([[id(2), 1], [id(1), 2]]);
+    expect(run([{ type: 'load', holds: [{ id: id(1), role: 'start', removed: false }] }], s).numbered).toBe(false);
+  });
+});
+
 describe('pick: taps', () => {
   it('starts empty with hand active', () => {
     const s = initPick();

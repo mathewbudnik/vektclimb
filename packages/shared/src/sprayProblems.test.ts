@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SETTER_TAGS } from './setter';
-import {
+import { duplicateNumbers, SprayProblemHoldSchema,
   SPRAY_FOOT_RULES,
   SPRAY_PROBLEM_HOLDS_MAX,
   SprayProblemCreateSchema,
@@ -246,5 +246,15 @@ describe('read shapes', () => {
     const { replacedAt: _r, ...p0 } = problem.photo;
     expect(SprayProblemSchema.safeParse({ ...problem, photo: p0 }).success).toBe(false);
     expect(SprayProblemSchema.safeParse({ ...problem, photo: { ...problem.photo, current: false, replacedAt: 5 } }).success).toBe(true);
+  });
+});
+
+describe('hold numbers', () => {
+  it('takes an optional n of 1 to 60 and finds one used twice', () => {
+    const h = '00000000-0000-4000-8000-000000000001';
+    for (const n of [undefined, 1, 60]) expect(SprayProblemHoldSchema.safeParse({ h, r: 'hand', n }).success).toBe(true);
+    for (const n of [0, 61, 1.5, '1', null]) expect(SprayProblemHoldSchema.safeParse({ h, r: 'hand', n }).success).toBe(false);
+    expect(duplicateNumbers([{ n: 1 }, {}, {}, { n: 2 }])).toBe(false);
+    expect(duplicateNumbers([{ n: 2 }, {}, { n: 2 }])).toBe(true);
   });
 });

@@ -157,6 +157,23 @@ describe('ProblemSetterView holds step', () => {
     expect(t).toContain('1 hold was taken off the wall and has been left out.');
     expect(t).toContain('Hand 0');
   });
+  it('has the Number the holds switch, off for a new problem and with no numbers drawn', () => {
+    const h = html();
+    expect(h).toMatch(/<button[^>]*role="switch"[^>]*aria-checked="false"[^>]*data-number-holds[^>]*>Number the holds/);
+    expect(h).not.toContain('data-number="');
+  });
+  it('a numbered problem opens with the switch on and its numbers on the photo', () => {
+    problemQ = ready(problem({ holds: [{ ...hold(1, 'start'), n: 1 }, { ...hold(2, 'hand'), n: 2 }, { ...hold(3, 'finish'), n: 3 }] }));
+    const h = html({ problemId: 'p1' });
+    expect(h).toMatch(/aria-checked="true"[^>]*data-number-holds/);
+    expect(h.match(/data-number="/g)).toHaveLength(3);
+  });
+  it('a problem whose holds cannot change keeps its numbers and has no switch', () => {
+    problemQ = ready(problem({ canEditHolds: false, holds: [{ ...hold(1, 'start'), n: 1 }, hold(3, 'finish')] }));
+    const h = html({ problemId: 'p1' });
+    expect(h).toContain('data-number="1"');
+    expect(h).not.toContain('data-number-holds');
+  });
   it('a problem on an older photo keeps its holds and says they cannot change', () => {
     problemQ = ready(problem({ canEditHolds: false, photo: { id: 'old', width: 2048, height: 1536, version: 1, current: false, replacedAt: null } }));
     const h = html({ problemId: 'p1' });

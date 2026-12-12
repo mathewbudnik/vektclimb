@@ -120,3 +120,13 @@ describe('Legend', () => {
     expect(h).toContain('aria-hidden="true"');
   });
 });
+
+describe('hold numbers', () => {
+  const holds = [{ ...mk(1, 'start'), n: 1 }, { ...mk(2, 'hand'), n: 2 }, mk(3, 'finish')];
+  it('draws each number after every outline, and none for a hold without one', () => {
+    const h = render({ holds });
+    expect([...h.matchAll(/<text data-number="(\d+)"[^>]*>(\d+)</g)].map((m) => m[2])).toEqual(['1', '2']);
+    expect(h.indexOf('data-number="1"')).toBeGreaterThan(h.lastIndexOf('data-role='));
+    expect(render()).not.toContain('data-number');
+  });
+});

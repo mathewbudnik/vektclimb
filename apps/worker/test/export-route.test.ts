@@ -284,13 +284,14 @@ describe('export route', () => {
     row('k2', me.id, { at: 20, status: 'draft' });
     row('k3', me.id, { at: 30, deletedAt: 40, hiddenAt: 35 });
     row('k4', other.id, { at: 50 });
+    f.db.exec("update spray_problem_holds set seq = 2 where problem_id = 'k1' and hold_id = 'sh2'");
     const text = await (await call(me.cookie)).text();
     const body = JSON.parse(text) as { sprayProblems: Record<string, unknown>[] };
     expect(body.sprayProblems.map((p) => p.id)).toEqual(['k1', 'k2', 'k3']);
     expect(body.sprayProblems[0]).toEqual({
       id: 'k1', gymSlug: 'sst', wall: 'Spray A', name: 'Line k1', grade: 3, footRule: { key: 'marked', text: null }, description: 'Slopey', tags: ['terrain-slab'],
       status: 'published', createdAt: 10, publishedAt: 10, updatedAt: 11, deletedAt: null, hidden: false,
-      holds: [{ holdId: 'sh1', role: 'start' }, { holdId: 'sh2', role: 'finish' }],
+      holds: [{ holdId: 'sh1', role: 'start' }, { holdId: 'sh2', role: 'finish', n: 2 }],
     });
     expect(body.sprayProblems[1]).toMatchObject({ status: 'draft', publishedAt: null });
     expect(body.sprayProblems[2]).toMatchObject({ deletedAt: 40, hidden: true, footRule: { key: 'custom', text: 'Smears only' } });

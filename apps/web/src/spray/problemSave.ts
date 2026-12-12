@@ -7,7 +7,7 @@ import type { PendingLog } from './logQueue';
 import { formCreate, formDirty, formPatch, initForm, type Form } from './problemForm';
 
 export type SaveKind = 'draft' | 'publish' | 'changes';
-type Pick = { h: string; r: SprayRole };
+type Pick = { h: string; r: SprayRole; n?: number };
 export type SaveActions = {
   create: (wallId: string, body: SprayProblemCreate) => Promise<SprayProblem>;
   patch: (id: string, body: SprayProblemPatch) => Promise<SprayProblem>;
@@ -67,7 +67,7 @@ export function makeOnce(): (job: () => Promise<unknown>) => Promise<boolean> {
   };
 }
 
-const key = (h: Pick) => `${h.h}:${h.r}`;
+const key = (h: Pick) => `${h.h}:${h.r}:${h.n ?? ''}`;
 export const holdsChanged = (picked: Pick[], initial: Pick[], canPick: boolean): boolean =>
   canPick && (picked.length !== initial.length || picked.map(key).sort().join() !== initial.map(key).sort().join());
 

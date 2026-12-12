@@ -15,7 +15,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 type Role = 'start' | 'hand' | 'foot' | 'finish';
 type Pt = [number, number];
 type MockHold = { id: string; points: Pt[] };
-type Sent = { id: string; name: string; grade: number | null; footRule: { key: string; text?: string | null }; tags: string[]; status: string; holds: { h: string; r: Role }[] };
+type Sent = { id: string; name: string; grade: number | null; footRule: { key: string; text?: string | null }; tags: string[]; status: string; holds: { h: string; r: Role; n?: number }[] };
 
 // 12 holds in 4 columns by 3 rows, each a small square, far enough apart that a tap lands on one.
 const HOLDS: MockHold[] = Array.from({ length: 12 }, (_, i) => {
@@ -80,7 +80,8 @@ const problemOf = (s: Sent, extra: Record<string, unknown> = {}) => ({
   canDelete: true,
   canHide: false,
   hidden: false,
-  holds: s.holds.map((h) => ({ id: h.h, role: h.r, points: HOLDS.find((x) => x.id === h.h)!.points, removed: false })),
+  benchmark: false,
+  holds: s.holds.map((h) => ({ id: h.h, role: h.r, points: HOLDS.find((x) => x.id === h.h)!.points, removed: false, ...(h.n === undefined ? {} : { n: h.n }) })),
   ...extra,
 });
 
@@ -133,12 +134,12 @@ async function serve(page: Page): Promise<Mock> {
         mock.next = null;
         return json(r, n.body, n.status);
       }
-      const holds = body.holds as { h: string; r: Role }[] | undefined;
+      const holds = body.holds as { h: string; r: Role; n?: number }[] | undefined;
       mock.problem = {
         ...mock.problem!,
         ...(body.name ? { name: body.name } : {}),
         version: (mock.problem!.version as number) + 1,
-        ...(holds ? { holds: holds.map((h) => ({ id: h.h, role: h.r, points: HOLDS.find((x) => x.id === h.h)!.points, removed: false })) } : {}),
+        ...(holds ? { holds: holds.map((h) => ({ id: h.h, role: h.r, points: HOLDS.find((x) => x.id === h.h)!.points, removed: false, ...(h.n === undefined ? {} : { n: h.n }) })) } : {}),
       };
       return json(r, mock.problem);
     }
@@ -270,6 +271,7 @@ test('a 409 on an edit offers both ways out, and Save mine over it sends the new
   await page.getByRole('button', { name: 'Publish' }).click();
   await expect(page).toHaveURL(/\/spray\/problem\//);
 
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('link', { name: 'Edit' }).click();
   await expect(page.locator('[data-spray-photo]')).toBeVisible();
   await next(page);
@@ -295,6 +297,7 @@ test('editing down to one start hold sends 1 start and the view shows two tails 
   await page.getByRole('button', { name: 'Publish' }).click();
   await expect(page.locator('[data-tail]')).toHaveCount(2); // two starts, one tail each
 
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('link', { name: 'Edit' }).click();
   await expect(page.locator('[data-spray-photo]')).toBeVisible();
   // Start is not the active role on a fresh edit; pick it, then tap the second start hold again to take it off.
@@ -327,6 +330,7 @@ test('staff see Hide and it posts; the setter deletes after a confirm and goes b
   const base = { id, name: 'Line', grade: 2, footRule: { key: 'marked', text: null }, tags: [], status: 'published', holds: [{ h: HOLDS[0]!.id, r: 'start' as Role }, { h: HOLDS[1]!.id, r: 'finish' as Role }] };
   mock.problem = problemOf(base, { own: false, canEdit: false, canHide: true });
   await page.goto(`/spray/problem/${id}`);
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Report' })).toBeVisible();
   await page.getByRole('button', { name: 'Hide' }).click();
   await expect.poll(() => mock.hides.length).toBe(1);
@@ -334,8 +338,10 @@ test('staff see Hide and it posts; the setter deletes after a confirm and goes b
 
   mock.problem = problemOf(base);
   await page.goto(`/spray/problem/${id}`);
-  await page.getByRole('button', { name: 'Delete' }).click();
-  await page.getByRole('button', { name: 'Delete' }).last().click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByText('Delete this problem? It will be taken off the wall for everyone.')).toBeVisible();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/spray/${WALL}$`));
   expect(mock.deletes).toHaveLength(1);
 });
@@ -352,4 +358,75 @@ test('leaving the setter with picked holds asks first', async ({ page }) => {
   await page.getByRole('button', { name: 'Back', exact: true }).first().click();
   await page.getByRole('button', { name: 'Leave' }).click();
   await expect(page).toHaveURL(new RegExp(`/spray/${WALL}$`));
+});
+
+test('Number the holds: tap order, renumbered on removal, sent with the problem and drawn on its page', async ({ page }) => {
+  const errors = collectErrors(page);
+  const mock = await serve(page);
+  await openSetter(page);
+  const numbers = page.locator('[data-number]');
+  await role(page, 'start');
+  await tapHold(page, 0);
+  await role(page, 'hand');
+  for (const i of [5, 2]) await tapHold(page, i);
+  await expect(numbers).toHaveCount(0);
+  await page.getByRole('switch', { name: 'Number the holds' }).click();
+  await expect(numbers).toHaveText(['1', '2', '3']);
+  // Out of double-tap range, then the second hold comes off and the third takes its number.
+  await page.waitForTimeout(400);
+  await tapHold(page, 5);
+  await expect(numbers).toHaveText(['1', '2']);
+  await role(page, 'finish');
+  await tapHold(page, 8);
+  await expect(numbers).toHaveText(['1', '2', '3']);
+  await toCheck(page);
+  await expect(numbers).toHaveCount(3);
+  await page.getByRole('button', { name: 'Publish' }).click();
+  await expect(page).toHaveURL(/\/spray\/problem\/[0-9a-f-]{36}$/);
+  expect(mock.posts[0]!.holds.map((h) => [h.h, h.n])).toEqual([[HOLDS[0]!.id, 1], [HOLDS[2]!.id, 2], [HOLDS[8]!.id, 3]]);
+  await expect(numbers).toHaveText(['1', '2', '3']);
+
+  // A name-only edit leaves the holds alone; switching the numbers off sends the holds without them.
+  const edit = `${page.url()}/edit`;
+  await page.goto(edit);
+  await expect(page.getByRole('switch', { name: 'Number the holds' })).toHaveAttribute('aria-checked', 'true');
+  await next(page);
+  await page.getByRole('textbox', { name: /^Name/ }).fill('Renamed');
+  await next(page);
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect.poll(() => mock.patches.length).toBe(1);
+  expect(mock.patches[0]!.holds).toBeUndefined();
+  await expect(page).toHaveURL(/\/spray\/problem\/[0-9a-f-]{36}$/);
+  await page.goto(edit);
+  await page.getByRole('switch', { name: 'Number the holds' }).click();
+  await next(page);
+  await next(page);
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect.poll(() => mock.patches.length).toBe(2);
+  const sent = mock.patches[1]!.holds as { n?: number }[];
+  expect(sent).toHaveLength(3);
+  expect(sent.every((h) => h.n === undefined)).toBe(true);
+  await expect(numbers).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('More: closing it goes back to the button, and offline Hide says why and posts nothing', async ({ page, context }) => {
+  const mock = await serve(page);
+  const id = '66666666-6666-4666-8666-666666666666';
+  mock.problem = problemOf({ id, name: 'Line', grade: 2, footRule: { key: 'marked' }, tags: [], status: 'published', holds: [{ h: HOLDS[0]!.id, r: 'start' }, { h: HOLDS[1]!.id, r: 'finish' }] }, { own: false, canEdit: false, canHide: true });
+  await page.goto(`/spray/problem/${id}`);
+  const more = page.getByRole('button', { name: 'More', exact: true });
+  await more.click();
+  await page.keyboard.press('Escape');
+  await expect(more).toBeFocused();
+  await context.setOffline(true);
+  await more.click();
+  const hide = page.locator('[data-menu-row="hide"]');
+  await expect(hide).toContainText("You're offline. This needs a connection.");
+  await expect(hide).toHaveAttribute('aria-disabled', 'true');
+  await hide.click({ force: true });
+  await expect(page.getByRole('dialog')).toBeVisible();
+  expect(mock.hides).toHaveLength(0);
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(more).toBeFocused();
 });

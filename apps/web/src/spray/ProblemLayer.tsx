@@ -6,9 +6,9 @@
 import type { PhotoSize, Pt, SprayHold, SprayRole } from '@vekt/shared';
 import { useId } from 'react';
 import { HALO_DARK, HALO_LIGHT, DIM_OPACITY, ROLE_INK } from './problemInk';
-import { badgeAt, finishRing, tails } from './problemMarks';
+import { NUMBER_PX, badgeAt, finishRing, numberAt, tails } from './problemMarks';
 
-export type ProblemHold = { id: string; role: SprayRole; points: Pt[]; removed: boolean };
+export type ProblemHold = { id: string; role: SprayRole; points: Pt[]; removed: boolean; n?: number };
 
 type Props = {
   holds: ProblemHold[];
@@ -102,6 +102,17 @@ export function ProblemLayer({ holds, allHolds, photo, k, dim, chosen }: Props) 
               ))}
             {badge && <Badge letter={h.role === 'start' ? 'S' : 'T'} at={badge} photo={photo} k={k} />}
           </g>
+        );
+      })}
+      {/* After every outline, so no neighbouring hold is drawn over a number. */}
+      {holds.map((h) => {
+        if (h.n === undefined) return null;
+        const badged = (h.role === 'start' || h.role === 'finish') && badgeAt(h.points, photo, k) !== null;
+        const [x, y] = numberAt(h.role === 'finish' ? finishRing(h.points, photo) : h.points, photo, k, badged);
+        return (
+          <text key={h.id} data-number={h.n} x={x} y={y} textAnchor="middle" fontSize={NUMBER_PX / k} fontWeight={600} fill="white" stroke="black" strokeWidth={3 / k} strokeLinejoin="round" paintOrder="stroke">
+            {h.n}
+          </text>
         );
       })}
     </svg>

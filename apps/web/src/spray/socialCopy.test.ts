@@ -71,11 +71,11 @@ describe('crowd grade and history', () => {
 });
 
 describe('activity and comments', () => {
-  it('activityRow', () => {
+  it('activityParts', () => {
     const base = { person: { userId: 'u1', name: 'Sam' }, day: '2026-12-09', first: false };
-    expect(c.activityRow({ ...base, result: 'flash', tries: 1 })).toBe('Sam · Flashed · Wed 9 Dec');
-    expect(c.activityRow({ ...base, result: 'send', tries: 5 })).toBe('Sam · Sent · 5th try · Wed 9 Dec');
-    expect(c.activityRow({ ...base, result: 'send', tries: null, first: true })).toBe('Sam · Sent · Wed 9 Dec · 1st ascent');
+    expect(c.activityParts({ ...base, result: 'flash', tries: 1 }, '2026-12-09')).toEqual({ name: 'Sam', what: 'flashed it', when: 'today' });
+    expect(c.activityParts({ ...base, result: 'send', tries: 5 }, '2026-12-10')).toEqual({ name: 'Sam', what: 'sent it · 5th try', when: 'yesterday' });
+    expect(c.activityParts({ ...base, result: 'send', tries: null, first: true }, '2026-12-20')).toEqual({ name: 'Sam', what: 'sent it · 1st ascent', when: 'Wed 9 Dec' });
     expect(c.activityEmpty).toBe('No sends yet. Be the first.');
   });
   it('comment words', () => {

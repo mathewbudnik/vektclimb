@@ -141,3 +141,18 @@ describe('benchmarks, saved and list rows (S7)', () => {
     expect(text(html())).toContain('Benchmarks only');
   });
 });
+
+describe('BrowseFilterSheet sort and my climbs', () => {
+  it('has Sort as one choice, the current one checked', () => {
+    const h = html({ ...DEFAULT_BROWSE, sort: 'hard' });
+    const group = h.match(/<div[^>]*role="radiogroup"[^>]*aria-label="Sort"[^>]*>.*?<\/div>/)?.[0] ?? '';
+    expect([...group.matchAll(/role="radio"[^>]*>([^<]*)</g)].map((m) => m[1])).toEqual(['Newest', 'Easiest first', 'Hardest first', 'Recent activity']);
+    expect(group).toMatch(/aria-checked="true"[^>]*>Hardest first</);
+  });
+  it('has My climbs only just where asked (a past version), and no Sort while it is on', () => {
+    expect(text(html())).not.toContain('My climbs only');
+    const h = renderToStaticMarkup(<BrowseFilterSheet state={{ ...DEFAULT_BROWSE, view: 'mine' }} presets={presets} onApply={noop} onClose={noop} count={1} mineRow />);
+    expect(h).toMatch(/aria-checked="true"[^>]*>\s*My climbs only/);
+    expect(h).not.toContain('aria-label="Sort"');
+  });
+});

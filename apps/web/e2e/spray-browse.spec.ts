@@ -45,6 +45,7 @@ const CARDS = Array.from({ length: 60 }, (_, i) => ({
   likes: 0,
   sent: false,
   liked: false,
+  benchmark: false,
 }));
 
 const collectErrors = (page: Page) => {
@@ -107,6 +108,7 @@ const problemOf = (i: number) => ({
   canDelete: false,
   canHide: false,
   hidden: false,
+  benchmark: false,
   holds: [0, 1, 2, 3, 4, 5].map((n) => ({ id: HOLDS[n]!.id, role: (['start', 'start', 'hand', 'hand', 'foot', 'finish'] as const)[n]!, points: HOLDS[n]!.points, removed: false })),
 });
 
@@ -190,24 +192,15 @@ async function goOffline(context: BrowserContext, mock: Mock, on: boolean) {
 }
 
 const cards = (page: Page) => page.locator('[data-problem-card]');
-const thumbs = (page: Page) => page.locator('[data-problem-card] svg[width="72"]');
-/** Thumbnails draw when their row is within 300 px of the screen, so scroll through the list. */
-async function scrollThrough(page: Page) {
-  const n = await cards(page).count();
-  for (let i = 0; i < n; i++) await cards(page).nth(i).scrollIntoViewIfNeeded();
-}
-const filtersButton = (page: Page, n = 0) => page.getByRole('button', { name: n ? `Filters, ${n} on` : 'Filters', exact: true });
+const filtersButton = (page: Page, n = 0) => page.getByRole('button', { name: n ? `Filter · ${n}` : 'Filter', exact: true });
 const lastList = (mock: Mock) => mock.lists.at(-1)!;
 
-test('climber: 24 cards with a drawn cut-out, one photo request, then Show more adds 24 and focuses card 25', async ({ page }) => {
+test('climber: 24 rows, one photo request, then Show more adds 24 and focuses card 25', async ({ page }) => {
   const errors = collectErrors(page);
   const mock = await serve(page);
   await page.goto(`/spray/${WALL}`);
   await expect(cards(page)).toHaveCount(24);
   await expect(page.locator('[data-count]')).toHaveText('· 60');
-  await expect(cards(page).first().locator('svg[width="72"]')).toBeVisible();
-  await scrollThrough(page);
-  await expect(thumbs(page)).toHaveCount(24);
   expect(mock.photoGets).toBe(1);
 
   await page.getByRole('button', { name: 'Show more' }).click();
@@ -229,7 +222,7 @@ test('search waits for typing to stop and sends one request with q', async ({ pa
   await page.goto(`/spray/${WALL}`);
   await expect(cards(page)).toHaveCount(24);
   const before = mock.lists.length;
-  await page.getByRole('searchbox', { name: 'Search by name' }).pressSequentially('cri', { delay: 40 });
+  await page.getByRole('searchbox', { name: 'Search climbs' }).pressSequentially('cri', { delay: 40 });
   await expect(page.locator('[data-count]')).toHaveText('· 12');
   const after = mock.lists.slice(before);
   expect(after).toHaveLength(1);
@@ -241,9 +234,9 @@ test('grade range: the count asks once after 300 ms, apply lists V3 to V5, the b
   const mock = await serve(page);
   await page.goto(`/spray/${WALL}`);
   await expect(cards(page)).toHaveCount(24);
-  await page.getByRole('searchbox', { name: 'Search by name' }).fill('a');
+  await page.getByRole('searchbox', { name: 'Search climbs' }).fill('a');
   await expect(page.locator('[data-count]')).not.toHaveText('· 60');
-  await page.getByRole('searchbox', { name: 'Search by name' }).fill('');
+  await page.getByRole('searchbox', { name: 'Search climbs' }).fill('');
   await expect(page.locator('[data-count]')).toHaveText('· 60');
 
   const before = mock.lists.length;
@@ -259,11 +252,11 @@ test('grade range: the count asks once after 300 ms, apply lists V3 to V5, the b
   expect(lastList(mock).get('vq')).toBe('0');
   await expect(filtersButton(page, 1)).toBeVisible();
 
-  await page.getByRole('searchbox', { name: 'Search by name' }).fill('roof');
+  await page.getByRole('searchbox', { name: 'Search climbs' }).fill('roof');
   await expect(cards(page)).toHaveCount(3);
   await page.reload();
   await expect(filtersButton(page, 1)).toBeVisible();
-  await expect(page.getByRole('searchbox', { name: 'Search by name' })).toHaveValue('');
+  await expect(page.getByRole('searchbox', { name: 'Search climbs' })).toHaveValue('');
   await expect(cards(page)).toHaveCount(7);
 });
 
@@ -299,19 +292,19 @@ test('offline before any card was opened: a card still opens from the list with 
   const errors = collectErrors(page);
   await page.goto(`/spray/${WALL}`);
   await expect(cards(page)).toHaveCount(24);
-  await scrollThrough(page);
-  await expect(thumbs(page)).toHaveCount(24);
   await goOffline(context, mock, true);
   await cards(page).nth(4).click();
   await expect(page.locator(`[data-problem-placeholder="${idOf(4)}"]`)).toBeVisible();
   await expect(page.getByText(OFFLINE_CACHED)).toBeVisible();
   await expect(page.getByText(CARDS[4]!.name).first()).toBeVisible();
-  await expect(page.getByText('V1 · Marked feet only')).toBeVisible();
+  const shown = page.locator(`[data-problem-placeholder="${idOf(4)}"]`);
+  await expect(shown.getByText('V1', { exact: true })).toBeVisible();
+  await expect(shown.getByText('Marked feet only')).toBeVisible();
   expect(failed).toEqual([]);
   expect(errors).toEqual([]);
 });
 
-test('offline back on the wall: the cards, photo and marks stay with the offline line, and coming back online refreshes', async ({ page, context }) => {
+test('offline back on the wall: the rows stay with the offline line, and coming back online refreshes', async ({ page, context }) => {
   const mock = await serve(page);
   await page.goto(`/spray/${WALL}`);
   await expect(cards(page)).toHaveCount(24);
@@ -321,13 +314,10 @@ test('offline back on the wall: the cards, photo and marks stay with the offline
   await page.getByRole('button', { name: 'Back', exact: true }).first().click();
   await expect(page).toHaveURL(new RegExp(`/spray/${WALL}$`));
   await expect(cards(page)).toHaveCount(24);
-  await scrollThrough(page);
-  await expect(thumbs(page)).toHaveCount(24);
-  // The wall page and the list each print the line today (a duplicate: reported to the lead), so ask for the first only.
-  await expect(page.getByText(OFFLINE_CACHED).first()).toBeVisible();
+  await expect(page.getByText(OFFLINE_CACHED)).toBeVisible();
   const before = mock.lists.length;
   await goOffline(context, mock, false);
-  await page.getByRole('searchbox', { name: 'Search by name' }).fill('cri');
+  await page.getByRole('searchbox', { name: 'Search climbs' }).fill('cri');
   await expect(page.locator('[data-count]')).toHaveText('· 12');
   expect(mock.lists.length).toBeGreaterThan(before);
 });
@@ -337,7 +327,9 @@ test('offline: a sort never loaded says it needs a connection, back online loads
   await page.goto(`/spray/${WALL}`);
   await expect(cards(page)).toHaveCount(24);
   await goOffline(context, mock, true);
-  await page.getByLabel('Sort').selectOption('hard');
+  await filtersButton(page).click();
+  await page.getByRole('radiogroup', { name: 'Sort' }).getByRole('radio', { name: 'Hardest first' }).click();
+  await page.locator('[data-apply]').click();
   await expect(page.getByText(OFFLINE_MISSING)).toBeVisible();
   await expect(cards(page)).toHaveCount(0);
   await goOffline(context, mock, false);
@@ -372,6 +364,8 @@ test('staff: add a foot rule, a taken name gets its line, remove asks first', as
   const mock = await serve(page, { staff: true });
   const errors = collectErrors(page);
   await page.goto(`/spray/${WALL}`);
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.locator('[data-menu-row="manage"]').click();
   const box = page.locator('[data-foot-presets]');
   await expect(box.getByRole('heading', { name: 'Foot rules for this gym' })).toBeVisible();
   await box.getByRole('textbox', { name: 'New foot rule' }).fill('Red feet');

@@ -37,7 +37,7 @@ const ready = (pages: ReturnType<typeof page>[]): B => ({ isPending: false, isEr
 const html = () =>
   renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
-      <ProblemBrowser wall={{ id: 'w1' }} gym={{ slug: 'sst', name: 'SST' }} photo={{ id: 'p1', ...PHOTO }} url="blob:abc" go={noop} />
+      <ProblemBrowser wall={{ id: 'w1' }} photo={{ id: 'p1', ...PHOTO }} url="blob:abc" go={noop} />
     </QueryClientProvider>,
   );
 const text = (h: string) => h.replace(/<[^>]*>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ');
@@ -52,28 +52,34 @@ beforeEach(() => {
 });
 
 describe('ProblemBrowser controls', () => {
-  it('has the heading with the count, All and Yours, the search, Sort and Filters', () => {
+  it('is a Filter pill and a search, with no All/Yours, no Sort and no visible heading', () => {
     const h = html();
-    expect(h).toMatch(/<h2[^>]*id="problems-h"[^>]*>Problems</);
+    expect(h).toMatch(/<h2[^>]*id="problems-h"[^>]*class="sr-only"[^>]*>Climbs</);
     expect(h).toMatch(/<[^>]*role="status"[^>]*>[^<]*· 23/);
-    expect(h).toMatch(/role="radiogroup"[^>]*aria-label="Show"/);
-    expect(text(h)).toContain('All');
-    expect(text(h)).toContain('Yours');
-    expect(h).toMatch(/<input[^>]*type="search"[^>]*/);
-    expect(h).toContain('aria-label="Search by name"');
-    const sort = h.match(/<select[^>]*aria-label="Sort"[^>]*>.*?<\/select>/)?.[0] ?? '';
-    expect(text(sort)).toBe(' Newest Easiest first Hardest first Recent activity ');
-    expect(text(h)).toMatch(/Filters(?!,)/);
-    expect(h).toContain('aria-haspopup="dialog"');
+    expect(h).not.toContain('role="radiogroup"');
+    expect(h).not.toContain('<select');
+    expect(h).toContain('aria-label="Search climbs"');
+    expect(h).toMatch(/<button[^>]*aria-haspopup="dialog"[^>]*>Filter</);
+    expect(h.indexOf('data-open-filters')).toBeLessThan(h.indexOf('type="search"'));
   });
-  it('hides Sort in Yours', () => {
+  it('puts the action under the search, above the list', () => {
+    const h = renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <ProblemBrowser wall={{ id: 'w1' }} photo={{ id: 'p1', ...PHOTO }} url="blob:abc" go={noop} action={<i data-action />} />
+      </QueryClientProvider>,
+    );
+    expect(h.indexOf('type="search"')).toBeLessThan(h.indexOf('data-action'));
+    expect(h.indexOf('data-action')).toBeLessThan(h.indexOf('data-problem-list'));
+  });
+  it('a remembered Yours choice does not stick on the wall page, which has no control to leave it', () => {
     rememberVisit('w1', { ...DEFAULT_BROWSE, view: 'mine' }, null);
-    expect(html()).not.toContain('aria-label="Sort"');
+    b = ready([page([], null, 0)]);
+    expect(text(html())).toContain('No problems on this wall yet.');
   });
   it('names the number of filters on the button, and shows the setter chip with Remove', () => {
     rememberVisit('w1', { ...DEFAULT_BROWSE, gmin: 3, gmax: 5, vq: false, setter: 'u9' }, 'Sam');
     const h = html();
-    expect(h).toContain('Filters, 2 on');
+    expect(h).toContain('Filter · 2');
     expect(text(h)).toContain('Set by Sam');
     expect(h).toMatch(/<button[^>]*aria-label="Remove Set by Sam"/);
   });
@@ -149,11 +155,11 @@ describe('ProblemBrowser list', () => {
     expect(t).toContain("Couldn't load the problems.");
     expect(t).toContain('Try again');
   });
-  it('empty wall says so and offers Set a problem', () => {
+  it('empty wall says so (Create new climb is the page\'s own button above)', () => {
     b = ready([page([], null, 0)]);
     const h = html();
     expect(text(h)).toContain('No problems on this wall yet.');
-    expect(h).toMatch(/<a[^>]*href="\/spray\/w1\/new"[^>]*>Set a problem</);
+    expect(h).not.toContain('href="/spray/w1/new"');
   });
   it('no matches under a filter offers Clear filters', () => {
     rememberVisit('w1', { ...DEFAULT_BROWSE, foot: 'none' }, null);
@@ -166,11 +172,6 @@ describe('ProblemBrowser list', () => {
     rememberVisit('w1', { ...DEFAULT_BROWSE, q: 'zzz' }, null);
     b = ready([page([], null, 0)]);
     expect(text(html())).toContain('No problems match these filters.');
-  });
-  it('empty Yours', () => {
-    rememberVisit('w1', { ...DEFAULT_BROWSE, view: 'mine' }, null);
-    b = ready([page([], null, 0)]);
-    expect(text(html())).toContain('Problems you set on this wall show here.');
   });
   it('offline with what was loaded keeps the list and says so', () => {
     vi.stubGlobal('navigator', { onLine: false });
@@ -195,31 +196,29 @@ describe('ProblemBrowser list', () => {
 });
 
 describe('ProblemBrowser on a past version (S6)', () => {
-  const htmlWith = (props: { remember?: boolean; canSet?: boolean; holdRequest?: { hold: string; n: number } | null }) =>
+  const htmlWith = (props: { remember?: boolean; holdRequest?: { hold: string; n: number } | null }) =>
     renderToStaticMarkup(
       <QueryClientProvider client={new QueryClient()}>
-        <ProblemBrowser wall={{ id: 'w1' }} gym={{ slug: 'sst', name: 'SST' }} photo={{ id: 'p1', ...PHOTO }} url="blob:abc" go={noop} {...props} />
+        <ProblemBrowser wall={{ id: 'w1' }} photo={{ id: 'p1', ...PHOTO }} url="blob:abc" go={noop} {...props} />
       </QueryClientProvider>,
     );
   it('with remember false starts from the defaults, not from what this session left on the wall', () => {
     rememberVisit('w1', { ...DEFAULT_BROWSE, gmin: 3, vq: false, view: 'mine' }, null);
-    expect(htmlWith({})).toContain('Filters, 1 on');
+    expect(htmlWith({})).toContain('Filter · 1');
     const h = htmlWith({ remember: false });
-    expect(text(h)).not.toContain('Filters, ');
-    expect(h).toContain('aria-label="Sort"');
+    expect(text(h)).not.toContain('Filter · ');
   });
   it('shows the hold chip with a Remove button, and counts it as a filter', () => {
     rememberVisit('w1', { ...DEFAULT_BROWSE, hold: '11111111-1111-4111-8111-111111111111' }, null);
     const h = htmlWith({});
-    expect(h).toContain('Filters, 1 on');
+    expect(h).toContain('Filter · 1');
     expect(h).toMatch(/<span[^>]*data-hold-chip[^>]*>/);
     expect(text(h)).toContain('Uses the hold you picked');
     expect(h).toMatch(/<button[^>]*aria-label="Remove Uses the hold you picked"/);
   });
-  it('an empty past version has no Set a problem link', () => {
+  it('an empty past version says so, with no link to set one', () => {
     b = ready([page([], null, 0)]);
-    expect(text(htmlWith({}))).toContain('Set a problem');
-    const t = text(htmlWith({ canSet: false }));
+    const t = text(htmlWith({ remember: false }));
     expect(t).not.toContain('Set a problem');
     expect(t).toContain('No problems on this wall yet.');
   });
@@ -229,7 +228,7 @@ describe('benchmarks, saved and lists (S7)', () => {
   it('shows a chip for each, with Clear, and counts them as filters', () => {
     rememberVisit('w1', { ...DEFAULT_BROWSE, bench: true, saved: true, inList: LIST }, null);
     const h = html();
-    expect(h).toContain('Filters, 3 on');
+    expect(h).toContain('Filter · 3');
     for (const [attr, label] of [['data-bench-chip', 'Benchmarks'], ['data-saved-chip', 'Saved'], ['data-list-chip', 'In Warm-ups']] as const) {
       expect(h).toMatch(new RegExp(`<span[^>]*${attr}[^>]*>`));
       expect(h).toContain(`aria-label="Clear ${label}"`);
