@@ -162,7 +162,7 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, laye
           strokeLinejoin="round"
         />
       )}
-      {flood && <FloodClip id={clipId} faces={faces} />}
+      {flood && <FloodClip id={clipId} faces={faces.filter((f) => !f.hidden)} />}
       <g data-faces>
         {faces.map((f) =>
           f.floor ? (

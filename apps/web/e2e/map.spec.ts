@@ -759,7 +759,8 @@ test('a turned map still hovers, selects and lifts its walls', async ({ page }, 
   await page.mouse.click(p!.x, p!.y);
   await expect(page.getByRole('dialog', { name: pieceName('sst', wall.name) })).toBeVisible();
   await expect(page.locator('[data-layer="lift"]')).toHaveAttribute('data-wall', wall.id);
-  await expect(page.locator('[data-layer="lift"] [data-face]').first()).toBeVisible();
+  // The turned-away sides are in the drawing too, not displayed: the first side that shows is the one to look at.
+  await expect(page.locator('[data-layer="lift"] [data-fk]:not([display="none"]) [data-face]').first()).toBeVisible();
 });
 
 test('the map has no tier switch and counts every graded climb on a wall, at any tier', async ({ page }) => {
