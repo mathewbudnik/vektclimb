@@ -140,7 +140,7 @@ What is known:
 
 - **Plastic to VEKT works today.** VEKT reads Plastic with the owner's login about every 90 minutes.
 - **VEKT to Plastic has no supported route.** Plastic's own app was mapped screen by screen (`2026-12-09-plastic-rebuild-map.md`) and has exports but no import, no CSV upload, and no public API. Kaya shows whatever is in Plastic; there is no separate way in.
-- **Writing into Plastic with a script: the owner's decision, 2026-12-12, is yes.** "We can do the script. The rule's not a hard rule. That's just something kind of arbitrary I talked about." Entering the set in Plastic by hand from a sheet "seems kind of tedious. It doesn't really make sense"; on a real day "people would instantly feel if VEKT is more effective, more efficient". `CLAUDE.md` still says "Plastic is read-only... never write to it"; that line has to be reworded before any session builds this. Claude's cautions stand as notes, not blockers: the script acts on Momentum's live account with the owner's login, through calls Plastic doesn't publish, so it should only ever add and publish the day's climbs, show what it will do before it does it, and be tried on one wall first.
+- **Writing into Plastic with a script: the owner's decision, 2026-12-12, is yes.** "We can do the script. The rule's not a hard rule. That's just something kind of arbitrary I talked about." Entering the set in Plastic by hand from a sheet "seems kind of tedious. It doesn't really make sense"; on a real day "people would instantly feel if VEKT is more effective, more efficient". `CLAUDE.md` still says "Plastic is read-only... never write to it"; that line has to be reworded before any session builds this. The owner narrowed this the same day (section 1d-2): Plastic and Kaya must not break, and what exists must not be altered. Claude's cautions: the script acts on Momentum's live account with the owner's login, through calls Plastic doesn't publish, so it should only ever add and publish the day's climbs, show what it will do before it does it, and be tried on one wall first.
 - **Each gym is fed by one source, Plastic or VEKT.** The switch exists in the sync code (a VEKT-fed gym is skipped by the Plastic sync). A gym switches once, when its climbers move to VEKT's member app.
 
 | # | Screen or step | Reference | VEKT state | Owner's notes |
@@ -148,6 +148,33 @@ What is known:
 | 1.30 | **Trial day, for real:** the crew runs a real setting day in VEKT, and the set reaches climbers on Kaya through Plastic | None | Missing | Owner, 2026-12-12: not side by side with hand entry. |
 | 1.31 | **Send the day to Plastic:** VEKT writes the day's climbs into Plastic with the owner's login (new set per zone, each climb's grade, colour, setter, spot and tags, then publish), so Kaya shows them as usual | Plastic's reset form, climb card and Publish Set, done by hand today | Missing. VEKT only reads Plastic today. The names of Plastic's write calls are known from the 2026-12-09 mapping; none has ever been sent | Owner yes, 2026-12-12. **It writes once, when the senior setter publishes the day** (owner, 2026-12-12), after a preview of what it will send. |
 | 1.32 | **Switch a gym to VEKT:** its current Plastic climbs become the starting data and the Plastic sync stops for that gym | None | Switch exists in the sync code; no screen; not checked | Happens once per gym, when climbers move to VEKT. |
+
+### 1d-2. Plastic and Kaya must not break (owner, 2026-12-12)
+
+The owner's rule, in their words: "Plastic is what is being used. Kaya is what is being used. So no matter what, those climbs, what exists right now, cannot be altered or changed... Otherwise we'll start breaking things, and people are going to raise questions when their Kaya is not working." "Plastic can't break. Kaya can't break. No matter what happens, our daily workflow is getting published to Kaya." "They should get published to both... wire it so VEKT starts working on its own, and it just follows once we start using VEKT more. But that transition still needs to happen."
+
+This outranks everything else in section 1d and 1e. What it means, as Claude's calls:
+
+**Guard rails on anything VEKT sends to Plastic**
+
+1. **The only thing VEKT sends is a finished setting day, for the walls in that day.** It does what a setter does by hand in Plastic's reset form for those walls and nothing else. It never edits, regrades, re-tags, moves or deletes any other climb in Plastic.
+2. **How Plastic's own reset treats the old climbs on a wall is checked before anything is sent.** A reset by hand strips the old set on that wall; VEKT must do exactly the same as the form and no more. The first one-wall test settles this with the owner watching.
+3. **Changes to climbs that are already up** (a regrade, a tag, a move, bringing a climb back) **stay in Plastic, by hand, as today**, until the gym has switched. In VEKT those tools work fully in the practice copy. On the real gym, before the switch, VEKT shows them but says "Change this in Plastic for now". Cost: on the real gym VEKT is the day tool only, at first. Sending single edits can be added later, one kind at a time, each tried on one climb first.
+4. **One off switch.** A single setting stops every write to Plastic at once. With it off, VEKT is back to copying Plastic and the crew works in Plastic as today.
+5. **A written record of every send:** what, when, who, and what Plastic answered. If anything looks odd in Kaya there is something to check against.
+6. **Any day can be run the old way.** Nothing in VEKT has to be used for the set to reach Kaya.
+
+**The transition, in steps. Each step is entered only by a person's decision, and each can be stepped back from.**
+
+| Step | Who leads the real gym | What VEKT does | What climbers see |
+|---|---|---|---|
+| 0. Now | Plastic | Copies Plastic about every 90 minutes. Writes nothing. | Kaya, as today |
+| 1. Practice | Plastic | The crew plays in the practice copy. Writes nothing. | Kaya, as today |
+| 2. Trial days | Plastic | A day is run in VEKT and sent to Plastic at publish (guard rails above). Hand entry is the fallback. | Kaya, as today |
+| 3. Both | Plastic for climbers, VEKT for the crew | Every setting day is run in VEKT and goes to both. VEKT's member app can open to climbers alongside Kaya. | Kaya, and VEKT for those who try it |
+| 4. Switch | VEKT | The copy from Plastic stops for that gym. | VEKT. Momentum's decision, not the owner's alone, since it ends a paid tool. |
+
+Gap G1 (the copy from Plastic overwriting a VEKT day) is part of step 2 and has to be solved before it.
 
 ### 1e. Calls Claude made (owner delegated these, 2026-12-12)
 
@@ -175,6 +202,23 @@ For the session that does the App Store and Google Play work. Sources are Apple'
 | Apple 1.2 and Google Play's user content policy: an app with posts, comments or video needs a way to filter objectionable content, report it, and block a user; Google also wants terms accepted before posting. | Applies to the feed, comments and beta video on the climber side. Passed to the member-app plan. |
 | TestFlight: up to 10,000 outside testers by email or link; the first build of each version goes through Apple's beta review. The 100 limit for internal testers comes from a third-party page, not confirmed on Apple's. | Fine for a crew of ten. Allow a day or two for the first review. |
 | Google Play: a personal developer account created after 13 Nov 2023 must run a closed test with at least 12 testers opted in for 14 days in a row before it can publish. Organisation accounts are exempt (per third-party guides). | The Android release has a built-in two-week wait and needs 12 people. The crew plus friends covers it; start that clock early. |
+
+### 1g. Not screens: what else has to exist (Claude's list, 2026-12-12)
+
+The owner asked what else needs thinking about or building. These are not in any row above. Each has Claude's call; none is agreed.
+
+| # | Gap | Why it matters | Claude's call |
+|---|---|---|---|
+| G1 | **Which side is in charge of Silver Street during the transition.** Today VEKT copies Plastic about every 90 minutes. On the trial day VEKT writes the set to Plastic. If the copy from Plastic runs in the middle, it could overwrite what the crew just did. | The trial day could lose work without anyone touching anything wrong. | A per-gym, per-day switch: on a day started in VEKT, the copy from Plastic pauses for the walls in that day until the send has finished and Plastic matches. Must be designed with row 1.31, not after it. |
+| G2 | **Where the "climbers disagree" votes come from.** While climbers are on Kaya, their grade votes are in Kaya, which VEKT must not call. | The regrade list (1.18a) is empty until climbers use VEKT's member app, unless Plastic shows the votes. | Check, read only, whether Plastic's own screens show the community grade. If yes, read it from there. If no, the list waits for the member app and comes off the crew's first link. |
+| G3 | **Backups of VEKT's own data.** The owner's worst Plastic story is a whole gym deleted. Undo and the removed list cover what a person does; they do not cover a bug in VEKT. | A VEKT bug that damaged the data would be worse than Plastic's. | Cloudflare D1 keeps a rolling restore point (Time Travel) at no cost; confirm it is on for the live database and write down how to restore, then try a restore once on a copy before the crew's link goes out. |
+| G4 | **Knowing when something breaks.** Nothing tells the owner about an error on a setter's phone. | The crew would hit a bug, say nothing, and quietly decide the app is flaky. | Two things, both free: a "Something's wrong" button on every staff screen that sends the owner a note with the screen and time, and the worker's own error log checked after each setting day during the trial weeks. |
+| G5 | **Live updates are a check every 4 seconds** (found in the code: `apps/web/src/setter/apiLive.ts`). | "See what people are grabbing" can lag by up to 4 seconds, and two setters can tap the same climb in that gap. | Keep the 4-second check for the first link; it is simple and free. Make the clash safe instead of rare: the first tap to reach the server wins and the other setter is told "Anna took that V6" and the climb goes back. Faster live updates only if the crew notices the lag. |
+| G6 | **Hold colours for a colour-blind setter.** The day map relies on coloured dots. | Roughly one man in twelve has some colour-blindness; red and green holds are the usual problem. | Every colour dot also has its name on tap, and the bank and lists write the colour in words. Costs nothing if done from the start. |
+| G7 | **Terms and a privacy page.** Both stores need a privacy policy, and Momentum's management will ask who owns the setting data. | Blocks store review and the director's yes. | `apps/web/src/legal` exists; check what it covers. The data-ownership answer belongs in the cost story (separate session). |
+| G8 | **A second person who can keep it running.** One person built it. | The first question a director or GM will ask. | Belongs in the cost story (separate session). For the plan here: keep `docs/STATUS.md` and this file current enough that someone else could pick it up. |
+| G9 | **Automated tests of the day with several people at once.** The crew's rule is "bug-free". | Hand-checking eight setters at once is not possible for one person. | Before the crew's link: a test that runs a whole day with eight simulated setters (start, claim, clash, finish, publish) on every change. This is the main guard for build step 10. |
+| G10 | **Memorial, and later Utah.** Everything above is Silver Street. | The director will ask how a second gym is added. | Already in the code for three gyms. Plan nothing more until the Silver Street trial has run; adding a gym is the practice-copy mechanism pointed at another gym. |
 
 ---
 
@@ -249,6 +293,8 @@ Stub. No single reference app; INTVL for capture on a map, Duolingo for streaks,
 25c. **Tags must line up with the climber DNA on the profile** (owner, 2026-12-12). Checked in the code the same day: they already do. The setter side's 18 built-in tags are the DNA's 18 skills with the same ids (`packages/shared/src/setterTags.ts` `BUILTIN_TAGS`, `packages/shared/src/dna.ts` `DNA_SKILLS`): terrain (slab, vertical, dihedral, arête, overhang, roof), holds (jug, sidepull, crimp, pinch, sloper, pocket), movement (mantle, drop knee, heel hook, toe hook, compression, dyno). A gym's own tags (League Boulder and so on) don't feed the DNA. Rule for the tag screen: the 18 come first, grouped by the three DNA strands; gym tags after. The sketches' tag names (Crimpy, Slopers, Top-out) were placeholders and are wrong.
 25d. Switching gym (Claude's call, 2026-12-12): the gym's name at the top of every staff screen is the switch. Tapping it shows the setter's gyms as cards, each with its small map, and the practice copy as its own card. No dropdown. Asked the owner how a ropes setting day at Katy differs from a boulder day.
 26. Sketches shown 2026-12-12 for tagging many climbs at once, moving a climb between zones, printing tags and spray wall set-up; owner: "that works", print tags and wall tags are fine as simple lists. Still unplanned on the setter side: sketches for spray wall set-up, print tags, ropes and working at two gyms, moving a climb between zones, tagging many at once; bringing setter history over from Plastic; the cost story for the director and GMs.
+
+27. The cost story for the director and GMs is being planned in its own session, started 2026-12-12, in `docs/plan/cost-story.md`.
 
 ## Build list
 
