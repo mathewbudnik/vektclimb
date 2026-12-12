@@ -2,6 +2,7 @@
 // vector-effect non-scaling-stroke, so they read on any wall colour and keep their width when the photo is zoomed.
 import type { PhotoSize, Pt, SprayHold } from '@vekt/shared';
 import { memo } from 'react';
+import { DimWall } from './DimWall';
 import { handleSizes } from './holdEdits';
 
 export type HoldStyle = 'plain' | 'selected' | (string & {});
@@ -23,6 +24,8 @@ type Props = {
   k?: number;
   /** S3 adds role styles here without changing the other props. */
   styleOf?: (id: string) => HoldStyle;
+  /** The holds to keep bright while the rest of the wall dims. None: no dim. */
+  lit?: (id: string) => boolean;
 };
 
 const pointsAttr = (points: Pt[], photo: PhotoSize) => points.map((p) => `${(p[0] * photo.width).toFixed(1)},${(p[1] * photo.height).toFixed(1)}`).join(' ');
@@ -68,11 +71,13 @@ function Handles({ points, point, photo, k }: { points: Pt[]; point: number | nu
   );
 }
 
-export function HoldLayer({ holds, selected, point, preview, photo, k = 1, styleOf }: Props) {
+export function HoldLayer({ holds, selected, point, preview, photo, k = 1, styleOf, lit }: Props) {
   const shown = (h: SprayHold): Pt[] => (preview && preview.id === h.id ? preview.points : h.points);
   const sel = selected === null ? undefined : holds.find((h) => h.id === selected);
+  const bright = lit ? holds.filter((h) => lit(h.id)) : [];
   return (
     <svg viewBox={`0 0 ${photo.width} ${photo.height}`} width={photo.width} height={photo.height} className="absolute top-0 left-0" aria-hidden="true">
+      {bright.length > 0 && <DimWall photo={photo} lit={bright.map(shown)} rest={holds.filter((h) => !lit!(h.id)).map(shown)} />}
       {holds.map((h) => (
         <Outline key={h.id} id={h.id} points={shown(h)} photo={photo} style={h.id === selected ? 'selected' : (styleOf?.(h.id) ?? 'plain')} bad={preview?.id === h.id && preview.bad === true} />
       ))}

@@ -4,8 +4,8 @@
 //   finish a double outline and a T
 // Strokes are a black line under a coloured one, both non-scaling, so they read on any wall and keep their width when zoomed.
 import type { PhotoSize, Pt, SprayHold, SprayRole } from '@vekt/shared';
-import { useId } from 'react';
-import { HALO_DARK, HALO_LIGHT, DIM_OPACITY, ROLE_INK } from './problemInk';
+import { DimWall } from './DimWall';
+import { HALO_DARK, HALO_LIGHT, ROLE_INK } from './problemInk';
 import { NUMBER_PX, badgeAt, finishRing, numberAt, tails } from './problemMarks';
 
 export type ProblemHold = { id: string; role: SprayRole; points: Pt[]; removed: boolean; n?: number };
@@ -53,31 +53,18 @@ function Badge({ letter, at, photo, k }: { letter: 'S' | 'T'; at: Pt; photo: Pho
 }
 
 export function ProblemLayer({ holds, allHolds, photo, k, dim, chosen }: Props) {
-  const maskId = `dim${useId().replace(/:/g, '')}`;
   const starts = holds.filter((h) => h.role === 'start').length;
   const used = new Set(holds.map((h) => h.id));
   const chosenAttr = (hid: string) => (hid === chosen ? { 'data-chosen': hid } : {});
   return (
     <svg viewBox={`0 0 ${photo.width} ${photo.height}`} width={photo.width} height={photo.height} className="absolute top-0 left-0" aria-hidden="true">
-      {dim && (
-        <>
-          <defs>
-            <mask id={maskId}>
-              <rect width={photo.width} height={photo.height} fill="white" />
-              {holds.map((h) => (
-                <polygon key={h.id} data-dim-hole points={attr(h.points, photo)} fill="black" />
-              ))}
-            </mask>
-          </defs>
-          <rect data-dim width={photo.width} height={photo.height} fill="black" fillOpacity={DIM_OPACITY} mask={`url(#${maskId})`} />
-        </>
-      )}
+      {dim && <DimWall photo={photo} lit={holds.map((h) => h.points)} rest={allHolds?.filter((h) => !used.has(h.id)).map((h) => h.points)} />}
       {allHolds
         ?.filter((h) => !used.has(h.id))
         .map((h) => (
           <g key={h.id} data-hold={h.id} data-faint="true" {...chosenAttr(h.id)}>
-            <polygon points={attr(h.points, photo)} fill="none" stroke={HALO_DARK} strokeOpacity={0.6} strokeWidth={3.5} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-            <polygon points={attr(h.points, photo)} fill="none" stroke={HALO_LIGHT} strokeOpacity={h.id === chosen ? 1 : 0.7} strokeWidth={h.id === chosen ? 2.5 : 1.5} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+            <polygon points={attr(h.points, photo)} fill="none" stroke={HALO_DARK} strokeOpacity={dim ? 0.35 : 0.6} strokeWidth={3.5} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+            <polygon points={attr(h.points, photo)} fill="none" stroke={HALO_LIGHT} strokeOpacity={h.id === chosen ? 1 : dim ? 0.45 : 0.7} strokeWidth={h.id === chosen ? 2.5 : 1.5} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
           </g>
         ))}
       {holds.map((h) => {

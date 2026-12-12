@@ -1,6 +1,6 @@
-import { SPRAY_HOLD_MIN_AREA_PX, polygonAreaPx, toPx, type PhotoSize, type Pt, type SprayHold } from '@vekt/shared';
+import { SPRAY_HOLD_MIN_AREA_PX, polygonAreaPx, ringAt, toPx, type PhotoSize, type Pt, type SprayHold } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
-import { UNDO_DEPTH, changeCount, edit, handleSizes, initEdit, isDirty, isSmallOnScreen, removedIds, copyCandidates, copyNoteShown, reviewRemoval, selectionOrder, targetAt, type EditAction, type EditState } from './holdEdits';
+import { UNDO_DEPTH, changeCount, edit, handleSizes, initEdit, defaultRadius, isDirty, isSameHold, isSmallOnScreen, removedIds, copyCandidates, copyNoteShown, reviewRemoval, selectionOrder, targetAt, type EditAction, type EditState } from './holdEdits';
 
 const photo: PhotoSize = { width: 2048, height: 1536 };
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -485,5 +485,59 @@ describe('copyNoteShown (the Copied n holds line)', () => {
     const moved = edit(s1, { type: 'moveHold', id: s1.holds[0]!.id, dx: 0.01, dy: 0 }, photo);
     expect(copyNoteShown(s1.holds, moved.holds)).toBe(false);
     expect(copyNoteShown(null, s1.holds)).toBe(false);
+  });
+});
+
+describe('reshape: a tap\'s round outline takes the hold\'s own shape', () => {
+  const shape: Pt[] = [[0.49, 0.49], [0.52, 0.49], [0.52, 0.52]];
+  const placed = run(initEdit(set()), place(1));
+  const ring = placed.holds[0]!.points;
+  const reshape: EditAction = { type: 'reshape', id: id(1), from: ring, points: shape };
+
+  it('swaps the points without adding an undo step or moving the selection', () => {
+    const s = run(placed, { type: 'select', id: null }, reshape);
+    expect(s.holds[0]!.points).toEqual(shape);
+    expect(s.selected).toBeNull();
+    expect(s.past).toHaveLength(1);
+    expect(run(s, { type: 'undo' }).holds).toEqual([]);
+  });
+
+  it('reaches the copies kept for undo, so undoing a later tap leaves the shape', () => {
+    const s = run(placed, place(2, [0.2, 0.2]), reshape, { type: 'undo' });
+    expect(s.holds.map((h) => h.points)).toEqual([shape]);
+  });
+
+  it('reaches the redo copy too', () => {
+    const s = run(placed, { type: 'undo' });
+    expect(run(s, reshape, { type: 'redo' }).holds[0]!.points).toEqual(shape);
+  });
+
+  it('leaves a hold alone once someone has changed it', () => {
+    const moved = run(placed, { type: 'moveHold', id: id(1), dx: 0.05, dy: 0 });
+    expect(run(moved, reshape)).toBe(moved);
+  });
+
+  it('refuses an outline the server would refuse', () => {
+    expect(run(placed, { ...reshape, points: [[0.1, 0.1], [0.2, 0.2], [0.2, 0.1], [0.1, 0.2]] })).toBe(placed);
+  });
+});
+
+describe('a shape found inside the picked hold', () => {
+  const big = square(1, 0.5, 0.5, 0.05).points as Pt[];
+  it('is the same hold when it covers about as much', () => {
+    expect(isSameHold(square(2, 0.5, 0.5, 0.045).points as Pt[], big, photo)).toBe(true);
+  });
+  it('is a hold on top when it is clearly smaller', () => {
+    expect(isSameHold(square(2, 0.5, 0.5, 0.015).points as Pt[], big, photo)).toBe(false);
+  });
+});
+
+describe('a round outline tapped onto the picked hold', () => {
+  const ring = ringAt([0.5, 0.5], defaultRadius(photo), photo);
+  it('is refused on another round outline, so rings never stack', () => {
+    expect(isSameHold(ring, ring, photo)).toBe(true);
+  });
+  it('is allowed on a big hold', () => {
+    expect(isSameHold(ring, square(1, 0.5, 0.5, 0.05).points as Pt[], photo)).toBe(false);
   });
 });
