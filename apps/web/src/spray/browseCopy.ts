@@ -2,16 +2,15 @@
 import { SPRAY_FOOT_RULES, footRuleLabel, gradeLabelOf, type FootRuleKey, type SprayBrowseSort } from '@vekt/shared';
 
 export const heading = (n: number | null): string => (n === null ? 'Problems' : `Problems · ${n}`);
-export const views = [
-  { value: 'all', label: 'All' },
-  { value: 'mine', label: 'Yours' },
-] as const;
-export const searchLabel = 'Search by name';
+export const searchLabel = 'Search climbs';
 export const clearSearch = 'Clear search';
 export const sortLabel = 'Sort';
 export const sortLabels: Record<SprayBrowseSort, string> = { new: 'Newest', easy: 'Easiest first', hard: 'Hardest first', activity: 'Recent activity' };
 
-export const filtersButton = (n: number): string => (n > 0 ? `Filters, ${n} on` : 'Filters');
+export const filtersButton = (n: number): string => (n > 0 ? `Filter · ${n}` : 'Filter');
+export const createClimb = 'Create new climb';
+/** On a past version, where the gym's My climbs page doesn't reach. */
+export const mineOnly = 'My climbs only';
 export const setterChip = (name: string): string => `Set by ${name}`;
 export const showCount = (n: number | null): string => (n === null ? 'Show problems' : n === 0 ? 'No problems match' : n === 1 ? 'Show 1 problem' : `Show ${n} problems`);
 

@@ -1,9 +1,9 @@
-// "Problems" on a wall page: everyone's published problems on the wall's current photo, or just yours, with a name search, a sort,
-// a filter sheet and a cut-out photo on every card. Router-free: links go through `go`. Game-free.
-import { SETTER_TAGS, SPRAY_BROWSE_SORTS, SPRAY_SEARCH_MAX, browseKey, type Pt, type SprayBrowseSort } from '@vekt/shared';
+// The climbs on a wall page: everyone's published problems on the wall's photo, as plain rows under a Filter pill and a name search.
+// Sort lives in the filter sheet; your own are on the gym's My climbs page (on a past version, a switch in the sheet). Router-free:
+// links go through `go`. Game-free.
+import { SETTER_TAGS, SPRAY_SEARCH_MAX, browseKey } from '@vekt/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Segmented } from '../design/Segmented';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { pill } from '../design/pill';
 import { FIELD, TEXT_BUTTON } from '../lists/styles';
 import { isCursorRefused, sprayBrowseKey } from './browseApi';
@@ -12,7 +12,7 @@ import * as copy from './browseCopy';
 import { DEFAULT_BROWSE, activeCount, clearedBrowse, type BrowseState } from './browseFilter';
 import { persistVisit, startVisitFor } from './browseSession';
 import { FOCUS_RING } from './chipStyle';
-import { ProblemCard } from './ProblemCard';
+import { ClimbRow } from './ClimbRow';
 import { problemHref } from './problemNav';
 import { useBrowse, useBrowseCount, useFootRules } from './useBrowse';
 import { useHolds } from './useHolds';
@@ -43,25 +43,26 @@ export function ProblemBrowser({
   go,
   userId,
   remember = true,
-  canSet = true,
   holdRequest = null,
+  action = null,
 }: {
   wall: { id: string };
-  gym: { slug: string; name: string };
   photo: { id: string; width: number; height: number };
+  /** The photo, for the sheet's hold picker. */
   url: string | null;
   go: (href: string) => void;
   /** Whose remembered filters these are. */
   userId?: string;
   /** False on a past version: the list starts from the defaults and neither keeps its filters nor changes the wall's remembered ones. */
   remember?: boolean;
-  /** False on a past version: an empty list has no `Set a problem` link. */
-  canSet?: boolean;
   /** Staff's `Show these problems` on the hold use readout: the list narrows to this hold. `n` makes the same hold ask again. */
   holdRequest?: { hold: string; n: number } | null;
+  /** Sits between the search and the list (the wall page's Create new climb). */
+  action?: ReactNode;
 }) {
   const [visit] = useState(() => startVisitFor(remember, wall.id, KNOWN, userId, photo.id));
-  const [state, setState] = useState<BrowseState>(visit.state);
+  // The wall page has no control for Yours, so a remembered Yours choice must not stick.
+  const [state, setState] = useState<BrowseState>(() => (remember ? { ...visit.state, view: 'all' } : visit.state));
   const key = browseKey(photo.id, state);
   const [setterName, setSetterName] = useState(visit.setterName);
   const [text, setText] = useState(visit.state.q ?? '');
@@ -74,7 +75,8 @@ export function ProblemBrowser({
 
   const browse = useBrowse(photo.id, state);
   const rules = useFootRules(wall.id);
-  const holds = useHolds(photo.id, true, true);
+  // Fetched now so a problem opened later with no connection still draws its holds.
+  useHolds(photo.id, true, true);
   const wallLists = useWallLists(wall.id, true).data;
   const lists = wallLists ? { gym: wallLists.gym.map(({ id, name }) => ({ id, name })), mine: wallLists.mine.map(({ id, name }) => ({ id, name })) } : undefined;
   const listName = lists ? [...lists.gym, ...lists.mine].find((l) => l.id === state.inList)?.name : undefined;
@@ -89,8 +91,6 @@ export function ProblemBrowser({
   if (!browse.isPlaceholderData) shownKey.current = key;
   const items = pages?.flatMap((p) => p.items) ?? [];
   const total = pages?.[0]?.total ?? null;
-  const holdMap = useMemo(() => new Map<string, Pt[]>((holds.data?.holds ?? []).map((h) => [h.id, h.points as Pt[]])), [holds.data]);
-
   // What the list looks like is kept for the visit (going back from a problem) and the filters for next time.
   useEffect(() => {
     persistVisit(remember, wall.id, state, setterName, userId, photo.id);
@@ -183,17 +183,12 @@ export function ProblemBrowser({
               </button>
             </>
           ) : (
-            <>
-              <p className="text-[15px] text-fg-muted">{copy.emptyWall}</p>
-              {canSet && <a href={`/spray/${encodeURIComponent(wall.id)}/new`} onClick={(e) => (e.preventDefault(), go(`/spray/${encodeURIComponent(wall.id)}/new`))} className={TEXT_BUTTON}>Set a problem</a>}
-            </>
+            <p className="text-[15px] text-fg-muted">{copy.emptyWall}</p>
           )}
         </div>
       ) : (
         <ul ref={list} data-problem-list aria-labelledby="problems-h" aria-busy={browse.isPlaceholderData} className={`flex flex-col ${browse.isPlaceholderData ? 'opacity-50' : ''}`}>
-          {items.map((c) => (
-            <ProblemCard key={c.id} card={c} href={problemHref(c.id, shownKey.current)} holds={holdMap} photo={photo} url={url} go={go} view={state.view} />
-          ))}
+          {items.map((c) => <ClimbRow key={c.id} card={c} href={problemHref(c.id, shownKey.current)} go={go} />)}
         </ul>
       );
   } else if (browse.isPending || !browse.isError) {
@@ -222,14 +217,24 @@ export function ProblemBrowser({
   }
 
   return (
-    <section ref={section} data-problems className="flex flex-col pt-4">
-      <div className="flex items-baseline gap-2 px-4 pb-2">
-        <h2 id="problems-h" className="text-[17px] font-semibold">Problems</h2>
-        <span role="status" data-count className="text-[15px] text-fg-muted">{total === null ? '' : `· ${total}`}</span>
-      </div>
-      <div className="flex flex-col gap-2 px-4 pb-2">
-        <Segmented label="Show" value={state.view} options={copy.views} onChange={(view) => setState({ ...state, view })} />
-        <div className="relative">
+    <section ref={section} data-problems className="flex flex-col">
+      <h2 id="problems-h" className="sr-only">Climbs</h2>
+      <span role="status" data-count className="sr-only">{total === null ? '' : `· ${total}`}</span>
+      <div className="flex items-center gap-3 px-4 pt-4 pb-3">
+        <button
+          ref={filtersButton}
+          type="button"
+          data-open-filters
+          aria-haspopup="dialog"
+          onClick={() => {
+            setDraft(state);
+            setSheet(true);
+          }}
+          className={BTN}
+        >
+          {copy.filtersButton(filters)}
+        </button>
+        <div className="relative min-w-0 flex-1">
           <input
             type="search"
             aria-label={copy.searchLabel}
@@ -247,30 +252,10 @@ export function ProblemBrowser({
             </button>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {state.view === 'all' && (
-            <label className="flex items-center gap-2 text-[13px] text-fg-muted">
-              {copy.sortLabel}
-              <select aria-label={copy.sortLabel} value={state.sort} onChange={(e) => setState({ ...state, sort: e.target.value as SprayBrowseSort })} className={`${FIELD} min-h-11 w-auto ${FOCUS_RING}`}>
-                {SPRAY_BROWSE_SORTS.map((s) => (
-                  <option key={s} value={s}>{copy.sortLabels[s]}</option>
-                ))}
-              </select>
-            </label>
-          )}
-          <button
-            ref={filtersButton}
-            type="button"
-            data-open-filters
-            aria-haspopup="dialog"
-            onClick={() => {
-              setDraft(state);
-              setSheet(true);
-            }}
-            className={BTN}
-          >
-            {copy.filtersButton(filters)}
-          </button>
+      </div>
+      {filters + (state.view === 'mine' ? 1 : 0) > 0 && (
+        <div className="flex flex-wrap items-center gap-2 px-4 pb-3 empty:hidden">
+          {state.view === 'mine' && <FilterChip attr="data-mine-chip" label={copy.mineOnly} onClear={() => setState({ ...state, view: 'all' })} />}
           {state.setter && (
             <span data-setter-chip className="inline-flex min-h-11 items-center gap-1 rounded-full bg-tile pl-4 text-[15px] ring-1 ring-inset ring-hair-strong">
               {copy.setterChip(setterName ?? copy.anon)}
@@ -299,7 +284,9 @@ export function ProblemBrowser({
             </span>
           )}
         </div>
-      </div>
+      )}
+      {action && <div className="flex px-4 pb-4">{action}</div>}
+      <div className="border-t border-hair" />
       {pages && (offline || (browse.isError && browse.error instanceof TypeError)) && <p role="status" className="px-4 pb-2 text-[13px] text-fg-muted">{copy.offlineCached}</p>}
       {body}
       {pages && browse.hasNextPage && (
@@ -333,6 +320,7 @@ export function ProblemBrowser({
           photo={photo}
           url={url}
           lists={lists}
+          mineRow={!remember}
           onDraft={setDraft}
           onClose={closeSheet}
           onApply={(s) => {

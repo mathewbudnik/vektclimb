@@ -57,7 +57,7 @@ function Loaded({ wallId, photo, go }: { wallId: string; photo: Entry; go: Go })
         <div className="grid w-full place-items-center bg-tile text-[15px] text-fg-muted" style={ratio} aria-busy="true">Loading the photo</div>
       )}
       {page && (
-        <ProblemBrowser wall={page.wall} gym={page.gym} photo={photo} url={url} go={go} userId={me.data?.id} remember={false} canSet={false} holdRequest={holdRequest} />
+        <ProblemBrowser wall={page.wall} photo={photo} url={url} go={go} userId={me.data?.id} remember={false} holdRequest={holdRequest} />
       )}
     </article>
   );

@@ -1,12 +1,12 @@
 // The filter sheet over a wall's problem list: a grade range, a foot rule, up to 3 styles, a hold, sent or not sent and liked only, with the number of problems
 // each choice leaves. Nothing applies until the last button.
-import { MAX_BOULDER_GRADE, SETTER_TAGS, SPRAY_BROWSE_TAGS_MAX, SPRAY_FOOT_RULES, gradeLabelOf } from '@vekt/shared';
+import { MAX_BOULDER_GRADE, SETTER_TAGS, SPRAY_BROWSE_SORTS, SPRAY_BROWSE_TAGS_MAX, SPRAY_FOOT_RULES, gradeLabelOf } from '@vekt/shared';
 import { useState } from 'react';
 import { pill } from '../design/pill';
 import { FIELD } from '../lists/styles';
 import { Sheet } from '../safety/PersonMenu';
 import { BUILTIN_SETTER_TAGS, tagName } from '../setter/tags';
-import { anyList, benchRow, clearFilters, clearHold, holdChip, holdRow, inListRow, pickHold, pickerTitle, savedRow, showCount } from './browseCopy';
+import { anyList, benchRow, clearFilters, clearHold, holdChip, holdRow, inListRow, mineOnly, pickHold, pickerTitle, savedRow, showCount, sortLabel, sortLabels } from './browseCopy';
 import { clearedBrowse, setGrade, type BrowseState } from './browseFilter';
 import { CHIP, FOCUS_RING } from './chipStyle';
 import { HoldFilterPicker } from './HoldFilterPicker';
@@ -55,6 +55,7 @@ export function BrowseFilterSheet({
   photo,
   url,
   lists,
+  mineRow = false,
 }: {
   state: BrowseState;
   presets: { id: string; label: string }[];
@@ -69,6 +70,8 @@ export function BrowseFilterSheet({
   url?: string | null;
   /** The wall's lists, for the In a list row (S7). Without any the row is left out. */
   lists?: { gym: { id: string; name: string }[]; mine: { id: string; name: string }[] };
+  /** A past version has no My climbs page, so the sheet offers it. */
+  mineRow?: boolean;
 }) {
   const [draft, setDraft] = useState(state);
   const [picking, setPicking] = useState(false);
@@ -102,6 +105,17 @@ export function BrowseFilterSheet({
     <Sheet title="Filter problems" onClose={onClose}>
       <div className="flex max-h-[calc(85dvh-5rem)] flex-col">
       <div className="flex min-h-0 flex-col gap-5 overflow-y-auto pb-2">
+        {mineRow && <Toggle label={mineOnly} on={draft.view === 'mine'} onToggle={() => change({ ...draft, view: draft.view === 'mine' ? 'all' : 'mine' })} />}
+        {draft.view !== 'mine' && (
+          <div className="flex flex-col gap-2">
+            <p className="text-[15px] font-medium">{sortLabel}</p>
+            <div role="radiogroup" aria-label={sortLabel} className="flex flex-wrap gap-2">
+              {SPRAY_BROWSE_SORTS.map((s) => (
+                <button key={s} type="button" role="radio" aria-checked={draft.sort === s} onClick={() => change({ ...draft, sort: s })} className={RADIO}>{sortLabels[s]}</button>
+              ))}
+            </div>
+          </div>
+        )}
         <fieldset className="flex flex-col gap-2">
           <legend className="pb-1 text-[15px] font-medium">Grade</legend>
           <div className="flex gap-2">

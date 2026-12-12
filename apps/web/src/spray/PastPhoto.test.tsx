@@ -13,7 +13,7 @@ vi.mock('./useSpray', () => ({ useSprayWall: () => wallQ }));
 vi.mock('./useHolds', () => ({ useHolds: () => ({ isPending: true, isError: false, data: undefined, refetch: noop }) }));
 vi.mock('./usePhotoUrl', () => ({ usePhotoUrl: () => photoUrl }));
 vi.mock('./ProblemBrowser', () => ({
-  ProblemBrowser: (p: { photo: { id: string }; remember?: boolean; canSet?: boolean }) => <div data-problem-browser={p.photo.id} data-remember={String(p.remember)} data-can-set={String(p.canSet)} />,
+  ProblemBrowser: (p: { photo: { id: string }; remember?: boolean }) => <div data-problem-browser={p.photo.id} data-remember={String(p.remember)} />,
 }));
 vi.mock('../session', async (orig) => ({ ...(await orig<typeof import('../session')>()), useMe: () => me }));
 vi.mock('@tanstack/react-router', () => ({ useRouter: () => ({ navigate: noop, history: { back: noop, canGoBack: () => false } }), useParams: () => ({ wallId: 'w1', photoId: 'p1' }) }));
@@ -53,7 +53,7 @@ describe('pastPhotoState', () => {
 });
 
 describe('PastPhotoView', () => {
-  it('shows the dates, the note, the photo with an alt that has the dates, and the old problems list without Set a problem', () => {
+  it('shows the dates, the note, the photo with an alt that has the dates, and the old problems list', () => {
     const h = html();
     const t = text(h);
     expect(t).toContain('Photo from 3 Nov to 1 Dec 2026');
@@ -61,7 +61,6 @@ describe('PastPhotoView', () => {
     expect(h).toContain('aria-label="Photo of 40° wall from 3 Nov to 1 Dec 2026"');
     expect(h).toContain('data-problem-browser="p1"');
     expect(h).toContain('data-remember="false"');
-    expect(h).toContain('data-can-set="false"');
     expect(t).not.toContain('Set a problem');
   });
   it('shows no heatmap toggle to climbers and the same toggle to staff', () => {
