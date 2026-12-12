@@ -90,6 +90,8 @@ export type ListRow = {
   updated_at: number;
   setter_gone: number;
   holds: string | null;
+  /** `{holdId: n}` for the numbered live holds, `{}` when none. */
+  numbers?: string;
   gone: number;
   sends: number;
   likes: number;
@@ -123,7 +125,9 @@ export function buildPage(
     items: items.map((r) => {
       const own = r.setter_id === viewer.id;
       const seen = r.setter_id ? (own ? viewer.name : names.get(r.setter_id)) : undefined;
+      const numbers = JSON.parse(r.numbers ?? '{}') as Record<string, number>;
       return {
+        ...(Object.keys(numbers).length > 0 ? { numbers } : {}),
         id: r.id,
         name: r.name,
         grade: r.grade,
@@ -217,6 +221,8 @@ const LIST_COLUMNS = `k.id, k.name, k.grade, k.foot_rule, k.foot_rule_text, k.ta
   (k.setter_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM players s WHERE s.id = k.setter_id AND s.deleted_at IS NULL AND s.is_character = 0)) AS setter_gone,
   (SELECT group_concat(CASE ph.role WHEN 'start' THEN 's' WHEN 'hand' THEN 'h' WHEN 'foot' THEN 'f' ELSE 't' END || ph.hold_id, ',')
      FROM spray_problem_holds ph JOIN spray_holds h ON h.id = ph.hold_id WHERE ph.problem_id = k.id AND h.removed_at IS NULL) AS holds,
+  (SELECT json_group_object(ph.hold_id, ph.seq) FROM spray_problem_holds ph JOIN spray_holds h ON h.id = ph.hold_id
+     WHERE ph.problem_id = k.id AND h.removed_at IS NULL AND ph.seq IS NOT NULL) AS numbers,
   (SELECT count(*) FROM spray_problem_holds ph JOIN spray_holds h ON h.id = ph.hold_id WHERE ph.problem_id = k.id AND h.removed_at IS NOT NULL) AS gone,
   (SELECT count(DISTINCT s.user_id) FROM spray_logs s WHERE s.problem_id = k.id AND ${SPRAY_SEND_LIVE}) AS sends,
   (SELECT count(*) FROM spray_likes l WHERE l.problem_id = k.id) AS likes,

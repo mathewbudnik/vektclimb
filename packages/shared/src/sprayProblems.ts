@@ -67,7 +67,9 @@ const FootTextSchema = z.string().trim().refine(shapeOk('footRule'));
 export const SprayProblemDescSchema = z.string().trim().refine(shapeOk('description')).transform((b) => (b === '' ? null : b));
 
 const RoleSchema = z.enum(SPRAY_PROBLEM_ROLES);
-export const SprayProblemHoldSchema = z.strictObject({ h: z.uuid(), r: RoleSchema });
+/** A hold's place in the order the setter gave, 1 to 60. */
+const HoldNumberSchema = z.number().int().min(1).max(SPRAY_PROBLEM_HOLDS_MAX);
+export const SprayProblemHoldSchema = z.strictObject({ h: z.uuid(), r: RoleSchema, n: HoldNumberSchema.optional() });
 // The cap here only bounds the parse; 2 to 60 is `checkRoles`, so the reason is `too_many`, not `shape`.
 const HoldsSchema = z.array(SprayProblemHoldSchema).max(200);
 const GradeSchema = z.number().int().min(0).max(MAX_BOULDER_GRADE).nullable();
@@ -138,10 +140,10 @@ export const SprayProblemSchema = z.strictObject({
   hidden: z.boolean(),
   /** S7: in its wall's benchmark list. */
   benchmark: z.boolean(),
-  holds: z.array(z.strictObject({ id: z.string(), role: RoleSchema, points: z.array(PtSchema), removed: z.boolean() })),
+  holds: z.array(z.strictObject({ id: z.string(), role: RoleSchema, points: z.array(PtSchema), removed: z.boolean(), n: HoldNumberSchema.optional() })),
 });
 export type SprayProblem = Omit<z.infer<typeof SprayProblemSchema>, 'holds'> & {
-  holds: { id: string; role: SprayRole; points: Pt[]; removed: boolean }[];
+  holds: { id: string; role: SprayRole; points: Pt[]; removed: boolean; n?: number }[];
 };
 
 export type RoleProblem = 'no_start' | 'too_many_starts' | 'no_finish' | 'too_many_finishes' | 'too_few' | 'too_many' | 'duplicate';
@@ -166,6 +168,12 @@ export function checkRoles(holds: { h: string; r: SprayRole }[]): RoleProblem | 
   if (n.finish > SPRAY_PROBLEM_FINISHES_MAX) return 'too_many_finishes';
   if (new Set(holds.map((h) => h.h)).size !== holds.length) return 'duplicate';
   return null;
+}
+
+/** Two holds given the same number. Holds need not all be numbered. */
+export function duplicateNumbers(holds: { n?: number }[]): boolean {
+  const given = holds.flatMap((h) => (h.n === undefined ? [] : [h.n]));
+  return new Set(given).size !== given.length;
 }
 
 export const footRuleLabel = (key: FootRuleKey, text: string | null): string =>

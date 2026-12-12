@@ -4,7 +4,7 @@
 import { z } from 'zod';
 import { MAX_BOULDER_GRADE } from './setterRopes';
 import { SETTER_TAGS } from './setter';
-import { SPRAY_FOOT_RULES, SPRAY_FOOT_RULE_TEXT_MAX, SPRAY_PROBLEM_TAGS_MAX, textProblem, type SprayRole } from './sprayProblems';
+import { SPRAY_FOOT_RULES, SPRAY_FOOT_RULE_TEXT_MAX, SPRAY_PROBLEM_HOLDS_MAX, SPRAY_PROBLEM_TAGS_MAX, textProblem, type SprayRole } from './sprayProblems';
 
 export const SPRAY_BROWSE_PAGE = 24;
 export const SPRAY_BROWSE_SORTS = ['new', 'easy', 'hard', 'activity'] as const;
@@ -227,6 +227,8 @@ export const SprayProblemCardSchema = z.strictObject({
   liked: z.boolean(),
   /** S7: in its wall's benchmark list. */
   benchmark: z.boolean(),
+  /** The setter's order by hold id, for the live holds that have one; absent when none do. */
+  numbers: z.record(z.string(), z.number().int().min(1).max(SPRAY_PROBLEM_HOLDS_MAX)).optional(),
 });
 export const SprayProblemPageSchema = z.strictObject({
   items: z.array(SprayProblemCardSchema).max(SPRAY_BROWSE_PAGE),

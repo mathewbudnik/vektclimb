@@ -1004,6 +1004,8 @@ export const sprayProblemHolds = sqliteTable(
     problemId: text('problem_id').notNull(),
     holdId: text('hold_id').notNull(),
     role: text('role').notNull(),
+    /** The setter's order, 1 to 60, when they numbered this hold (0079). */
+    seq: integer('seq'),
   },
   (t) => [primaryKey({ columns: [t.problemId, t.holdId] }), index('spray_problem_holds_hold_idx').on(t.holdId)],
 );
