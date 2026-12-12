@@ -516,7 +516,9 @@ async function processLog(x: Ctx, sends: LogSend[]): Promise<LogResponse> {
   } catch (e) {
     console.error('claimClimbBounties failed', e);
   }
-  return { accepted, rejected, tier, ...(bounties && { bounties }), ...(takes.length > 0 && { takes }) };
+  // The walls this log changed, as they stand now: the climb page says what the send did from these.
+  const walls = diffs.filter((d) => d.after.unitKind === 'wall').map((d) => d.after);
+  return { accepted, rejected, tier, ...(bounties && { bounties }), ...(takes.length > 0 && { takes }), ...(walls.length > 0 && { walls }) };
 }
 
 export const logRoutes = new Hono<{ Bindings: Env }>();

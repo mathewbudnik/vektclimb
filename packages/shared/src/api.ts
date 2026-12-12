@@ -453,6 +453,8 @@ export const LogResponseSchema = z.object({
     .optional(),
   /** Walls this batch took from real climbers. Optional so older answers still parse. */
   takes: z.array(LogTakeSchema).optional(),
+  /** Each wall this batch changed, as it stands after it (holder and top standings), so the page that logged can say what the send did without the live socket. Absent when no wall changed, the game is off, or the server is older. */
+  walls: z.array(LayerStateSchema).optional(),
 });
 
 export type LogTake = z.infer<typeof LogTakeSchema>;

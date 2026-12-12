@@ -801,6 +801,19 @@ describe('XP for taking a piece and a wall', () => {
     expect(capture()).toEqual([{ kind: 'capture', xp: 15, ref_id: a.id }]);
   });
 
+  it('the answer carries each wall the log changed, as it stands after the send; regions and untouched walls are left out', async () => {
+    const me = await player();
+    roomDiffs = [takes('w1', me.id), { key: 'r1', before: null, after: { ...layer('r1', me.id), unitKind: 'region' }, flipped: true }];
+    const r = (await log(me.cookie, [send('v1')])) as { walls?: { unit: string; holder: { userId: string } | null }[] };
+    expect(r.walls?.map((w) => [w.unit, w.holder?.userId])).toEqual([['w1', me.id]]);
+  });
+
+  it('a log that changes no wall sends no walls field', async () => {
+    const me = await player();
+    const r = (await log(me.cookie, [send('v1')])) as { walls?: unknown };
+    expect(r.walls).toBeUndefined();
+  });
+
   it('a send that takes nothing pays 10 and writes no capture row', async () => {
     const me = await player();
     const r = await log(me.cookie, [send('v1')]);
