@@ -122,7 +122,7 @@ describe('frameView', () => {
       const [x, y] = corner(v, p);
       expect(x).toBeGreaterThanOrEqual(0);
       expect(x).toBeLessThanOrEqual(400);
-      expect(y).toBeGreaterThanOrEqual(56);
+      expect(y).toBeGreaterThanOrEqual(80);
       expect(y).toBeLessThanOrEqual(400 - 16);
     }
   });

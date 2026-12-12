@@ -54,8 +54,8 @@ export const panBy = (v: View, dx: number, dy: number, photo: Size, screen: Size
 export type Bounds = readonly [number, number, number, number];
 
 const FRAME_SIDE_PX = 16;
-/** Room for the buttons over the top of the photo. */
-const FRAME_TOP_PX = 56;
+/** Room for the buttons over the top of the photo, and for a hold number above the top hold. */
+const FRAME_TOP_PX = 80;
 const FRAME_MAX_ZOOM = 1.6;
 
 /** The view that shows `bounds` as large as sensible: never smaller than the whole photo, never past 1.6 times filling the box, no gap at an edge. */
