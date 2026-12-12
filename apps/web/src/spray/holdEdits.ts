@@ -66,7 +66,7 @@ export type EditAction =
   /** Outlines copied from the last photo: only into an empty set, as one undo step. Every hold gets a new id. */
   | { type: 'copyIn'; holds: SprayHold[] };
 
-const defaultRadius = (photo: PhotoSize) => SPRAY_HOLD_DEFAULT_RADIUS * Math.min(photo.width, photo.height);
+export const defaultRadius = (photo: PhotoSize) => SPRAY_HOLD_DEFAULT_RADIUS * Math.min(photo.width, photo.height);
 
 export function initEdit(set: HoldSetLike): EditState {
   return { holds: set.holds, selected: null, point: null, past: [], future: [], savedHolds: set.holds, version: set.version, lastMove: null };

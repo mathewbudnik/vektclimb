@@ -56,7 +56,7 @@ export function HoldFilterPicker({ photo, url, onPick, onCancel }: { photo: { id
         className="w-full bg-tile"
         style={ratio}
       >
-        <HoldLayer holds={holds} selected={null} point={null} preview={null} photo={size} k={k} styleOf={(id) => (id === chosen ? 'selected' : 'plain')} lit={(id) => id === chosen} />
+        <HoldLayer holds={holds} selected={null} point={null} preview={null} photo={size} k={k} styleOf={(id) => (id === chosen ? 'selected' : 'plain')} />
       </PhotoViewer>
     );
 

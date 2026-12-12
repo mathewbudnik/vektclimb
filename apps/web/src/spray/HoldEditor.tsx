@@ -1,7 +1,7 @@
 // The hold editor (/spray/$wallId/holds): staff mark the holds on a wall's published photo. View mode pans and zooms; Edit mode taps to
 // place a hold, then drags its points. One explicit Save sends the whole set. `HoldEditorView` is router-free (tests render it).
 import { useBlocker, useParams, useRouter } from '@tanstack/react-router';
-import { checkHold, moveBy, pointInPolygon, roundCoord, type PhotoSize, type Pt, type SprayHold, type SprayHoldCheck, type SprayHoldSet, type SprayWallPage } from '@vekt/shared';
+import { checkHold, moveBy, pointInPolygon, ringAt, roundCoord, type PhotoSize, type Pt, type SprayHold, type SprayHoldCheck, type SprayHoldSet, type SprayWallPage } from '@vekt/shared';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
 import { pill } from '../design/pill';
@@ -15,7 +15,7 @@ import type { Intent, Mode } from './gesture';
 import { holdDetector, type HoldDetector } from './holdDetector';
 import { clearBackup, readBackup, writeBackup, type Backup } from './holdsBackup';
 import { HoldLayer, type HoldPreview } from './HoldLayer';
-import { changeCount, copyCandidates, copyNoteShown, edit, initEdit, isDirty, isSameHold, isSmallOnScreen, removedIds, reviewRemoval, selectionOrder, targetAt, type EditAction, type EditState } from './holdEdits';
+import { changeCount, copyCandidates, copyNoteShown, defaultRadius, edit, initEdit, isDirty, isSameHold, isSmallOnScreen, removedIds, reviewRemoval, selectionOrder, targetAt, type EditAction, type EditState } from './holdEdits';
 import { checkFailed, copiedLine, copyHoldsButton, copyHoldsNote, holdCheckHeadline, holdCheckLines, holdCount, keepEditing, leavePrompt, loadTheirsConfirm, restorePrompt, saveAnyway, saveError, unsaved, zoomHint, findingShape, shapeFound } from './holdsCopy';
 import { PhotoViewer, type KeyContext } from './PhotoViewer';
 import { toNorm, toPhotoPx, type View } from './viewer';
@@ -252,7 +252,8 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard, offl
     void detector.current.find(at).then((points) => {
       setFinding((n) => n - 1);
       if (sRef.current.selected !== under.id) return;
-      if (points && isSameHold(points, under.points as Pt[], photo)) return;
+      // The round outline is judged too, so taps where no shape is found can't pile rings on one small hold.
+      if (isSameHold(points ?? ringAt(at, defaultRadius(photo), photo), under.points as Pt[], photo)) return;
       placeRef.current(at, points ?? undefined);
     });
   };

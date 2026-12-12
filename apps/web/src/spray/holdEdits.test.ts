@@ -1,6 +1,6 @@
-import { SPRAY_HOLD_MIN_AREA_PX, polygonAreaPx, toPx, type PhotoSize, type Pt, type SprayHold } from '@vekt/shared';
+import { SPRAY_HOLD_MIN_AREA_PX, polygonAreaPx, ringAt, toPx, type PhotoSize, type Pt, type SprayHold } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
-import { UNDO_DEPTH, changeCount, edit, handleSizes, initEdit, isDirty, isSameHold, isSmallOnScreen, removedIds, copyCandidates, copyNoteShown, reviewRemoval, selectionOrder, targetAt, type EditAction, type EditState } from './holdEdits';
+import { UNDO_DEPTH, changeCount, edit, handleSizes, initEdit, defaultRadius, isDirty, isSameHold, isSmallOnScreen, removedIds, copyCandidates, copyNoteShown, reviewRemoval, selectionOrder, targetAt, type EditAction, type EditState } from './holdEdits';
 
 const photo: PhotoSize = { width: 2048, height: 1536 };
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -529,5 +529,15 @@ describe('a shape found inside the picked hold', () => {
   });
   it('is a hold on top when it is clearly smaller', () => {
     expect(isSameHold(square(2, 0.5, 0.5, 0.015).points as Pt[], big, photo)).toBe(false);
+  });
+});
+
+describe('a round outline tapped onto the picked hold', () => {
+  const ring = ringAt([0.5, 0.5], defaultRadius(photo), photo);
+  it('is refused on another round outline, so rings never stack', () => {
+    expect(isSameHold(ring, ring, photo)).toBe(true);
+  });
+  it('is allowed on a big hold', () => {
+    expect(isSameHold(ring, square(1, 0.5, 0.5, 0.05).points as Pt[], photo)).toBe(false);
   });
 });

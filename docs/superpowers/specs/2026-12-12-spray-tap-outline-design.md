@@ -43,7 +43,7 @@ not yet tried.
 
 ## Dimmed wall and holds on holds (owner, 2026-12-12)
 - Chosen holds stay bright and the rest of the wall is dimmed (the existing 45%): while picking a problem's holds (once one is picked),
-  in the hold editor (every marked hold), and in the hold filter.
+  and in the hold editor (every marked hold).
 - A hold on top of another is dimmed unless it is chosen itself. A tap already goes to the smallest outline under it.
 - In the hold editor a second tap on the picked hold adds a hold on it, when the shape found there is clearly smaller (under 60% of the
-  area) or nothing is found. A tap on one of the picked hold's point handles still moves or adds a point.
+  area) or nothing is found (and the round outline would itself be that much smaller). A tap on one of the picked hold's point handles still moves or adds a point.
