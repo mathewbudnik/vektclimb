@@ -19,7 +19,7 @@ import { COLOR, PrintPatterns as PrintPatternsRaw, inkFor, type MapView, type Vi
 import { wallParts } from '@vekt/geometry';
 import { indexWalls, restoreOrder, writeTurn, type TurnIndex } from './turnDom';
 import { useCamera } from './useCamera';
-import { placeWall } from './viewWalls';
+import { pinSpot, placeWall } from './viewWalls';
 import { metricsFor, type PlacedLabel } from './labels';
 import { StateGlyph } from './StateGlyph';
 import { placeTags } from './tags';
@@ -33,13 +33,15 @@ import {
   type Pt,
   type View,
 } from './model';
-import { freeRect, sheetRect } from './WallSheet';
+import { freeRect, sheetRect, useWide } from './WallSheet';
 import { ClimbTile } from './ClimbTile';
 import { holdGroups, placeTile, tileRoom, tileSize } from './tilePlacement';
 import { MapKey } from './MapKey';
 import { AreaMarkers, BADGE_ANCHOR_Y, markerSize, type PlacedBadge } from './AreaMarkers';
 import { BountyMarkers, bountyBox, type BountyMarker } from './BountyMarkers';
-import { ClimbsLeft, type LeftMark } from './ClimbsLeft';
+import { ClimbsLeft, FocusChip, type LeftMark } from './ClimbsLeft';
+import { pressFeedback } from '../design/haptics';
+import { centroid, zoneShapes, type ZoneShape } from './zoneOutlines';
 import { leftClimbs, narrowLeft, pinsById } from './leftClimbs';
 import { sectionBadge, sectionInk, type SectionBadge } from './crewMapView';
 import { sectionShare } from './sectionStats';
@@ -54,6 +56,8 @@ type Props = {
   flips?: Map<string, number>;
   selectedWallId: string | null;
   onSelectWall: (id: string | null) => void;
+  /** A grade chip was tapped: open its wall with that climb picked. */
+  onSelectClimb?: (wallId: string, climbId: string) => void;
   /** The LOG payoff playing on a wall, if any. */
   payoff?: PayoffRun | null;
   onPayoffDone?: () => void;
@@ -94,6 +98,10 @@ type Props = {
   shown?: ReadonlySet<string>;
   /** The after-log moment is on screen: the chips stay off the map behind it. */
   chipsOff?: boolean;
+  /** Plain, clean walls with no print screens (the game-off climber map, owner 2026-12-11). */
+  flatWalls?: boolean;
+  /** Each zone's outline on the floor, and its name while the whole gym is in view (owner 2026-12-11). */
+  zoneLines?: boolean;
 };
 
 const SIGNED_OUT: Viewer = { userId: null, crewUserIds: new Set() };
@@ -118,8 +126,12 @@ const PAD = 24;
 const wallIdOf = (el: Element | null): string | null =>
   el?.closest('[data-wall-id]')?.getAttribute('data-wall-id') ?? el?.closest('[data-zone-of]')?.getAttribute('data-zone-of') ?? null;
 
-/** What a tap landed on: an area's name (`area:<id>`), or the wall or zone under it. */
+/** What a tap landed on: a grade chip (`climb:<wall>:<climb>`), an area's name (`area:<id>`), or the wall or zone under it. */
 const tapTarget = (el: Element | null): string | null => {
+  const chip = el?.closest('[data-chip-wall]');
+  if (chip) return `climb:${chip.getAttribute('data-chip-wall')}:${chip.getAttribute('data-climb-id')}`;
+  const zone = el?.closest('[data-zone-label]')?.getAttribute('data-zone-label');
+  if (zone) return `zone:${zone}`;
   const area = el?.closest('[data-area-id]')?.getAttribute('data-area-id');
   return area ? `area:${area}` : wallIdOf(el);
 };
@@ -185,7 +197,10 @@ export const FloorLayer = memo(function FloorLayer({
   blank,
   angle,
   liveRef,
+  zones,
 }: {
+  /** The zones' outlines on the floor (the game-off climber map, owner 2026-12-11). */
+  zones?: ZoneShape[];
   floor: FloorBox;
   lines: Pt[][];
   walls: (Pick<GymWall, 'id' | 'zone'> & { polyline?: Pt[]; regionId?: string | null })[];
@@ -221,6 +236,24 @@ export const FloorLayer = memo(function FloorLayer({
       <FloorScreen floor={floor} walls={walls} at={at} />
       <FloorLines lines={lines} at={at} />
       <FloorZones walls={walls} emphasis={emphasis} dimmed={dimmed} areaDim={areaDim} zoneInk={zoneInk} fills={fills} pads={pads} k={k} blank={blank} at={at} />
+      {zones && (
+        <g data-zone-lines aria-hidden="true" opacity={dimmed ? 0.45 : 1} style={{ transition: 'opacity 150ms' }}>
+          {zones.map((z) => (
+            <polygon
+              key={z.id}
+              data-zone-line={z.id}
+              points={pts(z.outline.map(([x, y]) => at(x, y)))}
+              fill="color-mix(in srgb, var(--fg) 4%, transparent)"
+              stroke="var(--fg)"
+              strokeOpacity={0.6}
+              strokeWidth={1.5}
+              strokeDasharray="6 4"
+              vectorEffect="non-scaling-stroke"
+              strokeLinejoin="round"
+            />
+          ))}
+        </g>
+      )}
     </>
   );
 });
@@ -301,9 +334,10 @@ export const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`
  * callout labels. Gestures move the layers with a CSS
  * transform (compositor only) and commit to the SVG when they end.
  */
-export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0, tools, keyExtra, sentIds, shown, chipsOff = false }: Props) {
+export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, onSelectClimb, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0, tools, keyExtra, sentIds, shown, chipsOff = false, flatWalls = false, zoneLines = false }: Props) {
   /** Framing keeps clear of the map's controls: at least the old 64 px, more when the controls run lower. */
   const top = Math.max(64, hudBottom + 8);
+  const wide = useWide();
   const viewer = viewerProp ?? (tv ? TV_VIEWER : SIGNED_OUT);
   const view: MapView = tv ? 'crew' : viewProp;
   const reduced = useReducedMotion() ?? false;
@@ -534,6 +568,23 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, p
     paint,
     wallOf: tapTarget,
     onTap: (id) => {
+      if (id?.startsWith('climb:')) {
+        const [, wallId, climbId] = id.split(':');
+        pressFeedback('tick');
+        return onSelectClimb ? onSelectClimb(wallId!, climbId!) : onSelectWall(wallId!);
+      }
+      // A zone's name: the camera closes in on that zone, near enough for its grades to show.
+      if (id?.startsWith('zone:')) {
+        const walls = areaWalls.get(id.slice(5)) ?? [];
+        const target = size ? frame(walls, [0, top, size[0], size[1] - (wide ? 0 : 72)]) : null;
+        if (target) {
+          pressFeedback('tick');
+          const k = Math.max(target.k, limitsAt(target.angle).min * 2.5);
+          handle.tween(k === target.k ? target : { ...target, k }, { duration: reduced ? 0 : 0.5, ease: 'power2.inOut' });
+        }
+        return;
+      }
+      if (id) pressFeedback('tick');
       if (id?.startsWith('area:')) return onSelectArea?.(id.slice(5));
       // A tap on the bare map lets go of the framed area.
       if (id === null && selectedAreaId && !selectedWallId) return onSelectArea?.(null);
@@ -664,6 +715,45 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, p
     // map has measured itself); later pans are the player's.
   }, [selectedWallId, Boolean(size)]);
 
+  // A picked climb takes focus: the camera closes in on its chip in the part of the map the sheet leaves free.
+  const focusIndex = useMemo(() => {
+    if (tv || !selectedWallId || !pickedClimbId) return -1;
+    return (byWall.get(selectedWallId) ?? []).findIndex((c) => c.id === pickedClimbId);
+  }, [tv, selectedWallId, pickedClimbId, byWall]);
+  const focusWas = useRef<{ wall: string | null; i: number }>({ wall: null, i: -1 });
+  useEffect(() => {
+    const was = focusWas.current;
+    focusWas.current = { wall: selectedWallId, i: focusIndex };
+    if (!size || !selectedWallId) return;
+    if (focusIndex < 0) {
+      // Let go of the climb, still on its wall: the camera glides back out to the whole wall.
+      if (was.i < 0 || was.wall !== selectedWallId) return;
+      const wall = payload.walls.find((w) => w.id === selectedWallId);
+      const target = wall ? frame([wall], freeRect(size, top)) : null;
+      if (target) handle.tween(target, { duration: reduced ? 0 : 0.4, ease: 'power2.inOut' });
+      return;
+    }
+    const wall = payload.walls.find((w) => w.id === selectedWallId);
+    const spot = wall ? pinSpot(wall, focusIndex) : undefined;
+    if (!spot) return;
+    const c = handle.get();
+    const [x0, y0, x1, y1] = freeRect(size, top);
+    const { world, min } = limitsAt(c.angle);
+    const k = Math.max(c.k, min * 4);
+    // The chip sits `z` up its wall: its floor point goes that far below the middle of the free strip.
+    const target = clampCamera(hold(size, [spot[0], spot[1]], [(x0 + x1) / 2, (y0 + y1) / 2 + spot[2] * k], k, c.angle), world, size, { min });
+    handle.tween(target, { duration: reduced ? 0 : 0.45, ease: 'power2.inOut' });
+  }, [focusIndex, selectedWallId, Boolean(size)]);
+  const focusChip = useMemo(() => {
+    if (focusIndex < 0 || !committed || turning || !selectedWallId) return null;
+    const w = allWalls.find((x) => x.id === selectedWallId);
+    const c = (byWall.get(selectedWallId) ?? [])[focusIndex];
+    const pin = w?.iso.pins[focusIndex];
+    if (!c || !pin) return null;
+    const [x, y] = toScreen(committed, pin);
+    return { at: [x, y + LIFT_PX] as Pt, grade: /^V\d+$/.test(c.grade) ? c.grade : `V${c.gradeNumeric ?? '?'}`, hex: c.holdColor };
+  }, [focusIndex, committed, turning, selectedWallId, allWalls, byWall]);
+
   // The camera glides to a tapped area (600 ms, ease-in-out), and back out to the whole gym when it is let go.
   // It also runs when a wall is let go with an area still selected (the camera goes back to the area), and when
   // an area is tapped while a wall's sheet is open on a wide screen (the camera leaves the wall for the area).
@@ -730,6 +820,17 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, p
   // Graded climbs the viewer has left to send, each chip on its climb's own Plastic spot.
   /** The whole-gym view stays clean; the grade chips appear once the map is zoomed in on a few pieces, and only for the pieces in view. */
   const chipsOpen = committed !== null && minK > 0 && committed.k >= minK * 2.4;
+  const zones = useMemo(() => (zoneLines && !tv ? zoneShapes(payload.walls, payload.gym.pads) : undefined), [zoneLines, tv, payload]);
+  /** Zone names, zoomed out only: each on the middle of its own zone. */
+  const zoneLabels = useMemo(() => {
+    if (!zones || !committed || !size || turning || chipsOpen || selectedWallId) return [];
+    const at = project({ angle });
+    return zones.map((z) => {
+      const scr = z.outline.map(([x, y]) => toScreen(committed, at(x, y)));
+      const [cx, cy] = centroid(scr);
+      return { id: z.id, name: z.name, at: [Math.min(size[0] - 48, Math.max(48, cx)), cy - 11] as Pt };
+    });
+  }, [zones, committed, size, turning, chipsOpen, selectedWallId, angle]);
   const leftMarks = useMemo<LeftMark[]>(() => {
     if (tv || view !== 'individual' || !committed || !size || turning || !chipsOpen || chipsOff) return [];
     const onScreen = ([x, y]: Pt) => x >= 0 && x <= size[0] && y >= 0 && y <= size[1];
@@ -1001,7 +1102,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, p
               <MapPatterns k={k} />
               <PrintPatterns k={k} dots={view === 'individual'} />
               <g transform={transformOf(baseView ?? committed)}>
-                <FloorLayer floor={floor} lines={payload.gym.floorLines} walls={walls} emphasis={emphasis} dimmed={selectedWallId !== null || areaIds !== null} areaDim={selectedWallId === null && areaIds !== null} zoneInk={zoneInk} fills={fills} pads={fills ? payload.gym.pads : undefined} k={k} blank={!tv && view === 'individual'} angle={angle} liveRef={floorLive} />
+                <FloorLayer floor={floor} lines={payload.gym.floorLines} walls={walls} emphasis={emphasis} dimmed={selectedWallId !== null || areaIds !== null} areaDim={selectedWallId === null && areaIds !== null} zoneInk={zoneInk} fills={fills} pads={fills ? payload.gym.pads : undefined} k={k} blank={!tv && view === 'individual'} angle={angle} liveRef={floorLive} zones={zones} />
                 {rx.wave && <WaveRings wave={rx.wave} angle={angle} />}
                 <g data-walls style={{ opacity: `calc(${stale ? 0.45 : 1} * var(--load, 1))`, transition: reduced ? 'none' : 'opacity 150ms' }}>
                 {walls.map((w) => (
@@ -1022,6 +1123,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, p
                     flood={rx.flood.includes(w.id)}
                     view={view}
                     plain={plainWalls}
+                    flat={flatWalls}
                   />
                 ))}
                 </g>
@@ -1029,6 +1131,8 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, p
             </svg>
           </div>
           <div ref={stageB} data-stage className="pointer-events-none absolute inset-0 origin-top-left will-change-transform">
+            {/* Focus: everything but the lifted wall and the climb's chip falls back under a scrim. */}
+            <div data-focus-scrim aria-hidden="true" className="absolute inset-0 bg-bg transition-opacity duration-200" style={{ opacity: focusIndex >= 0 ? 0.72 : 0 }} />
             <svg ref={shadowRef} data-shadow aria-hidden="true" className="absolute inset-0 size-full overflow-visible opacity-0" style={worldStyle}>
               <g data-react="shadow">
               <g transform={transformOf(committed)}>
@@ -1060,6 +1164,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, p
                     flood={rx.flood.includes(liftWall.id)}
                     view={view}
                     plain={plainWalls}
+                    flat={flatWalls}
                   />
                 )}
               </g>
@@ -1068,9 +1173,25 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, p
             <Callouts labels={climbTile ? labels.filter((l) => l.id !== selectedWallId) : labels} selected={selectedWallId} tv={tv} hover={hover} bounds={size ? labelBounds(size, tv) : undefined} />
             {/* After the tags, so a tap on a name opens its area even where a tag's touch target reaches. */}
             <AreaMarkers markers={areaMarkers} selected={selectedAreaId} dimAll={selectedWallId !== null} onActivate={onSelectArea} />
-            {leftMarks.length > 0 && <ClimbsLeft marks={leftMarks} selected={selectedWallId} />}
+            {zoneLabels.length > 0 && (
+              <div data-zone-labels aria-hidden="true" className="pointer-events-none absolute inset-0">
+                {zoneLabels.map((l) => (
+                  // A 44 px touch target around a small pill: a tap zooms to the zone (handled by the camera's tap).
+                  <span
+                    key={l.id}
+                    data-zone-label={l.id}
+                    className="pointer-events-auto absolute flex h-11 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center px-1"
+                    style={{ left: l.at[0], top: l.at[1] + 11 }}
+                  >
+                    <span className="rounded-full border border-hair-strong bg-bg px-2.5 py-0.5 text-[12px] font-semibold whitespace-nowrap text-fg shadow-sm">{l.name}</span>
+                  </span>
+                ))}
+              </div>
+            )}
+            {leftMarks.length > 0 && focusIndex < 0 && <ClimbsLeft marks={leftMarks} selected={selectedWallId} />}
             {bountyMarkers.length > 0 && <BountyMarkers markers={bountyMarkers} selected={selectedWallId} />}
-            {climbTile && <ClimbTile {...climbTile} />}
+            {climbTile && focusIndex < 0 && <ClimbTile {...climbTile} />}
+            {focusChip && <FocusChip key={pickedClimbId} {...focusChip} reduced={reduced} />}
             {payoffWall && payoff && (
               <Payoff
                 key={payoff.id}

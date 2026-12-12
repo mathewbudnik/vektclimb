@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isoProject } from '@vekt/geometry';
+import { isoProject, pinOnParts } from '@vekt/geometry';
 import type { GymWall } from '@vekt/shared';
 import { project } from './geometry';
 import type { Pt } from './model';
@@ -31,12 +31,14 @@ const wall: GymWall = {
 
 describe('placeWall pins', () => {
   for (const angle of [Math.PI / 4, Math.PI / 4 + 1.1, -2]) {
-    it(`keeps every climb at its Plastic spot, unsnapped, on the floor (angle ${angle.toFixed(2)})`, () => {
+    it(`puts every climb on its wall's face, half way up, in Plastic's order (angle ${angle.toFixed(2)})`, () => {
       const view = { angle };
       const at = project(view);
       const pins = placeWall(wall, view).wall.iso.pins;
-      spots.forEach(([x, y], i) => {
-        const [sx, sy] = at(x, y, 0);
+      // Both spots snap to the rib's ends; the rib's face at its ends is the full-height midpoint of a block.
+      const ends: Pt[] = [[120, 110], [100, 100]];
+      ends.forEach(([x, y], i) => {
+        const [sx, sy] = at(x, y, pinOnParts([x, y], wall.parts!, H)[2]);
         expect(pins[i]![0]).toBeCloseTo(sx, 1);
         expect(pins[i]![1]).toBeCloseTo(sy, 1);
       });

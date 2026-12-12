@@ -254,6 +254,17 @@
     animation: none;
   }
 }
+/* A focused climb's chip springs up from its spot on the wall (owner 2026-12-11: "it should blimp up"). */
+@keyframes vekt-focus-pop {
+  0% { transform: scale(0.45); opacity: 0; }
+  60% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.vekt-focus-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: vekt-focus-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
 
 /*
  * Division crests change with what they sit on (owner, 2026-12-04). Each crest carries its four palette
