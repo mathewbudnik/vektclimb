@@ -1,10 +1,11 @@
 // Puts the payload's walls into the map's view. The server projects pins, label anchors and
 // bounding boxes with the fixed iso formula; the map now draws through `projector`, so each is
 // taken back to plan space and projected again, and the wall's faces come from `buildFaces`.
-import { buildFaces, depthAt, wallParts, type Face, type View3 } from '@vekt/geometry';
+import { buildFaces, depthAt, pinOnParts, wallParts, type Face, type View3 } from '@vekt/geometry';
 import type { GymWall } from '@vekt/shared';
 import type { Box, Pt } from './model';
 import { project } from './geometry';
+import { placePins } from './pinPlacement';
 
 const COS30 = Math.cos(Math.PI / 6);
 /** Inverse of the server's iso formula: plan point under a server iso point at height z. */
@@ -15,6 +16,23 @@ const planOfServerIso = ([sx, sy]: Pt, z: number): Pt => {
 };
 
 export type PlacedWall = { wall: GymWall; faces: Face[] };
+
+/** Each pin's spot on its wall in plan units and height, worked out once per payload wall (a turn re-projects them every frame). */
+const spots = new WeakMap<GymWall, [number, number, number][]>();
+function onWall(w: GymWall): [number, number, number][] {
+  const kept = spots.get(w);
+  if (kept) return kept;
+  const h = w.prism.height;
+  const parts = wallParts(w);
+  const placed = placePins(w.iso.pins.map((p) => planOfServerIso(p, h / 2)), parts);
+  // pinOnParts gives the face's middle height there (a rib's face rises toward its middle).
+  const out = placed.map(({ at }) => pinOnParts(at, parts, h));
+  spots.set(w, out);
+  return out;
+}
+
+/** Climb i's chip spot on wall `w` (a payload wall), in plan units and height. */
+export const pinSpot = (w: GymWall, i: number): [number, number, number] | undefined => onWall(w)[i];
 
 const d = (pts: Pt[]) => `${pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join('')}Z`;
 
@@ -29,12 +47,9 @@ export function placeWall(w: GymWall, view: View3, opts: { all?: boolean } = {})
     const [x, y] = planOfServerIso(p, z);
     return proj(x, y, z);
   };
-  // Every climb at its own Plastic spot, on the floor: Plastic places climbs on the edge of the wall's floor zone,
-  // so the marks sit on the zone outline the map draws and keep Plastic's arrangement. The server encodes at h / 2.
-  const pins = w.iso.pins.map((p) => {
-    const [x, y] = planOfServerIso(p, h / 2);
-    return proj(x, y, 0);
-  });
+  // Every climb on the face of its wall, half way up, spread evenly over the stretch Plastic places it in
+  // (owner 2026-12-11: chips follow the wall cleanly). The server encodes Plastic's spots at h / 2.
+  const pins = onWall(w).map(([x, y, z]) => proj(x, y, z));
   const labelAnchor = re(w.iso.labelAnchor, h);
   // The wall's own box: faces and label. Pins sit on the floor zone, off the wall, so they stay out of it (camera framing, hits).
   const all = [...faces.flatMap((f) => f.pts), labelAnchor];
