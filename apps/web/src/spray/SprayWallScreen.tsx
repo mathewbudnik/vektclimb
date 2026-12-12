@@ -3,7 +3,7 @@
 // Game-free. `SprayWallView` is router-free (tests render it).
 import { useParams, useRouter } from '@tanstack/react-router';
 import type { SprayWallPage } from '@vekt/shared';
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode, useEffect, useRef } from 'react';
 import { Frame } from '../design/Frame';
 import { BackButton } from '../gympage/GymPageLoading';
 import { TEXT_BUTTON } from '../lists/styles';
@@ -114,11 +114,22 @@ function Loaded({ page, go, offline, panel, setPanel }: { page: SprayWallPage; g
   // Staff's `Show these problems` on the hold use readout narrows the list below to one hold.
   const [holdRequest, setHoldRequest] = useState<{ hold: string; n: number } | null>(null);
   const showProblems = (hold: string) => setHoldRequest((r) => ({ hold, n: (r?.n ?? 0) + 1 }));
+  // A panel opened from More sits at the top, which may be off screen in a long list: bring it up and put focus in it.
+  const top = useRef<HTMLElement>(null);
+  const shown = useRef(panel);
+  useEffect(() => {
+    if (shown.current === panel) return;
+    shown.current = panel;
+    if (!panel) return;
+    const close = top.current?.querySelector<HTMLButtonElement>(panel === 'photo' ? '[data-wall-photo] button' : '[data-manage-wall] button');
+    top.current?.scrollIntoView({ block: 'start' });
+    close?.focus({ preventScroll: true });
+  }, [panel]);
   const live = wall.status === 'published' && wall.photo ? wall.photo : null;
 
   // One tree for a draft and a published wall, so publishing doesn't remount the staff panel and lose what it just said.
   return (
-    <article data-spray-wall-page={wall.id} className="flex flex-col pb-6">
+    <article ref={top} data-spray-wall-page={wall.id} className="flex flex-col pb-6">
       {!live && (
         <p className="px-4 pt-3 pb-3 text-[15px] text-fg-muted">
           {angleLine(wall.angleDeg)} · {gym.name}

@@ -139,6 +139,14 @@ describe('frameView', () => {
     expect(v.x + photo.w * v.k).toBeGreaterThanOrEqual(screen.w);
     expect(v.y + photo.h * v.k).toBeGreaterThanOrEqual(screen.h);
   });
+  it('a tall problem on a phone keeps its top hold below the buttons', () => {
+    const wall = { w: 2048, h: 1536 };
+    const phone = { w: 390, h: 422 };
+    const v = frameView(wall, phone, [0.35, 0.05, 0.65, 0.95]);
+    expect(toScreen(v, fromNorm([0.5, 0.05], wall))[1]).toBeGreaterThanOrEqual(56 - 1e-6);
+    expect(toScreen(v, fromNorm([0.5, 0.95], wall))[1]).toBeLessThanOrEqual(422);
+    expect(v.k).toBeGreaterThanOrEqual(fitView(wall, phone).k);
+  });
   it('clampView leaves a framed view as it is', () => {
     const v = frameView(photo, screen, [0, 0, 0.1, 0.1]);
     expect(clampView(v, photo, screen)).toEqual(v);

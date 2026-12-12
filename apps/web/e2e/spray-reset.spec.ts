@@ -345,7 +345,7 @@ test.describe('climber', () => {
     await expect(page.getByText('The wall was reset on 3 Nov 2026.')).toBeVisible();
     await expect.poll(() => mock.lists.some((l) => l.photo === OLD)).toBe(true);
     expect(mock.lists.some((l) => l.photo === NEW)).toBe(false);
-    await expect(page.getByRole('button', { name: 'Set a problem' })).toHaveCount(0);
+    await expect(page.locator('[data-set-problem]')).toHaveCount(0);
 
     await page.locator('[data-problem-card]').first().click();
     await expect(page).toHaveURL(new RegExp(`/spray/problem/${PID}(\\?|$)`));

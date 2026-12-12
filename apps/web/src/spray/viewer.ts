@@ -65,7 +65,12 @@ export function frameView(photo: Size, screen: Size, [x0, y0, x1, y1]: Bounds): 
   const h = screen.h - FRAME_TOP_PX - FRAME_SIDE_PX;
   const fill = Math.max(screen.w / photo.w, screen.h / photo.h);
   const wanted = Math.min(w / Math.max(1, (x1 - x0) * photo.w), h / Math.max(1, (y1 - y0) * photo.h));
-  const k = Math.max(fit.k, Math.min(wanted, fill * FRAME_MAX_ZOOM, VIEW_MAX_SCALE));
+  let k = Math.max(fit.k, Math.min(wanted, fill * FRAME_MAX_ZOOM, VIEW_MAX_SCALE));
+  // A photo shorter than the box sits centred in it, so keep it small enough that the top hold stays under the buttons.
+  if (photo.h * k <= screen.h && y0 < 0.5) {
+    const most = (screen.h / 2 - FRAME_TOP_PX) / ((0.5 - y0) * photo.h);
+    if ((screen.h - photo.h * k) / 2 + y0 * photo.h * k < FRAME_TOP_PX) k = Math.max(fit.k, most);
+  }
   if (k <= fit.k) return fit;
   const place = (pos: number, len: number, room: number) => (len <= room ? (room - len) / 2 : Math.min(0, Math.max(room - len, pos)));
   return clampView(
