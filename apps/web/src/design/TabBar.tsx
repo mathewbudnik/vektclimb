@@ -34,6 +34,8 @@ const TAB_CLASS =
  */
 export function TabBar() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // The Log screen is the map route with `?log`: light Log there, not Map.
+  const onLog = useRouterState({ select: (s) => normalize(s.location.pathname) === '/' && !!(s.location.search as { log?: unknown } | undefined)?.log });
   const navigate = useNavigate();
   const { slug } = useGym();
   // Log goes to the map, which asks where you climbed: the gym itself is the picker.
@@ -44,11 +46,12 @@ export function TabBar() {
         type="button"
         data-log-anywhere
         aria-label="Log a climb"
+        aria-current={onLog ? 'page' : undefined}
         onPointerDown={() => pressFeedback('commit')}
         onClick={startLog}
-        className={`${TAB_CLASS} text-fg font-medium`}
+        className={`${TAB_CLASS} ${onLog ? 'text-yours font-semibold' : 'text-fg font-medium'}`}
       >
-        <RemixIcon name="log" className="vekt-tab-icon size-6" />
+        <RemixIcon name="log" filled={onLog} className="vekt-tab-icon size-6" />
         <span className="text-[11px] lg:text-[15px]">Log</span>
       </button>
     </li>
@@ -60,13 +63,15 @@ export function TabBar() {
     >
       <ul className="grid grid-cols-5 lg:grid-cols-1 lg:gap-1 lg:px-3">
         {TABS.flatMap((tab, i) => {
-          const active = isTabActive(pathname, tab.to);
+          const active = !(onLog && tab.to === '/') && isTabActive(pathname, tab.to);
           const item = (
             <li key={tab.to}>
               <Link
                 to={tab.to}
                 params={tab.to === '/gym/$slug' ? { slug } : undefined}
                 state={tab.to === '/gym/$slug' ? ({ fromTab: true } as never) : undefined}
+                // The router marks `/` current on `/?log` too; exact search keeps its own aria-current off the Log screen.
+                activeOptions={tab.to === '/' ? { exact: true, includeSearch: true } : undefined}
                 data-tab={tab.label.toLowerCase()}
                 aria-current={active ? 'page' : undefined}
                 onPointerEnter={tab.to === '/profile' ? preloadHelix : undefined}

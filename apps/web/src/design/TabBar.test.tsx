@@ -3,11 +3,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { REMIX, REMIX_FILL } from './remixIcons';
 
 let mockPath = '/stack';
+let mockSearch: Record<string, unknown> = {};
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ to, children, ...rest }: { to: string; children: unknown; [k: string]: unknown }) => (
     <a href={to} {...(rest as object)}>{children as never}</a>
   ),
-  useRouterState: ({ select }: { select: (s: unknown) => unknown }) => select({ location: { pathname: mockPath } }),
+  useRouterState: ({ select }: { select: (s: unknown) => unknown }) => select({ location: { pathname: mockPath, search: mockSearch } }),
   useNavigate: () => vi.fn(),
 }));
 
@@ -68,6 +69,22 @@ describe('TabBar', () => {
       expect(lit('/stack')).toBe(4);
     } finally {
       mockPath = '/stack';
+    }
+  });
+
+  it('lights Log, not Map, on the Log screen', () => {
+    mockPath = '/';
+    mockSearch = { log: true };
+    try {
+      const lis = items();
+      expect(lis[2]).toContain('aria-current="page"');
+      expect(pathOf(lis[2])).toBe(REMIX_FILL.log);
+      expect(lis[0]).not.toContain('aria-current');
+      expect(pathOf(lis[0])).toBe(REMIX.map);
+      expect(html().match(/aria-current/g)).toHaveLength(1);
+    } finally {
+      mockPath = '/stack';
+      mockSearch = {};
     }
   });
 });

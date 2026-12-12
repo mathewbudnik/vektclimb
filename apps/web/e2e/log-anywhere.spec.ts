@@ -5,7 +5,7 @@ import { fillStep } from '../src/helix/miniFrames';
 import { ZERO_PROFILE } from './profile.fixture';
 import { waitForMapReady } from './ready';
 
-// The tab bar's Log button: from any tab it opens the map, which asks where you climbed; tap a piece and its sheet opens.
+// The tab bar's Log button: from any tab it opens the Log list (zones, then walls); tap a wall and its sheet opens.
 const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
 const gym = JSON.parse(fixture) as GymPayload;
 const SST = { latitude: 29.7712244, longitude: -95.3774621 };
@@ -54,32 +54,12 @@ function watchErrors(page: Page) {
 }
 
 const logButton = (page: Page) => page.getByRole('button', { name: 'Log a climb' });
-const ask = (page: Page) => page.locator('[data-log-ask]');
-/** Tap a piece on the map, at a point where that piece is the hit target. */
-async function tapPiece(page: Page, raw: string) {
-  const id = piece(raw).id;
-  await waitForMapReady(page);
-  const at = await page.evaluate((wallId) => {
-    for (const face of document.querySelectorAll(`[data-layer="base"] [data-wall-id="${wallId}"] [data-face]`)) {
-      const r = face.getBoundingClientRect();
-      for (let i = 1; i < 8; i++) {
-        for (let j = 1; j < 8; j++) {
-          const x = r.x + (r.width * i) / 8;
-          const y = r.y + (r.height * j) / 8;
-          if (document.elementFromPoint(x, y)?.closest('[data-wall-id]')?.getAttribute('data-wall-id') === wallId) return { x, y };
-        }
-      }
-    }
-    return null;
-  }, id);
-  expect(at, `${raw} has a tappable point`).not.toBeNull();
-  await page.mouse.click(at!.x, at!.y);
-}
-/** Log, then tap the piece on the map. */
+const list = (page: Page) => page.locator('[data-log-picker]');
+/** Log, then tap the wall in the Log list. */
 async function pickPiece(page: Page, raw: string) {
   await logButton(page).click();
-  await expect(ask(page)).toHaveText(/Tap where you climbed/);
-  await tapPiece(page, raw);
+  await expect(list(page)).toBeVisible();
+  await list(page).locator(`[data-log-wall="${piece(raw).id}"]`).click();
 }
 
 test.describe('Log from anywhere', () => {
@@ -87,16 +67,18 @@ test.describe('Log from anywhere', () => {
   test.use({ geolocation: SST, permissions: ['geolocation'], storageState: { cookies: [], origins: [{ origin: 'http://localhost:4173', localStorage: [{ name: 'vekt.gym', value: 'sst' }] }] } });
 
   for (const path of ['/', '/stack', '/feed', '/profile']) {
-    test(`from ${path}: Log opens the map and asks where; tapping a piece opens its sheet`, async ({ page }) => {
+    test(`from ${path}: Log opens the Log list; tapping a wall opens its sheet, and closing it goes back to the list`, async ({ page }) => {
       const errors = watchErrors(page);
       await mockApi(page);
       await page.goto(path);
       if (path === '/') await waitForMapReady(page);
       await expect(logButton(page)).toBeVisible();
       await pickPiece(page, 'Zone 15');
-      await expect(page.getByRole('dialog', { name: pieceName('sst', 'Zone 15') })).toBeVisible();
-      await expect(ask(page)).toHaveCount(0);
-      await expect(page).toHaveURL((u) => u.pathname === '/' && !u.search.includes('log='));
+      const sheet = page.getByRole('dialog', { name: pieceName('sst', 'Zone 15') });
+      await expect(sheet).toBeVisible();
+      await expect(page).toHaveURL((u) => u.pathname === '/' && u.search.includes('log='));
+      await sheet.getByRole('button', { name: 'Close wall' }).click();
+      await expect(list(page)).toBeVisible();
       expect(errors).toEqual([]);
     });
   }
@@ -157,15 +139,15 @@ test.describe('Log from anywhere', () => {
     expect(errors).toEqual([]);
   });
 
-  test('the ask can be closed without logging, and the map stays', async ({ page }) => {
+  test('Back from the Log list goes back where you were', async ({ page }) => {
     const errors = watchErrors(page);
     await mockApi(page);
     await page.goto('/stack');
     await logButton(page).click();
-    await expect(ask(page)).toBeVisible();
-    await page.getByRole('button', { name: 'Stop logging' }).click();
-    await expect(ask(page)).toHaveCount(0);
-    await expect(page).toHaveURL((u) => u.pathname === '/' && !u.search.includes('log='));
+    await expect(list(page)).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL((u) => u.pathname === '/stack');
+    await expect(list(page)).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 

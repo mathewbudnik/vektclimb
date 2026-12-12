@@ -5,7 +5,7 @@ import { memo, useEffect, useRef } from 'react';
 import type { Face } from '@vekt/geometry';
 import { densityToLevel, type Ink } from '../design/patterns';
 import { graded, layerMood, mutedOpacity } from './model';
-import { IndividualFace, PrintFace, PrintTop, blendAxis, blendId, faceStyle, individualInks, inkFor, type MapView, type Viewer } from './print';
+import { IndividualFace, PrintFace, PrintTop, blendAxis, blendId, faceStyle, facesRight, individualInks, inkFor, type MapView, type Viewer } from './print';
 import { twinNumbers } from './twins';
 
 /** Map-local dither tiles (they counter-scale with zoom so cells stay 2 px on screen). */
@@ -48,7 +48,12 @@ type Props = {
   view?: MapView;
   /** The Crew Map's walls: outline and paper, no territory ink. The prize there is the section floor. */
   plain?: boolean;
+  /** Plain, clean walls (owner 2026-12-11): solid faces with a light and a darker side, no hatching, duotone or halftone. The game-off climber map. */
+  flat?: boolean;
 };
+
+/** A flat side's fill: the side facing right reads lighter than the one facing left, so the wall keeps its depth. */
+export const flatFace = (right: boolean) => `color-mix(in srgb, var(--fg) ${right ? 12 : 22}%, var(--bg))`;
 
 /** Selection: the picked climb's ring (the selected wall itself lifts, with no coloured top: DESIGN.md, 2026-11-28). Never indigo, which only ever means you or your crew. */
 export const CITRON = '#E5D849';
@@ -73,7 +78,7 @@ const TICK = 10;
  * One wall as an isometric block: lit and shaded side faces in dither, a paper cap,
  * hairline ink edges, and its climbs as hold-color ticks along the face.
  */
-export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, layer, mode, flipSeq = 0, emphasis, dimmed = false, areaDim = false, pickedClimbId = null, flood = false, quietFlip = false, view = 'crew', plain = false }: Props) {
+export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, layer, mode, flipSeq = 0, emphasis, dimmed = false, areaDim = false, pickedClimbId = null, flood = false, quietFlip = false, view = 'crew', plain = false, flat = false }: Props) {
   const { prism } = wall;
   const wipe = useRef<SVGGElement>(null);
   const reduced = useReducedMotion() ?? false;
@@ -108,9 +113,9 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, laye
   const live = climbs.filter(graded).length;
   const stripped = wall.setStatus === 'stripped';
   const dash = stripped ? '3 3' : undefined;
-  const held = wall.setStatus === 'turf' && !plain ? layer : undefined;
+  const held = wall.setStatus === 'turf' && !plain && !flat ? layer : undefined;
   const inks = inkFor(held, viewer);
-  const blend = view === 'individual' && !plain ? individualInks(held, viewer) : null;
+  const blend = view === 'individual' && !plain && !flat ? individualInks(held, viewer) : null;
   const axis = blend ? blendAxis(faces) : null;
   const base = mode === 'base';
   // The lifted wall and the hovered wall draw their edges at 1.25 px: the dense layer has no headroom.
@@ -140,13 +145,13 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, laye
       className={base ? 'map-wall' : undefined}
     >
       {base && (
-        // Generous invisible hit area: thin walls are hard to tap.
+        // Generous invisible hit area: thin walls are hard to tap. 40 px across, about a thumb (owner 2026-12-11).
         <path
           data-hit
           d={prism.cap}
           fill="transparent"
           stroke="transparent"
-          strokeWidth={22}
+          strokeWidth={40}
           vectorEffect="non-scaling-stroke"
           strokeLinejoin="round"
         />
@@ -159,8 +164,20 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, laye
             // of the arch (and takes the holder's ink), not as the floor below.
             <g key={f.key} data-fk={f.key} data-floor>
               <polygon points={pts(f)} fill="var(--tile)" />
-              {blend ? <polygon points={pts(f)} fill={blend.a} fillOpacity={0.35} /> : <polygon points={pts(f)} fill={faceStyle(inks.faces, false).thin} />}
+              {flat ? null : blend ? <polygon points={pts(f)} fill={blend.a} fillOpacity={0.35} /> : <polygon points={pts(f)} fill={faceStyle(inks.faces, false).thin} />}
               <polygon points={pts(f)} fill="none" stroke="var(--fg)" strokeWidth={edge} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+            </g>
+          ) : flat ? (
+            <g key={f.key} data-fk={f.key} data-flat-face display={f.hidden ? 'none' : undefined}>
+              <polygon
+                points={pts(f)}
+                fill={f.cap ? 'var(--bg)' : flatFace(facesRight(f))}
+                stroke="var(--fg)"
+                strokeWidth={edge}
+                strokeDasharray={f.cap ? undefined : dash}
+                vectorEffect="non-scaling-stroke"
+                strokeLinejoin="round"
+              />
             </g>
           ) : f.cap ? (
             <g key={f.key} data-fk={f.key} display={f.hidden ? 'none' : undefined}>

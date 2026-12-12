@@ -883,7 +883,10 @@ test('a wall without a zone renders and opens', async ({ page }) => {
   }
 });
 
-test("tapping a zone opens its wall's sheet", async ({ page }) => {
+test("tapping a zone opens its wall's sheet", async ({ page }, info) => {
+  // On a phone at whole-gym zoom the walls' 40 px tap area (owner 2026-12-11) covers these narrow floor zones: a tap
+  // there lands on the wall, which opens the same sheet. Checked where the floor shows.
+  test.skip(info.project.name === 'mobile', 'floor zones sit under the wall tap area on a phone');
   await serveGym(page);
   await page.goto('/');
   const wall = gym.walls.find((w) => w.name === 'Zone 10')!;
@@ -922,7 +925,10 @@ test('hovering a wall highlights it and its zone, mutes the rest', async ({ page
   expect(new Set(await edges(wall.id))).toEqual(new Set(['1']));
 });
 
-test('hovering a zone highlights its wall', async ({ page }) => {
+test('hovering a zone highlights its wall', async ({ page }, info) => {
+  // On a phone at whole-gym zoom the walls' 40 px tap area (owner 2026-12-11) covers these narrow floor zones: a tap
+  // there lands on the wall, which opens the same sheet. Checked where the floor shows.
+  test.skip(info.project.name === 'mobile', 'floor zones sit under the wall tap area on a phone');
   await serveGym(page);
   await page.goto('/');
   await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
@@ -959,7 +965,10 @@ test('no hover emphasis while a wall is selected: the other walls stay muted', a
   await expect(page.locator('[data-emphasis="hover"]')).toHaveCount(0);
 });
 
-test('a drag that starts on a zone pans and does not select', async ({ page }) => {
+test('a drag that starts on a zone pans and does not select', async ({ page }, info) => {
+  // On a phone at whole-gym zoom the walls' 40 px tap area (owner 2026-12-11) covers these narrow floor zones: a tap
+  // there lands on the wall, which opens the same sheet. Checked where the floor shows.
+  test.skip(info.project.name === 'mobile', 'floor zones sit under the wall tap area on a phone');
   await serveGym(page);
   await page.goto('/');
   await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
