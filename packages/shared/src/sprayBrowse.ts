@@ -227,6 +227,8 @@ export const SprayProblemCardSchema = z.strictObject({
   liked: z.boolean(),
   /** S7: in its wall's benchmark list. */
   benchmark: z.boolean(),
+  /** Comments the viewer would see in the problem's list. */
+  comments: z.number().int().min(0).optional(),
   /** The setter's order by hold id, for the live holds that have one; absent when none do. */
   numbers: z.record(z.string(), z.number().int().min(1).max(SPRAY_PROBLEM_HOLDS_MAX)).optional(),
 });

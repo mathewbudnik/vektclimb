@@ -45,6 +45,7 @@ import { backdatedAt, localDay } from '../visits';
 import { readImageBody } from './body';
 import { SPRAY_SEND_LIVE } from './history';
 import { HOUR_MS, problemFor, problemVisibleSql } from './problems';
+import { COMMENTS_VISIBLE_SQL } from './photoSql';
 import { ID_SHAPE, NO_STORE, fail } from './routes';
 
 type C = Context<{ Bindings: Env }>;
@@ -283,12 +284,8 @@ spraySocialRoutes.delete('/logs/:id', async (c) => {
 
 // ---------- one problem's social block ----------
 
-/** The comments a viewer may see on a problem (?1 problem, ?2 viewer): blocks both ways, gone authors, holds and the viewer's own reports are out here, so pages stay full. */
-export const COMMENTS_VISIBLE = `FROM spray_comments sc JOIN players cp ON cp.id = sc.author_id
-  WHERE sc.problem_id = ?1 AND sc.deleted_at IS NULL AND cp.deleted_at IS NULL AND cp.is_character = 0
-    AND sc.author_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?2 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?2)
-    AND (sc.author_id = ?2 OR NOT EXISTS (SELECT 1 FROM moderation_holds h WHERE h.target_type = 'spray_comment' AND h.target_id = sc.id AND h.resolved_at IS NULL))
-    AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.reporter_id = ?2 AND r.target_type = 'spray_comment' AND r.target_id = sc.id)`;
+/** `COMMENTS_VISIBLE_SQL` with ?1 the problem and ?2 the viewer. */
+export const COMMENTS_VISIBLE = COMMENTS_VISIBLE_SQL('?1', '?2');
 
 const LIVE_SEND_BY = (user: string) => `EXISTS (SELECT 1 FROM spray_logs s WHERE s.problem_id = ?1 AND s.user_id = ${user} AND ${SPRAY_SEND_LIVE})`;
 /** The live votes on a problem (?1 problem, ?2 viewer): a vote counts while its player has a live send and an account. */

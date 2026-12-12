@@ -34,7 +34,7 @@ import { HIDDEN_NAME, playersSeenBy } from '../names';
 import { staffAt } from '../routes/gymPage';
 import { readImageBody } from './body';
 import { SPRAY_SEND_LIVE } from './history';
-import { BENCHMARK_SQL } from './photoSql';
+import { BENCHMARK_SQL, COMMENTS_VISIBLE_SQL } from './photoSql';
 import { openSprayList } from './lists';
 import { problemVisibleSql } from './problems';
 import { ID_SHAPE, NO_STORE, fail } from './routes';
@@ -98,6 +98,7 @@ export type ListRow = {
   sent: number;
   liked: number;
   benchmark: number;
+  comments?: number;
   /** The `activity` sort's key: the last log or comment, else the publish time. */
   activity_key: number | null;
 };
@@ -146,6 +147,7 @@ export function buildPage(
         sent: r.sent === 1,
         liked: r.liked === 1,
         benchmark: r.benchmark === 1,
+        comments: r.comments ?? 0,
       };
     }),
     nextCursor: more ? encodeCursor({ v: 1, s: at.s, f: at.f, k: keys(last), id: last.id }) : null,
@@ -229,6 +231,7 @@ const LIST_COLUMNS = `k.id, k.name, k.grade, k.foot_rule, k.foot_rule_text, k.ta
   ${SENT_BY_VIEWER} AS sent,
   EXISTS (SELECT 1 FROM spray_likes l WHERE l.problem_id = k.id AND l.user_id = ?2) AS liked,
   ${BENCHMARK_SQL('k')} AS benchmark,
+  (SELECT count(*) ${COMMENTS_VISIBLE_SQL('k.id', '?2')}) AS comments,
   ifnull(k.activity_at, k.published_at) AS activity_key`;
 
 sprayBrowseRoutes.get('/photos/:id/problems', async (c) => {
