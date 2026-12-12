@@ -243,10 +243,15 @@ export function WallSheet({ notice, wall, timeZone, climbs, allClimbs, progressC
   const drag = useDragControls();
   const titleId = useId();
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    // Escape steps back one layer: a picked climb first, then the sheet.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (picked) onPick(null);
+      else onClose();
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [onClose, onPick, picked]);
   // A climb picked from its chip on the map may sit low in a long list: bring its row into view.
   useEffect(() => {
     if (!picked) return;

@@ -6,7 +6,6 @@ import { useRouter, useRouterState } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCrew } from '../crew/useCrew';
 import { Frame } from '../design/Frame';
-import { RemixIcon } from '../design/remixIcons';
 import { GymPicker } from '../gym/GymPicker';
 import { SprayWallLinks } from '../spray/SprayWallLinks';
 import { useGameOn } from '../gym/useGameOn';
@@ -27,8 +26,9 @@ import { useGymLive } from '../live/useGymLive';
 import { GymMap } from '../map/GymMap';
 import { GymSheet } from '../map/GymSheet';
 import { areaName } from '../map/areaName';
-import { logFromSearch, wallFromSearch, wallMayOpen, withoutLogParam, withoutWallParam } from '../map/wallParam';
+import { logFromSearch, wallFromSearch, wallMayOpen, withoutWallParam } from '../map/wallParam';
 import { pendingWall } from '../map/pendingMarks';
+import { useBackLayers } from '../map/backLayers';
 import { countsTowardLine, dayOfMonth, everythingOpen, monthName, newThisWeek } from '../map/territoryCopy';
 import { loadInPlayed, playLoadIn, wallsDrawn } from '../map/loadIn';
 import { openingAngle } from '../map/camera';
@@ -178,6 +178,17 @@ export function MapScreen() {
     },
     [selected],
   );
+  // Back steps out one layer at a time: the focused climb, then the wall's sheet (map/backLayers).
+  const pickedNow = useRef(picked);
+  pickedNow.current = picked;
+  useBackLayers(selected ? (picked ? 2 : 1) : 0, (n) => {
+    let left = n;
+    if (pickedNow.current && left > 0) {
+      setPicked(null);
+      left--;
+    }
+    if (left > 0) close();
+  });
   const [payoff, setPayoff] = useState<PayoffRun | null>(null);
   const payoffSeq = useRef(0);
   // LOG → the map's reaction plays first, then the tick moment celebrates it; Continue closes it.

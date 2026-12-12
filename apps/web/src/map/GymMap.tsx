@@ -33,13 +33,14 @@ import {
   type Pt,
   type View,
 } from './model';
-import { freeRect, sheetRect } from './WallSheet';
+import { freeRect, sheetRect, useWide } from './WallSheet';
 import { ClimbTile } from './ClimbTile';
 import { holdGroups, placeTile, tileRoom, tileSize } from './tilePlacement';
 import { MapKey } from './MapKey';
 import { AreaMarkers, BADGE_ANCHOR_Y, markerSize, type PlacedBadge } from './AreaMarkers';
 import { BountyMarkers, bountyBox, type BountyMarker } from './BountyMarkers';
 import { ClimbsLeft, FocusChip, type LeftMark } from './ClimbsLeft';
+import { pressFeedback } from '../design/haptics';
 import { centroid, zoneShapes, type ZoneShape } from './zoneOutlines';
 import { leftClimbs, narrowLeft, pinsById } from './leftClimbs';
 import { sectionBadge, sectionInk, type SectionBadge } from './crewMapView';
@@ -129,6 +130,8 @@ const wallIdOf = (el: Element | null): string | null =>
 const tapTarget = (el: Element | null): string | null => {
   const chip = el?.closest('[data-chip-wall]');
   if (chip) return `climb:${chip.getAttribute('data-chip-wall')}:${chip.getAttribute('data-climb-id')}`;
+  const zone = el?.closest('[data-zone-label]')?.getAttribute('data-zone-label');
+  if (zone) return `zone:${zone}`;
   const area = el?.closest('[data-area-id]')?.getAttribute('data-area-id');
   return area ? `area:${area}` : wallIdOf(el);
 };
@@ -334,6 +337,7 @@ export const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`
 export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, onSelectClimb, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0, tools, keyExtra, sentIds, shown, chipsOff = false, flatWalls = false, zoneLines = false }: Props) {
   /** Framing keeps clear of the map's controls: at least the old 64 px, more when the controls run lower. */
   const top = Math.max(64, hudBottom + 8);
+  const wide = useWide();
   const viewer = viewerProp ?? (tv ? TV_VIEWER : SIGNED_OUT);
   const view: MapView = tv ? 'crew' : viewProp;
   const reduced = useReducedMotion() ?? false;
@@ -566,8 +570,21 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     onTap: (id) => {
       if (id?.startsWith('climb:')) {
         const [, wallId, climbId] = id.split(':');
+        pressFeedback('tick');
         return onSelectClimb ? onSelectClimb(wallId!, climbId!) : onSelectWall(wallId!);
       }
+      // A zone's name: the camera closes in on that zone, near enough for its grades to show.
+      if (id?.startsWith('zone:')) {
+        const walls = areaWalls.get(id.slice(5)) ?? [];
+        const target = size ? frame(walls, [0, top, size[0], size[1] - (wide ? 0 : 72)]) : null;
+        if (target) {
+          pressFeedback('tick');
+          const k = Math.max(target.k, limitsAt(target.angle).min * 2.5);
+          handle.tween(k === target.k ? target : { ...target, k }, { duration: reduced ? 0 : 0.5, ease: 'power2.inOut' });
+        }
+        return;
+      }
+      if (id) pressFeedback('tick');
       if (id?.startsWith('area:')) return onSelectArea?.(id.slice(5));
       // A tap on the bare map lets go of the framed area.
       if (id === null && selectedAreaId && !selectedWallId) return onSelectArea?.(null);
@@ -703,8 +720,19 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     if (tv || !selectedWallId || !pickedClimbId) return -1;
     return (byWall.get(selectedWallId) ?? []).findIndex((c) => c.id === pickedClimbId);
   }, [tv, selectedWallId, pickedClimbId, byWall]);
+  const focusWas = useRef<{ wall: string | null; i: number }>({ wall: null, i: -1 });
   useEffect(() => {
-    if (!size || focusIndex < 0 || !selectedWallId) return;
+    const was = focusWas.current;
+    focusWas.current = { wall: selectedWallId, i: focusIndex };
+    if (!size || !selectedWallId) return;
+    if (focusIndex < 0) {
+      // Let go of the climb, still on its wall: the camera glides back out to the whole wall.
+      if (was.i < 0 || was.wall !== selectedWallId) return;
+      const wall = payload.walls.find((w) => w.id === selectedWallId);
+      const target = wall ? frame([wall], freeRect(size, top)) : null;
+      if (target) handle.tween(target, { duration: reduced ? 0 : 0.4, ease: 'power2.inOut' });
+      return;
+    }
     const wall = payload.walls.find((w) => w.id === selectedWallId);
     const spot = wall ? pinSpot(wall, focusIndex) : undefined;
     if (!spot) return;
@@ -1148,13 +1176,14 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
             {zoneLabels.length > 0 && (
               <div data-zone-labels aria-hidden="true" className="pointer-events-none absolute inset-0">
                 {zoneLabels.map((l) => (
+                  // A 44 px touch target around a small pill: a tap zooms to the zone (handled by the camera's tap).
                   <span
                     key={l.id}
                     data-zone-label={l.id}
-                    className="absolute -translate-x-1/2 rounded-full border border-hair-strong bg-bg px-2.5 py-0.5 text-[12px] font-semibold whitespace-nowrap text-fg shadow-sm"
-                    style={{ left: l.at[0], top: l.at[1] }}
+                    className="pointer-events-auto absolute flex h-11 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center px-1"
+                    style={{ left: l.at[0], top: l.at[1] + 11 }}
                   >
-                    {l.name}
+                    <span className="rounded-full border border-hair-strong bg-bg px-2.5 py-0.5 text-[12px] font-semibold whitespace-nowrap text-fg shadow-sm">{l.name}</span>
                   </span>
                 ))}
               </div>
