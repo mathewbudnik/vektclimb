@@ -89,9 +89,9 @@ export async function signOut(): Promise<unknown> {
   return post('/api/auth/sign-out', {});
 }
 
-/** Starts Google sign-in; Better Auth answers with the provider URL to go to. */
-export async function googleSignIn(): Promise<void> {
-  const { url } = (await post('/api/auth/sign-in/social', { provider: 'google', callbackURL: '/onboarding' })) as {
+/** Starts Google sign-in; Better Auth answers with the provider URL to go to. `callbackURL` is where Google sends the player back. */
+export async function googleSignIn(callbackURL = '/onboarding'): Promise<void> {
+  const { url } = (await post('/api/auth/sign-in/social', { provider: 'google', callbackURL })) as {
     url?: string;
   };
   if (url) window.location.assign(url);

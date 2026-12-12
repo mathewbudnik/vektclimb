@@ -1,9 +1,9 @@
-// /setter: sign in with an emailed code, then pick a gym. Only people a gym's admin has added get past this screen.
+// /setter: sign in with Google or an emailed code (whichever the server has on), then pick a gym. Only people a gym's admin has added get past this screen.
 import { Link, Navigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { pill } from '../design/pill';
-import { ApiError, sendEmailCode, signInWithCode, useProviders } from '../session';
+import { ApiError, googleSignIn, sendEmailCode, signInWithCode, useProviders } from '../session';
 import { TestSignIn } from '../TestSignIn';
 import { useSetterMe } from './api';
 import { Note, SetterShell, primary } from './SetterShell';
@@ -30,10 +30,23 @@ function DevSignInForm() {
   );
 }
 
-function SignInForm() {
+export function SignInForm() {
   const providers = useProviders();
   if (providers.data?.devSignIn) return <DevSignInForm />;
+  // Emailed codes are off on the live site (no email sender yet), so Google is the way in there.
+  if (providers.data?.google && !providers.data.emailOtp) return <GoogleSignInForm />;
   return <CodeSignInForm />;
+}
+
+function GoogleSignInForm() {
+  return (
+    <div className="mx-auto flex max-w-[400px] flex-col gap-4 px-4 py-8">
+      <p className="text-[15px] text-fg-muted">For route setters. Your head setter adds you by email. Sign in with the Google account for that email.</p>
+      <button type="button" className={primary} onClick={() => void googleSignIn('/setter')}>
+        Continue with Google
+      </button>
+    </div>
+  );
 }
 
 function CodeSignInForm() {
