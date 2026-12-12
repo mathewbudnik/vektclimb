@@ -119,3 +119,9 @@ export function openingView(geom: Box, labels: Label[], size: { w: number; h: nu
   const shown = new Set(placeLabels(labels, first[2] / size.w, [], inset(first, size.w)).map((p) => p.id));
   return fitBox(geom, labels.filter((l) => shown.has(l.id)), size);
 }
+
+/** The translate and scale that draw `box` (plan units) filling a `size` pixel area, centred where the shapes differ. */
+export function viewOfBox(box: Box, size: { w: number; h: number }): { x: number; y: number; k: number } {
+  const k = Math.min(size.w / box[2], size.h / box[3]);
+  return { k, x: (size.w - box[2] * k) / 2 - box[0] * k, y: (size.h - box[3] * k) / 2 - box[1] * k };
+}

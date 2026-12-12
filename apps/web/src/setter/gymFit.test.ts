@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { SetterFloor } from '@vekt/shared';
 import { wallLabel } from './api';
 import { floorLayout } from './GymFloorMap';
-import { FIT_MARGIN, fitBox, inset, labelBox, openingView, placeLabels, type Box, type Label } from './gymFit';
+import { FIT_MARGIN, fitBox, inset, labelBox, openingView, placeLabels, viewOfBox, type Box, type Label } from './gymFit';
 import sstFloor from './sstFloor.fixture.json';
 
 // Silver Street's real floor (walls, label spots, set dates; no climbs), as the local worker served it on 2026-12-08.
@@ -110,5 +110,22 @@ describe('placeLabels', () => {
   it('keeps a fixed label whole where it is, whatever it covers', () => {
     const taken: Box = [-50, -50, 100, 100];
     expect(placeLabels([at('picked', 0, 0, { fixed: true })], 1, [taken])).toEqual([{ id: 'picked', at: [0, 0], lines: 3 }]);
+  });
+});
+
+describe('viewOfBox', () => {
+  it('fills the short side and centres the box on the other', () => {
+    const v = viewOfBox([10, 20, 100, 50], { w: 400, h: 400 });
+    expect(v.k).toBe(4);
+    // The box's centre (60, 45) lands on the middle of the area.
+    expect(v.x + 60 * v.k).toBe(200);
+    expect(v.y + 45 * v.k).toBe(200);
+  });
+
+  it('keeps the whole box inside a tall area', () => {
+    const v = viewOfBox([-30, 0, 200, 100], { w: 390, h: 700 });
+    expect(v.x + -30 * v.k).toBeCloseTo(0);
+    expect(v.x + 170 * v.k).toBeCloseTo(390);
+    expect(v.y).toBeGreaterThan(0);
   });
 });

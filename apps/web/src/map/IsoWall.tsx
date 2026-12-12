@@ -92,10 +92,16 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, laye
     if (!g || flipSeq <= prev) return;
     gsap.killTweensOf(g);
     const soft = reduced || quietFlip;
-    const tween = gsap.fromTo(g, { opacity: 1 }, { opacity: 0, duration: soft ? 0.15 : 0.5, ease: soft ? 'none' : 'steps(5)' });
+    // The wipe is in the drawing only while it plays (see the group's `display`).
+    const rest = () => {
+      g.style.display = '';
+    };
+    g.style.display = 'inline';
+    const tween = gsap.fromTo(g, { opacity: 1 }, { opacity: 0, duration: soft ? 0.15 : 0.5, ease: soft ? 'none' : 'steps(5)', onComplete: rest });
     return () => {
       tween.kill();
       gsap.set(g, { opacity: 0 });
+      rest();
     };
   }, [flipSeq, reduced]);
   const clipId = `flood-${mode}-${wall.id}`;
@@ -196,7 +202,9 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, laye
           ),
         )}
       </g>
-      <g ref={wipe} data-flip-wipe={flipSeq} opacity={0} pointerEvents="none">
+      {/* Out of the drawing at rest: Safari paints a halftone fill even at opacity 0, and with one on every wall
+          that made each frame of a turn take twice as long (33 ms against 17 on the Silver Street map). */}
+      <g ref={wipe} data-flip-wipe={flipSeq} opacity={0} display="none" pointerEvents="none">
         {faces.filter((f) => !f.cap).map((f) => (
           <polygon key={f.key} data-wk={f.key} display={f.hidden ? 'none' : undefined} points={pts(f)} fill="url(#ht-d-v)" />
         ))}

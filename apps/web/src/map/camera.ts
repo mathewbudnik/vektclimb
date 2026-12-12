@@ -79,11 +79,35 @@ export function fitTo(plan: Pt[], view: View3, screen: [number, number], pad: nu
   return { cx, cy, k, angle: view.angle };
 }
 
-/** A pinch turns the map only once its fingers have twisted this far (about 14°): most pinches only zoom. */
-export const TWIST_GATE = 0.25;
+/**
+ * A pinch turns the map once its fingers have twisted this far (about 6°), so a plain zoom stays level. It was 14°,
+ * which read as the map being slow to answer a twist (owner 2026-12-12).
+ */
+export const TWIST_GATE = 0.1;
 
-/** How far a pinch's total twist turns the map: nothing inside the gate, then the rest, so engaging never jumps. */
+/** How far a pinch's total twist turns the map: nothing inside the gate, then degree for degree, so engaging never jumps. */
 export const twistPast = (total: number): number => (Math.abs(total) <= TWIST_GATE ? 0 : total - Math.sign(total) * TWIST_GATE);
+
+const wrapPi = (d: number) => d - Math.round(d / (2 * Math.PI)) * 2 * Math.PI;
+
+/** Two fingers on the map: how far apart they are, the point between them, the angle of the line through them, the twist so far and how much of it the map has taken. */
+export type Pinch = { d: number; mid: Pt; a: number; twist: number; turned: number };
+
+/** The pinch that starts with fingers at `a` and `b`. */
+export const pinchOf = (a: Pt, b: Pt): Pinch => ({ d: Math.hypot(a[0] - b[0], a[1] - b[1]), mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], a: Math.atan2(b[1] - a[1], b[0] - a[0]), twist: 0, turned: 0 });
+
+/**
+ * The fingers moved to `a` and `b`. The plan point that was between them stays between them (so the map pans with
+ * them and zooms toward them), the zoom follows how far they spread, and the map turns with their twist, any number
+ * of times round.
+ */
+export function pinchStep(c: Camera, screen: [number, number], last: Pinch, a: Pt, b: Pt): { camera: Camera; pinch: Pinch } {
+  const now = pinchOf(a, b);
+  const twist = last.twist + wrapPi(now.a - last.a);
+  const turned = twistPast(twist);
+  const k = last.d > 0 && now.d > 0 ? c.k * (now.d / last.d) : c.k;
+  return { camera: hold(screen, planUnder(c, screen, last.mid), now.mid, k, c.angle + turned - last.turned), pinch: { ...now, twist, turned } };
+}
 
 /** The finger's speed in px/ms over the last 100 ms before `now`; zero if it was resting. */
 export function flingVelocity(samples: { t: number; p: Pt }[], now: number): Pt {
