@@ -39,6 +39,14 @@ export const sessionTitle = (card: Pick<SessionCardData, 'pieceNames' | 'day'>):
 export const shareTitle = (card: Pick<SessionCardData, 'own' | 'person' | 'gym'>): string =>
   `${card.own ? 'Your' : `${card.person.name}'s`} session at ${gymName(card.gym)}`;
 
+/** "9 on the spray wall · hardest Night Shift", "All 9 …" when every send was there; null with none. */
+export const sprayLine = (card: Pick<SessionCardData, 'sends' | 'spray'>): string | null => {
+  const spray = card.spray;
+  if (!spray || spray.sends === 0) return null;
+  const count = `${spray.sends === card.sends ? 'All ' : ''}${spray.sends} on the spray wall`;
+  return spray.hardestName === null ? count : `${count} · hardest ${spray.hardestName}`;
+};
+
 /** Grades as plain text, each with a dot in its hold colour (no chips). */
 function Grades({ grades, more }: { grades: SessionCardData['grades']; more: number }) {
   if (grades.length === 0) return null;
@@ -152,6 +160,7 @@ export function SessionCard({ card, view, now, go }: CardProps<SessionCardData> 
   const ink = inkOf(card.person, card.own);
   const inks = Object.fromEntries(card.piecesTaken.map((w) => [w, ink]));
   const href = sessionPath(card.id);
+  const spray = sprayLine(card);
   const right = (
     <>
       {!card.own && <FollowButton person={card.person} />}
@@ -178,6 +187,11 @@ export function SessionCard({ card, view, now, go }: CardProps<SessionCardData> 
         <div className={card.piecesTaken.length > 0 ? 'pt-2.5' : ''}>
           <Grades grades={card.grades} more={card.moreGrades} />
         </div>
+        {spray && (
+          <p data-spray-line className={`${quiet} px-4 pt-1.5`}>
+            {spray}
+          </p>
+        )}
         {card.faNames.map((fa) => (
           <span key={`${fa.wall}:${fa.name}`} className="px-4 pt-1.5 text-[13px]">
             Named the FA on {fa.wall}: “{fa.name}”

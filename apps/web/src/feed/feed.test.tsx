@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeedList } from '../screens/Feed';
-import { PRIVATE_NOTE, SessionCard, shareTitle } from './cards/SessionCard';
+import { PRIVATE_NOTE, SessionCard, shareTitle, sprayLine } from './cards/SessionCard';
 import { MilestoneCard } from './cards/MilestoneCard';
 import { TogetherCard } from './cards/TogetherCard';
 import { feedKey } from './useFeed';
@@ -347,5 +347,24 @@ describe('names open the climber page', () => {
     const html = render(<TogetherCard card={t} view="following" now={NOW} meId="me" go={go} />);
     expect(html).toContain('href="/climber/u-lena"');
     expect(html).not.toContain('href="/climber/me"');
+  });
+});
+
+describe('the spray wall line', () => {
+  it('counts the spray sends and names the hardest', () => {
+    expect(sprayLine(session({ sends: 14, spray: { sends: 9, hardestName: 'Night Shift' } }))).toBe('9 on the spray wall · hardest Night Shift');
+  });
+  it('says All when every send was on the spray wall, and leaves the name off when there is none to show', () => {
+    expect(sprayLine(session({ sends: 3, spray: { sends: 3, hardestName: null } }))).toBe('All 3 on the spray wall');
+  });
+  it('is nothing with no spray send, or from a server that does not send it', () => {
+    expect(sprayLine(session({ spray: null }))).toBeNull();
+    expect(sprayLine(session({ spray: undefined }))).toBeNull();
+    expect(sprayLine(session({ spray: { sends: 0, hardestName: null } }))).toBeNull();
+  });
+  it('is one muted line on the post', () => {
+    const h = card(session({ sends: 14, spray: { sends: 9, hardestName: 'Night Shift' } }));
+    expect(h).toMatch(/<p data-spray-line="true" class="[^"]*text-fg-muted[^"]*">9 on the spray wall · hardest Night Shift<\/p>/);
+    expect(card(session())).not.toContain('data-spray-line');
   });
 });

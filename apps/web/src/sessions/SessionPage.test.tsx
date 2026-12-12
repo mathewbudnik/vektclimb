@@ -327,6 +327,14 @@ describe('a spray send on the session page (S5)', () => {
     expect(html).not.toContain('open the problem');
     expect(html).not.toContain('/spray/problem/');
   });
+  it('shows the problem name, with the wall under it and both in the link name', () => {
+    const html = render(detail({ climbs: [spray({ problemName: 'Night Shift' })] }));
+    expect(text(html)).toContain('Night Shift');
+    expect(text(html)).toContain('Spray wall · Steep');
+    expect(html).toContain('aria-label="V5 Night Shift on Spray wall · Steep, open the problem"');
+    const gone = render(detail({ climbs: [spray({ problemName: null, spray: { problemId: 'prob 1', problemAvailable: false } })] }));
+    expect(text(gone)).toContain('Spray wall · Steep');
+  });
   it('the link is a 44 px target with the focus ring', () => {
     const a = render(detail({ climbs: [spray()] })).match(/<a [^>]*open the problem[^>]*>/)?.[0] ?? '';
     expect(a).toContain('min-h-11');
