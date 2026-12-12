@@ -24,6 +24,7 @@ import { GYM_TZ, quiet } from '../feed/cards/parts';
 import { useGym } from '../gym/GymContext';
 import { notices, type LogResult } from '../map/WallSheet';
 import { ClimbSendResult } from './ClimbSendResult';
+import { ClimbRaceLine } from './ClimbRaceLine';
 import { shortDate } from '../map/territoryCopy';
 import { useClimbState, useProjectToggle, useTry } from '../projects/useClimbState';
 import { TagOnly, tagRunFor } from '../log/TagOnly';
@@ -436,6 +437,7 @@ function Body({ id }: { id: string }) {
     <article data-climb-page={c.id} className="flex min-h-full shrink-0 flex-col">
       <Hero c={c} />
       <Head c={c} p={p} />
+      {p?.live ? <div className="px-4 pt-2"><ClimbRaceLine wallId={c.wallId} wallName={c.wallName} gymSlug={c.gymSlug} /></div> : null}
       {offline ? (
         <p data-climb-offline className={`${quiet} px-4 pt-4`}>Details show when you're online</p>
       ) : p && !p.live ? (

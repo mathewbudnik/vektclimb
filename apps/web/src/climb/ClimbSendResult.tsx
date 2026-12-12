@@ -3,8 +3,9 @@
 // moment over the page when it took the wall from someone. Nothing here comes before Done, so logging is as fast
 // with the game on as off.
 import { isGymSlug, type GymSlug, type InkId } from '@vekt/shared';
-import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { gymStateKey } from './ClimbRaceLine';
 import { fetchGym, noRetryIfMissing } from '../gym/fetchGym';
 import { useGameOn } from '../gym/useGameOn';
 import { useGym } from '../gym/GymContext';
@@ -25,6 +26,12 @@ export function ClimbSendResult({ result, climbId, wallId, wallName, gymSlug, wh
   const gym = useQuery({ queryKey: ['gym', gymSlug], queryFn: () => fetchGym(gymSlug as GymSlug), retry: noRetryIfMissing, staleTime: 60_000, enabled: gameOn && isGymSlug(gymSlug) });
   // The answer whose capture moment was closed: a later send can play its own.
   const [closed, setClosed] = useState<unknown>(null);
+  // A saved send moved the race: the line above Log send reads it again.
+  const qc = useQueryClient();
+  const synced = result.outcome?.status === 'synced';
+  useEffect(() => {
+    if (gameOn && synced) void qc.invalidateQueries({ queryKey: gymStateKey(gymSlug) });
+  }, [gameOn, synced, result.outcome, qc, gymSlug]);
   const perSend = gym.data?.gym.config.atTierPoints ?? 100;
   const r = gameOn && me ? sendResult(result.outcome, { wallId, wallName, me: me.id, perSend }) : null;
   if (!r) return <LogResultLine result={result} gameOn={false} />;

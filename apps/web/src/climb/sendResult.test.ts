@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LayerStateDTO, LogAccepted } from '@vekt/shared';
 import type { LogOutcome } from '../log/useLogQueue';
-import { sendResult } from './sendResult';
+import { sendResult, wallLine } from './sendResult';
 
 const ME = 'me';
 const sent = (over: Partial<LogAccepted> = {}): LogAccepted => ({ clientId: 'c1', ascentId: 'a1', points: 100, kind: 'at', countsForTerritory: true, xp: 10, ...over });
@@ -51,7 +51,8 @@ describe('sendResult: what a send did, from the server answer only', () => {
   });
 
   it('behind and outside the top standings: who holds it, with no count', () => {
-    expect(run(synced([sent()], { walls: [layer({ id: 'lena', name: 'Lena' }, [['lena', 300]])] }))?.line).toBe('Lena holds the Arch');
+    const five: [string, number][] = [['lena', 900], ['a', 800], ['b', 700], ['c', 600], ['d', 500]];
+    expect(run(synced([sent()], { walls: [layer({ id: 'lena', name: 'Lena' }, five)] }))?.line).toBe('Lena holds the Arch');
   });
 
   it('a take reads as the take', () => {
@@ -77,5 +78,15 @@ describe('sendResult: what a send did, from the server answer only', () => {
 
   it('counts bounty XP with the send', () => {
     expect(run(synced([sent()], { bounties: [{ bountyId: 'b', clientId: 'c1', kind: 'full', xp: 50, sealed: false }] }))?.xp).toBe(60);
+  });
+});
+
+describe('wallLine before a send (the climb page above Log send)', () => {
+  it('says the count without "more", and an open wall', () => {
+    expect(wallLine(layer({ id: 'lena', name: 'Lena' }, [['lena', 300], [ME, 200]]), 'the Arch', ME, 100, false)).toBe('2 sends take the Arch from Lena');
+    expect(wallLine(undefined, 'the Arch', ME, 100, false)).toBe('Open · one send takes the Arch');
+    // No points on it yet, and the standings aren't full: you have none.
+    expect(wallLine(layer({ id: 'lena', name: 'Lena' }, [['lena', 100]]), 'the Arch', ME, 100, false)).toBe('2 sends take the Arch from Lena');
+    expect(wallLine(layer({ id: ME, name: 'Me' }, [[ME, 220], ['lena', 100]]), 'the Arch', ME, 100, false)).toBe('You hold the Arch · Lena needs 2 sends');
   });
 });

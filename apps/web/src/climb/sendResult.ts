@@ -20,9 +20,13 @@ const NOTICED: readonly (LogReason | undefined)[] = ['unverified', 'stale', 'out
 const sends = (n: number) => `${n} ${n === 1 ? 'send' : 'sends'}`;
 const nameOf = (p: { displayName: string; character?: boolean }) => `${p.displayName.trim() || 'Someone'}${p.character ? ' (game character)' : ''}`;
 
-function wallLine(layer: LayerStateDTO, wall: string, me: string, perSend: number): string | null {
-  const holder = layer.holder;
-  if (!holder) return null;
+/**
+ * The wall's race for you in one line. `after`: right after your send ("2 more sends take it"); before one, the
+ * same count without "more". Exported for the climb page's line above Log send.
+ */
+export function wallLine(layer: LayerStateDTO | undefined, wall: string, me: string, perSend: number, after = true): string | null {
+  const holder = layer?.holder;
+  if (!layer || !holder) return after ? null : `Open · one send takes ${wall}`;
   const live = (id: string) => layer.standings.find((s) => s.userId === id)?.live;
   if (holder.userId === me) {
     const mine = live(me) ?? 0;
@@ -30,10 +34,11 @@ function wallLine(layer: LayerStateDTO, wall: string, me: string, perSend: numbe
     if (!next) return `You hold ${wall}`;
     return `You hold ${wall} · ${nameOf(next)} needs ${sends(Math.max(1, sendsToTake(mine, next.live, perSend)))}`;
   }
+  // Standings list the top five: missing from a full list, your points can't be seen; from a shorter one, you have none.
   const mine = live(me);
-  if (mine === undefined) return `${nameOf(holder)} holds ${wall}`;
-  const n = Math.max(1, sendsToTake(live(holder.userId) ?? 0, mine, perSend));
-  return `${n} more ${n === 1 ? 'send takes' : 'sends take'} ${wall} from ${nameOf(holder)}`;
+  if (mine === undefined && layer.standings.length >= 5) return `${nameOf(holder)} holds ${wall}`;
+  const n = Math.max(1, sendsToTake(live(holder.userId) ?? 0, mine ?? 0, perSend));
+  return `${n}${after ? ' more' : ''} ${n === 1 ? 'send takes' : 'sends take'} ${wall} from ${nameOf(holder)}`;
 }
 
 export function sendResult(outcome: LogOutcome | undefined, at: { wallId: string; wallName: string; me: string; perSend: number }): SendResult | null {
