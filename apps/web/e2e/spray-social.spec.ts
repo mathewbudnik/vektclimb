@@ -102,6 +102,7 @@ const problemOf = (mock: Mock, id: string) => ({
   canDelete: mock.own && mock.canDelete,
   canHide: false,
   hidden: false,
+  benchmark: false,
   holds: [0, 1, 2, 3, 4, 5].map((n) => ({ id: HOLDS[n]!.id, role: (['start', 'start', 'hand', 'hand', 'foot', 'finish'] as const)[n]!, points: HOLDS[n]!.points, removed: false })),
 });
 
@@ -125,6 +126,7 @@ const card = (mock: Mock, i: number) => {
     likes: 0,
     sent,
     liked: false,
+    benchmark: false,
   };
 };
 

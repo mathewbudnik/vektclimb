@@ -45,6 +45,7 @@ const CARDS = Array.from({ length: 60 }, (_, i) => ({
   likes: 0,
   sent: false,
   liked: false,
+  benchmark: false,
 }));
 
 const collectErrors = (page: Page) => {
@@ -107,6 +108,7 @@ const problemOf = (i: number) => ({
   canDelete: false,
   canHide: false,
   hidden: false,
+  benchmark: false,
   holds: [0, 1, 2, 3, 4, 5].map((n) => ({ id: HOLDS[n]!.id, role: (['start', 'start', 'hand', 'hand', 'foot', 'finish'] as const)[n]!, points: HOLDS[n]!.points, removed: false })),
 });
 

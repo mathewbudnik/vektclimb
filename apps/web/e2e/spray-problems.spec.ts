@@ -80,6 +80,7 @@ const problemOf = (s: Sent, extra: Record<string, unknown> = {}) => ({
   canDelete: true,
   canHide: false,
   hidden: false,
+  benchmark: false,
   holds: s.holds.map((h) => ({ id: h.h, role: h.r, points: HOLDS.find((x) => x.id === h.h)!.points, removed: false })),
   ...extra,
 });

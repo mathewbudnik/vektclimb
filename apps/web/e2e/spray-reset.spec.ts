@@ -97,6 +97,7 @@ const problem = (over: Record<string, unknown> = {}) => ({
   canDelete: false,
   canHide: false,
   hidden: false,
+  benchmark: false,
   holds: OLD_HOLDS.map((h, i) => ({ id: h.id, role: (['start', 'hand', 'finish'] as const)[i]!, points: h.points, removed: false })),
   ...over,
 });
@@ -119,6 +120,7 @@ const card = (id: string, name: string, photoHolds: ReturnType<typeof holdsOf>) 
   likes: 0,
   sent: false,
   liked: false,
+  benchmark: false,
 });
 
 async function serve(page: Page, opts: { staff?: boolean; draft?: boolean; pastCount?: number; reset?: Mock['reset'] } = {}): Promise<Mock> {
