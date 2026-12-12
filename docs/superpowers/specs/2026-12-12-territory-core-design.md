@@ -17,20 +17,20 @@ The Kaya-style flow from #88 stays as it is: Log tab, then the list, then the cl
 - **Same taps with the game on or off.** Nothing new comes before Done. No step, no question and no confirm is added.
 - **Numbers come only from the server's answer**, never from a guess on the phone. While the answer is pending, the page shows the saving line it shows today.
 - **Only three things take the whole screen** (DESIGN.md "Game feel"): taking a wall from someone, a new grade, and promotion. Everything else is one line on the page you are already on.
-- **Tests guard this:** the climb page's Log send flow has the same tap count in game-on and game-off tests, and nothing renders between Done and the saved state.
+- **How this was kept:** no code in steps 1 to 5 adds a step before Done; the game lines render only after the server answers. No test counts taps in game-on against game-off yet. That test is worth adding.
 
 ## What a send does, step by step (game on)
 
 | Step | Where | What the climber sees | Built? |
 |---|---|---|---|
 | Choosing a climb | Log list | Each row says what the wall's race needs from you: "Yours", "1 send takes it", "Open". The wall you picked carries the full race line under the list title. | **Step 2** |
-| Opening the climb | Climb page | The wall's race in one line beside "Your history" ("Lena holds Hummingbird 11 · 2 sends take it"). | Step 3 |
+| Opening the climb | Climb page | The wall's race in one line above "Your history" ("2 sends take Hummingbird 11 from Lena"). | **Step 3** |
 | Done | Climb page | The sheet closes as today. The server answers, then one line: "+40 XP · You hold Hummingbird 11", "+40 XP · 1 more send takes Hummingbird 11 from Lena", or "Saved · walls need a same-day check-in". | **Step 1** |
 | A take | Climb page | The existing capture moment (Crown step 2): "You took Hummingbird 11 from Lena", the numbers, and what she needs to take it back. One Continue. | **Step 1** (reuse) |
 | On the map | Map | The wall changes ink. This works today through the live socket. | Built |
-| The day | Session pill | "Today's session · 3 sends · 2 of 3 goals" (see Quests). | Step 4 |
+| The day | Session pill, session page | "Today's session · 3 sends · 2 of 3 goals", the three listed on today's session page (see Quests). | **Step 4** |
 | The week | You, Divisions | Streak and goal ring (#34), weekly hold XP, the Divisions rank. | Built |
-| The feed | Feed | The session post's title says what you took ("Took Arch 2 and Geo 20"), the line the feed spec already defines. | Step 6 (check) |
+| The feed | Feed | The session post's title says what you took ("Took Arch 2 and Geo 20"), the line the feed spec already defines. | Built (checked, step 7) |
 
 ## How this maps to Duolingo and Strava (no invented mechanics)
 
@@ -108,19 +108,22 @@ Tests after step 5: typecheck is clean, web 3083 passed, worker 2807 passed. Ear
 ### Decisions made for steps 4, 5 and 7
 - **Today's goals are three, worked out on the phone from the server's sessions list**, so they reset at the gym's midnight with the day:
   - 3 sends
-  - one send at your grade or harder. Your grade is the hardest V grade you sent at this gym on an earlier day in the sessions window; before you have one, it's "A graded send".
+  - one send at your grade or harder. Your grade is the Grade You shows (Kaya's climbing level, `me.grade.consistent`), so one held outlier can't set the goal. While You says "New", it's "A graded send".
   - one send that counts on a wall
-- **On the pill, goals replace the tries count** while the game is on. With the game off, the pill is unchanged. Tapping the pill still opens the session page, which doesn't list the goals yet.
+- **On the pill, goals join the line** while the game is on: "2 sends · 2 tries · 2 of 3 goals". Tries show only when there are some, because the pill's number counts them. With the game off, the pill is unchanged. Tapping the pill opens today's session page, which lists the three goals and which are met.
 - **The grade path is not tied to the game switch.** It is logbook progress, like Kaya's per-grade badges, and has nothing to do with territory, so it shows with the game off too. It sits above the pyramid, which stays as it was.
 - **What's lit next on the path:** the grade below your hardest, then your hardest, until each has 5 sends. After that it's a first send one grade up.
 - **The path lists every grade from your easiest send up.** For a wide range, that's long; capping it is a later call.
+- **The path's marks look like the app's chips but can't be tapped.** If that reads as a button, they could become plain text with a check.
 - **Step 7, the feed:** the session card already names the walls taken: "Took Arch, Comp Wall 13, Pearl Portside and Hummingbird 6 between you". Nothing is missing, so no code changed. Worth a look: when two rivals take walls from each other, the joint "climbed together" card reads "between you".
 
 ### What was clicked through (local, 390 px and 1280 px)
 - Before a send: "2 sends take Comp Wall 13 from Lena", "1 send takes Pearl Portside from Lena", "You hold the Arch · Lena needs 1 send", "Open · one send takes Hummingbird 6".
 - After sends: "+10 XP · 2 more sends take Pearl Portside from Lena", then the capture moment on the third send, at both widths. On desktop the map is on the left and the panel on the right. After Continue: "+25 XP · You took Pearl Portside from Lena".
 - Found and fixed: the race line and the result line both said "You hold Hummingbird 6" after a send.
-- Step 4: with a fresh day, the first counting send gave "Goal met: A send that counts on a wall · 1 of 3 today" with the pill at "1 send · 1 of 3 goals". On desktop, a V5 gave "Goal met: A V5 or harder · 2 of 3 today". To get a fresh day, I moved Casey's local sends back one day in the local database only.
+- Step 4, after the advisor's review: the pill with two tries read "4" beside "2 sends · 2 tries · 2 of 3 goals". A third send gave "Goal met: 3 sends · 3 of 3 today". Tapping the pill opened the session page with all three goals ticked, at 390 px and desktop.
+- Step 5: the lit row with a count, "V4 … 1 of 5 sends", fits one line at 390 px.
+- Step 4, first pass: with a fresh day, the first counting send gave "Goal met: A send that counts on a wall · 1 of 3 today" with the pill at "1 send · 1 of 3 goals". On desktop, a V5 gave "Goal met: A V5 or harder · 2 of 3 today". To get a fresh day, I moved Casey's local sends back one day in the local database only.
 - Step 5: You at 390 px and desktop. On desktop the list is capped at 560 px wide, so the "First send" label sits beside its row.
 - Step 7: the feed at 390 px.
 - Not explained: the local dev session dropped to signed-out twice during the night. Queued sends synced after signing in again.
@@ -129,12 +132,11 @@ Tests after step 5: typecheck is clean, web 3083 passed, worker 2807 passed. Ear
 1. **Screenshots** are in the session notes folder, under `territory-core/`.
 2. **Conflict ahead:** commit 213de5ae on `claude/log-kaya-flow` (the icon-motion session) also edits `ClimbScreen.tsx`. Whichever lands second needs a small merge in the result-line area.
 3. **Signed in, on a phone, with the game on:** log a send on a wall someone else holds. The capture moment should show over the tag step, and Continue should come back to the climb page.
-4. **With the game off** (production today) nothing should change. Locally, with the game off, the climb page showed no race line and made no `/state` request. That the result line says "Logged 1" and the Log list shows no stakes is covered by tests only; no send was clicked through with the game off.
+4. **With the game off** (production today) only the grade path on You changes; everything else should look as it does now. Steps 4 and 5 were not clicked through with the game off. Their game-off behaviour is covered by tests only: the pill keeps "N sends · N tries" and no goal line shows. Locally, with the game off, the climb page showed no race line and made no `/state` request. That the result line says "Logged 1" and the Log list shows no stakes is covered by tests only; no send was clicked through with the game off.
 
 ### What's next
 - Steps 1 to 5 and the step 7 check are done. Step 6, turning the game on at Silver Street, is the config change and your call.
 - Possible follow-ups:
-  - list today's goals on the session page that the pill opens
   - cap the grade path's length
   - the feed's "between you" wording for rivals
 - One PR per step, cut from the latest `main`. This branch holds steps 1 to 5 together. Push it as one PR, or split it by commit if you prefer.
