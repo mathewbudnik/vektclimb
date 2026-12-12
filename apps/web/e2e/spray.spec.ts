@@ -79,6 +79,9 @@ test('climber: the gym sheet lists two walls steepest first, a wall opens its ph
   await expect(page.locator('[data-add-spray-wall]')).toHaveCount(0);
   await page.getByRole('button', { name: '40° wall · 40° · 12 problems' }).click();
   await expect(page).toHaveURL(new RegExp(`/spray/${W40}$`));
+  await expect(page.locator('[data-spray-photo]')).toHaveCount(0);
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('button', { name: 'Wall photo', exact: true }).click();
   await expect(page.locator('[data-spray-photo]')).toHaveAttribute('src', /^blob:/);
   expect(photoCalls).toEqual([`/api/spray/photos/${PHOTO}`]);
   await expect(page.locator('[data-set-problem]')).toBeVisible();

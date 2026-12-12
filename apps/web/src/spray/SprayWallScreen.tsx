@@ -114,29 +114,39 @@ function Loaded({ page, go, offline, panel, setPanel }: { page: SprayWallPage; g
   // Staff's `Show these problems` on the hold use readout narrows the list below to one hold.
   const [holdRequest, setHoldRequest] = useState<{ hold: string; n: number } | null>(null);
   const showProblems = (hold: string) => setHoldRequest((r) => ({ hold, n: (r?.n ?? 0) + 1 }));
-  const staff = page.canEdit && (
-    <>
-      <FootPresets wallId={wall.id} />
-      <StaffPhotoPanel page={page} go={go} onRetired={() => go('/')} />
-    </>
-  );
+  const live = wall.status === 'published' && wall.photo ? wall.photo : null;
 
-  if (wall.status === 'published' && wall.photo)
-    return (
-      <article data-spray-wall-page={wall.id} className="flex flex-col pb-6">
-        {panel === 'photo' && <WallPhotoPanel page={page} photoUrl={photoUrl} onClose={() => setPanel(null)} onShowProblems={showProblems} />}
-        {/* Always mounted: closing it must not cancel an upload that is running. */}
-        {page.canEdit && (
-          <div data-manage-wall hidden={panel !== 'manage'} className="border-b border-hair">
+  // One tree for a draft and a published wall, so publishing doesn't remount the staff panel and lose what it just said.
+  return (
+    <article data-spray-wall-page={wall.id} className="flex flex-col pb-6">
+      {!live && (
+        <p className="px-4 pt-3 pb-3 text-[15px] text-fg-muted">
+          {angleLine(wall.angleDeg)} · {gym.name}
+          {page.canEdit && wall.status === 'draft' ? ' · Draft' : ''}
+        </p>
+      )}
+      {!live && offline && <p role="status" className="px-4 pb-2 text-[13px] text-fg-muted">{offlineCached}</p>}
+      {!live ? (
+        <Photo page={page} photoUrl={photoUrl} onShowProblems={showProblems} />
+      ) : (
+        panel === 'photo' && <WallPhotoPanel page={page} photoUrl={photoUrl} onClose={() => setPanel(null)} onShowProblems={showProblems} />
+      )}
+      {/* Always mounted: closing it must not cancel an upload that is running. */}
+      {page.canEdit && (
+        <div data-manage-wall hidden={live !== null && panel !== 'manage'} className={live ? 'border-b border-hair' : undefined}>
+          {live && (
             <CloseRow onClose={() => setPanel(null)}>
               {angleLine(wall.angleDeg)} · {gym.name}
             </CloseRow>
-            {staff}
-          </div>
-        )}
+          )}
+          <FootPresets wallId={wall.id} />
+          <StaffPhotoPanel page={page} go={go} onRetired={() => go('/')} />
+        </div>
+      )}
+      {live && (
         <ProblemBrowser
           wall={wall}
-          photo={wall.photo}
+          photo={live}
           url={photoUrl.url}
           go={go}
           userId={userId}
@@ -147,18 +157,7 @@ function Loaded({ page, go, offline, panel, setPanel }: { page: SprayWallPage; g
             </A>
           }
         />
-      </article>
-    );
-
-  return (
-    <article data-spray-wall-page={wall.id} className="flex flex-col pb-6">
-      <p className="px-4 pt-3 pb-3 text-[15px] text-fg-muted">
-        {angleLine(wall.angleDeg)} · {gym.name}
-        {page.canEdit && wall.status === 'draft' ? ' · Draft' : ''}
-      </p>
-      {offline && <p role="status" className="px-4 pb-2 text-[13px] text-fg-muted">{offlineCached}</p>}
-      <Photo page={page} photoUrl={photoUrl} onShowProblems={showProblems} />
-      {staff}
+      )}
     </article>
   );
 }
@@ -172,8 +171,8 @@ export function SprayWallView({ wallId, go, back }: { wallId: string; go: (href:
   const offline = (typeof navigator !== 'undefined' && navigator.onLine === false) || q.error instanceof TypeError;
   const [panel, setPanel] = useState<Panel | undefined>(undefined);
   const [menu, setMenu] = useState(false);
-  // Staff with a new photo waiting see it without opening the menu. Set once, so publishing doesn't close the panel.
-  if (panel === undefined && q.data) setPanel(q.data.canEdit && q.data.draftPhoto ? 'manage' : null);
+  // Staff with a draft wall or a new photo waiting see their tools without opening the menu. Set once, so publishing doesn't close them.
+  if (panel === undefined && q.data) setPanel(q.data.canEdit && (q.data.draftPhoto || q.data.wall.status !== 'published' || !q.data.wall.photo) ? 'manage' : null);
   const rows = q.data ? wallMenu(q.data) : [];
 
   let body: ReactNode;

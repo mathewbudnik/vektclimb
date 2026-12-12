@@ -92,7 +92,8 @@ const layerScale = (page: Page) =>
 
 async function openEditor(page: Page) {
   await page.goto(`/spray/${WALL}`);
-  await page.locator('[data-mark-holds]').click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.locator('[data-menu-row="holds"]').click();
   await expect(page).toHaveURL(new RegExp(`/spray/${WALL}/holds$`));
   await expect(viewer(page)).toHaveAttribute('data-photo-viewer', 'view');
   await expect(page.locator('[data-spray-photo]')).toBeVisible();
@@ -285,8 +286,10 @@ test('climber: no Mark holds, the holds page says staff only, the photo zooms wi
   const errors = collectErrors(page);
   await serve(page, { staff: false });
   await page.goto(`/spray/${WALL}`);
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await expect(page.locator('[data-menu-row="holds"]')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Wall photo', exact: true }).click();
   await expect(page.locator('[data-spray-photo]')).toBeVisible();
-  await expect(page.locator('[data-mark-holds]')).toHaveCount(0);
   await expect(page.getByText('For staff')).toHaveCount(0);
   const k0 = (await layerScale(page)).k;
   await page.getByRole('button', { name: 'Zoom in' }).click();

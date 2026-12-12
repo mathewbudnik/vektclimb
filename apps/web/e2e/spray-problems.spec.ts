@@ -271,6 +271,7 @@ test('a 409 on an edit offers both ways out, and Save mine over it sends the new
   await page.getByRole('button', { name: 'Publish' }).click();
   await expect(page).toHaveURL(/\/spray\/problem\//);
 
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('link', { name: 'Edit' }).click();
   await expect(page.locator('[data-spray-photo]')).toBeVisible();
   await next(page);
@@ -296,6 +297,7 @@ test('editing down to one start hold sends 1 start and the view shows two tails 
   await page.getByRole('button', { name: 'Publish' }).click();
   await expect(page.locator('[data-tail]')).toHaveCount(2); // two starts, one tail each
 
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('link', { name: 'Edit' }).click();
   await expect(page.locator('[data-spray-photo]')).toBeVisible();
   // Start is not the active role on a fresh edit; pick it, then tap the second start hold again to take it off.
@@ -328,6 +330,7 @@ test('staff see Hide and it posts; the setter deletes after a confirm and goes b
   const base = { id, name: 'Line', grade: 2, footRule: { key: 'marked', text: null }, tags: [], status: 'published', holds: [{ h: HOLDS[0]!.id, r: 'start' as Role }, { h: HOLDS[1]!.id, r: 'finish' as Role }] };
   mock.problem = problemOf(base, { own: false, canEdit: false, canHide: true });
   await page.goto(`/spray/problem/${id}`);
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Report' })).toBeVisible();
   await page.getByRole('button', { name: 'Hide' }).click();
   await expect.poll(() => mock.hides.length).toBe(1);
@@ -335,8 +338,10 @@ test('staff see Hide and it posts; the setter deletes after a confirm and goes b
 
   mock.problem = problemOf(base);
   await page.goto(`/spray/problem/${id}`);
-  await page.getByRole('button', { name: 'Delete' }).click();
-  await page.getByRole('button', { name: 'Delete' }).last().click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByText('Delete this problem? It will be taken off the wall for everyone.')).toBeVisible();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/spray/${WALL}$`));
   expect(mock.deletes).toHaveLength(1);
 });

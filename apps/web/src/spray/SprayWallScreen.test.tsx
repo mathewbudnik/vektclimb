@@ -156,6 +156,11 @@ describe('SprayWallView', () => {
     q = ready(page({ canEdit: false }));
     expect(html()).not.toContain('data-foot-presets');
   });
+  it('a draft wall shows the staff tools on the page, in the same wrapper the published wall tucks away', () => {
+    q = ready(page({ canEdit: true, wall: { ...page().wall, status: 'draft', photo: null } }));
+    expect(html()).toMatch(/<div[^>]*data-manage-wall/);
+    expect(html()).not.toMatch(/<div[^>]*data-manage-wall[^>]*hidden=""/);
+  });
   it('on a published wall the staff tools are tucked away until asked for, or a new photo is waiting', () => {
     q = ready(page({ canEdit: true }));
     expect(html()).toMatch(/<div[^>]*data-manage-wall[^>]*hidden=""/);

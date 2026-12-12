@@ -259,11 +259,15 @@ const open = async (page: Page) => {
   await expect(page.locator(`[data-problem-page="${PID}"]`)).toBeVisible();
   await expect(page.locator('[data-counts]')).toBeVisible();
 };
+/** The tick opens the Sent it / Flash / Attempt sheet. */
+const openLog = (page: Page) => page.locator('[data-tick]').click();
+const closeSheet = (page: Page) => page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
 
 test('Sent it: one POST with a client id, the Sent line, the vote step; ArrowRight then Enter votes; Flash goes away', async ({ page }) => {
   const errors = collectErrors(page);
   const mock = await serve(page);
   await open(page);
+  await openLog(page);
   await expect(flash(page)).toBeVisible();
   await sentIt(page).click();
   await expect(page.locator('[data-sent-line]')).toHaveText('Sent');
@@ -283,6 +287,8 @@ test('Sent it: one POST with a client id, the Sent line, the vote step; ArrowRig
   await expect.poll(() => mock.voteCalls).toEqual([{ grade: 1 }]);
   await expect(page.getByText('Vote saved')).toBeVisible();
   await expect(page.locator('[data-vote-step]')).toHaveCount(0);
+  await closeSheet(page);
+  await expect(page.locator('[data-tick]')).toHaveAttribute('data-tick-done', 'true');
   await expect(page.locator('[data-your-log]')).toHaveCount(1);
   expect(errors).toEqual([]);
 });
@@ -290,8 +296,11 @@ test('Sent it: one POST with a client id, the Sent line, the vote step; ArrowRig
 test('Flash is a flash log, and the page keeps no Flash after any log including an attempt', async ({ page }) => {
   const mock = await serve(page);
   await open(page);
+  await openLog(page);
   await attempt(page).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.locator('[data-your-log]')).toHaveCount(1);
+  await openLog(page);
   await expect(flash(page)).toHaveCount(0);
   expect(mock.logPosts[0]!.result).toBe('attempt');
 });
@@ -299,6 +308,7 @@ test('Flash is a flash log, and the page keeps no Flash after any log including 
 test('Flash on a fresh problem posts result flash', async ({ page }) => {
   const mock = await serve(page);
   await open(page);
+  await openLog(page);
   await flash(page).click();
   await expect(page.locator('[data-sent-line]')).toHaveText('Flashed');
   expect(mock.logPosts[0]!.result).toBe('flash');
@@ -308,6 +318,7 @@ test('offline: Attempt queues, back online exactly one POST arrives with the sam
   const mock = await serve(page);
   await open(page);
   await goOffline(context, mock, true);
+  await openLog(page);
   await attempt(page).click();
   await expect(page.locator('[data-log-waiting]')).toHaveCount(1);
   expect(mock.logPosts).toHaveLength(0);
@@ -331,6 +342,7 @@ test('offline: back online, the waiting row clears and the log shows without reo
   const mock = await serve(page);
   await open(page);
   await goOffline(context, mock, true);
+  await openLog(page);
   await attempt(page).click();
   await expect(page.locator('[data-log-waiting]')).toHaveCount(1);
   await goOffline(context, mock, false);
@@ -342,6 +354,7 @@ test('a 500 then a 201: the log is kept on the phone, goes again with the same c
   const mock = await serve(page);
   await open(page);
   mock.logNext = [500];
+  await openLog(page);
   await attempt(page).click();
   await expect(page.locator('[data-log-waiting]')).toHaveCount(1);
   await page.reload();
@@ -371,7 +384,7 @@ test('comments: post sends { id, body }, edit patches, delete asks first, a link
   const mock = await serve(page);
   mock.comments = [{ id: 'cx', author: PERSON, body: 'Heel hook helps.', at: Date.now() - 3_600_000, editedAt: null, own: false }];
   await open(page);
-  await page.getByRole('radio', { name: /^Comments/ }).click();
+  await page.getByRole('tab', { name: /^Comments/ }).click();
   const section = page.locator('[data-spray-comments]');
   await expect(section.getByText('Heel hook helps.')).toBeVisible();
   await expect(section.getByRole('button', { name: 'Report' })).toBeVisible();
@@ -408,6 +421,7 @@ test('comments: post sends { id, body }, edit patches, delete asks first, a link
 test('the list: a sent problem has the tick and 1 send, Not sent asks sent=0, Recent activity asks sort=activity', async ({ page }) => {
   const mock = await serve(page);
   await open(page);
+  await openLog(page);
   await sentIt(page).click();
   await expect(page.locator('[data-sent-line]')).toBeVisible();
   await page.goto(`/spray/${WALL}`);
@@ -419,14 +433,16 @@ test('the list: a sent problem has the tick and 1 send, Not sent asks sent=0, Re
   await expect(mineCard).toHaveAccessibleName(/sent by you/);
   await expect(page.locator('[data-problem-card] [data-sent]')).toHaveCount(1);
 
-  await page.getByRole('button', { name: 'Filters', exact: true }).click();
+  await page.getByRole('button', { name: 'Filter', exact: true }).click();
   await page.getByRole('radiogroup', { name: 'Your climbing' }).getByRole('radio', { name: 'Not sent' }).click();
   await page.locator('[data-apply]').click();
   await expect(cards).toHaveCount(24);
   await expect(page.locator('[data-problem-card] [data-sent]')).toHaveCount(0);
   expect(mock.lists.at(-1)!.get('sent')).toBe('0');
 
-  await page.getByLabel('Sort').selectOption('activity');
+  await page.getByRole('button', { name: 'Filter · 1', exact: true }).click();
+  await page.getByRole('radiogroup', { name: 'Sort' }).getByRole('radio', { name: 'Recent activity' }).click();
+  await page.locator('[data-apply]').click();
   await expect.poll(() => mock.lists.at(-1)!.get('sort')).toBe('activity');
 });
 
@@ -473,6 +489,7 @@ test('a setter: I sent it then Publish posts the problem and then one send; Save
 test('a setter whose problem has sends: no Delete, the has_sends line', async ({ page }) => {
   await serve(page, { own: true, canDelete: false });
   await open(page);
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await expect(page.locator('[data-has-sends]')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0);
 });
@@ -480,6 +497,7 @@ test('a setter whose problem has sends: no Delete, the has_sends line', async ({
 test('a setter whose problem has no sends can delete it', async ({ page }) => {
   await serve(page, { own: true, canDelete: true });
   await open(page);
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await expect(page.locator('[data-has-sends]')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Delete', exact: true })).toBeVisible();
 });
