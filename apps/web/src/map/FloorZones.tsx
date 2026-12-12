@@ -34,8 +34,11 @@ export function FloorZones({
   pads,
   k = 1,
   blank = false,
+  bare = false,
   at,
 }: {
+  /** The plain map: unheld footprints draw nothing (they stay in the DOM for taps and hover). */
+  bare?: boolean;
   walls: (Pick<GymWall, 'id' | 'zone'> & { regionId?: string | null })[];
   emphasis: Map<string, 'hover' | 'muted'>;
   dimmed?: boolean;
@@ -185,9 +188,9 @@ export function FloorZones({
             data-emphasis={e}
             data-zone-ink={hex ?? ink}
             points={points}
-            fill={fill}
+            fill={bare && !ink ? 'transparent' : fill}
             fillOpacity={fillOpacity}
-            stroke={stroke}
+            stroke={bare && !ink ? 'none' : stroke}
             strokeOpacity={strokeOpacity}
             strokeWidth={ink === 'both' ? 1.5 : 1}
             strokeDasharray={ink === 'both' ? '4 3' : undefined}

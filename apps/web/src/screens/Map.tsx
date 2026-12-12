@@ -686,12 +686,14 @@ export function MapScreen() {
       <Frame title={<GymPicker />} caption={gameOn ? <CheckInStatus compact /> : undefined} action={<InboxBell />}>
         {body}
       </Frame>
-      {/* Paper grain over the whole MAP screen, multiplied in. */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-10"
-        style={{ backgroundImage: 'url(/print/paper-grain.png)', backgroundSize: '256px', mixBlendMode: 'multiply', opacity: 0.4 }}
-      />
+      {/* Paper grain over the whole MAP screen, multiplied in. The plain map has none (owner 2026-12-12). */}
+      {gameOn && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-10"
+          style={{ backgroundImage: 'url(/print/paper-grain.png)', backgroundSize: '256px', mixBlendMode: 'multiply', opacity: 0.4 }}
+        />
+      )}
     </div>
   );
 }
