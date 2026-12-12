@@ -5,7 +5,7 @@ Last updated: 2026-12-12.
 
 ## Live now
 
-vektclimb.com runs `main` at `1df7ae49`, deployed 2026-12-12 (version `61ea34fc`). That deploy brought the territory-core work (#91), the `CLAUDE.md` rewrite (#99) and the docs PRs #97, #100 and #101. Every migration in `apps/worker/migrations/` is applied on the live database, up to 0079. 0042 stays off `main` for the setter history import. Production runs with `GAME_OFF_GYMS="*"`, so the territory game is off at every gym.
+vektclimb.com runs `main` at `e599f125`, deployed 2026-12-12 (version `1af9c91c`). That deploy brought the twist-start change (#103) and the docs PR #102; the one before it (`1df7ae49`, version `61ea34fc`) brought the territory-core work (#91), the `CLAUDE.md` rewrite (#99) and the docs PRs #97, #100 and #101. Every migration in `apps/worker/migrations/` is applied on the live database, up to 0079. 0042 stays off `main` for the setter history import. Production runs with `GAME_OFF_GYMS="*"`, so the territory game is off at every gym.
 
 ### Shipped 2026-12-10 to 2026-12-12
 
@@ -60,6 +60,7 @@ vektclimb.com runs `main` at `1df7ae49`, deployed 2026-12-12 (version `61ea34fc`
   - the climber map rests at the angle the fingers leave it (it used to need a 14° twist and snapped to 45° steps); arrow keys and Shift-drag still land on 45° steps
   - the setter map rotates, carries momentum and zooms in until one wall fills the phone
   - the hidden flip-wipe layer on each wall is out of the drawing except while a flip plays; in Safari's engine on a Mac a twist went from 20–27 fps to 60 fps
+  - #103: the climber map keeps the turned-away sides of each wall in the page (not displayed), so a twist starts without redrawing every wall. In Safari's engine on a Mac the first frame of a twist went from about 40 ms to about 30 ms; the frame after release is about 3 ms slower. Checked live at desktop width signed out (the map turns with the arrow keys, no console errors); not checked at 390 px on the live site or on an iPhone
 
 For #91, the live site serves the new climb page and grade path code, and a climb page loaded signed out with no console errors and no race line. The grade path was not seen on the live site (needs sign-in); everything was clicked through signed in locally at 390 px and desktop.
 
