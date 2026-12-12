@@ -5,7 +5,7 @@ Last updated: 2026-12-12.
 
 ## Live now
 
-vektclimb.com runs `main` at `d1fa1e96`, deployed 2026-12-12 (version `cb1ad9f8`). Every migration in `apps/worker/migrations/` is applied on the live database, up to 0079. 0042 stays off `main` for the setter history import. Production runs with `GAME_OFF_GYMS="*"`, so the territory game is off at every gym.
+vektclimb.com runs `main` at `0edae6c0`, deployed 2026-12-12 (version `c5287787`). Every migration in `apps/worker/migrations/` is applied on the live database, up to 0079. 0042 stays off `main` for the setter history import. Production runs with `GAME_OFF_GYMS="*"`, so the territory game is off at every gym.
 
 ### Shipped 2026-12-10 to 2026-12-12
 
@@ -49,6 +49,14 @@ vektclimb.com runs `main` at `d1fa1e96`, deployed 2026-12-12 (version `cb1ad9f8`
   - deploy now fetches the hold-detection files (about 29 MB) with `tools/fetch-hold-model.mjs`
 
 - **Setter sign-in with Google (#95):** the setter sign-in screen shows Continue with Google when emailed codes are off, as they are on the live site, and returns to `/setter` afterwards. Each setter needs a Google account under the email they were added with.
+
+- **Map gestures (#98):** the climber map and the setter gym map move on one shared camera (`apps/web/src/map/camera.ts`, `useCamera.ts`).
+  - one-finger pan with momentum, pinch toward the fingers, and a two-finger twist through a full 360°; desktop mouse controls are kept
+  - the climber map rests at the angle the fingers leave it (it used to need a 14° twist and snapped to 45° steps); arrow keys and Shift-drag still land on 45° steps
+  - the setter map rotates, carries momentum and zooms in until one wall fills the phone
+  - the hidden flip-wipe layer on each wall is out of the drawing except while a flip plays; in Safari's engine on a Mac a twist went from 20–27 fps to 60 fps
+
+For #98, the live climber map loaded at 390 px signed out and moved with a mouse drag and scroll. Touch gestures, rotation and the signed-in setter map were not checked on the live site; frame rates were measured on a Mac, not an iPhone.
 
 For #95, the live screen showed the Google button at 390 px and the button's request handed off to Google; nobody has signed in through it yet, so the signed-in setter screens are still unchecked on the live site.
 
@@ -105,6 +113,7 @@ Checked on the live site at 390 px, signed out: the Log screen and a climb page 
 ## Next
 
 - Motion plan steps 2 to 7 (`docs/motion-audit-2026-12-12.md`): one enter and exit for sheets, screen transitions, icon state changes, loading skeletons, clean-up, then the setter side. Not approved yet.
+- Map gestures (#98): the owner tries both maps on a phone, and the twist gate (about 6°), momentum length and zoom limits get tuned from their notes. Left over: one slow frame as a twist starts, the setter wall page (`WallView3D`) still turns with buttons only, and the setter map opens cut off at the right edge.
 - Feel the haptics from #92 on a real iPhone; the iOS app needs a new build first.
 - Setter tool: the owner goes through the Plastic baseline and picks what to change. The setter-side branches #58–#66 are merged and can be deleted.
 - Setter sign-in is on (Google, #95). Next: the owner signs in on the live site, adds the first setter, and the signed-in setter screens get checked on a phone.
