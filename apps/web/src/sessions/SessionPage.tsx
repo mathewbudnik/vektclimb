@@ -1,5 +1,5 @@
 // The session page (spec 2026-12-06-sessions-feed, call 4), in the Strava pass. From the top: back, "Session", Share;
-// who and where with a ⋯; the title; the stats; the walls taken; "N climbs"; Respect; "N comments" and the field.
+// who and where with a ⋯; the title; the stats; the walls taken; today's goals (own session of today, game on); "N climbs"; Respect; "N comments" and the field.
 // `SessionView` is router-free (tests render it with the query seeded); `SessionScreen` is the route.
 import { Link, useParams, useRouter, useSearch } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -26,6 +26,8 @@ import { climbTryNote } from './sessionCopy';
 import { problemHref } from '../spray/problemNav';
 import { openProblem } from '../spray/socialCopy';
 import { NOT_SCORED } from './SessionsSection';
+import { TodayGoalsList } from './TodayGoalsList';
+import { gymToday } from '../log/checkIn';
 import { idFromParam, sessionDetailKey, useSessionDetail } from './useSessionDetail';
 
 /** The 8 px tile band between sections. */
@@ -204,6 +206,12 @@ function Body({ detail, now, focusComment, share, shareNote, go }: { detail: Ses
         {detail.own && <HeartRateRow detail={detail} />}
         {detail.piecesTaken.length > 0 && <WallDrawing gym={detail.gym} wallIds={detail.piecesTaken} inks={inks} />}
       </div>
+      {detail.own && gameOn && detail.day === gymToday(GYM_TZ) && (
+        <>
+          <div className={band} aria-hidden="true" />
+          <TodayGoalsList gym={detail.gym} day={detail.day} />
+        </>
+      )}
       {/* A day with only tries has no climbs to list: its tries are in the stats. */}
       {n > 0 && (
         <>

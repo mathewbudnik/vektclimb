@@ -9,7 +9,7 @@ let mockSessions = [
   { gym: 'sst', day: '2026-12-10', start: 1, end: 2, sends: 1, flashes: 0, scored: 1, xp: 0, walls: [], climbs: [climb('V5', true)] },
 ];
 vi.mock('../gym/useGameOn', () => ({ useGameOn: () => mockGame }));
-vi.mock('../session', () => ({ useMe: () => ({ data: { id: 'me' } }) }));
+vi.mock('../session', () => ({ useMe: () => ({ data: { id: 'me', grade: { consistent: 5, hardest: 5 } } }) }));
 vi.mock('../log/checkIn', () => ({ gymToday: () => today }));
 vi.mock('../sessions/useSessions', () => ({ useSessions: () => ({ data: { sessions: mockSessions, weeks: [] } }) }));
 

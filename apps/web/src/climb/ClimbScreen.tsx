@@ -26,7 +26,7 @@ import { notices, type LogResult } from '../map/WallSheet';
 import { ClimbSendResult } from './ClimbSendResult';
 import { ClimbRaceLine } from './ClimbRaceLine';
 import { ClimbGoalLine } from './ClimbGoalLine';
-import { todayGoals } from '../sessions/todayGoals';
+import { pillLine, todayGoals } from '../sessions/todayGoals';
 import { useGameOn } from '../gym/useGameOn';
 import { shortDate } from '../map/territoryCopy';
 import { useClimbState, useProjectToggle, useTry } from '../projects/useClimbState';
@@ -194,7 +194,7 @@ function Actions({ c, gym, youSent, setDate, live }: { c: Facts; gym: GymSlug; y
     const day = dayFor(choice.when, GYM_TZ);
     setResult({ sends: 1, xp: 0, state: 'syncing' });
     const known = qc.getQueryData<Sessions>(SESSIONS_KEY);
-    setGoalsBefore(known ? new Set(todayGoals(known.sessions, c.gymSlug, gymToday(GYM_TZ)).filter((g) => g.met).map((g) => g.id)) : null);
+    setGoalsBefore(known ? new Set(todayGoals(known.sessions, c.gymSlug, gymToday(GYM_TZ), me.data?.grade.consistent ?? null).filter((g) => g.met).map((g) => g.id)) : null);
     const outcome: LogOutcome = await log(
       [{ clientId, climbId: c.id, isFlash, isRepeat: false, tappedAt, ...(day ? { day } : {}), ...(choice.tries > 0 ? { tries: choice.tries } : {}) }],
       // Today's position says nothing about an earlier day: that send goes out with none.
@@ -333,8 +333,6 @@ function Actions({ c, gym, youSent, setDate, live }: { c: Facts; gym: GymSlug; y
   );
 }
 
-const goalCount = (goals: { met: boolean }[]) => `${goals.filter((g) => g.met).length} of ${goals.length} goals`;
-
 /** Today's session at this gym, once it has a send or a try: tap for the session's page. */
 function SessionPill({ gym }: { gym: string }) {
   const me = useMe();
@@ -355,9 +353,8 @@ function SessionPill({ gym }: { gym: string }) {
       <span className="flex flex-col leading-tight">
         <span className="text-[14px] font-semibold">Today's session</span>
         <span className="text-[12px] text-fg-muted">
-          {s.sends} {s.sends === 1 ? 'send' : 'sends'} ·{' '}
-          {/* With the game on, today's goals take the tries' place (territory-core plan, step 4). */}
-          {gameOn && sessions ? goalCount(todayGoals(sessions.sessions, gym, today)) : `${s.tries ?? 0} ${s.tries === 1 ? 'try' : 'tries'}`}
+          {/* With the game on, today's goals join the line (territory-core plan, step 4). */}
+          {pillLine(s.sends, s.tries ?? 0, gameOn && sessions ? todayGoals(sessions.sessions, gym, today, me.data.grade.consistent) : null)}
         </span>
       </span>
     </Link>

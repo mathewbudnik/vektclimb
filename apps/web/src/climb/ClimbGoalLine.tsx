@@ -12,7 +12,7 @@ export function ClimbGoalLine({ gym, before }: { gym: string; before: ReadonlySe
   const me = useMe().data;
   const sessions = useSessions(Boolean(me)).data;
   if (!gameOn || !sessions) return null;
-  const goals = todayGoals(sessions.sessions, gym, gymToday(GYM_TZ));
+  const goals = todayGoals(sessions.sessions, gym, gymToday(GYM_TZ), me?.grade.consistent ?? null);
   const fresh = newlyMet(goals, before);
   if (fresh.length === 0) return null;
   const done = goals.filter((g) => g.met).length;
