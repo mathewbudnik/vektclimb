@@ -69,7 +69,7 @@ Two things to know before flipping it:
 
 1. **The climb page says what the send did.** The worker adds an optional `walls` field to the log answer: the touched walls' layer after the send, from the GymRoom diffs it already computes. Older answers still parse. With the game on, the climb page shows one result line from the server's answer and plays the existing capture moment on a take. Game off: unchanged. No migration.
 2. **Stakes on the Log list.** With the game on, each row ends with the wall's state for you (Yours / N to take / Open), from the live layers the Map screen already holds. The picked wall's title gets the race sentence. Game off: unchanged.
-3. **The race on the climb page before logging.** One line beside Your history, read from the gym's live state.
+3. **The race on the climb page before logging.** One line under the climb's details, above Your history, read from the gym's live state.
 4. **Today's goals** on the session pill, and a goal-met line after Done.
 5. **Grade path** on You.
 6. **Game on at Silver Street.** Config only, the owner's call. Then a signed-in click-through on the live site.
@@ -80,3 +80,36 @@ Two things to know before flipping it:
 - No new tab and no new screen. The game lives in Log, the climb page, the map and You.
 - No sounds, mascot, confetti or emoji.
 - No change to how points, tiers or XP are calculated.
+
+## Morning note (2026-12-12, overnight run)
+
+### Decisions I made
+- **Where the game shows:** on the climb page and the Log list. No new screen. These are the two places every log goes through.
+- **The result comes from the server only.** The log answer now carries each wall it changed (`walls`). The climb page words its line from that answer and never guesses. While a send is still queued, it says "Logged" as before.
+- **A take plays the capture moment you already know**, over the map with the wall in its new ink. Held, stale and outside-hours sends keep their notice line and add no game line, so the notice isn't said twice.
+- **Wording:** "+25 XP · You took the Arch from Lena", "2 more sends take the Arch from Lena", "You hold the Arch · Lena needs 1 send". On the Log list each row says Yours / 2 to take / Open. A climber you reported shows as "A climber".
+- **Turning the game on is your call.** See "Turning the game back on". I recommend Silver Street only (`GAME_OFF_GYMS="memorial,katy"`) once steps 1 to 3 are merged and checked live. Nothing in this branch changes production config.
+
+### What was built (branch `claude/territory-core-833b5a`, local commits, not pushed)
+| Commit | What |
+|---|---|
+| 598374ff | This plan |
+| 75219d1d | Worker: the log answer carries each changed wall, after the send (optional field, older answers still parse) |
+| 7246b725 | Step 1: the climb page says what a send did (+XP and one line) |
+| 57b13fcb | Step 1: the capture moment on a take shows the wall in its new ink behind it |
+| 15f4df1e | Step 2: Log list stakes on each row, and the race sentence under a picked wall |
+| 556a3c4d | Step 3: the race line on the climb page before you log |
+
+Tests: typecheck is clean. Web: 3070 passed. Worker: 2806 passed and 1 failed. The failure is `climber-route.test.ts`, "the same after A follows B". It passes when run alone (twice), so it is flaky under load and not touched by this branch.
+
+### What to check
+1. **Screenshots** are in the session notes folder, under `territory-core/`.
+2. **Conflict ahead:** commit 213de5ae on `claude/log-kaya-flow` (the icon-motion session) also edits `ClimbScreen.tsx`. Whichever lands second needs a small merge in the result-line area.
+3. **Signed in, on a phone, with the game on:** log a send on a wall someone else holds. The capture moment should show over the tag step, and Continue should come back to the climb page.
+4. **With the game off** (production today) nothing should change. The climb page should still say "Logged 1" and the Log list should show no stakes. Tests cover this; it hasn't been clicked through on live.
+
+### What's next
+- Steps 4 (today's goals on the session pill) and 5 (grade path on You) are planned above and not started.
+- Step 6 is the config flip, and it's your call.
+- Step 7 is a feed check with the game on.
+- One PR per step, cut from the latest `main`. This branch holds steps 1 to 3 together. Push it as one PR, or split it by commit if you prefer.
