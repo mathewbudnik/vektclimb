@@ -84,12 +84,12 @@ export function NewListForm({ kind, wallId, onDone, onCancel }: { kind: NewKind;
 
   return (
     <form data-new-list={kind} onSubmit={(e) => void submit(e)} className="flex flex-col gap-2 px-4 py-3">
-      <label htmlFor={`new-list-${kind}`} className="text-[15px] font-medium">{copy.listNameLabel}</label>
-      <input ref={first} id={`new-list-${kind}`} value={f.name} maxLength={40} autoComplete="off" onChange={(e) => setF({ ...f, name: e.target.value })} className={`${FIELD} min-h-11`} />
+      <label htmlFor={`new-list-${kind}-${wallId}`} className="text-[15px] font-medium">{copy.listNameLabel}</label>
+      <input ref={first} id={`new-list-${kind}-${wallId}`} value={f.name} maxLength={40} autoComplete="off" onChange={(e) => setF({ ...f, name: e.target.value })} className={`${FIELD} min-h-11`} />
       {kind === 'official' && (
         <>
-          <label htmlFor="new-list-description" className="text-[15px] font-medium">{copy.descriptionLabel}</label>
-          <input id="new-list-description" value={f.description} maxLength={200} autoComplete="off" onChange={(e) => setF({ ...f, description: e.target.value })} className={`${FIELD} min-h-11`} />
+          <label htmlFor={`new-list-description-${wallId}`} className="text-[15px] font-medium">{copy.descriptionLabel}</label>
+          <input id={`new-list-description-${wallId}`} value={f.description} maxLength={200} autoComplete="off" onChange={(e) => setF({ ...f, description: e.target.value })} className={`${FIELD} min-h-11`} />
         </>
       )}
       {kind === 'circuit' && (
@@ -111,7 +111,7 @@ export function NewListForm({ kind, wallId, onDone, onCancel }: { kind: NewKind;
   );
 }
 
-export function WallListsView({ wallId, data, offline, go }: { wallId: string; data: SprayWallLists; offline: boolean; go: (href: string) => void }) {
+export function WallListsView({ wallId, data, offline, go, title = copy.listsTitle }: { wallId: string; data: SprayWallLists; offline: boolean; go: (href: string) => void; title?: string }) {
   const actions = useListActions();
   const [mode, setMode] = useState<NewKind | 'order' | null>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
@@ -128,8 +128,8 @@ export function WallListsView({ wallId, data, offline, go }: { wallId: string; d
   const empty = data.gym.length === 0 && data.saved.count === 0 && data.mine.length === 0;
 
   return (
-    <section data-wall-lists aria-labelledby="lists-h" className="flex flex-col pt-4">
-      <h2 id="lists-h" className="px-4 pb-1 text-[17px] font-semibold">{copy.listsTitle}</h2>
+    <section data-wall-lists aria-labelledby={`lists-h-${wallId}`} className="flex flex-col pt-4">
+      <h2 id={`lists-h-${wallId}`} className="px-4 pb-1 text-[17px] font-semibold">{title}</h2>
       {empty ? (
         <p className="px-4 pb-2 text-[15px] text-fg-muted">{copy.emptyLists}</p>
       ) : (
@@ -175,13 +175,13 @@ export function WallListsView({ wallId, data, offline, go }: { wallId: string; d
 }
 
 /** The section for a published wall with a photo. Nothing for a wall whose lists aren't there. */
-export function WallLists({ wallId, offline, go }: { wallId: string; offline: boolean; go: (href: string) => void }) {
+export function WallLists({ wallId, offline, go, title = copy.listsTitle }: { wallId: string; offline: boolean; go: (href: string) => void; title?: string }) {
   const q = useWallLists(wallId, true);
-  if (q.data) return <WallListsView wallId={wallId} data={q.data} offline={offline} go={go} />;
+  if (q.data) return <WallListsView wallId={wallId} data={q.data} offline={offline} go={go} title={title} />;
   if (q.data === null) return null;
   return (
-    <section data-wall-lists aria-labelledby="lists-h" className="flex flex-col pt-4">
-      <h2 id="lists-h" className="px-4 pb-1 text-[17px] font-semibold">{copy.listsTitle}</h2>
+    <section data-wall-lists aria-labelledby={`lists-h-${wallId}`} className="flex flex-col pt-4">
+      <h2 id={`lists-h-${wallId}`} className="px-4 pb-1 text-[17px] font-semibold">{title}</h2>
       {q.isError ? (
         <div className="flex flex-col items-start gap-1 px-4">
           <p role="alert" className="text-[15px]">{copy.listsLoadError}</p>

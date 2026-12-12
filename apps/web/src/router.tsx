@@ -16,6 +16,7 @@ import { LogQueueProvider, QueueBanner } from './log/useLogQueue';
 import { homeSearch } from './map/wallParam';
 import { MapScreen } from './screens/Map';
 import { GymPageLoading } from './gympage/GymPageLoading';
+import { parseShow, type GymShow } from './spray/gymPages';
 import { SprayWallLoading } from './spray/SprayWallLoading';
 import { useMe } from './session';
 import { isSetterPath, setterRoutes } from './setter/routes';
@@ -45,6 +46,9 @@ const PastVersionsScreen = lazyRouteComponent(() => import('./spray/PastVersions
 const PastPhotoScreen = lazyRouteComponent(() => import('./spray/PastPhoto'), 'PastPhotoScreen');
 const SprayListScreen = lazyRouteComponent(() => import('./spray/SprayListPage'), 'SprayListScreen');
 const SprayWallSavedScreen = lazyRouteComponent(() => import('./spray/SprayListPage'), 'SavedScreen');
+const SprayGymClimbsScreen = lazyRouteComponent(() => import('./spray/SprayGymPages'), 'GymClimbsScreen');
+const SprayGymListsScreen = lazyRouteComponent(() => import('./spray/SprayGymPages'), 'GymListsScreen');
+const SprayLeaderboardScreen = lazyRouteComponent(() => import('./spray/SprayGymPages'), 'GymLeaderboardScreen');
 const ListsLoading = () => <p className="px-4 py-6 text-[15px] text-fg-muted" aria-busy="true">Loading your lists</p>;
 const ListLoading = () => <p className="px-4 py-6 text-[15px] text-fg-muted" aria-busy="true">Loading the list</p>;
 const DeleteAccountScreen = lazyRouteComponent(() => import('./screens/DeleteAccount'), 'DeleteAccountScreen');
@@ -256,6 +260,17 @@ const routeTree = rootRoute.addChildren([
     pendingMs: 0,
   }),
   createRoute({ getParentRoute: () => rootRoute, path: '/spray/problem/$problemId/edit', component: ProblemEditScreen, pendingComponent: SprayWallLoading, pendingMs: 0 }),
+  // The gym's spray pages. The static `gym` segment ranks above `$wallId`. `?show=liked|sent|saved|mine` picks the climbs.
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/spray/gym/$slug/climbs',
+    validateSearch: (s: Record<string, unknown>): { show?: GymShow } => ({ show: parseShow(s.show) }),
+    component: SprayGymClimbsScreen,
+    pendingComponent: SprayWallLoading,
+    pendingMs: 0,
+  }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/spray/gym/$slug/lists', component: SprayGymListsScreen, pendingComponent: SprayWallLoading, pendingMs: 0 }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/spray/gym/$slug/leaderboard', component: SprayLeaderboardScreen, pendingComponent: SprayWallLoading, pendingMs: 0 }),
   createRoute({ getParentRoute: () => rootRoute, path: '/settings', component: SettingsScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/settings/delete', component: DeleteAccountScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/restore', component: RestoreScreen }),

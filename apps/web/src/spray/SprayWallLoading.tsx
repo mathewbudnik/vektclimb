@@ -5,7 +5,7 @@ import { BackButton } from '../gympage/GymPageLoading';
 
 /** The problem screens say "problem"; the wall screens "spray wall". */
 export const loadingFor = (pathname: string): { title: string; line: string } =>
-  pathname.startsWith('/spray/problem/') ? { title: 'Problem', line: 'Loading the problem' } : { title: 'Spray wall', line: 'Loading the spray wall' };
+  pathname.startsWith('/spray/gym/') ? { title: 'Spray walls', line: 'Loading spray walls' } : pathname.startsWith('/spray/problem/') ? { title: 'Problem', line: 'Loading the problem' } : { title: 'Spray wall', line: 'Loading the spray wall' };
 
 export function SprayWallLoading() {
   const router = useRouter();
