@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { migratedDb } from './d1';
 import { addItem, benchmark, deleteProblem, getList, itemIds, listsWorld, mkList, raw, removeItem, reorder, save, seedItems, seedList, wallLists, type LWorld } from './spray-lists-helpers';
 import { photoUp, publishPhoto, block } from './spray-reset-helpers';
+import { SPRAY_LIMITS } from '@vekt/shared';
 import { purgeDeleted } from '../src/purge';
+import { BENCHMARK_SQL } from '../src/spray/photoSql';
 import { call, count, db, h, ownerPlayer, rowsOf, seedActs, seedLogs, seedProblem, setup, uuid, DAY } from './spray-social-helpers';
 
 
@@ -893,5 +895,69 @@ describe('query plans', () => {
       const scans = plan.filter((d) => /^SCAN /.test(d) && !/^SCAN (ls|tally)\b/.test(d));
       expect(scans, s.sql.slice(0, 120)).toEqual([]);
     }
+  });
+});
+
+describe('list review findings', () => {
+  const retire = (wall: string) => db().prepare("update spray_walls set status = 'retired' where id = ?").run(wall);
+  const fifty = () => Array.from({ length: 50 }, (_, i) => seedList({ wall: W.v, kind: 'personal', owner: W.Q, name: `Old ${i}` }));
+
+  it('the owner can delete a personal list on a retired wall, but no one else, not a gym list, and no other write opens', async () => {
+    const mine = seedList({ wall: W.v, kind: 'personal', owner: W.Q, name: 'Old' });
+    seedItems(mine, [W.z]);
+    const gym = seedList({ wall: W.v, kind: 'official', name: 'Gym' });
+    retire(W.v);
+    expect((await call('PATCH', `/api/spray/lists/${mine}`, W.Q, { name: 'x' })).status).toBe(404);
+    expect((await removeItem(W.Q, mine, W.z)).status).toBe(404);
+    expect((await call('DELETE', `/api/spray/lists/${mine}`, W.R)).status).toBe(404);
+    expect((await call('DELETE', `/api/spray/lists/${gym}`, W.S)).status).toBe(404);
+    expect((await call('DELETE', `/api/spray/lists/${mine}`, W.Q)).status).toBe(204);
+    expect(rowsOf('select deleted_at from spray_lists where id = ?', mine)[0]!.deleted_at).not.toBeNull();
+    expect(itemIds(mine)).toEqual([]);
+  });
+  it('lists on retired walls do not count toward the 50-list cap', async () => {
+    fifty();
+    retire(W.v);
+    expect((await mkList(W.Q, W.w, {})).status).toBe(201);
+  });
+  it('a create refused by the hourly limit is 429, not lists_full, when the 50 lists are on a retired wall', async () => {
+    fifty();
+    retire(W.v);
+    seedActs(W.Q.id, 'list', SPRAY_LIMITS.list);
+    expect((await mkList(W.Q, W.w, {})).status).toBe(429);
+  });
+  it('the benchmark mark is read from the wall one benchmarks list, not from every list holding the problem', () => {
+    const plan = (db().prepare(`EXPLAIN QUERY PLAN SELECT ${BENCHMARK_SQL('k')} AS b FROM spray_problems k WHERE k.id = ?`).all(W.a) as { detail: string }[]).map((r) => r.detail).join('\n');
+    expect(plan).toMatch(/SEARCH bl USING INDEX \w+ \(wall_id=\? AND kind=\?\)/);
+    expect(plan).not.toContain('spray_list_items_problem_idx');
+  });
+  it('adding a problem answers the count the caller can see', async () => {
+    const L = seedList({ wall: W.w, kind: 'personal', owner: W.Q, name: 'Mine' });
+    seedItems(L, [W.b, W.hp]);
+    expect(await (await addItem(W.Q, L, W.a)).json()).toEqual({ added: true, count: 1 });
+    expect(await (await addItem(W.Q, L, W.a)).json()).toEqual({ added: false, count: 1 });
+  });
+  it('taking a problem out accepts an uppercase id and 404s a malformed one', async () => {
+    const L = seedList({ wall: W.w, kind: 'personal', owner: W.Q, name: 'Mine' });
+    seedItems(L, [W.a]);
+    expect((await removeItem(W.Q, L, 'not.an.id')).status).toBe(404);
+    expect((await removeItem(W.Q, L, W.a.toUpperCase())).status).toBe(204);
+    expect(itemIds(L)).toEqual([]);
+  });
+  it('browse refuses a repeated in', async () => {
+    const id = uuid();
+    const r = await call('GET', `/api/spray/photos/${W.p2}/problems?in=${id}&in=${id}`, W.Q);
+    expect(r.status).toBe(400);
+    expect((await r.json()).reason).toBe('shape');
+  });
+  it('export leaves deleted problems out of lists and saves', async () => {
+    const L = seedList({ wall: W.w, kind: 'personal', owner: W.Q, name: 'Mine' });
+    seedItems(L, [W.a, W.del]);
+    await save(W.Q, W.a);
+    await save(W.Q, W.del);
+    deleteProblem(W.del);
+    const body = JSON.parse(await (await call('GET', '/api/me/export', W.Q)).text());
+    expect(body.sprayLists[0].problems).toEqual([W.a]);
+    expect(body.spraySaves.map((s: { problemId: string }) => s.problemId)).toEqual([W.a]);
   });
 });

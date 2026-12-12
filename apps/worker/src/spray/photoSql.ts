@@ -14,8 +14,9 @@ export const HOLD_USE_PROBLEM = (k: string): string => `${k}.status = 'published
 
 /**
  * S7: the problem under alias `k` is in its wall's live benchmark list. A problem is a benchmark when it is in that list; there is no
- * column. One seek on `spray_list_items_problem_idx`, then the list by its primary key. `lists.ts` re-exports it; it lives here so
+ * column. One seek for the wall's one live benchmark list (on wall and kind), then the item by its primary key; CROSS JOIN keeps
+ * that order, so the other lists holding the problem are never walked. `lists.ts` re-exports it; it lives here so
  * `problems.ts` (which builds its column list at load) and `browse.ts` can read it without a cycle.
  */
 export const BENCHMARK_SQL = (k: string): string =>
-  `EXISTS (SELECT 1 FROM spray_list_items bi JOIN spray_lists bl ON bl.id = bi.list_id WHERE bi.problem_id = ${k}.id AND bl.kind = 'benchmarks' AND bl.deleted_at IS NULL)`;
+  `EXISTS (SELECT 1 FROM spray_lists bl CROSS JOIN spray_list_items bi ON bi.list_id = bl.id AND bi.problem_id = ${k}.id WHERE bl.wall_id = ${k}.wall_id AND bl.kind = 'benchmarks' AND bl.deleted_at IS NULL)`;

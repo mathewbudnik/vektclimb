@@ -83,9 +83,10 @@ exportRoutes.get('/', async (c) => {
     q('SELECT id, problem_id AS problemId, body, created_at AS createdAt, edited_at AS editedAt FROM spray_comments WHERE author_id = ? AND deleted_at IS NULL ORDER BY created_at, id'),
     // S7: your own spray lists with their problem ids in order, and your saves. Gym lists aren't yours.
     q(`SELECT l.id, l.name, l.is_public AS isPublic, l.wall_id AS wallId, l.created_at AS createdAt,
-         (SELECT json_group_array(o.problem_id) FROM (SELECT i.problem_id FROM spray_list_items i WHERE i.list_id = l.id ORDER BY i.position, i.problem_id) o) AS problems
+         (SELECT json_group_array(o.problem_id) FROM (SELECT i.problem_id FROM spray_list_items i JOIN spray_problems k ON k.id = i.problem_id WHERE i.list_id = l.id AND k.deleted_at IS NULL ORDER BY i.position, i.problem_id) o) AS problems
        FROM spray_lists l WHERE l.owner_id = ? AND l.kind = 'personal' AND l.deleted_at IS NULL ORDER BY l.created_at, l.id`),
-    q('SELECT problem_id AS problemId, created_at AS createdAt FROM spray_bookmarks WHERE user_id = ? ORDER BY created_at, problem_id'),
+    q(`SELECT b.problem_id AS problemId, b.created_at AS createdAt FROM spray_bookmarks b JOIN spray_problems k ON k.id = b.problem_id
+       WHERE b.user_id = ? AND k.deleted_at IS NULL ORDER BY b.created_at, b.problem_id`),
   ]);
 
   // Hold rows grouped once by problem (they arrive in draw order), not filtered per problem.

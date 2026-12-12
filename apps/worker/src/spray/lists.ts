@@ -180,9 +180,9 @@ export async function openSprayList(c: C, viewerId: string, listId: string, now:
 
 /**
  * The list when the viewer may write it, else null (the caller sends the 404): the owner of a personal list, or staff of a gym list's
- * gym. The wall must not be retired, and a draft wall is staff's alone.
+ * gym. The wall must not be retired (an owner may still delete their personal list there), and a draft wall is staff's alone.
  */
-async function writableList(c: C, viewerId: string, listId: string): Promise<OpenList | null> {
+async function writableList(c: C, viewerId: string, listId: string, deleting = false): Promise<OpenList | null> {
   if (!ID_SHAPE.test(listId)) return null;
   const db = c.env.DB;
   const row = await db
@@ -191,7 +191,7 @@ async function writableList(c: C, viewerId: string, listId: string): Promise<Ope
     )
     .bind(listId)
     .first<ListRow & { wall_status: string }>();
-  if (!row || row.wall_status === 'retired') return null;
+  if (!row || (row.wall_status === 'retired' && !(deleting && row.kind === 'personal'))) return null;
   if (row.kind === 'personal') {
     if (row.owner_id !== viewerId) return null;
     if (row.wall_status === 'draft' && (await staffAt(c, row.gym_id)) === null) return null;
@@ -202,8 +202,8 @@ async function writableList(c: C, viewerId: string, listId: string): Promise<Ope
 }
 
 /** The gate's rule that the list is still live and still the caller's to write (?2 is the player). `list` and `staff` are placeholders. */
-const LIST_WRITABLE = (list: string, staff: string) =>
-  `EXISTS (SELECT 1 FROM spray_lists wl JOIN spray_walls ww ON ww.id = wl.wall_id WHERE wl.id = ${list} AND wl.deleted_at IS NULL AND ww.status != 'retired' AND (wl.owner_id = ?2 OR (wl.kind != 'personal' AND ${staff} = 1)))`;
+const LIST_WRITABLE = (list: string, staff: string, deleting = false) =>
+  `EXISTS (SELECT 1 FROM spray_lists wl JOIN spray_walls ww ON ww.id = wl.wall_id WHERE wl.id = ${list} AND wl.deleted_at IS NULL AND (ww.status != 'retired'${deleting ? " OR wl.kind = 'personal'" : ''}) AND (wl.owner_id = ?2 OR (wl.kind != 'personal' AND ${staff} = 1)))`;
 
 /** The wall for a read or a write, with whether the viewer is its gym's staff; or the 404 (unknown, retired, or a draft for a non-staff viewer). */
 async function wallFor(c: C, wallId: string): Promise<{ id: string; gymId: string; name: string; angleDeg: number; status: string; staff: boolean; staffId: string | null } | Response> {
@@ -275,6 +275,9 @@ sprayListRoutes.get('/walls/:id/lists', async (c) => {
 
 // ---------- make a list ----------
 
+/** A personal list on a retired wall can't be opened, so it doesn't count toward its owner's cap. */
+const ON_LIVE_WALL = `NOT EXISTS (SELECT 1 FROM spray_walls rw WHERE rw.id = spray_lists.wall_id AND rw.status = 'retired')`;
+
 /** Same list, same maker, same body: a retried create. */
 function sameCreate(row: ListRow & { created_by_staff: string | null }, b: { kind: string; name: string; public: boolean; description: string | null; color: string | null }, playerId: string, wallId: string): boolean {
   return (
@@ -322,7 +325,7 @@ sprayListRoutes.post('/walls/:id/lists', async (c) => {
   // ?6 id, ?7 wall, ?8 staff at the wall's gym, ?9 personal, ?10 and ?11 the caps.
   const target = `NOT EXISTS (SELECT 1 FROM spray_lists WHERE id = ?6)
     AND EXISTS (SELECT 1 FROM spray_walls WHERE id = ?7 AND status != 'retired' AND (status = 'published' OR ?8 = 1))
-    AND ((?9 = 1 AND (SELECT count(*) FROM spray_lists WHERE owner_id = ?2 AND kind = 'personal' AND deleted_at IS NULL) < ?10)
+    AND ((?9 = 1 AND (SELECT count(*) FROM spray_lists WHERE owner_id = ?2 AND kind = 'personal' AND deleted_at IS NULL AND ${ON_LIVE_WALL}) < ?10)
       OR (?9 = 0 AND ?8 = 1 AND (SELECT count(*) FROM spray_lists WHERE wall_id = ?7 AND kind != 'personal' AND deleted_at IS NULL) < ?11))`;
   let results: D1Result[];
   try {
@@ -346,7 +349,7 @@ sprayListRoutes.post('/walls/:id/lists', async (c) => {
     if (!(await wallFor(c, wall.id).then((w) => !(w instanceof Response)))) return notFound();
     if (await db.prepare('SELECT 1 AS x FROM spray_lists WHERE id = ?').bind(body.id).first()) return replay();
     const n = await db
-      .prepare(`SELECT (SELECT count(*) FROM spray_lists WHERE owner_id = ?1 AND kind = 'personal' AND deleted_at IS NULL) AS mine, (SELECT count(*) FROM spray_lists WHERE wall_id = ?2 AND kind != 'personal' AND deleted_at IS NULL) AS gym`)
+      .prepare(`SELECT (SELECT count(*) FROM spray_lists WHERE owner_id = ?1 AND kind = 'personal' AND deleted_at IS NULL AND ${ON_LIVE_WALL}) AS mine, (SELECT count(*) FROM spray_lists WHERE wall_id = ?2 AND kind != 'personal' AND deleted_at IS NULL) AS gym`)
       .bind(player.id, wall.id)
       .first<{ mine: number; gym: number }>();
     if (!gymKind && (n?.mine ?? 0) >= SPRAY_LISTS_MAX) return fail('lists_full', 409, { max: SPRAY_LISTS_MAX });
@@ -473,21 +476,21 @@ sprayListRoutes.patch('/lists/:id', async (c) => {
 sprayListRoutes.delete('/lists/:id', async (c) => {
   begin(c);
   const player = await requirePlayer(c);
-  const list = await writableList(c, player.id, c.req.param('id'));
+  const list = await writableList(c, player.id, c.req.param('id'), true);
   if (!list) return notFound();
   if (list.kind !== 'personal') await refuseIfSuspended(c, player.id);
   const db = c.env.DB;
   const token = crypto.randomUUID();
   const now = Date.now();
   const [gate] = await db.batch([
-    db.prepare(actGate('list', LIST_WRITABLE('?6', '?7'))).bind(...actBinds(token, player.id, 'list', now), list.id, list.staff ? 1 : 0),
+    db.prepare(actGate('list', LIST_WRITABLE('?6', '?7', true))).bind(...actBinds(token, player.id, 'list', now), list.id, list.staff ? 1 : 0),
     db
       .prepare(`UPDATE spray_lists SET deleted_at = ?3, name = '', description = NULL, color = NULL, is_public = 0, updated_at = ?3 WHERE id = ?2 AND deleted_at IS NULL AND ${TOKEN_LIVE(1)}`)
       .bind(token, list.id, now),
     db.prepare(`DELETE FROM spray_list_items WHERE list_id = ?2 AND ${TOKEN_LIVE(1)}`).bind(token, list.id),
   ]);
   if (gate!.meta.changes === 0) {
-    if (!(await writableList(c, player.id, list.id))) return notFound();
+    if (!(await writableList(c, player.id, list.id, true))) return notFound();
     return (await atCap(c, 'list', player.id)) ?? fail('list_changed', 409);
   }
   return c.body(null, 204);
@@ -498,6 +501,9 @@ sprayListRoutes.delete('/lists/:id', async (c) => {
 /** Problems a list's cap counts: its rows whose problem is not deleted (hidden ones count, deleted ones don't). */
 const CAP_COUNT = (list: string) => `(SELECT count(*) FROM spray_list_items ci JOIN spray_problems ck ON ck.id = ci.problem_id WHERE ci.list_id = ${list} AND ck.deleted_at IS NULL)`;
 const countOf = async (db: D1Database, listId: string) => ((await db.prepare(`SELECT ${CAP_COUNT('?1')} AS n`).bind(listId).first<{ n: number }>())?.n ?? 0);
+/** The count an add answers with: the problems this caller can see, as in the list summary (?1 list, ?2 caller, ?3 staff). */
+const SEEN_COUNT = `SELECT count(*) AS n FROM spray_list_items i ${ITEM_JOIN} WHERE i.list_id = ?1 AND ${VISIBLE('?2', '?3')}`;
+const seenCount = (db: D1Database, listId: string, viewerId: string, staff: boolean) => db.prepare(SEEN_COUNT).bind(listId, viewerId, staff ? 1 : 0);
 const HAS_ITEM = (list: string, problem: string) => `EXISTS (SELECT 1 FROM spray_list_items WHERE list_id = ${list} AND problem_id = ${problem})`;
 const TOUCH = 'UPDATE spray_lists SET updated_at = ?3 WHERE id = ?2 AND deleted_at IS NULL AND ';
 
@@ -514,7 +520,7 @@ sprayListRoutes.put('/lists/:id/problems/:problemId', async (c) => {
   const db = c.env.DB;
   const problemId = found.row.id;
   if (await db.prepare('SELECT 1 AS x FROM spray_list_items WHERE list_id = ? AND problem_id = ?').bind(list.id, problemId).first()) {
-    return c.json(SprayListAddSchema.parse({ added: false, count: await countOf(db, list.id) }));
+    return c.json(SprayListAddSchema.parse({ added: false, count: (await seenCount(db, list.id, player.id, found.staff).first<{ n: number }>())?.n ?? 0 }));
   }
   const token = crypto.randomUUID();
   const now = Date.now();
@@ -530,7 +536,7 @@ sprayListRoutes.put('/lists/:id/problems/:problemId', async (c) => {
       )
       .bind(token, list.id, problemId, now),
     db.prepare(`${TOUCH}${TOKEN_LIVE(1)}`).bind(token, list.id, now),
-    db.prepare(`SELECT ${CAP_COUNT('?1')} AS n`).bind(list.id),
+    seenCount(db, list.id, player.id, found.staff),
   ]);
   if (results[0]!.meta.changes === 0) {
     // 404 (the list), then the S5 problem answers, then the wall, then a parallel add, then the cap, then the rate limit.
@@ -538,7 +544,7 @@ sprayListRoutes.put('/lists/:id/problems/:problemId', async (c) => {
     const again = await problemForWrite(c, problemId, player.id);
     if (again instanceof Response) return again;
     if (await db.prepare('SELECT 1 AS x FROM spray_list_items WHERE list_id = ? AND problem_id = ?').bind(list.id, problemId).first()) {
-      return c.json(SprayListAddSchema.parse({ added: false, count: await countOf(db, list.id) }));
+      return c.json(SprayListAddSchema.parse({ added: false, count: (await seenCount(db, list.id, player.id, again.staff).first<{ n: number }>())?.n ?? 0 }));
     }
     if ((await countOf(db, list.id)) >= SPRAY_LIST_ITEMS_MAX) return fail('list_full', 409, { max: SPRAY_LIST_ITEMS_MAX });
     return (await atCap(c, 'list_item', player.id)) ?? fail('list_changed', 409);
@@ -553,7 +559,9 @@ sprayListRoutes.delete('/lists/:id/problems/:problemId', async (c) => {
   if (!list) return notFound();
   if (list.kind !== 'personal') await refuseIfSuspended(c, player.id);
   const db = c.env.DB;
-  const problemId = c.req.param('problemId') ?? '';
+  const rawId = c.req.param('problemId') ?? '';
+  if (!ID_SHAPE.test(rawId)) return notFound();
+  const problemId = rawId.toLowerCase();
   if (!(await db.prepare('SELECT 1 AS x FROM spray_list_items WHERE list_id = ? AND problem_id = ?').bind(list.id, problemId).first())) return c.body(null, 204);
   const token = crypto.randomUUID();
   const now = Date.now();
