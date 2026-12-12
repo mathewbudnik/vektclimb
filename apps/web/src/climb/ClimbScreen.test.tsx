@@ -11,7 +11,7 @@ let mockProject = false;
 let mockTries = 0;
 const noop = () => {};
 
-// The game is on: the page must still read game-free.
+// The game is on. With no gym state cached the race line stays empty, so the page reads game-free here.
 vi.mock('../gym/useGameOn', () => ({ useGameOn: () => true }));
 vi.mock('@tanstack/react-router', () => ({
   useRouter: () => ({ navigate: noop, history: { back: noop } }),
@@ -182,7 +182,7 @@ describe('ClimbView', () => {
     expect(render()).toContain('isn&#x27;t available');
   });
 
-  it('shows no game before a send, with the game on (the result line after Done is ClimbSendResult)', () => {
+  it('shows no XP before a send, with the game on (the race line is ClimbRaceLine, the result line ClimbSendResult)', () => {
     const html = render();
     expect(html).not.toMatch(/XP|territory|scout|bounty|FA open|first ascent/i);
   });

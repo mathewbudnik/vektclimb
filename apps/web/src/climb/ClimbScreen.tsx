@@ -1,8 +1,8 @@
 // The climb page: one climb's grade, wall, set date, setters, tags, crowd grade and who has sent it, with the same
 // log, try and project actions as the wall sheet (same queues). No scout, bounty or first-ascent content. With the
-// game on, the line after a send says its XP and what it did to the wall (territory-core plan 2026-12-12, which
-// reverses the game-free climb page); with it off, nothing of the game shows. `ClimbView` is route-free (tests render
-// it with the data mocked); `ClimbScreen` is the route.
+// game on, a line above Your history says the wall's race, and the line after a send says its XP and what it did to
+// the wall (territory-core plan 2026-12-12, which reverses the game-free climb page); with it off, nothing of the game
+// shows. `ClimbView` is route-free (tests render it with the data mocked); `ClimbScreen` is the route.
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useRouter } from '@tanstack/react-router';
 import { gradeLabelOf, holdName, isGymSlug, sessionId, type ClimbPage, type GymPayload, type GymSlug } from '@vekt/shared';
@@ -135,7 +135,7 @@ const CARD = 'flex min-h-[88px] flex-col rounded-[14px] border border-hair bg-ti
 const CARD_LABEL = 'pb-1.5 text-[11px] font-semibold tracking-wide uppercase';
 
 /** Your history and the map, then Log send (its sheet), one-tap Try and the rest under ⋯; on the wall sheet's queues. */
-function Actions({ c, gym, youSent, setDate }: { c: Facts; gym: GymSlug; youSent: boolean; setDate: number | null }) {
+function Actions({ c, gym, youSent, setDate, live }: { c: Facts; gym: GymSlug; youSent: boolean; setDate: number | null; live: boolean }) {
   const me = useMe();
   const qc = useQueryClient();
   const { log } = useLogQueue();
@@ -228,6 +228,8 @@ function Actions({ c, gym, youSent, setDate }: { c: Facts; gym: GymSlug; youSent
   ));
   return (
     <div data-climb-actions className="flex flex-col gap-3 px-4 pt-4">
+      {/* The wall's race before a send; once one is logged, its result line below says it instead. */}
+      {live && !result ? <div className="-mt-2"><ClimbRaceLine wallId={c.wallId} wallName={c.wallName} gymSlug={c.gymSlug} /></div> : null}
       <div className="grid grid-cols-2 gap-2.5">
         <div data-climb-history className={CARD}>
           <span className={CARD_LABEL}>Your history</span>
@@ -437,13 +439,12 @@ function Body({ id }: { id: string }) {
     <article data-climb-page={c.id} className="flex min-h-full shrink-0 flex-col">
       <Hero c={c} />
       <Head c={c} p={p} />
-      {p?.live ? <div className="px-4 pt-2"><ClimbRaceLine wallId={c.wallId} wallName={c.wallName} gymSlug={c.gymSlug} /></div> : null}
       {offline ? (
         <p data-climb-offline className={`${quiet} px-4 pt-4`}>Details show when you're online</p>
       ) : p && !p.live ? (
         <p data-climb-retired className="px-4 pt-4 text-[17px] leading-[1.4]">This climb is no longer on the wall</p>
       ) : null}
-      {!p || p.live ? <Actions c={c} gym={asGym(c.gymSlug, slug)} youSent={p?.youSent ?? false} setDate={p?.setDate ?? null} /> : null}
+      {!p || p.live ? <Actions c={c} gym={asGym(c.gymSlug, slug)} youSent={p?.youSent ?? false} setDate={p?.setDate ?? null} live={p?.live ?? false} /> : null}
       {!p || p.live ? <ClimbTimer key={c.id} climbId={c.id} /> : null}
       {p?.live ? <ListsGate climbId={p.id} /> : null}
       {p && <RatingPanel p={p} />}
