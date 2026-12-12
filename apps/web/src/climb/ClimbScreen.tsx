@@ -9,6 +9,7 @@ import { useState, type ReactNode } from 'react';
 import { dayFor, earliestDay, gymToday } from '../log/checkIn';
 import { saveNote } from '../log/NoteStep';
 import { saveRating } from '../log/RateStep';
+import { rateQueue } from '../log/rateQueue';
 import { ordinal } from '../log/TickRows';
 import { fetchGym, noRetryIfMissing } from '../gym/fetchGym';
 import { GymMap } from '../map/GymMap';
@@ -89,6 +90,7 @@ function Hero({ c }: { c: Facts }) {
         flatWalls
         zoneLines
         freeArea={HERO_FREE}
+        still
       />
     </div>
   );
@@ -196,7 +198,12 @@ function Actions({ c, gym, youSent, setDate }: { c: Facts; gym: GymSlug; youSent
     setDone(isFlash ? 'flash' : 'sent');
     setSheet(false);
     // The rating and the note wait in their queues until the send is on the server.
-    if (Object.keys(choice.rating).length > 0) void saveRating(userId, c.id, choice.rating);
+    // Once the rating is through, the page reads it back so the panel below shows it.
+    if (Object.keys(choice.rating).length > 0)
+      void saveRating(userId, c.id, choice.rating)
+        .then((kept) => (kept ? rateQueue.flush(userId) : undefined))
+        .then(() => qc.invalidateQueries({ queryKey: climbPageKey(c.id) }))
+        .catch(() => undefined);
     if (choice.note) void saveNote(userId, clientId, choice.note);
     const run: TickRun = {
       id: tappedAt,

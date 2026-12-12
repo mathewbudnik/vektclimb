@@ -46,7 +46,7 @@ import { climberHex, readableInk, type MapView } from '../map/print';
 import { ViewSwitch } from '../map/ViewSwitch';
 import { CheckInStatus } from '../log/CheckInStatus';
 import { LOG_SHEET_FRAC, LogList } from '../log/LogList';
-import { freeRect, useWide, WallSheet } from '../map/WallSheet';
+import { useWide, WallSheet } from '../map/WallSheet';
 import { SinceLastVisit } from '../replay/SinceLastVisit';
 import { mapSides, useMyReports } from '../safety/useNameFor';
 import { useMe } from '../session';
@@ -59,9 +59,9 @@ export { GymNotFoundError, fetchGym };
 
 const NO_LAYERS: LayerStateDTO[] = [];
 const NO_FLIPS = new Map<string, number>();
-/** On the Log screen a phone's map frames walls and climbs in the half above the list; a wide screen's list is the wall sheet's side panel. */
+/** On the Log screen a phone's map frames walls and climbs in the half above the list; a wide screen's map already stops at the list. */
 const logFree = (size: [number, number], top: number): [number, number, number, number] =>
-  window.matchMedia('(min-width: 1024px)').matches ? freeRect(size, top) : [0, top, size[0], size[1] * (1 - LOG_SHEET_FRAC)];
+  window.matchMedia('(min-width: 1024px)').matches ? [0, top, size[0], size[1] - 40] : [0, top, size[0], size[1] * (1 - LOG_SHEET_FRAC)];
 
 export function MapScreen() {
   const { slug, info } = useGym();
@@ -496,7 +496,8 @@ export function MapScreen() {
     body = (
       <div ref={mapRef} data-loadin={intro === 'wait' ? 'pending' : undefined} className="relative h-full overflow-hidden">
         {/* On phones the sheet is modal: the map and its controls behind it are inert. */}
-        <div data-map-region className="absolute inset-0" inert={Boolean(wall) && !wide && !logging}>
+        {/* On the Log screen a wide screen's map stops at the list's side panel. */}
+        <div data-map-region className={`absolute inset-0 ${logging ? 'lg:right-[440px]' : ''}`} inert={Boolean(wall) && !wide && !logging}>
         <GymMap
           key={payload.gym.slug}
           payload={payload}
@@ -513,7 +514,7 @@ export function MapScreen() {
           territory={gameOn ? (territory ?? undefined) : undefined}
           sides={sides}
           selectedAreaId={area}
-          onSelectArea={setArea}
+          onSelectArea={logging ? (id) => id && setLogZone(id) : setArea}
           stale={offline}
           sheetUp={zonesOpen && !wall}
           bounties={gameOn && view === 'individual' ? myBounties : undefined}
@@ -527,6 +528,8 @@ export function MapScreen() {
           zoneLines={!gameOn}
           onZone={logging ? (id) => { if (selected) close(); setLogZone(id); } : undefined}
           freeArea={logging ? logFree : undefined}
+          coverFrac={logging ? LOG_SHEET_FRAC : undefined}
+          openZone={logging ? logZone : null}
           keyExtra={gameOn && view === 'individual' ? <IndividualKey layers={layers} viewer={viewer} bare /> : undefined}
           tools={
             !wall && !zonesOpen && !logging ? (

@@ -80,6 +80,12 @@ type Props = {
   onZone?: (id: string) => void;
   /** The part of the screen a framed wall or focused climb is fitted into; default: what the wall sheet leaves free. */
   freeArea?: (size: [number, number], top: number) => Box;
+  /** A sheet that always covers this share of a phone's map (the Log list): the whole gym is fitted above it. */
+  coverFrac?: number;
+  /** A zone the map opens closed in on (the Log list's zone, coming Back to it). */
+  openZone?: string | null;
+  /** A picture, not a control (the climb page's close-up): no tools and no hints. */
+  still?: boolean;
   /** No connection: the walls are the last map loaded, shown at 45 %. */
   stale?: boolean;
   /** Bounties to mark, already narrowed to the viewer's tier. */
@@ -338,7 +344,7 @@ export const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`
  * callout labels. Gestures move the layers with a CSS
  * transform (compositor only) and commit to the SVG when they end.
  */
-export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, onSelectClimb, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0, tools, keyExtra, sentIds, shown, chipsOff = false, flatWalls = false, zoneLines = false, onZone, freeArea = freeRect }: Props) {
+export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, onSelectClimb, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0, tools, keyExtra, sentIds, shown, chipsOff = false, flatWalls = false, zoneLines = false, onZone, freeArea = freeRect, coverFrac, still = false, openZone = null }: Props) {
   /** Framing keeps clear of the map's controls: at least the old 64 px, more when the controls run lower. */
   const top = Math.max(64, hudBottom + 8);
   const wide = useWide();
@@ -533,7 +539,8 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
   }, [committed, baseView]);
 
   // The gym sheet stays up over the bottom of a phone's map, so the whole gym is fitted above it.
-  const reserve = !tv && territory && sheetUp && size && size[0] < 1024 ? Math.max(0, size[1] * GYM_SHEET_FRAC - RESERVE_BOTTOM) : 0;
+  const coverBy = coverFrac ?? (territory && sheetUp ? GYM_SHEET_FRAC : 0);
+  const reserve = !tv && coverBy > 0 && size && size[0] < 1024 ? Math.max(0, size[1] * coverBy - RESERVE_BOTTOM) : 0;
 
   // The smallest zoom keeps the whole gym on screen at every 45° turn, so turning never needs a zoom.
   const minK = useMemo(() => {
@@ -617,6 +624,15 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     const a = drawn.current?.angle ?? home;
     handle.set(cameraOf(viewsFor(worldAt(payload.walls, { angle: a }), size, tv, reserve).open, a, size));
   }, [size, payload, tv, handle, reserve > 0]);
+  // Once, when the map first has its size: close in on the zone it opens on.
+  const zoneOpened = useRef(false);
+  useLayoutEffect(() => {
+    if (!size || zoneOpened.current) return;
+    zoneOpened.current = true;
+    const target = openZone ? frame(areaWalls.get(openZone) ?? [], freeArea(size, top)) : null;
+    // As near as a tap on the zone's name goes: its grades show.
+    if (target) handle.set({ ...target, k: Math.max(target.k, limitsAt(target.angle).min * 2.5) });
+  }, [size]);
 
   /** Fit the whole floor and turn the map back to its opening angle, in one glide. */
   const fit = () => size && handle.tween(cameraOf(viewsFor(worldAt(payload.walls, { angle: home }), size, tv, reserve).fit, home, size), { duration: SPRING_S, ease: springEase });
@@ -744,7 +760,8 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     const c = handle.get();
     const [x0, y0, x1, y1] = freeArea(size, top);
     const { world, min } = limitsAt(c.angle);
-    const k = Math.max(c.k, min * 4);
+    // At least as near as the wall's own framing: a climb picked from the whole gym lands close in, not at the gym's zoom.
+    const k = Math.max(c.k, min * 4, frame([wall!], [x0, y0, x1, y1])?.k ?? 0);
     // The chip sits `z` up its wall: its floor point goes that far below the middle of the free strip.
     const target = clampCamera(hold(size, [spot[0], spot[1]], [(x0 + x1) / 2, (y0 + y1) / 2 + spot[2] * k], k, c.angle), world, size, { min });
     handle.tween(target, { duration: reduced ? 0 : 0.45, ease: 'power2.inOut' });
@@ -1211,8 +1228,8 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
           </div>
         </>
       )}
-      {!tv && <span className="pointer-events-none absolute bottom-6 left-8 hidden text-[13px] text-fg-muted lg:pointer-fine:inline">Drag to move · Scroll to zoom · Shift-drag to turn</span>}
-      {!tv && (
+      {!tv && !still && <span className="pointer-events-none absolute bottom-6 left-8 hidden text-[13px] text-fg-muted lg:pointer-fine:inline">Drag to move · Scroll to zoom · Shift-drag to turn</span>}
+      {!tv && !still && (
         <div data-map-tools className="absolute right-3 bottom-3 flex flex-col gap-2 lg:right-8 lg:bottom-6" onPointerDown={(e) => e.stopPropagation()}>
           {tools}
           {territory && <MapKey view={view} extra={keyExtra} />}
