@@ -63,7 +63,7 @@ export function DnaBars({ dna, theme, selected, onSelect }: Props) {
               aria-pressed={on}
               aria-label={`${STRAND_TITLE[STRANDS[strand]!]}, ${skillName(skill.id)}: ${skill.level != null ? `V${skill.level}` : empty ? 'no sends' : 'no level yet'}. ${skillDetail(skill)}`}
               onClick={() => onSelect(on ? null : skill.id)}
-              className={`absolute inset-x-0 flex items-center rounded-sm text-left transition-opacity duration-150 ${on ? 'bg-tile' : ''} ${faded ? 'opacity-30' : ''}`}
+              className={`vekt-dim absolute inset-x-0 flex items-center rounded-sm text-left ${on ? 'bg-tile' : ''} ${faded ? 'opacity-30' : ''}`}
               style={{ top: y, height: ROW }}
             >
               <span className={`shrink-0 truncate pl-1 text-[15px] ${empty ? 'text-fg-muted' : 'font-semibold'}`} style={{ width: LABEL_W }}>

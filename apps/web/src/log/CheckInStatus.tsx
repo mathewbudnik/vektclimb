@@ -192,7 +192,7 @@ export function CheckInStatus({ compact = false }: { compact?: boolean }) {
             <button
               type="button"
               onClick={ask}
-              className="-mt-1 -mb-6 inline-flex h-11 items-start px-1 pt-1 align-top text-fg-muted underline underline-offset-2"
+              className="vekt-dim -mt-1 -mb-6 inline-flex h-11 items-start px-1 pt-1 align-top text-fg-muted underline underline-offset-2"
             >
               Check in
             </button>

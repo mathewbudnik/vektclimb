@@ -5,6 +5,7 @@
 // with the whole gym on screen (GymMap decides when).
 import type { LeftClimb } from './leftClimbs';
 import type { Pt } from './model';
+import { useTurnedOn } from '../design/useTurnedOn';
 
 export type LeftChip = LeftClimb & { at: Pt };
 /** `at` is the piece's middle, where a cleared piece's check goes; each chip carries its own spot. */
@@ -78,18 +79,35 @@ export function ClimbsLeft({ marks, selected }: { marks: LeftMark[]; selected: s
  * The focused climb (owner 2026-12-11: "it should blimp up and close everything out around you"): its chip at twice
  * the size with a ring, springing up from its spot on the lifted wall. The rest of the map sits under a scrim.
  */
-export function FocusChip({ at: [x, y], grade, hex, reduced }: { at: Pt; grade: string; hex: string; reduced: boolean }) {
-  const w = 44;
+export function FocusChip({ at: [x, y], grade, hex, reduced, sent = false }: { at: Pt; grade: string; hex: string; reduced: boolean; sent?: boolean }) {
+  const turned = useTurnedOn(sent);
+  // A sent climb's chip carries the same check a cleared piece shows, ahead of its grade.
+  const w = sent ? 62 : 44;
   const h = 28;
+  const tx = sent ? 9 : 0;
   return (
-    <svg aria-hidden="true" className="pointer-events-none absolute inset-0 size-full overflow-visible" data-focus-chip={grade}>
+    <svg aria-hidden="true" className="pointer-events-none absolute inset-0 size-full overflow-visible" data-focus-chip={grade} data-focus-sent={sent || undefined}>
       <g transform={`translate(${x} ${y})`}>
         <g className={reduced ? undefined : 'vekt-focus-pop'}>
-          <rect x={-w / 2 - 4} y={-h / 2 - 4} width={w + 8} height={h + 8} rx={12} fill="none" stroke="var(--fg)" strokeWidth={2} />
-          <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={9} fill={hex} stroke="var(--bg)" strokeWidth={1.5} />
-          <text x={0} y={6.5} textAnchor="middle" fontSize={18} fontWeight={600} fill={inkOn(hex)}>
-            {grade}
-          </text>
+          <g className={turned && !reduced ? 'vekt-chip-sent' : undefined}>
+            <rect x={-w / 2 - 4} y={-h / 2 - 4} width={w + 8} height={h + 8} rx={12} fill="none" stroke="var(--fg)" strokeWidth={2} />
+            <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={9} fill={hex} stroke="var(--bg)" strokeWidth={1.5} />
+            {sent && (
+              <path
+                d="M-24 0.5l3.6 3.6l6.6 -7.6"
+                pathLength={1}
+                className={turned && !reduced ? 'vekt-stroke-draw' : undefined}
+                fill="none"
+                stroke={inkOn(hex)}
+                strokeWidth={2.4}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            )}
+            <text x={tx} y={6.5} textAnchor="middle" fontSize={18} fontWeight={600} fill={inkOn(hex)}>
+              {grade}
+            </text>
+          </g>
         </g>
       </g>
     </svg>

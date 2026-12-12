@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { installTouchFeedback } from './design/haptics';
 import { installAndroidBackButton } from './native/backButton';
 import { armSplashFallback, hideSplash } from './native/feel';
 import { installNativePushTaps } from './native/push';
@@ -13,6 +14,8 @@ import { router } from './router';
 const queryClient = new QueryClient();
 
 armSplashFallback();
+// Toggles, tabs and main actions give a haptic on touch (docs/motion-audit-2026-12-12.md, step 1).
+installTouchFeedback();
 await installNativeShim();
 // A tapped notification opens its page (no-op on the web).
 void installNativePushTaps((url) => router.history.push(url)).catch(() => {});

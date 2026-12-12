@@ -1,7 +1,13 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextChipState } from './sendState';
-import { haptic, isClickEnabled, setClickEnabled } from './haptics';
+import { haptic, isClickEnabled, setClickEnabled, touchKind } from './haptics';
+
+// Each test's touches are a second apart, so the same-touch de-duplication never joins two tests.
+let clock = 0;
+beforeEach(() => {
+  vi.spyOn(performance, 'now').mockImplementation(() => (clock += 1000));
+});
 import { REMIX } from './remixIcons';
 import { Icon, iconPaths, VektGlyph, type VektGlyphName } from './icons';
 import { CardCustomizer, PlayerCard } from './PlayerCard';
@@ -172,5 +178,41 @@ describe('Starter identity catalog & PlayerCard', () => {
   it('derives deterministic presets for fellow crew members', () => {
     expect(starterLoadoutFor('Ada')).toEqual(starterLoadoutFor('Ada'));
     expect(starterLoadoutFor('Ada')).not.toEqual(starterLoadoutFor('Rico'));
+  });
+});
+
+describe('touch feedback', () => {
+  // A stand-in for a touched element: closest() finds the button it sits in.
+  const touched = (attrs: Record<string, string>, opts: { cta?: boolean; disabled?: boolean } = {}) => {
+    const button = {
+      disabled: opts.disabled ?? false,
+      classList: { contains: (c: string) => c === 'vekt-cta' && !!opts.cta },
+      hasAttribute: (a: string) => a in attrs,
+      getAttribute: (a: string) => attrs[a] ?? null,
+    };
+    return { closest: () => button } as unknown as Element;
+  };
+
+  it('ticks for toggles and tabs, is firmer for a main action, and is silent otherwise', () => {
+    expect(touchKind(touched({ 'aria-pressed': 'false' }))).toBe('tick');
+    expect(touchKind(touched({ 'aria-selected': 'true' }))).toBe('tick');
+    expect(touchKind(touched({}, { cta: true }))).toBe('commit');
+    expect(touchKind(touched({}, { cta: true, disabled: true }))).toBeNull();
+    expect(touchKind(touched({}))).toBeNull();
+    expect(touchKind({ closest: () => null } as unknown as Element)).toBeNull();
+    expect(touchKind(null)).toBeNull();
+  });
+});
+
+describe('haptic de-duplication', () => {
+  it('counts two calls in the same touch as one', () => {
+    const vibrate = vi.fn();
+    vi.stubGlobal('navigator', { vibrate });
+    vi.spyOn(performance, 'now').mockReturnValueOnce(clock + 1000).mockReturnValueOnce(clock + 1010).mockReturnValueOnce(clock + 1200);
+    clock += 2000;
+    haptic('tick');
+    haptic('commit');
+    haptic('tick');
+    expect(vibrate).toHaveBeenCalledTimes(2);
   });
 });
