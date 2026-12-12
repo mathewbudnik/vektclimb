@@ -101,9 +101,10 @@ Two things to know before flipping it:
 | 556a3c4d | Step 3: the race line on the climb page before you log |
 | 6c279c2d | Step 3 fix: the race line steps aside once a send's result line shows, so the page never says "You hold X" twice |
 | 1b41531b | Step 4: today's goals. The session pill reads "2 sends · 2 of 3 goals", and a line after Done names the goal a send met: "Goal met: A V5 or harder · 2 of 3 today" |
+| d8231fd8 | Step 4 fixes: the grade goal uses You's Grade, the pill keeps tries, and the goals are listed on today's session page |
 | cb1fb5e2 | Step 5: the grade path leads You's progress section. Each grade from your easiest send to one above your hardest has Sent, 5 sends and Flash, with the next step lit |
 
-Tests after step 5: typecheck is clean, web 3083 passed, worker 2807 passed. Earlier in the night, one worker run had 2806 passed and 1 failed. The failure is `climber-route.test.ts`, "the same after A follows B". It passes when run alone (twice), so it looks flaky under load. This branch doesn't touch it, but I didn't run it on the base commit to confirm.
+Tests at the end: typecheck is clean, web 3086 passed, worker 2807 passed. Earlier in the night, one worker run had 2806 passed and 1 failed. The failure is `climber-route.test.ts`, "the same after A follows B". It passes when run alone (twice), so it looks flaky under load. This branch doesn't touch it, but I didn't run it on the base commit to confirm.
 
 ### Decisions made for steps 4, 5 and 7
 - **Today's goals are three, worked out on the phone from the server's sessions list**, so they reset at the gym's midnight with the day:
