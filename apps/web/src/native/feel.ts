@@ -46,12 +46,12 @@ const onClick = (e: MouseEvent) => {
   else void openInBrowser(url);
 };
 
-export const nativeHaptic = async (kind: 'light' | 'success'): Promise<void> => {
+export const nativeHaptic = async (kind: 'light' | 'medium' | 'success'): Promise<void> => {
   if (!isNative()) return;
   try {
     const { Haptics, ImpactStyle, NotificationType } = await import('@capacitor/haptics');
     if (kind === 'success') await Haptics.notification({ type: NotificationType.Success });
-    else await Haptics.impact({ style: ImpactStyle.Light });
+    else await Haptics.impact({ style: kind === 'medium' ? ImpactStyle.Medium : ImpactStyle.Light });
   } catch {
     // no haptics engine (simulator): nothing to feel
   }

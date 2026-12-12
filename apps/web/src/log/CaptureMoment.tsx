@@ -4,7 +4,6 @@
 import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useId, useRef, type CSSProperties } from 'react';
 import { haptic } from '../design/haptics';
-import { nativeHaptic } from '../native/feel';
 import { SHEET_FRAC } from '../map/WallSheet';
 import type { CaptureView } from './capture';
 
@@ -41,7 +40,6 @@ export function CaptureMoment({
     if (felt.current || reduced) return;
     felt.current = true;
     haptic('flip');
-    void nativeHaptic('success');
   }, [reduced]);
 
   return (

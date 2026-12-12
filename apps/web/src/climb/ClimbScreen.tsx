@@ -5,7 +5,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useRouter } from '@tanstack/react-router';
 import { gradeLabelOf, holdName, isGymSlug, sessionId, type ClimbPage, type GymPayload, type GymSlug } from '@vekt/shared';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { dayFor, earliestDay, gymToday } from '../log/checkIn';
 import { saveNote } from '../log/NoteStep';
 import { saveRating } from '../log/RateStep';
@@ -18,7 +18,8 @@ import { SESSIONS_KEY, useSessions } from '../sessions/useSessions';
 import { LogSendSheet, type LogSendChoice } from './LogSendSheet';
 import { Frame } from '../design/Frame';
 import { RemixIcon } from '../design/remixIcons';
-import { pressFeedback } from '../design/haptics';
+import { usePrevious } from '../design/useTurnedOn';
+import { haptic, pressFeedback } from '../design/haptics';
 import { GYM_TZ, quiet } from '../feed/cards/parts';
 import { useGym } from '../gym/GymContext';
 import { LogResultLine, notices, type LogResult } from '../map/WallSheet';
@@ -74,7 +75,7 @@ const NO_FLIPS = new Map<string, number>();
 const HERO_FREE = (size: [number, number]): [number, number, number, number] => [16, 24, size[0] - 16, size[1] - 8];
 
 /** The map closed in on this climb, where a Kaya page has its photo (we have none). Still: the map tab is where it moves. */
-function Hero({ c }: { c: Facts }) {
+function Hero({ c, sent }: { c: Facts; sent: boolean }) {
   const payload = useGymFor(c.gymSlug).data;
   if (!payload?.walls.some((w) => w.id === c.wallId)) return null;
   return (
@@ -85,6 +86,7 @@ function Hero({ c }: { c: Facts }) {
         flips={NO_FLIPS}
         selectedWallId={c.wallId}
         pickedClimbId={c.id}
+        pickedSent={sent}
         onSelectWall={() => undefined}
         sheetUp={false}
         flatWalls
@@ -144,6 +146,13 @@ function Actions({ c, gym, youSent, setDate }: { c: Facts; gym: GymSlug; youSent
   const toggleProject = useProjectToggle(gym);
   const router = useRouter();
   const [done, setDone] = useState<'sent' | 'flash' | null>(null);
+  // Log send shows its check for a moment after a send, then reads Log send again.
+  const [justLogged, setJustLogged] = useState<'sent' | 'flash' | null>(null);
+  useEffect(() => {
+    if (!justLogged) return;
+    const t = setTimeout(() => setJustLogged(null), 1800);
+    return () => clearTimeout(t);
+  }, [justLogged]);
   const [result, setResult] = useState<LogResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [sheet, setSheet] = useState(false);
@@ -196,6 +205,8 @@ function Actions({ c, gym, youSent, setDate }: { c: Facts; gym: GymSlug; youSent
     // Nothing was saved: the sheet stays open with the reason, and what was typed in it.
     if (sendFailed(outcome)) return;
     setDone(isFlash ? 'flash' : 'sent');
+    setJustLogged(isFlash ? 'flash' : 'sent');
+    haptic('flip');
     setSheet(false);
     // The rating and the note wait in their queues until the send is on the server.
     // Once the rating is through, the page reads it back so the panel below shows it.
@@ -214,7 +225,11 @@ function Actions({ c, gym, youSent, setDate }: { c: Facts; gym: GymSlug; youSent
       // Nothing is scouted from this page.
       scoutables: [{ clientId, climbId: c.id, grade: c.grade, holdName: holdName(c.holdColor), holdColor: c.holdColor, canScout: false, tries: choice.tries > 0 ? choice.tries : undefined, project: state?.project ?? false }],
     };
-    setTagRun(tagRunFor(run, outcome));
+    // The tags step waits for the send's motion (the check, the Sent mark, the chip) to play where it can be seen.
+    const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const tags = tagRunFor(run, outcome);
+    if (reduce) setTagRun(tags);
+    else setTimeout(() => setTagRun(tags), 900);
   }
 
   const notes = result ? notices(result) : [];
@@ -234,8 +249,11 @@ function Actions({ c, gym, youSent, setDate }: { c: Facts; gym: GymSlug; youSent
           <span className="flex justify-between text-[14px] text-fg-muted">
             Sent
             {sent ? (
-              <span data-climb-sent-mark className="font-semibold text-yours">
-                {done === 'flash' ? 'Flashed' : 'Yes'}
+              <span data-climb-sent-mark className="overflow-hidden font-semibold text-yours">
+                {/* Ticks in when this page logged the send; a send from before shows still. */}
+                <span key={done ?? 'before'} className={done ? 'vekt-tick-in' : undefined}>
+                  {done === 'flash' ? 'Flashed' : 'Yes'}
+                </span>
               </span>
             ) : (
               <span className="font-semibold text-fg">–</span>
@@ -252,8 +270,15 @@ function Actions({ c, gym, youSent, setDate }: { c: Facts; gym: GymSlug; youSent
       </div>
       <div className="flex items-center gap-2">
         {/* On a sent climb Log send logs a repeat, as the wall sheet does. */}
-        <button type="button" data-log-send disabled={busy} onPointerDown={() => pressFeedback('tick')} onClick={() => setSheet(true)} className="vekt-cta h-12 flex-[1.3] text-[15px]">
-          Log send
+        <button type="button" data-log-send disabled={busy} onPointerDown={() => pressFeedback('tick')} onClick={() => setSheet(true)} className="vekt-cta h-12 flex-[1.3] gap-1.5 text-[15px]">
+          {justLogged ? (
+            <>
+              <RemixIcon name="check" className="vekt-check-draw size-5" />
+              <span data-log-send-done>{justLogged === 'flash' ? 'Flashed' : 'Sent'}</span>
+            </>
+          ) : (
+            'Log send'
+          )}
         </button>
         <button
           type="button"
@@ -335,7 +360,7 @@ function SessionPill({ gym }: { gym: string }) {
       data-session-pill
       className="vekt-press absolute right-3 bottom-3 z-30 flex items-center gap-2.5 rounded-full border border-hair-strong bg-tile py-1.5 pr-4 pl-1.5 shadow-lg"
     >
-      <span className="grid size-9 place-items-center rounded-full bg-yours text-[15px] font-semibold text-bg tabular-nums">{count}</span>
+      <RollingCount n={count} />
       <span className="flex flex-col leading-tight">
         <span className="text-[14px] font-semibold">Today's session</span>
         <span className="text-[12px] text-fg-muted">
@@ -343,6 +368,23 @@ function SessionPill({ gym }: { gym: string }) {
         </span>
       </span>
     </Link>
+  );
+}
+
+/** The pill's number: on a change the old number rolls out the top and the new one in from below. */
+function RollingCount({ n }: { n: number }) {
+  const prev = usePrevious(n);
+  return (
+    <span data-session-count={n} className="relative grid size-9 place-items-center overflow-hidden rounded-full bg-yours text-[15px] font-semibold text-bg tabular-nums">
+      {prev !== n && (
+        <span key={`out-${prev}`} aria-hidden="true" className="vekt-roll-out absolute inset-0 grid place-items-center">
+          {prev}
+        </span>
+      )}
+      <span key={n} className={prev !== n ? 'vekt-roll-in' : undefined}>
+        {n}
+      </span>
+    </span>
   );
 }
 
@@ -432,7 +474,7 @@ function Body({ id }: { id: string }) {
   // One tree for both: Actions keeps its place (and its done/result/tag state) when the view flips between them.
   return (
     <article data-climb-page={c.id} className="flex min-h-full shrink-0 flex-col">
-      <Hero c={c} />
+      <Hero c={c} sent={p?.youSent ?? false} />
       <Head c={c} p={p} />
       {offline ? (
         <p data-climb-offline className={`${quiet} px-4 pt-4`}>Details show when you're online</p>

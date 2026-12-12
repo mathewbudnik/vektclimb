@@ -65,6 +65,8 @@ type Props = {
   settled?: { seq: number; wallId: string } | null;
   /** The climb picked in the sheet: its tick is emphasised on the wall. */
   pickedClimbId?: string | null;
+  /** The picked climb is sent: its chip shows the check (and pulses as it turns). */
+  pickedSent?: boolean;
   /** Read-only TV mode: no gestures, no FIT control, fitted to its whole box. */
   tv?: boolean;
   /** Who is looking: decides cobalt (you, your crew) or vermilion (anyone else). */
@@ -344,7 +346,7 @@ export const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`
  * callout labels. Gestures move the layers with a CSS
  * transform (compositor only) and commit to the SVG when they end.
  */
-export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, onSelectClimb, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0, tools, keyExtra, sentIds, shown, chipsOff = false, flatWalls = false, zoneLines = false, onZone, freeArea = freeRect, coverFrac, still = false, openZone = null }: Props) {
+export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, onSelectClimb, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, pickedSent = false, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0, tools, keyExtra, sentIds, shown, chipsOff = false, flatWalls = false, zoneLines = false, onZone, freeArea = freeRect, coverFrac, still = false, openZone = null }: Props) {
   /** Framing keeps clear of the map's controls: at least the old 64 px, more when the controls run lower. */
   const top = Math.max(64, hudBottom + 8);
   const wide = useWide();
@@ -1213,7 +1215,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
             {leftMarks.length > 0 && focusIndex < 0 && <ClimbsLeft marks={leftMarks} selected={selectedWallId} />}
             {bountyMarkers.length > 0 && <BountyMarkers markers={bountyMarkers} selected={selectedWallId} />}
             {climbTile && focusIndex < 0 && <ClimbTile {...climbTile} />}
-            {focusChip && <FocusChip key={pickedClimbId} {...focusChip} reduced={reduced} />}
+            {focusChip && <FocusChip key={pickedClimbId} {...focusChip} reduced={reduced} sent={pickedSent} />}
             {payoffWall && payoff && (
               <Payoff
                 key={payoff.id}
