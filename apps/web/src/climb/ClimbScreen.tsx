@@ -1,7 +1,8 @@
 // The climb page: one climb's grade, wall, set date, setters, tags, crowd grade and who has sent it, with the same
-// log, try and project actions as the wall sheet (same queues). A core screen: no XP, territory, scout, bounty or
-// first-ascent content, whether the game is on or off. `ClimbView` is route-free (tests render it with the data
-// mocked); `ClimbScreen` is the route.
+// log, try and project actions as the wall sheet (same queues). No scout, bounty or first-ascent content. With the
+// game on, the line after a send says its XP and what it did to the wall (territory-core plan 2026-12-12, which
+// reverses the game-free climb page); with it off, nothing of the game shows. `ClimbView` is route-free (tests render
+// it with the data mocked); `ClimbScreen` is the route.
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useRouter } from '@tanstack/react-router';
 import { gradeLabelOf, holdName, isGymSlug, sessionId, type ClimbPage, type GymPayload, type GymSlug } from '@vekt/shared';
@@ -21,7 +22,8 @@ import { RemixIcon } from '../design/remixIcons';
 import { pressFeedback } from '../design/haptics';
 import { GYM_TZ, quiet } from '../feed/cards/parts';
 import { useGym } from '../gym/GymContext';
-import { LogResultLine, notices, type LogResult } from '../map/WallSheet';
+import { notices, type LogResult } from '../map/WallSheet';
+import { ClimbSendResult } from './ClimbSendResult';
 import { shortDate } from '../map/territoryCopy';
 import { useClimbState, useProjectToggle, useTry } from '../projects/useClimbState';
 import { TagOnly, tagRunFor } from '../log/TagOnly';
@@ -268,7 +270,7 @@ function Actions({ c, gym, youSent, setDate }: { c: Facts; gym: GymSlug; youSent
           <RemixIcon name="moreVertical" className="size-5" />
         </button>
       </div>
-      {result && !sheet && <LogResultLine result={result} gameOn={false} />}
+      {result && !sheet && <ClimbSendResult result={result} wallId={c.wallId} wallName={c.wallName} gymSlug={c.gymSlug} what={name} />}
       {!sheet && noticeLines}
       {sheet && (
         <LogSendSheet

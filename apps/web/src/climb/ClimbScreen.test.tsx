@@ -182,7 +182,7 @@ describe('ClimbView', () => {
     expect(render()).toContain('isn&#x27;t available');
   });
 
-  it('is game-free with the game on', () => {
+  it('shows no game before a send, with the game on (the result line after Done is ClimbSendResult)', () => {
     const html = render();
     expect(html).not.toMatch(/XP|territory|scout|bounty|FA open|first ascent/i);
   });

@@ -74,7 +74,7 @@ function askPosition(): Promise<GeoFix | null> {
 
 /** This LOG's answer from the server; `queued` when it couldn't reach it (yet); `failed` when nothing could keep it. */
 export type LogOutcome =
-  | { status: 'synced'; accepted: LogAccepted[]; rejected: LogResponse['rejected']; bounties?: LogResponse['bounties']; takes?: LogTake[] }
+  | { status: 'synced'; accepted: LogAccepted[]; rejected: LogResponse['rejected']; bounties?: LogResponse['bounties']; takes?: LogTake[]; walls?: LogResponse['walls'] }
   | { status: 'queued' }
   | { status: 'failed' };
 
@@ -254,7 +254,7 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
       const fix = knownFix === false ? () => Promise.resolve(null) : knownFix ? () => Promise.resolve(knownFix) : getFix;
       const saved = await submit(queue, sends, userId, gym, fix, postLog, () => void refresh());
       const ids = new Set(sends.map((s) => s.clientId));
-      let res: Pick<FlushResult, 'accepted' | 'rejected' | 'bounties' | 'takes'> & { dropped?: string[] };
+      let res: Pick<FlushResult, 'accepted' | 'rejected' | 'bounties' | 'takes' | 'walls'> & { dropped?: string[] };
       if (!saved.stored) {
         // No IndexedDB: it was one direct post, with nothing to retry.
         if (!saved.res) return { status: 'failed' };
@@ -278,7 +278,9 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
       const bounties = (res.bounties ?? []).filter((b) => ids.has(b.clientId));
       // Takes are keyed by wall, not clientId: pass them all through, the capture screen picks its walls.
       const takes = res.takes ?? [];
-      return { status: 'synced', accepted, rejected, ...(bounties.length > 0 ? { bounties } : {}), ...(takes.length > 0 ? { takes } : {}) };
+      // Walls are keyed by wall too: the climb page picks its own.
+      const walls = res.walls ?? [];
+      return { status: 'synced', accepted, rejected, ...(bounties.length > 0 ? { bounties } : {}), ...(takes.length > 0 ? { takes } : {}), ...(walls.length > 0 ? { walls } : {}) };
     },
     [queue, refresh, sync, userId, gym, publishLate],
   );
