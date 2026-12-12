@@ -1,7 +1,8 @@
-// You: the grade pyramid (flash vs sent after tries, over 30 days / 3 months / all time) and personal bests.
+// You: the grade path (all time: what's sent, 5 sends and flashed per grade, and the next step), the grade pyramid (flash vs sent after tries, over 30 days / 3 months / all time) and personal bests.
 import type { Progress, Pyramid } from '@vekt/shared';
 import { useState } from 'react';
 import { bestRows } from './copy';
+import { GradePathList } from './GradePathList';
 import './progress.css';
 import { useProgress } from './useProgress';
 
@@ -101,6 +102,12 @@ export function ProgressSection({ enabled }: { enabled: boolean }) {
   const rows = data ? bestRows(data.bests, data.currentRun) : [];
   return (
     <div data-progress className="lg:grid lg:grid-cols-12">
+      {data && !none && !q.isError && (
+        <section aria-label="Grade path" className={`${header} lg:col-span-12`}>
+          <h2 className="text-[15px] font-semibold">Grade path</h2>
+          <GradePathList pyramid={data.pyramid.all} />
+        </section>
+      )}
       <section aria-label="Grade pyramid" className={`${header} lg:col-span-7`}>
         <h2 className="text-[15px] font-semibold">Grade pyramid</h2>
         {q.isError ? (
