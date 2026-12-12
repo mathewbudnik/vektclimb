@@ -99,14 +99,21 @@ Two things to know before flipping it:
 | 57b13fcb | Step 1: the capture moment on a take shows the wall in its new ink behind it |
 | 15f4df1e | Step 2: Log list stakes on each row, and the race sentence under a picked wall |
 | 556a3c4d | Step 3: the race line on the climb page before you log |
+| 6c279c2d | Step 3 fix: the race line steps aside once a send's result line shows, so the page never says "You hold X" twice |
 
-Tests: typecheck is clean. Web: 3070 passed. Worker: 2806 passed and 1 failed. The failure is `climber-route.test.ts`, "the same after A follows B". It passes when run alone (twice), so it is flaky under load and not touched by this branch.
+Tests: typecheck is clean. Web: 3070 passed. Worker: 2806 passed and 1 failed. The failure is `climber-route.test.ts`, "the same after A follows B". It passes when run alone (twice), so it looks flaky under load. This branch doesn't touch it, but I didn't run it on the base commit to confirm.
+
+### What was clicked through (local, 390 px and 1280 px)
+- Before a send: "2 sends take Comp Wall 13 from Lena", "1 send takes Pearl Portside from Lena", "You hold the Arch · Lena needs 1 send", "Open · one send takes Hummingbird 6".
+- After sends: "+10 XP · 2 more sends take Pearl Portside from Lena", then the capture moment on the third send, at both widths. On desktop the map is on the left and the panel on the right. After Continue: "+25 XP · You took Pearl Portside from Lena".
+- Found and fixed: the race line and the result line both said "You hold Hummingbird 6" after a send.
+- Not explained: the local dev session dropped to signed-out twice during the night. Queued sends synced after signing in again.
 
 ### What to check
 1. **Screenshots** are in the session notes folder, under `territory-core/`.
 2. **Conflict ahead:** commit 213de5ae on `claude/log-kaya-flow` (the icon-motion session) also edits `ClimbScreen.tsx`. Whichever lands second needs a small merge in the result-line area.
 3. **Signed in, on a phone, with the game on:** log a send on a wall someone else holds. The capture moment should show over the tag step, and Continue should come back to the climb page.
-4. **With the game off** (production today) nothing should change. The climb page should still say "Logged 1" and the Log list should show no stakes. Tests cover this; it hasn't been clicked through on live.
+4. **With the game off** (production today) nothing should change. Locally, with the game off, the climb page showed no race line and made no `/state` request. That the result line says "Logged 1" and the Log list shows no stakes is covered by tests only; no send was clicked through with the game off.
 
 ### What's next
 - Steps 4 (today's goals on the session pill) and 5 (grade path on You) are planned above and not started.
