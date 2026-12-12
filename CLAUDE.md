@@ -14,7 +14,7 @@
 
 ## Hard rules
 
-- Plastic is read-only. Reading its GraphQL with the owner's login (`PLASTIC_REFRESH_TOKEN` in `apps/worker/.dev.vars`) is fine; never write to it.
+- Plastic and Kaya must not break (owner, 2026-12-12). Reading Plastic's GraphQL with the owner's login (`PLASTIC_REFRESH_TOKEN` in `apps/worker/.dev.vars`) is fine. VEKT may send a finished setting day to Plastic for that day's walls, doing only what the reset form does by hand. Never edit or delete any other climb in Plastic. The first send is a one-wall test with the owner watching. Details: `docs/plan/screen-inventory.md`, section 1d-2.
 - Never bypass Kaya cert pinning, and don't call Kaya endpoints without the owner's explicit yes.
 - No secrets in the repo or in reports.
 - No deploy, push, merge, remote D1 migration or `--apply` without the owner's yes.
