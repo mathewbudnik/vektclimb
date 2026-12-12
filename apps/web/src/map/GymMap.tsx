@@ -76,6 +76,10 @@ type Props = {
   /** The area the camera is framing: the walls outside it drop back. */
   selectedAreaId?: string | null;
   onSelectArea?: (id: string | null) => void;
+  /** A zone's name was tapped (the camera closes in on it either way). */
+  onZone?: (id: string) => void;
+  /** The part of the screen a framed wall or focused climb is fitted into; default: what the wall sheet leaves free. */
+  freeArea?: (size: [number, number], top: number) => Box;
   /** No connection: the walls are the last map loaded, shown at 45 %. */
   stale?: boolean;
   /** Bounties to mark, already narrowed to the viewer's tier. */
@@ -334,7 +338,7 @@ export const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`
  * callout labels. Gestures move the layers with a CSS
  * transform (compositor only) and commit to the SVG when they end.
  */
-export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, onSelectClimb, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0, tools, keyExtra, sentIds, shown, chipsOff = false, flatWalls = false, zoneLines = false }: Props) {
+export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, onSelectClimb, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0, tools, keyExtra, sentIds, shown, chipsOff = false, flatWalls = false, zoneLines = false, onZone, freeArea = freeRect }: Props) {
   /** Framing keeps clear of the map's controls: at least the old 64 px, more when the controls run lower. */
   const top = Math.max(64, hudBottom + 8);
   const wide = useWide();
@@ -553,7 +557,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
         worlds.set(a, (world = worldAt(payload.walls, { angle: a })));
       }
       if (selectedNow.current && size && minK > 0) {
-        const [fx0, fy0, fx1, fy1] = wallNow.current ? freeRect(size, top) : gymFreeRect(size, top);
+        const [fx0, fy0, fx1, fy1] = wallNow.current ? freeArea(size, top) : gymFreeRect(size, top);
         const cover: Pt = [size[0] / 2 - (fx0 + fx1) / 2, size[1] / 2 - (fy0 + fy1) / 2];
         world = [world[0] + Math.min(0, cover[0]) / minK, world[1] + Math.min(0, cover[1]) / minK, world[2] + Math.max(0, cover[0]) / minK, world[3] + Math.max(0, cover[1]) / minK];
       }
@@ -576,7 +580,8 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
       // A zone's name: the camera closes in on that zone, near enough for its grades to show.
       if (id?.startsWith('zone:')) {
         const walls = areaWalls.get(id.slice(5)) ?? [];
-        const target = size ? frame(walls, [0, top, size[0], size[1] - (wide ? 0 : 72)]) : null;
+        onZone?.(id.slice(5));
+        const target = size ? frame(walls, freeArea === freeRect ? [0, top, size[0], size[1] - (wide ? 0 : 72)] : freeArea(size, top)) : null;
         if (target) {
           pressFeedback('tick');
           const k = Math.max(target.k, limitsAt(target.angle).min * 2.5);
@@ -705,7 +710,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     }
     const wall = payload.walls.find((w) => w.id === selectedWallId);
     // Frame the wall below room for its climb tile, so the tile sits above it.
-    const free = size ? freeRect(size, top) : null;
+    const free = size ? freeArea(size, top) : null;
     const room = tv || !wall || !free ? 0 : tileRoom(holdGroups((byWall.get(wall.id) ?? []).filter(graded)).length, free);
     const target = wall && free ? frame([wall], [free[0], free[1] + room, free[2], free[3]]) : null;
     if (target) handle.tween(target, { duration: 0.5, ease: 'power2.inOut' });
@@ -729,7 +734,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
       // Let go of the climb, still on its wall: the camera glides back out to the whole wall.
       if (was.i < 0 || was.wall !== selectedWallId) return;
       const wall = payload.walls.find((w) => w.id === selectedWallId);
-      const target = wall ? frame([wall], freeRect(size, top)) : null;
+      const target = wall ? frame([wall], freeArea(size, top)) : null;
       if (target) handle.tween(target, { duration: reduced ? 0 : 0.4, ease: 'power2.inOut' });
       return;
     }
@@ -737,7 +742,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     const spot = wall ? pinSpot(wall, focusIndex) : undefined;
     if (!spot) return;
     const c = handle.get();
-    const [x0, y0, x1, y1] = freeRect(size, top);
+    const [x0, y0, x1, y1] = freeArea(size, top);
     const { world, min } = limitsAt(c.angle);
     const k = Math.max(c.k, min * 4);
     // The chip sits `z` up its wall: its floor point goes that far below the middle of the free strip.

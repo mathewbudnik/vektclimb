@@ -21,3 +21,12 @@ describe('withWallParam', () => {
     expect(withWallParam({ wall: 'old' }, 'w2')).toEqual({ wall: 'w2' });
   });
 });
+
+describe('the Log zone param', () => {
+  it('keeps the zone only on the Log screen', async () => {
+    const { homeSearch, zoneFromSearch } = await import('./wallParam');
+    expect(homeSearch({ log: true, zone: 'r1' })).toEqual({ log: true, zone: 'r1' });
+    expect(homeSearch({ zone: 'r1' })).toEqual({});
+    expect(zoneFromSearch({ zone: '' })).toBeNull();
+  });
+});
