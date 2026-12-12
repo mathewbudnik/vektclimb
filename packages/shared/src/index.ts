@@ -45,3 +45,4 @@ export * from './sprayBrowse';
 export * from './sprayReset';
 export * from './spraySocial';
 export * from './sprayLists';
+export * from './sprayLeaderboard';
