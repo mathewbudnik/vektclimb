@@ -5,7 +5,7 @@ Last updated: 2026-12-12.
 
 ## Live now
 
-vektclimb.com runs `main` at `0edae6c0`, deployed 2026-12-12 (version `c5287787`). Every migration in `apps/worker/migrations/` is applied on the live database, up to 0079. 0042 stays off `main` for the setter history import. Production runs with `GAME_OFF_GYMS="*"`, so the territory game is off at every gym.
+vektclimb.com runs `main` at `0edae6c0`, deployed 2026-12-12 (version `c5287787`). `main` is ahead of the live site: the territory-core work (#91) and the `CLAUDE.md` rewrite (#99) are merged but not deployed. Every migration in `apps/worker/migrations/` is applied on the live database, up to 0079. 0042 stays off `main` for the setter history import. Production runs with `GAME_OFF_GYMS="*"`, so the territory game is off at every gym.
 
 ### Shipped 2026-12-10 to 2026-12-12
 
@@ -103,7 +103,7 @@ Checked on the live site at 390 px, signed out: the Log screen and a climb page 
 
 | Work | Branch / session | State |
 |---|---|---|
-| Territory at the core (owner, 2026-12-12: the game drives the logbook). Plan `docs/superpowers/specs/2026-12-12-territory-core-design.md`. Steps 1–5 built: the climb page says what a send did (+XP, takes with the capture moment), Log list stakes, the race line before logging, today's goals on the session pill, and the grade path on You. All but the grade path show only with the game on; production is still `GAME_OFF_GYMS="*"`. | `claude/territory-core-833b5a` | PR #91, open. Needs the owner's review and a call on turning the game on at Silver Street. |
+| Territory at the core (owner, 2026-12-12: the game drives the logbook). Plan `docs/superpowers/specs/2026-12-12-territory-core-design.md`. Steps 1–5 built: the climb page says what a send did (+XP, takes with the capture moment), Log list stakes, the race line before logging, today's goals on the session pill, and the grade path on You. All but the grade path show only with the game on; production is still `GAME_OFF_GYMS="*"`. | merged as #91, 2026-12-12 | On `main`, not deployed. Needs a deploy and the owner's call on turning the game on at Silver Street. |
 | Spray wall hold detection, what is left: outline the whole wall, combine photos, and a dim-and-light picking screen like the mockup. Test photos: steep wall IMG_8319, less steep IMG_8320. | session `spray-wall-detect-holds` | Tap-for-shape is live (#90). Not tried on a real phone, in the native app or with full-size photos. The steep wall has more holds (about 800) than the 600 limit. |
 | Setter plan-a-day redesign: the map in selection, clear zone names, no screens inside screens, a whiteboard-simple day | session `map-and-simplify-the-set` | Waits on the owner's round-4 answers. Direction from 2026-12-11: "an overglorified spreadsheet with buttons". |
 | Momentum business case: pricing research, a business case draft and a what-to-avoid list | `docs/research/momentum-business-case-2026-12-11/` | Drafts, not committed. Waits on Momentum's real spend and a timed reset. |
