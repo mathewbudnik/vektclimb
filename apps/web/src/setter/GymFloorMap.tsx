@@ -7,8 +7,8 @@
 //
 // It moves the way the climber map does, on the same camera (map/useCamera): drag to pan, pinch to zoom toward the
 // fingers, twist to turn it any amount, flick to glide; a mouse drags, scrolls to zoom and Shift-drags to turn. None of
-// that renders: a pan or a pinch writes one transform on the drawing (names and dots hold their size on screen through
-// one CSS variable), a turn writes the new corner points straight into the SVG once a frame, and React redraws only
+// that renders: a pan or a pinch writes one transform on the drawing (and a scale on each name and dot, so they hold
+// their size on screen), a turn writes the new corner points straight into the SVG once a frame, and React redraws only
 // when the map comes to rest, to place the names afresh.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
@@ -319,12 +319,19 @@ export function GymFloorMap({ floor, colors, label, nameOf, onWall, picked, sele
 
   const screenRef = useRef(screen);
   screenRef.current = screen;
+  /** The names and dots, and the scale last written on them. */
+  const sized = useRef<{ els: SVGGElement[]; ik: string }>({ els: [], ik: '1' });
   /** Put the drawing at view `v`: one transform, and the scale that keeps names and dots the size they were drawn at. */
   const place = (v: View) => {
     const g = world.current;
     if (!g) return;
     g.setAttribute('transform', `translate(${v.x} ${v.y}) scale(${v.k})`);
-    g.style.setProperty('--ik', String(drawn.current.view.k / v.k));
+    // Each name and dot is scaled on its own element: a variable on the drawing would restyle every wall each frame.
+    const ik = String(drawn.current.view.k / v.k);
+    if (ik !== sized.current.ik) {
+      sized.current.ik = ik;
+      for (const el of sized.current.els) el.style.scale = ik;
+    }
   };
   const paint = (c: Camera, settled: boolean, idleNow = false) => {
     const v = viewOf(c, screenRef.current);
@@ -352,17 +359,18 @@ export function GymFloorMap({ floor, colors, label, nameOf, onWall, picked, sele
     },
     [],
   );
-  // After every draw: the drawing sits at the camera (a pan made since the last draw is kept), and each name and dot
-  // scales about its own spot, so `--ik` holds its size on screen while the map zooms under it.
+  // After every draw: each name and dot scales about its own spot, and the drawing sits at the camera (a pan made
+  // since the last draw is kept).
   useLayoutEffect(() => {
-    place(viewOf(handle.get(), screenRef.current));
-    for (const el of world.current?.querySelectorAll<SVGGElement>('[data-label], [data-dot]') ?? []) {
+    const els = [...(world.current?.querySelectorAll<SVGGElement>('[data-label], [data-dot]') ?? [])];
+    for (const el of els) {
       const at = el.getAttribute('data-label') !== null ? el.querySelector('text:last-of-type') : el.querySelector('[data-pill]');
       const x = Number(at?.getAttribute('x')) + Number(at?.getAttribute('width') ?? 0) / 2;
       const y = Number(at?.getAttribute('y')) + Number(at?.getAttribute('height') ?? 0) / 2;
       el.style.transformOrigin = `${x}px ${y}px`;
-      el.style.transform = 'scale(var(--ik, 1))';
     }
+    sized.current = { els, ik: '' };
+    place(viewOf(handle.get(), screenRef.current));
   });
 
   const { handle, bind, dragged } = useCamera({
