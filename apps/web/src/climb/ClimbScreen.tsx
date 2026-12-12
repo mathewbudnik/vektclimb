@@ -5,7 +5,7 @@
 // shows. `ClimbView` is route-free (tests render it with the data mocked); `ClimbScreen` is the route.
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useRouter } from '@tanstack/react-router';
-import { gradeLabelOf, holdName, isGymSlug, sessionId, type ClimbPage, type GymPayload, type GymSlug } from '@vekt/shared';
+import { gradeLabelOf, holdName, isGymSlug, sessionId, type ClimbPage, type GymPayload, type GymSlug, type Sessions } from '@vekt/shared';
 import { useState, type ReactNode } from 'react';
 import { dayFor, earliestDay, gymToday } from '../log/checkIn';
 import { saveNote } from '../log/NoteStep';
@@ -25,6 +25,9 @@ import { useGym } from '../gym/GymContext';
 import { notices, type LogResult } from '../map/WallSheet';
 import { ClimbSendResult } from './ClimbSendResult';
 import { ClimbRaceLine } from './ClimbRaceLine';
+import { ClimbGoalLine } from './ClimbGoalLine';
+import { todayGoals } from '../sessions/todayGoals';
+import { useGameOn } from '../gym/useGameOn';
 import { shortDate } from '../map/territoryCopy';
 import { useClimbState, useProjectToggle, useTry } from '../projects/useClimbState';
 import { TagOnly, tagRunFor } from '../log/TagOnly';
@@ -152,6 +155,8 @@ function Actions({ c, gym, youSent, setDate, live }: { c: Facts; gym: GymSlug; y
   const [sheet, setSheet] = useState(false);
   const [more, setMore] = useState(false);
   const [tagRun, setTagRun] = useState<TickRun | null>(null);
+  // Today's goals already met when Done was tapped, so the line after it names only what this send met.
+  const [goalsBefore, setGoalsBefore] = useState<ReadonlySet<string> | null>(null);
   const tries = state?.tries ?? 0;
   const sent = done !== null || youSent || Boolean(sentIds?.has(c.id));
   const name = [holdName(c.holdColor), c.grade].filter(Boolean).join(' ');
@@ -188,6 +193,8 @@ function Actions({ c, gym, youSent, setDate, live }: { c: Facts; gym: GymSlug; y
     const tappedAt = Date.now();
     const day = dayFor(choice.when, GYM_TZ);
     setResult({ sends: 1, xp: 0, state: 'syncing' });
+    const known = qc.getQueryData<Sessions>(SESSIONS_KEY);
+    setGoalsBefore(known ? new Set(todayGoals(known.sessions, c.gymSlug, gymToday(GYM_TZ)).filter((g) => g.met).map((g) => g.id)) : null);
     const outcome: LogOutcome = await log(
       [{ clientId, climbId: c.id, isFlash, isRepeat: false, tappedAt, ...(day ? { day } : {}), ...(choice.tries > 0 ? { tries: choice.tries } : {}) }],
       // Today's position says nothing about an earlier day: that send goes out with none.
@@ -274,6 +281,7 @@ function Actions({ c, gym, youSent, setDate, live }: { c: Facts; gym: GymSlug; y
         </button>
       </div>
       {result && !sheet && <ClimbSendResult result={result} climbId={c.id} wallId={c.wallId} wallName={c.wallName} gymSlug={c.gymSlug} what={name} />}
+      {result?.state === 'saved' && !sheet && goalsBefore && <ClimbGoalLine gym={c.gymSlug} before={goalsBefore} />}
       {!sheet && noticeLines}
       {sheet && (
         <LogSendSheet
@@ -325,9 +333,12 @@ function Actions({ c, gym, youSent, setDate, live }: { c: Facts; gym: GymSlug; y
   );
 }
 
+const goalCount = (goals: { met: boolean }[]) => `${goals.filter((g) => g.met).length} of ${goals.length} goals`;
+
 /** Today's session at this gym, once it has a send or a try: tap for the session's page. */
 function SessionPill({ gym }: { gym: string }) {
   const me = useMe();
+  const gameOn = useGameOn();
   const sessions = useSessions(Boolean(me.data)).data;
   const today = gymToday(GYM_TZ);
   const s = sessions?.sessions.find((x) => x.gym === gym && x.day === today);
@@ -344,7 +355,9 @@ function SessionPill({ gym }: { gym: string }) {
       <span className="flex flex-col leading-tight">
         <span className="text-[14px] font-semibold">Today's session</span>
         <span className="text-[12px] text-fg-muted">
-          {s.sends} {s.sends === 1 ? 'send' : 'sends'} · {s.tries ?? 0} {s.tries === 1 ? 'try' : 'tries'}
+          {s.sends} {s.sends === 1 ? 'send' : 'sends'} ·{' '}
+          {/* With the game on, today's goals take the tries' place (territory-core plan, step 4). */}
+          {gameOn && sessions ? goalCount(todayGoals(sessions.sessions, gym, today)) : `${s.tries ?? 0} ${s.tries === 1 ? 'try' : 'tries'}`}
         </span>
       </span>
     </Link>
