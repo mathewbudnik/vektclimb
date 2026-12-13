@@ -3,6 +3,7 @@
 // docs/prototypes/flick-log/template.html (a radial menu in the manner of Pinterest's, in iOS-style glass).
 // Pointer-only: the wall sheet stays the accessible way to log, so the layer is aria-hidden.
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { useEffect, useRef, useState } from 'react';
 import { GradeSquircle } from '../../design/GradeSquircle';
 import { RemixIcon, type RemixName } from '../../design/remixIcons';
 import type { Pt } from '../model';
@@ -28,6 +29,14 @@ const CLIP_BOX = 'absolute inset-0';
 
 export function PetalMenu({ menu, hover }: { menu: PetalMenuState | null; hover: number | null }) {
   const calm = useReducedMotion();
+  // The stagger belongs to the entrance only: once the petals are in, a hover grows at once.
+  const [entered, setEntered] = useState(false);
+  // An exiting petal still finishes its animation after the menu is gone; that must not count as an entrance.
+  const open = useRef(false);
+  open.current = menu !== null;
+  useEffect(() => {
+    if (!menu) setEntered(false);
+  }, [menu]);
   // A disabled petal is never picked, so hovering one dims nothing.
   const picking = hover !== null && (menu?.enabled[hover] ?? true);
   return (
@@ -69,7 +78,8 @@ export function PetalMenu({ menu, hover }: { menu: PetalMenuState | null; hover:
                     initial={calm ? { opacity: 0 } : { scale: 0.55, opacity: 0 }}
                     animate={{ scale: !calm && picked ? GROW : 1, opacity: rest }}
                     exit={{ opacity: 0, transition: { duration: 0.12 } }}
-                    transition={{ ...SPRING, delay: calm ? 0 : i * 0.03 }}
+                    transition={{ ...SPRING, delay: calm || entered ? 0 : i * 0.03 }}
+                    onAnimationComplete={() => open.current && setEntered(true)}
                   >
                     <div
                       className={CLIP_BOX}
