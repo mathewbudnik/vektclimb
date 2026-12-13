@@ -97,6 +97,9 @@ export function useCamera(options: Options) {
     holdEl: null as Element | null,
     holdId: 0,
     holdAt: [0, 0] as Pt,
+    /** When the press went down (performance.now) and the furthest it has been from there while the menu is open. */
+    holdDownAt: 0,
+    holdDrift: 0,
     holdTimer: undefined as ReturnType<typeof setTimeout> | undefined,
   });
 
@@ -275,6 +278,8 @@ export function useCamera(options: Options) {
         s.holdEl = el;
         s.holdId = e.pointerId;
         s.holdAt = [e.clientX, e.clientY];
+        s.holdDownAt = performance.now();
+        s.holdDrift = 0;
         s.holdTimer = setTimeout(holdFired, HOLD_MS);
       } else if (effect === 'disarm' || effect === 'close') {
         clearHoldTimer();
@@ -291,7 +296,9 @@ export function useCamera(options: Options) {
     const hd = o.current.hold;
     if (prev && hd && s.holdPhase === 'menu') {
       // Keep the finger's stored point current: a second finger landing now pinches from where this one is.
-      s.pointers.set(e.pointerId, local(e));
+      const at = local(e);
+      s.pointers.set(e.pointerId, at);
+      s.holdDrift = Math.max(s.holdDrift, Math.hypot(at[0] - s.start[0], at[1] - s.start[1]));
       hd.onMove([e.clientX, e.clientY]);
       return;
     }
@@ -336,12 +343,12 @@ export function useCamera(options: Options) {
     const hd = o.current.hold;
     if (hd) {
       const wasMenu = s.holdPhase === 'menu';
-      const effect = stepHold(e.type === 'pointercancel' ? { type: 'cancel' } : { type: 'up', pointers: s.pointers.size });
+      const effect = stepHold(e.type === 'pointercancel' ? { type: 'cancel' } : { type: 'up', pointers: s.pointers.size, heldMs: performance.now() - s.holdDownAt, drift: s.holdDrift });
       if (effect !== 'none') clearHoldTimer();
       if (effect === 'release') hd.onEnd([e.clientX, e.clientY]);
-      else if (effect === 'close') hd.onEnd(null);
-      // A hold is never a tap and never flings.
-      if (wasMenu) {
+      else if (effect === 'close' || effect === 'closeTap') hd.onEnd(null);
+      // A hold is never a tap and never flings; a slow tap (closeTap) is a tap, so it runs the tap code below.
+      if (wasMenu && effect !== 'closeTap') {
         s.lastTap = null;
         // A press that stopped a fling or tween left the camera unsettled; this settles it (and does nothing otherwise).
         release();

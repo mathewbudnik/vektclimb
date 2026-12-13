@@ -4,6 +4,8 @@ import type { Pt } from '../model';
 
 /** How long a press must stay on a climb before the menu opens. */
 export const HOLD_MS = 220;
+/** A press that opened the menu and is let go within this long of going down, without drifting, is a tap, not a hold. */
+export const TAP_MAX_MS = 400;
 /** How far a press may drift and still be a hold; past it the press is a pan. */
 export const HOLD_MOVE_PX = 10;
 /** Letting go this close to the climb logs nothing. */
@@ -16,11 +18,12 @@ export type HoldEvent =
   | { type: 'down'; pointers: number; onChip: boolean } // pointers: how many are down after this one
   | { type: 'move'; dist: number } // px from where the first pointer went down
   | { type: 'timer' } // HOLD_MS passed
-  | { type: 'up'; pointers: number } // how many are still down
+  | { type: 'up'; pointers: number; heldMs?: number; drift?: number } // pointers still down; heldMs since going down, drift: furthest px from the down point (menu only)
   | { type: 'cancel' }; // pointercancel
 /** arm: start the hold timer. disarm: clear it. open: show the menu. close: hide it, log nothing.
- *  release: hide it and log what the finger is on. tap: clear the timer; the press was a tap. */
-export type HoldEffect = 'none' | 'arm' | 'disarm' | 'open' | 'close' | 'release' | 'tap';
+ *  release: hide it and log what the finger is on. tap: clear the timer; the press was a tap.
+ *  closeTap: hide the menu, log nothing, and the press was a tap after all (let go soon, never moved). */
+export type HoldEffect = 'none' | 'arm' | 'disarm' | 'open' | 'close' | 'release' | 'tap' | 'closeTap';
 
 export function holdStep(phase: HoldPhase, ev: HoldEvent): { phase: HoldPhase; effect: HoldEffect } {
   const stay = { phase, effect: 'none' as const };
@@ -38,7 +41,10 @@ export function holdStep(phase: HoldPhase, ev: HoldEvent): { phase: HoldPhase; e
       return stay;
     case 'menu':
       if (ev.type === 'down' && ev.pointers >= 2) return { phase: 'pinch', effect: 'close' };
-      if (ev.type === 'up' && ev.pointers === 0) return { phase: 'idle', effect: 'release' };
+      if (ev.type === 'up' && ev.pointers === 0) {
+        const slowTap = ev.heldMs !== undefined && ev.drift !== undefined && ev.heldMs <= TAP_MAX_MS && ev.drift <= HOLD_MOVE_PX;
+        return { phase: 'idle', effect: slowTap ? 'closeTap' : 'release' };
+      }
       if (ev.type === 'cancel') return { phase: 'idle', effect: 'close' };
       return stay;
     case 'pan':

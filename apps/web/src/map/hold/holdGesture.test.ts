@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Pt } from '../model';
-import { CANCEL_PX, HOLD_MOVE_PX, PETAL_REACH_PX, holdStep, pickPetal, type HoldEvent, type HoldPhase } from './holdGesture';
+import { CANCEL_PX, HOLD_MOVE_PX, PETAL_REACH_PX, TAP_MAX_MS, holdStep, pickPetal, type HoldEvent, type HoldPhase } from './holdGesture';
 
 const step = (phase: HoldPhase, ev: HoldEvent) => holdStep(phase, ev);
 
@@ -35,6 +35,16 @@ describe('holdStep', () => {
     expect(step('menu', { type: 'move', dist: 200 })).toEqual({ phase: 'menu', effect: 'none' });
     expect(step('menu', { type: 'up', pointers: 0 })).toEqual({ phase: 'idle', effect: 'release' });
     expect(step('menu', { type: 'cancel' })).toEqual({ phase: 'idle', effect: 'close' });
+  });
+
+  it('menu: a release within TAP_MAX_MS that never drifted past HOLD_MOVE_PX is a slow tap', () => {
+    expect(step('menu', { type: 'up', pointers: 0, heldMs: 300, drift: 0 })).toEqual({ phase: 'idle', effect: 'closeTap' });
+    expect(step('menu', { type: 'up', pointers: 0, heldMs: TAP_MAX_MS, drift: HOLD_MOVE_PX })).toEqual({ phase: 'idle', effect: 'closeTap' });
+  });
+
+  it('menu: a longer hold, or one that drifted, releases as before', () => {
+    expect(step('menu', { type: 'up', pointers: 0, heldMs: TAP_MAX_MS + 1, drift: 0 })).toEqual({ phase: 'idle', effect: 'release' });
+    expect(step('menu', { type: 'up', pointers: 0, heldMs: 300, drift: HOLD_MOVE_PX + 0.1 })).toEqual({ phase: 'idle', effect: 'release' });
   });
 
   it('menu: a second finger closes it into a pinch', () => {

@@ -78,6 +78,50 @@ describe('press-and-hold in useCamera', () => {
     expect(t.onEnd).not.toHaveBeenCalled();
   });
 
+  describe('a slow tap (menu open, released within TAP_MAX_MS without drifting)', () => {
+    it('300 ms in place: closes the menu as a cancel and taps, logs nothing', () => {
+      const t = setup();
+      t.bind.onPointerDown(ev(1, 100, 200));
+      vi.advanceTimersByTime(300);
+      expect(t.onOpen).toHaveBeenCalledOnce();
+      t.bind.onPointerUp(ev(1, 100, 200));
+      expect(t.onEnd).toHaveBeenCalledExactlyOnceWith(null);
+      expect(t.onTap).toHaveBeenCalledOnce();
+    });
+
+    it('600 ms in place: a plain release at the centre, no tap', () => {
+      const t = setup();
+      t.bind.onPointerDown(ev(1, 100, 200));
+      vi.advanceTimersByTime(600);
+      t.bind.onPointerUp(ev(1, 100, 200));
+      expect(t.onEnd).toHaveBeenCalledExactlyOnceWith([100, 200]);
+      expect(t.onTap).not.toHaveBeenCalled();
+    });
+
+    it('300 ms slid to a petal: releases there, no tap', () => {
+      const t = setup();
+      t.bind.onPointerDown(ev(1, 100, 200));
+      vi.advanceTimersByTime(250);
+      t.bind.onPointerMove(ev(1, 190, 170));
+      vi.advanceTimersByTime(50);
+      t.bind.onPointerUp(ev(1, 190, 170));
+      expect(t.onEnd).toHaveBeenCalledExactlyOnceWith([190, 170]);
+      expect(t.onTap).not.toHaveBeenCalled();
+    });
+
+    it('300 ms moved 30 px and back to the centre: no tap', () => {
+      const t = setup();
+      t.bind.onPointerDown(ev(1, 100, 200));
+      vi.advanceTimersByTime(250);
+      t.bind.onPointerMove(ev(1, 130, 200));
+      t.bind.onPointerMove(ev(1, 100, 200));
+      vi.advanceTimersByTime(50);
+      t.bind.onPointerUp(ev(1, 100, 200));
+      expect(t.onEnd).toHaveBeenCalledExactlyOnceWith([100, 200]);
+      expect(t.onTap).not.toHaveBeenCalled();
+    });
+  });
+
   it('a press that moves 12 px pans and never opens', () => {
     const t = setup();
     t.bind.onPointerDown(ev(1, 100, 200));
