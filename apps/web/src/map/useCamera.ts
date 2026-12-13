@@ -5,6 +5,7 @@
 import gsap from 'gsap';
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import { SNAP, clampCamera, flingVelocity, hold, nearestTurn, pinchOf, pinchStep, planUnder, snapAngle, type Camera, type Pinch } from './camera';
+import { HOLD_MS, holdStep, type HoldEffect, type HoldEvent, type HoldPhase } from './hold/holdGesture';
 import type { Box, Pt, View } from './model';
 
 export type CameraHandle = {
@@ -31,6 +32,18 @@ type Options = {
   reduced: boolean;
   /** The gym's opening angle, which the compass returns to. */
   home: number;
+  /** Press-and-hold on something the map can log from. Left out: no hold, as before. */
+  hold?: {
+    /** The holdable element a press landed on, or null. */
+    target: (el: Element | null) => Element | null;
+    /** HOLD_MS passed without the press moving: the menu opens. `at` is the pointer in client px. */
+    onOpen: (el: Element, at: Pt) => void;
+    /** The pointer moved while the menu is open. Client px. */
+    onMove: (at: Pt) => void;
+    /** The menu closes. `at`: where the finger let go (client px); null when it closed without a release
+     *  (a second finger, or pointercancel) and nothing may be logged. */
+    onEnd: (at: Pt | null) => void;
+  };
 };
 
 /** A stage's transform at rest. Never `none`: WebKit repaints a whole layer when its transform goes from none to a value. */
@@ -79,6 +92,12 @@ export function useCamera(options: Options) {
     /** Recent one-finger positions, for the fling. */
     trail: [] as { t: number; p: Pt }[],
     lastTap: null as { t: number; at: Pt } | null,
+    /** Press-and-hold: where the press is heading, the climb it landed on, the pointer, and the timer that opens the menu. */
+    holdPhase: 'idle' as HoldPhase,
+    holdEl: null as Element | null,
+    holdId: 0,
+    holdAt: [0, 0] as Pt,
+    holdTimer: undefined as ReturnType<typeof setTimeout> | undefined,
   });
 
   const clampNow = (c: Camera): Camera => {
@@ -202,6 +221,31 @@ export function useCamera(options: Options) {
     return [e.clientX - r.left, e.clientY - r.top];
   };
 
+  const stepHold = (ev: HoldEvent): HoldEffect => {
+    const s = g.current;
+    const r = holdStep(s.holdPhase, ev);
+    s.holdPhase = r.phase;
+    return r.effect;
+  };
+  const clearHoldTimer = () => {
+    clearTimeout(g.current.holdTimer);
+    g.current.holdTimer = undefined;
+  };
+  /** HOLD_MS went by with the press still: the menu opens and the pointer is ours until it lets go. */
+  const holdFired = () => {
+    const s = g.current;
+    s.holdTimer = undefined;
+    const hd = o.current.hold;
+    if (!hd || stepHold({ type: 'timer' }) !== 'open' || !s.holdEl) return;
+    stop();
+    try {
+      o.current.viewportRef.current?.setPointerCapture(s.holdId);
+    } catch {
+      // The pointer is already gone; the release that follows closes the menu.
+    }
+    hd.onOpen(s.holdEl, s.holdAt);
+  };
+
   const onPointerDown = (e: React.PointerEvent) => {
     const s = g.current;
     if (tw.current?.isActive()) stop();
@@ -222,6 +266,21 @@ export function useCamera(options: Options) {
       s.pinched = true;
       s.moved = true;
     }
+    const hd = o.current.hold;
+    if (hd) {
+      if (s.pointers.size === 1) s.holdPhase = 'idle';
+      const el = s.pointers.size === 1 ? hd.target(e.target as Element) : null;
+      const effect = stepHold({ type: 'down', pointers: s.pointers.size, onChip: el != null });
+      if (effect === 'arm') {
+        s.holdEl = el;
+        s.holdId = e.pointerId;
+        s.holdAt = [e.clientX, e.clientY];
+        s.holdTimer = setTimeout(holdFired, HOLD_MS);
+      } else if (effect === 'disarm' || effect === 'close') {
+        clearHoldTimer();
+        if (effect === 'close') hd.onEnd(null);
+      }
+    }
   };
 
   const onPointerMove = (e: React.PointerEvent) => {
@@ -229,12 +288,23 @@ export function useCamera(options: Options) {
     const prev = s.pointers.get(e.pointerId);
     const screen = o.current.screen;
     const c = cam.current;
+    const hd = o.current.hold;
+    if (prev && hd && s.holdPhase === 'menu') {
+      hd.onMove([e.clientX, e.clientY]);
+      return;
+    }
     if (!prev || !screen) return;
     const p = local(e);
     if (s.pointers.size === 1) {
       // Under a 6 px slop a press is still a tap; past it, the drag takes the whole distance.
+      // A press that may become a hold has a 10 px slop instead; past it the hold is off and the drag takes it all.
       if (!s.moved) {
-        if (Math.hypot(p[0] - s.start[0], p[1] - s.start[1]) < SLOP) return;
+        const dist = Math.hypot(p[0] - s.start[0], p[1] - s.start[1]);
+        if (hd && s.holdPhase === 'pending') {
+          s.holdAt = [e.clientX, e.clientY];
+          if (stepHold({ type: 'move', dist }) !== 'disarm') return;
+          clearHoldTimer();
+        } else if (dist < SLOP) return;
         s.moved = true;
         o.current.viewportRef.current?.setPointerCapture(e.pointerId);
       }
@@ -261,6 +331,19 @@ export function useCamera(options: Options) {
     if (!s.pointers.has(e.pointerId)) return;
     s.pointers.delete(e.pointerId);
     if (s.pointers.size === 1) s.pinch = null;
+    const hd = o.current.hold;
+    if (hd) {
+      const wasMenu = s.holdPhase === 'menu';
+      const effect = stepHold(e.type === 'pointercancel' ? { type: 'cancel' } : { type: 'up', pointers: s.pointers.size });
+      if (effect !== 'none') clearHoldTimer();
+      if (effect === 'release') hd.onEnd([e.clientX, e.clientY]);
+      else if (effect === 'close') hd.onEnd(null);
+      // A hold is never a tap and never flings.
+      if (wasMenu) {
+        s.lastTap = null;
+        return;
+      }
+    }
     if (s.pointers.size > 0) return;
     if (!s.moved && e.type === 'pointerup') {
       const id = o.current.wallOf(s.downEl);
@@ -320,7 +403,13 @@ export function useCamera(options: Options) {
   }, [enabled, viewportRef]);
 
   // Nothing moves after unmount.
-  useEffect(() => stop, []);
+  useEffect(
+    () => () => {
+      clearTimeout(g.current.holdTimer);
+      stop();
+    },
+    [],
+  );
 
   /** True when the gesture that just ended moved the map: the click that follows it is not a tap. */
   const dragged = () => g.current.moved;

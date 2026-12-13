@@ -38,7 +38,8 @@ export function inkOn(hex: string): string {
   return lum > 0.58 ? '#171326' : '#FFFFFF';
 }
 
-export function ClimbsLeft({ marks, selected }: { marks: LeftMark[]; selected: string | null }) {
+/** `hot`: the climb whose chip is hidden while its press-and-hold menu is open (the menu draws it at the centre). */
+export function ClimbsLeft({ marks, selected, hot = null }: { marks: LeftMark[]; selected: string | null; hot?: string | null }) {
   const all = marks.flatMap((m) => m.climbs);
   const radii = new Map(hitRadii(all.map((c) => c.at)).map((r, i) => [all[i]!.id, r]));
   return (
@@ -60,7 +61,7 @@ export function ClimbsLeft({ marks, selected }: { marks: LeftMark[]; selected: s
             </>
           ) : (
             climbs.map((c) => (
-              <g key={c.id} data-left-climb={c.grade} data-climb-id={c.id} data-chip-wall={wallId} data-at={`${c.at[0].toFixed(1)} ${c.at[1].toFixed(1)}`} className="pointer-events-auto cursor-pointer">
+              <g key={c.id} data-left-climb={c.grade} data-climb-id={c.id} data-chip-wall={wallId} data-at={`${c.at[0].toFixed(1)} ${c.at[1].toFixed(1)}`} className="pointer-events-auto cursor-pointer" opacity={c.id === hot ? 0 : undefined}>
                 <circle data-chip-hit cx={c.at[0]} cy={c.at[1]} r={radii.get(c.id) ?? HIT_MIN} fill="transparent" />
                 <rect x={c.at[0] - W / 2} y={c.at[1] - H / 2} width={W} height={H} rx={4} fill={c.hex} stroke="var(--fg)" strokeWidth={1} />
                 <text x={c.at[0]} y={c.at[1] + 3.4} textAnchor="middle" fontSize={9.5} fontWeight={600} fill={inkOn(c.hex)}>
