@@ -90,7 +90,7 @@ function BarBody({ bar, onUndo, onDetails }: { bar: Bar; onUndo(): void; onDetai
   return (
     <>
       {icon && (
-        <span className="grid size-[38px] shrink-0 place-items-center rounded-full bg-yours text-white">
+        <span className="grid size-[38px] shrink-0 place-items-center rounded-full bg-yours text-bg">
           <RemixIcon name={icon} className="size-5" />
         </span>
       )}
