@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VEKT halftone mock-up A: Cut corner</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;500;600&family=Urbanist:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4.6.0/fonts/remixicon.css">
+<link rel="stylesheet" href="../shared/base.css">
+<style>
+/* A. Cut corner: black and white blocks with one cut corner, indigo for the one live thing, stippled photos. */
+:root{--bg:#fff;--fg:#141416;--muted:#62626c;--line:#e2e2e8;--mist:#f1f1f4;--solid:#141416;--on-solid:#fff;--block:#141416;--on-block:#fff;--on-block-muted:#b4b4be;
+  --accent:#6F00FF;--accent-on-bg:#6F00FF;--wall:#eeeef2;--wall-shade:#b9b9c4;--cap:#fbfbfd;--edge:#8a8a96;--cut:20px}
+html[data-theme=dark]{--bg:#121214;--fg:#f4f4f7;--muted:#a0a0ac;--line:#2c2c33;--mist:#1e1e24;--block:#26262e;--on-block:#f4f4f7;--on-block-muted:#a9a9b4;--solid:#f4f4f7;--on-solid:#141416;
+  --accent:#6F00FF;--accent-on-bg:#a878ff;--wall:#3a3a44;--wall-shade:#1c1c22;--cap:#44444f;--edge:#6a6a78}
+.phone{font:400 15px/1.4 'Chivo',system-ui,sans-serif}
+.d{font-family:'Urbanist',sans-serif;font-weight:700;letter-spacing:-.01em}
+.cut{clip-path:polygon(0 0,calc(100% - var(--cut)) 0,100% var(--cut),100% 100%,0 100%);border-radius:14px}
+.block{background:var(--block);color:var(--on-block)}
+.block .mut{color:var(--on-block-muted)}
+.mut{color:var(--muted)}
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:44px;padding:0 18px;border-radius:999px;font-weight:600;font-size:14px;background:var(--block);color:var(--on-block)}
+.pill.acc{background:var(--accent);color:#fff}
+.pill.ghost{background:var(--mist);color:var(--fg)}
+.block .pill{background:color-mix(in srgb,var(--on-block) 14%,transparent);color:var(--on-block)}
+.block .pill.acc{background:var(--accent);color:#fff}
+.cap-l{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+/* map chrome */
+.top{position:absolute;top:14px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;z-index:4}
+.gym{height:44px;padding:0 20px 0 16px;display:flex;align-items:center;gap:6px;font-weight:600;clip-path:polygon(0 0,100% 0,calc(100% - 14px) 100%,0 100%);border-radius:12px 0 0 12px}
+.seg{display:flex;padding:3px;background:var(--mist);border-radius:999px}
+.seg b{font-weight:600;font-size:13px;padding:0 14px;height:38px;display:grid;place-items:center;border-radius:999px;color:var(--muted)}
+.seg b.on{background:var(--solid);color:var(--on-solid)}
+.sess{position:absolute;top:66px;left:12px;z-index:4;font-size:13px;font-weight:500;padding:7px 12px;border-radius:999px;background:var(--mist)}
+.sess i{color:var(--accent-on-bg);font-style:normal;font-weight:600}
+.hint{position:absolute;left:24px;right:24px;bottom:112px;text-align:center;font-size:13px;color:var(--muted);z-index:3}
+.tabs{position:absolute;left:12px;right:12px;bottom:14px;height:60px;border-radius:999px;display:flex;align-items:center;padding:0 6px;z-index:6}
+.tabs a{flex:1;height:48px;border-radius:999px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:var(--on-block-muted);text-decoration:none}
+.tabs a i{font-size:20px;line-height:1}
+.tabs a.on{background:var(--accent);color:#fff}
+/* hold menu: ring segments attached to the climb */
+.menu path{fill:var(--bg);stroke:var(--fg);stroke-width:1.5}
+.menu path.on{fill:var(--accent);stroke:var(--accent)}
+.menu span{font-family:'Urbanist';font-weight:700;font-size:15px}
+.menu span.on{color:#fff;font-size:17px}
+/* confirmation bar */
+.bar{position:absolute;left:12px;right:12px;bottom:84px;padding:14px 14px 14px 16px;z-index:6}
+.bar .row{display:flex;align-items:center;gap:8px}
+.bar .txt{flex:1}
+.bar .txt b{display:block;font:700 19px/1.2 'Urbanist'}
+.bar .txt span{font-size:13px}
+.bar .pill{height:44px;padding:0 14px}
+.more{margin-top:14px;padding-top:12px;border-top:1px solid color-mix(in srgb,var(--on-block) 22%,transparent)}
+.more p{font-size:12px;margin:10px 0 6px}
+.ch{display:flex;gap:6px}
+.ch b{flex:1;height:40px;display:grid;place-items:center;border-radius:999px;font-size:13px;font-weight:600;border:1px solid color-mix(in srgb,var(--on-block) 30%,transparent)}
+.ch b.on{background:var(--on-block);color:var(--block);border-color:var(--on-block)}
+.stars i{font-size:24px;margin-right:6px}
+.note{height:44px;border-radius:10px;border:1px solid color-mix(in srgb,var(--on-block) 30%,transparent);display:flex;align-items:center;padding:0 12px;font-size:14px}
+/* climb sheet */
+.sheet{position:absolute;left:0;right:0;bottom:0;top:250px;background:var(--bg);padding:18px 16px 0;border-radius:18px 0 0 0;--cut:34px;z-index:5;clip-path:polygon(0 0,calc(100% - var(--cut)) 0,100% var(--cut),100% 100%,0 100%)}
+.sheet h2{font:800 34px/1 'Urbanist';display:flex;align-items:center;gap:10px;margin:6px 0 4px}
+.sw{width:18px;height:18px;border-radius:50%;border:1px solid rgba(18,18,20,.4);flex:none}
+.log3{display:flex;gap:8px;margin:16px 0}
+.log3 .pill{flex:1;height:50px;font-size:15px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.card{background:var(--mist);padding:12px;font-size:14px}
+.card .cap-l{display:block;margin-bottom:8px;color:var(--muted)}
+.kv{display:flex;justify-content:space-between;margin-top:2px}
+.vote{display:flex;height:8px;gap:2px;margin:6px 0 4px}
+.vote i{background:var(--fg);opacity:.25;border-radius:2px}
+.vote i.on{opacity:1;background:var(--accent-on-bg)}
+.line{display:flex;align-items:center;justify-content:space-between;height:50px;border-bottom:1px solid var(--line);font-weight:500}
+.cm{padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.cm b{font-weight:600}
+/* you */
+.pad{position:absolute;inset:0 0 88px 0;overflow:hidden;padding:14px 12px 0}
+.crest{height:214px;position:relative;--cut:46px;overflow:hidden}
+.crest .img{position:absolute;right:0;top:0;bottom:0;width:176px}
+.crest .who{position:absolute;left:16px;top:16px;right:180px}
+.crest h1{font:800 46px/1 'Urbanist';margin-bottom:8px}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--accent);color:#fff;margin-top:10px}
+.dna{display:flex;align-items:center;gap:8px;margin:12px 0 4px;background:var(--mist);padding:8px 14px 8px 4px;--cut:20px}
+.dna img{height:150px;width:112px;object-fit:contain}
+.dna h3{font:700 22px/1.1 'Urbanist';margin-bottom:4px}
+.sec{display:flex;justify-content:space-between;align-items:baseline;margin:14px 4px 4px}
+.sec h3{font:700 19px/1 'Urbanist'}
+.gp{display:flex;align-items:center;gap:6px;height:46px;border-bottom:1px solid var(--line);padding:0 4px;font-size:13px}
+.gp b{width:34px;font:700 16px 'Urbanist'}
+.gp span{padding:5px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.gp span.on{background:var(--solid);color:var(--on-solid);border-color:var(--solid)}
+.gp em{margin-left:auto;font-style:normal;font-weight:600;color:var(--accent-on-bg)}
+/* image moments */
+.full{position:absolute;inset:0}
+.a-climber{background-image:url(../assets/a-climber.jpg)}
+.a-hand{background-image:url(../assets/a-hand.jpg)}
+.moment .img{position:absolute;inset:0 0 300px 0}
+.moment .panel{position:absolute;left:0;right:0;bottom:0;height:330px;padding:26px 20px 20px;--cut:56px;border-radius:0}
+.moment h1{font:800 68px/.95 'Urbanist';letter-spacing:-.02em}
+.moment .xp{font:700 22px 'Urbanist';margin:10px 0 2px}
+.moment .btns{position:absolute;left:20px;right:20px;bottom:24px;display:flex;gap:8px}
+.moment .btns .pill{flex:1;height:52px;font-size:15px}
+.onb .img{position:absolute;inset:0 0 342px 0}
+.onb .panel{position:absolute;left:0;right:0;bottom:0;height:372px;padding:22px 20px;--cut:56px;border-radius:0;overflow:hidden}
+.onb p{font-size:17px;line-height:1.35;max-width:300px}
+.onb .btns{display:flex;flex-direction:column;gap:8px;margin-top:18px;position:relative;z-index:2}
+.onb .btns .pill{height:52px;font-size:15px}
+.onb .mark{position:absolute;left:10px;bottom:-52px;font:800 172px/1 'Urbanist';letter-spacing:-.04em;color:var(--on-block)}
+.empty{position:absolute;inset:0 0 88px 0;padding:14px 16px}
+.empty h2{font:800 30px/1 'Urbanist';margin:6px 0 16px}
+.empty .img{height:300px;--cut:46px}
+.empty h3{font:700 24px/1.1 'Urbanist';margin:18px 0 6px}
+</style>
+</head>
+<body>
+<header class="dir">
+  <h1>A. Cut corner</h1>
+  <p>From the yellow and black brand board. Black and white blocks with one cut corner, heavy rounded type, black pill buttons. Indigo marks only the one live thing on a screen (the option under your thumb, the active tab, the next step). Photos are printed as black dots on indigo and sit on You, the send moment, onboarding and empty states. The map and lists are flat.</p>
+  <ul>
+    <li>Tabs go from five to four: Map, Gym, Feed, You. The Log tab is removed.</li>
+    <li>The Log screen's climb list and filters move behind a Map / List switch at the top of the map.</li>
+    <li>A climb's details open as a sheet over the map, so the map never leaves the screen.</li>
+    <li>Today's session (count and goals) opens from the pill under the gym name. Logging a past day moves to the climb sheet.</li>
+  </ul>
+</header>
+
+<figure><figcaption>1. Map, holding a climb. Thumb has slid to Send.</figcaption>
+<div class="phone" data-screen="map-menu">
+  <div class="mapwrap" data-state="menu" data-fy=".56" data-sent="151,127">
+    <svg class="map"></svg>
+    <div class="menu">
+      <svg><path data-w="30,100,-158,-116"/><path class="on" data-w="30,110,-114,-66"/><path data-w="30,100,-64,-22"/></svg>
+      <span data-at="66,-137">Flash</span><span class="on" data-at="72,-90">Send</span><span data-at="66,-43">Try</span>
+    </div>
+  </div>
+  <div class="topfade"></div>
+  <div class="top"><div class="gym block">Silver Street <i class="ri-arrow-down-s-line"></i></div><div class="seg"><b class="on">Map</b><b>List</b></div></div>
+  <div class="sess">Today <i>2 sends</i> · 1 try</div>
+  <nav class="tabs block"><a class="on"><i class="ri-map-2-line"></i>Map</a><a><i class="ri-building-line"></i>Gym</a><a><i class="ri-home-5-line"></i>Feed</a><a><i class="ri-user-line"></i>You</a></nav>
+</div></figure>
+
+<figure><figcaption>2. Let go. The climb is logged and a bar confirms it.</figcaption>
+<div class="phone" data-screen="map-sent">
+  <div class="mapwrap" data-state="sent" data-fy=".56" data-sent="151,127"><svg class="map"></svg></div>
+  <div class="topfade"></div>
+  <div class="top"><div class="gym block">Silver Street <i class="ri-arrow-down-s-line"></i></div><div class="seg"><b class="on">Map</b><b>List</b></div></div>
+  <div class="sess">Today <i>3 sends</i> · 1 try</div>
+  <div class="bar block cut"><div class="row"><div class="txt"><b>Sent V5</b><span class="mut">Hummingbird 7 · +25 XP</span></div><button class="pill">Add more</button><button class="pill">Undo</button></div></div>
+  <nav class="tabs block"><a class="on"><i class="ri-map-2-line"></i>Map</a><a><i class="ri-building-line"></i>Gym</a><a><i class="ri-home-5-line"></i>Feed</a><a><i class="ri-user-line"></i>You</a></nav>
+</div></figure>
+
+<figure><figcaption>3. "Add more" opens the optional extras in the same bar.</figcaption>
+<div class="phone" data-screen="map-more">
+  <div class="mapwrap" data-state="sent" data-fy=".3" data-sent="151,127"><svg class="map"></svg></div>
+  <div class="topfade"></div>
+  <div class="top"><div class="gym block">Silver Street <i class="ri-arrow-down-s-line"></i></div><div class="seg"><b class="on">Map</b><b>List</b></div></div>
+  <div class="bar block cut"><div class="row"><div class="txt"><b>Sent V5</b><span class="mut">Hummingbird 7 · +25 XP</span></div><button class="pill">Undo</button></div>
+    <div class="more">
+      <p class="mut">How did the grade feel?</p><div class="ch"><b>Softer</b><b class="on">As set</b><b>Harder</b></div>
+      <p class="mut">Rate the climb</p><div class="stars"><i class="ri-star-fill"></i><i class="ri-star-fill"></i><i class="ri-star-fill"></i><i class="ri-star-fill"></i><i class="ri-star-line"></i></div>
+      <p class="mut">Note (only you see it)</p><div class="note mut">Heel hook at the lip</div>
+      <button class="pill acc" style="width:100%;margin-top:14px;height:48px">Done</button>
+    </div></div>
+  <nav class="tabs block"><a class="on"><i class="ri-map-2-line"></i>Map</a><a><i class="ri-building-line"></i>Gym</a><a><i class="ri-home-5-line"></i>Feed</a><a><i class="ri-user-line"></i>You</a></nav>
+</div></figure>
+
+<figure><figcaption>4. Tap a climb: its details, as a sheet over the map.</figcaption>
+<div class="phone" data-screen="climb">
+  <div class="mapwrap" data-state="hot" data-fy=".16" data-k="2.1"><svg class="map"></svg></div>
+  <div class="sheet">
+    <span class="cap-l mut">Hummingbird / Hummingbird 7</span>
+    <h2><i class="sw" style="background:#fc28fc"></i>Pink V5</h2>
+    <p class="mut">4th from left · Set 12 Nov · 9 sends</p>
+    <div class="log3"><button class="pill ghost">Flash</button><button class="pill acc">Send</button><button class="pill ghost">Try</button></div>
+    <div class="two">
+      <div class="card cut"><span class="cap-l">Your history</span><div class="kv"><span>Tries</span><b>2</b></div><div class="kv"><span>Sent</span><b>–</b></div></div>
+      <div class="card cut"><span class="cap-l">Grade feel</span><div class="vote"><i style="flex:2"></i><i class="on" style="flex:6"></i><i style="flex:1"></i></div><span class="mut" style="font-size:13px">6 of 9 say as set</span></div>
+    </div>
+    <div class="line"><span><i class="ri-star-fill"></i> 4.2 · 9 ratings</span><i class="ri-arrow-right-s-line"></i></div>
+    <div class="line"><span>Log for another day</span><i class="ri-calendar-line"></i></div>
+    <div class="line"><span>Add to list</span><i class="ri-add-line"></i></div>
+    <div class="cm"><b>Lena</b> <span class="mut">· 2 days ago</span><br>Left heel early, then it is one move.</div>
+    <div class="cm"><b>Sam</b> <span class="mut">· 5 days ago</span><br>Felt hard for the grade until I found the knee.</div>
+  </div>
+</div></figure>
+
+<figure><figcaption>5. You. Stippled photo in the crest, the DNA helix unchanged.</figcaption>
+<div class="phone" data-screen="you">
+  <div class="pad">
+    <div class="crest block cut"><div class="img a-hand"><span class="sample">Sample photo, not final</span></div>
+      <div class="who"><h1>Mat</h1><span class="mut">Level 7 in Core<br>480 XP to level 8</span><br><span class="tag">Undertow</span></div></div>
+    <div class="dna cut"><img class="helix" alt="Climber DNA helix"><div><span class="cap-l mut">Climber DNA</span><h3>Undertow</h3><span class="mut" style="font-size:13px">Strongest pair: Overhang + Heel hook, V5. Tap to see every skill.</span></div></div>
+    <div class="sec"><h3>Grade path</h3><span class="mut" style="font-size:13px">Logbook <i class="ri-arrow-right-s-line"></i></span></div>
+    <div class="gp"><b>V6</b><span>Sent</span><span>5 sends</span><span>Flash</span></div>
+    <div class="gp"><b>V5</b><span class="on">Sent</span><span>5 sends</span><span>Flash</span><em>2 to go</em></div>
+    <div class="gp"><b>V4</b><span class="on">Sent</span><span class="on">5 sends</span><span>Flash</span></div>
+    <div class="gp"><b>V3</b><span class="on">Sent</span><span class="on">5 sends</span><span class="on">Flash</span></div>
+    <div class="gp"><b>V2</b><span class="on">Sent</span><span class="on">5 sends</span><span class="on">Flash</span></div>
+  </div>
+  <nav class="tabs block"><a><i class="ri-map-2-line"></i>Map</a><a><i class="ri-building-line"></i>Gym</a><a><i class="ri-home-5-line"></i>Feed</a><a class="on"><i class="ri-user-line"></i>You</a></nav>
+</div></figure>
+
+<figure><figcaption>6. Send moment, for a first at a grade or a wall taken. Ordinary sends only get the bar.</figcaption>
+<div class="phone moment" data-screen="send">
+  <div class="img a-climber"><span class="sample">Sample photo, not final</span></div>
+  <div class="panel block cut"><span class="cap-l mut">First V5</span><h1>Sent V5</h1><div class="xp">+25 XP</div><span class="mut">You took Hummingbird from Lena</span>
+    <div class="btns"><button class="pill">Add more</button><button class="pill acc">Done</button></div></div>
+</div></figure>
+
+<figure><figcaption>7. Onboarding, first screen.</figcaption>
+<div class="phone onb" data-screen="onboard">
+  <div class="img a-hand"><span class="sample">Sample photo, not final</span></div>
+  <div class="panel block cut"><p>Log every climb at your gym from the map. Hold a climb, slide, let go.</p>
+    <div class="btns"><button class="pill acc">Get started</button><button class="pill">I have an account</button></div>
+    <div class="mark">vekt</div></div>
+</div></figure>
+
+<figure><figcaption>8. Empty state: Feed before you follow anyone.</figcaption>
+<div class="phone" data-screen="empty">
+  <div class="empty"><h2>Feed</h2>
+    <div class="img a-climber cut"><span class="sample">Sample photo, not final</span></div>
+    <h3>No sessions yet</h3><p class="mut">Follow climbers at Silver Street and their sessions show up here.</p>
+    <button class="pill acc" style="margin-top:16px">Find climbers</button></div>
+  <nav class="tabs block"><a><i class="ri-map-2-line"></i>Map</a><a><i class="ri-building-line"></i>Gym</a><a class="on"><i class="ri-home-5-line"></i>Feed</a><a><i class="ri-user-line"></i>You</a></nav>
+</div></figure>
+
+<script src="../shared/map-data.js"></script>
+<script src="../shared/shell.js"></script>
+<script>document.querySelectorAll('img.helix').forEach(i=>i.src='../assets/helix-'+document.documentElement.dataset.theme+'.png')</script>
+</body>
+</html>
