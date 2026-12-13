@@ -175,15 +175,20 @@ describe('press-and-hold in useCamera', () => {
     expect(t.viewport.setPointerCapture).not.toHaveBeenCalled();
   });
 
-  it('settles the camera after a hold that stopped a tween', () => {
-    const t = setup(true, false);
-    t.handle.tween({ cx: 600 }, { duration: 1, ease: 'none' });
-    vi.advanceTimersByTime(200);
-    expect(t.paint).toHaveBeenLastCalledWith(expect.anything(), false, false);
-    t.bind.onPointerDown(ev(1, 100, 200));
-    vi.advanceTimersByTime(HOLD_MS);
-    t.bind.onPointerUp(ev(1, 100, 200));
-    expect(t.paint.mock.lastCall?.[1]).toBe(true);
+  describe.each([
+    ['a hold past TAP_MAX_MS (plain cancel)', 600],
+    ['a 300 ms slow tap', 300],
+  ])('settles the camera after %s that stopped a tween', (_name, heldMs) => {
+    it('ends with a settled paint', () => {
+      const t = setup(true, false);
+      // Seek the tween by hand: its onUpdate paints the camera unsettled, whatever gsap's clock is doing.
+      t.handle.tween({ cx: 600 }, { duration: 1, ease: 'none' }).progress(0.2);
+      expect(t.paint).toHaveBeenLastCalledWith(expect.anything(), false, false);
+      t.bind.onPointerDown(ev(1, 100, 200));
+      vi.advanceTimersByTime(heldMs);
+      t.bind.onPointerUp(ev(1, 100, 200));
+      expect(t.paint.mock.lastCall?.[1]).toBe(true);
+    });
   });
 
   it('pinches from where finger 1 slid to during the menu', () => {
