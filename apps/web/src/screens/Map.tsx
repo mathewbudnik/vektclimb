@@ -52,6 +52,13 @@ import { useWide, WallSheet } from '../map/WallSheet';
 import { SinceLastVisit } from '../replay/SinceLastVisit';
 import { mapSides, useMyReports } from '../safety/useNameFor';
 import { useMe } from '../session';
+import { sendFailed } from '../climb/sendResult';
+import { MapCapture, captureRun, type CaptureRun } from '../map/hold/MapCapture';
+import { LogBar } from '../map/hold/LogBar';
+import { PetalMenu } from '../map/hold/PetalMenu';
+import { sideOf, usePetalSide } from '../map/hold/petalSide';
+import { useHoldMenu } from '../map/hold/useHoldMenu';
+import { useMapLog, type MapLogClimb } from '../map/hold/useMapLog';
 import { useSent } from '../sent/useSent';
 import { activeCount, cleared, progressIds, shownIds } from '../filters/climbFilter';
 import { FilterButton, FilterSheet } from '../filters/FilterSheet';
@@ -348,6 +355,53 @@ export function MapScreen() {
   }, [selected]);
 
   const payload = gym.data;
+  // Hold a climb's chip: a menu to log Flash, Send or Try, then a bar with Undo (map/hold).
+  const layerRef = useRef<HTMLDivElement>(null);
+  const [petalSide] = usePetalSide();
+  const [mapCapture, setMapCapture] = useState<CaptureRun | null>(null);
+  const perSend = payload?.gym.config.atTierPoints ?? 100;
+  const userId = me.data?.profileComplete ? me.data.id : null;
+  const mapLog = useMapLog({
+    gym: slug,
+    userId,
+    signedIn,
+    gameOn,
+    perSend,
+    sentIds: sent.data,
+    onSettled,
+    onOutcome: (climb, outcome) => {
+      const run = captureRun(climb, outcome, { gameOn, me: userId, perSend });
+      if (run) setMapCapture(run);
+    },
+  });
+  const climbOf = (climbId: string, wallId: string): MapLogClimb | null => {
+    const c = payload?.climbs.find((k) => k.id === climbId);
+    const w = payload?.walls.find((k) => k.id === wallId);
+    if (!c || !w) return null;
+    return { id: c.id, wallId: w.id, wallName: w.name, grade: /^V\d+$/.test(c.grade) ? c.grade : `V${c.gradeNumeric}`, hold: c.holdColor, hold2: c.holdColor2 };
+  };
+  const holdMenu = useHoldMenu({
+    layerRef,
+    side: sideOf(petalSide),
+    climbOf,
+    canFlash: (id) => mapLog.triesOf(id) === 0,
+    canLog: userId !== null,
+    onPick: (action, climb) => (action === 'try' ? mapLog.logTry(climb) : mapLog.logSend(climb, action === 'flash')),
+    onOpen: mapLog.warm,
+    // Signed out or profile unfinished: a send is blocked with the sign-in note on the bar, nothing is logged.
+    onBlocked: (climb) => mapLog.logSend(climb, false),
+  });
+  const openDetails = async () => {
+    const climb = mapLog.bar?.climb;
+    const outcome = await mapLog.openDetails();
+    if (!outcome || sendFailed(outcome) || !climb) return;
+    mapLog.dismiss();
+    void navigate({ to: '/climb/$id', params: { id: climb.id }, hash: 'rate', state: { from: 'map' } as never });
+  };
+  const sentOnMap = useMemo(() => {
+    if (mapLog.localSent.size === 0) return sent.data;
+    return sent.data ? new Set([...sent.data, ...mapLog.localSent]) : mapLog.localSent;
+  }, [sent.data, mapLog.localSent]);
   // The climber's filter. Stale colours and tags are dropped in memory only; storage changes when they change it.
   const [storedFilter, setFilter] = useClimbFilter(slug);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -523,7 +577,9 @@ export function MapScreen() {
           view={view}
           crewMap={gameOn ? live.territory?.crewMap : undefined}
           hudBottom={hudAway ? 0 : hudBottom}
-          sentIds={sent.data}
+          sentIds={sentOnMap}
+          hold={holdMenu.hold}
+          hotClimbId={holdMenu.hotClimbId}
           shown={shown}
           chipsOff={Boolean(tick || payoff)}
           flatWalls={!gameOn}
@@ -572,6 +628,11 @@ export function MapScreen() {
         </div>
         {/* A focused climb: a tap anywhere on the map above the sheet lets go of it (the map itself is inert under a phone's sheet). */}
         {wall && picked && !wide && <button type="button" data-focus-off aria-label="Let go of the climb" onClick={() => setPicked(null)} className="absolute inset-0 cursor-default" />}
+        <div ref={layerRef} data-hold-layer className="pointer-events-none absolute inset-0 z-40">
+          <PetalMenu menu={holdMenu.menu} hover={holdMenu.hover} />
+          <LogBar bar={mapLog.bar} onUndo={mapLog.undo} onDetails={() => void openDetails()} />
+        </div>
+        {mapCapture && me.data && <MapCapture run={mapCapture} payload={payload} gymName={info.name} me={me.data.id} onDone={() => setMapCapture(null)} />}
         {logging && (
           <div className="pointer-events-none absolute inset-0 z-[5] [&>*]:pointer-events-auto">
             <LogList
