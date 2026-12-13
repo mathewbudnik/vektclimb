@@ -14,8 +14,11 @@ interface TryDB extends DBSchema {
   tries: { key: number; value: QueuedTry };
 }
 
-/** A flush's outcome: rows the server answered (or refused for good), rows still waiting, and whether the session is the reason. */
-export type TryFlush = { answered: number; left: number; blocked: boolean };
+/**
+ * A flush's outcome: rows the server answered (or refused for good), rows still waiting, whether the session is the
+ * reason, and the climb ids of rows the server answered 409 to (the climb was already sent, so the try did not count).
+ */
+export type TryFlush = { answered: number; left: number; blocked: boolean; sent: string[] };
 
 export type TryQueue = {
   /** Saves a tap. Rejects when this browser has no usable IndexedDB. */
@@ -52,6 +55,7 @@ export function createTryQueue(name = 'vekt-tries'): TryQueue {
     const [keys, rows] = await Promise.all([tx.store.getAllKeys(), tx.store.getAll()]);
     const mine = keys.map((key, i) => ({ key, row: rows[i]! })).filter(({ row }) => row.userId === userId);
     let answered = 0;
+    const sent: string[] = [];
     for (const [i, { key, row }] of mine.entries()) {
       let res: Response;
       try {
@@ -62,13 +66,14 @@ export function createTryQueue(name = 'vekt-tries'): TryQueue {
           body: JSON.stringify({ delta: row.delta, at: row.at }),
         });
       } catch {
-        return { answered, left: mine.length - i, blocked: false };
+        return { answered, left: mine.length - i, blocked: false, sent };
       }
-      if (!res.ok && !FINAL.has(res.status)) return { answered, left: mine.length - i, blocked: res.status === 401 || res.status === 403 };
+      if (!res.ok && !FINAL.has(res.status)) return { answered, left: mine.length - i, blocked: res.status === 401 || res.status === 403, sent };
       await d.delete(STORE, key);
       answered++;
+      if (res.status === 409) sent.push(row.climbId);
     }
-    return { answered, left: 0, blocked: false };
+    return { answered, left: 0, blocked: false, sent };
   }
 
   let chain: Promise<unknown> = Promise.resolve();
@@ -88,7 +93,7 @@ export function createTryQueue(name = 'vekt-tries'): TryQueue {
       }
     },
     flush(userId) {
-      const run = chain.then(() => flushOnce(userId)).catch((): TryFlush => ({ answered: 0, left: 0, blocked: false }));
+      const run = chain.then(() => flushOnce(userId)).catch((): TryFlush => ({ answered: 0, left: 0, blocked: false, sent: [] }));
       chain = run;
       return run;
     },

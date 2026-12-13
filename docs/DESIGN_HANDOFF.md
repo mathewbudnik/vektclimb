@@ -39,3 +39,14 @@ To avoid merge/overwrite conflicts, we **did not touch**:
 - Never drop `data-climb-grade`, `data-state`, `data-crew-name`, `data-invite-code`, `data-crew-score`, `data-roster`, `data-held-walls`, `data-feed`, `data-feed-item`, or `data-reaction` attributes—Playwright E2E suites assert directly on them.
 - Log screen (owner, 2026-12-11, a close copy of Kaya's gym log): `?log=true` keeps the map on top with `[data-log-list]` below (`[data-log-title]`, `[data-log-clear]`, `[data-log-chip]`, `[data-log-row]` per climb); `?zone=` holds the zone. The climb page has `[data-climb-hero]`, `[data-climb-crumb]`, `[data-climb-history]`, `[data-climb-map]`, `[data-log-send]` (now opens `[data-log-sheet]`: `[data-log-star]`, `[data-log-style]`, `[data-log-tries]`, `[data-log-vote]`, `[data-log-note]`, `[data-log-done]`), `[data-climb-try]` (one tap), `[data-climb-more]`, and `[data-session-pill]`. `[data-log-picker]`, `[data-log-wall]`, `[data-log-zone]` and the climb page's `[data-log-flash]` / `[data-try-strip]` are gone.
 - Keep `Rank 7 / Floor 7` consistently named **`Terranova`** (`Moravský Kras, CZ`, `#FF4E2A`) across all fixtures and UI copy.
+
+## 5. Hold-to-log menu on the map (`2026-12-13`)
+Press and hold a grade chip on the climber map (the Individual Map and the Log screen's map) and a menu of three petals opens around it: Flash, Send, Try. Slide onto one and let go to log it; let go near the chip or on nothing and nothing is logged. A quick tap still opens the climb. Playwright asserts on these (`apps/web/e2e/petal-log.spec.ts`), so keep them:
+- `[data-hold-layer]` — the layer over the map that holds the menu and the bar (`z-40`, above the HUD and tools).
+- `[data-petal-veil]` — the soft veil behind the open menu.
+- `[data-petal-menu]` with `data-side="east"` or `"west"` — the open menu, and which way its petals fan out. It has no size of its own: its petals are placed around it, so test it as attached, not visible.
+- `[data-petal="flash|send|try"]` — one petal. `data-petal-hover` is set while the finger is on it; `data-petal-disabled` when it cannot be picked (Flash once the climb has tries).
+- `[data-petal-label]` — the petal's name. `[data-petal-core]` — the climb's grade at the middle.
+- `[data-log-bar="send|try|note"]` with `data-log-phase="held|posting|saved|queued|failed"` (sends only) — the bar after a log. A send waits 6 s with Undo showing, then posts. `[data-log-bar-title]` and `[data-log-bar-sub]` are its two lines.
+- `[data-log-undo]` — takes the send (or the try) back. `[data-log-details]` — posts a held send at once and opens the climb page at `#rate`.
+- `[data-petal-side="right|left"]` — the two options in Settings for which side the menu opens (stored as `vekt.petalSide`, `right` by default).

@@ -4,7 +4,7 @@
 // the wall (territory-core plan 2026-12-12, which reverses the game-free climb page); with it off, nothing of the game
 // shows. `ClimbView` is route-free (tests render it with the data mocked); `ClimbScreen` is the route.
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useParams, useRouter } from '@tanstack/react-router';
+import { Link, useParams, useRouter, useRouterState } from '@tanstack/react-router';
 import { gradeLabelOf, holdName, isGymSlug, sessionId, type ClimbPage, type GymPayload, type GymSlug, type Sessions } from '@vekt/shared';
 import { useEffect, useState, type ReactNode } from 'react';
 import { dayFor, earliestDay, gymToday } from '../log/checkIn';
@@ -35,6 +35,7 @@ import { TagOnly, tagRunFor } from '../log/TagOnly';
 import type { TickRun } from '../log/TickMoment';
 import { skillLabel } from '../log/tags';
 import { cachedFix, useLogQueue, type LogOutcome } from '../log/useLogQueue';
+import { sendFailed } from './sendResult';
 import { ListsGate } from '../lists/AddToList';
 import { useMe } from '../session';
 import { MissingClimbLink } from '../missing/MissingClimbLink';
@@ -53,8 +54,7 @@ const band = 'h-2 shrink-0 bg-tile';
 /** The map with this climb's wall open. */
 export const mapHref = (wallId: string, gym: string): string => `/?wall=${encodeURIComponent(wallId)}&gym=${encodeURIComponent(gym)}`;
 
-/** A log that saved nothing: it failed outright, or the server refused the send. Queued (saved offline) is not. */
-export const sendFailed = (o: LogOutcome): boolean => o.status === 'failed' || (o.status === 'synced' && o.accepted.length === 0);
+export { sendFailed };
 
 /** The map marks the history entry it opens this page from, so Back can pop to the open wall. */
 export const cameFromMap = (state: unknown): boolean => (state as { from?: unknown } | null | undefined)?.from === 'map';
@@ -474,6 +474,12 @@ function Body({ id }: { id: string }) {
   const go = (href: string) => void router.navigate({ href });
   const state = useClimbPage(id);
   const { slug } = useGym();
+  // "Add details" from the map links to #rate, but the rating panel only exists once the page has loaded: scroll to it once, then.
+  const hash = useRouterState({ select: (st) => st.location.hash });
+  const hasRatePanel = state.kind === 'page';
+  useEffect(() => {
+    if (hash === 'rate' && hasRatePanel) document.getElementById('rate')?.scrollIntoView({ block: 'start' });
+  }, [hash, hasRatePanel]);
   if (state.kind === 'loading') return <Quiet><p className="text-[15px] text-fg-muted" aria-busy="true">Loading the climb</p></Quiet>;
   if (state.kind === 'error')
     return (
@@ -499,7 +505,11 @@ function Body({ id }: { id: string }) {
       {!p || p.live ? <Actions c={c} gym={asGym(c.gymSlug, slug)} youSent={p?.youSent ?? false} setDate={p?.setDate ?? null} live={p?.live ?? false} /> : null}
       {!p || p.live ? <ClimbTimer key={c.id} climbId={c.id} /> : null}
       {p?.live ? <ListsGate climbId={p.id} /> : null}
-      {p && <RatingPanel p={p} />}
+      {p && (
+        <div id="rate">
+          <RatingPanel p={p} />
+        </div>
+      )}
       {p && <Details p={p} />}
       {p && <ClimbComments p={p} go={go} />}
       {p?.live ? <ReportGate id={p.id} /> : null}
