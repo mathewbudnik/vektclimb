@@ -2,7 +2,7 @@
 // anchors and routes per anchor (and the gym's rope rotation); on a rope wall everyone sees the set's routes by anchor
 // with the lead / top-rope filter, and can strip by anchor. At a boulder-only gym it renders nothing.
 import { useState } from 'react';
-import { anchorLayout, defaultPlaces, gradeLabelOf, gymInfo, isGymSlug, ROPE_LIMIT_WEEKS, ROPE_TARGET_WEEKS, type SetterRole, type SetterSet, type SetterWall, type WallKind } from '@vekt/shared';
+import { anchorLayout, defaultPlaces, gradeLabelOf, gymInfo, isGymSlug, realGymSlug, ROPE_LIMIT_WEEKS, ROPE_TARGET_WEEKS, type SetterRole, type SetterSet, type SetterWall, type WallKind } from '@vekt/shared';
 import { pill } from '../../design/pill';
 import { useSetterGym } from '../api';
 import { saveRopeRotation, saveWallRope, useSetterRopes } from '../apiRopes';
@@ -137,7 +137,8 @@ export function WallRopeControls({ slug, role, wall, set, refresh }: Props) {
   const gym = useSetterGym(slug);
   const [editing, setEditing] = useState(false);
   const [filter, setFilter] = useState<LeadFilter>('all');
-  const hasRopes = isGymSlug(slug) && gymInfo(slug).disciplines.includes('rope');
+  const real = realGymSlug(slug); // a practice copy has its real gym's disciplines
+  const hasRopes = isGymSlug(real) && gymInfo(real).disciplines.includes('rope');
   const w = ropes.data?.walls.find((x) => x.id === wall.id);
   if (!hasRopes || !ropes.data || !w) return null;
   const admin = role === 'admin';

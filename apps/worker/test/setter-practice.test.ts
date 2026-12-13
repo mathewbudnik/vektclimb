@@ -168,6 +168,7 @@ describe('who gets in', () => {
     expect(await add.json()).toEqual({ error: 'practice_team' });
     const joRow = (await get('/gyms/sst-practice/staff', boss.cookie)).find((s: { email: string }) => s.email === jo.email);
     expect((await f.call('DELETE', `${API}/gyms/sst-practice/staff/${joRow.id}`, undefined, boss.cookie)).status).toBe(409);
+    expect((await f.call('PUT', `${API}/gyms/sst-practice/staff/${joRow.id}/role`, { role: 'admin' }, boss.cookie)).status).toBe(409);
   });
 });
 

@@ -10,6 +10,7 @@ import { useSetterGym, useSetterMe, wallLabel } from './api';
 import { kindOf, useSetterRopes } from './apiRopes';
 import { Bell } from './live/Bell';
 import { OfflineBar } from './live/OfflineBar';
+import { PracticeBar } from './PracticeBar';
 
 const MENU = 'M3 4H21V6H3V4ZM3 11H21V13H3V11ZM3 18H21V20H3V18Z';
 
@@ -163,6 +164,7 @@ export function SetterShell({ gym, title, back, action, children }: Props) {
             {action}
           </div>
         </header>
+        <PracticeBar />
         <OfflineBar />
         <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
       </div>

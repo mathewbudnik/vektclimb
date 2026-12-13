@@ -24,6 +24,7 @@ import {
   type AdminGymSettings,
   type GymSlug,
   type WallLabels,
+  isPracticeSlug,
 } from '@vekt/shared';
 import type { Env } from '../index';
 import { validFloorLines } from '../db/snapshot';
@@ -483,6 +484,7 @@ adminRoutes.post('/sets/:id/delete', async (c) => {
 
 adminRoutes.put('/gyms/:slug/staff/:id/role', async (c) => {
   const { gym } = await adminOfGym(c);
+  if (isPracticeSlug(gym.slug)) return fail(c, 409, 'practice_team'); // the copy's team and roles are the real gym's
   const { role } = await body(c, RoleChangeSchema);
   const id = c.req.param('id');
   const db = c.env.DB;

@@ -1,11 +1,12 @@
 // /setter: sign in with Google or an emailed code (whichever the server has on), then pick a gym. Only people a gym's admin has added get past this screen.
-import { Link, Navigate } from '@tanstack/react-router';
+import { Link, Navigate, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { pill } from '../design/pill';
 import { ApiError, googleSignIn, sendEmailCode, signInWithCode, useProviders } from '../session';
 import { TestSignIn } from '../TestSignIn';
-import { useSetterMe } from './api';
+import { realGymSlug, type SetterMe } from '@vekt/shared';
+import { call, useSetterMe } from './api';
 import { Note, SetterShell, primary } from './SetterShell';
 
 const field = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-3 text-[16px] outline-none focus:border-fg';
@@ -125,6 +126,48 @@ function CodeSignInForm() {
   );
 }
 
+type GymEntry = SetterMe['gyms'][number];
+const card = 'flex min-h-14 w-full items-center justify-between gap-3 px-4 text-left text-[17px] font-semibold lg:px-8';
+const roleOf = (g: GymEntry) => <span className="shrink-0 text-[13px] font-normal text-fg-muted">{g.role === 'admin' ? 'Admin' : 'Setter'}</span>;
+
+function GymCard({ gym }: { gym: GymEntry }) {
+  return (
+    <Link to="/setter/$gym" params={{ gym: gym.slug }} className={card}>
+      {gym.name}
+      {roleOf(gym)}
+    </Link>
+  );
+}
+
+/** A gym's practice copy: its own card. The copy is made the first time anyone on the team opens it. */
+function PracticeCard({ gym }: { gym: GymEntry }) {
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const open = async () => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await call('POST', `/gyms/${realGymSlug(gym.slug)}/practice`, {});
+      await navigate({ to: '/setter/$gym', params: { gym: gym.slug } });
+    } catch {
+      setFailed(true);
+      setBusy(false);
+    }
+  };
+  return (
+    <button type="button" data-practice-card className={`${card} py-2`} disabled={busy} onClick={() => void open()}>
+      <span className="flex min-w-0 flex-col">
+        {gym.name}
+        <span className="text-[13px] font-normal text-fg-muted" role={failed ? 'alert' : undefined}>
+          {failed ? 'That didn’t open. Tap to try again.' : busy ? 'Opening…' : 'Try anything. Nothing here reaches climbers.'}
+        </span>
+      </span>
+      {roleOf(gym)}
+    </button>
+  );
+}
+
 export function SetterHome() {
   const me = useSetterMe();
   if (me.isPending) return <SetterShell title="VEKT Setter"><Note>Loading…</Note></SetterShell>;
@@ -139,12 +182,7 @@ export function SetterHome() {
       ) : (
         <ul className="divide-y divide-hair">
           {gyms.map((g) => (
-            <li key={g.slug}>
-              <Link to="/setter/$gym" params={{ gym: g.slug }} className="flex min-h-14 items-center justify-between px-4 text-[17px] font-semibold lg:px-8">
-                {g.name}
-                <span className="text-[13px] font-normal text-fg-muted">{g.role === 'admin' ? 'Admin' : 'Setter'}</span>
-              </Link>
-            </li>
+            <li key={g.slug}>{g.practice ? <PracticeCard gym={g} /> : <GymCard gym={g} />}</li>
           ))}
         </ul>
       )}

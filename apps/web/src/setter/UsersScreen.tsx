@@ -2,7 +2,7 @@
 // no sign-up, so nobody else can get in. Reached from the Setters page's "Add or remove setters"; the back arrow returns there.
 import { useParams } from '@tanstack/react-router';
 import { useState, type FormEvent } from 'react';
-import type { SetterRole } from '@vekt/shared';
+import { isPracticeSlug, type SetterRole } from '@vekt/shared';
 import { Choice, chip } from './fields';
 
 const ROLES = [
@@ -31,6 +31,7 @@ export function UsersScreen() {
   const g = gym.data;
   const shell = { slug: g.slug, name: g.name, role: g.role };
   const back = { to: `/setter/${g.slug}/setters`, label: 'Back to Setters' };
+  if (isPracticeSlug(g.slug)) return <SetterShell gym={shell} title="Users" back={back}><Note>The practice copy has the real gym’s team. Add or remove people in the real gym.</Note></SetterShell>;
   if (g.role !== 'admin') return <SetterShell gym={shell} title="Users" back={back}><Note>Only admins can change the team.</Note></SetterShell>;
 
   const add = async (e: FormEvent) => {
