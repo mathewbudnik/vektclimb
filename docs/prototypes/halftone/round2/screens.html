@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VEKT halftone round 2: glass controls with halftone photos</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo:wght@200;400;500;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4.6.0/fonts/remixicon.css">
+<link rel="stylesheet" href="../shared/base.css">
+<style>
+/* Round 2. Page colours and type sizes are DESIGN.md's (Strava pass). Glass values start from docs/prototypes/flick-log/template.html. */
+:root{--bg:#fff;--tile:#F2F2F4;--fg:#16141C;--muted:#6B6875;--line:#E4E3E8;--accent:#6F00FF;--accent-on-bg:#5A00D1;--wash:#6F4BEA;--ink:#24096B;
+  --wall:#f3f3f6;--wall-shade:#c3c3cd;--cap:#fcfcfe;--edge:#9a9aa6;
+  --glass:rgba(255,255,255,.72);--glass-line:rgba(255,255,255,.9);--glass-low:rgba(18,18,20,.07);--glass-muted:#55525E;
+  --shadow:0 10px 30px rgba(18,18,20,.16),0 1px 3px rgba(18,18,20,.1);--track:rgba(18,18,20,.07);--thumb:#fff}
+html[data-theme=dark]{--bg:#121214;--tile:#1C1C1F;--fg:#F2F2F3;--muted:#9A99A1;--line:#2A2A2E;--accent:#7C1FFF;--accent-on-bg:#B38BFF;--wash:#4A1FC4;--ink:#0E0C15;
+  --wall:#35323f;--wall-shade:#1a1822;--cap:#403d4b;--edge:#6b6878;
+  --glass:rgba(40,40,46,.7);--glass-line:rgba(255,255,255,.16);--glass-low:rgba(0,0,0,.3);--glass-muted:#B4B3BB;
+  --shadow:0 12px 32px rgba(0,0,0,.5),0 1px 3px rgba(0,0,0,.4);--track:rgba(255,255,255,.1);--thumb:#5A5A66}
+.phone{font:400 15px/1.4 'Chivo',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.mut{color:var(--muted)}
+h2{font-size:22px;font-weight:600;line-height:1.2}
+.meta{font-size:13px}
+
+/* Glass over the map or a plain page. */
+.glass{background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);border:1px solid var(--glass-line);box-shadow:var(--shadow),inset 0 1px 0 var(--glass-line),inset 0 -1px 0 var(--glass-low)}
+.glass .mut{color:var(--glass-muted)}
+/* Glass over a halftone photo: a light tint, less blur so the dots still read as dots, white text. */
+.gph{background:linear-gradient(160deg,rgba(255,255,255,.2),rgba(255,255,255,.07)),rgba(20,6,70,.2);-webkit-backdrop-filter:blur(9px) saturate(170%);backdrop-filter:blur(9px) saturate(170%);border:1px solid rgba(255,255,255,.34);box-shadow:0 8px 24px rgba(10,2,40,.28),inset 0 1px 0 rgba(255,255,255,.4),inset 0 -1px 0 rgba(10,2,40,.2);color:#fff}
+
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:50px;padding:0 20px;border-radius:999px;font-weight:500;font-size:15px}
+.pill.acc{background:var(--accent);color:#fff}
+.pill.hair{border:1px solid var(--fg)}
+.pill.white{background:#fff;color:#24096B}
+.pill.out{border:1px solid #fff;color:#fff}
+.pill.bright{background:rgba(255,255,255,.9);color:#24096B;border:1px solid #fff;box-shadow:0 8px 24px rgba(10,2,40,.28),inset 0 -1px 0 rgba(10,2,40,.12)}
+.two{display:flex;gap:8px}
+.two .pill{flex:1;padding:0 8px;white-space:nowrap}
+.circ{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:21px}
+
+/* Photos. One straight full-bleed picture per screen. */
+.b-climber{background-image:url(../assets/b-climber-light.jpg)}
+.b-hand{background-image:url(../assets/b-hand-light.jpg)}
+html[data-theme=dark] .b-climber{background-image:url(../assets/b-climber-dark.jpg)}
+html[data-theme=dark] .b-hand{background-image:url(../assets/b-hand-dark.jpg)}
+.poster{position:absolute;inset:0;color:#fff}
+.poster .img{position:absolute;inset:0}
+.seam .img::after{content:'';position:absolute;inset:auto 0 0 0;height:46%;background:linear-gradient(transparent,var(--wash) 78%)}
+.word{position:absolute;left:10px;white-space:nowrap;font-weight:200;font-size:150px;letter-spacing:-.06em;line-height:.9}
+.foot{position:absolute;left:18px;right:18px;bottom:26px}
+.foot p{margin-bottom:22px;max-width:300px}
+.foot h2{font-size:28px;margin-bottom:6px}
+.sheet-ph{position:absolute;left:10px;right:10px;bottom:10px;border-radius:34px;padding:22px 18px 18px}
+.sheet-ph p{margin-bottom:18px}
+.sheet-ph h2{font-size:26px;margin-bottom:6px}
+.tr{position:absolute;top:14px;right:14px;z-index:3}
+.tl{position:absolute;top:14px;left:14px;z-index:3}
+
+/* Plain pages */
+.page{position:absolute;inset:0;overflow:hidden}
+.body{position:absolute;left:18px;right:18px}
+.row{display:flex;align-items:center;justify-content:space-between;min-height:48px;border-top:1px solid var(--line);gap:12px}
+.row b{font-weight:600}
+.row em{font-style:normal;color:var(--accent-on-bg);font-weight:500;font-size:13px}
+.dna{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);padding:8px 0}
+.dna img{height:104px;width:78px;object-fit:contain}
+.dna b{display:block;font-size:17px;font-weight:600}
+.head-ph{position:absolute;inset:0 0 auto 0;color:#fff}
+.head-ph .img{position:absolute;inset:0}
+.fade .img::after{content:'';position:absolute;inset:auto 0 0 0;height:38%;background:linear-gradient(transparent,var(--bg))}
+.name{font-size:28px;font-weight:600;line-height:1.1}
+.av{width:64px;height:64px;border-radius:50%;background:var(--tile);display:grid;place-items:center;font-size:24px;font-weight:600}
+
+/* Floating map controls */
+.cap-l,.cap-r{position:absolute;top:14px;height:44px;border-radius:22px;display:flex;align-items:center;padding:0 14px;z-index:4;font-size:14px;font-weight:500}
+.cap-l{left:12px;font-size:15px;font-weight:600;gap:2px}
+.cap-r{right:12px}
+.side{position:absolute;right:12px;bottom:104px;display:flex;flex-direction:column;gap:8px;z-index:4}
+.tabs{position:absolute;left:16px;right:16px;bottom:20px;height:62px;border-radius:31px;display:flex;padding:4px;z-index:6}
+.tabs a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:11px;font-weight:500;border-radius:27px;color:var(--fg)}
+.tabs a i{font-size:22px;line-height:1}
+.tabs a.on{color:#4A00B0;background:var(--track)}
+html[data-theme=dark] .tabs a.on{color:#CDB5FF}
+.toast{position:absolute;left:12px;right:12px;bottom:94px;border-radius:28px;padding:9px 9px 9px 10px;display:flex;align-items:center;gap:10px;z-index:6}
+.toast .ok{width:44px;height:44px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:22px;flex:none}
+.toast .txt{flex:1;line-height:1.25}
+.toast .txt b{display:block;font-weight:600}
+.toast .lnk{color:var(--accent-on-bg);font-weight:600;font-size:14px;height:44px;display:grid;place-items:center;padding:0 4px;white-space:nowrap}
+.toast .undo{height:44px;padding:0 14px;border-radius:22px;background:var(--track);font-weight:600;font-size:14px}
+.csheet{position:absolute;left:0;right:0;bottom:0;top:292px;border-radius:30px 30px 0 0;padding:8px 18px 0;z-index:6;border-bottom:0}
+.csheet::before{content:'';display:block;width:36px;height:5px;border-radius:3px;background:var(--fg);opacity:.25;margin:0 auto 12px}
+.chead{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.sq{width:48px;height:48px;border-radius:14px;background:#fc28fc;color:#121214;display:grid;place-items:center;font-weight:600;font-size:17px;flex:none;border:1px solid rgba(18,18,20,.25)}
+.chead b{display:block;font-size:17px;font-weight:600;line-height:1.25}
+.chead .x{margin-left:auto;background:var(--track)}
+.csheet .row{border-color:var(--track)}
+.cm{padding:10px 0;border-top:1px solid var(--track);font-size:14px}
+.cm b{font-weight:600}
+.ref{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+</style>
+</head>
+<body>
+<header class="dir">
+  <h1 id="vt"></h1>
+  <p id="vp"></p>
+</header>
+
+<figure><figcaption>Onboarding. The screen you liked, same photo, word and copy.</figcaption>
+<div class="phone" data-screen="onboard">
+  <div class="poster seam" data-only="1,3"><div class="img b-hand"><span class="sample" style="bottom:auto;top:14px">Sample photo, not final</span></div>
+    <div class="word" style="bottom:150px">VEKT</div>
+    <div class="foot"><p>Log every climb at your gym from the map. Hold a climb, slide, let go.</p>
+      <div class="two" data-only="1"><button class="pill gph">I have an account</button><button class="pill bright">Get started</button></div>
+      <div class="two" data-only="3"><button class="pill out">I have an account</button><button class="pill white">Get started</button></div></div>
+  </div>
+  <div class="poster" data-only="2"><div class="img b-hand"><span class="sample" style="bottom:auto;top:14px">Sample photo, not final</span></div>
+    <div class="word" style="bottom:196px">VEKT</div>
+    <div class="sheet-ph gph"><p>Log every climb at your gym from the map. Hold a climb, slide, let go.</p>
+      <div class="two"><button class="pill out">I have an account</button><button class="pill white">Get started</button></div></div>
+  </div>
+</div></figure>
+
+<figure><figcaption>Send moment, only for a first at a grade, a wall taken or a promotion.</figcaption>
+<div class="phone" data-screen="send">
+  <div class="poster seam" data-only="1,3"><div class="img b-climber"><span class="sample" style="bottom:auto;top:14px">Sample photo, not final</span></div>
+    <button class="circ gph tr" data-only="1" aria-label="Close"><i class="ri-close-line"></i></button>
+    <button class="circ tr" data-only="3" aria-label="Close"><i class="ri-close-line"></i></button>
+    <div class="foot"><h2>You took Hummingbird from Lena</h2><p>First V5 · +25 XP</p>
+      <div class="two" data-only="1"><button class="pill gph">Add details</button><button class="pill bright">Done</button></div>
+      <div class="two" data-only="3"><button class="pill out">Add details</button><button class="pill white">Done</button></div></div>
+  </div>
+  <div class="poster" data-only="2"><div class="img b-climber"><span class="sample" style="bottom:auto;top:14px">Sample photo, not final</span></div>
+    <button class="circ gph tr" aria-label="Close"><i class="ri-close-line"></i></button>
+    <div class="sheet-ph gph"><h2>You took Hummingbird from Lena</h2><p>First V5 · +25 XP</p>
+      <div class="two"><button class="pill out">Add details</button><button class="pill white">Done</button></div></div>
+  </div>
+</div></figure>
+
+<figure><figcaption>Empty state: Feed before you follow anyone.</figcaption>
+<div class="phone" data-screen="empty">
+  <div class="page" data-only="1,3">
+    <div class="head-ph fade" style="height:440px"><div class="img b-hand"><span class="sample" style="bottom:auto;top:14px">Sample photo, not final</span></div></div>
+    <div class="body" style="top:452px"><h2>No sessions yet</h2><p class="mut" style="margin:8px 0 20px">Follow climbers at Silver Street and their sessions show up here.</p><button class="pill acc">Find climbers</button></div>
+  </div>
+  <div class="poster" data-only="2"><div class="img b-hand"><span class="sample" style="bottom:auto;top:14px">Sample photo, not final</span></div>
+    <div class="sheet-ph gph" style="bottom:94px"><h2>No sessions yet</h2><p>Follow climbers at Silver Street and their sessions show up here.</p><button class="pill white" style="width:100%">Find climbers</button></div>
+  </div>
+  <nav class="tabs glass" data-on="Feed"></nav>
+</div></figure>
+
+<figure><figcaption>You.</figcaption>
+<div class="phone" data-screen="you">
+  <div class="page">
+    <div class="head-ph fade" data-only="1" style="height:300px"><div class="img b-climber"><span class="sample" style="bottom:auto;top:14px">Sample photo, not final</span></div>
+      <button class="circ gph tr" aria-label="Settings"><i class="ri-settings-3-line"></i></button></div>
+    <div class="body" data-only="1" style="top:304px"><div class="name">Mat</div><p class="mut" style="margin:4px 0 14px">Level 7 in Core. 480 XP to level 8.</p></div>
+    <div class="head-ph" data-only="2" style="height:312px"><div class="img b-climber"><span class="sample" style="bottom:auto;top:14px">Sample photo, not final</span></div>
+      <button class="circ gph tr" aria-label="Settings"><i class="ri-settings-3-line"></i></button>
+      <div class="gph" style="position:absolute;left:10px;right:10px;bottom:10px;border-radius:26px;padding:14px 16px"><div class="name">Mat</div><p style="margin-top:2px">Level 7 in Core. 480 XP to level 8.</p></div></div>
+    <div class="body" data-only="3" style="top:14px"><div style="display:flex;justify-content:flex-end;margin-right:-10px"><span class="circ"><i class="ri-settings-3-line"></i></span></div>
+      <div style="display:flex;align-items:center;gap:14px;margin:6px 0 18px"><div class="av">M</div><div><div class="name">Mat</div><p class="mut" style="margin-top:2px">Level 7 in Core. 480 XP to level 8.</p></div></div></div>
+    <div class="body" id="youbody">
+      <div class="dna"><img class="helix" alt="Climber DNA helix"><div><span class="mut meta">Climber DNA</span><b>Undertow</b><span class="mut meta">Strongest pair: Overhang + Heel hook, V5.</span></div></div>
+      <div class="row"><b>V6</b><span class="mut" style="margin-right:auto">Not sent yet</span></div>
+      <div class="row"><b>V5</b><span style="margin-right:auto">Sent</span><em>2 to go for 5 sends</em></div>
+      <div class="row"><b>V4</b><span style="margin-right:auto">Sent · 5 sends</span></div>
+      <div class="row"><b>V3</b><span style="margin-right:auto">Sent · 5 sends · Flash</span></div>
+      <div class="row"><b>V2</b><span style="margin-right:auto">Sent · 5 sends · Flash</span></div>
+    </div>
+  </div>
+  <nav class="tabs glass" data-on="You"></nav>
+</div></figure>
+
+<figure><figcaption>Map at rest. Same in all three: glass controls float over a plain map.</figcaption>
+<div class="phone" data-screen="map">
+  <div class="mapwrap" data-state="idle" data-fy=".5" data-fx=".4" data-sent="151,127"><svg class="map"></svg></div>
+  <div class="cap-l glass">Silver Street <i class="ri-arrow-down-s-line"></i></div>
+  <div class="cap-r glass">Today · 2 sends · 1 try</div>
+  <div class="side"><button class="circ glass" aria-label="Filters"><i class="ri-equalizer-line"></i></button><button class="circ glass" aria-label="Climb list"><i class="ri-list-check"></i></button></div>
+  <nav class="tabs glass" data-on="Map"></nav>
+</div></figure>
+
+<figure><figcaption>Logged from the map. The confirmation is a glass bar above the tabs.</figcaption>
+<div class="phone" data-screen="map-sent">
+  <div class="mapwrap" data-state="sent" data-fy=".46" data-fx=".4" data-sent="151,127"><svg class="map"></svg></div>
+  <div class="cap-l glass">Silver Street <i class="ri-arrow-down-s-line"></i></div>
+  <div class="cap-r glass">Today · 3 sends · 1 try</div>
+  <div class="toast glass"><div class="ok"><i class="ri-check-line"></i></div><div class="txt"><b>Sent V5</b><span class="mut meta" style="white-space:nowrap">Hummingbird · +25 XP</span></div><span class="lnk">Add details</span><button class="undo">Undo</button></div>
+  <nav class="tabs glass" data-on="Map"></nav>
+</div></figure>
+
+<figure><figcaption>Tap a climb: its details in a glass sheet over the map.</figcaption>
+<div class="phone" data-screen="climb">
+  <div class="mapwrap" data-state="hot" data-fy=".2" data-fx=".5" data-sent="151,127"><svg class="map"></svg></div>
+  <div class="csheet glass">
+    <div class="chead"><div class="sq">V5</div><div><b>Hummingbird 7</b><span class="mut meta">4th from left · Pink · Set 12 Nov</span></div><button class="circ x" aria-label="Close"><i class="ri-close-line"></i></button></div>
+    <div class="two" style="margin-bottom:14px"><button class="pill hair">Flash</button><button class="pill acc">Send</button><button class="pill hair">Try</button></div>
+    <div class="row"><span>Your tries</span><b>2</b></div>
+    <div class="row"><span>Sends</span><b>9</b></div>
+    <div class="row"><span>Grade feel</span><span>6 of 9 say as set</span></div>
+    <div class="row"><span>Rating</span><span><i class="ri-star-fill" style="font-size:15px"></i> 4.2 · 9 ratings</span></div>
+    <div class="row"><span>Log for another day</span><i class="ri-calendar-line" style="font-size:20px"></i></div>
+    <div class="row"><span>Add to list</span><i class="ri-add-line" style="font-size:20px"></i></div>
+    <div class="cm"><b>Lena</b> <span class="mut">· 2 days ago</span><br>Left heel early, then it is one move.</div>
+      </div>
+</div></figure>
+
+<figure><figcaption>Hold menu. Not designed here: this is the petal-menu session's own screenshot, shown so the set is complete.</figcaption>
+<div class="phone" data-screen="hold"><img class="ref" alt="Glass petal hold menu from the flick-log prototype"></div></figure>
+
+<script>
+// Variant switch: ?v=1|2|3. Elements with data-only stay only in the variants they list.
+(function(){
+  const V={1:['1. Glass buttons','The liked screen with its buttons turned to glass. Photos keep the fade at the bottom, and the copy and buttons sit on the fade. Small round buttons on a photo are glass over the dots.'],
+    2:['2. Glass sheet','The photo runs to the bottom of the screen and a glass sheet sits over it holding the copy and buttons, so the dots show through the sheet. On You the name sits on a glass card over the photo.'],
+    3:['3. Glass on the map only','The liked screen exactly as it was. Photo screens use solid buttons; glass is kept for the controls that float over the map. You has no photo.']}
+  const q=new URLSearchParams(location.search),v=V[q.get('v')]?q.get('v'):'1'
+  document.documentElement.dataset.v=v
+  vt.textContent=V[v][0];vp.textContent=V[v][1]
+  document.querySelectorAll('[data-only]').forEach(e=>{if(!e.dataset.only.split(',').includes(v))e.remove()})
+  youbody.style.top={1:'390px',2:'324px',3:'172px'}[v]
+  const T=[['Map','map-2'],['Gym','store-2'],['Feed','group'],['You','user-3']]
+  document.querySelectorAll('.tabs').forEach(n=>{n.innerHTML=T.map(([l,i])=>`<a class="${l===n.dataset.on?'on':''}"><i class="ri-${i}-${l===n.dataset.on?'fill':'line'}"></i>${l}</a>`).join('')})
+})()
+</script>
+<script src="../shared/map-data.js"></script>
+<script src="../shared/shell.js"></script>
+<script>
+const th=document.documentElement.dataset.theme
+document.querySelectorAll('img.helix').forEach(i=>i.src='../assets/helix-'+th+'.png')
+document.querySelectorAll('img.ref').forEach(i=>i.src='ref/petals-'+th+'.jpg')
+</script>
+</body>
+</html>
