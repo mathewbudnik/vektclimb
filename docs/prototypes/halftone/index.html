@@ -42,7 +42,7 @@ body.one #one{display:block}
 <div id="one"><iframe title="One direction"></iframe></div>
 <script>
 const DIRS=[['a','A. Cut corner','Black and white blocks with one cut corner, heavy rounded type, black dots on indigo. Four tabs; climb details as a sheet over the map.'],
-  ['b','B. Poster','Huge thin type, hairlines, no cards, full-bleed indigo photos. No tab bar; the map is the app and a drawer holds the list.'],
+  ['b','B. Poster','Huge thin type, hairlines, no cards, full-bleed indigo photos. No tab bar; the gym name, your initial and a drawer on the map lead everywhere else.'],
   ['c','C. Cut-up','Condensed capitals, slanted edges, photos cut into tilted panels in indigo and orange. Three tabs; the gym page opens from the gym name.']]
 const SCREENS=[['map-menu','Map, holding a climb'],['map-sent','Logged, confirmation'],['climb','Climb details'],['you','You'],['send','Send moment'],['onboard','Onboarding'],['empty','Empty state']]
 const q=new URLSearchParams(location.search)
@@ -54,7 +54,7 @@ function draw(){
   ;[v0,v1,v2,v3].forEach((b,i)=>b.setAttribute('aria-pressed',i===view))
   if(view){document.querySelector('#one iframe').src=DIRS[view-1][0]+'/index.html?theme='+theme;return}
   all.innerHTML=DIRS.map(([d,n,t],i)=>`<section class="dir"><h2><a href="?v=${i+1}&theme=${theme}">${n}</a></h2><p>${t}</p><div class="rowx">`+
-    SCREENS.map(([s,l])=>{const u=`${d}/index.html?screen=${s}&theme=${theme}`;return `<div class="cell"><a href="${u}" target="_blank" aria-label="${n}: ${l}"><iframe src="${u}" loading="lazy" tabindex="-1" title="${n}: ${l}"></iframe></a><small>${l}</small></div>`}).join('')+'</div></section>').join('')
+    SCREENS.map(([s,l])=>{const u=`${d}/index.html?screen=${s}&theme=${theme}`;return `<div class="cell"><a href="${u}" target="_blank" aria-label="${n}: ${l}"><iframe src="${u}" tabindex="-1" title="${n}: ${l}"></iframe></a><small>${l}</small></div>`}).join('')+'</div></section>').join('')
 }
 tl.onclick=()=>{theme='light';draw()};td.onclick=()=>{theme='dark';draw()}
 ;[v0,v1,v2,v3].forEach((b,i)=>b.onclick=()=>{view=i;draw()})
