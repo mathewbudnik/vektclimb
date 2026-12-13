@@ -311,11 +311,39 @@ describe('createMapLog: sends', () => {
     expect(state.bar).toMatchObject({ kind: 'send', phase: 'held', climb: { id: 'c2' } });
   });
 
-  it('flush stops the bar timer, so nothing publishes after it', async () => {
+  it('flush leaves the bar timer alone: a bar showing when the tab hides still hides', async () => {
+    const { ml } = make();
+    ml.logTry(climb);
+    expect(state.bar).toMatchObject({ kind: 'try' });
+    ml.flush();
+    await vi.advanceTimersByTimeAsync(UNDO_MS);
+    expect(state.bar).toBeNull();
+  });
+
+  it('flush leaves a result bar to hide on its own timer too', async () => {
+    const { ml } = make();
+    ml.logSend(climb, false);
+    await vi.advanceTimersByTimeAsync(UNDO_MS);
+    await resolveNext();
+    expect(state.bar).toMatchObject({ phase: 'saved' });
+    ml.flush();
+    await vi.advanceTimersByTimeAsync(RESULT_MS);
+    expect(state.bar).toBeNull();
+  });
+
+  it('dispose posts a held send once', async () => {
+    const { deps, ml } = make();
+    ml.logSend(climb, false);
+    ml.dispose();
+    await vi.advanceTimersByTimeAsync(UNDO_MS * 2);
+    expect(send(deps)).toHaveLength(1);
+  });
+
+  it('dispose stops a try bar timer', async () => {
     const { ml } = make();
     ml.logTry(climb);
     const seen = state;
-    ml.flush();
+    ml.dispose();
     await vi.advanceTimersByTimeAsync(UNDO_MS * 2);
     expect(state).toBe(seen);
   });

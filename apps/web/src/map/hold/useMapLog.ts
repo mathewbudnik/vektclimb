@@ -242,10 +242,14 @@ export function createMapLog(deps: MapLogDeps) {
       }
     },
 
-    /** The page is hiding or the screen is closing: a held send goes out now. */
+    /** The page is hiding: a held send goes out now. A bar on screen keeps its timer, so it still hides when the tab is back. */
     flush() {
       if (held) void post(held);
-      // Nothing may publish after the screen is gone.
+    },
+
+    /** The screen is closing: flush, and nothing may publish after it. */
+    dispose() {
+      if (held) void post(held);
       stopBarTimer();
     },
   };
@@ -320,7 +324,7 @@ export function useMapLog(opts: {
     return () => {
       document.removeEventListener('visibilitychange', hide);
       window.removeEventListener('pagehide', c.flush);
-      c.flush();
+      c.dispose();
     };
   }, [c]);
 
