@@ -5,7 +5,7 @@ Last updated: 2026-12-12.
 
 ## Live now
 
-vektclimb.com runs `main` at `d34dd79e`, deployed 2026-12-12 (version `bccee96c`). That deploy brought the wall colours (#105) and the docs PR #104; the one before it (`e599f125`, version `1af9c91c`) brought the twist-start change (#103) and the docs PR #102; the one before that (`1df7ae49`, version `61ea34fc`) brought the territory-core work (#91), the `CLAUDE.md` rewrite (#99) and the docs PRs #97, #100 and #101. Every migration in `apps/worker/migrations/` is applied on the live database, up to 0079. 0042 stays off `main` for the setter history import. Production runs with `GAME_OFF_GYMS="*"`, so the territory game is off at every gym.
+vektclimb.com runs `main` at `721d1044`, deployed 2026-12-12 (version `715360ad`). That deploy brought the setter map's wall colours (#108) and the docs PR #106; the one before it (`d34dd79e`, version `bccee96c`) brought the wall colours (#105) and the docs PR #104; the one before that (`e599f125`, version `1af9c91c`) brought the twist-start change (#103) and the docs PR #102; the one before that (`1df7ae49`, version `61ea34fc`) brought the territory-core work (#91), the `CLAUDE.md` rewrite (#99) and the docs PRs #97, #100 and #101. Every migration in `apps/worker/migrations/` is applied on the live database, up to 0079. 0042 stays off `main` for the setter history import. Production runs with `GAME_OFF_GYMS="*"`, so the territory game is off at every gym.
 
 ### Shipped 2026-12-10 to 2026-12-12
 
@@ -55,7 +55,7 @@ vektclimb.com runs `main` at `d34dd79e`, deployed 2026-12-12 (version `bccee96c`
   - with the game on or off: a grade path on You (Sent, 5 sends and Flash per grade, with the next step lit)
   - production still has `GAME_OFF_GYMS="*"`, so only the grade path shows today; turning the game on at Silver Street (plan step 6) is the owner's call
 
-- **Wall colours (#105):** on the plain (game-off) climber map, each wall is painted in its real colour, picked from the owner's photos, with smaller white and grey shapes: Hummingbird and Wave Wall blue; Comp Wall, Geo and Arch green; Pearl white. The floor dots, grid, floor lines, dashed zone outlines and paper grain are gone; each zone sits on a flat pad. The setter map is unchanged.
+- **Wall colours (#105):** on the plain (game-off) climber map, each wall is painted in its real colour, picked from the owner's photos, with smaller white and grey shapes: Hummingbird and Wave Wall blue; Comp Wall, Geo and Arch green; Pearl white. The floor dots, grid, floor lines, dashed zone outlines and paper grain are gone; each zone sits on a flat pad. The setter gym map (Map and Plan pages) is painted the same way (#108); a picked wall there stays indigo. Not looked at on the live setter map (needs a sign-in) or for Memorial.
 
 - **Map gestures (#98):** the climber map and the setter gym map move on one shared camera (`apps/web/src/map/camera.ts`, `useCamera.ts`).
   - one-finger pan with momentum, pinch toward the fingers, and a two-finger twist through a full 360°; desktop mouse controls are kept
