@@ -120,7 +120,7 @@ function Head({ c, p }: { c: Facts; p: ClimbPage | null }) {
   const meta = [place, p ? (p.setDate ? `Set ${shortDate(p.setDate, GYM_TZ)}` : null) : null, p ? `${p.sends} ${p.sends === 1 ? 'send' : 'sends'}` : null].filter(Boolean).join(' · ');
   return (
     <div data-climb-head className="flex flex-col px-4 pt-5">
-      <p data-climb-crumb className="truncate text-[12px] font-semibold tracking-wide text-yours uppercase">
+      <p data-climb-crumb className="truncate text-[12px] font-semibold tracking-wide text-fg-muted uppercase">
         {crumb}
       </p>
       <h2 className="mt-1 flex items-center gap-2.5 text-[26px] leading-tight font-semibold uppercase">
@@ -136,8 +136,7 @@ function Head({ c, p }: { c: Facts; p: ClimbPage | null }) {
   );
 }
 
-const CARD = 'flex min-h-[88px] flex-col rounded-[14px] border border-hair bg-tile px-3 py-2.5';
-const CARD_LABEL = 'pb-1.5 text-[11px] font-semibold tracking-wide uppercase';
+const ROW = 'flex min-h-12 items-center gap-6 border-t border-hair text-[15px]';
 
 /** Your history and the map, then Log send (its sheet), one-tap Try and the rest under ⋯; on the wall sheet's queues. */
 function Actions({ c, gym, youSent, setDate, live }: { c: Facts; gym: GymSlug; youSent: boolean; setDate: number | null; live: boolean }) {
@@ -252,34 +251,6 @@ function Actions({ c, gym, youSent, setDate, live }: { c: Facts; gym: GymSlug; y
     <div data-climb-actions className="flex flex-col gap-3 px-4 pt-4">
       {/* The wall's race before a send; once one is logged, its result line below says it instead. */}
       {live && !result ? <div className="-mt-2"><ClimbRaceLine wallId={c.wallId} wallName={c.wallName} gymSlug={c.gymSlug} /></div> : null}
-      <div className="grid grid-cols-2 gap-2.5">
-        <div data-climb-history className={CARD}>
-          <span className={CARD_LABEL}>Your history</span>
-          <span className="flex justify-between text-[14px] text-fg-muted">
-            Tries <span data-tries={tries} className="font-semibold text-fg tabular-nums">{tries || '–'}</span>
-          </span>
-          <span className="flex justify-between text-[14px] text-fg-muted">
-            Sent
-            {sent ? (
-              <span data-climb-sent-mark className="overflow-hidden font-semibold text-yours">
-                {/* Ticks in when this page logged the send; a send from before shows still. */}
-                <span key={done ?? 'before'} className={done ? 'vekt-tick-in' : undefined}>
-                  {done === 'flash' ? 'Flashed' : 'Yes'}
-                </span>
-              </span>
-            ) : (
-              <span className="font-semibold text-fg">–</span>
-            )}
-          </span>
-        </div>
-        <button type="button" onClick={() => void router.navigate({ href: mapHref(c.wallId, c.gymSlug) })} data-climb-map className={`${CARD} vekt-press text-left`}>
-          <span className={CARD_LABEL}>Map</span>
-          <span className="flex flex-1 items-end justify-between text-[14px] font-medium">
-            Show on the map
-            <RemixIcon name="arrowRightS" className="size-5" />
-          </span>
-        </button>
-      </div>
       <div className="flex items-center gap-2">
         {/* On a sent climb Log send logs a repeat, as the wall sheet does. */}
         <button type="button" data-log-send disabled={busy} onPointerDown={() => pressFeedback('tick')} onClick={() => setSheet(true)} className="vekt-cta h-12 flex-[1.3] gap-1.5 text-[15px]">
@@ -305,9 +276,35 @@ function Actions({ c, gym, youSent, setDate, live }: { c: Facts; gym: GymSlug; y
           <RemixIcon name="moreVertical" className="size-5" />
         </button>
       </div>
-      {result && !sheet && <ClimbSendResult result={result} climbId={c.id} wallId={c.wallId} wallName={c.wallName} gymSlug={c.gymSlug} what={name} />}
-      {result?.state === 'saved' && !sheet && goalsBefore && <ClimbGoalLine gym={c.gymSlug} before={goalsBefore} />}
-      {!sheet && noticeLines}
+      {!sheet && (result || noticeLines.length > 0) && (
+        <div data-climb-result className="flex flex-col gap-1 border-t border-hair pt-3">
+          {result && <ClimbSendResult result={result} climbId={c.id} wallId={c.wallId} wallName={c.wallName} gymSlug={c.gymSlug} what={name} />}
+          {result?.state === 'saved' && goalsBefore && <ClimbGoalLine gym={c.gymSlug} before={goalsBefore} />}
+          {noticeLines}
+        </div>
+      )}
+      <div>
+        <div data-climb-history className={`${ROW} text-fg-muted tabular-nums`}>
+          <span>Your tries <span data-tries={tries} className="pl-1 font-semibold text-fg">{tries || '–'}</span></span>
+          <span>
+            Sent{' '}
+            {sent ? (
+              <span data-climb-sent-mark className="inline-block overflow-hidden pl-1 align-bottom font-semibold text-fg">
+                {/* Ticks in when this page logged the send; a send from before shows still. */}
+                <span key={done ?? 'before'} className={done ? 'vekt-tick-in inline-block' : undefined}>
+                  {done === 'flash' ? 'Flashed' : 'Yes'}
+                </span>
+              </span>
+            ) : (
+              <span className="pl-1 font-semibold text-fg">–</span>
+            )}
+          </span>
+        </div>
+        <button type="button" onClick={() => void router.navigate({ href: mapHref(c.wallId, c.gymSlug) })} data-climb-map className={`${ROW} vekt-press w-full justify-between border-b text-left font-medium`}>
+          Show on the map
+          <RemixIcon name="arrowRightS" className="size-5 text-fg-muted" />
+        </button>
+      </div>
       {sheet && (
         <LogSendSheet
           name={name}
@@ -368,11 +365,12 @@ function SessionPill({ gym }: { gym: string }) {
   const count = s ? s.sends + (s.tries ?? 0) : 0;
   if (!me.data || !s || count === 0) return null;
   return (
+    <div data-session-strip className="flex shrink-0 justify-end border-t border-hair bg-bg px-3 py-2">
     <Link
       to="/session/$id"
       params={{ id: sessionId(me.data.id, s.gym, s.day) }}
       data-session-pill
-      className="vekt-press absolute right-3 bottom-3 z-30 flex items-center gap-2.5 rounded-full border border-hair-strong bg-tile py-1.5 pr-4 pl-1.5 shadow-lg"
+      className="vekt-press flex items-center gap-2.5 rounded-full border border-hair-strong bg-tile py-1.5 pr-4 pl-1.5"
     >
       <RollingCount n={count} />
       <span className="flex flex-col leading-tight">
@@ -383,6 +381,7 @@ function SessionPill({ gym }: { gym: string }) {
         </span>
       </span>
     </Link>
+    </div>
   );
 }
 
@@ -390,7 +389,7 @@ function SessionPill({ gym }: { gym: string }) {
 function RollingCount({ n }: { n: number }) {
   const prev = usePrevious(n);
   return (
-    <span data-session-count={n} className="relative grid size-9 place-items-center overflow-hidden rounded-full bg-yours text-[15px] font-semibold text-bg tabular-nums">
+    <span data-session-count={n} className="relative grid size-9 place-items-center overflow-hidden rounded-full bg-fg text-[15px] font-semibold text-bg tabular-nums">
       {prev !== n && (
         <span key={`out-${prev}`} aria-hidden="true" className="vekt-roll-out absolute inset-0 grid place-items-center">
           {prev}
@@ -523,12 +522,14 @@ export function ClimbView({ id, back }: { id: string; back?: ReactNode }) {
   const { slug } = useGym();
   return (
     <Frame title="Climb" back={back}>
-      <div className="absolute inset-0 flex flex-col overflow-y-auto">
-        <div className="mx-auto flex min-h-full w-full max-w-xl shrink-0 flex-col pb-20">
-          <Body id={id} />
+      <div className="absolute inset-0 flex flex-col">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+          <div className="mx-auto flex min-h-full w-full max-w-xl shrink-0 flex-col pb-10">
+            <Body id={id} />
+          </div>
         </div>
+        <SessionPill gym={slug} />
       </div>
-      <SessionPill gym={slug} />
     </Frame>
   );
 }
