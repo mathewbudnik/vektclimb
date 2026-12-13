@@ -7,6 +7,7 @@ import { densityToLevel, type Ink } from '../design/patterns';
 import { graded, layerMood, mutedOpacity } from './model';
 import { IndividualFace, PrintFace, PrintTop, blendAxis, blendId, faceStyle, facesRight, individualInks, inkFor, type MapView, type Viewer } from './print';
 import { twinNumbers } from './twins';
+import { faceShapes, shapePoints, type WallPaint } from './wallColours';
 
 /** Map-local dither tiles (they counter-scale with zoom so cells stay 2 px on screen). */
 export const mapPattern = (ink: Ink, density: number) => `url(#map-${ink}-${densityToLevel(density)})`;
@@ -50,6 +51,8 @@ type Props = {
   plain?: boolean;
   /** Plain, clean walls (owner 2026-12-11): solid faces with a light and a darker side, no hatching, duotone or halftone. The game-off climber map. */
   flat?: boolean;
+  /** A flat wall's paint: the real wall's colours. */
+  paint?: WallPaint;
 };
 
 /** A flat side's fill: the side facing right reads lighter than the one facing left, so the wall keeps its depth. */
@@ -58,6 +61,8 @@ export const flatFace = (right: boolean) => `color-mix(in srgb, var(--fg) ${righ
 /** Selection: the picked climb's ring (the selected wall itself lifts, with no coloured top: DESIGN.md, 2026-11-28). Never indigo, which only ever means you or your crew. */
 export const CITRON = '#E5D849';
 const PAPER = '#F4F3EE';
+/** A painted wall's edges: the page's light-mode ink in both modes, since the paint doesn't change with the mode. */
+const PAINT_EDGE = '#16141C';
 
 /** The clip the flood sweeps up: a rect over the wall's faces, moved by transform. */
 function FloodClip({ id, faces }: { id: string; faces: Face[] }) {
@@ -78,7 +83,7 @@ const TICK = 10;
  * One wall as an isometric block: lit and shaded side faces in dither, a paper cap,
  * hairline ink edges, and its climbs as hold-color ticks along the face.
  */
-export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, layer, mode, flipSeq = 0, emphasis, dimmed = false, areaDim = false, pickedClimbId = null, flood = false, quietFlip = false, view = 'crew', plain = false, flat = false }: Props) {
+export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, layer, mode, flipSeq = 0, emphasis, dimmed = false, areaDim = false, pickedClimbId = null, flood = false, quietFlip = false, view = 'crew', plain = false, flat = false, paint }: Props) {
   const { prism } = wall;
   const wipe = useRef<SVGGElement>(null);
   const reduced = useReducedMotion() ?? false;
@@ -172,6 +177,16 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, laye
               <polygon points={pts(f)} fill="var(--tile)" />
               {flat ? null : blend ? <polygon points={pts(f)} fill={blend.a} fillOpacity={0.35} /> : <polygon points={pts(f)} fill={faceStyle(inks.faces, false).thin} />}
               <polygon points={pts(f)} fill="none" stroke="var(--fg)" strokeWidth={edge} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+            </g>
+          ) : flat && paint ? (
+            // A painted wall: the wall's colour, its white and grey shapes, then the edge on top.
+            <g key={f.key} data-fk={f.key} data-flat-face display={f.hidden ? 'none' : undefined}>
+              <polygon points={pts(f)} fill={f.cap ? paint.cap : paint.base[facesRight(f) ? 0 : 1]} />
+              {!f.cap &&
+                faceShapes(paint, f.key, f.span).map((s, i) => (
+                  <polygon key={i} data-uv={s.uv.join(' ')} points={shapePoints(f.pts, s.uv)} fill={paint[s.paint]![facesRight(f) ? 0 : 1]} />
+                ))}
+              <polygon points={pts(f)} fill="none" stroke={PAINT_EDGE} strokeWidth={edge} strokeDasharray={f.cap ? undefined : dash} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
             </g>
           ) : flat ? (
             <g key={f.key} data-fk={f.key} data-flat-face display={f.hidden ? 'none' : undefined}>

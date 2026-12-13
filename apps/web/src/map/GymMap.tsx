@@ -1,4 +1,4 @@
-import type { Bounty, CrewMapDTO, GymPayload, GymWall, LayerStateDTO, Pads, Territory } from '@vekt/shared';
+import type { Bounty, CrewMapDTO, GymPayload, GymSlug, GymWall, LayerStateDTO, Pads, Territory } from '@vekt/shared';
 import gsap from 'gsap';
 import { useReducedMotion } from 'motion/react';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -12,6 +12,7 @@ import { FloorLines } from './FloorLines';
 import { FloorZones, type FloorFill, type ZoneInk } from './FloorZones';
 import { FloorScreen } from './FloorScreen';
 import { IsoWall } from './IsoWall';
+import { wallPaint } from './wallColours';
 import { paintOrder } from './paintOrder';
 import { SNAP, openingAngle, cameraOf, clampCamera, fitTo, hold, viewOf, type Camera } from './camera';
 import { GRID, RESERVE_BOTTOM, SLAB, floorOf, labelBounds, project, viewsFor, worldAt, type FloorBox } from './geometry';
@@ -151,7 +152,7 @@ const INK_VAR: Record<Ink, string> = {
 
 
 /** The floor plate: grid, outline, and the slab's visible sides, wherever the map is turned to. */
-function Floor({ f, at }: { f: FloorBox; at: (x: number, y: number) => Pt }) {
+function Floor({ f, at, plain = false }: { f: FloorBox; at: (x: number, y: number) => Pt; plain?: boolean }) {
   const grid: string[] = [];
   for (let x = f.x0 + GRID; x < f.x1; x += GRID) {
     const [a, b] = [at(x, f.y0), at(x, f.y1)];
@@ -173,6 +174,7 @@ function Floor({ f, at }: { f: FloorBox; at: (x: number, y: number) => Pt }) {
     return ny * out > 1e-3 ? [{ a, b, left: nx * out < -1e-3 }] : [];
   });
   const hair = { vectorEffect: 'non-scaling-stroke' as const, fill: 'none' };
+  if (plain) return <polygon aria-hidden="true" data-floor-plate points={pts(ring)} stroke="var(--hair-strong)" strokeWidth={1} {...hair} />;
   return (
     <g aria-hidden="true">
       {sides.map(({ a, b, left }, i) => (
@@ -203,7 +205,10 @@ export const FloorLayer = memo(function FloorLayer({
   angle,
   liveRef,
   zones,
+  plain = false,
 }: {
+  /** The plain map: no grid, floor screen, floor lines or footprint outlines; zones are flat pads. */
+  plain?: boolean;
   /** The zones' outlines on the floor (the game-off climber map, owner 2026-12-11). */
   zones?: ZoneShape[];
   floor: FloorBox;
@@ -237,10 +242,10 @@ export const FloorLayer = memo(function FloorLayer({
   const at = useMemo(() => project({ angle: a }), [a]);
   return (
     <>
-      <Floor f={floor} at={at} />
-      <FloorScreen floor={floor} walls={walls} at={at} />
-      <FloorLines lines={lines} at={at} />
-      <FloorZones walls={walls} emphasis={emphasis} dimmed={dimmed} areaDim={areaDim} zoneInk={zoneInk} fills={fills} pads={pads} k={k} blank={blank} at={at} />
+      <Floor f={floor} at={at} plain={plain} />
+      {!plain && <FloorScreen floor={floor} walls={walls} at={at} />}
+      {!plain && <FloorLines lines={lines} at={at} />}
+      <FloorZones walls={walls} emphasis={emphasis} dimmed={dimmed} areaDim={areaDim} zoneInk={zoneInk} fills={fills} pads={pads} k={k} blank={blank} bare={plain} at={at} />
       {zones && (
         <g data-zone-lines aria-hidden="true" opacity={dimmed ? 0.45 : 1} style={{ transition: 'opacity 150ms' }}>
           {zones.map((z) => (
@@ -248,8 +253,8 @@ export const FloorLayer = memo(function FloorLayer({
               key={z.id}
               data-zone-line={z.id}
               points={pts(z.outline.map(([x, y]) => at(x, y)))}
-              fill="color-mix(in srgb, var(--fg) 4%, transparent)"
-              stroke="var(--fg)"
+              fill={plain ? 'var(--tile)' : 'color-mix(in srgb, var(--fg) 4%, transparent)'}
+              stroke={plain ? 'none' : 'var(--fg)'}
               strokeOpacity={0.6}
               strokeWidth={1.5}
               strokeDasharray="6 4"
@@ -376,6 +381,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
   const placed = useMemo(() => payload.walls.map((w) => placeWall(w, { angle }, { all: true })), [payload, angle]);
   const allWalls = useMemo(() => placed.map((p) => p.wall), [placed]);
   const facesOf = useMemo(() => new Map(placed.map((p) => [p.wall.id, p.faces])), [placed]);
+  const paints = useMemo(() => new Map(payload.walls.map((w) => [w.id, wallPaint(payload.gym.slug as GymSlug, w.name)])), [payload]);
   const walls = useMemo(() => paintOrder(allWalls, { angle }), [allWalls, angle]);
   /** The walls of each area, by region id, placed at the camera's angle. */
   const areaWalls = useMemo(() => {
@@ -1126,7 +1132,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
               <MapPatterns k={k} />
               <PrintPatterns k={k} dots={view === 'individual'} />
               <g transform={transformOf(baseView ?? committed)}>
-                <FloorLayer floor={floor} lines={payload.gym.floorLines} walls={walls} emphasis={emphasis} dimmed={selectedWallId !== null || areaIds !== null} areaDim={selectedWallId === null && areaIds !== null} zoneInk={zoneInk} fills={fills} pads={fills ? payload.gym.pads : undefined} k={k} blank={!tv && view === 'individual'} angle={angle} liveRef={floorLive} zones={zones} />
+                <FloorLayer floor={floor} lines={payload.gym.floorLines} walls={walls} emphasis={emphasis} dimmed={selectedWallId !== null || areaIds !== null} areaDim={selectedWallId === null && areaIds !== null} zoneInk={zoneInk} fills={fills} pads={fills ? payload.gym.pads : undefined} k={k} blank={!tv && view === 'individual'} angle={angle} liveRef={floorLive} zones={zones} plain={flatWalls} />
                 {rx.wave && <WaveRings wave={rx.wave} angle={angle} />}
                 <g data-walls style={{ opacity: `calc(${stale ? 0.45 : 1} * var(--load, 1))`, transition: reduced ? 'none' : 'opacity 150ms' }}>
                 {walls.map((w) => (
@@ -1148,6 +1154,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
                     view={view}
                     plain={plainWalls}
                     flat={flatWalls}
+                    paint={flatWalls ? paints.get(w.id) : undefined}
                   />
                 ))}
                 </g>
@@ -1189,6 +1196,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
                     view={view}
                     plain={plainWalls}
                     flat={flatWalls}
+                    paint={flatWalls ? paints.get(liftWall.id) : undefined}
                   />
                 )}
               </g>
