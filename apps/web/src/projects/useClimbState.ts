@@ -24,6 +24,19 @@ export function useClimbState(gym: GymSlug, enabled: boolean, userId?: string) {
   return useQuery({ queryKey: keyOf(gym), queryFn: () => fetchMyClimbs(gym, userId), enabled, retry: false, staleTime: 30_000 });
 }
 
+/** A try was refused because the climb was already sent: the server closes a climb's tries at its send. */
+export class TrySentError extends Error {}
+
+/** A non-2xx answer, with its status so a caller can tell a refusal (409) from a failure. */
+class SendError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
 async function send(path: string, method: string, body: unknown): Promise<Response> {
   const res = await fetch(path, {
     method,
@@ -31,7 +44,7 @@ async function send(path: string, method: string, body: unknown): Promise<Respon
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`${path} → ${res.status}`);
+  if (!res.ok) throw new SendError(`${path} → ${res.status}`, res.status);
   return res;
 }
 
@@ -87,9 +100,15 @@ export function useTry(gym: GymSlug) {
         if (!userId) throw new Error('signed out');
         await tryQueue.add({ userId, gym, climbId, delta, at });
       } catch {
-        return (await send(`/api/climbs/${climbId}/tries`, 'POST', { delta, at })).json();
+        try {
+          return await (await send(`/api/climbs/${climbId}/tries`, 'POST', { delta, at })).json();
+        } catch (e) {
+          if (e instanceof SendError && e.status === 409) throw new TrySentError();
+          throw e;
+        }
       }
-      await syncTries();
+      const r = await syncTries();
+      if (delta === 1 && r?.sent.includes(climbId)) throw new TrySentError();
       return null;
     },
     onMutate: async ({ climbId, delta }) => {
