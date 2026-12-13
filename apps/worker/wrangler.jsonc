@@ -43,7 +43,8 @@
     "ENVIRONMENT": "production",
     "KAYA_IMPORT_ENABLED": "false",
     // Comma-separated list of gym slugs with the territory game off. `*` = off everywhere, `""` = on everywhere.
-    "GAME_OFF_GYMS": "*",
+    // On at Silver Street only, the pilot gym (territory-core plan step 6).
+    "GAME_OFF_GYMS": "memorial,katy",
     "AUTH_URL": "https://vektclimb.com"
   }
 }
