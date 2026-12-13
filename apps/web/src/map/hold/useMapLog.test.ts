@@ -496,3 +496,143 @@ describe('createMapLog: tries and notes', () => {
     expect(c.deps.getFix).not.toHaveBeenCalled();
   });
 });
+
+describe('createMapLog: review fixes', () => {
+  const leftover = (over: Partial<HeldSend> = {}): HeldSend => ({ userId: 'u1', gym: 'sst', clientId: 'old', climbId: 'c9', wallId: 'w9', wallName: 'Pearl', grade: 'V2', isFlash: false, tries: 1, tappedAt: T0 - 5000, ...over });
+
+  it('a note bar hides after NOTICE_MS', async () => {
+    const { ml } = make({ userId: null, signedIn: false });
+    ml.logSend(climb, false);
+    expect(state.bar).toMatchObject({ kind: 'note' });
+    await vi.advanceTimersByTimeAsync(NOTICE_MS - 1);
+    expect(state.bar).toMatchObject({ kind: 'note' });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(state.bar).toBeNull();
+  });
+
+  describe('a held send when the gym or player changes', () => {
+    it.each([['gym', { gym: 'memorial' }], ['player', { userId: 'u2' }]])('handOff posts it for its own %s through the log it was given, with no bar', async (_n, change) => {
+      const { deps, ml } = make();
+      const oldLog = vi.fn((_sends: unknown[]) => new Promise<LogOutcome>((res) => resolvers.push(res)));
+      ml.logSend(climb, false);
+      Object.assign(deps, change);
+      ml.handOff('sst', 'u1', oldLog);
+      expect(oldLog).toHaveBeenCalledTimes(1);
+      expect(oldLog.mock.calls[0]![0]).toEqual([{ clientId: 'id-1', climbId: 'c1', isFlash: false, isRepeat: false, tappedAt: T0 }]);
+      expect(deps.log).not.toHaveBeenCalled();
+      expect(state.bar).toBeNull();
+      await vi.advanceTimersByTimeAsync(UNDO_MS * 2);
+      expect(oldLog).toHaveBeenCalledTimes(1);
+      await resolveNext(synced());
+      expect(stored).toEqual([]);
+      expect(state.bar).toBeNull();
+      expect(deps.onOutcome).not.toHaveBeenCalled();
+    });
+
+    it('handOff leaves a send held for another gym or player alone', () => {
+      const { deps, ml } = make();
+      const oldLog = vi.fn();
+      ml.logSend(climb, false);
+      ml.handOff('memorial', 'u1', oldLog);
+      ml.handOff('sst', 'u2', oldLog);
+      expect(oldLog).not.toHaveBeenCalled();
+      expect(state.bar).toMatchObject({ phase: 'held' });
+      expect(deps.log).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a leftover send that fails on resume', () => {
+    it('stays stored so the next resume retries it', async () => {
+      stored = [leftover()];
+      const { ml } = make();
+      ml.resume('u1', 'sst');
+      await resolveNext({ status: 'failed' });
+      expect(stored.map((r) => r.clientId)).toEqual(['old']);
+      expect(state.localSent.has('c9')).toBe(false);
+    });
+
+    it.each([['queued', { status: 'queued' } as LogOutcome], ['synced', synced()]])('a %s answer still clears it', async (_n, outcome) => {
+      stored = [leftover()];
+      const { ml } = make();
+      ml.resume('u1', 'sst');
+      await resolveNext(outcome);
+      expect(stored).toEqual([]);
+    });
+
+    it('a failed send that showed a bar is still cleared', async () => {
+      const { ml } = make();
+      ml.logSend(climb, false);
+      await vi.advanceTimersByTimeAsync(UNDO_MS);
+      await resolveNext({ status: 'failed' });
+      expect(stored).toEqual([]);
+    });
+  });
+
+  describe('a late refused try', () => {
+    it('is shown once the bar that was up hides', async () => {
+      const { deps, ml } = make();
+      ml.logTry(climb);
+      ml.logSend({ ...climb, id: 'c2' }, false);
+      tryCall(deps)(new TrySentError());
+      expect(state.bar).toMatchObject({ kind: 'send', phase: 'held' });
+      await vi.advanceTimersByTimeAsync(UNDO_MS);
+      await resolveNext(synced());
+      expect(state.bar).toMatchObject({ kind: 'send', phase: 'saved' });
+      await vi.advanceTimersByTimeAsync(RESULT_MS);
+      expect(state.bar).toMatchObject({ kind: 'note', text: 'Already sent. A try only counts before the send.' });
+      await vi.advanceTimersByTimeAsync(NOTICE_MS);
+      expect(state.bar).toBeNull();
+    });
+
+    it('is shown at once when no bar is up', () => {
+      const { deps, ml } = make();
+      ml.logTry(climb);
+      ml.undo();
+      tryCall(deps)(new TrySentError());
+      expect(state.bar).toMatchObject({ kind: 'note' });
+    });
+
+    it('is shown after Undo takes a held send away', () => {
+      const { deps, ml } = make();
+      ml.logTry(climb);
+      ml.logSend({ ...climb, id: 'c2' }, false);
+      tryCall(deps)(new TrySentError());
+      ml.undo();
+      expect(state.bar).toMatchObject({ kind: 'note', text: 'Already sent. A try only counts before the send.' });
+    });
+  });
+
+  describe('after dispose', () => {
+    it('an in-flight post publishes nothing and starts no timer, but still clears its record', async () => {
+      const { deps, ml } = make();
+      ml.logSend(climb, false);
+      await vi.advanceTimersByTimeAsync(UNDO_MS);
+      const seen = state;
+      ml.dispose();
+      await resolveNext(synced());
+      expect(stored).toEqual([]);
+      expect(deps.invalidate).toHaveBeenCalled();
+      expect(state).toBe(seen);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('a send held at dispose posts without publishing', async () => {
+      const { deps, ml } = make();
+      ml.logSend(climb, false);
+      const seen = state;
+      ml.dispose();
+      expect(send(deps)).toHaveLength(1);
+      expect(state).toBe(seen);
+    });
+
+    it('revive lets the same controller work again (a StrictMode remount)', async () => {
+      const { ml } = make();
+      ml.dispose();
+      ml.revive();
+      ml.logTry(climb);
+      expect(state.bar).toMatchObject({ kind: 'try' });
+      await vi.advanceTimersByTimeAsync(UNDO_MS);
+      expect(state.bar).toBeNull();
+    });
+  });
+});

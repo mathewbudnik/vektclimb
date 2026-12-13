@@ -60,6 +60,8 @@ type Entry = {
   wasLocal: boolean;
   /** Whether the answer goes to onOutcome (a leftover record from an earlier visit has no capture moment). */
   announce: boolean;
+  /** Set when the gym or player changed under this send: it posts for its own gym and player through this `log`. */
+  logWith?: MapLogDeps['log'];
 };
 
 const SENT_NOTE = 'Already sent. A try only counts before the send.';
@@ -75,8 +77,14 @@ export function createMapLog(deps: MapLogDeps) {
   /** Every send this controller has taken on, so a stored record is never posted twice. */
   const known = new Set<string>();
   let barTimer: unknown = null;
+  /** A try the queue refused while another bar was up: its "already sent" note waits for that bar to go. */
+  let pendingSent: MapLogClimb | null = null;
+  /** After dispose nothing publishes and no timer starts (storage still clears for a send that settles). */
+  let disposed = false;
 
-  const publish = () => deps.onChange({ bar, localSent });
+  const publish = () => {
+    if (!disposed) deps.onChange({ bar, localSent });
+  };
   const setLocal = (id: string, on: boolean) => {
     if (localSent.has(id) === on) return;
     const next = new Set(localSent);
@@ -91,28 +99,34 @@ export function createMapLog(deps: MapLogDeps) {
   /** Shows `next` (or nothing) and, with `hideAfter`, takes it away again. */
   const setBar = (next: Bar | null, hideAfter?: number) => {
     stopBarTimer();
+    if (disposed) return;
+    if (!next && pendingSent) {
+      next = { kind: 'note', climb: pendingSent, text: SENT_NOTE };
+      hideAfter = NOTICE_MS;
+      pendingSent = null;
+    }
     bar = next;
     if (next && hideAfter !== undefined) {
       barTimer = deps.setTimer(() => {
         barTimer = null;
-        bar = null;
         current = null;
-        publish();
+        setBar(null);
       }, hideAfter);
     }
     publish();
   };
-  const note = (climb: MapLogClimb | null, text: string, link?: { to: '/onboarding'; label: string }) => setBar({ kind: 'note', climb, text, ...(link ? { link } : {}) });
+  const note = (climb: MapLogClimb | null, text: string, link?: { to: '/onboarding'; label: string }) => setBar({ kind: 'note', climb, text, ...(link ? { link } : {}) }, NOTICE_MS);
   const barFor = (e: Entry): Extract<Bar, { kind: 'send' }> | null => (current === e && bar?.kind === 'send' ? bar : null);
 
   function settle(e: Entry, outcome: LogOutcome): LogOutcome {
-    deps.storage.clear(e.rec.clientId);
+    const shown = barFor(e);
+    // A failed send nobody saw a bar for stays stored, so the next resume tries it again.
+    if (!(outcome.status === 'failed' && !shown)) deps.storage.clear(e.rec.clientId);
     deps.invalidate();
     deps.onSettled?.(e.climb.wallId, outcome.status);
     if (e.announce) deps.onOutcome?.(e.climb, outcome);
     const failed = sendFailed(outcome);
     if (failed) setLocal(e.climb.id, false);
-    const shown = barFor(e);
     if (!shown) {
       publish();
       return outcome;
@@ -137,7 +151,7 @@ export function createMapLog(deps: MapLogDeps) {
     if (held === e) held = null;
     // The gym or the player changed while it waited: log() would file it under the wrong one. The record stays on the
     // device and is posted when that player is back at that gym.
-    if (e.rec.userId !== deps.userId || e.rec.gym !== deps.gym) {
+    if (!e.logWith && (e.rec.userId !== deps.userId || e.rec.gym !== deps.gym)) {
       known.delete(e.rec.clientId);
       if (!e.wasLocal) setLocal(e.climb.id, false);
       if (current === e) {
@@ -149,7 +163,8 @@ export function createMapLog(deps: MapLogDeps) {
     const { rec } = e;
     const shown = barFor(e);
     if (shown) setBar({ ...shown, phase: 'posting' });
-    e.promise = (async () => deps.log([{ clientId: rec.clientId, climbId: rec.climbId, isFlash: rec.isFlash, isRepeat: false, tappedAt: rec.tappedAt, ...(rec.tries > 0 ? { tries: rec.tries } : {}) }], deps.cachedFix()))()
+    const logIt = e.logWith ?? deps.log;
+    e.promise = (async () => logIt([{ clientId: rec.clientId, climbId: rec.climbId, isFlash: rec.isFlash, isRepeat: false, tappedAt: rec.tappedAt, ...(rec.tries > 0 ? { tries: rec.tries } : {}) }], deps.cachedFix()))()
       .catch((): LogOutcome => ({ status: 'failed' }))
       .then((outcome) => settle(e, outcome));
     return e.promise;
@@ -191,8 +206,10 @@ export function createMapLog(deps: MapLogDeps) {
       if (deps.isSent(climb.id) || localSent.has(climb.id)) return sentNote(climb);
       deps.mutateTry(climb.id, 1, (e) => {
         // A late answer must not replace a newer bar (a send being held, say).
+        if (!(e instanceof TrySentError)) return;
         const mine = bar === null || (bar.kind === 'try' && bar.climb.id === climb.id);
-        if (e instanceof TrySentError && mine) sentNote(climb);
+        if (mine) sentNote(climb);
+        else pendingSent = climb;
       });
       setBar({ kind: 'try', climb, tries: deps.triesOf(climb.id) + 1 }, UNDO_MS);
     },
@@ -242,6 +259,23 @@ export function createMapLog(deps: MapLogDeps) {
       }
     },
 
+    /**
+     * The gym or the player this controller was serving has changed: a send still held for that gym and player is posted
+     * now through `log`, the one that belonged to them (the controller's own deps already point at the new ones), with
+     * no bar. Does nothing for a send held for anyone else.
+     */
+    handOff(gym: string, userId: string, log: MapLogDeps['log']) {
+      const e = held;
+      if (!e || e.rec.gym !== gym || e.rec.userId !== userId) return;
+      e.logWith = log;
+      e.announce = false;
+      if (current === e) {
+        current = null;
+        setBar(null);
+      }
+      void post(e);
+    },
+
     /** The page is hiding: a held send goes out now. A bar on screen keeps its timer, so it still hides when the tab is back. */
     flush() {
       if (held) void post(held);
@@ -249,8 +283,15 @@ export function createMapLog(deps: MapLogDeps) {
 
     /** The screen is closing: flush, and nothing may publish after it. */
     dispose() {
+      disposed = true;
       if (held) void post(held);
       stopBarTimer();
+      pendingSent = null;
+    },
+
+    /** Undoes dispose, for a mount that follows a cleanup of the same controller (StrictMode). */
+    revive() {
+      disposed = false;
     },
   };
 }
@@ -312,10 +353,19 @@ export function useMapLog(opts: {
   const c = ctl.current;
 
   useEffect(() => {
-    if (opts.userId) c.resume(opts.userId, opts.gym);
+    const { gym, userId } = opts;
+    // `log` here is this render's: it still posts for this gym and player after the next render moves on to another.
+    const logHere = log;
+    if (userId) c.resume(userId, gym);
+    return () => {
+      // Only when the gym or player really changed; on unmount dispose posts it, with the freshest log.
+      const now = live.current;
+      if (userId && now && (now.gym !== gym || now.userId !== userId)) c.handOff(gym, userId, logHere);
+    };
   }, [c, opts.userId, opts.gym]);
 
   useEffect(() => {
+    c.revive();
     const hide = () => {
       if (document.visibilityState === 'hidden') c.flush();
     };
