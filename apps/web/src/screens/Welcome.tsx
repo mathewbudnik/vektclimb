@@ -1,5 +1,6 @@
-import { Link } from '@tanstack/react-router';
+import { Link, Navigate } from '@tanstack/react-router';
 import { BrandMark } from '../design/BrandMark';
+import { useMe } from '../session';
 
 const pillBase = 'vekt-press inline-flex h-[50px] flex-1 items-center justify-center rounded-full px-2 text-[15px] font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
 
@@ -9,6 +10,9 @@ const pillBase = 'vekt-press inline-flex h-[50px] flex-1 items-center justify-ce
  * The photo is the mock-up's test picture until the halftone session's set lands in public/halftone.
  */
 export function WelcomeScreen() {
+  const me = useMe();
+  // Signed in already: there is nothing to welcome.
+  if (me.data) return <Navigate to="/" replace />;
   return (
     <div data-welcome className="vekt-poster fixed inset-0 z-40 overflow-hidden text-white">
       <div aria-hidden className="vekt-poster-photo absolute inset-0" />

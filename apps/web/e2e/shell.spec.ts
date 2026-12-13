@@ -62,7 +62,9 @@ test('shell has no drafting chrome, and everything is set in Chivo', async ({ pa
         .filter((el) => {
           const bg = getComputedStyle(el).backgroundColor;
           // Decoration hidden from readers doesn't count; Log is a plain tab like the rest.
-          return bg !== 'rgba(0, 0, 0, 0)' && !el.closest('[aria-hidden="true"]') && !el.closest('[data-log-anywhere]');
+          // On a phone the bar is a glass capsule and the current tab sits in its lighter inner pill (halftone round 2).
+          const glass = innerWidth < 1024 && (el === nav || el.matches('[aria-current="page"]'));
+          return bg !== 'rgba(0, 0, 0, 0)' && !glass && !el.closest('[aria-hidden="true"]') && !el.closest('[data-log-anywhere]');
         })
         .map((el) => el.tagName);
       return {

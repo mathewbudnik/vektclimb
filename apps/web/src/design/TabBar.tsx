@@ -26,7 +26,7 @@ export function isTabActive(pathname: string, to: string): boolean {
 }
 
 const TAB_CLASS =
-  'vekt-press vekt-tab flex h-[54px] w-full flex-col items-center justify-center gap-px rounded-[27px] lg:h-12 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-lg lg:px-3';
+  'vekt-press vekt-tab flex h-11 w-full flex-col items-center justify-center rounded-[22px] max-lg:leading-none lg:h-12 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-lg lg:px-3';
 
 /**
  * Icon over a small label, thin outline icons, the active tab filled in your ink. Log is a plain tab like Strava's Record.

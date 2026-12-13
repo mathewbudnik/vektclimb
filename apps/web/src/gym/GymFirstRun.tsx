@@ -12,8 +12,8 @@ export function GymFirstRun() {
   const { setGym } = useGym();
   const me = useMe();
   const named = useRouterState({ select: (s) => gymFromUrl(s.location.pathname, s.location.search) });
-  // Onboarding asks for the gym itself, as its first full-screen step.
-  const onOnboarding = useRouterState({ select: (s) => s.location.pathname === '/onboarding' });
+  // Onboarding asks for the gym itself, as its first full-screen step. The welcome poster leads straight there.
+  const onOnboarding = useRouterState({ select: (s) => s.location.pathname === '/onboarding' || s.location.pathname === '/welcome' });
   const [open, setOpen] = useState(() => named === null && readGym() === null && readAskCount() < MAX_ASKS);
   // The account already answered on another device (playtest 27 Nov #9): take its gym and don't ask again.
   const saved = me.data?.homeGym;
