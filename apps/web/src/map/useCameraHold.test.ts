@@ -15,10 +15,10 @@ import { useCamera } from './useCamera';
 
 const chip = { id: 'chip' } as unknown as Element;
 const floor = { id: 'floor' } as unknown as Element;
-const ev = (pointerId: number, x: number, y: number, target: Element = chip, type = 'pointerup') =>
-  ({ pointerId, clientX: x, clientY: y, target, type, timeStamp: performance.now(), pointerType: 'touch', shiftKey: false }) as never;
+const ev = (pointerId: number, x: number, y: number, target: Element = chip, type = 'pointerup', extra: object = {}) =>
+  ({ pointerId, clientX: x, clientY: y, target, type, timeStamp: performance.now(), pointerType: 'touch', shiftKey: false, button: 0, ...extra }) as never;
 
-function setup(withHold = true) {
+function setup(withHold = true, reduced = true) {
   slots.at = 0;
   const calls = {
     onOpen: vi.fn<(el: Element, at: Pt) => void>(),
@@ -28,7 +28,7 @@ function setup(withHold = true) {
     paint: vi.fn(),
   };
   const viewport = { getBoundingClientRect: () => ({ left: 0, top: 0 }), setPointerCapture: vi.fn(), querySelectorAll: () => [] };
-  const { bind } = useCamera({
+  const { bind, handle } = useCamera({
     viewportRef: { current: viewport as never },
     screen: [400, 800],
     limitsAt: () => ({ world: [-2000, -2000, 2000, 2000], min: 0.1 }),
@@ -36,11 +36,11 @@ function setup(withHold = true) {
     wallOf: () => null,
     onTap: calls.onTap,
     enabled: true,
-    reduced: true,
+    reduced,
     home: 0,
     hold: withHold ? { target: (el) => (el === chip ? chip : null), onOpen: calls.onOpen, onMove: calls.onMove, onEnd: calls.onEnd } : undefined,
   });
-  return { bind, viewport, ...calls };
+  return { bind, handle, viewport, ...calls };
 }
 
 beforeEach(() => {
@@ -129,5 +129,38 @@ describe('press-and-hold in useCamera', () => {
     t.bind.onPointerUp(ev(1, 100, 200));
     expect(t.onTap).toHaveBeenCalledOnce();
     expect(t.viewport.setPointerCapture).not.toHaveBeenCalled();
+  });
+
+  it('settles the camera after a hold that stopped a tween', () => {
+    const t = setup(true, false);
+    t.handle.tween({ cx: 600 }, { duration: 1, ease: 'none' });
+    vi.advanceTimersByTime(200);
+    expect(t.paint).toHaveBeenLastCalledWith(expect.anything(), false, false);
+    t.bind.onPointerDown(ev(1, 100, 200));
+    vi.advanceTimersByTime(HOLD_MS);
+    t.bind.onPointerUp(ev(1, 100, 200));
+    expect(t.paint.mock.lastCall?.[1]).toBe(true);
+  });
+
+  it('pinches from where finger 1 slid to during the menu', () => {
+    const t = setup();
+    t.bind.onPointerDown(ev(1, 100, 200));
+    vi.advanceTimersByTime(HOLD_MS);
+    t.bind.onPointerMove(ev(1, 160, 200));
+    t.bind.onPointerDown(ev(2, 260, 200, floor));
+    t.bind.onPointerMove(ev(2, 280, 200, floor));
+    // 100 px apart became 120: the camera zooms by 1.2 from its start (k 1).
+    expect(t.paint.mock.lastCall?.[0].k).toBeCloseTo(1.2, 5);
+  });
+
+  it('only the primary mouse button arms a hold', () => {
+    const t = setup();
+    t.bind.onPointerDown(ev(1, 100, 200, chip, 'pointerdown', { pointerType: 'mouse', button: 2 }));
+    vi.advanceTimersByTime(500);
+    expect(t.onOpen).not.toHaveBeenCalled();
+    t.bind.onPointerUp(ev(1, 100, 200));
+    t.bind.onPointerDown(ev(1, 100, 200, chip, 'pointerdown', { pointerType: 'mouse', button: 0 }));
+    vi.advanceTimersByTime(HOLD_MS);
+    expect(t.onOpen).toHaveBeenCalledOnce();
   });
 });

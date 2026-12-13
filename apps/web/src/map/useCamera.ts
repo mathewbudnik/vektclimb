@@ -270,7 +270,7 @@ export function useCamera(options: Options) {
     if (hd) {
       if (s.pointers.size === 1) s.holdPhase = 'idle';
       const el = s.pointers.size === 1 ? hd.target(e.target as Element) : null;
-      const effect = stepHold({ type: 'down', pointers: s.pointers.size, onChip: el != null });
+      const effect = stepHold({ type: 'down', pointers: s.pointers.size, onChip: el != null && !(e.pointerType === 'mouse' && e.button !== 0) });
       if (effect === 'arm') {
         s.holdEl = el;
         s.holdId = e.pointerId;
@@ -290,6 +290,8 @@ export function useCamera(options: Options) {
     const c = cam.current;
     const hd = o.current.hold;
     if (prev && hd && s.holdPhase === 'menu') {
+      // Keep the finger's stored point current: a second finger landing now pinches from where this one is.
+      s.pointers.set(e.pointerId, local(e));
       hd.onMove([e.clientX, e.clientY]);
       return;
     }
@@ -341,6 +343,8 @@ export function useCamera(options: Options) {
       // A hold is never a tap and never flings.
       if (wasMenu) {
         s.lastTap = null;
+        // A press that stopped a fling or tween left the camera unsettled; this settles it (and does nothing otherwise).
+        release();
         return;
       }
     }
