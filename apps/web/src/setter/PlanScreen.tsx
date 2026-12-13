@@ -235,6 +235,7 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
           ) : floor ? (
             <GymFloorMap
               floor={floor}
+              slug={g.slug}
               colors={new Map(day.colors.map((c) => [c.id, c as SetterColor]))}
               label={(wallId, grade) => gradeLabel(grade, kindOf(ropes, wallId))}
               nameOf={(name) => wallLabel(g.slug, name)}

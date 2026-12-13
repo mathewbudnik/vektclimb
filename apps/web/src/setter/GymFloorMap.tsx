@@ -13,11 +13,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
 import { buildFaces, projector, wallParts, type Face } from '@vekt/geometry';
-import type { SetterColor, SetterFloor } from '@vekt/shared';
+import type { GymSlug, SetterColor, SetterFloor } from '@vekt/shared';
 import { pill } from '../design/pill';
 import { DEFAULT_ANGLE, SNAP, cameraOf, clampCamera, viewOf, type Camera } from '../map/camera';
 import type { Box as WorldBox, View } from '../map/model';
 import { IDLE_DRAW_MS, useCamera } from '../map/useCamera';
+import { PAINT_EDGE, faceShapes, shapePoints, wallPaint } from '../map/wallColours';
 import { SpotPills, spotOnWall, type SpotDot } from './GradeDots';
 import { inset, openingView, placeLabels, viewOfBox, type Box, type Label, type Pt } from './gymFit';
 
@@ -25,6 +26,8 @@ type Wall = SetterFloor['walls'][number];
 
 type Props = {
   floor: SetterFloor;
+  /** The gym: its walls are painted like the real ones, as on the climber map. Without it they are plain. */
+  slug?: string;
   colors: Map<string, SetterColor>;
   /** A climb's grade as the map writes it (V3, 5.10a). */
   label: (wallId: string, grade: number | null) => string;
@@ -113,7 +116,7 @@ const HALF_DEGREES = 360 / Math.PI;
 /** The elements a turn writes to, found once when it starts. */
 type TurnDom = {
   walls: Element;
-  faces: Map<string, { g: Element; polys: Element[]; shade: Element | null; hidden: boolean }>;
+  faces: Map<string, { g: Element; polys: Element[]; shapes: { el: Element; uv: number[] }[]; shade: Element | null; hidden: boolean }>;
   pads: Element[];
   lines: Element[];
   labels: Map<string, Element>;
@@ -126,7 +129,7 @@ function indexTurn(root: Element): TurnDom | null {
   if (!walls) return null;
   const faces: TurnDom['faces'] = new Map();
   for (const g of walls.querySelectorAll(':scope > [data-fk]')) {
-    faces.set(g.getAttribute('data-fk')!, { g, polys: [...g.querySelectorAll('polygon')], shade: g.querySelector('[data-shade]'), hidden: g.getAttribute('display') === 'none' });
+    faces.set(g.getAttribute('data-fk')!, { g, polys: [...g.querySelectorAll('polygon:not([data-uv])')], shapes: [...g.querySelectorAll('polygon[data-uv]')].map((el) => ({ el, uv: el.getAttribute('data-uv')!.split(' ').map(Number) })), shade: g.querySelector('[data-shade]'), hidden: g.getAttribute('display') === 'none' });
   }
   const byAttr = (sel: string, attr: string) => new Map([...root.querySelectorAll(sel)].map((el) => [el.getAttribute(attr)!, el]));
   return { walls, faces, pads: [...root.querySelectorAll('[data-pad]')], lines: [...root.querySelectorAll('[data-floor-line]')], labels: byAttr('[data-label]', 'data-label'), dots: byAttr('[data-dot]', 'data-dot'), order: '' };
@@ -142,7 +145,7 @@ function arrange(parent: Element, els: Element[]): void {
   }
 }
 
-export function GymFloorMap({ floor, colors, label, nameOf, onWall, picked, selectedWallId, selectedClimbId, onClimb, chips = true, ageToneOf, now = Date.now(), className = '' }: Props) {
+export function GymFloorMap({ floor, slug, colors, label, nameOf, onWall, picked, selectedWallId, selectedClimbId, onClimb, chips = true, ageToneOf, now = Date.now(), className = '' }: Props) {
   const reduced = useReducedMotion() ?? false;
   const viewport = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -182,6 +185,7 @@ export function GymFloorMap({ floor, colors, label, nameOf, onWall, picked, sele
     return inset(fit, size.w);
   }, [geom, labels, size]);
   const walls = new Map(floor.walls.map((w) => [w.id, w]));
+  const paints = useMemo(() => (slug ? new Map(floor.walls.map((w) => [w.id, wallPaint(slug as GymSlug, w.name)])) : null), [floor, slug]);
   const view = { angle: shown.angle };
   const proj = projector(view);
   const flat = (p: Pt): Pt => proj(p[0], p[1], 0);
@@ -274,6 +278,7 @@ export function GymFloorMap({ floor, colors, label, nameOf, onWall, picked, sele
         if (hidden) continue;
         const points = poly(face.pts);
         for (const el of fd.polys) el.setAttribute('points', points);
+        for (const sh of fd.shapes) sh.el.setAttribute('points', shapePoints(face.pts, sh.uv));
         fd.shade?.setAttribute('fill-opacity', String(shadeOf(face)));
         front.push({ g: fd.g, depth: face.depth, key });
       }
@@ -438,6 +443,8 @@ export function GymFloorMap({ floor, colors, label, nameOf, onWall, picked, sele
                 {items.map((it) => {
                   const on = picked?.has(it.wall.id) ?? false;
                   const chosen = it.wall.id === selectedWallId;
+                  const paint = paints?.get(it.wall.id);
+                  const side = !it.face.cap || it.face.floor;
                   return (
                     <g
                       key={faceKey(it.wall.id, it.face.key)}
@@ -448,10 +455,14 @@ export function GymFloorMap({ floor, colors, label, nameOf, onWall, picked, sele
                       className="cursor-pointer"
                       onClick={() => tapWall(it.wall.id)}
                     >
-                      <polygon points={poly(it.face.pts)} fill={on ? 'var(--color-indigo)' : it.face.cap && !it.face.floor ? 'var(--color-bg)' : 'var(--color-tile)'} fillOpacity={on ? 0.85 : 1} />
-                      {!on && !it.face.cap && <polygon data-shade points={poly(it.face.pts)} fill="var(--color-fg)" fillOpacity={shadeOf(it.face)} />}
+                      <polygon points={poly(it.face.pts)} fill={on ? 'var(--color-indigo)' : paint ? (side ? paint.base[0] : paint.cap) : side ? 'var(--color-tile)' : 'var(--color-bg)'} fillOpacity={on ? 0.85 : 1} />
+                      {!on && paint && !it.face.cap &&
+                        faceShapes(paint, it.face.key, it.face.span).map((sh, i) => (
+                          <polygon key={i} data-uv={sh.uv.join(' ')} points={shapePoints(it.face.pts, sh.uv)} fill={paint[sh.paint]![0]} />
+                        ))}
+                      {!on && !it.face.cap && <polygon data-shade points={poly(it.face.pts)} fill={paint ? PAINT_EDGE : 'var(--color-fg)'} fillOpacity={shadeOf(it.face)} />}
                       {chosen && !on && <polygon points={poly(it.face.pts)} fill="var(--color-indigo)" fillOpacity={0.3} />}
-                      <polygon points={poly(it.face.pts)} fill="none" stroke={chosen ? 'var(--color-indigo)' : 'var(--color-fg)'} strokeWidth={chosen ? 1.6 : 0.8} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+                      <polygon points={poly(it.face.pts)} fill="none" stroke={chosen ? 'var(--color-indigo)' : paint ? PAINT_EDGE : 'var(--color-fg)'} strokeWidth={chosen ? 1.6 : 0.8} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
                     </g>
                   );
                 })}

@@ -7,7 +7,7 @@ import { densityToLevel, type Ink } from '../design/patterns';
 import { graded, layerMood, mutedOpacity } from './model';
 import { IndividualFace, PrintFace, PrintTop, blendAxis, blendId, faceStyle, facesRight, individualInks, inkFor, type MapView, type Viewer } from './print';
 import { twinNumbers } from './twins';
-import { faceShapes, shapePoints, type WallPaint } from './wallColours';
+import { PAINT_EDGE, faceShapes, shapePoints, type WallPaint } from './wallColours';
 
 /** Map-local dither tiles (they counter-scale with zoom so cells stay 2 px on screen). */
 export const mapPattern = (ink: Ink, density: number) => `url(#map-${ink}-${densityToLevel(density)})`;
@@ -61,8 +61,6 @@ export const flatFace = (right: boolean) => `color-mix(in srgb, var(--fg) ${righ
 /** Selection: the picked climb's ring (the selected wall itself lifts, with no coloured top: DESIGN.md, 2026-11-28). Never indigo, which only ever means you or your crew. */
 export const CITRON = '#E5D849';
 const PAPER = '#F4F3EE';
-/** A painted wall's edges: the page's light-mode ink in both modes, since the paint doesn't change with the mode. */
-const PAINT_EDGE = '#16141C';
 
 /** The clip the flood sweeps up: a rect over the wall's faces, moved by transform. */
 function FloodClip({ id, faces }: { id: string; faces: Face[] }) {

@@ -15,6 +15,9 @@ const COLOURWAYS: Partial<Record<GymSlug, Record<string, Tone>>> = {
   sst: { Hummingbird: BLUE, 'Wave Wall': BLUE, 'Comp Wall': GREEN, Geo: GREEN, Arch: GREEN, Pearl: WHITE },
 };
 
+/** A painted wall's edges and shading: the page's light-mode ink in both modes, since the paint doesn't change with the mode. */
+export const PAINT_EDGE = '#16141C';
+
 /** A wall's paint: `base` on its side faces, `cap` on its top; a coloured wall also has `white` and `grey` shapes over the base (see `faceShapes`). */
 export type WallPaint = { base: Tone; cap: string; white?: Tone; grey?: Tone; seed: number };
 
