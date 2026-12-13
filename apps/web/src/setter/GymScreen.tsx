@@ -453,6 +453,7 @@ export function GymScreen() {
             {narrowed && (
               <GymFloorMap
                 floor={narrowed}
+                slug={g.slug}
                 picked={covered}
                 colors={new Map(g.colors.map((c) => [c.id, c]))}
                 label={(wallId, grade) => gradeLabel(grade, kindOf(ropes.data, wallId))}

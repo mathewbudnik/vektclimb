@@ -41,6 +41,14 @@ const map = (extra: Partial<Parameters<typeof GymFloorMap>[0]> = {}) =>
   renderToStaticMarkup(<GymFloorMap floor={floor} colors={colors} label={(_, g) => `V${g}`} nameOf={(n) => n} onWall={() => {}} now={NOW} {...extra} />);
 
 describe('GymFloorMap', () => {
+  it('paints walls like the real gym when it is told the gym, and leaves them plain otherwise', () => {
+    // A gym with no colourway paints white and grey; no gym at all keeps the page's own tones.
+    expect(map()).not.toContain('#DDE2DE');
+    expect(map({ slug: 'memorial' })).toContain('#DDE2DE');
+    // A picked wall is indigo, not its paint.
+    expect(map({ slug: 'memorial', picked: new Set(['a', 'b']) })).not.toContain('#DDE2DE');
+  });
+
   it('shows no climbs until a wall is picked', () => {
     expect(map()).not.toContain('data-dot=');
   });
