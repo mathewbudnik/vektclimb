@@ -77,6 +77,8 @@ describe('accent themes', () => {
         for (const surface of [p.bg, p.tile, mix(p.bg, a.fill, a.tint)]) expect(contrast(a.text, surface)).toBeGreaterThanOrEqual(4.5);
         for (const surface of [p.bg, p.tile]) expect(contrast(a.mark, surface)).toBeGreaterThanOrEqual(3);
         expect(contrast(a.bar, p.hair)).toBeGreaterThanOrEqual(3);
+        // A switched-on toggle is the mark with a white knob on it.
+        expect(contrast('#FFFFFF', a.mark)).toBeGreaterThanOrEqual(3);
       });
       it(`${name} ${t}: tokens.css carries these values`, () => {
         const sel = `:root[data-accent="${name}"]${t === 'dark' ? '[data-theme="dark"]' : ''} {`;

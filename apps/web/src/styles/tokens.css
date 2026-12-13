@@ -98,12 +98,13 @@
  * Beta accent themes (owner, 2026-12-13): `html[data-accent]` swaps the accent, the way `data-theme` swaps the page.
  * No attribute is Indigo, the default. Set by design/accent.ts and the script in index.html.
  * The map's "yours" ink (--cobalt) stays indigo: orange is one of the eight inks a climber can pick.
+ * The one accent use on the map is the floor's faint dot wash (--screen), which is texture, not an ink.
  * White on these oranges is about 3:1, so text on the fill is charcoal. Light-mode marks and text are deeper
  * than the fill so they reach 3:1 and 4.5:1 on the white page and the tile (styles/palette.test.ts).
  * To remove: delete this block, design/accent.ts, the Accent row in screens/Settings.tsx and the two lines in index.html.
  */
 :root[data-accent="momentum"] {
-  --screen: rgb(243 108 33 / 0.2); /* the floor's dot wash is texture, so it follows; held walls still print indigo */
+  --screen: rgb(243 108 33 / 0.2);
   --indigo: #F36C21;
   --on-accent: #1A1A1A;
   --accent-mark: #D9540A;
@@ -127,7 +128,7 @@
 }
 :root[data-accent="momentum-soft"][data-theme="dark"] {
   --screen: rgb(255 184 140 / 0.2);
-  --accent-mark: #FFB88C;
+  --accent-mark: #DC7238; /* deeper than the fill: a toggle's white knob needs 3:1 on it */
   --bar: #FFB88C;
   --ink-yours-text: #FFC29B;
   --yours-tint: color-mix(in srgb, var(--indigo) 16%, var(--bg));

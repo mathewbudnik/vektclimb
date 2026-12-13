@@ -23,7 +23,7 @@ export const ACCENT_INKS: Record<'indigo' | 'momentum' | 'momentum-soft', Record
   },
   'momentum-soft': {
     light: { fill: '#FFB88C', onFill: '#1A1A1A', mark: '#C4622D', bar: '#C4622D', text: '#A34C1E', tint: 0.22 },
-    dark: { fill: '#FFB88C', onFill: '#1A1A1A', mark: '#FFB88C', bar: '#FFB88C', text: '#FFC29B', tint: 0.16 },
+    dark: { fill: '#FFB88C', onFill: '#1A1A1A', mark: '#DC7238', bar: '#FFB88C', text: '#FFC29B', tint: 0.16 },
   },
 };
 
