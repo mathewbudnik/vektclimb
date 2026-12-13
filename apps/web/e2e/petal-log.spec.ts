@@ -171,6 +171,23 @@ test.describe('Hold a climb to log it', () => {
     await expect(page.locator('[data-petal-menu]')).toHaveCount(0);
   });
 
+  test('a 300 ms press on a chip opens the climb too: the menu shows, then closes as a cancel', async ({ page }) => {
+    await page.clock.install();
+    const { posts } = await mockApi(page);
+    const { chip } = await openChips(page);
+    const c = await centreOf(chip);
+    await page.mouse.move(c.x, c.y);
+    await page.mouse.down();
+    await page.clock.fastForward(300);
+    await expect(page.locator('[data-petal-menu]')).toBeAttached();
+    await page.mouse.up();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page.locator('[data-petal-menu]')).toHaveCount(0);
+    await expect(page.locator('[data-log-bar]')).toHaveCount(0);
+    await page.clock.fastForward(7000);
+    expect(posts).toHaveLength(0);
+  });
+
   test('Add details posts the send at once and opens the climb page', async ({ page }) => {
     await page.clock.install();
     const { posts } = await mockApi(page);
