@@ -115,6 +115,14 @@ type Props = {
   flatWalls?: boolean;
   /** Each zone's outline on the floor, and its name while the whole gym is in view (owner 2026-12-11). */
   zoneLines?: boolean;
+  /** Press-and-hold on a grade chip. Left out: no hold. */
+  hold?: {
+    onOpen: (climbId: string, wallId: string, chip: DOMRect, at: Pt) => void;
+    onMove: (at: Pt) => void;
+    onEnd: (at: Pt | null) => void;
+  };
+  /** The climb whose chip is hidden while its menu is open (the menu draws it at the centre). */
+  hotClimbId?: string | null;
 };
 
 const SIGNED_OUT: Viewer = { userId: null, crewUserIds: new Set() };
@@ -344,7 +352,7 @@ export const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`
  * callout labels. Gestures move the layers with a CSS
  * transform (compositor only) and commit to the SVG when they end.
  */
-export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, onSelectClimb, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, pickedSent = false, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0, tools, keyExtra, sentIds, shown, chipsOff = false, flatWalls = false, zoneLines = false, onZone, freeArea = freeRect, coverFrac, still = false, openZone = null }: Props) {
+export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, onSelectClimb, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, pickedSent = false, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0, tools, keyExtra, sentIds, shown, chipsOff = false, flatWalls = false, zoneLines = false, hold: holdMenu, hotClimbId = null, onZone, freeArea = freeRect, coverFrac, still = false, openZone = null }: Props) {
   /** Framing keeps clear of the map's controls: at least the old 64 px, more when the controls run lower. */
   const top = Math.max(64, hudBottom + 8);
   const wide = useWide();
@@ -586,6 +594,16 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     limitsAt,
     paint,
     wallOf: tapTarget,
+    hold:
+      holdMenu && !tv
+        ? {
+            // The chip's place comes from the DOM: the stage can carry a CSS transform mid-gesture, so `data-at` would be stale.
+            target: (el) => el?.closest('[data-chip-wall]') ?? null,
+            onOpen: (el, at) => holdMenu.onOpen(el.getAttribute('data-climb-id')!, el.getAttribute('data-chip-wall')!, el.querySelector('rect')!.getBoundingClientRect(), at),
+            onMove: holdMenu.onMove,
+            onEnd: holdMenu.onEnd,
+          }
+        : undefined,
     onTap: (id) => {
       if (id?.startsWith('climb:')) {
         const [, wallId, climbId] = id.split(':');
@@ -1116,6 +1134,8 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
       onPointerMove={tv ? undefined : bind.onPointerMove}
       onPointerUp={tv ? undefined : bind.onPointerUp}
       onPointerCancel={tv ? undefined : bind.onPointerCancel}
+      onContextMenu={holdMenu && !tv ? (e) => (e.target as Element).closest('[data-chip-wall]') && e.preventDefault() : undefined}
+      style={holdMenu && !tv ? { WebkitTouchCallout: 'none' } : undefined}
       onKeyDown={(e) => {
         if (!tv) bind.onKeyDown(e);
         const id = wallIdOf(e.target as Element);
@@ -1220,7 +1240,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
                 ))}
               </div>
             )}
-            {leftMarks.length > 0 && focusIndex < 0 && <ClimbsLeft marks={leftMarks} selected={selectedWallId} />}
+            {leftMarks.length > 0 && focusIndex < 0 && <ClimbsLeft marks={leftMarks} selected={selectedWallId} hot={hotClimbId} />}
             {bountyMarkers.length > 0 && <BountyMarkers markers={bountyMarkers} selected={selectedWallId} />}
             {climbTile && focusIndex < 0 && <ClimbTile {...climbTile} />}
             {focusChip && <FocusChip key={pickedClimbId} {...focusChip} reduced={reduced} sent={pickedSent} />}

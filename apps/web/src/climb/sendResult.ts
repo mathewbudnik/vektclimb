@@ -54,3 +54,6 @@ export function sendResult(outcome: LogOutcome | undefined, at: { wallId: string
   const layer = outcome.walls?.find((l) => l.unit === at.wallId);
   return { xp, line: layer ? wallLine(layer, wall, at.me, at.perSend) : null, took: false };
 }
+
+/** A log that saved nothing: it failed outright, or the server refused the send. Queued (saved offline) is not. */
+export const sendFailed = (o: LogOutcome): boolean => o.status === 'failed' || (o.status === 'synced' && o.accepted.length === 0);

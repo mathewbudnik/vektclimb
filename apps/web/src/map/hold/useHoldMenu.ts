@@ -1,0 +1,142 @@
+// The glue between the map's hold callbacks, the petal menu and the logging: where the menu opens, which petal a
+// finger is on, and what a release does. The decisions are a plain controller, createHoldMenu, that takes the layer's
+// rectangle with every call so it is tested with no DOM; useHoldMenu is the thin hook that wires it to React.
+import { useMemo, useRef, useState, type RefObject } from 'react';
+import { pressFeedback } from '../../design/haptics';
+import type { Pt } from '../model';
+import { pickPetal } from './holdGesture';
+import { petalLayout, type PetalLayout, type Side } from './petalLayout';
+import type { PetalMenuState } from './PetalMenu';
+import type { MapLogClimb } from './useMapLog';
+
+export type PetalAction = 'flash' | 'send' | 'try';
+const ACTIONS: PetalAction[] = ['flash', 'send', 'try'];
+
+/** The part of the layer's rectangle the menu needs. */
+export type LayerRect = { left: number; top: number; width: number; height: number };
+
+export type HoldMenuState = { menu: PetalMenuState | null; hover: number | null; hotClimbId: string | null };
+
+export type HoldMenuDeps = {
+  side: Side;
+  /** The climb under a held chip, or null when the map no longer has it. */
+  climbOf: (climbId: string, wallId: string) => MapLogClimb | null;
+  /** Flash is only offered before the first try. */
+  canFlash: (climbId: string) => boolean;
+  canLog: boolean;
+  onPick: (action: PetalAction, climb: MapLogClimb) => void;
+  /** The menu opened: get the location fix ready. */
+  onOpen?: () => void;
+  /** Held while signed out or without a finished profile: say so instead of opening. */
+  onBlocked: (climb: MapLogClimb) => void;
+  feedback: (kind: 'tick') => void;
+  onChange: (state: HoldMenuState) => void;
+};
+
+const CLOSED: HoldMenuState = { menu: null, hover: null, hotClimbId: null };
+
+export function createHoldMenu(deps: () => HoldMenuDeps) {
+  /** The open menu: what is needed to pick again from any finger position. */
+  let open: { climb: MapLogClimb; origin: Pt; layout: PetalLayout; enabled: [boolean, boolean, boolean] } | null = null;
+  let hover: number | null = null;
+
+  const publish = (d: HoldMenuDeps) =>
+    d.onChange(
+      open
+        ? {
+            menu: { origin: open.origin, layout: open.layout, grade: open.climb.grade, hold: open.climb.hold, hold2: open.climb.hold2, enabled: open.enabled },
+            hover,
+            hotClimbId: open.climb.id,
+          }
+        : CLOSED,
+    );
+  const pickAt = (at: Pt, layer: LayerRect): number | null => {
+    if (!open) return null;
+    const d: Pt = [at[0] - layer.left - open.origin[0], at[1] - layer.top - open.origin[1]];
+    return pickPetal(d, open.layout.petals.map((p) => p.centre), open.enabled);
+  };
+
+  return {
+    onOpen(climbId: string, wallId: string, chip: DOMRect, _at: Pt, layer: LayerRect) {
+      const d = deps();
+      const climb = d.climbOf(climbId, wallId);
+      if (!climb) return;
+      if (!d.canLog) return d.onBlocked(climb);
+      const origin: Pt = [chip.left + chip.width / 2 - layer.left, chip.top + chip.height / 2 - layer.top];
+      open = {
+        climb,
+        origin,
+        layout: petalLayout(origin, [layer.width, layer.height], d.side),
+        enabled: [d.canFlash(climbId), true, true],
+      };
+      hover = null;
+      d.onOpen?.();
+      d.feedback('tick');
+      publish(d);
+    },
+
+    onMove(at: Pt, layer: LayerRect) {
+      if (!open) return;
+      const next = pickAt(at, layer);
+      if (next === hover) return;
+      hover = next;
+      const d = deps();
+      if (next !== null) d.feedback('tick');
+      publish(d);
+    },
+
+    /** `at` null: the press was cancelled, nothing is logged. */
+    onEnd(at: Pt | null, layer: LayerRect) {
+      if (!open) return;
+      const { climb } = open;
+      // Pick again from where the finger lifted, not from the last hover.
+      const picked = at ? pickAt(at, layer) : null;
+      open = null;
+      hover = null;
+      const d = deps();
+      publish(d);
+      if (picked !== null) d.onPick(ACTIONS[picked]!, climb);
+    },
+  };
+}
+
+export type HoldMenu = ReturnType<typeof createHoldMenu>;
+
+export function useHoldMenu(opts: {
+  /** The element PetalMenu and LogBar are positioned in. */
+  layerRef: RefObject<HTMLElement | null>;
+  side: Side;
+  climbOf: HoldMenuDeps['climbOf'];
+  canFlash: HoldMenuDeps['canFlash'];
+  canLog: boolean;
+  onPick: HoldMenuDeps['onPick'];
+  onOpen?: () => void;
+  onBlocked: HoldMenuDeps['onBlocked'];
+}) {
+  const [state, setState] = useState<HoldMenuState>(CLOSED);
+  // The controller outlives renders and reads the latest options through this ref.
+  const live = useRef(opts);
+  live.current = opts;
+  const ctl = useRef<HoldMenu | null>(null);
+  ctl.current ??= createHoldMenu(() => ({ ...live.current, feedback: pressFeedback, onChange: setState }));
+  const rect = (): LayerRect | null => live.current.layerRef.current?.getBoundingClientRect() ?? null;
+
+  const hold = useMemo(
+    () => ({
+      onOpen: (climbId: string, wallId: string, chip: DOMRect, at: Pt) => {
+        const r = rect();
+        if (r) ctl.current!.onOpen(climbId, wallId, chip, at, r);
+      },
+      onMove: (at: Pt) => {
+        const r = rect();
+        if (r) ctl.current!.onMove(at, r);
+      },
+      onEnd: (at: Pt | null) => {
+        const r = rect();
+        if (r) ctl.current!.onEnd(at, r);
+      },
+    }),
+    [],
+  );
+  return { menu: state.menu, hover: state.hover, hotClimbId: state.hotClimbId, hold };
+}

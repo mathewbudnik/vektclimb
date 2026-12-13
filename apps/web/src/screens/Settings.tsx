@@ -7,6 +7,7 @@ import { CREW_KEY } from '../crew/useCrew';
 import { Frame } from '../design/Frame';
 import { pill } from '../design/pill';
 import { useThemeMode, type ThemeMode } from '../design/themeMode';
+import { usePetalSide, type PetalSide } from '../map/hold/petalSide';
 import { RemixIcon } from '../design/remixIcons';
 import { INBOX_KEY } from '../inbox/useInbox';
 import { CONTACT } from '../legal/copy';
@@ -413,6 +414,48 @@ const MODES: { mode: ThemeMode; label: string }[] = [
   { mode: 'dark', label: 'Dark' },
 ];
 
+const PETAL_SIDES: { side: PetalSide; label: string }[] = [
+  { side: 'right', label: 'Opens right' },
+  { side: 'left', label: 'Opens left' },
+];
+
+function PetalSideSetting() {
+  const [side, setSide] = usePetalSide();
+
+  function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const at = PETAL_SIDES.findIndex((p) => p.side === side);
+    const next = PETAL_SIDES[(at + step + PETAL_SIDES.length) % PETAL_SIDES.length]!;
+    setSide(next.side);
+    e.currentTarget.querySelector<HTMLElement>(`[data-petal-side="${next.side}"]`)?.focus();
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div role="radiogroup" aria-label="Log menu side" onKeyDown={onKeyDown} className="flex gap-2">
+        {PETAL_SIDES.map(({ side: s, label }) => (
+          <button
+            key={s}
+            type="button"
+            role="radio"
+            aria-checked={side === s}
+            tabIndex={side === s ? 0 : -1}
+            data-petal-side={s}
+            data-active={side === s || undefined}
+            onClick={() => setSide(s)}
+            className="vekt-chip flex-1 text-[15px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <p className="text-[15px] leading-[1.4] text-fg-muted">Hold a climb on the map to log it. The menu opens on this side.</p>
+    </div>
+  );
+}
+
 function Appearance() {
   const [mode, setMode] = useThemeMode();
 
@@ -487,6 +530,7 @@ export function SettingsScreen() {
       <div className="flex flex-col lg:max-w-[720px] lg:py-6">
         <Section title="Appearance">
           <Appearance />
+          <PetalSideSetting />
         </Section>
         <Section title="Your name">
           <NameForm initialName={me.data.displayName} birthYear={me.data.birthYear} />

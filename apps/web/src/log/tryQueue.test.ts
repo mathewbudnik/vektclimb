@@ -29,7 +29,7 @@ describe('try queue', () => {
     await q.add(row({ climbId: 'c1', at: T }));
     await q.add(row({ climbId: 'c2', at: T + 1000 }));
     await q.add(row({ climbId: 'c1', delta: -1, at: T + 2000 }));
-    expect(await q.flush(A)).toEqual({ answered: 3, left: 0, blocked: false });
+    expect(await q.flush(A)).toEqual({ answered: 3, left: 0, blocked: false, sent: [] });
     expect(bodies(fetch)).toEqual([
       ['/api/climbs/c1/tries', { delta: 1, at: T }],
       ['/api/climbs/c2/tries', { delta: 1, at: T + 1000 }],
@@ -47,10 +47,10 @@ describe('try queue', () => {
     const fetch = stub(offline);
     await q.add(row({ climbId: 'c1' }));
     await q.add(row({ climbId: 'c2' }));
-    expect(await q.flush(A)).toEqual({ answered: 0, left: 2, blocked: false });
+    expect(await q.flush(A)).toEqual({ answered: 0, left: 2, blocked: false, sent: [] });
     expect(fetch).toHaveBeenCalledTimes(1); // stops at the first failure, so order holds
     fetch.mockImplementation(async () => answer(200, { tries: 1 }));
-    expect(await q.flush(A)).toEqual({ answered: 2, left: 0, blocked: false });
+    expect(await q.flush(A)).toEqual({ answered: 2, left: 0, blocked: false, sent: [] });
     expect(fetch.mock.calls.slice(1).map(([u]) => u)).toEqual(['/api/climbs/c1/tries', '/api/climbs/c2/tries']);
   });
 
@@ -58,7 +58,7 @@ describe('try queue', () => {
     const q = fresh();
     const fetch = stub(async () => answer(503));
     await q.add(row());
-    expect(await q.flush(A)).toEqual({ answered: 0, left: 1, blocked: false });
+    expect(await q.flush(A)).toEqual({ answered: 0, left: 1, blocked: false, sent: [] });
     await q.flush(A);
     expect(fetch).toHaveBeenCalledTimes(2);
   });
@@ -67,7 +67,7 @@ describe('try queue', () => {
     const q = fresh();
     stub(async () => answer(status, { error: 'x' }));
     await q.add(row());
-    expect(await q.flush(A)).toEqual({ answered: 0, left: 1, blocked: true });
+    expect(await q.flush(A)).toEqual({ answered: 0, left: 1, blocked: true, sent: [] });
     expect(await q.pending(A, 'sst')).toEqual({ c1: 1 });
   });
 
@@ -80,7 +80,7 @@ describe('try queue', () => {
     const fetch = stub(async (u) => (u === '/api/climbs/c1/tries' ? answer(status, body) : answer(200, { tries: 1 })));
     await q.add(row({ climbId: 'c1' }));
     await q.add(row({ climbId: 'c2' }));
-    expect(await q.flush(A)).toEqual({ answered: 2, left: 0, blocked: false });
+    expect(await q.flush(A)).toEqual({ answered: 2, left: 0, blocked: false, sent: status === 409 ? ['c1'] : [] });
     await q.flush(A);
     expect(fetch).toHaveBeenCalledTimes(2);
   });
@@ -156,7 +156,7 @@ describe('try queue', () => {
     });
     try {
       await expect(q.add(row())).rejects.toThrow();
-      expect(await q.flush(A)).toEqual({ answered: 0, left: 0, blocked: false });
+      expect(await q.flush(A)).toEqual({ answered: 0, left: 0, blocked: false, sent: [] });
       expect(await q.pending(A, 'sst')).toEqual({});
     } finally {
       open.mockRestore();

@@ -19,7 +19,7 @@ import { noteQueue } from './noteQueue';
 import { rateQueue } from './rateQueue';
 import { sprayLogQueue } from '../spray/logQueue';
 import { tagQueue } from './tagQueue';
-import { tryQueue } from './tryQueue';
+import { tryQueue, type TryFlush } from './tryQueue';
 
 const schemas = () => import('@vekt/shared');
 
@@ -93,8 +93,11 @@ type Ctx = {
   log: (sends: Omit<LogSend, 'geo'>[], fix?: GeoFix | null | false) => Promise<LogOutcome>;
   discardOthers: () => Promise<void>;
   dismissDropped: () => void;
-  /** Posts the + Try taps waiting on this device; retries with backoff while some are left. Never rejects. */
-  syncTries: () => Promise<void>;
+  /**
+   * Posts the + Try taps waiting on this device; retries with backoff while some are left. Never rejects. Resolves
+   * with the flush (`sent`: climbs the server refused a try on because they were already sent), null when signed out.
+   */
+  syncTries: () => Promise<TryFlush | null>;
   /** Bounty rewards from a flush that no live LOG was waiting on (background sync, reconnect, later open): each once. */
   lateBounties: { seq: number; beats: NonNullable<LogResponse['bounties']> } | null;
 };
@@ -157,19 +160,21 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
   }, []);
 
   /** Flushes queued tries; any left (no signal, 5xx) → back off and try again, unless the session is the reason. */
-  const syncTries = useCallback(async (): Promise<void> => {
+  const syncTries = useCallback(async (): Promise<TryFlush | null> => {
     clearTimeout(triesTimer.current);
-    if (!userId) return;
+    if (!userId) return null;
     const r = await tryQueue.flush(userId);
     if (r.answered > 0) {
       qc.invalidateQueries({ queryKey: [MY_CLIMBS_KEY] });
       qc.invalidateQueries({ queryKey: PROJECTS_KEY });
       qc.invalidateQueries({ queryKey: WEEKS_KEY }); // a tries-only day is a session
     }
+    if (r.sent.length > 0) qc.invalidateQueries({ queryKey: SENT_KEY }); // the climb was sent elsewhere: its chip should say so
     if (r.left > 0 && !r.blocked) {
       triesTimer.current = setTimeout(() => void syncTries(), backoffMs(triesAttempt.current));
       triesAttempt.current++;
     } else triesAttempt.current = 0;
+    return r;
   }, [userId, qc]);
 
   /** One flush, then: more to send → go again now; only rate-limited or failed → back off. */
