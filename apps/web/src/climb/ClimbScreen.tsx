@@ -4,7 +4,7 @@
 // the wall (territory-core plan 2026-12-12, which reverses the game-free climb page); with it off, nothing of the game
 // shows. `ClimbView` is route-free (tests render it with the data mocked); `ClimbScreen` is the route.
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useParams, useRouter } from '@tanstack/react-router';
+import { Link, useParams, useRouter, useRouterState } from '@tanstack/react-router';
 import { gradeLabelOf, holdName, isGymSlug, sessionId, type ClimbPage, type GymPayload, type GymSlug, type Sessions } from '@vekt/shared';
 import { useEffect, useState, type ReactNode } from 'react';
 import { dayFor, earliestDay, gymToday } from '../log/checkIn';
@@ -474,6 +474,12 @@ function Body({ id }: { id: string }) {
   const go = (href: string) => void router.navigate({ href });
   const state = useClimbPage(id);
   const { slug } = useGym();
+  // "Add details" from the map links to #rate, but the rating panel only exists once the page has loaded: scroll to it once, then.
+  const hash = useRouterState({ select: (st) => st.location.hash });
+  const hasRatePanel = state.kind === 'page';
+  useEffect(() => {
+    if (hash === 'rate' && hasRatePanel) document.getElementById('rate')?.scrollIntoView({ block: 'start' });
+  }, [hash, hasRatePanel]);
   if (state.kind === 'loading') return <Quiet><p className="text-[15px] text-fg-muted" aria-busy="true">Loading the climb</p></Quiet>;
   if (state.kind === 'error')
     return (

@@ -25,6 +25,15 @@ async function mockApi(page: Page) {
   );
   await page.route('**/api/me/sent?*', (r) => json(r, { climbIds: [] }));
   await page.route('**/api/me/climbs?*', (r) => json(r, { climbs: {} }));
+  // The climb page "Add details" opens.
+  await page.route('**/api/climbs/*', (r) => {
+    const id = r.request().url().split('/').at(-1)!.split('?')[0]!;
+    return json(r, {
+      id, gymSlug: 'sst', wallId: 'w1', wallName: 'Comp Wall 15', grade: 'V4', gradeNumeric: 4, kind: 'boulder', holdColor: '#f5d90a', holdColor2: null,
+      setDate: null, setters: [], setterTags: [], climberTags: [], crowdGrade: null, sends: 0, recentSenders: [], youSent: false, youProject: false, live: true,
+      rating: { canRate: true, canVoteGrade: true, mine: null, stars: null, grade: null },
+    });
+  });
   await page.route('**/api/climbs/*/tries', (r) => {
     const climbId = r.request().url().split('/').at(-2)!;
     const body = r.request().postDataJSON() as { delta: number };
@@ -171,7 +180,11 @@ test.describe('Hold a climb to log it', () => {
     await page.locator('[data-log-details]').click();
     await expect.poll(() => posts.length).toBe(1);
     expect(posts[0]!.sends[0]).toMatchObject({ climbId: id });
-    await expect(page).toHaveURL((u) => u.pathname === `/climb/${id}`);
+    await expect(page).toHaveURL((u) => u.pathname === `/climb/${id}` && u.hash === '#rate');
+    await expect(page.locator('#rate')).toBeInViewport();
+    // Scrolled to, not merely on a long page: the panel's top is in the upper part of the screen.
+    const top = await page.locator('#rate').evaluate((el) => el.getBoundingClientRect().top);
+    expect(top).toBeLessThan(page.viewportSize()!.height * 0.4);
   });
 
   test('release on Try: "Try 1" and a POST to the climb’s tries', async ({ page }) => {
