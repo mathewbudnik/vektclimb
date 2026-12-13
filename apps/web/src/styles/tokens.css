@@ -99,23 +99,26 @@
  * No attribute is Indigo, the default. Set by design/accent.ts and the script in index.html.
  * The map's "yours" ink (--cobalt) stays indigo: orange is one of the eight inks a climber can pick.
  * The one accent use on the map is the floor's faint dot wash (--screen), which is texture, not an ink.
- * White on these oranges is about 3:1, so text on the fill is charcoal. Light-mode marks and text are deeper
+ * Momentum is the amber sampled from the logo file (#EAA540, owner 2026-12-13); Soft is a paler orange.
+ * White on the amber is 2.1:1 and on Soft under 2:1, so text on the fill is charcoal. Light-mode marks and text are deeper
  * than the fill so they reach 3:1 and 4.5:1 on the white page and the tile (styles/palette.test.ts).
  * To remove: delete this block, design/accent.ts, the Accent row in screens/Settings.tsx and the two lines in index.html.
  */
 :root[data-accent="momentum"] {
-  --screen: rgb(243 108 33 / 0.2);
-  --indigo: #F36C21;
+  --screen: rgb(234 165 64 / 0.24);
+  --indigo: #EAA540;
   --on-accent: #1A1A1A;
-  --accent-mark: #D9540A;
-  --bar: #D9540A;
-  --ink-yours-text: #B04A12;
+  --accent-mark: #A8690B;
+  --bar: #A8690B;
+  --ink-yours-text: #8F5A10;
+  --yours-tint: color-mix(in srgb, var(--indigo) 14%, var(--bg));
 }
 :root[data-accent="momentum"][data-theme="dark"] {
-  --screen: rgb(255 138 61 / 0.2);
-  --accent-mark: #F36C21;
-  --bar: #FF8A3D;
-  --ink-yours-text: #FF8A3D;
+  --screen: rgb(234 165 64 / 0.2);
+  --accent-mark: #B87514;
+  --bar: #EAA540;
+  --ink-yours-text: #F0B45C;
+  --yours-tint: color-mix(in srgb, var(--indigo) 16%, var(--bg));
 }
 :root[data-accent="momentum-soft"] {
   --screen: rgb(255 184 140 / 0.32);

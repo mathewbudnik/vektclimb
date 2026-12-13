@@ -18,8 +18,8 @@ export const ACCENT_INKS: Record<'indigo' | 'momentum' | 'momentum-soft', Record
     dark: { fill: '#7C1FFF', onFill: '#FFFFFF', mark: '#7C1FFF', bar: '#B38BFF', text: '#B38BFF', tint: 0.16 },
   },
   momentum: {
-    light: { fill: '#F36C21', onFill: '#1A1A1A', mark: '#D9540A', bar: '#D9540A', text: '#B04A12', tint: 0.07 },
-    dark: { fill: '#F36C21', onFill: '#1A1A1A', mark: '#F36C21', bar: '#FF8A3D', text: '#FF8A3D', tint: 0.16 },
+    light: { fill: '#EAA540', onFill: '#1A1A1A', mark: '#A8690B', bar: '#A8690B', text: '#8F5A10', tint: 0.14 },
+    dark: { fill: '#EAA540', onFill: '#1A1A1A', mark: '#B87514', bar: '#EAA540', text: '#F0B45C', tint: 0.16 },
   },
   'momentum-soft': {
     light: { fill: '#FFB88C', onFill: '#1A1A1A', mark: '#C4622D', bar: '#C4622D', text: '#A34C1E', tint: 0.22 },

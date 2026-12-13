@@ -486,7 +486,7 @@ function AccentPicker() {
           </button>
         ))}
       </div>
-      <p className="text-[15px] leading-[1.4] text-fg-muted">Momentum and Soft are trial oranges. Saved on this device.</p>
+      <p className="text-[15px] leading-[1.4] text-fg-muted">Momentum is the amber from Momentum’s logo. Soft is a paler orange. Saved on this device.</p>
     </div>
   );
 }
