@@ -4,6 +4,7 @@ import { Link, useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { CREW_KEY } from '../crew/useCrew';
+import { BrandMark } from '../design/BrandMark';
 import { Frame } from '../design/Frame';
 import { pill } from '../design/pill';
 import { ACCENTS, useAccent } from '../design/accent';
@@ -486,6 +487,7 @@ function AccentPicker() {
           </button>
         ))}
       </div>
+      <BrandMark className="h-14 self-start" />
       <p className="text-[15px] leading-[1.4] text-fg-muted">Momentum is the amber from Momentum’s logo. Soft is a paler orange. Saved on this device.</p>
     </div>
   );
