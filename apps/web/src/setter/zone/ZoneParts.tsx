@@ -67,7 +67,7 @@ export function ZoneMenu({ items, onPick, onClose, last }: { items: MenuItem[]; 
 
 /** Select mode's bar: "N selected · Select All · Deselect · ×", then what can be done to the picks. */
 export function SelectBar({ count, total, onAll, onNone, onClose, children }: { count: number; total: number; onAll: () => void; onNone: () => void; onClose: () => void; children?: ReactNode }) {
-  const link = 'min-h-11 px-2 text-[15px] font-semibold text-indigo disabled:opacity-40';
+  const link = 'min-h-11 px-2 text-[15px] font-semibold text-yours disabled:opacity-40';
   return (
     <div className="sticky top-0 z-10 border-y border-hair bg-bg px-4 py-1 lg:px-0" role="toolbar" aria-label="Selected climbs">
       <div className="flex items-center gap-1">
@@ -96,7 +96,7 @@ export function ListBar(p: { filter: Filter; onFilter: () => void; sort: Sort; o
     <div className="grid grid-cols-2 border-y border-hair text-[14px] sm:grid-cols-4 sm:divide-x sm:divide-hair">
       <button type="button" className={`${cell} font-semibold`} onClick={p.onFilter} aria-label={`Filter: ${filterLabel(p.filter)}`}>
         <ZoneIcon name="filter" className="size-5 shrink-0" />
-        <span className={filterCount(p.filter) ? 'text-indigo' : ''}>{filterLabel(p.filter)}</span>
+        <span className={filterCount(p.filter) ? 'text-yours' : ''}>{filterLabel(p.filter)}</span>
       </button>
       <div className={cell}>
         <label className="sr-only" htmlFor="zone-sort">
@@ -117,7 +117,7 @@ export function ListBar(p: { filter: Filter; onFilter: () => void; sort: Sort; o
       <label className={`${cell} relative cursor-pointer`}>
         <span>Hide Completed</span>
         <input type="checkbox" role="switch" aria-label="Hide Completed" className="peer sr-only" checked={p.hide} onChange={(e) => p.onHide(e.target.checked)} />
-        <span aria-hidden="true" className="relative h-6 w-10 shrink-0 rounded-full bg-hair-strong transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-5 after:rounded-full after:bg-bg after:shadow after:transition-transform peer-checked:bg-indigo peer-checked:after:translate-x-4 peer-focus-visible:outline peer-focus-visible:outline-2" />
+        <span aria-hidden="true" className="relative h-6 w-10 shrink-0 rounded-full bg-hair-strong transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-5 after:rounded-full after:bg-bg after:shadow after:transition-transform peer-checked:bg-mark peer-checked:after:translate-x-4 peer-focus-visible:outline peer-focus-visible:outline-2" />
       </label>
       <p className={`${cell} text-fg-muted`} role="status">
         <span className="font-semibold tabular-nums text-fg">{p.count}</span> {p.count === 1 ? 'Climb' : 'Climbs'}
@@ -220,7 +220,7 @@ export function ProgressBar({ done, total }: { done: number; total: number }) {
   const label = `${done} of ${total} climbs complete`;
   return (
     <div role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} aria-label={label} title={label} className="h-1.5 w-full overflow-hidden bg-tile lg:rounded-full">
-      <div className="h-full bg-indigo transition-[width]" style={{ width: `${Math.round((done / total) * 100)}%` }} />
+      <div className="h-full bg-mark transition-[width]" style={{ width: `${Math.round((done / total) * 100)}%` }} />
     </div>
   );
 }

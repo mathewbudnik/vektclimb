@@ -257,7 +257,7 @@ export function SendBar({ problem, social, pending, onQueued }: BarProps) {
             aria-haspopup="dialog"
             aria-label={sent ? `${sentLine(result)}. Log again` : 'Log this climb'}
             onClick={() => setSheet('log')}
-            className={`vekt-press ml-auto inline-flex size-12 min-h-12 shrink-0 items-center justify-center rounded-full ${sent ? 'border-2 border-yours text-yours' : 'bg-indigo text-white'} ${FOCUS_RING}`}
+            className={`vekt-press ml-auto inline-flex size-12 min-h-12 shrink-0 items-center justify-center rounded-full ${sent ? 'border-2 border-yours text-yours' : 'bg-indigo text-on-accent'} ${FOCUS_RING}`}
           >
             <RemixIcon name="check" className="size-6" />
           </button>

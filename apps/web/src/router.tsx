@@ -54,6 +54,7 @@ const ListLoading = () => <p className="px-4 py-6 text-[15px] text-fg-muted" ari
 const DeleteAccountScreen = lazyRouteComponent(() => import('./screens/DeleteAccount'), 'DeleteAccountScreen');
 const RestoreScreen = lazyRouteComponent(() => import('./screens/Restore'), 'RestoreScreen');
 const OnboardingScreen = lazyRouteComponent(() => import('./screens/Onboarding'), 'OnboardingScreen');
+const WelcomeScreen = lazyRouteComponent(() => import('./screens/Welcome'), 'WelcomeScreen');
 const LinkKayaScreen = lazyRouteComponent(() => import('./screens/Onboarding'), 'LinkKayaScreen');
 const TvScreen = lazyRouteComponent(() => import('./tv/Tv'), 'TvScreen');
 const AdminReportsScreen = lazyRouteComponent(() => import('./screens/AdminReports'), 'AdminReportsScreen');
@@ -165,11 +166,12 @@ function Shell() {
         <TermsGate pathname={pathname} />
         <GymFirstRun />
         <ProfilePrefetch />
-        <div className="grid h-dvh grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-[240px_minmax(0,1fr)] lg:grid-rows-1">
+        {/* Phones: the tab bar floats over the screen (styles/tokens.css, .vekt-shell). From `lg` it is the left rail. */}
+        <div className="vekt-shell relative grid h-dvh grid-rows-[minmax(0,1fr)] lg:grid-cols-[240px_minmax(0,1fr)] lg:grid-rows-1">
           <main className="flex min-h-0 flex-col lg:order-2">
             <Outlet />
           </main>
-          <div className="relative lg:order-1">
+          <div className="vekt-shell-tabs lg:relative lg:order-1">
             <QueueBanner />
             <TabBar />
           </div>
@@ -278,6 +280,7 @@ const routeTree = rootRoute.addChildren([
   ...(import.meta.env.DEV ? [createRoute({ getParentRoute: () => rootRoute, path: '/mastery-proto', component: MasteryProtoRoute })] : []),
   ...(import.meta.env.DEV ? [createRoute({ getParentRoute: () => rootRoute, path: '/dna-spike', component: DnaSpikeRoute })] : []),
   createRoute({ getParentRoute: () => rootRoute, path: '/onboarding', component: OnboardingScreen }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/welcome', component: WelcomeScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/tv/$slug', component: TvScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/link-kaya', component: LinkKayaScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/admin/reports', component: AdminReportsScreen }),

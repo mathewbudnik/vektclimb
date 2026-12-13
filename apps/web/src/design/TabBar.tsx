@@ -26,11 +26,12 @@ export function isTabActive(pathname: string, to: string): boolean {
 }
 
 const TAB_CLASS =
-  'vekt-press flex h-14 w-full flex-col items-center justify-center gap-0.5 lg:h-12 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-lg lg:px-3';
+  'vekt-press vekt-tab flex h-11 w-full flex-col items-center justify-center rounded-[22px] max-lg:leading-none lg:h-12 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-lg lg:px-3';
 
 /**
- * Strava's tab bar: icon over a small label, thin outline icons, the active tab filled in your
- * ink (indigo). Log is a plain tab like Strava's Record. Bottom bar on phones, left rail from `lg`.
+ * Icon over a small label, thin outline icons, the active tab filled in your ink. Log is a plain tab like Strava's Record.
+ * On phones the bar is a glass capsule floating over the screen, after iOS 26's tab bar (halftone round 2, owner
+ * 2026-12-13); the active tab sits in a lighter inner pill. From `lg` it is the plain left rail.
  */
 export function TabBar() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -59,7 +60,7 @@ export function TabBar() {
   return (
     <nav
       aria-label="Main"
-      className="border-t border-hair bg-bg pb-[env(safe-area-inset-bottom)] lg:h-full lg:border-t-0 lg:border-r lg:pt-6 lg:pb-0"
+      className="vekt-tabbar lg:h-full lg:border-r lg:border-hair lg:bg-bg lg:pt-6"
     >
       <ul className="grid grid-cols-5 lg:grid-cols-1 lg:gap-1 lg:px-3">
         {TABS.flatMap((tab, i) => {

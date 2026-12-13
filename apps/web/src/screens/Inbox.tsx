@@ -34,7 +34,7 @@ function Row({ item, now }: { item: InboxItem; now: number }) {
         <p className="text-[16px] leading-[1.3] font-bold">{item.title}</p>
         {item.detail && <p className="text-[14px] leading-[1.3] text-fg-muted">{item.detail}</p>}
         {item.cta && item.href && (
-          <span data-inbox-cta className="mt-2 inline-flex h-10 items-center rounded-full bg-indigo px-4 text-[15px] font-semibold text-white">
+          <span data-inbox-cta className="mt-2 inline-flex h-10 items-center rounded-full bg-indigo px-4 text-[15px] font-semibold text-on-accent">
             {item.cta}
           </span>
         )}

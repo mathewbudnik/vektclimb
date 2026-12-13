@@ -59,12 +59,12 @@ export function GymDrawing({ drawing, line, onTap, ghost, startLabel }: { drawin
         ) : null,
       )}
       {ghost && ghost.length > 1 && <path d={path(ghost)} fill="none" className="stroke-fg-muted" opacity={0.35} strokeWidth={unit * 0.9} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={`${unit * 1.5} ${unit * 1.5}`} />}
-      {line.length > 1 && <path d={path(line)} fill="none" className="stroke-indigo" strokeWidth={unit * 0.9} strokeLinecap="round" strokeLinejoin="round" />}
+      {line.length > 1 && <path d={path(line)} fill="none" className="stroke-mark" strokeWidth={unit * 0.9} strokeLinecap="round" strokeLinejoin="round" />}
       {line.map((p, i) => (
-        <circle key={i} cx={p[0]} cy={p[1]} r={unit * (i === line.length - 1 ? 1.2 : 0.9)} className="fill-indigo stroke-bg" strokeWidth={unit * 0.3} />
+        <circle key={i} cx={p[0]} cy={p[1]} r={unit * (i === line.length - 1 ? 1.2 : 0.9)} className="fill-mark stroke-bg" strokeWidth={unit * 0.3} />
       ))}
       {startLabel && line.length > 0 && (
-        <text x={line[0]![0]} y={line[0]![1] - unit * 2} fontSize={unit * 1.8} fontWeight={600} textAnchor="middle" className="fill-indigo" style={{ paintOrder: 'stroke' }} stroke="var(--color-tile, #f4f4f5)" strokeWidth={unit * 0.5}>
+        <text x={line[0]![0]} y={line[0]![1] - unit * 2} fontSize={unit * 1.8} fontWeight={600} textAnchor="middle" className="fill-yours" style={{ paintOrder: 'stroke' }} stroke="var(--color-tile, #f4f4f5)" strokeWidth={unit * 0.5}>
           Start
         </text>
       )}

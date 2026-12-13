@@ -40,7 +40,7 @@ export function UnderlineTabs<T extends string>({
             tabIndex={on ? 0 : -1}
             onClick={() => onChange(o.value)}
             className={`vekt-press -mb-px min-h-12 flex-1 border-b-2 text-[15px] focus-visible:outline-offset-[-4px] ${
-              on ? 'border-indigo font-semibold text-fg' : 'border-transparent font-medium text-fg-muted'
+              on ? 'border-mark font-semibold text-fg' : 'border-transparent font-medium text-fg-muted'
             }`}
           >
             {o.label}

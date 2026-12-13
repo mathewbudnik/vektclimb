@@ -58,7 +58,7 @@ function DayStrip({ week, past }: { week: Week; past: boolean }) {
         const state = on ? 'climbed' : isToday ? '' : day < today ? 'no climb' : 'still to come';
         const label = [WEEKDAYS[i], isToday ? 'today' : '', state].filter(Boolean).join(', ');
         const look = on
-          ? `bg-indigo text-white ${isToday ? 'ring-2 ring-fg ring-offset-2 ring-offset-bg' : ''}`
+          ? `bg-indigo text-on-accent ${isToday ? 'ring-2 ring-fg ring-offset-2 ring-offset-bg' : ''}`
           : isToday
             ? 'ring-2 ring-inset ring-fg'
             : day < today

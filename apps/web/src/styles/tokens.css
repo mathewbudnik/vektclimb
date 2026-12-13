@@ -45,6 +45,16 @@
   --ink-ink: var(--fg);
   --lip-opacity: 0.42;
   --indigo: #6F00FF;
+  /* Text on the accent fill, and the accent as a mark (border, ring, dot, toggle): both follow the accent theme below. */
+  --on-accent: #FFFFFF;
+  --accent-mark: var(--indigo);
+  --glass: rgb(255 255 255 / 0.72);
+  --glass-line: rgb(255 255 255 / 0.9);
+  --glass-low: rgb(18 18 20 / 0.07);
+  --glass-shadow: 0 10px 30px rgb(18 18 20 / 0.16), 0 1px 3px rgb(18 18 20 / 0.1);
+  --glass-track: rgb(18 18 20 / 0.07);
+  --poster-wash: #6F4BEA;
+  --poster-photo: url(/halftone/placeholder-hand-light.jpg);
   --yours-tint: color-mix(in srgb, var(--indigo) 7%, var(--bg));
   --bar: #6F00FF;
   --ink-yours-text: #5A00D1;
@@ -76,6 +86,15 @@
   --ink-ink: var(--fg);
   --lip-opacity: 0.52;
   --indigo: #7C1FFF;
+  --on-accent: #FFFFFF;
+  --accent-mark: var(--indigo);
+  --glass: rgb(40 40 46 / 0.7);
+  --glass-line: rgb(255 255 255 / 0.16);
+  --glass-low: rgb(0 0 0 / 0.3);
+  --glass-shadow: 0 12px 32px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.4);
+  --glass-track: rgb(255 255 255 / 0.1);
+  --poster-wash: #4A1FC4;
+  --poster-photo: url(/halftone/placeholder-hand-dark.jpg);
   --yours-tint: color-mix(in srgb, var(--indigo) 16%, var(--bg));
   --bar: #B38BFF;
   --ink-yours-text: #B38BFF;
@@ -87,6 +106,49 @@
   --age-red-tint: color-mix(in srgb, var(--red) 18%, var(--bg));
   --age-orange-dot: #FF8A57;
   --age-red-dot: #FF6B7B;
+}
+
+/*
+ * Beta accent themes (owner, 2026-12-13): `html[data-accent]` swaps the accent, the way `data-theme` swaps the page.
+ * No attribute is Indigo, the default. Set by design/accent.ts and the script in index.html.
+ * The map's "yours" ink (--cobalt) stays indigo: orange is one of the eight inks a climber can pick.
+ * The one accent use on the map is the floor's faint dot wash (--screen), which is texture, not an ink.
+ * Momentum is the amber sampled from the logo file (#EAA540, owner 2026-12-13); Soft is a paler orange.
+ * White on the amber is 2.1:1 and on Soft under 2:1, so text on the fill is charcoal. Light-mode marks and text are deeper
+ * than the fill so they reach 3:1 and 4.5:1 on the white page and the tile (styles/palette.test.ts).
+ * To remove: delete this block, design/accent.ts, the Accent row in screens/Settings.tsx and the two lines in index.html.
+ */
+:root[data-accent="momentum"] {
+  --screen: rgb(234 165 64 / 0.24);
+  --indigo: #EAA540;
+  --on-accent: #1A1A1A;
+  --accent-mark: #A8690B;
+  --bar: #A8690B;
+  --ink-yours-text: #8F5A10;
+  --yours-tint: color-mix(in srgb, var(--indigo) 14%, var(--bg));
+}
+:root[data-accent="momentum"][data-theme="dark"] {
+  --screen: rgb(234 165 64 / 0.2);
+  --accent-mark: #B87514;
+  --bar: #EAA540;
+  --ink-yours-text: #F0B45C;
+  --yours-tint: color-mix(in srgb, var(--indigo) 16%, var(--bg));
+}
+:root[data-accent="momentum-soft"] {
+  --screen: rgb(255 184 140 / 0.32);
+  --indigo: #FFB88C;
+  --on-accent: #1A1A1A;
+  --accent-mark: #C4622D;
+  --bar: #C4622D;
+  --ink-yours-text: #A34C1E;
+  --yours-tint: color-mix(in srgb, var(--indigo) 22%, var(--bg));
+}
+:root[data-accent="momentum-soft"][data-theme="dark"] {
+  --screen: rgb(255 184 140 / 0.2);
+  --accent-mark: #DC7238; /* deeper than the fill: a toggle's white knob needs 3:1 on it */
+  --bar: #FFB88C;
+  --ink-yours-text: #FFC29B;
+  --yours-tint: color-mix(in srgb, var(--indigo) 16%, var(--bg));
 }
 
 /* Adaptive Direction-A icon surface tokens (Light default, Aubergine dark, Indigo CTA, Coral rival). */
@@ -186,6 +248,8 @@
   --color-vermilion: var(--vermilion);
   --color-cobalt: var(--cobalt);
   --color-indigo: var(--indigo);
+  --color-on-accent: var(--on-accent);
+  --color-mark: var(--accent-mark);
   --color-red: var(--red);
   --color-bg: var(--bg);
   --color-tile: var(--tile);
@@ -406,7 +470,7 @@ svg[data-crest] {
   .vekt-cta {
     --cta-bg: var(--indigo);
     --cta-bg-press: color-mix(in oklch, var(--indigo) 82%, black);
-    --cta-fg: #ffffff;
+    --cta-fg: var(--on-accent);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -435,7 +499,7 @@ svg[data-crest] {
       background-color var(--press-ms) linear;
   }
   .vekt-cta:focus-visible {
-    outline: 2px solid var(--indigo);
+    outline: 2px solid var(--accent-mark);
     outline-offset: 3px;
   }
   .vekt-cta:disabled {
@@ -457,6 +521,15 @@ svg[data-crest] {
       0 0 0 1px var(--hair),
       0 1px 3px rgb(0 0 0 / 0.12);
   }
+  /* The map's round corner buttons are glass, after Apple Maps' floating controls (halftone round 2). */
+  [data-map-tools] .vekt-key {
+    --cta-bg: var(--glass);
+    --cta-bg-press: var(--glass);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    backdrop-filter: blur(22px) saturate(180%);
+    border: 1px solid var(--glass-line);
+    box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-line), inset 0 -1px 0 var(--glass-low);
+  }
 
   /* Tab icon: squeezes while held, pops when its tab becomes the current page. */
   .vekt-tab-icon {
@@ -473,6 +546,35 @@ svg[data-crest] {
     0% { transform: scale(0.85); }
     45% { transform: translateY(-2px) scale(1.18); }
     100% { transform: none; }
+  }
+
+  /*
+   * Glass (halftone round 2, owner 2026-12-13). Values start from docs/prototypes/flick-log/template.html; the pieces
+   * follow iOS 26's floating tab bar and Apple Maps' round map buttons. HTML and CSS only, no SVG.
+   */
+  /* Glass over a halftone photo: a light tint and less blur, so the dots still read as dots. White text. */
+  .vekt-glass-photo {
+    background: linear-gradient(160deg, rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.07)), rgb(20 6 70 / 0.2);
+    -webkit-backdrop-filter: blur(9px) saturate(170%);
+    backdrop-filter: blur(9px) saturate(170%);
+    border: 1px solid rgb(255 255 255 / 0.34);
+    box-shadow: 0 8px 24px rgb(10 2 40 / 0.28), inset 0 1px 0 rgb(255 255 255 / 0.4), inset 0 -1px 0 rgb(10 2 40 / 0.2);
+    color: #fff;
+  }
+  .vekt-poster { background: var(--poster-wash); }
+  .vekt-poster-photo { background: var(--poster-photo) center / cover; }
+  .vekt-poster-photo::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 46%;
+    background: linear-gradient(transparent, var(--poster-wash) 78%);
+  }
+  .vekt-poster-bright {
+    background: rgb(255 255 255 / 0.9);
+    color: #24096B;
+    border: 1px solid #fff;
+    box-shadow: 0 8px 24px rgb(10 2 40 / 0.28), inset 0 -1px 0 rgb(10 2 40 / 0.12);
   }
 
   .vekt-chip {
@@ -505,7 +607,7 @@ svg[data-crest] {
     background: var(--yours-tint);
     color: var(--ink-yours-text);
     font-weight: 600;
-    box-shadow: inset 0 0 0 1px var(--indigo);
+    box-shadow: inset 0 0 0 1px var(--accent-mark);
   }
   .vekt-chip:disabled {
     opacity: 0.45;
@@ -749,4 +851,31 @@ svg[data-crest] {
     animation-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/*
+ * The floating tab bar on phones (halftone round 2, owner 2026-12-13). Unlayered so it wins over utilities.
+ * Every screen keeps clear of the bar, the map included: the map's camera frames walls and places the climb tile
+ * from the map's own size (map/GymMap.tsx freeRect, sheetRect), so running the map under the bar needs that maths
+ * to know the bar's height. Tried in CSS alone three ways (2026-12-13); each broke a map e2e test. Held.
+ */
+/* The same footprint as the flat bar it replaced (56 px + hairline + safe area), so the map keeps its height:
+   25 px less and the climb tile no longer fits above an open wall sheet at 390 x 844. */
+:root { --tab-clear: calc(57px + env(safe-area-inset-bottom)); }
+@media (max-width: 1023.98px) {
+  .vekt-shell > main { padding-bottom: var(--tab-clear); }
+  .vekt-shell-tabs { position: absolute; inset: auto 16px max(3px, calc(env(safe-area-inset-bottom) - 12px)) 16px; z-index: 30; }
+  .vekt-tabbar {
+    border-radius: 26px;
+    padding: 3px;
+    /* A little more opaque than the other glass: the bar's labels must read whatever climb dot is behind them. */
+    background: color-mix(in srgb, var(--bg) 84%, transparent);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    backdrop-filter: blur(22px) saturate(180%);
+    border: 1px solid var(--glass-line);
+    box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-line), inset 0 -1px 0 var(--glass-low);
+  }
+  /* The active tab: lighter inner pill, label in the page ink (4.5:1 over any dot), icon filled in your ink. */
+  .vekt-tab[aria-current="page"] { background: var(--glass-track); color: var(--fg); }
+  .vekt-tab[aria-current="page"] .vekt-tab-icon { color: var(--ink-yours-text); }
 }

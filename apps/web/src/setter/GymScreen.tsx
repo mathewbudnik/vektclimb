@@ -213,7 +213,7 @@ function CardBar({ wallName, onClear, sort, onSort, asc, onAsc, hide, onHide, co
           aria-checked={hide}
           aria-label="Hide Completed"
           onClick={() => onHide(!hide)}
-          className={`relative h-6 w-10 rounded-full transition-colors ${hide ? 'bg-indigo' : 'bg-hair-strong'}`}
+          className={`relative h-6 w-10 rounded-full transition-colors ${hide ? 'bg-mark' : 'bg-hair-strong'}`}
         >
           <span className={`absolute top-0.5 size-5 rounded-full bg-white shadow transition-[left] ${hide ? 'left-[18px]' : 'left-0.5'}`} />
         </button>

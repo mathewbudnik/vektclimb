@@ -21,6 +21,11 @@
         var p = location.pathname;
         if (p === '/tv' || p.indexOf('/tv/') === 0) d = true;
         document.documentElement.dataset.theme = d ? 'dark' : 'light';
+        // Beta accent theme. Same key and values as design/accent.ts.
+        try {
+          var a = localStorage.getItem('vekt.accent');
+          if (a === 'momentum' || a === 'momentum-soft') document.documentElement.dataset.accent = a;
+        } catch (e) {}
         var c = document.querySelector('meta[name="theme-color"]');
         if (c) c.setAttribute('content', d ? '#121214' : '#FFFFFF');
       })();
@@ -85,7 +90,7 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo:wght@200;400;500;600&display=swap" />
     <title>VEKT</title>
   </head>
   <body>

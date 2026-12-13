@@ -224,7 +224,7 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
                 return (
                   <li key={id} className="border-b border-hair">
                     <label className={`flex min-h-14 items-center gap-3 px-4 lg:px-8 ${locked ? 'opacity-50' : 'cursor-pointer'}`}>
-                      <input type="checkbox" aria-label={wallLabel(g.slug, w.name)} className="size-6 shrink-0 accent-[var(--color-indigo)]" checked={Boolean(counts[id])} disabled={locked} onChange={() => toggle(w)} />
+                      <input type="checkbox" aria-label={wallLabel(g.slug, w.name)} className="size-6 shrink-0 accent-mark" checked={Boolean(counts[id])} disabled={locked} onChange={() => toggle(w)} />
                       <span className="min-w-0 flex-1 text-[17px] font-semibold">{wallLabel(g.slug, w.name)}</span>
                       <span className="text-[14px] text-fg-muted">{locked ? 'Set today' : age ? ageLabel(age).text : 'Nothing up'}</span>
                     </label>
