@@ -391,11 +391,14 @@ export function MapScreen() {
     // Signed out or profile unfinished: a send is blocked with the sign-in note on the bar, nothing is logged.
     onBlocked: (climb) => mapLog.logSend(climb, false),
   });
+  // The bar as it is now, for after the await: a newer send may own it by then and must not be dismissed.
+  const barNow = useRef(mapLog.bar);
+  barNow.current = mapLog.bar;
   const openDetails = async () => {
     const climb = mapLog.bar?.climb;
     const outcome = await mapLog.openDetails();
     if (!outcome || sendFailed(outcome) || !climb) return;
-    mapLog.dismiss();
+    if (barNow.current?.kind === 'send' && barNow.current.climb.id === climb.id) mapLog.dismiss();
     void navigate({ to: '/climb/$id', params: { id: climb.id }, hash: 'rate', state: { from: 'map' } as never });
   };
   const sentOnMap = useMemo(() => {
