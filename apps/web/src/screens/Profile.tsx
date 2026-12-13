@@ -178,7 +178,7 @@ function Identity({ name, tier, provisional, profile, grade }: { name: string; t
   return (
     <div data-identity>
       <div className="flex items-center gap-3 px-4 pt-4 pb-1">
-        <span aria-hidden="true" className="grid size-14 shrink-0 place-items-center rounded-full bg-indigo text-[20px] font-semibold text-white">
+        <span aria-hidden="true" className="grid size-14 shrink-0 place-items-center rounded-full bg-indigo text-[20px] font-semibold text-on-accent">
           {initials(name)}
         </span>
         <div className="min-w-0">

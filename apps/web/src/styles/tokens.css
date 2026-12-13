@@ -45,6 +45,9 @@
   --ink-ink: var(--fg);
   --lip-opacity: 0.42;
   --indigo: #6F00FF;
+  /* Text on the accent fill, and the accent as a mark (border, ring, dot, toggle): both follow the accent theme below. */
+  --on-accent: #FFFFFF;
+  --accent-mark: var(--indigo);
   --yours-tint: color-mix(in srgb, var(--indigo) 7%, var(--bg));
   --bar: #6F00FF;
   --ink-yours-text: #5A00D1;
@@ -76,6 +79,8 @@
   --ink-ink: var(--fg);
   --lip-opacity: 0.52;
   --indigo: #7C1FFF;
+  --on-accent: #FFFFFF;
+  --accent-mark: var(--indigo);
   --yours-tint: color-mix(in srgb, var(--indigo) 16%, var(--bg));
   --bar: #B38BFF;
   --ink-yours-text: #B38BFF;
@@ -87,6 +92,41 @@
   --age-red-tint: color-mix(in srgb, var(--red) 18%, var(--bg));
   --age-orange-dot: #FF8A57;
   --age-red-dot: #FF6B7B;
+}
+
+/*
+ * Beta accent themes (owner, 2026-12-13): `html[data-accent]` swaps the accent, the way `data-theme` swaps the page.
+ * No attribute is Indigo, the default. Set by design/accent.ts and the script in index.html.
+ * The map's "yours" ink (--cobalt) stays indigo: orange is one of the eight inks a climber can pick.
+ * White on these oranges is about 3:1, so text on the fill is charcoal. Light-mode marks and text are deeper
+ * than the fill so they reach 3:1 and 4.5:1 on the white page and the tile (styles/palette.test.ts).
+ * To remove: delete this block, design/accent.ts, the Accent row in screens/Settings.tsx and the two lines in index.html.
+ */
+:root[data-accent="momentum"] {
+  --indigo: #F36C21;
+  --on-accent: #1A1A1A;
+  --accent-mark: #D9540A;
+  --bar: #D9540A;
+  --ink-yours-text: #B04A12;
+}
+:root[data-accent="momentum"][data-theme="dark"] {
+  --accent-mark: #F36C21;
+  --bar: #FF8A3D;
+  --ink-yours-text: #FF8A3D;
+}
+:root[data-accent="momentum-soft"] {
+  --indigo: #FFB88C;
+  --on-accent: #1A1A1A;
+  --accent-mark: #C4622D;
+  --bar: #C4622D;
+  --ink-yours-text: #A34C1E;
+  --yours-tint: color-mix(in srgb, var(--indigo) 22%, var(--bg));
+}
+:root[data-accent="momentum-soft"][data-theme="dark"] {
+  --accent-mark: #FFB88C;
+  --bar: #FFB88C;
+  --ink-yours-text: #FFC29B;
+  --yours-tint: color-mix(in srgb, var(--indigo) 16%, var(--bg));
 }
 
 /* Adaptive Direction-A icon surface tokens (Light default, Aubergine dark, Indigo CTA, Coral rival). */
@@ -186,6 +226,8 @@
   --color-vermilion: var(--vermilion);
   --color-cobalt: var(--cobalt);
   --color-indigo: var(--indigo);
+  --color-on-accent: var(--on-accent);
+  --color-mark: var(--accent-mark);
   --color-red: var(--red);
   --color-bg: var(--bg);
   --color-tile: var(--tile);
@@ -406,7 +448,7 @@ svg[data-crest] {
   .vekt-cta {
     --cta-bg: var(--indigo);
     --cta-bg-press: color-mix(in oklch, var(--indigo) 82%, black);
-    --cta-fg: #ffffff;
+    --cta-fg: var(--on-accent);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -435,7 +477,7 @@ svg[data-crest] {
       background-color var(--press-ms) linear;
   }
   .vekt-cta:focus-visible {
-    outline: 2px solid var(--indigo);
+    outline: 2px solid var(--accent-mark);
     outline-offset: 3px;
   }
   .vekt-cta:disabled {
@@ -505,7 +547,7 @@ svg[data-crest] {
     background: var(--yours-tint);
     color: var(--ink-yours-text);
     font-weight: 600;
-    box-shadow: inset 0 0 0 1px var(--indigo);
+    box-shadow: inset 0 0 0 1px var(--accent-mark);
   }
   .vekt-chip:disabled {
     opacity: 0.45;

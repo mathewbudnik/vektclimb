@@ -81,7 +81,7 @@ function Row({ row, me, week, going, zone }: { row: LeagueRow; me: boolean; week
       <span className={`text-center text-[15px] tabular-nums ${me ? 'text-yours' : 'text-fg-muted'}`} aria-label={`Rank ${row.rank}`}>
         {row.rank}
       </span>
-      <span aria-hidden="true" className={`grid size-9 place-items-center rounded-full text-[13px] font-semibold ${me ? 'bg-indigo text-white' : 'bg-tile text-fg-muted'}`}>
+      <span aria-hidden="true" className={`grid size-9 place-items-center rounded-full text-[13px] font-semibold ${me ? 'bg-indigo text-on-accent' : 'bg-tile text-fg-muted'}`}>
         {initials(name)}
       </span>
       <span className="min-w-0">
@@ -202,7 +202,7 @@ export function Board({ board, current, week, onWeek, meId, signedOut, offlineSi
             type="button"
             aria-pressed={week === w}
             onClick={() => onWeek(w)}
-            className={`vekt-press flex-1 border-b-2 pt-[13px] pb-[11px] text-[15px] ${week === w ? 'border-indigo font-semibold text-fg' : 'border-transparent font-medium text-fg-muted'}`}
+            className={`vekt-press flex-1 border-b-2 pt-[13px] pb-[11px] text-[15px] ${week === w ? 'border-mark font-semibold text-fg' : 'border-transparent font-medium text-fg-muted'}`}
           >
             {w === 'this' ? 'This week' : 'Last week'}
           </button>

@@ -184,7 +184,7 @@ function SegmentDuel({ layer, viewer, view }: { layer: LayerStateDTO | undefined
         {rivals > 0 && <span data-rivals style={viewer.sideId ? { color: readableInk(rivalHex) } : undefined}>{viewer.sideId ? `Rivals · ${rivals}` : `${layer.standings.length} active`}</span>}
       </div>
       <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-hair">
-        <div className="h-full transition-[width] duration-300" style={{ width: `${yoursPct}%`, background: 'var(--indigo)' }} />
+        <div className="h-full transition-[width] duration-300" style={{ width: `${yoursPct}%`, background: 'var(--accent-mark)' }} />
         <div className="h-full transition-[width] duration-300" style={{ width: `${100 - yoursPct}%`, background: rivalHex }} />
       </div>
     </div>
@@ -833,7 +833,7 @@ function SheetContent({
               <li
                 key={c.id}
                 data-climb={c.id}
-                className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-t border-hair pl-2.5 -ml-2.5 ${picked === c.id ? 'bg-indigo/[0.045] shadow-[inset_3px_0_0_var(--indigo)]' : ''}`}
+                className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-t border-hair pl-2.5 -ml-2.5 ${picked === c.id ? 'bg-indigo/[0.045] shadow-[inset_3px_0_0_var(--accent-mark)]' : ''}`}
               >
                 <button
                   type="button"

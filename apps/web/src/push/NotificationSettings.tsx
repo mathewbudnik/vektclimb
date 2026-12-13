@@ -43,7 +43,7 @@ export function Switch({ label, on, disabled, onToggle }: { label: string; on: b
         onClick={() => {
           if (!disabled && on !== null) onToggle();
         }}
-        className={`vekt-press relative h-7 w-12 shrink-0 rounded-full transition-colors after:absolute after:-inset-x-1 after:-inset-y-2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg aria-disabled:opacity-50 ${on ? 'bg-indigo' : 'bg-hair-strong'}`}
+        className={`vekt-press relative h-7 w-12 shrink-0 rounded-full transition-colors after:absolute after:-inset-x-1 after:-inset-y-2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg aria-disabled:opacity-50 ${on ? 'bg-mark' : 'bg-hair-strong'}`}
       >
         <span
           aria-hidden="true"

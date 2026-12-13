@@ -1,3 +1,8 @@
 /* Pyramid bar colours: flash is the strong ink, sent-after-tries the light one. */
 [data-progress] { --pyr-flash: #5A00D1; --pyr-send: #B99AFF; }
 html[data-theme="dark"] [data-progress] { --pyr-flash: #9E7BEF; --pyr-send: #6B48CC; }
+/* Beta accent themes (styles/tokens.css): the same strong and light pair in orange. */
+html[data-accent="momentum"] [data-progress] { --pyr-flash: #B04A12; --pyr-send: #F5A877; }
+html[data-accent="momentum"][data-theme="dark"] [data-progress] { --pyr-flash: #FF8A3D; --pyr-send: #A84A14; }
+html[data-accent="momentum-soft"] [data-progress] { --pyr-flash: #C4622D; --pyr-send: #FFCBAA; }
+html[data-accent="momentum-soft"][data-theme="dark"] [data-progress] { --pyr-flash: #FFB88C; --pyr-send: #9A5A36; }

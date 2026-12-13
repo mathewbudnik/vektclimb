@@ -101,7 +101,7 @@ function Sidebar({ gym, onPick }: { gym: Props['gym']; onPick?: () => void }) {
   return (
     <nav className="flex h-full flex-col overflow-y-auto overscroll-contain p-3" aria-label="Setter sections">
       {/* The way back to the climber app (owner, 2026-12-11): You, where the Setter tools row lives. */}
-      <Link to="/profile" data-back-to-app onClick={onPick} className="flex min-h-11 items-center gap-1 rounded-lg px-3 text-[15px] font-semibold text-indigo hover:bg-tile">
+      <Link to="/profile" data-back-to-app onClick={onPick} className="flex min-h-11 items-center gap-1 rounded-lg px-3 text-[15px] font-semibold text-yours hover:bg-tile">
         <RemixIcon name="arrowLeft" className="size-5" />
         Back to VEKT
       </Link>
@@ -185,4 +185,4 @@ export function Note({ children }: { children: ReactNode }) {
 
 /** The indigo pill for a screen's one main action. */
 export const primary =
-  'vekt-press inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-indigo px-5 text-[15px] font-semibold text-white disabled:opacity-40';
+  'vekt-press inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-indigo px-5 text-[15px] font-semibold text-on-accent disabled:opacity-40';

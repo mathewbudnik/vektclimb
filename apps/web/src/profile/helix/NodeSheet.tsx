@@ -185,7 +185,7 @@ export function NodeSheet({
                         data-linked-active={active}
                         onClick={() => onSelectNode(other)}
                         className={`vekt-press flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left ${
-                          active ? 'border-indigo/45 text-fg' : 'border-hair-strong text-fg'
+                          active ? 'border-mark/45 text-fg' : 'border-hair-strong text-fg'
                         }`}
                       >
                         <span className="flex min-w-0 items-center gap-1.5 text-[14px] font-semibold">

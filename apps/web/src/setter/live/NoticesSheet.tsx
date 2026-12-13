@@ -64,7 +64,7 @@ export function NoticesSheet({ slug, onClose }: { slug: string; onClose: () => v
           {notices.map((n) => (
             <li key={n.id}>
               <button type="button" className="vekt-press flex w-full items-start gap-3 px-5 py-3 text-left" onClick={() => void open(n.id, n.link, n.read)}>
-                <span aria-hidden="true" className={`mt-2 size-2 shrink-0 rounded-full ${n.read ? 'bg-transparent' : 'bg-indigo'}`} />
+                <span aria-hidden="true" className={`mt-2 size-2 shrink-0 rounded-full ${n.read ? 'bg-transparent' : 'bg-mark'}`} />
                 <span className="flex min-w-0 flex-col gap-0.5">
                   <span className={`text-[15px] ${n.read ? 'text-fg-muted' : 'font-semibold'}`}>{n.text}</span>
                   <span className="text-[13px] text-fg-muted">

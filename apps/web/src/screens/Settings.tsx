@@ -6,6 +6,7 @@ import { useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent,
 import { CREW_KEY } from '../crew/useCrew';
 import { Frame } from '../design/Frame';
 import { pill } from '../design/pill';
+import { ACCENTS, useAccent } from '../design/accent';
 import { useThemeMode, type ThemeMode } from '../design/themeMode';
 import { RemixIcon } from '../design/remixIcons';
 import { INBOX_KEY } from '../inbox/useInbox';
@@ -143,7 +144,7 @@ function PrivacySwitch({ id, label, note, value, save }: { id: string; label: st
           aria-labelledby={id}
           disabled={busy}
           onClick={() => void toggle()}
-          className={`vekt-press relative h-7 w-12 shrink-0 rounded-full transition-colors after:absolute after:-inset-x-1 after:-inset-y-2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-50 ${on ? 'bg-indigo' : 'bg-hair-strong'}`}
+          className={`vekt-press relative h-7 w-12 shrink-0 rounded-full transition-colors after:absolute after:-inset-x-1 after:-inset-y-2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-50 ${on ? 'bg-mark' : 'bg-hair-strong'}`}
         >
           <span
             aria-hidden="true"
@@ -446,6 +447,46 @@ function Appearance() {
         ))}
       </div>
       <p className="text-[15px] leading-[1.4] text-fg-muted">System follows your phone.</p>
+      <AccentPicker />
+    </div>
+  );
+}
+
+/** Beta only (owner, 2026-12-13): try VEKT in Momentum's orange. Remove with design/accent.ts. */
+function AccentPicker() {
+  const [accent, setAccent] = useAccent();
+
+  function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const at = ACCENTS.findIndex((a) => a.accent === accent);
+    const next = ACCENTS[(at + step + ACCENTS.length) % ACCENTS.length]!;
+    setAccent(next.accent);
+    e.currentTarget.querySelector<HTMLElement>(`[data-accent-option="${next.accent}"]`)?.focus();
+  }
+
+  return (
+    <div className="mt-2 flex flex-col gap-2">
+      <h3 id="accent-label" className="text-[15px] font-medium">Accent colour (beta)</h3>
+      <div role="radiogroup" aria-labelledby="accent-label" onKeyDown={onKeyDown} className="flex gap-2">
+        {ACCENTS.map(({ accent: a, label }) => (
+          <button
+            key={a}
+            type="button"
+            role="radio"
+            aria-checked={accent === a}
+            tabIndex={accent === a ? 0 : -1}
+            data-accent-option={a}
+            data-active={accent === a || undefined}
+            onClick={() => setAccent(a)}
+            className="vekt-chip flex-1 text-[15px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <p className="text-[15px] leading-[1.4] text-fg-muted">Momentum and Soft are trial oranges. Saved on this device.</p>
     </div>
   );
 }

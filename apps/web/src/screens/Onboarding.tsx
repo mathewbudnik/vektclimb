@@ -514,7 +514,7 @@ function ProfileStep({
                 onChange={(e) => setAgreed(e.target.checked)}
                 aria-invalid={Boolean(errors.terms)}
                 aria-describedby={termsErr}
-                className="mt-0.5 size-5 shrink-0 accent-indigo"
+                className="mt-0.5 size-5 shrink-0 accent-mark"
               />
               <span>
                 I’m 18 or older and agree to the <LegalLinks />, including no tolerance for abusive names or content.

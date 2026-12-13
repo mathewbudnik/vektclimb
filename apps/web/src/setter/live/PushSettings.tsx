@@ -127,7 +127,7 @@ export function PushSettings({ onClose }: { onClose: () => void }) {
           <legend className="pb-1 text-[15px] font-semibold">Buzz me for</legend>
           {NOTICE_KINDS.map((k) => (
             <label key={k} className="flex min-h-11 items-center gap-3 text-[15px]">
-              <input type="checkbox" className="size-5 accent-indigo" checked={!s.off.includes(k)} disabled={busy} onChange={() => void toggle(k)} />
+              <input type="checkbox" className="size-5 accent-mark" checked={!s.off.includes(k)} disabled={busy} onChange={() => void toggle(k)} />
               {NOTICE_KIND_LABELS[k]}
             </label>
           ))}

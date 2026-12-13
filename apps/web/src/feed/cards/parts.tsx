@@ -29,7 +29,7 @@ export const weekday = (day: string) => new Intl.DateTimeFormat('en-US', { weekd
 
 /** Your own colour is always indigo to you; a hidden name is grey; everyone else their ink. Used in wall drawings only. */
 export const inkOf = (p: FeedPerson, you: boolean): string =>
-  you ? 'var(--indigo)' : p.name === HIDDEN_NAME ? HIDDEN_GREY : inkHex(p.ink ?? defaultInk(p.userId));
+  you ? 'var(--accent-mark)' : p.name === HIDDEN_NAME ? HIDDEN_GREY : inkHex(p.ink ?? defaultInk(p.userId));
 
 /** "Comp Wall 15", "Comp Wall 15 and Geo 20", "Comp Wall 15, Geo 20 and Geo 21". */
 export const list = (names: string[]): string =>
@@ -57,7 +57,7 @@ export function Avatar({ name, you, size = 40 }: { name: string; you: boolean; s
     <span
       aria-hidden="true"
       data-avatar={you ? 'you' : undefined}
-      className={`grid shrink-0 place-items-center rounded-full font-semibold ${you ? 'bg-indigo text-white' : 'bg-tile text-fg-muted'}`}
+      className={`grid shrink-0 place-items-center rounded-full font-semibold ${you ? 'bg-indigo text-on-accent' : 'bg-tile text-fg-muted'}`}
       style={{ width: size, height: size, fontSize: size >= 40 ? 14 : 13 }}
     >
       {initials(name)}

@@ -284,7 +284,7 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
       {isOrbit && (
         <div className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex items-end justify-between gap-3">
           <div className="pointer-events-auto flex min-w-0 items-center gap-2 rounded-2xl bg-tile/90 px-3 py-1.5 text-[13px] text-fg-muted">
-            <span className="size-2 shrink-0 rounded-full bg-indigo" aria-hidden="true" />
+            <span className="size-2 shrink-0 rounded-full bg-mark" aria-hidden="true" />
             {dayOne ? (
               <span data-day-one-hint className="leading-snug font-medium text-fg">
                 Scout a climb you sent to light its style
@@ -328,7 +328,7 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
               }}
               onClick={() => onSelectNode(node)}
               style={{ opacity: 0 }}
-              className="absolute top-0 left-0 z-10 flex min-h-11 items-center gap-1.5 rounded-full focus-visible:outline-indigo"
+              className="absolute top-0 left-0 z-10 flex min-h-11 items-center gap-1.5 rounded-full focus-visible:outline-mark"
             >
               <svg viewBox="0 0 26 26" className="size-6 shrink-0" aria-hidden="true">
                 {st === 'mastered' ? (
@@ -391,7 +391,7 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
                   selected
                     ? 'border-fg bg-fg font-bold text-bg'
                     : st === 'mastered'
-                      ? 'border-indigo/60 bg-tile/95 font-semibold text-fg'
+                      ? 'border-mark/60 bg-tile/95 font-semibold text-fg'
                       : st === 'locked'
                         ? 'border-hair bg-tile/90 text-fg-muted'
                         : 'border-hair-strong bg-tile/95 font-semibold text-fg'

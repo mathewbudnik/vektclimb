@@ -19,7 +19,7 @@ export function MapBar({ filter, count, onFilter, children }: { filter: MapFilte
     <div className="flex items-center gap-1 whitespace-nowrap border-b border-hair px-2 py-2 lg:gap-2 lg:px-8">
       <button type="button" onClick={onFilter} aria-label={`Filter: ${mapFilterLabel(filter)}`} className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-2 text-[14px] font-semibold hover:bg-tile">
         <ZoneIcon name="filter" className="size-5 shrink-0" />
-        <span className={on ? 'text-indigo' : ''}>{mapFilterLabel(filter)}</span>
+        <span className={on ? 'text-yours' : ''}>{mapFilterLabel(filter)}</span>
       </button>
       {on && (
         <span className="min-w-0 truncate text-[14px] text-fg-muted" role="status">

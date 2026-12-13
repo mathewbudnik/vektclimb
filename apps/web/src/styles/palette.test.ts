@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DIVISION_META } from '@vekt/shared';
-import { PALETTE, contrast, readableOnDark, type ThemeName } from './palette';
+import { ACCENT_INKS, PALETTE, contrast, readableOnDark, type ThemeName } from './palette';
 
 const css = readFileSync(new URL('./tokens.css', import.meta.url), 'utf8');
 /** `tile` with `accent` at 10 %, the way a tagline pill is painted. */
@@ -58,6 +58,40 @@ describe('PALETTE', () => {
       expect(contrast('#FFFFFF', p.accent)).toBeGreaterThanOrEqual(4.5);
       expect(contrast(p.yoursText, tinted(p.bg, p.accent, TINT[t]))).toBeGreaterThanOrEqual(4.5);
     });
+  }
+});
+
+describe('accent themes', () => {
+  const mix = (bg: string, ink: string, t: number): string => {
+    const a = parseInt(bg.slice(1), 16);
+    const b = parseInt(ink.slice(1), 16);
+    const ch = (sh: number) => Math.round(((a >> sh) & 255) * (1 - t) + ((b >> sh) & 255) * t);
+    return `#${((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0')}`;
+  };
+  for (const name of ['momentum', 'momentum-soft'] as const) {
+    for (const t of THEMES) {
+      const a = ACCENT_INKS[name][t];
+      const p = PALETTE[t];
+      it(`${name} ${t}: text on the fill, accent text and marks all read`, () => {
+        expect(contrast(a.onFill, a.fill)).toBeGreaterThanOrEqual(4.5);
+        for (const surface of [p.bg, p.tile, mix(p.bg, a.fill, a.tint)]) expect(contrast(a.text, surface)).toBeGreaterThanOrEqual(4.5);
+        for (const surface of [p.bg, p.tile]) expect(contrast(a.mark, surface)).toBeGreaterThanOrEqual(3);
+        expect(contrast(a.bar, p.hair)).toBeGreaterThanOrEqual(3);
+      });
+      it(`${name} ${t}: tokens.css carries these values`, () => {
+        const sel = `:root[data-accent="${name}"]${t === 'dark' ? '[data-theme="dark"]' : ''} {`;
+        const start = css.indexOf(sel);
+        expect(start, sel).toBeGreaterThan(-1);
+        const own = css.slice(start, css.indexOf('}', start)).toUpperCase();
+        const base = css.slice(css.indexOf(`:root[data-accent="${name}"] {`)).toUpperCase();
+        const has = (token: string, hex: string) => own.includes(`${token}: ${hex}`) || (t === 'dark' && !own.includes(`${token}:`) && base.includes(`${token}: ${hex}`));
+        expect(has('--INDIGO', a.fill), 'fill').toBe(true);
+        expect(has('--ON-ACCENT', a.onFill), 'onFill').toBe(true);
+        expect(has('--ACCENT-MARK', a.mark), 'mark').toBe(true);
+        expect(has('--BAR', a.bar), 'bar').toBe(true);
+        expect(has('--INK-YOURS-TEXT', a.text), 'text').toBe(true);
+      });
+    }
   }
 });
 

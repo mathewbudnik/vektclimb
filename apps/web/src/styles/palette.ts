@@ -9,6 +9,24 @@ export const PALETTE: Record<ThemeName, Palette> = {
   dark: { bg: '#121214', tile: '#1C1C1F', fg: '#F2F2F3', fgMuted: '#9A99A1', hair: '#2A2A2E', accent: '#7C1FFF', bar: '#B38BFF', yoursText: '#B38BFF', rivalText: '#FF6B7B', goldText: '#E0A800' },
 };
 
+type AccentInks = { /** Fill under text (buttons, your avatar). */ fill: string; /** Text on the fill. */ onFill: string; /** Borders, rings, dots, toggles. */ mark: string; bar: string; /** The accent as text on the page. */ text: string; /** Share of the fill in the "yours" tint. */ tint: number };
+
+/** The accent themes as opaque hex, for contrast tests. Mirrors the `[data-accent]` blocks in tokens.css. */
+export const ACCENT_INKS: Record<'indigo' | 'momentum' | 'momentum-soft', Record<ThemeName, AccentInks>> = {
+  indigo: {
+    light: { fill: '#6F00FF', onFill: '#FFFFFF', mark: '#6F00FF', bar: '#6F00FF', text: '#5A00D1', tint: 0.07 },
+    dark: { fill: '#7C1FFF', onFill: '#FFFFFF', mark: '#7C1FFF', bar: '#B38BFF', text: '#B38BFF', tint: 0.16 },
+  },
+  momentum: {
+    light: { fill: '#F36C21', onFill: '#1A1A1A', mark: '#D9540A', bar: '#D9540A', text: '#B04A12', tint: 0.07 },
+    dark: { fill: '#F36C21', onFill: '#1A1A1A', mark: '#F36C21', bar: '#FF8A3D', text: '#FF8A3D', tint: 0.16 },
+  },
+  'momentum-soft': {
+    light: { fill: '#FFB88C', onFill: '#1A1A1A', mark: '#C4622D', bar: '#C4622D', text: '#A34C1E', tint: 0.22 },
+    dark: { fill: '#FFB88C', onFill: '#1A1A1A', mark: '#FFB88C', bar: '#FFB88C', text: '#FFC29B', tint: 0.16 },
+  },
+};
+
 const channel = (c: number): number => {
   const s = c / 255;
   return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
