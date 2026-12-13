@@ -1,0 +1,379 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { LogOutcome } from '../../log/useLogQueue';
+import { TrySentError } from '../../projects/useClimbState';
+import { HELD_KEY, RESULT_MS, UNDO_MS, type HeldSend } from './heldSend';
+import { createMapLog, type MapLogClimb, type MapLogDeps, type MapLogState } from './useMapLog';
+
+const climb: MapLogClimb = { id: 'c1', wallId: 'w1', wallName: 'Hummingbird', grade: 'V4', hold: '#E02424' };
+const T0 = 1_765_000_000_000;
+const synced = (xp = 25): LogOutcome => ({ status: 'synced', accepted: [{ clientId: 'x', xp }] as never, rejected: [] });
+
+let stored: HeldSend | null;
+let n: number;
+let state: MapLogState;
+let tries: Record<string, number>;
+let sent: Set<string>;
+let resolvers: ((o: LogOutcome) => void)[];
+
+const make = (over: Partial<MapLogDeps> = {}) => {
+  const deps: MapLogDeps = {
+    gym: 'sst',
+    userId: 'u1',
+    signedIn: true,
+    gameOn: false,
+    perSend: 100,
+    log: vi.fn(
+      () =>
+        new Promise<LogOutcome>((res) => {
+          resolvers.push(res);
+        }),
+    ),
+    mutateTry: vi.fn(),
+    triesOf: (id) => tries[id] ?? 0,
+    isSent: (id) => sent.has(id),
+    cachedFix: () => null,
+    getFix: vi.fn(async () => null),
+    invalidate: vi.fn(),
+    onSettled: vi.fn(),
+    onOutcome: vi.fn(),
+    storage: {
+      read: () => stored,
+      write: (h) => void (stored = h),
+      clear: (id) => {
+        if (stored?.clientId === id) stored = null;
+      },
+    },
+    now: () => Date.now(),
+    uuid: () => `id-${++n}`,
+    haptic: vi.fn(),
+    setTimer: (fn, ms) => setTimeout(fn, ms),
+    clearTimer: (t) => clearTimeout(t as ReturnType<typeof setTimeout>),
+    onChange: (s) => void (state = s),
+    ...over,
+  };
+  return { deps, ml: createMapLog(deps) };
+};
+const send = (d: MapLogDeps) => (d.log as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0] as Record<string, unknown>[]);
+const tryCall = (d: MapLogDeps) => (d.mutateTry as ReturnType<typeof vi.fn>).mock.calls[0]![2] as (e: unknown) => void;
+const flushAsync = () => vi.advanceTimersByTimeAsync(0);
+const resolveNext = async (o: LogOutcome = synced()) => {
+  resolvers.shift()!(o);
+  await flushAsync();
+};
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(T0);
+  stored = null;
+  n = 0;
+  tries = {};
+  sent = new Set();
+  resolvers = [];
+  state = { bar: null, localSent: new Set() };
+});
+afterEach(() => vi.useRealTimers());
+
+describe('createMapLog: sends', () => {
+  it('holds a send: not posted before UNDO_MS, posted once after, with the release time', async () => {
+    const { deps, ml } = make();
+    ml.logSend(climb, false);
+    expect(state.bar).toMatchObject({ kind: 'send', phase: 'held', flash: false });
+    expect(state.localSent.has('c1')).toBe(true);
+    expect(stored).toMatchObject({ climbId: 'c1', userId: 'u1', gym: 'sst', tappedAt: T0, isFlash: false });
+    vi.setSystemTime(T0 + 1000);
+    await vi.advanceTimersByTimeAsync(UNDO_MS - 1001);
+    expect(send(deps)).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(1001);
+    expect(send(deps)).toHaveLength(1);
+    expect(send(deps)[0]!).toEqual([{ clientId: 'id-1', climbId: 'c1', isFlash: false, isRepeat: false, tappedAt: T0 }]);
+    expect(state.bar).toMatchObject({ phase: 'posting' });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(send(deps)).toHaveLength(1);
+    expect(deps.haptic).toHaveBeenCalledWith('flip');
+  });
+
+  it('undo inside the window posts nothing, clears storage and the chip', async () => {
+    const { deps, ml } = make();
+    ml.logSend(climb, false);
+    ml.undo();
+    expect(state.bar).toBeNull();
+    expect(state.localSent.size).toBe(0);
+    expect(stored).toBeNull();
+    await vi.advanceTimersByTimeAsync(UNDO_MS * 2);
+    expect(send(deps)).toHaveLength(0);
+  });
+
+  it('flash is kept for a first send and dropped after tries or for a sent climb', () => {
+    const a = make();
+    a.ml.logSend(climb, true);
+    expect(stored?.isFlash).toBe(true);
+    expect(state.bar).toMatchObject({ flash: true });
+    tries.c1 = 2;
+    const b = make();
+    b.ml.logSend(climb, true);
+    expect(stored?.isFlash).toBe(false);
+    expect(state.bar).toMatchObject({ flash: false });
+    tries.c1 = 0;
+    sent.add('c1');
+    const c = make();
+    c.ml.logSend(climb, true);
+    expect(stored?.isFlash).toBe(false);
+  });
+
+  it('passes tries when above zero and leaves them out at zero', async () => {
+    tries.c1 = 3;
+    const a = make();
+    a.ml.logSend(climb, false);
+    await vi.advanceTimersByTimeAsync(UNDO_MS);
+    expect(send(a.deps)[0]![0]).toMatchObject({ tries: 3 });
+    tries.c2 = 0;
+    const b = make();
+    b.ml.logSend({ ...climb, id: 'c2' }, false);
+    await vi.advanceTimersByTimeAsync(UNDO_MS);
+    expect(send(b.deps)[0]![0]).not.toHaveProperty('tries');
+  });
+
+  it('openDetails posts at once and resolves with the answer; the timer then posts nothing more', async () => {
+    const { deps, ml } = make();
+    ml.logSend(climb, false);
+    const p = ml.openDetails();
+    expect(send(deps)).toHaveLength(1);
+    expect(state.bar).toMatchObject({ phase: 'posting' });
+    ml.undo(); // gone once posting
+    expect(state.bar).toMatchObject({ kind: 'send' });
+    const out = synced(25);
+    resolvers[0]!(out);
+    expect(await p).toBe(out);
+    expect(state.bar).toMatchObject({ phase: 'saved' });
+    expect(await ml.openDetails()).toBe(out);
+    await vi.advanceTimersByTimeAsync(UNDO_MS * 2);
+    expect(send(deps)).toHaveLength(1);
+  });
+
+  it('openDetails during a post in flight resolves with that post', async () => {
+    const { deps, ml } = make();
+    ml.logSend(climb, false);
+    await vi.advanceTimersByTimeAsync(UNDO_MS);
+    const p = ml.openDetails();
+    expect(send(deps)).toHaveLength(1);
+    const out = synced();
+    resolvers[0]!(out);
+    expect(await p).toBe(out);
+  });
+
+  it('openDetails is null when the bar is not a send', async () => {
+    const { ml } = make();
+    expect(await ml.openDetails()).toBeNull();
+    ml.logTry(climb);
+    expect(await ml.openDetails()).toBeNull();
+  });
+
+  it('a second logSend posts the first at once', async () => {
+    const { deps, ml } = make();
+    ml.logSend(climb, false);
+    ml.logSend({ ...climb, id: 'c2' }, false);
+    expect(send(deps)).toHaveLength(1);
+    expect(send(deps)[0]![0]).toMatchObject({ climbId: 'c1' });
+    expect(state.bar).toMatchObject({ kind: 'send', climb: { id: 'c2' }, phase: 'held' });
+    expect([...state.localSent].sort()).toEqual(['c1', 'c2']);
+    await vi.advanceTimersByTimeAsync(UNDO_MS);
+    expect(send(deps)).toHaveLength(2);
+  });
+
+  it('a failed post puts the chip back and shows failed', async () => {
+    const { deps, ml } = make();
+    ml.logSend(climb, false);
+    await vi.advanceTimersByTimeAsync(UNDO_MS);
+    await resolveNext({ status: 'failed' });
+    expect(state.localSent.has('c1')).toBe(false);
+    expect(state.bar).toMatchObject({ kind: 'send', phase: 'failed' });
+    expect(stored).toBeNull();
+    expect(deps.onSettled).toHaveBeenCalledWith('w1', 'failed');
+    await vi.advanceTimersByTimeAsync(RESULT_MS);
+    expect(state.bar).toBeNull();
+  });
+
+  it('a rejected log is a failed post', async () => {
+    const { ml, deps } = make({ log: vi.fn(() => Promise.reject(new Error('boom'))) });
+    ml.logSend(climb, false);
+    await vi.advanceTimersByTimeAsync(UNDO_MS);
+    expect(state.bar).toMatchObject({ phase: 'failed' });
+    expect(deps.onOutcome).toHaveBeenCalledWith(climb, { status: 'failed' });
+  });
+
+  it('a synced answer shows saved, XP and the wall line with the game on, and hides after RESULT_MS', async () => {
+    const { deps, ml } = make({ gameOn: true });
+    ml.logSend(climb, false);
+    await vi.advanceTimersByTimeAsync(UNDO_MS);
+    await resolveNext(synced(25));
+    expect(state.bar).toMatchObject({ phase: 'saved', xp: 25 });
+    expect(deps.invalidate).toHaveBeenCalledTimes(1);
+    expect(deps.onSettled).toHaveBeenCalledWith('w1', 'synced');
+    expect(deps.onOutcome).toHaveBeenCalledTimes(1);
+    expect(state.localSent.has('c1')).toBe(true);
+    await vi.advanceTimersByTimeAsync(RESULT_MS - 1);
+    expect(state.bar).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(state.bar).toBeNull();
+  });
+
+  it('a queued answer says it syncs later', async () => {
+    const { ml } = make();
+    ml.logSend(climb, false);
+    await vi.advanceTimersByTimeAsync(UNDO_MS);
+    await resolveNext({ status: 'queued' });
+    expect(state.bar).toMatchObject({ phase: 'queued', line: 'Saved on this phone. It syncs when you are back online.' });
+  });
+
+  it('an old send answering does not touch the bar of a newer one', async () => {
+    const { ml } = make();
+    ml.logSend(climb, false);
+    ml.logSend({ ...climb, id: 'c2' }, false);
+    await resolveNext({ status: 'failed' });
+    expect(state.bar).toMatchObject({ climb: { id: 'c2' }, phase: 'held' });
+    expect(state.localSent.has('c1')).toBe(false);
+  });
+
+  it('dismiss hides the bar and still posts a held send', async () => {
+    const { deps, ml } = make();
+    ml.logSend(climb, false);
+    ml.dismiss();
+    expect(state.bar).toBeNull();
+    expect(send(deps)).toHaveLength(1);
+  });
+
+  it('flush posts a held send once, even with the timer and a second flush racing', async () => {
+    const { deps, ml } = make();
+    ml.logSend(climb, false);
+    ml.flush();
+    ml.flush();
+    await vi.advanceTimersByTimeAsync(UNDO_MS * 2);
+    expect(send(deps)).toHaveLength(1);
+  });
+
+  it('flush with nothing held posts nothing', () => {
+    const { deps, ml } = make();
+    ml.flush();
+    expect(send(deps)).toHaveLength(0);
+  });
+
+  it('does not post under another gym or user: the record stays for their return', async () => {
+    const live = make();
+    live.ml.logSend(climb, false);
+    live.deps.gym = 'memorial';
+    await vi.advanceTimersByTimeAsync(UNDO_MS);
+    expect(send(live.deps)).toHaveLength(0);
+    expect(stored?.gym).toBe('sst');
+    expect(state.localSent.size).toBe(0);
+  });
+});
+
+describe('createMapLog: leftover record', () => {
+  const leftover = (over: Partial<HeldSend> = {}): HeldSend => ({ userId: 'u1', gym: 'sst', clientId: 'old', climbId: 'c9', wallId: 'w9', wallName: 'Pearl', grade: 'V2', isFlash: false, tries: 1, tappedAt: T0 - 5000, ...over });
+
+  it('posts a record for this user and gym, once, with no bar', async () => {
+    stored = leftover();
+    const { deps, ml } = make();
+    ml.resume('u1', 'sst');
+    ml.resume('u1', 'sst');
+    expect(send(deps)).toHaveLength(1);
+    expect(send(deps)[0]!).toEqual([{ clientId: 'old', climbId: 'c9', isFlash: false, isRepeat: false, tappedAt: T0 - 5000, tries: 1 }]);
+    expect(state.bar).toBeNull();
+    expect(state.localSent.has('c9')).toBe(true);
+    await resolveNext(synced());
+    expect(stored).toBeNull();
+    expect(deps.onSettled).toHaveBeenCalledWith('w9', 'synced');
+    expect(state.bar).toBeNull();
+  });
+
+  it.each([{ userId: 'u2' }, { gym: 'katy' }])('leaves a record for someone else alone: %j', (over) => {
+    stored = leftover(over);
+    const { deps, ml } = make();
+    ml.resume('u1', 'sst');
+    expect(send(deps)).toHaveLength(0);
+    expect(stored).not.toBeNull();
+  });
+
+  it("does not repost this session's own held send when resumed", () => {
+    const { deps, ml } = make();
+    ml.logSend(climb, false);
+    expect(stored?.clientId).toBe('id-1');
+    ml.resume('u1', 'sst');
+    expect(send(deps)).toHaveLength(0);
+  });
+
+  it('the storage key is the one heldSend owns', () => {
+    expect(HELD_KEY).toBe('vekt.heldSend');
+  });
+});
+
+describe('createMapLog: tries and notes', () => {
+  it('logTry queues a try and shows the new count, hidden after UNDO_MS', async () => {
+    tries.c1 = 2;
+    const { deps, ml } = make();
+    ml.logTry(climb);
+    expect(deps.mutateTry).toHaveBeenCalledWith('c1', 1, expect.any(Function));
+    expect(state.bar).toEqual({ kind: 'try', climb, tries: 3 });
+    await vi.advanceTimersByTimeAsync(UNDO_MS);
+    expect(state.bar).toBeNull();
+  });
+
+  it('undo on a try bar takes the try back', () => {
+    const { deps, ml } = make();
+    ml.logTry(climb);
+    ml.undo();
+    expect(deps.mutateTry).toHaveBeenLastCalledWith('c1', -1);
+    expect(state.bar).toBeNull();
+  });
+
+  it.each([['sent', () => sent.add('c1')], ['localSent', null]])('logTry on a climb already %s queues nothing and says so', (_n, prep) => {
+    prep?.();
+    const { deps, ml } = make();
+    if (!prep) ml.logSend(climb, false);
+    ml.logTry(climb);
+    expect(deps.mutateTry).not.toHaveBeenCalled();
+    expect(state.bar).toMatchObject({ kind: 'note', text: 'Already sent. A try only counts before the send.' });
+  });
+
+  it('a TrySentError from the queue shows the same note', () => {
+    const { deps, ml } = make();
+    ml.logTry(climb);
+    tryCall(deps)(new TrySentError());
+    expect(state.bar).toMatchObject({ kind: 'note', text: 'Already sent. A try only counts before the send.' });
+  });
+
+  it('any other try error leaves the bar alone', () => {
+    const { deps, ml } = make();
+    ml.logTry(climb);
+    tryCall(deps)(new Error('x'));
+    expect(state.bar).toMatchObject({ kind: 'try' });
+  });
+
+  it('signed out shows the sign-in note and stores nothing', () => {
+    const { deps, ml } = make({ userId: null, signedIn: false });
+    ml.logSend(climb, false);
+    expect(state.bar).toMatchObject({ kind: 'note', text: 'Sign in to log climbs', link: { to: '/onboarding', label: 'Sign in' } });
+    ml.logTry(climb);
+    expect(state.bar).toMatchObject({ kind: 'note', text: 'Sign in to log climbs' });
+    expect(stored).toBeNull();
+    expect(deps.mutateTry).not.toHaveBeenCalled();
+  });
+
+  it('an unfinished profile shows the finish-profile note', () => {
+    const { ml } = make({ userId: null, signedIn: true });
+    ml.logSend(climb, false);
+    expect(state.bar).toMatchObject({ kind: 'note', text: 'Finish your profile to log climbs', link: { to: '/onboarding', label: 'Finish profile' } });
+  });
+
+  it('warm asks for the position only with the game on and a user', () => {
+    const a = make({ gameOn: true });
+    a.ml.warm();
+    expect(a.deps.getFix).toHaveBeenCalledTimes(1);
+    const b = make({ gameOn: false });
+    b.ml.warm();
+    expect(b.deps.getFix).not.toHaveBeenCalled();
+    const c = make({ gameOn: true, userId: null });
+    c.ml.warm();
+    expect(c.deps.getFix).not.toHaveBeenCalled();
+  });
+});
