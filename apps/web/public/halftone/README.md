@@ -1,0 +1,32 @@
+# Halftone photo set
+
+Photos for the halftone restyle, in the treatment of the onboarding photo the owner liked
+(2026-12-13): deep indigo dots on an indigo wash.
+
+**Every picture here is generated on this laptop (mflux, Z-Image Turbo). None is a photograph
+of a real climber, and none shows a real route or boulder.** The four `climb-*` pictures are
+only "the kind of climb" the owner described (steep overhanging rock, climber mid-move). Do not
+caption them with a route name. Pictures of real climbs need photos the owner supplies.
+
+Each picture has a `-light.jpg` and a `-dark.jpg` (dark uses near-black dots on a deeper indigo).
+All are 900 px wide JPGs; `hand-crimp` is square (900 x 900), the rest are 4:5 (900 x 1117).
+Use them as full-bleed `background-size: cover` images; they are not transparent.
+
+| File (add `-light.jpg` / `-dark.jpg`) | What it shows | Intended screen |
+|---|---|---|
+| `hand-crimp` | Chalked hand crimping a small gym hold. The photo the owner liked, unchanged. | Onboarding / sign-in |
+| `hand-edge` | Hand on a thin rock edge, long shadow down the wall | Empty states (no sends yet) |
+| `hand-sloper` | Hand over a rounded gym hold, forearm in frame | Empty states, Gym tab header |
+| `hand-reach` | Arm reaching up to a small hold on a gym wall. Weakest of the hands at small sizes. | Spare |
+| `gym-reach` | Indoor climber from behind reaching for a hold (the round 1 and 2 sample) | Send moment, You header |
+| `climb-arete` | Side view of a climber on a steep granite arete, rope visible | Send moment (new grade) |
+| `climb-overhang` | Climber under a big overhanging prow, low angle | Wall taken / promotion |
+| `climb-pillar` | Climber on the edge of a dark pillar. Mostly silhouette. | Spare |
+| `climb-roof` | Climber at the lip of a roof. Mostly silhouette. | Spare |
+
+Text over a photo: white passes on the dark-dot areas only when it sits on a fade or a glass
+panel, as in `docs/prototypes/halftone/round2/`. Measure before shipping text straight on dots.
+
+How they were made, and how to make more in the same look: raws, prompts and seeds are in
+`docs/prototypes/halftone/assets/` (`raw/`, `treat-app.sh`, and the table in
+`docs/prototypes/halftone/README.md`). The folder is about 4 MB in total.

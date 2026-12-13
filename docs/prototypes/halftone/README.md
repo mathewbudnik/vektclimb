@@ -77,3 +77,25 @@ Engine: `gen_image.py`, local, `mflux-community/z-image-turbo-mflux-q4`. The tre
 - The brief says the app ships Hanken Grotesk and calls the map a halftone map. The code loads Chivo, and the map's dot texture was removed on 2026-12-12.
 - `references/inspiration/` in the skill folder is empty. The three boards were read from the screenshots on the Desktop dated 2026-12-13 (2.35, 2.47 and 2.48 AM).
 - The checklist's typecheck, unit and e2e runs were skipped, since nothing in `apps/` changed.
+
+## Photo set for the app (2026-12-13)
+
+Made for the restyle session; treated files are in `apps/web/public/halftone/` (see its README),
+remade with `bash assets/treat-app.sh`. All generated locally with
+`gen_image.py --engine local --aspect 4:5`; none is a real route. The hands end with
+"hard side light, deep shadows, strong contrast, plain pale background, sharp focus, photograph, no text";
+the climbs end with "climber large in the frame, plain pale overcast sky behind, hard side light,
+deep shadows, strong contrast, sharp focus, photograph, no text".
+
+| Raw | Prompt start | Seed |
+|---|---|---|
+| `raw/hand-halfcrimp-seed21.png` | extreme close-up of a climber's chalked hand in a half crimp on a thin edge of grey granite, knuckles raised | 21 |
+| `raw/hand-sloper-seed5.png` | close-up of a climber's chalked hand pressed flat over a rounded sloper hold on a grey climbing wall, wrist and forearm in frame | 5 |
+| `raw/hand-reach-seed14.png` | close-up of a climber's arm reaching up, fingertips just catching a small hold on a grey climbing wall, chalk dust in the air | 14 |
+| `raw/climb-arete-seed31.png` | side view of a climber mid-move on a steep overhanging granite arete, body tensioned, one arm reaching for the next hold, no rope | 31 |
+| `raw/climb-arete-seed64.png` | low angle view of a climber on a severely overhanging granite prow, arms locked off, one leg flagged out, no rope | 64 |
+| `raw/climb-prow-seed17.png` | a climber with a heel hook on the sharp prow of a tall dark boulder, silhouette against a bright sky, seen from the side, no rope | 17 |
+| `raw/climb-roof-seed42.png` | a climber hanging from the lip of a big overhanging roof on a dark boulder, feet cut loose from the rock, seen from the side, no rope | 42 |
+
+Two more were generated and thrown away: a hand pinch (seed 8, near-copy of the half crimp) and a
+face climb (seed 9, feet standing on nothing). The model drew ropes despite "no rope".
