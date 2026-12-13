@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VEKT halftone mock-up B: Poster</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo:wght@200;300;400;500;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4.6.0/fonts/remixicon.css">
+<link rel="stylesheet" href="../shared/base.css">
+<style>
+/* B. Poster: one family at two extremes (huge and thin, small and plain), hairlines instead of cards, outlined pills, full-bleed indigo photos. */
+:root{--bg:#fff;--fg:#121214;--muted:#62626c;--line:#dcdce3;--accent:#6F00FF;--accent-on-bg:#6F00FF;--wash:#6F4BEA;
+  --wall:#f3f3f6;--wall-shade:#c3c3cd;--cap:#fcfcfe;--edge:#9a9aa6}
+html[data-theme=dark]{--bg:#0e0c15;--fg:#f4f4f7;--muted:#a3a1b0;--line:#2b2836;--accent:#6F00FF;--accent-on-bg:#a878ff;--wash:#4A1FC4;
+  --wall:#35323f;--wall-shade:#1a1822;--cap:#403d4b;--edge:#6b6878}
+.phone{font:400 15px/1.4 'Chivo',system-ui,sans-serif}
+.thin{font-weight:200;letter-spacing:-.03em;line-height:.9}
+.mut{color:var(--muted)}
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:44px;padding:0 20px;border-radius:999px;font-weight:500;font-size:14px;border:1px solid currentColor;letter-spacing:.02em}
+.pill.acc{background:var(--accent);border-color:var(--accent);color:#fff}
+.cap-l{font-size:11px;font-weight:500;letter-spacing:.1em;text-transform:uppercase}
+.top{position:absolute;top:14px;left:18px;right:14px;display:flex;justify-content:space-between;align-items:center;z-index:4;height:44px}
+.top .gym{font-size:21px;font-weight:300;letter-spacing:-.01em;display:flex;align-items:center;gap:2px}
+.av{width:44px;height:44px;border-radius:50%;border:1px solid currentColor;display:grid;place-items:center;font-weight:500}
+.ic{width:44px;height:44px;display:grid;place-items:center;font-size:22px}
+.drawer{position:absolute;left:0;right:0;bottom:0;height:78px;background:var(--bg);border-top:1px solid var(--fg);z-index:6;padding:8px 18px 0}
+.drawer::before{content:'';display:block;width:36px;height:3px;border-radius:2px;background:var(--fg);margin:0 auto 9px;opacity:.35}
+.drawer .r{display:flex;justify-content:space-between;align-items:baseline}
+.drawer b{font-weight:300;font-size:21px}
+.drawer b i{font-style:normal;color:var(--accent-on-bg)}
+/* hold menu: three words beside the thumb */
+.stack{position:absolute;left:36px;bottom:-34px;display:flex;flex-direction:column;gap:2px}
+.stack span{font-weight:200;font-size:58px;line-height:1;letter-spacing:-.03em;color:var(--fg)}
+.stack span.on{font-weight:400;color:var(--accent-on-bg);border-bottom:2px solid currentColor}
+.core{position:absolute;width:52px;height:52px;margin:-26px;border-radius:50%;border:1px solid var(--accent-on-bg)}
+/* confirmation */
+.conf{position:absolute;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--fg);z-index:7;padding:16px 18px 22px}
+.conf h2{font-size:64px}
+.conf .r{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+.conf .btns{display:flex;gap:8px;margin-top:14px}
+.conf .btns .pill{flex:1}
+.row{display:flex;align-items:center;justify-content:space-between;min-height:50px;border-top:1px solid var(--line);font-size:15px;gap:12px}
+.row .opts{display:flex;gap:16px}
+.row .opts b{font-weight:400;color:var(--muted)}
+.row .opts b.on{color:var(--accent-on-bg);font-weight:600;border-bottom:1px solid currentColor}
+.row .ri-star-fill,.row .ri-star-line{font-size:21px;margin-left:3px}
+/* pages */
+.page{position:absolute;inset:0;padding:14px 18px 0;overflow:hidden}
+.bar{display:flex;justify-content:space-between;align-items:center;height:44px;margin:0 -10px}
+.grade{font-size:212px;margin:6px 0 0 -10px;display:flex;align-items:flex-start}
+.grade i{width:22px;height:22px;border-radius:50%;background:#fc28fc;border:1px solid rgba(18,18,20,.4);margin:26px 0 0 12px}
+.log3{display:flex;gap:8px;margin:14px 0 16px}
+.log3 .pill{flex:1;height:50px;font-size:15px}
+.cm{padding:11px 0;border-top:1px solid var(--line);font-size:14px}
+.cm b{font-weight:600}
+/* image moments */
+.b-climber{background-image:url(../assets/b-climber-light.jpg)}
+.b-hand{background-image:url(../assets/b-hand-light.jpg)}
+html[data-theme=dark] .b-climber{background-image:url(../assets/b-climber-dark.jpg)}
+html[data-theme=dark] .b-hand{background-image:url(../assets/b-hand-dark.jpg)}
+.poster{position:absolute;inset:0;color:#fff}
+.poster .img{position:absolute;inset:0}
+.poster .img::after{content:'';position:absolute;inset:auto 0 0 0;height:46%;background:linear-gradient(transparent,var(--wash) 78%)}
+.poster .word{position:absolute;left:10px;right:0;white-space:nowrap}
+.poster .copy{position:absolute;left:18px;right:18px;font-size:15px;line-height:1.4}
+.poster .ic,.poster .pill{position:relative;z-index:2}
+.you-top{position:absolute;inset:0 0 auto 0;height:372px;color:#fff}
+.you-top .img{position:absolute;inset:0}
+.you-top .img::after{content:'';position:absolute;inset:auto 0 0 0;height:40%;background:linear-gradient(transparent,var(--wash))}
+.you-top .bar{position:absolute;left:8px;right:8px;top:14px;margin:0;z-index:2}
+.you-top .word{position:absolute;left:8px;bottom:6px;font-size:186px;z-index:2}
+.you-body{position:absolute;inset:398px 18px 0 18px}
+.dna{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding:8px 0}
+.dna img{height:118px;width:88px;object-fit:contain}
+.dna h3{font-weight:300;font-size:28px;line-height:1.1}
+.gp{display:flex;align-items:baseline;gap:14px;height:44px;border-top:1px solid var(--line);font-size:14px;align-items:center}
+.gp b{font-weight:200;font-size:30px;width:52px;letter-spacing:-.02em}
+.gp em{margin-left:auto;font-style:normal;color:var(--accent-on-bg);font-weight:600}
+</style>
+</head>
+<body>
+<header class="dir">
+  <h1>B. Poster</h1>
+  <p>From the purple hero with very large type. The app's own font at two extremes: huge and thin for the one fact on a screen, small and plain for the rest. No cards and no tab bar; hairlines and outlined pills. Photos are full-bleed, printed as deep indigo dots on a lighter indigo, with the big word laid over them. They sit on You, the send moment, onboarding and empty states. The map and lists are white with hairlines.</p>
+  <ul>
+    <li>The tab bar is removed. The app opens on the map and everything else is reached from it.</li>
+    <li>The gym name (top left) opens the Gym page; Feed moves inside it as the gym's activity. Your initial (top right) opens You.</li>
+    <li>The Log screen's climb list, filters and today's session move into a drawer you pull up from the bottom of the map.</li>
+    <li>A climb's details are a full page led by its grade. Logging a past day is a row on that page.</li>
+  </ul>
+</header>
+
+<figure><figcaption>1. Map, holding a climb. Thumb has slid to Send.</figcaption>
+<div class="phone" data-screen="map-menu">
+  <div class="mapwrap" data-state="menu" data-fy=".56" data-fx=".4" data-sent="151,127">
+    <svg class="map"></svg>
+    <div class="menu"><div class="core"></div><div class="stack"><span>Flash</span><span class="on">Send</span><span>Try</span></div></div>
+  </div>
+  <div class="topfade"></div>
+  <div class="top"><div class="gym">Silver Street <i class="ri-arrow-down-s-line"></i></div><div class="av">M</div></div>
+  <div class="drawer"><div class="r"><b>257 climbs</b><span class="mut">Today 2 sends · 1 try</span></div></div>
+</div></figure>
+
+<figure><figcaption>2. Let go. The climb is logged and the drawer confirms it.</figcaption>
+<div class="phone" data-screen="map-sent">
+  <div class="mapwrap" data-state="sent" data-fy=".46" data-fx=".4" data-sent="151,127"><svg class="map"></svg></div>
+  <div class="topfade"></div>
+  <div class="top"><div class="gym">Silver Street <i class="ri-arrow-down-s-line"></i></div><div class="av">M</div></div>
+  <div class="conf"><span class="cap-l mut">Hummingbird 7 · +25 XP</span><h2 class="thin">Sent V5</h2>
+    <div class="btns"><button class="pill">Add more</button><button class="pill">Undo</button></div></div>
+</div></figure>
+
+<figure><figcaption>3. "Add more" opens the optional extras in the same place.</figcaption>
+<div class="phone" data-screen="map-more">
+  <div class="mapwrap" data-state="sent" data-fy=".3" data-fx=".4" data-sent="151,127"><svg class="map"></svg></div>
+  <div class="topfade"></div>
+  <div class="top"><div class="gym">Silver Street <i class="ri-arrow-down-s-line"></i></div><div class="av">M</div></div>
+  <div class="conf"><span class="cap-l mut">Hummingbird 7 · +25 XP</span><h2 class="thin" style="margin-bottom:12px">Sent V5</h2>
+    <div class="row"><span>Grade feel</span><div class="opts"><b>Softer</b><b class="on">As set</b><b>Harder</b></div></div>
+    <div class="row"><span>Rating</span><div><i class="ri-star-fill"></i><i class="ri-star-fill"></i><i class="ri-star-fill"></i><i class="ri-star-fill"></i><i class="ri-star-line"></i></div></div>
+    <div class="row"><span>Note (only you see it)</span><span class="mut">Heel hook at the lip</span></div>
+    <div class="btns"><button class="pill">Undo</button><button class="pill acc">Done</button></div></div>
+</div></figure>
+
+<figure><figcaption>4. Tap a climb: its details, a full page led by the grade.</figcaption>
+<div class="phone" data-screen="climb">
+  <div class="page">
+    <div class="bar"><span class="ic"><i class="ri-arrow-left-line"></i></span><span class="ic"><i class="ri-more-2-fill"></i></span></div>
+    <span class="cap-l mut">Hummingbird / Hummingbird 7</span>
+    <div class="grade thin">V5<i></i></div>
+    <p>Pink · 4th from left · Set 12 Nov</p>
+    <div class="log3"><button class="pill">Flash</button><button class="pill acc">Send</button><button class="pill">Try</button></div>
+    <div class="row"><span>Your tries</span><b>2</b></div>
+    <div class="row"><span>Sends</span><b>9</b></div>
+    <div class="row"><span>Grade feel</span><span>6 of 9 say as set</span></div>
+    <div class="row"><span>Rating</span><span><i class="ri-star-fill" style="font-size:16px"></i> 4.2 · 9 ratings</span></div>
+    <div class="row"><span>Log for another day</span><i class="ri-calendar-line"></i></div>
+    <div class="row"><span>Add to list</span><i class="ri-add-line"></i></div>
+    <div class="cm"><b>Lena</b> <span class="mut">· 2 days ago</span><br>Left heel early, then it is one move.</div>
+    <div class="cm"><b>Sam</b> <span class="mut">· 5 days ago</span><br>Felt hard for the grade until I found the knee.</div>
+  </div>
+</div></figure>
+
+<figure><figcaption>5. You. A full-bleed photo with the name over it, the DNA helix unchanged.</figcaption>
+<div class="phone" data-screen="you">
+  <div class="you-top"><div class="img b-climber"><span class="sample" style="bottom:auto;top:66px">Sample photo, not final</span></div>
+    <div class="bar"><span class="ic"><i class="ri-arrow-left-line"></i></span><span class="ic"><i class="ri-settings-3-line"></i></span></div>
+    <div class="word thin">Mat</div></div>
+  <div class="you-body">
+    <p style="margin-bottom:10px">Level 7 in Core. 480 XP to level 8.</p>
+    <div class="dna"><img class="helix" alt="Climber DNA helix"><div><span class="cap-l mut">Climber DNA</span><h3>Undertow</h3><span class="mut" style="font-size:13px">Strongest pair: Overhang + Heel hook, V5. Tap to see every skill.</span></div></div>
+    <div class="gp"><b>V6</b><span class="mut">Not sent yet</span></div>
+    <div class="gp"><b>V5</b><span>Sent</span><em>2 to go for 5 sends</em></div>
+    <div class="gp"><b>V4</b><span>Sent · 5 sends</span></div>
+    <div class="gp"><b>V3</b><span>Sent · 5 sends · Flash</span></div>
+    <div class="gp"><b>V2</b><span>Sent · 5 sends · Flash</span></div>
+  </div>
+</div></figure>
+
+<figure><figcaption>6. Send moment, for a first at a grade or a wall taken. Ordinary sends only get the drawer.</figcaption>
+<div class="phone" data-screen="send">
+  <div class="poster"><div class="img b-climber"><span class="sample" style="bottom:auto;top:14px">Sample photo, not final</span></div>
+    <div class="word thin" style="top:478px;font-size:168px">Sent</div>
+    <div class="copy" style="bottom:98px"><span class="cap-l">First V5 · +25 XP</span><br>You took Hummingbird from Lena.</div>
+    <div style="position:absolute;left:18px;right:18px;bottom:26px;display:flex;gap:8px"><button class="pill" style="flex:1;height:50px">Add more</button><button class="pill" style="flex:1;height:50px;background:#fff;color:#24096b;border-color:#fff">Done</button></div>
+  </div>
+</div></figure>
+
+<figure><figcaption>7. Onboarding, first screen.</figcaption>
+<div class="phone" data-screen="onboard">
+  <div class="poster"><div class="img b-hand"><span class="sample" style="bottom:auto;top:14px">Sample photo, not final</span></div>
+    <div class="copy" style="bottom:96px;max-width:300px">Log every climb at your gym from the map. Hold a climb, slide, let go.</div>
+    <div class="word thin" style="bottom:150px;font-size:150px;letter-spacing:-.06em">VEKT</div>
+    <div style="position:absolute;left:18px;right:18px;bottom:26px;display:flex;gap:8px"><button class="pill" style="flex:1;height:50px">I have an account</button><button class="pill" style="flex:1;height:50px;background:#fff;color:#24096b;border-color:#fff">Get started</button></div>
+  </div>
+</div></figure>
+
+<figure><figcaption>8. Empty state: the gym's activity before you follow anyone.</figcaption>
+<div class="phone" data-screen="empty">
+  <div class="you-top" style="height:420px"><div class="img b-hand"><span class="sample" style="bottom:auto;top:66px">Sample photo, not final</span></div>
+    <div class="bar"><span class="ic"><i class="ri-arrow-left-line"></i></span><span>Silver Street</span><span class="ic"></span></div></div>
+  <div class="you-body" style="top:440px">
+    <h2 class="thin" style="font-size:60px;margin-bottom:14px">No sessions yet</h2>
+    <p class="mut">Follow climbers at Silver Street and their sessions show up here.</p>
+    <button class="pill acc" style="margin-top:20px;height:50px">Find climbers</button>
+  </div>
+</div></figure>
+
+<script src="../shared/map-data.js"></script>
+<script src="../shared/shell.js"></script>
+<script>document.querySelectorAll('img.helix').forEach(i=>i.src='../assets/helix-'+document.documentElement.dataset.theme+'.png')</script>
+</body>
+</html>
