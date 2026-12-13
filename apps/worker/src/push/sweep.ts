@@ -1,6 +1,6 @@
 // The cron's push step (spec C2 push notifications): each player's new inbox items become at most one push
 // per kind. Ids are claimed before anything is sent, so a sweep that fails halfway never sends twice.
-import { DEFAULT_GYM, GYMS } from '@vekt/shared';
+import { DEFAULT_GYM, GYMS, realGymSql } from '@vekt/shared';
 import type { Env } from '../index';
 import { allUnitNames, inboxItems, type SourcedItem } from '../inbox/items';
 import { apnsConfig, sendApns } from './apns';
@@ -93,7 +93,7 @@ async function markReady(db: D1Database, now: number): Promise<void> {
          (SELECT count(*) FROM setter_climbs sc WHERE sc.set_id = ss.id AND sc.deleted_at IS NULL AND sc.stripped_at IS NULL AND sc.live_climb_id IS NULL) AS pending
        FROM sets s JOIN walls w ON w.id = s.wall_id JOIN gyms g ON g.id = w.gym_id
        LEFT JOIN setter_sets ss ON ss.live_set_id = s.id AND ss.status = 'current'
-       WHERE s.ended_at IS NULL AND s.status != 'archived' AND s.started_at > ?1 - 2 * 86400000
+       WHERE s.ended_at IS NULL AND s.status != 'archived' AND s.started_at > ?1 - 2 * 86400000 AND ${realGymSql('g.slug')}
          AND NOT EXISTS (SELECT 1 FROM new_set_ready r WHERE r.set_id = s.id)
          AND EXISTS (SELECT 1 FROM climbs c WHERE c.set_id = s.id AND c.removed_at IS NULL)`,
     )

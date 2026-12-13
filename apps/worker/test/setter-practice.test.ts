@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClimbEdit, SetterClimb } from '@vekt/shared';
 import type { Snapshot } from '../src/db/snapshot';
 import { gameOn } from '../src/game';
+import { pushSweep } from '../src/push/sweep';
 import { makeDueRuns } from '../src/setter/autoReports';
 import { pushNotices } from '../src/setter/notify';
 import { runSync } from '../src/sync/apply';
@@ -204,6 +205,19 @@ describe('nothing done in the practice copy touches the real gym', () => {
     for (const t of ['ascents', 'xp_ledger', 'bank_events', 'banners', 'new_set_ready', 'push_sent', 'events']) {
       expect([t, count(`select count(*) as n from ${t}`)]).toEqual([t, 0]);
     }
+  });
+
+  it('a wall set in the practice copy is never marked as a new set for climbers', async () => {
+    await open();
+    const [arch] = await practiceWalls();
+    const at = Date.now();
+    // the same fresh set on a real wall and on a practice wall, then the cron sweep
+    for (const [id, wall] of [['fresh-real', 'w1'], ['fresh-practice', arch!.id]] as const) {
+      f.db.prepare("insert into sets (id, wall_id, status, started_at) values (?, ?, 'turf', ?)").run(id, wall, at);
+      f.db.prepare("insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, hold_color2, style_tags_json, is_feature) values (?, ?, 0, 1, 1, 'V1', 1, '#000', '#000', '[]', 0)").run(`${id}-c`, id);
+    }
+    await pushSweep(f.env, at + 1000);
+    expect((f.db.prepare('select set_id from new_set_ready').all() as { set_id: string }[]).map((r) => r.set_id)).toEqual(['fresh-real']);
   });
 
   it('sends nothing out: no request to Plastic or anywhere else', async () => {
