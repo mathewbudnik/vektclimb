@@ -16,6 +16,7 @@ vi.mock('../gym/useGameOn', () => ({ useGameOn: () => true }));
 vi.mock('@tanstack/react-router', () => ({
   useRouter: () => ({ navigate: noop, history: { back: noop } }),
   useParams: () => ({ id: 'c1' }),
+  useRouterState: ({ select }: { select: (st: { location: { hash: string } }) => unknown }) => select({ location: { hash: '' } }),
   Link: ({ children }: { children: unknown }) => <a>{children as never}</a>,
 }));
 vi.mock('../gym/GymContext', () => ({ useGym: () => ({ slug: 'sst', info: { name: 'Silver Street' }, setGym: noop }) }));
