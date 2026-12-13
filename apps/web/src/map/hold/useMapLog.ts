@@ -119,7 +119,8 @@ export function createMapLog(deps: MapLogDeps) {
   const barFor = (e: Entry): Extract<Bar, { kind: 'send' }> | null => (current === e && bar?.kind === 'send' ? bar : null);
 
   function settle(e: Entry, outcome: LogOutcome): LogOutcome {
-    const shown = barFor(e);
+    // After dispose nobody is looking, whatever bar was left behind.
+    const shown = disposed ? null : barFor(e);
     // A failed send nobody saw a bar for stays stored, so the next resume tries it again.
     if (!(outcome.status === 'failed' && !shown)) deps.storage.clear(e.rec.clientId);
     deps.invalidate();

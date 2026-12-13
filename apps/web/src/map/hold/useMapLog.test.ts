@@ -627,6 +627,15 @@ describe('createMapLog: review fixes', () => {
   });
 
   describe('after dispose', () => {
+    it.each([['failed', false], ['saved', true]])('a send that answers %s after dispose: its record is %s', async (_n, cleared) => {
+      const { ml } = make();
+      ml.logSend(climb, false);
+      await vi.advanceTimersByTimeAsync(UNDO_MS);
+      ml.dispose();
+      await resolveNext(cleared ? synced() : { status: 'failed' });
+      expect(stored).toHaveLength(cleared ? 0 : 1);
+    });
+
     it('an in-flight post publishes nothing and starts no timer, but still clears its record', async () => {
       const { deps, ml } = make();
       ml.logSend(climb, false);
