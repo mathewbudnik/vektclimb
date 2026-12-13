@@ -11,7 +11,7 @@ import { cachedFix, getFix, useLogQueue, type LogOutcome } from '../../log/useLo
 import { MY_CLIMBS_KEY, TrySentError, useClimbState, useTry } from '../../projects/useClimbState';
 import { PROJECTS_KEY } from '../../projects/useProjects';
 import { notices } from '../WallSheet';
-import { RESULT_MS, UNDO_MS, clearHeld, readHeldAll, writeHeld, type HeldSend } from './heldSend';
+import { NOTICE_MS, RESULT_MS, UNDO_MS, clearHeld, readHeldAll, writeHeld, type HeldSend } from './heldSend';
 
 export type MapLogClimb = { id: string; wallId: string; wallName: string; grade: string; hold: string; hold2?: string | null };
 
@@ -120,12 +120,12 @@ export function createMapLog(deps: MapLogDeps) {
     const result = { sends: 1, xp: 0, state: failed && outcome.status === 'failed' ? ('failed' as const) : ('saved' as const), outcome };
     const notice = notices(result)[0]?.text ?? null;
     if (failed) {
-      setBar({ ...shown, phase: 'failed', xp: null, line: null, notice: notice ?? 'Not saved. Try again.' }, RESULT_MS);
+      setBar({ ...shown, phase: 'failed', xp: null, line: null, notice: notice ?? 'Not saved. Try again.' }, NOTICE_MS);
     } else if (outcome.status === 'queued') {
       setBar({ ...shown, phase: 'queued', xp: null, line: QUEUED_LINE, notice: null }, RESULT_MS);
     } else {
       const r = deps.gameOn && deps.userId ? sendResult(outcome, { wallId: e.climb.wallId, wallName: e.climb.wallName, me: deps.userId, perSend: deps.perSend }) : null;
-      setBar({ ...shown, phase: 'saved', xp: r?.xp ?? null, line: r?.line ?? null, notice }, RESULT_MS);
+      setBar({ ...shown, phase: 'saved', xp: r?.xp ?? null, line: r?.line ?? null, notice }, notice ? NOTICE_MS : RESULT_MS);
     }
     return outcome;
   }

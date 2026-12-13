@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LogOutcome } from '../../log/useLogQueue';
 import { TrySentError } from '../../projects/useClimbState';
-import { HELD_KEY, RESULT_MS, UNDO_MS, type HeldSend } from './heldSend';
+import { HELD_KEY, NOTICE_MS, RESULT_MS, UNDO_MS, type HeldSend } from './heldSend';
 import { createMapLog, type MapLogClimb, type MapLogDeps, type MapLogState } from './useMapLog';
 
 const climb: MapLogClimb = { id: 'c1', wallId: 'w1', wallName: 'Hummingbird', grade: 'V4', hold: '#E02424' };
@@ -187,7 +187,7 @@ describe('createMapLog: sends', () => {
     expect(state.bar).toMatchObject({ kind: 'send', phase: 'failed' });
     expect(stored).toEqual([]);
     expect(deps.onSettled).toHaveBeenCalledWith('w1', 'failed');
-    await vi.advanceTimersByTimeAsync(RESULT_MS);
+    await vi.advanceTimersByTimeAsync(NOTICE_MS);
     expect(state.bar).toBeNull();
   });
 
@@ -212,6 +212,32 @@ describe('createMapLog: sends', () => {
     await vi.advanceTimersByTimeAsync(RESULT_MS - 1);
     expect(state.bar).not.toBeNull();
     await vi.advanceTimersByTimeAsync(1);
+    expect(state.bar).toBeNull();
+  });
+
+  it('a result with a server notice stays up for NOTICE_MS, not RESULT_MS', async () => {
+    const { ml } = make();
+    ml.logSend(climb, false);
+    await vi.advanceTimersByTimeAsync(UNDO_MS);
+    await resolveNext({ status: 'synced', accepted: [{ clientId: 'x', xp: 5, reason: 'unverified' }] as never, rejected: [] });
+    expect(state.bar).toMatchObject({ phase: 'saved', notice: expect.stringContaining('Unverified location') });
+    await vi.advanceTimersByTimeAsync(RESULT_MS);
+    expect(state.bar).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(NOTICE_MS - RESULT_MS - 1);
+    expect(state.bar).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(state.bar).toBeNull();
+  });
+
+  it('a failed post with its notice also stays up for NOTICE_MS', async () => {
+    const { ml } = make();
+    ml.logSend(climb, false);
+    await vi.advanceTimersByTimeAsync(UNDO_MS);
+    await resolveNext({ status: 'failed' });
+    expect(state.bar).toMatchObject({ phase: 'failed', notice: expect.stringContaining('Not saved') });
+    await vi.advanceTimersByTimeAsync(RESULT_MS);
+    expect(state.bar).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(NOTICE_MS - RESULT_MS);
     expect(state.bar).toBeNull();
   });
 

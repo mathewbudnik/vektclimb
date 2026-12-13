@@ -7,6 +7,8 @@
 export const UNDO_MS = 6000;
 /** How long the bar shows what the send did, once the server has answered. */
 export const RESULT_MS = 4000;
+/** The same when the answer carries a notice: it can run to six lines on a phone, so it stays longer. */
+export const NOTICE_MS = 9000;
 export const HELD_KEY = 'vekt.heldSend';
 
 export type HeldSend = {
