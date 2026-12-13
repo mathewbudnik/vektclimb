@@ -5,7 +5,7 @@ Last updated: 2026-12-12.
 
 ## Live now
 
-vektclimb.com runs `main` at `e599f125`, deployed 2026-12-12 (version `1af9c91c`). That deploy brought the twist-start change (#103) and the docs PR #102; the one before it (`1df7ae49`, version `61ea34fc`) brought the territory-core work (#91), the `CLAUDE.md` rewrite (#99) and the docs PRs #97, #100 and #101. Every migration in `apps/worker/migrations/` is applied on the live database, up to 0079. 0042 stays off `main` for the setter history import. Production runs with `GAME_OFF_GYMS="*"`, so the territory game is off at every gym.
+vektclimb.com runs `main` at `d34dd79e`, deployed 2026-12-12 (version `bccee96c`). That deploy brought the wall colours (#105) and the docs PR #104; the one before it (`e599f125`, version `1af9c91c`) brought the twist-start change (#103) and the docs PR #102; the one before that (`1df7ae49`, version `61ea34fc`) brought the territory-core work (#91), the `CLAUDE.md` rewrite (#99) and the docs PRs #97, #100 and #101. Every migration in `apps/worker/migrations/` is applied on the live database, up to 0079. 0042 stays off `main` for the setter history import. Production runs with `GAME_OFF_GYMS="*"`, so the territory game is off at every gym.
 
 ### Shipped 2026-12-10 to 2026-12-12
 
@@ -54,6 +54,8 @@ vektclimb.com runs `main` at `e599f125`, deployed 2026-12-12 (version `1af9c91c`
   - with the game on: the climb page says what a send did (+XP, which wall it took), the Log list shows each wall's race, a race line sits above Log send, and today's three goals show on the session pill, after Done and on today's session page
   - with the game on or off: a grade path on You (Sent, 5 sends and Flash per grade, with the next step lit)
   - production still has `GAME_OFF_GYMS="*"`, so only the grade path shows today; turning the game on at Silver Street (plan step 6) is the owner's call
+
+- **Wall colours (#105):** on the plain (game-off) climber map, each wall is painted in its real colour, picked from the owner's photos, with smaller white and grey shapes: Hummingbird and Wave Wall blue; Comp Wall, Geo and Arch green; Pearl white. The floor dots, grid, floor lines, dashed zone outlines and paper grain are gone; each zone sits on a flat pad. The setter map is unchanged.
 
 - **Map gestures (#98):** the climber map and the setter gym map move on one shared camera (`apps/web/src/map/camera.ts`, `useCamera.ts`).
   - one-finger pan with momentum, pinch toward the fingers, and a two-finger twist through a full 360°; desktop mouse controls are kept
@@ -116,7 +118,6 @@ Checked on the live site at 390 px, signed out: the Log screen and a climb page 
 | Spray wall hold detection, what is left: outline the whole wall, combine photos, and a dim-and-light picking screen like the mockup. Test photos: steep wall IMG_8319, less steep IMG_8320. | session `spray-wall-detect-holds` | Tap-for-shape is live (#90). Not tried on a real phone, in the native app or with full-size photos. The steep wall has more holds (about 800) than the 600 limit. |
 | Setter plan-a-day redesign: the map in selection, clear zone names, no screens inside screens, a whiteboard-simple day | session `map-and-simplify-the-set` | Waits on the owner's round-4 answers. Direction from 2026-12-11: "an overglorified spreadsheet with buttons". |
 | Momentum business case: pricing research, a business case draft and a what-to-avoid list | `docs/research/momentum-business-case-2026-12-11/` | Drafts, not committed. Waits on Momentum's real spend and a timed reset. A cost story for the director and GMs is drafted from it in `docs/plan/cost-story.md` (session `plan-cost-story`, branch `claude/lucid-hofstadter-d0fd19`, not committed); it waits on facts only the owner has. |
-| Walls painted like the real gym on the plain (game-off) climber map: colours picked from the owner's photos, each wall in its own colour with smaller white and grey shapes, and no floor dots, grid, floor lines, dashed zone outlines or paper grain. Screenshots in the session notes folder `wall-colours/`. | branch `claude/friendly-ritchie-14a691` | Built and checked on the climber map; local only, waits on the owner's look. The setter map is not changed. |
 | Plastic setter history import | session `import-plastic-setter-hi` | Holds migration 0042; no commits yet. |
 | TestFlight beta for 5–20 Silver Street climbers. Run sheet `docs/testflight.md` | none | Waits on the owner: Apple Developer enrollment (owner will pay when ready), then App IDs, signing, a .p8 key, App Store Connect. Live sign-in is still off (`apple:false, emailOtp:false`). Cloudflare Email Sending is on hold under the no-paid-services rule. |
 
