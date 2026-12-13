@@ -511,7 +511,7 @@ describe('createMapLog: review fixes', () => {
   });
 
   describe('a held send when the gym or player changes', () => {
-    it.each([['gym', { gym: 'memorial' }], ['player', { userId: 'u2' }]])('handOff posts it for its own %s through the log it was given, with no bar', async (_n, change) => {
+    it.each([['gym', { gym: 'memorial' }]])('handOff posts it for its own %s through the log it was given, with no bar', async (_n, change) => {
       const { deps, ml } = make();
       const oldLog = vi.fn((_sends: unknown[]) => new Promise<LogOutcome>((res) => resolvers.push(res)));
       ml.logSend(climb, false);
@@ -527,6 +527,30 @@ describe('createMapLog: review fixes', () => {
       expect(stored).toEqual([]);
       expect(state.bar).toBeNull();
       expect(deps.onOutcome).not.toHaveBeenCalled();
+    });
+
+    it('a gym change with the same player posts through the old gym log; a player change posts nothing and keeps the record', async () => {
+      const gym = make();
+      const oldLog = vi.fn((_sends: unknown[]) => new Promise<LogOutcome>((res) => resolvers.push(res)));
+      gym.ml.logSend(climb, false);
+      Object.assign(gym.deps, { gym: 'memorial' });
+      gym.ml.handOff('sst', 'u1', oldLog);
+      expect(oldLog).toHaveBeenCalledTimes(1);
+
+      stored = [];
+      const who = make();
+      const whoLog = vi.fn((_sends: unknown[]) => new Promise<LogOutcome>((res) => resolvers.push(res)));
+      who.ml.logSend(climb, false);
+      Object.assign(who.deps, { userId: 'u2' });
+      who.ml.handOff('sst', 'u1', whoLog);
+      Object.assign(who.deps, { userId: null });
+      who.ml.handOff('sst', 'u1', whoLog);
+      await vi.advanceTimersByTimeAsync(UNDO_MS * 2);
+      who.ml.dispose();
+      expect(whoLog).not.toHaveBeenCalled();
+      expect(who.deps.log).not.toHaveBeenCalled();
+      expect(stored).toHaveLength(1);
+      expect(stored[0]).toMatchObject({ userId: 'u1', gym: 'sst', climbId: 'c1' });
     });
 
     it('handOff leaves a send held for another gym or player alone', () => {

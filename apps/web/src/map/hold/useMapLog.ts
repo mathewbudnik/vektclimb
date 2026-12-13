@@ -262,11 +262,13 @@ export function createMapLog(deps: MapLogDeps) {
     /**
      * The gym or the player this controller was serving has changed: a send still held for that gym and player is posted
      * now through `log`, the one that belonged to them (the controller's own deps already point at the new ones), with
-     * no bar. Does nothing for a send held for anyone else.
+     * no bar. Does nothing for a send held for anyone else, or when the player changed (the record is kept for later).
      */
     handOff(gym: string, userId: string, log: MapLogDeps['log']) {
       const e = held;
-      if (!e || e.rec.gym !== gym || e.rec.userId !== userId) return;
+      // A different player: the session may already be the new player's, so nothing posts. The record stays stored
+      // and resumes when that player next opens that gym's map.
+      if (!e || e.rec.gym !== gym || e.rec.userId !== userId || deps.userId !== userId) return;
       e.logWith = log;
       e.announce = false;
       if (current === e) {
