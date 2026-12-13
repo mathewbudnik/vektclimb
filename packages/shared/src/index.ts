@@ -5,6 +5,7 @@ export * from './divisions';
 export * from './dna';
 export * from './feed';
 export * from './gyms';
+export * from './practice';
 export * from './holdName';
 export * from './inks';
 export * from './level';

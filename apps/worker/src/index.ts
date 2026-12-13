@@ -1,4 +1,5 @@
-import { Hono } from 'hono';
+import { isPracticeSlug, realGymSql } from '@vekt/shared';
+import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import pkg from '../package.json';
 import { appleCode, authHandler, enabled, isServedAuthRoute, nativeCors, originCheck, previewLogin, devSignIn } from './auth';
 import { GymRoom } from './gym-room';
@@ -126,6 +127,25 @@ app.use('/api/spray/photos/:id/hold-check', async (c, next) => {
   await next();
 });
 app.use('/api/*', nativeCors, originCheck);
+
+// A gym's practice copy (setter/practice.ts) belongs to the setter app alone: on the climber side neither it nor any
+// of its climbs exists, for setters included, so nothing in it can be seen, logged, rated or commented on.
+const notFound = (c: Context) => c.json({ error: 'not_found' }, 404);
+const noPracticeGym: MiddlewareHandler<{ Bindings: Env }> = async (c, next) => (isPracticeSlug(c.req.param('slug') ?? '') ? notFound(c) : next());
+const noPracticeClimb: MiddlewareHandler<{ Bindings: Env }> = async (c, next) => {
+  const hit = await c.env.DB
+    .prepare(
+      `SELECT 1 AS x FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id JOIN gyms g ON g.id = w.gym_id
+       WHERE c.id = ? AND NOT ${realGymSql('g.slug')}`,
+    )
+    .bind(c.req.param('id') ?? '')
+    .first();
+  return hit ? notFound(c) : next();
+};
+app.use('/api/gyms/:slug', noPracticeGym);
+app.use('/api/gyms/:slug/*', noPracticeGym);
+app.use('/api/climbs/:id', noPracticeClimb);
+app.use('/api/climbs/:id/*', noPracticeClimb);
 
 app.get('/api/health', (c) => c.json({ ok: true, version: pkg.version }));
 app.route('/api/gyms', gymRoutes);

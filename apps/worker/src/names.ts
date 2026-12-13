@@ -1,4 +1,4 @@
-import { CHARACTER_LABEL, defaultInk, InkIdSchema, type InkId } from '@vekt/shared';
+import { CHARACTER_LABEL, defaultInk, InkIdSchema, realGymSql, type InkId } from '@vekt/shared';
 import type { Env } from './index';
 
 // The one place that decides what name a stranger sees. Routes read names through here, never from players.display_name.
@@ -124,7 +124,7 @@ export async function publicCrewNames(db: D1Database, crewIds: string[]): Promis
 /** Tell every gym's room these players' names changed (private, deleted, held, or back), so live maps follow at once. */
 export async function forgetEverywhere(env: Env, userIds: string[]): Promise<void> {
   if (userIds.length === 0) return;
-  const { results } = await env.DB.prepare('SELECT id, slug FROM gyms').all<{ id: string; slug: string }>();
+  const { results } = await env.DB.prepare(`SELECT id, slug FROM gyms WHERE ${realGymSql()}`).all<{ id: string; slug: string }>();
   for (const g of results) {
     try {
       await env.GYM_ROOM.get(env.GYM_ROOM.idFromName(g.slug)).forgetNames(userIds, g.slug);

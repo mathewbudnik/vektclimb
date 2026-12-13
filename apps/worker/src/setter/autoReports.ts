@@ -1,7 +1,7 @@
 // Automated reports, sending off. A head setter picks monthly or quarterly and who gets it; the worker keeps one stored
 // run per finished period. Nothing is emailed: there is no provider, so a run stays unsent with a note saying why.
 import { Hono } from 'hono';
-import { NewAutoReportSchema, rangeLabel, type AutoReportConfig, type ReportPeriod, type ReportRun, type SetterReportSettersPlus } from '@vekt/shared';
+import { NewAutoReportSchema, rangeLabel, realGymSql, type AutoReportConfig, type ReportPeriod, type ReportRun, type SetterReportSettersPlus } from '@vekt/shared';
 import type { Env } from '../index';
 import { body, fail, gymOf, requireStaff, type C, type GymRef } from './access';
 import { localDay } from './assignment';
@@ -129,7 +129,8 @@ export async function makeDueRuns(env: Env, now: number): Promise<void> {
   const { results } = await env.DB
     .prepare(
       `SELECT c.id, c.gym_id, c.name, c.period, g.slug, g.name AS gym_name, g.timezone FROM setter_report_configs c
-       JOIN gyms g ON g.id = c.gym_id JOIN setter_gyms sg ON sg.gym_id = c.gym_id AND sg.run_by_vekt = 1`,
+       JOIN gyms g ON g.id = c.gym_id JOIN setter_gyms sg ON sg.gym_id = c.gym_id AND sg.run_by_vekt = 1
+       WHERE ${realGymSql('g.slug')}`, // never for a practice copy
     )
     .all<ConfigRow & { slug: string; gym_name: string; timezone: string }>();
   for (const r of results) {

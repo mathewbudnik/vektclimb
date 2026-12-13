@@ -17,6 +17,7 @@ import {
   type ReactionKind,
   type TierName,
   type TvCrews,
+  realGymSql,
 } from '@vekt/shared';
 import { Hono } from 'hono';
 import * as z from 'zod';
@@ -69,7 +70,7 @@ const liveLayers = async (env: Env, slug: string): Promise<LayerStateDTO[]> =>
 /** Tell every gym room the crews changed, so each recounts areas and the gym. Best effort: if it fails, the cached membership expires after 60 s, but only the next recompute notices: that may be as late as the 15-minute alarm. */
 export async function crewChanged(env: Env): Promise<void> {
   try {
-    const { results } = await env.DB.prepare('SELECT slug FROM gyms').all<{ slug: string }>();
+    const { results } = await env.DB.prepare(`SELECT slug FROM gyms WHERE ${realGymSql()}`).all<{ slug: string }>();
     // Crews span gyms, so every seeded gym's room recounts.
     await Promise.all(
       results.map(async ({ slug }) => {

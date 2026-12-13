@@ -2,7 +2,7 @@
 // A notice goes in the same batch as its event and is guarded by the event's effect, so a refused or lost action writes
 // nothing. Nobody is told about their own action, and only active staff of the gym are told. Pushes go after the
 // batch, in the background; a push that fails is logged and dropped, never failing the request.
-import { anchorsOfStretch, anchorsText, checkDay, newWarnings, pieceName, type GymSlug, type CheckInput, type CheckSlot, type NoticeKind, type Warning, type WarningKind } from '@vekt/shared';
+import { anchorsOfStretch, anchorsText, checkDay, newWarnings, pieceName, realGymSql, type GymSlug, type CheckInput, type CheckSlot, type NoticeKind, type Warning, type WarningKind } from '@vekt/shared';
 import type { Env } from '../index';
 import { sendApns } from '../push/apns';
 import { sendPush } from '../push/webpush';
@@ -68,14 +68,18 @@ export async function notifyNow(c: C, gymId: string, actor: string, drafts: Noti
 type Outgoing = { id: string; kind: NoticeKind; text: string; link: string; user_id: string | null };
 type Sub = { id: string; endpoint: string | null; p256dh: string | null; auth: string | null; apns_token: string | null };
 
-/** Sends each notice that exists (its guard held) to its setter's devices, unless they switched that kind off. */
+/**
+ * Sends each notice that exists (its guard held) to its setter's devices, unless they switched that kind off.
+ * A practice copy's notices stay in the app: they are never pushed.
+ */
 export async function pushNotices(env: Env, ids: string[], now = Date.now()): Promise<void> {
   if (!ids.length) return;
   const db = env.DB;
   const { results } = await db
     .prepare(
       `SELECT n.id, n.kind, n.text, n.link, s.user_id FROM setter_notices n JOIN setter_staff s ON s.id = n.staff_id
-       WHERE n.id IN (SELECT value FROM json_each(?))`,
+       JOIN gyms g ON g.id = n.gym_id
+       WHERE n.id IN (SELECT value FROM json_each(?)) AND ${realGymSql('g.slug')}`,
     )
     .bind(JSON.stringify(ids))
     .all<Outgoing>();

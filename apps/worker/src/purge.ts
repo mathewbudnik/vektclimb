@@ -4,6 +4,7 @@
 // A player whose purge failed goes to the back of the queue, and a gym's rebuild is owed (gyms.rebuild_due_at,
 // set in the same batch) until one succeeds, so both retry on the next tick.
 import { weekOf } from '@vekt/engine';
+import { realGymSql } from '@vekt/shared';
 import { deleteClipObjects, extFor } from './beta';
 import type { Env } from './index';
 import { SPRAY_SEND_LIVE } from './spray/history';
@@ -42,7 +43,7 @@ export async function purgeDeleted(env: Env, now: number): Promise<{ purged: num
 
   let purged = 0;
   if (due.length > 0) {
-    const { results: gyms } = await db.prepare('SELECT id, slug, timezone FROM gyms').all<Gym>();
+    const { results: gyms } = await db.prepare(`SELECT id, slug, timezone FROM gyms WHERE ${realGymSql()}`).all<Gym>();
     for (const { id } of due) {
       try {
         await purgeOne(env, id, gyms, now);

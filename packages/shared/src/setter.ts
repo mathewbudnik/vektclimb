@@ -37,7 +37,8 @@ export type SetterRole = z.infer<typeof SetterRoleSchema>;
 
 export const SetterMeSchema = z.object({
   email: z.string(),
-  gyms: z.array(z.object({ slug: z.string(), name: z.string(), role: SetterRoleSchema })),
+  /** `practice` marks a gym's practice copy: its own card, made on first open (POST /gyms/:slug/practice on the real gym). */
+  gyms: z.array(z.object({ slug: z.string(), name: z.string(), role: SetterRoleSchema, practice: z.boolean().optional() })),
 });
 export type SetterMe = z.infer<typeof SetterMeSchema>;
 

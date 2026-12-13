@@ -1,7 +1,7 @@
 // Who may use the setter app at a gym: its setter_staff rows, plus owners (OWNER_EMAILS), who act as admin everywhere.
 import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import type { SetterRole } from '@vekt/shared';
+import { isPracticeSlug, isShelvedPracticeSlug, realGymSlug, type SetterRole } from '@vekt/shared';
 import { getAuth, ownerEmails } from '../auth';
 import type { Env } from '../index';
 
@@ -22,7 +22,8 @@ export async function sessionEmail(c: C): Promise<{ userId: string; email: strin
 }
 
 export async function gymOf(c: C, slug: string): Promise<GymRef> {
-  const g = await c.env.DB.prepare('SELECT id, slug, name, timezone FROM gyms WHERE slug = ?').bind(slug).first<GymRef>();
+  // A practice copy that was replaced keeps its rows but nothing opens it.
+  const g = isShelvedPracticeSlug(slug) ? null : await c.env.DB.prepare('SELECT id, slug, name, timezone FROM gyms WHERE slug = ?').bind(slug).first<GymRef>();
   return g ?? fail(c, 404, 'gym_not_found');
 }
 
@@ -47,15 +48,37 @@ async function addOwnerRow(c: C, gymId: string, email: string, name: string, use
  */
 export async function requireStaff(c: C, gymId: string, need?: 'admin'): Promise<Staff> {
   const { userId, email, name } = await sessionEmail(c);
-  const row = await c.env.DB
-    .prepare('SELECT id, role, user_id FROM setter_staff WHERE gym_id = ? AND email = ? AND removed_at IS NULL')
-    .bind(gymId, email)
-    .first<{ id: string; role: SetterRole; user_id: string | null }>();
-  let staff: Staff;
-  if (ownerEmails(c.env).has(email)) staff = { userId, email, role: 'admin', staffId: row?.id ?? (await addOwnerRow(c, gymId, email, name, userId)) };
-  else if (row) staff = { userId, email, role: row.role, staffId: row.id };
-  else return fail(c, 403, 'not_staff');
-  if (row && row.user_id !== userId) await c.env.DB.prepare('UPDATE setter_staff SET user_id = ? WHERE id = ?').bind(userId, row.id).run();
+  const db = c.env.DB;
+  const active = (at: string) =>
+    db
+      .prepare('SELECT id, role, user_id, name FROM setter_staff WHERE gym_id = ? AND email = ? AND removed_at IS NULL')
+      .bind(at, email)
+      .first<{ id: string; role: SetterRole; user_id: string | null; name: string }>();
+  const isOwner = ownerEmails(c.env).has(email);
+  let row = await active(gymId);
+  let role: SetterRole | null = isOwner ? 'admin' : (row?.role ?? null);
+  // A practice copy has no team of its own: whoever is on the real gym's team is on it, with the same role, and
+  // their row in the copy (which claims and assignments key on) is made or brought back the first time they come.
+  const gym = await db.prepare('SELECT slug FROM gyms WHERE id = ?').bind(gymId).first<{ slug: string }>();
+  if (gym && isPracticeSlug(gym.slug)) {
+    if (isShelvedPracticeSlug(gym.slug)) return fail(c, 404, 'gym_not_found');
+    const real = await db.prepare('SELECT id FROM gyms WHERE slug = ?').bind(realGymSlug(gym.slug)).first<{ id: string }>();
+    const theirs = real ? await db.prepare('SELECT role, name FROM setter_staff WHERE gym_id = ? AND email = ? AND removed_at IS NULL').bind(real.id, email).first<{ role: SetterRole; name: string }>() : null;
+    role = isOwner ? 'admin' : (theirs?.role ?? null);
+    if (role && !isOwner && row?.role !== role) {
+      await db
+        .prepare(
+          `INSERT INTO setter_staff (id, gym_id, email, user_id, name, role, added_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT (gym_id, email) DO UPDATE SET removed_at = NULL, role = excluded.role`,
+        )
+        .bind(crypto.randomUUID(), gymId, email, userId, theirs!.name, role, Date.now())
+        .run();
+      row = await active(gymId);
+    }
+  }
+  if (!role) return fail(c, 403, 'not_staff');
+  const staff: Staff = { userId, email, role, staffId: row?.id ?? (await addOwnerRow(c, gymId, email, name, userId)) };
+  if (row && row.user_id !== userId) await db.prepare('UPDATE setter_staff SET user_id = ? WHERE id = ?').bind(userId, row.id).run();
   if (need === 'admin' && staff.role !== 'admin') return fail(c, 403, 'admin_only');
   return staff;
 }

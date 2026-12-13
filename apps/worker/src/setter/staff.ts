@@ -1,6 +1,6 @@
 // GET /api/setter/me, and the Users screen: list, add by email, remove (Plastic's Settings → Users).
 import { Hono } from 'hono';
-import { AddStaffSchema, type SetterMe, type SetterRole, type SetterStaff } from '@vekt/shared';
+import { AddStaffSchema, isPracticeSlug, practiceName, practiceSlug, realGymSql, type SetterMe, type SetterRole, type SetterStaff } from '@vekt/shared';
 import { ownerEmails } from '../auth';
 import type { Env } from '../index';
 import { body, fail, gymOf, requireStaff, sessionEmail } from './access';
@@ -11,17 +11,25 @@ staffRoutes.get('/me', async (c) => {
   c.header('Cache-Control', 'private, no-store');
   const { email } = await sessionEmail(c);
   const db = c.env.DB;
-  const rows = ownerEmails(c.env).has(email)
-    ? (await db.prepare("SELECT slug, name, 'admin' AS role FROM gyms ORDER BY name").all<SetterMe['gyms'][number]>()).results
+  // Real gyms only: a practice copy is not picked by its own row but offered beside its real gym (below).
+  type Row = { slug: string; name: string; role: SetterRole; walls: number };
+  const HAS_WALLS = 'EXISTS (SELECT 1 FROM walls w WHERE w.gym_id = g.id) AS walls';
+  const real = ownerEmails(c.env).has(email)
+    ? (await db.prepare(`SELECT g.slug, g.name, 'admin' AS role, ${HAS_WALLS} FROM gyms g WHERE ${realGymSql('g.slug')} ORDER BY g.name`).all<Row>()).results
     : (
         await db
           .prepare(
-            `SELECT g.slug, g.name, s.role FROM setter_staff s JOIN gyms g ON g.id = s.gym_id
-             WHERE s.email = ? AND s.removed_at IS NULL ORDER BY g.name`,
+            `SELECT g.slug, g.name, s.role, ${HAS_WALLS} FROM setter_staff s JOIN gyms g ON g.id = s.gym_id
+             WHERE s.email = ? AND s.removed_at IS NULL AND ${realGymSql('g.slug')} ORDER BY g.name`,
           )
           .bind(email)
-          .all<SetterMe['gyms'][number]>()
+          .all<Row>()
       ).results;
+  // Each gym with walls has one shared practice copy, shown as its own card whether or not it has been made yet.
+  const rows: SetterMe['gyms'] = real.flatMap((g) => [
+    { slug: g.slug, name: g.name, role: g.role },
+    ...(g.walls ? [{ slug: practiceSlug(g.slug), name: practiceName(g.name), role: g.role, practice: true }] : []),
+  ]);
   return c.json({ email, gyms: rows } satisfies SetterMe);
 });
 
@@ -49,6 +57,7 @@ staffRoutes.get('/gyms/:slug/staff', async (c) => {
 staffRoutes.post('/gyms/:slug/staff', async (c) => {
   const gym = await gymOf(c, c.req.param('slug'));
   const me = await requireStaff(c, gym.id, 'admin');
+  if (isPracticeSlug(gym.slug)) return fail(c, 409, 'practice_team'); // the copy's team is the real gym's
   const add = await body(c, AddStaffSchema);
   await c.env.DB
     .prepare(
@@ -63,6 +72,7 @@ staffRoutes.post('/gyms/:slug/staff', async (c) => {
 staffRoutes.delete('/gyms/:slug/staff/:id', async (c) => {
   const gym = await gymOf(c, c.req.param('slug'));
   const me = await requireStaff(c, gym.id, 'admin');
+  if (isPracticeSlug(gym.slug)) return fail(c, 409, 'practice_team');
   const id = c.req.param('id');
   if (id === me.staffId) return fail(c, 400, 'self');
   const res = await c.env.DB

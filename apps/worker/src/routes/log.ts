@@ -22,6 +22,7 @@ import {
   type LogSend,
   type LayerDiff,
   type LayerStateDTO,
+  isPracticeSlug,
 } from '@vekt/shared';
 import { Hono } from 'hono';
 import { requirePlayer } from '../auth';
@@ -534,7 +535,7 @@ logRoutes.post('/', async (c) => {
     .prepare('SELECT id, slug, lat, lng, timezone, open_hours_json, config_json FROM gyms WHERE slug = ?')
     .bind(req.gym)
     .first<GymRow>();
-  if (!gym) return c.json({ error: 'gym_not_found' }, 404);
+  if (!gym || isPracticeSlug(gym.slug)) return c.json({ error: 'gym_not_found' }, 404); // a practice copy takes no sends
   const cfg: GymConfig = { ...DEFAULT_CONFIG, ...(JSON.parse(gym.config_json) as Partial<GymConfig>) };
   const now = Date.now();
   c.header('Cache-Control', 'no-store');
