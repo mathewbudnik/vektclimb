@@ -72,6 +72,16 @@ The owner wants a game with a clean look: "I don't want it to feel super arcadey
 - **Unlocks feel like gear, not stickers.** Finishes and materials, in the spirit of the crest-cut division card, not badges with faces.
 - **No mascot and no sounds.** A haptic tap on a capture is enough.
 
+## How surfaces and effects get built (owner, 2026-12-13)
+
+The owner's rule, in their words: "Do not draw UI panels, lighting effects, or complex textures as raw inline SVGs. Use HTML/CSS multi-layered surfaces, CSS backdrop-filter, WebGL/Canvas shaders, or Framer Motion spring primitives." Hand-generated SVG panels kept coming out as "very clearly kind of like basic templates".
+
+- **Start from a reference, not a blank file.** Before building a panel, menu, glow, glass or texture, find a working example (a shipped app, a component library, a shader) and name it in the PR. If nothing fits, say so and ask; don't hand-draw a stand-in.
+- **Panels and menus** are HTML and CSS: layered surfaces, `backdrop-filter`, shadows, borders.
+- **Motion** uses the `motion` package's springs (already in `apps/web`), or `gsap` for timelines.
+- **Lighting, refraction and textures** are shaders through `three` / `@react-three/fiber` (already in `apps/web`), or real image files.
+- **Still SVG (Claude's reading, the owner can veto):** icons from the Remix set, and the map's walls and climb dots, which are drawn from gym data.
+
 ## Keep out
 
 - Identical repetitive SaaS bento card stacks (`rounded-3xl` boxes repeated across every section).
