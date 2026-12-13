@@ -103,6 +103,13 @@ describe('making the copy', () => {
     expect(floor.pads).toEqual([[[0, 0], [9, 0], [9, 9]]]);
   });
 
+  it('a climb whose tag was stored as a bare number (older Plastic imports) comes over as a list, so the map still draws', async () => {
+    f.db.exec("update climbs set style_tags_json = '252' where id = 'c1'");
+    await open();
+    const floor = await get('/gyms/sst-practice/floor');
+    expect(floor.walls[0].climbs.map((c: { tags: string[] }) => c.tags)).toEqual([['252'], []]);
+  });
+
   it('carries no Plastic ids, so the sync has nothing to match', async () => {
     await open();
     expect(count("select count(*) as n from walls w join gyms g on g.id = w.gym_id where g.slug = 'sst-practice'")).toBe(2);

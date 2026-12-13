@@ -60,6 +60,7 @@ async function copyGym(db: D1Database, real: GymRef, by: string, at: number, she
       )
       .bind(p, real.id),
     // The sets that are up and their climbs, as the climber map has them: no Plastic ids, no first ascents, no Kaya counts.
+    // Older Plastic imports stored a single tag as a bare number; the setter screens read a list, so it becomes one.
     db
       .prepare(
         `INSERT INTO sets (id, wall_id, source_set_date, status, fresh_target, fresh_progress, started_at, turf_started_at)
@@ -70,7 +71,9 @@ async function copyGym(db: D1Database, real: GymRef, by: string, at: number, she
     db
       .prepare(
         `INSERT INTO climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, grade_source, hold_color, hold_color2, set_at, style_tags_json, is_feature)
-         SELECT ?1 || c.id, ?1 || c.set_id, c.spatial_index, c.pin_x, c.pin_y, c.grade_label, c.grade_numeric, c.grade_source, c.hold_color, c.hold_color2, c.set_at, c.style_tags_json, c.is_feature
+         SELECT ?1 || c.id, ?1 || c.set_id, c.spatial_index, c.pin_x, c.pin_y, c.grade_label, c.grade_numeric, c.grade_source, c.hold_color, c.hold_color2, c.set_at,
+                CASE json_type(c.style_tags_json) WHEN 'array' THEN c.style_tags_json WHEN 'null' THEN '[]' ELSE json_array(json_extract(c.style_tags_json, '$') || '') END,
+                c.is_feature
          FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id
          WHERE w.gym_id = ?2 AND s.status != 'archived' AND s.ended_at IS NULL AND c.removed_at IS NULL`,
       )
