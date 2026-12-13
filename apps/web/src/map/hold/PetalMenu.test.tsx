@@ -49,6 +49,12 @@ describe('PetalMenu', () => {
     expect(tags.find((t) => t.includes('data-petal="send"'))).not.toContain('data-petal-disabled');
   });
 
+  it('never reads a disabled petal as picked', () => {
+    const html = render(menu({ enabled: [false, true, true] }), 0);
+    expect(petalTags(html).find((t) => t.includes('data-petal="flash"'))).not.toContain('data-petal-hover');
+    expect(html).not.toContain('Release to log');
+  });
+
   it('shows the grade in the core', () => {
     const html = render(menu());
     expect(html).toContain('data-petal-core');

@@ -28,7 +28,8 @@ const CLIP_BOX = 'absolute inset-0';
 
 export function PetalMenu({ menu, hover }: { menu: PetalMenuState | null; hover: number | null }) {
   const calm = useReducedMotion();
-  const picking = hover !== null;
+  // A disabled petal is never picked, so hovering one dims nothing.
+  const picking = hover !== null && (menu?.enabled[hover] ?? true);
   return (
     <div aria-hidden="true" className="vekt-petals pointer-events-none absolute inset-0">
       <AnimatePresence>
@@ -54,8 +55,8 @@ export function PetalMenu({ menu, hover }: { menu: PetalMenuState | null; hover:
               exit={{ opacity: 0, transition: { duration: 0.12 } }}
             >
               {menu.layout.petals.map((petal, i) => {
-                const picked = hover === i;
                 const enabled = menu.enabled[i] ?? true;
+                const picked = hover === i && enabled;
                 const rest = !enabled ? 0.38 : picking && !picked ? 0.72 : 1;
                 return (
                   <motion.div
