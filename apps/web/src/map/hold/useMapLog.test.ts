@@ -365,6 +365,28 @@ describe('createMapLog: sends', () => {
   });
 });
 
+describe('createMapLog: a try while a send is held', () => {
+  // Both windows are UNDO_MS and the send's starts first, so the try bar never hides while the send is still held.
+  it('the held send still posts at UNDO_MS and nothing stale is left after the try bar hides', async () => {
+    const { deps, ml } = make();
+    ml.logSend(climb, false);
+    await vi.advanceTimersByTimeAsync(1000);
+    ml.logTry({ ...climb, id: 'c2' });
+    expect(state.bar).toMatchObject({ kind: 'try' });
+    await vi.advanceTimersByTimeAsync(UNDO_MS - 1000);
+    expect(send(deps)).toHaveLength(1);
+    expect(state.bar).toMatchObject({ kind: 'try' });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(state.bar).toBeNull();
+    await resolveNext();
+    expect(state.bar).toBeNull();
+    expect(stored).toEqual([]);
+    expect(state.localSent.has('c1')).toBe(true);
+    expect(deps.onSettled).toHaveBeenCalledWith('w1', 'synced');
+    expect(send(deps)).toHaveLength(1);
+  });
+});
+
 describe('createMapLog: leftover record', () => {
   const leftover = (over: Partial<HeldSend> = {}): HeldSend => ({ userId: 'u1', gym: 'sst', clientId: 'old', climbId: 'c9', wallId: 'w9', wallName: 'Pearl', grade: 'V2', isFlash: false, tries: 1, tappedAt: T0 - 5000, ...over });
 
