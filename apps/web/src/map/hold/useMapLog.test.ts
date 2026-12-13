@@ -8,7 +8,7 @@ const climb: MapLogClimb = { id: 'c1', wallId: 'w1', wallName: 'Hummingbird', gr
 const T0 = 1_765_000_000_000;
 const synced = (xp = 25): LogOutcome => ({ status: 'synced', accepted: [{ clientId: 'x', xp }] as never, rejected: [] });
 
-let stored: HeldSend | null;
+let stored: HeldSend[];
 let n: number;
 let state: MapLogState;
 let tries: Record<string, number>;
@@ -37,11 +37,9 @@ const make = (over: Partial<MapLogDeps> = {}) => {
     onSettled: vi.fn(),
     onOutcome: vi.fn(),
     storage: {
-      read: () => stored,
-      write: (h) => void (stored = h),
-      clear: (id) => {
-        if (stored?.clientId === id) stored = null;
-      },
+      readAll: () => stored,
+      write: (h) => void (stored = [...stored.filter((r) => r.clientId !== h.clientId), h]),
+      clear: (id) => void (stored = stored.filter((r) => r.clientId !== id)),
     },
     now: () => Date.now(),
     uuid: () => `id-${++n}`,
@@ -64,7 +62,7 @@ const resolveNext = async (o: LogOutcome = synced()) => {
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(T0);
-  stored = null;
+  stored = [];
   n = 0;
   tries = {};
   sent = new Set();
@@ -79,7 +77,7 @@ describe('createMapLog: sends', () => {
     ml.logSend(climb, false);
     expect(state.bar).toMatchObject({ kind: 'send', phase: 'held', flash: false });
     expect(state.localSent.has('c1')).toBe(true);
-    expect(stored).toMatchObject({ climbId: 'c1', userId: 'u1', gym: 'sst', tappedAt: T0, isFlash: false });
+    expect(stored[0]).toMatchObject({ climbId: 'c1', userId: 'u1', gym: 'sst', tappedAt: T0, isFlash: false });
     vi.setSystemTime(T0 + 1000);
     await vi.advanceTimersByTimeAsync(UNDO_MS - 1001);
     expect(send(deps)).toHaveLength(0);
@@ -98,7 +96,7 @@ describe('createMapLog: sends', () => {
     ml.undo();
     expect(state.bar).toBeNull();
     expect(state.localSent.size).toBe(0);
-    expect(stored).toBeNull();
+    expect(stored).toEqual([]);
     await vi.advanceTimersByTimeAsync(UNDO_MS * 2);
     expect(send(deps)).toHaveLength(0);
   });
@@ -106,18 +104,18 @@ describe('createMapLog: sends', () => {
   it('flash is kept for a first send and dropped after tries or for a sent climb', () => {
     const a = make();
     a.ml.logSend(climb, true);
-    expect(stored?.isFlash).toBe(true);
+    expect(stored.at(-1)?.isFlash).toBe(true);
     expect(state.bar).toMatchObject({ flash: true });
     tries.c1 = 2;
     const b = make();
     b.ml.logSend(climb, true);
-    expect(stored?.isFlash).toBe(false);
+    expect(stored.at(-1)?.isFlash).toBe(false);
     expect(state.bar).toMatchObject({ flash: false });
     tries.c1 = 0;
     sent.add('c1');
     const c = make();
     c.ml.logSend(climb, true);
-    expect(stored?.isFlash).toBe(false);
+    expect(stored.at(-1)?.isFlash).toBe(false);
   });
 
   it('passes tries when above zero and leaves them out at zero', async () => {
@@ -187,7 +185,7 @@ describe('createMapLog: sends', () => {
     await resolveNext({ status: 'failed' });
     expect(state.localSent.has('c1')).toBe(false);
     expect(state.bar).toMatchObject({ kind: 'send', phase: 'failed' });
-    expect(stored).toBeNull();
+    expect(stored).toEqual([]);
     expect(deps.onSettled).toHaveBeenCalledWith('w1', 'failed');
     await vi.advanceTimersByTimeAsync(RESULT_MS);
     expect(state.bar).toBeNull();
@@ -251,6 +249,51 @@ describe('createMapLog: sends', () => {
     expect(send(deps)).toHaveLength(1);
   });
 
+  it('keeps a send held in gym A when gym B logs one: both are stored, B posts under B, A posts once on return', async () => {
+    const { deps, ml } = make();
+    ml.logSend(climb, false);
+    deps.gym = 'memorial';
+    ml.logSend({ ...climb, id: 'c2', wallId: 'w2' }, false);
+    expect(stored.map((r) => [r.gym, r.climbId])).toEqual([['sst', 'c1'], ['memorial', 'c2']]);
+    expect(send(deps)).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(UNDO_MS);
+    expect(send(deps)).toHaveLength(1);
+    expect(send(deps)[0]![0]).toMatchObject({ climbId: 'c2' });
+    await resolveNext(synced());
+    expect(stored.map((r) => r.gym)).toEqual(['sst']);
+    deps.gym = 'sst';
+    ml.resume('u1', 'sst');
+    ml.resume('u1', 'sst');
+    expect(send(deps)).toHaveLength(2);
+    expect(send(deps)[1]![0]).toMatchObject({ climbId: 'c1' });
+  });
+
+  it('openDetails resolves null and the bar closes when the gym changed under a held send', async () => {
+    const { deps, ml } = make();
+    ml.logSend(climb, false);
+    deps.gym = 'memorial';
+    expect(await ml.openDetails()).toBeNull();
+    expect(state.bar).toBeNull();
+    expect(send(deps)).toHaveLength(0);
+  });
+
+  it('a late try error does not replace a newer bar', () => {
+    const { deps, ml } = make();
+    ml.logTry(climb);
+    ml.logSend({ ...climb, id: 'c2' }, false);
+    tryCall(deps)(new TrySentError());
+    expect(state.bar).toMatchObject({ kind: 'send', phase: 'held', climb: { id: 'c2' } });
+  });
+
+  it('flush stops the bar timer, so nothing publishes after it', async () => {
+    const { ml } = make();
+    ml.logTry(climb);
+    const seen = state;
+    ml.flush();
+    await vi.advanceTimersByTimeAsync(UNDO_MS * 2);
+    expect(state).toBe(seen);
+  });
+
   it('flush with nothing held posts nothing', () => {
     const { deps, ml } = make();
     ml.flush();
@@ -263,7 +306,7 @@ describe('createMapLog: sends', () => {
     live.deps.gym = 'memorial';
     await vi.advanceTimersByTimeAsync(UNDO_MS);
     expect(send(live.deps)).toHaveLength(0);
-    expect(stored?.gym).toBe('sst');
+    expect(stored.map((r) => r.gym)).toEqual(['sst']);
     expect(state.localSent.size).toBe(0);
   });
 });
@@ -272,7 +315,7 @@ describe('createMapLog: leftover record', () => {
   const leftover = (over: Partial<HeldSend> = {}): HeldSend => ({ userId: 'u1', gym: 'sst', clientId: 'old', climbId: 'c9', wallId: 'w9', wallName: 'Pearl', grade: 'V2', isFlash: false, tries: 1, tappedAt: T0 - 5000, ...over });
 
   it('posts a record for this user and gym, once, with no bar', async () => {
-    stored = leftover();
+    stored = [leftover()];
     const { deps, ml } = make();
     ml.resume('u1', 'sst');
     ml.resume('u1', 'sst');
@@ -281,23 +324,23 @@ describe('createMapLog: leftover record', () => {
     expect(state.bar).toBeNull();
     expect(state.localSent.has('c9')).toBe(true);
     await resolveNext(synced());
-    expect(stored).toBeNull();
+    expect(stored).toEqual([]);
     expect(deps.onSettled).toHaveBeenCalledWith('w9', 'synced');
     expect(state.bar).toBeNull();
   });
 
   it.each([{ userId: 'u2' }, { gym: 'katy' }])('leaves a record for someone else alone: %j', (over) => {
-    stored = leftover(over);
+    stored = [leftover(over)];
     const { deps, ml } = make();
     ml.resume('u1', 'sst');
     expect(send(deps)).toHaveLength(0);
-    expect(stored).not.toBeNull();
+    expect(stored).toHaveLength(1);
   });
 
   it("does not repost this session's own held send when resumed", () => {
     const { deps, ml } = make();
     ml.logSend(climb, false);
-    expect(stored?.clientId).toBe('id-1');
+    expect(stored[0]?.clientId).toBe('id-1');
     ml.resume('u1', 'sst');
     expect(send(deps)).toHaveLength(0);
   });
@@ -355,7 +398,7 @@ describe('createMapLog: tries and notes', () => {
     expect(state.bar).toMatchObject({ kind: 'note', text: 'Sign in to log climbs', link: { to: '/onboarding', label: 'Sign in' } });
     ml.logTry(climb);
     expect(state.bar).toMatchObject({ kind: 'note', text: 'Sign in to log climbs' });
-    expect(stored).toBeNull();
+    expect(stored).toEqual([]);
     expect(deps.mutateTry).not.toHaveBeenCalled();
   });
 

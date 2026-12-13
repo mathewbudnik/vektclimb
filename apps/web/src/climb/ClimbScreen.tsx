@@ -35,6 +35,7 @@ import { TagOnly, tagRunFor } from '../log/TagOnly';
 import type { TickRun } from '../log/TickMoment';
 import { skillLabel } from '../log/tags';
 import { cachedFix, useLogQueue, type LogOutcome } from '../log/useLogQueue';
+import { sendFailed } from './sendResult';
 import { ListsGate } from '../lists/AddToList';
 import { useMe } from '../session';
 import { MissingClimbLink } from '../missing/MissingClimbLink';
@@ -53,8 +54,7 @@ const band = 'h-2 shrink-0 bg-tile';
 /** The map with this climb's wall open. */
 export const mapHref = (wallId: string, gym: string): string => `/?wall=${encodeURIComponent(wallId)}&gym=${encodeURIComponent(gym)}`;
 
-/** A log that saved nothing: it failed outright, or the server refused the send. Queued (saved offline) is not. */
-export const sendFailed = (o: LogOutcome): boolean => o.status === 'failed' || (o.status === 'synced' && o.accepted.length === 0);
+export { sendFailed };
 
 /** The map marks the history entry it opens this page from, so Back can pop to the open wall. */
 export const cameFromMap = (state: unknown): boolean => (state as { from?: unknown } | null | undefined)?.from === 'map';
@@ -499,7 +499,11 @@ function Body({ id }: { id: string }) {
       {!p || p.live ? <Actions c={c} gym={asGym(c.gymSlug, slug)} youSent={p?.youSent ?? false} setDate={p?.setDate ?? null} live={p?.live ?? false} /> : null}
       {!p || p.live ? <ClimbTimer key={c.id} climbId={c.id} /> : null}
       {p?.live ? <ListsGate climbId={p.id} /> : null}
-      {p && <RatingPanel p={p} />}
+      {p && (
+        <div id="rate">
+          <RatingPanel p={p} />
+        </div>
+      )}
       {p && <Details p={p} />}
       {p && <ClimbComments p={p} go={go} />}
       {p?.live ? <ReportGate id={p.id} /> : null}

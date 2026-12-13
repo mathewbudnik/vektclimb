@@ -5,14 +5,13 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { GeoFix, GymSlug, LogSend } from '@vekt/shared';
-import { sendFailed } from '../../climb/ClimbScreen';
-import { sendResult } from '../../climb/sendResult';
+import { sendFailed, sendResult } from '../../climb/sendResult';
 import { haptic } from '../../design/haptics';
 import { cachedFix, getFix, useLogQueue, type LogOutcome } from '../../log/useLogQueue';
 import { MY_CLIMBS_KEY, TrySentError, useClimbState, useTry } from '../../projects/useClimbState';
 import { PROJECTS_KEY } from '../../projects/useProjects';
 import { notices } from '../WallSheet';
-import { RESULT_MS, UNDO_MS, clearHeld, readHeld, writeHeld, type HeldSend } from './heldSend';
+import { RESULT_MS, UNDO_MS, clearHeld, readHeldAll, writeHeld, type HeldSend } from './heldSend';
 
 export type MapLogClimb = { id: string; wallId: string; wallName: string; grade: string; hold: string; hold2?: string | null };
 
@@ -41,7 +40,7 @@ export type MapLogDeps = {
   invalidate: () => void;
   onSettled?: (wallId: string, status: LogOutcome['status']) => void;
   onOutcome?: (climb: MapLogClimb, outcome: LogOutcome) => void;
-  storage: { read: () => HeldSend | null; write: (h: HeldSend) => void; clear: (clientId: string) => void };
+  storage: { readAll: () => HeldSend[]; write: (h: HeldSend) => void; clear: (clientId: string) => void };
   now: () => number;
   uuid: () => string;
   haptic: (kind: 'flip') => void;
@@ -56,7 +55,7 @@ type Entry = {
   rec: HeldSend;
   climb: MapLogClimb;
   timer: unknown;
-  promise: Promise<LogOutcome> | null;
+  promise: Promise<LogOutcome | null> | null;
   /** The climb was already in localSent when this send was logged: Undo must not take it out. */
   wasLocal: boolean;
   /** Whether the answer goes to onOutcome (a leftover record from an earlier visit has no capture moment). */
@@ -132,7 +131,7 @@ export function createMapLog(deps: MapLogDeps) {
   }
 
   /** Posts a send, once: a second call (timer, flush, another log) gets the same promise. */
-  function post(e: Entry): Promise<LogOutcome> {
+  function post(e: Entry): Promise<LogOutcome | null> {
     if (e.promise) return e.promise;
     deps.clearTimer(e.timer);
     if (held === e) held = null;
@@ -145,7 +144,7 @@ export function createMapLog(deps: MapLogDeps) {
         current = null;
         setBar(null);
       } else publish();
-      return (e.promise = Promise.resolve<LogOutcome>({ status: 'queued' }));
+      return (e.promise = Promise.resolve(null));
     }
     const { rec } = e;
     const shown = barFor(e);
@@ -191,7 +190,9 @@ export function createMapLog(deps: MapLogDeps) {
       if (blockedNote(climb)) return;
       if (deps.isSent(climb.id) || localSent.has(climb.id)) return sentNote(climb);
       deps.mutateTry(climb.id, 1, (e) => {
-        if (e instanceof TrySentError) sentNote(climb);
+        // A late answer must not replace a newer bar (a send being held, say).
+        const mine = bar === null || (bar.kind === 'try' && bar.climb.id === climb.id);
+        if (e instanceof TrySentError && mine) sentNote(climb);
       });
       setBar({ kind: 'try', climb, tries: deps.triesOf(climb.id) + 1 }, UNDO_MS);
     },
@@ -230,19 +231,22 @@ export function createMapLog(deps: MapLogDeps) {
       if (deps.gameOn && deps.userId) void deps.getFix();
     },
 
-    /** A record left by an earlier visit (killed tab) for this player and gym is posted, with no bar. */
+    /** Every record left by an earlier visit (killed tab, or another gym) for this player and gym is posted, once, with no bar. */
     resume(userId: string, gym: string) {
-      const rec = deps.storage.read();
-      if (!rec || rec.userId !== userId || rec.gym !== gym || known.has(rec.clientId)) return;
-      const climb: MapLogClimb = { id: rec.climbId, wallId: rec.wallId, wallName: rec.wallName, grade: rec.grade, hold: '' };
-      const e = entryFor(rec, climb, false);
-      publish();
-      void post(e);
+      for (const rec of deps.storage.readAll()) {
+        if (rec.userId !== userId || rec.gym !== gym || known.has(rec.clientId)) continue;
+        const climb: MapLogClimb = { id: rec.climbId, wallId: rec.wallId, wallName: rec.wallName, grade: rec.grade, hold: '' };
+        const e = entryFor(rec, climb, false);
+        publish();
+        void post(e);
+      }
     },
 
     /** The page is hiding or the screen is closing: a held send goes out now. */
     flush() {
       if (held) void post(held);
+      // Nothing may publish after the screen is gone.
+      stopBarTimer();
     },
   };
 }
@@ -290,7 +294,7 @@ export function useMapLog(opts: {
     },
     onSettled: opts.onSettled,
     onOutcome: opts.onOutcome,
-    storage: { read: readHeld, write: writeHeld, clear: clearHeld },
+    storage: { readAll: readHeldAll, write: writeHeld, clear: clearHeld },
     now: () => Date.now(),
     uuid: () => crypto.randomUUID(),
     haptic,

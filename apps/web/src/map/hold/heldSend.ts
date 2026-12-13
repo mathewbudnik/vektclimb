@@ -1,5 +1,5 @@
-// The one map send that is waiting out its Undo window. The server cannot take a send back (deleting one hides it from
-// history but keeps its XP and territory), so Undo works by not posting yet: on release the send is written here, in
+// The map sends waiting out their Undo window (usually one). The server cannot take a send back (deleting one hides it from
+// history but keeps its XP and territory), so Undo works by not posting yet: on release each send is written here, in
 // localStorage (synchronous, so a killed tab keeps it), and it is posted after UNDO_MS. The server dedupes on clientId,
 // so posting a leftover record a second time is harmless.
 
@@ -33,31 +33,37 @@ const isHeld = (v: unknown): v is HeldSend => {
   );
 };
 
-/** The stored record; junk, nothing stored or blocked storage all read as null. */
-export function readHeld(): HeldSend | null {
+/** Every stored record. Junk, nothing stored or blocked storage read as none; a single object (older format) as one. */
+export function readHeldAll(): HeldSend[] {
   try {
     const raw = localStorage.getItem(HELD_KEY);
-    if (!raw) return null;
+    if (!raw) return [];
     const v: unknown = JSON.parse(raw);
-    return isHeld(v) ? v : null;
+    return (Array.isArray(v) ? v : [v]).filter(isHeld);
   } catch {
-    return null;
+    return [];
   }
 }
 
-/** Never throws: with blocked storage the send is simply not kept across a killed tab. */
+const save = (all: HeldSend[]) => {
+  if (all.length === 0) localStorage.removeItem(HELD_KEY);
+  else localStorage.setItem(HELD_KEY, JSON.stringify(all));
+};
+
+/** Adds a record (replacing one with the same clientId). Never throws: with blocked storage the send is not kept across a killed tab. */
 export function writeHeld(h: HeldSend): void {
   try {
-    localStorage.setItem(HELD_KEY, JSON.stringify(h));
+    save([...readHeldAll().filter((r) => r.clientId !== h.clientId), h]);
   } catch {
     /* storage blocked or full */
   }
 }
 
-/** Clears the record only if it is this send's: a newer held send must not lose its record to an older one's answer. */
+/** Removes only this send's record: other held sends (another gym's, a newer one) keep theirs. */
 export function clearHeld(clientId: string): void {
   try {
-    if (readHeld()?.clientId === clientId) localStorage.removeItem(HELD_KEY);
+    const all = readHeldAll();
+    if (all.some((r) => r.clientId === clientId)) save(all.filter((r) => r.clientId !== clientId));
   } catch {
     /* storage blocked */
   }
