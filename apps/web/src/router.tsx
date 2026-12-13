@@ -166,11 +166,12 @@ function Shell() {
         <TermsGate pathname={pathname} />
         <GymFirstRun />
         <ProfilePrefetch />
-        <div className="grid h-dvh grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-[240px_minmax(0,1fr)] lg:grid-rows-1">
+        {/* Phones: the tab bar floats over the screen (styles/tokens.css, .vekt-shell). From `lg` it is the left rail. */}
+        <div className="vekt-shell relative grid h-dvh grid-rows-[minmax(0,1fr)] lg:grid-cols-[240px_minmax(0,1fr)] lg:grid-rows-1">
           <main className="flex min-h-0 flex-col lg:order-2">
             <Outlet />
           </main>
-          <div className="relative lg:order-1">
+          <div className="vekt-shell-tabs lg:relative lg:order-1">
             <QueueBanner />
             <TabBar />
           </div>
