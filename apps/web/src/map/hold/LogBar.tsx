@@ -68,7 +68,6 @@ export function LogBar({ bar, onUndo, onDetails }: { bar: Bar | null; onUndo(): 
       {bar && (
         <motion.div
           key="bar"
-          role="status"
           data-log-bar={bar.kind}
           data-log-phase={bar.kind === 'send' ? bar.phase : undefined}
           className="vekt-petals vekt-glass pointer-events-auto absolute right-3 left-3 mx-auto flex max-w-[440px] items-center gap-2.5 rounded-[28px] py-[9px] pr-[9px] pl-2.5"
@@ -95,7 +94,7 @@ function BarBody({ bar, onUndo, onDetails }: { bar: Bar; onUndo(): void; onDetai
           <RemixIcon name={icon} className="size-5" />
         </span>
       )}
-      <div className="min-w-0 flex-1 pl-0.5">
+      <div role="status" className="min-w-0 flex-1 pl-0.5">
         <b data-log-bar-title className="block text-[15px] leading-tight font-semibold text-fg">
           {title}
         </b>

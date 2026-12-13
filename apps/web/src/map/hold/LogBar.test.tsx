@@ -27,12 +27,23 @@ describe('LogBar', () => {
 
   it('is a status with its kind and phase, in the glass classes', () => {
     const html = render(send({ phase: 'posting' }));
-    expect(html).toContain('role="status"');
+    expect(html).toMatch(/<div role="status"[^>]*>\s*<b data-log-bar-title/);
     expect(html).toContain('data-log-bar="send"');
     expect(html).toContain('data-log-phase="posting"');
     expect(html).toContain('vekt-petals vekt-glass');
     expect(render({ kind: 'try', climb, tries: 1 })).toContain('data-log-bar="try"');
     expect(render({ kind: 'try', climb, tries: 1 })).not.toContain('data-log-phase');
+  });
+
+  it('announces only the text: role="status" wraps the title and sub, not the buttons', () => {
+    const html = render(send());
+    expect(html.match(/role="status"/g)).toHaveLength(1);
+    const status = html.slice(html.indexOf('role="status"'), html.indexOf('</div>', html.indexOf('role="status"')));
+    expect(status).toContain('data-log-bar-title');
+    expect(status).toContain('data-log-bar-sub');
+    expect(status).not.toContain('<button');
+    expect(html).toContain('data-log-undo');
+    expect(html).toContain('data-log-details');
   });
 
   it('offers Undo only while a send is held, and for a try', () => {
