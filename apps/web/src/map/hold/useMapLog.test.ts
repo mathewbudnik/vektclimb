@@ -636,6 +636,16 @@ describe('createMapLog: review fixes', () => {
       expect(stored).toHaveLength(cleared ? 0 : 1);
     });
 
+    it('a late refused try note does not survive a hand-off to another gym', () => {
+      const { deps, ml } = make();
+      ml.logTry(climb);
+      ml.logSend({ ...climb, id: 'c2' }, false);
+      tryCall(deps)(new TrySentError());
+      Object.assign(deps, { gym: 'memorial' });
+      ml.handOff('sst', 'u1', vi.fn(() => new Promise<LogOutcome>(() => {})));
+      expect(state.bar).toBeNull();
+    });
+
     it('an in-flight post publishes nothing and starts no timer, but still clears its record', async () => {
       const { deps, ml } = make();
       ml.logSend(climb, false);

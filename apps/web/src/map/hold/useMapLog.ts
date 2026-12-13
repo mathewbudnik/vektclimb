@@ -266,6 +266,8 @@ export function createMapLog(deps: MapLogDeps) {
      * no bar. Does nothing for a send held for anyone else, or when the player changed (the record is kept for later).
      */
     handOff(gym: string, userId: string, log: MapLogDeps['log']) {
+      // A late "already sent" note was about the old gym's map.
+      pendingSent = null;
       const e = held;
       // A different player: the session may already be the new player's, so nothing posts. The record stays stored
       // and resumes when that player next opens that gym's map.
