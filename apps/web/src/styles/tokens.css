@@ -103,6 +103,7 @@
  * To remove: delete this block, design/accent.ts, the Accent row in screens/Settings.tsx and the two lines in index.html.
  */
 :root[data-accent="momentum"] {
+  --screen: rgb(243 108 33 / 0.2); /* the floor's dot wash is texture, so it follows; held walls still print indigo */
   --indigo: #F36C21;
   --on-accent: #1A1A1A;
   --accent-mark: #D9540A;
@@ -110,11 +111,13 @@
   --ink-yours-text: #B04A12;
 }
 :root[data-accent="momentum"][data-theme="dark"] {
+  --screen: rgb(255 138 61 / 0.2);
   --accent-mark: #F36C21;
   --bar: #FF8A3D;
   --ink-yours-text: #FF8A3D;
 }
 :root[data-accent="momentum-soft"] {
+  --screen: rgb(255 184 140 / 0.32);
   --indigo: #FFB88C;
   --on-accent: #1A1A1A;
   --accent-mark: #C4622D;
@@ -123,6 +126,7 @@
   --yours-tint: color-mix(in srgb, var(--indigo) 22%, var(--bg));
 }
 :root[data-accent="momentum-soft"][data-theme="dark"] {
+  --screen: rgb(255 184 140 / 0.2);
   --accent-mark: #FFB88C;
   --bar: #FFB88C;
   --ink-yours-text: #FFC29B;
