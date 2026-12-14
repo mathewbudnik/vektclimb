@@ -48,7 +48,7 @@ export function LogWhenPicker({ value, onChange, min, max }: Props) {
               if (v === '' || v === max) onChange('today');
               else if (v >= min && v < max) onChange(v);
             }}
-            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+            className="absolute -inset-px h-[calc(100%+2px)] w-[calc(100%+2px)] cursor-pointer opacity-0"
           />
         </span>
       </div>
