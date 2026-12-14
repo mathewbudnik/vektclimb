@@ -8,6 +8,8 @@ type FrameProps = {
   action?: ReactNode;
   /** Left-hand app-bar control (back). */
   back?: ReactNode;
+  /** The map's bar on phones: no hairline, the title in a glass capsule on the left, the actions on the right (styles/tokens.css, .vekt-cap). The bar keeps its height. */
+  floating?: boolean;
   children?: ReactNode;
 };
 
@@ -27,25 +29,27 @@ export function Crosshair({ className }: { className: string }) {
  * The screen frame, modelled on Strava's app bar: a short title centred over a hairline,
  * an optional action on the right, then the screen edge to edge.
  */
-export function Frame({ title, caption, action, back, children }: FrameProps) {
+export function Frame({ title, caption, action, back, floating, children }: FrameProps) {
   const heading = <h1 className="flex justify-center truncate text-[17px] font-semibold">{title}</h1>;
   return (
     <section className="relative flex min-h-0 flex-1 flex-col">
       {/* With a caption the bar sits over the screen below it, so a 44 px hit area in the caption can reach past the hairline. */}
       <header
-        className={`relative box-content grid h-14 shrink-0 grid-cols-[3rem_1fr_3rem] items-center border-b border-hair px-2 pt-[env(safe-area-inset-top)] lg:px-6 ${caption ? 'z-[5]' : ''}`}
+        className={`relative box-content grid h-14 shrink-0 grid-cols-[3rem_1fr_3rem] items-center border-b border-hair px-2 pt-[env(safe-area-inset-top)] lg:px-6 ${caption ? 'z-[5]' : ''} ${floating ? 'vekt-bar-floating' : ''}`}
       >
         {back ?? <span aria-hidden="true" />}
         {caption ? (
           // The caption tucks into the title button's lower padding, so the bar stays 56 px.
-          <div className="flex min-w-0 flex-col items-center">
+          <div className={`flex min-w-0 flex-col items-center ${floating ? 'vekt-cap' : ''}`}>
             {heading}
             <div className="-mt-2.5 max-w-full">{caption}</div>
           </div>
+        ) : floating ? (
+          <div className="vekt-cap flex min-w-0 flex-col">{heading}</div>
         ) : (
           heading
         )}
-        <div className="flex justify-end">{action}</div>
+        <div className="flex items-center justify-end gap-2">{action}</div>
       </header>
       <div className="relative min-h-0 flex-1 overflow-y-auto">{children}</div>
     </section>

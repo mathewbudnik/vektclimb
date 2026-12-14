@@ -45,6 +45,7 @@ import { readMapView, writeMapView } from '../map/mapViewStorage';
 import { climberHex, readableInk, type MapView } from '../map/print';
 import { ViewSwitch } from '../map/ViewSwitch';
 import { CheckInStatus } from '../log/CheckInStatus';
+import { TodayCapsule } from '../map/TodayCapsule';
 import { LOG_SHEET_FRAC, LogList } from '../log/LogList';
 import { hideNames, wallStakes } from '../log/wallStake';
 import { raceSentence } from '../map/race';
@@ -747,7 +748,19 @@ export function MapScreen() {
 
   return (
     <div data-map-root className="flex min-h-0 flex-1 flex-col">
-      <Frame title={<GymPicker />} caption={gameOn ? <CheckInStatus compact /> : undefined} action={<InboxBell />}>
+      <Frame
+        floating
+        title={<GymPicker />}
+        caption={gameOn ? <CheckInStatus compact /> : undefined}
+        action={
+          <>
+            <TodayCapsule />
+            <span className="vekt-cap-round">
+              <InboxBell />
+            </span>
+          </>
+        }
+      >
         {body}
       </Frame>
       {/* Paper grain over the whole MAP screen, multiplied in. The plain map has none (owner 2026-12-12). */}

@@ -878,4 +878,27 @@ svg[data-crest] {
   /* The active tab: lighter inner pill, label in the page ink (4.5:1 over any dot), icon filled in your ink. */
   .vekt-tab[aria-current="page"] { background: var(--glass-track); color: var(--fg); }
   .vekt-tab[aria-current="page"] .vekt-tab-icon { color: var(--ink-yours-text); }
+
+
+  /* The map's bar: the gym name and today's session are glass capsules and the bell a round glass button, as in
+     halftone round 2. The bar keeps its 56 px, so the map below keeps its size (the camera frames from it). */
+  .vekt-bar-floating { grid-template-columns: 0 minmax(0, 1fr) auto; border-bottom-color: transparent; padding-inline: 12px; column-gap: 8px; }
+  .vekt-cap, .vekt-cap-today, .vekt-cap-round:not(:empty) {
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    backdrop-filter: blur(22px) saturate(180%);
+    border: 1px solid var(--glass-line);
+    box-shadow: 0 2px 10px rgb(18 18 20 / 0.1), inset 0 -1px 0 var(--glass-low);
+  }
+  .vekt-cap { justify-self: start; align-items: flex-start; max-width: 100%; border-radius: 22px; padding: 0 6px; }
+  .vekt-cap h1 { justify-content: flex-start; font-size: 15px; }
+  .vekt-cap > div { padding: 0 8px 6px; }
+  .vekt-cap-today { display: inline-flex; height: 44px; align-items: center; border-radius: 22px; padding: 0 14px; }
+  .vekt-cap-round { display: grid; border-radius: 999px; }
+  .vekt-cap-round:empty { display: none; }
+  @media (max-width: 349.98px) { .vekt-cap-today { display: none; } }
+
+  /* The bar that follows a send sits over the lower round map buttons: they move up clear of it while it shows. */
+  [data-map-tools] { transition: transform 0.2s ease; }
+  [data-map-root]:has([data-log-bar]) [data-map-tools] { transform: translateY(-72px); }
 }
