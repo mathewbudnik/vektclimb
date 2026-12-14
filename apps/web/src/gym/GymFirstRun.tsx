@@ -4,7 +4,7 @@ import { useRouterState } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { postHomeGym, useMe } from '../session';
 import { gymFromUrl, useGym } from './GymContext';
-import { bumpAskCount, readAskCount, readGym } from './storage';
+import { bumpAskCount, readAskCount, readGym, readWelcomed } from './storage';
 
 const MAX_ASKS = 2;
 
@@ -25,7 +25,8 @@ export function GymFirstRun() {
   }, [open, known, setGym]);
   // Wait for the session before asking, so a signed-in climber with a gym never sees the question flash up.
   // A gym remembered since mount (picked in onboarding) closes the question for good.
-  if (onOnboarding || !open || known || me.isPending || readGym() !== null) return null;
+  // A new signed-out visitor sees the welcome poster first (router.tsx WelcomeGate); the question waits until they are past it.
+  if (onOnboarding || !open || known || me.isPending || readGym() !== null || (me.data === null && named === null && !readWelcomed())) return null;
 
   const choose = (slug: GymSlug) => {
     setGym(slug);

@@ -7,6 +7,7 @@ import { useState, type ReactNode } from 'react';
 import { mapHref } from '../climb/ClimbScreen';
 import { GradeSquircle } from '../design/GradeSquircle';
 import { Frame } from '../design/Frame';
+import { PhotoHeader } from '../design/Photo';
 import { shortDate } from '../map/territoryCopy';
 import { FOCUS, MUTED, TEXT_BUTTON } from '../lists/styles';
 import { Sheet } from '../safety/PersonMenu';
@@ -183,6 +184,7 @@ function FollowRow({ page, slug }: { page: GymData; slug: string }) {
 function Loaded({ page, slug, go }: { page: GymData; slug: string; go: (href: string) => void }) {
   return (
     <article data-gym-page-body={slug} className="flex flex-col pb-6">
+      <PhotoHeader photo="hand-sloper" className="h-[180px]" />
       <FollowRow page={page} slug={slug} />
       {page.canPost && <PostBox slug={slug} gymName={page.gym.name} />}
       <Section id="gym-spray" title="Spray walls">

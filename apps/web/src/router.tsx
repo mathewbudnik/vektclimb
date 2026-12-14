@@ -7,6 +7,7 @@ import { DitherDefs } from './design/Dither';
 import { Frame } from './design/Frame';
 import { whenIdle } from './design/idle';
 import { GymFirstRun } from './gym/GymFirstRun';
+import { readGym, readWelcomed } from './gym/storage';
 import { GymProvider } from './gym/GymContext';
 import { prefetchProfileIfSignedIn } from './profile/useProfile';
 import { TabBar } from './design/TabBar';
@@ -89,6 +90,14 @@ function DeletedGate({ pathname }: { pathname: string }) {
   return <Navigate to="/restore" replace />;
 }
 
+/** A new visitor (signed out, no gym remembered, poster not shown on this device) who opens the app's front door meets the welcome poster first. Links to anything else are left alone. */
+function WelcomeGate({ pathname }: { pathname: string }) {
+  const me = useMe();
+  const bare = useRouterState({ select: (s) => s.location.searchStr === '' });
+  if (pathname !== '/' || !bare || !me.isSuccess || me.data !== null || readGym() !== null || readWelcomed()) return null;
+  return <Navigate to="/welcome" replace />;
+}
+
 /** The owner removed this player's name: every screen goes to the profile step until they pick a new one. */
 function NameResetGate({ pathname }: { pathname: string }) {
   const me = useMe();
@@ -164,6 +173,7 @@ function Shell() {
         <DeletedGate pathname={pathname} />
         <NameResetGate pathname={pathname} />
         <TermsGate pathname={pathname} />
+        <WelcomeGate pathname={pathname} />
         <GymFirstRun />
         <ProfilePrefetch />
         {/* Phones: the tab bar floats over the screen (styles/tokens.css, .vekt-shell). From `lg` it is the left rail. */}

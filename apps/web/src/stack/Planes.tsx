@@ -1,4 +1,4 @@
-import { divisionMeta, type GymPayload, type LayerStateDTO } from '@vekt/shared';
+import { type GymPayload, type LayerStateDTO } from '@vekt/shared';
 import gsap from 'gsap';
 import { useReducedMotion } from 'motion/react';
 import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
@@ -6,7 +6,6 @@ import { springEase, SPRING_S } from '../design/spring';
 import { type Pt } from '../map/model';
 import { COLOR, type Viewer } from '../map/print';
 import { useDomTheme } from '../design/useDomTheme';
-import { readableOnDark } from '../styles/palette';
 import { DivisionCrest } from './DivisionCrest';
 import { FloorMap } from './FloorMap';
 import { etching, plateOf, pt, slabInk, slabSides, SLAB, type InkState, type Plate } from './plate';
@@ -299,17 +298,6 @@ export function Planes({ gym, floors, mine, maxFloor, focus, onFocus, layers = E
 
   return (
     <div ref={wrap} className="absolute inset-0 overflow-hidden" role="group" aria-label="The league floors, stacked">
-      <svg width={0} height={0} className="absolute" aria-hidden="true">
-        <defs>
-          {divisionMeta(8).gradient && (
-            <linearGradient id="alphane-prism" x1="0" y1="0" x2="1" y2="1">
-              {divisionMeta(8).gradient!.map((c, i) => (
-                <stop key={c} offset={i / 2} stopColor={c} />
-              ))}
-            </linearGradient>
-          )}
-        </defs>
-      </svg>
       {/* Each floor's slab is its own small SVG, moved by a CSS transform: the GPU slides the painted
           layer and nothing repaints while the stack springs. The bottom floor comes first so every slab above overlaps it. */}
       {floors.map((name, i) => (
@@ -368,7 +356,6 @@ type SlabProps = { floor: number; ink: InkState; reached: boolean; geo: Geo; onF
 const Slab = memo(function Slab({ floor, ink, reached, geo, onFocus }: SlabProps) {
   const { plate, sides, k, etch } = geo;
   const c = slabInk(floor, ink);
-  const prism = ink === 'full' && divisionMeta(floor).gradient;
   const down = (p: Pt, d = SLAB): Pt => [p[0], p[1] + d / k];
   return (
     <g transform={`scale(${k})`} data-ink={ink} data-reached={reached || undefined} className="cursor-pointer" style={{ pointerEvents: 'auto' }} onClick={() => onFocus(floor)}>
@@ -378,7 +365,7 @@ const Slab = memo(function Slab({ floor, ink, reached, geo, onFocus }: SlabProps
           <polyline data-laminate points={[down(a, SLAB * 0.42), down(b, SLAB * 0.42)].map(pt).join(' ')} fill="none" stroke={left ? c.right : c.left} strokeWidth={1} strokeOpacity={0.7} vectorEffect="non-scaling-stroke" />
         </g>
       ))}
-      <polygon points={plate.corners.map(pt).join(' ')} fill={c.top} stroke={prism ? 'url(#alphane-prism)' : c.stroke} strokeWidth={c.strokeWidth} vectorEffect="non-scaling-stroke" />
+      <polygon points={plate.corners.map(pt).join(' ')} fill={c.top} stroke={c.stroke} strokeWidth={c.strokeWidth} vectorEffect="non-scaling-stroke" />
       {ink !== 'full' && (
         <g data-etch fill="none" stroke={c.etch} vectorEffect="non-scaling-stroke" strokeLinejoin="round">
           <path d={etch.floor} strokeWidth={0.6} strokeOpacity={0.45} vectorEffect="non-scaling-stroke" />
@@ -419,9 +406,7 @@ type LabelProps = {
 /** A floor's crest and name, right-aligned left of the stack, with a leader to its plate's left corner. */
 const Label = memo(function Label({ ref, floor, name, count, move, current, mine, reached, L, onFocus }: LabelProps) {
   const { colRight, restLeft, colW, fs, crestSz, hitH, label } = L;
-  const meta = divisionMeta(floor);
   const dark = useDomTheme() === 'dark';
-  const labelInk = dark ? readableOnDark(meta.accentText) : meta.accentText;
   const weight = current ? 700 : 600;
   const nameW = nameWidth(name, fs, weight);
   const keyDown = (e: KeyboardEvent) => {
@@ -457,15 +442,15 @@ const Label = memo(function Label({ ref, floor, name, count, move, current, mine
         style={{ fontFamily: LABEL_FONT }}
         fontSize={fs}
         fontWeight={weight}
-        fill={current && !meta.dark ? 'var(--fg)' : labelInk}
+        fill="var(--fg)"
         opacity={current || reached || dark ? 1 : 0.78}
       >
         {name}
       </text>
       {mine && <rect x={colRight - nameW} y={-6} width={nameW} height="2" fill={COLOR.c} />}
-      <line data-leader x1={colRight + 4} y1={0} x2={restLeft} y2={0} stroke={current ? meta.accent : meta.rimDark} strokeWidth={current ? 1.8 : 1} opacity={current || reached ? 1 : 0.72} />
+      <line data-leader x1={colRight + 4} y1={0} x2={restLeft} y2={0} stroke={current ? 'var(--fg)' : 'var(--fg-muted)'} strokeWidth={current ? 1.8 : 1} opacity={current || reached ? 1 : 0.72} />
       {move && <MoveMark move={move} x={colRight - nameW - 5 - crestSz - 5} fs={fs - 2} />}
-      {count != null && count > 0 && !current && <CountTag count={count} x0={colRight + 4} x1={restLeft} fs={fs - 3} mine={mine} accent={meta.accent} />}
+      {count != null && count > 0 && !current && <CountTag count={count} x0={colRight + 4} x1={restLeft} fs={fs - 3} mine={mine} accent="var(--fg-muted)" />}
     </svg>
   );
 });

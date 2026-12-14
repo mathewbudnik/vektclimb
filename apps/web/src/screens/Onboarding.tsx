@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useId, useRef, useState, type For
 import { BrandMark } from '../design/BrandMark';
 import { Frame } from '../design/Frame';
 import { gymFromUrl, useGym } from '../gym/GymContext';
-import { readGym } from '../gym/storage';
+import { readGym, writeWelcomed } from '../gym/storage';
 import { useGameOn } from '../gym/useGameOn';
 import { Icon, type IconName } from '../design/icons';
 import { LegalLinks } from '../legal/Legal';
@@ -538,6 +538,8 @@ function ProfileStep({
 /** Gym (when none is remembered) → sign in → profile (18+) → three how-to panels → MAP. */
 export function OnboardingScreen() {
   const me = useMe();
+  // Opening onboarding directly counts as past the welcome poster, so its Close lands on the map.
+  useEffect(writeWelcomed, []);
   const gameOn = useGameOn();
   const navigate = useNavigate();
   const { setGym } = useGym();
@@ -612,7 +614,7 @@ export function OnboardingScreen() {
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-bg">
       <StepsContext.Provider value={steps}>
-        <Frame title={<BrandMark className="h-9 rounded-lg">VEKT</BrandMark>} back={closable ? <CloseButton /> : undefined}>
+        <Frame title={<BrandMark className="h-9">VEKT</BrandMark>} back={closable ? <CloseButton /> : undefined}>
           {body}
         </Frame>
       </StepsContext.Provider>

@@ -54,7 +54,6 @@
   --glass-shadow: 0 10px 30px rgb(18 18 20 / 0.16), 0 1px 3px rgb(18 18 20 / 0.1);
   --glass-track: rgb(18 18 20 / 0.07);
   --poster-wash: #6F4BEA;
-  --poster-photo: url(/halftone/placeholder-hand-light.jpg);
   --yours-tint: color-mix(in srgb, var(--indigo) 7%, var(--bg));
   --bar: #6F00FF;
   --ink-yours-text: #5A00D1;
@@ -94,7 +93,6 @@
   --glass-shadow: 0 12px 32px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.4);
   --glass-track: rgb(255 255 255 / 0.1);
   --poster-wash: #4A1FC4;
-  --poster-photo: url(/halftone/placeholder-hand-dark.jpg);
   --yours-tint: color-mix(in srgb, var(--indigo) 16%, var(--bg));
   --bar: #B38BFF;
   --ink-yours-text: #B38BFF;
@@ -119,6 +117,7 @@
  * To remove: delete this block, design/accent.ts, the Accent row in screens/Settings.tsx and the two lines in index.html.
  */
 :root[data-accent="momentum"] {
+  --poster-wash: #9A5F0A; /* the halftone photos' wash in this accent; white text on it is 5:1 or better */
   --screen: rgb(234 165 64 / 0.24);
   --indigo: #EAA540;
   --on-accent: #1A1A1A;
@@ -128,6 +127,7 @@
   --yours-tint: color-mix(in srgb, var(--indigo) 14%, var(--bg));
 }
 :root[data-accent="momentum"][data-theme="dark"] {
+  --poster-wash: #6E4408; /* the halftone photos' wash in this accent; white text on it is 5:1 or better */
   --screen: rgb(234 165 64 / 0.2);
   --accent-mark: #B87514;
   --bar: #EAA540;
@@ -135,6 +135,7 @@
   --yours-tint: color-mix(in srgb, var(--indigo) 16%, var(--bg));
 }
 :root[data-accent="momentum-soft"] {
+  --poster-wash: #A34C1E; /* the halftone photos' wash in this accent; white text on it is 5:1 or better */
   --screen: rgb(255 184 140 / 0.32);
   --indigo: #FFB88C;
   --on-accent: #1A1A1A;
@@ -144,6 +145,7 @@
   --yours-tint: color-mix(in srgb, var(--indigo) 22%, var(--bg));
 }
 :root[data-accent="momentum-soft"][data-theme="dark"] {
+  --poster-wash: #7A3814; /* the halftone photos' wash in this accent; white text on it is 5:1 or better */
   --screen: rgb(255 184 140 / 0.2);
   --accent-mark: #DC7238; /* deeper than the fill: a toggle's white knob needs 3:1 on it */
   --bar: #FFB88C;
@@ -402,32 +404,33 @@
 }
 
 /*
- * Division crests change with what they sit on (owner, 2026-12-04). Each crest carries its four palette
- * tones (--crest-*-n, set by DivisionCrest). On a light surface it is drawn a step deeper with a dark
- * outline, on a dark surface as written with a light outline. The theme decides for the page; a card or
- * plate with its own colour says which it is with data-crest-on.
+ * Division crests are drawn without colour (owner, 2026-12-13): four neutral tones from the page's ink, the
+ * same for every rank, so the crest's shape and the rank's name tell ranks apart. Dark tones on a light
+ * surface, light tones on a dark one; a card or plate with its own colour says which it is with data-crest-on.
+ * The outline (--crest-key) is the full ink, 15:1 or more against the page.
  */
-svg[data-crest] {
-  --crest-hi: var(--crest-mid-n);
-  --crest-mid: color-mix(in srgb, var(--crest-mid-n), var(--crest-sh-n));
-  --crest-sh: color-mix(in srgb, var(--crest-sh-n), var(--crest-dark-n));
-  --crest-dark: var(--crest-dark-n);
-  --crest-key: var(--crest-dark-n);
+svg[data-crest],
+:root [data-crest-on="light"] svg[data-crest] {
+  --crest-hi: #8A8A92;
+  --crest-mid: #5C5C64;
+  --crest-sh: #37373D;
+  --crest-dark: #121214;
+  --crest-key: #121214;
 }
 :root[data-theme="dark"] svg[data-crest],
 :root [data-crest-on="dark"] svg[data-crest] {
-  --crest-hi: var(--crest-hi-n);
-  --crest-mid: var(--crest-mid-n);
-  --crest-sh: var(--crest-sh-n);
-  --crest-dark: var(--crest-dark-n);
-  --crest-key: var(--crest-hi-n);
+  --crest-hi: #F4F4F6;
+  --crest-mid: #C2C2C8;
+  --crest-sh: #85858D;
+  --crest-dark: #4A4A52;
+  --crest-key: #F4F4F6;
 }
-:root [data-crest-on="light"] svg[data-crest] {
-  --crest-hi: var(--crest-mid-n);
-  --crest-mid: color-mix(in srgb, var(--crest-mid-n), var(--crest-sh-n));
-  --crest-sh: color-mix(in srgb, var(--crest-sh-n), var(--crest-dark-n));
-  --crest-dark: var(--crest-dark-n);
-  --crest-key: var(--crest-dark-n);
+:root[data-theme="dark"] [data-crest-on="light"] svg[data-crest] {
+  --crest-hi: #8A8A92;
+  --crest-mid: #5C5C64;
+  --crest-sh: #37373D;
+  --crest-dark: #121214;
+  --crest-key: #121214;
 }
 
 @layer components {
@@ -554,25 +557,35 @@ svg[data-crest] {
    */
   /* Glass over a halftone photo: a light tint and less blur, so the dots still read as dots. White text. */
   .vekt-glass-photo {
-    background: linear-gradient(160deg, rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.07)), rgb(20 6 70 / 0.2);
+    background: linear-gradient(160deg, rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.07)), rgb(18 10 40 / 0.32);
     -webkit-backdrop-filter: blur(9px) saturate(170%);
     backdrop-filter: blur(9px) saturate(170%);
     border: 1px solid rgb(255 255 255 / 0.34);
     box-shadow: 0 8px 24px rgb(10 2 40 / 0.28), inset 0 1px 0 rgb(255 255 255 / 0.4), inset 0 -1px 0 rgb(10 2 40 / 0.2);
     color: #fff;
   }
-  .vekt-poster { background: var(--poster-wash); }
-  .vekt-poster-photo { background: var(--poster-photo) center / cover; }
-  .vekt-poster-photo::after {
-    content: '';
-    position: absolute;
-    inset: auto 0 0 0;
-    height: 46%;
-    background: linear-gradient(transparent, var(--poster-wash) 78%);
-  }
+  /* A halftone photo (public/halftone, see its README): full-bleed, never transparent. The picture is the <i>, so the
+     fade drawn over it is not caught by the accent treatment below. Used by design/Photo.tsx and the welcome poster. */
+  .vekt-photo { position: relative; overflow: hidden; isolation: isolate; background: var(--poster-wash); }
+  .vekt-photo > i { position: absolute; inset: 0; background: center / cover no-repeat; }
+  .vekt-photo[data-photo='hand-crimp'] > i { background-image: url(/halftone/hand-crimp-light.jpg); }
+  :root[data-theme='dark'] .vekt-photo[data-photo='hand-crimp'] > i { background-image: url(/halftone/hand-crimp-dark.jpg); }
+  .vekt-photo[data-photo='hand-edge'] > i { background-image: url(/halftone/hand-edge-light.jpg); }
+  :root[data-theme='dark'] .vekt-photo[data-photo='hand-edge'] > i { background-image: url(/halftone/hand-edge-dark.jpg); }
+  .vekt-photo[data-photo='hand-sloper'] > i { background-image: url(/halftone/hand-sloper-light.jpg); }
+  :root[data-theme='dark'] .vekt-photo[data-photo='hand-sloper'] > i { background-image: url(/halftone/hand-sloper-dark.jpg); }
+  .vekt-photo[data-photo='gym-reach'] > i { background-image: url(/halftone/gym-reach-light.jpg); }
+  :root[data-theme='dark'] .vekt-photo[data-photo='gym-reach'] > i { background-image: url(/halftone/gym-reach-dark.jpg); }
+  /* The pictures are printed in indigo. In the Momentum accents the same dots are laid over the accent's own wash:
+     grey, lifted so the paper reads as the wash, then multiplied onto it. */
+  :root[data-accent] .vekt-photo > i { filter: grayscale(1) brightness(2.3); mix-blend-mode: multiply; }
+  :root[data-accent][data-theme='dark'] .vekt-photo > i { filter: grayscale(1) brightness(3.2); }
+  /* A header photo fades into the page; the poster's fades into its wash, where the white text sits. */
+  .vekt-photo::after { content: ''; position: absolute; inset: auto 0 0 0; height: 40%; background: linear-gradient(transparent, var(--bg)); }
+  .vekt-photo-poster::after { height: 46%; background: linear-gradient(transparent, var(--poster-wash) 78%); }
   .vekt-poster-bright {
     background: rgb(255 255 255 / 0.9);
-    color: #24096B;
+    color: #1A1A1A;
     border: 1px solid #fff;
     box-shadow: 0 8px 24px rgb(10 2 40 / 0.28), inset 0 -1px 0 rgb(10 2 40 / 0.12);
   }
@@ -878,4 +891,27 @@ svg[data-crest] {
   /* The active tab: lighter inner pill, label in the page ink (4.5:1 over any dot), icon filled in your ink. */
   .vekt-tab[aria-current="page"] { background: var(--glass-track); color: var(--fg); }
   .vekt-tab[aria-current="page"] .vekt-tab-icon { color: var(--ink-yours-text); }
+
+
+  /* The map's bar: the gym name and today's session are glass capsules and the bell a round glass button, as in
+     halftone round 2. The bar keeps its 56 px, so the map below keeps its size (the camera frames from it). */
+  .vekt-bar-floating { grid-template-columns: 0 minmax(0, 1fr) auto; border-bottom-color: transparent; padding-inline: 12px; column-gap: 8px; }
+  .vekt-cap, .vekt-cap-today, .vekt-cap-round:not(:empty) {
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    backdrop-filter: blur(22px) saturate(180%);
+    border: 1px solid var(--glass-line);
+    box-shadow: 0 2px 10px rgb(18 18 20 / 0.1), inset 0 -1px 0 var(--glass-low);
+  }
+  .vekt-cap { justify-self: start; align-items: flex-start; max-width: 100%; border-radius: 22px; padding: 0 6px; }
+  .vekt-cap h1 { justify-content: flex-start; font-size: 15px; }
+  .vekt-cap > div { padding: 0 8px; } /* the check-in line; no bottom padding, or the bar grows past 56 px */
+  .vekt-cap-today { display: inline-flex; height: 44px; align-items: center; border-radius: 22px; padding: 0 14px; }
+  .vekt-cap-round { display: grid; border-radius: 999px; }
+  .vekt-cap-round:empty { display: none; }
+  @media (max-width: 349.98px) { .vekt-cap-today { display: none; } }
+
+  /* The bar that follows a send sits over the lower round map buttons: they move up clear of it while it shows. */
+  [data-map-tools] { transition: transform 0.2s ease; }
+  [data-map-root]:has([data-log-bar]) [data-map-tools] { transform: translateY(-72px); }
 }

@@ -4,6 +4,7 @@ import { Link, useRouter, useRouterState, useSearch } from '@tanstack/react-rout
 import { FEED_VIEWS, type FeedCard, type FeedView } from '@vekt/shared';
 import { useState, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
+import { PhotoHeader } from '../design/Photo';
 import { InboxBell } from '../inbox/InboxBell';
 import { useMe } from '../session';
 import { Checklist } from '../feed/Checklist';
@@ -97,6 +98,7 @@ export function FeedList({ view, meId, meName = 'You', go }: { view: FeedView; m
     <>
       {suggestions !== null && (
         <section data-feed-empty className={`flex flex-col ${band}`}>
+          <PhotoHeader photo="hand-edge" className="h-[220px]" />
           <h2 className="px-4 pt-4 pb-1 text-[15px] font-semibold">You don't follow anyone yet</h2>
           <Suggestions people={suggestions} />
         </section>

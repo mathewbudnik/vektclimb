@@ -1,6 +1,7 @@
-import { divisionMeta, type GymPayload } from '@vekt/shared';
+import { type GymPayload } from '@vekt/shared';
 import { floorOf, project, worldAt } from '../map/geometry';
 import { type Pt } from '../map/model';
+import { RANK_INK } from './rankInk';
 
 /** The map turned a little off square, so each slab shows two sides and the stack reads in depth. */
 export const VIEW = { angle: Math.PI / 8 };
@@ -64,8 +65,8 @@ const mix = (c: string, pct: number, over = 'var(--bg)') => `color-mix(in srgb, 
  * edge; floors above your peak print faded into the page. All opaque, no filters.
  */
 export function slabInk(floor: number, state: InkState) {
-  const m = divisionMeta(floor);
-  const etch = m.dark ? m.rimLight : m.rimDark;
+  const m = RANK_INK;
+  const etch = m.rimDark;
   if (state === 'full') return { top: m.topFill, left: m.rimLight, right: m.rimDark, stroke: m.accent, strokeWidth: 2.4, etch: m.accent };
   if (state === 'mine') return { top: m.topFill, left: m.rimLight, right: m.rimDark, stroke: 'var(--indigo)', strokeWidth: 2, etch };
   if (state === 'rest') return { top: m.topFill, left: m.rimLight, right: m.rimDark, stroke: m.accent, strokeWidth: 1, etch };
