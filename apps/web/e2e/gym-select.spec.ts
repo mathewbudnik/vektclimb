@@ -24,6 +24,11 @@ async function serve(page: Page) {
 test('first run asks once and remembers', async ({ page }) => {
   await serve(page);
   await page.goto('/');
+  // A new signed-out visitor meets the welcome poster first; the map is one tap away and asks for the gym there.
+  await expect(page.locator('[data-welcome]')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/welcome-first-run.png' });
+  await page.locator('[data-welcome-skip]').click();
   const ask = page.getByRole('dialog', { name: 'Which gym do you climb at?' });
   await expect(ask).toBeVisible();
   await expect(ask.getByRole('button', { name: 'Katy', exact: true })).toHaveCount(0); // not seeded yet
@@ -58,6 +63,7 @@ test('a signed-in account with a home gym is not asked again on a cleared device
 
 test('dismissing uses Silver Street and asks once more, then stops', async ({ page }) => {
   await serve(page);
+  await page.addInitScript(() => localStorage.setItem('vekt.welcomed', '1')); // past the welcome poster already
   await page.goto('/');
   await page.getByRole('button', { name: 'Not now' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Silver Street');
@@ -94,4 +100,16 @@ test('the TV route shows the same not-found state, and follows /tv/memorial', as
   await expect(page.locator('[data-gym-missing]')).toBeVisible();
   await page.goto('/tv/memorial');
   await expect(page.getByTestId('tv-title')).toBeVisible();
+});
+
+test('the welcome poster shows once: Get started opens the gym step, and the front door is the map afterwards', async ({ page }) => {
+  await serve(page);
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/welcome$/);
+  await page.locator('[data-welcome-start]').click();
+  await expect(page).toHaveURL(/\/onboarding/);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator('[data-welcome]')).toHaveCount(0);
 });
