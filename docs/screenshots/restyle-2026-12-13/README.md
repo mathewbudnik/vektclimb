@@ -49,13 +49,18 @@ Calls made:
 
 What to look at: at 28 px the four top crests (Spectre, Jade, Terranova, Alphane) are all winged shapes with a centre gem and are hard to tell apart by shape alone; see `ranks-crests-closeup`. Everywhere they are shown they sit beside the rank's name. No new mark was invented.
 
+## Momentum mark (owner, 2026-12-13, later)
+
+"trace the logo don't use the background it should just be the outline, make sure to cut out the triangles in the middle of the 'm'".
+The amber JPEG is gone. `apps/web/public/brand/momentum-mark.svg` is the traced outline, drawn as a mask in the text colour: white on the poster, the page's ink on onboarding and Settings. The `welcome`, `onboarding` and `settings` sheets were retaken at the commit that made this change; the rest of the set is from `846501bb`.
+On the poster the mark measures 5.5:1 or better against the lightest pixel behind it (both Momentum accents, light and dark, 390 px and desktop).
+
 ## Not done
 
 - The map does not run under the tab bar or the capsules. That needs the camera's free-area maths in `map/GymMap.tsx`.
 - The send moment (`log/TickMoment.tsx`) has no photo. The mock-up drew one; it is a sheet of its own and was not in this pass.
 - You has no glass settings button over the photo; the gear stays in the title bar.
 - The comment box on a session page sticks to the bottom over content and is still a plain bar.
-- The Momentum logo is still the low-resolution screenshot.
 
 ## Tests at that commit
 

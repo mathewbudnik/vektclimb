@@ -614,7 +614,7 @@ export function OnboardingScreen() {
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-bg">
       <StepsContext.Provider value={steps}>
-        <Frame title={<BrandMark className="h-9 rounded-lg">VEKT</BrandMark>} back={closable ? <CloseButton /> : undefined}>
+        <Frame title={<BrandMark className="h-9">VEKT</BrandMark>} back={closable ? <CloseButton /> : undefined}>
           {body}
         </Frame>
       </StepsContext.Provider>
