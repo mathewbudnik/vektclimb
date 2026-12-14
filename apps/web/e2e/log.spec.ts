@@ -383,7 +383,7 @@ test.describe('scout and lock', () => {
     expect(votes).toEqual([{ gradeOffset: 1, styles: ['holds-crimp'] }]);
   });
 
-  test('on a 375×667 phone the scout step and Continue both fit in the sheet without scrolling', async ({ page }) => {
+  test('on a 375×667 phone Continue stays on screen and the scout step is reached by scrolling the sheet above it', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 });
     const { net } = await mockApi(page);
     net.scout = () => scoutState({ scouts: 1 });
@@ -394,10 +394,18 @@ test.describe('scout and lock', () => {
     await expect(moment(page).locator('[data-scout-step]')).toBeVisible({ timeout: 6000 });
     await page.waitForTimeout(1500); // the sheet slides in and count-ups settle before the layout reads below
     const box = async (name: string) => (await moment(page).getByRole('button', { name }).boundingBox())!;
-    const [harder, send, cont] = [await box('Harder'), await box('Send scout'), await box('Continue')];
-    expect(harder.y).toBeGreaterThanOrEqual(56); // under the header, not scrolled out of the sheet
-    expect(send.y + send.height).toBeLessThanOrEqual(cont.y);
+    // The sheet stops at the wall sheet's height so the wall stays in view (owner, 2026-12-13); its rows scroll.
+    const sheetTop = (await moment(page).boundingBox())!.y;
+    expect(sheetTop).toBeGreaterThan(667 * 0.25);
+    const cont = await box('Continue');
     expect(cont.y + cont.height).toBeLessThanOrEqual(667);
+    // The scout step is taller than what shows at this size, so each control is reached by scrolling the sheet.
+    for (const name of ['Harder', 'Send scout']) {
+      await moment(page).getByRole('button', { name }).scrollIntoViewIfNeeded();
+      const b = await box(name);
+      expect(b.y).toBeGreaterThanOrEqual(sheetTop);
+      expect(Math.floor(b.y + b.height)).toBeLessThanOrEqual(cont.y);
+    }
   });
 
   test('outside hours: no scout step', async ({ page }) => {

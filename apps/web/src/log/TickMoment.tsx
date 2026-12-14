@@ -193,8 +193,9 @@ export function TickMoment({ run, onContinue, capture }: { run: TickRun; onConti
   const [wide] = useState(() => typeof window !== 'undefined' && window.innerWidth >= 1024);
   const fade = { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: reduced ? 0.12 : 0.2 } };
 
-  // The layer keeps the map behind from taking taps. The sheet fills the screen under the header (the gauge needs
-  // the height); from lg it is the 440 px side panel, the map still in view beside it.
+  // The layer keeps the map behind from taking taps. On a phone the sheet is as tall as the wall sheet, so the wall
+  // stays in view above it and longer content scrolls (owner, 2026-12-04 and 2026-12-13); from lg it is the 440 px
+  // side panel, the map still in view beside it.
   return (
     <motion.div data-tick-layer exit={{ opacity: 0, transition: { duration: 0.15 } }} className="fixed inset-0 z-50">
     <motion.div
@@ -206,7 +207,7 @@ export function TickMoment({ run, onContinue, capture }: { run: TickRun; onConti
       animate={reduced ? { opacity: 1 } : { y: 0 }}
       transition={{ duration: reduced ? 0.12 : 0.22, ease: 'easeOut' }}
       // Under the capture moment the sheet is kept but not painted, so the map shows through its middle.
-      className={`${took ? 'invisible ' : ''}absolute inset-x-0 bottom-0 flex flex-col border-t border-hair-strong bg-tile px-4 pt-4 pb-[max(env(safe-area-inset-bottom),1rem)] lg:left-auto lg:w-[440px] lg:border-t-0 lg:top-14 lg:border-l lg:px-6 lg:pt-6 ${gaugeSheet ? 'h-(--sheet-h) lg:h-auto' : 'max-h-[calc(100dvh-3.5rem)] min-h-[60dvh] lg:max-h-none'}`}
+      className={`${took ? 'invisible ' : ''}absolute inset-x-0 bottom-0 flex flex-col border-t border-hair-strong bg-tile px-4 pt-4 pb-[max(env(safe-area-inset-bottom),1rem)] lg:left-auto lg:w-[440px] lg:border-t-0 lg:top-14 lg:border-l lg:px-6 lg:pt-6 ${gaugeSheet ? 'h-(--sheet-h) lg:h-auto' : 'max-h-(--sheet-h) min-h-[60dvh] lg:max-h-none'}`}
       style={{ '--sheet-h': `${SHEET_FRAC * 100}dvh` } as CSSProperties}
     >
       <div className="flex min-h-0 w-full flex-1 flex-col gap-4 overflow-y-auto pb-4">
