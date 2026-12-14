@@ -55,6 +55,11 @@ What to look at: at 28 px the four top crests (Spectre, Jade, Terranova, Alphane
 The amber JPEG is gone. `apps/web/public/brand/momentum-mark.svg` is the traced outline, drawn as a mask in the text colour: white on the poster, the page's ink on onboarding and Settings. The `welcome`, `onboarding` and `settings` sheets were retaken at the commit that made this change; the rest of the set is from `846501bb`.
 On the poster the mark measures 5.5:1 or better against the lightest pixel behind it (both Momentum accents, light and dark, 390 px and desktop).
 
+## Crest shading options (mock-ups only, nothing built)
+
+Owner, 2026-12-13, after seeing the colourless crests: removing the colour was right, but the detail and shading now need work, "whether we make them halftone and apply some sort of unique gradient".
+`crest-options-1-ABC.png` and `crest-options-2-DEF.png` show six treatments of the same nine shapes, at list size (28 px) and with the four top ranks larger, light and dark. They come from a throwaway page; `DivisionCrest.tsx` is unchanged.
+
 ## Not done
 
 - The map does not run under the tab bar or the capsules. That needs the camera's free-area maths in `map/GymMap.tsx`.
