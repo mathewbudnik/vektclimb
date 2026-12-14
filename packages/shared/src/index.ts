@@ -14,6 +14,7 @@ export * from './setter';
 export * from './styles';
 export * from './tags';
 export * from './wallNames';
+export * from './wallTable';
 export * from './setterChecks';
 export * from './setterSections';
 export * from './setterTargets';
