@@ -1,7 +1,7 @@
 # Halftone and glass restyle, 2026-12-13
 
 Branch `claude/restyle-finish`. Each sheet shows Indigo then Momentum orange across, light on top and dark below.
-`-390` is a phone (390 x 844), `-1280` is desktop (1280 x 800). Taken in headless Chromium against the local dev servers at commit `93f36902`, console clean in all three accents.
+`-390` is a phone (390 x 844), `-1280` is desktop (1280 x 800). Taken in headless Chromium against the local dev servers at commit `846501bb` (retaken after the rank change), console clean. Soft was last loaded at `93f36902`, also clean.
 Poster text contrast, measured from the rendered pixels at both widths in all three accents, light and dark: 5.08:1 or better.
 
 | Sheet | What it shows |
