@@ -574,7 +574,9 @@ test.describe('Log from anywhere', () => {
     await pickPiece(page, 'Zone 12');
     const sheet = page.locator('[data-wall-sheet]');
     await expect(sheet).toContainText('Pebble (game character)');
-    await expect(sheet.getByRole('button', { name: /More about|Report|Block/ })).toHaveCount(0); // not a person: nothing to report
+    // Not a person: nothing to report. The menu's button is "More for <name>"; "Report a missing climb" (K23) is about the wall, not its holder.
+    await expect(sheet.getByRole('button', { name: /More for|More about|Report(?! a missing climb)|Block/ })).toHaveCount(0);
+    await expect(sheet.locator('[data-person-menu]')).toHaveCount(0);
     const chips = sheet.locator('[data-climbs="mine"] button[data-state]');
     await chips.nth(0).click();
     await chips.nth(1).click();
