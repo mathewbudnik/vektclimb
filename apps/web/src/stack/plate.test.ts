@@ -1,21 +1,22 @@
 import { readFileSync } from 'node:fs';
-import { divisionMeta, type GymPayload } from '@vekt/shared';
+import { type GymPayload } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
 import { etching, plateOf, slabInk, slabSides, type InkState } from './plate';
+import { RANK_INK } from './rankInk';
 
 const gym = JSON.parse(readFileSync(new URL('../../e2e/fixtures/sst-gym.json', import.meta.url), 'utf8')) as GymPayload;
 
 describe('slabInk', () => {
-  it('full ink is the division material, unmixed', () => {
-    const m = divisionMeta(2);
+  it('full ink is the neutral slab, unmixed', () => {
+    const m = RANK_INK;
     expect(slabInk(2, 'full')).toEqual({ top: m.topFill, left: m.rimLight, right: m.rimDark, stroke: m.accent, strokeWidth: 2.4, etch: m.accent });
   });
 
-  it('every reached floor is made of its own division, yours edged in indigo', () => {
-    const m = divisionMeta(4);
+  it('every floor is the same neutral slab whatever its rank (owner, 2026-12-13), yours edged in indigo', () => {
+    const m = RANK_INK;
     expect(slabInk(4, 'rest')).toMatchObject({ top: m.topFill, left: m.rimLight, right: m.rimDark, stroke: m.accent });
     expect(slabInk(4, 'mine')).toMatchObject({ top: m.topFill, stroke: 'var(--indigo)' });
-    expect(slabInk(5, 'rest').top).not.toBe(slabInk(1, 'rest').top);
+    expect(slabInk(5, 'rest')).toEqual(slabInk(1, 'rest'));
   });
 
   it('floors above your peak fade their division into the page, still opaque', () => {

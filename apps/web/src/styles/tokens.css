@@ -404,32 +404,33 @@
 }
 
 /*
- * Division crests change with what they sit on (owner, 2026-12-04). Each crest carries its four palette
- * tones (--crest-*-n, set by DivisionCrest). On a light surface it is drawn a step deeper with a dark
- * outline, on a dark surface as written with a light outline. The theme decides for the page; a card or
- * plate with its own colour says which it is with data-crest-on.
+ * Division crests are drawn without colour (owner, 2026-12-13): four neutral tones from the page's ink, the
+ * same for every rank, so the crest's shape and the rank's name tell ranks apart. Dark tones on a light
+ * surface, light tones on a dark one; a card or plate with its own colour says which it is with data-crest-on.
+ * The outline (--crest-key) is the full ink, 15:1 or more against the page.
  */
-svg[data-crest] {
-  --crest-hi: var(--crest-mid-n);
-  --crest-mid: color-mix(in srgb, var(--crest-mid-n), var(--crest-sh-n));
-  --crest-sh: color-mix(in srgb, var(--crest-sh-n), var(--crest-dark-n));
-  --crest-dark: var(--crest-dark-n);
-  --crest-key: var(--crest-dark-n);
+svg[data-crest],
+:root [data-crest-on="light"] svg[data-crest] {
+  --crest-hi: #8A8A92;
+  --crest-mid: #5C5C64;
+  --crest-sh: #37373D;
+  --crest-dark: #121214;
+  --crest-key: #121214;
 }
 :root[data-theme="dark"] svg[data-crest],
 :root [data-crest-on="dark"] svg[data-crest] {
-  --crest-hi: var(--crest-hi-n);
-  --crest-mid: var(--crest-mid-n);
-  --crest-sh: var(--crest-sh-n);
-  --crest-dark: var(--crest-dark-n);
-  --crest-key: var(--crest-hi-n);
+  --crest-hi: #F4F4F6;
+  --crest-mid: #C2C2C8;
+  --crest-sh: #85858D;
+  --crest-dark: #4A4A52;
+  --crest-key: #F4F4F6;
 }
-:root [data-crest-on="light"] svg[data-crest] {
-  --crest-hi: var(--crest-mid-n);
-  --crest-mid: color-mix(in srgb, var(--crest-mid-n), var(--crest-sh-n));
-  --crest-sh: color-mix(in srgb, var(--crest-sh-n), var(--crest-dark-n));
-  --crest-dark: var(--crest-dark-n);
-  --crest-key: var(--crest-dark-n);
+:root[data-theme="dark"] [data-crest-on="light"] svg[data-crest] {
+  --crest-hi: #8A8A92;
+  --crest-mid: #5C5C64;
+  --crest-sh: #37373D;
+  --crest-dark: #121214;
+  --crest-key: #121214;
 }
 
 @layer components {

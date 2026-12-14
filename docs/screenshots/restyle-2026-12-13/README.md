@@ -35,6 +35,20 @@ Poster text contrast, measured from the rendered pixels at both widths in all th
 16. **Settings is unchanged** by this pass.
 17. **The Log tab stays**, so the tab bar has five tabs, not the drawn four.
 
+## Division ranks without colour (owner, 2026-12-13, later the same day)
+
+"I think I want to remove the colors for the division ranks they don't fit the professional nature of the app".
+Before and after: `ranks-you-390`, `ranks-sheet-390`, `ranks-board-390` (light and dark), `ranks-stack-1280` (the desktop Divisions page, where the stack of floors shows), and `ranks-crests-closeup` (the sheet's crests at twice size, after).
+
+Calls made:
+
+18. **Every rank's crest is drawn in the same four neutral tones,** dark on a light surface and light on a dark one, with the same shapes. No hue, and Alphane's prism gradient is gone. The outline is the page's ink (15:1 or more against the page).
+19. **The desktop stack is neutral too:** every floor is the same grey slab, labels and leaders are in the page ink, and the per-rank sparkles and traces on the picked floor (Spectre, Jade, Terranova, Alphane) are removed.
+20. **The rank colours stay as data** in `packages/shared/src/divisions.ts` and in `RANK_PALETTE`; nothing draws them now. Removing them would ripple into shared tests.
+21. **The tones are fixed greys from the app's ink (#121214) towards white,** not CSS variables, because the slab maths mixes hex values and a plate with its own colour needs a fixed answer.
+
+What to look at: at 28 px the four top crests (Spectre, Jade, Terranova, Alphane) are all winged shapes with a centre gem and are hard to tell apart by shape alone; see `ranks-crests-closeup`. Everywhere they are shown they sit beside the rank's name. No new mark was invented.
+
 ## Not done
 
 - The map does not run under the tab bar or the capsules. That needs the camera's free-area maths in `map/GymMap.tsx`.

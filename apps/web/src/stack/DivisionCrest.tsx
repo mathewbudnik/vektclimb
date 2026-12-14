@@ -3,7 +3,7 @@
 // and an optional 60fps Canvas energy/lightning layer for hero surfaces (WeekResult, Board, Profile).
 import { divisionMeta } from '@vekt/shared';
 import { useReducedMotion } from 'motion/react';
-import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 
 type Palette = { hi: string; mid: string; sh: string; dark: string; glow: string };
 
@@ -165,20 +165,17 @@ export function DivisionCrest({ floor, size = 32, animated = true, locked = fals
   const uid = useId().replace(/:/g, '');
   const reduced = useReducedMotion() ?? false;
   const idx = Math.max(0, Math.min(RANK_PALETTE.length - 1, Math.floor(floor)));
-  const r = RANK_PALETTE[idx]!;
-  // The art is drawn in four tones the surface picks (styles/tokens.css): deeper on a light surface, the
-  // palette as written on a dark one, with the outline in the tone that separates it from what is behind.
+  // The art is drawn in four neutral tones the surface picks (styles/tokens.css, svg[data-crest]): dark on a
+  // light surface, light on a dark one, with the outline in the tone that separates it from what is behind.
+  // RANK_PALETTE is now read only by the canvas layer (canvasFx), which no screen mounts.
   const c = { hi: 'var(--crest-hi)', mid: 'var(--crest-mid)', sh: 'var(--crest-sh)', dark: 'var(--crest-dark)' };
   // The outline never thins below about 0.8 px, however small the crest is drawn.
   const line = Math.max(idx === 0 ? 1.5 : 2.1, (0.8 * 140) / size);
   const meta = divisionMeta(idx);
   const anim = animated && !reduced && !locked && size >= 28;
   const id = (name: string) => `${uid}-${name}`;
-  // Floors with a `gradient` in divisionMeta (Alphane) draw it across the crest; the rest use their palette.
-  const g = meta.gradient;
-  const stops = g
-    ? { l: [g[0], g[1], g[2]], r: [g[2], g[1], g[0]], c: [g[0], g[1]] }
-    : { l: [c.hi, c.mid, c.sh], r: [c.mid, c.sh, c.dark], c: [c.hi, c.mid] };
+  // Every rank is drawn in the same four neutral tones, with no hue and no prism (owner, 2026-12-13): the shape and the name tell ranks apart.
+  const stops = { l: [c.hi, c.mid, c.sh], r: [c.mid, c.sh, c.dark], c: [c.hi, c.mid] };
 
   let art: ReactNode;
   if (idx === 0) {
@@ -274,14 +271,14 @@ export function DivisionCrest({ floor, size = 32, animated = true, locked = fals
     // Jade: Brushed gold upper wingtips + emerald wings + elevated glowing emerald crown
     art = (
       <>
-        <polygon points="6,20 40,28 32,46 12,38" fill="#F6D77B" />
-        <polygon points="134,20 100,28 108,46 128,38" fill="#C9982E" />
+        <polygon points="6,20 40,28 32,46 12,38" fill={c.hi} />
+        <polygon points="134,20 100,28 108,46 128,38" fill={c.mid} />
         <polygon points="16,44 52,52 70,86 70,108 26,68" fill={`url(#${id('l')})`} />
         <polygon points="124,44 88,52 70,86 70,108 114,68" fill={`url(#${id('r')})`} />
-        <polygon points="44,44 70,74 96,44 86,58 70,82 54,58" fill="#FBE082" />
+        <polygon points="44,44 70,74 96,44 86,58 70,82 54,58" fill={c.hi} />
         <polygon points="70,10 86,34 70,64 54,34" fill={`url(#${id('c')})`} />
         <polygon points="70,10 86,34 70,34" fill="#FFFFFF" opacity="0.65" />
-        <polygon points="70,20 78,34 70,52 62,34" fill="#00E088" />
+        <polygon points="70,20 78,34 70,52 62,34" fill={c.mid} />
       </>
     );
   } else if (idx === 7) {
@@ -290,25 +287,25 @@ export function DivisionCrest({ floor, size = 32, animated = true, locked = fals
       <>
         <polygon points="4,18 46,32 38,50 10,36" fill={`url(#${id('l')})`} />
         <polygon points="136,18 94,32 102,50 130,36" fill={`url(#${id('r')})`} />
-        <polygon points="12,44 52,54 46,72 18,62" fill="#210810" stroke={c.mid} strokeWidth="1.4" />
-        <polygon points="128,44 88,54 94,72 122,62" fill="#210810" stroke={c.mid} strokeWidth="1.4" />
+        <polygon points="12,44 52,54 46,72 18,62" fill={c.dark} stroke={c.mid} strokeWidth="1.4" />
+        <polygon points="128,44 88,54 94,72 122,62" fill={c.dark} stroke={c.mid} strokeWidth="1.4" />
         <polygon points="28,68 48,74 70,96 70,114" fill={`url(#${id('l')})`} />
         <polygon points="112,68 92,74 70,96 70,114" fill={`url(#${id('r')})`} />
         <polygon points="70,8 88,42 70,86 52,42" fill={`url(#${id('c')})`} />
-        <polygon points="70,24 79,44 70,72 61,44" fill="#1C060D" />
+        <polygon points="70,24 79,44 70,72 61,44" fill={c.dark} />
       </>
     );
   } else {
     // Alphane: Triple-tier prismatic cantilevered wings + towering summit prism
     art = (
       <>
-        <polygon points="4,14 48,30 40,46 10,32" fill={`url(#${id('c')})`} stroke="#2A0769" strokeWidth="1.2" />
-        <polygon points="136,14 92,30 100,46 130,32" fill={`url(#${id('c')})`} stroke="#2A0769" strokeWidth="1.2" />
-        <polygon points="10,40 54,50 48,68 16,58" fill={`url(#${id('l')})`} stroke="#2A0769" strokeWidth="1.6" />
-        <polygon points="130,40 86,50 92,68 124,58" fill={`url(#${id('l')})`} stroke="#2A0769" strokeWidth="1.6" />
+        <polygon points="4,14 48,30 40,46 10,32" fill={`url(#${id('c')})`} stroke={c.dark} strokeWidth="1.2" />
+        <polygon points="136,14 92,30 100,46 130,32" fill={`url(#${id('c')})`} stroke={c.dark} strokeWidth="1.2" />
+        <polygon points="10,40 54,50 48,68 16,58" fill={`url(#${id('l')})`} stroke={c.dark} strokeWidth="1.6" />
+        <polygon points="130,40 86,50 92,68 124,58" fill={`url(#${id('l')})`} stroke={c.dark} strokeWidth="1.6" />
         <polygon points="22,64 46,72 70,96 70,116" fill={`url(#${id('l')})`} />
         <polygon points="118,64 94,72 70,96 70,116" fill={`url(#${id('r')})`} />
-        <polygon points="70,4 92,42 70,88 48,42" fill={`url(#${id('r')})`} stroke="#2A0769" strokeWidth="1.6" />
+        <polygon points="70,4 92,42 70,88 48,42" fill={`url(#${id('r')})`} stroke={c.dark} strokeWidth="1.6" />
         <polygon points="70,12 84,42 70,78 56,42" fill={`url(#${id('c')})`} stroke="none" />
         <polygon points="70,12 84,42 70,42" fill="#FFFFFF" opacity="0.55" stroke="none" />
         <polygon points="70,26 76,42 70,64 64,42" fill="#FFFFFF" opacity="0.85" stroke="none" />
@@ -325,7 +322,7 @@ export function DivisionCrest({ floor, size = 32, animated = true, locked = fals
       aria-hidden="true"
       className={canvasFx ? `relative z-10 ${className ?? ''}` : className}
       data-crest={meta.id}
-      style={{ opacity: locked ? 0.36 : 1, flexShrink: 0, '--crest-hi-n': r.hi, '--crest-mid-n': r.mid, '--crest-sh-n': r.sh, '--crest-dark-n': r.dark } as CSSProperties}
+      style={{ opacity: locked ? 0.36 : 1, flexShrink: 0 }}
     >
       <defs>
         <linearGradient id={id('l')} x1="0" y1="0" x2="1" y2="1">
