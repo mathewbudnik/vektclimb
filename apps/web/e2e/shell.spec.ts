@@ -47,7 +47,7 @@ test('deep links render the right tab', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });
 
-test('shell has no drafting chrome, and everything is set in Chivo', async ({ page }) => {
+test('shell has no drafting chrome, and everything is set in Bricolage Grotesque', async ({ page }) => {
   const fontRequests: string[] = [];
   page.on('request', (r) => {
     if (/archivo|plex/i.test(r.url())) fontRequests.push(r.url());
@@ -85,7 +85,7 @@ test('shell has no drafting chrome, and everything is set in Chivo', async ({ pa
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   const loaded = await page.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, '')));
-  expect(loaded).toContain('Chivo');
+  expect(loaded).toContain('Bricolage Grotesque');
   expect(loaded.filter((f) => /archivo|plex/i.test(f))).toEqual([]);
   expect(fontRequests).toEqual([]);
 });

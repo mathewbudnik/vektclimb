@@ -270,9 +270,9 @@
   --color-hair: var(--hair);
   --color-hair-strong: var(--hair-strong);
 
-  --font-sans: "Chivo", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Chivo", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Chivo", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Bricolage Grotesque", "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque", "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Bricolage Grotesque", "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
 
   --radius-xs: 1px;
   --radius-sm: 2px;
@@ -282,7 +282,7 @@
   /* 4 px base (Tailwind's own --spacing is 0.25rem = 4 px; restated so it can't drift). */
   --spacing: 4px;
 
-  /* Chivo is capped at 600: bold/extrabold/black all resolve to semibold. */
+  /* Type is capped at 600: bold/extrabold/black all resolve to semibold. */
   --font-weight-bold: 600;
   --font-weight-extrabold: 600;
   --font-weight-black: 600;

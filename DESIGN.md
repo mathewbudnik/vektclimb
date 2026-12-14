@@ -28,8 +28,8 @@ If a proven pattern clashes with a rule below, the proven pattern wins and `DESI
 
 ## Tokens & Surfaces (2026-11-26)
 
-- **Type:** `Chivo` (tabular numerals on all scores, grades, and counts).
-- **Type (2026-12-06):** Chivo at 400, 500 and 600 only; no black weights. Title 17, heading 22, body 15, meta 13.
+- **Type (owner, 2026-12-13):** `Bricolage Grotesque` (tabular numerals on all scores, grades, and counts). It replaces Chivo, which the owner said "feels like an AI standard font"; picked from sixteen mocked on real screens (`docs/prototypes/setter-glass/` on `claude/glass-baseline-setter`).
+- **Type (2026-12-06):** 400, 500 and 600 only (200 for the VEKT word on the welcome poster); no black weights. Title 17, heading 22, body 15, meta 13.
 - **Primary Palette (2026-12-06):** The page is white `#FFFFFF` in Light and near-black `#121214` in Dark (see "Light and dark modes" below). Yours `#6F00FF` (`--indigo` / `--cobalt` aliases) is the one accent, Rivals `#F15060` (`--red` / `--vermilion`) stays for rivals. Paper `#F4F3EE` is only an art colour and the hold-pin ring.
 - **Controls (2026-12-06):** The tab bar's Log is a plain outline icon, like Strava's Record (owner). The primary button is an indigo pill, 44–48 px, that scales to 0.97 on press and springs back (owner, 2026-12-06: "Round pill"); secondary is a hairline pill or accent text. Cut-corner shapes are retired.
 - **Map Texture:** The isometric gym map (`IsoWall` / `Dither`) is the signature printed-halftone surface (`rgba` ink dot stipples over indigo/red wall faces).

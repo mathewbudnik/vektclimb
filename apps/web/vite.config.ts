@@ -3,7 +3,7 @@ import type { Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
-// `vite build --mode ios` (or `android`) bundles the app for Capacitor: Chivo comes from @fontsource (native/fonts.ts),
+// `vite build --mode ios` (or `android`) bundles the app for Capacitor: Bricolage Grotesque comes from @fontsource-variable (native/fonts.ts),
 // and the web-only head scripts (www redirect, early /api preloads) would misfire on the app's local origin.
 const nativeHtml = (): Plugin => ({
   name: 'vekt-native-html',
