@@ -904,7 +904,7 @@ svg[data-crest] {
   }
   .vekt-cap { justify-self: start; align-items: flex-start; max-width: 100%; border-radius: 22px; padding: 0 6px; }
   .vekt-cap h1 { justify-content: flex-start; font-size: 15px; }
-  .vekt-cap > div { padding: 0 8px 6px; }
+  .vekt-cap > div { padding: 0 8px; } /* the check-in line; no bottom padding, or the bar grows past 56 px */
   .vekt-cap-today { display: inline-flex; height: 44px; align-items: center; border-radius: 22px; padding: 0 14px; }
   .vekt-cap-round { display: grid; border-radius: 999px; }
   .vekt-cap-round:empty { display: none; }
