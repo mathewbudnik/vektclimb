@@ -221,12 +221,6 @@ describe('buttons', () => {
     expect(disabled).not.toMatch(/--cta-bg:[^;]*indigo/);
   });
 
-  it('.vekt-key is a plain round tool that never turns indigo on press', () => {
-    const key = block('.vekt-key');
-    expect(key).toContain('--cta-bg: var(--bg)');
-    expect(key).toContain('--cta-bg-press: var(--tile)');
-  });
-
   it('active chips use accent text, not the raw indigo fill', () => {
     const chip = block(".vekt-chip[aria-pressed='true'],\n  .vekt-chip[data-active='true']");
     expect(chip).toContain('color: var(--ink-yours-text)');

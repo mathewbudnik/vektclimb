@@ -1,4 +1,5 @@
 // The crown line under the map's view switch: who holds the most walls, and what it takes to pass them.
+import { GlassButton } from '../design/GlassButton';
 import { RemixIcon } from '../design/remixIcons';
 import { crownText, type CrownLine as CrownLineData } from './crown';
 
@@ -28,16 +29,17 @@ function Right({ text }: { text: string }) {
 export function CrownLine({ line, onOpen }: { line: CrownLineData; onOpen: () => void }) {
   const { left, right } = crownText(line);
   return (
-    <button
-      type="button"
+    <GlassButton
+      shape="capsule"
+      radius={20}
       data-crown-line
       onClick={onOpen}
-      className="vekt-press pointer-events-auto flex h-10 min-w-0 items-center gap-2 self-stretch rounded-full bg-bg px-3.5 text-left text-[13px] shadow-[0_0_0_1px_var(--hair),0_1px_3px_rgb(0_0_0/0.12)] lg:max-w-[420px]"
+      className="h-10 min-w-0 gap-2 self-stretch px-3.5 text-left text-[13px] lg:max-w-[420px]"
     >
       <RemixIcon name="crown" className="size-4 shrink-0 text-fg" />
       <Left text={left} />
       {right && <Right text={right} />}
       <RemixIcon name="caretDown" className="size-4 shrink-0 -rotate-90 text-fg-muted" />
-    </button>
+    </GlassButton>
   );
 }

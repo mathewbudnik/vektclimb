@@ -1,42 +1,31 @@
-// The map app-bar title: the gym's name with a caret. Opens a bottom sheet (a centred card on desktop) to switch gyms.
+// The map app-bar title: the gym's name with a caret. A tap (or a hold) opens a glass menu out of the name to switch gyms.
 import { PLAYABLE_GYMS, type GymSlug } from '@vekt/shared';
-import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { AnimatePresence } from 'motion/react';
+import { useRef, useState } from 'react';
+import { GlassMenu, boxOf, type Box } from '../design/GlassMenu';
 import { Icon } from '../design/icons';
+import { usePress } from '../design/press';
 import { useGym } from './GymContext';
 
 export function GymPicker() {
   const { slug, info, setGym } = useGym();
-  const [open, setOpen] = useState(false);
+  const [from, setFrom] = useState<Box | null>(null);
   const button = useRef<HTMLButtonElement>(null);
-  const sheet = useRef<HTMLElement>(null);
 
+  // The menu grows out of the glass capsule the name sits in (design/Frame.tsx), or the button where there is none.
+  const open = () => {
+    const el = button.current;
+    if (el) setFrom(boxOf(el.closest('.vekt-cap') ?? el));
+  };
+  const press = usePress(open);
   const close = () => {
-    setOpen(false);
+    setFrom(null);
     button.current?.focus();
   };
-  const choose = (next: GymSlug) => {
-    if (next !== slug) setGym(next);
+  const choose = (next: string) => {
+    if (next !== slug) setGym(next as GymSlug);
     close();
   };
-
-  useEffect(() => {
-    if (!open) return;
-    sheet.current?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close();
-      if (e.key !== 'Tab') return;
-      // Keep focus inside the sheet while it is open.
-      const stops = [...(sheet.current?.querySelectorAll<HTMLElement>('button') ?? [])];
-      const first = stops[0];
-      const last = stops[stops.length - 1];
-      if (!first || !last) return;
-      if (e.shiftKey && document.activeElement === first) (e.preventDefault(), last.focus());
-      else if (!e.shiftKey && document.activeElement === last) (e.preventDefault(), first.focus());
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
 
   return (
     <>
@@ -45,47 +34,37 @@ export function GymPicker() {
         type="button"
         aria-label={`Gym: ${info.name}, change`}
         aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
-        className="vekt-press inline-flex min-h-11 max-w-full items-center gap-1 rounded-lg px-2"
+        {...press.handlers}
+        onClick={press.guardClick(open)}
+        className="inline-flex min-h-11 max-w-full cursor-pointer items-center gap-1 rounded-lg px-2 select-none [-webkit-tap-highlight-color:transparent]"
       >
         <span className="truncate">{info.name}</span>
         <Icon name="caretDown" className="size-4 shrink-0" />
       </button>
-      {open &&
-        // Portalled out so the sheet is not part of the page heading's accessible name.
-        createPortal(
-          <div onClick={close} className="fixed inset-0 z-50 flex items-end justify-center bg-fg/40 font-normal lg:items-center">
-            <section
-              ref={sheet}
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="gym-picker-title"
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-[440px] rounded-t-2xl border border-hair-strong bg-tile px-4 pt-5 pb-4 text-left lg:rounded-2xl"
-            >
-              <h2 id="gym-picker-title" className="text-[22px] leading-[1.2] font-semibold">Choose your gym</h2>
-              <div role="radiogroup" aria-labelledby="gym-picker-title" className="mt-4 flex flex-col gap-2">
-                {PLAYABLE_GYMS.map((g) => {
-                  const current = g.slug === slug;
-                  return (
-                    <button
-                      key={g.slug}
-                      type="button"
-                      role="radio"
-                      aria-checked={current}
-                      onClick={() => choose(g.slug)}
-                      className="vekt-press flex min-h-11 w-full items-center justify-between rounded-lg border border-hair-strong px-4 text-left text-[17px] font-semibold"
-                    >
-                      {g.name}
-                      {current && <Icon name="check" className="size-5" />}
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          </div>,
-        document.body,
-      )}
+      {/* Portalled (design/GlassMenu.tsx), so the menu is not part of the page heading's accessible name. */}
+      <AnimatePresence>
+        {from && (
+          <GlassMenu
+            key="gym"
+            from={from}
+            label="Choose your gym"
+            kind="radio"
+            align="left"
+            dataAttr={{ 'data-gym-menu': '' }}
+            groups={[
+              PLAYABLE_GYMS.map((g) => ({
+                id: g.slug,
+                label: g.name,
+                on: g.slug === slug,
+                detail: g.disciplines.includes('rope') ? 'Ropes' : undefined,
+                icon: 'gym' as const,
+              })),
+            ]}
+            onPick={choose}
+            onClose={close}
+          />
+        )}
+      </AnimatePresence>
     </>
   );
 }

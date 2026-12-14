@@ -41,6 +41,7 @@ import { crownLine } from '../map/crown';
 import { crewHeader, individualHeader } from '../map/crewMapView';
 import { IndividualKey } from '../map/IndividualKey';
 import { ToolButton } from '../map/ToolButton';
+import { Glass } from '../design/GlassButton';
 import { readMapView, writeMapView } from '../map/mapViewStorage';
 import { climberHex, readableInk, type MapView } from '../map/print';
 import { ViewSwitch } from '../map/ViewSwitch';
@@ -755,9 +756,12 @@ export function MapScreen() {
         action={
           <>
             <TodayCapsule />
-            <span className="vekt-cap-round">
-              <InboxBell />
-            </span>
+            {/* The bell shows once setup is finished (inbox/InboxBell.tsx), so its glass does too. */}
+            {canLog && (
+              <Glass as="span" mobileOnly className="vekt-cap-round">
+                <InboxBell />
+              </Glass>
+            )}
           </>
         }
       >
