@@ -7,6 +7,17 @@ Last updated: 2026-12-13.
 
 vektclimb.com runs `main` at `721d1044`, deployed 2026-12-12 (version `715360ad`). That deploy brought the setter map's wall colours (#108) and the docs PR #106; the one before it (`d34dd79e`, version `bccee96c`) brought the wall colours (#105) and the docs PR #104; the one before that (`e599f125`, version `1af9c91c`) brought the twist-start change (#103) and the docs PR #102; the one before that (`1df7ae49`, version `61ea34fc`) brought the territory-core work (#91), the `CLAUDE.md` rewrite (#99) and the docs PRs #97, #100 and #101. Every migration in `apps/worker/migrations/` is applied on the live database, up to 0079. 0042 stays off `main` for the setter history import. Production runs with `GAME_OFF_GYMS="*"`, so the territory game is off at every gym.
 
+### On `main`, not deployed (merged 2026-12-13)
+
+`main` is at `9c23ee5c`. None of this is on vektclimb.com yet.
+
+- **shadcn tool for sessions (#113):** `.mcp.json` at the repo root. Not confirmed to connect.
+- **Petal hold menu (#114):** press and hold a climb on the map to open a three-petal menu (Send, Flash, Try) and flick to log. This is the climber quick log only. A map send skips the full-screen send moment, so there is no first-ascent naming, tags or note from it, and first-ascent credit on the server is not confirmed. Not tried on a real phone.
+- **Accent switch (#115):** Settings, Appearance, "Accent colour (beta)": Indigo, Momentum orange or Momentum soft. Glass tab bar.
+- **Halftone photo set (#116):** nine generated climbing pictures in `apps/web/public/halftone/`, light and dark, with the mock-up rounds in `docs/prototypes/halftone/`.
+- **End-to-end fixes (#117):** the suite went from 43 failed to none that fail every time. Two app fixes (the gym picker gets keyboard focus back; the check-in date field is 44 px tall), and the send sheet keeps the wall in view on a phone before the level loads too (owner, 2026-12-13). Two tests fail now and then: `spray-reset.spec.ts:250` and `map.spec.ts:366`, both at phone width.
+- **Restyle (#118):** the welcome poster as the front door; halftone photos on the poster, the empty Feed, You and Gym; the map's gym name and "Today" count in glass capsules; division ranks in neutral grey (owner, 2026-12-13); the Momentum mark traced as an outline. Screenshots and the calls made are in `docs/screenshots/restyle-2026-12-13/`. Full suite on the merged branch: 1,088 passed, 1 failed (the `map.spec.ts:366` one above, which passed 8 of 8 on repeat). Not checked on a real phone; Feed with cards, the week result and crew settings were not opened by hand.
+
 ### Shipped 2026-12-10 to 2026-12-12
 
 - **Release 2026-12-10 (#83):**
