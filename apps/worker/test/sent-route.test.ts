@@ -35,15 +35,16 @@ async function player(name: string) {
 const climb = (id: string, set = 's1') =>
   f.db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, style_tags_json, is_feature)
     values ('${id}', '${set}', ${++seq}, 0, 0, 'V4', 4, '#7f0f7e', '[]', 0)`);
-const send = (user: string, climbId: string, o: { set?: string; wall?: string; gym?: string; counts?: boolean } = {}) =>
+const send = (user: string, climbId: string, o: { set?: string; wall?: string; gym?: string; counts?: boolean; flash?: boolean } = {}) =>
   f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, is_flash, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory)
-    values ('a${++seq}', 'ca${seq}', '${user}', '${climbId}', '${o.set ?? 's1'}', '${o.wall ?? 'w1'}', '${o.gym ?? 'sst'}', 'vekt', 0, 'CORE', ${NOW}, ${NOW}, 'verified', ${o.counts === false ? 0 : 1})`);
-const sent = async (cookie: string, gym?: string) => {
+    values ('a${++seq}', 'ca${seq}', '${user}', '${climbId}', '${o.set ?? 's1'}', '${o.wall ?? 'w1'}', '${o.gym ?? 'sst'}', 'vekt', ${o.flash ? 1 : 0}, 'CORE', ${NOW}, ${NOW}, 'verified', ${o.counts === false ? 0 : 1})`);
+const sentBody = async (cookie: string, gym?: string) => {
   const res = await call(cookie, gym);
   expect(res.status).toBe(200);
   expect(res.headers.get('cache-control')).toBe('private, no-store');
-  return SentSchema.parse(await res.json()).climbIds;
+  return SentSchema.parse(await res.json());
 };
+const sent = async (cookie: string, gym?: string) => (await sentBody(cookie, gym)).climbIds;
 
 describe('sent route', () => {
   it('signed out gets 401', async () => {
@@ -95,5 +96,31 @@ describe('sent route', () => {
     send(me.id, 'there', { set: 'm1', wall: 'memorial-w1', gym: 'memorial' });
     expect(await sent(me.cookie)).toEqual(['here']);
     expect(await sent(me.cookie, 'memorial')).toEqual(['there']);
+  });
+
+  it('flashedIds lists the sent climbs the player flashed, a subset of climbIds, yours only', async () => {
+    const me = await player('Mat');
+    const other = await player('Lena');
+    for (const id of ['c1', 'c2', 'c3', 'c4']) climb(id);
+    send(me.id, 'c1', { flash: true });
+    send(me.id, 'c2');
+    send(me.id, 'c2'); // a later repeat is not a flash
+    send(me.id, 'c4', { flash: true, counts: false }); // an unscored flash is still a flash
+    send(other.id, 'c3', { flash: true });
+    const mine = await sentBody(me.cookie);
+    expect(mine).toEqual({ climbIds: ['c1', 'c2', 'c4'], flashedIds: ['c1', 'c4'] });
+    expect(await sentBody(other.cookie)).toEqual({ climbIds: ['c3'], flashedIds: ['c3'] });
+  });
+
+  it('a deleted flash no longer marks the climb, and a flash on a taken-down climb is left out', async () => {
+    const me = await player('Mat');
+    climb('c1'); climb('gone');
+    f.db.exec(`update climbs set removed_at = ${NOW} where id = 'gone'`);
+    send(me.id, 'gone', { flash: true });
+    send(me.id, 'c1', { flash: true });
+    const id = (f.db.prepare("select id from ascents where climb_id = 'c1'").get() as { id: string }).id;
+    f.db.exec(`insert into ascent_voids (ascent_id, user_id, client_id, voided_at) values ('${id}', '${me.id}', 'v1', ${NOW})`);
+    send(me.id, 'c1'); // a re-send after the delete, not a flash
+    expect(await sentBody(me.cookie)).toEqual({ climbIds: ['c1'], flashedIds: [] });
   });
 });

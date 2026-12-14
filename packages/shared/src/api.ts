@@ -873,8 +873,8 @@ export type Projects = z.infer<typeof ProjectsSchema>;
 
 // ---------- GET /api/me/sent ----------
 
-/** The climbs still on one gym's walls that the player has sent at least once. */
-export const SentSchema = z.object({ climbIds: z.array(z.string()) });
+/** The climbs still on one gym's walls that the player has sent at least once; `flashedIds` is the subset they flashed. */
+export const SentSchema = z.object({ climbIds: z.array(z.string()), flashedIds: z.array(z.string()).default([]) });
 export type Sent = z.infer<typeof SentSchema>;
 
 // ---------- GET /api/gyms/:slug/popularity ----------
