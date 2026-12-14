@@ -36,15 +36,12 @@ export function Frame({ title, caption, action, back, children }: FrameProps) {
         className={`relative box-content grid h-14 shrink-0 grid-cols-[3rem_1fr_3rem] items-center border-b border-hair px-2 pt-[env(safe-area-inset-top)] lg:px-6 ${caption ? 'z-[5]' : ''}`}
       >
         {back ?? <span aria-hidden="true" />}
-        {caption ? (
-          // The caption tucks into the title button's lower padding, so the bar stays 56 px.
-          <div className="flex min-w-0 flex-col items-center">
-            {heading}
-            <div className="-mt-2.5 max-w-full">{caption}</div>
-          </div>
-        ) : (
-          heading
-        )}
+        {/* The heading keeps its place in the tree with or without a caption, so a caption that comes and goes (the map's, while a gym loads) does not remount the title and drop its focus. Without one the wrapper takes no box. */}
+        <div className={caption ? 'flex min-w-0 flex-col items-center' : 'contents'}>
+          {heading}
+          {/* The caption tucks into the title button's lower padding, so the bar stays 56 px. */}
+          {caption && <div className="-mt-2.5 max-w-full">{caption}</div>}
+        </div>
         <div className="flex justify-end">{action}</div>
       </header>
       <div className="relative min-h-0 flex-1 overflow-y-auto">{children}</div>
