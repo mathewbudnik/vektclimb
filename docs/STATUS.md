@@ -9,7 +9,7 @@ vektclimb.com runs `main` at `721d1044`, deployed 2026-12-12 (version `715360ad`
 
 ### On `main`, not deployed (merged 2026-12-13)
 
-`main` is at `9c23ee5c`. None of this is on vektclimb.com yet.
+`main` after #118 is `9c23ee5c`. None of this is on vektclimb.com yet.
 
 - **shadcn tool for sessions (#113):** `.mcp.json` at the repo root. Not confirmed to connect.
 - **Petal hold menu (#114):** press and hold a climb on the map to open a three-petal menu (Send, Flash, Try) and flick to log. This is the climber quick log only. A map send skips the full-screen send moment, so there is no first-ascent naming, tags or note from it, and first-ascent credit on the server is not confirmed. Not tried on a real phone.
