@@ -16,6 +16,9 @@ test.describe('Division ranks', () => {
     // Safety (C1): what you reported, and who you blocked.
     await page.route('**/api/reports/mine', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ items: [] }) }));
     await page.route('**/api/blocks', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ blocked: [] }) }));
+    // You asks whether the account is setter staff (not here), and Settings lists past imports (none).
+    await page.route('**/api/setter/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ email: 'mat@example.com', gyms: [] }) }));
+    await page.route('**/api/me/imports', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ imports: [] }) }));
     // You's division card reads the league board for its XP-to-next line; a test that needs its own board routes it later.
     await page.route('**/api/gyms/sst/league?*', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(board({ floor: 6, up: 4, rows: rows(12, 3) })) }));
   });
