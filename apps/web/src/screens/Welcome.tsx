@@ -18,8 +18,10 @@ export function WelcomeScreen() {
   // Signed in already: there is nothing to welcome.
   if (me.data) return <Navigate to="/" replace />;
   return (
-    <div data-welcome className="vekt-poster fixed inset-0 z-40 overflow-hidden text-white">
-      <div aria-hidden className="vekt-poster-photo absolute inset-0" />
+    <div data-welcome className="fixed inset-0 z-40 overflow-hidden text-white">
+      <div aria-hidden className="vekt-photo vekt-photo-poster absolute inset-0" data-photo="hand-crimp">
+        <i />
+      </div>
       <div className="absolute inset-x-0 bottom-0 mx-auto flex w-full max-w-[520px] flex-col px-[18px] pb-[max(env(safe-area-inset-bottom),14px)] lg:mx-0 lg:pb-12 lg:pl-12">
         <h1 className="-ml-2 mb-4">
           <BrandMark className="ml-2 h-[104px]">

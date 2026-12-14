@@ -5,6 +5,7 @@ import { Frame } from '../design/Frame';
 import { useGameOn } from '../gym/useGameOn';
 import { Icon } from '../design/icons';
 import { RemixIcon } from '../design/remixIcons';
+import { PhotoHeader } from '../design/Photo';
 import { InboxBell } from '../inbox/InboxBell';
 import { DivisionRow } from '../profile/DivisionRow';
 import { InkPicker } from '../profile/InkPicker';
@@ -229,6 +230,7 @@ function Signed({ name, tier, provisional, profile, grade, ink, meId }: { name: 
   return (
     <div className="min-w-0 pb-6 lg:grid lg:grid-cols-12 lg:items-start">
       <div className="min-w-0 lg:col-span-4 lg:border-r lg:border-hair">
+        <PhotoHeader photo="gym-reach" className="h-[180px]" />
         <Identity name={name} tier={tier} provisional={provisional} profile={profile} grade={grade} />
         <Shortcuts />
         {gameOn && division && (
