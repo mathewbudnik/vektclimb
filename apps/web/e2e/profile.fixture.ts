@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import type { Dna, Profile } from '@vekt/shared';
 import { MADE_UP_DNA } from '../src/profile/dna/fixtures';
 
@@ -26,6 +27,10 @@ export const ZERO_PROFILE: Profile = { level: 1, xp: 0, xpToNext: 100, wallMap: 
 export const WITH_RIGHTS: Profile = { ...PROGRESS, faRights: [{ climbId: 'f1', grade: 'V4', wall: 'Zone 7' }, { climbId: 'f2', grade: 'V6', wall: 'Portside' }] };
 
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
+
+const GYM = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
+/** GET /api/gyms/sst, a gym with the game on. The game rows (level, XP, ink, the territory line of a private session) show only when the gym says the game is on (K1b: off while unknown). */
+export const mockGameOn = (page: Page) => page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: GYM }));
 
 /** The Monday of this week, then 11 before it, as YYYY-MM-DD. */
 export const MONDAYS = (() => {

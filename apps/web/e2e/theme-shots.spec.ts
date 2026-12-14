@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import type { GymPayload, LogRequest } from '@vekt/shared';
 import { board } from './fixtures/league';
 import { CREW, ME_IN_CREW, mockCrew } from './crew.fixture';
-import { ME as PROFILE_ME, mockProfile } from './profile.fixture';
+import { ME as PROFILE_ME, mockGameOn, mockProfile } from './profile.fixture';
 import { areaLayers, crewMapState, mockAreas } from './areas.fixture';
 import { waitForMapReady } from './ready';
 
@@ -77,6 +77,7 @@ for (const theme of THEMES) {
 
     test('profile', async ({ page }) => {
       await mockProfile(page, PROFILE_ME);
+      await mockGameOn(page);
       await page.goto('/profile');
       await page.locator('[data-level]').first().waitFor();
       await shot(page, 'profile', theme);
