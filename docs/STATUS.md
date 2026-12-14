@@ -1,7 +1,7 @@
 # Where VEKT stands
 
 Read this first when you come back. Update it whenever a task lands or starts.
-Last updated: 2026-12-13.
+Last updated: 2026-12-14.
 
 ## Live now
 
@@ -127,6 +127,7 @@ Checked on the live site at 390 px, signed out: the Log screen and a climb page 
 | Work | Branch / session | State |
 |---|---|---|
 | Setter-side plan (owner, 2026-12-12): every setter screen and flow with its reference and state, the rules for the setter side (the map is the interface, every setter can edit everything, only inviting and removing people is admin-only), the states every screen needs, the Plastic and Kaya must-not-break guard rails with five transition steps, ten gaps that are not screens, and an eleven-step build order ending in a trial setting day. Plan `docs/plan/screen-inventory.md`. | merged as #97, 2026-12-12 | Plan only; nothing in it is built, and no "built" row has been checked signed in. The sketches were shown in chat and are not in the repo. Sections 1e and 1g hold calls Claude made that the owner has not read through. |
+| Map-first climber app (owner, 2026-12-14): the climber app becomes one map with glass controls; everything else opens as sheets and menus. Dark only, accent follows the wall, zone edges and counts instead of climbs at gym zoom, a Popularity layer, You in Strava's structure. Design calls in `DESIGN.md` ("2026-12-14: map-first climber app"); 13-step build order in `docs/plan/map-first-build-order.md`. | docs on branch `claude/docs-map-first`; glass kit on `claude/glass-kit`; mock-up on `claude/map-halftone-mockups` | Step 1 (docs) only. Nothing of it is live and no app code is written; the app still has the tab bar and light mode. Memorial's wall colours and structure names are not known yet. |
 | Member app and territory game plan, the other half of the screen inventory. File `docs/plan/screen-inventory-member.md`. | session `plan-the-member-app-and`, branch `claude/musing-jepsen-09e617` | Draft, not committed. Waits on the owner. |
 | Spray wall hold detection, what is left: outline the whole wall, combine photos, and a dim-and-light picking screen like the mockup. Test photos: steep wall IMG_8319, less steep IMG_8320. | session `spray-wall-detect-holds` | Tap-for-shape is live (#90). Not tried on a real phone, in the native app or with full-size photos. The steep wall has more holds (about 800) than the 600 limit. |
 | Setter plan-a-day redesign: the map in selection, clear zone names, no screens inside screens, a whiteboard-simple day | session `map-and-simplify-the-set` | Waits on the owner's round-4 answers. Direction from 2026-12-11: "an overglorified spreadsheet with buttons". |
