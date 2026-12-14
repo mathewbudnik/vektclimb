@@ -54,6 +54,7 @@ async function mockSettings(page: Page) {
   await page.route('**/api/blocks', (r) => r.fulfill(json({ blocked: [] })));
   await page.route('**/api/crews/mine*', (r) => r.fulfill(json({ error: 'not_in_crew' }, 404))); // Settings, Crew
   await page.route('**/api/me/following', (r) => r.fulfill(json({ people: [] }))); // Settings, Following
+  await page.route('**/api/me/imports', (r) => r.fulfill(json({ imports: [] }))); // Settings, Your data
   await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: fixture })); // the shell loads the gym; without it the preview proxy answers 502 when no local worker runs
   await page.route('**/api/push/key', (r) => r.fulfill(json({ publicKey: 'BAECAwQ' })));
   await page.route('**/api/push/subscribe', (r) => r.fulfill(json({ ok: true })));

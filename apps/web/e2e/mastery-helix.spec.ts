@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ME, mockProfile } from './profile.fixture';
+import { ME, mockGameOn, mockProfile } from './profile.fixture';
 
 // /mastery-proto only exists in dev builds (import.meta.env.DEV), so this spec targets the Vite dev server
 // (port 5173, which playwright.config.ts starts if none is running) instead of the production preview the other specs use.
@@ -17,6 +17,7 @@ test.describe('Mastery Helix prototype (/mastery-proto)', () => {
     page.on('pageerror', (err) => errors.push(err.message));
 
     await mockProfile(page, ME);
+    await mockGameOn(page); // the shell asks the gym whether the game is on; unanswered, the dev server logs a 502
     const tag = testInfo.project.name; // 'mobile' (390x844) or 'desktop' (1920x1080)
     await page.goto('/mastery-proto?fixture=slab');
 
@@ -181,6 +182,7 @@ test.describe('Mastery Helix prototype (/mastery-proto)', () => {
       page.on('pageerror', (err) => errors.push(err.message));
 
       await mockProfile(page, ME);
+      await mockGameOn(page); // the shell asks the gym whether the game is on; unanswered, the dev server logs a 502
       await page.goto('/mastery-proto?fixture=slab');
       const root = page.locator('[data-mastery-helix]');
       await expect(root).toHaveAttribute('data-depth', 'orbit');

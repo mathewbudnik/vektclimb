@@ -1,7 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { ME, NO_DNA, PROGRESS, WITH_RIGHTS, ZERO_PROFILE, mockProfile } from './profile.fixture';
+import { ME, NO_DNA, PROGRESS, WITH_RIGHTS, ZERO_PROFILE, mockGameOn, mockProfile } from './profile.fixture';
 
 // PROFILE: level and XP, the Climber DNA (signed in) or the Mastery Helix scaffold (signed out), titles, banners, FA names, history. All data is mocked.
+
+test.beforeEach(async ({ page }) => {
+  await mockGameOn(page);
+});
 
 test('signed in: level, XP, titles, Climber DNA, history with recap links', async ({ page }) => {
   await mockProfile(page, ME);

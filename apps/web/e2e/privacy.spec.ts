@@ -60,7 +60,10 @@ test('the switch takes a tap 6 px above its drawn edge (44 px hit area)', async 
   const posts = await mockApi(page);
   await page.goto('/settings');
   const toggle = page.getByRole('switch', { name: 'Show my name to everyone' });
+  await toggle.scrollIntoViewIfNeeded(); // Privacy sits below the fold now, and a mouse click at a point does not scroll
   const b = (await toggle.boundingBox())!;
+  expect(b.y - 6).toBeGreaterThan(0);
+  expect(b.y - 6).toBeLessThan(844);
   await page.mouse.click(b.x + b.width / 2, b.y - 6);
   await expect(toggle).not.toBeChecked();
   expect(posts).toEqual([{ showName: false }]);

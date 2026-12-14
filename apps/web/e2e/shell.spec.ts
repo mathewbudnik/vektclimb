@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { board } from './fixtures/league';
 import { CREW, ME, ME_IN_CREW, gymEvents, layer, mockCrew, mockMap } from './crew.fixture';
-import { ME as PROFILE_ME, ZERO_PROFILE, mockProfile } from './profile.fixture';
+import { ME as PROFILE_ME, ZERO_PROFILE, mockGameOn, mockProfile } from './profile.fixture';
 
 const TABS = ['Map', 'Gym', 'Feed', 'You'] as const;
 /** Each tab's app-bar title (Strava: the screen's name, the map's is the gym). */
@@ -125,8 +125,8 @@ test('no drafting tells on any screen', async ({ page }) => {
     ['feed, crew', '/feed?view=crew', async () => { await mockCrew(page, ME_IN_CREW, CREW); }, '[data-feed-end]'],
     ['feed, error', '/feed', async () => { await mockCrew(page, 503); }, 'text=Could not load the feed.'],
     ['settings, crew', '/settings', async () => { await mockCrew(page, ME_IN_CREW, CREW); }, '[data-roster]'],
-    ['profile', '/profile', async () => { await mockProfile(page, PROFILE_ME); }, '[data-level]'],
-    ['profile, zero', '/profile', async () => { await mockProfile(page, PROFILE_ME, ZERO_PROFILE); }, '[data-level]'],
+    ['profile', '/profile', async () => { await mockProfile(page, PROFILE_ME); await mockGameOn(page); }, '[data-level]'],
+    ['profile, zero', '/profile', async () => { await mockProfile(page, PROFILE_ME, ZERO_PROFILE); await mockGameOn(page); }, '[data-level]'],
     ['profile, error', '/profile', async () => { await mockProfile(page, 500); }, '[data-retry]'],
     ['tv', '/tv/sst', async () => { await mapStack(); }, '[data-testid=tv-title]'],
     ['onboarding how-to', '/onboarding', async () => { await mockCrew(page, ME); }, 'role=heading[name="Log your sends"]'],

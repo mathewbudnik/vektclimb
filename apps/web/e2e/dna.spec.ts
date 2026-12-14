@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ME, PROGRESS, mockProfile } from './profile.fixture';
+import { ME, PROGRESS, mockGameOn, mockProfile } from './profile.fixture';
 import { MADE_UP_DNA } from '../src/profile/dna/fixtures';
 
 // CLIMBER DNA on You (spec 2026-12-03 section 5): style name, top three, the 3D cable DNA, unravel into bars.
@@ -75,6 +75,7 @@ test('before ten tagged sends the DNA is still forming', async ({ page }) => {
 
 test('a DNA server error offers a retry and the rest of You still shows', async ({ page }) => {
   await mockProfile(page, ME, PROGRESS, 500);
+  await mockGameOn(page);
   await page.goto('/profile');
   await expect(page.getByText("Your DNA didn't load.")).toBeVisible();
   await expect(page.locator('[data-level]')).toHaveText('Level 7 in Core · 480 XP to level 8');

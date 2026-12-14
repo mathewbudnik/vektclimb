@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ME, mockProfile } from './profile.fixture';
+import { ME, mockGameOn, mockProfile } from './profile.fixture';
 
 // PROFILE > Sessions: weekly line, one card per gym-day, each a link to its session page. All data is mocked.
 
@@ -114,6 +114,7 @@ test('error state retries and recovers', async ({ page }) => {
 // Feed (spec 2026-12-04-feed, call 6): each session has a private switch. Default is public; it applies at once.
 test('each session has a private switch that reads and saves its state', async ({ page }) => {
   await mockProfile(page, ME);
+  await mockGameOn(page); // the note's territory line shows with the game on
   await page.route('**/api/me/sessions', (r) => r.fulfill(json(SESSIONS)));
   let privateIds = [`${ME.id}:sst:2026-11-20`];
   const puts: { url: string; body: unknown }[] = [];
