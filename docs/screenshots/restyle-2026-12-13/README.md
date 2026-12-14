@@ -46,4 +46,4 @@ Poster text contrast, measured from the rendered pixels at both widths in all th
 ## Tests at that commit
 
 - Typecheck clean; 3,282 unit tests pass.
-- Full e2e, phone and desktop projects: 1,044 passed, 45 failed, 191 skipped. 41 of the 45 are on the 2026-12-12 list of tests that already failed on `main` (22 tests, each at both widths, less three that passed here). The other 4 were caused by this branch (check-in "the top bar keeps its height", onboarding "the gym step has a Close that goes to the map", each at both widths); both were fixed and those specs rerun green. The full suite was not rerun after that two-line fix.
+- Full e2e, phone and desktop projects: 1,044 passed, 45 failed, 191 skipped. 41 of the 45 are on the 2026-12-12 list of tests that already failed on `main`. The other 4 were caused by this branch (check-in "the top bar keeps its height", onboarding "the gym step has a Close that goes to the map", each at both widths); both were fixed and those specs rerun green. The full suite was not rerun after that two-line fix.
