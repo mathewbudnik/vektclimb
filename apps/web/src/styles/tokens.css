@@ -54,7 +54,7 @@
   --glass-shadow: 0 10px 30px rgb(18 18 20 / 0.16), 0 1px 3px rgb(18 18 20 / 0.1);
   --glass-track: rgb(18 18 20 / 0.07);
   --poster-wash: #6F4BEA;
-  --poster-photo: url(/halftone/placeholder-hand-light.jpg);
+  --poster-photo: url(/halftone/hand-crimp-light.jpg);
   --yours-tint: color-mix(in srgb, var(--indigo) 7%, var(--bg));
   --bar: #6F00FF;
   --ink-yours-text: #5A00D1;
@@ -94,7 +94,7 @@
   --glass-shadow: 0 12px 32px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.4);
   --glass-track: rgb(255 255 255 / 0.1);
   --poster-wash: #4A1FC4;
-  --poster-photo: url(/halftone/placeholder-hand-dark.jpg);
+  --poster-photo: url(/halftone/hand-crimp-dark.jpg);
   --yours-tint: color-mix(in srgb, var(--indigo) 16%, var(--bg));
   --bar: #B38BFF;
   --ink-yours-text: #B38BFF;
