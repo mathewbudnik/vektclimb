@@ -883,6 +883,12 @@ export type Sent = z.infer<typeof SentSchema>;
 export const GymPopularitySchema = z.object({ since: z.string(), climbs: z.record(z.string(), z.number().int()) });
 export type GymPopularity = z.infer<typeof GymPopularitySchema>;
 
+// ---------- GET /api/gyms/:slug/crew-tonight ----------
+
+/** The viewer's crew's sends at this gym today (gym time): sends per climb, total sends, and how many climbers. */
+export const CrewTonightSchema = z.object({ climbs: z.record(z.string(), z.number().int()), sends: z.number().int(), climbers: z.number().int() });
+export type CrewTonight = z.infer<typeof CrewTonightSchema>;
+
 // ---------- POST /api/climbs/:id/scout ----------
 
 export const StyleIdSchema = z.enum(STYLE_IDS);

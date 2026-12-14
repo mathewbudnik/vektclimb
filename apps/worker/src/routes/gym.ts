@@ -1,8 +1,11 @@
 // Public gym geometry and climbs (spec §4.4 MAP, §8.3). Read-only; no user data.
 import { Hono, type Context } from 'hono';
 import { buildIsoPrism, isoProject, joinSeams, type IsoWall, type Pt } from '@vekt/geometry';
-import { SCOUT_CAP, GymSlugSchema, type GymPopularity, PadsSchema, gradeLabelOf, type WallKind, type ClimbScoutDTO, type GymClimb, type Bounty, type GymPayload, type GymState, type GymWall, type Pads } from '@vekt/shared';
-import { getAuth } from '../auth';
+import { SCOUT_CAP, GymSlugSchema, type GymPopularity, type CrewTonight, PadsSchema, gradeLabelOf, type WallKind, type ClimbScoutDTO, type GymClimb, type Bounty, type GymPayload, type GymState, type GymWall, type Pads } from '@vekt/shared';
+import { getAuth, requirePlayer } from '../auth';
+import { blockedWith } from '../blocks';
+import { crewOf } from '../feed/audience';
+import { inChunks, marks } from '../names';
 import { weekOf } from '@vekt/engine';
 import { ensureBounties } from '../bounties';
 import { gameOn } from '../game';
@@ -11,7 +14,7 @@ import type { Env } from '../index';
 import { topCrews } from './crew';
 import { validFloorLines, validParts, validZone } from '../db/snapshot';
 import { hiddenGradeSets } from '../setter/climberView';
-import { localDay } from '../visits';
+import { gymNoonMs, localDay } from '../visits';
 import { REAL_SEND } from './climb';
 
 /** Wall height in plan units; matches the height the iso pins were built at (seed). */
@@ -389,6 +392,64 @@ gymRoutes.get('/:slug/popularity', async (c) => {
     climbers.set(r.climb_id, set);
   }
   return c.json({ since: new Date(since).toISOString(), climbs: Object.fromEntries([...climbers].map(([id, u]) => [id, u.size])) } satisfies GymPopularity);
+});
+
+/**
+ * Signed in: the climbs the viewer's crew sent today (the gym's calendar day), as counts. Who may count is the feed's
+ * Crew view (feed/visible.ts): the viewer and their crewmates, nobody across a block either way, no deleted account or game
+ * character, a crewmate's private session only for its owner, and a hidden or held name still counts (a crewmate sees it).
+ * Sends count as on the climb page (REAL_SEND), once per climber per climb. No crew reads as empty, as the feed's Crew view does.
+ */
+gymRoutes.get('/:slug/crew-tonight', async (c) => {
+  const player = await requirePlayer(c);
+  c.header('Cache-Control', 'private, no-store');
+  const slug = GymSlugSchema.safeParse(c.req.param('slug'));
+  if (!slug.success) return c.json({ error: 'bad_slug' }, 400);
+  const db = c.env.DB;
+  const gym = await db.prepare('SELECT id, slug, timezone FROM gyms WHERE slug = ?').bind(slug.data).first<{ id: string; slug: string; timezone: string }>();
+  if (!gym) return c.json({ error: 'gym_not_found' }, 404);
+  const empty: CrewTonight = { climbs: {}, sends: 0, climbers: 0 };
+  const crew = await crewOf(db, player.id);
+  if (crew.size === 0) return c.json(empty);
+  const blocked = await blockedWith(db, player.id);
+  const authors = [player.id, ...[...crew].filter((id) => !blocked.has(id))];
+  const now = Date.now();
+  const today = localDay(now, gym.timezone);
+  // Local midnight is at most 13 hours before local noon, whatever the zone and DST; the exact day is checked per send below.
+  const from = gymNoonMs(today, gym.timezone) - 13 * 3_600_000;
+  const [sends, priv] = await Promise.all([
+    inChunks(authors, async (chunk) => {
+      const { results } = await db
+        .prepare(
+          `SELECT a.climb_id, a.user_id, a.effective_at AS at
+           FROM ascents a JOIN climbs c ON c.id = a.climb_id JOIN sets s ON s.id = c.set_id JOIN players p ON p.id = a.user_id
+           WHERE a.user_id IN (${marks(chunk.length)}) AND a.gym_id = ? AND a.effective_at >= ? AND s.status != 'archived' AND c.removed_at IS NULL
+             AND p.is_character = 0 AND p.deleted_at IS NULL AND ${REAL_SEND}`,
+        )
+        .bind(...chunk, gym.id, from, now)
+        .all<{ climb_id: string; user_id: string; at: number }>();
+      return results;
+    }),
+    inChunks(authors, async (chunk) => {
+      const { results } = await db
+        .prepare(`SELECT user_id FROM session_privacy WHERE private = 1 AND gym_slug = ? AND day = ? AND user_id IN (${marks(chunk.length)})`)
+        .bind(gym.slug, today, ...chunk)
+        .all<{ user_id: string }>();
+      return results;
+    }),
+  ]);
+  const privateToday = new Set(priv.map((r) => r.user_id));
+  const byClimb = new Map<string, Set<string>>();
+  for (const r of sends) {
+    if (localDay(r.at, gym.timezone) !== today) continue;
+    if (r.user_id !== player.id && privateToday.has(r.user_id)) continue;
+    const set = byClimb.get(r.climb_id) ?? new Set<string>();
+    set.add(r.user_id);
+    byClimb.set(r.climb_id, set);
+  }
+  const climbs = Object.fromEntries([...byClimb].map(([id, u]) => [id, u.size]));
+  const climbers = new Set([...byClimb.values()].flatMap((u) => [...u]));
+  return c.json({ climbs, sends: Object.values(climbs).reduce((a, b) => a + b, 0), climbers: climbers.size } satisfies CrewTonight);
 });
 
 const room = (env: Env, slug: string) => env.GYM_ROOM.get(env.GYM_ROOM.idFromName(slug));
