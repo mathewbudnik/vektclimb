@@ -11,7 +11,8 @@ Poster text contrast, measured from the rendered pixels at both widths in all th
 | `map` | The map signed in, with the local worker's own data (game on) |
 | `map-plain`, `petal`, `bar` | A mocked game-off gym with two sends today, set up the way `e2e/petal-log.spec.ts` does: map at rest, hold menu open on Send, the bar after the send |
 | `climb` | A climb's page |
-| `gym`, `feed`, `you`, `settings` | Those tabs with content |
+| `gym`, `you`, `settings` | Those tabs with content |
+| `feed` | The Feed tab as the local test climber sees it. That climber follows nobody, so this is the empty state too; Feed with session cards is not in the set |
 | `feed-empty` | Feed before you follow anyone (the feed answer is emptied in the browser; the people are real rows from the local data) |
 
 ## Calls made (each can be vetoed)
@@ -45,4 +46,4 @@ Poster text contrast, measured from the rendered pixels at both widths in all th
 ## Tests at that commit
 
 - Typecheck clean; 3,282 unit tests pass.
-- Full e2e, phone and desktop projects: 1,044 passed, 45 failed, 191 skipped. 41 of the 45 also fail on `main` (the run another session made the same hour). The 4 that were new (check-in "top bar keeps its height", onboarding "Close goes to the map", each at both widths) were fixed and those specs rerun; the full suite was not rerun after that fix.
+- Full e2e, phone and desktop projects: 1,044 passed, 45 failed, 191 skipped. 41 of the 45 are on the 2026-12-12 list of tests that already failed on `main` (22 tests, each at both widths, less three that passed here). The other 4 were caused by this branch (check-in "the top bar keeps its height", onboarding "the gym step has a Close that goes to the map", each at both widths); both were fixed and those specs rerun green. The full suite was not rerun after that two-line fix.
