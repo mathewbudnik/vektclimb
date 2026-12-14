@@ -5,14 +5,16 @@ Last updated: 2026-12-13.
 
 ## Live now
 
-vektclimb.com runs `main` at `721d1044`, deployed 2026-12-12 (version `715360ad`). That deploy brought the setter map's wall colours (#108) and the docs PR #106; the one before it (`d34dd79e`, version `bccee96c`) brought the wall colours (#105) and the docs PR #104; the one before that (`e599f125`, version `1af9c91c`) brought the twist-start change (#103) and the docs PR #102; the one before that (`1df7ae49`, version `61ea34fc`) brought the territory-core work (#91), the `CLAUDE.md` rewrite (#99) and the docs PRs #97, #100 and #101. Every migration in `apps/worker/migrations/` is applied on the live database, up to 0079. 0042 stays off `main` for the setter history import. Production runs with `GAME_OFF_GYMS="*"`, so the territory game is off at every gym.
+vektclimb.com runs `main` at `420c8d91`, deployed 2026-12-13 (version `1533253f`). That deploy brought everything under "Deployed 2026-12-13" below and turned the territory game on at Silver Street (#107); the one before it (`721d1044`, version `715360ad`) brought the setter map's wall colours (#108) and the docs PR #106; the one before it (`d34dd79e`, version `bccee96c`) brought the wall colours (#105) and the docs PR #104; the one before that (`e599f125`, version `1af9c91c`) brought the twist-start change (#103) and the docs PR #102; the one before that (`1df7ae49`, version `61ea34fc`) brought the territory-core work (#91), the `CLAUDE.md` rewrite (#99) and the docs PRs #97, #100 and #101. Every migration in `apps/worker/migrations/` is applied on the live database, up to 0079. 0042 stays off `main` for the setter history import. Production runs with `GAME_OFF_GYMS="memorial,katy"`, so the territory game is on at Silver Street only (owner, 2026-12-13). To turn it off again, set `"*"` back in `apps/worker/wrangler.jsonc` and deploy.
 
-### On `main`, not deployed (merged 2026-12-13)
+### Deployed 2026-12-13
 
-`main` after #118 is `9c23ee5c`. None of this is on vektclimb.com yet.
+Checked on the live site signed out, at phone and desktop width: the map loads with the glass gym capsule and tab bar, Silver Street shows the Crew and Individual switch and "Crown open", Memorial City shows neither, and `/welcome` shows the poster. The console shows the signed-out 401 from `/api/me` and one "unknown error occurred when fetching the script" in the built-in browser, cause not found (`/sw.js` answers 200). Nothing was checked signed in or on a real phone: the race line, result line, goals and a petal send with the game on are unverified on the live site.
+
+- **Territory game on at Silver Street (#107):** config only. The race line above Log send, the result line after a send, wall races on the Log list, today's three goals, and takes on the map and feed. Memorial City and Katy stay off.
 
 - **shadcn tool for sessions (#113):** `.mcp.json` at the repo root. Not confirmed to connect.
-- **Petal hold menu (#114):** press and hold a climb on the map to open a three-petal menu (Send, Flash, Try) and flick to log. This is the climber quick log only. A map send skips the full-screen send moment, so there is no first-ascent naming, tags or note from it, and first-ascent credit on the server is not confirmed. Not tried on a real phone.
+- **Petal hold menu (#114):** press and hold a climb on the map to open a three-petal menu (Send, Flash, Try) and flick to log. This is the climber quick log only. A map send skips the full-screen send moment, so there is no first-ascent naming, tags or note from it. It logs through the same queue as the wall sheet, so XP and takes are paid. Not tried on a real phone.
 - **Accent switch (#115):** Settings, Appearance, "Accent colour (beta)": Indigo, Momentum orange or Momentum soft. Glass tab bar.
 - **Halftone photo set (#116):** nine generated climbing pictures in `apps/web/public/halftone/`, light and dark, with the mock-up rounds in `docs/prototypes/halftone/`.
 - **End-to-end fixes (#117):** the suite went from 43 failed to none that fail every time. Two app fixes (the gym picker gets keyboard focus back; the check-in date field is 44 px tall), and the send sheet keeps the wall in view on a phone before the level loads too (owner, 2026-12-13). Two tests fail now and then: `spray-reset.spec.ts:250` and `map.spec.ts:366`, both at phone width.
@@ -64,7 +66,7 @@ vektclimb.com runs `main` at `721d1044`, deployed 2026-12-12 (version `715360ad`
 - **Territory at the core (#91)**, plan `docs/superpowers/specs/2026-12-12-territory-core-design.md`. The game drives the logbook (owner, 2026-12-12).
   - with the game on: the climb page says what a send did (+XP, which wall it took), the Log list shows each wall's race, a race line sits above Log send, and today's three goals show on the session pill, after Done and on today's session page
   - with the game on or off: a grade path on You (Sent, 5 sends and Flash per grade, with the next step lit)
-  - production still has `GAME_OFF_GYMS="*"`, so only the grade path shows today; turning the game on at Silver Street (plan step 6) is the owner's call
+  - the game went on at Silver Street on 2026-12-13 (#107, plan step 6)
 
 - **Wall colours (#105):** on the plain (game-off) climber map, each wall is painted in its real colour, picked from the owner's photos, with smaller white and grey shapes: Hummingbird and Wave Wall blue; Comp Wall, Geo and Arch green; Pearl white. The floor dots, grid, floor lines, dashed zone outlines and paper grain are gone; each zone sits on a flat pad. The setter gym map (Map and Plan pages) is painted the same way (#108); a picked wall there stays indigo. Not looked at on the live setter map (needs a sign-in) or for Memorial.
 
