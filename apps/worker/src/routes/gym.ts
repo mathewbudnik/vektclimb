@@ -1,7 +1,7 @@
 // Public gym geometry and climbs (spec §4.4 MAP, §8.3). Read-only; no user data.
 import { Hono, type Context } from 'hono';
 import { buildIsoPrism, isoProject, joinSeams, type IsoWall, type Pt } from '@vekt/geometry';
-import { SCOUT_CAP, GymSlugSchema, PadsSchema, gradeLabelOf, type WallKind, type ClimbScoutDTO, type GymClimb, type Bounty, type GymPayload, type GymState, type GymWall, type Pads } from '@vekt/shared';
+import { SCOUT_CAP, GymSlugSchema, type GymPopularity, PadsSchema, gradeLabelOf, type WallKind, type ClimbScoutDTO, type GymClimb, type Bounty, type GymPayload, type GymState, type GymWall, type Pads } from '@vekt/shared';
 import { getAuth } from '../auth';
 import { weekOf } from '@vekt/engine';
 import { ensureBounties } from '../bounties';
@@ -11,6 +11,8 @@ import type { Env } from '../index';
 import { topCrews } from './crew';
 import { validFloorLines, validParts, validZone } from '../db/snapshot';
 import { hiddenGradeSets } from '../setter/climberView';
+import { localDay } from '../visits';
+import { REAL_SEND } from './climb';
 
 /** Wall height in plan units; matches the height the iso pins were built at (seed). */
 export const WALL_HEIGHT = 40;
@@ -343,6 +345,50 @@ gymRoutes.get('/:slug', async (c) => {
     }
   }
   return c.json(await loadGymPayload(c.env.DB, gym, viewerId, c.env));
+});
+
+const POPULARITY_DAYS = 7;
+
+/**
+ * Public: real sends per live climb over the last 7 days, counts only. A send is counted as the climb page counts it
+ * (REAL_SEND: not deleted, past any hold, a repeat only when its first send was deleted; no character or deleted account),
+ * once per climber per climb, and, as the feed does, not when it belongs to a private session. Blocks are per viewer
+ * and this is the same for everyone, so they do not apply. One read on ascents_gym_logged_idx (gym_id, logged_at);
+ * effective_at is never later than logged_at, so a send climbed in the window was logged in it.
+ */
+gymRoutes.get('/:slug/popularity', async (c) => {
+  const slug = GymSlugSchema.safeParse(c.req.param('slug'));
+  if (!slug.success) return c.json({ error: 'bad_slug' }, 400);
+  const db = c.env.DB;
+  const gym = await db.prepare('SELECT id, slug, timezone FROM gyms WHERE slug = ?').bind(slug.data).first<{ id: string; slug: string; timezone: string }>();
+  if (!gym) return c.json({ error: 'gym_not_found' }, 404);
+  c.header('Cache-Control', 'public, max-age=60');
+  const now = Date.now();
+  const since = now - POPULARITY_DAYS * 86_400_000;
+  const [sends, priv] = await Promise.all([
+    db
+      .prepare(
+        `SELECT a.climb_id, a.user_id, a.effective_at AS at
+         FROM ascents a JOIN climbs c ON c.id = a.climb_id JOIN sets s ON s.id = c.set_id JOIN players p ON p.id = a.user_id
+         WHERE a.gym_id = ? AND a.logged_at >= ? AND a.effective_at >= ? AND s.status != 'archived' AND c.removed_at IS NULL
+           AND p.is_character = 0 AND p.deleted_at IS NULL AND ${REAL_SEND}`,
+      )
+      .bind(gym.id, since, since, now)
+      .all<{ climb_id: string; user_id: string; at: number }>(),
+    db
+      .prepare('SELECT user_id, day FROM session_privacy WHERE private = 1 AND gym_slug = ? AND day >= ?')
+      .bind(gym.slug, localDay(since - 86_400_000, gym.timezone))
+      .all<{ user_id: string; day: string }>(),
+  ]);
+  const privateDays = new Set(priv.results.map((r) => `${r.user_id}|${r.day}`));
+  const climbers = new Map<string, Set<string>>();
+  for (const r of sends.results) {
+    if (privateDays.has(`${r.user_id}|${localDay(r.at, gym.timezone)}`)) continue;
+    const set = climbers.get(r.climb_id) ?? new Set<string>();
+    set.add(r.user_id);
+    climbers.set(r.climb_id, set);
+  }
+  return c.json({ since: new Date(since).toISOString(), climbs: Object.fromEntries([...climbers].map(([id, u]) => [id, u.size])) } satisfies GymPopularity);
 });
 
 const room = (env: Env, slug: string) => env.GYM_ROOM.get(env.GYM_ROOM.idFromName(slug));

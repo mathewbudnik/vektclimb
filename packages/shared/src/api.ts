@@ -877,6 +877,12 @@ export type Projects = z.infer<typeof ProjectsSchema>;
 export const SentSchema = z.object({ climbIds: z.array(z.string()) });
 export type Sent = z.infer<typeof SentSchema>;
 
+// ---------- GET /api/gyms/:slug/popularity ----------
+
+/** Public: how many real sends each live climb had in the last 7 days. Counts only, no names. Climbs with none are absent. */
+export const GymPopularitySchema = z.object({ since: z.string(), climbs: z.record(z.string(), z.number().int()) });
+export type GymPopularity = z.infer<typeof GymPopularitySchema>;
+
 // ---------- POST /api/climbs/:id/scout ----------
 
 export const StyleIdSchema = z.enum(STYLE_IDS);
