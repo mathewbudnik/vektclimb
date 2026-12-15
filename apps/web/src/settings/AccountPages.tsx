@@ -153,14 +153,19 @@ export function DeletePage({ onDeleted }: { onDeleted: () => Promise<void> | voi
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [exportLine, setExportLine] = useState('');
+  const [exporting, setExporting] = useState(false);
 
   async function exportFirst() {
     if (isNative()) return void openInBrowser(WEB_SETTINGS);
+    // One download at a time, as the Settings page's Download does.
+    setExporting(true);
     setExportLine('');
     try {
       await downloadMyData();
     } catch {
       setExportLine('Couldn’t download. Try again.');
+    } finally {
+      setExporting(false);
     }
   }
 
@@ -193,7 +198,7 @@ export function DeletePage({ onDeleted }: { onDeleted: () => Promise<void> | voi
       </ul>
       <GroupNote>You have 30 days to change your mind by signing back in.</GroupNote>
       <div className="mx-4 mt-6 flex flex-col gap-3">
-        <FillButton plain onTap={() => void exportFirst()} name="export-first" className="w-full">
+        <FillButton plain disabled={exporting} onTap={() => void exportFirst()} name="export-first" className="w-full">
           {isNative() ? 'Export first on vektclimb.com' : 'Export first'}
         </FillButton>
         {exportLine && (
