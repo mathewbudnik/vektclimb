@@ -50,3 +50,11 @@ Press and hold a grade chip on the climber map (the Individual Map and the Log s
 - `[data-log-bar="send|try|note"]` with `data-log-phase="held|posting|saved|queued|failed"` (sends only) — the bar after a log. A send waits 6 s with Undo showing, then posts. `[data-log-bar-title]` and `[data-log-bar-sub]` are its two lines.
 - `[data-log-undo]` — takes the send (or the try) back. `[data-log-details]` — posts a held send at once and opens the climb page at `#rate`.
 - `[data-petal-side="right|left"]` — the two options in Settings for which side the menu opens (stored as `vekt.petalSide`, `right` by default).
+
+## 6. Map-first gym view, behind a switch (`2026-12-14`)
+Off by default. `?mapfirst=1` (or localStorage `vekt.mapfirst` = `1`) turns it on; with it off none of these exist. At the whole-gym zoom each zone is a segment along the top edge of its wall, in the wall's colour (medium strength, from the shared wall table), with its graded climb count beside it. `apps/web/e2e/map-zones.spec.ts` asserts on these:
+- `[data-map-overlay="gym|wall|zone"]` — GymMap's overlay layer; the value is the camera's zoom level (`zoomLevel` in `map/camera.ts`: zone from 2.4 times the fitting zoom, wall from about 1.55 times).
+- `[data-zone-edges="gym|wall|zone"]` — the zone layer inside it (same level value).
+- `[data-zone-edge="<wall id>"]` — one SVG path per stretch of a zone's top edge; `stroke` is the wall's accent, `data-family` its colour family. A zone with no colour family has none.
+- `[data-zone-count="<wall id>"]` — the zone's graded climb count. Left out where it would land on another count (the segment stays), and at zone level, where the climbs themselves show.
+- Gym view shows no `[data-climbs-left]` chips; they return at zone level, as before.
