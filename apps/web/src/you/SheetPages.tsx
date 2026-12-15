@@ -6,7 +6,7 @@
 // Pages under the top one stay mounted, hidden, so each keeps what it was showing (the Climber DNA unravelled, a Show
 // all) and Back puts it where it was scrolled. Escape steps back a page before the sheet closes, as the climb and feed
 // sheets do. Scrolling a page down folds the header's second line away (adaptive chrome). Signed out (or with the
-// profile not finished), the You sheet opens at half height: it holds one line and one pill.
+// profile not finished), each of these sheets opens at half height: it holds one line and one pill.
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { motion, useReducedMotion } from 'motion/react';
@@ -56,7 +56,7 @@ function scrollerOf(el: HTMLElement | null): HTMLElement | null {
   return null;
 }
 
-/** Signed out, or signed in with the profile not finished: the You sheet has one line and a pill to show. */
+/** Signed out, or signed in with the profile not finished: the sheet (you, a climber, a session) has one line and a pill to show. */
 const outside = (me: ReturnType<typeof useMe>) => me.isSuccess && me.data?.profileComplete !== true;
 
 export function SheetPages({ name, first, startDetent, onClose }: { name: string; first: SheetPage; startDetent: Detent; onClose: () => void }) {
@@ -64,15 +64,14 @@ export function SheetPages({ name, first, startDetent, onClose }: { name: string
   const qc = useQueryClient();
   const me = useMe();
   const reduced = useReducedMotion() ?? false;
-  const mine = first.kind === 'profile' && first.userId === undefined;
-  const [detent, setDetentNow] = useState<Detent>(() => (mine && outside(me) ? 'half' : startDetent));
+  const [detent, setDetentNow] = useState<Detent>(() => (outside(me) ? 'half' : startDetent));
   // Once the climber has dragged the sheet, it stays where they put it.
   const dragged = useRef(false);
   const setDetent = useCallback((d: Detent) => {
     dragged.current = true;
     setDetentNow(d);
   }, []);
-  const signedOutNow = mine && outside(me);
+  const signedOutNow = outside(me);
   useEffect(() => {
     if (signedOutNow && !dragged.current) setDetentNow('half');
   }, [signedOutNow]);
