@@ -56,7 +56,9 @@ const FEED = {
   nextBefore: null, caughtUp: true, suggestions: null,
 };
 const FEED_EMPTY = { cards: [], nextBefore: null, caughtUp: true, suggestions: [person('lena', 'Lena Ortiz', 'V6', false), person('sam', 'Sam Patel', 'V5', false), person('kai', 'Kai Moreno', 'V4', false)] };
-const detailClimbs = [...climbsOn('Zone 14').slice(0, 4).map((c) => ['Zone 14', c]), ...climbsOn('Zone 8').slice(0, 4).map((c) => ['Zone 8', c])];
+// Nine climbs for the nine sends the post shows (eight grade chips and one more).
+const detailClimbs = [...climbsOn('Zone 14').slice(0, 4).map((c) => ['Zone 14', c]), ...climbsOn('Zone 8').slice(0, 5).map((c) => ['Zone 8', c])];
+if (detailClimbs.length !== 9) throw new Error(`fixture has ${detailClimbs.length} climbs for 9 sends`);
 const DETAIL = {
   id: sid(lena, NOW - 1.5 * H), person: lena, own: false, private: false, gym: 'sst', day: dayOf(NOW - 1.5 * H), startAt: NOW - 3.5 * H, minutes: 112,
   sends: 9, flashes: 2, hardest: 'V6', piecesTaken: [], pieceNames: [],
@@ -135,18 +137,37 @@ async function takeMap(w, h) {
 }
 
 const preview = (q) => `http://localhost:${PORT}/lab/preview/social${q}`;
+// The header's round buttons, by the kit's names, in their sheet.
+const BACK = (sheet) => `[data-sheet="${sheet}"] [data-control="back"]`;
+const MORE = (sheet) => `[data-sheet="${sheet}"] [data-control="more"]`;
+const CLOSE = (sheet) => `[data-sheet="${sheet}"] [data-control="close"]`;
+const openSession = async (p) => {
+  await p.locator('[data-feed-post="session"] > button').first().click();
+  await p.waitForSelector('[data-glass-session]');
+  await sleep(700);
+};
+const pick = async (p, name) => {
+  await p.getByRole('menuitem', { name }).click();
+  await sleep(900);
+};
 const scroller = (sel) => `document.querySelector('${sel}').parentElement`;
 const shots = {
   feed: { url: '?s=feed', wait: '[data-feed-posts]' },
   'feed-scrolled': { url: '?s=feed', wait: '[data-feed-posts]', act: async (p) => { await p.evaluate(`${scroller('[data-feed-sheet]')}.scrollTop = 520`); await sleep(700); } },
   'feed-empty': { url: '?s=feed', wait: '[data-feed-empty]', opts: { feed: FEED_EMPTY } },
   'feed-session': { url: '?s=feed', wait: '[data-feed-posts]', act: async (p) => { await p.locator('[data-feed-post="session"] > button').first().click(); await p.waitForSelector('[data-glass-session]'); await sleep(900); } },
+  'feed-session-menu': { url: '?s=feed', wait: '[data-feed-posts]', act: async (p) => { await openSession(p); await p.locator(MORE('feed')).click(); await p.waitForSelector('[data-session-menu]'); await sleep(900); } },
+  'feed-report': { url: '?s=feed', wait: '[data-feed-posts]', act: async (p) => { await openSession(p); await p.locator(MORE('feed')).click(); await pick(p, 'Report Lena Ortiz'); await p.waitForSelector('[data-safety-page="report"]'); } },
   'feed-session-comments': { url: '?s=feed', wait: '[data-feed-posts]', act: async (p) => { await p.locator('[data-feed-post="session"] > button').first().click(); await p.waitForSelector('[data-session-comments]'); await p.evaluate(`${scroller('[data-feed-sheet]')}.scrollTop = 9999`); await sleep(700); } },
   projects: { url: '?s=projects', wait: '[data-projects-lists] [data-row]' },
   'projects-lists': { url: '?s=projects', wait: '[data-projects-lists] [data-row]', act: async (p) => { await p.evaluate(`${scroller('[data-projects-sheet]')}.scrollTop = 9999`); await sleep(700); } },
   'projects-empty': { url: '?s=projects', wait: '[data-projects-empty]', opts: { projects: { open: [], sent: [], tries: 0 }, lists: { lists: [] } } },
   'projects-list': { url: '?s=projects', wait: '[data-projects-lists] [data-row]', act: async (p) => { await p.locator('[data-row="list-l1"]').click(); await p.waitForSelector('[data-list-page]'); await sleep(900); } },
-  'projects-list-menu': { url: '?s=projects&list=l1', wait: '[data-list-page]', act: async (p) => { await p.locator('[data-control="list-more"]').click(); await p.waitForSelector('[data-list-menu]'); await sleep(900); } },
+  'projects-list-menu': { url: '?s=projects&list=l1', wait: '[data-list-page]', act: async (p) => { await p.locator(MORE('projects')).click(); await p.waitForSelector('[data-list-menu]'); await sleep(900); } },
+  'projects-list-rename': { url: '?s=projects&list=l1', wait: '[data-list-page]', act: async (p) => { await p.locator(MORE('projects')).click(); await pick(p, 'Rename'); await p.waitForSelector('[data-list-name-form]'); } },
+  'projects-list-edit': { url: '?s=projects&list=l1', wait: '[data-list-page]', act: async (p) => { await p.locator(MORE('projects')).click(); await pick(p, 'Remove climbs'); await p.waitForSelector('[data-control="list-remove"]'); } },
+  'projects-list-delete': { url: '?s=projects&list=l1', wait: '[data-list-page]', act: async (p) => { await p.locator(MORE('projects')).click(); await pick(p, 'Delete list'); await p.waitForSelector('[data-list-delete]'); } },
+  'projects-newlist': { url: '?s=projects', wait: '[data-projects-lists] [data-row]', act: async (p) => { await p.locator('[data-new-list]').click(); await p.waitForSelector('[data-list-name-form]'); await p.evaluate(`${scroller('[data-projects-sheet]')}.scrollTop = 9999`); await sleep(900); } },
   // Dragged down by the handle to the half detent: the map shows above it.
   'feed-half': { url: '?s=feed', wait: '[data-feed-posts]', act: async (p) => { const bx = await p.locator('[data-sheet-handle]').boundingBox(); const x = bx.x + bx.width / 2; await p.mouse.move(x, bx.y + 20); await p.mouse.down(); for (let i = 1; i <= 10; i++) { await p.mouse.move(x, bx.y + 20 + i * 34); await sleep(50); } await sleep(400); await p.mouse.up(); await sleep(1200); } },
   // The real routes with the switch on (no preview page): what the shell shows today at /lists and /feed.
@@ -254,9 +275,9 @@ if (want.includes('click')) {
     await p.evaluate((sel) => document.querySelector(sel).click(), `${lenaPost} > button`);
     await p.waitForSelector('[data-feed-sheet="session"] [data-glass-session]', { timeout: 5000 });
     const head = await p.locator('[data-sheet]').innerText();
-    ok(head.includes('Lena Ortiz') && head.includes('Silver Street · Today · 1 h 52 min'), 'session header');
+    ok(head.includes('Lena Ortiz') && head.includes('Silver Street · Today · 1h 52m'), `session header ${JSON.stringify(head.slice(0, 80))}`);
     ok(/1h ago|\dm ago/.test(await p.locator('[data-session-comment]').first().innerText()), 'comment time is not relative');
-    await p.locator('[data-control="session-back"]').click();
+    await p.locator(BACK('feed')).click();
     await p.waitForSelector('[data-feed-sheet="feed"] [data-feed-posts]', { timeout: 3000 });
     await sleep(500);
     const after = await p.evaluate(sc);
@@ -271,6 +292,43 @@ if (want.includes('click')) {
     ok((await p.locator('[data-preview-closed]').count()) === 0, 'the first Escape closed the sheet');
     await p.keyboard.press('Escape');
     await p.waitForSelector('[data-preview-closed]', { timeout: 3000 });
+  });
+
+  await step('More in a session: a tap on the dimmed page closes the menu and leaves the sheet where it was', async (p) => {
+    await openFeed(p);
+    await openLena(p);
+    const top = async () => (await p.locator('[data-sheet="feed"]').boundingBox()).y;
+    const before = await top();
+    await p.locator(MORE('feed')).click();
+    await p.waitForSelector('[data-session-menu]', { timeout: 3000 });
+    // Down on the scrim, a drag's worth of travel, then up: the menu closes, and the sheet must not follow the pointer.
+    await p.mouse.move(195, 760);
+    await p.mouse.down();
+    await p.mouse.move(195, 800, { steps: 6 });
+    await p.mouse.up();
+    await p.waitForSelector('[data-session-menu]', { state: 'detached', timeout: 3000 });
+    await sleep(600);
+    ok(Math.abs((await top()) - before) < 2, `sheet moved ${before} -> ${await top()}`);
+    ok((await p.locator('[data-feed-sheet="session"]').count()) === 1, 'left the session');
+  });
+
+  await step('Report from a session pushes inside the sheet (no sheet over it); Escape and Back return to the session', async (p) => {
+    await openFeed(p);
+    await openLena(p);
+    await p.locator(MORE('feed')).click();
+    await p.getByRole('menuitem', { name: 'Report Lena Ortiz' }).click();
+    await p.waitForSelector('[data-feed-sheet="safety"] [data-safety-page="report"]', { timeout: 3000 });
+    // The old safety sheet (safety/PersonMenu's, [data-person-sheet]) used to open over the glass one.
+    ok((await p.locator('[data-person-sheet]').count()) === 0 && (await p.locator('[data-sheet]').count()) === 1, 'a second sheet opened');
+    const head = await p.locator('[data-sheet="feed"]').innerText();
+    ok(head.startsWith('Report') && head.includes('Lena Ortiz'), `report header ${JSON.stringify(head.slice(0, 40))}`);
+    await p.keyboard.press('Escape');
+    await p.waitForSelector('[data-feed-sheet="session"] [data-glass-session]', { timeout: 3000 });
+    await p.locator(MORE('feed')).click();
+    await p.getByRole('menuitem', { name: 'Block Lena Ortiz' }).click();
+    await p.waitForSelector('[data-safety-page="block"]', { timeout: 3000 });
+    await p.locator(BACK('feed')).click();
+    await p.waitForSelector('[data-feed-sheet="session"] [data-glass-session]', { timeout: 3000 });
   });
 
   await step('a climb in the session opens /climb/$id', async (p) => {
@@ -298,17 +356,29 @@ if (want.includes('click')) {
     await p.evaluate(() => document.querySelector('[data-row="list-l1"]').click());
     await p.waitForSelector('[data-projects-sheet="list"] [data-list-page]', { timeout: 5000 });
     ok((await p.locator('[data-list-name]').innerText()).includes('Board ideas'), 'list name');
-    await p.locator('[data-control="list-back"]').click();
+    await p.locator(BACK('projects')).click();
     await p.waitForSelector('[data-projects-sheet="projects"] [data-projects-lists] [data-row]', { timeout: 3000 });
     await sleep(500);
     const after = await p.evaluate(sc);
     ok(before > 100 && Math.abs(after - before) < 4, `scroll ${before} -> ${after}`);
   });
 
+  await step('Report this list on someone else\'s list pushes inside the Projects sheet; Back returns to the list', async (p) => {
+    await p.route('**/api/lists/l3', (r) => json(r, { ...LIST, id: 'l3', name: 'Sam\'s warm-ups', own: false, public: true, owner: { id: 'sam', name: 'Sam Patel' } }));
+    await p.goto(preview('?s=projects&list=l3'));
+    await p.waitForSelector('[data-list-page="l3"]', { timeout: 15000 });
+    await p.locator(MORE('projects')).click();
+    await p.getByRole('menuitem', { name: 'Report this list' }).click();
+    await p.waitForSelector('[data-projects-sheet="safety"] [data-safety-page="report"]', { timeout: 3000 });
+    ok((await p.locator('[data-person-sheet]').count()) === 0 && (await p.locator('[data-sheet]').count()) === 1, 'a second sheet opened');
+    await p.locator(BACK('projects')).click();
+    await p.waitForSelector('[data-projects-sheet="list"] [data-list-page="l3"]', { timeout: 3000 });
+  });
+
   await step('switch on, at /feed: close lands on the map at /', async (p) => {
     await p.goto(`http://localhost:${PORT}/feed?mapfirst=1`);
     await p.waitForSelector('[data-feed-posts]', { timeout: 15000 });
-    await p.locator('[data-control="feed-close"]').click();
+    await p.locator(CLOSE('feed')).click();
     await p.waitForURL(pathIs('/'), { timeout: 5000 });
   });
 
