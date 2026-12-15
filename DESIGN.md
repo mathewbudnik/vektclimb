@@ -59,7 +59,7 @@ If a proven pattern clashes with a rule below, the proven pattern wins and `DESI
 
 ## Light and dark modes (owner, 2026-11-29; colours rewritten 2026-12-06)
 
-*Superseded 2026-12-14: dark mode only, light mode is scrapped; see "2026-12-14: map-first climber app". Kept as history until build step 12 removes light mode from the code.*
+*Superseded 2026-12-14: dark mode only, light mode is scrapped; see "2026-12-14: map-first climber app". Done: build step 12 removed light mode from the code on 2026-12-14 (`html` keeps a fixed `data-theme="dark"` that nothing reads, and an old saved `vekt.theme` is ignored). Kept below as history.*
 
 Two modes: Light (white) and Dark (neutral near-black). The periwinkle and aubergine canvases were retired in the Strava pass on 2026-12-06. Mode mechanics: `docs/superpowers/specs/2026-11-29-light-dark-modes-design.md`. Colours: `docs/superpowers/specs/2026-12-06-strava-pass-design.md`.
 
