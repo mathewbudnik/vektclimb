@@ -1,6 +1,6 @@
 import { projector } from '@vekt/geometry';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_ANGLE, TWIST_GATE, clampCamera, fitTo, flingVelocity, hold, nearestTurn, openingAngle, pinchOf, pinchStep, planUnder, snapAngle, twistPast, viewOf, type Camera } from './camera';
+import { DEFAULT_ANGLE, TWIST_GATE, clampCamera, fitTo, flingVelocity, hold, nearestTurn, openingAngle, pinchOf, pinchStep, planUnder, snapAngle, twistPast, viewOf, zoomLevel, type Camera } from './camera';
 import type { Box, Pt } from './model';
 
 const SCREEN: [number, number] = [390, 760];
@@ -206,5 +206,21 @@ describe('flingVelocity', () => {
   });
   it('is zero when the finger rested before letting go', () => {
     expect(flingVelocity([{ t: 0, p: [0, 0] }, { t: 50, p: [80, 0] }], 300)).toEqual([0, 0]);
+  });
+});
+
+describe('zoomLevel', () => {
+  it('names gym, wall and zone from the zoom against the fitting zoom', () => {
+    expect(zoomLevel(1, 1)).toBe('gym');
+    expect(zoomLevel(1.5, 1)).toBe('gym');
+    expect(zoomLevel(1.6, 1)).toBe('wall');
+    expect(zoomLevel(2.39, 1)).toBe('wall');
+    expect(zoomLevel(2.4, 1)).toBe('zone');
+    expect(zoomLevel(2.5, 1)).toBe('zone'); // where a tap on a zone's name lands
+    expect(zoomLevel(5, 2)).toBe('zone');
+    expect(zoomLevel(3, 2)).toBe('gym');
+  });
+  it('is the gym until the fitting zoom is known', () => {
+    expect(zoomLevel(4, 0)).toBe('gym');
   });
 });
