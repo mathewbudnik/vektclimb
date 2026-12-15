@@ -168,5 +168,159 @@ for (const [name, s] of Object.entries(shots)) {
   console.log(name, 'ok');
   await ctx.close();
 }
+
+// ----- click-through: what the sheets do when tapped, asserted (node social-capture.mjs click) -----
+if (want.includes('click')) {
+  const ok = (cond, what) => {
+    if (!cond) throw new Error(what);
+  };
+  let failed = 0;
+  const step = async (name, fn) => {
+    // Each step gets its own copy of the feed, which the reactions mock changes as the worker would, so the refetch
+    // after a tap returns the new state.
+    const feed = structuredClone(FEED);
+    const { ctx, page } = await newPage({ feed });
+    const sent = [];
+    await page.route('**/api/feed/reactions', (r) => {
+      const body = r.request().postDataJSON();
+      sent.push(body);
+      const flip = (t) => {
+        const on = t.mine.includes('RESPECT');
+        t.counts.RESPECT += on ? -1 : 1;
+        t.mine = on ? [] : ['RESPECT'];
+      };
+      for (const c of feed.cards) {
+        if (body.targetType === 'session' && c.id === body.targetId) flip(c.reactions);
+        if (body.targetType === 'session' && c.type === 'together') for (const x of c.people) if (x.sessionId === body.targetId) flip(x.reactions);
+        if (body.targetType === 'milestone' && c.id === body.targetId) {
+          c.congrats += c.mine ? -1 : 1;
+          c.mine = !c.mine;
+        }
+      }
+      return json(r, {});
+    });
+    try {
+      await fn(page, sent);
+      console.log('ok  ', name);
+    } catch (e) {
+      failed++;
+      console.log('FAIL', name, '-', String(e.message).split('\n')[0]);
+    }
+    await ctx.close();
+  };
+  const lenaPost = `[data-feed-post-id="${FEED.cards[0].id}"]`;
+  const openFeed = async (p) => {
+    await p.goto(preview('?s=feed'));
+    await p.waitForSelector('[data-feed-posts]', { timeout: 15000 });
+  };
+  const openLena = async (p) => {
+    await p.locator(`${lenaPost} > button`).first().click();
+    await p.waitForSelector('[data-feed-sheet="session"] [data-glass-session]', { timeout: 5000 });
+  };
+  const pathIs = (path) => (u) => decodeURIComponent(new URL(u).pathname) === path;
+
+  await step('fist bump: a tap sends RESPECT for that session, shows 7 at once, a refetch keeps it, a second tap takes it back', async (p, sent) => {
+    await openFeed(p);
+    const tile = `${lenaPost} [data-control="respect"]`;
+    await p.locator(tile).click();
+    await p.waitForSelector(`${lenaPost} [data-respect="on"]`, { timeout: 3000 });
+    ok((await p.locator(tile).innerText()).trim() === '7', `tile reads ${await p.locator(tile).innerText()}`);
+    ok((await p.locator(tile).getAttribute('aria-label')) === 'Take back your fist bump for Lena Ortiz', 'label after the tap');
+    ok(sent.length === 1 && sent[0].targetType === 'session' && sent[0].targetId === FEED.cards[0].id && sent[0].kind === 'RESPECT', `POST ${JSON.stringify(sent)}`);
+    await sleep(1500);
+    ok((await p.locator(`${lenaPost} [data-respect="on"]`).count()) === 1, 'flipped back after the refetch');
+    await p.locator(tile).click();
+    await p.waitForSelector(`${lenaPost} [data-respect="off"]`, { timeout: 3000 });
+    ok((await p.locator(tile).innerText()).trim() === '6', 'not back to 6');
+  });
+
+  await step('Congratulate: a tap sends it for that milestone and reads Congratulated, 5 congratulated', async (p, sent) => {
+    await openFeed(p);
+    const post = '[data-feed-post-id="m-sam-v6"]';
+    await p.locator(`${post} [data-control="congratulate"]`).click();
+    await p.waitForSelector(`${post} [data-congratulate="on"]`, { timeout: 3000 });
+    const t = await p.locator(post).innerText();
+    ok(/Congratulated/.test(t) && /5 congratulated/.test(t), `post reads ${JSON.stringify(t)}`);
+    ok(sent.length === 1 && sent[0].targetType === 'milestone' && sent[0].targetId === 'm-sam-v6' && sent[0].kind === 'RESPECT', `POST ${JSON.stringify(sent)}`);
+  });
+
+  await step('a post pushes its session inside the sheet; Back pops to the feed where it was scrolled', async (p) => {
+    await openFeed(p);
+    const sc = `${scroller('[data-feed-sheet]')}.scrollTop`;
+    await p.evaluate(`${sc} = 200`);
+    await sleep(300);
+    const before = await p.evaluate(sc);
+    // A DOM click: Playwright's own click would scroll the post into view first and move what is being measured.
+    await p.evaluate((sel) => document.querySelector(sel).click(), `${lenaPost} > button`);
+    await p.waitForSelector('[data-feed-sheet="session"] [data-glass-session]', { timeout: 5000 });
+    const head = await p.locator('[data-sheet]').innerText();
+    ok(head.includes('Lena Ortiz') && head.includes('Silver Street · Today · 1 h 52 min'), 'session header');
+    ok(/1h ago|\dm ago/.test(await p.locator('[data-session-comment]').first().innerText()), 'comment time is not relative');
+    await p.locator('[data-control="session-back"]').click();
+    await p.waitForSelector('[data-feed-sheet="feed"] [data-feed-posts]', { timeout: 3000 });
+    await sleep(500);
+    const after = await p.evaluate(sc);
+    ok(Math.abs(after - before) < 4, `scroll ${before} -> ${after}`);
+  });
+
+  await step('Escape in a session goes back to the feed; Escape on the feed closes the sheet', async (p) => {
+    await openFeed(p);
+    await openLena(p);
+    await p.keyboard.press('Escape');
+    await p.waitForSelector('[data-feed-sheet="feed"]', { timeout: 3000 });
+    ok((await p.locator('[data-preview-closed]').count()) === 0, 'the first Escape closed the sheet');
+    await p.keyboard.press('Escape');
+    await p.waitForSelector('[data-preview-closed]', { timeout: 3000 });
+  });
+
+  await step('a climb in the session opens /climb/$id', async (p) => {
+    await openFeed(p);
+    await openLena(p);
+    await p.locator('[data-session-climb="a0"]').click();
+    await p.waitForURL(pathIs(`/climb/${DETAIL.climbs[0].climbId}`), { timeout: 5000 });
+  });
+
+  await step('a project opens /climb/$id', async (p) => {
+    await p.goto(preview('?s=projects'));
+    const id = PROJECTS.open[0].climbId;
+    await p.waitForSelector(`[data-project="${id}"]`, { timeout: 15000 });
+    await p.locator(`[data-project="${id}"]`).click();
+    await p.waitForURL(pathIs(`/climb/${id}`), { timeout: 5000 });
+  });
+
+  await step('a list pushes inside the Projects sheet; Back pops to Projects where it was scrolled', async (p) => {
+    await p.goto(preview('?s=projects'));
+    await p.waitForSelector('[data-projects-lists] [data-row]', { timeout: 15000 });
+    const sc = `${scroller('[data-projects-sheet]')}.scrollTop`;
+    await p.evaluate(`${sc} = 9999`);
+    await sleep(300);
+    const before = await p.evaluate(sc);
+    await p.evaluate(() => document.querySelector('[data-row="list-l1"]').click());
+    await p.waitForSelector('[data-projects-sheet="list"] [data-list-page]', { timeout: 5000 });
+    ok((await p.locator('[data-list-name]').innerText()).includes('Board ideas'), 'list name');
+    await p.locator('[data-control="list-back"]').click();
+    await p.waitForSelector('[data-projects-sheet="projects"] [data-projects-lists] [data-row]', { timeout: 3000 });
+    await sleep(500);
+    const after = await p.evaluate(sc);
+    ok(before > 100 && Math.abs(after - before) < 4, `scroll ${before} -> ${after}`);
+  });
+
+  await step('switch on, at /feed: close lands on the map at /', async (p) => {
+    await p.goto(`http://localhost:${PORT}/feed?mapfirst=1`);
+    await p.waitForSelector('[data-feed-posts]', { timeout: 15000 });
+    await p.locator('[data-control="feed-close"]').click();
+    await p.waitForURL(pathIs('/'), { timeout: 5000 });
+  });
+
+  await step('switch off: /feed and /projects are the old pages, no glass sheet', async (p) => {
+    await p.goto(`http://localhost:${PORT}/feed?mapfirst=0`);
+    await p.waitForSelector('[data-feed-view]', { timeout: 15000 });
+    ok((await p.locator('[data-feed-sheet]').count()) === 0, 'glass feed with the switch off');
+    await p.goto(`http://localhost:${PORT}/projects?mapfirst=0`);
+    await sleep(2500);
+    ok((await p.locator('[data-projects-sheet]').count()) === 0, 'glass projects with the switch off');
+  });
+  console.log(failed ? `${failed} step(s) failed` : 'click-through: every step ok');
+}
 await b.close();
 console.log(errors.length ? `console errors:\n${errors.join('\n')}` : 'console clean');
