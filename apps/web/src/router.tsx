@@ -1,7 +1,7 @@
-import { Link, Navigate, Outlet, createRootRoute, createRoute, createRouter, lazyRouteComponent, useRouterState } from '@tanstack/react-router';
+import { Link, Navigate, Outlet, createRootRoute, createRoute, createRouter, lazyRouteComponent, useParams, useRouterState } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { MotionConfig } from 'motion/react';
-import { Suspense, lazy, useEffect, useRef } from 'react';
+import { Suspense, lazy, useEffect, useRef, type ComponentType, type LazyExoticComponent } from 'react';
 import { SPRAY_LIST_PARAM_MAX, type FeedView } from '@vekt/shared';
 import { DitherDefs } from './design/Dither';
 import { Frame } from './design/Frame';
@@ -68,6 +68,26 @@ const LazyMasteryProtoScreen = lazy(() => import('./screens/MasteryProto').then(
 // Lab prototypes: throwaway full-screen experiments, outside the app's shell.
 const WorldLabScreen = lazyRouteComponent(() => import('./lab/world/World'), 'WorldScreen');
 const HalftoneMapLabScreen = lazyRouteComponent(() => import('./lab/halftone-map/HalftoneMap'), 'HalftoneMapScreen');
+
+// Dev-only previews: /lab/preview/<name> renders the default export of lab/preview/<name>.tsx (stills for screenshots).
+const PREVIEWS: Record<string, () => Promise<{ default: ComponentType }>> = import.meta.env.DEV ? import.meta.glob<{ default: ComponentType }>('./lab/preview/*.tsx') : {};
+const previewScreens = new Map<string, LazyExoticComponent<ComponentType>>();
+
+function LabPreviewRoute() {
+  const { name = '' } = useParams({ strict: false }) as { name?: string };
+  const load = PREVIEWS[`./lab/preview/${name}.tsx`];
+  if (!load) return <p className="p-4 text-[15px] text-fg-muted">No preview called {name}</p>;
+  let Screen = previewScreens.get(name);
+  if (!Screen) {
+    Screen = lazy(load);
+    previewScreens.set(name, Screen);
+  }
+  return (
+    <Suspense fallback={null}>
+      <Screen />
+    </Suspense>
+  );
+}
 
 const LazyDnaSpikeScreen = lazy(() => import('./screens/DnaSpike').then((m) => ({ default: m.DnaSpikeScreen })));
 
@@ -307,6 +327,7 @@ const routeTree = rootRoute.addChildren([
   ...(import.meta.env.DEV ? [createRoute({ getParentRoute: () => rootRoute, path: '/dna-spike', component: DnaSpikeRoute })] : []),
   createRoute({ getParentRoute: () => rootRoute, path: '/lab/world', component: WorldLabScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/lab/halftone-map', component: HalftoneMapLabScreen }),
+  ...(import.meta.env.DEV ? [createRoute({ getParentRoute: () => rootRoute, path: '/lab/preview/$name', component: LabPreviewRoute })] : []),
   createRoute({ getParentRoute: () => rootRoute, path: '/onboarding', component: OnboardingScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/welcome', component: WelcomeScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/tv/$slug', component: TvScreen }),
