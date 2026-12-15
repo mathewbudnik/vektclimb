@@ -9,6 +9,24 @@ const CROWD = `FROM climb_ratings r JOIN players p ON p.id = r.user_id
   WHERE r.climb_id = ?1 AND r.user_id != ?2 AND p.is_character = 0 AND p.deleted_at IS NULL
     AND EXISTS (SELECT 1 FROM ascents a WHERE a.user_id = r.user_id AND a.climb_id = r.climb_id AND ${NOT_VOID})`;
 
+/**
+ * The climb's average stars for everyone (owner 2026-12-14: shown once at least RATING_MIN_VOTES people have rated it,
+ * hidden below; nobody has to have sent or rated to see it). Every climber whose rating counts, the viewer included.
+ * Null below the threshold, with no count on the wire.
+ */
+export async function crowdStarsFor(db: D1Database, climbId: string): Promise<{ average: number; count: number } | null> {
+  const row = await db
+    .prepare(
+      `SELECT count(r.stars) AS n, coalesce(sum(r.stars), 0) AS total FROM climb_ratings r JOIN players p ON p.id = r.user_id
+       WHERE r.climb_id = ?1 AND p.is_character = 0 AND p.deleted_at IS NULL
+         AND EXISTS (SELECT 1 FROM ascents a WHERE a.user_id = r.user_id AND a.climb_id = r.climb_id AND ${NOT_VOID})`,
+    )
+    .bind(climbId)
+    .first<{ n: number; total: number }>();
+  if (!row || row.n < RATING_MIN_VOTES) return null;
+  return { average: Math.round((row.total / row.n) * 10) / 10, count: row.n };
+}
+
 /** Whether grade voting is closed for this climb: the gym hides the set's grade right now, or the climb has no grade. Null when the climb is unknown. */
 export async function climbGradeHidden(db: D1Database, climbId: string, now: number): Promise<boolean | null> {
   const row = await db

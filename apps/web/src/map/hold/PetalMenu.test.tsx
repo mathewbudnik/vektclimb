@@ -60,4 +60,19 @@ describe('PetalMenu', () => {
     expect(html).toContain('data-petal-core');
     expect(html).toMatch(/data-grade-squircle[^>]*>V4</);
   });
+
+  it('keeps the prototype glass with no zone colour (the map-first switch off)', () => {
+    const html = render(menu(), 1);
+    expect(html).not.toContain('data-petal-glass');
+    expect(html).not.toContain('--gk-');
+    expect(html).toContain('color-mix(in srgb, #E02424 26%, transparent)');
+  });
+
+  it('with a zone colour, uses the glass kit and puts the colour on the picked petal and the ring only', () => {
+    const html = render(menu({ accent: '#79C1B4' }), 1);
+    expect(html.match(/data-petal-glass="kit"/g)).toHaveLength(3);
+    expect(html.match(/linear-gradient\(#79C1B4, #79C1B4\)/g)).toHaveLength(1);
+    expect(html.match(/linear-gradient\(var\(--gk-fill\), var\(--gk-fill\)\)/g)).toHaveLength(2);
+    expect(html).toContain('color-mix(in srgb, #79C1B4 40%, transparent)');
+  });
 });

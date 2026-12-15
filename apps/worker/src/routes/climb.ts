@@ -9,7 +9,7 @@ import { heldIds, inChunks, marks, namesSeenBy } from '../names';
 import type { Env } from '../index';
 import { hiddenGradeSets, hidesSetters } from '../setter/climberView';
 import { WALL_NAME_SQL } from '../setter/admin';
-import { ratingFor } from '../ratings';
+import { crowdStarsFor, ratingFor } from '../ratings';
 import { localDay } from '../visits';
 import { NOT_VOID, REPEAT_LIVE } from '../voids';
 
@@ -85,7 +85,7 @@ climbPageRoutes.get('/:id', async (c) => {
 
   const kind: WallKind = row.wall_kind === 'rope' ? 'rope' : 'boulder';
   const viewer = await viewerId(c);
-  const [gradeHidden, hideSetters, sends, tags, staff] = await Promise.all([
+  const [gradeHidden, hideSetters, sends, tags, staff, crowdStars] = await Promise.all([
     hiddenGradeSets(db, row.gym_id, now),
     hidesSetters(db, row.gym_id),
     db
@@ -107,6 +107,7 @@ climbPageRoutes.get('/:id', async (c) => {
       .bind(id)
       .all<{ tag: string; count: number }>(),
     db.prepare('SELECT id, name FROM setter_staff WHERE gym_id = ?').bind(row.gym_id).all<{ id: string; name: string }>(),
+    crowdStarsFor(db, id),
   ]);
 
   const hidden = gradeHidden?.(row.set_started_at, kind) ?? false;
@@ -151,6 +152,7 @@ climbPageRoutes.get('/:id', async (c) => {
     youProject,
     live: row.live === 1,
     rating,
+    crowdStars,
   };
   return c.json(ClimbPageSchema.parse(body));
 });

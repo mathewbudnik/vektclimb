@@ -24,7 +24,7 @@ const CLIMB_REASONS: { value: ClimbReportReason; label: string }[] = [
   { value: 'other', label: 'Something else' },
 ];
 
-const reasonsFor = (type: ReportTarget): { value: ReportReason | ClimbReportReason; label: string }[] => (type === 'climb' ? CLIMB_REASONS : PERSON_REASONS);
+export const reasonsFor = (type: ReportTarget): { value: ReportReason | ClimbReportReason; label: string }[] => (type === 'climb' ? CLIMB_REASONS : PERSON_REASONS);
 
 export const SHEET_ROW = 'vekt-press flex min-h-[52px] w-full items-center border-t border-hair text-left text-[16px] font-medium';
 export const SHEET_ACTION = 'vekt-press inline-flex min-h-11 items-center px-2 text-[15px] font-medium underline underline-offset-4 disabled:no-underline disabled:opacity-40';

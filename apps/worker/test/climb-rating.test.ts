@@ -170,23 +170,24 @@ describe('PUT /api/climbs/:id/rating', () => {
 });
 
 describe('the rating block on the climb page', () => {
-  it('is null signed out, with no crowd numbers in the raw text', async () => {
+  // Owner 2026-12-14: the average stars now show to everyone from 3 ratings (crowdStars, below). The grade spread and
+  // the viewer's own block keep the K7 rule, so signed out there is still no rating block and no spread.
+  it('is null signed out, with no grade spread in the raw text', async () => {
     voter('p1', 5, 1);
     voter('p2', 4, 0);
     voter('p3', 3, -1);
     const text = await getText('c1');
     expect(JSON.parse(text).rating).toBeNull();
     expect(text).not.toContain('softer');
-    expect(text).not.toContain('average');
+    expect(JSON.parse(text).crowdStars).toEqual({ average: 4, count: 3 });
   });
 
-  it('hides both parts from a sender who has not voted, whatever the crowd did', async () => {
+  it('hides both parts of the block from a sender who has not voted, whatever the crowd did', async () => {
     const me = await player('Mat');
     send(me.id);
     for (const p of ['p1', 'p2', 'p3', 'p4', 'p5']) voter(p, 5, 1);
     const text = await getText('c1', me.cookie);
     expect(text).not.toContain('softer');
-    expect(text).not.toContain('average');
     expect(await rating('c1', me.cookie)).toEqual({ canRate: true, canVoteGrade: true, mine: null, stars: null, grade: null });
   });
 
@@ -289,5 +290,65 @@ describe('the rating block on the climb page', () => {
     const r = await rating('c1', me.cookie);
     expect(r).toMatchObject({ canVoteGrade: false, grade: null });
     expect(r?.stars).toEqual({ average: 5, othersNeeded: 0 });
+  });
+});
+
+// Owner 2026-12-14: a climb's average rating shows to everyone once at least 3 people have rated it; below that it is
+// hidden. Nobody has to have sent or rated to see it.
+describe('crowdStars on the climb page', () => {
+  const crowd = async (climb: string, cookie?: string) => ClimbPageSchema.parse(JSON.parse(await getText(climb, cookie))).crowdStars;
+
+  it('is null below 3 ratings, with no count on the wire, and the average with its count from 3', async () => {
+    voter('p1', 5, null);
+    voter('p2', 4, null);
+    const text = await getText('c1');
+    expect(JSON.parse(text).crowdStars).toBeNull();
+    expect(text).not.toContain('"count"');
+    voter('p3', 4, null);
+    expect(await crowd('c1')).toEqual({ average: 4.3, count: 3 });
+  });
+
+  it('shows the same to a signed-out visitor, a climber with no send and a sender who has not rated', async () => {
+    for (const p of ['p1', 'p2', 'p3']) voter(p, 3, null);
+    const noSend = await player('Mat');
+    const sender = await player('Ann');
+    send(sender.id);
+    const want = { average: 3, count: 3 };
+    expect(await crowd('c1')).toEqual(want);
+    expect(await crowd('c1', noSend.cookie)).toEqual(want);
+    expect(await crowd('c1', sender.cookie)).toEqual(want);
+  });
+
+  it('counts the viewer like anyone else', async () => {
+    const me = await player('Mat');
+    send(me.id);
+    voter('p1', 5, null);
+    voter('p2', 5, null);
+    expect(await crowd('c1', me.cookie)).toBeNull();
+    await put('c1', { stars: 2 }, me.cookie);
+    expect(await crowd('c1', me.cookie)).toEqual({ average: 4, count: 3 });
+    expect(await crowd('c1')).toEqual({ average: 4, count: 3 });
+  });
+
+  it('counts stars only: a grade vote alone is not a rating', async () => {
+    voter('p1', 5, null);
+    voter('p2', 5, null);
+    voter('p3', null, 1);
+    expect(await crowd('c1')).toBeNull();
+  });
+
+  it('leaves out a voided send, a deleted player and a character, and keeps each climb apart', async () => {
+    const gone = voter('p1', 1, null);
+    voter('p2', 1, null);
+    voter('p3', 1, null);
+    voter('p4', 5, null);
+    voter('p5', 5, null);
+    voter('p6', 5, null, 'c2');
+    expect(await crowd('c1')).toEqual({ average: 2.6, count: 5 });
+    voidSend(gone, 'p1');
+    f.db.exec(`update players set deleted_at = ${NOW} where id = 'p2'`);
+    f.db.exec(`update players set is_character = 1 where id = 'p3'`);
+    expect(await crowd('c1')).toBeNull();
+    expect(await crowd('c2')).toBeNull();
   });
 });
