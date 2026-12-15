@@ -44,6 +44,7 @@ import { BountyMarkers, bountyBox, type BountyMarker } from './BountyMarkers';
 import { ClimbsLeft, FocusChip, type LeftMark } from './ClimbsLeft';
 import { pressFeedback } from '../design/haptics';
 import { centroid, zoneShapes, type ZoneShape } from './zoneOutlines';
+import { HybridFloor } from './HybridFloor';
 import { leftClimbs, narrowLeft, pinsById } from './leftClimbs';
 import { sectionBadge, sectionInk, type SectionBadge } from './crewMapView';
 import { sectionShare } from './sectionStats';
@@ -265,9 +266,12 @@ export const FloorLayer = memo(function FloorLayer({
   liveRef,
   zones,
   plain = false,
+  hybrid = false,
 }: {
   /** The plain map: no grid, floor screen, floor lines or footprint outlines; zones are flat pads. */
   plain?: boolean;
+  /** The map-first map's floor (HybridFloor.tsx): a quiet plate that fades out, the mat outlines and the walls' zone outlines only. */
+  hybrid?: boolean;
   /** The zones' outlines on the floor (the game-off climber map, owner 2026-12-11). */
   zones?: ZoneShape[];
   floor: FloorBox;
@@ -299,6 +303,7 @@ export const FloorLayer = memo(function FloorLayer({
   }, [liveRef]);
   const a = live ?? angle;
   const at = useMemo(() => project({ angle: a }), [a]);
+  if (hybrid) return <HybridFloor floor={floor} lines={lines} walls={walls} at={at} />;
   return (
     <>
       <Floor f={floor} at={at} plain={plain} />
@@ -1276,7 +1281,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
               <MapPatterns k={k} />
               <PrintPatterns k={k} dots={view === 'individual'} />
               <g transform={transformOf(baseView ?? committed)}>
-                {!bare && <FloorLayer floor={floor} lines={payload.gym.floorLines} walls={walls} emphasis={emphasis} dimmed={selectedWallId !== null || areaIds !== null} areaDim={selectedWallId === null && areaIds !== null} zoneInk={zoneInk} fills={fills} pads={fills ? payload.gym.pads : undefined} k={k} blank={!tv && view === 'individual'} angle={angle} liveRef={floorLive} zones={zones} plain={flatWalls} />}
+                <FloorLayer floor={floor} lines={payload.gym.floorLines} walls={walls} emphasis={emphasis} dimmed={selectedWallId !== null || areaIds !== null} areaDim={selectedWallId === null && areaIds !== null} zoneInk={zoneInk} fills={fills} pads={fills ? payload.gym.pads : undefined} k={k} blank={!tv && view === 'individual'} angle={angle} liveRef={floorLive} zones={zones} plain={flatWalls} hybrid={bare} />
                 {rx.wave && <WaveRings wave={rx.wave} angle={angle} />}
                 <g data-walls style={{ opacity: `calc(${stale ? 0.45 : 1} * var(--load, 1))`, transition: reduced ? 'none' : 'opacity 150ms' }}>
                 {walls.map((w) => (

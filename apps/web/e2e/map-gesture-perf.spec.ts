@@ -63,12 +63,12 @@ async function gesture(page: Page, cdp: CDPSession, steps: number, path: (t: num
   await touch(cdp, 'touchEnd', []);
 }
 
-test('@perf the map pans, pinches and settles smoothly on a throttled phone', async ({ page }) => {
-  test.setTimeout(90_000);
+/** Pan, pinch, pan zoomed and fling on the map at `path`, each held to 55 fps with no long task over 60 ms. */
+async function panPinchFling(page: Page, path: string, still?: string) {
   await serve(page);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
-  await page.goto('/');
+  await page.goto(path);
   await expect(page.locator('[data-map-viewport] [data-fk]').first()).toBeAttached();
   await page.waitForTimeout(1200);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
@@ -102,20 +102,20 @@ test('@perf the map pans, pinches and settles smoothly on a throttled phone', as
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   console.log(JSON.stringify({ pan, pinch, pan2, fling }));
   await page.waitForTimeout(800);
-  await page.screenshot({ path: 'docs/screenshots/map-polish/gestures-after-pinch-and-fling-390.png' });
+  if (still) await page.screenshot({ path: still });
   // Phones run at 60 fps or better; no long task while a finger is on the map or right after it lifts.
   for (const r of [pan, pinch, pan2, fling]) {
     expect(r.fps).toBeGreaterThan(55);
     expect(r.maxLong).toBeLessThan(60);
   }
-});
+}
 
-test('@perf a two-finger twist turns the map smoothly on a throttled phone', async ({ page }) => {
-  test.setTimeout(90_000);
+/** A quarter-circle two-finger twist on the map at `path`, held to 52 fps with no long task over 100 ms. */
+async function twistQuarter(page: Page, path: string) {
   await serve(page);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
-  await page.goto('/?view=individual');
+  await page.goto(path);
   await expect(page.locator('[data-map-viewport] [data-fk]').first()).toBeAttached();
   await page.waitForTimeout(1200);
   const vp = page.locator('[data-map-viewport]');
@@ -136,4 +136,26 @@ test('@perf a two-finger twist turns the map smoothly on a throttled phone', asy
   await expect(vp).not.toHaveAttribute('data-angle', from!);
   expect(twist.fps).toBeGreaterThan(52);
   expect(twist.maxLong).toBeLessThan(100);
+}
+
+test('@perf the map pans, pinches and settles smoothly on a throttled phone', async ({ page }) => {
+  test.setTimeout(90_000);
+  await panPinchFling(page, '/', 'docs/screenshots/map-polish/gestures-after-pinch-and-fling-390.png');
+});
+
+test('@perf a two-finger twist turns the map smoothly on a throttled phone', async ({ page }) => {
+  test.setTimeout(90_000);
+  await twistQuarter(page, '/?view=individual');
+});
+
+// The switch on: the map-first map draws its own floor under the walls (map/HybridFloor.tsx), redrawn on every frame of
+// a turn. The same budgets hold there.
+test('@perf the map-first map pans, pinches and settles smoothly on a throttled phone', async ({ page }) => {
+  test.setTimeout(90_000);
+  await panPinchFling(page, '/?mapfirst=1');
+});
+
+test('@perf a two-finger twist turns the map-first map smoothly on a throttled phone', async ({ page }) => {
+  test.setTimeout(90_000);
+  await twistQuarter(page, '/?mapfirst=1');
 });
