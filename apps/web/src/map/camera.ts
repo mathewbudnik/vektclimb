@@ -16,6 +16,20 @@ export const openingAngle = (slug: string): number => (isGymSlug(slug) ? DEFAULT
 /** Zoom stops once one wall of this many plan units fills the short side of the screen. */
 const WALL_UNITS = 60;
 
+/**
+ * How close the camera is, in three named levels, from its zoom against the smallest zoom (the whole gym fits).
+ * `zone`: climb marks open, from 2.4 times the fitting zoom (the zoom a tap on a zone's name lands on is 2.5).
+ * `wall`: from the middle of the way there on a log scale (the square root of 2.4, about 1.55); `gym`: anything wider.
+ */
+export type ZoomLevel = 'gym' | 'wall' | 'zone';
+export const ZONE_ZOOM = 2.4;
+export const WALL_ZOOM = Math.sqrt(ZONE_ZOOM);
+export function zoomLevel(k: number, minK: number): ZoomLevel {
+  if (!(minK > 0)) return 'gym';
+  if (k >= minK * ZONE_ZOOM) return 'zone';
+  return k >= minK * WALL_ZOOM ? 'wall' : 'gym';
+}
+
 /** The nearest multiple of 45°. */
 export const snapAngle = (a: number): number => Math.round(a / SNAP) * SNAP + 0;
 

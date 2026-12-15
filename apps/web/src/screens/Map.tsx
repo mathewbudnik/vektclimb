@@ -24,6 +24,9 @@ import { beatLine } from '../map/bountyCopy';
 import type { Prediction } from '../map/logReaction';
 import { useGymLive } from '../live/useGymLive';
 import { GymMap } from '../map/GymMap';
+import { mapFirstOn } from '../map/mapFirst';
+import { ClimbRows } from '../map/ClimbRows';
+import { ZoneEdges } from '../map/ZoneEdges';
 import { GymSheet } from '../map/GymSheet';
 import { areaName } from '../map/areaName';
 import { logFromSearch, wallFromSearch, wallMayOpen, withoutWallParam, zoneFromSearch } from '../map/wallParam';
@@ -80,6 +83,8 @@ export function MapScreen() {
   const navigate = useNavigate();
   // With the game off the map is the gym's climbs only: Individual, whatever the URL or the stored view says.
   const gameOn = useGameOn();
+  // Read once per mount on purpose: the URL and localStorage do not change while the map is mounted.
+  const mapFirst = useMemo(mapFirstOn, []);
   // The URL wins; without one the remembered choice holds, and Individual leads until Crew is picked.
   const view: MapView = gameOn ? (search.view ?? readMapView()) : 'individual';
   const setView = useCallback(
@@ -585,6 +590,17 @@ export function MapScreen() {
           sentIds={sentOnMap}
           hold={holdMenu.hold}
           hotClimbId={holdMenu.hotClimbId}
+          overlay={
+            mapFirst
+              ? (o) => (
+                  <>
+                    <ZoneEdges payload={payload} overlay={o} />
+                    {view === 'individual' && <ClimbRows payload={payload} overlay={o} selected={selected} hot={holdMenu.hotClimbId} sent={sentOnMap} shown={shown} off={Boolean(tick || payoff)} />}
+                  </>
+                )
+              : undefined
+          }
+          rowMarks={mapFirst}
           shown={shown}
           chipsOff={Boolean(tick || payoff)}
           flatWalls={!gameOn}
