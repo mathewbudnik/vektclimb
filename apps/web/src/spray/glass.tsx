@@ -18,8 +18,17 @@ export function useSprayGlass(): boolean {
 /** Classes that put the glass kit's surface on a plain button or link (Try again, Add to list): the surface only; SprayPill adds the kit's press. */
 export const GLASS_PILL = 'vekt-glass inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-full px-4 text-[15px] font-semibold disabled:opacity-40';
 
+/**
+ * GLASS_PILL for a plain button or link that is not a GlassButton (Try again, Show more, Sign in): it grows a little
+ * under the finger, as the kit's press does (design/press.ts), so no glass control is dead to the touch.
+ */
+export const GLASS_TAP = `${GLASS_PILL} motion-safe:transition-[scale] motion-safe:duration-150 active:scale-[1.06]`;
+
+/** A page's section title weight: Bricolage 800 in the map-first look (titles and big numbers), the old 600 off. Not a hook. */
+export const sprayTitleWeight = (): string => (mapFirstOn() ? 'font-[800]' : 'font-semibold');
+
 /** The text buttons of a screen's states (Try again, Back to the map): glass in the map-first look. Not a hook: safe anywhere in render. */
-export const sprayTextButton = (plain: string): string => (mapFirstOn() ? GLASS_PILL : plain);
+export const sprayTextButton = (plain: string): string => (mapFirstOn() ? GLASS_TAP : plain);
 
 type PillProps = Omit<ComponentProps<typeof GlassButton>, 'className' | 'shape' | 'lens' | 'radius' | 'onHold'> & { plain: string; glassClass?: string };
 

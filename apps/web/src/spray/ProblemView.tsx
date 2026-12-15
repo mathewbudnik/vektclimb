@@ -4,7 +4,7 @@
 import { useParams, useRouter, useSearch } from '@tanstack/react-router';
 import { SETTER_TAGS, decodeCardHolds, footRuleLabel, gradeLabelOf, parseBrowseKey, roleCounts, type FootRuleKey, type SprayProblem, type SprayProblemCard } from '@vekt/shared';
 import { AnimatePresence } from 'motion/react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { RemixIcon } from '../design/remixIcons';
 import { DETENT_FRACTION, type Detent } from '../design/sheetDetents';
 import { GlassSheet } from '../design/sheetKit';
@@ -20,7 +20,7 @@ import { SprayBack } from './SprayBack';
 import { signedOut } from './problemsApi';
 import { PhotoViewer } from './PhotoViewer';
 import { FOCUS_RING } from './chipStyle';
-import { GLASS_PILL, GlassIconButton, GlassLayer, SprayFrame, useSprayGlass } from './glass';
+import { GLASS_TAP, GlassIconButton, GlassLayer, SprayFrame, useSprayGlass } from './glass';
 import * as listsCopy from './listsCopy';
 import { MoreButton } from './OverflowMenu';
 import { ProblemLayer } from './ProblemLayer';
@@ -118,7 +118,7 @@ function Photo({ photoId, photo, marks, alt, dim, overlay, fill = false }: { pho
       ) : failed ? (
         <Quiet>
           <p role="alert" className="pt-12 text-[17px] font-semibold">Couldn't load the photo.</p>
-          <button type="button" onClick={retry} className={fill ? GLASS_PILL : TEXT_BUTTON}>Try again</button>
+          <button type="button" onClick={retry} className={fill ? GLASS_TAP : TEXT_BUTTON}>Try again</button>
         </Quiet>
       ) : (
         <div className="grid h-full w-full place-items-center text-[15px] text-fg-muted" aria-busy="true">Loading the photo</div>
@@ -192,23 +192,37 @@ function LoadingLine({ children }: { children: ReactNode }) {
 
 const KNOWN = { presets: null, tags: SETTER_TAGS } as const;
 
-/** What a card in the list can already show of its problem while the whole problem loads, or with no connection: the holds, the name and the rule. */
-function Placeholder({ card, photoId, steps, offline }: { card: SprayProblemCard; photoId: string; steps: Steps | null; offline: boolean }) {
-  const set = useHolds(photoId, true, true).data;
+/** A card's holds drawn on the photo's hold set: what the list already knows of a problem. */
+function cardMarks(card: SprayProblemCard, set: { holds: { id: string; points: Mark['points'] }[] } | undefined): Mark[] {
   const holds = new Map((set?.holds ?? []).map((h) => [h.id, h.points]));
-  const marks = decodeCardHolds(card.holds).flatMap(({ h, r }) => {
+  return decodeCardHolds(card.holds).flatMap(({ h, r }) => {
     const points = holds.get(h);
     return points ? [{ id: h, role: r, points, removed: false, n: card.numbers?.[h] }] : [];
   });
+}
+
+/** The card's lines under the photo while the problem loads. Map-first: the grade in the 800 weight, where the send bar's grade will be. */
+function PlaceholderLines({ card, offline, glass = false }: { card: SprayProblemCard; offline: boolean; glass?: boolean }) {
+  return (
+    <>
+      {offline && <p role="status" className="px-4 pt-2 text-[13px] text-fg-muted">{offlineCached}</p>}
+      <p className={glass ? 'flex min-h-11 items-center px-4 pt-2 text-[28px] leading-none font-[800]' : 'px-4 pt-2 text-[28px] leading-none font-semibold'}>{gradeLabelOf(card.grade, 'boulder')}</p>
+      <p className="px-4 pt-3 text-[15px]">Set by {card.setter?.name ?? anon}</p>
+      <p className="px-4 text-[13px] text-fg-muted">{footRuleLabel(card.footRule.key as FootRuleKey, card.footRule.text)}</p>
+      {card.benchmark && <div className="px-4 pt-2"><BenchmarkBadge /></div>}
+    </>
+  );
+}
+
+/** What a card in the list can already show of its problem while the whole problem loads, or with no connection: the holds, the name and the rule. */
+function Placeholder({ card, photoId, steps, offline }: { card: SprayProblemCard; photoId: string; steps: Steps | null; offline: boolean }) {
+  const set = useHolds(photoId, true, true).data;
+  const marks = cardMarks(card, set);
   return (
     <article data-problem-placeholder={card.id} className="flex flex-col pb-6">
       <Photo photoId={photoId} photo={set ?? null} marks={marks} alt={`Photo of the wall with the holds of ${card.name}`} dim overlay={steps && <Step steps={steps} />} />
       <Panel>
-        {offline && <p role="status" className="px-4 pt-2 text-[13px] text-fg-muted">{offlineCached}</p>}
-        <p className="px-4 pt-2 text-[28px] leading-none font-semibold">{gradeLabelOf(card.grade, 'boulder')}</p>
-        <p className="px-4 pt-3 text-[15px]">Set by {card.setter?.name ?? anon}</p>
-        <p className="px-4 text-[13px] text-fg-muted">{footRuleLabel(card.footRule.key as FootRuleKey, card.footRule.text)}</p>
-        {card.benchmark && <div className="px-4 pt-2"><BenchmarkBadge /></div>}
+        <PlaceholderLines card={card} offline={offline} />
       </Panel>
     </article>
   );
@@ -279,7 +293,7 @@ function SetterRow({ p, go }: { p: SprayProblem; go: (href: string) => void }) {
 }
 
 /** The page keys it by problem, so Next and Previous start fresh. */
-function Loaded({ p, go, steps, offline, menu, onCloseMenu, glass }: { p: SprayProblem; go: (href: string) => void; steps: Steps | null; offline: boolean; menu: boolean; onCloseMenu: () => void; glass?: { back: ReactNode; more: ReactNode } }) {
+function Loaded({ p, go, steps, offline, menu, onCloseMenu, glass }: { p: SprayProblem; go: (href: string) => void; steps: Steps | null; offline: boolean; menu: boolean; onCloseMenu: () => void; glass?: { dim: boolean; setDim: (on: boolean) => void } }) {
   const published = p.status === 'published';
   const open = published && !p.hidden;
   const actions = useProblemActions();
@@ -287,7 +301,9 @@ function Loaded({ p, go, steps, offline, menu, onCloseMenu, glass }: { p: SprayP
   const pending = usePendingLogs(p.id);
   const lists = useProblemLists(p.id, published);
   const listActions = useListActions();
-  const [dim, setDim] = useDim();
+  const own = useDim();
+  // Map-first: the photo is the screen's (GlassProblem), so the dim choice is too.
+  const [dim, setDim] = glass ? [glass.dim, glass.setDim] : own;
   const [tab, setTab] = useState<Tab>('activity');
   const [benchmark, setBenchmark] = useState<boolean>();
   const [status, setStatus] = useState('');
@@ -295,7 +311,6 @@ function Loaded({ p, go, steps, offline, menu, onCloseMenu, glass }: { p: SprayP
   const [busy, setBusy] = useState(false);
   const removed = p.holds.filter((h) => h.removed).length;
   const wallHref = `/spray/${encodeURIComponent(p.wall.id)}`;
-  const [detent, setDetent] = useState<Detent>('half');
 
   async function run(job: () => Promise<unknown>, message: (e: unknown) => string = saveError) {
     if (busy) return;
@@ -386,45 +401,13 @@ function Loaded({ p, go, steps, offline, menu, onCloseMenu, glass }: { p: SprayP
       />
   );
 
-  // Map-first: the photo fills the screen above a glass sheet that holds the panel; it refits as the sheet moves.
+  // Map-first: the panel only; the photo, back, ⋯ and the sheet are the screen's (GlassProblem).
   if (glass)
     return (
       <>
-        <div data-problem-backdrop className="absolute inset-x-0 top-0 motion-safe:transition-[height] motion-safe:duration-300 lg:bottom-0 lg:left-[432px] lg:h-auto!" style={{ height: Math.round(glassVh() * (1 - DETENT_FRACTION[detent])) }}>
-          <Photo
-            fill
-            photoId={p.photo.id}
-            photo={p.photo}
-            marks={p.holds}
-            alt={`Photo of ${p.wall.name}, the ${p.wall.angleDeg}° spray wall at ${p.gym.name}, with the holds of ${p.name}`}
-            dim={dim}
-            overlay={steps && <Step steps={steps} />}
-          />
-        </div>
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between px-4 pt-[max(14px,env(safe-area-inset-top))]">
-          <div className="pointer-events-auto">{glass.back}</div>
-          <div className="pointer-events-auto">{glass.more}</div>
-        </div>
-        <AnimatePresence>
-          <GlassSheet
-            name="problem"
-            detent={detent}
-            setDetent={setDetent}
-            onClose={() => setDetent('small')}
-            header={
-              <div className="px-5 pt-3 pb-1">
-                <h1 className="type-title truncate">{p.name}</h1>
-                <p className="mt-1 text-[15px] text-[#9A99A2]">
-                  {p.publishedAt === null ? p.wall.name : `${p.wall.name} · ${dateLine(p.publishedAt, Date.now())}`}
-                </p>
-              </div>
-            }
-          >
-            <article data-problem-page={p.id} className="flex flex-col pb-6">
-              {panel}
-            </article>
-          </GlassSheet>
-        </AnimatePresence>
+        <article data-problem-page={p.id} className="flex flex-col pb-6">
+          {panel}
+        </article>
         {menuSheet}
       </>
     );
@@ -442,6 +425,75 @@ function Loaded({ p, go, steps, offline, menu, onCloseMenu, glass }: { p: SprayP
       <Panel>{panel}</Panel>
       {menuSheet}
     </article>
+  );
+}
+
+/**
+ * Map-first: the photo fills the screen above a glass sheet that holds the panel, and refits as the sheet moves. One
+ * screen for the list card's stand-in and the whole problem, so opening from the list, Next and Previous change what is
+ * in the sheet and under it: the sheet does not slide in again and no old page shows while the next problem loads.
+ */
+function GlassProblem({ p, card, photoId, steps, offline, go, back, more, menu, onCloseMenu }: { p: SprayProblem | null; card: SprayProblemCard | null; photoId: string; steps: Steps | null; offline: boolean; go: Go; back: ReactNode; more: ReactNode; menu: boolean; onCloseMenu: () => void }) {
+  const [detent, setDetent] = useState<Detent>('half');
+  const [dim, setDim] = useDim();
+  const id = p?.id ?? card?.id ?? '';
+  // A card has no wall name: the last problem's stays in the line (a list is one wall's).
+  const wall = useRef<string | null>(null);
+  if (p) wall.current = p.wall.name;
+  const set = useHolds(photoId, p === null, true).data;
+  const at = p ? p.publishedAt : (card?.publishedAt ?? null);
+  const line = [wall.current, at === null ? null : dateLine(at, Date.now())].filter(Boolean).join(' · ');
+  const top = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    // The next problem starts at the top of the sheet.
+    const box = top.current?.parentElement;
+    if (box) box.scrollTop = 0;
+  }, [id]);
+  return (
+    <GlassLayer name="problem">
+      <div data-problem-backdrop className="absolute inset-x-0 top-0 motion-safe:transition-[height] motion-safe:duration-300 lg:bottom-0 lg:left-[432px] lg:h-auto!" style={{ height: Math.round(glassVh() * (1 - DETENT_FRACTION[detent])) }}>
+        <Photo
+          key={id}
+          fill
+          photoId={photoId}
+          photo={p ? p.photo : (set ?? null)}
+          marks={p ? p.holds : card ? cardMarks(card, set) : []}
+          alt={p ? `Photo of ${p.wall.name}, the ${p.wall.angleDeg}° spray wall at ${p.gym.name}, with the holds of ${p.name}` : `Photo of the wall with the holds of ${card?.name ?? ''}`}
+          dim={dim}
+          overlay={steps && <Step steps={steps} />}
+        />
+      </div>
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between px-4 pt-[max(14px,env(safe-area-inset-top))]">
+        <div className="pointer-events-auto">{back}</div>
+        <div className="pointer-events-auto">{more}</div>
+      </div>
+      <AnimatePresence>
+        <GlassSheet
+          name="problem"
+          detent={detent}
+          setDetent={setDetent}
+          onClose={() => setDetent('small')}
+          header={
+            <div className="px-5 pt-3 pb-1">
+              <h1 className="type-title truncate">{p?.name ?? card?.name}</h1>
+              <p className="mt-1 min-h-[1lh] text-[15px] text-[#9A99A2]">{line}</p>
+            </div>
+          }
+        >
+          <div ref={top}>
+            {p ? (
+              <Loaded key={p.id} p={p} go={go} steps={steps} offline={offline} menu={menu} onCloseMenu={onCloseMenu} glass={{ dim, setDim }} />
+            ) : (
+              card && (
+                <article data-problem-placeholder={card.id} className="flex flex-col pb-6">
+                  <PlaceholderLines card={card} offline={offline} glass />
+                </article>
+              )
+            )}
+          </div>
+        </GlassSheet>
+      </AnimatePresence>
+    </GlassLayer>
   );
 }
 
@@ -477,7 +529,7 @@ export function ProblemViewView({ problemId, list, go, back }: { problemId: stri
       : null;
   const offline = (typeof navigator !== 'undefined' && navigator.onLine === false) || q.error instanceof TypeError;
   const glass = useSprayGlass();
-  const tb = glass ? GLASS_PILL : TEXT_BUTTON;
+  const tb = glass ? GLASS_TAP : TEXT_BUTTON;
   const moreButton = ok && q.data ? <MoreButton ref={more} onClick={() => setMenu(true)} /> : undefined;
 
   let body: ReactNode;
@@ -485,16 +537,11 @@ export function ProblemViewView({ problemId, list, go, back }: { problemId: stri
     body = (
       <Quiet>
         <p className="text-[17px] leading-[1.4]">Sign in to see this problem.</p>
-        <A href="/onboarding" go={go} className={glass ? GLASS_PILL : 'vekt-cta text-[15px]'}>{user ? 'Finish profile' : 'Sign in'}</A>
+        <A href="/onboarding" go={go} className={glass ? GLASS_TAP : 'vekt-cta text-[15px]'}>{user ? 'Finish profile' : 'Sign in'}</A>
       </Quiet>
     );
   else if (q.data) {
-    if (glass)
-      return (
-        <GlassLayer name="problem">
-          <Loaded key={q.data.id} p={q.data} go={go} steps={steps} offline={offline} menu={menu} onCloseMenu={closeMenu} glass={{ back, more: moreButton }} />
-        </GlassLayer>
-      );
+    if (glass) return <GlassProblem p={q.data} card={null} photoId={q.data.photo.id} steps={steps} offline={offline} go={go} back={back} more={moreButton} menu={menu} onCloseMenu={closeMenu} />;
     body = <Loaded key={q.data.id} p={q.data} go={go} steps={steps} offline={offline} menu={menu} onCloseMenu={closeMenu} />;
   }
   else if (q.data === null)
@@ -504,7 +551,11 @@ export function ProblemViewView({ problemId, list, go, back }: { problemId: stri
         <A href="/" go={go} className={tb}>Back to the map</A>
       </Quiet>
     );
-  else if (card && parsed && (offline || q.isPending)) body = <Placeholder card={card} photoId={parsed.photoId} steps={steps} offline={offline} />;
+  else if (card && parsed && (offline || q.isPending)) {
+    // The same glass screen as the loaded problem (GlassProblem), so the sheet stays put while the problem loads.
+    if (glass) return <GlassProblem p={null} card={card} photoId={parsed.photoId} steps={steps} offline={offline} go={go} back={back} more={moreButton} menu={menu} onCloseMenu={closeMenu} />;
+    body = <Placeholder card={card} photoId={parsed.photoId} steps={steps} offline={offline} />;
+  }
   else if (offline)
     body = (
       <Quiet>

@@ -2,7 +2,9 @@
 // sheet toggles it in your lists (and the gym's, for staff) and makes a new private list. Game-free. `ProblemListActionsView` is router-free.
 import type { SprayProblemLists } from '@vekt/shared';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { GlassButton } from '../design/GlassButton';
 import { pill } from '../design/pill';
+import { RemixIcon } from '../design/remixIcons';
 import { FIELD } from '../lists/styles';
 import { SpraySheet } from './SpraySheet';
 import { FOCUS_RING } from './chipStyle';
@@ -37,11 +39,23 @@ export function ProblemListActionsView({
   const glass = useSprayGlass();
   return (
     <div data-list-actions className="flex flex-col gap-1 px-4 pt-3">
+      {glass ? (
+        // Map-first: glass with the kit's press; Saved carries a check.
+        <div className={`grid gap-2 ${like ? 'grid-cols-3' : 'grid-cols-2'}`}>
+          <GlassButton shape="capsule" lens={false} aria-haspopup="dialog" disabled={off} onClick={onOpenSheet} className={GLASS_ROW}>{copy.addToList}</GlassButton>
+          {like}
+          <GlassButton shape="capsule" lens={false} aria-pressed={data?.saved ?? false} disabled={off} onClick={() => data && onSave(!data.saved)} className={`${GLASS_ROW} gap-1.5`}>
+            {data?.saved && <RemixIcon name="check" className="size-4" />}
+            {data?.saved ? copy.savedWord : copy.saveWord}
+          </GlassButton>
+        </div>
+      ) : (
       <div className={`grid gap-2 ${like ? 'grid-cols-3' : 'grid-cols-2'}`}>
-        <button type="button" aria-haspopup="dialog" disabled={off} onClick={onOpenSheet} className={glass ? GLASS_ROW : ROW}>{copy.addToList}</button>
+        <button type="button" aria-haspopup="dialog" disabled={off} onClick={onOpenSheet} className={ROW}>{copy.addToList}</button>
         {like}
-        <button type="button" aria-pressed={data?.saved ?? false} disabled={off} onClick={() => data && onSave(!data.saved)} className={glass ? `${GLASS_ROW} aria-pressed:font-bold` : `${ROW} ${PRESSED}`}>{data?.saved ? copy.savedWord : copy.saveWord}</button>
+        <button type="button" aria-pressed={data?.saved ?? false} disabled={off} onClick={() => data && onSave(!data.saved)} className={`${ROW} ${PRESSED}`}>{data?.saved ? copy.savedWord : copy.saveWord}</button>
       </div>
+      )}
       {offline && <p role="status" className="text-[13px] text-fg-muted">{copy.offlineLists}</p>}
     </div>
   );

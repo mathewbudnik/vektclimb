@@ -87,6 +87,20 @@ describe('a problem in glass', () => {
     expect(nav(h, 'Next problem')).toContain('vekt-glass');
     expect(h).toMatch(/role="group" aria-label="Problems in this list" class="absolute bottom-2 left-2/);
   });
+  it('while it loads from a list card it is the same glass screen, with the card in the sheet and no old page', () => {
+    list = browseKey('ph1', DEFAULT_BROWSE);
+    pages = [{ items: [listCard({ id: 'a' }), listCard({ id: 'p1', name: 'Card Otter' }), listCard({ id: 'c' })], nextCursor: null, total: 3 }];
+    q = { isPending: true, isError: false, data: undefined, error: null, refetch: noop };
+    const h = html();
+    expect(h).toContain('data-spray-glass="problem"');
+    expect(h).toContain('data-sheet="problem"');
+    expect(h).toContain('data-problem-placeholder="p1"');
+    expect(text(h)).toContain('Card Otter');
+    // The grade in the 800 weight, where the send bar's grade will be.
+    expect(h).toMatch(/font-\[800\][^>]*>V4</);
+    expect(h).not.toContain('<header');
+    expect(nav(h, 'Next problem')).toContain('vekt-glass');
+  });
   it('with the switch off it is the old page', () => {
     glassOn = false;
     const h = html();
