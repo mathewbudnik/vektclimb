@@ -11,7 +11,7 @@ import * as copy from './browseCopy';
 import { FOCUS_RING } from './chipStyle';
 import { selectionOrder } from './holdEdits';
 import { useHolds } from './useHolds';
-import { sprayTextButton } from './glass';
+import { GLASS_TAP, sprayTextButton, useSprayGlass } from './glass';
 
 const BTN = `${pill} px-4 ${FOCUS_RING}`;
 const SELECT = `min-h-11 min-w-11 rounded-full border border-hair bg-bg px-3 ${FOCUS_RING}`;
@@ -20,6 +20,8 @@ const SELECT = `min-h-11 min-w-11 rounded-full border border-hair bg-bg px-3 ${F
 export const pickerBody = (chosen: string | null): string => (chosen === null ? '' : copy.holdPicked);
 
 export function HoldFilterPicker({ photo, url, onPick, onCancel }: { photo: { id: string; width: number; height: number }; url: string | null; onPick: (holdId: string) => void; onCancel: () => void }) {
+  // Map-first: the title in 800, the hold list and Cancel glass pills, Show problems filled. Off: unchanged.
+  const glass = useSprayGlass();
   const q = useHolds(photo.id, true, true);
   const [chosen, setChosen] = useState<string | null>(null);
   const [k, setK] = useState(1);
@@ -63,13 +65,13 @@ export function HoldFilterPicker({ photo, url, onPick, onCancel }: { photo: { id
 
   return (
     <div data-hold-picker-body className="flex flex-col gap-3">
-      <p className="text-[17px] font-semibold">{copy.pickerTitle}</p>
+      <p className={glass ? 'text-[17px] font-[800]' : 'text-[17px] font-semibold'}>{copy.pickerTitle}</p>
       <p className="text-[15px] text-fg-muted">{copy.pickerHint}</p>
       {view}
       {holds.length > 0 && (
         <label className="flex items-center gap-2 text-[15px]">
           Select a hold
-          <select data-hold-select value={chosen ?? ''} onChange={(e) => setChosen(e.target.value || null)} className={SELECT}>
+          <select data-hold-select value={chosen ?? ''} onChange={(e) => setChosen(e.target.value || null)} className={glass ? GLASS_TAP : SELECT}>
             <option value="">None</option>
             {order.map((id, i) => (
               <option key={id} value={id}>{`Hold ${i + 1}`}</option>
@@ -79,8 +81,8 @@ export function HoldFilterPicker({ photo, url, onPick, onCancel }: { photo: { id
       )}
       <p role="status" aria-live="polite" className="sr-only">{pickerBody(chosen)}</p>
       <div className="flex flex-wrap gap-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <button type="button" data-pick-hold disabled={chosen === null} onClick={() => chosen && onPick(chosen)} className={`${BTN} bg-fg text-bg`}>{copy.pickerShow}</button>
-        <button type="button" onClick={onCancel} className={BTN}>{copy.pickerCancel}</button>
+        <button type="button" data-pick-hold disabled={chosen === null} onClick={() => chosen && onPick(chosen)} className={glass ? `${GLASS_TAP} vekt-glass-fill` : `${BTN} bg-fg text-bg`}>{copy.pickerShow}</button>
+        <button type="button" onClick={onCancel} className={glass ? GLASS_TAP : BTN}>{copy.pickerCancel}</button>
       </div>
     </div>
   );
