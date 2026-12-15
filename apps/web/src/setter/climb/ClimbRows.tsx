@@ -34,7 +34,7 @@ function Menu({ items, onClose }: { items: MenuItem[]; onClose: () => void }) {
   return (
     <>
       <button type="button" tabIndex={-1} aria-label="Close the menu" className="fixed inset-0 z-10 cursor-default" onClick={onClose} />
-      <div role="menu" className="absolute right-0 top-full z-20 mt-1 flex min-w-48 flex-col rounded-xl border border-hair bg-bg py-1 shadow-lg">
+      <div role="menu" className="absolute right-0 top-full z-20 mt-1 flex min-w-48 flex-col rounded-[18px] bg-[#1C1C21] py-1 shadow-lg ring-1 ring-white/10">
         {items.map((it) => (
           <button
             key={it.label}
@@ -60,7 +60,7 @@ function StatusMark({ status, name }: { status: number; name: string }) {
   const done = status >= SETTER_STATUS.COMPLETE;
   return (
     <>
-      <span aria-hidden="true" className={`size-3.5 shrink-0 rounded-[3px] border-2 border-mark ${done ? 'bg-mark' : ''}`} />
+      <span aria-hidden="true" className={`size-3.5 shrink-0 rounded-[3px] border-2 border-[#79C1B4] ${done ? 'bg-[#79C1B4]' : ''}`} />
       {name}
     </>
   );
@@ -100,13 +100,13 @@ export function ClimbTop({ dateSet, onDate, status, statusChoices, onStatus, men
             aria-haspopup="menu"
             aria-expanded={open === 'status'}
             aria-label={`Status: ${status.name}`}
-            className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-indigo/10 px-3 text-[14px] font-semibold text-yours"
+            className="vekt-glass vekt-press inline-flex min-h-11 items-center gap-2 rounded-full px-3.5 text-[14px] font-semibold"
             onClick={() => setOpen(open === 'status' ? null : 'status')}
           >
             <StatusMark status={status.value} name={status.name} />
           </button>
         ) : (
-          <span className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-indigo/10 px-3 text-[14px] font-semibold text-yours" aria-label={`Status: ${status.name}`}>
+          <span className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white/[0.06] px-3.5 text-[14px] font-semibold" aria-label={`Status: ${status.name}`}>
             <StatusMark status={status.value} name={status.name} />
           </span>
         )}
@@ -148,7 +148,7 @@ function CheckRow({ label, checked, onChange, disabled }: { label: string; check
   return (
     <label className="flex min-h-14 items-center justify-between gap-3 border-b border-hair">
       <span className="text-[13px] font-semibold uppercase tracking-wide">{label}</span>
-      <input type="checkbox" className="size-5 accent-mark" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <input type="checkbox" className="size-5 accent-[#79C1B4]" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
     </label>
   );
 }
@@ -278,7 +278,7 @@ export function ClimbRows({ climbId, value: v, set, colors, staff, kind, readOnl
 
       <Row
         label="Location"
-        summary={v.pin ? <RemixIcon name="check" className="size-6 text-yours" /> : 'Not placed'}
+        summary={v.pin ? <RemixIcon name="check" className="size-6 text-[#79C1B4]" /> : 'Not placed'}
         open={open === 'location'}
         onToggle={() => toggle('location')}
       >
