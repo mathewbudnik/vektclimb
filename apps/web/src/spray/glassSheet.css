@@ -1,0 +1,16 @@
+/* Map-first spray screens: at the full stop a sheet starts just under the glass controls over the photo (back, Filter,
+   add, ⋯), so they stay above it and in reach. The screen sets --spray-drop (SprayWallScreen.tsx GlassWall); the
+   individual `translate` property adds to the kit's own drag transform instead of replacing it. */
+[data-spray-glass] [data-sheet][data-detent='full'] {
+  translate: 0 var(--spray-drop, 0px);
+}
+
+[data-spray-glass] [data-sheet] {
+  transition: translate 300ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-spray-glass] [data-sheet] {
+    transition: none;
+  }
+}
