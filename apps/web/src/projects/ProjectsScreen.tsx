@@ -4,7 +4,7 @@ import { Link, useRouter } from '@tanstack/react-router';
 import { gymInfo, type ProjectRow } from '@vekt/shared';
 import type { ReactNode } from 'react';
 import { Frame } from '../design/Frame';
-import { Icon } from '../design/icons';
+import { RemixIcon } from '../design/remixIcons';
 import { useGym } from '../gym/GymContext';
 import { ordinal } from '../log/TickRows';
 import { mapFirstOn } from '../map/mapFirst';
@@ -27,7 +27,7 @@ function BackButton() {
       onClick={() => (window.history.length > 1 ? router.history.back() : void router.navigate({ to: '/profile' }))}
       className="vekt-press grid size-11 place-items-center"
     >
-      <Icon name="arrowLeft" className="size-6" />
+      <RemixIcon name="arrowLeft" className="size-6" />
     </button>
   );
 }

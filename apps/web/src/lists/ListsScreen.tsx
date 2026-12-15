@@ -2,7 +2,7 @@
 import { Link, useRouter } from '@tanstack/react-router';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
-import { Icon } from '../design/icons';
+import { RemixIcon } from '../design/remixIcons';
 import { pill } from '../design/pill';
 import { mapFirstOn } from '../map/mapFirst';
 import { ProjectsSheetPage } from '../mapfirst/sheets/ProjectsSheet';
@@ -20,7 +20,7 @@ function BackButton() {
       onClick={() => (window.history.length > 1 ? router.history.back() : void router.navigate({ to: '/profile' }))}
       className="vekt-press grid size-11 place-items-center"
     >
-      <Icon name="arrowLeft" className="size-6" />
+      <RemixIcon name="arrowLeft" className="size-6" />
     </button>
   );
 }
@@ -123,7 +123,7 @@ function ListsPage() {
                     <span className="truncate text-[16px] font-semibold">{l.name}</span>
                     <span className={`truncate ${MUTED}`}>{listVisibility(l.count, l.public)}</span>
                   </span>
-                  <Icon name="caretDown" className="size-5 shrink-0 -rotate-90 text-fg-muted" />
+                  <RemixIcon name="caretDown" className="size-5 shrink-0 -rotate-90 text-fg-muted" />
                 </a>
               </li>
             ))}
