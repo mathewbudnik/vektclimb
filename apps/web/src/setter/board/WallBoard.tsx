@@ -4,6 +4,8 @@ import { Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import type { SetterClimb, SetterColor, SetterDay, SetterTag, WallKind } from '@vekt/shared';
 import { RemixIcon } from '../../design/remixIcons';
+import { SheetRow } from '../../design/sheetKit';
+import { Rows } from '../fields';
 import { secondary } from '../SetterShell';
 import { gradeLabel } from '../grades';
 import { canTakeStretch, firstOpenPlace, groupWarnings, placed, poolOf, type DayWall } from './board';
@@ -338,24 +340,18 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
           </h2>
           <p className="text-[15px] text-fg-muted">Who sets it?</p>
           <Refusal text={refusal} />
-          <ul className="overflow-hidden rounded-[14px] bg-white/[0.06] [&>*+*]:border-t [&>*+*]:border-white/[0.08]">
+          <Rows>
             {day.staff.map((p) => (
-              <li key={p.id}>
-                <button
-                  type="button"
-                  className="vekt-press flex min-h-[50px] w-full items-center px-4 text-left text-[16px] disabled:opacity-40"
-                  disabled={busy}
-                  onClick={() => void on.assign(wall, assigning, p.id).then((code) => wentThrough(code) && setAssigning(null))}
-                >
-                  {p.id === day.me ? `${p.name} (you)` : p.name}
-                  {holds(p.id) && <span className="ml-2 font-normal text-fg-muted">has {kind === 'rope' ? 'pair' : 'stretch'} {holds(p.id)}</span>}
-                </button>
-              </li>
+              <SheetRow
+                key={p.id}
+                title={p.id === day.me ? `${p.name} (you)` : p.name}
+                value={holds(p.id) ? `has ${kind === 'rope' ? 'pair' : 'stretch'} ${holds(p.id)}` : undefined}
+                chevron={false}
+                attrs={{ disabled: busy, 'data-setter-row': true }}
+                onTap={() => void on.assign(wall, assigning, p.id).then((code) => wentThrough(code) && setAssigning(null))}
+              />
             ))}
-          </ul>
-          <button type="button" className="min-h-11 text-[15px] font-semibold text-fg-muted" onClick={() => setAssigning(null)}>
-            Cancel
-          </button>
+          </Rows>
         </Sheet>
       )}
     </section>

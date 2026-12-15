@@ -1,13 +1,17 @@
 // /setter/$gym/auto-reports (admins): a monthly or quarterly report for the gym, who it is for, and the runs the worker
-// has kept. Email sending is off, so a run is only made and kept here.
+// has kept. Email sending is off, so a run is only made and kept here. Each report is a row that opens its sheet (its
+// fields, Make it now, its runs, Remove); a last row opens the same sheet to add one.
 import { Link, useParams } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { rangeLabel, type AutoReportConfig, type Contact, type NewAutoReport, type ReportPeriod, type ReportRun } from '@vekt/shared';
 import { SetterError, useSetterGym } from '../api';
 import { DATA_KEYS, addAutoReport, makeReportNow, removeAutoReport, saveAutoReport, useAutoReports, useContacts, useRunHtml } from '../apiData';
-import { Btn, CheckBox, Field, Segmented, caption, input, rows, sectionTitle } from '../fields';
+import { RemixIcon } from '../../design/remixIcons';
+import { SheetRow } from '../../design/sheetKit';
+import { Btn, CheckBox, Field, Rows, Segmented, caption, glassLink, input } from '../fields';
 import { Note, SetterShell } from '../SetterShell';
+import { Sheet } from '../Sheet';
 
 const BLANK: NewAutoReport = { name: '', period: 'month', contactIds: [] };
 const PERIOD_LABEL: Record<ReportPeriod, string> = { month: 'Monthly', quarter: 'Quarterly' };
@@ -21,19 +25,10 @@ export function autoReportError(e: unknown): string {
   return 'That didn’t save. Try again.';
 }
 
-function ReportFields({ value, onChange, contacts, onSubmit, busy, submitLabel, onCancel, error }: {
-  value: NewAutoReport;
-  onChange: (v: NewAutoReport) => void;
-  contacts: Contact[];
-  onSubmit: () => void;
-  busy: boolean;
-  submitLabel: string;
-  onCancel?: () => void;
-  error: string | null;
-}) {
+function ReportFields({ value, onChange, contacts, onSubmit }: { value: NewAutoReport; onChange: (v: NewAutoReport) => void; contacts: Contact[]; onSubmit: () => void }) {
   const toggle = (id: string) => onChange({ ...value, contactIds: value.contactIds.includes(id) ? value.contactIds.filter((x) => x !== id) : [...value.contactIds, id] });
   return (
-    <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (value.name.trim() && !busy) onSubmit(); }}>
+    <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); onSubmit(); }}>
       <Field label="Name"><input className={input} maxLength={60} value={value.name} onChange={(e) => onChange({ ...value, name: e.target.value })} /></Field>
       <fieldset className="flex flex-col">
         <legend className={`pb-1.5 ${caption}`}>How often</legend>
@@ -41,22 +36,17 @@ function ReportFields({ value, onChange, contacts, onSubmit, busy, submitLabel, 
       </fieldset>
       <fieldset className="flex flex-col">
         <legend className={`pb-1.5 ${caption}`}>Who gets it</legend>
-        <div className={rows}>
-        {contacts.map((k) => (
-          <label key={k.id} className="flex min-h-[50px] cursor-pointer items-center gap-3 px-4 text-[16px]">
-            <span className="min-w-0 flex-1 truncate">
-              {`${k.firstName} ${k.lastName}`.trim()} <span className="text-fg-muted">{k.email}</span>
-            </span>
-            <CheckBox checked={value.contactIds.includes(k.id)} onChange={() => toggle(k.id)} />
-          </label>
-        ))}
-        </div>
+        <Rows>
+          {contacts.map((k) => (
+            <label key={k.id} className="flex min-h-[50px] cursor-pointer items-center gap-3 px-4 text-[16px]">
+              <span className="min-w-0 flex-1 truncate">
+                {`${k.firstName} ${k.lastName}`.trim()} <span className="text-fg-muted">{k.email}</span>
+              </span>
+              <CheckBox checked={value.contactIds.includes(k.id)} onChange={() => toggle(k.id)} />
+            </label>
+          ))}
+        </Rows>
       </fieldset>
-      <div className="flex flex-wrap gap-2">
-        <Btn kind="fill" type="submit" disabled={busy || !value.name.trim()}>{submitLabel}</Btn>
-        {onCancel && <Btn onClick={onCancel}>Cancel</Btn>}
-      </div>
-      {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
     </form>
   );
 }
@@ -73,111 +63,109 @@ function RunRow({ run }: { run: ReportRun }) {
     <li className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-[15px]">{rangeLabel(run.from, run.to)} <span className="text-fg-muted">· {run.sent ? 'Emailed' : 'Not emailed'}</span></p>
-        <Btn aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Close' : 'Open'}</Btn>
+        <Btn aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide' : 'Show'}</Btn>
       </div>
       {open && (page.data != null ? <RunPage html={page.data} /> : <p className="text-[15px] text-fg-muted">{page.isError ? 'The report didn’t load.' : 'Loading…'}</p>)}
     </li>
   );
 }
 
-function ConfigRow({ slug, config, contacts }: { slug: string; config: AutoReportConfig; contacts: Contact[] }) {
+/** One report's sheet (or a new one's): its fields and Save (Add) in the footer, then Make it now, its runs and Remove. */
+export function ReportSheet({ slug, config, contacts, onClose }: { slug: string; config: AutoReportConfig | null; contacts: Contact[]; onClose: () => void }) {
   const qc = useQueryClient();
-  const [mode, setMode] = useState<'view' | 'edit' | 'confirm'>('view');
-  const [draft, setDraft] = useState<NewAutoReport>(config);
+  const [draft, setDraft] = useState<NewAutoReport>(config ?? BLANK);
+  const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const run = async (job: () => Promise<unknown>, done: () => void) => {
+  const run = async (job: () => Promise<unknown>, close: boolean) => {
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
       await job();
       await qc.invalidateQueries({ queryKey: DATA_KEYS.autoReports(slug) });
-      done();
+      if (close) onClose();
     } catch (e) {
       setError(autoReportError(e));
     } finally {
       setBusy(false);
     }
   };
-  if (mode === 'edit') {
-    return (
-      <li className="rounded-[14px] bg-white/[0.06] p-4">
-        <ReportFields value={draft} onChange={setDraft} contacts={contacts} busy={busy} error={error} submitLabel="Save" onCancel={() => { setMode('view'); setError(null); }}
-          onSubmit={() => run(() => saveAutoReport(config.id, draft), () => setMode('view'))} />
-      </li>
-    );
-  }
+  const ok = draft.name.trim() !== '';
+  const save = () => (ok && !busy ? run(() => (config ? saveAutoReport(config.id, draft) : addAutoReport(slug, draft)), true) : undefined);
   return (
-    <li className="flex flex-col gap-3 rounded-[14px] bg-white/[0.06] p-4">
-      <div>
-        <p className="text-[16px] font-semibold">{config.name}</p>
-        <p className="text-[15px] text-fg-muted">{PERIOD_LABEL[config.period]} · {countLabel(config.contactIds.length)}</p>
-      </div>
-      {config.runs.length === 0 ? (
-        <p className="text-[15px] text-fg-muted">No reports made yet.</p>
-      ) : (
-        <ul className="flex flex-col gap-2">{config.runs.map((r) => <RunRow key={r.id} run={r} />)}</ul>
-      )}
-      {mode === 'confirm' ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="text-[15px]">Remove {config.name} and its past reports?</p>
-          <Btn kind="danger" disabled={busy} onClick={() => run(() => removeAutoReport(config.id), () => undefined)}>Yes, remove</Btn>
-          <Btn onClick={() => setMode('view')}>Keep</Btn>
-        </div>
-      ) : (
-        <div className="flex flex-wrap gap-2">
-          <Btn disabled={busy} onClick={() => run(async () => { const r = await makeReportNow(config.id); setNotice(r.remade ? 'Remade.' : 'Made.'); }, () => undefined)}>Make it now</Btn>
-          <Btn aria-label={`Edit ${config.name}`} onClick={() => { setDraft(config); setMode('edit'); }}>Edit</Btn>
-          <Btn kind="danger" aria-label={`Remove ${config.name}`} onClick={() => setMode('confirm')}>Remove</Btn>
-        </div>
-      )}
-      {notice && <p className="text-[15px] text-fg-muted" role="status">{notice}</p>}
+    <Sheet
+      label={config ? `Report ${config.name}` : 'Add an automated report'}
+      onClose={onClose}
+      footer={
+        <Btn kind="fill" className="w-full" disabled={busy || !ok} onClick={() => void save()}>
+          {config ? 'Save' : 'Add'}
+        </Btn>
+      }
+    >
+      <h2>{config ? config.name : 'Add an automated report'}</h2>
+      <ReportFields value={draft} onChange={setDraft} contacts={contacts} onSubmit={() => void save()} />
       {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
-    </li>
+      {config && (
+        <section aria-label="Reports made" className="flex flex-col gap-3">
+          <h3 className={`px-1 ${caption}`}>Reports made</h3>
+          {config.runs.length === 0 ? (
+            <p className="text-[15px] text-fg-muted">No reports made yet.</p>
+          ) : (
+            <ul className="flex flex-col gap-2">{config.runs.map((r) => <RunRow key={r.id} run={r} />)}</ul>
+          )}
+          <Btn className="self-start" disabled={busy} onClick={() => void run(async () => { const r = await makeReportNow(config.id); setNotice(r.remade ? 'Remade.' : 'Made.'); }, false)}>
+            Make it now
+          </Btn>
+          {notice && <p className="text-[15px] text-fg-muted" role="status">{notice}</p>}
+        </section>
+      )}
+      {config &&
+        (confirm ? (
+          <div className="flex flex-wrap items-center gap-2" role="alert">
+            <p className="w-full text-[15px]">Remove {config.name} and its past reports?</p>
+            <Btn kind="danger" disabled={busy} onClick={() => void run(() => removeAutoReport(config.id), true)}>Yes, remove</Btn>
+            <Btn onClick={() => setConfirm(false)}>Keep</Btn>
+          </div>
+        ) : (
+          <Btn kind="danger" className="self-start" aria-label={`Remove ${config.name}`} onClick={() => setConfirm(true)}>
+            Remove
+          </Btn>
+        ))}
+    </Sheet>
   );
 }
 
-const linkClass = 'font-semibold underline';
 
 /** `contactsLink` is the in-app link the screen passes; the plain anchor is the fallback outside the router. */
 export function AutoReportsView({ slug, configs, contacts, contactsLink }: { slug: string; configs: AutoReportConfig[]; contacts: Contact[]; contactsLink?: ReactNode }) {
-  const qc = useQueryClient();
-  const [draft, setDraft] = useState<NewAutoReport>(BLANK);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const add = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await addAutoReport(slug, draft);
-      await qc.invalidateQueries({ queryKey: DATA_KEYS.autoReports(slug) });
-      setDraft(BLANK);
-    } catch (e) {
-      setError(autoReportError(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+  // The report whose sheet is open, 'new' for the add sheet.
+  const [open, setOpen] = useState<string | null>(null);
+  const editing = open && open !== 'new' ? (configs.find((c) => c.id === open) ?? null) : null;
   return (
     <div className="flex flex-col gap-5 px-4 py-5 lg:max-w-xl lg:px-8">
       <p className="rounded-[14px] bg-white/[0.06] p-4 text-[15px]">Email sending is off. Reports are made and kept here, but nobody is emailed yet.</p>
       {configs.length === 0 ? (
         <p className="text-[15px] text-fg-muted">No automated reports yet.</p>
       ) : (
-        <ul className="flex flex-col gap-3">{configs.map((c) => <ConfigRow key={c.id} slug={slug} config={c} contacts={contacts} />)}</ul>
+        <Rows>
+          {configs.map((c) => (
+            <SheetRow key={c.id} title={c.name} sub={`${PERIOD_LABEL[c.period]} · ${countLabel(c.contactIds.length)}`} value={c.runs.length ? `${c.runs.length} made` : undefined} data={`auto-report-${c.id}`} onTap={() => setOpen(c.id)} />
+          ))}
+        </Rows>
       )}
-      <section className="flex flex-col gap-3">
-        <h2 className={sectionTitle}>Add an automated report</h2>
-        {contacts.length === 0 ? (
-          <p className="text-[15px]">
-            Add contacts first. {contactsLink ?? <a href={`/setter/${slug}/contacts`} className={linkClass}>Go to Contacts</a>}
-          </p>
-        ) : (
-          <ReportFields value={draft} onChange={setDraft} contacts={contacts} busy={busy} error={error} submitLabel="Add" onSubmit={add} />
-        )}
-      </section>
+      {contacts.length === 0 ? (
+        <div className="flex flex-col items-start gap-3">
+          <p className="text-[15px]">Add contacts first: an automated report goes to the gym’s contacts.</p>
+          {contactsLink ?? <a href={`/setter/${slug}/contacts`} className={glassLink}>Go to Contacts</a>}
+        </div>
+      ) : (
+        <Rows>
+          <SheetRow title="Add an automated report" leading={<RemixIcon name="add" className="size-5 text-[#C9C8CE]" />} data="add-auto-report" onTap={() => setOpen('new')} />
+        </Rows>
+      )}
+      {open && (open === 'new' || editing) && <ReportSheet key={open} slug={slug} config={editing} contacts={contacts} onClose={() => setOpen(null)} />}
     </div>
   );
 }
@@ -197,7 +185,7 @@ export function AutoReportsScreen() {
   return (
     <SetterShell gym={shell} title={title}>
       <AutoReportsView slug={slug} configs={reports.data} contacts={contacts.data}
-        contactsLink={<Link to={`/setter/${slug}/contacts`} className={linkClass}>Go to Contacts</Link>} />
+        contactsLink={<Link to={`/setter/${slug}/contacts`} className={glassLink}>Go to Contacts</Link>} />
     </SetterShell>
   );
 }

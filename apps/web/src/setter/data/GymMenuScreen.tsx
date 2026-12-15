@@ -1,16 +1,19 @@
 // /setter/$gym/gym-menu (admins): the gym info menu, KAYA's gym menu. A short list of items; each is a link, some text
-// or a submenu of links and text. Setters can't change it. Climbers don't see it in VEKT yet.
+// or a submenu of links and text. Setters can't change it. Climbers don't see it in VEKT yet. Each item is a row that
+// opens its sheet (title, what it holds, its place in the list, Remove); the menu is saved as a whole with Save.
 import { useParams } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { MENU_KINDS, isMenuUrl, type GymMenu, type GymMenuEntry, type GymMenuItem, type GymMenuKind } from '@vekt/shared';
+import { SheetRow } from '../../design/sheetKit';
 import { useSetterGym } from '../api';
 import { moved } from '../apiAdmin';
 import { DATA_KEYS, saveGymMenu, useGymMenu } from '../apiData';
 import { GlassButton } from '../../design/GlassButton';
 import { RemixIcon } from '../../design/remixIcons';
-import { Btn, Segmented, caption, input, rowLight, rows } from '../fields';
+import { Btn, Rows, Segmented, caption, input } from '../fields';
 import { Note, SetterShell } from '../SetterShell';
+import { Sheet } from '../Sheet';
 
 type Body = GymMenuEntry['body'];
 type Kind = Body['type'] | 'submenu';
@@ -71,6 +74,43 @@ function Entries({ title, entries, onChange }: { title: string; entries: GymMenu
 }
 
 const complete = (b: Body) => (b.type === 'link' ? isMenuUrl(b.url) : b.text.trim().length > 0);
+
+/** What an item holds, for its row: the link's address, Text, or how many entries a submenu has. */
+const holds = (b: GymMenuItem['body']) =>
+  b.type === 'link' ? (b.url ? b.url.replace(/^https:\/\//, '') : 'Link, no address yet') : b.type === 'text' ? 'Text' : `Submenu · ${b.items.length} ${b.items.length === 1 ? 'entry' : 'entries'}`;
+
+/** One item's sheet. It changes the page's copy of the menu; Save on the page stores it. */
+export function MenuItemSheet({ item, index, count, onChange, onMove, onRemove, onClose }: {
+  item: GymMenuItem;
+  index: number;
+  count: number;
+  onChange: (it: GymMenuItem) => void;
+  onMove: (by: -1 | 1) => void;
+  onRemove: () => void;
+  onClose: () => void;
+}) {
+  const label = item.title || `Item ${index + 1}`;
+  return (
+    <Sheet label={`Menu item ${label}`} onClose={onClose}>
+      <h2>{label}</h2>
+      <input className={input} aria-label={`Item ${index + 1} title`} maxLength={40} value={item.title} onChange={(e) => onChange({ ...item, title: e.target.value })} />
+      <BodyFields body={item.body} label={label} kinds={['link', 'text', 'submenu']} onChange={(b) => onChange({ ...item, body: b })} />
+      {item.body.type === 'submenu' && <Entries title={label} entries={item.body.items} onChange={(e) => onChange({ ...item, body: { type: 'submenu', items: e } })} />}
+      <div className="flex flex-wrap items-center gap-2">
+        <GlassButton lens={false} className="size-11 disabled:pointer-events-none disabled:opacity-30" aria-label={`Move ${item.title} up`} disabled={index === 0} onClick={() => onMove(-1)}>
+          <RemixIcon name="arrowUp" className="size-5" />
+        </GlassButton>
+        <GlassButton lens={false} className="size-11 disabled:pointer-events-none disabled:opacity-30" aria-label={`Move ${item.title} down`} disabled={index === count - 1} onClick={() => onMove(1)}>
+          <RemixIcon name="arrowDown" className="size-5" />
+        </GlassButton>
+        <Btn kind="danger" className="ml-auto" onClick={onRemove}>
+          Remove
+        </Btn>
+      </div>
+      <p className="text-[14px] text-fg-muted">Changes here go into the menu; Save on the page stores it.</p>
+    </Sheet>
+  );
+}
 const itemOk = (it: GymMenuItem) =>
   it.title.trim().length > 0 &&
   (it.body.type === 'submenu' ? it.body.items.every((e) => e.title.trim().length > 0 && complete(e.body)) : complete(it.body));
@@ -80,6 +120,8 @@ export function GymMenuForm({ slug, start }: { slug: string; start: GymMenu }) {
   const [items, setItems] = useState(start.items);
   const [saved, setSaved] = useState(JSON.stringify(start.items));
   const [adding, setAdding] = useState(false);
+  // The item whose sheet is open.
+  const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const dirty = JSON.stringify(items) !== saved;
@@ -110,39 +152,56 @@ export function GymMenuForm({ slug, start }: { slug: string; start: GymMenu }) {
     <div className="flex flex-col gap-5 px-4 py-5 lg:max-w-xl lg:px-8">
       <p className="text-[14px] text-fg-muted">Climbers don’t see this menu in VEKT yet.</p>
       {items.length === 0 && <p className="text-[15px] text-fg-muted">No menu items yet.</p>}
-      <ul className="flex flex-col gap-5">
-        {items.map((it, i) => (
-          <li key={it.id} className="flex flex-col gap-3 rounded-[14px] bg-white/[0.06] p-4">
-            <input className={input} aria-label={`Item ${i + 1} title`} maxLength={40} value={it.title} onChange={(e) => set(i, { ...it, title: e.target.value })} />
-            <BodyFields body={it.body} label={it.title || `Item ${i + 1}`} kinds={['link', 'text', 'submenu']} onChange={(b) => set(i, { ...it, body: b })} />
-            {it.body.type === 'submenu' && (
-              <Entries title={it.title || `Item ${i + 1}`} entries={it.body.items} onChange={(e) => set(i, { ...it, body: { type: 'submenu', items: e } })} />
-            )}
-            <div className="flex flex-wrap items-center gap-2">
-              <GlassButton lens={false} className="size-11 disabled:pointer-events-none disabled:opacity-30" aria-label={`Move ${it.title} up`} disabled={i === 0} onClick={() => edit(moved(items, i, -1))}>
-                <RemixIcon name="arrowUp" className="size-5" />
-              </GlassButton>
-              <GlassButton lens={false} className="size-11 disabled:pointer-events-none disabled:opacity-30" aria-label={`Move ${it.title} down`} disabled={i === items.length - 1} onClick={() => edit(moved(items, i, 1))}>
-                <RemixIcon name="arrowDown" className="size-5" />
-              </GlassButton>
-              <Btn kind="danger" className="ml-auto" onClick={() => edit(items.filter((_, j) => j !== i))}>
-                Remove
-              </Btn>
-            </div>
-          </li>
-        ))}
-      </ul>
+      {items.length > 0 && (
+        <Rows>
+          {items.map((it) => (
+            <SheetRow
+              key={it.id}
+              title={it.title || 'Untitled item'}
+              sub={itemOk(it) ? holds(it.body) : <span className="text-ink-vermilion-text">{it.title.trim() ? 'Needs a full https:// address' : 'Needs a title'}</span>}
+              data={`menu-item-${it.id}`}
+              onTap={() => setOpen(it.id)}
+            />
+          ))}
+        </Rows>
+      )}
+      {(() => {
+        const i = items.findIndex((x) => x.id === open);
+        if (i < 0) return null;
+        return (
+          <MenuItemSheet
+            item={items[i]!}
+            index={i}
+            count={items.length}
+            onChange={(it) => set(i, it)}
+            onMove={(by) => edit(moved(items, i, by))}
+            onRemove={() => {
+              edit(items.filter((_, j) => j !== i));
+              setOpen(null);
+            }}
+            onClose={() => setOpen(null)}
+          />
+        );
+      })()}
       {adding ? (
         <div className="flex flex-col gap-2">
           <p className={`px-1 ${caption}`}>Add which item?</p>
-          <div className={rows} role="group" aria-label="Kind of item">
+          <Rows name="Kind of item">
             {MENU_KINDS.map((k) => (
-              <button key={k.kind} type="button" {...rowLight} className="vekt-glass-row flex min-h-[50px] w-full cursor-pointer items-center gap-3 px-4 text-left text-[16px]" onClick={() => { edit([...items, newItem(k.kind)]); setAdding(false); }}>
-                <span className="flex-1">{k.title}</span>
-                <RemixIcon name="add" className="size-5 text-fg-muted" />
-              </button>
+              <SheetRow
+                key={k.kind}
+                title={k.title}
+                chevron={false}
+                leading={<RemixIcon name="add" className="size-5 text-[#C9C8CE]" />}
+                onTap={() => {
+                  const it = newItem(k.kind);
+                  edit([...items, it]);
+                  setAdding(false);
+                  setOpen(it.id);
+                }}
+              />
             ))}
-          </div>
+          </Rows>
         </div>
       ) : (
         <Btn className="self-start" disabled={items.length >= MAX_ITEMS} onClick={() => setAdding(true)}>

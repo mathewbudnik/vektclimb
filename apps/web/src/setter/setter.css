@@ -1,0 +1,32 @@
+/*
+ * The setter side's own rules (wave 2, 2026-12-15). Unlayered, like design/glass.css: a rule here wins over a Tailwind
+ * utility (those sit in @layer utilities).
+ *
+ * --setter-accent        the one accent on every setter screen: the glass kit's filled colour (design/sheet.css
+ *                        .vekt-glass-fill). Components use it as bg-[var(--setter-accent)], text-[color:var(--setter-accent)],
+ *                        or var(--setter-accent) in an SVG fill/stroke. On :root, because setter sheets render into
+ *                        document.body and the lab previews have no shell.
+ * --setter-accent-press  the same accent under a finger (the kit's .vekt-glass-fill[data-pressed]).
+ * --setter-rail          the laptop's left rail (SetterShell), which a sheet sits beside, never over.
+ */
+:root {
+  --setter-accent: #79c1b4;
+  --setter-accent-press: #8fd3c6;
+  --setter-rail: 240px;
+}
+
+/* A pick row that can't be changed now (fields.tsx CheckRow on the kit's SheetRow, which has no disabled look). */
+[data-setter-row]:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+/* On a laptop the kit's sheet docks 16 px from the screen's left edge (design/sheetKit.tsx GlassSheet, lg:left-4). In the
+   setter shell that is on top of the rail, so it docks 16 px from the rail's edge instead. Only while a rail is on the
+   page: a preview or a screen with no shell keeps the kit's place. The dim page behind still covers the rail, because
+   the sheet is modal. */
+@media (min-width: 64rem) {
+  body:has([data-setter-rail]) .vekt-glass-sheet[data-sheet='setter'] {
+    left: calc(var(--setter-rail) + 1rem);
+  }
+}

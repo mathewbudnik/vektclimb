@@ -7,7 +7,7 @@ import { feedbackLean, type FeedbackClimb, type SetterColor, type SetterTag } fr
 import { wallLabel } from '../api';
 import { csvHref, useFeedback } from '../apiData';
 import { RemixIcon } from '../../design/remixIcons';
-import { glassLink, Segmented } from '../fields';
+import { ChevronName, glassLink, Segmented } from '../fields';
 import { gradeLabel } from '../grades';
 import { Swatch } from '../Swatch';
 import { useGymTags } from '../apiTags';
@@ -43,13 +43,18 @@ function Row({ slug, c, colors, tags }: { slug: string; c: FeedbackClimb; colors
   const title = `${wallLabel(slug, c.wallName)}, ${c.colorName?.toLowerCase() ?? 'no colour'} ${gradeLabel(c.grade)}`;
   return (
     <tr>
-      <th scope="row" className={`${cell} sticky left-0 z-10 min-w-[10rem] max-w-[12rem] bg-bg text-left font-semibold`}>
-        <span className="flex items-center gap-2">
-          <Swatch color={paint} small />
+      <th scope="row" className={`${cell} sticky left-0 z-10 min-w-[8.5rem] max-w-[10rem] bg-bg text-left font-semibold break-words`}>
+        {/* At 390 px the climb's name wraps onto a second line instead of being cut off. */}
+        <span className="flex items-start gap-2">
+          <span className="pt-1">
+            <Swatch color={paint} small />
+          </span>
           {c.setterClimbId ? (
-            <Link to={`/setter/${slug}/climb/${c.setterClimbId}`} className="truncate underline-offset-2 hover:underline">{title}</Link>
+            <Link to={`/setter/${slug}/climb/${c.setterClimbId}`} className="min-w-0">
+              <ChevronName text={title} />
+            </Link>
           ) : (
-            <span className="truncate">{title}</span>
+            <span className="min-w-0">{title}</span>
           )}
         </span>
         {c.mine && <span className="mt-1 block text-[12px] font-normal text-fg-muted">Yours</span>}

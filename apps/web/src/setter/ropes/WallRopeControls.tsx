@@ -122,7 +122,6 @@ function RopeSettings({ slug, wall, kind, start, end, places, staleWeeksRope, li
       )}
       {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
       <div className="flex gap-2">
-        <Btn onClick={onClose}>Cancel</Btn>
         <Btn kind="fill" className="flex-1" disabled={busy || (k === 'rope' && (!range || !turnoverOk))} onClick={() => void save()}>
           Save
         </Btn>

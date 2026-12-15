@@ -30,7 +30,7 @@ import { toScreen, type Box as WorldBox, type View } from '../map/model';
 import { IDLE_DRAW_MS, useCamera } from '../map/useCamera';
 import { PAINT_EDGE, faceShapes, shapePoints, wallPaint } from '../map/wallColours';
 import { PILL_W, SpotPills, spotOnWall, type SpotDot } from './GradeDots';
-import { FIT_MARGIN, inset, openingView, placeLabels, viewOfBox, type Box, type Label, type Placed, type Pt } from './gymFit';
+import { FIT_MARGIN, inset, openingView, placeLabels, shortName, viewOfBox, type Box, type Label, type Placed, type Pt } from './gymFit';
 
 type Wall = SetterFloor['walls'][number];
 
@@ -75,7 +75,7 @@ export const PLASTIC_ANGLE = DEFAULT_ANGLE - 2 * SNAP;
 const WALL_HEIGHT = 40;
 const MARGIN = 20;
 /** The map's accent (the mock-up's medium turquoise, design/sheet.css .vekt-glass-fill): picked walls. */
-const ACCENT = '#79C1B4';
+const ACCENT = 'var(--setter-accent)';
 /** A grade pill's height on screen, in CSS pixels (its width is PILL_W times that). */
 const DOT_PX = 20;
 const DAY = 86_400_000;
@@ -110,7 +110,8 @@ export function floorLayout(floor: SetterFloor, nameOf: (name: string) => string
       items.push({ kind: 'face', wall, face, depth: face.depth });
       if (!face.hidden) pts.push(...face.pts);
     }
-    labels.push({ id: wall.id, at: proj(wall.labelAt[0], wall.labelAt[1], WALL_HEIGHT), chars: nameOf(wall.name).length, most: wall.setDate == null ? 2 : 3 });
+    const name = nameOf(wall.name);
+    labels.push({ id: wall.id, at: proj(wall.labelAt[0], wall.labelAt[1], WALL_HEIGHT), chars: name.length, short: shortName(name).length || undefined, most: wall.setDate == null ? 2 : 3 });
   }
   for (const l of floor.floorLines) pts.push(...l.map((p) => proj(p[0], p[1], 0)));
   items.sort((a, b) => a.depth - b.depth);
@@ -480,15 +481,17 @@ function PlanFloorMap({ floor, slug, colors, label, nameOf, onWall, picked, sele
                   );
                 })}
               </g>
-              {shownLabels.map(({ wall, at, lines }) => {
+              {shownLabels.map(({ wall, at, lines, short }) => {
                 const age = wall.setDate == null ? null : Math.max(0, Math.floor((now - wall.setDate) / DAY));
                 // Lines stack up from the label's foot: the name on top, then the date, then the age.
                 const baseline = (i: number) => at[1] - (3 + (lines - 1 - i) * 11) * u;
                 const halo = { stroke: 'var(--color-bg)', strokeWidth: 3 * u, paintOrder: 'stroke' as const };
                 return (
-                  <g key={wall.id} data-label={wall.id} className="cursor-pointer" onClick={() => tapWall(wall.id)}>
+                  <g key={wall.id} data-label={wall.id} data-short={short || undefined} className="cursor-pointer" onClick={() => tapWall(wall.id)}>
+                    {/* A crowded wall shows its number alone; the full name is its title (hover, screen readers). */}
+                    {short && <title>{nameOf(wall.name)}</title>}
                     <text x={at[0]} y={baseline(0)} textAnchor="middle" fontSize={12 * u} fontWeight={600} fill="var(--color-fg)" {...halo}>
-                      {nameOf(wall.name)}
+                      {short ? shortName(nameOf(wall.name)) : nameOf(wall.name)}
                     </text>
                     {lines > 1 && (
                       <text x={at[0]} y={baseline(1)} textAnchor="middle" fontSize={10 * u} fill="var(--color-fg-muted)" {...halo}>
@@ -585,6 +588,7 @@ export function overlayLayout(
     id: wall.id,
     at: at(wall.labelAt[0], wall.labelAt[1], height),
     chars: opts.nameOf(wall.name).length,
+    short: shortName(opts.nameOf(wall.name)).length || undefined,
     most: wall.setDate == null ? 2 : 3,
     fixed: wall.id === opts.selectedWallId || undefined,
   }));
@@ -659,7 +663,7 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
               ))}
           </svg>
         )}
-        {layout.labels.map(({ id, at, lines }) => {
+        {layout.labels.map(({ id, at, lines, short }) => {
           const wall = byId.get(id)!;
           const age = wall.setDate == null ? null : Math.max(0, Math.floor((now - wall.setDate) / DAY));
           const on = picked?.has(id) ?? false;
@@ -668,13 +672,15 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
               key={id}
               data-wall-id={id}
               data-setter-label={id}
+              data-short={short || undefined}
               data-picked={on || undefined}
+              title={short ? nameOf(wall.name) : undefined}
               aria-hidden="true"
               className="pointer-events-auto absolute flex -translate-x-1/2 -translate-y-full cursor-pointer flex-col items-center pb-1 leading-none whitespace-nowrap"
               style={{ left: at[0], top: at[1], textShadow: HALO, zIndex: id === selectedWallId ? 6 : 5 }}
             >
               <span className="text-[12px] font-semibold" style={{ color: on ? ACCENT : NAME_INK }}>
-                {nameOf(wall.name)}
+                {short ? shortName(nameOf(wall.name)) : nameOf(wall.name)}
               </span>
               {lines > 1 && <span className="mt-[3px] text-[10px] text-[#9A99A2]">{wall.setDate == null ? 'Nothing up' : shortDate(wall.setDate)}</span>}
               {lines > 2 && wall.setDate != null && age != null && (

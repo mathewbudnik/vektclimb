@@ -3,7 +3,7 @@
 import { Link, useParams } from '@tanstack/react-router';
 import { RemixIcon } from '../design/remixIcons';
 import { useSetterGym } from './api';
-import { caption, rowLight, rows as groupRows } from './fields';
+import { Rows, caption, rowLight } from './fields';
 import { Note, SetterShell } from './SetterShell';
 
 type Row = { to: string; label: string; admin?: boolean };
@@ -43,16 +43,16 @@ export function ManageScreen() {
           return (
             <section key={group.title} className="mb-6">
               <h2 className={`px-1 pb-2 ${caption}`}>{group.title}</h2>
-              <ul className={groupRows}>
+              <Rows>
                 {rows.map((r) => (
-                  <li key={r.to}>
+                  <div key={r.to}>
                     <Link to={`/setter/${slug}/${r.to}`} {...rowLight} className="vekt-glass-row flex min-h-[50px] items-center justify-between gap-3 px-4 text-[16px]">
                       {r.label}
                       <RemixIcon name="arrowRightS" className="size-5 text-[#6F6E76]" />
                     </Link>
-                  </li>
+                  </div>
                 ))}
-              </ul>
+              </Rows>
             </section>
           );
         })}

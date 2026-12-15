@@ -13,6 +13,7 @@ import { useMediaEnabled, useSetMedia } from './apiMedia';
 import { kindOf, useSetterRopes } from './apiRopes';
 import { useGymTags } from './apiTags';
 import { ClimbCard } from './ClimbCard';
+import { Btn, switchInput } from './fields';
 import { GymFloorMap } from './GymFloorMap';
 import { gradeLabel } from './grades';
 import { Note, SetterShell, primary } from './SetterShell';
@@ -100,7 +101,7 @@ function Adopt({ slug, name }: { slug: string; name: string }) {
 
 type DueWall = SetterDue['walls'][number];
 
-const field = 'min-h-11 w-full rounded-[12px] bg-white/[0.08] px-3 text-[16px] font-normal tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-[#79C1B4]/70';
+const field = 'min-h-11 w-full rounded-[12px] bg-white/[0.08] px-3 text-[16px] font-normal tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--setter-accent)]/70';
 
 function SettingsSheet({ slug, wall, gymDefault, onClose }: { slug: string; wall: DueWall; gymDefault: number; onClose: () => void }) {
   const refresh = useRefreshSetter();
@@ -141,14 +142,9 @@ function SettingsSheet({ slug, wall, gymDefault, onClose }: { slug: string; wall
         <span className="text-[13px] font-normal text-fg-muted">Climbs reset in one go, 1 to 12.</span>
       </label>
       {failed && <p className="text-[15px] text-ink-vermilion-text" role="alert">That didn’t save. Try again.</p>}
-      <div className="flex justify-end gap-2">
-        <button type="button" className="min-h-11 rounded-full px-5 text-[15px] font-semibold text-fg-muted" onClick={onClose}>
-          Cancel
-        </button>
-        <button type="button" className={primary} disabled={busy || !valid} onClick={save}>
-          Save
-        </button>
-      </div>
+      <Btn kind="fill" className="w-full" disabled={busy || !valid} onClick={save}>
+        Save
+      </Btn>
     </Sheet>
   );
 }
@@ -211,16 +207,7 @@ function CardBar({ wallName, onClear, sort, onSort, asc, onAsc, hide, onHide, co
       </span>
       <label className="flex min-h-11 items-center gap-2">
         <span className={barLabel}>Hide completed</span>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={hide}
-          aria-label="Hide completed"
-          onClick={() => onHide(!hide)}
-          className={`relative h-[31px] w-[51px] rounded-full transition-colors ${hide ? 'bg-[#79C1B4]' : 'bg-white/[0.16]'}`}
-        >
-          <span className={`absolute top-[2px] size-[27px] rounded-full bg-white shadow transition-[left] ${hide ? 'left-[22px]' : 'left-[2px]'}`} />
-        </button>
+        <input type="checkbox" role="switch" aria-label="Hide completed" className={switchInput} checked={hide} onChange={(e) => onHide(e.target.checked)} />
       </label>
       {count != null && (
         <span className="ml-auto text-[15px] text-fg-muted tabular-nums">

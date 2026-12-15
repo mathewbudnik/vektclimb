@@ -20,7 +20,7 @@ import { WallView3D } from './WallView3D';
 import { openingAngle } from '../map/camera';
 import { lowerBlocked, planPayload, planSlots, prefillOf, spread, toDistribution, totalOf, type Counts } from './plan';
 import { Note, SetterShell } from './SetterShell';
-import { Btn, CheckBox, glassLink, rowLight, rows, sectionTitle, tab as tabClass, ViewSwitch } from './fields';
+import { Btn, CheckBox, Rows, ViewSwitch, glassLink, rowLight, sectionTitle, tab as tabClass } from './fields';
 import { joinNames } from './wallList';
 import { GapLines, SpreadChart } from './SpreadChart';
 import { expectedOf, targetsFor } from './targets';
@@ -62,7 +62,7 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
   const fill = useMemo(() => planFill(day, manual, auto, sizes, ropes ? (id) => kindOf(ropes, id) === 'rope' : null), [day, manual, auto, sizes, ropes]);
   const counts = fill?.counts ?? manual;
   const { plan, removed } = useMemo(() => planPayload(day, counts), [day, counts]);
-  const slots = useMemo(() => planSlots(day, plan), [day, plan]);
+  const slots = useMemo(() => planSlots(day, plan, (name) => wallLabel(g.slug, name)), [day, plan, g.slug]);
   const warnings = useMemo(
     () =>
       checkDay({
@@ -83,7 +83,7 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
   // With a curve, the drawer shows the gym after the day (standing plus planned), so it agrees with each card's last line.
   const charted = daySpread(fill, planned, ropeDay);
   const dirty = JSON.stringify(counts) !== JSON.stringify(initial);
-  const removedNames = removed.map((id) => dayWall.get(id)!.name);
+  const removedNames = removed.map((id) => wallLabel(g.slug, dayWall.get(id)!.name));
 
   const toggle = (w: DayWall) => {
     const { [w.id]: was, ...rest } = manual;
@@ -129,7 +129,7 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
     } catch (e) {
       const code = e instanceof SetterError ? e.code : '';
       if (code === 'slot_taken') {
-        const named = lowerBlocked(day, plan);
+        const named = lowerBlocked(day, plan, (name) => wallLabel(g.slug, name));
         setError({ text: `${named.length ? named.join(' ') : `${joinNames((e as SetterError).holders) || 'Someone'} already took a climb you lowered.`} Lower it after they release it.` });
       } else if (code === 'stale') setError({ text: 'The plan changed while you were editing. Reload to see it, then make your change again.', reload: true });
       else if (code === 'pending_exists') setError({ text: `Someone just planned ${(e as SetterError).wall ?? 'one of these walls'}. Reload to see it.`, reload: true });
@@ -221,23 +221,23 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
             <p className="min-w-0 flex-1 text-[15px] text-fg-muted">Pick the walls being reset on this day.</p>
           </div>
           {pickBy === 'list' ? (
-            <ul className={`mx-4 mb-3 lg:mx-8 ${rows}`}>
+            <div className="mx-4 mb-3 lg:mx-8"><Rows>
               {order.map((id) => {
                 const w = dayWall.get(id);
                 if (!w) return null;
                 const locked = w.set?.status === 'current';
                 const age = dueOf.get(id);
                 return (
-                  <li key={id}>
+                  <div key={id}>
                     <label {...rowLight} className={`vekt-glass-row flex min-h-[50px] items-center gap-3 px-4 ${locked ? 'opacity-50' : 'cursor-pointer'}`}>
                       <span className="min-w-0 flex-1 truncate text-[16px]">{wallLabel(g.slug, w.name)}</span>
                       <span className="shrink-0 text-[13px] text-fg-muted">{locked ? 'Set today' : age ? ageLabel(age).text : 'Nothing up'}</span>
                       <CheckBox aria-label={wallLabel(g.slug, w.name)} checked={Boolean(counts[id])} disabled={locked} onChange={() => toggle(w)} />
                     </label>
-                  </li>
+                  </div>
                 );
               })}
-            </ul>
+            </Rows></div>
           ) : floor ? (
             <GymFloorMap
               floor={floor}
@@ -264,7 +264,7 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
         </section>
       ) : (
         sw && (
-          <section key={shown} id={`plan-wall-${shown}`} aria-label={sw.name} className="flex flex-col gap-3 pb-4">
+          <section key={shown} id={`plan-wall-${shown}`} aria-label={wallLabel(g.slug, sw.name)} className="flex flex-col gap-3 pb-4">
             {fw && (
               <WallView3D
                 polyline={fw.polyline}
@@ -295,7 +295,6 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
             <div className="px-4 lg:px-8">
               {carded ? (
                 <AutoCard
-                  wall={{ ...sw, name: wallLabel(g.slug, sw.name) }}
                   size={auto.has(shown) ? (sizes[shown] ?? 0) : totalOf(counts[shown]!)}
                   onSize={(n) => setSizes({ ...sizes, [shown]: Math.min(MAX_CLIMBS, Math.max(MIN_CLIMBS, n)) })}
                   counts={counts[shown]!}
@@ -319,13 +318,12 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
               ) : (
                 <>
                   {!hasWeight(day.targets) && kindOf(ropes, shown) !== 'rope' && (
-                    <p className="mb-2 text-[13px] text-fg-muted">
-                      No gym curve yet. Set one in{' '}
-                      <Link to="/setter/$gym/targets" params={{ gym: g.slug }} className="font-semibold text-fg underline">
-                        Targets
+                    <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+                      <p className="text-[13px] text-fg-muted">No gym curve yet.</p>
+                      <Link to="/setter/$gym/targets" params={{ gym: g.slug }} className={glassLink}>
+                        Set one in Targets
                       </Link>
-                      .
-                    </p>
+                    </div>
                   )}
                   {grid}
                 </>
@@ -356,16 +354,16 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
             {warnings.length === 0 ? (
               <p className="text-[15px] text-fg-muted">No warnings.</p>
             ) : (
-              <ul className={rows} aria-label="Warnings">
+              <Rows name="Warnings">
                 {warnings.map((w) => (
-                  <li key={`${w.kind}|${w.slotIds.join(',')}|${w.text}`}>
+                  <div key={`${w.kind}|${w.slotIds.join(',')}|${w.text}`}>
                     <button type="button" onClick={() => openWarning(w.slotIds)} {...rowLight} className="vekt-glass-row flex min-h-[50px] w-full cursor-pointer items-center gap-3 px-4 py-2 text-left text-[15px] text-ink-vermilion-text">
                       <span className="min-w-0 flex-1">{w.text}</span>
                       <RemixIcon name="arrowRightS" className="size-5 shrink-0 text-fg-muted" />
                     </button>
-                  </li>
+                  </div>
                 ))}
-              </ul>
+              </Rows>
             )}
           </div>
         </details>

@@ -12,7 +12,7 @@ import { useState } from 'react';
 import { useSetterClimb } from '../../setter/api';
 import { gymTagsOptions } from '../../setter/apiTags';
 import { EntrySheet } from '../../setter/EntrySheet';
-import { Btn, CheckBox, CheckRow, Choice, Field, Scale, StepButton, ViewSwitch, caption, chip, input, rows, select, switchInput } from '../../setter/fields';
+import { Btn, CheckBox, CheckRow, Choice, Field, Rows, Scale, StepButton, ViewSwitch, caption, chip, input, select, switchInput } from '../../setter/fields';
 import { ChangePairSheet } from '../../setter/swaps/ChangePairSheet';
 import { SwapSheet } from '../../setter/swaps/SwapSheet';
 import { TagSheet } from '../../setter/TagSheet';
@@ -62,13 +62,11 @@ function Kit() {
         Slow wall: no rotation
         <input type="checkbox" role="switch" className={switchInput} checked={slow} onChange={(e) => setSlow(e.target.checked)} />
       </label>
-      <div className={rows}>
+      <Rows>
         {['Crimp', 'Sloper', 'Heel hook'].map((t) => (
-          <CheckRow key={t} checked={picked.includes(t)} onTap={() => setPicked(picked.includes(t) ? picked.filter((x) => x !== t) : [...picked, t])}>
-            {t}
-          </CheckRow>
+          <CheckRow key={t} title={t} checked={picked.includes(t)} onTap={() => setPicked(picked.includes(t) ? picked.filter((x) => x !== t) : [...picked, t])} />
         ))}
-      </div>
+      </Rows>
       <label className="flex min-h-11 items-center gap-3 text-[16px]">
         <span className="flex-1">Dana Ruiz</span>
         <CheckBox defaultChecked />

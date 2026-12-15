@@ -5,8 +5,8 @@ import type { AdminWall, LiveSetChoice } from '@vekt/shared';
 import { SetterError, day } from '../api';
 import { changeLiveSet, useLiveSetChoices } from '../apiAdmin';
 import { nClimbs } from '../grades';
-import { RemixIcon } from '../../design/remixIcons';
-import { Btn, caption, rowLight, rows } from '../fields';
+import { SheetRow } from '../../design/sheetKit';
+import { Btn, Rows, caption } from '../fields';
 import { Sheet } from '../Sheet';
 
 /** The button shows on a wall VEKT runs, that has been set before and isn't retired. */
@@ -34,15 +34,14 @@ const message = (e: unknown): string => {
   return 'That didn’t go through. Try again.';
 };
 
-const row = 'vekt-glass-row flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 px-4 py-2 text-left disabled:cursor-default disabled:opacity-50';
+/** A set's date and what it would put back up. */
+const setFacts = (s: LiveSetChoice) => `Set ${day(s.setDate)} · ${s.climbs > 0 ? nClimbs(s.climbs) : 'Nothing left to put up'}`;
 
 function SetLine({ s }: { s: LiveSetChoice }) {
   return (
     <span className="min-w-0">
       <span className="block truncate text-[16px]">{s.name}</span>
-      <span className="block text-[13px] text-fg-muted">
-        Set {day(s.setDate)} · {s.climbs > 0 ? nClimbs(s.climbs) : 'Nothing left to put up'}
-      </span>
+      <span className="block text-[13px] text-fg-muted">{setFacts(s)}</span>
     </span>
   );
 }
@@ -53,18 +52,12 @@ export function ChangeLiveSetSheet({ wall, onDone, onClose }: { wall: AdminWall;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const label = `Change the live set on ${wall.shown}`;
-  const cancel = (
-    <Btn className="self-start" onClick={onClose}>
-      Cancel
-    </Btn>
-  );
 
   if (!choices.data)
     return (
       <Sheet label={label} onClose={onClose}>
         <h2 className="type-title">{label}</h2>
         <p className="text-[15px] text-fg-muted">{choices.isError ? 'The sets didn’t load. Try again.' : 'Loading…'}</p>
-        {cancel}
       </Sheet>
     );
   const { current, past } = choices.data;
@@ -123,17 +116,14 @@ export function ChangeLiveSetSheet({ wall, onDone, onClose }: { wall: AdminWall;
         {past.length === 0 ? (
           <p className="text-[15px] text-fg-muted">This wall has no older set to put back up.</p>
         ) : (
-          <div className={rows}>
+          <Rows>
+            {/* A set with nothing left to put up can't be picked (setter.css fades it). */}
             {past.map((s) => (
-              <button key={s.id} type="button" {...rowLight} className={row} disabled={s.climbs === 0} onClick={() => setPicked(s)}>
-                <SetLine s={s} />
-                <RemixIcon name="arrowRightS" className="size-5 shrink-0 text-[#6F6E76]" />
-              </button>
+              <SheetRow key={s.id} title={s.name} sub={setFacts(s)} attrs={{ disabled: s.climbs === 0, 'data-setter-row': true }} onTap={() => setPicked(s)} />
             ))}
-          </div>
+          </Rows>
         )}
       </section>
-      {cancel}
     </Sheet>
   );
 }

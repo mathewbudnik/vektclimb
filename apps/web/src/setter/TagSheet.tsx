@@ -3,7 +3,7 @@
 // no walls of pills), the count of picks on the one filled button.
 import { useState } from 'react';
 import type { SetterTag } from '@vekt/shared';
-import { Btn, CheckRow, Segmented, caption, rows } from './fields';
+import { Btn, CheckRow, Rows, Segmented, caption } from './fields';
 import { nClimbs } from './grades';
 import { Sheet } from './Sheet';
 import { TagBadge } from './TagBadge';
@@ -18,7 +18,6 @@ export function TagSheet({ count, tags: gymTags, busy, onApply, onClose }: { cou
   const n = tags.length;
   const footer = (
     <div className="flex gap-2">
-      <Btn onClick={onClose}>Cancel</Btn>
       <Btn kind="fill" className="flex-1" disabled={busy || n === 0} onClick={() => onApply(mode === 'add' ? tags : [], mode === 'remove' ? tags : [])}>
         {mode === 'add' ? 'Add' : 'Remove'} {n} {n === 1 ? 'tag' : 'tags'}
       </Btn>
@@ -39,14 +38,11 @@ export function TagSheet({ count, tags: gymTags, busy, onApply, onClose }: { cou
       {groups.map((g) => (
         <section key={g.type} aria-label={g.title} className="flex flex-col">
           <h3 className={`px-1 pb-2 ${caption}`}>{g.title}</h3>
-          <div className={rows}>
+          <Rows>
             {g.tags.map((t) => (
-              <CheckRow key={t.key} checked={tags.includes(t.key)} onTap={() => tap(t.key)}>
-                <TagBadge tag={t} size="size-6" />
-                <span className="truncate">{t.name}</span>
-              </CheckRow>
+              <CheckRow key={t.key} title={t.name} leading={<TagBadge tag={t} size="size-6" />} checked={tags.includes(t.key)} onTap={() => tap(t.key)} />
             ))}
-          </div>
+          </Rows>
         </section>
       ))}
     </Sheet>

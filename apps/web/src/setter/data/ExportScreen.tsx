@@ -4,7 +4,7 @@ import { useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useSetterDue, useSetterGym } from '../api';
 import { csvHref } from '../apiData';
-import { caption, fillLink, input, rowLight, rows, sectionTitle } from '../fields';
+import { Rows, caption, fillLink, input, rowLight, sectionTitle } from '../fields';
 import { rangeOf } from '../reports';
 import { RemixIcon } from '../../design/remixIcons';
 import { Note, SetterShell } from '../SetterShell';
@@ -49,9 +49,9 @@ function Body({ slug, today }: { slug: string; today: string }) {
       </section>
       <section className="flex flex-col gap-1" aria-label="Reports">
         <h2 className={`mb-3 ${sectionTitle}`}>Reports</h2>
-        <ul className={rows}>
+        <Rows>
           {REPORT_FILES.map((r) => (
-            <li key={r.file}>
+            <div key={r.file}>
               <a {...rowLight} className={link} href={csvHref(slug, r.file, r.file === 'setters.csv' && valid ? range : {})} download>
                 <span className="flex flex-col py-2">
                   {r.label}
@@ -62,9 +62,9 @@ function Body({ slug, today }: { slug: string; today: string }) {
                   <RemixIcon name="download" className="size-4" />
                 </span>
               </a>
-            </li>
+            </div>
           ))}
-        </ul>
+        </Rows>
         <p className="mt-2 text-[14px] text-fg-muted">Each report tab has its own Download CSV link, which keeps the tab’s filter and sort.</p>
       </section>
     </div>

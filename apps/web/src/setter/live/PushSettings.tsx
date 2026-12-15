@@ -7,7 +7,7 @@ import { NOTICE_KINDS, NOTICE_KIND_LABELS, type NoticeKind, type SetterPushSetti
 import { isNative } from '../../native/platform';
 import { pushSupport, readPushEnv, type PushState } from '../../push/support';
 import { LIVE_KEYS, dropSubscription, saveNativeToken, savePushOff, saveSubscription, usePushSettings } from '../apiLive';
-import { Btn, caption, rows, switchInput } from '../fields';
+import { Btn, Rows, caption, switchInput } from '../fields';
 import { Sheet } from '../Sheet';
 
 const bytes = (b64url: string): Uint8Array<ArrayBuffer> => {
@@ -106,11 +106,6 @@ export function PushSettings({ onClose }: { onClose: () => void }) {
     <Sheet
       label="Push settings"
       onClose={onClose}
-      footer={
-        <Btn className="w-full" onClick={onClose}>
-          Done
-        </Btn>
-      }
     >
       <h2 className="type-title">Push settings</h2>
       <p className="text-[15px]">{deviceLine(state, on)}</p>
@@ -132,14 +127,14 @@ export function PushSettings({ onClose }: { onClose: () => void }) {
       {s && (
         <fieldset className="flex flex-col">
           <legend className={`px-1 pb-2 ${caption}`}>Buzz me for</legend>
-          <div className={rows}>
+          <Rows>
             {NOTICE_KINDS.map((k) => (
               <label key={k} className="flex min-h-[50px] cursor-pointer items-center justify-between gap-3 px-4 text-[16px]">
                 {NOTICE_KIND_LABELS[k]}
-                <input type="checkbox" className={switchInput} checked={!s.off.includes(k)} disabled={busy} onChange={() => void toggle(k)} />
+                <input type="checkbox" role="switch" className={switchInput} checked={!s.off.includes(k)} disabled={busy} onChange={() => void toggle(k)} />
               </label>
             ))}
-          </div>
+          </Rows>
         </fieldset>
       )}
     </Sheet>

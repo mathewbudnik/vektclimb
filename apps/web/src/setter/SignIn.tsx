@@ -8,7 +8,7 @@ import { useSetterMe } from './api';
 import { RemixIcon } from '../design/remixIcons';
 import { Note, SetterShell, primary, secondary } from './SetterShell';
 
-const field = 'min-h-11 w-full rounded-[12px] bg-white/[0.08] px-3 text-[16px] outline-none focus-visible:ring-2 focus-visible:ring-[#79C1B4]/70';
+const field = 'min-h-11 w-full rounded-[12px] bg-white/[0.08] px-3 text-[16px] outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--setter-accent)]/70';
 
 const TEST_ACCOUNTS = [
   { email: 'sam.setter@vekt.test', label: 'Sam (admin)' },

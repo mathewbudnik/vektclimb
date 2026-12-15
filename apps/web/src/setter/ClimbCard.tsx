@@ -49,7 +49,7 @@ export const initialsOf = (name: string): string => {
 
 function Mark({ name, on, label }: { name: RemixName; on: boolean; label: string }) {
   return (
-    <span data-mark={name} data-on={on || undefined} title={label} className={on ? 'text-[#79C1B4]' : 'text-fg-muted opacity-50'}>
+    <span data-mark={name} data-on={on || undefined} title={label} className={on ? 'text-[color:var(--setter-accent)]' : 'text-fg-muted opacity-50'}>
       <RemixIcon name={name} className="size-[18px]" />
       <span className="sr-only">{label}</span>
     </span>
@@ -88,10 +88,10 @@ export function SetterAvatar({ setterName, onSetter, label }: { setterName: stri
 export function ClimbCard({ climb, onOpen, onStatus, onMenu, onSetter, selectable = false, selected = false, onSelect, selectLabel }: Props) {
   const name = `${climb.grade} on ${climb.wallName}`;
   return (
-    <article aria-label={name} data-climb-card={climb.id} className={`relative flex gap-3 rounded-[16px] bg-white/[0.06] p-3 pl-2.5 ${selected ? 'ring-2 ring-[#79C1B4]' : ''}`}>
+    <article aria-label={name} data-climb-card={climb.id} className={`relative flex gap-3 rounded-[16px] bg-white/[0.06] p-3 pl-2.5 ${selected ? 'ring-2 ring-[color:var(--setter-accent)]' : ''}`}>
       {selectable && (
         <label className="-my-1 -ml-1 flex min-w-11 cursor-pointer items-center justify-center">
-          <input type="checkbox" className="size-5 accent-[#79C1B4]" checked={selected} onChange={() => onSelect?.()} aria-label={selectLabel ?? `Select ${name}`} />
+          <input type="checkbox" className="size-5 accent-[color:var(--setter-accent)]" checked={selected} onChange={() => onSelect?.()} aria-label={selectLabel ?? `Select ${name}`} />
         </label>
       )}
       <div className="flex self-stretch [&>span]:h-auto">
@@ -123,7 +123,7 @@ export function ClimbCard({ climb, onOpen, onStatus, onMenu, onSetter, selectabl
             className="vekt-glass vekt-press ml-auto inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-[15px] font-semibold"
           >
             {/* Plastic's status button leads with a square in the accent colour. */}
-            <span aria-hidden="true" className="size-3.5 rounded-[3px] bg-[#79C1B4]" />
+            <span aria-hidden="true" className="size-3.5 rounded-[3px] bg-[var(--setter-accent)]" />
             {climb.statusLabel}
           </button>
         </div>

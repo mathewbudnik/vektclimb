@@ -59,7 +59,7 @@ export function RouteFields({ slug, wallId, climb, readOnly, onSaved }: Props) {
           </label>
           <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-[15px] font-semibold">
             Lead only
-            <input type="checkbox" className={switchInput} disabled={busy} checked={facts.leadOnly} onChange={(e) => void save(own, e.target.checked)} />
+            <input type="checkbox" role="switch" className={switchInput} disabled={busy} checked={facts.leadOnly} onChange={(e) => void save(own, e.target.checked)} />
           </label>
         </>
       )}

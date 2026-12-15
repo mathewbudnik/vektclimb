@@ -7,21 +7,25 @@
 //   caption              class string: a field's caption above its control
 //   switchInput          class string for <input type="checkbox" role="switch">: Apple's switch in the kit's teal
 //   glassLink, fillLink  class strings for a link that looks like a glass button
-//   Field, Scale, Choice, ViewSwitch, Segmented, CheckRow, CheckBox, StepButton, Btn
+//   Field, Scale, Choice, ViewSwitch, Segmented, Rows, CheckRow, CheckCircle, CheckBox, StepButton, Btn
+//
+// Rows and CheckRow draw the kit's own pieces (design/sheetKit.tsx SheetRows, SheetRow); rowLight is the kit's.
 import { motion, useReducedMotion } from 'motion/react';
 import { useId, useState, type ComponentProps, type ReactNode } from 'react';
 import { GlassButton } from '../design/GlassButton';
 import { haptic } from '../design/haptics';
 import { RemixIcon } from '../design/remixIcons';
+import { SheetRow, SheetRows, rowLight, type RowAttrs } from '../design/sheetKit';
 import '../design/glass.css';
 import '../design/sheet.css';
+import './setter.css';
 
 /** A field's caption: the mock-up's stat keys, a step larger. Also the header above a group of rows. */
 export const caption = 'text-[13px] font-semibold text-[#9A99A2]';
 /** A section's title inside a screen: 20 px at the type scale's 800 (sheet titles use .type-title). */
 export const sectionTitle = 'text-[20px] leading-[1.2] font-[800] tracking-[-0.01em]';
 const well =
-  'min-h-11 w-full rounded-[12px] bg-white/[0.06] text-[16px] font-normal text-fg ring-1 ring-white/[0.1] ring-inset outline-none placeholder:text-[#6F6E76] focus:ring-2 focus:ring-[#79C1B4]/70 disabled:opacity-50';
+  'min-h-11 w-full rounded-[12px] bg-white/[0.06] text-[16px] font-normal text-fg ring-1 ring-white/[0.1] ring-inset outline-none placeholder:text-[#6F6E76] focus:ring-2 focus:ring-[color:var(--setter-accent)]/70 disabled:opacity-50';
 export const select = `${well} px-3`;
 export const input = `${well} px-3.5`;
 /** A small glass capsule. `.vekt-glass` is unlayered, so the picked and pressed fills need the important form. */
@@ -29,25 +33,34 @@ export const chip =
   'vekt-glass inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full px-3.5 text-[14px] font-semibold active:!bg-[var(--gk-fill-press)] disabled:cursor-default disabled:opacity-40 aria-pressed:!bg-[#F2F2F3] aria-pressed:!text-[#121214]';
 /** The same chip; every chip is a thumb-sized 44 px now. */
 export const chipTall = chip;
-/** Apple's switch, drawn on a native checkbox (keep role="switch" on it). On is the kit's teal. */
+/** Apple's switch, drawn on a native checkbox (keep role="switch" on it): the setter side's one switch. On is the kit's
+ *  teal. The kit has none yet; the climber side's settings/rows.tsx GlassSwitch is the same switch as a button. */
 export const switchInput =
-  'relative h-[31px] w-[51px] shrink-0 cursor-pointer appearance-none rounded-full bg-white/[0.16] transition-colors duration-200 before:absolute before:top-[2px] before:left-[2px] before:size-[27px] before:rounded-full before:bg-white before:shadow-[0_3px_8px_rgb(0_0_0/0.35)] before:transition-transform before:duration-200 checked:bg-[#79C1B4] checked:before:translate-x-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#79C1B4] disabled:cursor-default disabled:opacity-40 motion-reduce:transition-none motion-reduce:before:transition-none';
-/** Apple's switch for a button with role="switch" (the checkbox form is switchInput). */
-export function SwitchLook({ on }: { on: boolean }) {
-  return (
-    <span aria-hidden="true" className={`relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors duration-200 motion-reduce:transition-none ${on ? 'bg-[#79C1B4]' : 'bg-white/[0.16]'}`}>
-      <span className={`absolute top-[2px] left-[2px] size-[27px] rounded-full bg-white shadow-[0_3px_8px_rgb(0_0_0/0.35)] transition-transform duration-200 motion-reduce:transition-none ${on ? 'translate-x-5' : ''}`} />
-    </span>
-  );
-}
+  'relative h-[31px] w-[51px] shrink-0 cursor-pointer appearance-none rounded-full bg-white/[0.16] transition-colors duration-200 before:absolute before:top-[2px] before:left-[2px] before:size-[27px] before:rounded-full before:bg-white before:shadow-[0_3px_8px_rgb(0_0_0/0.35)] before:transition-transform before:duration-200 checked:bg-[var(--setter-accent)] checked:before:translate-x-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--setter-accent)] disabled:cursor-default disabled:opacity-40 motion-reduce:transition-none motion-reduce:before:transition-none';
 /** A tab in a scrolling row of tabs (the walls on the planning board, the zones on Assignment): glass, the open one white. */
 export const tab =
   'vekt-glass inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full px-4 text-[15px] font-semibold active:!bg-[var(--gk-fill-press)] aria-selected:!bg-[#F2F2F3] aria-selected:!text-[#121214]';
 /** A link in a glass button's clothes (CSS only: it brightens under the finger). */
 export const glassLink =
   'vekt-glass inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold active:!bg-[var(--gk-fill-press)]';
+/**
+ * A name in a table cell that opens something: the name and a chevron, no underline. The last word and the chevron
+ * don't part when a long name wraps (a no-break space doesn't hold an icon to a word, nowrap does).
+ */
+export function ChevronName({ text }: { text: string }) {
+  const cut = text.lastIndexOf(' ') + 1;
+  return (
+    <>
+      {text.slice(0, cut)}
+      <span className="whitespace-nowrap">
+        {text.slice(cut)}
+        <RemixIcon name="arrowRightS" className="ml-0.5 inline size-4 align-[-3px] text-[#6F6E76]" />
+      </span>
+    </>
+  );
+}
 /** The one filled action, as a link. */
-export const fillLink = 'vekt-glass vekt-glass-fill inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold active:!bg-[#8fd3c6]';
+export const fillLink = 'vekt-glass vekt-glass-fill inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold active:!bg-[var(--setter-accent-press)]';
 
 /** The day on this device's calendar, for a date input. A climb made at 8 pm in Houston is that day, not tomorrow's UTC day. */
 export const toDay = (ms: number | null) => {
@@ -138,23 +151,26 @@ export function Segmented<T extends string | number>({ label, value, options, on
   );
 }
 
-/** The light under the finger on a row (glass.css .vekt-glass-row reads --px / --py and data-pressed), as SheetRow has it. */
-export const rowLight = {
-  onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    e.currentTarget.style.setProperty('--px', `${e.clientX - r.left}px`);
-    e.currentTarget.style.setProperty('--py', `${e.clientY - r.top}px`);
-    e.currentTarget.dataset.pressed = '1';
-  },
-  onPointerUp: (e: React.PointerEvent<HTMLElement>) => delete e.currentTarget.dataset.pressed,
-  onPointerLeave: (e: React.PointerEvent<HTMLElement>) => delete e.currentTarget.dataset.pressed,
-  onPointerCancel: (e: React.PointerEvent<HTMLElement>) => delete e.currentTarget.dataset.pressed,
-};
+/** The light under the finger on a row: the kit's (glass.css .vekt-glass-row reads --px / --py and data-pressed). */
+export { rowLight };
 
-/** A group of rows with hairlines between, the sheet kit's SheetRows without its outer margins. */
-export const rows = 'overflow-hidden rounded-[14px] bg-white/[0.06] [&>*+*]:border-t [&>*+*]:border-white/[0.08]';
+/**
+ * The kit's grouped rows (design/sheetKit.tsx SheetRows) without its sheet margins, for a group inside a padded screen
+ * or sheet. Outer margins go on a wrapper: Tailwind orders utilities by property, so a margin here would fight
+ * SheetRows' own. `name` names the group for screen readers (SheetRows takes no attributes).
+ */
+export function Rows({ children, className = '', name }: { children: ReactNode; className?: string; name?: string }) {
+  const group = <SheetRows className={`mx-0! mt-0!${className ? ` ${className}` : ''}`}>{children}</SheetRows>;
+  return name ? (
+    <div role="group" aria-label={name}>
+      {group}
+    </div>
+  ) : (
+    group
+  );
+}
 
-/** The check circle at the end of a picked row (R7's layers list). */
+/** The kit's check circle (SheetRow `checked`), which the kit doesn't export: for a tick that isn't a whole row (a task's tick). */
 export function CheckCircle({ on }: { on: boolean }) {
   return (
     <span aria-hidden="true" className={`grid size-[22px] shrink-0 place-items-center rounded-full ${on ? 'bg-[#F2F2F3] text-[#121214]' : 'border border-white/25'}`}>
@@ -163,26 +179,23 @@ export function CheckCircle({ on }: { on: boolean }) {
   );
 }
 
-/** One row of a pick list: what it is, an optional quiet second line, and a check circle (aria-pressed). */
-export function CheckRow({ checked, onTap, children, sub, disabled = false, label, data }: { checked: boolean; onTap: () => void; children: ReactNode; sub?: ReactNode; disabled?: boolean; label?: string; data?: string }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={checked}
-      aria-label={label}
-      disabled={disabled}
-      data-row={data}
-      onClick={onTap}
-      {...rowLight}
-      className={`vekt-glass-row flex w-full cursor-pointer items-center gap-3 px-4 text-left disabled:cursor-default disabled:opacity-40 ${sub ? 'min-h-[60px] py-2' : 'min-h-[50px]'}`}
-    >
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="flex min-w-0 items-center gap-2 text-[16px]">{children}</span>
-        {sub && <span className="block text-[13px] text-[#9A99A2]">{sub}</span>}
-      </span>
-      <CheckCircle on={checked} />
-    </button>
-  );
+/**
+ * One row of a pick list: the kit's SheetRow with its check circle (aria-pressed). `leading` (a colour dot, swatch or tag
+ * badge) sits before the title and is left out of the row's name; `label` replaces the name. A disabled row fades
+ * (setter.css [data-setter-row]: SheetRow has no disabled look).
+ */
+export function CheckRow({ title, checked, onTap, leading, sub, disabled = false, label, data, attrs }: {
+  title: string;
+  checked: boolean;
+  onTap: () => void;
+  leading?: ReactNode;
+  sub?: ReactNode;
+  disabled?: boolean;
+  label?: string;
+  data?: string;
+  attrs?: RowAttrs;
+}) {
+  return <SheetRow title={title} checked={checked} onTap={onTap} leading={leading} sub={sub} data={data} attrs={{ 'data-setter-row': true, 'aria-label': label, disabled, ...attrs }} />;
 }
 
 /** A native checkbox drawn as the kit's check circle, for lists that pick many. */
@@ -192,7 +205,7 @@ export function CheckBox({ className = '', ...props }: Omit<ComponentProps<'inpu
       <input
         type="checkbox"
         {...props}
-        className="peer absolute inset-0 m-0 size-full cursor-pointer appearance-none rounded-full border border-white/25 checked:border-transparent checked:bg-[#F2F2F3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#79C1B4] disabled:cursor-default disabled:opacity-40"
+        className="peer absolute inset-0 m-0 size-full cursor-pointer appearance-none rounded-full border border-white/25 checked:border-transparent checked:bg-[#F2F2F3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--setter-accent)] disabled:cursor-default disabled:opacity-40"
       />
       <RemixIcon name="check" className="pointer-events-none relative size-4 text-[#121214] opacity-0 peer-checked:opacity-100" />
     </span>
@@ -265,7 +278,7 @@ export function Choice({ label, value, options, onChange, disabled = false, scro
   return (
     <fieldset className="flex min-w-0 flex-col" disabled={disabled} aria-describedby={describedBy}>
       {legend}
-      <div className={rows}>
+      <Rows>
         <button
           type="button"
           aria-expanded={open}
@@ -289,17 +302,16 @@ export function Choice({ label, value, options, onChange, disabled = false, scro
           options.map((o) => (
             <CheckRow
               key={o.value}
+              title={o.label}
+              leading={o.hex ? <Dot o={o} /> : undefined}
               checked={value === o.value}
               onTap={() => {
                 onChange(o.value);
                 setOpen(false);
               }}
-            >
-              <Dot o={o} />
-              <span className="truncate">{o.label}</span>
-            </CheckRow>
+            />
           ))}
-      </div>
+      </Rows>
     </fieldset>
   );
 }

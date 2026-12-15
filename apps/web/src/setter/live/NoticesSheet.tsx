@@ -3,7 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { LIVE_KEYS, latestUnread, markRead, useNotices } from '../apiLive';
-import { Btn, rowLight, rows } from '../fields';
+import { Btn, Rows, rowLight } from '../fields';
 import { Sheet } from '../Sheet';
 import { PushSettings } from './PushSettings';
 
@@ -58,11 +58,11 @@ export function NoticesSheet({ slug, onClose }: { slug: string; onClose: () => v
       ) : notices.length === 0 ? (
         <p className="text-[15px] text-fg-muted">Nothing yet. You’ll hear here when someone’s climb lands next to yours, you’re given a stretch or a task, or a wall you’re on changes.</p>
       ) : (
-        <ul className={rows}>
+        <Rows>
           {notices.map((n) => (
-            <li key={n.id}>
+            <div key={n.id}>
               <button type="button" {...rowLight} className="vekt-glass-row flex w-full cursor-pointer items-start gap-3 px-4 py-3 text-left" onClick={() => void open(n.id, n.link, n.read)}>
-                <span aria-hidden="true" className={`mt-2 size-2 shrink-0 rounded-full ${n.read ? 'bg-transparent' : 'bg-[#79C1B4]'}`} />
+                <span aria-hidden="true" className={`mt-2 size-2 shrink-0 rounded-full ${n.read ? 'bg-transparent' : 'bg-[var(--setter-accent)]'}`} />
                 <span className="flex min-w-0 flex-col gap-0.5">
                   <span className={`text-[15px] ${n.read ? 'text-fg-muted' : 'font-semibold'}`}>{n.text}</span>
                   <span className="text-[13px] text-fg-muted">
@@ -71,9 +71,9 @@ export function NoticesSheet({ slug, onClose }: { slug: string; onClose: () => v
                   </span>
                 </span>
               </button>
-            </li>
+            </div>
           ))}
-        </ul>
+        </Rows>
       )}
     </Sheet>
   );

@@ -20,6 +20,7 @@ import { Bell } from './live/Bell';
 import { OfflineBar } from './live/OfflineBar';
 import '../design/glass.css';
 import '../design/sheet.css';
+import './setter.css';
 
 type Props = {
   /** The gym the screen belongs to; no gym on the sign-in and gym-pick screens. */
@@ -207,8 +208,8 @@ export function SetterShell({ gym, title, back, action, bare = false, children }
   // Signed out (or the session ran out) anywhere past the sign-in screen: back to sign-in.
   if (me.data === null && pathname !== '/setter') return <Navigate to="/setter" replace />;
   return (
-    <div className="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] bg-bg text-fg lg:grid-cols-[240px_minmax(0,1fr)]">
-      <aside className="hidden min-h-0 border-r border-white/[0.06] lg:block">
+    <div className="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] bg-bg text-fg lg:grid-cols-[var(--setter-rail)_minmax(0,1fr)]">
+      <aside data-setter-rail className="hidden min-h-0 border-r border-white/[0.06] lg:block">
         <Rail gym={gym} sections={sections} />
       </aside>
       <div className="flex min-h-0 flex-col">
@@ -259,7 +260,7 @@ export function Note({ children }: { children: ReactNode }) {
  * written as utilities so a caller's own size, place or colour classes still win.
  */
 export const primary =
-  'vekt-press inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-[#79C1B4] px-5 text-[15px] font-semibold text-[#0E1F1C] shadow-[inset_0_0.5px_0_rgb(255_255_255/0.55)] active:bg-[#8FD3C6] disabled:opacity-40';
+  'vekt-press inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-[var(--setter-accent)] px-5 text-[15px] font-semibold text-[#0E1F1C] shadow-[inset_0_0.5px_0_rgb(255_255_255/0.55)] active:bg-[var(--setter-accent-press)] disabled:opacity-40';
 
 /** A second action beside the main one (Clear, Cancel): a glass capsule (design/glass.css). */
 export const secondary = 'vekt-glass vekt-press inline-flex min-h-11 shrink-0 items-center justify-center rounded-full px-5 text-[15px] font-semibold disabled:opacity-40';

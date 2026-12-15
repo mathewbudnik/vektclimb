@@ -68,9 +68,9 @@ export function ClimbMedia({ climb, readOnly }: Props) {
         <Btn onClick={() => setConfirming(null)}>Keep</Btn>
       </span>
     ) : (
-      <button type="button" className="min-h-11 text-[13px] font-semibold text-fg-muted underline decoration-hair-strong underline-offset-4" onClick={() => setConfirming(item.id)}>
+      <Btn kind="danger" onClick={() => setConfirming(item.id)}>
         Delete
-      </button>
+      </Btn>
     );
 
   return (

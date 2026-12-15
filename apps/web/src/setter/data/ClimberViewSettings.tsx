@@ -7,7 +7,7 @@ import { useState, type FormEvent } from 'react';
 import { HIDE_GRADES_ALWAYS, type ClimberView, type WallKind } from '@vekt/shared';
 import { useSetterGym } from '../api';
 import { DATA_KEYS, saveClimberView, useClimberView } from '../apiData';
-import { Btn, CheckRow, Field, caption, input, rows, sectionTitle, switchInput } from '../fields';
+import { Btn, CheckRow, Field, Rows, caption, input, sectionTitle, switchInput } from '../fields';
 import { Note, SetterShell } from '../SetterShell';
 
 type Mode = 'off' | 'days' | 'always';
@@ -36,11 +36,11 @@ function HideGrades({ kind, label, hide }: { kind: WallKind; label: string; hide
   return (
     <div className="flex flex-col gap-3">
       <h3 className={`px-1 ${caption}`}>{label}</h3>
-      <div className={rows} role="group" aria-label={`Hide ${NOUN[kind].one} grades`}>
-        <CheckRow checked={mode === 'off'} onTap={() => setMode('off')}>Show</CheckRow>
-        <CheckRow checked={mode === 'days'} onTap={() => setMode('days')}>Hide for a few days</CheckRow>
-        <CheckRow checked={mode === 'always'} onTap={() => setMode('always')}>Always hide</CheckRow>
-      </div>
+      <Rows name={`Hide ${NOUN[kind].one} grades`}>
+        <CheckRow title="Show" checked={mode === 'off'} onTap={() => setMode('off')} />
+        <CheckRow title="Hide for a few days" checked={mode === 'days'} onTap={() => setMode('days')} />
+        <CheckRow title="Always hide" checked={mode === 'always'} onTap={() => setMode('always')} />
+      </Rows>
       {mode === 'days' && (
         <div className="sm:max-w-[12rem]">
           <Field label="Days">
@@ -93,7 +93,7 @@ function Form({ slug, start }: { slug: string; start: ClimberView }) {
         <legend className={`mb-1 ${sectionTitle}`}>Setter names</legend>
         <label className="flex min-h-[50px] cursor-pointer items-center justify-between gap-3 rounded-[14px] bg-white/[0.06] px-4 text-[16px]">
           Hide setter names from climbers
-          <input type="checkbox" className={switchInput} checked={hideSetters} onChange={(e) => setHideSetters(e.target.checked)} />
+          <input type="checkbox" role="switch" className={switchInput} checked={hideSetters} onChange={(e) => setHideSetters(e.target.checked)} />
         </label>
         <p className="text-[14px] text-fg-muted">Climbers don’t see setter names anywhere today. With this on, printed tags leave them off too, whatever the Cards screen is set to.</p>
       </fieldset>

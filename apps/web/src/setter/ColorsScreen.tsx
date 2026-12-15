@@ -8,7 +8,7 @@ import { call, useRefreshSetter, useSetterGym } from './api';
 import { retireAsk, retireMessage } from './colors';
 import { GRADES, gradeLabel } from './grades';
 import { RemixIcon } from '../design/remixIcons';
-import { Btn, Field, Segmented, caption, input, rowLight, rows, sectionTitle, select, switchInput } from './fields';
+import { Btn, Field, Rows, Segmented, caption, input, rowLight, sectionTitle, select, switchInput } from './fields';
 import { Note, SetterShell } from './SetterShell';
 import { Sheet } from './Sheet';
 import { Swatch } from './Swatch';
@@ -34,7 +34,7 @@ function GradeSelect({ label, value, onChange }: { label: string; value: number 
 const FAMILIES: ColorFamily[] = ['warm', 'cool', 'neutral'];
 const FAMILY_NAMES: Record<ColorFamily, string> = { warm: 'Warm', cool: 'Cool', neutral: 'Neutral' };
 
-function ColorForm({ start, onSave, onCancel, label }: { start: Draft; onSave: (d: Omit<Draft, 'family'> & { family?: ColorFamily }) => Promise<void>; onCancel?: () => void; label: string }) {
+function ColorForm({ start, onSave, label }: { start: Draft; onSave: (d: Omit<Draft, 'family'> & { family?: ColorFamily }) => Promise<void>; label: string }) {
   const [d, setD] = useState(start);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -62,7 +62,7 @@ function ColorForm({ start, onSave, onCancel, label }: { start: Draft; onSave: (
       <div className="flex min-h-[50px] items-center gap-3 rounded-[14px] bg-white/[0.06] px-4">
         <label className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-3 text-[16px]">
           Two colours
-          <input type="checkbox" className={switchInput} checked={d.hex2 != null} onChange={(e) => setD({ ...d, hex2: e.target.checked ? '#000000' : null })} />
+          <input type="checkbox" role="switch" className={switchInput} checked={d.hex2 != null} onChange={(e) => setD({ ...d, hex2: e.target.checked ? '#000000' : null })} />
         </label>
         {d.hex2 != null && <input aria-label="Second colour" type="color" className={well} value={d.hex2} onChange={(e) => setD({ ...d, hex2: e.target.value })} />}
       </div>
@@ -78,12 +78,9 @@ function ColorForm({ start, onSave, onCancel, label }: { start: Draft; onSave: (
         </Field>
       </div>
       {failed && <p className="text-[13px] text-ink-vermilion-text" role="alert">Didn’t save</p>}
-      <div className="flex gap-2">
-        {onCancel && <Btn onClick={onCancel}>Cancel</Btn>}
-        <Btn kind="fill" className="flex-1" disabled={busy || !d.name.trim()} onClick={save}>
-          {label}
-        </Btn>
-      </div>
+      <Btn kind="fill" className="w-full" disabled={busy || !d.name.trim()} onClick={save}>
+        {label}
+      </Btn>
     </div>
   );
 }
@@ -124,18 +121,18 @@ function ClashSection({ slug, colors, readOnly = false }: { slug: string; colors
         <p className="mt-1 text-[13px] text-fg-muted">Setting these two on one wall raises a warning.</p>
       </div>
       {pairs.length > 0 && (
-        <ul className={rows}>
+        <Rows>
           {pairs.map((p) => (
-            <li key={`${p.a}:${p.b}`} className="flex min-h-[50px] items-center justify-between gap-3 px-4 text-[16px]">
+            <div key={`${p.a}:${p.b}`} className="flex min-h-[50px] items-center justify-between gap-3 px-4 text-[16px]">
               <span className="min-w-0 truncate">{nameOf(p.a)} and {nameOf(p.b)}</span>
               {!readOnly && (
                 <button type="button" className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-fg-muted active:bg-white/10" aria-label={`Remove ${nameOf(p.a)} and ${nameOf(p.b)}`} onClick={() => write('DELETE', p)}>
                   <RemixIcon name="close" className="size-5" />
                 </button>
               )}
-            </li>
+            </div>
           ))}
-        </ul>
+        </Rows>
       )}
       {clashes.isError && <p className="text-[15px] text-ink-vermilion-text" role="alert">The pairs didn’t load.</p>}
       {clashes.data?.length === 0 && <p className="text-[15px] text-fg-muted">No pairs yet.</p>}
@@ -238,13 +235,13 @@ export function ColorsScreen() {
     return (
       <SetterShell gym={shell} title="Colours">
         <p className="px-4 py-3 text-[15px] text-fg-muted lg:px-8">Only a head setter can change these.</p>
-        <ul className={`mx-4 lg:mx-8 ${rows}`}>
+        <div className="mx-4 lg:mx-8"><Rows>
           {g.colors.map((c) => (
-            <li key={c.id} className="flex min-h-[50px] items-center gap-3 px-4">
+            <div key={c.id} className="flex min-h-[50px] items-center gap-3 px-4">
               <ColorFace c={c} />
-            </li>
+            </div>
           ))}
-        </ul>
+        </Rows></div>
         {g.colors.length > 1 && <ClashSection slug={slug} colors={g.colors} readOnly />}
       </SetterShell>
     );
@@ -268,7 +265,6 @@ export function ColorsScreen() {
           <h2 className="type-title">New colour</h2>
           <ColorForm
             label="Add colour"
-            onCancel={() => setAdding(false)}
             start={{ name: '', hex: '#376bfb', hex2: null, gradeStart: null, gradeEnd: null, sort: g.colors.length, family: null }}
             onSave={async (d) => {
               await call('POST', `/gyms/${slug}/colors`, d);
@@ -278,16 +274,16 @@ export function ColorsScreen() {
           />
         </Sheet>
       )}
-      <ul className={`mx-4 mt-3 lg:mx-8 ${rows}`}>
+      <div className="mx-4 mt-3 lg:mx-8"><Rows>
         {g.colors.map((c) => (
-          <li key={c.id}>
+          <div key={c.id}>
             <button type="button" aria-label={`Edit ${c.name}`} onClick={() => setEditing(c.id)} {...rowLight} className="vekt-glass-row flex min-h-[50px] w-full cursor-pointer items-center gap-3 px-4 text-left">
               <ColorFace c={c} />
               <RemixIcon name="arrowRightS" className="size-5 shrink-0 text-[#6F6E76]" />
             </button>
-          </li>
+          </div>
         ))}
-      </ul>
+      </Rows></div>
       {open && (
         <Sheet label={`Edit ${open.name}`} onClose={() => setEditing(null)}>
           <h2 className="flex items-center gap-3 type-title">
@@ -297,7 +293,6 @@ export function ColorsScreen() {
           <ColorForm
             key={`${open.id}:${open.name}:${open.hex}:${open.hex2}:${open.gradeStart}:${open.gradeEnd}:${open.sort}`}
             label="Save"
-            onCancel={() => setEditing(null)}
             start={draftOf(open)}
             onSave={async (d) => {
               await call('PUT', `/gyms/${slug}/colors/${open.id}`, d);

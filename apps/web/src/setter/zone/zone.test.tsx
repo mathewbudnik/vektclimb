@@ -114,8 +114,9 @@ describe('the list bar', () => {
     expect(at('Grade')).toBeLessThan(at('Setter'));
     expect(at('Setter')).toBeLessThan(at('Status'));
     expect(at('Status')).toBeLessThan(at('Tag'));
-    expect(html).toMatch(/aria-pressed="true"[^>]*>V3</);
-    expect(html).toMatch(/aria-pressed="false"[^>]*>V1</);
+    // The kit's row (fields.tsx CheckRow on SheetRow) puts its title in a span.
+    expect(html).toMatch(/aria-pressed="true"[^>]*><span[^>]*>V3</);
+    expect(html).toMatch(/aria-pressed="false"[^>]*><span[^>]*>V1</);
     expect(html).toContain('Not set');
   });
 });

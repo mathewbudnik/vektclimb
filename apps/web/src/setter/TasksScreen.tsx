@@ -7,7 +7,7 @@ import type { SetterGym, SetterTask, SetterTasks, TaskBody, TaskKind } from '@ve
 import { KEYS, SetterError, TASK_KINDS, call, myStaffId, useRefreshSetter, useSetterDue, useSetterGym, useSetterMe, useTasks, wallLabel } from './api';
 import { taskDayText, taskOrder } from './calendar';
 import { RemixIcon } from '../design/remixIcons';
-import { Btn, CheckCircle, Choice, caption, chipTall, Field, input, rowLight, rows, sectionTitle, select } from './fields';
+import { Btn, CheckCircle, Choice, Field, Rows, caption, chipTall, input, rowLight, sectionTitle, select } from './fields';
 import { Note, SetterShell } from './SetterShell';
 import { Sheet } from './Sheet';
 
@@ -125,8 +125,7 @@ function EditSheet({ g, task, mine, onClose }: { g: SetterGym; task: SetterTask;
             Delete
           </Btn>
         )}
-        <Btn onClick={onClose}>Cancel</Btn>
-        <Btn kind="fill" disabled={busy || draft.title.trim() === ''} onClick={() => run(() => call('PUT', `/tasks/${task.id}`, bodyOf(draft)), () => 'That didn’t save. Try again.')}>
+        <Btn kind="fill" className="flex-1" disabled={busy || draft.title.trim() === ''} onClick={() => run(() => call('PUT', `/tasks/${task.id}`, bodyOf(draft)), () => 'That didn’t save. Try again.')}>
           Save
         </Btn>
       </div>
@@ -141,7 +140,7 @@ function TaskRow({ task, today, pending, nameOf, onTick, onEdit }: RowProps) {
   const who = nameOf(task.assignee);
   const meta = [kindName(task.kind), task.wallName, who].filter(Boolean).join(' · ');
   return (
-    <li className="flex items-center pr-4">
+    <div className="flex items-center pr-4">
       <button type="button" role="checkbox" aria-checked={done} aria-label={`${done ? 'Untick' : 'Tick off'} ${task.title}`} onClick={onTick} disabled={pending} className="grid size-12 shrink-0 cursor-pointer place-items-center pl-1 disabled:opacity-40">
         <CheckCircle on={done} />
       </button>
@@ -150,7 +149,7 @@ function TaskRow({ task, today, pending, nameOf, onTick, onEdit }: RowProps) {
         <span className="truncate text-[13px] text-fg-muted">{done ? `${meta} · ticked by ${nameOf(task.doneBy) ?? 'someone'}` : meta}</span>
       </button>
       {!done && <span className="shrink-0 pl-3 text-[13px] text-fg-muted tabular-nums">{taskDayText(task.dueDay, today)}</span>}
-    </li>
+    </div>
   );
 }
 
@@ -159,11 +158,11 @@ function Group({ title, tasks, ...row }: { title: string; tasks: SetterTask[] } 
   return (
     <section aria-label={title} className="px-4 pt-5 lg:px-8">
       <h2 className={`px-1 pb-2 ${caption}`}>{title}</h2>
-      <ul className={rows}>
+      <Rows>
         {tasks.map((t) => (
           <TaskRow key={t.id} task={t} today={row.today} pending={row.pendingIds.has(t.id)} nameOf={row.nameOf} onTick={() => row.tick(t)} onEdit={() => row.edit(t)} />
         ))}
-      </ul>
+      </Rows>
     </section>
   );
 }
@@ -240,11 +239,11 @@ function TasksBody({ g, today, data, myId }: { g: SetterGym; today: string; data
               <span className="ml-auto font-normal">{showDone ? 'Hide' : 'Show'}</span>
             </button>
             {showDone && (
-              <ul className={rows}>
+              <Rows>
                 {done.map((t) => (
                   <TaskRow key={t.id} task={t} today={today} pending={pendingIds.has(t.id)} nameOf={nameOf} onTick={() => void tick(t)} onEdit={() => setEditing(t)} />
                 ))}
-              </ul>
+              </Rows>
             )}
           </section>
         )}

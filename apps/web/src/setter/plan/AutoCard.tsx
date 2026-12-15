@@ -1,5 +1,6 @@
 // Plan a day: a zone's card when the gym has a curve. The zone's climbs come filled from the curve (autoPlan); the
 // colour × grade grid (children) opens on "Change counts", and an edit there makes the card "Edited" until refilled.
+// The wall's name is the heading right above the card, so the card's own line is the count alone.
 import type { ReactNode } from 'react';
 import { gaps, gradeLabelOf, type GradeTargets, type SetterColor } from '@vekt/shared';
 import type { DayWall } from '../board/board';
@@ -51,7 +52,6 @@ function chipsOf(counts: Counts, colors: SetterColor[]): { color: SetterColor | 
 }
 
 export function AutoCard({
-  wall,
   size,
   onSize,
   counts,
@@ -66,7 +66,6 @@ export function AutoCard({
   showGrid = false,
   children,
 }: {
-  wall: DayWall;
   size: number;
   onSize(n: number): void;
   counts: Counts;
@@ -87,7 +86,7 @@ export function AutoCard({
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
         <h3 className="min-w-0 flex-1 text-[17px] font-semibold">
-          {wall.name} · {nClimbs(size)}
+          {nClimbs(size)}
         </h3>
         {edited ? (
           <span className="text-[13px] font-semibold text-fg-muted">{mark}</span>

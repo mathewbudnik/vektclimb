@@ -151,18 +151,16 @@ export function EntrySheet({ slug, climbId, onClose, slot }: Props) {
         </Btn>
       </div>
     </div>
-  ) : (
+  ) : editable ? (
     <div className="flex gap-2">
-      <Btn onClick={requestClose}>{editable ? 'Cancel' : 'Close'}</Btn>
-      <CameraButton slug={slug} climb={c} readOnly={!editable} />
-      {editable && (
-        <Btn kind="fill" className="flex-1" disabled={busy} onClick={() => void done()}>
-          <RemixIcon name="check" className="size-5" />
-          Done
-        </Btn>
-      )}
+      <CameraButton slug={slug} climb={c} readOnly={false} />
+      <Btn kind="fill" className="flex-1" disabled={busy} onClick={() => void done()}>
+        <RemixIcon name="check" className="size-5" />
+        Done
+      </Btn>
     </div>
-  );
+  ) : // A climb that can only be read has nothing to do at the foot: the header's Close is the way out.
+  undefined;
 
   const rowSet: SetField = (k, v) => {
     if (k === 'pin') setTapped(v as Pt | null);

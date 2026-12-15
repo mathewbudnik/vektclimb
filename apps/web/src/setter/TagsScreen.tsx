@@ -6,7 +6,7 @@ import { useState, type ReactNode } from 'react';
 import { TAG_COLORS, TAG_ICONS, TAG_TYPES, TAG_TYPE_NAMES, type GymTagBody, type SetterTag, type TagType } from '@vekt/shared';
 import { RemixIcon } from '../design/remixIcons';
 import { SetterError, call, useSetterGym } from './api';
-import { Btn, caption, input, rowLight, rows, select } from './fields';
+import { Btn, Rows, caption, input, rowLight, select } from './fields';
 import { Note, SetterShell } from './SetterShell';
 import { Sheet } from './Sheet';
 import { useGymTags } from './apiTags';
@@ -31,7 +31,7 @@ export function putTags(qc: QueryClient, slug: string, list: SetterTag[]): void 
   void qc.invalidateQueries({ queryKey: ['setter', 'tags', slug] });
 }
 
-export function TagForm({ start, builtin = false, label, onSave, onCancel, remove }: { start: GymTagBody; builtin?: boolean; label: string; onSave: (b: GymTagBody) => Promise<void>; onCancel: () => void; remove?: ReactNode }) {
+export function TagForm({ start, builtin = false, label, onSave, remove }: { start: GymTagBody; builtin?: boolean; label: string; onSave: (b: GymTagBody) => Promise<void>; remove?: ReactNode }) {
   const [d, setD] = useState(start);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -99,7 +99,6 @@ export function TagForm({ start, builtin = false, label, onSave, onCancel, remov
         </div>
       </fieldset>
       <div className="flex flex-wrap items-center gap-2">
-        <Btn onClick={onCancel}>Cancel</Btn>
         <Btn kind="fill" className="flex-1" disabled={busy || !d.name.trim()} onClick={() => void save()}>
           {label}
         </Btn>
@@ -200,7 +199,6 @@ export function TagsScreen() {
             <TagForm
               label="Add tag"
               start={{ name: '', type: 'custom', color: TAG_COLORS[0], icon: 'certificate' }}
-              onCancel={() => setAdding(false)}
               onSave={async (b) => {
                 saved(await call<SetterTag[]>('POST', `/gyms/${slug}/tags`, b));
                 setAdding(false);
@@ -213,7 +211,7 @@ export function TagsScreen() {
         {groupTags(tags.data ?? []).map((group) => (
           <section key={group.type} className="px-4 pt-5 lg:px-8" aria-labelledby={`tag-group-${group.type}`}>
             <h2 id={`tag-group-${group.type}`} className={`px-1 pb-2 ${caption}`}>{group.title}</h2>
-            <ul className={rows}>
+            <Rows>
               {group.tags.map((t) => {
                 const face = (
                   <>
@@ -223,7 +221,7 @@ export function TagsScreen() {
                   </>
                 );
                 return (
-                  <li key={t.id}>
+                  <div key={t.id}>
                     {admin ? (
                       <button type="button" aria-label={`Edit ${t.name}`} onClick={() => { setEditing(t.id); setAdding(false); }} {...rowLight} className="vekt-glass-row flex min-h-14 w-full cursor-pointer items-center gap-3 px-4 py-2 text-left">
                         {face}
@@ -232,10 +230,10 @@ export function TagsScreen() {
                     ) : (
                       <div className="flex min-h-14 items-center gap-3 px-4 py-2">{face}</div>
                     )}
-                  </li>
+                  </div>
                 );
               })}
-            </ul>
+            </Rows>
           </section>
         ))}
         <div className="h-8" />
@@ -248,7 +246,6 @@ export function TagsScreen() {
             label="Save"
             builtin={edited.builtin}
             start={{ name: edited.name, type: edited.type, color: edited.color, icon: edited.icon }}
-            onCancel={() => setEditing(null)}
             remove={!edited.builtin && <RemoveTag slug={slug} tag={edited} onDone={saved} />}
             onSave={async (b) => {
               saved(await call<SetterTag[]>('PUT', `/gyms/${slug}/tags/${edited.id}`, b));
