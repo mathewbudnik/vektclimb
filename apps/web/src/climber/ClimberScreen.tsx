@@ -1,18 +1,18 @@
 // A climber's page (K10): name, hardest send and best flash, grade pyramid, recent sessions, Follow. A private account
 // shows the name and Follow only. Game-free: no XP, level, division or ink. `ClimberView` is router-free (tests render it).
 import { Link, useParams, useRouter } from '@tanstack/react-router';
-import { useQueryClient } from '@tanstack/react-query';
 import type { ClimberProfile } from '@vekt/shared';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Frame } from '../design/Frame';
 import { RemixIcon } from '../design/remixIcons';
-import { follow, unfollow } from '../feed/api';
+import { useSheet } from '../design/sheetContext';
 import { Avatar, Stats, gymName, pill, quiet, weekday } from '../feed/cards/parts';
 import { sessionPath } from '../feed/share';
 import { PyramidTabs } from '../profile/progress/ProgressSection';
 import { useMe } from '../session';
-import { climberKey, signedOut } from './api';
+import { signedOut } from './api';
 import { useClimber } from './useClimber';
+import { useFollow } from './useFollow';
 
 export type ClimberState = { status: 'loading' } | { status: 'error' } | { status: 'missing' } | { status: 'ready'; profile: ClimberProfile };
 
@@ -25,28 +25,11 @@ const monthDay = (day: string) => new Intl.DateTimeFormat('en-US', { month: 'sho
 
 /** Follow / Following. Optimistic: flips at once, reverts with a line if the worker refuses. */
 export function FollowToggle({ id, following }: { id: string; following: boolean }) {
-  const qc = useQueryClient();
-  const [pending, setPending] = useState<boolean | null>(null);
-  const [error, setError] = useState(false);
-  const on = pending ?? following;
-
-  async function toggle() {
-    const next = !on;
-    setPending(next);
-    setError(false);
-    try {
-      await (next ? follow(id) : unfollow(id));
-      await Promise.all([qc.invalidateQueries({ queryKey: climberKey(id) }), qc.invalidateQueries({ queryKey: ['feed'] })]);
-    } catch {
-      setError(true);
-    } finally {
-      setPending(null);
-    }
-  }
+  const { on, busy, error, toggle } = useFollow(id, following);
 
   return (
     <div className="flex flex-col items-start gap-1">
-      <button type="button" data-follow={id} aria-pressed={on} disabled={pending !== null} onClick={() => void toggle()} className={pill}>
+      <button type="button" data-follow={id} aria-pressed={on} disabled={busy} onClick={() => void toggle()} className={pill}>
         {on ? 'Following' : 'Follow'}
       </button>
       {error && (
@@ -125,8 +108,9 @@ function Quiet({ children }: { children: ReactNode }) {
   return <div className="flex flex-col items-start gap-3 px-4 py-6">{children}</div>;
 }
 
-/** The page for one climber's state. Router-free: links go through `go`, the back control comes in as `back`. */
+/** The page for one climber's state. Router-free: links go through `go`, the back control comes in as `back`. Inside a glass sheet it drops the page frame. */
 export function ClimberView({ state, onRetry, go, back }: { state: ClimberState; onRetry: () => void; go: (href: string) => void; back?: ReactNode }) {
+  const { inSheet } = useSheet();
   let body: ReactNode;
   if (state.status === 'loading')
     body = (
@@ -162,6 +146,8 @@ export function ClimberView({ state, onRetry, go, back }: { state: ClimberState;
     );
   else body = <Profile p={state.profile} go={go} />;
 
+  // A sheet has its own grabber, title and close: no app bar, no back.
+  if (inSheet) return <div className="mx-auto flex w-full max-w-xl flex-col">{body}</div>;
   return (
     <Frame title="Climber" back={back}>
       <div className="absolute inset-0 flex flex-col overflow-y-auto">

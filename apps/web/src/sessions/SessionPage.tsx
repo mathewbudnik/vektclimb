@@ -10,6 +10,7 @@ import { HeartRateRow } from '../health/HeartRateRow';
 import { useRef, useState, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
 import { RemixIcon } from '../design/remixIcons';
+import { useSheet } from '../design/sheetContext';
 import { HOLD_HEX, PostMenu, privateNote, sessionTitle, shareTitle } from '../feed/cards/SessionCard';
 import { Avatar, GYM_TZ, Header, PersonAvatarLink, PersonName, Stats, gymName, inkOf, quiet } from '../feed/cards/parts';
 import { RespectBar, sessionRespectCache } from '../feed/Respect';
@@ -256,8 +257,9 @@ function Quiet({ children }: { children: ReactNode }) {
   return <div className="flex flex-col items-start gap-3 px-4 py-6">{children}</div>;
 }
 
-/** The page for one session id. Router-free: links go through `go`, the back control comes in as `back`. */
+/** The page for one session id. Router-free: links go through `go`, the back control comes in as `back`. Inside a glass sheet it drops the page frame. */
 export function SessionView({ id, go, back, focusComment = false }: { id: string; go: (href: string) => void; back?: ReactNode; focusComment?: boolean }) {
+  const { inSheet } = useSheet();
   const q = useSessionDetail(id);
   const [now] = useState(() => Date.now());
   const { note, share: shareLink } = useShare();
@@ -301,6 +303,8 @@ export function SessionView({ id, go, back, focusComment = false }: { id: string
     </button>
   ) : null;
 
+  // A sheet has its own grabber, title and close: no app bar, no back.
+  if (inSheet) return <div className="mx-auto flex w-full max-w-xl flex-col">{body}</div>;
   return (
     <Frame title="Session" back={back} action={shareButton}>
       <div className="absolute inset-0 flex flex-col overflow-y-auto">
