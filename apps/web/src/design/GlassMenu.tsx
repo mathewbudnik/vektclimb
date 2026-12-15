@@ -13,7 +13,7 @@ import './glass.css';
 export type GlassMenuItem = { id: string; label: string; on?: boolean; detail?: ReactNode; icon?: RemixName };
 export type Box = { left: number; top: number; width: number; height: number };
 
-const WIDTH = 272;
+const DEFAULT_WIDTH = 272;
 const ROW = 44;
 const GROUP_GAP = 9;
 const PAD = 5;
@@ -29,13 +29,13 @@ export const boxOf = (el: Element): Box => {
  * Where the menu lands: under its control when the control is in the top half of the screen, over it otherwise;
  * lined up with the control's left edge, right edge or middle, and kept 10 px inside the screen.
  */
-export function menuPlace(from: Box, rows: number, groups: number, align: 'left' | 'right' | 'centre', vw: number, vh: number): Box {
+export function menuPlace(from: Box, rows: number, groups: number, align: 'left' | 'right' | 'centre', vw: number, vh: number, width = DEFAULT_WIDTH): Box {
   const height = rows * ROW + (groups - 1) * GROUP_GAP + PAD * 2;
-  const want = align === 'left' ? from.left : align === 'right' ? from.left + from.width - WIDTH : from.left + from.width / 2 - WIDTH / 2;
-  const left = Math.max(EDGE, Math.min(vw - WIDTH - EDGE, want));
+  const want = align === 'left' ? from.left : align === 'right' ? from.left + from.width - width : from.left + from.width / 2 - width / 2;
+  const left = Math.max(EDGE, Math.min(vw - width - EDGE, want));
   const below = from.top + from.height / 2 < vh / 2;
   const top = below ? from.top + from.height + 8 : from.top - height - 8;
-  return { left, top: Math.max(EDGE, Math.min(vh - height - EDGE, top)), width: WIDTH, height };
+  return { left, top: Math.max(EDGE, Math.min(vh - height - EDGE, top)), width: width, height };
 }
 
 /**
@@ -48,6 +48,7 @@ export function GlassMenu({
   groups,
   kind = 'menu',
   align = 'left',
+  width = DEFAULT_WIDTH,
   onPick,
   onClose,
   dataAttr,
@@ -57,6 +58,8 @@ export function GlassMenu({
   groups: GlassMenuItem[][];
   kind?: 'radio' | 'menu';
   align?: 'left' | 'right' | 'centre';
+  /** Menu width, px: a menu whose rows can carry a check and a long detail is wider than the usual one. */
+  width?: number;
   onPick: (id: string) => void;
   onClose: () => void;
   dataAttr?: Record<string, string>;
@@ -64,7 +67,7 @@ export function GlassMenu({
   const still = useReducedMotion() ?? false;
   const root = useRef<HTMLDivElement>(null);
   const rows = groups.reduce((n, g) => n + g.length, 0);
-  const to = menuPlace(from, rows, groups.length, align, window.innerWidth, window.innerHeight);
+  const to = menuPlace(from, rows, groups.length, align, window.innerWidth, window.innerHeight, width);
   const armed = useRef(false);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -125,7 +128,7 @@ export function GlassMenu({
         exit={still ? { opacity: 0, transition: { duration: 0.12 } } : { ...shut, opacity: 0, transition: { duration: 0.18 } }}
         transition={still ? { duration: 0.12 } : MORPH}
       >
-        <div role={kind === 'radio' ? 'radiogroup' : 'menu'} aria-label={label} style={{ width: WIDTH, paddingBlock: PAD }}>
+        <div role={kind === 'radio' ? 'radiogroup' : 'menu'} aria-label={label} style={{ width, paddingBlock: PAD }}>
           {groups.map((g, gi) => {
             const gutter = g.some((it) => it.on);
             return (

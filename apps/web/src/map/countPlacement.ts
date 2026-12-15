@@ -76,7 +76,7 @@ const boxesTouch = (a: Box, b: Box, room: number) => a[0] - room < b[2] && b[0] 
  * The count of each zone that has a clear spot, in the zones' order (the first at a spot keeps it). `caps`: every wall top's
  * outline on screen; `names`: the wall names' boxes.
  */
-export function placeCounts(zones: Zone[], caps: readonly (readonly Pt[])[], names: readonly Box[]): Map<string, Pt> {
+export function placeCounts(zones: Zone[], caps: readonly (readonly Pt[])[], names: readonly Box[], size?: [number, number]): Map<string, Pt> {
   const out = new Map<string, Pt>();
   const taken: Box[] = [];
   for (const z of zones) {
@@ -94,6 +94,7 @@ export function placeCounts(zones: Zone[], caps: readonly (readonly Pt[])[], nam
           const reach = OUT + extra + Math.abs(n[0]) * hw + Math.abs(n[1]) * hh;
           const c: Pt = [hit.at[0] + n[0] * reach, hit.at[1] + n[1] * reach];
           const box: Box = [c[0] - hw, c[1] - hh, c[0] + hw, c[1] + hh];
+          if (size && (box[0] < 2 || box[1] < 2 || box[2] > size[0] - 2 || box[3] > size[1] - 2)) continue;
           if (caps.some((p) => polyHitsBox(p, box, BAND_ROOM))) continue;
           if (names.some((b) => boxesTouch(box, b, APART)) || taken.some((b) => boxesTouch(box, b, APART))) continue;
           const cost = extra * 6 + Math.abs(f - 0.5) * 20 + (n[1] > 0 ? 2 : 0);

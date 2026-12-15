@@ -17,7 +17,7 @@ export const withClimbs = <T extends { e: { count: number } }>(zones: T[]): T[] 
 /** `names`: the wall names' boxes, which a count keeps clear of (countPlacement.ts). */
 export function ZoneEdges({ payload, overlay, names = [] }: { payload: GymPayload; overlay: MapOverlay; names?: Box[] }) {
   const edges = useMemo<ZoneEdge[]>(() => zoneEdges(payload.gym.slug as GymSlug, payload.walls, payload.climbs), [payload]);
-  const { view, angle, level, turning, painted } = overlay;
+  const { view, angle, level, turning, painted, size } = overlay;
   // A tap on a count closes in on its wall (data-zoom-wall; GymMap's onZoom), and carries its zone for the log flow.
   const zoneOf = useMemo(() => new Map(payload.walls.flatMap((w) => (w.regionId ? [[w.id, w.regionId] as const] : []))), [payload]);
   // Where each count sits (countPlacement.ts): beside its zone's top edge, clear of every wall top, name and other count.
@@ -29,9 +29,10 @@ export function ZoneEdges({ payload, overlay, names = [] }: { payload: GymPayloa
     const sc = ([x, y, z]: [number, number, number]) => toScreen(view, at(x, y, z));
     const zones = withClimbs(edges.map((e) => ({ e }))).map(({ e }): Zone & { e: ZoneEdge } => ({ e, id: e.wallId, text: String(e.count), lines: e.lines.map((l) => l.map(sc)) }));
     const caps = painted.flatMap((p) => p.faces.filter((f) => f.cap && !f.hidden).map((f) => f.pts.map(([x, y]): Pt => [x * view.k + view.x, y * view.k + view.y])));
-    const placed = placeCounts(zones, caps, names);
+    // The top bar and the dock (the names keep out of them too, WallNames.tsx) are not for counts either.
+    const placed = placeCounts(zones, caps, [...names, [0, 0, size[0], 88], [0, size[1] - 96, size[0], size[1]]], size);
     return zones.flatMap((z) => (placed.has(z.id) ? [{ e: z.e, at: placed.get(z.id)! }] : []));
-  }, [edges, view, angle, level, turning, painted, names]);
+  }, [edges, view, angle, level, turning, painted, names, size]);
   if (turning) return null;
   return (
     <div data-zone-edges={level}>

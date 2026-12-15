@@ -114,6 +114,7 @@ export function MapFirstHud({
             label="Map layers"
             kind="radio"
             align="centre"
+            width={316}
             dataAttr={{ 'data-layers-menu': '' }}
             groups={[rows.map((r) => ({ id: r.id, label: r.label, on: r.id === layer, detail: r.swatch ? <Swatch className="h-[5px] w-6" /> : r.detail, icon: r.icon }))]}
             onPick={(id) => {

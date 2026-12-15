@@ -44,8 +44,8 @@ const HALO_COLOUR = '#121214';
 const HALO = `0 0 3px ${HALO_COLOUR}, 0 0 3px ${HALO_COLOUR}, 0 1px 6px ${HALO_COLOUR}`;
 
 export type NameLabel = { key: string; wallId: string | null; name: string; at: Pt };
-/** A name's box on screen (the text and its padding), for what has to keep clear of it (the zone counts). */
-export const nameBox = (l: NameLabel): Box => [l.at[0] - labelWidth(l.name) / 2, l.at[1] - LABEL_H / 2, l.at[0] + labelWidth(l.name) / 2, l.at[1] + LABEL_H / 2];
+/** A name's tap area on screen (the text, its padding and the 32 px minimum height), for what has to keep clear of it (the zone counts). */
+export const nameBox = (l: NameLabel): Box => [l.at[0] - labelWidth(l.name) / 2, l.at[1] - 16, l.at[0] + labelWidth(l.name) / 2, l.at[1] + 16];
 
 /** The names that fit, where they go. */
 export function useWallLabels({ payload, overlay, layout }: { payload: GymPayload; overlay: MapOverlay; layout?: RowLayout | null }): NameLabel[] {
