@@ -71,9 +71,9 @@ function Session({ d, onClimber }: { d: SessionDetail; onClimber?: (userId: stri
           <SheetRow data="person" title={d.person.name} onTap={() => onClimber(d.person.userId)} />
         </SheetRows>
       )}
-      <div data-session-stats className={`mt-5 grid px-5 ${stats.length === 4 ? 'grid-cols-4' : 'grid-cols-3'}`}>
+      <div data-session-stats className={`mt-5 grid px-5 ${stats.length === 4 ? 'grid-cols-[repeat(3,minmax(0,1fr))_auto]' : 'grid-cols-3'}`}>
         {stats.map(([k, v], i) => (
-          <div key={k} className={`min-w-0 px-3 first:pl-0 ${i ? 'border-l border-white/[0.1]' : ''}`}>
+          <div key={k} className={`min-w-0 px-3 first:pl-0 last:pr-0 ${i ? 'border-l border-white/[0.1]' : ''}`}>
             <div className="type-caption truncate text-[#8E8D95]">{k}</div>
             <div className="mt-0.5 text-[17px] font-semibold tabular-nums">{v}</div>
           </div>

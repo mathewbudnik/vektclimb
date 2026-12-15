@@ -4,6 +4,7 @@
 import { accentFor } from '@vekt/shared';
 import { useRouter } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { RemixIcon } from '../design/remixIcons';
 import { GlassTile, SheetHeadButton } from '../design/sheetKit';
 import { squircleLook } from './profileSheet';
 
@@ -15,11 +16,11 @@ export const ACCENT_DEEP = accentFor('turquoise', 'top');
 export const MUTED = '#9A99A2';
 export const QUIET = '#77767E';
 
-/** The first letter of a name in a plain round chip (R7's You header). */
-export function Initial({ name }: { name: string }) {
+/** The first letter of a name in a plain round chip (R7's You header); the person icon when nobody is signed in (null). */
+export function Initial({ name }: { name: string | null }) {
   return (
     <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-[#2E2E35] text-[17px] font-semibold">
-      {name.trim().charAt(0).toUpperCase()}
+      {name === null ? <RemixIcon name="you" className="size-5 text-[#C9C8CE]" /> : name.trim().charAt(0).toUpperCase()}
     </span>
   );
 }

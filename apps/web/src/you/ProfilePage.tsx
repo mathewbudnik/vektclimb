@@ -65,7 +65,7 @@ function MyHeader({ collapsed, onBack, onClose }: Omit<HeaderProps, 'userId'>) {
   const profile = useProfile(user?.profileComplete === true && gameOn);
   const name = user ? user.displayName : me.isPending ? '' : 'You';
   return (
-    <PageHeader lead={<Initial name={name} />} title={name || ' '} sub={info.name} onBack={onBack} onClose={onClose}>
+    <PageHeader lead={<Initial name={user || me.isPending ? name : null} />} title={name || ' '} sub={info.name} onBack={onBack} onClose={onClose}>
       {gameOn && profile.data && <LevelRow level={profile.data.level} xpToNext={profile.data.xpToNext} collapsed={collapsed} />}
     </PageHeader>
   );

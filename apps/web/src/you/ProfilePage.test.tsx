@@ -129,6 +129,13 @@ describe('my profile', () => {
     expect(html).not.toContain('data-control="back"');
   });
 
+  it('shows the first letter of the name, and the person icon instead of a letter when signed out', () => {
+    expect(render(<ProfileHeader collapsed={false} onClose={() => {}} />, client())).toMatch(/rounded-full[^"]*font-semibold">M<\/span>/);
+    const out = render(<ProfileHeader collapsed={false} onClose={() => {}} />, client(null));
+    expect(out).toMatch(/rounded-full[^"]*font-semibold"><svg/);
+    expect(out).toMatch(/<h2 class="type-title truncate">You<\/h2>/);
+  });
+
   it('folds the level row away when the page has scrolled', () => {
     const qc = client();
     qc.setQueryData(PROFILE_KEY, { level: 7, xp: 4420, xpToNext: 480, titles: [] } as unknown as Profile);
