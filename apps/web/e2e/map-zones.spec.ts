@@ -252,11 +252,12 @@ test.describe('switch on: climbs in one row', () => {
     await zoomToRows(page);
     await flickSend(page);
     await expect(page.locator('[data-log-bar="send"]')).toBeVisible();
+    // The gyms are checkable rows (menuitemradio, kit2's GlassMenu rowRole); About this gym is the one plain menuitem.
     await page.locator('[data-control="gym"]').click();
-    await page.locator('[data-gym-menu] [role="menuitem"]', { hasText: 'Memorial City' }).click();
+    await page.locator('[data-gym-menu] [role="menuitemradio"]', { hasText: 'Memorial City' }).click();
     await expect(page.locator('[data-gym-missing]')).toBeVisible();
     await page.locator('[data-control="gym"]').click();
-    await page.locator('[data-gym-menu] [role="menuitem"]', { hasText: 'Silver Street' }).click();
+    await page.locator('[data-gym-menu] [role="menuitemradio"]', { hasText: 'Silver Street' }).click();
     await waitForMapReady(page);
     await expect(page.locator('[data-log-bar]')).toHaveCount(0);
     await expect(page.locator('[data-dock-bar][data-dock-away]')).toHaveCount(0);
