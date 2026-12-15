@@ -16,6 +16,7 @@ const nativeHtml = (): Plugin => ({
 });
 
 export default defineConfig(({ mode }) => ({
+  cacheDir: process.env.VEKT_VITE_CACHE || undefined,
   plugins: [react(), tailwindcss(), ...(mode === 'ios' || mode === 'android' ? [nativeHtml()] : [])],
   build: {
     rolldownOptions: {
