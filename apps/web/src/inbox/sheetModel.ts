@@ -1,22 +1,7 @@
-// What the inbox sheet does with each item, apart from React so it can be tested: its icon, whether it opens a thread
+// What the inbox sheet does with each item, apart from React so it can be tested: whether it opens a thread
 // inside the sheet, a place in the app, or nothing, and which items are new since the last visit.
 import type { InboxItem } from '@vekt/shared';
-import type { RemixName } from '../design/remixIcons';
 import { PARKED } from '../parked';
-
-export const INBOX_ICON: Record<InboxItem['kind'], RemixName> = {
-  wall_taken: 'flag',
-  new_set: 'calendarPlus',
-  league_week: 'barChart',
-  crew_send: 'crew',
-  bounty_paid: 'crown',
-  bounties_up: 'flash',
-  comment: 'chat',
-  reply: 'chat',
-  respect: 'thumbUp',
-  follow: 'you',
-  friend_grade: 'barChart',
-};
 
 export type ThreadTarget = { type: 'session'; id: string } | { type: 'climb'; id: string };
 

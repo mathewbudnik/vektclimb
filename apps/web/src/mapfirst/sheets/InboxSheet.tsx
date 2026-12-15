@@ -8,8 +8,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { haptics } from '../../design/haptics';
 import { RemixIcon } from '../../design/remixIcons';
 import { GlassSheet, SheetRows, type Detent } from '../../design/sheetKit';
-import { relativeTime } from '../../inbox/copy';
-import { INBOX_ICON, rowAction, splitNew, type ThreadTarget } from '../../inbox/sheetModel';
+import { KIND_ICON, relativeTime } from '../../inbox/copy';
+import { rowAction, splitNew, type ThreadTarget } from '../../inbox/sheetModel';
 import { Thread } from '../../inbox/Thread';
 import { useInbox, useMarkSeen } from '../../inbox/useInbox';
 import { useMe } from '../../session';
@@ -38,7 +38,7 @@ function InboxRow({ item, unread, now, onTap }: { item: InboxItem; unread: boole
     <>
       {unread && <span aria-hidden data-unread className="absolute top-[26px] left-[7px] size-[7px] rounded-full bg-[#79c1b4]" />}
       <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-white/[0.08]">
-        <RemixIcon name={INBOX_ICON[item.kind]} className="size-[18px] text-[#D9D8DE]" />
+        <RemixIcon name={KIND_ICON[item.kind]} className="size-[18px] text-[#D9D8DE]" />
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline gap-2">
@@ -110,11 +110,8 @@ export function InboxSheet({ onClose }: { onClose: () => void }) {
     return () => document.removeEventListener('keydown', onKey, true);
   }, [stack, onClose]);
 
-  /** Leave the sheet for the place an item points at (a wall, a session, a climber). */
-  const go = (href: string) => {
-    onClose();
-    void router.navigate({ href });
-  };
+  /** The place an item points at (a wall, a session, a climber): the host swaps in that sheet, or the page opens; Back returns here. */
+  const go = (href: string) => void router.navigate({ href });
 
   const tap = (item: InboxItem) => {
     const a = rowAction(item);

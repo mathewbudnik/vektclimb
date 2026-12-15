@@ -70,7 +70,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const me = useMe();
 
-  // Escape: back a page, or close from the root.
+  // Escape: back a page, or close from the root. Captured and stopped here, so the sheet host's own Escape doesn't also close.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
@@ -82,11 +82,8 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
     return () => document.removeEventListener('keydown', onKey, true);
   }, [stack, onClose]);
 
-  /** Leave the sheet for another place in the app (sign-in, the setter tool). */
-  const go = (href: string) => {
-    onClose();
-    void router.navigate({ href });
-  };
+  /** Another place in the app (sign-in, the setter tool). The host closes the sheet for a page; Back returns here. */
+  const go = (href: string) => void router.navigate({ href });
 
   const profile = me.data && me.data.birthYear != null ? me.data : null;
   let body: ReactNode;
@@ -94,7 +91,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
   else if (NEEDS_PROFILE.has(stack.page) && !profile) body = <PageText muted>Sign in to change this.</PageText>;
   else if (stack.page === 'name') body = <NamePage initialName={profile!.displayName} birthYear={profile!.birthYear!} />;
   else if (stack.page === 'body') body = <BodyPage initial={profile!.body} />;
-  else if (stack.page === 'delete') body = <DeletePage onDeleted={() => go('/')} />;
+  else if (stack.page === 'delete') body = <DeletePage onDeleted={onClose} />;
   else if (stack.page === 'ink') body = <InkPage current={profile!.ink ?? defaultInk(profile!.id)} />;
   else if (stack.page === 'petal') body = <PetalPage />;
   else if (stack.page === 'accent') body = <AccentPage />;

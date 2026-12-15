@@ -2,13 +2,11 @@
 // the sheet's look: name, height and reach, and deleting the account.
 import type { BodySize } from '@vekt/shared';
 import { useState, type FormEvent } from 'react';
-import { SheetRows } from '../design/sheetKit';
 import { haptics } from '../design/haptics';
 import { openInBrowser } from '../native/feel';
 import { isNative } from '../native/platform';
 import { releaseNativePush } from '../native/push';
 import { deleteAccount, downloadMyData } from '../safety/api';
-import { GOES } from '../screens/DeleteAccount';
 import { NAME_RULE } from '../screens/Settings';
 import { ApiError, saveProfile, useRefreshMe } from '../session';
 import { saveBody } from './BodySize';
@@ -146,7 +144,10 @@ export function BodyPage({ initial }: { initial: BodySize }) {
 // The export is a file download, which the app's WebView can't save: in the app it opens the website's Settings.
 export const WEB_SETTINGS = 'https://vektclimb.com/settings';
 
-/** Delete account, inside the sheet: what goes, the 30 days, an export first, then the red button. */
+/** What deleting the account takes with it. */
+export const GOES = ['Your name', 'Your sends', 'Your crew membership', 'Your reactions', 'Your recap cards'];
+
+/** Delete account (the sheet's page and /settings/delete): what goes, the 30 days, an export first, then the red button. */
 export function DeletePage({ onDeleted }: { onDeleted: () => Promise<void> | void }) {
   const refresh = useRefreshMe();
   const [busy, setBusy] = useState(false);
@@ -182,13 +183,14 @@ export function DeletePage({ onDeleted }: { onDeleted: () => Promise<void> | voi
   return (
     <div data-delete-account>
       <GroupLabel>What goes</GroupLabel>
-      <SheetRows>
+      {/* The sheet kit's grouped rows (SheetRows), as a list: each is a fact, nothing to tap. */}
+      <ul className="mx-4 mt-5 overflow-hidden rounded-[14px] bg-white/[0.06] [&>*+*]:border-t [&>*+*]:border-white/[0.08]">
         {GOES.map((g) => (
-          <div key={g} className="flex h-[46px] items-center px-4 text-[16px]">
+          <li key={g} className="flex h-[46px] items-center px-4 text-[16px]">
             {g}
-          </div>
+          </li>
         ))}
-      </SheetRows>
+      </ul>
       <GroupNote>You have 30 days to change your mind by signing back in.</GroupNote>
       <div className="mx-4 mt-6 flex flex-col gap-3">
         <FillButton plain onTap={() => void exportFirst()} name="export-first" className="w-full">

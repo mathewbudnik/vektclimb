@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { INBOX_ICON, rowAction, splitNew, threadOf } from './sheetModel';
+import { rowAction, splitNew, threadOf } from './sheetModel';
 
 describe('inbox sheet rows', () => {
   it('a comment on a session opens its thread inside the sheet, with the id decoded', () => {
@@ -28,10 +28,5 @@ describe('inbox sheet rows', () => {
     expect(splitNew(['a', 'b', 'c'], 2)).toEqual({ fresh: ['a', 'b'], earlier: ['c'] });
     expect(splitNew(['a'], 5)).toEqual({ fresh: ['a'], earlier: [] });
     expect(splitNew(['a', 'b'], 0)).toEqual({ fresh: [], earlier: ['a', 'b'] });
-  });
-
-  it('every kind has a Remix icon', () => {
-    for (const kind of ['wall_taken', 'new_set', 'league_week', 'crew_send', 'bounty_paid', 'bounties_up', 'comment', 'reply', 'respect', 'follow', 'friend_grade'] as const)
-      expect(INBOX_ICON[kind]).toBeTruthy();
   });
 });

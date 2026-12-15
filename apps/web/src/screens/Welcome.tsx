@@ -1,10 +1,70 @@
 import { Link, Navigate } from '@tanstack/react-router';
+import { motion } from 'motion/react';
+import { useEffect, type ReactNode } from 'react';
 import { BrandMark } from '../design/BrandMark';
-import { useEffect } from 'react';
+import { Glass } from '../design/GlassButton';
+import { usePress } from '../design/press';
 import { writeWelcomed } from '../gym/storage';
 import { useMe } from '../session';
 
-const pillBase = 'vekt-press inline-flex h-[50px] flex-1 items-center justify-center rounded-full px-2 text-[15px] font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
+// The poster's two buttons on the glass kit (design/GlassButton.tsx, design/press.ts): the left one is the kit's Liquid
+// Glass over the photo, the right one the poster's bright pill. Both take the kit's press: they grow under the finger
+// and spring back past their size when let go. The onboarding steps use the same two.
+
+const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
+
+/** The kit's press on any element: the scale it animates to and the pointer handlers that drive it. */
+function usePressMotion() {
+  const p = usePress();
+  return {
+    p,
+    motion: { 'data-pressed': p.state !== 'up' || undefined, animate: { scale: p.scale }, transition: p.transition, ...p.handlers },
+  };
+}
+
+/** The bright pill as a button: a step's one main action (`type="submit"` in a form). */
+export function PosterButton({
+  children,
+  type = 'button',
+  disabled,
+  onTap,
+  className = '',
+}: {
+  children: ReactNode;
+  type?: 'button' | 'submit';
+  disabled?: boolean;
+  onTap?: () => void;
+  className?: string;
+}) {
+  const { p, motion: m } = usePressMotion();
+  return (
+    <motion.button
+      type={type}
+      disabled={disabled}
+      {...m}
+      onClick={p.guardClick(() => onTap?.())}
+      className={`vekt-poster-bright inline-flex h-[50px] cursor-pointer items-center justify-center gap-2 rounded-full px-6 text-[16px] font-semibold disabled:cursor-default disabled:opacity-50 ${focus} ${className}`}
+    >
+      {children}
+    </motion.button>
+  );
+}
+
+/** "Get started": the bright pill around a link; the press is the wrapper's, the click the link's. */
+function GetStarted() {
+  const { motion: m } = usePressMotion();
+  return (
+    <motion.span {...m} className="vekt-poster-bright flex h-[50px] flex-1 rounded-full">
+      <Link
+        to="/onboarding"
+        data-welcome-start
+        className={`flex size-full items-center justify-center rounded-full px-3 text-[15px] font-semibold whitespace-nowrap ${focus}`}
+      >
+        Get started
+      </Link>
+    </motion.span>
+  );
+}
 
 /**
  * The signed-out welcome poster (halftone round 2, variant 1: one full-bleed halftone photo, the thin VEKT word,
@@ -30,12 +90,16 @@ export function WelcomeScreen() {
         </h1>
         <p className="mb-[22px] text-[15px] leading-[1.4]">Log every climb at your gym from the map.</p>
         <div className="flex gap-2">
-          <Link to="/onboarding" data-welcome-signin className={`${pillBase} vekt-glass-photo`}>
-            I have an account
-          </Link>
-          <Link to="/onboarding" data-welcome-start className={`${pillBase} vekt-poster-bright`}>
-            Get started
-          </Link>
+          <Glass radius={25} className="flex h-[50px] flex-1 rounded-full">
+            <Link
+              to="/onboarding"
+              data-welcome-signin
+              className={`relative z-[1] flex size-full items-center justify-center rounded-full px-3 text-[15px] font-semibold whitespace-nowrap ${focus}`}
+            >
+              I have an account
+            </Link>
+          </Glass>
+          <GetStarted />
         </div>
         <Link to="/" data-welcome-skip className="vekt-press mt-2 flex min-h-11 items-center justify-center self-center px-4 text-[15px] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-white">
           Look at the map first
