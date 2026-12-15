@@ -10,12 +10,17 @@ import { useGym } from './GymContext';
 export function GymPicker() {
   const { slug, info, setGym } = useGym();
   const [from, setFrom] = useState<Box | null>(null);
+  const [align, setAlign] = useState<'left' | 'centre'>('left');
   const button = useRef<HTMLButtonElement>(null);
 
-  // The menu grows out of the glass capsule the name sits in (design/Frame.tsx), or the button where there is none.
+  // On a phone the menu grows out of the glass capsule the name sits in (design/Frame.tsx). A wide screen's bar has no
+  // capsule (the wrapper spans the bar), so there it grows out of the centred name itself.
   const open = () => {
     const el = button.current;
-    if (el) setFrom(boxOf(el.closest('.vekt-cap') ?? el));
+    if (!el) return;
+    const phone = window.matchMedia('(max-width: 1023.98px)').matches;
+    setFrom(boxOf((phone && el.closest('.vekt-cap')) || el));
+    setAlign(phone ? 'left' : 'centre');
   };
   const press = usePress(open);
   const close = () => {
@@ -49,7 +54,7 @@ export function GymPicker() {
             from={from}
             label="Choose your gym"
             kind="radio"
-            align="left"
+            align={align}
             dataAttr={{ 'data-gym-menu': '' }}
             groups={[
               PLAYABLE_GYMS.map((g) => ({

@@ -65,6 +65,7 @@ export function GlassMenu({
   const root = useRef<HTMLDivElement>(null);
   const rows = groups.reduce((n, g) => n + g.length, 0);
   const to = menuPlace(from, rows, groups.length, align, window.innerWidth, window.innerHeight);
+  const armed = useRef(false);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
 
@@ -102,8 +103,16 @@ export function GlassMenu({
   let n = 0;
   return createPortal(
     <>
-      {/* Clear, but it takes the tap: a tap outside closes the menu and does nothing else. */}
-      <div data-menu-scrim aria-hidden="true" className="fixed inset-0 z-50" onClick={onClose} onContextMenu={(e) => e.preventDefault()} />
+      {/* Clear, but it takes the tap: a tap outside closes the menu and does nothing else. Only a tap that starts on it:
+          a phone sends the click of the hold that opened the menu to whatever is under the finger, which is this. */}
+      <div
+        data-menu-scrim
+        aria-hidden="true"
+        className="fixed inset-0 z-50"
+        onPointerDown={() => (armed.current = true)}
+        onClick={() => armed.current && onClose()}
+        onContextMenu={(e) => e.preventDefault()}
+      />
       <motion.div
         ref={root}
         role="dialog"
