@@ -196,8 +196,8 @@ try {
       };
     });
     check('profile opens full', s.detent === 'full' && Math.abs(s.top - 844 * 0.07) < 4, `${s.detent}, top ${s.top}`);
-    // The You sheet's header (R7 YouSheet, the shell's mapfirst/YouSheet.tsx): name 20 px at font-extrabold (600 here).
-    check("name set as the You sheet's header: 20px, 600, Bricolage", s.title === '20px 600' && /Bricolage/.test(s.titleFamily), `${s.title}, ${s.titleFamily.slice(0, 24)}`);
+    // The You sheet's header (R7 YouSheet, the shell's mapfirst/YouSheet.tsx): the name as a title, type-title at 20 px (800).
+    check("name set as the You sheet's header: 20px, 800, Bricolage", s.title === '20px 800' && /Bricolage/.test(s.titleFamily), `${s.title}, ${s.titleFamily.slice(0, 24)}`);
     check('big numbers weight 800', s.numberWeight === '800', s.numberWeight);
     check('three numbers', s.numbers.split(' ').length === 3, s.numbers);
     check('level and XP row', /Level 7/.test(s.level ?? '') && /480 XP to level 8/.test(s.level ?? ''), s.level);
