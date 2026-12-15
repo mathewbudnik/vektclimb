@@ -54,6 +54,14 @@ async function serve(page: Page, { sent, crowd = null }: { sent: boolean; crowd?
     }),
   );
   await page.route('**/api/climbs/*/comments', (r) => json(r, { items: [], total: 0, nextCursor: null }));
+  // A send logged here: from then on the worker has it, so the climber may rate.
+  let logs = 0;
+  await page.route('**/api/log', (r) => {
+    const req = r.request().postDataJSON() as { sends: { clientId: string }[] };
+    logs += 1;
+    sent = true;
+    return json(r, { accepted: req.sends.map((x) => ({ clientId: x.clientId, ascentId: `a-${x.clientId}`, points: 100, kind: 'at', countsForTerritory: true, xp: 10 })), rejected: [], tier: { tier: 'BASE', provisional: true } });
+  });
   await page.route('**/api/climbs/*/rating', async (r) => {
     const body = r.request().postDataJSON() as { stars?: number | null; gradeVote?: number | null };
     puts.push(body);
@@ -65,6 +73,7 @@ async function serve(page: Page, { sent, crowd = null }: { sent: boolean; crowd?
   });
   return {
     puts,
+    logs: () => logs,
     hold: () => {
       gate = new Promise<void>((done) => (open = done));
     },
@@ -134,4 +143,17 @@ test('no send yet: no Rate this climb row; the Rating stat opens Your take with 
   await expect(sheet.locator('[data-take-average]')).toHaveText('Average 4.2 from 18 ratings');
   await expect(sheet.locator('[data-star]')).toHaveCount(0);
   expect(api.puts).toHaveLength(0);
+});
+
+test('a send still held for Undo: the Rating stat posts it at once and opens the stars, not after the Undo window', async ({ page }) => {
+  const api = await serve(page, { sent: false, crowd: { average: 4.2, count: 18 } });
+  await page.goto(`/climb/${climb.id}`);
+  const sheet = page.locator(SHEET);
+  await sheet.locator('[data-control="log"]').click();
+  await expect(sheet.locator('[data-row="take"]')).toContainText('Rate this climb');
+  expect(api.logs()).toBe(0); // held for Undo
+  await sheet.locator('[data-climb-stat="rating"]').click();
+  // The Undo window is 6 s; the stars come well before it ends because the stat posts the held send.
+  await expect(sheet.locator('[data-take="open"]')).toBeVisible({ timeout: 3000 });
+  expect(api.logs()).toBe(1);
 });

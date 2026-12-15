@@ -416,7 +416,7 @@ export function ClimbSheet({ climbId, onClose, onOpenClimb }: { climbId: string;
             );
             // The climbers' rating opens Your take: the average again, and your own stars once you have sent it.
             return s.rating ? (
-              <button key={s.key} type="button" data-climb-stat={s.key} aria-label={`Rating ${s.value} from ${s.rating.count} ratings. Your take`} onClick={() => push(TAKE)} className={`${cell} cursor-pointer text-left transition-opacity active:opacity-60`}>
+              <button key={s.key} type="button" data-climb-stat={s.key} aria-label={`Rating ${s.value} from ${s.rating.count} ratings. Your take`} onClick={openTake} className={`${cell} cursor-pointer text-left transition-opacity active:opacity-60`}>
                 {inner}
               </button>
             ) : (
