@@ -34,7 +34,7 @@ export type SetField = <K extends keyof RowFields>(k: K, v: RowFields[K]) => voi
 
 /** A neighbouring climb, drawn faded beside this one in the Location row. */
 export type OtherClimb = { id: string; pin: Pt | null; hex: string; hex2: string | null; label: string };
-export type WallDrawing = { polyline: Pt[]; zone: Pt[] | null; pads: Pt[][]; parts?: Part[] | null; angle?: number };
+export type WallDrawing = { polyline: Pt[]; zone: Pt[] | null; pads: Pt[][]; parts?: Part[] | null; angle?: number; accent?: string | null };
 
 export type MenuItem = { label: string; onClick: () => void; disabled?: boolean };
 
@@ -326,6 +326,7 @@ export function ClimbRows({ climbId, value: v, set, colors, staff, kind, readOnl
               pads={wall.pads}
               parts={wall.parts}
               angle={wall.angle}
+              accent={wall.accent}
               focusClimbId={climbId}
               climbs={[...others, { id: climbId, pin: v.pin, hex: color?.hex ?? '#888888', hex2: color?.hex2 ?? null, label: gradeLabel(v.grade, kind) }]}
               onPick={readOnly ? undefined : (pt) => set('pin', pt)}

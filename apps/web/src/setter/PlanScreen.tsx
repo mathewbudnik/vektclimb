@@ -16,7 +16,7 @@ import { CountGrid } from './CountGrid';
 import { ageLabel } from './due';
 import { gradeLabel, nClimbs } from './grades';
 import { GymFloorMap } from './GymFloorMap';
-import { WallView3D } from './WallView3D';
+import { WallView3D, zoneAccent } from './WallView3D';
 import { openingAngle } from '../map/camera';
 import { lowerBlocked, planPayload, planSlots, prefillOf, spread, toDistribution, totalOf, type Counts } from './plan';
 import { Note, SetterShell } from './SetterShell';
@@ -272,6 +272,7 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
                 pads={[]}
                 parts={fw.parts}
                 angle={openingAngle(g.slug)}
+                accent={zoneAccent(g.slug, sw.name)}
                 compact
                 climbs={fw.climbs.map((c) => {
                   const k = day.colors.find((x) => x.id === c.colorId);

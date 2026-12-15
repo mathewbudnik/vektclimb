@@ -1,4 +1,6 @@
-// One wall in 3D, drawn the way the climber map draws it (`buildFaces` at a 45° turn), with each climb as a grade pill
+// One wall in 3D, drawn as the climber map draws it (owner 2026-12-15: "replace that wall we have in Plastic with the wall
+// we spent time developing in the main app"): dark sides, a lighter side and a darker one, its zone's colour on the top,
+// its floor zone shaded as padded floor (`buildFaces` at a 45° turn), with each climb as a grade pill
 // at its own spot on the wall's footprint, where Plastic's zone plan puts its dot (SpotPills); on the Arch, a climb on a
 // rib sits up on the rib, its roof (spotOnWall). The picked climb's pill stays bright with the rest faded. A climb with
 // no spot yet has no pill until it is placed. A tap on a face sets the spot at the foot of that face, on the side that
@@ -8,7 +10,12 @@ import { GlassButton } from '../design/GlassButton';
 import { RemixIcon } from '../design/remixIcons';
 import { SpotPills, spotOnWall } from './GradeDots';
 import { buildFaces, projector, tapOnParts, wallParts, type Part } from '@vekt/geometry';
+import { accentFor, familyOfZone, plasticName, type GymSlug } from '@vekt/shared';
 import { DEFAULT_ANGLE, SNAP } from '../map/camera';
+import { MAP_FIRST_PAINT } from '../map/mapFirst';
+import { facesRight } from '../map/print';
+import { PAINT_EDGE } from '../map/wallColours';
+import { isThin } from '../map/zoneEdgeGeometry';
 import { dragSpot } from './zone/dotDrag';
 import { useDotDrag } from './zone/useDotDrag';
 
@@ -24,6 +31,8 @@ type Props = {
   /** The wall's 3D pieces when it has them (the Arch); otherwise its outline stands up as one block. */
   parts?: Part[] | null;
   climbs: DrawnClimb[];
+  /** The zone's colour on the wall's top, as on the map (`zoneAccent`); none, the top stays the plain lighter grey. */
+  accent?: string | null;
   selectedId?: string;
   /** The climb whose dot stays bright, the rest faded (Plastic's Location view). Same as selectedId; this wins. */
   focusClimbId?: string | null;
@@ -59,7 +68,19 @@ function boxOf(points: Pt[]): [number, number, number, number] {
   return [x0, y0, Math.max(...xs) + MARGIN - x0, Math.max(...ys) + MARGIN - y0];
 }
 
-export function WallView3D({ polyline, zone, pads, parts, climbs, selectedId: selectedProp, focusClimbId, angle = DEFAULT_ANGLE, onPick, onSelect: selectProp, onPickClimb, compact = false }: Props) {
+/** A wall's zone colour on the map (wallTops.ts): its colour family's medium accent, or none for a wall with no family. */
+export function zoneAccent(slug: string, wallName: string): string | null {
+  const family = familyOfZone(slug as GymSlug, plasticName(wallName));
+  return family ? accentFor(family, 'medium') : null;
+}
+
+/** Plastic's padded floor, as the climber map shades it: a cool slate over the dark page. */
+const FLOOR_INK = '#8FA3BF';
+const FLOOR_ALPHA = 0.16;
+/** A thick top's (Pearl's) coloured band inside its outline, screen px. */
+const RIM_PX = 3;
+
+export function WallView3D({ polyline, zone, pads, parts, climbs, accent = null, selectedId: selectedProp, focusClimbId, angle = DEFAULT_ANGLE, onPick, onSelect: selectProp, onPickClimb, compact = false }: Props) {
   const selectedId = focusClimbId ?? selectedProp ?? undefined;
   const onSelect = onPickClimb ?? selectProp;
   const [turn, setTurn] = useState(angle);
@@ -120,7 +141,7 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, selectedId: se
       <svg
         ref={svgRef}
         viewBox={box.join(' ')}
-        className={`block ${compact ? 'h-[32dvh] max-h-[300px]' : 'h-[50dvh] max-h-[460px]'} w-full touch-manipulation bg-tile ${onPick ? 'cursor-crosshair' : ''}`}
+        className={`block ${compact ? 'h-[32dvh] max-h-[300px]' : 'h-[50dvh] max-h-[460px]'} w-full touch-manipulation bg-bg ${onPick ? 'cursor-crosshair' : ''}`}
         onClick={pick}
         onClickCapture={drag.handle.onClickCapture}
         role={onPick ? 'button' : 'img'}
@@ -130,25 +151,27 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, selectedId: se
         {pads.map((p, i) => (
           <polygon key={i} points={poly(p.map(floor))} fill="var(--color-hair)" stroke="none" />
         ))}
-        {zone && (
-          <polygon
-            points={poly(zone.map(floor))}
-            fill="none"
-            stroke="var(--color-fg-muted)"
-            strokeWidth={1}
-            vectorEffect="non-scaling-stroke"
-            strokeDasharray="5 4"
-          />
-        )}
-        {items.map((face) => (
-          <g key={face.key} data-face={face.key}>
-            <polygon points={poly(face.pts)} fill={face.cap && !face.floor ? 'var(--color-bg)' : 'var(--color-tile)'} />
-            {/* lit faces lighter, shaded faces darker, in either theme; the Arch's deck takes a light screen */}
-            {face.floor && <polygon points={poly(face.pts)} fill="var(--color-fg)" fillOpacity={0.08} />}
-            {!face.cap && <polygon points={poly(face.pts)} fill="var(--color-fg)" fillOpacity={0.22 - face.shade * 0.16} />}
-            <polygon points={poly(face.pts)} fill="none" stroke="var(--color-fg)" strokeWidth={1} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
-          </g>
-        ))}
+        {zone && <polygon data-floor-zone points={poly(zone.map(floor))} fill={FLOOR_INK} fillOpacity={FLOOR_ALPHA} />}
+        {items.map((face) => {
+          const part = pieces[Number.parseInt(face.key.split('.')[0]!, 10)];
+          // A thick top (Pearl, an island seen from above) keeps its grey with a coloured band inside its outline, as on the map.
+          const thick = face.cap && !face.floor && part?.kind === 'block' && !isThin(part.poly);
+          const fill = face.floor ? MAP_FIRST_PAINT.cap : face.cap ? (thick || !accent ? MAP_FIRST_PAINT.cap : accent) : MAP_FIRST_PAINT.base[facesRight(face) ? 0 : 1];
+          const clip = `wv-cap-${face.key}`;
+          return (
+            <g key={face.key} data-face={face.key}>
+              <polygon points={poly(face.pts)} fill={fill} stroke={face.cap && !thick && accent ? accent : PAINT_EDGE} strokeWidth={1} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+              {thick && accent && (
+                <>
+                  <clipPath id={clip}>
+                    <polygon points={poly(face.pts)} />
+                  </clipPath>
+                  <polygon data-cap-rim points={poly(face.pts)} fill="none" stroke={accent} strokeWidth={2 * RIM_PX} vectorEffect="non-scaling-stroke" strokeLinejoin="miter" clipPath={`url(#${clip})`} />
+                </>
+              )}
+            </g>
+          );
+        })}
         <SpotPills
           dots={placed.map((c) => {
             const [x, y] = proj(...spotOnWall(c.pin, parts, WALL_HEIGHT));

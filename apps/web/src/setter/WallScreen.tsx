@@ -28,7 +28,7 @@ import { Note, SetterShell, primary, secondary } from './SetterShell';
 import { TagSheet } from './TagSheet';
 import { ClimbCard } from './ClimbCard';
 import { PLASTIC_ANGLE } from './GymFloorMap';
-import { WallView3D } from './WallView3D';
+import { WallView3D, zoneAccent } from './WallView3D';
 import { DeleteSheet, WallHeaderActions } from './admin/WallHeaderActions';
 import { WallSelectionActions } from './admin/WallSelectionActions';
 import { WallRopeControls } from './ropes/WallRopeControls';
@@ -420,6 +420,7 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
                   pads={w.pads}
                   parts={w.parts}
                   angle={PLASTIC_ANGLE}
+                  accent={zoneAccent(slug, w.name)}
                   climbs={climbs.map((c) => ({ id: c.id, pin: c.pin, hex: colors.get(c.colorId ?? '')?.hex ?? '#888888', hex2: colors.get(c.colorId ?? '')?.hex2 ?? null, label: gradeLabel(c.grade, wallKind) }))}
                   onSelect={tagMode ? showCard : selecting ? (id) => setPicked(toggleId(picked, id)) : open}
                 />
