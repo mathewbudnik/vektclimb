@@ -3,6 +3,8 @@
 // lab/halftone-map/R7.tsx, on the glass kit's buttons. Map layers opens the compact glass menu above the dock (the mock-up's
 // `menus8.layers` without its "All layers" row), one layer at a time; the pill then names the layer on. You opens the You
 // sheet over the map (/you, mapfirst/YouSheet.tsx). While any sheet is up the controls step aside, as R7Hud's do.
+// After a quick log the log bar takes the dock's place (`barUp`): the dock drops out until the bar has gone. The log queue's
+// glass pill (log/useLogQueue.tsx QueuePill) sits above the dock, or above the bar while it shows.
 import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useRef, useState } from 'react';
@@ -10,6 +12,7 @@ import { GlassButton } from '../design/GlassButton';
 import { GlassMenu, boxOf, type Box } from '../design/GlassMenu';
 import { RemixIcon, type RemixName } from '../design/remixIcons';
 import { GymPicker } from '../gym/GymPicker';
+import { QueuePill } from '../log/useLogQueue';
 import { sheetOf } from '../mapfirst/routes';
 import { useMe } from '../session';
 import { IR_BAR, type MapLayer } from './mapLayers';
@@ -19,13 +22,20 @@ export type LayerRow = { id: MapLayer; label: string; detail?: string; swatch?: 
 
 const Swatch = ({ className = '' }: { className?: string }) => <span aria-hidden="true" data-ir-swatch className={`inline-block rounded-full align-middle ${className}`} style={{ background: IR_BAR }} />;
 
+/** The dock's foot, which the log bar (map/hold/LogBar.tsx) shares, and the dock's height. */
+const DOCK_BOTTOM = 'max(20px,env(safe-area-inset-bottom))';
+const DOCK_H = 50;
+
 /**
  * `calm`: the camera is at rest, so the pills show (they fade while it moves and come back 300 ms after it settles, as in the
  * lab). `away`: it settled off the home view, so the round "whole gym" button shows top right (lab: HalftoneMap.tsx `Hud`).
+ * `barUp`: the log bar is in the dock's place; `barHeight` is its height, so the queue pill stays above it.
  */
 export function MapFirstHud({
   calm = true,
   away = false,
+  barUp = false,
+  barHeight = 64,
   onHome,
   rows = [],
   layer = null,
@@ -34,6 +44,8 @@ export function MapFirstHud({
 }: {
   calm?: boolean;
   away?: boolean;
+  barUp?: boolean;
+  barHeight?: number;
   onHome?: () => void;
   /** The layers this viewer can pick, in menu order. */
   rows?: LayerRow[];
@@ -61,8 +73,10 @@ export function MapFirstHud({
   // A sheet is open over the map (mapfirst/routes.ts): the gym pill rises out and the dock drops out of its way (R7Hud).
   const sheetUp = useRouterState({ select: (s) => sheetOf(s.location.pathname) !== null });
   const show = calm && !sheetUp;
+  const dock = show && !barUp;
   // Fast out (the map is moving), a touch slower back in; none at all with reduced motion.
   const fade = { duration: reduced ? 0 : show ? 0.25 : 0.1 };
+  const dockFade = { duration: reduced ? 0 : dock ? 0.25 : 0.1 };
   const shift = (y: number) => (sheetUp && !reduced ? y : 0);
   return (
     <div data-hud data-map-first-hud data-calm={calm} data-sheet-up={sheetUp || undefined} className="pointer-events-none absolute inset-0 z-30">
@@ -86,11 +100,20 @@ export function MapFirstHud({
         )}
       </AnimatePresence>
       <motion.div
-        data-dock-bar
-        className="absolute bottom-[max(20px,env(safe-area-inset-bottom))] left-1/2 flex -translate-x-1/2 items-center gap-2"
-        animate={{ opacity: show ? 1 : 0, y: shift(20) }}
+        className="absolute left-1/2 -translate-x-1/2"
+        style={{ bottom: `calc(${DOCK_BOTTOM} + ${DOCK_H + 10}px)`, pointerEvents: show ? 'auto' : 'none' }}
+        animate={{ opacity: show ? 1 : 0, y: barUp ? DOCK_H - barHeight : shift(20) }}
         transition={fade}
-        style={{ pointerEvents: show ? 'auto' : 'none' }}
+      >
+        <QueuePill />
+      </motion.div>
+      <motion.div
+        data-dock-bar
+        data-dock-away={barUp || undefined}
+        className="absolute bottom-[max(20px,env(safe-area-inset-bottom))] left-1/2 flex -translate-x-1/2 items-center gap-2"
+        animate={{ opacity: dock ? 1 : 0, y: barUp && !reduced ? 20 : shift(20) }}
+        transition={dockFade}
+        style={{ pointerEvents: dock ? 'auto' : 'none' }}
       >
         <GlassButton
           ref={pill}
@@ -120,7 +143,7 @@ export function MapFirstHud({
             label="Map layers"
             kind="radio"
             align="centre"
-            width={316}
+            width={272}
             dataAttr={{ 'data-layers-menu': '' }}
             groups={[rows.map((r) => ({ id: r.id, label: r.label, on: r.id === layer, detail: r.swatch ? <Swatch className="h-[5px] w-6" /> : r.detail, icon: r.icon }))]}
             onPick={(id) => {

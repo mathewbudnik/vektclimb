@@ -80,6 +80,10 @@ const NO_FLIPS = new Map<string, number>();
 const logFree = (size: [number, number], top: number): [number, number, number, number] =>
   window.matchMedia('(min-width: 1024px)').matches ? [0, top, size[0], size[1] - 40] : [0, top, size[0], size[1] * (1 - LOG_SHEET_FRAC)];
 
+/** Map-first: how long without a gesture before the HUD comes back even if the camera never reported its settle. */
+const HUD_BACKSTOP_MS = 1500;
+const GESTURE_EVENTS = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'touchstart', 'touchmove', 'touchend', 'wheel'] as const;
+
 export function MapScreen() {
   const { slug, info } = useGym();
   // Map-first draws this screen under its sheets too (/profile, /climb/$id…), where `/` has no match: no search then.
@@ -149,11 +153,13 @@ export function MapScreen() {
   const wallParam = useRouterState({ select: (s) => wallFromSearch(s.location.search) });
   // Held with its gym: a switch of gym before it opens drops it, so it never opens on another gym's map.
   const [heldWall, setHeldWall] = useState<{ gym: GymSlug; wall: string } | null>(null);
+  // Map-first has no wall sheet: the camera glides to that wall instead, once the load-in has ended (effect below `intro`).
+  const [glideWall, setGlideWall] = useState<{ gym: GymSlug; wall: string } | null>(null);
   const [replayQuietFor, setReplayQuietFor] = useState<GymSlug | null>(null);
   useEffect(() => {
     // The sheet already shows this wall (a chevron tap put the param there for Back): leave it until the sheet closes.
     if (!wallParam || !gym.data || wallParam === selected) return;
-    if (gym.data.walls.some((w) => w.id === wallParam)) setHeldWall({ gym: slug, wall: wallParam });
+    if (gym.data.walls.some((w) => w.id === wallParam)) (mapFirst ? setGlideWall : setHeldWall)({ gym: slug, wall: wallParam });
     const { pathname, search } = router.state.location;
     void router.navigate({ to: pathname, search: withoutWallParam(search as Record<string, unknown>), replace: true } as never);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `selected` only gates a param already shown
@@ -414,6 +420,13 @@ export function MapScreen() {
   // The bar as it is now, for after the await: a newer send may own it by then and must not be dismissed.
   const barNow = useRef(mapLog.bar);
   barNow.current = mapLog.bar;
+  // Map-first: the bar takes the dock's place from when it shows until its exit has played, so the two never overlap.
+  // Its height keeps the queue pill above it.
+  const [barUp, setBarUp] = useState(false);
+  const [barHeight, setBarHeight] = useState(64);
+  useEffect(() => {
+    if (mapLog.bar) setBarUp(true);
+  }, [mapLog.bar]);
   const openDetails = async () => {
     const climb = mapLog.bar?.climb;
     const outcome = await mapLog.openDetails();
@@ -434,6 +447,24 @@ export function MapScreen() {
     calmTimer.current = setTimeout(() => setCalm(true), 300);
   }, []);
   useEffect(() => () => clearTimeout(calmTimer.current), []);
+  // A backstop for the HUD: a camera that missed a finger's lift never reports its settle, and the dock and gym pill would
+  // stay hidden for good (the glass-all freeze, all-missed-lift.mjs; the camera itself is the map renderer's to fix). A
+  // settle always comes within a second of the last touch (a fling glides 0.55 s, a pinch redraws after 0.22 s, then 0.3 s),
+  // so with no touch, press, drag or wheel anywhere for 1.5 s the HUD comes back regardless.
+  useEffect(() => {
+    if (!mapFirst || calm) return;
+    let timer = setTimeout(() => setCalm(true), HUD_BACKSTOP_MS);
+    const poke = (e: Event) => {
+      if (e.type === 'pointermove' && (e as PointerEvent).buttons === 0) return; // a mouse passing over is not a gesture
+      clearTimeout(timer);
+      timer = setTimeout(() => setCalm(true), HUD_BACKSTOP_MS);
+    };
+    for (const k of GESTURE_EVENTS) window.addEventListener(k, poke, { capture: true, passive: true });
+    return () => {
+      clearTimeout(timer);
+      for (const k of GESTURE_EVENTS) window.removeEventListener(k, poke, { capture: true });
+    };
+  }, [mapFirst, calm]);
   const [focusZone, setFocusZone] = useState<string | null>(null);
   // The mock-up's recentre button lets go of the tapped zone as it glides home (HalftoneMap.tsx onHome: setFocus(null)).
   const goHome = useCallback(() => {
@@ -557,6 +588,24 @@ export function MapScreen() {
       stop();
     };
   }, [ready, payload, reduced, reveal, mapFirst]);
+  // Map-first `?wall=<id>`: glide to that wall once, after the load-in. The map hands over its overlay (and with it the
+  // camera's frame) during its render, into a ref, so it is looked for each frame until it is there (2 s at most).
+  useEffect(() => {
+    if (!glideWall) return;
+    if (glideWall.gym !== slug) return setGlideWall(null);
+    if (intro !== 'done') return;
+    let frame = 0;
+    let tries = 0;
+    const go = () => {
+      if (lastOverlay.current && mapApi.current) {
+        zoomTo('wall', glideWall.wall);
+        setGlideWall(null);
+      } else if (++tries < 120) frame = requestAnimationFrame(go);
+      else setGlideWall(null);
+    };
+    go();
+    return () => cancelAnimationFrame(frame);
+  }, [glideWall, slug, intro, zoomTo]);
 
   const firstDay = useMemo(() => {
     const t = territory;
@@ -716,7 +765,7 @@ export function MapScreen() {
         {wall && picked && !wide && <button type="button" data-focus-off aria-label="Let go of the climb" onClick={() => setPicked(null)} className="absolute inset-0 cursor-default" />}
         <div ref={layerRef} data-hold-layer className="pointer-events-none absolute inset-0 z-40">
           <PetalMenu menu={holdMenu.menu} hover={holdMenu.hover} />
-          <LogBar bar={mapLog.bar} onUndo={mapLog.undo} onDetails={() => void openDetails()} />
+          <LogBar bar={mapLog.bar} onUndo={mapLog.undo} onDetails={() => void openDetails()} mapFirst={mapFirst} onGone={() => setBarUp(false)} onSize={setBarHeight} />
         </div>
         {mapCapture && me.data && <MapCapture run={mapCapture} payload={payload} gymName={info.name} me={me.data.id} onDone={() => setMapCapture(null)} />}
         {logging && (
@@ -834,9 +883,21 @@ export function MapScreen() {
         {/* No app bar, no tab bar, no paper grain: the map is the screen, with two controls over it (map/MapFirstHud.tsx). */}
         <div className="relative min-h-0 flex-1">
           {body}
-          {!selected && !zonesOpen && !logging && <MapFirstHud calm={calm} away={away} onHome={goHome} rows={layerRows(Boolean(me.data), mapLayers, sentOnMap?.size ?? 0)} layer={mapLayers.layer} onLayer={mapLayers.setLayer} onMenu={mapLayers.menuOpened} />}
+          {!selected && !zonesOpen && !logging && (
+            <MapFirstHud
+              calm={calm}
+              away={away}
+              barUp={barUp || mapLog.bar !== null}
+              barHeight={barHeight}
+              onHome={goHome}
+              rows={layerRows(Boolean(me.data), mapLayers, sentOnMap?.size ?? 0)}
+              layer={mapLayers.layer}
+              onLayer={mapLayers.setLayer}
+              onMenu={mapLayers.menuOpened}
+            />
+          )}
           {/* Every destination opens here as a glass sheet over the map, picked by the address (mapfirst/README.md). */}
-          <SheetHost />
+          <SheetHost onWall={tapWall} />
         </div>
       </div>
     );

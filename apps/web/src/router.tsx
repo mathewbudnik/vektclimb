@@ -1,4 +1,4 @@
-import { Navigate, Outlet, createRootRoute, createRoute, createRouter, lazyRouteComponent, useParams, useRouterState } from '@tanstack/react-router';
+import { Navigate, Outlet, createRootRoute, createRoute, createRouter, lazyRouteComponent, redirect, useParams, useRouterState } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { MotionConfig } from 'motion/react';
 import { Suspense, lazy, memo, useEffect, useRef, type ComponentType, type LazyExoticComponent } from 'react';
@@ -249,8 +249,24 @@ const routeTree = rootRoute.addChildren([
     // `?view=individual` prints each climber's own ink and `?view=crew` the crews'; with neither, the remembered choice holds (Individual at first).
     // `?log=true` is the tab bar's Log button: the map asks where you climbed.
     validateSearch: homeSearch,
+    // Map-first: there is no tab bar and no Log list (the hold menu on a mark logs), so an old `?log=true` link is the
+    // bare map; it replaces this entry. Off, as before.
+    beforeLoad: ({ search }) => {
+      if (!mapFirstOn() || !search.log) return;
+      const { log: _log, zone: _zone, ...rest } = search;
+      throw redirect({ to: '/', search: rest, replace: true });
+    },
   }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/stack', component: StackScreen }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/stack',
+    // Map-first: divisions are parked (owner 2026-12-14), so the address goes to the bare map; it replaces this entry,
+    // so Back skips it. Off, the Divisions page as before.
+    beforeLoad: () => {
+      if (mapFirstOn()) throw redirect({ to: '/', replace: true });
+    },
+    component: StackScreen,
+  }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: '/feed',

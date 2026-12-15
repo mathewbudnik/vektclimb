@@ -56,7 +56,7 @@ function Ruler({ level, progress, xp, toGo, lit, height }: { level: number; prog
       ))}
       <span className="absolute top-0 left-[36px] h-[3px] w-[26px] -translate-y-1/2 transition-colors" style={rung(lit === 'top')} />
       <span className="absolute bottom-0 left-[36px] h-[3px] w-[26px] translate-y-1/2 transition-colors" style={rung(lit === 'bottom')} />
-      <span data-tick-ruler-top="" className="absolute top-0 left-[66px] -translate-y-1/2 text-[12px] font-extrabold tracking-[0.1em] whitespace-nowrap text-fg-muted">
+      <span data-tick-ruler-top="" className="absolute top-0 left-[66px] -translate-y-1/2 text-[12px] font-semibold tracking-[0.1em] whitespace-nowrap text-fg-muted">
         LV {level + 1}
       </span>
       {lit !== 'top' && (
@@ -64,11 +64,11 @@ function Ruler({ level, progress, xp, toGo, lit, height }: { level: number; prog
           {toGo} to go
         </span>
       )}
-      <span className="absolute bottom-0 left-[66px] translate-y-1/2 text-[12px] font-extrabold tracking-[0.1em] whitespace-nowrap text-fg">
+      <span className="absolute bottom-0 left-[66px] translate-y-1/2 text-[12px] font-semibold tracking-[0.1em] whitespace-nowrap text-fg">
         LV {level}
       </span>
       <span className="absolute left-[34px] -translate-y-1/2 border-y-[7px] border-l-[11px] border-y-transparent border-l-yours" style={{ top: y }} />
-      <span data-tick-ruler-xp="" className="absolute right-[74px] -translate-y-1/2 text-[12px] font-extrabold whitespace-nowrap text-yours tabular-nums" style={{ top: y }}>
+      <span data-tick-ruler-xp="" className="absolute right-[74px] -translate-y-1/2 text-[12px] font-semibold whitespace-nowrap text-yours tabular-nums" style={{ top: y }}>
         {xp}
       </span>
     </div>
@@ -110,16 +110,16 @@ export function SendGauge({
   const numbers = (
     <>
       <div data-tick-tile="XP" className="flex flex-col gap-2.5">
-        <span className={`${compact ? 'text-[40px]' : 'text-[64px]'} leading-[0.82] font-black tracking-[-0.05em] text-fg tabular-nums`}>
+        <span className={`${compact ? 'text-[40px]' : 'text-[64px]'} leading-[0.82] font-semibold tracking-[-0.05em] text-fg tabular-nums`}>
           {xp > 0 ? counting ? <CountUp to={xp} prefix="+" run={moving} delay={0} duration={levelUp ? 1.4 : 0.8} ease={EASE_WITH_HELIX} /> : '+0' : '0'}
         </span>
-        <span className="text-[11px] font-extrabold tracking-[0.14em] text-yours uppercase">XP this send</span>
+        <span className="text-[11px] font-semibold tracking-[0.14em] text-yours uppercase">XP this send</span>
       </div>
       <div data-tick-level="" className={`flex flex-col gap-2 ${compact ? '' : 'items-end'}`}>
-        <span className="text-[11px] font-extrabold tracking-[0.14em] text-fg-muted uppercase">Level</span>
+        <span className="text-[11px] font-semibold tracking-[0.14em] text-fg-muted uppercase">Level</span>
         <motion.span
           key={level}
-          className={`inline-block ${compact ? 'text-[36px]' : 'text-[48px]'} leading-[0.82] font-black text-fg tabular-nums`}
+          className={`inline-block ${compact ? 'text-[36px]' : 'text-[48px]'} leading-[0.82] font-semibold text-fg tabular-nums`}
           initial={pop ? { scale: 1.8, textShadow: `0 0 22px ${SPARK}` } : false}
           animate={pop ? { scale: 1, textShadow: '0 0 0px rgba(229, 216, 73, 0)' } : undefined}
           transition={{ type: 'spring', stiffness: 380, damping: 16 }}
@@ -162,7 +162,7 @@ export function SendGauge({
             <>
               <motion.span
                 aria-hidden="true"
-                className="pointer-events-none absolute top-[14%] right-0 text-[28px] font-black whitespace-nowrap text-yours"
+                className="pointer-events-none absolute top-[14%] right-0 text-[28px] font-semibold whitespace-nowrap text-yours"
                 initial={{ opacity: 0, scale: 0.5, x: 0, y: 0 }}
                 animate={{ opacity: [0, 1, 1, 0], scale: [0.5, 1.1, 1, 0.4], x: [0, 0, 0, -helixSize * 0.32], y: [0, 0, 0, helixSize * 0.36] }}
                 transition={{ duration: TOKEN_MS / 1000, times: [0, 0.22, 0.6, 1], ease: 'easeIn' }}
@@ -187,7 +187,7 @@ export function SendGauge({
               initial={pop ? { opacity: 0, scale: 0.6, rotate: -8 } : false}
               animate={{ opacity: 1, scale: 1, rotate: -4 }}
               transition={{ type: 'spring', stiffness: 520, damping: 22 }}
-              className="absolute top-1 left-1 px-2.5 py-1.5 text-[12px] font-black tracking-[0.14em] text-[#171326] uppercase"
+              className="absolute top-1 left-1 px-2.5 py-1.5 text-[12px] font-semibold tracking-[0.14em] text-[#171326] uppercase"
               style={{ background: SPARK, clipPath: 'polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px)' }}
             >
               Level up

@@ -63,7 +63,12 @@ async function pickPiece(page: Page, raw: string) {
 
 test.describe('Log from anywhere', () => {
   // A first visit: no map view picked yet, so the app's own default (Individual) is what these run on.
-  test.use({ geolocation: SST, permissions: ['geolocation'], storageState: { cookies: [], origins: [{ origin: 'http://localhost:4173', localStorage: [{ name: 'vekt.gym', value: 'sst' }] }] } });
+  // The storage goes to the origin the run serves the app from (the config's baseURL), so a run on any port gets it.
+  test.use({
+    geolocation: SST,
+    permissions: ['geolocation'],
+    storageState: async ({ baseURL }, use) => use({ cookies: [], origins: [{ origin: new URL(baseURL!).origin, localStorage: [{ name: 'vekt.gym', value: 'sst' }] }] }),
+  });
 
   for (const path of ['/', '/stack', '/feed', '/profile']) {
     test(`from ${path}: Log opens the map with the gym's climbs listed; a row opens the climb, and Back comes back to the list`, async ({ page }) => {
