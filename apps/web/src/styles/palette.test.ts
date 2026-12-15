@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DIVISION_META } from '@vekt/shared';
 import { ACCENT_INKS, PALETTE, contrast, readableOnDark } from './palette';
@@ -171,6 +171,28 @@ describe('type', () => {
     const scale = /\.type-(title|number) \{[^}]*\}/g;
     expect([...css.matchAll(scale)].map((m) => /font-weight:\s*(\d+)/.exec(m[0])?.[1])).toEqual(['800', '800']);
     expect(css.replace(scale, '')).not.toMatch(/font-weight:\s*[7-9]00/);
+  });
+
+  // The kit (design/) and the styles: no heavy weight anywhere but those two classes, in CSS rules, inline styles,
+  // SVG attributes or utilities (font-bold and the like render 600 through the theme, but say what they do not mean).
+  it('has no 700-900 weight in design/ or styles/ but .type-title and .type-number', () => {
+    const files = ['../design/', './'].flatMap((dir) => {
+      const root = new URL(dir, import.meta.url);
+      return (readdirSync(root, { recursive: true }) as string[]).filter((f) => /\.(css|tsx?)$/.test(f) && !/\.test\./.test(f)).map((f) => ({ name: `${dir}${f}`, text: readFileSync(new URL(f, root), 'utf8') }));
+    });
+    expect(files.length).toBeGreaterThan(30);
+    const heavy = /(font-weight:\s*|font:\s*(italic\s+)?)(700|800|900|bold|bolder)\b/;
+    const hits: string[] = [];
+    for (const { name, text } of files) {
+      if (name.endsWith('.css')) {
+        for (const [, selector, body] of text.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g))
+          if (heavy.test(body!) && !['.type-title', '.type-number'].includes(selector!.trim())) hits.push(`${name}: ${selector!.trim()}`);
+      } else {
+        const code = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+        for (const m of code.matchAll(/\bfont-(bold|extrabold|black)\b|font-\[(700|800|900)\]|fontWeight[=:]\s*\{?\s*['"]?(700|800|900|bold)\b|font-weight:\s*(700|800|900|bold)\b/g)) hits.push(`${name}: ${m[0]}`);
+      }
+    }
+    expect(hits).toEqual([]);
   });
 
   // 200 is the thin VEKT word on the welcome poster (halftone round 2, owner 2026-12-13); nothing else uses it. 800 is the weight of
