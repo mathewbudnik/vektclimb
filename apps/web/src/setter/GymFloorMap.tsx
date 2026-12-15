@@ -560,7 +560,7 @@ const PILL_PX = DOT_PX;
 /** The climber map's name ink and the halo that lets it read over any wall (map/WallNames.tsx). */
 const NAME_INK = '#F2F2F3';
 const HALO = '0 0 3px #121214, 0 0 3px #121214, 0 1px 6px #121214';
-/** How dark the screen over the walls the map is not about. */
+/** How dark the screen over the faces of the walls the map is not about. */
 const LIT_SCREEN = 0.55;
 /** The light wash over a lit wall's sides. */
 const LIT_WASH = 0.22;
@@ -667,23 +667,25 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
     const byId = new Map(walls.map((w) => [w.wall.id, w.wall]));
     // What the map is about, lit (owner 2026-12-15: "quite difficult to determine what's being selected, the only change is
     // the text that gets highlighted"): the tapped wall, else the picked walls (Plan a day), the day's walls (Board) or the
-    // walls the filter covers (Gym). The rest of the map goes under a dark screen with those walls cut out of it, and the lit
-    // walls take a light wash and edge. Brightness, not a hue: turquoise, blue and white are already the zones' colours.
+    // walls the filter covers (Gym). The other walls go under a dark screen, their own faces only, so the floor lines and
+    // zone outlines stay at full strength (owner, same day: keep the floor outlines); the lit walls take a light wash and
+    // edge. Brightness, not a hue: turquoise, blue and white are already the zones' colours.
     const litIds = selectedWallId ? new Set([selectedWallId]) : new Set([...(picked ?? []), ...(focus ?? [])]);
-    const lit = litIds.size > 0 && litIds.size < walls.length ? o.painted.filter((p) => litIds.has(p.wall.id)) : [];
+    const anyLit = litIds.size > 0 && litIds.size < walls.length;
     const facePts = (f: Face) => f.pts.map((p) => toScreen(o.view, p).map((n) => n.toFixed(1)).join(',')).join(' ');
-    const litFaces = lit.flatMap((w) => w.faces.filter((f) => !f.hidden).map((f, i) => ({ id: w.wall.id, key: `${w.wall.id}:${i}`, pts: facePts(f), cap: f.cap })));
+    const facesOf = (want: boolean) =>
+      anyLit ? o.painted.filter((p) => litIds.has(p.wall.id) === want).flatMap((w) => w.faces.filter((f) => !f.hidden).map((f, i) => ({ id: w.wall.id, key: `${w.wall.id}:${i}`, pts: facePts(f), cap: f.cap }))) : [];
+    const litFaces = facesOf(true);
+    const dimFaces = facesOf(false);
     return (
       <>
-        {lit.length > 0 && (
+        {anyLit && (
           <svg aria-hidden="true" data-picked-wall={selectedWallId ?? undefined} className="pointer-events-none absolute inset-0 size-full overflow-visible">
-            <mask id="setter-lit-cut">
-              <rect x="-50%" y="-50%" width="200%" height="200%" fill="white" />
-              {litFaces.map((f) => (
-                <polygon key={f.key} points={f.pts} fill="black" stroke="black" strokeWidth={2} strokeLinejoin="round" />
+            <g data-lit-screen fill="#121214" fillOpacity={LIT_SCREEN}>
+              {dimFaces.map((f) => (
+                <polygon key={f.key} points={f.pts} />
               ))}
-            </mask>
-            <rect data-lit-screen x="-50%" y="-50%" width="200%" height="200%" fill="#121214" fillOpacity={LIT_SCREEN} mask="url(#setter-lit-cut)" />
+            </g>
             {litFaces.map((f) => (
               <polygon key={f.key} data-ringed={f.id} points={f.pts} fill={NAME_INK} fillOpacity={f.cap ? 0 : LIT_WASH} stroke={NAME_INK} strokeWidth={2} strokeLinejoin="round" />
             ))}
@@ -704,9 +706,9 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
               title={short ? nameOf(wall.name) : undefined}
               aria-hidden="true"
               className="pointer-events-auto absolute flex -translate-x-1/2 -translate-y-full cursor-pointer flex-col items-center pb-1 leading-none whitespace-nowrap"
-              style={{ left: at[0], top: at[1], textShadow: HALO, zIndex: id === selectedWallId ? 6 : 5, opacity: lit.length > 0 && !litIds.has(id) ? 0.45 : 1 }}
+              style={{ left: at[0], top: at[1], textShadow: HALO, zIndex: id === selectedWallId ? 6 : 5, opacity: anyLit && !litIds.has(id) ? 0.45 : 1 }}
             >
-              {litIds.has(id) && lit.length > 0 ? (
+              {litIds.has(id) && anyLit ? (
                 <span data-lit-name className="flex items-center gap-1 rounded-full bg-[#F2F2F3] px-2 py-[3px] text-[12px] font-semibold text-[#121214]" style={{ textShadow: 'none', boxShadow: '0 1px 6px rgb(0 0 0 / 0.6)' }}>
                   {on && !selectedWallId && <RemixIcon name="check" className="size-[13px]" />}
                   {short ? shortName(nameOf(wall.name)) : nameOf(wall.name)}

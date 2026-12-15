@@ -303,7 +303,7 @@ export function Note({ children }: { children: ReactNode }) {
  * written as utilities so a caller's own size, place or colour classes still win.
  */
 export const primary =
-  'vekt-press inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-[var(--setter-fill)] px-5 text-[15px] font-semibold text-white shadow-[inset_0_0.5px_0_rgb(255_255_255/0.55)] active:bg-[var(--setter-fill-press)] disabled:opacity-40';
+  'vekt-press inline-flex min-h-12 shrink-0 items-center justify-center rounded-full bg-[var(--setter-fill)] px-6 text-[16px] font-semibold text-white shadow-[inset_0_0.5px_0_rgb(255_255_255/0.55)] active:bg-[var(--setter-fill-press)] disabled:opacity-40';
 
 /** A second action beside the main one (Clear, Cancel): a glass capsule (design/glass.css). */
-export const secondary = 'vekt-glass vekt-press inline-flex min-h-11 shrink-0 items-center justify-center rounded-full px-5 text-[15px] font-semibold disabled:opacity-40';
+export const secondary = 'vekt-glass setter-flat vekt-press inline-flex min-h-11 shrink-0 items-center justify-center rounded-full px-5 text-[15px] font-semibold disabled:opacity-40';

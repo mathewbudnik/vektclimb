@@ -247,7 +247,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
           <AgeChip ageDays={wall.ageDays} rotationWeeks={wall.rotationWeeks} limitWeeks={wall.limitWeeks} where="board" />
         </h2>
         <Glass className="shrink-0 rounded-full">
-          <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} search={{ set: wall.set!.id }} className="inline-flex min-h-11 items-center justify-center rounded-full px-5 text-[15px] font-semibold">
+          <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} search={{ set: wall.set!.id }} className="inline-flex min-h-9 items-center justify-center rounded-full px-4 text-[14px] font-semibold">
             Publish…
           </Link>
         </Glass>

@@ -30,8 +30,8 @@ export const select = `${well} px-3`;
 export const input = `${well} px-3.5`;
 /** A small glass capsule. `.vekt-glass` is unlayered, so the picked and pressed fills need the important form. */
 export const chip =
-  'vekt-glass inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full px-3.5 text-[14px] font-semibold active:!bg-[var(--gk-fill-press)] disabled:cursor-default disabled:opacity-40 aria-pressed:!bg-[#F2F2F3] aria-pressed:!text-[#121214]';
-/** The same chip; every chip is a thumb-sized 44 px now. */
+  'vekt-glass setter-flat inline-flex min-h-10 cursor-pointer items-center justify-center rounded-full px-3.5 text-[14px] font-semibold active:!bg-[var(--gk-fill-press)] disabled:cursor-default disabled:opacity-40 aria-pressed:!bg-[#F2F2F3] aria-pressed:!text-[#121214]';
+/** The same chip (40 px: a step under a button, owner 2026-12-15 on buttons all the same size). */
 export const chipTall = chip;
 /** Apple's switch, drawn on a native checkbox (keep role="switch" on it): the setter side's one switch. On is the kit's
  *  teal. The kit has none yet; the climber side's settings/rows.tsx GlassSwitch is the same switch as a button. */
@@ -39,10 +39,10 @@ export const switchInput =
   'relative h-[31px] w-[51px] shrink-0 cursor-pointer appearance-none rounded-full bg-white/[0.16] transition-colors duration-200 before:absolute before:top-[2px] before:left-[2px] before:size-[27px] before:rounded-full before:bg-white before:shadow-[0_3px_8px_rgb(0_0_0/0.35)] before:transition-transform before:duration-200 checked:bg-[var(--setter-accent)] checked:before:translate-x-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--setter-accent)] disabled:cursor-default disabled:opacity-40 motion-reduce:transition-none motion-reduce:before:transition-none';
 /** A tab in a scrolling row of tabs (the walls on the planning board, the zones on Assignment): glass, the open one white. */
 export const tab =
-  'vekt-glass inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full px-4 text-[15px] font-semibold active:!bg-[var(--gk-fill-press)] aria-selected:!bg-[#F2F2F3] aria-selected:!text-[#121214]';
+  'vekt-glass setter-flat inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full px-4 text-[15px] font-semibold active:!bg-[var(--gk-fill-press)] aria-selected:!bg-[#F2F2F3] aria-selected:!text-[#121214]';
 /** A link in a glass button's clothes (CSS only: it brightens under the finger). */
 export const glassLink =
-  'vekt-glass inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold active:!bg-[var(--gk-fill-press)]';
+  'vekt-glass setter-flat inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold active:!bg-[var(--gk-fill-press)]';
 /**
  * A name in a table cell that opens something: the name and a chevron, no underline. The last word and the chevron
  * don't part when a long name wraps (a no-break space doesn't hold an icon to a word, nowrap does).
@@ -60,7 +60,7 @@ export function ChevronName({ text }: { text: string }) {
   );
 }
 /** The one filled action, as a link. */
-export const fillLink = 'vekt-glass vekt-glass-fill setter-fill inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold active:!bg-[var(--setter-fill-press)]';
+export const fillLink = 'vekt-glass vekt-glass-fill setter-fill inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-6 text-[16px] font-semibold active:!bg-[var(--setter-fill-press)]';
 
 /** The day on this device's calendar, for a date input. A climb made at 8 pm in Houston is that day, not tomorrow's UTC day. */
 export const toDay = (ms: number | null) => {
@@ -91,7 +91,7 @@ export function Btn({ kind = 'glass', className = '', onClick, children, ...rest
       shape="capsule"
       lens={false}
       {...rest}
-      className={`${kind === 'fill' ? 'vekt-glass-fill setter-fill ' : ''}min-h-11 shrink-0 justify-center gap-2 px-5 text-[15px] font-semibold disabled:pointer-events-none disabled:opacity-40 ${className}`}
+      className={`${kind === 'fill' ? 'vekt-glass-fill setter-fill min-h-12 px-6 text-[16px] ' : 'setter-flat min-h-11 px-5 text-[15px] '}shrink-0 justify-center gap-2 font-semibold disabled:pointer-events-none disabled:opacity-40 ${className}`}
       onClick={(e) => {
         if (kind === 'fill') haptic('commit');
         onClick?.(e);
