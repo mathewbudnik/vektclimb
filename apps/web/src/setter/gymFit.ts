@@ -3,9 +3,22 @@
 export type Pt = [number, number];
 /** x, y, width, height. */
 export type Box = [number, number, number, number];
-/** A wall's label: where its foot sits in plan units, how long its name is, and how many lines it has when there is room (name, date, age). */
-export type Label = { id: string; at: Pt; chars: number; most: 2 | 3; /** Always shown in full where it is (the picked wall's). */ fixed?: boolean };
-export type Placed = { id: string; at: Pt; lines: number };
+/**
+ * A wall's label: where its foot sits in plan units, how long its name is, and how many lines it has when there is room
+ * (name, date, age). `short` is the length of its short name (shortName), shown where the full name has no room.
+ */
+export type Label = { id: string; at: Pt; chars: number; most: 2 | 3; short?: number; /** Always shown in full where it is (the picked wall's). */ fixed?: boolean };
+/** A label that shows: where, with how many lines, and `short` when it shows its short name alone. */
+export type Placed = { id: string; at: Pt; lines: number; short?: true };
+
+/**
+ * A wall's short name for a crowded map: the last word of its name, which is its number when it has one ("Hummingbird
+ * 11" → "11", as the climber map numbers its pieces). Empty when the name is one word, so there is nothing shorter.
+ */
+export const shortName = (name: string): string => {
+  const words = name.trim().split(/\s+/);
+  return words.length > 1 ? words[words.length - 1]! : '';
+};
 
 /** Pixels kept clear between the gym with its labels and the edge of the map area when it opens. */
 export const FIT_MARGIN = 8;
@@ -77,27 +90,37 @@ const NUDGES: Pt[] = [
 /**
  * Which labels show, with how many lines and where, so no label covers another or anything in `taken` (the picked
  * wall's dots). Names come first, the ones nearest the view's side edges before the rest (they have the fewest places
- * to go): every wall gets its name where there is room, moved a little when its own spot is taken, and left off only
- * when nowhere near is free (zooming in brings it back). Then each label, in the same order, gets its date and age
- * lines back while they cover nothing. Every label stays inside `within` (the opening
+ * to go): every wall gets its name where there is room, moved a little when its own spot is taken. A wall whose name
+ * has no room anywhere near gets its short name (its number) at its own spot or just above or below it, and is left
+ * off only when even that has no room (zooming in brings it back). Then each full label, in the same order, gets its
+ * date and age lines back while they cover nothing. Every label stays inside `within` (the opening
  * view less its margin), so none is cut by the edge of the screen when the map opens.
  */
 export function placeLabels(labels: Label[], u: number, taken: Box[] = [], within?: Box): Placed[] {
   const gap = GAP * u;
   const apart = (a: Box, b: Box) => a[0] >= b[0] + b[2] + gap || b[0] >= a[0] + a[2] + gap || a[1] >= b[1] + b[3] + gap || b[1] >= a[1] + a[3] + gap;
-  const placed: { label: Label; at: Pt; lines: number; box: Box }[] = [];
+  const placed: { label: Label; at: Pt; lines: number; box: Box; short?: true }[] = [];
   const inside = (b: Box) => !within || (b[0] >= within[0] && b[1] >= within[1] && b[0] + b[2] <= within[0] + within[2] && b[1] + b[3] <= within[1] + within[3]);
   const free = (b: Box, but?: Label) => inside(b) && taken.every((t) => apart(b, t)) && placed.every((p) => p.label === but || apart(b, p.box));
   const put = (label: Label, at: Pt, lines: number) => placed.push({ label, at, lines, box: labelBox(at, label.chars, lines, u) });
+  const nudged = (l: Label, nudges: Pt[]) => [l.at, ...nudges.map(([dx, dy]): Pt => [l.at[0] + dx * u, l.at[1] + dy * u])];
 
   for (const l of labels) if (l.fixed) put(l, l.at, l.most);
   const edge = (l: Label) => (within ? Math.min(l.at[0] - within[0], within[0] + within[2] - l.at[0]) : 0);
-  for (const l of [...labels].sort((a, b) => edge(a) - edge(b))) {
+  const order = [...labels].sort((a, b) => edge(a) - edge(b));
+  for (const l of order) {
     if (l.fixed) continue;
-    const at = [l.at, ...NUDGES.map(([dx, dy]): Pt => [l.at[0] + dx * u, l.at[1] + dy * u])].find((p) => free(labelBox(p, l.chars, 1, u)));
+    const at = nudged(l, NUDGES).find((p) => free(labelBox(p, l.chars, 1, u)));
     if (at) put(l, at, 1);
   }
+  // Straight up or down only, so a number never drifts beside a neighbour's wall.
+  for (const l of order) {
+    if (l.fixed || !l.short || placed.some((p) => p.label === l)) continue;
+    const at = nudged(l, NUDGES.slice(0, 2)).find((p) => free(labelBox(p, l.short!, 1, u)));
+    if (at) placed.push({ label: l, at, lines: 1, box: labelBox(at, l.short, 1, u), short: true });
+  }
   for (const p of placed) {
+    if (p.short) continue;
     for (let lines = p.label.most; lines > p.lines; lines--) {
       const box = labelBox(p.at, p.label.chars, lines, u);
       if (!free(box, p.label)) continue;
@@ -107,16 +130,17 @@ export function placeLabels(labels: Label[], u: number, taken: Box[] = [], withi
     }
   }
   // In the order given, so the caller's keys and paint order hold.
-  return labels.flatMap((l) => placed.filter((p) => p.label === l).map((p) => ({ id: l.id, at: p.at, lines: p.lines })));
+  return labels.flatMap((l) => placed.filter((p) => p.label === l).map((p): Placed => (p.short ? { id: l.id, at: p.at, lines: p.lines, short: true } : { id: l.id, at: p.at, lines: p.lines })));
 }
 
 /**
  * How the map opens: the whole gym with its labels inside the map area. Fitted twice: first with room for every
- * label, then again for the labels that found a place, so no room is kept at an edge for a label that isn't shown.
+ * label, then again for the labels that found a place in full, so no room is kept at an edge for a label that isn't
+ * shown (or shows only its short name, which needs no room kept).
  */
 export function openingView(geom: Box, labels: Label[], size: { w: number; h: number }): Box {
   const first = fitBox(geom, labels, size);
-  const shown = new Set(placeLabels(labels, first[2] / size.w, [], inset(first, size.w)).map((p) => p.id));
+  const shown = new Set(placeLabels(labels, first[2] / size.w, [], inset(first, size.w)).flatMap((p) => (p.short ? [] : [p.id])));
   return fitBox(geom, labels.filter((l) => shown.has(l.id)), size);
 }
 
