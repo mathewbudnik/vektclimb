@@ -9,7 +9,7 @@ import { SETTER_STATUS, type ClimbEdit, type MoveWall, type SetterColor, type Se
 import type { Part } from '@vekt/geometry';
 import { RemixIcon } from '../../design/remixIcons';
 import { useMediaEnabled } from '../apiMedia';
-import { Scale, fromDay, input, toDay, chip, switchInput } from '../fields';
+import { Scale, fromDay, input, toDay, chip } from '../fields';
 import { gradeLabel } from '../grades';
 import { StyleChips } from '../StyleChips';
 import { tagName } from '../tags';
@@ -60,7 +60,7 @@ function StatusMark({ status, name }: { status: number; name: string }) {
   const done = status >= SETTER_STATUS.COMPLETE;
   return (
     <>
-      <span aria-hidden="true" className={`size-3.5 shrink-0 rounded-[3px] border-2 border-current ${done ? 'bg-current' : ''}`} />
+      <span aria-hidden="true" className={`size-3.5 shrink-0 rounded-[3px] border-2 border-mark ${done ? 'bg-mark' : ''}`} />
       {name}
     </>
   );
@@ -83,7 +83,7 @@ export function ClimbTop({ dateSet, onDate, status, statusChoices, onStatus, men
   const canStatus = !!onStatus && !!statusChoices?.length;
   return (
     <div className="flex items-center gap-2">
-      <label className="flex min-w-0 flex-1 flex-col text-[13px] font-semibold text-fg-muted sm:flex-row sm:items-center sm:gap-2">
+      <label className="flex min-w-0 flex-1 flex-col text-[11px] font-semibold uppercase tracking-wide text-fg-muted sm:flex-row sm:items-center sm:gap-2 sm:text-[13px]">
         <span className="shrink-0 whitespace-nowrap">Date set</span>
         <input
           className="min-h-9 w-full min-w-0 rounded-lg bg-transparent text-[15px] font-normal normal-case tracking-normal text-fg outline-none disabled:opacity-100 sm:min-h-11"
@@ -100,13 +100,13 @@ export function ClimbTop({ dateSet, onDate, status, statusChoices, onStatus, men
             aria-haspopup="menu"
             aria-expanded={open === 'status'}
             aria-label={`Status: ${status.name}`}
-            className="vekt-glass inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-[14px] font-semibold active:!bg-[var(--gk-fill-press)]"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-indigo/10 px-3 text-[14px] font-semibold text-yours"
             onClick={() => setOpen(open === 'status' ? null : 'status')}
           >
             <StatusMark status={status.value} name={status.name} />
           </button>
         ) : (
-          <span className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white/[0.06] px-4 text-[14px] font-semibold" aria-label={`Status: ${status.name}`}>
+          <span className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-indigo/10 px-3 text-[14px] font-semibold text-yours" aria-label={`Status: ${status.name}`}>
             <StatusMark status={status.value} name={status.name} />
           </span>
         )}
@@ -134,7 +134,7 @@ function Row({ label, summary, open, onToggle, children }: { label: ReactNode; s
   return (
     <div className="border-b border-hair">
       <button type="button" aria-expanded={open} className="flex min-h-14 w-full items-center gap-3 text-left" onClick={onToggle}>
-        {typeof label === 'string' ? <span className="shrink-0 text-[15px] font-semibold">{label}</span> : label}
+        {typeof label === 'string' ? <span className="shrink-0 text-[13px] font-semibold uppercase tracking-wide">{label}</span> : label}
         <span className="flex min-w-0 flex-1 items-center justify-end gap-2 truncate text-[15px] text-fg-muted">{summary}</span>
         <RemixIcon name="caretDown" className={`size-5 shrink-0 text-fg-muted transition-transform ${open ? '' : '-rotate-90'}`} />
       </button>
@@ -147,8 +147,8 @@ function Row({ label, summary, open, onToggle, children }: { label: ReactNode; s
 function CheckRow({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled: boolean }) {
   return (
     <label className="flex min-h-14 items-center justify-between gap-3 border-b border-hair">
-      <span className="text-[15px] font-semibold">{label}</span>
-      <input type="checkbox" className={switchInput} checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <span className="text-[13px] font-semibold uppercase tracking-wide">{label}</span>
+      <input type="checkbox" className="size-5 accent-mark" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
     </label>
   );
 }
@@ -278,7 +278,7 @@ export function ClimbRows({ climbId, value: v, set, colors, staff, kind, readOnl
 
       <Row
         label="Location"
-        summary={v.pin ? <RemixIcon name="check" className="size-6 text-[#79C1B4]" /> : 'Not placed'}
+        summary={v.pin ? <RemixIcon name="check" className="size-6 text-yours" /> : 'Not placed'}
         open={open === 'location'}
         onToggle={() => toggle('location')}
       >
