@@ -135,6 +135,17 @@ describe('GymSheetBody', () => {
     expect(row(html(<GymSheetBody slug="sst" go={noop} onWall={noop} />))).toContain('<svg');
   });
 
+  it('hours, and sets and walls with nowhere to go, are facts: rows that are not buttons', () => {
+    const plain = html(<GymSheetBody slug="sst" go={noop} />);
+    for (const r of ['hours-0', 'wall-w1', 'set-w2']) expect(plain).toMatch(new RegExp(`<div data-row="${r}"`));
+    expect(plain).not.toMatch(/<button[^>]*data-row="(hours|wall|set)-/);
+    // With somewhere to glide to, sets and walls are buttons again; hours stay facts.
+    const glide = html(<GymSheetBody slug="sst" go={noop} onWall={noop} />);
+    expect(glide).toMatch(/<button[^>]*data-row="wall-w1"/);
+    expect(glide).toMatch(/<button[^>]*data-row="set-w2"/);
+    expect(glide).toMatch(/<div data-row="hours-0"/);
+  });
+
   it('staff get Add a spray wall; a draft wall says so', () => {
     spray = { isPending: false, isError: false, data: { canEdit: true, canAdd: true, walls: [{ id: 'sw1', name: '40° wall', angleDeg: 40, symmetric: false, status: 'draft', photo: null, problemCount: 0 }] } };
     const h = html(<GymSheetBody slug="sst" go={noop} />);
