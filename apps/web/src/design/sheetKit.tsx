@@ -7,12 +7,17 @@
 // Exports and props
 //   GlassSheet       { name, detent, setDetent, onClose, header, accent?, children }
 //                    A bottom sheet at three heights ('small' | 'half' | 'full'). Drag the grabber or header; it springs
-//                    to the nearest height (a fling carries). position: fixed (its height is a share of the window),
+//                    to the nearest height (a fling carries). The content works like Apple Maps' (design/sheetGestures.ts):
+//                    below full a drag or wheel on it grows the sheet before anything scrolls, at full it scrolls, and
+//                    a pull down at its top shrinks the sheet, then closes it (onClose). Content that keeps its own
+//                    vertical drags: touch-action without pan-y, or data-sheet-nodrag. Keep the content's scroller this
+//                    one (overflow-y auto at every height). position: fixed (its height is a share of the window),
 //                    so render it at the screen's root, never inside a transformed or backdrop-filtered element (that
 //                    includes another sheet: stack sheets as siblings). A 400 px left panel on a wide screen.
 //                    Render it inside <AnimatePresence> so it slides out.
 //                    Gives its children useSheet() = { inSheet: true, close: onClose } (design/sheetContext.ts).
-//                    `accent` tints the grabber (a wall's colour). DOM: data-sheet={name}, data-detent, data-sheet-handle.
+//                    `accent` tints the grabber (a wall's colour). DOM: data-sheet={name}, data-detent, data-sheet-handle,
+//                    data-sheet-body (the scroller).
 //   SheetHeadButton  { name, icon: RemixName, label, onTap?(el), onHold?(el), forced?: 'down' }
 //                    A 34 px round glass button for a sheet's header (close, more). `forced` keeps it lit while its menu is open.
 //   SheetRows        { children, className? }  A rounded group of rows with hairlines between (one group per topic).
@@ -49,6 +54,7 @@ import { pressScale, SPRING_BACK, SPRING_IN, usePress } from './press';
 import { REMIX, REMIX_FILL, RemixIcon, type RemixName } from './remixIcons';
 import { SheetContext } from './sheetContext';
 import { detentOffset, DETENT_FRACTION, snapDetent, type Detent } from './sheetDetents';
+import { bindContentGestures } from './sheetGestures';
 import './glass.css';
 import './sheet.css';
 
@@ -118,6 +124,27 @@ export function GlassSheet({ name, detent, setDetent, onClose, header, accent, c
     const a = animate(y, target, SHEET);
     return () => a.stop();
   }, [target, y]);
+  // The content's own drags, wheel and focus (design/sheetGestures.ts): below full height they move the sheet first.
+  const body = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLElement>(null);
+  const live = useRef({ detent, setDetent, onClose });
+  live.current = { detent, setDetent, onClose };
+  useEffect(() => {
+    if (!body.current || !root.current) return;
+    return bindContentGestures(body.current, root.current, y, () => ({
+      detent: live.current.detent,
+      settle: (to, close) => {
+        if (to !== live.current.detent) haptics.selectionChanged();
+        live.current.setDetent(to);
+        animate(y, detentOffset(to, window.innerHeight), SHEET);
+        if (close) live.current.onClose();
+      },
+      step: (to) => {
+        haptics.selectionChanged();
+        live.current.setDetent(to);
+      },
+    }));
+  }, [y]);
   const start = useRef<{ y0: number; p0: number; t0: number } | null>(null);
   const drag = {
     onPointerDown: (e: React.PointerEvent) => {
@@ -145,6 +172,7 @@ export function GlassSheet({ name, detent, setDetent, onClose, header, accent, c
   return (
     <SheetContext.Provider value={ctx}>
       <motion.section
+        ref={root}
         data-sheet={name}
         data-detent={detent}
         className="vekt-glass-sheet pointer-events-auto fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-[480px] flex-col overflow-hidden rounded-t-[34px] lg:inset-x-auto lg:bottom-4 lg:left-4 lg:w-[400px] lg:rounded-[30px]"
@@ -157,7 +185,9 @@ export function GlassSheet({ name, detent, setDetent, onClose, header, accent, c
           <span className="vekt-glass-grabber" style={accent ? { background: accent, opacity: 0.55 } : undefined} aria-hidden />
           {header}
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-10">{children}</div>
+        <div ref={body} data-sheet-body className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-10">
+          {children}
+        </div>
       </motion.section>
     </SheetContext.Provider>
   );
