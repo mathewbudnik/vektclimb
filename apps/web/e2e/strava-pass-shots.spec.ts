@@ -41,7 +41,7 @@ async function openArch(page: Page) {
   return sheet;
 }
 
-for (const theme of ['light', 'dark'] as const) {
+for (const theme of ['dark'] as const) {
   test.describe(theme, () => {
     test.use({ geolocation: SST, permissions: ['geolocation'], colorScheme: theme });
 

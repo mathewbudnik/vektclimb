@@ -30,7 +30,7 @@ describe('LogBar', () => {
     expect(html).toMatch(/<div role="status"[^>]*>\s*<b data-log-bar-title/);
     expect(html).toContain('data-log-bar="send"');
     expect(html).toContain('data-log-phase="posting"');
-    expect(html).toContain('vekt-petals vekt-glass');
+    expect(html).toContain('vekt-petals vekt-petal-glass');
     expect(render({ kind: 'try', climb, tries: 1 })).toContain('data-log-bar="try"');
     expect(render({ kind: 'try', climb, tries: 1 })).not.toContain('data-log-phase');
   });
@@ -70,6 +70,31 @@ describe('LogBar', () => {
     const failed = render(send({ phase: 'failed', notice: 'Not saved. Try again.' }));
     expect(title(failed)).toBe('Not saved');
     expect(sub(failed)).toBe('Not saved. Try again.');
+  });
+
+  it('map-first: it sits at the dock’s foot, and Undo and Add details are quiet glass pills, not purple text', () => {
+    const html = renderToStaticMarkup(<LogBar bar={send()} onUndo={() => {}} onDetails={() => {}} mapFirst />);
+    expect(html).toContain('bottom:max(20px, env(safe-area-inset-bottom))');
+    expect(html).toMatch(/<button[^>]*data-log-undo[^>]*class="vekt-glass /);
+    expect(html).toMatch(/<button[^>]*data-log-details[^>]*class="vekt-glass /);
+    expect(html).not.toContain('text-yours');
+    expect(render(send())).toContain('bottom:calc(16px + env(safe-area-inset-bottom))');
+  });
+
+  it('map-first: a failed send warns and says what to do once; a waiting one says it is not synced yet', () => {
+    const glass = (bar: Bar) => renderToStaticMarkup(<LogBar bar={bar} onUndo={() => {}} onDetails={() => {}} mapFirst />);
+    const failed = glass(send({ phase: 'failed', notice: 'Not saved. Try again.' }));
+    expect(title(failed)).toBe('Not saved');
+    expect(sub(failed)).toBe('Log it again.');
+    expect(failed).toContain('bg-[var(--red)]');
+    expect(failed).toContain('M11 15H13V17H11V15Z'); // the warning icon, not the check
+    expect(sub(glass(send({ phase: 'failed', notice: 'Not saved. This browser keeps nothing offline.' })))).toBe('This browser keeps nothing offline.');
+    expect(sub(glass(send({ phase: 'failed', notice: 'New set. These sends were not saved.' })))).toBe('New set. These sends were not saved.');
+    expect(sub(glass(send({ phase: 'queued', line: 'Saved on this phone. It syncs when you are back online.' })))).toBe('Saved on this phone. Not synced yet.');
+    // Off, as before: the check and the notice as it came.
+    const off = render(send({ phase: 'failed', notice: 'Not saved. Try again.' }));
+    expect(off).not.toContain('bg-[var(--red)]');
+    expect(off).not.toContain('M11 15H13V17H11V15Z');
   });
 
   it('a note renders its link and no icon', () => {

@@ -163,10 +163,9 @@ test.describe('Feed, Crew and Settings, Crew', () => {
     expect(box.y + box.height).toBeLessThanOrEqual(barTop);
   });
 
-  // Proof screenshots (CLAUDE.md verification rule): Settings' Crew and Following, Light and Dark. Kept in test-results, not docs.
-  for (const scheme of ['light', 'dark'] as const) {
+  // Proof screenshots (CLAUDE.md verification rule): Settings' Crew and Following, dark. Kept in test-results, not docs.
+  for (const scheme of ['dark'] as const) {
     test(`Settings, Crew and Following screenshot (${scheme})`, async ({ page }, info) => {
-      await page.addInitScript((m) => localStorage.setItem('vekt.theme', m), scheme);
       await mockCrew(page, ME_IN_CREW, CREW);
       await page.route('**/api/me/following', (r) =>
         r.fulfill(json({ people: [{ userId: 'u7', name: 'Lena', ink: null, grade: 'V6', followable: true, following: true }, { userId: 'u8', name: 'A climber', ink: null, grade: null, followable: false, following: true }] })),

@@ -1,54 +1,36 @@
 import { expect, test } from '@playwright/test';
 
+// Dark only (owner, 2026-12-14): a light phone, or an old saved "light", still gets the dark page.
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/**', (r) => r.abort());
 });
 
-const html = (page: import('@playwright/test').Page) => page.locator('html');
 const bodyBg = (page: import('@playwright/test').Page) => page.locator('body').evaluate((b) => getComputedStyle(b).backgroundColor);
 
-test('system follows the phone', async ({ page }) => {
-  await page.emulateMedia({ colorScheme: 'dark' });
-  await page.goto('/');
-  await expect(html(page)).toHaveAttribute('data-theme', 'dark');
-  expect(await bodyBg(page)).toBe('rgb(18, 18, 20)');
-  await page.emulateMedia({ colorScheme: 'light' });
-  await expect(html(page)).toHaveAttribute('data-theme', 'light');
-  expect(await bodyBg(page)).toBe('rgb(255, 255, 255)');
-});
-
-test('no flash: the inline script sets the theme before any app code runs', async ({ page }) => {
-  // With every script file blocked, only the inline before-paint script in index.html can set the theme.
+test('a light phone still gets the dark page, and it paints before any script runs', async ({ page }) => {
+  // With every script file blocked, only the HTML and CSS can paint it.
   await page.route('**/*.js', (r) => r.abort());
-  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/');
-  await expect(html(page)).toHaveAttribute('data-theme', 'dark');
-  expect(await page.locator('meta[name="theme-color"]').getAttribute('content')).toBe('#121214');
   expect(await bodyBg(page)).toBe('rgb(18, 18, 20)');
+  expect(await page.locator('meta[name="theme-color"]').getAttribute('content')).toBe('#121214');
+  expect(await page.locator('html').evaluate((h) => getComputedStyle(h).colorScheme)).toBe('dark');
 });
 
-test('a saved choice beats the phone and survives reload', async ({ page }) => {
-  await page.emulateMedia({ colorScheme: 'dark' });
+test('an old saved Light choice is ignored, with no errors, and survives reload', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.emulateMedia({ colorScheme: 'light' });
   await page.addInitScript(() => localStorage.setItem('vekt.theme', 'light'));
   await page.goto('/');
-  await expect(html(page)).toHaveAttribute('data-theme', 'light');
+  expect(await bodyBg(page)).toBe('rgb(18, 18, 20)');
   await page.reload();
-  await expect(html(page)).toHaveAttribute('data-theme', 'light');
+  expect(await bodyBg(page)).toBe('rgb(18, 18, 20)');
+  expect(errors).toEqual([]);
 });
 
 test('the TV stays dark', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('vekt.theme', 'light'));
   await page.goto('/tv');
-  await expect(html(page)).toHaveAttribute('data-theme', 'dark');
-});
-
-test('theme-color matches the canvas', async ({ page }) => {
-  const color = () => page.locator('meta[name="theme-color"]').getAttribute('content');
-  await page.emulateMedia({ colorScheme: 'dark' });
-  await page.goto('/');
-  await expect(html(page)).toHaveAttribute('data-theme', 'dark');
-  expect(await color()).toBe('#121214');
-  await page.emulateMedia({ colorScheme: 'light' });
-  await expect(html(page)).toHaveAttribute('data-theme', 'light');
-  expect(await color()).toBe('#FFFFFF');
+  expect(await bodyBg(page)).toBe('rgb(18, 18, 20)');
 });

@@ -1,0 +1,154 @@
+w2-map2: the freeze (integrate-1.md, freeze guard point 5). Production build (vite build + vite preview, port 5405),
+API mocked (scripts/w2-map2-lib.mjs). Scripts: scripts/w2-map2-missed-lift.mjs, scripts/w2-map2-fuzz.mjs.
+
+== 1. Missed lift, BEFORE (claude/glass-all e492dc6a: useCamera.ts as it was) ==
+never    = finger 7 goes down on the map, its lift is never sent (these pans all went right)
+outside  = finger 7 on a climb mark's span, span removed, a cover over the point gets the lift (Pointer Events rule)
+detached = as outside, but the lift is sent to the removed span
+webkit never: at rest: calm true, dock 1
+webkit never: control, a 36 px pan (id 5): walls moved 106 px; then calm true, dock 1
+webkit never: finger 7 down, its lift never sent: calm true, dock 1
+webkit never: a 36 px pan (id 8): walls moved 78 px; 1.5 s later calm false, dock 0
+webkit never: a 36 px pan (id 9): walls moved 164 px; 1.5 s later calm false, dock 0
+webkit never: a 36 px pan (id 10): walls moved 62 px; 1.5 s later calm false, dock 0
+webkit never: 3 s more, no input: calm false, dock 0
+webkit never: finger 7's lift sent to the map: calm true, dock 1
+webkit never: a 36 px pan (id 11): walls moved 106 px; then calm true, dock 1
+chromium never: at rest: calm true, dock 1
+chromium never: control, a 36 px pan (id 5): walls moved 105 px; then calm true, dock 1
+chromium never: finger 7 down, its lift never sent: calm true, dock 1
+chromium never: a 36 px pan (id 8): walls moved 78 px; 1.5 s later calm false, dock 0
+chromium never: a 36 px pan (id 9): walls moved 165 px; 1.5 s later calm false, dock 0
+chromium never: a 36 px pan (id 10): walls moved 62 px; 1.5 s later calm false, dock 0
+chromium never: 3 s more, no input: calm false, dock 0
+chromium never: finger 7's lift sent to the map: calm true, dock 1
+chromium never: a 36 px pan (id 11): walls moved 106 px; then calm true, dock 1
+webkit outside: at rest: calm true, dock 1
+webkit outside: control, a 36 px pan (id 5): walls moved 105 px; then calm true, dock 1
+webkit outside: finger 7 down on a mark's span, span removed, lift sent to the cover over the point: calm true, dock 1
+webkit outside: a 36 px pan (id 8): walls moved 35 px; 1.5 s later calm false, dock 0
+webkit outside: a 36 px pan (id 9): walls moved 27 px; 1.5 s later calm false, dock 0
+webkit outside: a 36 px pan (id 10): walls moved 21 px; 1.5 s later calm false, dock 0
+webkit outside: 3 s more, no input: calm false, dock 0
+webkit outside: finger 7's lift sent to the map: calm true, dock 1
+webkit outside: a 36 px pan (id 11): walls moved 106 px; then calm true, dock 1
+webkit detached: at rest: calm true, dock 1
+webkit detached: control, a 36 px pan (id 5): walls moved 104 px; then calm true, dock 1
+webkit detached: finger 7 down on a mark's span, span removed, lift sent to the removed span: calm true, dock 1
+webkit detached: a 36 px pan (id 8): walls moved 35 px; 1.5 s later calm false, dock 0
+webkit detached: a 36 px pan (id 9): walls moved 27 px; 1.5 s later calm false, dock 0
+webkit detached: a 36 px pan (id 10): walls moved 21 px; 1.5 s later calm false, dock 0
+webkit detached: 3 s more, no input: calm false, dock 0
+webkit detached: finger 7's lift sent to the map: calm true, dock 1
+webkit detached: a 36 px pan (id 11): walls moved 105 px; then calm true, dock 1
+chromium outside: at rest: calm true, dock 1
+chromium outside: control, a 36 px pan (id 5): walls moved 105 px; then calm true, dock 1
+chromium outside: finger 7 down on a mark's span, span removed, lift sent to the cover over the point: calm true, dock 1
+chromium outside: a 36 px pan (id 8): walls moved 35 px; 1.5 s later calm false, dock 0
+chromium outside: a 36 px pan (id 9): walls moved 27 px; 1.5 s later calm false, dock 0
+chromium outside: a 36 px pan (id 10): walls moved 21 px; 1.5 s later calm false, dock 0
+chromium outside: 3 s more, no input: calm false, dock 0
+chromium outside: finger 7's lift sent to the map: calm true, dock 1
+chromium outside: a 36 px pan (id 11): walls moved 105 px; then calm true, dock 1
+chromium detached: at rest: calm true, dock 1
+chromium detached: control, a 36 px pan (id 5): walls moved 105 px; then calm true, dock 1
+chromium detached: finger 7 down on a mark's span, span removed, lift sent to the removed span: calm true, dock 1
+chromium detached: a 36 px pan (id 8): walls moved 35 px; 1.5 s later calm false, dock 0
+chromium detached: a 36 px pan (id 9): walls moved 27 px; 1.5 s later calm false, dock 0
+chromium detached: a 36 px pan (id 10): walls moved 21 px; 1.5 s later calm false, dock 0
+chromium detached: 3 s more, no input: calm false, dock 0
+chromium detached: finger 7's lift sent to the map: calm true, dock 1
+chromium detached: a 36 px pan (id 11): walls moved 107 px; then calm true, dock 1
+
+== 2. Missed lift, AFTER (this branch). Pans now alternate right and left, so the gym view (never) stays inside the pan limit ==
+webkit outside: at rest: calm true, dock 1
+webkit outside: control, a 36 px pan (id 5): walls moved 105 px; then calm true, dock 1
+webkit outside: finger 7 down on a mark's span, span removed, lift sent to the cover over the point: calm true, dock 1
+webkit outside: a 36 px pan (id 8): walls moved 105 px; 1.5 s later calm true, dock 1
+webkit outside: a 36 px pan (id 9): walls moved 103 px; 1.5 s later calm true, dock 1
+webkit outside: a 36 px pan (id 10): walls moved 106 px; 1.5 s later calm true, dock 1
+webkit outside: 3 s more, no input: calm true, dock 1
+webkit outside: finger 7's lift sent to the map: calm true, dock 1
+webkit outside: a 36 px pan (id 11): walls moved 105 px; then calm true, dock 1
+webkit detached: at rest: calm true, dock 1
+webkit detached: control, a 36 px pan (id 5): walls moved 104 px; then calm true, dock 1
+webkit detached: finger 7 down on a mark's span, span removed, lift sent to the removed span: calm true, dock 1
+webkit detached: a 36 px pan (id 8): walls moved 107 px; 1.5 s later calm true, dock 1
+webkit detached: a 36 px pan (id 9): walls moved 106 px; 1.5 s later calm true, dock 1
+webkit detached: a 36 px pan (id 10): walls moved 105 px; 1.5 s later calm true, dock 1
+webkit detached: 3 s more, no input: calm true, dock 1
+webkit detached: finger 7's lift sent to the map: calm true, dock 1
+webkit detached: a 36 px pan (id 11): walls moved 105 px; then calm true, dock 1
+chromium outside: at rest: calm true, dock 1
+chromium outside: control, a 36 px pan (id 5): walls moved 105 px; then calm true, dock 1
+chromium outside: finger 7 down on a mark's span, span removed, lift sent to the cover over the point: calm true, dock 1
+chromium outside: a 36 px pan (id 8): walls moved 107 px; 1.5 s later calm true, dock 1
+chromium outside: a 36 px pan (id 9): walls moved 108 px; 1.5 s later calm true, dock 1
+chromium outside: a 36 px pan (id 10): walls moved 106 px; 1.5 s later calm true, dock 1
+chromium outside: 3 s more, no input: calm true, dock 1
+chromium outside: finger 7's lift sent to the map: calm true, dock 1
+chromium outside: a 36 px pan (id 11): walls moved 105 px; then calm true, dock 1
+chromium detached: at rest: calm true, dock 1
+chromium detached: control, a 36 px pan (id 5): walls moved 106 px; then calm true, dock 1
+chromium detached: finger 7 down on a mark's span, span removed, lift sent to the removed span: calm true, dock 1
+chromium detached: a 36 px pan (id 8): walls moved 106 px; 1.5 s later calm true, dock 1
+chromium detached: a 36 px pan (id 9): walls moved 105 px; 1.5 s later calm true, dock 1
+chromium detached: a 36 px pan (id 10): walls moved 106 px; 1.5 s later calm true, dock 1
+chromium detached: 3 s more, no input: calm true, dock 1
+chromium detached: finger 7's lift sent to the map: calm true, dock 1
+chromium detached: a 36 px pan (id 11): walls moved 106 px; then calm true, dock 1
+webkit never: at rest: calm true, dock 1
+webkit never: control, a 36 px pan (id 5): walls moved 108 px; then calm true, dock 1
+webkit never: finger 7 down, its lift never sent: calm true, dock 1
+webkit never: a 36 px pan (id 8): walls moved 105 px; 1.5 s later calm true, dock 1
+webkit never: a 36 px pan (id 9): walls moved 105 px; 1.5 s later calm true, dock 1
+webkit never: a 36 px pan (id 10): walls moved 105 px; 1.5 s later calm true, dock 1
+webkit never: 3 s more, no input: calm true, dock 1
+webkit never: finger 7's lift sent to the map: calm true, dock 1
+webkit never: a 36 px pan (id 11): walls moved 105 px; then calm true, dock 1
+chromium never: at rest: calm true, dock 1
+chromium never: control, a 36 px pan (id 5): walls moved 106 px; then calm true, dock 1
+chromium never: finger 7 down, its lift never sent: calm true, dock 1
+chromium never: a 36 px pan (id 8): walls moved 105 px; 1.5 s later calm true, dock 1
+chromium never: a 36 px pan (id 9): walls moved 105 px; 1.5 s later calm true, dock 1
+chromium never: a 36 px pan (id 10): walls moved 108 px; 1.5 s later calm true, dock 1
+chromium never: 3 s more, no input: calm true, dock 1
+chromium never: finger 7's lift sent to the map: calm true, dock 1
+chromium never: a 36 px pan (id 11): walls moved 107 px; then calm true, dock 1
+
+== 3. Freeze guard (w2-map2-fuzz.mjs: a new pointer id per touch, isPrimary only for a first touch), 60 ops a seed ==
+-- before, lifts go to what is under the point --
+webkit seed 1 survived worst frame gap 92 ms sheets closed 5, zone cards 0, live under them 5 lifts the map missed 0 elements removed under a held touch 4 lift to under 
+webkit seed 2 survived worst frame gap 119 ms sheets closed 5, zone cards 0, live under them 5 lifts the map missed 0 elements removed under a held touch 4 lift to under 
+webkit seed 3 survived worst frame gap 100 ms sheets closed 2, zone cards 0, live under them 2 lifts the map missed 0 elements removed under a held touch 6 lift to under 
+webkit seed 4 survived worst frame gap 165 ms sheets closed 3, zone cards 0, live under them 3 lifts the map missed 0 elements removed under a held touch 1 lift to under 
+chromium seed 1 survived worst frame gap 33 ms sheets closed 3, zone cards 0, live under them 3 lifts the map missed 0 elements removed under a held touch 2 lift to under
+chromium seed 2 FROZE worst frame gap 33 ms sheets closed 6, zone cards 0, live under them 6 lifts the map missed 1 elements removed under a held touch 4 lift to under 
+chromium seed 3 survived worst frame gap 33 ms sheets closed 4, zone cards 0, live under them 4 lifts the map missed 0 elements removed under a held touch 4 lift to under
+chromium seed 4 survived worst frame gap 33 ms sheets closed 3, zone cards 0, live under them 3 lifts the map missed 0 elements removed under a held touch 2 lift to under
+59 DEAD (closed climb; under it inert false, hud true) {"calm":"false","hud":true,"dockOpacity":"0","dockEvents":"none","centreInMap":true,"inert":false,"sheets":false,"movedByPan":44,"gap":33}
+-- after, lifts go to what is under the point --
+webkit seed 1 survived worst frame gap 170 ms sheets closed 4, zone cards 0, live under them 4 lifts the map missed 0 elements removed under a held touch 4 lift to under 
+webkit seed 2 survived worst frame gap 122 ms sheets closed 5, zone cards 0, live under them 5 lifts the map missed 2 elements removed under a held touch 6 lift to under 
+webkit seed 3 survived worst frame gap 85 ms sheets closed 0, zone cards 0, live under them 0 lifts the map missed 0 elements removed under a held touch 3 lift to under 
+webkit seed 4 survived worst frame gap 110 ms sheets closed 5, zone cards 0, live under them 5 lifts the map missed 0 elements removed under a held touch 1 lift to under 
+chromium seed 1 survived worst frame gap 33 ms sheets closed 3, zone cards 0, live under them 3 lifts the map missed 0 elements removed under a held touch 3 lift to under
+chromium seed 2 survived worst frame gap 33 ms sheets closed 6, zone cards 0, live under them 6 lifts the map missed 1 elements removed under a held touch 4 lift to under
+chromium seed 3 survived worst frame gap 33 ms sheets closed 0, zone cards 0, live under them 0 lifts the map missed 0 elements removed under a held touch 3 lift to under
+chromium seed 4 survived worst frame gap 33 ms sheets closed 4, zone cards 0, live under them 4 lifts the map missed 0 elements removed under a held touch 1 lift to under
+-- after, lifts go to the removed element itself (LIFT_TO=removed) --
+webkit seed 1 survived worst frame gap 95 ms sheets closed 2, zone cards 0, live under them 2 lifts the map missed 2 elements removed under a held touch 2 lift to removed
+webkit seed 2 survived worst frame gap 120 ms sheets closed 5, zone cards 0, live under them 5 lifts the map missed 5 elements removed under a held touch 5 lift to remove
+chromium seed 1 survived worst frame gap 17 ms sheets closed 3, zone cards 0, live under them 3 lifts the map missed 3 elements removed under a held touch 3 lift to remov
+chromium seed 2 survived worst frame gap 33 ms sheets closed 3, zone cards 0, live under them 3 lifts the map missed 2 elements removed under a held touch 2 lift to remov
+-- after, sheets mode (a climb sheet, profile and feed opened and closed, then 30 checked pans and pinches) --
+webkit sheets survived: 15 of 15 pans moved the walls, 15 of 15 pinches scaled them; health calm, dock up, centre on the map
+chromium sheets survived: 15 of 15 pans moved the walls, 15 of 15 pinches scaled them; health calm, dock up, centre on the map
+
+== 4. e2e/map-lift.spec.ts (mobile project, 390x844) ==
+old camera: 6 of 6 failed (each later pan pinched, e.g. got {dx 20, dy 30, scale 0.971} for control {dx 36, dy 0, scale 1}; the HUD stayed calm=false)
+this branch: 6 of 6 passed. With it: map.spec.ts + map-zones.spec.ts 98 passed, 7 skipped; petal-log.spec.ts 7 passed (on 4173, free).
+
+== 5. Chromium, the browser's own touch (CDP Input.dispatchTouchEvent), probe ==
+pointerdown id 3 target the span; span removed, cover added; pointerup id 3 target the cover (no lostpointercapture, no event at the map)
+old camera: the next pan pinched (scale 0.971); this branch: the next pan moved 36 px like the control, HUD calm, dock 1

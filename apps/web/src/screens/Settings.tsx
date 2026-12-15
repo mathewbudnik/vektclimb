@@ -8,7 +8,6 @@ import { BrandMark } from '../design/BrandMark';
 import { Frame } from '../design/Frame';
 import { pill } from '../design/pill';
 import { ACCENTS, useAccent } from '../design/accent';
-import { useThemeMode, type ThemeMode } from '../design/themeMode';
 import { usePetalSide, type PetalSide } from '../map/hold/petalSide';
 import { RemixIcon } from '../design/remixIcons';
 import { INBOX_KEY } from '../inbox/useInbox';
@@ -23,15 +22,16 @@ import { FollowingSettings } from '../settings/FollowingSettings';
 import { climberKey } from '../climber/api';
 import { cappedNote, downloadErrorLine } from '../safety/exportFile';
 import { BLOCKS_KEY, IMPORTS_KEY, commitImport, downloadMyClimbsCsv, downloadMyData, fetchBlocks, fetchImports, postPrivacy, postPrivateAccount, previewImport, removeImport, unblockPlayer } from '../safety/api';
-import { ImportCsvView, type ImportPhase } from '../safety/ImportCsvView';
+import { ImportCsvView, type ImportCsvViewProps, type ImportPhase } from '../safety/ImportCsvView';
 import { importErrorLine } from '../safety/importCopy';
 import { PROGRESS_KEY } from '../profile/progress/useProgress';
 import { SESSIONS_KEY } from '../sessions/useSessions';
 import { ApiError, saveProfile, useMe, useRefreshMe } from '../session';
 import { LEAGUE_KEY } from '../stack/useLeague';
+import { MapFirstAccount } from '../you/MapFirstAccount';
 import { Lede } from './Stage';
 
-const NAME_RULE = '2–24 characters: letters, numbers, spaces, . _ -. Keep it clean.';
+export const NAME_RULE = '2–24 characters: letters, numbers, spaces, . _ -. Keep it clean.';
 const input =
   'h-12 w-full rounded-none border-0 border-b border-hair-strong bg-transparent px-0 text-[17px] text-fg outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg';
 export const action =
@@ -334,6 +334,11 @@ export function DownloadCsv() {
 
 /** K24: pick a CSV made from the template, see what it would do, then add it. Online only. */
 export function ImportCsv() {
+  return <ImportCsvView {...useImportCsv()} />;
+}
+
+/** The import's state and actions, for this page's view and the Settings sheet's rows (settings/ImportRows.tsx). */
+export function useImportCsv(): ImportCsvViewProps {
   const qc = useQueryClient();
   const list = useQuery({ queryKey: IMPORTS_KEY, queryFn: fetchImports, retry: false });
   const input = useRef<HTMLInputElement>(null);
@@ -385,36 +390,28 @@ export function ImportCsv() {
     }
   }
 
-  return (
-    <ImportCsvView
-      phase={phase}
-      imports={list.data ?? []}
-      confirmId={confirmId}
-      removing={removing}
-      removeError={removeError}
-      inputRef={input}
-      onFile={(e) => void onFile(e)}
-      onPick={() => input.current?.click()}
-      onAdd={() => void add()}
-      onCancel={() => {
-        file.current = null;
-        setPhase({ kind: 'idle' });
-      }}
-      onAskRemove={(id) => {
-        setRemoveError('');
-        setConfirmId(id);
-      }}
-      onRemove={(id) => void remove(id)}
-      onKeep={() => setConfirmId(null)}
-    />
-  );
+  return {
+    phase,
+    imports: list.data ?? [],
+    confirmId,
+    removing,
+    removeError,
+    inputRef: input,
+    onFile: (e) => void onFile(e),
+    onPick: () => input.current?.click(),
+    onAdd: () => void add(),
+    onCancel: () => {
+      file.current = null;
+      setPhase({ kind: 'idle' });
+    },
+    onAskRemove: (id) => {
+      setRemoveError('');
+      setConfirmId(id);
+    },
+    onRemove: (id) => void remove(id),
+    onKeep: () => setConfirmId(null),
+  };
 }
-
-const MODES: { mode: ThemeMode; label: string }[] = [
-  { mode: 'system', label: 'System' },
-  { mode: 'light', label: 'Light' },
-  { mode: 'dark', label: 'Dark' },
-];
 
 const PETAL_SIDES: { side: PetalSide; label: string }[] = [
   { side: 'right', label: 'Opens right' },
@@ -458,44 +455,6 @@ function PetalSideSetting() {
   );
 }
 
-function Appearance() {
-  const [mode, setMode] = useThemeMode();
-
-  function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
-    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
-    if (!step) return;
-    e.preventDefault();
-    const at = MODES.findIndex((m) => m.mode === mode);
-    const next = MODES[(at + step + MODES.length) % MODES.length]!;
-    setMode(next.mode);
-    e.currentTarget.querySelector<HTMLElement>(`[data-mode="${next.mode}"]`)?.focus();
-  }
-
-  return (
-    <div className="flex flex-col gap-2">
-      <div role="radiogroup" aria-label="Appearance" onKeyDown={onKeyDown} className="flex gap-2">
-        {MODES.map(({ mode: m, label }) => (
-          <button
-            key={m}
-            type="button"
-            role="radio"
-            aria-checked={mode === m}
-            tabIndex={mode === m ? 0 : -1}
-            data-mode={m}
-            data-active={mode === m || undefined}
-            onClick={() => setMode(m)}
-            className="vekt-chip flex-1 text-[15px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      <p className="text-[15px] leading-[1.4] text-fg-muted">System follows your phone.</p>
-      <AccentPicker />
-    </div>
-  );
-}
-
 /** Beta only (owner, 2026-12-13): try VEKT in Momentum's orange. Remove with design/accent.ts. */
 function AccentPicker() {
   const [accent, setAccent] = useAccent();
@@ -511,7 +470,7 @@ function AccentPicker() {
   }
 
   return (
-    <div className="mt-2 flex flex-col gap-2">
+    <div className="flex flex-col gap-2">
       <h3 id="accent-label" className="text-[15px] font-medium">Accent colour (beta)</h3>
       <div role="radiogroup" aria-labelledby="accent-label" onKeyDown={onKeyDown} className="flex gap-2">
         {ACCENTS.map(({ accent: a, label }) => (
@@ -566,13 +525,15 @@ export function SettingsScreen() {
         <Link to="/onboarding" className={action}>
           Sign in
         </Link>
+        {/* Staff with no climber profile yet still reach their setter tools and Sign out (map-first only). */}
+        {me.data && <MapFirstAccount />}
       </div>
     );
   else
     body = (
       <div className="flex flex-col lg:max-w-[720px] lg:py-6">
         <Section title="Appearance">
-          <Appearance />
+          <AccentPicker />
           <PetalSideSetting />
         </Section>
         <Section title="Your name">
@@ -619,6 +580,7 @@ export function SettingsScreen() {
             </a>
           </div>
         </Section>
+        <MapFirstAccount />
       </div>
     );
 

@@ -3,7 +3,8 @@
 // placing and releasing go through the same actions as a boulder wall's stretch cards.
 import type { AnchorLayout, SetterClimb, SetterColor, SetterDay, SetterTag } from '@vekt/shared';
 import { anchorsOfPlaces, anchorsOfStretch, anchorsText } from '@vekt/shared';
-import { pill } from '../../design/pill';
+import { RemixIcon } from '../../design/remixIcons';
+import { Btn } from '../fields';
 import { placed, type DayWall } from '../board/board';
 import { SlotChip } from '../board/SlotChip';
 
@@ -58,7 +59,7 @@ export function AnchorBoard({ day, wall, layout, colors, admin, busy, warned, hi
             <div
               key={`box-${s.n}`}
               aria-hidden="true"
-              className={`rounded-xl border-2 ${mine ? 'border-fg' : s.staffId ? 'border-hair-strong' : 'border-dashed border-hair'}`}
+              className={`rounded-[14px] ${mine ? 'bg-white/[0.08] ring-2 ring-[#F2F2F3] ring-inset' : s.staffId ? 'bg-white/[0.06]' : 'border border-dashed border-white/[0.14]'}`}
               style={{ gridRow: '2 / 4', gridColumn: `${col} / span ${size}` }}
             />,
             ...row.map((c, pos) => (
@@ -66,11 +67,11 @@ export function AnchorBoard({ day, wall, layout, colors, admin, busy, warned, hi
                 {c ? (
                   <SlotChip climb={c} color={colors.get(c.colorId ?? '')} warned={warned.has(c.id)} highlighted={highlighted.has(c.id)} kind="rope" tags={tags} onClick={() => onSlot(c, mine)} />
                 ) : mine ? (
-                  <button type="button" aria-label={`Place a route on ${anchorsText(anchorAt[s.n * size + pos] === undefined ? [] : [anchorAt[s.n * size + pos]!])}`} className="vekt-press min-h-12 w-full rounded-lg border border-dashed border-hair-strong text-[20px] font-semibold text-fg-muted" onClick={() => onPlace(s.n, pos)}>
-                    +
+                  <button type="button" aria-label={`Place a route on ${anchorsText(anchorAt[s.n * size + pos] === undefined ? [] : [anchorAt[s.n * size + pos]!])}`} className="vekt-glass grid min-h-12 w-full cursor-pointer place-items-center rounded-[12px] text-fg-muted active:!bg-[var(--gk-fill-press)]" onClick={() => onPlace(s.n, pos)}>
+                    <RemixIcon name="add" className="size-5" />
                   </button>
                 ) : (
-                  <div className="min-h-12 rounded-lg border border-dashed border-hair" />
+                  <div className="min-h-12 rounded-[12px] border border-dashed border-white/[0.14]" />
                 )}
               </div>
             )),
@@ -81,13 +82,13 @@ export function AnchorBoard({ day, wall, layout, colors, admin, busy, warned, hi
               </p>
               {s.staffId === null ? (
                 <div className="flex gap-1">
-                  <button type="button" className={`${pill} min-h-10 flex-1 px-2`} disabled={busy} onClick={() => onClaim(s.n)}>
+                  <Btn className="min-h-10 flex-1 px-2 text-[14px]" disabled={busy} onClick={() => onClaim(s.n)}>
                     Claim
-                  </button>
+                  </Btn>
                   {admin && (
-                    <button type="button" className={`${pill} min-h-10 px-2`} disabled={busy} aria-label={`Assign pair ${s.n + 1}`} onClick={() => onAssign(s.n)}>
+                    <Btn className="min-h-10 px-2 text-[14px]" disabled={busy} aria-label={`Assign pair ${s.n + 1}`} onClick={() => onAssign(s.n)}>
                       Assign…
-                    </button>
+                    </Btn>
                   )}
                 </div>
               ) : (

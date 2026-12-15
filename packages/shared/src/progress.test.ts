@@ -13,6 +13,7 @@ const progress = (previous: number | null, weeks = 7): Progress => ({
     weekRun: { ...best(weeks, previous, 'a4'), from: '2026-10-19', to: '2026-11-30' },
   },
   currentRun: 0,
+  wallsSent: [],
 });
 
 describe('bestsSetBy', () => {

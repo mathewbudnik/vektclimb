@@ -8,7 +8,7 @@ import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { SETTER_STATUS, STATUS_NAMES, type BulkTag, type SetterClimb, type SetterSet, type SetterWall } from '@vekt/shared';
-import { pill } from '../design/pill';
+import { RemixIcon } from '../design/remixIcons';
 import { SetterError, call, day, myStaffId, tagClimbs, wallLabel, useRefreshSetter, useSetterGym, useSetterMe, useSetterWall } from './api';
 import { tagName } from './tags';
 import { EntrySheet } from './EntrySheet';
@@ -19,12 +19,12 @@ import { afterStatus, seedClimbPage } from './zone/afterStatus';
 import { dayOfMs } from './calendar';
 import { holdersLine, notYoursLine, othersRemoved, setTitle, readHideFinished, setEditBody, setEditMessage, statusChoices, statusMessage, writeHideFinished } from './wallList';
 import { Sheet } from './Sheet';
-import { Field, input, toDay } from './fields';
+import { Btn, CheckRow, Field, Rows, input, toDay } from './fields';
 import { climbName, gradeLabel, nClimbs } from './grades';
 import { useWallKind } from './apiRopes';
 import { useGymTags } from './apiTags';
 import { useMediaEnabled, useSetMedia } from './apiMedia';
-import { Note, SetterShell, primary } from './SetterShell';
+import { Note, SetterShell, primary, secondary } from './SetterShell';
 import { TagSheet } from './TagSheet';
 import { ClimbCard } from './ClimbCard';
 import { PLASTIC_ANGLE } from './GymFloorMap';
@@ -66,7 +66,7 @@ function SetPicker({ wall, shown, onPick }: { wall: { current: SetterSet | null;
   return (
     <label className="flex items-center gap-2 text-[15px] font-semibold">
       Set
-      <select className="min-h-11 rounded-lg border border-hair-strong bg-bg px-2 text-[15px]" value={shown ?? ''} onChange={(e) => onPick(e.target.value || undefined)}>
+      <select className="min-h-11 rounded-full bg-white/[0.08] px-3 text-[15px] font-semibold" value={shown ?? ''} onChange={(e) => onPick(e.target.value || undefined)}>
         {options.map((o) => (
           <option key={o.id} value={o.id}>{o.label}</option>
         ))}
@@ -347,8 +347,13 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
             ) : kind === 'pending' ? (
               <>
                 Planned for{' '}
-                <Link to="/setter/$gym/day/$date" params={{ gym: slug, date: dayOfMs(shown.setDate) }} className="font-semibold text-fg underline underline-offset-2">
+                <Link
+                  to="/setter/$gym/day/$date"
+                  params={{ gym: slug, date: dayOfMs(shown.setDate) }}
+                  className="vekt-glass ml-0.5 inline-flex min-h-9 items-center gap-0.5 rounded-full pr-2 pl-3 text-[13px] font-semibold active:!bg-[var(--gk-fill-press)]"
+                >
                   {setDay(shown.setDate)}
+                  <RemixIcon name="arrowRightS" className="size-4 text-[#9A99A2]" />
                 </Link>
               </>
             ) : (
@@ -376,7 +381,7 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
               {finished < pendingClimbs.length ? `Publish all ${pendingClimbs.length}` : 'Publish'}
             </button>
             {finished >= 1 && finished < pendingClimbs.length && (
-              <button type="button" className={pill} disabled={busy} onClick={() => publish(true)}>
+              <button type="button" className={secondary} disabled={busy} onClick={() => publish(true)}>
                 Publish the {finished} finished
               </button>
             )}
@@ -386,13 +391,13 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
 
         {selecting && (
           <SelectBar count={picked.length} total={rows.length} onAll={() => setPicked(rows.map((c) => c.id))} onNone={() => setPicked([])} onClose={leaveSelect}>
-            <button type="button" className={pill} disabled={busy || picked.length === 0} onClick={() => setTagging(true)}>
+            <button type="button" className={secondary} disabled={busy || picked.length === 0} onClick={() => setTagging(true)}>
               Tag
             </button>
-            <button type="button" className={pill} disabled={busy || picked.length === 0} onClick={() => strip(picked)}>
+            <button type="button" className={secondary} disabled={busy || picked.length === 0} onClick={() => strip(picked)}>
               Strip
             </button>
-            <button type="button" className={`${pill} text-ink-vermilion-text`} disabled={busy || picked.length === 0} onClick={() => remove(picked)}>
+            <button type="button" className={`${secondary} !text-ink-vermilion-text`} disabled={busy || picked.length === 0} onClick={() => remove(picked)}>
               Delete
             </button>
             {picked.length > 0 && <WallSelectionActions slug={slug} role={g.role} wall={w} set={shown} selectedIds={picked} clearSelection={() => setPicked([])} refresh={() => void refresh()} />}
@@ -436,11 +441,11 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
         {/* The set's notes, in Plastic's grey box. Tapping it opens Edit set, where the notes are written. */}
         <div className="px-4 py-3 lg:px-0">
           {g.runByVekt && shown ? (
-            <button type="button" onClick={() => setEditingSet(true)} aria-label={shown.notes ? `Notes: ${shown.notes}. Edit` : 'Add notes'} className="block min-h-16 w-full whitespace-pre-wrap rounded-lg bg-tile px-3 py-2 text-left text-[15px]">
+            <button type="button" onClick={() => setEditingSet(true)} aria-label={shown.notes ? `Notes: ${shown.notes}. Edit` : 'Add notes'} className="block min-h-16 w-full whitespace-pre-wrap rounded-[14px] bg-white/[0.06] px-4 py-3 text-left text-[15px]">
               {shown.notes ?? <span className="text-fg-muted">Notes</span>}
             </button>
           ) : (
-            <p className="min-h-16 whitespace-pre-wrap rounded-lg bg-tile px-3 py-2 text-[15px]">{shown?.notes ?? <span className="text-fg-muted">Notes</span>}</p>
+            <p className="min-h-16 whitespace-pre-wrap rounded-[14px] bg-white/[0.06] px-4 py-3 text-[15px]">{shown?.notes ?? <span className="text-fg-muted">Notes</span>}</p>
           )}
         </div>
         <WallRopeControls slug={slug} role={g.role} wall={w} set={shown} refresh={() => void refresh()} />
@@ -493,7 +498,7 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
         </ul>
         {shown && climbs.length === 0 && <Note>No climbs on this set.</Note>}
         {shown && climbs.length > 0 && filtered.length === 0 && <Note>No climb matches the filter.</Note>}
-        {shown && filtered.length > 0 && rows.length === 0 && <Note>Every climb here is completed. Turn off Hide Completed to see them.</Note>}
+        {shown && filtered.length > 0 && rows.length === 0 && <Note>Every climb here is completed. Turn off Hide completed to see them.</Note>}
         {!shown && <Note>Nothing is up on this wall. Plan a reset to set it.</Note>}
         {stripped.length > 0 && <p className="px-4 pb-4 text-[13px] text-fg-muted lg:px-0">{stripped.length} stripped</p>}
       </div>
@@ -607,16 +612,11 @@ function StatusSheet({ climb, onPick, onClose }: { climb: SetterClimb; onPick: (
     <Sheet label="Change status" onClose={onClose}>
       <h2 className="text-[17px] font-semibold">Status</h2>
       {problem && <p className="text-[15px] text-ink-vermilion-text" role="alert">{problem}</p>}
-      <ul className="flex flex-col gap-2">
+      <Rows>
         {statusChoices(climb.status).map((o) => (
-          <li key={o.status}>
-            <button type="button" className={`${pill} w-full justify-start`} disabled={busy} aria-pressed={o.status === climb.status} onClick={() => (o.status === climb.status ? onClose() : void pick(o.status))}>
-              {o.name}
-              {o.status === climb.status && <span className="ml-2 font-normal text-fg-muted">now</span>}
-            </button>
-          </li>
+          <CheckRow key={o.status} title={o.name} checked={o.status === climb.status} disabled={busy} onTap={() => (o.status === climb.status ? onClose() : void pick(o.status))} />
         ))}
-      </ul>
+      </Rows>
     </Sheet>
   );
 }
@@ -646,14 +646,9 @@ function SetEditSheet({ set, onSaved, onClose }: { set: SetterSet; onSaved: () =
       label="Edit set"
       onClose={onClose}
       footer={
-        <div className="flex gap-2">
-          <button type="button" className={pill} onClick={onClose}>
-            Cancel
-          </button>
-          <button type="button" className={`${primary} flex-1`} disabled={busy || !name.trim()} onClick={() => void save()}>
-            Save
-          </button>
-        </div>
+        <Btn kind="fill" className="w-full" disabled={busy || !name.trim()} onClick={() => void save()}>
+          Save
+        </Btn>
       }
     >
       <h2 className="text-[17px] font-semibold">Edit set</h2>

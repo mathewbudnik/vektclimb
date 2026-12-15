@@ -48,7 +48,14 @@ describe('GymPageSchema', () => {
   it('strips an unknown key instead of rejecting it', () => {
     const body = { gym: { slug: 'sst', name: 'SST', extra: 1 }, canPost: false, news: [], newThisWeek: [], newThisWeekTotal: 0, classics: [], more: true };
     const parsed = GymPageSchema.parse(body);
-    expect(parsed).toEqual({ gym: { slug: 'sst', name: 'SST' }, canPost: false, news: [], newThisWeek: [], newThisWeekTotal: 0, classics: [], following: false, home: false });
+    expect(parsed).toEqual({ gym: { slug: 'sst', name: 'SST' }, canPost: false, news: [], newThisWeek: [], newThisWeekTotal: 0, classics: [], following: false, home: false, hours: null });
+  });
+
+  it('reads opening hours, with a missing day closed', () => {
+    const base = { gym: { slug: 'sst', name: 'SST' }, canPost: false, news: [], newThisWeek: [], newThisWeekTotal: 0, classics: [] };
+    const hours = { timezone: 'America/Chicago', days: { mon: ['06:00', '23:00'], sun: ['08:00', '20:00'] } };
+    expect(GymPageSchema.parse({ ...base, hours }).hours).toEqual(hours);
+    expect(() => GymPageSchema.parse({ ...base, hours: { timezone: 'America/Chicago', days: { mon: ['6am', '11pm'] } } })).toThrow();
   });
 
   it('reads following and home when sent', () => {

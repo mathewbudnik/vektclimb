@@ -15,7 +15,7 @@ import { helixFromProfile } from './fromProfile';
 import { buildChamferedRibbonData, edgeArcPoints, frontFacingRung, nodePosition, rungY, yawToFaceNode } from './geometry';
 import {
   GRADE_FROM,
-  helixColors,
+  HELIX_COLORS,
   GRADE_TO,
   RUNG_SPECS,
   STYLE_SPECS,
@@ -302,13 +302,11 @@ describe('shared style ids', () => {
   });
 });
 
-describe('helixColors', () => {
-  it('light keeps dark ink on a lilac paper; dark flips to light ink on aubergine paper', () => {
-    expect(helixColors('light')).toEqual({ ink: '#171326', paper: '#EFEAFF' });
-    expect(helixColors('dark')).toEqual({ ink: '#F4F3EE', paper: '#211B38' });
+describe('HELIX_COLORS', () => {
+  it('is light ink on aubergine paper', () => {
+    expect(HELIX_COLORS).toEqual({ ink: '#F4F3EE', paper: '#211B38' });
   });
-  it.each(['light', 'dark'] as const)('ink reads on paper in %s', (t) => {
-    const { ink, paper } = helixColors(t);
-    expect(contrast(ink, paper)).toBeGreaterThanOrEqual(4.5);
+  it('ink reads on paper', () => {
+    expect(contrast(HELIX_COLORS.ink, HELIX_COLORS.paper)).toBeGreaterThanOrEqual(4.5);
   });
 });

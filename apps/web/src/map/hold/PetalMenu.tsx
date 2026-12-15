@@ -20,7 +20,17 @@ export type PetalMenuState = {
   hold2?: string | null;
   /** Per petal (flash, send, try): false draws it faded and unpickable. */
   enabled: [boolean, boolean, boolean];
+  /** The climb's wall, as the map names it. */
+  wallName?: string;
+  /**
+   * Map-first only (2026-12-14): the zone's colour. Set, the petals are the glass kit's (design/glass.css) and the
+   * petal under the finger and the ring round the grade take this colour; unset, the flick-log prototype's grey glass.
+   */
+  accent?: string | null;
 };
+
+/** Text on a petal filled with the zone's colour (climbsheet/zoneTint.ts ON_ACCENT). */
+const ON_ACCENT = '#101113';
 
 const NAMES = { flash: 'Flash', send: 'Send', try: 'Try' } as const;
 const ICONS: Record<'flash' | 'send' | 'try', RemixName> = { flash: 'flashlight', send: 'check', try: 'add' };
@@ -39,6 +49,7 @@ export function PetalMenu({ menu, hover }: { menu: PetalMenuState | null; hover:
   }, [menu]);
   // A disabled petal is never picked, so hovering one dims nothing.
   const picking = hover !== null && (menu?.enabled[hover] ?? true);
+  const accent = menu?.accent ?? null;
   return (
     <div aria-hidden="true" className="vekt-petals pointer-events-none absolute inset-0">
       <AnimatePresence>
@@ -95,31 +106,45 @@ export function PetalMenu({ menu, hover }: { menu: PetalMenuState | null; hover:
                     </div>
                     <div
                       className={CLIP_BOX}
+                      data-petal-glass={accent ? 'kit' : undefined}
                       style={{
                         clipPath: `path("${petal.path}")`,
                         WebkitClipPath: `path("${petal.path}")`,
-                        background: picked ? 'linear-gradient(150deg, var(--h1), var(--h2))' : 'linear-gradient(150deg, var(--g1), var(--g2))',
-                        backdropFilter: 'blur(20px) saturate(170%)',
-                        WebkitBackdropFilter: 'blur(20px) saturate(170%)',
+                        ...(accent
+                          ? {
+                              // The glass kit's control: its tint and sheen, its blur; the picked petal in the zone's colour.
+                              background: picked ? `var(--gk-sheen), linear-gradient(${accent}, ${accent})` : 'var(--gk-sheen), linear-gradient(var(--gk-fill), var(--gk-fill))',
+                              backdropFilter: 'var(--gk-blur)',
+                              WebkitBackdropFilter: 'var(--gk-blur)',
+                            }
+                          : {
+                              background: picked ? 'linear-gradient(150deg, var(--h1), var(--h2))' : 'linear-gradient(150deg, var(--g1), var(--g2))',
+                              backdropFilter: 'blur(20px) saturate(170%)',
+                              WebkitBackdropFilter: 'blur(20px) saturate(170%)',
+                            }),
                       }}
                     >
                       <div
                         className={CLIP_BOX}
                         style={{
-                          background: `radial-gradient(120px 120px at ${petal.glow[0]}px ${petal.glow[1]}px, var(--g1), transparent 70%)`,
-                          opacity: 0.6,
+                          background: `radial-gradient(120px 120px at ${petal.glow[0]}px ${petal.glow[1]}px, ${accent ? 'rgb(255 255 255 / 0.16)' : 'var(--g1)'}, transparent 70%)`,
+                          opacity: accent && picked ? 0 : 0.6,
                         }}
                       />
                     </div>
                     <div
                       className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-px whitespace-nowrap text-fg"
-                      style={{ left: petal.label[0], top: petal.label[1] }}
+                      style={{ left: petal.label[0], top: petal.label[1], ...(accent && picked ? { color: ON_ACCENT } : {}) }}
                     >
                       <RemixIcon name={ICONS[petal.action]} className="size-[26px]" />
                       <b data-petal-label className="text-[15px] leading-[1.2] font-semibold">
                         {NAMES[petal.action]}
                       </b>
-                      {picked && <small className="text-[10.5px] leading-[14px] text-fg-muted">Release to log</small>}
+                      {picked && (
+                        <small className="text-[10.5px] leading-[14px] text-fg-muted" style={accent ? { color: 'rgb(16 17 19 / 0.7)' } : undefined}>
+                          Release to log
+                        </small>
+                      )}
                     </div>
                   </motion.div>
                 );
@@ -135,7 +160,7 @@ export function PetalMenu({ menu, hover }: { menu: PetalMenuState | null; hover:
                 <div
                   className="rounded-[15px] border-[3px] border-solid border-white"
                   style={{
-                    outline: `9px solid color-mix(in srgb, ${menu.hold} 26%, transparent)`,
+                    outline: `9px solid color-mix(in srgb, ${accent ?? menu.hold} ${accent ? 40 : 26}%, transparent)`,
                     boxShadow: '0 6px 20px rgba(18, 18, 20, 0.28)',
                   }}
                 >

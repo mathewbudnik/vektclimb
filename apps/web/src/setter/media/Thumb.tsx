@@ -1,5 +1,6 @@
 // A square photo thumbnail that opens the photo full screen, and the full-screen viewer itself.
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { SetterMediaItem } from '@vekt/shared';
 import { RemixIcon } from '../../design/remixIcons';
 
@@ -9,10 +10,11 @@ export function Thumb({ item, label, className = 'size-20' }: Props) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className={`${className} shrink-0 overflow-hidden rounded-lg bg-tile`} aria-label={`Open ${label}`} onClick={() => setOpen(true)}>
+      <button type="button" className={`${className} shrink-0 cursor-pointer overflow-hidden rounded-[12px] bg-white/[0.06]`} aria-label={`Open ${label}`} onClick={() => setOpen(true)}>
         <img src={item.url} alt="" loading="lazy" className="size-full object-cover" />
       </button>
-      {open && <Viewer item={item} label={label} onClose={() => setOpen(false)} />}
+      {/* Portalled: a thumb sits inside the finish sheet, whose panel would otherwise hold the fixed viewer. */}
+      {open && createPortal(<Viewer item={item} label={label} onClose={() => setOpen(false)} />, document.body)}
     </>
   );
 }

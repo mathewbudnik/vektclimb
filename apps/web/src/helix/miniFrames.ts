@@ -50,8 +50,7 @@ export const framesFor = (play: MiniPlay): string[] => {
   return thin(range(start, end), PLAY_MAX_FRAMES).map(frameName);
 };
 
-export const miniFrameUrl = (theme: 'light' | 'dark', name: string): string =>
-  `/assets/helix-mini/${theme}/${name}.webp`;
+export const miniFrameUrl = (name: string): string => `/assets/helix-mini/dark/${name}.webp`;
 
 // Index of the frame to show `elapsed` ms into a play: fill frames share
 // `fillMs`, spin frames share `spinMs`. Empty segments are skipped, and the
@@ -103,21 +102,18 @@ export const segmentsOf = (names: string[]): { fill: Segment; hold: { ms: number
   };
 };
 
-type Theme = 'light' | 'dark';
-
-/** What a play has drawn so far: `key` names the play, `theme` the theme its frames were decoded in. */
-export type MiniShown = { key: string; name: string; glow: number; done: boolean; theme: Theme };
+/** What a play has drawn so far: `key` names the play. */
+export type MiniShown = { key: string; name: string; glow: number; done: boolean };
 export type MiniView = { name: string; glow: number; done: boolean };
 
 const lastOf = (names: string[]): string => names[names.length - 1] ?? 'f05';
 
-// The frame to draw now. Anything other than a play in progress, in the theme it was decoded in, shows the
-// last frame: so a theme switch mid-play never draws a frame that was not decoded, and a stopped play stays put.
-export const miniView = (o: { names: string[]; key: string; run: boolean; reduced: boolean; theme: Theme; shown: MiniShown | null }): MiniView => {
+// The frame to draw now. Anything other than a play in progress shows the last frame, so a stopped play stays put.
+export const miniView = (o: { names: string[]; key: string; run: boolean; reduced: boolean; shown: MiniShown | null }): MiniView => {
   const last: MiniView = { name: lastOf(o.names), glow: 0, done: true };
   if (!o.run || o.reduced) return last;
   if (!o.shown || o.shown.key !== o.key) return { name: o.names[0] ?? last.name, glow: 0, done: false };
-  if (o.shown.done || o.shown.theme !== o.theme) return last;
+  if (o.shown.done) return last;
   return { name: o.shown.name, glow: o.shown.glow, done: false };
 };
 

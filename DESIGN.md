@@ -48,8 +48,9 @@ If a proven pattern clashes with a rule below, the proven pattern wins and `DESI
 
 ## Tokens & Surfaces (2026-11-26)
 
-- **Type:** `Chivo` (tabular numerals on all scores, grades, and counts).
-- **Type (2026-12-06):** Chivo at 400, 500 and 600 only; no black weights. Title 17, heading 22, body 15, meta 13.
+- **Type (owner, 2026-12-13):** `Bricolage Grotesque` (tabular numerals on all scores, grades, and counts). It replaces Chivo, which the owner said "feels like an AI standard font"; picked from sixteen mocked on real screens (`docs/prototypes/setter-glass/` on `claude/glass-baseline-setter`).
+- **Type weights (owner, 2026-12-14):** titles and big numbers are weight 800 (a climb sheet's title, the large numbers on You); wall names, counts, labels, rows and body stay as they were, normal width, no condensed cut. Picked from a three-way sample (`docs/prototypes/map-port-2026-12-14/type-three-ways.jpg`, version B).
+- **Type (2026-12-06):** *Superseded 2026-12-14 for titles and big numbers, see the line above.* 400, 500 and 600 only (200 for the VEKT word on the welcome poster; with the map-first switch on it is 250 at optical size 12, matched to the mock-up, 2026-12-15); no black weights. Title 17, heading 22, body 15, meta 13.
 - **Primary Palette (2026-12-06):** *Superseded 2026-12-14 for the climber app: dark only, and the accent follows the wall, see "2026-12-14: map-first climber app". The setter side keeps indigo.* The page is white `#FFFFFF` in Light and near-black `#121214` in Dark (see "Light and dark modes" below). Yours `#6F00FF` (`--indigo` / `--cobalt` aliases) is the one accent, Rivals `#F15060` (`--red` / `--vermilion`) stays for rivals. Paper `#F4F3EE` is only an art colour and the hold-pin ring.
 - **Controls (2026-12-06):** *Superseded 2026-12-14 for the climber app: liquid glass controls and the press behaviour in the map-first section.* The tab bar's Log is a plain outline icon, like Strava's Record (owner). The primary button is an indigo pill, 44–48 px, that scales to 0.97 on press and springs back (owner, 2026-12-06: "Round pill"); secondary is a hairline pill or accent text. Cut-corner shapes are retired.
 - **Map Texture:** The isometric gym map (`IsoWall` / `Dither`) is the signature printed-halftone surface (`rgba` ink dot stipples over indigo/red wall faces).
@@ -59,7 +60,7 @@ If a proven pattern clashes with a rule below, the proven pattern wins and `DESI
 
 ## Light and dark modes (owner, 2026-11-29; colours rewritten 2026-12-06)
 
-*Superseded 2026-12-14: dark mode only, light mode is scrapped; see "2026-12-14: map-first climber app". Kept as history until build step 12 removes light mode from the code.*
+*Superseded 2026-12-14: dark mode only, light mode is scrapped; see "2026-12-14: map-first climber app". Done: build step 12 removed light mode from the code on 2026-12-14 (`html` keeps a fixed `data-theme="dark"` that nothing reads, and an old saved `vekt.theme` is ignored). Kept below as history.*
 
 Two modes: Light (white) and Dark (neutral near-black). The periwinkle and aubergine canvases were retired in the Strava pass on 2026-12-06. Mode mechanics: `docs/superpowers/specs/2026-11-29-light-dark-modes-design.md`. Colours: `docs/superpowers/specs/2026-12-06-strava-pass-design.md`.
 

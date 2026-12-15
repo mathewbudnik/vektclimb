@@ -3,9 +3,11 @@
 // that wall's zone page. "Plan a day" opens the planning board (/setter/$gym/plan?date=), which leads back here.
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
-import { pill } from '../design/pill';
+import { RemixIcon } from '../design/remixIcons';
+import { SheetRow } from '../design/sheetKit';
 import { useAssignment, useSetDates, useSetterDue, useSetterGym, wallLabel } from './api';
-import { DAYS_PER_PAGE, boardDay, dayTitle, emptyLine, pastSetDays, setParam, shownTab, tabClass, zoneTabs, type ZoneTab } from './assignment';
+import { DAYS_PER_PAGE, boardDay, dayTitle, emptyLine, pastSetDays, setParam, shownTab, zoneTabs, type ZoneTab } from './assignment';
+import { Btn, Rows, glassLink, sectionTitle, tab as tabClass } from './fields';
 import { Note, SetterShell } from './SetterShell';
 import { Sheet } from './Sheet';
 import { ZonePage } from './WallScreen';
@@ -13,24 +15,20 @@ import { ZonePage } from './WallScreen';
 /** Plastic's "Select Set Date" list: Today, then the set days before it, five at a time. */
 export function DateSheet({ days, today, date, onPick, onClose }: { days: string[]; today: string; date: string; onPick: (day: string) => void; onClose: () => void }) {
   const [shown, setShown] = useState(DAYS_PER_PAGE);
-  const row = 'flex min-h-12 w-full items-center justify-center px-5 text-[16px] font-semibold hover:bg-tile aria-[current]:bg-tile';
   return (
     <Sheet label="Select set date" onClose={onClose}>
-      <h2 className="text-center text-[17px] font-semibold">Select set date</h2>
-      <ul className="-mx-5 flex flex-col divide-y divide-hair border-y border-hair">
+      <h2 className="type-title">Select set date</h2>
+      <Rows>
+        {/* A pick list in the kit's look: the day shown has the check at the end of its row. */}
         {[today, ...days.slice(0, shown)].map((d) => (
-          <li key={d}>
-            <button type="button" className={row} aria-current={d === date ? 'true' : undefined} onClick={() => onPick(d)}>
-              {dayTitle(d, today)}
-            </button>
-          </li>
+          <SheetRow key={d} title={dayTitle(d, today)} checked={d === date} attrs={{ 'aria-current': d === date ? 'true' : undefined }} onTap={() => onPick(d)} />
         ))}
-      </ul>
-      {days.length === 0 && <p className="text-center text-[15px] text-fg-muted">No sets before today yet.</p>}
+      </Rows>
+      {days.length === 0 && <p className="text-[15px] text-fg-muted">No sets before today yet.</p>}
       {shown < days.length && (
-        <button type="button" className={`${pill} self-center`} onClick={() => setShown(shown + DAYS_PER_PAGE)}>
+        <Btn className="self-center" onClick={() => setShown(shown + DAYS_PER_PAGE)}>
           Load more
-        </button>
+        </Btn>
       )}
     </Sheet>
   );
@@ -39,9 +37,9 @@ export function DateSheet({ days, today, date, onPick, onClose }: { days: string
 /** One tab per wall of the day, scrolling sideways on a phone. */
 export function ZoneTabs({ tabs, shown, nameOf, onPick }: { tabs: ZoneTab[]; shown: string; nameOf: (name: string) => string; onPick: (wallId: string) => void }) {
   return (
-    <div role="tablist" aria-label="Walls set this day" className="flex overflow-x-auto border-b border-hair px-2 lg:px-6">
+    <div role="tablist" aria-label="Walls set this day" className="flex gap-2 overflow-x-auto px-4 py-2 lg:px-8">
       {tabs.map((t) => (
-        <button key={t.wall.id} type="button" role="tab" aria-selected={t.wall.id === shown} className={tabClass(t.wall.id === shown)} onClick={() => onPick(t.wall.id)}>
+        <button key={t.wall.id} type="button" role="tab" aria-selected={t.wall.id === shown} className={tabClass} onClick={() => onPick(t.wall.id)}>
           {nameOf(t.wall.name)}
         </button>
       ))}
@@ -77,14 +75,15 @@ export function AssignmentScreen() {
 
   return (
     <SetterShell gym={shell} title="Assignment">
-      <div className="flex items-center gap-2 border-b border-hair px-4 py-1 lg:px-8">
-        <button type="button" aria-haspopup="dialog" onClick={() => setPicking(true)} className="flex min-h-11 items-center gap-1.5 text-[20px] font-semibold">
+      <div className="flex items-center gap-2 px-4 pt-3 pb-1 lg:px-8">
+        <button type="button" aria-haspopup="dialog" onClick={() => setPicking(true)} className={`flex min-h-11 cursor-pointer items-center gap-1 ${sectionTitle}`}>
           <span className="sr-only">Set date: </span>
           {dayTitle(date, today)}
-          <span aria-hidden="true" className="text-[17px]">▾</span>
+          <RemixIcon name="caretDown" className="size-5 text-fg-muted" />
         </button>
         {g.runByVekt && (
-          <Link to="/setter/$gym/plan" params={{ gym: slug }} search={{ date: boardDay(date, today) }} className={`${pill} ml-auto`}>
+          <Link to="/setter/$gym/plan" params={{ gym: slug }} search={{ date: boardDay(date, today) }} className={`${glassLink} ml-auto`}>
+            <RemixIcon name="calendarPlus" className="size-5" />
             Plan a day
           </Link>
         )}
@@ -99,7 +98,7 @@ export function AssignmentScreen() {
         <ZonePage key={tab.set.id} slug={slug} wallId={tab.wall.id} set={setParam(tab.set)} embedded />
       ) : (
         <div className="px-4 py-10 text-center lg:px-8">
-          <h2 className="text-[20px] font-semibold">{emptyLine(date, today)}</h2>
+          <h2 className={sectionTitle}>{emptyLine(date, today)}</h2>
           <p className="mt-2 text-[15px] text-fg-muted">Pick another day from the date at the top to see its sets.</p>
         </div>
       )}

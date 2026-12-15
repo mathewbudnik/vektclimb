@@ -1,18 +1,17 @@
 // Swap your climb's grade or colour with another climb of the day: pick Grade or Colour, tap a climb, the footer shows both as they will be.
 import { useState } from 'react';
 import type { SetterClimb } from '@vekt/shared';
-import { pill } from '../../design/pill';
+import { SheetRow } from '../../design/sheetKit';
+import { Btn, Rows, Segmented } from '../fields';
 import { SetterError, useRefreshSetter, useSetterDay } from '../api';
 import { swapClimbs } from '../apiSwaps';
 import { kindOf, useSetterRopes } from '../apiRopes';
 import { Sheet } from '../Sheet';
-import { primary } from '../SetterShell';
 import { GradeDot } from '../Swatch';
 import { swapError, swapPartners, type SwapWhat } from './swaps';
 
 type Props = { slug: string; date: string; climb: SetterClimb; onClose: () => void; onDone: () => void };
 
-const toggle = `${pill} flex-1 aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg`;
 
 export function SwapSheet({ slug, date, climb, onClose, onDone }: Props) {
   const { data: day } = useSetterDay(slug, date);
@@ -65,48 +64,45 @@ export function SwapSheet({ slug, date, climb, onClose, onDone }: Props) {
         {after(picked, mine)}
         <span className="truncate">{who(picked)}</span>
       </span>
-      <button type="button" className={primary} disabled={busy} onClick={() => void swap()}>
+      <Btn kind="fill" disabled={busy} onClick={() => void swap()}>
         Swap
-      </button>
+      </Btn>
     </div>
   );
 
   return (
     <Sheet label="Swap" onClose={onClose} footer={footer}>
-      <h2 className="flex items-center gap-2 text-[17px] font-semibold">
+      <h2 className="flex items-center gap-2 type-title">
         {dot(mine, mine.colorId, mine.grade)}
         Swap
       </h2>
-      <div className="flex gap-2">
-        <button type="button" className={toggle} aria-pressed={what === 'grade'} onClick={() => choose('grade')}>
-          Grade
-        </button>
-        <button type="button" className={toggle} aria-pressed={what === 'colour'} onClick={() => choose('colour')}>
-          Colour
-        </button>
-      </div>
+      <Segmented
+        label="Swap what"
+        value={what}
+        options={[
+          { value: 'grade', label: 'Grade' },
+          { value: 'colour', label: 'Colour' },
+        ]}
+        onChange={choose}
+      />
       {error && <p className="text-[15px] font-semibold text-ink-vermilion-text" role="alert">{error}</p>}
       {partners.length === 0 && <p className="text-[15px] text-fg-muted">Nothing to swap with.</p>}
-      <ul className="flex flex-col">
+      <Rows>
+        {/* A pick list in the kit's look: the climb's dot, its wall, who holds it, the check at the end. */}
         {partners.map((c) => (
-          <li key={c.id} className="border-b border-hair last:border-0">
-            <button
-              type="button"
-              aria-pressed={c.id === pickedId}
-              className="vekt-press flex min-h-12 w-full items-center gap-3 py-2 text-left aria-pressed:font-semibold"
-              onClick={() => {
-                setPickedId(c.id);
-                setError(null);
-              }}
-            >
-              {dot(c, c.colorId, c.grade)}
-              <span className="min-w-0 flex-1 truncate text-[15px]">{walls.get(c.wallId)}</span>
-              <span className="shrink-0 text-[13px] text-fg-muted">{who(c)}</span>
-              {c.id === pickedId && <span className="shrink-0 text-[15px]" aria-hidden="true">✓</span>}
-            </button>
-          </li>
+          <SheetRow
+            key={c.id}
+            title={walls.get(c.wallId) ?? 'Another wall'}
+            leading={dot(c, c.colorId, c.grade)}
+            value={who(c)}
+            checked={c.id === pickedId}
+            onTap={() => {
+              setPickedId(c.id);
+              setError(null);
+            }}
+          />
         ))}
-      </ul>
+      </Rows>
     </Sheet>
   );
 }

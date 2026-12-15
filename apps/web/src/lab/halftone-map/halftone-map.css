@@ -1,0 +1,237 @@
+/* Lab prototype (2026-12-14): the CSS dot screens for the halftone map's controls and the You sheet.
+   Every texture here is a CSS gradient (radial-gradient dots, repeating line screens, conic squares) with a mask that
+   sets its density; no SVG. */
+
+/* The heat control's swatch: a small print of what the map is showing. */
+.htm-swatch { display: block; flex-shrink: 0; position: relative; overflow: hidden; }
+.htm-swatch-week {
+  background: radial-gradient(circle, var(--ink) 1.3px, transparent 1.7px) 0 0 / 4.5px 4.5px;
+  -webkit-mask: radial-gradient(circle at 50% 55%, #000 20%, rgb(0 0 0 / 0.55) 45%, transparent 72%);
+  mask: radial-gradient(circle at 50% 55%, #000 20%, rgb(0 0 0 / 0.55) 45%, transparent 72%);
+}
+.htm-swatch-now {
+  background:
+    radial-gradient(circle at 34% 40%, #fc0d1b 0 3px, transparent 3.5px),
+    radial-gradient(circle at 62% 30%, #fffd38 0 2.5px, transparent 3px),
+    radial-gradient(circle at 58% 66%, #376bfb 0 3px, transparent 3.5px),
+    radial-gradient(circle at 30% 70%, #fc28fc 0 2px, transparent 2.5px);
+}
+.htm-swatch-mine {
+  background: radial-gradient(circle, var(--ink) 1.5px, transparent 1.9px) 0 0 / 4.5px 4.5px;
+  -webkit-mask: radial-gradient(circle at 32% 38%, #000 18%, transparent 34%), radial-gradient(circle at 66% 64%, #000 16%, transparent 32%);
+  mask: radial-gradient(circle at 32% 38%, #000 18%, transparent 34%), radial-gradient(circle at 66% 64%, #000 16%, transparent 32%);
+}
+
+/* Territory's key: the three screens, as printed on the walls. */
+.htm-key { display: inline-block; flex-shrink: 0; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12); }
+.htm-key-you { background: radial-gradient(circle, var(--ink) 1.5px, transparent 1.9px) 0 0 / 4.6px 4.6px; }
+.htm-key-dani { background: repeating-linear-gradient(105deg, var(--ink) 0 1.4px, transparent 1.4px 4.4px); }
+.htm-key-moss { background: conic-gradient(var(--ink) 25%, transparent 0) 0 0 / 5.6px 5.6px; }
+
+/* A big number's dot screen: dots that grow toward the middle and fade out at the edges, behind the figure. */
+.htm-numscreen {
+  position: absolute;
+  inset: -4px 6px 18px;
+  background: radial-gradient(circle, var(--yours, #B38BFF) 1.6px, transparent 2px) 0 0 / 6px 6px;
+  -webkit-mask: radial-gradient(ellipse at 50% 46%, rgb(0 0 0 / 0.85) 0 22%, rgb(0 0 0 / 0.35) 48%, transparent 70%);
+  mask: radial-gradient(ellipse at 50% 46%, rgb(0 0 0 / 0.85) 0 22%, rgb(0 0 0 / 0.35) 48%, transparent 70%);
+  opacity: 0.7;
+}
+:root[data-theme='light'] .htm-numscreen { --yours: #6F00FF; opacity: 0.45; }
+.htm-numscreen-1 { background-size: 5px 5px; }
+.htm-numscreen-2 { background-size: 7px 7px; }
+
+/* One week as a column of dots, its height the week's sends. */
+.htm-dotcol {
+  background: radial-gradient(circle, currentColor 3px, transparent 3.5px) 50% 100% / 9px 9px;
+  background-repeat: repeat;
+  min-width: 9px;
+}
+
+/* The map's floor in each take. */
+.htm-dark [data-layer='base'] { --tile: #19191C; }
+.htm-light [data-layer='base'] { --tile: #F4F4F6; }
+.htm-poster [data-layer='base'] { --tile: #4318B8; --fg: #2A0F86; --hair: #2A0F86; }
+
+/* Round 2: the dots fade while the zoom is changing (a scaled picture of them goes soft) and come back sharp. */
+[data-map-viewport] [data-halftone] { transition: opacity 220ms ease-out; }
+[data-map-viewport][data-scaling='1'] [data-halftone] { opacity: 0; transition: opacity 90ms linear; }
+
+/* Round 3: the halftone edge on every sheet and list, dots fading out downward. `--dot` tints it (a climb's colour). */
+.htm-dotband {
+  background-image: radial-gradient(circle at center, var(--dot, rgb(255 255 255 / 0.32)) 0.95px, transparent 1.35px);
+  background-size: 5px 5px;
+  -webkit-mask-image: linear-gradient(to bottom, #000, transparent);
+  mask-image: linear-gradient(to bottom, #000, transparent);
+  opacity: 0.8;
+}
+.htm-dotfill {
+  background-image: radial-gradient(circle at center, rgb(255 255 255 / 0.28) 0.8px, transparent 1.1px);
+  background-size: 4px 4px;
+}
+
+/*
+ * Round 4 glass (owner 2026-12-13/14: strong glass on the controls, Apple-style motion; no glow). Built on the app's
+ * own glass (map/hold/petal.css .vekt-glass, the tab bar in styles/tokens.css): the same blur and saturate over a
+ * thinner tint, so the map behind shows through, plus a light sheen down from the top, a bright top rim that catches on
+ * the upper left, an inner shade at the foot and a soft drop shadow.
+ */
+.htm-glass,
+.htm-sheet {
+  isolation: isolate;
+  -webkit-backdrop-filter: blur(16px) saturate(200%) brightness(1.12);
+  backdrop-filter: blur(16px) saturate(200%) brightness(1.12);
+  border: 1px solid rgb(255 255 255 / 0.14);
+}
+.htm-glass {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.05) 48%, rgb(255 255 255 / 0.03)), rgb(40 40 47 / 0.36);
+  box-shadow: 0 14px 34px rgb(0 0 0 / 0.5), 0 2px 6px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.38), inset 0 -1px 0 rgb(0 0 0 / 0.3), inset 0 0 16px rgb(255 255 255 / 0.05);
+}
+.htm-sheet {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.11), rgb(255 255 255 / 0.03) 22%, rgb(255 255 255 / 0.02)), rgb(30 30 36 / 0.58);
+  -webkit-backdrop-filter: blur(26px) saturate(190%) brightness(1.06);
+  backdrop-filter: blur(26px) saturate(190%) brightness(1.06);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.55), 0 2px 8px rgb(0 0 0 / 0.3), inset 0 1px 0 rgb(255 255 255 / 0.3), inset 0 -1px 0 rgb(0 0 0 / 0.3);
+}
+/* The rim: a 1px edge brightest at the upper left, as light catches the lip of a glass. */
+.htm-glass::before,
+.htm-sheet::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(155deg, rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.14) 28%, rgb(255 255 255 / 0) 55%, rgb(255 255 255 / 0.12) 92%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 1;
+}
+/* Press: squeeze fast, spring back with a small overshoot (the app's --spring curve). */
+.htm-press { transition: transform 460ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 200ms; }
+.htm-press:active { transform: scale(0.93); transition-duration: 90ms; }
+
+/*
+ * Round 7 glass, judged against Apple's Liquid Glass (docs/reference/taste/apple-maps/glass-button.png): thinner and
+ * clearer than round 4, more of the map through it, a hairline rim brightest on top, a soft lift, no outline. Pressed:
+ * the fill and rim brighten and a soft light sits under the finger (--px/--py set on pointer down).
+ */
+.r7-glass,
+.r7-menu,
+.r7-sheet {
+  isolation: isolate;
+}
+.r7-glass {
+  background: rgb(255 255 255 / 0.075);
+  -webkit-backdrop-filter: blur(8px) saturate(180%) brightness(1.08);
+  backdrop-filter: blur(8px) saturate(180%) brightness(1.08);
+  box-shadow: 0 8px 22px rgb(0 0 0 / 0.32), inset 0 0.5px 0 rgb(255 255 255 / 0.5), inset 0 0 0 0.5px rgb(255 255 255 / 0.12), inset 0 -0.5px 0 rgb(255 255 255 / 0.08);
+  transition: background-color 160ms, box-shadow 160ms;
+  -webkit-tap-highlight-color: transparent;
+}
+.r7-glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(circle at var(--px, 50%) var(--py, 50%), rgb(255 255 255 / 0.3), rgb(255 255 255 / 0) 62%);
+  opacity: 0;
+  transition: opacity 220ms;
+}
+.r7-glass[data-pressed] {
+  background: rgb(255 255 255 / 0.17);
+  box-shadow: 0 12px 28px rgb(0 0 0 / 0.36), inset 0 0.5px 0 rgb(255 255 255 / 0.8), inset 0 0 0 0.75px rgb(255 255 255 / 0.3), inset 0 -0.5px 0 rgb(255 255 255 / 0.14);
+}
+.r7-glass[data-pressed]::after {
+  opacity: 1;
+  transition-duration: 60ms;
+}
+.r7-glass.r7-on { background: rgb(255 255 255 / 0.15); }
+/* The one filled action in a sheet (Apple's blue capsule, in the map's own accent). */
+.r7-glass.r7-fill {
+  background: #79c1b4;
+  color: #0e1f1c;
+  box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.55);
+}
+.r7-glass.r7-fill[data-pressed] { background: #8fd3c6; }
+.r7-menu {
+  background: rgb(36 36 42 / 0.62);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: 0 18px 44px rgb(0 0 0 / 0.45), inset 0 0.5px 0 rgb(255 255 255 / 0.35), inset 0 0 0 0.5px rgb(255 255 255 / 0.1);
+}
+.r7-sheet {
+  background: rgb(26 26 30 / 0.9);
+  -webkit-backdrop-filter: blur(30px) saturate(170%);
+  backdrop-filter: blur(30px) saturate(170%);
+  box-shadow: 0 -8px 40px rgb(0 0 0 / 0.35), inset 0 0.5px 0 rgb(255 255 255 / 0.22);
+}
+/* Zone labels you can hold (round 7). */
+[data-zone-hold] { pointer-events: auto; cursor: pointer; touch-action: none; transition: scale 260ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+[data-zone-hold][data-pressed] { scale: 1.25; transition-duration: 120ms; }
+/* The radial flick in the same glass, and the same growth under the finger. */
+[data-halftone-map='r7'] .vekt-petals,
+[data-halftone-map='r8'] .vekt-petals,
+[data-halftone-map='r9'] .vekt-petals {
+  --glass: rgb(40 40 46 / 0.5);
+  --glass-line: rgb(255 255 255 / 0.18);
+  --petal-shadow: 0 10px 26px rgb(0 0 0 / 0.4);
+  --veil: rgb(18 18 20 / 0.35);
+}
+[data-halftone-map='r7'] [data-petal], [data-halftone-map='r8'] [data-petal], [data-halftone-map='r9'] [data-petal] { transition: scale 260ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+[data-halftone-map='r7'] [data-petal][data-petal-hover], [data-halftone-map='r8'] [data-petal][data-petal-hover], [data-halftone-map='r9'] [data-petal][data-petal-hover] { scale: 1.09; transition-duration: 120ms; }
+@media (prefers-reduced-motion: reduce) {
+  [data-zone-hold][data-pressed],
+  [data-halftone-map='r7'] [data-petal][data-petal-hover], [data-halftone-map='r8'] [data-petal][data-petal-hover], [data-halftone-map='r9'] [data-petal][data-petal-hover] { scale: 1; }
+}
+/* Controls whose body is the Aceternity Liquid Glass layer: the button itself only carries the rim, lift and press light. */
+.r7-glass.r7-lens { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.r7-glass.r7-lens[data-pressed] { background: rgb(255 255 255 / 0.06); }
+
+/* ----- Round 8: menus with a lifted glass surface, inset hairlines, a press light per row ----- */
+.r8-menu {
+  box-shadow: 0 22px 50px rgb(0 0 0 / 0.5), 0 2px 8px rgb(0 0 0 / 0.3), inset 0 1px 0 rgb(255 255 255 / 0.42), inset 0 0 0 0.5px rgb(255 255 255 / 0.16), inset 0 -0.5px 0 rgb(255 255 255 / 0.1);
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.08), rgb(255 255 255 / 0) 40%);
+}
+.r8-sep { position: relative; }
+.r8-sep::before { content: ''; position: absolute; top: 0; left: 16px; right: 16px; height: 0.5px; background: rgb(255 255 255 / 0.12); }
+.r8-group { position: relative; margin-top: 4px; padding-top: 5px; }
+.r8-group::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1.5px; background: rgb(0 0 0 / 0.35); box-shadow: 0 0.5px 0 rgb(255 255 255 / 0.08); }
+.r8-row::after { content: ''; position: absolute; inset: 0 6px; border-radius: 12px; pointer-events: none; background: radial-gradient(circle at var(--px, 50%) var(--py, 50%), rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.06) 70%); opacity: 0; transition: opacity 200ms; }
+.r8-row[data-pressed]::after { opacity: 1; transition-duration: 50ms; }
+
+/* ----- Round 8 glass strengths (data-glass on the HUD; 1 = round 7) ----- */
+.r7-glass::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 1; }
+[data-glass='2'] .r7-glass,
+[data-glass='3'] .r7-glass { -webkit-backdrop-filter: blur(7px) saturate(240%) brightness(1.3); backdrop-filter: blur(7px) saturate(240%) brightness(1.3); }
+[data-glass='2'] .r7-glass:not(.r7-fill) { background-color: rgb(255 255 255 / 0.13); box-shadow: 0 12px 28px rgb(0 0 0 / 0.42), 0 1px 3px rgb(0 0 0 / 0.3); }
+[data-glass='2'] .r7-glass::before {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.02) 52%, rgb(0 0 0 / 0.08));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7), inset 0 0 0 0.5px rgb(255 255 255 / 0.2), inset 0 -1px 0 rgb(255 255 255 / 0.16), inset 0 -6px 12px rgb(0 0 0 / 0.14);
+}
+[data-glass='3'] .r7-glass { -webkit-backdrop-filter: blur(6px) saturate(280%) brightness(1.5); backdrop-filter: blur(6px) saturate(280%) brightness(1.5); }
+[data-glass='3'] .r7-glass:not(.r7-fill) { background-color: rgb(255 255 255 / 0.2); box-shadow: 0 14px 32px rgb(0 0 0 / 0.48), 0 1px 3px rgb(0 0 0 / 0.3); }
+[data-glass='3'] .r7-glass::before {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.26), rgb(255 255 255 / 0.04) 50%, rgb(0 0 0 / 0.1));
+  box-shadow: inset 0 1.25px 0 rgb(255 255 255 / 0.9), inset 0 0 0 0.75px rgb(255 255 255 / 0.28), inset 0 -1px 0 rgb(255 255 255 / 0.24), inset 0 -8px 14px rgb(0 0 0 / 0.18);
+}
+/* Lens controls: the Liquid Glass layer is the body; its fill and frost rise with the strength in R7.tsx (LENS). */
+[data-glass='2'] .r7-lens,
+[data-glass='3'] .r7-lens { -webkit-backdrop-filter: none; backdrop-filter: none; }
+[data-glass='2'] .r7-lens > [data-refract='false'] { -webkit-backdrop-filter: blur(7px) saturate(240%) brightness(1.3) !important; backdrop-filter: blur(7px) saturate(240%) brightness(1.3) !important; }
+[data-glass='3'] .r7-lens > [data-refract='false'] { -webkit-backdrop-filter: blur(6px) saturate(280%) brightness(1.5) !important; backdrop-filter: blur(6px) saturate(280%) brightness(1.5) !important; }
+/* Menus and sheets at matching strength. */
+[data-glass='2'] .r7-menu { background-color: rgb(46 46 54 / 0.68); -webkit-backdrop-filter: blur(28px) saturate(220%) brightness(1.15); backdrop-filter: blur(28px) saturate(220%) brightness(1.15); }
+[data-glass='3'] .r7-menu { background-color: rgb(56 56 64 / 0.6); -webkit-backdrop-filter: blur(26px) saturate(260%) brightness(1.3); backdrop-filter: blur(26px) saturate(260%) brightness(1.3); }
+[data-glass='2'] .r7-sheet { background-color: rgb(30 30 35 / 0.84); box-shadow: 0 -8px 40px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.3); }
+[data-glass='3'] .r7-sheet { background-color: rgb(36 36 42 / 0.78); box-shadow: 0 -8px 40px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.4); }
+[data-glass] .r7-glass.r7-lens { background-color: transparent; }
+[data-glass] .r7-glass.r7-lens[data-pressed] { background-color: rgb(255 255 255 / 0.06); }
+[data-glass='2'] .r7-lens > [data-refract='false'] { background-color: rgb(72 72 80 / 0.42) !important; }
+[data-glass='3'] .r7-lens > [data-refract='false'] { background-color: rgb(96 96 104 / 0.42) !important; }
+/* Menu rows stagger in as the menu opens (a CSS animation, so nothing stays on its own layer afterwards). */
+@keyframes r8-in { from { opacity: 0; translate: 0 -4px; } }
+.r8-in { animation: r8-in 180ms ease-out backwards; }
+@media (prefers-reduced-motion: reduce) { .r8-in { animation: none; } }

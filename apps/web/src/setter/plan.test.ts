@@ -103,6 +103,7 @@ describe('lowerBlocked', () => {
   });
   it('treats a dropped wall as lowering every slot on it', () => {
     expect(lowerBlocked(d, {})).toEqual(['Jared already took an orange V5 on Comp Wall a.']);
+    expect(lowerBlocked(d, {}, (n) => `${n} (shown)`)).toEqual(['Jared already took an orange V5 on Comp Wall a (shown).']);
   });
   it('is quiet when only free slots go', () => {
     expect(lowerBlocked(d, { a: [{ colorId: 'o', counts: { '5': 1 } }] })).toEqual([]);
@@ -149,5 +150,13 @@ describe('gradeColumns', () => {
   it('adds a column for any higher grade the counts already hold, in order', () => {
     expect(gradeColumns(10, { o: { '15': 1, '3': 2 }, g: { '12': 1, none: 1 } }).slice(-3)).toEqual(['12', '15', 'none']);
     expect(gradeColumns(12, { o: { '12': 1 } }).filter((c) => c === '12')).toHaveLength(1);
+  });
+});
+
+describe('planSlots names', () => {
+  it('gives each slot the wall name setters see', () => {
+    const d = { walls: [{ id: 'a', name: 'Zone 13', structure: 'Zones', wallOrder: 1, live: [{ id: 'la', colorId: 'o', grade: 3 }] }] } as unknown as SetterDay;
+    expect(planSlots(d, {}, (n) => (n === 'Zone 13' ? 'Comp Wall 13' : n))[0]!.wallName).toBe('Comp Wall 13');
+    expect(planSlots(d, {})[0]!.wallName).toBe('Zone 13');
   });
 });

@@ -7,7 +7,7 @@ import { mockProfile, ME as PME } from './profile.fixture';
 test.skip(!process.env.SHOTS, 'set SHOTS=1 to write screenshots');
 const DIR = process.env.SHOTS_DIR ?? 'docs/screenshots/strava-pass-rest';
 
-for (const theme of ['light', 'dark'] as const) {
+for (const theme of ['dark'] as const) {
   test.describe(theme, () => {
     test.use({ colorScheme: theme });
     test(`settings and crew ${theme}`, async ({ page }) => {

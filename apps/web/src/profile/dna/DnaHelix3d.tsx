@@ -133,9 +133,9 @@ function Stick({ spec, u, material }: { spec: StickSpec; u: MutableRefObject<num
   );
 }
 
-type HelixProps = { dna: Dna; theme: 'light' | 'dark'; spin: boolean; target: 0 | 1; from: 0 | 1; onSettled: (at: 0 | 1) => void };
+type HelixProps = { dna: Dna; spin: boolean; target: 0 | 1; from: 0 | 1; onSettled: (at: 0 | 1) => void };
 
-function Helix({ dna, theme, spin, target, from, onSettled }: HelixProps) {
+function Helix({ dna, spin, target, from, onSettled }: HelixProps) {
   const group = useRef<THREE.Group>(null);
   const scene = useMemo(() => buildScene(dna), [dna]);
   const u = useRef<number>(from);
@@ -145,10 +145,10 @@ function Helix({ dna, theme, spin, target, from, onSettled }: HelixProps) {
   const report = useRef(onSettled);
   report.current = onSettled;
   const mats: Mats = useMemo(() => {
-    const c = DNA_COLORS[theme];
+    const c = DNA_COLORS;
     const m = (hex: string, glow = 0) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.5, metalness: 0, emissive: hex, emissiveIntensity: glow });
     return { lit: c.lit.map((x) => m(x)), top: c.lit.map((x) => m(x, 0.35)), pale: c.pale.map((x) => m(x)), band: m(c.band), glow: m('#E5D849', 0.9) };
-  }, [theme]);
+  }, []);
   useEffect(() => () => [...mats.lit, ...mats.top, ...mats.pale, mats.band, mats.glow].forEach((x) => x.dispose()), [mats]);
 
   const { camera } = useThree();
@@ -201,7 +201,6 @@ function Camera() {
 
 type Props = {
   dna: Dna;
-  theme: 'light' | 'dark';
   spin: boolean;
   /** 1 plays the unravel, 0 winds it back. */
   target?: 0 | 1;
@@ -211,7 +210,7 @@ type Props = {
   onError: () => void;
 };
 
-export function DnaHelix3d({ dna, theme, spin, target = 0, from = 0, onSettled = () => {}, onError }: Props) {
+export function DnaHelix3d({ dna, spin, target = 0, from = 0, onSettled = () => {}, onError }: Props) {
   // A context lost while the DNA is showing is a failure. The one three.js drops on purpose after unmount is not.
   const live = useRef(true);
   const report = useRef(onError);
@@ -235,11 +234,11 @@ export function DnaHelix3d({ dna, theme, spin, target = 0, from = 0, onSettled =
       }
     >
       <Camera />
-      <hemisphereLight args={['#ffffff', theme === 'dark' ? '#3E2878' : '#D9CCFF', 0.9]} />
+      <hemisphereLight args={['#ffffff', '#3E2878', 0.9]} />
       <directionalLight position={[-5, 7, 5]} intensity={2.4} />
       <directionalLight position={[6, 1, 3]} intensity={0.6} color="#D9CCFF" />
       <directionalLight position={[2, 4, -6]} intensity={0.7} color="#CCA6FF" />
-      <Helix dna={dna} theme={theme} spin={spin} target={target} from={from} onSettled={onSettled} />
+      <Helix dna={dna} spin={spin} target={target} from={from} onSettled={onSettled} />
     </Canvas>
   );
 }

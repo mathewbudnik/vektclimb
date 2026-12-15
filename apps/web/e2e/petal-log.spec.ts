@@ -8,9 +8,10 @@ import { waitForMapReady } from './ready';
 const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
 const gym = JSON.parse(fixture) as GymPayload;
 const json = (r: Route, body: unknown, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
-const STORAGE = (extra: { name: string; value: string }[] = []) => ({
+// The storage goes to the origin the run serves the app from (the config's baseURL), so a run on any port gets it.
+const STORAGE = (baseURL: string | undefined, extra: { name: string; value: string }[] = []) => ({
   cookies: [],
-  origins: [{ origin: 'http://localhost:4173', localStorage: [{ name: 'vekt.gym', value: 'sst' }, { name: 'vekt:mapView', value: 'individual' }, ...extra] }],
+  origins: [{ origin: new URL(baseURL!).origin, localStorage: [{ name: 'vekt.gym', value: 'sst' }, { name: 'vekt:mapView', value: 'individual' }, ...extra] }],
 });
 
 async function mockApi(page: Page) {
@@ -127,7 +128,7 @@ async function sendOn(page: Page) {
 }
 
 test.describe('Hold a climb to log it', () => {
-  test.use({ storageState: STORAGE() });
+  test.use({ storageState: async ({ baseURL }, use) => use(STORAGE(baseURL)) });
 
   test('hold, slide to Send, let go: a bar with Undo, and one POST after 6 s', async ({ page }) => {
     await page.clock.install();
@@ -216,7 +217,7 @@ test.describe('Hold a climb to log it', () => {
   });
 
   test.describe('left-handed', () => {
-    test.use({ storageState: STORAGE([{ name: 'vekt.petalSide', value: 'left' }]) });
+    test.use({ storageState: async ({ baseURL }, use) => use(STORAGE(baseURL, [{ name: 'vekt.petalSide', value: 'left' }])) });
     test('the menu opens to the west', async ({ page }) => {
       await mockApi(page);
       const { chip } = await openChips(page);

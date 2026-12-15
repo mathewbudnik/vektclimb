@@ -33,7 +33,7 @@ export function SpreadChart({ planned, expected = null, compact = false, kind = 
         return (
           <div key={k} className="relative flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
             <span className="text-[12px] font-semibold tabular-nums" style={{ marginBottom: labelLift(bar, tick) }}>{planned[k] ?? ''}</span>
-            <div className={`w-full rounded-t ${planned[k] ? 'bg-fg' : 'bg-hair'}`} style={{ height: `${bar}px` }} />
+            <div className={`w-full rounded-t ${planned[k] ? 'bg-fg' : 'bg-white/[0.1]'}`} style={{ height: `${bar}px` }} />
             {tick !== null && <div className="absolute inset-x-0 h-0.5 bg-ink-vermilion-text" style={{ bottom: `${tick + 18}px` }} aria-hidden="true" />}
             <span className="text-[11px] text-fg-muted">{kind === 'rope' ? shortRope(k) : k === 'none' ? 'V?' : `V${k}`}</span>
           </div>

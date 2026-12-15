@@ -1,0 +1,54 @@
+// The map-first gym view's zone counts (owner 2026-12-14): one climb count by each zone's wall, in the wall's colour. The colour
+// on the wall's top is drawn in the wall itself (IsoWall's CapTop, wallTops.ts), not here. Drawn through GymMap's overlay slot,
+// in screen space at the drawn view.
+import type { GymPayload, GymSlug } from '@vekt/shared';
+import { useMemo } from 'react';
+import { project } from './geometry';
+import type { MapOverlay } from './GymMap';
+import { placeCounts, type Zone } from './countPlacement';
+import { toScreen, type Box, type Pt } from './model';
+import { zoneEdges, type ZoneEdge } from './zoneEdgeGeometry';
+
+// A halo in the page colour, so a count reads over the wall's print on either page.
+const HALO = '0 0 3px var(--bg), 0 0 3px var(--bg), 0 1px 5px var(--bg)';
+/** Zones with climbs, in the payload's order: where two counts would touch, the first keeps its number (as the lab's R5 does). */
+export const withClimbs = <T extends { e: { count: number } }>(zones: T[]): T[] => zones.filter(({ e }) => e.count > 0);
+
+/** `names`: the wall names' boxes, which a count keeps clear of (countPlacement.ts). */
+export function ZoneEdges({ payload, overlay, names = [] }: { payload: GymPayload; overlay: MapOverlay; names?: Box[] }) {
+  const edges = useMemo<ZoneEdge[]>(() => zoneEdges(payload.gym.slug as GymSlug, payload.walls, payload.climbs), [payload]);
+  const { view, angle, level, turning, painted, size } = overlay;
+  // A tap on a count closes in on its wall (data-zoom-wall; GymMap's onZoom), and carries its zone for the log flow.
+  const zoneOf = useMemo(() => new Map(payload.walls.flatMap((w) => (w.regionId ? [[w.id, w.regionId] as const] : []))), [payload]);
+  // Where each count sits (countPlacement.ts): beside its zone's top edge, clear of every wall top, name and other count.
+  // Nothing is projected while the map turns: the drawing would be stale anyway.
+  const tags = useMemo(() => {
+    // Counts wait for the gym view: closer in, the climbs themselves (or a zone's own count) are on screen.
+    if (turning || level !== 'gym') return [];
+    const at = project({ angle });
+    const sc = ([x, y, z]: [number, number, number]) => toScreen(view, at(x, y, z));
+    const zones = withClimbs(edges.map((e) => ({ e }))).map(({ e }): Zone & { e: ZoneEdge } => ({ e, id: e.wallId, text: String(e.count), lines: e.lines.map((l) => l.map(sc)) }));
+    const caps = painted.flatMap((p) => p.faces.filter((f) => f.cap && !f.hidden).map((f) => f.pts.map(([x, y]): Pt => [x * view.k + view.x, y * view.k + view.y])));
+    const sides = painted.flatMap((p) => p.faces.filter((f) => !f.cap && !f.hidden).map((f) => ({ id: p.wall.id, pts: f.pts.map(([x, y]): Pt => [x * view.k + view.x, y * view.k + view.y]) })));
+    // The top bar and the dock (the names keep out of them too, WallNames.tsx) are not for counts either.
+    const placed = placeCounts(zones, caps, [...names, [0, 0, size[0], 88], [0, size[1] - 96, size[0], size[1]]], size, sides);
+    return zones.flatMap((z) => (placed.has(z.id) ? [{ e: z.e, at: placed.get(z.id)! }] : []));
+  }, [edges, view, angle, level, turning, painted, names, size]);
+  if (turning) return null;
+  return (
+    <div data-zone-edges={level}>
+      {tags.map(({ e, at }) => (
+        <div
+          key={e.wallId}
+          data-zone-count={e.wallId}
+          aria-hidden="true"
+          className="absolute -translate-x-1/2 -translate-y-1/2 text-[12px] leading-none font-semibold whitespace-nowrap tabular-nums"
+          style={{ left: at[0], top: at[1], color: e.colour, textShadow: HALO }}
+        >
+          {e.count}
+          {zoneOf.get(e.wallId) && <span data-zoom-wall={e.wallId} data-count-zone={zoneOf.get(e.wallId)} className="pointer-events-auto absolute -inset-3.5 cursor-pointer" />}
+        </div>
+      ))}
+    </div>
+  );
+}

@@ -3,17 +3,18 @@
 import { useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { expected, MAX_BOULDER_GRADE, ROPE_GRADES, type GradeTargets, type WallKind } from '@vekt/shared';
-import { pill } from '../design/pill';
+import { SheetRow } from '../design/sheetKit';
 import { call, useRefreshSetter, useSetterDay, useSetterDue, useSetterGym, useTargets, wallLabel, type TargetsView } from './api';
 import { kindOf, useSetterRopes } from './apiRopes';
 import { gradeLabel as gradeLabelBy } from './grades';
-import { Note, SetterShell, primary } from './SetterShell';
+import { Btn, Field, Rows, StepButton, caption, input, sectionTitle, switchInput } from './fields';
+import { Note, SetterShell } from './SetterShell';
+import { Sheet } from './Sheet';
 import { GymCurve } from './GymCurve';
 import { SpreadChart } from './SpreadChart';
 import { defaultWeeks, spreadOf, standingNow, targetsOf, type Standing } from './targets';
 
-const field = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-3 text-[16px] tabular-nums outline-none focus:border-fg';
-const step = 'grid size-11 shrink-0 place-items-center rounded-full border border-hair-strong text-[20px] font-semibold disabled:opacity-40';
+const field = `${input} tabular-nums`;
 /** A pretend gym of this many climbs, for the preview. */
 const PREVIEW = 40;
 
@@ -30,23 +31,23 @@ function Steppers({ weights, onChange, label, maxGrade, kind = 'boulder' }: { we
   const gradeLabel = (g: number) => gradeLabelBy(g, kind);
   const set = (g: string, n: number) => onChange({ ...weights, [g]: Math.max(0, Math.min(99, n)) });
   return (
-    <ul className="grid grid-cols-1 gap-x-8 sm:grid-cols-2" aria-label={label}>
+    <Rows className="max-w-md" name={label}>
       {grades.map((g) => (
-        <li key={g} className="flex min-h-12 items-center gap-2 border-b border-hair py-1">
-          <span className="w-12 text-[15px] font-semibold">{gradeLabel(Number(g))}</span>
-          <button type="button" className={step} aria-label={`Less ${gradeLabel(Number(g))}`} disabled={!weights[g]} onClick={() => set(g, (weights[g] ?? 0) - 1)}>−</button>
+        <div key={g} className="flex min-h-[56px] items-center gap-2 px-4 py-1.5">
+          <span className="min-w-0 flex-1 text-[16px] font-semibold">{gradeLabel(Number(g))}</span>
+          <StepButton dir="less" label={`Less ${gradeLabel(Number(g))}`} disabled={!weights[g]} onClick={() => set(g, (weights[g] ?? 0) - 1)} />
           <input
             aria-label={`${gradeLabel(Number(g))} weight`}
-            className="h-11 w-14 rounded-lg border border-hair-strong bg-bg text-center text-[16px] tabular-nums outline-none focus:border-fg"
+            className={`${input} !w-14 px-0 text-center tabular-nums`}
             inputMode="numeric"
             value={weights[g] || ''}
             placeholder="0"
             onChange={(e) => set(g, Number(e.target.value.replace(/\D/g, '')) || 0)}
           />
-          <button type="button" className={step} aria-label={`More ${gradeLabel(Number(g))}`} onClick={() => set(g, (weights[g] ?? 0) + 1)}>+</button>
-        </li>
+          <StepButton dir="more" label={`More ${gradeLabel(Number(g))}`} onClick={() => set(g, (weights[g] ?? 0) + 1)} />
+        </div>
       ))}
-    </ul>
+    </Rows>
   );
 }
 
@@ -72,17 +73,17 @@ function DefaultRotation({ slug, saved }: { slug: string; saved: number }) {
   return (
     <section aria-label="Default rotation" className="flex flex-col gap-3">
       <div>
-        <h2 className="text-[17px] font-semibold">Default rotation</h2>
-        <p className="text-[13px] text-fg-muted">How many weeks a wall usually stays up, when it has no rotation of its own. Sets turn orange at half of it and red at all of it.</p>
+        <h2 className={sectionTitle}>Default rotation</h2>
+        <p className="mt-1 text-[13px] text-fg-muted">How many weeks a wall usually stays up, when it has no rotation of its own. Sets turn orange at half of it and red at all of it.</p>
       </div>
       <div className="flex items-end gap-3">
-        <label className="flex flex-col gap-1 text-[15px] font-semibold">
+        <label className={`flex flex-col gap-1.5 ${caption}`}>
           Weeks
-          <input aria-label="Default rotation in weeks" className={`${field.replace('w-full', 'w-28')}`} inputMode="numeric" value={text} onChange={(e) => setText(e.target.value)} />
+          <input aria-label="Default rotation in weeks" className={`${field} !w-28`} inputMode="numeric" value={text} onChange={(e) => setText(e.target.value)} />
         </label>
-        <button type="button" className={pill} disabled={busy || weeks == null || weeks === saved} onClick={() => void save()}>
+        <Btn disabled={busy || weeks == null || weeks === saved} onClick={() => void save()}>
           Save default
-        </button>
+        </Btn>
       </div>
       {text.trim() !== '' && weeks == null && <p className="text-[13px] text-fg-muted">Whole weeks, 1 to 520.</p>}
       {failed && <p className="text-[15px] text-ink-vermilion-text" role="alert">That didn’t save. Try again.</p>}
@@ -110,14 +111,14 @@ function GymTargets({ slug, saved, maxGrade, standing }: { slug: string; saved: 
   return (
     <section aria-label="Gym curve" className="flex flex-col gap-4">
       <div>
-        <h2 className="text-[17px] font-semibold">Gym curve</h2>
-        <p className="text-[13px] text-fg-muted">How many climbs each grade should get, relative to the others. 2 at V3 and 1 at V4 means twice as many V3s. Leave everything at 0 for no target.</p>
+        <h2 className={sectionTitle}>Gym curve</h2>
+        <p className="mt-1 text-[13px] text-fg-muted">How many climbs each grade should get, relative to the others. 2 at V3 and 1 at V4 means twice as many V3s. Leave everything at 0 for no target.</p>
       </div>
       <CurveNow standing={standing} targets={next} />
       {!targetsOf(weightsOf(saved)) && typeof standing === 'object' && standing !== null && Object.keys(standing).length > 0 && (
         <div>
-          <button type="button" className={pill} onClick={() => setWeights(spreadOf(standing))}>Use today’s spread</button>
-          <p className="mt-1 text-[13px] text-fg-muted">Fills the weights below from the boulders up now. Nothing changes until you save.</p>
+          <Btn onClick={() => setWeights(spreadOf(standing))}>Use today’s spread</Btn>
+          <p className="mt-1.5 text-[13px] text-fg-muted">Fills the weights below from the boulders up now. Nothing changes until you save.</p>
         </div>
       )}
       <Steppers weights={weights} onChange={setWeights} label="Gym spread" maxGrade={maxGrade} />
@@ -126,12 +127,28 @@ function GymTargets({ slug, saved, maxGrade, standing }: { slug: string; saved: 
         <SpreadChart planned={expected(next, PREVIEW) ?? {}} />
       </div>
       {failed && <p className="text-[15px] text-ink-vermilion-text" role="alert">That didn’t save. Try again.</p>}
-      <div><button type="button" className={primary} disabled={busy || same(next, saved)} onClick={save}>Save gym spread</button></div>
+      <div>
+        <Btn kind="fill" disabled={busy || same(next, saved)} onClick={save}>
+          Save gym spread
+        </Btn>
+      </div>
     </section>
   );
 }
 
-function WallTargets({ slug, wall, gymDefault, gym, maxGrade }: { slug: string; wall: TargetsView['walls'][number]; gymDefault: number; gym: GradeTargets | null; maxGrade: number }) {
+/** A wall's line on the Targets page: its rotation, stretch and spread in a few words. */
+function wallSummary(w: TargetsView['walls'][number], gymDefault: number, kind: WallKind): string {
+  const weeks = w.rotationWeeks == null ? `${gymDefault} weeks (the gym’s)` : w.rotationWeeks === 0 ? 'Not rotated' : `${w.rotationWeeks} ${w.rotationWeeks === 1 ? 'week' : 'weeks'}`;
+  return [weeks, kind === 'rope' ? 'two routes per setter' : `stretch ${w.stretchSize}`, w.targets ? 'own spread' : null].filter(Boolean).join(' · ');
+}
+
+function WallRow({ slug, wall, gymDefault, onOpen }: { slug: string; wall: TargetsView['walls'][number]; gymDefault: number; onOpen: () => void }) {
+  const kind = kindOf(useSetterRopes(slug).data, wall.id);
+  const name = wallLabel(slug, wall.name);
+  return <SheetRow title={name} sub={wallSummary(wall, gymDefault, kind)} onTap={onOpen} attrs={{ 'aria-label': `Edit ${name}` }} />;
+}
+
+function WallTargets({ slug, wall, gymDefault, gym, maxGrade, onSaved }: { slug: string; wall: TargetsView['walls'][number]; gymDefault: number; gym: GradeTargets | null; maxGrade: number; onSaved: () => void }) {
   const refresh = useRefreshSetter();
   // A rope wall's hand is always two routes (set with its anchors on the wall screen), so its stretch size isn't edited here.
   const kind = kindOf(useSetterRopes(slug).data, wall.id);
@@ -156,6 +173,7 @@ function WallTargets({ slug, wall, gymDefault, gym, maxGrade }: { slug: string; 
     try {
       await call('PUT', `/walls/${wall.id}/settings`, { rotationWeeks, stretchSize, gradeTargets });
       await refresh();
+      onSaved();
     } catch {
       setFailed(true);
     }
@@ -163,39 +181,36 @@ function WallTargets({ slug, wall, gymDefault, gym, maxGrade }: { slug: string; 
   };
   const name = wallLabel(slug, wall.name);
   return (
-    <li className="flex flex-col gap-3 py-4" aria-label={name}>
-      <h3 className="text-[17px] font-semibold">{name}</h3>
+    <div className="flex flex-col gap-4">
       <div className="grid grid-cols-2 gap-3">
-        <label className="flex flex-col gap-1 text-[15px] font-semibold">
-          Rotation in weeks
+        <Field label="Rotation in weeks">
           <input className={field} inputMode="numeric" value={rotation} placeholder={String(gymDefault)} onChange={(e) => setRotation(e.target.value)} />
-        </label>
+        </Field>
         {kind === 'rope' ? (
-          <p className="flex flex-col gap-1 text-[15px] font-semibold">
+          <p className={`flex flex-col gap-1.5 ${caption}`}>
             Routes per setter
-            <span className="flex min-h-11 items-center font-normal text-fg-muted">2, on one anchor or two</span>
+            <span className="flex min-h-11 items-center text-[15px] font-normal text-fg">2, on one anchor or two</span>
           </p>
         ) : (
-          <label className="flex flex-col gap-1 text-[15px] font-semibold">
-            Stretch size
+          <Field label="Stretch size">
             <input className={field} inputMode="numeric" value={stretch} onChange={(e) => setStretch(e.target.value)} />
-          </label>
+          </Field>
         )}
       </div>
       <p className="text-[13px] text-fg-muted">Rotation: empty uses the gym’s {gymDefault} weeks, 0 means not rotated.{kind === 'rope' ? '' : ' Stretch: climbs reset in one go, 1 to 12.'}</p>
-      <label className="flex min-h-11 items-center gap-3 text-[15px] font-semibold">
-        <input type="checkbox" className="size-5 accent-fg" checked={own} onChange={(e) => setOwn(e.target.checked)} />
-        Own spread
-        {!own && <span className="text-[13px] font-normal text-fg-muted">{gym ? 'follows the gym’s' : 'no target set'}</span>}
+      <label className="flex min-h-[50px] cursor-pointer items-center gap-3 rounded-[14px] bg-white/[0.06] px-4 text-[16px]">
+        <span className="min-w-0 flex-1">
+          Own spread
+          {!own && <span className="block text-[13px] text-fg-muted">{gym ? 'Follows the gym’s' : 'No target set'}</span>}
+        </span>
+        <input type="checkbox" role="switch" className={switchInput} checked={own} onChange={(e) => setOwn(e.target.checked)} />
       </label>
       {own && <Steppers weights={weights} onChange={setWeights} label={`${name} spread`} maxGrade={maxGrade} kind={kind} />}
       {failed && <p className="text-[15px] text-ink-vermilion-text" role="alert">That didn’t save. Try again.</p>}
-      <div>
-        <button type="button" className={pill} disabled={busy || !valid || !dirty} onClick={save}>
-          Save {name}
-        </button>
-      </div>
-    </li>
+      <Btn kind="fill" className="w-full" disabled={busy || !valid || !dirty} onClick={save}>
+        Save {name}
+      </Btn>
+    </div>
   );
 }
 
@@ -207,11 +222,11 @@ function ReadOnlyTargets({ slug, t, standing }: { slug: string; t: TargetsView; 
     <div className="flex flex-col gap-8 px-4 py-5 lg:max-w-[980px] lg:px-8">
       <p className="text-[15px] text-fg-muted">Only a head setter can change these.</p>
       <section aria-label="Default rotation">
-        <h2 className="text-[17px] font-semibold">Default rotation</h2>
-        <p className="text-[15px]">{t.staleWeeks} {t.staleWeeks === 1 ? 'week' : 'weeks'}</p>
+        <h2 className={sectionTitle}>Default rotation</h2>
+        <p className="mt-1 text-[15px]">{t.staleWeeks} {t.staleWeeks === 1 ? 'week' : 'weeks'}</p>
       </section>
       <section aria-label="Gym curve" className="flex flex-col gap-2">
-        <h2 className="text-[17px] font-semibold">Gym curve</h2>
+        <h2 className={sectionTitle}>Gym curve</h2>
         <CurveNow standing={standing} targets={t.gym} />
         {t.gym ? (
           <>
@@ -222,17 +237,17 @@ function ReadOnlyTargets({ slug, t, standing }: { slug: string; t: TargetsView; 
           <p className="text-[15px] text-fg-muted">No target set.</p>
         )}
       </section>
-      <section aria-label="Walls">
-        <h2 className="text-[17px] font-semibold">Walls</h2>
-        <ul className="divide-y divide-hair">
+      <section aria-label="Walls" className="flex flex-col gap-3">
+        <h2 className={sectionTitle}>Walls</h2>
+        <Rows>
           {t.walls.map((w) => (
-            <li key={w.id} className="flex flex-col gap-2 py-4">
-              <h3 className="text-[17px] font-semibold">{wallLabel(slug, w.name)}</h3>
+            <div key={w.id} className="flex flex-col gap-2 px-4 py-3">
+              <h3 className="text-[16px] font-semibold">{wallLabel(slug, w.name)}</h3>
               <p className="text-[15px] text-fg-muted">Rotation: {rotation(w.rotationWeeks)}. {kindOf(ropes, w.id) === 'rope' ? 'Two routes per setter.' : `Stretch size ${w.stretchSize}.`}</p>
               {w.targets ? <SpreadChart planned={expected(w.targets, PREVIEW) ?? {}} kind={kindOf(ropes, w.id)} /> : <p className="text-[15px] text-fg-muted">{t.gym ? 'Follows the gym’s spread.' : 'No target set.'}</p>}
-            </li>
+            </div>
           ))}
-        </ul>
+        </Rows>
       </section>
     </div>
   );
@@ -261,6 +276,7 @@ export function TargetsScreen() {
   const gym = useSetterGym(slug);
   const admin = gym.data?.role === 'admin';
   const targets = useTargets(slug);
+  const [editing, setEditing] = useState<string | null>(null); // the wall whose form is open in a sheet
   // Standing: the boulders up now at their VEKT grade, from today's day read in the gym's zone.
   const due = useSetterDue(slug);
   const day = useSetterDay(slug, due.data?.today ?? '', { poll: false });
@@ -275,21 +291,28 @@ export function TargetsScreen() {
   const t = targets.data;
   if (!admin) return <SetterShell gym={shell} title={title}><ReadOnlyTargets slug={slug} t={t} standing={standing} /></SetterShell>;
   const maxGrade = Math.max(0, ...g.colors.map((k) => k.gradeEnd ?? 0));
+  const open = editing ? t.walls.find((w) => w.id === editing) : undefined;
   // Each form is keyed on its own saved values: a save resets that form only, and unsaved edits in the others stay.
   return (
     <SetterShell gym={shell} title={title}>
       <div className="flex flex-col gap-8 px-4 py-5 lg:max-w-[980px] lg:px-8">
         <DefaultRotation key={t.staleWeeks} slug={slug} saved={t.staleWeeks} />
         <GymTargets key={JSON.stringify(t.gym)} slug={slug} saved={t.gym} maxGrade={maxGrade} standing={standing} />
-        <section aria-label="Walls">
-          <h2 className="text-[17px] font-semibold">Walls</h2>
-          <ul className="divide-y divide-hair">
+        <section aria-label="Walls" className="flex flex-col gap-3">
+          <h2 className={sectionTitle}>Walls</h2>
+          <Rows>
             {t.walls.map((w) => (
-              <WallTargets key={JSON.stringify(w)} slug={slug} wall={w} gymDefault={t.staleWeeks} gym={t.gym} maxGrade={maxGrade} />
+              <WallRow key={w.id} slug={slug} wall={w} gymDefault={t.staleWeeks} onOpen={() => setEditing(w.id)} />
             ))}
-          </ul>
+          </Rows>
         </section>
       </div>
+      {open && (
+        <Sheet label={wallLabel(slug, open.name)} onClose={() => setEditing(null)}>
+          <h2 className="type-title">{wallLabel(slug, open.name)}</h2>
+          <WallTargets key={JSON.stringify(open)} slug={slug} wall={open} gymDefault={t.staleWeeks} gym={t.gym} maxGrade={maxGrade} onSaved={() => setEditing(null)} />
+        </Sheet>
+      )}
     </SetterShell>
   );
 }

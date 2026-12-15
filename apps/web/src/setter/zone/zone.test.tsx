@@ -43,10 +43,10 @@ describe('select mode', () => {
     expect(toggleId(['a', 'b'], 'a')).toEqual(['b']);
   });
 
-  it('the bar counts the picks; Select All is off once all are picked, Deselect while none are', () => {
+  it('the bar counts the picks; Select all is off once all are picked, Deselect while none are', () => {
     const all = renderToStaticMarkup(<SelectBar count={3} total={3} onAll={noop} onNone={noop} onClose={noop} />);
     expect(all).toContain('3 selected');
-    expect(all).toMatch(/disabled="">Select All/);
+    expect(all).toMatch(/disabled="">Select all/);
     const none = renderToStaticMarkup(<SelectBar count={0} total={3} onAll={noop} onNone={noop} onClose={noop} />);
     expect(none).toMatch(/disabled="">Deselect/);
     expect(none).toContain('aria-label="Leave select mode"');
@@ -100,9 +100,9 @@ describe('the list bar', () => {
   it('shows the count and the toggle', () => {
     const html = renderToStaticMarkup(<ListBar filter={NO_FILTER} onFilter={noop} sort="grade" onSort={noop} dir="asc" onDir={noop} hide onHide={noop} count={17} />);
     expect(html).toContain('Filter not set');
-    expect(html).toContain('Hide Completed');
+    expect(html).toContain('Hide completed');
     expect(html).toMatch(/role="switch"[^>]*checked=""/);
-    expect(html).toMatch(/>17<\/span> Climbs/);
+    expect(html).toMatch(/>17<\/span> climbs/);
     expect(html).toContain('Asc');
   });
 
@@ -114,8 +114,9 @@ describe('the list bar', () => {
     expect(at('Grade')).toBeLessThan(at('Setter'));
     expect(at('Setter')).toBeLessThan(at('Status'));
     expect(at('Status')).toBeLessThan(at('Tag'));
-    expect(html).toMatch(/aria-pressed="true"[^>]*>V3</);
-    expect(html).toMatch(/aria-pressed="false"[^>]*>V1</);
+    // The kit's row (fields.tsx CheckRow on SheetRow) puts its title in a span.
+    expect(html).toMatch(/aria-pressed="true"[^>]*><span[^>]*>V3</);
+    expect(html).toMatch(/aria-pressed="false"[^>]*><span[^>]*>V1</);
     expect(html).toContain('Not set');
   });
 });

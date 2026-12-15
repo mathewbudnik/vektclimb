@@ -1,7 +1,9 @@
 // /setter/$gym/manage: Settings. The gym's setup and the printouts and exports, one tap from the menu, so the menu
 // itself keeps Plastic's five sections. Admin-only rows are left out for setters.
 import { Link, useParams } from '@tanstack/react-router';
+import { RemixIcon } from '../design/remixIcons';
 import { useSetterGym } from './api';
+import { Rows, caption, rowLight } from './fields';
 import { Note, SetterShell } from './SetterShell';
 
 type Row = { to: string; label: string; admin?: boolean };
@@ -40,17 +42,17 @@ export function ManageScreen() {
           if (rows.length === 0) return null;
           return (
             <section key={group.title} className="mb-6">
-              <h2 className="pb-2 text-[13px] font-semibold text-fg-muted">{group.title}</h2>
-              <ul className="divide-y divide-hair rounded-xl border border-hair">
+              <h2 className={`px-1 pb-2 ${caption}`}>{group.title}</h2>
+              <Rows>
                 {rows.map((r) => (
-                  <li key={r.to}>
-                    <Link to={`/setter/${slug}/${r.to}`} className="flex min-h-12 items-center justify-between px-4 text-[16px] font-semibold">
+                  <div key={r.to}>
+                    <Link to={`/setter/${slug}/${r.to}`} {...rowLight} className="vekt-glass-row flex min-h-[50px] items-center justify-between gap-3 px-4 text-[16px]">
                       {r.label}
-                      <span aria-hidden="true" className="text-fg-muted">›</span>
+                      <RemixIcon name="arrowRightS" className="size-5 text-[#6F6E76]" />
                     </Link>
-                  </li>
+                  </div>
                 ))}
-              </ul>
+              </Rows>
             </section>
           );
         })}

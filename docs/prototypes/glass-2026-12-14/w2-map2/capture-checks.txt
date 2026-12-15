@@ -1,0 +1,9 @@
+rest: {"marks":0,"markSize":null,"level":"gym","overlapping":0,"pairs":[],"onNames":0,"onCounts":0,"under13px":0,"rowCounts":0,"names":["Arch","Pearl","Wave Wall","Hummingbird","Comp Wall","Geo"]}
+arch-sheet: {"marks":7,"markSize":"17","level":"zone","overlapping":0,"pairs":[],"onNames":0,"onCounts":0,"under13px":0,"rowCounts":6,"names":["Arch · 26","Pearl Portside · 24","Pearl Starboard · 13","Arch 1 · 8","Arch 3 · 12"]}
+close-arch: {"marks":14,"markSize":"17","level":"zone","overlapping":0,"pairs":[],"onNames":0,"onCounts":0,"under13px":0,"rowCounts":5,"names":["Arch · 26","Pearl Portside · 24","Arch 1 · 8","Arch 3 · 12"]}
+thermal: {"marks":0,"markSize":null,"level":"gym","overlapping":0,"pairs":[],"onNames":0,"onCounts":0,"under13px":0,"rowCounts":0,"names":["Arch","Pearl","Wave Wall","Hummingbird","Comp Wall","Geo"]}
+lab-thermal: taken
+setter: {"marks":0,"markSize":null,"level":"gym","overlapping":0,"pairs":[],"onNames":0,"onCounts":0,"under13px":0,"rowCounts":0,"names":[]}
+setter-off: {"marks":0,"markSize":null,"level":null,"overlapping":0,"pairs":[],"onNames":0,"onCounts":0,"under13px":0,"rowCounts":0,"names":[]}
+off: {"marks":0,"markSize":null,"level":null,"overlapping":0,"pairs":[],"onNames":0,"onCounts":0,"under13px":0,"rowCounts":0,"names":[]}
+no console errors

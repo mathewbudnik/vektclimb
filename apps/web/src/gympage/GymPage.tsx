@@ -6,11 +6,11 @@ import { gymInfo, holdName, isGymSlug, type GymClimbRow, type GymNewsItem, type 
 import { useState, type ReactNode } from 'react';
 import { mapHref } from '../climb/ClimbScreen';
 import { GradeSquircle } from '../design/GradeSquircle';
-import { Frame } from '../design/Frame';
+import { GlassBack, SprayFrame, sprayTextButton, sprayTitleWeight, useSprayGlass } from '../spray/glass';
 import { PhotoHeader } from '../design/Photo';
 import { shortDate } from '../map/territoryCopy';
 import { FOCUS, MUTED, TEXT_BUTTON } from '../lists/styles';
-import { Sheet } from '../safety/PersonMenu';
+import { SpraySheet } from '../spray/SpraySheet';
 import { ReportSheet } from '../safety/ReportSheet';
 import { useMe } from '../session';
 import { gymPageKey, signedOut } from './api';
@@ -45,7 +45,7 @@ function Quiet({ children }: { children: ReactNode }) {
 function Section({ id, title, note, children }: { id: string; title: string; note?: string; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className="flex flex-col border-t-8 border-tile px-4 pt-4 pb-2">
-      <h2 id={id} className="text-[22px] leading-tight font-semibold">{title}</h2>
+      <h2 id={id} className={`text-[22px] leading-tight ${sprayTitleWeight()}`}>{title}</h2>
       {note && <p className={`${MUTED} pt-0.5`}>{note}</p>}
       {children}
     </section>
@@ -100,24 +100,24 @@ function PostItem({ item, slug, canPost }: { item: GymNewsPost; slug: string; ca
               >
                 Delete
               </button>
-              <button type="button" disabled={busy} onClick={() => { setConfirming(false); setError(''); }} className={TEXT_BUTTON}>Cancel</button>
+              <button type="button" disabled={busy} onClick={() => { setConfirming(false); setError(''); }} className={sprayTextButton(TEXT_BUTTON)}>Cancel</button>
             </div>
           </div>
         ) : (
           <div>
-            <button type="button" aria-label="Delete this post" onClick={() => setConfirming(true)} className={`${TEXT_BUTTON} -ml-2 text-fg-muted`}>Delete</button>
+            <button type="button" aria-label="Delete this post" onClick={() => setConfirming(true)} className={sprayTextButton(`${TEXT_BUTTON} -ml-2 text-fg-muted`)}>Delete</button>
           </div>
         ))}
       {error && <p role="alert" className="text-[15px]">{error}</p>}
       {!canPost && (
         <div>
-          <button type="button" onClick={() => setReportOpen(true)} className={`${TEXT_BUTTON} -ml-2 text-fg-muted`}>Report</button>
+          <button type="button" onClick={() => setReportOpen(true)} className={sprayTextButton(`${TEXT_BUTTON} -ml-2 text-fg-muted`)}>Report</button>
         </div>
       )}
       {reportOpen && (
-        <Sheet title="Report this post" onClose={closeReport}>
+        <SpraySheet detent="full" title="Report this post" onClose={closeReport}>
           <ReportSheet target={{ type: 'gym_post', id: item.id }} onDone={closeReport} onSent={() => setReported(true)} />
-        </Sheet>
+        </SpraySheet>
       )}
     </li>
   );
@@ -246,7 +246,7 @@ export function GymPageView({ slug, go, back }: { slug: string; go: (href: strin
     body = (
       <Quiet>
         <p data-gym-missing className="text-[17px] leading-[1.4]">This gym isn't available.</p>
-        <A href="/" go={go} className={TEXT_BUTTON}>Back to the map</A>
+        <A href="/" go={go} className={sprayTextButton(TEXT_BUTTON)}>Back to the map</A>
       </Quiet>
     );
   else if (me.isPending || q.isPending)
@@ -255,17 +255,17 @@ export function GymPageView({ slug, go, back }: { slug: string; go: (href: strin
     body = (
       <Quiet>
         <p role="alert" className="text-[17px] font-semibold">Couldn't load the gym page.</p>
-        <button type="button" onClick={() => void q.refetch()} className={TEXT_BUTTON}>Try again</button>
+        <button type="button" onClick={() => void q.refetch()} className={sprayTextButton(TEXT_BUTTON)}>Try again</button>
       </Quiet>
     );
   else body = <Loaded page={q.data} slug={slug} go={go} />;
 
   return (
-    <Frame title={known ? gymInfo(slug).name : 'Gym'} back={back}>
+    <SprayFrame name="gym-page" title={known ? gymInfo(slug).name : 'Gym'} back={back}>
       <div className="absolute inset-0 flex flex-col overflow-y-auto">
         <div className="mx-auto flex min-h-full w-full max-w-xl shrink-0 flex-col">{body}</div>
       </div>
-    </Frame>
+    </SprayFrame>
   );
 }
 
@@ -275,5 +275,8 @@ export function GymPageScreen() {
   // Opened from the Gym tab it is a tab's own page: no back arrow.
   const fromTab = useRouterState({ select: (s) => (s.location.state as { fromTab?: boolean } | undefined)?.fromTab === true });
   const go = (href: string) => void router.navigate({ href });
-  return <GymPageView slug={slug} go={go} back={fromTab ? undefined : <BackButton go={go} />} />;
+  // Map-first has no old tab page: from a tab it is the glass page too, with back to the map (the home with no tab bar).
+  const glass = useSprayGlass();
+  const back = !fromTab ? <BackButton go={go} /> : glass ? <GlassBack label="Back to the map" onBack={() => go('/')} /> : undefined;
+  return <GymPageView slug={slug} go={go} back={back} />;
 }

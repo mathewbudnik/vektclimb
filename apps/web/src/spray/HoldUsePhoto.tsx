@@ -11,6 +11,7 @@ import { PhotoViewer } from './PhotoViewer';
 import { heatError, heatLoading, heatTryAgain, hideHoldUse, showHoldUse } from './resetCopy';
 import { useHolds } from './useHolds';
 import { useHoldUse } from './useReset';
+import { sprayTextButton } from './glass';
 
 type Status = 'loading' | 'error' | 'ready';
 
@@ -41,7 +42,7 @@ export function HoldUseControls({
   return (
     <div data-hold-use className="flex flex-col gap-2 pt-2">
       <div className="px-4">
-        <button type="button" aria-pressed={on} onClick={onToggle} className={CHIP}>
+        <button type="button" aria-pressed={on} onClick={onToggle} className={sprayTextButton(CHIP)}>
           {on ? hideHoldUse : showHoldUse}
         </button>
       </div>
@@ -49,7 +50,7 @@ export function HoldUseControls({
       {on && status === 'error' && (
         <div className="flex flex-col items-start px-4">
           <p role="alert" className="text-[15px]">{heatError}</p>
-          <button type="button" onClick={onRetry} className={`${TEXT_BUTTON} -ml-2`}>{heatTryAgain}</button>
+          <button type="button" onClick={onRetry} className={sprayTextButton(`${TEXT_BUTTON} -ml-2`)}>{heatTryAgain}</button>
         </div>
       )}
       {on && status === 'ready' && (
@@ -58,7 +59,7 @@ export function HoldUseControls({
           {holdIds.length > 0 && (
             <label className="flex items-center gap-2 px-4 text-[15px]">
               Select a hold
-              <select data-hold-select value={picked ?? ''} onChange={(e) => onPick(e.target.value || null)} className={`min-h-11 min-w-11 rounded-full border border-hair bg-bg px-3 ${FOCUS_RING}`}>
+              <select data-hold-select value={picked ?? ''} onChange={(e) => onPick(e.target.value || null)} className={sprayTextButton(`min-h-11 min-w-11 rounded-full border border-hair bg-bg px-3 ${FOCUS_RING}`)}>
                 <option value="">None</option>
                 {holdIds.map((id, i) => (
                   <option key={id} value={id}>{`Hold ${i + 1}`}</option>

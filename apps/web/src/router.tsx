@@ -1,17 +1,16 @@
-import { Link, Navigate, Outlet, createRootRoute, createRoute, createRouter, lazyRouteComponent, useRouterState } from '@tanstack/react-router';
+import { Navigate, Outlet, createRootRoute, createRoute, createRouter, lazyRouteComponent, redirect, useParams, useRouterState } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { MotionConfig } from 'motion/react';
-import { Suspense, lazy, useEffect, useLayoutEffect, useRef } from 'react';
+import { Suspense, lazy, memo, useEffect, useRef, type ComponentType, type LazyExoticComponent } from 'react';
 import { SPRAY_LIST_PARAM_MAX, type FeedView } from '@vekt/shared';
 import { DitherDefs } from './design/Dither';
-import { Frame } from './design/Frame';
 import { whenIdle } from './design/idle';
 import { GymFirstRun } from './gym/GymFirstRun';
 import { readGym, readWelcomed } from './gym/storage';
 import { GymProvider } from './gym/GymContext';
+import { NotFoundPage } from './missing/NotFoundPage';
 import { prefetchProfileIfSignedIn } from './profile/useProfile';
 import { TabBar } from './design/TabBar';
-import { useResolvedTheme } from './design/themeMode';
 import { CheckInProvider } from './log/CheckInStatus';
 import { LogQueueProvider, QueueBanner } from './log/useLogQueue';
 import { homeSearch } from './map/wallParam';
@@ -19,9 +18,11 @@ import { MapScreen } from './screens/Map';
 import { GymPageLoading } from './gympage/GymPageLoading';
 import { parseShow, type GymShow } from './spray/gymPages';
 import { SprayWallLoading } from './spray/SprayWallLoading';
+import { mapFirstOn } from './map/mapFirst';
+import { preloadSheets } from './mapfirst/registry';
+import { sheetOf } from './mapfirst/routes';
 import { useMe } from './session';
 import { isSetterPath, setterRoutes } from './setter/routes';
-import { PALETTE } from './styles/palette';
 
 // The map is the landing screen and ships in the main chunk; every other screen is its own chunk.
 // The tab screens load at idle after first paint (preloadTabScreens), the rest on intent
@@ -64,6 +65,30 @@ const TermsScreen = lazyRouteComponent(() => import('./legal/Legal'), 'TermsScre
 const AgreeScreen = lazyRouteComponent(() => import('./legal/Legal'), 'AgreeScreen');
 
 const LazyMasteryProtoScreen = lazy(() => import('./screens/MasteryProto').then((m) => ({ default: m.MasteryProtoScreen })));
+
+// Lab prototypes: throwaway full-screen experiments, outside the app's shell.
+const WorldLabScreen = lazyRouteComponent(() => import('./lab/world/World'), 'WorldScreen');
+const HalftoneMapLabScreen = lazyRouteComponent(() => import('./lab/halftone-map/HalftoneMap'), 'HalftoneMapScreen');
+
+// Dev-only previews: /lab/preview/<name> renders the default export of lab/preview/<name>.tsx (stills for screenshots).
+const PREVIEWS: Record<string, () => Promise<{ default: ComponentType }>> = import.meta.env.DEV ? import.meta.glob<{ default: ComponentType }>('./lab/preview/*.tsx') : {};
+const previewScreens = new Map<string, LazyExoticComponent<ComponentType>>();
+
+function LabPreviewRoute() {
+  const { name = '' } = useParams({ strict: false }) as { name?: string };
+  const load = PREVIEWS[`./lab/preview/${name}.tsx`];
+  if (!load) return <p className="p-4 text-[15px] text-fg-muted">No preview called {name}</p>;
+  let Screen = previewScreens.get(name);
+  if (!Screen) {
+    Screen = lazy(load);
+    previewScreens.set(name, Screen);
+  }
+  return (
+    <Suspense fallback={null}>
+      <Screen />
+    </Suspense>
+  );
+}
 
 const LazyDnaSpikeScreen = lazy(() => import('./screens/DnaSpike').then((m) => ({ default: m.DnaSpikeScreen })));
 
@@ -141,22 +166,26 @@ function ProfilePrefetch() {
   return null;
 }
 
+// Map-first draws the map here for `/` and every sheet path. Memoised: the shell renders again on each change of path
+// (a sheet opening, swapping or closing), and the map has no props, so it need not render with it.
+const MapUnderSheets = memo(MapScreen);
+
 function Shell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const theme = useResolvedTheme(pathname);
+  // Map-first (owner 2026-12-14): the app is the map with a few glass controls, and no tab bar anywhere. The map and
+  // every destination that opens as a sheet over it (mapfirst/README.md) share this one MapScreen, drawn here rather
+  // than through the outlet, so the map and its camera stay put while sheets open and close. Providers and gates stay.
+  const mapFirst = mapFirstOn();
+  const onMap = mapFirst && (pathname === '/' || sheetOf(pathname) !== null);
   // Hooks sit above the TV early return, so the TV check reads the path at mount: a wall display never preloads.
   useEffect(() => {
     const { pathname: atMount } = window.location;
     if (atMount === '/tv' || atMount.startsWith('/tv/') || isSetterPath(atMount)) return;
-    return whenIdle(preloadTabScreens);
+    return whenIdle(mapFirstOn() ? preloadSheets : preloadTabScreens);
   }, []);
-  useLayoutEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', PALETTE[theme].bg);
-  }, [theme]);
 
   // The TV is a bare wall display, and the setter app has its own frame: neither gets the tab bar, log queue or gates.
-  if (pathname === '/tv' || pathname.startsWith('/tv/') || isSetterPath(pathname)) {
+  if (pathname === '/tv' || pathname.startsWith('/tv/') || pathname.startsWith('/lab/') || isSetterPath(pathname)) {
     return (
       <MotionConfig reducedMotion="user">
         <DitherDefs />
@@ -177,6 +206,11 @@ function Shell() {
         <GymFirstRun />
         <ProfilePrefetch />
         {/* Phones: the tab bar floats over the screen (styles/tokens.css, .vekt-shell). From `lg` it is the left rail. */}
+        {mapFirst ? (
+          <div className="relative grid h-dvh grid-rows-[minmax(0,1fr)]">
+            <main className="flex min-h-0 flex-col">{onMap ? <MapUnderSheets /> : <Outlet />}</main>
+          </div>
+        ) : (
         <div className="vekt-shell relative grid h-dvh grid-rows-[minmax(0,1fr)] lg:grid-cols-[240px_minmax(0,1fr)] lg:grid-rows-1">
           <main className="flex min-h-0 flex-col lg:order-2">
             <Outlet />
@@ -186,6 +220,7 @@ function Shell() {
             <TabBar />
           </div>
         </div>
+        )}
         </CheckInProvider>
       </LogQueueProvider>
     </MotionConfig>
@@ -193,16 +228,7 @@ function Shell() {
 }
 
 function NotFound() {
-  return (
-    <Frame title="Not found">
-      <div className="flex flex-col gap-3 px-4 py-6 lg:px-8 lg:py-10">
-        <p className="max-w-[34ch] text-[17px] leading-[1.4]">This address isn’t part of VEKT.</p>
-        <Link to="/" className="vekt-press inline-flex min-h-11 items-center self-start text-[17px] font-semibold underline underline-offset-4">
-          Open the map
-        </Link>
-      </div>
-    </Frame>
-  );
+  return <NotFoundPage />;
 }
 
 function Root() {
@@ -223,8 +249,24 @@ const routeTree = rootRoute.addChildren([
     // `?view=individual` prints each climber's own ink and `?view=crew` the crews'; with neither, the remembered choice holds (Individual at first).
     // `?log=true` is the tab bar's Log button: the map asks where you climbed.
     validateSearch: homeSearch,
+    // Map-first: there is no tab bar and no Log list (the hold menu on a mark logs), so an old `?log=true` link is the
+    // bare map; it replaces this entry. Off, as before.
+    beforeLoad: ({ search }) => {
+      if (!mapFirstOn() || !search.log) return;
+      const { log: _log, zone: _zone, ...rest } = search;
+      throw redirect({ to: '/', search: rest, replace: true });
+    },
   }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/stack', component: StackScreen }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/stack',
+    // Map-first: divisions are parked (owner 2026-12-14), so the address goes to the bare map; it replaces this entry,
+    // so Back skips it. Off, the Divisions page as before.
+    beforeLoad: () => {
+      if (mapFirstOn()) throw redirect({ to: '/', replace: true });
+    },
+    component: StackScreen,
+  }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: '/feed',
@@ -235,7 +277,19 @@ const routeTree = rootRoute.addChildren([
   }),
   // The Crew tab became Feed: old links (stored inbox rows, pushes, bookmarks) land on Feed, Crew.
   createRoute({ getParentRoute: () => rootRoute, path: '/crew', component: () => <Navigate to="/feed" search={{ view: 'crew' }} replace /> }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/profile', component: ProfileScreen }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/profile',
+    // Map-first draws the map and the profile sheet in the shell instead. An arrow as before, so with the switch off the
+    // page loads exactly as it did.
+    component: () => <ProfileScreen />,
+    // `?page=progress`: the Progress page of the map-first profile, so Back steps from it to the profile.
+    validateSearch: (search: Record<string, unknown>): { page?: 'progress' } => (search.page === 'progress' ? { page: 'progress' } : {}),
+  }),
+  // Map-first: the You sheet over the map (mapfirst/YouSheet.tsx); the shell draws the map, so /you draws nothing here.
+  // (The shell draws the outlet as soon as the address leaves the sheet paths, while the router still holds the /you
+  // match; a redirect here would then win over Sign in's /onboarding.) With the switch off, the profile.
+  createRoute({ getParentRoute: () => rootRoute, path: '/you', component: () => (mapFirstOn() ? null : <Navigate to="/profile" replace />) }),
   // One climber's session at one gym on one day; `$id` is `{userId}:{gym}:{day}`. `?comment=1` opens it ready to comment.
   createRoute({
     getParentRoute: () => rootRoute,
@@ -289,6 +343,9 @@ const routeTree = rootRoute.addChildren([
   // Dev-only prototype gate; not shipped in production builds.
   ...(import.meta.env.DEV ? [createRoute({ getParentRoute: () => rootRoute, path: '/mastery-proto', component: MasteryProtoRoute })] : []),
   ...(import.meta.env.DEV ? [createRoute({ getParentRoute: () => rootRoute, path: '/dna-spike', component: DnaSpikeRoute })] : []),
+  createRoute({ getParentRoute: () => rootRoute, path: '/lab/world', component: WorldLabScreen }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/lab/halftone-map', component: HalftoneMapLabScreen }),
+  ...(import.meta.env.DEV ? [createRoute({ getParentRoute: () => rootRoute, path: '/lab/preview/$name', component: LabPreviewRoute })] : []),
   createRoute({ getParentRoute: () => rootRoute, path: '/onboarding', component: OnboardingScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/welcome', component: WelcomeScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/tv/$slug', component: TvScreen }),

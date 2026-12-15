@@ -3,10 +3,11 @@
 import type { PhotoSize, Pt } from '@vekt/shared';
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { Crosshair } from '../design/Frame';
-import { REMIX } from '../design/remixIcons';
+import { RemixIcon } from '../design/remixIcons';
 import { initialGesture, step, type GestureState, type Intent, type Mode, type PointerIn, type Target } from './gesture';
 import { viewerHelp } from './holdsCopy';
 import { clampView, fitView, frameView, panBy, pinchView, toNorm, toPhotoPx, zoomAt, type Bounds, type Size, type View } from './viewer';
+import { GlassIconButton, useSprayGlass } from './glass';
 
 export type Settled = { k: number; zoomed: boolean };
 export type KeyContext = { view: View; k: number; /** The middle of what is on screen, as a fraction of the photo. */ centre: Pt };
@@ -48,15 +49,6 @@ const ANIMATE_MS = 160;
 const motionOk = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: no-preference)').matches;
 const sameK = (a: number, b: number) => Math.abs(a - b) < 1e-6;
 
-function Glyph({ d }: { d: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className="size-6" fill="currentColor" aria-hidden="true">
-      <path d={d} />
-    </svg>
-  );
-}
-const PLUS = 'M11 11V5h2v6h6v2h-6v6h-2v-6H5v-2h6Z';
-const MINUS = 'M5 11h14v2H5v-2Z';
 
 export function PhotoViewer({ photo, url, alt, mode, touch, className = '', style, children, onIntent, findTarget, onSettle, onKey, wheel = 'always', help, frame = null, controls = 'bottom' }: Props) {
   const box = useRef<HTMLDivElement>(null);
@@ -67,6 +59,7 @@ export function PhotoViewer({ photo, url, alt, mode, touch, className = '', styl
   const pinch = useRef<{ a0: Pt; b0: Pt; view: View } | null>(null);
   const wheelTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [ready, setReady] = useState(false);
+  const glass = useSprayGlass();
   const helpId = useId();
   const size: Size = { w: photo.width, h: photo.height };
 
@@ -263,15 +256,25 @@ export function PhotoViewer({ photo, url, alt, mode, touch, className = '', styl
       {mode === 'edit' && <Crosshair className="top-1/2 left-1/2 hidden -translate-x-1/2 -translate-y-1/2 group-focus-visible:block" />}
       <p id={helpId} className="sr-only">{help ?? viewerHelp(mode)}</p>
       <div className={`absolute right-2 flex gap-2 ${controls === 'top' ? 'top-2' : 'bottom-2'}`} onPointerDown={(e) => e.stopPropagation()}>
-        <button type="button" aria-label="Zoom out" className={BTN} onClick={() => zoomBy(1 / ZOOM_STEP)}>
-          <Glyph d={MINUS} />
-        </button>
-        <button type="button" aria-label="Zoom in" className={BTN} onClick={() => zoomBy(ZOOM_STEP)}>
-          <Glyph d={PLUS} />
-        </button>
-        <button type="button" aria-label="Fit" className={BTN} onClick={fit}>
-          <Glyph d={REMIX.fit} />
-        </button>
+        {glass ? (
+          <>
+            <GlassIconButton label="Zoom out" icon="subtract" onClick={() => zoomBy(1 / ZOOM_STEP)} />
+            <GlassIconButton label="Zoom in" icon="add" onClick={() => zoomBy(ZOOM_STEP)} />
+            <GlassIconButton label="Fit" icon="fit" onClick={fit} />
+          </>
+        ) : (
+          <>
+            <button type="button" aria-label="Zoom out" className={BTN} onClick={() => zoomBy(1 / ZOOM_STEP)}>
+              <RemixIcon name="subtract" />
+            </button>
+            <button type="button" aria-label="Zoom in" className={BTN} onClick={() => zoomBy(ZOOM_STEP)}>
+              <RemixIcon name="add" />
+            </button>
+            <button type="button" aria-label="Fit" className={BTN} onClick={fit}>
+              <RemixIcon name="fit" />
+            </button>
+          </>
+        )}
       </div>
     </div>
   );

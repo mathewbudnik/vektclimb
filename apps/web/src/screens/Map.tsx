@@ -1,4 +1,4 @@
-import type { GymSlug, InkId, LayerStateDTO } from '@vekt/shared';
+import { plasticName, structureOf, type GymSlug, type InkId, type LayerStateDTO } from '@vekt/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { AnimatePresence, useReducedMotion } from 'motion/react';
@@ -23,7 +23,13 @@ import { showsTakeLine, tickView } from '../log/tickView';
 import { beatLine } from '../map/bountyCopy';
 import type { Prediction } from '../map/logReaction';
 import { useGymLive } from '../live/useGymLive';
-import { GymMap } from '../map/GymMap';
+import { GymMap, type MapApi, type MapOverlay } from '../map/GymMap';
+import { MAP_FIRST_CROP, MAP_FIRST_PAINT, mapFirstOn } from '../map/mapFirst';
+import { MapFirstHud } from '../map/MapFirstHud';
+import { SheetHost, useClimbTap } from '../mapfirst/SheetHost';
+import { MapFirstLayer } from '../map/MapFirstLayer';
+import { layerRows, useMapLayers } from '../map/useMapLayers';
+import { GRADES_AT, rowRuns, zoomFor } from '../map/rowLayout';
 import { GymSheet } from '../map/GymSheet';
 import { areaName } from '../map/areaName';
 import { logFromSearch, wallFromSearch, wallMayOpen, withoutWallParam, zoneFromSearch } from '../map/wallParam';
@@ -41,6 +47,7 @@ import { crownLine } from '../map/crown';
 import { crewHeader, individualHeader } from '../map/crewMapView';
 import { IndividualKey } from '../map/IndividualKey';
 import { ToolButton } from '../map/ToolButton';
+import { Glass } from '../design/GlassButton';
 import { readMapView, writeMapView } from '../map/mapViewStorage';
 import { climberHex, readableInk, type MapView } from '../map/print';
 import { ViewSwitch } from '../map/ViewSwitch';
@@ -73,14 +80,22 @@ const NO_FLIPS = new Map<string, number>();
 const logFree = (size: [number, number], top: number): [number, number, number, number] =>
   window.matchMedia('(min-width: 1024px)').matches ? [0, top, size[0], size[1] - 40] : [0, top, size[0], size[1] * (1 - LOG_SHEET_FRAC)];
 
+/** Map-first: how long without a gesture before the HUD comes back even if the camera never reported its settle. */
+const HUD_BACKSTOP_MS = 1500;
+const GESTURE_EVENTS = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'touchstart', 'touchmove', 'touchend', 'wheel'] as const;
+
 export function MapScreen() {
   const { slug, info } = useGym();
-  const search = useSearch({ from: '/' });
+  // Map-first draws this screen under its sheets too (/profile, /climb/$id…), where `/` has no match: no search then.
+  const search: { view?: MapView } = useSearch({ from: '/', shouldThrow: false }) ?? {};
   const navigate = useNavigate();
   // With the game off the map is the gym's climbs only: Individual, whatever the URL or the stored view says.
   const gameOn = useGameOn();
+  // Read once per mount on purpose: the URL and localStorage do not change while the map is mounted.
+  const mapFirst = useMemo(mapFirstOn, []);
   // The URL wins; without one the remembered choice holds, and Individual leads until Crew is picked.
-  const view: MapView = gameOn ? (search.view ?? readMapView()) : 'individual';
+  // Map-first has no Crew switch: the climbs' map, whatever the URL or the stored view says.
+  const view: MapView = gameOn && !mapFirst ? (search.view ?? readMapView()) : 'individual';
   const setView = useCallback(
     (next: MapView) => {
       writeMapView(next);
@@ -96,6 +111,7 @@ export function MapScreen() {
   const crew = useCrew(Boolean(me.data?.crewId));
   const reported = useMyReports(me.data?.profileComplete === true);
   const sent = useSent(slug, Boolean(me.data));
+  const mapLayers = useMapLayers(slug, Boolean(me.data));
   const viewer = useMemo(
     () => ({
       userId: me.data?.id ?? null,
@@ -125,18 +141,25 @@ export function MapScreen() {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, selectWall] = useState<string | null>(null);
+  // Map-first has no wall sheet: the mock-up's tap opens a climb sheet that is not built yet, so nothing selects a wall there.
+  // A selected wall would also put the old sheet and tile up, make the map inert and take the controls away.
+  const setSelected = useCallback((id: string | null) => {
+    if (!mapFirst) selectWall(id);
+  }, [mapFirst]);
   // A push about one wall opens the map at `?wall=<id>`: open that wall's sheet once, then take the param off the URL.
   // A since-last-visit replay goes first: the sheet waits until it has ended, so the replay never plays over it.
   const router = useRouter();
   const wallParam = useRouterState({ select: (s) => wallFromSearch(s.location.search) });
   // Held with its gym: a switch of gym before it opens drops it, so it never opens on another gym's map.
   const [heldWall, setHeldWall] = useState<{ gym: GymSlug; wall: string } | null>(null);
+  // Map-first has no wall sheet: the camera glides to that wall instead, once the load-in has ended (effect below `intro`).
+  const [glideWall, setGlideWall] = useState<{ gym: GymSlug; wall: string } | null>(null);
   const [replayQuietFor, setReplayQuietFor] = useState<GymSlug | null>(null);
   useEffect(() => {
     // The sheet already shows this wall (a chevron tap put the param there for Back): leave it until the sheet closes.
     if (!wallParam || !gym.data || wallParam === selected) return;
-    if (gym.data.walls.some((w) => w.id === wallParam)) setHeldWall({ gym: slug, wall: wallParam });
+    if (gym.data.walls.some((w) => w.id === wallParam)) (mapFirst ? setGlideWall : setHeldWall)({ gym: slug, wall: wallParam });
     const { pathname, search } = router.state.location;
     void router.navigate({ to: pathname, search: withoutWallParam(search as Record<string, unknown>), replace: true } as never);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `selected` only gates a param already shown
@@ -151,10 +174,10 @@ export function MapScreen() {
   useEffect(() => {
     if (!heldWall) return;
     if (heldWall.gym !== slug) return setHeldWall(null);
-    if (!wallMayOpen(gameOn, replayQuietFor, slug)) return;
+    if (!wallMayOpen(gameOn && !mapFirst, replayQuietFor, slug)) return;
     setSelected(heldWall.wall);
     setHeldWall(null);
-  }, [heldWall, replayQuietFor, slug, gameOn]);
+  }, [heldWall, replayQuietFor, slug, gameOn, mapFirst]);
   /** The area the map is framing and the sheet is listing; null shows the gym. */
   const [area, setAreaState] = useState<string | null>(null);
   // The map opens whole: the zones sheet waits for the Zones button, or an area picked on the map.
@@ -201,6 +224,8 @@ export function MapScreen() {
     },
     [selected],
   );
+  // Map-first: a climb mark opens the climb's sheet over the map; the camera stays where it is (mapfirst/SheetHost.tsx).
+  const climbTap = useClimbTap();
   // Back steps out one layer at a time: the focused climb, then the wall's sheet (map/backLayers).
   const pickedNow = useRef(picked);
   pickedNow.current = picked;
@@ -395,6 +420,13 @@ export function MapScreen() {
   // The bar as it is now, for after the await: a newer send may own it by then and must not be dismissed.
   const barNow = useRef(mapLog.bar);
   barNow.current = mapLog.bar;
+  // Map-first: the bar takes the dock's place from when it shows until its exit has played, so the two never overlap.
+  // Its height keeps the queue pill above it.
+  const [barUp, setBarUp] = useState(false);
+  const [barHeight, setBarHeight] = useState(64);
+  useEffect(() => {
+    if (mapLog.bar) setBarUp(true);
+  }, [mapLog.bar]);
   const openDetails = async () => {
     const climb = mapLog.bar?.climb;
     const outcome = await mapLog.openDetails();
@@ -402,6 +434,44 @@ export function MapScreen() {
     if (barNow.current?.kind === 'send' && barNow.current.climb.id === climb.id) mapLog.dismiss();
     void navigate({ to: '/climb/$id', params: { id: climb.id }, hash: 'rate', state: { from: 'map' } as never });
   };
+  // Map-first: the camera's handle, whether it is moving (the HUD fades) and whether it has been moved off home (the recentre button),
+  // and the zone a tap closed in on (its row is laid out first). Copied from lab/halftone-map/HalftoneMap.tsx.
+  const mapApi = useRef<MapApi>(null);
+  const [calm, setCalm] = useState(true);
+  const [away, setAway] = useState(false);
+  const calmTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const onMoving = useCallback((moving: boolean, isAway: boolean) => {
+    clearTimeout(calmTimer.current);
+    if (moving) return setCalm(false);
+    setAway(isAway);
+    calmTimer.current = setTimeout(() => setCalm(true), 300);
+  }, []);
+  useEffect(() => () => clearTimeout(calmTimer.current), []);
+  // A backstop for the HUD: a camera that missed a finger's lift never reports its settle, and the dock and gym pill would
+  // stay hidden for good (the glass-all freeze, all-missed-lift.mjs; the camera itself is the map renderer's to fix). A
+  // settle always comes within a second of the last touch (a fling glides 0.55 s, a pinch redraws after 0.22 s, then 0.3 s),
+  // so with no touch, press, drag or wheel anywhere for 1.5 s the HUD comes back regardless.
+  useEffect(() => {
+    if (!mapFirst || calm) return;
+    let timer = setTimeout(() => setCalm(true), HUD_BACKSTOP_MS);
+    const poke = (e: Event) => {
+      if (e.type === 'pointermove' && (e as PointerEvent).buttons === 0) return; // a mouse passing over is not a gesture
+      clearTimeout(timer);
+      timer = setTimeout(() => setCalm(true), HUD_BACKSTOP_MS);
+    };
+    for (const k of GESTURE_EVENTS) window.addEventListener(k, poke, { capture: true, passive: true });
+    return () => {
+      clearTimeout(timer);
+      for (const k of GESTURE_EVENTS) window.removeEventListener(k, poke, { capture: true });
+    };
+  }, [mapFirst, calm]);
+  const [focusZone, setFocusZone] = useState<string | null>(null);
+  // The mock-up's recentre button lets go of the tapped zone as it glides home (HalftoneMap.tsx onHome: setFocus(null)).
+  const goHome = useCallback(() => {
+    setFocusZone(null);
+    mapApi.current?.home();
+  }, []);
+  const lastOverlay = useRef<MapOverlay | null>(null);
   const sentOnMap = useMemo(() => {
     if (mapLog.localSent.size === 0) return sent.data;
     return sent.data ? new Set([...sent.data, ...mapLog.localSent]) : mapLog.localSent;
@@ -423,6 +493,30 @@ export function MapScreen() {
   const shown = useMemo(
     () => (payload ? shownIds(payload.climbs, filter, { signedIn, sent: sentForFilter, now: Date.now() }) : undefined),
     [payload, filter, signedIn, sentForFilter],
+  );
+  /** A count or a name was tapped: glide to that wall (at least as near as its grades need) or that whole structure. */
+  const zoomTo = useCallback(
+    (kind: 'wall' | 'structure', key: string) => {
+      const o = lastOverlay.current;
+      if (!o || !payload) return;
+      const walls = payload.walls.filter((w) => (kind === 'wall' ? w.id === key : structureOf(slug, plasticName(w.name)).name === key));
+      if (walls.length === 0) return;
+      let atLeast = 0;
+      if (kind === 'wall') {
+        const runs = rowRuns(payload.walls, climbsByWall(payload.climbs), o.painted, o.angle, (c) => !shown || shown.has(c.id)).filter((r) => r.wallId === key);
+        atLeast = Math.max(GRADES_AT, zoomFor(runs, o.angle) ?? GRADES_AT);
+        setFocusZone(key);
+      } else setFocusZone(null);
+      mapApi.current?.toWalls(walls, [14, 92, o.size[0] - 14, o.size[1] - 124], atLeast);
+    },
+    [payload, slug, shown],
+  );
+  // Map-first: a tap on a wall does what the mock-up's does (HalftoneMap.tsx onTap, `goZone`): close in on that wall.
+  const tapWall = useCallback(
+    (id: string | null) => {
+      if (id) zoomTo('wall', id);
+    },
+    [zoomTo],
   );
   // The same narrowing for the lists: the wall sheet and the walls list read these, so they agree with the chips.
   const shownClimbs = useMemo(() => (payload && shown ? payload.climbs.filter((c) => shown.has(c.id)) : payload?.climbs), [payload, shown]);
@@ -460,7 +554,8 @@ export function MapScreen() {
   const offline = (gym.isError && !missing) || (gameOn && live.failed);
   // Losing the connection puts the sheet up: the offline notice and its retry live there.
   useEffect(() => {
-    if (offline) setZonesOpen(true);
+    // Map-first has no offline notice yet: the old gym sheet must not open on it (it also takes the controls away).
+    if (offline && !mapFirst) setZonesOpen(true);
   }, [offline]);
   const retry = useCallback(() => void Promise.all([gym.refetch(), refetch()]), [gym.refetch, refetch]);
   const since = live.lastUpdate > 0 && gym.dataUpdatedAt > 0 ? Math.min(gym.dataUpdatedAt, live.lastUpdate) : gym.dataUpdatedAt || live.lastUpdate || null;
@@ -483,7 +578,7 @@ export function MapScreen() {
     let stop = () => {};
     let tries = 0;
     const start = () => {
-      if (root && wallsDrawn(root)) stop = playLoadIn(root, reduced, reveal);
+      if (root && wallsDrawn(root)) stop = playLoadIn(root, reduced, reveal, mapFirst);
       else if (++tries < 120) frame = requestAnimationFrame(start);
       else reveal();
     };
@@ -492,7 +587,25 @@ export function MapScreen() {
       cancelAnimationFrame(frame);
       stop();
     };
-  }, [ready, payload, reduced, reveal]);
+  }, [ready, payload, reduced, reveal, mapFirst]);
+  // Map-first `?wall=<id>`: glide to that wall once, after the load-in. The map hands over its overlay (and with it the
+  // camera's frame) during its render, into a ref, so it is looked for each frame until it is there (2 s at most).
+  useEffect(() => {
+    if (!glideWall) return;
+    if (glideWall.gym !== slug) return setGlideWall(null);
+    if (intro !== 'done') return;
+    let frame = 0;
+    let tries = 0;
+    const go = () => {
+      if (lastOverlay.current && mapApi.current) {
+        zoomTo('wall', glideWall.wall);
+        setGlideWall(null);
+      } else if (++tries < 120) frame = requestAnimationFrame(go);
+      else setGlideWall(null);
+    };
+    go();
+    return () => cancelAnimationFrame(frame);
+  }, [glideWall, slug, intro, zoomTo]);
 
   const firstDay = useMemo(() => {
     const t = territory;
@@ -564,8 +677,8 @@ export function MapScreen() {
           layers={gameOn ? layers : NO_LAYERS}
           flips={gameOn ? flips : NO_FLIPS}
           selectedWallId={selected}
-          onSelectWall={setSelected}
-          onSelectClimb={selectClimb}
+          onSelectWall={mapFirst ? tapWall : setSelected}
+          onSelectClimb={mapFirst ? climbTap : selectClimb}
           payoff={payoff}
           onPayoffDone={endPayoff}
           settled={settled}
@@ -584,6 +697,24 @@ export function MapScreen() {
           sentIds={sentOnMap}
           hold={holdMenu.hold}
           hotClimbId={holdMenu.hotClimbId}
+          overlay={
+            mapFirst
+              ? (o) => {
+                  lastOverlay.current = o;
+                  return <MapFirstLayer payload={payload} overlay={o} rows={view === 'individual'} focus={focusZone} selected={selected} hot={holdMenu.hotClimbId} sent={sentOnMap} flashed={sent.flashed} shown={shown} off={Boolean(tick || payoff)} layer={mapLayers.layer} popularity={mapLayers.popularity} friends={mapLayers.friends} projects={mapLayers.projects} />;
+                }
+              : undefined
+          }
+          rowMarks={mapFirst}
+          bare={mapFirst}
+          paint={mapFirst ? MAP_FIRST_PAINT : undefined}
+          fill={mapFirst}
+          crop={mapFirst ? MAP_FIRST_CROP : undefined}
+          quiet={mapFirst}
+          zoneTops={mapFirst}
+          api={mapApi}
+          onMoving={mapFirst ? onMoving : undefined}
+          onZoom={mapFirst ? zoomTo : undefined}
           shown={shown}
           chipsOff={Boolean(tick || payoff)}
           flatWalls={!gameOn}
@@ -594,7 +725,7 @@ export function MapScreen() {
           openZone={logging ? logZone : null}
           keyExtra={gameOn && view === 'individual' ? <IndividualKey layers={layers} viewer={viewer} bare /> : undefined}
           tools={
-            !wall && !zonesOpen && !logging ? (
+            !mapFirst && !wall && !zonesOpen && !logging ? (
               <>
                 {(!gameOn || live.territory || offline) && <FilterButton count={filterOn} onClick={() => setFiltersOpen(true)} />}
                 {(!gameOn || live.territory || offline) && <ToolButton icon="sections" label="Walls" data-open-zones onClick={() => setZonesOpen(true)} />}
@@ -602,7 +733,7 @@ export function MapScreen() {
             ) : undefined
           }
         />
-        {gameOn && (
+        {gameOn && !mapFirst && (
         <div
           ref={hudRef}
           data-map-hud
@@ -634,7 +765,7 @@ export function MapScreen() {
         {wall && picked && !wide && <button type="button" data-focus-off aria-label="Let go of the climb" onClick={() => setPicked(null)} className="absolute inset-0 cursor-default" />}
         <div ref={layerRef} data-hold-layer className="pointer-events-none absolute inset-0 z-40">
           <PetalMenu menu={holdMenu.menu} hover={holdMenu.hover} />
-          <LogBar bar={mapLog.bar} onUndo={mapLog.undo} onDetails={() => void openDetails()} />
+          <LogBar bar={mapLog.bar} onUndo={mapLog.undo} onDetails={() => void openDetails()} mapFirst={mapFirst} onGone={() => setBarUp(false)} onSize={setBarHeight} />
         </div>
         {mapCapture && me.data && <MapCapture run={mapCapture} payload={payload} gymName={info.name} me={me.data.id} onDone={() => setMapCapture(null)} />}
         {logging && (
@@ -663,7 +794,7 @@ export function MapScreen() {
             />
           </div>
         )}
-        {gameOn && <SinceLastVisit onFlip={replayFlip} onQuiet={setReplayQuietFor} />}
+        {gameOn && !mapFirst && <SinceLastVisit onFlip={replayFlip} onQuiet={setReplayQuietFor} />}
         <AnimatePresence>
           {!wall && zonesOpen && (!gameOn || live.territory || offline) && (
             <GymSheet
@@ -746,6 +877,31 @@ export function MapScreen() {
     );
   }
 
+  if (mapFirst)
+    return (
+      <div data-map-root className="flex min-h-0 flex-1 flex-col">
+        {/* No app bar, no tab bar, no paper grain: the map is the screen, with two controls over it (map/MapFirstHud.tsx). */}
+        <div className="relative min-h-0 flex-1">
+          {body}
+          {!selected && !zonesOpen && !logging && (
+            <MapFirstHud
+              calm={calm}
+              away={away}
+              barUp={barUp || mapLog.bar !== null}
+              barHeight={barHeight}
+              onHome={goHome}
+              rows={layerRows(Boolean(me.data), mapLayers, sentOnMap?.size ?? 0)}
+              layer={mapLayers.layer}
+              onLayer={mapLayers.setLayer}
+              onMenu={mapLayers.menuOpened}
+            />
+          )}
+          {/* Every destination opens here as a glass sheet over the map, picked by the address (mapfirst/README.md). */}
+          <SheetHost onWall={tapWall} />
+        </div>
+      </div>
+    );
+
   return (
     <div data-map-root className="flex min-h-0 flex-1 flex-col">
       <Frame
@@ -755,9 +911,12 @@ export function MapScreen() {
         action={
           <>
             <TodayCapsule />
-            <span className="vekt-cap-round">
-              <InboxBell />
-            </span>
+            {/* The bell shows once setup is finished (inbox/InboxBell.tsx), so its glass does too. */}
+            {canLog && (
+              <Glass as="span" mobileOnly className="vekt-cap-round">
+                <InboxBell />
+              </Glass>
+            )}
           </>
         }
       >

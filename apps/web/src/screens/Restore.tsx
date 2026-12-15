@@ -1,11 +1,13 @@
 // A deleted account signed back in: restore it, or keep it deleted (signs out). The shell sends every
-// screen here while /api/me says deletedAt is set.
+// screen here while /api/me says deletedAt is set. A plain page with no Back: every way out goes through a choice.
 import { Navigate, useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
-import { Frame } from '../design/Frame';
+import { mapFirstOn } from '../map/mapFirst';
+import { PARKED } from '../parked';
 import { restoreAccount } from '../safety/api';
+import { PlainPage } from '../settings/PlainPage';
+import { FillButton } from '../settings/rows';
 import { ApiError, signOut, useMe, useRefreshMe } from '../session';
-import { action } from './Settings';
 
 export function RestoreScreen() {
   const me = useMe();
@@ -35,29 +37,27 @@ export function RestoreScreen() {
       err instanceof ApiError && err.code === 'gone' ? 'The 30 days are up, so this account can’t be restored.' : 'Couldn’t restore. Try again.',
     );
   const keepDeleted = () => run(signOut, () => 'Couldn’t sign out. Try again.');
+  // Map-first: crews are parked (parked.ts), so the crew is named only to someone who was in one (deleting keeps the
+  // crew row until the purge, so /api/me still has it). One string each, so the sentence is one text node as before.
+  const line =
+    mapFirstOn() && PARKED.crews && me.data.crewId == null
+      ? 'You deleted it. Restore it to bring back your name and sends.'
+      : 'You deleted it. Restore it to bring back your name, sends and crew.';
 
   return (
-    <Frame title="Restore">
-      <div className="absolute inset-0 overflow-y-auto px-4 py-6 lg:px-8 lg:py-10">
-        <div className="flex max-w-[480px] flex-col gap-4">
-          <h2 className="text-[24px] leading-[1.2] font-bold">Restore your account?</h2>
-          <p className="text-[17px] leading-[1.4]">You deleted it. Restore it to bring back your name, sends and crew.</p>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void restore()}
-            className="vekt-press min-h-12 self-start rounded-lg bg-fg px-5 text-[17px] font-bold text-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:opacity-50"
-          >
-            Restore
-          </button>
-          <button type="button" disabled={busy} onClick={() => void keepDeleted()} className={action}>
-            Keep it deleted
-          </button>
-          <p role="alert" className="min-h-5 text-[15px] font-medium">
-            {error}
-          </p>
-        </div>
+    <PlainPage title="Restore your account?" back={false}>
+      <p className="type-body max-w-[42ch]">{line}</p>
+      <div className="flex max-w-[420px] flex-col gap-3 pt-2">
+        <FillButton disabled={busy} onTap={() => void restore()} name="restore" className="w-full">
+          Restore
+        </FillButton>
+        <FillButton plain disabled={busy} onTap={() => void keepDeleted()} name="keep-deleted" className="w-full">
+          Keep it deleted
+        </FillButton>
+        <p role="alert" className="min-h-5 px-1 text-[15px] font-medium">
+          {error}
+        </p>
       </div>
-    </Frame>
+    </PlainPage>
   );
 }

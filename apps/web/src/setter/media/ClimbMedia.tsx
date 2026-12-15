@@ -2,7 +2,7 @@
 // the worker's call (round 1's edit rules); a refusal shows as a line here.
 import { useState } from 'react';
 import { SETTER_CLIMB_MAX_PHOTOS, SETTER_VIDEO_MAX_S, type SetterClimb, type SetterMediaItem } from '@vekt/shared';
-import { pill } from '../../design/pill';
+import { Btn, glassLink } from '../fields';
 import { SetterError } from '../api';
 import { deleteMedia, mediaErrorLine, uploadMedia, useClimbMedia, useMediaEnabled, useRefreshMedia } from '../apiMedia';
 import { Thumb } from './Thumb';
@@ -64,18 +64,18 @@ export function ClimbMedia({ climb, readOnly }: Props) {
   const del = (item: SetterMediaItem, what: string) =>
     confirming === item.id ? (
       <span className="flex gap-2">
-        <button type="button" className={`${pill} text-ink-vermilion-text`} onClick={() => remove(item)}>Delete {what}</button>
-        <button type="button" className={pill} onClick={() => setConfirming(null)}>Keep</button>
+        <Btn kind="danger" onClick={() => remove(item)}>Delete {what}</Btn>
+        <Btn onClick={() => setConfirming(null)}>Keep</Btn>
       </span>
     ) : (
-      <button type="button" className="min-h-11 text-[13px] font-semibold text-fg-muted underline decoration-hair-strong underline-offset-4" onClick={() => setConfirming(item.id)}>
+      <Btn kind="danger" onClick={() => setConfirming(item.id)}>
         Delete
-      </button>
+      </Btn>
     );
 
   return (
     <section className="flex flex-col gap-3" aria-label="Photos and video">
-      <h3 className="text-[15px] font-semibold">Photos</h3>
+      <h3 className="text-[17px] font-[800]">Photos</h3>
       {photos.length > 0 && (
         <ul className="flex flex-wrap gap-3">
           {photos.map((p, i) => (
@@ -88,16 +88,16 @@ export function ClimbMedia({ climb, readOnly }: Props) {
       )}
       {photos.length === 0 && media.isSuccess && <p className="text-[15px] text-fg-muted">No photos yet.</p>}
       {!readOnly && photos.length < SETTER_CLIMB_MAX_PHOTOS && (
-        <label className={`${pill} cursor-pointer self-start ${busy ? 'pointer-events-none opacity-40' : ''}`}>
-          <input type="file" accept="image/*" className="sr-only" disabled={busy !== null} onChange={(e) => { addPhoto(e.target.files?.[0]); e.target.value = ''; }} />
+        <label className={`${glassLink} cursor-pointer self-start ${busy ? 'pointer-events-none opacity-40' : ''}`}>
+          <input type="file" accept="image/*" className="sr-only !absolute" disabled={busy !== null} onChange={(e) => { addPhoto(e.target.files?.[0]); e.target.value = ''; }} />
           {busy === 'photo' ? 'Uploading photo…' : 'Add photo'}
         </label>
       )}
 
-      <h3 className="pt-2 text-[15px] font-semibold">Video</h3>
+      <h3 className="pt-2 text-[17px] font-[800]">Video</h3>
       {video ? (
         <div className="flex flex-col items-start gap-2">
-          <video src={video.url} controls playsInline preload="metadata" className="aspect-video w-full max-w-md rounded-lg bg-black" aria-label="Video of this climb" />
+          <video src={video.url} controls playsInline preload="metadata" className="aspect-video w-full max-w-md rounded-[14px] bg-black" aria-label="Video of this climb" />
           <p className="text-[13px] text-fg-muted">{Math.round(video.durationS ?? 0)} seconds</p>
           {!readOnly && del(video, 'video')}
         </div>
@@ -105,8 +105,8 @@ export function ClimbMedia({ climb, readOnly }: Props) {
         media.isSuccess && <p className="text-[15px] text-fg-muted">No video yet. Up to 60 seconds.</p>
       )}
       {!readOnly && (
-        <label className={`${pill} cursor-pointer self-start ${busy ? 'pointer-events-none opacity-40' : ''}`}>
-          <input type="file" accept="video/mp4,video/quicktime,video/webm" className="sr-only" disabled={busy !== null} onChange={(e) => { addVideo(e.target.files?.[0]); e.target.value = ''; }} />
+        <label className={`${glassLink} cursor-pointer self-start ${busy ? 'pointer-events-none opacity-40' : ''}`}>
+          <input type="file" accept="video/mp4,video/quicktime,video/webm" className="sr-only !absolute" disabled={busy !== null} onChange={(e) => { addVideo(e.target.files?.[0]); e.target.value = ''; }} />
           {busy === 'video' ? 'Uploading video…' : video ? 'Replace video' : 'Add video'}
         </label>
       )}

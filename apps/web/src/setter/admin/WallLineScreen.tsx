@@ -5,14 +5,13 @@ import { useState } from 'react';
 import { clampToFrame, faceOf, moveLine, turnLine, type GymDrawing as Drawing } from '@vekt/shared';
 import { SetterError, useRefreshSetter, useSetterGym } from '../api';
 import { saveWallLine, useAdminWalls, useGymDrawing } from '../apiAdmin';
-import { Note, SetterShell, primary } from '../SetterShell';
+import { Btn, chip, switchInput } from '../fields';
+import { Note, SetterShell } from '../SetterShell';
 import { GymDrawing } from './GymDrawing';
 
 type Pt = [number, number];
 type Mode = 'move' | 'turn' | 'redraw';
 
-const pill = 'inline-flex min-h-11 items-center rounded-full border border-hair-strong px-4 text-[15px] font-semibold disabled:opacity-40';
-const tab = (on: boolean) => `${pill} ${on ? 'bg-fg text-bg' : ''}`;
 const MODES: [Mode, string][] = [['move', 'Move'], ['turn', 'Turn'], ['redraw', 'Redraw']];
 export const REDRAW_HELP = 'Climbs run from the first point you tap.';
 const SEEDED = 'This wall’s shape comes from the gym map. Ask VEKT to change it.';
@@ -44,7 +43,7 @@ export function WallLineEditor({ drawing, saved, busy, error, onSave }: { drawin
     <div className="flex flex-col gap-4 px-4 py-4 lg:max-w-3xl lg:px-8">
       <div className="flex gap-2" role="group" aria-label="How to change the line">
         {MODES.map(([m, label]) => (
-          <button key={m} type="button" className={tab(mode === m)} aria-pressed={mode === m} onClick={() => pick(m)}>
+          <button key={m} type="button" className={`${chip} flex-1`} aria-pressed={mode === m} onClick={() => pick(m)}>
             {label}
           </button>
         ))}
@@ -67,38 +66,38 @@ export function WallLineEditor({ drawing, saved, busy, error, onSave }: { drawin
       {mode === 'move' && (
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={pill} disabled={noLine} onClick={() => nudge(0, -1)}>Up</button>
-            <button type="button" className={pill} disabled={noLine} onClick={() => nudge(0, 1)}>Down</button>
-            <button type="button" className={pill} disabled={noLine} onClick={() => nudge(-1, 0)}>Left</button>
-            <button type="button" className={pill} disabled={noLine} onClick={() => nudge(1, 0)}>Right</button>
+            <Btn disabled={noLine} onClick={() => nudge(0, -1)}>Up</Btn>
+            <Btn disabled={noLine} onClick={() => nudge(0, 1)}>Down</Btn>
+            <Btn disabled={noLine} onClick={() => nudge(-1, 0)}>Left</Btn>
+            <Btn disabled={noLine} onClick={() => nudge(1, 0)}>Right</Btn>
           </div>
-          <label className="flex min-h-11 items-center gap-3 text-[15px]">
-            <input type="checkbox" role="switch" className="size-5 accent-fg" checked={big} onChange={(e) => setBig(e.target.checked)} />
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 text-[15px]">
+            <input type="checkbox" role="switch" className={switchInput} checked={big} onChange={(e) => setBig(e.target.checked)} />
             Shift: move 10 at a time
           </label>
         </div>
       )}
       {mode === 'turn' && (
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={pill} disabled={noLine} onClick={() => turn(-90)}>−90°</button>
-          <button type="button" className={pill} disabled={noLine} onClick={() => turn(-15)}>−15°</button>
-          <button type="button" className={pill} disabled={noLine} onClick={() => turn(15)}>+15°</button>
-          <button type="button" className={pill} disabled={noLine} onClick={() => turn(90)}>+90°</button>
+          <Btn disabled={noLine} onClick={() => turn(-90)}>−90°</Btn>
+          <Btn disabled={noLine} onClick={() => turn(-15)}>−15°</Btn>
+          <Btn disabled={noLine} onClick={() => turn(15)}>+15°</Btn>
+          <Btn disabled={noLine} onClick={() => turn(90)}>+90°</Btn>
         </div>
       )}
       {mode === 'redraw' && (
         <div className="flex gap-2">
-          <button type="button" className={pill} disabled={line.length === 0} onClick={() => setLine((l) => l.slice(0, -1))}>Undo last point</button>
-          <button type="button" className={pill} disabled={line.length === 0} onClick={() => setLine([])}>Clear the line</button>
+          <Btn disabled={line.length === 0} onClick={() => setLine((l) => l.slice(0, -1))}>Undo last point</Btn>
+          <Btn disabled={line.length === 0} onClick={() => setLine([])}>Clear the line</Btn>
         </div>
       )}
       <div>
-        <button type="button" className={pill} onClick={() => { setLine(saved); setMode('move'); }}>Back to the saved line</button>
+        <Btn onClick={() => { setLine(saved); setMode('move'); }}>Back to the saved line</Btn>
       </div>
       {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
-      <button type="button" className={`${primary} self-start`} disabled={busy || !canSaveLine(line)} onClick={() => onSave(line)}>
+      <Btn kind="fill" className="self-start" disabled={busy || !canSaveLine(line)} onClick={() => onSave(line)}>
         Save line
-      </button>
+      </Btn>
     </div>
   );
 }

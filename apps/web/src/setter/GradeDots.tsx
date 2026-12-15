@@ -38,7 +38,7 @@ const CORNER = 0.38;
 const GAP = 0.12;
 
 /** One pill: the colour (split on the diagonal for a two-colour hold) with the grade in the ink that reads on it. */
-export function DotMark({ dot, x, y, size, faded, on, onSelect }: { dot: GradeDot; x: number; y: number; size: number; faded: boolean; on: boolean; onSelect?: (id: string) => void }) {
+export function DotMark({ dot, x, y, size, faded, on, onSelect, chipWall }: { dot: GradeDot; x: number; y: number; size: number; faded: boolean; on: boolean; onSelect?: (id: string) => void; chipWall?: string }) {
   const clip = useId();
   const w = size * PILL_W;
   const h = size;
@@ -52,26 +52,30 @@ export function DotMark({ dot, x, y, size, faded, on, onSelect }: { dot: GradeDo
     <g
       data-dot={dot.id}
       data-faded={faded || undefined}
+      // On the map-first map the map itself answers the tap: it reads the climb from these (map/GymMap.tsx tapTarget).
+      data-chip-wall={chipWall}
+      data-climb-id={chipWall ? dot.id : undefined}
+      pointerEvents={chipWall ? 'auto' : undefined}
       opacity={faded ? 0.3 : 1}
       onClick={onSelect ? (e) => (e.stopPropagation(), onSelect(dot.id)) : undefined}
-      className={onSelect ? 'cursor-pointer' : undefined}
+      className={onSelect || chipWall ? 'cursor-pointer' : undefined}
     >
       <title>{dot.label}</title>
       {/* A target a gap wider all round, so a tap between two pills still lands on one. */}
-      {onSelect && <rect x={left - (h * GAP) / 2} y={top - (h * GAP) / 2} width={w + h * GAP} height={h + h * GAP} fill="transparent" />}
+      {(onSelect || chipWall) && <rect x={left - (h * GAP) / 2} y={top - (h * GAP) / 2} width={w + h * GAP} height={h + h * GAP} fill="transparent" />}
       <rect data-pill x={left} y={top} width={w} height={h} rx={rx} fill={dot.hex} stroke="var(--color-fg)" strokeOpacity={0.3} strokeWidth={1} vectorEffect="non-scaling-stroke" />
       {dot.hex2 && (
         <>
           <clipPath id={clip}>
             <rect x={left} y={top} width={w} height={h} rx={rx} />
           </clipPath>
-          <path d={`M${left + w} ${top}L${left + w} ${top + h}L${left} ${top + h}Z`} fill={dot.hex2} clipPath={`url(#${clip})`} />
+          <polygon points={`${left + w},${top} ${left + w},${top + h} ${left},${top + h}`} fill={dot.hex2} clipPath={`url(#${clip})`} />
         </>
       )}
       <text x={x} y={y} dy="0.36em" textAnchor="middle" fontSize={font} fontWeight={600} fill={inkOn(dot.hex, dot.hex2)} pointerEvents="none" style={{ fontVariantNumeric: 'tabular-nums' }}>
         {text}
       </text>
-      {on && <rect data-selected x={left - ring} y={top - ring} width={w + ring * 2} height={h + ring * 2} rx={rx + ring} fill="none" stroke="var(--color-mark)" strokeWidth={2.5} vectorEffect="non-scaling-stroke" pointerEvents="none" />}
+      {on && <rect data-selected x={left - ring} y={top - ring} width={w + ring * 2} height={h + ring * 2} rx={rx + ring} fill="none" stroke="var(--setter-accent)" strokeWidth={2.5} vectorEffect="non-scaling-stroke" pointerEvents="none" />}
     </g>
   );
 }
@@ -83,13 +87,13 @@ const shortLabel = (label: string) => label.replace(/^5\./, '');
  * Each climb's pill at its own spot. The picked one is drawn last, so its ring is never under a neighbour; without
  * `onSelect` the pills take no taps, so a tap on one reaches the drawing under it (placing a spot).
  */
-export function SpotPills({ dots, size, selectedId, onSelect }: { dots: readonly SpotDot[]; size: number; selectedId?: string | null; onSelect?: (id: string) => void }) {
+export function SpotPills({ dots, size, selectedId, onSelect, chipWall }: { dots: readonly SpotDot[]; size: number; selectedId?: string | null; onSelect?: (id: string) => void; /** The pills are the map-first map's: each carries its wall and climb for the map's own tap. */ chipWall?: string }) {
   if (dots.length === 0) return null;
   const order = selectedId ? [...dots.filter((d) => d.id !== selectedId), ...dots.filter((d) => d.id === selectedId)] : dots;
   return (
     <g data-wall-dots pointerEvents={onSelect ? undefined : 'none'}>
       {order.map((d) => (
-        <DotMark key={d.id} dot={d} x={d.x} y={d.y} size={size} faded={!!selectedId && d.id !== selectedId} on={d.id === selectedId} onSelect={onSelect} />
+        <DotMark key={d.id} dot={d} x={d.x} y={d.y} size={size} faded={!!selectedId && d.id !== selectedId} on={d.id === selectedId} onSelect={onSelect} chipWall={chipWall} />
       ))}
     </g>
   );
@@ -108,7 +112,7 @@ export function GradeDots({ dots, focusId, onPick }: { dots: GradeDot[]; focusId
         const dot = (
           <span
             aria-hidden="true"
-            className={`inline-flex h-6 w-10 items-center justify-center rounded-[9px] border border-hair-strong font-semibold tabular-nums leading-none tracking-tight ${text.length > 3 ? 'text-[10px]' : 'text-[12px]'} ${d.id === focusId ? 'ring-2 ring-mark ring-offset-1 ring-offset-bg' : ''}`}
+            className={`inline-flex h-6 w-10 items-center justify-center rounded-[9px] border border-hair-strong font-semibold tabular-nums leading-none tracking-tight ${text.length > 3 ? 'text-[10px]' : 'text-[12px]'} ${d.id === focusId ? 'ring-2 ring-[color:var(--setter-accent)] ring-offset-1 ring-offset-bg' : ''}`}
             style={{ background: d.hex2 ? `linear-gradient(135deg, ${d.hex} 50%, ${d.hex2} 50%)` : d.hex, color: inkOn(d.hex, d.hex2) }}
           >
             {text}

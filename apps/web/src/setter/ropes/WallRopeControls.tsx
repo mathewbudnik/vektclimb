@@ -3,12 +3,11 @@
 // with the lead / top-rope filter, and can strip by anchor. At a boulder-only gym it renders nothing.
 import { useState } from 'react';
 import { anchorLayout, defaultPlaces, gradeLabelOf, gymInfo, isGymSlug, ROPE_LIMIT_WEEKS, ROPE_TARGET_WEEKS, type SetterRole, type SetterSet, type SetterWall, type WallKind } from '@vekt/shared';
-import { pill } from '../../design/pill';
 import { useSetterGym } from '../api';
 import { saveRopeRotation, saveWallRope, useSetterRopes } from '../apiRopes';
-import { chip, input } from '../fields';
+import { caption, chip, input } from '../fields';
 import { Sheet } from '../Sheet';
-import { primary } from '../SetterShell';
+import { Btn } from '../fields';
 import { Swatch } from '../Swatch';
 import { routesByAnchor, type LeadFilter } from '../wallList';
 import { StripByAnchor } from './StripByAnchor';
@@ -57,7 +56,7 @@ function RopeSettings({ slug, wall, kind, start, end, places, staleWeeksRope, li
   };
   return (
     <Sheet label="Rope wall settings" onClose={onClose}>
-      <h2 className="text-[17px] font-semibold">{wall.name}</h2>
+      <h2 className="type-title">{wall.name}</h2>
       <div className="flex gap-2" role="group" aria-label="Wall kind">
         {(['boulder', 'rope'] as const).map((x) => (
           <button key={x} type="button" className={`${chip} min-h-11`} aria-pressed={k === x} onClick={() => setK(x)}>
@@ -68,11 +67,11 @@ function RopeSettings({ slug, wall, kind, start, end, places, staleWeeksRope, li
       {k === 'rope' && (
         <>
           <div className="flex gap-3">
-            <label className="flex flex-1 flex-col gap-1 text-[15px] font-semibold">
+            <label className={`flex flex-1 flex-col gap-1.5 ${caption}`}>
               First anchor
               <input className={input} inputMode="numeric" value={from} onChange={(e) => setFrom(e.target.value.replace(/\D/g, ''))} />
             </label>
-            <label className="flex flex-1 flex-col gap-1 text-[15px] font-semibold">
+            <label className={`flex flex-1 flex-col gap-1.5 ${caption}`}>
               Last anchor
               <input className={input} inputMode="numeric" value={to} onChange={(e) => setTo(e.target.value.replace(/\D/g, ''))} />
             </label>
@@ -104,11 +103,11 @@ function RopeSettings({ slug, wall, kind, start, end, places, staleWeeksRope, li
           <fieldset className="flex flex-col gap-2">
             <legend className="pb-1 text-[15px] font-semibold">Rope walls’ turnover, in weeks (whole gym)</legend>
             <div className="flex gap-3">
-              <label className="flex flex-1 flex-col gap-1 text-[15px] font-semibold">
+              <label className={`flex flex-1 flex-col gap-1.5 ${caption}`}>
                 Aim
                 <input className={input} inputMode="numeric" placeholder={String(ROPE_TARGET_WEEKS)} value={rotation} onChange={(e) => setRotation(e.target.value.replace(/\D/g, ''))} />
               </label>
-              <label className="flex flex-1 flex-col gap-1 text-[15px] font-semibold">
+              <label className={`flex flex-1 flex-col gap-1.5 ${caption}`}>
                 Limit
                 <input className={input} inputMode="numeric" placeholder={String(ROPE_LIMIT_WEEKS)} value={limit} onChange={(e) => setLimit(e.target.value.replace(/\D/g, ''))} />
               </label>
@@ -122,12 +121,11 @@ function RopeSettings({ slug, wall, kind, start, end, places, staleWeeksRope, li
         </>
       )}
       {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
-      <button type="button" className={primary} disabled={busy || (k === 'rope' && (!range || !turnoverOk))} onClick={() => void save()}>
-        Save
-      </button>
-      <button type="button" className="min-h-11 text-[15px] font-semibold text-fg-muted" onClick={onClose}>
-        Cancel
-      </button>
+      <div className="flex gap-2">
+        <Btn kind="fill" className="flex-1" disabled={busy || (k === 'rope' && (!range || !turnoverOk))} onClick={() => void save()}>
+          Save
+        </Btn>
+      </div>
     </Sheet>
   );
 }
@@ -167,9 +165,9 @@ export function WallRopeControls({ slug, role, wall, set, refresh }: Props) {
           )}
         </p>
         {admin && (
-          <button type="button" className={`${pill} ml-auto`} onClick={() => setEditing(true)}>
+          <Btn className="ml-auto" onClick={() => setEditing(true)}>
             {w.kind === 'rope' ? 'Anchors…' : 'Make a rope wall…'}
-          </button>
+          </Btn>
         )}
       </div>
 

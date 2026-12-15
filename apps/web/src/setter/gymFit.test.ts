@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { SetterFloor } from '@vekt/shared';
 import { wallLabel } from './api';
 import { floorLayout } from './GymFloorMap';
-import { FIT_MARGIN, fitBox, inset, labelBox, openingView, placeLabels, viewOfBox, type Box, type Label } from './gymFit';
+import { FIT_MARGIN, fitBox, inset, labelBox, openingView, placeLabels, shortName, viewOfBox, type Box, type Label } from './gymFit';
 import sstFloor from './sstFloor.fixture.json';
 
 // Silver Street's real floor (walls, label spots, set dates; no climbs), as the local worker served it on 2026-12-08.
@@ -48,7 +48,8 @@ describe('openingView', () => {
     const view = openingView(geom, labels, size);
     const u = view[2] / size.w;
     const placed = placeLabels(labels, u, [], inset(view, size.w));
-    return { view, u, placed, boxes: placed.map((p) => labelBox(p.at, byId.get(p.id)!.chars, p.lines, u)) };
+    // A label shown by its number alone is as wide as the number.
+    return { view, u, placed, boxes: placed.map((p) => labelBox(p.at, p.short ? byId.get(p.id)!.short! : byId.get(p.id)!.chars, p.lines, u)) };
   };
 
   it.each(SIZES)('the gym and every label shown sit inside a $w by $h map area, and no label covers another', (size) => {
@@ -70,12 +71,22 @@ describe('openingView', () => {
 
   it('names most walls on a 390 px phone, losing date and age lines before a name', () => {
     const { placed } = shownIn({ w: 390, h: 726 });
+    const full = placed.filter((p) => !p.short);
     // 11 of the 25 were named before the names went first.
-    expect(placed.length).toBeGreaterThanOrEqual(16);
+    expect(full.length).toBeGreaterThanOrEqual(16);
     // The walls at the left edge, whose labels the screen used to cut, keep their names.
-    const named = new Set(placed.map((p) => wallLabel('sst', floor.walls.find((w) => w.id === p.id)!.name)));
+    const named = new Set(full.map((p) => wallLabel('sst', floor.walls.find((w) => w.id === p.id)!.name)));
     expect(named.has('Comp Wall 17') && named.has('Comp Wall 18')).toBe(true);
     expect(placed.some((p) => p.lines < byId.get(p.id)!.most)).toBe(true);
+  });
+});
+
+describe('shortName', () => {
+  it('is the number of a numbered wall, else the last word, and nothing for a one-word name', () => {
+    expect(shortName('Hummingbird 11')).toBe('11');
+    expect(shortName('Comp Wall 17')).toBe('17');
+    expect(shortName('Pearl Portside')).toBe('Portside');
+    expect(shortName('Wave')).toBe('');
   });
 });
 
@@ -100,6 +111,19 @@ describe('placeLabels', () => {
     expect(moved[1]!.at).not.toEqual([0, 5]);
     const wall: Box = [-200, -200, 400, 400];
     expect(placeLabels([at('b', 0, 5)], 1, [wall])).toEqual([]);
+  });
+
+  it('shows a wall’s number alone, at its spot, where its name has no room anywhere near', () => {
+    // Two blocks leave a 26 px gap at the wall's spot: room for "11" (20 px), none for a 10-letter name (76 px).
+    const sides: Box[] = [
+      [-100, -100, 85, 200],
+      [15, -100, 85, 200],
+    ];
+    expect(placeLabels([at('b', 0, 0, { short: 2 })], 1, sides)).toEqual([{ id: 'b', at: [0, 0], lines: 1, short: true }]);
+    // Without a short name it is left off, as before.
+    expect(placeLabels([at('b', 0, 0)], 1, sides)).toEqual([]);
+    // A name that fits is never cut short.
+    expect(placeLabels([at('b', 0, 0, { short: 2 })], 1)).toEqual([{ id: 'b', at: [0, 0], lines: 3 }]);
   });
 
   it('leaves off a label the view would cut', () => {

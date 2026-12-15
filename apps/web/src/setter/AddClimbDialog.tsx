@@ -1,15 +1,14 @@
 // + on the zone page: Plastic's "Select colour & grade" dialog. Pick a colour circle (UD, undecided, first) and a grade,
 // OK makes the climb in the set shown. Then the new climb's dot shows bright above the wall with the others faded, and the
-// setter taps the spot along the wall where it goes, or presses Skip and places it later from the climb's Location row.
-// Closing after OK counts as Skip: the climb is already made.
+// setter taps the spot along the wall where it goes, or closes the sheet and places it later from the climb's Location
+// row: the climb is already made, so closing after OK keeps it, unplaced.
 import { useRef, useState } from 'react';
 import { SetterClimbSchema, type SetterClimb } from '@vekt/shared';
-import { pill } from '../design/pill';
 import { call, editOf, saveClimb, useRefreshSetter, useSetterGym, useSetterWall } from './api';
 import { useWallKind } from './apiRopes';
 import { ColourGradePicker } from './climb/ColourGradePicker';
+import { Btn } from './fields';
 import { gradeLabel } from './grades';
-import { primary } from './SetterShell';
 import { Sheet } from './Sheet';
 import { PLASTIC_ANGLE } from './GymFloorMap';
 import { WallView3D } from './WallView3D';
@@ -59,7 +58,7 @@ export function AddClimbDialog({ slug, wallId, setId, onDone, onClose }: Props) 
       await refresh().catch(() => undefined);
       onDone(made.id);
     } catch {
-      setError('That spot didn’t save. Try again, or skip and place it later.');
+      setError('That spot didn’t save. Try again, or close this and place it later from Location.');
       setBusy(false);
     }
   };
@@ -72,12 +71,12 @@ export function AddClimbDialog({ slug, wallId, setId, onDone, onClose }: Props) 
         label="Select colour & grade"
         onClose={onClose}
         footer={
-          <button type="button" className={`${primary} w-full`} disabled={!setId || busy || !gym.data} onClick={() => void ok()}>
+          <Btn kind="fill" className="w-full" disabled={!setId || busy || !gym.data} onClick={() => void ok()}>
             OK
-          </button>
+          </Btn>
         }
       >
-        <h2 className="text-center text-[17px] font-semibold">Select colour & grade</h2>
+        <h2 className="type-title">Select colour & grade</h2>
         {gym.data ? (
           <ColourGradePicker colors={colors} kind={kind} colorId={colorId} grade={grade} onColor={setColorId} onGrade={setGrade} />
         ) : (
@@ -95,25 +94,21 @@ export function AddClimbDialog({ slug, wallId, setId, onDone, onClose }: Props) 
     return { id: c.id, pin: at, hex: k?.hex ?? '#888888', hex2: k?.hex2 ?? null, label: gradeLabel(c.grade, kind) };
   };
   const others = (set?.climbs ?? []).filter((x) => x.id !== made.id && !x.stripped).map((x) => dotOf(x, x.pin));
-  const skip = () => onDone(made.id);
+  // Closing without a spot keeps the climb, unplaced (it was made at OK).
+  const leave = () => onDone(made.id);
 
   return (
     <Sheet
       label="Place the climb"
-      onClose={skip}
+      onClose={leave}
       footer={
-        <div className="flex gap-2">
-          <button type="button" className={pill} disabled={busy} onClick={skip}>
-            Skip
-          </button>
-          <button type="button" className={`${primary} flex-1`} disabled={busy || !pin} onClick={() => void place()}>
-            Done
-          </button>
-        </div>
+        <Btn kind="fill" className="w-full" disabled={busy || !pin} onClick={() => void place()}>
+          Done
+        </Btn>
       }
     >
-      <h2 className="text-[17px] font-semibold">Tap where it goes</h2>
-      <p className="text-[15px] text-fg-muted">The new climb’s dot is the bright one. Tap the spot along the wall where it starts, or skip and place it later from Location.</p>
+      <h2 className="type-title">Tap where it goes</h2>
+      <p className="text-[15px] text-fg-muted">The new climb’s dot is the bright one. Tap the spot along the wall where it starts. Close to place it later from Location.</p>
       {wall.data ? (
         <div className="-mx-5">
           <WallView3D

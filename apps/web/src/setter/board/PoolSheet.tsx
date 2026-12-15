@@ -2,7 +2,10 @@
 // then one style chip (or "Place without a style") and it is placed.
 import { useMemo, useState } from 'react';
 import { anchorOfPlace, DNA_SKILLS, type SetterDay, type SetterRopes, type SetterTag } from '@vekt/shared';
-import { pill } from '../../design/pill';
+import { RemixIcon } from '../../design/remixIcons';
+import { SheetRow } from '../../design/sheetKit';
+import { Btn, Rows } from '../fields';
+import { secondary } from '../SetterShell';
 import { Sheet } from '../Sheet';
 import { GradeDot } from '../Swatch';
 import { StyleChips } from '../StyleChips';
@@ -63,12 +66,13 @@ export function PoolSheet({ day, wall, stretch, pos, picked: chosen, busy, refus
         </h2>
         {refusal ? <p className="text-[15px] font-semibold text-ink-vermilion-text" role="alert">{refusal}</p> : gone && <p className="text-[15px] text-ink-vermilion-text" role="alert">{holder(picked.id)} took that a moment ago.</p>}
         <StyleChips tags={skillTags(tags)} skillsOnly single value={[]} disabled={busy || gone} warnings={gone ? {} : styleNotes} onChange={([t]) => onTake(picked.id, t ?? null)} />
-        <button type="button" className={pill} disabled={busy || gone} onClick={() => onTake(picked.id, null)}>
+        <button type="button" className={secondary} disabled={busy || gone} onClick={() => onTake(picked.id, null)}>
           Place without a style
         </button>
-        <button type="button" className="min-h-11 text-[15px] font-semibold text-fg-muted" onClick={() => setPickedId(null)}>
+        <Btn className="self-start" onClick={() => setPickedId(null)}>
+          <RemixIcon name="arrowLeftS" className="size-5" />
           Back to the pool
-        </button>
+        </Btn>
       </Sheet>
     );
   }
@@ -77,39 +81,36 @@ export function PoolSheet({ day, wall, stretch, pos, picked: chosen, busy, refus
       <h2 className="text-[17px] font-semibold">{kind === 'rope' ? `${wall.name}: pair ${stretch + 1}, ${anchor == null ? `route ${pos + 1}` : `anchor ${anchor}`}` : `${wall.name}: place ${pos + 1} of stretch ${stretch + 1}`}</h2>
       {openedWith.length === 0 && <p className="text-[15px] text-fg-muted">Nothing is left in the pool.</p>}
       {refusal && <p className="text-[15px] font-semibold text-ink-vermilion-text" role="alert">{refusal}</p>}
-      <ul className="flex flex-col">
+      {/* The kit's rows: the slot's grade dot, its colour, what placing it here would warn about (red) or note, "Fits"
+          when nothing, and a slot someone took a moment ago faded. */}
+      <Rows>
         {openedWith.map((id) => {
           const c = every.get(id);
           if (!c) return null;
           const taken = !free(id);
           const w = warnings.get(id) ?? [];
+          const line = taken ? (
+            `${holder(id)} took it`
+          ) : w.length > 0 ? (
+            <span className={isNote(w[0]!) ? undefined : 'text-ink-vermilion-text'}>
+              {!isNote(w[0]!) && <span className="font-semibold" aria-hidden="true">! </span>}
+              {reasonLine(day, w[0]!, id)}
+              {w.length > 1 && ` and ${w.length - 1} more`}
+            </span>
+          ) : undefined;
           return (
-            <li key={id} className="border-b border-hair last:border-0">
-              <button type="button" disabled={taken} className={`vekt-press flex min-h-12 w-full items-center gap-3 py-2 text-left ${taken ? 'opacity-50' : ''}`} onClick={() => setPickedId(id)}>
-                <GradeDot color={colors.get(c.colorId ?? '')} grade={c.grade} kind={kind} size="md" />
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="text-[15px] text-fg-muted">{colors.get(c.colorId ?? '')?.name.toLowerCase() ?? 'no colour'}</span>
-                  {taken ? (
-                    <span className="text-[13px] text-fg-muted">{holder(id)} took it</span>
-                  ) : (
-                    w.length > 0 && (
-                      <span className={`text-[13px] ${isNote(w[0]!) ? 'text-fg-muted' : 'text-ink-vermilion-text'}`}>
-                        {!isNote(w[0]!) && <span className="font-semibold" aria-hidden="true">! </span>}
-                        {reasonLine(day, w[0]!, id)}
-                        {w.length > 1 && ` and ${w.length - 1} more`}
-                      </span>
-                    )
-                  )}
-                </span>
-                {!taken && w.length === 0 && <span className="shrink-0 text-[13px] font-semibold text-fg-muted">✓ fits</span>}
-              </button>
-            </li>
+            <SheetRow
+              key={id}
+              title={colors.get(c.colorId ?? '')?.name ?? 'No colour'}
+              leading={<GradeDot color={colors.get(c.colorId ?? '')} grade={c.grade} kind={kind} size="md" />}
+              sub={line}
+              value={!taken && w.length === 0 ? 'Fits' : undefined}
+              attrs={{ disabled: taken, 'data-setter-row': true }}
+              onTap={() => setPickedId(id)}
+            />
           );
         })}
-      </ul>
-      <button type="button" className="min-h-11 text-[15px] font-semibold text-fg-muted" onClick={onClose}>
-        Cancel
-      </button>
+      </Rows>
     </Sheet>
   );
 }

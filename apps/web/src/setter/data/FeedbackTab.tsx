@@ -6,7 +6,8 @@ import { useState } from 'react';
 import { feedbackLean, type FeedbackClimb, type SetterColor, type SetterTag } from '@vekt/shared';
 import { wallLabel } from '../api';
 import { csvHref, useFeedback } from '../apiData';
-import { chipTall } from '../fields';
+import { RemixIcon } from '../../design/remixIcons';
+import { ChevronName, glassLink, Segmented } from '../fields';
 import { gradeLabel } from '../grades';
 import { Swatch } from '../Swatch';
 import { useGymTags } from '../apiTags';
@@ -42,13 +43,18 @@ function Row({ slug, c, colors, tags }: { slug: string; c: FeedbackClimb; colors
   const title = `${wallLabel(slug, c.wallName)}, ${c.colorName?.toLowerCase() ?? 'no colour'} ${gradeLabel(c.grade)}`;
   return (
     <tr>
-      <th scope="row" className={`${cell} sticky left-0 z-10 min-w-[10rem] max-w-[12rem] bg-bg text-left font-semibold`}>
-        <span className="flex items-center gap-2">
-          <Swatch color={paint} small />
+      <th scope="row" className={`${cell} sticky left-0 z-10 min-w-[8.5rem] max-w-[10rem] bg-bg text-left font-semibold break-words`}>
+        {/* At 390 px the climb's name wraps onto a second line instead of being cut off. */}
+        <span className="flex items-start gap-2">
+          <span className="pt-1">
+            <Swatch color={paint} small />
+          </span>
           {c.setterClimbId ? (
-            <Link to={`/setter/${slug}/climb/${c.setterClimbId}`} className="truncate underline-offset-2 hover:underline">{title}</Link>
+            <Link to={`/setter/${slug}/climb/${c.setterClimbId}`} className="min-w-0">
+              <ChevronName text={title} />
+            </Link>
           ) : (
-            <span className="truncate">{title}</span>
+            <span className="min-w-0">{title}</span>
           )}
         </span>
         {c.mine && <span className="mt-1 block text-[12px] font-normal text-fg-muted">Yours</span>}
@@ -80,15 +86,16 @@ export function FeedbackTab({ slug, colors }: { slug: string; colors: SetterColo
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <p className="text-[14px] text-fg-muted">What climbers give today: sends, tries, grade votes, the styles they tag and reactions on sends. Counts only.</p>
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Whose climbs">
-        <button type="button" className={chipTall} aria-pressed={!mine} onClick={() => setMine(false)}>Everyone’s</button>
-        <button type="button" className={chipTall} aria-pressed={mine} onClick={() => setMine(true)}>Mine</button>
-      </div>
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Climbers’ grade">
-        {LEANS.map((l) => (
-          <button key={l.id} type="button" className={chipTall} aria-pressed={lean === l.id} onClick={() => setLean(l.id)}>{l.label}</button>
-        ))}
-      </div>
+      <Segmented
+        label="Whose climbs"
+        value={mine ? 'mine' : 'all'}
+        options={[
+          { value: 'all', label: 'Everyone’s' },
+          { value: 'mine', label: 'Mine' },
+        ]}
+        onChange={(v) => setMine(v === 'mine')}
+      />
+      <Segmented label="Climbers’ grade" value={lean} options={LEANS.map((l) => ({ value: l.id, label: l.label }))} onChange={setLean} />
       {report.isPending ? (
         <p className="text-[15px] text-fg-muted">Loading…</p>
       ) : !report.data ? (
@@ -99,11 +106,12 @@ export function FeedbackTab({ slug, colors }: { slug: string; colors: SetterColo
         <>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-[14px] text-fg-muted">{rows.length} {rows.length === 1 ? 'climb' : 'climbs'}</p>
-            <a className="min-h-11 content-center text-[15px] font-semibold underline underline-offset-2" href={csvHref(slug, 'feedback.csv', { mine: mine ? '1' : undefined })} download>
+            <a className={glassLink} href={csvHref(slug, 'feedback.csv', { mine: mine ? '1' : undefined })} download>
+              <RemixIcon name="download" className="size-5" />
               Download CSV
             </a>
           </div>
-          <div className="max-w-full overflow-x-auto rounded-lg border border-hair" tabIndex={0} aria-label="Feedback table">
+          <div className="max-w-full overflow-x-auto rounded-[14px] border border-white/[0.08]" tabIndex={0} aria-label="Feedback table">
             <table className="w-full border-separate border-spacing-0">
               <thead>
                 <tr>

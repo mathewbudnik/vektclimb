@@ -8,6 +8,7 @@ import { shapePoints } from './wallColours';
 import { blendAxis, facesRight, faceStyle, flatStyle, type Inks } from './print';
 import { paintOrder } from './paintOrder';
 import type { PlacedWall } from './viewWalls';
+import { decodeRuns, decodeWeights, pathOf, pointsOf as weightedPoints, type Weights } from './wallTops';
 
 type FaceDom = {
   g: Element;
@@ -26,6 +27,8 @@ type FaceDom = {
   hidden: boolean;
   /** Drawn as flat tones, not print screens. */
   flat: boolean;
+  /** A map-first cap's coloured top where it is not the whole cap: a trimmed polygon (weights over the cap's corners) or a rim path (runs of corner indices). */
+  tops: Array<{ el: Element; w: Weights[] | null; runs: Weights[][] | null; closed: boolean }>;
 };
 type WallDom = {
   /** Null for the shadow copy, which has no print faces. */
@@ -67,7 +70,7 @@ function indexWall(g: Element): Entry {
   for (const fg of faces?.querySelectorAll(':scope > [data-fk]') ?? []) {
     list.set(fg.getAttribute('data-fk')!, {
       g: fg,
-      polys: [...fg.querySelectorAll('polygon:not([data-band-poly]):not([data-uv])')],
+      polys: [...fg.querySelectorAll('polygon:not([data-band-poly]):not([data-uv]):not([data-top-poly])')],
       shapes: [...fg.querySelectorAll('polygon[data-uv]')].map((el) => ({ el, uv: el.getAttribute('data-uv')!.split(' ').map(Number) })),
       bands: [...fg.querySelectorAll('[data-band]')].map((b) => {
         const [t0, t1] = b.getAttribute('data-band-t')!.split(' ').map(Number);
@@ -81,6 +84,12 @@ function indexWall(g: Element): Entry {
       right: null,
       hidden: fg.getAttribute('display') === 'none',
       flat: false,
+      tops: [...fg.querySelectorAll('[data-top-poly], [data-top-runs]')].map((el) => ({
+        el,
+        w: el.hasAttribute('data-top-poly') ? decodeWeights(el.getAttribute('data-top-poly')!, Number(el.getAttribute('data-top-n'))) : null,
+        runs: el.hasAttribute('data-top-runs') ? decodeRuns(el.getAttribute('data-top-runs')!, Number(el.getAttribute('data-top-n'))) : null,
+        closed: el.hasAttribute('data-top-closed'),
+      })),
     });
   }
   const pins = new Map<number, Element>();
@@ -162,6 +171,10 @@ function writeWall({ dom }: Entry, { wall, faces }: PlacedWall, flat: boolean, r
     order += `${f.key} `;
     const p = pointsOf(f);
     for (const el of fd.polys) el.setAttribute('points', p);
+    for (const t of fd.tops) {
+      if (t.w) t.el.setAttribute('points', weightedPoints(t.w, f.pts));
+      else if (t.runs) t.el.setAttribute('d', pathOf(t.runs, t.closed, f.pts));
+    }
     for (const sh of fd.shapes) sh.el.setAttribute('points', shapePoints(f.pts, sh.uv));
     for (const b of fd.bands) {
       const q = pointsOf({ ...f, pts: bandQuad(f.pts, b.t0, b.t1) });

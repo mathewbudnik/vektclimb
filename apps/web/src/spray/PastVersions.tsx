@@ -2,12 +2,13 @@
 // Reset keeps every problem on the photo it was set on, so each old photo opens its problems. Game-free. `PastVersionsView` is router-free.
 import { useParams, useRouter } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { Frame } from '../design/Frame';
+import { SprayFrame, sprayTextButton, sprayTitleWeight, useSprayGlass } from './glass';
+import { GLASS_GROUP, LinkRow } from './glassRows';
 import { TEXT_BUTTON } from '../lists/styles';
 import { useMe } from '../session';
 import { signedOut } from './api';
 import { FOCUS_RING } from './chipStyle';
-import { pastEmpty, pastRow, pastTitle } from './resetCopy';
+import { pastEmpty, pastRow, pastRowParts, pastTitle } from './resetCopy';
 import { SprayBack } from './SprayBack';
 import { usePhotoHistory } from './useReset';
 import { useSprayWall } from './useSpray';
@@ -40,6 +41,7 @@ export function PastVersionsView({ wallId, go, back }: { wallId: string; go: (hr
   const q = usePhotoHistory(wallId, ok);
   const wall = useSprayWall(wallId, ok).data;
   const offline = (typeof navigator !== 'undefined' && navigator.onLine === false) || q.error instanceof TypeError;
+  const glass = useSprayGlass();
   const wallHref = `/spray/${encodeURIComponent(wallId)}`;
 
   let body: ReactNode;
@@ -54,12 +56,17 @@ export function PastVersionsView({ wallId, go, back }: { wallId: string; go: (hr
     const rows = q.data.photos;
     body = (
       <div className="flex flex-col pb-6">
-        <h2 className="px-4 pt-3 text-[22px] leading-tight font-semibold">{pastTitle}</h2>
+        <h2 className={`px-4 pt-3 text-[22px] leading-tight ${sprayTitleWeight()}`}>{pastTitle}</h2>
         {wall && <p className="px-4 pb-2 text-[15px] text-fg-muted">{wall.wall.name} · {wall.wall.angleDeg}°</p>}
-        <ul aria-label="Photo versions" className="flex flex-col divide-y divide-hair border-y border-hair">
+        <ul aria-label="Photo versions" className={glass ? `${GLASS_GROUP} mt-3` : 'flex flex-col divide-y divide-hair border-y border-hair'}>
           {rows.map((r) => (
             <li key={r.id}>
-              <PastLink href={r.current ? wallHref : `${wallHref}/past/${encodeURIComponent(r.id)}`} go={go} className={ROW}>{pastRow(r)}</PastLink>
+              {glass ? (
+                // Map-first: the kit's row, as a link.
+                <LinkRow href={r.current ? wallHref : `${wallHref}/past/${encodeURIComponent(r.id)}`} go={go} {...pastRowParts(r)} />
+              ) : (
+                <PastLink href={r.current ? wallHref : `${wallHref}/past/${encodeURIComponent(r.id)}`} go={go} className={ROW}>{pastRow(r)}</PastLink>
+              )}
             </li>
           ))}
         </ul>
@@ -70,14 +77,14 @@ export function PastVersionsView({ wallId, go, back }: { wallId: string; go: (hr
     body = (
       <PastQuiet>
         <p data-spray-missing className="text-[17px] leading-[1.4]">This spray wall isn't available.</p>
-        <PastLink href="/" go={go} className={TEXT_BUTTON}>Back to the map</PastLink>
+        <PastLink href="/" go={go} className={sprayTextButton(TEXT_BUTTON)}>Back to the map</PastLink>
       </PastQuiet>
     );
   else if (offline)
     body = (
       <PastQuiet>
         <p role="status" className="text-[17px] leading-[1.4]">You're offline. Past versions need a connection.</p>
-        <button type="button" onClick={() => void q.refetch()} className={TEXT_BUTTON}>Try again</button>
+        <button type="button" onClick={() => void q.refetch()} className={sprayTextButton(TEXT_BUTTON)}>Try again</button>
       </PastQuiet>
     );
   else if (me.isPending || q.isPending) body = <PastQuiet><p className="text-[15px] text-fg-muted" aria-busy="true">Loading past versions</p></PastQuiet>;
@@ -85,16 +92,16 @@ export function PastVersionsView({ wallId, go, back }: { wallId: string; go: (hr
     body = (
       <PastQuiet>
         <p role="alert" className="text-[17px] font-semibold">Couldn't load past versions.</p>
-        <button type="button" onClick={() => void q.refetch()} className={TEXT_BUTTON}>Try again</button>
+        <button type="button" onClick={() => void q.refetch()} className={sprayTextButton(TEXT_BUTTON)}>Try again</button>
       </PastQuiet>
     );
 
   return (
-    <Frame title={pastTitle} back={back}>
+    <SprayFrame name="past" title={pastTitle} back={back}>
       <div className="absolute inset-0 flex flex-col overflow-y-auto">
         <div className="mx-auto flex min-h-full w-full max-w-xl shrink-0 flex-col">{body}</div>
       </div>
-    </Frame>
+    </SprayFrame>
   );
 }
 

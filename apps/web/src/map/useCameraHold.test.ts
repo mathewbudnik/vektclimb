@@ -13,12 +13,17 @@ vi.mock('react', () => ({
 import { HOLD_MS } from './hold/holdGesture';
 import { useCamera } from './useCamera';
 
-const chip = { id: 'chip' } as unknown as Element;
-const floor = { id: 'floor' } as unknown as Element;
+/** A stand-in element: on the page unless `isConnected` is set false, keeping the listeners the hook adds to it. */
+const element = (id: string) => {
+  const on: Record<string, (e: Event) => void> = {};
+  return { id, isConnected: true, on, addEventListener: (type: string, fn: (e: Event) => void) => (on[type] = fn) };
+};
+const chip = element('chip') as unknown as Element;
+const floor = element('floor') as unknown as Element;
 const ev = (pointerId: number, x: number, y: number, target: Element = chip, type = 'pointerup', extra: object = {}) =>
   ({ pointerId, clientX: x, clientY: y, target, type, timeStamp: performance.now(), pointerType: 'touch', shiftKey: false, button: 0, ...extra }) as never;
 
-function setup(withHold = true, reduced = true) {
+function setup(withHold = true, reduced = true, holdable: Element = chip) {
   slots.at = 0;
   const calls = {
     onOpen: vi.fn<(el: Element, at: Pt) => void>(),
@@ -38,7 +43,7 @@ function setup(withHold = true, reduced = true) {
     enabled: true,
     reduced,
     home: 0,
-    hold: withHold ? { target: (el) => (el === chip ? chip : null), onOpen: calls.onOpen, onMove: calls.onMove, onEnd: calls.onEnd } : undefined,
+    hold: withHold ? { target: (el) => (el === holdable ? holdable : null), onOpen: calls.onOpen, onMove: calls.onMove, onEnd: calls.onEnd } : undefined,
   });
   return { bind, handle, viewport, ...calls };
 }
@@ -211,5 +216,100 @@ describe('press-and-hold in useCamera', () => {
     t.bind.onPointerDown(ev(1, 100, 200, chip, 'pointerdown', { pointerType: 'mouse', button: 0 }));
     vi.advanceTimersByTime(HOLD_MS);
     expect(t.onOpen).toHaveBeenCalledOnce();
+  });
+});
+
+// The map must never keep a finger whose lift it missed: kept, every later one-finger pan pinched about it and the camera
+// never settled (the map-first HUD stayed hidden for good). e2e/map-lift.spec.ts runs the same in a browser.
+describe('a finger whose lift the map missed', () => {
+  /** A one-finger pan, 40 px to the right from (200, 400), lifted: how far it moved the camera, and its zoom after. */
+  const pan = (t: ReturnType<typeof setup>, id: number) => {
+    const c0 = t.handle.get();
+    t.bind.onPointerDown(ev(id, 200, 400, floor, 'pointerdown', { isPrimary: true }));
+    for (let x = 210; x <= 240; x += 10) t.bind.onPointerMove(ev(id, x, 400, floor, 'pointermove'));
+    const c = t.handle.get();
+    t.bind.onPointerUp(ev(id, 240, 400, floor));
+    return { dcx: +(c.cx - c0.cx).toFixed(6), dcy: +(c.cy - c0.cy).toFixed(6), k: c.k };
+  };
+
+  it('ends when a new first finger of its kind goes down: the next pan is one finger', () => {
+    const t = setup(false);
+    const control = pan(t, 1);
+    expect(control.dcx).not.toBe(0);
+    // Finger 2's lift never comes. A pan with a new id is the same pan, not a pinch about finger 2.
+    t.bind.onPointerDown(ev(2, 100, 600, floor, 'pointerdown', { isPrimary: true }));
+    expect(pan(t, 3)).toEqual(control);
+    expect(pan(t, 4)).toEqual(control);
+  });
+
+  it('a second finger (not primary) still pinches with the first', () => {
+    const t = setup(false);
+    t.bind.onPointerDown(ev(1, 100, 400, floor, 'pointerdown', { isPrimary: true }));
+    t.bind.onPointerDown(ev(2, 200, 400, floor, 'pointerdown', { isPrimary: false }));
+    t.bind.onPointerMove(ev(2, 220, 400, floor, 'pointermove'));
+    expect(t.paint.mock.lastCall?.[0].k).toBeCloseTo(1.2, 5);
+  });
+
+  it('a first mouse press leaves a touch alone', () => {
+    const t = setup(false);
+    t.bind.onPointerDown(ev(1, 100, 400, floor, 'pointerdown', { isPrimary: true }));
+    t.bind.onPointerDown(ev(2, 200, 400, floor, 'pointerdown', { isPrimary: true, pointerType: 'mouse' }));
+    t.bind.onPointerMove(ev(2, 220, 400, floor, 'pointermove'));
+    expect(t.paint.mock.lastCall?.[0].k).toBeCloseTo(1.2, 5);
+  });
+
+  it('ends when its lift is sent to the element it went down on, after a re-render removed it', () => {
+    const mark = element('mark');
+    const t = setup(true, true, mark as unknown as Element);
+    const control = pan(t, 9);
+    t.bind.onPointerDown(ev(1, 100, 200, mark as unknown as Element, 'pointerdown', { isPrimary: true }));
+    vi.advanceTimersByTime(HOLD_MS);
+    expect(t.onOpen).toHaveBeenCalledOnce();
+    // Still on the page, the lift bubbles to the map itself: the listener leaves it to the map.
+    mark.on.pointerup!({ pointerId: 1, currentTarget: mark } as unknown as Event);
+    expect(t.onEnd).not.toHaveBeenCalled();
+    mark.isConnected = false;
+    mark.on.pointerup!({ pointerId: 1, currentTarget: mark } as unknown as Event);
+    // The menu closes and logs nothing; the finger is gone, so a new one pans alone (isPrimary left out: no eviction).
+    expect(t.onEnd).toHaveBeenCalledExactlyOnceWith(null);
+    expect(t.onTap).not.toHaveBeenCalled();
+    t.bind.onPointerDown(ev(3, 200, 400, floor, 'pointerdown'));
+    for (let x = 210; x <= 240; x += 10) t.bind.onPointerMove(ev(3, x, 400, floor, 'pointermove'));
+    expect(t.paint.mock.lastCall?.[0].k).toBe(control.k);
+  });
+
+  it('a finger lost mid-pan settles the camera', () => {
+    const t = setup(false);
+    t.bind.onPointerDown(ev(1, 200, 400, floor, 'pointerdown', { isPrimary: true }));
+    for (let x = 210; x <= 240; x += 10) t.bind.onPointerMove(ev(1, x, 400, floor, 'pointermove'));
+    expect(t.paint.mock.lastCall?.[1]).toBe(false);
+    // Lost: a new first finger lets go of finger 1 before it starts.
+    t.bind.onPointerDown(ev(2, 300, 300, floor, 'pointerdown', { isPrimary: true }));
+    expect(t.paint.mock.lastCall?.[1]).toBe(true);
+    expect(t.onTap).not.toHaveBeenCalled();
+  });
+});
+
+describe('a press on the map holds it still', () => {
+  it('stops a glide that has not drawn its first frame yet', () => {
+    // GSAP calls a new tween inactive until its first tick: a press in that frame used to leave it running, so the map
+    // turned or zoomed under the finger and redrew its marks away from under it.
+    const t = setup(false, false);
+    const start = t.handle.get();
+    t.handle.tween({ cx: start.cx + 400 }, { duration: 1, ease: 'none' });
+    expect(t.handle.rest().cx).toBe(start.cx + 400);
+    t.bind.onPointerDown(ev(1, 100, 200, floor, 'pointerdown', { isPrimary: true }));
+    expect(t.handle.rest().cx).toBe(start.cx);
+  });
+
+  it('says how many pointers it holds, for a redraw that must wait for them', () => {
+    const t = setup(false);
+    expect(t.handle.held()).toBe(0);
+    t.bind.onPointerDown(ev(1, 100, 200, floor, 'pointerdown', { isPrimary: true }));
+    t.bind.onPointerDown(ev(2, 150, 260, floor, 'pointerdown'));
+    expect(t.handle.held()).toBe(2);
+    t.bind.onPointerUp(ev(2, 150, 260, floor));
+    t.bind.onPointerUp(ev(1, 100, 200, floor));
+    expect(t.handle.held()).toBe(0);
   });
 });

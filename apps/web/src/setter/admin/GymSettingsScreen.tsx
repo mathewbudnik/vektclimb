@@ -4,8 +4,8 @@ import { useState, type FormEvent } from 'react';
 import { TIMEZONES, type AdminGymSettings } from '@vekt/shared';
 import { SetterError, useRefreshSetter, useSetterGym } from '../api';
 import { saveGymSettings, useGymSettings } from '../apiAdmin';
-import { input, select } from '../fields';
-import { Note, SetterShell, primary } from '../SetterShell';
+import { Btn, caption, input, select } from '../fields';
+import { Note, SetterShell } from '../SetterShell';
 
 /** The zones to offer: the usual list, plus the gym's own if it isn't on it. */
 export const zoneChoices = (current: string): string[] => (TIMEZONES.includes(current as (typeof TIMEZONES)[number]) ? [...TIMEZONES] : [current, ...TIMEZONES]);
@@ -38,15 +38,15 @@ function Form({ slug, start }: { slug: string; start: AdminGymSettings }) {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4 px-4 py-4 lg:max-w-xl lg:px-8">
-      <label className="flex flex-col gap-1 text-[15px] font-semibold">
+      <label className={`flex flex-col gap-1.5 ${caption}`}>
         Gym name
         <input className={input} required maxLength={40} value={s.name} onChange={(e) => setS({ ...s, name: e.target.value })} />
       </label>
-      <label className="flex flex-col gap-1 text-[15px] font-semibold">
+      <label className={`flex flex-col gap-1.5 ${caption}`}>
         Address
         <input className={input} maxLength={200} value={s.address ?? ''} onChange={(e) => setS({ ...s, address: e.target.value })} placeholder="Street, city" />
       </label>
-      <label className="flex flex-col gap-1 text-[15px] font-semibold">
+      <label className={`flex flex-col gap-1.5 ${caption}`}>
         Timezone
         <select className={select} value={s.timezone} onChange={(e) => setS({ ...s, timezone: e.target.value })}>
           {zoneChoices(saved.timezone).map((z) => (
@@ -55,19 +55,19 @@ function Form({ slug, start }: { slug: string; start: AdminGymSettings }) {
         </select>
       </label>
       {zoneMoved && (
-        <p className="rounded-lg border border-hair-strong p-3 text-[15px]" role="note">
+        <p className="rounded-[14px] bg-white/[0.06] p-4 text-[15px]" role="note">
           Changing the timezone moves which day existing sets fall on: a set made at 11 pm can land on the day before or after. Plans, the calendar and Home all follow the new zone.
         </p>
       )}
-      <label className="flex flex-col gap-1 text-[15px] font-semibold">
+      <label className={`flex flex-col gap-1.5 ${caption}`}>
         Default rotation, in weeks
-        <input className={`${input} w-32`} type="number" inputMode="numeric" min={1} max={104} required value={s.staleWeeks} onChange={(e) => setS({ ...s, staleWeeks: Number(e.target.value) })} />
+        <input className={`${input} !w-32`} type="number" inputMode="numeric" min={1} max={104} required value={s.staleWeeks} onChange={(e) => setS({ ...s, staleWeeks: Number(e.target.value) })} />
         <span className="text-[13px] font-normal text-fg-muted">How long a wall usually stays up, unless it has its own rotation in Targets. Sets turn orange at half of it and red at all of it.</span>
       </label>
       {note && <p className={`text-[15px] ${note.ok ? '' : 'text-ink-vermilion-text'}`} role={note.ok ? 'status' : 'alert'}>{note.text}</p>}
-      <button type="submit" className={`${primary} self-start`} disabled={busy || !dirty || !s.name.trim()}>
+      <Btn kind="fill" type="submit" className="self-start" disabled={busy || !dirty || !s.name.trim()}>
         Save settings
-      </button>
+      </Btn>
     </form>
   );
 }

@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DIVISION_META } from '@vekt/shared';
-import { ACCENT_INKS, PALETTE, contrast, readableOnDark, type ThemeName } from './palette';
+import { ACCENT_INKS, PALETTE, contrast, readableOnDark } from './palette';
 
 const css = readFileSync(new URL('./tokens.css', import.meta.url), 'utf8');
 /** `tile` with `accent` at 10 %, the way a tagline pill is painted. */
@@ -11,36 +11,30 @@ const mixWash = (tile: string, accent: string): string => {
   const ch = (sh: number) => Math.round(((a >> sh) & 255) * 0.9 + ((b >> sh) & 255) * 0.1);
   return `#${((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0')}`;
 };
-const THEMES: ThemeName[] = ['light', 'dark'];
 
-/** The text of the `:root[data-theme="<t>"] { ... }` block that sets `--bg`. */
-const themeBlock = (t: ThemeName): string => {
-  const start = css.indexOf(`[data-theme="${t}"] {`);
-  expect(start, `${t} block`).toBeGreaterThan(-1);
-  return css.slice(start, css.indexOf('}', start));
+/** The text of the `:root { ... }` block that sets `--bg` (the dark theme, the only one). */
+const themeBlock = (): string => {
+  const start = css.indexOf(':root {\n  color-scheme: dark;');
+  expect(start, 'theme block').toBeGreaterThan(-1);
+  return css.slice(start, css.indexOf('\n}', start));
 };
 
 describe('PALETTE', () => {
   it('locks the canvas and tile values', () => {
-    expect(PALETTE.light.bg).toBe('#FFFFFF');
-    expect(PALETTE.light.tile).toBe('#F2F2F4');
     expect(PALETTE.dark.bg).toBe('#121214');
     expect(PALETTE.dark.tile).toBe('#1C1C1F');
   });
 
-  for (const t of THEMES) {
-    for (const key of ['fg', 'fgMuted', 'yoursText', 'rivalText'] as const) {
-      it(`${t} ${key} reads at 4.5:1 on the canvas and the tile`, () => {
-        const p = PALETTE[t];
-        expect(contrast(p[key], p.bg)).toBeGreaterThanOrEqual(4.5);
-        expect(contrast(p[key], p.tile)).toBeGreaterThanOrEqual(4.5);
-      });
-    }
+  for (const key of ['fg', 'fgMuted', 'yoursText', 'rivalText'] as const) {
+    it(`${key} reads at 4.5:1 on the canvas and the tile`, () => {
+      const p = PALETTE.dark;
+      expect(contrast(p[key], p.bg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(p[key], p.tile)).toBeGreaterThanOrEqual(4.5);
+    });
   }
 
-  it('keeps white on indigo and indigo on the light canvas legible', () => {
+  it('keeps white on indigo legible', () => {
     expect(contrast('#FFFFFF', '#6F00FF')).toBeGreaterThanOrEqual(4.5);
-    expect(contrast('#6F00FF', PALETTE.light.bg)).toBeGreaterThanOrEqual(3);
   });
 
   /** `bg` with `accent` at `tint` (0..1): the "yours" chip fill. */
@@ -50,15 +44,12 @@ describe('PALETTE', () => {
     const ch = (sh: number) => Math.round(((a >> sh) & 255) * (1 - tint) + ((b >> sh) & 255) * tint);
     return `#${((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0')}`;
   };
-  const TINT: Record<ThemeName, number> = { light: 0.07, dark: 0.16 };
-  for (const t of THEMES) {
-    it(`${t} accent: bar clears the hairline track, white reads on the fill, accent text reads on the tint`, () => {
-      const p = PALETTE[t];
-      expect(contrast(p.bar, p.hair)).toBeGreaterThanOrEqual(3);
-      expect(contrast('#FFFFFF', p.accent)).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(p.yoursText, tinted(p.bg, p.accent, TINT[t]))).toBeGreaterThanOrEqual(4.5);
-    });
-  }
+  it('accent: bar clears the hairline track, white reads on the fill, accent text reads on the tint', () => {
+    const p = PALETTE.dark;
+    expect(contrast(p.bar, p.hair)).toBeGreaterThanOrEqual(3);
+    expect(contrast('#FFFFFF', p.accent)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(p.yoursText, tinted(p.bg, p.accent, 0.16))).toBeGreaterThanOrEqual(4.5);
+  });
 });
 
 describe('accent themes', () => {
@@ -69,64 +60,61 @@ describe('accent themes', () => {
     return `#${((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0')}`;
   };
   for (const name of ['momentum', 'momentum-soft'] as const) {
-    for (const t of THEMES) {
-      const a = ACCENT_INKS[name][t];
-      const p = PALETTE[t];
-      it(`${name} ${t}: text on the fill, accent text and marks all read`, () => {
-        expect(contrast(a.onFill, a.fill)).toBeGreaterThanOrEqual(4.5);
-        for (const surface of [p.bg, p.tile, mix(p.bg, a.fill, a.tint)]) expect(contrast(a.text, surface)).toBeGreaterThanOrEqual(4.5);
-        for (const surface of [p.bg, p.tile]) expect(contrast(a.mark, surface)).toBeGreaterThanOrEqual(3);
-        expect(contrast(a.bar, p.hair)).toBeGreaterThanOrEqual(3);
-        // A switched-on toggle is the mark with a white knob on it.
-        expect(contrast('#FFFFFF', a.mark)).toBeGreaterThanOrEqual(3);
-      });
-      it(`${name} ${t}: tokens.css carries these values`, () => {
-        const sel = `:root[data-accent="${name}"]${t === 'dark' ? '[data-theme="dark"]' : ''} {`;
-        const start = css.indexOf(sel);
-        expect(start, sel).toBeGreaterThan(-1);
-        const own = css.slice(start, css.indexOf('}', start)).toUpperCase();
-        const base = css.slice(css.indexOf(`:root[data-accent="${name}"] {`)).toUpperCase();
-        const has = (token: string, hex: string) => own.includes(`${token}: ${hex}`) || (t === 'dark' && !own.includes(`${token}:`) && base.includes(`${token}: ${hex}`));
-        expect(has('--INDIGO', a.fill), 'fill').toBe(true);
-        expect(has('--ON-ACCENT', a.onFill), 'onFill').toBe(true);
-        expect(has('--ACCENT-MARK', a.mark), 'mark').toBe(true);
-        expect(has('--BAR', a.bar), 'bar').toBe(true);
-        expect(has('--INK-YOURS-TEXT', a.text), 'text').toBe(true);
-      });
-    }
+    const a = ACCENT_INKS[name].dark;
+    const p = PALETTE.dark;
+    it(`${name}: text on the fill, accent text and marks all read`, () => {
+      expect(contrast(a.onFill, a.fill)).toBeGreaterThanOrEqual(4.5);
+      for (const surface of [p.bg, p.tile, mix(p.bg, a.fill, a.tint)]) expect(contrast(a.text, surface)).toBeGreaterThanOrEqual(4.5);
+      for (const surface of [p.bg, p.tile]) expect(contrast(a.mark, surface)).toBeGreaterThanOrEqual(3);
+      expect(contrast(a.bar, p.hair)).toBeGreaterThanOrEqual(3);
+      // A switched-on toggle is the mark with a white knob on it.
+      expect(contrast('#FFFFFF', a.mark)).toBeGreaterThanOrEqual(3);
+    });
+    it(`${name}: tokens.css carries these values`, () => {
+      const start = css.indexOf(`:root[data-accent="${name}"] {`);
+      expect(start, name).toBeGreaterThan(-1);
+      const own = css.slice(start, css.indexOf('}', start)).toUpperCase();
+      const has = (token: string, hex: string) => own.includes(`${token}: ${hex}`);
+      expect(has('--INDIGO', a.fill), 'fill').toBe(true);
+      expect(has('--ON-ACCENT', a.onFill), 'onFill').toBe(true);
+      expect(has('--ACCENT-MARK', a.mark), 'mark').toBe(true);
+      expect(has('--BAR', a.bar), 'bar').toBe(true);
+      expect(has('--INK-YOURS-TEXT', a.text), 'text').toBe(true);
+    });
   }
 });
 
 describe('tokens.css', () => {
-  for (const t of THEMES) {
-    it(`${t} block carries the palette bg and tile`, () => {
-      const block = themeBlock(t).toLowerCase();
-      expect(block).toContain(PALETTE[t].bg.toLowerCase());
-      expect(block).toContain(PALETTE[t].tile.toLowerCase());
-    });
-  }
+  it('the root block carries the palette bg and tile', () => {
+    const block = themeBlock().toLowerCase();
+    expect(block).toContain(PALETTE.dark.bg.toLowerCase());
+    expect(block).toContain(PALETTE.dark.tile.toLowerCase());
+  });
+
+  it('has no light theme left', () => {
+    expect(css).not.toContain('[data-theme');
+    expect(css).not.toContain('color-scheme: light');
+  });
 
   it('has no per-tab page pattern', () => {
     expect(css).not.toContain('html[data-tab=');
   });
 
-  for (const t of THEMES) {
-    it(`${t} block carries the accent tokens`, () => {
-      const block = themeBlock(t).toLowerCase();
-      expect(block).toContain(`--indigo: ${PALETTE[t].accent.toLowerCase()}`);
-      expect(block).toContain(`--bar: ${PALETTE[t].bar.toLowerCase()}`);
-      expect(block).toContain(`--hair: ${PALETTE[t].hair.toLowerCase()}`);
-      expect(block).toContain('--yours-tint:');
-    });
-  }
+  it('the root block carries the accent tokens', () => {
+    const block = themeBlock().toLowerCase();
+    expect(block).toContain(`--indigo: ${PALETTE.dark.accent.toLowerCase()}`);
+    expect(block).toContain(`--bar: ${PALETTE.dark.bar.toLowerCase()}`);
+    expect(block).toContain(`--hair: ${PALETTE.dark.hair.toLowerCase()}`);
+    expect(block).toContain('--yours-tint:');
+  });
 
   it('has no obsidian token', () => {
     expect(css).not.toContain('--obsidian');
     expect(css).not.toContain('--color-obsidian');
   });
 
-  it('declares the indigo and coral surfaces after the dark block so they win by source order', () => {
-    const dark = css.indexOf('[data-theme="dark"] {');
+  it('declares the indigo and coral surfaces after the root block so they win by source order', () => {
+    const dark = css.indexOf(':root {\n  color-scheme: dark;');
     for (const s of ['indigo', 'coral']) {
       const at = css.indexOf(`[data-surface="${s}"]`);
       expect(at, s).toBeGreaterThan(dark);
@@ -134,30 +122,25 @@ describe('tokens.css', () => {
   });
 });
 
-describe('index.html pre-paint script', () => {
+describe('index.html', () => {
   const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8').toLowerCase();
-  it('uses the palette canvas for both modes', () => {
-    expect(html).toContain(`'${PALETTE.dark.bg.toLowerCase()}'`);
-    expect(html).toContain(`'${PALETTE.light.bg.toLowerCase()}'`);
-    expect(html).toContain(`content="${PALETTE.light.bg.toLowerCase()}"`);
+  it('paints the browser chrome in the dark canvas', () => {
+    expect(html).toContain(`content="${PALETTE.dark.bg.toLowerCase()}"`);
   });
-  it('reads matchMedia inside the try', () => {
-    const at = html.indexOf('matchmedia');
-    expect(at).toBeGreaterThan(html.indexOf('try {', html.indexOf('vekt.theme') - 200));
+  it('has no pre-paint theme script: no matchMedia, no stored theme', () => {
+    expect(html).not.toContain('matchmedia');
+    expect(html).not.toContain('vekt.theme');
   });
 });
 
 describe('goldText', () => {
-  for (const t of THEMES)
-    it(`${t} block carries the palette gold text`, () => {
-      expect(themeBlock(t).toLowerCase()).toContain(`--gold-text: ${PALETTE[t].goldText.toLowerCase()}`);
-    });
-  for (const t of THEMES) {
-    it(`${t} gold text reads at 4.5:1 on the canvas and the tile`, () => {
-      expect(contrast(PALETTE[t].goldText, PALETTE[t].bg)).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(PALETTE[t].goldText, PALETTE[t].tile)).toBeGreaterThanOrEqual(4.5);
-    });
-  }
+  it('the root block carries the palette gold text', () => {
+    expect(themeBlock().toLowerCase()).toContain(`--gold-text: ${PALETTE.dark.goldText.toLowerCase()}`);
+  });
+  it('gold text reads at 4.5:1 on the canvas and the tile', () => {
+    expect(contrast(PALETTE.dark.goldText, PALETTE.dark.bg)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(PALETTE.dark.goldText, PALETTE.dark.tile)).toBeGreaterThanOrEqual(4.5);
+  });
 });
 
 describe('readableOnDark', () => {
@@ -177,21 +160,46 @@ describe('readableOnDark', () => {
 });
 
 describe('type', () => {
-  it('caps the Chivo weight tokens at 600', () => {
+  it('caps the weight tokens at 600', () => {
     expect(css).toContain('--font-weight-bold: 600;');
     expect(css).toContain('--font-weight-extrabold: 600;');
     expect(css).toContain('--font-weight-black: 600;');
   });
 
-  it('has no 700-900 font-weight in tokens.css', () => {
-    expect(css).not.toMatch(/font-weight:\s*[7-9]00/);
+  // But the glass type scale's titles and big numbers, at 800 (owner 2026-12-14, see below).
+  it('has no 700-900 font-weight in tokens.css but .type-title and .type-number at 800', () => {
+    const scale = /\.type-(title|number) \{[^}]*\}/g;
+    expect([...css.matchAll(scale)].map((m) => /font-weight:\s*(\d+)/.exec(m[0])?.[1])).toEqual(['800', '800']);
+    expect(css.replace(scale, '')).not.toMatch(/font-weight:\s*[7-9]00/);
   });
 
-  // 200 is the thin VEKT word on the welcome poster (halftone round 2, owner 2026-12-13); nothing else uses it.
-  it('loads Chivo at 200, 400, 500 and 600 only', () => {
+  // The kit (design/) and the styles: no heavy weight anywhere but those two classes, in CSS rules, inline styles,
+  // SVG attributes or utilities (font-bold and the like render 600 through the theme, but say what they do not mean).
+  it('has no 700-900 weight in design/ or styles/ but .type-title and .type-number', () => {
+    const files = ['../design/', './'].flatMap((dir) => {
+      const root = new URL(dir, import.meta.url);
+      return (readdirSync(root, { recursive: true }) as string[]).filter((f) => /\.(css|tsx?)$/.test(f) && !/\.test\./.test(f)).map((f) => ({ name: `${dir}${f}`, text: readFileSync(new URL(f, root), 'utf8') }));
+    });
+    expect(files.length).toBeGreaterThan(30);
+    const heavy = /(font-weight:\s*|font:\s*(italic\s+)?)(700|800|900|bold|bolder)\b/;
+    const hits: string[] = [];
+    for (const { name, text } of files) {
+      if (name.endsWith('.css')) {
+        for (const [, selector, body] of text.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g))
+          if (heavy.test(body!) && !['.type-title', '.type-number'].includes(selector!.trim())) hits.push(`${name}: ${selector!.trim()}`);
+      } else {
+        const code = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+        for (const m of code.matchAll(/\bfont-(bold|extrabold|black)\b|font-\[(700|800|900)\]|fontWeight[=:]\s*\{?\s*['"]?(700|800|900|bold)\b|font-weight:\s*(700|800|900|bold)\b/g)) hits.push(`${name}: ${m[0]}`);
+      }
+    }
+    expect(hits).toEqual([]);
+  });
+
+  // 200 is the thin VEKT word on the welcome poster (halftone round 2, owner 2026-12-13); nothing else uses it. 800 is the weight of
+  // titles and big numbers (owner 2026-12-14).
+  it('loads Bricolage Grotesque from 200 to 800 only', () => {
     const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
-    expect(html).toContain('family=Chivo:wght@200;400;500;600&');
-    expect(html).not.toContain(';600;700');
+    expect(html).toContain('family=Bricolage+Grotesque:opsz,wght@12..96,200..800&');
   });
 });
 
@@ -219,12 +227,6 @@ describe('buttons', () => {
     const disabled = block('.vekt-cta:disabled');
     expect(disabled).toContain('--cta-bg: var(--tile)');
     expect(disabled).not.toMatch(/--cta-bg:[^;]*indigo/);
-  });
-
-  it('.vekt-key is a plain round tool that never turns indigo on press', () => {
-    const key = block('.vekt-key');
-    expect(key).toContain('--cta-bg: var(--bg)');
-    expect(key).toContain('--cta-bg-press: var(--tile)');
   });
 
   it('active chips use accent text, not the raw indigo fill', () => {

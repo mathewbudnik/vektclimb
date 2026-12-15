@@ -34,15 +34,16 @@ const NEED = { '4': 3, '5': 1, '7': 1 };
 const noop = () => undefined;
 const card = (over: Partial<Parameters<typeof AutoCard>[0]> = {}) =>
   renderToStaticMarkup(
-    <AutoCard wall={wall({ id: '6' })} size={6} onSize={noop} counts={SIX} colors={COLOURS} need={NEED} after={{ '4': 5 }} targets={TARGETS} edited={false} onEdit={noop} onRefill={noop} {...over}>
+    <AutoCard size={6} onSize={noop} counts={SIX} colors={COLOURS} need={NEED} after={{ '4': 5 }} targets={TARGETS} edited={false} onEdit={noop} onRefill={noop} {...over}>
       <div data-grid="yes">grid</div>
     </AutoCard>,
   );
 
 describe('AutoCard', () => {
-  it('reads "Zone 6 · 6 climbs" with a stepper', () => {
+  it('reads "6 climbs" with a stepper (the wall is named by the heading above it)', () => {
     const html = card();
-    expect(html).toContain('Zone 6 · 6 climbs');
+    expect(html).toContain('>6 climbs</h3>');
+    expect(html).not.toContain('Zone 6');
     expect(html).toContain('aria-label="Fewer climbs"');
     expect(html).toContain('aria-label="More climbs"');
   });

@@ -20,18 +20,34 @@ export function haptic(kind: HapticKind): void {
   lastAt = now;
   // iPhones have no navigator.vibrate: the app's own haptics engine answers there (a no-op on the web).
   void nativeHaptic(kind === 'tick' ? 'light' : kind === 'commit' ? 'medium' : 'success');
+  vibrate(PATTERNS[kind]);
+}
+
+function vibrate(pattern: number | number[]): void {
   try {
     if (
       typeof navigator !== 'undefined' &&
       typeof navigator.vibrate === 'function' &&
       (navigator.userActivation?.hasBeenActive ?? true)
     ) {
-      navigator.vibrate(PATTERNS[kind]);
+      navigator.vibrate(pattern);
     }
   } catch {
     // Unsupported or blocked: feedback is best-effort.
   }
 }
+
+/**
+ * The glass kit's two feels, named after Capacitor Haptics: a light impact when a finger lands on a control, and a
+ * selection tick when a hold opens a menu or a menu row is picked. Native haptics in the app, navigator.vibrate on the web.
+ */
+export const haptics = {
+  impactLight: (): void => haptic('tick'),
+  selectionChanged: (): void => {
+    void nativeHaptic('selection');
+    vibrate(4);
+  },
+};
 
 /** What a touch on this element should feel like: a tick for toggles and tabs, firmer for a main action. */
 export function touchKind(target: Element | null): HapticKind | null {

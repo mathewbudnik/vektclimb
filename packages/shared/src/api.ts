@@ -783,6 +783,8 @@ export const ProgressSchema = z.object({
     weekRun: WeekRunSchema.nullable(),
   }),
   currentRun: z.number().int(),
+  /** Every wall the player has ever sent on (a live send, as stored: `wall` is the wall's name), once each. Older payloads have none. */
+  wallsSent: z.array(z.object({ gym: z.custom<GymSlug>(isGymSlug), wall: z.string() })).default([]),
 });
 export type PyramidRow = z.infer<typeof PyramidRowSchema>;
 export type Pyramid = z.infer<typeof PyramidSchema>;
@@ -873,9 +875,27 @@ export type Projects = z.infer<typeof ProjectsSchema>;
 
 // ---------- GET /api/me/sent ----------
 
-/** The climbs still on one gym's walls that the player has sent at least once. */
-export const SentSchema = z.object({ climbIds: z.array(z.string()) });
+/** The climbs still on one gym's walls that the player has sent at least once; `flashedIds` is the subset they flashed. */
+export const SentSchema = z.object({ climbIds: z.array(z.string()), flashedIds: z.array(z.string()).default([]) });
 export type Sent = z.infer<typeof SentSchema>;
+
+// ---------- GET /api/gyms/:slug/popularity ----------
+
+/** Public: how many real sends each live climb had in the last 7 days. Counts only, no names. Climbs with none are absent. */
+export const GymPopularitySchema = z.object({ since: z.string(), climbs: z.record(z.string(), z.number().int()) });
+export type GymPopularity = z.infer<typeof GymPopularitySchema>;
+
+// ---------- GET /api/gyms/:slug/crew-tonight ----------
+
+/** The viewer's crew's sends at this gym today (gym time): sends per climb, total sends, and how many climbers. */
+export const CrewTonightSchema = z.object({ climbs: z.record(z.string(), z.number().int()), sends: z.number().int(), climbers: z.number().int() });
+export type CrewTonight = z.infer<typeof CrewTonightSchema>;
+
+// ---------- GET /api/gyms/:slug/friends-tonight ----------
+
+/** The people the viewer follows, at one gym today (gym time): sends per climb, total sends, and how many of them climbed. Counts only; the viewer's own sends are not in it. */
+export const FriendsTonightSchema = CrewTonightSchema;
+export type FriendsTonight = z.infer<typeof FriendsTonightSchema>;
 
 // ---------- POST /api/climbs/:id/scout ----------
 
@@ -1021,5 +1041,10 @@ export const ClimbPageSchema = z.object({
   live: z.boolean(),
   /** The viewer's ratings block (K7); null when signed out. */
   rating: ClimbRatingSchema.nullable(),
+  /**
+   * The climbers' average stars and how many rated, for everyone, signed out too (owner 2026-12-14): present once
+   * RATING_MIN_VOTES climbers have rated the climb, null below that. Optional, so older answers still parse.
+   */
+  crowdStars: z.object({ average: z.number(), count: z.number().int() }).nullable().optional(),
 });
 export type ClimbPage = z.infer<typeof ClimbPageSchema>;

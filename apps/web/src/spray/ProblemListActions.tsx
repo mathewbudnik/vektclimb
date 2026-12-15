@@ -2,15 +2,20 @@
 // sheet toggles it in your lists (and the gym's, for staff) and makes a new private list. Game-free. `ProblemListActionsView` is router-free.
 import type { SprayProblemLists } from '@vekt/shared';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { GlassButton } from '../design/GlassButton';
 import { pill } from '../design/pill';
+import { RemixIcon } from '../design/remixIcons';
 import { FIELD } from '../lists/styles';
-import { Sheet } from '../safety/PersonMenu';
+import { SpraySheet } from './SpraySheet';
 import { FOCUS_RING } from './chipStyle';
 import * as copy from './listsCopy';
 import { useListActions, useProblemLists } from './useSprayLists';
+import { GLASS_PILL, useSprayGlass } from './glass';
 
 const BTN = `${pill} px-4 disabled:opacity-40 ${FOCUS_RING}`;
 const ROW = `${BTN} w-full justify-center whitespace-nowrap`;
+/** Map-first: the same row of actions in glass. */
+const GLASS_ROW = `${GLASS_PILL} w-full whitespace-nowrap`;
 const PRESSED = 'aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg aria-pressed:focus-visible:outline-bg aria-pressed:focus-visible:ring-2 aria-pressed:focus-visible:ring-fg';
 const BOX = 'size-5 shrink-0 accent-[var(--fg)] outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg';
 
@@ -31,13 +36,26 @@ export function ProblemListActionsView({
   like: ReactNode;
 }) {
   const off = offline || busy || data === null;
+  const glass = useSprayGlass();
   return (
     <div data-list-actions className="flex flex-col gap-1 px-4 pt-3">
+      {glass ? (
+        // Map-first: glass with the kit's press; Saved carries a check.
+        <div className={`grid gap-2 ${like ? 'grid-cols-3' : 'grid-cols-2'}`}>
+          <GlassButton shape="capsule" lens={false} aria-haspopup="dialog" disabled={off} onClick={onOpenSheet} className={GLASS_ROW}>{copy.addToList}</GlassButton>
+          {like}
+          <GlassButton shape="capsule" lens={false} aria-pressed={data?.saved ?? false} disabled={off} onClick={() => data && onSave(!data.saved)} className={`${GLASS_ROW} gap-1.5`}>
+            {data?.saved && <RemixIcon name="check" className="size-4" />}
+            {data?.saved ? copy.savedWord : copy.saveWord}
+          </GlassButton>
+        </div>
+      ) : (
       <div className={`grid gap-2 ${like ? 'grid-cols-3' : 'grid-cols-2'}`}>
         <button type="button" aria-haspopup="dialog" disabled={off} onClick={onOpenSheet} className={ROW}>{copy.addToList}</button>
         {like}
         <button type="button" aria-pressed={data?.saved ?? false} disabled={off} onClick={() => data && onSave(!data.saved)} className={`${ROW} ${PRESSED}`}>{data?.saved ? copy.savedWord : copy.saveWord}</button>
       </div>
+      )}
       {offline && <p role="status" className="text-[13px] text-fg-muted">{copy.offlineLists}</p>}
     </div>
   );
@@ -63,15 +81,17 @@ function ListRows({ rows, has, busy, onToggle }: { rows: Row[]; has: (r: Row) =>
 /** The climber's lists plus the ones just made here; a refetch brings those back, so each shows once. */
 export const ownRows = (rows: Row[], made: Row[]): Row[] => [...rows, ...made.filter((m) => !rows.some((r) => r.id === m.id))];
 
-/** The Add to list sheet. A tap on a row adds or takes out at once; the row shows the answer. */
-export function AddToListSheet({ data, problemId, wallId, offline, onClose }: { data: SprayProblemLists; problemId: string; wallId: string; offline: boolean; onClose: () => void }) {
+/**
+ * The Add to list state and calls: the plain sheet's and the map-first page's (ProblemSheet.tsx). A tap on a row adds or
+ * takes out at once; the row shows the answer. The id of a new list is made once, so a retry after a lost answer can't make two.
+ */
+export function useAddToList(data: SprayProblemLists, problemId: string, wallId: string, offline: boolean) {
   const actions = useListActions();
   const [has, setHas] = useState<Record<string, boolean>>({});
   const [made, setMade] = useState<Row[]>([]);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
-  // The id of a new list is made once, so a retry after a lost answer can't make two.
   const newId = useRef<string>(crypto.randomUUID());
   const rows = data.lists.filter((l) => l.kind !== 'benchmarks');
   const mine = ownRows(rows.filter((l) => l.kind === 'personal'), made);
@@ -94,8 +114,8 @@ export function AddToListSheet({ data, problemId, wallId, offline, onClose }: { 
     }
   }
 
-  async function make(e: FormEvent) {
-    e.preventDefault();
+  async function make(e?: FormEvent) {
+    e?.preventDefault();
     const n = name.trim();
     if (busy || !n || offline) return;
     setBusy('new');
@@ -114,8 +134,15 @@ export function AddToListSheet({ data, problemId, wallId, offline, onClose }: { 
     }
   }
 
+  return { mine, gym, checked, toggle, make, name, setName, busy, error };
+}
+
+/** The Add to list sheet. */
+export function AddToListSheet({ data, problemId, wallId, offline, onClose }: { data: SprayProblemLists; problemId: string; wallId: string; offline: boolean; onClose: () => void }) {
+  const { mine, gym, checked, toggle, make, name, setName, busy, error } = useAddToList(data, problemId, wallId, offline);
+
   return (
-    <Sheet title={copy.sheetTitle} onClose={onClose}>
+    <SpraySheet title={copy.sheetTitle} onClose={onClose}>
       <div className="flex max-h-[calc(85dvh-5rem)] flex-col gap-4 overflow-y-auto pb-2">
         {mine.length > 0 ? (
           <section aria-labelledby="atl-mine" className="flex flex-col">
@@ -141,7 +168,7 @@ export function AddToListSheet({ data, problemId, wallId, offline, onClose }: { 
         {offline && <p role="status" className="text-[13px] text-fg-muted">{copy.offlineLists}</p>}
         {error && <p role="alert" className="text-[15px]">{error}</p>}
       </div>
-    </Sheet>
+    </SpraySheet>
   );
 }
 

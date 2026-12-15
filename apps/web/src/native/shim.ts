@@ -122,7 +122,7 @@ const installPermissionsPolyfill = (queryGeolocation?: () => Promise<PermissionS
 
 export async function installNativeShim(): Promise<void> {
   if (!isNative()) return;
-  // Bundled Chivo for the app; MODE is a build-time constant, so the web build drops this import.
+  // Bundled Bricolage Grotesque for the app; MODE is a build-time constant, so the web build drops this import.
   if (import.meta.env.MODE === 'ios' || import.meta.env.MODE === 'android') await import('./fonts');
   await loadToken();
   const shim = installShim({

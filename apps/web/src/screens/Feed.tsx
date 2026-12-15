@@ -6,6 +6,8 @@ import { useState, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
 import { PhotoHeader } from '../design/Photo';
 import { InboxBell } from '../inbox/InboxBell';
+import { mapFirstOn } from '../map/mapFirst';
+import { FeedSheetPage } from '../mapfirst/sheets/FeedSheet';
 import { useMe } from '../session';
 import { Checklist } from '../feed/Checklist';
 import { CrewJoin } from '../feed/CrewJoin';
@@ -135,7 +137,16 @@ function Body({ children }: { children: ReactNode }) {
   return <div className="mx-auto flex w-full max-w-xl flex-col lg:py-4">{children}</div>;
 }
 
+/**
+ * Map-first (switch on): the feed is a sheet over the map, shown in place here, for every view: Crew and This gym open
+ * it too (crews are parked, so the sheet has the Following view only). Switch off: the page as before.
+ */
 export function FeedScreen() {
+  if (mapFirstOn()) return <FeedSheetPage />;
+  return <FeedPage />;
+}
+
+function FeedPage() {
   const me = useMe();
   const user = me.data ?? undefined;
   const router = useRouter();

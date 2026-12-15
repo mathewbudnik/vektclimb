@@ -6,20 +6,18 @@ import { DELETE_WORD, type SetterRole, type SetterSet, type SetterWall } from '@
 import { AddClimbDialog } from '../AddClimbDialog';
 import { SetterError, useSetterGym } from '../api';
 import { deleteSet, wallLabel } from '../apiAdmin';
-import { input } from '../fields';
+import { GlassButton } from '../../design/GlassButton';
+import { RemixIcon } from '../../design/remixIcons';
+import { SheetRow } from '../../design/sheetKit';
+import { Btn, Field, Rows, input } from '../fields';
 import { nClimbs } from '../grades';
-import { primary } from '../SetterShell';
 import { Sheet } from '../Sheet';
-import { ZoneIcon } from '../zone/icons';
 
 /**
  * `part`: 'add' is the header's + icon; 'delete' is the red last row of the ⋮ sheet. Pass `onDelete` when the row sits in
  * a sheet that closes on tap: the screen then opens `DeleteSheet` itself, so the confirm outlives the menu.
  */
 type Props = { slug: string; role: SetterRole; wall: SetterWall; set: SetterSet | null; refresh: () => void; part?: 'add' | 'delete'; onDelete?: () => void };
-
-const iconButton = 'inline-flex size-11 shrink-0 items-center justify-center rounded-full text-fg hover:bg-tile disabled:opacity-40';
-const menuRow = 'flex min-h-12 w-full items-center gap-4 px-5 text-left text-[16px] font-semibold text-ink-vermilion-text hover:bg-tile';
 
 /** What deleting does to this set, in words, for the confirm. */
 export function deleteWords(set: SetterSet, wallName: string): { title: string; body: string } {
@@ -57,19 +55,17 @@ export function DeleteSheet({ set, wallName, onDone, onClose }: { set: SetterSet
   };
   return (
     <Sheet label={words.title} onClose={onClose}>
-      <h2 className="text-[17px] font-semibold">{words.title}?</h2>
+      <h2 className="type-title">{words.title}?</h2>
       <p className="text-[15px] text-fg-muted">{words.body}</p>
-      <label className="flex flex-col gap-1 text-[15px] font-semibold">
-        Type “{DELETE_WORD}” to confirm
+      <Field label={`Type “${DELETE_WORD}” to confirm`}>
         <input className={input} value={typed} onChange={(e) => setTyped(e.target.value)} autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false} />
-      </label>
+      </Field>
       {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
-      <button type="button" className={`${primary} !bg-ink-vermilion-text`} disabled={busy || typed.trim().toLowerCase() !== DELETE_WORD} onClick={() => void go()}>
-        {words.title}
-      </button>
-      <button type="button" className="min-h-11 text-[15px] font-semibold text-fg-muted" onClick={onClose}>
-        Cancel
-      </button>
+      <div className="flex gap-2">
+        <Btn kind="danger" className="flex-1" disabled={busy || typed.trim().toLowerCase() !== DELETE_WORD} onClick={() => void go()}>
+          {words.title}
+        </Btn>
+      </div>
     </Sheet>
   );
 }
@@ -85,15 +81,20 @@ export function WallHeaderActions({ slug, role, wall, set, refresh, part, onDele
   return (
     <>
       {part !== 'delete' && set.status !== 'past' && (
-        <button type="button" className={iconButton} aria-label="Add one climb" title="Add one climb" onClick={() => setAdding(true)}>
-          <ZoneIcon name="add" className="size-6" />
-        </button>
+        <GlassButton lens={false} className="size-11 shrink-0" aria-label="Add one climb" title="Add one climb" onClick={() => setAdding(true)}>
+          <RemixIcon name="add" className="size-6" />
+        </GlassButton>
       )}
       {part !== 'add' && role === 'admin' && (
-        <button type="button" className={menuRow} onClick={() => (onDelete ? onDelete() : setDeleting(true))}>
-          <ZoneIcon name="delete" className="size-5 shrink-0" />
-          {set.status === 'pending' ? 'Delete this plan' : 'Delete this set'}
-        </button>
+        // The kit's row in a group of its own, red as every destructive action (SheetRow takes its colour from here).
+        <Rows className="text-ink-vermilion-text">
+          <SheetRow
+            title={set.status === 'pending' ? 'Delete this plan' : 'Delete this set'}
+            leading={<RemixIcon name="deleteBin" className="size-5" />}
+            chevron={false}
+            onTap={() => (onDelete ? onDelete() : setDeleting(true))}
+          />
+        </Rows>
       )}
       {adding && (
         <AddClimbDialog

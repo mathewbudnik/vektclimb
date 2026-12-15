@@ -8,7 +8,7 @@ of a real climber, and none shows a real route or boulder.** The four `climb-*` 
 only "the kind of climb" the owner described (steep overhanging rock, climber mid-move). Do not
 caption them with a route name. Pictures of real climbs need photos the owner supplies.
 
-Each picture has a `-light.jpg` and a `-dark.jpg` (dark uses near-black dots on a deeper indigo).
+Each picture has a `-dark.jpg` (near-black dots on a deeper indigo). The app is dark only (2026-12-14), so the `-light.jpg` of the four pictures it uses was deleted; the rest still have one, unused.
 All are 900 px wide JPGs; `hand-crimp` is square (900 x 900), the rest are 4:5 (900 x 1117).
 Use them as full-bleed `background-size: cover` images; they are not transparent.
 

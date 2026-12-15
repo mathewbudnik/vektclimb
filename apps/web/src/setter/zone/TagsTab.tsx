@@ -4,7 +4,7 @@ import { TAG_TYPE_NAMES, type TagType } from '@vekt/shared';
 import type { TagCounts } from './tabData';
 
 // The tag sheet's chip, so a picked group looks like a picked tag.
-const chip = 'inline-flex min-h-11 items-center rounded-full border border-hair-strong px-4 text-[15px] font-semibold aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg';
+const chip = 'vekt-press inline-flex min-h-11 items-center rounded-full bg-white/[0.06] px-4 text-[15px] font-semibold text-[#A9A8B0] aria-pressed:bg-white/[0.16] aria-pressed:text-fg';
 // A group named in the gym's tags, else (before they load: terrain, holds) the word with a capital.
 const groupName = (g: string) => TAG_TYPE_NAMES[g as TagType] ?? g.charAt(0).toUpperCase() + g.slice(1);
 
@@ -27,8 +27,8 @@ export function TagsView({ counts, group: picked, onGroup }: { counts: TagCounts
         {rows.map((r) => (
           <li key={r.tag} className="grid grid-cols-[7.5rem_1fr_2rem] items-center gap-3">
             <span className="truncate text-[14px]">{r.label}</span>
-            <span className="h-1.5 overflow-hidden rounded-full bg-tile" aria-hidden="true">
-              <span className="block h-full rounded-full bg-fg" style={{ width: `${(r.count / max) * 100}%` }} />
+            <span className="h-1.5 overflow-hidden rounded-full bg-white/[0.08]" aria-hidden="true">
+              <span className="block h-full rounded-full bg-[var(--setter-accent)]" style={{ width: `${(r.count / max) * 100}%` }} />
             </span>
             <span className="text-right text-[13px] tabular-nums text-fg-muted">{r.count}</span>
           </li>

@@ -4,7 +4,9 @@ import { FloorLayer, MapPatterns, transformOf } from './GymMap';
 import { GYM_SHEET_FRAC } from './GymSheet';
 import { DEFAULT_ANGLE } from './camera';
 import { GRID, RESERVE_BOTTOM, project, viewsFor } from './geometry';
+import { mapFirstOn } from './mapFirst';
 import type { Pt } from './model';
+import '../design/glass.css';
 
 export { BUNDLED_FLOOR };
 
@@ -46,7 +48,10 @@ export function FloorOnly({ floor }: { floor: BundledFloor }) {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const view = useMemo(() => (size ? viewsFor(floor.world, size, false, reserveFor(size)).open : null), [size, floor]);
+  // The map-first map's floor (HybridFloor) while it loads, so the floor does not change look when the walls arrive. That
+  // map has no gym sheet, so the floor takes the whole screen between the top bar and the dock.
+  const hybrid = useMemo(mapFirstOn, []);
+  const view = useMemo(() => (size ? viewsFor(floor.world, size, false, hybrid ? 0 : reserveFor(size)).open : null), [size, floor, hybrid]);
   const zones = useMemo(() => floor.zones.map((zone, i) => ({ id: `zone-${i}`, zone })), [floor]);
   const emphasis = useMemo(() => new Map<string, 'hover' | 'muted'>(), []);
   const liveRef = useRef<((a: number | null) => void) | null>(null);
@@ -56,7 +61,7 @@ export function FloorOnly({ floor }: { floor: BundledFloor }) {
         <svg className="absolute inset-0 size-full overflow-visible" style={{ ['--ik' as string]: String(1 / view.k) }}>
           <MapPatterns k={view.k} />
           <g transform={transformOf(view)}>
-            <FloorLayer floor={floor.plate} lines={floor.lines} walls={zones} emphasis={emphasis} dimmed={false} areaDim={false} angle={floor.angle ?? DEFAULT_ANGLE} liveRef={liveRef} />
+            <FloorLayer floor={floor.plate} lines={floor.lines} walls={zones} emphasis={emphasis} dimmed={false} areaDim={false} angle={floor.angle ?? DEFAULT_ANGLE} liveRef={liveRef} hybrid={hybrid} />
           </g>
         </svg>
       )}
@@ -64,8 +69,24 @@ export function FloorOnly({ floor }: { floor: BundledFloor }) {
   );
 }
 
-/** The same place the gym sheet takes: under the map on a phone, down the right edge on a wide screen. */
+/**
+ * The same place the gym sheet takes: under the map on a phone, down the right edge on a wide screen. Map-first has no gym
+ * sheet: there it is a small glass card (the kit's menu glass, as the zone card) just above the dock, over the floor.
+ */
 export function StatePanel({ name, busy, children }: { name: string; busy?: boolean; children?: React.ReactNode }) {
+  const glass = useMemo(mapFirstOn, []);
+  if (glass)
+    return (
+      <section
+        aria-label="Gym"
+        aria-busy={busy || undefined}
+        data-state-card
+        className="vekt-glass-menu absolute bottom-[calc(max(20px,env(safe-area-inset-bottom))+64px)] left-1/2 z-10 w-[min(340px,calc(100%-32px))] -translate-x-1/2 rounded-[22px] px-4 pt-3.5 pb-3"
+      >
+        <h2 className="type-title text-[22px] leading-[1.2]">{name}</h2>
+        {children}
+      </section>
+    );
   return (
     <section
       aria-label="Gym"

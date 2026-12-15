@@ -7,9 +7,11 @@ import { gymInfo, holdName, isGymSlug, type ListItem, type ListPage as ListData 
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { dotColours } from '../climb/ClimbScreen';
 import { Frame } from '../design/Frame';
-import { Icon } from '../design/icons';
+import { RemixIcon } from '../design/remixIcons';
 import { pill } from '../design/pill';
 import { ShareNote, useShare } from '../feed/ShareNote';
+import { mapFirstOn } from '../map/mapFirst';
+import { ProjectsSheetPage } from '../mapfirst/sheets/ProjectsSheet';
 import { Switch } from '../push/NotificationSettings';
 import { Sheet } from '../safety/PersonMenu';
 import { ReportSheet } from '../safety/ReportSheet';
@@ -273,7 +275,7 @@ function BackButton({ go }: { go: (href: string) => void }) {
   const router = useRouter();
   return (
     <button type="button" aria-label="Back" onClick={() => (window.history.length > 1 ? router.history.back() : go('/lists'))} className="vekt-press grid size-11 place-items-center">
-      <Icon name="arrowLeft" className="size-6" />
+      <RemixIcon name="arrowLeft" className="size-6" />
     </button>
   );
 }
@@ -282,6 +284,8 @@ export function ListPage() {
   const router = useRouter();
   const { id } = useParams({ from: '/lists/$id' });
   const go = (href: string) => void router.navigate({ href });
+  // Map-first (switch on): the list opens inside the Projects sheet. Switch off: the page as before.
+  if (mapFirstOn()) return <ProjectsSheetPage list={id} />;
   return <ListView id={id} go={go} back={<BackButton go={go} />} />;
 }
 

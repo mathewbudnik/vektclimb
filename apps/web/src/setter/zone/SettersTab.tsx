@@ -10,7 +10,7 @@ export function SettersView({ cards, kind }: { cards: SetterCard[]; kind: WallKi
   return (
     <ul className="grid grid-cols-1 gap-3 px-4 pb-2 md:grid-cols-2 lg:px-0 xl:grid-cols-3">
       {cards.map((c) => (
-        <li key={c.id ?? 'none'} className="flex flex-col gap-2 rounded-lg border border-hair p-3">
+        <li key={c.id ?? 'none'} className="flex flex-col gap-2 rounded-[16px] bg-white/[0.06] p-3">
           <p className="flex items-baseline justify-between gap-2">
             <span className={`truncate text-[15px] font-semibold ${c.id === null ? 'text-fg-muted' : ''}`}>{c.name}</span>
             <span className="shrink-0 text-[15px] tabular-nums text-fg-muted">{nClimbs(c.count)}</span>

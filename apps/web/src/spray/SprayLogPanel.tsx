@@ -3,12 +3,13 @@
 // climb page's game-off one (a haptic and a Sent line), not the game's helix. Game-free.
 import { gradeLabelOf, type SprayLogResult, type SprayProblem, type SpraySocial } from '@vekt/shared';
 import { useEffect, useRef, useState } from 'react';
+import { GlassButton } from '../design/GlassButton';
 import { pressFeedback } from '../design/haptics';
 import { pill } from '../design/pill';
 import { RemixIcon } from '../design/remixIcons';
 import { GYM_TZ } from '../feed/cards/parts';
 import { LogWhenPicker } from '../log/LogWhenPicker';
-import { Sheet } from '../safety/PersonMenu';
+import { SpraySheet } from './SpraySheet';
 import { CrowdGrade } from './CrowdGrade';
 import { earliestDay, gymToday, type LogWhen } from '../log/checkIn';
 import { FOCUS_RING } from './chipStyle';
@@ -16,10 +17,13 @@ import type { PendingLog } from './logQueue';
 import { changeVote, hiddenNoLog, like, liked, logButtons, logError, logGroup, queued, sendsLine, sentLine, sentOn, skip, voteAsk, voteButton, voteSaved, removeVote } from './socialCopy';
 import { VOTE_GRADES, canFlash, logBody, radioStep, tickOf, voteControls } from './socialState';
 import { useLike, useLogActions, useVote } from './useSocial';
+import { CHOICE_GLASS, CHOICE_PICKED, GLASS_PILL, GLASS_TAP, useSprayGlass } from './glass';
+import { GlassWhen } from './glassRows';
 
 const ACTION = `vekt-press inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full border border-hair-strong px-4 text-[15px] font-semibold disabled:opacity-40 ${FOCUS_RING}`;
+/** Map-first: the log sheet's buttons in glass (GlassButton gives the kit's press). */
+const GLASS_ACTION = `${GLASS_PILL} gap-1.5`;
 const VOTE_CHIP = `vekt-press inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-hair-strong px-3 text-[15px] font-semibold ${FOCUS_RING} aria-checked:border-fg aria-checked:bg-fg aria-checked:text-bg aria-checked:focus-visible:outline-bg aria-checked:focus-visible:ring-2 aria-checked:focus-visible:ring-fg`;
-
 /** The check and the word, fading in over 120 ms for anyone who has not asked for less motion. */
 export function TickLine({ result }: { result: SprayLogResult }) {
   return (
@@ -34,14 +38,29 @@ export function TickLine({ result }: { result: SprayLogResult }) {
 export function VoteStep({ value, onVote, onSkip }: { value: number | null; onVote: (grade: number) => void; onSkip: () => void }) {
   const chips = useRef<(HTMLButtonElement | null)[]>([]);
   const stop = value ?? 0;
+  const glass = useSprayGlass();
+  const skipButton = (
+    <button type="button" onClick={onSkip} className={glass ? GLASS_TAP : `vekt-press inline-flex min-h-11 shrink-0 items-center px-2 text-[15px] font-medium underline underline-offset-4 ${FOCUS_RING}`}>
+      {skip}
+    </button>
+  );
   return (
     <div data-vote-step className="flex flex-col gap-2">
-      <p id="spray-vote-ask" className="text-[15px] font-semibold">{voteAsk}</p>
+      {glass ? (
+        // Map-first: Skip beside the question, so the grades scroll edge to edge of the sheet (its 20 px padding undone) with
+        // room for the glass shadows; a narrower scroller clipped them into a dark band.
+        <div className="flex items-center justify-between gap-3">
+          <p id="spray-vote-ask" className="text-[15px] font-semibold">{voteAsk}</p>
+          {skipButton}
+        </div>
+      ) : (
+        <p id="spray-vote-ask" className="text-[15px] font-semibold">{voteAsk}</p>
+      )}
       <div className="flex items-center gap-2">
         <div
           role="radiogroup"
           aria-label={voteAsk}
-          className="flex min-w-0 flex-1 gap-2 overflow-x-auto"
+          className={glass ? '-mx-5 -my-3 flex min-w-0 flex-1 gap-2 overflow-x-auto px-5 py-4 [scrollbar-width:none]' : 'flex min-w-0 flex-1 gap-2 overflow-x-auto'}
           onKeyDown={(e) => {
             const at = chips.current.findIndex((c) => c === document.activeElement);
             const to = radioStep(at < 0 ? stop : at, e.key, VOTE_GRADES.length);
@@ -60,21 +79,20 @@ export function VoteStep({ value, onVote, onSkip }: { value: number | null; onVo
               aria-checked={value === g}
               tabIndex={g === stop ? 0 : -1}
               onClick={() => onVote(g)}
-              className={VOTE_CHIP}
+              className={glass ? CHOICE_GLASS : VOTE_CHIP}
+              style={glass && value === g ? CHOICE_PICKED : undefined}
             >
               V{g}
             </button>
           ))}
         </div>
-        <button type="button" onClick={onSkip} className={`vekt-press inline-flex min-h-11 shrink-0 items-center px-2 text-[15px] font-medium underline underline-offset-4 ${FOCUS_RING}`}>
-          {skip}
-        </button>
+        {!glass && skipButton}
       </div>
     </div>
   );
 }
 
-type Done = 'send' | 'flash' | null;
+export type Done = 'send' | 'flash' | null;
 type BarProps = {
   problem: SprayProblem;
   social: SpraySocial | undefined;
@@ -85,7 +103,7 @@ type BarProps = {
 };
 
 /** What shows as sent: the server's state, a tap the server hasn't answered into it yet, or a log waiting on this phone. */
-function sentState(social: SpraySocial | undefined, pending: PendingLog[], done: Done) {
+export function sentState(social: SpraySocial | undefined, pending: PendingLog[], done: Done) {
   const waiting = pending.some((p) => p.body.result !== 'attempt');
   const sent = waiting || social?.you.sent === true || done !== null;
   const result: SprayLogResult = done ?? (social?.you.flashed ? 'flash' : 'send');
@@ -111,6 +129,7 @@ export function LogSheetBody({ problem, social, pending, done, onDone, onClose, 
   const today = gymToday(GYM_TZ);
   const { waiting, sent, result: sentResult } = sentState(social, pending, done);
   const sentLog = you?.logs.find((l) => l.result !== 'attempt');
+  const glass = useSprayGlass();
 
   async function tap(result: SprayLogResult) {
     if (busy) return;
@@ -149,7 +168,8 @@ export function LogSheetBody({ problem, social, pending, done, onDone, onClose, 
   }
 
   return (
-    <div data-spray-log className="flex flex-col gap-3 pb-2">
+    // Map-first it is a page of the problem sheet: it pads itself, and its Day row spans the sheet as the kit's rows do.
+    <div data-spray-log className={`flex flex-col gap-3 pb-2 ${glass ? 'px-5' : ''}`}>
       {sent && (
         <div className="flex flex-col gap-0.5">
           <TickLine result={sentResult} />
@@ -157,7 +177,31 @@ export function LogSheetBody({ problem, social, pending, done, onDone, onClose, 
           {waiting && <p role="status" className="text-[13px] text-fg-muted">{queued}</p>}
         </div>
       )}
-      <LogWhenPicker value={when} onChange={setWhen} min={earliestDay(problem.publishedAt, GYM_TZ)} max={today} />
+      {glass ? (
+        <div className="-mx-5 -mt-3 mb-2">
+          <GlassWhen value={when} onChange={setWhen} min={earliestDay(problem.publishedAt, GYM_TZ)} max={today} />
+        </div>
+      ) : (
+        <LogWhenPicker value={when} onChange={setWhen} min={earliestDay(problem.publishedAt, GYM_TZ)} max={today} />
+      )}
+      {glass ? (
+        // Map-first: glass with the kit's press; Sent it is the one filled action, as the tick that opened this sheet.
+        <div role="group" aria-label={logGroup} className="flex flex-wrap items-center gap-2">
+          <GlassButton shape="capsule" lens={false} data-log-sent="" disabled={busy} onPointerDownCapture={() => pressFeedback('tick')} onClick={() => void tap('send')} className={`${GLASS_ACTION} ${sent ? 'text-fg-muted' : 'vekt-glass-fill px-5'}`}>
+            {sent && <RemixIcon name="check" className="size-4" />}
+            {logButtons.sentIt}
+          </GlassButton>
+          {canFlash(social, pending) && done === null && (
+            <GlassButton shape="capsule" lens={false} data-log-flash="" disabled={busy} onPointerDownCapture={() => pressFeedback('tick')} onClick={() => void tap('flash')} className={GLASS_ACTION}>
+              <RemixIcon name="flash" className="size-4" />
+              {logButtons.flash}
+            </GlassButton>
+          )}
+          <GlassButton shape="capsule" lens={false} data-log-attempt="" disabled={busy} onPointerDownCapture={() => pressFeedback('tick')} onClick={() => void tap('attempt')} className={GLASS_ACTION}>
+            {logButtons.attempt}
+          </GlassButton>
+        </div>
+      ) : (
       <div role="group" aria-label={logGroup} className="flex flex-wrap items-center gap-2">
         <button type="button" data-log-sent disabled={busy} onPointerDown={() => pressFeedback('tick')} onClick={() => void tap('send')} className={sent ? `${ACTION} text-fg-muted` : `vekt-cta min-h-11 px-5 text-[15px] ${FOCUS_RING}`}>
           {sent && <RemixIcon name="check" className="size-4" />}
@@ -173,6 +217,7 @@ export function LogSheetBody({ problem, social, pending, done, onDone, onClose, 
           {logButtons.attempt}
         </button>
       </div>
+      )}
       {asking && <VoteStep value={you?.vote ?? null} onVote={(g) => void vote(g)} onSkip={() => setAsking(false)} />}
       {voteMsg && <p role="status" className="text-[15px]">{voteMsg}</p>}
       {error && <p role="alert" className="text-[15px] leading-[1.4]">{error}</p>}
@@ -199,12 +244,20 @@ export function GradeSheetBody({ problem, social }: { problem: SprayProblem; soc
   }
 
   const vc = voteControls(social.you);
+  const glass = useSprayGlass();
   return (
     <div className="flex flex-col gap-3 pb-2">
       <div className="-mx-4 -mt-4">
         <CrowdGrade grade={problem.grade} crowd={social.crowd} history={social.history} voted={social.you.vote} />
       </div>
-      {vc && !asking && (
+      {vc && !asking && glass && (
+        // Map-first: the kit's capsules with its press.
+        <div className="flex flex-wrap gap-2">
+          <GlassButton shape="capsule" lens={false} data-vote-open="" onClick={() => setAsking(true)} className={GLASS_PILL}>{vc.label === 'Vote' ? voteButton : changeVote}</GlassButton>
+          {vc.canRemove && <GlassButton shape="capsule" lens={false} data-vote-remove="" onClick={() => void vote(null)} className={GLASS_PILL}>{removeVote}</GlassButton>}
+        </div>
+      )}
+      {vc && !asking && !glass && (
         <div className="flex flex-wrap gap-2">
           <button type="button" data-vote-open onClick={() => setAsking(true)} className={ACTION}>{vc.label === 'Vote' ? voteButton : changeVote}</button>
           {vc.canRemove && <button type="button" data-vote-remove onClick={() => void vote(null)} className={ACTION}>{removeVote}</button>}
@@ -235,7 +288,9 @@ export function SendBar({ problem, social, pending, onQueued }: BarProps) {
   const grade = gradeLabelOf(problem.grade, 'boulder');
   const open = problem.status === 'published' && !problem.hidden;
   const { sent, result } = sentState(social, pending, done);
-  const big = 'text-[28px] leading-none font-semibold';
+  const glass = useSprayGlass();
+  // Map-first: Bricolage 800 on the big number, as the kit's type-number.
+  const big = glass ? 'text-[28px] leading-none font-[800]' : 'text-[28px] leading-none font-semibold';
   return (
     <>
       <div data-send-bar className="flex items-center gap-3 px-4 pt-2">
@@ -248,7 +303,22 @@ export function SendBar({ problem, social, pending, onQueued }: BarProps) {
           <p data-grade className={big}>{grade}</p>
         )}
         {open && social && <p data-counts className="min-w-0 flex-1 text-[15px] text-fg-muted tabular-nums">{sendsLine(social.sends, social.likes)}</p>}
-        {open && (
+        {open && glass && (
+          // Map-first: the sheet's one filled action, glass (design/sheet.css .vekt-glass-fill) with the kit's press, as the mock-up's Log a send.
+          <GlassButton
+            ref={tickButton}
+            lens={false}
+            data-tick=""
+            data-tick-done={sent || undefined}
+            aria-haspopup="dialog"
+            aria-label={sent ? `${sentLine(result)}. Log again` : 'Log this climb'}
+            onClick={() => setSheet('log')}
+            className={`ml-auto size-12 min-h-12 shrink-0 ${sent ? 'text-fg' : 'vekt-glass-fill'}`}
+          >
+            <RemixIcon name="check" className="size-6" />
+          </GlassButton>
+        )}
+        {open && !glass && (
           <button
             ref={tickButton}
             type="button"
@@ -265,14 +335,14 @@ export function SendBar({ problem, social, pending, onQueued }: BarProps) {
       </div>
       {problem.hidden && problem.status === 'published' && <p data-hidden-no-log role="status" className="px-4 pt-2 text-[15px] leading-[1.4]">{hiddenNoLog}</p>}
       {sheet === 'log' && (
-        <Sheet title={logGroup} onClose={close}>
+        <SpraySheet title={logGroup} onClose={close}>
           <LogSheetBody problem={problem} social={social} pending={pending} done={done} onDone={setDone} onClose={close} onQueued={onQueued} />
-        </Sheet>
+        </SpraySheet>
       )}
       {sheet === 'grade' && (
-        <Sheet title="Grade" onClose={close}>
+        <SpraySheet title="Grade" onClose={close}>
           {social ? <GradeSheetBody problem={problem} social={social} /> : <p className="pb-4 text-[15px] text-fg-muted" aria-busy="true">Loading</p>}
-        </Sheet>
+        </SpraySheet>
       )}
     </>
   );
@@ -289,6 +359,14 @@ export function LikeButton({ problemId, social, onError }: { problemId: string; 
       onError(logError(e));
     }
   }
+  const glass = useSprayGlass();
+  if (glass)
+    return (
+      <GlassButton shape="capsule" lens={false} data-like="" aria-pressed={on} disabled={likes.busy} onClick={() => void toggle()} className={`${GLASS_PILL} w-full gap-1.5 px-2 whitespace-nowrap`}>
+        <RemixIcon name="thumbUp" filled={on} className="size-5" />
+        {on ? liked : like}
+      </GlassButton>
+    );
   return (
     <button type="button" data-like aria-pressed={on} disabled={likes.busy} onClick={() => void toggle()} className={`${pill} w-full justify-center gap-1.5 whitespace-nowrap px-2 disabled:opacity-40 ${FOCUS_RING} aria-pressed:text-yours`}>
       <RemixIcon name="thumbUp" filled={on} className="size-5" />

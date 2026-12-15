@@ -1,9 +1,12 @@
 // /setter/$gym/users: the gym's setting team, like Plastic's Settings → Users. Admins add people by email; there is
-// no sign-up, so nobody else can get in. Reached from the Setters page's "Add or remove setters"; the back arrow returns there.
+// no sign-up, so nobody else can get in. Each person is a row that opens their sheet (role, remove).
+// Reached from the Setters page's "Add or remove setters"; the back arrow returns there.
 import { useParams } from '@tanstack/react-router';
 import { useState, type FormEvent } from 'react';
-import type { SetterRole } from '@vekt/shared';
-import { Choice, chip } from './fields';
+import type { SetterRole, SetterStaff } from '@vekt/shared';
+import { SheetRow } from '../design/sheetKit';
+import { Btn, Choice, Field, Rows, Segmented, input } from './fields';
+import { Sheet } from './Sheet';
 
 const ROLES = [
   { value: 'setter', label: 'Setter' },
@@ -11,9 +14,49 @@ const ROLES = [
 ];
 import { SetterError, call, useRefreshSetter, useSetterGym, useSetterMe } from './api';
 import { changeRole } from './apiAdmin';
-import { Note, SetterShell, primary } from './SetterShell';
+import { Note, SetterShell } from './SetterShell';
 
-const input = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-3 text-[16px] outline-none focus:border-fg';
+/** One person's sheet: their role, and Remove behind a confirm (nobody removes themselves). */
+function PersonSheet({ person, gymName, self, error, onRole, onRemove, onClose }: {
+  person: SetterStaff;
+  gymName: string;
+  self: boolean;
+  error: string | null;
+  onRole: (role: SetterRole) => void;
+  onRemove: () => Promise<void>;
+  onClose: () => void;
+}) {
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const remove = async () => {
+    setBusy(true);
+    await onRemove();
+    setBusy(false);
+  };
+  return (
+    <Sheet label={person.name} onClose={onClose}>
+      <h2>{person.name}</h2>
+      <p className="-mt-2 truncate text-[15px] text-fg-muted">
+        {person.email}
+        {!person.joined && ' · hasn’t signed in yet'}
+      </p>
+      <Segmented label={`Role for ${person.name}`} value={person.role} options={ROLES as { value: SetterRole; label: string }[]} onChange={(r) => person.role !== r && onRole(r)} />
+      {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
+      {!self &&
+        (confirm ? (
+          <div className="flex flex-wrap items-center gap-2" role="alert">
+            <p className="w-full text-[15px]">Remove {person.name} from {gymName}? They lose access straight away. Their climbs keep their name.</p>
+            <Btn kind="danger" disabled={busy} onClick={() => void remove()}>Yes, remove</Btn>
+            <Btn onClick={() => setConfirm(false)}>Keep</Btn>
+          </div>
+        ) : (
+          <Btn kind="danger" className="self-start" aria-label={`Remove ${person.name}`} onClick={() => setConfirm(true)}>
+            Remove
+          </Btn>
+        ))}
+    </Sheet>
+  );
+}
 
 export function UsersScreen() {
   const { gym: slug } = useParams({ strict: false }) as { gym: string };
@@ -25,6 +68,7 @@ export function UsersScreen() {
   const [role, setRole] = useState<SetterRole>('setter');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
 
   if (gym.isPending) return <SetterShell title="Users"><Note>Loading…</Note></SetterShell>;
   if (gym.isError || !gym.data) return <SetterShell title="Users"><Note>You don’t have access to this gym.</Note></SetterShell>;
@@ -49,16 +93,18 @@ export function UsersScreen() {
       setBusy(false);
     }
   };
-  const remove = async (id: string, who: string) => {
-    if (!window.confirm(`Remove ${who} from ${g.name}? They lose access straight away. Their climbs keep their name.`)) return;
+  const remove = async (id: string) => {
+    setError(null);
     try {
       await call('DELETE', `/gyms/${slug}/staff/${id}`);
+      setOpen(null);
       await refresh();
     } catch (err) {
       setError(err instanceof SetterError && err.code === 'self' ? 'You can’t remove yourself.' : 'That didn’t go through. Try again.');
     }
   };
 
+  const person = g.staff.find((s) => s.id === open);
   const changeRoleOf = async (id: string, next: SetterRole) => {
     setError(null);
     try {
@@ -71,47 +117,44 @@ export function UsersScreen() {
 
   return (
     <SetterShell gym={shell} title="Users" back={back}>
-      <form onSubmit={add} className="grid grid-cols-[minmax(0,1fr)] gap-3 border-b border-hair px-4 py-4 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end lg:px-8">
-        <label className="flex flex-col gap-1 text-[15px] font-semibold">
-          Email
+      <form onSubmit={add} className="grid grid-cols-[minmax(0,1fr)] gap-4 px-4 pt-5 pb-2 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end lg:px-8">
+        <Field label="Email">
           <input className={input} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        </label>
-        <label className="flex flex-col gap-1 text-[15px] font-semibold">
-          Name
+        </Field>
+        <Field label="Name">
           <input className={input} required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
-        </label>
+        </Field>
         <Choice label="Role" value={role} options={ROLES} onChange={(v) => setRole(v as SetterRole)} />
-        <button type="submit" className={primary} disabled={busy || !email.includes('@') || !name.trim()}>
+        <Btn kind="fill" type="submit" disabled={busy || !email.includes('@') || !name.trim()}>
           Add
-        </button>
+        </Btn>
       </form>
-      {error && <p className="px-4 pt-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">{error}</p>}
-      <ul className="divide-y divide-hair">
+      {error && !person && <p className="px-4 pt-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">{error}</p>}
+      <div className="mx-4 mt-4 lg:mx-8"><Rows>
         {g.staff.map((s) => (
-          <li key={s.id} className="flex min-h-16 items-center gap-3 px-4 lg:px-8">
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[17px] font-semibold">{s.name}</p>
-              <p className="truncate text-[13px] text-fg-muted">
-                {s.email}
-                {!s.joined && ' · hasn’t signed in yet'}
-              </p>
-            </div>
-            <div role="group" aria-label={`Role for ${s.name}`} className="flex shrink-0 gap-1">
-              {ROLES.map((r) => (
-                <button key={r.value} type="button" className={chip} aria-pressed={s.role === r.value} onClick={() => s.role !== r.value && void changeRoleOf(s.id, r.value as SetterRole)}>
-                  {r.label}
-                </button>
-              ))}
-            </div>
-            {s.email !== me.data?.email && (
-              <button type="button" className="min-h-11 rounded-full px-3 text-[15px] font-semibold text-ink-vermilion-text" onClick={() => remove(s.id, s.name)}>
-                Remove
-              </button>
-            )}
-          </li>
+          <SheetRow
+            key={s.id}
+            title={s.name}
+            sub={s.joined ? s.email : `${s.email} · hasn’t signed in yet`}
+            value={ROLES.find((r) => r.value === s.role)?.label}
+            data={`staff-${s.id}`}
+            onTap={() => { setError(null); setOpen(s.id); }}
+            attrs={{ 'aria-label': `Edit ${s.name}` }}
+          />
         ))}
-      </ul>
+      </Rows></div>
       {g.staff.length === 0 && <Note>Nobody on the team yet.</Note>}
+      {person && (
+        <PersonSheet
+          person={person}
+          gymName={g.name}
+          self={person.email === me.data?.email}
+          error={error}
+          onRole={(r) => void changeRoleOf(person.id, r)}
+          onRemove={() => remove(person.id)}
+          onClose={() => { setError(null); setOpen(null); }}
+        />
+      )}
     </SetterShell>
   );
 }

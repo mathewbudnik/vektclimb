@@ -4,7 +4,6 @@
 import type { Dna, StyleId } from '@vekt/shared';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Component, Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useDomTheme } from '../../design/useDomTheme';
 import { DnaBars, DnaCard } from './DnaBars';
 import { dnaHeading, skillWithGrade } from './model';
 import { useDna } from './useDna';
@@ -69,7 +68,6 @@ function Heading({ dna }: { dna: Dna }) {
 type Phase = 'helix' | 'unravelling' | 'bars' | 'winding';
 
 export function DnaView({ dna }: { dna: Dna }) {
-  const theme = useDomTheme();
   const reduced = useReducedMotion() ?? false;
   const [failed, setFailed] = useState(false);
   const draw3d = useMemo(() => canUseWebGL(), []) && !failed;
@@ -105,7 +103,7 @@ export function DnaView({ dna }: { dna: Dna }) {
                 Wind it up
               </button>
             )}
-            <DnaBars dna={dna} theme={theme} selected={selected} onSelect={setSelected} />
+            <DnaBars dna={dna} selected={selected} onSelect={setSelected} />
             <DnaCard dna={dna} selected={selected} hint="Tap a skill for its next step." />
           </motion.div>
         ) : (
@@ -121,7 +119,6 @@ export function DnaView({ dna }: { dna: Dna }) {
                 <Suspense fallback={<span className="block h-full w-full" aria-busy="true" />}>
                   <LazyDnaHelix3d
                     dna={dna}
-                    theme={theme}
                     spin={!reduced}
                     target={shown === 'unravelling' ? 1 : 0}
                     from={shown === 'winding' ? 1 : 0}

@@ -1,11 +1,10 @@
-/** The two themes. Mirrors the `[data-theme]` blocks in tokens.css. */
-export type ThemeName = 'light' | 'dark';
+/** The one theme: dark only (owner, 2026-12-14). Kept as a name so `PALETTE.dark` reads the same everywhere. Mirrors `:root` in tokens.css. */
+export type ThemeName = 'dark';
 
-type Palette = { bg: string; tile: string; fg: string; fgMuted: string; hair: string; /** Accent fill (buttons). */ accent: string; /** Progress-bar fill. */ bar: string; yoursText: string; rivalText: string; /** Gold as text: the accent itself on dark, a deep gold on light. */ goldText: string };
+type Palette = { bg: string; tile: string; fg: string; fgMuted: string; hair: string; /** Accent fill (buttons). */ accent: string; /** Progress-bar fill. */ bar: string; yoursText: string; rivalText: string; /** Gold as text. */ goldText: string };
 
-/** Opaque hex for canvas code (Konva, theme-color meta) and for contrast tests. `fgMuted` is the opaque muted hex. */
+/** Opaque hex for canvas code (Konva) and for contrast tests. `fgMuted` is the opaque muted hex. */
 export const PALETTE: Record<ThemeName, Palette> = {
-  light: { bg: '#FFFFFF', tile: '#F2F2F4', fg: '#16141C', fgMuted: '#6B6875', hair: '#E4E3E8', accent: '#6F00FF', bar: '#6F00FF', yoursText: '#5A00D1', rivalText: '#B0182E', goldText: '#7A5800' },
   dark: { bg: '#121214', tile: '#1C1C1F', fg: '#F2F2F3', fgMuted: '#9A99A1', hair: '#2A2A2E', accent: '#7C1FFF', bar: '#B38BFF', yoursText: '#B38BFF', rivalText: '#FF6B7B', goldText: '#E0A800' },
 };
 
@@ -13,18 +12,9 @@ type AccentInks = { /** Fill under text (buttons, your avatar). */ fill: string;
 
 /** The accent themes as opaque hex, for contrast tests. Mirrors the `[data-accent]` blocks in tokens.css. */
 export const ACCENT_INKS: Record<'indigo' | 'momentum' | 'momentum-soft', Record<ThemeName, AccentInks>> = {
-  indigo: {
-    light: { fill: '#6F00FF', onFill: '#FFFFFF', mark: '#6F00FF', bar: '#6F00FF', text: '#5A00D1', tint: 0.07 },
-    dark: { fill: '#7C1FFF', onFill: '#FFFFFF', mark: '#7C1FFF', bar: '#B38BFF', text: '#B38BFF', tint: 0.16 },
-  },
-  momentum: {
-    light: { fill: '#EAA540', onFill: '#1A1A1A', mark: '#A8690B', bar: '#A8690B', text: '#8F5A10', tint: 0.14 },
-    dark: { fill: '#EAA540', onFill: '#1A1A1A', mark: '#B87514', bar: '#EAA540', text: '#F0B45C', tint: 0.16 },
-  },
-  'momentum-soft': {
-    light: { fill: '#FFB88C', onFill: '#1A1A1A', mark: '#C4622D', bar: '#C4622D', text: '#A34C1E', tint: 0.22 },
-    dark: { fill: '#FFB88C', onFill: '#1A1A1A', mark: '#DC7238', bar: '#FFB88C', text: '#FFC29B', tint: 0.16 },
-  },
+  indigo: { dark: { fill: '#7C1FFF', onFill: '#FFFFFF', mark: '#7C1FFF', bar: '#B38BFF', text: '#B38BFF', tint: 0.16 } },
+  momentum: { dark: { fill: '#EAA540', onFill: '#1A1A1A', mark: '#B87514', bar: '#EAA540', text: '#F0B45C', tint: 0.16 } },
+  'momentum-soft': { dark: { fill: '#FFB88C', onFill: '#1A1A1A', mark: '#DC7238', bar: '#FFB88C', text: '#FFC29B', tint: 0.16 } },
 };
 
 const channel = (c: number): number => {

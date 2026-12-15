@@ -4,11 +4,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { NOTICE_KINDS, NOTICE_KIND_LABELS, type NoticeKind, type SetterPushSettings } from '@vekt/shared';
-import { pill } from '../../design/pill';
 import { isNative } from '../../native/platform';
 import { pushSupport, readPushEnv, type PushState } from '../../push/support';
 import { LIVE_KEYS, dropSubscription, saveNativeToken, savePushOff, saveSubscription, usePushSettings } from '../apiLive';
-import { primary } from '../SetterShell';
+import { Btn, Rows, caption, switchInput } from '../fields';
 import { Sheet } from '../Sheet';
 
 const bytes = (b64url: string): Uint8Array<ArrayBuffer> => {
@@ -104,16 +103,19 @@ export function PushSettings({ onClose }: { onClose: () => void }) {
     });
 
   return (
-    <Sheet label="Push settings" onClose={onClose} footer={<button type="button" className={`${pill} w-full`} onClick={onClose}>Done</button>}>
-      <h2 className="text-[17px] font-semibold">Push settings</h2>
+    <Sheet
+      label="Push settings"
+      onClose={onClose}
+    >
+      <h2 className="type-title">Push settings</h2>
       <p className="text-[15px]">{deviceLine(state, on)}</p>
       {problem && <p className="text-[15px] text-ink-vermilion-text" role="alert">{problem}</p>}
       {state !== 'unsupported' && state !== 'install-needed' && state !== 'denied' && (
-        <button type="button" className={on ? `${pill} self-start` : `${primary} self-start`} disabled={busy || settings.isPending} onClick={() => void (on ? turnOff() : turnOn())}>
+        <Btn kind={on ? 'glass' : 'fill'} className="self-start" disabled={busy || settings.isPending} onClick={() => void (on ? turnOff() : turnOn())}>
           {on ? 'Turn off on this device' : 'Turn on push'}
-        </button>
+        </Btn>
       )}
-      <section aria-label="On an iPhone" className="flex flex-col gap-1 rounded-xl bg-tile p-3">
+      <section aria-label="On an iPhone" className="flex flex-col gap-1 rounded-[14px] bg-white/[0.06] p-4">
         <h3 className="text-[15px] font-semibold">On an iPhone</h3>
         <ol className="list-decimal pl-5 text-[15px]">
           <li>Open this page in Safari.</li>
@@ -123,14 +125,16 @@ export function PushSettings({ onClose }: { onClose: () => void }) {
         <p className="text-[13px] text-fg-muted">iPhones only send web push to apps on the Home Screen. The bell works either way.</p>
       </section>
       {s && (
-        <fieldset className="flex flex-col gap-1">
-          <legend className="pb-1 text-[15px] font-semibold">Buzz me for</legend>
-          {NOTICE_KINDS.map((k) => (
-            <label key={k} className="flex min-h-11 items-center gap-3 text-[15px]">
-              <input type="checkbox" className="size-5 accent-mark" checked={!s.off.includes(k)} disabled={busy} onChange={() => void toggle(k)} />
-              {NOTICE_KIND_LABELS[k]}
-            </label>
-          ))}
+        <fieldset className="flex flex-col">
+          <legend className={`px-1 pb-2 ${caption}`}>Buzz me for</legend>
+          <Rows>
+            {NOTICE_KINDS.map((k) => (
+              <label key={k} className="flex min-h-[50px] cursor-pointer items-center justify-between gap-3 px-4 text-[16px]">
+                {NOTICE_KIND_LABELS[k]}
+                <input type="checkbox" role="switch" className={switchInput} checked={!s.off.includes(k)} disabled={busy} onChange={() => void toggle(k)} />
+              </label>
+            ))}
+          </Rows>
         </fieldset>
       )}
     </Sheet>

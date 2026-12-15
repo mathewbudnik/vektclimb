@@ -4,9 +4,11 @@ import { Link, useRouter } from '@tanstack/react-router';
 import { gymInfo, type ProjectRow } from '@vekt/shared';
 import type { ReactNode } from 'react';
 import { Frame } from '../design/Frame';
-import { Icon } from '../design/icons';
+import { RemixIcon } from '../design/remixIcons';
 import { useGym } from '../gym/GymContext';
 import { ordinal } from '../log/TickRows';
+import { mapFirstOn } from '../map/mapFirst';
+import { ProjectsSheetPage } from '../mapfirst/sheets/ProjectsSheet';
 import { useMe } from '../session';
 import { triesText } from './copy';
 import { useProjects } from './useProjects';
@@ -25,7 +27,7 @@ function BackButton() {
       onClick={() => (window.history.length > 1 ? router.history.back() : void router.navigate({ to: '/profile' }))}
       className="vekt-press grid size-11 place-items-center"
     >
-      <Icon name="arrowLeft" className="size-6" />
+      <RemixIcon name="arrowLeft" className="size-6" />
     </button>
   );
 }
@@ -91,7 +93,12 @@ function Line({ children }: { children: ReactNode }) {
   return <p className="px-4 py-6 text-[15px] leading-[1.4] text-fg-muted lg:px-8">{children}</p>;
 }
 
+/** Map-first (switch on): Projects is a sheet over the map, shown in place here. Switch off: the page as before. */
 export function ProjectsScreen() {
+  return mapFirstOn() ? <ProjectsSheetPage /> : <ProjectsPage />;
+}
+
+function ProjectsPage() {
   const me = useMe();
   const signedIn = me.data?.profileComplete === true;
   const projects = useProjects(signedIn);

@@ -43,6 +43,7 @@ describe('createHoldMenu', () => {
     open(m);
     expect(state.menu?.origin).toEqual([200, 300]);
     expect(state.menu?.grade).toBe('V4');
+    expect(state.menu?.wallName).toBe('Hummingbird'); // the map-first flick takes its zone colour from it
     expect(state.menu?.enabled).toEqual([true, true, true]);
     expect(state.hotClimbId).toBe('c1');
     expect(state.hover).toBeNull();

@@ -171,20 +171,15 @@ describe('COLOR', () => {
   });
 });
 
-describe('readableInk against either canvas', () => {
+describe('readableInk on the dark canvas', () => {
   const inks = INKS.map((i) => i.hex);
-  for (const bg of [PALETTE.light.bg, PALETTE.dark.bg])
-    it(`every ink clears 4.5:1 on ${bg}`, () => {
-      for (const ink of inks) expect(contrast(readableInk(ink, bg), bg), ink).toBeGreaterThanOrEqual(4.5);
-    });
-  for (const t of ['light', 'dark'] as const)
-    it(`every ink clears 4.5:1 on the ${t} canvas and tile at once`, () => {
-      for (const ink of inks) {
-        const out = readableInk(ink, PALETTE[t].bg);
-        expect(contrast(out, PALETTE[t].bg), ink).toBeGreaterThanOrEqual(4.5);
-        expect(contrast(out, PALETTE[t].tile), ink).toBeGreaterThanOrEqual(4.5);
-      }
-    });
+  it('every ink clears 4.5:1 on the canvas and tile at once', () => {
+    for (const ink of inks) {
+      const out = readableInk(ink, PALETTE.dark.bg);
+      expect(contrast(out, PALETTE.dark.bg), ink).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(out, PALETTE.dark.tile), ink).toBeGreaterThanOrEqual(4.5);
+    }
+  });
   it('lightens indigo on the dark canvas', () => {
     const out = readableInk('#6F00FF', PALETTE.dark.bg);
     expect(contrast(out, PALETTE.dark.bg)).toBeGreaterThanOrEqual(4.5);

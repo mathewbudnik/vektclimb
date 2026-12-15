@@ -4,7 +4,7 @@
 import { useParams, useRouter } from '@tanstack/react-router';
 import type { SprayPhotoHistory } from '@vekt/shared';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Frame } from '../design/Frame';
+import { SprayFrame, sprayTextButton, sprayTitleWeight } from './glass';
 import { TEXT_BUTTON } from '../lists/styles';
 import { useMe } from '../session';
 import { signedOut } from './api';
@@ -38,7 +38,7 @@ function Loaded({ wallId, photo, go }: { wallId: string; photo: Entry; go: Go })
   const ratio = { aspectRatio: `${photo.width} / ${photo.height}`, maxHeight: '70dvh' };
   return (
     <article data-past-photo={photo.id} className="flex flex-col pb-6">
-      <h2 className="px-4 pt-3 text-[22px] leading-tight font-semibold">{pastPhotoTitle(photo.publishedAt, to)}</h2>
+      <h2 className={`px-4 pt-3 text-[22px] leading-tight ${sprayTitleWeight()}`}>{pastPhotoTitle(photo.publishedAt, to)}</h2>
       <p className="px-4 pt-1 pb-3 text-[15px] leading-[1.4] text-fg-muted">{pastPhotoNote(to)}</p>
       {url ? (
         <HoldUsePhoto
@@ -51,7 +51,7 @@ function Loaded({ wallId, photo, go }: { wallId: string; photo: Entry; go: Go })
       ) : failed ? (
         <PastQuiet>
           <p role="alert" className="text-[17px] font-semibold">Couldn't load the photo.</p>
-          <button type="button" onClick={retry} className={TEXT_BUTTON}>Try again</button>
+          <button type="button" onClick={retry} className={sprayTextButton(TEXT_BUTTON)}>Try again</button>
         </PastQuiet>
       ) : (
         <div className="grid w-full place-items-center bg-tile text-[15px] text-fg-muted" style={ratio} aria-busy="true">Loading the photo</div>
@@ -90,24 +90,24 @@ export function PastPhotoView({ wallId, photoId, go, back }: { wallId: string; p
     body = (
       <PastQuiet>
         <p data-past-missing className="text-[17px] leading-[1.4]">{pastMissing}</p>
-        <PastLink href={wallHref} go={go} className={TEXT_BUTTON}>{backToWall}</PastLink>
+        <PastLink href={wallHref} go={go} className={sprayTextButton(TEXT_BUTTON)}>{backToWall}</PastLink>
       </PastQuiet>
     );
   else if (q.isError)
     body = (
       <PastQuiet>
         <p role="alert" className="text-[17px] font-semibold">{q.error instanceof TypeError ? "You're offline. Past versions need a connection." : "Couldn't load this past version."}</p>
-        <button type="button" onClick={() => void q.refetch()} className={TEXT_BUTTON}>Try again</button>
+        <button type="button" onClick={() => void q.refetch()} className={sprayTextButton(TEXT_BUTTON)}>Try again</button>
       </PastQuiet>
     );
   else body = <PastQuiet><p className="text-[15px] text-fg-muted" aria-busy="true">Loading the past version</p></PastQuiet>;
 
   return (
-    <Frame title={pastTitle} back={back}>
+    <SprayFrame name="past-photo" title={pastTitle} back={back}>
       <div className="absolute inset-0 flex flex-col overflow-y-auto">
         <div className="mx-auto flex min-h-full w-full max-w-xl shrink-0 flex-col">{body}</div>
       </div>
-    </Frame>
+    </SprayFrame>
   );
 }
 

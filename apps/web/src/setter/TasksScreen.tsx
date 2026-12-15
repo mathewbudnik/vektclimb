@@ -6,8 +6,9 @@ import { useState } from 'react';
 import type { SetterGym, SetterTask, SetterTasks, TaskBody, TaskKind } from '@vekt/shared';
 import { KEYS, SetterError, TASK_KINDS, call, myStaffId, useRefreshSetter, useSetterDue, useSetterGym, useSetterMe, useTasks, wallLabel } from './api';
 import { taskDayText, taskOrder } from './calendar';
-import { Choice, chipTall, Field, input, select } from './fields';
-import { Note, SetterShell, primary } from './SetterShell';
+import { RemixIcon } from '../design/remixIcons';
+import { Btn, CheckCircle, Choice, Field, Rows, caption, chipTall, input, rowLight, sectionTitle, select } from './fields';
+import { Note, SetterShell } from './SetterShell';
 import { Sheet } from './Sheet';
 
 const kindName = (kind: TaskKind) => TASK_KINDS.find((k) => k.kind === kind)!.label;
@@ -66,26 +67,25 @@ function AddTask({ g }: { g: SetterGym }) {
   if (!open) {
     return (
       <div className="mx-4 mt-4 lg:mx-8">
-        <button type="button" className={primary} aria-expanded={false} onClick={() => setOpen(true)}>
+        <Btn kind="fill" aria-expanded={false} onClick={() => setOpen(true)}>
+          <RemixIcon name="add" className="size-5" />
           Add a task
-        </button>
+        </Btn>
       </div>
     );
   }
   return (
-    <form onSubmit={add} aria-label="Add a task" className="mx-4 mt-4 flex flex-col gap-3 rounded-xl border border-hair p-4 lg:mx-8 lg:max-w-[720px]">
-      <p className="text-[15px] font-semibold">Add a task</p>
-      <div className="grid gap-3 sm:grid-cols-2">
+    <form onSubmit={add} aria-label="Add a task" className="mx-4 mt-5 flex flex-col gap-4 lg:mx-8 lg:max-w-[720px]">
+      <h2 className={sectionTitle}>Add a task</h2>
+      <div className="grid gap-4 sm:grid-cols-2">
         <TaskFields g={g} draft={draft} set={setDraft} />
       </div>
       {failed && <p className="text-[15px] text-ink-vermilion-text" role="alert">That didn’t save. Try again.</p>}
       <div className="flex gap-2">
-        <button type="submit" className={`${primary} disabled:bg-tile disabled:text-fg-muted disabled:opacity-100`} disabled={busy || draft.title.trim() === ''}>
+        <Btn kind="fill" type="submit" className="flex-1 sm:flex-none" disabled={busy || draft.title.trim() === ''}>
           Add task
-        </button>
-        <button type="button" className="min-h-11 rounded-full px-5 text-[15px] font-semibold text-fg-muted" onClick={() => setOpen(false)}>
-          Cancel
-        </button>
+        </Btn>
+        <Btn onClick={() => setOpen(false)}>Cancel</Btn>
       </div>
     </form>
   );
@@ -111,26 +111,23 @@ function EditSheet({ g, task, mine, onClose }: { g: SetterGym; task: SetterTask;
   };
   return (
     <Sheet label="Edit task" onClose={onClose}>
-      <h2 className="text-[17px] font-semibold">Edit task</h2>
+      <h2 className="type-title">Edit task</h2>
       <TaskFields g={g} draft={draft} set={setDraft} />
       {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
       <div className="flex flex-wrap justify-end gap-2">
         {canDelete && (
-          <button
-            type="button"
-            className="mr-auto min-h-11 rounded-full px-3 text-[15px] font-semibold text-ink-vermilion-text"
+          <Btn
+            kind="danger"
+            className="mr-auto"
             disabled={busy}
             onClick={() => run(() => call('DELETE', `/tasks/${task.id}`), (e) => (e instanceof SetterError && e.code === 'done' ? 'Someone ticked it off already.' : 'That didn’t delete. Try again.'))}
           >
             Delete
-          </button>
+          </Btn>
         )}
-        <button type="button" className="min-h-11 rounded-full px-5 text-[15px] font-semibold text-fg-muted" onClick={onClose}>
-          Cancel
-        </button>
-        <button type="button" className={primary} disabled={busy || draft.title.trim() === ''} onClick={() => run(() => call('PUT', `/tasks/${task.id}`, bodyOf(draft)), () => 'That didn’t save. Try again.')}>
+        <Btn kind="fill" className="flex-1" disabled={busy || draft.title.trim() === ''} onClick={() => run(() => call('PUT', `/tasks/${task.id}`, bodyOf(draft)), () => 'That didn’t save. Try again.')}>
           Save
-        </button>
+        </Btn>
       </div>
     </Sheet>
   );
@@ -143,35 +140,29 @@ function TaskRow({ task, today, pending, nameOf, onTick, onEdit }: RowProps) {
   const who = nameOf(task.assignee);
   const meta = [kindName(task.kind), task.wallName, who].filter(Boolean).join(' · ');
   return (
-    <li className="flex items-center border-b border-hair pr-4 lg:pr-8">
-      <button type="button" role="checkbox" aria-checked={done} aria-label={`${done ? 'Untick' : 'Tick off'} ${task.title}`} onClick={onTick} disabled={pending} className="grid size-12 shrink-0 place-items-center disabled:opacity-40">
-        <span className={`grid size-6 place-items-center rounded-md border-2 ${done ? 'border-fg bg-fg text-bg' : 'border-hair-strong'}`} aria-hidden="true">
-          {done && (
-            <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="3">
-              <path d="M5 12.5l4.5 4.5L19 7.5" />
-            </svg>
-          )}
-        </span>
+    <div className="flex items-center pr-4">
+      <button type="button" role="checkbox" aria-checked={done} aria-label={`${done ? 'Untick' : 'Tick off'} ${task.title}`} onClick={onTick} disabled={pending} className="grid size-12 shrink-0 cursor-pointer place-items-center pl-1 disabled:opacity-40">
+        <CheckCircle on={done} />
       </button>
-      <button type="button" onClick={onEdit} className="flex min-h-14 min-w-0 flex-1 flex-col justify-center py-2 text-left">
-        <span className={`truncate text-[15px] font-semibold ${done ? 'text-fg-muted line-through' : ''}`}>{task.title}</span>
+      <button type="button" onClick={onEdit} {...rowLight} className="vekt-glass-row flex min-h-14 min-w-0 flex-1 cursor-pointer flex-col justify-center py-2 text-left">
+        <span className={`truncate text-[16px] ${done ? 'text-fg-muted line-through' : ''}`}>{task.title}</span>
         <span className="truncate text-[13px] text-fg-muted">{done ? `${meta} · ticked by ${nameOf(task.doneBy) ?? 'someone'}` : meta}</span>
       </button>
-      {!done && <span className="shrink-0 pl-3 text-[13px] text-fg-muted">{taskDayText(task.dueDay, today)}</span>}
-    </li>
+      {!done && <span className="shrink-0 pl-3 text-[13px] text-fg-muted tabular-nums">{taskDayText(task.dueDay, today)}</span>}
+    </div>
   );
 }
 
 function Group({ title, tasks, ...row }: { title: string; tasks: SetterTask[] } & Omit<RowProps, 'task' | 'pending' | 'onTick' | 'onEdit'> & { pendingIds: Set<string>; tick: (t: SetterTask) => void; edit: (t: SetterTask) => void }) {
   if (tasks.length === 0) return null;
   return (
-    <section aria-label={title}>
-      <h2 className="px-4 pb-1 pt-4 text-[15px] font-semibold lg:px-8">{title}</h2>
-      <ul className="border-t border-hair">
+    <section aria-label={title} className="px-4 pt-5 lg:px-8">
+      <h2 className={`px-1 pb-2 ${caption}`}>{title}</h2>
+      <Rows>
         {tasks.map((t) => (
           <TaskRow key={t.id} task={t} today={row.today} pending={row.pendingIds.has(t.id)} nameOf={row.nameOf} onTick={() => row.tick(t)} onEdit={() => row.edit(t)} />
         ))}
-      </ul>
+      </Rows>
     </section>
   );
 }
@@ -227,7 +218,7 @@ function TasksBody({ g, today, data, myId }: { g: SetterGym; today: string; data
   return (
     <>
       <AddTask g={g} />
-      <div className="flex gap-2 overflow-x-auto px-4 pt-4 lg:px-8" role="group" aria-label="Filter tasks">
+      <div className="flex gap-2 overflow-x-auto px-4 py-1 pt-4 lg:px-8" role="group" aria-label="Filter tasks">
         {chips.map((c) => (
           <button key={c.id} type="button" className={`${chipTall} min-w-11 shrink-0`} aria-pressed={filter === c.id} onClick={() => setFilter(c.id)}>
             {c.label}
@@ -241,16 +232,18 @@ function TasksBody({ g, today, data, myId }: { g: SetterGym; today: string; data
         <Group title="By day" tasks={dated} {...row} />
         <Group title="No date" tasks={undated} {...row} />
         {done.length > 0 && (
-          <section aria-label="Done" className="pb-8">
-            <button type="button" className="flex min-h-11 w-full items-center px-4 pt-4 text-left text-[15px] font-semibold lg:px-8" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
-              Done ({done.length}) <span className="ml-2 text-fg-muted">{showDone ? 'Hide' : 'Show'}</span>
+          <section aria-label="Done" className="px-4 pt-3 pb-8 lg:px-8">
+            <button type="button" className={`flex min-h-11 w-full cursor-pointer items-center gap-1 px-1 text-left ${caption}`} aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
+              Done ({done.length})
+              <RemixIcon name="arrowRightS" className={`size-[18px] transition-transform duration-200 ${showDone ? 'rotate-90' : ''}`} />
+              <span className="ml-auto font-normal">{showDone ? 'Hide' : 'Show'}</span>
             </button>
             {showDone && (
-              <ul className="border-t border-hair">
+              <Rows>
                 {done.map((t) => (
                   <TaskRow key={t.id} task={t} today={today} pending={pendingIds.has(t.id)} nameOf={nameOf} onTick={() => void tick(t)} onEdit={() => setEditing(t)} />
                 ))}
-              </ul>
+              </Rows>
             )}
           </section>
         )}

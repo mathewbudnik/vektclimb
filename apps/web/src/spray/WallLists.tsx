@@ -11,6 +11,10 @@ import { ListLink } from './ListLink';
 import { ListOrderEditor } from './ListOrderEditor';
 import * as copy from './listsCopy';
 import { useListActions, useWallLists } from './useSprayLists';
+import { GLASS_TAP, sprayTextButton, useSprayGlass } from './glass';
+import { GLASS_GROUP, LinkRow, Radio } from './glassRows';
+import { SheetRows } from '../design/sheetKit';
+import { fieldInput, fieldLabel } from '../settings/rows';
 
 const BTN = `${pill} px-4 disabled:opacity-40 ${FOCUS_RING}`;
 const ROW = `vekt-press flex min-h-11 w-full flex-col justify-center gap-0.5 px-4 py-2 ${FOCUS_RING}`;
@@ -46,6 +50,13 @@ function secondLine(l: SprayListSummary) {
 }
 
 function Row({ to, name, go, children }: { to: string; name: string; go: (href: string) => void; children: React.ReactNode }) {
+  // Map-first: the kit's row, its second line quiet under the name.
+  if (useSprayGlass())
+    return (
+      <li>
+        <LinkRow href={to} go={go} title={name} sub={children} />
+      </li>
+    );
   return (
     <li>
       <ListLink href={to} go={go} className={ROW}>
@@ -59,6 +70,10 @@ function Row({ to, name, go, children }: { to: string; name: string; go: (href: 
 /** The new list form, inline under the section. The id is made when the form opens and kept, so a retry after a lost answer can't make two. */
 export function NewListForm({ kind, wallId, onDone, onCancel }: { kind: NewKind; wallId: string; onDone: () => void; onCancel: () => void }) {
   const actions = useListActions();
+  // Map-first: the kit's fields, the colour as check rows (no wall of pills), glass pills with Make list filled. Off: unchanged.
+  const glass = useSprayGlass();
+  const label = glass ? fieldLabel : 'text-[15px] font-medium';
+  const field = glass ? fieldInput : `${FIELD} min-h-11`;
   const id = useRef<string>(crypto.randomUUID());
   const first = useRef<HTMLInputElement>(null);
   const [f, setF] = useState<Fields>({ name: '', description: '', color: null });
@@ -84,28 +99,38 @@ export function NewListForm({ kind, wallId, onDone, onCancel }: { kind: NewKind;
 
   return (
     <form data-new-list={kind} onSubmit={(e) => void submit(e)} className="flex flex-col gap-2 px-4 py-3">
-      <label htmlFor={`new-list-${kind}-${wallId}`} className="text-[15px] font-medium">{copy.listNameLabel}</label>
-      <input ref={first} id={`new-list-${kind}-${wallId}`} value={f.name} maxLength={40} autoComplete="off" onChange={(e) => setF({ ...f, name: e.target.value })} className={`${FIELD} min-h-11`} />
+      <label htmlFor={`new-list-${kind}-${wallId}`} className={label}>{copy.listNameLabel}</label>
+      <input ref={first} id={`new-list-${kind}-${wallId}`} value={f.name} maxLength={40} autoComplete="off" onChange={(e) => setF({ ...f, name: e.target.value })} className={field} />
       {kind === 'official' && (
         <>
-          <label htmlFor={`new-list-description-${wallId}`} className="text-[15px] font-medium">{copy.descriptionLabel}</label>
-          <input id={`new-list-description-${wallId}`} value={f.description} maxLength={200} autoComplete="off" onChange={(e) => setF({ ...f, description: e.target.value })} className={`${FIELD} min-h-11`} />
+          <label htmlFor={`new-list-description-${wallId}`} className={label}>{copy.descriptionLabel}</label>
+          <input id={`new-list-description-${wallId}`} value={f.description} maxLength={200} autoComplete="off" onChange={(e) => setF({ ...f, description: e.target.value })} className={field} />
         </>
       )}
       {kind === 'circuit' && (
         <div className="flex flex-col gap-2">
-          <p className="text-[15px] font-medium">{copy.colourLegend}</p>
-          <div role="radiogroup" aria-label={copy.colourLegend} className="flex flex-wrap gap-2">
-            {SPRAY_CIRCUIT_COLORS.map((c) => (
-              <button key={c} type="button" role="radio" aria-checked={f.color === c} onClick={() => setF({ ...f, color: c })} className={RADIO}>{copy.colourName(c)}</button>
-            ))}
-          </div>
+          <p className={label}>{copy.colourLegend}</p>
+          {glass ? (
+            <div role="radiogroup" aria-label={copy.colourLegend}>
+              <SheetRows className="mx-0! mt-0!">
+                {SPRAY_CIRCUIT_COLORS.map((c) => (
+                  <Radio key={c} title={copy.colourName(c)} on={f.color === c} onTap={() => setF({ ...f, color: c })} data={`colour-${c}`} />
+                ))}
+              </SheetRows>
+            </div>
+          ) : (
+            <div role="radiogroup" aria-label={copy.colourLegend} className="flex flex-wrap gap-2">
+              {SPRAY_CIRCUIT_COLORS.map((c) => (
+                <button key={c} type="button" role="radio" aria-checked={f.color === c} onClick={() => setF({ ...f, color: c })} className={RADIO}>{copy.colourName(c)}</button>
+              ))}
+            </div>
+          )}
         </div>
       )}
       {error && <p role="alert" className="text-[15px]">{error}</p>}
       <div className="flex flex-wrap gap-2">
-        <button type="submit" disabled={busy || !ready} className={`${BTN} bg-fg text-bg`}>{copy.makeList}</button>
-        <button type="button" disabled={busy} onClick={onCancel} className={BTN}>{copy.cancel}</button>
+        <button type="submit" disabled={busy || !ready} className={glass ? `${GLASS_TAP} vekt-glass-fill` : `${BTN} bg-fg text-bg`}>{copy.makeList}</button>
+        <button type="button" disabled={busy} onClick={onCancel} className={glass ? GLASS_TAP : BTN}>{copy.cancel}</button>
       </div>
     </form>
   );
@@ -115,6 +140,8 @@ export function WallListsView({ wallId, data, offline, go, title = copy.listsTit
   const actions = useListActions();
   const [mode, setMode] = useState<NewKind | 'order' | null>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
+  const glass = useSprayGlass();
+  const btn = sprayTextButton(BTN);
   const close = () => {
     setMode(null);
     // The form or editor is gone: the focus goes back to the button that opened it.
@@ -129,11 +156,12 @@ export function WallListsView({ wallId, data, offline, go, title = copy.listsTit
 
   return (
     <section data-wall-lists aria-labelledby={`lists-h-${wallId}`} className="flex flex-col pt-4">
-      <h2 id={`lists-h-${wallId}`} className="px-4 pb-1 text-[17px] font-semibold">{title}</h2>
+      {/* Map-first: the wall's name as the kit's group label over its card of lists. */}
+      <h2 id={`lists-h-${wallId}`} className={glass ? 'type-label px-8 pt-3 pb-2 text-[#9A99A2]' : 'px-4 pb-1 text-[17px] font-semibold'}>{title}</h2>
       {empty ? (
         <p className="px-4 pb-2 text-[15px] text-fg-muted">{copy.emptyLists}</p>
       ) : (
-        <ul className="flex flex-col">
+        <ul className={glass ? GLASS_GROUP : 'flex flex-col'}>
           {data.gym.map((l) => (
             <Row key={l.id} to={href(l.id)} name={l.name} go={go}>{secondLine(l)}</Row>
           ))}
@@ -147,13 +175,13 @@ export function WallListsView({ wallId, data, offline, go, title = copy.listsTit
       )}
       {offline && <p role="status" className="px-4 pt-1 text-[13px] text-fg-muted">{copy.offlineLists}</p>}
       {mode === null && (
-        <div className="flex flex-wrap gap-2 px-4 pt-2">
-          <button type="button" disabled={offline} onClick={open('personal')} className={BTN}>{copy.newList}</button>
+        <div className={`flex flex-wrap gap-2 px-4 ${glass ? 'pt-3' : 'pt-2'}`}>
+          <button type="button" disabled={offline} onClick={open('personal')} className={btn}>{copy.newList}</button>
           {data.canEdit && (
             <>
-              <button type="button" disabled={offline} onClick={open('official')} className={BTN}>{copy.newGymList}</button>
-              <button type="button" disabled={offline} onClick={open('circuit')} className={BTN}>{copy.newCircuit}</button>
-              {orderable.length > 1 && <button type="button" disabled={offline} onClick={open('order')} className={BTN}>{copy.changeOrder}</button>}
+              <button type="button" disabled={offline} onClick={open('official')} className={btn}>{copy.newGymList}</button>
+              <button type="button" disabled={offline} onClick={open('circuit')} className={btn}>{copy.newCircuit}</button>
+              {orderable.length > 1 && <button type="button" disabled={offline} onClick={open('order')} className={btn}>{copy.changeOrder}</button>}
             </>
           )}
         </div>
@@ -185,7 +213,7 @@ export function WallLists({ wallId, offline, go, title = copy.listsTitle }: { wa
       {q.isError ? (
         <div className="flex flex-col items-start gap-1 px-4">
           <p role="alert" className="text-[15px]">{copy.listsLoadError}</p>
-          <button type="button" onClick={() => void q.refetch()} className={TEXT_BUTTON}>{copy.tryAgain}</button>
+          <button type="button" onClick={() => void q.refetch()} className={sprayTextButton(TEXT_BUTTON)}>{copy.tryAgain}</button>
         </div>
       ) : (
         <p role="status" aria-busy="true" className="px-4 py-2 text-[15px] text-fg-muted">{copy.loadingLists}</p>

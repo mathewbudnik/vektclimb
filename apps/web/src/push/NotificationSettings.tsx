@@ -7,7 +7,7 @@ import { postPushPrefs } from './api';
 import { InstallSteps } from './InstallSteps';
 import { usePush } from './usePush';
 
-const KINDS: { key: keyof PushPrefs; label: string }[] = [
+export const KINDS: { key: keyof PushPrefs; label: string }[] = [
   { key: 'wallTaken', label: 'Someone takes my wall' },
   { key: 'newSet', label: 'New sets at my gyms, and bounties' },
   { key: 'league', label: 'Week ends: league and bounties' },
@@ -15,7 +15,7 @@ const KINDS: { key: keyof PushPrefs; label: string }[] = [
   { key: 'quiet', label: 'Quiet hours (10pm to 8am)' },
 ];
 
-const SOCIAL_KINDS: { key: keyof PushPrefs; label: string }[] = [
+export const SOCIAL_KINDS: { key: keyof PushPrefs; label: string }[] = [
   { key: 'comment', label: 'Comments on my sessions' },
   { key: 'reply', label: 'Comments after mine' },
   { key: 'respect', label: 'Respect I get' },

@@ -1,0 +1,17 @@
+/*
+ * The sheet kit's own surface rules (design/sheetKit.tsx). The sheet, its grabber, the tiles and the row light are the
+ * glass kit's (design/glass.css: .vekt-glass-sheet, .vekt-glass-grabber, .vekt-glass, .vekt-glass-row), which is the
+ * halftone-map lab's round 9 look at glass strength g=2 already flattened. This file adds what that kit lacks.
+ * Unlayered like glass.css: surface properties only; size, radius and colour stay with utility classes.
+ */
+
+/* The one filled action in a sheet (lab .r7-fill: Apple's blue capsule, in the map's own accent). No lift; the sheen
+   and rim from .vekt-glass stay. A caller's inline background (a wall's accent) wins over this. */
+.vekt-glass.vekt-glass-fill {
+  background-color: #79c1b4;
+  color: #0e1f1c;
+  box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.55);
+}
+.vekt-glass.vekt-glass-fill[data-pressed] {
+  background-color: #8fd3c6;
+}

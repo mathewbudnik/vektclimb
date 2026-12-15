@@ -1,13 +1,16 @@
-// /setter/$gym/contacts (admins): the people who would get the gym's automated reports. A list, an add form, and edit
-// and remove on each contact. Nothing is sent yet.
+// /setter/$gym/contacts (admins): the people who would get the gym's automated reports. Each contact is a row that opens
+// its sheet (edit, remove); a last row opens the same sheet to add one. Nothing is sent yet.
 import { useParams } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { Contact, NewContact } from '@vekt/shared';
+import { RemixIcon } from '../../design/remixIcons';
+import { SheetRow } from '../../design/sheetKit';
 import { SetterError, useSetterGym } from '../api';
 import { DATA_KEYS, addContact, removeContact, saveContact, useContacts } from '../apiData';
-import { Field, chipTall, input } from '../fields';
-import { Note, SetterShell, primary } from '../SetterShell';
+import { Btn, Field, Rows, input } from '../fields';
+import { Note, SetterShell } from '../SetterShell';
+import { Sheet } from '../Sheet';
 
 const BLANK: NewContact = { firstName: '', lastName: '', email: '', role: '' };
 
@@ -20,116 +23,84 @@ export function contactError(e: unknown): string {
 
 const fullName = (c: { firstName: string; lastName: string }) => `${c.firstName} ${c.lastName}`.trim();
 
-function ContactFields({ value, onChange, onSubmit, busy, submitLabel, onCancel, error }: {
-  value: NewContact;
-  onChange: (v: NewContact) => void;
-  onSubmit: () => void;
-  busy: boolean;
-  submitLabel: string;
-  onCancel?: () => void;
-  error: string | null;
-}) {
-  const ok = value.firstName.trim() !== '' && value.email.trim() !== '';
-  const set = (k: keyof NewContact) => (e: { target: { value: string } }) => onChange({ ...value, [k]: e.target.value });
-  return (
-    <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (ok && !busy) onSubmit(); }}>
-      <Field label="First name"><input className={input} maxLength={40} value={value.firstName} onChange={set('firstName')} /></Field>
-      <Field label="Last name"><input className={input} maxLength={40} value={value.lastName} onChange={set('lastName')} /></Field>
-      <Field label="Email"><input type="email" className={input} maxLength={120} value={value.email} onChange={set('email')} /></Field>
-      <Field label="Role"><input className={input} maxLength={40} placeholder="Manager, owner…" value={value.role} onChange={set('role')} /></Field>
-      <div className="flex flex-wrap gap-2">
-        <button type="submit" className={primary} disabled={busy || !ok}>{submitLabel}</button>
-        {onCancel && <button type="button" className={chipTall} onClick={onCancel}>Cancel</button>}
-      </div>
-      {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
-    </form>
-  );
-}
-
-function ContactRow({ slug, contact }: { slug: string; contact: Contact }) {
+/** One contact's sheet: its fields, Save (or Add for a new one) in the footer, and Remove, which asks first. */
+export function ContactSheet({ slug, contact, onClose }: { slug: string; contact: Contact | null; onClose: () => void }) {
   const qc = useQueryClient();
-  const [mode, setMode] = useState<'view' | 'edit' | 'confirm'>('view');
-  const [draft, setDraft] = useState<NewContact>(contact);
+  const [draft, setDraft] = useState<NewContact>(contact ?? BLANK);
+  const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const refresh = () => qc.invalidateQueries({ queryKey: DATA_KEYS.contacts(slug) });
-  const run = async (job: () => Promise<unknown>, done: () => void) => {
+  // The footer's button submits the form from outside it, so Enter in a field saves, as it did before the sheet.
+  const formId = useId();
+  const name = contact ? fullName(contact) : '';
+  const ok = draft.firstName.trim() !== '' && draft.email.trim() !== '';
+  const run = async (job: () => Promise<unknown>) => {
     setBusy(true);
     setError(null);
     try {
       await job();
-      await refresh();
-      done();
+      await qc.invalidateQueries({ queryKey: DATA_KEYS.contacts(slug) });
+      onClose();
     } catch (e) {
       setError(contactError(e));
-    } finally {
       setBusy(false);
     }
   };
-  const name = fullName(contact);
-  if (mode === 'edit') {
-    return (
-      <li className="rounded-xl border border-hair p-3">
-        <ContactFields value={draft} onChange={setDraft} busy={busy} error={error} submitLabel="Save" onCancel={() => { setMode('view'); setError(null); }}
-          onSubmit={() => run(() => saveContact(contact.id, draft), () => setMode('view'))} />
-      </li>
-    );
-  }
+  const save = () => (ok && !busy ? run(() => (contact ? saveContact(contact.id, draft) : addContact(slug, draft))) : undefined);
+  const set = (k: keyof NewContact) => (e: { target: { value: string } }) => setDraft({ ...draft, [k]: e.target.value });
   return (
-    <li className="flex flex-col gap-2 rounded-xl border border-hair p-3">
-      <div>
-        <p className="text-[16px] font-semibold">{name}</p>
-        <p className="text-[15px] text-fg-muted">{contact.email}</p>
-        {contact.role && <p className="text-[14px] text-fg-muted">{contact.role}</p>}
-      </div>
-      {mode === 'confirm' ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="text-[15px]">Remove {name} from the contacts?</p>
-          <button type="button" className={chipTall} disabled={busy} onClick={() => run(() => removeContact(contact.id), () => undefined)}>Yes, remove</button>
-          <button type="button" className={chipTall} onClick={() => setMode('view')}>Keep</button>
-        </div>
-      ) : (
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className={chipTall} aria-label={`Edit ${name}`} onClick={() => { setDraft(contact); setMode('edit'); }}>Edit</button>
-          <button type="button" className={chipTall} aria-label={`Remove ${name}`} onClick={() => setMode('confirm')}>Remove</button>
-        </div>
-      )}
+    <Sheet
+      label={contact ? `Contact ${name}` : 'Add a contact'}
+      onClose={onClose}
+      footer={
+        <Btn kind="fill" type="submit" form={formId} className="w-full" disabled={busy || !ok}>
+          {contact ? 'Save' : 'Add'}
+        </Btn>
+      }
+    >
+      <h2>{contact ? name : 'Add a contact'}</h2>
+      <form id={formId} className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+        <Field label="First name"><input className={input} maxLength={40} value={draft.firstName} onChange={set('firstName')} /></Field>
+        <Field label="Last name"><input className={input} maxLength={40} value={draft.lastName} onChange={set('lastName')} /></Field>
+        <Field label="Email"><input type="email" className={input} maxLength={120} value={draft.email} onChange={set('email')} /></Field>
+        <Field label="Role"><input className={input} maxLength={40} placeholder="Manager, owner…" value={draft.role} onChange={set('role')} /></Field>
+      </form>
       {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
-    </li>
+      {contact &&
+        (confirm ? (
+          <div className="flex flex-wrap items-center gap-2" role="alert">
+            <p className="w-full text-[15px]">Remove {name} from the contacts?</p>
+            <Btn kind="danger" disabled={busy} onClick={() => void run(() => removeContact(contact.id))}>Yes, remove</Btn>
+            <Btn onClick={() => setConfirm(false)}>Keep</Btn>
+          </div>
+        ) : (
+          <Btn kind="danger" className="self-start" aria-label={`Remove ${name}`} onClick={() => setConfirm(true)}>
+            Remove
+          </Btn>
+        ))}
+    </Sheet>
   );
 }
 
 export function ContactsForm({ slug, contacts }: { slug: string; contacts: Contact[] }) {
-  const qc = useQueryClient();
-  const [draft, setDraft] = useState<NewContact>(BLANK);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const add = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await addContact(slug, draft);
-      await qc.invalidateQueries({ queryKey: DATA_KEYS.contacts(slug) });
-      setDraft(BLANK);
-    } catch (e) {
-      setError(contactError(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+  // The contact whose sheet is open, 'new' for the add sheet.
+  const [open, setOpen] = useState<string | null>(null);
+  const editing = open && open !== 'new' ? (contacts.find((c) => c.id === open) ?? null) : null;
   return (
     <div className="flex flex-col gap-5 px-4 py-5 lg:max-w-xl lg:px-8">
       {contacts.length === 0 ? (
         <p className="text-[15px] text-fg-muted">No contacts yet. Contacts get the gym’s automated reports.</p>
       ) : (
-        <ul className="flex flex-col gap-3">
-          {contacts.map((c) => <ContactRow key={c.id} slug={slug} contact={c} />)}
-        </ul>
+        <Rows>
+          {contacts.map((c) => (
+            <SheetRow key={c.id} title={fullName(c)} sub={c.role ? `${c.email} · ${c.role}` : c.email} data={`contact-${c.id}`} onTap={() => setOpen(c.id)} attrs={{ 'aria-label': `Edit ${fullName(c)}` }} />
+          ))}
+        </Rows>
       )}
-      <section className="flex flex-col gap-3">
-        <h2 className="text-[16px] font-semibold">Add a contact</h2>
-        <ContactFields value={draft} onChange={setDraft} busy={busy} error={error} submitLabel="Add" onSubmit={add} />
-      </section>
+      <Rows>
+        <SheetRow title="Add a contact" leading={<RemixIcon name="add" className="size-5 text-[#C9C8CE]" />} data="add-contact" onTap={() => setOpen('new')} />
+      </Rows>
+      {open && (open === 'new' || editing) && <ContactSheet key={open} slug={slug} contact={editing} onClose={() => setOpen(null)} />}
     </div>
   );
 }

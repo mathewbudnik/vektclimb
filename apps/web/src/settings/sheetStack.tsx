@@ -1,0 +1,100 @@
+// A glass sheet with pages, as in iOS Settings: the root list, and pages pushed inside the same sheet. The header shows
+// the page's title, a glass Back once a page is pushed, and the sheet's Close. A page slides in from the right and back
+// out to it; with reduced motion the pages swap with a fade. The sheet's scroll box goes back to the top on every push
+// and pop, so a long page never opens half way down.
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { SHEET_PAGE_SPRING, SheetHeadButton } from '../design/sheetKit';
+
+/** The pages open in a sheet, root first. Pure, so the push and pop rules can be tested. */
+export const pushPage = <P,>(stack: readonly P[], page: P): P[] => [...stack, page];
+export const popPage = <P,>(stack: readonly P[]): P[] => (stack.length > 1 ? stack.slice(0, -1) : [...stack]);
+
+export type PageStack<P> = { page: P; depth: number; dir: 1 | -1; push: (p: P) => void; pop: () => void };
+
+/** `start`: a page already pushed when the sheet opens (an address that names it), so Back goes to the root. */
+export function usePageStack<P>(root: P, start?: P): PageStack<P> {
+  const [pages, setPages] = useState<P[]>(() => (start === undefined || start === root ? [root] : [root, start]));
+  const [dir, setDir] = useState<1 | -1>(1);
+  const push = useCallback((p: P) => {
+    setDir(1);
+    setPages((s) => pushPage(s, p));
+  }, []);
+  const pop = useCallback(() => {
+    setDir(-1);
+    setPages((s) => popPage(s));
+  }, []);
+  return { page: pages[pages.length - 1]!, depth: pages.length - 1, dir, push, pop };
+}
+
+/**
+ * Escape on a pushed page goes back a page. At the root it is left to the sheet host (mapfirst/SheetHost.tsx), which
+ * closes the sheet. An open menu or zone card takes it first (GlassMenu's data-menu-scrim, the zone card's
+ * data-zone-card), as in the host. The key is marked handled rather than stopped, so the host sees it was used and
+ * leaves the sheet open, and other listeners still get it.
+ */
+export function useSheetEscape(depth: number, pop: () => void) {
+  useEffect(() => {
+    if (depth === 0) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[data-menu-scrim], [data-zone-card]')) return;
+      e.preventDefault();
+      pop();
+    };
+    // Capture: this runs before the host's listener on window, whatever order the two were added in.
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [depth, pop]);
+}
+
+/** The sheet header (the kit preview's layout): Back on a pushed page, the title, Close. */
+export function StackHeader({ title, onBack, onClose }: { title: string; onBack?: () => void; onClose: () => void }) {
+  return (
+    <div className="flex items-start gap-3 px-5 pt-3 pb-1">
+      {onBack && (
+        <div className="pt-1">
+          <SheetHeadButton name="back" icon="arrowLeftS" label="Back" onTap={onBack} />
+        </div>
+      )}
+      <h2 className="type-title min-w-0 flex-1 truncate" data-sheet-title>
+        {title}
+      </h2>
+      <div className="pt-1">
+        <SheetHeadButton name="close" icon="close" label="Close" onTap={onClose} />
+      </div>
+    </div>
+  );
+}
+
+/** The current page, keyed by `id`: slides with `dir` (1 = pushed, -1 = popped). */
+export function StackPage({ id, dir, children }: { id: string; dir: 1 | -1; children: ReactNode }) {
+  const reduced = useReducedMotion() ?? false;
+  const ref = useRef<HTMLDivElement>(null);
+  // The sheet's scroll box is this page's parent (GlassSheet's body).
+  useLayoutEffect(() => {
+    ref.current?.parentElement?.scrollTo({ top: 0 });
+  }, [id]);
+  // Variants read `custom` at exit time, so a page leaving on Back slides the right way.
+  const variants = {
+    enter: (d: number) => (reduced ? { opacity: 0 } : { opacity: 0, x: d * 28 }),
+    center: { opacity: 1, x: 0 },
+    exit: (d: number) => (reduced ? { opacity: 0 } : { opacity: 0, x: d * -28 }),
+  };
+  return (
+    <AnimatePresence mode="popLayout" initial={false} custom={dir}>
+      <motion.div
+        key={id}
+        ref={ref}
+        data-sheet-page={id}
+        custom={dir}
+        variants={variants}
+        initial="enter"
+        animate="center"
+        exit="exit"
+        transition={reduced ? { duration: 0.12 } : SHEET_PAGE_SPRING}
+      >
+        {children}
+      </motion.div>
+    </AnimatePresence>
+  );
+}

@@ -4,18 +4,27 @@
 // Plastic's Location does. VEKT's own Risk, Intensity and Complexity sit last. The rows only show and report changes;
 // the entry sheet and the climb page each keep their own save. Plastic's Comments & ratings row is the climb page's
 // read-only FeedbackRow (counts only: VEKT has no climber comments or star ratings), passed in as `feedback`.
-import { useState, type ReactNode } from 'react';
+//
+// In the glass kit's look (owner, 2026-12-14): the rows sit in the kit's rounded groups (design/sheetKit.tsx SheetRows),
+// sentence case, Benchmark and Gem as switches, the setters and walls as the kit's rows with a check (fields.tsx
+// CheckRow), Solo | Collab on the one segmented control (fields.tsx Segmented). An open row's content shows under its
+// group and the rows after it start a new group, so a list that opens is never a group inside a group.
+import { Fragment, useState, type ReactNode } from 'react';
 import { SETTER_STATUS, type ClimbEdit, type MoveWall, type SetterColor, type SetterStaff, type SetterTag, type WallKind } from '@vekt/shared';
 import type { Part } from '@vekt/geometry';
+import { GlassButton } from '../../design/GlassButton';
+import { pressFeedback } from '../../design/haptics';
 import { RemixIcon } from '../../design/remixIcons';
+import { useSheet } from '../../design/sheetContext';
 import { useMediaEnabled } from '../apiMedia';
-import { Scale, fromDay, input, toDay, chip } from '../fields';
+import { CheckRow, Rows, Scale, Segmented, fromDay, input, rowLight, switchInput, toDay } from '../fields';
 import { gradeLabel } from '../grades';
 import { StyleChips } from '../StyleChips';
 import { tagName } from '../tags';
 import { ColorBar } from '../Swatch';
 import { WallView3D } from '../WallView3D';
 import { ColourGradePicker } from './ColourGradePicker';
+import '../../design/glass.css';
 
 type Pt = [number, number];
 
@@ -29,19 +38,20 @@ export type WallDrawing = { polyline: Pt[]; zone: Pt[] | null; pads: Pt[][]; par
 
 export type MenuItem = { label: string; onClick: () => void; disabled?: boolean };
 
-/** A small list that drops from a button; a tap outside closes it. */
+/** A small list that drops from a button, on the kit's menu glass (design/GlassMenu.tsx); a tap outside closes it.
+ *  Not the kit's GlassMenu itself: these items can be greyed out (Move left at the left end), which it has no way to show. */
 function Menu({ items, onClose }: { items: MenuItem[]; onClose: () => void }) {
   return (
     <>
       <button type="button" tabIndex={-1} aria-label="Close the menu" className="fixed inset-0 z-10 cursor-default" onClick={onClose} />
-      <div role="menu" className="absolute right-0 top-full z-20 mt-1 flex min-w-48 flex-col rounded-xl border border-hair bg-bg py-1 shadow-lg">
-        {items.map((it) => (
+      <div role="menu" className="vekt-glass-menu absolute right-0 top-full z-20 mt-2 flex min-w-52 flex-col overflow-hidden rounded-[20px] py-1.5">
+        {items.map((it, i) => (
           <button
             key={it.label}
             type="button"
             role="menuitem"
             disabled={it.disabled}
-            className="min-h-11 px-4 text-left text-[15px] font-semibold disabled:opacity-40"
+            className={`vekt-glass-row flex h-11 items-center px-4 text-left text-[16px] disabled:opacity-40 ${i ? 'vekt-glass-sep' : ''}`}
             onClick={() => {
               onClose();
               it.onClick();
@@ -60,7 +70,7 @@ function StatusMark({ status, name }: { status: number; name: string }) {
   const done = status >= SETTER_STATUS.COMPLETE;
   return (
     <>
-      <span aria-hidden="true" className={`size-3.5 shrink-0 rounded-[3px] border-2 border-mark ${done ? 'bg-mark' : ''}`} />
+      <span aria-hidden="true" className={`size-3.5 shrink-0 rounded-[3px] border-2 border-[color:var(--setter-accent)] ${done ? 'bg-[var(--setter-accent)]' : ''}`} />
       {name}
     </>
   );
@@ -74,19 +84,22 @@ type TopProps = {
   statusChoices?: { status: number; name: string }[];
   onStatus?: (status: number) => void;
   menu: MenuItem[];
-  onClose: () => void;
+  /** × at the end of the line. Left out on the climb page (its back button does the same), and inside a glass sheet,
+   *  whose header has its own Close. */
+  onClose?: () => void;
 };
 
 /** Plastic's top line: Date set, the status button, ⋮ and ×. */
 export function ClimbTop({ dateSet, onDate, status, statusChoices, onStatus, menu, onClose }: TopProps) {
   const [open, setOpen] = useState<'status' | 'more' | null>(null);
+  const { inSheet } = useSheet();
   const canStatus = !!onStatus && !!statusChoices?.length;
   return (
     <div className="flex items-center gap-2">
-      <label className="flex min-w-0 flex-1 flex-col text-[11px] font-semibold uppercase tracking-wide text-fg-muted sm:flex-row sm:items-center sm:gap-2 sm:text-[13px]">
+      <label className="flex min-w-0 flex-1 flex-col text-[13px] font-semibold text-[#9A99A2] sm:flex-row sm:items-center sm:gap-2">
         <span className="shrink-0 whitespace-nowrap">Date set</span>
         <input
-          className="min-h-9 w-full min-w-0 rounded-lg bg-transparent text-[15px] font-normal normal-case tracking-normal text-fg outline-none disabled:opacity-100 sm:min-h-11"
+          className="min-h-9 w-full min-w-0 rounded-lg bg-transparent text-[16px] font-normal text-fg outline-none disabled:opacity-100 sm:min-h-11"
           type="date"
           disabled={!onDate}
           value={toDay(dateSet)}
@@ -100,13 +113,13 @@ export function ClimbTop({ dateSet, onDate, status, statusChoices, onStatus, men
             aria-haspopup="menu"
             aria-expanded={open === 'status'}
             aria-label={`Status: ${status.name}`}
-            className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-indigo/10 px-3 text-[14px] font-semibold text-yours"
+            className="vekt-glass vekt-press inline-flex min-h-11 items-center gap-2 rounded-full px-3.5 text-[14px] font-semibold"
             onClick={() => setOpen(open === 'status' ? null : 'status')}
           >
             <StatusMark status={status.value} name={status.name} />
           </button>
         ) : (
-          <span className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-indigo/10 px-3 text-[14px] font-semibold text-yours" aria-label={`Status: ${status.name}`}>
+          <span className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white/[0.06] px-3.5 text-[14px] font-semibold" aria-label={`Status: ${status.name}`}>
             <StatusMark status={status.value} name={status.name} />
           </span>
         )}
@@ -116,41 +129,66 @@ export function ClimbTop({ dateSet, onDate, status, statusChoices, onStatus, men
       </div>
       {menu.length > 0 && (
         <div className="relative">
-          <button type="button" aria-label="More" aria-haspopup="menu" aria-expanded={open === 'more'} className="grid size-11 place-items-center rounded-full" onClick={() => setOpen(open === 'more' ? null : 'more')}>
-            <RemixIcon name="moreVertical" className="size-6" />
-          </button>
+          <GlassButton aria-label="More" aria-haspopup="menu" aria-expanded={open === 'more'} className="size-11" onClick={() => setOpen(open === 'more' ? null : 'more')}>
+            <RemixIcon name="moreVertical" className="size-[22px]" />
+          </GlassButton>
           {open === 'more' && <Menu items={menu} onClose={() => setOpen(null)} />}
         </div>
       )}
-      <button type="button" aria-label="Close" className="grid size-11 place-items-center rounded-full" onClick={onClose}>
-        <RemixIcon name="close" className="size-6" />
-      </button>
+      {onClose && !inSheet && (
+        <GlassButton aria-label="Close" className="size-11" onClick={onClose}>
+          <RemixIcon name="close" className="size-[22px]" />
+        </GlassButton>
+      )}
     </div>
   );
 }
 
-/** One row: its label, what it holds now, and a chevron; a tap opens it in place. */
-function Row({ label, summary, open, onToggle, children }: { label: ReactNode; summary?: ReactNode; open: boolean; onToggle: () => void; children: ReactNode }) {
+/** The kit's row look (design/glass.css .vekt-glass-row, the light under the finger) for the two rows SheetRow can't draw:
+ *  one that opens in place (its chevron turns), and one with a switch at its end. */
+const ownRow = 'vekt-glass-row flex min-h-[50px] w-full cursor-pointer items-center gap-3 px-4 text-left text-[16px] disabled:cursor-default disabled:opacity-40';
+
+/** One row's tap target, the kit's row look: its label, what it holds now, and a chevron that turns down while open. */
+function RowHead({ label, summary, open, onToggle }: { label: ReactNode; summary?: ReactNode; open: boolean; onToggle: () => void }) {
   return (
-    <div className="border-b border-hair">
-      <button type="button" aria-expanded={open} className="flex min-h-14 w-full items-center gap-3 text-left" onClick={onToggle}>
-        {typeof label === 'string' ? <span className="shrink-0 text-[13px] font-semibold uppercase tracking-wide">{label}</span> : label}
-        <span className="flex min-w-0 flex-1 items-center justify-end gap-2 truncate text-[15px] text-fg-muted">{summary}</span>
-        <RemixIcon name="caretDown" className={`size-5 shrink-0 text-fg-muted transition-transform ${open ? '' : '-rotate-90'}`} />
-      </button>
-      {open && <div className="flex flex-col gap-3 pb-4">{children}</div>}
-    </div>
+    <button type="button" aria-expanded={open} {...rowLight} className={ownRow} onClick={onToggle}>
+      {typeof label === 'string' ? <span className="shrink-0">{label}</span> : label}
+      <span className="flex min-w-0 flex-1 items-center justify-end gap-2 truncate text-[15px] text-[#9A99A2]">{summary}</span>
+      <RemixIcon name="arrowRightS" className={`size-5 shrink-0 text-[#6F6E76] transition-transform motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} />
+    </button>
   );
 }
 
-/** A yes/no row (Benchmark, Gem): the whole row is the tap target. */
-function CheckRow({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled: boolean }) {
+/** A yes/no row (Benchmark, Gem), the setter's one switch (fields.tsx switchInput): the whole row is the tap target. */
+function SwitchRow({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled: boolean }) {
   return (
-    <label className="flex min-h-14 items-center justify-between gap-3 border-b border-hair">
-      <span className="text-[13px] font-semibold uppercase tracking-wide">{label}</span>
-      <input type="checkbox" className="size-5 accent-mark" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+    <label {...rowLight} className={`${ownRow} justify-between has-[:disabled]:cursor-default`}>
+      <span>{label}</span>
+      <input type="checkbox" role="switch" className={switchInput} checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
     </label>
   );
+}
+
+/** A row in the list: its head in a group, and what shows under the group while it is open. */
+type Item = { key: string; head: ReactNode; body?: ReactNode };
+
+/** The rows in the kit's rounded groups. An open row ends its group: its content follows, and the next rows start a new one. */
+function Groups({ items }: { items: Item[] }) {
+  const out: ReactNode[] = [];
+  let heads: Item[] = [];
+  const flush = () => {
+    if (heads.length) out.push(<Rows key={`g-${heads[0]!.key}`}>{heads.map((h) => <Fragment key={h.key}>{h.head}</Fragment>)}</Rows>);
+    heads = [];
+  };
+  for (const it of items) {
+    heads.push(it);
+    if (it.body) {
+      flush();
+      out.push(<div key={`b-${it.key}`} className="flex flex-col gap-3 pb-2">{it.body}</div>);
+    }
+  }
+  flush();
+  return <>{out}</>;
 }
 
 /** The Wall row: the climb's own wall (`home`), the walls it can move to, and the one picked now (`wallId`). */
@@ -168,40 +206,44 @@ export function SetterChoices({ ids, staff, mode: picked, onMode, set, readOnly 
   };
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex gap-2" role="group" aria-label="Solo or collab">
-        {(['solo', 'collab'] as const).map((m) => (
-          <button key={m} type="button" aria-pressed={mode === m} onClick={() => onMode(m)} className="min-h-11 flex-1 rounded-full border border-hair-strong px-4 text-[15px] font-semibold capitalize aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg">
-            {m === 'solo' ? 'Solo' : 'Collab'}
-          </button>
-        ))}
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {staff.map((s) => (
-          <button key={s.id} type="button" className={chip} disabled={readOnly} aria-pressed={ids.includes(s.id)} onClick={() => tap(s.id)}>
-            {s.name}
-          </button>
-        ))}
-        {staff.length === 0 && <span className="text-[15px] text-fg-muted">No setters added yet.</span>}
-      </div>
+      <Segmented<SetterMode>
+        label="Solo or collab"
+        value={mode}
+        options={[
+          { value: 'solo', label: 'Solo' },
+          { value: 'collab', label: 'Collab' },
+        ]}
+        onChange={(m) => {
+          if (m !== mode) pressFeedback('tick');
+          onMode(m);
+        }}
+      />
+      {staff.length === 0 ? (
+        <p className="px-1 text-[15px] text-[#9A99A2]">No setters added yet.</p>
+      ) : (
+        <Rows>
+          {staff.map((s) => (
+            <CheckRow key={s.id} title={s.name} checked={ids.includes(s.id)} disabled={readOnly} onTap={() => tap(s.id)} />
+          ))}
+        </Rows>
+      )}
     </div>
   );
 }
 
 /** The Wall row's choices: the climb's own wall first, then the walls set the same day. */
 export function WallChoices({ wallId, home, choices, logged = false, onWall, disabled }: WallMove & { disabled: boolean }) {
-  if (choices === null) return <p className="text-[15px] text-fg-muted">Loading the walls…</p>;
+  if (choices === null) return <p className="px-1 text-[15px] text-[#9A99A2]">Loading the walls…</p>;
   // Each send holds the wall it was logged on, so a logged climb moving would leave its sends behind.
-  if (logged) return <p className="text-[15px] text-fg-muted">Climbers have logged this climb on {home.name}, so it stays there. If it’s on the wrong wall, strip it here and add it on the right one.</p>;
+  if (logged) return <p className="px-1 text-[15px] text-[#9A99A2]">Climbers have logged this climb on {home.name}, so it stays there. If it’s on the wrong wall, strip it here and add it on the right one.</p>;
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap gap-2">
+      <Rows>
         {[home, ...choices].map((w) => (
-          <button key={w.id} type="button" className={chip} disabled={disabled} aria-pressed={w.id === wallId} onClick={() => onWall(w.id)}>
-            {w.name}
-          </button>
+          <CheckRow key={w.id} title={w.name} checked={w.id === wallId} disabled={disabled} onTap={() => onWall(w.id)} />
         ))}
-      </div>
-      <p className="text-[13px] text-fg-muted">{choices.length ? 'A climb can move to a wall with a set from the same day. Its spot is cleared, so place it again after saving.' : 'No other wall has a set from the same day.'}</p>
+      </Rows>
+      <p className="px-1 text-[13px] text-[#9A99A2]">{choices.length ? 'A climb can move to a wall with a set from the same day. Its spot is cleared, so place it again after saving.' : 'No other wall has a set from the same day.'}</p>
     </div>
   );
 }
@@ -244,46 +286,37 @@ export function ClimbRows({ climbId, value: v, set, colors, staff, kind, readOnl
   // Picked another wall: the drawing on hand is the old wall's, so the Location row waits for the save.
   const movedTo = move && move.wallId !== move.home.id ? (move.choices?.find((w) => w.id === move.wallId) ?? { id: move.wallId, name: 'the new wall' }) : null;
 
-  return (
-    <div className="flex flex-col">
-      <Row
-        label={
-          <span className="flex min-w-0 items-center gap-3 text-[17px] font-semibold">
-            <ColorBar color={color} />
-            <span className="truncate">
-              {color?.name ?? 'Undecided'}, {gradeLabel(v.grade, kind)}
-            </span>
-          </span>
-        }
-        open={open === 'colour'}
-        onToggle={() => toggle('colour')}
-      >
+  // Each row's head, and its content while it is open.
+  const row = (key: RowName, label: ReactNode, summary: ReactNode, body: ReactNode): Item => ({
+    key,
+    head: <RowHead label={label} summary={summary} open={open === key} onToggle={() => toggle(key)} />,
+    body: open === key ? body : undefined,
+  });
+  const items: Item[] = [
+    row(
+      'colour',
+      <span className="flex min-w-0 items-center gap-3 py-1.5 text-[17px] font-semibold">
+        <ColorBar color={color} />
+        <span className="truncate">
+          {color?.name ?? 'Undecided'}, {gradeLabel(v.grade, kind)}
+        </span>
+      </span>,
+      undefined,
+      <>
         <ColourGradePicker colors={colors} kind={kind} colorId={v.colorId} grade={v.grade} disabled={readOnly || planned} onColor={(id) => set('colorId', id)} onGrade={(g) => set('grade', g)} />
-        {planned && <p className="text-[13px] text-fg-muted">This climb’s colour and grade come from the day’s plan. Change them in Plan a day.</p>}
-      </Row>
-
-      <Row label="Setter" summary={setters.join(', ') || 'None'} open={open === 'setter'} onToggle={() => toggle('setter')}>
-        <SetterChoices ids={v.setterIds} staff={staff} mode={setterMode} onMode={setSetterMode} set={set} readOnly={readOnly} />
-      </Row>
-
-      <Row label="Notes" summary={v.notes ?? ''} open={open === 'notes'} onToggle={() => toggle('notes')}>
-        <textarea aria-label="Notes" className={`${input} min-h-24 py-2`} maxLength={500} disabled={readOnly} value={v.notes ?? ''} onChange={(e) => set('notes', e.target.value || null)} />
-      </Row>
-
-      {move && (
-        <Row label="Wall" summary={movedTo?.name ?? move.home.name} open={open === 'wall'} onToggle={() => toggle('wall')}>
-          <WallChoices {...move} disabled={readOnly} />
-        </Row>
-      )}
-
-      <Row
-        label="Location"
-        summary={v.pin ? <RemixIcon name="check" className="size-6 text-yours" /> : 'Not placed'}
-        open={open === 'location'}
-        onToggle={() => toggle('location')}
-      >
+        {planned && <p className="px-1 text-[13px] text-[#9A99A2]">This climb’s colour and grade come from the day’s plan. Change them in Plan a day.</p>}
+      </>,
+    ),
+    row('setter', 'Setter', setters.join(', ') || 'None', <SetterChoices ids={v.setterIds} staff={staff} mode={setterMode} onMode={setSetterMode} set={set} readOnly={readOnly} />),
+    row('notes', 'Notes', v.notes ?? '', <textarea aria-label="Notes" className={`${input} min-h-24 py-2`} maxLength={500} disabled={readOnly} value={v.notes ?? ''} onChange={(e) => set('notes', e.target.value || null)} />),
+    ...(move ? [row('wall', 'Wall', movedTo?.name ?? move.home.name, <WallChoices {...move} disabled={readOnly} />)] : []),
+    row(
+      'location',
+      'Location',
+      v.pin ? <RemixIcon name="check" className="size-6 text-[color:var(--setter-accent)]" /> : 'Not placed',
+      <>
         {movedTo ? (
-          <p className="text-[15px] text-fg-muted">Place it on {movedTo.name} after saving.</p>
+          <p className="px-1 text-[15px] text-[#9A99A2]">Place it on {movedTo.name} after saving.</p>
         ) : wall ? (
           <div className="-mx-5">
             <WallView3D
@@ -299,42 +332,38 @@ export function ClimbRows({ climbId, value: v, set, colors, staff, kind, readOnl
             />
           </div>
         ) : (
-          <p className="text-[15px] text-fg-muted">Loading the wall…</p>
+          <p className="px-1 text-[15px] text-[#9A99A2]">Loading the wall…</p>
         )}
-        {!readOnly && !movedTo && <p className="text-[13px] text-fg-muted">{v.pin ? 'Tap the wall or the floor to move this climb, or drag its dot along the wall.' : 'Tap the wall or the floor where this climb starts.'}</p>}
-      </Row>
+        {!readOnly && !movedTo && <p className="px-1 text-[13px] text-[#9A99A2]">{v.pin ? 'Tap the wall or the floor to move this climb, or drag its dot along the wall.' : 'Tap the wall or the floor where this climb starts.'}</p>}
+      </>,
+    ),
+    ...(mediaOn ? [row('media', 'Media', undefined, media)] : []),
+    row('tags', 'Tags', v.tags.map((k) => tagName(tags, k)).join(', '), <StyleChips tags={tags} value={v.tags} onChange={(tags) => set('tags', tags)} disabled={readOnly} />),
+    row(
+      'points',
+      'Points',
+      v.points ?? '',
+      <input
+        aria-label="Points"
+        className={input}
+        inputMode="numeric"
+        disabled={readOnly}
+        value={v.points ?? ''}
+        onChange={(e) => set('points', e.target.value === '' ? null : Math.min(10000, Number(e.target.value.replace(/\D/g, ''))))}
+      />,
+    ),
+    { key: 'benchmark', head: <SwitchRow label="Benchmark" checked={v.benchmark} disabled={readOnly} onChange={(b) => set('benchmark', b)} /> },
+    { key: 'gem', head: <SwitchRow label="Gem" checked={v.gem} disabled={readOnly} onChange={(b) => set('gem', b)} /> },
+    row('name', 'Name', v.name ?? '', <input aria-label="Name" className={input} maxLength={60} disabled={readOnly} value={v.name ?? ''} onChange={(e) => set('name', e.target.value || null)} />),
+  ];
 
-      {mediaOn && (
-        <Row label="Media" open={open === 'media'} onToggle={() => toggle('media')}>
-          {media}
-        </Row>
-      )}
-
-      <Row label="Tags" summary={v.tags.map((k) => tagName(tags, k)).join(', ')} open={open === 'tags'} onToggle={() => toggle('tags')}>
-        <StyleChips tags={tags} value={v.tags} onChange={(tags) => set('tags', tags)} disabled={readOnly} />
-      </Row>
-
-      <Row label="Points" summary={v.points ?? ''} open={open === 'points'} onToggle={() => toggle('points')}>
-        <input
-          aria-label="Points"
-          className={input}
-          inputMode="numeric"
-          disabled={readOnly}
-          value={v.points ?? ''}
-          onChange={(e) => set('points', e.target.value === '' ? null : Math.min(10000, Number(e.target.value.replace(/\D/g, ''))))}
-        />
-      </Row>
-
-      <CheckRow label="Benchmark" checked={v.benchmark} disabled={readOnly} onChange={(b) => set('benchmark', b)} />
-      <CheckRow label="Gem" checked={v.gem} disabled={readOnly} onChange={(b) => set('gem', b)} />
-
-      <Row label="Name" summary={v.name ?? ''} open={open === 'name'} onToggle={() => toggle('name')}>
-        <input aria-label="Name" className={input} maxLength={60} disabled={readOnly} value={v.name ?? ''} onChange={(e) => set('name', e.target.value || null)} />
-      </Row>
+  return (
+    <div className="flex flex-col gap-3">
+      <Groups items={items} />
 
       {feedback}
 
-      <div className="flex flex-wrap gap-x-6 gap-y-4 pt-4">
+      <div className="flex flex-wrap gap-x-6 gap-y-4 px-1 pt-2">
         <Scale tall label="Risk" value={v.risk} onChange={(n) => !readOnly && set('risk', n)} />
         <Scale tall label="Intensity" value={v.intensity} onChange={(n) => !readOnly && set('intensity', n)} />
         <Scale tall label="Complexity" value={v.complexity} onChange={(n) => !readOnly && set('complexity', n)} />

@@ -1,13 +1,15 @@
 import { PLAYABLE_GYMS, isGymSlug, type GymSlug } from '@vekt/shared';
-import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
+import { Link, useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
+import { AnimatePresence, motion } from 'motion/react';
 import { createContext, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { BrandMark } from '../design/BrandMark';
 import { Frame } from '../design/Frame';
+import { RemixIcon } from '../design/remixIcons';
 import { gymFromUrl, useGym } from '../gym/GymContext';
 import { readGym, writeWelcomed } from '../gym/storage';
 import { useGameOn } from '../gym/useGameOn';
-import { Icon, type IconName } from '../design/icons';
 import { LegalLinks } from '../legal/Legal';
+import { mapFirstOn } from '../map/mapFirst';
+import { GlassLink, PlainPage } from '../settings/PlainPage';
 import { TestSignIn, type TestAccount } from '../TestSignIn';
 import { isNative } from '../native/platform';
 import { NATIVE_GOOGLE_READY, visibleProviders } from '../native/social';
@@ -24,35 +26,71 @@ import {
   useProviders,
   useRefreshMe,
 } from '../session';
+import { PosterButton, PosterGlassButton, PosterGlassLink } from './Welcome';
+
+// The steps in the welcome poster's look (halftone round 2, variant 1): a full-bleed halftone photo with the copy and the
+// buttons on its wash at the bottom, the main action the bright pill and the others glass over the photo. The profile
+// form is a plain dark page with its content at the top (playtest: the fields and Save must stay on a small phone).
 
 // Kaya linking isn't open (KAYA_IMPORT_ENABLED is off), so onboarding doesn't offer it: no promise it can't keep.
 type After = 'howto-1' | 'howto-2' | 'howto-3';
 type Step = 'gym' | 'signin' | 'profile' | After;
 const STEPS: Step[] = ['signin', 'profile', 'howto-1', 'howto-2', 'howto-3'];
+/**
+ * Map-first: sign in and the profile only, then back to the map. The how-to panels teach the old tap-to-log and the
+ * parked divisions and crews; the welcome poster says how the flick logs.
+ */
+const MAP_FIRST_STEPS: Step[] = ['signin', 'profile'];
+
+/** Where a Sign in or Finish profile goes: onboarding, told which sheet to come back to (`next`) once it is done. */
+export const onboardingHref = (next?: string): string => (next ? `/onboarding?next=${encodeURIComponent(next)}` : '/onboarding');
+
+/** Pages that are onboarding or one of its gates: coming back to one would loop, so they come back to the map. */
+const NOT_BACK = new Set(['/onboarding', '/welcome', '/agree', '/restore']);
+
+/** Where onboarding ends: `next` when it is an address in this app, else the map. */
+export function returnTo(next: unknown): string {
+  if (typeof next !== 'string' || !next.startsWith('/')) return '/';
+  const base = 'https://vekt.invalid';
+  let u: URL;
+  try {
+    u = new URL(next, base);
+  } catch {
+    return '/';
+  }
+  // '//host' and '/\host' parse to another origin.
+  if (u.origin !== base || NOT_BACK.has(u.pathname.replace(/\/+$/, ''))) return '/';
+  return `${u.pathname}${u.search}${u.hash}`;
+}
 /** The steps this visit goes through: the gym step leads only when no gym was remembered. */
 const StepsContext = createContext<Step[]>(STEPS);
+/** True on a photo step: the copy sits at the bottom on the photo's wash. */
+const PosterContext = createContext(true);
+
+/** The halftone pictures in public/halftone (see its README), all generated; none is a real climber or route. */
+type Photo = 'hand-crimp' | 'hand-sloper' | 'hand-edge' | 'hand-reach' | 'gym-reach' | 'climb-overhang' | 'climb-arete';
 
 /** The game in three plain panels (playtest 27 Nov #8): what you do, what it wins, who you play with. */
-const HOWTO: Record<After, { head: string; body: string; icon: IconName }> = {
+const HOWTO: Record<After, { head: string; body: string; photo: Photo }> = {
   'howto-1': {
     head: 'Log your sends',
     body: 'Tap a wall on the map, then tap each climb you sent: once for a send, twice for a flash. One Log saves the session.',
-    icon: 'send',
+    photo: 'gym-reach',
   },
   'howto-2': {
     head: 'Take walls',
     body: 'Your sends score on the wall. Score the most this month and the wall is yours, in your colour. Swords mean someone is one send from taking it.',
-    icon: 'map',
+    photo: 'climb-overhang',
   },
   'howto-3': {
     head: 'Play every week',
     body: 'Your sends earn XP in a weekly division: finish near the top to move up a floor. Join a crew to hold whole walls together. Bounties pay extra XP on marked walls.',
-    icon: 'divisions',
+    photo: 'climb-arete',
   },
 };
 
 /** With the game off the last two panels say what the app still does: no walls, divisions, crews or XP. */
-export const howto = (game: boolean): Record<After, { head: string; body: string; icon: IconName }> =>
+export const howto = (game: boolean): Record<After, { head: string; body: string; photo: Photo }> =>
   game
     ? HOWTO
     : {
@@ -60,12 +98,12 @@ export const howto = (game: boolean): Record<After, { head: string; body: string
         'howto-2': {
           head: 'See your progress',
           body: 'Every climb you log is kept. Your grades and sessions are on You.',
-          icon: 'map',
+          photo: 'hand-edge',
         },
         'howto-3': {
           head: 'Climb with friends',
           body: 'Follow friends to see their sessions in your feed. You can keep any of your own sessions private.',
-          icon: 'crew',
+          photo: 'hand-reach',
         },
       };
 
@@ -76,49 +114,58 @@ export const signInLede = (game: boolean) => (game ? 'Sign in to log climbs and 
 export const profileLede = (game: boolean) =>
   `${game ? 'Your name shows on walls you hold.' : 'Your name shows on your profile and sessions.'} We keep your birth year only, to check you’re 18 or older.`;
 
+/** A field: a dark well that reads on the photo's wash and on the plain page alike. */
 const input =
-  'h-12 w-full rounded-none border-0 border-b border-fg bg-transparent px-0 text-[17px] text-fg outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg';
-/** The step's one main action: the tactile primary button, full width on a phone. */
-const primary = 'vekt-cta min-h-12 w-full text-[17px] lg:w-auto lg:self-start lg:px-8';
-/** A quiet second action: underlined text, 44 px tall. */
-const action =
-  'vekt-press inline-flex min-h-11 items-center self-start text-[17px] font-semibold underline underline-offset-4 disabled:no-underline disabled:opacity-50';
-const label = 'text-[14px] text-fg-muted';
+  'h-12 w-full rounded-[14px] border border-white/[0.16] bg-[rgb(10_6_30/0.38)] px-4 text-[17px] text-white outline-none backdrop-blur-md placeholder:text-white/45 focus-visible:border-white/70 aria-[invalid=true]:border-[#FFB4AB]';
+const label = 'type-label text-white/80';
+/** A small paragraph: a status line, the legal links. */
+const note = 'text-[15px] leading-[1.4] text-white/80';
+/** A second action on glass: a full-width pill. */
+const glassPill = 'w-full';
 
-/** Step counter, headline and plain copy, then the step's controls. */
-function Panel({ step, head, children, lede, icon }: { step: Step; head: string; lede: ReactNode; children?: ReactNode; icon?: IconName }) {
+/** Step counter, headline and plain copy, then the step's controls; on a photo step the group sits on the wash. */
+function Panel({ step, head, children, lede }: { step: Step; head: string; lede: ReactNode; children?: ReactNode }) {
   const ref = useRef<HTMLHeadingElement>(null);
   useEffect(() => ref.current?.focus({ preventScroll: true }), [step]);
   const order = useContext(StepsContext);
+  const poster = useContext(PosterContext);
   const n = order.indexOf(step) + 1;
   return (
-    <div className="flex min-h-full flex-col justify-start gap-6 px-4 pt-4 lg:max-w-[720px] lg:justify-center lg:px-8 lg:py-10">
-      <div className="flex items-center gap-3">
-        <div data-onboarding-progress aria-hidden className="h-2 flex-1 overflow-hidden rounded-full bg-hair lg:max-w-[320px]">
-          <div className="h-full rounded-full bg-bar transition-[width] duration-300" style={{ width: `${(n / order.length) * 100}%` }} />
+    <div className={`flex flex-1 flex-col ${poster ? 'justify-end' : 'justify-start lg:justify-center'}`}>
+      <div className={`relative isolate flex flex-col gap-4 ${poster ? 'lg:pb-6' : 'flex-1 lg:flex-none'}`}>
+        {/* The wash rises behind the copy, so white text never sits on bare dots (public/halftone/README.md). */}
+        {poster && <div aria-hidden className="pointer-events-none absolute -inset-x-[100vw] -top-28 bottom-0 -z-10 bg-[linear-gradient(transparent,var(--poster-wash)_112px)]" />}
+        <div className="flex items-center gap-3">
+          <div data-onboarding-progress aria-hidden className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/20 lg:max-w-[320px]">
+            <div className="h-full rounded-full bg-white transition-[width] duration-300" style={{ width: `${(n / order.length) * 100}%` }} />
+          </div>
+          <p className="type-caption shrink-0 text-white/80 tabular-nums">
+            Step {n} of {order.length}
+          </p>
         </div>
-        <p className="shrink-0 text-[14px] text-fg-muted tabular-nums">
-          Step {n} of {order.length}
-        </p>
+        <h2 ref={ref} tabIndex={-1} className="type-title outline-none lg:text-[40px]">
+          {head}
+        </h2>
+        <p className="max-w-[38ch] text-[16px] leading-[1.4] lg:text-[18px]">{lede}</p>
+        {children}
       </div>
-      {icon && (
-        <div aria-hidden className="flex size-20 items-center justify-center rounded-2xl bg-indigo/10 text-yours">
-          <Icon name={icon} className="size-11" fillOpacity={0.3} />
-        </div>
-      )}
-      <h2 ref={ref} tabIndex={-1} className="text-[44px] leading-[1] font-bold tracking-[-0.02em] outline-none lg:text-[72px]">
-        {head}
-      </h2>
-      <p className="max-w-[38ch] text-[17px] leading-[1.4] lg:text-[20px]">{lede}</p>
-      {children}
     </div>
   );
 }
 
-/** The step's main action, pinned above the safe area on a phone. */
+/** The step's main action. On the plain page it is pinned above the safe area on a phone. */
 function ActionBar({ children, className = '' }: { children: ReactNode; className?: string }) {
+  const poster = useContext(PosterContext);
   return (
-    <div className={`sticky bottom-0 mt-auto bg-bg pt-3 pb-[max(env(safe-area-inset-bottom),1rem)] lg:static lg:mt-0 lg:p-0 ${className}`}>{children}</div>
+    <div
+      className={
+        poster
+          ? `pt-2 pb-[max(env(safe-area-inset-bottom),14px)] lg:pb-0 ${className}`
+          : `sticky bottom-0 mt-auto bg-[linear-gradient(transparent,var(--bg)_14px)] pt-4 pb-[max(env(safe-area-inset-bottom),1rem)] lg:static lg:mt-0 lg:bg-none lg:p-0 ${className}`
+      }
+    >
+      {children}
+    </div>
   );
 }
 
@@ -132,12 +179,12 @@ function GymStep({ onPicked }: { onPicked: () => void }) {
   };
   return (
     <Panel step="gym" head="Your gym" lede="Which gym do you climb at?">
-      <ul className="flex max-w-[420px] flex-col gap-2 pb-[max(env(safe-area-inset-bottom),1rem)]">
+      <ul className="flex max-w-[420px] flex-col gap-2 pt-2 pb-[max(env(safe-area-inset-bottom),14px)] lg:pb-0">
         {PLAYABLE_GYMS.map((g) => (
           <li key={g.slug}>
-            <button type="button" onClick={() => choose(g.slug)} className="vekt-press flex min-h-12 w-full items-center rounded-lg border border-hair-strong px-4 text-left text-[17px] font-semibold">
+            <PosterGlassButton onTap={() => choose(g.slug)} className={glassPill}>
               {g.name}
-            </button>
+            </PosterGlassButton>
           </li>
         ))}
       </ul>
@@ -147,7 +194,7 @@ function GymStep({ onPicked }: { onPicked: () => void }) {
 
 function FieldError({ id, children }: { id: string; children?: string }) {
   return (
-    <p id={id} role="alert" className="min-h-5 text-[15px] font-medium">
+    <p id={id} role="alert" className="min-h-5 text-[15px] font-medium text-[#FFB4AB]">
       {children}
     </p>
   );
@@ -160,7 +207,7 @@ const PREVIEW_ERRORS: Record<number, string> = {
 };
 const NAME_RULE = '2–24 characters: letters, numbers, spaces, . _ -. Keep it clean.';
 
-/** Apple's logo for "Continue with Apple" (HIG: black button, white logo and text). */
+/** Apple's logo for "Continue with Apple" (HIG: black button, white logo and text); the brand mark, not one of our icons. */
 function AppleLogo() {
   return (
     <svg aria-hidden viewBox="0 0 24 24" className="size-5 fill-current">
@@ -170,9 +217,7 @@ function AppleLogo() {
 }
 
 const appleButton =
-  'vekt-press flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-black text-[17px] font-semibold text-white ring-1 ring-white/25 disabled:opacity-50 lg:w-auto lg:self-start lg:px-8';
-const outlineButton =
-  'vekt-press min-h-12 w-full rounded-full border border-hair-strong text-[17px] font-semibold disabled:opacity-50 lg:w-auto lg:self-start lg:px-8';
+  'vekt-press flex h-[50px] w-full items-center justify-center gap-2 rounded-full bg-black text-[16px] font-semibold text-white ring-1 ring-white/25 disabled:opacity-50';
 
 const TOO_MANY = 'Too many tries. Wait ten minutes.';
 const FAILED = 'Couldn’t sign in. Try again.';
@@ -233,8 +278,8 @@ function EmailCode({ onSignedIn }: { onSignedIn: () => Promise<unknown> }) {
 
   if (!sentTo)
     return (
-      <form onSubmit={send} className="flex max-w-[420px] flex-col gap-3" aria-label="Sign in with an emailed code">
-        <label className="flex flex-col gap-1">
+      <form onSubmit={send} className="flex max-w-[420px] flex-col gap-2" aria-label="Sign in with an emailed code">
+        <label className="flex flex-col gap-1.5">
           <span className={label}>Email</span>
           <input
             className={input}
@@ -249,17 +294,17 @@ function EmailCode({ onSignedIn }: { onSignedIn: () => Promise<unknown> }) {
         </label>
         <FieldError id={errId}>{error}</FieldError>
         <ActionBar>
-          <button type="submit" disabled={busy} className={primary}>
+          <PosterGlassButton type="submit" disabled={busy} className={glassPill}>
             Email me a code
-          </button>
+          </PosterGlassButton>
         </ActionBar>
       </form>
     );
 
   return (
-    <form onSubmit={signIn} className="flex max-w-[420px] flex-col gap-3" aria-label="Enter your code">
-      <p className="text-[17px] leading-[1.4]">We emailed a 6-digit code to {sentTo}.</p>
-      <label className="flex flex-col gap-1">
+    <form onSubmit={signIn} className="flex max-w-[420px] flex-col gap-2" aria-label="Enter your code">
+      <p className="text-[16px] leading-[1.4]">We emailed a 6-digit code to {sentTo}.</p>
+      <label className="flex flex-col gap-1.5">
         <span className={label}>Code</span>
         <input
           className={`${input} tracking-[0.3em] tabular-nums`}
@@ -274,13 +319,13 @@ function EmailCode({ onSignedIn }: { onSignedIn: () => Promise<unknown> }) {
         />
       </label>
       <FieldError id={errId}>{error}</FieldError>
-      <button type="button" className={action} onClick={restart} disabled={busy}>
-        Use a different email
-      </button>
-      <ActionBar>
-        <button type="submit" disabled={busy || code.length !== 6} className={primary}>
+      <ActionBar className="flex flex-col gap-2">
+        <PosterButton type="submit" disabled={busy || code.length !== 6} className="w-full">
           Sign in
-        </button>
+        </PosterButton>
+        <PosterGlassButton onTap={restart} disabled={busy} className="!h-11 self-center !text-[15px]">
+          Use a different email
+        </PosterGlassButton>
       </ActionBar>
     </form>
   );
@@ -292,9 +337,16 @@ const CLIMBER_TEST_ACCOUNTS: TestAccount[] = [
   { email: 'alex.climber@vekt.test', label: 'Alex (climber)' },
   { email: 'sam.setter@vekt.test', label: 'Sam (setter admin)' },
 ];
-const TEST_STYLES = { button: primary, secondary: outlineButton, input, label, error: 'text-[15px] font-medium' };
+const TEST_STYLES = {
+  button: 'vekt-poster-bright vekt-press inline-flex h-[50px] w-full items-center justify-center rounded-full text-[16px] font-semibold disabled:opacity-50',
+  secondary: 'vekt-glass-photo vekt-press inline-flex h-[50px] w-full items-center justify-center rounded-full text-[16px] font-semibold disabled:opacity-50',
+  input,
+  label,
+  error: 'text-[15px] font-medium text-[#FFB4AB]',
+};
 
-function SignIn() {
+/** `back`: where onboarding ends (map-first); Google's round trip comes back to onboarding with it. */
+function SignIn({ back }: { back: string }) {
   const gameOn = useGameOn();
   const providers = useProviders();
   const refresh = useRefreshMe();
@@ -343,10 +395,10 @@ function SignIn() {
   const showGoogle = methods.includes('google');
   return (
     <Panel step="signin" head="Sign in" lede={signInLede(gameOn)}>
-      {providers.isPending && <p className={label}>Checking sign-in</p>}
+      {providers.isPending && <p className={note}>Checking sign-in</p>}
       {p?.devSignIn && <TestSignIn accounts={CLIMBER_TEST_ACCOUNTS} onSignedIn={refresh} styles={TEST_STYLES} />}
       {native && (showApple || showGoogle) && (
-        <div className="flex max-w-[420px] flex-col gap-3 lg:max-w-none">
+        <div className="flex max-w-[420px] flex-col gap-2">
           {showApple && (
             <button type="button" className={appleButton} disabled={socialBusy} onClick={() => void social('apple')} aria-describedby={socialErrId}>
               <AppleLogo />
@@ -354,29 +406,29 @@ function SignIn() {
             </button>
           )}
           {showGoogle && native && (
-            <button type="button" className={outlineButton} disabled={socialBusy} onClick={() => void social('google')} aria-describedby={socialErrId}>
+            <PosterGlassButton className={glassPill} disabled={socialBusy} onTap={() => void social('google')} describedBy={socialErrId}>
               Continue with Google
-            </button>
+            </PosterGlassButton>
           )}
           <FieldError id={socialErrId}>{socialError}</FieldError>
         </div>
       )}
       {showGoogle && !native && (
-        <ActionBar>
-          <button type="button" className={primary} onClick={() => void googleSignIn()}>
+        <div className="max-w-[420px]">
+          <PosterButton onTap={() => void googleSignIn(onboardingHref(back === '/' ? undefined : back))} className="w-full">
             Continue with Google
-          </button>
-        </ActionBar>
+          </PosterButton>
+        </div>
       )}
       {methods.includes('emailOtp') && (
-        <div className={showApple || showGoogle ? 'border-t border-hair pt-4' : undefined}>
+        <div className={showApple || showGoogle ? 'max-w-[420px] border-t border-white/15 pt-4' : undefined}>
           <EmailCode onSignedIn={refresh} />
         </div>
       )}
       {p?.preview && (
-        <form onSubmit={submit} className="flex max-w-[420px] flex-col gap-3 border-t border-hair pt-4" aria-label="Preview sign-in">
-          <p className={label}>Preview sign-in, for testers with a key.</p>
-          <label className="flex flex-col gap-1">
+        <form onSubmit={submit} className="flex max-w-[420px] flex-col gap-2 border-t border-white/15 pt-4" aria-label="Preview sign-in">
+          <p className={note}>Preview sign-in, for testers with a key.</p>
+          <label className="flex flex-col gap-1.5">
             <span className={label}>Key</span>
             <input
               className={input}
@@ -388,7 +440,7 @@ function SignIn() {
               aria-describedby={errId}
             />
           </label>
-          <label className="flex flex-col gap-1">
+          <label className="flex flex-col gap-1.5">
             <span className={label}>Name</span>
             <input
               className={input}
@@ -403,17 +455,15 @@ function SignIn() {
           </label>
           <FieldError id={errId}>{error}</FieldError>
           <ActionBar>
-            <button type="submit" disabled={busy} className={primary}>
+            <PosterButton type="submit" disabled={busy} className="w-full">
               Sign in
-            </button>
+            </PosterButton>
           </ActionBar>
         </form>
       )}
-      {p && methods.length === 0 && !p.preview && !p.devSignIn && (
-        <p className={label}>Sign-in isn’t open yet.</p>
-      )}
-      {providers.isError && <p className={label}>Couldn’t reach sign-in. Reload to try again.</p>}
-      <p className={label}>
+      {p && methods.length === 0 && !p.preview && !p.devSignIn && <p className={note}>Sign-in isn’t open yet.</p>}
+      {providers.isError && <p className={note}>Couldn’t reach sign-in. Reload to try again.</p>}
+      <p className={`${note} pb-[max(env(safe-area-inset-bottom),14px)] lg:pb-0 [&_a]:font-semibold [&_a]:text-white`}>
         Read VEKT’s <LegalLinks />.
       </p>
     </Panel>
@@ -474,8 +524,8 @@ function ProfileStep({
 
   return (
     <Panel step="profile" head="Profile" lede={lede}>
-      <form onSubmit={submit} className="flex max-w-[420px] flex-1 flex-col gap-3 lg:flex-none" aria-label="Profile">
-        <label className="flex flex-col gap-1">
+      <form onSubmit={submit} className="flex max-w-[420px] flex-1 flex-col gap-2 lg:flex-none" aria-label="Profile">
+        <label className="flex flex-col gap-1.5">
           <span className={label}>Display name</span>
           <input
             className={input}
@@ -490,7 +540,7 @@ function ProfileStep({
           />
         </label>
         <FieldError id={nameErr}>{errors.displayName}</FieldError>
-        <label className="flex flex-col gap-1">
+        <label className="flex flex-col gap-1.5">
           <span className={label}>Birth year</span>
           <input
             className={input}
@@ -508,14 +558,15 @@ function ProfileStep({
         <FieldError id={yearErr}>{errors.birthYear}</FieldError>
         {askTerms && (
           <>
-            <label className="flex min-h-11 items-start gap-3 text-[16px] leading-[1.4]">
+            {/* Map-first: the sentence a little dimmer than its two links, which have no underline (legal/Legal.tsx). */}
+            <label className={`flex min-h-11 items-start gap-3 text-[15px] leading-[1.4] [&_a]:font-semibold [&_a]:text-white ${mapFirstOn() ? 'text-white/80' : ''}`}>
               <input
                 type="checkbox"
                 checked={agreed}
                 onChange={(e) => setAgreed(e.target.checked)}
                 aria-invalid={Boolean(errors.terms)}
                 aria-describedby={termsErr}
-                className="mt-0.5 size-5 shrink-0 accent-mark"
+                className="mt-0.5 size-5 shrink-0 accent-[#79c1b4]"
               />
               <span>
                 I’m 18 or older and agree to the <LegalLinks />, including no tolerance for abusive names or content.
@@ -526,16 +577,40 @@ function ProfileStep({
         )}
         {errors.form && <FieldError id={`${yearErr}-form`}>{errors.form}</FieldError>}
         <ActionBar>
-          <button type="submit" disabled={busy} className={primary}>
+          <PosterButton type="submit" disabled={busy} className="w-full lg:w-auto lg:px-10">
             Save
-          </button>
+          </PosterButton>
         </ActionBar>
       </form>
     </Panel>
   );
 }
 
-/** Gym (when none is remembered) → sign in → profile (18+) → three how-to panels → MAP. */
+/** The step's photo, full-bleed behind it; a new step's photo fades in over the last one. */
+function Backdrop({ photo }: { photo: Photo | null }) {
+  return (
+    <AnimatePresence initial={false}>
+      {photo && (
+        <motion.div
+          key={photo}
+          aria-hidden
+          className="vekt-photo vekt-photo-poster absolute inset-0"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.35, ease: 'easeOut' }}
+        >
+          <i style={{ backgroundImage: `url(/halftone/${photo}-dark.jpg)` }} />
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+/**
+ * Gym (when none is remembered) → sign in → profile (18+) → three how-to panels → MAP. Map-first: gym → sign in →
+ * profile → back to the map, or to the sheet named by `?next=` (the one whose Sign in or Finish profile was tapped).
+ */
 export function OnboardingScreen() {
   const me = useMe();
   // Opening onboarding directly counts as past the welcome poster, so its Close lands on the map.
@@ -544,6 +619,9 @@ export function OnboardingScreen() {
   const navigate = useNavigate();
   const { setGym } = useGym();
   const named = useRouterState({ select: (s) => gymFromUrl(s.location.pathname, s.location.search) });
+  const [mapFirst] = useState(mapFirstOn);
+  const next = useRouterState({ select: (s) => (s.location.search as { next?: unknown }).next });
+  const back = mapFirst ? returnTo(next) : '/';
   const [after, setAfter] = useState<After>('howto-1');
   // Fixed on arrival: the question is asked when nothing is remembered and the URL names no gym.
   const [askGym] = useState(() => named === null && readGym() === null);
@@ -557,23 +635,29 @@ export function OnboardingScreen() {
     setAdopted(true);
   }, [askGym, picked, adopted, known, setGym]);
   const gymStep = askGym && !adopted && !(known && !picked);
-  const steps = gymStep ? (['gym', ...STEPS] as Step[]) : STEPS;
+  const order = mapFirst ? MAP_FIRST_STEPS : STEPS;
+  const steps = gymStep ? (['gym', ...order] as Step[]) : order;
 
   // The gym, sign-in and profile steps get a Close to the map (the layer covers the tab bar and a standalone PWA has no
   // browser back). Not the name-reset step (a rename is required first); the how-to steps have their own Skip.
   let closable = true;
+  // The photo behind the step; null is the plain page (the profile form).
+  let photo: Photo | null = 'hand-crimp';
   let body: ReactNode;
   if (me.isPending) {
-    body = <p className={`${label} px-4 py-6 lg:px-8`}>Checking your session</p>;
+    body = <p className={`${note} mt-auto pb-[max(env(safe-area-inset-bottom),14px)]`}>Checking your session</p>;
   } else if (gymStep && !picked && !known) {
+    photo = 'hand-sloper';
     body = <GymStep onPicked={() => setPicked(true)} />;
   } else if (!me.data) {
-    body = <SignIn />;
+    body = <SignIn back={back} />;
   } else if (!me.data.profileComplete) {
+    photo = null;
     // displayName is '' until a moderated name exists, so a provider's real name is never prefilled.
     body = <ProfileStep initialName={me.data.displayName} askTerms={!me.data.termsAccepted} onDone={() => setAfter('howto-1')} />;
   } else if (me.data.nameReset) {
     closable = false;
+    photo = null;
     // The owner removed the name: start blank, keep the birth year, and go back to the map after.
     body = (
       <ProfileStep
@@ -584,61 +668,114 @@ export function OnboardingScreen() {
         onDone={() => void navigate({ to: '/', replace: true })}
       />
     );
+  } else if (mapFirst) {
+    // Signed in with a profile: done. Replace, so Back from the sheet does not land on onboarding again.
+    closable = false;
+    photo = null;
+    body = <GoTo href={back} />;
   } else {
     closable = false;
     const h = howto(gameOn)[after];
+    photo = h.photo;
     const next = ({ 'howto-1': 'howto-2', 'howto-2': 'howto-3' } as const)[after as 'howto-1' | 'howto-2'];
     body = (
-      <Panel step={after} head={h.head} lede={h.body} icon={h.icon}>
+      <Panel step={after} head={h.head} lede={h.body}>
         {next ? (
-          <ActionBar className="flex flex-col gap-1 lg:flex-row lg:items-center lg:gap-6">
-            <button type="button" className={primary} onClick={() => setAfter(next)}>
-              Next
-            </button>
-            <button type="button" className={`${action} max-lg:self-center`} onClick={() => void navigate({ to: '/' })}>
+          <ActionBar className="flex gap-2 lg:max-w-[420px]">
+            <PosterGlassButton className="flex-1 !px-3 !text-[15px]" onTap={() => void navigate({ to: '/' })}>
               Skip to the map
-            </button>
+            </PosterGlassButton>
+            <PosterButton onTap={() => setAfter(next)} className="flex-1 !px-3 !text-[15px]">
+              Next
+            </PosterButton>
           </ActionBar>
         ) : (
-          <ActionBar>
-            <button type="button" className={primary} onClick={() => void navigate({ to: '/' })}>
+          <ActionBar className="lg:max-w-[420px]">
+            <PosterButton onTap={() => void navigate({ to: '/' })} className="w-full">
               Open the map
-            </button>
+            </PosterButton>
           </ActionBar>
         )}
       </Panel>
     );
   }
 
-  // A full-screen layer over the shell: it covers the tab bar; the Frame header carries the top safe area.
+  // A full-screen layer over the shell: it covers the tab bar. The Close floats over the photo, top right.
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-bg">
+    <div data-onboarding className="fixed inset-0 z-40 overflow-hidden bg-bg text-white">
+      <Backdrop photo={photo} />
+      <h1 className="sr-only">VEKT</h1>
       <StepsContext.Provider value={steps}>
-        <Frame title={<BrandMark className="h-9">VEKT</BrandMark>} back={closable ? <CloseButton /> : undefined}>
-          {body}
-        </Frame>
+        <PosterContext.Provider value={photo !== null}>
+          <div className="absolute inset-0 overflow-x-hidden overflow-y-auto overscroll-contain">
+            <div className="mx-auto flex min-h-full w-full max-w-[520px] flex-col px-[18px] pt-[calc(max(env(safe-area-inset-top),10px)+56px)] lg:mx-0 lg:max-w-[640px] lg:pb-12 lg:pl-12">
+              {body}
+            </div>
+          </div>
+        </PosterContext.Provider>
       </StepsContext.Provider>
+      {closable && <CloseButton back={back} />}
     </div>
   );
 }
 
-function CloseButton() {
+/** Leaves onboarding for `href` (a full address: a sheet's, with its search and hash), in place of its history entry. */
+function GoTo({ href }: { href: string }) {
+  const router = useRouter();
+  useEffect(() => void router.navigate({ href, replace: true }), [router, href]);
+  return null;
+}
+
+/** A round glass Close: 44 px, top right over the photo, as in the mock-up's send moment. It goes to `back`. */
+function CloseButton({ back }: { back: string }) {
+  const router = useRouter();
+  const look = '-m-px grid size-11 shrink-0 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-white';
+  const icon = <RemixIcon name="close" className="size-[22px]" />;
   return (
-    <Link to="/" aria-label="Close" className="vekt-press grid size-11 place-items-center">
-      <Icon name="close" className="size-6" />
-    </Link>
+    <div className="absolute top-[max(env(safe-area-inset-top),10px)] right-4">
+      <PosterGlassLink className="size-11">
+        {back === '/' ? (
+          <Link to="/" aria-label="Close" className={look}>
+            {icon}
+          </Link>
+        ) : (
+          // Back to the sheet that sent the climber here, in place of onboarding's entry.
+          <a
+            href={back}
+            aria-label="Close"
+            className={look}
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+              e.preventDefault();
+              void router.navigate({ href: back, replace: true });
+            }}
+          >
+            {icon}
+          </a>
+        )}
+      </PosterGlassLink>
+    </div>
   );
 }
 
-/** Placeholder until Kaya linking ships. */
+/** Placeholder until Kaya linking ships. Map-first: a plain glass page, with the map as a glass link. */
 export function LinkKayaScreen() {
+  const line = 'Linking Kaya isn’t open yet. Your VEKT logs count on their own.';
+  if (mapFirstOn())
+    return (
+      <PlainPage title="Kaya">
+        <p className="type-body max-w-[34ch]">{line}</p>
+        <GlassLink to="/">Open the map</GlassLink>
+      </PlainPage>
+    );
   return (
     <Frame title="Kaya">
       <div className="flex min-h-full flex-col justify-end gap-4 px-4 py-6 lg:justify-center lg:px-8 lg:py-10">
-        <p className="max-w-[34ch] text-[17px] leading-[1.4] lg:text-[20px]">
-          Linking Kaya isn’t open yet. Your VEKT logs count on their own.
-        </p>
-        <Link to="/" className={action}>
+        <p className="max-w-[34ch] text-[17px] leading-[1.4] lg:text-[20px]">{line}</p>
+        <Link
+          to="/"
+          className="vekt-press inline-flex min-h-11 items-center self-start text-[17px] font-semibold underline underline-offset-4 disabled:no-underline disabled:opacity-50"
+        >
           Open the map
         </Link>
       </div>

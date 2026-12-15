@@ -1247,12 +1247,12 @@ test('an area wall row opens the wall, and closing it returns to the area', asyn
   await page.locator('[data-area-row="sst-r4488"]').click();
   const rows = page.locator('[data-area-wall]');
   await expect(rows).toHaveCount(4);
-  // Holders in their ink: your wall "You", Ana's wall, the open ones. Indigo as text is its darker text shade.
+  // Holders in their ink: your wall "You", Ana's wall, the open ones. Indigo as text is its lighter text shade on the dark page.
   await expect(page.locator(`[data-area-wall="${arch.id}"] [data-holder]`)).toHaveText('You');
-  await expect(page.locator(`[data-area-wall="${arch.id}"] [data-holder]`)).toHaveCSS('color', 'rgb(90, 0, 209)');
+  await expect(page.locator(`[data-area-wall="${arch.id}"] [data-holder]`)).toHaveCSS('color', 'rgb(179, 139, 255)');
   const zone1 = gym.walls.find((w) => w.name === 'Zone 1')!;
   await expect(page.locator(`[data-area-wall="${zone1.id}"] [data-holder]`)).toHaveText('Ana');
-  await expect(page.locator(`[data-area-wall="${zone1.id}"] [data-holder]`)).toHaveCSS('color', 'rgb(176, 24, 46)'); // the text coral-red
+  await expect(page.locator(`[data-area-wall="${zone1.id}"] [data-holder]`)).toHaveCSS('color', 'rgb(255, 107, 123)'); // the text coral-red, as lightened for the dark page
   const zone2 = gym.walls.find((w) => w.name === 'Zone 2')!;
   await expect(page.locator(`[data-area-wall="${zone2.id}"] [data-contested]`)).toHaveText('Contested: Ada 5, you 3');
   const zone3 = gym.walls.find((w) => w.name === 'Zone 3')!;
@@ -1326,7 +1326,7 @@ test('each section gets one badge: holder initials in their ink, the short name,
     })),
   );
   for (const m of info) {
-    expect(m.family).toMatch(/Chivo/);
+    expect(m.family).toMatch(/Bricolage Grotesque/);
     expect(m.name).not.toMatch(/\/| more$/);
     if (m.id === BIG) expect(m).toMatchObject({ ink: inkHex(defaultInk('cA')), badge: 'held', name: 'Hummingbird', line: 'Granite holds' });
     if (m.id === 'sst-r4500') expect(m).toMatchObject({ ink: '#6F00FF', badge: 'held', line: 'Low Tide holds' }); // your crew prints indigo

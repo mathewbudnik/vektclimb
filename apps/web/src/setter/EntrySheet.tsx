@@ -6,8 +6,8 @@
 // colour and grade come from the day's plan. The slot's Move left, Move right and Release sit in ⋮. Swap and Change
 // (round 4) open over this sheet; when one lands, this sheet stays open showing the new pair, with unsaved taps kept.
 import { useEffect, useState } from 'react';
+import { RemixIcon } from '../design/remixIcons';
 import { STATUS_NAMES, type SetterClimb } from '@vekt/shared';
-import { pill } from '../design/pill';
 import { openingAngle } from '../map/camera';
 import { useGymTags } from './apiTags';
 import { SetterError, myStaffId, useRefreshSetter, useSetterClimb, useSetterGym, useSetterMe, useSetterWall, wallLabel } from './api';
@@ -16,7 +16,7 @@ import { afterSwap, doneEdit, heldBy, isDirty, spotOf } from './entry';
 import { notYoursLine } from './wallList';
 import { climbName, gradeLabel } from './grades';
 import { useWallKind } from './apiRopes';
-import { primary } from './SetterShell';
+import { Btn } from './fields';
 import { Sheet } from './Sheet';
 import { ClimbRows, ClimbTop, type MenuItem, type SetField } from './climb/ClimbRows';
 import { ClimbMedia } from './media/ClimbMedia';
@@ -81,7 +81,14 @@ export function EntrySheet({ slug, climbId, onClose, slot }: Props) {
   const holderName = holder ? (g.staff.find((s) => s.id === holder)?.name ?? 'someone else') : null;
   const editable = !holder && !c.stripped;
   // Closing with taps that aren't saved asks first.
-  const requestClose = () => (editable && isDirty(climb.data!, { pin, tags, more }) ? setConfirming(true) : onClose());
+  const dirty = editable && isDirty(climb.data!, { pin, tags, more });
+  const requestClose = () => (dirty ? setConfirming(true) : onClose());
+  // The sheet's own Close, the scrim and Escape ask the same question before the sheet moves, so it stays up showing it.
+  const mayClose = () => {
+    if (!dirty) return true;
+    setConfirming(true);
+    return false;
+  };
   const sameSet = [wall.data.current, wall.data.pending].find((s) => s?.id === c.setId);
   const others = (sameSet?.climbs ?? []).filter((x) => x.id !== c.id && !x.stripped);
   const dot = (x: SetterClimb, at: Pt | null) => {
@@ -136,27 +143,24 @@ export function EntrySheet({ slug, climbId, onClose, slot }: Props) {
     <div className="flex flex-col gap-2" role="alert">
       <p className="text-[15px] font-semibold">Close without saving?</p>
       <div className="flex gap-2">
-        <button type="button" className={`${pill} flex-1`} onClick={() => setConfirming(false)}>
+        <Btn className="flex-1" onClick={() => setConfirming(false)}>
           Keep editing
-        </button>
-        <button type="button" className={`${pill} flex-1`} onClick={onClose}>
+        </Btn>
+        <Btn kind="danger" className="flex-1" onClick={onClose}>
           Close
-        </button>
+        </Btn>
       </div>
     </div>
-  ) : (
+  ) : editable ? (
     <div className="flex gap-2">
-      <button type="button" className={pill} onClick={requestClose}>
-        {editable ? 'Cancel' : 'Close'}
-      </button>
-      <CameraButton slug={slug} climb={c} readOnly={!editable} />
-      {editable && (
-        <button type="button" className={`${primary} flex-1`} disabled={busy} onClick={() => void done()}>
-          Done
-        </button>
-      )}
+      <CameraButton slug={slug} climb={c} readOnly={false} />
+      <Btn kind="fill" className="flex-1" disabled={busy} onClick={() => void done()}>
+        <RemixIcon name="check" className="size-5" />
+        Done
+      </Btn>
     </div>
-  );
+  ) : // A climb that can only be read has nothing to do at the foot: the header's Close is the way out.
+  undefined;
 
   const rowSet: SetField = (k, v) => {
     if (k === 'pin') setTapped(v as Pt | null);
@@ -173,7 +177,7 @@ export function EntrySheet({ slug, climbId, onClose, slot }: Props) {
       : [];
 
   return (
-    <Sheet label="Finish climb" onClose={requestClose} footer={footer}>
+    <Sheet label="Finish climb" onClose={onClose} onRequestClose={mayClose} footer={footer}>
       <ClimbTop
         dateSet={c.dateSet}
         onDate={editable ? (ms) => put('dateSet', ms) : undefined}

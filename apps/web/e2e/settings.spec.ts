@@ -132,30 +132,22 @@ test('the header bar is 56 px on a phone', async ({ page }) => {
 });
 
 test.describe('Appearance', () => {
-  const group = (page: import('@playwright/test').Page) => page.getByRole('radiogroup', { name: 'Appearance' });
-
-  test('picks Dark and it sticks', async ({ page }) => {
+  test('the app is dark only: no theme choice, an old saved Light is ignored', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.addInitScript(() => localStorage.setItem('vekt.theme', 'light'));
     await mockProfile(page, ME);
     await page.goto('/settings');
-    await expect(group(page).getByRole('radio')).toHaveText(['System', 'Light', 'Dark']);
-    await expect(group(page).getByRole('radio', { name: 'System' })).toBeChecked();
-    await expect(page.getByText('System follows your phone.')).toBeVisible();
-    await group(page).getByRole('radio', { name: 'Dark' }).click();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await page.reload();
-    await expect(group(page).getByRole('radio', { name: 'Dark' })).toBeChecked();
+    await expect(page.getByRole('heading', { name: 'Appearance' })).toBeVisible();
+    await expect(page.getByRole('radiogroup', { name: 'Appearance' })).toHaveCount(0);
+    await expect(page.getByRole('radio', { name: 'Light' })).toHaveCount(0);
+    await expect(page.getByText('System follows your phone.')).toHaveCount(0);
+    expect(await page.locator('body').evaluate((b) => getComputedStyle(b).backgroundColor)).toBe('rgb(18, 18, 20)');
+    expect(errors).toEqual([]);
   });
 
-  test('controls are 44 px', async ({ page }) => {
-    await mockProfile(page, ME);
-    await page.goto('/settings');
-    await expect(group(page).getByRole('radio')).toHaveCount(3);
-    for (const radio of await group(page).getByRole('radio').all()) {
-      expect((await radio.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-    }
-  });
-
-  test('works when storage is blocked', async ({ page }) => {
+  test('the accent choice under it has 44 px controls and works when storage is blocked', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.addInitScript(() => {
@@ -165,17 +157,13 @@ test.describe('Appearance', () => {
     });
     await mockProfile(page, ME);
     await page.goto('/settings');
-    await group(page).getByRole('radio', { name: 'Light' }).click();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    const accents = page.getByRole('radiogroup', { name: 'Accent colour (beta)' });
+    await expect(accents.getByRole('radio')).toHaveCount(3);
+    for (const radio of await accents.getByRole('radio').all()) {
+      expect((await radio.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    }
+    await accents.getByRole('radio', { name: 'Momentum' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-accent', 'momentum');
     expect(errors).toEqual([]);
-  });
-
-  test('arrow keys move the choice', async ({ page }) => {
-    await mockProfile(page, ME);
-    await page.goto('/settings');
-    await group(page).getByRole('radio', { name: 'System' }).focus();
-    await page.keyboard.press('ArrowRight');
-    await expect(group(page).getByRole('radio', { name: 'Light' })).toBeChecked();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   });
 });

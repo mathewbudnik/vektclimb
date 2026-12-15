@@ -1,4 +1,4 @@
-import { isValidElement, type ReactElement, type ReactNode } from 'react';
+import { createElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
@@ -80,7 +80,7 @@ describe('the tag form’s pickers (audit S10)', () => {
     expect(TAG_COLOR_NAMES['#d9a400']).toBe('Yellow');
   });
   it('labels the buttons with those names', () => {
-    const html = renderToStaticMarkup(<TagForm label="Add tag" start={{ name: '', type: 'custom', color: '#d14343', icon: 'certificate' }} onSave={async () => undefined} onCancel={noop} />);
+    const html = renderToStaticMarkup(<TagForm label="Add tag" start={{ name: '', type: 'custom', color: '#d14343', icon: 'certificate' }} onSave={async () => undefined} />);
     expect(html).toContain('aria-label="Fire"');
     expect(html).toContain('aria-label="Red"');
     expect(html).not.toContain('aria-label="Icon');
@@ -116,11 +116,13 @@ describe('the Tags page', () => {
 });
 
 type El = ReactElement<{ onClick?: () => void; 'aria-pressed'?: boolean; children?: ReactNode }>;
+/** Every <button> in a rendered tree, and each of the kit's pick rows (CheckRow: title, checked, onTap) as a stand-in button. */
 const buttons = (node: ReactNode): El[] => {
   if (Array.isArray(node)) return node.flatMap(buttons);
   if (!isValidElement(node)) return [];
-  const el = node as El;
-  return [...(el.type === 'button' ? [el] : []), ...buttons(el.props.children)];
+  const el = node as ReactElement<{ onTap?: () => void; title?: unknown; checked?: boolean; children?: ReactNode }>;
+  const row = el.props.onTap && typeof el.props.title === 'string' ? [createElement('button', { onClick: el.props.onTap, 'aria-pressed': el.props.checked }, el.props.title) as El] : [];
+  return [...(el.type === 'button' ? [el as never as El] : row), ...buttons(el.props.children)];
 };
 const textOf = (node: ReactNode): string =>
   Array.isArray(node) ? node.map(textOf).join('') : isValidElement(node) ? textOf((node.props as { children?: ReactNode }).children) : node == null || typeof node === 'boolean' ? '' : String(node);

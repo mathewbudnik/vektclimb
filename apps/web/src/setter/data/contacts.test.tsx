@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { Contact } from '@vekt/shared';
 import { SetterError } from '../api';
-import { ContactsForm, contactError } from './ContactsScreen';
+import { ContactSheet, ContactsForm, contactError } from './ContactsScreen';
 
 const show = (contacts: Contact[]) =>
   renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><ContactsForm slug="sst" contacts={contacts} /></QueryClientProvider>);
@@ -16,14 +16,18 @@ describe('the contacts screen', () => {
     expect(page).toContain('Add a contact');
   });
 
-  it('lists each contact with Edit and Remove', () => {
-    const page = show([{ id: 'a', firstName: 'Amy', lastName: 'Lee', email: 'amy@example.com', role: 'Manager' }]);
+  it('lists each contact as a row that opens its sheet, where it can be removed', () => {
+    const amy = { id: 'a', firstName: 'Amy', lastName: 'Lee', email: 'amy@example.com', role: 'Manager' };
+    const page = show([amy]);
     expect(page).toContain('Amy Lee');
-    expect(page).toContain('amy@example.com');
-    expect(page).toContain('Manager');
+    expect(page).toContain('amy@example.com · Manager');
+    expect(page).toContain('data-row="contact-a"');
     expect(page).toContain('Edit Amy Lee');
-    expect(page).toContain('Remove Amy Lee');
     expect(page).not.toContain('No contacts yet.');
+    const sheet = renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><ContactSheet slug="sst" contact={amy} onClose={() => undefined} /></QueryClientProvider>);
+    expect(sheet).toContain('value="Amy"');
+    expect(sheet).toContain('Remove Amy Lee');
+    expect(sheet).toMatch(/<button[^>]*>Save<\/button>/);
   });
 
   it('says a taken email is already a contact, and anything else did not save', () => {

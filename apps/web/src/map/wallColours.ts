@@ -1,7 +1,7 @@
 // The real walls' paint (owner 2026-12-12: walls coloured like the gym. The wall's own colour is the main one; white
 // and grey are secondaries, as triangles and slanted panels over it). Every value is a pixel picked from the owner's photos in
 // docs/reference/sst-wall-colours, on bare paint: the first of each pair from a lit panel, the second from a shaded one.
-import { plasticName, structureOf, type GymSlug } from '@vekt/shared';
+import { familyOfStructure, plasticName, structureOf, type GymSlug, type WallFamily } from '@vekt/shared';
 
 /** A paint as [lit, shaded]. */
 export type Tone = readonly [string, string];
@@ -11,9 +11,8 @@ const GREEN: Tone = ['#559A8D', '#487B6C'];
 const WHITE: Tone = ['#DDE2DE', '#D9D9D0'];
 const GREY: Tone = ['#878C81', '#75796D'];
 
-const COLOURWAYS: Partial<Record<GymSlug, Record<string, Tone>>> = {
-  sst: { Hummingbird: BLUE, 'Wave Wall': BLUE, 'Comp Wall': GREEN, Geo: GREEN, Arch: GREEN, Pearl: WHITE },
-};
+// Which family each paint is for; the families themselves (and which structure is in which) live in packages/shared/src/wallTable.ts.
+const PAINTS: Partial<Record<WallFamily, Tone>> = { sky: BLUE, turquoise: GREEN, pearl: WHITE };
 
 /** A painted wall's edges and shading: the page's light-mode ink in both modes, since the paint doesn't change with the mode. */
 export const PAINT_EDGE = '#16141C';
@@ -26,7 +25,8 @@ const PLAIN: WallPaint = { base: [WHITE[0], GREY[0]], cap: WHITE[0], seed: 0 };
 
 export function wallPaint(slug: GymSlug, wallName: string): WallPaint {
   const { name, order } = structureOf(slug, plasticName(wallName));
-  const tone = COLOURWAYS[slug]?.[name];
+  const family = familyOfStructure(slug, name);
+  const tone = family && PAINTS[family];
   if (!tone) return PLAIN;
   if (tone === WHITE) return { base: WHITE, cap: WHITE[0], seed: order };
   return { base: tone, cap: WHITE[0], white: WHITE, grey: GREY, seed: order };

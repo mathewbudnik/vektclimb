@@ -316,6 +316,11 @@ export function useMapLog(opts: {
   onSettled?: (wallId: string, status: LogOutcome['status']) => void;
   /** The server's answer for a send, for the capture moment. */
   onOutcome?: (climb: MapLogClimb, outcome: LogOutcome) => void;
+  /**
+   * Post the sends an earlier visit left stored (default true). The climb sheet logs alongside the map's own controller
+   * and passes false: resuming there would post a flick send the map is still holding for Undo.
+   */
+  resume?: boolean;
 }) {
   const qc = useQueryClient();
   const { log } = useLogQueue();
@@ -361,7 +366,7 @@ export function useMapLog(opts: {
     const { gym, userId } = opts;
     // `log` here is this render's: it still posts for this gym and player after the next render moves on to another.
     const logHere = log;
-    if (userId) c.resume(userId, gym);
+    if (userId && opts.resume !== false) c.resume(userId, gym);
     return () => {
       // Only when the gym or player really changed; on unmount dispose posts it, with the freshest log.
       const now = live.current;

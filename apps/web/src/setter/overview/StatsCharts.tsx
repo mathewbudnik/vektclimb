@@ -123,7 +123,7 @@ export function ColourChart({ colours }: { colours: Count[] }) {
             <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ring-1 ring-hair-strong ${c.paint.hex == null ? 'bg-tile' : ''}`} style={{ background: fill(c.paint) }} />
             <span className="truncate">{c.paint.name}</span>
           </span>
-          <span className="h-1.5 overflow-hidden rounded-full bg-tile" aria-hidden="true">
+          <span className="h-1.5 overflow-hidden rounded-full bg-white/[0.08]" aria-hidden="true">
             <span data-colour={c.paint.key} className={`block h-full rounded-full shadow-[inset_0_0_0_1px_var(--color-hair-strong)] ${c.paint.hex == null ? 'bg-hair-strong' : ''}`} style={{ width: `${(c.count / max) * 100}%`, background: fill(c.paint) }} />
           </span>
           <span className="text-right text-[13px] tabular-nums text-fg-muted">{c.count}</span>

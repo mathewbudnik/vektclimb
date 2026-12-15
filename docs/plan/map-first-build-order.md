@@ -15,7 +15,7 @@ Each step says what the owner sees when it lands.
 9. **Climb sheet replacing the wall sheet.** Tapping a climb opens a sheet in the Apple Maps structure, with the rating shown as "4.2 (18)" before you have sent it.
 10. **You sheet.** You opens as a sheet over the map. It has a "Progress" row for the goal ring, streak, grade path and sessions. Feed and Divisions are rows. Setter tools moves into Settings.
 11. **Gym menu.** The gym switcher opens a menu with the switcher, "About this gym" and spray walls.
-12. **Remove light mode and update its tests.** The theme choice leaves Settings and the light colours leave the code. The theme tests change to match.
+12. **Remove light mode and update its tests.** *Done 2026-12-14 (brought forward, branch `claude/dark-only`).* The theme choice leaves Settings and the light colours leave the code. The theme tests change to match.
 13. **Make map-first the default, retire the tab bar.** The switch goes away. Old routes open the map with the matching sheet. The end-to-end tests are updated to the new screens.
 
 ## Decided

@@ -63,7 +63,12 @@ async function pickPiece(page: Page, raw: string) {
 
 test.describe('Log from anywhere', () => {
   // A first visit: no map view picked yet, so the app's own default (Individual) is what these run on.
-  test.use({ geolocation: SST, permissions: ['geolocation'], storageState: { cookies: [], origins: [{ origin: 'http://localhost:4173', localStorage: [{ name: 'vekt.gym', value: 'sst' }] }] } });
+  // The storage goes to the origin the run serves the app from (the config's baseURL), so a run on any port gets it.
+  test.use({
+    geolocation: SST,
+    permissions: ['geolocation'],
+    storageState: async ({ baseURL }, use) => use({ cookies: [], origins: [{ origin: new URL(baseURL!).origin, localStorage: [{ name: 'vekt.gym', value: 'sst' }] }] }),
+  });
 
   for (const path of ['/', '/stack', '/feed', '/profile']) {
     test(`from ${path}: Log opens the map with the gym's climbs listed; a row opens the climb, and Back comes back to the list`, async ({ page }) => {
@@ -120,7 +125,7 @@ test.describe('Log from anywhere', () => {
       }),
     );
     await page.route('**/api/me/inbox/seen', (r) => json(r, { ok: true }));
-    for (const scheme of ['light', 'dark'] as const) {
+    for (const scheme of ['dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       await page.goto('/inbox');
       await page.locator('[data-inbox-cta]').click();
@@ -451,27 +456,6 @@ test.describe('Log from anywhere', () => {
     await expect(moment.locator('[data-tick-level]')).toHaveText('Level3');
     await expect(moment.locator('[data-tick-next]')).toHaveText('300 to go');
     await expect(moment.locator('[data-tick-levelup]')).toHaveCount(1);
-    expect(errors).toEqual([]);
-  });
-
-  test('switching theme mid-play finishes on the new theme without fetching undecoded frames', async ({ page }) => {
-    const errors = watchErrors(page);
-    const darkFrames: string[] = [];
-    page.on('request', (req) => {
-      if (req.url().includes('/assets/helix-mini/dark/')) darkFrames.push(req.url());
-    });
-    const moment = await logWithLevel(page, { level: 4, xp: 1590, xpToNext: 10 }, 25);
-    const helix = moment.locator('[data-mini-helix]');
-    // Wait until the spin is on screen, then flip the theme.
-    await expect(helix).toHaveAttribute('data-frame', /^s\d\d$/, { timeout: 5000 });
-    await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
-    await expect(helix).toHaveAttribute('data-done', '', { timeout: 1000 });
-    await expect(helix).toHaveAttribute('data-frame', 'f50');
-    const img = helix.locator('img');
-    await expect(img).toHaveAttribute('src', /\/helix-mini\/dark\//);
-    await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
-    await page.waitForTimeout(700);
-    expect(darkFrames.length).toBeLessThanOrEqual(1);
     expect(errors).toEqual([]);
   });
 
