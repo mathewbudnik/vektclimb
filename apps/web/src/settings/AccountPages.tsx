@@ -5,6 +5,7 @@ import { useState, type FormEvent } from 'react';
 import { haptics } from '../design/haptics';
 import { SheetRows } from '../design/sheetKit';
 import { openInBrowser } from '../native/feel';
+import { mapFirstOn } from '../map/mapFirst';
 import { isNative } from '../native/platform';
 import { releaseNativePush } from '../native/push';
 import { deleteAccount, downloadMyData } from '../safety/api';
@@ -189,11 +190,12 @@ export function DeletePage({ onDeleted }: { onDeleted: () => Promise<void> | voi
   return (
     <div data-delete-account>
       <GroupLabel>What goes</GroupLabel>
-      {/* The sheet kit's grouped rows, as a list (no box of its own): each is a fact, nothing to tap. */}
+      {/* The sheet kit's grouped rows, as a list (no box of its own): each is a fact, nothing to tap. Map-first: a fact
+          row's height (rows.tsx FactRow); the switch-off page keeps the height it had. */}
       <SheetRows>
         <ul className="contents">
           {GOES.map((g) => (
-            <li key={g} className="flex h-[50px] items-center border-t border-white/[0.08] px-4 text-[16px] first:border-t-0">
+            <li key={g} className={`flex ${mapFirstOn() ? 'h-[50px]' : 'h-[46px]'} items-center border-t border-white/[0.08] px-4 text-[16px] first:border-t-0`}>
               {g}
             </li>
           ))}

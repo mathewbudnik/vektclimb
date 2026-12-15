@@ -164,8 +164,8 @@ export function WelcomeScreen() {
           <GetStarted />
         </div>
         {mapFirst ? (
-          // A tertiary action: a quiet glass pill, smaller than the two above.
-          <PosterGlassLink className="mt-2.5 h-11 self-center">
+          // A tertiary action: a quiet glass pill, smaller than the two above; 46 px with the glass's 1 px rim, so the link is 44.
+          <PosterGlassLink className="mt-2.5 h-[46px] self-center">
             <Link to="/" data-welcome-skip className={`flex size-full items-center justify-center rounded-full px-5 text-[15px] font-medium whitespace-nowrap ${focus}`}>
               Look at the map first
             </Link>
