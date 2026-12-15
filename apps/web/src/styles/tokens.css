@@ -849,8 +849,11 @@ svg[data-crest],
 
 /*
  * Type scale for the glass screens (owner, 2026-12-14: one font, titles and big numbers at 800), sizes from the
- * halftone-map mock-up (lab/halftone-map/R7.tsx). All Bricolage Grotesque, no condensed cut. Weights are written out:
- * the theme maps font-bold / -extrabold / -black to 600. In the components layer, so a size utility still overrides.
+ * halftone-map mock-up (lab/halftone-map/R7.tsx). All Bricolage Grotesque at its normal width. Weights are written
+ * out: the theme caps the bold, extra-bold and black weight utilities at 600. In the components layer, so a size
+ * utility still overrides. The mock-up's other sizes stay with their sites: 15 (row values, sub-lines, dock pills),
+ * 17 (stat values, section heads), 20 (the You sheet's name). palette.test.ts keeps 700-900 out of design/ and
+ * styles/ but for these two classes.
  *   .type-title    28/1.12, 800   sheet and screen titles
  *   .type-number   44/1, 800      big numbers (tabular)
  *   .type-body     16/1.375, 400  rows and paragraphs

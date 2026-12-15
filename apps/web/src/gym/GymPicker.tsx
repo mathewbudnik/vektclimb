@@ -1,12 +1,13 @@
 // The map app-bar title: the gym's name with a caret. A tap (or a hold) opens a glass menu out of the name to switch gyms.
-// On the map-first map (`glass`) the menu also has "About this gym", which opens the gym's sheet over the map.
+// On the map-first map (`glass`) the menu also has "About this gym", which opens the gym's sheet over the map; there
+// the gyms are checkable menu items (menuitemradio, the current gym aria-checked) next to that action. With the switch
+// off the menu is a radio group, as before.
 import { PLAYABLE_GYMS, type GymSlug } from '@vekt/shared';
 import { useNavigate } from '@tanstack/react-router';
 import { AnimatePresence } from 'motion/react';
 import { useRef, useState } from 'react';
 import { GlassButton } from '../design/GlassButton';
 import { GlassMenu, boxOf, type Box } from '../design/GlassMenu';
-import { Icon } from '../design/icons';
 import { RemixIcon } from '../design/remixIcons';
 import { usePress } from '../design/press';
 import { useGym } from './GymContext';
@@ -81,7 +82,7 @@ export function GymPicker({ glass = false }: { glass?: boolean }) {
         className="inline-flex min-h-11 max-w-full cursor-pointer items-center gap-1 rounded-lg px-2 select-none [-webkit-tap-highlight-color:transparent]"
       >
         <span className="truncate">{info.name}</span>
-        <Icon name="caretDown" className="size-4 shrink-0" />
+        <RemixIcon name="caretDown" className="size-4 shrink-0" />
       </button>
       )}
       {/* Portalled (design/GlassMenu.tsx), so the menu is not part of the page heading's accessible name. */}

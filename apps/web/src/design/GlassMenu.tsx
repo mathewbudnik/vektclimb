@@ -39,8 +39,19 @@ export function menuPlace(from: Box, rows: number, groups: number, align: 'left'
 }
 
 /**
- * `kind="radio"`: one choice (rows are radios in a radiogroup, the picked one focused on open). `kind="menu"`: actions.
- * Escape and a tap outside close it; Tab stays inside. The caller puts focus back on its control in `onClose`.
+ * A row's role: radios in a radiogroup; in a menu, a row with `on` set (true or false) is a checkable menuitemradio
+ * (the gym picker's gyms) and a row without it a plain menuitem (an action).
+ */
+export function rowRole(kind: 'radio' | 'menu', it: GlassMenuItem): { role: 'radio' | 'menuitemradio' | 'menuitem'; checked?: boolean } {
+  if (kind === 'radio') return { role: 'radio', checked: Boolean(it.on) };
+  return it.on === undefined ? { role: 'menuitem' } : { role: 'menuitemradio', checked: it.on };
+}
+
+/**
+ * `kind="radio"`: one choice (rows are radios in a radiogroup, the picked one focused on open). `kind="menu"`: actions,
+ * and choices among them: a row with `on` (true or false) is a menuitemradio with aria-checked (rowRole), the checked
+ * one focused on open. Escape and a tap outside close it; Tab stays inside. The caller puts focus back on its control
+ * in `onClose`.
  */
 export function GlassMenu({
   from,
@@ -150,11 +161,12 @@ export function GlassMenu({
 
 function Row({ it, kind, gutter, i, onPick }: { it: GlassMenuItem; kind: 'radio' | 'menu'; gutter: boolean; i: number; onPick: (id: string) => void }) {
   const lift = (e: React.PointerEvent<HTMLButtonElement>) => delete e.currentTarget.dataset.pressed;
+  const { role, checked } = rowRole(kind, it);
   return (
     <button
       type="button"
-      role={kind === 'radio' ? 'radio' : 'menuitem'}
-      aria-checked={kind === 'radio' ? Boolean(it.on) : undefined}
+      role={role}
+      aria-checked={checked}
       tabIndex={kind === 'radio' && !it.on ? -1 : 0}
       data-menu-row={it.id}
       className="vekt-glass-row vekt-glass-in flex h-11 w-full cursor-pointer items-center gap-3 pr-4 text-left text-[16px]"

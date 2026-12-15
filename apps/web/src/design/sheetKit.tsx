@@ -7,12 +7,19 @@
 // Exports and props
 //   GlassSheet       { name, detent, setDetent, onClose, header, accent?, children }
 //                    A bottom sheet at three heights ('small' | 'half' | 'full'). Drag the grabber or header; it springs
-//                    to the nearest height (a fling carries). position: fixed (its height is a share of the window),
+//                    to the nearest height (a fling carries). The content works like Apple Maps' (design/sheetGestures.ts):
+//                    below full a drag or wheel on it grows the sheet before anything scrolls, at full it scrolls, and
+//                    a pull down at its top shrinks the sheet, then closes it (onClose). An owner that keeps the sheet
+//                    open from onClose (a setter sheet asks "Close without saving?" first) gets it back at the height
+//                    it had, as an iOS sheet that refuses to close springs back. Content that keeps its own
+//                    vertical drags: touch-action without pan-y, or data-sheet-nodrag. Keep the content's scroller this
+//                    one (overflow-y auto at every height). position: fixed (its height is a share of the window),
 //                    so render it at the screen's root, never inside a transformed or backdrop-filtered element (that
 //                    includes another sheet: stack sheets as siblings). A 400 px left panel on a wide screen.
 //                    Render it inside <AnimatePresence> so it slides out.
 //                    Gives its children useSheet() = { inSheet: true, close: onClose } (design/sheetContext.ts).
-//                    `accent` tints the grabber (a wall's colour). DOM: data-sheet={name}, data-detent, data-sheet-handle.
+//                    `accent` tints the grabber (a wall's colour). DOM: data-sheet={name}, data-detent, data-sheet-handle,
+//                    data-sheet-body (the scroller).
 //   SheetHeadButton  { name, icon: RemixName, label, onTap?(el), onHold?(el), forced?: 'down' }
 //                    A 34 px round glass button for a sheet's header (close, more). `forced` keeps it lit while its menu is open.
 //   SheetRows        { children, className? }  A rounded group of rows with hairlines between (one group per topic).
@@ -30,6 +37,26 @@
 //                    A glass control with the kit's press (grows 1.08, held 1.14 at 350 ms, springs back). Size, radius
 //                    and layout come from className. `fill` = the one filled action in a sheet; colour it with style.
 //                    DOM: data-control={name}, data-pressed while down.
+//   AvatarChip       { name: string | null, photoUrl?, size: 'sm' | 'md' | 'lg' }
+//                    The one avatar: R7's You sheet avatar (a round chip, the name's first letter at 600). lg 44 px /
+//                    17 px (a person's header), md 36 / 14 (a post, a person row), sm 32 / 12 (a comment). A photo
+//                    fills the circle; null (nobody signed in) draws the Remix person icon; '' an empty chip (loading).
+//                    Its fill is white at 8 %, not R7's solid #2E2E35: on the sheet that is the same colour (measured
+//                    in the kit preview), and in a SheetRows group it stays a step lighter than the group's fill,
+//                    where #2E2E35 would vanish. aria-hidden (the name beside it is the label). DOM: data-avatar={size}.
+//                    The map dock's avatar is the dock's own look (R7: 34 px, white 14 % on the glass pill), not this.
+//   GradeChip        { grade, colour, size: 'sm' | 'md' | 'lg', named?, className? }
+//                    The one grade chip: the climb sheet header's, in the hold's colour from map/holdLook (the marks'
+//                    palette, vivid) with a hairline edge on black. `colour` is the hold's hex (#rrggbb or rrggbb);
+//                    null or anything else draws a quiet chip (convert colour names first, e.g. feed's holdHex).
+//                    lg 26 px / 14 (a title), md 24 / 13 (a climb row), sm 22 / 12 (a strip of grades). `named` also
+//                    says the colour to screen readers (", teal") where no colour word is beside the chip. `className`
+//                    places it (the header's mr-2 -translate-y-[3px] align-middle). DOM: data-grade-chip={grade}.
+//                    design/GradeSquircle.tsx stays the old map's chip (switch off).
+//   SHEET_PAGE_SPRING  { type: 'spring', stiffness: 520, damping: 44 }
+//                    The one spring for a page pushed inside a sheet. As the climb sheet uses it: the page comes in
+//                    28 px from the side it is pushed from with a fade and leaves the other way; with reduced motion,
+//                    a fade over 0.12 s and no slide.
 //   RatingStars      { kind: 'a' | 'b', value, count, colour }
 //                    (a) one star, the number and a quiet count; (b) five stars filled to the value. Renders nothing
 //                    below RATING_MIN ratings (owner rule: the average shows once 3 people have rated).
@@ -42,19 +69,27 @@
 //   .type-body     16/1.375, 400            rows, paragraphs
 //   .type-label    13/1.25, 600             tile and button labels
 //   .type-caption  12/1.3, 400              stat keys, small notes
-import { animate, motion, useMotionValue, useReducedMotion } from 'motion/react';
+import { animate, motion, useIsPresent, useMotionValue, useReducedMotion } from 'motion/react';
 import { useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
 import { haptics } from './haptics';
 import { pressScale, SPRING_BACK, SPRING_IN, usePress } from './press';
+import { holdLook } from '../map/holdLook';
 import { REMIX, REMIX_FILL, RemixIcon, type RemixName } from './remixIcons';
 import { SheetContext } from './sheetContext';
 import { detentOffset, DETENT_FRACTION, snapDetent, type Detent } from './sheetDetents';
+import { bindContentGestures } from './sheetGestures';
 import './glass.css';
 import './sheet.css';
 
 export type { Detent };
 
 const SHEET = { type: 'spring', stiffness: 380, damping: 36 } as const;
+
+/** Stops waiting to bring a sheet back after a close its owner may refuse (GlassSheet's `keep`). */
+const drop = (keep: { current: (() => void) | null }) => {
+  keep.current?.();
+  keep.current = null;
+};
 
 // ----- glass tile: a control with the kit's press -----
 
@@ -118,12 +153,53 @@ export function GlassSheet({ name, detent, setDetent, onClose, header, accent, c
     const a = animate(y, target, SHEET);
     return () => a.stop();
   }, [target, y]);
+  // The content's own drags, wheel and focus (design/sheetGestures.ts): below full height they move the sheet first.
+  const body = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLElement>(null);
+  // false while AnimatePresence slides the sheet out.
+  const present = useIsPresent();
+  const live = useRef({ detent, setDetent, onClose, present });
+  live.current = { detent, setDetent, onClose, present };
+  // After a pull that closes: if the owner keeps the sheet (a question first), it springs back once it has settled. A
+  // closing sheet's exit stops that settle, so it never ends here. Any other move of the sheet stops the wait.
+  const keep = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (!body.current || !root.current) return;
+    const unbind = bindContentGestures(body.current, root.current, y, () => ({
+      detent: live.current.detent,
+      settle: (to, close) => {
+        drop(keep);
+        if (to !== live.current.detent) haptics.selectionChanged();
+        animate(y, detentOffset(to, window.innerHeight), SHEET);
+        if (!close) {
+          live.current.setDetent(to);
+          return;
+        }
+        // Closing keeps the height it had (`to` is only where it heads), so a sheet kept open goes back there.
+        keep.current = y.on('animationComplete', () => {
+          drop(keep);
+          if (live.current.present) animate(y, detentOffset(live.current.detent, window.innerHeight), SHEET);
+        });
+        live.current.onClose();
+      },
+      step: (to) => {
+        drop(keep);
+        haptics.selectionChanged();
+        live.current.setDetent(to);
+      },
+    }));
+    return () => {
+      unbind();
+      drop(keep);
+    };
+  }, [y]);
   const start = useRef<{ y0: number; p0: number; t0: number } | null>(null);
   const drag = {
     onPointerDown: (e: React.PointerEvent) => {
       e.stopPropagation();
       // A press that starts on a header button stays that button's: capturing it here would take its click away.
       if ((e.target as Element).closest('button, a, input, select, textarea, [role="button"]')) return;
+      drop(keep);
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
       start.current = { y0: y.get(), p0: e.clientY, t0: performance.now() };
     },
@@ -145,6 +221,7 @@ export function GlassSheet({ name, detent, setDetent, onClose, header, accent, c
   return (
     <SheetContext.Provider value={ctx}>
       <motion.section
+        ref={root}
         data-sheet={name}
         data-detent={detent}
         className="vekt-glass-sheet pointer-events-auto fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-[480px] flex-col overflow-hidden rounded-t-[34px] lg:inset-x-auto lg:bottom-4 lg:left-4 lg:w-[400px] lg:rounded-[30px]"
@@ -157,7 +234,9 @@ export function GlassSheet({ name, detent, setDetent, onClose, header, accent, c
           <span className="vekt-glass-grabber" style={accent ? { background: accent, opacity: 0.55 } : undefined} aria-hidden />
           {header}
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-10">{children}</div>
+        <div ref={body} data-sheet-body className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-10">
+          {children}
+        </div>
       </motion.section>
     </SheetContext.Provider>
   );
@@ -234,6 +313,56 @@ export function SheetRow({ title, value, sub, checked, onTap, chevron = true, da
         chevron && <RemixIcon name="arrowRightS" className="size-5 text-[#6F6E76]" />
       )}
     </button>
+  );
+}
+
+// ----- one avatar, one grade chip, one page spring -----
+
+/** The spring a page pushed inside a sheet moves on (the climb sheet's pages, climbsheet/ClimbSheet.tsx). */
+export const SHEET_PAGE_SPRING = { type: 'spring', stiffness: 520, damping: 44 } as const;
+
+export type ChipSize = 'sm' | 'md' | 'lg';
+
+const AVATAR: Record<ChipSize, string> = {
+  lg: 'size-11 text-[17px]', // 44 px: a person's header (R7's You sheet)
+  md: 'size-9 text-[14px]', // 36 px: a post, a person row
+  sm: 'size-8 text-[12px]', // 32 px: a comment
+};
+const AVATAR_ICON: Record<ChipSize, string> = { lg: 'size-5', md: 'size-[18px]', sm: 'size-4' };
+
+/** A person: the photo, else the first letter of the name; the person icon for nobody (null). */
+export function AvatarChip({ name, photoUrl, size }: { name: string | null; photoUrl?: string | null; size: ChipSize }) {
+  return (
+    <span aria-hidden="true" data-avatar={size} className={`grid shrink-0 place-items-center overflow-hidden rounded-full bg-white/[0.08] font-semibold text-[#F2F2F3] ${AVATAR[size]}`}>
+      {photoUrl ? (
+        <img src={photoUrl} alt="" className="size-full object-cover" />
+      ) : name === null ? (
+        <RemixIcon name="you" className={`${AVATAR_ICON[size]} text-[#C9C8CE]`} />
+      ) : (
+        name.trim().charAt(0).toUpperCase()
+      )}
+    </span>
+  );
+}
+
+const GRADE: Record<ChipSize, string> = {
+  lg: 'h-[26px] min-w-[38px] rounded-[9px] px-1.5 text-[14px]', // the climb sheet's header
+  md: 'h-[24px] min-w-[36px] rounded-[8px] px-1.5 text-[13px]', // a climb row
+  sm: 'h-[22px] min-w-[32px] rounded-[7px] px-1 text-[12px]', // a strip of grades
+};
+
+/** A grade in its hold's colour (the climb sheet header's chip): `colour` is the hold's hex; anything else, a quiet chip. */
+export function GradeChip({ grade, colour, size, named = false, className }: { grade: string; colour: string | null | undefined; size: ChipSize; named?: boolean; className?: string }) {
+  const hex = /^#?([0-9a-f]{6})$/i.exec(colour?.trim() ?? '')?.[1];
+  const look = hex ? holdLook(`#${hex}`, true) : null;
+  const style: CSSProperties = look
+    ? { background: look.background, color: look.color, boxShadow: look.family === 'black' ? `inset 0 0 0 1px ${look.edge}` : undefined }
+    : { background: 'rgb(255 255 255 / 0.12)', color: '#E4E3E8' };
+  return (
+    <span data-grade-chip={grade} className={`inline-grid shrink-0 place-items-center font-semibold tabular-nums ${GRADE[size]}${className ? ` ${className}` : ''}`} style={style}>
+      {grade}
+      {named && look && <span className="sr-only">, {look.family}</span>}
+    </span>
   );
 }
 
