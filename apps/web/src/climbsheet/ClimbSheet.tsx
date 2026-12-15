@@ -5,7 +5,10 @@
 // you have done on it, and the rating from 3 ratings. Rows open pages inside the sheet, with a back button.
 //
 // Logging is the flick's own: useMapLog (map/hold), the same held send with Undo for 6 s, then useLogQueue's log().
+// Once logged, a quiet "Rate this climb" row opens Your take (TakePage.tsx: your stars and grade opinion, the optional
+// layer after a log). A tap on the Rating stat opens it too, and so does the address /climb/<id>#rate (read here).
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRouterState } from '@tanstack/react-router';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { isGymSlug, type ClimbComment, type ClimbPage, type GymPayload, type GymSlug } from '@vekt/shared';
@@ -28,11 +31,14 @@ import { useMe } from '../session';
 import { climbStats, colourName, gradeText, otherClimbs, setAgo, youStatus } from './climbFacts';
 import { AttemptsPage, BetaPage, CommentStepPage, CommentsPage, ListsPage, OthersPage, ReportPage, type CommentStep } from './pages';
 import { SendLine, type SheetNote } from './SendLine';
-import { fillFor, ON_ACCENT } from './zoneTint';
+import { hashPushesTake, opensOnTake, rateEvent, takeRow } from './take';
+import { TakePage } from './TakePage';
+import { fillFor, KIT_ACCENT, ON_ACCENT } from './zoneTint';
 
 /** A page pushed inside the sheet. */
 export type Sub =
   | { kind: 'attempts' }
+  | { kind: 'take' }
   | { kind: 'comments' }
   | { kind: 'others' }
   | { kind: 'beta' }
@@ -40,8 +46,10 @@ export type Sub =
   | { kind: 'report' }
   | { kind: 'comment'; comment: ClimbComment; step: CommentStep };
 
-/** Pages that end in a control that commits. */
-const RAISES: ReadonlySet<Sub['kind']> = new Set(['lists', 'report', 'comment']);
+const TAKE: Sub = { kind: 'take' };
+
+/** Pages that end in a control that commits (Your take's grade rows sit low on the page too). */
+const RAISES: ReadonlySet<Sub['kind']> = new Set(['take', 'lists', 'report', 'comment']);
 
 /** What the header and tiles need: the page's answer, else the cached gym payload's copy, so the header shows at once. */
 type Facts = Pick<ClimbPage, 'id' | 'gymSlug' | 'wallId' | 'wallName' | 'grade' | 'gradeNumeric' | 'holdColor' | 'holdColor2' | 'setDate'>;
@@ -67,6 +75,8 @@ const titleOf = (s: Sub, comments: number | null): string => {
   switch (s.kind) {
     case 'attempts':
       return 'Your attempts';
+    case 'take':
+      return 'Your take';
     case 'comments':
       return comments ? `${comments} ${comments === 1 ? 'comment' : 'comments'}` : 'Comments';
     case 'others':
@@ -91,12 +101,16 @@ const MORE: GlassMenuItem[][] = [
 ];
 
 export function ClimbSheet({ climbId, onClose, onOpenClimb }: { climbId: string; onClose: () => void; onOpenClimb?: (climbId: string) => void }) {
+  // The address's #rate (the map's "Add details" after a flick): the sheet opens on Your take, at full height so its
+  // rows are in reach, and goes back to half height on Back. A new #rate while the sheet is open pushes the page.
+  const rate = useRouterState({ select: (s) => rateEvent(s.location.hash, s.location.state.__TSR_key ?? s.location.state.key) });
+  const opening = opensOnTake(rate);
   // The climb shown and the pages pushed over it. Another climb from the host starts again from the top.
-  const [nav, setNav] = useState<{ from: string; id: string; stack: Sub[]; dir: 1 | -1 }>({ from: climbId, id: climbId, stack: [], dir: 1 });
-  if (nav.from !== climbId) setNav({ from: climbId, id: climbId, stack: [], dir: 1 });
+  const [nav, setNav] = useState<{ from: string; id: string; stack: Sub[]; dir: 1 | -1; rate: string }>(() => ({ from: climbId, id: climbId, stack: opening ? [TAKE] : [], dir: 1, rate }));
+  if (nav.from !== climbId) setNav({ from: climbId, id: climbId, stack: opening ? [TAKE] : [], dir: 1, rate });
   const id = nav.from === climbId ? nav.id : climbId;
   const top = nav.from === climbId ? nav.stack.at(-1) : undefined;
-  const [detent, setDetent] = useState<Detent>('half');
+  const [detent, setDetent] = useState<Detent>(opening ? 'full' : 'half');
   const [menu, setMenu] = useState<{ kind: 'more' | 'log'; from: Box } | null>(null);
   const [note, setNote] = useState<SheetNote | null>(null);
   const dismissNote = useCallback(() => setNote(null), []);
@@ -105,7 +119,7 @@ export function ClimbSheet({ climbId, onClose, onOpenClimb }: { climbId: string;
   // A page that ends in a control that commits (Send, Create and add, Block, Delete) raises the sheet to full height: at
   // the lower heights the sheet's bottom part sits below the screen, so that control could not be reached. Once no such
   // page is open (Back, Done, Escape), the sheet goes back to the height it had.
-  const [before, setBefore] = useState<Detent | null>(null);
+  const [before, setBefore] = useState<Detent | null>(opening ? 'half' : null);
   if (before && !nav.stack.some((s) => RAISES.has(s.kind))) {
     setBefore(null);
     setDetent(before);
@@ -126,6 +140,11 @@ export function ClimbSheet({ climbId, onClose, onOpenClimb }: { climbId: string;
     [raise],
   );
   const pop = useCallback(() => setNav((n) => ({ ...n, stack: n.stack.slice(0, -1), dir: -1 })), []);
+  if (nav.from === climbId && nav.rate !== rate) {
+    const pushIt = hashPushesTake(nav.rate, rate, top?.kind === 'take');
+    if (pushIt) raise(TAKE);
+    setNav((n) => ({ ...n, rate, ...(pushIt ? { stack: [...n.stack, TAKE], dir: 1 as const } : {}) }));
+  }
   const replace = useCallback(
     (s: Sub) => {
       raise(s);
@@ -244,6 +263,11 @@ export function ClimbSheet({ climbId, onClose, onOpenClimb }: { climbId: string;
       /* the share sheet was dismissed */
     }
   };
+  // A send still held for Undo is posted now, as the map's "Add details" does, so the server lets you rate it sooner.
+  const openTake = () => {
+    if (mapLog.bar?.kind === 'send' && mapLog.bar.climb.id === id && mapLog.bar.phase === 'held') void mapLog.openDetails();
+    push(TAKE);
+  };
   const onMore = (pick: string) => {
     setMenu(null);
     if (pick === 'share') void share();
@@ -315,6 +339,8 @@ export function ClimbSheet({ climbId, onClose, onOpenClimb }: { climbId: string;
         gym={gym}
         facts={facts}
         page={page}
+        offline={state.kind === 'offline'}
+        accent={accent}
         canLog={canLog}
         signedIn={signedIn}
         isSent={isSent}
@@ -378,16 +404,30 @@ export function ClimbSheet({ climbId, onClose, onOpenClimb }: { climbId: string;
         )}
         <SendLine bar={mapLog.bar} note={note} climbId={id} onUndo={mapLog.undo} onDismiss={dismissNote} />
         <div className="mt-5 grid grid-cols-3 px-5">
-          {stats.map((s, i) => (
-            <div key={s.key} data-climb-stat={s.key} className={`px-3 first:pl-0 ${i ? 'border-l border-white/[0.1]' : ''}`}>
-              <div className="type-caption text-[#8E8D95]">{s.label}</div>
-              <div className="mt-0.5 text-[17px] font-semibold tabular-nums">{s.rating && accent ? <RatingStars kind="a" value={s.rating.value} count={s.rating.count} colour={accent} /> : s.value}</div>
-            </div>
-          ))}
+          {stats.map((s, i) => {
+            const cell = `px-3 first:pl-0 ${i ? 'border-l border-white/[0.1]' : ''}`;
+            const inner = (
+              <>
+                <div className="type-caption text-[#8E8D95]">{s.label}</div>
+                <div className="mt-0.5 text-[17px] font-semibold tabular-nums">{s.rating && accent ? <RatingStars kind="a" value={s.rating.value} count={s.rating.count} colour={accent} /> : s.value}</div>
+              </>
+            );
+            // The climbers' rating opens Your take: the average again, and your own stars once you have sent it.
+            return s.rating ? (
+              <button key={s.key} type="button" data-climb-stat={s.key} aria-label={`Rating ${s.value} from ${s.rating.count} ratings. Your take`} onClick={() => push(TAKE)} className={`${cell} cursor-pointer text-left transition-opacity active:opacity-60`}>
+                {inner}
+              </button>
+            ) : (
+              <div key={s.key} data-climb-stat={s.key} className={cell}>
+                {inner}
+              </div>
+            );
+          })}
         </div>
         {(signedIn || beta) && (
           <SheetRows>
             {signedIn && <SheetRow title="Your attempts" value={String(tries + (isSent ? 1 : 0))} onTap={() => push({ kind: 'attempts' })} data="attempts" />}
+            {signedIn && (isSent || page?.rating?.canRate) && <SheetRow {...takeRow(page?.rating?.mine)} onTap={openTake} data="take" />}
             {comments && <SheetRow title="Comments" value={comments} onTap={() => push({ kind: 'comments' })} data="comments" />}
             {beta && <SheetRow title="Beta video" onTap={() => push({ kind: 'beta' })} data="beta-video" />}
           </SheetRows>
@@ -454,6 +494,8 @@ type SubProps = {
   gym: GymSlug;
   facts: Facts | null;
   page: ClimbPage | null;
+  offline: boolean;
+  accent: string | undefined;
   canLog: boolean;
   signedIn: boolean;
   isSent: boolean;
@@ -474,6 +516,8 @@ function SubPage(p: SubProps) {
   switch (p.sub.kind) {
     case 'attempts':
       return <AttemptsPage climbId={p.id} gym={p.gym} canLog={p.canLog} isSent={p.isSent} flashed={p.flashed} tries={p.tries} sentAt={p.sentAt} />;
+    case 'take':
+      return <TakePage climbId={p.id} page={p.page} offline={p.offline} signedIn={p.signedIn} canLog={p.canLog} sentHere={p.isSent} grade={p.facts ? gradeText(p.facts.grade, p.facts.gradeNumeric) : 'it'} accent={p.accent ?? KIT_ACCENT} />;
     case 'comments':
       return <CommentsPage climbId={p.id} live={p.page?.live ?? true} onStep={(comment, step) => p.push({ kind: 'comment', comment, step })} />;
     case 'comment':
