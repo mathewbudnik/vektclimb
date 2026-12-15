@@ -399,6 +399,11 @@ const runs = {
       await page.waitForSelector('[data-sheet="kit"]', { timeout: 20000 });
       await page.evaluate(() => document.fonts.ready);
       await sleep(1000);
+      // The Glass wrapper: glass around a plain button, whose click stays the button's.
+      const w = await page.$eval('[data-kit-glass="wrapped"]', (g) => ({ glass: g.classList.contains('vekt-glass'), button: g.querySelector('button')?.getAttribute('aria-label') ?? null }));
+      await page.locator('[data-kit-glass="wrapped"] button').click();
+      const tappedW = await page.$eval('[data-kit-preview]', (d) => d.getAttribute('data-kit-tapped'));
+      check('kit: the Glass wrapper is glass around a real button, and a tap is the button\'s', w.glass && w.button === 'Notifications' && tappedW === 'wrapped', `${JSON.stringify(w)} tapped ${tappedW}`);
       await page.locator('[data-kit-button="round"]').click();
       await page.waitForSelector('[data-kit-menu="layers"]');
       await sleep(500);

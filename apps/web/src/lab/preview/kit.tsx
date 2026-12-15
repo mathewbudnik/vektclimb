@@ -1,10 +1,11 @@
 // Preview of the sheet kit (design/sheetKit.tsx) for stills: /lab/preview/kit. Every piece once, on a plain dark page,
 // with the type scale and the glass buttons above the sheet. `?d=small|half|full` picks the sheet's height (half by
 // default). More opens the glass menu (a choice and an action); the round Layers button opens the choice-only menu
-// (kind="radio", as the map's layers pill does); "Open a page" pushes a page on SHEET_PAGE_SPRING.
+// (kind="radio", as the map's layers pill does); "Open a page" pushes a page on SHEET_PAGE_SPRING. The bell is the
+// Glass wrapper around a plain button. Not shown: design/Segmented.tsx, the old control (a filled track, not glass).
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useState } from 'react';
-import { GlassButton } from '../../design/GlassButton';
+import { Glass, GlassButton } from '../../design/GlassButton';
 import { boxOf, GlassMenu, type Box } from '../../design/GlassMenu';
 import { RemixIcon } from '../../design/remixIcons';
 import { AvatarChip, GlassSheet, GlassTile, GradeChip, RatingStars, SHEET_PAGE_SPRING, SheetHeadButton, SheetRow, SheetRows, type Detent } from '../../design/sheetKit';
@@ -163,6 +164,12 @@ export default function KitPreview() {
         <div className="flex items-start justify-between gap-3">
           <p className="type-caption text-[#8E8D95]">Type scale</p>
           <div className="flex gap-2">
+            {/* Glass around a control that is already a button (the setter shell's header buttons): the click stays the button's. */}
+            <Glass data-kit-glass="wrapped" className="grid size-11 place-items-center rounded-full">
+              <button type="button" aria-label="Notifications" className="grid size-11 place-items-center text-[#F2F2F3]" onClick={() => setTapped('wrapped')}>
+                <RemixIcon name="bell" className="size-5" />
+              </button>
+            </Glass>
             <GlassButton aria-label="Layers" data-kit-button="round" className="size-11 text-[#F2F2F3]" onClick={(e) => setLayersMenu(boxOf(e.currentTarget))}>
               <RemixIcon name="sections" className="size-5" />
             </GlassButton>
