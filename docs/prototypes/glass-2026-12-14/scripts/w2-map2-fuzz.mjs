@@ -196,6 +196,11 @@ const health = async () => {
     const c = dock && { opacity: getComputedStyle(dock).opacity, pointerEvents: getComputedStyle(dock).pointerEvents };
     const calm = hud?.getAttribute('data-calm');
     const top = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+    // Read now: the pans below re-render the labels, and a name that was at the centre may be off the page by the end,
+    // which read afterwards looked like a centre covered by something outside the map (review, chromium seed 2 op 31).
+    const topIn = !!(top && vp.contains(top));
+    const said = (el) => el ? `${el.tagName.toLowerCase()}${[...el.attributes].filter((a) => a.name.startsWith('data-') || a.name === 'role' || a.name === 'aria-label').map((a) => `[${a.name}=${a.value.slice(0, 30)}]`).join('')}` : 'nothing';
+    const chain = []; for (let e = top; e && chain.length < 4; e = e.parentElement) chain.push(said(e));
     const wall = document.querySelector('[data-layer="base"] [data-walls] > [data-wall-id]');
     const fire = (t, id, x, y) => window.__ptr(t, id, x, y);
     let moved = 0;
@@ -205,9 +210,7 @@ const health = async () => {
       await new Promise((r) => setTimeout(r, 900));
       moved = Math.max(moved, Math.abs(wall.getBoundingClientRect().left - b0));
     }
-    const said = (el) => el ? `${el.tagName.toLowerCase()}${[...el.attributes].filter((a) => a.name.startsWith('data-') || a.name === 'role' || a.name === 'aria-label').map((a) => `[${a.name}=${a.value.slice(0, 30)}]`).join('')}` : 'nothing';
-    const chain = []; for (let e = top; e && chain.length < 4; e = e.parentElement) chain.push(said(e));
-    return { calm, hud: !!hud, dockOpacity: c && c.opacity, dockEvents: c && c.pointerEvents, centreInMap: !!(top && vp.contains(top)), centre: vp.contains(top) ? 'map' : chain.join(' < '), inert: !!document.querySelector('[inert]'), sheets: !!document.querySelector('[data-wall-sheet],[data-climb-tile]'), movedByPan: Math.round(moved), gap: Math.round(window.__gaps.max) };
+    return { calm, hud: !!hud, dockOpacity: c && c.opacity, dockEvents: c && c.pointerEvents, centreInMap: topIn, centre: topIn ? 'map' : chain.join(' < '), inert: !!document.querySelector('[inert]'), sheets: !!document.querySelector('[data-wall-sheet],[data-climb-tile]'), movedByPan: Math.round(moved), gap: Math.round(window.__gaps.max) };
   });
 };
 const deadOf = (h) => h.calm !== 'true' || !h.hud || h.dockOpacity !== '1' || h.dockEvents !== 'auto' || !h.centreInMap || h.inert || h.sheets || h.movedByPan < 5;

@@ -102,7 +102,8 @@ if (SHOTS.has('rest') || SHOTS.has('turns')) {
   await ctx.close();
 }
 
-// Item 4 with real fingers: tap the structure's name, then a two-finger spread about the middle of its walls (then of its chips),
+// Item 4 with real fingers: tap the structure's name, then a two-finger spread about its own chips (with none on screen, about
+// the one of its walls nearest the middle of the screen),
 // as a climber closes in. The same checks as w2-map2-grades.mjs's: chips on screen, pairs that overlap, chips under 13 px tall,
 // chips on a name or on a count.
 const REGION = { Arch: 'sst-r4488', 'Wave Wall': 'sst-r4490', Hummingbird: 'sst-r4487', Pearl: 'sst-r4503', Geo: 'sst-r4507', 'Comp Wall': 'sst-r4500' };
@@ -117,8 +118,12 @@ const look = (page, ids) =>
     const hit = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1])) > 0.5;
     const pairs = [];
     for (let i = 0; i < marks.length; i++) for (let j = i + 1; j < marks.length; j++) if (hit(marks[i].b, marks[j].b)) pairs.push(`${marks[i].t}/${marks[j].t}`);
+    // The spread is aimed at the structure's own marks, or with none on screen at the one of its walls nearest the middle of
+    // the screen (the middle of all its walls can be bare floor: Comp Wall's).
     const walls = ids.map((id) => document.querySelector(`[data-layer="base"] [data-walls] > [data-wall-id="${id}"]`)).filter(Boolean).map(box);
-    const u = walls.reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])], [Infinity, Infinity, -Infinity, -Infinity]);
+    const mid = (b) => [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
+    const w0 = walls.map(mid).sort((a, b) => Math.hypot(a[0] - innerWidth / 2, a[1] - innerHeight / 2) - Math.hypot(b[0] - innerWidth / 2, b[1] - innerHeight / 2))[0] ?? [innerWidth / 2, innerHeight / 2];
+    const own = marks.filter((m) => ids.includes(m.wall));
     return {
       level: document.querySelector('[data-map-overlay]')?.getAttribute('data-map-overlay') ?? null,
       own: marks.filter((m) => ids.includes(m.wall)).length,
@@ -129,9 +134,10 @@ const look = (page, ids) =>
       under13px: marks.filter((m) => m.b[3] - m.b[1] < 13).length,
       onNames: marks.filter((m) => names.some((n) => hit(m.b, n))).length,
       onCounts: marks.filter((m) => counts.some((c) => hit(m.b, c))).length,
-      centre: marks.length
-        ? [marks.reduce((n, m) => n + (m.b[0] + m.b[2]) / 2, 0) / marks.length, marks.reduce((n, m) => n + (m.b[1] + m.b[3]) / 2, 0) / marks.length]
-        : [Math.min(330, Math.max(60, (u[0] + u[2]) / 2)), Math.min(700, Math.max(160, (u[1] + u[3]) / 2))],
+      centre: (own.length
+        ? [own.reduce((n, m) => n + (m.b[0] + m.b[2]) / 2, 0) / own.length, own.reduce((n, m) => n + (m.b[1] + m.b[3]) / 2, 0) / own.length]
+        : w0
+      ).map((v, i) => Math.min(i ? 700 : 330, Math.max(i ? 160 : 60, v))),
     };
   }, ids);
 for (const s of ['Arch', 'Wave Wall', 'Hummingbird', 'Pearl', 'Geo', 'Comp Wall']) {
