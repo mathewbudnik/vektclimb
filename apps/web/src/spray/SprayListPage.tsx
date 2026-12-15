@@ -4,7 +4,8 @@ import { useParams, useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { footRuleLabel, gradeLabelOf, type FootRuleKey, type SprayListItem, type SprayListPage } from '@vekt/shared';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { SprayFrame, sprayTextButton, sprayTitleWeight, useSprayGlass } from './glass';
+import { GRADE_CHIP, ROW_CHIP, SprayFrame, sprayTextButton, sprayTitleWeight, useSprayGlass } from './glass';
+import { GLASS_GROUP, LinkRow } from './glassRows';
 import { SwitchRow } from '../settings/rows';
 import { pill } from '../design/pill';
 import { ShareNote, useShare } from '../feed/ShareNote';
@@ -50,6 +51,31 @@ function Switch({ label, on, disabled, onToggle }: { label: string; on: boolean;
 }
 
 function Row({ item, n, go, onRemove, busy }: { item: SprayListItem; n: number | null; go: (href: string) => void; onRemove: (() => void) | null; busy: boolean }) {
+  if (useSprayGlass()) {
+    // Map-first: the climb sheet's row in the kit's card; a circuit's number before the chip, Remove a quiet glass pill.
+    const sub = [
+      footRuleLabel(item.footRule.key as FootRuleKey, item.footRule.text),
+      item.benchmark ? 'Benchmark' : null,
+      !item.current ? copy.pastVersion : null,
+      item.hidden ? copy.hiddenWord : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    const leading = (
+      <span className="flex shrink-0 items-center gap-2">
+        {n !== null && <span aria-hidden="true" className="w-5 text-[15px] text-[#9A99A2] tabular-nums">{n}.</span>}
+        <span className={ROW_CHIP} style={GRADE_CHIP}>{gradeLabelOf(item.grade, 'boulder')}</span>
+      </span>
+    );
+    return (
+      <li data-list-item={item.id} className="flex items-center">
+        <LinkRow href={`/spray/problem/${encodeURIComponent(item.id)}`} go={go} title={item.name} sub={sub} leading={leading} value={item.sent ? copy.sentWord : undefined} data={`problem-${item.id}`} />
+        {onRemove && (
+          <button type="button" aria-label={copy.removeLabel(item.name)} disabled={busy} onClick={onRemove} className={sprayTextButton(TEXT_BUTTON)}>Remove</button>
+        )}
+      </li>
+    );
+  }
   return (
     <li data-list-item={item.id} className="flex items-center border-t border-hair first:border-t-0">
       <ListLink href={`/spray/problem/${encodeURIComponent(item.id)}`} go={go} className={`vekt-press flex min-h-14 min-w-0 flex-1 items-center gap-3 px-4 py-2 ${FOCUS_RING}`}>
@@ -152,6 +178,7 @@ export function SprayListPageView({ page, offline, go }: { page: SprayListPage; 
   const [notice, setNotice] = useState('');
   const [removing, setRemoving] = useState<string | null>(null);
   const [report, setReport] = useState(false);
+  const glass = useSprayGlass();
   const saved = page.kind === 'saved';
   const circuit = page.kind === 'circuit';
   const id = page.id;
@@ -226,7 +253,7 @@ export function SprayListPageView({ page, offline, go }: { page: SprayListPage; 
       ) : page.items.length === 0 ? (
         <p className="px-4 pt-2 text-[15px] text-fg-muted">{saved ? copy.emptySaved : copy.emptyList}</p>
       ) : (
-        <ol className="flex flex-col border-y border-hair">
+        <ol className={glass ? `${GLASS_GROUP} mt-3` : 'flex flex-col border-y border-hair'}>
           {page.items.map((it, i) => (
             <Row key={it.id} item={it} n={circuit ? i + 1 : null} go={go} busy={offline || removing !== null} onRemove={page.canEdit && id !== null ? () => void remove(it) : null} />
           ))}

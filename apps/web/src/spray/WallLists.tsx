@@ -11,7 +11,8 @@ import { ListLink } from './ListLink';
 import { ListOrderEditor } from './ListOrderEditor';
 import * as copy from './listsCopy';
 import { useListActions, useWallLists } from './useSprayLists';
-import { sprayTextButton } from './glass';
+import { sprayTextButton, useSprayGlass } from './glass';
+import { GLASS_GROUP, LinkRow } from './glassRows';
 
 const BTN = `${pill} px-4 disabled:opacity-40 ${FOCUS_RING}`;
 const ROW = `vekt-press flex min-h-11 w-full flex-col justify-center gap-0.5 px-4 py-2 ${FOCUS_RING}`;
@@ -47,6 +48,13 @@ function secondLine(l: SprayListSummary) {
 }
 
 function Row({ to, name, go, children }: { to: string; name: string; go: (href: string) => void; children: React.ReactNode }) {
+  // Map-first: the kit's row, its second line quiet under the name.
+  if (useSprayGlass())
+    return (
+      <li>
+        <LinkRow href={to} go={go} title={name} sub={children} />
+      </li>
+    );
   return (
     <li>
       <ListLink href={to} go={go} className={ROW}>
@@ -116,6 +124,8 @@ export function WallListsView({ wallId, data, offline, go, title = copy.listsTit
   const actions = useListActions();
   const [mode, setMode] = useState<NewKind | 'order' | null>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
+  const glass = useSprayGlass();
+  const btn = sprayTextButton(BTN);
   const close = () => {
     setMode(null);
     // The form or editor is gone: the focus goes back to the button that opened it.
@@ -130,11 +140,12 @@ export function WallListsView({ wallId, data, offline, go, title = copy.listsTit
 
   return (
     <section data-wall-lists aria-labelledby={`lists-h-${wallId}`} className="flex flex-col pt-4">
-      <h2 id={`lists-h-${wallId}`} className="px-4 pb-1 text-[17px] font-semibold">{title}</h2>
+      {/* Map-first: the wall's name as the kit's group label over its card of lists. */}
+      <h2 id={`lists-h-${wallId}`} className={glass ? 'type-label px-8 pt-3 pb-2 text-[#9A99A2]' : 'px-4 pb-1 text-[17px] font-semibold'}>{title}</h2>
       {empty ? (
         <p className="px-4 pb-2 text-[15px] text-fg-muted">{copy.emptyLists}</p>
       ) : (
-        <ul className="flex flex-col">
+        <ul className={glass ? GLASS_GROUP : 'flex flex-col'}>
           {data.gym.map((l) => (
             <Row key={l.id} to={href(l.id)} name={l.name} go={go}>{secondLine(l)}</Row>
           ))}
@@ -148,13 +159,13 @@ export function WallListsView({ wallId, data, offline, go, title = copy.listsTit
       )}
       {offline && <p role="status" className="px-4 pt-1 text-[13px] text-fg-muted">{copy.offlineLists}</p>}
       {mode === null && (
-        <div className="flex flex-wrap gap-2 px-4 pt-2">
-          <button type="button" disabled={offline} onClick={open('personal')} className={BTN}>{copy.newList}</button>
+        <div className={`flex flex-wrap gap-2 px-4 ${glass ? 'pt-3' : 'pt-2'}`}>
+          <button type="button" disabled={offline} onClick={open('personal')} className={btn}>{copy.newList}</button>
           {data.canEdit && (
             <>
-              <button type="button" disabled={offline} onClick={open('official')} className={BTN}>{copy.newGymList}</button>
-              <button type="button" disabled={offline} onClick={open('circuit')} className={BTN}>{copy.newCircuit}</button>
-              {orderable.length > 1 && <button type="button" disabled={offline} onClick={open('order')} className={BTN}>{copy.changeOrder}</button>}
+              <button type="button" disabled={offline} onClick={open('official')} className={btn}>{copy.newGymList}</button>
+              <button type="button" disabled={offline} onClick={open('circuit')} className={btn}>{copy.newCircuit}</button>
+              {orderable.length > 1 && <button type="button" disabled={offline} onClick={open('order')} className={btn}>{copy.changeOrder}</button>}
             </>
           )}
         </div>

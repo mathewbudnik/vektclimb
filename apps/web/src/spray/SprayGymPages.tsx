@@ -4,7 +4,9 @@ import { useParams, useRouter, useSearch } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { browseKey, gradeLabelOf, gymInfo, isGymSlug, type SprayLeaderboard, type SprayLeaderboardPeriod, type SprayWallListItem } from '@vekt/shared';
 import { useState, type ReactNode } from 'react';
-import { SprayFrame, sprayTextButton } from './glass';
+import { SprayFrame, sprayTextButton, useSprayGlass } from './glass';
+import { SheetRows } from '../design/sheetKit';
+import { GlassClimbRow } from './ProblemBrowser';
 import { pill } from '../design/pill';
 import { Avatar } from '../feed/cards/parts';
 import { UnderlineTabs } from '../feed/Tabs';
@@ -90,8 +92,9 @@ function Walls({ slug, go, children }: { slug: string; go: (href: string) => voi
   return <Failed line="Couldn't load the spray walls." retry={() => q.refetch()} />;
 }
 
-const WallHeading = ({ id, wall }: { id: string; wall: SprayWallListItem }) => (
-  <h2 id={id} className="border-b border-hair px-4 pt-5 pb-2 text-[17px] font-semibold">{wall.name}</h2>
+const WallHeading = ({ id, wall, glass }: { id: string; wall: SprayWallListItem; glass: boolean }) => (
+  // Map-first: the wall's name as the kit's group label over its card of rows.
+  <h2 id={id} className={glass ? 'type-label px-8 pt-5 pb-2 text-[#9A99A2]' : 'border-b border-hair px-4 pt-5 pb-2 text-[17px] font-semibold'}>{wall.name}</h2>
 );
 
 /** One wall's climbs under one fixed filter. The rows carry the list's key, so Previous and Next walk this wall's list. */
@@ -103,12 +106,18 @@ function WallClimbs({ wall, show, go }: { wall: SprayWallListItem; show: GymShow
   const qc = useQueryClient();
   const items = q.data?.pages.flatMap((p) => p.items) ?? [];
   const offline = isOffline(q.error);
+  const glass = useSprayGlass();
 
   let body: ReactNode;
   if (q.data)
     body =
       items.length === 0 ? (
         <p className="px-4 py-3 text-[15px] text-fg-muted">{showEmpty[show]}</p>
+      ) : glass ? (
+        // Map-first: the climb sheet's rows, as on the wall's own list.
+        <SheetRows className="mt-0!">
+          {items.map((c) => <GlassClimbRow key={c.id} card={c} href={problemHref(c.id, key)} go={go} />)}
+        </SheetRows>
       ) : (
         <ul>
           {items.map((c) => <ClimbRow key={c.id} card={c} href={problemHref(c.id, key)} go={go} />)}
@@ -126,7 +135,7 @@ function WallClimbs({ wall, show, go }: { wall: SprayWallListItem; show: GymShow
   const refused = q.isFetchNextPageError && isCursorRefused(q.error);
   return (
     <section data-gym-wall={wall.id} aria-labelledby={`wall-${wall.id}`} className="flex flex-col">
-      <WallHeading id={`wall-${wall.id}`} wall={wall} />
+      <WallHeading id={`wall-${wall.id}`} wall={wall} glass={glass} />
       {q.data && offline && <p role="status" className="px-4 pt-2 text-[13px] text-fg-muted">{copy.offlineCached}</p>}
       {body}
       {q.data && q.hasNextPage && (

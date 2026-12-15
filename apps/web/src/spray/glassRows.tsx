@@ -90,3 +90,38 @@ export function GlassWhen({ value, onChange, min, max }: { value: LogWhen; onCha
     </>
   );
 }
+
+/** The kit's rows card (design/sheetKit SheetRows) for a <ul> or <ol>, when its rows are list items. */
+export const GLASS_GROUP = 'mx-4 overflow-hidden rounded-[14px] bg-white/[0.06] [&>*+*]:border-t [&>*+*]:border-white/[0.08]';
+
+/**
+ * The kit row (SheetRow) as a same-tab link through the router, for rows that open a page: the kit's SheetRow is a button
+ * only. Same anatomy: what leads, the title over a quiet line, a quiet value, the chevron.
+ */
+export function LinkRow({ href, go, title, sub, value, leading, data }: { href: string; go: (href: string) => void; title: ReactNode; sub?: ReactNode; value?: ReactNode; leading?: ReactNode; data?: string }) {
+  return (
+    <a
+      href={href}
+      data-row={data}
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+        e.preventDefault();
+        go(href);
+      }}
+      {...rowLight}
+      className={`vekt-glass-row flex w-full min-w-0 cursor-pointer items-center gap-3 px-4 text-left active:bg-white/[0.05] ${sub ? 'min-h-[60px] py-2' : 'h-[50px]'}`}
+    >
+      {leading}
+      {sub ? (
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[16px]">{title}</span>
+          <span className="block text-[13px] text-[#9A99A2]">{sub}</span>
+        </span>
+      ) : (
+        <span className="min-w-0 flex-1 truncate text-[16px]">{title}</span>
+      )}
+      {value !== undefined && <span className="shrink-0 text-[15px] text-[#9A99A2] tabular-nums">{value}</span>}
+      <RemixIcon name="arrowRightS" className="size-5 shrink-0 text-[#6F6E76]" />
+    </a>
+  );
+}
