@@ -1,0 +1,172 @@
+// Stills of the map-first social sheets (FeedSheet, ProjectsSheet) at /lab/preview/social, over a still of the real map
+// (/?mapfirst=1, HUD hidden) taken first in the same run. GPU raster, 390x844 at DPR 2 (one 1280x800 desktop), signed in,
+// every API the sheets call mocked with made-up climbers and real Silver Street walls and climbs (e2e fixture).
+// node social-capture.mjs [names...]; PORT=5304. JPEGs go to docs/prototypes/glass-2026-12-14/social/.
+import { createRequire } from 'node:module';
+import fs from 'node:fs';
+const ROOT = '/Users/mathewbudnik/vektclimb/.claude/worktrees/glass-social';
+const pw = createRequire(`${ROOT}/package.json`)(`${ROOT}/node_modules/playwright`);
+const PORT = process.env.PORT ?? '5304';
+const OUT = `${ROOT}/docs/prototypes/glass-2026-12-14/social`;
+fs.mkdirSync(OUT, { recursive: true });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const sst = fs.readFileSync(`${ROOT}/apps/web/e2e/fixtures/sst-gym.json`, 'utf8');
+const gym = JSON.parse(sst);
+const json = (r, body, status = 200) => r.fulfill({ status, contentType: 'application/json', body: typeof body === 'string' ? body : JSON.stringify(body) });
+
+// ----- made-up people, real walls -----
+// The page's clock is fixed here (Monday 14 Dec 2026, 8:30 PM in Houston), so the day captions read the same every run.
+const NOW = Date.parse('2026-12-14T20:30:00-06:00');
+const H = 3_600_000;
+const D = 24 * H;
+const dayOf = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(ms);
+const ME = { id: 'me', displayName: 'Alex', birthYear: 1994, profileComplete: true, termsAccepted: true, tier: { tier: 'BASE', provisional: true }, kaya: { linked: false }, crewId: null, grade: { consistent: null, hardest: null } };
+const person = (userId, name, grade, following = true) => ({ userId, name, ink: null, grade, followable: true, following });
+const tally = (respect, mine = false) => ({ counts: { SEND: 0, BURL: 0, CLEAN: 0, RESPECT: respect }, mine: mine ? ['RESPECT'] : [] });
+const SHOWN = { 'Zone 14': 'Comp Wall 14', 'Zone 8': 'Hummingbird 8', Portside: 'Pearl Portside', 'Zone 20': 'Geo 20', 'Zone 4': 'Wave Wall 4' };
+const wallBy = (name) => gym.walls.find((w) => w.name === name);
+const climbsOn = (name) => gym.climbs.filter((c) => c.wallId === wallBy(name).id && /^V\d+$/.test(c.grade ?? ''));
+const HOLD = { '#fc0d1b': 'Red', '#fd9827': 'Orange', '#fffd38': 'Yellow', '#389867': 'Green', '#376bfb': 'Blue', '#7f0f7e': 'Purple', '#fc28fc': 'Pink', '#000000': 'Black', '#ffffff': 'White', '#808080': 'Grey' };
+const holdOf = (hex) => HOLD[hex.toLowerCase()] ?? 'Grey';
+
+const lena = person('lena', 'Lena Ortiz', 'V6');
+const sam = person('sam', 'Sam Patel', 'V5');
+const kai = person('kai', 'Kai Moreno', 'V4');
+const ana = person('ana', 'Ana Brooks', 'V3');
+const sid = (p, at) => `${p.userId}:sst:${dayOf(at)}`;
+const session = (p, at, over) => ({
+  id: sid(p, at), type: 'session', at, person: p, gym: 'sst', day: dayOf(at), start: at - 2 * H, end: at, private: false, own: false,
+  piecesTaken: [], pieceNames: [], sends: 0, hardest: null, flashes: 0, grades: [], moreGrades: 0, faNames: [], reactions: tally(0), comments: 0, ...over,
+});
+const grades = (wall, n) => climbsOn(wall).slice(0, n).map((c) => ({ grade: c.grade, hold: holdOf(c.holdColor) }));
+const FEED = {
+  cards: [
+    session(lena, NOW - 1.5 * H, { sends: 9, hardest: 'V6', flashes: 2, grades: [...grades('Zone 14', 4), ...grades('Zone 8', 4)], moreGrades: 1, reactions: tally(6), comments: 3 }),
+    { id: 'm-sam-v6', type: 'milestone', at: NOW - 3 * H, person: sam, kind: 'grade', value: 'V6', detail: 'Comp Wall 14', congrats: 4, mine: false },
+    session(person('me', 'Alex', 'V4', false), NOW - 5 * H, { own: true, sends: 5, hardest: 'V4', flashes: 1, grades: grades('Portside', 5), reactions: tally(2), comments: 1 }),
+    {
+      id: 'tog-1', type: 'together', at: NOW - D - 2 * H, gym: 'sst', day: dayOf(NOW - D - 2 * H), start: NOW - D - 4 * H, end: NOW - D - 2 * H, pieceNames: [],
+      people: [
+        { person: kai, sessionId: sid(kai, NOW - D - 2 * H), sends: 6, hardest: 'V4', piecesTaken: [], reactions: tally(2, true) },
+        { person: ana, sessionId: sid(ana, NOW - D - 2 * H), sends: 4, hardest: 'V3', piecesTaken: [], reactions: tally(1) },
+      ],
+    },
+    session(sam, NOW - 3 * D, { sends: 3, hardest: 'V5', flashes: 0, grades: grades('Zone 20', 3), reactions: tally(1), comments: 0 }),
+  ],
+  nextBefore: null, caughtUp: true, suggestions: null,
+};
+const FEED_EMPTY = { cards: [], nextBefore: null, caughtUp: true, suggestions: [person('lena', 'Lena Ortiz', 'V6', false), person('sam', 'Sam Patel', 'V5', false), person('kai', 'Kai Moreno', 'V4', false)] };
+const detailClimbs = [...climbsOn('Zone 14').slice(0, 4).map((c) => ['Zone 14', c]), ...climbsOn('Zone 8').slice(0, 4).map((c) => ['Zone 8', c])];
+const DETAIL = {
+  id: sid(lena, NOW - 1.5 * H), person: lena, own: false, private: false, gym: 'sst', day: dayOf(NOW - 1.5 * H), startAt: NOW - 3.5 * H, minutes: 112,
+  sends: 9, flashes: 2, hardest: 'V6', piecesTaken: [], pieceNames: [],
+  climbs: detailClimbs.map(([w, c], i) => ({ ascentId: `a${i}`, climbId: c.id, clipId: null, at: NOW - 3 * H + i * 600_000, grade: c.grade, hold: holdOf(c.holdColor), holdHex: c.holdColor, wall: SHOWN[w], flash: i === 1 || i === 4, scored: true, reason: null })),
+  reactions: tally(6),
+  comments: [
+    { id: 'k1', author: sam, body: 'That V6 on Comp Wall took me a week. Nice work.', at: NOW - H, own: false },
+    { id: 'k2', author: kai, body: 'Saving the blue for Thursday.', at: NOW - 0.5 * H, own: false },
+    { id: 'k3', author: { ...lena }, body: 'The heel on the second move is the whole climb.', at: NOW - 0.3 * H, own: false },
+  ],
+};
+const project = (wall, c, over = {}) => ({ climbId: c.id, gym: 'sst', wallId: c.wallId, wall: SHOWN[wall], grade: c.grade, hold: holdOf(c.holdColor), holdColor: c.holdColor, setStartedAt: NOW - 12 * D, tries: 0, sentOnTry: null, sentAt: null, createdAt: NOW, ...over });
+const PROJECTS = {
+  open: [
+    project('Zone 14', climbsOn('Zone 14')[0], { tries: 7 }),
+    project('Zone 14', climbsOn('Zone 14')[2], { tries: 3 }),
+    project('Zone 8', climbsOn('Zone 8')[1], { tries: 0 }),
+    project('Portside', climbsOn('Portside')[3], { tries: 2 }),
+  ],
+  sent: [project('Zone 20', climbsOn('Zone 20')[0], { tries: 6, sentOnTry: 6, sentAt: NOW - 2 * D }), project('Zone 4', climbsOn('Zone 4')[1], { tries: 1, sentOnTry: 1, sentAt: NOW - 6 * D })],
+  tries: 19,
+};
+const LISTS = { lists: [{ id: 'l1', name: 'Board ideas', public: false, count: 4, updatedAt: NOW }, { id: 'l2', name: 'Warm-ups for Tuesday', public: true, count: 6, updatedAt: NOW }] };
+const item = (wall, c, over = {}) => ({ climbId: c.id, gymSlug: 'sst', wallId: c.wallId, wallName: SHOWN[wall], grade: c.grade, kind: 'boulder', holdColor: c.holdColor, holdColor2: null, live: true, youSent: false, addedAt: NOW, ...over });
+const LIST = {
+  id: 'l1', name: 'Board ideas', public: false, own: true, owner: { id: 'me', name: 'Alex' }, updatedAt: NOW,
+  items: [item('Zone 14', climbsOn('Zone 14')[1], { youSent: true }), item('Zone 8', climbsOn('Zone 8')[2]), item('Portside', climbsOn('Portside')[0]), item('Zone 20', climbsOn('Zone 20')[2], { live: false })],
+};
+
+// ----- browser -----
+const errors = [];
+const b = await pw.chromium.launch({ args: ['--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist'] });
+// The real map under the sheet, one still per viewport size (taken on first use).
+const mapStills = new Map();
+
+async function newPage({ w = 390, h = 844, feed = FEED, projects = PROJECTS, lists = LISTS, fixedClock = true } = {}) {
+  const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: w < 600 ? 2 : 1 });
+  const page = await ctx.newPage();
+  // The map's load-in runs on the clock, so the map still keeps the real one.
+  if (fixedClock) await page.clock.setFixedTime(NOW);
+  page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && errors.push(m.text()));
+  page.on('pageerror', (e) => errors.push(`pageerror ${e}`));
+  await page.addInitScript(() => {
+    localStorage.setItem('vekt.gym', 'sst');
+    localStorage.setItem('vekt.pushAsk', JSON.stringify({ notNow: 0, lastAt: 0, done: true }));
+  });
+  await page.route('**/api/gyms/sst', (r) => json(r, sst));
+  await page.route('**/api/gyms/*/state', (r) => json(r, { layers: [], asOf: Date.now() }));
+  await page.route('**/api/gyms/*/crews', (r) => json(r, { crews: [] }));
+  await page.route('**/api/gyms/*/popularity', (r) => json(r, { since: new Date().toISOString(), climbs: {} }));
+  await page.route('**/api/gyms/*/friends-tonight', (r) => json(r, { climbs: {}, sends: 0, climbers: 0 }));
+  await page.route('**/api/me?gym=*', (r) => json(r, ME));
+  await page.route('**/api/me/sent?*', (r) => json(r, { climbIds: [], flashedIds: [] }));
+  await page.route('**/api/me/climbs?*', (r) => json(r, { climbs: {} }));
+  await page.route('**/api/me/projects', (r) => json(r, projects));
+  await page.route('**/api/me/lists', (r) => json(r, lists));
+  await page.route('**/api/lists/l1', (r) => json(r, LIST));
+  await page.route('**/api/feed?*', (r) => json(r, feed));
+  await page.route('**/api/sessions/**', (r) => json(r, DETAIL));
+  await page.routeWebSocket('**/api/gyms/*/live', (ws) => ws.close());
+  const still = mapStills.get(`${w}x${h}`);
+  if (still) await page.route('**/__preview-map.jpg', (r) => r.fulfill({ status: 200, contentType: 'image/jpeg', body: still }));
+  return { ctx, page };
+}
+
+async function takeMap(w, h) {
+  if (mapStills.has(`${w}x${h}`)) return;
+  const { ctx, page } = await newPage({ w, h, fixedClock: false });
+  await page.goto(`http://localhost:${PORT}/?mapfirst=1`);
+  await page.waitForSelector('[data-layer="base"] [data-walls] > [data-wall-id]', { timeout: 20000 });
+  await page.waitForFunction(() => !document.querySelector('[data-loadin]'), null, { timeout: 10000 });
+  await page.addStyleTag({ content: '[data-map-first-hud]{display:none!important}' });
+  await sleep(1500);
+  mapStills.set(`${w}x${h}`, await page.screenshot({ type: 'jpeg', quality: 85 }));
+  await ctx.close();
+}
+
+const preview = (q) => `http://localhost:${PORT}/lab/preview/social${q}`;
+const scroller = (sel) => `document.querySelector('${sel}').parentElement`;
+const shots = {
+  feed: { url: '?s=feed', wait: '[data-feed-posts]' },
+  'feed-scrolled': { url: '?s=feed', wait: '[data-feed-posts]', act: async (p) => { await p.evaluate(`${scroller('[data-feed-sheet]')}.scrollTop = 520`); await sleep(700); } },
+  'feed-empty': { url: '?s=feed', wait: '[data-feed-empty]', opts: { feed: FEED_EMPTY } },
+  'feed-session': { url: '?s=feed', wait: '[data-feed-posts]', act: async (p) => { await p.locator('[data-feed-post="session"] > button').first().click(); await p.waitForSelector('[data-glass-session]'); await sleep(900); } },
+  'feed-session-comments': { url: '?s=feed', wait: '[data-feed-posts]', act: async (p) => { await p.locator('[data-feed-post="session"] > button').first().click(); await p.waitForSelector('[data-session-comments]'); await p.evaluate(`${scroller('[data-feed-sheet]')}.scrollTop = 9999`); await sleep(700); } },
+  projects: { url: '?s=projects', wait: '[data-projects-lists] [data-row]' },
+  'projects-lists': { url: '?s=projects', wait: '[data-projects-lists] [data-row]', act: async (p) => { await p.evaluate(`${scroller('[data-projects-sheet]')}.scrollTop = 9999`); await sleep(700); } },
+  'projects-empty': { url: '?s=projects', wait: '[data-projects-empty]', opts: { projects: { open: [], sent: [], tries: 0 }, lists: { lists: [] } } },
+  'projects-list': { url: '?s=projects', wait: '[data-projects-lists] [data-row]', act: async (p) => { await p.locator('[data-row="list-l1"]').click(); await p.waitForSelector('[data-list-page]'); await sleep(900); } },
+  'projects-list-menu': { url: '?s=projects&list=l1', wait: '[data-list-page]', act: async (p) => { await p.locator('[data-control="list-more"]').click(); await p.waitForSelector('[data-list-menu]'); await sleep(900); } },
+  // Dragged down by the handle to the half detent: the map shows above it.
+  'feed-half': { url: '?s=feed', wait: '[data-feed-posts]', act: async (p) => { const bx = await p.locator('[data-sheet-handle]').boundingBox(); const x = bx.x + bx.width / 2; await p.mouse.move(x, bx.y + 20); await p.mouse.down(); for (let i = 1; i <= 10; i++) { await p.mouse.move(x, bx.y + 20 + i * 34); await sleep(50); } await sleep(400); await p.mouse.up(); await sleep(1200); } },
+  // The real routes with the switch on (no preview page): what the shell shows today at /lists and /feed.
+  'route-lists': { route: '/lists?mapfirst=1', wait: '[data-projects-lists] [data-row]' },
+  'route-feed': { route: '/feed?mapfirst=1', wait: '[data-feed-posts]' },
+  'feed-desktop': { url: '?s=feed', wait: '[data-feed-posts]', opts: { w: 1280, h: 800 } },
+};
+
+const want = process.argv.slice(2);
+for (const [name, s] of Object.entries(shots)) {
+  if (want.length && !want.includes(name)) continue;
+  await takeMap(s.opts?.w ?? 390, s.opts?.h ?? 844);
+  const { ctx, page } = await newPage(s.opts);
+  await page.goto(s.route ? `http://localhost:${PORT}${s.route}` : preview(s.url));
+  await page.waitForSelector(s.wait, { timeout: 15000 });
+  await sleep(1300);
+  if (s.act) await s.act(page);
+  await page.screenshot({ path: `${OUT}/${name}.jpg`, type: 'jpeg', quality: 82 });
+  console.log(name, 'ok');
+  await ctx.close();
+}
+await b.close();
+console.log(errors.length ? `console errors:\n${errors.join('\n')}` : 'console clean');
