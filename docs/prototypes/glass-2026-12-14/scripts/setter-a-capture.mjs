@@ -167,6 +167,26 @@ try {
     await ctx.close();
   }
 
+  if (run('plan-screen')) {
+    // Plan a day draws the same map: a tap on a wall's name adds it to the day, and it shows as picked.
+    // Tomorrow: nothing planned yet, so the screen opens on its map.
+    const next = new Date(`${TODAY}T12:00:00`);
+    next.setDate(next.getDate() + 1);
+    const tomorrow = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-${String(next.getDate()).padStart(2, '0')}`;
+    const { ctx, page } = await open(`/setter/sst/plan?date=${tomorrow}`);
+    await page.waitForSelector('[data-map-first] [data-setter-label]', { timeout: 15000 });
+    await sleep(1800);
+    const before = await page.$$eval('[data-setter-label][data-picked]', (els) => els.length);
+    // Whichever names found room at this size: tap the first one that isn't picked yet.
+    const id = await page.$eval('[data-setter-label]:not([data-picked])', (e) => e.getAttribute('data-setter-label'));
+    await page.click(`[data-setter-label="${id}"]`);
+    await sleep(900);
+    const after = await page.$$eval('[data-setter-label][data-picked]', (els) => els.map((e) => e.getAttribute('data-setter-label')));
+    check('Plan a day: a tap on a wall name picks it on the map', after.includes(id), `${id}: ${before} picked before, ${after.length} after`);
+    await shot(page, 'plan-screen');
+    await ctx.close();
+  }
+
   if (run('climber')) {
     const { ctx, page } = await open('/?mapfirst=1');
     await page.waitForSelector('[data-layer="base"] [data-walls] > [data-wall-id]', { timeout: 15000 });
