@@ -103,16 +103,36 @@ export function ClimbSheet({ climbId, onClose, onOpenClimb }: { climbId: string;
   const still = useReducedMotion() ?? false;
 
   // A page that ends in a control that commits (Send, Create and add, Block, Delete) raises the sheet to full height: at
-  // the lower heights the sheet's bottom part sits below the screen, so that control could not be reached.
-  const push = useCallback((s: Sub) => {
-    if (RAISES.has(s.kind)) setDetent('full');
-    setNav((n) => ({ ...n, stack: [...n.stack, s], dir: 1 }));
-  }, []);
+  // the lower heights the sheet's bottom part sits below the screen, so that control could not be reached. Once no such
+  // page is open (Back, Done, Escape), the sheet goes back to the height it had.
+  const [before, setBefore] = useState<Detent | null>(null);
+  if (before && !nav.stack.some((s) => RAISES.has(s.kind))) {
+    setBefore(null);
+    setDetent(before);
+  }
+  const raise = useCallback(
+    (s: Sub) => {
+      if (!RAISES.has(s.kind) || detent === 'full') return;
+      setBefore((b) => b ?? detent);
+      setDetent('full');
+    },
+    [detent],
+  );
+  const push = useCallback(
+    (s: Sub) => {
+      raise(s);
+      setNav((n) => ({ ...n, stack: [...n.stack, s], dir: 1 }));
+    },
+    [raise],
+  );
   const pop = useCallback(() => setNav((n) => ({ ...n, stack: n.stack.slice(0, -1), dir: -1 })), []);
-  const replace = useCallback((s: Sub) => {
-    if (RAISES.has(s.kind)) setDetent('full');
-    setNav((n) => ({ ...n, stack: [...n.stack.slice(0, -1), s], dir: 1 }));
-  }, []);
+  const replace = useCallback(
+    (s: Sub) => {
+      raise(s);
+      setNav((n) => ({ ...n, stack: [...n.stack.slice(0, -1), s], dir: 1 }));
+    },
+    [raise],
+  );
   const openClimb = useCallback(
     (next: string) => {
       if (onOpenClimb) onOpenClimb(next);
