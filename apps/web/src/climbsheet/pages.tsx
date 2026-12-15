@@ -1,46 +1,29 @@
 // The pages a climb sheet pushes over itself (back button in the header): your attempts, the comments and what can be
 // done to one, the other climbs on the wall, beta video, add to a list and report a problem. Glass kit rows and tiles
-// throughout; the report, block and list steps keep the safety and lists screens' own calls, reasons and wording.
-import { useQueryClient } from '@tanstack/react-query';
+// throughout; the report, block and list steps keep the safety and lists screens' own calls, reasons and wording (the
+// report and block forms are in forms.tsx, shared with the feed's safety page; the list rows are lists/AddToList's).
 import { useNavigate } from '@tanstack/react-router';
 import { AnimatePresence } from 'motion/react';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
-import { COMMENT_MAX, REPORT_NOTE_MAX, type ClimbComment, type ClimbReportReason, type GymClimb, type GymSlug, type ReportReason, type ReportTarget } from '@vekt/shared';
+import { COMMENT_MAX, type ClimbComment, type GymClimb, type GymSlug } from '@vekt/shared';
 import { BetaStrip } from '../beta/BetaStrip';
 import { commentErrorFor, counterText, editedComposer, loadErrorLine, menuActions, type CommentAction } from '../climb/comments';
 import { useClimbComments } from '../climb/useClimbComments';
-import { CREW_KEY } from '../crew/useCrew';
 import { boxOf, GlassMenu, type Box } from '../design/GlassMenu';
 import { haptic } from '../design/haptics';
 import { RemixIcon, type RemixName } from '../design/remixIcons';
 import { GlassTile, SheetRow, SheetRows } from '../design/sheetKit';
-import { Avatar, age, GYM_TZ } from '../feed/cards/parts';
-import { INBOX_KEY } from '../inbox/useInbox';
-import { errorLine } from '../lists/copy';
-import { useListActions, useMyLists } from '../lists/useLists';
+import { age, GYM_TZ } from '../feed/cards/parts';
+import { GlassAvatar } from '../feed/glass/parts';
+import { ListRows } from '../lists/AddToList';
 import { holdLook } from '../map/holdLook';
 import { useTry } from '../projects/useClimbState';
-import { BLOCKS_KEY, blockPlayer, MY_REPORTS_KEY, postReport } from '../safety/api';
-import { reasonsFor, thanksLine } from '../safety/ReportSheet';
-import { ApiError } from '../session';
-import { LEAGUE_KEY } from '../stack/useLeague';
 import { colourName, gradeText } from './climbFacts';
+import { BlockForm, FIELD, PAIR, RED, ReportForm } from './forms';
 
 export type CommentStep = 'delete' | 'reportComment' | 'reportClimber' | 'block';
 
 const QUIET = 'text-[15px] text-[#9A99A2]';
-/** SheetRows' look for the comments, a <ul> (SheetRows is a <div>). */
-const GROUP = 'mx-4 mt-5 overflow-hidden rounded-[14px] bg-white/[0.06] [&>*+*]:border-t [&>*+*]:border-white/[0.08]';
-
-/** A row that only says something: no tap. */
-function FactRow({ title, value, data }: { title: string; value: ReactNode; data?: string }) {
-  return (
-    <div data-row={data} className="flex h-[50px] items-center gap-3 px-4">
-      <span className="flex-1 text-[16px]">{title}</span>
-      <span className="text-[15px] text-[#9A99A2] tabular-nums">{value}</span>
-    </div>
-  );
-}
 
 const dayText = (at: number) => new Date(at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: GYM_TZ });
 
@@ -56,6 +39,7 @@ export function AttemptsPage({ climbId, gym, canLog, isSent, flashed, tries, sen
   return (
     <div data-attempts>
       <SheetRows>
+        {/* Not a SheetRow: it holds its own buttons (the steppers), and SheetRow is a button. */}
         <div data-row="tries" className="flex h-[56px] items-center gap-3 px-4">
           <span className="flex-1 text-[16px]">Tries</span>
           {open && (
@@ -72,7 +56,7 @@ export function AttemptsPage({ climbId, gym, canLog, isSent, flashed, tries, sen
             </GlassTile>
           )}
         </div>
-        <FactRow title={flashed ? 'Flashed' : 'Sent'} value={isSent ? (sentAt ? dayText(sentAt) : 'Yes') : 'Not yet'} data="send" />
+        <SheetRow title={flashed ? 'Flashed' : 'Sent'} value={isSent ? (sentAt ? dayText(sentAt) : 'Yes') : 'Not yet'} chevron={false} data="send" />
       </SheetRows>
       <p className={`px-5 pt-3 text-[13px] text-[#9A99A2]`}>{isSent ? 'A try only counts before the send.' : 'Add a try each time you get on it.'}</p>
     </div>
@@ -122,7 +106,7 @@ function Composer({ thread }: { thread: Thread }) {
         maxLength={COMMENT_MAX}
         placeholder="Add a comment"
         onChange={(e) => setComposer((c) => editedComposer(c, e.target.value))}
-        className="w-full resize-none rounded-[14px] bg-white/[0.06] px-4 py-3 text-[16px] leading-[1.4] text-fg placeholder:text-[#8E8D95] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
+        className={`${FIELD} resize-none py-3 leading-[1.4]`}
       />
       {error && (
         <p role="alert" className="text-[13px]">
@@ -139,10 +123,11 @@ function Composer({ thread }: { thread: Thread }) {
   );
 }
 
+/** Not a SheetRow: it holds its own button (the "…"), and SheetRow is a button. A list item in SheetRows. */
 function CommentRow({ comment, now, onMore }: { comment: ClimbComment; now: number; onMore: (from: Box) => void }) {
   return (
-    <li data-climb-comment={comment.id} className="flex gap-3 py-3 pr-1.5 pl-4">
-      <Avatar name={comment.author.name} you={comment.own} size={32} />
+    <div role="listitem" data-climb-comment={comment.id} className="flex gap-3 py-3 pr-1.5 pl-4">
+      <GlassAvatar name={comment.author.name} size={32} />
       <div className="min-w-0 flex-1">
         <p className="flex items-baseline gap-1.5">
           <span className="truncate text-[15px] font-semibold">{comment.own ? 'You' : comment.author.name}</span>
@@ -160,7 +145,7 @@ function CommentRow({ comment, now, onMore }: { comment: ClimbComment; now: numb
       >
         <RemixIcon className="size-5" name="dotsThree" />
       </button>
-    </li>
+    </div>
   );
 }
 
@@ -186,11 +171,13 @@ export function CommentsPage({ climbId, live, onStep }: { climbId: string; live:
     list = <p className={`${QUIET} px-5 pt-4`}>No comments yet.</p>;
   } else {
     list = (
-      <ul className={GROUP}>
-        {thread.rows.map((c) => (
-          <CommentRow key={c.id} comment={c} now={now} onMore={(from) => setMenu({ comment: c, from })} />
-        ))}
-      </ul>
+      <div role="list" aria-label="Comments">
+        <SheetRows>
+          {thread.rows.map((c) => (
+            <CommentRow key={c.id} comment={c} now={now} onMore={(from) => setMenu({ comment: c, from })} />
+          ))}
+        </SheetRows>
+      </div>
     );
   }
   return (
@@ -246,138 +233,7 @@ export function CommentStepPage({ climbId, comment, step, onDone, onStep }: { cl
   );
 }
 
-// ----- report and block (the safety screens' calls, reasons and wording, in the kit) -----
-
-/** The delete step's 50 px glass button (Send, Done, Block, Cancel). */
-const PAIR = 'h-[50px] rounded-full text-[16px] font-semibold';
-/** Block and Delete. Inline: the kit's glass sets its own text colour over utility classes (glass.css is unlayered). */
-const RED = { color: 'var(--red)' };
-/** A text field on the sheet, as the comment box. */
-const FIELD = 'w-full rounded-[14px] bg-white/[0.06] px-4 text-[16px] text-fg placeholder:text-[#8E8D95] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30';
-
-/** Why: the reasons as a pick list, a note (a climb's, or "Something else"), Send; then the thanks line, with Block after a climber's report. */
-function ReportForm({ target, onDone, onSent, onBlock }: { target: { type: ReportTarget; id: string }; onDone: () => void; onSent?: () => void; onBlock?: () => void }) {
-  const qc = useQueryClient();
-  const reasons = reasonsFor(target.type);
-  const isClimb = target.type === 'climb';
-  const [reason, setReason] = useState<ReportReason | ClimbReportReason | null>(null);
-  const [note, setNote] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [sent, setSent] = useState(false);
-  const noted = isClimb || reason === 'other';
-
-  async function send() {
-    if (!reason || busy) return;
-    setBusy(true);
-    setError('');
-    try {
-      const text = note.trim();
-      const withNote = text && noted ? { note: text } : {};
-      await postReport(
-        target.type === 'climb'
-          ? { targetType: 'climb', targetId: target.id, reason: reason as ClimbReportReason, ...withNote }
-          : { targetType: target.type as Exclude<ReportTarget, 'climb' | 'missing_climb'>, targetId: target.id, reason: reason as ReportReason, ...withNote },
-      );
-      haptic('commit');
-      setSent(true);
-      void qc.invalidateQueries({ queryKey: MY_REPORTS_KEY });
-      onSent?.();
-    } catch (err) {
-      setError(err instanceof ApiError && err.code === 'rate_limited' ? 'Too many reports today. Try again tomorrow.' : 'Couldn’t send. Try again.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (sent)
-    return (
-      <div data-report-sent className="px-5 pt-1">
-        <p role="status" className="text-[17px] leading-[1.4]">
-          {thanksLine(target.type)}
-        </p>
-        <div className={`mt-4 grid gap-2 ${onBlock ? 'grid-cols-2' : ''}`}>
-          {onBlock && (
-            <GlassTile name="report-block" label="Block" onTap={onBlock} className={PAIR} style={RED}>
-              Block
-            </GlassTile>
-          )}
-          <GlassTile name="report-done" label="Done" onTap={onDone} className={PAIR}>
-            Done
-          </GlassTile>
-        </div>
-      </div>
-    );
-
-  return (
-    <div data-report-form={target.type}>
-      <div role="group" aria-label="Why are you reporting this?">
-        <SheetRows>
-          {reasons.map((r) => (
-            <SheetRow key={r.value} title={r.label} checked={reason === r.value} onTap={() => setReason(r.value)} data={`reason-${r.value}`} />
-          ))}
-        </SheetRows>
-      </div>
-      {noted && (
-        <div className="mx-4 mt-3">
-          <textarea aria-label="Note" value={note} maxLength={REPORT_NOTE_MAX} rows={3} onChange={(e) => setNote(e.target.value)} placeholder={isClimb ? 'Which hold? (optional)' : 'What happened? (optional)'} className={`${FIELD} resize-none py-3 leading-[1.4]`} />
-          <p className="type-caption pr-1 text-right text-[#9A99A2] tabular-nums">
-            {note.length}/{REPORT_NOTE_MAX}
-          </p>
-        </div>
-      )}
-      {error && (
-        <p role="alert" className="px-5 pt-2 text-[15px]">
-          {error}
-        </p>
-      )}
-      <div className="mx-4 mt-4 grid">
-        <GlassTile name="report-send" label="Send report" onTap={() => void send()} className={`${PAIR} ${!reason || busy ? 'opacity-40' : ''}`}>
-          Send
-        </GlassTile>
-      </div>
-    </div>
-  );
-}
-
-/** Block a climber: what it does, then Block or Cancel. The same call and refreshes as the safety screens' block step. */
-function BlockForm({ userId, onBlocked, onCancel }: { userId: string; onBlocked: () => void; onCancel: () => void }) {
-  const qc = useQueryClient();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  async function block() {
-    if (busy) return;
-    setBusy(true);
-    setError('');
-    try {
-      await blockPlayer(userId);
-      await Promise.all([CREW_KEY, INBOX_KEY, LEAGUE_KEY, BLOCKS_KEY].map((queryKey) => qc.invalidateQueries({ queryKey })));
-      haptic('commit');
-      onBlocked();
-    } catch {
-      setError('Couldn’t block. Try again.');
-      setBusy(false);
-    }
-  }
-  return (
-    <div data-block-step className="px-5 pt-1">
-      <p className="text-[17px] leading-[1.4]">They won't be able to see your posts or reach you. They won't be told.</p>
-      {error && (
-        <p role="alert" className="mt-2 text-[15px]">
-          {error}
-        </p>
-      )}
-      <div className="mt-4 grid grid-cols-2 gap-2">
-        <GlassTile name="block" label="Block" onTap={() => void block()} className={`${PAIR} ${busy ? 'opacity-40' : ''}`} style={RED}>
-          Block
-        </GlassTile>
-        <GlassTile name="block-cancel" label="Cancel" onTap={onCancel} className={PAIR}>
-          Cancel
-        </GlassTile>
-      </div>
-    </div>
-  );
-}
+// ----- delete your comment -----
 
 function DeleteStep({ comment, thread, onDone }: { comment: ClimbComment; thread: Thread; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
@@ -408,7 +264,7 @@ function DeleteStep({ comment, thread, onDone }: { comment: ClimbComment; thread
         <GlassTile name="delete" label="Delete comment" onTap={() => void remove()} className={`${PAIR} ${busy ? 'opacity-40' : ''}`} style={RED}>
           Delete
         </GlassTile>
-        <GlassTile name="keep" label="Keep comment" onTap={onDone} className="h-[50px] rounded-full text-[16px] font-semibold">
+        <GlassTile name="keep" label="Keep comment" onTap={onDone} className={PAIR}>
           Keep
         </GlassTile>
       </div>
@@ -418,32 +274,15 @@ function DeleteStep({ comment, thread, onDone }: { comment: ClimbComment; thread
 
 // ----- other climbs on the wall -----
 
-/** The light under the finger on a row, as SheetRow's (design/sheetKit.tsx). */
-const rowLight = {
-  onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    e.currentTarget.style.setProperty('--px', `${e.clientX - r.left}px`);
-    e.currentTarget.style.setProperty('--py', `${e.clientY - r.top}px`);
-    e.currentTarget.dataset.pressed = '1';
-  },
-  onPointerUp: (e: React.PointerEvent<HTMLElement>) => delete e.currentTarget.dataset.pressed,
-  onPointerLeave: (e: React.PointerEvent<HTMLElement>) => delete e.currentTarget.dataset.pressed,
-  onPointerCancel: (e: React.PointerEvent<HTMLElement>) => delete e.currentTarget.dataset.pressed,
-};
-
 /** A climb as a row: its grade chip in the hold's colour, the colour's name, Sent or Flashed when it is. */
 export function ClimbRow({ climb, status, onTap, data }: { climb: Pick<GymClimb, 'id' | 'grade' | 'gradeNumeric' | 'holdColor'>; status?: string; onTap: () => void; data?: string }) {
   const look = holdLook(climb.holdColor, true);
-  return (
-    <button type="button" data-row={data} data-climb-row={climb.id} onClick={onTap} {...rowLight} className="vekt-glass-row flex h-[50px] w-full cursor-pointer items-center gap-3 px-4 text-left active:bg-white/[0.05]">
-      <span className="inline-grid h-[24px] min-w-[36px] place-items-center rounded-[8px] px-1.5 text-[13px] font-semibold tabular-nums" style={{ background: look.background, color: look.color }}>
-        {gradeText(climb.grade, climb.gradeNumeric)}
-      </span>
-      <span className="flex-1 text-[16px]">{colourName(climb.holdColor)}</span>
-      {status && <span className="text-[15px] text-[#9A99A2]">{status}</span>}
-      <RemixIcon name="arrowRightS" className="size-5 text-[#6F6E76]" />
-    </button>
+  const chip = (
+    <span className="inline-grid h-[24px] min-w-[36px] place-items-center rounded-[8px] px-1.5 text-[13px] font-semibold tabular-nums" style={{ background: look.background, color: look.color }}>
+      {gradeText(climb.grade, climb.gradeNumeric)}
+    </span>
   );
+  return <SheetRow title={colourName(climb.holdColor)} value={status} onTap={onTap} data={data} leading={chip} attrs={{ 'data-climb-row': climb.id }} />;
 }
 
 export function OthersPage({ climbs, sent, flashed, onOpen }: { climbs: GymClimb[]; sent: ReadonlySet<string>; flashed: ReadonlySet<string> | undefined; onOpen: (climbId: string) => void }) {
@@ -487,98 +326,7 @@ export function ListsPage({ climbId, canLog, signedIn }: { climbId: string; canL
         <OnboardingPill label={signedIn ? 'Finish profile' : 'Sign in'} />
       </div>
     );
-  return <ListPicks climbId={climbId} />;
-}
-
-/** Your lists as a pick list (a tap puts the climb in or takes it out), then a field to make a new list with it in. */
-function ListPicks({ climbId }: { climbId: string }) {
-  const q = useMyLists(climbId);
-  const actions = useListActions();
-  const [pending, setPending] = useState<Record<string, boolean>>({});
-  const [error, setError] = useState('');
-  const [name, setName] = useState('');
-  const [creating, setCreating] = useState(false);
-  const nameId = useId();
-  const lists = q.data?.lists;
-
-  // As the lists screen's rows: the row flips at once and goes back, with a line, if the worker refuses.
-  async function toggle(id: string, has: boolean) {
-    if (id in pending) return;
-    setError('');
-    haptic('commit');
-    setPending((p) => ({ ...p, [id]: !has }));
-    try {
-      await (has ? actions.removeItem(id, climbId) : actions.add(id, climbId));
-    } catch (e) {
-      setError(errorLine(e));
-    } finally {
-      setPending(({ [id]: _drop, ...rest }) => rest);
-    }
-  }
-
-  async function create(e?: FormEvent) {
-    e?.preventDefault();
-    const trimmed = name.trim();
-    if (!trimmed || creating) return;
-    setCreating(true);
-    setError('');
-    try {
-      const made = await actions.create({ name: trimmed, public: false });
-      setName('');
-      await actions.add(made.id, climbId);
-      haptic('commit');
-    } catch (err) {
-      setError(errorLine(err)); // the typed name stays when the create itself failed
-    } finally {
-      setCreating(false);
-    }
-  }
-
-  let body: ReactNode;
-  if (q.isPending)
-    body = (
-      <p className={`${QUIET} px-5 pt-2`} aria-busy="true">
-        Loading your lists
-      </p>
-    );
-  else if (!lists)
-    body = (
-      <SheetRows>
-        <SheetRow title="Couldn't load your lists" value="Try again" onTap={() => void q.refetch()} chevron={false} data="lists-retry" />
-      </SheetRows>
-    );
-  else if (lists.length === 0) body = <p className={`${QUIET} px-5 pt-2`}>No lists yet. Name one below.</p>;
-  else
-    body = (
-      <SheetRows>
-        {lists.map((l) => {
-          const has = pending[l.id] ?? l.has === true;
-          return <SheetRow key={l.id} title={l.name} checked={has} onTap={() => void toggle(l.id, has)} data={`list-${l.id}`} />;
-        })}
-      </SheetRows>
-    );
-
-  return (
-    <div data-sheet-lists>
-      {body}
-      <form onSubmit={(e) => void create(e)} className="mx-4 mt-5 flex flex-col gap-2">
-        <label htmlFor={nameId} className="type-caption px-1 text-[#8E8D95]">
-          New list
-        </label>
-        <input id={nameId} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="Name it" className={`${FIELD} h-[50px]`} />
-        <div className="flex justify-end">
-          <GlassTile name="list-create" label="Create and add" onTap={() => void create()} className={`type-label h-9 rounded-full px-4 ${!name.trim() || creating ? 'opacity-40' : ''}`}>
-            Create and add
-          </GlassTile>
-        </div>
-      </form>
-      {error && (
-        <p role="alert" className="px-5 pt-2 text-[15px]">
-          {error}
-        </p>
-      )}
-    </div>
-  );
+  return <ListRows climbId={climbId} />;
 }
 
 export function ReportPage({ climbId, onDone }: { climbId: string; onDone: () => void }) {

@@ -5,9 +5,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { BlockForm } from '../climbsheet/forms';
 import { CREW_KEY, useCrew } from '../crew/useCrew';
 import { RemixIcon } from '../design/remixIcons';
 import { INBOX_KEY } from '../inbox/useInbox';
+import { mapFirstOn } from '../map/mapFirst';
 import { useProfile } from '../profile/useProfile';
 import { useMe } from '../session';
 import { LEAGUE_KEY } from '../stack/useLeague';
@@ -123,8 +125,24 @@ function ActionSheet({ target, name, reported, onClose, onChanged, labels }: She
   );
 }
 
-/** Block's confirm step: what it does, then Block or Cancel. */
-export function BlockStep({ userId, onBlocked, onCancel }: { userId: string; onBlocked: () => void; onCancel: () => void }) {
+type BlockProps = { userId: string; onBlocked: () => void; onCancel: () => void };
+
+/**
+ * Block's confirm step: what it does, then Block or Cancel. With the map-first switch on, the glass block form
+ * (climbsheet/forms.tsx) in its place, pulled out over its host's padding as ReportSheet's is.
+ */
+export function BlockStep(props: BlockProps) {
+  const [glass] = useState(mapFirstOn);
+  if (glass)
+    return (
+      <div className="-mx-4 -mt-4">
+        <BlockForm {...props} />
+      </div>
+    );
+  return <ClassicBlockStep {...props} />;
+}
+
+function ClassicBlockStep({ userId, onBlocked, onCancel }: BlockProps) {
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
