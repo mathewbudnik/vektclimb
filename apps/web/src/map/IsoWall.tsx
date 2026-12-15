@@ -220,11 +220,12 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, laye
         {faces.map((f) =>
           f.floor ? (
             // The platform between two ribs: paper under the wall's own light screen, so it reads as part
-            // of the arch (and takes the holder's ink), not as the floor below.
+            // of the arch (and takes the holder's ink), not as the floor below. A painted wall edges it as it
+            // edges its faces: in the page's ink, its corners showed as white slivers under the arch.
             <g key={f.key} data-fk={f.key} data-floor>
               <polygon points={pts(f)} fill="var(--tile)" />
               {flat ? null : blend ? <polygon points={pts(f)} fill={blend.a} fillOpacity={0.35} /> : <polygon points={pts(f)} fill={faceStyle(inks.faces, false).thin} />}
-              <polygon points={pts(f)} fill="none" stroke="var(--fg)" strokeWidth={edge} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+              <polygon points={pts(f)} fill="none" stroke={flat && paint ? PAINT_EDGE : 'var(--fg)'} strokeWidth={edge} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
             </g>
           ) : flat && paint ? (
             // A painted wall: the wall's colour, its white and grey shapes, then the edge on top.
