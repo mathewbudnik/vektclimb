@@ -19,8 +19,8 @@ export function WallCard({ slug, wall, polyline, parts, onEdit }: { slug: string
   const name = wallLabel(slug, wall.name);
   const tone = ageTone(wall.ageDays, wall.rotationWeeks, wall.limitWeeks);
   return (
-    <li className="flex flex-col rounded-xl border border-hair">
-      <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} className="flex flex-1 items-center gap-3 rounded-xl p-4">
+    <li className="flex flex-col rounded-[16px] bg-white/[0.06]">
+      <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} className="vekt-press flex flex-1 items-center gap-3 rounded-[16px] p-4">
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="truncate text-[17px] font-semibold">{name}</span>
           <span className="text-[15px]">{nClimbs(wall.climbs)}</span>
@@ -31,13 +31,13 @@ export function WallCard({ slug, wall, polyline, parts, onEdit }: { slug: string
           </span>
         </span>
         {(polyline.length >= 2 || !!parts?.length) && (
-          <span className="grid h-20 w-28 shrink-0 place-items-center rounded-lg bg-tile p-2">
+          <span className="grid h-20 w-28 shrink-0 place-items-center rounded-[10px] bg-black/25 p-2">
             <WallThumb polyline={polyline} parts={parts} className="h-full w-full" />
           </span>
         )}
       </Link>
       {(wall.pendingDate != null || onEdit) && (
-        <div className="flex items-center justify-between gap-2 border-t border-hair px-2">
+        <div className="flex items-center justify-between gap-2 border-t border-white/[0.08] px-2">
           {wall.pendingDate != null ? (
             <Link to="/setter/$gym/day/$date" params={{ gym: slug, date: dayOfMs(wall.pendingDate) }} className="inline-flex min-h-11 items-center px-2 text-[13px] font-semibold" aria-label={`Board for ${day(wall.pendingDate)}`}>
               Planned {day(wall.pendingDate)}
@@ -46,7 +46,7 @@ export function WallCard({ slug, wall, polyline, parts, onEdit }: { slug: string
             <span />
           )}
           {onEdit && (
-            <button type="button" className="min-h-11 rounded-full px-3 text-[13px] font-semibold text-fg-muted hover:bg-tile" onClick={onEdit} aria-label={`Edit ${name} settings`}>
+            <button type="button" className="min-h-11 rounded-full px-3 text-[13px] font-semibold text-fg-muted active:bg-white/[0.08]" onClick={onEdit} aria-label={`Edit ${name} settings`}>
               Edit
             </button>
           )}

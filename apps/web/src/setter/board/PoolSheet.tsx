@@ -84,7 +84,7 @@ export function PoolSheet({ day, wall, stretch, pos, picked: chosen, busy, refus
           const taken = !free(id);
           const w = warnings.get(id) ?? [];
           return (
-            <li key={id} className="border-b border-hair last:border-0">
+            <li key={id} className="border-b border-white/[0.08] last:border-0">
               <button type="button" disabled={taken} className={`vekt-press flex min-h-12 w-full items-center gap-3 py-2 text-left ${taken ? 'opacity-50' : ''}`} onClick={() => setPickedId(id)}>
                 <GradeDot color={colors.get(c.colorId ?? '')} grade={c.grade} kind={kind} size="md" />
                 <span className="flex min-w-0 flex-1 flex-col">

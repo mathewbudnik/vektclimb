@@ -53,7 +53,7 @@ type Props = {
   on: BoardActions;
 };
 
-const card = 'flex w-56 shrink-0 snap-start flex-col gap-2 rounded-xl border p-2';
+const card = 'flex w-56 shrink-0 snap-start flex-col gap-2 rounded-[16px] bg-white/[0.06] p-2';
 
 /** A refusal line inside a sheet. */
 const Refusal = ({ text }: { text: string | null }) => (text ? <p className="text-[15px] font-semibold text-ink-vermilion-text" role="alert">{text}</p> : null);
@@ -100,7 +100,7 @@ export function StretchCards({ day, wall, admin, busy, warned, highlighted, drag
         const canRelease = s.staffId !== null && (mine || admin);
         const ring = (pos: number) => (overId === dropId({ stretch: s.n, pos }) ? 'ring-2 ring-fg' : '');
         return (
-          <div key={s.n} className={`${card} ${mine ? 'border-fg' : 'border-hair'}`}>
+          <div key={s.n} className={`${card} ${mine ? 'ring-1 ring-white/50' : ''}`}>
             <h3 className="px-1 text-[15px] font-semibold">{s.n + 1} · {holder}</h3>
             <div className="grid grid-cols-2 gap-2">
               {row.map((c, pos) => {
@@ -217,7 +217,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
           <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} className="inline-flex min-h-11 items-center underline underline-offset-4">
             {wall.name}
           </Link>
-          <span className="rounded-full bg-tile px-2 text-[12px] font-semibold">Live</span>
+          <span className="rounded-full bg-white/[0.1] px-2 text-[12px] font-semibold">Live</span>
           <AgeChip ageDays={wall.ageDays} rotationWeeks={wall.rotationWeeks} limitWeeks={wall.limitWeeks} where="board" />
         </h2>
         <p className="text-[13px] text-fg-muted">Already up on the wall. Its stretches and slots can’t be changed here.</p>
@@ -335,12 +335,12 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
           </h2>
           <p className="text-[15px] text-fg-muted">Who sets it?</p>
           <Refusal text={refusal} />
-          <ul className="flex flex-col divide-y divide-hair border-y border-hair">
+          <ul className="overflow-hidden rounded-[14px] bg-white/[0.06] [&>*+*]:border-t [&>*+*]:border-white/[0.08]">
             {day.staff.map((p) => (
               <li key={p.id}>
                 <button
                   type="button"
-                  className="vekt-press flex min-h-12 w-full items-center text-left text-[15px] font-semibold disabled:opacity-40"
+                  className="vekt-press flex min-h-[50px] w-full items-center px-4 text-left text-[16px] disabled:opacity-40"
                   disabled={busy}
                   onClick={() => void on.assign(wall, assigning, p.id).then((code) => wentThrough(code) && setAssigning(null))}
                 >

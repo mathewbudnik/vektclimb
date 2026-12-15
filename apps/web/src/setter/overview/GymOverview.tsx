@@ -7,12 +7,12 @@ import { gymStats, type KindStats } from './stats';
 import { ColourChart, GradeChart } from './StatsCharts';
 import { WallCard, type OverviewWall } from './WallCard';
 
-const heading = 'px-4 text-[17px] font-semibold lg:px-8';
+const heading = 'px-4 text-[20px] leading-tight font-[800] lg:px-8';
 const KIND_NAME: Record<WallKind, string> = { boulder: 'Boulders', rope: 'Routes' };
 
 function KindBlock({ stats }: { stats: KindStats }) {
   return (
-    <div className="mx-4 flex flex-col gap-4 border-t border-hair pt-4 lg:mx-8" data-kind={stats.kind}>
+    <div className="mx-4 flex flex-col gap-4 rounded-[16px] bg-white/[0.06] p-4 lg:mx-8" data-kind={stats.kind}>
       <p className="flex items-baseline gap-2">
         <span className="text-[15px] font-semibold">{KIND_NAME[stats.kind]}</span>
         <span className="text-[15px] tabular-nums text-fg-muted">
