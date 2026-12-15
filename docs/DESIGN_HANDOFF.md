@@ -63,11 +63,13 @@ Off by default. `?mapfirst=1` (or localStorage `vekt.mapfirst` = `1`) turns it o
   - A climb already sent stays in its place as `[data-sent-climb="<grade>"]`, muted with a check, and takes no touch.
   - A row whose marks would touch at the current zoom shows `[data-row-count="<wall id>"]` (its climb count) and no marks. It has the same `[data-count-zone]` tap target.
 
-## 7. Map-first You view, behind the same switch (`2026-12-14`)
-With the switch on, `/profile` renders `you/YouView.tsx` (no level, XP or ink; the old You is untouched with it off). `apps/web/e2e/you-sheet.spec.ts` asserts on these:
-- `[data-you-view]` — the signed-in view; `[data-you-header]` its name and gym line. Signed out shows only `[data-you-signed-out]` with one Sign in link.
-- `[data-you-stats]` — the three large numbers; `[data-you-stat="sends|week|walls"]` each one (all-time sends, sends this calendar week, named walls climbed over the last 12 weeks). `–` while loading.
-- `[data-you-chart]` — the 8-week chart; `[data-you-bar]` one per week (always 8, oldest first) with `data-sends`; the last has `data-current` and the gym turquoise.
-- `[data-you-helix]` wraps the existing Climber DNA (`[data-climber-dna]`, `[data-dna-*]` as on the old You).
-- `[data-you-row="progress|feed|divisions|crew|inbox|settings"]` — the rows in that order; `divisions` only where the game is on. `inbox` holds `[data-unread-dot]` while there are unread items. `progress` opens `[data-you-progress]` in place (`[data-you-back]` returns): the week module, grade path and pyramid, personal bests and `#you-sessions`.
+## 7. Map-first You sheet, behind the same switch (`2026-12-15`)
+With the switch on, the You button (`/you`) and `/profile` open one glass sheet (`[data-sheet="you"]` or `[data-sheet="profile"]`, the same content: `mapfirst/sheets/ProfileSheet.tsx` with no `userId`, inside `you/ProfilePage.tsx` and `you/SheetPages.tsx`). With it off, `/profile` is the old You page, untouched. `apps/web/e2e/you-sheet.spec.ts` and `mapfirst-shell.spec.ts` assert on these:
+- `[data-you-header]` — the sheet header: initial, name and gym. `[data-you-level]` (also `data-profile-level`, the level number) — the level and XP bar under it, the one place the level shows; only where the game is on.
+- `[data-you-view]` (also `data-profile-page="me"`) — the signed-in content. Signed out shows only `[data-you-signed-out]`: one line, one Sign in pill, then the Settings row; an unfinished profile shows `[data-you-unfinished]` the same way with Finish profile. Both open the sheet at `data-detent="half"`.
+- `[data-you-stats]` — the three large numbers; `[data-you-stat="month|hardest|walls"]` each one (sends this calendar month, the hardest grade sent, named walls climbed). `–` while loading.
+- `[data-you-chart]` — the 8-week chart (`role="img"`, its values in `aria-label`); `[data-you-bar]` one per week (always 8, oldest first) with `data-sends`; the last has `data-current` and the gym turquoise.
+- `[data-you-helix]` (also `data-helix-frame`) wraps the existing Climber DNA (`[data-climber-dna]`, `[data-dna-*]` as on the old You).
+- The rows are the sheet kit's rows: `[data-row="you-projects|you-sessions|you-feed|you-inbox"]` in that order, then `[data-row="you-settings"]` in a group of its own. Projects, Feed, Inbox and Settings open their sheets in place of this one; Sessions pushes `[data-you-sessions]` inside it (every session as `[data-row="session-<id>"]`, then Grades and Stats), and a session pushes the one session screen.
+- The one session screen (`feed/glass/SessionView.tsx`, at `/session/$id`, in the feed sheet and from the You sheet): `[data-glass-session="<id>"]`; `[data-row="person"]` the climber (to `/climber/$id`); `[data-session-climb="<ascent id>"]` with `data-scored`, `[data-session-note]`; `[data-session-private]`; on your own sends `[data-ascent-menu="<ascent id>"]` (Edit, Delete), `[data-ascent-edit]`, `[data-ascent-confirm]`, `[data-ascent-error]`. A feed post's initial is `[data-person="<user id>"]`.
 - Settings with the switch on has `[data-settings-account]`: the setter tools entry (`[data-setter-entry]`) and Sign out.
