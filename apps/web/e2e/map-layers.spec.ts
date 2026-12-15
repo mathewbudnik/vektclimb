@@ -44,7 +44,7 @@ test('signed in: four rows in order, with details; no "All layers"', async ({ pa
   await page.locator('[data-control="layers"]').click();
   await expect(menu(page)).toBeVisible();
   await expect(rows(page)).toHaveCount(4);
-  await expect(rows(page)).toHaveText([/Thermal/, /Friends tonight\s*1 send/, /Mine\s*5/, /Projects\s*0/]);
+  await expect(rows(page)).toHaveText([/Thermal/, /Friends tonight\s*1$/, /Mine\s*5/, /Projects\s*0/]);
   await expect(page.getByText('All layers')).toHaveCount(0);
 });
 
