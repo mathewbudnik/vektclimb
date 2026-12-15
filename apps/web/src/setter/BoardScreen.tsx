@@ -1,17 +1,19 @@
 // /setter/$gym/day/$date: the setting day's board, the crew's whiteboard on a phone. Each wall being set, its stretches
-// left to right, who holds each, the pool of unclaimed slots, everyone's hand and the warnings. It re-reads itself
+// left to right, who holds each, the pool of unclaimed slots and everyone's hand. The warnings are not shown here (owner
+// 2026-12-15: "the warnings look bad and unfinished, I don't want them displayed"); Take my stretch and the pool still
+// use the same checks to pick slots that fit. It re-reads itself
 // every 4 seconds (see useSetterDay), so a claim on one phone shows up on the others.
 import { Link, useParams, useRouterState } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { SetterDaySchema, type SetterClimb, type SetterDay, type Warning } from '@vekt/shared';
+import { SetterDaySchema, type SetterClimb, type SetterDay } from '@vekt/shared';
 import { RemixIcon } from '../design/remixIcons';
 import { KEYS, SetterError, call, readWall, useCalendar, useSetterDay, useSetterGym } from './api';
 import { BoardFilterContext, NO_FILTER, isFiltering, keeps, type BoardFilter } from './board/filter';
 import { Choice } from './fields';
 import { isNoConnection } from './live/offlineQueue';
 import { kindOf, useSetterRopes } from './apiRopes';
-import { dottedSlots, groupWarnings, handsOf, pickStretch, poolOf, warningCount, type DayWall } from './board/board';
+import { handsOf, pickStretch, poolOf, type DayWall } from './board/board';
 import { Hands } from './board/Hands';
 import { WallBoard, type BoardActions } from './board/WallBoard';
 import { dayLabel } from './calendar';
@@ -28,38 +30,6 @@ const spreadOf = (day: SetterDay, keep: (wallId: string) => boolean = () => true
   for (const w of day.walls.filter((x) => keep(x.id))) for (const c of w.set?.climbs ?? []) if (!c.stripped) counts[c.grade === null ? 'none' : String(c.grade)] = (counts[c.grade === null ? 'none' : String(c.grade)] ?? 0) + 1;
   return counts;
 };
-
-type ListProps = { title: string; items: Warning[]; highlighted: string[]; toggle: (ids: string[]) => void; collapsible?: boolean };
-
-/** One heading's warnings; "Across the set" folds away when it is long. */
-function WarningList({ title, items, highlighted, toggle, collapsible = false }: ListProps) {
-  const [open, setOpen] = useState(false);
-  if (items.length === 0) return null;
-  const folded = collapsible && items.length > 3 && !open;
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="text-[15px] font-semibold">{folded ? `${title} · ${items.length}` : title}</h3>
-        {collapsible && items.length > 3 && (
-          <button type="button" aria-expanded={open} className="min-h-11 px-2 text-[15px] font-semibold text-fg-muted" onClick={() => setOpen(!open)}>
-            {open ? 'Hide' : 'Show'}
-          </button>
-        )}
-      </div>
-      {!folded && (
-        <ul className="flex flex-col gap-2">
-          {items.map((w) => (
-            <li key={`${w.kind}|${w.slotIds.join(',')}|${w.text}`}>
-              <button type="button" aria-pressed={w.slotIds.join() === highlighted.join()} onClick={() => toggle(w.slotIds)} className="min-h-11 w-full rounded-[12px] bg-white/[0.06] px-3 py-2 text-left text-[15px] text-ink-vermilion-text aria-pressed:ring-1 aria-pressed:ring-white/60">
-                {w.text}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
 
 /** How long your own climbs and their walls stay on the phone for an offline Done. */
 const KEEP = 12 * 3_600_000;
@@ -96,7 +66,6 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
     const t = setTimeout(() => setError(null), 6000);
     return () => clearTimeout(t);
   }, [error]);
-  const [highlighted, setHighlighted] = useState<string[]>([]);
   const colorName = new Map(day.colors.map((c) => [c.id, c.name.toLowerCase()]));
   const key = KEYS.day(slug, day.date);
 
@@ -183,20 +152,14 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
   // A day of only rope walls charts 5.x grades; on a mixed day the chart keeps to the boulders, as Plan a day does.
   const ropeDay = walls.length > 0 && walls.every((w) => kindOf(ropes.data, w.id) === 'rope');
   const planned = spreadOf(day, (id) => (kindOf(ropes.data, id) === 'rope') === ropeDay);
-  const groups = groupWarnings(day.warnings);
-  const warned = dottedSlots(groups);
-  const lit = new Set(highlighted);
-  const toggle = (ids: string[]) => setHighlighted(ids.join() === highlighted.join() ? [] : ids);
+  const none = new Set<string>();
 
   return (
     <BoardFilterContext.Provider value={filter}>
     <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_260px] lg:gap-8 lg:px-8">
       <div>
         <header className="flex flex-col gap-3 px-4 pb-3 lg:px-0">
-          <div className="flex items-baseline justify-between gap-3">
-            <h2 className="text-[17px] font-semibold">{dayLabel(day.date, 'weekday')} · {structures.join(', ')}</h2>
-            <span className={`shrink-0 text-[15px] ${groups.next.length + groups.hands.length ? 'font-semibold text-ink-vermilion-text' : 'text-fg-muted'}`}>{warningCount(groups)}</span>
-          </div>
+          <h2 className="text-[17px] font-semibold">{dayLabel(day.date, 'weekday')} · {structures.join(', ')}</h2>
           <PublishDayButton slug={slug} date={day.date} day={day} />
           <SpreadChart planned={planned} expected={ropeDay ? null : expectedOf(targetsFor(null, day.targets), planned)} compact kind={ropeDay ? 'rope' : 'boulder'} />
           {/* Filters fold away so the walls come first; the summary says what is on. */}
@@ -247,21 +210,9 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
         </header>
         <div className={`2xl:grid 2xl:gap-6 ${walls.length > 1 ? '2xl:grid-cols-2' : ''}`}>
           {walls.map((w) => (
-            <WallBoard key={w.id} day={day} wall={w} slug={slug} admin={admin} busy={busy} highlighted={lit} warned={warned} refusal={error?.inSheet ? error.text : null} on={on} />
+            <WallBoard key={w.id} day={day} wall={w} slug={slug} admin={admin} busy={busy} highlighted={none} warned={none} refusal={error?.inSheet ? error.text : null} on={on} />
           ))}
         </div>
-        <section aria-label="Warnings" className="px-4 py-4 lg:px-0">
-          <h2 className="mb-2 text-[17px] font-semibold">Warnings</h2>
-          {day.warnings.length === 0 ? (
-            <p className="text-[15px] text-fg-muted">Nothing to warn about.</p>
-          ) : (
-            <div className="flex flex-col gap-4">
-              <WarningList title="Next to each other" items={groups.next} highlighted={highlighted} toggle={toggle} />
-              <WarningList title="Hands" items={groups.hands} highlighted={highlighted} toggle={toggle} />
-              <WarningList title="Across the set" items={groups.across} highlighted={highlighted} toggle={toggle} collapsible />
-            </div>
-          )}
-        </section>
       </div>
       <aside className="border-t border-white/[0.08] lg:sticky lg:top-0 lg:self-start lg:border-t-0 lg:pt-3">
         <Hands hands={handsOf(day)} me={day.me} ropeWalls={new Set(day.walls.filter((w) => kindOf(ropes.data, w.id) === 'rope').map((w) => w.name))} />

@@ -145,7 +145,8 @@ export function useDrag(opts: Opts): {
   });
 
   const ghost = live && (
-    <div className="pointer-events-none fixed z-50 opacity-90 shadow-lg" style={{ left: live.x, top: live.y, transform: 'translate(-50%, -60%)' }} aria-hidden="true">
+    // Solid and lifted, so it reads as picked up: the chip's own face is see-through, and its words ran into the chip under it (owner 2026-12-15).
+    <div className="pointer-events-none fixed z-50 rounded-[10px] bg-[#2B2B31] shadow-[0_14px_30px_rgb(0_0_0/0.6),0_0_0_1px_rgb(255_255_255/0.14)]" style={{ left: live.x, top: live.y, transform: 'translate(-50%, -60%) scale(1.06)' }} aria-hidden="true">
       {opts.renderGhost(live.src)}
     </div>
   );

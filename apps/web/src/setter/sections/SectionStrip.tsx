@@ -5,6 +5,7 @@ import type { SetterColor, SetterDay } from '@vekt/shared';
 import { sectionPlace } from '@vekt/shared';
 import { RemixIcon } from '../../design/remixIcons';
 import { useSetterGym } from '../api';
+import { holdLook } from '../../map/holdLook';
 
 type Wall = SetterDay['walls'][number];
 type Props = { slug: string; wall: Wall; me: string; admin: boolean; onClaim: (stretch: number) => void };
@@ -42,7 +43,9 @@ export function piecesOf(wall: Wall, me: string): Piece[] {
   }));
 }
 
-const dotPaint = (color: SetterColor | undefined): string => (color ? (color.hex2 ? `linear-gradient(135deg, ${color.hex} 50%, ${color.hex2} 50%)` : color.hex) : 'var(--color-fg-muted)');
+// In the map's colours for the hold (map/holdLook.ts), as every setter mark is (owner 2026-12-15).
+const paint = (hex: string) => (/^#[0-9a-f]{6}$/i.test(hex) ? holdLook(hex).background : hex);
+const dotPaint = (color: SetterColor | undefined): string => (color ? (color.hex2 ? `linear-gradient(135deg, ${paint(color.hex)} 50%, ${paint(color.hex2)} 50%)` : paint(color.hex)) : 'var(--color-fg-muted)');
 
 export function SectionStrip({ slug, wall, me, onClaim }: Props) {
   const gym = useSetterGym(slug).data;

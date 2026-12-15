@@ -8,15 +8,16 @@
 import { Link, Navigate, useNavigate, useRouterState, useSearch } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react';
-import { useRef, useState, type ReactNode } from 'react';
-import { Glass, GlassButton } from '../design/GlassButton';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Glass, GlassButton, GlassLens } from '../design/GlassButton';
 import { GlassMenu, boxOf, type Box, type GlassMenuItem } from '../design/GlassMenu';
 import { pressFeedback } from '../design/haptics';
-import { SPRING_BACK } from '../design/press';
 import { RemixIcon, type RemixName } from '../design/remixIcons';
 import { signOut } from '../session';
-import { useSetterMe } from './api';
+import { KEYS, useSetterMe } from './api';
+import type { SetterGym } from '@vekt/shared';
 import { Bell } from './live/Bell';
+import { preloadSetterScreens } from './routes';
 import { OfflineBar } from './live/OfflineBar';
 import '../design/glass.css';
 import '../design/sheet.css';
@@ -66,6 +67,12 @@ function useSignOut() {
   };
 }
 
+/**
+ * The pill's slide between tabs: quick and settled, with no bounce past the tab (owner 2026-12-15: the sway left and
+ * right "feels kind of cheesy"). Critically damped, so it arrives in about 200 ms and stops.
+ */
+const TAB_SLIDE = { type: 'spring', stiffness: 700, damping: 53, mass: 1 } as const;
+
 /** The phone's tab bar: a glass capsule, icon over label, the section you are in on a lighter pill that slides between tabs. */
 function TabBar({ sections }: { sections: Section[] }) {
   const reduced = useReducedMotion() ?? false;
@@ -73,7 +80,10 @@ function TabBar({ sections }: { sections: Section[] }) {
   return (
     <nav aria-label="Setter sections" className="shrink-0 px-4 pt-2 pb-[max(10px,env(safe-area-inset-bottom))] lg:hidden">
       <LayoutGroup id="setter-tabs">
-        <ul className="vekt-glass mx-auto grid max-w-[420px] grid-cols-4 rounded-[27px] p-[3px]">
+        {/* The lens glass the map's controls and this frame's top bar use, without their press-grow: a tab's own pill is its feedback. */}
+        <div data-lens className="vekt-glass mx-auto max-w-[420px] rounded-[27px]">
+        <GlassLens radius={27} pressed={false} />
+        <ul className="grid grid-cols-4 p-[3px]">
           {sections.map((s) => (
             <li key={s.id}>
               <Link
@@ -83,15 +93,16 @@ function TabBar({ sections }: { sections: Section[] }) {
                 data-setter-tab={s.id}
                 aria-current={s.active ? 'page' : undefined}
                 onPointerDown={() => pressFeedback('tick')}
-                className={`vekt-press relative flex h-[50px] flex-col items-center justify-center gap-1 rounded-[24px] ${s.active ? 'font-semibold text-fg' : 'font-medium text-[#A9A8B0]'}`}
+                className={`relative flex h-[50px] flex-col items-center justify-center gap-1 rounded-[24px] ${s.active ? 'font-semibold text-fg' : 'font-medium text-[#A9A8B0]'}`}
               >
-                {s.active && <motion.span layoutId="setter-tab" aria-hidden="true" className="absolute inset-0 rounded-[24px] bg-white/[0.13]" transition={reduced ? { duration: 0 } : SPRING_BACK} />}
+                {s.active && <motion.span layoutId="setter-tab" aria-hidden="true" className="absolute inset-0 rounded-[24px] bg-white/[0.13]" transition={reduced ? { duration: 0 } : TAB_SLIDE} />}
                 <RemixIcon name={s.icon} filled={s.active} className="relative size-6" />
                 <span className="relative text-[11px] leading-none">{s.label}</span>
               </Link>
             </li>
           ))}
         </ul>
+        </div>
       </LayoutGroup>
     </nav>
   );
@@ -199,10 +210,32 @@ function Rail({ gym, sections }: { gym: Props['gym']; sections: Section[] }) {
   );
 }
 
-export function SetterShell({ gym, title, back, action, bare = false, children }: Props) {
+/**
+ * The gym a screen still loading belongs to, from what is already read: a screen passes no gym while its own reads are
+ * out, and without this the tab bar, bell and gym name vanished for that moment and came back (owner 2026-12-15:
+ * "a lot of chop from screen to screen").
+ */
+function useKnownGym(gym: Props['gym'], pathname: string): Props['gym'] {
+  const qc = useQueryClient();
+  const slug = /^\/setter\/([^/]+)/.exec(pathname)?.[1];
+  if (gym || !slug) return gym;
+  const known = qc.getQueryData<SetterGym>(KEYS.gym(slug));
+  return known ? { slug: known.slug, name: known.name, role: known.role } : undefined;
+}
+
+let preloaded = false;
+
+export function SetterShell({ gym: given, title, back, action, bare = false, children }: Props) {
   const me = useSetterMe();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const gym = useKnownGym(given, pathname);
   const sections = useSections(gym);
+  // Once per visit, after the first screen has drawn: the other screens' code, so a tab tap never waits on it.
+  useEffect(() => {
+    if (preloaded) return;
+    preloaded = true;
+    setTimeout(preloadSetterScreens, 800);
+  }, []);
   // The large title has scrolled under the bar: the bar shows the title small.
   const [scrolled, setScrolled] = useState(false);
   // Signed out (or the session ran out) anywhere past the sign-in screen: back to sign-in.
@@ -250,9 +283,19 @@ export function SetterShell({ gym, title, back, action, bare = false, children }
   );
 }
 
-/** A full-width message in the content area: loading, errors, empty lists. */
+/**
+ * A full-width message in the content area: loading, errors, empty lists. "Loading…" waits 400 ms before it shows, so a
+ * screen whose reads are already cached or quick goes straight to its content instead of flashing the word first.
+ */
 export function Note({ children }: { children: ReactNode }) {
-  return <p className="px-4 py-6 text-[15px] text-fg-muted lg:px-8">{children}</p>;
+  const loading = children === 'Loading…';
+  const [shown, setShown] = useState(!loading);
+  useEffect(() => {
+    if (!loading) return;
+    const t = setTimeout(() => setShown(true), 400);
+    return () => clearTimeout(t);
+  }, [loading]);
+  return <p className={`px-4 py-6 text-[15px] text-fg-muted lg:px-8 ${shown ? '' : 'invisible'}`}>{children}</p>;
 }
 
 /**

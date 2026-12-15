@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { GradeDots, PILL_W, SpotPills, spotOnWall } from './GradeDots';
+import { holdLook } from '../map/holdLook';
 
 const SIZE = 20;
 
@@ -33,8 +34,9 @@ describe('SpotPills', () => {
 
   it('writes the grade in the ink that reads on its colour, and drops "5." from a route grade', () => {
     const html = renderToStaticMarkup(<svg><SpotPills dots={climbs} size={SIZE} /></svg>);
-    expect(html).toMatch(/fill="#ffffff"[^>]*>V4</);
-    expect(html).toMatch(/fill="#121214"[^>]*>V10</);
+    // The map's ink for each hold colour (owner 2026-12-15: setter marks match the map).
+    expect(html).toContain(`fill="${holdLook('#7f0f7e').color}"`);
+    expect(html).toMatch(new RegExp(`fill="${holdLook('#fffd38').color}"[^>]*>V10<`));
     expect(html).toContain('>10a<');
     expect(html).not.toContain('data-faded');
   });

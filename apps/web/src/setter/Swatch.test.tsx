@@ -1,7 +1,8 @@
-// The Plastic-style colour marks (round 4, track K): a filled circle with the grade inside, and a list row's colour bar.
+// The colour marks: the climber map's grade tile (owner 2026-12-15), and a list row's colour bar.
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { ColorBar, GradeDot, inkOn } from './Swatch';
+import { holdLook } from '../map/holdLook';
 
 const paint = (name: string, hex: string, hex2: string | null = null) => ({ name, hex, hex2 });
 // Silver Street's own values (round 4 notes, 6)
@@ -27,15 +28,16 @@ describe('inkOn', () => {
 
 describe('GradeDot', () => {
   const html = (el: React.ReactElement) => renderToStaticMarkup(el);
-  it('fills the circle with the hold colour and writes the grade inside in the ink that reads on it', () => {
+  // Owner 2026-12-15: the setter side's marks match the climber map's (map/holdLook.ts), not Plastic's raw colours.
+  it('fills the mark with the map\'s colour for the hold and writes the grade in the map\'s ink', () => {
     const yellow = html(<GradeDot color={paint('Yellow', YELLOW)} grade={5} />);
     expect(yellow).toContain('>V5<');
-    expect(yellow).toContain(`background:${YELLOW}`);
-    expect(yellow).toContain('color:#121214');
-    expect(html(<GradeDot color={paint('Purple', PURPLE)} grade={2} />)).toContain('color:#ffffff');
+    expect(yellow).toContain(`background:${holdLook(YELLOW).background}`);
+    expect(yellow).toContain(`color:${holdLook(YELLOW).color}`);
+    expect(html(<GradeDot color={paint('Purple', PURPLE)} grade={2} />)).toContain(`color:${holdLook(PURPLE).color}`);
   });
-  it('two colours split the circle', () => {
-    expect(html(<GradeDot color={paint('Blue and yellow', BLUE, YELLOW)} grade={3} />)).toContain(`linear-gradient(135deg, ${BLUE} 50%, ${YELLOW} 50%)`);
+  it('two colours: the second takes a corner', () => {
+    expect(html(<GradeDot color={paint('Blue and yellow', BLUE, YELLOW)} grade={3} />)).toContain(`linear-gradient(135deg, ${holdLook(BLUE).background} 0 62%, ${holdLook(YELLOW).background} 62%)`);
   });
   it('names the colour for a screen reader, since the circle is the only place it shows', () => {
     expect(html(<GradeDot color={paint('Orange', ORANGE)} grade={5} />)).toContain('Orange V5');

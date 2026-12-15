@@ -5,7 +5,7 @@
 // `GradeDots` is the same pills as a plain row, for anywhere outside a drawing.
 import { useId } from 'react';
 import { pinOnParts, snapToParts, type Part } from '@vekt/geometry';
-import { inkOn } from './Swatch';
+import { markInk, markPaint } from './Swatch';
 
 /** A climb as its pill: hold colours and grade label. */
 export type GradeDot = { id: string; hex: string; hex2: string | null; label: string };
@@ -63,16 +63,16 @@ export function DotMark({ dot, x, y, size, faded, on, onSelect, chipWall }: { do
       <title>{dot.label}</title>
       {/* A target a gap wider all round, so a tap between two pills still lands on one. */}
       {(onSelect || chipWall) && <rect x={left - (h * GAP) / 2} y={top - (h * GAP) / 2} width={w + h * GAP} height={h + h * GAP} fill="transparent" />}
-      <rect data-pill x={left} y={top} width={w} height={h} rx={rx} fill={dot.hex} stroke="var(--color-fg)" strokeOpacity={0.3} strokeWidth={1} vectorEffect="non-scaling-stroke" />
+      <rect data-pill x={left} y={top} width={w} height={h} rx={rx} fill={markPaint(dot.hex)} stroke="var(--color-fg)" strokeOpacity={0.3} strokeWidth={1} vectorEffect="non-scaling-stroke" />
       {dot.hex2 && (
         <>
           <clipPath id={clip}>
             <rect x={left} y={top} width={w} height={h} rx={rx} />
           </clipPath>
-          <polygon points={`${left + w},${top} ${left + w},${top + h} ${left},${top + h}`} fill={dot.hex2} clipPath={`url(#${clip})`} />
+          <polygon points={`${left + w},${top} ${left + w},${top + h} ${left},${top + h}`} fill={markPaint(dot.hex2)} clipPath={`url(#${clip})`} />
         </>
       )}
-      <text x={x} y={y} dy="0.36em" textAnchor="middle" fontSize={font} fontWeight={600} fill={inkOn(dot.hex, dot.hex2)} pointerEvents="none" style={{ fontVariantNumeric: 'tabular-nums' }}>
+      <text x={x} y={y} dy="0.36em" textAnchor="middle" fontSize={font} fontWeight={600} fill={markInk(dot.hex, dot.hex2)} pointerEvents="none" style={{ fontVariantNumeric: 'tabular-nums' }}>
         {text}
       </text>
       {on && <rect data-selected x={left - ring} y={top - ring} width={w + ring * 2} height={h + ring * 2} rx={rx + ring} fill="none" stroke="var(--setter-accent)" strokeWidth={2.5} vectorEffect="non-scaling-stroke" pointerEvents="none" />}
@@ -113,7 +113,7 @@ export function GradeDots({ dots, focusId, onPick }: { dots: GradeDot[]; focusId
           <span
             aria-hidden="true"
             className={`inline-flex h-6 w-10 items-center justify-center rounded-[9px] border border-hair-strong font-semibold tabular-nums leading-none tracking-tight ${text.length > 3 ? 'text-[10px]' : 'text-[12px]'} ${d.id === focusId ? 'ring-2 ring-[color:var(--setter-accent)] ring-offset-1 ring-offset-bg' : ''}`}
-            style={{ background: d.hex2 ? `linear-gradient(135deg, ${d.hex} 50%, ${d.hex2} 50%)` : d.hex, color: inkOn(d.hex, d.hex2) }}
+            style={{ background: d.hex2 ? `linear-gradient(135deg, ${markPaint(d.hex)} 50%, ${markPaint(d.hex2)} 50%)` : markPaint(d.hex), color: markInk(d.hex, d.hex2) }}
           >
             {text}
           </span>

@@ -3,10 +3,10 @@
 import { Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import type { SetterClimb, SetterColor, SetterDay, SetterTag, WallKind } from '@vekt/shared';
+import { Glass, GlassButton } from '../../design/GlassButton';
 import { RemixIcon } from '../../design/remixIcons';
 import { SheetRow } from '../../design/sheetKit';
 import { Rows } from '../fields';
-import { secondary } from '../SetterShell';
 import { gradeLabel } from '../grades';
 import { canTakeStretch, firstOpenPlace, groupWarnings, placed, poolOf, type DayWall } from './board';
 import { EntrySheet } from '../EntrySheet';
@@ -55,6 +55,9 @@ type Props = {
   refusal: string | null;
   on: BoardActions;
 };
+
+/** A board action on the lens glass the map's controls use (design/GlassButton.tsx). */
+const ACTION = 'min-h-11 shrink-0 justify-center px-5 text-[15px] font-semibold disabled:opacity-40';
 
 const card = 'flex w-56 shrink-0 snap-start flex-col gap-2 rounded-[16px] bg-white/[0.06] p-2';
 
@@ -133,20 +136,20 @@ export function StretchCards({ day, wall, admin, busy, warned, highlighted, drag
             </div>
             {s.staffId === null && (
               <div className="flex gap-2">
-                <button type="button" className={`${secondary} flex-1`} disabled={busy} onClick={() => on.onClaim(s.n)}>
+                <GlassButton shape="capsule" className={`${ACTION} flex-1`} disabled={busy} onClick={() => on.onClaim(s.n)}>
                   Claim
-                </button>
+                </GlassButton>
                 {admin && (
-                  <button type="button" className={secondary} disabled={busy} onClick={() => on.onAssign(s.n)}>
+                  <GlassButton shape="capsule" className={ACTION} disabled={busy} onClick={() => on.onAssign(s.n)}>
                     Assign…
-                  </button>
+                  </GlassButton>
                 )}
               </div>
             )}
             {canTakeStretch(wall, s.n, day.me, takeKind) && (
-              <button type="button" className={secondary} disabled={busy} onClick={() => on.onTakeStretch(s.n)}>
+              <GlassButton shape="capsule" className={ACTION} disabled={busy} onClick={() => on.onTakeStretch(s.n)}>
                 Take my stretch
-              </button>
+              </GlassButton>
             )}
             {canRelease && (
               <button type="button" className="min-h-11 text-[15px] font-semibold text-fg-muted" disabled={busy} onClick={() => on.onRelease(s.n)}>
@@ -244,9 +247,11 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
           </Link>
           <AgeChip ageDays={wall.ageDays} rotationWeeks={wall.rotationWeeks} limitWeeks={wall.limitWeeks} where="board" />
         </h2>
-        <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} search={{ set: wall.set!.id }} className={secondary}>
-          Publish…
-        </Link>
+        <Glass className="shrink-0 rounded-full">
+          <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} search={{ set: wall.set!.id }} className="inline-flex min-h-11 items-center justify-center rounded-full px-5 text-[15px] font-semibold">
+            Publish…
+          </Link>
+        </Glass>
       </div>
       {!layout && kind !== 'rope' && <SectionStrip slug={slug} wall={wall} me={day.me} admin={admin} onClaim={(n) => void on.claim(wall, n)} />}
       {layout ? (

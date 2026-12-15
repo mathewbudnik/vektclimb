@@ -34,6 +34,11 @@ const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2
 
 export const isSetterPath = (pathname: string) => pathname === '/setter' || pathname.startsWith('/setter/');
 
+/** The screens a setter moves between most, loaded at idle once the setter app is open, so a tab tap never waits on its code. */
+export function preloadSetterScreens(): void {
+  for (const screen of [GymScreen, SettersScreen, AssignmentScreen, BoardScreen, WallScreen, ClimbScreen, PlanScreen, CalendarScreen]) void Promise.resolve(screen.preload?.()).catch(() => {});
+}
+
 export const setterRoutes = <R extends AnyRoute>(root: R) => [
   createRoute({ getParentRoute: () => root, path: '/setter', component: SetterHome }),
   createRoute({ getParentRoute: () => root, path: '/setter/$gym', component: GymScreen }),
