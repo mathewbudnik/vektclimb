@@ -1,4 +1,4 @@
-import type { GymSlug, InkId, LayerStateDTO } from '@vekt/shared';
+import { plasticName, structureOf, type GymSlug, type InkId, type LayerStateDTO } from '@vekt/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { AnimatePresence, useReducedMotion } from 'motion/react';
@@ -23,12 +23,11 @@ import { showsTakeLine, tickView } from '../log/tickView';
 import { beatLine } from '../map/bountyCopy';
 import type { Prediction } from '../map/logReaction';
 import { useGymLive } from '../live/useGymLive';
-import { GymMap } from '../map/GymMap';
+import { GymMap, type MapApi, type MapOverlay } from '../map/GymMap';
 import { MAP_FIRST_CROP, MAP_FIRST_PAINT, mapFirstOn } from '../map/mapFirst';
 import { MapFirstHud } from '../map/MapFirstHud';
-import { WallNames } from '../map/WallNames';
-import { ClimbRows } from '../map/ClimbRows';
-import { ZoneEdges } from '../map/ZoneEdges';
+import { MapFirstLayer } from '../map/MapFirstLayer';
+import { GRADES_AT, rowRuns, zoomFor } from '../map/rowLayout';
 import { GymSheet } from '../map/GymSheet';
 import { areaName } from '../map/areaName';
 import { logFromSearch, wallFromSearch, wallMayOpen, withoutWallParam, zoneFromSearch } from '../map/wallParam';
@@ -411,6 +410,21 @@ export function MapScreen() {
     if (barNow.current?.kind === 'send' && barNow.current.climb.id === climb.id) mapLog.dismiss();
     void navigate({ to: '/climb/$id', params: { id: climb.id }, hash: 'rate', state: { from: 'map' } as never });
   };
+  // Map-first: the camera's handle, whether it is moving (the HUD fades) and whether it has been moved off home (the recentre button),
+  // and the zone a tap closed in on (its row is laid out first). Copied from lab/halftone-map/HalftoneMap.tsx.
+  const mapApi = useRef<MapApi>(null);
+  const [calm, setCalm] = useState(true);
+  const [away, setAway] = useState(false);
+  const calmTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const onMoving = useCallback((moving: boolean, isAway: boolean) => {
+    clearTimeout(calmTimer.current);
+    if (moving) return setCalm(false);
+    setAway(isAway);
+    calmTimer.current = setTimeout(() => setCalm(true), 300);
+  }, []);
+  useEffect(() => () => clearTimeout(calmTimer.current), []);
+  const [focusZone, setFocusZone] = useState<string | null>(null);
+  const lastOverlay = useRef<MapOverlay | null>(null);
   const sentOnMap = useMemo(() => {
     if (mapLog.localSent.size === 0) return sent.data;
     return sent.data ? new Set([...sent.data, ...mapLog.localSent]) : mapLog.localSent;
@@ -432,6 +446,23 @@ export function MapScreen() {
   const shown = useMemo(
     () => (payload ? shownIds(payload.climbs, filter, { signedIn, sent: sentForFilter, now: Date.now() }) : undefined),
     [payload, filter, signedIn, sentForFilter],
+  );
+  /** A count or a name was tapped: glide to that wall (at least as near as its grades need) or that whole structure. */
+  const zoomTo = useCallback(
+    (kind: 'wall' | 'structure', key: string) => {
+      const o = lastOverlay.current;
+      if (!o || !payload) return;
+      const walls = payload.walls.filter((w) => (kind === 'wall' ? w.id === key : structureOf(slug, plasticName(w.name)).name === key));
+      if (walls.length === 0) return;
+      let atLeast = 0;
+      if (kind === 'wall') {
+        const runs = rowRuns(payload.walls, climbsByWall(payload.climbs), o.painted, o.angle, (c) => !shown || shown.has(c.id)).filter((r) => r.wallId === key);
+        atLeast = Math.max(GRADES_AT, zoomFor(runs, o.angle) ?? GRADES_AT);
+        setFocusZone(key);
+      }
+      mapApi.current?.toWalls(walls, [14, 92, o.size[0] - 14, o.size[1] - 124], atLeast);
+    },
+    [payload, slug, shown],
   );
   // The same narrowing for the lists: the wall sheet and the walls list read these, so they agree with the chips.
   const shownClimbs = useMemo(() => (payload && shown ? payload.climbs.filter((c) => shown.has(c.id)) : payload?.climbs), [payload, shown]);
@@ -595,13 +626,10 @@ export function MapScreen() {
           hotClimbId={holdMenu.hotClimbId}
           overlay={
             mapFirst
-              ? (o) => (
-                  <>
-                    <ZoneEdges payload={payload} overlay={o} />
-                    <WallNames payload={payload} overlay={o} />
-                    {view === 'individual' && <ClimbRows payload={payload} overlay={o} selected={selected} hot={holdMenu.hotClimbId} sent={sentOnMap} shown={shown} off={Boolean(tick || payoff)} />}
-                  </>
-                )
+              ? (o) => {
+                  lastOverlay.current = o;
+                  return <MapFirstLayer payload={payload} overlay={o} rows={view === 'individual'} focus={focusZone} selected={selected} hot={holdMenu.hotClimbId} sent={sentOnMap} flashed={sent.flashed} shown={shown} off={Boolean(tick || payoff)} />;
+                }
               : undefined
           }
           rowMarks={mapFirst}
@@ -611,6 +639,9 @@ export function MapScreen() {
           crop={mapFirst ? MAP_FIRST_CROP : undefined}
           quiet={mapFirst}
           zoneTops={mapFirst}
+          api={mapApi}
+          onMoving={mapFirst ? onMoving : undefined}
+          onZoom={mapFirst ? zoomTo : undefined}
           shown={shown}
           chipsOff={Boolean(tick || payoff)}
           flatWalls={!gameOn}
@@ -779,7 +810,7 @@ export function MapScreen() {
         {/* No app bar, no tab bar, no paper grain: the map is the screen, with two controls over it (map/MapFirstHud.tsx). */}
         <div className="relative min-h-0 flex-1">
           {body}
-          {!selected && !zonesOpen && !logging && <MapFirstHud />}
+          {!selected && !zonesOpen && !logging && <MapFirstHud calm={calm} away={away} onHome={() => mapApi.current?.home()} />}
         </div>
       </div>
     );

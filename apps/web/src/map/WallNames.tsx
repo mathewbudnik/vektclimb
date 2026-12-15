@@ -6,6 +6,8 @@ import { plasticName, structureOf, type GymPayload, type GymSlug, type GymWall }
 import { useMemo } from 'react';
 import type { MapOverlay } from './GymMap';
 import { graded, toScreen, type Box, type Pt } from './model';
+import type { RowLayout } from './ClimbRows';
+import { markWidth } from './rowLayout';
 
 const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
 const LABEL_H = 20;
@@ -41,7 +43,7 @@ const INK = '#F2F2F3';
 const HALO_COLOUR = '#121214';
 const HALO = `0 0 3px ${HALO_COLOUR}, 0 0 3px ${HALO_COLOUR}, 0 1px 6px ${HALO_COLOUR}`;
 
-export function WallNames({ payload, overlay }: { payload: GymPayload; overlay: MapOverlay }) {
+export function WallNames({ payload, overlay, layout }: { payload: GymPayload; overlay: MapOverlay; layout?: RowLayout | null }) {
   const { view, size, level, turning, painted } = overlay;
   const slug = payload.gym.slug as GymSlug;
   const structure = useMemo(() => new Map(payload.walls.map((w) => [w.id, structureOf(slug, plasticName(w.name)).name])), [payload, slug]);
@@ -57,7 +59,11 @@ export function WallNames({ payload, overlay }: { payload: GymPayload; overlay: 
     const walls: GymWall[] = painted.map((p) => p.wall);
     const box = (b: Box): Box => [...toScreen(view, [b[0], b[1]]), ...toScreen(view, [b[2], b[3]])] as Box;
     const onScreen = (b: Box) => b[2] > 20 && b[0] < size[0] - 20 && b[3] > 100 && b[1] < size[1] - 110;
-    const taken: Box[] = walls.map((w) => box(w.iso.bbox as Box));
+    // Close in, the climbs' marks (lab: hx = 0.78 d + 4, a few px above and below) are kept clear too.
+    const half = layout ? Math.max(4, layout.rows.d / 2) : 0;
+    const hx = layout ? markWidth(layout.rows.d) / 2 + 4 : 0;
+    const marks: Box[] = layout ? layout.rows.placed.map((m): Box => [m.at[0] - hx, m.at[1] - half - 3, m.at[0] + hx, m.at[1] + half + 3]) : [];
+    const taken: Box[] = [...marks, ...walls.map((w) => box(w.iso.bbox as Box))];
     const named: Box[] = [];
     const groups = new Map<string, GymWall[]>();
     for (const w of walls) {
@@ -72,13 +78,13 @@ export function WallNames({ payload, overlay }: { payload: GymPayload; overlay: 
       const lw = labelWidth(name);
       const at = placeLabel(around, lw, [...taken, [0, 0, size[0], 88], [0, size[1] - 96, size[0], size[1]]], size);
       const mine: Box = [at[0] - lw / 2, at[1] - LABEL_H / 2, at[0] + lw / 2, at[1] + LABEL_H / 2];
-      // A name with no clear spot is left out rather than drawn over another name (the lab does this close in; a gym of single walls, like Memorial, needs it at the gym view too).
-      if (named.some((b) => b[0] < mine[2] && mine[0] < b[2] && b[1] < mine[3] && mine[1] < b[3])) return [];
+      // A name with no clear spot is left out rather than drawn over a climb or another name (the lab does this close in; a gym of single walls, like Memorial, needs it at the gym view too).
+      if ([...named, ...marks].some((b) => b[0] < mine[2] && mine[0] < b[2] && b[1] < mine[3] && mine[1] < b[3])) return [];
       named.push(mine);
       taken.push(mine);
       return [{ key, wallId: pieces ? key : null, name, at }];
     });
-  }, [pieces, painted, view, size, structure, count]);
+  }, [pieces, painted, view, size, structure, count, layout]);
 
   if (turning) return null;
   return (
@@ -88,8 +94,10 @@ export function WallNames({ payload, overlay }: { payload: GymPayload; overlay: 
           key={l.key}
           data-wall-name={l.wallId ?? undefined}
           data-structure={l.wallId ? undefined : l.name}
+          data-zoom-wall={l.wallId ?? undefined}
+          data-zoom-structure={l.wallId ? undefined : l.name}
           aria-hidden="true"
-          className="pointer-events-none absolute flex min-h-8 -translate-x-1/2 -translate-y-1/2 items-center px-1.5 text-[12px] leading-none font-semibold whitespace-nowrap"
+          className="pointer-events-auto absolute cursor-pointer flex min-h-8 -translate-x-1/2 -translate-y-1/2 items-center px-1.5 text-[12px] leading-none font-semibold whitespace-nowrap"
           style={{ left: l.at[0], top: l.at[1], color: INK, textShadow: HALO, zIndex: 5 }}
         >
           {l.name}

@@ -10,6 +10,12 @@ import type { PlacedWall } from './viewWalls';
 import { pinSpot } from './viewWalls';
 import { isThin, lineDist, oneSide } from './zoneEdgeGeometry';
 
+/** Climbs show from this zoom in; below it the gym is walls and zones only (the mock-up's CLIMBS_K, in map px per plan unit). */
+export const CLIMBS_K = 1.4;
+/** A tapped zone opens at least this close (the mock-up's GRADES_AT), more if its row needs it. */
+export const GRADES_AT = 2.3;
+/** The camera's own limit on a phone (the short side of the screen over 60). */
+export const MAX_K = 6.4;
 /** The mark's height (19 to 24 px with zoom, the mock-up's big size) and the size a crowded view drops to. */
 export const bigD = (k: number): number => Math.min(24, Math.max(19, k * 9.2));
 export const SMALL_D = 17;
@@ -193,7 +199,7 @@ export function coveredBy(painted: PlacedWall[], view: View): (id: string, p: Pt
 
 const selfFits = (pts: { at: Pt }[], r: [number, number]) => pts.every((p, i) => pts.every((q, j) => j <= i || !clash(p.at, q.at, r)));
 
-function layoutAt(runs: Run[], angle: number, view: View, size: [number, number], d: number, covered: (id: string, p: Pt) => boolean): Rows {
+function layoutAt(runs: Run[], angle: number, view: View, size: [number, number], d: number, covered: (id: string, p: Pt) => boolean, focus: string | null): Rows {
   const proj = project({ angle });
   const r = room(d);
   const placed: Placed[] = [];
@@ -204,8 +210,8 @@ function layoutAt(runs: Run[], angle: number, view: View, size: [number, number]
     .filter(({ pts }) => pts.some(({ at: [x, y] }) => x > -60 && x < size[0] + 60 && y > -60 && y < size[1] + 60));
   const mid: Pt = [size[0] / 2, size[1] / 2];
   const centre = (pts: { at: Pt }[]) => (pts.length ? dist(pts[Math.floor(pts.length / 2)]!.at, mid) : Infinity);
-  // The rows nearest the middle of the screen go first, so a crowded edge gives way, not the row you are looking at.
-  laid.sort((a, b) => centre(a.pts) - centre(b.pts));
+  // The zone the climber tapped goes first, then the rows nearest the middle of the screen, so a crowded edge gives way, not the row you are looking at.
+  laid.sort((a, b) => Number(b.run.wallId === focus) - Number(a.run.wallId === focus) || centre(a.pts) - centre(b.pts));
   for (const l of laid) {
     if (!selfFits(l.pts, r) || !l.pts.every((p) => placed.every((m) => !clash(p.at, m.at, r)))) {
       counted.push(l.run);
@@ -220,12 +226,22 @@ function layoutAt(runs: Run[], angle: number, view: View, size: [number, number]
  * Lays every run out on screen at this view, at the big size if that fits as well as the small size does. A run whose
  * marks would touch at either size is in `counted` (its count shows, and zooming in makes it fit).
  */
-export function layoutRows(runs: Run[], painted: PlacedWall[], angle: number, view: View, size: [number, number]): Rows {
+export function layoutRows(runs: Run[], painted: PlacedWall[], angle: number, view: View, size: [number, number], focus: string | null = null): Rows {
   const covered = coveredBy(painted, view);
-  const big = layoutAt(runs, angle, view, size, bigD(view.k), covered);
+  const big = layoutAt(runs, angle, view, size, bigD(view.k), covered, focus);
   if (!big.counted.length) return big;
-  const small = layoutAt(runs, angle, view, size, SMALL_D, covered);
+  const small = layoutAt(runs, angle, view, size, SMALL_D, covered, focus);
   return small.counted.length < big.counted.length ? small : big;
+}
+
+/** The least zoom at which every run of a zone fits in one row on its own, or null past the camera's limit (the mock-up's `zoomFor`). */
+export function zoomFor(runs: Run[], angle: number): number | null {
+  const proj = project({ angle });
+  const fits = (k: number, d: number) => runs.every((run) => selfFits(screenSlots(run, proj, { x: 0, y: 0, k }), room(d)));
+  // The big size if the camera can get that close (up to 4.5), else the small size.
+  for (let k = CLIMBS_K; k <= 4.5; k += 0.05) if (fits(k, bigD(k))) return k;
+  for (let k = CLIMBS_K; k <= MAX_K; k += 0.05) if (fits(k, SMALL_D)) return k;
+  return null;
 }
 
 /** Plan polylines to screen at the half height of a counted run's face: where its count sits, the middle by length. */

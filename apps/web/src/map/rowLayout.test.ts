@@ -1,7 +1,7 @@
 import { GYM_WALLS, pieceName, type GymClimb, type GymPayload, type GymWall } from '@vekt/shared';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { SMALL_D, bigD, layoutRows, markWidth, rowRuns, type Rows } from './rowLayout';
+import { CLIMBS_K, MAX_K as CAMERA_MAX, SMALL_D, bigD, layoutRows, markWidth, rowRuns, zoomFor, type Rows } from './rowLayout';
 import { openingAngle, viewOf } from './camera';
 import { paintOrder } from './paintOrder';
 import { climbsByWall, graded, toScreen, type Pt, type View } from './model';
@@ -161,5 +161,35 @@ describe('climb rows on odd walls', () => {
         expect(() => layoutRows(r, pt, a, viewOf({ cx: c[0]!, cy: c[1]!, k, angle: a }, SCREEN), SCREEN)).not.toThrow();
       }
     }
+  });
+});
+
+describe('the tapped zone', () => {
+  it('goes first, so its row keeps its marks where a neighbour would have taken the room', () => {
+    // Every zone's row is laid out in turn; with the focus on a zone, that zone is never counted when it fits on its own.
+    for (const w of payload.walls) {
+      const view = viewAt(w.id, 3);
+      const alone = layoutRows(runs.filter((r) => r.wallId === w.id), painted, angle, view, SCREEN);
+      const first = layoutRows(runs, painted, angle, view, SCREEN, w.id);
+      expect(first.counted.some((r) => r.wallId === w.id), w.name).toBe(alone.counted.some((r) => r.wallId === w.id));
+    }
+  });
+});
+
+describe('zoomFor', () => {
+  const runsOf = (id: string) => runs.filter((r) => r.wallId === id);
+  it('is between the first zoom with climbs and the camera limit, and its row then fits on its own', () => {
+    for (const w of payload.walls) {
+      const k = zoomFor(runsOf(w.id), angle);
+      // A wall of several runs (Arch) can still have two of them touch one another, which each row's own check does not see (as in the mock-up).
+      if (k === null || runsOf(w.id).length !== 1) continue;
+      expect(k, w.name).toBeGreaterThanOrEqual(CLIMBS_K);
+      expect(k, w.name).toBeLessThanOrEqual(CAMERA_MAX);
+      const rows = layoutRows(runs, painted, angle, viewAt(w.id, k + 0.05), SCREEN, w.id);
+      expect(rows.counted.some((r) => r.wallId === w.id), `${w.name} at ${k}`).toBe(false);
+    }
+  });
+  it('is null for no runs only past the limit: a wall with no climbs needs the first zoom', () => {
+    expect(zoomFor([], angle)).toBe(CLIMBS_K);
   });
 });

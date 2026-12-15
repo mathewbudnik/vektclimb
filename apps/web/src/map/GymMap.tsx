@@ -1,7 +1,7 @@
 import type { Bounty, CrewMapDTO, GymPayload, GymSlug, GymWall, LayerStateDTO, Pads, Territory } from '@vekt/shared';
 import gsap from 'gsap';
 import { useReducedMotion } from 'motion/react';
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { flushSync } from 'react-dom';
 import { DITHER_LEVELS, INKS, bayerPattern, type Ink } from '../design/patterns';
 import { Payoff, type PayoffRun } from '../log/Payoff';
@@ -141,6 +141,20 @@ type Props = {
   quiet?: boolean;
   /** Each zone's wall top in its wall's colour, drawn in the wall itself (wallTops.ts). Off by default. */
   zoneTops?: boolean;
+  /** Map-first: a handle to glide the camera (home, or frame some walls: from lab/halftone-map/HtMap.tsx). */
+  api?: Ref<MapApi>;
+  /** Map-first: the camera began to move (true) or settled (false). `away`: it settled somewhere other than the home view. */
+  onMoving?: (moving: boolean, away: boolean) => void;
+  /** Map-first: a wall's count or name (`wall`, a wall id) or a structure's name (`structure`, its name) was tapped, to close in on it. */
+  onZoom?: (kind: 'wall' | 'structure', key: string) => void;
+};
+
+/** What the map-first screen can ask the camera to do. */
+export type MapApi = {
+  /** Glide back to the home view (every wall on screen, the opening turn). */
+  home(): void;
+  /** Glide to frame these walls in a screen rect (px from the map's top left), at least this close. */
+  toWalls(list: GymWall[], rect: Box, atLeast?: number): void;
 };
 
 /** What an overlay layer gets: the zoom level, the view the map is drawn at (plan to screen with `project({ angle })` then `toScreen(view, ...)`), the walls and the size. `turning`: the map is mid-turn, so the drawing is stale. */
@@ -176,6 +190,11 @@ const tapTarget = (el: Element | null): string | null => {
   const chip = el?.closest('[data-chip-wall]');
   if (chip) return `climb:${chip.getAttribute('data-chip-wall')}:${chip.getAttribute('data-climb-id')}`;
   // A zone's name, or a count on the map-first view (its touch target carries the zone's id): both close in on the zone.
+  // Map-first: a count or a name closes in on its wall or structure (`zoom:`), through the screen's own framing.
+  const zoomWall = el?.closest('[data-zoom-wall]')?.getAttribute('data-zoom-wall');
+  if (zoomWall) return `zoomwall:${zoomWall}`;
+  const zoomStructure = el?.closest('[data-zoom-structure]')?.getAttribute('data-zoom-structure');
+  if (zoomStructure) return `zoomstructure:${zoomStructure}`;
   const zone = el?.closest('[data-zone-label]')?.getAttribute('data-zone-label') ?? el?.closest('[data-count-zone]')?.getAttribute('data-count-zone');
   if (zone) return `zone:${zone}`;
   const area = el?.closest('[data-area-id]')?.getAttribute('data-area-id');
@@ -384,7 +403,7 @@ export const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`
  * callout labels. Gestures move the layers with a CSS
  * transform (compositor only) and commit to the SVG when they end.
  */
-export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, onSelectClimb, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, pickedSent = false, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0, tools, keyExtra, sentIds, shown, chipsOff = false, flatWalls = false, zoneLines = false, hold: holdMenu, hotClimbId = null, overlay, rowMarks = false, bare = false, paint: onePaint, fill = false, crop = 1, quiet = false, zoneTops = false, onZone, freeArea = freeRect, coverFrac, still = false, openZone = null }: Props) {
+export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, onSelectClimb, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, pickedSent = false, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0, tools, keyExtra, sentIds, shown, chipsOff = false, flatWalls = false, zoneLines = false, hold: holdMenu, hotClimbId = null, overlay, rowMarks = false, bare = false, paint: onePaint, fill = false, crop = 1, quiet = false, zoneTops = false, api, onMoving, onZoom, onZone, freeArea = freeRect, coverFrac, still = false, openZone = null }: Props) {
   /** Framing keeps clear of the map's controls: at least the old 64 px, more when the controls run lower. */
   const top = Math.max(64, hudBottom + 8);
   const wide = useWide();
@@ -482,6 +501,18 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
   const floorLive = useRef<((a: number | null) => void) | null>(null);
   const turnDom = useRef<{ ix: TurnIndex | null; cam: Camera | null; raf: number } | null>(null);
 
+  // Map-first: tell the screen when the camera starts moving and when it settles (and whether it settled away from home).
+  const moving = useRef(false);
+  const onMovingRef = useRef(onMoving);
+  onMovingRef.current = onMoving;
+  const awayRef = useRef<(v: View, a: number) => boolean>(() => false);
+  const setMoving = useCallback((m: boolean, view?: View, at?: number) => {
+    // Every settle reports (a reduced-motion glide settles without ever moving); a move reports once.
+    if (m && moving.current) return;
+    moving.current = m;
+    onMovingRef.current?.(m, !m && view !== undefined && at !== undefined && awayRef.current(view, at));
+  }, []);
+
   const draw = useCallback(() => {
     raf.current = 0;
     const p = pending.current;
@@ -500,6 +531,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     if (p.settled) {
       floorLive.current?.(null);
       set();
+      setMoving(false, p.view, p.angle);
     } else flushSync(set);
   }, []);
 
@@ -547,6 +579,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
       const v = viewOf(c, size);
       const d = drawn.current;
       clearTimeout(idleDraw.current);
+      if (!settled) setMoving(true);
       if (settled && idle && !turnDom.current && d && Math.abs(c.angle - d.angle) < 1e-5 && v.k !== d.view.k) {
         // A pinch or wheel zoom let go: the scaled stages already show it, a little soft. The sharp redraw is the
         // costly part (Safari repaints every halftone at the new zoom), so it waits for a pause; a gesture that
@@ -609,6 +642,13 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     return { k: v.k * crop, x: cx - (cx - v.x) * crop, y: cy - (cy - v.y) * crop };
   };
 
+  awayRef.current = (v, a) => {
+    if (!size) return false;
+    const hv = homeView(viewsFor(worldAt(payload.walls, { angle: home }), size, tv, reserve).fit, size);
+    // Away is zoomed in, turned, or panned off by more than a thumb's width of a few px.
+    return v.k > hv.k * 1.06 || Math.abs(Math.sin((a - home) / 2)) > 1e-3 || Math.hypot(v.x - hv.x, v.y - hv.y) > 24;
+  };
+
   // The smallest zoom keeps the whole gym on screen at every turn, so turning never needs a zoom.
   const minK = useMemo(() => {
     if (!size) return 0;
@@ -643,6 +683,18 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     };
   }, [payload, minK, size, top]);
 
+  /** A zone's name or count: the camera closes in on that zone, near enough for its grades to show. */
+  const tapZone = (zoneId: string) => {
+    const walls = areaWalls.get(zoneId) ?? [];
+    onZone?.(zoneId);
+    const target = size ? frame(walls, freeArea === freeRect ? [0, top, size[0], size[1] - (wide ? 0 : 72)] : freeArea(size, top)) : null;
+    if (target) {
+      pressFeedback('tick');
+      const k = Math.max(target.k, levelFrom * 2.5);
+      handle.tween(k === target.k ? target : { ...target, k }, { duration: reduced ? 0 : 0.5, ease: 'power2.inOut' });
+    }
+  };
+
   const { handle, bind } = useCamera({
     viewportRef,
     screen: size,
@@ -665,18 +717,16 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
         pressFeedback('tick');
         return onSelectClimb ? onSelectClimb(wallId!, climbId!) : onSelectWall(wallId!);
       }
-      // A zone's name: the camera closes in on that zone, near enough for its grades to show.
-      if (id?.startsWith('zone:')) {
-        const walls = areaWalls.get(id.slice(5)) ?? [];
-        onZone?.(id.slice(5));
-        const target = size ? frame(walls, freeArea === freeRect ? [0, top, size[0], size[1] - (wide ? 0 : 72)] : freeArea(size, top)) : null;
-        if (target) {
-          pressFeedback('tick');
-          const k = Math.max(target.k, levelFrom * 2.5);
-          handle.tween(k === target.k ? target : { ...target, k }, { duration: reduced ? 0 : 0.5, ease: 'power2.inOut' });
-        }
-        return;
+      // Map-first: a count or a name closes in on its wall or structure, as the screen frames it (HtMap's toWalls).
+      if (id?.startsWith('zoomwall:') || id?.startsWith('zoomstructure:')) {
+        const wall = id.startsWith('zoomwall:') ? payload.walls.find((w) => w.id === id.slice(9)) : undefined;
+        // The log flow picks its zone from the tap and frames it in the part the sheet leaves free: the older route.
+        if (wall?.regionId && onZone) return tapZone(wall.regionId);
+        pressFeedback('tick');
+        return onZoom?.(wall ? 'wall' : 'structure', wall ? wall.id : id.slice(14));
       }
+      // A zone's name: the camera closes in on that zone, near enough for its grades to show.
+      if (id?.startsWith('zone:')) return tapZone(id.slice(5));
       if (id) pressFeedback('tick');
       if (id?.startsWith('area:')) return onSelectArea?.(id.slice(5));
       // A tap on the bare map lets go of the framed area.
@@ -717,6 +767,21 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
 
   /** Fit the whole floor and turn the map back to its opening angle, in one glide. */
   const fit = () => size && handle.tween(cameraOf(viewsFor(worldAt(payload.walls, { angle: home }), size, tv, reserve).fit, home, size), { duration: SPRING_S, ease: springEase });
+
+  useImperativeHandle(
+    api,
+    () => ({
+      home() {
+        if (!size) return;
+        handle.tween(cameraOf(homeView(viewsFor(worldAt(payload.walls, { angle: home }), size, tv, reserve).fit, size), home, size), { duration: reduced ? 0 : SPRING_S * 1.5, ease: springEase });
+      },
+      toWalls(list, rect, atLeast = 0) {
+        const target = frame(list, rect, atLeast);
+        if (target) handle.tween(target, { duration: reduced ? 0 : 0.45, ease: springEase });
+      },
+    }),
+    [size, payload, handle, home, tv, reserve, reduced, crop, limitsAt],
+  );
 
   // ----- selection: lift, shadow, wash -----
 
@@ -772,7 +837,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
   }, [selectedWallId, reduced]);
 
   /** The camera that frames these walls in the part of the map the sheet leaves free, at the current angle. */
-  const frame = (list: GymWall[], rect: Box): Camera | null => {
+  const frame = (list: GymWall[], rect: Box, atLeast = 0): Camera | null => {
     if (!size) return null;
     const plan = list.flatMap((w) => wallParts(w).flatMap((p): Pt[] => (p.kind === 'block' ? p.poly : p.line)));
     if (plan.length === 0) return null;
@@ -786,7 +851,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     const ys = plan.map(([x, y]) => proj(x, y)[1]);
     const [pw, ph] = [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
     const height = Math.max(...list.map((w) => w.prism.height));
-    const fit = { ...fitTo(plan, view, [fw, fh], PAD), k: Math.min((fw - 2 * PAD) / Math.max(pw, 1e-6), (fh - 2 * PAD) / Math.max(ph + height, 1e-6)) };
+    const fit = { ...fitTo(plan, view, [fw, fh], PAD), k: Math.max(atLeast, Math.min((fw - 2 * PAD) / Math.max(pw, 1e-6), (fh - 2 * PAD) / Math.max(ph + height, 1e-6))) };
     const rise = height * fit.k;
     const mid: Pt = [(x0 + x1) / 2, (y0 + y1) / 2 + rise / 2];
     const { world, min } = limitsAt(angle);
