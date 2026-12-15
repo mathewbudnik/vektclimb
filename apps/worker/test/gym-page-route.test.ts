@@ -563,7 +563,7 @@ describe('shape and privacy', () => {
     const text = await res.text();
     const body = JSON.parse(text);
     GymPageSchema.parse(body);
-    expect(Object.keys(body).sort()).toEqual(['canPost', 'classics', 'following', 'gym', 'home', 'newThisWeek', 'newThisWeekTotal', 'news']);
+    expect(Object.keys(body).sort()).toEqual(['canPost', 'classics', 'following', 'gym', 'home', 'hours', 'newThisWeek', 'newThisWeekTotal', 'news']);
     expect(body.gym).toEqual({ slug: 'sst', name: 'SST' });
     const post = body.news.find((n: { kind: string }) => n.kind === 'post');
     const set = body.news.find((n: { kind: string }) => n.kind === 'set');
@@ -628,5 +628,19 @@ describe('following and home (K21)', () => {
     f.db.prepare("update players set home_gym_id = 'sst' where id = ?").run(p.id);
     expect(await page(p, 'sst')).toMatchObject({ following: false, home: true });
     expect(await page(p, 'memorial')).toMatchObject({ following: true, home: false });
+  });
+});
+
+describe('opening hours (the map-first gym sheet)', () => {
+  it("sends the gym's week and time zone, and null when the stored week does not read as one", async () => {
+    f.db.prepare('update gyms set open_hours_json = ? where id = ?').run(JSON.stringify({ mon: ['06:00', '23:00'], sun: ['08:00', '20:00'] }), 'sst');
+    const p = await player('Hana');
+    expect((await page(p)).hours).toEqual({ timezone: 'America/Chicago', days: { mon: ['06:00', '23:00'], sun: ['08:00', '20:00'] } });
+    f.db.prepare('update gyms set open_hours_json = ? where id = ?').run('{"mon": ["six", "eleven"]}', 'sst');
+    expect((await page(p)).hours).toBeNull();
+    f.db.prepare('update gyms set open_hours_json = ? where id = ?').run('not json', 'sst');
+    const res = await get(p);
+    expect(res.status).toBe(200);
+    expect(GymPageSchema.parse(await res.json()).hours).toBeNull();
   });
 });

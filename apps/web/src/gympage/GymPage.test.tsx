@@ -38,7 +38,7 @@ const set = (over: Partial<SetItem> = {}): GymNewsItem => ({
 });
 const page = (over: Partial<GymPage> = {}): GymPage => ({
   gym: { slug: 'sst', name: 'Momentum Silver Street' }, canPost: false, news: [post(), set()],
-  newThisWeek: [row()], newThisWeekTotal: 1, classics: [row({ climbId: 'c2', grade: 'V5' })], following: false, home: false, ...over,
+  newThisWeek: [row()], newThisWeekTotal: 1, classics: [row({ climbId: 'c2', grade: 'V5' })], following: false, home: false, hours: null, ...over,
 });
 const ready = (data: GymPage | null | undefined) => ({ isPending: false, isError: false, data, error: null, refetch: noop });
 

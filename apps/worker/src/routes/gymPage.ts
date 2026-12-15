@@ -8,6 +8,7 @@ import {
   GYM_NEWS_DAYS,
   GYM_NEWS_MAX,
   GYM_POST_MAX,
+  GymHoursSchema,
   GymPageSchema,
   GymPostBodySchema,
   GymSlugSchema,
@@ -106,7 +107,7 @@ gymPageRoutes.get('/:slug/page', async (c) => {
   const db = c.env.DB;
   const now = Date.now();
 
-  const [staff, hideSetters, hidden, staffNames, sets, postRows, fresh, freshTotal, classics, mine] = await Promise.all([
+  const [staff, hideSetters, hidden, staffNames, sets, postRows, fresh, freshTotal, classics, mine, clock] = await Promise.all([
     staffAt(c, gym.id),
     hidesSetters(db, gym.id),
     hiddenGradeSets(db, gym.id, now),
@@ -158,6 +159,7 @@ gymPageRoutes.get('/:slug/page', async (c) => {
       )
       .bind(player.id, gym.slug)
       .first<{ following: number; home: number }>(),
+    db.prepare('SELECT timezone, open_hours_json FROM gyms WHERE id = ?').bind(gym.id).first<{ timezone: string; open_hours_json: string }>(),
   ]);
 
   const wallLabel = (name: string) => (isGymSlug(gym.slug) ? pieceName(gym.slug, name) : name);
@@ -193,9 +195,21 @@ gymPageRoutes.get('/:slug/page', async (c) => {
       classics: classics.results.map(climbRow),
       following: mine?.following === 1,
       home: mine?.home === 1,
+      hours: hoursOf(clock),
     }),
   );
 });
+
+/** The gym's opening hours for its page; null when the stored week does not read as one (the page still loads). */
+function hoursOf(row: { timezone: string; open_hours_json: string } | null) {
+  if (!row) return null;
+  try {
+    const parsed = GymHoursSchema.safeParse({ timezone: row.timezone, days: JSON.parse(row.open_hours_json) });
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
 
 /** Follow caps per player: the 21st gym is refused. */
 export const GYM_FOLLOWS_MAX = 20;

@@ -53,6 +53,14 @@ export const GymNewsPostSchema = z.object({
   canDelete: z.boolean(),
 });
 export const GymNewsItemSchema = z.discriminatedUnion('kind', [GymNewsSetSchema, GymNewsPostSchema]);
+const HHMM = z.string().regex(/^\d{2}:\d{2}$/);
+/** One day's opening hours on the gym's own clock, 24 h: ['06:00', '23:00']. A missing day is closed. */
+const DAY_HOURS = z.tuple([HHMM, HHMM]).optional();
+/** The gym's week (the `gyms.open_hours_json` the check-in reads) and its time zone. */
+export const GymHoursSchema = z.object({
+  timezone: z.string(),
+  days: z.object({ mon: DAY_HOURS, tue: DAY_HOURS, wed: DAY_HOURS, thu: DAY_HOURS, fri: DAY_HOURS, sat: DAY_HOURS, sun: DAY_HOURS }),
+});
 export const GymPageSchema = z.object({
   gym: z.object({ slug: z.string(), name: z.string() }),
   canPost: z.boolean(),
@@ -64,6 +72,8 @@ export const GymPageSchema = z.object({
   following: z.boolean().default(false),
   /** This gym is the viewer's home gym: its sets push without a follow. */
   home: z.boolean().default(false),
+  /** Opening hours (2026-12-14, the map-first gym sheet). Null when the gym row has none readable; absent from older workers. */
+  hours: GymHoursSchema.nullable().default(null),
 });
 /** The answer to PUT / DELETE /api/gyms/:slug/follow. */
 export const GymFollowSchema = z.object({ following: z.boolean() });
@@ -72,3 +82,4 @@ export type GymClimbRow = z.infer<typeof GymClimbRowSchema>;
 export type GymNewsItem = z.infer<typeof GymNewsItemSchema>;
 export type GymNewsPost = z.infer<typeof GymNewsPostSchema>;
 export type GymPage = z.infer<typeof GymPageSchema>;
+export type GymHours = z.infer<typeof GymHoursSchema>;
