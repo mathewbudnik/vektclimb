@@ -2,7 +2,8 @@
 // middle; the panel states what happened, the numbers and what it takes to lose it again. One Continue button,
 // which hides only this layer: the tick sheet under it stays as it is. From lg it is the 440 px side panel.
 // Map-first (after a flick on the map): no app strip, the kit's glass sheet and its filled capsule for Continue, the
-// title and numbers at 800, and the map behind dimmed a little (its controls take no taps while this is up).
+// title and numbers at 800, and the map behind dimmed a little (its controls take no taps while this is up). From lg
+// it is the 400 px glass card at the bottom left, where the kit's sheets sit.
 import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useId, useRef, type CSSProperties } from 'react';
 import { GlassButton } from '../design/GlassButton';
