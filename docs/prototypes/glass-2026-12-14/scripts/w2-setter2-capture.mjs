@@ -26,7 +26,11 @@ const scrollTo = (sel) => async (p) => { await p.locator(sel).first().scrollInto
 const PLANNED_WALL = 'sst-w4505';
 const PLANNED_SET = `set-${PLANNED_WALL}-new`;
 const ENTRY = `/setter/sst/wall/${PLANNED_WALL}?set=${PLANNED_SET}`;
-const openEntry = click(`[data-climb-card="${ENTRY_CLIMB}"] button`);
+// The one-sheet entry opens for a slot still "Not set" in the planned set (WallScreen's quick rule): the mock's
+// sixth slot (status 1). ENTRY_CLIMB (status 3) opens the full editor instead, which the climb shots use.
+const ENTRY_SLOT = ENTRY_CLIMB.replace(/-3$/, '-5');
+const openEntry = click(`[data-climb-card="${ENTRY_SLOT}"] button`);
+const colourRow = (scope = 'main') => click(`${scope} button[aria-expanded="false"]:has-text(", V"), ${scope} button[aria-expanded="false"]:has-text("Undecided")`);
 const SHEET = '[data-sheet="setter"]';
 const SHEET_BODY = `${SHEET} > div.overflow-y-auto`;
 
@@ -36,36 +40,38 @@ const SHOTS = {
   'overview-walls': { url: '/setter/sst?view=list', subject: '[data-setter-tab]', act: scroll(700) },
   map: { url: '/setter/sst', map: true, subject: '[data-setter-label]', act: () => sleep(1800) },
   'map-wall': { url: `/setter/sst?wall=${PINNED}`, map: true, subject: `[data-chip-wall="${PINNED}"]`, act: () => sleep(1600) },
-  'map-switch-off': { url: '/setter/sst', subject: '[data-setter-label], svg', act: () => sleep(1200) },
+  'map-switch-off': { url: '/setter/sst', subject: '[data-label]', act: () => sleep(1200) },
   wall: { url: `/setter/sst/wall/${PINNED}`, subject: '[data-climb-card]' },
-  'climb-card': { url: `/setter/sst/wall/${PINNED}`, subject: '[data-climb-card]', act: scrollTo('[data-climb-card]:nth-of-type(2)') },
-  'wall-turn': { url: `/setter/sst/wall/${PINNED}`, subject: '[aria-label="Turn the wall left"], [aria-label^="Turn the wall"]', act: click('[role="tab"]:has-text("Wall"), button:has-text("Wall")') },
+  'climb-card': { url: `/setter/sst/wall/${PINNED}`, subject: '[data-climb-card]', act: scrollTo('[data-climb-card] >> nth=1') },
+  // The same wall after one Turn left: compare with wall.jpg for the way the drawing turns against the glyph.
+  'wall-turn': { url: `/setter/sst/wall/${PINNED}`, subject: '[aria-label="Turn the wall left"]', act: seq(click('[aria-label="Turn the wall left"]'), () => sleep(900)) },
   'wall-filter': { url: `/setter/sst/wall/${PINNED}`, subject: SHEET, act: click('[aria-label^="Filter:"]') },
   'wall-menu': { url: `/setter/sst/wall/${PINNED}`, subject: SHEET, act: click('[aria-label="More"], [aria-label^="More"]') },
   'wall-select': { url: `/setter/sst/wall/${PINNED}`, subject: '[role="toolbar"][aria-label="Selected climbs"]', act: click('[aria-label="Select climbs"], [aria-label^="Select"]') },
   board: { url: `/setter/sst/day/${TODAY}`, subject: 'main h1' },
   entry: { url: ENTRY, subject: '[role="dialog"][aria-label="Finish climb"] [data-sheet="setter"]', act: openEntry },
-  'entry-colour': { url: ENTRY, subject: '[role="group"][aria-label="Colour"]', act: seq(openEntry, click(`${SHEET} [data-row="colour"], ${SHEET} button:has-text("Yellow")`)) },
+  'entry-colour': { url: ENTRY, subject: '[role="group"][aria-label="Colour"]', act: seq(openEntry, colourRow(SHEET)) },
   'entry-location': { url: ENTRY, subject: `${SHEET} [aria-label^="Turn the wall"]`, act: seq(openEntry, click(`${SHEET} button:has-text("Location")`)) },
   'entry-end': { url: ENTRY, subject: SHEET, act: seq(openEntry, scroll(2000, SHEET_BODY)) },
   'add-climb': { url: `/setter/sst/wall/${PLANNED_WALL}?set=${PLANNED_SET}`, subject: '[role="group"][aria-label="Colour"]', act: click('[aria-label="Add a climb"], [aria-label^="Add"]') },
   tags: { url: '/lab/preview/setter-b?s=tags', subject: SHEET },
   climb: { url: `/setter/sst/climb/${ENTRY_CLIMB}`, subject: 'main h1' },
-  'climb-colour': { url: `/setter/sst/climb/${ENTRY_CLIMB}`, subject: '[role="group"][aria-label="Colour"]', act: click('[data-row="colour"], button:has-text("Orange"), button:has-text("Blue"), button:has-text("Yellow")') },
+  'climb-colour': { url: `/setter/sst/climb/${ENTRY_CLIMB}`, subject: '[role="group"][aria-label="Colour"]', act: colourRow() },
   plan: { url: `/setter/sst/plan?date=${TODAY}`, subject: '[role="tablist"][aria-label="Walls being reset"]' },
   'plan-walls': { url: `/setter/sst/plan?date=${TODAY}`, subject: '[aria-label="Pick walls"]', act: click('[role="tab"]:has-text("Walls")') },
   'plan-walls-map': { url: `/setter/sst/plan?date=${TODAY}`, map: true, subject: '[aria-label="Pick walls"]', act: seq(click('[role="tab"]:has-text("Walls")'), () => sleep(1500)) },
-  'plan-list': { url: `/setter/sst/plan?date=${TODAY}`, subject: '[aria-label="Pick walls"] ul, [aria-label="Pick walls"] [data-row]', act: seq(click('[role="tab"]:has-text("Walls")'), click('[aria-label="Pick walls on"] button:has-text("List")')) },
-  'plan-day': { url: `/setter/sst/plan?date=${TODAY}`, subject: '[aria-label="Warnings"], details[open]', act: seq(click('details summary'), scrollTo('details[open] [aria-label="Warnings"], details[open] p')) },
+  'plan-list': { url: `/setter/sst/plan?date=${TODAY}`, subject: '[aria-label="Pick walls"] label', act: seq(click('[role="tab"]:has-text("Walls")'), click('[aria-label="Pick walls on"] button:has-text("List")')) },
+  'plan-day': { url: `/setter/sst/plan?date=${TODAY}`, subject: '[aria-label="Warnings"], details[open]', act: seq(click('details summary'), scroll(5000)) },
   reset: { url: '/setter/sst/wall/sst-w4497/reset', subject: 'main h1' },
   assignment: { url: `/setter/sst/assignment?date=${TODAY}`, subject: 'main h1' },
   calendar: { url: '/setter/sst/calendar', subject: 'main h1' },
   tasks: { url: '/setter/sst/tasks', subject: 'main h1' },
-  'tasks-add': { url: '/setter/sst/tasks', subject: SHEET, act: click('button:has-text("Add a task")') },
+  // Adding a task is an inline form above the list (not a sheet).
+  'tasks-add': { url: '/setter/sst/tasks', subject: 'main h2:has-text("Add a task")', act: click('button:has-text("Add a task")') },
   targets: { url: '/setter/sst/targets', subject: 'main h1' },
   'targets-wall': { url: '/setter/sst/targets', subject: SHEET, act: click('button[aria-label^="Edit "]') },
   reports: { url: '/setter/sst/reports', subject: 'main h1' },
-  'reports-spread': { url: '/setter/sst/reports?tab=spread', subject: 'table', act: scrollTo('table') },
+  'reports-spread': { url: '/setter/sst/reports?tab=spread', subject: 'main h2' },
   'reports-climbs': { url: '/setter/sst/reports?tab=climbs', subject: 'table', act: scrollTo('table') },
   'reports-climbs-end': { url: '/setter/sst/reports?tab=climbs', subject: 'table', act: seq(scrollTo('table'), async (p) => { await p.locator('table').first().evaluate((t) => { const s = t.parentElement; s.scrollLeft = s.scrollWidth; }); await sleep(500); }) },
   'reports-feedback': { url: '/setter/sst/reports?tab=feedback', subject: 'table', act: scrollTo('table') },
@@ -86,6 +92,7 @@ const SHOTS = {
   'walls-actions': { url: '/setter/sst/walls', subject: SHEET, act: click('button[aria-label$=": actions"]') },
   setters: { url: '/setter/sst/setters', subject: 'main h1' },
   'tag-list': { url: '/setter/sst/tags', subject: 'main h1' },
+  'tag-edit': { url: '/setter/sst/tags', subject: SHEET, act: click('button[aria-label^="Edit "]') },
   cards: { url: '/setter/sst/cards?wall=sst-w4497&set=current', subject: 'main h1' },
   export: { url: '/setter/sst/export', subject: 'main h1' },
   'climber-view': { url: '/setter/sst/climber-view', subject: 'main h1' },
