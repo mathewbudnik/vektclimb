@@ -78,6 +78,9 @@ export function LogWhenPicker({ value, onChange, min, max }: Props) {
               else if (v >= min && v < max) onChange(v);
             }}
             className="absolute -inset-px h-[calc(100%+2px)] w-[calc(100%+2px)] cursor-pointer opacity-0"
+            // The kit puts every child of .vekt-glass in the flow (glass.css: position relative, over the glass layers),
+            // which would set the input beside the label and stretch the pill; it stays laid over the chip.
+            style={glass ? { position: 'absolute' } : undefined}
           />
         </span>
       </div>

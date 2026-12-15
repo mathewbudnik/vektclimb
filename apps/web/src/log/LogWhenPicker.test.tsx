@@ -66,4 +66,10 @@ describe('LogWhenPicker with the map-first switch on', () => {
     expect(html).toContain('opacity-0');
     expect(html).toContain('Logging for Fri 20 Nov');
   });
+  it('keeps the date input laid over its pill (the kit puts children of .vekt-glass in the flow); off, no inline style', () => {
+    switchOn.on = true;
+    expect(render('today')).toMatch(/<input[^>]*data-log-when="pick"[^>]*style="position:absolute"/);
+    switchOn.on = false;
+    expect(render('today')).not.toMatch(/<input[^>]*data-log-when="pick"[^>]*style=/);
+  });
 });
