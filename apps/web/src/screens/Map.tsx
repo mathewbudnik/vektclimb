@@ -27,6 +27,7 @@ import { GymMap, type MapApi, type MapOverlay } from '../map/GymMap';
 import { MAP_FIRST_CROP, MAP_FIRST_PAINT, mapFirstOn } from '../map/mapFirst';
 import { MapFirstHud } from '../map/MapFirstHud';
 import { MapFirstLayer } from '../map/MapFirstLayer';
+import { layerRows, useMapLayers } from '../map/useMapLayers';
 import { GRADES_AT, rowRuns, zoomFor } from '../map/rowLayout';
 import { GymSheet } from '../map/GymSheet';
 import { areaName } from '../map/areaName';
@@ -104,6 +105,7 @@ export function MapScreen() {
   const crew = useCrew(Boolean(me.data?.crewId));
   const reported = useMyReports(me.data?.profileComplete === true);
   const sent = useSent(slug, Boolean(me.data));
+  const mapLayers = useMapLayers(slug, Boolean(me.data));
   const viewer = useMemo(
     () => ({
       userId: me.data?.id ?? null,
@@ -628,7 +630,7 @@ export function MapScreen() {
             mapFirst
               ? (o) => {
                   lastOverlay.current = o;
-                  return <MapFirstLayer payload={payload} overlay={o} rows={view === 'individual'} focus={focusZone} selected={selected} hot={holdMenu.hotClimbId} sent={sentOnMap} flashed={sent.flashed} shown={shown} off={Boolean(tick || payoff)} />;
+                  return <MapFirstLayer payload={payload} overlay={o} rows={view === 'individual'} focus={focusZone} selected={selected} hot={holdMenu.hotClimbId} sent={sentOnMap} flashed={sent.flashed} shown={shown} off={Boolean(tick || payoff)} layer={mapLayers.layer} popularity={mapLayers.popularity} friends={mapLayers.friends} projects={mapLayers.projects} />;
                 }
               : undefined
           }
@@ -810,7 +812,7 @@ export function MapScreen() {
         {/* No app bar, no tab bar, no paper grain: the map is the screen, with two controls over it (map/MapFirstHud.tsx). */}
         <div className="relative min-h-0 flex-1">
           {body}
-          {!selected && !zonesOpen && !logging && <MapFirstHud calm={calm} away={away} onHome={() => mapApi.current?.home()} />}
+          {!selected && !zonesOpen && !logging && <MapFirstHud calm={calm} away={away} onHome={() => mapApi.current?.home()} rows={layerRows(Boolean(me.data), mapLayers, sentOnMap?.size ?? 0)} layer={mapLayers.layer} onLayer={mapLayers.setLayer} onMenu={mapLayers.menuOpened} />}
         </div>
       </div>
     );

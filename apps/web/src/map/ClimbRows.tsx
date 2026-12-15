@@ -47,6 +47,10 @@ type Props = {
   /** Climbs the viewer has sent, and the ones among them sent first try. */
   sent?: ReadonlySet<string>;
   flashed?: ReadonlySet<string>;
+  /** A layer that picks climbs (Mine, Projects, Friends tonight) is on: the picked ones stay, the rest fade to 0.3 (lab `markEmphasis4`). */
+  picked?: ReadonlySet<string> | null;
+  /** Friends tonight: how many of the people you follow sent each climb today; a small round count at the mark's corner (lab `CrewMarks`, initials there). */
+  friends?: Readonly<Record<string, number>>;
 };
 
 /** The small white badge on a sent or flashed mark's corner. */
@@ -58,7 +62,7 @@ function Badge({ icon, h }: { icon: 'check' | 'flash'; h: number }) {
   );
 }
 
-export function ClimbRows({ payload, overlay, layout, selected, hot, sent, flashed }: Props) {
+export function ClimbRows({ payload, overlay, layout, selected, hot, sent, flashed, picked, friends }: Props) {
   const { view, angle } = overlay;
   if (!layout) return null;
   const { runs, rows, info } = layout;
@@ -71,6 +75,7 @@ export function ClimbRows({ payload, overlay, layout, selected, hot, sent, flash
   const d = rows.d;
   const dim = (wallId: string) => (selected === null ? 1 : selected === wallId ? 0 : 0.3);
   const open = (r: Run) => !(selected === r.wallId);
+  const fade = (id: string): number | undefined => (picked ? (picked.has(id) ? 1 : 0.3) : undefined);
 
   return (
     <div data-climbs-left="" data-mark-size={d} aria-hidden="true">
@@ -86,7 +91,7 @@ export function ClimbRows({ payload, overlay, layout, selected, hot, sent, flash
               const done = sent?.has(m.id) ?? false;
               const first = done && (flashed?.has(m.id) ?? false);
               const look = holdLook(c.hex);
-              const style = { left: m.at[0] - w / 2, top: m.at[1] - d / 2, width: w, height: d, zIndex: done ? 2 : 1 };
+              const style = { left: m.at[0] - w / 2, top: m.at[1] - d / 2, width: w, height: d, zIndex: done ? 2 : 1, opacity: fade(m.id), transition: 'opacity 200ms' };
               const face = {
                 borderRadius: d * 0.34,
                 background: look.background,
@@ -116,7 +121,7 @@ export function ClimbRows({ payload, overlay, layout, selected, hot, sent, flash
                   data-state="untouched"
                   data-at={`${m.at[0].toFixed(1)} ${m.at[1].toFixed(1)}`}
                   className={`absolute ${open(run) ? 'pointer-events-auto cursor-pointer' : 'pointer-events-none'}`}
-                  style={{ ...style, opacity: c.id === hot ? 0 : undefined }}
+                  style={{ ...style, opacity: c.id === hot ? 0 : style.opacity }}
                 >
                   {/* The touch target: up to 44 px across, less where a neighbour is closer. */}
                   <span data-chip-hit="" className="absolute rounded-full" style={{ left: w / 2 - r, top: d / 2 - r, width: 2 * r, height: 2 * r }} />
@@ -127,6 +132,20 @@ export function ClimbRows({ payload, overlay, layout, selected, hot, sent, flash
           </div>
         );
       })}
+      {friends &&
+        rows.placed.map((m) => {
+          const n = friends[m.id];
+          return n ? (
+            <span
+              key={`friends-${m.id}`}
+              data-friend-sends={m.id}
+              className="pointer-events-none absolute grid size-[22px] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-[#ECEBF0] text-[11px] font-semibold text-[#121214] tabular-nums shadow-[0_0_0_2px_#121214]"
+              style={{ left: m.at[0] + d * 0.5 + 6, top: m.at[1] - d * 0.5 - 8, zIndex: 7 }}
+            >
+              {n}
+            </span>
+          ) : null;
+        })}
       {rows.counted.map((run) => {
         const at: Pt | null = countSpot(run, angle, view, heights.get(run.wallId) ?? 0);
         return at ? (
