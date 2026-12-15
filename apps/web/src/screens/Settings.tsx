@@ -28,6 +28,7 @@ import { PROGRESS_KEY } from '../profile/progress/useProgress';
 import { SESSIONS_KEY } from '../sessions/useSessions';
 import { ApiError, saveProfile, useMe, useRefreshMe } from '../session';
 import { LEAGUE_KEY } from '../stack/useLeague';
+import { MapFirstAccount } from '../you/MapFirstAccount';
 import { Lede } from './Stage';
 
 const NAME_RULE = '2–24 characters: letters, numbers, spaces, . _ -. Keep it clean.';
@@ -574,6 +575,7 @@ export function SettingsScreen() {
             </a>
           </div>
         </Section>
+        <MapFirstAccount />
       </div>
     );
 
