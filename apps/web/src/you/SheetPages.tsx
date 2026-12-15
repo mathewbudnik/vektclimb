@@ -82,7 +82,9 @@ export function SheetPages({ name, first, startDetent, onClose }: { name: string
   // Scroll of each page under the top one, by depth, so Back lands where the climber left it.
   const saved = useRef<number[]>([]);
   const probe = useRef<HTMLSpanElement>(null);
-  const top = useRef<HTMLDivElement>(null);
+  // The pages' box. The page in view is found in it by attribute: a motion.div keeps the ref it mounted with, so a ref
+  // passed only to the top page would be left empty after a Back.
+  const pages = useRef<HTMLDivElement>(null);
   const page = stack[stack.length - 1]!;
   const depth = stack.length;
 
@@ -112,7 +114,7 @@ export function SheetPages({ name, first, startDetent, onClose }: { name: string
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[data-menu-scrim]')) return;
-      if (top.current?.querySelector('[data-dna-wind]')) e.preventDefault();
+      if (pages.current?.querySelector(':scope > [data-sheet-page]:not([data-page-under]) [data-dna-wind]')) e.preventDefault();
       else if (depth > 1) {
         e.preventDefault();
         e.stopPropagation();
@@ -191,13 +193,12 @@ export function SheetPages({ name, first, startDetent, onClose }: { name: string
   return (
     <GlassSheet name={name} detent={detent} setDetent={setDetent} onClose={onClose} header={header}>
       <span ref={probe} aria-hidden className="block h-0" />
-      <div className="relative">
+      <div ref={pages} className="relative">
         {stack.map((p, i) => {
           const onTop = i === depth - 1;
           return (
             <motion.div
               key={`${i}:${pageKey(p)}`}
-              ref={onTop ? top : undefined}
               data-sheet-page={i + 1}
               data-page-under={onTop ? undefined : ''}
               aria-hidden={onTop ? undefined : true}
