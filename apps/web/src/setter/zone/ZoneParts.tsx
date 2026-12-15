@@ -149,8 +149,11 @@ export function Group({ label, picked, children }: { label: string; picked?: num
   return (
     <fieldset className="relative min-w-0">
       <legend className="px-1 pb-1.5 text-[13px] font-semibold text-fg-muted">{label}</legend>
-      {picked ? <span className="absolute top-0 right-1 text-[13px] text-fg-muted tabular-nums">{picked} picked</span> : null}
-      <div className={rowGroup}>{children}</div>
+      {/* On the legend's line, over the rows' right end (a fieldset's own top sits under its legend). */}
+      <div className="relative">
+        {picked ? <span className="absolute right-1 bottom-full pb-1.5 text-[13px] text-fg-muted tabular-nums">{picked} picked</span> : null}
+        <div className={rowGroup}>{children}</div>
+      </div>
     </fieldset>
   );
 }

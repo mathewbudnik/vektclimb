@@ -437,7 +437,7 @@ export function GymScreen() {
         {!list && floor.data ? (
           <MapBar filter={filter} count={shownClimbs} onFilter={() => setFiltering(true)}>
             {g.runByVekt && (
-              <Link to="/setter/$gym/plan" params={{ gym: g.slug }} className={primary}>
+              <Link to="/setter/$gym/plan" params={{ gym: g.slug }} className={`${primary} !px-4`}>
                 Plan a day
               </Link>
             )}

@@ -16,13 +16,13 @@ import { AGE_PICKS, NO_MAP_FILTER, mapFilterCount, mapFilterLabel, toggleId, typ
 export function MapBar({ filter, count, onFilter, children }: { filter: MapFilter; count: number; onFilter: () => void; children?: ReactNode }) {
   const on = mapFilterCount(filter) > 0;
   return (
-    <div className="flex items-center gap-2 whitespace-nowrap px-4 pb-2 lg:px-8">
-      <GlassButton shape="capsule" onClick={onFilter} aria-label={`Filter: ${mapFilterLabel(filter)}`} className="h-11 shrink-0 gap-2 pr-4 pl-3 text-[15px] font-semibold">
+    <div className="flex items-center gap-1.5 whitespace-nowrap px-4 pb-2 lg:gap-2 lg:px-8">
+      <GlassButton shape="capsule" onClick={onFilter} aria-label={`Filter: ${mapFilterLabel(filter)}`} className="h-11 shrink-0 gap-2 pr-3.5 pl-2.5 text-[15px] font-semibold">
         <ZoneIcon name="filter" className="size-5 shrink-0" />
         <span className={on ? 'text-[#79C1B4]' : ''}>{mapFilterLabel(filter)}</span>
       </GlassButton>
       {on && (
-        <span className="min-w-0 truncate text-[15px] text-fg-muted" role="status">
+        <span className="min-w-0 truncate text-[14px] text-fg-muted" role="status">
           <span className="font-semibold tabular-nums text-fg">{count}</span> {count === 1 ? 'climb' : 'climbs'}
         </span>
       )}
@@ -102,7 +102,7 @@ export function MapFilterSheet(p: {
       {p.kinds.includes('boulder') && <GradeRange kind="boulder" value={f.boulderGrades} onChange={(r) => set({ boulderGrades: r })} />}
       {p.kinds.includes('rope') && <GradeRange kind="rope" value={f.ropeGrades} onChange={(r) => set({ ropeGrades: r })} />}
       {p.colors.length > 0 && (
-        <Group label="Colours">
+        <Group label="Colours" picked={f.colorIds.length}>
           {p.colors.map((c) => (
             <Toggle key={c.id} on={f.colorIds.includes(c.id)} onClick={() => set({ colorIds: toggleId(f.colorIds, c.id) })}>
               {c.name}
@@ -117,7 +117,7 @@ export function MapFilterSheet(p: {
           <input type="date" aria-label="Set on or before" className={select} value={f.setTo ?? ''} min={f.setFrom ?? undefined} onChange={(e) => set({ setTo: e.target.value || null })} />
         </div>
       </Group>
-      <Group label="Age">
+      <Group label="Age" picked={f.ages.length}>
         {AGE_PICKS.map((a) => (
           <Toggle key={a.id} on={f.ages.includes(a.id)} onClick={() => set({ ages: f.ages.includes(a.id) ? f.ages.filter((x) => x !== a.id) : [...f.ages, a.id] })}>
             {a.label}
@@ -125,7 +125,7 @@ export function MapFilterSheet(p: {
         ))}
       </Group>
       {p.walls.length > 0 && (
-        <Group label="Walls">
+        <Group label="Walls" picked={f.wallIds.length}>
           {p.walls.map((w) => (
             <Toggle key={w.id} on={f.wallIds.includes(w.id)} onClick={() => set({ wallIds: toggleId(f.wallIds, w.id) })}>
               {w.name}
@@ -134,7 +134,7 @@ export function MapFilterSheet(p: {
         </Group>
       )}
       {p.setters.length > 0 && (
-        <Group label="Setters">
+        <Group label="Setters" picked={f.setterIds.length}>
           {p.setters.map((s) => (
             <Toggle key={s.id} on={f.setterIds.includes(s.id)} onClick={() => set({ setterIds: toggleId(f.setterIds, s.id) })}>
               {s.name}
@@ -143,7 +143,7 @@ export function MapFilterSheet(p: {
         </Group>
       )}
       {p.tags.length > 0 && (
-        <Group label="Tags (all of them)">
+        <Group label="Tags (all of them)" picked={f.tags.length}>
           <TagChips tags={p.tags} gymTags={p.gymTags} on={f.tags} toggle={(t) => set({ tags: toggleId(f.tags, t) })} />
         </Group>
       )}
@@ -221,11 +221,11 @@ export function MapStripSheet(p: {
       {none ? (
         <p className="text-[15px]">{p.by === 'colour' ? 'No climbs are up there.' : 'No climb up there has a tag.'}</p>
       ) : p.by === 'colour' ? (
-        <Group label="Colours">
+        <Group label="Colours" picked={p.picked.length}>
           <ColourChips ids={p.colorIds} colors={p.colors} on={p.picked} toggle={p.onToggle} />
         </Group>
       ) : (
-        <Group label="Tags">
+        <Group label="Tags" picked={p.picked.length}>
           <TagChips tags={p.tags} gymTags={p.gymTags} on={p.picked} toggle={p.onToggle} />
         </Group>
       )}
