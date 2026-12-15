@@ -75,7 +75,7 @@ export function DotMark({ dot, x, y, size, faded, on, onSelect, chipWall }: { do
       <text x={x} y={y} dy="0.36em" textAnchor="middle" fontSize={font} fontWeight={600} fill={inkOn(dot.hex, dot.hex2)} pointerEvents="none" style={{ fontVariantNumeric: 'tabular-nums' }}>
         {text}
       </text>
-      {on && <rect data-selected x={left - ring} y={top - ring} width={w + ring * 2} height={h + ring * 2} rx={rx + ring} fill="none" stroke="var(--color-mark)" strokeWidth={2.5} vectorEffect="non-scaling-stroke" pointerEvents="none" />}
+      {on && <rect data-selected x={left - ring} y={top - ring} width={w + ring * 2} height={h + ring * 2} rx={rx + ring} fill="none" stroke="#79C1B4" strokeWidth={2.5} vectorEffect="non-scaling-stroke" pointerEvents="none" />}
     </g>
   );
 }

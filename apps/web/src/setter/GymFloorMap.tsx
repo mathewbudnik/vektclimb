@@ -475,7 +475,7 @@ function PlanFloorMap({ floor, slug, colors, label, nameOf, onWall, picked, sele
                         ))}
                       {!on && !it.face.cap && <polygon data-shade points={poly(it.face.pts)} fill={paint ? PAINT_EDGE : 'var(--color-fg)'} fillOpacity={shadeOf(it.face)} />}
                       {chosen && !on && <polygon points={poly(it.face.pts)} fill={ACCENT} fillOpacity={0.3} />}
-                      <polygon points={poly(it.face.pts)} fill="none" stroke={chosen ? 'var(--color-mark)' : paint ? PAINT_EDGE : 'var(--color-fg)'} strokeWidth={chosen ? 1.6 : 0.8} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+                      <polygon points={poly(it.face.pts)} fill="none" stroke={chosen ? ACCENT : paint ? PAINT_EDGE : 'var(--color-fg)'} strokeWidth={chosen ? 1.6 : 0.8} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
                     </g>
                   );
                 })}

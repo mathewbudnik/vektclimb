@@ -172,8 +172,9 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, selectedId: se
           />
         )}
       </svg>
-      {/* Round icon buttons in the drawing's corner, as the map's zoom buttons sit, instead of a row of text pills. */}
-      <div className="absolute bottom-3 right-3 flex gap-2">
+      {/* Round icon buttons in the drawing's corner, as the map's zoom buttons sit, instead of a row of text pills. In the
+          shorter drawing (a climb's Location row) the wall reaches the corner, so they sit under it, clear of the pills. */}
+      <div className={compact ? 'flex justify-end gap-2 px-4 pt-2' : 'absolute right-3 bottom-3 flex gap-2'}>
         <GlassButton className="size-11 text-[#F2F2F3]" onClick={() => setTurn(turn - SNAP)} aria-label="Turn the wall left" title="Turn left">
           <RemixIcon name="arrowLeftS" className="size-[22px]" />
         </GlassButton>
