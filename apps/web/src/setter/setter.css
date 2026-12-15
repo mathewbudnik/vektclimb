@@ -6,13 +6,29 @@
  *                        .vekt-glass-fill). Components use it as bg-[var(--setter-accent)], text-[color:var(--setter-accent)],
  *                        or var(--setter-accent) in an SVG fill/stroke. On :root, because setter sheets render into
  *                        document.body and the lab previews have no shell.
- * --setter-accent-press  the same accent under a finger (the kit's .vekt-glass-fill[data-pressed]).
+ * --setter-accent-press  the same accent under a finger.
+ * --setter-fill          a screen's main action (.setter-fill over the kit's .vekt-glass-fill), white text;
+ * --setter-fill-press    the same under a finger.
  * --setter-rail          the laptop's left rail (SetterShell), which a sheet sits beside, never over.
  */
 :root {
-  --setter-accent: #79c1b4;
-  --setter-accent-press: #8fd3c6;
+  /* Electric indigo (owner 2026-12-15): the setter side spans every zone colour (Comp's turquoise, Hummingbird's blue, Pearl's
+     white), so its accent is none of them. The accent is the light indigo that reads as text on the page (6.2:1); the
+     filled main action is the deep electric indigo (--indigo, white text 6.0:1). */
+  --setter-accent: #a77bff;
+  --setter-accent-press: #b994ff;
+  --setter-fill: #7c1fff;
+  --setter-fill-press: #8b3dff;
   --setter-rail: 240px;
+}
+
+/* The setter's filled main action in indigo, over the glass kit's turquoise .vekt-glass-fill (the climber side keeps that). */
+.vekt-glass.vekt-glass-fill.setter-fill {
+  background-color: var(--setter-fill);
+  color: #ffffff;
+}
+.vekt-glass.vekt-glass-fill.setter-fill[data-pressed] {
+  background-color: var(--setter-fill-press);
 }
 
 /* A pick row that can't be changed now (fields.tsx CheckRow on the kit's SheetRow, which has no disabled look). */

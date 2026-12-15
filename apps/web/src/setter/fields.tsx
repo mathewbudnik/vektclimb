@@ -60,7 +60,7 @@ export function ChevronName({ text }: { text: string }) {
   );
 }
 /** The one filled action, as a link. */
-export const fillLink = 'vekt-glass vekt-glass-fill inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold active:!bg-[var(--setter-accent-press)]';
+export const fillLink = 'vekt-glass vekt-glass-fill setter-fill inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold active:!bg-[var(--setter-fill-press)]';
 
 /** The day on this device's calendar, for a date input. A climb made at 8 pm in Houston is that day, not tomorrow's UTC day. */
 export const toDay = (ms: number | null) => {
@@ -91,7 +91,7 @@ export function Btn({ kind = 'glass', className = '', onClick, children, ...rest
       shape="capsule"
       lens={false}
       {...rest}
-      className={`${kind === 'fill' ? 'vekt-glass-fill ' : ''}min-h-11 shrink-0 justify-center gap-2 px-5 text-[15px] font-semibold disabled:pointer-events-none disabled:opacity-40 ${className}`}
+      className={`${kind === 'fill' ? 'vekt-glass-fill setter-fill ' : ''}min-h-11 shrink-0 justify-center gap-2 px-5 text-[15px] font-semibold disabled:pointer-events-none disabled:opacity-40 ${className}`}
       onClick={(e) => {
         if (kind === 'fill') haptic('commit');
         onClick?.(e);

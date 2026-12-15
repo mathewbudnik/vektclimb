@@ -133,7 +133,7 @@ export function WallsAdminScreen() {
       title="Walls"
       action={
         vekt ? (
-          <Link to="/setter/$gym/walls/new" params={{ gym: slug }} className="vekt-glass vekt-glass-fill inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-[14px] font-semibold active:!bg-[var(--setter-accent-press)]">
+          <Link to="/setter/$gym/walls/new" params={{ gym: slug }} className="vekt-glass vekt-glass-fill setter-fill inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-[14px] font-semibold active:!bg-[var(--setter-fill-press)]">
             <RemixIcon name="add" className="size-5" />
             Add a wall
           </Link>
