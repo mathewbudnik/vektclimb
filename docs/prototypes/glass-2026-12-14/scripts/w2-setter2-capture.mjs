@@ -79,6 +79,7 @@ const SHOTS = {
   colours: { url: '/setter/sst/colors', subject: 'main h1' },
   'colours-edit': { url: '/setter/sst/colors', subject: SHEET, act: click('button[aria-label^="Edit "]') },
   users: { url: '/setter/sst/users', subject: 'main h1' },
+  'users-edit': { url: '/setter/sst/users', subject: SHEET, act: click('button[aria-label="Edit Juliana"]') },
   manage: { url: '/setter/sst/manage', subject: 'main h1' },
   contacts: { url: '/setter/sst/contacts', subject: 'main h1' },
   'contacts-edit': { url: '/setter/sst/contacts', subject: SHEET, act: click('[data-row^="contact-"]') },
