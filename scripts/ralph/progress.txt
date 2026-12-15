@@ -1,0 +1,15 @@
+# Ralph Progress Log
+Started: 2026-12-14, on claude/ralph-vect-component-build-248093 (fast-forwarded to claude/map-port at 87a0bd83).
+---
+
+## Codebase Patterns
+- The map-first switch is `mapFirstOn()` in `apps/web/src/map/mapFirst.ts`: `?mapfirst=1` turns it on and stores it in localStorage `vekt.mapfirst`; `?mapfirst=0` clears it. Use it, never edit it (map/ is the other session's).
+- Two ways the other session put a look behind the switch: (a) the router picks a map-first component for the route (`router.tsx` sends /profile to `screens/YouRoute.tsx`, which renders `you/YouView.tsx`); (b) a wrapper sets the accent CSS variables so reused pieces repaint without edits (`PROGRESS_ACCENT` in `you/YouView.tsx` sets --bar, --indigo, --ink-yours-text and others to turquoise).
+- With the switch on, the climber accent at gym level is `accentFor('turquoise', 'medium')` from `@vekt/shared`; where one wall is in view it is that wall's accent (`design/wallAccent.ts`). Indigo stays only on the setter side.
+- A page body in the new look follows `you/YouView.tsx`: no route or viewport-height assumptions (a sheet over the map mounts it later), big numbers, plain rows (`ROW` there: `vekt-press flex min-h-14 w-full items-center gap-3.5 border-t border-hair ...`), `RemixIcon` from `design/remixIcons.tsx`, controls from `design/GlassButton.tsx` (`shape="round" | "capsule"`, `onHold` opens a menu) and menus from `design/GlassMenu.tsx`.
+- The page frame is `design/Frame.tsx`. The tab bar still shows on secondary screens until the other session's build step 13; don't remove it.
+- Typecheck: `cd apps/web && npx tsc -p . --noEmit` (about 15 s, clean at the start of the loop).
+- Stills: `node scripts/ralph/capture.mjs docs/ralph/capture/<ID>.mjs`. It mocks the gym (`apps/web/e2e/fixtures/sst-gym.json`), `/api/me`, `/api/me/sent` and `/api/me/climbs`; every other call must be mocked in the shot's `routes`, or it gets a 404 and is listed as unanswered. About 15 s for five stills.
+- On a cold Vite start, /profile logged a React "use() to suspend ... did not call use()" error from TanStack's lazy route (2026-12-14). Check whether it repeats on a second load before chasing it.
+- End-to-end: `npx playwright test -c playwright.ralph.config.ts <spec> --project=mobile` (port 4401). `log-anywhere`, `crew-map` and `multi-gym-fixes` hard-code port 4173 and fail under this config.
+---
