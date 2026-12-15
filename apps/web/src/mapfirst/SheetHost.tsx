@@ -2,11 +2,14 @@
 // map screen shows a sheet. The address picks it (routes.ts; the contract is in README.md), so Back and links work; each
 // sheet draws its own GlassSheet. The map stays mounted under it (router.tsx draws one MapScreen for the map and every
 // sheet path), so the camera is where it was when the sheet closes. Close, a drag down past the smallest height, Escape
-// and Back all land on the map's own history entry. A hold on a wall opens its zone card (useZoneHold.ts).
+// and Back all land on the map's own history entry. A hold on a wall opens its zone card (useZoneHold.ts); Back closes it.
+// `onWall` is the map's glide to a wall: the zone card's "Show its climbs" and the gym sheet's wall rows use it.
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { AnimatePresence } from 'motion/react';
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import type { Detent } from '../design/sheetDetents';
+import { useGym } from '../gym/GymContext';
+import { useBackLayers } from '../map/backLayers';
 import { ClimbSheet, FeedSheet, GymSheet, InboxSheet, ProfileSheet, ProjectsSheet, SessionSheet, SettingsSheet, ZoneCard } from './registry';
 import { dragCloses, historyIndex, sheetKey, sheetOf, stepsToMap, type SheetRoute } from './routes';
 import { useZoneHold } from './useZoneHold';
@@ -29,7 +32,7 @@ export function useClimbTap(): (wallId: string, climbId: string) => void {
   return useCallback((_wallId: string, climbId: string) => openClimb(router, climbId), [router]);
 }
 
-function RouteSheet({ route, onClose, onOpenClimb }: { route: SheetRoute; onClose: () => void; onOpenClimb: (climbId: string) => void }) {
+function RouteSheet({ route, onClose, onOpenClimb, onWall }: { route: SheetRoute; onClose: () => void; onOpenClimb: (climbId: string) => void; onWall?: (wallId: string) => void }) {
   switch (route.kind) {
     case 'you':
       return <YouSheet onClose={onClose} />;
@@ -48,12 +51,13 @@ function RouteSheet({ route, onClose, onOpenClimb }: { route: SheetRoute; onClos
     case 'session':
       return <SessionSheet sessionId={route.sessionId} onClose={onClose} />;
     case 'gym':
-      return <GymSheet slug={route.slug} onClose={onClose} />;
+      return <GymSheet slug={route.slug} onClose={onClose} onWall={onWall} />;
   }
 }
 
-export function SheetHost() {
+export function SheetHost({ onWall }: { onWall?: (wallId: string) => void }) {
   const router = useRouter();
+  const { slug } = useGym();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const at = useRouterState({ select: (s) => historyIndex(s.location.state) });
   const route = useMemo(() => sheetOf(pathname), [pathname]);
@@ -85,6 +89,17 @@ export function SheetHost() {
   const [zone, setZone] = useState<{ wallId: string; anchor: DOMRect } | null>(null);
   useZoneHold(useCallback((wallId: string, anchor: DOMRect) => setZone({ wallId, anchor }), []));
   const closeZone = useCallback(() => setZone(null), []);
+  // The card gets a history entry of its own at the same address: Back closes it, and closing it by hand takes the entry off.
+  useBackLayers(zone ? 1 : 0, closeZone);
+  // A gym sheet's wall row: the sheet closes and the camera glides to that wall. Only for the gym on the map; another
+  // gym's sheet keeps its rows as plain facts.
+  const toWall = useCallback(
+    (wallId: string) => {
+      close();
+      onWall?.(wallId);
+    },
+    [close, onWall],
+  );
   const toClimb = useCallback(
     (climbId: string) => {
       setZone(null);
@@ -142,7 +157,7 @@ export function SheetHost() {
           <Suspense key={sheetKey(route)} fallback={null}>
             {/* No box of its own (the sheet is fixed to the screen): it marks the sheets the host may close on a drag. */}
             <div data-sheet-host={route.kind} className="contents">
-              <RouteSheet route={route} onClose={close} onOpenClimb={toClimb} />
+              <RouteSheet route={route} onClose={close} onOpenClimb={toClimb} onWall={onWall && route.kind === 'gym' && route.slug === slug ? toWall : undefined} />
             </div>
           </Suspense>
         )}
@@ -150,7 +165,7 @@ export function SheetHost() {
       <AnimatePresence>
         {zone && (
           <Suspense key={`zone:${zone.wallId}`} fallback={null}>
-            <ZoneCard wallId={zone.wallId} anchor={zone.anchor} onClose={closeZone} onOpenClimb={toClimb} />
+            <ZoneCard wallId={zone.wallId} anchor={zone.anchor} onClose={closeZone} onZone={onWall} />
           </Suspense>
         )}
       </AnimatePresence>

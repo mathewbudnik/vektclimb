@@ -1,28 +1,22 @@
 // The zone card (map-first, 2026-12-14): held out of a zone's label on the map. The halftone-map mock-up's ZoneCard
 // (lab/halftone-map/R7.tsx, round 8 "v8": the zone's colour dot, climbs, grades, set date and "Show its climbs") on the
 // app's real data. It grows out of the label as GlassMenu does, portalled to <body> with position: fixed (the anchor is in
-// window coordinates). "Show its climbs" opens the zone's climbs as rows inside the card; a row opens that climb.
+// window coordinates). "Show its climbs" closes the card and glides the camera to that wall, where its climbs are drawn
+// (the mock-up's `onClick={() => (onClose(), onZone?.(w.id))}`). Escape, a tap off it and Back close it.
 import { useQuery } from '@tanstack/react-query';
 import { motion, useReducedMotion } from 'motion/react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { fetchGym, noRetryIfMissing } from '../gym/fetchGym';
 import { useGym } from '../gym/GymContext';
 import { RemixIcon } from '../design/remixIcons';
 import { graded } from '../map/model';
-import { useSent } from '../sent/useSent';
-import { useMe } from '../session';
 import { gradeRange, gradeText } from './climbFacts';
-import { ClimbRow } from './pages';
 import { zoneAccent } from './zoneTint';
 import '../design/glass.css';
 
 const W = 256;
 const H = 152;
-/** The open list: its header part, one row, and how many rows show before it scrolls. */
-const HEAD = 104;
-const ROW = 50;
-const ROWS_SHOWN = 5.5;
 const EDGE = 12;
 const MORPH = { type: 'spring', stiffness: 420, damping: 32 } as const;
 
@@ -34,14 +28,25 @@ export function cardPlace(anchor: { left: number; top: number; width: number; he
   return { left, top: Math.max(EDGE, Math.min(vh - height - EDGE, top)) };
 }
 
-export function ZoneCard({ wallId, anchor, onClose, onOpenClimb }: { wallId: string; anchor: DOMRect; onClose: () => void; onOpenClimb: (climbId: string) => void }) {
+/**
+ * `onZone`: glide the map to this wall (the host's camera); the card has closed by then. `onOpenClimb` is no longer used
+ * (the card lists no climbs); it stays optional only so lab/preview/climb.tsx, which still passes it, compiles.
+ */
+export function ZoneCard({
+  wallId,
+  anchor,
+  onClose,
+  onZone,
+}: {
+  wallId: string;
+  anchor: DOMRect;
+  onClose: () => void;
+  onZone?: (wallId: string) => void;
+  onOpenClimb?: (climbId: string) => void;
+}) {
   const still = useReducedMotion() ?? false;
   const { slug } = useGym();
   const gym = useQuery({ queryKey: ['gym', slug], queryFn: () => fetchGym(slug), retry: noRetryIfMissing, staleTime: 60_000 });
-  const me = useMe();
-  const canLog = me.data?.profileComplete === true;
-  const sent = useSent(slug, canLog);
-  const [open, setOpen] = useState(false);
   const armed = useRef(false);
   const first = useRef<HTMLButtonElement>(null);
   const closeRef = useRef(onClose);
@@ -59,7 +64,7 @@ export function ZoneCard({ wallId, anchor, onClose, onOpenClimb }: { wallId: str
   }, []);
 
   const wall = gym.data?.walls.find((w) => w.id === wallId);
-  const list = (gym.data?.climbs ?? []).filter((c) => c.wallId === wallId && !c.isFeature && graded(c)).sort((a, b) => a.spatialIndex - b.spatialIndex);
+  const list = (gym.data?.climbs ?? []).filter((c) => c.wallId === wallId && !c.isFeature && graded(c));
   const byGrade = [...list].sort((a, b) => (a.gradeNumeric ?? 0) - (b.gradeNumeric ?? 0));
   const lo = byGrade[0];
   const hi = byGrade.at(-1);
@@ -67,17 +72,9 @@ export function ZoneCard({ wallId, anchor, onClose, onOpenClimb }: { wallId: str
   const set = wall?.setStartedAt ? new Date(wall.setStartedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—';
   const dot = wall ? zoneAccent(slug, wall.name) : null;
 
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  const height = open ? Math.min(vh - EDGE * 2, HEAD + Math.min(list.length || 1, ROWS_SHOWN) * ROW + 6) : H;
-  const at = cardPlace(anchor, height, vw, vh);
+  const at = cardPlace(anchor, H, window.innerWidth, window.innerHeight);
   const shut = { left: anchor.left, top: anchor.top, width: anchor.width, height: anchor.height, borderRadius: 8, opacity: 0.5 };
-  const shown = { left: at.left, top: at.top, width: W, height, borderRadius: 20, opacity: 1 };
-
-  const pick = (id: string) => {
-    onClose();
-    onOpenClimb(id);
-  };
+  const shown = { left: at.left, top: at.top, width: W, height: H, borderRadius: 20, opacity: 1 };
 
   return createPortal(
     <>
@@ -95,7 +92,6 @@ export function ZoneCard({ wallId, anchor, onClose, onOpenClimb }: { wallId: str
         role="dialog"
         aria-label={wall?.name ?? 'Zone'}
         data-zone-card={wallId}
-        data-zone-open-list={open || undefined}
         className="vekt-glass-menu fixed z-50 overflow-hidden"
         initial={still ? { ...shown, opacity: 0 } : shut}
         animate={shown}
@@ -121,34 +117,24 @@ export function ZoneCard({ wallId, anchor, onClose, onOpenClimb }: { wallId: str
               ))}
             </div>
           </div>
-          {open ? (
-            <div data-zone-climbs className="vekt-glass-sep mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain">
-              {list.length === 0 ? (
-                <p className="px-4 py-3 text-[15px] text-[#9A99A2]">No climbs on it right now.</p>
-              ) : (
-                list.map((c) => <ClimbRow key={c.id} climb={c} status={sent.flashed?.has(c.id) ? 'Flashed' : sent.data?.has(c.id) ? 'Sent' : undefined} onTap={() => pick(c.id)} data={`zone-climb-${c.id}`} />)
-              )}
-            </div>
-          ) : (
-            <button
-              ref={first}
-              type="button"
-              data-zone-open
-              className="vekt-glass-row vekt-glass-sep mt-3 flex h-11 w-full cursor-pointer items-center px-4 text-left text-[15px] text-[#E4E3E8]"
-              onPointerDown={(e) => {
-                const r = e.currentTarget.getBoundingClientRect();
-                e.currentTarget.style.setProperty('--px', `${e.clientX - r.left}px`);
-                e.currentTarget.style.setProperty('--py', `${e.clientY - r.top}px`);
-                e.currentTarget.dataset.pressed = '1';
-              }}
-              onPointerUp={(e) => delete e.currentTarget.dataset.pressed}
-              onPointerLeave={(e) => delete e.currentTarget.dataset.pressed}
-              onClick={() => setOpen(true)}
-            >
-              <span className="flex-1">Show its climbs</span>
-              <RemixIcon name="arrowRightS" className="size-5 text-[#9A99A2]" />
-            </button>
-          )}
+          <button
+            ref={first}
+            type="button"
+            data-zone-open
+            className="vekt-glass-row vekt-glass-sep mt-3 flex h-11 w-full cursor-pointer items-center px-4 text-left text-[15px] text-[#E4E3E8]"
+            onPointerDown={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              e.currentTarget.style.setProperty('--px', `${e.clientX - r.left}px`);
+              e.currentTarget.style.setProperty('--py', `${e.clientY - r.top}px`);
+              e.currentTarget.dataset.pressed = '1';
+            }}
+            onPointerUp={(e) => delete e.currentTarget.dataset.pressed}
+            onPointerLeave={(e) => delete e.currentTarget.dataset.pressed}
+            onClick={() => (onClose(), onZone?.(wallId))}
+          >
+            <span className="flex-1">Show its climbs</span>
+            <RemixIcon name="arrowRightS" className="size-5 text-[#9A99A2]" />
+          </button>
         </motion.div>
       </motion.div>
     </>,
