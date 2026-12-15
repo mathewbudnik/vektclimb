@@ -4,9 +4,9 @@ import { useParams, useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { footRuleLabel, gradeLabelOf, type FootRuleKey, type SprayListItem, type SprayListPage } from '@vekt/shared';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { GRADE_CHIP, ROW_CHIP, SprayFrame, sprayTextButton, sprayTitleWeight, useSprayGlass } from './glass';
+import { GLASS_TAP, GRADE_CHIP, GlassConfirm, ROW_CHIP, SprayFrame, sprayTextButton, sprayTitleWeight, useSprayGlass } from './glass';
 import { GLASS_GROUP, LinkRow } from './glassRows';
-import { SwitchRow } from '../settings/rows';
+import { SwitchRow, fieldInput, fieldLabel } from '../settings/rows';
 import { pill } from '../design/pill';
 import { ShareNote, useShare } from '../feed/ShareNote';
 import { FIELD, TEXT_BUTTON } from '../lists/styles';
@@ -105,6 +105,8 @@ type Step = 'idle' | 'rename' | 'delete';
 
 function Controls({ page, offline, go, onOrder }: { page: SprayListPage; offline: boolean; go: (href: string) => void; onOrder: () => void }) {
   const actions = useListActions();
+  // Map-first: the kit's field, glass pills (Save filled) and the red glass confirm for Delete. Off: unchanged.
+  const glass = useSprayGlass();
   const [step, setStep] = useState<Step>('idle');
   const [name, setName] = useState(page.name);
   const [busy, setBusy] = useState(false);
@@ -136,15 +138,34 @@ function Controls({ page, offline, go, onOrder }: { page: SprayListPage; offline
 
   if (step === 'rename')
     return (
-      <form onSubmit={rename} className="flex flex-col gap-2 px-4 pb-3">
-        <label htmlFor="list-rename" className="text-[15px] font-medium">{copy.listNameLabel}</label>
-        <input id="list-rename" value={name} maxLength={40} autoComplete="off" onChange={(e) => setName(e.target.value)} className={`${FIELD} min-h-11`} />
+      <form onSubmit={rename} className={glass ? 'flex flex-col gap-2 px-4 pt-2 pb-3' : 'flex flex-col gap-2 px-4 pb-3'}>
+        <label htmlFor="list-rename" className={glass ? fieldLabel : 'text-[15px] font-medium'}>{copy.listNameLabel}</label>
+        <input id="list-rename" value={name} maxLength={40} autoComplete="off" onChange={(e) => setName(e.target.value)} className={glass ? fieldInput : `${FIELD} min-h-11`} />
         {error && <p role="alert" className="text-[15px]">{error}</p>}
         <div className="flex flex-wrap gap-2">
-          <button type="submit" disabled={off || !name.trim()} className={`${BTN} bg-fg text-bg`}>{copy.saveWord}</button>
-          <button type="button" disabled={busy} onClick={() => { setStep('idle'); setError(''); }} className={BTN}>{copy.cancel}</button>
+          <button type="submit" disabled={off || !name.trim()} className={glass ? `${GLASS_TAP} vekt-glass-fill` : `${BTN} bg-fg text-bg`}>{copy.saveWord}</button>
+          <button type="button" disabled={busy} onClick={() => { setStep('idle'); setError(''); }} className={glass ? GLASS_TAP : BTN}>{copy.cancel}</button>
         </div>
       </form>
+    );
+  if (step === 'delete' && glass)
+    return (
+      <div role="alert" className="flex flex-col gap-3 px-4 pt-1 pb-3">
+        <p className="text-[15px] leading-[1.4]">{copy.deleteAsk(benchmarks)}</p>
+        {error && <p className="text-[15px]">{error}</p>}
+        <GlassConfirm
+          yes={copy.deleteWord}
+          no={copy.cancel}
+          busy={busy}
+          onYes={() => {
+            if (!offline) void run(() => actions.remove(id), () => go(wallHref(page.wall.id)));
+          }}
+          onNo={() => {
+            setStep('idle');
+            setError('');
+          }}
+        />
+      </div>
     );
   if (step === 'delete')
     return (
