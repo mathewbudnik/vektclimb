@@ -10,6 +10,7 @@ describe('sheetOf: the sheet a path opens over the map', () => {
     expect(sheetOf('/feed')).toEqual({ kind: 'feed' });
     expect(sheetOf('/projects')).toEqual({ kind: 'projects' });
     expect(sheetOf('/lists')).toEqual({ kind: 'projects' });
+    expect(sheetOf('/lists/l1')).toEqual({ kind: 'projects', list: 'l1' });
     expect(sheetOf('/inbox')).toEqual({ kind: 'inbox' });
     expect(sheetOf('/settings')).toEqual({ kind: 'settings' });
     expect(sheetOf('/climb/c-12')).toEqual({ kind: 'climb', climbId: 'c-12' });
@@ -23,7 +24,7 @@ describe('sheetOf: the sheet a path opens over the map', () => {
   });
 
   it('the bare map and every page that is not a sheet: none', () => {
-    for (const p of ['/', '', '/constructor', '/__proto__', '/stack', '/lists/l1', '/settings/delete', '/spray/w1', '/spray/w1/holds', '/climb', '/gym', '/tv/sst', '/setter/sst', '/onboarding', '/lab/halftone-map'])
+    for (const p of ['/', '', '/constructor', '/__proto__', '/stack', '/lists/l1/x', '/settings/delete', '/spray/w1', '/spray/w1/holds', '/climb', '/gym', '/tv/sst', '/setter/sst', '/onboarding', '/lab/halftone-map'])
       expect(sheetOf(p), p).toBeNull();
   });
 
@@ -37,6 +38,7 @@ describe('sheetKey', () => {
     expect(sheetKey({ kind: 'feed' })).toBe('feed');
     expect(sheetKey({ kind: 'profile' })).toBe('profile');
     expect(sheetKey({ kind: 'profile', userId: 'u7' })).toBe('profile:u7');
+    expect(sheetKey({ kind: 'projects', list: 'l1' })).not.toBe(sheetKey({ kind: 'projects' }));
     expect(sheetKey({ kind: 'climb', climbId: 'a' })).not.toBe(sheetKey({ kind: 'climb', climbId: 'b' }));
   });
 });

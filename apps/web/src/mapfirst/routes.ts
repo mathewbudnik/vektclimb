@@ -6,7 +6,7 @@ export type SheetRoute =
   | { kind: 'you' }
   | { kind: 'profile'; userId?: string }
   | { kind: 'feed' }
-  | { kind: 'projects' }
+  | { kind: 'projects'; list?: string }
   | { kind: 'inbox' }
   | { kind: 'settings' }
   | { kind: 'climb'; climbId: string }
@@ -42,6 +42,8 @@ export function sheetOf(pathname: string): SheetRoute | null {
       return { kind: 'climb', climbId: id };
     case 'climber':
       return { kind: 'profile', userId: id };
+    case 'lists':
+      return { kind: 'projects', list: id };
     case 'session':
       return { kind: 'session', sessionId: id };
     case 'gym':
@@ -56,6 +58,8 @@ export function sheetKey(r: SheetRoute): string {
   switch (r.kind) {
     case 'profile':
       return r.userId ? `profile:${r.userId}` : 'profile';
+    case 'projects':
+      return r.list ? `projects:${r.list}` : 'projects';
     case 'climb':
       return `climb:${r.climbId}`;
     case 'session':

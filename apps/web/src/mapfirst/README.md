@@ -34,7 +34,7 @@ keeps the export and its props. Optional extra props are fine.
 | `mapfirst/sheets/ProfileSheet.tsx` | `/profile`, `/climber/$id` | `ProfileSheet(props: { userId?: string; onClose: () => void })`; no `userId` means the signed-in climber |
 | `mapfirst/sheets/SessionSheet.tsx` | `/session/$id` | `SessionSheet(props: { sessionId: string; onClose: () => void })` |
 | `mapfirst/sheets/FeedSheet.tsx` | `/feed` | `FeedSheet(props: { onClose: () => void })` |
-| `mapfirst/sheets/ProjectsSheet.tsx` | `/projects`, `/lists` | `ProjectsSheet(props: { onClose: () => void })` |
+| `mapfirst/sheets/ProjectsSheet.tsx` | `/projects`, `/lists`, `/lists/$id` | `ProjectsSheet(props: { onClose: () => void; list?: string })`: `list` (from `/lists/$id`) opens it on that list |
 | `mapfirst/sheets/InboxSheet.tsx` | `/inbox` | `InboxSheet(props: { onClose: () => void })` |
 | `mapfirst/sheets/SettingsSheet.tsx` | `/settings` | `SettingsSheet(props: { onClose: () => void })` |
 | `mapfirst/sheets/GymSheet.tsx` | `/gym/$slug` | `GymSheet(props: { slug: string; onClose: () => void })` |

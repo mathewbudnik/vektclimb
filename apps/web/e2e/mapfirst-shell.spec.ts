@@ -68,6 +68,18 @@ test('switch on: a link to /profile opens the sheet over the map, and Back close
   await expect(page.locator('[data-map-first-hud]')).not.toHaveAttribute('data-sheet-up', /.*/);
 });
 
+test('switch on: a link to one list opens the Projects sheet over the map, and Back closes it to the map', async ({ page }) => {
+  await serve(page);
+  await mapFirst(page);
+  await page.goto('/lists/l1');
+  await waitForMapReady(page);
+  await expect(page.locator('[data-sheet="projects"]')).toBeVisible();
+  await expect(tabBar(page)).toHaveCount(0);
+  await page.goBack();
+  await expect.poll(() => path(page)).toBe('/');
+  await expect(page.locator('[data-sheet]')).toHaveCount(0);
+});
+
 test('switch on: You, then Feed, then close lands on the map', async ({ page }) => {
   await serve(page);
   await mapFirst(page);

@@ -1,10 +1,10 @@
-// Stub from the map-first shell (2026-12-14): the sheet host opens this at /projects and /lists (lists live in it).
+// Stub from the map-first shell (2026-12-14): the sheet host opens this at /projects, /lists and /lists/$id (lists live in it).
 // The projects sheet is built on its own branch and replaces this file; keep the export and its props
 // (mapfirst/README.md).
 import { useState } from 'react';
 import { GlassSheet, SheetHeadButton, type Detent } from '../../design/sheetKit';
 
-export function ProjectsSheet({ onClose }: { onClose: () => void }) {
+export function ProjectsSheet({ onClose }: { onClose: () => void; list?: string }) {
   const [detent, setDetent] = useState<Detent>('half');
   const header = (
     <div className="flex items-center gap-3 px-5 pt-3 pb-1">

@@ -38,7 +38,7 @@ function RouteSheet({ route, onClose, onOpenClimb }: { route: SheetRoute; onClos
     case 'feed':
       return <FeedSheet onClose={onClose} />;
     case 'projects':
-      return <ProjectsSheet onClose={onClose} />;
+      return <ProjectsSheet list={route.list} onClose={onClose} />;
     case 'inbox':
       return <InboxSheet onClose={onClose} />;
     case 'settings':
