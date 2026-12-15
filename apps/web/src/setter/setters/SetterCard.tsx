@@ -12,7 +12,7 @@ const dot = 'shrink-0 rounded-full ring-1 ring-hair-strong';
 function Figure({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
-      <dd className="flex min-h-8 items-center gap-2 text-[22px] font-semibold leading-none tabular-nums">{children}</dd>
+      <dd className="flex min-h-8 items-center gap-2 text-[24px] font-[800] leading-none tabular-nums">{children}</dd>
       <dt className="text-[13px] text-fg-muted">{label}</dt>
     </div>
   );
@@ -39,9 +39,9 @@ function Gems({ gems }: { gems: SetterStats['gems'] }) {
 export function SetterCard({ setter }: { setter: SetterCardView }) {
   const s = setter.stats;
   return (
-    <li className="flex min-w-0 flex-col gap-4 rounded-2xl border border-hair p-4" data-setter={setter.staffId}>
+    <li className="flex min-w-0 flex-col gap-4 rounded-[14px] bg-white/[0.06] p-4" data-setter={setter.staffId}>
       <div>
-        <h2 className="truncate text-[17px] font-semibold">{setter.name}</h2>
+        <h2 className="truncate text-[20px] font-[800]">{setter.name}</h2>
         {!setter.onTeam && <p className="text-[13px] text-fg-muted">No longer on the team</p>}
       </div>
       <dl className="grid grid-cols-3 gap-3">

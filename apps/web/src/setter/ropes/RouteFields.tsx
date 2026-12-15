@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { anchorOfPlace, gradeLabelOf, type SetterClimb } from '@vekt/shared';
 import { SetterError } from '../api';
 import { layoutFor, saveRoute, useSetterRopes } from '../apiRopes';
-import { select } from '../fields';
+import { select, switchInput } from '../fields';
 
 type Props = { slug: string; wallId: string; climb: SetterClimb; readOnly: boolean; onSaved: () => void };
 
@@ -57,9 +57,9 @@ export function RouteFields({ slug, wallId, climb, readOnly, onSaved }: Props) {
               </select>
             )}
           </label>
-          <label className="flex min-h-11 items-center gap-3 text-[15px] font-semibold">
-            <input type="checkbox" className="size-5 accent-fg" disabled={busy} checked={facts.leadOnly} onChange={(e) => void save(own, e.target.checked)} />
+          <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-[15px] font-semibold">
             Lead only
+            <input type="checkbox" className={switchInput} disabled={busy} checked={facts.leadOnly} onChange={(e) => void save(own, e.target.checked)} />
           </label>
         </>
       )}

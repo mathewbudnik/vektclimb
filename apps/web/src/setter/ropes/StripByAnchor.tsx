@@ -1,7 +1,7 @@
 // Round 3, track R: strip every route on the picked anchors (Plastic's strip by anchors), with the same guard rules as
 // strip by colour. Asks once before it strips.
 import { useState } from 'react';
-import { pill } from '../../design/pill';
+import { Btn } from '../fields';
 import { SetterError } from '../api';
 import { stripAnchors } from '../apiRopes';
 import { AnchorPicker } from './AnchorPicker';
@@ -31,19 +31,19 @@ export function StripByAnchor({ setId, anchors, counts, onDone }: Props) {
   };
   return (
     <section aria-label="Strip by anchor" className="flex flex-col gap-2">
-      <h3 className="text-[15px] font-semibold">Strip by anchor</h3>
+      <h3 className="text-[17px] font-[800]">Strip by anchor</h3>
       <AnchorPicker anchors={anchors} picked={picked} counts={counts} disabled={busy} onChange={(p) => { setPicked(p); setSure(false); }} />
       {picked.length > 0 &&
         (sure ? (
           <div className="flex flex-wrap items-center gap-2" role="alert">
             <p className="text-[15px]">Strip {routes} {routes === 1 ? 'route' : 'routes'} from the map?</p>
-            <button type="button" className={pill} disabled={busy} onClick={() => void strip()}>Strip</button>
-            <button type="button" className="min-h-11 px-2 text-[15px] font-semibold text-fg-muted" onClick={() => setSure(false)}>Cancel</button>
+            <Btn kind="danger" disabled={busy} onClick={() => void strip()}>Strip</Btn>
+            <Btn onClick={() => setSure(false)}>Cancel</Btn>
           </div>
         ) : (
-          <button type="button" className={`${pill} self-start`} disabled={busy || routes === 0} onClick={() => setSure(true)}>
+          <Btn className="self-start" disabled={busy || routes === 0} onClick={() => setSure(true)}>
             Strip {routes} {routes === 1 ? 'route' : 'routes'} on {picked.length === 1 ? `anchor ${picked[0]}` : `${picked.length} anchors`}
-          </button>
+          </Btn>
         ))}
       {note && <p className="text-[15px] text-fg-muted" role="status">{note}</p>}
     </section>

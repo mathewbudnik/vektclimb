@@ -4,16 +4,13 @@ import { ROPE_GRADES, type SetterClimb, type SetterColor, type SetterDay, type S
 import { SetterError, useRefreshSetter, useSetterDay, useSetterGym } from '../api';
 import { changePair } from '../apiSwaps';
 import { kindOf, useSetterRopes } from '../apiRopes';
-import { chipTall } from '../fields';
+import { Btn, Choice } from '../fields';
 import { GRADES, gradeLabel } from '../grades';
 import { Sheet } from '../Sheet';
-import { primary } from '../SetterShell';
-import { GradeDot, Swatch } from '../Swatch';
+import { GradeDot } from '../Swatch';
 import { startColour, swapError } from './swaps';
 
 type Props = { slug: string; date: string; climb: SetterClimb; onClose: () => void; onDone: () => void };
-
-const chipWithSwatch = `${chipTall} inline-flex items-center gap-2`;
 
 export function ChangePairSheet(props: Props) {
   const { data: day } = useSetterDay(props.slug, props.date);
@@ -57,34 +54,21 @@ function ChangePairForm({ climb, day, colors, ropes, onClose, onDone }: Props & 
   const footer = (
     <div className="flex items-center justify-between gap-3">
       <GradeDot color={colors.find((c) => c.id === colorId)} grade={grade} kind={kind} size="md" />
-      <button type="button" className={primary} disabled={busy || !colorId || unchanged} onClick={() => void save()}>
+      <Btn kind="fill" disabled={busy || !colorId || unchanged} onClick={() => void save()}>
         Save
-      </button>
+      </Btn>
     </div>
   );
 
   return (
     <Sheet label="Change" onClose={onClose} footer={footer}>
-      <h2 className="flex items-center gap-2 text-[17px] font-semibold">
+      <h2 className="flex items-center gap-2 type-title">
         <GradeDot color={day.colors.find((c) => c.id === mine.colorId) ?? colors.find((c) => c.id === mine.colorId)} grade={mine.grade} kind={kind} size="md" />
         Change
       </h2>
       {error && <p className="text-[15px] font-semibold text-ink-vermilion-text" role="alert">{error}</p>}
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Colour">
-        {colors.map((c) => (
-          <button key={c.id} type="button" className={chipWithSwatch} aria-pressed={c.id === colorId} onClick={() => setColorId(c.id)}>
-            <Swatch color={c} small />
-            {c.name.toLowerCase()}
-          </button>
-        ))}
-      </div>
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Grade">
-        {grades.map((g) => (
-          <button key={g} type="button" className={chipTall} aria-pressed={g === grade} onClick={() => setGrade(g)}>
-            {gradeLabel(g, kind)}
-          </button>
-        ))}
-      </div>
+      <Choice label="Colour" value={colorId ?? ''} options={colors.map((c) => ({ value: c.id, label: c.name, hex: c.hex, hex2: c.hex2 }))} onChange={setColorId} />
+      <Choice label="Grade" scroll value={String(grade)} options={grades.map((g) => ({ value: String(g), label: gradeLabel(g, kind) }))} onChange={(v) => setGrade(Number(v))} />
     </Sheet>
   );
 }
