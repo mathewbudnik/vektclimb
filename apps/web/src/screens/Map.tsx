@@ -80,6 +80,10 @@ const NO_FLIPS = new Map<string, number>();
 const logFree = (size: [number, number], top: number): [number, number, number, number] =>
   window.matchMedia('(min-width: 1024px)').matches ? [0, top, size[0], size[1] - 40] : [0, top, size[0], size[1] * (1 - LOG_SHEET_FRAC)];
 
+/** Map-first: how long without a gesture before the HUD comes back even if the camera never reported its settle. */
+const HUD_BACKSTOP_MS = 1500;
+const GESTURE_EVENTS = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'touchstart', 'touchmove', 'touchend', 'wheel'] as const;
+
 export function MapScreen() {
   const { slug, info } = useGym();
   // Map-first draws this screen under its sheets too (/profile, /climb/$id…), where `/` has no match: no search then.
@@ -443,6 +447,24 @@ export function MapScreen() {
     calmTimer.current = setTimeout(() => setCalm(true), 300);
   }, []);
   useEffect(() => () => clearTimeout(calmTimer.current), []);
+  // A backstop for the HUD: a camera that missed a finger's lift never reports its settle, and the dock and gym pill would
+  // stay hidden for good (the glass-all freeze, all-missed-lift.mjs; the camera itself is the map renderer's to fix). A
+  // settle always comes within a second of the last touch (a fling glides 0.55 s, a pinch redraws after 0.22 s, then 0.3 s),
+  // so with no touch, press, drag or wheel anywhere for 1.5 s the HUD comes back regardless.
+  useEffect(() => {
+    if (!mapFirst || calm) return;
+    let timer = setTimeout(() => setCalm(true), HUD_BACKSTOP_MS);
+    const poke = (e: Event) => {
+      if (e.type === 'pointermove' && (e as PointerEvent).buttons === 0) return; // a mouse passing over is not a gesture
+      clearTimeout(timer);
+      timer = setTimeout(() => setCalm(true), HUD_BACKSTOP_MS);
+    };
+    for (const k of GESTURE_EVENTS) window.addEventListener(k, poke, { capture: true, passive: true });
+    return () => {
+      clearTimeout(timer);
+      for (const k of GESTURE_EVENTS) window.removeEventListener(k, poke, { capture: true });
+    };
+  }, [mapFirst, calm]);
   const [focusZone, setFocusZone] = useState<string | null>(null);
   // The mock-up's recentre button lets go of the tapped zone as it glides home (HalftoneMap.tsx onHome: setFocus(null)).
   const goHome = useCallback(() => {
