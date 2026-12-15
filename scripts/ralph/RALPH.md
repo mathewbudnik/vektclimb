@@ -5,7 +5,8 @@ You are one fresh iteration of a Ralph loop (https://github.com/snarktank/ralph)
 - `scripts/ralph/prd.json`: the stories, the branch, and the paths this loop must not touch (`doNotTouch`).
 - `scripts/ralph/progress.txt`: what earlier iterations learned. Read **Codebase Patterns** at the top first.
 - `git log --oneline -15`: what earlier iterations committed.
-- `docs/ralph/decide.md`: what earlier iterations parked for the owner.
+- `docs/ralph/decide.md`: the calls made for this loop (C1, C2, ...; stories cite them) and what earlier iterations parked for the owner.
+- `docs/ralph/audit.json`: the read-only audit the stories came from. A story's `audit` lists gap ids (for example `SOC-01`); read each gap's evidence, decision and fix there. The audit's own stills are in `docs/ralph/shots/audit-*/` (local only, never commit them).
 
 Two ways this file is used:
 
@@ -15,12 +16,12 @@ Two ways this file is used:
 ## Rules that hold in every iteration
 
 1. **Branch.** `git rev-parse --abbrev-ref HEAD` must equal `branchName` in prd.json. If it doesn't, stop and say so. Never check out, create or reset a branch. Never touch `main`.
-2. **Lane.** Another session is building the map-first map at the same time. Never edit a path in prd.json `doNotTouch`. You may import from those paths and use their components (the glass kit, `mapFirstOn()`, `accentFor`), but not change them. If a story can't be done without editing one, park it.
-3. **Written decisions only.** The look comes from `DESIGN.md` (the "2026-12-14: map-first climber app" section and the type lines under "Tokens & Surfaces"; lines marked *Superseded* are history) and the decisions quoted in the story's `source`. The model for a page body is `apps/web/src/you/YouView.tsx`. If the story needs a visual or product call that nothing written settles, park it (below). Don't invent a look.
-4. **Behind the switch.** The map-first look stays behind `?mapfirst=1` (`mapFirstOn()` in `apps/web/src/map/mapFirst.ts`) until the other session's build step 13. A look change to a screen that also exists with the switch off goes behind the switch: see Codebase Patterns for the two ways used so far. A fix that is right in both looks (a missing state, a label, contrast, a console error, type under 12 px) needs no switch.
+2. **Lane.** Another session is building the map-first map at the same time. Never edit a path in prd.json `doNotTouch`, unless it is listed in `allowedExceptions`. You may import from those paths and use their components (the glass kit, `mapFirstOn()`, `accentFor`), but not change them. If a story can't be done without editing one, park it.
+3. **Written decisions only.** The look comes from `DESIGN.md` (the "2026-12-14: map-first climber app" section and the type lines under "Tokens & Surfaces"; lines marked *Superseded* are history) and the decisions quoted in the story's `source`, which include the calls logged in `docs/ralph/decide.md` under "Calls made for this loop". The model for a page body is `apps/web/src/you/YouView.tsx`. If the story needs a visual or product call that nothing written settles, park it (below). Don't invent a look.
+4. **Behind the switch.** The map-first look stays behind `?mapfirst=1` (`mapFirstOn()` in `apps/web/src/map/mapFirst.ts`) until the other session's build step 13. A look change to a screen that also exists with the switch off goes behind the switch. Once R07 has landed, gate only through `apps/web/src/design/climberLook.ts` (`climberLook()`, `climberScope()`) and the classes and controls it documents, never a new copy of the colours or a direct `mapFirstOn()` call in a screen; see Codebase Patterns. A fix that is right in both looks (a missing state, a label, contrast, a console error, type under 12 px) needs no switch.
 5. **Hard rules** (from `CLAUDE.md`): no push, no deploy, no remote D1, no migrations, no Plastic or Kaya calls, no secrets in files or reports, never bare `git stash`. A story that needs one of these is parked.
 6. **One server at a time; this laptop has 16 GB and other sessions run on it.**
-   - Stills: `node scripts/ralph/capture.mjs docs/ralph/capture/<ID>.mjs` starts its own Vite on port 5401 and stops it when done.
+   - Stills: `node scripts/ralph/capture.mjs docs/ralph/capture/<ID>.mjs` starts its own Vite on port 5401 and stops it when done. Keep a story to about 20 shots per size; a run over about 8 minutes hits the 10-minute command limit, so split the module or pass shot names (`capture.mjs <module> name1 name2`). The audit's modules in `docs/ralph/capture/audit-*.mjs` have working mocks for most screens: copy from them.
    - End-to-end: `npx playwright test -c playwright.ralph.config.ts <spec> --project=mobile` (then `--project=desktop`), port 4401, two workers.
    - Unit tests: `cd apps/web && npx vitest run --maxWorkers=2 <files>`; the whole web suite only before a commit.
    - Before you finish, `lsof -nP -iTCP:5401 -iTCP:4401 -sTCP:LISTEN` must print nothing that you started.
@@ -46,7 +47,7 @@ You did not write this change. Your job is to find what is wrong with it before 
 
 1. `git status --short` and `git diff` (and untracked files). Every changed path must belong to the story; none may be in `doNotTouch`; no secrets; no stray files.
 2. Re-run the implementer's checks yourself: tsc, the unit tests it names, the e2e spec on both projects, and the capture module. Don't trust the report.
-3. Open every still. Check each acceptance criterion against the still or the code, one by one. Check the written decisions the story cites, and these on every screen it touched: no text under 12 px, Remix icons only, no indigo as the climber accent with the switch on, tap targets at least 44 px, every state present, no layout shift when data arrives, Back returns where you were.
+3. Open every still. Check each acceptance criterion against the still or the code, one by one. Check the written decisions the story cites, and these on every screen it touched: with the switch off, the screen looks as it did before (compare with the audit still) unless the story says otherwise; no text under 12 px, Remix icons only, no indigo as the climber accent with the switch on, tap targets at least 44 px, every state present, no layout shift when data arrives, Back returns where you were.
 4. Pass only if every criterion holds and every check is green. Otherwise list each problem with the file:line or still that shows it and what done looks like.
 5. On a pass: **Commit** (below). On a fail: change nothing and report.
 

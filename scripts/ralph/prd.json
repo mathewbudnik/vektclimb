@@ -1,0 +1,1158 @@
+{
+  "project": "VEKT",
+  "branchName": "claude/ralph-vect-component-build-248093",
+  "base": "claude/map-port at 87a0bd83 (map-first map, glass kit, Bricolage, dark only, You view)",
+  "description": "Climber screens off the map, brought up to the 2026-12-14 map-first decisions and the 2026-12-14 scope cut, plus missing states and fixes. Built from the read-only audit in docs/ralph/audit.json (127 gaps, ids like SOC-01). Each story's `audit` lists the gaps it closes: read their evidence, decision and fix there. Calls nothing written settles were made once, before the loop, in docs/ralph/decide.md (C1 to C16); stories cite them in `source`.",
+  "doNotTouch": [
+    "apps/web/src/map/**",
+    "apps/web/src/screens/Map.tsx",
+    "apps/web/src/lab/**",
+    "apps/web/src/you/**",
+    "apps/web/src/setter/**",
+    "apps/web/src/climb/**",
+    "apps/web/src/stack/**",
+    "apps/web/src/helix/**",
+    "apps/web/src/native/**",
+    "apps/web/src/sent/**",
+    "apps/web/src/profile/dna/**",
+    "apps/web/src/profile/helix/**",
+    "apps/web/src/profile/TrophyCase.tsx",
+    "apps/web/src/profile/progress/progress.css",
+    "apps/web/src/screens/Profile.tsx",
+    "apps/web/src/screens/YouRoute.tsx",
+    "apps/web/src/router.tsx",
+    "apps/web/src/main.tsx",
+    "apps/web/src/styles/**",
+    "apps/web/src/design/Frame.tsx",
+    "apps/web/src/design/TabBar.tsx",
+    "apps/web/src/design/GlassButton.tsx",
+    "apps/web/src/design/GlassMenu.tsx",
+    "apps/web/src/design/glass.css",
+    "apps/web/src/design/glassKit.test.ts",
+    "apps/web/src/design/aceternity/**",
+    "apps/web/src/design/press.ts",
+    "apps/web/src/design/haptics.ts",
+    "apps/web/src/design/sheetDetents.ts",
+    "apps/web/src/design/wallAccent.ts",
+    "apps/web/src/design/themeMode.ts",
+    "apps/web/src/design/useDomTheme.ts",
+    "apps/web/src/design/pill.ts",
+    "apps/web/src/gym/GymPicker.tsx",
+    "apps/web/src/safety/PersonMenu.tsx",
+    "apps/web/src/log/**",
+    "apps/web/src/projects/**",
+    "apps/web/src/spray/PhotoViewer.tsx",
+    "apps/web/src/spray/ProblemSetter.tsx",
+    "apps/web/src/spray/HoldEditor.tsx",
+    "apps/web/src/spray/holdDetector.ts",
+    "apps/web/src/spray/holdModel.worker.ts",
+    "packages/shared/src/index.ts",
+    "packages/shared/src/api.ts",
+    "packages/shared/src/wallTable.ts",
+    "packages/shared/src/wallNames.ts",
+    "packages/shared/src/gyms.ts",
+    "packages/shared/src/progress.ts",
+    "apps/worker/migrations/**",
+    "apps/worker/src/plastic/**",
+    "apps/worker/src/sync/**",
+    "apps/worker/src/progress.ts",
+    "apps/worker/src/ratings.ts",
+    "apps/worker/src/routes/gym.ts",
+    "apps/worker/src/routes/progress.ts",
+    "apps/worker/src/routes/sent.ts",
+    "apps/worker/src/routes/climb.ts",
+    "apps/worker/wrangler.toml",
+    "apps/worker/wrangler.jsonc",
+    "apps/worker/.dev.vars",
+    "apps/web/e2e/fixtures/**",
+    "apps/web/e2e/map*.spec.ts",
+    "apps/web/e2e/you*.spec.ts",
+    "apps/web/e2e/petal*.spec.ts",
+    "apps/web/e2e/theme-shots.spec.ts",
+    "playwright.config.ts",
+    "package.json",
+    "package-lock.json",
+    "docs/STATUS.md",
+    "docs/DESIGN_HANDOFF.md",
+    "docs/plan/**",
+    "docs/screenshots/**",
+    "DESIGN.md",
+    "CLAUDE.md",
+    "AGENTS.md",
+    ".claude/**"
+  ],
+  "allowedExceptions": [
+    "apps/web/src/log/TickMoment.tsx",
+    "apps/web/src/log/SendGauge.tsx",
+    "apps/web/src/projects/ProjectsScreen.tsx"
+  ],
+  "userStories": [
+    {
+      "id": "R01",
+      "title": "Parked-features list; the Feed stops offering crews",
+      "description": "Add one parked list the web and the worker both read. packages/shared/src/parked.ts: PARKED = ['crews','divisions','trophies','faNaming'] as const, type ParkedFeature, and isParked(feature, unparked?: readonly string[]) where `unparked` switches single features back on (tests, e2e). Export it through a new \"./parked\" entry in packages/shared/package.json `exports`; do not edit packages/shared/src/index.ts (the other session owns it). In the web app add apps/web/src/parked.ts: parked(feature) = isParked(feature, the comma list in localStorage `vekt.unpark`). Then in the Feed, while crews are parked: drop Crew from the view tabs, and read a remembered `vekt.feedView=crew` or `?view=crew` as Following. That also covers the /crew redirect in router.tsx (it lands on /feed?view=crew), so router.tsx stays as it is. Keep CrewJoin and the crew view code.",
+      "source": [
+        "Owner scope cut 2026-12-14 (memory vekt-scope-cut-1214): crews, divisions, trophies and first-ascent naming are parked; code, tables and tests stay; entry points leave the screens and are collected behind one switch or list. Feed with fist bumps, territory, level and XP stay."
+      ],
+      "audit": [
+        "XC-03",
+        "SOC-01"
+      ],
+      "files": [
+        "packages/shared/src/parked.ts",
+        "packages/shared/src/parked.test.ts",
+        "packages/shared/package.json",
+        "apps/web/src/parked.ts",
+        "apps/web/src/screens/Feed.tsx",
+        "apps/web/src/feed/feed.test.tsx",
+        "apps/web/e2e/crew.spec.ts",
+        "apps/web/e2e/shell.spec.ts"
+      ],
+      "acceptanceCriteria": [
+        "isParked('crews') is true; isParked('crews', ['crews']) is false; unit tests cover every parked feature and the override",
+        "With crews parked, /feed shows only the Following and This gym tabs, with the switch on and off",
+        "/feed?view=crew and a stored vekt.feedView=crew both open Following, with no console error",
+        "localStorage vekt.unpark=crews brings the Crew tab and its create/join panel back; any e2e spec that tests the crew view sets it and still passes",
+        "feed.test.tsx covers parked and unparked",
+        "Stills: /feed signed in (phone, desktop) and /feed?view=crew landing on Following"
+      ],
+      "priority": 1,
+      "passes": false,
+      "parked": false,
+      "notes": ""
+    },
+    {
+      "id": "R02",
+      "title": "Divisions leave the feed",
+      "description": "While divisions are parked, the worker's feed milestones skip promotion events (keep promotionEvents; give the builder an `unparked` option so the test can switch divisions back on), and the web WeekCard drops its division line ('Moved up to ...').",
+      "source": [
+        "Scope cut 2026-12-14 (as R01)"
+      ],
+      "audit": [
+        "SOC-02",
+        "XC-06"
+      ],
+      "files": [
+        "apps/worker/src/feed/milestones.ts",
+        "apps/worker/test/feed-milestones.test.ts",
+        "apps/web/src/feed/cards/WeekCard.tsx",
+        "apps/web/src/feed/feed.test.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Worker test: the feed has no 'promotion' milestones by default, and has them with divisions unparked",
+        "WeekCard shows no division line by default and shows it with divisions unparked (unit test)",
+        "Worker typecheck (cd apps/worker && npx tsc -p . --noEmit) and the worker test pass",
+        "Stills: the feed with a week card and a milestone card, switch on"
+      ],
+      "priority": 2,
+      "passes": false,
+      "parked": false,
+      "notes": ""
+    },
+    {
+      "id": "R03",
+      "title": "First-ascent naming and the TV's parked panels",
+      "description": "While FA naming is parked, session cards drop the 'Named the FA on ...' line (the worker field can stay). On the gym TV, hide the Crews panel while crews are parked and the First ascents panel while FA naming is parked.",
+      "source": [
+        "Scope cut 2026-12-14 (as R01)"
+      ],
+      "audit": [
+        "SOC-03",
+        "XC-06"
+      ],
+      "files": [
+        "apps/web/src/feed/cards/SessionCard.tsx",
+        "apps/web/src/feed/feed.test.tsx",
+        "apps/web/src/tv/Tv.tsx"
+      ],
+      "acceptanceCriteria": [
+        "A session card with faNames shows no FA naming line by default, and shows it with faNaming unparked (unit test)",
+        "/tv/sst shows no Crews and no First ascents panel by default; both come back when unparked",
+        "Stills: a feed card that has FA names (phone, desktop); /tv/sst at desktop only"
+      ],
+      "priority": 3,
+      "passes": false,
+      "parked": false,
+      "notes": ""
+    },
+    {
+      "id": "R04",
+      "title": "Divisions and crews leave the remaining entry points",
+      "description": "While divisions are parked: GameGate sends /stack to the map (/), and the tick moment hides its division row. Onboarding's third how-to panel is reworded to cover XP, levels and bounties, naming no division, league or crew, in plain specific words (the owner dislikes slogans and AI one-liners). Restore says 'bring back your name and sends' while crews are parked. Keep every code path.",
+      "source": [
+        "Scope cut 2026-12-14 (as R01)",
+        "Memory vekt-no-ai-one-liners: plain specific wording"
+      ],
+      "audit": [
+        "XC-05",
+        "FRD-16"
+      ],
+      "files": [
+        "apps/web/src/gym/GameGate.tsx",
+        "apps/web/src/log/TickMoment.tsx",
+        "apps/web/src/screens/Onboarding.tsx",
+        "apps/web/src/screens/Restore.tsx",
+        "apps/web/e2e/onboarding.spec.ts"
+      ],
+      "acceptanceCriteria": [
+        "/stack lands on / with the switch on and off; with vekt.unpark=divisions it shows Divisions again",
+        "The tick moment after a send shows no division row (unit test)",
+        "Onboarding how-to panel 3 names no division, league or crew; onboarding e2e spec updated and passing on both projects",
+        "Restore's copy names no crew while crews are parked",
+        "Stills: onboarding how-to panel 3, /restore, and where /stack lands"
+      ],
+      "priority": 4,
+      "passes": false,
+      "parked": false,
+      "notes": ""
+    },
+    {
+      "id": "R05",
+      "title": "Settings stops offering crews and divisions",
+      "description": "While crews are parked, Settings hides its Crew section (leave settings/CrewSettings.tsx untouched) and the name-privacy note stops mentioning crews. In the notification settings, hide 'A crewmate sends' while crews are parked and label the week-end switch 'Week ends: bounties' while divisions are parked (bounty pushes still use it).",
+      "source": [
+        "Scope cut 2026-12-14 (as R01)",
+        "docs/ralph/decide.md C8"
+      ],
+      "audit": [
+        "XC-04",
+        "YOU-11",
+        "YOU-12"
+      ],
+      "files": [
+        "apps/web/src/screens/Settings.tsx",
+        "apps/web/src/push/NotificationSettings.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Settings has no Crew section by default and has it with vekt.unpark=crews",
+        "Notification settings show no crewmate-send switch and the week-end switch reads 'Week ends: bounties'; both revert when unparked",
+        "No crew wording in the name-privacy note while crews are parked",
+        "Stills: Settings top and the notification section, switch on, phone and desktop"
+      ],
+      "priority": 5,
+      "passes": false,
+      "parked": false,
+      "notes": ""
+    },
+    {
+      "id": "R06",
+      "title": "The inbox stops listing league results and crew sends",
+      "description": "Worker: while divisions are parked, no league_week inbox items or pushes; while crews are parked, no crew_send items or pushes; the unread count matches the list. The respect notification reads '{name} gave you respect' (lower case, like the feed). Web: the three Inbox ledes (list, empty, signed out) drop 'league results and crew sends'.",
+      "source": [
+        "Scope cut 2026-12-14 (as R01)"
+      ],
+      "audit": [
+        "XC-07",
+        "SOC-20",
+        "SOC-22"
+      ],
+      "files": [
+        "apps/worker/src/inbox/items.ts",
+        "apps/worker/src/push/sweep.ts",
+        "apps/worker/test/inbox-items.test.ts",
+        "apps/worker/test/push-sweep.test.ts",
+        "apps/worker/test/inbox-social.test.ts",
+        "apps/web/src/screens/Inbox.tsx",
+        "apps/web/e2e/inbox.spec.ts"
+      ],
+      "acceptanceCriteria": [
+        "Worker tests: parked kinds are left out of items, unread and pushes by default, and come back with the features unparked",
+        "Respect item text is '{name} gave you respect'; tests updated",
+        "Inbox ledes name no league or crew",
+        "Inbox e2e spec passes on both projects",
+        "Stills: inbox with items, empty and signed out"
+      ],
+      "priority": 6,
+      "passes": false,
+      "parked": false,
+      "notes": ""
+    },
+    {
+      "id": "R07",
+      "title": "Climber look, part 1: the turquoise accent off the map, starting with the Feed",
+      "description": "Build the single switch point for the new climber look, outside the other session's files, and apply it to the Feed.\n- apps/web/src/design/climberLook.ts: climberLook() returns mapFirstOn() (build step 13 changes this one line); climberScope() returns { 'data-climber-look': '' } when on, else {}, to spread on a climber screen's root element; it imports './climber.css'.\n- apps/web/src/design/climber.css: one rule on html that applies while any element with data-climber-look is in the page, e.g. `html:has([data-climber-look]):root`, so portalled sheets and menus repaint too, and specific enough to beat the beta [data-accent] blocks and the dark theme block (check the computed values, not the selector). It sets --indigo, --bar and --ink-yours-text to #79C1B4 (accentFor('turquoise','medium')), --accent-mark to #579388 (accentFor('turquoise','top'), so a white switch knob keeps 3.5:1), --yours-tint to color-mix(in srgb, #79C1B4 16%, var(--bg)) and --on-accent to #1A1A1A. It also defines `.vekt-t800` (font-weight 800) under the same scope only; tokens.css caps font-bold and font-extrabold at 600 and must stay that way.\n- climberLook.test.ts: the hexes equal accentFor's output, and climberScope() is empty with the switch off.\n- Feed: climberScope() on its root. Your own ink (feed/cards/parts.tsx inkOf for you and your Avatar) follows the accent.\nRecord the pattern in progress.txt Codebase Patterns: every later climber-look story uses climberScope() and these variables, never its own copy of the colours.",
+      "source": [
+        "DESIGN.md 2026-12-14 map-first section: the accent follows the wall you are on (climber side); DESIGN.md:54 indigo superseded for the climber app, the setter side keeps indigo",
+        "docs/ralph/decide.md C1 (gym-level turquoise off the map), C2 (your own ink follows the accent), C3 (the climber accent wins over the beta accent with the switch on)"
+      ],
+      "audit": [
+        "SOC-04",
+        "SOC-05",
+        "XC-16",
+        "FRD-19"
+      ],
+      "files": [
+        "apps/web/src/design/climberLook.ts",
+        "apps/web/src/design/climber.css",
+        "apps/web/src/design/climberLook.test.ts",
+        "apps/web/src/screens/Feed.tsx",
+        "apps/web/src/feed/cards/parts.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Switch on: the Feed's active tab underline, given Respect, Congratulated, Take it back and Sign in are turquoise, with #1A1A1A text on filled buttons; the capture's act() reads computed colours and finds no #6F00FF, #7C1FFF or #B38BFF on any Feed element",
+        "Switch on: a menu or sheet opened from the Feed is turquoise too",
+        "Switch on: a setter page (/setter, with the setter mocks from the audit's you-pages module) still computes indigo",
+        "Switch off: the Feed matches docs/ralph/shots/audit-social/feed-following-390.jpg (indigo)",
+        "With localStorage vekt.accent (or whatever design/accent.ts stores) set to Momentum, the Feed is still turquoise with the switch on",
+        "Stills: Feed signed in, switch on and off, phone and desktop"
+      ],
+      "priority": 7,
+      "passes": false,
+      "parked": false,
+      "notes": ""
+    },
+    {
+      "id": "R08",
+      "title": "Climber look, part 2: glass one-off controls, the grow press and a shared Back",
+      "description": "- apps/web/src/design/ClimberControls.tsx: GlassAction, a capsule that renders GlassButton shape='capsule' when climberLook() is on and the existing `pill` (design/pill.ts) button when off, with the same props either way so call sites don't branch; and BackControl, a round 44 px GlassButton with the Remix arrowLeft (or close) icon and an aria-label that goes back with router.history.canGoBack() like spray/SprayBack.tsx and otherwise to a fallback route, rendering today's plain arrow button when the switch is off.\n- In design/climber.css, under the climber scope only: .vekt-cta, .vekt-chip and the hairline pill grow to about 1.08 and brighten while pressed and spring back (match design/press.ts timing); with prefers-reduced-motion only the brightening stays. The setter side keeps its 0.97 shrink.\n- Feed: 'Try again' and 'Show older' become GlassAction; the bell sits in Glass the way Map.tsx does, and InboxBell stops shrinking inside it.",
+      "source": [
+        "DESIGN.md 2026-12-14: liquid glass on the controls, middle strength, no outline borders; every press grows about 1.08, brightens and springs back; with reduced motion only the brightening stays",
+        "docs/ralph/decide.md C5 (glass on one-off and floating controls; the primary action of a form or sheet stays one filled accent pill; repeated per-card controls stay plain with the grow press)"
+      ],
+      "audit": [
+        "SOC-08",
+        "FRD-21",
+        "YOU-02",
+        "XC-24",
+        "FRD-20",
+        "SOC-12"
+      ],
+      "files": [
+        "apps/web/src/design/ClimberControls.tsx",
+        "apps/web/src/design/ClimberControls.test.tsx",
+        "apps/web/src/design/climber.css",
+        "apps/web/src/screens/Feed.tsx",
+        "apps/web/src/inbox/InboxBell.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Unit test: BackControl goes back when the router can go back and to the fallback otherwise; GlassAction renders a glass button with the switch on and the pill with it off",
+        "Switch on: Feed's Try again and Show older are glass capsules at least 44 px tall; the bell is in glass and does not shrink when pressed",
+        "Switch on: holding a .vekt-cta on the Feed computes a scale of about 1.08; on a setter page it still shrinks; with reduced motion there is no scale change",
+        "Switch off: Feed controls look as before",
+        "Stills: feed error (Try again), feed with Show older, a pressed .vekt-cta (mouse held down in act())"
+      ],
+      "priority": 8,
+      "passes": false,
+      "parked": false,
+      "notes": ""
+    },
+    {
+      "id": "R09",
+      "title": "Feed: every state says what is true",
+      "description": "- apps/web/src/design/SignedOut.tsx: SignedOutBlock, one sentence plus one primary to /onboarding ('Sign in' when signed out, 'Finish profile' when the profile is unfinished), and LoadError, one sentence plus a GlassAction 'Try again'.\n- Feed uses them: signed out and unfinished profile each get one sentence saying why; a view with no cards and no suggestions says so for that view (for example 'No sessions at Silver Street in the last four weeks.') in place of the bare end line; with the switch on, empty Following drops the purple halftone PhotoHeader; the card stat values use .vekt-t800.",
+      "source": [
+        "DESIGN.md 2026-12-14 (sheets and pages: plain, no halftone band) and docs/ralph/decide.md C12, C4",
+        "Memory vekt-feels-vibe-coded (2026-12-09): stuck screens and missing flows make the app feel unfinished; every state needs a designed answer"
+      ],
+      "audit": [
+        "FRD-17",
+        "SOC-06",
+        "SOC-07",
+        "SOC-10",
+        "SOC-14"
+      ],
+      "files": [
+        "apps/web/src/design/SignedOut.tsx",
+        "apps/web/src/design/SignedOut.test.tsx",
+        "apps/web/src/screens/Feed.tsx",
+        "apps/web/src/feed/feed.test.tsx",
+        "apps/web/src/feed/cards/parts.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Feed states, each with one sentence and at most one primary: signed out, unfinished profile, load error, empty Following with suggestions, empty Following without, empty This gym",
+        "feed.test.tsx has a case per state",
+        "Switch on: empty Following has no halftone photo band; stat values compute weight 800",
+        "Stills: each state, phone and desktop"
+      ],
+      "priority": 9,
+      "passes": false,
+      "parked": false,
+      "notes": ""
+    },
+    {
+      "id": "R37",
+      "title": "The social line names who gave respect",
+      "description": "The worker returns the first respecter shown name with each session card respect count (respecting showName and blocks), the card schema in packages/shared/src/feed.ts carries it, and the card social line reads for example 'Sam R. and 3 others gave respect' (one respecter: 'Sam R. gave respect'; a hidden name falls back to the count line).",
+      "source": [
+        "Feed spec 2026-12-06 (docs/superpowers/specs, cited in audit SOC-13): the social line names who reacted, Strava-style"
+      ],
+      "audit": [
+        "SOC-13"
+      ],
+      "files": [
+        "apps/worker/src/feed/reactions.ts",
+        "apps/worker/test/feed-reactions.test.ts",
+        "packages/shared/src/feed.ts",
+        "apps/web/src/feed/Respect.tsx",
+        "apps/web/src/feed/feed.test.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Worker test: the first respecter name comes back, a blocked or hidden-name respecter is never named",
+        "Web test: the social line for 0, 1 and 4 respecters",
+        "Stills: feed cards with 1 and 4 respecters, phone and desktop"
+      ],
+      "priority": 9.5,
+      "passes": false,
+      "parked": false,
+      "notes": ""
+    },
+    {
+      "id": "R10",
+      "title": "Report sheet: one filled Send, the check on the left, a real note field",
+      "description": "In safety/ReportSheet.tsx only: Send is the sheet's one filled accent pill, disabled until a reason is picked; with the switch on, each reason row shows a Remix check on the left when picked (keep role=radio and data-reason); the note is a rounded bordered field like the comment box (sessions/Comments.tsx); the step shown after sending has one filled Done. The Sheet chrome in safety/PersonMenu.tsx is not touched (it is shared with the map's sheets).",
+      "source": [
+        "DESIGN.md 2026-12-14: sheets have one filled primary action; menus put a checkmark on the left for the active item"
+      ],
+      "audit": [
+        "GYM-03",
+        "SOC-32",
+        "SOC-33"
+      ],
+      "files": [
+        "apps/web/src/safety/ReportSheet.tsx",
+        "apps/web/src/safety/ReportSheet.test.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Send is filled and disabled until a reason is picked; picked reason shows a check on the left (switch on)",
+        "The note field has a visible rounded border and a 44 px minimum height",
+        "Unit tests updated; existing data-reason hooks kept",
+        "Stills: report sheet opened from a list page and from a session: nothing picked, picked, sent; switch on and off"
+      ],
+      "priority": 10,
+      "passes": false,
+      "parked": false,
+      "notes": ""
+    },
+    {
+      "id": "R11",
+      "title": "Feed and session menus in the one menu layout",
+      "description": "With the switch on: the ... on your own session (feed card and session page) opens GlassMenu anchored by boxOf(the trigger), with one 'Private' item checked when the session is private and a trailing Remix icon; a climb's ... on the session page opens GlassMenu with Edit and Delete, each ending in a Remix icon (deleteBin exists; if no pencil icon exists, append one to the end of REMIX in design/remixIcons.tsx, from Remix 'edit-line'). Delete still opens DeleteConfirm. Keep data-ascent-menu and the menuitem names the tests use. Switch off: today's dropdowns.",
+      "source": [
+        "DESIGN.md 2026-12-14: menus use one layout everywhere (check left, label, quiet detail, Remix icon at the end, hairlines)"
+      ],
+      "audit": [
+        "SOC-09",
+        "SOC-17",
+        "XC-10"
+      ],
+      "files": [
+        "apps/web/src/feed/cards/SessionCard.tsx",
+        "apps/web/src/sessions/AscentMenu.tsx",
+        "apps/web/src/sessions/AscentMenu.test.tsx",
+        "apps/web/src/design/remixIcons.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Switch on: both menus are GlassMenu with trailing Remix icons; Escape and a tap outside close them and focus returns to the ...",
+        "Private toggles from the menu and the check follows it",
+        "Unit tests pass; switch off unchanged",
+        "Stills: both menus open, switch on and off, phone and desktop"
+      ],
+      "priority": 11,
+      "passes": false,
+      "parked": false,
+      "notes": ""
+    },
+    {
+      "id": "R12",
+      "title": "You pages: load errors and unfinished profiles say what is true",
+      "description": "Using SignedOutBlock and LoadError (design/SignedOut.tsx from R09): a failed /api/me shows 'Couldn't load your account.' with Try again (me.refetch) on Projects, Lists, Settings and Delete account, before any signed-out branch; a signed-in climber with an unfinished profile sees 'Finish your profile ...' with Finish profile, not the signed-out text (Settings keeps MapFirstAccount below it). Signed out keeps its meaning.",
+      "source": [
+        "Memory vekt-feels-vibe-coded: every state needs a designed answer"
+      ],
+      "audit": [
+        "YOU-01",
+        "YOU-04",
+        "YOU-13",
+        "YOU-17",
+        "FRD-17"
+      ],
+      "files": [
+        "apps/web/src/projects/ProjectsScreen.tsx",
+        "apps/web/src/lists/ListsScreen.tsx",
+        "apps/web/src/screens/Settings.tsx",
+        "apps/web/src/screens/DeleteAccount.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Each of the four pages shows the right block for: /api/me failing, unfinished profile, signed out",
+        "Unit tests for the new branches",
+        "Stills: each page in those three states, phone and desktop"
+      ],
+      "priority": 12,
+      "passes": false,
+      "parked": false,
+      "notes": ""
+    },
+    {
+      "id": "R13",
+      "title": "You pages in the climber look: turquoise, glass Back, one centred column",
+      "description": "Projects, Lists, a list, Settings and Delete account: climberScope() on each body; BackControl in Frame's `back` slot, with each page's current fallback; with the switch on, one centred column on desktop (mx-auto, the You body's max width) so the bands and rows line up with You; the list title and the Projects numbers use .vekt-t800.",
+      "source": [
+        "docs/ralph/decide.md C1, C4, C5",
+        "DESIGN.md 2026-12-14 (glass controls; You follows Strava's profile)"
+      ],
+      "audit": [
+        "YOU-02",
+        "YOU-03",
+        "YOU-09",
+        "YOU-27"
+      ],
+      "files": [
+        "apps/web/src/projects/ProjectsScreen.tsx",
+        "apps/web/src/lists/ListsScreen.tsx",
+        "apps/web/src/lists/ListPage.tsx",
+        "apps/web/src/screens/Settings.tsx",
+        "apps/web/src/screens/DeleteAccount.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Switch on: no computed indigo on the five pages; Back is a 44 px glass round control that returns to the screen you came from, or the fallback on a direct load",
+        "Switch on, 1280: all five bodies are centred at the same width as You",
+        "Switch off: unchanged",
+        "Stills: each page, switch on, phone and desktop; one page with the switch off"
+      ],
+      "priority": 13,
+      "passes": false,
+      "parked": false,
+      "notes": ""
+    },
+    {
+      "id": "R14",
+      "title": "Lists and a list: glass actions, a 44 px owner link",
+      "description": "With the switch on: 'New list' is a GlassAction and the form's Create stays the one filled primary; on a list, Share, Rename and Delete are GlassAction, the rename form's Save is the filled primary, and the delete confirm's Delete is a glass capsule with a red label. Remove on rows and 'Report this list' stay quiet text. The 'By Ada' owner link gets a hit area at least 44 px tall without changing its text size (both looks).",
+      "source": [
+        "docs/ralph/decide.md C5",
+        "DESIGN.md 2026-12-14 glass controls"
+      ],
+      "audit": [
+        "YOU-05",
+        "YOU-07",
+        "YOU-06"
+      ],
+      "files": [
+        "apps/web/src/lists/ListsScreen.tsx",
+        "apps/web/src/lists/ListPage.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Switch on: the controls above render as described; the owner link's box measures at least 44 px tall",
+        "Unit tests updated",
+        "Stills: lists (empty, with lists, new-list form), a list as owner (rename form, delete confirm) and as a reader"
+      ],
+      "priority": 14,
+      "passes": false,
+      "parked": false,
+      "notes": ""
+    },
+    {
+      "id": "R15",
+      "title": "Settings in the climber look",
+      "description": "With the switch on: Unfollow, Unblock, Leave, Copy and the retry pills are GlassAction; one filled Save per form; the two-way choice chips keep their chip look (they pick up the grow press from R08); the 'Accent colour (beta)' picker is hidden, and if 'Log menu side' is then the only row left in Appearance, the section takes a name that fits it. In both looks: 'Privacy policy' and 'Terms of use' in sentence case, on the rows and on the legal pages' titles if they match.",
+      "source": [
+        "docs/ralph/decide.md C3, C5"
+      ],
+      "audit": [
+        "YOU-14",
+        "YOU-15",
+        "XC-18",
+        "YOU-10"
+      ],
+      "files": [
+        "apps/web/src/screens/Settings.tsx",
+        "apps/web/src/settings/FollowingSettings.tsx",
+        "apps/web/src/legal/Legal.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Switch on: no accent picker; the controls above render as described",
+        "Switch off: the accent picker is still there",
+        "Sentence-case legal rows and titles",
+        "Stills: every Settings section, switch on, phone and desktop; Appearance with the switch off"
+      ],
+      "priority": 15,
+      "passes": false,
+      "parked": false,
+      "notes": ""
+    },
+    {
+      "id": "R16",
+      "title": "An account with an unfinished profile can delete itself",
+      "description": "The delete-account route accepts a signed-in user whose profile is unfinished and removes the account the same way it does for a finished one (same restore window, same rows); the page shows the delete form to them. Nothing changes for a finished account. No migration.",
+      "source": [
+        "docs/ralph/decide.md C9 (App Store guideline 5.1.1(v): in-app deletion for every account the app creates)"
+      ],
+      "audit": [
+        "YOU-18"
+      ],
+      "files": [
+        "apps/worker/src/routes/privacy.ts",
+        "apps/worker/test/privacy.test.ts",
+        "apps/web/src/screens/DeleteAccount.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Worker test: an unfinished account's delete returns success and its rows are removed or marked exactly as a finished account's are",
+        "Worker test: a finished account's delete is unchanged",
+        "The page shows the delete form to an unfinished profile",
+        "Stills: /settings/delete for an unfinished profile and a finished one"
+      ],
+      "priority": 16,
+      "passes": false,
+      "parked": false,
+      "notes": "If the change needs apps/worker/src/auth.ts, keep it to adding a helper; don't change existing guards."
+    },
+    {
+      "id": "R17",
+      "title": "Session page: deleting the last climb, a 44 px comment box",
+      "description": "Deleting the only climb of a session opened from a link or a push (no in-app history) lands on /profile instead of Not found: pass the after-delete exit into SessionView from SessionScreen (back if there is history, else /profile) so the body stops calling useRouter. The comment input is 44 px tall, and the sticky composer still clears the tab bar at 390.",
+      "source": [
+        "Bug fixes; DESIGN tap targets at least 44 px"
+      ],
+      "audit": [
+        "SOC-15",
+        "SOC-16"
+      ],
+      "files": [
+        "apps/web/src/sessions/SessionPage.tsx",
+        "apps/web/src/sessions/SessionPage.test.tsx",
+        "apps/web/src/sessions/Comments.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Unit test: deleting the last climb with no history goes to /profile",
+        "The comment input's box is 44 px tall; at 390 the composer sits above the tab bar",
+        "Stills: session page with the composer (phone and desktop) and the page after deleting the last climb"
+      ],
+      "priority": 17,
+      "passes": false,
+      "parked": false,
+      "notes": ""
+    },
+    {
+      "id": "R18",
+      "title": "Session page in the climber look",
+      "description": "climberScope() on SessionView's body. With the switch on: back (BackControl) and share are round glass; Try again, Back to Feed and Sign in use LoadError / SignedOutBlock / GlassAction; Post stays the comment form's one filled primary; the delete confirm's Delete is a glass capsule with a red label and Keep a glass capsule.",
+      "source": [
+        "docs/ralph/decide.md C1, C5"
+      ],
+      "audit": [
+        "SOC-18",
+        "SOC-19"
+      ],
+      "files": [
+        "apps/web/src/sessions/SessionPage.tsx",
+        "apps/web/src/sessions/Comments.tsx",
+        "apps/web/src/sessions/AscentMenu.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Switch on: no computed indigo on the session page, its Edit send chips included",
+        "Switch off: unchanged",
+        "Stills: your own session, someone else's, error, signed out; switch on, phone and desktop"
+      ],
+      "priority": 18,
+      "passes": false,
+      "parked": false,
+      "notes": ""
+    },
+    {
+      "id": "R19",
+      "title": "Inbox in the climber look, with Remix icons",
+      "description": "Split InboxView({ go, back }) out of InboxScreen the way ClimberView is split (Row takes go instead of useRouter); centre the list at mx-auto max-w-xl; arrowRightS is the row chevron; the non-game kinds (respect, follow, comment, reply, new_set, friend_grade) use Remix Line icons instead of the multicolour VEKT glyphs (append a path to design/remixIcons.tsx only where none fits). With the switch on: climberScope(), BackControl, and LoadError / SignedOutBlock for Try again and Sign in; the row action stays a filled accent pill.",
+      "source": [
+        "DESIGN.md: Remix Line icons for UI, game glyphs only where the game needs them, zero emojis (2026-12-06, kept by the 2026-12-14 section)",
+        "docs/ralph/decide.md C1, C5"
+      ],
+      "audit": [
+        "SOC-21",
+        "SOC-23",
+        "SOC-24",
+        "XC-19"
+      ],
+      "files": [
+        "apps/web/src/screens/Inbox.tsx",
+        "apps/web/src/inbox/copy.ts",
+        "apps/web/src/design/remixIcons.tsx"
+      ],
+      "acceptanceCriteria": [
+        "InboxView renders in a unit test without a router",
+        "Rows for the non-game kinds show Remix icons; the list is centred at 1280",
+        "Switch on: no computed indigo; switch off keeps today's colours",
+        "Inbox e2e spec passes on both projects",
+        "Stills: items, empty, error, signed out; phone and desktop"
+      ],
+      "priority": 19,
+      "passes": false,
+      "parked": false,
+      "notes": ""
+    },
+    {
+      "id": "R20",
+      "title": "Another climber's page in the climber look",
+      "description": "climberScope() on ClimberView's body; wrap the pyramid in data-you-progress so it matches You; session rows end with arrowRightS and use the feed's day-first date; the name and the pyramid's big numbers use .vekt-t800 (ProgressSection.tsx: add the class only); with the switch on, back is BackControl, Follow / Following is a GlassAction, 'Retry' becomes LoadError's 'Try again', Back to Feed is a GlassAction and Sign in uses SignedOutBlock. Add the session page's ... (PersonMenu, Report climber and Block) next to Follow, hidden on your own page.",
+      "source": [
+        "docs/ralph/decide.md C1, C4, C5, C10"
+      ],
+      "audit": [
+        "SOC-25",
+        "SOC-26",
+        "SOC-27",
+        "SOC-28",
+        "SOC-29"
+      ],
+      "files": [
+        "apps/web/src/climber/ClimberScreen.tsx",
+        "apps/web/src/climber/ClimberScreen.test.tsx",
+        "apps/web/src/profile/progress/ProgressSection.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Switch on: no computed indigo; the pyramid matches You's turquoise",
+        "The ... opens Report climber and Block on another climber's page and is absent on your own",
+        "Session rows end with a chevron and read day-first",
+        "Stills: another climber, your own page, error, signed out; phone and desktop"
+      ],
+      "priority": 20,
+      "passes": false,
+      "parked": false,
+      "notes": ""
+    },
+    {
+      "id": "R21",
+      "title": "Week chart: 12 px labels at every width, a full-column tap target, no jump while loading",
+      "description": "WeekModule's chart text stays 12 to 13 px at every width (scale fontSize by viewBox width over rendered width with a ResizeObserver, or move the labels into HTML). Each week's tap target is the whole column slot, at least 44 px tall. While its data loads, it renders an aria-busy placeholder at its loaded height, so nothing below moves when it arrives.",
+      "source": [
+        "DESIGN.md type floor: no text under 12 px",
+        "docs/ralph/decide.md C16"
+      ],
+      "audit": [
+        "YOU-21",
+        "XC-23",
+        "YOU-22",
+        "YOU-20"
+      ],
+      "files": [
+        "apps/web/src/sessions/WeekModule.tsx",
+        "apps/web/src/sessions/WeekModule.test.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Computed label font size is 12 to 13 px at 390 and at 1280",
+        "Each week's hit box is the full column and at least 44 px tall",
+        "The element below the chart is at the same y before and after the data loads (measured in act())",
+        "Stills: Progress with the chart loaded and loading, phone and desktop"
+      ],
+      "priority": 21,
+      "passes": false,
+      "parked": false,
+      "notes": "WeekModule also renders inside the other session's You view: change only WeekModule's own files."
+    },
+    {
+      "id": "R22",
+      "title": "Progress: Personal bests while loading and on desktop; one privacy note in Sessions",
+      "description": "Personal bests says 'Reading your bests.' while loading and folds into the progress error line on error, instead of a bare heading. At desktop it stays full width under the pyramid unless the section's own container is wide (a container query instead of the lg: split). The grade path doesn't push the pyramid down when it arrives (reserve its height). The Sessions list prints the privacy note once under its heading and keeps a switch per row.",
+      "source": [
+        "docs/ralph/decide.md C11",
+        "Memory vekt-feels-vibe-coded: every state designed"
+      ],
+      "audit": [
+        "YOU-20",
+        "YOU-24",
+        "YOU-28"
+      ],
+      "files": [
+        "apps/web/src/profile/progress/ProgressSection.tsx",
+        "apps/web/src/sessions/SessionsSection.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Loading and error states for Personal bests as described (unit test)",
+        "At 1280 Personal bests is full width and its labels fit on one line",
+        "No layout shift of the pyramid when progress loads (measured in act())",
+        "The privacy note appears once",
+        "Stills: /profile?page=progress loaded, loading and error; phone and desktop"
+      ],
+      "priority": 22,
+      "passes": false,
+      "parked": false,
+      "notes": "These render inside the other session's You view: change only these two files."
+    },
+    {
+      "id": "R23",
+      "title": "Grade path as plain rows",
+      "description": "With the switch on, GradePathList is one plain row per grade with a one-line summary (for example 'Sent · 3 of 5 sends · Flash') and Remix check marks for the steps met, with no bordered pills, keeping the next grade's accent and count.",
+      "source": [
+        "Memory vekt-no-pill-walls (owner 2026-12-13): no giant lists of pills; rows with a summary and a check list"
+      ],
+      "audit": [
+        "YOU-19"
+      ],
+      "files": [
+        "apps/web/src/profile/progress/GradePathList.tsx",
+        "apps/web/src/profile/progress/GradePathList.test.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Switch on: no bordered pills in the grade path; each row reads as one line with checks",
+        "Switch off: unchanged",
+        "Unit tests updated",
+        "Stills: Progress grade path, switch on and off, phone and desktop"
+      ],
+      "priority": 23,
+      "passes": false,
+      "parked": false,
+      "notes": ""
+    },
+    {
+      "id": "R24",
+      "title": "The XP gauge's small labels",
+      "description": "SendGauge's three small labels are at least 12 px, in sentence case without letter-spacing, keeping their boxes so the fixed-height tick sheet doesn't move.",
+      "source": [
+        "DESIGN.md type floor: no text under 12 px; sentence case"
+      ],
+      "audit": [
+        "XC-22"
+      ],
+      "files": [
+        "apps/web/src/log/SendGauge.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Computed font size of each label is at least 12 px; no uppercase transform",
+        "The tick sheet's height is unchanged (measured)",
+        "Stills: the tick moment after a send with the gauge, phone and desktop"
+      ],
+      "priority": 24,
+      "passes": false,
+      "parked": false,
+      "notes": ""
+    },
+    {
+      "id": "R25",
+      "title": "Gym page and spray walls in the climber look",
+      "description": "climberScope() on the gym page, the spray gym pages, a spray wall, a problem and a spray list. Page titles use .vekt-t800. With the switch on, floating controls (the ... buttons and Prev / Next over the problem photo) are round 44 px GlassButtons; in-page pills keep their look and get the grow press from R08. Prev is drawn as the Next chevron mirrored. Leave PhotoViewer.tsx, ProblemSetter.tsx and HoldEditor.tsx to the hold-detection session.",
+      "source": [
+        "docs/ralph/decide.md C1 (spray walls get the gym turquoise), C4, C5"
+      ],
+      "audit": [
+        "GYM-05",
+        "GYM-14",
+        "GYM-15",
+        "GYM-12"
+      ],
+      "files": [
+        "apps/web/src/gympage/GymPage.tsx",
+        "apps/web/src/spray/SprayGymPages.tsx",
+        "apps/web/src/spray/SprayWallScreen.tsx",
+        "apps/web/src/spray/ProblemView.tsx",
+        "apps/web/src/spray/SprayListPage.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Switch on: no computed indigo on these screens or on sheets opened from them",
+        "Prev and Next use the same chevron, mirrored",
+        "Spray e2e specs that cover these screens pass on both projects",
+        "Stills: gym page, spray climbs list, a wall, a problem; switch on and off, phone and desktop"
+      ],
+      "priority": 25,
+      "passes": false,
+      "parked": false,
+      "notes": ""
+    },
+    {
+      "id": "R26",
+      "title": "Gym and spray small fixes: 44 px links, the like icon, your vote in view, tap feedback",
+      "description": "The Liked and Sent links in the gym page's Spray walls row are at least 44 px wide. The likes count in spray climb rows uses thumbUp, like the Like control. When the grade vote mounts with your vote, scroll it into view inside its row. Whole-card and name links (feed cards, Projects, the spray section, the problem view) dim on tap with .vekt-dim.",
+      "source": [
+        "DESIGN tap targets at least 44 px; every press is unmistakable (2026-12-14)"
+      ],
+      "audit": [
+        "GYM-01",
+        "GYM-10",
+        "GYM-13",
+        "XC-26"
+      ],
+      "files": [
+        "apps/web/src/gympage/SpraySection.tsx",
+        "apps/web/src/spray/ClimbRow.tsx",
+        "apps/web/src/spray/SprayLogPanel.tsx",
+        "apps/web/src/feed/cards/SessionCard.tsx",
+        "apps/web/src/feed/cards/parts.tsx",
+        "apps/web/src/projects/ProjectsScreen.tsx",
+        "apps/web/src/spray/ProblemView.tsx"
+      ],
+      "acceptanceCriteria": [
+        "The four Spray walls links measure at least 44 x 44 px",
+        "Likes count shows the thumb icon",
+        "Your vote's chip is inside the row's visible area on mount (measured)",
+        "Stills: gym page top, a spray list, a problem's vote row; phone and desktop"
+      ],
+      "priority": 26,
+      "passes": false,
+      "parked": false,
+      "notes": ""
+    },
+    {
+      "id": "R27",
+      "title": "Spray menus in the one menu layout",
+      "description": "In spray/OverflowMenu.tsx MenuRows: a left check slot, filled when the row is on, and the row's Remix icon at the end (MenuRow gets an icon field); the wall menu and ProblemMenu supply the icons; keep the data-menu-row keys and the note as the quiet detail line.",
+      "source": [
+        "DESIGN.md 2026-12-14: menus use one layout everywhere"
+      ],
+      "audit": [
+        "GYM-07",
+        "XC-14"
+      ],
+      "files": [
+        "apps/web/src/spray/OverflowMenu.tsx",
+        "apps/web/src/spray/SprayWallScreen.tsx",
+        "apps/web/src/spray/ProblemMenu.tsx"
+      ],
+      "acceptanceCriteria": [
+        "On/off rows show their state with the left check",
+        "Every row ends with a Remix icon",
+        "Spray e2e specs that open these menus pass",
+        "Stills: the wall menu and the problem menu open, phone and desktop"
+      ],
+      "priority": 27,
+      "passes": false,
+      "parked": false,
+      "notes": ""
+    },
+    {
+      "id": "R28",
+      "title": "Spray filter: Foot rule as a summary row and a check list",
+      "description": "Replace the Foot rule radio pills in the browse filter sheet with one plain row showing the current rule, which opens a check list in the menu layout, using the same in-sheet swap as 'Problems using a hold'. Keep role=radio on the list's rows. Style chips, Sort and Your climbing stay as they are.",
+      "source": [
+        "Memory vekt-no-pill-walls (owner 2026-12-13)",
+        "docs/ralph/decide.md C6"
+      ],
+      "audit": [
+        "GYM-08"
+      ],
+      "files": [
+        "apps/web/src/spray/BrowseFilterSheet.tsx",
+        "apps/web/src/spray/BrowseFilterSheet.test.tsx",
+        "apps/web/e2e/spray-browse.spec.ts"
+      ],
+      "acceptanceCriteria": [
+        "Foot rule is one row with a summary; tapping it shows the check list; picking a rule returns to the filter with the summary updated",
+        "Unit and spray-browse e2e tests updated and passing",
+        "Stills: filter sheet, foot rule list open; phone and desktop"
+      ],
+      "priority": 28,
+      "passes": false,
+      "parked": false,
+      "notes": ""
+    },
+    {
+      "id": "R29",
+      "title": "Back returns to the row you opened on gym and spray lists",
+      "description": "Restore each gym and spray list scroller's position on Back without editing router.tsx: a small hook (design/useScrollRestore.ts) that saves the scroller's scrollTop by location key in sessionStorage on leave and restores it on mount when arriving by Back.",
+      "source": [
+        "Verifier check: Back returns where you were"
+      ],
+      "audit": [
+        "GYM-06"
+      ],
+      "files": [
+        "apps/web/src/design/useScrollRestore.ts",
+        "apps/web/src/design/useScrollRestore.test.ts",
+        "apps/web/src/spray/SprayWallScreen.tsx",
+        "apps/web/src/gympage/GymPage.tsx",
+        "apps/web/src/spray/SprayGymPages.tsx",
+        "apps/web/src/spray/SprayListPage.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Scroll down a list, open a row, go Back: the row you opened is back in view (measured in act())",
+        "A fresh visit still starts at the top",
+        "Unit test for the hook",
+        "Stills: the list after Back, phone and desktop"
+      ],
+      "priority": 29,
+      "passes": false,
+      "parked": false,
+      "notes": ""
+    },
+    {
+      "id": "R30",
+      "title": "Sign-in step: retry, safe area, Close goes back, one filled primary",
+      "description": "A sign-in failure offers a 44 px 'Try again' that refetches the providers (drop 'Reload to' from the copy). The terms line clears the home indicator (pb-[max(env(safe-area-inset-bottom),1rem)]) whichever buttons the step shows. Close steps back when the router has an in-app entry before onboarding (router.history.canGoBack()), else goes to the map. When Google and the email code are both on, Google is the one filled primary and the email code a glass secondary (switch on).",
+      "source": [
+        "docs/ralph/decide.md C14",
+        "Verifier check: Back returns where you were"
+      ],
+      "audit": [
+        "FRD-07",
+        "FRD-08",
+        "FRD-10",
+        "FRD-09"
+      ],
+      "files": [
+        "apps/web/src/screens/Onboarding.tsx",
+        "apps/web/e2e/onboarding.spec.ts"
+      ],
+      "acceptanceCriteria": [
+        "Failed providers show Try again, and it refetches",
+        "Terms line bottom is above the safe-area inset on a phone",
+        "Close from the poster returns to the poster; from a direct load goes to /",
+        "Onboarding e2e passes on both projects",
+        "Stills: sign-in step (both providers, one provider, failed), phone and desktop"
+      ],
+      "priority": 30,
+      "passes": false,
+      "parked": false,
+      "notes": ""
+    },
+    {
+      "id": "R31",
+      "title": "The first-run gym question",
+      "description": "Both ask sheets (gym/GymFirstRun.tsx and push/PushAskSheet.tsx) use a dark scrim (bg-black/50; no tokens.css edit) instead of the pale wash, in both looks since the app is dark only; with the switch on they get a small grabber. GymFirstRun focuses the first gym on open, keeps Tab inside, makes Escape act as Not now (one bumpAskCount) and pads the bottom safe area. With the switch on, both gym lists (first run and the onboarding gym step) are plain 56 px rows split by hairlines with the quiet detail GymPicker shows and the Remix gym icon at the end; each row's accessible name stays exactly the gym name.",
+      "source": [
+        "DESIGN.md 2026-12-14: dark mode only; sheets have a grabber and plain rows"
+      ],
+      "audit": [
+        "FRD-11",
+        "FRD-12",
+        "FRD-13"
+      ],
+      "files": [
+        "apps/web/src/gym/GymFirstRun.tsx",
+        "apps/web/src/push/PushAskSheet.tsx",
+        "apps/web/src/screens/Onboarding.tsx"
+      ],
+      "acceptanceCriteria": [
+        "The page behind either sheet is darker, not paler (compare stills)",
+        "Focus starts on the first gym; Tab stays inside; Escape closes as Not now",
+        "Switch on: rows, not bordered cards",
+        "Stills: first-run gym question and the push ask over the map, onboarding gym step; phone and desktop"
+      ],
+      "priority": 31,
+      "passes": false,
+      "parked": false,
+      "notes": ""
+    },
+    {
+      "id": "R32",
+      "title": "Restore: a header from the first frame, no Restore after 30 days",
+      "description": "While the session loads, Restore renders the same Frame titled Restore with an empty aria-busy body. Once the 30 days are up, a `gone` flag hides Restore and leaves one action under the 30-day message that signs out.",
+      "source": [
+        "Memory vekt-feels-vibe-coded: no blank or stuck screens"
+      ],
+      "audit": [
+        "FRD-14",
+        "FRD-15"
+      ],
+      "files": [
+        "apps/web/src/screens/Restore.tsx",
+        "apps/web/src/screens/Restore.test.tsx"
+      ],
+      "acceptanceCriteria": [
+        "No blank frame while /api/me is pending",
+        "After the window, no Restore button; one sign-out action",
+        "Unit tests",
+        "Stills: loading, restorable, gone; phone and desktop"
+      ],
+      "priority": 32,
+      "passes": false,
+      "parked": false,
+      "notes": ""
+    },
+    {
+      "id": "R33",
+      "title": "Front door in the climber look: turquoise, weight 800 titles, Remix how-to tiles",
+      "description": "climberScope() on onboarding, the legal pages, Restore, the first-run gym question and the push ask; their page titles use .vekt-t800; the how-to panel tiles use RemixIcon (log, map, flag, flash, crown exist) on a neutral tile instead of the multicolour glyphs on indigo. The welcome poster is not part of this story.",
+      "source": [
+        "docs/ralph/decide.md C1, C4",
+        "Memory vekt-no-code-drawn-art (owner 2026-12-12) and DESIGN.md Remix Line icons"
+      ],
+      "audit": [
+        "FRD-04",
+        "FRD-05",
+        "XC-19"
+      ],
+      "files": [
+        "apps/web/src/screens/Onboarding.tsx",
+        "apps/web/src/legal/Legal.tsx",
+        "apps/web/src/screens/Restore.tsx",
+        "apps/web/src/gym/GymFirstRun.tsx",
+        "apps/web/src/push/PushAskSheet.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Switch on: no computed indigo on these screens; titles compute weight 800; how-to tiles show Remix icons on a neutral tile",
+        "Switch off: unchanged",
+        "Onboarding e2e passes on both projects",
+        "Stills: each how-to panel, a legal page, restore, both ask sheets; phone and desktop"
+      ],
+      "priority": 33,
+      "passes": false,
+      "parked": false,
+      "notes": ""
+    },
+    {
+      "id": "R34",
+      "title": "Welcome poster controls",
+      "description": "With the switch on, 'I have an account' is a GlassButton shape='capsule' going to /onboarding, and 'Get started' keeps its bright fill with the kit's grow press (usePress from design/press.ts, imported, not edited). Keep both data-welcome-* hooks. Poster colours and photo stay as they are.",
+      "source": [
+        "docs/ralph/decide.md C15",
+        "Memory vekt-halftone-round1-verdict: the minimal poster onboarding liked; wants liquid glass controls"
+      ],
+      "audit": [
+        "FRD-01"
+      ],
+      "files": [
+        "apps/web/src/screens/Welcome.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Switch on: glass capsule and filled pill as described, both at least 44 px tall; pressing either grows it",
+        "Switch off: unchanged",
+        "Stills: /welcome at rest and with each button held; phone and desktop"
+      ],
+      "priority": 34,
+      "passes": false,
+      "parked": false,
+      "notes": ""
+    },
+    {
+      "id": "R35",
+      "title": "'I have an account' goes to sign-in first",
+      "description": "'I have an account' opens onboarding at the sign-in step (a step=signin search param); after sign-in the gym step shows only when the account has no home gym. 'Get started' keeps today's order. Update the step-count assertions in the onboarding e2e spec if the count changes.",
+      "source": [
+        "docs/ralph/decide.md C13"
+      ],
+      "audit": [
+        "FRD-02"
+      ],
+      "files": [
+        "apps/web/src/screens/Welcome.tsx",
+        "apps/web/src/screens/Onboarding.tsx",
+        "apps/web/e2e/onboarding.spec.ts"
+      ],
+      "acceptanceCriteria": [
+        "From /welcome, 'I have an account' shows the sign-in step first",
+        "A returning account with a home gym skips the gym step; one without is asked after sign-in",
+        "Onboarding e2e passes on both projects",
+        "Stills: the sign-in step reached from the poster, and the gym step after sign-in for an account without a gym"
+      ],
+      "priority": 35,
+      "passes": false,
+      "parked": false,
+      "notes": ""
+    },
+    {
+      "id": "R36",
+      "title": "Route-free bodies for the You pages",
+      "description": "Split SettingsBody, ProjectsBody, ListsBody, ListBody and DeleteAccountBody out of their route screens, taking go / onBack props the way you/YouView.tsx and ListView do, with no router hooks and no viewport-height assumptions, so a sheet over the map can host them at build step 13. The route screens keep the Frame and the scroller. No visible change.",
+      "source": [
+        "Codebase Patterns: a page body in the new look follows you/YouView.tsx (no route or viewport-height assumptions)",
+        "docs/plan/map-first-build-order.md step 13: old routes open the map with the matching sheet"
+      ],
+      "audit": [
+        "YOU-16"
+      ],
+      "files": [
+        "apps/web/src/screens/Settings.tsx",
+        "apps/web/src/projects/ProjectsScreen.tsx",
+        "apps/web/src/lists/ListsScreen.tsx",
+        "apps/web/src/lists/ListPage.tsx",
+        "apps/web/src/screens/DeleteAccount.tsx"
+      ],
+      "acceptanceCriteria": [
+        "Each body mounts in a unit test without a router",
+        "The five routes look and behave the same (stills match the R13 stills)",
+        "Their e2e specs pass on both projects"
+      ],
+      "priority": 36,
+      "passes": false,
+      "parked": false,
+      "notes": "Do this last. If the other session has started moving these pages into sheets by then (check git log on claude/map-port), park it."
+    }
+  ]
+}

@@ -143,6 +143,15 @@ try {
       await page.route(/\/api\/me(\?.*)?$/, (r) => (shot.signedIn === false ? json(r, { error: 'unauthorized' }, 401) : json(r, ME)));
       await page.route('**/api/me/sent*', (r) => json(r, { climbIds: [], flashedIds: [] }));
       await page.route('**/api/me/climbs*', (r) => json(r, { climbs: {} }));
+      // The shell asks for these on every signed-in screen (profile prefetch, check-in, setter check); answering them
+      // keeps the unanswered list down to the calls a shot really missed.
+      await page.route('**/api/me/profile', (r) =>
+        shot.signedIn === false
+          ? json(r, { error: 'unauthorized' }, 401)
+          : json(r, { level: 1, xp: 0, xpToNext: 100, wallMap: false, styles: { SLAB: 0, CRIMP: 0, OVERHANG: 0, COMPRESSION: 0, DYNAMIC: 0 }, titles: [], banners: [], faNames: [], faRights: [], history: [] }),
+      );
+      await page.route('**/api/checkin*', (r) => json(r, { state: 'not_at_gym', day: new Date().toISOString().slice(0, 10) }));
+      await page.route('**/api/setter/me', (r) => json(r, { email: 'climber@example.com', gyms: [] }));
       await page.routeWebSocket('**/api/gyms/*/live', (ws) => ws.close());
       if (shot.routes) await shot.routes(page, { json, ME });
       try {
