@@ -62,3 +62,12 @@ Off by default. `?mapfirst=1` (or localStorage `vekt.mapfirst` = `1`) turns it o
   - A mark is `[data-left-climb="<grade>"]` with `data-climb-id`, `data-chip-wall`, `data-at` and a `[data-chip-hit]` touch circle, as the chips had; it has no `rect`. Tap picks the climb, hold opens the petal log.
   - A climb already sent stays in its place as `[data-sent-climb="<grade>"]`, muted with a check, and takes no touch.
   - A row whose marks would touch at the current zoom shows `[data-row-count="<wall id>"]` (its climb count) and no marks. It has the same `[data-count-zone]` tap target.
+
+## 7. Map-first You view, behind the same switch (`2026-12-14`)
+With the switch on, `/profile` renders `you/YouView.tsx` (no level, XP or ink; the old You is untouched with it off). `apps/web/e2e/you-sheet.spec.ts` asserts on these:
+- `[data-you-view]` — the signed-in view; `[data-you-header]` its name and gym line. Signed out shows only `[data-you-signed-out]` with one Sign in link.
+- `[data-you-stats]` — the three large numbers; `[data-you-stat="sends|week|walls"]` each one (all-time sends, sends this calendar week, named walls climbed over the last 12 weeks). `–` while loading.
+- `[data-you-chart]` — the 8-week chart; `[data-you-bar]` one per week (always 8, oldest first) with `data-sends`; the last has `data-current` and the gym turquoise.
+- `[data-you-helix]` wraps the existing Climber DNA (`[data-climber-dna]`, `[data-dna-*]` as on the old You).
+- `[data-you-row="progress|feed|divisions|crew|inbox|settings"]` — the rows in that order; `divisions` only where the game is on. `inbox` holds `[data-unread-dot]` while there are unread items. `progress` opens `[data-you-progress]` in place (`[data-you-back]` returns): the week module, grade path and pyramid, personal bests and `#you-sessions`.
+- Settings with the switch on has `[data-settings-account]`: the setter tools entry (`[data-setter-entry]`) and Sign out.

@@ -28,6 +28,7 @@ import { PROGRESS_KEY } from '../profile/progress/useProgress';
 import { SESSIONS_KEY } from '../sessions/useSessions';
 import { ApiError, saveProfile, useMe, useRefreshMe } from '../session';
 import { LEAGUE_KEY } from '../stack/useLeague';
+import { MapFirstAccount } from '../you/MapFirstAccount';
 import { Lede } from './Stage';
 
 const NAME_RULE = '2–24 characters: letters, numbers, spaces, . _ -. Keep it clean.';
@@ -521,6 +522,8 @@ export function SettingsScreen() {
         <Link to="/onboarding" className={action}>
           Sign in
         </Link>
+        {/* Staff with no climber profile yet still reach their setter tools and Sign out (map-first only). */}
+        {me.data && <MapFirstAccount />}
       </div>
     );
   else
@@ -574,6 +577,7 @@ export function SettingsScreen() {
             </a>
           </div>
         </Section>
+        <MapFirstAccount />
       </div>
     );
 

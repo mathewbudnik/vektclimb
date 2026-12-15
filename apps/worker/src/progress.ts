@@ -89,7 +89,7 @@ const runsOf = (mondays: string[]): Run[] => {
 };
 
 /** `imported` (K24, climbs logged before VEKT) feeds the pyramid only: no best, run or session count reads it. */
-export function progressOf(rows: ProgressRow[], now: number, homeTz: string, imported: Imported[] = []): Progress {
+export function progressOf(rows: ProgressRow[], now: number, homeTz: string, imported: Imported[] = []): Omit<Progress, 'wallsSent'> {
   const sorted = [...rows].sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
   const seen = new Set<string>();
