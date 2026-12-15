@@ -451,7 +451,8 @@ function GlassProblem({ p, card, photoId, steps, offline, go, back, more, menu, 
   }, [id]);
   return (
     <GlassLayer name="problem">
-      <div data-problem-backdrop className="absolute inset-x-0 top-0 motion-safe:transition-[height] motion-safe:duration-300 lg:bottom-0 lg:left-[432px] lg:h-auto!" style={{ height: Math.round(glassVh() * (1 - DETENT_FRACTION[detent])) }}>
+      {/* At the full stop the sheet covers the photo: it keeps its half-stop size underneath, so its controls do not pile up at the top. */}
+      <div data-problem-backdrop className="absolute inset-x-0 top-0 motion-safe:transition-[height] motion-safe:duration-300 lg:bottom-0 lg:left-[432px] lg:h-auto!" style={{ height: Math.round(glassVh() * (1 - DETENT_FRACTION[detent === 'full' ? 'half' : detent])) }}>
         <Photo
           key={id}
           fill
@@ -463,10 +464,13 @@ function GlassProblem({ p, card, photoId, steps, offline, go, back, more, menu, 
           overlay={steps && <Step steps={steps} />}
         />
       </div>
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between px-4 pt-[max(14px,env(safe-area-inset-top))]">
-        <div className="pointer-events-auto">{back}</div>
-        <div className="pointer-events-auto">{more}</div>
-      </div>
+      {/* Back and ⋯ over the photo; at the full stop the sheet would cover them, so they move into the sheet's header, either side of the name. */}
+      {detent !== 'full' && (
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between px-4 pt-[max(14px,env(safe-area-inset-top))]">
+          <div className="pointer-events-auto">{back}</div>
+          <div className="pointer-events-auto">{more}</div>
+        </div>
+      )}
       <AnimatePresence>
         <GlassSheet
           name="problem"
@@ -474,9 +478,13 @@ function GlassProblem({ p, card, photoId, steps, offline, go, back, more, menu, 
           setDetent={setDetent}
           onClose={() => setDetent('small')}
           header={
-            <div className="px-5 pt-3 pb-1">
-              <h1 className="type-title truncate">{p?.name ?? card?.name}</h1>
-              <p className="mt-1 min-h-[1lh] text-[15px] text-[#9A99A2]">{line}</p>
+            <div className="flex items-start gap-3 px-5 pt-3 pb-1">
+              {detent === 'full' && back}
+              <div className="min-w-0 flex-1">
+                <h1 className="type-title truncate">{p?.name ?? card?.name}</h1>
+                <p className="mt-1 min-h-[1lh] text-[15px] text-[#9A99A2]">{line}</p>
+              </div>
+              {detent === 'full' && more}
             </div>
           }
         >

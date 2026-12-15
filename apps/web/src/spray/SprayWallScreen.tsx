@@ -143,7 +143,8 @@ function GlassWall({
   const vh = typeof window === 'undefined' ? 844 : window.innerHeight;
   return (
     <>
-      <div data-wall-backdrop className="absolute inset-x-0 top-0 motion-safe:transition-[height] motion-safe:duration-300 lg:bottom-0 lg:left-[432px] lg:h-auto!" style={{ height: Math.round(vh * (1 - DETENT_FRACTION[detent])) }}>
+      {/* At the full stop the sheet covers the photo: it keeps its half-stop size underneath, so its zoom controls do not pile up under Filter, add and ⋯. */}
+      <div data-wall-backdrop className="absolute inset-x-0 top-0 motion-safe:transition-[height] motion-safe:duration-300 lg:bottom-0 lg:left-[432px] lg:h-auto!" style={{ height: Math.round(vh * (1 - DETENT_FRACTION[detent === 'full' ? 'half' : detent])) }}>
         {url ? (
           <PhotoViewer photo={photo} url={url} alt={`Photo of ${wall.name}, the ${wall.angleDeg}° spray wall at ${gym.name}`} mode="view" touch="none" className="size-full" />
         ) : failed ? (
