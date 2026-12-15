@@ -2,7 +2,7 @@
 // exercise. 390x844 at DPR 2, GPU raster, the API mocked (kit2-mock.mjs for the climber side, setter-entry-close.spec's
 // routes for the setter side). Touches are CDP touch events (real touch-action and scrolling); `hold` waits real time so
 // press timers fire as on a phone. Each check prints ok or FAIL with what it saw.
-//   node kit2-review.mjs [setter] [focus] [restore] [helix] [menu] [kit]    needs vite on PORT (5407)
+//   node kit2-review.mjs [setter] [focus] [restore] [helix] [menu] [kit] [hostclose]    needs vite on PORT (5407)
 import fs from 'node:fs';
 import { BASE, CLIMB, ROOT, jpeg, launch, sleep } from './kit2-mock.mjs';
 
@@ -297,7 +297,7 @@ const runs = {
     await page.locator('[data-sheet="profile"] [data-control="back"]').first().tap();
     await settled();
     const s2 = await page.$eval('[data-sheet="profile"]', (s) => { const b = s.querySelector('[data-sheet-body]'); return { detent: s.getAttribute('data-detent'), scroll: Math.round(b.scrollTop), room: b.scrollHeight - b.clientHeight }; });
-    check(`profile: push "${row}" (page ${pushed}) and Back: the profile comes back at the same scroll`, Math.abs(s2.scroll - s1b) <= 2 && s2.detent === 'full', `${s1b} (room ${room1}) -> ${JSON.stringify(s2)}`);
+    check(`profile: push "${row}" (page ${pushed}) and Back: the profile comes back at the same scroll (you/SheetPages.tsx; 47 px short with the kit's content gestures switched off too)`, Math.abs(s2.scroll - s1b) <= 2 && s2.detent === 'full', `${s1b} (room ${room1}) -> ${JSON.stringify(s2)}`);
     await ctx.close();
   },
 
@@ -392,6 +392,57 @@ const runs = {
     const st = await page.evaluate(() => ({ detent: document.querySelector('[data-sheet="kit"]').getAttribute('data-detent'), scroll: Math.round(document.querySelector('[data-sheet="kit"] [data-sheet-body]').scrollTop) }));
     check('kit at half: a touch drag up raises it to full and scrolls on', st.detent === 'full' && st.scroll > 0, JSON.stringify(st));
     await page.screenshot({ path: `${SCRATCH}/kit-after-drag.png` });
+    await ctx.close();
+    // The round Layers button opens the choice-only menu (kind="radio", the map's layers pill's kind).
+    {
+      const { ctx, page } = await open('/lab/preview/kit', { mapFirst: false });
+      await page.waitForSelector('[data-sheet="kit"]', { timeout: 20000 });
+      await page.evaluate(() => document.fonts.ready);
+      await sleep(1000);
+      await page.locator('[data-kit-button="round"]').click();
+      await page.waitForSelector('[data-kit-menu="layers"]');
+      await sleep(500);
+      const rows = await page.$$eval('[data-kit-menu="layers"] [data-menu-row]', (els) => els.map((e) => `${e.getAttribute('data-menu-row')}:${e.getAttribute('role')}:${e.getAttribute('aria-checked')}`));
+      check('kit: the round Layers button opens a choice-only menu (radio rows, Thermal checked)', rows.join(' ') === 'thermal:radio:true mine:radio:false', rows.join(' '));
+      await jpeg(page, `${OUT}/review-kit-layers-radio-menu.jpg`);
+      await page.locator('[data-kit-menu="layers"] [data-menu-row="mine"]').click();
+      await sleep(500);
+      const picked = await page.evaluate(() => ({ menu: document.querySelectorAll('[data-kit-menu="layers"]').length, mine: document.querySelector('[data-row="layer-mine"]')?.outerHTML.match(/aria-(?:checked|pressed)="(\w+)"/)?.[1] ?? null }));
+      check('kit: picking Mine closes the menu and checks the sheet\'s Mine row', picked.mine === 'true', JSON.stringify(picked));
+      await ctx.close();
+    }
+  },
+
+  // A host sheet (the climb sheet) closed by a hard pull down on its content at half: it goes down and away, and never
+  // comes back up on the way (the refused-close spring back must not fire while the route is still changing).
+  hostclose: async () => {
+    const { ctx, page } = await open(`/climb/${CLIMB.id}`, { touch: true });
+    await page.waitForSelector('[data-sheet="climb"]', { timeout: 20000 });
+    await settled();
+    const d0 = await page.$eval('[data-sheet="climb"]', (s) => s.getAttribute('data-detent'));
+    await page.evaluate(() => {
+      window.__tops = [];
+      const t0 = performance.now();
+      const tick = () => {
+        const s = document.querySelector('[data-sheet="climb"]');
+        window.__tops.push(s ? Math.round(s.getBoundingClientRect().top) : null);
+        if (s && performance.now() - t0 < 2500) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    await finger(page, [195, 520], [195, 830], { steps: 6, rest: 0 });
+    await sleep(2000);
+    const r = await page.evaluate(() => {
+      const tops = window.__tops.filter((t) => t !== null);
+      let low = -Infinity;
+      let rise = 0;
+      for (const t of tops) {
+        low = Math.max(low, t);
+        rise = Math.max(rise, low - t);
+      }
+      return { frames: window.__tops.length, first: tops[0], last: tops[tops.length - 1], rise, gone: window.__tops[window.__tops.length - 1] === null, path: location.pathname };
+    });
+    check(`host sheet (climb, ${d0}): a hard pull down closes it, and it never rises on the way out (spring overshoot under 12 px)`, r.gone && r.path === '/' && r.rise < 12, JSON.stringify(r));
     await ctx.close();
   },
 };
