@@ -1,7 +1,8 @@
 // Captures for the gym agent's glass pass (2026-12-14): the map-first gym sheet (/lab/preview/gym) and the spray wall
 // screens on their real routes with ?mapfirst=1: the wall list, a problem, a new problem (holds and details) and the hold
-// editor as staff. Starts its own vite dev server on 5306 (VEKT_VITE_CACHE set), captures, stops it. Chromium with GPU
-// raster, 390x844 at DPR 2, JPEG under 400 KB into docs/prototypes/glass-2026-12-14/gym/. The API is mocked with route
+// editor as staff, the wall and a problem at 1280x800 (DPR 1), and the wall with the switch off. Starts its own vite dev
+// server on 5306 (VEKT_VITE_CACHE set), captures, stops it. Chromium with GPU raster, 390x844 at DPR 2, JPEG under 400 KB
+// into docs/prototypes/glass-2026-12-14/gym/. The API is mocked with route
 // interception, signed in (the e2e fixtures: sst-gym.json for the gym; spray shapes as in e2e/spray-social.spec.ts).
 // The wall photo is a stand-in drawn in the page (no wall photo is committed), as the spray e2e specs do.
 // node docs/prototypes/glass-2026-12-14/scripts/gym-shots.mjs [names...]
@@ -193,7 +194,8 @@ async function shoot(page, name) {
 }
 
 async function open(browser, url, opts = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  const { w = 390, h = 844 } = opts;
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: w < 600 ? 2 : 1 });
   const page = await ctx.newPage();
   page.on('console', (msg) => msg.type() === 'error' && !/Failed to load resource/.test(msg.text()) && errors.push(`${url}: ${msg.text()}`));
   page.on('pageerror', (e) => errors.push(`${url}: pageerror ${e.message}`));
@@ -295,6 +297,18 @@ const SHOTS = {
     await page.waitForFunction(() => document.querySelector('[data-spray-photo]')?.complete);
     await sleep(1400);
     await shoot(page, 'hold-editor');
+    await ctx.close();
+  },
+  desktop: async (b) => {
+    const { ctx, page } = await open(b, `/spray/${WALL}`, { w: 1280, h: 800 });
+    await page.waitForSelector('[data-sheet="spray-wall"] [data-problem-list]');
+    await page.waitForFunction(() => document.querySelector('[data-spray-photo]')?.complete);
+    await sleep(1200);
+    await shoot(page, 'spray-wall-desktop');
+    await page.locator(`[data-problem-card="${pid(2)}"] button`).click();
+    await page.waitForSelector('[data-sheet="problem"] [data-problem-page]');
+    await sleep(1400);
+    await shoot(page, 'problem-desktop');
     await ctx.close();
   },
   'switch-off': async (b) => {
