@@ -1041,5 +1041,10 @@ export const ClimbPageSchema = z.object({
   live: z.boolean(),
   /** The viewer's ratings block (K7); null when signed out. */
   rating: ClimbRatingSchema.nullable(),
+  /**
+   * The climbers' average stars and how many rated, for everyone, signed out too (owner 2026-12-14): present once
+   * RATING_MIN_VOTES climbers have rated the climb, null below that. Optional, so older answers still parse.
+   */
+  crowdStars: z.object({ average: z.number(), count: z.number().int() }).nullable().optional(),
 });
 export type ClimbPage = z.infer<typeof ClimbPageSchema>;
