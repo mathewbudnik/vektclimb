@@ -1,7 +1,6 @@
 // The bell in the setter shell's top bar: how many notices you haven't read, and the inbox behind it.
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { GlassButton } from '../../design/GlassButton';
 import { RemixIcon } from '../../design/remixIcons';
 import { useUnread } from '../apiLive';
 import { NoticesSheet } from './NoticesSheet';
@@ -21,15 +20,20 @@ export function Bell({ slug }: { slug: string }) {
   }, [unread, qc]);
   return (
     <>
-      <GlassButton lens={false} aria-label={unread ? `Notices, ${unread} unread` : 'Notices'} className="size-11 shrink-0" onClick={() => setOpen(true)}>
+      {/* A plain button: the shell's header gives it its glass (SetterShell wraps it in the kit's Glass). */}
+      <button
+        type="button"
+        aria-label={unread ? `Notices, ${unread} unread` : 'Notices'}
+        className="relative grid size-11 cursor-pointer place-items-center rounded-full"
+        onClick={() => setOpen(true)}
+      >
         <RemixIcon name="bell" className="size-[22px]" />
         {unread > 0 && (
-          // !absolute: .vekt-glass makes its children relative.
-          <span aria-hidden="true" className="!absolute -top-0.5 -right-0.5 grid min-w-[18px] place-items-center rounded-full bg-vermilion px-1 text-[11px] font-semibold leading-[18px] text-white tabular-nums">
+          <span aria-hidden="true" className="absolute -top-0.5 -right-0.5 grid min-w-[18px] place-items-center rounded-full bg-vermilion px-1 text-[11px] font-semibold leading-[18px] text-white tabular-nums">
             {badgeText(unread)}
           </span>
         )}
-      </GlassButton>
+      </button>
       {open && <NoticesSheet slug={slug} onClose={() => setOpen(false)} />}
     </>
   );

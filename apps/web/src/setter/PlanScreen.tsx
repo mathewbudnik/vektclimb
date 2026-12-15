@@ -20,7 +20,7 @@ import { WallView3D } from './WallView3D';
 import { openingAngle } from '../map/camera';
 import { lowerBlocked, planPayload, planSlots, prefillOf, spread, toDistribution, totalOf, type Counts } from './plan';
 import { Note, SetterShell } from './SetterShell';
-import { Btn, CheckBox, glassLink, rowLight, rows, sectionTitle, tab, ViewSwitch } from './fields';
+import { Btn, CheckBox, glassLink, rowLight, rows, sectionTitle, tab as tabClass, ViewSwitch } from './fields';
 import { joinNames } from './wallList';
 import { GapLines, SpreadChart } from './SpreadChart';
 import { expectedOf, targetsFor } from './targets';
@@ -201,12 +201,12 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
 
       <div role="tablist" aria-label="Walls being reset" className="flex gap-2 overflow-x-auto px-4 py-2 lg:px-8">
         {pickedIds.map((id) => (
-          <button key={id} type="button" role="tab" aria-selected={shown === id} className={tab} onClick={() => setTab(id)}>
+          <button key={id} type="button" role="tab" aria-selected={shown === id} className={tabClass} onClick={() => setTab(id)}>
             {wallLabel(g.slug, dayWall.get(id)!.name)}
             <span className="text-[13px] font-normal tabular-nums opacity-60">{totalOf(counts[id]!)}</span>
           </button>
         ))}
-        <button type="button" role="tab" aria-selected={shown === 'add'} className={tab} onClick={() => setTab('add')}>
+        <button type="button" role="tab" aria-selected={shown === 'add'} className={tabClass} onClick={() => setTab('add')}>
           <RemixIcon name="add" className="size-5" />
           Walls
         </button>

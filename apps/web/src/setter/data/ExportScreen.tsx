@@ -4,7 +4,7 @@ import { useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useSetterDue, useSetterGym } from '../api';
 import { csvHref } from '../apiData';
-import { input } from '../fields';
+import { caption, input } from '../fields';
 import { rangeOf } from '../reports';
 import { RemixIcon } from '../../design/remixIcons';
 import { fillLink, rowLight, rows, sectionTitle } from '../fields';
@@ -31,11 +31,11 @@ function Body({ slug, today }: { slug: string; today: string }) {
         <h2 className={sectionTitle}>Setting data</h2>
         <p className="text-[15px] text-fg-muted">One row per climb set in the range: wall, colour, grade, setters, style, date set, date stripped and status.</p>
         <div className="grid grid-cols-2 gap-3">
-          <label className="flex flex-col gap-1 text-[15px] font-semibold">
+          <label className={`flex flex-col gap-1.5 ${caption}`}>
             From
             <input type="date" className={input} value={range.from} max={range.to} onChange={(e) => e.target.value && setRange({ ...range, from: e.target.value })} />
           </label>
-          <label className="flex flex-col gap-1 text-[15px] font-semibold">
+          <label className={`flex flex-col gap-1.5 ${caption}`}>
             To
             <input type="date" className={input} value={range.to} min={range.from} onChange={(e) => e.target.value && setRange({ ...range, to: e.target.value })} />
           </label>

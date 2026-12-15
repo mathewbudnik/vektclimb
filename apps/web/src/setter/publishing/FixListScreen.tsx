@@ -95,7 +95,11 @@ export function FixListScreen() {
   };
 
   return (
-    <SetterShell gym={shell} title={title} back={back} action={<span className="text-[15px] text-fg-muted">{dayLabel(date, 'weekday')}</span>}>
+    <SetterShell gym={shell} title={title} back={back}>
+      <p className="px-4 pt-3 text-[15px] text-fg-muted lg:px-8">
+        {dayLabel(date, 'weekday')}
+        {walls.length > 0 && ` · ${nClimbs(count)} not on the map`}
+      </p>
       {problem && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">{problem}</p>}
       {walls.length === 0 ? (
         <div className="flex flex-col items-start gap-4 px-4 py-6 lg:px-8">
@@ -106,7 +110,6 @@ export function FixListScreen() {
         </div>
       ) : (
         <div className="lg:px-8">
-          <p className="px-4 pt-3 text-[13px] text-fg-muted lg:px-0">{nClimbs(count)} not on the map</p>
           <div className="lg:grid lg:grid-cols-2 lg:gap-x-8">
             {walls.map((w) => (
               <FixWall key={w.setId} wall={w} me={myStaffId(me.data?.email, g.staff)} admin={g.role === 'admin'} busy={busy} onOpen={open} onPublish={(row) => void publish(row)} />

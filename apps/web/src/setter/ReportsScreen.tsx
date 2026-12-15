@@ -12,7 +12,7 @@ import { FeedbackTab } from './data/FeedbackTab';
 import { dayLabel } from './calendar';
 import { gradeLabel } from './grades';
 import { RemixIcon } from '../design/remixIcons';
-import { chip, glassLink, input, Segmented, sectionTitle } from './fields';
+import { caption, chip, glassLink, input, Segmented, sectionTitle } from './fields';
 import { Note, SetterShell } from './SetterShell';
 import { GapLines, SpreadChart } from './SpreadChart';
 import { Swatch } from './Swatch';
@@ -72,11 +72,11 @@ function RangePicker({ today, from, to, onChange }: { today: string; from: strin
       />
       {!active && (
         <div className="grid grid-cols-2 gap-3 sm:max-w-md">
-          <label className="flex flex-col gap-1 text-[15px] font-semibold">
+          <label className={`flex flex-col gap-1.5 ${caption}`}>
             From
             <input type="date" className={input} value={from} max={to} onChange={(e) => e.target.value && onChange({ from: e.target.value, to })} />
           </label>
-          <label className="flex flex-col gap-1 text-[15px] font-semibold">
+          <label className={`flex flex-col gap-1.5 ${caption}`}>
             To
             <input type="date" className={input} value={to} min={from} onChange={(e) => e.target.value && onChange({ from, to: e.target.value })} />
           </label>

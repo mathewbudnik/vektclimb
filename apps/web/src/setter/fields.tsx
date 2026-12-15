@@ -127,10 +127,10 @@ export function Segmented<T extends string | number>({ label, value, options, on
             aria-label={o.aria}
             disabled={disabled}
             onClick={() => onChange(o.value)}
-            className="min-h-11 min-w-11 flex-1 cursor-pointer rounded-full px-3 text-[15px] font-semibold text-[#B9B8C0] transition-colors aria-pressed:text-[#121214] disabled:cursor-default disabled:opacity-40"
+            className="min-h-11 min-w-fit flex-1 cursor-pointer rounded-full px-2.5 text-[15px] font-semibold text-[#B9B8C0] transition-colors aria-pressed:text-[#121214] disabled:cursor-default disabled:opacity-40"
           >
             {on && <motion.span layoutId={`seg-${id}`} aria-hidden="true" className="absolute inset-0 rounded-full bg-[#F2F2F3]" transition={reduced ? { duration: 0 } : HOUSE_SPRING} />}
-            <span className="relative inline-flex items-center justify-center gap-1.5">{o.label}</span>
+            <span className="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap">{o.label}</span>
           </button>
         );
       })}

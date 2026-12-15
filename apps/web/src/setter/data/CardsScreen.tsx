@@ -204,8 +204,10 @@ function Chooser({ slug, wallId, which }: { slug: string; wallId: string; which:
             disabled={!has[w]}
             onClick={() => void navigate({ to: '/setter/$gym/cards', params: { gym: slug }, search: { wall: wallId, set: w }, replace: true })}
           >
-            {w === 'current' ? 'Up now' : 'Planned'}
-            {!has[w] && <span className="font-normal text-fg-muted"> (none)</span>}
+            <span>
+              {w === 'current' ? 'Up now' : 'Planned'}
+              {!has[w] && <span className="font-normal text-fg-muted"> (none)</span>}
+            </span>
           </button>
         ))}
       </div>
@@ -306,7 +308,7 @@ export function CardsScreen() {
     <SetterShell gym={shell} title={title}>
       <div className="flex min-w-0 flex-col gap-5 px-4 py-5 lg:max-w-[1100px] lg:px-8">
         <p className="text-[15px] text-fg-muted">Print the tags that go up beside each climb.</p>
-        <label className="flex flex-col gap-1 text-[15px] font-semibold sm:max-w-md">
+        <label className={`flex flex-col gap-1.5 ${caption} sm:max-w-md`}>
           Wall
           <select
             className={select}

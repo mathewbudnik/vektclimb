@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { anchorLayout, defaultPlaces, gradeLabelOf, gymInfo, isGymSlug, ROPE_LIMIT_WEEKS, ROPE_TARGET_WEEKS, type SetterRole, type SetterSet, type SetterWall, type WallKind } from '@vekt/shared';
 import { useSetterGym } from '../api';
 import { saveRopeRotation, saveWallRope, useSetterRopes } from '../apiRopes';
-import { chip, input } from '../fields';
+import { caption, chip, input } from '../fields';
 import { Sheet } from '../Sheet';
 import { Btn } from '../fields';
 import { Swatch } from '../Swatch';
@@ -67,11 +67,11 @@ function RopeSettings({ slug, wall, kind, start, end, places, staleWeeksRope, li
       {k === 'rope' && (
         <>
           <div className="flex gap-3">
-            <label className="flex flex-1 flex-col gap-1 text-[15px] font-semibold">
+            <label className={`flex flex-1 flex-col gap-1.5 ${caption}`}>
               First anchor
               <input className={input} inputMode="numeric" value={from} onChange={(e) => setFrom(e.target.value.replace(/\D/g, ''))} />
             </label>
-            <label className="flex flex-1 flex-col gap-1 text-[15px] font-semibold">
+            <label className={`flex flex-1 flex-col gap-1.5 ${caption}`}>
               Last anchor
               <input className={input} inputMode="numeric" value={to} onChange={(e) => setTo(e.target.value.replace(/\D/g, ''))} />
             </label>
@@ -103,11 +103,11 @@ function RopeSettings({ slug, wall, kind, start, end, places, staleWeeksRope, li
           <fieldset className="flex flex-col gap-2">
             <legend className="pb-1 text-[15px] font-semibold">Rope walls’ turnover, in weeks (whole gym)</legend>
             <div className="flex gap-3">
-              <label className="flex flex-1 flex-col gap-1 text-[15px] font-semibold">
+              <label className={`flex flex-1 flex-col gap-1.5 ${caption}`}>
                 Aim
                 <input className={input} inputMode="numeric" placeholder={String(ROPE_TARGET_WEEKS)} value={rotation} onChange={(e) => setRotation(e.target.value.replace(/\D/g, ''))} />
               </label>
-              <label className="flex flex-1 flex-col gap-1 text-[15px] font-semibold">
+              <label className={`flex flex-1 flex-col gap-1.5 ${caption}`}>
                 Limit
                 <input className={input} inputMode="numeric" placeholder={String(ROPE_LIMIT_WEEKS)} value={limit} onChange={(e) => setLimit(e.target.value.replace(/\D/g, ''))} />
               </label>

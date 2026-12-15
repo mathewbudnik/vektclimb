@@ -5,11 +5,16 @@
 //              check circles, steppers and buttons
 //   s=entry    the finish sheet for one climb (&c=<climb id>)
 //   s=tags     tagging many climbs at once
+//   s=swap     swapping a climb's grade or colour with another of the day (&c=<climb id>&d=<date>)
+//   s=change   changing a climb's colour and grade together (&c=<climb id>&d=<date>)
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useSetterClimb } from '../../setter/api';
 import { gymTagsOptions } from '../../setter/apiTags';
 import { EntrySheet } from '../../setter/EntrySheet';
 import { Btn, CheckBox, CheckRow, Choice, Field, Scale, StepButton, ViewSwitch, caption, chip, input, rows, select, switchInput } from '../../setter/fields';
+import { ChangePairSheet } from '../../setter/swaps/ChangePairSheet';
+import { SwapSheet } from '../../setter/swaps/SwapSheet';
 import { TagSheet } from '../../setter/TagSheet';
 
 const param = (k: string) => new URLSearchParams(window.location.search).get(k);
@@ -91,6 +96,14 @@ function Tags() {
   return <TagSheet count={12} tags={tags.data} busy={false} onApply={() => undefined} onClose={() => undefined} />;
 }
 
+function Swap({ change }: { change: boolean }) {
+  const climb = useSetterClimb(param('c') ?? '');
+  const date = param('d') ?? '';
+  if (!climb.data) return null;
+  const Sheet = change ? ChangePairSheet : SwapSheet;
+  return <Sheet slug="sst" date={date} climb={climb.data} onClose={() => undefined} onDone={() => undefined} />;
+}
+
 export default function SetterBPreview() {
   const s = param('s') ?? 'kit';
   return (
@@ -98,6 +111,7 @@ export default function SetterBPreview() {
       {s === 'kit' && <Kit />}
       {s === 'entry' && <EntrySheet slug="sst" climbId={param('c') ?? ''} onClose={() => undefined} />}
       {s === 'tags' && <Tags />}
+      {(s === 'swap' || s === 'change') && <Swap change={s === 'change'} />}
     </div>
   );
 }
