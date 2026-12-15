@@ -109,7 +109,8 @@ async function open(url, st = {}, { mapFirst = true, signedIn = true } = {}) {
     const w = SST.walls.find((x) => x.id === c.wallId);
     const youSent = s.sent.includes(id);
     return {
-      id, gymSlug: 'sst', wallId: c.wallId, wallName: SHOWN[w.name] ?? w.name, grade: c.grade, gradeNumeric: c.gradeNumeric, kind: 'boulder', holdColor: c.holdColor, holdColor2: c.holdColor2,
+      // The fixture keeps the gym payload's hidden "V?"; the climb page reads "V?" only with a null number (K3).
+      id, gymSlug: 'sst', wallId: c.wallId, wallName: SHOWN[w.name] ?? w.name, grade: c.gradeNumeric === null ? c.grade : `V${c.gradeNumeric}`, gradeNumeric: c.gradeNumeric, kind: 'boulder', holdColor: c.holdColor, holdColor2: c.holdColor2,
       setDate: w.setStartedAt, setters: [], setterTags: [], climberTags: [], crowdGrade: null, sends: 12,
       recentSenders: youSent ? [{ id: 'u1', name: 'Mathew', at: NOW - 2 * 864e5, flash: s.flashed.includes(id) }] : [], youSent, youProject: false, live: true,
       rating: signedIn ? ratingOf(id) : null, crowdStars: crowdOf(id),
@@ -498,15 +499,8 @@ const shots = {
     await sleep(700);
     const purple = await page.evaluate(() => [...document.querySelectorAll('[data-sheet="climb"] [data-climb-comment] > span')].map((e) => getComputedStyle(e).backgroundColor));
     check('comments: every avatar grey (no purple for yours)', purple.every((c) => c === 'rgb(60, 60, 67)'), [...new Set(purple)].join(' '));
+    check('comments: the page is at full height (every comment\'s menu reachable)', (await page.locator(SHEET).getAttribute('data-detent')) === 'full');
     const a = await shot(page, 'comments-posted');
-    // Your older comment (k3) is under the half sheet's edge: drag the grabber up to full, as a climber would.
-    const handle = await page.locator(`${SHEET} [data-sheet-handle]`).boundingBox();
-    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
-    await page.mouse.down();
-    for (let i = 1; i <= 12; i++) await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2 - i * 50, { steps: 2 });
-    await page.mouse.up();
-    await page.waitForSelector(`${SHEET}[data-detent="full"]`, { timeout: 5000 });
-    await sleep(900);
     // Delete your own (k3).
     await page.click(`${SHEET} [data-comment-menu="k3"]`);
     await page.getByRole('menuitem', { name: 'Delete' }).click();
@@ -588,6 +582,54 @@ const shots = {
       { label: '?mapfirst=0: the climb page', file: a },
       { label: 'Add to list', file: c },
     ], 'Switch off, the climber side is as before: the old climb page with its rating panel (the same Remix star, now from the shared icon set) and the old Add to list sheet.');
+  },
+
+  /**
+   * Not a still: the half fold. At half height the kit's sheet (design/sheetKit) keeps its lower part below the screen,
+   * and a wheel or a drag on the page moves nothing, so the two long lists open at full height; through a comment's own
+   * step and back, the sheet comes back to half.
+   */
+  async halffold() {
+    const o = await climbSheet(COMP, { sent: [COMP] });
+    const { page } = o;
+    const detent = () => page.locator(SHEET).getAttribute('data-detent');
+    await page.mouse.move(195, 760);
+    for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 400);
+    await page.mouse.move(195, 780);
+    await page.mouse.down();
+    for (let i = 1; i <= 10; i++) await page.mouse.move(195, 780 - i * 40, { steps: 2 });
+    await page.mouse.up();
+    await sleep(900);
+    check('halffold: at half, a wheel and a drag on the climb page leave the sheet at half (only the grabber or header moves it)', (await detent()) === 'half');
+    await page.click(`${SHEET} [data-row="comments"]`);
+    await page.waitForSelector(`${SHEET} [data-climb-comment="k4"]`);
+    await sleep(900);
+    const k4 = await page.locator(`${SHEET} [data-comment-menu="k4"]`).boundingBox();
+    check('halffold: the comments open at full height, the last comment\'s menu on screen', (await detent()) === 'full' && k4.y + k4.height <= 844, `${await detent()} ${Math.round(k4.y + k4.height)}`);
+    await page.click(`${SHEET} [data-comment-menu="k3"]`);
+    await page.getByRole('menuitem', { name: 'Delete' }).click();
+    await page.waitForSelector(`${SHEET} [data-comment-confirm]`);
+    await sleep(600);
+    await page.click(`${SHEET} [data-control="keep"]`);
+    await page.waitForSelector(`${SHEET} [data-climb-comments]`);
+    await sleep(700);
+    const mid = await detent();
+    await page.click(`${SHEET} [data-control="back"]`);
+    await page.waitForSelector(`${SHEET} [data-row="comments"]`);
+    await sleep(900);
+    check('halffold: Delete, Keep: still full on the comments; Back to the climb: half again', mid === 'full' && (await detent()) === 'half', `${mid} then ${await detent()}`);
+    await o.ctx.close();
+    const arch = SST.climbs.find((c) => SST.walls.find((w) => w.id === c.wallId)?.name === 'Arch');
+    const o2 = await climbSheet(arch.id, {});
+    await o2.page.click(`${SHEET} [data-row="other-climbs"]`);
+    await o2.page.waitForSelector(`${SHEET} [data-other-climbs] [data-climb-row]`);
+    await sleep(900);
+    const rows = o2.page.locator(`${SHEET} [data-climb-row]`);
+    await rows.last().scrollIntoViewIfNeeded();
+    await sleep(500);
+    const last = await rows.last().boundingBox();
+    check('halffold: On this wall (Arch, 25 others) opens at full height and its last climb scrolls on screen', (await o2.page.locator(SHEET).getAttribute('data-detent')) === 'full' && (await rows.count()) === 25 && last.y + last.height <= 844, `${await rows.count()} rows, last ends at ${Math.round(last.y + last.height)}`);
+    await o2.ctx.close();
   },
 
   /** 05: the mock-up's optional layer after a log (R4 details), beside the build's Your take. */
