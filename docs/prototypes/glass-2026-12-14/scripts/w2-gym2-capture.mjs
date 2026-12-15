@@ -103,6 +103,29 @@ const COMMENTS = {
   total: 2,
   nextCursor: null,
 };
+/** pid(MINE) is one the climber has logged twice, voted V4 on and commented on (their logs, vote and comment pages). */
+const MINE = 1;
+const dayOf = (t) => new Date(t).toISOString().slice(0, 10);
+const SOCIAL_MINE = {
+  ...SOCIAL,
+  you: {
+    logs: [
+      { id: 'l1', clientId: 'k1', result: 'send', tries: 3, day: dayOf(NOW - DAY), at: NOW - DAY, note: 'Left heel on the volume.' },
+      { id: 'l2', clientId: 'k2', result: 'attempt', tries: 2, day: dayOf(NOW - 4 * DAY), at: NOW - 4 * DAY, note: null },
+    ],
+    sent: true,
+    flashed: false,
+    liked: true,
+    vote: 4,
+    canVote: true,
+  },
+  comments: 3,
+};
+const COMMENTS_MINE = {
+  items: [{ id: 'c0', author: { userId: 'u1', name: 'Mathew' }, body: 'Matching the sloper is the whole problem.', at: NOW - 0.1 * DAY, editedAt: NOW - 0.05 * DAY, own: true }, ...COMMENTS.items],
+  total: 3,
+  nextCursor: null,
+};
 const ACTIVITY = {
   items: [
     { id: 'a1', person: { userId: 's1', name: 'Priya N' }, result: 'flash', tries: null, day: new Date(NOW - DAY).toISOString().slice(0, 10), first: true },
@@ -186,6 +209,8 @@ async function mock(page, { staff = false, me = ME } = {}) {
     if (pm) {
       const i = Math.max(0, NAMES.findIndex((_, k) => pid(k) === pm[1]));
       if (!pm[2]) return json(r, problemOf(i));
+      if (pm[2] === 'social' && i === MINE) return json(r, SOCIAL_MINE);
+      if (pm[2] === 'comments' && i === MINE) return json(r, COMMENTS_MINE);
       if (pm[2] === 'social') return json(r, i === OWN ? { ...SOCIAL, sends: 0, comments: 0, crowd: { grade: null, votes: 0, spread: null }, you: { ...SOCIAL.you, canVote: false } } : SOCIAL);
       if (pm[2] === 'activity') return json(r, ACTIVITY);
       if (pm[2] === 'comments') return json(r, COMMENTS);
@@ -352,6 +377,57 @@ const SHOTS = {
     await sleep(600);
     await shoot(page, 'problem-menu-dimmed');
     await page.keyboard.press('Escape');
+    await ctx.close();
+  },
+  // A problem the climber has logged, voted on and commented on: the logs with Edit and Undo, the edit form, the red undo
+  // confirm, the picked vote, and their own comment's ⋯ (Edit, Delete), its edit form and its red delete confirm.
+  'problem-mine': async (b) => {
+    const { ctx, page } = await open(b, `/spray/${WALL}`);
+    await openProblem(page, MINE);
+    await toFull(page, 'problem');
+    await inSheet(page, '[data-row="logs"]').click();
+    await page.waitForSelector('[data-sheet="problem"] [data-edit-for="l1"]');
+    await sleep(700);
+    await shoot(page, 'mine-logs');
+    await inSheet(page, '[data-edit-for="l1"]').click();
+    await page.waitForSelector('[data-sheet="problem"] [data-log-edit]');
+    await sleep(700);
+    await shoot(page, 'mine-log-edit');
+    await inSheet(page, '[data-control="cancel-log"]').click();
+    await sleep(500);
+    await inSheet(page, '[data-your-logs] button:has-text("Undo")').click();
+    await page.waitForSelector('[data-glass-confirm]');
+    await sleep(800);
+    await shoot(page, 'mine-log-undo');
+    await page.locator('[data-glass-confirm] [data-control="confirm-no"]').click();
+    await sleep(600);
+    await back(page);
+    await inSheet(page, '[data-row="grade"]').click();
+    await sleep(700);
+    await inSheet(page, '[data-vote-open]').click();
+    await sleep(700);
+    await shoot(page, 'mine-vote-picked');
+    await back(page);
+    await inSheet(page, '[data-row="comments"]').click();
+    await page.waitForSelector('[data-sheet="problem"] [data-comment-menu="c0"]');
+    await sleep(600);
+    await inSheet(page, '[data-comment-menu="c0"]').click();
+    await page.waitForSelector('[data-comment-actions]');
+    await sleep(600);
+    await shoot(page, 'mine-comment-menu');
+    await page.getByRole('menuitem', { name: 'Edit' }).click();
+    await page.waitForSelector('[data-spray-comment-edit]');
+    await sleep(700);
+    await shoot(page, 'mine-comment-edit');
+    await page.locator('[data-control="cancel-comment"]').click();
+    await sleep(500);
+    await inSheet(page, '[data-comment-menu="c0"]').click();
+    await page.waitForSelector('[data-comment-actions]');
+    await sleep(500);
+    await page.getByRole('menuitem', { name: 'Delete' }).click();
+    await page.waitForSelector('[data-glass-confirm]');
+    await sleep(800);
+    await shoot(page, 'mine-comment-delete');
     await ctx.close();
   },
   // The climber's own problem: Edit, Hide and Delete in ⋯; Delete is a page with the red confirm.
