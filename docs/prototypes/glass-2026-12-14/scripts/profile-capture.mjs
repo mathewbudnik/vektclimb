@@ -169,6 +169,19 @@ const scrollToEl = async (page, sheet, sel, offset = 12) => {
   );
   await sleep(450);
 };
+/**
+ * A stand-in for the shell's sheet host (mapfirst/SheetHost.tsx), which the preview does not have: it closes the sheet
+ * on an Escape that reaches the window not taken (defaultPrevented) and with no glass menu open. Counts those.
+ */
+const hostStandIn = (page) =>
+  page.evaluate(() => {
+    window.__hostCloses = 0;
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('[data-menu-scrim]')) window.__hostCloses++;
+    });
+  });
+const hostCloses = (page) => page.evaluate(() => window.__hostCloses);
+const depthOf = (page) => page.$eval('[data-sheet-page]', (el) => el.getAttribute('data-sheet-page'));
 
 try {
   // 1. My profile, full, then half, then scrolled down to the stats and grades and to the sessions.
@@ -239,6 +252,14 @@ try {
     await page.click('[data-dna-wind]');
     await page.waitForSelector('[data-helix-frame] [data-climber-dna][data-dna-view="helix"]');
     check('a tap on wind puts the helix back', true);
+    // Escape with the DNA unravelled winds it up (the DNA's own key) and the sheet stays open under the host.
+    await hostStandIn(page);
+    await page.click('[data-helix-frame] [data-dna-helix]');
+    await page.waitForSelector('[data-helix-frame] [data-climber-dna][data-dna-view="bars"]');
+    await sleep(400);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('[data-helix-frame] [data-climber-dna][data-dna-view="helix"]');
+    check('Escape on the unravelled DNA winds it up; the host would not close the sheet', (await hostCloses(page)) === 0, `host closes ${await hostCloses(page)}`);
     await scrollToEl(page, 'profile', '[data-row="stat-sends"]', 70);
     check('level row folds away on scroll', (await page.$('[data-profile-level][data-collapsed]')) !== null);
     await shot(page, 'me-stats');
@@ -269,6 +290,37 @@ try {
     await sleep(400);
     const all = await page.evaluate(() => ({ rows: document.querySelectorAll('[data-row^="session-"]').length, more: !!document.querySelector('[data-row="sessions-all"]') }));
     check('Show all lists all 9 sessions', all.rows === 9 && !all.more, `${all.rows} rows, Show all ${all.more ? 'still there' : 'gone'}`);
+    // Show all, then a session below the fifth, then Back: the list is still open and the scroll comes back. (Only
+    // the newest session is mocked: this one's page says it isn't available, which is enough to go and come back.)
+    const eighth = await page.$$eval('[data-row^="session-"]', (els) => els[7].getAttribute('data-row'));
+    await scrollToEl(page, 'profile', `[data-row="${eighth}"]`, 300);
+    const before8 = await page.$eval(scroller('profile'), (el) => el.scrollTop);
+    await page.click(`[data-row="${eighth}"]`);
+    await page.waitForSelector('[data-sheet-page="2"]');
+    await sleep(600);
+    await page.click('[data-sheet="profile"] [data-control="back"]');
+    await page.waitForSelector('[data-sheet-page="1"] [data-profile-stats]');
+    await sleep(600);
+    const back8 = await page.evaluate(() => ({
+      top: document.querySelector('[data-sheet="profile"] > div:nth-child(2)').scrollTop,
+      rows: document.querySelectorAll('[data-row^="session-"]').length,
+      more: !!document.querySelector('[data-row="sessions-all"]'),
+    }));
+    check('Show all is still open after Back, at the same scroll', back8.rows === 9 && !back8.more && Math.abs(back8.top - before8) <= 2, `${back8.rows} rows, scroll ${before8} -> ${back8.top}`);
+    // A double tap on a session row opens it once.
+    await scrollToEl(page, 'profile', `[data-row="session-${MY_ID}"]`, 300);
+    await page.dblclick(`[data-row="session-${MY_ID}"]`);
+    await page.waitForSelector('[data-sheet-page="2"] [data-session-sheet]');
+    await sleep(600);
+    check('a double tap on a session row pushes one page', (await depthOf(page)) === '2', `depth ${await depthOf(page)}`);
+    // Escape on a pushed page steps back inside the sheet; on the first page it is left to the host, which closes.
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('[data-sheet-page="1"] [data-profile-stats]');
+    await sleep(400);
+    check('Escape on a pushed page steps back; the host would not close the sheet', (await hostCloses(page)) === 0, `depth ${await depthOf(page)}, host closes ${await hostCloses(page)}`);
+    await page.keyboard.press('Escape');
+    await sleep(300);
+    check('Escape on the first page is left to the host (it closes the sheet)', (await hostCloses(page)) === 1, `host closes ${await hostCloses(page)}`);
     await page.click('[data-sheet="profile"] [data-control="close"]');
     await sleep(700);
     check('Close closes the sheet', (await page.$('[data-profile-preview][data-closed]')) !== null && (await page.$('[data-sheet]')) === null);
@@ -357,6 +409,15 @@ try {
     await sleep(900);
     const bump = await page.evaluate(() => ({ text: document.querySelector('[data-control="fist-bump"]').textContent, stats: document.querySelector('[data-session-stats]').textContent }));
     check('Fist bump turns into Fist bumped and counts', bump.text === 'Fist bumped' && /Fist bumps9/.test(bump.stats), `${bump.text}; ${bump.stats}`);
+    // The worker refuses the next tap (taking it back): the button flips back and a line says so.
+    await page.route('**/api/feed/reactions', (r) => json(r, { error: 'down' }, 503), { times: 1 });
+    await page.click('[data-control="fist-bump"]');
+    await sleep(900);
+    const failed = await page.evaluate(() => ({
+      text: document.querySelector('[data-control="fist-bump"]').textContent,
+      alert: document.querySelector('[data-session-sheet] [role="alert"]')?.textContent ?? null,
+    }));
+    check('a refused fist bump flips back and says so', failed.text === 'Fist bumped' && /Couldn’t save your fist bump/.test(failed.alert ?? ''), `${failed.text}; ${failed.alert}`);
     await ctx.close();
   }
   {
