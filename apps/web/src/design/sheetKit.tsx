@@ -172,7 +172,7 @@ export function SheetRows({ children }: { children: ReactNode }) {
 }
 
 /** The light under the finger on a row (glass.css .vekt-glass-row reads --px / --py and data-pressed). */
-const rowLight = {
+export const rowLight = {
   onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     e.currentTarget.style.setProperty('--px', `${e.clientX - r.left}px`);

@@ -1,7 +1,7 @@
 // "Just now", "2h ago", "Yesterday", "Sunday", "24 Nov": a feed card's age, with days counted in the gym's own timezone.
 const DAY_MS = 86_400_000;
 
-const dayKey = (ms: number, tz: string): number => {
+export const dayKey = (ms: number, tz: string): number => {
   const p = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(ms);
   return Date.parse(`${p}T00:00:00Z`);
 };
