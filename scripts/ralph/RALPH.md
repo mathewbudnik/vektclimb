@@ -27,7 +27,7 @@ Two ways this file is used:
    - Before you finish, `lsof -nP -iTCP:5401 -iTCP:4401 -sTCP:LISTEN` must print nothing that you started.
 7. **Tests rewrite files.** After any e2e run: `git checkout -- docs/screenshots apps/web/e2e/fixtures/sst-gym.json`, unless the story changes them on purpose.
 8. **Clean tree.** A story starts and ends with `git status --short` showing nothing except untracked stills under `docs/ralph/shots/`. If you find other changes when you start, stop and report `dirty: true` without touching them: in the app, a separate step cleans up after a story that died. Only the verifier commits, except a park, which whoever parks commits.
-9. **Baseline.** Tests that already failed before the loop are listed under Codebase Patterns in progress.txt. Judge a story against that list: a listed failure is not the story's fault; a new one is.
+9. **Baseline.** Tests that already failed before the loop, and failures the orchestrator has accepted with a reason, are listed under Codebase Patterns in progress.txt. Judge a story against that list: a listed failure is not the story's fault; a new one is.
 
 ## Implementer
 
