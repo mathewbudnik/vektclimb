@@ -1,6 +1,9 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LogWhenPicker, whenLabel } from './LogWhenPicker';
+
+const switchOn = vi.hoisted(() => ({ on: false }));
+vi.mock('../map/mapFirst', () => ({ mapFirstOn: () => switchOn.on }));
 
 const render = (value: string) =>
   renderToStaticMarkup(<LogWhenPicker value={value} onChange={() => {}} min="2026-09-10" max="2026-12-03" />);
@@ -37,4 +40,30 @@ describe('LogWhenPicker', () => {
     expect(picked).not.toMatch(/data-log-when-label[^>]*>Pick a date</);
   });
   it('names a day in words', () => expect(whenLabel('2026-12-02')).toBe('Wed 2 Dec'));
+});
+
+describe('LogWhenPicker with the map-first switch on', () => {
+  afterEach(() => {
+    switchOn.on = false;
+  });
+  const tagOf = (html: string, when: string) => html.match(new RegExp(`<button[^>]*data-log-when="${when}"[^>]*>`))?.[0] ?? '';
+  it('is the glass kit: quiet glass pills, the picked one in the kit fill, no old chip', () => {
+    switchOn.on = true;
+    const html = render('today');
+    expect(html).not.toContain('vekt-chip');
+    expect(tagOf(html, 'today')).toContain('aria-pressed="true"');
+    expect(tagOf(html, 'today')).toMatch(/class="vekt-glass [^"]*vekt-glass-fill/);
+    expect(tagOf(html, 'yesterday')).toContain('aria-pressed="false"');
+    expect(tagOf(html, 'yesterday')).not.toContain('vekt-glass-fill');
+    expect(html).toMatch(/<span data-picked="false" class="vekt-glass [^"]*h-11/);
+  });
+  it('fills the date pill once a day is picked, with the input still transparent over it', () => {
+    switchOn.on = true;
+    const html = render('2026-11-20');
+    expect(html).toMatch(/<span data-picked="true" class="vekt-glass [^"]*vekt-glass-fill/);
+    expect(tagOf(html, 'today')).not.toContain('vekt-glass-fill');
+    expect(html).toMatch(/<input[^>]*type="date"[^>]*data-log-when="pick"/);
+    expect(html).toContain('opacity-0');
+    expect(html).toContain('Logging for Fri 20 Nov');
+  });
 });

@@ -1,5 +1,10 @@
 // The When row of a log: Today, Yesterday, or any earlier day through a native date input. Days are the gym's
 // own calendar days (YYYY-MM-DD); the caller works out today, the earliest day and the latest from the gym's zone.
+// Map-first (owner 2026-12-14, liquid glass): the three choices are the kit's quiet glass pills and the picked one takes
+// the kit's one filled colour (design/sheet.css .vekt-glass-fill), in every flow that shows the picker (the spray log too).
+// Off, the old chips.
+import { GlassButton } from '../design/GlassButton';
+import { mapFirstOn } from '../map/mapFirst';
 import type { LogWhen } from './checkIn';
 import { addDays } from './checkIn';
 
@@ -19,20 +24,44 @@ export const whenLabel = (day: string): string => {
   return `${part('weekday')} ${part('day')} ${part('month')}`;
 };
 
+/** Map-first: a quiet glass pill, filled when it is the picked day. */
+const pill = (on: boolean) => `h-11 shrink-0 px-4 text-[15px] font-semibold whitespace-nowrap ${on ? 'vekt-glass-fill' : ''}`;
+
 export function LogWhenPicker({ value, onChange, min, max }: Props) {
   const yesterday = addDays(max, -1);
   const picked = value !== 'today' && value !== yesterday;
+  const glass = mapFirstOn();
   return (
     <div className="flex min-w-0 flex-col">
       <div role="group" aria-label="When" className="flex flex-wrap items-center gap-2">
-        <button type="button" data-log-when="today" aria-pressed={value === 'today'} onClick={() => onChange('today')} className="vekt-chip px-3 text-[13px]">
-          Today
-        </button>
-        <button type="button" data-log-when="yesterday" aria-pressed={value === yesterday} onClick={() => onChange(yesterday)} className="vekt-chip px-3 text-[13px]">
-          Yesterday
-        </button>
+        {glass ? (
+          <>
+            <GlassButton shape="capsule" lens={false} data-log-when="today" aria-pressed={value === 'today'} onClick={() => onChange('today')} className={pill(value === 'today')}>
+              Today
+            </GlassButton>
+            <GlassButton shape="capsule" lens={false} data-log-when="yesterday" aria-pressed={value === yesterday} onClick={() => onChange(yesterday)} className={pill(value === yesterday)}>
+              Yesterday
+            </GlassButton>
+          </>
+        ) : (
+          <>
+            <button type="button" data-log-when="today" aria-pressed={value === 'today'} onClick={() => onChange('today')} className="vekt-chip px-3 text-[13px]">
+              Today
+            </button>
+            <button type="button" data-log-when="yesterday" aria-pressed={value === yesterday} onClick={() => onChange(yesterday)} className="vekt-chip px-3 text-[13px]">
+              Yesterday
+            </button>
+          </>
+        )}
         {/* The chip shows its own text ("Pick a date", or the day in words): a native date input has no placeholder on Android and clips its value. The input sits over it, transparent, so the whole chip taps. */}
-        <span data-picked={picked} className="relative inline-flex h-11 min-w-[7rem] items-center justify-center rounded-full border border-hair px-3 text-[13px] data-[picked=true]:border-fg">
+        <span
+          data-picked={picked}
+          className={
+            glass
+              ? `vekt-glass relative inline-flex min-w-[7rem] items-center justify-center rounded-full ${pill(picked)}`
+              : 'relative inline-flex h-11 min-w-[7rem] items-center justify-center rounded-full border border-hair px-3 text-[13px] data-[picked=true]:border-fg'
+          }
+        >
           <span data-log-when-label aria-hidden="true" className="pointer-events-none whitespace-nowrap">
             {picked ? whenLabel(value) : 'Pick a date'}
           </span>
