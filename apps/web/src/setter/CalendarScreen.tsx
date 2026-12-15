@@ -4,7 +4,10 @@ import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { useRef, useState } from 'react';
 import type { SetterCalendar, SetterGym, SetterTask } from '@vekt/shared';
 import { call, myStaffId, useCalendar, useRefreshSetter, useSetterDue, useSetterGym, useSetterMe, useTasks, wallLabel } from './api';
+import { GlassButton } from '../design/GlassButton';
+import { RemixIcon } from '../design/remixIcons';
 import { dayLabel, monthGrid, monthOf, shiftMonth } from './calendar';
+import { caption, glassLink, rowLight, rows, sectionTitle, SwitchLook } from './fields';
 import { nClimbs } from './grades';
 import { Note, SetterShell } from './SetterShell';
 
@@ -12,7 +15,6 @@ type CalDay = SetterCalendar['days'][number];
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const monthTitle = (m: string) => new Date(`${m}-01T12:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', month: 'long', year: 'numeric' });
 const MAX_DOTS = 3;
-const linkPill = 'vekt-press inline-flex min-h-11 items-center self-start rounded-full border border-hair px-4 text-[15px] font-semibold';
 
 function Cell({ day, inMonth, today, selected, info, onPick }: { day: string; inMonth: boolean; today: boolean; selected: boolean; info: CalDay | undefined; onPick: () => void }) {
   const sets = info?.sets.length ?? 0;
@@ -29,21 +31,25 @@ function Cell({ day, inMonth, today, selected, info, onPick }: { day: string; in
       onClick={onPick}
       aria-pressed={selected}
       aria-label={`${dayLabel(day, 'long')}${said ? `: ${said}` : ''}`}
-      className={`flex min-h-[3.75rem] min-w-0 flex-col items-center gap-1 border-b border-r border-hair px-0.5 py-1 lg:min-h-24 lg:items-start lg:px-2 lg:py-2 ${inMonth ? '' : 'text-fg-muted opacity-50'} ${selected ? 'bg-tile' : ''}`}
+      className={`flex min-h-[3.75rem] min-w-0 cursor-pointer flex-col items-center gap-1 rounded-[14px] px-0.5 py-1 lg:min-h-24 lg:items-start lg:px-2 lg:py-2 ${inMonth ? '' : 'opacity-40'}`}
     >
-      <span className={`grid size-6 place-items-center rounded-full text-[13px] font-semibold tabular-nums ${today ? 'border-2 border-fg' : ''}`}>{Number(day.slice(8))}</span>
+      <span
+        className={`grid size-8 place-items-center rounded-full text-[15px] font-semibold tabular-nums transition-colors ${selected ? 'bg-[#F2F2F3] text-[#121214]' : today ? 'text-[#79C1B4]' : ''}`}
+      >
+        {Number(day.slice(8))}
+      </span>
       {sets > 0 && (
         <span className="flex items-center gap-0.5" aria-hidden="true">
           {Array.from({ length: Math.min(sets, MAX_DOTS) }, (_, i) => (
-            <span key={i} className="size-1.5 rounded-full bg-fg-muted" />
+            <span key={i} className="size-1.5 rounded-full bg-[#79C1B4]" />
           ))}
           {sets > MAX_DOTS && <span className="text-[10px] font-semibold leading-none">+{sets - MAX_DOTS}</span>}
         </span>
       )}
       {(off > 0 || tasks > 0) && (
         <span className="flex flex-wrap items-center justify-center gap-1 text-[10px] font-semibold leading-none text-fg-muted lg:justify-start" aria-hidden="true">
-          {off > 0 && <span className="rounded-sm border border-hair-strong px-0.5">off</span>}
-          {tasks > 0 && <span className="rounded-sm bg-tile px-1 py-0.5 text-fg">{tasks}</span>}
+          {off > 0 && <span>off</span>}
+          {tasks > 0 && <span className="rounded-full bg-white/[0.1] px-1.5 py-0.5 text-fg tabular-nums">{tasks}</span>}
         </span>
       )}
     </button>
@@ -68,16 +74,17 @@ function OffToggle({ slug, staffId, day, name, off, label }: { slug: string; sta
   };
   return (
     <div className="flex flex-col">
-      <button type="button" role="switch" aria-checked={off} aria-label={`${label} ${name}`} disabled={busy} onClick={toggle} className="flex min-h-11 items-center justify-between gap-3 text-left text-[15px] disabled:opacity-40">
-        <span className="font-semibold">{name}</span>
-        <span className={`rounded-full border px-3 py-1 text-[13px] font-semibold ${off ? 'border-fg bg-fg text-bg' : 'border-hair-strong text-fg-muted'}`}>{off ? 'Off' : 'Working'}</span>
+      <button type="button" role="switch" aria-checked={off} aria-label={`${label} ${name}`} disabled={busy} onClick={toggle} {...rowLight} className="vekt-glass-row flex min-h-[50px] cursor-pointer items-center gap-3 px-4 text-left text-[16px] disabled:opacity-40">
+        <span className="min-w-0 flex-1 truncate">{name}</span>
+        <span className="text-[15px] text-fg-muted">{off ? 'Off' : 'Working'}</span>
+        <SwitchLook on={off} />
       </button>
-      {failed && <span className="text-[13px] text-ink-vermilion-text" role="alert">That didn’t save. Try again.</span>}
+      {failed && <span className="px-4 pb-2 text-[13px] text-ink-vermilion-text" role="alert">That didn’t save. Try again.</span>}
     </div>
   );
 }
 
-const Heading = ({ children }: { children: string }) => <h3 className="text-[15px] font-semibold">{children}</h3>;
+const Heading = ({ children }: { children: string }) => <h3 className={`px-1 ${caption}`}>{children}</h3>;
 
 function DayPanel({ g, day, info, names, myId, tasks, tasksFailed }: { g: SetterGym; day: string; info: CalDay | undefined; names: Record<string, string>; myId: string | undefined; tasks: SetterTask[]; tasksFailed: boolean }) {
   const staffName = new Map(g.staff.map((s) => [s.id, s.name]));
@@ -87,30 +94,30 @@ function DayPanel({ g, day, info, names, myId, tasks, tasksFailed }: { g: Setter
   const mine = g.staff.find((s) => s.id === myId);
   const toggles = g.role === 'admin' ? g.staff : mine ? [mine] : [];
   return (
-    <section aria-label={dayLabel(day, 'long')} className="flex flex-col gap-5 border-t border-hair px-4 py-5 lg:px-8">
-      <h2 className="text-[17px] font-semibold">{dayLabel(day, 'long')}</h2>
+    <section aria-label={dayLabel(day, 'long')} className="flex flex-col gap-6 px-4 pt-4 pb-8 lg:px-8">
+      <h2 className={sectionTitle}>{dayLabel(day, 'long')}</h2>
 
       <div className="flex flex-col gap-2">
         <Heading>Sets</Heading>
         {sets.length === 0 ? (
           <p className="text-[15px] text-fg-muted">Nothing planned.</p>
         ) : (
-          <ul className="flex flex-col gap-1">
+          <ul className={rows}>
             {sets.map((s) => (
-              <li key={s.wallId} className="flex items-baseline justify-between gap-3 text-[15px]">
-                <span className="font-semibold">{wallLabel(g.slug, s.wallName)}</span>
-                <span className="text-right text-[13px] text-fg-muted">{s.status === 'pending' ? `Planned · ${s.taken} of ${s.slots} taken` : `Live · ${nClimbs(s.slots)}`}</span>
+              <li key={s.wallId} className="flex min-h-[50px] items-center justify-between gap-3 px-4 text-[16px]">
+                <span className="truncate">{wallLabel(g.slug, s.wallName)}</span>
+                <span className="shrink-0 text-right text-[13px] text-fg-muted">{s.status === 'pending' ? `Planned · ${s.taken} of ${s.slots} taken` : `Live · ${nClimbs(s.slots)}`}</span>
               </li>
             ))}
           </ul>
         )}
         {sets.length > 0 ? (
-          <Link to="/setter/$gym/day/$date" params={{ gym: g.slug, date: day }} className={linkPill}>
+          <Link to="/setter/$gym/day/$date" params={{ gym: g.slug, date: day }} className={`${glassLink} self-start`}>
             Open the board
           </Link>
         ) : (
           g.runByVekt && (
-            <Link to="/setter/$gym/plan" params={{ gym: g.slug }} search={{ date: day }} className={linkPill}>
+            <Link to="/setter/$gym/plan" params={{ gym: g.slug }} search={{ date: day }} className={`${glassLink} self-start`}>
               Plan this day
             </Link>
           )
@@ -123,7 +130,7 @@ function DayPanel({ g, day, info, names, myId, tasks, tasksFailed }: { g: Setter
         {info?.conflicts.map((c) => (
           <p key={c} className="text-[15px] font-semibold text-ink-vermilion-text">{c}</p>
         ))}
-        <div className="flex flex-col divide-y divide-hair">
+        <div className={rows}>
           {toggles.map((s) => (
             <OffToggle key={s.id} slug={g.slug} staffId={s.id} day={day} name={s.id === myId ? `${s.name} (you)` : s.name} off={offIds.includes(s.id)} label={s.id === myId ? 'I’m off on' : 'Off on'} />
           ))}
@@ -138,15 +145,15 @@ function DayPanel({ g, day, info, names, myId, tasks, tasksFailed }: { g: Setter
         ) : tasks.length === 0 ? (
           <p className="text-[15px] text-fg-muted">No tasks on this day.</p>
         ) : (
-          <ul className="flex flex-col gap-1">
+          <ul className={rows}>
             {tasks.map((t) => (
-              <li key={t.id} className="text-[15px]">
-                <span className="block min-w-0 truncate font-semibold">{t.title}</span>
+              <li key={t.id} className="flex min-h-[50px] items-center px-4 text-[16px]">
+                <span className="block min-w-0 truncate">{t.title}</span>
               </li>
             ))}
           </ul>
         )}
-        <Link to="/setter/$gym/tasks" params={{ gym: g.slug }} className="inline-flex min-h-11 items-center self-start text-[15px] font-semibold underline">
+        <Link to="/setter/$gym/tasks" params={{ gym: g.slug }} className={`${glassLink} self-start`}>
           All tasks
         </Link>
       </div>
@@ -170,29 +177,28 @@ function CalendarBody({ g, month, todayDay, myId }: { g: SetterGym; month: strin
     void navigate({ to: '/setter/$gym/calendar', params: { gym: g.slug }, search: { month: m }, replace: true });
   };
   const byDay = new Map(calData?.days.map((d) => [d.day, d]));
-  const arrow = 'grid size-11 place-items-center rounded-full text-[22px] leading-none hover:bg-tile';
   return (
     <div className="lg:max-w-[980px]">
-      <div className="flex items-center justify-between px-2 py-2 lg:px-6">
-        <button type="button" className={arrow} aria-label="Previous month" onClick={() => go(shiftMonth(month, -1))}>
-          ‹
-        </button>
-        <div className="flex items-center gap-2">
-          <h2 className="text-[17px] font-semibold">{monthTitle(month)}</h2>
+      <div className="flex items-center justify-between gap-2 px-4 pt-4 pb-2 lg:px-8">
+        <GlassButton lens={false} className="size-11 shrink-0" aria-label="Previous month" onClick={() => go(shiftMonth(month, -1))}>
+          <RemixIcon name="arrowLeftS" className="size-6" />
+        </GlassButton>
+        <div className="flex min-w-0 items-center gap-2">
+          <h2 className={`${sectionTitle} truncate`}>{monthTitle(month)}</h2>
           {month !== monthOf(todayDay) && (
-            <button type="button" className="min-h-11 px-2 text-[13px] font-semibold underline" onClick={() => go(monthOf(todayDay))}>
+            <button type="button" className="min-h-11 shrink-0 cursor-pointer px-1 text-[15px] font-semibold text-[#79C1B4]" onClick={() => go(monthOf(todayDay))}>
               This month
             </button>
           )}
         </div>
-        <button type="button" className={arrow} aria-label="Next month" onClick={() => go(shiftMonth(month, 1))}>
-          ›
-        </button>
+        <GlassButton lens={false} className="size-11 shrink-0" aria-label="Next month" onClick={() => go(shiftMonth(month, 1))}>
+          <RemixIcon name="arrowRightS" className="size-6" />
+        </GlassButton>
       </div>
       {cal.isError && <Note>The calendar didn’t load. Reload and try again.</Note>}
-      <div className="grid grid-cols-7 border-l border-t border-hair" role="group" aria-label={monthTitle(month)}>
+      <div className="grid grid-cols-7 gap-y-1 px-2 lg:px-6" role="group" aria-label={monthTitle(month)}>
         {WEEKDAYS.map((w) => (
-          <span key={w} className="border-b border-r border-hair py-1 text-center text-[12px] font-semibold text-fg-muted">
+          <span key={w} className="py-1 text-center text-[12px] font-semibold text-fg-muted">
             {w}
           </span>
         ))}

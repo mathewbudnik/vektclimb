@@ -1,0 +1,79 @@
+// Stills of the setter forms, sheets and secondary screens in glass (setter-b): 390x844 at DPR 2, GPU raster, the setter
+// API mocked (setter-b-mock.mjs), signed in as an admin at Silver Street. The setter side has no mock-up counterpart in
+// lab/halftone-map, so each still is the build alone.
+// node setter-b-capture.mjs <names...>   (PORT=5308; JPEGs to docs/prototypes/glass-2026-12-14/setter-b/<name>.jpg)
+// Prints, per shot: endpoints that weren't mocked, a "didn't load" / "no access" note if one shows, console errors.
+import { createRequire } from 'node:module';
+import fs from 'node:fs';
+import { ENTRY_CLIMB, TODAY, installSetterApi } from './setter-b-mock.mjs';
+
+const ROOT = '/Users/mathewbudnik/vektclimb/.claude/worktrees/glass-setter-b';
+const pw = createRequire(`${ROOT}/package.json`)(`${ROOT}/node_modules/playwright`);
+const PORT = process.env.PORT ?? '5308';
+const OUT = process.env.OUT ?? `${ROOT}/docs/prototypes/glass-2026-12-14/setter-b`;
+fs.mkdirSync(OUT, { recursive: true });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const click = (sel) => async (p) => { await p.locator(sel).first().click(); await sleep(700); };
+const scroll = (y) => async (p) => { await p.evaluate((y) => { const el = [...document.querySelectorAll('*')].find((e) => e.scrollHeight > e.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(e).overflowY)); (el ?? document.scrollingElement).scrollTo(0, y); }, y); await sleep(500); };
+
+const SHOTS = {
+  kit: { url: '/lab/preview/setter-b?s=kit' },
+  'kit-open': { url: '/lab/preview/setter-b?s=kit', act: click('[aria-expanded="false"]') },
+  entry: { url: `/lab/preview/setter-b?s=entry&c=${ENTRY_CLIMB}` },
+  tags: { url: '/lab/preview/setter-b?s=tags' },
+  manage: { url: '/setter/sst/manage' },
+  tasks: { url: '/setter/sst/tasks' },
+  'tasks-add': { url: '/setter/sst/tasks', act: scroll(900) },
+  plan: { url: `/setter/sst/plan?date=${TODAY}` },
+  'plan-list': { url: `/setter/sst/plan?date=${TODAY}`, act: click('button[aria-pressed="false"]:has-text("List")') },
+  reset: { url: '/setter/sst/wall/sst-w4505/reset' },
+  assignment: { url: `/setter/sst/assignment?date=${TODAY}` },
+  calendar: { url: '/setter/sst/calendar' },
+  targets: { url: '/setter/sst/targets' },
+  reports: { url: '/setter/sst/reports' },
+  'reports-spread': { url: '/setter/sst/reports?tab=spread' },
+  'reports-climbs': { url: '/setter/sst/reports?tab=climbs' },
+  colours: { url: '/setter/sst/colors' },
+  users: { url: '/setter/sst/users' },
+  'tag-list': { url: '/setter/sst/tags' },
+  walls: { url: '/setter/sst/walls' },
+  'new-wall': { url: '/setter/sst/walls/new' },
+  settings: { url: '/setter/sst/settings' },
+  setters: { url: '/setter/sst/setters' },
+  cards: { url: '/setter/sst/cards' },
+  export: { url: '/setter/sst/export' },
+  'climber-view': { url: '/setter/sst/climber-view' },
+  'gym-menu': { url: '/setter/sst/gym-menu' },
+  contacts: { url: '/setter/sst/contacts' },
+  'auto-reports': { url: '/setter/sst/auto-reports' },
+  fix: { url: `/setter/sst/fix/${TODAY}` },
+};
+
+const want = process.argv.slice(2);
+const b = await pw.chromium.launch({ args: ['--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist'] });
+try {
+  for (const [name, s] of Object.entries(SHOTS)) {
+    if (want.length && !want.includes(name)) continue;
+    const ctx = await b.newContext({ viewport: { width: s.w ?? 390, height: s.h ?? 844 }, deviceScaleFactor: s.w > 600 ? 1 : 2 });
+    const page = await ctx.newPage();
+    const errors = [];
+    const missed = [];
+    page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && errors.push(m.text().slice(0, 200)));
+    page.on('pageerror', (e) => errors.push(`pageerror ${String(e).slice(0, 200)}`));
+    await installSetterApi(page, missed);
+    await page.goto(`http://localhost:${PORT}${s.url}`);
+    await page.waitForLoadState('networkidle').catch(() => undefined);
+    await page.evaluate(() => document.fonts.ready);
+    await sleep(1200);
+    if (s.act) await s.act(page);
+    await sleep(500);
+    const note = await page.evaluate(() => (document.body.innerText.match(/[^\n]*(didn.t load|don.t have access|doesn.t exist|No preview)[^\n]*/) ?? [''])[0]);
+    const file = `${OUT}/${name}.jpg`;
+    await page.screenshot({ path: file, type: 'jpeg', quality: 80 });
+    const kb = Math.round(fs.statSync(file).size / 1024);
+    console.log(`${name}: ${kb} KB${missed.length ? ` | not mocked: ${[...new Set(missed)].join(' ')}` : ''}${note ? ` | note: ${note}` : ''}${errors.length ? ` | errors: ${errors.join(' / ')}` : ''}`);
+    await ctx.close();
+  }
+} finally {
+  await b.close();
+}

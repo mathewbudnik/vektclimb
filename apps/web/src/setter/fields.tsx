@@ -16,8 +16,10 @@ import { RemixIcon } from '../design/remixIcons';
 import '../design/glass.css';
 import '../design/sheet.css';
 
-/** A field's caption: the mock-up's stat keys, a step larger. */
+/** A field's caption: the mock-up's stat keys, a step larger. Also the header above a group of rows. */
 export const caption = 'text-[13px] font-semibold text-[#9A99A2]';
+/** A section's title inside a screen: 20 px at the type scale's 800 (sheet titles use .type-title). */
+export const sectionTitle = 'text-[20px] leading-[1.2] font-[800] tracking-[-0.01em]';
 const well =
   'min-h-11 w-full rounded-[12px] bg-white/[0.06] text-[16px] font-normal text-fg ring-1 ring-white/[0.1] ring-inset outline-none placeholder:text-[#6F6E76] focus:ring-2 focus:ring-[#79C1B4]/70 disabled:opacity-50';
 export const select = `${well} px-3`;
@@ -30,6 +32,14 @@ export const chipTall = chip;
 /** Apple's switch, drawn on a native checkbox (keep role="switch" on it). On is the kit's teal. */
 export const switchInput =
   'relative h-[31px] w-[51px] shrink-0 cursor-pointer appearance-none rounded-full bg-white/[0.16] transition-colors duration-200 before:absolute before:top-[2px] before:left-[2px] before:size-[27px] before:rounded-full before:bg-white before:shadow-[0_3px_8px_rgb(0_0_0/0.35)] before:transition-transform before:duration-200 checked:bg-[#79C1B4] checked:before:translate-x-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#79C1B4] disabled:cursor-default disabled:opacity-40 motion-reduce:transition-none motion-reduce:before:transition-none';
+/** Apple's switch for a button with role="switch" (the checkbox form is switchInput). */
+export function SwitchLook({ on }: { on: boolean }) {
+  return (
+    <span aria-hidden="true" className={`relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors duration-200 motion-reduce:transition-none ${on ? 'bg-[#79C1B4]' : 'bg-white/[0.16]'}`}>
+      <span className={`absolute top-[2px] left-[2px] size-[27px] rounded-full bg-white shadow-[0_3px_8px_rgb(0_0_0/0.35)] transition-transform duration-200 motion-reduce:transition-none ${on ? 'translate-x-5' : ''}`} />
+    </span>
+  );
+}
 /** A link in a glass button's clothes (CSS only: it brightens under the finger). */
 export const glassLink =
   'vekt-glass inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold active:!bg-[var(--gk-fill-press)]';
@@ -91,17 +101,19 @@ const HOUSE_SPRING = { type: 'spring', stiffness: 1000, damping: 42, mass: 1 } a
  * Two to four short options on one glass track (R3's grade vote): the picked one is white and slides there on the
  * house spring. Each option is a button with aria-pressed.
  */
-export function Segmented<T extends string | number>({ label, value, options, onChange, disabled = false }: {
+export function Segmented<T extends string | number>({ label, value, options, onChange, disabled = false, fit = false }: {
   label?: string;
   value: T;
   options: { value: T; label: ReactNode; aria?: string }[];
   onChange: (value: T) => void;
   disabled?: boolean;
+  /** As wide as its options (in a row), not the full width. */
+  fit?: boolean;
 }) {
   const id = useId();
   const reduced = useReducedMotion() ?? false;
   return (
-    <div role="group" aria-label={label} className="vekt-glass flex w-full rounded-full p-[3px]">
+    <div role="group" aria-label={label} className={`vekt-glass flex rounded-full p-[3px] ${fit ? 'w-fit shrink-0' : 'w-full'}`}>
       {options.map((o) => {
         const on = value === o.value;
         return (
