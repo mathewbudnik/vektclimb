@@ -35,6 +35,26 @@
 //                    A glass control with the kit's press (grows 1.08, held 1.14 at 350 ms, springs back). Size, radius
 //                    and layout come from className. `fill` = the one filled action in a sheet; colour it with style.
 //                    DOM: data-control={name}, data-pressed while down.
+//   AvatarChip       { name: string | null, photoUrl?, size: 'sm' | 'md' | 'lg' }
+//                    The one avatar: R7's You sheet avatar (a round chip, the name's first letter at 600). lg 44 px /
+//                    17 px (a person's header), md 36 / 14 (a post, a person row), sm 32 / 12 (a comment). A photo
+//                    fills the circle; null (nobody signed in) draws the Remix person icon; '' an empty chip (loading).
+//                    Its fill is white at 8 %, not R7's solid #2E2E35: on the sheet that is the same colour (measured
+//                    in the kit preview), and in a SheetRows group it stays a step lighter than the group's fill,
+//                    where #2E2E35 would vanish. aria-hidden (the name beside it is the label). DOM: data-avatar={size}.
+//                    The map dock's avatar is the dock's own look (R7: 34 px, white 14 % on the glass pill), not this.
+//   GradeChip        { grade, colour, size: 'sm' | 'md' | 'lg', named?, className? }
+//                    The one grade chip: the climb sheet header's, in the hold's colour from map/holdLook (the marks'
+//                    palette, vivid) with a hairline edge on black. `colour` is the hold's hex (#rrggbb or rrggbb);
+//                    null or anything else draws a quiet chip (convert colour names first, e.g. feed's holdHex).
+//                    lg 26 px / 14 (a title), md 24 / 13 (a climb row), sm 22 / 12 (a strip of grades). `named` also
+//                    says the colour to screen readers (", teal") where no colour word is beside the chip. `className`
+//                    places it (the header's mr-2 -translate-y-[3px] align-middle). DOM: data-grade-chip={grade}.
+//                    design/GradeSquircle.tsx stays the old map's chip (switch off).
+//   SHEET_PAGE_SPRING  { type: 'spring', stiffness: 520, damping: 44 }
+//                    The one spring for a page pushed inside a sheet. As the climb sheet uses it: the page comes in
+//                    28 px from the side it is pushed from with a fade and leaves the other way; with reduced motion,
+//                    a fade over 0.12 s and no slide.
 //   RatingStars      { kind: 'a' | 'b', value, count, colour }
 //                    (a) one star, the number and a quiet count; (b) five stars filled to the value. Renders nothing
 //                    below RATING_MIN ratings (owner rule: the average shows once 3 people have rated).
@@ -51,6 +71,7 @@ import { animate, motion, useMotionValue, useReducedMotion } from 'motion/react'
 import { useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
 import { haptics } from './haptics';
 import { pressScale, SPRING_BACK, SPRING_IN, usePress } from './press';
+import { holdLook } from '../map/holdLook';
 import { REMIX, REMIX_FILL, RemixIcon, type RemixName } from './remixIcons';
 import { SheetContext } from './sheetContext';
 import { detentOffset, DETENT_FRACTION, snapDetent, type Detent } from './sheetDetents';
@@ -264,6 +285,56 @@ export function SheetRow({ title, value, sub, checked, onTap, chevron = true, da
         chevron && <RemixIcon name="arrowRightS" className="size-5 text-[#6F6E76]" />
       )}
     </button>
+  );
+}
+
+// ----- one avatar, one grade chip, one page spring -----
+
+/** The spring a page pushed inside a sheet moves on (the climb sheet's pages, climbsheet/ClimbSheet.tsx). */
+export const SHEET_PAGE_SPRING = { type: 'spring', stiffness: 520, damping: 44 } as const;
+
+export type ChipSize = 'sm' | 'md' | 'lg';
+
+const AVATAR: Record<ChipSize, string> = {
+  lg: 'size-11 text-[17px]', // 44 px: a person's header (R7's You sheet)
+  md: 'size-9 text-[14px]', // 36 px: a post, a person row
+  sm: 'size-8 text-[12px]', // 32 px: a comment
+};
+const AVATAR_ICON: Record<ChipSize, string> = { lg: 'size-5', md: 'size-[18px]', sm: 'size-4' };
+
+/** A person: the photo, else the first letter of the name; the person icon for nobody (null). */
+export function AvatarChip({ name, photoUrl, size }: { name: string | null; photoUrl?: string | null; size: ChipSize }) {
+  return (
+    <span aria-hidden="true" data-avatar={size} className={`grid shrink-0 place-items-center overflow-hidden rounded-full bg-white/[0.08] font-semibold text-[#F2F2F3] ${AVATAR[size]}`}>
+      {photoUrl ? (
+        <img src={photoUrl} alt="" className="size-full object-cover" />
+      ) : name === null ? (
+        <RemixIcon name="you" className={`${AVATAR_ICON[size]} text-[#C9C8CE]`} />
+      ) : (
+        name.trim().charAt(0).toUpperCase()
+      )}
+    </span>
+  );
+}
+
+const GRADE: Record<ChipSize, string> = {
+  lg: 'h-[26px] min-w-[38px] rounded-[9px] px-1.5 text-[14px]', // the climb sheet's header
+  md: 'h-[24px] min-w-[36px] rounded-[8px] px-1.5 text-[13px]', // a climb row
+  sm: 'h-[22px] min-w-[32px] rounded-[7px] px-1 text-[12px]', // a strip of grades
+};
+
+/** A grade in its hold's colour (the climb sheet header's chip): `colour` is the hold's hex; anything else, a quiet chip. */
+export function GradeChip({ grade, colour, size, named = false, className }: { grade: string; colour: string | null | undefined; size: ChipSize; named?: boolean; className?: string }) {
+  const hex = /^#?([0-9a-f]{6})$/i.exec(colour?.trim() ?? '')?.[1];
+  const look = hex ? holdLook(`#${hex}`, true) : null;
+  const style: CSSProperties = look
+    ? { background: look.background, color: look.color, boxShadow: look.family === 'black' ? `inset 0 0 0 1px ${look.edge}` : undefined }
+    : { background: 'rgb(255 255 255 / 0.12)', color: '#E4E3E8' };
+  return (
+    <span data-grade-chip={grade} className={`inline-grid shrink-0 place-items-center font-semibold tabular-nums ${GRADE[size]}${className ? ` ${className}` : ''}`} style={style}>
+      {grade}
+      {named && look && <span className="sr-only">, {look.family}</span>}
+    </span>
   );
 }
 
