@@ -125,7 +125,8 @@ function ClimberHeader({ userId, onBack, onClose }: { userId: string; onBack?: (
   const p = q.data ?? null;
   const last = p?.climbing?.sessions[0];
   const sub = !p ? undefined : p.climbing === null ? 'Private account' : last ? `Last climbed ${monthDay(last.day)} at ${gymInfo(last.gym).name}` : undefined;
-  return <PageHeader person lead={<Initial name={p?.name ?? ''} />} title={p ? p.name : q.isPending ? ' ' : 'Climber'} sub={sub} onBack={onBack} onClose={onClose} />;
+  // As on the You sheet: a blank circle while loading, the person icon when there is no climber to show (signed out, unfinished, gone).
+  return <PageHeader person lead={<Initial name={p ? p.name : q.isPending ? '' : null} />} title={p ? p.name : q.isPending ? ' ' : 'Climber'} sub={sub} onBack={onBack} onClose={onClose} />;
 }
 
 // ----- body -----
@@ -412,8 +413,11 @@ function Sessions({ rows, empty, title = 'Sessions', bare = false, nav }: { rows
 // ----- another climber -----
 
 function ClimberBody({ userId, nav }: { userId: string; nav: SessionNav }) {
+  const me = useMe();
   const q = useClimber(userId);
-  if (signedOut(q.error)) return <SignInPrompt text="Sign in to see this climber." cta="Sign in" />;
+  // The worker answers 401 signed out and 403 while the profile is unfinished: both are told what to do, not "Couldn't load".
+  if (signedOut(q.error) || (me.isSuccess && !me.data)) return <SignInPrompt text="Sign in to see this climber." cta="Sign in" />;
+  if (me.data && me.data.profileComplete !== true) return <SignInPrompt text="Finish your profile to see this climber." cta="Finish profile" />;
   if (q.isPending) return <Quiet busy>Loading.</Quiet>;
   if (q.isError) return <Retry name="climber" what="Couldn't load this climber." onRetry={() => void q.refetch()} />;
   const p = q.data;
