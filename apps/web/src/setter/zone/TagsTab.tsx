@@ -28,7 +28,7 @@ export function TagsView({ counts, group: picked, onGroup }: { counts: TagCounts
           <li key={r.tag} className="grid grid-cols-[7.5rem_1fr_2rem] items-center gap-3">
             <span className="truncate text-[14px]">{r.label}</span>
             <span className="h-1.5 overflow-hidden rounded-full bg-white/[0.08]" aria-hidden="true">
-              <span className="block h-full rounded-full bg-[#79C1B4]" style={{ width: `${(r.count / max) * 100}%` }} />
+              <span className="block h-full rounded-full bg-[var(--setter-accent)]" style={{ width: `${(r.count / max) * 100}%` }} />
             </span>
             <span className="text-right text-[13px] tabular-nums text-fg-muted">{r.count}</span>
           </li>

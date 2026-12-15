@@ -4,7 +4,8 @@
 // and the pool sheet.
 import type { SetterTag } from '@vekt/shared';
 import { TagBadge } from './TagBadge';
-import { CheckMark, Group, rowButton } from './zone/ZoneParts';
+import { CheckRow } from './fields';
+import { Group } from './zone/ZoneParts';
 import { BUILTIN_SETTER_TAGS, groupTags, tagName } from './tags';
 
 type Props = {
@@ -33,10 +34,7 @@ export function StyleChips({ tags, value, onChange, single = false, disabled = f
       {extra.length > 0 && (
         <Group label="On this climb">
           {extra.map((k) => (
-            <button key={k} type="button" aria-pressed disabled={disabled} onClick={() => tap(k)} className={rowButton}>
-              {tagName(all, k)}
-              <CheckMark on />
-            </button>
+            <CheckRow key={k} title={tagName(all, k)} checked disabled={disabled} onTap={() => tap(k)} />
           ))}
         </Group>
       )}
@@ -44,20 +42,20 @@ export function StyleChips({ tags, value, onChange, single = false, disabled = f
         <div key={g.type} className="flex flex-col gap-2">
           <Group label={g.title} picked={single ? undefined : g.tags.filter((t) => value.includes(t.key)).length}>
             {g.tags.map((t) => (
-              <button
+              <CheckRow
                 key={t.key}
-                type="button"
-                aria-pressed={value.includes(t.key)}
-                aria-describedby={warnings[t.key] ? `style-warning-${t.key}` : undefined}
+                title={t.name}
+                leading={
+                  <span className="flex items-center gap-2">
+                    {warnings[t.key] && <span className="text-ink-vermilion-text" aria-hidden="true">!</span>}
+                    <TagBadge tag={t} size="size-5" />
+                  </span>
+                }
+                checked={value.includes(t.key)}
                 disabled={disabled}
-                onClick={() => tap(t.key)}
-                className={rowButton}
-              >
-                {warnings[t.key] && <span className="text-ink-vermilion-text" aria-hidden="true">!</span>}
-                <TagBadge tag={t} size="size-5" />
-                {t.name}
-                <CheckMark on={value.includes(t.key)} />
-              </button>
+                onTap={() => tap(t.key)}
+                attrs={{ 'aria-describedby': warnings[t.key] ? `style-warning-${t.key}` : undefined }}
+              />
             ))}
           </Group>
           {g.tags.filter((t) => warnings[t.key]).map((t) => (

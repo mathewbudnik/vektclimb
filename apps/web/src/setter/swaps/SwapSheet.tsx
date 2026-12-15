@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import type { SetterClimb } from '@vekt/shared';
 import { RemixIcon } from '../../design/remixIcons';
-import { Btn, Segmented, rowLight, rows } from '../fields';
+import { Btn, Rows, Segmented, rowLight } from '../fields';
 import { SetterError, useRefreshSetter, useSetterDay } from '../api';
 import { swapClimbs } from '../apiSwaps';
 import { kindOf, useSetterRopes } from '../apiRopes';
@@ -87,9 +87,9 @@ export function SwapSheet({ slug, date, climb, onClose, onDone }: Props) {
       />
       {error && <p className="text-[15px] font-semibold text-ink-vermilion-text" role="alert">{error}</p>}
       {partners.length === 0 && <p className="text-[15px] text-fg-muted">Nothing to swap with.</p>}
-      <ul className={rows}>
+      <Rows>
         {partners.map((c) => (
-          <li key={c.id}>
+          <div key={c.id}>
             <button
               type="button"
               aria-pressed={c.id === pickedId}
@@ -103,11 +103,11 @@ export function SwapSheet({ slug, date, climb, onClose, onDone }: Props) {
               {dot(c, c.colorId, c.grade)}
               <span className="min-w-0 flex-1 truncate text-[15px]">{walls.get(c.wallId)}</span>
               <span className="shrink-0 text-[13px] text-fg-muted">{who(c)}</span>
-              {c.id === pickedId && <RemixIcon name="check" className="size-5 shrink-0 text-[#79C1B4]" />}
+              {c.id === pickedId && <RemixIcon name="check" className="size-5 shrink-0 text-[color:var(--setter-accent)]" />}
             </button>
-          </li>
+          </div>
         ))}
-      </ul>
+      </Rows>
     </Sheet>
   );
 }

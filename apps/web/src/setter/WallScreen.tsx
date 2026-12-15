@@ -18,7 +18,7 @@ import { afterStatus, seedClimbPage } from './zone/afterStatus';
 import { dayOfMs } from './calendar';
 import { holdersLine, notYoursLine, othersRemoved, setTitle, readHideFinished, setEditBody, setEditMessage, statusChoices, statusMessage, writeHideFinished } from './wallList';
 import { Sheet } from './Sheet';
-import { Field, input, toDay } from './fields';
+import { CheckRow, Field, Rows, input, toDay } from './fields';
 import { climbName, gradeLabel, nClimbs } from './grades';
 import { useWallKind } from './apiRopes';
 import { useGymTags } from './apiTags';
@@ -32,7 +32,7 @@ import { DeleteSheet, WallHeaderActions } from './admin/WallHeaderActions';
 import { WallSelectionActions } from './admin/WallSelectionActions';
 import { WallRopeControls } from './ropes/WallRopeControls';
 import { AgeChip } from './age/AgeChip';
-import { CardMenu, CheckMark, FilterSheet, IconButton, ListBar, ProgressBar, SelectBar, StripSheet, ZoneMenu, rowButton, rowGroup } from './zone/ZoneParts';
+import { CardMenu, FilterSheet, IconButton, ListBar, ProgressBar, SelectBar, StripSheet, ZoneMenu } from './zone/ZoneParts';
 import { ZoneTabs } from './zone/ZoneTabs';
 import { GymTab, WallTab } from './zone/StatsTab';
 import { SettersView } from './zone/SettersTab';
@@ -606,16 +606,11 @@ function StatusSheet({ climb, onPick, onClose }: { climb: SetterClimb; onPick: (
     <Sheet label="Change status" onClose={onClose}>
       <h2 className="text-[17px] font-semibold">Status</h2>
       {problem && <p className="text-[15px] text-ink-vermilion-text" role="alert">{problem}</p>}
-      <ul className={rowGroup}>
+      <Rows>
         {statusChoices(climb.status).map((o) => (
-          <li key={o.status}>
-            <button type="button" className={rowButton} disabled={busy} aria-pressed={o.status === climb.status} onClick={() => (o.status === climb.status ? onClose() : void pick(o.status))}>
-              {o.name}
-              <CheckMark on={o.status === climb.status} />
-            </button>
-          </li>
+          <CheckRow key={o.status} title={o.name} checked={o.status === climb.status} disabled={busy} onTap={() => (o.status === climb.status ? onClose() : void pick(o.status))} />
         ))}
-      </ul>
+      </Rows>
     </Sheet>
   );
 }

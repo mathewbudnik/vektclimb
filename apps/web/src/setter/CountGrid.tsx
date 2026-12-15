@@ -27,7 +27,7 @@ export function CountGrid({ colors, counts, maxGrade, onChange, kind = 'boulder'
                 {col === 'none' ? none : gradeLabel(Number(col), kind)}
                 <input
                   aria-label={`${k.name} ${col === 'none' ? 'no grade' : gradeLabel(Number(col), kind)}`}
-                  className="h-10 w-full rounded-[10px] bg-white/[0.08] text-center text-[16px] tabular-nums text-fg outline-none focus-visible:ring-2 focus-visible:ring-[#79C1B4]/70"
+                  className="h-10 w-full rounded-[10px] bg-white/[0.08] text-center text-[16px] tabular-nums text-fg outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--setter-accent)]/70"
                   inputMode="numeric"
                   value={counts[k.id]?.[col] || ''}
                   placeholder="0"

@@ -6,25 +6,23 @@
 // read-only FeedbackRow (counts only: VEKT has no climber comments or star ratings), passed in as `feedback`.
 //
 // In the glass kit's look (owner, 2026-12-14): the rows sit in the kit's rounded groups (design/sheetKit.tsx SheetRows),
-// sentence case, Benchmark and Gem as switches, the setters and walls as rows with a check. An open row's content shows
-// under its group and the rows after it start a new group, so a list that opens is never a group inside a group.
+// sentence case, Benchmark and Gem as switches, the setters and walls as the kit's rows with a check (fields.tsx
+// CheckRow), Solo | Collab on the one segmented control (fields.tsx Segmented). An open row's content shows under its
+// group and the rows after it start a new group, so a list that opens is never a group inside a group.
 import { Fragment, useState, type ReactNode } from 'react';
-import { motion } from 'motion/react';
 import { SETTER_STATUS, type ClimbEdit, type MoveWall, type SetterColor, type SetterStaff, type SetterTag, type WallKind } from '@vekt/shared';
 import type { Part } from '@vekt/geometry';
 import { GlassButton } from '../../design/GlassButton';
 import { pressFeedback } from '../../design/haptics';
-import { SPRING_BACK } from '../../design/press';
 import { RemixIcon } from '../../design/remixIcons';
 import { useSheet } from '../../design/sheetContext';
 import { useMediaEnabled } from '../apiMedia';
-import { Scale, fromDay, input, toDay } from '../fields';
+import { CheckRow, Rows, Scale, Segmented, fromDay, input, rowLight, switchInput, toDay } from '../fields';
 import { gradeLabel } from '../grades';
 import { StyleChips } from '../StyleChips';
 import { tagName } from '../tags';
 import { ColorBar } from '../Swatch';
 import { WallView3D } from '../WallView3D';
-import { CheckMark, rowButton, rowGroup, switchLook } from '../zone/ZoneParts';
 import { ColourGradePicker } from './ColourGradePicker';
 import '../../design/glass.css';
 
@@ -72,7 +70,7 @@ function StatusMark({ status, name }: { status: number; name: string }) {
   const done = status >= SETTER_STATUS.COMPLETE;
   return (
     <>
-      <span aria-hidden="true" className={`size-3.5 shrink-0 rounded-[3px] border-2 border-[#79C1B4] ${done ? 'bg-[#79C1B4]' : ''}`} />
+      <span aria-hidden="true" className={`size-3.5 shrink-0 rounded-[3px] border-2 border-[color:var(--setter-accent)] ${done ? 'bg-[var(--setter-accent)]' : ''}`} />
       {name}
     </>
   );
@@ -146,10 +144,14 @@ export function ClimbTop({ dateSet, onDate, status, statusChoices, onStatus, men
   );
 }
 
+/** The kit's row look (design/glass.css .vekt-glass-row, the light under the finger) for the two rows SheetRow can't draw:
+ *  one that opens in place (its chevron turns), and one with a switch at its end. */
+const ownRow = 'vekt-glass-row flex min-h-[50px] w-full cursor-pointer items-center gap-3 px-4 text-left text-[16px] disabled:cursor-default disabled:opacity-40';
+
 /** One row's tap target, the kit's row look: its label, what it holds now, and a chevron that turns down while open. */
 function RowHead({ label, summary, open, onToggle }: { label: ReactNode; summary?: ReactNode; open: boolean; onToggle: () => void }) {
   return (
-    <button type="button" aria-expanded={open} className={rowButton} onClick={onToggle}>
+    <button type="button" aria-expanded={open} {...rowLight} className={ownRow} onClick={onToggle}>
       {typeof label === 'string' ? <span className="shrink-0">{label}</span> : label}
       <span className="flex min-w-0 flex-1 items-center justify-end gap-2 truncate text-[15px] text-[#9A99A2]">{summary}</span>
       <RemixIcon name="arrowRightS" className={`size-5 shrink-0 text-[#6F6E76] transition-transform motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} />
@@ -157,13 +159,12 @@ function RowHead({ label, summary, open, onToggle }: { label: ReactNode; summary
   );
 }
 
-/** A yes/no row (Benchmark, Gem), Apple's switch in the kit's teal: the whole row is the tap target. */
+/** A yes/no row (Benchmark, Gem), the setter's one switch (fields.tsx switchInput): the whole row is the tap target. */
 function SwitchRow({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled: boolean }) {
   return (
-    <label className={`${rowButton} relative cursor-pointer justify-between has-[:disabled]:cursor-default`}>
+    <label {...rowLight} className={`${ownRow} justify-between has-[:disabled]:cursor-default`}>
       <span>{label}</span>
-      <input type="checkbox" role="switch" className="peer sr-only" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
-      <span aria-hidden="true" className={`${switchLook} peer-disabled:opacity-40`} />
+      <input type="checkbox" role="switch" className={switchInput} checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
     </label>
   );
 }
@@ -176,7 +177,7 @@ function Groups({ items }: { items: Item[] }) {
   const out: ReactNode[] = [];
   let heads: Item[] = [];
   const flush = () => {
-    if (heads.length) out.push(<div key={`g-${heads[0]!.key}`} className={rowGroup}>{heads.map((h) => <Fragment key={h.key}>{h.head}</Fragment>)}</div>);
+    if (heads.length) out.push(<Rows key={`g-${heads[0]!.key}`}>{heads.map((h) => <Fragment key={h.key}>{h.head}</Fragment>)}</Rows>);
     heads = [];
   };
   for (const it of items) {
@@ -189,9 +190,6 @@ function Groups({ items }: { items: Item[] }) {
   flush();
   return <>{out}</>;
 }
-
-/** The pill under the picked half of Solo | Collab; it slides across (the zone tabs' look). */
-const ModePill = () => <motion.span layoutId="setter-mode" aria-hidden="true" className="absolute inset-0 -z-10 rounded-full bg-white/[0.13]" transition={SPRING_BACK} />;
 
 /** The Wall row: the climb's own wall (`home`), the walls it can move to, and the one picked now (`wallId`). */
 export type WallMove = { wallId: string; home: MoveWall; choices: MoveWall[] | null; logged?: boolean; onWall: (id: string) => void };
@@ -206,37 +204,28 @@ export function SetterChoices({ ids, staff, mode: picked, onMode, set, readOnly 
     const on = ids.includes(id);
     set('setterIds', mode === 'solo' ? (on ? [] : [id]) : on ? ids.filter((x) => x !== id) : [...ids, id]);
   };
-  // The text comes first in each button and the pill or check after it (the climb tests read the buttons that way).
   return (
     <div className="flex flex-col gap-3">
-      <div className="vekt-glass flex rounded-full p-[3px]" role="group" aria-label="Solo or collab">
-        {(['solo', 'collab'] as const).map((m) => (
-          <button
-            key={m}
-            type="button"
-            aria-pressed={mode === m}
-            onClick={() => {
-              if (m !== mode) pressFeedback('tick');
-              onMode(m);
-            }}
-            className={`relative isolate flex h-10 flex-1 items-center justify-center rounded-full px-4 text-[15px] ${mode === m ? 'font-semibold text-fg' : 'font-medium text-[#A9A8B0]'}`}
-          >
-            {m === 'solo' ? 'Solo' : 'Collab'}
-            {mode === m && <ModePill />}
-          </button>
-        ))}
-      </div>
+      <Segmented<SetterMode>
+        label="Solo or collab"
+        value={mode}
+        options={[
+          { value: 'solo', label: 'Solo' },
+          { value: 'collab', label: 'Collab' },
+        ]}
+        onChange={(m) => {
+          if (m !== mode) pressFeedback('tick');
+          onMode(m);
+        }}
+      />
       {staff.length === 0 ? (
         <p className="px-1 text-[15px] text-[#9A99A2]">No setters added yet.</p>
       ) : (
-        <div className={rowGroup}>
+        <Rows>
           {staff.map((s) => (
-            <button key={s.id} type="button" className={rowButton} disabled={readOnly} aria-pressed={ids.includes(s.id)} onClick={() => tap(s.id)}>
-              {s.name}
-              <CheckMark on={ids.includes(s.id)} />
-            </button>
+            <CheckRow key={s.id} title={s.name} checked={ids.includes(s.id)} disabled={readOnly} onTap={() => tap(s.id)} />
           ))}
-        </div>
+        </Rows>
       )}
     </div>
   );
@@ -249,14 +238,11 @@ export function WallChoices({ wallId, home, choices, logged = false, onWall, dis
   if (logged) return <p className="px-1 text-[15px] text-[#9A99A2]">Climbers have logged this climb on {home.name}, so it stays there. If it’s on the wrong wall, strip it here and add it on the right one.</p>;
   return (
     <div className="flex flex-col gap-2">
-      <div className={rowGroup}>
+      <Rows>
         {[home, ...choices].map((w) => (
-          <button key={w.id} type="button" className={rowButton} disabled={disabled} aria-pressed={w.id === wallId} onClick={() => onWall(w.id)}>
-            {w.name}
-            <CheckMark on={w.id === wallId} />
-          </button>
+          <CheckRow key={w.id} title={w.name} checked={w.id === wallId} disabled={disabled} onTap={() => onWall(w.id)} />
         ))}
-      </div>
+      </Rows>
       <p className="px-1 text-[13px] text-[#9A99A2]">{choices.length ? 'A climb can move to a wall with a set from the same day. Its spot is cleared, so place it again after saving.' : 'No other wall has a set from the same day.'}</p>
     </div>
   );
@@ -327,7 +313,7 @@ export function ClimbRows({ climbId, value: v, set, colors, staff, kind, readOnl
     row(
       'location',
       'Location',
-      v.pin ? <RemixIcon name="check" className="size-6 text-[#79C1B4]" /> : 'Not placed',
+      v.pin ? <RemixIcon name="check" className="size-6 text-[color:var(--setter-accent)]" /> : 'Not placed',
       <>
         {movedTo ? (
           <p className="px-1 text-[15px] text-[#9A99A2]">Place it on {movedTo.name} after saving.</p>

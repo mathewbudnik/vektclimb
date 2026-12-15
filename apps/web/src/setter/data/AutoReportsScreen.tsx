@@ -6,7 +6,7 @@ import { useState, type ReactNode } from 'react';
 import { rangeLabel, type AutoReportConfig, type Contact, type NewAutoReport, type ReportPeriod, type ReportRun } from '@vekt/shared';
 import { SetterError, useSetterGym } from '../api';
 import { DATA_KEYS, addAutoReport, makeReportNow, removeAutoReport, saveAutoReport, useAutoReports, useContacts, useRunHtml } from '../apiData';
-import { Btn, CheckBox, Field, Segmented, caption, input, rows, sectionTitle } from '../fields';
+import { Btn, CheckBox, Field, Rows, Segmented, caption, input, sectionTitle } from '../fields';
 import { Note, SetterShell } from '../SetterShell';
 
 const BLANK: NewAutoReport = { name: '', period: 'month', contactIds: [] };
@@ -41,7 +41,7 @@ function ReportFields({ value, onChange, contacts, onSubmit, busy, submitLabel, 
       </fieldset>
       <fieldset className="flex flex-col">
         <legend className={`pb-1.5 ${caption}`}>Who gets it</legend>
-        <div className={rows}>
+        <Rows>
         {contacts.map((k) => (
           <label key={k.id} className="flex min-h-[50px] cursor-pointer items-center gap-3 px-4 text-[16px]">
             <span className="min-w-0 flex-1 truncate">
@@ -50,7 +50,7 @@ function ReportFields({ value, onChange, contacts, onSubmit, busy, submitLabel, 
             <CheckBox checked={value.contactIds.includes(k.id)} onChange={() => toggle(k.id)} />
           </label>
         ))}
-        </div>
+        </Rows>
       </fieldset>
       <div className="flex flex-wrap gap-2">
         <Btn kind="fill" type="submit" disabled={busy || !value.name.trim()}>{submitLabel}</Btn>

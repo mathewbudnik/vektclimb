@@ -2,7 +2,7 @@
 // as is" don't change. All or none: if someone saved one of the climbs meanwhile, nothing is written.
 import { useState } from 'react';
 import { STATUS_NAMES, type EditMany, type SetterColor, type SetterStaff, type WallKind } from '@vekt/shared';
-import { Btn, CheckRow, Choice, caption, fromDay, rows, select, switchInput } from '../fields';
+import { Btn, CheckRow, Choice, Rows, caption, fromDay, select, switchInput } from '../fields';
 import { gradeLabel, gradesFor, nClimbs } from '../grades';
 import { Sheet } from '../Sheet';
 
@@ -64,18 +64,16 @@ export function BulkEditSheet({ count, planned, colors, staff, busy, error, onAp
       )}
       <fieldset className="flex flex-col">
         <legend className={`pb-1.5 ${caption}`}>Setters</legend>
-        <div className={rows}>
+        <Rows>
           <label className="flex min-h-[50px] cursor-pointer items-center justify-between gap-3 px-4 text-[16px]">
             Change setters
-            <input type="checkbox" className={switchInput} checked={setters !== null} onChange={(e) => setSetters(e.target.checked ? [] : null)} />
+            <input type="checkbox" role="switch" className={switchInput} checked={setters !== null} onChange={(e) => setSetters(e.target.checked ? [] : null)} />
           </label>
           {setters !== null &&
             staff.map((s) => (
-              <CheckRow key={s.id} checked={setters.includes(s.id)} onTap={() => setSetters(setters.includes(s.id) ? setters.filter((x) => x !== s.id) : [...setters, s.id])}>
-                {s.name}
-              </CheckRow>
+              <CheckRow key={s.id} title={s.name} checked={setters.includes(s.id)} onTap={() => setSetters(setters.includes(s.id) ? setters.filter((x) => x !== s.id) : [...setters, s.id])} />
             ))}
-        </div>
+        </Rows>
       </fieldset>
       <label className={label}>
         Date set

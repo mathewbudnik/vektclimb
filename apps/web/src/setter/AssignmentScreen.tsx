@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { RemixIcon } from '../design/remixIcons';
 import { useAssignment, useSetDates, useSetterDue, useSetterGym, wallLabel } from './api';
 import { DAYS_PER_PAGE, boardDay, dayTitle, emptyLine, pastSetDays, setParam, shownTab, zoneTabs, type ZoneTab } from './assignment';
-import { Btn, glassLink, rowLight, rows, sectionTitle, tab as tabClass } from './fields';
+import { Btn, Rows, glassLink, rowLight, sectionTitle, tab as tabClass } from './fields';
 import { Note, SetterShell } from './SetterShell';
 import { Sheet } from './Sheet';
 import { ZonePage } from './WallScreen';
@@ -17,16 +17,16 @@ export function DateSheet({ days, today, date, onPick, onClose }: { days: string
   return (
     <Sheet label="Select set date" onClose={onClose}>
       <h2 className="type-title">Select set date</h2>
-      <ul className={rows}>
+      <Rows>
         {[today, ...days.slice(0, shown)].map((d) => (
-          <li key={d}>
+          <div key={d}>
             <button type="button" {...rowLight} className="vekt-glass-row flex min-h-[50px] w-full cursor-pointer items-center justify-between gap-3 px-4 text-left text-[16px]" aria-current={d === date ? 'true' : undefined} onClick={() => onPick(d)}>
               {dayTitle(d, today)}
-              {d === date && <RemixIcon name="check" className="size-5 text-[#79C1B4]" />}
+              {d === date && <RemixIcon name="check" className="size-5 text-[color:var(--setter-accent)]" />}
             </button>
-          </li>
+          </div>
         ))}
-      </ul>
+      </Rows>
       {days.length === 0 && <p className="text-[15px] text-fg-muted">No sets before today yet.</p>}
       {shown < days.length && (
         <Btn className="self-center" onClick={() => setShown(shown + DAYS_PER_PAGE)}>

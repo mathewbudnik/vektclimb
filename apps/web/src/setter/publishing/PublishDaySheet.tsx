@@ -6,7 +6,7 @@ import { problemsText, type DayReady, type PublishDayResult, type PublishProblem
 import { useRefreshSetter } from '../api';
 import { publishDay, readyCounts } from '../apiPublish';
 import { dayLabel } from '../calendar';
-import { Btn, glassLink, rows as groupRows } from '../fields';
+import { Btn, Rows, glassLink } from '../fields';
 import { nClimbs } from '../grades';
 import { Sheet } from '../Sheet';
 import { Swatch } from '../Swatch';
@@ -16,14 +16,14 @@ type Props = { slug: string; date: string; ready: DayReady; onClose: () => void 
 /** One climb that stayed off the map: its colour, grade, whose it is and why. */
 export function HeldRow({ row, problems }: { row: ReadyRow | undefined; problems: PublishProblem[] }) {
   return (
-    <li className="grid min-h-14 grid-cols-[auto_3.5rem_1fr] items-center gap-3 px-4 py-1 text-[15px]">
+    <div className="grid min-h-14 grid-cols-[auto_3.5rem_1fr] items-center gap-3 px-4 py-1 text-[15px]">
       <Swatch color={row?.color ?? undefined} />
       <span className="font-semibold tabular-nums">{row?.grade ?? ''}</span>
       <span className="min-w-0">
         <span className="block truncate">{row?.holderName ?? 'Nobody yet'}</span>
         <span className="block text-[13px] text-ink-vermilion-text">{problemsText(problems) || 'ready'}</span>
       </span>
-    </li>
+    </div>
   );
 }
 
@@ -74,23 +74,23 @@ export function PublishDaySheet({ slug, date, ready, onClose }: Props) {
       >
         <h2 className="type-title">{live > 0 ? `${nClimbs(live)} live on the map` : 'Nothing was published'}</h2>
         {result.published.length > 0 && (
-          <ul className={`${groupRows} text-[15px]`}>
+          <Rows className="text-[15px]">
             {result.published.map((p) => (
-              <li key={p.wallId} className="flex min-h-[50px] items-center justify-between gap-3 px-4">
+              <div key={p.wallId} className="flex min-h-[50px] items-center justify-between gap-3 px-4">
                 <span className="text-[16px]">{wallName.get(p.wallId) ?? 'Wall'}</span>
                 <span className="tabular-nums text-fg-muted">{p.climbs}</span>
-              </li>
+              </div>
             ))}
-          </ul>
+          </Rows>
         )}
         {result.heldBack.length > 0 && (
           <>
             <h3 className="px-1 pt-1 text-[13px] font-semibold text-ink-vermilion-text">{nClimbs(result.heldBack.length)} not published</h3>
-            <ul className={groupRows}>
+            <Rows>
               {result.heldBack.map((h) => (
                 <HeldRow key={h.climbId} row={rows.get(h.climbId)} problems={h.problems as PublishProblem[]} />
               ))}
-            </ul>
+            </Rows>
           </>
         )}
       </Sheet>

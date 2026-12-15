@@ -9,7 +9,7 @@ import { createPortal } from 'react-dom';
 import { DEFAULT_TAG_SETTINGS, TAG_FIELDS_OPTIONAL, TAG_LAYOUTS, TAG_PAPERS, type SetterSet, type TagSettings } from '@vekt/shared';
 import { useSetterGym, useSetterWall, wallLabel } from '../api';
 import { DATA_KEYS, saveTagSettings, useClimberView } from '../apiData';
-import { Btn, CheckBox, CheckRow, Segmented, caption, chipTall, rows as groupRows, select, sectionTitle } from '../fields';
+import { Btn, CheckBox, CheckRow, Rows, Segmented, caption, chipTall, sectionTitle, select } from '../fields';
 import { gradeLabel } from '../grades';
 import { useWallKind } from '../apiRopes';
 import { useGymTags } from '../apiTags';
@@ -222,40 +222,38 @@ function Chooser({ slug, wallId, which }: { slug: string; wallId: string; which:
             <legend className={`mb-2 flex w-full items-center justify-between gap-3 ${sectionTitle}`}>
               <span>Climbs</span>
               <span className="flex gap-2 text-[15px]">
-                <button type="button" className="min-h-11 cursor-pointer px-2 font-semibold text-[#79C1B4]" onClick={() => setPicked(null)}>All</button>
-                <button type="button" className="min-h-11 cursor-pointer px-2 font-semibold text-[#79C1B4]" onClick={() => setPicked(new Set())}>None</button>
+                <button type="button" className="min-h-11 cursor-pointer px-2 font-semibold text-[color:var(--setter-accent)]" onClick={() => setPicked(null)}>All</button>
+                <button type="button" className="min-h-11 cursor-pointer px-2 font-semibold text-[color:var(--setter-accent)]" onClick={() => setPicked(new Set())}>None</button>
               </span>
             </legend>
-            <ul className={groupRows}>
+            <Rows>
               {climbs.map((c) => {
                 const color = gym.data?.colors.find((k) => k.id === c.colorId);
                 return (
-                  <li key={c.id}>
+                  <div key={c.id}>
                     <label className="flex min-h-[50px] cursor-pointer items-center gap-3 px-4 text-[16px]">
                       <span className="size-4 shrink-0 rounded-full ring-1 ring-white/25" style={{ background: color?.hex ?? 'transparent' }} aria-hidden="true" />
                       <span className="min-w-0 flex-1 truncate">{color?.name.toLowerCase() ?? 'no colour'}</span>
                       <span className="font-semibold tabular-nums">{gradeLabel(c.grade, kind)}</span>
                       <CheckBox checked={!picked || picked.has(c.id)} onChange={() => toggle(c.id)} />
                     </label>
-                  </li>
+                  </div>
                 );
               })}
-            </ul>
+            </Rows>
           </fieldset>
 
           <section className="flex flex-col gap-3" aria-label="What tags show">
             <h2 className={sectionTitle}>What tags show</h2>
             <p className="text-[14px] text-fg-muted">Always: the grade, the colour band with its name, the QR and the wall. Add:</p>
-            <div className={groupRows}>
+            <Rows>
               {TAG_FIELDS_OPTIONAL.map((field) => {
                 const locked = field.key === 'setters' && hideSetters;
                 return (
-                  <CheckRow key={field.key} checked={settings.fields[field.key]} disabled={locked} onTap={() => void save({ ...settings, fields: { ...settings.fields, [field.key]: !settings.fields[field.key] } })}>
-                    {field.label}
-                  </CheckRow>
+                  <CheckRow key={field.key} title={field.label} checked={settings.fields[field.key]} disabled={locked} onTap={() => void save({ ...settings, fields: { ...settings.fields, [field.key]: !settings.fields[field.key] } })} />
                 );
               })}
-            </div>
+            </Rows>
             {hideSetters && <p className="text-[14px] text-fg-muted">Setter names are off: the gym hides them from climbers.</p>}
             <h3 className={`mt-2 ${caption}`}>Layout</h3>
             <Segmented

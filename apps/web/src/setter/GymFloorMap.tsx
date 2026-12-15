@@ -75,7 +75,7 @@ export const PLASTIC_ANGLE = DEFAULT_ANGLE - 2 * SNAP;
 const WALL_HEIGHT = 40;
 const MARGIN = 20;
 /** The map's accent (the mock-up's medium turquoise, design/sheet.css .vekt-glass-fill): picked walls. */
-const ACCENT = '#79C1B4';
+const ACCENT = 'var(--setter-accent)';
 /** A grade pill's height on screen, in CSS pixels (its width is PILL_W times that). */
 const DOT_PX = 20;
 const DAY = 86_400_000;

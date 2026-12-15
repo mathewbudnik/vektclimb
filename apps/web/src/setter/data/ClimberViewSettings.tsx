@@ -7,7 +7,7 @@ import { useState, type FormEvent } from 'react';
 import { HIDE_GRADES_ALWAYS, type ClimberView, type WallKind } from '@vekt/shared';
 import { useSetterGym } from '../api';
 import { DATA_KEYS, saveClimberView, useClimberView } from '../apiData';
-import { Btn, CheckRow, Field, caption, input, rows, sectionTitle, switchInput } from '../fields';
+import { Btn, CheckRow, Field, Rows, caption, input, sectionTitle, switchInput } from '../fields';
 import { Note, SetterShell } from '../SetterShell';
 
 type Mode = 'off' | 'days' | 'always';
@@ -36,11 +36,11 @@ function HideGrades({ kind, label, hide }: { kind: WallKind; label: string; hide
   return (
     <div className="flex flex-col gap-3">
       <h3 className={`px-1 ${caption}`}>{label}</h3>
-      <div className={rows} role="group" aria-label={`Hide ${NOUN[kind].one} grades`}>
-        <CheckRow checked={mode === 'off'} onTap={() => setMode('off')}>Show</CheckRow>
-        <CheckRow checked={mode === 'days'} onTap={() => setMode('days')}>Hide for a few days</CheckRow>
-        <CheckRow checked={mode === 'always'} onTap={() => setMode('always')}>Always hide</CheckRow>
-      </div>
+      <Rows name={`Hide ${NOUN[kind].one} grades`}>
+        <CheckRow title="Show" checked={mode === 'off'} onTap={() => setMode('off')} />
+        <CheckRow title="Hide for a few days" checked={mode === 'days'} onTap={() => setMode('days')} />
+        <CheckRow title="Always hide" checked={mode === 'always'} onTap={() => setMode('always')} />
+      </Rows>
       {mode === 'days' && (
         <div className="sm:max-w-[12rem]">
           <Field label="Days">

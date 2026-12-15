@@ -15,6 +15,7 @@ import { createPortal } from 'react-dom';
 import { GlassSheet, SheetHeadButton, type Detent } from '../design/sheetKit';
 import { DETENT_FRACTION } from '../design/sheetDetents';
 import { closeSheet, isTopSheet, openSheet } from './sheetStack';
+import './setter.css';
 
 type Props = {
   label: string;

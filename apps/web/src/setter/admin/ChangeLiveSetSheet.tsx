@@ -6,7 +6,7 @@ import { SetterError, day } from '../api';
 import { changeLiveSet, useLiveSetChoices } from '../apiAdmin';
 import { nClimbs } from '../grades';
 import { RemixIcon } from '../../design/remixIcons';
-import { Btn, caption, rowLight, rows } from '../fields';
+import { Btn, Rows, caption, rowLight } from '../fields';
 import { Sheet } from '../Sheet';
 
 /** The button shows on a wall VEKT runs, that has been set before and isn't retired. */
@@ -123,14 +123,14 @@ export function ChangeLiveSetSheet({ wall, onDone, onClose }: { wall: AdminWall;
         {past.length === 0 ? (
           <p className="text-[15px] text-fg-muted">This wall has no older set to put back up.</p>
         ) : (
-          <div className={rows}>
+          <Rows>
             {past.map((s) => (
               <button key={s.id} type="button" {...rowLight} className={row} disabled={s.climbs === 0} onClick={() => setPicked(s)}>
                 <SetLine s={s} />
                 <RemixIcon name="arrowRightS" className="size-5 shrink-0 text-[#6F6E76]" />
               </button>
             ))}
-          </div>
+          </Rows>
         )}
       </section>
       {cancel}

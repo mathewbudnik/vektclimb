@@ -8,7 +8,7 @@ import { call, useRefreshSetter, useSetterGym } from './api';
 import { retireAsk, retireMessage } from './colors';
 import { GRADES, gradeLabel } from './grades';
 import { RemixIcon } from '../design/remixIcons';
-import { Btn, Field, Segmented, caption, input, rowLight, rows, sectionTitle, select, switchInput } from './fields';
+import { Btn, Field, Rows, Segmented, caption, input, rowLight, sectionTitle, select, switchInput } from './fields';
 import { Note, SetterShell } from './SetterShell';
 import { Sheet } from './Sheet';
 import { Swatch } from './Swatch';
@@ -124,18 +124,18 @@ function ClashSection({ slug, colors, readOnly = false }: { slug: string; colors
         <p className="mt-1 text-[13px] text-fg-muted">Setting these two on one wall raises a warning.</p>
       </div>
       {pairs.length > 0 && (
-        <ul className={rows}>
+        <Rows>
           {pairs.map((p) => (
-            <li key={`${p.a}:${p.b}`} className="flex min-h-[50px] items-center justify-between gap-3 px-4 text-[16px]">
+            <div key={`${p.a}:${p.b}`} className="flex min-h-[50px] items-center justify-between gap-3 px-4 text-[16px]">
               <span className="min-w-0 truncate">{nameOf(p.a)} and {nameOf(p.b)}</span>
               {!readOnly && (
                 <button type="button" className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-fg-muted active:bg-white/10" aria-label={`Remove ${nameOf(p.a)} and ${nameOf(p.b)}`} onClick={() => write('DELETE', p)}>
                   <RemixIcon name="close" className="size-5" />
                 </button>
               )}
-            </li>
+            </div>
           ))}
-        </ul>
+        </Rows>
       )}
       {clashes.isError && <p className="text-[15px] text-ink-vermilion-text" role="alert">The pairs didn’t load.</p>}
       {clashes.data?.length === 0 && <p className="text-[15px] text-fg-muted">No pairs yet.</p>}
@@ -238,13 +238,13 @@ export function ColorsScreen() {
     return (
       <SetterShell gym={shell} title="Colours">
         <p className="px-4 py-3 text-[15px] text-fg-muted lg:px-8">Only a head setter can change these.</p>
-        <ul className={`mx-4 lg:mx-8 ${rows}`}>
+        <div className="mx-4 lg:mx-8"><Rows>
           {g.colors.map((c) => (
-            <li key={c.id} className="flex min-h-[50px] items-center gap-3 px-4">
+            <div key={c.id} className="flex min-h-[50px] items-center gap-3 px-4">
               <ColorFace c={c} />
-            </li>
+            </div>
           ))}
-        </ul>
+        </Rows></div>
         {g.colors.length > 1 && <ClashSection slug={slug} colors={g.colors} readOnly />}
       </SetterShell>
     );
@@ -278,16 +278,16 @@ export function ColorsScreen() {
           />
         </Sheet>
       )}
-      <ul className={`mx-4 mt-3 lg:mx-8 ${rows}`}>
+      <div className="mx-4 mt-3 lg:mx-8"><Rows>
         {g.colors.map((c) => (
-          <li key={c.id}>
+          <div key={c.id}>
             <button type="button" aria-label={`Edit ${c.name}`} onClick={() => setEditing(c.id)} {...rowLight} className="vekt-glass-row flex min-h-[50px] w-full cursor-pointer items-center gap-3 px-4 text-left">
               <ColorFace c={c} />
               <RemixIcon name="arrowRightS" className="size-5 shrink-0 text-[#6F6E76]" />
             </button>
-          </li>
+          </div>
         ))}
-      </ul>
+      </Rows></div>
       {open && (
         <Sheet label={`Edit ${open.name}`} onClose={() => setEditing(null)}>
           <h2 className="flex items-center gap-3 type-title">

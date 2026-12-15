@@ -1,6 +1,6 @@
 // The add-a-climb dialog (pick a colour and grade, OK makes the climb) and the Plastic row list of the climb sheet.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { isValidElement, type ReactElement, type ReactNode } from 'react';
+import { createElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FeedbackClimb, SetterClimb, SetterColor, SetterGym, SetterStaff, SetterTag } from '@vekt/shared';
@@ -29,13 +29,32 @@ const html = (el: ReactNode, o: { media?: boolean } = {}) => {
   return renderToStaticMarkup(<QueryClientProvider client={qc}>{el}</QueryClientProvider>);
 };
 
-/** Every <button> element in a rendered tree, for calling its onClick without a DOM. */
-function buttons(node: ReactNode): ReactElement<{ onClick?: () => void; 'aria-label'?: string; children?: ReactNode }>[] {
+type Btn = ReactElement<{ onClick?: () => void; 'aria-label'?: string; children?: ReactNode }>;
+type Tappable = { onTap?: () => void; title?: unknown; checked?: boolean; options?: { value: unknown; label: ReactNode }[]; onChange?: (v: unknown) => void; children?: ReactNode };
+
+/**
+ * Every tap target in a rendered tree, for calling its onClick without a DOM: each <button>, and as a stand-in button
+ * each of the kit's rows (CheckRow / SheetRow: its title and onTap) and each option of a segmented control.
+ */
+function buttons(node: ReactNode): Btn[] {
   if (Array.isArray(node)) return node.flatMap(buttons);
   if (!isValidElement(node)) return [];
-  const el = node as ReactElement<{ children?: ReactNode }>;
-  return [...(el.type === 'button' ? [el as never] : []), ...buttons(el.props.children)];
+  const el = node as ReactElement<Tappable>;
+  const p = el.props;
+  const stand = (onClick: () => void, children: ReactNode) => createElement('button', { onClick }, children) as Btn;
+  const own =
+    el.type === 'button'
+      ? [el as never as Btn]
+      : p.onTap && typeof p.title === 'string'
+        ? [stand(p.onTap, p.title)]
+        : p.options && p.onChange
+          ? p.options.map((o) => stand(() => p.onChange!(o.value), o.label))
+          : [];
+  return [...own, ...buttons(p.children)];
 }
+
+/** A button pressed (or not) named `name`: a kit row puts its title in a span, a segment puts it after its thumb. */
+const pressed = (on: boolean, name: string) => new RegExp(`aria-pressed="${on}"[^>]*>(?:<span[^>]*></span>)?(?:<span[^>]*>)?${name}<`);
 const textOf = (node: ReactNode): string =>
   Array.isArray(node) ? node.map(textOf).join('') : isValidElement(node) ? textOf((node.props as { children?: ReactNode }).children) : node == null || typeof node === 'boolean' ? '' : String(node);
 
@@ -145,8 +164,8 @@ describe('the climb sheet as Plastic’s rows', () => {
 
   it('the Setter row opens on the gym’s setters with this climb’s marked', () => {
     const page = rows({ initiallyOpen: 'setter' });
-    expect(page).toMatch(/aria-pressed="true"[^>]*>Juliana</);
-    expect(page).toMatch(/aria-pressed="false"[^>]*>Zed</);
+    expect(page).toMatch(pressed(true, 'Juliana'));
+    expect(page).toMatch(pressed(false, 'Zed'));
   });
 
   const choose = (ids: string[], mode: 'solo' | 'collab', name: string) => {
@@ -173,16 +192,16 @@ describe('the climb sheet as Plastic’s rows', () => {
   });
 
   it('starts on Solo with one setter and on Collab with two', () => {
-    expect(rows({ initiallyOpen: 'setter' })).toMatch(/aria-pressed="true"[^>]*>Solo</);
+    expect(rows({ initiallyOpen: 'setter' })).toMatch(pressed(true, 'Solo'));
     const page = rows({ initiallyOpen: 'setter', value: { ...value, setterIds: ['jul', 'zm'] } });
-    expect(page).toMatch(/aria-pressed="true"[^>]*>Collab</);
-    expect(page).toMatch(/aria-pressed="false"[^>]*>Solo</);
+    expect(page).toMatch(pressed(true, 'Collab'));
+    expect(page).toMatch(pressed(false, 'Solo'));
   });
 
   it('shows Collab when two setters are picked even though the mode is Solo', () => {
     const page = renderToStaticMarkup(<>{SetterChoices({ ids: ['jul', 'zm'], staff, mode: 'solo', onMode: () => undefined, set: () => undefined, readOnly: false })}</>);
-    expect(page).toMatch(/aria-pressed="true"[^>]*>Collab</);
-    expect(page).toMatch(/aria-pressed="false"[^>]*>Solo</);
+    expect(page).toMatch(pressed(true, 'Collab'));
+    expect(page).toMatch(pressed(false, 'Solo'));
   });
 
   it('the switch changes the mode', () => {
@@ -254,8 +273,8 @@ describe('moving a climb to another wall', () => {
     let picked = '';
     const tree = WallChoices({ wallId: 'w13', home, choices, onWall: (id) => (picked = id), disabled: false });
     const page = renderToStaticMarkup(tree);
-    expect(page).toMatch(/aria-pressed="true"[^>]*>Hummingbird 13</);
-    expect(page).toMatch(/aria-pressed="false"[^>]*>Hummingbird 12</);
+    expect(page).toMatch(pressed(true, 'Hummingbird 13'));
+    expect(page).toMatch(pressed(false, 'Hummingbird 12'));
     buttons(tree).find((b) => textOf(b.props.children) === 'Hummingbird 12')!.props.onClick!();
     expect(picked).toBe('w12');
   });

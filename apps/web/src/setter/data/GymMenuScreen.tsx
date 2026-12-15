@@ -9,7 +9,7 @@ import { moved } from '../apiAdmin';
 import { DATA_KEYS, saveGymMenu, useGymMenu } from '../apiData';
 import { GlassButton } from '../../design/GlassButton';
 import { RemixIcon } from '../../design/remixIcons';
-import { Btn, Segmented, caption, input, rowLight, rows } from '../fields';
+import { Btn, Rows, Segmented, caption, input, rowLight } from '../fields';
 import { Note, SetterShell } from '../SetterShell';
 
 type Body = GymMenuEntry['body'];
@@ -135,14 +135,14 @@ export function GymMenuForm({ slug, start }: { slug: string; start: GymMenu }) {
       {adding ? (
         <div className="flex flex-col gap-2">
           <p className={`px-1 ${caption}`}>Add which item?</p>
-          <div className={rows} role="group" aria-label="Kind of item">
+          <Rows name="Kind of item">
             {MENU_KINDS.map((k) => (
               <button key={k.kind} type="button" {...rowLight} className="vekt-glass-row flex min-h-[50px] w-full cursor-pointer items-center gap-3 px-4 text-left text-[16px]" onClick={() => { edit([...items, newItem(k.kind)]); setAdding(false); }}>
                 <span className="flex-1">{k.title}</span>
                 <RemixIcon name="add" className="size-5 text-fg-muted" />
               </button>
             ))}
-          </div>
+          </Rows>
         </div>
       ) : (
         <Btn className="self-start" disabled={items.length >= MAX_ITEMS} onClick={() => setAdding(true)}>

@@ -3,11 +3,11 @@
 import { useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { expected, MAX_BOULDER_GRADE, ROPE_GRADES, type GradeTargets, type WallKind } from '@vekt/shared';
-import { RemixIcon } from '../design/remixIcons';
+import { SheetRow } from '../design/sheetKit';
 import { call, useRefreshSetter, useSetterDay, useSetterDue, useSetterGym, useTargets, wallLabel, type TargetsView } from './api';
 import { kindOf, useSetterRopes } from './apiRopes';
 import { gradeLabel as gradeLabelBy } from './grades';
-import { Btn, Field, caption, input, rowLight, rows, sectionTitle, StepButton, switchInput } from './fields';
+import { Btn, Field, Rows, StepButton, caption, input, sectionTitle, switchInput } from './fields';
 import { Note, SetterShell } from './SetterShell';
 import { Sheet } from './Sheet';
 import { GymCurve } from './GymCurve';
@@ -31,9 +31,9 @@ function Steppers({ weights, onChange, label, maxGrade, kind = 'boulder' }: { we
   const gradeLabel = (g: number) => gradeLabelBy(g, kind);
   const set = (g: string, n: number) => onChange({ ...weights, [g]: Math.max(0, Math.min(99, n)) });
   return (
-    <ul className={`max-w-md ${rows}`} aria-label={label}>
+    <Rows className="max-w-md" name={label}>
       {grades.map((g) => (
-        <li key={g} className="flex min-h-[56px] items-center gap-2 px-4 py-1.5">
+        <div key={g} className="flex min-h-[56px] items-center gap-2 px-4 py-1.5">
           <span className="min-w-0 flex-1 text-[16px] font-semibold">{gradeLabel(Number(g))}</span>
           <StepButton dir="less" label={`Less ${gradeLabel(Number(g))}`} disabled={!weights[g]} onClick={() => set(g, (weights[g] ?? 0) - 1)} />
           <input
@@ -45,9 +45,9 @@ function Steppers({ weights, onChange, label, maxGrade, kind = 'boulder' }: { we
             onChange={(e) => set(g, Number(e.target.value.replace(/\D/g, '')) || 0)}
           />
           <StepButton dir="more" label={`More ${gradeLabel(Number(g))}`} onClick={() => set(g, (weights[g] ?? 0) + 1)} />
-        </li>
+        </div>
       ))}
-    </ul>
+    </Rows>
   );
 }
 
@@ -145,17 +145,7 @@ function wallSummary(w: TargetsView['walls'][number], gymDefault: number, kind: 
 function WallRow({ slug, wall, gymDefault, onOpen }: { slug: string; wall: TargetsView['walls'][number]; gymDefault: number; onOpen: () => void }) {
   const kind = kindOf(useSetterRopes(slug).data, wall.id);
   const name = wallLabel(slug, wall.name);
-  return (
-    <li>
-      <button type="button" aria-label={`Edit ${name}`} onClick={onOpen} {...rowLight} className="vekt-glass-row flex min-h-[60px] w-full cursor-pointer items-center gap-3 px-4 py-2 text-left">
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-[16px]">{name}</span>
-          <span className="block truncate text-[13px] text-fg-muted">{wallSummary(wall, gymDefault, kind)}</span>
-        </span>
-        <RemixIcon name="arrowRightS" className="size-5 shrink-0 text-[#6F6E76]" />
-      </button>
-    </li>
-  );
+  return <SheetRow title={name} sub={wallSummary(wall, gymDefault, kind)} onTap={onOpen} attrs={{ 'aria-label': `Edit ${name}` }} />;
 }
 
 function WallTargets({ slug, wall, gymDefault, gym, maxGrade, onSaved }: { slug: string; wall: TargetsView['walls'][number]; gymDefault: number; gym: GradeTargets | null; maxGrade: number; onSaved: () => void }) {
@@ -249,15 +239,15 @@ function ReadOnlyTargets({ slug, t, standing }: { slug: string; t: TargetsView; 
       </section>
       <section aria-label="Walls" className="flex flex-col gap-3">
         <h2 className={sectionTitle}>Walls</h2>
-        <ul className={rows}>
+        <Rows>
           {t.walls.map((w) => (
-            <li key={w.id} className="flex flex-col gap-2 px-4 py-3">
+            <div key={w.id} className="flex flex-col gap-2 px-4 py-3">
               <h3 className="text-[16px] font-semibold">{wallLabel(slug, w.name)}</h3>
               <p className="text-[15px] text-fg-muted">Rotation: {rotation(w.rotationWeeks)}. {kindOf(ropes, w.id) === 'rope' ? 'Two routes per setter.' : `Stretch size ${w.stretchSize}.`}</p>
               {w.targets ? <SpreadChart planned={expected(w.targets, PREVIEW) ?? {}} kind={kindOf(ropes, w.id)} /> : <p className="text-[15px] text-fg-muted">{t.gym ? 'Follows the gym’s spread.' : 'No target set.'}</p>}
-            </li>
+            </div>
           ))}
-        </ul>
+        </Rows>
       </section>
     </div>
   );
@@ -310,11 +300,11 @@ export function TargetsScreen() {
         <GymTargets key={JSON.stringify(t.gym)} slug={slug} saved={t.gym} maxGrade={maxGrade} standing={standing} />
         <section aria-label="Walls" className="flex flex-col gap-3">
           <h2 className={sectionTitle}>Walls</h2>
-          <ul className={rows}>
+          <Rows>
             {t.walls.map((w) => (
               <WallRow key={w.id} slug={slug} wall={w} gymDefault={t.staleWeeks} onOpen={() => setEditing(w.id)} />
             ))}
-          </ul>
+          </Rows>
         </section>
       </div>
       {open && (

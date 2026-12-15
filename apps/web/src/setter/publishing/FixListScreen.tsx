@@ -9,7 +9,7 @@ import { notReadyLine, publishClimb, rowTarget, useDayReady } from '../apiPublis
 import { dayLabel } from '../calendar';
 import { EntrySheet } from '../EntrySheet';
 import { nClimbs } from '../grades';
-import { Btn, fillLink, rowLight, rows } from '../fields';
+import { Btn, Rows, fillLink, rowLight } from '../fields';
 import { Note, SetterShell } from '../SetterShell';
 import { Swatch } from '../Swatch';
 import { notYoursLine } from '../wallList';
@@ -26,12 +26,12 @@ export function FixWall({ wall, me, admin, busy, onOpen, onPublish }: WallProps)
         <h2 className="text-[17px] font-semibold">{wall.wallName}</h2>
         <span className="text-[13px] text-fg-muted">{up ? `Live · ${wall.ready} on the map` : `Planned · ${wall.ready} ready`}</span>
       </header>
-      <ul className={rows}>
+      <Rows>
         {wall.problems.map((row) => {
           const why = problemsText(row.problems);
           const mine = admin || (row.holder !== null && row.holder === me);
           return (
-            <li key={row.climbId} className="flex items-center gap-2 pr-3">
+            <div key={row.climbId} className="flex items-center gap-2 pr-3">
               <button type="button" {...rowLight} className="vekt-glass-row grid min-h-14 min-w-0 flex-1 cursor-pointer grid-cols-[auto_3.5rem_1fr] items-center gap-3 py-1 pl-4 text-left" onClick={() => onOpen(row, wall)}>
                 <Swatch color={row.color ?? undefined} />
                 <span className="text-[15px] font-semibold tabular-nums">{row.grade}</span>
@@ -47,10 +47,10 @@ export function FixWall({ wall, me, admin, busy, onOpen, onPublish }: WallProps)
                   Publish this climb
                 </Btn>
               )}
-            </li>
+            </div>
           );
         })}
-      </ul>
+      </Rows>
     </section>
   );
 }

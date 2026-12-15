@@ -7,7 +7,7 @@ import { SetterError, day, useRefreshSetter, useSetterGym } from '../api';
 import { deleteWall, moved, renameWall, reorderWalls, restoreWall, retireWall, setSlowWall, useAdminWalls, wallLabel } from '../apiAdmin';
 import { GlassButton } from '../../design/GlassButton';
 import { RemixIcon } from '../../design/remixIcons';
-import { Btn, Field, input, rowLight, rows, switchInput } from '../fields';
+import { Btn, Field, Rows, input, rowLight, switchInput } from '../fields';
 import { nClimbs } from '../grades';
 import { Note, SetterShell } from '../SetterShell';
 import { Sheet } from '../Sheet';
@@ -131,7 +131,7 @@ export function WallsAdminScreen() {
       title="Walls"
       action={
         vekt ? (
-          <Link to="/setter/$gym/walls/new" params={{ gym: slug }} className="vekt-glass vekt-glass-fill inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-[14px] font-semibold active:!bg-[#8fd3c6]">
+          <Link to="/setter/$gym/walls/new" params={{ gym: slug }} className="vekt-glass vekt-glass-fill inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-[14px] font-semibold active:!bg-[var(--setter-accent-press)]">
             <RemixIcon name="add" className="size-5" />
             Add a wall
           </Link>
@@ -140,9 +140,9 @@ export function WallsAdminScreen() {
     >
       {!vekt && <Note>This gym is still run in Plastic: you can rename and reorder walls here, but adding, retiring and deleting wait until VEKT runs it.</Note>}
       {error && <p className="px-4 pt-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">{error}</p>}
-      <ol className={`mx-4 mt-3 lg:mx-8 ${rows}`} aria-label="Walls in order">
+      <div className="mx-4 mt-3 lg:mx-8"><Rows name="Walls in order">
         {list.map((w, i) => (
-          <li key={w.id} className="flex min-h-[64px] items-center gap-2 py-2 pr-2 pl-3">
+          <div key={w.id} className="flex min-h-[64px] items-center gap-2 py-2 pr-2 pl-3">
             <div className="flex shrink-0 gap-1">
               <GlassButton lens={false} className="size-9 disabled:pointer-events-none disabled:opacity-30" aria-label={`Move ${w.shown} up`} disabled={busy || i === 0} onClick={() => void move(i, -1)}>
                 <RemixIcon name="arrowUp" className="size-[18px]" />
@@ -161,9 +161,9 @@ export function WallsAdminScreen() {
               </span>
               <RemixIcon name="moreVertical" className="size-5 shrink-0 text-fg-muted" />
             </button>
-          </li>
+          </div>
         ))}
-      </ol>
+      </Rows></div>
       {(() => {
         const w = list.find((x) => x.id === acting);
         if (!w) return null;
@@ -171,7 +171,7 @@ export function WallsAdminScreen() {
           <Sheet label={w.shown} onClose={() => setActing(null)}>
             <h2 className="type-title">{w.shown}</h2>
             <p className="-mt-2 text-[13px] text-fg-muted">{wallFacts(w, slug)}</p>
-            <div className={rows}>
+            <Rows>
               <button type="button" {...rowLight} className={actionRow} disabled={busy} onClick={() => { setActing(null); setRenaming(w); }}>
                 <span className="flex-1">Rename</span>
                 <RemixIcon name="arrowRightS" className="size-5 text-[#6F6E76]" />
@@ -197,9 +197,9 @@ export function WallsAdminScreen() {
                   <input type="checkbox" role="switch" className={switchInput} checked={w.rotationWeeks === 0} disabled={busy} onChange={(e) => void run(() => setSlowWall(w, e.target.checked))} />
                 </label>
               )}
-            </div>
+            </Rows>
             {(w.retiredAt != null || vekt) && (
-              <div className={rows}>
+              <Rows>
                 {w.retiredAt == null ? (
                   vekt && (
                     <button type="button" {...rowLight} className={`${actionRow} text-ink-vermilion-text`} disabled={busy} onClick={() => retire(w)}>
@@ -216,7 +216,7 @@ export function WallsAdminScreen() {
                     Delete
                   </button>
                 )}
-              </div>
+              </Rows>
             )}
           </Sheet>
         );

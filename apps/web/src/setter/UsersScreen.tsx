@@ -3,7 +3,7 @@
 import { useParams } from '@tanstack/react-router';
 import { useState, type FormEvent } from 'react';
 import type { SetterRole } from '@vekt/shared';
-import { Btn, Choice, Field, Segmented, input, rows } from './fields';
+import { Btn, Choice, Field, Rows, Segmented, input } from './fields';
 
 const ROLES = [
   { value: 'setter', label: 'Setter' },
@@ -82,9 +82,9 @@ export function UsersScreen() {
         </Btn>
       </form>
       {error && <p className="px-4 pt-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">{error}</p>}
-      <ul className={`mx-4 mt-4 lg:mx-8 ${rows}`}>
+      <div className="mx-4 mt-4 lg:mx-8"><Rows>
         {g.staff.map((s) => (
-          <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+          <div key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
             <div className="min-w-0 flex-1 basis-full">
               <p className="truncate text-[16px] font-semibold">{s.name}</p>
               <p className="truncate text-[13px] text-fg-muted">
@@ -98,9 +98,9 @@ export function UsersScreen() {
                 Remove
               </Btn>
             )}
-          </li>
+          </div>
         ))}
-      </ul>
+      </Rows></div>
       {g.staff.length === 0 && <Note>Nobody on the team yet.</Note>}
     </SetterShell>
   );

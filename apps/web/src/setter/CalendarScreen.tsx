@@ -7,7 +7,7 @@ import { call, myStaffId, useCalendar, useRefreshSetter, useSetterDue, useSetter
 import { GlassButton } from '../design/GlassButton';
 import { RemixIcon } from '../design/remixIcons';
 import { dayLabel, monthGrid, monthOf, shiftMonth } from './calendar';
-import { caption, glassLink, rowLight, rows, sectionTitle, SwitchLook } from './fields';
+import { Rows, caption, glassLink, rowLight, sectionTitle, switchInput } from './fields';
 import { nClimbs } from './grades';
 import { Note, SetterShell } from './SetterShell';
 
@@ -34,14 +34,14 @@ function Cell({ day, inMonth, today, selected, info, onPick }: { day: string; in
       className={`flex min-h-[3.75rem] min-w-0 cursor-pointer flex-col items-center gap-1 rounded-[14px] px-0.5 py-1 lg:min-h-24 lg:px-2 lg:py-2 ${inMonth ? '' : 'opacity-40'}`}
     >
       <span
-        className={`grid size-8 place-items-center rounded-full text-[15px] font-semibold tabular-nums transition-colors ${selected ? 'bg-[#F2F2F3] text-[#121214]' : today ? 'text-[#79C1B4]' : ''}`}
+        className={`grid size-8 place-items-center rounded-full text-[15px] font-semibold tabular-nums transition-colors ${selected ? 'bg-[#F2F2F3] text-[#121214]' : today ? 'text-[color:var(--setter-accent)]' : ''}`}
       >
         {Number(day.slice(8))}
       </span>
       {sets > 0 && (
         <span className="flex items-center gap-0.5" aria-hidden="true">
           {Array.from({ length: Math.min(sets, MAX_DOTS) }, (_, i) => (
-            <span key={i} className="size-1.5 rounded-full bg-[#79C1B4]" />
+            <span key={i} className="size-1.5 rounded-full bg-[var(--setter-accent)]" />
           ))}
           {sets > MAX_DOTS && <span className="text-[10px] font-semibold leading-none">+{sets - MAX_DOTS}</span>}
         </span>
@@ -74,11 +74,11 @@ function OffToggle({ slug, staffId, day, name, off, label }: { slug: string; sta
   };
   return (
     <div className="flex flex-col">
-      <button type="button" role="switch" aria-checked={off} aria-label={`${label} ${name}`} disabled={busy} onClick={toggle} {...rowLight} className="vekt-glass-row flex min-h-[50px] cursor-pointer items-center gap-3 px-4 text-left text-[16px] disabled:opacity-40">
+      <label {...rowLight} className="vekt-glass-row flex min-h-[50px] cursor-pointer items-center gap-3 px-4 text-left text-[16px] has-[:disabled]:cursor-default">
         <span className="min-w-0 flex-1 truncate">{name}</span>
         <span className="text-[15px] text-fg-muted">{off ? 'Off' : 'Working'}</span>
-        <SwitchLook on={off} />
-      </button>
+        <input type="checkbox" role="switch" aria-label={`${label} ${name}`} className={switchInput} checked={off} disabled={busy} onChange={() => void toggle()} />
+      </label>
       {failed && <span className="px-4 pb-2 text-[13px] text-ink-vermilion-text" role="alert">That didn’t save. Try again.</span>}
     </div>
   );
@@ -102,14 +102,14 @@ function DayPanel({ g, day, info, names, myId, tasks, tasksFailed }: { g: Setter
         {sets.length === 0 ? (
           <p className="text-[15px] text-fg-muted">Nothing planned.</p>
         ) : (
-          <ul className={rows}>
+          <Rows>
             {sets.map((s) => (
-              <li key={s.wallId} className="flex min-h-[50px] items-center justify-between gap-3 px-4 text-[16px]">
+              <div key={s.wallId} className="flex min-h-[50px] items-center justify-between gap-3 px-4 text-[16px]">
                 <span className="truncate">{wallLabel(g.slug, s.wallName)}</span>
                 <span className="shrink-0 text-right text-[13px] text-fg-muted">{s.status === 'pending' ? `Planned · ${s.taken} of ${s.slots} taken` : `Live · ${nClimbs(s.slots)}`}</span>
-              </li>
+              </div>
             ))}
-          </ul>
+          </Rows>
         )}
         {sets.length > 0 ? (
           <Link to="/setter/$gym/day/$date" params={{ gym: g.slug, date: day }} className={`${glassLink} self-start`}>
@@ -130,11 +130,11 @@ function DayPanel({ g, day, info, names, myId, tasks, tasksFailed }: { g: Setter
         {info?.conflicts.map((c) => (
           <p key={c} className="text-[15px] font-semibold text-ink-vermilion-text">{c}</p>
         ))}
-        <div className={rows}>
+        <Rows>
           {toggles.map((s) => (
             <OffToggle key={s.id} slug={g.slug} staffId={s.id} day={day} name={s.id === myId ? `${s.name} (you)` : s.name} off={offIds.includes(s.id)} label={s.id === myId ? 'I’m off on' : 'Off on'} />
           ))}
-        </div>
+        </Rows>
         {toggles.length === 0 && <p className="text-[13px] text-fg-muted">Ask a head setter to add you to this gym’s team.</p>}
       </div>
 
@@ -145,13 +145,13 @@ function DayPanel({ g, day, info, names, myId, tasks, tasksFailed }: { g: Setter
         ) : tasks.length === 0 ? (
           <p className="text-[15px] text-fg-muted">No tasks on this day.</p>
         ) : (
-          <ul className={rows}>
+          <Rows>
             {tasks.map((t) => (
-              <li key={t.id} className="flex min-h-[50px] items-center px-4 text-[16px]">
+              <div key={t.id} className="flex min-h-[50px] items-center px-4 text-[16px]">
                 <span className="block min-w-0 truncate">{t.title}</span>
-              </li>
+              </div>
             ))}
-          </ul>
+          </Rows>
         )}
         <Link to="/setter/$gym/tasks" params={{ gym: g.slug }} className={`${glassLink} self-start`}>
           All tasks
@@ -186,7 +186,7 @@ function CalendarBody({ g, month, todayDay, myId }: { g: SetterGym; month: strin
         <div className="flex min-w-0 items-center gap-2">
           <h2 className={`${sectionTitle} truncate`}>{monthTitle(month)}</h2>
           {month !== monthOf(todayDay) && (
-            <button type="button" className="min-h-11 shrink-0 cursor-pointer px-1 text-[15px] font-semibold text-[#79C1B4]" onClick={() => go(monthOf(todayDay))}>
+            <button type="button" className="min-h-11 shrink-0 cursor-pointer px-1 text-[15px] font-semibold text-[color:var(--setter-accent)]" onClick={() => go(monthOf(todayDay))}>
               This month
             </button>
           )}

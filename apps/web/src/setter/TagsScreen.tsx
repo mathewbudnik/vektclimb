@@ -6,7 +6,7 @@ import { useState, type ReactNode } from 'react';
 import { TAG_COLORS, TAG_ICONS, TAG_TYPES, TAG_TYPE_NAMES, type GymTagBody, type SetterTag, type TagType } from '@vekt/shared';
 import { RemixIcon } from '../design/remixIcons';
 import { SetterError, call, useSetterGym } from './api';
-import { Btn, caption, input, rowLight, rows, select } from './fields';
+import { Btn, Rows, caption, input, rowLight, select } from './fields';
 import { Note, SetterShell } from './SetterShell';
 import { Sheet } from './Sheet';
 import { useGymTags } from './apiTags';
@@ -213,7 +213,7 @@ export function TagsScreen() {
         {groupTags(tags.data ?? []).map((group) => (
           <section key={group.type} className="px-4 pt-5 lg:px-8" aria-labelledby={`tag-group-${group.type}`}>
             <h2 id={`tag-group-${group.type}`} className={`px-1 pb-2 ${caption}`}>{group.title}</h2>
-            <ul className={rows}>
+            <Rows>
               {group.tags.map((t) => {
                 const face = (
                   <>
@@ -223,7 +223,7 @@ export function TagsScreen() {
                   </>
                 );
                 return (
-                  <li key={t.id}>
+                  <div key={t.id}>
                     {admin ? (
                       <button type="button" aria-label={`Edit ${t.name}`} onClick={() => { setEditing(t.id); setAdding(false); }} {...rowLight} className="vekt-glass-row flex min-h-14 w-full cursor-pointer items-center gap-3 px-4 py-2 text-left">
                         {face}
@@ -232,10 +232,10 @@ export function TagsScreen() {
                     ) : (
                       <div className="flex min-h-14 items-center gap-3 px-4 py-2">{face}</div>
                     )}
-                  </li>
+                  </div>
                 );
               })}
-            </ul>
+            </Rows>
           </section>
         ))}
         <div className="h-8" />
