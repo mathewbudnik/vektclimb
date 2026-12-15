@@ -25,7 +25,8 @@ describe('the date list', () => {
     expect(html).toContain('Thu 12 Nov');
     expect(html).not.toContain('Thu 5 Nov');
     expect(html).toContain('Load more');
-    expect(html).toMatch(/aria-current="true"[^>]*>Thu 3 Dec/);
+    // The kit's pick row: the day shown carries aria-current and the check, its name in the row's title.
+    expect(html).toMatch(/aria-current="true"[^>]*><span[^>]*>Thu 3 Dec<\/span>/);
   });
 
   it('has no Load more when every day fits', () => {

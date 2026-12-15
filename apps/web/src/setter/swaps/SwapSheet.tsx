@@ -1,8 +1,8 @@
 // Swap your climb's grade or colour with another climb of the day: pick Grade or Colour, tap a climb, the footer shows both as they will be.
 import { useState } from 'react';
 import type { SetterClimb } from '@vekt/shared';
-import { RemixIcon } from '../../design/remixIcons';
-import { Btn, Rows, Segmented, rowLight } from '../fields';
+import { SheetRow } from '../../design/sheetKit';
+import { Btn, Rows, Segmented } from '../fields';
 import { SetterError, useRefreshSetter, useSetterDay } from '../api';
 import { swapClimbs } from '../apiSwaps';
 import { kindOf, useSetterRopes } from '../apiRopes';
@@ -88,24 +88,19 @@ export function SwapSheet({ slug, date, climb, onClose, onDone }: Props) {
       {error && <p className="text-[15px] font-semibold text-ink-vermilion-text" role="alert">{error}</p>}
       {partners.length === 0 && <p className="text-[15px] text-fg-muted">Nothing to swap with.</p>}
       <Rows>
+        {/* A pick list in the kit's look: the climb's dot, its wall, who holds it, the check at the end. */}
         {partners.map((c) => (
-          <div key={c.id}>
-            <button
-              type="button"
-              aria-pressed={c.id === pickedId}
-              {...rowLight}
-              className="vekt-glass-row flex min-h-[50px] w-full cursor-pointer items-center gap-3 px-4 py-2 text-left aria-pressed:font-semibold"
-              onClick={() => {
-                setPickedId(c.id);
-                setError(null);
-              }}
-            >
-              {dot(c, c.colorId, c.grade)}
-              <span className="min-w-0 flex-1 truncate text-[15px]">{walls.get(c.wallId)}</span>
-              <span className="shrink-0 text-[13px] text-fg-muted">{who(c)}</span>
-              {c.id === pickedId && <RemixIcon name="check" className="size-5 shrink-0 text-[color:var(--setter-accent)]" />}
-            </button>
-          </div>
+          <SheetRow
+            key={c.id}
+            title={walls.get(c.wallId) ?? 'Another wall'}
+            leading={dot(c, c.colorId, c.grade)}
+            value={who(c)}
+            checked={c.id === pickedId}
+            onTap={() => {
+              setPickedId(c.id);
+              setError(null);
+            }}
+          />
         ))}
       </Rows>
     </Sheet>
