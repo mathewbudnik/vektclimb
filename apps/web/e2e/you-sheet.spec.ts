@@ -161,6 +161,9 @@ test('switch on: the You sheet has the header, the level once, three numbers, 8 
   await expect(page.locator('[data-dna-style]')).toHaveText('Undertow');
   const rows = await page.locator('[data-you-view] [data-row^="you-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-row')));
   expect(rows).toEqual(['you-projects', 'you-sessions', 'you-feed', 'you-inbox', 'you-settings']);
+  // The old view's row names are kept (DESIGN_HANDOFF.md section 7).
+  const old = await page.locator('[data-you-view] [data-you-row]').evaluateAll((els) => els.map((e) => e.getAttribute('data-you-row')));
+  expect(old).toEqual(['projects', 'sessions', 'feed', 'inbox', 'settings']);
   await expect(page.locator('[data-row="you-projects"]')).toContainText('2');
   await expect(page.locator('[data-row="you-sessions"]')).toContainText('2');
   await expect(page.locator('[data-row="you-inbox"]')).toContainText('2');
@@ -375,6 +378,48 @@ test('an unfinished profile is told what to do, at half height; staff find Sette
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
 });
 
+test('unfinished, from the You button: Finish profile goes to the sign-in step', async ({ page }) => {
+  // The same known failure as Sign in from the You button above (router.tsx's /you redirect); remove it with that one.
+  test.fail();
+  const unfinished = { ...ME, profileComplete: false, birthYear: null as unknown as number };
+  await setup(page, { me: unfinished });
+  await page.goto('/you');
+  await page.locator('[data-sheet="you"]').getByRole('button', { name: 'Finish profile' }).click();
+  await expect.poll(() => path(page)).toBe('/onboarding');
+});
+
+test('signed out, a climber or a session by link: half height, one line and the Sign in pill', async ({ page }) => {
+  await setup(page, { me: null });
+  // As the worker answers a request with no player.
+  await page.route('**/api/climbers/lena', (r) => r.fulfill(json({ error: 'unauthorized' }, 401)));
+  await page.goto('/climber/lena');
+  const climber = page.locator('[data-sheet="profile"]');
+  await expect(climber.getByText('Sign in to see this climber.')).toBeVisible();
+  await expect(climber.getByRole('button', { name: 'Sign in' })).toBeVisible();
+  await expect(climber).toHaveAttribute('data-detent', 'half');
+  await page.goto('/session/lena:sst:2026-12-10');
+  const session = page.locator('[data-sheet="session"]');
+  await expect(session.getByText('Sign in to see this session.')).toBeVisible();
+  await expect(session).toHaveAttribute('data-detent', 'half');
+});
+
+test("unfinished, a climber or a session by link: told to finish the profile, not that it couldn't load", async ({ page }) => {
+  const unfinished = { ...ME, profileComplete: false, birthYear: null as unknown as number };
+  await setup(page, { me: unfinished });
+  // As the worker answers while the profile has no birth year.
+  await page.route('**/api/climbers/lena', (r) => r.fulfill(json({ error: 'profile_incomplete' }, 403)));
+  await page.goto('/climber/lena');
+  const climber = page.locator('[data-sheet="profile"]');
+  await expect(climber.getByText('Finish your profile to see this climber.')).toBeVisible();
+  await expect(climber.getByRole('button', { name: 'Finish profile' })).toBeVisible();
+  await expect(climber.getByText(/Couldn.t load/)).toHaveCount(0);
+  await expect(climber).toHaveAttribute('data-detent', 'half');
+  await page.goto('/session/lena:sst:2026-12-10');
+  const session = page.locator('[data-sheet="session"]');
+  await expect(session.getByText('Finish your profile to see this session.')).toBeVisible();
+  await expect(session).toHaveAttribute('data-detent', 'half');
+});
+
 test('Settings, switch on: Setter tools, Your ink and Sign out live there for a setter', async ({ page }) => {
   await setup(page, { setter: true });
   await page.goto('/settings');
@@ -420,6 +465,15 @@ test('/session/$id opens the same session screen as a sheet of its own, titled w
   await page.goto('/session/lena:sst:2026-12-10');
   const sheet = page.locator('[data-sheet="session"]');
   await expect(sheet.locator('[data-glass-session="lena:sst:2026-12-10"]')).toBeVisible();
+  // Full height, as pushed in the feed and You sheets: the comment field at the end scrolls into view.
+  await expect(sheet).toHaveAttribute('data-detent', 'full');
+  await sheet.locator('[data-comment-composer]').scrollIntoViewIfNeeded();
+  await expect
+    .poll(async () => {
+      const box = await sheet.locator('[data-comment-composer]').boundingBox();
+      return box ? box.y + box.height : Infinity;
+    })
+    .toBeLessThanOrEqual(844);
   await expect(sheet.locator('[data-sheet-handle] h2')).toHaveText('Thursday, Dec 10');
   await expect(sheet).toContainText('Silver Street · 6:12 PM · 1h 42m');
   await expect(sheet.locator('[data-control="back"]')).toHaveCount(0);
