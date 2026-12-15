@@ -1,5 +1,7 @@
 // The map app-bar title: the gym's name with a caret. A tap (or a hold) opens a glass menu out of the name to switch gyms.
+// On the map-first map (`glass`) the menu also has "About this gym", which opens the gym's sheet over the map.
 import { PLAYABLE_GYMS, type GymSlug } from '@vekt/shared';
+import { useNavigate } from '@tanstack/react-router';
 import { AnimatePresence } from 'motion/react';
 import { useRef, useState } from 'react';
 import { GlassButton } from '../design/GlassButton';
@@ -9,9 +11,13 @@ import { RemixIcon } from '../design/remixIcons';
 import { usePress } from '../design/press';
 import { useGym } from './GymContext';
 
+/** The menu row that opens the gym's sheet (never a gym slug). */
+const ABOUT = 'about';
+
 /** `glass`: the name sits in a glass pill of its own (the map-first map's top-left control, as lab/halftone-map/R7.tsx draws it). */
 export function GymPicker({ glass = false }: { glass?: boolean }) {
   const { slug, info, setGym } = useGym();
+  const navigate = useNavigate();
   const [from, setFrom] = useState<Box | null>(null);
   const [align, setAlign] = useState<'left' | 'centre'>('left');
   const button = useRef<HTMLButtonElement>(null);
@@ -34,6 +40,18 @@ export function GymPicker({ glass = false }: { glass?: boolean }) {
     if (next !== slug) setGym(next as GymSlug);
     close();
   };
+  // The sheet takes over from here, and the map's controls step aside under it: no focus back on the pill.
+  const about = () => {
+    setFrom(null);
+    void navigate({ to: '/gym/$slug', params: { slug } });
+  };
+  const gyms = PLAYABLE_GYMS.map((g) => ({
+    id: g.slug,
+    label: g.name,
+    on: g.slug === slug,
+    detail: g.disciplines.includes('rope') ? 'Ropes' : undefined,
+    icon: 'gym' as const,
+  }));
 
   return (
     <>
@@ -73,19 +91,11 @@ export function GymPicker({ glass = false }: { glass?: boolean }) {
             key="gym"
             from={from}
             label="Choose your gym"
-            kind="radio"
+            kind={glass ? 'menu' : 'radio'}
             align={align}
             dataAttr={{ 'data-gym-menu': '' }}
-            groups={[
-              PLAYABLE_GYMS.map((g) => ({
-                id: g.slug,
-                label: g.name,
-                on: g.slug === slug,
-                detail: g.disciplines.includes('rope') ? 'Ropes' : undefined,
-                icon: 'gym' as const,
-              })),
-            ]}
-            onPick={choose}
+            groups={glass ? [gyms, [{ id: ABOUT, label: 'About this gym', icon: 'arrowRightS' }]] : [gyms]}
+            onPick={(id) => (glass && id === ABOUT ? about() : choose(id))}
             onClose={close}
           />
         )}
