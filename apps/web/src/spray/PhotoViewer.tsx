@@ -267,7 +267,7 @@ export function PhotoViewer({ photo, url, alt, mode, touch, className = '', styl
       <div className={`absolute right-2 flex gap-2 ${controls === 'top' ? 'top-2' : 'bottom-2'}`} onPointerDown={(e) => e.stopPropagation()}>
         {glass ? (
           <>
-            <GlassIconButton label="Zoom out" glyph={<Glyph d={MINUS} />} onClick={() => zoomBy(1 / ZOOM_STEP)} />
+            <GlassIconButton label="Zoom out" icon="subtract" onClick={() => zoomBy(1 / ZOOM_STEP)} />
             <GlassIconButton label="Zoom in" icon="add" onClick={() => zoomBy(ZOOM_STEP)} />
             <GlassIconButton label="Fit" icon="fit" onClick={fit} />
           </>
