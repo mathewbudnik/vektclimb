@@ -138,12 +138,11 @@ function Body({ children }: { children: ReactNode }) {
 }
 
 /**
- * Map-first (switch on): the Following feed is a sheet over the map, shown in place here. Crew and This gym keep the
- * page (crews are parked; nothing in map-first links there). Switch off: the page as before.
+ * Map-first (switch on): the feed is a sheet over the map, shown in place here, for every view: Crew and This gym open
+ * it too (crews are parked, so the sheet has the Following view only). Switch off: the page as before.
  */
 export function FeedScreen() {
-  const search = useSearch({ strict: false }) as { view?: unknown };
-  if (mapFirstOn() && (search.view === undefined || search.view === 'following')) return <FeedSheetPage />;
+  if (mapFirstOn()) return <FeedSheetPage />;
   return <FeedPage />;
 }
 
