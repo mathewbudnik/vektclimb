@@ -15,10 +15,16 @@
 //                    `accent` tints the grabber (a wall's colour). DOM: data-sheet={name}, data-detent, data-sheet-handle.
 //   SheetHeadButton  { name, icon: RemixName, label, onTap?(el), onHold?(el), forced?: 'down' }
 //                    A 34 px round glass button for a sheet's header (close, more). `forced` keeps it lit while its menu is open.
-//   SheetRows        { children }  A rounded group of rows with hairlines between (one group per topic).
-//   SheetRow         { title, value?, sub?, checked?, onTap?, chevron? = true, data? }
-//                    A 50 px row: title, quiet value, chevron. `sub` adds a second line (60 px). `checked` (true/false)
-//                    puts a check circle at the end instead of the chevron: a pick list, one row per choice. data-row={data}.
+//   SheetRows        { children, className? }  A rounded group of rows with hairlines between (one group per topic).
+//                    `className` is added after the group's own classes. Tailwind orders utilities by property and
+//                    value, not by class order, so to undo the group's mx-4 / mt-5 use the important form (mx-0!).
+//   SheetRow         { title, value?, sub?, checked?, onTap?, chevron? = true, data?, leading?, attrs? }
+//                    A 50 px row: title, quiet value, chevron. `sub` (text, or a node such as a line with a chip)
+//                    adds a second line (60 px). `checked` (true/false) puts a check circle at the end instead of the
+//                    chevron: a pick list, one row per choice. data-row={data}. `leading` is drawn before the title,
+//                    centred and never shrunk (a grade chip, an avatar). `attrs` ({ 'data-x': …, 'aria-label': …,
+//                    role }) is spread onto the row's <button>: it may replace data-row, aria-pressed and type, never
+//                    the row's class or its handlers. Type RowAttrs.
 //   GlassTile        { name, onTap?(el), onHold?(el), fill?, label?, forced?, className?, style?, children }
 //                    A glass control with the kit's press (grows 1.08, held 1.14 at 350 ms, springs back). Size, radius
 //                    and layout come from className. `fill` = the one filled action in a sheet; colour it with style.
@@ -167,8 +173,8 @@ export function SheetHeadButton({ name, icon, onTap, onHold, label, forced }: { 
 
 // ----- grouped rows -----
 
-export function SheetRows({ children }: { children: ReactNode }) {
-  return <div className="mx-4 mt-5 overflow-hidden rounded-[14px] bg-white/[0.06] [&>*+*]:border-t [&>*+*]:border-white/[0.08]">{children}</div>;
+export function SheetRows({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={`mx-4 mt-5 overflow-hidden rounded-[14px] bg-white/[0.06] [&>*+*]:border-t [&>*+*]:border-white/[0.08]${className ? ` ${className}` : ''}`}>{children}</div>;
 }
 
 /** The light under the finger on a row (glass.css .vekt-glass-row reads --px / --py and data-pressed). */
@@ -184,19 +190,34 @@ export const rowLight = {
   onPointerCancel: (e: React.PointerEvent<HTMLElement>) => delete e.currentTarget.dataset.pressed,
 };
 
-export type SheetRowProps = { title: string; value?: ReactNode; sub?: string; checked?: boolean; onTap?: () => void; chevron?: boolean; data?: string };
+/** Attributes a row passes through to its element: data-* and aria-* (and role) that tests and screen readers need. */
+export type RowAttrs = Record<string, string | number | boolean | undefined>;
 
-export function SheetRow({ title, value, sub, checked, onTap, chevron = true, data }: SheetRowProps) {
+export type SheetRowProps = {
+  title: string;
+  value?: ReactNode;
+  sub?: ReactNode;
+  checked?: boolean;
+  onTap?: () => void;
+  chevron?: boolean;
+  data?: string;
+  leading?: ReactNode;
+  attrs?: RowAttrs;
+};
+
+export function SheetRow({ title, value, sub, checked, onTap, chevron = true, data, leading, attrs }: SheetRowProps) {
   const pick = checked !== undefined;
   return (
     <button
       type="button"
       data-row={data}
       aria-pressed={pick ? checked : undefined}
+      {...attrs}
       onClick={onTap}
       {...rowLight}
       className={`vekt-glass-row flex w-full cursor-pointer items-center gap-3 px-4 text-left active:bg-white/[0.05] ${sub ? 'min-h-[60px] py-2' : 'h-[50px]'}`}
     >
+      {leading !== undefined && leading !== null && <span className="flex shrink-0 items-center">{leading}</span>}
       {sub ? (
         <span className="min-w-0 flex-1">
           <span className="block text-[16px]">{title}</span>
