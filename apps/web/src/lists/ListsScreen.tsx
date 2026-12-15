@@ -4,6 +4,8 @@ import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
 import { Icon } from '../design/icons';
 import { pill } from '../design/pill';
+import { mapFirstOn } from '../map/mapFirst';
+import { ProjectsSheetPage } from '../mapfirst/sheets/ProjectsSheet';
 import { useMe } from '../session';
 import { errorLine, listPath, listVisibility } from './copy';
 import { FIELD, FOCUS, MUTED, TEXT_BUTTON } from './styles';
@@ -64,7 +66,12 @@ function NewListForm({ onDone }: { onDone: () => void }) {
   );
 }
 
+/** Map-first (switch on): lists live in the Projects sheet, which /lists shows in place. Switch off: the page as before. */
 export function ListsScreen() {
+  return mapFirstOn() ? <ProjectsSheetPage /> : <ListsPage />;
+}
+
+function ListsPage() {
   const me = useMe();
   const router = useRouter();
   const signedIn = me.data?.profileComplete === true;

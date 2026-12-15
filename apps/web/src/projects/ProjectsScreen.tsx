@@ -7,6 +7,8 @@ import { Frame } from '../design/Frame';
 import { Icon } from '../design/icons';
 import { useGym } from '../gym/GymContext';
 import { ordinal } from '../log/TickRows';
+import { mapFirstOn } from '../map/mapFirst';
+import { ProjectsSheetPage } from '../mapfirst/sheets/ProjectsSheet';
 import { useMe } from '../session';
 import { triesText } from './copy';
 import { useProjects } from './useProjects';
@@ -91,7 +93,12 @@ function Line({ children }: { children: ReactNode }) {
   return <p className="px-4 py-6 text-[15px] leading-[1.4] text-fg-muted lg:px-8">{children}</p>;
 }
 
+/** Map-first (switch on): Projects is a sheet over the map, shown in place here. Switch off: the page as before. */
 export function ProjectsScreen() {
+  return mapFirstOn() ? <ProjectsSheetPage /> : <ProjectsPage />;
+}
+
+function ProjectsPage() {
   const me = useMe();
   const signedIn = me.data?.profileComplete === true;
   const projects = useProjects(signedIn);
