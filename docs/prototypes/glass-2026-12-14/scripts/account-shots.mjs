@@ -114,6 +114,10 @@ const shots = {
   settings: async () => {
     const { ctx, page } = await open('/lab/preview/account?s=settings&bg=1', { setter: true });
     await ready(page);
+    // you-sheet.spec.ts asserts these in the Account group once /settings is this sheet (the shell merge).
+    for (const [what, el] of [['Your ink', page.locator('[data-settings-account]').getByText('Your ink')], ['Setter tools', page.locator('[data-settings-account] [data-setter-entry]')]]) {
+      if (!(await el.isVisible())) errors.push(`settings: ${what} is not in the Account group`);
+    }
     await shot(page, 'settings-top');
     // Scrolled: the sheet's own scroll box.
     await page.locator('[data-sheet] .overflow-y-auto').evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
@@ -136,7 +140,7 @@ const shots = {
     await sw.click();
     await sleep(400);
     if ((await sw.getAttribute('aria-checked')) !== 'false') errors.push('settings: name switch did not turn off');
-    await row(page, 'Ink colour').click();
+    await row(page, 'Your ink').click();
     await sleep(600);
     await page.route('**/api/me/ink', (r) => json(r, { ok: true }));
     await page.locator('[data-ink="pink"] button').click();
@@ -194,6 +198,14 @@ const shots = {
     await page.getByRole('button', { name: 'Close' }).click();
     await sleep(700);
     if (!(await page.locator('[data-account-closed]').count())) errors.push('settings: Close did not close the sheet');
+    await ctx.close();
+  },
+  // Staff with no climber profile yet (you-sheet.spec.ts): Setter tools and Sign out stay in Account.
+  'settings-unfinished': async () => {
+    const { ctx, page } = await open('/lab/preview/account?s=settings&bg=1', { me: { ...ME, profileComplete: false, birthYear: null }, setter: true });
+    await ready(page);
+    if (!(await page.locator('[data-settings-account] [data-setter-entry]').isVisible())) errors.push('settings-unfinished: no Setter tools in Account');
+    if (!(await page.getByRole('button', { name: 'Sign out' }).isVisible())) errors.push('settings-unfinished: no Sign out');
     await ctx.close();
   },
   'settings-signed-out': async () => {

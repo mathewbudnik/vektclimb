@@ -49,7 +49,7 @@ export const SETTINGS_TITLE: Record<SettingsPageId, string> = {
   name: 'Name',
   body: 'Height and reach',
   delete: 'Delete account',
-  ink: 'Ink colour',
+  ink: 'Your ink',
   petal: 'Log menu side',
   accent: 'Accent colour',
   notifications: 'Notifications',
@@ -166,6 +166,9 @@ function RootPage({ open, go, onSignedOut }: RootProps) {
 function AccountGroup({ open, go, onSignedOut }: RootProps) {
   const me = useMe().data!;
   const email = useAccountEmail(true);
+  const gameOn = useGameOn();
+  // Your ink sits in Account, as on the Settings page with the switch on (you/MapFirstAccount.tsx, you-sheet.spec.ts).
+  const ink = me.profileComplete ? (me.ink ?? defaultInk(me.id)) : null;
   return (
     <div data-settings-account>
       <GroupLabel>Account</GroupLabel>
@@ -173,6 +176,19 @@ function AccountGroup({ open, go, onSignedOut }: RootProps) {
         <SheetRow title="Name" value={me.displayName} onTap={() => open('name')} data="name" />
         {email && <FactRow title="Email" value={email} data="email" />}
         <SheetRow title="Height and reach" value={bodySummary(me.body)} onTap={() => open('body')} data="body" />
+        {gameOn && ink && (
+          <SheetRow
+            title="Your ink"
+            value={
+              <span className="inline-flex items-center gap-2">
+                <Swatch hex={inkHex(ink)} />
+                {inkName(ink)}
+              </span>
+            }
+            onTap={() => open('ink')}
+            data="ink"
+          />
+        )}
         <SetterRow go={go} />
         <SheetRow title="Delete account" onTap={() => open('delete')} data="delete" />
       </SheetRows>
@@ -221,38 +237,19 @@ function SignOutGroup({ onSignedOut }: { onSignedOut: () => void }) {
 }
 
 function MapGroup({ open }: { open: (p: SettingsPageId) => void }) {
-  const me = useMe().data;
   const gameOn = useGameOn();
   const { info } = useGym();
   const [side] = usePetalSide();
   const [accent] = useAccent();
-  const ink = me?.profileComplete ? (me.ink ?? defaultInk(me.id)) : null;
   return (
     <>
       <GroupLabel>Map</GroupLabel>
       <SheetRows>
         <FactRow title="Territory" value={`${gameOn ? 'On' : 'Off'} at ${info.name}`} data="territory" />
-        {gameOn && ink && (
-          <SheetRow
-            title="Ink colour"
-            value={
-              <span className="inline-flex items-center gap-2">
-                <Swatch hex={inkHex(ink)} />
-                {inkName(ink)}
-              </span>
-            }
-            onTap={() => open('ink')}
-            data="ink"
-          />
-        )}
         <SheetRow title="Log menu side" value={PETAL_SIDES.find((p) => p.side === side)?.short} onTap={() => open('petal')} data="petal-side" />
         <SheetRow title="Accent colour (beta)" value={ACCENTS.find((a) => a.accent === accent)?.label} onTap={() => open('accent')} data="accent" />
       </SheetRows>
-      <GroupNote>
-        {gameOn && ink
-          ? 'Each gym turns territory on or off for everyone who climbs there. Your ink is how other climbers see you on the map.'
-          : 'Each gym turns territory on or off for everyone who climbs there.'}
-      </GroupNote>
+      <GroupNote>Each gym turns territory on or off for everyone who climbs there.</GroupNote>
     </>
   );
 }
