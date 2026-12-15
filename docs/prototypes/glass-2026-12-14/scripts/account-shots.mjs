@@ -91,6 +91,11 @@ async function open(url, { me = ME, inbox = INBOX, gym = 'sst', welcomed = true,
 const shot = (page, name) => page.screenshot({ path: `${OUT}/${name}.png` });
 const sheet = (page) => page.locator('[data-sheet]');
 const row = (page, title) => sheet(page).locator('button', { hasText: title }).first();
+/** A poster step fits the screen: its scroller has nothing to scroll. */
+const fits = async (page, name) => {
+  const over = await page.locator('[data-onboarding] > div.overflow-y-auto').evaluate((el) => el.scrollHeight - el.clientHeight);
+  if (over > 1) errors.push(`${name}: the step scrolls by ${over}px`);
+};
 const ready = async (page) => {
   await page.waitForSelector('[data-sheet]');
   await sleep(900);
@@ -192,6 +197,7 @@ const shots = {
     const { ctx, page } = await open('/onboarding', { me: null, gym: null });
     await page.getByRole('button', { name: 'Silver Street', exact: true }).waitFor();
     await sleep(900);
+    await fits(page, 'onboarding-gym');
     await shot(page, 'onboarding-gym');
     await page.getByRole('button', { name: 'Silver Street', exact: true }).click();
     await page.getByRole('heading', { name: 'Sign in' }).waitFor();
@@ -210,6 +216,7 @@ const shots = {
     const { ctx, page } = await open('/onboarding');
     await page.getByRole('heading', { name: 'Log your sends' }).waitFor();
     await sleep(900);
+    await fits(page, 'onboarding-howto');
     await shot(page, 'onboarding-howto');
     await ctx.close();
   },

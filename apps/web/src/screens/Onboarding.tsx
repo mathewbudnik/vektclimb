@@ -106,7 +106,7 @@ function Panel({ step, head, children, lede }: { step: Step; head: string; lede:
     <div className={`flex flex-1 flex-col ${poster ? 'justify-end' : 'justify-start lg:justify-center'}`}>
       <div className={`relative isolate flex flex-col gap-4 ${poster ? 'lg:pb-6' : 'flex-1 lg:flex-none'}`}>
         {/* The wash rises behind the copy, so white text never sits on bare dots (public/halftone/README.md). */}
-        {poster && <div aria-hidden className="pointer-events-none absolute -inset-x-[100vw] -top-28 -bottom-24 -z-10 bg-[linear-gradient(transparent,var(--poster-wash)_112px)]" />}
+        {poster && <div aria-hidden className="pointer-events-none absolute -inset-x-[100vw] -top-28 bottom-0 -z-10 bg-[linear-gradient(transparent,var(--poster-wash)_112px)]" />}
         <div className="flex items-center gap-3">
           <div data-onboarding-progress aria-hidden className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/20 lg:max-w-[320px]">
             <div className="h-full rounded-full bg-white transition-[width] duration-300" style={{ width: `${(n / order.length) * 100}%` }} />
@@ -682,7 +682,7 @@ function CloseButton() {
   return (
     <div className="absolute top-[max(env(safe-area-inset-top),10px)] right-4">
       <PosterGlassLink className="size-11">
-        <Link to="/" aria-label="Close" className="grid size-11 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-white">
+        <Link to="/" aria-label="Close" className="-m-px grid size-11 shrink-0 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-white">
           <RemixIcon name="close" className="size-[22px]" />
         </Link>
       </PosterGlassLink>
