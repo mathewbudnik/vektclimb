@@ -239,7 +239,7 @@ try {
 
   if (want('queue')) {
     const shots = {};
-    for (const [key, logStatus, text] of [['waiting', 0, 'waiting to sync'], ['signin', 401, 'Sign in to sync'], ['refused', 400, 'refused, not saved']]) {
+    for (const [key, logStatus, text] of [['waiting', 0, 'waiting to sync'], ['signin', 401, 'Sign in to sync'], ['refused', 400, 'not saved. Log it again.']]) {
       const { ctx, page } = await atRest('/', { logStatus });
       await zoomIn(page);
       await flick(page);
@@ -260,7 +260,7 @@ try {
       await ctx.close();
     }
     await pair('08-queue-waiting-signin', ['No connection: "1 send waiting to sync"', shots.waiting], ['Signed out (401): "Sign in to sync"', shots.signin], 'A glass pill above the dock, only while there is something to say; with the bar up it rises above the bar.');
-    await pair('09-queue-refused-later', ['A refused send (400): what happened, and Dismiss', shots.refused], ['Later, the bar gone: the pill above the dock', shots.later]);
+    await pair('09-queue-refused-later', ['A refused send (400): what to do, and Dismiss', shots.refused], ['Later, the bar gone: the pill above the dock', shots.later]);
   }
 
   if (want('routes')) {
