@@ -3,7 +3,7 @@ import { Link, useRouter } from '@tanstack/react-router';
 import type { InboxItem } from '@vekt/shared';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
-import { Icon } from '../design/icons';
+import { RemixIcon } from '../design/remixIcons';
 import { KIND_ICON, relativeTime } from '../inbox/copy';
 import { useInbox, useMarkSeen } from '../inbox/useInbox';
 import { useMe } from '../session';
@@ -20,7 +20,7 @@ function BackButton() {
       onClick={() => (window.history.length > 1 ? router.history.back() : void router.navigate({ to: '/' }))}
       className="vekt-press grid size-11 place-items-center"
     >
-      <Icon name="arrowLeft" className="size-6" />
+      <RemixIcon name="arrowLeftS" className="size-6" />
     </button>
   );
 }
@@ -29,9 +29,9 @@ function Row({ item, now }: { item: InboxItem; now: number }) {
   const router = useRouter();
   const inner = (
     <>
-      <Icon name={KIND_ICON[item.kind]} className="mt-0.5 size-6 shrink-0" />
+      <RemixIcon name={KIND_ICON[item.kind]} className="mt-0.5 size-6 shrink-0" />
       <div className="min-w-0 flex-1">
-        <p className="text-[16px] leading-[1.3] font-bold">{item.title}</p>
+        <p className="text-[16px] leading-[1.3] font-semibold">{item.title}</p>
         {item.detail && <p className="text-[14px] leading-[1.3] text-fg-muted">{item.detail}</p>}
         {item.cta && item.href && (
           <span data-inbox-cta className="mt-2 inline-flex h-10 items-center rounded-full bg-indigo px-4 text-[15px] font-semibold text-on-accent">
@@ -42,7 +42,7 @@ function Row({ item, now }: { item: InboxItem; now: number }) {
       <time dateTime={new Date(item.at).toISOString()} className="shrink-0 pt-0.5 text-[12px] tabular-nums text-fg-muted">
         {relativeTime(item.at, now)}
       </time>
-      {item.href && !item.cta && <Icon name="caretDown" className="mt-0.5 size-5 shrink-0 -rotate-90 text-fg-muted" />}
+      {item.href && !item.cta && <RemixIcon name="arrowRightS" className="mt-0.5 size-5 shrink-0 text-fg-muted" />}
     </>
   );
   const row = 'flex min-h-14 items-start gap-3 px-4 py-3 lg:px-8';
@@ -131,7 +131,7 @@ export function InboxScreen() {
 function Retry({ onRetry }: { onRetry: () => void }) {
   return (
     <div role="alert" data-retry className="flex flex-col items-start gap-2 px-4 py-6 lg:px-8 lg:py-10">
-      <p className="text-[20px] leading-[1.2] font-bold">Could not load notifications.</p>
+      <p className="text-[20px] leading-[1.2] font-semibold">Could not load notifications.</p>
       <button type="button" onClick={onRetry} className={action}>
         Try again
       </button>

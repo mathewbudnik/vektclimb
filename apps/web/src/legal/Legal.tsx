@@ -1,40 +1,50 @@
 // /privacy and /terms (readable signed out), and /agree: the one-time screen for a player who hasn't agreed to the current version.
+// Plain dark pages (settings/PlainPage.tsx); the settings sheet shows the same text inside itself (LegalBody).
 import { Link, Navigate, useRouter } from '@tanstack/react-router';
 import { TERMS_VERSION } from '@vekt/shared';
 import { useState } from 'react';
-import { Frame } from '../design/Frame';
-import { BackButton } from '../screens/Settings';
+import { haptics } from '../design/haptics';
+import { PlainPage } from '../settings/PlainPage';
+import { FillButton } from '../settings/rows';
 import { acceptTerms, useMe, useRefreshMe } from '../session';
 import { PRIVACY, TERMS, type LegalDoc } from './copy';
 
 /** "28 November 2026" from the version date. */
-const versionDate = new Date(`${TERMS_VERSION}T12:00:00Z`).toLocaleDateString('en-US', {
+export const versionDate = new Date(`${TERMS_VERSION}T12:00:00Z`).toLocaleDateString('en-US', {
   day: 'numeric',
   month: 'long',
   year: 'numeric',
   timeZone: 'UTC',
 });
 
+/** The document's text: the date, the intro, then each section. `inSheet` sets the heads one level down (the sheet has its own h2). */
+export function LegalBody({ doc, inSheet = false }: { doc: LegalDoc; inSheet?: boolean }) {
+  const Head = inSheet ? 'h3' : 'h2';
+  return (
+    <article className={`flex flex-col gap-6 ${inSheet ? 'px-5 pt-3 pb-6' : ''}`}>
+      <header className="flex flex-col gap-2">
+        <p className="type-caption text-[#8E8D95]">Updated {versionDate}</p>
+        <p className="text-[17px] leading-[1.5]">{doc.intro}</p>
+      </header>
+      {doc.sections.map((s) => (
+        <section key={s.head} className="flex flex-col gap-2">
+          <Head className="text-[17px] font-semibold">{s.head}</Head>
+          {s.body.map((p) => (
+            <p key={p} className="max-w-[62ch] text-[16px] leading-[1.5] text-[#D9D8DE]">
+              {p}
+            </p>
+          ))}
+        </section>
+      ))}
+    </article>
+  );
+}
+
 function LegalPage({ doc }: { doc: LegalDoc }) {
   return (
-    <Frame title={doc.title} back={<BackButton />}>
-      <article className="flex flex-col gap-6 px-4 py-6 lg:max-w-[720px] lg:px-8 lg:py-10">
-        <header className="flex flex-col gap-2">
-          <p className="text-[14px] text-fg-muted">Updated {versionDate}</p>
-          <p className="text-[17px] leading-[1.5] lg:text-[18px]">{doc.intro}</p>
-        </header>
-        {doc.sections.map((s) => (
-          <section key={s.head} className="flex flex-col gap-2 border-t border-hair-strong pt-3">
-            <h2 className="text-[17px] font-semibold">{s.head}</h2>
-            {s.body.map((p) => (
-              <p key={p} className="max-w-[62ch] text-[16px] leading-[1.5]">
-                {p}
-              </p>
-            ))}
-          </section>
-        ))}
-      </article>
-    </Frame>
+    <PlainPage title={doc.title}>
+      <LegalBody doc={doc} />
+    </PlainPage>
   );
 }
 
@@ -72,6 +82,7 @@ export function AgreeScreen() {
     setError('');
     try {
       await acceptTerms();
+      haptics.selectionChanged();
       await refresh();
       await router.navigate({ to: '/', replace: true });
     } catch {
@@ -80,21 +91,19 @@ export function AgreeScreen() {
     }
   }
 
+  // A gate, not a page you opened: no Back (it would only come back here).
   return (
-    <Frame title="VEKT">
-      <div className="flex min-h-full flex-col justify-end gap-6 px-4 py-6 lg:max-w-[720px] lg:justify-center lg:px-8 lg:py-10">
-        <h2 className="text-[44px] leading-[1] font-bold tracking-[-0.02em] lg:text-[72px]">New terms</h2>
-        <p className="max-w-[38ch] text-[17px] leading-[1.4] lg:text-[20px]">
-          VEKT now has <LegalLinks />. The short version: you’re 18 or older, you log honestly, and there’s no tolerance
-          for abuse. We don’t sell your data or show ads.
-        </p>
-        <button type="button" disabled={busy || !me.data} onClick={() => void agree()} className="vekt-cta min-h-12 w-full text-[17px] lg:w-auto lg:self-start lg:px-8">
-          Agree and continue
-        </button>
-        <p role="alert" className="min-h-5 text-[15px] font-medium">
-          {error}
-        </p>
-      </div>
-    </Frame>
+    <PlainPage title="New terms" back={false}>
+      <p className="max-w-[38ch] text-[17px] leading-[1.45]">
+        VEKT now has <LegalLinks />. The short version: you’re 18 or older, you log honestly, and there’s no tolerance for abuse. We don’t sell your
+        data or show ads.
+      </p>
+      <FillButton disabled={busy || !me.data} onTap={() => void agree()} name="agree" className="w-full lg:w-auto lg:self-start">
+        Agree and continue
+      </FillButton>
+      <p role="alert" className="min-h-5 text-[15px] font-medium">
+        {error}
+      </p>
+    </PlainPage>
   );
 }

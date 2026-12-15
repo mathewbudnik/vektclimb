@@ -31,7 +31,7 @@ import { LEAGUE_KEY } from '../stack/useLeague';
 import { MapFirstAccount } from '../you/MapFirstAccount';
 import { Lede } from './Stage';
 
-const NAME_RULE = '2–24 characters: letters, numbers, spaces, . _ -. Keep it clean.';
+export const NAME_RULE = '2–24 characters: letters, numbers, spaces, . _ -. Keep it clean.';
 const input =
   'h-12 w-full rounded-none border-0 border-b border-hair-strong bg-transparent px-0 text-[17px] text-fg outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg';
 export const action =

@@ -1,14 +1,14 @@
-import { Link, Navigate, Outlet, createRootRoute, createRoute, createRouter, lazyRouteComponent, useParams, useRouterState } from '@tanstack/react-router';
+import { Navigate, Outlet, createRootRoute, createRoute, createRouter, lazyRouteComponent, useParams, useRouterState } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { MotionConfig } from 'motion/react';
 import { Suspense, lazy, memo, useEffect, useRef, type ComponentType, type LazyExoticComponent } from 'react';
 import { SPRAY_LIST_PARAM_MAX, type FeedView } from '@vekt/shared';
 import { DitherDefs } from './design/Dither';
-import { Frame } from './design/Frame';
 import { whenIdle } from './design/idle';
 import { GymFirstRun } from './gym/GymFirstRun';
 import { readGym, readWelcomed } from './gym/storage';
 import { GymProvider } from './gym/GymContext';
+import { NotFoundPage } from './missing/NotFoundPage';
 import { prefetchProfileIfSignedIn } from './profile/useProfile';
 import { TabBar } from './design/TabBar';
 import { CheckInProvider } from './log/CheckInStatus';
@@ -228,16 +228,7 @@ function Shell() {
 }
 
 function NotFound() {
-  return (
-    <Frame title="Not found">
-      <div className="flex flex-col gap-3 px-4 py-6 lg:px-8 lg:py-10">
-        <p className="max-w-[34ch] text-[17px] leading-[1.4]">This address isn’t part of VEKT.</p>
-        <Link to="/" className="vekt-press inline-flex min-h-11 items-center self-start text-[17px] font-semibold underline underline-offset-4">
-          Open the map
-        </Link>
-      </div>
-    </Frame>
-  );
+  return <NotFoundPage />;
 }
 
 function Root() {

@@ -6,7 +6,6 @@ import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { CREW_KEY, useCrew } from '../crew/useCrew';
-import { Icon } from '../design/icons';
 import { RemixIcon } from '../design/remixIcons';
 import { INBOX_KEY } from '../inbox/useInbox';
 import { useProfile } from '../profile/useProfile';
@@ -72,7 +71,7 @@ function Menu({ offered, target, name, reported, className = '', onChanged, labe
           }}
           className={`vekt-press grid size-11 shrink-0 place-items-center text-fg-muted ${className}`}
         >
-          <Icon name="dotsThree" className="size-5" />
+          <RemixIcon name="dotsThree" className="size-5" />
         </button>
       )}
       {openAs !== null && <ActionSheet target={target} name={openAs} reported={reported} onChanged={onChanged} labels={labels} onClose={() => setOpenAs(null)} />}
@@ -196,7 +195,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
         className="fixed inset-x-0 bottom-0 z-50 flex max-h-[85%] flex-col overflow-y-auto border-t border-hair-strong bg-tile px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] lg:inset-y-0 lg:right-0 lg:left-auto lg:max-h-none lg:w-[440px] lg:border-t-0 lg:border-l lg:px-6 lg:pt-6"
       >
         <header className="flex items-start justify-between gap-3 pb-3">
-          <h2 ref={heading} id={titleId} tabIndex={-1} className="min-w-0 text-[28px] leading-[1.15] font-semibold tracking-[-0.01em] break-words outline-none">
+          <h2 ref={heading} id={titleId} tabIndex={-1} className="type-title min-w-0 break-words outline-none">
             {title}
           </h2>
           <button type="button" aria-label="Close" onClick={onClose} className="vekt-press -mr-3 grid size-11 shrink-0 place-items-center text-fg">

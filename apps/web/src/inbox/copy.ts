@@ -1,5 +1,6 @@
 // Notification copy as plain sentences.
 import type { InboxItem } from '@vekt/shared';
+import type { RemixName } from '../design/remixIcons';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -18,4 +19,17 @@ export function relativeTime(at: number, now: number): string {
 /** The bell's accessible name. */
 export const bellLabel = (unread: number) => (unread > 0 ? `Notifications, ${unread} unread` : 'Notifications');
 
-export const KIND_ICON = { wall_taken: 'sword', new_set: 'calendarPlus', league_week: 'trophy', crew_send: 'crew', bounty_paid: 'trophy', bounties_up: 'flash', comment: 'bell', reply: 'bell', respect: 'respect', follow: 'you', friend_grade: 'trophy' } as const satisfies Record<InboxItem['kind'], string>;
+/** Each kind's Remix Line icon (design/remixIcons.tsx), in the inbox screen and the inbox sheet. */
+export const KIND_ICON = {
+  wall_taken: 'flag',
+  new_set: 'calendarPlus',
+  league_week: 'barChart',
+  crew_send: 'crew',
+  bounty_paid: 'crown',
+  bounties_up: 'flash',
+  comment: 'chat',
+  reply: 'chat',
+  respect: 'thumbUp',
+  follow: 'you',
+  friend_grade: 'barChart',
+} as const satisfies Record<InboxItem['kind'], RemixName>;
