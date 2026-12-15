@@ -160,11 +160,34 @@ const shots = {
     await row(page, 'Delete account').click();
     await sleep(800);
     await shot(page, 'settings-delete');
-    // Escape on a pushed page goes back a page, not out of the sheet.
+    // Escape on a pushed page goes back a page, not out of the sheet. A listener on window stands in for the sheet host
+    // (mapfirst/SheetHost.tsx): it must see the key already handled, or the host would close the sheet as well.
+    await page.evaluate(() => {
+      window.__esc = [];
+      window.addEventListener('keydown', (e) => e.key === 'Escape' && window.__esc.push(e.defaultPrevented));
+    });
     await page.keyboard.press('Escape');
     await sleep(600);
     if (!(await row(page, 'Name').isVisible())) errors.push('settings: Escape on Delete did not go back to the list');
     if (await page.locator('[data-account-closed]').count()) errors.push('settings: Escape on a pushed page closed the sheet');
+    if ((await page.evaluate(() => window.__esc.at(-1))) !== true) errors.push('settings: the host would not see Escape as handled');
+    // An open menu takes Escape first (GlassMenu's data-menu-scrim): the sheet stays on its page and the key goes on.
+    await row(page, 'Name').click();
+    await sleep(600);
+    await page.evaluate(() => {
+      const scrim = document.createElement('div');
+      scrim.id = 'menu-stand-in';
+      scrim.setAttribute('data-menu-scrim', '');
+      document.body.append(scrim);
+    });
+    await page.keyboard.press('Escape');
+    await sleep(400);
+    if (!(await page.getByRole('textbox', { name: 'Display name' }).isVisible())) errors.push('settings: Escape with a menu open left the Name page');
+    if ((await page.evaluate(() => window.__esc.at(-1))) !== false) errors.push('settings: Escape with a menu open was taken by the sheet');
+    await page.evaluate(() => document.getElementById('menu-stand-in').remove());
+    await page.keyboard.press('Escape');
+    await sleep(600);
+    if (!(await row(page, 'Name').isVisible())) errors.push('settings: Escape after the menu closed did not go back to the list');
     await page.getByRole('button', { name: 'Close' }).click();
     await sleep(700);
     if (!(await page.locator('[data-account-closed]').count())) errors.push('settings: Close did not close the sheet');
