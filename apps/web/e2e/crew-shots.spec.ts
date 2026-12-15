@@ -15,6 +15,7 @@ async function shot(page: Page, name: string, ready: string) {
 }
 
 test('shot no crew', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('vekt.unpark', 'crews'));
   await mockCrew(page, ME);
   await page.goto('/crew');
   await shot(page, 'none', '[data-crew-form]');

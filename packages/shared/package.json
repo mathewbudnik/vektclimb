@@ -19,6 +19,7 @@
     "./tiers": "./src/tiers.ts",
     "./limits": "./src/limits.ts",
     "./styles": "./src/styles.ts",
-    "./scout": "./src/scout.ts"
+    "./scout": "./src/scout.ts",
+    "./parked": "./src/parked.ts"
   }
 }

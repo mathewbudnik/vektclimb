@@ -38,6 +38,7 @@ test.describe('signed in at an unseeded gym (Katy)', () => {
   });
 
   test('a climber with no crew can still start one while Katy is selected', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('vekt.unpark', 'crews'));
     await serve(page, ME);
     await page.goto('/feed?view=crew');
     await expect(page.getByRole('form', { name: 'Start a crew' })).toBeVisible();

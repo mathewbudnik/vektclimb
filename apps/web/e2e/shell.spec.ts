@@ -120,8 +120,8 @@ test('no drafting tells on any screen', async ({ page }) => {
       await mapStack();
       await page.route('**/api/gyms/sst/league?*', (r) => r.fulfill(json(board())));
     }, '[data-board]'],
-    ['feed, crew, none', '/feed?view=crew', async () => { await mockCrew(page, ME); }, '[data-crew-form]'],
-    ['feed, crew', '/feed?view=crew', async () => { await mockCrew(page, ME_IN_CREW, CREW); }, '[data-feed-end]'],
+    ['feed, crew, none', '/feed?view=crew', async () => { await page.addInitScript(() => localStorage.setItem('vekt.unpark', 'crews')); await mockCrew(page, ME); }, '[data-crew-form]'],
+    ['feed, crew', '/feed?view=crew', async () => { await page.addInitScript(() => localStorage.setItem('vekt.unpark', 'crews')); await mockCrew(page, ME_IN_CREW, CREW); }, '[data-feed-end]'],
     ['feed, error', '/feed', async () => { await mockCrew(page, 503); }, 'text=Could not load the feed.'],
     ['settings, crew', '/settings', async () => { await mockCrew(page, ME_IN_CREW, CREW); }, '[data-roster]'],
     ['profile', '/profile', async () => { await mockProfile(page, PROFILE_ME); await mockGameOn(page); }, '[data-level]'],

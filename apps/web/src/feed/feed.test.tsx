@@ -3,7 +3,7 @@ import type { FeedPerson, FeedResponse, MilestoneCard as MilestoneCardData, Sess
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FeedList } from '../screens/Feed';
+import { FeedList, feedOptions, readFeedView } from '../screens/Feed';
 import { PRIVATE_NOTE, SessionCard, shareTitle, sprayLine } from './cards/SessionCard';
 import { MilestoneCard } from './cards/MilestoneCard';
 import { TogetherCard } from './cards/TogetherCard';
@@ -251,6 +251,32 @@ describe('shareSession', () => {
     expect(text(failed)).toContain("Couldn't copy. Here's the link:");
     expect(failed).toMatch(/<input[^>]*readOnly=""[^>]*value="https:\/\/vekt.test\/session\/x"/);
     expect(render(<ShareNote note={null} />)).toContain('class="sr-only"');
+  });
+});
+
+describe('Feed tabs while crews are parked', () => {
+  const store = new Map<string, string>();
+  beforeEach(() => {
+    store.clear();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) });
+  });
+
+  it('offers Following and This gym only', () => {
+    expect(feedOptions().map((o) => o.label)).toEqual(['Following', 'This gym']);
+  });
+
+  it('reads a remembered crew view as Following', () => {
+    store.set('vekt.feedView', 'crew');
+    expect(readFeedView()).toBe('following');
+    store.set('vekt.feedView', 'gym');
+    expect(readFeedView()).toBe('gym');
+  });
+
+  it('vekt.unpark=crews brings the Crew tab and the remembered view back', () => {
+    store.set('vekt.unpark', 'crews');
+    store.set('vekt.feedView', 'crew');
+    expect(feedOptions().map((o) => o.label)).toEqual(['Following', 'Crew', 'This gym']);
+    expect(readFeedView()).toBe('crew');
   });
 });
 

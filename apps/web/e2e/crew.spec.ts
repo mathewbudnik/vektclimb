@@ -6,6 +6,11 @@ const json = (body: unknown, status = 200) => ({ status, contentType: 'applicati
 // The Crew tab became Feed (spec 2026-12-04-feed, calls 9, 11, 16): the start and join forms live in Feed, Crew,
 // and the crew's own page moved to Settings, Crew. Old /crew links land on Feed, Crew.
 test.describe('Feed, Crew and Settings, Crew', () => {
+  // Crews are parked (scope cut 2026-12-14); these specs test the code that stays, so they switch it back on.
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('vekt.unpark', 'crews'));
+  });
+
   test('/crew lands on Feed, Crew', async ({ page }) => {
     await mockCrew(page, ME);
     await page.goto('/crew');
@@ -278,5 +283,34 @@ test.describe('TV crews', () => {
       return document.querySelector('aside')!.lastElementChild!.getBoundingClientRect().bottom <= col.bottom + 1;
     });
     expect(fit).toBe(true);
+  });
+});
+
+// Crews are parked (scope cut 2026-12-14): the Feed offers Following and This gym only.
+test.describe('Feed with crews parked', () => {
+  test('two tabs, and ?view=crew or a remembered crew view opens Following with no console error', async ({ page }) => {
+    const errors: string[] = [];
+    // Unmocked /api calls come back 502 from the dev proxy; only the app's own errors count here.
+    page.on('console', (m) => m.type() === 'error' && !m.text().startsWith('Failed to load resource') && errors.push(m.text()));
+    page.on('pageerror', (e) => errors.push(e.message));
+    await mockCrew(page, ME);
+    await page.goto('/feed');
+    const tabs = page.getByRole('tablist', { name: 'Feed views' }).getByRole('tab');
+    await expect(tabs).toHaveText(['Following', 'This gym']);
+    await page.goto('/feed?view=crew');
+    await expect(page.locator('[data-feed-view]')).toHaveAttribute('data-feed-view', 'following');
+    await expect(page.getByRole('form', { name: 'Start a crew' })).toHaveCount(0);
+    await page.evaluate(() => localStorage.setItem('vekt.feedView', 'crew'));
+    await page.goto('/feed');
+    await expect(page.locator('[data-feed-view]')).toHaveAttribute('data-feed-view', 'following');
+    await page.goto('/crew');
+    await expect(page.locator('[data-feed-view]')).toHaveAttribute('data-feed-view', 'following');
+    // A crew link beats a remembered This gym.
+    await page.evaluate(() => localStorage.setItem('vekt.feedView', 'gym'));
+    await page.goto('/feed?view=crew');
+    await expect(page.locator('[data-feed-view]')).toHaveAttribute('data-feed-view', 'following');
+    await page.goto('/crew');
+    await expect(page.locator('[data-feed-view]')).toHaveAttribute('data-feed-view', 'following');
+    expect(errors).toEqual([]);
   });
 });

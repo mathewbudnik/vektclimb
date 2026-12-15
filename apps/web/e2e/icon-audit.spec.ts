@@ -134,6 +134,7 @@ test.describe('icons on their backgrounds', () => {
       await shot('week-result');
       await page.getByRole('button', { name: 'Continue' }).click().catch(() => {});
       await shot('divisions');
+      await page.evaluate(() => localStorage.setItem('vekt.unpark', 'crews'));
       await page.goto('/feed?view=crew');
       await shot('crew');
       await page.goto('/profile');

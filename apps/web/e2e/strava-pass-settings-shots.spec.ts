@@ -28,6 +28,7 @@ for (const theme of ['dark'] as const) {
       await page.unrouteAll({ behavior: 'ignoreErrors' });
       await mockProfile(page, PME);
       await mockCrew(page, ME, null);
+      await page.evaluate(() => localStorage.setItem('vekt.unpark', 'crews'));
       await page.goto('/feed?view=crew');
       await page.locator('[data-crew-join]').waitFor();
       await page.waitForTimeout(400);

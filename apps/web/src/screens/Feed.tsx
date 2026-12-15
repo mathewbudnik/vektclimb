@@ -20,6 +20,7 @@ import { TogetherCard } from '../feed/cards/TogetherCard';
 import { WeekCard } from '../feed/cards/WeekCard';
 import { Suggestions } from '../feed/Suggestions';
 import { useFeed } from '../feed/useFeed';
+import { parked } from '../parked';
 
 const VIEW_KEY = 'vekt.feedView';
 const OPTIONS: readonly { value: FeedView; label: string }[] = [
@@ -27,7 +28,9 @@ const OPTIONS: readonly { value: FeedView; label: string }[] = [
   { value: 'crew', label: 'Crew' },
   { value: 'gym', label: 'This gym' },
 ];
-const isFeedView = (v: unknown): v is FeedView => (FEED_VIEWS as readonly unknown[]).includes(v);
+/** The tabs on offer: no Crew while crews are parked (code stays, `vekt.unpark=crews` brings it back). */
+export const feedOptions = () => (parked('crews') ? OPTIONS.filter((o) => o.value !== 'crew') : OPTIONS);
+const isFeedView = (v: unknown): v is FeedView => (FEED_VIEWS as readonly unknown[]).includes(v) && (v !== 'crew' || !parked('crews'));
 
 /** The remembered view. Storage can be blocked, so every access is wrapped; the first visit opens Following. */
 export function readFeedView(): FeedView {
@@ -143,7 +146,8 @@ export function FeedScreen() {
   // The URL wins; without one the remembered view holds.
   const search = useSearch({ strict: false }) as { view?: unknown };
   const [remembered, setRemembered] = useState(readFeedView);
-  const view: FeedView = isFeedView(search.view) ? search.view : remembered;
+  // A crew link while crews are parked reads as Following, whatever was remembered.
+  const view: FeedView = isFeedView(search.view) ? search.view : search.view === 'crew' ? 'following' : remembered;
   const setView = (next: FeedView) => {
     writeFeedView(next);
     setRemembered(next);
@@ -166,7 +170,7 @@ export function FeedScreen() {
     body = (
       <>
         <Checklist meId={user.id} showName={user.showName} onFollow={() => setView('following')} go={go} />
-        <UnderlineTabs label="Feed views" value={view} options={OPTIONS} onChange={setView} dataAttr={{ 'data-feed-view': view }} />
+        <UnderlineTabs label="Feed views" value={view} options={feedOptions()} onChange={setView} dataAttr={{ 'data-feed-view': view }} />
         {view === 'crew' && user.crewId === null ? <CrewJoin /> : <FeedList view={view} meId={user.id} meName={user.displayName} go={go} />}
       </>
     );
