@@ -13,7 +13,7 @@ import { prefetchProfileIfSignedIn } from './profile/useProfile';
 import { TabBar } from './design/TabBar';
 import { CheckInProvider } from './log/CheckInStatus';
 import { LogQueueProvider, QueueBanner } from './log/useLogQueue';
-import { homeSearch } from './map/wallParam';
+import { homeSearch, logFromSearch } from './map/wallParam';
 import { MapScreen } from './screens/Map';
 import { GymPageLoading } from './gympage/GymPageLoading';
 import { parseShow, type GymShow } from './spray/gymPages';
@@ -147,6 +147,9 @@ function ProfilePrefetch() {
 
 function Shell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const logging = useRouterState({ select: (s) => logFromSearch(s.location.search) });
+  // The map-first map has no tab bar (owner 2026-12-14): its own controls are on the map. Providers and gates stay.
+  const mapFirstHome = pathname === '/' && !logging && mapFirstOn();
   // Hooks sit above the TV early return, so the TV check reads the path at mount: a wall display never preloads.
   useEffect(() => {
     const { pathname: atMount } = window.location;
@@ -176,6 +179,13 @@ function Shell() {
         <GymFirstRun />
         <ProfilePrefetch />
         {/* Phones: the tab bar floats over the screen (styles/tokens.css, .vekt-shell). From `lg` it is the left rail. */}
+        {mapFirstHome ? (
+          <div className="relative grid h-dvh grid-rows-[minmax(0,1fr)]">
+            <main className="flex min-h-0 flex-col">
+              <Outlet />
+            </main>
+          </div>
+        ) : (
         <div className="vekt-shell relative grid h-dvh grid-rows-[minmax(0,1fr)] lg:grid-cols-[240px_minmax(0,1fr)] lg:grid-rows-1">
           <main className="flex min-h-0 flex-col lg:order-2">
             <Outlet />
@@ -185,6 +195,7 @@ function Shell() {
             <TabBar />
           </div>
         </div>
+        )}
         </CheckInProvider>
       </LogQueueProvider>
     </MotionConfig>

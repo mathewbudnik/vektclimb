@@ -3,7 +3,7 @@ import { GYM_WALLS, accentFor, pieceName, type GymPayload } from '@vekt/shared';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { graded } from './model';
-import { GAP, lineDist, trim, zoneEdges, type Pt3 } from './zoneEdgeGeometry';
+import { lineDist, zoneEdges, type Pt3 } from './zoneEdgeGeometry';
 
 // The Silver Street payload the e2e specs mock.
 const payload = JSON.parse(readFileSync(new URL('../../e2e/fixtures/sst-gym.json', import.meta.url), 'utf8')) as GymPayload;
@@ -40,14 +40,6 @@ describe('zone edges at Silver Street', () => {
     }
   });
 
-  it('keeps segments of different zones apart', () => {
-    for (const a of edges)
-      for (const b of edges) {
-        if (a.wallId >= b.wallId) continue;
-        for (const la of a.lines) for (const lb of b.lines) for (const p of flat(la)) expect(lineDist(p, flat(lb)), `${a.name} / ${b.name}`).toBeGreaterThan(0.2);
-      }
-  });
-
   it('counts graded climbs, as the payload has them', () => {
     for (const e of edges) expect(e.count, e.name).toBe(payload.climbs.filter((c) => c.wallId === e.wallId && graded(c)).length);
     expect(edges.reduce((n, e) => n + e.count, 0)).toBe(payload.climbs.filter(graded).length);
@@ -76,17 +68,5 @@ describe('neighbours', () => {
     // With their region gone the shared edge is no longer skipped, so the outline is drawn on both zones.
     const apart = total(shown.map((w) => (pearl.some((p) => p.id === w.id) ? { ...w, regionId: null } : w)));
     expect(apart).toBeGreaterThan(joined);
-  });
-});
-
-describe('trim', () => {
-  it('takes the gap off both ends and keeps the height', () => {
-    const t = trim([[0, 0, 5], [20, 0, 9]], GAP);
-    expect(t[0]![0]).toBeCloseTo(GAP);
-    expect(t[1]![0]).toBeCloseTo(20 - GAP);
-    expect(t[0]![2]).toBeCloseTo(5 + (4 * GAP) / 20);
-  });
-  it('shortens the cut on a very short line instead of dropping it', () => {
-    expect(trim([[0, 0, 5], [3, 0, 5]], GAP)).toHaveLength(2);
   });
 });

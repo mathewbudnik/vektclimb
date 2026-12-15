@@ -1,0 +1,100 @@
+// The map-first view's wall names (owner 2026-12-14). Copied from lab/halftone-map/HalftoneMap.tsx (`placeLabel`, `labels`,
+// and the label's own markup in `Overlay`), fed from the gym payload instead of the lab's data module. At the gym view one
+// name per structure (Arch, Wave Wall, Hummingbird, ...); closer in, one per zone with its climb count; a name with no
+// clear spot is left out. Drawn through GymMap's overlay slot, in screen space at the drawn view.
+import { plasticName, structureOf, type GymPayload, type GymSlug, type GymWall } from '@vekt/shared';
+import { useMemo } from 'react';
+import type { MapOverlay } from './GymMap';
+import { graded, toScreen, type Box, type Pt } from './model';
+
+const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+const LABEL_H = 20;
+const labelWidth = (name: string) => Math.max(44, name.length * 7.2 + 8);
+/** The spot near `box` (above, below, beside) that covers the least of what is already there. */
+function placeLabel(box: Box, w: number, taken: Box[], size: [number, number]): Pt {
+  const [x0, y0, x1, y1] = box;
+  const [cx, cy] = [(x0 + x1) / 2, (y0 + y1) / 2];
+  const h = LABEL_H;
+  const spots: Pt[] = [
+    [cx, y0 - 12],
+    [cx, y1 + 12],
+    [x0 + w / 2, y0 - 12],
+    [x1 - w / 2, y0 - 12],
+    [x1 + w / 2 + 6, cy],
+    [x0 - w / 2 - 6, cy],
+    [x0 + w / 2, y1 + 12],
+    [x1 - w / 2, y1 + 12],
+  ];
+  let best = spots[0]!;
+  let least = Infinity;
+  spots.forEach(([px, py], i) => {
+    const x = Math.min(size[0] - w / 2 - 4, Math.max(w / 2 + 4, px));
+    const y = Math.min(size[1] - h / 2 - 4, Math.max(h / 2 + 4, py));
+    const r: Box = [x - w / 2, y - h / 2, x + w / 2, y + h / 2];
+    const cost = taken.reduce((n, t) => n + overlap(r, t), 0) + i * 12 + (Math.abs(x - px) + Math.abs(y - py)) * 20;
+    if (cost < least) [best, least] = [[x, y], cost];
+  });
+  return best;
+}
+
+const INK = '#F2F2F3';
+const HALO_COLOUR = '#121214';
+const HALO = `0 0 3px ${HALO_COLOUR}, 0 0 3px ${HALO_COLOUR}, 0 1px 6px ${HALO_COLOUR}`;
+
+export function WallNames({ payload, overlay }: { payload: GymPayload; overlay: MapOverlay }) {
+  const { view, size, level, turning, painted } = overlay;
+  const slug = payload.gym.slug as GymSlug;
+  const structure = useMemo(() => new Map(payload.walls.map((w) => [w.id, structureOf(slug, plasticName(w.name)).name])), [payload, slug]);
+  const count = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const c of payload.climbs) if (graded(c)) m.set(c.wallId, (m.get(c.wallId) ?? 0) + 1);
+    return m;
+  }, [payload]);
+  // Piece names once the camera has come in; at the gym view one name per structure.
+  const pieces = level !== 'gym';
+
+  const labels = useMemo(() => {
+    const walls: GymWall[] = painted.map((p) => p.wall);
+    const box = (b: Box): Box => [...toScreen(view, [b[0], b[1]]), ...toScreen(view, [b[2], b[3]])] as Box;
+    const onScreen = (b: Box) => b[2] > 20 && b[0] < size[0] - 20 && b[3] > 100 && b[1] < size[1] - 110;
+    const taken: Box[] = walls.map((w) => box(w.iso.bbox as Box));
+    const named: Box[] = [];
+    const groups = new Map<string, GymWall[]>();
+    for (const w of walls) {
+      const key = pieces ? w.id : (structure.get(w.id) ?? w.name);
+      groups.set(key, [...(groups.get(key) ?? []), w]);
+    }
+    return [...groups].flatMap(([key, list]) => {
+      const boxes = list.map((w) => box(w.iso.bbox as Box));
+      const around: Box = [Math.min(...boxes.map((b) => b[0])), Math.min(...boxes.map((b) => b[1])), Math.max(...boxes.map((b) => b[2])), Math.max(...boxes.map((b) => b[3]))];
+      if (!onScreen(around)) return [];
+      const name = pieces ? `${list[0]!.name} · ${count.get(list[0]!.id) ?? 0}` : key;
+      const lw = labelWidth(name);
+      const at = placeLabel(around, lw, [...taken, [0, 0, size[0], 88], [0, size[1] - 96, size[0], size[1]]], size);
+      const mine: Box = [at[0] - lw / 2, at[1] - LABEL_H / 2, at[0] + lw / 2, at[1] + LABEL_H / 2];
+      // A name with no clear spot is left out rather than drawn over another name (the lab does this close in; a gym of single walls, like Memorial, needs it at the gym view too).
+      if (named.some((b) => b[0] < mine[2] && mine[0] < b[2] && b[1] < mine[3] && mine[1] < b[3])) return [];
+      named.push(mine);
+      taken.push(mine);
+      return [{ key, wallId: pieces ? key : null, name, at }];
+    });
+  }, [pieces, painted, view, size, structure, count]);
+
+  if (turning) return null;
+  return (
+    <div data-wall-names={level}>
+      {labels.map((l) => (
+        <div
+          key={l.key}
+          data-wall-name={l.wallId ?? undefined}
+          data-structure={l.wallId ? undefined : l.name}
+          aria-hidden="true"
+          className="pointer-events-none absolute flex min-h-8 -translate-x-1/2 -translate-y-1/2 items-center px-1.5 text-[12px] leading-none font-semibold whitespace-nowrap"
+          style={{ left: l.at[0], top: l.at[1], color: INK, textShadow: HALO, zIndex: 5 }}
+        >
+          {l.name}
+        </div>
+      ))}
+    </div>
+  );
+}

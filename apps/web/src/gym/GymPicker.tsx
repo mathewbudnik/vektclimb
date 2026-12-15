@@ -2,12 +2,15 @@
 import { PLAYABLE_GYMS, type GymSlug } from '@vekt/shared';
 import { AnimatePresence } from 'motion/react';
 import { useRef, useState } from 'react';
+import { GlassButton } from '../design/GlassButton';
 import { GlassMenu, boxOf, type Box } from '../design/GlassMenu';
 import { Icon } from '../design/icons';
+import { RemixIcon } from '../design/remixIcons';
 import { usePress } from '../design/press';
 import { useGym } from './GymContext';
 
-export function GymPicker() {
+/** `glass`: the name sits in a glass pill of its own (the map-first map's top-left control, as lab/halftone-map/R7.tsx draws it). */
+export function GymPicker({ glass = false }: { glass?: boolean }) {
   const { slug, info, setGym } = useGym();
   const [from, setFrom] = useState<Box | null>(null);
   const [align, setAlign] = useState<'left' | 'centre'>('left');
@@ -20,7 +23,7 @@ export function GymPicker() {
     if (!el) return;
     const phone = window.matchMedia('(max-width: 1023.98px)').matches;
     setFrom(boxOf((phone && el.closest('.vekt-cap')) || el));
-    setAlign(phone ? 'left' : 'centre');
+    setAlign(phone || glass ? 'left' : 'centre');
   };
   const press = usePress(open);
   const close = () => {
@@ -34,6 +37,22 @@ export function GymPicker() {
 
   return (
     <>
+      {glass ? (
+        <GlassButton
+          ref={button}
+          shape="capsule"
+          radius={22}
+          aria-label={`Gym: ${info.name}, change`}
+          aria-haspopup="dialog"
+          onClick={open}
+          onHold={open}
+          data-control="gym"
+          className="h-11 gap-1 pr-3 pl-4 text-[16px] font-semibold text-[#F2F2F3]"
+        >
+          {info.name}
+          <RemixIcon name="caretDown" className="size-4 text-[#A9A8B0]" />
+        </GlassButton>
+      ) : (
       <button
         ref={button}
         type="button"
@@ -46,6 +65,7 @@ export function GymPicker() {
         <span className="truncate">{info.name}</span>
         <Icon name="caretDown" className="size-4 shrink-0" />
       </button>
+      )}
       {/* Portalled (design/GlassMenu.tsx), so the menu is not part of the page heading's accessible name. */}
       <AnimatePresence>
         {from && (

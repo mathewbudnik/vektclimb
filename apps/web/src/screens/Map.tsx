@@ -24,7 +24,9 @@ import { beatLine } from '../map/bountyCopy';
 import type { Prediction } from '../map/logReaction';
 import { useGymLive } from '../live/useGymLive';
 import { GymMap } from '../map/GymMap';
-import { mapFirstOn } from '../map/mapFirst';
+import { MAP_FIRST_CROP, MAP_FIRST_PAINT, mapFirstOn } from '../map/mapFirst';
+import { MapFirstHud } from '../map/MapFirstHud';
+import { WallNames } from '../map/WallNames';
 import { ClimbRows } from '../map/ClimbRows';
 import { ZoneEdges } from '../map/ZoneEdges';
 import { GymSheet } from '../map/GymSheet';
@@ -86,7 +88,8 @@ export function MapScreen() {
   // Read once per mount on purpose: the URL and localStorage do not change while the map is mounted.
   const mapFirst = useMemo(mapFirstOn, []);
   // The URL wins; without one the remembered choice holds, and Individual leads until Crew is picked.
-  const view: MapView = gameOn ? (search.view ?? readMapView()) : 'individual';
+  // Map-first has no Crew switch: the climbs' map, whatever the URL or the stored view says.
+  const view: MapView = gameOn && !mapFirst ? (search.view ?? readMapView()) : 'individual';
   const setView = useCallback(
     (next: MapView) => {
       writeMapView(next);
@@ -157,10 +160,10 @@ export function MapScreen() {
   useEffect(() => {
     if (!heldWall) return;
     if (heldWall.gym !== slug) return setHeldWall(null);
-    if (!wallMayOpen(gameOn, replayQuietFor, slug)) return;
+    if (!wallMayOpen(gameOn && !mapFirst, replayQuietFor, slug)) return;
     setSelected(heldWall.wall);
     setHeldWall(null);
-  }, [heldWall, replayQuietFor, slug, gameOn]);
+  }, [heldWall, replayQuietFor, slug, gameOn, mapFirst]);
   /** The area the map is framing and the sheet is listing; null shows the gym. */
   const [area, setAreaState] = useState<string | null>(null);
   // The map opens whole: the zones sheet waits for the Zones button, or an area picked on the map.
@@ -595,12 +598,18 @@ export function MapScreen() {
               ? (o) => (
                   <>
                     <ZoneEdges payload={payload} overlay={o} />
+                    <WallNames payload={payload} overlay={o} />
                     {view === 'individual' && <ClimbRows payload={payload} overlay={o} selected={selected} hot={holdMenu.hotClimbId} sent={sentOnMap} shown={shown} off={Boolean(tick || payoff)} />}
                   </>
                 )
               : undefined
           }
           rowMarks={mapFirst}
+          bare={mapFirst}
+          paint={mapFirst ? MAP_FIRST_PAINT : undefined}
+          fill={mapFirst}
+          crop={mapFirst ? MAP_FIRST_CROP : undefined}
+          quiet={mapFirst}
           shown={shown}
           chipsOff={Boolean(tick || payoff)}
           flatWalls={!gameOn}
@@ -611,7 +620,7 @@ export function MapScreen() {
           openZone={logging ? logZone : null}
           keyExtra={gameOn && view === 'individual' ? <IndividualKey layers={layers} viewer={viewer} bare /> : undefined}
           tools={
-            !wall && !zonesOpen && !logging ? (
+            !mapFirst && !wall && !zonesOpen && !logging ? (
               <>
                 {(!gameOn || live.territory || offline) && <FilterButton count={filterOn} onClick={() => setFiltersOpen(true)} />}
                 {(!gameOn || live.territory || offline) && <ToolButton icon="sections" label="Walls" data-open-zones onClick={() => setZonesOpen(true)} />}
@@ -619,7 +628,7 @@ export function MapScreen() {
             ) : undefined
           }
         />
-        {gameOn && (
+        {gameOn && !mapFirst && (
         <div
           ref={hudRef}
           data-map-hud
@@ -680,7 +689,7 @@ export function MapScreen() {
             />
           </div>
         )}
-        {gameOn && <SinceLastVisit onFlip={replayFlip} onQuiet={setReplayQuietFor} />}
+        {gameOn && !mapFirst && <SinceLastVisit onFlip={replayFlip} onQuiet={setReplayQuietFor} />}
         <AnimatePresence>
           {!wall && zonesOpen && (!gameOn || live.territory || offline) && (
             <GymSheet
@@ -762,6 +771,17 @@ export function MapScreen() {
       </div>
     );
   }
+
+  if (mapFirst)
+    return (
+      <div data-map-root className="flex min-h-0 flex-1 flex-col">
+        {/* No app bar, no tab bar, no paper grain: the map is the screen, with two controls over it (map/MapFirstHud.tsx). */}
+        <div className="relative min-h-0 flex-1">
+          {body}
+          {!selected && !zonesOpen && !logging && <MapFirstHud />}
+        </div>
+      </div>
+    );
 
   return (
     <div data-map-root className="flex min-h-0 flex-1 flex-col">

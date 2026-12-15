@@ -1,29 +1,22 @@
 // Zone edges for the map-first gym view (owner 2026-12-14): each zone (Plastic wall row) is a segment along the top
-// edge of its wall, with a small gap to the next zone, in its wall's colour from the shared table. Pure plan-space
-// geometry here; ZoneEdges.tsx projects and draws it.
+// edge of its wall, in its wall's colour from the shared table. Pure plan-space geometry here; ZoneEdges.tsx projects it,
+// leaves the gap to the next zone (4 px on screen, as the lab's R5 does) and draws it.
 import { wallParts } from '@vekt/geometry';
 import { accentFor, familyOfZone, plasticName, type GymClimb, type GymSlug, type GymWall, type WallFamily } from '@vekt/shared';
 import { graded, type Pt } from './model';
 
-/** Plan units left bare at each end of a zone's segment, so neighbouring zones show a gap. */
-export const GAP = 1.4;
 /** A wall whose outline is thinner than this (area over half the perimeter) reads as one line. */
 const THIN = 9;
 
 /** A plan point and its height. */
 export type Pt3 = [x: number, y: number, z: number];
 
-// A rib rises from the wall's height at its ends to 16 units above it, over the first and last 28 % of its length
-// (packages/geometry/src/view.ts, RIB_KNEE and RIB_RISE; not exported there).
-const RIB_KNEE = 0.28;
-const RIB_RISE = 16;
-
 export type ZoneEdge = {
   wallId: string;
   name: string;
   family: WallFamily;
   colour: string;
-  /** Plan polylines along the wall's top edge, trimmed at both ends. */
+  /** Plan polylines along the wall's top edge. */
   lines: Pt3[][];
   /** The middle of the lines by length, where the count sits. */
   mid: Pt3;
@@ -78,56 +71,14 @@ export function oneSide(poly: Pt[]): Pt[] {
   return poly.slice(0, tip + 1);
 }
 
-/** The polyline with `cut` removed from its start. Empty when it is shorter than `cut`. */
-function cutStart(l: Pt3[], cut: number): Pt3[] {
-  let u = cut;
-  for (let i = 0; i < l.length - 1; i++) {
-    const L = dist(l[i]!, l[i + 1]!);
-    if (u < L) {
-      const f = u / L;
-      return [[l[i]![0] + (l[i + 1]![0] - l[i]![0]) * f, l[i]![1] + (l[i + 1]![1] - l[i]![1]) * f, l[i]![2] + (l[i + 1]![2] - l[i]![2]) * f], ...l.slice(i + 1)];
-    }
-    u -= L;
-  }
-  return [];
-}
-/** A polyline less `cut` at both ends; a line too short for that keeps its middle 70 %. */
-export function trim(line: Pt3[], cut: number): Pt3[] {
-  const c = Math.min(cut, length(line) * 0.15);
-  const a = cutStart(line, c);
-  return a.length > 1 ? cutStart([...a].reverse(), c).reverse() : [];
-}
-
-/** A rib's line with the height of its top at each point, and a point where each knee starts. */
-function ribTop(line: Pt[], h: number): Pt3[] {
-  const total = length(line);
-  const at = (s: number): number => h + RIB_RISE * Math.min(1, s / RIB_KNEE, (1 - s) / RIB_KNEE);
-  const stops = new Set([0, RIB_KNEE, 1 - RIB_KNEE, 1]);
-  const out: Pt3[] = [];
-  let run = 0;
-  for (let i = 0; i < line.length - 1; i++) {
-    const [a, b] = [line[i]!, line[i + 1]!];
-    const L = dist(a, b);
-    const cuts = [...stops].filter((t) => t * total > run + 1e-6 && t * total < run + L - 1e-6).map((t) => (t * total - run) / L);
-    for (const f of [0, ...cuts.sort((p, q) => p - q)]) {
-      const s = total ? (run + f * L) / total : 0;
-      out.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, at(s)]);
-    }
-    run += L;
-  }
-  const last = line[line.length - 1]!;
-  out.push([last[0], last[1], at(1)]);
-  return out;
-}
-
-/** Where a zone's top edge runs, in plan space: a rib's line, a thin wall's long side, or a block's outline less the edges it shares with a neighbour zone and its short ends. */
+/** Where a zone's top edge runs, in plan space: a rib's line (flat at the wall's height, as the lab's R5 draws it), a thin wall's long side, or a block's outline less the edges it shares with a neighbour zone and its short ends. */
 export function topEdges(wall: Pick<GymWall, 'polyline' | 'parts' | 'prism'>, neighbours: Pt[][]): Pt3[][] {
   const h = wall.prism.height;
   const flat = (l: Pt[]): Pt3[] => l.map(([x, y]) => [x, y, h]);
   const out: Pt3[][] = [];
   for (const part of wallParts(wall)) {
     if (part.kind === 'rib') {
-      out.push(ribTop(part.line, h));
+      out.push(flat(part.line));
       continue;
     }
     const poly = part.poly.length > 2 && dist(part.poly[0]!, part.poly[part.poly.length - 1]!) < 0.5 ? part.poly.slice(0, -1) : part.poly;
@@ -176,7 +127,7 @@ export function zoneEdges(slug: GymSlug, walls: GymWall[], climbs: Pick<GymClimb
     const family = familyOfZone(slug, plasticName(w.name));
     if (!family) return [];
     const neighbours = walls.filter((o) => o.id !== w.id && w.regionId !== null && o.regionId === w.regionId).map((o) => o.polyline);
-    const lines = topEdges(w, neighbours).map((l) => trim(l, GAP)).filter((l) => l.length > 1);
+    const lines = topEdges(w, neighbours).filter((l) => l.length > 1);
     const mid = midOf(lines);
     return mid ? [{ wallId: w.id, name: w.name, family, colour: accentFor(family, 'medium'), lines, mid, count: counts.get(w.id) ?? 0 }] : [];
   });

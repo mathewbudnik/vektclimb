@@ -12,7 +12,7 @@ import { FloorLines } from './FloorLines';
 import { FloorZones, type FloorFill, type ZoneInk } from './FloorZones';
 import { FloorScreen } from './FloorScreen';
 import { IsoWall } from './IsoWall';
-import { wallPaint } from './wallColours';
+import { wallPaint, type WallPaint } from './wallColours';
 import { paintOrder } from './paintOrder';
 import { SNAP, openingAngle, cameraOf, clampCamera, fitTo, hold, viewOf, zoomLevel, type Camera, type ZoomLevel } from './camera';
 import { GRID, RESERVE_BOTTOM, SLAB, floorOf, labelBounds, project, viewsFor, worldAt, type FloorBox } from './geometry';
@@ -127,6 +127,17 @@ type Props = {
   overlay?: (o: MapOverlay) => ReactNode;
   /** An overlay layer draws the climb marks (map-first): the map's own grade chips stay off. */
   rowMarks?: boolean;
+  // ----- the map-first look (owner 2026-12-14; from lab/halftone-map/HtMap.tsx). All off by default: the map is as it was. -----
+  /** No floor at all (no outline, no zone pads): the walls stand on the page. */
+  bare?: boolean;
+  /** One flat paint for every wall, over the gym's own colours. */
+  paint?: WallPaint;
+  /** Open at the eighth turn of the gym that fills the screen best (a tall phone takes the gym on its long side). */
+  fill?: boolean;
+  /** The home view this much closer than "every wall on screen", about the middle of the screen: the gym runs a little past the sides. */
+  crop?: number;
+  /** The map's own names, section badges, hover readout, bounty badges, hint and tools stay off: the screen draws its own. */
+  quiet?: boolean;
 };
 
 /** What an overlay layer gets: the zoom level, the view the map is drawn at (plan to screen with `project({ angle })` then `toScreen(view, ...)`), the walls and the size. `turning`: the map is mid-turn, so the drawing is stale. */
@@ -370,7 +381,7 @@ export const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`
  * callout labels. Gestures move the layers with a CSS
  * transform (compositor only) and commit to the SVG when they end.
  */
-export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, onSelectClimb, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, pickedSent = false, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0, tools, keyExtra, sentIds, shown, chipsOff = false, flatWalls = false, zoneLines = false, hold: holdMenu, hotClimbId = null, overlay, rowMarks = false, onZone, freeArea = freeRect, coverFrac, still = false, openZone = null }: Props) {
+export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, onSelectClimb, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, pickedSent = false, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0, tools, keyExtra, sentIds, shown, chipsOff = false, flatWalls = false, zoneLines = false, hold: holdMenu, hotClimbId = null, overlay, rowMarks = false, bare = false, paint: onePaint, fill = false, crop = 1, quiet = false, onZone, freeArea = freeRect, coverFrac, still = false, openZone = null }: Props) {
   /** Framing keeps clear of the map's controls: at least the old 64 px, more when the controls run lower. */
   const top = Math.max(64, hudBottom + 8);
   const wide = useWide();
@@ -392,8 +403,17 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
    * repaint froze the moment the finger lifted). A zoom or a turn redraws it.
    */
   const [baseView, setBaseView] = useState<View | null>(null);
-  const home = openingAngle(payload.gym.slug);
-  const [angle, setAngle] = useState(home);
+  const opening = openingAngle(payload.gym.slug);
+  // With `fill`: the eighth turn of the gym (three steps of 15° each) that gets the biggest whole-gym view on this screen.
+  const home = useMemo(() => {
+    if (!fill || !size) return opening;
+    const turns = Array.from({ length: 24 }, (_, i) => opening + (i * SNAP) / 3);
+    return turns.reduce(
+      (best, a) => (viewsFor(worldAt(payload.walls, { angle: a }), size, false).fit.k > viewsFor(worldAt(payload.walls, { angle: best }), size, false).fit.k + 1e-6 ? a : best),
+      opening,
+    );
+  }, [fill, size, opening, payload]);
+  const [angle, setAngle] = useState(opening);
   /** True while the map is turning: labels sit out until it settles. */
   const [turning, setTurning] = useState(false);
   const drawn = useRef<{ view: View; angle: number } | null>(null);
@@ -407,7 +427,9 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
   const placed = useMemo(() => payload.walls.map((w) => placeWall(w, { angle }, { all: true })), [payload, angle]);
   const allWalls = useMemo(() => placed.map((p) => p.wall), [placed]);
   const facesOf = useMemo(() => new Map(placed.map((p) => [p.wall.id, p.faces])), [placed]);
-  const paints = useMemo(() => new Map(payload.walls.map((w) => [w.id, wallPaint(payload.gym.slug as GymSlug, w.name)])), [payload]);
+  const paints = useMemo(() => new Map(payload.walls.map((w) => [w.id, onePaint ?? wallPaint(payload.gym.slug as GymSlug, w.name)])), [payload, onePaint]);
+  /** Flat walls: the game-off map, or any map given one paint. */
+  const flat = flatWalls || onePaint !== undefined;
   const walls = useMemo(() => paintOrder(allWalls, { angle }), [allWalls, angle]);
   // Keyed on whether an overlay is on, not on the callback itself (a new arrow each render), so the rows' layout only recomputes with the camera, angle or walls.
   const hasOverlay = Boolean(overlay);
@@ -575,6 +597,14 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
   const coverBy = coverFrac ?? (territory && sheetUp ? GYM_SHEET_FRAC : 0);
   const reserve = !tv && coverBy > 0 && size && size[0] < 1024 ? Math.max(0, size[1] * coverBy - RESERVE_BOTTOM) : 0;
 
+  const homeView = (v: View, sz: [number, number]): View => {
+    // Only a tall screen needs it: on a wide one the whole gym already fills the width.
+    if (crop === 1 || sz[1] <= sz[0]) return v;
+    // Zoom about a point right of centre: at Silver Street the busiest wall (Comp) runs down the right-hand side.
+    const [cx, cy] = [sz[0] * 0.64, sz[1] * 0.52];
+    return { k: v.k * crop, x: cx - (cx - v.x) * crop, y: cy - (cy - v.y) * crop };
+  };
+
   // The smallest zoom keeps the whole gym on screen at every turn, so turning never needs a zoom.
   const minK = useMemo(() => {
     if (!size) return 0;
@@ -638,7 +668,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
         const target = size ? frame(walls, freeArea === freeRect ? [0, top, size[0], size[1] - (wide ? 0 : 72)] : freeArea(size, top)) : null;
         if (target) {
           pressFeedback('tick');
-          const k = Math.max(target.k, limitsAt(target.angle).min * 2.5);
+          const k = Math.max(target.k, levelFrom * 2.5);
           handle.tween(k === target.k ? target : { ...target, k }, { duration: reduced ? 0 : 0.5, ease: 'power2.inOut' });
         }
         return;
@@ -669,7 +699,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
   useLayoutEffect(() => {
     if (!size) return;
     const a = drawn.current?.angle ?? home;
-    handle.set(cameraOf(viewsFor(worldAt(payload.walls, { angle: a }), size, tv, reserve).open, a, size));
+    handle.set(cameraOf(homeView(viewsFor(worldAt(payload.walls, { angle: a }), size, tv, reserve).open, size), a, size));
   }, [size, payload, tv, handle, reserve > 0]);
   // Once, when the map first has its size: close in on the zone it opens on.
   const zoneOpened = useRef(false);
@@ -678,7 +708,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     zoneOpened.current = true;
     const target = openZone ? frame(areaWalls.get(openZone) ?? [], freeArea(size, top)) : null;
     // As near as a tap on the zone's name goes: its grades show.
-    if (target) handle.set({ ...target, k: Math.max(target.k, limitsAt(target.angle).min * 2.5) });
+    if (target) handle.set({ ...target, k: Math.max(target.k, levelFrom * 2.5) });
   }, [size]);
 
   /** Fit the whole floor and turn the map back to its opening angle, in one glide. */
@@ -856,7 +886,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
   // ----- labels (screen space, laid out at the committed view) -----
 
   const labels = useMemo<PlacedLabel[]>(() => {
-    if (!committed || !size || turning) return [];
+    if (quiet || !committed || !size || turning) return [];
     // Only the TV tags every wall. On the phone and desktop the map stays clean: tags wait until an area or a wall
     // is picked; then only that area's walls (or that wall) get them.
     const shown = tv ? walls : areaIds ? walls.filter((w) => areaIds.includes(w.id)) : selectedWallId ? walls.filter((w) => w.id === selectedWallId) : [];
@@ -877,7 +907,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
 
   // Bounty badges sit at each wall's label anchor, over its tag and under the area names.
   const bountyMarkers = useMemo<BountyMarker[]>(() => {
-    if (tv || !committed || turning || !bounties?.length) return [];
+    if (quiet || tv || !committed || turning || !bounties?.length) return [];
     return allWalls.flatMap((w) => {
       const here = bounties.filter((b) => b.wallId === w.id);
       if (here.length === 0) return [];
@@ -888,12 +918,14 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
 
   // Graded climbs the viewer has left to send, each chip on its climb's own Plastic spot.
   /** The whole-gym view stays clean; the grade chips appear once the map is zoomed in on a few pieces, and only for the pieces in view. */
-  const level = committed ? zoomLevel(committed.k, minK) : 'gym';
+  // The levels count up from the smallest zoom; with `fill` from the zoom the gym opens at (a good deal nearer than the smallest one), so the opening view is the gym level.
+  const levelFrom = useMemo(() => (fill && size ? viewsFor(worldAt(payload.walls, { angle: home }), size, false).fit.k * (size[1] > size[0] ? crop : 1) : minK), [fill, size, payload, home, crop, minK]);
+  const level = committed ? zoomLevel(committed.k, levelFrom) : 'gym';
   const chipsOpen = level === 'zone';
   const zones = useMemo(() => (zoneLines && !tv ? zoneShapes(payload.walls, payload.gym.pads) : undefined), [zoneLines, tv, payload]);
   /** Zone names, zoomed out only: each on the middle of its own zone. */
   const zoneLabels = useMemo(() => {
-    if (!zones || !committed || !size || turning || chipsOpen || selectedWallId) return [];
+    if (quiet || !zones || !committed || !size || turning || chipsOpen || selectedWallId) return [];
     const at = project({ angle });
     return zones.map((z) => {
       const scr = z.outline.map(([x, y]) => toScreen(committed, at(x, y)));
@@ -928,7 +960,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
   // Section badges (the Crew Map only), after the wall tags: each sits on its own section's floor, clear of every
   // other section's walls, and gives way to a tag. The Individual Map and the TV have none.
   const areaMarkers = useMemo<PlacedBadge[]>(() => {
-    if (tv || view !== 'crew' || !committed || !size || turning || !crewMap) return [];
+    if (quiet || tv || view !== 'crew' || !committed || !size || turning || !crewMap) return [];
     const at = project({ angle });
     const wallBoxes = placed.flatMap((p) =>
       p.faces.filter((f) => !f.hidden && f.pts.length > 0).map((f) => {
@@ -974,7 +1006,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     [tv, hoverId, selectedWallId, allWalls, areaIds],
   );
   const hover = useMemo(() => {
-    if (!hoverId || hoverId === selectedWallId || tv || !committed) return null;
+    if (quiet || !hoverId || hoverId === selectedWallId || tv || !committed) return null;
     const w = allWalls.find((x) => x.id === hoverId);
     if (!w) return null;
     const tag = labels.find((l) => l.id === hoverId);
@@ -1174,7 +1206,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
               <MapPatterns k={k} />
               <PrintPatterns k={k} dots={view === 'individual'} />
               <g transform={transformOf(baseView ?? committed)}>
-                <FloorLayer floor={floor} lines={payload.gym.floorLines} walls={walls} emphasis={emphasis} dimmed={selectedWallId !== null || areaIds !== null} areaDim={selectedWallId === null && areaIds !== null} zoneInk={zoneInk} fills={fills} pads={fills ? payload.gym.pads : undefined} k={k} blank={!tv && view === 'individual'} angle={angle} liveRef={floorLive} zones={zones} plain={flatWalls} />
+                {!bare && <FloorLayer floor={floor} lines={payload.gym.floorLines} walls={walls} emphasis={emphasis} dimmed={selectedWallId !== null || areaIds !== null} areaDim={selectedWallId === null && areaIds !== null} zoneInk={zoneInk} fills={fills} pads={fills ? payload.gym.pads : undefined} k={k} blank={!tv && view === 'individual'} angle={angle} liveRef={floorLive} zones={zones} plain={flatWalls} />}
                 {rx.wave && <WaveRings wave={rx.wave} angle={angle} />}
                 <g data-walls style={{ opacity: `calc(${stale ? 0.45 : 1} * var(--load, 1))`, transition: reduced ? 'none' : 'opacity 150ms' }}>
                 {walls.map((w) => (
@@ -1195,8 +1227,8 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
                     flood={rx.flood.includes(w.id)}
                     view={view}
                     plain={plainWalls}
-                    flat={flatWalls}
-                    paint={flatWalls ? paints.get(w.id) : undefined}
+                    flat={flat}
+                    paint={flat ? paints.get(w.id) : undefined}
                   />
                 ))}
                 </g>
@@ -1237,8 +1269,8 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
                     flood={rx.flood.includes(liftWall.id)}
                     view={view}
                     plain={plainWalls}
-                    flat={flatWalls}
-                    paint={flatWalls ? paints.get(liftWall.id) : undefined}
+                    flat={flat}
+                    paint={flat ? paints.get(liftWall.id) : undefined}
                   />
                 )}
               </g>
@@ -1281,8 +1313,8 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
           </div>
         </>
       )}
-      {!tv && !still && <span className="pointer-events-none absolute bottom-6 left-8 hidden text-[13px] text-fg-muted lg:pointer-fine:inline">Drag to move · Scroll to zoom · Shift-drag to turn</span>}
-      {!tv && !still && (
+      {!tv && !still && !quiet && <span className="pointer-events-none absolute bottom-6 left-8 hidden text-[13px] text-fg-muted lg:pointer-fine:inline">Drag to move · Scroll to zoom · Shift-drag to turn</span>}
+      {!tv && !still && !quiet && (
         <div data-map-tools className="absolute right-3 bottom-3 flex flex-col gap-2 lg:right-8 lg:bottom-6" onPointerDown={(e) => e.stopPropagation()}>
           {tools}
           {territory && <MapKey view={view} extra={keyExtra} />}

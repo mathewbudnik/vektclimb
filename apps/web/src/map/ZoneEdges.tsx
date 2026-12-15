@@ -12,12 +12,32 @@ const HALO = '0 0 3px var(--bg), 0 0 3px var(--bg), 0 1px 5px var(--bg)';
 /** A count sits this far above its segment, and is dropped when it would land within this box of one already placed. */
 const LIFT = 11;
 const CLASH: Pt = [22, 15];
+/** Screen px left bare at each end of a zone's segment, so neighbouring zones show a gap (lab/halftone-map/R5.tsx `trim`, 4 for the medium edge). */
+const CUT = 4;
 
 const d = (l: Pt[]) => l.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('');
 
-/** Zones with climbs, the bigger count first (then by wall id), so the bigger zone keeps its number and payload order does not matter. */
-export const countsFirst = <T extends { e: { count: number; wallId: string } }>(zones: T[]): T[] =>
-  zones.filter(({ e }) => e.count > 0).sort((a, b) => b.e.count - a.e.count || (a.e.wallId < b.e.wallId ? -1 : 1));
+/** Zones with climbs, in the payload's order: where two counts would touch, the first keeps its number (as the lab's R5 does). */
+export const withClimbs = <T extends { e: { count: number } }>(zones: T[]): T[] => zones.filter(({ e }) => e.count > 0);
+
+/** A screen polyline less `cut` px at both ends; empty when it is too short for that. Copied from lab/halftone-map/R5.tsx. */
+export function trimScreen(line: Pt[], cut: number): Pt[] {
+  const gap = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const cutStart = (l: Pt[]): Pt[] => {
+    let u = cut;
+    for (let i = 0; i < l.length - 1; i++) {
+      const L = gap(l[i]!, l[i + 1]!);
+      if (u < L) {
+        const f = u / L;
+        return [[l[i]![0] + (l[i + 1]![0] - l[i]![0]) * f, l[i]![1] + (l[i + 1]![1] - l[i]![1]) * f], ...l.slice(i + 1)];
+      }
+      u -= L;
+    }
+    return [];
+  };
+  const a = cutStart(line);
+  return a.length > 1 ? cutStart([...a].reverse()).reverse() : [];
+}
 
 /** The counts that fit: the first at each spot wins, and the rest are left out (their segments still show). */
 export function keepCounts<T extends { at: Pt }>(tags: T[]): T[] {
@@ -36,11 +56,11 @@ export function ZoneEdges({ payload, overlay }: { payload: GymPayload; overlay: 
     if (turning) return [];
     const at = project({ angle });
     const sc = ([x, y, z]: [number, number, number]) => toScreen(view, at(x, y, z));
-    return edges.map((e) => ({ e, lines: e.lines.map((l) => l.map(sc)), mid: sc(e.mid) }));
+    return edges.map((e) => ({ e, lines: e.lines.map((l) => trimScreen(l.map(sc), CUT)).filter((l) => l.length > 1), mid: sc(e.mid) }));
   }, [edges, view, angle, turning]);
   if (drawn.length === 0) return null;
   // Counts wait for the gym view: closer in, the climbs themselves (or a zone's own count) are on screen.
-  const tags = level === 'gym' ? keepCounts(countsFirst(drawn).map(({ e, mid }) => ({ e, at: [mid[0], mid[1] - LIFT] as Pt }))) : [];
+  const tags = level === 'gym' ? keepCounts(withClimbs(drawn).map(({ e, mid }) => ({ e, at: [mid[0], mid[1] - LIFT] as Pt }))) : [];
   return (
     <div data-zone-edges={level}>
       <svg aria-hidden="true" className="absolute inset-0 size-full overflow-visible">
