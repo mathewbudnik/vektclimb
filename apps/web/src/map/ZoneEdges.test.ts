@@ -70,6 +70,33 @@ describe('count placement', () => {
     expect(100 - boxAt(moved, '12')[3]).toBeCloseTo(OUT, 5);
   });
 
+  it("sits on the side of its Plastic floor zone, where a climber stands, or is left out (owner 2026-12-15: Comp Wall's counts behind the wall)", () => {
+    const line: Pt[] = [[0, 100], [100, 100]];
+    // The floor zone below the edge: the count goes below, though it would rather go up the screen.
+    const fill: Pt[] = [[0, 100], [100, 100], [100, 130], [0, 130]];
+    const under = placeCounts([{ ...zone('a', line), fill }], [], []).get('a')!;
+    expect(boxAt(under, '12')[1] - 100).toBeCloseTo(OUT, 5);
+    // The floor side blocked by another wall: no count, rather than one on the wrong side.
+    const face: Pt[] = [[-50, 101], [150, 101], [150, 160], [-50, 160]];
+    expect(placeCounts([{ ...zone('a', line), fill }], [], [], undefined, [{ id: 'b', pts: face }]).size).toBe(0);
+    // No floor zone (Plastic draws none for the wall): either side, as before.
+    expect(placeCounts([zone('a', line)], [], []).get('a')![1]).toBeLessThan(100);
+    // A floor zone under the wall's own top (Pearl): that says nothing about the side, so the count still finds a place.
+    const top: Pt[] = [[0, 100], [100, 100], [100, 140], [0, 140]];
+    expect(placeCounts([{ ...zone('a', line), fill: top }], [top], []).get('a')![1]).toBeLessThan(100);
+    // A floor zone along part of the edge: the count moves toward it.
+    const part: Pt[] = [[70, 100], [100, 100], [100, 130], [70, 130]];
+    expect(placeCounts([{ ...zone('a', line), fill: part }], [], []).get('a')![0]).toBeGreaterThan(60);
+  });
+
+  it('keeps well clear of a wall name, so the two do not read as one', () => {
+    const line: Pt[] = [[0, 100], [100, 100]];
+    const free = placeCounts([zone('a', line)], [], []).get('a')!;
+    const name: Box = [free[0] + 20, free[1] - 8, free[0] + 60, free[1] + 8];
+    const b = boxAt(placeCounts([zone('a', line)], [], [name]).get('a')!, '12');
+    expect(Math.max(name[0] - b[2], b[0] - name[2], name[1] - b[3], b[1] - name[3])).toBeGreaterThanOrEqual(12);
+  });
+
   it('walks along a polyline and reports its direction', () => {
     const p = alongLines([[[0, 0], [10, 0], [10, 10]]], 18)!;
     expect(p.at).toEqual([10, 8]);
