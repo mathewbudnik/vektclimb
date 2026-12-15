@@ -395,9 +395,9 @@ function PillAction({ onClick, red = false, children }: { onClick: () => void; r
 
 /**
  * Map-first (owner 2026-12-14): the queue in one glass pill above the map's dock, only when there is something to say.
- * It says the one thing that matters most: sends the server refused, sends that cannot sync until you sign in (or
- * finish your profile), another player's sends left on this device, then sends waiting for a connection. The old
- * strip (QueueBanner) stays as it was with the switch off.
+ * It says the one thing that matters most: sends the server refused (and to log them again), sends that cannot sync
+ * until you sign in (or finish your profile), another player's sends left on this device, then sends waiting for a
+ * connection. The old strip (QueueBanner) stays as it was with the switch off.
  */
 export function QueuePill() {
   const { waiting, others, dropped, blocked, discardOthers, dismissDropped } = useLogQueue();
@@ -407,7 +407,7 @@ export function QueuePill() {
   let action: ReactNode = null;
   if (dropped > 0) {
     attr = { 'data-queue-dropped': '' };
-    text = `${plural(dropped)} refused, not saved`;
+    text = `${plural(dropped)} not saved. Log ${dropped === 1 ? 'it' : 'them'} again.`;
     action = <PillAction onClick={dismissDropped}>Dismiss</PillAction>;
   } else if (waiting > 0 && blocked) {
     attr = { 'data-queue-banner': '' };
