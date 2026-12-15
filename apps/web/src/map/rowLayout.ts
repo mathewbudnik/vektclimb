@@ -199,6 +199,19 @@ export function coveredBy(painted: PlacedWall[], view: View): (id: string, p: Pt
 
 const selfFits = (pts: { at: Pt }[], r: [number, number]) => pts.every((p, i) => pts.every((q, j) => j <= i || !clash(p.at, q.at, r)));
 
+/** How much a run's facing marks must be spread (in projected plan units) before they stop touching: larger means it fits later. */
+function fitScale(run: Run, proj: (x: number, y: number, z?: number) => Pt, [w, h]: [number, number]): number {
+  const pts = run.slots.filter((s) => s.seen).map((s) => proj(s.at[0], s.at[1], s.z));
+  let k = 0;
+  for (let i = 0; i < pts.length; i++)
+    for (let j = i + 1; j < pts.length; j++) {
+      const dx = Math.abs(pts[i]![0] - pts[j]![0]);
+      const dy = Math.abs(pts[i]![1] - pts[j]![1]);
+      k = Math.max(k, Math.min(dx ? w / dx : Infinity, dy ? h / dy : Infinity));
+    }
+  return k;
+}
+
 function layoutAt(runs: Run[], angle: number, view: View, size: [number, number], d: number, covered: (id: string, p: Pt) => boolean, focus: string | null): Rows {
   const proj = project({ angle });
   const r = room(d);
@@ -206,14 +219,20 @@ function layoutAt(runs: Run[], angle: number, view: View, size: [number, number]
   const counted: Run[] = [];
   const laid = runs
     // A mark behind a nearer wall is hidden like one on a far face.
-    .map((run) => ({ run, pts: screenSlots(run, proj, view).filter((p) => !covered(run.wallId, p.at)) }))
+    // `all`: every mark on a face toward the camera. The row shows only once all of these fit together, even where some are
+    // hidden for now, so a mark that comes out from an edge as the zoom grows never pushes a shown row back to its count.
+    .map((run) => {
+      const all = screenSlots(run, proj, view);
+      return { run, all, pts: all.filter((p) => !covered(run.wallId, p.at)) };
+    })
     .filter(({ pts }) => pts.some(({ at: [x, y] }) => x > -60 && x < size[0] + 60 && y > -60 && y < size[1] + 60));
-  const mid: Pt = [size[0] / 2, size[1] / 2];
-  const centre = (pts: { at: Pt }[]) => (pts.length ? dist(pts[Math.floor(pts.length / 2)]!.at, mid) : Infinity);
-  // The zone the climber tapped goes first, then the rows nearest the middle of the screen, so a crowded edge gives way, not the row you are looking at.
-  laid.sort((a, b) => Number(b.run.wallId === focus) - Number(a.run.wallId === focus) || centre(a.pts) - centre(b.pts));
+  // The zone the climber tapped goes first, then the rows that fit on their own at the least zoom, so zooming in only
+  // ever adds rows: a row that showed is never pushed back to its count by a neighbour that fits later (owner
+  // 2026-12-15, "some climbs are appearing later than others"). This order does not depend on where the camera is.
+  const need = new Map(laid.map(({ run }) => [run.key, fitScale(run, proj, r)]));
+  laid.sort((a, b) => Number(b.run.wallId === focus) - Number(a.run.wallId === focus) || need.get(a.run.key)! - need.get(b.run.key)! || (a.run.key < b.run.key ? -1 : 1));
   for (const l of laid) {
-    if (!selfFits(l.pts, r) || !l.pts.every((p) => placed.every((m) => !clash(p.at, m.at, r)))) {
+    if (!selfFits(l.all, r) ||!l.pts.every((p) => placed.every((m) => !clash(p.at, m.at, r)))) {
       counted.push(l.run);
       continue;
     }
@@ -223,15 +242,15 @@ function layoutAt(runs: Run[], angle: number, view: View, size: [number, number]
 }
 
 /**
- * Lays every run out on screen at this view, at the big size if that fits as well as the small size does. A run whose
- * marks would touch at either size is in `counted` (its count shows, and zooming in makes it fit).
+ * Lays every run out on screen at this view: at the big size once every row on screen fits at it, else at the small
+ * size, so zooming in changes the size once and never back. A run whose marks would touch is in `counted` (its count
+ * shows, and zooming in makes it fit).
  */
 export function layoutRows(runs: Run[], painted: PlacedWall[], angle: number, view: View, size: [number, number], focus: string | null = null): Rows {
   const covered = coveredBy(painted, view);
   const big = layoutAt(runs, angle, view, size, bigD(view.k), covered, focus);
   if (!big.counted.length) return big;
-  const small = layoutAt(runs, angle, view, size, SMALL_D, covered, focus);
-  return small.counted.length < big.counted.length ? small : big;
+  return layoutAt(runs, angle, view, size, SMALL_D, covered, focus);
 }
 
 /** The least zoom at which every run of a zone fits in one row on its own, or null past the camera's limit (the mock-up's `zoomFor`). */

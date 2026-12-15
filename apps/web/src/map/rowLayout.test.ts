@@ -218,3 +218,33 @@ describe('zoomFor', () => {
     expect(zoomFor([], angle)).toBe(CLIMBS_K);
   });
 });
+
+// Owner 2026-12-15: "some climbs are appearing later than others when zooming in". Zooming in on one spot only spreads
+// the marks apart, so nothing that showed may go back to a count, and the mark size may only change once.
+describe('zooming in', () => {
+  const ks = Array.from({ length: Math.round((MAX_K - CLIMBS_K) / 0.05) + 1 }, (_, i) => CLIMBS_K + i * 0.05);
+  it('never takes a row of marks away once it shows (each zone framed, k stepped by 0.05)', () => {
+    const lost: string[] = [];
+    for (const target of runs) {
+      const shown = new Set<string>();
+      for (const k of ks) {
+        const { rows } = zone(target.wallId, k);
+        const now = new Set(rows.placed.map((p) => p.run));
+        const onScreen = new Set([...now, ...rows.counted.map((r) => r.key)]);
+        for (const key of shown) if (onScreen.has(key) && !now.has(key)) lost.push(`${target.wallId} k${k.toFixed(2)}: ${key}`);
+        for (const key of shown) if (!onScreen.has(key)) shown.delete(key);
+        for (const key of now) shown.add(key);
+      }
+    }
+    expect(lost).toEqual([]);
+  });
+  it('changes the mark size at most once on the way in', () => {
+    const jumpy: string[] = [];
+    for (const target of runs) {
+      const sizes = ks.map((k) => zone(target.wallId, k).rows.d).filter((d, i, all) => i === 0 || d !== all[i - 1]);
+      const small = sizes.filter((d) => d === SMALL_D).length;
+      if (small > 1 || (sizes[0] !== SMALL_D && small > 0)) jumpy.push(`${target.wallId}: ${sizes.join(' > ')}`);
+    }
+    expect(jumpy).toEqual([]);
+  });
+});
