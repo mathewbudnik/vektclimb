@@ -5,7 +5,7 @@
 // Territory is the gym's own switch (gym.game on the server): there is no per-climber setting yet, so it is a fact row.
 import { defaultInk } from '@vekt/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { useRouter } from '@tanstack/react-router';
+import { useRouter, useRouterState } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
 import { useAccent, ACCENTS } from '../../design/accent';
 import { GlassSheet, SheetRow, SheetRows, type Detent } from '../../design/sheetKit';
@@ -64,9 +64,15 @@ export const SETTINGS_TITLE: Record<SettingsPageId, string> = {
 /** Pages that need a finished profile: signed out, they fall back to the sign-in line. */
 const NEEDS_PROFILE: ReadonlySet<SettingsPageId> = new Set(['name', 'body', 'delete', 'ink', 'notifications', 'blocked', 'following', 'data']);
 
+/** The page an address opens on top of Settings: /settings/delete opens Delete account (Back goes to Settings). */
+export function settingsStart(pathname: string): SettingsPageId | undefined {
+  return pathname.split('/').filter(Boolean).join('/') === 'settings/delete' ? 'delete' : undefined;
+}
+
 export function SettingsSheet({ onClose }: { onClose: () => void }) {
   const [detent, setDetent] = useState<Detent>('full');
-  const stack = usePageStack<SettingsPageId>('root');
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const stack = usePageStack<SettingsPageId>('root', settingsStart(pathname));
   const router = useRouter();
   const me = useMe();
   useSheetEscape(stack.depth, stack.pop);

@@ -12,8 +12,9 @@ export const popPage = <P,>(stack: readonly P[]): P[] => (stack.length > 1 ? sta
 
 export type PageStack<P> = { page: P; depth: number; dir: 1 | -1; push: (p: P) => void; pop: () => void };
 
-export function usePageStack<P>(root: P): PageStack<P> {
-  const [pages, setPages] = useState<P[]>([root]);
+/** `start`: a page already pushed when the sheet opens (an address that names it), so Back goes to the root. */
+export function usePageStack<P>(root: P, start?: P): PageStack<P> {
+  const [pages, setPages] = useState<P[]>(() => (start === undefined || start === root ? [root] : [root, start]));
   const [dir, setDir] = useState<1 | -1>(1);
   const push = useCallback((p: P) => {
     setDir(1);

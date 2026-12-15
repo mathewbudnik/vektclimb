@@ -1,11 +1,25 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { RouterProvider, createMemoryHistory, createRootRoute, createRouter } from '@tanstack/react-router';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { SettingsSheet, settingsStart } from '../mapfirst/sheets/SettingsSheet';
 import { bodySummary } from './AccountPages';
 import { fetchAccountEmail } from './hooks';
 import { gameKinds, pushBlocker, pushSummary } from './NotificationsPage';
 import { FactRow, SwitchRow } from './rows';
-import { popPage, pushPage } from './sheetStack';
+import { popPage, pushPage, usePageStack } from './sheetStack';
+
+/** The settings sheet as the host renders it, at `path`, signed out (the me query never answers in a static render). */
+async function sheetAt(path: string): Promise<string> {
+  const root = createRootRoute({ component: () => <SettingsSheet onClose={() => {}} /> });
+  const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: [path] }) });
+  await router.load();
+  return renderToStaticMarkup(
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+}
 
 describe('settings sheet', () => {
   it('pages push on top and pop back, never past the root', () => {
@@ -13,6 +27,30 @@ describe('settings sheet', () => {
     expect(one).toEqual(['root', 'name']);
     expect(popPage(one)).toEqual(['root']);
     expect(popPage(['root'])).toEqual(['root']);
+  });
+
+  it('a stack can open with a page already pushed, so Back goes to the root', () => {
+    function Probe({ start }: { start?: string }) {
+      const s = usePageStack('root', start);
+      return <i>{`${s.page}:${s.depth}`}</i>;
+    }
+    expect(renderToStaticMarkup(<Probe start="delete" />)).toContain('delete:1');
+    expect(renderToStaticMarkup(<Probe />)).toContain('root:0');
+    expect(renderToStaticMarkup(<Probe start="root" />)).toContain('root:0');
+  });
+
+  it('/settings/delete opens the sheet on Delete account, with Back; /settings opens on the root', async () => {
+    expect(settingsStart('/settings/delete')).toBe('delete');
+    expect(settingsStart('/settings/delete/')).toBe('delete');
+    expect(settingsStart('/settings')).toBeUndefined();
+    expect(settingsStart('/settings/deleted')).toBeUndefined();
+    const del = await sheetAt('/settings/delete');
+    expect(del).toMatch(/data-sheet-title[^>]*>Delete account</);
+    expect(del).toContain('data-sheet-page="delete"');
+    expect(del).toContain('aria-label="Back"');
+    const root = await sheetAt('/settings');
+    expect(root).toMatch(/data-sheet-title[^>]*>Settings</);
+    expect(root).not.toContain('aria-label="Back"');
   });
 
   it('the height and reach row is short enough to sit beside its title', () => {
