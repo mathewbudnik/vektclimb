@@ -63,7 +63,7 @@ export function LogEditForm({ log, minDay, today, busy, error, onSave, onCancel 
         className="-mx-5 flex flex-col pb-5"
       >
         <div role="radiogroup" aria-label="Result">
-          <SheetRows className="mt-2">
+          <SheetRows>
             {SPRAY_LOG_RESULTS.map((r) => (
               <Radio key={r} title={WORD[r]} on={result === r} onTap={() => setResult(r)} data={`result-${r}`} />
             ))}

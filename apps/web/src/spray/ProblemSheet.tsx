@@ -67,7 +67,7 @@ const TITLE: Record<Exclude<Sub['kind'], 'comments'>, string> = {
   activity: 'Who sent it',
   others: 'On this wall',
   lists: listsCopy.sheetTitle,
-  marks: 'What the marks mean',
+  marks: 'Hold marks',
   delete: 'Delete problem',
   report: 'Report problem',
 };
@@ -489,7 +489,7 @@ function OthersPage({ p, go }: { p: SprayProblem; go: (href: string) => void }) 
   if (others.length === 0) return <p className={`mx-5 mt-3 ${QUIET}`}>No other problems on this wall yet.</p>;
   return (
     <div data-other-problems>
-      <SheetRows className="mt-2">
+      <SheetRows>
         {others.map((c) => (
           <GlassClimbRow key={c.id} card={c} href={problemHref(c.id, key)} go={go} />
         ))}

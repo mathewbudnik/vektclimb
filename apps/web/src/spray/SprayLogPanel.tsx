@@ -17,7 +17,7 @@ import type { PendingLog } from './logQueue';
 import { changeVote, hiddenNoLog, like, liked, logButtons, logError, logGroup, queued, sendsLine, sentLine, sentOn, skip, voteAsk, voteButton, voteSaved, removeVote } from './socialCopy';
 import { VOTE_GRADES, canFlash, logBody, radioStep, tickOf, voteControls } from './socialState';
 import { useLike, useLogActions, useVote } from './useSocial';
-import { GLASS_PILL, GLASS_TAP, useSprayGlass } from './glass';
+import { CHOICE_GLASS, CHOICE_PICKED, GLASS_PILL, GLASS_TAP, useSprayGlass } from './glass';
 import { GlassWhen } from './glassRows';
 
 const ACTION = `vekt-press inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full border border-hair-strong px-4 text-[15px] font-semibold disabled:opacity-40 ${FOCUS_RING}`;
@@ -25,8 +25,6 @@ const ACTION = `vekt-press inline-flex min-h-11 shrink-0 items-center justify-ce
 const GLASS_ACTION = `${GLASS_PILL} gap-1.5`;
 const VOTE_CHIP = `vekt-press inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-hair-strong px-3 text-[15px] font-semibold ${FOCUS_RING} aria-checked:border-fg aria-checked:bg-fg aria-checked:text-bg aria-checked:focus-visible:outline-bg aria-checked:focus-visible:ring-2 aria-checked:focus-visible:ring-fg`;
 /** Map-first: a grade chip in glass. The picked one is the kit's light check colour (inline: glass.css sets its own text colour). */
-const VOTE_GLASS = `vekt-glass inline-flex h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-full px-3 text-[15px] font-semibold tabular-nums ${FOCUS_RING}`;
-const PICKED = { background: '#F2F2F3', color: '#121214' };
 
 /** The check and the word, fading in over 120 ms for anyone who has not asked for less motion. */
 export function TickLine({ result }: { result: SprayLogResult }) {
@@ -83,8 +81,8 @@ export function VoteStep({ value, onVote, onSkip }: { value: number | null; onVo
               aria-checked={value === g}
               tabIndex={g === stop ? 0 : -1}
               onClick={() => onVote(g)}
-              className={glass ? VOTE_GLASS : VOTE_CHIP}
-              style={glass && value === g ? PICKED : undefined}
+              className={glass ? CHOICE_GLASS : VOTE_CHIP}
+              style={glass && value === g ? CHOICE_PICKED : undefined}
             >
               V{g}
             </button>

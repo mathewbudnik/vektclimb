@@ -63,3 +63,17 @@ describe('the add-a-spray-wall form in glass', () => {
     expect(form({ edit: true, name: 'Board' })).toMatch(/>Save<\/button>/);
   });
 });
+
+describe('the keyboard hold picker in glass', () => {
+  it('is the kit’s select row (still [data-hold-picker]) and the roles as glass capsules, off until a hold is chosen', async () => {
+    const { HoldPicker } = await import('./HoldPicker');
+    const { initPick } = await import('./problemPick');
+    const none = renderToStaticMarkup(<HoldPicker order={['h1', 'h2']} state={initPick()} dispatch={noop} />);
+    expect(none).toMatch(/<label data-row="hold-picker"[^>]*>.*?<select aria-label="Choose a hold" data-hold-picker=""/s);
+    expect(none).toContain('Hold 2, not used');
+    expect(none.match(/<button type="button" disabled=""[^>]*class="vekt-glass/g)).toHaveLength(5);
+    const chosen = renderToStaticMarkup(<HoldPicker order={['h1', 'h2']} state={{ ...initPick(), chosen: 'h1', roles: new Map([['h1', 'start']]) }} dispatch={noop} />);
+    expect(chosen).toMatch(/aria-pressed="true"[^>]*style="background:#F2F2F3;color:#121214">Start</);
+    expect(chosen).not.toContain('disabled=""');
+  });
+});
