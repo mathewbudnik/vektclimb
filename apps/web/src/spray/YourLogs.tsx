@@ -10,6 +10,7 @@ import { FIELD } from '../lists/styles';
 import { pill } from '../design/pill';
 import type { PendingLog } from './logQueue';
 import { FOCUS_RING } from './chipStyle';
+import { GlassConfirm, useSprayGlass } from './glass';
 import { wholeNumber } from './socialState';
 import { cancel, edit, keep, logError, logRow, save, undo, undoAsk, waiting, yourLogs } from './socialCopy';
 import { useLogActions } from './useSocial';
@@ -86,6 +87,7 @@ export function YourLogs({ logs, pending, problemId, publishedAt, onQueueChange 
   const [asking, setAsking] = useState<SprayLog | { clientId: string; result: SprayLogResult } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const glass = useSprayGlass();
   // Closing the edit form puts focus back on the Edit button it came from.
   const opener = useRef<string | null>(null);
   useEffect(() => {
@@ -153,6 +155,21 @@ export function YourLogs({ logs, pending, problemId, publishedAt, onQueueChange 
         <SpraySheet title={undoAsk(asking.result)} onClose={() => setAsking(null)}>
           <div role="group" aria-label={undoAsk(asking.result)} className="flex flex-col gap-3 pb-3">
             {error && <p role="alert" className="text-[15px]">{error}</p>}
+            {glass ? (
+              // Map-first: the kit's two answers, Undo in red (it takes the log away).
+              <GlassConfirm
+                yes={undo}
+                no={keep}
+                busy={busy}
+                onYes={() =>
+                  void run(
+                    () => ('id' in asking ? actions.undo(asking.id) : actions.removeQueued(asking.clientId).then(onQueueChange)),
+                    () => setAsking(null),
+                  )
+                }
+                onNo={() => setAsking(null)}
+              />
+            ) : (
             <div className="flex gap-2">
               <button
                 type="button"
@@ -169,6 +186,7 @@ export function YourLogs({ logs, pending, problemId, publishedAt, onQueueChange 
               </button>
               <button type="button" disabled={busy} onClick={() => setAsking(null)} className={BTN}>{keep}</button>
             </div>
+            )}
           </div>
         </SpraySheet>
       )}

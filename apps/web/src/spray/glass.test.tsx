@@ -28,7 +28,8 @@ vi.mock('./useBrowse', () => ({ useBrowse: () => b, useBrowseCount: () => null, 
 vi.mock('./useHolds', () => ({ useHolds: () => ({ data: { holds: [] } }) }));
 vi.mock('./useSprayLists', () => ({ useWallLists: () => ({ data: { gym: [], mine: [] } }) }));
 
-const { SprayFrame, SprayPill, GlassBack } = await import('./glass');
+const { SprayFrame, SprayPill, GlassBack, GlassConfirm, GLASS_TAP, onGlassTap, sprayTextButton } = await import('./glass');
+const { haptics } = await import('../design/haptics');
 const { SprayBack } = await import('./SprayBack');
 const { MoreButton } = await import('./OverflowMenu');
 const { ProblemBrowser } = await import('./ProblemBrowser');
@@ -158,5 +159,41 @@ describe('a spray wall in glass', () => {
     expect(h).not.toContain('data-spray-glass');
     expect(h).not.toContain('data-sheet="spray-wall"');
     expect(h).toContain('data-set-problem');
+  });
+});
+
+describe('glass taps', () => {
+  // A stand-in for the element under the finger: `closest` finds the control it sits in.
+  const press = (control: { disabled?: boolean } | null, button = 0) => ({ button, target: { closest: (sel: string) => (sel === '.vekt-glass-tap' ? control : null) } }) as unknown as PointerEvent;
+  it('a finger on a GLASS_TAP control gives the same light impact as GlassButton', () => {
+    const feel = vi.spyOn(haptics, 'impactLight').mockImplementation(() => {});
+    onGlassTap(press({}));
+    expect(feel).toHaveBeenCalledTimes(1);
+    // Not for a disabled one, a press outside one, or a right click.
+    onGlassTap(press({ disabled: true }));
+    onGlassTap(press(null));
+    onGlassTap(press({}, 2));
+    expect(feel).toHaveBeenCalledTimes(1);
+    feel.mockRestore();
+  });
+  it('GLASS_TAP carries the mark the listener looks for; sprayTextButton is it with the switch on and the old button off', () => {
+    expect(GLASS_TAP).toContain('vekt-glass-tap');
+    expect(sprayTextButton('old underline')).toBe(GLASS_TAP);
+    glassOn = false;
+    expect(sprayTextButton('old underline')).toBe('old underline');
+  });
+});
+
+describe('a glass confirm', () => {
+  it('is two glass capsules, the destructive one first and red', () => {
+    const h = wrap(<GlassConfirm yes="Delete" no="Cancel" yesLabel="Delete comment" onYes={noop} onNo={noop} />);
+    expect(h).toMatch(/data-glass-confirm/);
+    expect(h).toMatch(/<button[^>]*data-control="confirm-yes"[^>]*aria-label="Delete comment"[^>]*style="color:var\(--red\)"[^>]*>Delete<\/button>/);
+    expect(h).toMatch(/<button[^>]*data-control="confirm-no"[^>]*aria-label="Cancel"[^>]*>Cancel<\/button>/);
+    expect(h).not.toContain('opacity-40');
+  });
+  it('dims both while the answer is saving', () => {
+    const h = wrap(<GlassConfirm yes="Undo" no="Keep" busy onYes={noop} onNo={noop} />);
+    expect(h.match(/opacity-40/g)).toHaveLength(2);
   });
 });

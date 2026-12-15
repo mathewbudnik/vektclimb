@@ -1,13 +1,12 @@
 // One problem (/spray/problem/$problemId): the photo with the holds drawn by role, then a sheet with the send bar (grade, sends,
 // tick), Add to list, Like and Save, who set it, and Activity or Comments. Edit, delete, hide (gym staff), benchmark, report, the dim
-// switch and what the marks mean are under ⋯. Game-free. `ProblemViewView` is router-free.
+// switch and what the marks mean are under ⋯. Map-first: the photo fills the screen above the climb sheet's layout
+// (ProblemSheet.tsx). Game-free. `ProblemViewView` is router-free.
 import { useParams, useRouter, useSearch } from '@tanstack/react-router';
 import { SETTER_TAGS, decodeCardHolds, footRuleLabel, gradeLabelOf, parseBrowseKey, roleCounts, type FootRuleKey, type SprayProblem, type SprayProblemCard } from '@vekt/shared';
-import { AnimatePresence } from 'motion/react';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { RemixIcon } from '../design/remixIcons';
 import { DETENT_FRACTION, type Detent } from '../design/sheetDetents';
-import { GlassSheet } from '../design/sheetKit';
 import { Avatar } from '../feed/cards/parts';
 import { UnderlineTabs } from '../feed/Tabs';
 import { TEXT_BUTTON } from '../lists/styles';
@@ -16,15 +15,16 @@ import { BUILTIN_SETTER_TAGS, tagName } from '../setter/tags';
 import { anon, dateLine, moreBy, next as nextWord, offlineCached, prev as prevWord } from './browseCopy';
 import { DEFAULT_BROWSE } from './browseFilter';
 import { showSetter } from './browseSession';
-import { SprayBack } from './SprayBack';
+import { SprayBack, useSprayLeave } from './SprayBack';
 import { signedOut } from './problemsApi';
 import { PhotoViewer } from './PhotoViewer';
 import { FOCUS_RING } from './chipStyle';
-import { GLASS_TAP, GlassIconButton, GlassLayer, SprayFrame, useSprayGlass } from './glass';
+import { GLASS_TAP, GlassIconButton, GlassLayer, SprayFrame, sprayTextButton, useSprayGlass } from './glass';
 import * as listsCopy from './listsCopy';
 import { MoreButton } from './OverflowMenu';
 import { ProblemLayer } from './ProblemLayer';
 import { ProblemMenu } from './ProblemMenu';
+import { ProblemSheet } from './ProblemSheet';
 import { holdsBounds } from './problemMarks';
 import { hiddenLine, removedLine, roleSummaryText, saveError } from './problemsCopy';
 import { navigateOptions, neighbours, problemHref } from './problemNav';
@@ -238,7 +238,7 @@ export function ResetBanner({ p, go }: { p: SprayProblem; go: (href: string) => 
   return (
     <div data-reset-banner className="flex flex-col items-start gap-1 px-4 pt-3">
       <p role="status" className="text-[15px] leading-[1.4]">{draft ? oldDraftLine : oldProblemLine(p.photo.replacedAt)}</p>
-      <A href={`/spray/${encodeURIComponent(p.wall.id)}`} go={go} className={`${TEXT_BUTTON} -ml-2`}>{seeWallNow}</A>
+      <A href={`/spray/${encodeURIComponent(p.wall.id)}`} go={go} className={sprayTextButton(`${TEXT_BUTTON} -ml-2`)}>{seeWallNow}</A>
     </div>
   );
 }
@@ -429,26 +429,16 @@ function Loaded({ p, go, steps, offline, menu, onCloseMenu, glass }: { p: SprayP
 }
 
 /**
- * Map-first: the photo fills the screen above a glass sheet that holds the panel, and refits as the sheet moves. One
- * screen for the list card's stand-in and the whole problem, so opening from the list, Next and Previous change what is
- * in the sheet and under it: the sheet does not slide in again and no old page shows while the next problem loads.
+ * Map-first: the photo fills the screen above the problem's sheet (ProblemSheet.tsx, the climb sheet's layout), and refits
+ * as the sheet moves. One screen for the list card's stand-in and the whole problem, so opening from the list, Next and
+ * Previous change what is in the sheet and under it: the sheet does not slide in again and no old page shows while the
+ * next problem loads. Close and ⋯ are in the sheet's header, so nothing covers the top of the photo.
  */
-function GlassProblem({ p, card, photoId, steps, offline, go, back, more, menu, onCloseMenu }: { p: SprayProblem | null; card: SprayProblemCard | null; photoId: string; steps: Steps | null; offline: boolean; go: Go; back: ReactNode; more: ReactNode; menu: boolean; onCloseMenu: () => void }) {
+function GlassProblem({ p, card, photoId, steps, offline, go, onBack }: { p: SprayProblem | null; card: SprayProblemCard | null; photoId: string; steps: Steps | null; offline: boolean; go: Go; onBack: () => void }) {
   const [detent, setDetent] = useState<Detent>('half');
   const [dim, setDim] = useDim();
   const id = p?.id ?? card?.id ?? '';
-  // A card has no wall name: the last problem's stays in the line (a list is one wall's).
-  const wall = useRef<string | null>(null);
-  if (p) wall.current = p.wall.name;
   const set = useHolds(photoId, p === null, true).data;
-  const at = p ? p.publishedAt : (card?.publishedAt ?? null);
-  const line = [wall.current, at === null ? null : dateLine(at, Date.now())].filter(Boolean).join(' · ');
-  const top = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    // The next problem starts at the top of the sheet.
-    const box = top.current?.parentElement;
-    if (box) box.scrollTop = 0;
-  }, [id]);
   return (
     <GlassLayer name="problem">
       {/* At the full stop the sheet covers the photo: it keeps its half-stop size underneath, so its controls do not pile up at the top. */}
@@ -464,49 +454,13 @@ function GlassProblem({ p, card, photoId, steps, offline, go, back, more, menu, 
           overlay={steps && <Step steps={steps} />}
         />
       </div>
-      {/* Back and ⋯ over the photo; at the full stop the sheet would cover them, so they move into the sheet's header, either side of the name. */}
-      {detent !== 'full' && (
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between px-4 pt-[max(14px,env(safe-area-inset-top))]">
-          <div className="pointer-events-auto">{back}</div>
-          <div className="pointer-events-auto">{more}</div>
-        </div>
-      )}
-      <AnimatePresence>
-        <GlassSheet
-          name="problem"
-          detent={detent}
-          setDetent={setDetent}
-          onClose={() => setDetent('small')}
-          header={
-            <div className="flex items-start gap-3 px-5 pt-3 pb-1">
-              {detent === 'full' && back}
-              <div className="min-w-0 flex-1">
-                <h1 className="type-title truncate">{p?.name ?? card?.name}</h1>
-                <p className="mt-1 min-h-[1lh] text-[15px] text-[#9A99A2]">{line}</p>
-              </div>
-              {detent === 'full' && more}
-            </div>
-          }
-        >
-          <div ref={top}>
-            {p ? (
-              <Loaded key={p.id} p={p} go={go} steps={steps} offline={offline} menu={menu} onCloseMenu={onCloseMenu} glass={{ dim, setDim }} />
-            ) : (
-              card && (
-                <article data-problem-placeholder={card.id} className="flex flex-col pb-6">
-                  <PlaceholderLines card={card} offline={offline} glass />
-                </article>
-              )
-            )}
-          </div>
-        </GlassSheet>
-      </AnimatePresence>
+      <ProblemSheet p={p} card={card} offline={offline} go={go} onClose={onBack} detent={detent} setDetent={setDetent} dim={dim} setDim={setDim} />
     </GlassLayer>
   );
 }
 
 /** The screen for one problem id. Router-free: links go through `go`, the back control comes in as `back`. `list` is the list it was opened from. */
-export function ProblemViewView({ problemId, list, go, back }: { problemId: string; list?: string; go: Go; back?: ReactNode }) {
+export function ProblemViewView({ problemId, list, go, back, onBack }: { problemId: string; list?: string; go: Go; back?: ReactNode; onBack?: () => void }) {
   const me = useMe();
   const user = me.data ?? undefined;
   const ok = user?.profileComplete === true;
@@ -538,6 +492,8 @@ export function ProblemViewView({ problemId, list, go, back }: { problemId: stri
   const offline = (typeof navigator !== 'undefined' && navigator.onLine === false) || q.error instanceof TypeError;
   const glass = useSprayGlass();
   const tb = glass ? GLASS_TAP : TEXT_BUTTON;
+  // Map-first: the sheet's close leaves the problem, as back does.
+  const leave = onBack ?? (() => go('/'));
   const moreButton = ok && q.data ? <MoreButton ref={more} onClick={() => setMenu(true)} /> : undefined;
 
   let body: ReactNode;
@@ -549,7 +505,7 @@ export function ProblemViewView({ problemId, list, go, back }: { problemId: stri
       </Quiet>
     );
   else if (q.data) {
-    if (glass) return <GlassProblem p={q.data} card={null} photoId={q.data.photo.id} steps={steps} offline={offline} go={go} back={back} more={moreButton} menu={menu} onCloseMenu={closeMenu} />;
+    if (glass) return <GlassProblem p={q.data} card={null} photoId={q.data.photo.id} steps={steps} offline={offline} go={go} onBack={leave} />;
     body = <Loaded key={q.data.id} p={q.data} go={go} steps={steps} offline={offline} menu={menu} onCloseMenu={closeMenu} />;
   }
   else if (q.data === null)
@@ -561,7 +517,7 @@ export function ProblemViewView({ problemId, list, go, back }: { problemId: stri
     );
   else if (card && parsed && (offline || q.isPending)) {
     // The same glass screen as the loaded problem (GlassProblem), so the sheet stays put while the problem loads.
-    if (glass) return <GlassProblem p={null} card={card} photoId={parsed.photoId} steps={steps} offline={offline} go={go} back={back} more={moreButton} menu={menu} onCloseMenu={closeMenu} />;
+    if (glass) return <GlassProblem p={null} card={card} photoId={parsed.photoId} steps={steps} offline={offline} go={go} onBack={leave} />;
     body = <Placeholder card={card} photoId={parsed.photoId} steps={steps} offline={offline} />;
   }
   else if (offline)
@@ -596,5 +552,7 @@ export function ProblemViewScreen() {
   const go: Go = (href, opts) => void router.navigate(navigateOptions(href, opts));
   // With no earlier screen in the app (a shared link), back goes to this problem's wall (its past version, on an old photo) once it is known, else the map.
   const known = useProblem(problemId, false).data;
-  return <ProblemViewView problemId={problemId} list={list} go={go} back={<SprayBack go={go} fallback={known ? problemBackFallback(known) : '/'} />} />;
+  const fallback = known ? problemBackFallback(known) : '/';
+  const leave = useSprayLeave(go, fallback);
+  return <ProblemViewView problemId={problemId} list={list} go={go} back={<SprayBack go={go} fallback={fallback} />} onBack={leave} />;
 }

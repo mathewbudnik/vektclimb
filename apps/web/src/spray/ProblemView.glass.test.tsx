@@ -1,5 +1,5 @@
-// A problem in the map-first look (switch on): the photo full screen, the panel in a glass sheet, glass Previous and Next.
-// The same page with the switch off is ProblemView.test.tsx.
+// A problem in the map-first look (switch on): the photo full screen, the problem in a glass sheet laid out as the climb
+// sheet (ProblemSheet.tsx), glass Previous and Next. The same page with the switch off is ProblemView.test.tsx.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { browseKey, type Pt, type SprayProblem, type SprayRole } from '@vekt/shared';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -7,12 +7,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { card as listCard } from './browseFixtures';
 import { DEFAULT_BROWSE } from './browseFilter';
 import { forgetVisits } from './browseSession';
-import { socialOf } from './socialFixtures';
+import { logOf, socialOf } from './socialFixtures';
 
 const noop = () => {};
 let glassOn = true;
 vi.mock('../map/mapFirst', async (orig) => ({ ...(await orig<typeof import('../map/mapFirst')>()), mapFirstOn: () => glassOn }));
 let q: { isPending: boolean; isError: boolean; data: SprayProblem | null | undefined; error: unknown; refetch: () => void };
+let social = socialOf({});
 let pages: { items: ReturnType<typeof listCard>[]; nextCursor: string | null; total: number | null }[] | undefined;
 vi.mock('./useBrowse', () => ({ useBrowse: () => ({ data: pages ? { pages } : undefined, hasNextPage: false, fetchNextPage: async () => ({}) }) }));
 vi.mock('./useHolds', () => ({ useHolds: () => ({ data: undefined }) }));
@@ -22,7 +23,7 @@ vi.mock('./ProblemListActions', () => ({ ProblemListActions: (p: { problemId: st
 vi.mock('./useSprayLists', () => ({ useProblemLists: () => ({ data: undefined }), useListActions: () => ({ benchmark: noop }) }));
 const idle = { isPending: false, isError: false, data: { pages: [{ items: [], total: 0, nextCursor: null }], pageParams: [''] }, hasNextPage: false, isFetchingNextPage: false, fetchNextPage: noop, refetch: noop };
 vi.mock('./useSocial', () => ({
-  useSocial: () => ({ data: socialOf({}) }),
+  useSocial: () => ({ data: social }),
   usePendingLogs: () => ({ rows: [], reload: noop }),
   useActivity: () => idle,
   useSprayComments: () => idle,
@@ -54,30 +55,67 @@ beforeEach(() => {
   q = { isPending: false, isError: false, data: problem, error: null, refetch: noop };
   pages = undefined;
   list = undefined;
+  social = socialOf({});
   forgetVisits();
   vi.stubGlobal('navigator', { onLine: true });
 });
 
 describe('a problem in glass', () => {
-  it('is the photo full screen, framed on the holds, with back and ⋯ over it and the panel in a glass sheet', () => {
+  it('is the photo full screen, framed on the holds, and the problem in a glass sheet with close and ⋯ in its header', () => {
     const h = html();
     expect(h).toContain('data-spray-glass="problem"');
     expect(h).toContain('data-problem-backdrop');
     expect(h).toContain('data-photo-viewer="view"');
-    expect(h).toContain('data-back');
-    expect(h).toMatch(/<button[^>]*aria-label="More"/);
     expect(h).toContain('data-sheet="problem"');
     expect(h).toContain('data-problem-page="p1"');
-    expect(h).toContain('data-list-actions="p1"');
-    expect(h).toContain('data-set-by');
-    expect(text(h)).toContain('Quiet Otter');
-    // Under the name, the wall and the date (the grade is the big number just below).
-    expect(text(h)).toMatch(/Quiet Otter 30° wall · \d+ (Dec|Jan) (1969|1970) V3/);
-    // The log tick is the sheet's one filled glass action, as the mock-up's Log a send.
-    expect(nav(h, 'Log this climb')).toContain('vekt-glass-fill');
+    // Close and ⋯ are the sheet header's, as the climb sheet's: nothing floats over the photo.
+    expect(h).not.toContain('data-back');
+    expect(h).toMatch(/<button[^>]*data-control="more"[^>]*aria-label="More"/);
+    expect(h).toMatch(/<button[^>]*data-control="close"[^>]*aria-label="Close"/);
     expect(h).not.toContain('<header');
-    // The zoom controls are glass and at the photo's foot, clear of back and ⋯.
+    // The zoom controls are glass and at the photo's foot.
     expect(nav(h, 'Zoom in')).toContain('vekt-glass');
+  });
+  it('has the climb sheet’s header: grade chip and name, then who set it and when', () => {
+    const h = html();
+    expect(h).toMatch(/data-grade-chip[^>]*>V3<\/span>Quiet Otter<\/h1>/);
+    expect(text(h)).toMatch(/Set by Sam · \d+ (Dec|Jan)/);
+    // The wall moved to the quiet line under the stats, after the foot rule.
+    expect(text(h)).toMatch(/Marked feet only · 30° wall/);
+  });
+  it('has the tiles Log a send (the one filled action), Save and Like, then the stats', () => {
+    const h = html();
+    expect(h).toMatch(/<button[^>]*data-control="log"[^>]*aria-label="Log a send"[^>]*class="vekt-glass vekt-glass-fill/);
+    expect(h).toMatch(/<button[^>]*data-control="save"/);
+    expect(h).toMatch(/<button[^>]*data-control="like"[^>]*aria-label="Like"/);
+    expect(h).toContain('data-send-bar');
+    expect(h).toContain('data-problem-stat="sends"');
+    expect(h).toContain('data-problem-stat="you"');
+    // No crowd grade yet: no Climbers say (as the climb sheet leaves out a rating with too few votes).
+    expect(h).not.toContain('data-problem-stat="crowd"');
+    // As the climb sheet's "This week 6 sends": a spray problem's count is all time.
+    expect(text(h)).toMatch(/All time 12 sends You Not yet/);
+  });
+  it('shows Sent, Flashed and the crowd grade once there is one', () => {
+    social = socialOf({ sent: true, flashed: true, logs: [logOf({ result: 'flash' })] }, { crowd: { grade: 4, votes: 5, spread: null } });
+    const h = html();
+    expect(h).toMatch(/data-control="log"[^>]*aria-label="Flashed. Log again"/);
+    expect(h).toContain('data-log-state="flashed"');
+    expect(text(h)).toMatch(/You Flashed Climbers say V4/);
+  });
+  it('opens everything else as rows (no underline tabs): logs, comments, who sent it, grade, other problems, more by the setter', () => {
+    const h = html();
+    for (const row of ['logs', 'comments', 'activity', 'grade', 'other-problems', 'more-by']) expect(h).toContain(`data-row="${row}"`);
+    expect(h).toContain('data-set-by');
+    expect(h).not.toContain('role="tablist"');
+    expect(text(h)).toContain('More by Sam');
+  });
+  it('a hidden problem has no Log a send, and says why', () => {
+    q = { ...q, data: { ...problem, hidden: true } };
+    const h = html();
+    expect(h).not.toContain('data-control="log"');
+    expect(h).toContain('data-hidden-no-log');
+    expect(h).not.toContain('data-row="comments"');
   });
   it('Previous and Next are glass at the photo’s foot', () => {
     list = browseKey('ph1', DEFAULT_BROWSE);
@@ -95,9 +133,8 @@ describe('a problem in glass', () => {
     expect(h).toContain('data-spray-glass="problem"');
     expect(h).toContain('data-sheet="problem"');
     expect(h).toContain('data-problem-placeholder="p1"');
-    expect(text(h)).toContain('Card Otter');
-    // The grade in the 800 weight, where the send bar's grade will be.
-    expect(h).toMatch(/font-\[800\][^>]*>V4</);
+    // The card's grade chip and name, in the same header the problem will have.
+    expect(h).toMatch(/data-grade-chip[^>]*>V4<\/span>Card Otter<\/h1>/);
     expect(h).not.toContain('<header');
     expect(nav(h, 'Next problem')).toContain('vekt-glass');
   });

@@ -32,7 +32,7 @@ const normal = (s: string): string | null => s.trim().slice(0, SPRAY_SEARCH_MAX)
 const chipFace = (glass: boolean) => (glass ? 'vekt-glass' : 'bg-tile ring-1 ring-inset ring-hair-strong');
 
 /** One climb as a kit row (the map-first look): name, setter and date, the grade and a tick when you've sent it. */
-function GlassClimbRow({ card, href, go }: { card: SprayProblemCard; href: string; go: (href: string) => void }) {
+export function GlassClimbRow({ card, href, go }: { card: SprayProblemCard; href: string; go: (href: string) => void }) {
   const sub = [
     card.setter?.name ?? copy.anon,
     card.sends > 0 ? (card.sends === 1 ? '1 send' : `${card.sends} sends`) : null,

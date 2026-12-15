@@ -10,12 +10,15 @@ import { SpraySheet } from './SpraySheet';
 import { ReportSheet } from '../safety/ReportSheet';
 import { showMore, tryAgain } from './browseCopy';
 import { FOCUS_RING } from './chipStyle';
+import { GLASS_TAP, GlassConfirm, useSprayGlass } from './glass';
 import { rowsOf, type CommentPages } from './socialState';
 import { cancel, commentError, deleteAsk, edit, edited, save } from './socialCopy';
 import { useCommentActions, useSprayComments } from './useSocial';
 
 const BTN = `${pill} px-4 ${FOCUS_RING}`;
 const LINK = `vekt-press inline-flex min-h-11 items-center px-2 text-[15px] font-medium underline underline-offset-4 disabled:opacity-60 ${FOCUS_RING}`;
+/** Map-first: a comment's Edit, Delete and Report as quiet glass capsules (no underlined text buttons in the glass look). */
+const GLASS_LINK = `${GLASS_TAP} mr-2 min-h-9 px-3.5 text-[14px] ${FOCUS_RING}`;
 
 type Actions = ReturnType<typeof useCommentActions>;
 
@@ -93,6 +96,8 @@ export function SprayComments({ problemId, canPost }: { problemId: string; canPo
   const [ask, setAsk] = useState<Ask | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const glass = useSprayGlass();
+  const link = glass ? GLASS_LINK : LINK;
   const rows = rowsOf(q.data as CommentPages | undefined);
   const now = Date.now();
   // Closing the edit form puts focus back on its Edit button; Show more puts it on the first new row.
@@ -133,7 +138,7 @@ export function SprayComments({ problemId, canPost }: { problemId: string; canPo
       ) : q.isError ? (
         <div className="flex flex-col items-start border-t border-hair px-4 py-3">
           <p role="alert" className="text-[15px]">Couldn't load comments.</p>
-          <button type="button" onClick={() => void q.refetch()} className={LINK}>{tryAgain}</button>
+          <button type="button" onClick={() => void q.refetch()} className={glass ? GLASS_TAP : LINK}>{tryAgain}</button>
         </div>
       ) : rows.length === 0 ? (
         <p className={`${quiet} border-t border-hair px-4 py-3`}>No comments yet.</p>
@@ -151,14 +156,14 @@ export function SprayComments({ problemId, canPost }: { problemId: string; canPo
               ) : (
                 <>
                   <p className="mt-0.5 text-[15px] leading-[1.4] break-words whitespace-pre-line">{c.body}</p>
-                  <div className="-mx-2 flex">
+                  <div className={glass ? 'flex pt-2' : '-mx-2 flex'}>
                     {c.own ? (
                       <>
-                        <button type="button" data-edit-comment={c.id} onClick={() => { opener.current = c.id; setEditing(c.id); }} className={LINK}>{edit}</button>
-                        <button type="button" onClick={() => setAsk({ kind: 'delete', c })} className={LINK}>Delete</button>
+                        <button type="button" data-edit-comment={c.id} onClick={() => { opener.current = c.id; setEditing(c.id); }} className={link}>{edit}</button>
+                        <button type="button" onClick={() => setAsk({ kind: 'delete', c })} className={link}>Delete</button>
                       </>
                     ) : (
-                      <button type="button" onClick={() => setAsk({ kind: 'report', c })} className={LINK}>Report</button>
+                      <button type="button" onClick={() => setAsk({ kind: 'report', c })} className={link}>Report</button>
                     )}
                   </div>
                 </>
@@ -169,7 +174,7 @@ export function SprayComments({ problemId, canPost }: { problemId: string; canPo
       )}
       {q.hasNextPage && (
         <div className="px-2">
-          <button type="button" disabled={q.isFetchingNextPage} onClick={() => { before.current = rows.length; void q.fetchNextPage(); }} className={LINK}>{showMore}</button>
+          <button type="button" disabled={q.isFetchingNextPage} onClick={() => { before.current = rows.length; void q.fetchNextPage(); }} className={glass ? GLASS_TAP : LINK}>{showMore}</button>
         </div>
       )}
       {ask?.kind === 'delete' && (
@@ -177,10 +182,15 @@ export function SprayComments({ problemId, canPost }: { problemId: string; canPo
           <div role="group" aria-label={deleteAsk} className="flex flex-col gap-3 pb-3">
             <p className="text-[13px] text-fg-muted">This can't be undone.</p>
             {error && <p role="alert" className="text-[15px]">{error}</p>}
+            {glass ? (
+              // Map-first: the kit's two answers, Delete in red.
+              <GlassConfirm yes="Delete" no={cancel} yesLabel="Delete comment" busy={busy} onYes={() => void remove(ask.c)} onNo={() => setAsk(null)} />
+            ) : (
             <div className="flex gap-2">
               <button type="button" disabled={busy} onClick={() => void remove(ask.c)} className={`${BTN} bg-fg text-bg`}>Delete</button>
               <button type="button" disabled={busy} onClick={() => setAsk(null)} className={BTN}>{cancel}</button>
             </div>
+            )}
           </div>
         </SpraySheet>
       )}

@@ -4,6 +4,7 @@ import { Avatar, GYM_TZ } from '../feed/cards/parts';
 import { gymToday } from '../log/checkIn';
 import { showMore, tryAgain } from './browseCopy';
 import { FOCUS_RING } from './chipStyle';
+import { GLASS_TAP, useSprayGlass } from './glass';
 import { activityEmpty, activityParts } from './socialCopy';
 import { useActivity } from './useSocial';
 
@@ -12,6 +13,8 @@ const MORE = `vekt-press inline-flex min-h-11 items-center px-2 text-[15px] font
 
 export function SprayActivity({ problemId }: { problemId: string }) {
   const q = useActivity(problemId);
+  // Map-first: Try again and Show more are glass, not underlined text.
+  const more = useSprayGlass() ? GLASS_TAP : MORE;
   const rows = q.data?.pages.flatMap((p) => p.items) ?? [];
   const firstNew = useRef<HTMLLIElement | null>(null);
   const before = useRef<number | null>(null);
@@ -33,7 +36,7 @@ export function SprayActivity({ problemId }: { problemId: string }) {
     return (
       <div className="flex flex-col items-start px-4 py-3">
         <p role="alert" className="text-[15px]">Couldn't load the activity.</p>
-        <button type="button" onClick={() => void q.refetch()} className={MORE}>{tryAgain}</button>
+        <button type="button" onClick={() => void q.refetch()} className={more}>{tryAgain}</button>
       </div>
     );
   if (rows.length === 0 && !q.hasNextPage) return <p className="px-4 py-3 text-[15px] text-fg-muted">{activityEmpty}</p>;
@@ -64,7 +67,7 @@ export function SprayActivity({ problemId }: { problemId: string }) {
               before.current = rows.length;
               void q.fetchNextPage();
             }}
-            className={MORE}
+            className={more}
           >
             {showMore}
           </button>
