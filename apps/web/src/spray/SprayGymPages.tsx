@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { browseKey, gradeLabelOf, gymInfo, isGymSlug, type SprayLeaderboard, type SprayLeaderboardPeriod, type SprayWallListItem } from '@vekt/shared';
 import { useState, type ReactNode } from 'react';
 import { SprayFrame, sprayTextButton, useSprayGlass } from './glass';
+import { Segmented } from '../design/Segmented';
 import { SheetRows } from '../design/sheetKit';
 import { GlassClimbRow } from './ProblemBrowser';
 import { pill } from '../design/pill';
@@ -16,6 +17,7 @@ import { signedOut } from './api';
 import { isCursorRefused, sprayBrowseKey } from './browseApi';
 import * as copy from './browseCopy';
 import { FOCUS_RING } from './chipStyle';
+import { GLASS_GROUP } from './glassRows';
 import { ClimbRow } from './ClimbRow';
 import { parseShow, showEmpty, showState, showTitle, type GymShow } from './gymPages';
 import { useSprayLeaderboard } from './leaderboardApi';
@@ -179,11 +181,13 @@ const PERIODS = [
   { value: 'all', label: 'All time' },
 ] as const;
 
-function BoardRow({ row }: { row: SprayLeaderboard['rows'][number] }) {
+function BoardRow({ row, glass }: { row: SprayLeaderboard['rows'][number]; glass: boolean }) {
+  // Map-first: a row of the kit's card; your row is marked by your avatar (as your comments are), not a purple band.
+  const look = glass ? 'px-4' : `border-b border-hair px-4 ${row.you ? 'bg-yours-tint' : ''}`;
   return (
-    <li data-board-row={row.rank} data-you={row.you ? '' : undefined} className={`flex min-h-[60px] items-center gap-3 border-b border-hair px-4 py-2.5 leading-tight ${row.you ? 'bg-yours-tint' : ''}`}>
+    <li data-board-row={row.rank} data-you={row.you ? '' : undefined} className={`flex min-h-[60px] items-center gap-3 py-2.5 leading-tight ${look}`}>
       <span className="w-7 shrink-0 text-[15px] text-fg-muted tabular-nums">{row.rank}</span>
-      <Avatar name={row.name} you={false} size={36} />
+      <Avatar name={row.name} you={glass && row.you} size={36} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-[16px] font-semibold">{row.you ? 'You' : row.name}</span>
         {row.hardest !== null && <span className="text-[13px] text-fg-muted">Hardest {gradeLabelOf(row.hardest, 'boulder')}</span>}
@@ -197,13 +201,14 @@ function BoardRow({ row }: { row: SprayLeaderboard['rows'][number] }) {
 
 function Board({ slug, period, go }: { slug: string; period: SprayLeaderboardPeriod; go: (href: string) => void }) {
   const q = useSprayLeaderboard(slug, period);
+  const glass = useSprayGlass();
   if (signedOut(q.error)) return <SignIn go={go} finish={false} />;
   if (q.data)
     return q.data.rows.length === 0 ? (
       <Quiet><p className="text-[15px] text-fg-muted">{period === 'month' ? 'No sends this month yet.' : 'No spray wall sends yet.'}</p></Quiet>
     ) : (
-      <ol>
-        {q.data.rows.map((r) => <BoardRow key={r.rank} row={r} />)}
+      <ol className={glass ? `${GLASS_GROUP} mt-3` : undefined}>
+        {q.data.rows.map((r) => <BoardRow key={r.rank} row={r} glass={glass} />)}
       </ol>
     );
   if (q.isPending) return <Loading>Loading the leaderboard</Loading>;
@@ -212,9 +217,17 @@ function Board({ slug, period, go }: { slug: string; period: SprayLeaderboardPer
 
 export function GymLeaderboardView({ slug, go, back }: { slug: string; go: (href: string) => void; back?: ReactNode }) {
   const [period, setPeriod] = useState<SprayLeaderboardPeriod>('month');
+  const glass = useSprayGlass();
   return (
     <GymShell slug={slug} title="Leaderboard" go={go} back={back}>
+      {glass ? (
+        // Map-first: the app's one segmented control (design/Segmented), not underlined tabs.
+        <div className="flex px-4 pt-2">
+          <Segmented label="Period" value={period} options={PERIODS} onChange={setPeriod} />
+        </div>
+      ) : (
       <UnderlineTabs label="Period" value={period} options={PERIODS} onChange={setPeriod} />
+      )}
       <Board slug={slug} period={period} go={go} />
     </GymShell>
   );
