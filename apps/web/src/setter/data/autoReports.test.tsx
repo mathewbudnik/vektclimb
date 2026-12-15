@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { AutoReportConfig, Contact } from '@vekt/shared';
 import { SetterError } from '../api';
-import { AutoReportsView, RunPage, autoReportError } from './AutoReportsScreen';
+import { AutoReportsView, ReportSheet, RunPage, autoReportError } from './AutoReportsScreen';
 
 const contacts: Contact[] = [
   { id: 'k1', firstName: 'Amy', lastName: 'Lee', email: 'amy@example.com', role: '' },
@@ -29,14 +29,17 @@ describe('the automated reports screen', () => {
     expect(page).toContain('No automated reports yet.');
   });
 
-  it('reads a config as period and contact count, with its runs and Make it now', () => {
+  it('reads a config as period and contact count; its sheet has its runs and Make it now', () => {
     const page = show([config]);
     expect(page).toContain(BANNER);
     expect(page).toContain('Head office');
     expect(page).toContain('Monthly · 2 contacts');
-    expect(page).toContain('Nov 1 – Nov 30, 2026');
-    expect(page).toContain('Not emailed');
-    expect(page).toContain('Make it now');
+    expect(page).toContain('data-row="auto-report-c1"');
+    const sheet = renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><ReportSheet slug="sst" config={config} contacts={contacts} onClose={() => undefined} /></QueryClientProvider>);
+    expect(sheet).toContain('Nov 1 – Nov 30, 2026');
+    expect(sheet).toContain('Not emailed');
+    expect(sheet).toContain('Make it now');
+    expect(sheet).toContain('Remove Head office');
   });
 
   it('says one contact in the singular and Quarterly for a quarter', () => {

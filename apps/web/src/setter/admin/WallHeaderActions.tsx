@@ -8,7 +8,8 @@ import { SetterError, useSetterGym } from '../api';
 import { deleteSet, wallLabel } from '../apiAdmin';
 import { GlassButton } from '../../design/GlassButton';
 import { RemixIcon } from '../../design/remixIcons';
-import { Btn, Field, input, rowLight } from '../fields';
+import { SheetRow } from '../../design/sheetKit';
+import { Btn, Field, Rows, input } from '../fields';
 import { nClimbs } from '../grades';
 import { Sheet } from '../Sheet';
 
@@ -17,8 +18,6 @@ import { Sheet } from '../Sheet';
  * a sheet that closes on tap: the screen then opens `DeleteSheet` itself, so the confirm outlives the menu.
  */
 type Props = { slug: string; role: SetterRole; wall: SetterWall; set: SetterSet | null; refresh: () => void; part?: 'add' | 'delete'; onDelete?: () => void };
-
-const menuRow = 'vekt-glass-row flex min-h-12 w-full cursor-pointer items-center gap-4 px-5 text-left text-[16px] font-semibold text-ink-vermilion-text';
 
 /** What deleting does to this set, in words, for the confirm. */
 export function deleteWords(set: SetterSet, wallName: string): { title: string; body: string } {
@@ -87,10 +86,15 @@ export function WallHeaderActions({ slug, role, wall, set, refresh, part, onDele
         </GlassButton>
       )}
       {part !== 'add' && role === 'admin' && (
-        <button type="button" {...rowLight} className={menuRow} onClick={() => (onDelete ? onDelete() : setDeleting(true))}>
-          <RemixIcon name="deleteBin" className="size-5 shrink-0" />
-          {set.status === 'pending' ? 'Delete this plan' : 'Delete this set'}
-        </button>
+        // The kit's row in a group of its own, red as every destructive action (SheetRow takes its colour from here).
+        <Rows className="text-ink-vermilion-text">
+          <SheetRow
+            title={set.status === 'pending' ? 'Delete this plan' : 'Delete this set'}
+            leading={<RemixIcon name="deleteBin" className="size-5" />}
+            chevron={false}
+            onTap={() => (onDelete ? onDelete() : setDeleting(true))}
+          />
+        </Rows>
       )}
       {adding && (
         <AddClimbDialog

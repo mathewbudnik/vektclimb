@@ -319,13 +319,12 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
               ) : (
                 <>
                   {!hasWeight(day.targets) && kindOf(ropes, shown) !== 'rope' && (
-                    <p className="mb-2 text-[13px] text-fg-muted">
-                      No gym curve yet. Set one in{' '}
-                      <Link to="/setter/$gym/targets" params={{ gym: g.slug }} className="font-semibold text-fg underline">
-                        Targets
+                    <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+                      <p className="text-[13px] text-fg-muted">No gym curve yet.</p>
+                      <Link to="/setter/$gym/targets" params={{ gym: g.slug }} className={glassLink}>
+                        Set one in Targets
                       </Link>
-                      .
-                    </p>
+                    </div>
                   )}
                   {grid}
                 </>

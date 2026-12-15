@@ -9,7 +9,7 @@ import { createPortal } from 'react-dom';
 import { DEFAULT_TAG_SETTINGS, TAG_FIELDS_OPTIONAL, TAG_LAYOUTS, TAG_PAPERS, type SetterSet, type TagSettings } from '@vekt/shared';
 import { useSetterGym, useSetterWall, wallLabel } from '../api';
 import { DATA_KEYS, saveTagSettings, useClimberView } from '../apiData';
-import { Btn, CheckBox, CheckRow, Rows, Segmented, caption, chipTall, sectionTitle, select } from '../fields';
+import { Btn, CheckBox, CheckRow, Rows, Segmented, caption, chip, chipTall, sectionTitle, select } from '../fields';
 import { gradeLabel } from '../grades';
 import { useWallKind } from '../apiRopes';
 import { useGymTags } from '../apiTags';
@@ -222,8 +222,8 @@ function Chooser({ slug, wallId, which }: { slug: string; wallId: string; which:
             <legend className={`mb-2 flex w-full items-center justify-between gap-3 ${sectionTitle}`}>
               <span>Climbs</span>
               <span className="flex gap-2 text-[15px]">
-                <button type="button" className="min-h-11 cursor-pointer px-2 font-semibold text-[color:var(--setter-accent)]" onClick={() => setPicked(null)}>All</button>
-                <button type="button" className="min-h-11 cursor-pointer px-2 font-semibold text-[color:var(--setter-accent)]" onClick={() => setPicked(new Set())}>None</button>
+                <button type="button" className={chip} onClick={() => setPicked(null)}>All</button>
+                <button type="button" className={chip} onClick={() => setPicked(new Set())}>None</button>
               </span>
             </legend>
             <Rows>

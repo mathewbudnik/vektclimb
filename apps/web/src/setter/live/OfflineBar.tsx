@@ -2,6 +2,7 @@
 import { Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { RemixIcon } from '../../design/remixIcons';
+import { glassLink } from '../fields';
 import { useOfflineQueue } from './offlineQueue';
 
 /** The browser's own idea of whether it is online, kept current. */
@@ -35,7 +36,7 @@ export function OfflineBar() {
           <p className="min-w-0 flex-1">
             Couldn’t send: {f.what} on {f.climb}. Someone changed it.
           </p>
-          <Link to="/setter/$gym/climb/$climb" params={{ gym: f.slug, climb: f.climbId }} className="min-h-11 shrink-0 content-center px-2 font-semibold underline underline-offset-4" onClick={() => void dismiss(f.id)}>
+          <Link to="/setter/$gym/climb/$climb" params={{ gym: f.slug, climb: f.climbId }} className={`${glassLink} shrink-0`} onClick={() => void dismiss(f.id)}>
             Open
           </Link>
           <button type="button" aria-label="Dismiss" className="grid min-h-11 min-w-11 shrink-0 place-items-center text-fg-muted" onClick={() => void dismiss(f.id)}>

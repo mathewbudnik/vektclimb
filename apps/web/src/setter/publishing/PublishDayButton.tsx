@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import type { SetterDay } from '@vekt/shared';
 import { useSetterGym } from '../api';
 import { READY_KEY, fixLine, readyCounts, useDayReady } from '../apiPublish';
-import { Btn } from '../fields';
+import { Btn, glassLink } from '../fields';
 import { PublishDaySheet } from './PublishDaySheet';
 
 type Props = { slug: string; date: string; day: SetterDay };
@@ -37,7 +37,7 @@ export function PublishDayButton({ slug, date, day }: Props) {
         <span />
       )}
       {line && (
-        <Link to="/setter/$gym/fix/$date" params={{ gym: slug, date }} className={`inline-flex min-h-11 items-center text-[15px] underline decoration-white/25 underline-offset-4 ${line.urgent ? 'font-semibold text-ink-vermilion-text' : 'text-fg-muted'}`}>
+        <Link to="/setter/$gym/fix/$date" params={{ gym: slug, date }} className={`${glassLink} ${line.urgent ? '!text-ink-vermilion-text' : ''}`}>
           {line.text}
         </Link>
       )}

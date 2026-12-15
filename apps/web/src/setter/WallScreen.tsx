@@ -8,6 +8,7 @@ import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { SETTER_STATUS, STATUS_NAMES, type BulkTag, type SetterClimb, type SetterSet, type SetterWall } from '@vekt/shared';
+import { RemixIcon } from '../design/remixIcons';
 import { SetterError, call, day, myStaffId, tagClimbs, wallLabel, useRefreshSetter, useSetterGym, useSetterMe, useSetterWall } from './api';
 import { tagName } from './tags';
 import { EntrySheet } from './EntrySheet';
@@ -346,8 +347,13 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
             ) : kind === 'pending' ? (
               <>
                 Planned for{' '}
-                <Link to="/setter/$gym/day/$date" params={{ gym: slug, date: dayOfMs(shown.setDate) }} className="font-semibold text-fg underline underline-offset-2">
+                <Link
+                  to="/setter/$gym/day/$date"
+                  params={{ gym: slug, date: dayOfMs(shown.setDate) }}
+                  className="vekt-glass ml-0.5 inline-flex min-h-9 items-center gap-0.5 rounded-full pr-2 pl-3 text-[13px] font-semibold active:!bg-[var(--gk-fill-press)]"
+                >
                   {setDay(shown.setDate)}
+                  <RemixIcon name="arrowRightS" className="size-4 text-[#9A99A2]" />
                 </Link>
               </>
             ) : (

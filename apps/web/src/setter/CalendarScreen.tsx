@@ -7,7 +7,7 @@ import { call, myStaffId, useCalendar, useRefreshSetter, useSetterDue, useSetter
 import { GlassButton } from '../design/GlassButton';
 import { RemixIcon } from '../design/remixIcons';
 import { dayLabel, monthGrid, monthOf, shiftMonth } from './calendar';
-import { Rows, caption, glassLink, rowLight, sectionTitle, switchInput } from './fields';
+import { Rows, caption, chip, glassLink, rowLight, sectionTitle, switchInput } from './fields';
 import { nClimbs } from './grades';
 import { Note, SetterShell } from './SetterShell';
 
@@ -186,7 +186,7 @@ function CalendarBody({ g, month, todayDay, myId }: { g: SetterGym; month: strin
         <div className="flex min-w-0 items-center gap-2">
           <h2 className={`${sectionTitle} truncate`}>{monthTitle(month)}</h2>
           {month !== monthOf(todayDay) && (
-            <button type="button" className="min-h-11 shrink-0 cursor-pointer px-1 text-[15px] font-semibold text-[color:var(--setter-accent)]" onClick={() => go(monthOf(todayDay))}>
+            <button type="button" className={chip} onClick={() => go(monthOf(todayDay))}>
               This month
             </button>
           )}
