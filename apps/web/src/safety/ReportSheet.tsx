@@ -1,30 +1,16 @@
 // The report sheet's content (spec C1 §4): pick a reason, add a note for "Something else", Send.
 // The thanks line never says what happens to the reported person; for a player it offers Block next.
+// With the map-first switch on, the glass report form (climbsheet/forms.tsx) is drawn in its place: one form app-wide.
 import { REPORT_NOTE_MAX, type ClimbReportReason, type ReportReason, type ReportTarget } from '@vekt/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type KeyboardEvent } from 'react';
+import { ReportForm } from '../climbsheet/forms';
+import { mapFirstOn } from '../map/mapFirst';
 import { ApiError } from '../session';
 import { MY_REPORTS_KEY, postReport } from './api';
+import { reasonsFor, thanksLine } from './reasons';
 
-const PERSON_REASONS: { value: ReportReason; label: string }[] = [
-  { value: 'spam', label: 'Spam' },
-  { value: 'harassment', label: 'Harassment or bullying' },
-  { value: 'hate', label: 'Hate' },
-  { value: 'sexual', label: 'Sexual content' },
-  { value: 'violence', label: 'Violence or threats' },
-  { value: 'impersonation', label: 'Impersonation' },
-  { value: 'other', label: 'Something else' },
-];
-
-const CLIMB_REASONS: { value: ClimbReportReason; label: string }[] = [
-  { value: 'loose_hold', label: 'Loose or spinning hold' },
-  { value: 'broken_hold', label: 'Broken hold' },
-  { value: 'safety', label: 'Safety problem' },
-  { value: 'wrong_info', label: 'Wrong grade or colour' },
-  { value: 'other', label: 'Something else' },
-];
-
-export const reasonsFor = (type: ReportTarget): { value: ReportReason | ClimbReportReason; label: string }[] => (type === 'climb' ? CLIMB_REASONS : PERSON_REASONS);
+export { reasonsFor, thanksLine };
 
 export const SHEET_ROW = 'vekt-press flex min-h-[52px] w-full items-center border-t border-hair text-left text-[16px] font-medium';
 export const SHEET_ACTION = 'vekt-press inline-flex min-h-11 items-center px-2 text-[15px] font-medium underline underline-offset-4 disabled:no-underline disabled:opacity-40';
@@ -38,9 +24,22 @@ type Props = {
   onSent?: () => void;
 };
 
-export const thanksLine = (type: ReportTarget): string => (type === 'climb' ? 'Thanks. Sent to the gym team.' : "Thanks. We'll take a look.");
+/**
+ * Switch on: the glass form, pulled out over its host's padding (the spray glass sheet's px-4 pt-4 body, the old sheet's
+ * px-4), so its rows sit as on the climb sheet's report page. Read once, as the spray screens read the switch.
+ */
+export function ReportSheet(props: Props) {
+  const [glass] = useState(mapFirstOn);
+  if (glass)
+    return (
+      <div className="-mx-4 -mt-4">
+        <ReportForm target={props.target} onDone={props.onDone} onSent={props.onSent} onBlock={props.target.type === 'player' ? props.onBlock : undefined} />
+      </div>
+    );
+  return <ClassicReportSheet {...props} />;
+}
 
-export function ReportSheet({ target, onDone, onBlock, onSent }: Props) {
+function ClassicReportSheet({ target, onDone, onBlock, onSent }: Props) {
   const qc = useQueryClient();
   const REASONS = reasonsFor(target.type);
   const isClimb = target.type === 'climb';

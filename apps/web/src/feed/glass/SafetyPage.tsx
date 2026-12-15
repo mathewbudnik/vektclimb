@@ -1,8 +1,7 @@
 // Report and Block pushed inside a glass sheet (map-first, 2026-12-14), as the glass climb sheet pushes its report page:
-// the sheet's own Back, title and Close, with the app's safety steps (safety/ReportSheet, safety/PersonMenu's BlockStep)
-// as the body. Nothing opens over the glass sheet.
-import { BlockStep } from '../../safety/PersonMenu';
-import { ReportSheet } from '../../safety/ReportSheet';
+// the sheet's own Back, title and Close, with the climb sheet's report and block forms (climbsheet/forms.tsx) as the
+// body, one form each app-wide. Nothing opens over the glass sheet.
+import { BlockForm, ReportForm } from '../../climbsheet/forms';
 
 /** What is reported or blocked: a climber (from a session's More or a comment's), one comment, or a list. */
 export type Safety = { kind: 'player' | 'comment' | 'list'; id: string; name: string; step: 'report' | 'block' };
@@ -19,11 +18,11 @@ export const safetyHead = (s: Safety): { title: string; sub: string } => ({
  */
 export function SafetyBody({ safety, onStep, onSent, onBack }: { safety: Safety; onStep: (s: Safety) => void; onSent: () => void; onBack: () => void }) {
   return (
-    <div data-safety-page={safety.step} className="px-5 pt-2">
+    <div data-safety-page={safety.step}>
       {safety.step === 'report' ? (
-        <ReportSheet target={{ type: safety.kind, id: safety.id }} onDone={onBack} onSent={onSent} onBlock={safety.kind === 'player' ? () => onStep({ ...safety, step: 'block' }) : undefined} />
+        <ReportForm target={{ type: safety.kind, id: safety.id }} onDone={onBack} onSent={onSent} onBlock={safety.kind === 'player' ? () => onStep({ ...safety, step: 'block' }) : undefined} />
       ) : (
-        <BlockStep
+        <BlockForm
           userId={safety.id}
           onBlocked={() => {
             onSent();
