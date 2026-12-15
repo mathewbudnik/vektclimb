@@ -6,8 +6,9 @@
 import { accentFor } from '@vekt/shared';
 import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { boxOf, GlassMenu, type Box, type GlassMenuItem } from '../../design/GlassMenu';
 import { RemixIcon, type RemixName } from '../../design/remixIcons';
-import { GlassTile } from '../../design/sheetKit';
+import { GlassTile, rowLight, SheetHeadButton } from '../../design/sheetKit';
 import { holdLook, type Family } from '../../map/holdLook';
 import { initials } from '../cards/parts';
 import { holdHex } from './feedItems';
@@ -15,20 +16,7 @@ import { holdHex } from './feedItems';
 /** The map's own accent (the mock-up's turquoise): a sheet that is not about one wall uses it. */
 export const ACCENT = accentFor('turquoise', 'medium');
 
-/** The light under the finger on a row (glass.css reads --px / --py and data-pressed), as the kit's rows have it. */
-export const rowLight = {
-  onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    e.currentTarget.style.setProperty('--px', `${e.clientX - r.left}px`);
-    e.currentTarget.style.setProperty('--py', `${e.clientY - r.top}px`);
-    e.currentTarget.dataset.pressed = '1';
-  },
-  onPointerUp: (e: React.PointerEvent<HTMLElement>) => delete e.currentTarget.dataset.pressed,
-  onPointerLeave: (e: React.PointerEvent<HTMLElement>) => delete e.currentTarget.dataset.pressed,
-  onPointerCancel: (e: React.PointerEvent<HTMLElement>) => delete e.currentTarget.dataset.pressed,
-};
-
-/** A row's tap target in a SheetRows group: the kit row's classes and light. */
+/** A row's tap target in a SheetRows group: the kit row's classes (its light is the kit's rowLight). */
 export const ROW = 'vekt-glass-row flex w-full cursor-pointer items-center gap-3 px-4 text-left active:bg-white/[0.05]';
 
 const FAMILY_NAME: Record<Family, string> = {
@@ -214,21 +202,22 @@ const TUCK_PX = 12;
 /**
  * The sheet's scroller, read from `anchor` (put it on the root of what you pass to GlassSheet as children: its parent is
  * the kit's scroller). `tucked` is true once the list has scrolled, so the header can fold its quiet line away (adaptive
- * chrome). `pushKey` is the view pushed inside the sheet (null for its first view): a push starts the new view at the
- * top, and a pop goes back to where the first view was.
+ * chrome). `path` names the views pushed inside the sheet, joined with "/" ("" for its first view, "s1" for a session,
+ * "s1/report" for a report pushed from it): a push starts the new view at the top, and Back returns to where the view
+ * under it was scrolled.
  */
-export function useSheetScroll(pushKey: string | null): { anchor: RefObject<HTMLDivElement | null>; tucked: boolean } {
+export function useSheetScroll(path: string): { anchor: RefObject<HTMLDivElement | null>; tucked: boolean } {
   const anchor = useRef<HTMLDivElement | null>(null);
   const [tucked, setTucked] = useState(false);
-  const saved = useRef(0);
-  const last = useRef<string | null>(pushKey);
+  const saved = useRef(new Map<string, number>());
+  const last = useRef(path);
   useEffect(() => {
     const scroller = anchor.current?.parentElement;
     if (!scroller) return;
     const onScroll = () => {
-      // Where the first view is, kept as it scrolls: by the time a push commits, the pushed view has already replaced it,
+      // Where each view is, kept as it scrolls: by the time a push commits, the pushed view has already replaced it,
       // and a short one (still loading) has clamped scrollTop to 0.
-      if (last.current === null) saved.current = scroller.scrollTop;
+      saved.current.set(last.current, scroller.scrollTop);
       setTucked(scroller.scrollTop > TUCK_PX);
     };
     scroller.addEventListener('scroll', onScroll, { passive: true });
@@ -236,12 +225,89 @@ export function useSheetScroll(pushKey: string | null): { anchor: RefObject<HTML
   }, []);
   useLayoutEffect(() => {
     const scroller = anchor.current?.parentElement;
-    if (!scroller || last.current === pushKey) return;
-    scroller.scrollTop = pushKey !== null ? 0 : saved.current;
-    last.current = pushKey;
+    if (!scroller || last.current === path) return;
+    const deeper = (k: string) => k.length > path.length && (path === '' || k.startsWith(`${path}/`));
+    const back = deeper(last.current);
+    // The views Back leaves are done with: opened again later, they start at the top.
+    if (back) for (const k of [...saved.current.keys()]) if (deeper(k)) saved.current.delete(k);
+    scroller.scrollTop = back ? (saved.current.get(path) ?? 0) : 0;
+    last.current = path;
     setTucked(scroller.scrollTop > TUCK_PX);
-  }, [pushKey]);
+  }, [path]);
   return { anchor, tucked };
+}
+
+/**
+ * The header of a view pushed inside a sheet (a session, a list, a report): Back, the title in the sheet title's type
+ * (800), a quiet line, More when there is one, then Close. The other glass sheets' pushed pages have the same row.
+ */
+export function PushedHead({
+  title,
+  sub,
+  backLabel,
+  onBack,
+  onClose,
+  more,
+  titleData,
+}: {
+  title: string;
+  sub?: string;
+  backLabel: string;
+  onBack: () => void;
+  onClose: () => void;
+  more?: ReactNode;
+  titleData?: Record<`data-${string}`, string>;
+}) {
+  return (
+    <div className="flex items-center gap-3 px-5 pt-3 pb-1">
+      <SheetHeadButton name="back" icon="arrowLeftS" label={backLabel} onTap={onBack} />
+      <div className="min-w-0 flex-1">
+        <h2 {...titleData} className="type-title truncate">
+          {title}
+        </h2>
+        {sub && <p className="mt-0.5 truncate text-[15px] text-[#9A99A2]">{sub}</p>}
+      </div>
+      {more}
+      <SheetHeadButton name="close" icon="close" label="Close" onTap={onClose} />
+    </div>
+  );
+}
+
+/**
+ * A header's More: the kit's round button (lit while its menu is open; a tap or a hold opens it) and the glass menu.
+ * The menu is portalled, but React still bubbles its pointer events to the sheet's drag handle around the header; they
+ * stop here, so a tap on the menu's scrim closes the menu instead of starting a drag of the sheet.
+ */
+export function HeadMore({ label, items, onPick, dataAttr }: { label: string; items: GlassMenuItem[]; onPick: (id: string) => void; dataAttr?: Record<string, string> }) {
+  const [menu, setMenu] = useState<{ from: Box; el: HTMLElement } | null>(null);
+  if (items.length === 0) return null;
+  const open = (el: HTMLElement) => setMenu({ from: boxOf(el), el });
+  const close = () => {
+    menu?.el.focus({ preventScroll: true });
+    setMenu(null);
+  };
+  return (
+    <>
+      <SheetHeadButton name="more" icon="dotsThree" label={label} onTap={open} onHold={open} forced={menu ? 'down' : undefined} />
+      {menu && (
+        <span className="contents" onPointerDown={(e) => e.stopPropagation()}>
+          <GlassMenu
+            from={menu.from}
+            label={label}
+            groups={[items]}
+            kind="menu"
+            align="right"
+            onPick={(id) => {
+              close();
+              onPick(id);
+            }}
+            onClose={close}
+            dataAttr={dataAttr}
+          />
+        </span>
+      )}
+    </>
+  );
 }
 
 /** A header's quiet line that folds away while the list is scrolled (and comes back at the top). */
@@ -259,10 +325,7 @@ export function TuckLine({ tucked, children }: { tucked: boolean; children: Reac
   );
 }
 
-/**
- * Escape pops a pushed view, else closes the sheet. A report or block sheet over this one (safety/PersonMenu's Sheet)
- * stops Escape before it gets here; an open glass menu (its scrim is in the page) keeps it for itself.
- */
+/** Escape pops a pushed view, else closes the sheet. An open glass menu (its scrim is in the page) keeps it for itself. */
 export function useEscape(onEscape: () => void) {
   const fn = useRef(onEscape);
   fn.current = onEscape;

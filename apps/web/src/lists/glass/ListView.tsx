@@ -1,18 +1,15 @@
-// One list pushed inside the Projects sheet (map-first, 2026-12-14), from GET /api/lists/:id. The header is the kit's
-// (back, the name, More, close); the climbs are grouped rows with the grade chip in the hold's colour, each opening its
-// climb. More holds the owner's Rename, Remove climbs, Make private and Delete list, or a reader's Report this list.
+// One list pushed inside the Projects sheet (map-first, 2026-12-14), from GET /api/lists/:id. The header is the pushed
+// page's (Back, the name, More, Close); the climbs are grouped rows with the grade chip in the hold's colour, each opening
+// its climb. More holds the owner's Rename, Remove climbs, Make private and Delete list, or a reader's Report this list,
+// which pushes the report inside the sheet.
 // Parked in the sheet (kept on the old page, switch off): making a list public and sharing its link.
-import { useQueryClient } from '@tanstack/react-query';
 import { gymInfo, isGymSlug, type ListPage as ListData } from '@vekt/shared';
 import { useState, type FormEvent } from 'react';
-import { boxOf, GlassMenu, type Box, type GlassMenuItem } from '../../design/GlassMenu';
+import type { GlassMenuItem } from '../../design/GlassMenu';
 import { haptic } from '../../design/haptics';
 import { RemixIcon } from '../../design/remixIcons';
-import { GlassTile, SheetHeadButton, SheetRows } from '../../design/sheetKit';
-import { ClimbRow, colourName, Quiet, Retry, SmallTile } from '../../feed/glass/parts';
-import { Sheet } from '../../safety/PersonMenu';
-import { ReportSheet } from '../../safety/ReportSheet';
-import { listKey } from '../api';
+import { GlassTile, SheetRows } from '../../design/sheetKit';
+import { ClimbRow, colourName, HeadMore, PushedHead, Quiet, Retry, SmallTile } from '../../feed/glass/parts';
 import { countLine, errorLine } from '../copy';
 import { useList, useListActions } from '../useLists';
 
@@ -25,11 +22,11 @@ const gymLabel = (slug: string) => (isGymSlug(slug) ? gymInfo(slug).name : slug)
 export const listSub = (list: Pick<ListData, 'own' | 'owner' | 'items' | 'public'>): string =>
   [list.own ? 'By you' : `By ${list.owner.name}`, countLine(list.items.length), list.own ? (list.public ? 'Public' : 'Private') : null].filter(Boolean).join(' · ');
 
-/** A glass text field and its one action, for naming a list. */
+/** A glass text field and its one action, for naming a list. Enter in the field does the action too (the form's one field). */
 export function NameField({ label, initial, action, busy, error, onSubmit, onCancel }: { label: string; initial: string; action: string; busy: boolean; error: string; onSubmit: (name: string) => void; onCancel: () => void }) {
   const [name, setName] = useState(initial);
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
+  const submit = (e?: FormEvent) => {
+    e?.preventDefault();
     const next = name.trim();
     if (next && !busy) onSubmit(next);
   };
@@ -46,12 +43,12 @@ export function NameField({ label, initial, action, busy, error, onSubmit, onCan
           onChange={(e) => setName(e.target.value)}
           className="h-11 min-w-0 flex-1 rounded-full bg-white/[0.08] px-4 text-[16px] text-[#F2F2F3] outline-none placeholder:text-[#8E8D95] focus-visible:ring-2 focus-visible:ring-white/30"
         />
-        <button type="submit" disabled={busy || !name.trim()} className="vekt-glass grid h-11 shrink-0 place-items-center rounded-full px-4 text-[15px] font-semibold disabled:opacity-40">
+        <GlassTile name="list-name-save" onTap={() => submit()} className={`type-label h-11 shrink-0 rounded-full px-4 ${busy || !name.trim() ? 'opacity-40' : ''}`}>
           {action}
-        </button>
-        <button type="button" aria-label="Cancel" onClick={onCancel} className="vekt-glass grid size-11 shrink-0 place-items-center rounded-full">
+        </GlassTile>
+        <GlassTile name="list-name-cancel" label="Cancel" onTap={onCancel} className="grid size-11 shrink-0 place-items-center rounded-full">
           <RemixIcon name="close" className="size-[18px] text-[#D9D8DE]" />
-        </button>
+        </GlassTile>
       </div>
       {error && (
         <p role="alert" className="px-2 text-[13px]">
@@ -62,13 +59,10 @@ export function NameField({ label, initial, action, busy, error, onSubmit, onCan
   );
 }
 
-/** The pushed list's header: back, name and what it holds, More, close. */
-export function ListHead({ id, mode, setMode, onBack, onClose }: { id: string; mode: ListMode; setMode: (m: ListMode) => void; onBack: () => void; onClose: () => void }) {
-  const qc = useQueryClient();
+/** The pushed list's header: Back, the name and what it holds, More, Close. Report this list asks the sheet to push the report. */
+export function ListHead({ id, mode, setMode, onBack, onClose, onReport }: { id: string; mode: ListMode; setMode: (m: ListMode) => void; onBack: () => void; onClose: () => void; onReport: (name: string) => void }) {
   const actions = useListActions();
   const list = useList(id).data ?? null;
-  const [menu, setMenu] = useState<Box | null>(null);
-  const [report, setReport] = useState<'open' | 'sent' | null>(null);
   const [error, setError] = useState('');
   const items: GlassMenuItem[] = !list
     ? []
@@ -82,9 +76,11 @@ export function ListHead({ id, mode, setMode, onBack, onClose }: { id: string; m
       : [{ id: 'report', label: 'Report this list', icon: 'flag' }];
 
   async function pick(what: string) {
-    setMenu(null);
     setError('');
-    if (what === 'report') return setReport('open');
+    if (what === 'report') {
+      if (list) onReport(list.name);
+      return;
+    }
     if (what === 'edit') return setMode(mode === 'edit' ? 'idle' : 'edit');
     if (what === 'rename' || what === 'delete') return setMode(what);
     try {
@@ -94,30 +90,17 @@ export function ListHead({ id, mode, setMode, onBack, onClose }: { id: string; m
       setError(errorLine(e));
     }
   }
-  // A report hides the list from you: refresh once its sheet is closed, so the thanks line stays up until then.
-  const closeReport = () => {
-    if (report === 'sent') void qc.invalidateQueries({ queryKey: listKey(id) });
-    setReport(null);
-  };
 
   return (
-    <div className="flex items-center gap-3 px-5 pt-3 pb-1">
-      <SheetHeadButton name="list-back" icon="arrowLeftS" label="Back to projects" onTap={onBack} />
-      <span className="min-w-0 flex-1">
-        <span data-list-name className="block truncate text-[20px] leading-tight font-semibold">
-          {list?.name ?? 'List'}
-        </span>
-        <span className="block truncate text-[14px] text-[#9A99A2]">{error || (list ? listSub(list) : 'Loading the list')}</span>
-      </span>
-      {items.length > 0 && <SheetHeadButton name="list-more" icon="dotsThree" label="More for this list" onTap={(el) => setMenu(boxOf(el))} />}
-      <SheetHeadButton name="list-close" icon="close" label="Close" onTap={onClose} />
-      {menu && <GlassMenu from={menu} label="More for this list" groups={[items]} kind="menu" align="right" onPick={(w) => void pick(w)} onClose={() => setMenu(null)} dataAttr={{ 'data-list-menu': '' }} />}
-      {report && (
-        <Sheet title="Report this list" onClose={closeReport}>
-          <ReportSheet target={{ type: 'list', id }} onDone={closeReport} onSent={() => setReport('sent')} />
-        </Sheet>
-      )}
-    </div>
+    <PushedHead
+      title={list?.name ?? 'List'}
+      titleData={{ 'data-list-name': '' }}
+      sub={error || (list ? listSub(list) : 'Loading the list')}
+      backLabel="Back to projects"
+      onBack={onBack}
+      onClose={onClose}
+      more={<HeadMore label="More for this list" items={items} onPick={(w) => void pick(w)} dataAttr={{ 'data-list-menu': '' }} />}
+    />
   );
 }
 

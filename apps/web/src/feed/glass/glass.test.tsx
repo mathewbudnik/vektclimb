@@ -131,7 +131,7 @@ const detail = (over: Partial<SessionDetail> = {}): SessionDetail => ({
 
 describe('SessionBody', () => {
   it('lists the climbs (a set climb opens, a spray problem does not), Respect and the comments with a field', () => {
-    const html = render(<SessionBody id="lena:sst:2026-12-04" onClimb={() => {}} />, (qc) => qc.setQueryData(['session', 'lena:sst:2026-12-04'], detail()));
+    const html = render(<SessionBody id="lena:sst:2026-12-04" onClimb={() => {}} onSafety={() => {}} />, (qc) => qc.setQueryData(['session', 'lena:sst:2026-12-04'], detail()));
     const t = text(html);
     expect(t).toContain('2 climbs');
     expect(html).toContain('aria-label="Open the V5 blue on Pearl"');
@@ -145,9 +145,9 @@ describe('SessionBody', () => {
   });
 
   it('takes no comments on a private session, and says when the session is gone', () => {
-    const own = text(render(<SessionBody id="me:sst:2026-12-04" onClimb={() => {}} />, (qc) => qc.setQueryData(['session', 'me:sst:2026-12-04'], detail({ id: 'me:sst:2026-12-04', own: true, private: true, comments: [] }))));
+    const own = text(render(<SessionBody id="me:sst:2026-12-04" onClimb={() => {}} onSafety={() => {}} />, (qc) => qc.setQueryData(['session', 'me:sst:2026-12-04'], detail({ id: 'me:sst:2026-12-04', own: true, private: true, comments: [] }))));
     expect(own).toContain('Private sessions take no comments.');
-    const gone = text(render(<SessionBody id="x:sst:2026-12-04" onClimb={() => {}} />, (qc) => qc.setQueryData(['session', 'x:sst:2026-12-04'], null)));
+    const gone = text(render(<SessionBody id="x:sst:2026-12-04" onClimb={() => {}} onSafety={() => {}} />, (qc) => qc.setQueryData(['session', 'x:sst:2026-12-04'], null)));
     expect(gone).toContain("This session isn't there any more.");
   });
 });
