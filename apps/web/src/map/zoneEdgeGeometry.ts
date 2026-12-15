@@ -44,13 +44,13 @@ export const lineDist = (p: Pt, line: Pt[]): number => Math.min(...line.slice(1)
 
 const area = (poly: Pt[]) => Math.abs(poly.reduce((s, p, i) => s + p[0] * poly[(i + 1) % poly.length]![1] - poly[(i + 1) % poly.length]![0] * p[1], 0)) / 2;
 const perimeter = (poly: Pt[]) => poly.reduce((s, p, i) => s + dist(p, poly[(i + 1) % poly.length]!), 0);
-const isThin = (poly: Pt[]) => area(poly) / (perimeter(poly) / 2) < THIN;
+export const isThin = (poly: Pt[]) => area(poly) / (perimeter(poly) / 2) < THIN;
 
 /**
  * One long side of a thin wall. Its outline runs out along one face, across a short end, back along the other and
  * across the other end: the side is the longer stretch between the two short ends that sit furthest apart.
  */
-function oneSide(poly: Pt[]): Pt[] {
+export function oneSide(poly: Pt[]): Pt[] {
   const n = poly.length;
   const len = (i: number) => dist(poly[i]!, poly[(i + 1) % n]!);
   const total = poly.reduce((a, _, i) => a + len(i), 0);

@@ -20,7 +20,7 @@ import { COLOR, PrintPatterns as PrintPatternsRaw, inkFor, type MapView, type Vi
 import { wallParts } from '@vekt/geometry';
 import { indexWalls, restoreOrder, writeTurn, type TurnIndex } from './turnDom';
 import { IDLE_DRAW_MS, STAGE_REST, stageTransform, useCamera } from './useCamera';
-import { pinSpot, placeWall } from './viewWalls';
+import { pinSpot, placeWall, type PlacedWall } from './viewWalls';
 import { metricsFor, type PlacedLabel } from './labels';
 import { StateGlyph } from './StateGlyph';
 import { placeTags } from './tags';
@@ -125,10 +125,22 @@ type Props = {
   hotClimbId?: string | null;
   /** Layers drawn over the map in screen space at the drawn view, so they move with the camera like the labels do. Left out: none. */
   overlay?: (o: MapOverlay) => ReactNode;
+  /** An overlay layer draws the climb marks (map-first): the map's own grade chips stay off. */
+  rowMarks?: boolean;
 };
 
 /** What an overlay layer gets: the zoom level, the view the map is drawn at (plan to screen with `project({ angle })` then `toScreen(view, ...)`), the walls and the size. `turning`: the map is mid-turn, so the drawing is stale. */
-export type MapOverlay = { level: ZoomLevel; view: View; angle: number; size: [number, number]; turning: boolean };
+export type MapOverlay = {
+  level: ZoomLevel;
+  view: View;
+  angle: number;
+  size: [number, number];
+  turning: boolean;
+  /** Every wall placed at this angle with all its faces, in paint order (later covers earlier). */
+  painted: PlacedWall[];
+  /** A picked climb has the camera's focus: the marks give way to it. */
+  focusing: boolean;
+};
 
 const SIGNED_OUT: Viewer = { userId: null, crewUserIds: new Set() };
 const TV_VIEWER: Viewer = { ...SIGNED_OUT, tv: true };
@@ -357,7 +369,7 @@ export const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`
  * callout labels. Gestures move the layers with a CSS
  * transform (compositor only) and commit to the SVG when they end.
  */
-export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, onSelectClimb, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, pickedSent = false, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0, tools, keyExtra, sentIds, shown, chipsOff = false, flatWalls = false, zoneLines = false, hold: holdMenu, hotClimbId = null, overlay, onZone, freeArea = freeRect, coverFrac, still = false, openZone = null }: Props) {
+export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, onSelectClimb, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, pickedSent = false, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0, tools, keyExtra, sentIds, shown, chipsOff = false, flatWalls = false, zoneLines = false, hold: holdMenu, hotClimbId = null, overlay, rowMarks = false, onZone, freeArea = freeRect, coverFrac, still = false, openZone = null }: Props) {
   /** Framing keeps clear of the map's controls: at least the old 64 px, more when the controls run lower. */
   const top = Math.max(64, hudBottom + 8);
   const wide = useWide();
@@ -396,6 +408,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
   const facesOf = useMemo(() => new Map(placed.map((p) => [p.wall.id, p.faces])), [placed]);
   const paints = useMemo(() => new Map(payload.walls.map((w) => [w.id, wallPaint(payload.gym.slug as GymSlug, w.name)])), [payload]);
   const walls = useMemo(() => paintOrder(allWalls, { angle }), [allWalls, angle]);
+  const painted = useMemo<PlacedWall[]>(() => (overlay ? walls.map((w) => ({ wall: w, faces: facesOf.get(w.id) ?? [] })) : []), [overlay, walls, facesOf]);
   /** The walls of each area, by region id, placed at the camera's angle. */
   const areaWalls = useMemo(() => {
     const m = new Map<string, GymWall[]>();
@@ -604,7 +617,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
         ? {
             // The chip's place comes from the DOM: the stage can carry a CSS transform mid-gesture, so `data-at` would be stale.
             target: (el) => el?.closest('[data-chip-wall]') ?? null,
-            onOpen: (el, at) => holdMenu.onOpen(el.getAttribute('data-climb-id')!, el.getAttribute('data-chip-wall')!, el.querySelector('rect')!.getBoundingClientRect(), at),
+            onOpen: (el, at) => holdMenu.onOpen(el.getAttribute('data-climb-id')!, el.getAttribute('data-chip-wall')!, (el.querySelector('rect') ?? el).getBoundingClientRect(), at),
             onMove: holdMenu.onMove,
             onEnd: holdMenu.onEnd,
           }
@@ -886,7 +899,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     });
   }, [zones, committed, size, turning, chipsOpen, selectedWallId, angle]);
   const leftMarks = useMemo<LeftMark[]>(() => {
-    if (tv || view !== 'individual' || !committed || !size || turning || !chipsOpen || chipsOff) return [];
+    if (tv || rowMarks || view !== 'individual' || !committed || !size || turning || !chipsOpen || chipsOff) return [];
     const onScreen = ([x, y]: Pt) => x >= 0 && x <= size[0] && y >= 0 && y <= size[1];
     return allWalls.flatMap((w) => {
       const wallClimbs = byWall.get(w.id) ?? [];
@@ -907,7 +920,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
       if (kept.length === 0 ? !onScreen(mid) : chips.length === 0) return [];
       return [{ wallId: w.id, at: mid, climbs: chips }];
     });
-  }, [tv, view, committed, turning, allWalls, byWall, sentIds, shown, size, chipsOpen, chipsOff]);
+  }, [tv, rowMarks, view, committed, turning, allWalls, byWall, sentIds, shown, size, chipsOpen, chipsOff]);
 
   // Section badges (the Crew Map only), after the wall tags: each sits on its own section's floor, clear of every
   // other section's walls, and gives way to a tag. The Individual Map and the TV have none.
@@ -1231,7 +1244,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
             <Callouts labels={climbTile ? labels.filter((l) => l.id !== selectedWallId) : labels} selected={selectedWallId} tv={tv} hover={hover} bounds={size ? labelBounds(size, tv) : undefined} />
             {/* After the tags, so a tap on a name opens its area even where a tag's touch target reaches. */}
             <AreaMarkers markers={areaMarkers} selected={selectedAreaId} dimAll={selectedWallId !== null} onActivate={onSelectArea} />
-            {overlay && committed && size && <div data-map-overlay={level} className="pointer-events-none absolute inset-0">{overlay({ level, view: committed, angle, size, turning })}</div>}
+            {overlay && committed && size && <div data-map-overlay={level} className="pointer-events-none absolute inset-0">{overlay({ level, view: committed, angle, size, turning, painted, focusing: focusIndex >= 0 })}</div>}
             {zoneLabels.length > 0 && (
               <div data-zone-labels aria-hidden="true" className="pointer-events-none absolute inset-0">
                 {zoneLabels.map((l) => (

@@ -1,0 +1,115 @@
+import { GYM_WALLS, pieceName, type GymPayload } from '@vekt/shared';
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { SMALL_D, bigD, layoutRows, markWidth, rowRuns, type Rows } from './rowLayout';
+import { openingAngle, viewOf } from './camera';
+import { paintOrder } from './paintOrder';
+import { climbsByWall, graded, toScreen, type Pt, type View } from './model';
+import { placeWall } from './viewWalls';
+
+// The Silver Street payload the e2e specs mock.
+const payload = JSON.parse(readFileSync(new URL('../../e2e/fixtures/sst-gym.json', import.meta.url), 'utf8')) as GymPayload;
+const byWall = climbsByWall(payload.climbs);
+const SCREEN: [number, number] = [390, 844];
+const angle = openingAngle('sst');
+const placedAll = payload.walls.map((w) => placeWall(w, { angle }, { all: true }));
+const painted = paintOrder(placedAll.map((p) => p.wall), { angle }).map((w) => placedAll.find((p) => p.wall.id === w.id)!);
+const runs = rowRuns(payload.walls, byWall, painted, angle);
+
+/** The camera centred on a zone's middle, at zoom k, as the phone draws it. */
+const centre = (id: string): Pt => {
+  const w = payload.walls.find((x) => x.id === id)!;
+  return [w.polyline.reduce((s, p) => s + p[0], 0) / w.polyline.length, w.polyline.reduce((s, p) => s + p[1], 0) / w.polyline.length];
+};
+const viewAt = (id: string, k: number): View => viewOf({ cx: centre(id)[0], cy: centre(id)[1], k, angle }, SCREEN);
+const inside = (p: Pt, poly: Pt[]) => {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [a, b] = [poly[i]!, poly[j]!];
+    if (a[1] > p[1] !== b[1] > p[1] && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) c = !c;
+  }
+  return c;
+};
+/** Rows for the zone's own run(s), with the view centred on it. */
+const zone = (id: string, k: number): { rows: Rows; view: View } => {
+  const view = viewAt(id, k);
+  return { rows: layoutRows(runs, painted, angle, view, SCREEN), view };
+};
+const MAX_K = Math.min(...SCREEN) / 60;
+
+describe('climb rows at Silver Street', () => {
+  it('has a row for every zone with graded climbs, one slot per graded climb', () => {
+    for (const w of payload.walls) {
+      const n = (byWall.get(w.id) ?? []).filter(graded).length;
+      expect(runs.filter((r) => r.wallId === w.id).reduce((a, r) => a + r.slots.length, 0), pieceName('sst', w.name)).toBe(n);
+    }
+    expect(GYM_WALLS.sst.structures.length).toBeGreaterThan(0);
+  });
+
+  it('keeps every mark on its own wall face, apart from the rest, in wall order, at every zoom a zone can be framed at', () => {
+    for (const k of [2.5, 4, MAX_K]) {
+      let marks = 0;
+      for (const w of payload.walls) {
+        const { rows, view } = zone(w.id, k);
+        const faces = painted.find((p) => p.wall.id === w.id)!.faces.filter((f) => !f.hidden && !f.cap).map((f) => f.pts.map((q) => toScreen(view, q)));
+        const mine = rows.placed.filter((p) => p.wallId === w.id);
+        marks += mine.length;
+        const name = `${pieceName('sst', w.name)} at k ${k}`;
+        for (const p of mine) expect(
+          faces.some((f) => inside(p.at, f)),
+          `${name}: ${p.id} is off its wall`,
+        ).toBe(true);
+        // Each run's marks keep Plastic's order: the climb index only ever goes one way along the run.
+        for (const r of runs.filter((x) => x.wallId === w.id)) {
+          const order = r.slots.map((s) => s.id).filter((id) => mine.some((m) => m.id === id));
+          expect(mine.filter((m) => m.run === r.key).map((m) => m.id), name).toEqual(order);
+          const idx = r.slots.filter((s) => order.includes(s.id)).map((s) => s.index);
+          const up = idx.every((v, j) => j === 0 || v > idx[j - 1]!);
+          const down = idx.every((v, j) => j === 0 || v < idx[j - 1]!);
+          expect(up || down, name).toBe(true);
+        }
+      }
+      // No two marks in the whole layout touch (the layout's own mark size and the gap it keeps).
+      const { rows } = zone(payload.walls[0]!.id, k);
+      for (const a of rows.placed) for (const b of rows.placed) if (a.id < b.id) expect(Math.abs(a.at[0] - b.at[0]) >= markWidth(rows.d) || Math.abs(a.at[1] - b.at[1]) >= rows.d, `${a.id} ${b.id}`).toBe(true);
+      expect(marks).toBeGreaterThan(0);
+    }
+  });
+
+  it('lays every zone out the same whichever way the payload lists its walls', () => {
+    const a = layoutRows(runs, painted, angle, viewAt(payload.walls[3]!.id, 4), SCREEN);
+    const rev = rowRuns([...payload.walls].reverse(), byWall, painted, angle);
+    const b = layoutRows(rev, painted, angle, viewAt(payload.walls[3]!.id, 4), SCREEN);
+    expect(new Set(b.placed.map((p) => p.id))).toEqual(new Set(a.placed.map((p) => p.id)));
+  });
+
+  it('falls back to a count where marks would touch, and shows no marks for that row', () => {
+    for (const k of [2.5, 4, MAX_K]) {
+      const { rows } = zone(payload.walls[5]!.id, k);
+      const counted = new Set(rows.counted.map((r) => r.key));
+      for (const p of rows.placed) expect(counted.has(p.run)).toBe(false);
+      for (const r of rows.counted) expect(r.slots.length).toBeGreaterThan(0);
+    }
+    // At the camera's closest, only Arch 2 (16 climbs on a short wall) and the busiest stretch of Arch still do not fit.
+    const near = new Set<string>();
+    for (const w of payload.walls) for (const r of zone(w.id, MAX_K).rows.counted) near.add(pieceName('sst', payload.walls.find((x) => x.id === r.wallId)!.name));
+    expect([...near].sort()).toEqual(['Arch', 'Arch 2']);
+    // Zoomed out, the same zones fall back to counts rather than crowd.
+    expect(zone(payload.walls[5]!.id, 1.5).rows.counted.length).toBeGreaterThan(10);
+  });
+
+  it('spaces only the climbs the filter keeps, each keeping its own place in the wall list', () => {
+    const w = payload.walls.find((x) => pieceName('sst', x.name) === 'Comp Wall 14')!;
+    const list = byWall.get(w.id)!;
+    const keep = new Set(list.filter((c, i) => graded(c) && i % 2 === 0).map((c) => c.id));
+    const some = rowRuns([w], byWall, painted, angle, (c) => keep.has(c.id));
+    const slots = some.flatMap((r) => r.slots);
+    expect(slots.map((s) => s.id).sort()).toEqual([...keep].sort());
+    for (const s of slots) expect(list[s.index]!.id).toBe(s.id);
+  });
+
+  it('draws marks no wider than the room the layout keeps', () => {
+    expect(markWidth(bigD(9))).toBe(37);
+    expect(markWidth(SMALL_D)).toBe(26);
+  });
+});

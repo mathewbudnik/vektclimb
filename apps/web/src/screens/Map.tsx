@@ -25,6 +25,7 @@ import type { Prediction } from '../map/logReaction';
 import { useGymLive } from '../live/useGymLive';
 import { GymMap } from '../map/GymMap';
 import { mapFirstOn } from '../map/mapFirst';
+import { ClimbRows } from '../map/ClimbRows';
 import { ZoneEdges } from '../map/ZoneEdges';
 import { GymSheet } from '../map/GymSheet';
 import { areaName } from '../map/areaName';
@@ -588,7 +589,17 @@ export function MapScreen() {
           sentIds={sentOnMap}
           hold={holdMenu.hold}
           hotClimbId={holdMenu.hotClimbId}
-          overlay={mapFirst ? (o) => <ZoneEdges payload={payload} overlay={o} /> : undefined}
+          overlay={
+            mapFirst
+              ? (o) => (
+                  <>
+                    <ZoneEdges payload={payload} overlay={o} />
+                    {view === 'individual' && <ClimbRows payload={payload} overlay={o} selected={selected} hot={holdMenu.hotClimbId} sent={sentOnMap} shown={shown} off={Boolean(tick || payoff)} />}
+                  </>
+                )
+              : undefined
+          }
+          rowMarks={mapFirst}
           shown={shown}
           chipsOff={Boolean(tick || payoff)}
           flatWalls={!gameOn}
