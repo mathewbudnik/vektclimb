@@ -286,8 +286,10 @@ const routeTree = rootRoute.addChildren([
     // `?page=progress`: the Progress page of the map-first profile, so Back steps from it to the profile.
     validateSearch: (search: Record<string, unknown>): { page?: 'progress' } => (search.page === 'progress' ? { page: 'progress' } : {}),
   }),
-  // Map-first: the You sheet over the map (mapfirst/YouSheet.tsx); the shell draws the map. With the switch off, the profile.
-  createRoute({ getParentRoute: () => rootRoute, path: '/you', component: () => <Navigate to="/profile" replace /> }),
+  // Map-first: the You sheet over the map (mapfirst/YouSheet.tsx); the shell draws the map, so /you draws nothing here.
+  // (The shell draws the outlet as soon as the address leaves the sheet paths, while the router still holds the /you
+  // match; a redirect here would then win over Sign in's /onboarding.) With the switch off, the profile.
+  createRoute({ getParentRoute: () => rootRoute, path: '/you', component: () => (mapFirstOn() ? null : <Navigate to="/profile" replace />) }),
   // One climber's session at one gym on one day; `$id` is `{userId}:{gym}:{day}`. `?comment=1` opens it ready to comment.
   createRoute({
     getParentRoute: () => rootRoute,

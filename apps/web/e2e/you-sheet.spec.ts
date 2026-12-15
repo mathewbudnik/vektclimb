@@ -354,10 +354,6 @@ test('signed out: the sheet opens at half height with one line and the Sign in p
 });
 
 test('signed out, from the You button: Sign in goes to the sign-in step', async ({ page }) => {
-  // Known failure, outside this sheet: router.tsx draws `<Navigate to="/profile" replace />` for /you, and the shell
-  // draws the outlet as soon as the address leaves the sheet paths, while the router still holds the /you match, so
-  // that redirect wins and the climber lands on /profile. Remove this line once /you draws nothing with the switch on.
-  test.fail();
   await setup(page, { me: null });
   await page.goto('/you');
   await page.locator('[data-sheet="you"]').getByRole('button', { name: 'Sign in' }).click();
@@ -379,8 +375,6 @@ test('an unfinished profile is told what to do, at half height; staff find Sette
 });
 
 test('unfinished, from the You button: Finish profile goes to the sign-in step', async ({ page }) => {
-  // The same known failure as Sign in from the You button above (router.tsx's /you redirect); remove it with that one.
-  test.fail();
   const unfinished = { ...ME, profileComplete: false, birthYear: null as unknown as number };
   await setup(page, { me: unfinished });
   await page.goto('/you');
