@@ -28,7 +28,7 @@ vi.mock('./useBrowse', () => ({ useBrowse: () => b, useBrowseCount: () => null, 
 vi.mock('./useHolds', () => ({ useHolds: () => ({ data: { holds: [] } }) }));
 vi.mock('./useSprayLists', () => ({ useWallLists: () => ({ data: { gym: [], mine: [] } }) }));
 
-const { SprayFrame, SprayPill, GlassBack, GlassConfirm, GLASS_TAP, onGlassTap, sprayTextButton } = await import('./glass');
+const { SprayFrame, SprayPill, GlassBack, GlassConfirm, GLASS_TAP, CHOICE_GLASS, onGlassTap, sprayTextButton } = await import('./glass');
 const { haptics } = await import('../design/haptics');
 const { SprayBack } = await import('./SprayBack');
 const { MoreButton } = await import('./OverflowMenu');
@@ -178,6 +178,8 @@ describe('glass taps', () => {
   });
   it('GLASS_TAP carries the mark the listener looks for; sprayTextButton is it with the switch on and the old button off', () => {
     expect(GLASS_TAP).toContain('vekt-glass-tap');
+    // The vote grades and a hold's role capsules feel the same.
+    expect(CHOICE_GLASS).toContain('vekt-glass-tap');
     expect(sprayTextButton('old underline')).toBe(GLASS_TAP);
     glassOn = false;
     expect(sprayTextButton('old underline')).toBe('old underline');

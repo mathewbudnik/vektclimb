@@ -110,7 +110,7 @@ export function FilterRows({ draft, change, presets, canPickHold, onPickHold, li
         )}
       </SheetRows>
       {/* At the foot of the screen while the rows scroll under it: -2.5rem undoes the sheet's own 2.5rem foot padding (the
-          kit's scroller), which sticky keeps clear; the fade is the sheet's own fill, so no row shows through below. */}
+          kit's scroller), which sticky keeps clear; the fade is the sheet's own fill (84% opaque), so rows passing under it are dimmed. */}
       <div className="sticky -bottom-10 z-10 mt-6 grid grid-cols-2 gap-2 bg-linear-to-t from-[var(--gk-sheet-fill)] from-70% to-transparent px-4 pt-6 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <GlassButton shape="capsule" lens={false} onClick={() => change({ ...clearedBrowse(draft), q: draft.q })} className="h-[50px] justify-center rounded-full px-3 text-[16px] font-semibold whitespace-nowrap">
           {clearFilters}

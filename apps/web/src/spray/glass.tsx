@@ -122,7 +122,7 @@ export const GRADE_CHIP = { background: 'rgb(255 255 255 / 0.14)', color: '#F2F2
 export const ROW_CHIP = 'inline-grid h-[24px] min-w-[36px] place-items-center rounded-[8px] px-1.5 text-[13px] font-semibold tabular-nums';
 
 /** One of a few choices as a glass capsule (the vote grades, a hold's role); the picked one is the kit's light fill. */
-export const CHOICE_GLASS = `vekt-glass inline-flex h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-full px-3 text-[15px] font-semibold tabular-nums disabled:cursor-default disabled:opacity-40 ${FOCUS_RING}`;
+export const CHOICE_GLASS = `vekt-glass ${TAP_MARK} inline-flex h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-full px-3 text-[15px] font-semibold tabular-nums disabled:cursor-default disabled:opacity-40 ${FOCUS_RING}`;
 export const CHOICE_PICKED = { background: '#F2F2F3', color: '#121214' };
 
 const PAIR = 'h-[50px] rounded-full text-[16px] font-semibold';
