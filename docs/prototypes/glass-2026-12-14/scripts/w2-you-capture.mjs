@@ -4,9 +4,9 @@
 // (lab/halftone-map?v=r7, You) beside the build's /you over the map, top and bottom; then the DNA unravelled, Sessions,
 // a session of mine with its Edit / Delete menu and the delete question, the DNA as it was after Back, signed out and an
 // unfinished profile at half height, the Feed sheet's kit rows, a session from the feed and its climber's own sheet,
-// /session/$id at full height with Report and Block, a climber's link for an unfinished profile, Projects, and the You
-// sheet on a desktop. Each still is checked as it is taken. ONLY=name,name writes just those stills (the review
-// re-took session-more and climber-unfinished this way). Copied from profile-capture.mjs and shell-capture.mjs (wave 1),
+// /session/$id at full height with Report and Block (and on a desktop), a climber's link for an unfinished profile,
+// Projects, and the You sheet on a desktop. Each still is checked as it is taken. ONLY=name,name writes just those
+// stills (the review re-took session-more and added climber-unfinished and session-desktop this way). Copied from profile-capture.mjs and shell-capture.mjs (wave 1),
 // adapted.
 // Needs a vite dev server on PORT (5401), started from apps/web with VEKT_VITE_CACHE set:
 //   VEKT_VITE_CACHE=/private/tmp/claude-501/s/093841890009/scratchpad/swarm/vite-w2-you npx vite --port 5401 --strictPort
@@ -451,6 +451,20 @@ async function stills() {
     const items = await p.$$eval('[role="menuitem"]', (els) => els.map((e) => e.textContent.trim()));
     check('Session sheet: More has Report and Block', items.some((t) => /^Report Lena K\./.test(t)) && items.some((t) => /^Block Lena K\./.test(t)), items.join(' | '));
     await jpeg(p, 'session-more');
+    await c.close();
+  }
+
+  // 5a. The same on a desktop: the session sheet at full height in its left column.
+  {
+    const { ctx: c, page: p } = await open(`/session/${LENA_ID}`, { w: 1280, h: 800 });
+    await p.waitForSelector(`[data-sheet="session"] [data-glass-session="${LENA_ID}"]`);
+    await sleep(1600);
+    const o = await p.$eval('[data-sheet="session"]', (e) => {
+      const r = e.getBoundingClientRect();
+      return { detent: e.getAttribute('data-detent'), left: Math.round(r.left), width: Math.round(r.width) };
+    });
+    check('Session sheet, desktop: full height, a left column', o.detent === 'full' && o.width < 640, `${o.detent}; left ${o.left}, width ${o.width}`);
+    await jpeg(p, 'session-desktop', 72);
     await c.close();
   }
 
