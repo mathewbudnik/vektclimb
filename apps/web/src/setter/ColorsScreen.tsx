@@ -7,51 +7,32 @@ import { familyOfName, type Clash, type ColorFamily, type SetterColor } from '@v
 import { call, useRefreshSetter, useSetterGym } from './api';
 import { retireAsk, retireMessage } from './colors';
 import { GRADES, gradeLabel } from './grades';
-import { pill } from '../design/pill';
-import { Note, SetterShell, primary } from './SetterShell';
+import { RemixIcon } from '../design/remixIcons';
+import { Btn, Field, Segmented, caption, input, rowLight, rows, sectionTitle, select, switchInput } from './fields';
+import { Note, SetterShell } from './SetterShell';
+import { Sheet } from './Sheet';
 import { Swatch } from './Swatch';
-
-const input = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-2 text-[16px] outline-none focus:border-fg';
 
 type Draft = { name: string; hex: string; hex2: string | null; gradeStart: number | null; gradeEnd: number | null; sort: number; family: ColorFamily | null };
 const draftOf = (c: SetterColor): Draft => ({ name: c.name, hex: c.hex, hex2: c.hex2, gradeStart: c.gradeStart, gradeEnd: c.gradeEnd, sort: c.sort, family: c.family });
+/** A native colour well dressed as the kit's inset field. */
+const well = 'h-11 w-14 shrink-0 cursor-pointer rounded-[12px] bg-white/[0.06] p-1 ring-1 ring-white/[0.1] ring-inset';
 
 function GradeSelect({ label, value, onChange }: { label: string; value: number | null; onChange: (n: number | null) => void }) {
   return (
-    <label className="flex flex-col gap-1 text-[13px] font-semibold text-fg-muted">
-      {label}
-      <select className={input} value={value ?? ''} onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))}>
+    <Field label={label}>
+      <select className={select} value={value ?? ''} onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))}>
         <option value="">—</option>
         {GRADES.map((n) => (
           <option key={n} value={n}>{gradeLabel(n)}</option>
         ))}
       </select>
-    </label>
+    </Field>
   );
 }
 
 const FAMILIES: ColorFamily[] = ['warm', 'cool', 'neutral'];
-
-function FamilyControl({ value, onChange }: { value: ColorFamily; onChange: (f: ColorFamily) => void }) {
-  return (
-    <fieldset className="flex flex-col gap-1 text-[13px] font-semibold text-fg-muted">
-      <legend className="mb-1">Family</legend>
-      <div className="flex gap-1">
-        {FAMILIES.map((f) => (
-          <button
-            key={f}
-            type="button"
-            aria-pressed={value === f}
-            className={`min-h-11 flex-1 rounded-lg border px-2 text-[15px] capitalize ${value === f ? 'border-fg bg-tile text-fg' : 'border-hair-strong text-fg-muted'}`}
-            onClick={() => onChange(f)}
-          >
-            {f}
-          </button>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
+const FAMILY_NAMES: Record<ColorFamily, string> = { warm: 'Warm', cool: 'Cool', neutral: 'Neutral' };
 
 function ColorForm({ start, onSave, onCancel, label }: { start: Draft; onSave: (d: Omit<Draft, 'family'> & { family?: ColorFamily }) => Promise<void>; onCancel?: () => void; label: string }) {
   const [d, setD] = useState(start);
@@ -69,42 +50,39 @@ function ColorForm({ start, onSave, onCancel, label }: { start: Draft; onSave: (
     }
   };
   return (
-    <div className="grid grid-cols-[3rem_1fr] gap-x-3 gap-y-2 lg:grid-cols-[3rem_minmax(8rem,1fr)_14rem_6rem_6rem_6rem_5rem_auto] lg:items-end">
-      <div className="row-span-4 flex flex-col gap-1 lg:row-span-1">
-        <input aria-label="Colour" type="color" className="h-11 w-12 rounded-lg border border-hair-strong bg-bg" value={d.hex} onChange={(e) => setD({ ...d, hex: e.target.value })} />
-        <label className="flex min-h-11 items-center gap-1.5 text-[13px] text-fg-muted">
-          <input type="checkbox" className="size-5" checked={d.hex2 != null} onChange={(e) => setD({ ...d, hex2: e.target.checked ? '#000000' : null })} />
-          2nd
+    <div className="flex flex-col gap-4">
+      <div className="flex items-end gap-3">
+        <input aria-label="Colour" type="color" className={well} value={d.hex} onChange={(e) => setD({ ...d, hex: e.target.value })} />
+        <div className="min-w-0 flex-1">
+          <Field label="Name">
+            <input className={input} maxLength={30} value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} />
+          </Field>
+        </div>
+      </div>
+      <div className="flex min-h-[50px] items-center gap-3 rounded-[14px] bg-white/[0.06] px-4">
+        <label className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-3 text-[16px]">
+          Two colours
+          <input type="checkbox" className={switchInput} checked={d.hex2 != null} onChange={(e) => setD({ ...d, hex2: e.target.checked ? '#000000' : null })} />
         </label>
-        {d.hex2 != null && (
-          <input aria-label="Second colour" type="color" className="h-11 w-12 rounded-lg border border-hair-strong bg-bg" value={d.hex2} onChange={(e) => setD({ ...d, hex2: e.target.value })} />
-        )}
+        {d.hex2 != null && <input aria-label="Second colour" type="color" className={well} value={d.hex2} onChange={(e) => setD({ ...d, hex2: e.target.value })} />}
       </div>
-      <label className="flex flex-col gap-1 text-[13px] font-semibold text-fg-muted">
-        Name
-        <input className={input} maxLength={30} value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} />
-      </label>
-      <div className="col-start-2 lg:col-start-auto">
-        <FamilyControl value={d.family ?? familyOfName(d.name)} onChange={(family) => setD({ ...d, family })} />
-      </div>
-      <div className="grid grid-cols-3 gap-2 lg:contents">
+      <fieldset className="flex min-w-0 flex-col">
+        <legend className={`pb-1.5 ${caption}`}>Family</legend>
+        <Segmented label="Family" value={d.family ?? familyOfName(d.name)} options={FAMILIES.map((f) => ({ value: f, label: FAMILY_NAMES[f] }))} onChange={(family) => setD({ ...d, family })} />
+      </fieldset>
+      <div className="grid grid-cols-3 gap-2">
         <GradeSelect label="From" value={d.gradeStart} onChange={(n) => setD({ ...d, gradeStart: n })} />
         <GradeSelect label="To" value={d.gradeEnd} onChange={(n) => setD({ ...d, gradeEnd: n })} />
-        <label className="flex flex-col gap-1 text-[13px] font-semibold text-fg-muted">
-          Order
+        <Field label="Order">
           <input className={input} inputMode="numeric" value={d.sort} onChange={(e) => setD({ ...d, sort: Number(e.target.value.replace(/\D/g, '')) || 0 })} />
-        </label>
+        </Field>
       </div>
-      <div className="col-start-2 flex items-center gap-3 lg:col-start-auto">
-        <button type="button" className={`${primary} min-h-11 px-4`} disabled={busy || !d.name.trim()} onClick={save}>
+      {failed && <p className="text-[13px] text-ink-vermilion-text" role="alert">Didn’t save</p>}
+      <div className="flex gap-2">
+        {onCancel && <Btn onClick={onCancel}>Cancel</Btn>}
+        <Btn kind="fill" className="flex-1" disabled={busy || !d.name.trim()} onClick={save}>
           {label}
-        </button>
-        {onCancel && (
-          <button type="button" className="min-h-11 rounded-full px-3 text-[15px] font-semibold text-fg-muted" onClick={onCancel}>
-            Cancel
-          </button>
-        )}
-        {failed && <span className="text-[13px] text-ink-vermilion-text" role="alert">Didn’t save</span>}
+        </Btn>
       </div>
     </div>
   );
@@ -129,41 +107,44 @@ function ClashSection({ slug, colors, readOnly = false }: { slug: string; colors
     }
   };
   const pick = (label: string, value: string, set: (v: string) => void) => (
-    <label className="flex flex-col gap-1 text-[13px] font-semibold text-fg-muted">
-      {label}
-      <select className={input} value={value} onChange={(e) => set(e.target.value)}>
+    <Field label={label}>
+      <select className={select} value={value} onChange={(e) => set(e.target.value)}>
         <option value="">—</option>
         {colors.map((c) => (
           <option key={c.id} value={c.id}>{c.name}</option>
         ))}
       </select>
-    </label>
+    </Field>
   );
+  const pairs = clashes.data ?? [];
   return (
-    <section className="border-t border-hair px-4 py-4 lg:px-8" aria-labelledby="clash-title">
-      <h2 id="clash-title" className="mb-1 text-[17px] font-semibold">Hard to tell apart</h2>
-      <p className="mb-3 text-[13px] text-fg-muted">Setting these two on one wall raises a warning.</p>
-      <ul className="mb-3 divide-y divide-hair">
-        {(clashes.data ?? []).map((p) => (
-          <li key={`${p.a}:${p.b}`} className="flex items-center justify-between gap-3 py-2 text-[15px]">
-            <span>{nameOf(p.a)} and {nameOf(p.b)}</span>
-            {!readOnly && (
-              <button type="button" className="min-h-11 rounded-full px-3 text-[15px] font-semibold text-fg-muted" aria-label={`Remove ${nameOf(p.a)} and ${nameOf(p.b)}`} onClick={() => write('DELETE', p)}>
-                Remove
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
-      {clashes.isError && <p className="mb-3 text-[15px] text-ink-vermilion-text" role="alert">The pairs didn’t load.</p>}
-      {clashes.data?.length === 0 && <p className="mb-3 text-[15px] text-fg-muted">No pairs yet.</p>}
+    <section className="flex flex-col gap-3 px-4 pt-8 pb-4 lg:px-8" aria-labelledby="clash-title">
+      <div>
+        <h2 id="clash-title" className={sectionTitle}>Hard to tell apart</h2>
+        <p className="mt-1 text-[13px] text-fg-muted">Setting these two on one wall raises a warning.</p>
+      </div>
+      {pairs.length > 0 && (
+        <ul className={rows}>
+          {pairs.map((p) => (
+            <li key={`${p.a}:${p.b}`} className="flex min-h-[50px] items-center justify-between gap-3 px-4 text-[16px]">
+              <span className="min-w-0 truncate">{nameOf(p.a)} and {nameOf(p.b)}</span>
+              {!readOnly && (
+                <button type="button" className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-fg-muted active:bg-white/10" aria-label={`Remove ${nameOf(p.a)} and ${nameOf(p.b)}`} onClick={() => write('DELETE', p)}>
+                  <RemixIcon name="close" className="size-5" />
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {clashes.isError && <p className="text-[15px] text-ink-vermilion-text" role="alert">The pairs didn’t load.</p>}
+      {clashes.data?.length === 0 && <p className="text-[15px] text-fg-muted">No pairs yet.</p>}
       {!readOnly && (
         <div className="grid grid-cols-2 gap-2 lg:max-w-xl lg:grid-cols-[1fr_1fr_auto] lg:items-end">
           {pick('First colour', a, setA)}
           {pick('Second colour', b, setB)}
-          <button
-            type="button"
-            className={`${primary} col-span-2 min-h-11 px-4 lg:col-span-1`}
+          <Btn
+            className="col-span-2 lg:col-span-1"
             disabled={!a || !b || a === b}
             onClick={async () => {
               if (await write('POST', { a, b })) {
@@ -172,17 +153,18 @@ function ClashSection({ slug, colors, readOnly = false }: { slug: string; colors
               }
             }}
           >
+            <RemixIcon name="add" className="size-5" />
             Add pair
-          </button>
+          </Btn>
         </div>
       )}
-      {failed && <p className="mt-2 text-[13px] text-ink-vermilion-text" role="alert">Didn’t save</p>}
+      {failed && <p className="text-[13px] text-ink-vermilion-text" role="alert">Didn’t save</p>}
     </section>
   );
 }
 
-/** The Retire button of a colour's row; asks in place before it calls the worker. */
-function RetireColor({ slug, color }: { slug: string; color: SetterColor }) {
+/** The Retire button of a colour's sheet; asks in place before it calls the worker. */
+function RetireColor({ slug, color, onDone }: { slug: string; color: SetterColor; onDone: () => void }) {
   const refresh = useRefreshSetter();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -193,6 +175,7 @@ function RetireColor({ slug, color }: { slug: string; color: SetterColor }) {
     try {
       await call('DELETE', `/gyms/${slug}/colors/${color.id}`);
       await refresh();
+      onDone();
     } catch (e) {
       setProblem(retireMessage(e, color.name));
       setAsking(false);
@@ -201,27 +184,41 @@ function RetireColor({ slug, color }: { slug: string; color: SetterColor }) {
   };
   if (!asking)
     return (
-      <div className="mt-3 flex flex-col gap-2">
+      <div className="flex flex-col gap-2">
         <div>
-          <button type="button" className={pill} aria-label={`Retire ${color.name}`} onClick={() => { setProblem(null); setAsking(true); }}>
+          <Btn kind="danger" aria-label={`Retire ${color.name}`} onClick={() => { setProblem(null); setAsking(true); }}>
             Retire
-          </button>
+          </Btn>
         </div>
         {problem && <p className="text-[15px] text-ink-vermilion-text" role="alert">{problem}</p>}
       </div>
     );
   return (
-    <div className="mt-3 flex flex-col gap-2" role="group" aria-label={`Retire ${color.name}`}>
+    <div className="flex flex-col gap-2" role="group" aria-label={`Retire ${color.name}`}>
       <p className="text-[15px]">{retireAsk(color.name)}</p>
       <div className="flex gap-2">
-        <button type="button" className={`${pill} text-ink-vermilion-text`} disabled={busy} onClick={() => void retire()}>
+        <Btn kind="danger" disabled={busy} onClick={() => void retire()}>
           Retire {color.name.toLowerCase()}
-        </button>
-        <button type="button" className={pill} disabled={busy} onClick={() => setAsking(false)}>
+        </Btn>
+        <Btn disabled={busy} onClick={() => setAsking(false)}>
           Keep it
-        </button>
+        </Btn>
       </div>
     </div>
+  );
+}
+
+/** A colour's row: its swatch, name, family and grade range. */
+function ColorFace({ c }: { c: SetterColor }) {
+  return (
+    <>
+      <Swatch color={c} />
+      <span className="min-w-0 flex-1 truncate text-[16px]">{c.name}</span>
+      <span className="shrink-0 text-[13px] text-fg-muted">
+        {FAMILY_NAMES[c.family]}
+        {c.gradeStart != null && ` · ${gradeLabel(c.gradeStart)}–${gradeLabel(c.gradeEnd)}`}
+      </span>
+    </>
   );
 }
 
@@ -230,22 +227,21 @@ export function ColorsScreen() {
   const gym = useSetterGym(slug);
   const refresh = useRefreshSetter();
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null); // the colour open in a sheet
 
   if (gym.isPending) return <SetterShell title="Colours"><Note>Loading…</Note></SetterShell>;
   if (gym.isError || !gym.data) return <SetterShell title="Colours"><Note>You don’t have access to this gym.</Note></SetterShell>;
   const g = gym.data;
   const shell = { slug: g.slug, name: g.name, role: g.role };
+  const open = editing ? g.colors.find((c) => c.id === editing) : undefined;
   if (g.role !== 'admin') {
     return (
       <SetterShell gym={shell} title="Colours">
         <p className="px-4 py-3 text-[15px] text-fg-muted lg:px-8">Only a head setter can change these.</p>
-        <ul className="divide-y divide-hair">
+        <ul className={`mx-4 lg:mx-8 ${rows}`}>
           {g.colors.map((c) => (
-            <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-[15px] lg:px-8">
-              <Swatch color={c} />
-              <span className="font-semibold">{c.name}</span>
-              <span className="capitalize text-fg-muted">{c.family}</span>
-              {c.gradeStart != null && <span className="text-fg-muted">{gradeLabel(c.gradeStart)}–{gradeLabel(c.gradeEnd)}</span>}
+            <li key={c.id} className="flex min-h-[50px] items-center gap-3 px-4">
+              <ColorFace c={c} />
             </li>
           ))}
         </ul>
@@ -260,14 +256,16 @@ export function ColorsScreen() {
       title="Colours"
       action={
         !adding && (
-          <button type="button" className={`${primary} px-4`} onClick={() => setAdding(true)}>
+          <Btn kind="fill" className="px-4" onClick={() => setAdding(true)}>
+            <RemixIcon name="add" className="size-5" />
             Add
-          </button>
+          </Btn>
         )
       }
     >
       {adding && (
-        <div className="border-b border-hair bg-tile px-4 py-4 lg:px-8">
+        <Sheet label="New colour" onClose={() => setAdding(false)}>
+          <h2 className="type-title">New colour</h2>
           <ColorForm
             label="Add colour"
             onCancel={() => setAdding(false)}
@@ -278,28 +276,38 @@ export function ColorsScreen() {
               setAdding(false);
             }}
           />
-        </div>
+        </Sheet>
       )}
-      <ul className="divide-y divide-hair">
+      <ul className={`mx-4 mt-3 lg:mx-8 ${rows}`}>
         {g.colors.map((c) => (
-          <li key={`${c.id}:${c.name}:${c.hex}:${c.hex2}:${c.gradeStart}:${c.gradeEnd}:${c.sort}`} className="px-4 py-4 lg:px-8">
-            <p className="mb-2 flex items-center gap-2 text-[15px] font-semibold">
-              <Swatch color={c} />
-              {c.name}
-              {c.gradeStart != null && <span className="font-normal text-fg-muted">{gradeLabel(c.gradeStart)}–{gradeLabel(c.gradeEnd)}</span>}
-            </p>
-            <ColorForm
-              label="Save"
-              start={draftOf(c)}
-              onSave={async (d) => {
-                await call('PUT', `/gyms/${slug}/colors/${c.id}`, d);
-                await refresh();
-              }}
-            />
-            <RetireColor slug={slug} color={c} />
+          <li key={c.id}>
+            <button type="button" aria-label={`Edit ${c.name}`} onClick={() => setEditing(c.id)} {...rowLight} className="vekt-glass-row flex min-h-[50px] w-full cursor-pointer items-center gap-3 px-4 text-left">
+              <ColorFace c={c} />
+              <RemixIcon name="arrowRightS" className="size-5 shrink-0 text-[#6F6E76]" />
+            </button>
           </li>
         ))}
       </ul>
+      {open && (
+        <Sheet label={`Edit ${open.name}`} onClose={() => setEditing(null)}>
+          <h2 className="flex items-center gap-3 type-title">
+            <Swatch color={open} />
+            {open.name}
+          </h2>
+          <ColorForm
+            key={`${open.id}:${open.name}:${open.hex}:${open.hex2}:${open.gradeStart}:${open.gradeEnd}:${open.sort}`}
+            label="Save"
+            onCancel={() => setEditing(null)}
+            start={draftOf(open)}
+            onSave={async (d) => {
+              await call('PUT', `/gyms/${slug}/colors/${open.id}`, d);
+              await refresh();
+              setEditing(null);
+            }}
+          />
+          <RetireColor slug={slug} color={open} onDone={() => setEditing(null)} />
+        </Sheet>
+      )}
       {g.colors.length > 1 && <ClashSection slug={slug} colors={g.colors} />}
       {g.colors.length === 0 && !adding && <Note>No colours yet. Running the gym in VEKT copies Plastic’s colours over.</Note>}
     </SetterShell>

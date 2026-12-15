@@ -2,9 +2,8 @@
 // as is" don't change. All or none: if someone saved one of the climbs meanwhile, nothing is written.
 import { useState } from 'react';
 import { STATUS_NAMES, type EditMany, type SetterColor, type SetterStaff, type WallKind } from '@vekt/shared';
-import { Choice, chip, fromDay, select } from '../fields';
+import { Btn, CheckRow, Choice, caption, fromDay, rows, select, switchInput } from '../fields';
 import { gradeLabel, gradesFor, nClimbs } from '../grades';
-import { primary } from '../SetterShell';
 import { Sheet } from '../Sheet';
 
 export type Change = EditMany['set'];
@@ -30,10 +29,18 @@ export function BulkEditSheet({ count, planned, colors, staff, busy, error, onAp
   const [setters, setSetters] = useState<string[] | null>(null);
   const [date, setDate] = useState('');
   const change = changeOf({ status, color, grade, setters, date });
-  const label = 'flex flex-col gap-1 text-[15px] font-semibold';
+  const label = `flex flex-col gap-1.5 ${caption}`;
+  const footer = (
+    <div className="flex gap-2">
+      <Btn onClick={onClose}>Cancel</Btn>
+      <Btn kind="fill" className="flex-1" disabled={busy || !change} onClick={() => change && onApply(change)}>
+        Save {nClimbs(count)}
+      </Btn>
+    </div>
+  );
   return (
-    <Sheet label="Edit climbs" onClose={onClose}>
-      <h2 className="text-[17px] font-semibold">Edit {nClimbs(count)}</h2>
+    <Sheet label="Edit climbs" onClose={onClose} footer={footer}>
+      <h2 className="type-title">Edit {nClimbs(count)}</h2>
       <p className="text-[15px] text-fg-muted">Only the fields you change are saved, on every picked climb.</p>
       <Choice label="Status" value={status} options={[{ value: KEEP, label: 'Leave as is' }, ...Object.entries(STATUS_NAMES).map(([n, name]) => ({ value: n, label: name }))]} onChange={setStatus} />
       {planned ? (
@@ -55,21 +62,20 @@ export function BulkEditSheet({ count, planned, colors, staff, busy, error, onAp
           />
         </>
       )}
-      <fieldset className="flex flex-col gap-2">
-        <legend className="text-[15px] font-semibold">Setters</legend>
-        <label className="flex min-h-11 items-center gap-2 text-[15px]">
-          <input type="checkbox" className="size-5" checked={setters !== null} onChange={(e) => setSetters(e.target.checked ? [] : null)} />
-          Change setters
-        </label>
-        {setters !== null && (
-          <div className="flex flex-wrap gap-2">
-            {staff.map((s) => (
-              <button key={s.id} type="button" className={chip} aria-pressed={setters.includes(s.id)} onClick={() => setSetters(setters.includes(s.id) ? setters.filter((x) => x !== s.id) : [...setters, s.id])}>
+      <fieldset className="flex flex-col">
+        <legend className={`pb-1.5 ${caption}`}>Setters</legend>
+        <div className={rows}>
+          <label className="flex min-h-[50px] cursor-pointer items-center justify-between gap-3 px-4 text-[16px]">
+            Change setters
+            <input type="checkbox" className={switchInput} checked={setters !== null} onChange={(e) => setSetters(e.target.checked ? [] : null)} />
+          </label>
+          {setters !== null &&
+            staff.map((s) => (
+              <CheckRow key={s.id} checked={setters.includes(s.id)} onTap={() => setSetters(setters.includes(s.id) ? setters.filter((x) => x !== s.id) : [...setters, s.id])}>
                 {s.name}
-              </button>
+              </CheckRow>
             ))}
-          </div>
-        )}
+        </div>
       </fieldset>
       <label className={label}>
         Date set
@@ -77,12 +83,6 @@ export function BulkEditSheet({ count, planned, colors, staff, busy, error, onAp
         <span className="text-[13px] font-normal text-fg-muted">Empty leaves each climb’s date as it is.</span>
       </label>
       {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
-      <button type="button" className={primary} disabled={busy || !change} onClick={() => change && onApply(change)}>
-        Save {nClimbs(count)}
-      </button>
-      <button type="button" className="min-h-11 text-[15px] font-semibold text-fg-muted" onClick={onClose}>
-        Cancel
-      </button>
     </Sheet>
   );
 }
