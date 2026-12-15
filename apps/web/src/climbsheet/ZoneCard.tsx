@@ -12,7 +12,7 @@ import { RemixIcon } from '../design/remixIcons';
 import { graded } from '../map/model';
 import { useSent } from '../sent/useSent';
 import { useMe } from '../session';
-import { gradeText } from './climbFacts';
+import { gradeRange, gradeText } from './climbFacts';
 import { ClimbRow } from './pages';
 import { zoneAccent } from './zoneTint';
 import '../design/glass.css';
@@ -63,7 +63,7 @@ export function ZoneCard({ wallId, anchor, onClose, onOpenClimb }: { wallId: str
   const byGrade = [...list].sort((a, b) => (a.gradeNumeric ?? 0) - (b.gradeNumeric ?? 0));
   const lo = byGrade[0];
   const hi = byGrade.at(-1);
-  const range = lo && hi ? (lo.gradeNumeric === hi.gradeNumeric ? gradeText(lo.grade, lo.gradeNumeric) : `${gradeText(lo.grade, lo.gradeNumeric)}–${gradeText(hi.grade, hi.gradeNumeric)}`) : '—';
+  const range = lo && hi ? gradeRange(gradeText(lo.grade, lo.gradeNumeric), gradeText(hi.grade, hi.gradeNumeric)) : '—';
   const set = wall?.setStartedAt ? new Date(wall.setStartedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—';
   const dot = wall ? zoneAccent(slug, wall.name) : null;
 

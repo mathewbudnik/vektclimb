@@ -2,10 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { GymPayload } from '@vekt/shared';
 import { shownGym } from '../map/model';
 import fixture from '../../e2e/fixtures/sst-gym.json';
-import { climbStats, colourName, gradeText, otherClimbs, sendsText, setAgo, youStatus } from './climbFacts';
-
-const DAY = 864e5;
-const NOW = Date.UTC(2026, 11, 14, 20);
+import { climbStats, colourName, gradeRange, gradeText, otherClimbs, sendsText, setAgo, youStatus } from './climbFacts';
 
 describe('the rating rule (owner 2026-12-14)', () => {
   const stats = (crowd: Parameters<typeof climbStats>[0]['crowd']) => climbStats({ weekSends: 6, you: 'Not yet', crowd });
@@ -57,11 +54,21 @@ describe('header words', () => {
     expect(gradeText('5.10a', 10)).toBe('5.10a');
   });
 
-  it('says how long ago the wall was set', () => {
-    expect(setAgo(NOW - 3 * 3600e3, NOW)).toBe('set today');
-    expect(setAgo(NOW - DAY - 60e3, NOW)).toBe('set 1 day ago');
-    expect(setAgo(NOW - 12 * DAY, NOW)).toBe('set 12 days ago');
-    expect(setAgo(null, NOW)).toBeNull();
+  it('says how long ago the wall was set, in calendar days on the phone', () => {
+    const at = (month: number, day: number, hour: number, min = 0) => new Date(2026, month, day, hour, min).getTime();
+    const now = at(11, 15, 0, 14); // 14 minutes past midnight, Tuesday 15 December
+    expect(setAgo(at(11, 15, 0, 5), now)).toBe('set today');
+    expect(setAgo(at(11, 14, 21), now)).toBe('set 1 day ago'); // last night, three hours back
+    expect(setAgo(at(11, 3, 10), at(11, 15, 9))).toBe('set 12 days ago'); // less than 12 whole days, 12 dates
+    expect(setAgo(at(9, 18, 20, 33), now)).toBe('set 58 days ago'); // 18 October, as the zone card shows it; clocks went back on the way
+    expect(setAgo(null, now)).toBeNull();
+  });
+
+  it("writes a zone's grade range with the V once, as the zone card does", () => {
+    expect(gradeRange('V1', 'V7')).toBe('V1–7');
+    expect(gradeRange('V0', 'V10')).toBe('V0–10');
+    expect(gradeRange('V3', 'V3')).toBe('V3');
+    expect(gradeRange('5.9', '5.11a')).toBe('5.9–5.11a');
   });
 });
 

@@ -13,12 +13,26 @@ export const colourName = (hex: string): string => COLOUR_NAME[familyOf(hex)];
 /** The grade on the chip, as the map's marks write it: "V?" with a number reads V and the number; anything else as set (ropes too). */
 export const gradeText = (grade: string, gradeNumeric: number | null): string => (grade === 'V?' && gradeNumeric !== null ? `V${gradeNumeric}` : grade);
 
-const DAY = 864e5;
+/** "V1–7": a zone's lowest and highest grade with the V written once, as R7's zone card writes it; one grade alone as it is. */
+export function gradeRange(lo: string, hi: string): string {
+  if (lo === hi) return lo;
+  return lo.startsWith('V') && /^V\d/.test(hi) ? `${lo}–${hi.slice(1)}` : `${lo}–${hi}`;
+}
 
-/** "set 12 days ago", from the climb's set date; null when it has none. */
+const DAY = 864e5;
+/** The calendar day a moment falls on, in the phone's time zone, as a count of days (daylight saving cannot shift it). */
+const dayOf = (ms: number) => {
+  const d = new Date(ms);
+  return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY;
+};
+
+/**
+ * "set 12 days ago", in calendar days from the set date, so it agrees with the date the zone card shows (a wall set last
+ * night reads "set 1 day ago" this morning); null when it has none.
+ */
 export function setAgo(setDate: number | null | undefined, now: number): string | null {
   if (!setDate) return null;
-  const days = Math.max(0, Math.floor((now - setDate) / DAY));
+  const days = Math.max(0, dayOf(now) - dayOf(setDate));
   return days === 0 ? 'set today' : `set ${days} ${days === 1 ? 'day' : 'days'} ago`;
 }
 
