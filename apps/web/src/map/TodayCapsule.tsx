@@ -2,6 +2,7 @@
 // Counted from GET /api/me/weeks, which has no per-day tries, so tries are not shown. Nothing when signed out or before the first send of the day.
 import { Link } from '@tanstack/react-router';
 import { sessionId } from '@vekt/shared';
+import { Glass } from '../design/GlassButton';
 import { useGym } from '../gym/GymContext';
 import { useMe } from '../session';
 import { useWeeks } from '../sessions/useWeeks';
@@ -19,8 +20,16 @@ export function TodayCapsule() {
   const sends = today?.ascentIds.length ?? 0;
   if (!today || sends === 0) return null;
   return (
-    <Link to="/session/$id" params={{ id: sessionId(me.data.id, slug, today.day) }} data-today-capsule className="vekt-press vekt-cap-today text-[14px] font-medium whitespace-nowrap text-fg tabular-nums">
-      Today · {sends} {sends === 1 ? 'send' : 'sends'}
-    </Link>
+    // A glass capsule on phones (design/glass.css .vekt-glass-m); plain text in the wide screen's bar.
+    <Glass as="span" mobileOnly className="vekt-cap-today px-0!">
+      <Link
+        to="/session/$id"
+        params={{ id: sessionId(me.data.id, slug, today.day) }}
+        data-today-capsule
+        className="flex h-full items-center px-3.5 text-[14px] font-medium whitespace-nowrap text-fg tabular-nums"
+      >
+        Today · {sends} {sends === 1 ? 'send' : 'sends'}
+      </Link>
+    </Glass>
   );
 }

@@ -1,0 +1,228 @@
+/*
+ * The glass kit (owner, 2026-12-14: "If we can start applying this throughout the app"). Ported from the halftone-map
+ * lab, round 8 at glass strength g=2 (lab/halftone-map/halftone-map.css, .r7-glass / .r8-menu / .r7-sheet under
+ * [data-glass='2']). References: Apple's Liquid Glass controls and menus, docs/reference/taste. The colours are the
+ * --gk-* tokens in styles/tokens.css. Unlayered, so it wins over utility classes.
+ *
+ *   .vekt-glass      a control's glass body: tint, blur, rim, sheen, lift, and a light under the finger
+ *   .vekt-glass-m    the same, on phones only (the map's top bar, which is a plain bar on a wide screen)
+ *   .vekt-glass-menu a menu or small card: thicker blur, lifted surface, inset hairlines between rows
+ *   .vekt-glass-sheet a sheet's body (not used yet)
+ * `data-pressed` on a control (design/press.ts) brightens it; `data-lens` means the Liquid Glass layer is its body.
+ */
+
+.vekt-glass,
+.vekt-glass-m {
+  position: relative;
+  isolation: isolate;
+  background-color: var(--gk-fill);
+  -webkit-backdrop-filter: var(--gk-blur);
+  backdrop-filter: var(--gk-blur);
+  border: 0;
+  box-shadow: var(--gk-lift);
+  color: var(--fg);
+  transition: background-color 160ms, box-shadow 160ms;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* The rim and sheen: a bright hairline on top, a soft one at the foot, light falling down the face. */
+.vekt-glass::before,
+.vekt-glass-m::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 1;
+  background: var(--gk-sheen);
+  box-shadow: var(--gk-rim);
+}
+/* The light under the finger, at --px / --py. */
+.vekt-glass::after,
+.vekt-glass-m::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 1;
+  background: radial-gradient(circle at var(--px, 50%) var(--py, 50%), var(--gk-finger), transparent 62%);
+  opacity: 0;
+  transition: opacity 220ms;
+}
+.vekt-glass[data-pressed],
+.vekt-glass-m[data-pressed] {
+  background-color: var(--gk-fill-press);
+  box-shadow: var(--gk-lift-press);
+}
+.vekt-glass[data-pressed]::after,
+.vekt-glass-m[data-pressed]::after {
+  opacity: 1;
+  transition-duration: 60ms;
+}
+.vekt-glass:focus-visible {
+  outline: 2px solid var(--accent-mark);
+  outline-offset: 3px;
+}
+/* Content sits over the lens layer and the sheen. */
+.vekt-glass > :not([data-glass-lens]),
+.vekt-glass-m > :not([data-glass-lens]) {
+  position: relative;
+  z-index: 2;
+}
+
+/* A pressable thing inside glass (the bell's link) does not also squeeze: the glass around it does the press. */
+.vekt-glass > .vekt-press:active,
+.vekt-glass-m > .vekt-press:active {
+  transform: none;
+}
+
+/* Lens controls: the Aceternity Liquid Glass layer is the body (refracts in Chromium; frosted in WebKit and Firefox). */
+.vekt-glass[data-lens],
+.vekt-glass-m[data-lens] {
+  background-color: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.vekt-glass[data-lens][data-pressed],
+.vekt-glass-m[data-lens][data-pressed] {
+  background-color: var(--gk-lens-press);
+}
+[data-glass-lens] {
+  position: absolute !important;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+[data-glass-lens][data-refract='false'] {
+  background-color: var(--gk-lens-fallback) !important;
+  -webkit-backdrop-filter: var(--gk-blur) !important;
+  backdrop-filter: var(--gk-blur) !important;
+}
+
+/* The top bar is a plain bar on a wide screen: no glass there. */
+@media (min-width: 1024px) {
+  .vekt-glass-m,
+  .vekt-glass-m[data-pressed],
+  .vekt-glass-m[data-lens][data-pressed] {
+    background-color: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+  .vekt-glass-m::before,
+  .vekt-glass-m::after,
+  .vekt-glass-m > [data-glass-lens] {
+    display: none;
+  }
+}
+
+/* The game-on map's HUD (screens/Map.tsx [data-map-hud]): the view switch's track and the crew legend on the same glass. */
+[data-map-hud] [data-map-view],
+[data-map-hud] [data-crew-legend] {
+  background-color: var(--gk-fill);
+  background-image: var(--gk-sheen);
+  -webkit-backdrop-filter: var(--gk-blur);
+  backdrop-filter: var(--gk-blur);
+  box-shadow: var(--gk-lift), var(--gk-rim);
+}
+
+/* ----- menus ----- */
+.vekt-glass-menu {
+  isolation: isolate;
+  background-color: var(--gk-menu-fill);
+  background-image: var(--gk-menu-sheen);
+  -webkit-backdrop-filter: var(--gk-menu-blur);
+  backdrop-filter: var(--gk-menu-blur);
+  box-shadow: var(--gk-menu-lift);
+  color: var(--fg);
+}
+/* A hairline between rows, inset from both edges. */
+.vekt-glass-sep {
+  position: relative;
+}
+.vekt-glass-sep::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 16px;
+  height: 0.5px;
+  background: var(--gk-hair);
+}
+/* Between groups: a darker full-width band. */
+.vekt-glass-group {
+  position: relative;
+  margin-top: 4px;
+  padding-top: 5px;
+}
+.vekt-glass-group::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1.5px;
+  background: var(--gk-group);
+  box-shadow: 0 0.5px 0 var(--gk-hair);
+}
+/* A row brightens under the finger, like the buttons. */
+.vekt-glass-row {
+  position: relative;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.vekt-glass-row::after {
+  content: '';
+  position: absolute;
+  inset: 0 6px;
+  border-radius: 12px;
+  pointer-events: none;
+  background: radial-gradient(circle at var(--px, 50%) var(--py, 50%), var(--gk-row-light), var(--gk-row-light-edge) 70%);
+  opacity: 0;
+  transition: opacity 200ms;
+}
+.vekt-glass-row[data-pressed]::after,
+.vekt-glass-row:focus-visible::after {
+  opacity: 1;
+  transition-duration: 50ms;
+}
+.vekt-glass-row:focus-visible {
+  outline: none;
+}
+/* Rows come in one after another as the menu opens. A CSS animation, so nothing keeps its own layer afterwards. */
+@keyframes vekt-glass-row-in {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+.vekt-glass-in {
+  animation: vekt-glass-row-in 180ms ease-out backwards;
+}
+
+/* ----- sheets (the surface only; design/sheetDetents.ts has the drag maths) ----- */
+.vekt-glass-sheet {
+  isolation: isolate;
+  background-color: var(--gk-sheet-fill);
+  -webkit-backdrop-filter: var(--gk-sheet-blur);
+  backdrop-filter: var(--gk-sheet-blur);
+  box-shadow: var(--gk-sheet-lift);
+  color: var(--fg);
+}
+.vekt-glass-grabber {
+  display: block;
+  width: 36px;
+  height: 5px;
+  margin: 6px auto 0;
+  border-radius: 999px;
+  background: var(--gk-grabber);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vekt-glass-in {
+    animation: none;
+  }
+}

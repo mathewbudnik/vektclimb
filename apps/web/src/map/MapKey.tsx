@@ -132,7 +132,7 @@ export function MapKey({ view, extra }: { view: MapView; extra?: ReactNode }) {
           aria-label="Map key"
           data-map-key
           style={room === undefined ? undefined : { maxHeight: `min(${room}px, 480px)` }}
-          className="absolute right-full bottom-0 z-20 mr-2 flex max-h-[480px] w-[min(288px,calc(100vw-5rem))] flex-col overflow-y-auto overscroll-contain rounded-xl border border-hair-strong bg-tile p-3.5 shadow-[0_8px_24px_rgb(0_0_0/0.12)]"
+          className="absolute right-full bottom-0 z-20 mr-2 flex max-h-[480px] w-[min(288px,calc(100vw-5rem))] flex-col overflow-y-auto overscroll-contain vekt-glass-menu rounded-[20px] p-3.5"
         >
           <MapKeyPanel view={view} extra={extra} />
         </div>
