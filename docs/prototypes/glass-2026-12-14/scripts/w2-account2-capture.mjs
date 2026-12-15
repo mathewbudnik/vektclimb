@@ -372,6 +372,12 @@ const shots = {
     await sleep(1200);
     await oldChrome(page, 'settings');
     await shot(page, 'settings');
+    if (!MAPFIRST) {
+      // The old page's import (its view, fed by the hook the sheet shares): unchanged.
+      await page.locator('[data-import]').scrollIntoViewIfNeeded();
+      await sleep(600);
+      await shot(page, 'settings-import');
+    }
     await ctx.close();
   },
   inbox: async () => {
