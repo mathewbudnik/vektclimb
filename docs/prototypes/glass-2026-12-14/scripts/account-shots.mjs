@@ -125,6 +125,10 @@ const shots = {
     await sleep(600);
     if (!(await page.getByRole('textbox', { name: 'Display name' }).isVisible())) errors.push('settings: Name page did not open');
     await shot(page, 'settings-name');
+    await page.route('**/api/me/profile', (r) => json(r, { ok: true }));
+    await page.getByRole('textbox', { name: 'Display name' }).fill('Mat B');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await page.locator('[data-name-status]', { hasText: 'Saved' }).waitFor({ timeout: 4000 }).catch(() => errors.push('settings: name save did not say Saved'));
     await page.getByRole('button', { name: 'Back' }).click();
     await sleep(600);
     const sw = page.getByRole('switch', { name: 'Show my name to everyone' });
@@ -156,6 +160,11 @@ const shots = {
     await row(page, 'Delete account').click();
     await sleep(800);
     await shot(page, 'settings-delete');
+    // Escape on a pushed page goes back a page, not out of the sheet.
+    await page.keyboard.press('Escape');
+    await sleep(600);
+    if (!(await row(page, 'Name').isVisible())) errors.push('settings: Escape on Delete did not go back to the list');
+    if (await page.locator('[data-account-closed]').count()) errors.push('settings: Escape on a pushed page closed the sheet');
     await page.getByRole('button', { name: 'Close' }).click();
     await sleep(700);
     if (!(await page.locator('[data-account-closed]').count())) errors.push('settings: Close did not close the sheet');
@@ -175,9 +184,28 @@ const shots = {
     await page.waitForSelector('[data-thread-comment]');
     await sleep(700);
     await shot(page, 'inbox-thread');
+    await page.route('**/api/sessions/**/comments', (r) =>
+      r.request().method() === 'POST'
+        ? json(r, { id: 'k9', author: person('u1', 'Mathew', 'aqua'), body: r.request().postDataJSON().body, at: Date.now(), own: true })
+        : r.fallback(),
+    );
+    await sheet(page).getByRole('textbox').fill('Heel hook, then a big move left.');
+    await sheet(page).getByRole('button', { name: 'Post' }).click();
+    await sheet(page).getByText('Heel hook, then a big move left.').waitFor({ timeout: 4000 }).catch(() => errors.push('inbox: posted reply did not show'));
+    await sleep(400);
+    await shot(page, 'inbox-thread-posted');
     await page.getByRole('button', { name: 'Back' }).click();
     await sleep(600);
     if ((await sheet(page).locator('[data-inbox-item]').count()) !== INBOX.items.length) errors.push('inbox: list did not come back after Back');
+    await sheet(page).locator('[data-inbox-item="comment"]').click();
+    await page.waitForSelector('[data-thread-comment]');
+    await sleep(500);
+    await page.keyboard.press('Escape');
+    await sleep(600);
+    if ((await sheet(page).locator('[data-inbox-item]').count()) !== INBOX.items.length) errors.push('inbox: Escape in a thread did not go back to the list');
+    await page.keyboard.press('Escape');
+    await sleep(600);
+    if (!(await page.locator('[data-account-closed]').count())) errors.push('inbox: Escape at the list did not close the sheet');
     await ctx.close();
   },
   'inbox-empty': async () => {
@@ -219,6 +247,84 @@ const shots = {
     await fits(page, 'onboarding-howto');
     await shot(page, 'onboarding-howto');
     await ctx.close();
+  },
+  'settings-signout': async () => {
+    const { ctx, page } = await open('/lab/preview/account?s=settings&bg=1');
+    await ready(page);
+    let signedIn = true;
+    await page.route('**/api/auth/sign-out', (r) => ((signedIn = false), json(r, { success: true })));
+    await page.route('**/api/me?gym=*', (r) => (signedIn ? json(r, ME) : json(r, { error: 'unauthorized' }, 401)));
+    // Signing out posts sign-out, refreshes who is signed in and closes the sheet.
+    await row(page, 'Sign out').click();
+    await page.locator('[data-account-closed]').waitFor({ timeout: 5000 }).catch(() => errors.push('settings: Sign out did not close the sheet'));
+    if (signedIn) errors.push('settings: Sign out did not post sign-out');
+    await ctx.close();
+  },
+  'onboarding-howto-23': async () => {
+    const { ctx, page } = await open('/onboarding');
+    await page.getByRole('heading', { name: 'Log your sends' }).waitFor();
+    await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByRole('heading', { name: 'Take walls' }).waitFor();
+    await sleep(900);
+    await fits(page, 'onboarding-howto-2');
+    await shot(page, 'onboarding-howto-2');
+    await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByRole('heading', { name: 'Play every week' }).waitFor();
+    await sleep(900);
+    await fits(page, 'onboarding-howto-3');
+    await shot(page, 'onboarding-howto-3');
+    await ctx.close();
+  },
+  'onboarding-code': async () => {
+    const { ctx, page } = await open('/onboarding', { me: null });
+    await page.route('**/api/auth/email-otp/send-verification-otp', (r) => json(r, { success: true }));
+    await page.getByRole('heading', { name: 'Sign in' }).waitFor();
+    await page.getByRole('textbox', { name: 'Email' }).fill('climber@example.com');
+    await page.getByRole('button', { name: 'Email me a code' }).click();
+    await page.getByRole('button', { name: 'Use a different email' }).waitFor({ timeout: 5000 });
+    await sleep(900);
+    await shot(page, 'onboarding-code');
+    await ctx.close();
+  },
+  'delete-page': async () => {
+    const { ctx, page } = await open('/settings/delete');
+    await page.getByRole('heading', { name: 'Delete account' }).waitFor();
+    await sleep(800);
+    await shot(page, 'delete-page');
+    await ctx.close();
+  },
+  'privacy-end': async () => {
+    const { ctx, page } = await open('/privacy');
+    await page.getByRole('heading', { name: 'What VEKT stores' }).waitFor();
+    await sleep(500);
+    await page.locator('[data-plain-page] > div').evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await sleep(600);
+    // The last line of the page must clear the old shell's floating tab bar.
+    const gap = await page.evaluate(() => {
+      const els = [...document.querySelectorAll('[data-plain-page] p, [data-plain-page] li, [data-plain-page] a')];
+      const last = els.at(-1)?.getBoundingClientRect();
+      const tabs = document.querySelector('.vekt-shell-tabs')?.getBoundingClientRect();
+      return last && tabs ? tabs.top - last.bottom : null;
+    });
+    if (gap !== null && gap < 0) errors.push(`privacy: the last line sits ${-gap}px under the tab bar`);
+    console.log('privacy end: gap to tab bar', gap);
+    await shot(page, 'privacy-end');
+    await ctx.close();
+  },
+  desktop: async () => {
+    for (const [url, opts, name, ready] of [
+      ['/welcome', { me: null, welcomed: false, gym: null }, 'desktop-welcome', '[data-welcome]'],
+      ['/onboarding', { me: null, gym: null }, 'desktop-onboarding-gym', '[data-onboarding]'],
+      ['/onboarding', { me: { ...ME, displayName: '', birthYear: null, profileComplete: false, termsAccepted: false } }, 'desktop-onboarding-profile', '[data-onboarding]'],
+      ['/privacy', {}, 'desktop-privacy', '[data-plain-page]'],
+    ]) {
+      const { ctx, page } = await open(url, { ...opts, w: 1280, h: 800 });
+      await page.waitForSelector(ready);
+      await sleep(1100);
+      await shot(page, name);
+      await ctx.close();
+    }
   },
   agree: async () => {
     const { ctx, page } = await open('/agree', { me: { ...ME, termsAccepted: false } });
