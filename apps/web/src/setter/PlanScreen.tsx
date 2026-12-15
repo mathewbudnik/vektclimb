@@ -6,7 +6,8 @@
 import { Link, Navigate, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { checkDay, ropeCheckInput, type SetterColor, type SetterDay, type SetterDue, type SetterGym } from '@vekt/shared';
-import { pill } from '../design/pill';
+import { GlassButton } from '../design/GlassButton';
+import { RemixIcon } from '../design/remixIcons';
 import { SetterError, call, useRefreshSetter, useSetterDay, useSetterDue, useSetterFloor, useSetterGym, wallLabel } from './api';
 import { kindOf, useSetterRopes } from './apiRopes';
 import { dayLabel, dayOfMs } from './calendar';
@@ -18,9 +19,8 @@ import { GymFloorMap } from './GymFloorMap';
 import { WallView3D } from './WallView3D';
 import { openingAngle } from '../map/camera';
 import { lowerBlocked, planPayload, planSlots, prefillOf, spread, toDistribution, totalOf, type Counts } from './plan';
-import { tabClass } from './assignment';
-import { Note, SetterShell, primary } from './SetterShell';
-import { ViewSwitch } from './fields';
+import { Note, SetterShell } from './SetterShell';
+import { Btn, CheckBox, glassLink, rowLight, rows, sectionTitle, tab, ViewSwitch } from './fields';
 import { joinNames } from './wallList';
 import { GapLines, SpreadChart } from './SpreadChart';
 import { expectedOf, targetsFor } from './targets';
@@ -169,10 +169,13 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
 
   return (
     <div className="flex min-h-full flex-col">
-      <div className="flex items-center gap-1 border-b border-hair px-2 py-2 lg:px-6">
-        <button type="button" className="grid size-11 place-items-center text-[22px]" aria-label="Day before" onClick={() => stepDay(-1)}>‹</button>
-        <label className="relative flex min-h-11 flex-1 cursor-pointer items-center justify-center text-[17px] font-semibold">
+      <div className="flex items-center gap-2 px-4 pt-3 pb-2 lg:px-8">
+        <GlassButton lens={false} className="size-11 shrink-0" aria-label="Day before" onClick={() => stepDay(-1)}>
+          <RemixIcon name="arrowLeftS" className="size-6" />
+        </GlassButton>
+        <label className={`relative flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-1 ${sectionTitle}`}>
           {date === today ? `Today, ${dayLabel(date, 'weekday')}` : dayLabel(date, 'weekday')}
+          <RemixIcon name="caretDown" className="size-5 text-fg-muted" />
           <input
             type="date"
             aria-label="Pick a day"
@@ -181,28 +184,31 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
             onChange={(e) => e.target.value && (dirty ? setLeaveTo(e.target.value) : goTo(e.target.value))}
           />
         </label>
-        <button type="button" className="grid size-11 place-items-center text-[22px]" aria-label="Day after" onClick={() => stepDay(1)}>›</button>
+        <GlassButton lens={false} className="size-11 shrink-0" aria-label="Day after" onClick={() => stepDay(1)}>
+          <RemixIcon name="arrowRightS" className="size-6" />
+        </GlassButton>
       </div>
 
       {leaveTo && (
-        <div className="flex flex-wrap items-center gap-3 border-b border-hair px-4 py-3" role="alert">
+        <div className="mx-4 mb-2 flex flex-wrap items-center gap-3 rounded-[14px] bg-white/[0.06] px-4 py-3 lg:mx-8" role="alert">
           <p className="text-[15px] font-semibold">Leave this day? Your changes aren’t saved.</p>
           <div className="ml-auto flex gap-2">
-            <button type="button" className={pill} onClick={() => setLeaveTo(null)}>Stay</button>
-            <button type="button" className={pill} onClick={() => goTo(leaveTo)}>Leave</button>
+            <Btn onClick={() => setLeaveTo(null)}>Stay</Btn>
+            <Btn kind="danger" onClick={() => goTo(leaveTo)}>Leave</Btn>
           </div>
         </div>
       )}
 
-      <div role="tablist" aria-label="Walls being reset" className="flex overflow-x-auto border-b border-hair px-2 lg:px-6">
+      <div role="tablist" aria-label="Walls being reset" className="flex gap-2 overflow-x-auto px-4 py-2 lg:px-8">
         {pickedIds.map((id) => (
-          <button key={id} type="button" role="tab" aria-selected={shown === id} className={tabClass(shown === id)} onClick={() => setTab(id)}>
+          <button key={id} type="button" role="tab" aria-selected={shown === id} className={tab} onClick={() => setTab(id)}>
             {wallLabel(g.slug, dayWall.get(id)!.name)}
-            <span className="text-[13px] font-normal tabular-nums text-fg-muted">{totalOf(counts[id]!)}</span>
+            <span className="text-[13px] font-normal tabular-nums opacity-60">{totalOf(counts[id]!)}</span>
           </button>
         ))}
-        <button type="button" role="tab" aria-selected={shown === 'add'} className={tabClass(shown === 'add')} onClick={() => setTab('add')}>
-          + Walls
+        <button type="button" role="tab" aria-selected={shown === 'add'} className={tab} onClick={() => setTab('add')}>
+          <RemixIcon name="add" className="size-5" />
+          Walls
         </button>
       </div>
 
@@ -215,18 +221,18 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
             <p className="min-w-0 flex-1 text-[15px] text-fg-muted">Pick the walls being reset on this day.</p>
           </div>
           {pickBy === 'list' ? (
-            <ul className="border-t border-hair">
+            <ul className={`mx-4 mb-3 lg:mx-8 ${rows}`}>
               {order.map((id) => {
                 const w = dayWall.get(id);
                 if (!w) return null;
                 const locked = w.set?.status === 'current';
                 const age = dueOf.get(id);
                 return (
-                  <li key={id} className="border-b border-hair">
-                    <label className={`flex min-h-14 items-center gap-3 px-4 lg:px-8 ${locked ? 'opacity-50' : 'cursor-pointer'}`}>
-                      <input type="checkbox" aria-label={wallLabel(g.slug, w.name)} className="size-6 shrink-0 accent-mark" checked={Boolean(counts[id])} disabled={locked} onChange={() => toggle(w)} />
-                      <span className="min-w-0 flex-1 text-[17px] font-semibold">{wallLabel(g.slug, w.name)}</span>
-                      <span className="text-[14px] text-fg-muted">{locked ? 'Set today' : age ? ageLabel(age).text : 'Nothing up'}</span>
+                  <li key={id}>
+                    <label {...rowLight} className={`vekt-glass-row flex min-h-[50px] items-center gap-3 px-4 ${locked ? 'opacity-50' : 'cursor-pointer'}`}>
+                      <span className="min-w-0 flex-1 truncate text-[16px]">{wallLabel(g.slug, w.name)}</span>
+                      <span className="shrink-0 text-[13px] text-fg-muted">{locked ? 'Set today' : age ? ageLabel(age).text : 'Nothing up'}</span>
+                      <CheckBox aria-label={wallLabel(g.slug, w.name)} checked={Boolean(counts[id])} disabled={locked} onChange={() => toggle(w)} />
                     </label>
                   </li>
                 );
@@ -250,9 +256,9 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
           )}
           {pickedIds.length > 0 && (
             <div className="px-4 py-3 lg:px-8">
-              <button type="button" className={primary} onClick={() => setTab(pickedIds[0]!)}>
+              <Btn kind="fill" onClick={() => setTab(pickedIds[0]!)}>
                 Fill in {pickedIds.length === 1 ? 'the wall' : `the ${pickedIds.length} walls`}
-              </button>
+              </Btn>
             </div>
           )}
         </section>
@@ -275,15 +281,15 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
             )}
             <div className="flex items-start justify-between gap-3 px-4 lg:px-8">
               <div className="min-w-0">
-                <h2 className="text-[17px] font-semibold">{wallLabel(g.slug, sw.name)}</h2>
+                <h2 className={sectionTitle}>{wallLabel(g.slug, sw.name)}</h2>
                 <p className="text-[13px] text-fg-muted">
                   {[dueRow ? ageLabel(dueRow).text : null, sw.set?.status === 'pending' ? 'Planned for this day' : sw.otherPending ? `Planned for ${dayLabel(dayOfMs(sw.otherPending.setDate), 'weekday')}: saving moves it here` : 'Filled from the climbs up now'].filter(Boolean).join(' · ')}
                 </p>
                 {removed.includes(shown) && <p className="text-[13px] font-semibold text-ink-vermilion-text">Saving removes its plan for this day</p>}
               </div>
               <div className="flex shrink-0 gap-2">
-                {!carded && <button type="button" className={pill} onClick={() => edit(shown, {})}>Clear</button>}
-                <button type="button" className={pill} onClick={() => toggle(sw)}>Remove</button>
+                {!carded && <Btn onClick={() => edit(shown, {})}>Clear</Btn>}
+                <Btn onClick={() => toggle(sw)}>Remove</Btn>
               </div>
             </div>
             <div className="px-4 lg:px-8">
@@ -306,7 +312,7 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
                   <div className="flex flex-col gap-2">
                     {grid}
                     <div>
-                      <button type="button" className={pill} onClick={() => edit(shown, {})}>Clear</button>
+                      <Btn onClick={() => edit(shown, {})}>Clear</Btn>
                     </div>
                   </div>
                 </AutoCard>
@@ -336,8 +342,9 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
       )}
 
       {pickedIds.length > 0 && (
-        <details className="border-t border-hair px-4 py-3 lg:px-8">
-          <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-[15px]">
+        <details className="group px-4 py-3 lg:px-8">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-[15px] [&::-webkit-details-marker]:hidden">
+            <RemixIcon name="arrowRightS" className="size-5 text-fg-muted transition-transform group-open:rotate-90 motion-reduce:transition-none" />
             <span className="font-semibold">The day:</span>
             <span className="tabular-nums">{nClimbs(total)} on {pickedIds.length} {pickedIds.length === 1 ? 'wall' : 'walls'}</span>
             {warnings.length > 0 && <span className="font-semibold text-ink-vermilion-text">· {warnings.length} {warnings.length === 1 ? 'warning' : 'warnings'}</span>}
@@ -349,11 +356,12 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
             {warnings.length === 0 ? (
               <p className="text-[15px] text-fg-muted">No warnings.</p>
             ) : (
-              <ul className="flex flex-col gap-2" aria-label="Warnings">
+              <ul className={rows} aria-label="Warnings">
                 {warnings.map((w) => (
                   <li key={`${w.kind}|${w.slotIds.join(',')}|${w.text}`}>
-                    <button type="button" onClick={() => openWarning(w.slotIds)} className="min-h-11 w-full rounded-lg border border-hair px-3 py-2 text-left text-[15px] text-ink-vermilion-text">
-                      {w.text}
+                    <button type="button" onClick={() => openWarning(w.slotIds)} {...rowLight} className="vekt-glass-row flex min-h-[50px] w-full cursor-pointer items-center gap-3 px-4 py-2 text-left text-[15px] text-ink-vermilion-text">
+                      <span className="min-w-0 flex-1">{w.text}</span>
+                      <RemixIcon name="arrowRightS" className="size-5 shrink-0 text-fg-muted" />
                     </button>
                   </li>
                 ))}
@@ -363,25 +371,25 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
         </details>
       )}
 
-      <div className="sticky bottom-0 mt-auto flex flex-wrap items-center gap-3 border-t border-hair bg-bg px-4 py-3 lg:px-8">
+      <div className="sticky bottom-0 mt-auto flex flex-wrap items-center gap-3 bg-[#121214]/90 px-4 py-3 backdrop-blur-xl lg:px-8">
         {removedNames.length > 0 && <p className="w-full text-[15px]">Removes the plan for {removedNames.join(' and ')}</p>}
         {error && (
           <div className="flex w-full flex-wrap items-center gap-3" role="alert">
             <p className="min-w-0 flex-1 text-[15px] text-ink-vermilion-text">{error.text}</p>
             {error.reload && (
-              <button type="button" className={pill} disabled={reloading} onClick={() => void reload()}>
+              <Btn disabled={reloading} onClick={() => void reload()}>
                 Reload
-              </button>
+              </Btn>
             )}
           </div>
         )}
-        <Link to="/setter/$gym/day/$date" params={{ gym: g.slug, date }} className={pill}>
+        <Link to="/setter/$gym/day/$date" params={{ gym: g.slug, date }} className={glassLink}>
           Board
         </Link>
         <p className="text-[15px] font-semibold tabular-nums">{nClimbs(total)}</p>
-        <button type="button" className={`${primary} ml-auto`} disabled={busy || (payload.length === 0 && removed.length === 0)} onClick={save}>
+        <Btn kind="fill" className="ml-auto" disabled={busy || (payload.length === 0 && removed.length === 0)} onClick={save}>
           Save plan
-        </button>
+        </Btn>
       </div>
     </div>
   );

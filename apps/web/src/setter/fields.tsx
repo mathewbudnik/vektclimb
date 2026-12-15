@@ -40,6 +40,9 @@ export function SwitchLook({ on }: { on: boolean }) {
     </span>
   );
 }
+/** A tab in a scrolling row of tabs (the walls on the planning board, the zones on Assignment): glass, the open one white. */
+export const tab =
+  'vekt-glass inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full px-4 text-[15px] font-semibold active:!bg-[var(--gk-fill-press)] aria-selected:!bg-[#F2F2F3] aria-selected:!text-[#121214]';
 /** A link in a glass button's clothes (CSS only: it brightens under the finger). */
 export const glassLink =
   'vekt-glass inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold active:!bg-[var(--gk-fill-press)]';
