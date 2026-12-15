@@ -4,6 +4,7 @@
 import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useId, useRef, type CSSProperties } from 'react';
 import { haptic } from '../design/haptics';
+import { mapFirstOn } from '../map/mapFirst';
 import { SHEET_FRAC } from '../map/WallSheet';
 import type { CaptureView } from './capture';
 
@@ -59,7 +60,8 @@ export function CaptureMoment({
       >
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-4">
           <p className="text-[13px] text-fg-muted">{sendLine}</p>
-          <h2 id={titleId} className="mt-1 text-[22px] leading-tight font-semibold text-fg">
+          {/* Map-first: titles at 800 (the glass build's type rule); off, as before. */}
+          <h2 id={titleId} className={`mt-1 text-[22px] leading-tight text-fg ${mapFirstOn() ? 'font-[800]' : 'font-semibold'}`}>
             <span className="text-yours">You</span> took {view.title.wall} from <span style={{ color: fromHex }}>{view.title.from}</span>
           </h2>
           {view.held && <p className="mt-1 text-[13px] text-fg-muted">{view.held}</p>}
