@@ -1,14 +1,16 @@
 // The one GlassSheet behind the profile and session sheets, with a stack of pages inside it. A session row on a profile
 // replaces the sheet's content with that session, Back returns (Apple Maps: a place opened from a list takes over the
 // card); the session's climber opens their profile the same way. Never a sheet opened over a sheet. Each page keeps its
-// scroll: going back puts it where it was. Scrolling a page down folds the header's second line away (adaptive chrome).
+// scroll and its Show all: going back puts it where it was. Escape steps back a page before the sheet closes, as the
+// climb and feed sheets do. Scrolling a page down folds the header's second line away (adaptive chrome).
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { GlassSheet, type Detent } from '../design/sheetKit';
 import { SessionBody, SessionHeader } from '../sessions/SessionSheetPage';
 import { ProfileBody, ProfileHeader } from './ProfilePage';
 
-export type SheetPage = { kind: 'profile'; userId?: string } | { kind: 'session'; id: string };
+/** A page in the stack. A profile page remembers whether its session list was opened in full. */
+export type SheetPage = { kind: 'profile'; userId?: string; allSessions?: boolean } | { kind: 'session'; id: string };
 
 const pageKey = (p: SheetPage) => (p.kind === 'profile' ? `profile:${p.userId ?? 'me'}` : `session:${p.id}`);
 
@@ -63,9 +65,31 @@ export function SheetPages({ name, first, startDetent, onClose }: { name: string
   const push = (next: SheetPage) => {
     saved.current[depth - 1] = scrollerOf(probe.current)?.scrollTop ?? 0;
     setDir(1);
-    setStack((s) => [...s, next]);
+    // A second tap on the row while the old page is still leaving must not stack the same page twice.
+    setStack((s) => (pageKey(s[s.length - 1]!) === pageKey(next) ? s : [...s, next]));
   };
-  const back = depth > 1 ? () => (setDir(-1), setStack((s) => s.slice(0, -1))) : undefined;
+  const pop = useCallback(() => {
+    setDir(-1);
+    setStack((s) => (s.length > 1 ? s.slice(0, -1) : s));
+  }, []);
+  const back = depth > 1 ? pop : undefined;
+  const showAll = () => setStack((s) => s.map((p, i) => (i === s.length - 1 && p.kind === 'profile' ? { ...p, allSessions: true } : p)));
+
+  // Escape: with the Climber DNA unravelled it is the DNA's (it winds the helix up) and the sheet stays; on a pushed page
+  // it steps back. The shell's sheet host closes the sheet on an Escape nobody took (it skips defaultPrevented), and
+  // this listener on the document runs before the host's on the window. An open glass menu keeps Escape for itself.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[data-menu-scrim]')) return;
+      if (probe.current?.closest('[data-sheet]')?.querySelector('[data-dna-wind]')) e.preventDefault();
+      else if (depth > 1) {
+        e.preventDefault();
+        pop();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [depth, pop]);
 
   useLayoutEffect(() => {
     const box = scrollerOf(probe.current);
@@ -88,7 +112,7 @@ export function SheetPages({ name, first, startDetent, onClose }: { name: string
       <AnimatePresence mode="wait" initial={false} custom={dir}>
         <PageFrame key={`${depth}:${pageKey(page)}`} depth={depth} dir={dir} scrollTo={dir < 0 ? (saved.current[depth - 1] ?? 0) : 0}>
           {page.kind === 'profile' ? (
-            <ProfileBody userId={page.userId} onSession={(id) => push({ kind: 'session', id })} />
+            <ProfileBody userId={page.userId} allSessions={page.allSessions === true} onShowAll={showAll} onSession={(id) => push({ kind: 'session', id })} />
           ) : (
             <SessionBody id={page.id} onClimber={(userId) => push({ kind: 'profile', userId })} />
           )}

@@ -62,6 +62,8 @@ const client = (me: Me | null = ME) => {
 };
 const render = (node: ReactNode, qc: QueryClient) => renderToStaticMarkup(<QueryClientProvider client={qc}>{node}</QueryClientProvider>);
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ');
+/** The session list's links, as SheetPages passes them (Show all not opened yet). */
+const NAV = { onSession: () => {}, allSessions: false, onShowAll: () => {} };
 
 describe('my profile', () => {
   const full = () => {
@@ -72,7 +74,7 @@ describe('my profile', () => {
   };
 
   it('shows the three numbers, the weeks, the DNA frame, stats, grades and sessions', () => {
-    const html = render(<ProfileBody onSession={() => {}} />, full());
+    const html = render(<ProfileBody {...NAV} />, full());
     const t = text(html);
     // Sends this month: the Dec 14, 10 and 3 sessions (2 + 3 + 4).
     expect(html).toMatch(/data-profile-stat="month"[^>]*><div class="type-number[^"]*">9</);
@@ -90,25 +92,31 @@ describe('my profile', () => {
   });
 
   it(`lists the first ${FIRST_SESSIONS} sessions, then a row for all of them`, () => {
-    const html = render(<ProfileBody onSession={() => {}} />, full());
+    const html = render(<ProfileBody {...NAV} />, full());
     expect([...html.matchAll(/data-row="session-([^"]+)"/g)].map((m) => m[1])).toHaveLength(FIRST_SESSIONS);
     expect(html).toContain('data-row="session-u-me:sst:2026-12-14"');
     expect(text(html)).toContain('Show all 7 sessions');
   });
 
+  it('lists every session, with no Show all row, on a page where Show all was opened', () => {
+    const html = render(<ProfileBody {...NAV} allSessions />, full());
+    expect([...html.matchAll(/data-row="session-([^"]+)"/g)]).toHaveLength(7);
+    expect(html).not.toContain('data-row="sessions-all"');
+  });
+
   it('leads nowhere parked: no trophies, divisions or crew', () => {
-    const t = text(render(<ProfileBody onSession={() => {}} />, full()));
+    const t = text(render(<ProfileBody {...NAV} />, full()));
     for (const word of ['Trophies', 'Divisions', 'Crew', 'Inbox', 'Settings']) expect(t).not.toContain(word);
   });
 
   it('asks a signed-out climber to sign in, and someone without a profile to finish it', () => {
-    expect(text(render(<ProfileBody onSession={() => {}} />, client(null)))).toContain('Sign in to see your sends, your weeks and your Climber DNA. Sign in');
-    const half = text(render(<ProfileBody onSession={() => {}} />, client({ ...ME, profileComplete: false })));
+    expect(text(render(<ProfileBody {...NAV} />, client(null)))).toContain('Sign in to see your sends, your weeks and your Climber DNA. Sign in');
+    const half = text(render(<ProfileBody {...NAV} />, client({ ...ME, profileComplete: false })));
     expect(half).toContain('Finish your profile to see your sends. Finish profile');
   });
 
   it('says it is reading while progress and sessions load', () => {
-    const t = text(render(<ProfileBody onSession={() => {}} />, client()));
+    const t = text(render(<ProfileBody {...NAV} />, client()));
     expect(t).toContain('Reading your progress.');
     expect(t).toContain('Reading your sessions.');
     expect(t).toContain('– Sends this month');
@@ -167,7 +175,7 @@ describe("another climber's profile", () => {
   };
 
   it('has a filled Follow, their numbers, grades and recent sessions; no level, chart or DNA', () => {
-    const html = render(<ProfileBody userId="u-lena" onSession={() => {}} />, withLena(lena()));
+    const html = render(<ProfileBody userId="u-lena" {...NAV} />, withLena(lena()));
     const t = text(html);
     expect(html).toMatch(/data-control="follow"[^>]*class="vekt-glass vekt-glass-fill/);
     expect(t).toContain('Follow');
@@ -179,14 +187,14 @@ describe("another climber's profile", () => {
   });
 
   it('shows Following as plain glass with a check once followed', () => {
-    const html = render(<ProfileBody userId="u-lena" onSession={() => {}} />, withLena(lena({ following: true })));
+    const html = render(<ProfileBody userId="u-lena" {...NAV} />, withLena(lena({ following: true })));
     expect(html).toMatch(/data-control="follow"[^>]*class="vekt-glass  /);
     expect(text(html)).toContain('Following');
   });
 
   it('says a private account is private, and a missing one is not available', () => {
-    expect(text(render(<ProfileBody userId="u-lena" onSession={() => {}} />, withLena(lena({ privateAccount: true, climbing: null }))))).toContain('This account is private.');
-    expect(text(render(<ProfileBody userId="u-lena" onSession={() => {}} />, withLena(null)))).toContain("This climber isn't available.");
+    expect(text(render(<ProfileBody userId="u-lena" {...NAV} />, withLena(lena({ privateAccount: true, climbing: null }))))).toContain('This account is private.');
+    expect(text(render(<ProfileBody userId="u-lena" {...NAV} />, withLena(null)))).toContain("This climber isn't available.");
   });
 
   it('puts their name and where they last climbed in the header, with Back when pushed', () => {
@@ -200,7 +208,7 @@ describe("another climber's profile", () => {
     const qc = client();
     qc.setQueryData(PROGRESS_KEY, PROGRESS);
     qc.setQueryData(SESSIONS_KEY, SESSIONS);
-    expect(render(<ProfileBody userId="u-me" onSession={() => {}} />, qc)).toContain('data-profile-page="me"');
+    expect(render(<ProfileBody userId="u-me" {...NAV} />, qc)).toContain('data-profile-page="me"');
   });
 });
 

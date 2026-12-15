@@ -6,7 +6,6 @@
 // trophies are parked (parked.ts): nothing here leads to them.
 import { gymInfo, type Progress, type Pyramid } from '@vekt/shared';
 import { motion, useReducedMotion } from 'motion/react';
-import { useState } from 'react';
 import { signedOut } from '../climber/api';
 import { useClimber } from '../climber/useClimber';
 import { useFollow } from '../climber/useFollow';
@@ -120,14 +119,20 @@ function ClimberHeader({ userId, onBack, onClose }: { userId: string; onBack?: (
 
 // ----- body -----
 
-type BodyProps = { userId?: string; onSession: (id: string) => void };
+/**
+ * The session list's links: a row opens its session (pushed in the sheet), and Show all. SheetPages keeps Show all on
+ * the page's own entry, so it is still open when Back brings the page back.
+ */
+export type SessionNav = { onSession: (id: string) => void; allSessions: boolean; onShowAll: () => void };
 
-export function ProfileBody({ userId, onSession }: BodyProps) {
+type BodyProps = { userId?: string } & SessionNav;
+
+export function ProfileBody({ userId, ...nav }: BodyProps) {
   const mine = useMine(userId);
-  return mine || userId === undefined ? <MyBody onSession={onSession} /> : <ClimberBody userId={userId} onSession={onSession} />;
+  return mine || userId === undefined ? <MyBody nav={nav} /> : <ClimberBody userId={userId} nav={nav} />;
 }
 
-function MyBody({ onSession }: { onSession: (id: string) => void }) {
+function MyBody({ nav }: { nav: SessionNav }) {
   const me = useMe();
   const user = me.data ?? undefined;
   if (me.isPending) return <Quiet busy>Reading your profile.</Quiet>;
@@ -135,10 +140,10 @@ function MyBody({ onSession }: { onSession: (id: string) => void }) {
   if (me.isError) return <Retry name="me" what="Couldn't load your profile." onRetry={() => void me.refetch()} />;
   if (!user) return <SignInPrompt text="Sign in to see your sends, your weeks and your Climber DNA." cta="Sign in" />;
   if (user.profileComplete !== true) return <SignInPrompt text="Finish your profile to see your sends." cta="Finish profile" />;
-  return <MyProfile userId={user.id} onSession={onSession} />;
+  return <MyProfile userId={user.id} nav={nav} />;
 }
 
-function MyProfile({ userId, onSession }: { userId: string; onSession: (id: string) => void }) {
+function MyProfile({ userId, nav }: { userId: string; nav: SessionNav }) {
   const { slug } = useGym();
   const progress = useProgress(true);
   const sessions = useSessions(true);
@@ -172,7 +177,7 @@ function MyProfile({ userId, onSession }: { userId: string; onSession: (id: stri
       {sessions.isError ? (
         <Retry name="sessions" what="Couldn't load your sessions." onRetry={() => void sessions.refetch()} />
       ) : (
-        <Sessions rows={list?.map((s) => mySessionRow(userId, s))} empty="No sessions in the last 12 weeks." onSession={onSession} />
+        <Sessions rows={list?.map((s) => mySessionRow(userId, s))} empty="No sessions in the last 12 weeks." nav={nav} />
       )}
     </div>
   );
@@ -281,10 +286,9 @@ function Grades({ pyramid, empty }: { pyramid: Pyramid; empty: string }) {
 }
 
 /** Session rows, newest first: the first few, then all of them in place. A row opens the session inside this sheet. */
-function Sessions({ rows, empty, title = 'Sessions', onSession }: { rows: SessionRowData[] | undefined; empty: string; title?: string; onSession: (id: string) => void }) {
-  const [all, setAll] = useState(false);
+function Sessions({ rows, empty, title = 'Sessions', nav }: { rows: SessionRowData[] | undefined; empty: string; title?: string; nav: SessionNav }) {
   if (!rows) return <Quiet busy>Reading your sessions.</Quiet>;
-  const shown = all ? rows : rows.slice(0, FIRST_SESSIONS);
+  const shown = nav.allSessions ? rows : rows.slice(0, FIRST_SESSIONS);
   return (
     <>
       <SectionHead title={title} aside={rows.length > 0 ? 'Last 12 weeks' : undefined} />
@@ -293,9 +297,9 @@ function Sessions({ rows, empty, title = 'Sessions', onSession }: { rows: Sessio
       ) : (
         <SheetRows>
           {shown.map((r) => (
-            <SheetRow key={r.id} data={`session-${r.id}`} title={shortDay(r.day)} sub={sessionSub(r)} value={r.hardest ?? undefined} onTap={() => onSession(r.id)} />
+            <SheetRow key={r.id} data={`session-${r.id}`} title={shortDay(r.day)} sub={sessionSub(r)} value={r.hardest ?? undefined} onTap={() => nav.onSession(r.id)} />
           ))}
-          {rows.length > shown.length && <SheetRow data="sessions-all" title={`Show all ${rows.length} sessions`} chevron={false} onTap={() => setAll(true)} />}
+          {rows.length > shown.length && <SheetRow data="sessions-all" title={`Show all ${rows.length} sessions`} chevron={false} onTap={nav.onShowAll} />}
         </SheetRows>
       )}
     </>
@@ -304,7 +308,7 @@ function Sessions({ rows, empty, title = 'Sessions', onSession }: { rows: Sessio
 
 // ----- another climber -----
 
-function ClimberBody({ userId, onSession }: { userId: string; onSession: (id: string) => void }) {
+function ClimberBody({ userId, nav }: { userId: string; nav: SessionNav }) {
   const q = useClimber(userId);
   if (signedOut(q.error)) return <SignInPrompt text="Sign in to see this climber." cta="Sign in" />;
   if (q.isPending) return <Quiet busy>Loading.</Quiet>;
@@ -327,7 +331,7 @@ function ClimberBody({ userId, onSession }: { userId: string; onSession: (id: st
             ]}
           />
           <Grades pyramid={c.pyramid.all} empty="No sends to show yet." />
-          <Sessions title="Recent sessions" rows={c.sessions.map(climberSessionRow)} empty="No public sessions in the last 12 weeks." onSession={onSession} />
+          <Sessions title="Recent sessions" rows={c.sessions.map(climberSessionRow)} empty="No public sessions in the last 12 weeks." nav={nav} />
         </>
       )}
     </div>
