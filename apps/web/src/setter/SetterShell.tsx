@@ -107,7 +107,8 @@ function AccountMenu({ gym }: { gym: Props['gym'] }) {
     ...(me.data && me.data.gyms.length > 1 ? [{ id: 'switch', label: 'Switch gym', icon: 'gym' as const }] : []),
     ...(me.data ? [{ id: 'out', label: 'Sign out', icon: 'logoutBoxR' as const }] : []),
   ];
-  const groups: GlassMenuItem[][] = [[{ id: 'back', label: 'Back to VEKT', icon: 'arrowLeftS' }], account].filter((g) => g.length > 0);
+  const back: GlassMenuItem = { id: 'back', label: 'Back to VEKT', icon: 'arrowLeftS' };
+  const groups: GlassMenuItem[][] = [[back], account].filter((g) => g.length > 0);
   const pick = (id: string) => {
     setFrom(null);
     // The way back to the climber app (owner, 2026-12-11): You, where the Setter tools row lives.

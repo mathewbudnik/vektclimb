@@ -147,7 +147,7 @@ export function ListBar(p: { filter: Filter; onFilter: () => void; sort: Sort; o
 /** A titled group of rows: the title, how many are picked, then the rows (or a control) in one rounded group. */
 export function Group({ label, picked, children }: { label: string; picked?: number; children: ReactNode }) {
   return (
-    <fieldset className="relative">
+    <fieldset className="relative min-w-0">
       <legend className="px-1 pb-1.5 text-[13px] font-semibold text-fg-muted">{label}</legend>
       {picked ? <span className="absolute top-0 right-1 text-[13px] text-fg-muted tabular-nums">{picked} picked</span> : null}
       <div className={rowGroup}>{children}</div>

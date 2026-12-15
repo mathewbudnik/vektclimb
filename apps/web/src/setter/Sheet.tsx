@@ -100,7 +100,7 @@ export function Sheet({ label, onClose, children, footer }: Props) {
           <GlassSheet key="sheet" name="setter" detent={detent} setDetent={setDetent} onClose={shut} header={header}>
             <div className="-mb-10 flex min-h-full flex-col">
               <div ref={content} className="flex flex-col gap-3 px-5 pt-2 pb-6">{rest}</div>
-              {footer && <div ref={foot} className="sticky bottom-0 mt-auto border-t border-white/[0.08] bg-[#1C1C21] px-5 pt-3 pb-[max(14px,env(safe-area-inset-bottom))]">{footer}</div>}
+              {footer && <div ref={foot} className="sticky -bottom-10 mt-auto border-t border-white/[0.08] bg-[#1C1C21] px-5 pt-3 pb-[max(14px,env(safe-area-inset-bottom))]">{footer}</div>}
             </div>
           </GlassSheet>
         )}
