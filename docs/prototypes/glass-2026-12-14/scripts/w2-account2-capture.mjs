@@ -213,6 +213,21 @@ const shots = {
     await shot(page, 'onboarding-signin');
     await ctx.close();
   },
+  // Every sign-in way the web shows at once: Google, the emailed code, the preview key and the test accounts (staging).
+  'onboarding-providers': async () => {
+    const { ctx, page } = await open('/onboarding', { me: null, providers: { google: true, magicLink: false, preview: true, apple: true, emailOtp: true, devSignIn: true } });
+    await page.getByRole('heading', { name: 'Sign in' }).waitFor();
+    await page.getByRole('button', { name: 'Continue with Google' }).waitFor();
+    await sleep(900);
+    await oldChrome(page, 'onboarding-providers');
+    await shot(page, 'onboarding-providers');
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    for (const el of await page.locator('main, [data-onboarding], form').all()) await el.evaluate((n) => n.scrollIntoView({ block: 'end' })).catch(() => {});
+    await sleep(600);
+    await oldChrome(page, 'onboarding-providers-end');
+    await shot(page, 'onboarding-providers-end');
+    await ctx.close();
+  },
   'onboarding-code': async () => {
     const { ctx, page } = await open('/onboarding', { me: null });
     await page.route('**/api/auth/email-otp/send-verification-otp', (r) => json(r, { success: true }));
@@ -446,6 +461,24 @@ const shots = {
     check('Back goes to Settings', (await page.locator('[data-sheet-title]').first().innerText()) === 'Settings');
     await shot(page, 'settings-delete-back');
     await ctx.close();
+  },
+  // /settings/delete before the account is known: signed out it offers Sign in (back to this address), never the button.
+  'settings-delete-out': async () => {
+    if (!MAPFIRST) return;
+    for (const [name, me, line] of [
+      ['settings-delete-signed-out', null, 'Sign in'],
+      ['settings-delete-unfinished', { ...ME, displayName: '', birthYear: null, profileComplete: false }, 'Finish your profile'],
+    ]) {
+      const { ctx, page } = await open('/lab/preview/account2?path=/settings/delete', { me });
+      await page.waitForSelector('[data-sheet="settings"] [data-sheet-page="delete"]');
+      await page.getByText('Sign in to change this.').waitFor();
+      await sleep(900);
+      check(`${name}: no Delete my account`, (await page.getByText('Delete my account').count()) === 0);
+      check(`${name}: a ${line} row`, (await page.locator('[data-row="sign-in"]', { hasText: line }).count()) === 1);
+      await oldChrome(page, name);
+      await shot(page, name);
+      await ctx.close();
+    }
   },
   desktop: async () => {
     for (const [name, url, ready, opts] of [
