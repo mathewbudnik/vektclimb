@@ -22,7 +22,6 @@ import { useSetterWall } from '../api';
 import { kindIfKnown, kindOf, layoutFor, useSetterRopes } from '../apiRopes';
 import { useGymTags } from '../apiTags';
 import { AnchorBoard } from '../ropes/AnchorBoard';
-import { SectionStrip } from '../sections/SectionStrip';
 
 export type BoardActions = {
   claim: (wall: DayWall, n: number) => Promise<unknown>;
@@ -253,7 +252,6 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
           </Link>
         </Glass>
       </div>
-      {!layout && kind !== 'rope' && <SectionStrip slug={slug} wall={wall} me={day.me} admin={admin} onClaim={(n) => void on.claim(wall, n)} />}
       {layout ? (
         <AnchorBoard
           tags={gymTags}

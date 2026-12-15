@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SetterClimb, SetterColor, SetterDay, Warning } from '@vekt/shared';
-import { canTakeStretch, dottedSlots, firstOpenPlace, groupWarnings, handsOf, isNote, placed, poolOf, pickStretch, poolOrder, reasonLine, slotsOf, styleWarnings, warningCount, wouldWarn } from './board';
+import { canTakeStretch, settersOn, dottedSlots, firstOpenPlace, groupWarnings, handsOf, isNote, placed, poolOf, pickStretch, poolOrder, reasonLine, slotsOf, styleWarnings, warningCount, wouldWarn } from './board';
 
 type DayWall = SetterDay['walls'][number];
 
@@ -28,6 +28,18 @@ const day = (walls: DayWall[], over: Partial<SetterDay> = {}): SetterDay => ({
   names: { z: 'Zach', me: 'Mat', j: 'Jared' },
   warnings: [],
   ...over,
+});
+
+describe('settersOn', () => {
+  it('names who holds each stretch, left to right, once each, with you as You', () => {
+    const w = wall({ id: 'a', stretches: [{ n: 1, staffId: 'z' }, { n: 0, staffId: 'me' }, { n: 2, staffId: 'z' }] });
+    expect(settersOn(w, 'me', { z: 'Juliana Reyes', me: 'Mat' })).toBe('You, Juliana');
+  });
+  it('says Open when nobody holds a stretch yet, and folds a crowd into +N', () => {
+    expect(settersOn(wall({ id: 'a', stretches: [{ n: 0, staffId: null }] }), 'me', {})).toBe('Open');
+    const crowd = wall({ id: 'b', stretches: ['a', 'b', 'c', 'd'].map((id, n) => ({ n, staffId: id })) });
+    expect(settersOn(crowd, 'me', { a: 'Ann', b: 'Bo', c: 'Cy', d: 'Di' })).toBe('Ann, Bo +2');
+  });
 });
 
 describe('poolOf', () => {

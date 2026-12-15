@@ -38,6 +38,14 @@ export const placed = (w: DayWall, n: number): (SetterClimb | null)[] => {
   return Array.from({ length: w.stretchSize }, (_, pos) => here.find((c) => c.pos === pos) ?? null);
 };
 
+/** Who is setting a wall, for its name on the map: first names left to right, you as You, "+2" past two; "Open" when nobody holds a stretch. */
+export function settersOn(w: Pick<DayWall, 'stretches'>, me: string, names: Record<string, string>): string {
+  const ids = [...new Set([...w.stretches].sort((a, b) => a.n - b.n).flatMap((s) => (s.staffId ? [s.staffId] : [])))];
+  if (!ids.length) return 'Open';
+  const first = (id: string) => (id === me ? 'You' : (names[id] ?? 'Someone').split(' ')[0]!);
+  return ids.slice(0, 2).map(first).join(', ') + (ids.length > 2 ? ` +${ids.length - 2}` : '');
+}
+
 /** Where a pool chip tapped on the board goes: the first empty place in the lowest stretch `me` holds on the wall; null when none is open. */
 export function firstOpenPlace(w: DayWall, me: string): { stretch: number; pos: number } | null {
   for (const s of [...w.stretches].sort((a, b) => a.n - b.n)) {

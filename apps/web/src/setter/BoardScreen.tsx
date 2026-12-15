@@ -5,21 +5,22 @@
 // every 4 seconds (see useSetterDay), so a claim on one phone shows up on the others.
 import { Link, useParams, useRouterState } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { SetterDaySchema, type SetterClimb, type SetterDay } from '@vekt/shared';
 import { RemixIcon } from '../design/remixIcons';
-import { KEYS, SetterError, call, readWall, useCalendar, useSetterDay, useSetterGym } from './api';
+import { KEYS, SetterError, call, readWall, useCalendar, useSetterDay, useSetterFloor, useSetterGym } from './api';
 import { BoardFilterContext, NO_FILTER, isFiltering, keeps, type BoardFilter } from './board/filter';
 import { Choice } from './fields';
 import { isNoConnection } from './live/offlineQueue';
 import { kindOf, useSetterRopes } from './apiRopes';
-import { handsOf, pickStretch, poolOf, type DayWall } from './board/board';
+import { handsOf, pickStretch, poolOf, settersOn, type DayWall } from './board/board';
 import { Hands } from './board/Hands';
 import { WallBoard, type BoardActions } from './board/WallBoard';
 import { dayLabel } from './calendar';
 import { gradeLabel } from './grades';
 import { Note, SetterShell, primary } from './SetterShell';
-import { GapLines, SpreadChart } from './SpreadChart';
+import { SpreadChart } from './SpreadChart';
+import { GymFloorMap } from './GymFloorMap';
 import { expectedOf, targetsFor } from './targets';
 import { notYoursLine } from './wallList';
 import { PublishDayButton } from './publishing/PublishDayButton';
@@ -153,6 +154,17 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
   const ropeDay = walls.length > 0 && walls.every((w) => kindOf(ropes.data, w.id) === 'rope');
   const planned = spreadOf(day, (id) => (kindOf(ropes.data, id) === 'rope') === ropeDay);
   const none = new Set<string>();
+  const floor = useSetterFloor(slug);
+  const wallIds = walls.map((w) => w.id).join(' ');
+  const dayWalls = useMemo(() => new Set(wallIds.split(' ')), [wallIds]);
+  // Today's walls go by the names the board below gives them, so the map and the board read the same.
+  const boardFloor = useMemo(() => {
+    if (!floor.data) return null;
+    const named = new Map(walls.map((w) => [w.id, w.name]));
+    return { ...floor.data, walls: floor.data.walls.map((w) => (named.has(w.id) ? { ...w, name: named.get(w.id)! } : w)) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the walls' ids and names, not each poll's new array
+  }, [floor.data, walls.map((w) => `${w.id}:${w.name}`).join(' ')]);
+  const colorById = new Map(day.colors.map((c) => [c.id, c]));
 
   return (
     <BoardFilterContext.Provider value={filter}>
@@ -160,6 +172,23 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
       <div>
         <header className="flex flex-col gap-3 px-4 pb-3 lg:px-0">
           <h2 className="text-[17px] font-semibold">{dayLabel(day.date, 'weekday')} · {structures.join(', ')}</h2>
+          {/* The gym with today's walls lit and who is on each, so where everyone is setting reads at a glance (owner
+              2026-12-15: it replaces each wall's strip of stretches). A tap on a wall scrolls to its board. */}
+          {boardFloor && (
+            <GymFloorMap
+              floor={boardFloor}
+              slug={slug}
+              picked={dayWalls}
+              focus={dayWalls}
+              chips={false}
+              colors={colorById}
+              label={(wallId, grade) => gradeLabel(grade, kindOf(ropes.data, wallId))}
+              nameOf={(name) => name}
+              whoOf={(id) => (dayWalls.has(id) ? settersOn(day.walls.find((w) => w.id === id)!, day.me, day.names) : null)}
+              onWall={(id) => document.getElementById(`wall-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              className="h-[280px] overflow-hidden rounded-[16px] lg:h-[360px]"
+            />
+          )}
           <PublishDayButton slug={slug} date={day.date} day={day} />
           <SpreadChart planned={planned} expected={ropeDay ? null : expectedOf(targetsFor(null, day.targets), planned)} compact kind={ropeDay ? 'rope' : 'boulder'} />
           {/* Filters fold away so the walls come first; the summary says what is on. */}
@@ -203,10 +232,9 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
             </div>
             </div>
           </details>
-          <div className="flex items-start justify-between gap-3">
-            {!ropeDay && <GapLines targets={targetsFor(null, day.targets)} planned={planned} />}
-            <span className="ml-auto shrink-0 text-[15px] tabular-nums text-fg-muted">Pool · {poolLeft} left</span>
-          </div>
+          {/* The over/short lines are gone for now (owner 2026-12-15: errors on the board don't look clean); the chart's
+              target marks still show the spread against the curve. */}
+          <span className="self-end text-[15px] tabular-nums text-fg-muted">Pool · {poolLeft} left</span>
         </header>
         <div className={`2xl:grid 2xl:gap-6 ${walls.length > 1 ? '2xl:grid-cols-2' : ''}`}>
           {walls.map((w) => (
