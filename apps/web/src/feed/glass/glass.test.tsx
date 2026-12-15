@@ -160,7 +160,7 @@ const project = (climbId: string, wallId: string, wall: string, over: Partial<Pr
   grade: 'V4',
   hold: 'Blue',
   holdColor: '#376BFB',
-  setStartedAt: Date.UTC(2026, 10, 12),
+  setStartedAt: Date.UTC(2026, 10, 12, 18), // noon in Houston
   tries: 3,
   sentOnTry: null,
   sentAt: null,
@@ -174,7 +174,7 @@ describe('ProjectsBody', () => {
     const html = render(<ProjectsBody current="sst" onClimb={() => {}} onList={() => {}} />, (qc) => {
       qc.setQueryData(['projects'], {
         open: [project('c1', 'w1', 'Comp Wall'), project('c2', 'w2', 'Pearl', { tries: 0 }), project('c3', 'w1', 'Comp Wall', { tries: 1 })],
-        sent: [project('c4', 'w2', 'Pearl', { sentOnTry: 1, sentAt: Date.UTC(2026, 11, 2) })],
+        sent: [project('c4', 'w2', 'Pearl', { sentOnTry: 1, sentAt: Date.UTC(2026, 11, 2, 18) })],
         tries: 14,
       } satisfies Projects);
       qc.setQueryData(['lists', 'mine'], { lists: [myList('l1', 'Board ideas')] });

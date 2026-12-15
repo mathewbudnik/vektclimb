@@ -49,7 +49,9 @@ describe('project words', () => {
     expect(sentTry(null)).toBeNull();
   });
 
-  it('writes a date as the wall sheet does', () => {
+  it('writes a date as the wall sheet does, in the gyms\' zone', () => {
     expect(shortDate(Date.UTC(2026, 10, 12, 23))).toBe('12 Nov');
+    // 8:30 PM on 12 Dec in Houston is already 13 Dec in UTC.
+    expect(shortDate(Date.UTC(2026, 11, 13, 2, 30))).toBe('12 Dec');
   });
 });
