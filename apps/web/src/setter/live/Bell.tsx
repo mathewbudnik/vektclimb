@@ -20,15 +20,16 @@ export function Bell({ slug }: { slug: string }) {
   }, [unread, qc]);
   return (
     <>
+      {/* A plain button: the shell's header gives it its glass (SetterShell wraps it in the kit's Glass). */}
       <button
         type="button"
         aria-label={unread ? `Notices, ${unread} unread` : 'Notices'}
-        className="relative grid size-11 place-items-center"
+        className="relative grid size-11 cursor-pointer place-items-center rounded-full"
         onClick={() => setOpen(true)}
       >
-        <RemixIcon name="bell" />
+        <RemixIcon name="bell" className="size-[22px]" />
         {unread > 0 && (
-          <span aria-hidden="true" className="absolute right-1 top-1 grid min-w-[18px] place-items-center rounded-full bg-indigo px-1 text-[11px] font-semibold leading-[18px] text-on-accent tabular-nums">
+          <span aria-hidden="true" className="absolute -top-0.5 -right-0.5 grid min-w-[18px] place-items-center rounded-full bg-vermilion px-1 text-[11px] font-semibold leading-[18px] text-white tabular-nums">
             {badgeText(unread)}
           </span>
         )}

@@ -2,7 +2,7 @@
 // past). Any staff can add or delete one in a gym run by VEKT.
 import { useState } from 'react';
 import { SETTER_SET_MAX_PHOTOS, type SetterMediaItem, type SetterRole, type SetterSet, type SetterWall } from '@vekt/shared';
-import { pill } from '../../design/pill';
+import { Btn, glassLink } from '../fields';
 import { useSetterGym } from '../api';
 import { deleteMedia, mediaErrorLine, uploadMedia, useMediaEnabled, useRefreshMedia, useSetMedia } from '../apiMedia';
 import { Thumb } from './Thumb';
@@ -48,7 +48,7 @@ export function SetPhotos({ slug, set }: Props) {
 
   return (
     <section className="flex flex-col gap-2 px-4 pb-3 lg:px-0" aria-label="Photo of the set">
-      <h3 className="text-[15px] font-semibold">Photo of the set</h3>
+      <h3 className="text-[17px] font-[800]">Photo of the set</h3>
       {photos.length > 0 && (
         <ul className="-mx-4 flex gap-3 overflow-x-auto px-4 lg:mx-0 lg:px-0">
           {photos.map((p, i) => (
@@ -57,8 +57,8 @@ export function SetPhotos({ slug, set }: Props) {
               {editable &&
                 (confirming === p.id ? (
                   <span className="flex gap-2">
-                    <button type="button" className={`${pill} text-ink-vermilion-text`} onClick={() => remove(p)}>Delete photo</button>
-                    <button type="button" className={pill} onClick={() => setConfirming(null)}>Keep</button>
+                    <Btn kind="danger" onClick={() => remove(p)}>Delete photo</Btn>
+                    <Btn onClick={() => setConfirming(null)}>Keep</Btn>
                   </span>
                 ) : (
                   <button type="button" className="min-h-11 text-[13px] font-semibold text-fg-muted underline decoration-hair-strong underline-offset-4" onClick={() => setConfirming(p.id)}>
@@ -70,8 +70,8 @@ export function SetPhotos({ slug, set }: Props) {
         </ul>
       )}
       {editable && photos.length < SETTER_SET_MAX_PHOTOS && (
-        <label className={`${pill} cursor-pointer self-start ${busy ? 'pointer-events-none opacity-40' : ''}`}>
-          <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={busy} onChange={(e) => { add(e.target.files?.[0]); e.target.value = ''; }} />
+        <label className={`${glassLink} cursor-pointer self-start ${busy ? 'pointer-events-none opacity-40' : ''}`}>
+          <input type="file" accept="image/*" capture="environment" className="sr-only !absolute" disabled={busy} onChange={(e) => { add(e.target.files?.[0]); e.target.value = ''; }} />
           {busy ? 'Uploading photo…' : photos.length ? 'Add another photo' : 'Add a photo of the set'}
         </label>
       )}

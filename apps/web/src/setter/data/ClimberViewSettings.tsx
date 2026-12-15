@@ -7,8 +7,8 @@ import { useState, type FormEvent } from 'react';
 import { HIDE_GRADES_ALWAYS, type ClimberView, type WallKind } from '@vekt/shared';
 import { useSetterGym } from '../api';
 import { DATA_KEYS, saveClimberView, useClimberView } from '../apiData';
-import { chipTall, input } from '../fields';
-import { Note, SetterShell, primary } from '../SetterShell';
+import { Btn, CheckRow, Field, caption, input, rows, sectionTitle, switchInput } from '../fields';
+import { Note, SetterShell } from '../SetterShell';
 
 type Mode = 'off' | 'days' | 'always';
 const modeOf = (days: number): Mode => (days === HIDE_GRADES_ALWAYS ? 'always' : days > 0 ? 'days' : 'off');
@@ -35,17 +35,18 @@ function HideGrades({ kind, label, hide }: { kind: WallKind; label: string; hide
   const { mode, setMode, days, setDays, value, valid } = hide;
   return (
     <div className="flex flex-col gap-3">
-      <h3 className="text-[15px] font-semibold">{label}</h3>
-      <div className="flex flex-wrap gap-2" role="group" aria-label={`Hide ${NOUN[kind].one} grades`}>
-        <button type="button" className={chipTall} aria-pressed={mode === 'off'} onClick={() => setMode('off')}>Show</button>
-        <button type="button" className={chipTall} aria-pressed={mode === 'days'} onClick={() => setMode('days')}>Hide for a few days</button>
-        <button type="button" className={chipTall} aria-pressed={mode === 'always'} onClick={() => setMode('always')}>Always hide</button>
+      <h3 className={`px-1 ${caption}`}>{label}</h3>
+      <div className={rows} role="group" aria-label={`Hide ${NOUN[kind].one} grades`}>
+        <CheckRow checked={mode === 'off'} onTap={() => setMode('off')}>Show</CheckRow>
+        <CheckRow checked={mode === 'days'} onTap={() => setMode('days')}>Hide for a few days</CheckRow>
+        <CheckRow checked={mode === 'always'} onTap={() => setMode('always')}>Always hide</CheckRow>
       </div>
       {mode === 'days' && (
-        <label className="flex flex-col gap-1 text-[15px] font-semibold sm:max-w-[12rem]">
-          Days
-          <input type="number" inputMode="numeric" min={1} max={60} className={input} value={Number.isNaN(days) ? '' : days} onChange={(e) => setDays(e.target.valueAsNumber)} />
-        </label>
+        <div className="sm:max-w-[12rem]">
+          <Field label="Days">
+            <input type="number" inputMode="numeric" min={1} max={60} className={input} value={Number.isNaN(days) ? '' : days} onChange={(e) => setDays(e.target.valueAsNumber)} />
+          </Field>
+        </div>
       )}
       <p className="text-[15px] text-fg-muted">{valid ? hideGradesLine(value, kind) : 'Pick 1 to 60 days.'}</p>
     </div>
@@ -83,22 +84,22 @@ function Form({ slug, start }: { slug: string; start: ClimberView }) {
   return (
     <form onSubmit={submit} className="flex flex-col gap-6 px-4 py-5 lg:max-w-xl lg:px-8">
       <fieldset className="flex flex-col gap-5">
-        <legend className="mb-1 text-[17px] font-semibold">Grades on new sets</legend>
+        <legend className={`mb-1 ${sectionTitle}`}>Grades on new sets</legend>
         <HideGrades kind="boulder" label="Boulders" hide={boulders} />
         <HideGrades kind="rope" label="Ropes" hide={ropes} />
         <p className="text-[14px] text-fg-muted">Setters still see every grade. Points for a send still follow the set grade.</p>
       </fieldset>
       <fieldset className="flex flex-col gap-3">
-        <legend className="mb-1 text-[17px] font-semibold">Setter names</legend>
-        <label className="flex min-h-11 items-center gap-3 text-[15px]">
-          <input type="checkbox" className="size-5 accent-[var(--color-fg)]" checked={hideSetters} onChange={(e) => setHideSetters(e.target.checked)} />
+        <legend className={`mb-1 ${sectionTitle}`}>Setter names</legend>
+        <label className="flex min-h-[50px] cursor-pointer items-center justify-between gap-3 rounded-[14px] bg-white/[0.06] px-4 text-[16px]">
           Hide setter names from climbers
+          <input type="checkbox" className={switchInput} checked={hideSetters} onChange={(e) => setHideSetters(e.target.checked)} />
         </label>
         <p className="text-[14px] text-fg-muted">Climbers don’t see setter names anywhere today. With this on, printed tags leave them off too, whatever the Cards screen is set to.</p>
       </fieldset>
-      <button type="submit" className={`${primary} self-start`} disabled={busy || !dirty || !valid}>
+      <Btn kind="fill" type="submit" className="self-start" disabled={busy || !dirty || !valid}>
         Save
-      </button>
+      </Btn>
       {note && (
         <p className={`text-[15px] ${note.ok ? 'text-fg-muted' : 'text-ink-vermilion-text'}`} role={note.ok ? 'status' : 'alert'}>
           {note.text}

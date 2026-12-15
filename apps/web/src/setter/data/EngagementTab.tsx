@@ -2,6 +2,8 @@
 // check-in days, sends and tries per month, sends by grade, and the live climbs nobody has tried. Counts only.
 import type { Engagement } from '@vekt/shared';
 import { csvHref, useEngagement } from '../apiData';
+import { RemixIcon } from '../../design/remixIcons';
+import { glassLink, sectionTitle } from '../fields';
 import { SpreadChart } from '../SpreadChart';
 
 const monthName = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', year: '2-digit', timeZone: 'UTC' });
@@ -9,7 +11,7 @@ const cell = 'whitespace-nowrap border-b border-hair px-3 py-2 text-right text-[
 
 const stat = (n: string | number, label: string) => (
   <div>
-    <p className="text-[20px] font-semibold tabular-nums">{n}</p>
+    <p className="text-[24px] font-[800] tabular-nums">{n}</p>
     <p className="text-[13px] text-fg-muted">{label}</p>
   </div>
 );
@@ -35,21 +37,24 @@ export function EngagementTab({ slug }: { slug: string }) {
         {stat(tries, 'tries')}
       </div>
       <section className="flex flex-col gap-2" aria-label="Live climbs nobody has tried">
-        <h2 className="text-[17px] font-semibold">Live climbs nobody has tried</h2>
+        <h2 className={sectionTitle}>Live climbs nobody has tried</h2>
         <p className="text-[15px]">
           <span className="font-semibold tabular-nums">{r.untriedLive}</span> of {r.liveClimbs} ({untriedShare(r)}%)
         </p>
       </section>
       <section className="flex flex-col gap-3" aria-label="Sends by grade">
-        <h2 className="text-[17px] font-semibold">Sends by grade</h2>
+        <h2 className={sectionTitle}>Sends by grade</h2>
         <SpreadChart planned={r.sendsByGrade} />
       </section>
       <section className="flex flex-col gap-3" aria-label="By month">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-[17px] font-semibold">By month</h2>
-          <a className="min-h-11 content-center text-[15px] font-semibold underline underline-offset-2" href={csvHref(slug, 'engagement.csv')} download>Download CSV</a>
+          <h2 className={sectionTitle}>By month</h2>
+          <a className={glassLink} href={csvHref(slug, 'engagement.csv')} download>
+            <RemixIcon name="download" className="size-5" />
+            Download CSV
+          </a>
         </div>
-        <div className="max-w-full overflow-x-auto rounded-lg border border-hair" tabIndex={0} aria-label="Engagement by month">
+        <div className="max-w-full overflow-x-auto rounded-[14px] border border-white/[0.08]" tabIndex={0} aria-label="Engagement by month">
           <table className="w-full border-separate border-spacing-0">
             <thead>
               <tr>

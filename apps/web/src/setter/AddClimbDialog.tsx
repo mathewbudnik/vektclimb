@@ -4,12 +4,11 @@
 // Closing after OK counts as Skip: the climb is already made.
 import { useRef, useState } from 'react';
 import { SetterClimbSchema, type SetterClimb } from '@vekt/shared';
-import { pill } from '../design/pill';
 import { call, editOf, saveClimb, useRefreshSetter, useSetterGym, useSetterWall } from './api';
 import { useWallKind } from './apiRopes';
 import { ColourGradePicker } from './climb/ColourGradePicker';
+import { Btn } from './fields';
 import { gradeLabel } from './grades';
-import { primary } from './SetterShell';
 import { Sheet } from './Sheet';
 import { PLASTIC_ANGLE } from './GymFloorMap';
 import { WallView3D } from './WallView3D';
@@ -72,12 +71,12 @@ export function AddClimbDialog({ slug, wallId, setId, onDone, onClose }: Props) 
         label="Select colour & grade"
         onClose={onClose}
         footer={
-          <button type="button" className={`${primary} w-full`} disabled={!setId || busy || !gym.data} onClick={() => void ok()}>
+          <Btn kind="fill" className="w-full" disabled={!setId || busy || !gym.data} onClick={() => void ok()}>
             OK
-          </button>
+          </Btn>
         }
       >
-        <h2 className="text-center text-[17px] font-semibold">Select colour & grade</h2>
+        <h2 className="type-title">Select colour & grade</h2>
         {gym.data ? (
           <ColourGradePicker colors={colors} kind={kind} colorId={colorId} grade={grade} onColor={setColorId} onGrade={setGrade} />
         ) : (
@@ -103,16 +102,16 @@ export function AddClimbDialog({ slug, wallId, setId, onDone, onClose }: Props) 
       onClose={skip}
       footer={
         <div className="flex gap-2">
-          <button type="button" className={pill} disabled={busy} onClick={skip}>
+          <Btn disabled={busy} onClick={skip}>
             Skip
-          </button>
-          <button type="button" className={`${primary} flex-1`} disabled={busy || !pin} onClick={() => void place()}>
+          </Btn>
+          <Btn kind="fill" className="flex-1" disabled={busy || !pin} onClick={() => void place()}>
             Done
-          </button>
+          </Btn>
         </div>
       }
     >
-      <h2 className="text-[17px] font-semibold">Tap where it goes</h2>
+      <h2 className="type-title">Tap where it goes</h2>
       <p className="text-[15px] text-fg-muted">The new climb’s dot is the bright one. Tap the spot along the wall where it starts, or skip and place it later from Location.</p>
       {wall.data ? (
         <div className="-mx-5">

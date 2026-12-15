@@ -6,8 +6,8 @@ import { useState, type ReactNode } from 'react';
 import { rangeLabel, type AutoReportConfig, type Contact, type NewAutoReport, type ReportPeriod, type ReportRun } from '@vekt/shared';
 import { SetterError, useSetterGym } from '../api';
 import { DATA_KEYS, addAutoReport, makeReportNow, removeAutoReport, saveAutoReport, useAutoReports, useContacts, useRunHtml } from '../apiData';
-import { Field, chip, chipTall, input } from '../fields';
-import { Note, SetterShell, primary } from '../SetterShell';
+import { Btn, CheckBox, Field, Segmented, caption, input, rows, sectionTitle } from '../fields';
+import { Note, SetterShell } from '../SetterShell';
 
 const BLANK: NewAutoReport = { name: '', period: 'month', contactIds: [] };
 const PERIOD_LABEL: Record<ReportPeriod, string> = { month: 'Monthly', quarter: 'Quarterly' };
@@ -35,26 +35,26 @@ function ReportFields({ value, onChange, contacts, onSubmit, busy, submitLabel, 
   return (
     <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (value.name.trim() && !busy) onSubmit(); }}>
       <Field label="Name"><input className={input} maxLength={60} value={value.name} onChange={(e) => onChange({ ...value, name: e.target.value })} /></Field>
-      <fieldset className="flex flex-col gap-1">
-        <legend className="pb-1 text-[15px] font-semibold">How often</legend>
-        <div className="flex gap-2">
-          {(['month', 'quarter'] as const).map((p) => (
-            <button key={p} type="button" className={chip} aria-pressed={value.period === p} onClick={() => onChange({ ...value, period: p })}>{PERIOD_LABEL[p]}</button>
-          ))}
-        </div>
+      <fieldset className="flex flex-col">
+        <legend className={`pb-1.5 ${caption}`}>How often</legend>
+        <Segmented label="How often" value={value.period} options={(['month', 'quarter'] as const).map((p) => ({ value: p, label: PERIOD_LABEL[p] }))} onChange={(p) => onChange({ ...value, period: p })} />
       </fieldset>
-      <fieldset className="flex flex-col gap-1">
-        <legend className="pb-1 text-[15px] font-semibold">Who gets it</legend>
+      <fieldset className="flex flex-col">
+        <legend className={`pb-1.5 ${caption}`}>Who gets it</legend>
+        <div className={rows}>
         {contacts.map((k) => (
-          <label key={k.id} className="flex min-h-11 items-center gap-3 text-[16px]">
-            <input type="checkbox" className="size-5" checked={value.contactIds.includes(k.id)} onChange={() => toggle(k.id)} />
-            {`${k.firstName} ${k.lastName}`.trim()} <span className="text-fg-muted">{k.email}</span>
+          <label key={k.id} className="flex min-h-[50px] cursor-pointer items-center gap-3 px-4 text-[16px]">
+            <span className="min-w-0 flex-1 truncate">
+              {`${k.firstName} ${k.lastName}`.trim()} <span className="text-fg-muted">{k.email}</span>
+            </span>
+            <CheckBox checked={value.contactIds.includes(k.id)} onChange={() => toggle(k.id)} />
           </label>
         ))}
+        </div>
       </fieldset>
       <div className="flex flex-wrap gap-2">
-        <button type="submit" className={primary} disabled={busy || !value.name.trim()}>{submitLabel}</button>
-        {onCancel && <button type="button" className={chipTall} onClick={onCancel}>Cancel</button>}
+        <Btn kind="fill" type="submit" disabled={busy || !value.name.trim()}>{submitLabel}</Btn>
+        {onCancel && <Btn onClick={onCancel}>Cancel</Btn>}
       </div>
       {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
     </form>
@@ -63,7 +63,7 @@ function ReportFields({ value, onChange, contacts, onSubmit, busy, submitLabel, 
 
 /** A run's page, as the worker built it. The sandbox runs no scripts and gives the page no access to the app. */
 export function RunPage({ html }: { html: string }) {
-  return <iframe title="Report" sandbox="" srcDoc={html} className="h-[70vh] w-full rounded-xl border border-hair bg-white" />;
+  return <iframe title="Report" sandbox="" srcDoc={html} className="h-[70vh] w-full rounded-[14px] bg-white" />;
 }
 
 function RunRow({ run }: { run: ReportRun }) {
@@ -73,7 +73,7 @@ function RunRow({ run }: { run: ReportRun }) {
     <li className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-[15px]">{rangeLabel(run.from, run.to)} <span className="text-fg-muted">· {run.sent ? 'Emailed' : 'Not emailed'}</span></p>
-        <button type="button" className={chipTall} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Close' : 'Open'}</button>
+        <Btn aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Close' : 'Open'}</Btn>
       </div>
       {open && (page.data != null ? <RunPage html={page.data} /> : <p className="text-[15px] text-fg-muted">{page.isError ? 'The report didn’t load.' : 'Loading…'}</p>)}
     </li>
@@ -103,14 +103,14 @@ function ConfigRow({ slug, config, contacts }: { slug: string; config: AutoRepor
   };
   if (mode === 'edit') {
     return (
-      <li className="rounded-xl border border-hair p-3">
+      <li className="rounded-[14px] bg-white/[0.06] p-4">
         <ReportFields value={draft} onChange={setDraft} contacts={contacts} busy={busy} error={error} submitLabel="Save" onCancel={() => { setMode('view'); setError(null); }}
           onSubmit={() => run(() => saveAutoReport(config.id, draft), () => setMode('view'))} />
       </li>
     );
   }
   return (
-    <li className="flex flex-col gap-3 rounded-xl border border-hair p-3">
+    <li className="flex flex-col gap-3 rounded-[14px] bg-white/[0.06] p-4">
       <div>
         <p className="text-[16px] font-semibold">{config.name}</p>
         <p className="text-[15px] text-fg-muted">{PERIOD_LABEL[config.period]} · {countLabel(config.contactIds.length)}</p>
@@ -123,14 +123,14 @@ function ConfigRow({ slug, config, contacts }: { slug: string; config: AutoRepor
       {mode === 'confirm' ? (
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-[15px]">Remove {config.name} and its past reports?</p>
-          <button type="button" className={chipTall} disabled={busy} onClick={() => run(() => removeAutoReport(config.id), () => undefined)}>Yes, remove</button>
-          <button type="button" className={chipTall} onClick={() => setMode('view')}>Keep</button>
+          <Btn kind="danger" disabled={busy} onClick={() => run(() => removeAutoReport(config.id), () => undefined)}>Yes, remove</Btn>
+          <Btn onClick={() => setMode('view')}>Keep</Btn>
         </div>
       ) : (
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={chipTall} disabled={busy} onClick={() => run(async () => { const r = await makeReportNow(config.id); setNotice(r.remade ? 'Remade.' : 'Made.'); }, () => undefined)}>Make it now</button>
-          <button type="button" className={chipTall} aria-label={`Edit ${config.name}`} onClick={() => { setDraft(config); setMode('edit'); }}>Edit</button>
-          <button type="button" className={chipTall} aria-label={`Remove ${config.name}`} onClick={() => setMode('confirm')}>Remove</button>
+          <Btn disabled={busy} onClick={() => run(async () => { const r = await makeReportNow(config.id); setNotice(r.remade ? 'Remade.' : 'Made.'); }, () => undefined)}>Make it now</Btn>
+          <Btn aria-label={`Edit ${config.name}`} onClick={() => { setDraft(config); setMode('edit'); }}>Edit</Btn>
+          <Btn kind="danger" aria-label={`Remove ${config.name}`} onClick={() => setMode('confirm')}>Remove</Btn>
         </div>
       )}
       {notice && <p className="text-[15px] text-fg-muted" role="status">{notice}</p>}
@@ -162,14 +162,14 @@ export function AutoReportsView({ slug, configs, contacts, contactsLink }: { slu
   };
   return (
     <div className="flex flex-col gap-5 px-4 py-5 lg:max-w-xl lg:px-8">
-      <p className="rounded-xl border border-hair bg-surface-muted p-3 text-[15px]">Email sending is off. Reports are made and kept here, but nobody is emailed yet.</p>
+      <p className="rounded-[14px] bg-white/[0.06] p-4 text-[15px]">Email sending is off. Reports are made and kept here, but nobody is emailed yet.</p>
       {configs.length === 0 ? (
         <p className="text-[15px] text-fg-muted">No automated reports yet.</p>
       ) : (
         <ul className="flex flex-col gap-3">{configs.map((c) => <ConfigRow key={c.id} slug={slug} config={c} contacts={contacts} />)}</ul>
       )}
       <section className="flex flex-col gap-3">
-        <h2 className="text-[16px] font-semibold">Add an automated report</h2>
+        <h2 className={sectionTitle}>Add an automated report</h2>
         {contacts.length === 0 ? (
           <p className="text-[15px]">
             Add contacts first. {contactsLink ?? <a href={`/setter/${slug}/contacts`} className={linkClass}>Go to Contacts</a>}

@@ -4,19 +4,17 @@
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
 import { gradeLabelOf, type GradeTargets, type SetterSet, type WallKind } from '@vekt/shared';
-import { pill } from '../design/pill';
 import { SetterError, call, day, wallLabel, useRefreshSetter, useSetterDue, useSetterFloor, useSetterGym, useSetterWall, useTargets } from './api';
 import { kindOf, useSetterRopes } from './apiRopes';
 import { CountGrid } from './CountGrid';
+import { Btn, Field, input, sectionTitle, select, switchInput } from './fields';
 import { nClimbs } from './grades';
 import type { GradeBar, KindStats } from './overview/stats';
 import { GradeChart } from './overview/StatsCharts';
 import { countsOf, totalOf, toDistribution, type Counts } from './plan';
 import { perGrade, pourColour, pourInto, projectReset, targetLines } from './resetStats';
-import { Note, SetterShell, primary } from './SetterShell';
+import { Note, SetterShell } from './SetterShell';
 import { expectedOf, targetsFor } from './targets';
-
-const input = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-3 text-[16px] outline-none focus:border-fg';
 
 /** An empty chart still shows its grades: V0 to V10 on boulders (a route chart has no fixed range). */
 const EMPTY: Record<WallKind, GradeBar[]> = { boulder: Array.from({ length: 11 }, (_, grade) => ({ grade, total: 0, parts: [] })), rope: [] };
@@ -122,7 +120,7 @@ export function ResetScreen() {
 
   return (
     <SetterShell gym={shell} title={`${title}: ${wallLabel(slug, w.name)}`} back={back}>
-      <div className="flex flex-col gap-5 px-4 py-5 lg:max-w-[980px] lg:px-8">
+      <div className="flex flex-col gap-8 px-4 py-5 lg:max-w-[980px] lg:px-8">
         {fill ? (
           <p className="text-[15px]">
             Adds climbs to {target === w.pending ? 'the planned set' : 'the set that’s up now'}: <span className="font-semibold">{target!.name}</span>, {day(target!.setDate)}.
@@ -130,28 +128,27 @@ export function ResetScreen() {
           </p>
         ) : (
           <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
-            <label className="flex flex-col gap-1 text-[15px] font-semibold">
-              Set name
+            <Field label="Set name">
               <input className={input} maxLength={60} value={name ?? wallLabel(slug, w.name)} onChange={(e) => setName(e.target.value)} />
-            </label>
-            <label className="flex flex-col gap-1 text-[15px] font-semibold">
-              Set date
+            </Field>
+            <Field label="Set date">
               <input className={input} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-            </label>
-            <label className="flex flex-col gap-1 text-[15px] font-semibold sm:col-span-2">
-              Notes
-              <textarea className={`${input} min-h-20 py-2`} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} />
-            </label>
+            </Field>
+            <div className="sm:col-span-2">
+              <Field label="Notes">
+                <textarea className={`${input} min-h-20 py-2`} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} />
+              </Field>
+            </div>
           </div>
         )}
 
-        <div className="flex flex-col gap-4 border-t border-hair pt-5">
+        <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-[15px] font-semibold">Projected stats</p>
+            <h2 className={sectionTitle}>Projected stats</h2>
             {p.previous && (
-              <label className="flex min-h-11 items-center gap-2 text-[15px]">
-                <input type="checkbox" className="size-5 accent-fg" checked={showOld} onChange={(e) => setShowOld(e.target.checked)} />
+              <label className="flex min-h-11 cursor-pointer items-center gap-3 text-[15px]">
                 {oldLabel}
+                <input type="checkbox" className={switchInput} checked={showOld} onChange={(e) => setShowOld(e.target.checked)} />
               </label>
             )}
           </div>
@@ -173,23 +170,23 @@ export function ResetScreen() {
           </div>
         </div>
 
-        <div className="flex flex-col gap-3 border-t border-hair pt-5">
-          <p className="text-[15px] font-semibold">Climbs by colour and grade</p>
+        <div className="flex flex-col gap-3">
+          <h2 className={sectionTitle}>Climbs by colour and grade</h2>
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" className={pill} disabled={grand === 0} onClick={() => setCounts({})}>
+            <Btn disabled={grand === 0} onClick={() => setCounts({})}>
               Clear all
-            </button>
+            </Btn>
             {!fill && w.current && (
-              <button type="button" className={pill} onClick={() => setCounts(countsOf(w.current!.climbs))}>
+              <Btn onClick={() => setCounts(countsOf(w.current!.climbs))}>
                 Use current set counts
-              </button>
+              </Btn>
             )}
             {pour && (
               <span className="flex items-center gap-2">
-                <button type="button" className={pill} disabled={grand === 0} onClick={() => setCounts(pourInto(counts, pour))}>
+                <Btn disabled={grand === 0} onClick={() => setCounts(pourInto(counts, pour))}>
                   Reset colours to
-                </button>
-                <select aria-label="Colour to reset to" className="min-h-11 rounded-lg border border-hair-strong bg-bg px-2 text-[16px]" value={pour} onChange={(e) => setPour(e.target.value)}>
+                </Btn>
+                <select aria-label="Colour to reset to" className={`${select} !w-auto`} value={pour} onChange={(e) => setPour(e.target.value)}>
                   {g.colors.map((k) => (
                     <option key={k.id} value={k.id}>{k.name}</option>
                   ))}
@@ -208,17 +205,17 @@ export function ResetScreen() {
           </p>
           {error && <p className="w-full text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
           {fill ? (
-            <button type="button" className={primary} disabled={busy || grand === 0} onClick={() => submit(false)}>
+            <Btn kind="fill" disabled={busy || grand === 0} onClick={() => submit(false)}>
               Add {nClimbs(grand)}
-            </button>
+            </Btn>
           ) : (
             <>
-              <button type="button" className={pill} disabled={busy || grand === 0} onClick={() => submit(false)}>
+              <Btn disabled={busy || grand === 0} onClick={() => submit(false)}>
                 Save as planned
-              </button>
-              <button type="button" className={primary} disabled={busy || grand === 0} onClick={() => submit(true)}>
+              </Btn>
+              <Btn kind="fill" disabled={busy || grand === 0} onClick={() => submit(true)}>
                 Set wall now
-              </button>
+              </Btn>
             </>
           )}
         </div>

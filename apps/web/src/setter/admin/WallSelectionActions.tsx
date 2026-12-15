@@ -3,12 +3,12 @@ import { useState } from 'react';
 import type { SetterRole, SetterSet, SetterWall } from '@vekt/shared';
 import { SetterError, useSetterGym } from '../api';
 import { editMany } from '../apiAdmin';
+import { Btn } from '../fields';
 import { BulkEditSheet, type Change } from './BulkEditSheet';
 import { useWallKind } from '../apiRopes';
 
 type Props = { slug: string; role: SetterRole; wall: SetterWall; set: SetterSet | null; selectedIds: string[]; clearSelection: () => void; refresh: () => void };
 
-const pill = 'min-h-11 rounded-full border border-hair-strong px-4 text-[15px] font-semibold disabled:opacity-40';
 
 export const editError = (e: unknown): string => {
   const code = e instanceof SetterError ? e.code : '';
@@ -45,9 +45,9 @@ export function WallSelectionActions({ slug, wall, set, selectedIds, clearSelect
 
   return (
     <>
-      <button type="button" className={pill} disabled={picked.length === 0} onClick={() => { setError(null); setOpen(true); }}>
+      <Btn disabled={picked.length === 0} onClick={() => { setError(null); setOpen(true); }}>
         Edit picked
-      </button>
+      </Btn>
       {open && (
         <BulkEditSheet
           count={picked.length}

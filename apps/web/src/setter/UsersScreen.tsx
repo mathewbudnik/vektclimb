@@ -3,7 +3,7 @@
 import { useParams } from '@tanstack/react-router';
 import { useState, type FormEvent } from 'react';
 import type { SetterRole } from '@vekt/shared';
-import { Choice, chip } from './fields';
+import { Btn, Choice, Field, Segmented, input, rows } from './fields';
 
 const ROLES = [
   { value: 'setter', label: 'Setter' },
@@ -11,9 +11,7 @@ const ROLES = [
 ];
 import { SetterError, call, useRefreshSetter, useSetterGym, useSetterMe } from './api';
 import { changeRole } from './apiAdmin';
-import { Note, SetterShell, primary } from './SetterShell';
-
-const input = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-3 text-[16px] outline-none focus:border-fg';
+import { Note, SetterShell } from './SetterShell';
 
 export function UsersScreen() {
   const { gym: slug } = useParams({ strict: false }) as { gym: string };
@@ -71,42 +69,34 @@ export function UsersScreen() {
 
   return (
     <SetterShell gym={shell} title="Users" back={back}>
-      <form onSubmit={add} className="grid grid-cols-[minmax(0,1fr)] gap-3 border-b border-hair px-4 py-4 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end lg:px-8">
-        <label className="flex flex-col gap-1 text-[15px] font-semibold">
-          Email
+      <form onSubmit={add} className="grid grid-cols-[minmax(0,1fr)] gap-4 px-4 pt-5 pb-2 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end lg:px-8">
+        <Field label="Email">
           <input className={input} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        </label>
-        <label className="flex flex-col gap-1 text-[15px] font-semibold">
-          Name
+        </Field>
+        <Field label="Name">
           <input className={input} required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
-        </label>
+        </Field>
         <Choice label="Role" value={role} options={ROLES} onChange={(v) => setRole(v as SetterRole)} />
-        <button type="submit" className={primary} disabled={busy || !email.includes('@') || !name.trim()}>
+        <Btn kind="fill" type="submit" disabled={busy || !email.includes('@') || !name.trim()}>
           Add
-        </button>
+        </Btn>
       </form>
       {error && <p className="px-4 pt-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">{error}</p>}
-      <ul className="divide-y divide-hair">
+      <ul className={`mx-4 mt-4 lg:mx-8 ${rows}`}>
         {g.staff.map((s) => (
-          <li key={s.id} className="flex min-h-16 items-center gap-3 px-4 lg:px-8">
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[17px] font-semibold">{s.name}</p>
+          <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+            <div className="min-w-0 flex-1 basis-full">
+              <p className="truncate text-[16px] font-semibold">{s.name}</p>
               <p className="truncate text-[13px] text-fg-muted">
                 {s.email}
                 {!s.joined && ' · hasn’t signed in yet'}
               </p>
             </div>
-            <div role="group" aria-label={`Role for ${s.name}`} className="flex shrink-0 gap-1">
-              {ROLES.map((r) => (
-                <button key={r.value} type="button" className={chip} aria-pressed={s.role === r.value} onClick={() => s.role !== r.value && void changeRoleOf(s.id, r.value as SetterRole)}>
-                  {r.label}
-                </button>
-              ))}
-            </div>
+            <Segmented label={`Role for ${s.name}`} fit value={s.role} options={ROLES as { value: SetterRole; label: string }[]} onChange={(r) => s.role !== r && void changeRoleOf(s.id, r)} />
             {s.email !== me.data?.email && (
-              <button type="button" className="min-h-11 rounded-full px-3 text-[15px] font-semibold text-ink-vermilion-text" onClick={() => remove(s.id, s.name)}>
+              <Btn kind="danger" className="ml-auto" onClick={() => remove(s.id, s.name)}>
                 Remove
-              </button>
+              </Btn>
             )}
           </li>
         ))}

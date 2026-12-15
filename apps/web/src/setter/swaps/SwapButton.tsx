@@ -3,8 +3,9 @@
 // When a swap or change lands its sheet closes and `onDone` tells the finish sheet, which stays open.
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { SetterClimb, SetterDay } from '@vekt/shared';
-import { pill } from '../../design/pill';
+import { Btn } from '../fields';
 import { ChangePairSheet } from './ChangePairSheet';
 import { SwapSheet } from './SwapSheet';
 import { dateOfSet } from './swaps';
@@ -28,14 +29,15 @@ export function SwapButton({ slug, climb, onDone }: Props) {
   };
   return (
     <div className="flex gap-2">
-      <button type="button" className={`${pill} flex-1`} onClick={() => setOpen('swap')}>
+      <Btn className="flex-1" onClick={() => setOpen('swap')}>
         Swap
-      </button>
-      <button type="button" className={`${pill} flex-1`} onClick={() => setOpen('change')}>
+      </Btn>
+      <Btn className="flex-1" onClick={() => setOpen('change')}>
         Change
-      </button>
-      {open === 'swap' && <SwapSheet slug={slug} date={date} climb={climb} onClose={close} onDone={done} />}
-      {open === 'change' && <ChangePairSheet slug={slug} date={date} climb={climb} onClose={close} onDone={done} />}
+      </Btn>
+      {/* Portalled: these open over the finish sheet, whose panel would otherwise hold a fixed child inside it. */}
+      {open === 'swap' && createPortal(<SwapSheet slug={slug} date={date} climb={climb} onClose={close} onDone={done} />, document.body)}
+      {open === 'change' && createPortal(<ChangePairSheet slug={slug} date={date} climb={climb} onClose={close} onDone={done} />, document.body)}
     </div>
   );
 }

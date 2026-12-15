@@ -11,7 +11,8 @@ import { EngagementTab } from './data/EngagementTab';
 import { FeedbackTab } from './data/FeedbackTab';
 import { dayLabel } from './calendar';
 import { gradeLabel } from './grades';
-import { input } from './fields';
+import { RemixIcon } from '../design/remixIcons';
+import { caption, chip, glassLink, input, Segmented, sectionTitle } from './fields';
 import { Note, SetterShell } from './SetterShell';
 import { GapLines, SpreadChart } from './SpreadChart';
 import { Swatch } from './Swatch';
@@ -36,14 +37,15 @@ const PRESETS: { id: RangePreset; label: string }[] = [
 ];
 const MAX_DAYS = 366;
 
-const pill = 'min-h-11 rounded-full border border-hair-strong px-4 text-[15px] font-semibold aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg';
+/** Download CSV: a glass link with the download glyph. */
+const csvLink = `${glassLink} self-start`;
 const dayCount = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000) + 1;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 
 const stat = (n: number, label: string) => (
   <div>
-    <p className="text-[20px] font-semibold tabular-nums">{n}</p>
+    <p className="text-[24px] font-[800] tabular-nums">{n}</p>
     <p className="text-[13px] text-fg-muted">{label}</p>
   </div>
 );
@@ -58,23 +60,23 @@ function RangePicker({ today, from, to, onChange }: { today: string; from: strin
   const valid = from <= to && dayCount(from, to) <= MAX_DAYS;
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Range">
-        {PRESETS.map((p) => (
-          <button key={p.id} type="button" className={pill} aria-pressed={active === p.id} onClick={() => { setCustom(false); onChange({ ...rangeOf(p.id, today) }); }}>
-            {p.label}
-          </button>
-        ))}
-        <button type="button" className={pill} aria-pressed={!active} onClick={() => setCustom(true)}>
-          Custom
-        </button>
-      </div>
+      <Segmented
+        label="Range"
+        value={active ?? 'custom'}
+        options={[...PRESETS.map((p) => ({ value: p.id as RangePreset | 'custom', label: p.label })), { value: 'custom', label: 'Custom' }]}
+        onChange={(id) => {
+          if (id === 'custom') return setCustom(true);
+          setCustom(false);
+          onChange({ ...rangeOf(id, today) });
+        }}
+      />
       {!active && (
         <div className="grid grid-cols-2 gap-3 sm:max-w-md">
-          <label className="flex flex-col gap-1 text-[15px] font-semibold">
+          <label className={`flex flex-col gap-1.5 ${caption}`}>
             From
             <input type="date" className={input} value={from} max={to} onChange={(e) => e.target.value && onChange({ from: e.target.value, to })} />
           </label>
-          <label className="flex flex-col gap-1 text-[15px] font-semibold">
+          <label className={`flex flex-col gap-1.5 ${caption}`}>
             To
             <input type="date" className={input} value={to} min={from} onChange={(e) => e.target.value && onChange({ from, to: e.target.value })} />
           </label>
@@ -88,7 +90,7 @@ function RangePicker({ today, from, to, onChange }: { today: string; from: strin
 function SetterCard({ s, tags }: { s: SetterReportSettersPlus['setters'][number]; tags: SetterTag[] }) {
   const styles = topStyles(s.styles);
   return (
-    <li className="flex flex-col gap-3 rounded-lg border border-hair p-4" aria-label={s.name}>
+    <li className="flex flex-col gap-3 rounded-[14px] bg-white/[0.06] p-4" aria-label={s.name}>
       <h3 className="text-[17px] font-semibold">{s.name}</h3>
       <div className="grid grid-cols-3 gap-3">
         {stat(s.climbs, s.climbs === 1 ? 'climb' : 'climbs')}
@@ -96,7 +98,7 @@ function SetterCard({ s, tags }: { s: SetterReportSettersPlus['setters'][number]
         {stat(s.gems, s.gems === 1 ? 'gem' : 'gems')}
         {stat(s.walls, s.walls === 1 ? 'wall' : 'walls')}
         <div>
-          <p className="text-[20px] font-semibold tabular-nums">{s.perSet}</p>
+          <p className="text-[24px] font-[800] tabular-nums">{s.perSet}</p>
           <p className="text-[13px] text-fg-muted">climbs per set</p>
         </div>
         <div className="min-w-0">
@@ -140,7 +142,10 @@ function SettersTab({ slug, range, setRange }: { slug: string; range: { from: st
             <p className="text-[14px] text-fg-muted">
               {plural(report.data.total, 'climb')} set in VEKT from {dayLabel(report.data.from, 'long')} to {dayLabel(report.data.to, 'long')}. A climb set by two setters counts for each of them.
             </p>
-            <a className="min-h-11 content-center text-[15px] font-semibold underline underline-offset-2" href={csvHref(slug, 'setters.csv', { from: report.data.from, to: report.data.to })} download>Download CSV</a>
+            <a className={csvLink} href={csvHref(slug, 'setters.csv', { from: report.data.from, to: report.data.to })} download>
+              <RemixIcon name="download" className="size-5" />
+              Download CSV
+            </a>
           </div>
           <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {report.data.setters.map((s) => (
@@ -156,7 +161,7 @@ function SettersTab({ slug, range, setRange }: { slug: string; range: { from: st
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="flex flex-col gap-3">
-      <h2 className="text-[17px] font-semibold">{title}</h2>
+      <h2 className={sectionTitle}>{title}</h2>
       {children}
     </section>
   );
@@ -173,7 +178,10 @@ function SpreadTab({ slug, colors: gymColors }: { slug: string; colors: SetterCo
   const styles = Object.entries(r.styles).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   return (
     <div className="flex flex-col gap-8">
-      <a className="-mb-4 min-h-11 self-end content-center text-[15px] font-semibold underline underline-offset-2" href={csvHref(slug, 'spread.csv')} download>Download CSV</a>
+      <a className={`${glassLink} -mb-4 self-end`} href={csvHref(slug, 'spread.csv')} download>
+        <RemixIcon name="download" className="size-5" />
+        Download CSV
+      </a>
       <Section title="By grade">
         <p className="text-[14px] text-fg-muted">{plural(r.total, 'climb')} up{r.targets ? ', against the gym’s target' : '. No target set, so no ticks.'}</p>
         <SpreadChart planned={r.grades} expected={expectedOf(r.targets, r.grades)} />
@@ -208,7 +216,7 @@ function SpreadTab({ slug, colors: gymColors }: { slug: string; colors: SetterCo
       <Section title="By wall">
         <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {r.walls.map((w) => (
-            <li key={w.id} className="flex flex-col gap-2 rounded-lg border border-hair p-4" aria-label={wallLabel(slug, w.name)}>
+            <li key={w.id} className="flex flex-col gap-2 rounded-[14px] bg-white/[0.06] p-4" aria-label={wallLabel(slug, w.name)}>
               <div className="flex items-baseline justify-between gap-2">
                 <h3 className="truncate text-[15px] font-semibold">{wallLabel(slug, w.name)}</h3>
                 <span className="text-[13px] text-fg-muted">{plural(w.total, 'climb')}</span>
@@ -272,7 +280,7 @@ function ClimbRow({ slug, c, colors }: { slug: string; c: ReportClimbRow; colors
 function RollUpTable({ slug, rows, by }: { slug: string; rows: ReportClimbRow[]; by: 'wall' | 'setter' }) {
   const lines = rollUp(rows, by);
   return (
-    <div className="max-w-full overflow-x-auto rounded-lg border border-hair" tabIndex={0} aria-label={by === 'wall' ? 'By wall' : 'By setter'}>
+    <div className="max-w-full overflow-x-auto rounded-[14px] border border-white/[0.08]" tabIndex={0} aria-label={by === 'wall' ? 'By wall' : 'By setter'}>
       <table className="w-full border-separate border-spacing-0">
         <thead>
           <tr>
@@ -316,17 +324,11 @@ function ClimbsTab({ slug, colors }: { slug: string; colors: SetterColor[] }) {
   const pick = (key: SortKey) => setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: key === 'grade' || key === 'stiffness' || key === 'age' ? 'desc' : 'asc' }));
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Quick filters">
+      <Segmented label="Show" value={view} options={VIEWS.map((v) => ({ value: v.id, label: v.label }))} onChange={setView} />
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0" role="group" aria-label="Quick filters">
         {FILTERS.map((f) => (
-          <button key={f.id} type="button" className={pill} aria-pressed={filter === f.id} onClick={() => setFilter(filter === f.id ? null : f.id)}>
+          <button key={f.id} type="button" className={`${chip} shrink-0`} aria-pressed={filter === f.id} onClick={() => setFilter(filter === f.id ? null : f.id)}>
             {f.label}
-          </button>
-        ))}
-      </div>
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Show">
-        {VIEWS.map((v) => (
-          <button key={v.id} type="button" className={pill} aria-pressed={view === v.id} onClick={() => setView(v.id)}>
-            {v.label}
           </button>
         ))}
       </div>
@@ -334,14 +336,17 @@ function ClimbsTab({ slug, colors }: { slug: string; colors: SetterColor[] }) {
         <p className="text-[14px] text-fg-muted">
           {plural(rows.length, 'climb')}{filter ? ` of ${report.data.climbs.length}` : ''}.{view === 'climbs' ? ` Sorted by ${COLUMNS.find((c) => c.key === sort.key)?.label.toLowerCase()}, ${sort.dir === 'asc' ? 'lowest' : 'highest'} first.` : ''}
         </p>
-        <a className="min-h-11 content-center text-[15px] font-semibold underline underline-offset-2" href={csvHref(slug, 'climbs.csv', { filter: filter ?? undefined, sort: sort.key, dir: sort.dir })} download>Download CSV</a>
+        <a className={glassLink} href={csvHref(slug, 'climbs.csv', { filter: filter ?? undefined, sort: sort.key, dir: sort.dir })} download>
+          <RemixIcon name="download" className="size-5" />
+          Download CSV
+        </a>
       </div>
       {rows.length > 0 && view !== 'climbs' ? (
         <RollUpTable slug={slug} rows={rows} by={view} />
       ) : rows.length === 0 ? (
         <p className="text-[15px] text-fg-muted">No climbs match.</p>
       ) : (
-        <div className="max-w-full overflow-x-auto rounded-lg border border-hair" tabIndex={0} aria-label="Climbs table">
+        <div className="max-w-full overflow-x-auto rounded-[14px] border border-white/[0.08]" tabIndex={0} aria-label="Climbs table">
           <table className="w-full border-separate border-spacing-0">
             <thead>
               <tr>
@@ -350,7 +355,7 @@ function ClimbsTab({ slug, colors }: { slug: string; colors: SetterColor[] }) {
                     {col.key ? (
                       <button type="button" className={`flex min-h-11 w-full items-center gap-1 px-3 ${col.num ? 'justify-end' : ''}`} onClick={() => pick(col.key as SortKey)}>
                         {col.label}
-                        <span aria-hidden="true">{col.key === sort.key ? (sort.dir === 'asc' ? '↑' : '↓') : ''}</span>
+                        {col.key === sort.key && <RemixIcon name={sort.dir === 'asc' ? 'arrowUp' : 'arrowDown'} className="size-3.5" />}
                       </button>
                     ) : (
                       <span className="flex min-h-11 items-center px-3">{col.label}</span>
@@ -396,7 +401,7 @@ export function ReportsScreen() {
               replace
               activeOptions={{ exact: true, includeSearch: true }}
               aria-current={tab === t.tab ? 'page' : undefined}
-              className="flex min-h-11 shrink-0 items-center rounded-full border border-hair-strong px-4 text-[15px] font-semibold aria-[current=page]:border-fg aria-[current=page]:bg-fg aria-[current=page]:text-bg"
+              className="vekt-glass inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-[15px] font-semibold active:!bg-[var(--gk-fill-press)] aria-[current=page]:!bg-[#F2F2F3] aria-[current=page]:!text-[#121214]"
             >
               {t.label}
             </Link>

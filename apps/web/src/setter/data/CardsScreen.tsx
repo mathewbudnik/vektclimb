@@ -9,11 +9,11 @@ import { createPortal } from 'react-dom';
 import { DEFAULT_TAG_SETTINGS, TAG_FIELDS_OPTIONAL, TAG_LAYOUTS, TAG_PAPERS, type SetterSet, type TagSettings } from '@vekt/shared';
 import { useSetterGym, useSetterWall, wallLabel } from '../api';
 import { DATA_KEYS, saveTagSettings, useClimberView } from '../apiData';
-import { chipTall, select } from '../fields';
+import { Btn, CheckBox, CheckRow, Segmented, caption, chipTall, rows as groupRows, select, sectionTitle } from '../fields';
 import { gradeLabel } from '../grades';
 import { useWallKind } from '../apiRopes';
 import { useGymTags } from '../apiTags';
-import { Note, SetterShell, primary } from '../SetterShell';
+import { Note, SetterShell } from '../SetterShell';
 import { GAP_MM, LAYOUT_MM, MARGIN_MM, PAPER_MM, grid, pages, tagContent, type TagContent } from './tagLayout';
 import './cards.css';
 
@@ -204,8 +204,10 @@ function Chooser({ slug, wallId, which }: { slug: string; wallId: string; which:
             disabled={!has[w]}
             onClick={() => void navigate({ to: '/setter/$gym/cards', params: { gym: slug }, search: { wall: wallId, set: w }, replace: true })}
           >
-            {w === 'current' ? 'Up now' : 'Planned'}
-            {!has[w] && <span className="font-normal text-fg-muted"> (none)</span>}
+            <span>
+              {w === 'current' ? 'Up now' : 'Planned'}
+              {!has[w] && <span className="font-normal text-fg-muted"> (none)</span>}
+            </span>
           </button>
         ))}
       </div>
@@ -217,23 +219,23 @@ function Chooser({ slug, wallId, which }: { slug: string; wallId: string; which:
       ) : (
         <>
           <fieldset className="flex flex-col gap-2">
-            <legend className="mb-2 flex w-full items-center justify-between gap-3 text-[17px] font-semibold">
+            <legend className={`mb-2 flex w-full items-center justify-between gap-3 ${sectionTitle}`}>
               <span>Climbs</span>
               <span className="flex gap-2 text-[15px]">
-                <button type="button" className="min-h-11 px-2 font-semibold underline underline-offset-2" onClick={() => setPicked(null)}>All</button>
-                <button type="button" className="min-h-11 px-2 font-semibold underline underline-offset-2" onClick={() => setPicked(new Set())}>None</button>
+                <button type="button" className="min-h-11 cursor-pointer px-2 font-semibold text-[#79C1B4]" onClick={() => setPicked(null)}>All</button>
+                <button type="button" className="min-h-11 cursor-pointer px-2 font-semibold text-[#79C1B4]" onClick={() => setPicked(new Set())}>None</button>
               </span>
             </legend>
-            <ul className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
+            <ul className={groupRows}>
               {climbs.map((c) => {
                 const color = gym.data?.colors.find((k) => k.id === c.colorId);
                 return (
                   <li key={c.id}>
-                    <label className="flex min-h-11 items-center gap-3 border-b border-hair text-[15px]">
-                      <input type="checkbox" className="size-5 accent-[var(--color-fg)]" checked={!picked || picked.has(c.id)} onChange={() => toggle(c.id)} />
-                      <span className="size-4 shrink-0 rounded-full border border-hair-strong" style={{ background: color?.hex ?? 'transparent' }} aria-hidden="true" />
+                    <label className="flex min-h-[50px] cursor-pointer items-center gap-3 px-4 text-[16px]">
+                      <span className="size-4 shrink-0 rounded-full ring-1 ring-white/25" style={{ background: color?.hex ?? 'transparent' }} aria-hidden="true" />
                       <span className="min-w-0 flex-1 truncate">{color?.name.toLowerCase() ?? 'no colour'}</span>
                       <span className="font-semibold tabular-nums">{gradeLabel(c.grade, kind)}</span>
+                      <CheckBox checked={!picked || picked.has(c.id)} onChange={() => toggle(c.id)} />
                     </label>
                   </li>
                 );
@@ -242,42 +244,29 @@ function Chooser({ slug, wallId, which }: { slug: string; wallId: string; which:
           </fieldset>
 
           <section className="flex flex-col gap-3" aria-label="What tags show">
-            <h2 className="text-[17px] font-semibold">What tags show</h2>
+            <h2 className={sectionTitle}>What tags show</h2>
             <p className="text-[14px] text-fg-muted">Always: the grade, the colour band with its name, the QR and the wall. Add:</p>
-            <div className="flex flex-wrap gap-2">
+            <div className={groupRows}>
               {TAG_FIELDS_OPTIONAL.map((field) => {
                 const locked = field.key === 'setters' && hideSetters;
                 return (
-                  <button
-                    key={field.key}
-                    type="button"
-                    className={chipTall}
-                    aria-pressed={settings.fields[field.key]}
-                    disabled={locked}
-                    onClick={() => void save({ ...settings, fields: { ...settings.fields, [field.key]: !settings.fields[field.key] } })}
-                  >
+                  <CheckRow key={field.key} checked={settings.fields[field.key]} disabled={locked} onTap={() => void save({ ...settings, fields: { ...settings.fields, [field.key]: !settings.fields[field.key] } })}>
                     {field.label}
-                  </button>
+                  </CheckRow>
                 );
               })}
             </div>
             {hideSetters && <p className="text-[14px] text-fg-muted">Setter names are off: the gym hides them from climbers.</p>}
-            <h3 className="mt-2 text-[15px] font-semibold">Layout</h3>
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Layout">
-              {TAG_LAYOUTS.map((l) => (
-                <button key={l} type="button" className={chipTall} aria-pressed={settings.layout === l} onClick={() => void save({ ...settings, layout: l })}>
-                  {LAYOUT_MM[l].label} <span className="font-normal">{LAYOUT_MM[l].hint}</span>
-                </button>
-              ))}
-            </div>
-            <h3 className="mt-2 text-[15px] font-semibold">Paper</h3>
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Paper">
-              {TAG_PAPERS.map((p) => (
-                <button key={p} type="button" className={chipTall} aria-pressed={settings.paper === p} onClick={() => void save({ ...settings, paper: p })}>
-                  {PAPER_MM[p].label}
-                </button>
-              ))}
-            </div>
+            <h3 className={`mt-2 ${caption}`}>Layout</h3>
+            <Segmented
+              label="Layout"
+              value={settings.layout}
+              options={TAG_LAYOUTS.map((l) => ({ value: l, label: LAYOUT_MM[l].label, aria: `${LAYOUT_MM[l].label}, ${LAYOUT_MM[l].hint}` }))}
+              onChange={(l) => void save({ ...settings, layout: l })}
+            />
+            <p className="-mt-1 text-[13px] text-fg-muted">{LAYOUT_MM[settings.layout].hint}</p>
+            <h3 className={`mt-2 ${caption}`}>Paper</h3>
+            <Segmented label="Paper" value={settings.paper} options={TAG_PAPERS.map((p) => ({ value: p, label: PAPER_MM[p].label }))} onChange={(p) => void save({ ...settings, paper: p })} />
             {saveNote && <p className="text-[14px] text-fg-muted" role="status">{saveNote}</p>}
           </section>
 
@@ -286,9 +275,9 @@ function Chooser({ slug, wallId, which }: { slug: string; wallId: string; which:
               <p className="text-[15px]">
                 {tags.length} {tags.length === 1 ? 'tag' : 'tags'} on {sheetCount} {PAPER_MM[settings.paper].label} {sheetCount === 1 ? 'sheet' : 'sheets'}, {cols * rows} to a sheet.
               </p>
-              <button type="button" className={primary} disabled={tags.length === 0 || held.blocked} onClick={() => window.print()}>
+              <Btn kind="fill" disabled={tags.length === 0 || held.blocked} onClick={() => window.print()}>
                 Print tags
-              </button>
+              </Btn>
             </div>
             {held.line && <p className="text-[14px] text-ink-vermilion-text" role="alert">{held.line}</p>}
             <p className="text-[14px] text-fg-muted">Print at 100% scale (not “fit to page”). Cut along the corner marks. Each QR opens this wall on the VEKT map.</p>
@@ -319,7 +308,7 @@ export function CardsScreen() {
     <SetterShell gym={shell} title={title}>
       <div className="flex min-w-0 flex-col gap-5 px-4 py-5 lg:max-w-[1100px] lg:px-8">
         <p className="text-[15px] text-fg-muted">Print the tags that go up beside each climb.</p>
-        <label className="flex flex-col gap-1 text-[15px] font-semibold sm:max-w-md">
+        <label className={`flex flex-col gap-1.5 ${caption} sm:max-w-md`}>
           Wall
           <select
             className={select}

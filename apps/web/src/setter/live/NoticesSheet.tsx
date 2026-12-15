@@ -2,8 +2,8 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { pill } from '../../design/pill';
 import { LIVE_KEYS, latestUnread, markRead, useNotices } from '../apiLive';
+import { Btn, rowLight, rows } from '../fields';
 import { Sheet } from '../Sheet';
 import { PushSettings } from './PushSettings';
 
@@ -41,18 +41,16 @@ export function NoticesSheet({ slug, onClose }: { slug: string; onClose: () => v
       onClose={onClose}
       footer={
         <div className="flex gap-2">
-          <button type="button" className={pill} onClick={() => setSettings(true)}>
-            Push settings
-          </button>
+          <Btn onClick={() => setSettings(true)}>Push settings</Btn>
           {unread > 0 && (
-            <button type="button" className={`${pill} flex-1`} onClick={() => void markRead(slug).then(settle)}>
+            <Btn className="flex-1" onClick={() => void markRead(slug).then(settle)}>
               Mark all read
-            </button>
+            </Btn>
           )}
         </div>
       }
     >
-      <h2 className="text-[17px] font-semibold">Notices</h2>
+      <h2 className="type-title">Notices</h2>
       {list.isPending ? (
         <p className="text-[15px] text-fg-muted">Loading…</p>
       ) : list.isError ? (
@@ -60,11 +58,11 @@ export function NoticesSheet({ slug, onClose }: { slug: string; onClose: () => v
       ) : notices.length === 0 ? (
         <p className="text-[15px] text-fg-muted">Nothing yet. You’ll hear here when someone’s climb lands next to yours, you’re given a stretch or a task, or a wall you’re on changes.</p>
       ) : (
-        <ul className="-mx-5 flex flex-col divide-y divide-hair border-y border-hair">
+        <ul className={rows}>
           {notices.map((n) => (
             <li key={n.id}>
-              <button type="button" className="vekt-press flex w-full items-start gap-3 px-5 py-3 text-left" onClick={() => void open(n.id, n.link, n.read)}>
-                <span aria-hidden="true" className={`mt-2 size-2 shrink-0 rounded-full ${n.read ? 'bg-transparent' : 'bg-mark'}`} />
+              <button type="button" {...rowLight} className="vekt-glass-row flex w-full cursor-pointer items-start gap-3 px-4 py-3 text-left" onClick={() => void open(n.id, n.link, n.read)}>
+                <span aria-hidden="true" className={`mt-2 size-2 shrink-0 rounded-full ${n.read ? 'bg-transparent' : 'bg-[#79C1B4]'}`} />
                 <span className="flex min-w-0 flex-col gap-0.5">
                   <span className={`text-[15px] ${n.read ? 'text-fg-muted' : 'font-semibold'}`}>{n.text}</span>
                   <span className="text-[13px] text-fg-muted">

@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { SetterCardsSchema, type SetterCards, type WallKind } from '@vekt/shared';
 import { KEYS, call, useSetterGym } from '../api';
 import { useSetterRopes } from '../apiRopes';
-import { chip } from '../fields';
+import { chip, glassLink } from '../fields';
 import { Note, SetterShell } from '../SetterShell';
 import { SetterCard } from './SetterCard';
 import { anyCredited, setterCardViews } from './setterCards';
@@ -49,7 +49,7 @@ export function SettersScreen() {
               : 'No climb at this gym has a setter on it yet. A card fills in when its setter is picked on a climb.'}
           </p>
           {g.role === 'admin' && (
-            <Link to="/setter/$gym/users" params={{ gym: g.slug }} className="mx-4 mt-1 inline-flex min-h-11 items-center text-[15px] font-semibold text-yours lg:mx-8">
+            <Link to="/setter/$gym/users" params={{ gym: g.slug }} className={`${glassLink} mx-4 mt-3 lg:mx-8`}>
               Add or remove setters
             </Link>
           )}
