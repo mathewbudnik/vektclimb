@@ -6,7 +6,7 @@ import { useFeedback } from '../apiData';
 import { leanLine } from '../data/FeedbackTab';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const muted = 'text-[15px] text-fg-muted';
+const muted = 'text-[15px] text-[#9A99A2]';
 
 function Counts({ c }: { c: FeedbackClimb }) {
   const { easier, asSet, harder } = c.votes;
@@ -18,11 +18,11 @@ function Counts({ c }: { c: FeedbackClimb }) {
       <p>{line}</p>
       {easier + asSet + harder > 0 ? (
         <>
-          <p className="text-fg-muted">Easier {easier} · As set {asSet} · Harder {harder}</p>
-          <p className="text-fg-muted">{leanLine(c)}</p>
+          <p className="text-[#9A99A2]">Easier {easier} · As set {asSet} · Harder {harder}</p>
+          <p className="text-[#9A99A2]">{leanLine(c)}</p>
         </>
       ) : (
-        <p className="text-fg-muted">No grade votes yet</p>
+        <p className="text-[#9A99A2]">No grade votes yet</p>
       )}
     </div>
   );
@@ -35,8 +35,8 @@ export function FeedbackRow({ slug, climbId, stripped = false }: { slug: string;
   const entry = feedback.data?.climbs.find((c) => c.setterClimbId === climbId);
   const empty = !!entry && entry.sends + entry.tries + entry.votes.easier + entry.votes.asSet + entry.votes.harder === 0;
   return (
-    <div className="flex flex-col gap-1 border-b border-hair py-4">
-      <span className="text-[13px] font-semibold uppercase tracking-wide">Comments &amp; ratings</span>
+    <div className="flex flex-col gap-1 rounded-[14px] bg-white/[0.06] px-4 py-3">
+      <span className="text-[16px]">Comments &amp; ratings</span>
       {feedback.isError ? (
         <p className={muted}>Couldn’t load climber feedback.</p>
       ) : !feedback.data ? (

@@ -174,7 +174,6 @@ export function ClimbScreen() {
           statusChoices={c.stripped ? undefined : statusChoices(c.status)}
           onStatus={(n) => set('status', n)}
           menu={[{ label: 'Load the latest version', disabled: dirty, onClick: () => void reload() }]}
-          onClose={() => void navigate({ to: wallTo })}
         />
         <ClimbRows
           climbId={c.id}
