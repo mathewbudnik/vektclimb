@@ -136,9 +136,9 @@ function TogetherPost({ card, now, meId, onOpen }: { card: TogetherCard; now: nu
       <div className="px-4 py-3">
         <Who
           avatar={
-            <span className="flex shrink-0 -space-x-2.5">
+            <span className="flex shrink-0 -space-x-0.5">
               {rows.slice(0, 3).map((p) => (
-                <span key={p.person.userId} className="rounded-full ring-2 ring-[#2A2A30]">
+                <span key={p.person.userId} className="rounded-full ring-2 ring-[#28282D]">
                   <GlassAvatar name={p.person.name} size={30} />
                 </span>
               ))}

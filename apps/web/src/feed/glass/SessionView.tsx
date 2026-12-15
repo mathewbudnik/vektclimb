@@ -16,10 +16,10 @@ import { addComment, commentActions, commentError, removeComment, type CommentAc
 import { climbTryNote } from '../../sessions/sessionCopy';
 import { sessionDetailKey, useSessionDetail } from '../../sessions/useSessionDetail';
 import { setSessionPrivate, unfollow } from '../api';
-import { GYM_TZ, gymName, weekday } from '../cards/parts';
+import { GYM_TZ, gymName } from '../cards/parts';
 import { sessionRespectCache } from '../Respect';
 import { RespectTile } from './FeedPosts';
-import { rowTime } from './feedItems';
+import { dayLabel, rowTime } from './feedItems';
 import { Caption, ClimbRow, colourName, GlassAvatar, Quiet, Retry, StatStrip } from './parts';
 
 /** "1 h 40 min", "45 min": how long the climber was in, from the check-in. */
@@ -61,7 +61,8 @@ export function SessionHead({ id, onBack, onClose }: { id: string; onBack: () =>
     void qc.invalidateQueries({ queryKey: sessionDetailKey(id) });
   };
   const name = detail ? (detail.own ? 'You' : detail.person.name) : '';
-  const sub = detail ? [gymName(detail.gym), weekday(detail.day), detail.minutes ? minutesText(detail.minutes) : null].filter(Boolean).join(' · ') : 'Loading the session';
+  // The day as the feed's captions say it ("Today", "Yesterday", "Saturday", "4 Dec").
+  const sub = detail ? [gymName(detail.gym), dayLabel(detail.startAt, Date.now(), GYM_TZ), detail.minutes ? minutesText(detail.minutes) : null].filter(Boolean).join(' · ') : 'Loading the session';
 
   const items: GlassMenuItem[] = !detail
     ? []
@@ -96,7 +97,6 @@ export function SessionHead({ id, onBack, onClose }: { id: string; onBack: () =>
   return (
     <div className="flex items-center gap-3 px-5 pt-3 pb-1">
       <SheetHeadButton name="session-back" icon="arrowLeftS" label="Back to the feed" onTap={onBack} />
-      {detail && <GlassAvatar name={detail.person.name} size={44} />}
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[20px] leading-tight font-semibold">{name}</span>
         <span className="block truncate text-[14px] text-[#9A99A2]">{error ? 'Not saved. Try again.' : sub}</span>

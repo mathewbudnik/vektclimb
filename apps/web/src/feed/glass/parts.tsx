@@ -52,12 +52,15 @@ export function colourName(colour: string | null | undefined): string | null {
   return hex ? FAMILY_NAME[holdLook(hex).family] : null;
 }
 
-/** The round initial (the mock-up's You sheet header). */
+/**
+ * The round initial (the mock-up's You sheet header, #2E2E35 on the sheet). Inside a row group it sits a step lighter,
+ * solid, so it still reads on the group's fill and stacked initials don't show through each other.
+ */
 export function GlassAvatar({ name, size = 36 }: { name: string; size?: number }) {
   return (
     <span
       aria-hidden="true"
-      className="grid shrink-0 place-items-center rounded-full bg-[#2E2E35] font-semibold text-[#E4E3E8]"
+      className="grid shrink-0 place-items-center rounded-full bg-[#3C3C43] font-semibold text-[#E4E3E8]"
       style={{ width: size, height: size, fontSize: size >= 36 ? 14 : 12 }}
     >
       {initials(name)}
