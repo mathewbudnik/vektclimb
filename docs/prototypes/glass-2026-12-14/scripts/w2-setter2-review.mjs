@@ -136,9 +136,29 @@ const boardFree = async (page) => {
   await page.route(`**/api/setter/gyms/sst/day/${TODAY}`, (r) => {
     if (r.request().method() !== 'GET') return json(r, {});
     const day = answer(`/gyms/sst/day/${TODAY}`, new URLSearchParams());
+    day.walls = day.walls.map((w) => ({ ...w, structure: w.name }));
     day.walls = day.walls.map((w) => (w.id !== 'sst-w4505' ? w : { ...w, stretches: w.stretches.map((t) => (t.n === 1 ? { ...t, staffId: null } : t)), set: { ...w.set, climbs: w.set.climbs.map((c, i) => (i === 3 ? { ...c, claimedBy: null, stretch: null, pos: null } : c)) } }));
     return json(r, day);
   });
+};
+// The admin walls with the first wall never set (so it can be deleted); the mock's last wall is already retired.
+const neverSet = async (page) => {
+  await page.route('**/api/setter/gyms/sst/admin/walls', (r) => {
+    if (r.request().method() !== 'GET') return json(r, {});
+    const body = answer('/gyms/sst/admin/walls', new URLSearchParams());
+    return json(r, { ...body, walls: body.walls.map((w, i) => (i === 0 ? { ...w, everSet: false, climbsUp: 0 } : w)) });
+  });
+};
+/** In the page: Enter in the open sheet's first field, and what it sent. */
+const enterSends = async (p) => {
+  const sent = [];
+  p.on('request', (q) => q.method() !== 'GET' && q.url().includes('/api/') && sent.push(`${q.method()} ${new URL(q.url()).pathname}`));
+  await p.locator(`${SHEET} input`).first().click();
+  await p.keyboard.press('End');
+  await p.keyboard.type('a');
+  await p.keyboard.press('Enter');
+  await sleep(900);
+  return `${await p.evaluate(closers)} | Enter in a field sent: ${sent.join(', ') || 'nothing'}`;
 };
 /** In the page: the wall labels on the setter map, by name, and the ones shown by their number. */
 const mapLabels = () => {
@@ -156,6 +176,8 @@ const PROBES = {
   // item 5: the wall cards' Edit and Planned links on the gym list
   'overview-cards': { url: '/setter/sst?view=list', act: async (p) => { await p.locator('main').first().evaluate((m) => m.scrollTo(0, 700)); await sleep(500); },
     check: async (p) => [await p.evaluate(lookOf, 'button[aria-label$=" settings"]'), await p.evaluate(lookOf, 'main a[aria-label^="Board for"]')].join(' ; ') },
+  'overview-planned': { url: '/setter/sst?view=list', act: async (p) => { await p.locator('main a[aria-label^="Board for"]').first().scrollIntoViewIfNeeded({ timeout: T }); await p.locator('main').first().evaluate((m) => m.scrollBy(0, 160)); await sleep(500); },
+    check: ev(() => { const a = document.querySelector('main a[aria-label^="Board for"]'); const cs = getComputedStyle(a); return `"${a.textContent.trim()}" glass=${a.classList.contains('vekt-glass')} underline=${cs.textDecorationLine.includes('underline')} h=${Math.round(a.getBoundingClientRect().height)} chevron=${Boolean(a.querySelector('svg'))}`; }) },
   'overview-edit': { url: '/setter/sst?view=list', act: click('button[aria-label$=" settings"]'), check: ev(closers) },
   // check 6 and item 10 on the maps
   'map-on': { url: '/setter/sst', act: () => sleep(1500), check: async (p) => { const l = await p.evaluate(mapLabels); return `labels ${l.names.length} (by number: ${l.short.join(', ') || 'none'}), old tab bar ${await p.evaluate(() => document.querySelectorAll('nav[aria-label="Main"], [data-tab], [data-log-anywhere]').length)}, setter tabs ${await p.evaluate(() => document.querySelectorAll('[data-setter-tab]').length)}`; } },
@@ -208,6 +230,10 @@ const PROBES = {
   'walls-actions': { url: '/setter/sst/walls', act: click('button[aria-label$=": actions"]'), check: async (p) => `${await p.evaluate(closers)} | rows: ${await p.evaluate(rowCensus, SHEET)} | ${await p.evaluate(controlCensus)}` },
   'walls-rename': { url: '/setter/sst/walls', act: seq(click('button[aria-label$=": actions"]'), click(`${SHEET} button:has-text("Rename")`)), check: ev(closers) },
   'walls-live-set': { url: '/setter/sst/walls', act: seq(click('button[aria-label$=": actions"]'), click(`${SHEET} button:has-text("Change live set")`)), check: async (p) => `${await p.evaluate(closers)} | rows: ${await p.evaluate(rowCensus, SHEET)}` },
+  'walls-bring-back': { url: '/setter/sst/walls', act: async (p) => { await p.locator('button[aria-label$=": actions"]').last().click({ timeout: T }); await sleep(700); },
+    check: async (p) => `${await p.evaluate(closers)} | rows: ${await p.evaluate(rowCensus, SHEET)} | ${await p.evaluate(inkOf, 'Bring back')}` },
+  'walls-delete': { url: '/setter/sst/walls', setup: neverSet, act: click('button[aria-label$=": actions"]'),
+    check: async (p) => `${await p.evaluate(closers)} | rows: ${await p.evaluate(rowCensus, SHEET)} | ${await p.evaluate(inkOf, 'Delete')} | ${await p.evaluate(inkOf, 'Retire')}` },
   'colours-edit': { url: '/setter/sst/colors', act: click('button[aria-label^="Edit "]'), check: ev(closers) },
   'tags-edit': { url: '/setter/sst/tags', act: click('button[aria-label^="Edit "]'), check: ev(closers) },
   'targets-wall': { url: '/setter/sst/targets', act: click('button[aria-label^="Edit "]'), check: ev(closers) },
@@ -226,6 +252,7 @@ const PROBES = {
       return `${await p.evaluate(closers)} | Enter in a field sent: ${sent.join(', ') || 'nothing'}`;
     } },
   'contacts-add': { url: '/setter/sst/contacts', act: click('[data-row="add-contact"]'), check: ev(closers) },
+  'auto-reports-enter': { url: '/setter/sst/auto-reports', act: click('[data-row^="auto-report-"]'), check: enterSends },
   'auto-reports-edit': { url: '/setter/sst/auto-reports', act: click('[data-row^="auto-report-"]'), check: ev(closers) },
   'gym-menu-edit': { url: '/setter/sst/gym-menu', act: seq(click('[data-row^="menu-item-"]'), async (p) => { const f = p.locator(`${SHEET} input`).first(); await f.click(); await p.keyboard.press('End'); await p.keyboard.type('!'); await sleep(300); }, click(`${SHEET} [data-control="close"]`), () => sleep(600)),
     check: ev(() => { const s = [...document.querySelectorAll('main button')].find((b) => b.textContent.trim() === 'Save'); return `after an edit in the sheet and Close: page Save ${s ? (s.disabled ? 'disabled' : 'enabled') : 'missing'}, row now "${document.querySelector('[data-row^="menu-item-"]')?.innerText.split('\n')[0]}"`; }) },
