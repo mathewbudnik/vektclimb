@@ -81,6 +81,22 @@ describe('LogBar', () => {
     expect(render(send())).toContain('bottom:calc(16px + env(safe-area-inset-bottom))');
   });
 
+  it('map-first: a failed send warns and says what to do once; a waiting one says it is not synced yet', () => {
+    const glass = (bar: Bar) => renderToStaticMarkup(<LogBar bar={bar} onUndo={() => {}} onDetails={() => {}} mapFirst />);
+    const failed = glass(send({ phase: 'failed', notice: 'Not saved. Try again.' }));
+    expect(title(failed)).toBe('Not saved');
+    expect(sub(failed)).toBe('Log it again.');
+    expect(failed).toContain('bg-[var(--red)]');
+    expect(failed).toContain('M11 15H13V17H11V15Z'); // the warning icon, not the check
+    expect(sub(glass(send({ phase: 'failed', notice: 'Not saved. This browser keeps nothing offline.' })))).toBe('This browser keeps nothing offline.');
+    expect(sub(glass(send({ phase: 'failed', notice: 'New set. These sends were not saved.' })))).toBe('New set. These sends were not saved.');
+    expect(sub(glass(send({ phase: 'queued', line: 'Saved on this phone. It syncs when you are back online.' })))).toBe('Saved on this phone. Not synced yet.');
+    // Off, as before: the check and the notice as it came.
+    const off = render(send({ phase: 'failed', notice: 'Not saved. Try again.' }));
+    expect(off).not.toContain('bg-[var(--red)]');
+    expect(off).not.toContain('M11 15H13V17H11V15Z');
+  });
+
   it('a note renders its link and no icon', () => {
     const html = render({ kind: 'note', climb: null, text: 'Sign in to log climbs', link: { to: '/onboarding', label: 'Sign in' } });
     expect(html).toContain('href="/onboarding"');

@@ -236,12 +236,32 @@ test.describe('switch on: climbs in one row', () => {
     await flickSend(page);
     const pill = page.locator('[data-queue-pill]');
     await expect(pill).toHaveText('1 send waiting to sync', { timeout: 12_000 });
-    // The bar grows a line ("Saved on this phone. It syncs ..."), and the pill rises with it, 10 px clear of it.
+    // The bar says so plainly (the pill says why), and the pill rises with the bar, 10 px clear of it.
+    await expect(page.locator('[data-log-bar-sub]')).toHaveText('Saved on this phone. Not synced yet.');
     const gap = async () => {
       const [p, b] = [await pill.boundingBox(), await page.locator('[data-log-bar]').boundingBox()];
       return p && b ? Math.round(b.y - (p.y + p.height)) : null;
     };
     await expect.poll(gap).toBe(10);
+  });
+
+  test('a gym switch while the bar is up never leaves the dock away', async ({ page }) => {
+    await serveGameOff(page);
+    // No walls for Memorial here: the map gives way to its "no walls" panel, which takes the bar off mid-show.
+    await page.route('**/api/gyms/memorial', (r) => r.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not_found"}' }));
+    await zoomToRows(page);
+    await flickSend(page);
+    await expect(page.locator('[data-log-bar="send"]')).toBeVisible();
+    await page.locator('[data-control="gym"]').click();
+    await page.locator('[data-gym-menu] [role="menuitem"]', { hasText: 'Memorial City' }).click();
+    await expect(page.locator('[data-gym-missing]')).toBeVisible();
+    await page.locator('[data-control="gym"]').click();
+    await page.locator('[data-gym-menu] [role="menuitem"]', { hasText: 'Silver Street' }).click();
+    await waitForMapReady(page);
+    await expect(page.locator('[data-log-bar]')).toHaveCount(0);
+    await expect(page.locator('[data-dock-bar][data-dock-away]')).toHaveCount(0);
+    await expect(page.locator('[data-dock-bar]')).toHaveCSS('opacity', '1');
+    await expect(page.locator('[data-dock-bar]')).not.toHaveCSS('pointer-events', 'none');
   });
 });
 

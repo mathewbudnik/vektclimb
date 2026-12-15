@@ -2,10 +2,11 @@
 // be taken back. Looks follow the owner-approved prototype's toast (docs/prototypes/flick-log/template.html). Details
 // (rating, grade opinion, comments) are not here: "Add details" posts the send and the map opens the climb page.
 // Map-first (`mapFirst`): the bar takes the dock's place (the map hides the dock while it shows) and its actions are the
-// kit's quiet glass pills, not purple text.
+// kit's quiet glass pills, not purple text. A send that was not saved shows a warning and what to do; one waiting to sync
+// says so plainly, and the queue pill above says why.
 import { Link } from '@tanstack/react-router';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { GlassButton } from '../../design/GlassButton';
 import { RemixIcon, type RemixName } from '../../design/remixIcons';
 import type { Bar } from './useMapLog';
@@ -20,15 +21,20 @@ const DOCK_BOTTOM = 'max(20px, env(safe-area-inset-bottom))';
 
 type Text = { title: string; sub: string | null };
 
-function textOf(bar: Bar): Text {
+/** Map-first: true whatever held the send (no signal, or a sign-in that the queue pill above asks for). */
+const QUEUED_GLASS = 'Saved on this phone. Not synced yet.';
+/** Map-first: a failed send's notice without the title's "Not saved.", in the queue pill's words. */
+const nextStep = (notice: string | null) => notice?.replace(/^Not saved\.\s*/, '').replace(/^Try again\.$/, 'Log it again.') || null;
+
+function textOf(bar: Bar, glass: boolean): Text {
   if (bar.kind === 'note') return { title: bar.text, sub: null };
   if (bar.kind === 'try') return { title: `Try ${bar.tries} on ${bar.climb.grade}`, sub: bar.climb.wallName };
   const wall = bar.climb.wallName;
   switch (bar.phase) {
     case 'failed':
-      return { title: 'Not saved', sub: bar.notice };
+      return { title: 'Not saved', sub: glass ? nextStep(bar.notice) : bar.notice };
     case 'queued':
-      return { title: bar.flash ? `Flashed ${bar.climb.grade}` : `Sent ${bar.climb.grade}`, sub: bar.line ?? wall };
+      return { title: bar.flash ? `Flashed ${bar.climb.grade}` : `Sent ${bar.climb.grade}`, sub: glass ? QUEUED_GLASS : (bar.line ?? wall) };
     case 'saved': {
       const parts = [bar.xp !== null ? `+${bar.xp} XP` : null, bar.line, bar.notice].filter((p): p is string => Boolean(p));
       return { title: bar.flash ? `Flashed ${bar.climb.grade}` : `Sent ${bar.climb.grade}`, sub: parts.length > 0 ? parts.join(' · ') : wall };
@@ -39,6 +45,8 @@ function textOf(bar: Bar): Text {
 }
 
 const iconOf = (bar: Bar): RemixName | null => (bar.kind === 'note' ? null : bar.kind === 'try' ? 'add' : bar.flash ? 'flashlight' : 'check');
+/** Map-first: a send that was not saved shows a warning, never the check of a send. */
+const failedHere = (bar: Bar, glass: boolean) => glass && bar.kind === 'send' && bar.phase === 'failed';
 
 function Actions({ bar, onUndo, onDetails, glass }: { bar: Bar; onUndo(): void; onDetails(): void; glass: boolean }) {
   if (bar.kind === 'note') {
@@ -103,6 +111,11 @@ export function LogBar({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  // Taken off the screen with a bar up (the map gives way to a loading panel on a gym switch), the exit never runs:
+  // it is gone all the same, or the map would keep its dock away for good.
+  const goneTo = useRef(onGone);
+  goneTo.current = onGone;
+  useEffect(() => () => goneTo.current?.(), []);
   return (
     <AnimatePresence onExitComplete={onGone}>
       {bar && (
@@ -126,12 +139,13 @@ export function LogBar({
 }
 
 function BarBody({ bar, onUndo, onDetails, glass }: { bar: Bar; onUndo(): void; onDetails(): void; glass: boolean }) {
-  const { title, sub } = textOf(bar);
-  const icon = iconOf(bar);
+  const { title, sub } = textOf(bar, glass);
+  const failed = failedHere(bar, glass);
+  const icon = failed ? 'errorWarning' : iconOf(bar);
   return (
     <>
       {icon && (
-        <span className="grid size-[38px] shrink-0 place-items-center rounded-full bg-yours text-bg">
+        <span className={`grid size-[38px] shrink-0 place-items-center rounded-full text-bg ${failed ? 'bg-[var(--red)]' : 'bg-yours'}`}>
           <RemixIcon name={icon} className="size-5" />
         </span>
       )}
