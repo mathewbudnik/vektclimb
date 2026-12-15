@@ -6,9 +6,9 @@ import { accentFor, gymInfo, type GymSlug, type ProjectRow } from '@vekt/shared'
 import { useState, type ReactNode } from 'react';
 import { haptic } from '../../design/haptics';
 import { RemixIcon } from '../../design/remixIcons';
-import { rowLight, SheetRow, SheetRows } from '../../design/sheetKit';
+import { SheetRow, SheetRows } from '../../design/sheetKit';
 import { wallAccentOf } from '../../design/wallAccent';
-import { Caption, ClimbRow, colourName, Quiet, Retry, ROW } from '../../feed/glass/parts';
+import { Caption, ClimbRow, colourName, Quiet, Retry } from '../../feed/glass/parts';
 import { errorLine, listVisibility } from '../../lists/copy';
 import { NameField } from '../../lists/glass/ListView';
 import { useListActions, useMyLists } from '../../lists/useLists';
@@ -99,12 +99,7 @@ function Lists({ onList }: { onList: (id: string) => void }) {
           {q.data.lists.map((l) => (
             <SheetRow key={l.id} title={l.name} sub={listVisibility(l.count, l.public)} onTap={() => onList(l.id)} data={`list-${l.id}`} />
           ))}
-          {!making && (
-            <button type="button" data-new-list onClick={() => setMaking(true)} {...rowLight} className={`${ROW} h-[50px]`}>
-              <RemixIcon name="add" className="size-5 shrink-0" />
-              <span className="text-[16px]">New list</span>
-            </button>
-          )}
+          {!making && <SheetRow title="New list" leading={<RemixIcon name="add" className="size-5" />} chevron={false} onTap={() => setMaking(true)} attrs={{ 'data-new-list': '' }} />}
         </SheetRows>
       </>
     );
