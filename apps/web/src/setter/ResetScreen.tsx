@@ -200,7 +200,7 @@ export function ResetScreen() {
 
         <div className="flex flex-wrap items-center gap-3">
           <p className="w-full text-[15px]">
-            <span className="font-[800] tabular-nums">{nClimbs(grand)}</span>
+            <span className="font-semibold tabular-nums">{nClimbs(grand)}</span>
             {fill && target && <span className="text-fg-muted"> · {target.climbs.filter((c) => !c.stripped).length + grand} on the set after this</span>}
           </p>
           {error && <p className="w-full text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}

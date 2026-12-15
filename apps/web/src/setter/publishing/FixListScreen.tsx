@@ -9,7 +9,7 @@ import { notReadyLine, publishClimb, rowTarget, useDayReady } from '../apiPublis
 import { dayLabel } from '../calendar';
 import { EntrySheet } from '../EntrySheet';
 import { nClimbs } from '../grades';
-import { Btn, fillLink, rowLight, rows, sectionTitle } from '../fields';
+import { Btn, fillLink, rowLight, rows } from '../fields';
 import { Note, SetterShell } from '../SetterShell';
 import { Swatch } from '../Swatch';
 import { notYoursLine } from '../wallList';
@@ -23,7 +23,7 @@ export function FixWall({ wall, me, admin, busy, onOpen, onPublish }: WallProps)
   return (
     <section className="px-4 py-4 lg:px-0" aria-label={wall.wallName}>
       <header className="flex items-baseline justify-between gap-3 px-1 pb-2">
-        <h2 className={sectionTitle}>{wall.wallName}</h2>
+        <h2 className="text-[17px] font-semibold">{wall.wallName}</h2>
         <span className="text-[13px] text-fg-muted">{up ? `Live · ${wall.ready} on the map` : `Planned · ${wall.ready} ready`}</span>
       </header>
       <ul className={rows}>

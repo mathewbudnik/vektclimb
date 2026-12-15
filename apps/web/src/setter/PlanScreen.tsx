@@ -281,7 +281,7 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
             )}
             <div className="flex items-start justify-between gap-3 px-4 lg:px-8">
               <div className="min-w-0">
-                <h2 className={sectionTitle}>{wallLabel(g.slug, sw.name)}</h2>
+                <h2 className="text-[17px] font-semibold">{wallLabel(g.slug, sw.name)}</h2>
                 <p className="text-[13px] text-fg-muted">
                   {[dueRow ? ageLabel(dueRow).text : null, sw.set?.status === 'pending' ? 'Planned for this day' : sw.otherPending ? `Planned for ${dayLabel(dayOfMs(sw.otherPending.setDate), 'weekday')}: saving moves it here` : 'Filled from the climbs up now'].filter(Boolean).join(' · ')}
                 </p>
