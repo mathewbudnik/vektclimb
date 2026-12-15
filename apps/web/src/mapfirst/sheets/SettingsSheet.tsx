@@ -69,7 +69,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
   const stack = usePageStack<SettingsPageId>('root');
   const router = useRouter();
   const me = useMe();
-  useSheetEscape(stack.depth, stack.pop, onClose);
+  useSheetEscape(stack.depth, stack.pop);
 
   /** Another place in the app (sign-in, the setter tool). The host closes the sheet for a page; Back returns here. */
   const go = (href: string) => void router.navigate({ href });

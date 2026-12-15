@@ -86,7 +86,7 @@ export function InboxSheet({ onClose }: { onClose: () => void }) {
     }
   }, [inbox.data, newCount, markSeen]);
 
-  useSheetEscape(stack.depth, stack.pop, onClose);
+  useSheetEscape(stack.depth, stack.pop);
 
   /** The place an item points at (a wall, a session, a climber): the host swaps in that sheet, or the page opens; Back returns here. */
   const go = (href: string) => void router.navigate({ href });

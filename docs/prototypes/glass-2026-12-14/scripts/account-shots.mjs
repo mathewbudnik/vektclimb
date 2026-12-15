@@ -171,20 +171,23 @@ const shots = {
     if (!(await row(page, 'Name').isVisible())) errors.push('settings: Escape on Delete did not go back to the list');
     if (await page.locator('[data-account-closed]').count()) errors.push('settings: Escape on a pushed page closed the sheet');
     if ((await page.evaluate(() => window.__esc.at(-1))) !== true) errors.push('settings: the host would not see Escape as handled');
-    // An open menu takes Escape first (GlassMenu's data-menu-scrim): the sheet stays on its page and the key goes on.
+    // An open menu (GlassMenu's data-menu-scrim) or zone card (data-zone-card) takes Escape first: the sheet stays on
+    // its page and does not use the key.
     await row(page, 'Name').click();
     await sleep(600);
-    await page.evaluate(() => {
-      const scrim = document.createElement('div');
-      scrim.id = 'menu-stand-in';
-      scrim.setAttribute('data-menu-scrim', '');
-      document.body.append(scrim);
-    });
-    await page.keyboard.press('Escape');
-    await sleep(400);
-    if (!(await page.getByRole('textbox', { name: 'Display name' }).isVisible())) errors.push('settings: Escape with a menu open left the Name page');
-    if ((await page.evaluate(() => window.__esc.at(-1))) !== false) errors.push('settings: Escape with a menu open was taken by the sheet');
-    await page.evaluate(() => document.getElementById('menu-stand-in').remove());
+    for (const attr of ['data-menu-scrim', 'data-zone-card']) {
+      await page.evaluate((a) => {
+        const el = document.createElement('div');
+        el.id = 'escape-stand-in';
+        el.setAttribute(a, '');
+        document.body.append(el);
+      }, attr);
+      await page.keyboard.press('Escape');
+      await sleep(400);
+      if (!(await page.getByRole('textbox', { name: 'Display name' }).isVisible())) errors.push(`settings: Escape with ${attr} open left the Name page`);
+      if ((await page.evaluate(() => window.__esc.at(-1))) !== false) errors.push(`settings: Escape with ${attr} open was taken by the sheet`);
+      await page.evaluate(() => document.getElementById('escape-stand-in').remove());
+    }
     await page.keyboard.press('Escape');
     await sleep(600);
     if (!(await row(page, 'Name').isVisible())) errors.push('settings: Escape after the menu closed did not go back to the list');

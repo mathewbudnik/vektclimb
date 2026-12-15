@@ -27,22 +27,23 @@ export function usePageStack<P>(root: P): PageStack<P> {
 }
 
 /**
- * Escape in a sheet with pages: back a page, or close from the root. An open menu takes it first (GlassMenu's
- * data-menu-scrim), as the sheet host's own Escape does (mapfirst/SheetHost.tsx). The key is marked handled rather
- * than stopped, so the host sees it was used and leaves the sheet open, and other listeners still get it.
+ * Escape on a pushed page goes back a page. At the root it is left to the sheet host (mapfirst/SheetHost.tsx), which
+ * closes the sheet. An open menu or zone card takes it first (GlassMenu's data-menu-scrim, the zone card's
+ * data-zone-card), as in the host. The key is marked handled rather than stopped, so the host sees it was used and
+ * leaves the sheet open, and other listeners still get it.
  */
-export function useSheetEscape(depth: number, pop: () => void, onClose: () => void) {
+export function useSheetEscape(depth: number, pop: () => void) {
   useEffect(() => {
+    if (depth === 0) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[data-menu-scrim]')) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[data-menu-scrim], [data-zone-card]')) return;
       e.preventDefault();
-      if (depth > 0) pop();
-      else onClose();
+      pop();
     };
     // Capture: this runs before the host's listener on window, whatever order the two were added in.
     document.addEventListener('keydown', onKey, true);
     return () => document.removeEventListener('keydown', onKey, true);
-  }, [depth, pop, onClose]);
+  }, [depth, pop]);
 }
 
 /** The sheet header (the kit preview's layout): Back on a pushed page, the title, Close. */
