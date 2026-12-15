@@ -86,7 +86,8 @@ const GYM_PAGE = {
   canPost: false,
   news: [
     { kind: 'post', id: 'p1', at: NOW - 0.4 * DAY, body: 'Comp wall closed Saturday morning for the youth team.', author: 'Silver Street', fromGym: true, canDelete: false },
-    ...realWalls.slice(0, 3).map((w, i) => ({ kind: 'set', id: `set:${w.id}`, at: NOW - (i * 2 + 1) * DAY, wallId: w.id, wallName: w.name, climbs: [12, 8, 15][i] })),
+    // Each set on its wall's own set date, so Recent sets and Last reset agree.
+    ...realWalls.slice(0, 3).map((w, i) => ({ kind: 'set', id: `set:${w.id}`, at: w.setStartedAt, wallId: w.id, wallName: w.name, climbs: [12, 8, 15][i] })),
   ],
   newThisWeek: [],
   newThisWeekTotal: 27,
@@ -131,7 +132,7 @@ async function photoJpeg(page) {
 const json = (r, body, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 let jpeg = null;
 
-async function mock(page, { staff = false } = {}) {
+async function mock(page, { staff = false, slow = new Set() } = {}) {
   await page.route('**/api/**', async (r) => {
     const url = new URL(r.request().url());
     const path = url.pathname;
@@ -155,7 +156,10 @@ async function mock(page, { staff = false } = {}) {
     const pm = /^problems\/([^/]+)(?:\/(social|activity|comments|lists))?$/.exec(p);
     if (pm) {
       const i = Math.max(0, NAMES.findIndex((_, k) => pid(k) === pm[1]));
-      if (!pm[2]) return json(r, problemOf(i));
+      if (!pm[2]) {
+        if (slow.has(pm[1])) await sleep(2500);
+        return json(r, problemOf(i));
+      }
       if (pm[2] === 'social') return json(r, SOCIAL);
       if (pm[2] === 'activity') return json(r, { items: [], nextCursor: null });
       if (pm[2] === 'comments') return json(r, { items: [], total: 0, nextCursor: null });
@@ -291,6 +295,66 @@ const SHOTS = {
     await shoot(page, 'new-problem-details');
     await ctx.close();
   },
+  // The problem's own sheets with the switch on: each is a glass sheet, never the old one (data-person-sheet).
+  'problem-flow': async (b) => {
+    const slow = new Set([pid(1)]);
+    const { ctx, page } = await open(b, `/spray/${WALL}`, { slow });
+    const noOld = async (step) => {
+      if (await page.locator('[data-person-sheet]').count()) errors.push(`problem-flow ${step}: the old sheet is open`);
+    };
+    await page.waitForSelector('[data-sheet="spray-wall"] [data-problem-list]');
+    await page.locator(`[data-problem-card="${pid(0)}"] button`).click();
+    await page.waitForSelector('[data-sheet="problem"] [data-problem-page]');
+    await page.waitForFunction(() => document.querySelector('[data-spray-photo]')?.complete);
+    await sleep(1000);
+    await page.locator('[data-tick]').click();
+    await page.waitForSelector('[data-sheet="spray-sheet"]');
+    await sleep(900);
+    await noOld('log');
+    await shoot(page, 'problem-log-sheet');
+    await page.keyboard.press('Escape');
+    await sleep(500);
+    await page.locator('button[data-grade]').click();
+    await page.waitForSelector('[data-sheet="spray-sheet"]');
+    await sleep(900);
+    await noOld('grade');
+    await shoot(page, 'problem-grade-sheet');
+    await page.keyboard.press('Escape');
+    await sleep(500);
+    await page.locator('[data-list-actions] button[aria-haspopup="dialog"]').click();
+    await page.waitForSelector('[data-sheet="spray-sheet"]');
+    await sleep(900);
+    await noOld('add to list');
+    await shoot(page, 'problem-add-to-list');
+    await page.keyboard.press('Escape');
+    await sleep(500);
+    // Next while the next problem is held back: the same glass screen with the list card's stand-in, no old page.
+    await page.getByRole('button', { name: 'Next problem' }).click();
+    await page.waitForSelector(`[data-problem-placeholder="${pid(1)}"]`);
+    await sleep(500);
+    if (await page.locator('[data-spray-glass="page"], [data-spray-glass] header').count()) errors.push('problem-flow next: an old page header showed while loading');
+    await shoot(page, 'problem-next-loading');
+    await page.waitForSelector(`[data-problem-page="${pid(1)}"]`);
+    await sleep(900);
+    await shoot(page, 'problem-next');
+    await ctx.close();
+  },
+  // A short phone: the problem sheet pulled to its full stop.
+  'problem-full-667': async (b) => {
+    const { ctx, page } = await open(b, `/spray/${WALL}`, { h: 667 });
+    await page.waitForSelector('[data-sheet="spray-wall"] [data-problem-list]');
+    await page.locator(`[data-problem-card="${pid(0)}"] button`).click();
+    await page.waitForSelector('[data-sheet="problem"] [data-problem-page]');
+    await sleep(1000);
+    const handle = await page.locator('[data-sheet="problem"] [data-sheet-handle]').boundingBox();
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + 8);
+    await page.mouse.down();
+    await page.mouse.move(handle.x + handle.width / 2, 40, { steps: 8 });
+    await page.mouse.up();
+    await sleep(900);
+    await shoot(page, 'problem-full-667');
+    await ctx.close();
+  },
   'hold-editor': async (b) => {
     const { ctx, page } = await open(b, `/spray/${WALL}/holds`, { staff: true });
     await page.waitForSelector('[data-spray-photo]');
@@ -310,6 +374,43 @@ const SHOTS = {
     await sleep(1400);
     await shoot(page, 'problem-desktop');
     await ctx.close();
+  },
+  // The mock-up's nearest screens beside the build (the mock-up has no gym or spray screens): its climb sheet beside
+  // the problem, its You sheet beside the gym sheet. Run after 'problem' and 'gym-sheet' (it reads their images).
+  'side-by-side': async (b) => {
+    const mock = async (s, ready) => {
+      const { ctx, page } = await open(b, `/lab/halftone-map?v=r9${s}`);
+      await sleep(2500);
+      await ready(page);
+      await sleep(1200);
+      const buf = await page.screenshot({ type: 'jpeg', quality: 82 });
+      await ctx.close();
+      return buf;
+    };
+    const climb = await mock('', async (page) => {
+      // A wall zooms in; its climbs then show as chips, and a chip opens the climb sheet.
+      await page.locator('[data-wall-id]').nth(3).click({ force: true });
+      await sleep(1800);
+      const chip = page.locator('[data-chip-wall]').first();
+      await chip.waitFor({ timeout: 8000 });
+      await chip.click({ force: true });
+      await page.waitForSelector('[data-r7-sheet]', { timeout: 8000 });
+    });
+    const you = await mock('&s=you', async (page) => {
+      await page.locator('[data-control="you"]').first().click();
+      await page.waitForSelector('[data-r7-sheet]', { timeout: 8000 });
+    });
+    const pair = async (left, right, name, a, z) => {
+      const page = await b.newPage({ viewport: { width: 780, height: 880 }, deviceScaleFactor: 2 });
+      const src = (buf) => `data:image/jpeg;base64,${buf.toString('base64')}`;
+      await page.setContent(`<body style="margin:0;background:#0b0b0d;font:600 15px system-ui;color:#c9c8ce;display:flex">
+        ${[[left, a], [right, z]].map(([img, label]) => `<figure style="margin:0;width:390px"><figcaption style="height:36px;display:grid;place-items:center">${label}</figcaption><img src="${src(img)}" style="display:block;width:390px;height:844px"></figure>`).join('')}</body>`);
+      await sleep(300);
+      await shoot(page, name);
+      await page.close();
+    };
+    await pair(climb, fs.readFileSync(`${OUT}/problem.jpg`), 'side-by-side-problem', 'Mock-up: climb sheet (R7, v=r9)', 'Build: spray problem');
+    await pair(you, fs.readFileSync(`${OUT}/gym-sheet.jpg`), 'side-by-side-gym-sheet', 'Mock-up: You sheet (R7, v=r9)', 'Build: gym sheet');
   },
   'switch-off': async (b) => {
     const { ctx, page } = await open(b, `/spray/${WALL}?mapfirst=0`);
