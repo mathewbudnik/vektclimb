@@ -1,6 +1,6 @@
 import { defaultInk, HIDDEN_GREY, INDIGO, inkHex, tint, type InkId, type LayerStateDTO } from '@vekt/shared';
 import type { Face, Pt } from '@vekt/geometry';
-import { contrast, PALETTE, type ThemeName } from '../styles/palette';
+import { contrast, PALETTE } from '../styles/palette';
 
 export type Ink = 'c' | 'v' | 'k';
 /** `tv`: the wall TV has no viewer, so every holder prints cobalt. */
@@ -31,13 +31,9 @@ export function climberHex(userId: string, ink: InkId | null | undefined, viewer
 const mix = (hex: string, to: number, t: number) =>
   '#' + [1, 3, 5].map((at) => Math.round(parseInt(hex.slice(at, at + 2), 16) * (1 - t) + to * t).toString(16).padStart(2, '0')).join('').toUpperCase();
 
-/** The theme on `<html>` right now, read when the ink is asked for, not at import. */
-const currentTheme = (): ThemeName => (typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
-
-/** An ink as body text on a theme's canvas and tile: the ink itself when it clears 4.5:1 on both, else darkened (light) or lightened (dark) until it does (Sunflower and Aqua on the white page, indigo on the near-black one). `bg` is a canvas hex; its tile comes with it. */
-export function readableInk(hex: string, bg: string = PALETTE[currentTheme()].bg): string {
-  const theme: ThemeName = bg.toUpperCase() === PALETTE.dark.bg ? 'dark' : 'light';
-  const surfaces = [bg, PALETTE[theme].tile];
+/** An ink as body text on the dark canvas and tile: the ink itself when it clears 4.5:1 on both, else lightened until it does (indigo on the near-black page). `bg` is a canvas hex. */
+export function readableInk(hex: string, bg: string = PALETTE.dark.bg): string {
+  const surfaces = [bg, PALETTE.dark.tile];
   const worst = (c: string) => Math.min(...surfaces.map((s) => contrast(c, s)));
   const toward = contrast('#000000', bg) >= contrast('#FFFFFF', bg) ? 0 : 255;
   let out = hex.toUpperCase();

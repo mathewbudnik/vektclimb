@@ -5,7 +5,6 @@ import { withWallParam } from './wallParam';
 import { useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_CONFIG, standInTier } from '@vekt/engine';
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
-import { useDomTheme } from '../design/useDomTheme';
 import { RemixIcon } from '../design/remixIcons';
 import { BetaStrip } from '../beta/BetaStrip';
 import { useBetaCounts, useBetaStatus } from '../beta/useBeta';
@@ -237,7 +236,6 @@ function HolderMenu({ holder }: { holder: { userId: string; displayName: string 
 const label = (t: TierName) => t.charAt(0) + t.slice(1).toLowerCase();
 
 export function WallSheet({ notice, wall, timeZone, climbs, allClimbs, progressClimbs, allCount, filtered, order, onClearFilter, layer, area, sideName, bounties, bands, perSend, viewer, view = 'crew', picked, onPick, onClose, onPayoff, onSettled, onLogged, onTickOutcome }: Props) {
-  useDomTheme(); // re-render on a live theme flip: the ink colours are read at render
   const wide = useWide();
   const reduced = useReducedMotion() ?? false;
   const drag = useDragControls();

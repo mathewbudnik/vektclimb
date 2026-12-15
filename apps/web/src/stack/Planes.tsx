@@ -5,7 +5,6 @@ import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo
 import { springEase, SPRING_S } from '../design/spring';
 import { type Pt } from '../map/model';
 import { COLOR, type Viewer } from '../map/print';
-import { useDomTheme } from '../design/useDomTheme';
 import { DivisionCrest } from './DivisionCrest';
 import { FloorMap } from './FloorMap';
 import { etching, plateOf, pt, slabInk, slabSides, SLAB, type InkState, type Plate } from './plate';
@@ -406,7 +405,6 @@ type LabelProps = {
 /** A floor's crest and name, right-aligned left of the stack, with a leader to its plate's left corner. */
 const Label = memo(function Label({ ref, floor, name, count, move, current, mine, reached, L, onFocus }: LabelProps) {
   const { colRight, restLeft, colW, fs, crestSz, hitH, label } = L;
-  const dark = useDomTheme() === 'dark';
   const weight = current ? 700 : 600;
   const nameW = nameWidth(name, fs, weight);
   const keyDown = (e: KeyboardEvent) => {
@@ -443,7 +441,6 @@ const Label = memo(function Label({ ref, floor, name, count, move, current, mine
         fontSize={fs}
         fontWeight={weight}
         fill="var(--fg)"
-        opacity={current || reached || dark ? 1 : 0.78}
       >
         {name}
       </text>

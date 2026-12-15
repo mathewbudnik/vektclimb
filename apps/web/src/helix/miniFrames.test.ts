@@ -48,8 +48,8 @@ describe('mini helix frame sequence', () => {
     expect(play.length).toBeLessThanOrEqual(35);
   });
 
-  test('builds the public webp url for a theme and frame', () => {
-    expect(miniFrameUrl('dark', 'f07')).toBe('/assets/helix-mini/dark/f07.webp');
+  test('builds the public webp url for a frame', () => {
+    expect(miniFrameUrl('f07')).toBe('/assets/helix-mini/dark/f07.webp');
   });
 });
 
@@ -94,28 +94,24 @@ describe('segmentsOf', () => {
 describe('miniView', () => {
   const names = ['f20', 'f21', 'f22', 'f23'];
   const key = 'k';
-  const playing: MiniShown = { key, name: 'f21', glow: 0, done: false, theme: 'light' };
+  const playing: MiniShown = { key, name: 'f21', glow: 0, done: false };
 
   test('shows the first frame, still playing, before this play has drawn anything', () => {
-    expect(miniView({ names, key, run: true, reduced: false, theme: 'light', shown: null })).toEqual({ name: 'f20', glow: 0, done: false });
+    expect(miniView({ names, key, run: true, reduced: false, shown: null })).toEqual({ name: 'f20', glow: 0, done: false });
   });
 
   test('shows the last frame at once when not running or with reduced motion', () => {
-    expect(miniView({ names, key, run: false, reduced: false, theme: 'light', shown: playing })).toEqual({ name: 'f23', glow: 0, done: true });
-    expect(miniView({ names, key, run: true, reduced: true, theme: 'light', shown: null })).toEqual({ name: 'f23', glow: 0, done: true });
+    expect(miniView({ names, key, run: false, reduced: false, shown: playing })).toEqual({ name: 'f23', glow: 0, done: true });
+    expect(miniView({ names, key, run: true, reduced: true, shown: null })).toEqual({ name: 'f23', glow: 0, done: true });
   });
 
-  test('shows the frame being played in the theme it was decoded for', () => {
-    expect(miniView({ names, key, run: true, reduced: false, theme: 'light', shown: playing })).toEqual({ name: 'f21', glow: 0, done: false });
-  });
-
-  test('a theme switch mid-play lands on the last frame, done, instead of drawing undecoded frames', () => {
-    expect(miniView({ names, key, run: true, reduced: false, theme: 'dark', shown: playing })).toEqual({ name: 'f23', glow: 0, done: true });
+  test('shows the frame being played', () => {
+    expect(miniView({ names, key, run: true, reduced: false, shown: playing })).toEqual({ name: 'f21', glow: 0, done: false });
   });
 
   test('a stopped play stays on its last frame when run comes back', () => {
     const stopped: MiniShown = { ...playing, done: true };
-    expect(miniView({ names, key, run: true, reduced: false, theme: 'light', shown: stopped })).toEqual({ name: 'f23', glow: 0, done: true });
+    expect(miniView({ names, key, run: true, reduced: false, shown: stopped })).toEqual({ name: 'f23', glow: 0, done: true });
   });
 });
 

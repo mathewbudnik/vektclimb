@@ -1,4 +1,4 @@
-// Native feel for the iOS app: status bar follows the theme, haptics, and links that leave the app.
+// Native feel for the iOS app: status bar, haptics, and links that leave the app.
 // Every plugin is a dynamic import, so the web build never loads them.
 import { API_BASE, isNative } from './platform';
 
@@ -62,19 +62,16 @@ export const nativeHaptic = async (kind: 'light' | 'medium' | 'success' | 'selec
   }
 };
 
-const followTheme = async () => {
+// Capacitor names the style by background: Style.Dark is light text for a dark page, and the app is dark only.
+const darkStatusBar = async () => {
   const { StatusBar, Style } = await import('@capacitor/status-bar');
-  // Capacitor names the style by background: Style.Dark is light text for a dark page.
-  const apply = () =>
-    void StatusBar.setStyle({ style: document.documentElement.dataset.theme === 'dark' ? Style.Dark : Style.Light }).catch(() => {});
-  apply();
-  new MutationObserver(apply).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  void StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
 };
 
 export const installNativeFeel = (): void => {
   if (!isNative()) return;
   document.addEventListener('click', onClick);
-  void followTheme().catch(() => {});
+  void darkStatusBar().catch(() => {});
 };
 
 let splashHidden = false;

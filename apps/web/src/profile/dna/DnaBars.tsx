@@ -10,13 +10,13 @@ const GROUP_GAP = 14;
 const LABEL_W = 104;
 const VALUE_W = 44;
 
-type Props = { dna: Dna; theme: 'light' | 'dark'; selected: StyleId | null; onSelect: (id: StyleId | null) => void };
+type Props = { dna: Dna; selected: StyleId | null; onSelect: (id: StyleId | null) => void };
 
-export function DnaBars({ dna, theme, selected, onSelect }: Props) {
+export function DnaBars({ dna, selected, onSelect }: Props) {
   const top = axisTop(dna);
   const grades = Array.from({ length: top + 1 }, (_, g) => g);
   const x = (g: number) => `${((g + 1) / (top + 1)) * 100}%`;
-  const ink = DNA_COLORS[theme];
+  const ink = DNA_COLORS;
 
   const rows: { skill: DnaSkill; strand: number; y: number }[] = [];
   STRANDS.forEach((strand, s) => {

@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useDomTheme } from '../design/useDomTheme';
 import { frameIndexAt, framesFor, miniFrameUrl, miniView, segmentsOf, shouldPlay, type MiniPlay, type MiniShown } from './miniFrames';
 
 const FRAME_WIDTH = 504;
@@ -13,7 +12,7 @@ type MiniHelixProps = {
   run: boolean;
   reduced: boolean;
   delayMs?: number;
-  /** Told each frame shown and the play's phase, however it gets there (play, theme switch, timeout, reduced motion). */
+  /** Told each frame shown and the play's phase, however it gets there (play, timeout, reduced motion). */
   onFrame?: (frame: MiniFrame) => void;
 };
 
@@ -36,12 +35,6 @@ const decodeFrame = (url: string): Promise<void> => {
 };
 
 export function MiniHelix({ play, size, run, reduced, delayMs = 700, onFrame }: MiniHelixProps) {
-  const theme = useDomTheme();
-  const themeRef = useRef(theme);
-  useLayoutEffect(() => {
-    themeRef.current = theme;
-  }, [theme]);
-
   const from = finiteOrZero(play.from);
   const to = finiteOrZero(play.to);
   const { levelUp } = play;
@@ -60,9 +53,9 @@ export function MiniHelix({ play, size, run, reduced, delayMs = 700, onFrame }: 
     let cancelled = false;
     let raf = 0;
     let decodeTimer = 0;
-    const finish = () => setShown((prev) => ({ key, name: last, glow: 0, done: true, theme: prev?.theme ?? themeRef.current }));
+    const finish = () => setShown({ key, name: last, glow: 0, done: true });
 
-    const animate = (playTheme: MiniShown['theme']) => {
+    const animate = () => {
       const { fill, hold, spin } = segmentsOf(names);
       const total = fill.ms * Number(fill.names.length > 0) + hold.ms + spin.ms * Number(spin.names.length > 0);
       const startedAt = performance.now();
@@ -71,8 +64,7 @@ export function MiniHelix({ play, size, run, reduced, delayMs = 700, onFrame }: 
       const tick = (now: number) => {
         if (cancelled) return;
         const elapsed = now - startedAt;
-        // The other theme's frames were not decoded: stop on the last frame instead of fetching them one by one.
-        if (themeRef.current !== playTheme || (elapsed >= total && index >= fill.names.length + spin.names.length - 1)) {
+        if (elapsed >= total && index >= fill.names.length + spin.names.length - 1) {
           finish();
           return;
         }
@@ -85,7 +77,7 @@ export function MiniHelix({ play, size, run, reduced, delayMs = 700, onFrame }: 
         const glow = inSpin ? glowAt((spinIndex + 0.5) / spin.names.length) : holding ? 0.5 : 0;
         const name = (inSpin ? spin.names[spinIndex] : fill.names[index]) ?? last;
         setShown((prev) =>
-          prev && prev.key === key && prev.name === name && prev.glow === glow && !prev.done ? prev : { key, name, glow, done: false, theme: playTheme },
+          prev && prev.key === key && prev.name === name && prev.glow === glow && !prev.done ? prev : { key, name, glow, done: false },
         );
         raf = requestAnimationFrame(tick);
       };
@@ -99,22 +91,20 @@ export function MiniHelix({ play, size, run, reduced, delayMs = 700, onFrame }: 
 
     const timer = window.setTimeout(() => {
       startedKey.current = key;
-      const playTheme = themeRef.current;
       if (names.length < 2) {
         finish();
         return;
       }
-      setShown({ key, name: names[0] ?? last, glow: 0, done: false, theme: playTheme });
+      setShown({ key, name: names[0] ?? last, glow: 0, done: false });
       let timedOut = false;
       decodeTimer = window.setTimeout(() => {
         timedOut = true;
         if (!cancelled) finish();
       }, DECODE_TIMEOUT_MS);
-      void Promise.all(names.map((name) => decodeFrame(miniFrameUrl(playTheme, name)))).then(() => {
+      void Promise.all(names.map((name) => decodeFrame(miniFrameUrl(name)))).then(() => {
         window.clearTimeout(decodeTimer);
         if (cancelled || timedOut) return;
-        if (themeRef.current !== playTheme) finish();
-        else animate(playTheme);
+        animate();
       });
     }, delayMs);
 
@@ -128,7 +118,7 @@ export function MiniHelix({ play, size, run, reduced, delayMs = 700, onFrame }: 
     };
   }, [key, from, to, levelUp, run, reduced, delayMs]);
 
-  const view = miniView({ names, key, run, reduced, theme, shown });
+  const view = miniView({ names, key, run, reduced, shown });
   const phase: MiniPhase = view.done ? 'done' : view.name.startsWith('s') ? 'spin' : view.name !== names[0] ? 'fill' : 'wait';
   const onFrameRef = useRef(onFrame);
   useLayoutEffect(() => {
@@ -149,7 +139,7 @@ export function MiniHelix({ play, size, run, reduced, delayMs = 700, onFrame }: 
       style={{ height: size, width: (size * FRAME_WIDTH) / FRAME_HEIGHT }}
     >
       <img
-        src={miniFrameUrl(theme, view.name)}
+        src={miniFrameUrl(view.name)}
         alt=""
         draggable={false}
         className="block h-full w-full pointer-events-none"

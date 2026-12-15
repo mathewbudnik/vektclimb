@@ -1,5 +1,4 @@
-// Which side of the climb the hold menu opens on: a phone setting, kept on the device. Same store pattern as
-// design/themeMode.ts so Settings and the map see one value.
+// Which side of the climb the hold menu opens on: a phone setting, kept on the device. One shared store so Settings and the map see one value.
 import { useSyncExternalStore } from 'react';
 import type { Side } from './petalLayout';
 

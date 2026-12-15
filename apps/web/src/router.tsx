@@ -1,7 +1,7 @@
 import { Link, Navigate, Outlet, createRootRoute, createRoute, createRouter, lazyRouteComponent, useRouterState } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { MotionConfig } from 'motion/react';
-import { Suspense, lazy, useEffect, useLayoutEffect, useRef } from 'react';
+import { Suspense, lazy, useEffect, useRef } from 'react';
 import { SPRAY_LIST_PARAM_MAX, type FeedView } from '@vekt/shared';
 import { DitherDefs } from './design/Dither';
 import { Frame } from './design/Frame';
@@ -11,7 +11,6 @@ import { readGym, readWelcomed } from './gym/storage';
 import { GymProvider } from './gym/GymContext';
 import { prefetchProfileIfSignedIn } from './profile/useProfile';
 import { TabBar } from './design/TabBar';
-import { useResolvedTheme } from './design/themeMode';
 import { CheckInProvider } from './log/CheckInStatus';
 import { LogQueueProvider, QueueBanner } from './log/useLogQueue';
 import { homeSearch } from './map/wallParam';
@@ -21,7 +20,6 @@ import { parseShow, type GymShow } from './spray/gymPages';
 import { SprayWallLoading } from './spray/SprayWallLoading';
 import { useMe } from './session';
 import { isSetterPath, setterRoutes } from './setter/routes';
-import { PALETTE } from './styles/palette';
 
 // The map is the landing screen and ships in the main chunk; every other screen is its own chunk.
 // The tab screens load at idle after first paint (preloadTabScreens), the rest on intent
@@ -143,17 +141,12 @@ function ProfilePrefetch() {
 
 function Shell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const theme = useResolvedTheme(pathname);
   // Hooks sit above the TV early return, so the TV check reads the path at mount: a wall display never preloads.
   useEffect(() => {
     const { pathname: atMount } = window.location;
     if (atMount === '/tv' || atMount.startsWith('/tv/') || isSetterPath(atMount)) return;
     return whenIdle(preloadTabScreens);
   }, []);
-  useLayoutEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', PALETTE[theme].bg);
-  }, [theme]);
 
   // The TV is a bare wall display, and the setter app has its own frame: neither gets the tab bar, log queue or gates.
   if (pathname === '/tv' || pathname.startsWith('/tv/') || isSetterPath(pathname)) {
