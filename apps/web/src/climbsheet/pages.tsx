@@ -12,9 +12,8 @@ import { useClimbComments } from '../climb/useClimbComments';
 import { boxOf, GlassMenu, type Box } from '../design/GlassMenu';
 import { haptic } from '../design/haptics';
 import { RemixIcon, type RemixName } from '../design/remixIcons';
-import { GlassTile, SheetRow, SheetRows } from '../design/sheetKit';
+import { AvatarChip, GlassTile, SheetRow, SheetRows } from '../design/sheetKit';
 import { age, GYM_TZ } from '../feed/cards/parts';
-import { GlassAvatar } from '../feed/glass/parts';
 import { ListRows } from '../lists/AddToList';
 import { holdLook } from '../map/holdLook';
 import { useTry } from '../projects/useClimbState';
@@ -127,7 +126,7 @@ function Composer({ thread }: { thread: Thread }) {
 function CommentRow({ comment, now, onMore }: { comment: ClimbComment; now: number; onMore: (from: Box) => void }) {
   return (
     <div role="listitem" data-climb-comment={comment.id} className="flex gap-3 py-3 pr-1.5 pl-4">
-      <GlassAvatar name={comment.author.name} size={32} />
+      <AvatarChip name={comment.author.name} size="sm" />
       <div className="min-w-0 flex-1">
         <p className="flex items-baseline gap-1.5">
           <span className="truncate text-[15px] font-semibold">{comment.own ? 'You' : comment.author.name}</span>

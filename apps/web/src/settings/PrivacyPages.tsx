@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { CREW_KEY } from '../crew/useCrew';
 import { GlassButton } from '../design/GlassButton';
-import { SheetRow, SheetRows } from '../design/sheetKit';
+import { AvatarChip, SheetRow, SheetRows } from '../design/sheetKit';
 import { unfollow } from '../feed/api';
 import { useFollowing } from '../feed/useFeed';
 import { HealthRows } from '../health/HealthSettings';
@@ -25,6 +25,7 @@ export const useBlocks = () => useQuery({ queryKey: BLOCKS_KEY, queryFn: fetchBl
 function PersonRow({ name, action, label, busy, onTap }: { name: string; action: string; label: string; busy: boolean; onTap: () => void }) {
   return (
     <div className="flex min-h-[54px] items-center gap-3 px-4 py-1.5">
+      <AvatarChip name={name} size="md" />
       <span className="min-w-0 flex-1 truncate text-[16px]">{name}</span>
       <GlassButton shape="capsule" radius={17} aria-label={label} disabled={busy} onClick={onTap} className="h-[34px] px-4 text-[14px] font-semibold disabled:opacity-50">
         {action}

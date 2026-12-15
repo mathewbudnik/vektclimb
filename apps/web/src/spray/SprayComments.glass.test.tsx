@@ -35,7 +35,8 @@ describe('spray comments in glass', () => {
     items = [commentOf({ id: 'c1', own: true, editedAt: 5, body: 'mine' }), commentOf({ id: 'c2', body: 'theirs' })];
     const h = html();
     expect(h).toContain('rounded-[14px]');
-    expect(h.match(/data-avatar=/g)?.length ?? 0).toBe(1); // only yours carries data-avatar="you"
+    expect(h.match(/data-avatar="sm"/g)?.length ?? 0).toBe(2); // the kit's one avatar on every comment, yours too
+    expect(h).not.toContain('data-avatar="you"');
     expect(h).toMatch(/aria-label="More for your comment"[^>]*aria-haspopup="menu"[^>]*data-comment-menu="c1"[^>]*data-edit-comment="c1"/);
     expect(h).toMatch(/aria-haspopup="menu"[^>]*data-comment-menu="c2"/);
     expect(h).not.toContain('data-edit-comment="c2"');

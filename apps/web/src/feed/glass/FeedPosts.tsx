@@ -9,7 +9,7 @@ import type { FeedPerson, MilestoneCard, ReactionTally, SessionCard, TogetherCar
 import { useState, type ReactNode } from 'react';
 import { haptic } from '../../design/haptics';
 import { RemixIcon } from '../../design/remixIcons';
-import { SheetRow, SheetRows } from '../../design/sheetKit';
+import { AvatarChip, SheetRow, SheetRows } from '../../design/sheetKit';
 import { follow, reactFeed } from '../api';
 import { milestoneTitle } from '../cards/MilestoneCard';
 import { GYM_TZ, gymName, opensPage, patchCard } from '../cards/parts';
@@ -18,7 +18,7 @@ import { togetherNames } from '../cards/TogetherCard';
 import { feedRespectCache, respectCount, respected, toggleRespect, type RespectCache } from '../Respect';
 import { feedKey, useFeed } from '../useFeed';
 import { byDay, commentsLine, congratsLine, glassCards, rowTime, sendsLine, type GlassCard } from './feedItems';
-import { ACCENT, Caption, GlassAvatar, GradeChip, Quiet, Retry, SmallTile } from './parts';
+import { ACCENT, Caption, GradeChip, Quiet, Retry, SmallTile } from './parts';
 
 /** The line of actions under a post: the post's group draws the hairline above it. */
 const ACTIONS = 'flex min-h-[48px] items-center gap-3 px-4 py-2';
@@ -34,8 +34,8 @@ function PostGroup({ kind, id, children }: { kind: GlassCard['type']; id: string
 }
 
 /** A climber's initial; a tap opens their profile (/climber/$id) when there is one to open (not yours, not hidden). */
-function Face({ person, you, size, onPerson }: { person: FeedPerson; you: boolean; size?: number; onPerson?: (userId: string) => void }) {
-  const avatar = <GlassAvatar name={person.name} size={size} />;
+function Face({ person, you, onPerson }: { person: FeedPerson; you: boolean; onPerson?: (userId: string) => void }) {
+  const avatar = <AvatarChip name={person.name} size="md" />;
   if (!onPerson || !opensPage(person, you)) return avatar;
   return (
     <button type="button" data-person={person.userId} aria-label={`Open ${person.name}'s profile`} onClick={() => onPerson(person.userId)} className="vekt-press shrink-0 rounded-full">
@@ -179,8 +179,9 @@ function TogetherPost({ card, now, meId, onOpen }: { card: TogetherCard; now: nu
         avatar={
           <span className="flex shrink-0 -space-x-0.5">
             {rows.slice(0, 3).map((p) => (
-              <span key={p.person.userId} className="rounded-full ring-2 ring-[#28282D]">
-                <GlassAvatar name={p.person.name} size={30} />
+              // A solid disc under each chip, so the overlapping chips (white at 8 %) don't show through each other.
+              <span key={p.person.userId} className="rounded-full bg-[#28282D] ring-2 ring-[#28282D]">
+                <AvatarChip name={p.person.name} size="sm" />
               </span>
             ))}
           </span>
@@ -313,7 +314,7 @@ function NoFollows({ people, onPerson }: { people: FeedPerson[]; onPerson?: (use
                 <SheetRow
                   title={p.name}
                   sub={p.grade ? `Climbs ${p.grade}` : undefined}
-                  leading={<GlassAvatar name={p.name} />}
+                  leading={<AvatarChip name={p.name} size="md" />}
                   chevron={false}
                   onTap={onPerson ? () => onPerson(p.userId) : undefined}
                   attrs={{ 'aria-label': `Open ${p.name}'s profile` }}

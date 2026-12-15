@@ -1,5 +1,5 @@
 // Map-first (switch on): the spray leaderboard picks its period with the app's segmented control, not underlined tabs,
-// and its rows sit in the kit's card; your row is marked by your avatar, not a purple band.
+// and its rows sit in the kit's card with the kit's avatar; your row reads "You", not a purple band or a purple avatar.
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -13,7 +13,7 @@ vi.mock('./leaderboardApi', () => ({ useSprayLeaderboard: () => ({ ...board, ref
 const { GymLeaderboardView } = await import('./SprayGymPages');
 
 describe('the spray leaderboard in glass', () => {
-  it('a segmented period control, rows in the kit’s card, your row marked by your avatar', () => {
+  it('a segmented period control, rows in the kit’s card, the kit’s avatar on every row, yours reads You', () => {
     // With a back, as the route gives it: the page is the glass layer.
     const h = renderToStaticMarkup(<GymLeaderboardView slug="sst" go={noop} back={<button type="button">Back</button>} />);
     expect(h).toContain('data-spray-glass');
@@ -23,7 +23,9 @@ describe('the spray leaderboard in glass', () => {
     expect(h).toMatch(/<ol class="mx-4 overflow-hidden rounded-\[14px\][^"]*mt-3">/);
     expect(h).toContain('data-board-row="1"');
     expect(h).toMatch(/data-board-row="2" data-you=""/);
-    expect(h.match(/data-avatar="you"/g)).toHaveLength(1);
+    expect(h.match(/data-avatar="md"/g)).toHaveLength(2);
+    expect(h).not.toContain('data-avatar="you"');
+    expect(h).toMatch(/data-board-row="2" data-you="".*?>You</s);
     expect(h).not.toContain('bg-yours-tint');
     expect(h).not.toContain('border-b border-hair');
   });

@@ -4,7 +4,6 @@
 import { accentFor } from '@vekt/shared';
 import { useRouter } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { RemixIcon } from '../design/remixIcons';
 import { GlassTile, SheetHeadButton } from '../design/sheetKit';
 
 /** The gym-level turquoise (owner 2026-12-14): the one accent on You. */
@@ -14,15 +13,6 @@ export const ACCENT_DEEP = accentFor('turquoise', 'top');
 
 export const MUTED = '#9A99A2';
 export const QUIET = '#77767E';
-
-/** The first letter of a name in a plain round chip (R7's You header); the person icon when nobody is signed in (null). */
-export function Initial({ name }: { name: string | null }) {
-  return (
-    <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-[#2E2E35] text-[17px] font-semibold">
-      {name === null ? <RemixIcon name="you" className="size-5 text-[#C9C8CE]" /> : name.trim().charAt(0).toUpperCase()}
-    </span>
-  );
-}
 
 /**
  * A sheet page's header: the title and one quiet line, Close at the end; an optional lead (the avatar) before the title.

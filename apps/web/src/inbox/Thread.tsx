@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { COMMENT_MAX, GYMS, type SessionComment } from '@vekt/shared';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { haptics } from '../design/haptics';
-import { SheetRow, SheetRows } from '../design/sheetKit';
+import { AvatarChip, SheetRow, SheetRows } from '../design/sheetKit';
 import { loadErrorLine, sessionCommentError } from '../climb/comments';
 import { useClimbComments } from '../climb/useClimbComments';
 import { addComment } from '../sessions/Comments';
@@ -21,14 +21,17 @@ function CommentRows({ comments, now }: { comments: readonly SessionComment[]; n
   return (
     <SheetRows>
       {comments.map((c) => (
-        <div key={c.id} data-thread-comment className="px-4 py-3">
-          <p className="flex items-baseline gap-2">
-            <span className="min-w-0 truncate text-[15px] font-semibold">{c.own ? 'You' : c.author.name}</span>
-            <time dateTime={new Date(c.at).toISOString()} className="shrink-0 text-[13px] text-[#8E8D95] tabular-nums">
-              {relativeTime(c.at, now)}
-            </time>
-          </p>
-          <p className="mt-0.5 text-[15px] leading-[1.4] break-words whitespace-pre-line text-[#E4E3E8]">{c.body}</p>
+        <div key={c.id} data-thread-comment className="flex gap-3 px-4 py-3">
+          <AvatarChip name={c.author.name} size="sm" />
+          <div className="min-w-0 flex-1">
+            <p className="flex items-baseline gap-2">
+              <span className="min-w-0 truncate text-[15px] font-semibold">{c.own ? 'You' : c.author.name}</span>
+              <time dateTime={new Date(c.at).toISOString()} className="shrink-0 text-[13px] text-[#8E8D95] tabular-nums">
+                {relativeTime(c.at, now)}
+              </time>
+            </p>
+            <p className="mt-0.5 text-[15px] leading-[1.4] break-words whitespace-pre-line text-[#E4E3E8]">{c.body}</p>
+          </div>
         </div>
       ))}
     </SheetRows>

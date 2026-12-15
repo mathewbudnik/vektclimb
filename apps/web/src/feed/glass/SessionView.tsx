@@ -12,7 +12,7 @@ import { useState, type FormEvent } from 'react';
 import { boxOf, GlassMenu, type Box, type GlassMenuItem } from '../../design/GlassMenu';
 import { haptic } from '../../design/haptics';
 import { RemixIcon } from '../../design/remixIcons';
-import { GlassTile, SheetHeadButton, SheetRow, SheetRows } from '../../design/sheetKit';
+import { AvatarChip, GlassTile, SheetHeadButton, SheetRow, SheetRows } from '../../design/sheetKit';
 import { useGameOn } from '../../gym/useGameOn';
 import { addDays, earliestDay, gymToday, type LogWhen } from '../../log/checkIn';
 import { whenLabel } from '../../log/LogWhenPicker';
@@ -33,7 +33,7 @@ import { GYM_TZ, age, opensPage } from '../cards/parts';
 import { privateNote } from '../cards/SessionCard';
 import { sessionRespectCache } from '../Respect';
 import { RespectTile } from './FeedPosts';
-import { ACCENT, Caption, ClimbRow, colourName, GlassAvatar, HeadMore, PushedHead, Quiet, Retry, SmallTile, StatStrip } from './parts';
+import { ACCENT, Caption, ClimbRow, colourName, HeadMore, PushedHead, Quiet, Retry, SmallTile, StatStrip } from './parts';
 import type { Safety } from './SafetyPage';
 
 type Climb = SessionDetail['climbs'][number];
@@ -118,7 +118,7 @@ function PersonRow({ d, onPerson }: { d: SessionDetail; onPerson: (userId: strin
         data="person"
         title={d.person.name}
         sub={d.person.grade ? `Climbs ${d.person.grade}` : undefined}
-        leading={<GlassAvatar name={d.person.name} />}
+        leading={<AvatarChip name={d.person.name} size="md" />}
         onTap={() => onPerson(d.person.userId)}
         attrs={{ 'aria-label': `Open ${d.person.name}'s profile` }}
       />
@@ -389,7 +389,7 @@ function Climbs({ detail, onClimb, onProblem, onLeave }: { detail: SessionDetail
 function CommentRow({ comment, now, onMore, open }: { comment: SessionComment; now: number; onMore: (el: HTMLElement) => void; open: boolean }) {
   return (
     <div data-session-comment={comment.id} className="flex gap-3 py-3 pr-3 pl-4">
-      <GlassAvatar name={comment.author.name} size={32} />
+      <AvatarChip name={comment.author.name} size="sm" />
       <div className="min-w-0 flex-1">
         <p className="flex items-baseline gap-1.5">
           <span className="truncate text-[15px] font-semibold">{comment.own ? 'You' : comment.author.name}</span>

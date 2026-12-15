@@ -14,7 +14,7 @@ import { useClimber } from '../climber/useClimber';
 import { useFollow } from '../climber/useFollow';
 import { haptic, haptics } from '../design/haptics';
 import { RemixIcon } from '../design/remixIcons';
-import { GlassTile, SheetRow, SheetRows } from '../design/sheetKit';
+import { AvatarChip, GlassTile, SheetRow, SheetRows } from '../design/sheetKit';
 import { GYM_TZ } from '../feed/cards/parts';
 import { useGym } from '../gym/GymContext';
 import { useGameOn } from '../gym/useGameOn';
@@ -40,7 +40,7 @@ import {
   xpToNextLabel,
   type SessionRowData,
 } from './profileSheet';
-import { ACCENT, ACCENT_DEEP, BigNumbers, InfoRow, Initial, MUTED, PageHeader, QUIET, Quiet, Retry, SectionHead, SignInPrompt } from './sheetParts';
+import { ACCENT, ACCENT_DEEP, BigNumbers, InfoRow, MUTED, PageHeader, QUIET, Quiet, Retry, SectionHead, SignInPrompt } from './sheetParts';
 import { wallsClimbed, weekBars } from './youStats';
 
 /** Sessions shown before "Show all". */
@@ -71,7 +71,7 @@ function MyHeader({ collapsed, onBack, onClose }: Omit<HeaderProps, 'userId'>) {
   const named = user?.displayName ?? '';
   const name = named || (me.isPending ? '' : 'You');
   return (
-    <PageHeader person data={{ 'data-you-header': '' }} lead={<Initial name={named || me.isPending ? named : null} />} title={name || ' '} sub={info.name} onBack={onBack} onClose={onClose}>
+    <PageHeader person data={{ 'data-you-header': '' }} lead={<AvatarChip name={named || me.isPending ? named : null} size="lg" />} title={name || ' '} sub={info.name} onBack={onBack} onClose={onClose}>
       {gameOn && profile.data && <LevelRow level={profile.data.level} xpToNext={profile.data.xpToNext} collapsed={collapsed} />}
     </PageHeader>
   );
@@ -126,7 +126,7 @@ function ClimberHeader({ userId, onBack, onClose }: { userId: string; onBack?: (
   const last = p?.climbing?.sessions[0];
   const sub = !p ? undefined : p.climbing === null ? 'Private account' : last ? `Last climbed ${monthDay(last.day)} at ${gymInfo(last.gym).name}` : undefined;
   // As on the You sheet: a blank circle while loading, the person icon when there is no climber to show (signed out, unfinished, gone).
-  return <PageHeader person lead={<Initial name={p ? p.name : q.isPending ? '' : null} />} title={p ? p.name : q.isPending ? ' ' : 'Climber'} sub={sub} onBack={onBack} onClose={onClose} />;
+  return <PageHeader person lead={<AvatarChip name={p ? p.name : q.isPending ? '' : null} size="lg" />} title={p ? p.name : q.isPending ? ' ' : 'Climber'} sub={sub} onBack={onBack} onClose={onClose} />;
 }
 
 // ----- body -----

@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { counterText } from '../climb/comments';
 import { boxOf, GlassMenu, type Box } from '../design/GlassMenu';
 import { RemixIcon } from '../design/remixIcons';
+import { AvatarChip } from '../design/sheetKit';
 import { Avatar, age, quiet } from '../feed/cards/parts';
 import { pill } from '../design/pill';
 import { FIELD } from '../lists/styles';
@@ -176,7 +177,7 @@ export function SprayComments({ problemId, canPost }: { problemId: string; canPo
         <ul className={GROUP}>
           {rows.map((c, i) => (
             <li key={c.id} ref={i === mark ? firstNew : undefined} tabIndex={-1} data-spray-comment={c.id} className={`flex gap-3 py-3 pr-1.5 pl-4 ${FOCUS_RING}`}>
-              <Avatar name={c.author.name} you={c.own} size={32} />
+              <AvatarChip name={c.author.name} size="sm" />
               <div className="min-w-0 flex-1">
                 <p className="flex items-baseline gap-1.5">
                   <span className="truncate text-[15px] font-semibold">{c.own ? 'You' : c.author.name}</span>

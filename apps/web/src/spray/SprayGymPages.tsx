@@ -6,7 +6,7 @@ import { browseKey, gradeLabelOf, gymInfo, isGymSlug, type SprayLeaderboard, typ
 import { useState, type ReactNode } from 'react';
 import { SprayFrame, sprayTextButton, useSprayGlass } from './glass';
 import { Segmented } from '../design/Segmented';
-import { SheetRows } from '../design/sheetKit';
+import { AvatarChip, SheetRows } from '../design/sheetKit';
 import { GlassClimbRow } from './ProblemBrowser';
 import { pill } from '../design/pill';
 import { Avatar } from '../feed/cards/parts';
@@ -182,12 +182,12 @@ const PERIODS = [
 ] as const;
 
 function BoardRow({ row, glass }: { row: SprayLeaderboard['rows'][number]; glass: boolean }) {
-  // Map-first: a row of the kit's card; your row is marked by your avatar (as your comments are), not a purple band.
+  // Map-first: a row of the kit's card with the kit's avatar; your row reads "You" (as your comments do), not a purple band.
   const look = glass ? 'px-4' : `border-b border-hair px-4 ${row.you ? 'bg-yours-tint' : ''}`;
   return (
     <li data-board-row={row.rank} data-you={row.you ? '' : undefined} className={`flex min-h-[60px] items-center gap-3 py-2.5 leading-tight ${look}`}>
       <span className="w-7 shrink-0 text-[15px] text-fg-muted tabular-nums">{row.rank}</span>
-      <Avatar name={row.name} you={glass && row.you} size={36} />
+      {glass ? <AvatarChip name={row.name} size="md" /> : <Avatar name={row.name} you={false} size={36} />}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-[16px] font-semibold">{row.you ? 'You' : row.name}</span>
         {row.hardest !== null && <span className="text-[13px] text-fg-muted">Hardest {gradeLabelOf(row.hardest, 'boulder')}</span>}

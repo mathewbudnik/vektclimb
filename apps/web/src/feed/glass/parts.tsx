@@ -9,7 +9,6 @@ import { boxOf, GlassMenu, type Box, type GlassMenuItem } from '../../design/Gla
 import { RemixIcon, type RemixName } from '../../design/remixIcons';
 import { GlassTile, SHEET_PAGE_SPRING, SheetHeadButton, SheetRow } from '../../design/sheetKit';
 import { holdLook, type Family } from '../../map/holdLook';
-import { initials } from '../cards/parts';
 import { holdHex } from './feedItems';
 
 /** The map's own accent (the mock-up's turquoise): a sheet that is not about one wall uses it. */
@@ -34,22 +33,6 @@ const FAMILY_NAME: Record<Family, string> = {
 export function colourName(colour: string | null | undefined): string | null {
   const hex = holdHex(colour);
   return hex ? FAMILY_NAME[holdLook(hex).family] : null;
-}
-
-/**
- * The round initial (the mock-up's You sheet header, #2E2E35 on the sheet). Inside a row group it sits a step lighter,
- * solid, so it still reads on the group's fill and stacked initials don't show through each other.
- */
-export function GlassAvatar({ name, size = 36 }: { name: string; size?: number }) {
-  return (
-    <span
-      aria-hidden="true"
-      className="grid shrink-0 place-items-center rounded-full bg-[#3C3C43] font-semibold text-[#E4E3E8]"
-      style={{ width: size, height: size, fontSize: size >= 36 ? 14 : 12 }}
-    >
-      {initials(name)}
-    </span>
-  );
 }
 
 /** A grade in its hold's colour (the climb sheet's chip); `small` for a row of them. A climb with no colour gets a quiet chip. */
