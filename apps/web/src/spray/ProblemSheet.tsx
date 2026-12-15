@@ -24,13 +24,13 @@ import { KIT_ACCENT, ON_ACCENT } from '../climbsheet/zoneTint';
 import { boxOf, GlassMenu, type Box, type GlassMenuItem } from '../design/GlassMenu';
 import { haptic } from '../design/haptics';
 import { RemixIcon } from '../design/remixIcons';
-import { GlassSheet, GlassTile, SHEET_PAGE_SPRING, SheetHeadButton, SheetRow, SheetRows, type Detent } from '../design/sheetKit';
+import { GlassSheet, GlassTile, GradeChip, SHEET_PAGE_SPRING, SheetHeadButton, SheetRow, SheetRows, type Detent } from '../design/sheetKit';
 import { BUILTIN_SETTER_TAGS, tagName } from '../setter/tags';
 import { FillButton, fieldInput } from '../settings/rows';
 import { anon, dateLine, moreBy, offlineCached } from './browseCopy';
 import { DEFAULT_BROWSE } from './browseFilter';
 import { showSetter } from './browseSession';
-import { GLASS_TAP, GlassConfirm, GRADE_CHIP } from './glass';
+import { GLASS_TAP, GlassConfirm } from './glass';
 import { GlassReport } from './GlassReport';
 import * as listsCopy from './listsCopy';
 import { GlassClimbRow } from './ProblemBrowser';
@@ -77,9 +77,7 @@ function MainHeader({ grade, name, sub, more, onClose }: { grade: string; name: 
     <div className="flex items-start gap-3 px-5 pt-3 pb-1">
       <div className="min-w-0 flex-1">
         <h1 className="type-title">
-          <span data-grade-chip className="mr-2 inline-grid h-[26px] min-w-[38px] -translate-y-[3px] place-items-center rounded-[9px] px-1.5 align-middle text-[14px] font-semibold tabular-nums" style={GRADE_CHIP}>
-            {grade}
-          </span>
+          <GradeChip grade={grade} colour={null} size="lg" className="mr-2 -translate-y-[3px] align-middle" />
           {name}
         </h1>
         <p className="mt-1 min-h-[1lh] text-[15px] text-[#9A99A2]">{sub}</p>

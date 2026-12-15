@@ -12,10 +12,9 @@ import { useClimbComments } from '../climb/useClimbComments';
 import { boxOf, GlassMenu, type Box } from '../design/GlassMenu';
 import { haptic } from '../design/haptics';
 import { RemixIcon, type RemixName } from '../design/remixIcons';
-import { AvatarChip, GlassTile, SheetRow, SheetRows } from '../design/sheetKit';
+import { AvatarChip, GlassTile, GradeChip, SheetRow, SheetRows } from '../design/sheetKit';
 import { age, GYM_TZ } from '../feed/cards/parts';
 import { ListRows } from '../lists/AddToList';
-import { holdLook } from '../map/holdLook';
 import { useTry } from '../projects/useClimbState';
 import { colourName, gradeText } from './climbFacts';
 import { BlockForm, FIELD, PAIR, RED, ReportForm } from './forms';
@@ -275,12 +274,7 @@ function DeleteStep({ comment, thread, onDone }: { comment: ClimbComment; thread
 
 /** A climb as a row: its grade chip in the hold's colour, the colour's name, Sent or Flashed when it is. */
 export function ClimbRow({ climb, status, onTap, data }: { climb: Pick<GymClimb, 'id' | 'grade' | 'gradeNumeric' | 'holdColor'>; status?: string; onTap: () => void; data?: string }) {
-  const look = holdLook(climb.holdColor, true);
-  const chip = (
-    <span className="inline-grid h-[24px] min-w-[36px] place-items-center rounded-[8px] px-1.5 text-[13px] font-semibold tabular-nums" style={{ background: look.background, color: look.color }}>
-      {gradeText(climb.grade, climb.gradeNumeric)}
-    </span>
-  );
+  const chip = <GradeChip grade={gradeText(climb.grade, climb.gradeNumeric)} colour={climb.holdColor} size="md" />;
   return <SheetRow title={colourName(climb.holdColor)} value={status} onTap={onTap} data={data} leading={chip} attrs={{ 'data-climb-row': climb.id }} />;
 }
 

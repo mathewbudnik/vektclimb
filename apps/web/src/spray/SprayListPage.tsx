@@ -4,10 +4,11 @@ import { useParams, useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { footRuleLabel, gradeLabelOf, type FootRuleKey, type SprayListItem, type SprayListPage } from '@vekt/shared';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { GLASS_TAP, GRADE_CHIP, GlassConfirm, ROW_CHIP, SprayFrame, sprayTextButton, sprayTitleWeight, useSprayGlass } from './glass';
+import { GLASS_TAP, GlassConfirm, SprayFrame, sprayTextButton, sprayTitleWeight, useSprayGlass } from './glass';
 import { GLASS_GROUP, LinkRow } from './glassRows';
 import { SwitchRow, fieldInput, fieldLabel } from '../settings/rows';
 import { pill } from '../design/pill';
+import { GradeChip } from '../design/sheetKit';
 import { ShareNote, useShare } from '../feed/ShareNote';
 import { FIELD, TEXT_BUTTON } from '../lists/styles';
 import { API_BASE, isNative } from '../native/platform';
@@ -65,7 +66,7 @@ function Row({ item, n, go, onRemove, busy }: { item: SprayListItem; n: number |
     const leading = (
       <span className="flex shrink-0 items-center gap-2">
         {n !== null && <span aria-hidden="true" className="w-5 text-[15px] text-[#9A99A2] tabular-nums">{n}.</span>}
-        <span className={ROW_CHIP} style={GRADE_CHIP}>{gradeLabelOf(item.grade, 'boulder')}</span>
+        <GradeChip grade={gradeLabelOf(item.grade, 'boulder')} colour={null} size="md" />
       </span>
     );
     return (

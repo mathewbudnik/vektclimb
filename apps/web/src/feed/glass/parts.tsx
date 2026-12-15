@@ -7,7 +7,7 @@ import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { boxOf, GlassMenu, type Box, type GlassMenuItem } from '../../design/GlassMenu';
 import { RemixIcon, type RemixName } from '../../design/remixIcons';
-import { GlassTile, SHEET_PAGE_SPRING, SheetHeadButton, SheetRow } from '../../design/sheetKit';
+import { GlassTile, GradeChip, SHEET_PAGE_SPRING, SheetHeadButton, SheetRow } from '../../design/sheetKit';
 import { holdLook, type Family } from '../../map/holdLook';
 import { holdHex } from './feedItems';
 
@@ -33,26 +33,6 @@ const FAMILY_NAME: Record<Family, string> = {
 export function colourName(colour: string | null | undefined): string | null {
   const hex = holdHex(colour);
   return hex ? FAMILY_NAME[holdLook(hex).family] : null;
-}
-
-/** A grade in its hold's colour (the climb sheet's chip); `small` for a row of them. A climb with no colour gets a quiet chip. */
-export function GradeChip({ grade, colour, small = false }: { grade: string; colour: string | null | undefined; small?: boolean }) {
-  const hex = holdHex(colour);
-  const look = hex ? holdLook(hex) : null;
-  const style = look
-    ? { background: look.background, color: look.color, boxShadow: look.family === 'black' ? `inset 0 0 0 1px ${look.edge}` : undefined }
-    : { background: 'rgb(255 255 255 / 0.12)', color: '#E4E3E8' };
-  const name = colourName(colour);
-  return (
-    <span
-      data-grade-chip={grade}
-      className={`inline-grid shrink-0 place-items-center font-semibold tabular-nums ${small ? 'h-[22px] min-w-[32px] rounded-[7px] px-1 text-[12px]' : 'h-[26px] min-w-[38px] rounded-[9px] px-1.5 text-[14px]'}`}
-      style={style}
-    >
-      {grade}
-      {name && <span className="sr-only">, {name.toLowerCase()}</span>}
-    </span>
-  );
 }
 
 /** A quiet title over a group of rows (an inset grouped list's header); `first` right under a section's title. */
@@ -85,7 +65,7 @@ export function ClimbRow({
   dataAttr?: Record<`data-${string}`, string | boolean | undefined>;
 }) {
   const shown = value === null ? undefined : value;
-  const chip = <GradeChip grade={grade} colour={colour} />;
+  const chip = <GradeChip grade={grade} colour={holdHex(colour)} size="md" />;
   if (onTap) return <SheetRow title={title} sub={sub || undefined} value={shown} leading={chip} onTap={onTap} attrs={{ 'aria-label': label, ...dataAttr }} />;
   return (
     <div {...dataAttr} className={`flex w-full items-center gap-3 px-4 ${sub ? 'min-h-[60px] py-2' : 'h-[50px]'}`}>

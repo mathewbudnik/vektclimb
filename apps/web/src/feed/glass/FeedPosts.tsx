@@ -9,7 +9,7 @@ import type { FeedPerson, MilestoneCard, ReactionTally, SessionCard, TogetherCar
 import { useState, type ReactNode } from 'react';
 import { haptic } from '../../design/haptics';
 import { RemixIcon } from '../../design/remixIcons';
-import { AvatarChip, SheetRow, SheetRows } from '../../design/sheetKit';
+import { AvatarChip, GradeChip, SheetRow, SheetRows } from '../../design/sheetKit';
 import { follow, reactFeed } from '../api';
 import { milestoneTitle } from '../cards/MilestoneCard';
 import { GYM_TZ, gymName, opensPage, patchCard } from '../cards/parts';
@@ -17,8 +17,8 @@ import { sessionTitle, sprayLine } from '../cards/SessionCard';
 import { togetherNames } from '../cards/TogetherCard';
 import { feedRespectCache, respectCount, respected, toggleRespect, type RespectCache } from '../Respect';
 import { feedKey, useFeed } from '../useFeed';
-import { byDay, commentsLine, congratsLine, glassCards, rowTime, sendsLine, type GlassCard } from './feedItems';
-import { ACCENT, Caption, GradeChip, Quiet, Retry, SmallTile } from './parts';
+import { byDay, commentsLine, congratsLine, glassCards, holdHex, rowTime, sendsLine, type GlassCard } from './feedItems';
+import { ACCENT, Caption, Quiet, Retry, SmallTile } from './parts';
 
 /** The line of actions under a post: the post's group draws the hairline above it. */
 const ACTIONS = 'flex min-h-[48px] items-center gap-3 px-4 py-2';
@@ -103,7 +103,7 @@ function Grades({ grades, more }: { grades: SessionCard['grades']; more: number 
   return (
     <span className="flex flex-wrap items-center gap-1.5">
       {grades.map((g, i) => (
-        <GradeChip key={i} grade={g.grade} colour={g.hold} small />
+        <GradeChip key={i} grade={g.grade} colour={holdHex(g.hold)} size="sm" named />
       ))}
       {more > 0 && <span className="text-[13px] text-[#9A99A2] tabular-nums">+{more}</span>}
     </span>

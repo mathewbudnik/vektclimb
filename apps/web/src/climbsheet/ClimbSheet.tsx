@@ -18,12 +18,11 @@ import { useClimbPage } from '../climb/useClimbPage';
 import { boxOf, GlassMenu, type Box, type GlassMenuItem } from '../design/GlassMenu';
 import { haptic } from '../design/haptics';
 import { RemixIcon } from '../design/remixIcons';
-import { GlassSheet, GlassTile, RatingStars, SHEET_PAGE_SPRING, SheetHeadButton, SheetRow, SheetRows, type Detent } from '../design/sheetKit';
+import { GlassSheet, GlassTile, GradeChip, RatingStars, SHEET_PAGE_SPRING, SheetHeadButton, SheetRow, SheetRows, type Detent } from '../design/sheetKit';
 import { fetchGym, noRetryIfMissing } from '../gym/fetchGym';
 import { useGym } from '../gym/GymContext';
 import { readHeldAll } from '../map/hold/heldSend';
 import { useMapLog, type MapLogClimb } from '../map/hold/useMapLog';
-import { holdLook } from '../map/holdLook';
 import { POPULARITY_KEY, usePopularity } from '../map/usePopularity';
 import { useClimbState, useProjectToggle } from '../projects/useClimbState';
 import { SENT_KEY, useSent } from '../sent/useSent';
@@ -214,7 +213,6 @@ export function ClimbSheet({ climbId, onClose, onOpenClimb }: { climbId: string;
   const mySend = page?.recentSenders.find((s) => s.id === me.data?.id);
 
   const accent = facts ? fillFor(gym, facts.wallName) : undefined;
-  const look = facts ? holdLook(facts.holdColor, true) : null;
   const grade = facts ? gradeText(facts.grade, facts.gradeNumeric) : '';
   const others = facts ? otherClimbs(gymQ.data, facts.wallId, id) : [];
   const live = page ? page.live : true;
@@ -304,11 +302,9 @@ export function ClimbSheet({ climbId, onClose, onOpenClimb }: { climbId: string;
     <div className="flex items-start gap-3 px-5 pt-3 pb-1">
       <div className="min-w-0 flex-1">
         <h2 className="type-title">
-          {facts && look ? (
+          {facts ? (
             <>
-              <span data-grade-chip className="mr-2 inline-grid h-[26px] min-w-[38px] -translate-y-[3px] place-items-center rounded-[9px] px-1.5 align-middle text-[14px] font-semibold tabular-nums" style={{ background: look.background, color: look.color }}>
-                {grade}
-              </span>
+              <GradeChip grade={grade} colour={facts.holdColor} size="lg" className="mr-2 -translate-y-[3px] align-middle" />
               {colourName(facts.holdColor)}
             </>
           ) : state.kind === 'missing' ? (

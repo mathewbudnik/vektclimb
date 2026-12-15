@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { pill } from '../design/pill';
 import { RemixIcon } from '../design/remixIcons';
-import { SheetRow, SheetRows } from '../design/sheetKit';
+import { GradeChip, SheetRow, SheetRows } from '../design/sheetKit';
 import { FIELD, TEXT_BUTTON } from '../lists/styles';
 import { isCursorRefused, sprayBrowseKey } from './browseApi';
 import { BrowseFilterSheet } from './BrowseFilterSheet';
@@ -16,7 +16,7 @@ import { DEFAULT_BROWSE, activeCount, clearedBrowse, type BrowseState } from './
 import { persistVisit, startVisitFor } from './browseSession';
 import { FOCUS_RING } from './chipStyle';
 import { ClimbRow } from './ClimbRow';
-import { GLASS_TAP, GlassIconButton, GRADE_CHIP, ROW_CHIP, useSprayGlass } from './glass';
+import { GLASS_TAP, GlassIconButton, useSprayGlass } from './glass';
 import { problemHref } from './problemNav';
 import { useBrowse, useBrowseCount, useFootRules } from './useBrowse';
 import { useHolds } from './useHolds';
@@ -45,11 +45,7 @@ export function GlassClimbRow({ card, href, go }: { card: SprayProblemCard; href
     .join(' · ');
   // The climb sheet's row (climbsheet/pages.tsx ClimbRow): the grade chip first, Sent in quiet words at the end.
   // data-sent sits on Sent inside the card, as on the old row (e2e reads it as a descendant of the card).
-  const chip = (
-    <span className={ROW_CHIP} style={GRADE_CHIP}>
-      {gradeLabelOf(card.grade, 'boulder')}
-    </span>
-  );
+  const chip = <GradeChip grade={gradeLabelOf(card.grade, 'boulder')} colour={null} size="md" />;
   return (
     <div data-problem-card={card.id}>
       <SheetRow title={card.name} sub={sub} leading={chip} value={card.sent ? <span data-sent="">Sent</span> : undefined} onTap={() => go(href)} data={`problem-${card.id}`} />
