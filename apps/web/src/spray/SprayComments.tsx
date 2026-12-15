@@ -1,9 +1,12 @@
 // The Comments tab: a compose box, then the rows newest first with Show more. Your own comment can be edited (shown `Edited`) and
 // deleted; someone else's can be reported. Online only. No game, no ink.
 import { COMMENT_MAX, type SprayComment } from '@vekt/shared';
+import { AnimatePresence } from 'motion/react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { counterText } from '../climb/comments';
-import { age, quiet } from '../feed/cards/parts';
+import { boxOf, GlassMenu, type Box } from '../design/GlassMenu';
+import { RemixIcon } from '../design/remixIcons';
+import { Avatar, age, quiet } from '../feed/cards/parts';
 import { pill } from '../design/pill';
 import { FIELD } from '../lists/styles';
 import { SpraySheet } from './SpraySheet';
@@ -11,14 +14,16 @@ import { ReportSheet } from '../safety/ReportSheet';
 import { showMore, tryAgain } from './browseCopy';
 import { FOCUS_RING } from './chipStyle';
 import { GLASS_TAP, GlassConfirm, useSprayGlass } from './glass';
+import { FillButton, fieldInput, fieldLabel } from '../settings/rows';
 import { rowsOf, type CommentPages } from './socialState';
 import { cancel, commentError, deleteAsk, edit, edited, save } from './socialCopy';
 import { useCommentActions, useSprayComments } from './useSocial';
 
 const BTN = `${pill} px-4 ${FOCUS_RING}`;
 const LINK = `vekt-press inline-flex min-h-11 items-center px-2 text-[15px] font-medium underline underline-offset-4 disabled:opacity-60 ${FOCUS_RING}`;
-/** Map-first: a comment's Edit, Delete and Report as quiet glass capsules (no underlined text buttons in the glass look). */
-const GLASS_LINK = `${GLASS_TAP} mr-2 min-h-9 px-3.5 text-[14px] ${FOCUS_RING}`;
+/** Map-first: the climb sheet's comment rows (climbsheet/pages.tsx CommentRow) in its grouped card. */
+const GROUP = 'mx-4 mt-1 overflow-hidden rounded-[14px] bg-white/[0.06] [&>*+*]:border-t [&>*+*]:border-white/[0.08]';
+const MUTED = 'shrink-0 text-[13px] text-[#9A99A2]';
 
 type Actions = ReturnType<typeof useCommentActions>;
 
@@ -29,6 +34,7 @@ function Composer({ actions }: { actions: Actions }) {
   const id = useId();
   const body = text.trim();
   const counter = counterText(text.length);
+  const glass = useSprayGlass();
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!body || busy) return;
@@ -43,6 +49,19 @@ function Composer({ actions }: { actions: Actions }) {
       setBusy(false);
     }
   }
+  if (glass)
+    // Map-first: the kit's field and its one filled action.
+    return (
+      <form data-spray-comment-composer onSubmit={(e) => void submit(e)} className="flex flex-col gap-2 px-4 pb-4">
+        <label htmlFor={id} className={`${fieldLabel} px-1`}>Add a comment</label>
+        <textarea id={id} rows={2} value={text} maxLength={COMMENT_MAX} onChange={(e) => { setText(e.target.value); setError(''); }} className={`${fieldInput} h-auto resize-none py-3 leading-[1.4]`} />
+        {error && <p role="alert" className="px-1 text-[13px]">{error}</p>}
+        <div className="flex items-center justify-end gap-3">
+          {counter && <span className={`${quiet} tabular-nums`}>{counter}</span>}
+          <FillButton type="submit" name="post-comment" disabled={!body || busy}>Post</FillButton>
+        </div>
+      </form>
+    );
   return (
     <form data-spray-comment-composer onSubmit={(e) => void submit(e)} className="flex flex-col gap-1.5 px-4 pb-3">
       <label htmlFor={id} className={quiet}>Add a comment</label>
@@ -61,6 +80,7 @@ function EditForm({ c, actions, onDone }: { c: SprayComment; actions: Actions; o
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const body = text.trim();
+  const glass = useSprayGlass();
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!body || busy) return;
@@ -77,12 +97,19 @@ function EditForm({ c, actions, onDone }: { c: SprayComment; actions: Actions; o
   }
   return (
     <form data-spray-comment-edit onSubmit={(e) => void submit(e)} className="flex flex-col gap-1.5 pb-2">
-      <textarea aria-label="Edit your comment" autoFocus rows={2} value={text} maxLength={COMMENT_MAX} onChange={(e) => setText(e.target.value)} className={`${FIELD} h-auto resize-none py-2.5 leading-[1.4] ${FOCUS_RING}`} />
+      <textarea aria-label="Edit your comment" autoFocus rows={2} value={text} maxLength={COMMENT_MAX} onChange={(e) => setText(e.target.value)} className={glass ? `${fieldInput} h-auto resize-none py-3 leading-[1.4]` : `${FIELD} h-auto resize-none py-2.5 leading-[1.4] ${FOCUS_RING}`} />
       {error && <p role="alert" className="text-[13px]">{error}</p>}
+      {glass ? (
+        <div className="grid grid-cols-2 gap-2 pt-1">
+          <FillButton type="submit" name="save-comment" disabled={!body || busy}>{save}</FillButton>
+          <FillButton plain name="cancel-comment" disabled={busy} onTap={onDone}>{cancel}</FillButton>
+        </div>
+      ) : (
       <div className="flex gap-2">
         <button type="submit" disabled={!body || busy} className={`${BTN} bg-fg text-bg`}>{save}</button>
         <button type="button" disabled={busy} onClick={onDone} className={BTN}>{cancel}</button>
       </div>
+      )}
     </form>
   );
 }
@@ -97,7 +124,7 @@ export function SprayComments({ problemId, canPost }: { problemId: string; canPo
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const glass = useSprayGlass();
-  const link = glass ? GLASS_LINK : LINK;
+  const [menu, setMenu] = useState<{ c: SprayComment; from: Box } | null>(null);
   const rows = rowsOf(q.data as CommentPages | undefined);
   const now = Date.now();
   // Closing the edit form puts focus back on its Edit button; Show more puts it on the first new row.
@@ -142,6 +169,37 @@ export function SprayComments({ problemId, canPost }: { problemId: string; canPo
         </div>
       ) : rows.length === 0 ? (
         <p className={`${quiet} border-t border-hair px-4 py-3`}>No comments yet.</p>
+      ) : glass ? (
+        // Map-first: each comment as the climb sheet has it, its Edit, Delete or Report behind ⋯ (data-edit-comment stays the
+        // control focus goes back to after an edit).
+        <ul className={GROUP}>
+          {rows.map((c, i) => (
+            <li key={c.id} ref={i === mark ? firstNew : undefined} tabIndex={-1} data-spray-comment={c.id} className={`flex gap-3 py-3 pr-1.5 pl-4 ${FOCUS_RING}`}>
+              <Avatar name={c.author.name} you={c.own} size={32} />
+              <div className="min-w-0 flex-1">
+                <p className="flex items-baseline gap-1.5">
+                  <span className="truncate text-[15px] font-semibold">{c.own ? 'You' : c.author.name}</span>
+                  <span className={MUTED}>{age(c.at, now)}</span>
+                  {c.editedAt !== null && <span className={MUTED}>{edited}</span>}
+                </p>
+                {editing === c.id ? <EditForm c={c} actions={actions} onDone={() => setEditing(null)} /> : <p className="mt-0.5 text-[15px] leading-[1.4] break-words whitespace-pre-line">{c.body}</p>}
+              </div>
+              {editing !== c.id && (
+                <button
+                  type="button"
+                  aria-label={c.own ? 'More for your comment' : `More for ${c.author.name}'s comment`}
+                  aria-haspopup="menu"
+                  data-comment-menu={c.id}
+                  {...(c.own ? { 'data-edit-comment': c.id } : {})}
+                  onClick={(e) => setMenu({ c, from: boxOf(e.currentTarget) })}
+                  className={`-mt-2 grid size-11 shrink-0 cursor-pointer place-items-center text-[#9A99A2] ${FOCUS_RING}`}
+                >
+                  <RemixIcon className="size-5" name="dotsThree" />
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
       ) : (
         <ul className="flex flex-col">
           {rows.map((c, i) => (
@@ -156,14 +214,14 @@ export function SprayComments({ problemId, canPost }: { problemId: string; canPo
               ) : (
                 <>
                   <p className="mt-0.5 text-[15px] leading-[1.4] break-words whitespace-pre-line">{c.body}</p>
-                  <div className={glass ? 'flex pt-2' : '-mx-2 flex'}>
+                  <div className="-mx-2 flex">
                     {c.own ? (
                       <>
-                        <button type="button" data-edit-comment={c.id} onClick={() => { opener.current = c.id; setEditing(c.id); }} className={link}>{edit}</button>
-                        <button type="button" onClick={() => setAsk({ kind: 'delete', c })} className={link}>Delete</button>
+                        <button type="button" data-edit-comment={c.id} onClick={() => { opener.current = c.id; setEditing(c.id); }} className={LINK}>{edit}</button>
+                        <button type="button" onClick={() => setAsk({ kind: 'delete', c })} className={LINK}>Delete</button>
                       </>
                     ) : (
-                      <button type="button" onClick={() => setAsk({ kind: 'report', c })} className={link}>Report</button>
+                      <button type="button" onClick={() => setAsk({ kind: 'report', c })} className={LINK}>Report</button>
                     )}
                   </div>
                 </>
@@ -177,6 +235,26 @@ export function SprayComments({ problemId, canPost }: { problemId: string; canPo
           <button type="button" disabled={q.isFetchingNextPage} onClick={() => { before.current = rows.length; void q.fetchNextPage(); }} className={glass ? GLASS_TAP : LINK}>{showMore}</button>
         </div>
       )}
+      <AnimatePresence>
+        {menu && (
+          <GlassMenu
+            from={menu.from}
+            label={menu.c.own ? 'Your comment' : `${menu.c.author.name}'s comment`}
+            groups={[menu.c.own ? [{ id: 'edit', label: edit, icon: 'edit' }, { id: 'delete', label: 'Delete', icon: 'deleteBin' }] : [{ id: 'report', label: 'Report', icon: 'flag' }]]}
+            align="right"
+            onPick={(id) => {
+              const { c } = menu;
+              setMenu(null);
+              if (id === 'edit') {
+                opener.current = c.id;
+                setEditing(c.id);
+              } else setAsk({ kind: id === 'delete' ? 'delete' : 'report', c });
+            }}
+            onClose={() => setMenu(null)}
+            dataAttr={{ 'data-comment-actions': menu.c.id }}
+          />
+        )}
+      </AnimatePresence>
       {ask?.kind === 'delete' && (
         <SpraySheet title={deleteAsk} onClose={() => setAsk(null)}>
           <div role="group" aria-label={deleteAsk} className="flex flex-col gap-3 pb-3">
