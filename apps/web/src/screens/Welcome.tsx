@@ -21,7 +21,10 @@ function usePressMotion() {
   };
 }
 
-/** The bright pill as a button: a step's one main action (`type="submit"` in a form). */
+/**
+ * The bright pill as a button: a step's one main action (`type="submit"` in a form). Disabled, it goes quiet and
+ * see-through with dim text: the white pill at half opacity read as a lit lilac button on the indigo wash.
+ */
 export function PosterButton({
   children,
   type = 'button',
@@ -42,7 +45,7 @@ export function PosterButton({
       disabled={disabled}
       {...m}
       onClick={p.guardClick(() => onTap?.())}
-      className={`vekt-poster-bright inline-flex h-[50px] cursor-pointer items-center justify-center gap-2 rounded-full px-6 text-[16px] font-semibold disabled:cursor-default disabled:opacity-50 ${focus} ${className}`}
+      className={`vekt-poster-bright inline-flex h-[50px] cursor-pointer items-center justify-center gap-2 rounded-full px-6 text-[16px] font-semibold disabled:cursor-default disabled:border-white/20 disabled:bg-white/15 disabled:text-white/60 disabled:shadow-none ${focus} ${className}`}
     >
       {children}
     </motion.button>
