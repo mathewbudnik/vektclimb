@@ -390,7 +390,7 @@ function Loaded({ p, go, steps, offline, menu, onCloseMenu, glass }: { p: SprayP
   if (glass)
     return (
       <>
-        <div data-problem-backdrop className="absolute inset-x-0 top-0 motion-safe:transition-[height] motion-safe:duration-300" style={{ height: Math.round(glassVh() * (1 - DETENT_FRACTION[detent])) }}>
+        <div data-problem-backdrop className="absolute inset-x-0 top-0 motion-safe:transition-[height] motion-safe:duration-300 lg:bottom-0 lg:left-[432px] lg:h-auto!" style={{ height: Math.round(glassVh() * (1 - DETENT_FRACTION[detent])) }}>
           <Photo
             fill
             photoId={p.photo.id}

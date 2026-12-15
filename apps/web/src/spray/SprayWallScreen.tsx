@@ -143,7 +143,7 @@ function GlassWall({
   const vh = typeof window === 'undefined' ? 844 : window.innerHeight;
   return (
     <>
-      <div data-wall-backdrop className="absolute inset-x-0 top-0 motion-safe:transition-[height] motion-safe:duration-300" style={{ height: Math.round(vh * (1 - DETENT_FRACTION[detent])) }}>
+      <div data-wall-backdrop className="absolute inset-x-0 top-0 motion-safe:transition-[height] motion-safe:duration-300 lg:bottom-0 lg:left-[432px] lg:h-auto!" style={{ height: Math.round(vh * (1 - DETENT_FRACTION[detent])) }}>
         {url ? (
           <PhotoViewer photo={photo} url={url} alt={`Photo of ${wall.name}, the ${wall.angleDeg}° spray wall at ${gym.name}`} mode="view" touch="none" className="size-full" />
         ) : failed ? (

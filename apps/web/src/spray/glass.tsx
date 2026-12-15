@@ -15,7 +15,7 @@ export function useSprayGlass(): boolean {
   return on;
 }
 
-/** Classes that put the glass kit's surface on a plain button (Next, Save, Undo...): the press look comes from the kit's CSS. */
+/** Classes that put the glass kit's surface on a plain button or link (Try again, Add to list): the surface only; SprayPill adds the kit's press. */
 export const GLASS_PILL = 'vekt-glass inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-full px-4 text-[15px] font-semibold disabled:opacity-40';
 
 /** The text buttons of a screen's states (Try again, Back to the map): glass in the map-first look. Not a hook: safe anywhere in render. */
