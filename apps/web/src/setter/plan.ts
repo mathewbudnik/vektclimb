@@ -1,18 +1,5 @@
 // The numbers behind Plan the day: a wall's counts, the check slots they make, and the spread across walls.
-import { ROPE_GRADES, type CheckSlot, type Distribution, type SetterDay, type WallKind, type Warning } from '@vekt/shared';
-import { joinNames } from './wallList';
-
-/**
- * The walls a day warning is about, by the names setters know ("Comp Wall 17 and Comp Wall 18"), or null when its text
- * already names them all. A next-door, same-grade or anchor warning names climbs but not their wall.
- */
-export function warningWalls(w: Pick<Warning, 'slotIds' | 'text'>, wallOfSlot: ReadonlyMap<string, string>, nameOf: (wallId: string) => string | undefined): string | null {
-  const names = [...new Set(w.slotIds.map((id) => wallOfSlot.get(id)))].flatMap((id) => {
-    const name = id ? nameOf(id) : undefined;
-    return name ? [name] : [];
-  });
-  return names.length === 0 || names.every((n) => w.text.includes(n)) ? null : joinNames(names);
-}
+import { ROPE_GRADES, type CheckSlot, type Distribution, type SetterDay, type WallKind } from '@vekt/shared';
 
 /** Climbs per colour, then per grade ("0".."17", or "none"): what the count grid edits. */
 export type Counts = Record<string, Record<string, number>>;
@@ -67,10 +54,13 @@ export function planPayload(day: SetterDay, counts: Record<string, Counts>): { p
   return { plan, removed };
 }
 
-/** The day as check slots: a planned wall gives one slot per planned climb, every other wall its climbs as they are. */
-export function planSlots(day: SetterDay, plan: Record<string, Distribution>): CheckSlot[] {
+/**
+ * The day as check slots: a planned wall gives one slot per planned climb, every other wall its climbs as they are.
+ * `nameOf` gives each wall the name setters see (a CheckSlot's wallName is "as shown"; the warnings print it).
+ */
+export function planSlots(day: SetterDay, plan: Record<string, Distribution>, nameOf: (name: string) => string = (n) => n): CheckSlot[] {
   return day.walls.flatMap((w): CheckSlot[] => {
-    const base = { wallId: w.id, wallName: w.name, structure: w.structure, wallOrder: w.wallOrder, tags: [], staffId: null, stretch: null, pos: null };
+    const base = { wallId: w.id, wallName: nameOf(w.name), structure: w.structure, wallOrder: w.wallOrder, tags: [], staffId: null, stretch: null, pos: null };
     const planned = plan[w.id];
     if (!planned) return w.live.map((c) => ({ ...base, id: c.id, colorId: c.colorId, grade: c.grade, live: true }));
     return planned.flatMap((d) =>
@@ -94,7 +84,7 @@ const isTaken = (c: { status: number; setterIds: string[] }) => c.status > 1 || 
  * Taken slots the plan would lower, one sentence each, mirroring what the save refuses: a wall's pending set on this
  * date loses more of a colour and grade than it has free slots, or the wall is left out of the plan. A set on another date counts when its wall is planned.
  */
-export function lowerBlocked(day: SetterDay, plan: Record<string, Distribution>): string[] {
+export function lowerBlocked(day: SetterDay, plan: Record<string, Distribution>, nameOf: (name: string) => string = (n) => n): string[] {
   const colourName = new Map(day.colors.map((c) => [c.id, c.name.toLowerCase()]));
   const staffName = new Map(day.staff.map((s) => [s.id, s.name]));
   const out: string[] = [];
@@ -113,7 +103,7 @@ export function lowerBlocked(day: SetterDay, plan: Record<string, Distribution>)
       const names = [...new Set(taken.flatMap((c) => (c.setterIds.length ? c.setterIds.map((id) => staffName.get(id) ?? 'Someone') : ['Someone'])))];
       const colour = first.colorId ? (colourName.get(first.colorId) ?? 'unpainted') : 'unpainted';
       const what = `${colour} ${first.grade === null ? 'climb' : `V${first.grade}`}`;
-      out.push(`${names.join(' and ')} already took ${/^[aeiou]/.test(what) ? 'an' : 'a'} ${what} on ${w.name}.`);
+      out.push(`${names.join(' and ')} already took ${/^[aeiou]/.test(what) ? 'an' : 'a'} ${what} on ${nameOf(w.name)}.`);
     }
   }
   return out;

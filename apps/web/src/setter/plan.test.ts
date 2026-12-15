@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SetterClimb, SetterColor, SetterDay } from '@vekt/shared';
-import { countsOf, gradeColumns, lowerBlocked, planPayload, prefillOf, planSlots, spread, toDistribution, warningWalls } from './plan';
+import { countsOf, gradeColumns, lowerBlocked, planPayload, prefillOf, planSlots, spread, toDistribution } from './plan';
 
 type DayWall = SetterDay['walls'][number];
 const wall = (over: Partial<DayWall> & { id: string }): DayWall => ({
@@ -103,6 +103,7 @@ describe('lowerBlocked', () => {
   });
   it('treats a dropped wall as lowering every slot on it', () => {
     expect(lowerBlocked(d, {})).toEqual(['Jared already took an orange V5 on Comp Wall a.']);
+    expect(lowerBlocked(d, {}, (n) => `${n} (shown)`)).toEqual(['Jared already took an orange V5 on Comp Wall a (shown).']);
   });
   it('is quiet when only free slots go', () => {
     expect(lowerBlocked(d, { a: [{ colorId: 'o', counts: { '5': 1 } }] })).toEqual([]);
@@ -152,20 +153,10 @@ describe('gradeColumns', () => {
   });
 });
 
-describe('warningWalls', () => {
-  const wallOfSlot = new Map([['s1', 'w17'], ['s2', 'w17'], ['s3', 'w18']]);
-  const names: Record<string, string> = { w17: 'Comp Wall 17', w18: 'Comp Wall 18' };
-  const nameOf = (id: string) => names[id];
-  it('names the wall a next-door warning is on', () => {
-    expect(warningWalls({ slotIds: ['s1', 's2'], text: 'Your yellow V3 is next to an unclaimed yellow V4: same colour' }, wallOfSlot, nameOf)).toBe('Comp Wall 17');
-  });
-  it('names both walls when the pair spans two', () => {
-    expect(warningWalls({ slotIds: ['s2', 's3'], text: 'Your blue V3 is next to Sam’s blue V5: same colour' }, wallOfSlot, nameOf)).toBe('Comp Wall 17 and Comp Wall 18');
-  });
-  it('adds nothing when the text already names the wall', () => {
-    expect(warningWalls({ slotIds: ['s1', 's2'], text: 'Two yellow V3s on Comp Wall 17' }, wallOfSlot, nameOf)).toBeNull();
-  });
-  it('adds nothing for a slot with no known wall', () => {
-    expect(warningWalls({ slotIds: ['zz'], text: 'Something' }, wallOfSlot, nameOf)).toBeNull();
+describe('planSlots names', () => {
+  it('gives each slot the wall name setters see', () => {
+    const d = { walls: [{ id: 'a', name: 'Zone 13', structure: 'Zones', wallOrder: 1, live: [{ id: 'la', colorId: 'o', grade: 3 }] }] } as unknown as SetterDay;
+    expect(planSlots(d, {}, (n) => (n === 'Zone 13' ? 'Comp Wall 13' : n))[0]!.wallName).toBe('Comp Wall 13');
+    expect(planSlots(d, {})[0]!.wallName).toBe('Zone 13');
   });
 });
