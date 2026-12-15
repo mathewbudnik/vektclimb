@@ -26,6 +26,7 @@ import { useGymLive } from '../live/useGymLive';
 import { GymMap, type MapApi, type MapOverlay } from '../map/GymMap';
 import { MAP_FIRST_CROP, MAP_FIRST_PAINT, mapFirstOn } from '../map/mapFirst';
 import { MapFirstHud } from '../map/MapFirstHud';
+import { SheetHost, useClimbTap } from '../mapfirst/SheetHost';
 import { MapFirstLayer } from '../map/MapFirstLayer';
 import { layerRows, useMapLayers } from '../map/useMapLayers';
 import { GRADES_AT, rowRuns, zoomFor } from '../map/rowLayout';
@@ -81,7 +82,8 @@ const logFree = (size: [number, number], top: number): [number, number, number, 
 
 export function MapScreen() {
   const { slug, info } = useGym();
-  const search = useSearch({ from: '/' });
+  // Map-first draws this screen under its sheets too (/profile, /climb/$id…), where `/` has no match: no search then.
+  const search: { view?: MapView } = useSearch({ from: '/', shouldThrow: false }) ?? {};
   const navigate = useNavigate();
   // With the game off the map is the gym's climbs only: Individual, whatever the URL or the stored view says.
   const gameOn = useGameOn();
@@ -211,6 +213,8 @@ export function MapScreen() {
     },
     [selected],
   );
+  // Map-first: a climb mark opens the climb's sheet over the map; the camera stays where it is (mapfirst/SheetHost.tsx).
+  const climbTap = useClimbTap();
   // Back steps out one layer at a time: the focused climb, then the wall's sheet (map/backLayers).
   const pickedNow = useRef(picked);
   pickedNow.current = picked;
@@ -607,7 +611,7 @@ export function MapScreen() {
           flips={gameOn ? flips : NO_FLIPS}
           selectedWallId={selected}
           onSelectWall={setSelected}
-          onSelectClimb={selectClimb}
+          onSelectClimb={mapFirst ? climbTap : selectClimb}
           payoff={payoff}
           onPayoffDone={endPayoff}
           settled={settled}
@@ -813,6 +817,8 @@ export function MapScreen() {
         <div className="relative min-h-0 flex-1">
           {body}
           {!selected && !zonesOpen && !logging && <MapFirstHud calm={calm} away={away} onHome={() => mapApi.current?.home()} rows={layerRows(Boolean(me.data), mapLayers, sentOnMap?.size ?? 0)} layer={mapLayers.layer} onLayer={mapLayers.setLayer} onMenu={mapLayers.menuOpened} />}
+          {/* Every destination opens here as a glass sheet over the map, picked by the address (mapfirst/README.md). */}
+          <SheetHost />
         </div>
       </div>
     );
