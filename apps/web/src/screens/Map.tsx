@@ -610,6 +610,7 @@ export function MapScreen() {
           fill={mapFirst}
           crop={mapFirst ? MAP_FIRST_CROP : undefined}
           quiet={mapFirst}
+          zoneTops={mapFirst}
           shown={shown}
           chipsOff={Boolean(tick || payoff)}
           flatWalls={!gameOn}

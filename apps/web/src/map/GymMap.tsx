@@ -14,6 +14,7 @@ import { FloorScreen } from './FloorScreen';
 import { IsoWall } from './IsoWall';
 import { wallPaint, type WallPaint } from './wallColours';
 import { paintOrder } from './paintOrder';
+import { wallTops } from './wallTops';
 import { SNAP, openingAngle, cameraOf, clampCamera, fitTo, hold, viewOf, zoomLevel, type Camera, type ZoomLevel } from './camera';
 import { GRID, RESERVE_BOTTOM, SLAB, floorOf, labelBounds, project, viewsFor, worldAt, type FloorBox } from './geometry';
 import { COLOR, PrintPatterns as PrintPatternsRaw, inkFor, type MapView, type Viewer } from './print';
@@ -138,6 +139,8 @@ type Props = {
   crop?: number;
   /** The map's own names, section badges, hover readout, bounty badges, hint and tools stay off: the screen draws its own. */
   quiet?: boolean;
+  /** Each zone's wall top in its wall's colour, drawn in the wall itself (wallTops.ts). Off by default. */
+  zoneTops?: boolean;
 };
 
 /** What an overlay layer gets: the zoom level, the view the map is drawn at (plan to screen with `project({ angle })` then `toScreen(view, ...)`), the walls and the size. `turning`: the map is mid-turn, so the drawing is stale. */
@@ -381,7 +384,7 @@ export const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`
  * callout labels. Gestures move the layers with a CSS
  * transform (compositor only) and commit to the SVG when they end.
  */
-export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, onSelectClimb, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, pickedSent = false, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0, tools, keyExtra, sentIds, shown, chipsOff = false, flatWalls = false, zoneLines = false, hold: holdMenu, hotClimbId = null, overlay, rowMarks = false, bare = false, paint: onePaint, fill = false, crop = 1, quiet = false, onZone, freeArea = freeRect, coverFrac, still = false, openZone = null }: Props) {
+export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, onSelectClimb, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, pickedSent = false, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0, tools, keyExtra, sentIds, shown, chipsOff = false, flatWalls = false, zoneLines = false, hold: holdMenu, hotClimbId = null, overlay, rowMarks = false, bare = false, paint: onePaint, fill = false, crop = 1, quiet = false, zoneTops = false, onZone, freeArea = freeRect, coverFrac, still = false, openZone = null }: Props) {
   /** Framing keeps clear of the map's controls: at least the old 64 px, more when the controls run lower. */
   const top = Math.max(64, hudBottom + 8);
   const wide = useWide();
@@ -428,6 +431,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
   const allWalls = useMemo(() => placed.map((p) => p.wall), [placed]);
   const facesOf = useMemo(() => new Map(placed.map((p) => [p.wall.id, p.faces])), [placed]);
   const paints = useMemo(() => new Map(payload.walls.map((w) => [w.id, onePaint ?? wallPaint(payload.gym.slug as GymSlug, w.name)])), [payload, onePaint]);
+  const tops = useMemo(() => (zoneTops ? wallTops(payload.gym.slug as GymSlug, payload.walls) : undefined), [zoneTops, payload]);
   /** Flat walls: the game-off map, or any map given one paint. */
   const flat = flatWalls || onePaint !== undefined;
   const walls = useMemo(() => paintOrder(allWalls, { angle }), [allWalls, angle]);
@@ -1229,6 +1233,8 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
                     plain={plainWalls}
                     flat={flat}
                     paint={flat ? paints.get(w.id) : undefined}
+                    top={tops?.get(w.id)}
+                    k={tops ? (baseView ?? committed).k : undefined}
                   />
                 ))}
                 </g>
@@ -1271,6 +1277,8 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
                     plain={plainWalls}
                     flat={flat}
                     paint={flat ? paints.get(liftWall.id) : undefined}
+                    top={tops?.get(liftWall.id)}
+                    k={tops ? (baseView ?? committed).k : undefined}
                   />
                 )}
               </g>

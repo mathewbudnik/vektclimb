@@ -8,6 +8,7 @@ import { graded, layerMood, mutedOpacity } from './model';
 import { IndividualFace, PrintFace, PrintTop, blendAxis, blendId, faceStyle, facesRight, individualInks, inkFor, type MapView, type Viewer } from './print';
 import { twinNumbers } from './twins';
 import { PAINT_EDGE, faceShapes, shapePoints, type WallPaint } from './wallColours';
+import { GAP, MIN_TOP, RIM, encodeRuns, encodeWeights, pathOf, pointsOf, rimRuns, thickness, trimRun, trimmedCap, type WallTop } from './wallTops';
 
 /** Map-local dither tiles (they counter-scale with zoom so cells stay 2 px on screen). */
 export const mapPattern = (ink: Ink, density: number) => `url(#map-${ink}-${densityToLevel(density)})`;
@@ -53,7 +54,56 @@ type Props = {
   flat?: boolean;
   /** A flat wall's paint: the real wall's colours. */
   paint?: WallPaint;
+  /** The map-first zone colour on this wall's top (wallTops.ts). Needs `k`, the zoom the base layer is drawn at. */
+  top?: WallTop;
+  k?: number;
 };
+
+/**
+ * A cap face's coloured top (wallTops.ts). A thin cap is filled whole, less half a gap at each edge it shares with a neighbouring
+ * zone, and grown by a stroke of its own colour to MIN_TOP px thick. A thick cap (Pearl) keeps its own top and gets a band just
+ * inside its outline. Both carry `data-zone-edge`; the shapes that are not the plain cap are rewritten by turnDom on a turn.
+ */
+function CapTop({ f, top, wallId, k, mode }: { f: Face; top: WallTop; wallId: string; k: number; mode: WallMode }) {
+  const part = top.parts[Number.parseInt(f.key.split('.')[0]!, 10)];
+  if (!part) return null;
+  const mark = { 'data-zone-edge': wallId, 'data-family': top.family, 'data-part': f.key };
+  if (part.kind === 'block' && !part.thin) {
+    const { runs, closed } = rimRuns(part.n, part.shared);
+    // Each open run is cut back half a gap at both ends; a closed one (no neighbour) goes all the way round.
+    const unit = (i: number) => Array.from({ length: part.n }, (_, j) => (j === i ? 1 : 0));
+    const laid = closed ? runs.map((r) => r.map(unit)) : runs.flatMap((r) => { const t = trimRun(f.pts, part.n, r, GAP / 2 / k); return t ? [t] : []; });
+    if (laid.length === 0) return null;
+    const id = `top-${mode}-${wallId}-${f.key}`;
+    return (
+      <>
+        <clipPath id={id}>
+          <polygon points={pts(f)} />
+        </clipPath>
+        <path
+          {...mark}
+          data-top-runs={encodeRuns(laid)}
+          data-top-n={part.n}
+          data-top-closed={closed ? '1' : undefined}
+          d={pathOf(laid, closed, f.pts)}
+          fill="none"
+          stroke={top.colour}
+          strokeWidth={2 * RIM}
+          strokeLinejoin="miter"
+          vectorEffect="non-scaling-stroke"
+          clipPath={`url(#${id})`}
+        />
+      </>
+    );
+  }
+  const n = part.kind === 'block' ? part.n : f.pts.length;
+  const grow = Math.max(0, MIN_TOP - thickness(f.pts.slice(0, n)) * k);
+  const shared = part.kind === 'block' ? part.shared : [];
+  // Less half a gap (and the half of the grow that will come back at the stroke) from each shared edge; a cap too short for that stays whole.
+  const trimmed = shared.length > 0 ? trimmedCap(f.pts, n, shared, (GAP / 2 + grow / 2) / k) : null;
+  const common = { ...mark, fill: top.colour, stroke: top.colour, strokeWidth: grow, strokeLinejoin: 'miter' as const, vectorEffect: 'non-scaling-stroke' as const };
+  return trimmed ? <polygon {...common} data-top-poly={encodeWeights(trimmed)} data-top-n={n} points={pointsOf(trimmed, f.pts)} /> : <polygon {...common} points={pts(f)} />;
+}
 
 /** A flat side's fill: the side facing right reads lighter than the one facing left, so the wall keeps its depth. */
 export const flatFace = (right: boolean) => `color-mix(in srgb, var(--fg) ${right ? 12 : 22}%, var(--bg))`;
@@ -81,7 +131,7 @@ const TICK = 10;
  * One wall as an isometric block: lit and shaded side faces in dither, a paper cap,
  * hairline ink edges, and its climbs as hold-color ticks along the face.
  */
-export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, layer, mode, flipSeq = 0, emphasis, dimmed = false, areaDim = false, pickedClimbId = null, flood = false, quietFlip = false, view = 'crew', plain = false, flat = false, paint }: Props) {
+export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, layer, mode, flipSeq = 0, emphasis, dimmed = false, areaDim = false, pickedClimbId = null, flood = false, quietFlip = false, view = 'crew', plain = false, flat = false, paint, top, k }: Props) {
   const { prism } = wall;
   const wipe = useRef<SVGGElement>(null);
   const reduced = useReducedMotion() ?? false;
@@ -185,6 +235,7 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, laye
                   <polygon key={i} data-uv={s.uv.join(' ')} points={shapePoints(f.pts, s.uv)} fill={paint[s.paint]![facesRight(f) ? 0 : 1]} />
                 ))}
               <polygon points={pts(f)} fill="none" stroke={PAINT_EDGE} strokeWidth={edge} strokeDasharray={f.cap ? undefined : dash} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+              {f.cap && top && k !== undefined && <CapTop f={f} top={top} wallId={wall.id} k={k} mode={mode} />}
             </g>
           ) : flat ? (
             <g key={f.key} data-fk={f.key} data-flat-face display={f.hidden ? 'none' : undefined}>
