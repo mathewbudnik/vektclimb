@@ -219,14 +219,14 @@ function Chooser({ slug, wallId, which }: { slug: string; wallId: string; which:
       ) : (
         <>
           <fieldset className="flex flex-col gap-2">
-            <legend className="mb-2 flex w-full items-center justify-between gap-3 text-[20px] font-[800]">
+            <legend className={`mb-2 flex w-full items-center justify-between gap-3 ${sectionTitle}`}>
               <span>Climbs</span>
               <span className="flex gap-2 text-[15px]">
                 <button type="button" className="min-h-11 cursor-pointer px-2 font-semibold text-[#79C1B4]" onClick={() => setPicked(null)}>All</button>
                 <button type="button" className="min-h-11 cursor-pointer px-2 font-semibold text-[#79C1B4]" onClick={() => setPicked(new Set())}>None</button>
               </span>
             </legend>
-            <ul className="overflow-hidden rounded-[14px] bg-white/[0.06] [&>*+*]:border-t [&>*+*]:border-white/[0.08]">
+            <ul className={groupRows}>
               {climbs.map((c) => {
                 const color = gym.data?.colors.find((k) => k.id === c.colorId);
                 return (

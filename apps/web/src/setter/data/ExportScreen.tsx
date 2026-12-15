@@ -4,10 +4,9 @@ import { useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useSetterDue, useSetterGym } from '../api';
 import { csvHref } from '../apiData';
-import { caption, input } from '../fields';
+import { caption, fillLink, input, rowLight, rows, sectionTitle } from '../fields';
 import { rangeOf } from '../reports';
 import { RemixIcon } from '../../design/remixIcons';
-import { fillLink, rowLight, rows, sectionTitle } from '../fields';
 import { Note, SetterShell } from '../SetterShell';
 
 const link = 'vekt-glass-row flex min-h-14 items-center justify-between gap-3 px-4 text-[16px]';

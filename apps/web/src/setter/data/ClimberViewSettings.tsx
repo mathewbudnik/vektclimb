@@ -7,7 +7,7 @@ import { useState, type FormEvent } from 'react';
 import { HIDE_GRADES_ALWAYS, type ClimberView, type WallKind } from '@vekt/shared';
 import { useSetterGym } from '../api';
 import { DATA_KEYS, saveClimberView, useClimberView } from '../apiData';
-import { Btn, CheckRow, Field, caption, input, rows, switchInput } from '../fields';
+import { Btn, CheckRow, Field, caption, input, rows, sectionTitle, switchInput } from '../fields';
 import { Note, SetterShell } from '../SetterShell';
 
 type Mode = 'off' | 'days' | 'always';
@@ -84,13 +84,13 @@ function Form({ slug, start }: { slug: string; start: ClimberView }) {
   return (
     <form onSubmit={submit} className="flex flex-col gap-6 px-4 py-5 lg:max-w-xl lg:px-8">
       <fieldset className="flex flex-col gap-5">
-        <legend className="mb-1 text-[20px] font-[800]">Grades on new sets</legend>
+        <legend className={`mb-1 ${sectionTitle}`}>Grades on new sets</legend>
         <HideGrades kind="boulder" label="Boulders" hide={boulders} />
         <HideGrades kind="rope" label="Ropes" hide={ropes} />
         <p className="text-[14px] text-fg-muted">Setters still see every grade. Points for a send still follow the set grade.</p>
       </fieldset>
       <fieldset className="flex flex-col gap-3">
-        <legend className="mb-1 text-[20px] font-[800]">Setter names</legend>
+        <legend className={`mb-1 ${sectionTitle}`}>Setter names</legend>
         <label className="flex min-h-[50px] cursor-pointer items-center justify-between gap-3 rounded-[14px] bg-white/[0.06] px-4 text-[16px]">
           Hide setter names from climbers
           <input type="checkbox" className={switchInput} checked={hideSetters} onChange={(e) => setHideSetters(e.target.checked)} />

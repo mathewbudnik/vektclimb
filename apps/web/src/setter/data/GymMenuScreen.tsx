@@ -9,7 +9,7 @@ import { moved } from '../apiAdmin';
 import { DATA_KEYS, saveGymMenu, useGymMenu } from '../apiData';
 import { GlassButton } from '../../design/GlassButton';
 import { RemixIcon } from '../../design/remixIcons';
-import { Btn, Segmented, input, rowLight, rows } from '../fields';
+import { Btn, Segmented, caption, input, rowLight, rows } from '../fields';
 import { Note, SetterShell } from '../SetterShell';
 
 type Body = GymMenuEntry['body'];
@@ -134,7 +134,7 @@ export function GymMenuForm({ slug, start }: { slug: string; start: GymMenu }) {
       </ul>
       {adding ? (
         <div className="flex flex-col gap-2">
-          <p className="px-1 text-[13px] font-semibold text-[#9A99A2]">Add which item?</p>
+          <p className={`px-1 ${caption}`}>Add which item?</p>
           <div className={rows} role="group" aria-label="Kind of item">
             {MENU_KINDS.map((k) => (
               <button key={k.kind} type="button" {...rowLight} className="vekt-glass-row flex min-h-[50px] w-full cursor-pointer items-center gap-3 px-4 text-left text-[16px]" onClick={() => { edit([...items, newItem(k.kind)]); setAdding(false); }}>
