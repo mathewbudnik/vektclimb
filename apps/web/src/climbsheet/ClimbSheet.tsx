@@ -220,15 +220,18 @@ export function ClimbSheet({ climbId, onClose, onOpenClimb }: { climbId: string;
     else if (pick === 'report') push({ kind: 'report' });
   };
 
-  // Escape steps back a page, then closes; an open menu takes its own Escape.
+  // Escape steps back a page, then closes. Any open menu or zone card (each has a [data-menu-scrim]: this sheet's menus,
+  // a comment's, the card held over the map) takes its own Escape. Caught before the map-first sheet host's listener and
+  // marked handled, so the host neither closes the whole sheet from a page nor closes it a second time.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || menu) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || menu || document.querySelector('[data-menu-scrim]')) return;
+      e.preventDefault();
       if (top) pop();
       else onClose();
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   }, [menu, top, pop, onClose]);
 
   // ----- header -----
