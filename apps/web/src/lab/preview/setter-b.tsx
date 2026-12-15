@@ -70,8 +70,8 @@ function Kit() {
         ))}
       </div>
       <label className="flex min-h-11 items-center gap-3 text-[16px]">
+        <span className="flex-1">Dana Ruiz</span>
         <CheckBox defaultChecked />
-        Dana Ruiz
       </label>
       <div className="flex items-center gap-3">
         <StepButton dir="less" label="Fewer climbs" onClick={() => setCount(count - 1)} />

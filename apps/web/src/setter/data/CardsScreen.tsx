@@ -232,10 +232,10 @@ function Chooser({ slug, wallId, which }: { slug: string; wallId: string; which:
                 return (
                   <li key={c.id}>
                     <label className="flex min-h-[50px] cursor-pointer items-center gap-3 px-4 text-[16px]">
-                      <CheckBox checked={!picked || picked.has(c.id)} onChange={() => toggle(c.id)} />
                       <span className="size-4 shrink-0 rounded-full ring-1 ring-white/25" style={{ background: color?.hex ?? 'transparent' }} aria-hidden="true" />
                       <span className="min-w-0 flex-1 truncate">{color?.name.toLowerCase() ?? 'no colour'}</span>
                       <span className="font-semibold tabular-nums">{gradeLabel(c.grade, kind)}</span>
+                      <CheckBox checked={!picked || picked.has(c.id)} onChange={() => toggle(c.id)} />
                     </label>
                   </li>
                 );

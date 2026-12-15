@@ -44,8 +44,10 @@ function ReportFields({ value, onChange, contacts, onSubmit, busy, submitLabel, 
         <div className={rows}>
         {contacts.map((k) => (
           <label key={k.id} className="flex min-h-[50px] cursor-pointer items-center gap-3 px-4 text-[16px]">
+            <span className="min-w-0 flex-1 truncate">
+              {`${k.firstName} ${k.lastName}`.trim()} <span className="text-fg-muted">{k.email}</span>
+            </span>
             <CheckBox checked={value.contactIds.includes(k.id)} onChange={() => toggle(k.id)} />
-            {`${k.firstName} ${k.lastName}`.trim()} <span className="text-fg-muted">{k.email}</span>
           </label>
         ))}
         </div>
