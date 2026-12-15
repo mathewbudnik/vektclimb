@@ -69,6 +69,38 @@ export function createPress(opts: { onState: (s: PressState) => void; onHold?: (
 }
 
 /**
+ * The "next click is the tail of a hold" flag. It is armed at pointerup and cleared a tick later, so only the click that
+ * belongs to that pointerup is swallowed (a click that lands elsewhere must not eat a later keyboard Enter or Space).
+ */
+export function createSwallow() {
+  let on = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return {
+    arm() {
+      on = true;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        on = false;
+      }, 0);
+    },
+    /** True once if armed; the click calls this. */
+    take(): boolean {
+      const was = on;
+      on = false;
+      clearTimeout(timer);
+      return was;
+    },
+    clear() {
+      on = false;
+      clearTimeout(timer);
+    },
+    dispose() {
+      clearTimeout(timer);
+    },
+  };
+}
+
+/**
  * Wire a control: spread `handlers` on it, animate its scale to `scale`, and put `data-pressed` on it for the CSS
  * brightening. Wrap its onClick with `guardClick` so a hold that opened a menu is not also a tap.
  */
@@ -76,7 +108,8 @@ export function usePress(onHold?: (el: HTMLElement) => void, holdLook = false) {
   const [state, setState] = useState<PressState>('up');
   const reduced = useReducedMotion() ?? false;
   const el = useRef<HTMLElement | null>(null);
-  const swallow = useRef(false);
+  const swallow = useRef<ReturnType<typeof createSwallow> | null>(null);
+  swallow.current ??= createSwallow();
   const hold = useRef(onHold);
   hold.current = onHold;
   const press = useRef<ReturnType<typeof createPress> | null>(null);
@@ -92,7 +125,13 @@ export function usePress(onHold?: (el: HTMLElement) => void, holdLook = false) {
           }
         : undefined,
   });
-  useEffect(() => () => press.current?.cancel(), []);
+  useEffect(
+    () => () => {
+      press.current?.cancel();
+      swallow.current?.dispose();
+    },
+    [],
+  );
   const handlers = {
     onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
       if (e.button !== 0) return;
@@ -101,13 +140,13 @@ export function usePress(onHold?: (el: HTMLElement) => void, holdLook = false) {
       e.currentTarget.style.setProperty('--px', `${e.clientX - box.left}px`);
       e.currentTarget.style.setProperty('--py', `${e.clientY - box.top}px`);
       el.current = e.currentTarget;
-      swallow.current = false;
+      swallow.current!.clear();
       haptics.impactLight();
       press.current!.press(e.clientX, e.clientY);
     },
     onPointerMove: (e: React.PointerEvent<HTMLElement>) => press.current!.move(e.clientX, e.clientY),
     onPointerUp: () => {
-      swallow.current = press.current!.release();
+      if (press.current!.release()) swallow.current!.arm();
     },
     onPointerLeave: () => press.current!.cancel(),
     onPointerCancel: () => press.current!.cancel(),
@@ -117,8 +156,7 @@ export function usePress(onHold?: (el: HTMLElement) => void, holdLook = false) {
   const guardClick =
     <E extends React.MouseEvent>(fn?: (e: E) => void) =>
     (e: E) => {
-      if (swallow.current) {
-        swallow.current = false;
+      if (swallow.current!.take()) {
         e.preventDefault();
         return;
       }

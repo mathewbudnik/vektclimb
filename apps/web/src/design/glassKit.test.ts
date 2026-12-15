@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { HOLD_MS, createPress, pressScale, type PressState } from './press';
+import { HOLD_MS, createPress, createSwallow, pressScale, type PressState } from './press';
 import { DETENT_FRACTION, detentOffset, snapDetent } from './sheetDetents';
 import { WALL_ACCENT_HEX, wallAccentOf } from './wallAccent';
 
@@ -97,6 +97,35 @@ describe('press', () => {
     p.cancel();
     vi.advanceTimersByTime(HOLD_MS * 2);
     expect(hold).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+});
+
+describe('createSwallow', () => {
+  it('swallows the click that belongs to the pointerup, once', () => {
+    vi.useFakeTimers();
+    const s = createSwallow();
+    s.arm();
+    expect(s.take()).toBe(true);
+    expect(s.take()).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it('forgets after the pointerup, so a click elsewhere does not eat the next keyboard Enter', () => {
+    vi.useFakeTimers();
+    const s = createSwallow();
+    s.arm();
+    vi.advanceTimersByTime(0);
+    expect(s.take()).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it('dispose drops the pending clear', () => {
+    vi.useFakeTimers();
+    const s = createSwallow();
+    s.arm();
+    s.dispose();
+    expect(vi.getTimerCount()).toBe(0);
     vi.useRealTimers();
   });
 });
