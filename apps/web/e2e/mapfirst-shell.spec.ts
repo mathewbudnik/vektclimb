@@ -203,3 +203,135 @@ test('switch on: a tap on a climb mark opens its sheet, and the camera stays whe
   await expect(page.locator('[data-sheet]')).toHaveCount(0);
   expect(await at.boundingBox()).toEqual(before);
 });
+
+// ---- Wave 2: the addresses a sheet answers to, the glide to a wall, and the map's controls coming back ----
+/** The dock and the gym pill are back: at full strength (a faded control still counts as visible) and taking taps. */
+async function hudBack(page: Page) {
+  for (const at of ['[data-dock-bar]', '[data-control="gym"]'])
+    await expect
+      .poll(() =>
+        page.locator(at).evaluate((el) => {
+          let o = 1;
+          for (let e: Element | null = el; e; e = e.parentElement) o *= Number(getComputedStyle(e).opacity);
+          return o === 1 && getComputedStyle(el).pointerEvents !== 'none';
+        }),
+      )
+      .toBe(true);
+}
+/** Hold the first zone count until its card is up, then let go. */
+async function holdCount(page: Page) {
+  const count = page.locator('[data-zone-count]').first();
+  const wallId = (await count.getAttribute('data-zone-count'))!;
+  const box = (await count.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await expect(page.locator(`[data-zone-card="${wallId}"]`)).toBeVisible();
+  await page.mouse.up();
+  return wallId;
+}
+
+test('switch on: /stack is the map, /settings/delete opens Settings, /feed?view=crew and ?view=gym open Feed', async ({ page }) => {
+  await serve(page);
+  await mapFirst(page);
+  // Divisions are parked: the address goes to the map, with nothing over it.
+  await page.goto('/stack');
+  await expect.poll(() => path(page)).toBe('/');
+  await waitForMapReady(page);
+  await expect(page.locator('[data-sheet]')).toHaveCount(0);
+  await hudBack(page);
+  await page.goto('/settings/delete');
+  await expect(page.locator('[data-sheet="settings"]')).toBeVisible();
+  await expect(tabBar(page)).toHaveCount(0);
+  for (const view of ['crew', 'gym']) {
+    await page.goto(`/feed?view=${view}`);
+    await expect(page.locator('[data-sheet="feed"]')).toBeVisible();
+    await expect(tabBar(page)).toHaveCount(0);
+  }
+});
+
+test('switch on: ?wall=<id> glides the camera to that wall, with no wall sheet', async ({ page }) => {
+  await serve(page);
+  await mapFirst(page);
+  await page.goto('/?wall=sst-w4492');
+  await waitForMapReady(page);
+  // "Whole gym" shows only once the camera is away from the gym view and settled.
+  await expect(page.locator('[data-control="back"]')).toBeVisible();
+  await expect.poll(() => new URL(page.url()).searchParams.get('wall')).toBeNull();
+  await expect(page.locator('[data-wall-sheet]')).toHaveCount(0);
+  await expect(page.locator('[data-sheet]')).toHaveCount(0);
+  await hudBack(page);
+});
+
+test('switch on: Back closes the zone card; "Show its climbs" closes it and glides to that wall', async ({ page }) => {
+  await serve(page);
+  await mapFirst(page);
+  await openMap(page);
+  await holdCount(page);
+  await page.goBack();
+  await expect(page.locator('[data-zone-card]')).toHaveCount(0);
+  expect(path(page)).toBe('/');
+  await hudBack(page);
+  await expect(page.locator('[data-control="back"]')).toHaveCount(0); // still the gym view
+  await holdCount(page);
+  await page.locator('[data-zone-card] button').filter({ hasText: 'Show its climbs' }).click();
+  await expect(page.locator('[data-zone-card]')).toHaveCount(0);
+  await expect(page.locator('[data-control="back"]')).toBeVisible();
+  expect(path(page)).toBe('/');
+  await hudBack(page);
+});
+
+test('switch on: a wall row in the gym sheet closes the sheet and glides to that wall', async ({ page }) => {
+  await serve(page);
+  await mapFirst(page);
+  await page.goto('/gym/sst');
+  await waitForMapReady(page);
+  await expect(page.locator('[data-sheet="gym"]')).toBeVisible();
+  await page.locator('[data-sheet="gym"] [data-row^="wall-"]').first().click();
+  await expect.poll(() => path(page)).toBe('/');
+  await expect(page.locator('[data-sheet]')).toHaveCount(0);
+  await expect(page.locator('[data-control="back"]')).toBeVisible();
+  await hudBack(page);
+});
+
+test('switch on: the dock and gym pill come back after a sheet closes and after a zoom', async ({ page }) => {
+  await serve(page);
+  await mapFirst(page);
+  await openMap(page);
+  await page.locator('[data-control="you"]').click();
+  await expect(page.locator('[data-sheet="you"]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-sheet]')).toHaveCount(0);
+  await hudBack(page);
+  const vp = page.viewportSize()!;
+  await page.mouse.move(vp.width / 2, vp.height / 2);
+  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -400);
+  await expect(page.locator('[data-control="back"]')).toBeVisible();
+  await hudBack(page);
+});
+
+test.describe('switch on, a touch phone', () => {
+  test.use({ hasTouch: true });
+
+  test('a two-finger pinch hides the dock and gym pill while it moves, and they come back when it ends', async ({ page, context }) => {
+    await serve(page);
+    await mapFirst(page);
+    await openMap(page);
+    await hudBack(page);
+    // Real touches (Playwright has no pinch of its own), through the browser's input layer.
+    const cdp = await context.newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: [number, number][]) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], i) => ({ x, y, id: i + 1, radiusX: 4, radiusY: 4, force: 1 })) });
+    const wall = page.locator('[data-layer="base"] [data-walls] > [data-wall-id]').first();
+    const before = (await wall.boundingBox())!.width;
+    await touch('touchStart', [[160, 420], [230, 420]]);
+    for (let i = 1; i <= 12; i++) {
+      await touch('touchMove', [[160 - i * 6, 420 - i * 3], [230 + i * 6, 420 + i * 3]]);
+      await page.waitForTimeout(16);
+    }
+    await expect(page.locator('[data-map-first-hud]')).toHaveAttribute('data-calm', 'false');
+    await touch('touchEnd', []);
+    expect((await wall.boundingBox())!.width).toBeGreaterThan(before * 1.3);
+    await hudBack(page);
+    await expect(page.locator('[data-map-first-hud]')).toHaveAttribute('data-calm', 'true');
+  });
+});

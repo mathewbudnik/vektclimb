@@ -185,6 +185,64 @@ test.describe('switch on: climbs in one row', () => {
     await expect(page.locator(`[data-left-climb][data-climb-id="${id}"]`)).toHaveCount(0);
     await expect(page.locator('[data-sent-climb]')).toHaveCount(1);
   });
+
+  // ---- Wave 2: the bar takes the dock's place while it shows ----
+  /** Hold the mark nearest the middle and let go on Send; the mark's id. */
+  async function flickSend(page: Page) {
+    const vp = page.viewportSize()!;
+    const marks = await clearMarks(page);
+    const best = marks.reduce((m, k) => (Math.hypot(k.x - vp.width / 2, k.y - vp.height / 2) < Math.hypot(m.x - vp.width / 2, m.y - vp.height / 2) ? k : m));
+    await page.mouse.move(best.x, best.y);
+    await page.mouse.down();
+    await expect(page.locator('[data-petal="send"]')).toBeVisible();
+    const at = await centreOf(page.locator('[data-petal="send"] [data-petal-label]'));
+    await page.mouse.move(at.x, at.y, { steps: 6 });
+    await expect(page.locator('[data-petal="send"][data-petal-hover]')).toBeVisible();
+    await page.mouse.up();
+    return best.id;
+  }
+
+  test('after a flick the dock steps away and the bar sits where it was; when the bar goes, the dock is back', async ({ page }) => {
+    await serveGameOff(page);
+    await zoomToRows(page);
+    await flickSend(page);
+    const bar = page.locator('[data-log-bar="send"]');
+    await expect(bar).toBeVisible();
+    await expect(page.locator('[data-dock-bar][data-dock-away]')).toBeAttached();
+    // The dock takes no taps while the bar is in its place, and the bar's foot is the dock's: 20 px off the bottom.
+    await expect(page.locator('[data-dock-bar]')).toHaveCSS('pointer-events', 'none');
+    await expect.poll(async () => { const b = (await bar.boundingBox())!; return Math.round(page.viewportSize()!.height - (b.y + b.height)); }).toBe(20);
+    await page.locator('[data-log-undo]').click();
+    await expect(bar).toHaveCount(0);
+    await expect(page.locator('[data-dock-bar][data-dock-away]')).toHaveCount(0);
+    await expect(page.locator('[data-dock-bar]')).toHaveCSS('opacity', '1');
+    await expect(page.locator('[data-dock-bar]')).not.toHaveCSS('pointer-events', 'none');
+  });
+
+  test('"Add details" on the bar opens the climb sheet at its rating', async ({ page }) => {
+    await serveGameOff(page);
+    await zoomToRows(page);
+    const id = await flickSend(page);
+    await page.locator('[data-log-details]').click();
+    await expect(page.locator('[data-sheet="climb"]')).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe(`/climb/${id}`);
+    expect(new URL(page.url()).hash).toBe('#rate');
+  });
+
+  test('a send that cannot go out waits: a glass pill above the bar says how many are waiting', async ({ page }) => {
+    await serveGameOff(page);
+    await page.route('**/api/log', (r) => r.abort('internetdisconnected')); // the last route added is the one that answers
+    await zoomToRows(page);
+    await flickSend(page);
+    const pill = page.locator('[data-queue-pill]');
+    await expect(pill).toHaveText('1 send waiting to sync', { timeout: 12_000 });
+    // The bar grows a line ("Saved on this phone. It syncs ..."), and the pill rises with it, 10 px clear of it.
+    const gap = async () => {
+      const [p, b] = [await pill.boundingBox(), await page.locator('[data-log-bar]').boundingBox()];
+      return p && b ? Math.round(b.y - (p.y + p.height)) : null;
+    };
+    await expect.poll(gap).toBe(10);
+  });
 });
 
 // ---- Phone fixes (owner's first run on a real iPhone, 2026-12-14) ----
