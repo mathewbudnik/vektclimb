@@ -147,16 +147,19 @@ test.describe('switch on: climbs in one row', () => {
     await expect(page.locator('[data-map-climb-row]').first()).toBeAttached();
   });
 
-  test('a tap on a mark opens no old sheet (the mock-up opens a climb sheet that is not built yet)', async ({ page }) => {
+  test('a tap on a mark opens the glass climb sheet over the map, and no old sheet; the map stays live under it', async ({ page }) => {
     await serveGameOff(page);
     await zoomToRows(page);
     const [first] = await clearMarks(page);
     await page.mouse.click(first!.x, first!.y);
-    await page.waitForTimeout(700);
+    await expect(page.locator('[data-sheet="climb"]')).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe(`/climb/${first!.id}`);
     await expect(page.locator('[data-focus-chip]')).toHaveCount(0);
     await expect(page.locator('[data-wall-sheet]')).toHaveCount(0);
+    // Under the glass sheet the map is not inert, and its controls stay mounted (the dock fades while a sheet is up).
     await expect(page.locator('[data-map-region][inert]')).toHaveCount(0);
     await expect(page.locator('[data-map-first-hud]')).toBeAttached();
+    await expect(page.locator('[data-dock-bar]')).toBeAttached();
     await expect(page.locator('[data-left-climb]').first()).toBeVisible();
   });
 
