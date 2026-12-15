@@ -1,26 +1,12 @@
-// The accent follows the wall you are on (owner, 2026-12-14): turquoise on Comp Wall, Geo and Arch, sky blue on
-// Hummingbird and Wave Wall, near-white on Pearl. Values from the halftone-map lab (colour6.ts, "medium"): the photo
-// colours in docs/reference/sst-wall-colours with their hue kept and their lightness raised to read on a dark map.
-// The CSS side is `--wall-accent-*` in styles/tokens.css. Separate from design/accent.ts, which is the app-wide accent.
-import { plasticName, structureOf, type GymSlug } from '@vekt/shared';
+// The accent follows the wall you are on (owner, 2026-12-14). The colour table is packages/shared/src/wallTable.ts;
+// this file only maps a shown wall name to its family. The CSS side is `--wall-accent-*` in styles/tokens.css.
+// Separate from design/accent.ts, which is the app-wide accent.
+import { familyOfZone, plasticName, type GymSlug, type WallFamily } from '@vekt/shared';
 
-export type WallAccent = 'turquoise' | 'sky' | 'pearl';
-
-export const WALL_ACCENT_HEX: Record<WallAccent, string> = {
-  turquoise: '#79C1B4',
-  sky: '#7FBAD9',
-  pearl: '#DBD7D2',
-};
-
-const BY_STRUCTURE: Partial<Record<GymSlug, Record<string, WallAccent>>> = {
-  sst: { 'Comp Wall': 'turquoise', Geo: 'turquoise', Arch: 'turquoise', Hummingbird: 'sky', 'Wave Wall': 'sky', Pearl: 'pearl' },
-};
-
-/** The accent of the structure a wall belongs to, or null for a gym whose wall colours aren't known yet. */
-export function wallAccentOf(slug: GymSlug, wallName: string): WallAccent | null {
-  const { name } = structureOf(slug, plasticName(wallName));
-  return BY_STRUCTURE[slug]?.[name] ?? null;
+/** The accent family of the wall (zone) a climber is on, or null for a gym whose wall colours aren't known yet. */
+export function wallAccentOf(slug: GymSlug, wallName: string): WallFamily | null {
+  return familyOfZone(slug, plasticName(wallName));
 }
 
 /** For a style prop: the CSS variable, so a theme can tune it. */
-export const wallAccentVar = (a: WallAccent): string => `var(--wall-accent-${a})`;
+export const wallAccentVar = (a: WallFamily): string => `var(--wall-accent-${a})`;

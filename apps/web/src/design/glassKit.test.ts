@@ -1,7 +1,8 @@
+import { accentFor } from '@vekt/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { HOLD_MS, createPress, createSwallow, pressScale, type PressState } from './press';
 import { DETENT_FRACTION, detentOffset, snapDetent } from './sheetDetents';
-import { WALL_ACCENT_HEX, wallAccentOf } from './wallAccent';
+import { wallAccentOf } from './wallAccent';
 
 describe('wallAccentOf', () => {
   it('maps every Silver Street structure to its wall colour', () => {
@@ -23,7 +24,9 @@ describe('wallAccentOf', () => {
     expect(wallAccentOf('memorial', 'Zone 1')).toBeNull();
   });
   it('keeps the lab values', () => {
-    expect(WALL_ACCENT_HEX).toEqual({ turquoise: '#79C1B4', sky: '#7FBAD9', pearl: '#DBD7D2' });
+    expect(accentFor('turquoise')).toBe('#79C1B4');
+    expect(accentFor('sky')).toBe('#7FBAD9');
+    expect(accentFor('pearl')).toBe('#DBD7D2');
   });
 });
 
