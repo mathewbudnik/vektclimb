@@ -161,7 +161,8 @@ const wallIdOf = (el: Element | null): string | null =>
 const tapTarget = (el: Element | null): string | null => {
   const chip = el?.closest('[data-chip-wall]');
   if (chip) return `climb:${chip.getAttribute('data-chip-wall')}:${chip.getAttribute('data-climb-id')}`;
-  const zone = el?.closest('[data-zone-label]')?.getAttribute('data-zone-label');
+  // A zone's name, or a count on the map-first view (its touch target carries the zone's id): both close in on the zone.
+  const zone = el?.closest('[data-zone-label]')?.getAttribute('data-zone-label') ?? el?.closest('[data-count-zone]')?.getAttribute('data-count-zone');
   if (zone) return `zone:${zone}`;
   const area = el?.closest('[data-area-id]')?.getAttribute('data-area-id');
   return area ? `area:${area}` : wallIdOf(el);
@@ -408,7 +409,9 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
   const facesOf = useMemo(() => new Map(placed.map((p) => [p.wall.id, p.faces])), [placed]);
   const paints = useMemo(() => new Map(payload.walls.map((w) => [w.id, wallPaint(payload.gym.slug as GymSlug, w.name)])), [payload]);
   const walls = useMemo(() => paintOrder(allWalls, { angle }), [allWalls, angle]);
-  const painted = useMemo<PlacedWall[]>(() => (overlay ? walls.map((w) => ({ wall: w, faces: facesOf.get(w.id) ?? [] })) : []), [overlay, walls, facesOf]);
+  // Keyed on whether an overlay is on, not on the callback itself (a new arrow each render), so the rows' layout only recomputes with the camera, angle or walls.
+  const hasOverlay = Boolean(overlay);
+  const painted = useMemo<PlacedWall[]>(() => (hasOverlay ? walls.map((w) => ({ wall: w, faces: facesOf.get(w.id) ?? [] })) : []), [hasOverlay, walls, facesOf]);
   /** The walls of each area, by region id, placed at the camera's angle. */
   const areaWalls = useMemo(() => {
     const m = new Map<string, GymWall[]>();

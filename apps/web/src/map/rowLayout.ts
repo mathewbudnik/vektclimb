@@ -121,6 +121,8 @@ function runsOfWall(w: GymWall, all: GymWall[], climbs: GymClimb[], faces: Face[
         if (last) run += dist(proj(p[0], p[1], z), proj(last.p[0], last.p[1], last.z));
         samples.push({ p, z, seen: j === 0 ? (last?.seen ?? seen) : seen, s: run });
       }
+    // Every edge skipped (all too short, all shared with a neighbour, or a one-point rib): no marks, the zone shows its count.
+    if (samples.length === 0) return [];
     const step = run / list.length;
     const slots = list.map((c, i): Slot => {
       const s = step * (i + 0.5);

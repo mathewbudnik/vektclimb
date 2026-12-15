@@ -92,7 +92,7 @@ const centreOf = async (el: Locator) => {
 async function zoomToRows(page: Page) {
   await page.goto('/?view=individual&mapfirst=1');
   await waitForMapReady(page);
-  await expect(page.locator('[data-climbs-left] [data-climb-row]')).toHaveCount(0); // the gym view has no marks
+  await expect(page.locator('[data-climbs-left] [data-map-climb-row]')).toHaveCount(0); // the gym view has no marks
   await page.locator('[data-zone-label]').first().click();
   await expect(page.locator('[data-left-climb]').first()).toBeVisible();
   await page.waitForTimeout(900); // the camera settles
@@ -104,7 +104,7 @@ test.describe('switch on: climbs in one row', () => {
     await serveGameOff(page);
     await zoomToRows(page);
     await expect(page.locator('[data-climbs-left] svg, [data-left-climb] rect')).toHaveCount(0);
-    const rows = await page.locator('[data-climbs-left] [data-climb-row]').evaluateAll((els) =>
+    const rows = await page.locator('[data-climbs-left] [data-map-climb-row]').evaluateAll((els) =>
       els.map((el) => ({
         ids: [...el.querySelectorAll('[data-left-climb]')].map((m) => m.getAttribute('data-climb-id')!),
         rects: [...el.querySelectorAll('[data-left-climb]')].map((m) => { const b = m.getBoundingClientRect(); return [b.x, b.y, b.width, b.height]; }),
@@ -122,6 +122,19 @@ test.describe('switch on: climbs in one row', () => {
     await expect(page.locator('[data-zone-count]')).toHaveCount(0);
   });
 
+  test('a tap on a zone count closes in on that zone and its row shows', async ({ page }) => {
+    await serveGameOff(page);
+    await page.goto('/?view=individual&mapfirst=1');
+    await waitForMapReady(page);
+    await expect(page.locator('[data-map-overlay="gym"]')).toBeAttached();
+    const hit = page.locator('[data-zone-count] [data-count-zone]').first();
+    await expect(hit).toBeAttached();
+    const c = await centreOf(hit);
+    await page.mouse.click(c.x, c.y);
+    await expect(page.locator('[data-map-overlay="zone"]')).toBeAttached({ timeout: 5000 });
+    await expect(page.locator('[data-map-climb-row]').first()).toBeAttached();
+  });
+
   test('a tap on a mark does what a chip tap does: the climb is picked', async ({ page }) => {
     await serveGameOff(page);
     await zoomToRows(page);
@@ -130,7 +143,7 @@ test.describe('switch on: climbs in one row', () => {
     const c = await centreOf(mark);
     await page.mouse.click(c.x, c.y);
     await expect(page.locator('[data-focus-chip]')).toBeAttached();
-    await expect(page.locator('[data-climbs-left] [data-climb-row]')).toHaveCount(0); // the marks give way to the focus
+    await expect(page.locator('[data-climbs-left] [data-map-climb-row]')).toHaveCount(0); // the marks give way to the focus
     expect(id).toBeTruthy();
   });
 

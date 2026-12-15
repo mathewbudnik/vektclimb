@@ -29,6 +29,8 @@ export function keepCounts<T extends { at: Pt }>(tags: T[]): T[] {
 export function ZoneEdges({ payload, overlay }: { payload: GymPayload; overlay: MapOverlay }) {
   const edges = useMemo<ZoneEdge[]>(() => zoneEdges(payload.gym.slug as GymSlug, payload.walls, payload.climbs), [payload]);
   const { view, angle, level, turning } = overlay;
+  // A tap on a count closes in on its zone, as a tap on the zone's name does.
+  const zoneOf = useMemo(() => new Map(payload.walls.flatMap((w) => (w.regionId ? [[w.id, w.regionId] as const] : []))), [payload]);
   // Nothing is projected while the map turns: the drawing would be stale anyway.
   const drawn = useMemo(() => {
     if (turning) return [];
@@ -57,6 +59,7 @@ export function ZoneEdges({ payload, overlay }: { payload: GymPayload; overlay: 
           style={{ left: at[0], top: at[1], color: e.colour, textShadow: HALO }}
         >
           {e.count}
+          {zoneOf.get(e.wallId) && <span data-count-zone={zoneOf.get(e.wallId)} className="pointer-events-auto absolute -inset-3.5 cursor-pointer" />}
         </div>
       ))}
     </div>

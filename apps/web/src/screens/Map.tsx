@@ -83,6 +83,7 @@ export function MapScreen() {
   const navigate = useNavigate();
   // With the game off the map is the gym's climbs only: Individual, whatever the URL or the stored view says.
   const gameOn = useGameOn();
+  // Read once per mount on purpose: the URL and localStorage do not change while the map is mounted.
   const mapFirst = useMemo(mapFirstOn, []);
   // The URL wins; without one the remembered choice holds, and Individual leads until Crew is picked.
   const view: MapView = gameOn ? (search.view ?? readMapView()) : 'individual';

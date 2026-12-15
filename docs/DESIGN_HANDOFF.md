@@ -56,9 +56,9 @@ Off by default. `?mapfirst=1` (or localStorage `vekt.mapfirst` = `1`) turns it o
 - `[data-map-overlay="gym|wall|zone"]` — GymMap's overlay layer; the value is the camera's zoom level (`zoomLevel` in `map/camera.ts`: zone from 2.4 times the fitting zoom, wall from about 1.55 times).
 - `[data-zone-edges="gym|wall|zone"]` — the zone layer inside it (same level value).
 - `[data-zone-edge="<wall id>"]` — one SVG path per stretch of a zone's top edge; `stroke` is the wall's accent, `data-family` its colour family. A zone with no colour family has none.
-- `[data-zone-count="<wall id>"]` — the zone's graded climb count, at the gym view only. Left out where it would land on another count (the segment stays), and for a zone with no graded climbs.
+- `[data-zone-count="<wall id>"]` — the zone's graded climb count, at the gym view only. Left out where it would land on another count (the segment stays), and for a zone with no graded climbs. Tapping it (its `[data-count-zone]` target, a zone in a region) closes in on that zone, like a tap on the zone's name.
 - Gym view shows no `[data-climbs-left]` marks. Closer in (wall and zone levels) the map's own grade chips are replaced by climb marks (step 5, `map/ClimbRows.tsx`, layout in `map/rowLayout.ts`):
-  - `[data-climbs-left]` is a `div` (not an SVG). Inside it, `[data-climb-row="<wall id>:<part>"]` is one row of a zone (a wall with several parts has several rows). It shares its name with the wall sheet's list rows, so scope it: `[data-climbs-left] [data-climb-row]`. The row also carries `data-left-wall`, `data-left` (climbs not yet sent).
+  - `[data-climbs-left]` is a `div` (not an SVG). Inside it, `[data-map-climb-row="<wall id>:<part>"]` is one row of a zone (a wall with several parts has several rows). It is named apart from the wall sheet's list rows (`data-climb-row`). The row also carries `data-left-wall`, `data-left` (climbs not yet sent).
   - A mark is `[data-left-climb="<grade>"]` with `data-climb-id`, `data-chip-wall`, `data-at` and a `[data-chip-hit]` touch circle, as the chips had; it has no `rect`. Tap picks the climb, hold opens the petal log.
   - A climb already sent stays in its place as `[data-sent-climb="<grade>"]`, muted with a check, and takes no touch.
-  - A row whose marks would touch at the current zoom shows `[data-row-count="<wall id>"]` (its climb count) and no marks.
+  - A row whose marks would touch at the current zoom shows `[data-row-count="<wall id>"]` (its climb count) and no marks. It has the same `[data-count-zone]` tap target.

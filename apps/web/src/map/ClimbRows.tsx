@@ -30,32 +30,35 @@ type Props = {
 export function ClimbRows({ payload, overlay, selected, hot, sent, shown, off = false }: Props) {
   const { view, angle, size, turning, painted, level, focusing } = overlay;
   const byWall = useMemo(() => climbsByWall(payload.climbs), [payload]);
+  // Nothing is built at the gym view, while turning, or while a climb or the after-log moment has the map.
+  const drawing = !(turning || off || focusing || level === 'gym');
   const info = useMemo(() => {
     const m = new Map<string, LeftClimb>();
-    for (const [, list] of byWall) for (const c of leftClimbs(list, undefined) ?? []) m.set(c.id, c);
+    if (drawing) for (const [, list] of byWall) for (const c of leftClimbs(list, undefined) ?? []) m.set(c.id, c);
     return m;
-  }, [byWall]);
-  const runs = useMemo(() => rowRuns(payload.walls, byWall, painted, angle, (c) => !shown || shown.has(c.id)), [payload, byWall, painted, angle, shown]);
-  const rows = useMemo(() => (turning || off || focusing || level === 'gym' ? null : layoutRows(runs, painted, angle, view, size)), [turning, off, focusing, level, runs, painted, angle, view, size]);
+  }, [drawing, byWall]);
+  const runs = useMemo(() => (drawing ? rowRuns(payload.walls, byWall, painted, angle, (c) => !shown || shown.has(c.id)) : []), [drawing, payload, byWall, painted, angle, shown]);
+  const rows = useMemo(() => (drawing ? layoutRows(runs, painted, angle, view, size) : null), [drawing, runs, painted, angle, view, size]);
   if (!rows) return null;
 
   const placedBy = new Map<string, typeof rows.placed>();
   for (const p of rows.placed) placedBy.set(p.run, [...(placedBy.get(p.run) ?? []), p]);
   const radii = new Map(hitRadii(rows.placed.map((p) => p.at)).map((r, i) => [rows.placed[i]!.id, r]));
   const heights = new Map(payload.walls.map((w) => [w.id, w.prism.height]));
+  const zoneOf = new Map(payload.walls.flatMap((w) => (w.regionId ? [[w.id, w.regionId] as const] : [])));
   const w = markWidth(rows.d);
   const d = rows.d;
   const dim = (wallId: string) => (selected === null ? 1 : selected === wallId ? 0 : 0.3);
   const open = (r: Run) => !(selected === r.wallId);
 
   return (
-    <div data-climbs-left="" data-mark-size={d}>
+    <div data-climbs-left="" data-mark-size={d} aria-hidden="true">
       {runs.map((run) => {
         const marks = placedBy.get(run.key);
         if (!marks) return null;
         const left = marks.filter((m) => !sent?.has(m.id)).length;
         return (
-          <div key={run.key} data-left-wall={run.wallId} data-left={left} data-climb-row={run.key} className="vekt-chips-in" style={{ opacity: dim(run.wallId) }}>
+          <div key={run.key} data-left-wall={run.wallId} data-left={left} data-map-climb-row={run.key} className="vekt-chips-in" style={{ opacity: dim(run.wallId) }}>
             {marks.map((m) => {
               const c = info.get(m.id);
               if (!c) return null;
@@ -105,6 +108,7 @@ export function ClimbRows({ payload, overlay, selected, hot, sent, shown, off = 
             style={{ left: at[0], top: at[1], color: 'var(--fg)', background: 'rgb(18 18 20 / 0.62)', boxShadow: 'inset 0 0 0 1px rgb(255 255 255 / 0.22)', opacity: dim(run.wallId) }}
           >
             {run.slots.length}
+            {zoneOf.get(run.wallId) && <span data-count-zone={zoneOf.get(run.wallId)} className="pointer-events-auto absolute -inset-3.5 cursor-pointer" />}
           </div>
         ) : null;
       })}

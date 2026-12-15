@@ -1,4 +1,4 @@
-import { GYM_WALLS, pieceName, type GymPayload } from '@vekt/shared';
+import { GYM_WALLS, pieceName, type GymClimb, type GymPayload, type GymWall } from '@vekt/shared';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SMALL_D, bigD, layoutRows, markWidth, rowRuns, type Rows } from './rowLayout';
@@ -111,5 +111,55 @@ describe('climb rows at Silver Street', () => {
   it('draws marks no wider than the room the layout keeps', () => {
     expect(markWidth(bigD(9))).toBe(37);
     expect(markWidth(SMALL_D)).toBe(26);
+  });
+});
+
+describe('climb rows on odd walls', () => {
+  const some = payload.walls.find((w) => (byWall.get(w.id) ?? []).filter(graded).length >= 4)!;
+  const mine = (byWall.get(some.id) ?? []).filter(graded);
+  const at = (w: GymWall, list: GymClimb[]) => {
+    const pl = placeWall(w, { angle }, { all: true });
+    return { runs: rowRuns([w], climbsByWall(list), [pl], angle), painted: [pl] };
+  };
+
+  it('gives no marks to a part with no edge to lay them on, and does not throw', () => {
+    // A one-point rib, and a block whose every edge is under half a unit long: both leave the chain empty.
+    const rib = { ...some, parts: [{ kind: 'rib' as const, line: [some.polyline[0]!] }] } as GymWall;
+    const [a, b] = [some.polyline[0]!, some.polyline[0]!];
+    const tiny = { ...some, polyline: [a, [a[0] + 0.1, a[1]], [b[0], b[1] + 0.1]] as Pt[], parts: null } as GymWall;
+    for (const w of [rib, tiny]) {
+      const { runs: r, painted: p } = at(w, mine);
+      expect(r.reduce((n, x) => n + x.slots.length, 0)).toBe(0);
+      expect(() => layoutRows(r, p, angle, viewAt(some.id, 4), SCREEN)).not.toThrow();
+    }
+  });
+
+  it('lays out a wall with exactly one climb', () => {
+    const { runs: r, painted: p } = at(some, mine.slice(0, 1));
+    expect(r.flatMap((x) => x.slots).map((s) => s.id)).toEqual([mine[0]!.id]);
+    expect(() => layoutRows(r, p, angle, viewAt(some.id, 4), SCREEN)).not.toThrow();
+  });
+
+  it('keeps one order when climbs share a spatial index', () => {
+    const same = mine.map((c) => ({ ...c, spatialIndex: 7 }));
+    const a = at(some, same).runs.flatMap((r) => r.slots.map((s) => s.id));
+    const b = at(some, same).runs.flatMap((r) => r.slots.map((s) => s.id));
+    expect(a).toEqual(b);
+    expect([...a].sort()).toEqual(same.map((c) => c.id).sort());
+  });
+
+  it('does not throw at Memorial, whatever the zoom (no Katy payload fixture exists)', () => {
+    const gym = JSON.parse(readFileSync(new URL('../../e2e/fixtures/memorial-gym.json', import.meta.url), 'utf8')) as GymPayload;
+    const a = openingAngle('memorial');
+    const all = gym.walls.map((w) => placeWall(w, { angle: a }, { all: true }));
+    const pt = paintOrder(all.map((p) => p.wall), { angle: a }).map((w) => all.find((p) => p.wall.id === w.id)!);
+    const r = rowRuns(gym.walls, climbsByWall(gym.climbs), pt, a);
+    expect(r.length).toBeGreaterThan(0);
+    for (const k of [1.5, 2.5, 4, MAX_K]) {
+      for (const w of gym.walls) {
+        const c = [w.polyline.reduce((x, q) => x + q[0], 0) / w.polyline.length, w.polyline.reduce((x, q) => x + q[1], 0) / w.polyline.length];
+        expect(() => layoutRows(r, pt, a, viewOf({ cx: c[0]!, cy: c[1]!, k, angle: a }, SCREEN), SCREEN)).not.toThrow();
+      }
+    }
   });
 });
