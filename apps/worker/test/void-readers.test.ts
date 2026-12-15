@@ -300,6 +300,6 @@ describe('game and ledger readers still see a voided send', () => {
     expect(f.db.prepare("select count(*) n from xp_ledger where kind = 'send'").get()).toEqual({ n: 1 });
     expect(text(await get('/api/me/progress', ada.cookie))).toContain('"hardest":4');
     expect(((await get(`/api/climbs/${gone.climbId}`, ada.cookie)) as { youSent: boolean }).youSent).toBe(true);
-    expect((await get('/api/me/sent?gym=sst', ada.cookie)) as { climbIds: string[] }).toEqual({ climbIds: [gone.climbId] });
+    expect((await get('/api/me/sent?gym=sst', ada.cookie)) as { climbIds: string[] }).toEqual({ climbIds: [gone.climbId], flashedIds: [] });
   });
 });

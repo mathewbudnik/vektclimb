@@ -873,9 +873,21 @@ export type Projects = z.infer<typeof ProjectsSchema>;
 
 // ---------- GET /api/me/sent ----------
 
-/** The climbs still on one gym's walls that the player has sent at least once. */
-export const SentSchema = z.object({ climbIds: z.array(z.string()) });
+/** The climbs still on one gym's walls that the player has sent at least once; `flashedIds` is the subset they flashed. */
+export const SentSchema = z.object({ climbIds: z.array(z.string()), flashedIds: z.array(z.string()).default([]) });
 export type Sent = z.infer<typeof SentSchema>;
+
+// ---------- GET /api/gyms/:slug/popularity ----------
+
+/** Public: how many real sends each live climb had in the last 7 days. Counts only, no names. Climbs with none are absent. */
+export const GymPopularitySchema = z.object({ since: z.string(), climbs: z.record(z.string(), z.number().int()) });
+export type GymPopularity = z.infer<typeof GymPopularitySchema>;
+
+// ---------- GET /api/gyms/:slug/crew-tonight ----------
+
+/** The viewer's crew's sends at this gym today (gym time): sends per climb, total sends, and how many climbers. */
+export const CrewTonightSchema = z.object({ climbs: z.record(z.string(), z.number().int()), sends: z.number().int(), climbers: z.number().int() });
+export type CrewTonight = z.infer<typeof CrewTonightSchema>;
 
 // ---------- POST /api/climbs/:id/scout ----------
 
