@@ -2,7 +2,7 @@
 // finger is on, and what a release does. The decisions are a plain controller, createHoldMenu, that takes the layer's
 // rectangle with every call so it is tested with no DOM; useHoldMenu is the thin hook that wires it to React.
 import { useMemo, useRef, useState, type RefObject } from 'react';
-import { zoneAccent } from '../../climbsheet/zoneTint';
+import { fillFor } from '../../climbsheet/zoneTint';
 import { pressFeedback } from '../../design/haptics';
 import { useGym } from '../../gym/GymContext';
 import { mapFirstOn } from '../mapFirst';
@@ -117,11 +117,12 @@ export function useHoldMenu(opts: {
   onBlocked: HoldMenuDeps['onBlocked'];
 }) {
   const [state, setState] = useState<HoldMenuState>(CLOSED);
-  // Map-first draws the petals in the glass kit with the zone's colour; with the switch off they stay as they were.
+  // Map-first draws the petals in the glass kit with the zone's colour (the kit's own fill where the gym has given the
+  // zone none, as the climb sheet's tile does); with the switch off they stay as they were.
   const { slug } = useGym();
   const glass = useMemo(() => mapFirstOn(), []);
   const wallName = state.menu?.wallName;
-  const accent = glass && wallName !== undefined ? zoneAccent(slug, wallName) : null;
+  const accent = glass && wallName !== undefined ? fillFor(slug, wallName) : null;
   const menu = useMemo(() => (state.menu && accent ? { ...state.menu, accent } : state.menu), [state.menu, accent]);
   // The controller outlives renders and reads the latest options through this ref.
   const live = useRef(opts);
