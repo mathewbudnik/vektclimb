@@ -1,8 +1,9 @@
 // Every setter sheet, in the glass kit's sheet (design/sheetKit.tsx GlassSheet): a bottom sheet with a grabber, the
 // sheet's own heading as its title beside a round glass Close, and the content under it. It opens at half height when
 // everything fits there and at full height when not, so a footer is never off the screen. Escape, Close and a tap on
-// the dim page behind slide it away; it takes focus when it opens, and the page behind doesn't scroll. `footer` stays
-// at the sheet's bottom edge while the content scrolls. With one sheet open over another, Escape closes only the top
+// the dim page behind slide it away; it takes focus when it opens, and the page behind doesn't scroll. At full height
+// `footer` stays at the sheet's bottom edge while the content scrolls; at half it follows the content, because the
+// kit's sheet keeps its full height and slides down, so its bottom edge is below the screen. With one sheet open over another, Escape closes only the top
 // one (sheetStack). Sheets render into document.body, so a sheet opened from inside another stacks beside it.
 import { AnimatePresence, motion } from 'motion/react';
 import { Children, isValidElement, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
@@ -98,7 +99,7 @@ export function Sheet({ label, onClose, children, footer }: Props) {
         )}
         {shown && (
           <GlassSheet key="sheet" name="setter" detent={detent} setDetent={setDetent} onClose={shut} header={header}>
-            <div className="-mb-10 flex min-h-full flex-col">
+            <div className={`-mb-10 flex flex-col ${detent === 'full' ? 'min-h-full' : ''}`}>
               <div ref={content} className="flex flex-col gap-3 px-5 pt-2 pb-6">{rest}</div>
               {footer && <div ref={foot} className="sticky -bottom-10 mt-auto border-t border-white/[0.08] bg-[#1C1C21] px-5 pt-3 pb-[max(14px,env(safe-area-inset-bottom))]">{footer}</div>}
             </div>
