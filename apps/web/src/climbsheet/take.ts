@@ -15,6 +15,8 @@ export type TakeMode =
   /** Logged here or on the map, and the server does not have the send yet: rating opens once it does. */
   | { kind: 'saving' }
   | { kind: 'notSent' }
+  /** Taken down with no send here: it can't be logged any more, so only climbers who sent it may rate it. */
+  | { kind: 'takenDown' }
   | { kind: 'open'; rating: ClimbRating };
 
 export function takeMode(o: {
@@ -25,12 +27,15 @@ export function takeMode(o: {
   offline: boolean;
   /** A send of this climb that this phone knows about (the server's list, or one held or queued here). */
   sentHere: boolean;
+  /** Still on the wall (ClimbPage.live). */
+  live: boolean;
 }): TakeMode {
   if (!o.signedIn) return { kind: 'signedOut' };
   if (!o.canLog) return { kind: 'finishProfile' };
   if (o.rating?.canRate) return { kind: 'open', rating: o.rating };
   if (o.rating === undefined) return { kind: o.offline ? 'offline' : 'loading' };
-  return { kind: o.sentHere ? 'saving' : 'notSent' };
+  if (o.sentHere) return { kind: 'saving' };
+  return { kind: o.live ? 'notSent' : 'takenDown' };
 }
 
 /** While a send is saving, the page asks for the climb again this often, at most WAIT_TRIES times. */
@@ -49,9 +54,11 @@ export function takeLine(kind: Exclude<TakeMode['kind'], 'open'>, gaveUp = false
     case 'finishProfile':
       return 'Finish your profile to rate climbs.';
     case 'saving':
-      return gaveUp ? 'Your send has not reached the server yet. You can rate it once it syncs.' : 'Saving your send. You can rate it once it is saved.';
+      return gaveUp ? 'Your send is saved on this phone. You can rate it once it syncs.' : 'Saving your send. You can rate it once it is saved.';
     case 'notSent':
       return 'Log a send to rate this climb.';
+    case 'takenDown':
+      return 'This climb has been taken down. Only climbers who sent it can rate it.';
   }
 }
 

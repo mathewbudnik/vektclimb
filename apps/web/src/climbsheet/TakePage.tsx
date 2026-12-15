@@ -38,10 +38,11 @@ type Props = {
 
 export function TakePage({ climbId, page, offline, signedIn, canLog, sentHere, grade, accent }: Props) {
   const qc = useQueryClient();
-  const mode = takeMode({ signedIn, canLog, rating: page ? page.rating : undefined, offline, sentHere });
+  const mode = takeMode({ signedIn, canLog, rating: page ? page.rating : undefined, offline, sentHere, live: page?.live ?? true });
 
   // A send logged moments ago (here, or held by the map's flick) reaches the server a little later: ask for the climb
-  // again until it says the climber may rate, a few times, then say the send is still on the phone.
+  // again until it says the climber may rate, a few times, then say the send is still on the phone. The first ask is at
+  // once: the cached page can predate a send the server already has (the sheet was open before the map's flick).
   const [waits, setWaits] = useState(0);
   const waiting = mode.kind === 'saving' && waits < WAIT_TRIES;
   useEffect(() => {
@@ -49,7 +50,7 @@ export function TakePage({ climbId, page, offline, signedIn, canLog, sentHere, g
     const t = setTimeout(() => {
       void qc.invalidateQueries({ queryKey: climbPageKey(climbId) });
       setWaits((w) => w + 1);
-    }, WAIT_MS);
+    }, waits === 0 ? 0 : WAIT_MS);
     return () => clearTimeout(t);
   }, [waiting, waits, qc, climbId]);
 

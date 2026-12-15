@@ -3,7 +3,7 @@ import type { ClimbRating } from '@vekt/shared';
 import { averageLine, hashPushesTake, opensOnTake, rateEvent, starsText, takeLine, takeMode, takeRow, voteNote, votesText } from './take';
 
 const rating = (over: Partial<ClimbRating> = {}): ClimbRating => ({ canRate: true, canVoteGrade: true, mine: null, stars: null, grade: null, ...over });
-const base = { signedIn: true, canLog: true, rating: rating(), offline: false, sentHere: true };
+const base = { signedIn: true, canLog: true, rating: rating(), offline: false, sentHere: true, live: true };
 
 describe('takeMode', () => {
   it('opens the stars and grade rows for a climber the server lets rate (a live send)', () => {
@@ -13,6 +13,10 @@ describe('takeMode', () => {
     expect(takeMode({ ...base, rating: rating({ canRate: false }), sentHere: false }).kind).toBe('notSent');
     // Logged here (held, posting or queued) but not on the server yet: wait, do not offer a PUT the server refuses.
     expect(takeMode({ ...base, rating: rating({ canRate: false }), sentHere: true }).kind).toBe('saving');
+  });
+  it('does not ask for a send a taken-down climb can no longer get; its senders still rate it', () => {
+    expect(takeMode({ ...base, rating: rating({ canRate: false }), sentHere: false, live: false }).kind).toBe('takenDown');
+    expect(takeMode({ ...base, live: false })).toEqual({ kind: 'open', rating: rating() });
   });
   it('asks a signed-out viewer to sign in, and an unfinished profile to finish it, before anything else', () => {
     expect(takeMode({ ...base, signedIn: false, canLog: false, rating: null }).kind).toBe('signedOut');
@@ -30,9 +34,10 @@ describe('takeLine', () => {
     expect(takeLine('finishProfile')).toBe('Finish your profile to rate climbs.');
     expect(takeLine('notSent')).toBe('Log a send to rate this climb.');
     expect(takeLine('saving')).toBe('Saving your send. You can rate it once it is saved.');
+    expect(takeLine('takenDown')).toBe('This climb has been taken down. Only climbers who sent it can rate it.');
   });
   it('ends the wait with what happened: the send is still on the phone', () => {
-    expect(takeLine('saving', true)).toBe('Your send has not reached the server yet. You can rate it once it syncs.');
+    expect(takeLine('saving', true)).toBe('Your send is saved on this phone. You can rate it once it syncs.');
   });
 });
 
