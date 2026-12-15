@@ -119,7 +119,8 @@
       "priority": 1,
       "passes": false,
       "parked": false,
-      "notes": ""
+      "notes": "",
+      "dependsOn": []
     },
     {
       "id": "R02",
@@ -147,7 +148,10 @@
       "priority": 2,
       "passes": false,
       "parked": false,
-      "notes": ""
+      "notes": "",
+      "dependsOn": [
+        "R01"
+      ]
     },
     {
       "id": "R03",
@@ -173,7 +177,10 @@
       "priority": 3,
       "passes": false,
       "parked": false,
-      "notes": ""
+      "notes": "",
+      "dependsOn": [
+        "R01"
+      ]
     },
     {
       "id": "R04",
@@ -204,7 +211,10 @@
       "priority": 4,
       "passes": false,
       "parked": false,
-      "notes": ""
+      "notes": "",
+      "dependsOn": [
+        "R01"
+      ]
     },
     {
       "id": "R05",
@@ -232,7 +242,10 @@
       "priority": 5,
       "passes": false,
       "parked": false,
-      "notes": ""
+      "notes": "",
+      "dependsOn": [
+        "R01"
+      ]
     },
     {
       "id": "R06",
@@ -265,15 +278,18 @@
       "priority": 6,
       "passes": false,
       "parked": false,
-      "notes": ""
+      "notes": "",
+      "dependsOn": [
+        "R01"
+      ]
     },
     {
       "id": "R07",
       "title": "Climber look, part 1: the turquoise accent off the map, starting with the Feed",
-      "description": "Build the single switch point for the new climber look, outside the other session's files, and apply it to the Feed.\n- apps/web/src/design/climberLook.ts: climberLook() returns mapFirstOn() (build step 13 changes this one line); climberScope() returns { 'data-climber-look': '' } when on, else {}, to spread on a climber screen's root element; it imports './climber.css'.\n- apps/web/src/design/climber.css: one rule on html that applies while any element with data-climber-look is in the page, e.g. `html:has([data-climber-look]):root`, so portalled sheets and menus repaint too, and specific enough to beat the beta [data-accent] blocks and the dark theme block (check the computed values, not the selector). It sets --indigo, --bar and --ink-yours-text to #79C1B4 (accentFor('turquoise','medium')), --accent-mark to #579388 (accentFor('turquoise','top'), so a white switch knob keeps 3.5:1), --yours-tint to color-mix(in srgb, #79C1B4 16%, var(--bg)) and --on-accent to #1A1A1A. It also defines `.vekt-t800` (font-weight 800) under the same scope only; tokens.css caps font-bold and font-extrabold at 600 and must stay that way.\n- climberLook.test.ts: the hexes equal accentFor's output, and climberScope() is empty with the switch off.\n- Feed: climberScope() on its root. Your own ink (feed/cards/parts.tsx inkOf for you and your Avatar) follows the accent.\nRecord the pattern in progress.txt Codebase Patterns: every later climber-look story uses climberScope() and these variables, never its own copy of the colours.",
+      "description": "Build the single switch point for the new climber look, outside the other session's files, and apply it to the Feed.\n- apps/web/src/design/climberLook.ts: climberLook() returns mapFirstOn() (build step 13 changes this one line); climberScope() returns { 'data-climber-look': '' } when on, else {}, to spread on a climber screen's root element; it imports './climber.css'.\n- apps/web/src/design/climber.css: one rule on html that applies while any element with data-climber-look is in the page, e.g. `html:has([data-climber-look]):root`, so portalled sheets and menus repaint too, and specific enough to beat the beta [data-accent] blocks and the dark theme block (check the computed values, not the selector). It sets --indigo, --bar and --ink-yours-text to #79C1B4 (accentFor('turquoise','medium')), --accent-mark to #579388 (accentFor('turquoise','top'), so a white switch knob keeps 3.5:1), --yours-tint to color-mix(in srgb, #79C1B4 16%, var(--bg)) and --on-accent to #1A1A1A. It also defines `.vekt-t800` (font-weight 800) under the same scope only; tokens.css caps font-bold and font-extrabold at 600 and must stay that way.\n- climberLook.test.ts: the hexes equal accentFor's output, and climberScope() is empty with the switch off.\n- Feed: climberScope() on its root. Your own ink stays indigo, as the map says ('You always see yourself in indigo', you/MapFirstAccount.tsx): point inkOf(you) and your Avatar in feed/cards/parts.tsx at var(--ink-own, var(--accent-mark)), and set --ink-own in the climber rule to the dark-mode indigo literal (#7C1FFF, the value tokens.css gives --indigo in dark), because a var(--indigo) there would resolve to the turquoise on the same element.\nRecord the pattern in progress.txt Codebase Patterns: every later climber-look story uses climberScope() and these variables, never its own copy of the colours.",
       "source": [
         "DESIGN.md 2026-12-14 map-first section: the accent follows the wall you are on (climber side); DESIGN.md:54 indigo superseded for the climber app, the setter side keeps indigo",
-        "docs/ralph/decide.md C1 (gym-level turquoise off the map), C2 (your own ink follows the accent), C3 (the climber accent wins over the beta accent with the switch on)"
+        "docs/ralph/decide.md C1 (gym-level turquoise off the map), C2 (your own ink stays indigo), C3 (the climber accent wins over the beta accent with the switch on)"
       ],
       "audit": [
         "SOC-04",
@@ -289,7 +305,8 @@
         "apps/web/src/feed/cards/parts.tsx"
       ],
       "acceptanceCriteria": [
-        "Switch on: the Feed's active tab underline, given Respect, Congratulated, Take it back and Sign in are turquoise, with #1A1A1A text on filled buttons; the capture's act() reads computed colours and finds no #6F00FF, #7C1FFF or #B38BFF on any Feed element",
+        "Switch on: the Feed's active tab underline, given Respect, Congratulated, Take it back and Sign in are turquoise, with #1A1A1A text on filled buttons; the capture's act() reads computed colours and finds no #6F00FF, #7C1FFF or #B38BFF on any Feed element other than your own avatar and drawings",
+        "Switch on: your own avatar and wall drawings on feed cards stay indigo #7C1FFF; nothing else on the Feed is indigo",
         "Switch on: a menu or sheet opened from the Feed is turquoise too",
         "Switch on: a setter page (/setter, with the setter mocks from the audit's you-pages module) still computes indigo",
         "Switch off: the Feed matches docs/ralph/shots/audit-social/feed-following-390.jpg (indigo)",
@@ -299,12 +316,13 @@
       "priority": 7,
       "passes": false,
       "parked": false,
-      "notes": ""
+      "notes": "",
+      "dependsOn": []
     },
     {
       "id": "R08",
       "title": "Climber look, part 2: glass one-off controls, the grow press and a shared Back",
-      "description": "- apps/web/src/design/ClimberControls.tsx: GlassAction, a capsule that renders GlassButton shape='capsule' when climberLook() is on and the existing `pill` (design/pill.ts) button when off, with the same props either way so call sites don't branch; and BackControl, a round 44 px GlassButton with the Remix arrowLeft (or close) icon and an aria-label that goes back with router.history.canGoBack() like spray/SprayBack.tsx and otherwise to a fallback route, rendering today's plain arrow button when the switch is off.\n- In design/climber.css, under the climber scope only: .vekt-cta, .vekt-chip and the hairline pill grow to about 1.08 and brighten while pressed and spring back (match design/press.ts timing); with prefers-reduced-motion only the brightening stays. The setter side keeps its 0.97 shrink.\n- Feed: 'Try again' and 'Show older' become GlassAction; the bell sits in Glass the way Map.tsx does, and InboxBell stops shrinking inside it.",
+      "description": "- apps/web/src/design/ClimberControls.tsx: GlassAction, a capsule that renders GlassButton shape='capsule' when climberLook() is on and the existing `pill` (design/pill.ts) button when off, with the same props either way so call sites don't branch; and BackControl, a round 44 px GlassButton with the Remix arrowLeft (or close) icon and an aria-label that goes back with router.history.canGoBack() like spray/SprayBack.tsx and otherwise to a fallback route, rendering today's plain arrow button when the switch is off.\n- In design/climber.css, under the climber scope only: .vekt-cta, .vekt-chip and the hairline pill grow to about 1.08 and brighten while pressed and spring back (match design/press.ts timing); with prefers-reduced-motion only the brightening stays. The setter side keeps its 0.97 shrink.\n- Feed: 'Try again' and 'Show older' become GlassAction; the bell sits in Glass the way Map.tsx does, and InboxBell stops shrinking inside it.\n- Repeated card controls stay plain (C5) but get the grow press: the feed card Respect, Comment and Share icon buttons (feed/Respect.tsx, feed/cards/parts.tsx), FollowButton (parts.tsx), Congratulate (cards/MilestoneCard.tsx) and Take it back (cards/RaidCard.tsx) get a `vekt-grow` class whose press is defined in climber.css under the scope. Full-width rows keep .vekt-press (rows must not grow).",
       "source": [
         "DESIGN.md 2026-12-14: liquid glass on the controls, middle strength, no outline borders; every press grows about 1.08, brightens and springs back; with reduced motion only the brightening stays",
         "docs/ralph/decide.md C5 (glass on one-off and floating controls; the primary action of a form or sheet stays one filled accent pill; repeated per-card controls stay plain with the grow press)"
@@ -322,19 +340,27 @@
         "apps/web/src/design/ClimberControls.test.tsx",
         "apps/web/src/design/climber.css",
         "apps/web/src/screens/Feed.tsx",
-        "apps/web/src/inbox/InboxBell.tsx"
+        "apps/web/src/inbox/InboxBell.tsx",
+        "apps/web/src/feed/Respect.tsx",
+        "apps/web/src/feed/cards/parts.tsx",
+        "apps/web/src/feed/cards/MilestoneCard.tsx",
+        "apps/web/src/feed/cards/RaidCard.tsx"
       ],
       "acceptanceCriteria": [
         "Unit test: BackControl goes back when the router can go back and to the fallback otherwise; GlassAction renders a glass button with the switch on and the pill with it off",
         "Switch on: Feed's Try again and Show older are glass capsules at least 44 px tall; the bell is in glass and does not shrink when pressed",
         "Switch on: holding a .vekt-cta on the Feed computes a scale of about 1.08; on a setter page it still shrinks; with reduced motion there is no scale change",
         "Switch off: Feed controls look as before",
-        "Stills: feed error (Try again), feed with Show older, a pressed .vekt-cta (mouse held down in act())"
+        "Stills: feed error (Try again), feed with Show older, a pressed .vekt-cta (mouse held down in act())",
+        "Switch on: holding Respect on a card grows it; holding a full-width row does not grow it"
       ],
       "priority": 8,
       "passes": false,
       "parked": false,
-      "notes": ""
+      "notes": "",
+      "dependsOn": [
+        "R07"
+      ]
     },
     {
       "id": "R09",
@@ -367,7 +393,10 @@
       "priority": 9,
       "passes": false,
       "parked": false,
-      "notes": ""
+      "notes": "",
+      "dependsOn": [
+        "R08"
+      ]
     },
     {
       "id": "R37",
@@ -394,7 +423,8 @@
       "priority": 9.5,
       "passes": false,
       "parked": false,
-      "notes": ""
+      "notes": "",
+      "dependsOn": []
     },
     {
       "id": "R10",
@@ -421,7 +451,10 @@
       "priority": 10,
       "passes": false,
       "parked": false,
-      "notes": ""
+      "notes": "",
+      "dependsOn": [
+        "R07"
+      ]
     },
     {
       "id": "R11",
@@ -450,7 +483,10 @@
       "priority": 11,
       "passes": false,
       "parked": false,
-      "notes": ""
+      "notes": "",
+      "dependsOn": [
+        "R07"
+      ]
     },
     {
       "id": "R12",
@@ -480,7 +516,10 @@
       "priority": 12,
       "passes": false,
       "parked": false,
-      "notes": ""
+      "notes": "",
+      "dependsOn": [
+        "R09"
+      ]
     },
     {
       "id": "R13",
@@ -512,7 +551,10 @@
       "priority": 13,
       "passes": false,
       "parked": false,
-      "notes": ""
+      "notes": "",
+      "dependsOn": [
+        "R08"
+      ]
     },
     {
       "id": "R14",
@@ -539,7 +581,10 @@
       "priority": 14,
       "passes": false,
       "parked": false,
-      "notes": ""
+      "notes": "",
+      "dependsOn": [
+        "R08"
+      ]
     },
     {
       "id": "R15",
@@ -568,7 +613,10 @@
       "priority": 15,
       "passes": false,
       "parked": false,
-      "notes": ""
+      "notes": "",
+      "dependsOn": [
+        "R08"
+      ]
     },
     {
       "id": "R16",
@@ -594,7 +642,8 @@
       "priority": 16,
       "passes": false,
       "parked": false,
-      "notes": "If the change needs apps/worker/src/auth.ts, keep it to adding a helper; don't change existing guards."
+      "notes": "If the change needs apps/worker/src/auth.ts, keep it to adding a helper; don't change existing guards.",
+      "dependsOn": []
     },
     {
       "id": "R17",
@@ -620,7 +669,8 @@
       "priority": 17,
       "passes": false,
       "parked": false,
-      "notes": ""
+      "notes": "",
+      "dependsOn": []
     },
     {
       "id": "R18",
@@ -646,7 +696,10 @@
       "priority": 18,
       "passes": false,
       "parked": false,
-      "notes": ""
+      "notes": "",
+      "dependsOn": [
+        "R09"
+      ]
     },
     {
       "id": "R19",
@@ -677,7 +730,10 @@
       "priority": 19,
       "passes": false,
       "parked": false,
-      "notes": ""
+      "notes": "",
+      "dependsOn": [
+        "R09"
+      ]
     },
     {
       "id": "R20",
@@ -707,7 +763,10 @@
       "priority": 20,
       "passes": false,
       "parked": false,
-      "notes": ""
+      "notes": "",
+      "dependsOn": [
+        "R09"
+      ]
     },
     {
       "id": "R21",
@@ -736,7 +795,8 @@
       "priority": 21,
       "passes": false,
       "parked": false,
-      "notes": "WeekModule also renders inside the other session's You view: change only WeekModule's own files."
+      "notes": "WeekModule also renders inside the other session's You view: change only WeekModule's own files.",
+      "dependsOn": []
     },
     {
       "id": "R22",
@@ -765,7 +825,8 @@
       "priority": 22,
       "passes": false,
       "parked": false,
-      "notes": "These render inside the other session's You view: change only these two files."
+      "notes": "These render inside the other session's You view: change only these two files.",
+      "dependsOn": []
     },
     {
       "id": "R23",
@@ -790,7 +851,10 @@
       "priority": 23,
       "passes": false,
       "parked": false,
-      "notes": ""
+      "notes": "",
+      "dependsOn": [
+        "R07"
+      ]
     },
     {
       "id": "R24",
@@ -813,7 +877,8 @@
       "priority": 24,
       "passes": false,
       "parked": false,
-      "notes": ""
+      "notes": "",
+      "dependsOn": []
     },
     {
       "id": "R25",
@@ -844,7 +909,10 @@
       "priority": 25,
       "passes": false,
       "parked": false,
-      "notes": ""
+      "notes": "",
+      "dependsOn": [
+        "R08"
+      ]
     },
     {
       "id": "R26",
@@ -877,7 +945,8 @@
       "priority": 26,
       "passes": false,
       "parked": false,
-      "notes": ""
+      "notes": "",
+      "dependsOn": []
     },
     {
       "id": "R27",
@@ -904,7 +973,10 @@
       "priority": 27,
       "passes": false,
       "parked": false,
-      "notes": ""
+      "notes": "",
+      "dependsOn": [
+        "R07"
+      ]
     },
     {
       "id": "R28",
@@ -930,7 +1002,10 @@
       "priority": 28,
       "passes": false,
       "parked": false,
-      "notes": ""
+      "notes": "",
+      "dependsOn": [
+        "R07"
+      ]
     },
     {
       "id": "R29",
@@ -959,7 +1034,8 @@
       "priority": 29,
       "passes": false,
       "parked": false,
-      "notes": ""
+      "notes": "",
+      "dependsOn": []
     },
     {
       "id": "R30",
@@ -989,7 +1065,10 @@
       "priority": 30,
       "passes": false,
       "parked": false,
-      "notes": ""
+      "notes": "",
+      "dependsOn": [
+        "R08"
+      ]
     },
     {
       "id": "R31",
@@ -1017,7 +1096,10 @@
       "priority": 31,
       "passes": false,
       "parked": false,
-      "notes": ""
+      "notes": "",
+      "dependsOn": [
+        "R07"
+      ]
     },
     {
       "id": "R32",
@@ -1043,7 +1125,8 @@
       "priority": 32,
       "passes": false,
       "parked": false,
-      "notes": ""
+      "notes": "",
+      "dependsOn": []
     },
     {
       "id": "R33",
@@ -1074,7 +1157,10 @@
       "priority": 33,
       "passes": false,
       "parked": false,
-      "notes": ""
+      "notes": "",
+      "dependsOn": [
+        "R07"
+      ]
     },
     {
       "id": "R34",
@@ -1098,7 +1184,10 @@
       "priority": 34,
       "passes": false,
       "parked": false,
-      "notes": ""
+      "notes": "",
+      "dependsOn": [
+        "R07"
+      ]
     },
     {
       "id": "R35",
@@ -1124,7 +1213,8 @@
       "priority": 35,
       "passes": false,
       "parked": false,
-      "notes": ""
+      "notes": "",
+      "dependsOn": []
     },
     {
       "id": "R36",
@@ -1152,7 +1242,8 @@
       "priority": 36,
       "passes": false,
       "parked": false,
-      "notes": "Do this last. If the other session has started moving these pages into sheets by then (check git log on claude/map-port), park it."
+      "notes": "Do this last. If the other session has started moving these pages into sheets by then (check git log on claude/map-port), park it.",
+      "dependsOn": []
     }
   ]
 }

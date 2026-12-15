@@ -26,6 +26,8 @@ Two ways this file is used:
    - Unit tests: `cd apps/web && npx vitest run --maxWorkers=2 <files>`; the whole web suite only before a commit.
    - Before you finish, `lsof -nP -iTCP:5401 -iTCP:4401 -sTCP:LISTEN` must print nothing that you started.
 7. **Tests rewrite files.** After any e2e run: `git checkout -- docs/screenshots apps/web/e2e/fixtures/sst-gym.json`, unless the story changes them on purpose.
+8. **Clean tree.** A story starts and ends with `git status --short` showing nothing except untracked stills under `docs/ralph/shots/`. If you find other changes when you start, stop and report `dirty: true` without touching them: in the app, a separate step cleans up after a story that died. Only the verifier commits, except a park, which whoever parks commits.
+9. **Baseline.** Tests that already failed before the loop are listed under Codebase Patterns in progress.txt. Judge a story against that list: a listed failure is not the story's fault; a new one is.
 
 ## Implementer
 
@@ -45,11 +47,11 @@ Two ways this file is used:
 
 You did not write this change. Your job is to find what is wrong with it before it lands.
 
-1. `git status --short` and `git diff` (and untracked files). Every changed path must belong to the story; none may be in `doNotTouch`; no secrets; no stray files.
+1. `git status --short` and `git diff` (and untracked files; `git diff HEAD` if the fixer staged anything). Every changed path must belong to the story; none may be in `doNotTouch`; no secrets; no stray files.
 2. Re-run the implementer's checks yourself: tsc, the unit tests it names, the e2e spec on both projects, and the capture module. Don't trust the report.
 3. Open every still. Check each acceptance criterion against the still or the code, one by one. Check the written decisions the story cites, and these on every screen it touched: with the switch off, the screen looks as it did before (compare with the audit still) unless the story says otherwise; no text under 12 px, Remix icons only, no indigo as the climber accent with the switch on, tap targets at least 44 px, every state present, no layout shift when data arrives, Back returns where you were.
 4. Pass only if every criterion holds and every check is green. Otherwise list each problem with the file:line or still that shows it and what done looks like.
-5. On a pass: **Commit** (below). On a fail: change nothing and report.
+5. On a pass: **Commit** (below), then run `git status --short` and report what it prints (it must show nothing but untracked stills of other stories). On a fail: change nothing and report, unless your prompt says this is the last attempt; then park the story (below).
 
 ## Fixer
 
