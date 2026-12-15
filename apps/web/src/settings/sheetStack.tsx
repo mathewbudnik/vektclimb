@@ -1,0 +1,81 @@
+// A glass sheet with pages, as in iOS Settings: the root list, and pages pushed inside the same sheet. The header shows
+// the page's title, a glass Back once a page is pushed, and the sheet's Close. A page slides in from the right and back
+// out to it; with reduced motion the pages swap with a fade. The sheet's scroll box goes back to the top on every push
+// and pop, so a long page never opens half way down.
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { SheetHeadButton } from '../design/sheetKit';
+
+/** The pages open in a sheet, root first. Pure, so the push and pop rules can be tested. */
+export const pushPage = <P,>(stack: readonly P[], page: P): P[] => [...stack, page];
+export const popPage = <P,>(stack: readonly P[]): P[] => (stack.length > 1 ? stack.slice(0, -1) : [...stack]);
+
+export type PageStack<P> = { page: P; depth: number; dir: 1 | -1; push: (p: P) => void; pop: () => void };
+
+export function usePageStack<P>(root: P): PageStack<P> {
+  const [pages, setPages] = useState<P[]>([root]);
+  const [dir, setDir] = useState<1 | -1>(1);
+  const push = useCallback((p: P) => {
+    setDir(1);
+    setPages((s) => pushPage(s, p));
+  }, []);
+  const pop = useCallback(() => {
+    setDir(-1);
+    setPages((s) => popPage(s));
+  }, []);
+  return { page: pages[pages.length - 1]!, depth: pages.length - 1, dir, push, pop };
+}
+
+/** The sheet header (the kit preview's layout): Back on a pushed page, the title, Close. */
+export function StackHeader({ title, onBack, onClose }: { title: string; onBack?: () => void; onClose: () => void }) {
+  return (
+    <div className="flex items-start gap-3 px-5 pt-3 pb-1">
+      {onBack && (
+        <div className="pt-1">
+          <SheetHeadButton name="back" icon="arrowLeftS" label="Back" onTap={onBack} />
+        </div>
+      )}
+      <h2 className="type-title min-w-0 flex-1 truncate" data-sheet-title>
+        {title}
+      </h2>
+      <div className="pt-1">
+        <SheetHeadButton name="close" icon="close" label="Close" onTap={onClose} />
+      </div>
+    </div>
+  );
+}
+
+const SLIDE = { type: 'spring', stiffness: 520, damping: 44 } as const;
+
+/** The current page, keyed by `id`: slides with `dir` (1 = pushed, -1 = popped). */
+export function StackPage({ id, dir, children }: { id: string; dir: 1 | -1; children: ReactNode }) {
+  const reduced = useReducedMotion() ?? false;
+  const ref = useRef<HTMLDivElement>(null);
+  // The sheet's scroll box is this page's parent (GlassSheet's body).
+  useLayoutEffect(() => {
+    ref.current?.parentElement?.scrollTo({ top: 0 });
+  }, [id]);
+  // Variants read `custom` at exit time, so a page leaving on Back slides the right way.
+  const variants = {
+    enter: (d: number) => (reduced ? { opacity: 0 } : { opacity: 0, x: d * 48 }),
+    center: { opacity: 1, x: 0 },
+    exit: (d: number) => (reduced ? { opacity: 0 } : { opacity: 0, x: d * -48 }),
+  };
+  return (
+    <AnimatePresence mode="popLayout" initial={false} custom={dir}>
+      <motion.div
+        key={id}
+        ref={ref}
+        data-sheet-page={id}
+        custom={dir}
+        variants={variants}
+        initial="enter"
+        animate="center"
+        exit="exit"
+        transition={reduced ? { duration: 0.15 } : SLIDE}
+      >
+        {children}
+      </motion.div>
+    </AnimatePresence>
+  );
+}

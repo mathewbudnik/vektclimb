@@ -9,7 +9,7 @@ import { useMe, useRefreshMe } from '../session';
 import { BackButton, Download, action } from './Settings';
 import { Lede } from './Stage';
 
-const GOES = ['Your name', 'Your sends', 'Your crew membership', 'Your reactions', 'Your recap cards'];
+export const GOES = ['Your name', 'Your sends', 'Your crew membership', 'Your reactions', 'Your recap cards'];
 
 function DeleteForm() {
   const router = useRouter();
