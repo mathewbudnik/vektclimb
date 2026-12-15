@@ -16,10 +16,10 @@ import { addComment, commentActions, commentError, removeComment, type CommentAc
 import { climbTryNote } from '../../sessions/sessionCopy';
 import { sessionDetailKey, useSessionDetail } from '../../sessions/useSessionDetail';
 import { setSessionPrivate, unfollow } from '../api';
-import { GYM_TZ, gymName } from '../cards/parts';
+import { GYM_TZ, age, gymName } from '../cards/parts';
 import { sessionRespectCache } from '../Respect';
 import { RespectTile } from './FeedPosts';
-import { dayLabel, rowTime } from './feedItems';
+import { dayLabel } from './feedItems';
 import { Caption, ClimbRow, colourName, GlassAvatar, Quiet, Retry, StatStrip } from './parts';
 
 /** "1 h 40 min", "45 min": how long the climber was in, from the check-in. */
@@ -149,7 +149,7 @@ function CommentRow({ comment, now, onMore }: { comment: SessionComment; now: nu
       <div className="min-w-0 flex-1">
         <p className="flex items-baseline gap-1.5">
           <span className="truncate text-[15px] font-semibold">{comment.own ? 'You' : comment.author.name}</span>
-          <span className="shrink-0 text-[13px] text-[#9A99A2]">{rowTime(comment.at, now, GYM_TZ)}</span>
+          <span className="shrink-0 text-[13px] text-[#9A99A2]">{age(comment.at, now)}</span>
         </p>
         <p className="mt-0.5 text-[15px] leading-[1.4] break-words whitespace-pre-line">{comment.body}</p>
       </div>

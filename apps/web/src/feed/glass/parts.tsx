@@ -225,17 +225,19 @@ export function useSheetScroll(pushKey: string | null): { anchor: RefObject<HTML
   useEffect(() => {
     const scroller = anchor.current?.parentElement;
     if (!scroller) return;
-    const onScroll = () => setTucked(scroller.scrollTop > TUCK_PX);
+    const onScroll = () => {
+      // Where the first view is, kept as it scrolls: by the time a push commits, the pushed view has already replaced it,
+      // and a short one (still loading) has clamped scrollTop to 0.
+      if (last.current === null) saved.current = scroller.scrollTop;
+      setTucked(scroller.scrollTop > TUCK_PX);
+    };
     scroller.addEventListener('scroll', onScroll, { passive: true });
     return () => scroller.removeEventListener('scroll', onScroll);
   }, []);
   useLayoutEffect(() => {
     const scroller = anchor.current?.parentElement;
     if (!scroller || last.current === pushKey) return;
-    if (pushKey !== null) {
-      if (last.current === null) saved.current = scroller.scrollTop;
-      scroller.scrollTop = 0;
-    } else scroller.scrollTop = saved.current;
+    scroller.scrollTop = pushKey !== null ? 0 : saved.current;
     last.current = pushKey;
     setTucked(scroller.scrollTop > TUCK_PX);
   }, [pushKey]);

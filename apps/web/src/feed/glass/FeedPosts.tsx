@@ -25,7 +25,10 @@ const POST = 'overflow-hidden rounded-[14px] bg-white/[0.06]';
 const ACTIONS = 'flex min-h-[48px] items-center gap-3 border-t border-white/[0.08] px-4 py-2';
 const SUB = 'block truncate text-[13px] text-[#9A99A2]';
 
-/** Respect on a session: the fist bump. Your own session shows the count alone (you can't respect yourself). */
+/**
+ * A fist bump on a session (RESPECT in the API), named as the glass session sheet names it. Your own session shows the
+ * count alone (you can't fist-bump yourself).
+ */
 export function RespectTile({ sessionId, tally, own, name, cache }: { sessionId: string; tally: ReactionTally; own: boolean; name: string; cache: RespectCache }) {
   const qc = useQueryClient();
   const [error, setError] = useState(false);
@@ -35,7 +38,7 @@ export function RespectTile({ sessionId, tally, own, name, cache }: { sessionId:
     return n > 0 ? (
       <span data-respect="own" className="flex items-center gap-1.5 text-[13px] text-[#9A99A2] tabular-nums">
         <RemixIcon name="thumbUp" className="size-[17px]" />
-        {n} gave respect
+        {n} {n === 1 ? 'fist bump' : 'fist bumps'}
       </span>
     ) : null;
   return (
@@ -45,7 +48,7 @@ export function RespectTile({ sessionId, tally, own, name, cache }: { sessionId:
         icon="thumbUp"
         filled={on}
         colour={on ? ACCENT : undefined}
-        label={on ? `Take back your respect for ${name}` : `Give ${name} respect`}
+        label={on ? `Take back your fist bump for ${name}` : `Give ${name} a fist bump`}
         dataAttr={{ 'data-respect': on ? 'on' : 'off' }}
         onTap={async () => {
           haptic('commit');
@@ -53,7 +56,7 @@ export function RespectTile({ sessionId, tally, own, name, cache }: { sessionId:
           if (!(await toggleRespect(qc, cache, sessionId))) setError(true);
         }}
       >
-        {n > 0 ? n : 'Respect'}
+        {n > 0 ? n : 'Fist bump'}
       </SmallTile>
       {error && (
         <span role="alert" className="text-[13px]">
