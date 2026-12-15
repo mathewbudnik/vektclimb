@@ -67,9 +67,11 @@ function MyHeader({ collapsed, onBack, onClose }: Omit<HeaderProps, 'userId'>) {
   const gameOn = useGameOn();
   const user = me.data ?? undefined;
   const profile = useProfile(user?.profileComplete === true && gameOn);
-  const name = user ? user.displayName : me.isPending ? '' : 'You';
+  // No name yet (signed out, or a profile not finished): the person icon and "You". Loading: a blank circle.
+  const named = user?.displayName ?? '';
+  const name = named || (me.isPending ? '' : 'You');
   return (
-    <PageHeader person data={{ 'data-you-header': '' }} lead={<Initial name={user || me.isPending ? name : null} />} title={name || ' '} sub={info.name} onBack={onBack} onClose={onClose}>
+    <PageHeader person data={{ 'data-you-header': '' }} lead={<Initial name={named || me.isPending ? named : null} />} title={name || ' '} sub={info.name} onBack={onBack} onClose={onClose}>
       {gameOn && profile.data && <LevelRow level={profile.data.level} xpToNext={profile.data.xpToNext} collapsed={collapsed} />}
     </PageHeader>
   );

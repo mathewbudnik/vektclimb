@@ -235,7 +235,9 @@ describe('SessionHead', () => {
 
   it('reads the day and gym from the id before the session is in', () => {
     expect(text(render(<SessionHead id={SID} onClose={() => {}} onSafety={() => {}} />, () => {}))).toContain('Friday, Dec 4 Silver Street');
-    expect(sessionWhen({ gym: 'memorial', startAt: NOW - 4 * H, minutes: null })).toBe('Memorial City · 10:00 AM');
+    // Each part holds together (no-break spaces): a header too narrow for the line wraps it at a dot.
+    expect(sessionWhen({ gym: 'memorial', startAt: NOW - 4 * H, minutes: null })).toBe('Memorial\u00a0City · 10:00\u00a0AM');
+    expect(sessionWhen({ gym: 'sst', startAt: NOW - 4 * H, minutes: 95 })).toBe('Silver\u00a0Street · 10:00\u00a0AM · 1h\u00a035m');
   });
 });
 

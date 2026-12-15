@@ -257,7 +257,8 @@ export function PushedHead({
         <h2 {...titleData} className="type-title line-clamp-2 break-words">
           {title}
         </h2>
-        {sub && <p className="mt-0.5 truncate text-[15px] text-[#9A99A2]">{sub}</p>}
+        {/* Two lines before it cuts too: a session's gym, time and length beside Back, More and Close. */}
+        {sub && <p className="mt-0.5 line-clamp-2 text-[15px] text-[#9A99A2]">{sub}</p>}
       </div>
       {more}
       <SheetHeadButton name="close" icon="close" label="Close" onTap={onClose} />

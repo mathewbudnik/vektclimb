@@ -152,6 +152,10 @@ describe('my profile: the You sheet', () => {
     const out = render(<ProfileHeader collapsed={false} onClose={() => {}} />, client(null));
     expect(out).toMatch(/rounded-full[^"]*font-semibold"><svg/);
     expect(out).toMatch(/<h2 class="type-title truncate text-\[20px\] leading-tight">You<\/h2>/);
+    // A profile not finished has no name yet: the same icon and "You", never an empty circle and a blank title.
+    const unnamed = render(<ProfileHeader collapsed={false} onClose={() => {}} />, client({ ...ME, displayName: '', profileComplete: false }));
+    expect(unnamed).toMatch(/rounded-full[^"]*font-semibold"><svg/);
+    expect(unnamed).toMatch(/<h2 class="type-title truncate text-\[20px\] leading-tight">You<\/h2>/);
   });
 
   it('folds the level row away when the page has scrolled', () => {

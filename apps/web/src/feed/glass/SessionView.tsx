@@ -43,7 +43,12 @@ export type SessionLeave = 'back' | { to: string };
 
 /** "Silver Street · 6:12 PM · 1h 42m": where, when it started, and the time at the gym when a check-in measured it. */
 export function sessionWhen(d: Pick<SessionDetail, 'gym' | 'startAt' | 'minutes'>): string {
-  return [gymInfo(d.gym).name, timeOfDay(d.startAt, GYM_TZ), d.minutes != null ? duration(d.minutes) : null].filter((p) => p !== null).join(' · ');
+  // Each part holds together (no-break spaces), so a line too long for the header wraps at a dot, never inside "1h 35m".
+  const parts = [gymInfo(d.gym).name, timeOfDay(d.startAt, GYM_TZ), d.minutes != null ? duration(d.minutes) : null];
+  return parts
+    .filter((p) => p !== null)
+    .map((p) => p.replace(/\s/g, '\u00a0'))
+    .join(' · ');
 }
 
 /**
