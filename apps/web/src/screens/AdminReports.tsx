@@ -1,12 +1,15 @@
 // /admin/reports: the owner's review page (spec C1 §4). A plain tool, not a game screen: each reported thing is a group of
-// the sheet kit's rows (what it is, then each report), with its actions as glass capsules under it, the ones that take
-// something away in red. Anyone not on the server's owner list sees the same page an unknown address shows.
+// the sheet kit's rows (what it is, then each report), with its actions as glass capsules under it; map-first, the ones
+// that take something away are red and a clip is the kit's link row (with the switch off, as before). Anyone not on the
+// server's owner list sees the same page an unknown address shows.
 import type { AdminAction, AdminReports, ClimbReportReason, MissingClimbReason, ReportReason, ReportTarget } from '@vekt/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { GlassButton } from '../design/GlassButton';
+import { RemixIcon } from '../design/remixIcons';
 import { SheetRows } from '../design/sheetKit';
 import { apiUrl } from '../beta/useBeta';
+import { mapFirstOn } from '../map/mapFirst';
 import { NotFoundPage } from '../missing/NotFoundPage';
 import { fetchAdminReports, resolveReport } from '../safety/api';
 import { PlainPage } from '../settings/PlainPage';
@@ -48,7 +51,7 @@ function Act({ children, busy, danger = false, onTap }: { children: string; busy
   return (
     <GlassButton shape="capsule" radius={18} disabled={busy} onClick={onTap} className="h-9 justify-center px-4 text-[14px] font-semibold disabled:opacity-50">
       {/* The red of a destructive action (settings/rows.tsx FillButton's danger). On the label: glass.css sets the button's colour. */}
-      <span className={danger ? 'text-[#FF6961]' : undefined}>{children}</span>
+      {danger ? <span className="text-[#FF6961]">{children}</span> : children}
     </GlassButton>
   );
 }
@@ -58,6 +61,7 @@ function ItemCard({ item }: { item: Item }) {
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState('');
+  const mapFirst = mapFirstOn();
 
   async function run(a: AdminAction) {
     setBusy(true);
@@ -81,7 +85,15 @@ function ItemCard({ item }: { item: Item }) {
           </div>
           {item.held && <span className="type-label shrink-0 rounded-full bg-white/[0.1] px-2.5 py-1">Hidden</span>}
         </div>
-        {item.mediaUrl && <LinkRow title="Open clip" href={apiUrl(item.mediaUrl)} external data="clip" />}
+        {item.mediaUrl &&
+          (mapFirst ? (
+            <LinkRow title="Open clip" href={apiUrl(item.mediaUrl)} external data="clip" />
+          ) : (
+            <a href={apiUrl(item.mediaUrl)} target="_blank" rel="noopener" className="flex h-[46px] items-center gap-2 px-4 text-[16px] text-[#79c1b4]">
+              Open clip
+              <RemixIcon name="externalLink" className="size-4" />
+            </a>
+          ))}
         {/* No box of its own, so each report is a row of the group, with the group's line above it. */}
         <ul className="contents">
           {item.reports.map((r, i) => (
@@ -100,7 +112,7 @@ function ItemCard({ item }: { item: Item }) {
         <div className="flex flex-col gap-2 px-1">
           <p className="text-[15px] font-medium">Suspend for good? They can’t pick a name again.</p>
           <div className="flex flex-wrap gap-2">
-            <Act busy={busy} danger onTap={() => void run('suspend_forever')}>
+            <Act busy={busy} danger={mapFirst} onTap={() => void run('suspend_forever')}>
               Yes, suspend for good
             </Act>
             <Act busy={busy} onTap={() => setConfirming(false)}>
@@ -111,7 +123,7 @@ function ItemCard({ item }: { item: Item }) {
       ) : (
         <div className="flex flex-wrap gap-2 px-1">
           {(item.targetType === 'climb' || item.targetType === 'missing_climb' ? CLIMB_ACTIONS : ACTIONS).map((a) => (
-            <Act key={a.id} busy={busy} danger={a.danger} onTap={() => (a.id === 'suspend_forever' ? setConfirming(true) : void run(a.id))}>
+            <Act key={a.id} busy={busy} danger={mapFirst && a.danger} onTap={() => (a.id === 'suspend_forever' ? setConfirming(true) : void run(a.id))}>
               {a.label}
             </Act>
           ))}
