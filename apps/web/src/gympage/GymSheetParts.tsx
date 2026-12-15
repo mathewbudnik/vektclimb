@@ -8,6 +8,7 @@ import { useState, type ReactNode } from 'react';
 import { SheetHeadButton, SheetRow, SheetRows } from '../design/sheetKit';
 import { fetchGym, noRetryIfMissing } from '../gym/fetchGym';
 import { shortDate } from '../map/territoryCopy';
+import { onboardingHref } from '../screens/Onboarding';
 import { useMe } from '../session';
 import { AddSprayWallSheet } from '../spray/AddSprayWallSheet';
 import { angleLine, wallCount } from '../spray/copy';
@@ -149,7 +150,7 @@ export function GymSheetBody({ slug, go, onWall }: { slug: string; go: (href: st
       <>
         <Quiet>Sign in to see the hours, recent sets and spray walls.</Quiet>
         <SheetRows>
-          <SheetRow title={me.data ? 'Finish your profile' : 'Sign in'} onTap={() => go('/onboarding')} data="sign-in" />
+          <SheetRow title={me.data ? 'Finish your profile' : 'Sign in'} onTap={() => go(onboardingHref(`/gym/${slug}`))} data="sign-in" />
         </SheetRows>
       </>
     );

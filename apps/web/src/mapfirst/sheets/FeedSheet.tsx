@@ -6,13 +6,14 @@
 // Chrome and rows are the kit's (design/sheetKit.tsx), from the halftone-map mock-up (lab/halftone-map/R7.tsx).
 // Crew items are parked (parked.ts), so the sheet has the Following view only.
 import { useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { useNavigate, useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
 import { GlassSheet, SheetHeadButton, type Detent } from '../../design/sheetKit';
 import { FeedPosts } from '../../feed/glass/FeedPosts';
 import { ACCENT, PushedHead, PushIn, Quiet, Retry, SmallTile, TuckLine, useEscape, useSheetScroll } from '../../feed/glass/parts';
 import { SafetyBody, safetyHead, type Safety } from '../../feed/glass/SafetyPage';
 import { SessionBody, SessionHead } from '../../feed/glass/SessionView';
+import { onboardingHref } from '../../screens/Onboarding';
 import { useMe } from '../../session';
 import { sessionDetailKey } from '../../sessions/useSessionDetail';
 
@@ -24,6 +25,7 @@ export function FeedSheetPage() {
 
 export function FeedSheet({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
+  const router = useRouter();
   const qc = useQueryClient();
   const me = useMe();
   const user = me.data ?? null;
@@ -79,7 +81,7 @@ export function FeedSheet({ onClose }: { onClose: () => void }) {
       <div data-feed-signin className="flex flex-col items-start">
         <Quiet>{user ? 'Finish your profile to see sends from people you follow.' : 'Sign in to see sends from people you follow.'}</Quiet>
         <div className="px-5 pt-4">
-          <SmallTile name="feed-signin" icon={user ? 'edit' : 'you'} onTap={() => void navigate({ to: '/onboarding' })}>
+          <SmallTile name="feed-signin" icon={user ? 'edit' : 'you'} onTap={() => void navigate({ href: onboardingHref(`${router.state.location.pathname}${router.state.location.searchStr}`) })}>
             {user ? 'Finish profile' : 'Sign in'}
           </SmallTile>
         </div>

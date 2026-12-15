@@ -2,7 +2,7 @@
 // done to one, the other climbs on the wall, beta video, add to a list and report a problem. Glass kit rows and tiles
 // throughout; the report, block and list steps keep the safety and lists screens' own calls, reasons and wording (the
 // report and block forms are in forms.tsx, shared with the feed's safety page; the list rows are lists/AddToList's).
-import { useNavigate } from '@tanstack/react-router';
+import { useRouter } from '@tanstack/react-router';
 import { AnimatePresence } from 'motion/react';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { COMMENT_MAX, type ClimbComment, type GymClimb, type GymSlug } from '@vekt/shared';
@@ -16,6 +16,7 @@ import { AvatarChip, GlassTile, GradeChip, SheetRow, SheetRows } from '../design
 import { age, GYM_TZ } from '../feed/cards/parts';
 import { ListRows } from '../lists/AddToList';
 import { useTry } from '../projects/useClimbState';
+import { onboardingHref } from '../screens/Onboarding';
 import { colourName, gradeText } from './climbFacts';
 import { BlockForm, FIELD, PAIR, RED, ReportForm } from './forms';
 
@@ -301,11 +302,11 @@ export function BetaPage({ climbId, name, signedIn, sentHere }: { climbId: strin
   );
 }
 
-/** Sign in (or finish the profile) first: a glass pill, as the send line's Undo. */
+/** Sign in (or finish the profile) first: a glass pill, as the send line's Undo. Onboarding comes back to this climb. */
 export function OnboardingPill({ label }: { label: string }) {
-  const navigate = useNavigate();
+  const router = useRouter();
   return (
-    <GlassTile name="onboarding" label={label} onTap={() => void navigate({ to: '/onboarding' })} className="type-label h-9 shrink-0 rounded-full px-4">
+    <GlassTile name="onboarding" label={label} onTap={() => void router.navigate({ href: onboardingHref(router.state.location.pathname) })} className="type-label h-9 shrink-0 rounded-full px-4">
       {label}
     </GlassTile>
   );

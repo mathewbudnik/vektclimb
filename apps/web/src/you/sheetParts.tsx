@@ -5,6 +5,7 @@ import { accentFor } from '@vekt/shared';
 import { useRouter } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { GlassTile, SheetHeadButton } from '../design/sheetKit';
+import { onboardingHref } from '../screens/Onboarding';
 
 /** The gym-level turquoise (owner 2026-12-14): the one accent on You. */
 export const ACCENT = accentFor('turquoise', 'medium');
@@ -135,7 +136,7 @@ export function Retry({ what, onRetry, name }: { what: string; onRetry: () => vo
 
 /**
  * Signed out, or a profile not finished yet: one short sentence and the sheet's one filled action, a glass pill to the
- * sign-in flow (R7's You sheet prompt, left-aligned under the line).
+ * sign-in flow (R7's You sheet prompt, left-aligned under the line), which comes back to this sheet once it is done.
  */
 export function SignInPrompt({ text, cta }: { text: string; cta: string }) {
   // No router in a bare render (unit tests): the tile is still drawn, it just has nowhere to go.
@@ -143,7 +144,7 @@ export function SignInPrompt({ text, cta }: { text: string; cta: string }) {
   return (
     <div data-profile-signed-out className="flex flex-col items-start gap-4 px-5 pt-4">
       <p className="type-body max-w-[34ch]">{text}</p>
-      <GlassTile name="sign-in" fill onTap={() => void router?.navigate({ to: '/onboarding' })} className="flex h-[50px] items-center justify-center rounded-full px-7 text-[16px] font-semibold">
+      <GlassTile name="sign-in" fill onTap={() => void router?.navigate({ href: onboardingHref(`${router.state.location.pathname}${router.state.location.searchStr}`) })} className="flex h-[50px] items-center justify-center rounded-full px-7 text-[16px] font-semibold">
         {cta}
       </GlassTile>
     </div>

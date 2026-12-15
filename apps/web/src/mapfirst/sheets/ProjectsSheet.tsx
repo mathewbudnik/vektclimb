@@ -4,7 +4,7 @@
 // straight onto one list (a /lists/$id link).
 // Chrome and rows are the kit's (design/sheetKit.tsx), from the halftone-map mock-up (lab/halftone-map/R7.tsx).
 import { useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { useNavigate, useRouter } from '@tanstack/react-router';
 import { isGymSlug } from '@vekt/shared';
 import { useState } from 'react';
 import { GlassSheet, SheetHeadButton, type Detent } from '../../design/sheetKit';
@@ -14,6 +14,7 @@ import { useGym } from '../../gym/GymContext';
 import { listKey } from '../../lists/api';
 import { ListBody, ListHead, type ListMode } from '../../lists/glass/ListView';
 import { ProjectsBody } from '../../projects/glass/ProjectsBody';
+import { onboardingHref } from '../../screens/Onboarding';
 import { useMe } from '../../session';
 
 /** /projects, /lists and /lists/$id with the switch on, until the shell's router opens the sheet itself: closing goes to the map. */
@@ -24,6 +25,7 @@ export function ProjectsSheetPage({ list }: { list?: string }) {
 
 export function ProjectsSheet({ onClose, list: startList }: { onClose: () => void; list?: string }) {
   const navigate = useNavigate();
+  const router = useRouter();
   const qc = useQueryClient();
   const me = useMe();
   const user = me.data ?? null;
@@ -86,7 +88,7 @@ export function ProjectsSheet({ onClose, list: startList }: { onClose: () => voi
       <div data-projects-signed-out className="flex flex-col items-start">
         <Quiet>{user ? 'Finish your profile to keep projects and lists.' : 'Sign in to keep projects and lists.'}</Quiet>
         <div className="px-5 pt-4">
-          <SmallTile name="projects-signin" icon={user ? 'edit' : 'you'} onTap={() => void navigate({ to: '/onboarding' })}>
+          <SmallTile name="projects-signin" icon={user ? 'edit' : 'you'} onTap={() => void navigate({ href: onboardingHref(`${router.state.location.pathname}${router.state.location.searchStr}`) })}>
             {user ? 'Finish profile' : 'Sign in'}
           </SmallTile>
         </div>
