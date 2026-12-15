@@ -1,7 +1,7 @@
 // The w2-setter2 reviewer's click-through (wave 2, 2026-12-15): every task item opened the way a setter would, with the
 // map-first switch ON (localStorage vekt.mapfirst = '1') unless a probe says `off`, 390x844 at DPR 2, GPU raster, the
 // setter API mocked (w2-setter2-mock.mjs). Prints one line of evidence per probe and keeps a still of each in OUT.
-// node w2-setter2-review.mjs [probe names...]   (PORT=5404, OUT=a scratch folder)
+// node w2-setter2-review.mjs [probe names...]   (PORT=5404, OUT=a scratch folder, PREFIX= a name prefix for the stills)
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import { ENTRY_CLIMB, PINNED, TODAY, answer, installSetterApi } from './w2-setter2-mock.mjs';
@@ -10,6 +10,7 @@ const ROOT = '/Users/mathewbudnik/vektclimb/.claude/worktrees/glass-w2-setter2';
 const pw = createRequire(`${ROOT}/package.json`)(`${ROOT}/node_modules/playwright`);
 const PORT = process.env.PORT ?? '5404';
 const OUT = process.env.OUT ?? '/private/tmp/claude-501/s/093841890009/scratchpad/swarm/w2s2r';
+const PREFIX = process.env.PREFIX ?? '';
 fs.mkdirSync(OUT, { recursive: true });
 const T = 5000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -130,6 +131,21 @@ const katy = async (page) => {
     return body == null ? r.fulfill({ status: 404, body: '{}' }) : json(r, body);
   });
 };
+// The board with room to act: my stretch's fourth climb back in the pool (an empty place), stretch 2 not given to anyone.
+const boardFree = async (page) => {
+  await page.route(`**/api/setter/gyms/sst/day/${TODAY}`, (r) => {
+    if (r.request().method() !== 'GET') return json(r, {});
+    const day = answer(`/gyms/sst/day/${TODAY}`, new URLSearchParams());
+    day.walls = day.walls.map((w) => (w.id !== 'sst-w4505' ? w : { ...w, stretches: w.stretches.map((t) => (t.n === 1 ? { ...t, staffId: null } : t)), set: { ...w.set, climbs: w.set.climbs.map((c, i) => (i === 3 ? { ...c, claimedBy: null, stretch: null, pos: null } : c)) } }));
+    return json(r, day);
+  });
+};
+/** In the page: the wall labels on the setter map, by name, and the ones shown by their number. */
+const mapLabels = () => {
+  const els = [...document.querySelectorAll('[data-setter-label], g[data-label]')];
+  const name = (e) => e.getAttribute('title') ?? e.querySelector('title')?.textContent ?? e.querySelector('span, text')?.textContent.trim();
+  return { names: els.map(name), short: els.filter((e) => e.hasAttribute('data-short')).map((e) => `${name(e)} as "${e.querySelector('span, text')?.textContent.trim()}"`) };
+};
 // The entry climb made read only (stripped), for the entry sheet's footer.
 const stripped = async (page) => {
   await page.route(`**/api/setter/climbs/${ENTRY_CLIMB}`, (r) => json(r, { ...answer(`/climbs/${ENTRY_CLIMB}`, new URLSearchParams()), stripped: true }));
@@ -139,18 +155,20 @@ const stripped = async (page) => {
 const PROBES = {
   // item 5: the wall cards' Edit and Planned links on the gym list
   'overview-cards': { url: '/setter/sst?view=list', act: async (p) => { await p.locator('main').first().evaluate((m) => m.scrollTo(0, 700)); await sleep(500); },
-    check: async (p) => [await p.evaluate(lookOf, 'button[aria-label$=" settings"]'), await p.evaluate(lookOf, 'main a[href*="/plan"]')].join(' ; ') },
+    check: async (p) => [await p.evaluate(lookOf, 'button[aria-label$=" settings"]'), await p.evaluate(lookOf, 'main a[aria-label^="Board for"]')].join(' ; ') },
   'overview-edit': { url: '/setter/sst?view=list', act: click('button[aria-label$=" settings"]'), check: ev(closers) },
   // check 6 and item 10 on the maps
-  'map-on': { url: '/setter/sst', act: () => sleep(1500), check: ev(() => `labels ${document.querySelectorAll('[data-setter-label]').length}, old tab bar ${document.querySelectorAll('nav[aria-label="Main"], [data-tab], [data-log-anywhere]').length}, setter tabs ${document.querySelectorAll('[data-setter-tab]').length}`) },
+  'map-on': { url: '/setter/sst', act: () => sleep(1500), check: async (p) => { const l = await p.evaluate(mapLabels); return `labels ${l.names.length} (by number: ${l.short.join(', ') || 'none'}), old tab bar ${await p.evaluate(() => document.querySelectorAll('nav[aria-label="Main"], [data-tab], [data-log-anywhere]').length)}, setter tabs ${await p.evaluate(() => document.querySelectorAll('[data-setter-tab]').length)}`; } },
   'plan-walls': { url: `/setter/sst/plan?date=${TODAY}`, act: seq(click('[role="tab"]:has-text("Walls")'), () => sleep(1500)),
     check: async (p) => {
-      const shown = await p.$$eval('[data-setter-label]', (els) => els.map((e) => e.textContent.trim().split(/(?=[A-Z][a-z]{2} \d)/)[0]));
+      const l = await p.evaluate(mapLabels);
       await click('[aria-label="Pick walls on"] button:has-text("List")')(p);
       const all = await p.$$eval('[aria-label="Pick walls"] label', (els) => els.map((e) => e.innerText.split('\n')[0].trim()));
-      const missing = all.filter((n) => !shown.some((s) => s.startsWith(n)));
-      return `map labels ${shown.length} of ${all.length} walls; missing: ${missing.join(', ')}`;
+      const missing = all.filter((n) => !l.names.includes(n));
+      return `map labels ${l.names.length} of ${all.length} walls; by number: ${l.short.join(', ') || 'none'}; missing: ${missing.join(', ')}`;
     } },
+  'plan-walls-off': { url: `/setter/sst/plan?date=${TODAY}`, off: true, act: seq(click('[role="tab"]:has-text("Walls")'), () => sleep(1500)),
+    check: async (p) => { const l = await p.evaluate(mapLabels); return `switch off: map labels ${l.names.length}; by number: ${l.short.join(', ') || 'none'}`; } },
   'plan-day': { url: `/setter/sst/plan?date=${TODAY}`, act: click('details summary'), check: ev(() => [...document.querySelectorAll('[aria-label="Warnings"] button')].slice(0, 2).map((b) => b.innerText.slice(0, 70)).join(' | ') || 'no warnings') },
   // item 8
   'wall-turn': { url: `/setter/sst/wall/${PINNED}`, check: ev((turn) => ['Turn the wall left', 'Turn the wall right'].map((l) => {
@@ -173,10 +191,13 @@ const PROBES = {
   // item 2
   'add-climb': { url: ENTRY, act: click('[aria-label="Add one climb"]'), check: async (p) => `${await p.evaluate(closers)} | colour circles glass ${await p.$$eval('[role="group"][aria-label="Colour"] button', (b) => `${b.filter((x) => x.classList.contains('vekt-glass')).length}/${b.length}`)}` },
   // the board and its sheets
-  'board-pool': { url: `/setter/sst/day/${TODAY}`, act: click('[aria-label^="Place a slot in place"]'), check: async (p) => `${await p.evaluate(closers)} | glyph ✓ in sheet: ${await p.evaluate(() => ([...document.querySelectorAll('[data-sheet="setter"]')].at(-1)?.innerText ?? '').includes('✓'))}` },
+  'board-pool': { url: `/setter/sst/day/${TODAY}`, setup: boardFree, act: click('[aria-label^="Place a slot in place"]'),
+    check: async (p) => `${await p.evaluate(closers)} | rows: ${await p.evaluate(rowCensus, SHEET)} | glyph ✓ in sheet: ${await p.evaluate(() => ([...document.querySelectorAll('[data-sheet="setter"]')].at(-1)?.innerText ?? '').includes('✓'))} | first row: ${await p.evaluate(() => document.querySelector('[data-sheet="setter"] .vekt-glass-row')?.innerText.replace(/\s+/g, ' '))}` },
+  'board-pool-pick': { url: `/setter/sst/day/${TODAY}`, setup: boardFree, act: seq(click('[aria-label^="Place a slot in place"]'), click(`${SHEET} .vekt-glass-row:not([disabled])`)),
+    check: async (p) => `${await p.evaluate(closers)} | ${await p.evaluate(() => { const b = [...document.querySelectorAll('[data-sheet="setter"] button')].find((x) => x.textContent.includes('Back to the pool')); if (!b) return 'Back to the pool: not found'; const cs = getComputedStyle(b); return `Back to the pool: glass=${b.classList.contains('vekt-glass')} underline=${cs.textDecorationLine.includes('underline')} h=${Math.round(b.getBoundingClientRect().height)} icon=${Boolean(b.querySelector('svg'))}`; })}` },
+  'board-assign': { url: `/setter/sst/day/${TODAY}`, setup: boardFree, act: click('button:has-text("Assign…")'), check: async (p) => `${await p.evaluate(closers)} | rows: ${await p.evaluate(rowCensus, SHEET)} | ${await p.evaluate(() => [...document.querySelectorAll('[data-sheet="setter"] .vekt-glass-row')].map((r) => r.innerText.replace(/\s+/g, ' ')).join(' / '))}` },
   'board-publish': { url: `/setter/sst/day/${TODAY}`, act: click('button:has-text("Publish day")'), check: ev(closers) },
-  swap: { url: '/lab/preview/setter-b?s=swap', act: () => sleep(800), check: async (p) => `${await p.evaluate(closers)} | rows: ${await p.evaluate(rowCensus, SHEET)}` },
-  change: { url: '/lab/preview/setter-b?s=change', act: () => sleep(800), check: ev(closers) },
+  swap: { url: `/lab/preview/setter-b?s=swap&c=cl-sst-w4505-new-0&d=${TODAY}`, act: seq(() => sleep(800), click(`${SHEET} .vekt-glass-row`)), check: async (p) => `${await p.evaluate(closers)} | rows: ${await p.evaluate(rowCensus, SHEET)} | picked: ${await p.evaluate(() => document.querySelector('[data-sheet="setter"] .vekt-glass-row[aria-pressed="true"]')?.innerText.replace(/\s+/g, ' ') ?? 'none')}` },
   // live
   'tasks-edit': { url: '/setter/sst/tasks', act: click('button:has-text("Strip Zone 17")'), check: ev(closers) },
   notices: { url: '/setter/sst/tasks', act: click('button[aria-label^="Notices"]'), check: async (p) => `${await p.evaluate(closers)} | rows: ${await p.evaluate(rowCensus, SHEET)}` },
@@ -232,8 +253,7 @@ const PROBES = {
   'light-scheme': { url: '/setter/sst/colors', scheme: 'light', check: ev(() => `body bg ${getComputedStyle(document.body).backgroundColor}, main bg ${getComputedStyle(document.querySelector('main')).backgroundColor}, h1 ${getComputedStyle(document.querySelector('main h1')).color}`) },
   'climber-off': { url: '/?mapfirst=0', off: true, act: () => sleep(1500), check: ev(() => `map ${document.querySelectorAll('[data-wall-id], [data-zone-edge]').length} wall marks, tab bar ${document.querySelectorAll('nav[aria-label="Main"]').length}`) },
   // check 1: the approved mock-up's sheet and menu, for the side by side
-  'r9-sheet': { url: '/lab/halftone-map?v=r9&s=sheet', act: () => sleep(1500) },
-  'r9-menu': { url: '/lab/halftone-map?v=r9&s=menu', act: () => sleep(1500) },
+  'r9-you': { url: '/lab/halftone-map?v=r9&s=you', act: seq(() => sleep(1500), click('[data-control="you"]'), () => sleep(1500)) },
 };
 
 const want = process.argv.slice(2);
@@ -263,7 +283,7 @@ try {
     if (s.act) await s.act(page).catch((e) => errors.push(`act failed: ${String(e).split('\n')[0].slice(0, 140)}`));
     await sleep(400);
     const said = s.check ? await s.check(page).catch((e) => `check threw ${String(e).split('\n')[0].slice(0, 140)}`) : '';
-    await page.screenshot({ path: `${OUT}/${name}.jpg`, type: 'jpeg', quality: 80 });
+    await page.screenshot({ path: `${OUT}/${PREFIX}${name}.jpg`, type: 'jpeg', quality: 80 });
     const parts = [name, said, missed.length ? `not mocked: ${[...new Set(missed)].slice(0, 4).join(' ')}` : '', errors.length ? `errors: ${errors.slice(0, 3).join(' / ')}` : ''].filter(Boolean);
     console.log(parts.join(' | '));
     await ctx.close();
