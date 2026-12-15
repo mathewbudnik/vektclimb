@@ -23,9 +23,12 @@ describe('SheetRow leading', () => {
     expect(html.indexOf('data-chip')).toBeLessThan(html.indexOf('Comp Wall'));
   });
 
-  it('draws nothing extra without one', () => {
-    expect(renderToStaticMarkup(<SheetRow title="A" />)).not.toContain('shrink-0');
-    expect(renderToStaticMarkup(<SheetRow title="A" leading={null} />)).not.toContain('shrink-0');
+  it('draws nothing extra without one, or with a condition that is false', () => {
+    const plain = renderToStaticMarkup(<SheetRow title="A" />);
+    expect(plain).not.toContain('shrink-0');
+    expect(renderToStaticMarkup(<SheetRow title="A" leading={null} />)).toBe(plain);
+    const shown = false;
+    expect(renderToStaticMarkup(<SheetRow title="A" leading={shown && <i>V4</i>} />)).toBe(plain);
   });
 });
 

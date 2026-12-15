@@ -22,7 +22,8 @@
 //                    A 50 px row: title, quiet value, chevron. `sub` (text, or a node such as a line with a chip)
 //                    adds a second line (60 px). `checked` (true/false) puts a check circle at the end instead of the
 //                    chevron: a pick list, one row per choice. data-row={data}. `leading` is drawn before the title,
-//                    centred and never shrunk (a grade chip, an avatar). `attrs` ({ 'data-x': …, 'aria-label': …,
+//                    centred and never shrunk (a grade chip, an avatar); null, undefined or false draw nothing, so
+//                    `leading={cond && <Chip />}` works. `attrs` ({ 'data-x': …, 'aria-label': …,
 //                    role }) is spread onto the row's <button>: it may replace data-row, aria-pressed and type, never
 //                    the row's class or its handlers. Type RowAttrs.
 //   GlassTile        { name, onTap?(el), onHold?(el), fill?, label?, forced?, className?, style?, children }
@@ -217,7 +218,7 @@ export function SheetRow({ title, value, sub, checked, onTap, chevron = true, da
       {...rowLight}
       className={`vekt-glass-row flex w-full cursor-pointer items-center gap-3 px-4 text-left active:bg-white/[0.05] ${sub ? 'min-h-[60px] py-2' : 'h-[50px]'}`}
     >
-      {leading !== undefined && leading !== null && <span className="flex shrink-0 items-center">{leading}</span>}
+      {leading != null && leading !== false && <span className="flex shrink-0 items-center">{leading}</span>}
       {sub ? (
         <span className="min-w-0 flex-1">
           <span className="block text-[16px]">{title}</span>
