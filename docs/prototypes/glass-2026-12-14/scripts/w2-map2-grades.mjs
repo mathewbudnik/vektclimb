@@ -10,6 +10,8 @@ import { BASE, SST, context, launch, mock, sleep } from './w2-map2-lib.mjs';
 const OUT = process.argv[2] ?? '/private/tmp/claude-501/s/093841890009/scratchpad/swarm/w2-map2/grades';
 const FMT = process.argv[3] ?? 'png';
 const ONLY = process.argv[4] ? new Set(process.argv[4].split(',')) : null;
+/** Wheel steps past the first chips to the `near` still (env FURTHER, default 2). */
+const FURTHER = Number(process.env.FURTHER ?? 2);
 fs.mkdirSync(OUT, { recursive: true });
 const STRUCTURES = ['Arch', 'Wave Wall', 'Hummingbird', 'Pearl', 'Geo', 'Comp Wall'];
 /** Each structure's region in the fixture (its walls carry Plastic's own names, "Zone 4"...). */
@@ -76,15 +78,16 @@ for (const s of STRUCTURES) {
     for (let step = 0; step <= 16; step++) {
       const g = await look(page, { marks: side.marks, names: side.names, counts: side.counts }, ids);
       if (first < 0 && g.own > 0) first = step;
-      const take = first >= 0 && (step === first || step === first + 2);
+      // Every step from the first chips to FURTHER steps nearer gets a line of checks; the first and the last a still too.
+      const take = first >= 0 && step <= first + FURTHER;
       if (take) {
-        const name = `${label}-${slug(s)}-${step === first ? 'first' : 'near'}`;
-        await page.screenshot({ path: `${OUT}/${name}.${FMT}`, ...(FMT === 'jpg' ? { type: 'jpeg', quality: 82 } : {}) });
+        const name = `${label}-${slug(s)}-${step === first ? 'first' : step === first + FURTHER ? 'near' : `step${step}`}`;
+        if (step === first || step === first + FURTHER) await page.screenshot({ path: `${OUT}/${name}.${FMT}`, ...(FMT === 'jpg' ? { type: 'jpeg', quality: 82 } : {}) });
         const { centre, ...rest } = g;
         lines.push(`${name} (wheel steps ${step}): ${JSON.stringify(rest)}`);
         console.log(lines[lines.length - 1]);
       }
-      if (first >= 0 && step >= first + 2) break;
+      if (first >= 0 && step >= first + FURTHER) break;
       await page.mouse.move(...g.centre);
       await page.mouse.wheel(0, -120);
       await sleep(900);

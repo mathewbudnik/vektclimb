@@ -104,7 +104,8 @@ async function mapPage(path = '/?mapfirst=1', popularity = null) {
   return { ctx, page };
 }
 
-if (want('rest') || want('zoom-*') || want('close-*') || want('arch-sheet')) {
+const wantSome = (prefix) => !ONLY || [...ONLY].some((o) => o.startsWith(prefix));
+if (want('rest') || wantSome('zoom-') || wantSome('close-') || want('arch-sheet')) {
   const { ctx, page } = await mapPage();
   if (want('rest')) await shot(page, 'rest');
   for (const s of STRUCTURES) {
