@@ -16,6 +16,8 @@ export type CameraHandle = {
   set(c: Camera): void;
   /** Ease to a camera, any of whose fields may be left as they are. Instant under reduced motion. */
   tween(to: Partial<Camera>, opts: { duration: number; ease: gsap.EaseString | gsap.EaseFunction }): gsap.core.Tween;
+  /** How many pointers (fingers, a mouse button) are down on the map, as far as it knows. */
+  held(): number;
 };
 
 type Options = {
@@ -195,6 +197,7 @@ export function useCamera(options: Options) {
         tw.current = t;
         return t;
       },
+      held: () => g.current.pointers.size,
     };
     return self;
     // The handle is stable; everything it reads lives in refs.
@@ -255,7 +258,9 @@ export function useCamera(options: Options) {
     const s = g.current;
     // A first finger (isPrimary) means every earlier one of its kind has lifted, whether or not the map heard the lift.
     if (e.isPrimary) for (const [id, kind] of [...s.kinds]) if (id !== e.pointerId && kind === e.pointerType) lose(id);
-    if (tw.current?.isActive()) stop();
+    // Any glide in flight stops under the finger, one that has not drawn its first frame too (GSAP calls it inactive until
+    // then): left running, it turned or zoomed the map under the press and redrew the marks away from under it.
+    if (tw.current) stop();
     if (s.pointers.size === 0) s.rect = null;
     s.pointers.set(e.pointerId, local(e));
     s.kinds.set(e.pointerId, e.pointerType);

@@ -54,6 +54,7 @@ function camera(): CameraHandle & { calls: Array<{ k?: number; duration: number 
       calls.push({ k: to.k, duration: o.duration });
       return gsap.to({}, { duration: 0 });
     },
+    held: () => 0,
   };
 }
 
@@ -73,6 +74,7 @@ function movingCamera(start: Camera, heading: Camera | null = null) {
       now = { ...now, k: (now.k + target.k) / 2 };
       return gsap.to({}, { duration: 0 });
     },
+    held: () => 0,
   };
   return cam;
 }

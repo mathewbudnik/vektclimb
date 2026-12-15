@@ -224,6 +224,30 @@ test('with no touch after it, the browser lift that lands on a sheet over a remo
   await mousePanIsOnePointer(page, start);
 });
 
+test('a press that lands while a zoom waits for its sharp redraw keeps its mark until it lifts', async ({ page }) => {
+  await serve(page);
+  await open(page);
+  // Out to the whole gym with the wheel: the stretched stage shows it at once, and the sharp redraw, which takes every
+  // mark off at the gym view, waits for a pause (the wheel settles after 140 ms, the redraw 220 ms later).
+  const vp = (await page.locator('[data-map-viewport]').boundingBox())!;
+  await page.mouse.move(vp.x + vp.width / 2, vp.y + vp.height / 2);
+  await page.mouse.wheel(0, 900);
+  await page.waitForTimeout(180);
+  // A press on a mark still drawn, inside that wait. It does not move, so nothing it does cancels the redraw.
+  const at = await downOnMark(page, 907);
+  expect(at).not.toBeNull();
+  await page.waitForTimeout(600);
+  // Redrawn under the finger, the mark (and the lift with it) would be gone; it stays until the finger lifts.
+  expect(await page.evaluate(() => document.querySelector('[data-held]')?.isConnected ?? false)).toBe(true);
+  await page.evaluate(({ x, y }) => {
+    document.querySelector('[data-held]')!.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 907, pointerType: 'touch', isPrimary: true, bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, button: 0, buttons: 0 }));
+  }, at!);
+  // Then the redraw comes: the gym view, its marks off.
+  await expect(page.locator('[data-map-overlay]')).toHaveAttribute('data-map-overlay', 'gym', { timeout: 2000 });
+  await expect(page.locator('[data-chip-hit]')).toHaveCount(0);
+  await expect(page.locator('[data-petal-menu]')).toHaveCount(0);
+});
+
 test('a finger whose lift never comes is let go when the next first finger goes down', async ({ page }) => {
   await serve(page);
   const { cdp, start, control } = await open(page);

@@ -289,3 +289,27 @@ describe('a finger whose lift the map missed', () => {
     expect(t.onTap).not.toHaveBeenCalled();
   });
 });
+
+describe('a press on the map holds it still', () => {
+  it('stops a glide that has not drawn its first frame yet', () => {
+    // GSAP calls a new tween inactive until its first tick: a press in that frame used to leave it running, so the map
+    // turned or zoomed under the finger and redrew its marks away from under it.
+    const t = setup(false, false);
+    const start = t.handle.get();
+    t.handle.tween({ cx: start.cx + 400 }, { duration: 1, ease: 'none' });
+    expect(t.handle.rest().cx).toBe(start.cx + 400);
+    t.bind.onPointerDown(ev(1, 100, 200, floor, 'pointerdown', { isPrimary: true }));
+    expect(t.handle.rest().cx).toBe(start.cx);
+  });
+
+  it('says how many pointers it holds, for a redraw that must wait for them', () => {
+    const t = setup(false);
+    expect(t.handle.held()).toBe(0);
+    t.bind.onPointerDown(ev(1, 100, 200, floor, 'pointerdown', { isPrimary: true }));
+    t.bind.onPointerDown(ev(2, 150, 260, floor, 'pointerdown'));
+    expect(t.handle.held()).toBe(2);
+    t.bind.onPointerUp(ev(2, 150, 260, floor));
+    t.bind.onPointerUp(ev(1, 100, 200, floor));
+    expect(t.handle.held()).toBe(0);
+  });
+});
