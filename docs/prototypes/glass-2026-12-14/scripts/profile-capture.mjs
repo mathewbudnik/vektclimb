@@ -106,8 +106,8 @@ const lena = (s) => ({
 const json = (r, body, status = 200) => r.fulfill({ status, contentType: 'application/json', body: typeof body === 'string' ? body : JSON.stringify(body) });
 const b = await pw.chromium.launch({ args: ['--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist'] });
 
-async function open(url, { signedIn = true } = {}) {
-  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+async function open(url, { signedIn = true, viewport = { width: 390, height: 844 }, reducedMotion = 'no-preference' } = {}) {
+  const ctx = await b.newContext({ viewport, deviceScaleFactor: 2, reducedMotion });
   const page = await ctx.newPage();
   const state = { following: false, bumped: false };
   page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && errors.push(`${url}: ${m.text()}`));
@@ -147,9 +147,9 @@ const settle = async (page, extra = 900) => {
   await page.evaluate(() => document.fonts.ready);
   await sleep(extra);
 };
-const shot = async (page, name) => {
+const shot = async (page, name, quality = 82) => {
   const path = `${OUT}/${name}.jpg`;
-  await page.screenshot({ path, type: 'jpeg', quality: 82 });
+  await page.screenshot({ path, type: 'jpeg', quality });
   return path;
 };
 /** The sheet's scrolling box (GlassSheet's body). */
@@ -184,8 +184,8 @@ try {
       return {
         detent: sheet.getAttribute('data-detent'),
         top: Math.round(sheet.getBoundingClientRect().top),
-        titleWeight: cs('[data-sheet="profile"] h2.type-title').fontWeight,
-        titleFamily: cs('[data-sheet="profile"] h2.type-title').fontFamily,
+        title: `${cs('[data-sheet="profile"] h2').fontSize} ${cs('[data-sheet="profile"] h2').fontWeight}`,
+        titleFamily: cs('[data-sheet="profile"] h2').fontFamily,
         numberWeight: cs('[data-profile-stat] .type-number').fontWeight,
         numbers: [...document.querySelectorAll('[data-profile-stat] .type-number')].map((e) => e.textContent).join(' '),
         level: document.querySelector('[data-profile-level]')?.textContent,
@@ -196,7 +196,8 @@ try {
       };
     });
     check('profile opens full', s.detent === 'full' && Math.abs(s.top - 844 * 0.07) < 4, `${s.detent}, top ${s.top}`);
-    check('name title weight 800 in Bricolage', s.titleWeight === '800' && /Bricolage/.test(s.titleFamily), `${s.titleWeight}, ${s.titleFamily.slice(0, 24)}`);
+    // The You sheet's header (R7 YouSheet, the shell's mapfirst/YouSheet.tsx): name 20 px at font-extrabold (600 here).
+    check("name set as the You sheet's header: 20px, 600, Bricolage", s.title === '20px 600' && /Bricolage/.test(s.titleFamily), `${s.title}, ${s.titleFamily.slice(0, 24)}`);
     check('big numbers weight 800', s.numberWeight === '800', s.numberWeight);
     check('three numbers', s.numbers.split(' ').length === 3, s.numbers);
     check('level and XP row', /Level 7/.test(s.level ?? '') && /480 XP to level 8/.test(s.level ?? ''), s.level);
@@ -205,6 +206,39 @@ try {
     check('nothing parked shows', !s.parked);
     check('no old tab bar', !s.oldChrome);
     await shot(page, 'me-full');
+    // The helix in its frame: the whole frame, then a tap unravels it into bars with a skill's next step, a tap winds
+    // it back (not Escape: under the shell's host, Escape closes the sheet).
+    await scrollToEl(page, 'profile', '[data-helix-frame]', 10);
+    await sleep(700);
+    const frame = await page.$eval('[data-helix-frame]', (f) => {
+      const r = f.getBoundingClientRect();
+      return { top: Math.round(r.top), bottom: Math.round(r.bottom), h: Math.round(r.height), w: Math.round(r.width) };
+    });
+    check('the whole helix frame on screen', frame.top >= 0 && frame.bottom <= 844, `${frame.w}x${frame.h}, ${frame.top} to ${frame.bottom}`);
+    await shot(page, 'me-helix');
+    await page.click('[data-helix-frame] [data-dna-helix]');
+    await page.waitForSelector('[data-helix-frame] [data-climber-dna][data-dna-view="bars"]');
+    await sleep(800);
+    const bars = await page.$$eval('[data-helix-frame] [data-dna-bar]', (els) => els.length);
+    await page.click('[data-dna-bar="holds-crimp"]');
+    await sleep(500);
+    const card = (await page.$eval('[data-dna-card]', (e) => e.textContent)) ?? '';
+    check("a tap unravels 18 bars; a bar names a skill's next step", bars === 18 && card.includes('2 of 3 V5 sends to reach Crimp V5'), `${bars} bars; "${card.slice(0, 90)}"`);
+    const spill = await page.evaluate(() => {
+      const f = document.querySelector('[data-helix-frame]').getBoundingClientRect();
+      return [...document.querySelectorAll('[data-helix-frame] *')]
+        .filter((e) => {
+          const r = e.getBoundingClientRect();
+          return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden' && (r.left < f.left - 0.5 || r.right > f.right + 0.5);
+        })
+        .map((e) => `${e.tagName.toLowerCase()}${[...e.attributes].filter((a) => a.name.startsWith('data-')).map((a) => `[${a.name}]`).join('')}`);
+    });
+    check('nothing spills out of the helix frame sideways', spill.length === 0, spill.slice(0, 4).join(' ') || 'none');
+    await scrollToEl(page, 'profile', '[data-dna-card]', 330);
+    await shot(page, 'me-helix-bars');
+    await page.click('[data-dna-wind]');
+    await page.waitForSelector('[data-helix-frame] [data-climber-dna][data-dna-view="helix"]');
+    check('a tap on wind puts the helix back', true);
     await scrollToEl(page, 'profile', '[data-row="stat-sends"]', 70);
     check('level row folds away on scroll', (await page.$('[data-profile-level][data-collapsed]')) !== null);
     await shot(page, 'me-stats');
@@ -231,6 +265,10 @@ try {
     await sleep(500);
     const after = await page.$eval(scroller('profile'), (el) => el.scrollTop);
     check('Back returns to the same scroll', Math.abs(after - before) <= 2, `${before} -> ${after}`);
+    await page.click('[data-row="sessions-all"]');
+    await sleep(400);
+    const all = await page.evaluate(() => ({ rows: document.querySelectorAll('[data-row^="session-"]').length, more: !!document.querySelector('[data-row="sessions-all"]') }));
+    check('Show all lists all 9 sessions', all.rows === 9 && !all.more, `${all.rows} rows, Show all ${all.more ? 'still there' : 'gone'}`);
     await page.click('[data-sheet="profile"] [data-control="close"]');
     await sleep(700);
     check('Close closes the sheet', (await page.$('[data-profile-preview][data-closed]')) !== null && (await page.$('[data-sheet]')) === null);
@@ -243,6 +281,45 @@ try {
     const top = await page.$eval('[data-sheet="profile"]', (el) => Math.round(el.getBoundingClientRect().top));
     check('half detent', Math.abs(top - 844 * 0.48) < 4, `top ${top}`);
     await shot(page, 'me-half');
+    await ctx.close();
+  }
+  // Desktop, 1280x800: the same sheet (the kit sets its width), the helix frame at its taller lg height.
+  {
+    const { ctx, page } = await open('/lab/preview/profile', { viewport: { width: 1280, height: 800 } });
+    await page.waitForSelector('[data-sheet="profile"] [data-profile-stats]');
+    await page.waitForSelector('[data-dna-helix] canvas', { timeout: 15000 }).catch(() => check('desktop: helix canvas drawn', false));
+    await settle(page, 1600);
+    const d = await page.evaluate(() => {
+      const sheet = document.querySelector('[data-sheet="profile"]').getBoundingClientRect();
+      const f = document.querySelector('[data-helix-frame]').getBoundingClientRect();
+      return { sheet: `${Math.round(sheet.left)} to ${Math.round(sheet.right)}`, frame: Math.round(f.height) };
+    });
+    check('desktop: the helix frame at its lg height (520)', d.frame >= 520, `sheet x ${d.sheet}, frame ${d.frame}px`);
+    await shot(page, 'me-desktop', 70);
+    await ctx.close();
+  }
+  // Reduced motion: a pushed page fades in place, with no slide.
+  {
+    const { ctx, page } = await open('/lab/preview/profile', { reducedMotion: 'reduce' });
+    await page.waitForSelector(`[data-row="session-${MY_ID}"]`);
+    await settle(page, 600);
+    await scrollToEl(page, 'profile', `[data-row="session-${MY_ID}"]`, 200);
+    await page.click(`[data-row="session-${MY_ID}"]`);
+    const xs = [];
+    for (let i = 0; i < 14; i++) {
+      xs.push(
+        await page.evaluate(() => {
+          const el = document.querySelector('[data-sheet-page="2"]');
+          if (!el) return null;
+          const t = getComputedStyle(el).transform;
+          return t === 'none' ? 0 : new DOMMatrix(t).m41;
+        }),
+      );
+      await sleep(20);
+    }
+    const seen = xs.filter((x) => x !== null);
+    check('reduced motion: the pushed page does not slide', seen.length > 0 && seen.every((x) => Math.abs(x) < 0.5), `x ${seen.map((x) => x.toFixed(1)).join(' ')}`);
+    await page.waitForSelector('[data-sheet-page="2"] [data-session-sheet]');
     await ctx.close();
   }
   // 2. Another climber: Follow, then Following.
@@ -271,6 +348,8 @@ try {
     await settle(page);
     const top = await page.$eval('[data-sheet="session"]', (el) => Math.round(el.getBoundingClientRect().top));
     check('session sheet opens half', Math.abs(top - 844 * 0.48) < 4, `top ${top}`);
+    const st = await page.$eval('[data-sheet="session"] h2', (e) => `${getComputedStyle(e).fontSize} ${getComputedStyle(e).fontWeight}`);
+    check('session title is a sheet title (type-title, 28px 800)', st === '28px 800', st);
     const clipped = await page.$$eval('[data-session-stats] .type-caption', (els) => els.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent));
     check('no stat label cut off', clipped.length === 0, clipped.join(', ') || 'none');
     await shot(page, 'session-half');
