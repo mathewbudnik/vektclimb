@@ -7,6 +7,12 @@ describe('wallPaint', () => {
     expect(wallPaint('sst', 'Zone 15').base).toEqual(wallPaint('sst', 'Arch').base);
     expect(wallPaint('sst', 'Zone 6').base).not.toEqual(wallPaint('sst', 'Zone 15').base);
   });
+  it('keeps the live paint values and gives Katy and Memorial the plain fallback', () => {
+    expect(wallPaint('sst', 'Zone 6').base).toEqual(['#658591', '#4B6670']);
+    expect(wallPaint('sst', 'Zone 15').base).toEqual(['#559A8D', '#487B6C']);
+    expect(wallPaint('sst', 'Starboard').base).toEqual(['#DDE2DE', '#D9D9D0']);
+    expect(wallPaint('katy', 'Zone 6')).toEqual(wallPaint('memorial', 'Zone 6'));
+  });
   it('keeps Pearl and gyms with no colourway free of shapes', () => {
     expect(faceShapes(wallPaint('sst', 'Portside'), '0.0', 200)).toEqual([]);
     expect(faceShapes(wallPaint('memorial', 'Zone 6'), '0.0', 200)).toEqual([]);
