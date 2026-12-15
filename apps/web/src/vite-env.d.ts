@@ -2,6 +2,8 @@
 
 interface ImportMetaEnv {
   readonly VITE_API_BASE?: string;
+  /** "1" in the live deploy: the map-first app starts on (map/mapFirst.ts). */
+  readonly VITE_MAPFIRST_DEFAULT?: string;
   /** Google's iOS OAuth client ID for the native sign-in sheet (com.vektclimb.app). */
   readonly VITE_GOOGLE_IOS_CLIENT_ID?: string;
 }
