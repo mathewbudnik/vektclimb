@@ -12,7 +12,7 @@ import { FeedbackTab } from './data/FeedbackTab';
 import { dayLabel } from './calendar';
 import { gradeLabel } from './grades';
 import { RemixIcon } from '../design/remixIcons';
-import { caption, chip, glassLink, input, Segmented, sectionTitle } from './fields';
+import { caption, ChevronName, chip, glassLink, input, Segmented, sectionTitle } from './fields';
 import { Note, SetterShell } from './SetterShell';
 import { GapLines, SpreadChart } from './SpreadChart';
 import { Swatch } from './Swatch';
@@ -248,9 +248,7 @@ const COLUMNS: { key: SortKey | null; label: string; num?: boolean }[] = [
 const cell = 'whitespace-nowrap border-b border-hair px-3 py-2 text-[14px]';
 const stickyHead = 'sticky left-0 z-10';
 /** The first column at 390 px: it stays put while the rest scrolls, and a long name wraps instead of being cut off. */
-const firstCol = 'sticky left-0 z-10 min-w-[7.5rem] max-w-[9.5rem] border-b border-hair bg-bg px-3 py-2 text-left text-[14px] font-semibold break-words';
-/** A wall name that opens the climb: the name and a chevron, no underline. */
-const cellLink = 'inline-flex items-center gap-0.5';
+const firstCol = 'sticky left-0 z-10 min-w-[9.5rem] max-w-[10rem] border-b border-hair bg-bg px-3 py-2 text-left text-[14px] font-semibold break-words';
 
 function ClimbRow({ slug, c, colors }: { slug: string; c: ReportClimbRow; colors: SetterColor[] }) {
   return (
@@ -258,9 +256,8 @@ function ClimbRow({ slug, c, colors }: { slug: string; c: ReportClimbRow; colors
       <th scope="row" className={firstCol}>
         {/* The editor opens a setter climb; a climb that came from Plastic has none, so it has no link. */}
         {c.setterClimbId ? (
-          <Link to={`/setter/${slug}/climb/${c.setterClimbId}`} className={cellLink}>
-            {wallLabel(slug, c.wallName)}
-            <RemixIcon name="arrowRightS" className="size-4 shrink-0 text-[#6F6E76]" />
+          <Link to={`/setter/${slug}/climb/${c.setterClimbId}`}>
+            <ChevronName text={wallLabel(slug, c.wallName)} />
           </Link>
         ) : (
           wallLabel(slug, c.wallName)

@@ -43,6 +43,22 @@ export const tab =
 /** A link in a glass button's clothes (CSS only: it brightens under the finger). */
 export const glassLink =
   'vekt-glass inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold active:!bg-[var(--gk-fill-press)]';
+/**
+ * A name in a table cell that opens something: the name and a chevron, no underline. The last word and the chevron
+ * don't part when a long name wraps (a no-break space doesn't hold an icon to a word, nowrap does).
+ */
+export function ChevronName({ text }: { text: string }) {
+  const cut = text.lastIndexOf(' ') + 1;
+  return (
+    <>
+      {text.slice(0, cut)}
+      <span className="whitespace-nowrap">
+        {text.slice(cut)}
+        <RemixIcon name="arrowRightS" className="ml-0.5 inline size-4 align-[-3px] text-[#6F6E76]" />
+      </span>
+    </>
+  );
+}
 /** The one filled action, as a link. */
 export const fillLink = 'vekt-glass vekt-glass-fill inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold active:!bg-[var(--setter-accent-press)]';
 

@@ -7,7 +7,7 @@ import { feedbackLean, type FeedbackClimb, type SetterColor, type SetterTag } fr
 import { wallLabel } from '../api';
 import { csvHref, useFeedback } from '../apiData';
 import { RemixIcon } from '../../design/remixIcons';
-import { glassLink, Segmented } from '../fields';
+import { ChevronName, glassLink, Segmented } from '../fields';
 import { gradeLabel } from '../grades';
 import { Swatch } from '../Swatch';
 import { useGymTags } from '../apiTags';
@@ -51,8 +51,7 @@ function Row({ slug, c, colors, tags }: { slug: string; c: FeedbackClimb; colors
           </span>
           {c.setterClimbId ? (
             <Link to={`/setter/${slug}/climb/${c.setterClimbId}`} className="min-w-0">
-              {title}
-              <RemixIcon name="arrowRightS" className="ml-0.5 inline size-4 align-[-3px] text-[#6F6E76]" />
+              <ChevronName text={title} />
             </Link>
           ) : (
             <span className="min-w-0">{title}</span>
