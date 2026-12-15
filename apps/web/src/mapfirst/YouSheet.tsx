@@ -102,7 +102,7 @@ export function YouSheet({ onClose }: { onClose: () => void }) {
   if (me.isPending) body = <p className="type-body mt-5 px-5 text-[#9A99A2]" aria-busy="true">Loading</p>;
   else if (me.isError) body = <Prompt text="Couldn't load your profile." action="Try again" onAction={() => void me.refetch()} />;
   else if (!user) body = <Prompt text="Sign in to keep your sends, your projects and your profile." action="Sign in" onAction={() => go('/onboarding')} />;
-  else if (!ready) body = <Prompt text="Finish your profile to log sends and see your profile." action="Finish profile" onAction={() => go('/onboarding')} />;
+  else if (!ready) body = <Prompt text="Finish your profile to log climbs." action="Finish profile" onAction={() => go('/onboarding')} />;
   else
     body = (
       <>
