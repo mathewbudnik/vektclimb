@@ -102,7 +102,7 @@ describe('my profile: the You sheet', () => {
 
   it('styles the DNA from its frame: the style name at 800, Wind it up as a glass pill, never underlined', () => {
     const html = render(<ProfileBody {...NAV} />, full());
-    const frame = html.match(/<section data-helix-frame[^>]*class="([^"]+)"/)![1].replace(/&amp;/g, '&');
+    const frame = (html.match(/<section data-helix-frame[^>]*class="([^"]+)"/)?.[1] ?? '').replace(/&amp;/g, '&');
     expect(frame).toContain('[&_[data-dna-style]]:[font-weight:800]');
     expect(frame).toContain('[&_button.underline]:no-underline');
     expect(frame).toContain('[&_button.underline]:rounded-full');
