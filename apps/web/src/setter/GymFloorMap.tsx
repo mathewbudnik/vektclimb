@@ -594,13 +594,14 @@ export function overlayLayout(
 
 function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, selectedWallId = null, selectedClimbId = null, onClimb, chips = true, ageToneOf, now = Date.now(), className = '' }: Props & { climber: GymPayload }) {
   const reduced = useReducedMotion() ?? false;
-  // The climber map's walls that the setter's floor has (it leaves retired walls out), with no climbs: the setter's
+  // The climber map's walls that the setter's floor has (it leaves retired walls out), with their climbs: a wall with
+  // none up recedes, as on the climber map. The map draws no chips of its own here (rowMarks, chipsOff); the setter's
   // own climbs are drawn over it. Keyed on the walls alone, so a refetch or a filter that keeps them doesn't send the
   // camera home (GymMap fits the gym again whenever its payload changes).
   const ids = floor.walls.map((w) => w.id).join(' ');
   const payload = useMemo<GymPayload>(() => {
     const keep = new Set(ids.split(' '));
-    return { ...climber, walls: climber.walls.filter((w) => keep.has(w.id)), climbs: [] };
+    return { ...climber, walls: climber.walls.filter((w) => keep.has(w.id)), climbs: climber.climbs.filter((c) => keep.has(c.wallId)) };
   }, [climber, ids]);
   const walls = useMemo<Stood[]>(() => {
     const height = new Map(payload.walls.map((w) => [w.id, w.prism.height]));
@@ -672,7 +673,7 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
               className="pointer-events-auto absolute flex -translate-x-1/2 -translate-y-full cursor-pointer flex-col items-center pb-1 leading-none whitespace-nowrap"
               style={{ left: at[0], top: at[1], textShadow: HALO, zIndex: id === selectedWallId ? 6 : 5 }}
             >
-              <span className={`text-[12px] font-semibold ${on ? 'rounded-full bg-[#79C1B4] px-1.5 py-[3px] text-[#0E1F1C] [text-shadow:none]' : ''}`} style={on ? undefined : { color: NAME_INK }}>
+              <span className="text-[12px] font-semibold" style={{ color: on ? ACCENT : NAME_INK }}>
                 {nameOf(wall.name)}
               </span>
               {lines > 1 && <span className="mt-[3px] text-[10px] text-[#9A99A2]">{wall.setDate == null ? 'Nothing up' : shortDate(wall.setDate)}</span>}
@@ -706,6 +707,7 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
           onSelectClimb={onClimb ? tapClimb : undefined}
           view="individual"
           rowMarks
+          chipsOff
           bare
           paint={MAP_FIRST_PAINT}
           fill
