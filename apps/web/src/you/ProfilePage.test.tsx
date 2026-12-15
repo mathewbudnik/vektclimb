@@ -119,7 +119,8 @@ describe('my profile', () => {
     qc.setQueryData(PROFILE_KEY, { level: 7, xp: 4420, xpToNext: 480, titles: ['SLAB II'] } as Profile);
     const html = render(<ProfileHeader collapsed={false} onClose={() => {}} />, qc);
     const t = text(html);
-    expect(html).toMatch(/<h2 class="type-title truncate">Mathew<\/h2>/);
+    // The You sheet's header (R7, mapfirst/YouSheet.tsx): the name at 20 px, so You and Profile read as one header.
+    expect(html).toMatch(/<h2 class="truncate text-\[20px\] leading-tight font-extrabold">Mathew<\/h2>/);
     expect(t).toContain('Silver Street');
     expect(html).toContain('data-profile-level="7"');
     expect(t).toContain('Level 7 480 XP to level 8');
@@ -133,7 +134,7 @@ describe('my profile', () => {
     expect(render(<ProfileHeader collapsed={false} onClose={() => {}} />, client())).toMatch(/rounded-full[^"]*font-semibold">M<\/span>/);
     const out = render(<ProfileHeader collapsed={false} onClose={() => {}} />, client(null));
     expect(out).toMatch(/rounded-full[^"]*font-semibold"><svg/);
-    expect(out).toMatch(/<h2 class="type-title truncate">You<\/h2>/);
+    expect(out).toMatch(/<h2 class="truncate text-\[20px\] leading-tight font-extrabold">You<\/h2>/);
   });
 
   it('folds the level row away when the page has scrolled', () => {

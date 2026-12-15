@@ -28,17 +28,20 @@ export function Initial({ name }: { name: string | null }) {
 /**
  * A sheet page's header: the title and one quiet line, Close at the end; an optional lead (the avatar) before the title.
  * A page pushed inside the sheet has Back in the lead's place, in one row as the climb sheet's pushed pages have it.
+ * A person's page (`person`) sets the name and gym as the You sheet's header does (R7's YouSheet, the shell's
+ * mapfirst/YouSheet.tsx: 20 px name), so You, its Profile row and another climber read as one header; other pages
+ * take the sheet title (type-title).
  */
-export function PageHeader({ lead, title, sub, onBack, onClose, children }: { lead?: ReactNode; title: ReactNode; sub?: ReactNode; onBack?: () => void; onClose: () => void; children?: ReactNode }) {
+export function PageHeader({ lead, title, sub, person = false, onBack, onClose, children }: { lead?: ReactNode; title: ReactNode; sub?: ReactNode; person?: boolean; onBack?: () => void; onClose: () => void; children?: ReactNode }) {
   const start = onBack ? <SheetHeadButton name="back" icon="arrowLeftS" label="Back" onTap={onBack} /> : lead;
   return (
     <div data-sheet-header>
       <div className={`flex gap-3 px-5 pt-3 pb-1 ${start ? 'items-center' : 'items-start'}`}>
         {start}
         <div className="min-w-0 flex-1">
-          <h2 className="type-title truncate">{title}</h2>
+          <h2 className={person ? 'truncate text-[20px] leading-tight font-extrabold' : 'type-title truncate'}>{title}</h2>
           {sub ? (
-            <p className="mt-0.5 truncate text-[15px]" style={{ color: MUTED }}>
+            <p className={person ? 'truncate text-[14px]' : 'mt-0.5 truncate text-[15px]'} style={{ color: MUTED }}>
               {sub}
             </p>
           ) : null}

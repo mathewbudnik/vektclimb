@@ -65,7 +65,7 @@ function MyHeader({ collapsed, onBack, onClose }: Omit<HeaderProps, 'userId'>) {
   const profile = useProfile(user?.profileComplete === true && gameOn);
   const name = user ? user.displayName : me.isPending ? '' : 'You';
   return (
-    <PageHeader lead={<Initial name={user || me.isPending ? name : null} />} title={name || ' '} sub={info.name} onBack={onBack} onClose={onClose}>
+    <PageHeader person lead={<Initial name={user || me.isPending ? name : null} />} title={name || ' '} sub={info.name} onBack={onBack} onClose={onClose}>
       {gameOn && profile.data && <LevelRow level={profile.data.level} xpToNext={profile.data.xpToNext} collapsed={collapsed} />}
     </PageHeader>
   );
@@ -115,7 +115,7 @@ function ClimberHeader({ userId, onBack, onClose }: { userId: string; onBack?: (
   const p = q.data ?? null;
   const last = p?.climbing?.sessions[0];
   const sub = !p ? undefined : p.climbing === null ? 'Private account' : last ? `Last climbed ${monthDay(last.day)} at ${gymInfo(last.gym).name}` : undefined;
-  return <PageHeader lead={<Initial name={p?.name ?? ''} />} title={p ? p.name : q.isPending ? ' ' : 'Climber'} sub={sub} onBack={onBack} onClose={onClose} />;
+  return <PageHeader person lead={<Initial name={p?.name ?? ''} />} title={p ? p.name : q.isPending ? ' ' : 'Climber'} sub={sub} onBack={onBack} onClose={onClose} />;
 }
 
 // ----- body -----

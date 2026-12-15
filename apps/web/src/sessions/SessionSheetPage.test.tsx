@@ -69,7 +69,9 @@ const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, 
 
 describe('session sheet', () => {
   it('heads with the day, the gym, the start time and the time at the gym', () => {
-    const t = text(render(<SessionHeader id={ID} onClose={() => {}} />, client(detail())));
+    const html = render(<SessionHeader id={ID} onClose={() => {}} />, client(detail()));
+    expect(html).toContain('<h2 class="type-title truncate">'); // a page title, as the climb and gym sheets have
+    const t = text(html);
     expect(t).toContain('Tuesday, Dec 1 Silver Street · 6:12 PM · 1h 42m');
     expect(sessionWhen({ gym: 'memorial', startAt: START, minutes: null })).toBe('Memorial City · 6:12 PM');
   });
