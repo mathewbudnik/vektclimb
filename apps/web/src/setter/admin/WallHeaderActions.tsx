@@ -63,7 +63,6 @@ export function DeleteSheet({ set, wallName, onDone, onClose }: { set: SetterSet
       </Field>
       {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
       <div className="flex gap-2">
-        <Btn onClick={onClose}>Cancel</Btn>
         <Btn kind="danger" className="flex-1" disabled={busy || typed.trim().toLowerCase() !== DELETE_WORD} onClick={() => void go()}>
           {words.title}
         </Btn>

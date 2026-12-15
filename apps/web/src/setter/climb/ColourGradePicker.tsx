@@ -1,6 +1,12 @@
 // Plastic's "Select colour & grade": a row of colour circles (UD, undecided, first) and a row of grades (V? first), each
-// one tap. On a phone each row scrolls sideways; on a laptop they wrap, so nothing sits out of reach of a mouse. Used by the add-a-climb dialog and by the climb sheet's colour + grade row.
+// one tap. On a phone each row scrolls sideways; on a laptop they wrap, so nothing sits out of reach of a mouse. Used by
+// the add-a-climb dialog and by the climb sheet's colour + grade row.
+//
+// In glass (wave 2): every circle and grade is a glass control with the kit's press, and the picked one turns white, as
+// the setter's chips and segmented controls do (fields.tsx chip, Segmented). A colour sits as a disc inside its glass
+// circle, so a picked colour shows a white ring round it.
 import type { SetterColor, WallKind } from '@vekt/shared';
+import { chip } from '../fields';
 import { gradeLabel, gradesFor } from '../grades';
 import { inkOn } from '../Swatch';
 
@@ -20,7 +26,9 @@ export const colourShort = (name: string): string => {
   return letters.length < 2 ? letters.toUpperCase() : `${letters[0]}${letters.at(-1)}`.toUpperCase();
 };
 
-const ring = 'aria-pressed:ring-2 aria-pressed:ring-fg aria-pressed:ring-offset-2 aria-pressed:ring-offset-bg';
+/** A round glass control, white once picked. `.vekt-glass` is unlayered, so the picked and pressed fills need the important form. */
+const circle =
+  'vekt-glass grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-[12px] font-semibold text-[#B9B8C0] active:!bg-[var(--gk-fill-press)] disabled:cursor-default disabled:opacity-40 aria-pressed:!bg-[#F2F2F3] aria-pressed:!text-[#121214]';
 
 export function ColourGradePicker({ colors, kind, colorId, grade, onColor, onGrade, disabled = false }: Props) {
   const grades: (number | null)[] = [null, ...gradesFor(kind)];
@@ -31,7 +39,7 @@ export function ColourGradePicker({ colors, kind, colorId, grade, onColor, onGra
           type="button"
           aria-pressed={colorId === null}
           aria-label="Undecided"
-          className={`grid size-11 shrink-0 place-items-center rounded-full border-2 border-hair-strong bg-bg text-[12px] font-semibold text-fg-muted disabled:opacity-50 ${ring}`}
+          className={circle}
           onClick={() => onColor(null)}
         >
           UD
@@ -43,21 +51,26 @@ export function ColourGradePicker({ colors, kind, colorId, grade, onColor, onGra
             aria-pressed={colorId === k.id}
             aria-label={k.name}
             title={k.name}
-            className={`grid size-11 shrink-0 place-items-center rounded-full border border-hair-strong text-[12px] font-semibold disabled:opacity-50 ${ring}`}
-            style={{ background: k.hex2 ? `linear-gradient(135deg, ${k.hex} 50%, ${k.hex2} 50%)` : k.hex, color: inkOn(k.hex, k.hex2) }}
+            className={circle}
             onClick={() => onColor(k.id)}
           >
-            {colourShort(k.name)}
+            <span
+              aria-hidden="true"
+              className="grid size-[34px] place-items-center rounded-full text-[12px] font-semibold shadow-[inset_0_0_0_1px_rgb(255_255_255/0.18)]"
+              style={{ background: k.hex2 ? `linear-gradient(135deg, ${k.hex} 50%, ${k.hex2} 50%)` : k.hex, color: inkOn(k.hex, k.hex2) }}
+            >
+              {colourShort(k.name)}
+            </span>
           </button>
         ))}
       </div>
-      <div role="group" aria-label="Grade" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none] lg:flex-wrap lg:overflow-visible">
+      <div role="group" aria-label="Grade" className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1.5 [scrollbar-width:none] lg:flex-wrap lg:overflow-visible">
         {grades.map((n) => (
           <button
             key={n ?? 'none'}
             type="button"
             aria-pressed={grade === n}
-            className="min-h-11 min-w-11 shrink-0 rounded-lg px-2 text-[16px] font-semibold tabular-nums text-fg-muted aria-pressed:bg-fg aria-pressed:text-bg disabled:opacity-50"
+            className={`${chip} min-w-11 shrink-0 tabular-nums`}
             onClick={() => onGrade(n)}
           >
             {gradeLabel(n, kind)}

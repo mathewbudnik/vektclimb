@@ -101,18 +101,13 @@ export function AddClimbDialog({ slug, wallId, setId, onDone, onClose }: Props) 
       label="Place the climb"
       onClose={skip}
       footer={
-        <div className="flex gap-2">
-          <Btn disabled={busy} onClick={skip}>
-            Skip
-          </Btn>
-          <Btn kind="fill" className="flex-1" disabled={busy || !pin} onClick={() => void place()}>
-            Done
-          </Btn>
-        </div>
+        <Btn kind="fill" className="w-full" disabled={busy || !pin} onClick={() => void place()}>
+          Done
+        </Btn>
       }
     >
       <h2 className="type-title">Tap where it goes</h2>
-      <p className="text-[15px] text-fg-muted">The new climb’s dot is the bright one. Tap the spot along the wall where it starts, or skip and place it later from Location.</p>
+      <p className="text-[15px] text-fg-muted">The new climb’s dot is the bright one. Tap the spot along the wall where it starts. Close to place it later from Location.</p>
       {wall.data ? (
         <div className="-mx-5">
           <WallView3D

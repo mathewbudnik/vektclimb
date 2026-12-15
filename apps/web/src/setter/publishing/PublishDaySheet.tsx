@@ -63,14 +63,7 @@ export function PublishDaySheet({ slug, date, ready, onClose }: Props) {
       <Sheet
         label="Published"
         onClose={onClose}
-        footer={
-          <div className="flex gap-2">
-            {result.heldBack.length > 0 && fixList}
-            <Btn kind="fill" className="flex-1" onClick={onClose}>
-              Done
-            </Btn>
-          </div>
-        }
+        footer={result.heldBack.length > 0 ? fixList : undefined}
       >
         <h2 className="type-title">{live > 0 ? `${nClimbs(live)} live on the map` : 'Nothing was published'}</h2>
         {result.published.length > 0 && (
@@ -102,12 +95,9 @@ export function PublishDaySheet({ slug, date, ready, onClose }: Props) {
       label="Publish day"
       onClose={onClose}
       footer={
-        <div className="flex gap-2">
-          <Btn onClick={onClose}>Cancel</Btn>
-          <Btn kind="fill" className="flex-1" disabled={busy || counts.climbs === 0} onClick={() => void go()}>
-            Publish {nClimbs(counts.climbs)}
-          </Btn>
-        </div>
+        <Btn kind="fill" className="w-full" disabled={busy || counts.climbs === 0} onClick={() => void go()}>
+          Publish {nClimbs(counts.climbs)}
+        </Btn>
       }
     >
       <h2 className="type-title">Publish {dayLabel(date, 'weekday')}</h2>

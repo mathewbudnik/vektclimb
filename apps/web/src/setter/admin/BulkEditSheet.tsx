@@ -32,7 +32,6 @@ export function BulkEditSheet({ count, planned, colors, staff, busy, error, onAp
   const label = `flex flex-col gap-1.5 ${caption}`;
   const footer = (
     <div className="flex gap-2">
-      <Btn onClick={onClose}>Cancel</Btn>
       <Btn kind="fill" className="flex-1" disabled={busy || !change} onClick={() => change && onApply(change)}>
         Save {nClimbs(count)}
       </Btn>

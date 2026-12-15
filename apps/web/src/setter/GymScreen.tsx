@@ -13,7 +13,7 @@ import { useMediaEnabled, useSetMedia } from './apiMedia';
 import { kindOf, useSetterRopes } from './apiRopes';
 import { useGymTags } from './apiTags';
 import { ClimbCard } from './ClimbCard';
-import { switchInput } from './fields';
+import { Btn, switchInput } from './fields';
 import { GymFloorMap } from './GymFloorMap';
 import { gradeLabel } from './grades';
 import { Note, SetterShell, primary } from './SetterShell';
@@ -142,14 +142,9 @@ function SettingsSheet({ slug, wall, gymDefault, onClose }: { slug: string; wall
         <span className="text-[13px] font-normal text-fg-muted">Climbs reset in one go, 1 to 12.</span>
       </label>
       {failed && <p className="text-[15px] text-ink-vermilion-text" role="alert">That didn’t save. Try again.</p>}
-      <div className="flex justify-end gap-2">
-        <button type="button" className="min-h-11 rounded-full px-5 text-[15px] font-semibold text-fg-muted" onClick={onClose}>
-          Cancel
-        </button>
-        <button type="button" className={primary} disabled={busy || !valid} onClick={save}>
-          Save
-        </button>
-      </div>
+      <Btn kind="fill" className="w-full" disabled={busy || !valid} onClick={save}>
+        Save
+      </Btn>
     </Sheet>
   );
 }

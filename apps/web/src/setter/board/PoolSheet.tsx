@@ -107,9 +107,6 @@ export function PoolSheet({ day, wall, stretch, pos, picked: chosen, busy, refus
           );
         })}
       </ul>
-      <button type="button" className="min-h-11 text-[15px] font-semibold text-fg-muted" onClick={onClose}>
-        Cancel
-      </button>
     </Sheet>
   );
 }

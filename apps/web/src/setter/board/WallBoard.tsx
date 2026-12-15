@@ -353,9 +353,6 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
               </li>
             ))}
           </ul>
-          <button type="button" className="min-h-11 text-[15px] font-semibold text-fg-muted" onClick={() => setAssigning(null)}>
-            Cancel
-          </button>
         </Sheet>
       )}
     </section>

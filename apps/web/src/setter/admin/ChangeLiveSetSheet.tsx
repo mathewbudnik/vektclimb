@@ -53,18 +53,12 @@ export function ChangeLiveSetSheet({ wall, onDone, onClose }: { wall: AdminWall;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const label = `Change the live set on ${wall.shown}`;
-  const cancel = (
-    <Btn className="self-start" onClick={onClose}>
-      Cancel
-    </Btn>
-  );
 
   if (!choices.data)
     return (
       <Sheet label={label} onClose={onClose}>
         <h2 className="type-title">{label}</h2>
         <p className="text-[15px] text-fg-muted">{choices.isError ? 'The sets didn’t load. Try again.' : 'Loading…'}</p>
-        {cancel}
       </Sheet>
     );
   const { current, past } = choices.data;
@@ -133,7 +127,6 @@ export function ChangeLiveSetSheet({ wall, onDone, onClose }: { wall: AdminWall;
           </Rows>
         )}
       </section>
-      {cancel}
     </Sheet>
   );
 }

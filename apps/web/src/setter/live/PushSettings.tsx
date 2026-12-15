@@ -106,11 +106,6 @@ export function PushSettings({ onClose }: { onClose: () => void }) {
     <Sheet
       label="Push settings"
       onClose={onClose}
-      footer={
-        <Btn className="w-full" onClick={onClose}>
-          Done
-        </Btn>
-      }
     >
       <h2 className="type-title">Push settings</h2>
       <p className="text-[15px]">{deviceLine(state, on)}</p>

@@ -125,8 +125,7 @@ function EditSheet({ g, task, mine, onClose }: { g: SetterGym; task: SetterTask;
             Delete
           </Btn>
         )}
-        <Btn onClick={onClose}>Cancel</Btn>
-        <Btn kind="fill" disabled={busy || draft.title.trim() === ''} onClick={() => run(() => call('PUT', `/tasks/${task.id}`, bodyOf(draft)), () => 'That didn’t save. Try again.')}>
+        <Btn kind="fill" className="flex-1" disabled={busy || draft.title.trim() === ''} onClick={() => run(() => call('PUT', `/tasks/${task.id}`, bodyOf(draft)), () => 'That didn’t save. Try again.')}>
           Save
         </Btn>
       </div>

@@ -119,7 +119,7 @@ export function Sheet({ label, onClose, children, footer, onRequestClose }: Prop
             key="scrim"
             type="button"
             tabIndex={-1}
-            aria-label="Close"
+            aria-hidden="true"
             data-sheet-scrim
             className="pointer-events-auto absolute inset-0 bg-black/45"
             initial={{ opacity: 0 }}

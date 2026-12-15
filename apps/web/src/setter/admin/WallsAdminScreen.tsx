@@ -69,7 +69,6 @@ function RenameSheet({ slug, wall, onDone, onClose }: { slug: string; wall: Admi
         </Btn>
       )}
       <div className="flex gap-2">
-        <Btn onClick={onClose}>Cancel</Btn>
         <Btn kind="fill" className="flex-1" disabled={busy || !name.trim()} onClick={() => void save(name.trim())}>
           Save name
         </Btn>

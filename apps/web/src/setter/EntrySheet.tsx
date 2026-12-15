@@ -153,7 +153,6 @@ export function EntrySheet({ slug, climbId, onClose, slot }: Props) {
     </div>
   ) : (
     <div className="flex gap-2">
-      <Btn onClick={requestClose}>{editable ? 'Cancel' : 'Close'}</Btn>
       <CameraButton slug={slug} climb={c} readOnly={!editable} />
       {editable && (
         <Btn kind="fill" className="flex-1" disabled={busy} onClick={() => void done()}>

@@ -18,7 +18,7 @@ import { afterStatus, seedClimbPage } from './zone/afterStatus';
 import { dayOfMs } from './calendar';
 import { holdersLine, notYoursLine, othersRemoved, setTitle, readHideFinished, setEditBody, setEditMessage, statusChoices, statusMessage, writeHideFinished } from './wallList';
 import { Sheet } from './Sheet';
-import { CheckRow, Field, Rows, input, toDay } from './fields';
+import { Btn, CheckRow, Field, Rows, input, toDay } from './fields';
 import { climbName, gradeLabel, nClimbs } from './grades';
 import { useWallKind } from './apiRopes';
 import { useGymTags } from './apiTags';
@@ -640,14 +640,9 @@ function SetEditSheet({ set, onSaved, onClose }: { set: SetterSet; onSaved: () =
       label="Edit set"
       onClose={onClose}
       footer={
-        <div className="flex gap-2">
-          <button type="button" className={secondary} onClick={onClose}>
-            Cancel
-          </button>
-          <button type="button" className={`${primary} flex-1`} disabled={busy || !name.trim()} onClick={() => void save()}>
-            Save
-          </button>
-        </div>
+        <Btn kind="fill" className="w-full" disabled={busy || !name.trim()} onClick={() => void save()}>
+          Save
+        </Btn>
       }
     >
       <h2 className="text-[17px] font-semibold">Edit set</h2>

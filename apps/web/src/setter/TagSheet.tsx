@@ -18,7 +18,6 @@ export function TagSheet({ count, tags: gymTags, busy, onApply, onClose }: { cou
   const n = tags.length;
   const footer = (
     <div className="flex gap-2">
-      <Btn onClick={onClose}>Cancel</Btn>
       <Btn kind="fill" className="flex-1" disabled={busy || n === 0} onClick={() => onApply(mode === 'add' ? tags : [], mode === 'remove' ? tags : [])}>
         {mode === 'add' ? 'Add' : 'Remove'} {n} {n === 1 ? 'tag' : 'tags'}
       </Btn>
