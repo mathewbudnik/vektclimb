@@ -43,10 +43,10 @@ describe('select mode', () => {
     expect(toggleId(['a', 'b'], 'a')).toEqual(['b']);
   });
 
-  it('the bar counts the picks; Select All is off once all are picked, Deselect while none are', () => {
+  it('the bar counts the picks; Select all is off once all are picked, Deselect while none are', () => {
     const all = renderToStaticMarkup(<SelectBar count={3} total={3} onAll={noop} onNone={noop} onClose={noop} />);
     expect(all).toContain('3 selected');
-    expect(all).toMatch(/disabled="">Select All/);
+    expect(all).toMatch(/disabled="">Select all/);
     const none = renderToStaticMarkup(<SelectBar count={0} total={3} onAll={noop} onNone={noop} onClose={noop} />);
     expect(none).toMatch(/disabled="">Deselect/);
     expect(none).toContain('aria-label="Leave select mode"');

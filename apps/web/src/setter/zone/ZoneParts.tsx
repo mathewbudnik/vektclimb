@@ -83,7 +83,7 @@ export function ZoneMenu({ items, onPick, onClose, last }: { items: MenuItem[]; 
   );
 }
 
-/** Select mode's bar: "N selected · Select All · Deselect · ×", then what can be done to the picks. */
+/** Select mode's bar: "N selected · Select all · Deselect · ×", then what can be done to the picks. */
 export function SelectBar({ count, total, onAll, onNone, onClose, children }: { count: number; total: number; onAll: () => void; onNone: () => void; onClose: () => void; children?: ReactNode }) {
   const link = 'min-h-11 px-2 text-[15px] font-semibold text-[#79C1B4] disabled:opacity-40';
   return (
@@ -93,7 +93,7 @@ export function SelectBar({ count, total, onAll, onNone, onClose, children }: { 
           {count} selected
         </span>
         <button type="button" className={link} disabled={count === total} onClick={onAll}>
-          Select All
+          Select all
         </button>
         <button type="button" className={link} disabled={count === 0} onClick={onNone}>
           Deselect
@@ -113,7 +113,7 @@ export const switchLook =
   'relative h-[31px] w-[51px] shrink-0 rounded-full bg-white/[0.16] transition-colors after:absolute after:top-[2px] after:left-[2px] after:size-[27px] after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:bg-[#79C1B4] peer-checked:after:translate-x-5 peer-focus-visible:outline peer-focus-visible:outline-2 motion-reduce:transition-none motion-reduce:after:transition-none';
 
 /** Plastic's bar over the cards: Filter, Sort + Asc/Desc, Hide completed, and how many climbs show. It wraps on a phone
- *  as the gym page's bar does (GymScreen CardBar): the filter and the sort on one line, the switch and the count under. */
+ *  as the gym page's bar does (GymScreen CardBar), each control whole, never a label broken over two lines. */
 export function ListBar(p: { filter: Filter; onFilter: () => void; sort: Sort; onSort: (s: Sort) => void; dir: Dir; onDir: () => void; hide: boolean; onHide: (on: boolean) => void; count: number }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 text-[15px] lg:px-0">
