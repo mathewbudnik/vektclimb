@@ -84,7 +84,18 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
   const profile = me.data && me.data.birthYear != null ? me.data : null;
   let body: ReactNode;
   if (stack.page === 'root') body = <RootPage open={stack.push} go={go} onSignedOut={onClose} />;
-  else if (NEEDS_PROFILE.has(stack.page) && !profile) body = <PageText muted>Sign in to change this.</PageText>;
+  // An address can open one of these pages first (/settings/delete): wait for the account, and signed out offer sign-in,
+  // which comes back to the same address.
+  else if (NEEDS_PROFILE.has(stack.page) && me.isPending) body = <PageText muted>Loading</PageText>;
+  else if (NEEDS_PROFILE.has(stack.page) && !profile)
+    body = (
+      <>
+        <PageText muted>Sign in to change this.</PageText>
+        <SheetRows>
+          <SheetRow title={me.data ? 'Finish your profile' : 'Sign in'} onTap={() => go(onboardingHref(pathname))} data="sign-in" />
+        </SheetRows>
+      </>
+    );
   else if (stack.page === 'name') body = <NamePage initialName={profile!.displayName} birthYear={profile!.birthYear!} />;
   else if (stack.page === 'body') body = <BodyPage initial={profile!.body} />;
   else if (stack.page === 'delete') body = <DeletePage onDeleted={onClose} />;

@@ -3,19 +3,25 @@ import { RouterProvider, createMemoryHistory, createRootRoute, createRouter } fr
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { SettingsSheet, settingsStart } from '../mapfirst/sheets/SettingsSheet';
+import { ME_KEY } from '../session';
 import { bodySummary } from './AccountPages';
 import { fetchAccountEmail } from './hooks';
 import { gameKinds, pushBlocker, pushSummary } from './NotificationsPage';
 import { FactRow, SwitchRow } from './rows';
 import { popPage, pushPage, usePageStack } from './sheetStack';
 
-/** The settings sheet as the host renders it, at `path`, signed out (the me query never answers in a static render). */
-async function sheetAt(path: string): Promise<string> {
+/**
+ * The settings sheet as the host renders it, at `path`. The me query never answers in a static render, so it is loading
+ * unless `me` is given: null for signed out, or the player (the query key is useMe's, at the default gym).
+ */
+async function sheetAt(path: string, me?: Record<string, unknown> | null): Promise<string> {
   const root = createRootRoute({ component: () => <SettingsSheet onClose={() => {}} /> });
   const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: [path] }) });
   await router.load();
+  const qc = new QueryClient();
+  if (me !== undefined) qc.setQueryData([...ME_KEY, 'sst'], me);
   return renderToStaticMarkup(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={qc}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
@@ -51,6 +57,17 @@ describe('settings sheet', () => {
     const root = await sheetAt('/settings');
     expect(root).toMatch(/data-sheet-title[^>]*>Settings</);
     expect(root).not.toContain('aria-label="Back"');
+  });
+
+  it('/settings/delete waits for the account; signed out or unfinished it offers sign-in back to that address, never the button', async () => {
+    expect(await sheetAt('/settings/delete')).toContain('Loading');
+    const out = await sheetAt('/settings/delete', null);
+    expect(out).toContain('Sign in to change this.');
+    expect(out).toMatch(/data-row="sign-in"[^>]*>.*Sign in</);
+    expect(out).not.toContain('Delete my account');
+    const unfinished = await sheetAt('/settings/delete', { id: 'u1', displayName: '', birthYear: null, profileComplete: false });
+    expect(unfinished).toContain('Finish your profile');
+    expect(unfinished).not.toContain('Delete my account');
   });
 
   it('the height and reach row is short enough to sit beside its title', () => {
