@@ -10,7 +10,7 @@ import { useMemo } from 'react';
 import { RemixIcon } from '../design/remixIcons';
 import { hitRadii } from './ClimbsLeft';
 import { holdLook } from './holdLook';
-import { countSpot, layoutRows, markWidth, rowRuns, type Rows, type Run } from './rowLayout';
+import { countSpots, layoutRows, markWidth, rowRuns, type Rows, type Run } from './rowLayout';
 import type { MapOverlay } from './GymMap';
 import { leftClimbs, type LeftClimb } from './leftClimbs';
 import { climbsByWall, type Pt } from './model';
@@ -71,6 +71,7 @@ export function ClimbRows({ payload, overlay, layout, selected, hot, sent, flash
   for (const p of rows.placed) placedBy.set(p.run, [...(placedBy.get(p.run) ?? []), p]);
   const radii = new Map(hitRadii(rows.placed.map((p) => p.at)).map((r, i) => [rows.placed[i]!.id, r]));
   const heights = new Map(payload.walls.map((w) => [w.id, w.prism.height]));
+  const counts = countSpots(rows, angle, view, heights);
   const w = markWidth(rows.d);
   const d = rows.d;
   const dim = (wallId: string) => (selected === null ? 1 : selected === wallId ? 0 : 0.3);
@@ -147,7 +148,8 @@ export function ClimbRows({ payload, overlay, layout, selected, hot, sent, flash
           ) : null;
         })}
       {rows.counted.map((run) => {
-        const at: Pt | null = countSpot(run, angle, view, heights.get(run.wallId) ?? 0);
+        // Off every mark (rowLayout's countSpots): a count under a chip read as neither (Arch's 9 and 3 at a near zoom).
+        const at: Pt | undefined = counts.get(run.key);
         return at ? (
           <div
             key={run.key}

@@ -29,8 +29,9 @@ export function ZoneEdges({ payload, overlay, names = [] }: { payload: GymPayloa
     const sc = ([x, y, z]: [number, number, number]) => toScreen(view, at(x, y, z));
     const zones = withClimbs(edges.map((e) => ({ e }))).map(({ e }): Zone & { e: ZoneEdge } => ({ e, id: e.wallId, text: String(e.count), lines: e.lines.map((l) => l.map(sc)) }));
     const caps = painted.flatMap((p) => p.faces.filter((f) => f.cap && !f.hidden).map((f) => f.pts.map(([x, y]): Pt => [x * view.k + view.x, y * view.k + view.y])));
+    const sides = painted.flatMap((p) => p.faces.filter((f) => !f.cap && !f.hidden).map((f) => ({ id: p.wall.id, pts: f.pts.map(([x, y]): Pt => [x * view.k + view.x, y * view.k + view.y]) })));
     // The top bar and the dock (the names keep out of them too, WallNames.tsx) are not for counts either.
-    const placed = placeCounts(zones, caps, [...names, [0, 0, size[0], 88], [0, size[1] - 96, size[0], size[1]]], size);
+    const placed = placeCounts(zones, caps, [...names, [0, 0, size[0], 88], [0, size[1] - 96, size[0], size[1]]], size, sides);
     return zones.flatMap((z) => (placed.has(z.id) ? [{ e: z.e, at: placed.get(z.id)! }] : []));
   }, [edges, view, angle, level, turning, painted, names, size]);
   if (turning) return null;

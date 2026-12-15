@@ -20,7 +20,7 @@ import { GRID, RESERVE_BOTTOM, SLAB, floorOf, labelBounds, project, viewsFor, wo
 import { COLOR, PrintPatterns as PrintPatternsRaw, inkFor, type MapView, type Viewer } from './print';
 import { wallParts } from '@vekt/geometry';
 import { indexWalls, restoreOrder, writeTurn, type TurnIndex } from './turnDom';
-import { IDLE_DRAW_MS, STAGE_REST, stageTransform, useCamera } from './useCamera';
+import { IDLE_DRAW_MS, STAGE_REST, stageTransform, useCamera, type CameraHandle } from './useCamera';
 import { pinSpot, placeWall, type PlacedWall } from './viewWalls';
 import { metricsFor, type PlacedLabel } from './labels';
 import { StateGlyph } from './StateGlyph';
@@ -44,6 +44,7 @@ import { BountyMarkers, bountyBox, type BountyMarker } from './BountyMarkers';
 import { ClimbsLeft, FocusChip, type LeftMark } from './ClimbsLeft';
 import { pressFeedback } from '../design/haptics';
 import { centroid, zoneShapes, type ZoneShape } from './zoneOutlines';
+import { HybridFloor } from './HybridFloor';
 import { leftClimbs, narrowLeft, pinsById } from './leftClimbs';
 import { sectionBadge, sectionInk, type SectionBadge } from './crewMapView';
 import { sectionShare } from './sectionStats';
@@ -265,9 +266,12 @@ export const FloorLayer = memo(function FloorLayer({
   liveRef,
   zones,
   plain = false,
+  hybrid = false,
 }: {
   /** The plain map: no grid, floor screen, floor lines or footprint outlines; zones are flat pads. */
   plain?: boolean;
+  /** The map-first map's floor (HybridFloor.tsx): a quiet plate that fades out, the mat outlines and the walls' zone outlines only. */
+  hybrid?: boolean;
   /** The zones' outlines on the floor (the game-off climber map, owner 2026-12-11). */
   zones?: ZoneShape[];
   floor: FloorBox;
@@ -299,6 +303,7 @@ export const FloorLayer = memo(function FloorLayer({
   }, [liveRef]);
   const a = live ?? angle;
   const at = useMemo(() => project({ angle: a }), [a]);
+  if (hybrid) return <HybridFloor floor={floor} lines={lines} walls={walls} at={at} />;
   return (
     <>
       <Floor f={floor} at={at} plain={plain} />
@@ -571,6 +576,8 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
 
   /** A zoom's sharp redraw waiting for the fingers to pause. */
   const idleDraw = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /** The camera, for that redraw to ask whether a press is down (useCamera takes `paint`, so it comes after it). */
+  const camera = useRef<CameraHandle | null>(null);
 
   /** Paint a camera. Moves at the drawn angle go to the stages as a CSS transform; turns and settles redraw. */
   const paint = useCallback(
@@ -585,11 +592,19 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
         // costly part (Safari repaints every halftone at the new zoom), so it waits for a pause; a gesture that
         // starts first cancels it and carries on from the drawn view.
         moveStages(v);
-        idleDraw.current = setTimeout(() => {
+        const redraw = () => {
+          // A press that went down meanwhile (a tap or a hold on a mark does not move, so it paints nothing that would
+          // cancel this) keeps the drawn marks until it lifts. Redrawn under it, the mark it is on could go (its row
+          // counted at the new zoom, or every mark at the gym view), and its lift would go to whatever came over it.
+          if (camera.current?.held()) {
+            idleDraw.current = setTimeout(redraw, IDLE_DRAW_MS);
+            return;
+          }
           pending.current = { view: v, angle: c.angle, settled: true };
           cancelAnimationFrame(raf.current);
           draw();
-        }, IDLE_DRAW_MS);
+        };
+        idleDraw.current = setTimeout(redraw, IDLE_DRAW_MS);
         return;
       }
       if (settled) {
@@ -737,6 +752,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     reduced,
     home,
   });
+  camera.current = handle;
 
   useLayoutEffect(() => {
     const el = viewportRef.current;
@@ -1276,7 +1292,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
               <MapPatterns k={k} />
               <PrintPatterns k={k} dots={view === 'individual'} />
               <g transform={transformOf(baseView ?? committed)}>
-                {!bare && <FloorLayer floor={floor} lines={payload.gym.floorLines} walls={walls} emphasis={emphasis} dimmed={selectedWallId !== null || areaIds !== null} areaDim={selectedWallId === null && areaIds !== null} zoneInk={zoneInk} fills={fills} pads={fills ? payload.gym.pads : undefined} k={k} blank={!tv && view === 'individual'} angle={angle} liveRef={floorLive} zones={zones} plain={flatWalls} />}
+                <FloorLayer floor={floor} lines={payload.gym.floorLines} walls={walls} emphasis={emphasis} dimmed={selectedWallId !== null || areaIds !== null} areaDim={selectedWallId === null && areaIds !== null} zoneInk={zoneInk} fills={fills} pads={fills ? payload.gym.pads : undefined} k={k} blank={!tv && view === 'individual'} angle={angle} liveRef={floorLive} zones={zones} plain={flatWalls} hybrid={bare} />
                 {rx.wave && <WaveRings wave={rx.wave} angle={angle} />}
                 <g data-walls style={{ opacity: `calc(${stale ? 0.45 : 1} * var(--load, 1))`, transition: reduced ? 'none' : 'opacity 150ms' }}>
                 {walls.map((w) => (

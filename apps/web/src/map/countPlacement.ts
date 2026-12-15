@@ -2,9 +2,10 @@
 // of the coloured top where a wall runs steeply"). A count is set beside its own wall: from a point on the zone's top edge it goes
 // out along the edge's normal, OUT px past the edge (the band's outer edge is at most 2 px beyond it), so the gap to the band is
 // the same few px whichever way the wall runs and whichever way the camera is turned. It must stay clear of every wall top (the
-// caps, with room for the band's stroke), of the other counts and of the wall names. If the middle of the edge has no clear
-// spot it tries other places along the edge, then a little further out, then the other side; with none it is left out (the
-// wall's top is still coloured), never drawn over something. Pure screen-space geometry: ZoneEdges.tsx feeds it.
+// caps, with room for the band's stroke), of the other counts and of the wall names, and off every other wall's sides: a count on
+// another section's wall reads as that section's (glass-all all/01-rest.jpg, Pearl Portside's 24 on Arch's front). If the middle
+// of the edge has no clear spot it tries other places along the edge, then a little further out, then the other side; with none
+// it is left out (the wall's top is still coloured), never drawn over something. Pure screen-space geometry: ZoneEdges.tsx feeds it.
 import type { Box, Pt } from './model';
 
 /** Gap from the top edge to the count's nearest side, px. */
@@ -16,6 +17,8 @@ const FRACS = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.12, 0.88];
 const FURTHER = [0, 3, 7];
 
 export type Zone = { id: string; text: string; /** The zone's top edge on screen: polylines. */ lines: Pt[][] };
+/** A wall's side face on screen, by the wall (= zone) it belongs to. */
+export type Face = { id: string; pts: readonly Pt[] };
 
 /** Half the size of a count's text box (12 px digits, 600 weight). */
 export const halfSize = (text: string): Pt => [(text.length * 7.4 + 2) / 2, 7.5];
@@ -74,11 +77,12 @@ const boxesTouch = (a: Box, b: Box, room: number) => a[0] - room < b[2] && b[0] 
 
 /**
  * The count of each zone that has a clear spot, in the zones' order (the first at a spot keeps it). `caps`: every wall top's
- * outline on screen; `names`: the wall names' boxes.
+ * outline on screen; `names`: the wall names' boxes; `faces`: the walls' side faces, of which a count may cover only its own.
  */
-export function placeCounts(zones: Zone[], caps: readonly (readonly Pt[])[], names: readonly Box[], size?: [number, number]): Map<string, Pt> {
+export function placeCounts(zones: Zone[], caps: readonly (readonly Pt[])[], names: readonly Box[], size?: [number, number], faces: readonly Face[] = []): Map<string, Pt> {
   const out = new Map<string, Pt>();
   const taken: Box[] = [];
+  const sides = faces.map((f) => ({ ...f, box: f.pts.reduce<Box>((b, p) => [Math.min(b[0], p[0]), Math.min(b[1], p[1]), Math.max(b[2], p[0]), Math.max(b[3], p[1])], [Infinity, Infinity, -Infinity, -Infinity]) }));
   for (const z of zones) {
     const L = total(z.lines);
     if (L <= 0) continue;
@@ -96,6 +100,7 @@ export function placeCounts(zones: Zone[], caps: readonly (readonly Pt[])[], nam
           const box: Box = [c[0] - hw, c[1] - hh, c[0] + hw, c[1] + hh];
           if (size && (box[0] < 2 || box[1] < 2 || box[2] > size[0] - 2 || box[3] > size[1] - 2)) continue;
           if (caps.some((p) => polyHitsBox(p, box, BAND_ROOM))) continue;
+          if (sides.some((f) => f.id !== z.id && boxesTouch(box, f.box, 1) && polyHitsBox(f.pts, box, 1))) continue;
           if (names.some((b) => boxesTouch(box, b, APART)) || taken.some((b) => boxesTouch(box, b, APART))) continue;
           const cost = extra * 6 + Math.abs(f - 0.5) * 20 + (n[1] > 0 ? 2 : 0);
           if (!best || cost < best.cost) best = { c, cost };

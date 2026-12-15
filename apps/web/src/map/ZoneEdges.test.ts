@@ -49,6 +49,27 @@ describe('count placement', () => {
     expect(placeCounts([zone('a', line)], [], [wall]).size).toBe(0);
   });
 
+  it("never sits on another section's wall: it moves along its own edge, or is left out; its own wall is fine", () => {
+    const line: Pt[] = [[0, 100], [100, 100]];
+    const top = [strip(0, 100, 100)];
+    const free = placeCounts([zone('a', line)], top, []).get('a')!;
+    // Another wall's side face standing over the whole edge (Pearl's count under Arch's front, glass-all all/01-rest.jpg):
+    // the count goes to the other side of its top, clear of that wall; with other walls on both sides it is left out.
+    const face: Pt[] = [[-50, 40], [150, 40], [150, 99], [-50, 99]];
+    const other = placeCounts([zone('a', line)], top, [], undefined, [{ id: 'b', pts: face }]).get('a')!;
+    expect(polyHitsBox(face, boxAt(other, '12'), 0)).toBe(false);
+    expect(other[1]).toBeGreaterThan(105);
+    const below: Pt[] = [[-50, 106], [150, 106], [150, 160], [-50, 160]];
+    expect(placeCounts([zone('a', line)], top, [], undefined, [{ id: 'b', pts: face }, { id: 'c', pts: below }]).size).toBe(0);
+    // The same face as the zone's own wall: the count stays where it was.
+    expect(placeCounts([zone('a', line)], top, [], undefined, [{ id: 'a', pts: face }]).get('a')).toEqual(free);
+    // Another wall over the middle only: the count moves along the edge, clear of it.
+    const middle: Pt[] = [[30, 40], [70, 40], [70, 99], [30, 99]];
+    const moved = placeCounts([zone('a', line)], top, [], undefined, [{ id: 'b', pts: middle }]).get('a')!;
+    expect(polyHitsBox(middle, boxAt(moved, '12'), 0)).toBe(false);
+    expect(100 - boxAt(moved, '12')[3]).toBeCloseTo(OUT, 5);
+  });
+
   it('walks along a polyline and reports its direction', () => {
     const p = alongLines([[[0, 0], [10, 0], [10, 10]]], 18)!;
     expect(p.at).toEqual([10, 8]);
