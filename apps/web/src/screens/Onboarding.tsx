@@ -3,7 +3,6 @@ import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import { createContext, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
-import { Glass, GlassButton } from '../design/GlassButton';
 import { RemixIcon } from '../design/remixIcons';
 import { gymFromUrl, useGym } from '../gym/GymContext';
 import { readGym, writeWelcomed } from '../gym/storage';
@@ -25,10 +24,10 @@ import {
   useProviders,
   useRefreshMe,
 } from '../session';
-import { PosterButton } from './Welcome';
+import { PosterButton, PosterGlassButton, PosterGlassLink } from './Welcome';
 
 // The steps in the welcome poster's look (halftone round 2, variant 1): a full-bleed halftone photo with the copy and the
-// buttons on its wash at the bottom, the main action the bright pill and the others the kit's Liquid Glass. The profile
+// buttons on its wash at the bottom, the main action the bright pill and the others glass over the photo. The profile
 // form is a plain dark page with its content at the top (playtest: the fields and Save must stay on a small phone).
 
 // Kaya linking isn't open (KAYA_IMPORT_ENABLED is off), so onboarding doesn't offer it: no promise it can't keep.
@@ -93,8 +92,8 @@ const input =
 const label = 'type-label text-white/80';
 /** A small paragraph: a status line, the legal links. */
 const note = 'text-[15px] leading-[1.4] text-white/80';
-/** A second action on the kit's glass: a full-width capsule. */
-const glassPill = 'h-[50px] w-full justify-center px-5 text-[16px] font-semibold';
+/** A second action on glass: a full-width pill. */
+const glassPill = 'w-full';
 
 /** Step counter, headline and plain copy, then the step's controls; on a photo step the group sits on the wash. */
 function Panel({ step, head, children, lede }: { step: Step; head: string; lede: ReactNode; children?: ReactNode }) {
@@ -155,9 +154,9 @@ function GymStep({ onPicked }: { onPicked: () => void }) {
       <ul className="flex max-w-[420px] flex-col gap-2 pt-2 pb-[max(env(safe-area-inset-bottom),14px)] lg:pb-0">
         {PLAYABLE_GYMS.map((g) => (
           <li key={g.slug}>
-            <GlassButton shape="capsule" radius={25} onClick={() => choose(g.slug)} className={glassPill}>
+            <PosterGlassButton onTap={() => choose(g.slug)} className={glassPill}>
               {g.name}
-            </GlassButton>
+            </PosterGlassButton>
           </li>
         ))}
       </ul>
@@ -267,9 +266,9 @@ function EmailCode({ onSignedIn }: { onSignedIn: () => Promise<unknown> }) {
         </label>
         <FieldError id={errId}>{error}</FieldError>
         <ActionBar>
-          <GlassButton shape="capsule" radius={25} type="submit" disabled={busy} className={glassPill}>
+          <PosterGlassButton type="submit" disabled={busy} className={glassPill}>
             Email me a code
-          </GlassButton>
+          </PosterGlassButton>
         </ActionBar>
       </form>
     );
@@ -296,9 +295,9 @@ function EmailCode({ onSignedIn }: { onSignedIn: () => Promise<unknown> }) {
         <PosterButton type="submit" disabled={busy || code.length !== 6} className="w-full">
           Sign in
         </PosterButton>
-        <GlassButton shape="capsule" radius={22} onClick={restart} disabled={busy} className="h-11 justify-center self-center px-5 text-[15px] font-semibold">
+        <PosterGlassButton onTap={restart} disabled={busy} className="!h-11 self-center !text-[15px]">
           Use a different email
-        </GlassButton>
+        </PosterGlassButton>
       </ActionBar>
     </form>
   );
@@ -378,9 +377,9 @@ function SignIn() {
             </button>
           )}
           {showGoogle && native && (
-            <GlassButton shape="capsule" radius={25} className={glassPill} disabled={socialBusy} onClick={() => void social('google')} aria-describedby={socialErrId}>
+            <PosterGlassButton className={glassPill} disabled={socialBusy} onTap={() => void social('google')} describedBy={socialErrId}>
               Continue with Google
-            </GlassButton>
+            </PosterGlassButton>
           )}
           <FieldError id={socialErrId}>{socialError}</FieldError>
         </div>
@@ -641,10 +640,10 @@ export function OnboardingScreen() {
       <Panel step={after} head={h.head} lede={h.body}>
         {next ? (
           <ActionBar className="flex gap-2 lg:max-w-[420px]">
-            <GlassButton shape="capsule" radius={25} className={`${glassPill} flex-1 px-3 text-[15px]`} onClick={() => void navigate({ to: '/' })}>
+            <PosterGlassButton className="flex-1 !px-3 !text-[15px]" onTap={() => void navigate({ to: '/' })}>
               Skip to the map
-            </GlassButton>
-            <PosterButton onTap={() => setAfter(next)} className="flex-1 px-3 text-[15px]">
+            </PosterGlassButton>
+            <PosterButton onTap={() => setAfter(next)} className="flex-1 !px-3 !text-[15px]">
               Next
             </PosterButton>
           </ActionBar>
@@ -678,16 +677,15 @@ export function OnboardingScreen() {
   );
 }
 
-/** The kit's round glass around the Close link: 44 px, top right over the photo, as in the mock-up's send moment. */
+/** A round glass Close: 44 px, top right over the photo, as in the mock-up's send moment. */
 function CloseButton() {
   return (
-    // The glass sets its own position (glass.css is unlayered), so a plain box places it.
     <div className="absolute top-[max(env(safe-area-inset-top),10px)] right-4">
-      <Glass radius={22} className="grid size-11 place-items-center rounded-full">
+      <PosterGlassLink className="size-11">
         <Link to="/" aria-label="Close" className="grid size-11 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-white">
           <RemixIcon name="close" className="size-[22px]" />
         </Link>
-      </Glass>
+      </PosterGlassLink>
     </div>
   );
 }

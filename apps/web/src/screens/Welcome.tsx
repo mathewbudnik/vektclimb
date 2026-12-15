@@ -2,14 +2,13 @@ import { Link, Navigate } from '@tanstack/react-router';
 import { motion } from 'motion/react';
 import { useEffect, type ReactNode } from 'react';
 import { BrandMark } from '../design/BrandMark';
-import { Glass } from '../design/GlassButton';
 import { usePress } from '../design/press';
 import { writeWelcomed } from '../gym/storage';
 import { useMe } from '../session';
 
-// The poster's two buttons on the glass kit (design/GlassButton.tsx, design/press.ts): the left one is the kit's Liquid
-// Glass over the photo, the right one the poster's bright pill. Both take the kit's press: they grow under the finger
-// and spring back past their size when let go. The onboarding steps use the same two.
+// The poster's two buttons with the glass kit's press (design/press.ts): the left one glass over the photo, the right
+// one the poster's bright pill. Both grow under the finger and spring back past their size when let go. The onboarding
+// steps use the same two.
 
 const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
 
@@ -47,6 +46,51 @@ export function PosterButton({
     >
       {children}
     </motion.button>
+  );
+}
+
+/**
+ * Glass over the photo, as a button: the mock-up's own glass for a photo (tokens.css .vekt-glass-photo) with the kit's
+ * press. The kit's Liquid Glass lens saturates what it refracts, which on the indigo wash reads as a lit purple button.
+ */
+export function PosterGlassButton({
+  children,
+  type = 'button',
+  disabled,
+  onTap,
+  describedBy,
+  className = '',
+}: {
+  children: ReactNode;
+  type?: 'button' | 'submit';
+  disabled?: boolean;
+  onTap?: () => void;
+  /** The id of the line that explains a failure (aria-describedby). */
+  describedBy?: string;
+  className?: string;
+}) {
+  const { p, motion: m } = usePressMotion();
+  return (
+    <motion.button
+      type={type}
+      disabled={disabled}
+      aria-describedby={describedBy}
+      {...m}
+      onClick={p.guardClick(() => onTap?.())}
+      className={`vekt-glass-photo inline-flex h-[50px] cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-[16px] font-semibold disabled:cursor-default disabled:opacity-50 ${focus} ${className}`}
+    >
+      {children}
+    </motion.button>
+  );
+}
+
+/** The same glass around a link (a pill or the round Close): the press is the wrapper's, the click the link's. */
+export function PosterGlassLink({ children, className = '' }: { children: ReactNode; className?: string }) {
+  const { motion: m } = usePressMotion();
+  return (
+    <motion.span {...m} className={`vekt-glass-photo flex rounded-full ${className}`}>
+      {children}
+    </motion.span>
   );
 }
 
@@ -90,15 +134,15 @@ export function WelcomeScreen() {
         </h1>
         <p className="mb-[22px] text-[15px] leading-[1.4]">Log every climb at your gym from the map.</p>
         <div className="flex gap-2">
-          <Glass radius={25} className="flex h-[50px] flex-1 rounded-full">
+          <PosterGlassLink className="h-[50px] flex-1">
             <Link
               to="/onboarding"
               data-welcome-signin
-              className={`relative z-[1] flex size-full items-center justify-center rounded-full px-3 text-[15px] font-semibold whitespace-nowrap ${focus}`}
+              className={`flex size-full items-center justify-center rounded-full px-3 text-[15px] font-semibold whitespace-nowrap ${focus}`}
             >
               I have an account
             </Link>
-          </Glass>
+          </PosterGlassLink>
           <GetStarted />
         </div>
         <Link to="/" data-welcome-skip className="vekt-press mt-2 flex min-h-11 items-center justify-center self-center px-4 text-[15px] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-white">
