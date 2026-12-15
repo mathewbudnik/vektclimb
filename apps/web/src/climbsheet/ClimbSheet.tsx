@@ -48,8 +48,8 @@ export type Sub =
 
 const TAKE: Sub = { kind: 'take' };
 
-/** Pages that end in a control that commits (Your take's grade rows sit low on the page too). */
-const RAISES: ReadonlySet<Sub['kind']> = new Set(['take', 'lists', 'report', 'comment']);
+/** Pages that end in a control that commits (Your take's grade rows sit low on the page too), and the two long lists. */
+const RAISES: ReadonlySet<Sub['kind']> = new Set(['take', 'comments', 'others', 'lists', 'report', 'comment']);
 
 /** What the header and tiles need: the page's answer, else the cached gym payload's copy, so the header shows at once. */
 type Facts = Pick<ClimbPage, 'id' | 'gymSlug' | 'wallId' | 'wallName' | 'grade' | 'gradeNumeric' | 'holdColor' | 'holdColor2' | 'setDate'>;
@@ -116,9 +116,11 @@ export function ClimbSheet({ climbId, onClose, onOpenClimb }: { climbId: string;
   const dismissNote = useCallback(() => setNote(null), []);
   const still = useReducedMotion() ?? false;
 
-  // A page that ends in a control that commits (Send, Create and add, Block, Delete) raises the sheet to full height: at
-  // the lower heights the sheet's bottom part sits below the screen, so that control could not be reached. Once no such
-  // page is open (Back, Done, Escape), the sheet goes back to the height it had.
+  // A page that ends in a control that commits (Send, Create and add, Block, Delete), and a list that can run on past the
+  // half fold (the comments with their menus and Load more, a wall's other climbs), raises the sheet to full height: at
+  // the lower heights the sheet's bottom part sits below the screen, and neither a scroll nor a drag on the page reaches
+  // it, so those rows could not be reached. Once no such page is open (Back, Done, Escape), the sheet goes back to the
+  // height it had.
   const [before, setBefore] = useState<Detent | null>(opening ? 'half' : null);
   if (before && !nav.stack.some((s) => RAISES.has(s.kind))) {
     setBefore(null);
