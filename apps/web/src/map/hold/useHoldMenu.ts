@@ -2,7 +2,10 @@
 // finger is on, and what a release does. The decisions are a plain controller, createHoldMenu, that takes the layer's
 // rectangle with every call so it is tested with no DOM; useHoldMenu is the thin hook that wires it to React.
 import { useMemo, useRef, useState, type RefObject } from 'react';
+import { zoneAccent } from '../../climbsheet/zoneTint';
 import { pressFeedback } from '../../design/haptics';
+import { useGym } from '../../gym/GymContext';
+import { mapFirstOn } from '../mapFirst';
 import type { Pt } from '../model';
 import { pickPetal } from './holdGesture';
 import { petalLayout, type PetalLayout, type Side } from './petalLayout';
@@ -44,7 +47,7 @@ export function createHoldMenu(deps: () => HoldMenuDeps) {
     d.onChange(
       open
         ? {
-            menu: { origin: open.origin, layout: open.layout, grade: open.climb.grade, hold: open.climb.hold, hold2: open.climb.hold2, enabled: open.enabled },
+            menu: { origin: open.origin, layout: open.layout, grade: open.climb.grade, hold: open.climb.hold, hold2: open.climb.hold2, enabled: open.enabled, wallName: open.climb.wallName },
             hover,
             hotClimbId: open.climb.id,
           }
@@ -114,6 +117,12 @@ export function useHoldMenu(opts: {
   onBlocked: HoldMenuDeps['onBlocked'];
 }) {
   const [state, setState] = useState<HoldMenuState>(CLOSED);
+  // Map-first draws the petals in the glass kit with the zone's colour; with the switch off they stay as they were.
+  const { slug } = useGym();
+  const glass = useMemo(() => mapFirstOn(), []);
+  const wallName = state.menu?.wallName;
+  const accent = glass && wallName !== undefined ? zoneAccent(slug, wallName) : null;
+  const menu = useMemo(() => (state.menu && accent ? { ...state.menu, accent } : state.menu), [state.menu, accent]);
   // The controller outlives renders and reads the latest options through this ref.
   const live = useRef(opts);
   live.current = opts;
@@ -138,5 +147,5 @@ export function useHoldMenu(opts: {
     }),
     [],
   );
-  return { menu: state.menu, hover: state.hover, hotClimbId: state.hotClimbId, hold };
+  return { menu, hover: state.hover, hotClimbId: state.hotClimbId, hold };
 }
