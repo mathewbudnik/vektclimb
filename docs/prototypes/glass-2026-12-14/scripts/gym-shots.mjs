@@ -311,6 +311,7 @@ const SHOTS = {
     await page.waitForSelector('[data-sheet="spray-sheet"]');
     await sleep(900);
     await noOld('log');
+    if (!(await page.getByRole('dialog', { name: 'Log this problem' }).isVisible())) errors.push('problem-flow log: the glass sheet does not read as a visible dialog');
     await shoot(page, 'problem-log-sheet');
     await page.keyboard.press('Escape');
     await sleep(500);
@@ -353,6 +354,34 @@ const SHOTS = {
     await page.mouse.up();
     await sleep(900);
     await shoot(page, 'problem-full-667');
+    await ctx.close();
+  },
+  // The wall's sheet pulled to its full stop on a short phone: Filter, add and ⋯ stay over the photo's top.
+  'wall-full-667': async (b) => {
+    const { ctx, page } = await open(b, `/spray/${WALL}`, { h: 667 });
+    await page.waitForSelector('[data-sheet="spray-wall"] [data-problem-list]');
+    await sleep(1000);
+    const handle = await page.locator('[data-sheet="spray-wall"] [data-sheet-handle]').boundingBox();
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + 8);
+    await page.mouse.down();
+    await page.mouse.move(handle.x + handle.width / 2, 40, { steps: 8 });
+    await page.mouse.up();
+    await sleep(900);
+    await shoot(page, 'wall-full-667');
+    await ctx.close();
+  },
+  // The gym page with the switch on: opened directly, and from the Gym tab of a page that still has the tab bar.
+  'gym-page': async (b) => {
+    const { ctx, page } = await open(b, '/gym/sst');
+    await page.waitForSelector('[data-spray-glass]');
+    await sleep(1200);
+    await shoot(page, 'gym-page');
+    await page.goto(`http://localhost:${PORT}/no-such-page`);
+    await page.getByRole('link', { name: 'Gym' }).first().click();
+    await page.waitForSelector('[data-spray-glass]');
+    await sleep(1200);
+    if (!(await page.locator('[data-glass-back]').count())) errors.push('gym-page from the tab: no glass back');
+    await shoot(page, 'gym-page-from-tab');
     await ctx.close();
   },
   'hold-editor': async (b) => {
