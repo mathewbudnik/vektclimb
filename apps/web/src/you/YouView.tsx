@@ -4,13 +4,15 @@
 // viewport height, so a bottom sheet over the map can mount it later.
 import { Link } from '@tanstack/react-router';
 import { DIVISION_META, accentFor, gymInfo } from '@vekt/shared';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { GlassButton } from '../design/GlassButton';
 import { RemixIcon, type RemixName } from '../design/remixIcons';
 import { useGameOn } from '../gym/useGameOn';
 import { useGym } from '../gym/GymContext';
 import { useInbox } from '../inbox/useInbox';
 import { ClimberDna } from '../profile/dna/ClimberDna';
+import { SetterToolsEntry } from '../profile/SetterToolsEntry';
+import { TrophyCase } from '../profile/TrophyCase';
 import { ProgressSection } from '../profile/progress/ProgressSection';
 import { useProfile } from '../profile/useProfile';
 import { useProgress } from '../profile/progress/useProgress';
@@ -23,6 +25,22 @@ import { sendsThisWeek, wallsClimbed, weekBars } from './youStats';
 
 /** The gym-level turquoise (owner 2026-12-14): the one accent on this view. */
 const ACCENT = accentFor('turquoise', 'medium');
+/**
+ * The reused WeekModule and ProgressSection read their accent from these variables (--bar the ring and bars, --indigo and
+ * --ink-yours-text the day dots and the grade path, --pyr-* the pyramid via progress.css), so this one wrapper repaints
+ * Progress turquoise without touching them.
+ */
+const PROGRESS_ACCENT = {
+  '--bar': ACCENT,
+  '--indigo': ACCENT,
+  '--ink-yours-text': ACCENT,
+  '--yours-tint': `color-mix(in srgb, ${ACCENT} 16%, var(--bg))`,
+  '--on-accent': '#1A1A1A',
+  '--you-flash': ACCENT,
+  '--you-send': accentFor('turquoise', 'top'),
+} as CSSProperties;
+
+export type YouPage = 'you' | 'progress';
 
 const note = 'text-[15px] leading-[1.4] text-fg-muted';
 const textAction = 'vekt-press inline-flex min-h-11 items-center self-start px-2 text-[15px] font-medium underline underline-offset-4';
@@ -52,10 +70,11 @@ function Numbers({ sends, week, walls }: { sends: number | null; week: number | 
 function Chart({ weeks }: { weeks: readonly { weekStart: string; sends: number }[] | undefined }) {
   // Before the weeks arrive (or if they fail) the chart still shows eight empty weeks.
   const bars = weekBars(weeks ?? Array.from({ length: 8 }, (_, i) => ({ weekStart: String(i), sends: 0 })));
+  const label = `Sends per week, oldest first: ${bars.map((b) => b.sends).join(', ')}. This week: ${bars.at(-1)?.sends ?? 0}.`;
   return (
     <section aria-label="Sends per week, last 8 weeks" className="mt-8 px-5">
       <h2 className="text-[17px] font-semibold">Last 8 weeks</h2>
-      <div data-you-chart className="mt-3 flex h-24 items-end gap-[7px] border-b border-hair-strong">
+      <div data-you-chart role="img" aria-label={label} className="mt-3 flex h-24 items-end gap-[7px] border-b border-hair-strong">
         {bars.map((b) => (
           <div
             key={b.weekStart}
@@ -78,7 +97,7 @@ function Chart({ weeks }: { weeks: readonly { weekStart: string; sends: number }
 
 const ROW = 'vekt-press flex min-h-14 w-full items-center gap-3.5 border-t border-hair text-left text-[17px] text-fg';
 
-function RowBody({ icon, label, detail, dot }: { icon: RemixName; label: string; detail?: string; dot?: boolean }) {
+function RowBody({ icon, label, detail, dot, open }: { icon: RemixName; label: string; detail?: string; dot?: boolean; open?: boolean }) {
   return (
     <>
       <span className="relative grid size-6 shrink-0 place-items-center text-fg-muted">
@@ -87,7 +106,7 @@ function RowBody({ icon, label, detail, dot }: { icon: RemixName; label: string;
       </span>
       <span className="flex-1">{label}</span>
       {detail && <span className="text-[15px] text-fg-muted tabular-nums">{detail}</span>}
-      <RemixIcon name="arrowRightS" className="size-5 shrink-0 text-fg-muted" />
+      <RemixIcon name="arrowRightS" className={`size-5 shrink-0 text-fg-muted ${open ? 'rotate-90' : ''}`} />
     </>
   );
 }
@@ -122,10 +141,13 @@ function Retry({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-/** Progress, one tap down: everything the Log tab and the old stat tiles showed. */
+/** Progress, one tap down: everything the Log tab and the old stat tiles showed, then the pages with no row on You. */
 function ProgressPage({ onBack }: { onBack: () => void }) {
+  const gameOn = useGameOn();
+  const profile = useProfile(gameOn);
+  const [trophies, setTrophies] = useState(false);
   return (
-    <div data-you-progress>
+    <div data-you-progress style={PROGRESS_ACCENT}>
       <div className="flex items-center gap-3 px-4 pt-3 pb-2">
         <GlassButton aria-label="Back to You" data-you-back className="size-11" onClick={onBack}>
           <RemixIcon name="arrowLeft" className="size-6" />
@@ -138,6 +160,27 @@ function ProgressPage({ onBack }: { onBack: () => void }) {
         <h2 className="pb-2 text-[15px] font-semibold">Sessions</h2>
         <SessionsSection enabled />
       </section>
+      {/* Level, XP and titles have no place on You yet (owner's call pending). */}
+      <nav aria-label="More from you" className="px-5 pb-8">
+        <Link to="/projects" data-you-row="projects" className={ROW}>
+          <RowBody icon="flag" label="Projects" />
+        </Link>
+        <Link to="/lists" data-you-row="lists" className={ROW}>
+          <RowBody icon="tag" label="Lists" />
+        </Link>
+        {gameOn && (
+          <>
+            <button type="button" data-you-row="trophies" aria-expanded={trophies} className={`${ROW} border-b border-hair`} onClick={() => setTrophies((o) => !o)}>
+              <RowBody icon="crown" label="Trophies" open={trophies} />
+            </button>
+            {trophies && (
+              <div data-you-trophies className="py-3">
+                {profile.data ? <TrophyCase faNames={profile.data.faNames} banners={profile.data.banners} history={profile.data.history} /> : <p className={note}>Reading your trophies.</p>}
+              </div>
+            )}
+          </>
+        )}
+      </nav>
     </div>
   );
 }
@@ -168,10 +211,11 @@ function Signed({ name, onProgress }: { name: string; onProgress: () => void }) 
       <Numbers
         sends={progress.data ? progress.data.pyramid.all.sends : null}
         week={sentWeeks ? sendsThisWeek(sentWeeks) : null}
-        walls={sessions.data ? wallsClimbed(sessions.data.sessions) : null}
+        walls={progress.data ? wallsClimbed(progress.data.wallsSent, slug) : null}
       />
       <Chart weeks={sentWeeks} />
-      <section data-you-helix className="mt-8 px-5">
+      {/* The helix loads after the first paint; its height is held so the rows do not jump (440 px, 520 px on large screens). */}
+      <section data-you-helix className="mt-8 min-h-[440px] px-5 lg:min-h-[520px]">
         <ClimberDna />
       </section>
       <Rows>
@@ -201,10 +245,9 @@ function Signed({ name, onProgress }: { name: string; onProgress: () => void }) 
   );
 }
 
-export function YouView() {
+export function YouView({ page, onPage }: { page: YouPage; onPage: (page: YouPage) => void }) {
   const me = useMe();
   const user = me.data ?? undefined;
-  const [page, setPage] = useState<'you' | 'progress'>('you');
   const top = useRef<HTMLDivElement>(null);
   // Switching page puts the new one at its top: the scrolling box is the caller's (a page or a sheet).
   const first = useRef(true);
@@ -224,9 +267,13 @@ export function YouView() {
         <Link to="/onboarding" className={textAction}>
           Finish profile
         </Link>
+        {/* Staff who never finish a climber profile still need the way in. */}
+        <div className="w-full">
+          <SetterToolsEntry />
+        </div>
       </div>
     );
-  else if (page === 'progress') body = <ProgressPage onBack={() => setPage('you')} />;
-  else body = <Signed name={user.displayName} onProgress={() => setPage('progress')} />;
+  else if (page === 'progress') body = <ProgressPage onBack={() => onPage('you')} />;
+  else body = <Signed name={user.displayName} onProgress={() => onPage('progress')} />;
   return <div ref={top}>{body}</div>;
 }

@@ -522,6 +522,8 @@ export function SettingsScreen() {
         <Link to="/onboarding" className={action}>
           Sign in
         </Link>
+        {/* Staff with no climber profile yet still reach their setter tools and Sign out (map-first only). */}
+        {me.data && <MapFirstAccount />}
       </div>
     );
   else

@@ -118,7 +118,7 @@ function TermsGate({ pathname }: { pathname: string }) {
 
 /** Warms the tab screens' chunks; a failed fetch just means the tap loads it as before. */
 export function preloadTabScreens(): void {
-  for (const screen of [StackScreen, FeedScreen, ProfileScreen, InboxScreen, SettingsScreen]) {
+  for (const screen of [StackScreen, FeedScreen, ProfileScreen, YouScreen, InboxScreen, SettingsScreen]) {
     void Promise.resolve(screen.preload?.()).catch(() => {});
   }
 }
@@ -230,7 +230,13 @@ const routeTree = rootRoute.addChildren([
   }),
   // The Crew tab became Feed: old links (stored inbox rows, pushes, bookmarks) land on Feed, Crew.
   createRoute({ getParentRoute: () => rootRoute, path: '/crew', component: () => <Navigate to="/feed" search={{ view: 'crew' }} replace /> }),
-  createRoute({ getParentRoute: () => rootRoute, path: '/profile', component: () => (mapFirstOn() ? <YouScreen /> : <ProfileScreen />) }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/profile',
+    component: () => (mapFirstOn() ? <YouScreen /> : <ProfileScreen />),
+    // `?page=progress` is the map-first You view's Progress page, so Back steps from it to You.
+    validateSearch: (search: Record<string, unknown>): { page?: 'progress' } => (search.page === 'progress' ? { page: 'progress' } : {}),
+  }),
   // One climber's session at one gym on one day; `$id` is `{userId}:{gym}:{day}`. `?comment=1` opens it ready to comment.
   createRoute({
     getParentRoute: () => rootRoute,

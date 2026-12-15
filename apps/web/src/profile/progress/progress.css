@@ -3,3 +3,5 @@
 /* Beta accent themes (styles/tokens.css): the same strong and light pair in amber and orange. */
 html[data-accent="momentum"] [data-progress] { --pyr-flash: #EAA540; --pyr-send: #8A5A14; }
 html[data-accent="momentum-soft"] [data-progress] { --pyr-flash: #FFB88C; --pyr-send: #9A5A36; }
+/* The map-first You view's Progress page paints the pyramid turquoise (YouView.tsx sets --you-flash and --you-send). */
+[data-you-progress] [data-progress] { --pyr-flash: var(--you-flash); --pyr-send: var(--you-send); }

@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProgressSchema } from '@vekt/shared';
 import { app } from '../src/index';
-import { fixture, type Fixture } from './sets-fixture';
+import { addMemorial, fixture, type Fixture } from './sets-fixture';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -43,14 +43,14 @@ const progress = async (cookie: string) => {
   expect(res.headers.get('cache-control')).toBe('private, no-store');
   return ProgressSchema.parse(await res.json());
 };
-const send = (user: string, at: number, o: { eff?: number; climbId?: string; grade?: number | null; flash?: boolean; counts?: boolean; reason?: string } = {}) => {
+const send = (user: string, at: number, o: { eff?: number; climbId?: string; grade?: number | null; flash?: boolean; counts?: boolean; reason?: string; wall?: string; gym?: string } = {}) => {
   const id = `a${++seq}`;
   const climbId = o.climbId ?? `c${seq}`;
   const grade = o.grade === undefined ? 4 : o.grade;
   if (!o.climbId) f.db.exec(`insert into climbs (id, set_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, hold_color, style_tags_json, is_feature)
     values ('${climbId}', 's1', ${seq}, 0, 0, 'V?', ${grade === null ? 'null' : grade}, '#7f0f7e', '[]', 0)`);
   f.db.exec(`insert into ascents (id, client_id, user_id, climb_id, set_id, wall_id, gym_id, source, is_flash, tier_at_send, logged_at, effective_at, geo_status, counts_for_territory, reason)
-    values ('${id}', 'ca${seq}', '${user}', '${climbId}', 's1', 'w1', 'sst', 'vekt', ${o.flash ? 1 : 0}, 'CORE', ${at}, ${o.eff ?? at}, 'verified', ${o.counts === false ? 0 : 1}, ${o.reason ? `'${o.reason}'` : 'null'})`);
+    values ('${id}', 'ca${seq}', '${user}', '${climbId}', 's1', '${o.wall ?? 'w1'}', '${o.gym ?? 'sst'}', 'vekt', ${o.flash ? 1 : 0}, 'CORE', ${at}, ${o.eff ?? at}, 'verified', ${o.counts === false ? 0 : 1}, ${o.reason ? `'${o.reason}'` : 'null'})`);
   return id;
 };
 
@@ -103,5 +103,38 @@ describe('progress route', () => {
     const p = await progress(me.cookie);
     expect(p.pyramid.all.sends).toBe(1);
     expect(p.pyramid.all.hardest).toBe(2);
+  });
+
+  it('wallsSent lists each wall the player has sent on once, per gym, and is empty with nothing', async () => {
+    const me = await player('Mat');
+    expect((await progress(me.cookie)).wallsSent).toEqual([]);
+    addMemorial(f.db);
+    send(me.id, NOW - HOUR);
+    send(me.id, NOW - 2 * HOUR);
+    send(me.id, NOW - 3 * HOUR, { wall: 'w2' });
+    send(me.id, NOW - 4 * HOUR, { wall: 'memorial-w1', gym: 'memorial' });
+    const p = await progress(me.cookie);
+    expect(p.wallsSent).toHaveLength(3);
+    expect(p.wallsSent).toEqual(expect.arrayContaining([{ gym: 'sst', wall: 'The Arch' }, { gym: 'sst', wall: 'Cave' }, { gym: 'memorial', wall: 'Memorial Wall' }]));
+  });
+
+  it('wallsSent leaves out deleted sends, future-dated sends, other players and spray walls', async () => {
+    const me = await player('Mat');
+    const other = await player('Sam');
+    const gone = send(me.id, NOW - HOUR, { wall: 'w2' });
+    f.db.exec(`insert into ascent_voids (ascent_id, user_id, client_id, voided_at) values ('${gone}', '${me.id}', 'cv1', ${NOW})`);
+    send(me.id, NOW + DAY, { wall: 'w2' });
+    send(other.id, NOW - HOUR, { wall: 'w2' });
+    expect((await progress(me.cookie)).wallsSent).toEqual([]);
+    f.db.exec(`insert into spray_walls (id, gym_id, name, angle_deg, status, current_photo_id, created_at, updated_at, published_at) values ('sw1', 'sst', 'Spray A', 40, 'published', 'sp1', 1, 1, 1)`);
+    f.db.exec(`insert into spray_wall_photos (id, wall_id, gym_id, version, blob_key, content_type, bytes, width, height, created_at, published_at) values ('sp1', 'sw1', 'sst', 1, 'k', 'image/jpeg', 1, 2048, 1536, 1, 1)`);
+    f.db.exec(`insert into spray_problems (id, wall_id, gym_id, photo_id, setter_id, name, grade, foot_rule, status, created_at, updated_at, published_at) values ('sp', 'sw1', 'sst', 'sp1', '${other.id}', 'Line', 3, 'marked', 'published', 1, 1, 1)`);
+    f.db.exec(`insert into spray_logs (id, client_id, user_id, problem_id, wall_id, gym_id, result, tries, day, at, logged_at, updated_at, voided_at) values ('l1', 'c-l1', '${me.id}', 'sp', 'sw1', 'sst', 'send', null, '2026-11-25', ${NOW - HOUR}, 1, 1, null)`);
+    expect((await progress(me.cookie)).pyramid.all.sends).toBe(1);
+    expect((await progress(me.cookie)).wallsSent).toEqual([]);
+    // A spray send counts in the pyramid but a spray wall is not a named structure: it adds no entry.
+    send(me.id, NOW - HOUR);
+    const p = await progress(me.cookie);
+    expect(p.wallsSent).toEqual([{ gym: 'sst', wall: 'The Arch' }]);
   });
 });

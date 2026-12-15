@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { sendsThisWeek, wallsClimbed, weekBars } from './youStats';
 
 const wk = (n: number) => ({ weekStart: `2026-10-${String(n).padStart(2, '0')}`, sends: n });
-const day = (gym: 'sst' | 'memorial', ...walls: string[]) => ({ gym, climbs: walls.map((wall) => ({ wall })) }) as Parameters<typeof wallsClimbed>[0][number];
 
 describe('weekBars', () => {
   it('keeps the last 8 weeks, oldest first, and marks only the last as current', () => {
@@ -30,21 +29,21 @@ describe('sendsThisWeek', () => {
 });
 
 describe('wallsClimbed', () => {
-  it('counts named walls once each, however many pieces or days', () => {
-    const n = wallsClimbed([day('sst', 'Comp Wall 13', 'Comp Wall 14', 'Hummingbird 6'), day('sst', 'Comp Wall 15')]);
-    expect(n).toBe(2);
+  const sent = (gym: 'sst' | 'memorial', ...walls: string[]) => walls.map((wall) => ({ gym, wall }));
+  it('counts named walls once each, however many pieces', () => {
+    expect(wallsClimbed([...sent('sst', 'Comp Wall 13', 'Comp Wall 14', 'Hummingbird 6'), ...sent('sst', 'Comp Wall 15')], 'sst')).toBe(2);
   });
   it("reads Plastic's raw zone names too", () => {
-    expect(wallsClimbed([day('sst', 'Zone 13', 'Portside')])).toBe(2);
+    expect(wallsClimbed(sent('sst', 'Zone 13', 'Portside'), 'sst')).toBe(2);
   });
-  it('ignores walls outside the table, such as spray walls', () => {
-    expect(wallsClimbed([day('sst', 'Spray wall', 'The Cave')])).toBe(0);
+  it('ignores walls outside the table, such as spray walls, and other gyms', () => {
+    expect(wallsClimbed(sent('sst', 'Spray wall · A', 'The Cave'), 'sst')).toBe(0);
+    expect(wallsClimbed([...sent('memorial', 'Comp Wall 13'), ...sent('sst', 'Hummingbird 6')], 'sst')).toBe(1);
   });
-  it('is 0 with no sessions or no climbs', () => {
-    expect(wallsClimbed([])).toBe(0);
-    expect(wallsClimbed([day('sst')])).toBe(0);
+  it('is 0 with nothing sent at a gym that has structures', () => {
+    expect(wallsClimbed([], 'sst')).toBe(0);
   });
-  it('a gym with no listed structures counts nothing', () => {
-    expect(wallsClimbed([day('memorial', 'Comp Wall 13')])).toBe(0);
+  it('is null (a dash) for a gym with no listed structures', () => {
+    expect(wallsClimbed(sent('memorial', 'Comp Wall 13'), 'memorial')).toBeNull();
   });
 });

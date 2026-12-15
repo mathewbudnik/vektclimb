@@ -783,6 +783,8 @@ export const ProgressSchema = z.object({
     weekRun: WeekRunSchema.nullable(),
   }),
   currentRun: z.number().int(),
+  /** Every wall the player has ever sent on (a live send, as stored: `wall` is the wall's name), once each. Older payloads have none. */
+  wallsSent: z.array(z.object({ gym: z.custom<GymSlug>(isGymSlug), wall: z.string() })).default([]),
 });
 export type PyramidRow = z.infer<typeof PyramidRowSchema>;
 export type Pyramid = z.infer<typeof PyramidSchema>;
