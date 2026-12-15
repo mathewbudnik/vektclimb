@@ -1,7 +1,7 @@
 // Review captures for the glass setter pass (setter-a), on the same invented Silver Street data (setter-a-mock.mjs):
 // the entry sheet keeping itself up when a close would lose unsaved taps, and the climb page's Setter row open.
 // 390x844 at DPR 2, GPU raster. Prints a check per tap.
-// node setter-a-review.mjs [entry] [setter] [states]   (PORT=5307; JPEGs go to docs/prototypes/glass-2026-12-14/setter-a/)
+// node setter-a-review.mjs [entry] [setter] [states] [add] [off]   (PORT=5307; JPEGs go to docs/prototypes/glass-2026-12-14/setter-a/)
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import { PINNED, WALLS, installSetterApi } from './setter-a-mock.mjs';
@@ -138,6 +138,49 @@ try {
     await page.locator('main').evaluate((m) => m.scrollTo(0, m.scrollHeight));
     await sleep(500);
     await shot(page, 'climb-bottom');
+    await ctx.close();
+  }
+  if (run('add')) {
+    // The wall page's + opens Add climb; OK makes the climb (the POST answered with a copy of the wall's first climb),
+    // then the placing step shows the short 3D wall with its turn buttons under it and Skip / Done below.
+    const w = WALLS.find((x) => x.id === PINNED);
+    const { ctx, page } = await open(`/setter/sst/wall/${w.id}`);
+    const made = { ...w.cur.climbs[0], id: 'cl-review-made', pin: null };
+    await page.route('**/api/setter/climbs', (r) =>
+      r.request().method() === 'POST' ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(made) }) : r.fallback(),
+    );
+    await page.waitForSelector('button[aria-label="Add one climb"]', { timeout: 15000 });
+    await sleep(900);
+    await page.click('button[aria-label="Add one climb"]');
+    const pick = '[role="dialog"][aria-label="Select colour & grade"]';
+    await page.waitForSelector(pick, { timeout: 8000 });
+    await sleep(800);
+    await shot(page, 'add-pick');
+    await page.locator(`${pick} button`, { hasText: /^OK$/ }).click();
+    const place = '[role="dialog"][aria-label="Place the climb"]';
+    await page.waitForSelector(`${place} button[aria-label="Turn the wall left"]`, { timeout: 8000 });
+    await sleep(900);
+    const fit = await page.evaluate((sel) => {
+      const d = document.querySelector(sel);
+      const r = (q) => d.querySelector(q)?.getBoundingClientRect();
+      const svg = r('svg[data-turn]');
+      const turn = r('button[aria-label="Turn the wall left"]');
+      const done = [...d.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Done')?.getBoundingClientRect();
+      return { under: !!svg && !!turn && turn.top >= svg.bottom - 1, inside: !!turn && turn.right <= innerWidth && turn.left >= 0, done: !!done && done.bottom <= innerHeight && done.top >= 0 };
+    }, place);
+    check('Add climb: turn buttons under the short wall, on screen, Done in reach', fit.under && fit.inside && fit.done, JSON.stringify(fit));
+    await shot(page, 'add-place');
+    await ctx.close();
+  }
+  if (run('off')) {
+    // The switch off (?mapfirst=0): the old setter map draws its own walls; the picked wall's faces take the teal edge.
+    const { ctx, page } = await open(`/setter/sst?mapfirst=0&wall=${PINNED}`);
+    await page.waitForSelector('[data-picked-wall]:not([display="none"])', { timeout: 15000 });
+    await sleep(1500);
+    const edge = await page.$eval('[data-picked-wall]:not([display="none"]) polygon[stroke-width="1.6"]', (e) => e.getAttribute('stroke'));
+    check('switch off: the picked wall’s edge is the teal, not the old mark', edge === '#79C1B4', edge);
+    check('switch off: no map-first layer', (await page.locator('[data-map-first]').count()) === 0);
+    await shot(page, 'off-map-wall');
     await ctx.close();
   }
 } finally {
