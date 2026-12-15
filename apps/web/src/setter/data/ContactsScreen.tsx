@@ -6,8 +6,8 @@ import { useState } from 'react';
 import type { Contact, NewContact } from '@vekt/shared';
 import { SetterError, useSetterGym } from '../api';
 import { DATA_KEYS, addContact, removeContact, saveContact, useContacts } from '../apiData';
-import { Field, chipTall, input } from '../fields';
-import { Note, SetterShell, primary } from '../SetterShell';
+import { Btn, Field, input, sectionTitle } from '../fields';
+import { Note, SetterShell } from '../SetterShell';
 
 const BLANK: NewContact = { firstName: '', lastName: '', email: '', role: '' };
 
@@ -38,8 +38,8 @@ function ContactFields({ value, onChange, onSubmit, busy, submitLabel, onCancel,
       <Field label="Email"><input type="email" className={input} maxLength={120} value={value.email} onChange={set('email')} /></Field>
       <Field label="Role"><input className={input} maxLength={40} placeholder="Manager, owner…" value={value.role} onChange={set('role')} /></Field>
       <div className="flex flex-wrap gap-2">
-        <button type="submit" className={primary} disabled={busy || !ok}>{submitLabel}</button>
-        {onCancel && <button type="button" className={chipTall} onClick={onCancel}>Cancel</button>}
+        <Btn kind="fill" type="submit" disabled={busy || !ok}>{submitLabel}</Btn>
+        {onCancel && <Btn onClick={onCancel}>Cancel</Btn>}
       </div>
       {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
     </form>
@@ -69,14 +69,14 @@ function ContactRow({ slug, contact }: { slug: string; contact: Contact }) {
   const name = fullName(contact);
   if (mode === 'edit') {
     return (
-      <li className="rounded-xl border border-hair p-3">
+      <li className="rounded-[14px] bg-white/[0.06] p-4">
         <ContactFields value={draft} onChange={setDraft} busy={busy} error={error} submitLabel="Save" onCancel={() => { setMode('view'); setError(null); }}
           onSubmit={() => run(() => saveContact(contact.id, draft), () => setMode('view'))} />
       </li>
     );
   }
   return (
-    <li className="flex flex-col gap-2 rounded-xl border border-hair p-3">
+    <li className="flex flex-col gap-2 rounded-[14px] bg-white/[0.06] p-4">
       <div>
         <p className="text-[16px] font-semibold">{name}</p>
         <p className="text-[15px] text-fg-muted">{contact.email}</p>
@@ -85,13 +85,13 @@ function ContactRow({ slug, contact }: { slug: string; contact: Contact }) {
       {mode === 'confirm' ? (
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-[15px]">Remove {name} from the contacts?</p>
-          <button type="button" className={chipTall} disabled={busy} onClick={() => run(() => removeContact(contact.id), () => undefined)}>Yes, remove</button>
-          <button type="button" className={chipTall} onClick={() => setMode('view')}>Keep</button>
+          <Btn kind="danger" disabled={busy} onClick={() => run(() => removeContact(contact.id), () => undefined)}>Yes, remove</Btn>
+          <Btn onClick={() => setMode('view')}>Keep</Btn>
         </div>
       ) : (
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={chipTall} aria-label={`Edit ${name}`} onClick={() => { setDraft(contact); setMode('edit'); }}>Edit</button>
-          <button type="button" className={chipTall} aria-label={`Remove ${name}`} onClick={() => setMode('confirm')}>Remove</button>
+          <Btn aria-label={`Edit ${name}`} onClick={() => { setDraft(contact); setMode('edit'); }}>Edit</Btn>
+          <Btn aria-label={`Remove ${name}`} onClick={() => setMode('confirm')}>Remove</Btn>
         </div>
       )}
       {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
@@ -127,7 +127,7 @@ export function ContactsForm({ slug, contacts }: { slug: string; contacts: Conta
         </ul>
       )}
       <section className="flex flex-col gap-3">
-        <h2 className="text-[16px] font-semibold">Add a contact</h2>
+        <h2 className={sectionTitle}>Add a contact</h2>
         <ContactFields value={draft} onChange={setDraft} busy={busy} error={error} submitLabel="Add" onSubmit={add} />
       </section>
     </div>

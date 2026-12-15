@@ -6,9 +6,11 @@ import { useSetterDue, useSetterGym } from '../api';
 import { csvHref } from '../apiData';
 import { input } from '../fields';
 import { rangeOf } from '../reports';
-import { Note, SetterShell, primary } from '../SetterShell';
+import { RemixIcon } from '../../design/remixIcons';
+import { fillLink, rowLight, rows, sectionTitle } from '../fields';
+import { Note, SetterShell } from '../SetterShell';
 
-const link = 'flex min-h-11 items-center justify-between gap-3 border-b border-hair text-[15px] font-semibold';
+const link = 'vekt-glass-row flex min-h-14 items-center justify-between gap-3 px-4 text-[16px]';
 const MAX_DAYS = 366;
 const dayCount = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000) + 1;
 
@@ -26,7 +28,7 @@ function Body({ slug, today }: { slug: string; today: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-8 px-4 py-5 lg:max-w-2xl lg:px-8">
       <section className="flex flex-col gap-3" aria-label="Setting data">
-        <h2 className="text-[17px] font-semibold">Setting data</h2>
+        <h2 className={sectionTitle}>Setting data</h2>
         <p className="text-[15px] text-fg-muted">One row per climb set in the range: wall, colour, grade, setters, style, date set, date stripped and status.</p>
         <div className="grid grid-cols-2 gap-3">
           <label className="flex flex-col gap-1 text-[15px] font-semibold">
@@ -39,7 +41,7 @@ function Body({ slug, today }: { slug: string; today: string }) {
           </label>
         </div>
         {valid ? (
-          <a className={`${primary} self-start`} href={csvHref(slug, 'setting.csv', range)} download>
+          <a className={`${fillLink} self-start`} href={csvHref(slug, 'setting.csv', range)} download>
             Download setting data
           </a>
         ) : (
@@ -47,16 +49,19 @@ function Body({ slug, today }: { slug: string; today: string }) {
         )}
       </section>
       <section className="flex flex-col gap-1" aria-label="Reports">
-        <h2 className="mb-2 text-[17px] font-semibold">Reports</h2>
-        <ul>
+        <h2 className={`mb-3 ${sectionTitle}`}>Reports</h2>
+        <ul className={rows}>
           {REPORT_FILES.map((r) => (
             <li key={r.file}>
-              <a className={link} href={csvHref(slug, r.file, r.file === 'setters.csv' && valid ? range : {})} download>
+              <a {...rowLight} className={link} href={csvHref(slug, r.file, r.file === 'setters.csv' && valid ? range : {})} download>
                 <span className="flex flex-col py-2">
                   {r.label}
                   <span className="text-[14px] font-normal text-fg-muted">{r.what}</span>
                 </span>
-                <span className="text-[14px] text-fg-muted">CSV</span>
+                <span className="flex shrink-0 items-center gap-1 text-[13px] text-fg-muted">
+                  CSV
+                  <RemixIcon name="download" className="size-4" />
+                </span>
               </a>
             </li>
           ))}
