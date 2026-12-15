@@ -248,7 +248,11 @@ function MapGroup({ open }: { open: (p: SettingsPageId) => void }) {
         <SheetRow title="Log menu side" value={PETAL_SIDES.find((p) => p.side === side)?.short} onTap={() => open('petal')} data="petal-side" />
         <SheetRow title="Accent colour (beta)" value={ACCENTS.find((a) => a.accent === accent)?.label} onTap={() => open('accent')} data="accent" />
       </SheetRows>
-      <GroupNote>{gameOn && ink ? 'Territory follows the gym. Your ink is how other climbers see you on the map.' : 'Territory follows the gym.'}</GroupNote>
+      <GroupNote>
+        {gameOn && ink
+          ? 'Each gym turns territory on or off for everyone who climbs there. Your ink is how other climbers see you on the map.'
+          : 'Each gym turns territory on or off for everyone who climbs there.'}
+      </GroupNote>
     </>
   );
 }
