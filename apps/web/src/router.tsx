@@ -65,6 +65,10 @@ const AgreeScreen = lazyRouteComponent(() => import('./legal/Legal'), 'AgreeScre
 
 const LazyMasteryProtoScreen = lazy(() => import('./screens/MasteryProto').then((m) => ({ default: m.MasteryProtoScreen })));
 
+// Lab prototypes: throwaway full-screen experiments, outside the app's shell.
+const WorldLabScreen = lazyRouteComponent(() => import('./lab/world/World'), 'WorldScreen');
+const HalftoneMapLabScreen = lazyRouteComponent(() => import('./lab/halftone-map/HalftoneMap'), 'HalftoneMapScreen');
+
 const LazyDnaSpikeScreen = lazy(() => import('./screens/DnaSpike').then((m) => ({ default: m.DnaSpikeScreen })));
 
 function DnaSpikeRoute() {
@@ -151,7 +155,7 @@ function Shell() {
   }, []);
 
   // The TV is a bare wall display, and the setter app has its own frame: neither gets the tab bar, log queue or gates.
-  if (pathname === '/tv' || pathname.startsWith('/tv/') || isSetterPath(pathname)) {
+  if (pathname === '/tv' || pathname.startsWith('/tv/') || pathname.startsWith('/lab/') || isSetterPath(pathname)) {
     return (
       <MotionConfig reducedMotion="user">
         <DitherDefs />
@@ -290,6 +294,8 @@ const routeTree = rootRoute.addChildren([
   // Dev-only prototype gate; not shipped in production builds.
   ...(import.meta.env.DEV ? [createRoute({ getParentRoute: () => rootRoute, path: '/mastery-proto', component: MasteryProtoRoute })] : []),
   ...(import.meta.env.DEV ? [createRoute({ getParentRoute: () => rootRoute, path: '/dna-spike', component: DnaSpikeRoute })] : []),
+  createRoute({ getParentRoute: () => rootRoute, path: '/lab/world', component: WorldLabScreen }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/lab/halftone-map', component: HalftoneMapLabScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/onboarding', component: OnboardingScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/welcome', component: WelcomeScreen }),
   createRoute({ getParentRoute: () => rootRoute, path: '/tv/$slug', component: TvScreen }),
