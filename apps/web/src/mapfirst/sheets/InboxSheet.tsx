@@ -7,13 +7,14 @@ import { useRouter } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { haptics } from '../../design/haptics';
 import { RemixIcon } from '../../design/remixIcons';
-import { GlassSheet, SheetRows, type Detent } from '../../design/sheetKit';
+import { GlassSheet, rowLight, SheetRows, type Detent } from '../../design/sheetKit';
 import { KIND_ICON, relativeTime } from '../../inbox/copy';
 import { rowAction, splitNew, type ThreadTarget } from '../../inbox/sheetModel';
 import { Thread } from '../../inbox/Thread';
 import { useInbox, useMarkSeen } from '../../inbox/useInbox';
+import { onboardingHref } from '../../screens/Onboarding';
 import { useMe } from '../../session';
-import { FillButton, GroupLabel, PageText, rowLight } from '../../settings/rows';
+import { FillButton, GroupLabel, PageText } from '../../settings/rows';
 import { StackHeader, StackPage, usePageStack, useSheetEscape } from '../../settings/sheetStack';
 
 type Page = { kind: 'list' } | { kind: 'thread'; target: ThreadTarget };
@@ -108,9 +109,9 @@ export function InboxSheet({ onClose }: { onClose: () => void }) {
   else if (me.isError) body = <Retry onTap={() => void me.refetch()} />;
   else if (!me.data)
     body = (
-      <Prompt line="Sign in to see comments, follows, new sets and the walls you lose." action="Sign in" onTap={() => go('/onboarding')} />
+      <Prompt line="Sign in to see comments, follows, new sets and the walls you lose." action="Sign in" onTap={() => go(onboardingHref('/inbox'))} />
     );
-  else if (!ready) body = <Prompt line="Pick a name and finish setting up to see your notifications." action="Finish setting up" onTap={() => go('/onboarding')} />;
+  else if (!ready) body = <Prompt line="Pick a name and finish setting up to see your notifications." action="Finish setting up" onTap={() => go(onboardingHref('/inbox'))} />;
   else if (inbox.isError) body = <Retry onTap={() => void inbox.refetch()} />;
   else if (!inbox.data) body = <PageText muted>Loading notifications</PageText>;
   else if (inbox.data.items.length === 0)

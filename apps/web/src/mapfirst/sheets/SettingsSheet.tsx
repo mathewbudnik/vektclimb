@@ -18,6 +18,7 @@ import { isNative } from '../../native/platform';
 import { usePush } from '../../push/usePush';
 import { postPrivacy, postPrivateAccount } from '../../safety/api';
 import { climberKey } from '../../climber/api';
+import { onboardingHref } from '../../screens/Onboarding';
 import { signOut, useMe, useRefreshMe } from '../../session';
 import { BodyPage, bodySummary, DeletePage, NamePage } from '../../settings/AccountPages';
 import { ACCOUNT_EMAIL_KEY, useAccountEmail, useSavedSwitch } from '../../settings/hooks';
@@ -136,7 +137,7 @@ function RootPage({ open, go, onSignedOut }: RootProps) {
         <div data-settings-account>
           <GroupLabel>Account</GroupLabel>
           <SheetRows>
-            <SheetRow title="Finish your profile" sub="A name and your birth year" onTap={() => go('/onboarding')} />
+            <SheetRow title="Finish your profile" sub="A name and your birth year" onTap={() => go(onboardingHref('/settings'))} />
             <SetterRow go={go} />
           </SheetRows>
           <SignOutGroup onSignedOut={onSignedOut} />
@@ -145,7 +146,7 @@ function RootPage({ open, go, onSignedOut }: RootProps) {
         <>
           <GroupLabel>Account</GroupLabel>
           <SheetRows>
-            <SheetRow title="Sign in" sub="Log climbs and keep your sessions" onTap={() => go('/onboarding')} />
+            <SheetRow title="Sign in" sub="Log climbs and keep your sessions" onTap={() => go(onboardingHref('/settings'))} />
           </SheetRows>
         </>
       )}

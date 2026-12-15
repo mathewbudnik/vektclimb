@@ -1,5 +1,5 @@
 import { PLAYABLE_GYMS, isGymSlug, type GymSlug } from '@vekt/shared';
-import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
+import { Link, Navigate, useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import { createContext, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
@@ -8,6 +8,7 @@ import { gymFromUrl, useGym } from '../gym/GymContext';
 import { readGym, writeWelcomed } from '../gym/storage';
 import { useGameOn } from '../gym/useGameOn';
 import { LegalLinks } from '../legal/Legal';
+import { mapFirstOn } from '../map/mapFirst';
 import { TestSignIn, type TestAccount } from '../TestSignIn';
 import { isNative } from '../native/platform';
 import { NATIVE_GOOGLE_READY, visibleProviders } from '../native/social';
@@ -34,6 +35,32 @@ import { PosterButton, PosterGlassButton, PosterGlassLink } from './Welcome';
 type After = 'howto-1' | 'howto-2' | 'howto-3';
 type Step = 'gym' | 'signin' | 'profile' | After;
 const STEPS: Step[] = ['signin', 'profile', 'howto-1', 'howto-2', 'howto-3'];
+/**
+ * Map-first: sign in and the profile only, then back to the map. The how-to panels teach the old tap-to-log and the
+ * parked divisions and crews; the welcome poster says how the flick logs.
+ */
+const MAP_FIRST_STEPS: Step[] = ['signin', 'profile'];
+
+/** Where a Sign in or Finish profile goes: onboarding, told which sheet to come back to (`next`) once it is done. */
+export const onboardingHref = (next?: string): string => (next ? `/onboarding?next=${encodeURIComponent(next)}` : '/onboarding');
+
+/** Pages that are onboarding or one of its gates: coming back to one would loop, so they come back to the map. */
+const NOT_BACK = new Set(['/onboarding', '/welcome', '/agree', '/restore']);
+
+/** Where onboarding ends: `next` when it is an address in this app, else the map. */
+export function returnTo(next: unknown): string {
+  if (typeof next !== 'string' || !next.startsWith('/')) return '/';
+  const base = 'https://vekt.invalid';
+  let u: URL;
+  try {
+    u = new URL(next, base);
+  } catch {
+    return '/';
+  }
+  // '//host' and '/\host' parse to another origin.
+  if (u.origin !== base || NOT_BACK.has(u.pathname.replace(/\/+$/, ''))) return '/';
+  return `${u.pathname}${u.search}${u.hash}`;
+}
 /** The steps this visit goes through: the gym step leads only when no gym was remembered. */
 const StepsContext = createContext<Step[]>(STEPS);
 /** True on a photo step: the copy sits at the bottom on the photo's wash. */
@@ -317,7 +344,8 @@ const TEST_STYLES = {
   error: 'text-[15px] font-medium text-[#FFB4AB]',
 };
 
-function SignIn() {
+/** `back`: where onboarding ends (map-first); Google's round trip comes back to onboarding with it. */
+function SignIn({ back }: { back: string }) {
   const gameOn = useGameOn();
   const providers = useProviders();
   const refresh = useRefreshMe();
@@ -386,7 +414,7 @@ function SignIn() {
       )}
       {showGoogle && !native && (
         <div className="max-w-[420px]">
-          <PosterButton onTap={() => void googleSignIn()} className="w-full">
+          <PosterButton onTap={() => void googleSignIn(onboardingHref(back === '/' ? undefined : back))} className="w-full">
             Continue with Google
           </PosterButton>
         </div>
@@ -577,7 +605,10 @@ function Backdrop({ photo }: { photo: Photo | null }) {
   );
 }
 
-/** Gym (when none is remembered) → sign in → profile (18+) → three how-to panels → MAP. */
+/**
+ * Gym (when none is remembered) → sign in → profile (18+) → three how-to panels → MAP. Map-first: gym → sign in →
+ * profile → back to the map, or to the sheet named by `?next=` (the one whose Sign in or Finish profile was tapped).
+ */
 export function OnboardingScreen() {
   const me = useMe();
   // Opening onboarding directly counts as past the welcome poster, so its Close lands on the map.
@@ -586,6 +617,9 @@ export function OnboardingScreen() {
   const navigate = useNavigate();
   const { setGym } = useGym();
   const named = useRouterState({ select: (s) => gymFromUrl(s.location.pathname, s.location.search) });
+  const [mapFirst] = useState(mapFirstOn);
+  const next = useRouterState({ select: (s) => (s.location.search as { next?: unknown }).next });
+  const back = mapFirst ? returnTo(next) : '/';
   const [after, setAfter] = useState<After>('howto-1');
   // Fixed on arrival: the question is asked when nothing is remembered and the URL names no gym.
   const [askGym] = useState(() => named === null && readGym() === null);
@@ -599,7 +633,8 @@ export function OnboardingScreen() {
     setAdopted(true);
   }, [askGym, picked, adopted, known, setGym]);
   const gymStep = askGym && !adopted && !(known && !picked);
-  const steps = gymStep ? (['gym', ...STEPS] as Step[]) : STEPS;
+  const order = mapFirst ? MAP_FIRST_STEPS : STEPS;
+  const steps = gymStep ? (['gym', ...order] as Step[]) : order;
 
   // The gym, sign-in and profile steps get a Close to the map (the layer covers the tab bar and a standalone PWA has no
   // browser back). Not the name-reset step (a rename is required first); the how-to steps have their own Skip.
@@ -613,7 +648,7 @@ export function OnboardingScreen() {
     photo = 'hand-sloper';
     body = <GymStep onPicked={() => setPicked(true)} />;
   } else if (!me.data) {
-    body = <SignIn />;
+    body = <SignIn back={back} />;
   } else if (!me.data.profileComplete) {
     photo = null;
     // displayName is '' until a moderated name exists, so a provider's real name is never prefilled.
@@ -631,6 +666,11 @@ export function OnboardingScreen() {
         onDone={() => void navigate({ to: '/', replace: true })}
       />
     );
+  } else if (mapFirst) {
+    // Signed in with a profile: done. Replace, so Back from the sheet does not land on onboarding again.
+    closable = false;
+    photo = null;
+    body = <Navigate href={back} replace />;
   } else {
     closable = false;
     const h = howto(gameOn)[after];
@@ -672,19 +712,38 @@ export function OnboardingScreen() {
           </div>
         </PosterContext.Provider>
       </StepsContext.Provider>
-      {closable && <CloseButton />}
+      {closable && <CloseButton back={back} />}
     </div>
   );
 }
 
-/** A round glass Close: 44 px, top right over the photo, as in the mock-up's send moment. */
-function CloseButton() {
+/** A round glass Close: 44 px, top right over the photo, as in the mock-up's send moment. It goes to `back`. */
+function CloseButton({ back }: { back: string }) {
+  const router = useRouter();
+  const look = '-m-px grid size-11 shrink-0 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-white';
+  const icon = <RemixIcon name="close" className="size-[22px]" />;
   return (
     <div className="absolute top-[max(env(safe-area-inset-top),10px)] right-4">
       <PosterGlassLink className="size-11">
-        <Link to="/" aria-label="Close" className="-m-px grid size-11 shrink-0 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-white">
-          <RemixIcon name="close" className="size-[22px]" />
-        </Link>
+        {back === '/' ? (
+          <Link to="/" aria-label="Close" className={look}>
+            {icon}
+          </Link>
+        ) : (
+          // Back to the sheet that sent the climber here, in place of onboarding's entry.
+          <a
+            href={back}
+            aria-label="Close"
+            className={look}
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+              e.preventDefault();
+              void router.navigate({ href: back, replace: true });
+            }}
+          >
+            {icon}
+          </a>
+        )}
       </PosterGlassLink>
     </div>
   );
