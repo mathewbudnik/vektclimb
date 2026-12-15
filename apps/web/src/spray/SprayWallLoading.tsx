@@ -1,6 +1,6 @@
 // The spray screens' loading frame: the same header and Back button as the loaded screen, so nothing jumps.
 import { useRouter, useRouterState } from '@tanstack/react-router';
-import { Frame } from '../design/Frame';
+import { SprayFrame } from './glass';
 import { BackButton } from '../gympage/GymPageLoading';
 
 /** The problem screens say "problem"; the wall screens "spray wall". */
@@ -13,8 +13,8 @@ export function SprayWallLoading() {
   const go = (href: string) => void router.navigate({ href });
   const { title, line } = loadingFor(pathname);
   return (
-    <Frame title={title} back={<BackButton go={go} />}>
+    <SprayFrame name="loading" title={title} back={<BackButton go={go} />}>
       <p className="px-4 py-6 text-[15px] text-fg-muted" aria-busy="true">{line}</p>
-    </Frame>
+    </SprayFrame>
   );
 }

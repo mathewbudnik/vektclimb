@@ -1,16 +1,19 @@
 // The ⋯ of the spray screens: the app bar button and the rows inside its sheet. A row is a link (`href`) or a button.
 import type { ReactNode, Ref } from 'react';
-import { Icon } from '../design/icons';
+import { RemixIcon } from '../design/remixIcons';
 import { SHEET_ROW } from '../safety/ReportSheet';
 import { FOCUS_RING } from './chipStyle';
+import { GlassIconButton, useSprayGlass } from './glass';
 import { ListLink } from './ListLink';
 
 export type MenuRow = { key: string; label: string; note?: string; href?: string; onSelect?: () => void; pressed?: boolean; disabled?: boolean };
 
 export function MoreButton({ onClick, ref }: { onClick: () => void; ref?: Ref<HTMLButtonElement> }) {
+  const glass = useSprayGlass();
+  if (glass) return <GlassIconButton ref={ref} icon="dotsThree" label="More" haspopup="dialog" onClick={onClick} data-more="" />;
   return (
     <button ref={ref} type="button" data-more aria-label="More" aria-haspopup="dialog" onClick={onClick} className={`vekt-press grid size-11 place-items-center ${FOCUS_RING}`}>
-      <Icon name="dotsThree" className="size-6" />
+      <RemixIcon name="dotsThree" className="size-6" />
     </button>
   );
 }

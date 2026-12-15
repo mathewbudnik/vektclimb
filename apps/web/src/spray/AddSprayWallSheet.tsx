@@ -2,7 +2,7 @@
 import type { SprayWall } from '@vekt/shared';
 import { useId, useState, type FormEvent } from 'react';
 import { pill } from '../design/pill';
-import { Sheet } from '../safety/PersonMenu';
+import { SpraySheet } from './SpraySheet';
 import { Switch } from '../push/NotificationSettings';
 import { wallError } from './copy';
 import { useSprayActions } from './useSpray';
@@ -92,8 +92,8 @@ export function AddSprayWallSheet({ slug, wall, angleLocked = false, onDone, onC
   }
 
   return (
-    <Sheet title={wall ? 'Edit spray wall' : 'Add a spray wall'} onClose={onClose}>
+    <SpraySheet detent="full" title={wall ? 'Edit spray wall' : 'Add a spray wall'} onClose={onClose}>
       <WallForm edit={!!wall} name={name} angle={angle} symmetric={symmetric} angleLocked={angleLocked} busy={busy} error={error} onName={setName} onAngle={setAngle} onSymmetric={() => setSymmetric((v) => !v)} onSubmit={(e) => void submit(e)} />
-    </Sheet>
+    </SpraySheet>
   );
 }

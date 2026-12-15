@@ -4,12 +4,12 @@ import { useParams, useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { footRuleLabel, gradeLabelOf, type FootRuleKey, type SprayListItem, type SprayListPage } from '@vekt/shared';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Frame } from '../design/Frame';
+import { SprayFrame, sprayTitleWeight } from './glass';
 import { pill } from '../design/pill';
 import { ShareNote, useShare } from '../feed/ShareNote';
 import { FIELD, TEXT_BUTTON } from '../lists/styles';
 import { API_BASE, isNative } from '../native/platform';
-import { Sheet } from '../safety/PersonMenu';
+import { SpraySheet } from './SpraySheet';
 import { ReportSheet } from '../safety/ReportSheet';
 import { useMe } from '../session';
 import { signedOut } from './api';
@@ -181,7 +181,7 @@ export function SprayListPageView({ page, offline, go }: { page: SprayListPage; 
 
   return (
     <article data-spray-list={id ?? 'saved'} className="flex flex-col pb-6">
-      <h2 ref={heading} tabIndex={-1} className="px-4 pt-3 text-[22px] leading-tight font-semibold outline-hidden">{saved ? copy.savedTitle : page.name}</h2>
+      <h2 ref={heading} tabIndex={-1} className={`px-4 pt-3 text-[22px] leading-tight ${sprayTitleWeight()} outline-hidden`}>{saved ? copy.savedTitle : page.name}</h2>
       <p className="px-4 pb-1 text-[15px] text-fg-muted">
         {page.wall.name} · {page.wall.angleDeg}°
       </p>
@@ -230,9 +230,9 @@ export function SprayListPageView({ page, offline, go }: { page: SprayListPage; 
         </div>
       )}
       {report && id && (
-        <Sheet title="Report list" onClose={() => setReport(false)}>
+        <SpraySheet detent="full" title="Report list" onClose={() => setReport(false)}>
           <ReportSheet target={{ type: 'spray_list', id }} onDone={() => setReport(false)} onSent={() => go(wallHref(page.wall.id))} />
-        </Sheet>
+        </SpraySheet>
       )}
     </article>
   );
@@ -280,11 +280,11 @@ function ListScreen({ q, go, back, name, missing }: { q: ListQuery; go: (href: s
     );
 
   return (
-    <Frame title={q.data?.kind === 'saved' ? copy.savedTitle : (q.data?.name ?? name)} back={back}>
+    <SprayFrame name="list" title={q.data?.kind === 'saved' ? copy.savedTitle : (q.data?.name ?? name)} back={back}>
       <div className="absolute inset-0 flex flex-col overflow-y-auto">
         <div className="mx-auto flex min-h-full w-full max-w-xl shrink-0 flex-col">{body}</div>
       </div>
-    </Frame>
+    </SprayFrame>
   );
 }
 

@@ -1,10 +1,13 @@
 // The climbs on a wall page: everyone's published problems on the wall's photo, as plain rows under a Filter pill and a name search.
 // Sort lives in the filter sheet; your own are on the gym's My climbs page (on a past version, a switch in the sheet). Router-free:
 // links go through `go`. Game-free.
-import { SETTER_TAGS, SPRAY_SEARCH_MAX, browseKey } from '@vekt/shared';
+import { SETTER_TAGS, SPRAY_SEARCH_MAX, browseKey, gradeLabelOf, type SprayProblemCard } from '@vekt/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { pill } from '../design/pill';
+import { RemixIcon } from '../design/remixIcons';
+import { SheetRow, SheetRows } from '../design/sheetKit';
 import { FIELD, TEXT_BUTTON } from '../lists/styles';
 import { isCursorRefused, sprayBrowseKey } from './browseApi';
 import { BrowseFilterSheet } from './BrowseFilterSheet';
@@ -13,6 +16,7 @@ import { DEFAULT_BROWSE, activeCount, clearedBrowse, type BrowseState } from './
 import { persistVisit, startVisitFor } from './browseSession';
 import { FOCUS_RING } from './chipStyle';
 import { ClimbRow } from './ClimbRow';
+import { GLASS_TAP, GlassIconButton, useSprayGlass } from './glass';
 import { problemHref } from './problemNav';
 import { useBrowse, useBrowseCount, useFootRules } from './useBrowse';
 import { useHolds } from './useHolds';
@@ -24,13 +28,51 @@ const KNOWN = { presets: null, tags: SETTER_TAGS } as const;
 
 const normal = (s: string): string | null => s.trim().slice(0, SPRAY_SEARCH_MAX) || null;
 
+/** A chip's surface: the plain pill, or glass in the map-first look. */
+const chipFace = (glass: boolean) => (glass ? 'vekt-glass' : 'bg-tile ring-1 ring-inset ring-hair-strong');
+
+/** One climb as a kit row (the map-first look): name, setter and date, the grade and a tick when you've sent it. */
+function GlassClimbRow({ card, href, go }: { card: SprayProblemCard; href: string; go: (href: string) => void }) {
+  const sub = [
+    card.setter?.name ?? copy.anon,
+    card.sends > 0 ? (card.sends === 1 ? '1 send' : `${card.sends} sends`) : null,
+    copy.dateLine(card.publishedAt ?? card.updatedAt, Date.now()),
+    card.benchmark ? 'Benchmark' : null,
+    card.status === 'draft' ? copy.draft : card.hidden ? copy.hidden : null,
+    card.gone > 0 ? copy.goneLine(card.gone) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  // data-sent sits on the check inside the card, as on the old row (e2e reads it as a descendant of the card).
+  const grade = (
+    <span className="inline-flex items-center gap-1.5 text-[17px] font-semibold text-fg">
+      {card.sent && (
+        <span data-sent="" className="inline-flex">
+          <RemixIcon name="check" className="size-4 text-yours" />
+          <span className="sr-only">Sent by you</span>
+        </span>
+      )}
+      {gradeLabelOf(card.grade, 'boulder')}
+    </span>
+  );
+  return (
+    <div data-problem-card={card.id}>
+      <SheetRow title={card.name} sub={sub} value={grade} onTap={() => go(href)} data={`problem-${card.id}`} />
+    </div>
+  );
+}
+
+/** A chip's clear mark: the Remix close in the map-first look, the old × off. */
+const ClearMark = ({ glass }: { glass: boolean }) => (glass ? <RemixIcon name="closeSmall" className="size-5" /> : <span aria-hidden="true" className="text-[20px] leading-none">×</span>);
+
 /** One narrowing choice on the wall page, with a button that clears just it. */
 function FilterChip({ attr, label, onClear }: { attr: string; label: string; onClear: () => void }) {
+  const glass = useSprayGlass();
   return (
-    <span {...{ [attr]: '' }} className="inline-flex min-h-11 items-center gap-1 rounded-full bg-tile pl-4 text-[15px] ring-1 ring-inset ring-hair-strong">
+    <span {...{ [attr]: '' }} className={`inline-flex min-h-11 items-center gap-1 rounded-full pl-4 text-[15px] ${chipFace(glass)}`}>
       {label}
       <button type="button" aria-label={`Clear ${label}`} onClick={onClear} className={`vekt-press grid min-h-11 min-w-11 place-items-center rounded-full ${FOCUS_RING}`}>
-        <span aria-hidden="true" className="text-[20px] leading-none">×</span>
+        <ClearMark glass={glass} />
       </button>
     </span>
   );
@@ -45,6 +87,7 @@ export function ProblemBrowser({
   remember = true,
   holdRequest = null,
   action = null,
+  filterSlot,
 }: {
   wall: { id: string };
   photo: { id: string; width: number; height: number };
@@ -59,7 +102,12 @@ export function ProblemBrowser({
   holdRequest?: { hold: string; n: number } | null;
   /** Sits between the search and the list (the wall page's Create new climb). */
   action?: ReactNode;
+  /** Map-first wall page: where the Filter control goes (the glass controls over the photo); null until it is mounted. */
+  filterSlot?: HTMLElement | null;
 }) {
+  const glass = useSprayGlass();
+  const tb = glass ? GLASS_TAP : TEXT_BUTTON;
+  const btn = glass ? `${GLASS_TAP} ${FOCUS_RING}` : BTN;
   const [visit] = useState(() => startVisitFor(remember, wall.id, KNOWN, userId, photo.id));
   // The wall page has no control for Yours, so a remembered Yours choice must not stick.
   const [state, setState] = useState<BrowseState>(() => (remember ? { ...visit.state, view: 'all' } : visit.state));
@@ -70,7 +118,7 @@ export function ProblemBrowser({
   const [draft, setDraft] = useState<BrowseState | null>(null);
   const [focusAt, setFocusAt] = useState<number | null>(null);
   const filtersButton = useRef<HTMLButtonElement>(null);
-  const list = useRef<HTMLUListElement>(null);
+  const list = useRef<HTMLElement>(null);
   const section = useRef<HTMLElement>(null);
 
   const browse = useBrowse(photo.id, state);
@@ -144,7 +192,7 @@ export function ProblemBrowser({
     if (focusAt === null) return;
     if (browse.isFetchNextPageError) return setFocusAt(null);
     if (items.length > focusAt) {
-      list.current?.querySelectorAll<HTMLElement>('a')[focusAt]?.focus();
+      list.current?.querySelectorAll<HTMLElement>(glass ? 'button' : 'a')[focusAt]?.focus();
       setFocusAt(null);
     }
   }, [focusAt, items.length, browse.isFetchNextPageError]);
@@ -168,7 +216,7 @@ export function ProblemBrowser({
             <>
               <p className="text-[15px]">{state.inList ? copy.emptyIn : state.bench ? copy.emptyBench : copy.emptyFilter}</p>
               {state.inList && (
-                <a href={`/spray/list/${encodeURIComponent(state.inList)}`} onClick={(e) => (e.preventDefault(), go(`/spray/list/${encodeURIComponent(state.inList!)}`))} className={TEXT_BUTTON}>{copy.openList}</a>
+                <a href={`/spray/list/${encodeURIComponent(state.inList)}`} onClick={(e) => (e.preventDefault(), go(`/spray/list/${encodeURIComponent(state.inList!)}`))} className={tb}>{copy.openList}</a>
               )}
               <button
                 type="button"
@@ -177,7 +225,7 @@ export function ProblemBrowser({
                   setText('');
                   setSetterName(null);
                 }}
-                className={TEXT_BUTTON}
+                className={tb}
               >
                 {copy.clearFilters}
               </button>
@@ -186,8 +234,14 @@ export function ProblemBrowser({
             <p className="text-[15px] text-fg-muted">{copy.emptyWall}</p>
           )}
         </div>
+      ) : glass ? (
+        <div ref={(el) => void (list.current = el)} data-problem-list role="group" aria-labelledby="problems-h" aria-busy={browse.isPlaceholderData} className={`-mt-3 ${browse.isPlaceholderData ? 'opacity-50' : ''}`}>
+          <SheetRows>
+            {items.map((c) => <GlassClimbRow key={c.id} card={c} href={problemHref(c.id, shownKey.current)} go={go} />)}
+          </SheetRows>
+        </div>
       ) : (
-        <ul ref={list} data-problem-list aria-labelledby="problems-h" aria-busy={browse.isPlaceholderData} className={`flex flex-col ${browse.isPlaceholderData ? 'opacity-50' : ''}`}>
+        <ul ref={(el) => void (list.current = el)} data-problem-list aria-labelledby="problems-h" aria-busy={browse.isPlaceholderData} className={`flex flex-col ${browse.isPlaceholderData ? 'opacity-50' : ''}`}>
           {items.map((c) => <ClimbRow key={c.id} card={c} href={problemHref(c.id, shownKey.current)} go={go} />)}
         </ul>
       );
@@ -196,7 +250,7 @@ export function ProblemBrowser({
       offline || browse.fetchStatus === 'paused' ? (
         <div className="flex flex-col items-start gap-1 px-4">
           <p role="status" className="text-[15px] text-fg-muted">{copy.offlineMissing}</p>
-          <button type="button" onClick={() => void browse.refetch()} className={TEXT_BUTTON}>{copy.tryAgain}</button>
+          <button type="button" onClick={() => void browse.refetch()} className={tb}>{copy.tryAgain}</button>
         </div>
       ) : (
         <p role="status" className="px-4 py-2 text-[15px] text-fg-muted" aria-busy="true">{copy.loading}</p>
@@ -206,30 +260,66 @@ export function ProblemBrowser({
       offline || browse.error instanceof TypeError ? (
         <div className="flex flex-col items-start gap-1 px-4">
           <p role="status" className="text-[15px]">{copy.offlineMissing}</p>
-          <button type="button" onClick={() => void browse.refetch()} className={TEXT_BUTTON}>{copy.tryAgain}</button>
+          <button type="button" onClick={() => void browse.refetch()} className={tb}>{copy.tryAgain}</button>
         </div>
       ) : (
         <div className="flex flex-col items-start gap-1 px-4">
           <p role="alert" className="text-[15px]">{copy.loadError}</p>
-          <button type="button" onClick={() => void browse.refetch()} className={TEXT_BUTTON}>{copy.tryAgain}</button>
+          <button type="button" onClick={() => void browse.refetch()} className={tb}>{copy.tryAgain}</button>
         </div>
       );
   }
+
+  const openFilters = () => {
+    setDraft(state);
+    setSheet(true);
+  };
+  // Map-first: Filter is a glass control, over the photo when the page gives it a place (the wall page), else next to the search.
+  const glassFilter = glass && (
+    <GlassIconButton ref={filtersButton} icon="filter" label={copy.filtersButton(filters)} haspopup="dialog" count={filters} onClick={openFilters} data-open-filters="" />
+  );
+  const search = glass ? (
+    <div className="vekt-glass min-w-0 flex-1 rounded-full">
+      <div className="flex h-11 items-center">
+        <RemixIcon name="search" className="ml-3.5 size-[18px] shrink-0 text-fg-muted" />
+        <input
+          type="search"
+          aria-label={copy.searchLabel}
+          placeholder={copy.searchLabel}
+          value={text}
+          maxLength={SPRAY_SEARCH_MAX}
+          onChange={(e) => setText(e.target.value)}
+          autoComplete="off"
+          enterKeyHint="search"
+          className="h-11 min-w-0 flex-1 bg-transparent px-2.5 text-[16px] text-fg outline-hidden placeholder:text-fg-muted [&::-webkit-search-cancel-button]:hidden"
+        />
+        {text !== '' && (
+          <button type="button" aria-label={copy.clearSearch} onClick={() => setText('')} className={`grid size-11 shrink-0 place-items-center rounded-full text-fg-muted ${FOCUS_RING}`}>
+            <RemixIcon name="closeSmall" className="size-5" />
+          </button>
+        )}
+      </div>
+    </div>
+  ) : null;
 
   return (
     <section ref={section} data-problems className="flex flex-col">
       <h2 id="problems-h" className="sr-only">Climbs</h2>
       <span role="status" data-count className="sr-only">{total === null ? '' : `· ${total}`}</span>
+      {glass && filterSlot ? createPortal(glassFilter, filterSlot) : null}
+      {glass ? (
+        <div className="flex items-center gap-3 px-4 pt-2 pb-3">
+          {filterSlot === undefined && glassFilter}
+          {search}
+        </div>
+      ) : (
       <div className="flex items-center gap-3 px-4 pt-4 pb-3">
         <button
           ref={filtersButton}
           type="button"
           data-open-filters
           aria-haspopup="dialog"
-          onClick={() => {
-            setDraft(state);
-            setSheet(true);
-          }}
+          onClick={openFilters}
           className={BTN}
         >
           {copy.filtersButton(filters)}
@@ -253,11 +343,12 @@ export function ProblemBrowser({
           )}
         </div>
       </div>
+      )}
       {filters + (state.view === 'mine' ? 1 : 0) > 0 && (
         <div className="flex flex-wrap items-center gap-2 px-4 pb-3 empty:hidden">
           {state.view === 'mine' && <FilterChip attr="data-mine-chip" label={copy.mineOnly} onClear={() => setState({ ...state, view: 'all' })} />}
           {state.setter && (
-            <span data-setter-chip className="inline-flex min-h-11 items-center gap-1 rounded-full bg-tile pl-4 text-[15px] ring-1 ring-inset ring-hair-strong">
+            <span data-setter-chip className={`inline-flex min-h-11 items-center gap-1 rounded-full pl-4 text-[15px] ${chipFace(glass)}`}>
               {copy.setterChip(setterName ?? copy.anon)}
               <button
                 type="button"
@@ -268,7 +359,7 @@ export function ProblemBrowser({
                 }}
                 className={`vekt-press grid min-h-11 min-w-11 place-items-center rounded-full ${FOCUS_RING}`}
               >
-                <span aria-hidden="true" className="text-[20px] leading-none">×</span>
+                <ClearMark glass={glass} />
               </button>
             </span>
           )}
@@ -276,25 +367,25 @@ export function ProblemBrowser({
           {state.saved && <FilterChip attr="data-saved-chip" label={copy.savedChip} onClear={() => setState({ ...state, saved: false })} />}
           {state.inList && <FilterChip attr="data-list-chip" label={listName ? copy.inListChip(listName) : copy.inListRow} onClear={() => setState({ ...state, inList: null })} />}
           {state.hold && (
-            <span data-hold-chip className="inline-flex min-h-11 items-center gap-1 rounded-full bg-tile pl-4 text-[15px] ring-1 ring-inset ring-hair-strong">
+            <span data-hold-chip className={`inline-flex min-h-11 items-center gap-1 rounded-full pl-4 text-[15px] ${chipFace(glass)}`}>
               {copy.holdChip}
               <button type="button" aria-label={`Remove ${copy.holdChip}`} onClick={() => setState({ ...state, hold: null })} className={`vekt-press grid min-h-11 min-w-11 place-items-center rounded-full ${FOCUS_RING}`}>
-                <span aria-hidden="true" className="text-[20px] leading-none">×</span>
+                <ClearMark glass={glass} />
               </button>
             </span>
           )}
         </div>
       )}
       {action && <div className="flex px-4 pb-4">{action}</div>}
-      <div className="border-t border-hair" />
+      {!glass && <div className="border-t border-hair" />}
       {pages && (offline || (browse.isError && browse.error instanceof TypeError)) && <p role="status" className="px-4 pb-2 text-[13px] text-fg-muted">{copy.offlineCached}</p>}
       {body}
       {pages && browse.hasNextPage && (
-        <div className="flex flex-col items-start gap-1 px-4 pt-2">
+        <div className={`flex flex-col items-start gap-1 px-4 ${glass ? 'pt-4' : 'pt-2'}`}>
           {browse.isFetchNextPageError && <p role="alert" className="text-[15px]">{copy.moreError}</p>}
           {browse.isFetchNextPageError && isCursorRefused(browse.error) ? (
             // The list changed under the cursor: start again from page 1.
-            <button type="button" data-restart onClick={() => void qc.resetQueries({ queryKey: sprayBrowseKey(photo.id, key) })} className={BTN}>
+            <button type="button" data-restart onClick={() => void qc.resetQueries({ queryKey: sprayBrowseKey(photo.id, key) })} className={btn}>
               {copy.tryAgain}
             </button>
           ) : (
@@ -305,7 +396,7 @@ export function ProblemBrowser({
                 setFocusAt(items.length);
                 void browse.fetchNextPage();
               }}
-              className={BTN}
+              className={btn}
             >
               {copy.showMore}
             </button>

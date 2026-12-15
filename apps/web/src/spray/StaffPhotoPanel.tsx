@@ -7,6 +7,7 @@ import { cancel, publishAndReset, resetWarning } from './resetCopy';
 import { AddSprayWallSheet } from './AddSprayWallSheet';
 import { usePhotoUrl } from './usePhotoUrl';
 import { useSprayActions } from './useSpray';
+import { sprayTitleWeight } from './glass';
 
 export type Stage = 'idle' | 'preparing' | 'uploading' | 'publishing' | 'retiring';
 type PhotoUrl = { url: string | null; failed: boolean; retry: () => void };
@@ -102,7 +103,7 @@ export function PanelBody({ page, stage, error, confirmRetire, confirmReset, onC
   const line = STAGE_LINE[stage];
   return (
     <section aria-labelledby="spray-staff" className="flex flex-col gap-3 border-t-8 border-tile px-4 pt-4 pb-6">
-      <h2 id="spray-staff" tabIndex={-1} className="text-[22px] leading-tight font-semibold outline-hidden">For staff</h2>
+      <h2 id="spray-staff" tabIndex={-1} className={`text-[22px] leading-tight ${sprayTitleWeight()} outline-hidden`}>For staff</h2>
       <p className="text-[15px] leading-[1.4]">{wall.status === 'draft' ? "Draft: climbers can't see this wall yet." : 'Published. Climbers signed in to VEKT can see it.'}</p>
       <div className="flex flex-wrap gap-2">
         <PickButton label="Take a photo" capture disabled={busy} onPick={onPick} />

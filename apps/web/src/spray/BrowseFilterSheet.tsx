@@ -4,7 +4,7 @@ import { MAX_BOULDER_GRADE, SETTER_TAGS, SPRAY_BROWSE_SORTS, SPRAY_BROWSE_TAGS_M
 import { useState } from 'react';
 import { pill } from '../design/pill';
 import { FIELD } from '../lists/styles';
-import { Sheet } from '../safety/PersonMenu';
+import { SpraySheet } from './SpraySheet';
 import { BUILTIN_SETTER_TAGS, tagName } from '../setter/tags';
 import { anyList, benchRow, clearFilters, clearHold, holdChip, holdRow, inListRow, mineOnly, pickHold, pickerTitle, savedRow, showCount, sortLabel, sortLabels } from './browseCopy';
 import { clearedBrowse, setGrade, type BrowseState } from './browseFilter';
@@ -87,7 +87,7 @@ export function BrowseFilterSheet({
   ];
   if (picking && photo)
     return (
-      <Sheet title={pickerTitle} onClose={() => setPicking(false)}>
+      <SpraySheet detent="full" title={pickerTitle} onClose={() => setPicking(false)}>
         <div className="max-h-[calc(85dvh-5rem)] overflow-y-auto">
           <HoldFilterPicker
             photo={photo}
@@ -99,10 +99,10 @@ export function BrowseFilterSheet({
             onCancel={() => setPicking(false)}
           />
         </div>
-      </Sheet>
+      </SpraySheet>
     );
   return (
-    <Sheet title="Filter problems" onClose={onClose}>
+    <SpraySheet detent="full" title="Filter problems" onClose={onClose}>
       <div className="flex max-h-[calc(85dvh-5rem)] flex-col">
       <div className="flex min-h-0 flex-col gap-5 overflow-y-auto pb-2">
         {mineRow && <Toggle label={mineOnly} on={draft.view === 'mine'} onToggle={() => change({ ...draft, view: draft.view === 'mine' ? 'all' : 'mine' })} />}
@@ -207,6 +207,6 @@ export function BrowseFilterSheet({
           <button type="button" data-apply disabled={count === 0} onClick={() => onApply(draft)} className={`${BTN} bg-fg text-bg`}>{showCount(count)}</button>
         </div>
       </div>
-    </Sheet>
+    </SpraySheet>
   );
 }

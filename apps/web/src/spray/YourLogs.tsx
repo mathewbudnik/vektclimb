@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { GYM_TZ } from '../feed/cards/parts';
 import { LogWhenPicker } from '../log/LogWhenPicker';
 import { earliestDay, gymToday, type LogWhen } from '../log/checkIn';
-import { Sheet } from '../safety/PersonMenu';
+import { SpraySheet } from './SpraySheet';
 import { FIELD } from '../lists/styles';
 import { pill } from '../design/pill';
 import type { PendingLog } from './logQueue';
@@ -150,7 +150,7 @@ export function YourLogs({ logs, pending, problemId, publishedAt, onQueueChange 
         ))}
       </ul>
       {asking && (
-        <Sheet title={undoAsk(asking.result)} onClose={() => setAsking(null)}>
+        <SpraySheet title={undoAsk(asking.result)} onClose={() => setAsking(null)}>
           <div role="group" aria-label={undoAsk(asking.result)} className="flex flex-col gap-3 pb-3">
             {error && <p role="alert" className="text-[15px]">{error}</p>}
             <div className="flex gap-2">
@@ -170,7 +170,7 @@ export function YourLogs({ logs, pending, problemId, publishedAt, onQueueChange 
               <button type="button" disabled={busy} onClick={() => setAsking(null)} className={BTN}>{keep}</button>
             </div>
           </div>
-        </Sheet>
+        </SpraySheet>
       )}
     </section>
   );
