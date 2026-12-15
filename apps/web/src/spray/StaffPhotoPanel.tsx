@@ -7,7 +7,7 @@ import { cancel, publishAndReset, resetWarning } from './resetCopy';
 import { AddSprayWallSheet } from './AddSprayWallSheet';
 import { usePhotoUrl } from './usePhotoUrl';
 import { useSprayActions } from './useSpray';
-import { sprayTextButton, sprayTitleWeight } from './glass';
+import { GLASS_TAP, GlassConfirm, sprayTextButton, sprayTitleWeight, useSprayGlass } from './glass';
 
 export type Stage = 'idle' | 'preparing' | 'uploading' | 'publishing' | 'retiring';
 type PhotoUrl = { url: string | null; failed: boolean; retry: () => void };
@@ -16,11 +16,13 @@ const RING = 'outline-hidden focus-visible:outline-solid focus-visible:outline-2
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-fg';
 const TEXT_BUTTON = `vekt-press inline-flex min-h-11 items-center px-2 text-[15px] font-semibold underline underline-offset-4 ${FOCUS}`;
 const PICK = `${pill} cursor-pointer has-[:disabled]:opacity-40 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-[-2px] has-[:focus-visible]:outline-fg`;
+const PICK_GLASS = `${GLASS_TAP} has-[:disabled]:opacity-40 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-[-2px] has-[:focus-visible]:outline-fg`;
 const STAGE_LINE: Partial<Record<Stage, string>> = { preparing: 'Preparing the photo', uploading: 'Uploading the photo', publishing: 'Publishing the photo', retiring: 'Retiring the wall' };
 
 function PickButton({ label, capture, disabled, onPick }: { label: string; capture?: boolean; disabled: boolean; onPick: (file: File) => void }) {
+  const glass = useSprayGlass();
   return (
-    <label className={PICK}>
+    <label className={glass ? PICK_GLASS : PICK}>
       {label}
       <input
         type="file"
@@ -61,6 +63,7 @@ function ResetWarning({ wall, reset, busy, onConfirm, onCancel }: { wall: string
   const [title, ...rest] = resetWarning(wall, reset);
   // The alert takes focus, so it is read out; neither button is the default, and the one that resets is last in the tab order.
   const box = useRef<HTMLDivElement>(null);
+  const glass = useSprayGlass();
   useEffect(() => box.current?.focus(), []);
   return (
     <div ref={box} tabIndex={-1} role="alert" data-reset-warning className="outline-hidden flex flex-col gap-2 border-y border-hair py-3">
@@ -70,7 +73,7 @@ function ResetWarning({ wall, reset, busy, onConfirm, onCancel }: { wall: string
       ))}
       <div className="flex flex-wrap items-center gap-2 pt-1">
         <button type="button" disabled={busy} onClick={onCancel} className={sprayTextButton(TEXT_BUTTON)}>{cancel}</button>
-        <button type="button" data-publish-and-reset disabled={busy} onClick={onConfirm} className={`${pill} px-5 ${RING}`}>{publishAndReset}</button>
+        <button type="button" data-publish-and-reset disabled={busy} onClick={onConfirm} className={glass ? `${GLASS_TAP} vekt-glass-fill` : `${pill} px-5 ${RING}`}>{publishAndReset}</button>
       </div>
     </div>
   );
@@ -99,6 +102,8 @@ type BodyProps = {
 /** The panel's markup, with its state passed in so it can be rendered (and checked) as it is. */
 export function PanelBody({ page, stage, error, confirmRetire, confirmReset, onConfirmReset, onCancelReset, draftUrl, onPick, onPublish, onAskRetire, onCancelRetire, onRetire, onEdit, go }: BodyProps) {
   const busy = stage !== 'idle';
+  // Map-first: Publish a filled glass pill, Retire the red glass confirm. Off: unchanged.
+  const glass = useSprayGlass();
   const { wall, gym, draftPhoto } = page;
   const line = STAGE_LINE[stage];
   return (
@@ -121,7 +126,7 @@ export function PanelBody({ page, stage, error, confirmRetire, confirmReset, onC
                 Check the photo shows only the wall, with no one in it. Climbers at {gym.name} will see it once you publish.
                 {wall.photo ? ' It replaces the current photo.' : ''}
               </p>
-              <button type="button" data-publish-photo disabled={busy} onClick={onPublish} className={`${pill} self-start px-5`}>
+              <button type="button" data-publish-photo disabled={busy} onClick={onPublish} className={glass ? `${GLASS_TAP} vekt-glass-fill self-start` : `${pill} self-start px-5`}>
                 Publish this photo
               </button>
             </>
@@ -145,7 +150,12 @@ export function PanelBody({ page, stage, error, confirmRetire, confirmReset, onC
           </a>
         )}
         <button type="button" onClick={onEdit} className={sprayTextButton(`${TEXT_BUTTON} -ml-2`)}>Edit name or angle</button>
-        {confirmRetire ? (
+        {confirmRetire && glass ? (
+          <div role="group" aria-label="Retire this wall" className="flex flex-col gap-2 self-stretch pt-1">
+            <p className="text-[15px] font-semibold">Retire {wall.name}? Climbers won't see it any more, and it can't be brought back in the app.</p>
+            <GlassConfirm yes="Retire" no="Cancel" busy={busy} onYes={onRetire} onNo={onCancelRetire} />
+          </div>
+        ) : confirmRetire ? (
           <div role="group" aria-label="Retire this wall" className="flex flex-col gap-1 pt-1">
             <p className="text-[15px] font-semibold">Retire {wall.name}? Climbers won't see it any more, and it can't be brought back in the app.</p>
             <div className="flex items-center gap-2">
