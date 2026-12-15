@@ -262,7 +262,8 @@ export function PushedHead({
     <div className="flex items-center gap-3 px-5 pt-3 pb-1">
       <SheetHeadButton name="back" icon="arrowLeftS" label={backLabel} onTap={onBack} />
       <div className="min-w-0 flex-1">
-        <h2 {...titleData} className="type-title truncate">
+        {/* A list's name runs to 40 characters: two lines before it cuts, rather than one. */}
+        <h2 {...titleData} className="type-title line-clamp-2 break-words">
           {title}
         </h2>
         {sub && <p className="mt-0.5 truncate text-[15px] text-[#9A99A2]">{sub}</p>}

@@ -4,6 +4,7 @@
 // inside the sheet, and New list. Every climb row opens its climb.
 import { accentFor, gymInfo, type GymSlug, type ProjectRow } from '@vekt/shared';
 import { useState, type ReactNode } from 'react';
+import { haptic } from '../../design/haptics';
 import { RemixIcon } from '../../design/remixIcons';
 import { rowLight, SheetRow, SheetRows } from '../../design/sheetKit';
 import { wallAccentOf } from '../../design/wallAccent';
@@ -76,6 +77,7 @@ function Lists({ onList }: { onList: (id: string) => void }) {
     setError('');
     try {
       const made = await actions.create({ name, public: false });
+      haptic('commit');
       setMaking(false);
       onList(made.id);
     } catch (e) {
