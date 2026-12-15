@@ -8,9 +8,10 @@ import { openInBrowser } from '../native/feel';
 import { mapFirstOn } from '../map/mapFirst';
 import { isNative } from '../native/platform';
 import { releaseNativePush } from '../native/push';
+import { PARKED } from '../parked';
 import { deleteAccount, downloadMyData } from '../safety/api';
 import { NAME_RULE } from '../screens/Settings';
-import { ApiError, saveProfile, useRefreshMe } from '../session';
+import { ApiError, saveProfile, useMe, useRefreshMe } from '../session';
 import { saveBody } from './BodySize';
 import { FillButton, GroupLabel, GroupNote, fieldInput, fieldLabel } from './rows';
 
@@ -149,8 +150,14 @@ export const WEB_SETTINGS = 'https://vektclimb.com/settings';
 /** What deleting the account takes with it. */
 export const GOES = ['Your name', 'Your sends', 'Your crew membership', 'Your reactions', 'Your recap cards'];
 
+/** The list a climber sees. Map-first: crews are parked (parked.ts), so the crew line shows only to someone in a crew. */
+export const goesFor = (mapFirst: boolean, inCrew: boolean): string[] =>
+  mapFirst && PARKED.crews && !inCrew ? GOES.filter((g) => g !== 'Your crew membership') : GOES;
+
 /** Delete account (the sheet's page and /settings/delete): what goes, the 30 days, an export first, then the red button. */
 export function DeletePage({ onDeleted }: { onDeleted: () => Promise<void> | void }) {
+  const me = useMe();
+  const mapFirst = mapFirstOn();
   const refresh = useRefreshMe();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -194,8 +201,8 @@ export function DeletePage({ onDeleted }: { onDeleted: () => Promise<void> | voi
           row's height (rows.tsx FactRow); the switch-off page keeps the height it had. */}
       <SheetRows>
         <ul className="contents">
-          {GOES.map((g) => (
-            <li key={g} className={`flex ${mapFirstOn() ? 'h-[50px]' : 'h-[46px]'} items-center border-t border-white/[0.08] px-4 text-[16px] first:border-t-0`}>
+          {goesFor(mapFirst, me.data?.crewId != null).map((g) => (
+            <li key={g} className={`flex ${mapFirst ? 'h-[50px]' : 'h-[46px]'} items-center border-t border-white/[0.08] px-4 text-[16px] first:border-t-0`}>
               {g}
             </li>
           ))}

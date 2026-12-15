@@ -2,6 +2,8 @@
 // screen here while /api/me says deletedAt is set. A plain page with no Back: every way out goes through a choice.
 import { Navigate, useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
+import { mapFirstOn } from '../map/mapFirst';
+import { PARKED } from '../parked';
 import { restoreAccount } from '../safety/api';
 import { PlainPage } from '../settings/PlainPage';
 import { FillButton } from '../settings/rows';
@@ -35,10 +37,12 @@ export function RestoreScreen() {
       err instanceof ApiError && err.code === 'gone' ? 'The 30 days are up, so this account can’t be restored.' : 'Couldn’t restore. Try again.',
     );
   const keepDeleted = () => run(signOut, () => 'Couldn’t sign out. Try again.');
+  // Map-first: crews are parked (parked.ts), so the crew is named only to someone who was in one.
+  const brings = mapFirstOn() && PARKED.crews && me.data.crewId == null ? 'your name and sends' : 'your name, sends and crew';
 
   return (
     <PlainPage title="Restore your account?" back={false}>
-      <p className="type-body max-w-[42ch]">You deleted it. Restore it to bring back your name, sends and crew.</p>
+      <p className="type-body max-w-[42ch]">You deleted it. Restore it to bring back {brings}.</p>
       <div className="flex max-w-[420px] flex-col gap-3 pt-2">
         <FillButton disabled={busy} onTap={() => void restore()} name="restore" className="w-full">
           Restore

@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { SettingsSheet, settingsStart } from '../mapfirst/sheets/SettingsSheet';
 import { ME_KEY } from '../session';
-import { bodySummary } from './AccountPages';
+import { GOES, bodySummary, goesFor } from './AccountPages';
 import { fetchAccountEmail } from './hooks';
 import { gameKinds, pushBlocker, pushSummary } from './NotificationsPage';
 import { FactRow, SwitchRow } from './rows';
@@ -75,6 +75,12 @@ describe('settings sheet', () => {
     expect(bodySummary({ heightCm: 178, reachCm: null })).toBe('178 cm');
     expect(bodySummary({ heightCm: null, reachCm: 183 })).toBe('Reach 183 cm');
     expect(bodySummary({ heightCm: null, reachCm: null })).toBe('Not set');
+  });
+
+  it('what goes: with the switch on, the crew line only for someone in a crew (crews are parked)', () => {
+    expect(goesFor(true, false)).toEqual(['Your name', 'Your sends', 'Your reactions', 'Your recap cards']);
+    expect(goesFor(true, true)).toEqual(GOES);
+    expect(goesFor(false, false)).toEqual(GOES);
   });
 
   it('parked crews and divisions take their two pushes off the list', () => {
