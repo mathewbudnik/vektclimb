@@ -428,3 +428,28 @@ test('/session/$id opens the same session screen as a sheet of its own, titled w
   await expect(page.getByRole('menuitem', { name: 'Report Lena K.' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Block Lena K.' })).toBeVisible();
 });
+
+test('your own session: More keeps it private, which saves and swaps the comment field for the private line', async ({ page }) => {
+  await setup(page);
+  let priv = false;
+  const puts: boolean[] = [];
+  await page.route('**/api/sessions/me/sst/2026-12-10', (r) => r.fulfill(json({ ...detail('me:sst:2026-12-10', MAT, true), private: priv })));
+  await page.route('**/api/sessions/sst/2026-12-10/privacy', (r) => {
+    priv = (r.request().postDataJSON() as { private: boolean }).private;
+    puts.push(priv);
+    return r.fulfill(json({ ok: true }));
+  });
+  await page.goto('/session/me:sst:2026-12-10');
+  const sheet = page.locator('[data-sheet="session"]');
+  await expect(sheet.locator('[data-glass-session="me:sst:2026-12-10"]')).toBeVisible();
+  await expect(sheet.locator('[data-comment-composer]')).toBeVisible();
+  await expect(sheet.locator('[data-session-private]')).toHaveCount(0);
+  await sheet.locator('[data-control="more"]').click();
+  await page.getByRole('menuitem', { name: 'Keep private' }).click();
+  await expect.poll(() => puts).toEqual([true]);
+  await expect(sheet.locator('[data-session-private]')).toContainText('Private.');
+  await expect(sheet).toContainText('Private sessions take no comments.');
+  await expect(sheet.locator('[data-comment-composer]')).toHaveCount(0);
+  await sheet.locator('[data-control="more"]').click();
+  await expect(page.getByRole('menuitem', { name: 'Show in the feed' })).toBeVisible();
+});
