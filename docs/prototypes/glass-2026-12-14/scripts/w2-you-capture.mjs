@@ -4,8 +4,10 @@
 // (lab/halftone-map?v=r7, You) beside the build's /you over the map, top and bottom; then the DNA unravelled, Sessions,
 // a session of mine with its Edit / Delete menu and the delete question, the DNA as it was after Back, signed out and an
 // unfinished profile at half height, the Feed sheet's kit rows, a session from the feed and its climber's own sheet,
-// /session/$id with Report and Block, Projects, and the You sheet on a desktop. Each still is checked as it is taken.
-// Copied from profile-capture.mjs and shell-capture.mjs (wave 1), adapted.
+// /session/$id at full height with Report and Block, a climber's link for an unfinished profile, Projects, and the You
+// sheet on a desktop. Each still is checked as it is taken. ONLY=name,name writes just those stills (the review
+// re-took session-more and climber-unfinished this way). Copied from profile-capture.mjs and shell-capture.mjs (wave 1),
+// adapted.
 // Needs a vite dev server on PORT (5401), started from apps/web with VEKT_VITE_CACHE set:
 //   VEKT_VITE_CACHE=/private/tmp/claude-501/s/093841890009/scratchpad/swarm/vite-w2-you npx vite --port 5401 --strictPort
 //   node docs/prototypes/glass-2026-12-14/scripts/w2-you-capture.mjs
@@ -19,6 +21,7 @@ const BASE = `http://localhost:${PORT}`;
 const OUT = `${ROOT}/docs/prototypes/glass-2026-12-14/w2-you`;
 fs.mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null;
 const errors = [];
 const checks = [];
 const check = (name, ok, got) => checks.push(`${ok ? 'ok  ' : 'FAIL'} ${name}${got === undefined ? '' : ` (${got})`}`);
@@ -172,7 +175,8 @@ async function open(url, { me = ME, w = 390, h = 844 } = {}) {
   await page.route('**/api/beta/status', (r) => json(r, { enabled: false }));
   await page.route('**/api/setter/me', (r) => json(r, { email: 'climber@example.com', gyms: [] }));
   await page.route('**/api/feed?*', (r) => json(r, { cards: [FEED_CARD], nextBefore: null, caughtUp: true, suggestions: null }));
-  await page.route('**/api/climbers/u-lena', (r) => json(r, LENA));
+  // As the worker answers: 401 with no player, 403 profile_incomplete while the profile has no birth year.
+  await page.route('**/api/climbers/u-lena', (r) => (!me ? json(r, { error: 'unauthorized' }, 401) : me.birthYear == null ? json(r, { error: 'profile_incomplete' }, 403) : json(r, LENA)));
   await page.route('**/api/sessions/**', (r) => {
     const p = decodeURIComponent(new URL(r.request().url()).pathname);
     if (p === `/api/sessions/u-me/sst/${MY_DAY}`) return json(r, MY_DETAIL);
@@ -194,6 +198,7 @@ const mapReady = async (page) => {
 };
 const path = (page) => new URL(page.url()).pathname;
 async function jpeg(page, name, quality = 80) {
+  if (ONLY && !ONLY.includes(name)) return;
   const file = `${OUT}/${name}.jpg`;
   await page.screenshot({ path: file, type: 'jpeg', quality });
   const kb = Math.round(fs.statSync(file).size / 1024);
@@ -434,16 +439,29 @@ async function stills() {
     await c.close();
   }
 
-  // 5. /session/$id: the same screen as a sheet of its own; More has Report and Block.
+  // 5. /session/$id: the same screen as a sheet of its own, at full height; More has Report and Block.
   {
     const { ctx: c, page: p } = await open(`/session/${LENA_ID}`);
     await p.waitForSelector(`[data-sheet="session"] [data-glass-session="${LENA_ID}"]`);
     await sleep(1200);
+    const detent = await p.$eval('[data-sheet="session"]', (e) => e.getAttribute('data-detent'));
+    check('Session sheet: full height', detent === 'full', detent);
     await p.click('[data-sheet="session"] [data-control="more"]');
     await sleep(500);
     const items = await p.$$eval('[role="menuitem"]', (els) => els.map((e) => e.textContent.trim()));
     check('Session sheet: More has Report and Block', items.some((t) => /^Report Lena K\./.test(t)) && items.some((t) => /^Block Lena K\./.test(t)), items.join(' | '));
     await jpeg(p, 'session-more');
+    await c.close();
+  }
+
+  // 5b. A climber's link with the profile unfinished: told to finish it, at half height (the worker answers 403).
+  {
+    const { ctx: c, page: p } = await open('/climber/u-lena', { me: UNFINISHED });
+    await p.waitForSelector('[data-sheet="profile"] [data-control="sign-in"]');
+    await sleep(1400);
+    const o = await p.$eval('[data-sheet="profile"]', (e) => ({ detent: e.getAttribute('data-detent'), text: e.textContent }));
+    check('Climber, unfinished: half height, told to finish the profile, no load error', o.detent === 'half' && o.text.includes('Finish your profile to see this climber.') && o.text.includes('Finish profile') && !/Couldn.t load/.test(o.text), `${o.detent}; ${o.text}`);
+    await jpeg(p, 'climber-unfinished');
     await c.close();
   }
 
