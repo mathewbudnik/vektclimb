@@ -7,11 +7,16 @@
 // is the sheet's only once it has gone DRAG_SLOP px along the vertical, so taps and sideways scrollers keep theirs. Left
 // alone: a second finger, a finger that rested HOLD_MS first (a held press opens a menu or starts a drag and drop),
 // and anything inside a field, a [data-sheet-nodrag] element, or an element whose touch-action has no vertical pan (the
-// helix in Inspect, a pinch-zoom photo). When the sheet takes a drag it cancels the press under the finger (the
-// browser does the same when it starts a scroll), and the click that would follow the lift is not sent. A drag that
-// raised the sheet to full runs on into the content (dragSplit), and a flick at the end coasts it (coast).
+// helix in Inspect, a pinch-zoom photo). Also left: a move something else has claimed (prevented) by the time it
+// reaches the window, such as a press-and-drag that its hold has started (the setter's dot on the wall drawing, hold
+// 250 ms, prevents touchmove on the window), so the sheet decides on a drag's first move there. When the sheet takes a
+// drag it cancels the press under the finger (the browser does the same when it starts a scroll), and the click that
+// would follow the lift is not sent. A drag that raised the sheet to full runs on into the content (dragSplit), and a
+// flick at the end coasts it (coast).
 // Wheel: sheetDetents.ts wheelStep; a wheel another element already used (a zooming photo) is left.
-// Keyboard: focus moving to something below the bottom of the screen raises the sheet to full.
+// Keyboard: focus moving to something below the bottom of the screen raises the sheet to full. Only focus that shows
+// (:focus-visible: the keyboard's, or a text field's): a mouse press focuses a button too, and raising the sheet then
+// would move the button away before the click lands.
 // Known limit: at full, a drag that starts by scrolling the content stays a scroll when the content reaches its top
 // (the browser owns the gesture by then); the next pull down moves the sheet.
 import type { MotionValue } from 'motion/react';
@@ -53,11 +58,17 @@ const touchOf = (list: TouchList, id: number): Touch | undefined => Array.from(l
 
 /** Wires the content element of a sheet whose offset is `y`. Returns the unwiring. `sheet` is read at each event. */
 export function bindContentGestures(content: HTMLElement, root: HTMLElement, y: MotionValue<number>, sheet: () => ContentSheet): () => void {
-  type Drag = { id: number; x0: number; y0: number; t0: number; target: EventTarget | null; mode: 'wait' | 'sheet' | 'off'; from: { y: number; scroll: number; finger: number }; samples: { t: number; y: number }[] };
+  // 'ask': the sheet would take the drag, and waits for its first move to reach the window unclaimed.
+  type Drag = { id: number; x0: number; y0: number; t0: number; target: EventTarget | null; mode: 'wait' | 'ask' | 'sheet' | 'off'; from: { y: number; scroll: number; finger: number }; samples: { t: number; y: number }[] };
   let drag: Drag | null = null;
   let pointerId: number | null = null;
   let burst: WheelBurst | null = null;
   let coasting = 0;
+  let asking: ((e: TouchEvent) => void) | null = null;
+  const unask = () => {
+    if (asking) window.removeEventListener('touchmove', asking);
+    asking = null;
+  };
 
   const stopCoast = () => {
     cancelAnimationFrame(coasting);
@@ -89,6 +100,7 @@ export function bindContentGestures(content: HTMLElement, root: HTMLElement, y: 
   const end = (e: TouchEvent | null) => {
     const d = drag;
     drag = null;
+    unask();
     if (d?.mode !== 'sheet') return;
     const at = y.get();
     const v = e?.type === 'touchend' ? releaseVelocity(d.samples, e.timeStamp) : 0;
@@ -101,6 +113,7 @@ export function bindContentGestures(content: HTMLElement, root: HTMLElement, y: 
   };
   const onTouchStart = (e: TouchEvent) => {
     stopCoast();
+    unask();
     if (e.touches.length !== 1) {
       // A second finger: a drag in progress lets go where it is, and the rest is not the sheet's.
       if (drag?.mode === 'sheet') end(null);
@@ -119,16 +132,35 @@ export function bindContentGestures(content: HTMLElement, root: HTMLElement, y: 
       samples: [],
     };
   };
+  /** The sheet follows the finger: it moves, then the content scrolls (dragSplit). */
+  const follow = (d: Drag, e: TouchEvent, t: Touch) => {
+    e.preventDefault();
+    const next = dragSplit(d.from.y, t.clientY - d.from.finger, d.from.scroll);
+    y.set(next.y);
+    if (next.scroll !== content.scrollTop) content.scrollTop = next.scroll;
+    d.samples.push({ t: e.timeStamp, y: t.clientY });
+    while (d.samples.length > 2 && e.timeStamp - d.samples[0]!.t > VELOCITY_MS) d.samples.shift();
+  };
   const onTouchMove = (e: TouchEvent) => {
     const d = drag;
-    if (!d || d.mode === 'off') return;
+    if (!d || d.mode === 'off' || d.mode === 'ask') return;
     const t = touchOf(e.touches, d.id);
     if (!t) return;
-    if (d.mode === 'wait') {
-      const axis = axisOf(t.clientX - d.x0, t.clientY - d.y0);
-      if (!axis) return;
-      const takes = axis === 'y' && e.cancelable && e.timeStamp - d.t0 < HOLD_MS && sheetTakesDrag(sheet().detent, t.clientY - d.y0, atTop(d.target, content));
-      if (!takes) {
+    if (d.mode === 'sheet') return follow(d, e, t);
+    const axis = axisOf(t.clientX - d.x0, t.clientY - d.y0);
+    if (!axis) return;
+    const takes = axis === 'y' && e.cancelable && !e.defaultPrevented && e.timeStamp - d.t0 < HOLD_MS && sheetTakesDrag(sheet().detent, t.clientY - d.y0, atTop(d.target, content));
+    if (!takes) {
+      d.mode = 'off';
+      return;
+    }
+    // The sheet's, unless something claims this move on its way up (the setter's held dot prevents it on the window).
+    d.mode = 'ask';
+    asking = (ev: TouchEvent) => {
+      unask();
+      if (drag !== d) return;
+      // A later move means this one never reached the window: what stopped it keeps the drag.
+      if (ev !== e || ev.defaultPrevented) {
         d.mode = 'off';
         return;
       }
@@ -137,13 +169,9 @@ export function bindContentGestures(content: HTMLElement, root: HTMLElement, y: 
       y.stop();
       // The press under the finger ends, as it does when the browser starts a scroll (design/press.ts, the row light).
       if (pointerId !== null) d.target?.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId, pointerType: 'touch', isPrimary: true }));
-    }
-    e.preventDefault();
-    const next = dragSplit(d.from.y, t.clientY - d.from.finger, d.from.scroll);
-    y.set(next.y);
-    if (next.scroll !== content.scrollTop) content.scrollTop = next.scroll;
-    d.samples.push({ t: e.timeStamp, y: t.clientY });
-    while (d.samples.length > 2 && e.timeStamp - d.samples[0]!.t > VELOCITY_MS) d.samples.shift();
+      follow(d, e, t);
+    };
+    window.addEventListener('touchmove', asking, { passive: false });
   };
   const onTouchEnd = (e: TouchEvent) => {
     if (drag && touchOf(e.changedTouches, drag.id)) end(e);
@@ -159,7 +187,7 @@ export function bindContentGestures(content: HTMLElement, root: HTMLElement, y: 
   };
   const onFocusIn = (e: FocusEvent) => {
     const s = sheet();
-    if (s.detent !== 'full' && e.target instanceof Element && e.target.getBoundingClientRect().bottom > window.innerHeight) s.step('full');
+    if (s.detent !== 'full' && e.target instanceof Element && e.target.matches(':focus-visible') && e.target.getBoundingClientRect().bottom > window.innerHeight) s.step('full');
   };
 
   const active = { passive: false } as const;
@@ -172,6 +200,7 @@ export function bindContentGestures(content: HTMLElement, root: HTMLElement, y: 
   root.addEventListener('wheel', onWheel, active);
   return () => {
     stopCoast();
+    unask();
     content.removeEventListener('pointerdown', onPointerDown, true);
     content.removeEventListener('touchstart', onTouchStart);
     content.removeEventListener('touchmove', onTouchMove);
