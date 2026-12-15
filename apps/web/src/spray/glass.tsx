@@ -113,6 +113,13 @@ export function GlassIconButton({
   );
 }
 
+/**
+ * A spray problem's grade chip: a spray hold has no colour, so the chip is the kit's quiet glass and the one filled colour
+ * stays on Log a send. Sizes as the climb sheet's (header 26 px, row 24 px); kit2's grade chip replaces both.
+ */
+export const GRADE_CHIP = { background: 'rgb(255 255 255 / 0.14)', color: '#F2F2F3' };
+export const ROW_CHIP = 'inline-grid h-[24px] min-w-[36px] place-items-center rounded-[8px] px-1.5 text-[13px] font-semibold tabular-nums';
+
 const PAIR = 'h-[50px] rounded-full text-[16px] font-semibold';
 /** Inline: the kit's glass sets its own text colour over utility classes (glass.css is unlayered). */
 const RED = { color: 'var(--red)' };

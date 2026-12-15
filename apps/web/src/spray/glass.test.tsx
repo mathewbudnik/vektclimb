@@ -98,14 +98,14 @@ describe('the glass layer', () => {
 
 describe('the problem list in glass', () => {
   const list = () => wrap(<ProblemBrowser wall={{ id: 'w1' }} photo={{ id: 'p1', ...PHOTO }} url="blob:abc" go={noop} />);
-  it('is kit rows: name, setter and date, the grade, and a tick for a send', () => {
+  it('is the climb sheet’s rows: the grade chip, name, setter and date, and Sent for a send', () => {
     const h = list();
     expect(h).toContain('data-problem-list');
     expect(h).toContain('data-row="problem-a2"');
     // The sent mark is inside the card, as on the old row.
     expect(h).toMatch(/data-problem-card="a2">(?:(?!data-problem-card=).)*data-sent=""/s);
     expect(text(h)).toContain('Open Heron');
-    expect(text(h)).toContain('Sent by you');
+    expect(h).toMatch(/data-row="problem-a2"[^>]*>.*?>V4<\/span>.*?Open Heron.*?<span data-sent="">Sent<\/span>/s);
     expect(h).not.toContain('<ul');
   });
   it('Filter is a glass control with its old hook, beside a glass search', () => {
