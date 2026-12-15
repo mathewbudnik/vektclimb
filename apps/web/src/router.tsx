@@ -1,7 +1,7 @@
 import { Link, Navigate, Outlet, createRootRoute, createRoute, createRouter, lazyRouteComponent, useParams, useRouterState } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { MotionConfig } from 'motion/react';
-import { Suspense, lazy, useEffect, useRef, type ComponentType, type LazyExoticComponent } from 'react';
+import { Suspense, lazy, memo, useEffect, useRef, type ComponentType, type LazyExoticComponent } from 'react';
 import { SPRAY_LIST_PARAM_MAX, type FeedView } from '@vekt/shared';
 import { DitherDefs } from './design/Dither';
 import { Frame } from './design/Frame';
@@ -166,6 +166,10 @@ function ProfilePrefetch() {
   return null;
 }
 
+// Map-first draws the map here for `/` and every sheet path. Memoised: the shell renders again on each change of path
+// (a sheet opening, swapping or closing), and the map has no props, so it need not render with it.
+const MapUnderSheets = memo(MapScreen);
+
 function Shell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   // Map-first (owner 2026-12-14): the app is the map with a few glass controls, and no tab bar anywhere. The map and
@@ -204,7 +208,7 @@ function Shell() {
         {/* Phones: the tab bar floats over the screen (styles/tokens.css, .vekt-shell). From `lg` it is the left rail. */}
         {mapFirst ? (
           <div className="relative grid h-dvh grid-rows-[minmax(0,1fr)]">
-            <main className="flex min-h-0 flex-col">{onMap ? <MapScreen /> : <Outlet />}</main>
+            <main className="flex min-h-0 flex-col">{onMap ? <MapUnderSheets /> : <Outlet />}</main>
           </div>
         ) : (
         <div className="vekt-shell relative grid h-dvh grid-rows-[minmax(0,1fr)] lg:grid-cols-[240px_minmax(0,1fr)] lg:grid-rows-1">
