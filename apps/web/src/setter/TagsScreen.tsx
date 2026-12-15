@@ -31,7 +31,7 @@ export function putTags(qc: QueryClient, slug: string, list: SetterTag[]): void 
   void qc.invalidateQueries({ queryKey: ['setter', 'tags', slug] });
 }
 
-export function TagForm({ start, builtin = false, label, onSave, onCancel, remove }: { start: GymTagBody; builtin?: boolean; label: string; onSave: (b: GymTagBody) => Promise<void>; onCancel: () => void; remove?: ReactNode }) {
+export function TagForm({ start, builtin = false, label, onSave, remove }: { start: GymTagBody; builtin?: boolean; label: string; onSave: (b: GymTagBody) => Promise<void>; remove?: ReactNode }) {
   const [d, setD] = useState(start);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -99,7 +99,6 @@ export function TagForm({ start, builtin = false, label, onSave, onCancel, remov
         </div>
       </fieldset>
       <div className="flex flex-wrap items-center gap-2">
-        <Btn onClick={onCancel}>Cancel</Btn>
         <Btn kind="fill" className="flex-1" disabled={busy || !d.name.trim()} onClick={() => void save()}>
           {label}
         </Btn>
@@ -200,7 +199,6 @@ export function TagsScreen() {
             <TagForm
               label="Add tag"
               start={{ name: '', type: 'custom', color: TAG_COLORS[0], icon: 'certificate' }}
-              onCancel={() => setAdding(false)}
               onSave={async (b) => {
                 saved(await call<SetterTag[]>('POST', `/gyms/${slug}/tags`, b));
                 setAdding(false);
@@ -248,7 +246,6 @@ export function TagsScreen() {
             label="Save"
             builtin={edited.builtin}
             start={{ name: edited.name, type: edited.type, color: edited.color, icon: edited.icon }}
-            onCancel={() => setEditing(null)}
             remove={!edited.builtin && <RemoveTag slug={slug} tag={edited} onDone={saved} />}
             onSave={async (b) => {
               saved(await call<SetterTag[]>('PUT', `/gyms/${slug}/tags/${edited.id}`, b));

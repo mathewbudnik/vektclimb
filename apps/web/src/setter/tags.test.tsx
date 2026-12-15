@@ -80,7 +80,7 @@ describe('the tag form’s pickers (audit S10)', () => {
     expect(TAG_COLOR_NAMES['#d9a400']).toBe('Yellow');
   });
   it('labels the buttons with those names', () => {
-    const html = renderToStaticMarkup(<TagForm label="Add tag" start={{ name: '', type: 'custom', color: '#d14343', icon: 'certificate' }} onSave={async () => undefined} onCancel={noop} />);
+    const html = renderToStaticMarkup(<TagForm label="Add tag" start={{ name: '', type: 'custom', color: '#d14343', icon: 'certificate' }} onSave={async () => undefined} />);
     expect(html).toContain('aria-label="Fire"');
     expect(html).toContain('aria-label="Red"');
     expect(html).not.toContain('aria-label="Icon');

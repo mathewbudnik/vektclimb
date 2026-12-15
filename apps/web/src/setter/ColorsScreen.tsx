@@ -34,7 +34,7 @@ function GradeSelect({ label, value, onChange }: { label: string; value: number 
 const FAMILIES: ColorFamily[] = ['warm', 'cool', 'neutral'];
 const FAMILY_NAMES: Record<ColorFamily, string> = { warm: 'Warm', cool: 'Cool', neutral: 'Neutral' };
 
-function ColorForm({ start, onSave, onCancel, label }: { start: Draft; onSave: (d: Omit<Draft, 'family'> & { family?: ColorFamily }) => Promise<void>; onCancel?: () => void; label: string }) {
+function ColorForm({ start, onSave, label }: { start: Draft; onSave: (d: Omit<Draft, 'family'> & { family?: ColorFamily }) => Promise<void>; label: string }) {
   const [d, setD] = useState(start);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -78,12 +78,9 @@ function ColorForm({ start, onSave, onCancel, label }: { start: Draft; onSave: (
         </Field>
       </div>
       {failed && <p className="text-[13px] text-ink-vermilion-text" role="alert">Didn’t save</p>}
-      <div className="flex gap-2">
-        {onCancel && <Btn onClick={onCancel}>Cancel</Btn>}
-        <Btn kind="fill" className="flex-1" disabled={busy || !d.name.trim()} onClick={save}>
-          {label}
-        </Btn>
-      </div>
+      <Btn kind="fill" className="w-full" disabled={busy || !d.name.trim()} onClick={save}>
+        {label}
+      </Btn>
     </div>
   );
 }
@@ -268,7 +265,6 @@ export function ColorsScreen() {
           <h2 className="type-title">New colour</h2>
           <ColorForm
             label="Add colour"
-            onCancel={() => setAdding(false)}
             start={{ name: '', hex: '#376bfb', hex2: null, gradeStart: null, gradeEnd: null, sort: g.colors.length, family: null }}
             onSave={async (d) => {
               await call('POST', `/gyms/${slug}/colors`, d);
@@ -297,7 +293,6 @@ export function ColorsScreen() {
           <ColorForm
             key={`${open.id}:${open.name}:${open.hex}:${open.hex2}:${open.gradeStart}:${open.gradeEnd}:${open.sort}`}
             label="Save"
-            onCancel={() => setEditing(null)}
             start={draftOf(open)}
             onSave={async (d) => {
               await call('PUT', `/gyms/${slug}/colors/${open.id}`, d);
