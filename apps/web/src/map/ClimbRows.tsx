@@ -1,7 +1,8 @@
 // Map-first climb marks (build step 5): at the wall and zone views each zone's graded climbs sit on its wall face in
 // one row, in wall order (layout: rowLayout.ts). These replace ClimbsLeft's chips and carry the same data attributes, so
 // a tap opens the climb, and press-and-hold opens the radial quick log, through the handlers GymMap already has.
-// A row with no room for full marks shows smaller ones, or dots in the hold colour (rowLayout.ts). A mark looks as the mock-up's does (lab/halftone-map/HalftoneMap.tsx
+// A row with no room for full marks shows smaller ones, then the smallest packed edge over edge, each with a dark rim so the
+// stack reads as separate marks (rowLayout.ts; owner 2026-12-15: squircles, never dots). A mark looks as the mock-up's does (lab/halftone-map/HalftoneMap.tsx
 // `Squircle4`, with the hold colours of holdLook.ts): a soft hold colour, a squircle 1.55 times as wide as tall, a small
 // shadow, and for a climb you sent a white ring and check badge, for a flash an amber ring and bolt badge. A climb already sent stays in its place
 // and takes no touch (today's chips leave it out; the wall under it takes the tap, as before).
@@ -94,20 +95,20 @@ export function ClimbRows({ layout, selected, hot, sent, flashed, picked, friend
               const first = done && (flashed?.has(m.id) ?? false);
               const look = holdLook(c.hex);
               const d = m.d;
-              const w = m.dot ? d : markWidth(d);
+              const w = markWidth(d);
               const style = { left: m.at[0] - w / 2, top: m.at[1] - d / 2, width: w, height: d, zIndex: done ? 2 : 1, opacity: fade(m.id), transition: 'opacity 200ms' };
               const face = {
-                borderRadius: m.dot ? d / 2 : d * 0.34,
+                borderRadius: d * 0.34,
                 background: look.background,
                 color: look.color,
-                // A done mark or dot wears a ring in its ink (white sent, amber flash), outside a dark gap so it reads on any wall.
-                boxShadow: done ? `0 0 0 1.5px #121214, 0 0 0 ${m.dot ? 3 : 3.5}px ${first ? DONE_INK.flash : DONE_INK.sent}, 0 1px 4px rgb(0 0 0 / 0.5)` : `inset 0 0 0 1px ${look.edge}, 0 1px 3px rgb(0 0 0 / 0.45)`,
+                // A done mark wears a ring in its ink (white sent, amber flash), outside a dark gap so it reads on any wall.
+                boxShadow: done ? `0 0 0 1.5px #121214, 0 0 0 3.5px ${first ? DONE_INK.flash : DONE_INK.sent}, 0 1px 4px rgb(0 0 0 / 0.5)` : m.packed ? `inset 0 0 0 1px ${look.edge}, 0 0 0 1.5px #121214` : `inset 0 0 0 1px ${look.edge}, 0 1px 3px rgb(0 0 0 / 0.45)`,
                 fontSize: Math.max(10, d * 0.46),
               };
               const body = (
-                <span data-mark data-dot={m.dot ? '' : undefined} className="pointer-events-none relative flex size-full items-center justify-center font-semibold tabular-nums" style={face}>
-                  {!m.dot && c.grade}
-                  {done && !m.dot && <Badge icon={first ? 'flash' : 'check'} h={d} />}
+                <span data-mark data-packed={m.packed ? '' : undefined} className="pointer-events-none relative flex size-full items-center justify-center font-semibold tabular-nums" style={face}>
+                  {c.grade}
+                  {done && !m.packed && <Badge icon={first ? 'flash' : 'check'} h={d} />}
                 </span>
               );
               if (done)

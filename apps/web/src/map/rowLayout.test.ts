@@ -1,7 +1,7 @@
 import { GYM_WALLS, pieceName, type GymClimb, type GymPayload, type GymWall } from '@vekt/shared';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CLIMBS_K, DOT_MIN, MAX_K as CAMERA_MAX, MIN_D, SMALL_D, bigD, coveredBy, layoutRows, markWidth, rowRuns, zoomFor, type Placed, type Rows } from './rowLayout';
+import { CLIMBS_K, MAX_K as CAMERA_MAX, MIN_D, SMALL_D, bigD, coveredBy, layoutRows, markWidth, rowRuns, zoomFor, type Placed, type Rows } from './rowLayout';
 import { openingAngle, viewOf } from './camera';
 import { paintOrder } from './paintOrder';
 import { climbsByWall, graded, toScreen, type Pt, type View } from './model';
@@ -70,9 +70,9 @@ describe('climb rows at Silver Street', () => {
           expect(up || down, name).toBe(true);
         }
       }
-      // No two grade marks in the whole layout touch (each at its own size, with the gap kept). Dots may, where a row is that tight.
+      // No two grade marks in the whole layout touch (each at its own size, with the gap kept). Packed rows may, where a row is that tight.
       const { rows } = zone(payload.walls[0]!.id, k);
-      const graded2 = rows.placed.filter((p) => !p.dot);
+      const graded2 = rows.placed.filter((p) => !p.packed);
       for (const a of graded2) for (const b of graded2) if (a.id < b.id) expect(Math.abs(a.at[0] - b.at[0]) >= (markWidth(a.d) + markWidth(b.d)) / 2 || Math.abs(a.at[1] - b.at[1]) >= (a.d + b.d) / 2, `${a.id} ${b.id}`).toBe(true);
       expect(marks).toBeGreaterThan(0);
     }
@@ -86,7 +86,7 @@ describe('climb rows at Silver Street', () => {
   });
 
   // Owner 2026-12-15: "when you zoom in climbs on your screen should appear evenly or at least be shown".
-  it('shows every climb on a face toward the camera, from the first zoom with climbs, as a mark or a dot', () => {
+  it('shows every climb on a face toward the camera, from the first zoom with climbs, as a grade mark, never a dot', () => {
     const proj = project({ angle });
     for (const k of [CLIMBS_K, 1.8, 2.5, 4, MAX_K])
       for (const w of payload.walls) {
@@ -102,20 +102,19 @@ describe('climb rows at Silver Street', () => {
       }
   });
 
-  it('draws a crowded row smaller, then as dots, and every row at full size when the camera is close', () => {
-    const sizes = (rows: Rows) => rows.placed.map((p) => (p.dot ? 'dot' : p.d === rows.d ? 'full' : 'small'));
-    // Zoomed out, Silver Street's busy zones have no room for full marks.
+  it('draws a crowded row smaller, then packed at the smallest size, and every row at full size when the camera is close', () => {
+    const sizes = (rows: Rows) => rows.placed.map((p) => (p.packed ? 'packed' : p.d === rows.d ? 'full' : 'small'));
+    // Zoomed out, Silver Street's busy zones have no room for full marks; the tightest rows pack the smallest marks.
     const far = zone(payload.walls[5]!.id, CLIMBS_K).rows;
-    expect(sizes(far)).toContain('dot');
-    for (const p of far.placed) if (p.dot) expect(p.d).toBeGreaterThanOrEqual(DOT_MIN);
-    else expect(p.d).toBeGreaterThanOrEqual(MIN_D);
+    expect(sizes(far)).toContain('packed');
+    for (const p of far.placed) expect(p.d).toBeGreaterThanOrEqual(MIN_D);
     // Framed close, a zone that fits on its own shows full marks.
     let full = 0;
     for (const w of payload.walls) {
       const k = zoomFor(runs.filter((r) => r.wallId === w.id), angle);
       if (k === null) continue;
       const mine = zone(w.id, Math.min(CAMERA_MAX, k + 0.05)).rows.placed.filter((p) => p.wallId === w.id);
-      full += mine.filter((p) => !p.dot).length;
+      full += mine.filter((p) => !p.packed).length;
     }
     expect(full).toBeGreaterThan(0);
   });
@@ -189,7 +188,7 @@ describe('climb rows on odd walls', () => {
 describe('the tapped zone', () => {
   it('goes first, so its row keeps its full marks where a neighbour would have taken the room', () => {
     // Every zone's row is laid out in turn; with the focus on a zone, it gets the same marks it would get alone.
-    const look = (rows: Rows, id: string) => rows.placed.filter((p) => p.wallId === id).map((p) => `${p.id}:${p.dot}:${p.d}`);
+    const look = (rows: Rows, id: string) => rows.placed.filter((p) => p.wallId === id).map((p) => `${p.id}:${p.packed}:${p.d}`);
     for (const w of payload.walls) {
       const view = viewAt(w.id, 3);
       const alone = layoutRows(runs.filter((r) => r.wallId === w.id), painted, angle, view, SCREEN);
@@ -209,7 +208,7 @@ describe('zoomFor', () => {
       expect(k, w.name).toBeGreaterThanOrEqual(CLIMBS_K);
       expect(k, w.name).toBeLessThanOrEqual(CAMERA_MAX);
       const rows = layoutRows(runs, painted, angle, viewAt(w.id, k + 0.05), SCREEN, w.id);
-      expect(rows.placed.filter((p) => p.wallId === w.id).every((p) => !p.dot && p.d >= SMALL_D), `${w.name} at ${k}`).toBe(true);
+      expect(rows.placed.filter((p) => p.wallId === w.id).every((p) => !p.packed && p.d >= SMALL_D), `${w.name} at ${k}`).toBe(true);
     }
   });
   it('is null for no runs only past the limit: a wall with no climbs needs the first zoom', () => {
@@ -221,7 +220,7 @@ describe('zoomFor', () => {
 // the marks apart, so a climb that shows never leaves the screen's layout or gets smaller, and the full size changes once.
 describe('zooming in', () => {
   const ks = Array.from({ length: Math.round((MAX_K - CLIMBS_K) / 0.05) + 1 }, (_, i) => CLIMBS_K + i * 0.05);
-  const rank = (p: Placed) => (p.dot ? p.d : 100 + p.d);
+  const rank = (p: Placed) => (p.packed ? 0 : 100 + p.d);
   it('never makes a climb smaller or hides it while it stays on screen (each zone framed, k stepped by 0.05)', () => {
     const worse: string[] = [];
     for (const target of runs) {
@@ -230,7 +229,7 @@ describe('zooming in', () => {
         const now = new Map(zone(target.wallId, k).rows.placed.map((p) => [p.id, p]));
         for (const [id, was] of last) {
           const p = now.get(id);
-          if (p && rank(p) < rank(was)) worse.push(`${target.wallId} k${k.toFixed(2)}: ${id} ${was.dot ? 'dot' : 'mark'} ${was.d} > ${p.dot ? 'dot' : 'mark'} ${p.d}`);
+          if (p && rank(p) < rank(was)) worse.push(`${target.wallId} k${k.toFixed(2)}: ${id} ${was.packed ? 'packed' : 'mark'} ${was.d} > ${p.packed ? 'packed' : 'mark'} ${p.d}`);
         }
         last = now;
       }

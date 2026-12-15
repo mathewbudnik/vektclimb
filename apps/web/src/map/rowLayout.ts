@@ -2,7 +2,8 @@
 // in Plastic's own wall order (`spatialIndex`), evenly spaced as the camera sees the row, never staggered or nudged
 // off the wall. From the first zoom with climbs every climb facing the camera shows (owner 2026-12-15: "climbs on your
 // screen should appear evenly or at least be shown"): a row that has no room for full marks takes smaller grade marks,
-// and below those, dots in the hold colour, which grow into marks as the zoom grows. Round 5 of the mock-up
+// and below those the smallest marks packed edge over edge like a fanned hand, which spread apart as the zoom grows (owner
+// 2026-12-15: "Stop resorting to dots I want the squircle icons"). Round 5 of the mock-up
 // (lab/halftone-map/layout5.ts) showed a count instead; that is gone. Pure functions over the payload, no module state.
 import { buildFaces, pinOnParts, wallParts, type Face } from '@vekt/geometry';
 import type { GymClimb, GymWall } from '@vekt/shared';
@@ -21,11 +22,8 @@ export const MAX_K = 6.4;
 /** The mark's height (19 to 24 px with zoom, the mock-up's big size) and the size a crowded view drops to. */
 export const bigD = (k: number): number => Math.min(24, Math.max(19, k * 9.2));
 export const SMALL_D = 17;
-/** The smallest grade mark (its grade at 10 px still reads); a row with less room shows dots. */
+/** The smallest grade mark (its grade at 10 px still reads); a row with less room packs these edge over edge. */
 export const MIN_D = 13;
-/** A dot's diameter range: as wide as its row allows, never under 5 px even where neighbours then touch. */
-export const DOT_MIN = 5;
-export const DOT_MAX = 10;
 /** A mark is 1.55 times as wide as tall; one needs its size plus a clear 5 px all round. */
 export const markWidth = (d: number): number => Math.round(d * 1.55);
 const room = (d: number): [number, number] => [markWidth(d) + 5, d + 5];
@@ -42,8 +40,8 @@ export type Run = {
   /** Plan polylines of the whole run. */
   top: Pt[][];
 };
-/** `d`: this mark's height (a dot's diameter); `dot`: a dot without its grade, where the row has no room for marks. */
-export type Placed = { id: string; wallId: string; run: string; index: number; at: Pt; d: number; dot: boolean };
+/** `d`: this mark's height; `packed`: the row has no room even at MIN_D, so its marks overlap one another along it. */
+export type Placed = { id: string; wallId: string; run: string; index: number; at: Pt; d: number; packed: boolean };
 /** `d`: the full mark size at this view; `squeezed`: rows drawn smaller than it. */
 export type Rows = { placed: Placed[]; d: number; squeezed: number };
 
@@ -232,13 +230,6 @@ function roomFor(pts: { at: Pt }[]): number {
     }
   return d;
 }
-/** The widest dot a row's points leave room for (2 px apart), kept within DOT_MIN to DOT_MAX. */
-function dotFor(pts: { at: Pt }[]): number {
-  let d = DOT_MAX;
-  for (let i = 0; i < pts.length; i++)
-    for (let j = i + 1; j < pts.length; j++) d = Math.min(d, Math.max(Math.abs(pts[i]!.at[0] - pts[j]!.at[0]), Math.abs(pts[i]!.at[1] - pts[j]!.at[1])) - 2);
-  return Math.max(DOT_MIN, Math.floor(d));
-}
 /** Two marks of heights a and b (widths 1.55 times) touch, with 5 px kept between them. */
 const touch = (p: Pt, a: number, q: Pt, b: number) => Math.abs(p[0] - q[0]) < (markWidth(a) + markWidth(b)) / 2 + 5 && Math.abs(p[1] - q[1]) < (a + b) / 2 + 5;
 
@@ -258,17 +249,16 @@ function layoutAt(runs: Run[], angle: number, view: View, size: [number, number]
   // the camera is, so zooming in never hands a row's room to a neighbour that fits later.
   const need = new Map(laid.map(({ run }) => [run.key, fitScale(run, proj, room(d))]));
   laid.sort((a, b) => Number(b.run.wallId === focus) - Number(a.run.wallId === focus) || need.get(a.run.key)! - need.get(b.run.key)! || (a.run.key < b.run.key ? -1 : 1));
-  const marks = () => placed.filter((m) => !m.dot);
+  const marks = () => placed.filter((m) => !m.packed);
   for (const l of laid) {
     const clear = (s: number) => l.pts.every((p) => marks().every((m) => !touch(p.at, s, m.at, m.d)));
-    // Full marks where they fit; else the largest smaller grade mark that does; else dots, which always show.
+    // Full marks where they fit; else the largest smaller grade mark that does; else the smallest, packed, which always show.
     const fit = Math.min(d, Math.floor(roomFor(l.all)));
     let s = 0;
     for (let t = fit; t >= MIN_D && !s; t--) if (clear(t)) s = t;
-    const dot = s === 0;
+    const packed = s === 0;
     if (s !== d) squeezed++;
-    const each = dot ? dotFor(l.all) : s;
-    for (const p of l.pts) placed.push({ id: p.slot.id, wallId: l.run.wallId, run: l.run.key, index: p.slot.index, at: p.at, d: each, dot });
+    for (const p of l.pts) placed.push({ id: p.slot.id, wallId: l.run.wallId, run: l.run.key, index: p.slot.index, at: p.at, d: packed ? MIN_D : s, packed });
   }
   return { placed, d, squeezed };
 }
