@@ -136,7 +136,7 @@ function ClimbThread({ id, go, now }: { id: string; go: (href: string) => void; 
     <Frame
       open={
         <SheetRows>
-          <SheetRow title="Open the climb" sub="Its page, with every comment" onTap={() => go(`/climb/${encodeURIComponent(id)}`)} data="open-climb" />
+          <SheetRow title="Open the climb" sub="On the map, with every comment" onTap={() => go(`/climb/${encodeURIComponent(id)}`)} data="open-climb" />
         </SheetRows>
       }
     >

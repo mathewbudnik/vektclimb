@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { howto, profileLede, signInLede } from './Onboarding';
+import { howto, onboardingHref, profileLede, returnTo, signInLede } from './Onboarding';
 
 const TERRITORY = /wall|take|hold|division|crew|bount|XP|score|swords/i;
 
@@ -25,5 +25,25 @@ describe('onboarding copy', () => {
 
   it('keeps the first panel (logging sends) the same either way', () => {
     expect(howto(false)['howto-1']).toEqual(howto(true)['howto-1']);
+  });
+});
+
+describe('onboarding comes back to the sheet that sent the climber (map-first)', () => {
+  it('a Sign in carries the sheet in ?next=', () => {
+    expect(onboardingHref('/climb/c 1')).toBe('/onboarding?next=%2Fclimb%2Fc%201');
+    expect(onboardingHref()).toBe('/onboarding');
+  });
+
+  it('comes back to an address in this app, and to the map for anything else', () => {
+    expect(returnTo('/climb/c1')).toBe('/climb/c1');
+    expect(returnTo('/settings')).toBe('/settings');
+    expect(returnTo('/?gym=sst&wall=w1')).toBe('/?gym=sst&wall=w1');
+    expect(returnTo('/climb/c1#rate')).toBe('/climb/c1#rate');
+    for (const bad of [undefined, null, 12, '', 'climb/c1', 'https://evil.example/x', '//evil.example/x', '/\\evil.example/x', '/\t/evil.example', 'javascript:alert(1)'])
+      expect(returnTo(bad)).toBe('/');
+  });
+
+  it('never comes back to onboarding or a gate, which would loop', () => {
+    for (const loop of ['/onboarding', '/onboarding/', '/onboarding?next=/x', '/welcome', '/agree', '/restore']) expect(returnTo(loop)).toBe('/');
   });
 });

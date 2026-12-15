@@ -5,7 +5,7 @@
 // Territory is the gym's own switch (gym.game on the server): there is no per-climber setting yet, so it is a fact row.
 import { defaultInk } from '@vekt/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { useRouter } from '@tanstack/react-router';
+import { useRouter, useRouterState } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
 import { useAccent, ACCENTS } from '../../design/accent';
 import { GlassSheet, SheetRow, SheetRows, type Detent } from '../../design/sheetKit';
@@ -18,6 +18,7 @@ import { isNative } from '../../native/platform';
 import { usePush } from '../../push/usePush';
 import { postPrivacy, postPrivateAccount } from '../../safety/api';
 import { climberKey } from '../../climber/api';
+import { onboardingHref } from '../../screens/Onboarding';
 import { signOut, useMe, useRefreshMe } from '../../session';
 import { BodyPage, bodySummary, DeletePage, NamePage } from '../../settings/AccountPages';
 import { ACCOUNT_EMAIL_KEY, useAccountEmail, useSavedSwitch } from '../../settings/hooks';
@@ -64,9 +65,15 @@ export const SETTINGS_TITLE: Record<SettingsPageId, string> = {
 /** Pages that need a finished profile: signed out, they fall back to the sign-in line. */
 const NEEDS_PROFILE: ReadonlySet<SettingsPageId> = new Set(['name', 'body', 'delete', 'ink', 'notifications', 'blocked', 'following', 'data']);
 
+/** The page an address opens on top of Settings: /settings/delete opens Delete account (Back goes to Settings). */
+export function settingsStart(pathname: string): SettingsPageId | undefined {
+  return pathname.split('/').filter(Boolean).join('/') === 'settings/delete' ? 'delete' : undefined;
+}
+
 export function SettingsSheet({ onClose }: { onClose: () => void }) {
   const [detent, setDetent] = useState<Detent>('full');
-  const stack = usePageStack<SettingsPageId>('root');
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const stack = usePageStack<SettingsPageId>('root', settingsStart(pathname));
   const router = useRouter();
   const me = useMe();
   useSheetEscape(stack.depth, stack.pop);
@@ -77,7 +84,18 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
   const profile = me.data && me.data.birthYear != null ? me.data : null;
   let body: ReactNode;
   if (stack.page === 'root') body = <RootPage open={stack.push} go={go} onSignedOut={onClose} />;
-  else if (NEEDS_PROFILE.has(stack.page) && !profile) body = <PageText muted>Sign in to change this.</PageText>;
+  // An address can open one of these pages first (/settings/delete): wait for the account, and signed out offer sign-in,
+  // which comes back to the same address.
+  else if (NEEDS_PROFILE.has(stack.page) && me.isPending) body = <PageText muted>Loading</PageText>;
+  else if (NEEDS_PROFILE.has(stack.page) && !profile)
+    body = (
+      <>
+        <PageText muted>Sign in to change this.</PageText>
+        <SheetRows>
+          <SheetRow title={me.data ? 'Finish your profile' : 'Sign in'} onTap={() => go(onboardingHref(pathname))} data="sign-in" />
+        </SheetRows>
+      </>
+    );
   else if (stack.page === 'name') body = <NamePage initialName={profile!.displayName} birthYear={profile!.birthYear!} />;
   else if (stack.page === 'body') body = <BodyPage initial={profile!.body} />;
   else if (stack.page === 'delete') body = <DeletePage onDeleted={onClose} />;
@@ -130,7 +148,7 @@ function RootPage({ open, go, onSignedOut }: RootProps) {
         <div data-settings-account>
           <GroupLabel>Account</GroupLabel>
           <SheetRows>
-            <SheetRow title="Finish your profile" sub="A name and your birth year" onTap={() => go('/onboarding')} />
+            <SheetRow title="Finish your profile" sub="A name and your birth year" onTap={() => go(onboardingHref('/settings'))} />
             <SetterRow go={go} />
           </SheetRows>
           <SignOutGroup onSignedOut={onSignedOut} />
@@ -139,7 +157,7 @@ function RootPage({ open, go, onSignedOut }: RootProps) {
         <>
           <GroupLabel>Account</GroupLabel>
           <SheetRows>
-            <SheetRow title="Sign in" sub="Log climbs and keep your sessions" onTap={() => go('/onboarding')} />
+            <SheetRow title="Sign in" sub="Log climbs and keep your sessions" onTap={() => go(onboardingHref('/settings'))} />
           </SheetRows>
         </>
       )}
@@ -198,7 +216,7 @@ function AccountGroup({ open, go, onSignedOut }: RootProps) {
 }
 
 /** Setter tools, only for setter staff or owners at the gym the app is showing (as profile/SetterToolsEntry.tsx). */
-function SetterRow({ go }: { go: (href: string) => void }) {
+export function SetterRow({ go }: { go: (href: string) => void }) {
   const { slug, info } = useGym();
   const setter = useSetterMe();
   if (!setter.data?.gyms.some((g) => g.slug === slug)) return null;
@@ -210,29 +228,36 @@ function SetterRow({ go }: { go: (href: string) => void }) {
 }
 
 function SignOutGroup({ onSignedOut }: { onSignedOut: () => void }) {
+  return (
+    <SheetRows>
+      <SignOutRow onSignedOut={onSignedOut} />
+    </SheetRows>
+  );
+}
+
+/** Sign out: posts it, forgets the account's email, refreshes who is signed in, then `onSignedOut`. */
+export function SignOutRow({ onSignedOut }: { onSignedOut: () => void }) {
   const qc = useQueryClient();
   const refresh = useRefreshMe();
   const [busy, setBusy] = useState(false);
   return (
-    <SheetRows>
-      <SheetRow
-        title={busy ? 'Signing out' : 'Sign out'}
-        chevron={false}
-        data="sign-out"
-        onTap={async () => {
-          if (busy) return;
-          setBusy(true);
-          try {
-            await signOut();
-          } finally {
-            qc.removeQueries({ queryKey: ACCOUNT_EMAIL_KEY });
-            await refresh();
-            setBusy(false);
-            onSignedOut();
-          }
-        }}
-      />
-    </SheetRows>
+    <SheetRow
+      title={busy ? 'Signing out' : 'Sign out'}
+      chevron={false}
+      data="sign-out"
+      onTap={async () => {
+        if (busy) return;
+        setBusy(true);
+        try {
+          await signOut();
+        } finally {
+          qc.removeQueries({ queryKey: ACCOUNT_EMAIL_KEY });
+          await refresh();
+          setBusy(false);
+          onSignedOut();
+        }
+      }}
+    />
   );
 }
 

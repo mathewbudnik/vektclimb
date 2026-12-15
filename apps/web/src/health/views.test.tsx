@@ -14,7 +14,7 @@ vi.mock('../native/platform', () => ({ isNative: () => native.value, API_BASE: '
 vi.mock('./bridge', () => bridge);
 vi.mock('./ledger', () => ({ readLedger: async () => store.ledger ?? EMPTY_LEDGER, writeLedger: async () => {} }));
 
-import { HEALTH_DENIED, HEALTH_NOTE, HealthSettings, HealthSwitchView } from './HealthSettings';
+import { HEALTH_DENIED, HEALTH_NOTE, HealthRowsView, HealthSettings, HealthSwitchView } from './HealthSettings';
 import { HeartRateView, loadHeartRate } from './HeartRateRow';
 
 const detail = { id: 'u1:sst:2026-12-06', own: true, startAt: NOW - 3 * HOUR, minutes: 120, climbs: [{ at: NOW - 3 * HOUR }] };
@@ -46,6 +46,17 @@ describe('HealthSettings', () => {
 
   it('a device without Health: nothing', () => {
     expect(renderToStaticMarkup(<HealthSwitchView status="unavailable" on={false} busy={false} onToggle={() => {}} />)).toBe('');
+  });
+
+  it('in the Settings sheet: the kit switch row and the note under it, nothing without Health', () => {
+    const html = renderToStaticMarkup(<HealthRowsView status="authorized" on busy={false} onToggle={() => {}} />);
+    expect(html).toContain('data-row="health"');
+    expect(html).toContain('role="switch"');
+    expect(html).toContain('aria-checked="true"');
+    expect(html).toContain(HEALTH_NOTE.slice(0, 40));
+    expect(renderToStaticMarkup(<HealthRowsView status={null} on={null} busy={false} onToggle={() => {}} />)).toContain('aria-busy="true"');
+    expect(renderToStaticMarkup(<HealthRowsView status="denied" on={false} busy={false} onToggle={() => {}} />)).toContain(HEALTH_DENIED.replace('&', '&amp;'));
+    expect(renderToStaticMarkup(<HealthRowsView status="unavailable" on={false} busy={false} onToggle={() => {}} />)).toBe('');
   });
 });
 

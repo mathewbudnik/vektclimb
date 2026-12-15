@@ -7,15 +7,16 @@ import { GlassButton } from '../design/GlassButton';
 import { SheetRow, SheetRows } from '../design/sheetKit';
 import { unfollow } from '../feed/api';
 import { useFollowing } from '../feed/useFeed';
-import { HealthSettings } from '../health/HealthSettings';
+import { HealthRows } from '../health/HealthSettings';
 import { INBOX_KEY } from '../inbox/useInbox';
 import { openInBrowser } from '../native/feel';
 import { isNative } from '../native/platform';
 import { BLOCKS_KEY, downloadMyClimbsCsv, downloadMyData, fetchBlocks, unblockPlayer } from '../safety/api';
 import { cappedNote, downloadErrorLine } from '../safety/exportFile';
-import { ImportCsv } from '../screens/Settings';
+import { useImportCsv } from '../screens/Settings';
 import { LEAGUE_KEY } from '../stack/useLeague';
 import { WEB_SETTINGS } from './AccountPages';
+import { ImportRows } from './ImportRows';
 import { FillButton, GroupLabel, GroupNote, PageText } from './rows';
 
 export const useBlocks = () => useQuery({ queryKey: BLOCKS_KEY, queryFn: fetchBlocks, retry: false });
@@ -122,6 +123,7 @@ export function FollowingPage() {
 
 /** Your data: the JSON export and the CSV of your climbs (downloads; in the app, on the website), then the CSV import. */
 export function DataPage() {
+  const importCsv = useImportCsv();
   const [line, setLine] = useState('');
   const [busy, setBusy] = useState(false);
   const native = isNative();
@@ -154,18 +156,12 @@ export function DataPage() {
       </SheetRows>
       <GroupNote alert>{line}</GroupNote>
       <GroupLabel>Import past climbs</GroupLabel>
-      <div className="mx-4 mt-5 rounded-[14px] bg-white/[0.06] px-4 py-3">
-        <ImportCsv />
-      </div>
+      <ImportRows {...importCsv} />
     </div>
   );
 }
 
 /** Apple Health, in the app only (health/HealthSettings.tsx renders nothing on the web). */
 export function HealthPage() {
-  return (
-    <div className="mx-4 mt-5 rounded-[14px] bg-white/[0.06] px-4 py-3">
-      <HealthSettings />
-    </div>
-  );
+  return <HealthRows />;
 }

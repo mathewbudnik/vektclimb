@@ -390,3 +390,52 @@ test.describe('the gym dialog stays closed once onboarding picked a gym', () => 
     });
   }
 });
+
+// The map-first switch on: onboarding is sign-in and the profile, then back to where the climber came from.
+test.describe('map-first switch on', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('vekt.mapfirst', '1'));
+  });
+
+  test('sign in and the profile, then straight back to the sheet in ?next=, with no how-to panels', async ({ page }) => {
+    const s = await mockApi(page);
+    await page.route('**/api/me/inbox*', (r) => json(r, { items: [], unread: 0 }));
+    await page.goto('/onboarding?next=%2Finbox');
+    await expect(page.getByText('Step 1 of 2')).toBeVisible();
+    const form = page.getByRole('form', { name: 'Preview sign-in' });
+    await form.getByLabel('Key').fill('right-key');
+    await form.getByLabel('Name').fill('Moss Back');
+    await form.getByRole('button', { name: 'Sign in' }).click();
+    const profile = page.getByRole('form', { name: 'Profile' });
+    await profile.getByLabel('Birth year').fill('1994');
+    await profile.getByRole('checkbox').check();
+    await profile.getByRole('button', { name: 'Save' }).click();
+    await expect(page).toHaveURL(/\/inbox$/);
+    await expect(page.locator('[data-sheet="inbox"]')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Log your sends' })).toHaveCount(0);
+    expect(s.birthYear).toBe(1994);
+    expect(s.terms).toBe(true);
+  });
+
+  test('signed in with a profile: onboarding goes to ?next=, or to the map for an address outside the app', async ({ page }) => {
+    const s = await mockApi(page);
+    Object.assign(s, { signedIn: true, name: 'Moss Back', birthYear: 1994, terms: true });
+    await page.goto('/onboarding?next=%2F%2Fevil.example');
+    await expect(page).toHaveURL(/localhost:\d+\/$/);
+    await page.goto('/onboarding?next=%2Fsettings');
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(page.locator('[data-sheet="settings"]')).toBeVisible();
+  });
+
+  test('the welcome poster: the flick line, and Look at the map first is a glass pill, not an underlined link', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('/welcome');
+    await expect(page.getByText('Log every climb at your gym from the map. Hold a climb, slide, let go.')).toBeVisible();
+    const skip = page.locator('[data-welcome-skip]');
+    await expect(skip).toHaveCSS('text-decoration-line', 'none');
+    expect(await skip.evaluate((el) => el.closest('.vekt-glass-photo') !== null)).toBe(true);
+    expect((await skip.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await skip.click();
+    await expect(page).toHaveURL(/localhost:\d+\/$/);
+  });
+});

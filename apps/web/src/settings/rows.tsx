@@ -5,6 +5,7 @@ import { useId, type ReactNode } from 'react';
 import { haptics } from '../design/haptics';
 import { pressScale, SPRING_BACK, SPRING_IN, usePress } from '../design/press';
 import { RemixIcon } from '../design/remixIcons';
+import { rowLight } from '../design/sheetKit';
 import '../design/glass.css';
 import '../design/sheet.css';
 
@@ -32,25 +33,27 @@ export function FactRow({ title, value, data }: { title: string; value: ReactNod
   );
 }
 
-/** The light under the finger, as the kit's SheetRow does it (glass.css .vekt-glass-row), for rows the kit's SheetRow can't draw. */
-export const rowLight = {
-  onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    e.currentTarget.style.setProperty('--px', `${e.clientX - r.left}px`);
-    e.currentTarget.style.setProperty('--py', `${e.clientY - r.top}px`);
-    e.currentTarget.dataset.pressed = '1';
-  },
-  onPointerUp: (e: React.PointerEvent<HTMLElement>) => delete e.currentTarget.dataset.pressed,
-  onPointerLeave: (e: React.PointerEvent<HTMLElement>) => delete e.currentTarget.dataset.pressed,
-  onPointerCancel: (e: React.PointerEvent<HTMLElement>) => delete e.currentTarget.dataset.pressed,
-};
-
-/** A row that is a real link (mail, a website): the kit row's look on an anchor. */
-export function LinkRow({ title, value, href, data, external = false }: { title: string; value?: ReactNode; href: string; data?: string; external?: boolean }) {
+/** A row that is a real link (mail, a website, a file to save with `download`): the kit row's look on an anchor. */
+export function LinkRow({
+  title,
+  value,
+  href,
+  data,
+  external = false,
+  download = false,
+}: {
+  title: string;
+  value?: ReactNode;
+  href: string;
+  data?: string;
+  external?: boolean;
+  download?: boolean;
+}) {
   return (
     <a
       href={href}
       data-row={data}
+      download={download || undefined}
       {...(external ? { target: '_blank', rel: 'noopener' } : {})}
       {...rowLight}
       className="vekt-glass-row flex h-[50px] w-full cursor-pointer items-center gap-3 px-4 text-left text-fg no-underline active:bg-white/[0.05]"

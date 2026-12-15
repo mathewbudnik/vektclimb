@@ -22,7 +22,7 @@ import { FollowingSettings } from '../settings/FollowingSettings';
 import { climberKey } from '../climber/api';
 import { cappedNote, downloadErrorLine } from '../safety/exportFile';
 import { BLOCKS_KEY, IMPORTS_KEY, commitImport, downloadMyClimbsCsv, downloadMyData, fetchBlocks, fetchImports, postPrivacy, postPrivateAccount, previewImport, removeImport, unblockPlayer } from '../safety/api';
-import { ImportCsvView, type ImportPhase } from '../safety/ImportCsvView';
+import { ImportCsvView, type ImportCsvViewProps, type ImportPhase } from '../safety/ImportCsvView';
 import { importErrorLine } from '../safety/importCopy';
 import { PROGRESS_KEY } from '../profile/progress/useProgress';
 import { SESSIONS_KEY } from '../sessions/useSessions';
@@ -334,6 +334,11 @@ export function DownloadCsv() {
 
 /** K24: pick a CSV made from the template, see what it would do, then add it. Online only. */
 export function ImportCsv() {
+  return <ImportCsvView {...useImportCsv()} />;
+}
+
+/** The import's state and actions, for this page's view and the Settings sheet's rows (settings/ImportRows.tsx). */
+export function useImportCsv(): ImportCsvViewProps {
   const qc = useQueryClient();
   const list = useQuery({ queryKey: IMPORTS_KEY, queryFn: fetchImports, retry: false });
   const input = useRef<HTMLInputElement>(null);
@@ -385,29 +390,27 @@ export function ImportCsv() {
     }
   }
 
-  return (
-    <ImportCsvView
-      phase={phase}
-      imports={list.data ?? []}
-      confirmId={confirmId}
-      removing={removing}
-      removeError={removeError}
-      inputRef={input}
-      onFile={(e) => void onFile(e)}
-      onPick={() => input.current?.click()}
-      onAdd={() => void add()}
-      onCancel={() => {
-        file.current = null;
-        setPhase({ kind: 'idle' });
-      }}
-      onAskRemove={(id) => {
-        setRemoveError('');
-        setConfirmId(id);
-      }}
-      onRemove={(id) => void remove(id)}
-      onKeep={() => setConfirmId(null)}
-    />
-  );
+  return {
+    phase,
+    imports: list.data ?? [],
+    confirmId,
+    removing,
+    removeError,
+    inputRef: input,
+    onFile: (e) => void onFile(e),
+    onPick: () => input.current?.click(),
+    onAdd: () => void add(),
+    onCancel: () => {
+      file.current = null;
+      setPhase({ kind: 'idle' });
+    },
+    onAskRemove: (id) => {
+      setRemoveError('');
+      setConfirmId(id);
+    },
+    onRemove: (id) => void remove(id),
+    onKeep: () => setConfirmId(null),
+  };
 }
 
 const PETAL_SIDES: { side: PetalSide; label: string }[] = [

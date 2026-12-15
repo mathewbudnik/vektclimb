@@ -3,12 +3,15 @@
 import type { BodySize } from '@vekt/shared';
 import { useState, type FormEvent } from 'react';
 import { haptics } from '../design/haptics';
+import { SheetRows } from '../design/sheetKit';
 import { openInBrowser } from '../native/feel';
+import { mapFirstOn } from '../map/mapFirst';
 import { isNative } from '../native/platform';
 import { releaseNativePush } from '../native/push';
+import { PARKED } from '../parked';
 import { deleteAccount, downloadMyData } from '../safety/api';
 import { NAME_RULE } from '../screens/Settings';
-import { ApiError, saveProfile, useRefreshMe } from '../session';
+import { ApiError, saveProfile, useMe, useRefreshMe } from '../session';
 import { saveBody } from './BodySize';
 import { FillButton, GroupLabel, GroupNote, fieldInput, fieldLabel } from './rows';
 
@@ -147,8 +150,14 @@ export const WEB_SETTINGS = 'https://vektclimb.com/settings';
 /** What deleting the account takes with it. */
 export const GOES = ['Your name', 'Your sends', 'Your crew membership', 'Your reactions', 'Your recap cards'];
 
+/** The list a climber sees. Map-first: crews are parked (parked.ts), so the crew line shows only to someone in a crew. */
+export const goesFor = (mapFirst: boolean, inCrew: boolean): string[] =>
+  mapFirst && PARKED.crews && !inCrew ? GOES.filter((g) => g !== 'Your crew membership') : GOES;
+
 /** Delete account (the sheet's page and /settings/delete): what goes, the 30 days, an export first, then the red button. */
 export function DeletePage({ onDeleted }: { onDeleted: () => Promise<void> | void }) {
+  const me = useMe();
+  const mapFirst = mapFirstOn();
   const refresh = useRefreshMe();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -188,14 +197,17 @@ export function DeletePage({ onDeleted }: { onDeleted: () => Promise<void> | voi
   return (
     <div data-delete-account>
       <GroupLabel>What goes</GroupLabel>
-      {/* The sheet kit's grouped rows (SheetRows), as a list: each is a fact, nothing to tap. */}
-      <ul className="mx-4 mt-5 overflow-hidden rounded-[14px] bg-white/[0.06] [&>*+*]:border-t [&>*+*]:border-white/[0.08]">
-        {GOES.map((g) => (
-          <li key={g} className="flex h-[46px] items-center px-4 text-[16px]">
-            {g}
-          </li>
-        ))}
-      </ul>
+      {/* The sheet kit's grouped rows, as a list (no box of its own): each is a fact, nothing to tap. Map-first: a fact
+          row's height (rows.tsx FactRow); the switch-off page keeps the height it had. */}
+      <SheetRows>
+        <ul className="contents">
+          {goesFor(mapFirst, me.data?.crewId != null).map((g) => (
+            <li key={g} className={`flex ${mapFirst ? 'h-[50px]' : 'h-[46px]'} items-center border-t border-white/[0.08] px-4 text-[16px] first:border-t-0`}>
+              {g}
+            </li>
+          ))}
+        </ul>
+      </SheetRows>
       <GroupNote>You have 30 days to change your mind by signing back in.</GroupNote>
       <div className="mx-4 mt-6 flex flex-col gap-3">
         <FillButton plain disabled={exporting} onTap={() => void exportFirst()} name="export-first" className="w-full">

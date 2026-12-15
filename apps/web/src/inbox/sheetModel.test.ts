@@ -24,6 +24,14 @@ describe('inbox sheet rows', () => {
     expect(rowAction({ kind: 'league_week', href: '/stack?gym=sst' }, { divisions: false })).toEqual({ kind: 'link', href: '/stack?gym=sst' });
   });
 
+  it('an item about a wall or a climb opens it over the map: the map at ?wall=, the climb sheet at /climb/', () => {
+    // The worker's hrefs (push/compose.ts urlOf): one wall taken or one new set names the wall; a climb's comment its climb.
+    expect(rowAction({ kind: 'wall_taken', href: '/?gym=sst&wall=w%201' })).toEqual({ kind: 'link', href: '/?gym=sst&wall=w%201' });
+    expect(rowAction({ kind: 'new_set', href: '/?gym=sst&wall=w1' })).toEqual({ kind: 'link', href: '/?gym=sst&wall=w1' });
+    expect(rowAction({ kind: 'comment', href: '/climb/c1' })).toEqual({ kind: 'thread', target: { type: 'climb', id: 'c1' } });
+    expect(rowAction({ kind: 'friend_grade', href: '/climb/c1' })).toEqual({ kind: 'link', href: '/climb/c1' });
+  });
+
   it('the first unread items (counted at open) are the new ones', () => {
     expect(splitNew(['a', 'b', 'c'], 2)).toEqual({ fresh: ['a', 'b'], earlier: ['c'] });
     expect(splitNew(['a'], 5)).toEqual({ fresh: ['a'], earlier: [] });
