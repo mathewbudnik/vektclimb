@@ -1,26 +1,36 @@
-// The whole gym in 3D, the way Plastic's Map page shows it and the climber map draws it: Plastic's traced floor, every
-// wall stood up, turned the way Plastic's plan is drawn so each wall sits where setters know it, and each wall labelled
-// as Plastic labels a zone: its name, the date its set went up, and how old that set is. No climbs show until a wall is
-// picked; then each of that wall's climbs is a grade dot at its own spot, as on Plastic's map: the spot on the floor plan,
-// so close climbs overlap just as they do there. It opens, and comes back when a picked wall is cleared, with the whole
-// gym and its labels inside the map area (gymFit).
+// The whole gym in 3D. With the map-first switch on (map/mapFirst.ts) it is the climber map's own renderer in the look the
+// owner approved (map/GymMap.tsx with bare, one flat paint, the zone colour on each wall's top, filled and cropped to
+// the phone, quiet), with the setter's own layer over it: each wall labelled with its name, the date its set went up
+// and how old that set is, picked walls marked, and the picked wall's climbs as grade pills at their spots. With the
+// switch off it is the plan map below, as before.
+//
+// The plan map: Plastic's traced floor, every wall stood up, turned the way Plastic's plan is drawn so each wall sits
+// where setters know it, and each wall labelled as Plastic labels a zone: its name, the date its set went up, and how
+// old that set is. No climbs show until a wall is picked; then each of that wall's climbs is a grade dot at its own
+// spot, as on Plastic's map: the spot on the floor plan, so close climbs overlap just as they do there. It opens, and
+// comes back when a picked wall is cleared, with the whole gym and its labels inside the map area (gymFit).
 //
 // It moves the way the climber map does, on the same camera (map/useCamera): drag to pan, pinch to zoom toward the
 // fingers, twist to turn it any amount, flick to glide; a mouse drags, scrolls to zoom and Shift-drags to turn. None of
 // that renders: a pan or a pinch writes one transform on the drawing (and a scale on each name and dot, so they hold
 // their size on screen), a turn writes the new corner points straight into the SVG once a frame, and React redraws only
 // when the map comes to rest, to place the names afresh.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useReducedMotion } from 'motion/react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { useQuery } from '@tanstack/react-query';
 import { buildFaces, projector, wallParts, type Face } from '@vekt/geometry';
-import type { GymSlug, SetterColor, SetterFloor } from '@vekt/shared';
-import { pill } from '../design/pill';
+import type { GymPayload, GymSlug, LayerStateDTO, SetterColor, SetterFloor } from '@vekt/shared';
+import { GlassButton } from '../design/GlassButton';
+import { RemixIcon } from '../design/remixIcons';
+import { fetchGym, noRetryIfMissing } from '../gym/fetchGym';
 import { DEFAULT_ANGLE, SNAP, cameraOf, clampCamera, viewOf, type Camera } from '../map/camera';
-import type { Box as WorldBox, View } from '../map/model';
+import { GymMap, type MapApi, type MapOverlay } from '../map/GymMap';
+import { MAP_FIRST_CROP, MAP_FIRST_PAINT, mapFirstOn } from '../map/mapFirst';
+import { toScreen, type Box as WorldBox, type View } from '../map/model';
 import { IDLE_DRAW_MS, useCamera } from '../map/useCamera';
 import { PAINT_EDGE, faceShapes, shapePoints, wallPaint } from '../map/wallColours';
-import { SpotPills, spotOnWall, type SpotDot } from './GradeDots';
-import { inset, openingView, placeLabels, viewOfBox, type Box, type Label, type Pt } from './gymFit';
+import { PILL_W, SpotPills, spotOnWall, type SpotDot } from './GradeDots';
+import { FIT_MARGIN, inset, openingView, placeLabels, viewOfBox, type Box, type Label, type Placed, type Pt } from './gymFit';
 
 type Wall = SetterFloor['walls'][number];
 
@@ -40,7 +50,7 @@ type Props = {
   nameOf: (name: string) => string;
   /** Called with a wall's id when it is tapped. */
   onWall: (id: string) => void;
-  /** Walls drawn as picked (indigo). */
+  /** Walls drawn as picked (the accent). */
   picked?: ReadonlySet<string>;
   /** The wall that's picked: it is tinted and its climbs show as grade dots at their spots. No wall, no dots. */
   selectedWallId?: string | null;
@@ -64,6 +74,8 @@ export const PLASTIC_ANGLE = DEFAULT_ANGLE - 2 * SNAP;
 
 const WALL_HEIGHT = 40;
 const MARGIN = 20;
+/** The map's accent (the mock-up's medium turquoise, design/sheet.css .vekt-glass-fill): picked walls. */
+const ACCENT = '#79C1B4';
 /** A grade pill's height on screen, in CSS pixels (its width is PILL_W times that). */
 const DOT_PX = 20;
 const DAY = 86_400_000;
@@ -145,7 +157,8 @@ function arrange(parent: Element, els: Element[]): void {
   }
 }
 
-export function GymFloorMap({ floor, slug, colors, label, nameOf, onWall, picked, selectedWallId, selectedClimbId, onClimb, chips = true, ageToneOf, now = Date.now(), className = '' }: Props) {
+/** The plan map: Plastic's plan, drawn here (the map as it was before the map-first look; still the map with the switch off). */
+function PlanFloorMap({ floor, slug, colors, label, nameOf, onWall, picked, selectedWallId, selectedClimbId, onClimb, chips = true, ageToneOf, now = Date.now(), className = '' }: Props) {
   const reduced = useReducedMotion() ?? false;
   const viewport = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -422,7 +435,7 @@ export function GymFloorMap({ floor, slug, colors, label, nameOf, onWall, picked
         data-setter-map
         data-angle={Math.round((((shown.angle * 180) / Math.PI) % 360 + 360) % 360)}
         data-zoom={shown.view.k.toFixed(2)}
-        className="absolute inset-0 touch-none overflow-hidden bg-tile select-none"
+        className="absolute inset-0 touch-none overflow-hidden bg-bg select-none"
         onPointerDown={bind.onPointerDown}
         onPointerMove={bind.onPointerMove}
         onPointerUp={bind.onPointerUp}
@@ -455,13 +468,13 @@ export function GymFloorMap({ floor, slug, colors, label, nameOf, onWall, picked
                       className="cursor-pointer"
                       onClick={() => tapWall(it.wall.id)}
                     >
-                      <polygon points={poly(it.face.pts)} fill={on ? 'var(--color-indigo)' : paint ? (side ? paint.base[0] : paint.cap) : side ? 'var(--color-tile)' : 'var(--color-bg)'} fillOpacity={on ? 0.85 : 1} />
+                      <polygon points={poly(it.face.pts)} fill={on ? ACCENT : paint ? (side ? paint.base[0] : paint.cap) : side ? 'var(--color-tile)' : 'var(--color-bg)'} fillOpacity={on ? 0.85 : 1} />
                       {!on && paint && !it.face.cap &&
                         faceShapes(paint, it.face.key, it.face.span).map((sh, i) => (
                           <polygon key={i} data-uv={sh.uv.join(' ')} points={shapePoints(it.face.pts, sh.uv)} fill={paint[sh.paint]![0]} />
                         ))}
                       {!on && !it.face.cap && <polygon data-shade points={poly(it.face.pts)} fill={paint ? PAINT_EDGE : 'var(--color-fg)'} fillOpacity={shadeOf(it.face)} />}
-                      {chosen && !on && <polygon points={poly(it.face.pts)} fill="var(--color-indigo)" fillOpacity={0.3} />}
+                      {chosen && !on && <polygon points={poly(it.face.pts)} fill={ACCENT} fillOpacity={0.3} />}
                       <polygon points={poly(it.face.pts)} fill="none" stroke={chosen ? 'var(--color-mark)' : paint ? PAINT_EDGE : 'var(--color-fg)'} strokeWidth={chosen ? 1.6 : 0.8} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
                     </g>
                   );
@@ -471,7 +484,7 @@ export function GymFloorMap({ floor, slug, colors, label, nameOf, onWall, picked
                 const age = wall.setDate == null ? null : Math.max(0, Math.floor((now - wall.setDate) / DAY));
                 // Lines stack up from the label's foot: the name on top, then the date, then the age.
                 const baseline = (i: number) => at[1] - (3 + (lines - 1 - i) * 11) * u;
-                const halo = { stroke: 'var(--color-tile)', strokeWidth: 3 * u, paintOrder: 'stroke' as const };
+                const halo = { stroke: 'var(--color-bg)', strokeWidth: 3 * u, paintOrder: 'stroke' as const };
                 return (
                   <g key={wall.id} data-label={wall.id} className="cursor-pointer" onClick={() => tapWall(wall.id)}>
                     <text x={at[0]} y={baseline(0)} textAnchor="middle" fontSize={12 * u} fontWeight={600} fill="var(--color-fg)" {...halo}>
@@ -495,11 +508,232 @@ export function GymFloorMap({ floor, slug, colors, label, nameOf, onWall, picked
           </svg>
         </div>
       </div>
-      <div className="absolute bottom-3 right-3 flex gap-2">
-        <button type="button" className={`${pill} min-w-11 bg-bg`} onClick={() => zoom(1.4)} aria-label="Zoom in">+</button>
-        <button type="button" className={`${pill} min-w-11 bg-bg`} onClick={() => zoom(1 / 1.4)} aria-label="Zoom out">−</button>
-        {away && <button type="button" className={`${pill} bg-bg`} onClick={() => handle.tween(homeCam, { duration: reduced ? 0 : 0.35, ease: 'power2.inOut' })}>Whole gym</button>}
+      <div className="absolute right-3 bottom-3 flex gap-2">
+        {away && (
+          <GlassButton aria-label="Whole gym" onClick={() => handle.tween(homeCam, { duration: reduced ? 0 : 0.35, ease: 'power2.inOut' })} className="size-11 text-[#F2F2F3]">
+            <RemixIcon name="fit" className="size-[22px]" />
+          </GlassButton>
+        )}
+        <GlassButton aria-label="Zoom out" onClick={() => zoom(1 / 1.4)} className="size-11 text-[#F2F2F3]">
+          <RemixIcon name="subtract" className="size-[22px]" />
+        </GlassButton>
+        <GlassButton aria-label="Zoom in" onClick={() => zoom(1.4)} className="size-11 text-[#F2F2F3]">
+          <RemixIcon name="add" className="size-[22px]" />
+        </GlassButton>
       </div>
+    </div>
+  );
+}
+
+/**
+ * The setter's gym map. With the map-first switch on, the climber map's renderer in the approved look (it needs the
+ * gym's climber map, `/api/gyms/:slug`; until that loads the area stays dark, and if it fails the plan map shows); with
+ * the switch off, the plan map as before.
+ */
+export function GymFloorMap(props: Props) {
+  const [first] = useState(mapFirstOn);
+  return first && props.slug ? <SetterGymMap {...props} slug={props.slug} /> : <PlanFloorMap {...props} />;
+}
+
+function SetterGymMap(props: Props & { slug: string }) {
+  // The climber map's own query: the same key, so a map already loaded on the climber side is used at once.
+  const gym = useQuery({ queryKey: ['gym', props.slug], queryFn: () => fetchGym(props.slug as GymSlug), retry: noRetryIfMissing });
+  if (gym.isError) return <PlanFloorMap {...props} />;
+  if (!gym.data) return <div data-setter-map data-pending className={`relative bg-bg ${props.className ?? ''}`} />;
+  return <MapFirstFloor {...props} climber={gym.data} />;
+}
+
+// ----- the map-first map -----
+
+const NO_LAYERS: LayerStateDTO[] = [];
+const NO_FLIPS = new Map<string, number>();
+/** A grade pill's height on the map-first map, px (as on the plan map). */
+const PILL_PX = DOT_PX;
+/** The climber map's name ink and the halo that lets it read over any wall (map/WallNames.tsx). */
+const NAME_INK = '#F2F2F3';
+const HALO = '0 0 3px #121214, 0 0 3px #121214, 0 1px 6px #121214';
+const TONE_INK: Record<AgeTone, string> = { none: '#9A99A2', orange: 'var(--color-age-orange-text)', red: 'var(--color-age-red-text)' };
+
+/** A floor wall with the height the map stands it at. */
+type Stood = { wall: Wall; height: number };
+
+/**
+ * Where the labels and the picked wall's grade pills go over the map-first map, in screen pixels at the view the map is
+ * drawn at. Each wall's label stands on its label point at the top of the wall (name, then the set date and the age
+ * where there is room, as on the plan map); each placed climb of the picked wall is a pill at its own spot. Labels keep
+ * clear of the pills and of each other and stay inside the map area; the picked wall's label always shows.
+ */
+export function overlayLayout(
+  o: { view: View; angle: number; size: [number, number] },
+  walls: Stood[],
+  opts: { nameOf: (name: string) => string; selectedWallId?: string | null; chips?: boolean; colors: Map<string, SetterColor>; label: (wallId: string, grade: number | null) => string },
+): { labels: Placed[]; dots: SpotDot[] } {
+  const proj = projector({ angle: o.angle });
+  const at = (x: number, y: number, z: number): Pt => toScreen(o.view, proj(x, y, z));
+  const sel = (opts.chips ?? true) && opts.selectedWallId ? walls.find((w) => w.wall.id === opts.selectedWallId) : undefined;
+  const dots: SpotDot[] = sel
+    ? sel.wall.climbs.flatMap((c) => {
+        if (!c.pin) return [];
+        const [x, y] = at(...spotOnWall(c.pin, sel.wall.parts, sel.height));
+        const col = opts.colors.get(c.colorId ?? '');
+        return [{ id: c.id, x, y, hex: col?.hex ?? '#888888', hex2: col?.hex2 ?? null, label: opts.label(sel.wall.id, c.grade) }];
+      })
+    : [];
+  const pw = PILL_PX * PILL_W;
+  const taken: Box[] = dots.map((d) => [d.x - pw / 2, d.y - PILL_PX / 2, pw, PILL_PX]);
+  const labels: Label[] = walls.map(({ wall, height }) => ({
+    id: wall.id,
+    at: at(wall.labelAt[0], wall.labelAt[1], height),
+    chars: opts.nameOf(wall.name).length,
+    most: wall.setDate == null ? 2 : 3,
+    fixed: wall.id === opts.selectedWallId || undefined,
+  }));
+  const within: Box = [FIT_MARGIN, FIT_MARGIN, o.size[0] - 2 * FIT_MARGIN, o.size[1] - 2 * FIT_MARGIN];
+  return { labels: placeLabels(labels, 1, taken, within), dots };
+}
+
+function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, selectedWallId = null, selectedClimbId = null, onClimb, chips = true, ageToneOf, now = Date.now(), className = '' }: Props & { climber: GymPayload }) {
+  const reduced = useReducedMotion() ?? false;
+  // The climber map's walls that the setter's floor has (it leaves retired walls out), with no climbs: the setter's
+  // own climbs are drawn over it. Keyed on the walls alone, so a refetch or a filter that keeps them doesn't send the
+  // camera home (GymMap fits the gym again whenever its payload changes).
+  const ids = floor.walls.map((w) => w.id).join(' ');
+  const payload = useMemo<GymPayload>(() => {
+    const keep = new Set(ids.split(' '));
+    return { ...climber, walls: climber.walls.filter((w) => keep.has(w.id)), climbs: [] };
+  }, [climber, ids]);
+  const walls = useMemo<Stood[]>(() => {
+    const height = new Map(payload.walls.map((w) => [w.id, w.prism.height]));
+    return floor.walls.flatMap((w) => (height.has(w.id) ? [{ wall: w, height: height.get(w.id)! }] : []));
+  }, [floor, payload]);
+
+  const api = useRef<MapApi>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState<[number, number] | null>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setSize((s) => (s && s[0] === e!.contentRect.width && s[1] === e!.contentRect.height ? s : [e!.contentRect.width, e!.contentRect.height])));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  // A picked wall: the camera glides to it (again once the map area has its new height). Let go: back to the whole gym.
+  const was = useRef<string | null>(null);
+  useEffect(() => {
+    const before = was.current;
+    was.current = selectedWallId;
+    const m = api.current;
+    if (!m || !size) return;
+    const wall = selectedWallId ? payload.walls.find((w) => w.id === selectedWallId) : undefined;
+    if (wall) m.toWalls([wall], [28, 64, size[0] - 28, size[1] - 28]);
+    else if (before) m.home();
+  }, [selectedWallId, size, payload]);
+
+  const [away, setAway] = useState(false);
+  const moving = useCallback((m: boolean, isAway: boolean) => {
+    if (!m) setAway(isAway);
+  }, []);
+  // Taps reach the map's own tap handling through data attributes on the overlay (data-wall-id, data-chip-wall).
+  const tapWall = useCallback(
+    (id: string | null) => {
+      if (id) onWall(id);
+    },
+    [onWall],
+  );
+  const tapClimb = useCallback((_wall: string, id: string) => onClimb?.(id), [onClimb]);
+
+  const overlay = (o: MapOverlay) => {
+    if (o.turning) return null;
+    const layout = overlayLayout(o, walls, { nameOf, selectedWallId, chips, colors, label });
+    const byId = new Map(walls.map((w) => [w.wall.id, w.wall]));
+    const lifted = selectedWallId ? o.painted.find((p) => p.wall.id === selectedWallId) : undefined;
+    return (
+      <>
+        {lifted && (
+          <svg aria-hidden="true" data-picked-wall={selectedWallId} className="pointer-events-none absolute inset-0 size-full overflow-visible">
+            {lifted.faces
+              .filter((f) => !f.hidden)
+              .map((f, i) => (
+                <polygon key={i} points={f.pts.map((p) => toScreen(o.view, p).map((n) => n.toFixed(1)).join(',')).join(' ')} fill="none" stroke={NAME_INK} strokeOpacity={0.85} strokeWidth={1.5} strokeLinejoin="round" />
+              ))}
+          </svg>
+        )}
+        {layout.labels.map(({ id, at, lines }) => {
+          const wall = byId.get(id)!;
+          const age = wall.setDate == null ? null : Math.max(0, Math.floor((now - wall.setDate) / DAY));
+          const on = picked?.has(id) ?? false;
+          return (
+            <div
+              key={id}
+              data-wall-id={id}
+              data-setter-label={id}
+              data-picked={on || undefined}
+              aria-hidden="true"
+              className="pointer-events-auto absolute flex -translate-x-1/2 -translate-y-full cursor-pointer flex-col items-center pb-1 leading-none whitespace-nowrap"
+              style={{ left: at[0], top: at[1], textShadow: HALO, zIndex: id === selectedWallId ? 6 : 5 }}
+            >
+              <span className={`text-[12px] font-semibold ${on ? 'rounded-full bg-[#79C1B4] px-1.5 py-[3px] text-[#0E1F1C] [text-shadow:none]' : ''}`} style={on ? undefined : { color: NAME_INK }}>
+                {nameOf(wall.name)}
+              </span>
+              {lines > 1 && <span className="mt-[3px] text-[10px] text-[#9A99A2]">{wall.setDate == null ? 'Nothing up' : shortDate(wall.setDate)}</span>}
+              {lines > 2 && wall.setDate != null && age != null && (
+                <span data-age-line className="mt-[2px] text-[10px] font-semibold" style={{ color: TONE_INK[ageToneOf?.(id, age) ?? 'none'] }}>
+                  {ageLine(wall.setDate, now)}
+                </span>
+              )}
+            </div>
+          );
+        })}
+        {layout.dots.length > 0 && selectedWallId && (
+          <svg className="pointer-events-none absolute inset-0 size-full overflow-visible" style={{ zIndex: 7 }}>
+            <SpotPills dots={layout.dots} size={PILL_PX} selectedId={selectedClimbId} chipWall={selectedWallId} />
+          </svg>
+        )}
+      </>
+    );
+  };
+
+  return (
+    <div ref={box} data-setter-map data-map-first className={`relative overflow-hidden bg-bg ${className}`}>
+      <div className="absolute inset-0">
+        <GymMap
+          key={payload.gym.slug}
+          payload={payload}
+          layers={NO_LAYERS}
+          flips={NO_FLIPS}
+          selectedWallId={null}
+          onSelectWall={tapWall}
+          onSelectClimb={onClimb ? tapClimb : undefined}
+          view="individual"
+          rowMarks
+          bare
+          paint={MAP_FIRST_PAINT}
+          fill
+          crop={MAP_FIRST_CROP}
+          quiet
+          zoneTops
+          sheetUp={false}
+          api={api}
+          onMoving={moving}
+          overlay={overlay}
+        />
+      </div>
+      <AnimatePresence>
+        {away && (
+          <motion.div
+            key="home"
+            className="absolute top-3 right-3 z-10"
+            initial={{ opacity: 0, scale: reduced ? 1 : 0.85 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, transition: { duration: reduced ? 0 : 0.1 } }}
+            transition={{ duration: reduced ? 0 : 0.25 }}
+          >
+            <GlassButton data-control="whole-gym" aria-label="Whole gym" onClick={() => api.current?.home()} className="size-11 text-[#F2F2F3]">
+              <RemixIcon name="fit" className="size-[22px]" />
+            </GlassButton>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
