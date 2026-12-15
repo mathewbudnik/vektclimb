@@ -37,6 +37,8 @@ const SHOTS = {
   reports: { url: '/setter/sst/reports' },
   'reports-spread': { url: '/setter/sst/reports?tab=spread' },
   'reports-climbs': { url: '/setter/sst/reports?tab=climbs' },
+  'reports-feedback': { url: '/setter/sst/reports?tab=feedback' },
+  'reports-engagement': { url: '/setter/sst/reports?tab=engagement' },
   colours: { url: '/setter/sst/colors' },
   users: { url: '/setter/sst/users' },
   'tag-list': { url: '/setter/sst/tags' },
@@ -45,6 +47,8 @@ const SHOTS = {
   settings: { url: '/setter/sst/settings' },
   setters: { url: '/setter/sst/setters' },
   cards: { url: '/setter/sst/cards?wall=sst-w4497&set=current' },
+  'cards-layout': { url: '/setter/sst/cards?wall=sst-w4497&set=current', act: async (p) => { await p.locator('[aria-label="Layout"]').first().scrollIntoViewIfNeeded(); await sleep(500); } },
+  notices: { url: '/setter/sst/tasks', act: click('button[aria-label^="Notices"]') },
   export: { url: '/setter/sst/export' },
   'climber-view': { url: '/setter/sst/climber-view' },
   'gym-menu': { url: '/setter/sst/gym-menu' },
@@ -80,6 +84,12 @@ try {
     await sleep(1200);
     if (s.act) await s.act(page).catch((e) => errors.push(`act failed: ${String(e).split('\n')[0].slice(0, 160)}`));
     await sleep(500);
+    // Controls past the page's right edge, outside a row that scrolls sideways on purpose.
+    const over = await page.evaluate(() => [...document.querySelectorAll('button, [role="group"], input, select, a')]
+      .filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.right > innerWidth + 1; })
+      .filter((el) => { for (let e = el.parentElement; e; e = e.parentElement) if (/auto|scroll/.test(getComputedStyle(e).overflowX)) return false; return true; })
+      .map((el) => `${el.tagName.toLowerCase()} "${(el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 30)}"`));
+    if (over.length) errors.push(`past the right edge: ${over.slice(0, 4).join(', ')}`);
     const note = await page.evaluate(() => (document.body.innerText.match(/[^\n]*(didn.t load|don.t have access|doesn.t exist|No preview)[^\n]*/) ?? [''])[0]);
     const file = `${OUT}/${name}.jpg`;
     await page.screenshot({ path: file, type: 'jpeg', quality: 80 });
