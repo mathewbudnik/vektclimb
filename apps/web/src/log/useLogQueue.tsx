@@ -2,9 +2,10 @@
 // retry with exponential backoff (capped at 60 s) on network errors and rate limits. Only the
 // signed-in player's sends are posted; another player's stay held on the device.
 import type { GeoFix, LogAccepted, LogRequest, LogTake, LogResponse, LogSend } from '@vekt/shared';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { GlassButton } from '../design/GlassButton';
 import { PROFILE_KEY } from '../profile/useProfile';
 import { PROGRESS_KEY } from '../profile/progress/useProgress';
 import { LEAGUE_KEY } from '../stack/useLeague';
@@ -379,6 +380,57 @@ export function QueueBanner() {
       ].join(' ')}
     >
       {rows}
+    </div>
+  );
+}
+
+/** A quiet glass pill inside the queue pill. `red` for Discard: the kit's glass sets its own colour, so it is inline. */
+function PillAction({ onClick, red = false, children }: { onClick: () => void; red?: boolean; children: ReactNode }) {
+  return (
+    <GlassButton shape="capsule" lens={false} onClick={onClick} className="h-11 shrink-0 px-4 text-[14px] font-semibold whitespace-nowrap" style={red ? { color: 'var(--red)' } : undefined}>
+      {children}
+    </GlassButton>
+  );
+}
+
+/**
+ * Map-first (owner 2026-12-14): the queue in one glass pill above the map's dock, only when there is something to say.
+ * It says the one thing that matters most: sends the server refused, sends that cannot sync until you sign in (or
+ * finish your profile), another player's sends left on this device, then sends waiting for a connection. The old
+ * strip (QueueBanner) stays as it was with the switch off.
+ */
+export function QueuePill() {
+  const { waiting, others, dropped, blocked, discardOthers, dismissDropped } = useLogQueue();
+  const navigate = useNavigate();
+  let attr: Record<string, string>;
+  let text: string;
+  let action: ReactNode = null;
+  if (dropped > 0) {
+    attr = { 'data-queue-dropped': '' };
+    text = `${plural(dropped)} refused, not saved`;
+    action = <PillAction onClick={dismissDropped}>Dismiss</PillAction>;
+  } else if (waiting > 0 && blocked) {
+    attr = { 'data-queue-banner': '' };
+    text = `${plural(waiting)} waiting`;
+    action = <PillAction onClick={() => void navigate({ to: '/onboarding' })}>{blocked === 'signin' ? 'Sign in to sync' : 'Finish profile to sync'}</PillAction>;
+  } else if (others > 0) {
+    attr = { 'data-queue-others': '' };
+    text = `${plural(others)} from another player`;
+    action = (
+      <PillAction red onClick={() => void discardOthers()}>
+        Discard
+      </PillAction>
+    );
+  } else if (waiting > 0) {
+    attr = { 'data-queue-banner': '' };
+    text = `${plural(waiting)} waiting to sync`;
+  } else return null;
+  return (
+    <div {...attr} data-queue-pill="" className={`vekt-glass flex max-w-[calc(100vw-32px)] items-center gap-1 rounded-full text-[14px] font-semibold ${action ? 'p-1 pl-4' : 'h-11 px-4'}`}>
+      <span role="status" className="min-w-0 truncate">
+        {text}
+      </span>
+      {action}
     </div>
   );
 }

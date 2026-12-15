@@ -1,14 +1,21 @@
 // The bar under the map after a hold-menu log: what was logged, what the server said, and Undo while a send can still
 // be taken back. Looks follow the owner-approved prototype's toast (docs/prototypes/flick-log/template.html). Details
 // (rating, grade opinion, comments) are not here: "Add details" posts the send and the map opens the climb page.
+// Map-first (`mapFirst`): the bar takes the dock's place (the map hides the dock while it shows) and its actions are the
+// kit's quiet glass pills, not purple text.
 import { Link } from '@tanstack/react-router';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { GlassButton } from '../../design/GlassButton';
 import { RemixIcon, type RemixName } from '../../design/remixIcons';
 import type { Bar } from './useMapLog';
 import './petal.css';
 
 const SPRING = { type: 'spring', bounce: 0, visualDuration: 0.3 } as const;
 const BUTTON = 'vekt-press inline-flex min-h-11 shrink-0 items-center rounded-full text-[14px] font-semibold';
+/** Map-first: a quiet glass pill (GlassButton, or the same class on the note's link). */
+const PILL = 'h-11 shrink-0 px-4 text-[14px] font-semibold whitespace-nowrap';
+/** Map-first: the dock's own foot, so the bar sits where the dock was. */
+const DOCK_BOTTOM = 'max(20px, env(safe-area-inset-bottom))';
 
 type Text = { title: string; sub: string | null };
 
@@ -32,21 +39,29 @@ function textOf(bar: Bar): Text {
 
 const iconOf = (bar: Bar): RemixName | null => (bar.kind === 'note' ? null : bar.kind === 'try' ? 'add' : bar.flash ? 'flashlight' : 'check');
 
-function Actions({ bar, onUndo, onDetails }: { bar: Bar; onUndo(): void; onDetails(): void }) {
+function Actions({ bar, onUndo, onDetails, glass }: { bar: Bar; onUndo(): void; onDetails(): void; glass: boolean }) {
   if (bar.kind === 'note') {
     return bar.link ? (
-      <Link to={bar.link.to} className={`${BUTTON} px-3.5 text-yours`}>
+      <Link to={bar.link.to} className={glass ? `vekt-glass inline-flex items-center rounded-full ${PILL}` : `${BUTTON} px-3.5 text-yours`}>
         {bar.link.label}
       </Link>
     ) : null;
   }
-  const undo = (
+  const undo = glass ? (
+    <GlassButton shape="capsule" lens={false} data-log-undo onClick={onUndo} className={PILL}>
+      Undo
+    </GlassButton>
+  ) : (
     <button type="button" data-log-undo onClick={onUndo} className={`${BUTTON} bg-[var(--track)] px-3.5 text-fg`}>
       Undo
     </button>
   );
   if (bar.kind === 'try') return undo;
-  const details = (
+  const details = glass ? (
+    <GlassButton shape="capsule" lens={false} data-log-details onClick={onDetails} className={PILL}>
+      Add details
+    </GlassButton>
+  ) : (
     <button type="button" data-log-details onClick={onDetails} className={`${BUTTON} px-1.5 text-yours`}>
       Add details
     </button>
@@ -61,30 +76,43 @@ function Actions({ bar, onUndo, onDetails }: { bar: Bar; onUndo(): void; onDetai
   return bar.phase === 'failed' ? null : details;
 }
 
-export function LogBar({ bar, onUndo, onDetails }: { bar: Bar | null; onUndo(): void; onDetails(): void }) {
+/** `onGone`: the bar's exit has finished (the map brings its dock back then). */
+export function LogBar({
+  bar,
+  onUndo,
+  onDetails,
+  mapFirst = false,
+  onGone,
+}: {
+  bar: Bar | null;
+  onUndo(): void;
+  onDetails(): void;
+  mapFirst?: boolean;
+  onGone?: () => void;
+}) {
   const calm = useReducedMotion();
   return (
-    <AnimatePresence>
+    <AnimatePresence onExitComplete={onGone}>
       {bar && (
         <motion.div
           key="bar"
           data-log-bar={bar.kind}
           data-log-phase={bar.kind === 'send' ? bar.phase : undefined}
           className="vekt-petals vekt-petal-glass pointer-events-auto absolute right-3 left-3 mx-auto flex max-w-[440px] items-center gap-2.5 rounded-[28px] py-[9px] pr-[9px] pl-2.5"
-          style={{ bottom: 'calc(16px + env(safe-area-inset-bottom))' }}
+          style={{ bottom: mapFirst ? DOCK_BOTTOM : 'calc(16px + env(safe-area-inset-bottom))' }}
           initial={calm ? { opacity: 0 } : { y: 24, scale: 0.96, opacity: 0 }}
           animate={calm ? { opacity: 1 } : { y: 0, scale: 1, opacity: 1 }}
           exit={{ opacity: 0, transition: { duration: 0.15 } }}
           transition={SPRING}
         >
-          <BarBody bar={bar} onUndo={onUndo} onDetails={onDetails} />
+          <BarBody bar={bar} onUndo={onUndo} onDetails={onDetails} glass={mapFirst} />
         </motion.div>
       )}
     </AnimatePresence>
   );
 }
 
-function BarBody({ bar, onUndo, onDetails }: { bar: Bar; onUndo(): void; onDetails(): void }) {
+function BarBody({ bar, onUndo, onDetails, glass }: { bar: Bar; onUndo(): void; onDetails(): void; glass: boolean }) {
   const { title, sub } = textOf(bar);
   const icon = iconOf(bar);
   return (
@@ -104,7 +132,7 @@ function BarBody({ bar, onUndo, onDetails }: { bar: Bar; onUndo(): void; onDetai
           </small>
         )}
       </div>
-      <Actions bar={bar} onUndo={onUndo} onDetails={onDetails} />
+      <Actions bar={bar} onUndo={onUndo} onDetails={onDetails} glass={glass} />
     </>
   );
 }

@@ -72,6 +72,15 @@ describe('LogBar', () => {
     expect(sub(failed)).toBe('Not saved. Try again.');
   });
 
+  it('map-first: it sits at the dock’s foot, and Undo and Add details are quiet glass pills, not purple text', () => {
+    const html = renderToStaticMarkup(<LogBar bar={send()} onUndo={() => {}} onDetails={() => {}} mapFirst />);
+    expect(html).toContain('bottom:max(20px, env(safe-area-inset-bottom))');
+    expect(html).toMatch(/<button[^>]*data-log-undo[^>]*class="vekt-glass /);
+    expect(html).toMatch(/<button[^>]*data-log-details[^>]*class="vekt-glass /);
+    expect(html).not.toContain('text-yours');
+    expect(render(send())).toContain('bottom:calc(16px + env(safe-area-inset-bottom))');
+  });
+
   it('a note renders its link and no icon', () => {
     const html = render({ kind: 'note', climb: null, text: 'Sign in to log climbs', link: { to: '/onboarding', label: 'Sign in' } });
     expect(html).toContain('href="/onboarding"');
