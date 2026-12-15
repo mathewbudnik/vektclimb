@@ -111,6 +111,7 @@ test('a climb with a tap not saved asks before it closes, and the sheet stays wh
     expect(seen.scrimGone, `${way}: the dim page never leaves`).toBe(0);
     expect(seen.maxTop - seen.top0, `${way}: the sheet never moves down`).toBeLessThan(2);
     await expect(sheet.getByRole('alert'), way).toContainText('Close without saving?');
+    await expect(sheet.getByRole('alert'), `${way}: the question is on the screen`).toBeInViewport();
     // The tap is still there.
     await expect(sheet.getByRole('button', { name: 'Crimp', exact: true }), way).toHaveAttribute('aria-pressed', 'true');
     await sheet.getByRole('button', { name: 'Keep editing' }).click();
