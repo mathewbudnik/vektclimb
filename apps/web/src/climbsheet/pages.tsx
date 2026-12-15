@@ -250,6 +250,8 @@ export function CommentStepPage({ climbId, comment, step, onDone, onStep }: { cl
 
 /** The delete step's 50 px glass button (Send, Done, Block, Cancel). */
 const PAIR = 'h-[50px] rounded-full text-[16px] font-semibold';
+/** Block and Delete. Inline: the kit's glass sets its own text colour over utility classes (glass.css is unlayered). */
+const RED = { color: 'var(--red)' };
 /** A text field on the sheet, as the comment box. */
 const FIELD = 'w-full rounded-[14px] bg-white/[0.06] px-4 text-[16px] text-fg placeholder:text-[#8E8D95] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30';
 
@@ -296,7 +298,7 @@ function ReportForm({ target, onDone, onSent, onBlock }: { target: { type: Repor
         </p>
         <div className={`mt-4 grid gap-2 ${onBlock ? 'grid-cols-2' : ''}`}>
           {onBlock && (
-            <GlassTile name="report-block" label="Block" onTap={onBlock} className={`${PAIR} text-red`}>
+            <GlassTile name="report-block" label="Block" onTap={onBlock} className={PAIR} style={RED}>
               Block
             </GlassTile>
           )}
@@ -366,7 +368,7 @@ function BlockForm({ userId, onBlocked, onCancel }: { userId: string; onBlocked:
         </p>
       )}
       <div className="mt-4 grid grid-cols-2 gap-2">
-        <GlassTile name="block" label="Block" onTap={() => void block()} className={`${PAIR} text-red ${busy ? 'opacity-40' : ''}`}>
+        <GlassTile name="block" label="Block" onTap={() => void block()} className={`${PAIR} ${busy ? 'opacity-40' : ''}`} style={RED}>
           Block
         </GlassTile>
         <GlassTile name="block-cancel" label="Cancel" onTap={onCancel} className={PAIR}>
@@ -398,12 +400,12 @@ function DeleteStep({ comment, thread, onDone }: { comment: ClimbComment; thread
       <p className={QUIET}>This can’t be undone.</p>
       <p className="mt-3 rounded-[14px] bg-white/[0.06] px-4 py-3 text-[15px] leading-[1.4] break-words whitespace-pre-line">{comment.body}</p>
       {error && (
-        <p role="alert" className="mt-2 text-[15px] font-medium">
+        <p role="alert" className="mt-2 text-[15px]">
           {error}
         </p>
       )}
       <div className="mt-4 grid grid-cols-2 gap-2">
-        <GlassTile name="delete" label="Delete comment" onTap={() => void remove()} className={`h-[50px] rounded-full text-[16px] font-semibold text-red ${busy ? 'opacity-40' : ''}`}>
+        <GlassTile name="delete" label="Delete comment" onTap={() => void remove()} className={`${PAIR} ${busy ? 'opacity-40' : ''}`} style={RED}>
           Delete
         </GlassTile>
         <GlassTile name="keep" label="Keep comment" onTap={onDone} className="h-[50px] rounded-full text-[16px] font-semibold">
