@@ -8,10 +8,10 @@ const gym = JSON.parse(readFileSync(new URL('../../e2e/fixtures/sst-gym.json', i
 const data = (o: Partial<LayerData> = {}): LayerData => ({ layer: null, setLayer: () => {}, menuOpened: () => {}, popularity: undefined, popularityTotal: null, friends: undefined, friendsSends: null, projects: undefined, ...o });
 
 describe('layers menu rows', () => {
-  it('signed out: Popularity only; signed in: the four rows in order', () => {
+  it('signed out: Thermal only; signed in: the four rows in order', () => {
     expect(layersFor(false)).toEqual(['popularity']);
-    expect(layerRows(true, data(), 0).map((r) => r.label)).toEqual(['Popularity', 'Friends tonight', 'Mine', 'Projects']);
-    expect(layerRows(false, data(), 0).map((r) => r.label)).toEqual(['Popularity']);
+    expect(layerRows(true, data(), 0).map((r) => r.label)).toEqual(['Thermal', 'Friends tonight', 'Mine', 'Projects']);
+    expect(layerRows(false, data(), 0).map((r) => r.label)).toEqual(['Thermal']);
   });
 
   it('details: the swatch, or "No sends this week"; send counts; sends here; open projects', () => {

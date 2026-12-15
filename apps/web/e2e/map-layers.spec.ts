@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import type { GymPayload } from '@vekt/shared';
 import { waitForMapReady } from './ready';
 
-// The map-first layers menu (behind ?mapfirst=1): rows per sign-in state, Popularity fetched only once it is on, one layer at a time.
+// The map-first layers menu (behind ?mapfirst=1): rows per sign-in state, Thermal (the popularity layer) fetched only once it is on, one layer at a time.
 const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
 const gym = JSON.parse(fixture) as GymPayload;
 const ids = gym.climbs.filter((c) => c.gradeNumeric !== null).slice(0, 40).map((c) => c.id);
@@ -44,26 +44,26 @@ test('signed in: four rows in order, with details; no "All layers"', async ({ pa
   await page.locator('[data-control="layers"]').click();
   await expect(menu(page)).toBeVisible();
   await expect(rows(page)).toHaveCount(4);
-  await expect(rows(page)).toHaveText([/Popularity/, /Friends tonight\s*1 send/, /Mine\s*5/, /Projects\s*0/]);
+  await expect(rows(page)).toHaveText([/Thermal/, /Friends tonight\s*1 send/, /Mine\s*5/, /Projects\s*0/]);
   await expect(page.getByText('All layers')).toHaveCount(0);
 });
 
-test('signed out: Popularity only', async ({ page }) => {
+test('signed out: Thermal only', async ({ page }) => {
   await serve(page, false);
   await open(page);
   await page.locator('[data-control="layers"]').click();
   await expect(rows(page)).toHaveCount(1);
-  await expect(rows(page).first()).toContainText('Popularity');
+  await expect(rows(page).first()).toContainText('Thermal');
 });
 
-test('Popularity: no request until it is turned on, then exactly one; one layer at a time; the pill names it', async ({ page }) => {
+test('Thermal: no request until it is turned on, then exactly one; one layer at a time; the pill names it', async ({ page }) => {
   const hits = await serve(page, true);
   await open(page);
   const pop = () => hits.filter((h) => h.endsWith('/popularity')).length;
   await page.locator('[data-control="layers"]').click();
   await expect(menu(page)).toBeVisible();
   expect(pop()).toBe(0);
-  await rows(page).filter({ hasText: 'Popularity' }).click();
+  await rows(page).filter({ hasText: 'Thermal' }).click();
   await expect(menu(page)).toHaveCount(0);
   await expect(page.locator('[data-control="layers"]')).toHaveAttribute('data-layer-on', 'popularity');
   await expect(page.locator('[data-heat-canvas]')).toBeAttached();
@@ -74,7 +74,7 @@ test('Popularity: no request until it is turned on, then exactly one; one layer 
   await expect(page.locator('[data-control="layers"]')).toHaveAttribute('data-layer-on', 'mine');
   await page.locator('[data-control="layers"]').click();
   await expect(rows(page).filter({ hasText: 'Mine' })).toHaveAttribute('aria-checked', 'true');
-  await expect(rows(page).filter({ hasText: 'Popularity' })).toHaveAttribute('aria-checked', 'false');
+  await expect(rows(page).filter({ hasText: 'Thermal' })).toHaveAttribute('aria-checked', 'false');
   // Tapping the active row turns it off.
   await rows(page).filter({ hasText: 'Mine' }).click();
   await expect(page.locator('[data-control="layers"]')).not.toHaveAttribute('data-layer-on', /.+/);
