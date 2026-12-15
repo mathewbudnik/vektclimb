@@ -150,7 +150,7 @@ function RootPage({ open, go, onSignedOut }: RootProps) {
           <SheetRows>
             <NotificationsRow open={open} />
           </SheetRows>
-          <PrivacyGroup open={open} showName={data.showName} privateAccount={data.privateAccount} meId={data.id} />
+          <PrivacyGroup open={open} showName={data.showName} privateAccount={data.privateAccount} meId={data.id} inCrew={data.crewId != null} />
         </>
       )}
       <GroupLabel>About and legal</GroupLabel>
@@ -262,7 +262,19 @@ function NotificationsRow({ open }: { open: (p: SettingsPageId) => void }) {
   return <SheetRow title="Push notifications" value={push.checked ? pushSummary(push.state) : undefined} onTap={() => open('notifications')} data="notifications" />;
 }
 
-function PrivacyGroup({ open, showName, privateAccount, meId }: { open: (p: SettingsPageId) => void; showName: boolean; privateAccount: boolean; meId: string }) {
+function PrivacyGroup({
+  open,
+  showName,
+  privateAccount,
+  meId,
+  inCrew,
+}: {
+  open: (p: SettingsPageId) => void;
+  showName: boolean;
+  privateAccount: boolean;
+  meId: string;
+  inCrew: boolean;
+}) {
   const qc = useQueryClient();
   const name = useSavedSwitch(showName, postPrivacy);
   // Your own climber page is cached for 30 s: refetch it so it shows the new setting.
@@ -276,7 +288,12 @@ function PrivacyGroup({ open, showName, privateAccount, meId }: { open: (p: Sett
       <SheetRows>
         <SwitchRow
           label="Show my name to everyone"
-          note={'When off, people outside your crew see "A climber". Your sends count the same.'}
+          // Crews are parked (parked.ts), so the crew exception is named only to someone already in one (worker names.ts).
+          note={
+            inCrew
+              ? 'When off, people outside your crew see "A climber". Your sends count the same.'
+              : 'When off, other climbers see "A climber" instead of your name. Your sends count the same.'
+          }
           on={name.on}
           busy={name.busy}
           onToggle={name.toggle}
