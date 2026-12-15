@@ -2,7 +2,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { SetterFloor } from '@vekt/shared';
 import { projector } from '@vekt/geometry';
-import { GymFloorMap, PLASTIC_ANGLE, ageLine } from './GymFloorMap';
+import { toScreen } from '../map/model';
+import { GymFloorMap, PLASTIC_ANGLE, ageLine, overlayLayout } from './GymFloorMap';
+import { spotOnWall } from './GradeDots';
 import { ClimbCard, initialsOf } from './ClimbCard';
 
 const DAY = 86_400_000;
@@ -45,7 +47,7 @@ describe('GymFloorMap', () => {
     // A gym with no colourway paints white and grey; no gym at all keeps the page's own tones.
     expect(map()).not.toContain('#DDE2DE');
     expect(map({ slug: 'memorial' })).toContain('#DDE2DE');
-    // A picked wall is indigo, not its paint.
+    // A picked wall is the accent, not its paint.
     expect(map({ slug: 'memorial', picked: new Set(['a', 'b']) })).not.toContain('#DDE2DE');
   });
 
@@ -133,6 +135,40 @@ describe('ClimbCard', () => {
   it('shows a checkbox in select mode', () => {
     const html = renderToStaticMarkup(<ClimbCard climb={climb} onOpen={none} onStatus={none} onMenu={none} selectable selected onSelect={none} />);
     expect(html).toMatch(/type="checkbox"[^>]*checked/);
+  });
+});
+
+describe('the map-first layer over the climber map', () => {
+  // The walls' tops (the map stands each wall 40 tall), projected as the climber map draws them, then fitted to a phone.
+  const proj = projector({ angle: PLASTIC_ANGLE });
+  const tops = floor.walls.map((w) => proj(w.labelAt[0], w.labelAt[1], 40));
+  const mid = (i: 0 | 1) => (Math.min(...tops.map((p) => p[i])) + Math.max(...tops.map((p) => p[i]))) / 2;
+  const k = 0.4;
+  const view = { k, x: 195 - k * mid(0), y: 300 - k * mid(1) };
+  const o = { view, angle: PLASTIC_ANGLE, size: [390, 520] as [number, number] };
+  const stood = floor.walls.map((wall) => ({ wall, height: 40 }));
+  const opts = { nameOf: (n: string) => n, colors, label: (_: string, g: number | null) => `V${g}` };
+
+  it('stands each wall’s label on its top, with the set date and age under the name', () => {
+    const { labels, dots } = overlayLayout(o, stood, opts);
+    expect(labels.map((l) => l.id)).toEqual(['a', 'b']);
+    expect(labels[0]!.at).toEqual(toScreen(view, tops[0]!));
+    expect(labels.map((l) => l.lines)).toEqual([3, 3]);
+    expect(dots).toEqual([]);
+  });
+
+  it('puts the picked wall’s placed climbs at their spots, in their colours, and no other wall’s', () => {
+    const { dots } = overlayLayout(o, stood, { ...opts, selectedWallId: 'a' });
+    expect(dots.map((d) => d.id)).toEqual(['a1', 'a2']);
+    const [x, y] = toScreen(view, proj(...spotOnWall([110, 112], null, 40)));
+    expect(dots[0]).toMatchObject({ x, y, hex: '#7f0f7e', label: 'V4' });
+    expect(overlayLayout(o, stood, { ...opts, selectedWallId: 'a', chips: false }).dots).toEqual([]);
+  });
+
+  it('leaves out a label that would leave the map, unless it is the picked wall’s', () => {
+    const edge = { ...o, view: { ...view, x: view.x - (toScreen(view, tops[0]!)[0] - 4) } };
+    expect(overlayLayout(edge, stood, opts).labels.map((l) => l.id)).not.toContain('a');
+    expect(overlayLayout(edge, stood, { ...opts, selectedWallId: 'a' }).labels.map((l) => l.id)).toContain('a');
   });
 });
 

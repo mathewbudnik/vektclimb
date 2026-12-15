@@ -13,7 +13,7 @@ export function CountGrid({ colors, counts, maxGrade, onChange, kind = 'boulder'
   const none = kind === 'rope' ? '5.?' : 'V?';
   const set = (colorId: string, col: string, n: number) => onChange({ ...counts, [colorId]: { ...counts[colorId], [col]: Math.max(0, Math.min(40, n)) } });
   return (
-    <ul className="flex flex-col divide-y divide-hair border-y border-hair">
+    <ul className="flex flex-col divide-y divide-white/[0.08] overflow-hidden rounded-[14px] bg-white/[0.06] px-4">
       {colors.map((k) => (
         <li key={k.id} className="py-3">
           <p className="mb-2 flex items-center gap-2 text-[15px] font-semibold">
@@ -27,7 +27,7 @@ export function CountGrid({ colors, counts, maxGrade, onChange, kind = 'boulder'
                 {col === 'none' ? none : gradeLabel(Number(col), kind)}
                 <input
                   aria-label={`${k.name} ${col === 'none' ? 'no grade' : gradeLabel(Number(col), kind)}`}
-                  className="h-10 w-full rounded-lg border border-hair-strong bg-bg text-center text-[16px] tabular-nums text-fg outline-none focus:border-fg"
+                  className="h-10 w-full rounded-[10px] bg-white/[0.08] text-center text-[16px] tabular-nums text-fg outline-none focus-visible:ring-2 focus-visible:ring-[#79C1B4]/70"
                   inputMode="numeric"
                   value={counts[k.id]?.[col] || ''}
                   placeholder="0"

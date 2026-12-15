@@ -46,6 +46,11 @@ describe('SpotPills', () => {
     expect(pills(html).map((p) => p.id)).toEqual(['b', 'c', 'a']);
   });
 
+  it('carries its wall and climb for the map-first map, which answers the tap itself', () => {
+    const html = renderToStaticMarkup(<svg><SpotPills dots={climbs} size={SIZE} chipWall="w1" /></svg>);
+    expect(html).toContain(`data-chip-wall="w1" data-climb-id="${climbs[0]!.id}" pointer-events="auto"`);
+  });
+
   it('takes no taps without onSelect, so a tap reaches the drawing under it', () => {
     expect(renderToStaticMarkup(<svg><SpotPills dots={climbs} size={SIZE} /></svg>)).toContain('<g data-wall-dots="true" pointer-events="none">');
     expect(renderToStaticMarkup(<svg><SpotPills dots={climbs} size={SIZE} onSelect={() => {}} /></svg>)).toContain('<g data-wall-dots="true">');

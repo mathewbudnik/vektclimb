@@ -49,7 +49,7 @@ export const initialsOf = (name: string): string => {
 
 function Mark({ name, on, label }: { name: RemixName; on: boolean; label: string }) {
   return (
-    <span data-mark={name} data-on={on || undefined} title={label} className={on ? 'text-yours' : 'text-fg-muted opacity-50'}>
+    <span data-mark={name} data-on={on || undefined} title={label} className={on ? 'text-[#79C1B4]' : 'text-fg-muted opacity-50'}>
       <RemixIcon name={name} className="size-[18px]" />
       <span className="sr-only">{label}</span>
     </span>
@@ -58,7 +58,7 @@ function Mark({ name, on, label }: { name: RemixName; on: boolean; label: string
 
 /** The 32 px setter circle. With onSetter it is a button whose hit area grows to 44 px without moving the circle. */
 export function SetterAvatar({ setterName, onSetter, label }: { setterName: string | null; onSetter?: () => void; label: string }) {
-  const circle = `inline-flex size-8 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold ${setterName ? 'bg-tile text-fg' : 'border border-dashed border-fg-muted text-fg-muted'}`;
+  const circle = `inline-flex size-8 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold ${setterName ? 'bg-white/[0.1] text-fg' : 'border border-dashed border-fg-muted text-fg-muted'}`;
   if (!onSetter) {
     return (
       <span title={setterName ?? 'No setter'} className={circle}>
@@ -88,10 +88,10 @@ export function SetterAvatar({ setterName, onSetter, label }: { setterName: stri
 export function ClimbCard({ climb, onOpen, onStatus, onMenu, onSetter, selectable = false, selected = false, onSelect, selectLabel }: Props) {
   const name = `${climb.grade} on ${climb.wallName}`;
   return (
-    <article aria-label={name} data-climb-card={climb.id} className={`relative flex gap-3 rounded-xl border bg-bg p-3 pl-2.5 ${selected ? 'border-mark' : 'border-hair'}`}>
+    <article aria-label={name} data-climb-card={climb.id} className={`relative flex gap-3 rounded-[16px] bg-white/[0.06] p-3 pl-2.5 ${selected ? 'ring-2 ring-[#79C1B4]' : ''}`}>
       {selectable && (
         <label className="-my-1 -ml-1 flex min-w-11 cursor-pointer items-center justify-center">
-          <input type="checkbox" className="size-5 accent-mark" checked={selected} onChange={() => onSelect?.()} aria-label={selectLabel ?? `Select ${name}`} />
+          <input type="checkbox" className="size-5 accent-[#79C1B4]" checked={selected} onChange={() => onSelect?.()} aria-label={selectLabel ?? `Select ${name}`} />
         </label>
       )}
       <div className="flex self-stretch [&>span]:h-auto">
@@ -102,10 +102,10 @@ export function ClimbCard({ climb, onOpen, onStatus, onMenu, onSetter, selectabl
           {/* The card's tap area: date, grade and wall. The buttons sit beside it, not inside it. */}
           <button type="button" onClick={onOpen} className="flex min-h-11 min-w-0 flex-1 flex-col items-start text-left">
             <span className="text-[13px] tabular-nums text-fg-muted">{climb.setAt == null ? 'Not up yet' : shortDate(climb.setAt)}</span>
-            <span className="text-[20px] font-semibold leading-tight tabular-nums">{climb.grade}</span>
+            <span className="text-[22px] leading-tight font-[800] tabular-nums">{climb.grade}</span>
             <span className="mt-1 truncate text-[15px] text-fg-muted">{climb.wallName}</span>
           </button>
-          <button type="button" onClick={onMenu} aria-label={`More for ${name}`} className="-mr-1.5 -mt-1 inline-flex size-11 shrink-0 items-center justify-center rounded-full text-fg-muted hover:bg-tile">
+          <button type="button" onClick={onMenu} aria-label={`More for ${name}`} className="-mt-1 -mr-1.5 inline-flex size-11 shrink-0 items-center justify-center rounded-full text-fg-muted active:bg-white/[0.08]">
             <RemixIcon name="moreVertical" className="size-5" />
           </button>
         </div>
@@ -120,10 +120,10 @@ export function ClimbCard({ climb, onOpen, onStatus, onMenu, onSetter, selectabl
             type="button"
             onClick={onStatus}
             aria-label={`Status: ${climb.statusLabel}`}
-            className="vekt-press ml-auto inline-flex min-h-11 items-center gap-2 rounded-full border border-hair px-4 text-[15px] font-semibold"
+            className="vekt-glass vekt-press ml-auto inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-[15px] font-semibold"
           >
             {/* Plastic's status button leads with a square in the accent colour. */}
-            <span aria-hidden="true" className="size-3.5 rounded-[3px] bg-mark" />
+            <span aria-hidden="true" className="size-3.5 rounded-[3px] bg-[#79C1B4]" />
             {climb.statusLabel}
           </button>
         </div>

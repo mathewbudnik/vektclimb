@@ -4,6 +4,8 @@
 // no spot yet has no pill until it is placed. A tap on a face sets the spot at the foot of that face, on the side that
 // was tapped; a tap on the floor sets it there. Turn buttons bring the far side of the wall round.
 import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { GlassButton } from '../design/GlassButton';
+import { RemixIcon } from '../design/remixIcons';
 import { SpotPills, spotOnWall } from './GradeDots';
 import { buildFaces, projector, tapOnParts, wallParts, type Part } from '@vekt/geometry';
 import { DEFAULT_ANGLE, SNAP } from '../map/camera';
@@ -36,18 +38,6 @@ type Props = {
   /** A shorter drawing, for inside a sheet. */
   compact?: boolean;
 };
-
-const turnButton = 'vekt-press inline-flex size-11 items-center justify-center rounded-full border border-hair bg-bg text-fg shadow-sm';
-
-/** A quarter-turn arrow, drawn on the 24 × 24 grid and 2 px line of the Remix Line icons; `dir` -1 turns it to the left. */
-function TurnIcon({ dir }: { dir: 1 | -1 }) {
-  return (
-    <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={dir < 0 ? { transform: 'scaleX(-1)' } : undefined}>
-      <path d="M20 12a8 8 0 1 1-2.34-5.66" />
-      <path d="M20 4v4h-4" />
-    </svg>
-  );
-}
 
 /** Wall height in plan units: the height the climber map stands every wall at (the worker's WALL_HEIGHT). */
 const WALL_HEIGHT = 40;
@@ -182,14 +172,15 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, selectedId: se
           />
         )}
       </svg>
-      {/* Round icon buttons in the drawing's corner, as the map's zoom buttons sit, instead of a row of text pills. */}
-      <div className="absolute bottom-3 right-3 flex gap-2">
-        <button type="button" className={turnButton} onClick={() => setTurn(turn - SNAP)} aria-label="Turn the wall left" title="Turn left">
-          <TurnIcon dir={-1} />
-        </button>
-        <button type="button" className={turnButton} onClick={() => setTurn(turn + SNAP)} aria-label="Turn the wall right" title="Turn right">
-          <TurnIcon dir={1} />
-        </button>
+      {/* Round icon buttons in the drawing's corner, as the map's zoom buttons sit, instead of a row of text pills. In the
+          shorter drawing (a climb's Location row) the wall reaches the corner, so they sit under it, clear of the pills. */}
+      <div className={compact ? 'flex justify-end gap-2 px-4 pt-2' : 'absolute right-3 bottom-3 flex gap-2'}>
+        <GlassButton className="size-11 text-[#F2F2F3]" onClick={() => setTurn(turn - SNAP)} aria-label="Turn the wall left" title="Turn left">
+          <RemixIcon name="arrowLeftS" className="size-[22px]" />
+        </GlassButton>
+        <GlassButton className="size-11 text-[#F2F2F3]" onClick={() => setTurn(turn + SNAP)} aria-label="Turn the wall right" title="Turn right">
+          <RemixIcon name="arrowRightS" className="size-[22px]" />
+        </GlassButton>
       </div>
     </div>
   );

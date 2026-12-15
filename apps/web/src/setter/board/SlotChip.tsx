@@ -37,7 +37,7 @@ export function SlotChip({ climb, color, warned, highlighted, onClick, kind = 'b
       {climb.status === SETTER_STATUS.CUT_SHORT && <span className="text-[12px] font-semibold">cut short</span>}
     </>
   );
-  const base = `flex min-h-12 min-w-0 flex-col items-start justify-center rounded-lg bg-tile px-2 py-1 text-left ${ring}`;
+  const base = `flex min-h-12 min-w-0 flex-col items-start justify-center rounded-[10px] bg-white/[0.08] px-2 py-1 text-left ${ring}`;
   return onClick ? (
     <button type="button" className={`${base} vekt-press`} onClick={onClick} {...drag}>
       {body}

@@ -1,38 +1,128 @@
-// A bottom sheet on a phone, a centred card on a laptop. Escape closes it, it takes focus when it opens, the page
-// behind it doesn't scroll, and a swipe at the sheet's own edge doesn't carry on to the page. `footer` stays at the
-// panel's bottom edge while the content scrolls. With one sheet open over another, Escape closes only the top one
-// (sheetStack).
-import { useEffect, useRef, type ReactNode } from 'react';
+// Every setter sheet, in the glass kit's sheet (design/sheetKit.tsx GlassSheet): a bottom sheet with a grabber, the
+// sheet's own heading as its title beside a round glass Close, and the content under it. It opens at half height when
+// everything fits there and at full height when not, so a footer is never off the screen. Escape, Close and a tap on
+// the dim page behind slide it away; it takes focus when it opens, and the page behind doesn't scroll. At full height
+// `footer` stays at the sheet's bottom edge while the content scrolls; at half it follows the content, because the
+// kit's sheet keeps its full height and slides down, so its bottom edge is below the screen. The sheet asks its owner
+// to close (onClose) once it has slid away; an owner that keeps it open (unsaved changes: the entry sheet asks first)
+// gets it back, showing whatever it shows now. With one sheet open over another, Escape closes only the top one
+// (sheetStack). Sheets render into document.body, so a sheet opened from inside another stacks beside it.
+import { AnimatePresence, motion } from 'motion/react';
+import { Children, isValidElement, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { GlassSheet, SheetHeadButton, type Detent } from '../design/sheetKit';
+import { DETENT_FRACTION } from '../design/sheetDetents';
 import { closeSheet, isTopSheet, openSheet } from './sheetStack';
 
 type Props = { label: string; onClose: () => void; children: ReactNode; footer?: ReactNode };
 
+/** The grabber and the room above and below the header, px: the height the measure leaves out. */
+const CHROME = 24;
+
+/** A sheet's first child, when it is the sheet's own <h2>, becomes the title in the header. */
+function splitTitle(children: ReactNode): { title: ReactElement<{ className?: string; children?: ReactNode; id?: string }> | null; rest: ReactNode[] } {
+  const all = Children.toArray(children);
+  const first = all[0];
+  if (isValidElement<{ className?: string; children?: ReactNode; id?: string }>(first) && first.type === 'h2') return { title: first, rest: all.slice(1) };
+  return { title: null, rest: all };
+}
+
 export function Sheet({ label, onClose, children, footer }: Props) {
   const panel = useRef<HTMLDivElement>(null);
+  const head = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const foot = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
+  // Full until measured (the same on the server): a footer at the end of tall content is always on the screen.
+  const [detent, setDetent] = useState<Detent>('full');
+  const [shown, setShown] = useState(true);
+  const shut = useRef(() => setShown(false)).current;
+  // Closes asked for. An owner that closes the sheet unmounts it in the same render as this count goes up; one that
+  // keeps it (a question first) renders it again, and then it comes back up.
+  const [asked, setAsked] = useState(0);
+  const slidAway = () => {
+    close.current();
+    setAsked((n) => n + 1);
+  };
+  useEffect(() => {
+    if (asked === 0) return;
+    setShown(true);
+    panel.current?.focus({ preventScroll: true });
+  }, [asked]);
 
   useEffect(() => {
-    panel.current?.focus();
+    panel.current?.focus({ preventScroll: true });
     const id = {};
     openSheet(id, document.body);
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isTopSheet(id)) close.current();
+      if (e.key === 'Escape' && isTopSheet(id)) shut();
     };
     document.addEventListener('keydown', onKey);
     return () => {
       closeSheet(id, document.body);
       document.removeEventListener('keydown', onKey);
     };
-  }, []);
+  }, [shut]);
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center lg:items-center" role="dialog" aria-modal="true" aria-label={label}>
-      <button type="button" tabIndex={-1} aria-label="Close" className="absolute inset-0 bg-black/40" onClick={onClose} />
-      <div ref={panel} tabIndex={-1} className="relative flex max-h-[85dvh] w-full max-w-md flex-col overflow-y-auto overscroll-contain rounded-t-2xl bg-bg outline-none lg:rounded-2xl">
-        <div className="flex flex-col gap-3 p-5">{children}</div>
-        {footer && <div className="sticky bottom-0 mt-auto border-t border-hair bg-bg px-5 py-3">{footer}</div>}
+  // Half height when the header, the content and the footer all fit there; content that grows past it goes full.
+  // Measured again when a kept sheet comes back up (its content is drawn afresh).
+  useLayoutEffect(() => {
+    const el = content.current;
+    if (!shown || !el) return;
+    const fits = () => (head.current?.offsetHeight ?? 0) + el.offsetHeight + (foot.current?.offsetHeight ?? 0) + CHROME <= window.innerHeight * DETENT_FRACTION.half;
+    setDetent(fits() ? 'half' : 'full');
+    const ro = new ResizeObserver(() => {
+      if (!fits()) setDetent('full');
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [shown]);
+
+  const { title, rest } = splitTitle(children);
+  const header = (
+    <div ref={head} className="flex items-start gap-3 px-5 pt-3 pb-1">
+      {title ? (
+        <h2 id={title.props.id} className={`type-title min-w-0 flex-1 text-balance ${title.props.className?.includes('flex') ? 'flex items-center gap-2' : ''}`}>
+          {title.props.children}
+        </h2>
+      ) : (
+        <span className="flex-1" />
+      )}
+      <div className="shrink-0 pt-1">
+        <SheetHeadButton name="close" icon="close" label="Close" onTap={shut} />
       </div>
     </div>
   );
+
+  const sheet = (
+    <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-label={label} className="pointer-events-none fixed inset-0 z-40 outline-none">
+      <AnimatePresence onExitComplete={slidAway}>
+        {shown && (
+          <motion.button
+            key="scrim"
+            type="button"
+            tabIndex={-1}
+            aria-label="Close"
+            data-sheet-scrim
+            className="pointer-events-auto absolute inset-0 bg-black/45"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0, transition: { duration: 0.2 } }}
+            onClick={shut}
+          />
+        )}
+        {shown && (
+          <GlassSheet key="sheet" name="setter" detent={detent} setDetent={setDetent} onClose={shut} header={header}>
+            <div className={`-mb-10 flex flex-col ${detent === 'full' ? 'min-h-full' : ''}`}>
+              <div ref={content} className="flex flex-col gap-3 px-5 pt-2 pb-6">{rest}</div>
+              {footer && <div ref={foot} className="sticky -bottom-10 mt-auto border-t border-white/[0.08] bg-[#1C1C21] px-5 pt-3 pb-[max(14px,env(safe-area-inset-bottom))]">{footer}</div>}
+            </div>
+          </GlassSheet>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+  // Into the page's body, so a sheet opened from inside another (or from inside the map) is never under a transform.
+  return typeof document === 'undefined' ? sheet : createPortal(sheet, document.body);
 }

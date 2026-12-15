@@ -3,6 +3,7 @@
 // places: a taken place is filled with its climb's hold colour, where the app has put it on the wall.
 import type { SetterColor, SetterDay } from '@vekt/shared';
 import { sectionPlace } from '@vekt/shared';
+import { RemixIcon } from '../../design/remixIcons';
 import { useSetterGym } from '../api';
 
 type Wall = SetterDay['walls'][number];
@@ -48,7 +49,7 @@ export function SectionStrip({ slug, wall, me, onClaim }: Props) {
   if (wall.set?.status !== 'pending' || wall.stretches.length === 0) return null;
   const names = new Map(gym?.staff.map((s) => [s.id, s.name]));
   const colors = new Map(gym?.colors.map((c) => [c.id, c]));
-  const base = 'flex h-14 min-w-14 flex-1 flex-col items-center justify-center gap-1.5 rounded-b-lg border-x border-b px-1';
+  const base = 'flex h-14 min-w-14 flex-1 flex-col items-center justify-center gap-1.5 rounded-b-[12px] px-1';
 
   return (
     <div className="px-4 lg:px-0">
@@ -74,10 +75,10 @@ export function SectionStrip({ slug, wall, me, onClaim }: Props) {
                   type="button"
                   data-piece="open"
                   aria-label={`${wall.name}, ${p.place}: open. Claim it.`}
-                  className={`vekt-press ${base} border-dashed border-hair-strong text-fg-muted`}
+                  className={`vekt-press ${base} border-x border-b border-dashed border-hair-strong text-fg-muted`}
                   onClick={() => onClaim(p.stretch)}
                 >
-                  <span className="text-[17px] leading-none font-semibold">+</span>
+                  <RemixIcon name="add" className="size-[18px]" />
                   {dots}
                 </button>
               ) : (
@@ -85,7 +86,7 @@ export function SectionStrip({ slug, wall, me, onClaim }: Props) {
                   data-piece={p.mine ? 'mine' : 'taken'}
                   role="img"
                   aria-label={`${wall.name}, ${p.place}: ${p.mine ? 'yours' : who}`}
-                  className={`${base} ${p.mine ? 'border-fg bg-bg outline-2 -outline-offset-2 outline-fg' : 'border-hair bg-tile'}`}
+                  className={`${base} ${p.mine ? 'bg-white/[0.12] ring-1 ring-white/60 ring-inset' : 'bg-white/[0.06]'}`}
                 >
                   <span className="text-[13px] leading-none font-semibold">{initialsOf(who)}</span>
                   {dots}

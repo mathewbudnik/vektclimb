@@ -3,7 +3,8 @@
 import { Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import type { SetterClimb, SetterColor, SetterDay, SetterTag, WallKind } from '@vekt/shared';
-import { pill } from '../../design/pill';
+import { RemixIcon } from '../../design/remixIcons';
+import { secondary } from '../SetterShell';
 import { gradeLabel } from '../grades';
 import { canTakeStretch, firstOpenPlace, groupWarnings, placed, poolOf, type DayWall } from './board';
 import { EntrySheet } from '../EntrySheet';
@@ -53,7 +54,7 @@ type Props = {
   on: BoardActions;
 };
 
-const card = 'flex w-56 shrink-0 snap-start flex-col gap-2 rounded-xl border p-2';
+const card = 'flex w-56 shrink-0 snap-start flex-col gap-2 rounded-[16px] bg-white/[0.06] p-2';
 
 /** A refusal line inside a sheet. */
 const Refusal = ({ text }: { text: string | null }) => (text ? <p className="text-[15px] font-semibold text-ink-vermilion-text" role="alert">{text}</p> : null);
@@ -100,7 +101,7 @@ export function StretchCards({ day, wall, admin, busy, warned, highlighted, drag
         const canRelease = s.staffId !== null && (mine || admin);
         const ring = (pos: number) => (overId === dropId({ stretch: s.n, pos }) ? 'ring-2 ring-fg' : '');
         return (
-          <div key={s.n} className={`${card} ${mine ? 'border-fg' : 'border-hair'}`}>
+          <div key={s.n} className={`${card} ${mine ? 'ring-1 ring-white/50' : ''}`}>
             <h3 className="px-1 text-[15px] font-semibold">{s.n + 1} · {holder}</h3>
             <div className="grid grid-cols-2 gap-2">
               {row.map((c, pos) => {
@@ -130,18 +131,18 @@ export function StretchCards({ day, wall, admin, busy, warned, highlighted, drag
             </div>
             {s.staffId === null && (
               <div className="flex gap-2">
-                <button type="button" className={`${pill} flex-1`} disabled={busy} onClick={() => on.onClaim(s.n)}>
+                <button type="button" className={`${secondary} flex-1`} disabled={busy} onClick={() => on.onClaim(s.n)}>
                   Claim
                 </button>
                 {admin && (
-                  <button type="button" className={pill} disabled={busy} onClick={() => on.onAssign(s.n)}>
+                  <button type="button" className={secondary} disabled={busy} onClick={() => on.onAssign(s.n)}>
                     Assign…
                   </button>
                 )}
               </div>
             )}
             {canTakeStretch(wall, s.n, day.me, takeKind) && (
-              <button type="button" className={pill} disabled={busy} onClick={() => on.onTakeStretch(s.n)}>
+              <button type="button" className={secondary} disabled={busy} onClick={() => on.onTakeStretch(s.n)}>
                 Take my stretch
               </button>
             )}
@@ -213,11 +214,12 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
     const climbs = (wall.set?.climbs ?? []).filter((c) => !c.stripped).sort((a, b) => (a.grade ?? 99) - (b.grade ?? 99));
     return (
       <section id={`wall-${wall.id}`} aria-label={wall.name} className="flex scroll-mt-16 flex-col gap-2 px-4 py-4 lg:px-0">
-        <h2 className="flex items-center gap-2 text-[17px] font-semibold">
-          <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} className="inline-flex min-h-11 items-center underline underline-offset-4">
+        <h2 className="flex items-center gap-2 text-[20px] leading-tight font-[800]">
+          <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} className="inline-flex min-h-11 items-center gap-0.5">
             {wall.name}
+            <RemixIcon name="arrowRightS" className="size-5 text-[#6F6E76]" />
           </Link>
-          <span className="rounded-full bg-tile px-2 text-[12px] font-semibold">Live</span>
+          <span className="rounded-full bg-white/[0.1] px-2 text-[12px] font-semibold">Live</span>
           <AgeChip ageDays={wall.ageDays} rotationWeeks={wall.rotationWeeks} limitWeeks={wall.limitWeeks} where="board" />
         </h2>
         <p className="text-[13px] text-fg-muted">Already up on the wall. Its stretches and slots can’t be changed here.</p>
@@ -233,13 +235,14 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
   return (
     <section id={`wall-${wall.id}`} data-wall={wall.id} aria-label={wall.name} className="flex scroll-mt-16 flex-col gap-2 py-4" onClickCapture={swallowClickCapture} onPointerDownCapture={clearSwallow}>
       <div className="flex items-baseline justify-between gap-3 px-4 lg:px-0">
-        <h2 className="text-[17px] font-semibold">
-          <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} search={{ set: wall.set!.id }} className="inline-flex min-h-11 items-center underline underline-offset-4">
+        <h2 className="text-[20px] leading-tight font-[800]">
+          <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} search={{ set: wall.set!.id }} className="inline-flex min-h-11 items-center gap-0.5">
             {wall.name}
+            <RemixIcon name="arrowRightS" className="size-5 text-[#6F6E76]" />
           </Link>
           <AgeChip ageDays={wall.ageDays} rotationWeeks={wall.rotationWeeks} limitWeeks={wall.limitWeeks} where="board" />
         </h2>
-        <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} search={{ set: wall.set!.id }} className="inline-flex min-h-11 items-center text-[13px] font-semibold text-fg-muted underline underline-offset-2">
+        <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} search={{ set: wall.set!.id }} className={secondary}>
           Publish…
         </Link>
       </div>
@@ -335,12 +338,12 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
           </h2>
           <p className="text-[15px] text-fg-muted">Who sets it?</p>
           <Refusal text={refusal} />
-          <ul className="flex flex-col divide-y divide-hair border-y border-hair">
+          <ul className="overflow-hidden rounded-[14px] bg-white/[0.06] [&>*+*]:border-t [&>*+*]:border-white/[0.08]">
             {day.staff.map((p) => (
               <li key={p.id}>
                 <button
                   type="button"
-                  className="vekt-press flex min-h-12 w-full items-center text-left text-[15px] font-semibold disabled:opacity-40"
+                  className="vekt-press flex min-h-[50px] w-full items-center px-4 text-left text-[16px] disabled:opacity-40"
                   disabled={busy}
                   onClick={() => void on.assign(wall, assigning, p.id).then((code) => wentThrough(code) && setAssigning(null))}
                 >

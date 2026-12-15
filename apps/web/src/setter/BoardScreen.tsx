@@ -5,10 +5,10 @@ import { Link, useParams, useRouterState } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { SetterDaySchema, type SetterClimb, type SetterDay, type Warning } from '@vekt/shared';
+import { RemixIcon } from '../design/remixIcons';
 import { KEYS, SetterError, call, readWall, useCalendar, useSetterDay, useSetterGym } from './api';
 import { BoardFilterContext, NO_FILTER, isFiltering, keeps, type BoardFilter } from './board/filter';
 import { Choice } from './fields';
-import { pill } from '../design/pill';
 import { isNoConnection } from './live/offlineQueue';
 import { kindOf, useSetterRopes } from './apiRopes';
 import { dottedSlots, groupWarnings, handsOf, pickStretch, poolOf, warningCount, type DayWall } from './board/board';
@@ -50,7 +50,7 @@ function WarningList({ title, items, highlighted, toggle, collapsible = false }:
         <ul className="flex flex-col gap-2">
           {items.map((w) => (
             <li key={`${w.kind}|${w.slotIds.join(',')}|${w.text}`}>
-              <button type="button" aria-pressed={w.slotIds.join() === highlighted.join()} onClick={() => toggle(w.slotIds)} className="min-h-11 w-full rounded-lg border border-hair px-3 py-2 text-left text-[15px] text-ink-vermilion-text aria-pressed:border-fg">
+              <button type="button" aria-pressed={w.slotIds.join() === highlighted.join()} onClick={() => toggle(w.slotIds)} className="min-h-11 w-full rounded-[12px] bg-white/[0.06] px-3 py-2 text-left text-[15px] text-ink-vermilion-text aria-pressed:ring-1 aria-pressed:ring-white/60">
                 {w.text}
               </button>
             </li>
@@ -192,7 +192,7 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
     <BoardFilterContext.Provider value={filter}>
     <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_260px] lg:gap-8 lg:px-8">
       <div>
-        <header className="flex flex-col gap-2 border-b border-hair px-4 py-3 lg:px-0">
+        <header className="flex flex-col gap-3 px-4 pb-3 lg:px-0">
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="text-[17px] font-semibold">{dayLabel(day.date, 'weekday')} · {structures.join(', ')}</h2>
             <span className={`shrink-0 text-[15px] ${groups.next.length + groups.hands.length ? 'font-semibold text-ink-vermilion-text' : 'text-fg-muted'}`}>{warningCount(groups)}</span>
@@ -200,10 +200,10 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
           <PublishDayButton slug={slug} date={day.date} day={day} />
           <SpreadChart planned={planned} expected={ropeDay ? null : expectedOf(targetsFor(null, day.targets), planned)} compact kind={ropeDay ? 'rope' : 'boulder'} />
           {/* Filters fold away so the walls come first; the summary says what is on. */}
-          <details className="group border-y border-hair" open={isFiltering(filter)}>
-            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-[15px] font-semibold">
+          <details className="group rounded-[14px] bg-white/[0.06] px-4" open={isFiltering(filter)}>
+            <summary className="flex min-h-[50px] cursor-pointer list-none items-center justify-between gap-3 text-[16px] font-semibold">
               <span>Filter{isFiltering(filter) ? ` · ${matching} of ${boardClimbs.length} shown` : ''}</span>
-              <span aria-hidden="true" className="text-fg-muted transition-transform group-open:rotate-90">›</span>
+              <RemixIcon name="arrowRightS" className="size-5 text-[#6F6E76] transition-transform group-open:rotate-90" />
             </summary>
             <div className="flex flex-col gap-3 pb-3">
             <div className="flex flex-col gap-3 pt-3" role="group" aria-label="Filter the board">
@@ -228,7 +228,7 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
               />
             </div>
             <div className="flex items-center justify-between gap-3 text-[15px] text-fg-muted">
-              <button type="button" aria-pressed={filter.unfinished} className={`${pill} text-fg aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg`} onClick={() => setFilter({ ...filter, unfinished: !filter.unfinished })}>
+              <button type="button" aria-pressed={filter.unfinished} className="vekt-press inline-flex min-h-11 shrink-0 items-center rounded-full bg-white/[0.08] px-4 text-[15px] font-semibold text-fg aria-pressed:bg-fg aria-pressed:text-bg" onClick={() => setFilter({ ...filter, unfinished: !filter.unfinished })}>
                 Not done yet
               </button>
               {isFiltering(filter) && (
@@ -250,7 +250,7 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
             <WallBoard key={w.id} day={day} wall={w} slug={slug} admin={admin} busy={busy} highlighted={lit} warned={warned} refusal={error?.inSheet ? error.text : null} on={on} />
           ))}
         </div>
-        <section aria-label="Warnings" className="border-t border-hair px-4 py-4 lg:px-0">
+        <section aria-label="Warnings" className="px-4 py-4 lg:px-0">
           <h2 className="mb-2 text-[17px] font-semibold">Warnings</h2>
           {day.warnings.length === 0 ? (
             <p className="text-[15px] text-fg-muted">Nothing to warn about.</p>
@@ -263,13 +263,13 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
           )}
         </section>
       </div>
-      <aside className="border-t border-hair lg:sticky lg:top-0 lg:self-start lg:border-t-0 lg:pt-3">
+      <aside className="border-t border-white/[0.08] lg:sticky lg:top-0 lg:self-start lg:border-t-0 lg:pt-3">
         <Hands hands={handsOf(day)} me={day.me} ropeWalls={new Set(day.walls.filter((w) => kindOf(ropes.data, w.id) === 'rope').map((w) => w.name))} />
       </aside>
       <div className="pointer-events-none fixed inset-x-0 top-0 z-40 px-4 pt-[calc(env(safe-area-inset-top)+4rem)] lg:left-[240px] lg:px-8">
         {error && !error.inSheet && (
           <div key={error.at} role="alert" className="pointer-events-auto mx-auto max-w-md">
-            <button type="button" aria-label="Dismiss" className="w-full rounded-xl bg-fg px-4 py-3 text-left text-[15px] font-semibold text-bg shadow-lg" onClick={() => setError(null)}>
+            <button type="button" aria-label="Dismiss" className="w-full rounded-[16px] bg-fg px-4 py-3 text-left text-[15px] font-semibold text-bg shadow-lg" onClick={() => setError(null)}>
               <span aria-hidden="true">{error.text}</span>
             </button>
             <span className="sr-only">{error.text}</span>

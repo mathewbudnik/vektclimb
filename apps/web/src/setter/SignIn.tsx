@@ -2,13 +2,13 @@
 import { Link, Navigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { pill } from '../design/pill';
 import { ApiError, googleSignIn, sendEmailCode, signInWithCode, useProviders } from '../session';
 import { TestSignIn } from '../TestSignIn';
 import { useSetterMe } from './api';
-import { Note, SetterShell, primary } from './SetterShell';
+import { RemixIcon } from '../design/remixIcons';
+import { Note, SetterShell, primary, secondary } from './SetterShell';
 
-const field = 'min-h-11 w-full rounded-lg border border-hair-strong bg-bg px-3 text-[16px] outline-none focus:border-fg';
+const field = 'min-h-11 w-full rounded-[12px] bg-white/[0.08] px-3 text-[16px] outline-none focus-visible:ring-2 focus-visible:ring-[#79C1B4]/70';
 
 const TEST_ACCOUNTS = [
   { email: 'sam.setter@vekt.test', label: 'Sam (admin)' },
@@ -24,7 +24,7 @@ function DevSignInForm() {
         accounts={TEST_ACCOUNTS}
         autoFirst
         onSignedIn={() => qc.invalidateQueries({ queryKey: ['setter'] })}
-        styles={{ button: primary, secondary: pill, input: field, label: 'text-[15px] text-fg-muted', error: 'text-[15px] text-ink-vermilion-text' }}
+        styles={{ button: primary, secondary, input: field, label: 'text-[15px] text-fg-muted', error: 'text-[15px] text-ink-vermilion-text' }}
       />
     </div>
   );
@@ -115,7 +115,7 @@ function CodeSignInForm() {
           <button type="submit" className={primary} disabled={busy || code.length !== 6}>
             Sign in
           </button>
-          <button type="button" className={pill} onClick={() => setSent(false)}>
+          <button type="button" className={secondary} onClick={() => setSent(false)}>
             Use another email
           </button>
         </form>
@@ -137,12 +137,13 @@ export function SetterHome() {
       {gyms.length === 0 ? (
         <Note>{me.data.email} isn’t on a gym’s setting team yet. Ask your head setter to add you.</Note>
       ) : (
-        <ul className="divide-y divide-hair">
+        <ul className="mx-4 overflow-hidden rounded-[14px] bg-white/[0.06] lg:mx-8 [&>*+*]:border-t [&>*+*]:border-white/[0.08]">
           {gyms.map((g) => (
             <li key={g.slug}>
-              <Link to="/setter/$gym" params={{ gym: g.slug }} className="flex min-h-14 items-center justify-between px-4 text-[17px] font-semibold lg:px-8">
-                {g.name}
-                <span className="text-[13px] font-normal text-fg-muted">{g.role === 'admin' ? 'Admin' : 'Setter'}</span>
+              <Link to="/setter/$gym" params={{ gym: g.slug }} className="flex h-[54px] items-center gap-3 px-4 text-[16px] font-semibold active:bg-white/[0.05]">
+                <span className="flex-1">{g.name}</span>
+                <span className="text-[15px] font-normal text-[#9A99A2]">{g.role === 'admin' ? 'Admin' : 'Setter'}</span>
+                <RemixIcon name="arrowRightS" className="size-5 text-[#6F6E76]" />
               </Link>
             </li>
           ))}
