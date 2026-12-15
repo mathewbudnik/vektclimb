@@ -74,6 +74,8 @@ const SHOTS = {
   'reports-spread': { url: '/setter/sst/reports?tab=spread', subject: 'main h2' },
   'reports-climbs': { url: '/setter/sst/reports?tab=climbs', subject: 'table', act: scrollTo('table') },
   'reports-climbs-end': { url: '/setter/sst/reports?tab=climbs', subject: 'table', act: seq(scrollTo('table'), async (p) => { await p.locator('table').first().evaluate((t) => { const s = t.parentElement; s.scrollLeft = s.scrollWidth; }); await sleep(500); }) },
+  'reports-by-wall': { url: '/setter/sst/reports?tab=climbs', subject: 'table', act: seq(click('[role="group"][aria-label="Show"] button:has-text("By wall")'), scrollTo('table')) },
+  'reports-by-setter': { url: '/setter/sst/reports?tab=climbs', subject: 'table', act: seq(click('[role="group"][aria-label="Show"] button:has-text("By setter")'), scrollTo('table')) },
   'reports-feedback': { url: '/setter/sst/reports?tab=feedback', subject: 'table', act: scrollTo('table') },
   'reports-engagement': { url: '/setter/sst/reports?tab=engagement', subject: 'table', act: scrollTo('table') },
   colours: { url: '/setter/sst/colors', subject: 'main h1' },
