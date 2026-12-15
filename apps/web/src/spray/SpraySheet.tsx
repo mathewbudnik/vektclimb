@@ -61,8 +61,9 @@ function GlassModal({ title, onClose, start, children }: { title: string; onClos
   }, []);
   return createPortal(
     // React events bubble through portals: keep taps in here from reaching the screen behind.
-    <div role="dialog" aria-modal="true" aria-labelledby={titleId} data-spray-sheet onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
-      <div aria-hidden="true" data-spray-scrim onClick={onClose} className="fixed inset-0 z-40 bg-black/35" />
+    // The dialog box is the whole screen (its scrim and its sheet), so it has a size and reads as visible.
+    <div role="dialog" aria-modal="true" aria-labelledby={titleId} data-spray-sheet onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} className="fixed inset-0 z-40">
+      <div aria-hidden="true" data-spray-scrim onClick={onClose} className="absolute inset-0 bg-black/35" />
       <GlassSheet
         name="spray-sheet"
         detent={detent}
