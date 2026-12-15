@@ -24,8 +24,6 @@ const ACTION = `vekt-press inline-flex min-h-11 shrink-0 items-center justify-ce
 /** Map-first: the log sheet's buttons in glass (GlassButton gives the kit's press). */
 const GLASS_ACTION = `${GLASS_PILL} gap-1.5`;
 const VOTE_CHIP = `vekt-press inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-hair-strong px-3 text-[15px] font-semibold ${FOCUS_RING} aria-checked:border-fg aria-checked:bg-fg aria-checked:text-bg aria-checked:focus-visible:outline-bg aria-checked:focus-visible:ring-2 aria-checked:focus-visible:ring-fg`;
-/** Map-first: a grade chip in glass. The picked one is the kit's light check colour (inline: glass.css sets its own text colour). */
-
 /** The check and the word, fading in over 120 ms for anyone who has not asked for less motion. */
 export function TickLine({ result }: { result: SprayLogResult }) {
   return (
