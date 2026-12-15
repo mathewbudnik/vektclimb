@@ -58,7 +58,7 @@ const b = await pw.chromium.launch({ args: ['--enable-gpu', '--use-angle=metal',
  * Sends, tries and project taps are kept as the worker keeps them (so the refetches after them agree); `posts` and `puts`
  * collect what reached /api/log and the project switch. `logFails`: /api/log answers 404.
  */
-async function open(url, { sent = [], flashed = [], tries = {}, week = {}, crowd, w = 390, h = 844, project = [], posts = [], puts = [], logFails = false } = {}) {
+async function open(url, { sent = [], flashed = [], tries = {}, week = {}, crowd, w = 390, h = 844, project = [], posts = [], puts = [], logFails = false, signedIn = true, lists = [], reports = [], blocks = [] } = {}) {
   const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: w < 600 ? 2 : 1 });
   const page = await ctx.newPage();
   page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && errors.push(`${url}: ${m.text()}`));
@@ -75,7 +75,17 @@ async function open(url, { sent = [], flashed = [], tries = {}, week = {}, crowd
     await page.route('**/api/gyms/*/popularity', (r) => json(r, { since: new Date(NOW - 7 * 864e5).toISOString(), climbs: week }));
     await page.route('**/api/gyms/*/friends-tonight', (r) => json(r, { climbs: {}, sends: 0, climbers: 0 }));
     await page.route('**/api/me/projects', (r) => json(r, { open: [], sent: [], tries: 0 }));
-    await page.route('**/api/me?gym=*', (r) => json(r, ME));
+    await page.route('**/api/me?gym=*', (r) => (signedIn ? json(r, ME) : json(r, { error: 'unauthorized' }, 401)));
+    // Your lists, with `has` for the climb asked about; a PUT or DELETE on a list's climb is kept, as the worker keeps it.
+    await page.route('**/api/me/lists?*', (r) => json(r, { lists }));
+    await page.route('**/api/lists/*/climbs/*', (r) => {
+      const id = new URL(r.request().url()).pathname.split('/').at(-3);
+      const l = lists.find((x) => x.id === id);
+      if (l) l.has = r.request().method() === 'PUT';
+      return json(r, { ok: true });
+    });
+    await page.route('**/api/reports', (r) => (reports.push(r.request().postDataJSON()), json(r, { ok: true })));
+    await page.route('**/api/blocks', (r) => (blocks.push(r.request().postDataJSON()), json(r, { ok: true })));
     await page.route('**/api/me/sent?*', (r) => json(r, { climbIds: sent, flashedIds: flashed }));
     await page.route('**/api/me/climbs?*', (r) => {
       const ids = new Set([...Object.keys(tries), ...project]);
@@ -461,6 +471,123 @@ const shots = {
     await sleep(2600);
     await s.page.screenshot({ path: `${OUT}/12-desktop.jpg`, type: 'jpeg', quality: 70 });
     console.log(`12-desktop.jpg ${Math.round(fs.statSync(`${OUT}/12-desktop.jpg`).size / 1024)} KB`);
+    await s.ctx.close();
+  },
+  // Review (2026-12-15): the pages the three dots open, in the kit, and signed out.
+  async forms() {
+    const lists = [
+      { id: 'l1', name: 'Projects for winter', public: false, count: 4, updatedAt: NOW, has: true },
+      { id: 'l2', name: 'Warm-ups', public: false, count: 9, updatedAt: NOW, has: false },
+    ];
+    const reports = [];
+    const s = await buildSheet(COMP, { week: { [COMP.id]: 6 }, lists, reports });
+    const more = async (row) => {
+      await s.page.locator('[data-sheet="climb"] [data-control="more"]').click();
+      await sleep(700);
+      await s.page.locator(`[data-menu-row="${row}"]`).click();
+      await sleep(1100);
+    };
+    await more('list');
+    await s.page.locator('[data-row="list-l2"]').click();
+    await sleep(900);
+    facts.push(`lists: detent ${await s.page.locator('[data-sheet="climb"]').getAttribute('data-detent')} · Warm-ups now ${lists[1].has ? 'has it' : 'not'} · checked rows ${await s.page.locator('[data-sheet-lists] [aria-pressed="true"]').count()}`);
+    const a = await shot(s.page, 'build-lists');
+    await s.page.locator('[data-sheet="climb"] [data-control="back"]').click();
+    await sleep(800);
+    await more('report');
+    await s.page.locator('[data-row="reason-loose_hold"]').click();
+    await s.page.locator('[data-report-form] textarea').fill('The blue sloper by the start turns.');
+    await sleep(500);
+    const send = await s.page.locator('[data-control="report-send"]').boundingBox();
+    facts.push(`report: detent ${await s.page.locator('[data-sheet="climb"]').getAttribute('data-detent')} · Send at y ${Math.round(send.y)}..${Math.round(send.y + send.height)} of 844`);
+    const c = await shot(s.page, 'build-report');
+    await s.page.locator('[data-control="report-send"]').click();
+    await s.page.waitForSelector('[data-report-sent]');
+    await sleep(600);
+    facts.push(`report sent: ${JSON.stringify(reports)}`);
+    const d = await shot(s.page, 'build-report-sent');
+    await s.ctx.close();
+    const out = await buildSheet(COMP, { week: { [COMP.id]: 6 }, signedIn: false });
+    await out.page.locator('[data-control="log"]').click();
+    await sleep(900);
+    const e = await shot(out.page, 'build-signed-out');
+    await out.ctx.close();
+    await compose(
+      '15-lists-report-signed-out',
+      [
+        { label: 'Add to a list (Warm-ups tapped)', file: a },
+        { label: 'Report a problem', file: c },
+        { label: 'Report sent', file: d },
+        { label: 'Signed out, Log a send tapped', file: e },
+      ],
+      'No mock-up for these pages (R7 draws the rows only). They use the kit: pick-list rows with check circles, the comment box\'s field, 50 px glass buttons; Add to a list and Report raise the sheet to full height so Send and Create and add can be reached. Sign in is a glass pill, as Undo is.',
+    );
+  },
+  async 'comment-steps'() {
+    const reports = [];
+    const blocks = [];
+    const s = await buildSheet(COMP, { week: { [COMP.id]: 6 }, reports, blocks });
+    await s.page.locator('[data-row="comments"]').click();
+    await sleep(1100);
+    await s.page.locator('[data-comment-menu="k1"]').click();
+    await sleep(800);
+    const a = await shot(s.page, 'build-comment-menu');
+    await s.page.locator('[data-menu-row="Report climber"]').click();
+    await sleep(1100);
+    await s.page.locator('[data-row="reason-harassment"]').click();
+    await sleep(500);
+    const c = await shot(s.page, 'build-report-climber');
+    await s.page.locator('[data-control="report-send"]').click();
+    await s.page.waitForSelector('[data-report-sent]');
+    await sleep(600);
+    const d = await shot(s.page, 'build-report-climber-sent');
+    await s.page.locator('[data-control="report-block"]').click();
+    await sleep(1000);
+    const e = await shot(s.page, 'build-block');
+    await s.page.locator('[data-control="block"]').click();
+    await sleep(1200);
+    facts.push(`comment steps: reports ${JSON.stringify(reports)} · blocks ${JSON.stringify(blocks)} · after Block the sheet shows "${await s.page.locator('[data-sheet="climb"] h2').first().textContent()}"`);
+    await s.page.locator('[data-comment-menu="k3"]').click();
+    await sleep(800);
+    await s.page.locator('[data-menu-row="Delete"]').click();
+    await sleep(1100);
+    facts.push(`Block and Delete text: ${JSON.stringify(await s.page.evaluate(() => getComputedStyle(document.querySelector('[data-control="delete"]')).color))}`);
+    const f = await shot(s.page, 'build-delete');
+    await s.ctx.close();
+    await compose(
+      '16-comment-report-block',
+      [
+        { label: 'A comment\'s three dots', file: a },
+        { label: 'Report Ana', file: c },
+        { label: 'Report sent: Block or Done', file: d },
+        { label: 'Block', file: e },
+        { label: 'Your comment: Delete', file: f },
+      ],
+      'A comment\'s menu, then a climber\'s report and Block, and Delete on your own comment, pushed inside the sheet in the kit. The same reasons, calls and wording as the safety screens; Block and Delete in red.',
+    );
+  },
+  // Escape, with a listener where the map-first sheet host listens (window, bubble): an open menu closes alone; a page
+  // steps back and a page-less sheet closes, each marked handled so the host does nothing more.
+  async escape() {
+    const s = await buildSheet(COMP, { week: { [COMP.id]: 6 } });
+    await s.page.evaluate(() => {
+      window.__esc = [];
+      window.addEventListener('keydown', (e) => e.key === 'Escape' && window.__esc.push(e.defaultPrevented));
+    });
+    const title = () => s.page.locator('[data-sheet="climb"] h2').first().textContent();
+    await s.page.locator('[data-row="comments"]').click();
+    await sleep(1100);
+    await s.page.locator('[data-comment-menu="k1"]').click();
+    await sleep(800);
+    await s.page.keyboard.press('Escape');
+    await sleep(800);
+    facts.push(`Escape, comment menu open: menu ${await s.page.locator('[data-comment-actions]').count() ? 'still open' : 'closed'}, sheet on "${await title()}"`);
+    await s.page.keyboard.press('Escape');
+    await sleep(800);
+    facts.push(`Escape on the comments page: sheet on "${await title()}"`);
+    await s.page.keyboard.press('Escape');
+    await sleep(900);
+    facts.push(`Escape on the climb: sheets open ${await s.page.locator('[data-sheet="climb"]').count()} · defaultPrevented as the host sees it, in order: ${JSON.stringify(await s.page.evaluate(() => window.__esc))}`);
     await s.ctx.close();
   },
 };
