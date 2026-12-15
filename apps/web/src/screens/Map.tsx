@@ -82,7 +82,7 @@ export function MapScreen() {
   const navigate = useNavigate();
   // With the game off the map is the gym's climbs only: Individual, whatever the URL or the stored view says.
   const gameOn = useGameOn();
-  const mapFirst = mapFirstOn();
+  const mapFirst = useMemo(mapFirstOn, []);
   // The URL wins; without one the remembered choice holds, and Individual leads until Crew is picked.
   const view: MapView = gameOn ? (search.view ?? readMapView()) : 'individual';
   const setView = useCallback(

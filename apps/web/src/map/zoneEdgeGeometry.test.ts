@@ -67,6 +67,18 @@ describe('zone edges at Silver Street', () => {
   });
 });
 
+describe('neighbours', () => {
+  it('does not treat two walls with no region as neighbours', () => {
+    const pearl = shown.filter((w) => w.name.startsWith('Pearl') && w.regionId !== null);
+    expect(pearl.length).toBeGreaterThan(1);
+    const total = (ws: typeof shown) => zoneEdges('sst', ws, payload.climbs).filter((e) => pearl.some((p) => p.id === e.wallId)).reduce((n, e) => n + e.lines.reduce((m, l) => m + l.length, 0), 0);
+    const joined = total(shown);
+    // With their region gone the shared edge is no longer skipped, so the outline is drawn on both zones.
+    const apart = total(shown.map((w) => (pearl.some((p) => p.id === w.id) ? { ...w, regionId: null } : w)));
+    expect(apart).toBeGreaterThan(joined);
+  });
+});
+
 describe('trim', () => {
   it('takes the gap off both ends and keeps the height', () => {
     const t = trim([[0, 0, 5], [20, 0, 9]], GAP);

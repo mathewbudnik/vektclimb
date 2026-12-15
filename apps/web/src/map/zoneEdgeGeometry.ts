@@ -175,7 +175,7 @@ export function zoneEdges(slug: GymSlug, walls: GymWall[], climbs: Pick<GymClimb
   return walls.flatMap((w) => {
     const family = familyOfZone(slug, plasticName(w.name));
     if (!family) return [];
-    const neighbours = walls.filter((o) => o.id !== w.id && o.regionId === w.regionId).map((o) => o.polyline);
+    const neighbours = walls.filter((o) => o.id !== w.id && w.regionId !== null && o.regionId === w.regionId).map((o) => o.polyline);
     const lines = topEdges(w, neighbours).map((l) => trim(l, GAP)).filter((l) => l.length > 1);
     const mid = midOf(lines);
     return mid ? [{ wallId: w.id, name: w.name, family, colour: accentFor(family, 'medium'), lines, mid, count: counts.get(w.id) ?? 0 }] : [];
