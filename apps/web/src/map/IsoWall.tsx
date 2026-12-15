@@ -195,6 +195,10 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, laye
         // `--rise` is the load-in's: it fades the wall in without fighting the opacity React owns.
         opacity: `calc(var(--rise, 1) * ${(live === 0 && mode === 'base' ? 0.42 : 1) * (emphasis === 'muted' ? mutedOpacity(dimmed) : 1)})`,
         transition: reduced ? 'none' : `opacity ${areaDim ? 350 : 150}ms`,
+        // Chrome rings a focused SVG group in white even when the focus came from a finger or from the sheet handing it
+        // back (tokens.css takes the ring off keyboard focus only): on the map-first map it framed the wall after a tap.
+        // Keyboard focus still shows as the thicker edge (tokens.css). The switch-off maps are left as they were.
+        outline: top ? 'none' : undefined,
       }}
       {...(base && {
         role: 'button',
