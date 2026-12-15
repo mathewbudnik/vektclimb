@@ -170,10 +170,11 @@ describe('type', () => {
     expect(css).not.toMatch(/font-weight:\s*[7-9]00/);
   });
 
-  // 200 is the thin VEKT word on the welcome poster (halftone round 2, owner 2026-12-13); nothing else uses it.
-  it('loads Bricolage Grotesque from 200 to 600 only', () => {
+  // 200 is the thin VEKT word on the welcome poster (halftone round 2, owner 2026-12-13); nothing else uses it. 800 is the weight of
+  // titles and big numbers (owner 2026-12-14).
+  it('loads Bricolage Grotesque from 200 to 800 only', () => {
     const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
-    expect(html).toContain('family=Bricolage+Grotesque:opsz,wght@12..96,200..600&');
+    expect(html).toContain('family=Bricolage+Grotesque:opsz,wght@12..96,200..800&');
   });
 });
 

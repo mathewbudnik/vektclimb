@@ -1,11 +1,22 @@
 import type { WallPaint } from './wallColours';
 
 // The map-first switch (build step 4 to 13 of docs/plan/map-first-build-order.md): on with `?mapfirst=1` or
-// localStorage `vekt.mapfirst` = `1`. Off, the app is as it was. Step 13 deletes this file.
+// localStorage `vekt.mapfirst` = `1`. Seeing `?mapfirst=1` also stores it, so it survives navigation; `?mapfirst=0` clears it.
+// Off, the app is as it was. Step 13 deletes this file.
+const KEY = 'vekt.mapfirst';
 export function mapFirstOn(): boolean {
   try {
-    if (new URLSearchParams(window.location.search).get('mapfirst') === '1') return true;
-    return window.localStorage.getItem('vekt.mapfirst') === '1';
+    const asked = new URLSearchParams(window.location.search).get('mapfirst');
+    if (asked === '1' || asked === '0') {
+      try {
+        if (asked === '1') window.localStorage.setItem(KEY, '1');
+        else window.localStorage.removeItem(KEY);
+      } catch {
+        // Storage is off (private mode): the link still decides for this load.
+      }
+      return asked === '1';
+    }
+    return window.localStorage.getItem(KEY) === '1';
   } catch {
     return false;
   }
