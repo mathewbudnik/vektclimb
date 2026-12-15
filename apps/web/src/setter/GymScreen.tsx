@@ -86,7 +86,7 @@ function Adopt({ slug, name }: { slug: string; name: string }) {
     }
   };
   return (
-    <div className="flex flex-col gap-3 border-b border-hair px-4 py-4 lg:px-8">
+    <div className="mx-4 mb-3 flex flex-col gap-3 rounded-[16px] bg-white/[0.06] p-4 lg:mx-8">
       <p className="text-[15px]">
         {name}’s climbs come from Plastic. Running the gym in VEKT copies today’s climbs over and stops the Plastic sync for this gym.
       </p>
@@ -100,7 +100,7 @@ function Adopt({ slug, name }: { slug: string; name: string }) {
 
 type DueWall = SetterDue['walls'][number];
 
-const field = 'min-h-11 w-full rounded-lg border border-hair bg-bg px-3 text-[15px] tabular-nums';
+const field = 'min-h-11 w-full rounded-[12px] bg-white/[0.08] px-3 text-[16px] font-normal tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-[#79C1B4]/70';
 
 function SettingsSheet({ slug, wall, gymDefault, onClose }: { slug: string; wall: DueWall; gymDefault: number; onClose: () => void }) {
   const refresh = useRefreshSetter();
@@ -155,8 +155,11 @@ function SettingsSheet({ slug, wall, gymDefault, onClose }: { slug: string; wall
 
 function TodayCard({ slug, today }: { slug: string; today: NonNullable<SetterDue['day']> }) {
   return (
-    <Link to="/setter/$gym/day/$date" params={{ gym: slug, date: today.date }} className="mx-4 mt-4 block rounded-xl border border-hair p-4 lg:mx-8">
-      <h2 className="text-[15px] font-semibold">Today</h2>
+    <Link to="/setter/$gym/day/$date" params={{ gym: slug, date: today.date }} className="vekt-press mx-4 mt-4 block rounded-[16px] bg-white/[0.06] p-4 lg:mx-8">
+      <h2 className="flex items-center text-[15px] font-semibold">
+        <span className="flex-1">Today</span>
+        <RemixIcon name="arrowRightS" className="size-5 text-[#6F6E76]" />
+      </h2>
       <ul className="mt-2 flex flex-col gap-2">
         {today.walls.map((w) => (
           <li key={w.id} className="flex flex-col text-[15px]">
@@ -186,8 +189,8 @@ function CardBar({ wallName, onClear, sort, onSort, asc, onAsc, hide, onHide, co
   count: number | null;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-hair px-4 py-2 lg:px-8">
-      <span className="inline-flex min-h-11 items-center gap-1 rounded-full bg-tile pl-3 text-[14px] font-semibold">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-3 pb-1 lg:px-8">
+      <span className="inline-flex min-h-11 items-center gap-1 rounded-full bg-white/[0.08] pl-4 text-[15px] font-semibold">
         <span className="sr-only">Filter: </span>
         {wallName}
         <button type="button" onClick={onClear} aria-label="Clear the filter" className="grid size-11 place-items-center rounded-full text-fg-muted hover:text-fg">
@@ -196,13 +199,14 @@ function CardBar({ wallName, onClear, sort, onSort, asc, onAsc, hide, onHide, co
       </span>
       <span className="flex items-center gap-1">
         <label className="sr-only" htmlFor="card-sort">Sort</label>
-        <select id="card-sort" value={sort} onChange={(e) => onSort(e.target.value as CardSort)} className="min-h-11 rounded-lg border border-hair bg-bg px-2 text-[14px]">
+        <select id="card-sort" value={sort} onChange={(e) => onSort(e.target.value as CardSort)} className="min-h-11 rounded-full bg-white/[0.08] px-3 text-[15px] font-semibold">
           {SORTS.map((o) => (
             <option key={o.id} value={o.id}>{o.label}</option>
           ))}
         </select>
-        <button type="button" onClick={onAsc} aria-label={asc ? 'Ascending, tap for descending' : 'Descending, tap for ascending'} className="min-h-11 rounded-lg px-2 text-[14px] font-semibold">
-          <span aria-hidden="true">{asc ? '↑ Asc' : '↓ Desc'}</span>
+        <button type="button" onClick={onAsc} aria-label={asc ? 'Ascending, tap for descending' : 'Descending, tap for ascending'} className="inline-flex min-h-11 items-center gap-1 rounded-full px-2 text-[15px] font-semibold">
+          <RemixIcon name={asc ? 'sortAsc' : 'sortDesc'} className="size-5" />
+          <span aria-hidden="true">{asc ? 'Asc' : 'Desc'}</span>
         </button>
       </span>
       <label className="flex min-h-11 items-center gap-2">
@@ -213,14 +217,14 @@ function CardBar({ wallName, onClear, sort, onSort, asc, onAsc, hide, onHide, co
           aria-checked={hide}
           aria-label="Hide Completed"
           onClick={() => onHide(!hide)}
-          className={`relative h-6 w-10 rounded-full transition-colors ${hide ? 'bg-mark' : 'bg-hair-strong'}`}
+          className={`relative h-[31px] w-[51px] rounded-full transition-colors ${hide ? 'bg-[#79C1B4]' : 'bg-white/[0.16]'}`}
         >
-          <span className={`absolute top-0.5 size-5 rounded-full bg-white shadow transition-[left] ${hide ? 'left-[18px]' : 'left-0.5'}`} />
+          <span className={`absolute top-[2px] size-[27px] rounded-full bg-white shadow transition-[left] ${hide ? 'left-[22px]' : 'left-[2px]'}`} />
         </button>
       </label>
       {count != null && (
-        <span className="ml-auto text-[14px] tabular-nums">
-          <span className="font-semibold">{count}</span> {count === 1 ? 'Climb' : 'Climbs'}
+        <span className="ml-auto text-[15px] text-fg-muted tabular-nums">
+          <span className="font-semibold text-fg">{count}</span> {count === 1 ? 'climb' : 'climbs'}
         </span>
       )}
     </div>
@@ -315,14 +319,14 @@ function GymLinks({ slug }: { slug: string }) {
     { to: `/setter/${slug}/manage`, label: 'Settings' },
   ];
   return (
-    <nav aria-label="Gym" className="mx-4 mt-4 overflow-hidden rounded-xl border border-hair lg:mx-8">
-      <ul className="divide-y divide-hair">
+    <nav aria-label="Gym" className="mx-4 mt-1 overflow-hidden rounded-[14px] bg-white/[0.06] lg:mx-8">
+      <ul className="[&>*+*]:border-t [&>*+*]:border-white/[0.08]">
         {links.map((l) => (
           <li key={l.to}>
-            <Link to={l.to} className="flex min-h-12 items-center gap-3 px-4 text-[15px] hover:bg-tile">
+            <Link to={l.to} className="flex h-[50px] items-center gap-3 px-4 text-[16px] active:bg-white/[0.05]">
               <span className="flex-1">{l.label}</span>
-              {'count' in l && <span className="min-w-6 rounded-full bg-tile px-2 text-center text-[13px] font-semibold tabular-nums">{l.count}</span>}
-              <RemixIcon name="caretDown" className="size-4 -rotate-90 text-fg-muted" />
+              {'count' in l && <span className="text-[15px] text-[#9A99A2] tabular-nums">{l.count}</span>}
+              <RemixIcon name="arrowRightS" className="size-5 text-[#6F6E76]" />
             </Link>
           </li>
         ))}
@@ -424,7 +428,7 @@ export function GymScreen() {
     }
   };
   return (
-    <SetterShell gym={shell} title={title}>
+    <SetterShell gym={shell} title={title} bare={!list}>
       {/* With a wall picked the map stops short of the bottom, so the bar and the first card show and the page can be
           dragged up from them: the map itself takes every drag for panning. */}
       <div className={`flex flex-col ${list ? '' : selected ? 'h-[62dvh] min-h-[360px] lg:h-[68dvh]' : 'h-full'}`}>
@@ -441,7 +445,7 @@ export function GymScreen() {
           </MapBar>
         ) : (
           g.runByVekt && (
-            <div className="flex items-center gap-3 border-b border-hair px-4 py-2 lg:px-8">
+            <div className="flex items-center gap-3 px-4 pb-2 lg:px-8">
               <Link to="/setter/$gym/plan" params={{ gym: g.slug }} className={`${primary} ml-auto`}>
                 Plan a day
               </Link>
