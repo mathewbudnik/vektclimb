@@ -14,6 +14,7 @@ import { ReportSheet } from '../safety/ReportSheet';
 import { showMore, tryAgain } from './browseCopy';
 import { FOCUS_RING } from './chipStyle';
 import { GLASS_TAP, GlassConfirm, useSprayGlass } from './glass';
+import { GlassReport } from './GlassReport';
 import { FillButton, fieldInput, fieldLabel } from '../settings/rows';
 import { rowsOf, type CommentPages } from './socialState';
 import { cancel, commentError, deleteAsk, edit, edited, save } from './socialCopy';
@@ -274,7 +275,11 @@ export function SprayComments({ problemId, canPost }: { problemId: string; canPo
       )}
       {ask?.kind === 'report' && (
         <SpraySheet detent="full" title="Report comment" onClose={() => setAsk(null)}>
+          {glass ? (
+            <GlassReport target={{ type: 'spray_comment', id: ask.c.id }} onDone={() => setAsk(null)} onSent={actions.refresh} />
+          ) : (
           <ReportSheet target={{ type: 'spray_comment', id: ask.c.id }} onDone={() => setAsk(null)} onSent={actions.refresh} />
+          )}
         </SpraySheet>
       )}
     </section>

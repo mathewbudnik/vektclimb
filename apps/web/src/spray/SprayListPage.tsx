@@ -12,6 +12,7 @@ import { ShareNote, useShare } from '../feed/ShareNote';
 import { FIELD, TEXT_BUTTON } from '../lists/styles';
 import { API_BASE, isNative } from '../native/platform';
 import { SpraySheet } from './SpraySheet';
+import { GlassReport } from './GlassReport';
 import { ReportSheet } from '../safety/ReportSheet';
 import { useMe } from '../session';
 import { signedOut } from './api';
@@ -178,6 +179,7 @@ export function SprayListPageView({ page, offline, go }: { page: SprayListPage; 
   const [notice, setNotice] = useState('');
   const [removing, setRemoving] = useState<string | null>(null);
   const [report, setReport] = useState(false);
+  const [reported, setReported] = useState(false);
   const glass = useSprayGlass();
   const saved = page.kind === 'saved';
   const circuit = page.kind === 'circuit';
@@ -185,6 +187,10 @@ export function SprayListPageView({ page, offline, go }: { page: SprayListPage; 
   const kind = copy.kindLine(page);
   const canShare = id !== null && (page.kind === 'personal' ? page.public : !saved);
   const privateOwn = page.kind === 'personal' && page.own && !page.public;
+  const closeReport = () => {
+    setReport(false);
+    if (reported) go(wallHref(page.wall.id));
+  };
 
   async function remove(item: SprayListItem) {
     if (id === null || removing) return;
@@ -265,8 +271,13 @@ export function SprayListPageView({ page, offline, go }: { page: SprayListPage; 
         </div>
       )}
       {report && id && (
-        <SpraySheet detent="full" title="Report list" onClose={() => setReport(false)}>
+        <SpraySheet detent="full" title="Report list" onClose={glass ? closeReport : () => setReport(false)}>
+          {glass ? (
+            // Map-first: the glass form. The thanks line shows, and Done or close then goes to the wall (the safety sheet goes at once).
+            <GlassReport target={{ type: 'spray_list', id }} onDone={closeReport} onSent={() => setReported(true)} />
+          ) : (
           <ReportSheet target={{ type: 'spray_list', id }} onDone={() => setReport(false)} onSent={() => go(wallHref(page.wall.id))} />
+          )}
         </SpraySheet>
       )}
     </article>
