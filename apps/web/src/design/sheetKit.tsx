@@ -9,7 +9,9 @@
 //                    A bottom sheet at three heights ('small' | 'half' | 'full'). Drag the grabber or header; it springs
 //                    to the nearest height (a fling carries). The content works like Apple Maps' (design/sheetGestures.ts):
 //                    below full a drag or wheel on it grows the sheet before anything scrolls, at full it scrolls, and
-//                    a pull down at its top shrinks the sheet, then closes it (onClose). Content that keeps its own
+//                    a pull down at its top shrinks the sheet, then closes it (onClose). An owner that keeps the sheet
+//                    open from onClose (a setter sheet asks "Close without saving?" first) gets it back at the height
+//                    it had, as an iOS sheet that refuses to close springs back. Content that keeps its own
 //                    vertical drags: touch-action without pan-y, or data-sheet-nodrag. Keep the content's scroller this
 //                    one (overflow-y auto at every height). position: fixed (its height is a share of the window),
 //                    so render it at the screen's root, never inside a transformed or backdrop-filtered element (that
@@ -67,7 +69,7 @@
 //   .type-body     16/1.375, 400            rows, paragraphs
 //   .type-label    13/1.25, 600             tile and button labels
 //   .type-caption  12/1.3, 400              stat keys, small notes
-import { animate, motion, useMotionValue, useReducedMotion } from 'motion/react';
+import { animate, motion, useIsPresent, useMotionValue, useReducedMotion } from 'motion/react';
 import { useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
 import { haptics } from './haptics';
 import { pressScale, SPRING_BACK, SPRING_IN, usePress } from './press';
@@ -82,6 +84,12 @@ import './sheet.css';
 export type { Detent };
 
 const SHEET = { type: 'spring', stiffness: 380, damping: 36 } as const;
+
+/** Stops waiting to bring a sheet back after a close its owner may refuse (GlassSheet's `keep`). */
+const drop = (keep: { current: (() => void) | null }) => {
+  keep.current?.();
+  keep.current = null;
+};
 
 // ----- glass tile: a control with the kit's press -----
 
@@ -148,23 +156,42 @@ export function GlassSheet({ name, detent, setDetent, onClose, header, accent, c
   // The content's own drags, wheel and focus (design/sheetGestures.ts): below full height they move the sheet first.
   const body = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLElement>(null);
-  const live = useRef({ detent, setDetent, onClose });
-  live.current = { detent, setDetent, onClose };
+  // false while AnimatePresence slides the sheet out.
+  const present = useIsPresent();
+  const live = useRef({ detent, setDetent, onClose, present });
+  live.current = { detent, setDetent, onClose, present };
+  // After a pull that closes: if the owner keeps the sheet (a question first), it springs back once it has settled. A
+  // closing sheet's exit stops that settle, so it never ends here. Any other move of the sheet stops the wait.
+  const keep = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (!body.current || !root.current) return;
-    return bindContentGestures(body.current, root.current, y, () => ({
+    const unbind = bindContentGestures(body.current, root.current, y, () => ({
       detent: live.current.detent,
       settle: (to, close) => {
+        drop(keep);
         if (to !== live.current.detent) haptics.selectionChanged();
-        live.current.setDetent(to);
         animate(y, detentOffset(to, window.innerHeight), SHEET);
-        if (close) live.current.onClose();
+        if (!close) {
+          live.current.setDetent(to);
+          return;
+        }
+        // Closing keeps the height it had (`to` is only where it heads), so a sheet kept open goes back there.
+        keep.current = y.on('animationComplete', () => {
+          drop(keep);
+          if (live.current.present) animate(y, detentOffset(live.current.detent, window.innerHeight), SHEET);
+        });
+        live.current.onClose();
       },
       step: (to) => {
+        drop(keep);
         haptics.selectionChanged();
         live.current.setDetent(to);
       },
     }));
+    return () => {
+      unbind();
+      drop(keep);
+    };
   }, [y]);
   const start = useRef<{ y0: number; p0: number; t0: number } | null>(null);
   const drag = {
@@ -172,6 +199,7 @@ export function GlassSheet({ name, detent, setDetent, onClose, header, accent, c
       e.stopPropagation();
       // A press that starts on a header button stays that button's: capturing it here would take its click away.
       if ((e.target as Element).closest('button, a, input, select, textarea, [role="button"]')) return;
+      drop(keep);
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
       start.current = { y0: y.get(), p0: e.clientY, t0: performance.now() };
     },
