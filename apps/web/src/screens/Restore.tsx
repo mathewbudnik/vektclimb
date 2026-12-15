@@ -37,12 +37,16 @@ export function RestoreScreen() {
       err instanceof ApiError && err.code === 'gone' ? 'The 30 days are up, so this account can’t be restored.' : 'Couldn’t restore. Try again.',
     );
   const keepDeleted = () => run(signOut, () => 'Couldn’t sign out. Try again.');
-  // Map-first: crews are parked (parked.ts), so the crew is named only to someone who was in one.
-  const brings = mapFirstOn() && PARKED.crews && me.data.crewId == null ? 'your name and sends' : 'your name, sends and crew';
+  // Map-first: crews are parked (parked.ts), so the crew is named only to someone who was in one (deleting keeps the
+  // crew row until the purge, so /api/me still has it). One string each, so the sentence is one text node as before.
+  const line =
+    mapFirstOn() && PARKED.crews && me.data.crewId == null
+      ? 'You deleted it. Restore it to bring back your name and sends.'
+      : 'You deleted it. Restore it to bring back your name, sends and crew.';
 
   return (
     <PlainPage title="Restore your account?" back={false}>
-      <p className="type-body max-w-[42ch]">You deleted it. Restore it to bring back {brings}.</p>
+      <p className="type-body max-w-[42ch]">{line}</p>
       <div className="flex max-w-[420px] flex-col gap-3 pt-2">
         <FillButton disabled={busy} onTap={() => void restore()} name="restore" className="w-full">
           Restore
