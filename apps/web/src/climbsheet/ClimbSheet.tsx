@@ -18,7 +18,7 @@ import { useClimbPage } from '../climb/useClimbPage';
 import { boxOf, GlassMenu, type Box, type GlassMenuItem } from '../design/GlassMenu';
 import { haptic } from '../design/haptics';
 import { RemixIcon } from '../design/remixIcons';
-import { GlassSheet, GlassTile, RatingStars, SheetHeadButton, SheetRow, SheetRows, type Detent } from '../design/sheetKit';
+import { GlassSheet, GlassTile, RatingStars, SHEET_PAGE_SPRING, SheetHeadButton, SheetRow, SheetRows, type Detent } from '../design/sheetKit';
 import { fetchGym, noRetryIfMissing } from '../gym/fetchGym';
 import { useGym } from '../gym/GymContext';
 import { readHeldAll } from '../map/hold/heldSend';
@@ -452,7 +452,7 @@ export function ClimbSheet({ climbId, onClose, onOpenClimb }: { climbId: string;
             initial={still ? { opacity: 0 } : { opacity: 0, x: 28 * nav.dir }}
             animate={{ opacity: 1, x: 0 }}
             exit={still ? { opacity: 0 } : { opacity: 0, x: -28 * nav.dir }}
-            transition={still ? { duration: 0.12 } : { type: 'spring', stiffness: 520, damping: 44 }}
+            transition={still ? { duration: 0.12 } : SHEET_PAGE_SPRING}
           >
             {body}
           </motion.div>

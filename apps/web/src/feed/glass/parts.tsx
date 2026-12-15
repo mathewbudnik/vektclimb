@@ -7,7 +7,7 @@ import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { boxOf, GlassMenu, type Box, type GlassMenuItem } from '../../design/GlassMenu';
 import { RemixIcon, type RemixName } from '../../design/remixIcons';
-import { GlassTile, SheetHeadButton, SheetRow } from '../../design/sheetKit';
+import { GlassTile, SHEET_PAGE_SPRING, SheetHeadButton, SheetRow } from '../../design/sheetKit';
 import { holdLook, type Family } from '../../map/holdLook';
 import { initials } from '../cards/parts';
 import { holdHex } from './feedItems';
@@ -343,7 +343,7 @@ export function PushIn({ dir, skip = false, children }: { dir: 1 | -1; skip?: bo
     <motion.div
       initial={skip ? false : still ? { opacity: 0 } : { opacity: 0, x: 28 * dir }}
       animate={{ opacity: 1, x: 0 }}
-      transition={still ? { duration: 0.12 } : { type: 'spring', stiffness: 420, damping: 38 }}
+      transition={still ? { duration: 0.12 } : SHEET_PAGE_SPRING}
     >
       {children}
     </motion.div>

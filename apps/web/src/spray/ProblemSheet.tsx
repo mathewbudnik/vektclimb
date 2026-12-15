@@ -24,7 +24,7 @@ import { KIT_ACCENT, ON_ACCENT } from '../climbsheet/zoneTint';
 import { boxOf, GlassMenu, type Box, type GlassMenuItem } from '../design/GlassMenu';
 import { haptic } from '../design/haptics';
 import { RemixIcon } from '../design/remixIcons';
-import { GlassSheet, GlassTile, SheetHeadButton, SheetRow, SheetRows, type Detent } from '../design/sheetKit';
+import { GlassSheet, GlassTile, SHEET_PAGE_SPRING, SheetHeadButton, SheetRow, SheetRows, type Detent } from '../design/sheetKit';
 import { BUILTIN_SETTER_TAGS, tagName } from '../setter/tags';
 import { FillButton, fieldInput } from '../settings/rows';
 import { anon, dateLine, moreBy, offlineCached } from './browseCopy';
@@ -416,7 +416,7 @@ function Loaded({ p, top, nav, still, push, pop, box, pageKey, offline, go, onCl
               initial={still ? { opacity: 0 } : { opacity: 0, x: 28 * nav.dir }}
               animate={{ opacity: 1, x: 0 }}
               exit={still ? { opacity: 0 } : { opacity: 0, x: -28 * nav.dir }}
-              transition={still ? { duration: 0.12 } : { type: 'spring', stiffness: 520, damping: 44 }}
+              transition={still ? { duration: 0.12 } : SHEET_PAGE_SPRING}
             >
               {body}
             </motion.div>

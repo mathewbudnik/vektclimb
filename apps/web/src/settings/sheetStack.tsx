@@ -4,7 +4,7 @@
 // and pop, so a long page never opens half way down.
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { SheetHeadButton } from '../design/sheetKit';
+import { SHEET_PAGE_SPRING, SheetHeadButton } from '../design/sheetKit';
 
 /** The pages open in a sheet, root first. Pure, so the push and pop rules can be tested. */
 export const pushPage = <P,>(stack: readonly P[], page: P): P[] => [...stack, page];
@@ -66,8 +66,6 @@ export function StackHeader({ title, onBack, onClose }: { title: string; onBack?
   );
 }
 
-const SLIDE = { type: 'spring', stiffness: 520, damping: 44 } as const;
-
 /** The current page, keyed by `id`: slides with `dir` (1 = pushed, -1 = popped). */
 export function StackPage({ id, dir, children }: { id: string; dir: 1 | -1; children: ReactNode }) {
   const reduced = useReducedMotion() ?? false;
@@ -78,9 +76,9 @@ export function StackPage({ id, dir, children }: { id: string; dir: 1 | -1; chil
   }, [id]);
   // Variants read `custom` at exit time, so a page leaving on Back slides the right way.
   const variants = {
-    enter: (d: number) => (reduced ? { opacity: 0 } : { opacity: 0, x: d * 48 }),
+    enter: (d: number) => (reduced ? { opacity: 0 } : { opacity: 0, x: d * 28 }),
     center: { opacity: 1, x: 0 },
-    exit: (d: number) => (reduced ? { opacity: 0 } : { opacity: 0, x: d * -48 }),
+    exit: (d: number) => (reduced ? { opacity: 0 } : { opacity: 0, x: d * -28 }),
   };
   return (
     <AnimatePresence mode="popLayout" initial={false} custom={dir}>
@@ -93,7 +91,7 @@ export function StackPage({ id, dir, children }: { id: string; dir: 1 | -1; chil
         initial="enter"
         animate="center"
         exit="exit"
-        transition={reduced ? { duration: 0.15 } : SLIDE}
+        transition={reduced ? { duration: 0.12 } : SHEET_PAGE_SPRING}
       >
         {children}
       </motion.div>

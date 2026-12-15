@@ -11,7 +11,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { motion, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { GlassSheet, type Detent } from '../design/sheetKit';
+import { GlassSheet, SHEET_PAGE_SPRING, type Detent } from '../design/sheetKit';
 import { PushedHead } from '../feed/glass/parts';
 import { SafetyBody, safetyHead, type Safety } from '../feed/glass/SafetyPage';
 import { SessionBody, SessionHead, type SessionLeave } from '../feed/glass/SessionView';
@@ -39,9 +39,6 @@ function backTo(under: SheetPage | undefined): string {
   if (under?.kind === 'sessions') return 'Back to your sessions';
   return 'Back';
 }
-
-/** The climb sheet's page spring (climbsheet/ClimbSheet.tsx), so every sheet's pages move alike. */
-const SPRING = { type: 'spring', stiffness: 520, damping: 44 } as const;
 
 /** A page under the top one: laid out as it was (so its helix keeps its size), taking no room, not seen or read. */
 const UNDER: CSSProperties = { position: 'absolute', top: 0, left: 0, right: 0, height: 0, overflow: 'hidden', visibility: 'hidden', pointerEvents: 'none' };
@@ -205,7 +202,7 @@ export function SheetPages({ name, first, startDetent, onClose }: { name: string
               // A pushed page comes in from the right; Back brings the page under it in from the left. Reduced motion:
               // a fade only. The sheet's first page rides in with the sheet.
               initial={i === 0 ? false : { opacity: 0, x: shift }}
-              animate={onTop ? { opacity: 1, x: 0, transition: reduced ? { duration: 0.12 } : SPRING } : { opacity: 0, x: -shift, transition: { duration: 0 } }}
+              animate={onTop ? { opacity: 1, x: 0, transition: reduced ? { duration: 0.12 } : SHEET_PAGE_SPRING } : { opacity: 0, x: -shift, transition: { duration: 0 } }}
             >
               {body(p)}
             </motion.div>
