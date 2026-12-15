@@ -70,7 +70,7 @@ export function LogBar({ bar, onUndo, onDetails }: { bar: Bar | null; onUndo(): 
           key="bar"
           data-log-bar={bar.kind}
           data-log-phase={bar.kind === 'send' ? bar.phase : undefined}
-          className="vekt-petals vekt-glass pointer-events-auto absolute right-3 left-3 mx-auto flex max-w-[440px] items-center gap-2.5 rounded-[28px] py-[9px] pr-[9px] pl-2.5"
+          className="vekt-petals vekt-petal-glass pointer-events-auto absolute right-3 left-3 mx-auto flex max-w-[440px] items-center gap-2.5 rounded-[28px] py-[9px] pr-[9px] pl-2.5"
           style={{ bottom: 'calc(16px + env(safe-area-inset-bottom))' }}
           initial={calm ? { opacity: 0 } : { y: 24, scale: 0.96, opacity: 0 }}
           animate={calm ? { opacity: 1 } : { y: 0, scale: 1, opacity: 1 }}

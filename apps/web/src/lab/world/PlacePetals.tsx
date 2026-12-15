@@ -69,7 +69,7 @@ export function PlacePetals({ menu, hover, items }: { menu: PlaceMenu | null; ho
                 );
               })}
               <motion.div
-                className="vekt-glass absolute size-7 rounded-full"
+                className="vekt-petal-glass absolute size-7 rounded-full"
                 style={{ left: 0, top: 0, x: '-50%', y: '-50%' }}
                 initial={calm ? { opacity: 0 } : { scale: 0.45, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}

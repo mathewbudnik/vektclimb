@@ -14,7 +14,11 @@
   --track: rgba(255, 255, 255, 0.09);
   --thumb: #5a5a66;
 }
-.vekt-glass {
+/* The flick menu's own glass. Named apart from the glass kit's .vekt-glass (design/glass.css): sharing that name let this
+   rule override the kit's border, fill, blur and shadow whenever this file loaded after glass.css. `.htm .vekt-glass`
+   keeps the halftone-map lab's older rounds, which still use the old class name, looking as they did. */
+.vekt-petal-glass,
+.htm .vekt-glass {
   background: var(--glass);
   -webkit-backdrop-filter: blur(22px) saturate(180%);
   backdrop-filter: blur(22px) saturate(180%);

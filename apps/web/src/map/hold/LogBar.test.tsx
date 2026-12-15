@@ -30,7 +30,7 @@ describe('LogBar', () => {
     expect(html).toMatch(/<div role="status"[^>]*>\s*<b data-log-bar-title/);
     expect(html).toContain('data-log-bar="send"');
     expect(html).toContain('data-log-phase="posting"');
-    expect(html).toContain('vekt-petals vekt-glass');
+    expect(html).toContain('vekt-petals vekt-petal-glass');
     expect(render({ kind: 'try', climb, tries: 1 })).toContain('data-log-bar="try"');
     expect(render({ kind: 'try', climb, tries: 1 })).not.toContain('data-log-phase');
   });

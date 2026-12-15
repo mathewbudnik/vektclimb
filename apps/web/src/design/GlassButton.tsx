@@ -26,6 +26,11 @@ export function GlassLens({ radius, pressed }: { radius: number; pressed: boolea
   );
 }
 
+/** Children above the lens: the lens is a positioned layer, so bare text would sit under it and look blurred. */
+const Face = ({ children }: { children: ReactNode }) => (
+  <span className="relative z-[1] flex size-full items-center justify-center gap-[inherit]">{children}</span>
+);
+
 type Shape = 'round' | 'capsule';
 type Lost = 'children' | 'ref' | 'onDrag' | 'onDragStart' | 'onDragEnd' | 'onDragOver' | 'onAnimationStart' | 'onAnimationEnd' | 'onAnimationIteration';
 const shapeClass = (s: Shape) => (s === 'round' ? 'grid place-items-center rounded-full' : 'inline-flex items-center rounded-full');
@@ -69,7 +74,7 @@ export function GlassButton({
       onClick={p.guardClick(onClick)}
     >
       {lens && <GlassLens radius={radius} pressed={down} />}
-      {children}
+      {lens ? <Face>{children}</Face> : children}
     </motion.button>
   );
 }
@@ -112,7 +117,7 @@ export function Glass({
       {...p.handlers}
     >
       {lens && <GlassLens radius={radius} pressed={down} />}
-      {children}
+      {lens && (typeof children === 'string' || typeof children === 'number') ? <span className="relative z-[1]">{children}</span> : children}
     </Tag>
   );
 }

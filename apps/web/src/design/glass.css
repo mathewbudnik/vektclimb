@@ -48,14 +48,13 @@
   border-radius: inherit;
   pointer-events: none;
   z-index: 1;
-  background: radial-gradient(circle at var(--px, 50%) var(--py, 50%), var(--gk-finger), transparent 62%);
+  background: radial-gradient(circle at var(--px, 50%) var(--py, 50%), var(--gk-finger), rgb(255 255 255 / 0) 62%);
   opacity: 0;
   transition: opacity 220ms;
 }
 .vekt-glass[data-pressed],
 .vekt-glass-m[data-pressed] {
   background-color: var(--gk-fill-press);
-  box-shadow: var(--gk-lift-press);
 }
 .vekt-glass[data-pressed]::after,
 .vekt-glass-m[data-pressed]::after {
@@ -94,7 +93,6 @@
   position: absolute !important;
   inset: 0;
   pointer-events: none;
-  z-index: 0;
 }
 [data-glass-lens][data-refract='false'] {
   background-color: var(--gk-lens-fallback) !important;

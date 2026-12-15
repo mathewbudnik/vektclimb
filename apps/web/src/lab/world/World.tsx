@@ -173,7 +173,7 @@ function Glass({ name, anchor, size, side, children }: { name: string; anchor: P
   return (
     <motion.div
       data-panel={name}
-      className="vekt-glass pointer-events-auto absolute flex flex-col justify-center gap-1.5 rounded-[20px] px-4 py-3.5 text-fg"
+      className="vekt-petal-glass pointer-events-auto absolute flex flex-col justify-center gap-1.5 rounded-[20px] px-4 py-3.5 text-fg"
       style={{ left, top, width: w, minHeight: side === 'above' ? h : undefined, transformOrigin: origin, zIndex: 10 }}
       initial={{ opacity: 0, scale: 0.8 }}
       animate={{ opacity: 1, scale: 1 }}
@@ -372,7 +372,7 @@ function Overlay({ scene, logs, pulse, hot, panel, moving, today }: { scene: Wor
       {places.map((p) => (
         // A 44 px touch target; the disc itself is smaller while the whole gym is in view, so it covers no wall.
         <div key={p.id} data-place={p.id} className="pointer-events-auto absolute grid size-11 -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center" style={{ left: p.at[0], top: p.at[1], zIndex: 6 }}>
-          <span className={`vekt-glass grid place-items-center rounded-full text-fg ${near ? 'size-11' : 'size-8'} ${p.id === 'you' ? (near ? 'text-[17px]' : 'text-[14px]') : ''}`}>
+          <span className={`vekt-petal-glass grid place-items-center rounded-full text-fg ${near ? 'size-11' : 'size-8'} ${p.id === 'you' ? (near ? 'text-[17px]' : 'text-[14px]') : ''}`}>
             {placeIcon(p.id, p.id === 'you' ? 'size-6' : near ? 'size-[22px]' : 'size-[17px]')}
           </span>
           {near && (
@@ -634,7 +634,7 @@ function Control({ kind, onClose, onHome }: { kind: 'back' | 'close' | null; onC
             type="button"
             data-control={kind}
             aria-label={kind === 'back' ? 'Whole gym' : 'Close'}
-            className="vekt-glass pointer-events-auto grid size-12 cursor-pointer place-items-center rounded-full text-fg"
+            className="vekt-petal-glass pointer-events-auto grid size-12 cursor-pointer place-items-center rounded-full text-fg"
             initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 18, transition: { duration: 0.14 } }}
