@@ -6,8 +6,8 @@
 // colour and grade come from the day's plan. The slot's Move left, Move right and Release sit in ⋮. Swap and Change
 // (round 4) open over this sheet; when one lands, this sheet stays open showing the new pair, with unsaved taps kept.
 import { useEffect, useState } from 'react';
+import { RemixIcon } from '../design/remixIcons';
 import { STATUS_NAMES, type SetterClimb } from '@vekt/shared';
-import { pill } from '../design/pill';
 import { openingAngle } from '../map/camera';
 import { useGymTags } from './apiTags';
 import { SetterError, myStaffId, useRefreshSetter, useSetterClimb, useSetterGym, useSetterMe, useSetterWall, wallLabel } from './api';
@@ -16,7 +16,7 @@ import { afterSwap, doneEdit, heldBy, isDirty, spotOf } from './entry';
 import { notYoursLine } from './wallList';
 import { climbName, gradeLabel } from './grades';
 import { useWallKind } from './apiRopes';
-import { primary } from './SetterShell';
+import { Btn } from './fields';
 import { Sheet } from './Sheet';
 import { ClimbRows, ClimbTop, type MenuItem, type SetField } from './climb/ClimbRows';
 import { ClimbMedia } from './media/ClimbMedia';
@@ -136,24 +136,23 @@ export function EntrySheet({ slug, climbId, onClose, slot }: Props) {
     <div className="flex flex-col gap-2" role="alert">
       <p className="text-[15px] font-semibold">Close without saving?</p>
       <div className="flex gap-2">
-        <button type="button" className={`${pill} flex-1`} onClick={() => setConfirming(false)}>
+        <Btn className="flex-1" onClick={() => setConfirming(false)}>
           Keep editing
-        </button>
-        <button type="button" className={`${pill} flex-1`} onClick={onClose}>
+        </Btn>
+        <Btn kind="danger" className="flex-1" onClick={onClose}>
           Close
-        </button>
+        </Btn>
       </div>
     </div>
   ) : (
     <div className="flex gap-2">
-      <button type="button" className={pill} onClick={requestClose}>
-        {editable ? 'Cancel' : 'Close'}
-      </button>
+      <Btn onClick={requestClose}>{editable ? 'Cancel' : 'Close'}</Btn>
       <CameraButton slug={slug} climb={c} readOnly={!editable} />
       {editable && (
-        <button type="button" className={`${primary} flex-1`} disabled={busy} onClick={() => void done()}>
+        <Btn kind="fill" className="flex-1" disabled={busy} onClick={() => void done()}>
+          <RemixIcon name="check" className="size-5" />
           Done
-        </button>
+        </Btn>
       )}
     </div>
   );
