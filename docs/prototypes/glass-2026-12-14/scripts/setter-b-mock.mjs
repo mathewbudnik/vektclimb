@@ -202,6 +202,8 @@ function answer(path, q) {
   if (path === '/gyms/sst/contacts') return { contacts: [{ id: 'k1', firstName: 'Dana', lastName: 'Ruiz', email: 'dana@example.com', role: 'Gym manager' }, { id: 'k2', firstName: 'Lee', lastName: 'Park', email: 'lee@example.com', role: 'Owner' }] };
   if (path === '/gyms/sst/auto-reports') return { configs: [{ id: 'ar1', name: 'Monthly setting report', period: 'month', contactIds: ['k1'], runs: [{ id: 'run1', from: plusDays(-44), to: plusDays(-14), createdAt: ago(13), sent: true, sendNote: null }] }] };
   if (path === '/gyms/sst/notices') return notices();
+  if (path === '/gyms/sst/clashes') return [{ a: 'co-red', b: 'co-grn', reason: 'red-green' }, { a: 'co-blk', b: 'co-pur', reason: 'dark' }];
+  if (path === '/gyms/sst/setters') return { setters: STAFF.slice(0, 4).map((s, i) => ({ staffId: s.id, name: s.name, onTeam: true, cells: [0, 1, 2, 3, 4, 5, 6].map((g) => ({ kind: 'boulder', grade: g, colorId: colorFor(g), count: 1 + ((g * 3 + i * 5) % 6), gems: g === 2 + i ? 1 : 0 })) })).concat([{ staffId: 'st-old', name: 'Riley', onTeam: false, cells: [{ kind: 'boulder', grade: 3, colorId: 'co-blu', count: 4, gems: 0 }] }]) };
   if (path === '/push/settings') return { off: ['warning'], devices: 0, webKey: null };
   if (path === '/media/status') return { enabled: false };
   if ((m = path.match(/^\/gyms\/sst\/day\/([\d-]+)\/ready$/))) return ready(m[1]);

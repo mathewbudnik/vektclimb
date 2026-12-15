@@ -13,7 +13,8 @@ const PORT = process.env.PORT ?? '5308';
 const OUT = process.env.OUT ?? `${ROOT}/docs/prototypes/glass-2026-12-14/setter-b`;
 fs.mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const click = (sel) => async (p) => { await p.locator(sel).first().click(); await sleep(700); };
+const click = (sel) => async (p) => { await p.locator(sel).first().click({ timeout: 8000 }); await sleep(700); };
+const seq = (...acts) => async (p) => { for (const a of acts) await a(p); };
 const scroll = (y) => async (p) => { await p.evaluate((y) => { const el = [...document.querySelectorAll('*')].find((e) => e.scrollHeight > e.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(e).overflowY)); (el ?? document.scrollingElement).scrollTo(0, y); }, y); await sleep(500); };
 
 const SHOTS = {
@@ -21,12 +22,15 @@ const SHOTS = {
   'kit-open': { url: '/lab/preview/setter-b?s=kit', act: click('[aria-expanded="false"]') },
   entry: { url: `/lab/preview/setter-b?s=entry&c=${ENTRY_CLIMB}` },
   tags: { url: '/lab/preview/setter-b?s=tags' },
+  swap: { url: `/lab/preview/setter-b?s=swap&c=${ENTRY_CLIMB}&d=${TODAY}` },
+  change: { url: `/lab/preview/setter-b?s=change&c=${ENTRY_CLIMB}&d=${TODAY}` },
+  'change-colour': { url: `/lab/preview/setter-b?s=change&c=${ENTRY_CLIMB}&d=${TODAY}`, act: click('[aria-expanded="false"]') },
   manage: { url: '/setter/sst/manage' },
   tasks: { url: '/setter/sst/tasks' },
-  'tasks-add': { url: '/setter/sst/tasks', act: scroll(900) },
+  'tasks-add': { url: '/setter/sst/tasks', act: click('button:has-text("Add a task")') },
   plan: { url: `/setter/sst/plan?date=${TODAY}` },
-  'plan-list': { url: `/setter/sst/plan?date=${TODAY}`, act: click('button[aria-pressed="false"]:has-text("List")') },
-  reset: { url: '/setter/sst/wall/sst-w4505/reset' },
+  'plan-list': { url: `/setter/sst/plan?date=${TODAY}`, act: seq(click('[role="tab"]:has-text("Walls")'), click('button[aria-pressed="false"]:has-text("List")')) },
+  reset: { url: '/setter/sst/wall/sst-w4497/reset' },
   assignment: { url: `/setter/sst/assignment?date=${TODAY}` },
   calendar: { url: '/setter/sst/calendar' },
   targets: { url: '/setter/sst/targets' },
@@ -40,13 +44,22 @@ const SHOTS = {
   'new-wall': { url: '/setter/sst/walls/new' },
   settings: { url: '/setter/sst/settings' },
   setters: { url: '/setter/sst/setters' },
-  cards: { url: '/setter/sst/cards' },
+  cards: { url: '/setter/sst/cards?wall=sst-w4497&set=current' },
   export: { url: '/setter/sst/export' },
   'climber-view': { url: '/setter/sst/climber-view' },
   'gym-menu': { url: '/setter/sst/gym-menu' },
   contacts: { url: '/setter/sst/contacts' },
   'auto-reports': { url: '/setter/sst/auto-reports' },
   fix: { url: `/setter/sst/fix/${TODAY}` },
+  // the edit sheets that replaced the nested in-card forms
+  'targets-wall': { url: '/setter/sst/targets', act: click('button[aria-label^="Edit "]') },
+  'colours-edit': { url: '/setter/sst/colors', act: click('button[aria-label^="Edit "]') },
+  'tag-edit': { url: '/setter/sst/tags', act: click('button[aria-label^="Edit "]') },
+  'walls-actions': { url: '/setter/sst/walls', act: click('button[aria-label$=": actions"]') },
+  // desktop width, one DPR
+  'reports-wide': { url: '/setter/sst/reports', w: 1280, h: 800 },
+  'calendar-wide': { url: '/setter/sst/calendar', w: 1280, h: 800 },
+  'colours-edit-wide': { url: '/setter/sst/colors', act: click('button[aria-label^="Edit "]'), w: 1280, h: 800 },
 };
 
 const want = process.argv.slice(2);
@@ -65,7 +78,7 @@ try {
     await page.waitForLoadState('networkidle').catch(() => undefined);
     await page.evaluate(() => document.fonts.ready);
     await sleep(1200);
-    if (s.act) await s.act(page);
+    if (s.act) await s.act(page).catch((e) => errors.push(`act failed: ${String(e).split('\n')[0].slice(0, 160)}`));
     await sleep(500);
     const note = await page.evaluate(() => (document.body.innerText.match(/[^\n]*(didn.t load|don.t have access|doesn.t exist|No preview)[^\n]*/) ?? [''])[0]);
     const file = `${OUT}/${name}.jpg`;
