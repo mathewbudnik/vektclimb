@@ -492,8 +492,10 @@ const shots = {
     await sleep(900);
     facts.push(`lists: detent ${await s.page.locator('[data-sheet="climb"]').getAttribute('data-detent')} · Warm-ups now ${lists[1].has ? 'has it' : 'not'} · checked rows ${await s.page.locator('[data-sheet-lists] [aria-pressed="true"]').count()}`);
     const a = await shot(s.page, 'build-lists');
+    const detent = () => s.page.locator('[data-sheet="climb"]').getAttribute('data-detent');
     await s.page.locator('[data-sheet="climb"] [data-control="back"]').click();
     await sleep(800);
+    facts.push(`Back from lists: detent ${await detent()}`);
     await more('report');
     await s.page.locator('[data-row="reason-loose_hold"]').click();
     await s.page.locator('[data-report-form] textarea').fill('The blue sloper by the start turns.');
@@ -506,7 +508,25 @@ const shots = {
     await sleep(600);
     facts.push(`report sent: ${JSON.stringify(reports)}`);
     const d = await shot(s.page, 'build-report-sent');
+    await s.page.locator('[data-control="report-done"]').click();
+    await sleep(900);
+    facts.push(`Done after the report: detent ${await detent()}, sheet on "${await s.page.locator('[data-sheet="climb"] h2').first().textContent()}"`);
     await s.ctx.close();
+    // The same form at desktop width.
+    const wide = await open(`/lab/preview/climb?c=${COMP.id}`, { week: { [COMP.id]: 6 }, w: 1280, h: 800 });
+    await wide.page.waitForSelector('[data-sheet="climb"] [data-climb-sheet]');
+    await sleep(2600);
+    await wide.page.locator('[data-sheet="climb"] [data-control="more"]').click();
+    await sleep(700);
+    await wide.page.locator('[data-menu-row="report"]').click();
+    await sleep(1100);
+    await wide.page.locator('[data-row="reason-wrong_info"]').click();
+    await sleep(500);
+    const wideSend = await wide.page.locator('[data-control="report-send"]').boundingBox();
+    facts.push(`desktop report: Send at y ${Math.round(wideSend.y)}..${Math.round(wideSend.y + wideSend.height)} of 800`);
+    await wide.page.screenshot({ path: `${OUT}/17-desktop-report.jpg`, type: 'jpeg', quality: 70 });
+    console.log(`17-desktop-report.jpg ${Math.round(fs.statSync(`${OUT}/17-desktop-report.jpg`).size / 1024)} KB`);
+    await wide.ctx.close();
     const out = await buildSheet(COMP, { week: { [COMP.id]: 6 }, signedIn: false });
     await out.page.locator('[data-control="log"]').click();
     await sleep(900);
