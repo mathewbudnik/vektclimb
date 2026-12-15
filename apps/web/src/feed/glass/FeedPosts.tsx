@@ -8,7 +8,7 @@ import type { FeedPerson, MilestoneCard, ReactionTally, SessionCard, TogetherCar
 import { useState, type ReactNode } from 'react';
 import { haptic } from '../../design/haptics';
 import { RemixIcon } from '../../design/remixIcons';
-import { SheetRows } from '../../design/sheetKit';
+import { rowLight, SheetRows } from '../../design/sheetKit';
 import { follow, reactFeed } from '../api';
 import { milestoneTitle } from '../cards/MilestoneCard';
 import { GYM_TZ, gymName, patchCard } from '../cards/parts';
@@ -17,7 +17,7 @@ import { togetherNames } from '../cards/TogetherCard';
 import { feedRespectCache, respectCount, respected, toggleRespect, type RespectCache } from '../Respect';
 import { feedKey, useFeed } from '../useFeed';
 import { byDay, commentsLine, congratsLine, glassCards, rowTime, sendsLine, type GlassCard } from './feedItems';
-import { ACCENT, Caption, GlassAvatar, GradeChip, Quiet, Retry, ROW, rowLight, SmallTile } from './parts';
+import { ACCENT, Caption, GlassAvatar, GradeChip, Quiet, Retry, ROW, SmallTile } from './parts';
 
 /** One post: a grouped-list block, like the kit's SheetRows. */
 const POST = 'overflow-hidden rounded-[14px] bg-white/[0.06]';
