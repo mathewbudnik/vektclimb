@@ -174,6 +174,56 @@ test("a real touch on a mark: the mark goes, a sheet comes up over it, the lift 
   await expect.poll(() => hud(page), { timeout: 3000 }).toEqual({ calm: 'true', dock: '1' });
 });
 
+/**
+ * A mouse drag, so no new touch goes down (a new first touch lets go of every older touch, which would hide a lift the map
+ * never heard; a mouse is another kind of pointer and lets go of none): it must pan as one pointer. A touch the map still
+ * thinks is down makes it a two-pointer pinch about that touch.
+ */
+async function mousePanIsOnePointer(page: Page, from: P) {
+  const before = await wallBox(page);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  for (let i = 1; i <= 12; i++) {
+    await page.mouse.move(from.x + 3 * i, from.y);
+    await page.waitForTimeout(30);
+  }
+  await page.mouse.up();
+  await page.waitForTimeout(700);
+  const after = await wallBox(page);
+  const got = { dx: Math.round(after.x - before.x), dy: Math.round(after.y - before.y), scale: +(after.w / before.w).toFixed(3) };
+  expect(got.scale, JSON.stringify(got)).toBe(1);
+  expect(Math.abs(got.dx - 36), JSON.stringify(got)).toBeLessThanOrEqual(1);
+  expect(Math.abs(got.dy), JSON.stringify(got)).toBeLessThanOrEqual(1);
+}
+
+for (const to of ['under', 'removed'] as const) {
+  test(`with no touch after it, a lift sent ${to === 'under' ? 'to a sheet over the point' : 'to the removed mark'} is heard`, async ({ page }) => {
+    await serve(page);
+    const { start } = await open(page);
+    const at = (await downOnMark(page, 905))!;
+    expect(at).not.toBeNull();
+    await page.waitForTimeout(60);
+    await removeAndCover(page, at);
+    await page.waitForTimeout(60);
+    await lift(page, to, 'pointerup', 905, at);
+    await mousePanIsOnePointer(page, start);
+  });
+}
+
+test('with no touch after it, the browser lift that lands on a sheet over a removed mark is heard', async ({ page }) => {
+  await serve(page);
+  const { cdp, start } = await open(page);
+  const at = (await markPoint(page))!;
+  expect(at).not.toBeNull();
+  await touch(cdp, 'touchStart', [at]);
+  await page.waitForTimeout(80);
+  await removeAndCover(page, at);
+  await page.waitForTimeout(60);
+  await touch(cdp, 'touchEnd', []);
+  await page.evaluate(() => document.querySelector('[data-test-cover]')?.remove());
+  await mousePanIsOnePointer(page, start);
+});
+
 test('a finger whose lift never comes is let go when the next first finger goes down', async ({ page }) => {
   await serve(page);
   const { cdp, start, control } = await open(page);
