@@ -4,6 +4,7 @@ import { FloorLayer, MapPatterns, transformOf } from './GymMap';
 import { GYM_SHEET_FRAC } from './GymSheet';
 import { DEFAULT_ANGLE } from './camera';
 import { GRID, RESERVE_BOTTOM, project, viewsFor } from './geometry';
+import { mapFirstOn } from './mapFirst';
 import type { Pt } from './model';
 
 export { BUNDLED_FLOOR };
@@ -50,13 +51,15 @@ export function FloorOnly({ floor }: { floor: BundledFloor }) {
   const zones = useMemo(() => floor.zones.map((zone, i) => ({ id: `zone-${i}`, zone })), [floor]);
   const emphasis = useMemo(() => new Map<string, 'hover' | 'muted'>(), []);
   const liveRef = useRef<((a: number | null) => void) | null>(null);
+  // The map-first map's floor (HybridFloor) while it loads, so the floor does not change look when the walls arrive.
+  const hybrid = useMemo(mapFirstOn, []);
   return (
     <div ref={box} data-floor-only aria-hidden="true" className="absolute inset-0 overflow-hidden">
       {view && (
         <svg className="absolute inset-0 size-full overflow-visible" style={{ ['--ik' as string]: String(1 / view.k) }}>
           <MapPatterns k={view.k} />
           <g transform={transformOf(view)}>
-            <FloorLayer floor={floor.plate} lines={floor.lines} walls={zones} emphasis={emphasis} dimmed={false} areaDim={false} angle={floor.angle ?? DEFAULT_ANGLE} liveRef={liveRef} />
+            <FloorLayer floor={floor.plate} lines={floor.lines} walls={zones} emphasis={emphasis} dimmed={false} areaDim={false} angle={floor.angle ?? DEFAULT_ANGLE} liveRef={liveRef} hybrid={hybrid} />
           </g>
         </svg>
       )}
@@ -66,6 +69,8 @@ export function FloorOnly({ floor }: { floor: BundledFloor }) {
 
 /** The same place the gym sheet takes: under the map on a phone, down the right edge on a wide screen. */
 export function StatePanel({ name, busy, children }: { name: string; busy?: boolean; children?: React.ReactNode }) {
+  // Map-first: the glass type scale's title weight (800), at this panel's size.
+  const glass = useMemo(mapFirstOn, []);
   return (
     <section
       aria-label="Gym"
@@ -73,7 +78,7 @@ export function StatePanel({ name, busy, children }: { name: string; busy?: bool
       className="absolute inset-x-0 bottom-0 z-10 flex h-[40%] flex-col border-t border-hair-strong bg-tile lg:inset-y-0 lg:right-0 lg:left-auto lg:h-auto lg:w-[440px] lg:border-t-0 lg:border-l"
     >
       <header className="shrink-0 px-4 pt-3 pb-2 lg:px-6 lg:pt-6">
-        <h2 className="text-[22px] leading-[1.2] font-semibold">{name}</h2>
+        <h2 className={glass ? 'type-title text-[22px] leading-[1.2]' : 'text-[22px] leading-[1.2] font-semibold'}>{name}</h2>
         {children}
       </header>
     </section>
