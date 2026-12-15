@@ -43,8 +43,13 @@ const INK = '#F2F2F3';
 const HALO_COLOUR = '#121214';
 const HALO = `0 0 3px ${HALO_COLOUR}, 0 0 3px ${HALO_COLOUR}, 0 1px 6px ${HALO_COLOUR}`;
 
-export function WallNames({ payload, overlay, layout }: { payload: GymPayload; overlay: MapOverlay; layout?: RowLayout | null }) {
-  const { view, size, level, turning, painted } = overlay;
+export type NameLabel = { key: string; wallId: string | null; name: string; at: Pt };
+/** A name's box on screen (the text and its padding), for what has to keep clear of it (the zone counts). */
+export const nameBox = (l: NameLabel): Box => [l.at[0] - labelWidth(l.name) / 2, l.at[1] - LABEL_H / 2, l.at[0] + labelWidth(l.name) / 2, l.at[1] + LABEL_H / 2];
+
+/** The names that fit, where they go. */
+export function useWallLabels({ payload, overlay, layout }: { payload: GymPayload; overlay: MapOverlay; layout?: RowLayout | null }): NameLabel[] {
+  const { view, size, level, painted } = overlay;
   const slug = payload.gym.slug as GymSlug;
   const structure = useMemo(() => new Map(payload.walls.map((w) => [w.id, structureOf(slug, plasticName(w.name)).name])), [payload, slug]);
   const count = useMemo(() => {
@@ -55,7 +60,7 @@ export function WallNames({ payload, overlay, layout }: { payload: GymPayload; o
   // Piece names once the camera has come in; at the gym view one name per structure.
   const pieces = level !== 'gym';
 
-  const labels = useMemo(() => {
+  return useMemo<NameLabel[]>(() => {
     // In the payload's order, as the lab walks them (the paint order puts the far walls first, which names a different set).
     const order = new Map(payload.walls.map((w, i) => [w.id, i]));
     const walls: GymWall[] = painted.map((p) => p.wall).sort((a, b) => order.get(a.id)! - order.get(b.id)!);
@@ -87,7 +92,10 @@ export function WallNames({ payload, overlay, layout }: { payload: GymPayload; o
       return [{ key, wallId: pieces ? key : null, name, at }];
     });
   }, [pieces, payload, painted, view, size, structure, count, layout]);
+}
 
+export function WallNames({ overlay, labels }: { overlay: MapOverlay; labels: NameLabel[] }) {
+  const { level, turning } = overlay;
   if (turning) return null;
   return (
     <div data-wall-names={level}>

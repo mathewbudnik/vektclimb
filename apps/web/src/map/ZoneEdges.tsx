@@ -5,39 +5,34 @@ import type { GymPayload, GymSlug } from '@vekt/shared';
 import { useMemo } from 'react';
 import { project } from './geometry';
 import type { MapOverlay } from './GymMap';
-import { toScreen, type Pt } from './model';
+import { placeCounts, type Zone } from './countPlacement';
+import { toScreen, type Box, type Pt } from './model';
 import { zoneEdges, type ZoneEdge } from './zoneEdgeGeometry';
 
 // A halo in the page colour, so a count reads over the wall's print on either page.
 const HALO = '0 0 3px var(--bg), 0 0 3px var(--bg), 0 1px 5px var(--bg)';
-/** A count sits this far above its segment, and is dropped when it would land within this box of one already placed. */
-const LIFT = 11;
-const CLASH: Pt = [22, 15];
 /** Zones with climbs, in the payload's order: where two counts would touch, the first keeps its number (as the lab's R5 does). */
 export const withClimbs = <T extends { e: { count: number } }>(zones: T[]): T[] => zones.filter(({ e }) => e.count > 0);
 
-/** The counts that fit: the first at each spot wins, and the rest are left out (their wall tops still show). */
-export function keepCounts<T extends { at: Pt }>(tags: T[]): T[] {
-  const kept: T[] = [];
-  for (const t of tags) if (kept.every((k) => Math.abs(k.at[0] - t.at[0]) >= CLASH[0] || Math.abs(k.at[1] - t.at[1]) >= CLASH[1])) kept.push(t);
-  return kept;
-}
-
-export function ZoneEdges({ payload, overlay }: { payload: GymPayload; overlay: MapOverlay }) {
+/** `names`: the wall names' boxes, which a count keeps clear of (countPlacement.ts). */
+export function ZoneEdges({ payload, overlay, names = [] }: { payload: GymPayload; overlay: MapOverlay; names?: Box[] }) {
   const edges = useMemo<ZoneEdge[]>(() => zoneEdges(payload.gym.slug as GymSlug, payload.walls, payload.climbs), [payload]);
-  const { view, angle, level, turning } = overlay;
+  const { view, angle, level, turning, painted } = overlay;
   // A tap on a count closes in on its wall (data-zoom-wall; GymMap's onZoom), and carries its zone for the log flow.
   const zoneOf = useMemo(() => new Map(payload.walls.flatMap((w) => (w.regionId ? [[w.id, w.regionId] as const] : []))), [payload]);
+  // Where each count sits (countPlacement.ts): beside its zone's top edge, clear of every wall top, name and other count.
   // Nothing is projected while the map turns: the drawing would be stale anyway.
-  const drawn = useMemo(() => {
-    if (turning) return [];
+  const tags = useMemo(() => {
+    // Counts wait for the gym view: closer in, the climbs themselves (or a zone's own count) are on screen.
+    if (turning || level !== 'gym') return [];
     const at = project({ angle });
     const sc = ([x, y, z]: [number, number, number]) => toScreen(view, at(x, y, z));
-    return edges.map((e) => ({ e, mid: sc(e.mid) }));
-  }, [edges, view, angle, turning]);
-  if (drawn.length === 0) return null;
-  // Counts wait for the gym view: closer in, the climbs themselves (or a zone's own count) are on screen.
-  const tags = level === 'gym' ? keepCounts(withClimbs(drawn).map(({ e, mid }) => ({ e, at: [mid[0], mid[1] - LIFT] as Pt }))) : [];
+    const zones = withClimbs(edges.map((e) => ({ e }))).map(({ e }): Zone & { e: ZoneEdge } => ({ e, id: e.wallId, text: String(e.count), lines: e.lines.map((l) => l.map(sc)) }));
+    const caps = painted.flatMap((p) => p.faces.filter((f) => f.cap && !f.hidden).map((f) => f.pts.map(([x, y]): Pt => [x * view.k + view.x, y * view.k + view.y])));
+    const placed = placeCounts(zones, caps, names);
+    return zones.flatMap((z) => (placed.has(z.id) ? [{ e: z.e, at: placed.get(z.id)! }] : []));
+  }, [edges, view, angle, level, turning, painted, names]);
+  if (turning) return null;
   return (
     <div data-zone-edges={level}>
       {tags.map(({ e, at }) => (

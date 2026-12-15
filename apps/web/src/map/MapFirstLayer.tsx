@@ -9,7 +9,7 @@ import type { MapOverlay } from './GymMap';
 import { HeatCanvas, type HeatPrint } from './HeatCanvas';
 import { MINE_INK, MINE_WEIGHT, POPULARITY_HALO_INK, heatBox, infrared, spotsOf, stretchHeat, type MapLayer } from './mapLayers';
 import { CLIMBS_K } from './rowLayout';
-import { WallNames } from './WallNames';
+import { WallNames, nameBox, useWallLabels } from './WallNames';
 import { ZoneEdges } from './ZoneEdges';
 
 type Props = {
@@ -59,12 +59,13 @@ export function MapFirstLayer({ payload, overlay, rows, focus, selected, hot, se
       halo: layout ? { marks, markD: Math.min(24, Math.max(5.5, overlay.view.k * MARK_PER_K)), ink } : null,
     };
   }, [heat, layer, spots, box, layout, overlay.view.k]);
+  const labels = useWallLabels({ payload, overlay: o, layout });
   const picked = useMemo(() => (layer === 'mine' ? (sent ?? new Set<string>()) : layer === 'projects' ? (projects ?? new Set<string>()) : layer === 'friends' ? new Set(Object.keys(friends ?? {})) : null), [layer, sent, projects, friends]);
   return (
     <>
       {print && !o.turning && <HeatCanvas view={o.view} size={o.size} angle={o.angle} painted={o.painted} print={print} />}
-      <ZoneEdges payload={payload} overlay={o} />
-      <WallNames payload={payload} overlay={o} layout={layout} />
+      <ZoneEdges payload={payload} overlay={o} names={labels.map(nameBox)} />
+      <WallNames overlay={o} labels={labels} />
       {rows && <ClimbRows payload={payload} overlay={o} layout={layout} selected={selected} hot={hot} sent={sent} flashed={flashed} picked={picked} friends={layer === 'friends' ? friends : undefined} />}
     </>
   );
