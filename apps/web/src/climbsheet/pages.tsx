@@ -19,7 +19,7 @@ import { ListRows } from '../lists/AddToList';
 import { holdLook } from '../map/holdLook';
 import { useTry } from '../projects/useClimbState';
 import { colourName, gradeText } from './climbFacts';
-import { BlockForm, PAIR, RED, ReportForm } from './forms';
+import { BlockForm, FIELD, PAIR, RED, ReportForm } from './forms';
 
 export type CommentStep = 'delete' | 'reportComment' | 'reportClimber' | 'block';
 
@@ -106,7 +106,7 @@ function Composer({ thread }: { thread: Thread }) {
         maxLength={COMMENT_MAX}
         placeholder="Add a comment"
         onChange={(e) => setComposer((c) => editedComposer(c, e.target.value))}
-        className="w-full resize-none rounded-[14px] bg-white/[0.06] px-4 py-3 text-[16px] leading-[1.4] text-fg placeholder:text-[#8E8D95] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30"
+        className={`${FIELD} resize-none py-3 leading-[1.4]`}
       />
       {error && (
         <p role="alert" className="text-[13px]">
@@ -264,7 +264,7 @@ function DeleteStep({ comment, thread, onDone }: { comment: ClimbComment; thread
         <GlassTile name="delete" label="Delete comment" onTap={() => void remove()} className={`${PAIR} ${busy ? 'opacity-40' : ''}`} style={RED}>
           Delete
         </GlassTile>
-        <GlassTile name="keep" label="Keep comment" onTap={onDone} className="h-[50px] rounded-full text-[16px] font-semibold">
+        <GlassTile name="keep" label="Keep comment" onTap={onDone} className={PAIR}>
           Keep
         </GlassTile>
       </div>
