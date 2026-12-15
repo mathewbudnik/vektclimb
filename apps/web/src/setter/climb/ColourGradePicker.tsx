@@ -30,11 +30,15 @@ export const colourShort = (name: string): string => {
 const circle =
   'vekt-glass grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-[12px] font-semibold text-[#B9B8C0] active:!bg-[var(--gk-fill-press)] disabled:cursor-default disabled:opacity-40 aria-pressed:!bg-[#F2F2F3] aria-pressed:!text-[#121214]';
 
+// Each row scrolls sideways, which clips what spills past it: the glass lift (a 40 px shadow) would end in a hard dark
+// band under the row, so the row's controls get a short lift that fits inside its padding.
+const row = '-mx-1 -my-0.5 flex gap-2 overflow-x-auto px-1 py-2 [--gk-lift:0_2px_6px_rgb(0_0_0/0.35)] [scrollbar-width:none] lg:flex-wrap lg:overflow-visible';
+
 export function ColourGradePicker({ colors, kind, colorId, grade, onColor, onGrade, disabled = false }: Props) {
   const grades: (number | null)[] = [null, ...gradesFor(kind)];
   return (
     <fieldset className="flex min-w-0 flex-col gap-3" disabled={disabled}>
-      <div role="group" aria-label="Colour" className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1.5 [scrollbar-width:none] lg:flex-wrap lg:overflow-visible">
+      <div role="group" aria-label="Colour" className={row}>
         <button
           type="button"
           aria-pressed={colorId === null}
@@ -64,7 +68,7 @@ export function ColourGradePicker({ colors, kind, colorId, grade, onColor, onGra
           </button>
         ))}
       </div>
-      <div role="group" aria-label="Grade" className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1.5 [scrollbar-width:none] lg:flex-wrap lg:overflow-visible">
+      <div role="group" aria-label="Grade" className={row}>
         {grades.map((n) => (
           <button
             key={n ?? 'none'}
