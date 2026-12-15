@@ -2,7 +2,7 @@
 // its sheet (edit, remove); a last row opens the same sheet to add one. Nothing is sent yet.
 import { useParams } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { Contact, NewContact } from '@vekt/shared';
 import { RemixIcon } from '../../design/remixIcons';
 import { SheetRow } from '../../design/sheetKit';
@@ -30,6 +30,8 @@ export function ContactSheet({ slug, contact, onClose }: { slug: string; contact
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The footer's button submits the form from outside it, so Enter in a field saves, as it did before the sheet.
+  const formId = useId();
   const name = contact ? fullName(contact) : '';
   const ok = draft.firstName.trim() !== '' && draft.email.trim() !== '';
   const run = async (job: () => Promise<unknown>) => {
@@ -51,13 +53,13 @@ export function ContactSheet({ slug, contact, onClose }: { slug: string; contact
       label={contact ? `Contact ${name}` : 'Add a contact'}
       onClose={onClose}
       footer={
-        <Btn kind="fill" className="w-full" disabled={busy || !ok} onClick={() => void save()}>
+        <Btn kind="fill" type="submit" form={formId} className="w-full" disabled={busy || !ok}>
           {contact ? 'Save' : 'Add'}
         </Btn>
       }
     >
       <h2>{contact ? name : 'Add a contact'}</h2>
-      <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      <form id={formId} className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void save(); }}>
         <Field label="First name"><input className={input} maxLength={40} value={draft.firstName} onChange={set('firstName')} /></Field>
         <Field label="Last name"><input className={input} maxLength={40} value={draft.lastName} onChange={set('lastName')} /></Field>
         <Field label="Email"><input type="email" className={input} maxLength={120} value={draft.email} onChange={set('email')} /></Field>
