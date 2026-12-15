@@ -1,12 +1,11 @@
-// Small pieces the profile and session sheets share, in the halftone-map mock-up's sheet look (lab/halftone-map/R7.tsx,
+// Small pieces the You and profile sheets share, in the halftone-map mock-up's sheet look (lab/halftone-map/R7.tsx,
 // round 9 at glass strength g=2) on the sheet kit (design/sheetKit.tsx). The kit's SheetRow is always a button with a
-// string title, so read-only rows and rows that lead with a grade squircle are drawn here in the same 50 / 60 px rows.
+// string title, so read-only rows are drawn here in the same 50 / 60 px rows.
 import { accentFor } from '@vekt/shared';
 import { useRouter } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { RemixIcon } from '../design/remixIcons';
 import { GlassTile, SheetHeadButton } from '../design/sheetKit';
-import { squircleLook } from './profileSheet';
 
 /** The gym-level turquoise (owner 2026-12-14): the one accent on You. */
 export const ACCENT = accentFor('turquoise', 'medium');
@@ -28,14 +27,34 @@ export function Initial({ name }: { name: string | null }) {
 /**
  * A sheet page's header: the title and one quiet line, Close at the end; an optional lead (the avatar) before the title.
  * A page pushed inside the sheet has Back in the lead's place, in one row as the climb sheet's pushed pages have it.
- * A person's page (`person`) sets the name and gym as the You sheet's header does (R7's YouSheet, the shell's
- * mapfirst/YouSheet.tsx: the name as a title, type-title at 20 px, weight 800), so You, its Profile row and another
- * climber read as one header; other pages take the sheet title (type-title).
+ * A person's page (`person`) sets the name and gym as R7's You sheet header does (the name as a title, type-title at
+ * 20 px, weight 800), so You and another climber read as one header; other pages take the sheet title (type-title).
+ * `data` lands on the header (the You sheet's `data-you-header`).
  */
-export function PageHeader({ lead, title, sub, person = false, onBack, onClose, children }: { lead?: ReactNode; title: ReactNode; sub?: ReactNode; person?: boolean; onBack?: () => void; onClose: () => void; children?: ReactNode }) {
-  const start = onBack ? <SheetHeadButton name="back" icon="arrowLeftS" label="Back" onTap={onBack} /> : lead;
+export function PageHeader({
+  lead,
+  title,
+  sub,
+  person = false,
+  onBack,
+  backLabel = 'Back',
+  onClose,
+  data,
+  children,
+}: {
+  lead?: ReactNode;
+  title: ReactNode;
+  sub?: ReactNode;
+  person?: boolean;
+  onBack?: () => void;
+  backLabel?: string;
+  onClose: () => void;
+  data?: Record<`data-${string}`, string>;
+  children?: ReactNode;
+}) {
+  const start = onBack ? <SheetHeadButton name="back" icon="arrowLeftS" label={backLabel} onTap={onBack} /> : lead;
   return (
-    <div data-sheet-header>
+    <div data-sheet-header {...data}>
       <div className={`flex gap-3 px-5 pt-3 pb-1 ${start ? 'items-center' : 'items-start'}`}>
         {start}
         <div className="min-w-0 flex-1">
@@ -84,21 +103,15 @@ export function InfoRow({ title, value, sub, data }: { title: ReactNode; value?:
   );
 }
 
-/** The grade in a small squircle filled with the hold colour (the climb sheet's title chip, R7 ClimbSheet). */
-export function GradeSquircle({ grade, hex }: { grade: string; hex: string | null | undefined }) {
+/**
+ * Three large numbers over their labels (R7's You sheet, in the type scale's 800 numerals). `kind` names them:
+ * `data-you-stats` / `data-you-stat` on your own (the You sheet), `data-profile-*` on another climber's.
+ */
+export function BigNumbers({ items, kind = 'profile' }: { items: { key: string; value: string; label: string }[]; kind?: 'you' | 'profile' }) {
   return (
-    <span aria-hidden className="inline-grid h-[26px] min-w-[38px] shrink-0 place-items-center rounded-[9px] px-1.5 text-[14px] font-semibold tabular-nums" style={squircleLook(hex)}>
-      {grade}
-    </span>
-  );
-}
-
-/** Three large numbers over their labels (R7's You sheet, in the type scale's 800 numerals). */
-export function BigNumbers({ items }: { items: { key: string; value: string; label: string }[] }) {
-  return (
-    <div data-profile-stats className="mt-5 grid grid-cols-3 gap-2 px-5">
+    <div {...{ [`data-${kind}-stats`]: '' }} className="mt-5 grid grid-cols-3 gap-2 px-5">
       {items.map((it) => (
-        <div key={it.key} data-profile-stat={it.key} className="min-w-0">
+        <div key={it.key} {...{ [`data-${kind}-stat`]: it.key }} className="min-w-0">
           <div className="type-number truncate">{it.value}</div>
           <div className="type-caption mt-1.5" style={{ color: MUTED }}>
             {it.label}
@@ -130,14 +143,17 @@ export function Retry({ what, onRetry, name }: { what: string; onRetry: () => vo
   );
 }
 
-/** Signed out, or a profile not finished yet: one sentence and the one filled action, to the sign-in flow. */
+/**
+ * Signed out, or a profile not finished yet: one short sentence and the sheet's one filled action, a glass pill to the
+ * sign-in flow (R7's You sheet prompt, left-aligned under the line).
+ */
 export function SignInPrompt({ text, cta }: { text: string; cta: string }) {
   // No router in a bare render (unit tests): the tile is still drawn, it just has nowhere to go.
   const router = useRouter({ warn: false }) as ReturnType<typeof useRouter> | undefined;
   return (
-    <div data-profile-signed-out className="flex flex-col gap-4 px-5 pt-4">
+    <div data-profile-signed-out className="flex flex-col items-start gap-4 px-5 pt-4">
       <p className="type-body max-w-[34ch]">{text}</p>
-      <GlassTile name="sign-in" fill onTap={() => void router?.navigate({ to: '/onboarding' })} className="flex h-[50px] w-full items-center justify-center rounded-full text-[16px] font-semibold">
+      <GlassTile name="sign-in" fill onTap={() => void router?.navigate({ to: '/onboarding' })} className="flex h-[50px] items-center justify-center rounded-full px-7 text-[16px] font-semibold">
         {cta}
       </GlassTile>
     </div>

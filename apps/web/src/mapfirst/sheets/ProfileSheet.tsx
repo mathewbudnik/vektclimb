@@ -1,10 +1,12 @@
-// The map-first profile sheet (2026-12-14, a registry path the shell's sheet host renders over the map). No `userId`:
-// your own profile (level and XP, the numbers, the last 8 weeks, the Climber DNA helix, stats, grades, sessions); with
-// one: that climber's, with Follow. A session row opens the session inside this same sheet, with Back. Render it at the
-// screen root inside <AnimatePresence> (design/sheetKit.tsx GlassSheet). The insides are you/ProfilePage.tsx.
+// The map-first profile sheet (a registry path the shell's sheet host renders over the map). No `userId`: your own
+// profile, which is the You sheet itself (owner 2026-12-15: /profile and the You button show the same sheet; YouSheet
+// renders this with name "you"): level and XP, the numbers, the last 8 weeks, the Climber DNA helix, then Projects,
+// Sessions, Feed, Inbox and Settings. With a `userId` (/climber/$id): that climber's, with Follow. Sessions and a
+// session open inside this same sheet, with Back. Render it at the screen root inside <AnimatePresence>
+// (design/sheetKit.tsx GlassSheet). The insides are you/ProfilePage.tsx and you/SheetPages.tsx.
 import type { Detent } from '../../design/sheetKit';
 import { SheetPages } from '../../you/SheetPages';
 
-export function ProfileSheet({ userId, onClose, detent = 'full' }: { userId?: string; onClose: () => void; detent?: Detent }) {
-  return <SheetPages name="profile" first={{ kind: 'profile', userId }} startDetent={detent} onClose={onClose} />;
+export function ProfileSheet({ userId, onClose, detent = 'full', name = 'profile' }: { userId?: string; onClose: () => void; detent?: Detent; name?: string }) {
+  return <SheetPages name={name} first={{ kind: 'profile', userId }} startDetent={detent} onClose={onClose} />;
 }

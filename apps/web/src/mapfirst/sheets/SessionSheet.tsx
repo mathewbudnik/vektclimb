@@ -1,7 +1,8 @@
-// The map-first session sheet (2026-12-14, a registry path the shell's sheet host renders over the map): one session's
-// day and gym, its numbers and fist bumps, and its climbs as rows with the grade in the hold colour. The climber's row
-// opens their profile inside this same sheet, with Back. Render it at the screen root inside <AnimatePresence>
-// (design/sheetKit.tsx GlassSheet). The insides are sessions/SessionSheetPage.tsx.
+// The map-first session sheet (a registry path the shell's sheet host renders over the map, /session/$id): the one
+// session screen (feed/glass/SessionView.tsx), which the feed sheet and the You sheet's sessions push too. Who climbed it
+// (a tap goes to their profile, /climber/$id), the numbers and fist bumps, the climbs as rows with the grade in the hold
+// colour (your own with Edit and Delete), the comments, and More with the private switch, Report and Block. Render it at
+// the screen root inside <AnimatePresence> (design/sheetKit.tsx GlassSheet).
 import type { Detent } from '../../design/sheetKit';
 import { SheetPages } from '../../you/SheetPages';
 

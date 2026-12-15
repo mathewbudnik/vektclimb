@@ -2,7 +2,6 @@ import type { PlayerSession, Progress, Pyramid } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
 import {
   climberSessionRow,
-  fistBumps,
   gradeLabel,
   hardestGrade,
   levelShare,
@@ -13,7 +12,6 @@ import {
   sendsThisMonth,
   sessionSub,
   shortDay,
-  squircleLook,
   statRows,
   timeOfDay,
   xpToNextLabel,
@@ -121,30 +119,6 @@ describe('dates and times', () => {
   it('gives the start time in the gym timezone', () => {
     // 00:12 UTC on Dec 2 is 6:12 PM on Dec 1 in Houston.
     expect(timeOfDay(Date.UTC(2026, 11, 2, 0, 12), 'America/Chicago')).toBe('6:12 PM');
-  });
-
-  it('counts fist bumps', () => {
-    expect(fistBumps(0)).toBe('0 fist bumps');
-    expect(fistBumps(1)).toBe('1 fist bump');
-    expect(fistBumps(12)).toBe('12 fist bumps');
-  });
-});
-
-describe('grade squircle', () => {
-  it("fills with the hold colour's family and picks a readable text colour", () => {
-    const yellow = squircleLook('#FFFD38');
-    expect(yellow.background).toMatch(/^oklch|^rgb|^#/);
-    expect(yellow.color).toBe('#16141C');
-    expect(squircleLook('#7F0F7E').color).toBe('#F4F3F7');
-  });
-
-  it('gives a black hold a light edge so it shows on the dark sheet', () => {
-    expect(squircleLook('#000000').boxShadow).toMatch(/^inset 0 0 0 1px /);
-    expect(squircleLook('#7F0F7E').boxShadow).toBeUndefined();
-  });
-
-  it('falls back to quiet glass with no colour to read', () => {
-    for (const hex of [null, undefined, '', 'transparent', '#FFF']) expect(squircleLook(hex)).toEqual({ background: 'rgb(255 255 255 / 0.14)', color: '#F2F2F3' });
   });
 });
 
