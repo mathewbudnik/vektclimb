@@ -63,7 +63,7 @@ async function openEntry(page: Page): Promise<Locator> {
   await page.goto(`/setter/sst/wall/${W.id}?set=set-new`);
   await page.locator('[data-climb-card="cl-0"] button').first().click();
   const sheet = sheetOf(page);
-  await expect(sheet.getByRole('button', { name: 'Crimp' })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Crimp', exact: true })).toBeVisible();
   return sheet;
 }
 
@@ -95,8 +95,10 @@ async function watchWhile(page: Page, act: () => Promise<void>) {
 
 test('a climb with a tap not saved asks before it closes, and the sheet stays where it is while it asks', async ({ page }) => {
   const sheet = await openEntry(page);
-  await sheet.getByRole('button', { name: 'Crimp' }).click();
-  await expect(sheet.getByRole('button', { name: 'Crimp' })).toHaveAttribute('aria-pressed', 'true');
+  // One Close in the sheet, its header's: the climb's own × is left out inside a sheet.
+  await expect(sheet.getByRole('button', { name: 'Close', exact: true })).toHaveCount(1);
+  await sheet.getByRole('button', { name: 'Crimp', exact: true }).click();
+  await expect(sheet.getByRole('button', { name: 'Crimp', exact: true })).toHaveAttribute('aria-pressed', 'true');
 
   const ways: [string, () => Promise<void>][] = [
     ['Close', () => sheet.locator('[data-control="close"]').click()],
@@ -110,7 +112,7 @@ test('a climb with a tap not saved asks before it closes, and the sheet stays wh
     expect(seen.maxTop - seen.top0, `${way}: the sheet never moves down`).toBeLessThan(2);
     await expect(sheet.getByRole('alert'), way).toContainText('Close without saving?');
     // The tap is still there.
-    await expect(sheet.getByRole('button', { name: 'Crimp' }), way).toHaveAttribute('aria-pressed', 'true');
+    await expect(sheet.getByRole('button', { name: 'Crimp', exact: true }), way).toHaveAttribute('aria-pressed', 'true');
     await sheet.getByRole('button', { name: 'Keep editing' }).click();
     await expect(sheet.getByRole('alert'), way).toHaveCount(0);
   }
