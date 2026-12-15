@@ -39,7 +39,6 @@ type Props = {
   compact?: boolean;
 };
 
-
 /** Wall height in plan units: the height the climber map stands every wall at (the worker's WALL_HEIGHT). */
 const WALL_HEIGHT = 40;
 const MARGIN = 14;

@@ -1,6 +1,7 @@
 // The gym's tags as rows with a check circle in labelled groups (Plastic's order: Custom, General, Movement, Grip,
 // Footwork, Style), one tap each, each with its icon in its colour: grouped rows, not a wall of chips. Several can be on
-// at once; `single` makes a tap pick just that one (the board's pool sheet). Used by the climb editor and the pool sheet.
+// at once; `single` makes a tap pick just that one (the board's pool sheet). Used by the climb editor, the tag sheet
+// and the pool sheet.
 import type { SetterTag } from '@vekt/shared';
 import { TagBadge } from './TagBadge';
 import { CheckMark, Group, rowButton } from './zone/ZoneParts';
@@ -17,7 +18,6 @@ type Props = {
   /** Only the 18 built-in skills (the board's pool sheet: a slot's single style can't be a gym tag). */
   skillsOnly?: boolean;
 };
-
 
 export function StyleChips({ tags, value, onChange, single = false, disabled = false, warnings = {}, skillsOnly = false }: Props) {
   // Before the gym's tags load, the built-ins, so the dialog is never empty.

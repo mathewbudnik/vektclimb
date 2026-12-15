@@ -3,6 +3,7 @@
 // places: a taken place is filled with its climb's hold colour, where the app has put it on the wall.
 import type { SetterColor, SetterDay } from '@vekt/shared';
 import { sectionPlace } from '@vekt/shared';
+import { RemixIcon } from '../../design/remixIcons';
 import { useSetterGym } from '../api';
 
 type Wall = SetterDay['walls'][number];
@@ -77,7 +78,7 @@ export function SectionStrip({ slug, wall, me, onClaim }: Props) {
                   className={`vekt-press ${base} border-x border-b border-dashed border-hair-strong text-fg-muted`}
                   onClick={() => onClaim(p.stretch)}
                 >
-                  <span className="text-[17px] leading-none font-semibold">+</span>
+                  <RemixIcon name="add" className="size-[18px]" />
                   {dots}
                 </button>
               ) : (
