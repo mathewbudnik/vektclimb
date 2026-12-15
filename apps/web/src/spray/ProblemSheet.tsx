@@ -130,10 +130,13 @@ export function ProblemSheet({ p, card, offline, go, onClose, detent, setDetent,
 
   // A page that ends in a control that commits raises the sheet to full; once no such page is open it goes back.
   const [before, setBefore] = useState<Detent | null>(null);
-  if (before && !nav.stack.some((s) => RAISES.has(s.kind))) {
+  const raised = nav.stack.some((s) => RAISES.has(s.kind));
+  // In an effect, not during render: the detent is the screen's state (GlassProblem), and React refuses a parent's update mid-render.
+  useLayoutEffect(() => {
+    if (!before || raised) return;
     setBefore(null);
     setDetent(before);
-  }
+  }, [before, raised, setDetent]);
   const push = useCallback(
     (s: Sub) => {
       if (RAISES.has(s.kind) && detent !== 'full') {
