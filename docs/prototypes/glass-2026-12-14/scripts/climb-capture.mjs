@@ -37,13 +37,13 @@ const COMMENTS = {
 const json = (r, body, status = 200) => r.fulfill({ status, contentType: 'application/json', body: typeof body === 'string' ? body : JSON.stringify(body) });
 
 /** The climb page the worker would send, from the e2e fixture. */
-function climbPage(id, { youSent = false, flash = false, crowd = { average: 4.2, count: 18 } } = {}) {
+function climbPage(id, { youSent = false, flash = false, crowd = { average: 4.2, count: 18 }, project = false } = {}) {
   const c = GYM.climbs.find((x) => x.id === id);
   const w = GYM.walls.find((x) => x.id === c.wallId);
   const me = youSent ? [{ id: 'u1', name: 'Mathew', at: NOW - 2 * 864e5, flash }] : [];
   return {
     id, gymSlug: 'sst', wallId: c.wallId, wallName: SHOWN[w.name] ?? w.name, grade: c.grade, gradeNumeric: c.gradeNumeric, kind: 'boulder', holdColor: c.holdColor, holdColor2: c.holdColor2,
-    setDate: w.setStartedAt, setters: [], setterTags: [], climberTags: [], crowdGrade: null, sends: 12, recentSenders: me, youSent, youProject: false, live: true,
+    setDate: w.setStartedAt, setters: [], setterTags: [], climberTags: [], crowdGrade: null, sends: 12, recentSenders: me, youSent, youProject: project, live: true,
     rating: { canRate: youSent, canVoteGrade: true, mine: null, stars: null, grade: null },
     crowdStars: crowd,
   };
@@ -55,8 +55,10 @@ const b = await pw.chromium.launch({ args: ['--enable-gpu', '--use-angle=metal',
 /**
  * A fresh context (its own localStorage: the mock-up never sees the map-first switch) with the API mocked.
  * `sent` / `flashed`: climb ids the climber has; `tries`: per climb; `week`: sends this week per climb; `crowd`: crowdStars.
+ * Sends, tries and project taps are kept as the worker keeps them (so the refetches after them agree); `posts` and `puts`
+ * collect what reached /api/log and the project switch. `logFails`: /api/log answers 404.
  */
-async function open(url, { sent = [], flashed = [], tries = {}, week = {}, crowd, w = 390, h = 844, project = [] } = {}) {
+async function open(url, { sent = [], flashed = [], tries = {}, week = {}, crowd, w = 390, h = 844, project = [], posts = [], puts = [], logFails = false } = {}) {
   const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: w < 600 ? 2 : 1 });
   const page = await ctx.newPage();
   page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && errors.push(`${url}: ${m.text()}`));
@@ -75,10 +77,35 @@ async function open(url, { sent = [], flashed = [], tries = {}, week = {}, crowd
     await page.route('**/api/me/projects', (r) => json(r, { open: [], sent: [], tries: 0 }));
     await page.route('**/api/me?gym=*', (r) => json(r, ME));
     await page.route('**/api/me/sent?*', (r) => json(r, { climbIds: sent, flashedIds: flashed }));
-    await page.route('**/api/me/climbs?*', (r) => json(r, { climbs: Object.fromEntries(Object.entries(tries).map(([id, n]) => [id, { tries: n, project: project.includes(id) }])) }));
+    await page.route('**/api/me/climbs?*', (r) => {
+      const ids = new Set([...Object.keys(tries), ...project]);
+      return json(r, { climbs: Object.fromEntries([...ids].map((id) => [id, { tries: tries[id] ?? 0, project: project.includes(id) }])) });
+    });
     await page.route('**/api/climbs/*', (r) => {
       const id = new URL(r.request().url()).pathname.split('/').pop();
-      return json(r, climbPage(id, { youSent: sent.includes(id), flash: flashed.includes(id), crowd }));
+      return json(r, climbPage(id, { youSent: sent.includes(id), flash: flashed.includes(id), crowd, project: project.includes(id) }));
+    });
+    await page.route('**/api/climbs/*/project', (r) => {
+      const id = new URL(r.request().url()).pathname.split('/').at(-2);
+      const on = r.request().postDataJSON()?.on === true;
+      puts.push({ id, on });
+      if (on && !project.includes(id)) project.push(id);
+      if (!on && project.includes(id)) project.splice(project.indexOf(id), 1);
+      return json(r, { ok: true });
+    });
+    await page.route('**/api/log', (r) => {
+      const req = r.request().postDataJSON();
+      posts.push(req);
+      if (logFails) return json(r, { error: 'not found' }, 404);
+      for (const s of req.sends) {
+        if (!sent.includes(s.climbId)) sent.push(s.climbId);
+        if (s.isFlash && !flashed.includes(s.climbId)) flashed.push(s.climbId);
+      }
+      return json(r, {
+        accepted: req.sends.map((s) => ({ clientId: s.clientId, ascentId: `a-${s.clientId}`, points: 100, kind: 'at', countsForTerritory: true, xp: 10 })),
+        rejected: [],
+        tier: { tier: 'BASE', provisional: true },
+      });
     });
     await page.route('**/api/climbs/*/comments', (r) => json(r, COMMENTS));
     // A try is kept, as the worker keeps it, so the refetch after it counts it.
@@ -220,8 +247,8 @@ const shots = {
     await fact(f.page, 'hummingbird flashed');
     const d = await shot(f.page, 'build-hummingbird-flashed');
     await f.ctx.close();
-    await compose('02-sheet-hummingbird-sent', [{ label: 'Mock-up (r9), after Log a send', file: a }, { label: 'Build, sent', file: c }], 'Green V7, Hummingbird 6, sent: the tile is blue (Hummingbird) and reads Sent; You reads Sent; 2 tries plus the send make 3 attempts.');
-    await compose('03-sheet-hummingbird-flashed', [{ label: 'Mock-up (r9): has no Flashed state', file: a }, { label: 'Build, flashed', file: d }], 'Green V7, Hummingbird 6, flashed: the tile reads Flashed with the flash icon the flick uses. The mock-up only ever shows Sent.');
+    await compose('02-sheet-hummingbird-sent', [{ label: 'Mock-up (r9), after Log a send', file: a }, { label: 'Build, sent after 2 tries', file: c }], 'Green V7, Hummingbird 6, sent: the tile is blue (Hummingbird) and reads Sent. 2 tries plus the send make 3 attempts, so You reads Sent (the mock-up\'s You reads Flashed after its tap).');
+    await compose('03-sheet-hummingbird-flashed', [{ label: 'Mock-up (r9), after Log a send', file: a }, { label: 'Build, flashed', file: d }], 'Green V7, Hummingbird 6, flashed: the build\'s tile and You both read Flashed, the tile with the flash icon the flick uses. The mock-up\'s tile always reads Sent; only its You cell says Flashed.');
   },
   async 'sheet-pearl-sent'() {
     const lab = await labSheet(PEARL, { log: true });
@@ -296,6 +323,70 @@ const shots = {
     const c = await shot(s.page, 'build-stepper-1');
     await s.ctx.close();
     await compose('13-tries-stepper', [{ label: 'Your attempts, not yet sent', file: a }, { label: 'After one tap on +', file: c }], 'Before the send the tries step up and down (the minus is dimmed at 0). After the send they stay as they were (picture 10): a try only counts before the send.');
+  },
+  async log() {
+    const sheetFacts = (page) =>
+      page.evaluate(() => {
+        const line = document.querySelector('[data-sheet-log]');
+        const text = (sel) => document.querySelector(sel)?.textContent ?? null;
+        return `line ${line?.getAttribute('data-sheet-log') ?? 'none'} "${line?.textContent ?? ''}" · tile ${text('[data-control="log"]')} · you ${text('[data-climb-stat="you"]')} · project tile ${text('[data-control="project"]')}`;
+      });
+    const sends = (posts) => JSON.stringify(posts.flatMap((p) => p.sends.map((x) => ({ climbId: x.climbId, isFlash: x.isFlash }))));
+
+    // A plain tap: held with Undo, then posted once after 6 s, and the line says it is saved.
+    const posts = [];
+    const s = await buildSheet(COMP, { week: { [COMP.id]: 9 }, posts });
+    await s.page.locator('[data-control="log"]').click();
+    await sleep(600);
+    facts.push(`log tapped: ${await sheetFacts(s.page)} · posts ${posts.length}`);
+    const a = await shot(s.page, 'build-log-held');
+    await s.page.waitForSelector('[data-sheet-log="saved"]', { timeout: 15000 });
+    await sleep(400);
+    facts.push(`6 s on: ${await sheetFacts(s.page)} · posts ${posts.length} ${sends(posts)}`);
+    const b = await shot(s.page, 'build-log-saved');
+    await sleep(2500); // the refetches after the send
+    facts.push(`after the refetches: ${await sheetFacts(s.page)} · posts ${posts.length}`);
+    await s.ctx.close();
+
+    // A tap, then the sheet closed at once: the held send posts then, once.
+    const posts2 = [];
+    const t = await buildSheet(PEARL, { week: {}, posts: posts2 });
+    await t.page.locator('[data-control="log"]').click();
+    await sleep(200);
+    await t.page.locator('[data-sheet="climb"] [data-control="close"]').first().click();
+    await sleep(2500);
+    facts.push(`tap then close: posts ${posts2.length} ${sends(posts2)} · sheet still open ${await t.page.locator('[data-sheet="climb"]').count()}`);
+    await t.ctx.close();
+
+    // Project: one tap, one PUT, and You reads Projecting.
+    const puts = [];
+    const u = await buildSheet(HUMMINGBIRD, { week: {}, puts });
+    await u.page.locator('[data-control="project"]').click();
+    await sleep(1500);
+    facts.push(`project tapped: puts ${JSON.stringify(puts)} · ${await sheetFacts(u.page)}`);
+    const c = await shot(u.page, 'build-project');
+    await u.ctx.close();
+
+    // The server refuses the send (404): what the tile and the line say.
+    const posts3 = [];
+    const v = await buildSheet(COMP, { week: {}, posts: posts3, logFails: true });
+    await v.page.locator('[data-control="log"]').click();
+    await v.page.waitForFunction(() => ['failed', 'queued', 'saved', 'note'].includes(document.querySelector('[data-sheet-log]')?.getAttribute('data-sheet-log') ?? ''), null, { timeout: 15000 }).catch(() => undefined);
+    await sleep(500);
+    facts.push(`log refused (404): ${await sheetFacts(v.page)} · posts ${posts3.length}`);
+    const d = await shot(v.page, 'build-log-refused');
+    await v.ctx.close();
+
+    await compose(
+      '14-log-and-project',
+      [
+        { label: 'Log a send tapped: held, Undo', file: a },
+        { label: '6 s later: posted once, saved', file: b },
+        { label: 'Project tapped', file: c },
+        { label: '/api/log answers 404: kept on the phone', file: d },
+      ],
+      'The sheet logs as the flick does: a tap holds the send for 6 s with Undo, then posts it once (closing the sheet posts it at once). Project is one tap. A send the server does not take stays on the phone, and the line says so (the log queue\'s own words, as on the flick\'s bar).',
+    );
   },
   async 'flick-comp'() {
     await flick('07-flick-comp', COMP, 'Comp Wall 13: Blue V1 held, finger on Send. Build: kit glass petals, the picked petal and the ring round the grade in the zone teal.');
