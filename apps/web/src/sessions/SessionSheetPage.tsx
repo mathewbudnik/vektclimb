@@ -5,6 +5,7 @@
 // Comments, the post menu and the private switch stay on the old session page for now.
 import { useQueryClient } from '@tanstack/react-query';
 import { gymInfo, parseSessionId, type SessionDetail } from '@vekt/shared';
+import { useState } from 'react';
 import { haptic } from '../design/haptics';
 import { RemixIcon } from '../design/remixIcons';
 import { GlassTile, SheetRow, SheetRows } from '../design/sheetKit';
@@ -104,9 +105,13 @@ function Session({ d, onClimber }: { d: SessionDetail; onClimber?: (userId: stri
   );
 }
 
-/** Fist bump: the sheet's one filled action until it is given; then plain glass, filled thumb. Optimistic (toggleRespect). */
+/**
+ * Fist bump: the sheet's one filled action until it is given; then plain glass, filled thumb. Optimistic (toggleRespect):
+ * if the worker refuses, it flips back and says so, as Follow does.
+ */
 function FistBump({ d }: { d: SessionDetail }) {
   const qc = useQueryClient();
+  const [failed, setFailed] = useState(false);
   const on = respected(d.reactions);
   const total = respectCount(d.reactions);
   return (
@@ -117,13 +122,19 @@ function FistBump({ d }: { d: SessionDetail }) {
         label={on ? `You gave ${d.person.name} a fist bump. ${fistBumps(total)}. Tap to take it back.` : `Give ${d.person.name} a fist bump`}
         onTap={() => {
           haptic('commit');
-          void toggleRespect(qc, sessionRespectCache(d.id), d.id);
+          setFailed(false);
+          void toggleRespect(qc, sessionRespectCache(d.id), d.id).then((ok) => setFailed(!ok));
         }}
         className="flex h-[50px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold"
       >
         <RemixIcon name="thumbUp" filled={on} className="size-5" />
         {on ? 'Fist bumped' : 'Fist bump'}
       </GlassTile>
+      {failed && (
+        <p role="alert" className="pt-2 text-[13px]" style={{ color: MUTED }}>
+          Couldn’t save your fist bump. Try again.
+        </p>
+      )}
     </div>
   );
 }
