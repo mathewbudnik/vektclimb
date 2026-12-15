@@ -1326,7 +1326,7 @@ test('each section gets one badge: holder initials in their ink, the short name,
     })),
   );
   for (const m of info) {
-    expect(m.family).toMatch(/Chivo/);
+    expect(m.family).toMatch(/Bricolage Grotesque/);
     expect(m.name).not.toMatch(/\/| more$/);
     if (m.id === BIG) expect(m).toMatchObject({ ink: inkHex(defaultInk('cA')), badge: 'held', name: 'Hummingbird', line: 'Granite holds' });
     if (m.id === 'sst-r4500') expect(m).toMatchObject({ ink: '#6F00FF', badge: 'held', line: 'Low Tide holds' }); // your crew prints indigo

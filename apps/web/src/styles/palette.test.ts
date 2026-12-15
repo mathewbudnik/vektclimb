@@ -160,7 +160,7 @@ describe('readableOnDark', () => {
 });
 
 describe('type', () => {
-  it('caps the Chivo weight tokens at 600', () => {
+  it('caps the weight tokens at 600', () => {
     expect(css).toContain('--font-weight-bold: 600;');
     expect(css).toContain('--font-weight-extrabold: 600;');
     expect(css).toContain('--font-weight-black: 600;');
@@ -171,10 +171,9 @@ describe('type', () => {
   });
 
   // 200 is the thin VEKT word on the welcome poster (halftone round 2, owner 2026-12-13); nothing else uses it.
-  it('loads Chivo at 200, 400, 500 and 600 only', () => {
+  it('loads Bricolage Grotesque from 200 to 600 only', () => {
     const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
-    expect(html).toContain('family=Chivo:wght@200;400;500;600&');
-    expect(html).not.toContain(';600;700');
+    expect(html).toContain('family=Bricolage+Grotesque:opsz,wght@12..96,200..600&');
   });
 });
 
