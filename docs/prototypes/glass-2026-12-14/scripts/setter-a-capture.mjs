@@ -6,7 +6,7 @@
 // node setter-a-capture.mjs   (PORT=5307; JPEGs go to docs/prototypes/glass-2026-12-14/setter-a/)
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
-import { PINNED, TODAY, installSetterApi } from './setter-a-mock.mjs';
+import { PINNED, TODAY, WALLS, installSetterApi } from './setter-a-mock.mjs';
 
 const ROOT = '/Users/mathewbudnik/vektclimb/.claude/worktrees/glass-setter-a';
 const PW = '/Users/mathewbudnik/vektclimb/.claude/worktrees/glass-base';
@@ -87,7 +87,9 @@ try {
       tops: document.querySelectorAll('[data-map-first] [data-wall-top], [data-map-first] [data-zone-top]').length,
       h1: getComputedStyle(document.querySelector('main h1')).position,
       bar: document.querySelector('[aria-label^="Filter:"]')?.className.includes('vekt-glass'),
+      faint: [...document.querySelectorAll('[data-map-first] [data-walls] > [data-wall-id]')].filter((el) => parseFloat(getComputedStyle(el).opacity) < 0.5).length,
     }));
+    check('walls with climbs up keep full strength', s.faint < 5, `${s.faint} of ${s.walls} receded`);
     check('setter map draws the climber map’s walls', s.walls === 25, s.walls);
     check('setter labels over the map', s.labels >= 8, s.labels);
     check('map view has no page title on screen', s.h1 === 'absolute', s.h1);
@@ -164,6 +166,193 @@ try {
     await sleep(1500);
     check('switch off: the plan map, as before', (await page.$('[data-map-first]')) === null);
     await shot(page, 'plan-map-switch-off');
+    await ctx.close();
+  }
+
+  if (run('strip')) {
+    // A short sheet with a footer opens at half height: its button must be on the screen.
+    const { ctx, page } = await open('/setter/sst');
+    await page.waitForSelector('[data-setter-label]', { timeout: 15000 });
+    await sleep(1200);
+    await page.click('button[aria-label="More for the map"]');
+    await page.waitForSelector('[data-sheet="setter"]');
+    await sleep(800);
+    const more = await page.evaluate(() => {
+      const el = document.querySelector('[data-sheet="setter"]');
+      const rows = [...el.querySelectorAll('button')].filter((x) => x.getBoundingClientRect().bottom > innerHeight).length;
+      return { detent: el.getAttribute('data-detent'), clipped: rows };
+    });
+    check('More opens in the kit sheet, nothing below the screen', more.clipped === 0, `${more.detent}, ${more.clipped} clipped`);
+    await shot(page, 'more-sheet');
+    await page.getByRole('button', { name: 'Strip by colours' }).click();
+    await page.waitForSelector('[role="dialog"][aria-label="Strip by colours"] [data-sheet="setter"]');
+    await sleep(900);
+    const st = await page.evaluate(() => {
+      const el = document.querySelector('[role="dialog"][aria-label="Strip by colours"] [data-sheet="setter"]');
+      const btn = [...el.querySelectorAll('button')].find((x) => /^Strip /.test(x.textContent ?? ''));
+      const r = btn.getBoundingClientRect();
+      return { detent: el.getAttribute('data-detent'), bottom: Math.round(r.bottom), top: Math.round(r.top), vh: innerHeight };
+    });
+    check('Strip by colours: its button is on the screen', st.bottom <= st.vh && st.top >= 0, `${st.detent}, button ${st.top}-${st.bottom} of ${st.vh}`);
+    await shot(page, 'strip-sheet');
+    await ctx.close();
+    // A taller phone: the same sheet fits at half height, and its button follows the colours.
+    const tall = await open('/setter/sst', { h: 1300 });
+    await tall.page.waitForSelector('[data-setter-label]', { timeout: 15000 });
+    await sleep(1200);
+    await tall.page.click('button[aria-label="More for the map"]');
+    await tall.page.getByRole('button', { name: 'Strip by colours' }).click();
+    await tall.page.waitForSelector('[role="dialog"][aria-label="Strip by colours"] [data-sheet="setter"]');
+    await sleep(900);
+    const half = await tall.page.evaluate(() => {
+      const el = document.querySelector('[role="dialog"][aria-label="Strip by colours"] [data-sheet="setter"]');
+      const btn = [...el.querySelectorAll('button')].find((x) => /^Strip /.test(x.textContent ?? ''));
+      const r = btn.getBoundingClientRect();
+      return { detent: el.getAttribute('data-detent'), bottom: Math.round(r.bottom), top: Math.round(r.top), vh: innerHeight };
+    });
+    check('Strip by colours at half height: its button is on the screen', half.detent === 'half' && half.bottom <= half.vh, `${half.detent}, button ${half.top}-${half.bottom} of ${half.vh}`);
+    await shot(tall.page, 'strip-sheet-half');
+    await tall.ctx.close();
+  }
+
+  if (run('filtered')) {
+    // A filter on: the walls it covers are marked on the map.
+    const { ctx, page } = await open('/setter/sst');
+    await page.waitForSelector('[data-setter-label]', { timeout: 15000 });
+    await sleep(1200);
+    await page.click('[aria-label^="Filter:"]');
+    await page.waitForSelector('[data-sheet="setter"]');
+    await sleep(700);
+    await page.locator('[data-sheet="setter"] button[aria-pressed]').first().click();
+    await sleep(300);
+    await page.click('[data-sheet="setter"] [data-control="close"]');
+    await sleep(1600);
+    const f = await page.evaluate(() => ({
+      labels: document.querySelectorAll('[data-setter-label]').length,
+      marked: document.querySelectorAll('[data-setter-label][data-picked]').length,
+      filter: document.querySelector('[aria-label^="Filter:"]')?.getAttribute('aria-label'),
+      count: (() => {
+        const el = document.querySelector('[role="status"]');
+        return el ? `${el.textContent} ${el.scrollWidth <= el.clientWidth ? 'whole' : 'cut off'}` : 'none';
+      })(),
+      capsules: [...document.querySelectorAll('[data-setter-label][data-picked] span')].filter((x) => getComputedStyle(x).backgroundColor !== 'rgba(0, 0, 0, 0)').length,
+    }));
+    check('filter on: covered walls are marked', f.marked > 0, `${f.marked} of ${f.labels} names, ${f.filter}`);
+    check('covered names are teal ink, not a wall of capsules', f.capsules === 0, `${f.capsules} filled`);
+    check('the bar’s climb count is whole on a phone', /whole$/.test(f.count), f.count);
+    await shot(page, 'map-filtered');
+    await ctx.close();
+  }
+
+  if (run('cold')) {
+    // Straight to a picked wall (the way back from a climb): framed, outlined, its pills up.
+    const { ctx, page } = await open(`/setter/sst?wall=${PINNED}`);
+    await page.waitForSelector(`[data-chip-wall="${PINNED}"]`, { timeout: 15000 });
+    await sleep(1800);
+    const c = await page.evaluate((id) => {
+      const box = document.querySelector('[data-setter-map]').getBoundingClientRect();
+      const pills = [...document.querySelectorAll(`[data-chip-wall="${id}"]`)].map((x) => x.getBoundingClientRect());
+      const inside = pills.filter((r) => r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom).length;
+      return { pills: pills.length, inside, outline: !!document.querySelector(`[data-picked-wall="${id}"] polygon`) };
+    }, PINNED);
+    check('cold load of a picked wall: framed with its pills', c.pills >= 6 && c.inside === c.pills && c.outline, `${c.inside} of ${c.pills} pills in the map, outline ${c.outline}`);
+    await shot(page, 'map-wall-cold');
+    await ctx.close();
+  }
+
+  // Anything still in the old purple (indigo #7C1FFF, its text tint #B38BFF), the bell's badge aside (not this pass's).
+  const purple = (page) =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('body *')]
+        .filter((e) => !e.closest('[aria-label^="Notifications"], [aria-label^="Bell"], [data-bell]'))
+        .filter((e) => {
+          const cs = getComputedStyle(e);
+          return [cs.color, cs.backgroundColor, cs.borderTopColor, cs.fill, cs.stroke].some((c) => /rgba?\((124, 31, 255|179, 139, 255)/.test(c));
+        })
+        .map((e) => `${e.tagName.toLowerCase()} "${(e.textContent ?? '').trim().slice(0, 24)}"`)
+        .slice(0, 6),
+    );
+
+  if (run('climb')) {
+    // A climb's page: its fields, the status button, and its tags as grouped check rows.
+    const id = WALLS.find((w) => w.id === PINNED).cur.climbs[0].id;
+    const { ctx, page } = await open(`/setter/sst/climb/${id}`);
+    await page.waitForSelector('main h1', { timeout: 15000 });
+    await sleep(1400);
+    await shot(page, 'climb-page');
+    const tagsRow = page.getByRole('button', { name: /^Tags/ }).first();
+    if (await tagsRow.count()) {
+      await tagsRow.click();
+      await sleep(600);
+    }
+    const t = await page.evaluate(() => {
+      const legend = [...document.querySelectorAll('main legend')].find((l) => /Movement|Grip|Custom|General/.test(l.textContent ?? ''));
+      legend?.scrollIntoView({ block: 'start' });
+      const tagSets = [...document.querySelectorAll('main fieldset')].filter((f) => /^(Custom|General|Movement|Grip|Footwork|Style|On this climb)$/.test(f.querySelector('legend')?.textContent ?? ''));
+      return { groups: tagSets.length, rows: tagSets.flatMap((f) => [...f.querySelectorAll('button[aria-pressed]')]).length, pills: tagSets.flatMap((f) => [...f.querySelectorAll('button.rounded-full')]).length };
+    });
+    await sleep(500);
+    check('climb page: tags are grouped check rows, not chips', t.rows > 5 && t.pills === 0, `${t.rows} rows in ${t.groups} groups, ${t.pills} chips`);
+    const p = await purple(page);
+    check('climb page: nothing in the old purple', p.length === 0, p.join(', ') || 'none');
+    await shot(page, 'climb-tags');
+    await ctx.close();
+  }
+
+  if (run('tabs')) {
+    // The wall page's other tabs.
+    const { ctx, page } = await open(`/setter/sst/wall/${PINNED}`);
+    await page.waitForSelector('[role="tab"]', { timeout: 15000 });
+    await sleep(1200);
+    for (const name of ['Wall', 'Gym', 'Setters', 'Tags', 'Photo']) {
+      await page.getByRole('tab', { name, exact: true }).click();
+      await sleep(700);
+      const on = await page.getByRole('tab', { name, exact: true }).getAttribute('aria-selected');
+      const p = await purple(page);
+      check(`wall page ${name} tab opens, nothing purple`, on === 'true' && p.length === 0, p.join(', ') || 'clean');
+      if (name === 'Setters' || name === 'Tags' || name === 'Wall') {
+        await page.evaluate(() => document.getElementById('zone-tab-panel')?.scrollIntoView({ block: 'start' }));
+        await sleep(400);
+        await shot(page, `wall-tab-${name.toLowerCase()}`);
+        await page.evaluate(() => document.querySelector('main')?.scrollTo(0, 0));
+      }
+    }
+    await ctx.close();
+  }
+
+  if (run('modes')) {
+    // The wall page's select mode, tag mode and ⋮ menu.
+    const { ctx, page } = await open(`/setter/sst/wall/${PINNED}`);
+    await page.waitForSelector('[aria-label="Select climbs"]', { timeout: 15000 });
+    await sleep(1200);
+    await page.click('[aria-label="Select climbs"]');
+    await sleep(500);
+    await page.locator('[data-climb-card] input[type="checkbox"]').first().click();
+    await sleep(400);
+    await page.evaluate(() => document.querySelector('[data-climb-card]')?.scrollIntoView({ block: 'center' }));
+    await sleep(400);
+    let p = await purple(page);
+    const picked = await page.textContent('[role="toolbar"][aria-label="Selected climbs"] [role="status"]');
+    check('select mode: a card’s box picks it, nothing purple', /^1 selected/.test(picked ?? '') && p.length === 0, `${picked}; ${p.join(', ') || 'clean'}`);
+    await shot(page, 'wall-select');
+    await page.click('[aria-label="Leave select mode"]');
+    await sleep(400);
+    await page.evaluate(() => document.querySelector('main')?.scrollTo(0, 0));
+    await page.click('[aria-label="Tag climbs"]');
+    await page.waitForSelector('[role="toolbar"][aria-label="Tag climbs"]');
+    await page.locator('[role="toolbar"][aria-label="Tag climbs"] button[aria-pressed]').first().click();
+    await sleep(500);
+    p = await purple(page);
+    check('tag mode: a tag takes the tap, nothing purple', (await page.$$('[role="toolbar"] button[aria-pressed="true"]')).length === 1 && p.length === 0, p.join(', ') || 'clean');
+    await shot(page, 'wall-tag-mode');
+    await page.click('[aria-label="Leave tag mode"]');
+    await sleep(400);
+    await page.click('[aria-label="More"]');
+    await page.waitForSelector('[data-sheet="setter"]');
+    await sleep(800);
+    p = await purple(page);
+    check('wall ⋮ menu opens in the kit sheet, nothing purple', p.length === 0, p.join(', ') || 'clean');
+    await shot(page, 'wall-menu');
     await ctx.close();
   }
 
