@@ -162,7 +162,7 @@ function SettingsRows() {
   const go = useGo();
   return (
     <SheetRows>
-      <SheetRow title="Settings" data="you-settings" onTap={() => go('/settings')} />
+      <SheetRow title="Settings" data="you-settings" attrs={{ 'data-you-row': 'settings' }} onTap={() => go('/settings')} />
     </SheetRows>
   );
 }
@@ -238,10 +238,10 @@ function MyProfile({ nav }: { nav: SessionNav }) {
         <ClimberDna />
       </section>
       <SheetRows>
-        <SheetRow title="Projects" value={projects.data ? String(projects.data.open.length) : undefined} data="you-projects" onTap={() => go('/projects')} />
-        <SheetRow title="Sessions" value={list ? String(list.length) : undefined} data="you-sessions" onTap={nav.onSessions} />
-        <SheetRow title="Feed" data="you-feed" onTap={() => go('/feed')} />
-        <SheetRow title="Inbox" value={unread > 0 ? String(unread) : undefined} data="you-inbox" onTap={() => go('/inbox')} />
+        <SheetRow title="Projects" value={projects.data ? String(projects.data.open.length) : undefined} data="you-projects" attrs={{ 'data-you-row': 'projects' }} onTap={() => go('/projects')} />
+        <SheetRow title="Sessions" value={list ? String(list.length) : undefined} data="you-sessions" attrs={{ 'data-you-row': 'sessions' }} onTap={nav.onSessions} />
+        <SheetRow title="Feed" data="you-feed" attrs={{ 'data-you-row': 'feed' }} onTap={() => go('/feed')} />
+        <SheetRow title="Inbox" value={unread > 0 ? String(unread) : undefined} data="you-inbox" attrs={{ 'data-you-row': 'inbox' }} onTap={() => go('/inbox')} />
       </SheetRows>
       <SettingsRows />
     </div>
