@@ -88,15 +88,27 @@ const centreOf = async (el: Locator) => {
   const b = (await el.boundingBox())!;
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
 };
-/** Zoom to the first zone and wait for its rows. */
+/** Zoom in on the middle of the map (the map-first screen has no zone name pills to tap) and wait for the rows. */
 async function zoomToRows(page: Page) {
   await page.goto('/?view=individual&mapfirst=1');
   await waitForMapReady(page);
   await expect(page.locator('[data-climbs-left] [data-map-climb-row]')).toHaveCount(0); // the gym view has no marks
-  await page.locator('[data-zone-label]').first().click();
+  const vp = page.viewportSize()!;
+  await page.mouse.move(vp.width / 2, vp.height / 2);
+  for (let i = 0; i < 12; i++) await page.mouse.wheel(0, -400);
   await expect(page.locator('[data-left-climb]').first()).toBeVisible();
   await page.waitForTimeout(900); // the camera settles
 }
+/** The marks on screen that nothing sits over (a count's touch target can reach a crowded mark). */
+const clearMarks = (page: Page) =>
+  page.locator('[data-left-climb]').evaluateAll((els) =>
+    els.flatMap((e) => {
+      const r = e.getBoundingClientRect();
+      const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
+      const inside = x > 40 && x < innerWidth - 40 && y > 80 && y < innerHeight - 120;
+      return inside && document.elementFromPoint(x, y)?.closest('[data-left-climb]') === e ? [{ id: e.getAttribute('data-climb-id')!, x, y }] : [];
+    }),
+  );
 const spatial = new Map(gym.climbs.map((c) => [c.id, c.spatialIndex]));
 
 test.describe('switch on: climbs in one row', () => {
@@ -138,10 +150,9 @@ test.describe('switch on: climbs in one row', () => {
   test('a tap on a mark does what a chip tap does: the climb is picked', async ({ page }) => {
     await serveGameOff(page);
     await zoomToRows(page);
-    const mark = page.locator('[data-left-climb]').first();
-    const id = await mark.getAttribute('data-climb-id');
-    const c = await centreOf(mark);
-    await page.mouse.click(c.x, c.y);
+    const [first] = await clearMarks(page);
+    const id = first!.id;
+    await page.mouse.click(first!.x, first!.y);
     await expect(page.locator('[data-focus-chip]')).toBeAttached();
     await expect(page.locator('[data-climbs-left] [data-map-climb-row]')).toHaveCount(0); // the marks give way to the focus
     expect(id).toBeTruthy();
@@ -152,16 +163,10 @@ test.describe('switch on: climbs in one row', () => {
     await zoomToRows(page);
     // The mark nearest the middle of the screen has room for the menu.
     const vp = page.viewportSize()!;
-    const all = page.locator('[data-left-climb]');
-    let best = all.first();
-    let bd = Infinity;
-    for (let i = 0; i < (await all.count()); i++) {
-      const c = await centreOf(all.nth(i));
-      const d = Math.hypot(c.x - vp.width / 2, c.y - vp.height / 2);
-      if (d < bd) [best, bd] = [all.nth(i), d];
-    }
-    const id = (await best.getAttribute('data-climb-id'))!;
-    const c = await centreOf(best);
+    const marks = await clearMarks(page);
+    const best = marks.reduce((m, k) => (Math.hypot(k.x - vp.width / 2, k.y - vp.height / 2) < Math.hypot(m.x - vp.width / 2, m.y - vp.height / 2) ? k : m));
+    const id = best.id;
+    const c = best;
     await page.mouse.move(c.x, c.y);
     await page.mouse.down();
     await page.waitForTimeout(350);

@@ -76,7 +76,7 @@ for (const [name, s] of Object.entries(shots)) {
     const { ctx, page } = await open(...s[side]);
     const act = side === 'real' ? s.actReal : s.actLab;
     if (act) await act(page);
-    await page.screenshot({ path: `${OUT}/${side}-${name}.png` });
+    await page.screenshot({ path: `${OUT}/${side === 'real' ? (process.env.PREFIX ?? 'real') : side}-${name}.png` });
     console.log(side, name, 'ok');
     await ctx.close();
   }
