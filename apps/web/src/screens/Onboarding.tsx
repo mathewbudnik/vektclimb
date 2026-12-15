@@ -1,5 +1,5 @@
 import { PLAYABLE_GYMS, isGymSlug, type GymSlug } from '@vekt/shared';
-import { Link, Navigate, useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
+import { Link, useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import { createContext, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
@@ -9,6 +9,7 @@ import { readGym, writeWelcomed } from '../gym/storage';
 import { useGameOn } from '../gym/useGameOn';
 import { LegalLinks } from '../legal/Legal';
 import { mapFirstOn } from '../map/mapFirst';
+import { GlassLink, PlainPage } from '../settings/PlainPage';
 import { TestSignIn, type TestAccount } from '../TestSignIn';
 import { isNative } from '../native/platform';
 import { NATIVE_GOOGLE_READY, visibleProviders } from '../native/social';
@@ -557,7 +558,8 @@ function ProfileStep({
         <FieldError id={yearErr}>{errors.birthYear}</FieldError>
         {askTerms && (
           <>
-            <label className="flex min-h-11 items-start gap-3 text-[15px] leading-[1.4] [&_a]:font-semibold [&_a]:text-white">
+            {/* Map-first: the sentence a little dimmer than its two links, which have no underline (legal/Legal.tsx). */}
+            <label className={`flex min-h-11 items-start gap-3 text-[15px] leading-[1.4] [&_a]:font-semibold [&_a]:text-white ${mapFirstOn() ? 'text-white/80' : ''}`}>
               <input
                 type="checkbox"
                 checked={agreed}
@@ -670,7 +672,7 @@ export function OnboardingScreen() {
     // Signed in with a profile: done. Replace, so Back from the sheet does not land on onboarding again.
     closable = false;
     photo = null;
-    body = <Navigate href={back} replace />;
+    body = <GoTo href={back} />;
   } else {
     closable = false;
     const h = howto(gameOn)[after];
@@ -717,6 +719,13 @@ export function OnboardingScreen() {
   );
 }
 
+/** Leaves onboarding for `href` (a full address: a sheet's, with its search and hash), in place of its history entry. */
+function GoTo({ href }: { href: string }) {
+  const router = useRouter();
+  useEffect(() => void router.navigate({ href, replace: true }), [router, href]);
+  return null;
+}
+
 /** A round glass Close: 44 px, top right over the photo, as in the mock-up's send moment. It goes to `back`. */
 function CloseButton({ back }: { back: string }) {
   const router = useRouter();
@@ -749,14 +758,20 @@ function CloseButton({ back }: { back: string }) {
   );
 }
 
-/** Placeholder until Kaya linking ships. */
+/** Placeholder until Kaya linking ships. Map-first: a plain glass page, with the map as a glass link. */
 export function LinkKayaScreen() {
+  const line = 'Linking Kaya isn’t open yet. Your VEKT logs count on their own.';
+  if (mapFirstOn())
+    return (
+      <PlainPage title="Kaya">
+        <p className="type-body max-w-[34ch]">{line}</p>
+        <GlassLink to="/">Open the map</GlassLink>
+      </PlainPage>
+    );
   return (
     <Frame title="Kaya">
       <div className="flex min-h-full flex-col justify-end gap-4 px-4 py-6 lg:justify-center lg:px-8 lg:py-10">
-        <p className="max-w-[34ch] text-[17px] leading-[1.4] lg:text-[20px]">
-          Linking Kaya isn’t open yet. Your VEKT logs count on their own.
-        </p>
+        <p className="max-w-[34ch] text-[17px] leading-[1.4] lg:text-[20px]">{line}</p>
         <Link
           to="/"
           className="vekt-press inline-flex min-h-11 items-center self-start text-[17px] font-semibold underline underline-offset-4 disabled:no-underline disabled:opacity-50"

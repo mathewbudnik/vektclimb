@@ -4,6 +4,7 @@ import { Link, Navigate, useRouter } from '@tanstack/react-router';
 import { TERMS_VERSION } from '@vekt/shared';
 import { useState } from 'react';
 import { haptics } from '../design/haptics';
+import { mapFirstOn } from '../map/mapFirst';
 import { PlainPage } from '../settings/PlainPage';
 import { FillButton } from '../settings/rows';
 import { acceptTerms, useMe, useRefreshMe } from '../session';
@@ -51,15 +52,19 @@ function LegalPage({ doc }: { doc: LegalDoc }) {
 export const PrivacyScreen = () => <LegalPage doc={PRIVACY} />;
 export const TermsScreen = () => <LegalPage doc={TERMS} />;
 
-/** Links to both pages, for the sign-in screen, the profile step and Settings. */
+/**
+ * Links to both pages, for the sign-in screen, the profile step and the new-terms gate. With the map-first switch on
+ * there is no underlined text: the links are white semibold words in dimmer text.
+ */
 export function LegalLinks({ className = '' }: { className?: string }) {
+  const link = mapFirstOn() ? 'font-semibold text-white no-underline' : 'font-semibold underline underline-offset-4';
   return (
     <span className={className}>
-      <Link to="/terms" className="font-semibold underline underline-offset-4">
+      <Link to="/terms" className={link}>
         Terms
       </Link>{' '}
       and{' '}
-      <Link to="/privacy" className="font-semibold underline underline-offset-4">
+      <Link to="/privacy" className={link}>
         Privacy Policy
       </Link>
     </span>
@@ -94,7 +99,7 @@ export function AgreeScreen() {
   // A gate, not a page you opened: no Back (it would only come back here).
   return (
     <PlainPage title="New terms" back={false}>
-      <p className="max-w-[38ch] text-[17px] leading-[1.45]">
+      <p className={`max-w-[38ch] text-[17px] leading-[1.45] ${mapFirstOn() ? 'text-[#D9D8DE]' : ''}`}>
         VEKT now has <LegalLinks />. The short version: you’re 18 or older, you log honestly, and there’s no tolerance for abuse. We don’t sell your
         data or show ads.
       </p>
