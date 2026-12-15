@@ -21,12 +21,12 @@ export function TodayCapsule() {
   if (!today || sends === 0) return null;
   return (
     // A glass capsule on phones (design/glass.css .vekt-glass-m); plain text in the wide screen's bar.
-    <Glass as="span" mobileOnly className="vekt-cap-today">
+    <Glass as="span" mobileOnly className="vekt-cap-today px-0!">
       <Link
         to="/session/$id"
         params={{ id: sessionId(me.data.id, slug, today.day) }}
         data-today-capsule
-        className="text-[14px] font-medium whitespace-nowrap text-fg tabular-nums"
+        className="flex h-full items-center px-3.5 text-[14px] font-medium whitespace-nowrap text-fg tabular-nums"
       >
         Today · {sends} {sends === 1 ? 'send' : 'sends'}
       </Link>
