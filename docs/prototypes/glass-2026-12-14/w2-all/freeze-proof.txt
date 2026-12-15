@@ -1,6 +1,8 @@
 Freeze guard on claude/glass-w2-all (integrator, wave 2), 2026-12-15. scripts/w2-all-fuzz.mjs (map2's fuzz, a new pointer id per touch,
 60 ops; DEAD also when a health pan moves the walls outside 60-160 px or changes their scale) and map2's w2-map2-missed-lift.mjs.
-webkit seed 2 is the rerun with the log bar read beside the dock (the first run's one DEAD was the dock stepped away under a send's log bar).
+webkit seed 2 ran three times. Run 1 (before the fuzz knew about the log bar) printed FROZE at op 15 and run 2 (log bar read after the
+pans) FROZE at op 55: both times the dock read opacity 0 under a send's log bar and came back by itself with no input, with 0 missed
+lifts and pans of 105-116 px at scale change 0. Run 3, below, reads the bar beside the dock and survives.
 
 == webkit seed 1
 calm after the last input: 25 times, slowest 870 ms; 1.45 s or later (the backstop's): 0
