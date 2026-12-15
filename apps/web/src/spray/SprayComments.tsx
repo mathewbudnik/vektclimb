@@ -6,7 +6,7 @@ import { counterText } from '../climb/comments';
 import { age, quiet } from '../feed/cards/parts';
 import { pill } from '../design/pill';
 import { FIELD } from '../lists/styles';
-import { Sheet } from '../safety/PersonMenu';
+import { SpraySheet } from './SpraySheet';
 import { ReportSheet } from '../safety/ReportSheet';
 import { showMore, tryAgain } from './browseCopy';
 import { FOCUS_RING } from './chipStyle';
@@ -173,7 +173,7 @@ export function SprayComments({ problemId, canPost }: { problemId: string; canPo
         </div>
       )}
       {ask?.kind === 'delete' && (
-        <Sheet title={deleteAsk} onClose={() => setAsk(null)}>
+        <SpraySheet title={deleteAsk} onClose={() => setAsk(null)}>
           <div role="group" aria-label={deleteAsk} className="flex flex-col gap-3 pb-3">
             <p className="text-[13px] text-fg-muted">This can't be undone.</p>
             {error && <p role="alert" className="text-[15px]">{error}</p>}
@@ -182,12 +182,12 @@ export function SprayComments({ problemId, canPost }: { problemId: string; canPo
               <button type="button" disabled={busy} onClick={() => setAsk(null)} className={BTN}>{cancel}</button>
             </div>
           </div>
-        </Sheet>
+        </SpraySheet>
       )}
       {ask?.kind === 'report' && (
-        <Sheet title="Report comment" onClose={() => setAsk(null)}>
+        <SpraySheet detent="full" title="Report comment" onClose={() => setAsk(null)}>
           <ReportSheet target={{ type: 'spray_comment', id: ask.c.id }} onDone={() => setAsk(null)} onSent={actions.refresh} />
-        </Sheet>
+        </SpraySheet>
       )}
     </section>
   );

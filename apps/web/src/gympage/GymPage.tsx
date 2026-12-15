@@ -10,7 +10,7 @@ import { SprayFrame } from '../spray/glass';
 import { PhotoHeader } from '../design/Photo';
 import { shortDate } from '../map/territoryCopy';
 import { FOCUS, MUTED, TEXT_BUTTON } from '../lists/styles';
-import { Sheet } from '../safety/PersonMenu';
+import { SpraySheet } from '../spray/SpraySheet';
 import { ReportSheet } from '../safety/ReportSheet';
 import { useMe } from '../session';
 import { gymPageKey, signedOut } from './api';
@@ -115,9 +115,9 @@ function PostItem({ item, slug, canPost }: { item: GymNewsPost; slug: string; ca
         </div>
       )}
       {reportOpen && (
-        <Sheet title="Report this post" onClose={closeReport}>
+        <SpraySheet detent="full" title="Report this post" onClose={closeReport}>
           <ReportSheet target={{ type: 'gym_post', id: item.id }} onDone={closeReport} onSent={() => setReported(true)} />
-        </Sheet>
+        </SpraySheet>
       )}
     </li>
   );

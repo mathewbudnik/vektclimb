@@ -9,7 +9,7 @@ import { pill } from '../design/pill';
 import { ShareNote, useShare } from '../feed/ShareNote';
 import { FIELD, TEXT_BUTTON } from '../lists/styles';
 import { API_BASE, isNative } from '../native/platform';
-import { Sheet } from '../safety/PersonMenu';
+import { SpraySheet } from './SpraySheet';
 import { ReportSheet } from '../safety/ReportSheet';
 import { useMe } from '../session';
 import { signedOut } from './api';
@@ -230,9 +230,9 @@ export function SprayListPageView({ page, offline, go }: { page: SprayListPage; 
         </div>
       )}
       {report && id && (
-        <Sheet title="Report list" onClose={() => setReport(false)}>
+        <SpraySheet detent="full" title="Report list" onClose={() => setReport(false)}>
           <ReportSheet target={{ type: 'spray_list', id }} onDone={() => setReport(false)} onSent={() => go(wallHref(page.wall.id))} />
-        </Sheet>
+        </SpraySheet>
       )}
     </article>
   );

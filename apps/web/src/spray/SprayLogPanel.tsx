@@ -8,7 +8,7 @@ import { pill } from '../design/pill';
 import { RemixIcon } from '../design/remixIcons';
 import { GYM_TZ } from '../feed/cards/parts';
 import { LogWhenPicker } from '../log/LogWhenPicker';
-import { Sheet } from '../safety/PersonMenu';
+import { SpraySheet } from './SpraySheet';
 import { CrowdGrade } from './CrowdGrade';
 import { earliestDay, gymToday, type LogWhen } from '../log/checkIn';
 import { FOCUS_RING } from './chipStyle';
@@ -272,14 +272,14 @@ export function SendBar({ problem, social, pending, onQueued }: BarProps) {
       </div>
       {problem.hidden && problem.status === 'published' && <p data-hidden-no-log role="status" className="px-4 pt-2 text-[15px] leading-[1.4]">{hiddenNoLog}</p>}
       {sheet === 'log' && (
-        <Sheet title={logGroup} onClose={close}>
+        <SpraySheet title={logGroup} onClose={close}>
           <LogSheetBody problem={problem} social={social} pending={pending} done={done} onDone={setDone} onClose={close} onQueued={onQueued} />
-        </Sheet>
+        </SpraySheet>
       )}
       {sheet === 'grade' && (
-        <Sheet title="Grade" onClose={close}>
+        <SpraySheet title="Grade" onClose={close}>
           {social ? <GradeSheetBody problem={problem} social={social} /> : <p className="pb-4 text-[15px] text-fg-muted" aria-busy="true">Loading</p>}
-        </Sheet>
+        </SpraySheet>
       )}
     </>
   );

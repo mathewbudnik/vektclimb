@@ -3,7 +3,7 @@
 import { roleCounts, type SprayProblem } from '@vekt/shared';
 import { useState } from 'react';
 import { pill } from '../design/pill';
-import { Sheet } from '../safety/PersonMenu';
+import { SpraySheet } from './SpraySheet';
 import { ReportSheet } from '../safety/ReportSheet';
 import { FOCUS_RING } from './chipStyle';
 import { benchmarkWord } from './listsCopy';
@@ -62,12 +62,12 @@ export function ProblemMenu({ onClose, onDelete, ...body }: Omit<BodyProps, 'onD
   const { p, go } = body;
   if (step === 'report')
     return (
-      <Sheet title="Report problem" onClose={onClose}>
+      <SpraySheet detent="full" title="Report problem" onClose={onClose}>
         <ReportSheet target={{ type: 'spray_problem', id: p.id }} onDone={onClose} onSent={() => go(`/spray/${encodeURIComponent(p.wall.id)}`)} />
-      </Sheet>
+      </SpraySheet>
     );
   return (
-    <Sheet title={p.name} onClose={onClose}>
+    <SpraySheet title={p.name} onClose={onClose}>
       {step === 'delete' ? (
         <div role="alert" className="flex flex-col items-start gap-2 pb-2">
           <p className="text-[15px] leading-[1.4]">Delete this problem? It will be taken off the wall for everyone.</p>
@@ -79,6 +79,6 @@ export function ProblemMenu({ onClose, onDelete, ...body }: Omit<BodyProps, 'onD
       ) : (
         <ProblemMenuBody {...body} onDelete={() => setStep('delete')} onReport={() => setStep('report')} />
       )}
-    </Sheet>
+    </SpraySheet>
   );
 }

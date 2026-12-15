@@ -4,7 +4,7 @@ import type { SprayProblemLists } from '@vekt/shared';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { pill } from '../design/pill';
 import { FIELD } from '../lists/styles';
-import { Sheet } from '../safety/PersonMenu';
+import { SpraySheet } from './SpraySheet';
 import { FOCUS_RING } from './chipStyle';
 import * as copy from './listsCopy';
 import { useListActions, useProblemLists } from './useSprayLists';
@@ -119,7 +119,7 @@ export function AddToListSheet({ data, problemId, wallId, offline, onClose }: { 
   }
 
   return (
-    <Sheet title={copy.sheetTitle} onClose={onClose}>
+    <SpraySheet title={copy.sheetTitle} onClose={onClose}>
       <div className="flex max-h-[calc(85dvh-5rem)] flex-col gap-4 overflow-y-auto pb-2">
         {mine.length > 0 ? (
           <section aria-labelledby="atl-mine" className="flex flex-col">
@@ -145,7 +145,7 @@ export function AddToListSheet({ data, problemId, wallId, offline, onClose }: { 
         {offline && <p role="status" className="text-[13px] text-fg-muted">{copy.offlineLists}</p>}
         {error && <p role="alert" className="text-[15px]">{error}</p>}
       </div>
-    </Sheet>
+    </SpraySheet>
   );
 }
 
