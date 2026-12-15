@@ -33,12 +33,27 @@ export function FactRow({ title, value, data }: { title: string; value: ReactNod
   );
 }
 
-/** A row that is a real link (mail, a website): the kit row's look on an anchor. */
-export function LinkRow({ title, value, href, data, external = false }: { title: string; value?: ReactNode; href: string; data?: string; external?: boolean }) {
+/** A row that is a real link (mail, a website, a file to save with `download`): the kit row's look on an anchor. */
+export function LinkRow({
+  title,
+  value,
+  href,
+  data,
+  external = false,
+  download = false,
+}: {
+  title: string;
+  value?: ReactNode;
+  href: string;
+  data?: string;
+  external?: boolean;
+  download?: boolean;
+}) {
   return (
     <a
       href={href}
       data-row={data}
+      download={download || undefined}
       {...(external ? { target: '_blank', rel: 'noopener' } : {})}
       {...rowLight}
       className="vekt-glass-row flex h-[50px] w-full cursor-pointer items-center gap-3 px-4 text-left text-fg no-underline active:bg-white/[0.05]"

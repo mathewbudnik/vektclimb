@@ -205,7 +205,7 @@ function AccountGroup({ open, go, onSignedOut }: RootProps) {
 }
 
 /** Setter tools, only for setter staff or owners at the gym the app is showing (as profile/SetterToolsEntry.tsx). */
-function SetterRow({ go }: { go: (href: string) => void }) {
+export function SetterRow({ go }: { go: (href: string) => void }) {
   const { slug, info } = useGym();
   const setter = useSetterMe();
   if (!setter.data?.gyms.some((g) => g.slug === slug)) return null;
@@ -217,29 +217,36 @@ function SetterRow({ go }: { go: (href: string) => void }) {
 }
 
 function SignOutGroup({ onSignedOut }: { onSignedOut: () => void }) {
+  return (
+    <SheetRows>
+      <SignOutRow onSignedOut={onSignedOut} />
+    </SheetRows>
+  );
+}
+
+/** Sign out: posts it, forgets the account's email, refreshes who is signed in, then `onSignedOut`. */
+export function SignOutRow({ onSignedOut }: { onSignedOut: () => void }) {
   const qc = useQueryClient();
   const refresh = useRefreshMe();
   const [busy, setBusy] = useState(false);
   return (
-    <SheetRows>
-      <SheetRow
-        title={busy ? 'Signing out' : 'Sign out'}
-        chevron={false}
-        data="sign-out"
-        onTap={async () => {
-          if (busy) return;
-          setBusy(true);
-          try {
-            await signOut();
-          } finally {
-            qc.removeQueries({ queryKey: ACCOUNT_EMAIL_KEY });
-            await refresh();
-            setBusy(false);
-            onSignedOut();
-          }
-        }}
-      />
-    </SheetRows>
+    <SheetRow
+      title={busy ? 'Signing out' : 'Sign out'}
+      chevron={false}
+      data="sign-out"
+      onTap={async () => {
+        if (busy) return;
+        setBusy(true);
+        try {
+          await signOut();
+        } finally {
+          qc.removeQueries({ queryKey: ACCOUNT_EMAIL_KEY });
+          await refresh();
+          setBusy(false);
+          onSignedOut();
+        }
+      }}
+    />
   );
 }
 

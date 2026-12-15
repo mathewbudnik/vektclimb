@@ -1,44 +1,36 @@
 // Settings, with the map-first switch on: the setter tools entry and Sign out move here from You (build step 10).
-import { useState } from 'react';
+// The sheet kit's rows, the same ones the Settings sheet's Account group uses (mapfirst/sheets/SettingsSheet.tsx).
+// Today nothing draws it: with the switch on /settings opens that sheet instead of the Settings page, and with the switch
+// off this section hides itself. It goes when build step 13 retires the Settings page.
 import { defaultInk } from '@vekt/shared';
+import { useRouter } from '@tanstack/react-router';
+import { SheetRows } from '../design/sheetKit';
 import { useGameOn } from '../gym/useGameOn';
-import { InkPicker } from '../profile/InkPicker';
-import { SetterToolsEntry } from '../profile/SetterToolsEntry';
-import { signOut, useMe, useRefreshMe } from '../session';
 import { mapFirstOn } from '../map/mapFirst';
+import { SetterRow, SignOutRow } from '../mapfirst/sheets/SettingsSheet';
+import { useMe } from '../session';
+import { InkPage } from '../settings/MapPages';
+import { GroupLabel } from '../settings/rows';
 
 export function MapFirstAccount() {
-  const refresh = useRefreshMe();
   const me = useMe();
   const gameOn = useGameOn();
-  const [busy, setBusy] = useState(false);
+  const router = useRouter();
   if (!mapFirstOn()) return null;
+  const ink = gameOn && me.data?.profileComplete === true ? (me.data.ink ?? defaultInk(me.data.id)) : null;
   return (
-    <section data-settings-account className="flex flex-col border-t-8 border-tile px-4 py-4 lg:px-8">
-      <h2 className="pb-1 text-[15px] font-semibold">Account</h2>
-      {gameOn && me.data?.profileComplete === true && (
-        <div className="flex flex-col gap-2 border-t border-hair py-3">
-          <span className="text-[15px] font-semibold">Your ink</span>
-          <InkPicker current={me.data.ink ?? defaultInk(me.data.id)} />
-        </div>
+    <section data-settings-account className="pb-4">
+      {ink && (
+        <>
+          <GroupLabel>Your ink</GroupLabel>
+          <InkPage current={ink} />
+        </>
       )}
-      <SetterToolsEntry />
-      <button
-        type="button"
-        disabled={busy}
-        className="vekt-press flex min-h-14 w-full items-center border-t border-hair text-left text-[15px] disabled:opacity-50"
-        onClick={async () => {
-          setBusy(true);
-          try {
-            await signOut();
-          } finally {
-            await refresh();
-            setBusy(false);
-          }
-        }}
-      >
-        Sign out
-      </button>
+      <GroupLabel>Account</GroupLabel>
+      <SheetRows>
+        <SetterRow go={(href) => void router.navigate({ href })} />
+        <SignOutRow onSignedOut={() => {}} />
+      </SheetRows>
     </section>
   );
 }

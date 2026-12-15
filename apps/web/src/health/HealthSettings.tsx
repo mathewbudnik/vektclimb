@@ -2,7 +2,9 @@
 // The HealthKit sheet appears only when the climber turns this on, never at launch.
 import { useEffect, useState } from 'react';
 import { isNative } from '../native/platform';
+import { SheetRows } from '../design/sheetKit';
 import { Switch } from '../push/NotificationSettings';
+import { GroupNote, SwitchRow } from '../settings/rows';
 import type { HealthStatus } from './bridge';
 
 const note = 'text-[15px] leading-[1.4] text-fg-muted';
@@ -21,7 +23,33 @@ export function HealthSwitchView({ status, on, busy, onToggle }: { status: Healt
   );
 }
 
+/** The switch in the Settings sheet: the sheet kit's switch row, the note under it. Nothing where there is no Health. */
+export function HealthRowsView({ status, on, busy, onToggle }: { status: HealthStatus | null; on: boolean | null; busy: boolean; onToggle: () => void }) {
+  if (status === 'unavailable') return null;
+  return (
+    <div data-health-settings>
+      <SheetRows>
+        <SwitchRow label="Save sessions to Apple Health" on={status === null ? null : on} busy={busy} onToggle={onToggle} data="health" />
+      </SheetRows>
+      <GroupNote>{status === 'denied' ? HEALTH_DENIED : HEALTH_NOTE}</GroupNote>
+    </div>
+  );
+}
+
+/** The Settings page's section (with the switch off). */
 export function HealthSettings() {
+  const h = useHealthSwitch();
+  return <HealthSwitchView status={h.status} on={h.on} busy={h.busy} onToggle={h.toggle} />;
+}
+
+/** The Settings sheet's page (map-first). */
+export function HealthRows() {
+  const h = useHealthSwitch();
+  return <HealthRowsView status={h.status} on={h.on} busy={h.busy} onToggle={h.toggle} />;
+}
+
+/** Whether sessions go to Health: read from the phone, and the toggle that asks for access the first time. */
+function useHealthSwitch() {
   const [status, setStatus] = useState<HealthStatus | null>(isNative() ? null : 'unavailable');
   const [on, setOn] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
@@ -55,5 +83,5 @@ export function HealthSettings() {
     }
   };
 
-  return <HealthSwitchView status={status} on={on} busy={busy} onToggle={() => void toggle()} />;
+  return { status, on, busy, toggle: () => void toggle() };
 }

@@ -3,6 +3,7 @@
 import type { BodySize } from '@vekt/shared';
 import { useState, type FormEvent } from 'react';
 import { haptics } from '../design/haptics';
+import { SheetRows } from '../design/sheetKit';
 import { openInBrowser } from '../native/feel';
 import { isNative } from '../native/platform';
 import { releaseNativePush } from '../native/push';
@@ -188,14 +189,16 @@ export function DeletePage({ onDeleted }: { onDeleted: () => Promise<void> | voi
   return (
     <div data-delete-account>
       <GroupLabel>What goes</GroupLabel>
-      {/* The sheet kit's grouped rows (SheetRows), as a list: each is a fact, nothing to tap. */}
-      <ul className="mx-4 mt-5 overflow-hidden rounded-[14px] bg-white/[0.06] [&>*+*]:border-t [&>*+*]:border-white/[0.08]">
-        {GOES.map((g) => (
-          <li key={g} className="flex h-[46px] items-center px-4 text-[16px]">
-            {g}
-          </li>
-        ))}
-      </ul>
+      {/* The sheet kit's grouped rows, as a list (no box of its own): each is a fact, nothing to tap. */}
+      <SheetRows>
+        <ul className="contents">
+          {GOES.map((g) => (
+            <li key={g} className="flex h-[50px] items-center border-t border-white/[0.08] px-4 text-[16px] first:border-t-0">
+              {g}
+            </li>
+          ))}
+        </ul>
+      </SheetRows>
       <GroupNote>You have 30 days to change your mind by signing back in.</GroupNote>
       <div className="mx-4 mt-6 flex flex-col gap-3">
         <FillButton plain disabled={exporting} onTap={() => void exportFirst()} name="export-first" className="w-full">
