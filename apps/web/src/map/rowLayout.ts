@@ -244,11 +244,11 @@ export function zoomFor(runs: Run[], angle: number): number | null {
   return null;
 }
 
-/** Plan polylines to screen at the half height of a counted run's face: where its count sits, the middle by length. */
-export function countSpot(run: Run, angle: number, view: View, h: number): Pt | null {
+/** Plan polylines to screen at the half height of a counted run's face: where its count sits, `frac` of the way along (the middle by default). */
+export function countSpot(run: Run, angle: number, view: View, h: number, frac = 0.5): Pt | null {
   const lines = run.face.length ? run.face : run.top;
   const segs = lines.flatMap((l) => l.slice(1).map((b, i) => [l[i]!, b] as [Pt, Pt]));
-  let u = segs.reduce((a, [p, q]) => a + dist(p, q), 0) / 2;
+  let u = segs.reduce((a, [p, q]) => a + dist(p, q), 0) * frac;
   const proj = project({ angle });
   for (const [p, q] of segs) {
     const L = dist(p, q);
@@ -256,4 +256,30 @@ export function countSpot(run: Run, angle: number, view: View, h: number): Pt | 
     u -= L;
   }
   return null;
+}
+
+/** A row count's box: 22 px tall, 30 px wide or its digits and padding (ClimbRows' count chip). */
+export const countSize = (n: number): [number, number] => [Math.max(30, String(n).length * 7.4 + 12), 22];
+const ALONG = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8];
+/**
+ * Where each counted run's count goes: the middle of its face, or the nearest place along it clear of every mark and every
+ * count already set (3 px apart). The marks keep the places the layout gave them (the mock-up's); a count with no clear
+ * place is left out, never drawn under a mark (the zone's name at this zoom carries its count). By run key.
+ */
+export function countSpots(rows: Rows, angle: number, view: View, heights: ReadonlyMap<string, number>): Map<string, Pt> {
+  const out = new Map<string, Pt>();
+  const set: { at: Pt; size: [number, number] }[] = [];
+  const mark: [number, number] = [markWidth(rows.d), rows.d];
+  const apart = (a: Pt, as: [number, number], b: Pt, bs: [number, number]) => Math.abs(a[0] - b[0]) >= (as[0] + bs[0]) / 2 + 3 || Math.abs(a[1] - b[1]) >= (as[1] + bs[1]) / 2 + 3;
+  for (const run of rows.counted) {
+    const size = countSize(run.slots.length);
+    for (const f of ALONG) {
+      const at = countSpot(run, angle, view, heights.get(run.wallId) ?? 0, f);
+      if (!at || !rows.placed.every((m) => apart(at, size, m.at, mark)) || !set.every((c) => apart(at, size, c.at, c.size))) continue;
+      out.set(run.key, at);
+      set.push({ at, size });
+      break;
+    }
+  }
+  return out;
 }

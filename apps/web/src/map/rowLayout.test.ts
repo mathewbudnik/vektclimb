@@ -1,7 +1,7 @@
 import { GYM_WALLS, pieceName, type GymClimb, type GymPayload, type GymWall } from '@vekt/shared';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CLIMBS_K, MAX_K as CAMERA_MAX, SMALL_D, bigD, layoutRows, markWidth, rowRuns, zoomFor, type Rows } from './rowLayout';
+import { CLIMBS_K, MAX_K as CAMERA_MAX, SMALL_D, bigD, countSize, countSpot, countSpots, layoutRows, markWidth, rowRuns, zoomFor, type Rows } from './rowLayout';
 import { openingAngle, viewOf } from './camera';
 import { paintOrder } from './paintOrder';
 import { climbsByWall, graded, toScreen, type Pt, type View } from './model';
@@ -173,6 +173,31 @@ describe('the tapped zone', () => {
       const first = layoutRows(runs, painted, angle, view, SCREEN, w.id);
       expect(first.counted.some((r) => r.wallId === w.id), w.name).toBe(alone.counted.some((r) => r.wallId === w.id));
     }
+  });
+});
+
+describe('row counts', () => {
+  it("never sit under a mark: a count moves along its face or is left out (Arch's 9 and 3 at a near zoom)", () => {
+    const heights = new Map(payload.walls.map((w) => [w.id, w.prism.height]));
+    let before = 0;
+    let kept = 0;
+    // Every zone framed at every zoom from the first with climbs: wherever the middle of a counted face was under a mark.
+    for (const w of payload.walls)
+      for (let k = CLIMBS_K; k <= 3.2; k += 0.2) {
+        const view = viewAt(w.id, k);
+        const rows = layoutRows(runs, painted, angle, view, SCREEN);
+        const [mw, md] = [markWidth(rows.d), rows.d];
+        const under = (at: Pt, n: number) => rows.placed.some((m) => Math.abs(at[0] - m.at[0]) < (countSize(n)[0] + mw) / 2 && Math.abs(at[1] - m.at[1]) < (countSize(n)[1] + md) / 2);
+        before += rows.counted.filter((r) => { const mid = countSpot(r, angle, view, heights.get(r.wallId) ?? 0); return !!mid && under(mid, r.slots.length); }).length;
+        const spots = countSpots(rows, angle, view, heights);
+        kept += spots.size;
+        for (const r of rows.counted) {
+          const at = spots.get(r.key);
+          if (at) expect(under(at, r.slots.length)).toBe(false);
+        }
+      }
+    expect(before).toBeGreaterThan(0);
+    expect(kept).toBeGreaterThan(before);
   });
 });
 
