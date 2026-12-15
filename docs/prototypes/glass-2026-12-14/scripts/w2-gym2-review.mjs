@@ -2,10 +2,10 @@
 // form (problem, someone's comment, someone's list: Send, the thanks line, Done), the spray leaderboard with the segmented
 // period and kit rows (and with the switch off, unchanged), and the gym sheet's wall rows when the host passes onWall (the
 // dev preview /lab/preview/gym), and Back from a cold link to a spray wall landing on the map, and the editors moved onto glass (your own list's rename,
-// order and delete; staff foot rules, retire, wall edit and hold use; the gym's new list and new circuit). Mock data and the photo stand-in are the builder's (w2-gym2-capture.mjs), with a haptics
+// order and delete; staff foot rules, retire, wall edit and hold use; the gym's new list and new circuit; the filter's Pick a hold). Mock data and the photo stand-in are the builder's (w2-gym2-capture.mjs), with a haptics
 // spy and stateful log/like/save/vote mocks. Starts its own vite on 5403 (VEKT_VITE_CACHE set), captures, stops it.
 // Chromium with GPU raster, 390x844 at DPR 2, JPEG under 400 KB into docs/prototypes/glass-2026-12-14/w2-gym2/.
-// node docs/prototypes/glass-2026-12-14/scripts/w2-gym2-review.mjs [fixes|gymWalls|wallBack|editors]
+// node docs/prototypes/glass-2026-12-14/scripts/w2-gym2-review.mjs [fixes|gymWalls|wallBack|editors|pickHold]
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -645,6 +645,26 @@ P.editors = async (b) => {
     await shoot(page, 'review-new-circuit');
     await ctx.close();
   }
+};
+
+P.pickHold = async (b) => {
+  // The filter's Pick a hold: the hold list, Show problems and Cancel as glass pills; the hold list's pick vibrates.
+  const { ctx, page } = await open(b, `/spray/${WALL}`);
+  await page.waitForSelector('[data-sheet="spray-wall"] [data-problem-list]');
+  await page.locator('[data-open-filters]').first().click();
+  await page.waitForSelector('[data-filter-rows]');
+  await sleep(800);
+  await page.locator('[data-filter-rows] [data-row="pick-hold"]').click();
+  await page.waitForSelector('[data-hold-picker-body]');
+  await sleep(1200);
+  await page.locator('[data-hold-select]').selectOption({ index: 2 });
+  await sleep(500);
+  await offkit(page, 'filter, pick a hold');
+  say('  Show problems', JSON.stringify(await font(page, '[data-pick-hold]')));
+  await page.locator('[data-pick-hold]').scrollIntoViewIfNeeded();
+  await sleep(300);
+  await shoot(page, 'review-filter-pick-hold');
+  await ctx.close();
 };
 
 // ----- run -----
