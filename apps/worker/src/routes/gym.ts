@@ -1,7 +1,7 @@
 // Public gym geometry and climbs (spec §4.4 MAP, §8.3). Read-only; no user data.
 import { Hono, type Context } from 'hono';
 import { buildIsoPrism, isoProject, joinSeams, type IsoWall, type Pt } from '@vekt/geometry';
-import { SCOUT_CAP, GymSlugSchema, type GymPopularity, type CrewTonight, PadsSchema, gradeLabelOf, type WallKind, type ClimbScoutDTO, type GymClimb, type Bounty, type GymPayload, type GymState, type GymWall, type Pads } from '@vekt/shared';
+import { SCOUT_CAP, GymSlugSchema, type GymPopularity, type CrewTonight, type FriendsTonight, PadsSchema, gradeLabelOf, type WallKind, type ClimbScoutDTO, type GymClimb, type Bounty, type GymPayload, type GymState, type GymWall, type Pads } from '@vekt/shared';
 import { getAuth, requirePlayer } from '../auth';
 import { blockedWith } from '../blocks';
 import { crewOf } from '../feed/audience';
@@ -413,6 +413,32 @@ gymRoutes.get('/:slug/crew-tonight', async (c) => {
   if (crew.size === 0) return c.json(empty);
   const blocked = await blockedWith(db, player.id);
   const authors = [player.id, ...[...crew].filter((id) => !blocked.has(id))];
+  return c.json(await sendsToday(db, gym, authors, player.id));
+});
+
+/**
+ * Signed in: the climbs the people the viewer follows sent today (the gym's calendar day), as counts, never the viewer's
+ * own. Who may count: the people in the follows table (the feed's own relation, feed/audience.ts; crewmates do not count unless
+ * followed), nobody across a block either way, no deleted account or game character, and a private session never counts.
+ * Counts only, no names. Sends count as on the climb page (REAL_SEND), once per climber per climb.
+ */
+gymRoutes.get('/:slug/friends-tonight', async (c) => {
+  const player = await requirePlayer(c);
+  c.header('Cache-Control', 'private, no-store');
+  const slug = GymSlugSchema.safeParse(c.req.param('slug'));
+  if (!slug.success) return c.json({ error: 'bad_slug' }, 400);
+  const db = c.env.DB;
+  const gym = await db.prepare('SELECT id, slug, timezone FROM gyms WHERE slug = ?').bind(slug.data).first<{ id: string; slug: string; timezone: string }>();
+  if (!gym) return c.json({ error: 'gym_not_found' }, 404);
+  const { results } = await db.prepare('SELECT followee_id FROM follows WHERE follower_id = ?').bind(player.id).all<{ followee_id: string }>();
+  const blocked = await blockedWith(db, player.id);
+  const authors = results.map((r) => r.followee_id).filter((id) => id !== player.id && !blocked.has(id));
+  if (authors.length === 0) return c.json({ climbs: {}, sends: 0, climbers: 0 } satisfies FriendsTonight);
+  return c.json((await sendsToday(db, gym, authors, null)) satisfies FriendsTonight);
+});
+
+/** Each climb's count of these authors' sends today at one gym (gym time), as the crew view counts them. `viewerId` keeps their own private day. */
+async function sendsToday(db: D1Database, gym: { id: string; slug: string; timezone: string }, authors: string[], viewerId: string | null): Promise<CrewTonight> {
   const now = Date.now();
   const today = localDay(now, gym.timezone);
   // Local midnight is at most 13 hours before local noon, whatever the zone and DST; the exact day is checked per send below.
@@ -442,15 +468,16 @@ gymRoutes.get('/:slug/crew-tonight', async (c) => {
   const byClimb = new Map<string, Set<string>>();
   for (const r of sends) {
     if (localDay(r.at, gym.timezone) !== today) continue;
-    if (r.user_id !== player.id && privateToday.has(r.user_id)) continue;
+    if (r.user_id !== viewerId && privateToday.has(r.user_id)) continue;
     const set = byClimb.get(r.climb_id) ?? new Set<string>();
     set.add(r.user_id);
     byClimb.set(r.climb_id, set);
   }
   const climbs = Object.fromEntries([...byClimb].map(([id, u]) => [id, u.size]));
   const climbers = new Set([...byClimb.values()].flatMap((u) => [...u]));
-  return c.json({ climbs, sends: Object.values(climbs).reduce((a, b) => a + b, 0), climbers: climbers.size } satisfies CrewTonight);
-});
+  return { climbs, sends: Object.values(climbs).reduce((a, b) => a + b, 0), climbers: climbers.size };
+}
+
 
 const room = (env: Env, slug: string) => env.GYM_ROOM.get(env.GYM_ROOM.idFromName(slug));
 

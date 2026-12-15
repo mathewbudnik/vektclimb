@@ -891,6 +891,12 @@ export type GymPopularity = z.infer<typeof GymPopularitySchema>;
 export const CrewTonightSchema = z.object({ climbs: z.record(z.string(), z.number().int()), sends: z.number().int(), climbers: z.number().int() });
 export type CrewTonight = z.infer<typeof CrewTonightSchema>;
 
+// ---------- GET /api/gyms/:slug/friends-tonight ----------
+
+/** The people the viewer follows, at one gym today (gym time): sends per climb, total sends, and how many of them climbed. Counts only; the viewer's own sends are not in it. */
+export const FriendsTonightSchema = CrewTonightSchema;
+export type FriendsTonight = z.infer<typeof FriendsTonightSchema>;
+
 // ---------- POST /api/climbs/:id/scout ----------
 
 export const StyleIdSchema = z.enum(STYLE_IDS);
