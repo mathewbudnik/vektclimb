@@ -107,7 +107,8 @@ export function SelectBar({ count, total, onAll, onNone, onClose, children }: { 
   );
 }
 
-/** Apple's switch in the kit's teal, drawn after an `<input type="checkbox" role="switch" className="peer sr-only">`. */
+/** Apple's switch in the kit's teal, drawn after an `<input type="checkbox" role="switch" className="peer sr-only">`. The
+ *  label around them needs `relative`: an sr-only input with no positioned parent stretches the page past the screen. */
 export const switchLook =
   'relative h-[31px] w-[51px] shrink-0 rounded-full bg-white/[0.16] transition-colors after:absolute after:top-[2px] after:left-[2px] after:size-[27px] after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:bg-[#79C1B4] peer-checked:after:translate-x-5 peer-focus-visible:outline peer-focus-visible:outline-2 motion-reduce:transition-none motion-reduce:after:transition-none';
 
@@ -136,7 +137,7 @@ export function ListBar(p: { filter: Filter; onFilter: () => void; sort: Sort; o
           {p.dir === 'asc' ? 'Asc' : 'Desc'}
         </button>
       </span>
-      <label className="flex min-h-11 cursor-pointer items-center gap-2">
+      <label className="relative flex min-h-11 cursor-pointer items-center gap-2">
         <span className="text-[13px] font-semibold whitespace-nowrap text-fg-muted">Hide completed</span>
         <input type="checkbox" role="switch" aria-label="Hide completed" className="peer sr-only" checked={p.hide} onChange={(e) => p.onHide(e.target.checked)} />
         <span aria-hidden="true" className={switchLook} />

@@ -160,7 +160,7 @@ function RowHead({ label, summary, open, onToggle }: { label: ReactNode; summary
 /** A yes/no row (Benchmark, Gem), Apple's switch in the kit's teal: the whole row is the tap target. */
 function SwitchRow({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: (v: boolean) => void; disabled: boolean }) {
   return (
-    <label className={`${rowButton} cursor-pointer justify-between has-[:disabled]:cursor-default`}>
+    <label className={`${rowButton} relative cursor-pointer justify-between has-[:disabled]:cursor-default`}>
       <span>{label}</span>
       <input type="checkbox" role="switch" className="peer sr-only" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
       <span aria-hidden="true" className={`${switchLook} peer-disabled:opacity-40`} />
