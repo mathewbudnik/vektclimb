@@ -40,6 +40,9 @@ export type Sub =
   | { kind: 'report' }
   | { kind: 'comment'; comment: ClimbComment; step: CommentStep };
 
+/** Pages that end in a control that commits. */
+const RAISES: ReadonlySet<Sub['kind']> = new Set(['lists', 'report', 'comment']);
+
 /** What the header and tiles need: the page's answer, else the cached gym payload's copy, so the header shows at once. */
 type Facts = Pick<ClimbPage, 'id' | 'gymSlug' | 'wallId' | 'wallName' | 'grade' | 'gradeNumeric' | 'holdColor' | 'holdColor2' | 'setDate'>;
 
@@ -99,9 +102,17 @@ export function ClimbSheet({ climbId, onClose, onOpenClimb }: { climbId: string;
   const dismissNote = useCallback(() => setNote(null), []);
   const still = useReducedMotion() ?? false;
 
-  const push = useCallback((s: Sub) => setNav((n) => ({ ...n, stack: [...n.stack, s], dir: 1 })), []);
+  // A page that ends in a control that commits (Send, Create and add, Block, Delete) raises the sheet to full height: at
+  // the lower heights the sheet's bottom part sits below the screen, so that control could not be reached.
+  const push = useCallback((s: Sub) => {
+    if (RAISES.has(s.kind)) setDetent('full');
+    setNav((n) => ({ ...n, stack: [...n.stack, s], dir: 1 }));
+  }, []);
   const pop = useCallback(() => setNav((n) => ({ ...n, stack: n.stack.slice(0, -1), dir: -1 })), []);
-  const replace = useCallback((s: Sub) => setNav((n) => ({ ...n, stack: [...n.stack.slice(0, -1), s], dir: 1 })), []);
+  const replace = useCallback((s: Sub) => {
+    if (RAISES.has(s.kind)) setDetent('full');
+    setNav((n) => ({ ...n, stack: [...n.stack.slice(0, -1), s], dir: 1 }));
+  }, []);
   const openClimb = useCallback(
     (next: string) => {
       if (onOpenClimb) onOpenClimb(next);
