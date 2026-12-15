@@ -11,6 +11,7 @@ import { ListLink } from './ListLink';
 import { ListOrderEditor } from './ListOrderEditor';
 import * as copy from './listsCopy';
 import { useListActions, useWallLists } from './useSprayLists';
+import { sprayTextButton } from './glass';
 
 const BTN = `${pill} px-4 disabled:opacity-40 ${FOCUS_RING}`;
 const ROW = `vekt-press flex min-h-11 w-full flex-col justify-center gap-0.5 px-4 py-2 ${FOCUS_RING}`;
@@ -185,7 +186,7 @@ export function WallLists({ wallId, offline, go, title = copy.listsTitle }: { wa
       {q.isError ? (
         <div className="flex flex-col items-start gap-1 px-4">
           <p role="alert" className="text-[15px]">{copy.listsLoadError}</p>
-          <button type="button" onClick={() => void q.refetch()} className={TEXT_BUTTON}>{copy.tryAgain}</button>
+          <button type="button" onClick={() => void q.refetch()} className={sprayTextButton(TEXT_BUTTON)}>{copy.tryAgain}</button>
         </div>
       ) : (
         <p role="status" aria-busy="true" className="px-4 py-2 text-[15px] text-fg-muted">{copy.loadingLists}</p>

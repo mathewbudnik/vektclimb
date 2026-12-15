@@ -11,6 +11,7 @@ import { PhotoViewer } from './PhotoViewer';
 import { heatError, heatLoading, heatTryAgain, hideHoldUse, showHoldUse } from './resetCopy';
 import { useHolds } from './useHolds';
 import { useHoldUse } from './useReset';
+import { sprayTextButton } from './glass';
 
 type Status = 'loading' | 'error' | 'ready';
 
@@ -49,7 +50,7 @@ export function HoldUseControls({
       {on && status === 'error' && (
         <div className="flex flex-col items-start px-4">
           <p role="alert" className="text-[15px]">{heatError}</p>
-          <button type="button" onClick={onRetry} className={`${TEXT_BUTTON} -ml-2`}>{heatTryAgain}</button>
+          <button type="button" onClick={onRetry} className={sprayTextButton(`${TEXT_BUTTON} -ml-2`)}>{heatTryAgain}</button>
         </div>
       )}
       {on && status === 'ready' && (

@@ -4,7 +4,7 @@
 import { useParams, useRouter } from '@tanstack/react-router';
 import type { SprayPhotoHistory } from '@vekt/shared';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { SprayFrame, sprayTitleWeight } from './glass';
+import { SprayFrame, sprayTextButton, sprayTitleWeight } from './glass';
 import { TEXT_BUTTON } from '../lists/styles';
 import { useMe } from '../session';
 import { signedOut } from './api';
@@ -51,7 +51,7 @@ function Loaded({ wallId, photo, go }: { wallId: string; photo: Entry; go: Go })
       ) : failed ? (
         <PastQuiet>
           <p role="alert" className="text-[17px] font-semibold">Couldn't load the photo.</p>
-          <button type="button" onClick={retry} className={TEXT_BUTTON}>Try again</button>
+          <button type="button" onClick={retry} className={sprayTextButton(TEXT_BUTTON)}>Try again</button>
         </PastQuiet>
       ) : (
         <div className="grid w-full place-items-center bg-tile text-[15px] text-fg-muted" style={ratio} aria-busy="true">Loading the photo</div>
@@ -90,14 +90,14 @@ export function PastPhotoView({ wallId, photoId, go, back }: { wallId: string; p
     body = (
       <PastQuiet>
         <p data-past-missing className="text-[17px] leading-[1.4]">{pastMissing}</p>
-        <PastLink href={wallHref} go={go} className={TEXT_BUTTON}>{backToWall}</PastLink>
+        <PastLink href={wallHref} go={go} className={sprayTextButton(TEXT_BUTTON)}>{backToWall}</PastLink>
       </PastQuiet>
     );
   else if (q.isError)
     body = (
       <PastQuiet>
         <p role="alert" className="text-[17px] font-semibold">{q.error instanceof TypeError ? "You're offline. Past versions need a connection." : "Couldn't load this past version."}</p>
-        <button type="button" onClick={() => void q.refetch()} className={TEXT_BUTTON}>Try again</button>
+        <button type="button" onClick={() => void q.refetch()} className={sprayTextButton(TEXT_BUTTON)}>Try again</button>
       </PastQuiet>
     );
   else body = <PastQuiet><p className="text-[15px] text-fg-muted" aria-busy="true">Loading the past version</p></PastQuiet>;

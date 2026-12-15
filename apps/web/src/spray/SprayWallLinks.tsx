@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { wallLinkLabel } from './copy';
 import { AddSprayWallSheet } from './AddSprayWallSheet';
 import { useSprayList } from './useSpray';
+import { sprayTextButton } from './glass';
 
 const ACTION = 'vekt-press inline-flex min-h-11 items-center px-2 text-[15px] font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-fg';
 
@@ -18,13 +19,13 @@ export function SprayWallLinks({ slug, gymName, onOpen }: { slug: string; gymNam
     <div role="group" aria-label={`Spray walls at ${gymName}`} data-spray-walls className="flex flex-wrap items-center gap-x-1">
       <span className="text-[13px] text-fg-muted">Spray walls</span>
       {walls.map((w) => (
-        <button key={w.id} type="button" data-spray-wall={w.id} onClick={() => onOpen(w.id)} className={`${ACTION} min-h-11`}>
+        <button key={w.id} type="button" data-spray-wall={w.id} onClick={() => onOpen(w.id)} className={sprayTextButton(`${ACTION} min-h-11`)}>
           {wallLinkLabel(w)}
           {canEdit && w.status === 'draft' && <span className="font-normal text-fg-muted">&nbsp;· Draft</span>}
         </button>
       ))}
       {canAdd && (
-        <button type="button" data-add-spray-wall aria-haspopup="dialog" onClick={() => setAdding(true)} className={ACTION}>
+        <button type="button" data-add-spray-wall aria-haspopup="dialog" onClick={() => setAdding(true)} className={sprayTextButton(ACTION)}>
           Add a spray wall
         </button>
       )}

@@ -7,7 +7,7 @@ import { cancel, publishAndReset, resetWarning } from './resetCopy';
 import { AddSprayWallSheet } from './AddSprayWallSheet';
 import { usePhotoUrl } from './usePhotoUrl';
 import { useSprayActions } from './useSpray';
-import { sprayTitleWeight } from './glass';
+import { sprayTextButton, sprayTitleWeight } from './glass';
 
 export type Stage = 'idle' | 'preparing' | 'uploading' | 'publishing' | 'retiring';
 type PhotoUrl = { url: string | null; failed: boolean; retry: () => void };
@@ -44,7 +44,7 @@ function DraftPreview({ photo, name, draftUrl }: { photo: { width: number; heigh
     return (
       <div className="flex flex-col items-start">
         <p role="alert" className="text-[15px]">Couldn't load the photo.</p>
-        <button type="button" onClick={draftUrl.retry} className={TEXT_BUTTON}>Try again</button>
+        <button type="button" onClick={draftUrl.retry} className={sprayTextButton(TEXT_BUTTON)}>Try again</button>
       </div>
     );
   return (
@@ -69,7 +69,7 @@ function ResetWarning({ wall, reset, busy, onConfirm, onCancel }: { wall: string
         <p key={line} className="text-[15px] leading-[1.4]">{line}</p>
       ))}
       <div className="flex flex-wrap items-center gap-2 pt-1">
-        <button type="button" disabled={busy} onClick={onCancel} className={TEXT_BUTTON}>{cancel}</button>
+        <button type="button" disabled={busy} onClick={onCancel} className={sprayTextButton(TEXT_BUTTON)}>{cancel}</button>
         <button type="button" data-publish-and-reset disabled={busy} onClick={onConfirm} className={`${pill} px-5 ${RING}`}>{publishAndReset}</button>
       </div>
     </div>
@@ -139,22 +139,22 @@ export function PanelBody({ page, stage, error, confirmRetire, confirmReset, onC
               e.preventDefault();
               go(`/spray/${encodeURIComponent(wall.id)}/holds`);
             }}
-            className={`${TEXT_BUTTON} -ml-2`}
+            className={sprayTextButton(`${TEXT_BUTTON} -ml-2`)}
           >
             Mark holds
           </a>
         )}
-        <button type="button" onClick={onEdit} className={`${TEXT_BUTTON} -ml-2`}>Edit name or angle</button>
+        <button type="button" onClick={onEdit} className={sprayTextButton(`${TEXT_BUTTON} -ml-2`)}>Edit name or angle</button>
         {confirmRetire ? (
           <div role="group" aria-label="Retire this wall" className="flex flex-col gap-1 pt-1">
             <p className="text-[15px] font-semibold">Retire {wall.name}? Climbers won't see it any more, and it can't be brought back in the app.</p>
             <div className="flex items-center gap-2">
               <button type="button" disabled={busy} onClick={onRetire} className={`${pill} border-red px-4 text-red ${FOCUS}`}>Retire</button>
-              <button type="button" disabled={busy} onClick={onCancelRetire} className={TEXT_BUTTON}>Cancel</button>
+              <button type="button" disabled={busy} onClick={onCancelRetire} className={sprayTextButton(TEXT_BUTTON)}>Cancel</button>
             </div>
           </div>
         ) : (
-          <button type="button" onClick={onAskRetire} className={`${TEXT_BUTTON} -ml-2 text-fg-muted`}>Retire this wall</button>
+          <button type="button" onClick={onAskRetire} className={sprayTextButton(`${TEXT_BUTTON} -ml-2 text-fg-muted`)}>Retire this wall</button>
         )}
       </div>
     </section>

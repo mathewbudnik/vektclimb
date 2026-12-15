@@ -2,7 +2,7 @@
 // Reset keeps every problem on the photo it was set on, so each old photo opens its problems. Game-free. `PastVersionsView` is router-free.
 import { useParams, useRouter } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { SprayFrame, sprayTitleWeight } from './glass';
+import { SprayFrame, sprayTextButton, sprayTitleWeight } from './glass';
 import { TEXT_BUTTON } from '../lists/styles';
 import { useMe } from '../session';
 import { signedOut } from './api';
@@ -70,14 +70,14 @@ export function PastVersionsView({ wallId, go, back }: { wallId: string; go: (hr
     body = (
       <PastQuiet>
         <p data-spray-missing className="text-[17px] leading-[1.4]">This spray wall isn't available.</p>
-        <PastLink href="/" go={go} className={TEXT_BUTTON}>Back to the map</PastLink>
+        <PastLink href="/" go={go} className={sprayTextButton(TEXT_BUTTON)}>Back to the map</PastLink>
       </PastQuiet>
     );
   else if (offline)
     body = (
       <PastQuiet>
         <p role="status" className="text-[17px] leading-[1.4]">You're offline. Past versions need a connection.</p>
-        <button type="button" onClick={() => void q.refetch()} className={TEXT_BUTTON}>Try again</button>
+        <button type="button" onClick={() => void q.refetch()} className={sprayTextButton(TEXT_BUTTON)}>Try again</button>
       </PastQuiet>
     );
   else if (me.isPending || q.isPending) body = <PastQuiet><p className="text-[15px] text-fg-muted" aria-busy="true">Loading past versions</p></PastQuiet>;
@@ -85,7 +85,7 @@ export function PastVersionsView({ wallId, go, back }: { wallId: string; go: (hr
     body = (
       <PastQuiet>
         <p role="alert" className="text-[17px] font-semibold">Couldn't load past versions.</p>
-        <button type="button" onClick={() => void q.refetch()} className={TEXT_BUTTON}>Try again</button>
+        <button type="button" onClick={() => void q.refetch()} className={sprayTextButton(TEXT_BUTTON)}>Try again</button>
       </PastQuiet>
     );
 

@@ -6,6 +6,7 @@ import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { haptic } from '../design/haptics';
 import { Icon, type IconName } from '../design/icons';
+import { mapFirstOn } from '../map/mapFirst';
 import { DivisionCrest } from './DivisionCrest';
 import { weekBountyLine, weekHeldLine } from '../map/bountyCopy';
 import { ordinal, podiumLines } from './model';
@@ -65,7 +66,7 @@ export function WeekResult({ result, floors, onContinue }: { result: Result; flo
           <DivisionCrest floor={result.toFloor} size={crest} animated={false} />
         </div>
 
-        <h2 id={titleId} className="text-center text-[22px] leading-[1.2] font-semibold text-fg">
+        <h2 id={titleId} className={`text-center text-[22px] leading-[1.2] ${mapFirstOn() ? 'font-[800]' : 'font-semibold'} text-fg`}>
           {weekResultTitle(result, floors)}
         </h2>
 

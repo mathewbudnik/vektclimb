@@ -5,6 +5,7 @@ import { type LeagueBoard, type LeagueRow, gymInfo } from '@vekt/shared';
 import { Link } from '@tanstack/react-router';
 import { Fragment } from 'react';
 import { useGym } from '../gym/GymContext';
+import { mapFirstOn } from '../map/mapFirst';
 import { PersonMenu } from '../safety/PersonMenu';
 import { useNameFor } from '../safety/useNameFor';
 import { DivisionCrest } from './DivisionCrest';
@@ -147,7 +148,7 @@ export function Board({ board, current, week, onWeek, meId, signedOut, offlineSi
           <DivisionCrest floor={head.floor} size={44} animated={false} />
         </button>
         <div className="min-w-0">
-          <h2 className="truncate text-[22px] leading-tight font-semibold">{focusName} League</h2>
+          <h2 className={`truncate text-[22px] leading-tight ${mapFirstOn() ? 'font-[800]' : 'font-semibold'}`}>{focusName} League</h2>
           {current && (
             <p className="mt-0.5 truncate text-[14px] text-fg-muted">
               {gymInfo(slug).name} · {endsLine(current.endsAt, now)}

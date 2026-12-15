@@ -11,6 +11,7 @@ import * as copy from './browseCopy';
 import { FOCUS_RING } from './chipStyle';
 import { selectionOrder } from './holdEdits';
 import { useHolds } from './useHolds';
+import { sprayTextButton } from './glass';
 
 const BTN = `${pill} px-4 ${FOCUS_RING}`;
 const SELECT = `min-h-11 min-w-11 rounded-full border border-hair bg-bg px-3 ${FOCUS_RING}`;
@@ -34,7 +35,7 @@ export function HoldFilterPicker({ photo, url, onPick, onCancel }: { photo: { id
     view = (
       <div className="flex flex-col items-start gap-1">
         <p role="alert" className="text-[15px]">Couldn't load the holds.</p>
-        <button type="button" onClick={() => void q.refetch()} className={TEXT_BUTTON}>Try again</button>
+        <button type="button" onClick={() => void q.refetch()} className={sprayTextButton(TEXT_BUTTON)}>Try again</button>
       </div>
     );
   else if (!q.data) view = <p className="text-[15px] text-fg-muted" aria-busy="true">Loading the holds</p>;

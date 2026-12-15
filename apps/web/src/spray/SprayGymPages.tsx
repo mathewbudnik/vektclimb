@@ -4,7 +4,7 @@ import { useParams, useRouter, useSearch } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { browseKey, gradeLabelOf, gymInfo, isGymSlug, type SprayLeaderboard, type SprayLeaderboardPeriod, type SprayWallListItem } from '@vekt/shared';
 import { useState, type ReactNode } from 'react';
-import { SprayFrame } from './glass';
+import { SprayFrame, sprayTextButton } from './glass';
 import { pill } from '../design/pill';
 import { Avatar } from '../feed/cards/parts';
 import { UnderlineTabs } from '../feed/Tabs';
@@ -46,7 +46,7 @@ function Failed({ line, retry }: { line: string; retry: () => unknown }) {
   return (
     <Quiet>
       <p role="alert" className="text-[17px] font-semibold">{line}</p>
-      <button type="button" onClick={() => void retry()} className={TEXT_BUTTON}>{copy.tryAgain}</button>
+      <button type="button" onClick={() => void retry()} className={sprayTextButton(TEXT_BUTTON)}>{copy.tryAgain}</button>
     </Quiet>
   );
 }
@@ -62,7 +62,7 @@ function GymShell({ slug, title, go, back, children }: { slug: string; title: st
     body = (
       <Quiet>
         <p data-gym-missing className="text-[17px] leading-[1.4]">This gym isn't available.</p>
-        <ListLink href="/" go={go} className={TEXT_BUTTON}>Back to the map</ListLink>
+        <ListLink href="/" go={go} className={sprayTextButton(TEXT_BUTTON)}>Back to the map</ListLink>
       </Quiet>
     );
   else if (me.isPending) body = <Loading>Loading</Loading>;
@@ -118,7 +118,7 @@ function WallClimbs({ wall, show, go }: { wall: SprayWallListItem; show: GymShow
     body = (
       <div className="flex flex-col items-start gap-1 px-4 py-2">
         <p role="alert" className="text-[15px]">{offline || q.fetchStatus === 'paused' ? copy.offlineMissing : copy.loadError}</p>
-        <button type="button" onClick={() => void q.refetch()} className={TEXT_BUTTON}>{copy.tryAgain}</button>
+        <button type="button" onClick={() => void q.refetch()} className={sprayTextButton(TEXT_BUTTON)}>{copy.tryAgain}</button>
       </div>
     );
   else body = <p role="status" aria-busy="true" className="px-4 py-3 text-[15px] text-fg-muted">{copy.loading}</p>;
