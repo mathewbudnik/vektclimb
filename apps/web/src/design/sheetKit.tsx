@@ -7,8 +7,10 @@
 // Exports and props
 //   GlassSheet       { name, detent, setDetent, onClose, header, accent?, children }
 //                    A bottom sheet at three heights ('small' | 'half' | 'full'). Drag the grabber or header; it springs
-//                    to the nearest height (a fling carries). Fixed to the viewport (its height is a share of the
-//                    window); a 400 px left panel on a wide screen. Render it inside <AnimatePresence> so it slides out.
+//                    to the nearest height (a fling carries). position: fixed (its height is a share of the window),
+//                    so render it at the screen's root, never inside a transformed or backdrop-filtered element (that
+//                    includes another sheet: stack sheets as siblings). A 400 px left panel on a wide screen.
+//                    Render it inside <AnimatePresence> so it slides out.
 //                    Gives its children useSheet() = { inSheet: true, close: onClose } (design/sheetContext.ts).
 //                    `accent` tints the grabber (a wall's colour). DOM: data-sheet={name}, data-detent, data-sheet-handle.
 //   SheetHeadButton  { name, icon: RemixName, label, onTap?(el), onHold?(el), forced?: 'down' }
