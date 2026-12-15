@@ -81,15 +81,17 @@ function ListRows({ rows, has, busy, onToggle }: { rows: Row[]; has: (r: Row) =>
 /** The climber's lists plus the ones just made here; a refetch brings those back, so each shows once. */
 export const ownRows = (rows: Row[], made: Row[]): Row[] => [...rows, ...made.filter((m) => !rows.some((r) => r.id === m.id))];
 
-/** The Add to list sheet. A tap on a row adds or takes out at once; the row shows the answer. */
-export function AddToListSheet({ data, problemId, wallId, offline, onClose }: { data: SprayProblemLists; problemId: string; wallId: string; offline: boolean; onClose: () => void }) {
+/**
+ * The Add to list state and calls: the plain sheet's and the map-first page's (ProblemSheet.tsx). A tap on a row adds or
+ * takes out at once; the row shows the answer. The id of a new list is made once, so a retry after a lost answer can't make two.
+ */
+export function useAddToList(data: SprayProblemLists, problemId: string, wallId: string, offline: boolean) {
   const actions = useListActions();
   const [has, setHas] = useState<Record<string, boolean>>({});
   const [made, setMade] = useState<Row[]>([]);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
-  // The id of a new list is made once, so a retry after a lost answer can't make two.
   const newId = useRef<string>(crypto.randomUUID());
   const rows = data.lists.filter((l) => l.kind !== 'benchmarks');
   const mine = ownRows(rows.filter((l) => l.kind === 'personal'), made);
@@ -112,8 +114,8 @@ export function AddToListSheet({ data, problemId, wallId, offline, onClose }: { 
     }
   }
 
-  async function make(e: FormEvent) {
-    e.preventDefault();
+  async function make(e?: FormEvent) {
+    e?.preventDefault();
     const n = name.trim();
     if (busy || !n || offline) return;
     setBusy('new');
@@ -131,6 +133,13 @@ export function AddToListSheet({ data, problemId, wallId, offline, onClose }: { 
       setBusy(null);
     }
   }
+
+  return { mine, gym, checked, toggle, make, name, setName, busy, error };
+}
+
+/** The Add to list sheet. */
+export function AddToListSheet({ data, problemId, wallId, offline, onClose }: { data: SprayProblemLists; problemId: string; wallId: string; offline: boolean; onClose: () => void }) {
+  const { mine, gym, checked, toggle, make, name, setName, busy, error } = useAddToList(data, problemId, wallId, offline);
 
   return (
     <SpraySheet title={copy.sheetTitle} onClose={onClose}>

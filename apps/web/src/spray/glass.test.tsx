@@ -28,7 +28,8 @@ vi.mock('./useBrowse', () => ({ useBrowse: () => b, useBrowseCount: () => null, 
 vi.mock('./useHolds', () => ({ useHolds: () => ({ data: { holds: [] } }) }));
 vi.mock('./useSprayLists', () => ({ useWallLists: () => ({ data: { gym: [], mine: [] } }) }));
 
-const { SprayFrame, SprayPill, GlassBack } = await import('./glass');
+const { SprayFrame, SprayPill, GlassBack, GlassConfirm, GLASS_TAP, CHOICE_GLASS, onGlassTap, sprayTextButton } = await import('./glass');
+const { haptics } = await import('../design/haptics');
 const { SprayBack } = await import('./SprayBack');
 const { MoreButton } = await import('./OverflowMenu');
 const { ProblemBrowser } = await import('./ProblemBrowser');
@@ -97,14 +98,14 @@ describe('the glass layer', () => {
 
 describe('the problem list in glass', () => {
   const list = () => wrap(<ProblemBrowser wall={{ id: 'w1' }} photo={{ id: 'p1', ...PHOTO }} url="blob:abc" go={noop} />);
-  it('is kit rows: name, setter and date, the grade, and a tick for a send', () => {
+  it('is the climb sheet’s rows: the grade chip, name, setter and date, and Sent for a send', () => {
     const h = list();
     expect(h).toContain('data-problem-list');
     expect(h).toContain('data-row="problem-a2"');
     // The sent mark is inside the card, as on the old row.
     expect(h).toMatch(/data-problem-card="a2">(?:(?!data-problem-card=).)*data-sent=""/s);
     expect(text(h)).toContain('Open Heron');
-    expect(text(h)).toContain('Sent by you');
+    expect(h).toMatch(/data-row="problem-a2"[^>]*>.*?>V4<\/span>.*?Open Heron.*?<span data-sent="">Sent<\/span>/s);
     expect(h).not.toContain('<ul');
   });
   it('Filter is a glass control with its old hook, beside a glass search', () => {
@@ -158,5 +159,43 @@ describe('a spray wall in glass', () => {
     expect(h).not.toContain('data-spray-glass');
     expect(h).not.toContain('data-sheet="spray-wall"');
     expect(h).toContain('data-set-problem');
+  });
+});
+
+describe('glass taps', () => {
+  // A stand-in for the element under the finger: `closest` finds the control it sits in.
+  const press = (control: { disabled?: boolean } | null, button = 0) => ({ button, target: { closest: (sel: string) => (sel === '.vekt-glass-tap' ? control : null) } }) as unknown as PointerEvent;
+  it('a finger on a GLASS_TAP control gives the same light impact as GlassButton', () => {
+    const feel = vi.spyOn(haptics, 'impactLight').mockImplementation(() => {});
+    onGlassTap(press({}));
+    expect(feel).toHaveBeenCalledTimes(1);
+    // Not for a disabled one, a press outside one, or a right click.
+    onGlassTap(press({ disabled: true }));
+    onGlassTap(press(null));
+    onGlassTap(press({}, 2));
+    expect(feel).toHaveBeenCalledTimes(1);
+    feel.mockRestore();
+  });
+  it('GLASS_TAP carries the mark the listener looks for; sprayTextButton is it with the switch on and the old button off', () => {
+    expect(GLASS_TAP).toContain('vekt-glass-tap');
+    // The vote grades and a hold's role capsules feel the same.
+    expect(CHOICE_GLASS).toContain('vekt-glass-tap');
+    expect(sprayTextButton('old underline')).toBe(GLASS_TAP);
+    glassOn = false;
+    expect(sprayTextButton('old underline')).toBe('old underline');
+  });
+});
+
+describe('a glass confirm', () => {
+  it('is two glass capsules, the destructive one first and red', () => {
+    const h = wrap(<GlassConfirm yes="Delete" no="Cancel" yesLabel="Delete comment" onYes={noop} onNo={noop} />);
+    expect(h).toMatch(/data-glass-confirm/);
+    expect(h).toMatch(/<button[^>]*data-control="confirm-yes"[^>]*aria-label="Delete comment"[^>]*style="color:var\(--red\)"[^>]*>Delete<\/button>/);
+    expect(h).toMatch(/<button[^>]*data-control="confirm-no"[^>]*aria-label="Cancel"[^>]*>Cancel<\/button>/);
+    expect(h).not.toContain('opacity-40');
+  });
+  it('dims both while the answer is saving', () => {
+    const h = wrap(<GlassConfirm yes="Undo" no="Keep" busy onYes={noop} onNo={noop} />);
+    expect(h.match(/opacity-40/g)).toHaveLength(2);
   });
 });

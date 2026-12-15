@@ -6,7 +6,7 @@ import { gymInfo, holdName, isGymSlug, type GymClimbRow, type GymNewsItem, type 
 import { useState, type ReactNode } from 'react';
 import { mapHref } from '../climb/ClimbScreen';
 import { GradeSquircle } from '../design/GradeSquircle';
-import { GlassBack, SprayFrame, sprayTitleWeight, useSprayGlass } from '../spray/glass';
+import { GlassBack, SprayFrame, sprayTextButton, sprayTitleWeight, useSprayGlass } from '../spray/glass';
 import { PhotoHeader } from '../design/Photo';
 import { shortDate } from '../map/territoryCopy';
 import { FOCUS, MUTED, TEXT_BUTTON } from '../lists/styles';
@@ -100,18 +100,18 @@ function PostItem({ item, slug, canPost }: { item: GymNewsPost; slug: string; ca
               >
                 Delete
               </button>
-              <button type="button" disabled={busy} onClick={() => { setConfirming(false); setError(''); }} className={TEXT_BUTTON}>Cancel</button>
+              <button type="button" disabled={busy} onClick={() => { setConfirming(false); setError(''); }} className={sprayTextButton(TEXT_BUTTON)}>Cancel</button>
             </div>
           </div>
         ) : (
           <div>
-            <button type="button" aria-label="Delete this post" onClick={() => setConfirming(true)} className={`${TEXT_BUTTON} -ml-2 text-fg-muted`}>Delete</button>
+            <button type="button" aria-label="Delete this post" onClick={() => setConfirming(true)} className={sprayTextButton(`${TEXT_BUTTON} -ml-2 text-fg-muted`)}>Delete</button>
           </div>
         ))}
       {error && <p role="alert" className="text-[15px]">{error}</p>}
       {!canPost && (
         <div>
-          <button type="button" onClick={() => setReportOpen(true)} className={`${TEXT_BUTTON} -ml-2 text-fg-muted`}>Report</button>
+          <button type="button" onClick={() => setReportOpen(true)} className={sprayTextButton(`${TEXT_BUTTON} -ml-2 text-fg-muted`)}>Report</button>
         </div>
       )}
       {reportOpen && (
@@ -246,7 +246,7 @@ export function GymPageView({ slug, go, back }: { slug: string; go: (href: strin
     body = (
       <Quiet>
         <p data-gym-missing className="text-[17px] leading-[1.4]">This gym isn't available.</p>
-        <A href="/" go={go} className={TEXT_BUTTON}>Back to the map</A>
+        <A href="/" go={go} className={sprayTextButton(TEXT_BUTTON)}>Back to the map</A>
       </Quiet>
     );
   else if (me.isPending || q.isPending)
@@ -255,7 +255,7 @@ export function GymPageView({ slug, go, back }: { slug: string; go: (href: strin
     body = (
       <Quiet>
         <p role="alert" className="text-[17px] font-semibold">Couldn't load the gym page.</p>
-        <button type="button" onClick={() => void q.refetch()} className={TEXT_BUTTON}>Try again</button>
+        <button type="button" onClick={() => void q.refetch()} className={sprayTextButton(TEXT_BUTTON)}>Try again</button>
       </Quiet>
     );
   else body = <Loaded page={q.data} slug={slug} go={go} />;

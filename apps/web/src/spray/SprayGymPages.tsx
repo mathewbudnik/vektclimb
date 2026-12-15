@@ -4,7 +4,10 @@ import { useParams, useRouter, useSearch } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { browseKey, gradeLabelOf, gymInfo, isGymSlug, type SprayLeaderboard, type SprayLeaderboardPeriod, type SprayWallListItem } from '@vekt/shared';
 import { useState, type ReactNode } from 'react';
-import { SprayFrame } from './glass';
+import { SprayFrame, sprayTextButton, useSprayGlass } from './glass';
+import { Segmented } from '../design/Segmented';
+import { SheetRows } from '../design/sheetKit';
+import { GlassClimbRow } from './ProblemBrowser';
 import { pill } from '../design/pill';
 import { Avatar } from '../feed/cards/parts';
 import { UnderlineTabs } from '../feed/Tabs';
@@ -14,6 +17,7 @@ import { signedOut } from './api';
 import { isCursorRefused, sprayBrowseKey } from './browseApi';
 import * as copy from './browseCopy';
 import { FOCUS_RING } from './chipStyle';
+import { GLASS_GROUP } from './glassRows';
 import { ClimbRow } from './ClimbRow';
 import { parseShow, showEmpty, showState, showTitle, type GymShow } from './gymPages';
 import { useSprayLeaderboard } from './leaderboardApi';
@@ -46,7 +50,7 @@ function Failed({ line, retry }: { line: string; retry: () => unknown }) {
   return (
     <Quiet>
       <p role="alert" className="text-[17px] font-semibold">{line}</p>
-      <button type="button" onClick={() => void retry()} className={TEXT_BUTTON}>{copy.tryAgain}</button>
+      <button type="button" onClick={() => void retry()} className={sprayTextButton(TEXT_BUTTON)}>{copy.tryAgain}</button>
     </Quiet>
   );
 }
@@ -62,7 +66,7 @@ function GymShell({ slug, title, go, back, children }: { slug: string; title: st
     body = (
       <Quiet>
         <p data-gym-missing className="text-[17px] leading-[1.4]">This gym isn't available.</p>
-        <ListLink href="/" go={go} className={TEXT_BUTTON}>Back to the map</ListLink>
+        <ListLink href="/" go={go} className={sprayTextButton(TEXT_BUTTON)}>Back to the map</ListLink>
       </Quiet>
     );
   else if (me.isPending) body = <Loading>Loading</Loading>;
@@ -90,8 +94,9 @@ function Walls({ slug, go, children }: { slug: string; go: (href: string) => voi
   return <Failed line="Couldn't load the spray walls." retry={() => q.refetch()} />;
 }
 
-const WallHeading = ({ id, wall }: { id: string; wall: SprayWallListItem }) => (
-  <h2 id={id} className="border-b border-hair px-4 pt-5 pb-2 text-[17px] font-semibold">{wall.name}</h2>
+const WallHeading = ({ id, wall, glass }: { id: string; wall: SprayWallListItem; glass: boolean }) => (
+  // Map-first: the wall's name as the kit's group label over its card of rows.
+  <h2 id={id} className={glass ? 'type-label px-8 pt-5 pb-2 text-[#9A99A2]' : 'border-b border-hair px-4 pt-5 pb-2 text-[17px] font-semibold'}>{wall.name}</h2>
 );
 
 /** One wall's climbs under one fixed filter. The rows carry the list's key, so Previous and Next walk this wall's list. */
@@ -103,12 +108,18 @@ function WallClimbs({ wall, show, go }: { wall: SprayWallListItem; show: GymShow
   const qc = useQueryClient();
   const items = q.data?.pages.flatMap((p) => p.items) ?? [];
   const offline = isOffline(q.error);
+  const glass = useSprayGlass();
 
   let body: ReactNode;
   if (q.data)
     body =
       items.length === 0 ? (
         <p className="px-4 py-3 text-[15px] text-fg-muted">{showEmpty[show]}</p>
+      ) : glass ? (
+        // Map-first: the climb sheet's rows, as on the wall's own list.
+        <SheetRows className="mt-0!">
+          {items.map((c) => <GlassClimbRow key={c.id} card={c} href={problemHref(c.id, key)} go={go} />)}
+        </SheetRows>
       ) : (
         <ul>
           {items.map((c) => <ClimbRow key={c.id} card={c} href={problemHref(c.id, key)} go={go} />)}
@@ -118,7 +129,7 @@ function WallClimbs({ wall, show, go }: { wall: SprayWallListItem; show: GymShow
     body = (
       <div className="flex flex-col items-start gap-1 px-4 py-2">
         <p role="alert" className="text-[15px]">{offline || q.fetchStatus === 'paused' ? copy.offlineMissing : copy.loadError}</p>
-        <button type="button" onClick={() => void q.refetch()} className={TEXT_BUTTON}>{copy.tryAgain}</button>
+        <button type="button" onClick={() => void q.refetch()} className={sprayTextButton(TEXT_BUTTON)}>{copy.tryAgain}</button>
       </div>
     );
   else body = <p role="status" aria-busy="true" className="px-4 py-3 text-[15px] text-fg-muted">{copy.loading}</p>;
@@ -126,7 +137,7 @@ function WallClimbs({ wall, show, go }: { wall: SprayWallListItem; show: GymShow
   const refused = q.isFetchNextPageError && isCursorRefused(q.error);
   return (
     <section data-gym-wall={wall.id} aria-labelledby={`wall-${wall.id}`} className="flex flex-col">
-      <WallHeading id={`wall-${wall.id}`} wall={wall} />
+      <WallHeading id={`wall-${wall.id}`} wall={wall} glass={glass} />
       {q.data && offline && <p role="status" className="px-4 pt-2 text-[13px] text-fg-muted">{copy.offlineCached}</p>}
       {body}
       {q.data && q.hasNextPage && (
@@ -170,11 +181,13 @@ const PERIODS = [
   { value: 'all', label: 'All time' },
 ] as const;
 
-function BoardRow({ row }: { row: SprayLeaderboard['rows'][number] }) {
+function BoardRow({ row, glass }: { row: SprayLeaderboard['rows'][number]; glass: boolean }) {
+  // Map-first: a row of the kit's card; your row is marked by your avatar (as your comments are), not a purple band.
+  const look = glass ? 'px-4' : `border-b border-hair px-4 ${row.you ? 'bg-yours-tint' : ''}`;
   return (
-    <li data-board-row={row.rank} data-you={row.you ? '' : undefined} className={`flex min-h-[60px] items-center gap-3 border-b border-hair px-4 py-2.5 leading-tight ${row.you ? 'bg-yours-tint' : ''}`}>
+    <li data-board-row={row.rank} data-you={row.you ? '' : undefined} className={`flex min-h-[60px] items-center gap-3 py-2.5 leading-tight ${look}`}>
       <span className="w-7 shrink-0 text-[15px] text-fg-muted tabular-nums">{row.rank}</span>
-      <Avatar name={row.name} you={false} size={36} />
+      <Avatar name={row.name} you={glass && row.you} size={36} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-[16px] font-semibold">{row.you ? 'You' : row.name}</span>
         {row.hardest !== null && <span className="text-[13px] text-fg-muted">Hardest {gradeLabelOf(row.hardest, 'boulder')}</span>}
@@ -188,13 +201,14 @@ function BoardRow({ row }: { row: SprayLeaderboard['rows'][number] }) {
 
 function Board({ slug, period, go }: { slug: string; period: SprayLeaderboardPeriod; go: (href: string) => void }) {
   const q = useSprayLeaderboard(slug, period);
+  const glass = useSprayGlass();
   if (signedOut(q.error)) return <SignIn go={go} finish={false} />;
   if (q.data)
     return q.data.rows.length === 0 ? (
       <Quiet><p className="text-[15px] text-fg-muted">{period === 'month' ? 'No sends this month yet.' : 'No spray wall sends yet.'}</p></Quiet>
     ) : (
-      <ol>
-        {q.data.rows.map((r) => <BoardRow key={r.rank} row={r} />)}
+      <ol className={glass ? `${GLASS_GROUP} mt-3` : undefined}>
+        {q.data.rows.map((r) => <BoardRow key={r.rank} row={r} glass={glass} />)}
       </ol>
     );
   if (q.isPending) return <Loading>Loading the leaderboard</Loading>;
@@ -203,9 +217,17 @@ function Board({ slug, period, go }: { slug: string; period: SprayLeaderboardPer
 
 export function GymLeaderboardView({ slug, go, back }: { slug: string; go: (href: string) => void; back?: ReactNode }) {
   const [period, setPeriod] = useState<SprayLeaderboardPeriod>('month');
+  const glass = useSprayGlass();
   return (
     <GymShell slug={slug} title="Leaderboard" go={go} back={back}>
+      {glass ? (
+        // Map-first: the app's one segmented control (design/Segmented), not underlined tabs.
+        <div className="flex px-4 pt-2">
+          <Segmented label="Period" value={period} options={PERIODS} onChange={setPeriod} />
+        </div>
+      ) : (
       <UnderlineTabs label="Period" value={period} options={PERIODS} onChange={setPeriod} />
+      )}
       <Board slug={slug} period={period} go={go} />
     </GymShell>
   );

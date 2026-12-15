@@ -16,7 +16,7 @@ import { DEFAULT_BROWSE, activeCount, clearedBrowse, type BrowseState } from './
 import { persistVisit, startVisitFor } from './browseSession';
 import { FOCUS_RING } from './chipStyle';
 import { ClimbRow } from './ClimbRow';
-import { GLASS_TAP, GlassIconButton, useSprayGlass } from './glass';
+import { GLASS_TAP, GlassIconButton, GRADE_CHIP, ROW_CHIP, useSprayGlass } from './glass';
 import { problemHref } from './problemNav';
 import { useBrowse, useBrowseCount, useFootRules } from './useBrowse';
 import { useHolds } from './useHolds';
@@ -32,7 +32,7 @@ const normal = (s: string): string | null => s.trim().slice(0, SPRAY_SEARCH_MAX)
 const chipFace = (glass: boolean) => (glass ? 'vekt-glass' : 'bg-tile ring-1 ring-inset ring-hair-strong');
 
 /** One climb as a kit row (the map-first look): name, setter and date, the grade and a tick when you've sent it. */
-function GlassClimbRow({ card, href, go }: { card: SprayProblemCard; href: string; go: (href: string) => void }) {
+export function GlassClimbRow({ card, href, go }: { card: SprayProblemCard; href: string; go: (href: string) => void }) {
   const sub = [
     card.setter?.name ?? copy.anon,
     card.sends > 0 ? (card.sends === 1 ? '1 send' : `${card.sends} sends`) : null,
@@ -43,21 +43,16 @@ function GlassClimbRow({ card, href, go }: { card: SprayProblemCard; href: strin
   ]
     .filter(Boolean)
     .join(' · ');
-  // data-sent sits on the check inside the card, as on the old row (e2e reads it as a descendant of the card).
-  const grade = (
-    <span className="inline-flex items-center gap-1.5 text-[17px] font-semibold text-fg">
-      {card.sent && (
-        <span data-sent="" className="inline-flex">
-          <RemixIcon name="check" className="size-4 text-yours" />
-          <span className="sr-only">Sent by you</span>
-        </span>
-      )}
+  // The climb sheet's row (climbsheet/pages.tsx ClimbRow): the grade chip first, Sent in quiet words at the end.
+  // data-sent sits on Sent inside the card, as on the old row (e2e reads it as a descendant of the card).
+  const chip = (
+    <span className={ROW_CHIP} style={GRADE_CHIP}>
       {gradeLabelOf(card.grade, 'boulder')}
     </span>
   );
   return (
     <div data-problem-card={card.id}>
-      <SheetRow title={card.name} sub={sub} value={grade} onTap={() => go(href)} data={`problem-${card.id}`} />
+      <SheetRow title={card.name} sub={sub} leading={chip} value={card.sent ? <span data-sent="">Sent</span> : undefined} onTap={() => go(href)} data={`problem-${card.id}`} />
     </div>
   );
 }

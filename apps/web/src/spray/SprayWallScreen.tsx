@@ -4,7 +4,7 @@
 import { useParams, useRouter } from '@tanstack/react-router';
 import type { SprayWallPage } from '@vekt/shared';
 import { AnimatePresence } from 'motion/react';
-import { useState, type ReactNode, useEffect, useRef } from 'react';
+import { useState, type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
 import { GlassMenu, boxOf } from '../design/GlassMenu';
 import type { RemixName } from '../design/remixIcons';
 import { GlassSheet } from '../design/sheetKit';
@@ -20,13 +20,35 @@ import { FOCUS_RING } from './chipStyle';
 import { angleLine } from './copy';
 import { pastLink } from './resetCopy';
 import { FootPresets } from './FootPresets';
-import { GLASS_TAP, GlassIconButton, GlassLayer, SprayFrame, useSprayGlass } from './glass';
+import { GLASS_TAP, GlassIconButton, GlassLayer, SprayFrame, sprayTextButton, useSprayGlass } from './glass';
 import { PhotoViewer } from './PhotoViewer';
 import { ProblemBrowser } from './ProblemBrowser';
 import { StaffPhotoPanel } from './StaffPhotoPanel';
 import { MenuRows, MoreButton, type MenuRow } from './OverflowMenu';
 import { usePhotoUrl } from './usePhotoUrl';
 import { useSprayWall } from './useSpray';
+import './glassSheet.css';
+
+/** Where an element's bottom edge is on the screen, kept up to date as it or the window changes size. 0 before it is laid out. */
+function useBottom(el: HTMLElement | null): number {
+  const [bottom, setBottom] = useState(0);
+  useLayoutEffect(() => {
+    if (!el) return;
+    const read = () => setBottom(Math.ceil(el.getBoundingClientRect().bottom));
+    read();
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(read);
+    ro?.observe(el, { box: 'border-box' }); // the status bar's room is padding: the content box never changes
+    window.addEventListener('resize', read);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', read);
+    };
+  }, [el]);
+  return bottom;
+}
+
+/** The gap kept between the glass controls over the photo and the sheet's top edge at the full stop. */
+const UNDER_CONTROLS = 8;
 
 /** A same-tab link that goes through the router on a plain click. */
 function A({ href, go, className, children, ...rest }: { href: string; go: (href: string) => void; className: string; children: ReactNode } & Record<`data-${string}`, string | undefined>) {
@@ -68,7 +90,7 @@ function Photo({ page, photoUrl: { url, failed, retry }, onShowProblems }: { pag
     return (
       <Quiet>
         <p role="alert" className="text-[17px] font-semibold">Couldn't load the photo.</p>
-        <button type="button" onClick={retry} className={TEXT_BUTTON}>Try again</button>
+        <button type="button" onClick={retry} className={sprayTextButton(TEXT_BUTTON)}>Try again</button>
       </Quiet>
     );
   return (
@@ -98,7 +120,7 @@ const MENU_ICON: Record<string, RemixName> = { holds: 'edit', photo: 'image', ma
 const CloseRow = ({ children, onClose }: { children: ReactNode; onClose: () => void }) => (
   <div className="flex items-center justify-between gap-3 px-4">
     <p className="min-w-0 text-[15px] text-fg-muted">{children}</p>
-    <button type="button" onClick={onClose} className={TEXT_BUTTON}>Close</button>
+    <button type="button" onClick={onClose} className={sprayTextButton(TEXT_BUTTON)}>Close</button>
   </div>
 );
 
@@ -141,8 +163,14 @@ function GlassWall({
   const photo = wall.photo!;
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   const vh = typeof window === 'undefined' ? 844 : window.innerHeight;
+  // At the full stop the sheet's top would slide under back, Filter, add and ⋯ (a phone's status bar pushes them down):
+  // the sheet stops just under them instead (glassSheet.css reads --spray-drop), so they stay in reach. The list ends
+  // that much higher, so nothing at its foot goes below the screen.
+  const [controls, setControls] = useState<HTMLDivElement | null>(null);
+  const under = useBottom(controls);
+  const drop = detent === 'full' && under > 0 ? Math.max(0, under + UNDER_CONTROLS - Math.round(vh * (1 - DETENT_FRACTION.full))) : 0;
   return (
-    <>
+    <div className="contents" style={{ '--spray-drop': `${drop}px` } as React.CSSProperties}>
       {/* At the full stop the sheet covers the photo: it keeps its half-stop size underneath, so its zoom controls do not pile up under Filter, add and ⋯. */}
       <div data-wall-backdrop className="absolute inset-x-0 top-0 motion-safe:transition-[height] motion-safe:duration-300 lg:bottom-0 lg:left-[432px] lg:h-auto!" style={{ height: Math.round(vh * (1 - DETENT_FRACTION[detent === 'full' ? 'half' : detent])) }}>
         {url ? (
@@ -156,7 +184,7 @@ function GlassWall({
           <div className="grid size-full place-items-center text-[15px] text-fg-muted" aria-busy="true">Loading the photo</div>
         )}
       </div>
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between px-4 pt-[max(14px,env(safe-area-inset-top))]">
+      <div ref={setControls} data-wall-controls className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between px-4 pt-[max(14px,env(safe-area-inset-top))]">
         <div className="pointer-events-auto">{back}</div>
         <div className="pointer-events-auto flex items-center gap-2">
           <div ref={setSlot} className="flex" />
@@ -180,9 +208,10 @@ function GlassWall({
           }
         >
           {sheet(slot)}
+          {drop > 0 && <div aria-hidden="true" style={{ height: drop }} />}
         </GlassSheet>
       </AnimatePresence>
-    </>
+    </div>
   );
 }
 

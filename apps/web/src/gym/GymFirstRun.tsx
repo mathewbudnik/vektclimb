@@ -1,8 +1,11 @@
-// First run: which gym do you climb at? Shown once no gym is remembered, at most twice.
+// First run: which gym do you climb at? Shown once no gym is remembered, at most twice. Map-first: a glass sheet with the
+// gyms as kit rows and Not now as a quiet glass pill.
 import { PLAYABLE_GYMS, isGymSlug, type GymSlug } from '@vekt/shared';
 import { useRouterState } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
+import { SheetRow, SheetRows } from '../design/sheetKit';
 import { postHomeGym, useMe } from '../session';
+import { GLASS_TAP, useSprayGlass } from '../spray/glass';
 import { gymFromUrl, useGym } from './GymContext';
 import { bumpAskCount, readAskCount, readGym, readWelcomed } from './storage';
 
@@ -15,6 +18,8 @@ export function GymFirstRun() {
   // Onboarding asks for the gym itself, as its first full-screen step. The welcome poster leads straight there.
   const onOnboarding = useRouterState({ select: (s) => s.location.pathname === '/onboarding' || s.location.pathname === '/welcome' });
   const [open, setOpen] = useState(() => named === null && readGym() === null && readAskCount() < MAX_ASKS);
+  // The switch, read once; with it on this also puts on the glass taps' haptic, so Not now (GLASS_TAP) is not dead to the touch on a cold start.
+  const glass = useSprayGlass();
   // The account already answered on another device (playtest 27 Nov #9): take its gym and don't ask again.
   const saved = me.data?.homeGym;
   const known = isGymSlug(saved) ? saved : null;
@@ -38,6 +43,24 @@ export function GymFirstRun() {
     setOpen(false);
   };
 
+  if (glass)
+    return (
+      <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 lg:items-center">
+        <section role="dialog" aria-modal="true" aria-labelledby="gym-ask" className="vekt-glass-sheet w-full max-w-[480px] rounded-t-[34px] pt-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] lg:rounded-[30px]">
+          <h2 id="gym-ask" className="type-title px-5">Which gym do you climb at?</h2>
+          <SheetRows>
+            {PLAYABLE_GYMS.map((g) => (
+              <SheetRow key={g.slug} title={g.name} onTap={() => choose(g.slug)} data={`gym-${g.slug}`} />
+            ))}
+          </SheetRows>
+          <div className="mt-4 flex justify-center">
+            <button type="button" onClick={dismiss} className={GLASS_TAP}>
+              Not now
+            </button>
+          </div>
+        </section>
+      </div>
+    );
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-fg/40 lg:items-center">
       <section role="dialog" aria-modal="true" aria-labelledby="gym-ask" className="w-full max-w-[440px] rounded-t-2xl border border-hair-strong bg-tile px-4 pt-5 pb-4 lg:rounded-2xl">

@@ -7,6 +7,7 @@ import type { Target } from './gesture';
 import { HEAT_OPACITY, type HoldStyle } from './HoldLayer';
 import type { KeyContext } from './PhotoViewer';
 import { heatLegend, heatReadout, heatSummary, legendTitle, showThese } from './resetCopy';
+import { sprayTextButton } from './glass';
 
 type Bin = 0 | 1 | 2 | 3 | 4;
 /** Start, hand, foot and finish counts of one hold. */
@@ -62,7 +63,7 @@ export function HoldUseReadout({ hold, use, onShow }: { hold: string | null; use
     <div role="status" data-hold-use-readout className="flex min-h-6 flex-col items-start gap-1 px-4">
       {hold !== null && <p className="text-[15px] leading-[1.4]">{heatReadout(used ? (counts ?? null) : null)}</p>}
       {hold !== null && used && onShow && (
-        <button type="button" onClick={() => onShow(hold)} className={`${TEXT_BUTTON} -ml-2`}>{showThese}</button>
+        <button type="button" onClick={() => onShow(hold)} className={sprayTextButton(`${TEXT_BUTTON} -ml-2`)}>{showThese}</button>
       )}
     </div>
   );

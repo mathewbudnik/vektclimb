@@ -7,11 +7,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { wallCount } from '../crew/copy';
 import { useGymLive } from '../live/useGymLive';
 import { GymMap } from '../map/GymMap';
+import { mapFirstOn } from '../map/mapFirst';
 import { StateGlyph } from '../map/StateGlyph';
 import { graded, layerMood } from '../map/model';
 import type { Viewer } from '../map/print';
 import { buildTags, type Tag } from '../map/tags';
 import { GymNotFoundError, fetchGym } from '../screens/Map';
+
+/** Titles in the glass type scale (Bricolage 800) with the map-first switch on; the old weight off. Not a hook. */
+const title800 = (old: string): string => (mapFirstOn() ? 'font-[800]' : old);
 
 export const STALE_MS = 120_000;
 const GYM_REFRESH_MS = 600_000;
@@ -86,7 +90,7 @@ function useSignalLost(lastUpdate: number): boolean {
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col border-t border-hair px-8 py-3 first:border-t-0">
-      <h2 className="mb-2 text-[24px] font-semibold">{title}</h2>
+      <h2 className={`mb-2 text-[24px] ${title800('font-semibold')}`}>{title}</h2>
       {children}
     </section>
   );
@@ -134,7 +138,7 @@ export function TvView({ slug, crews = [], fresh: freshProp, fa: faProp }: Extra
       <section className="relative flex min-h-0 flex-col border border-hair">
         <header className="relative flex items-end justify-between gap-6 border-b border-hair px-8 pt-5 pb-4">
           <div className="flex items-end gap-6">
-            <h1 data-testid="tv-title" className="text-[104px] leading-[0.95] font-bold tracking-[-0.03em]">{payload?.gym.name ?? gymInfo(slug).name}</h1>
+            <h1 data-testid="tv-title" className={`text-[104px] leading-[0.95] ${title800('font-bold')} tracking-[-0.03em]`}>{payload?.gym.name ?? gymInfo(slug).name}</h1>
             {payload && (
               <p className="pb-2 text-[26px] text-fg-muted">
                 {climbs} {climbs === 1 ? 'climb' : 'climbs'}
@@ -253,7 +257,7 @@ async function fetchCrews(slug: GymSlug): Promise<TvCrew[]> {
 function TvMissing({ name }: { name?: string }) {
   return (
     <div className="flex h-dvh flex-col items-center justify-center gap-3 p-6 text-center">
-      {name && <h1 className="text-[64px] leading-[1.05] font-bold tracking-[-0.02em]">{name}</h1>}
+      {name && <h1 className={`text-[64px] leading-[1.05] ${title800('font-bold')} tracking-[-0.02em]`}>{name}</h1>}
       <p data-gym-missing className="text-[32px] text-fg-muted">We don’t have this gym’s walls yet.</p>
     </div>
   );

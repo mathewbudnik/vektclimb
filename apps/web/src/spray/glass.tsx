@@ -6,12 +6,35 @@
 import { useState, type ComponentProps, type ReactNode, type Ref } from 'react';
 import { Frame } from '../design/Frame';
 import { GlassButton } from '../design/GlassButton';
+import { haptics } from '../design/haptics';
 import { RemixIcon, type RemixName } from '../design/remixIcons';
+import { GlassTile } from '../design/sheetKit';
 import { mapFirstOn } from '../map/mapFirst';
+import { FOCUS_RING } from './chipStyle';
+
+/** The class GLASS_TAP carries so its touch can be felt (onGlassTap). */
+const TAP_MARK = 'vekt-glass-tap';
+
+/** A finger landing on a GLASS_TAP control: the light impact GlassButton gives (design/press.ts), at the same moment. */
+export function onGlassTap(e: PointerEvent): void {
+  if (e.button !== 0) return;
+  const el = (e.target as Element | null)?.closest?.(`.${TAP_MARK}`);
+  if (!el || (el as HTMLButtonElement).disabled) return;
+  haptics.impactLight();
+}
+
+let tapFeel = false;
+/** One listener for every GLASS_TAP control, put on the first time the map-first look draws one. Never with the switch off. */
+function feelGlassTaps(): void {
+  if (tapFeel || typeof document === 'undefined') return;
+  tapFeel = true;
+  document.addEventListener('pointerdown', onGlassTap, { capture: true, passive: true });
+}
 
 /** The map-first switch, read once per screen, as the map reads it. */
 export function useSprayGlass(): boolean {
   const [on] = useState(mapFirstOn);
+  if (on) feelGlassTaps();
   return on;
 }
 
@@ -20,15 +43,20 @@ export const GLASS_PILL = 'vekt-glass inline-flex min-h-11 shrink-0 cursor-point
 
 /**
  * GLASS_PILL for a plain button or link that is not a GlassButton (Try again, Show more, Sign in): it grows a little
- * under the finger, as the kit's press does (design/press.ts), so no glass control is dead to the touch.
+ * under the finger, as the kit's press does (design/press.ts), and gives the same light haptic on touch (onGlassTap),
+ * so no glass control is dead to the touch.
  */
-export const GLASS_TAP = `${GLASS_PILL} motion-safe:transition-[scale] motion-safe:duration-150 active:scale-[1.06]`;
+export const GLASS_TAP = `${GLASS_PILL} ${TAP_MARK} motion-safe:transition-[scale] motion-safe:duration-150 active:scale-[1.06]`;
 
 /** A page's section title weight: Bricolage 800 in the map-first look (titles and big numbers), the old 600 off. Not a hook. */
 export const sprayTitleWeight = (): string => (mapFirstOn() ? 'font-[800]' : 'font-semibold');
 
 /** The text buttons of a screen's states (Try again, Back to the map): glass in the map-first look. Not a hook: safe anywhere in render. */
-export const sprayTextButton = (plain: string): string => (mapFirstOn() ? GLASS_TAP : plain);
+export const sprayTextButton = (plain: string): string => {
+  if (!mapFirstOn()) return plain;
+  feelGlassTaps();
+  return GLASS_TAP;
+};
 
 type PillProps = Omit<ComponentProps<typeof GlassButton>, 'className' | 'shape' | 'lens' | 'radius' | 'onHold'> & { plain: string; glassClass?: string };
 
@@ -83,6 +111,38 @@ export function GlassIconButton({
       {face}
       {count ? <span className="text-[15px] font-semibold tabular-nums">{count}</span> : null}
     </GlassButton>
+  );
+}
+
+/**
+ * A spray problem's grade chip: a spray hold has no colour, so the chip is the kit's quiet glass and the one filled colour
+ * stays on Log a send. Sizes as the climb sheet's (header 26 px, row 24 px); kit2's grade chip replaces both.
+ */
+export const GRADE_CHIP = { background: 'rgb(255 255 255 / 0.14)', color: '#F2F2F3' };
+export const ROW_CHIP = 'inline-grid h-[24px] min-w-[36px] place-items-center rounded-[8px] px-1.5 text-[13px] font-semibold tabular-nums';
+
+/** One of a few choices as a glass capsule (the vote grades, a hold's role); the picked one is the kit's light fill. */
+export const CHOICE_GLASS = `vekt-glass ${TAP_MARK} inline-flex h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-full px-3 text-[15px] font-semibold tabular-nums disabled:cursor-default disabled:opacity-40 ${FOCUS_RING}`;
+export const CHOICE_PICKED = { background: '#F2F2F3', color: '#121214' };
+
+const PAIR = 'h-[50px] rounded-full text-[16px] font-semibold';
+/** Inline: the kit's glass sets its own text colour over utility classes (glass.css is unlayered). */
+const RED = { color: 'var(--red)' };
+
+/**
+ * A question that takes something away, answered in glass: the climb sheet's delete step (climbsheet/pages.tsx DeleteStep),
+ * two kit tiles side by side, the one that takes it away in red. A busy question ignores both until the answer is in.
+ */
+export function GlassConfirm({ yes, no, yesLabel, noLabel, busy = false, onYes, onNo }: { yes: string; no: string; yesLabel?: string; noLabel?: string; busy?: boolean; onYes: () => void; onNo: () => void }) {
+  return (
+    <div data-glass-confirm className="grid grid-cols-2 gap-2">
+      <GlassTile name="confirm-yes" label={yesLabel ?? yes} onTap={() => !busy && onYes()} className={`${PAIR} ${busy ? 'opacity-40' : ''}`} style={RED}>
+        {yes}
+      </GlassTile>
+      <GlassTile name="confirm-no" label={noLabel ?? no} onTap={() => !busy && onNo()} className={`${PAIR} ${busy ? 'opacity-40' : ''}`}>
+        {no}
+      </GlassTile>
+    </div>
   );
 }
 

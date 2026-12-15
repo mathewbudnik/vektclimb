@@ -1,5 +1,6 @@
 // The filter sheet over a wall's problem list: a grade range, a foot rule, up to 3 styles, a hold, sent or not sent and liked only, with the number of problems
-// each choice leaves. Nothing applies until the last button.
+// each choice leaves. Nothing applies until the last button. Map-first: the same choices as rows with a summary and a check
+// list (FilterRows.tsx).
 import { MAX_BOULDER_GRADE, SETTER_TAGS, SPRAY_BROWSE_SORTS, SPRAY_BROWSE_TAGS_MAX, SPRAY_FOOT_RULES, gradeLabelOf } from '@vekt/shared';
 import { useState } from 'react';
 import { pill } from '../design/pill';
@@ -9,6 +10,8 @@ import { BUILTIN_SETTER_TAGS, tagName } from '../setter/tags';
 import { anyList, benchRow, clearFilters, clearHold, holdChip, holdRow, inListRow, mineOnly, pickHold, pickerTitle, savedRow, showCount, sortLabel, sortLabels } from './browseCopy';
 import { clearedBrowse, setGrade, type BrowseState } from './browseFilter';
 import { CHIP, FOCUS_RING } from './chipStyle';
+import { FilterRows } from './FilterRows';
+import { useSprayGlass } from './glass';
 import { HoldFilterPicker } from './HoldFilterPicker';
 import { stylesMax } from './problemsCopy';
 import { likedOnly, sentFilters, yourClimbing } from './socialCopy';
@@ -75,6 +78,7 @@ export function BrowseFilterSheet({
 }) {
   const [draft, setDraft] = useState(state);
   const [picking, setPicking] = useState(false);
+  const glass = useSprayGlass();
   const change = (next: BrowseState) => {
     setDraft(next);
     onDraft?.(next);
@@ -99,6 +103,12 @@ export function BrowseFilterSheet({
             onCancel={() => setPicking(false)}
           />
         </div>
+      </SpraySheet>
+    );
+  if (glass)
+    return (
+      <SpraySheet detent="full" title="Filter problems" onClose={onClose}>
+        <FilterRows draft={draft} change={change} presets={presets} canPickHold={photo !== undefined} onPickHold={() => setPicking(true)} lists={lists} mineRow={mineRow} count={count} onApply={onApply} />
       </SpraySheet>
     );
   return (

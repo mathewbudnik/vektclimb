@@ -6,14 +6,19 @@ import { GlassBack, useSprayGlass } from './glass';
 
 export const backTarget = (history: { canGoBack: () => boolean }, fallback: string): 'back' | string => (history.canGoBack() ? 'back' : fallback);
 
-export function SprayBack({ go, fallback }: { go: (href: string) => void; fallback: string }) {
+/** What back does on a problem screen: the app's earlier entry, else `fallback`. The map-first problem sheet's close does the same. */
+export function useSprayLeave(go: (href: string) => void, fallback: string): () => void {
   const router = useRouter();
-  const glass = useSprayGlass();
-  const back = () => {
+  return () => {
     const t = backTarget(router.history, fallback);
     if (t === 'back') router.history.back();
     else go(t);
   };
+}
+
+export function SprayBack({ go, fallback }: { go: (href: string) => void; fallback: string }) {
+  const glass = useSprayGlass();
+  const back = useSprayLeave(go, fallback);
   if (glass) return <GlassBack onBack={back} />;
   return (
     <button

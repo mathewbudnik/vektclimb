@@ -27,6 +27,23 @@ const Quiet = ({ children, alert = false }: { children: ReactNode; alert?: boole
   <p role={alert ? 'alert' : undefined} className="type-body mx-5 mt-4 text-[#9A99A2]">{children}</p>
 );
 
+/** A row that only states something (an hour, a set, a wall's last reset with no map to glide): the kit row's look with no tap. */
+function Fact({ title, value, sub, data }: { title: string; value?: string; sub?: string; data?: string }) {
+  return (
+    <div data-row={data} className={`flex items-center gap-3 px-4 ${sub ? 'min-h-[60px] py-2' : 'h-[50px]'}`}>
+      {sub ? (
+        <span className="min-w-0 flex-1">
+          <span className="block text-[16px]">{title}</span>
+          <span className="block text-[13px] text-[#9A99A2]">{sub}</span>
+        </span>
+      ) : (
+        <span className="flex-1 text-[16px]">{title}</span>
+      )}
+      {value !== undefined && <span className="text-[15px] text-[#9A99A2] tabular-nums">{value}</span>}
+    </div>
+  );
+}
+
 function useGymData(slug: string) {
   const me = useMe();
   const known = isGymSlug(slug);
@@ -157,9 +174,13 @@ export function GymSheetBody({ slug, go, onWall }: { slug: string; go: (href: st
           <Quiet>No new sets in the last 30 days.</Quiet>
         ) : (
           <SheetRows>
-            {sets.map((s) => (
-              <SheetRow key={s.id} title={setLine(s)} sub={`${climbsLine(s.climbs)} · ${shortDate(s.at)}`} chevron={!!onWall} onTap={wallTap(s.wallId)} data={`set-${s.wallId}`} />
-            ))}
+            {sets.map((s) =>
+              onWall ? (
+                <SheetRow key={s.id} title={setLine(s)} sub={`${climbsLine(s.climbs)} · ${shortDate(s.at)}`} onTap={wallTap(s.wallId)} data={`set-${s.wallId}`} />
+              ) : (
+                <Fact key={s.id} title={setLine(s)} sub={`${climbsLine(s.climbs)} · ${shortDate(s.at)}`} data={`set-${s.wallId}`} />
+              ),
+            )}
           </SheetRows>
         )}
         {p.hours && (
@@ -167,7 +188,7 @@ export function GymSheetBody({ slug, go, onWall }: { slug: string; go: (href: st
             <Heading>Hours</Heading>
             <SheetRows>
               {weekRows(p.hours.days).map((r, i) => (
-                <SheetRow key={r.days} title={r.days} value={r.hours} chevron={false} data={`hours-${i}`} />
+                <Fact key={r.days} title={r.days} value={r.hours} data={`hours-${i}`} />
               ))}
             </SheetRows>
           </>
@@ -184,16 +205,11 @@ export function GymSheetBody({ slug, go, onWall }: { slug: string; go: (href: st
         <>
           <Heading>Last reset</Heading>
           <SheetRows>
-            {walls.map((w) => (
-              <SheetRow
-                key={w.id}
-                title={isGymSlug(slug) ? pieceName(slug, w.name) : w.name}
-                value={w.setStartedAt ? shortDate(w.setStartedAt) : 'Stripped'}
-                chevron={!!onWall}
-                onTap={wallTap(w.id)}
-                data={`wall-${w.id}`}
-              />
-            ))}
+            {walls.map((w) => {
+              const title = isGymSlug(slug) ? pieceName(slug, w.name) : w.name;
+              const value = w.setStartedAt ? shortDate(w.setStartedAt) : 'Stripped';
+              return onWall ? <SheetRow key={w.id} title={title} value={value} onTap={wallTap(w.id)} data={`wall-${w.id}`} /> : <Fact key={w.id} title={title} value={value} data={`wall-${w.id}`} />;
+            })}
           </SheetRows>
         </>
       )}

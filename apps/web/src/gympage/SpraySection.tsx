@@ -9,6 +9,7 @@ import { usePhotoUrl } from '../spray/usePhotoUrl';
 import { useSprayList } from '../spray/useSpray';
 import { FOCUS, MUTED, TEXT_BUTTON } from '../lists/styles';
 import { climbsLine } from './copy';
+import { sprayTextButton } from '../spray/glass';
 
 export const sprayEmptyLine = (gymName: string) => `No spray walls at ${gymName} yet.`;
 
@@ -60,7 +61,7 @@ export function SpraySection({ slug, gymName, go }: { slug: string; gymName: str
     body = (
       <div className="flex flex-col items-start py-2">
         <p className="text-[15px]">Couldn't load the spray walls.</p>
-        <button type="button" onClick={() => void q.refetch()} className={TEXT_BUTTON}>Try again</button>
+        <button type="button" onClick={() => void q.refetch()} className={sprayTextButton(TEXT_BUTTON)}>Try again</button>
       </div>
     );
   else {
@@ -92,7 +93,7 @@ export function SpraySection({ slug, gymName, go }: { slug: string; gymName: str
           </nav>
         )}
         {canAdd && (
-          <button type="button" data-add-spray-wall aria-haspopup="dialog" onClick={() => setAdding(true)} className={`${TEXT_BUTTON} -ml-2 self-start`}>
+          <button type="button" data-add-spray-wall aria-haspopup="dialog" onClick={() => setAdding(true)} className={sprayTextButton(`${TEXT_BUTTON} -ml-2 self-start`)}>
             Add a spray wall
           </button>
         )}

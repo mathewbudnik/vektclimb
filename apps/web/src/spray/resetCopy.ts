@@ -49,9 +49,15 @@ export const backToWall = 'Back to the wall';
 
 type Row = { version: number; publishedAt: number; replacedAt: number | null; current: boolean; problemCount: number };
 export function pastRow(r: Row): string {
+  const { title, sub } = pastRowParts(r);
+  return `${title} · ${sub}`;
+}
+
+/** pastRow's words as a row's title and its quiet line (the map-first rows). */
+export function pastRowParts(r: Row): { title: string; sub: string } {
   const n = r.problemCount === 0 ? 'No problems' : plural(r.problemCount, 'problem');
   const when = r.current || r.replacedAt === null ? 'Now' : rangeLine(r.publishedAt, r.replacedAt);
-  return `Photo ${r.version} · ${when} · ${n}`;
+  return { title: `Photo ${r.version}`, sub: `${when} · ${n}` };
 }
 
 export const pastPhotoTitle = (from: number, to: number): string => `Photo from ${rangeLine(from, to)}`;

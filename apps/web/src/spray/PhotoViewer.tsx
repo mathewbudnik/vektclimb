@@ -3,7 +3,7 @@
 import type { PhotoSize, Pt } from '@vekt/shared';
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { Crosshair } from '../design/Frame';
-import { REMIX } from '../design/remixIcons';
+import { RemixIcon } from '../design/remixIcons';
 import { initialGesture, step, type GestureState, type Intent, type Mode, type PointerIn, type Target } from './gesture';
 import { viewerHelp } from './holdsCopy';
 import { clampView, fitView, frameView, panBy, pinchView, toNorm, toPhotoPx, zoomAt, type Bounds, type Size, type View } from './viewer';
@@ -49,15 +49,6 @@ const ANIMATE_MS = 160;
 const motionOk = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: no-preference)').matches;
 const sameK = (a: number, b: number) => Math.abs(a - b) < 1e-6;
 
-function Glyph({ d }: { d: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className="size-6" fill="currentColor" aria-hidden="true">
-      <path d={d} />
-    </svg>
-  );
-}
-const PLUS = 'M11 11V5h2v6h6v2h-6v6h-2v-6H5v-2h6Z';
-const MINUS = 'M5 11h14v2H5v-2Z';
 
 export function PhotoViewer({ photo, url, alt, mode, touch, className = '', style, children, onIntent, findTarget, onSettle, onKey, wheel = 'always', help, frame = null, controls = 'bottom' }: Props) {
   const box = useRef<HTMLDivElement>(null);
@@ -274,13 +265,13 @@ export function PhotoViewer({ photo, url, alt, mode, touch, className = '', styl
         ) : (
           <>
             <button type="button" aria-label="Zoom out" className={BTN} onClick={() => zoomBy(1 / ZOOM_STEP)}>
-              <Glyph d={MINUS} />
+              <RemixIcon name="subtract" />
             </button>
             <button type="button" aria-label="Zoom in" className={BTN} onClick={() => zoomBy(ZOOM_STEP)}>
-              <Glyph d={PLUS} />
+              <RemixIcon name="add" />
             </button>
             <button type="button" aria-label="Fit" className={BTN} onClick={fit}>
-              <Glyph d={REMIX.fit} />
+              <RemixIcon name="fit" />
             </button>
           </>
         )}
