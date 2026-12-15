@@ -48,6 +48,9 @@ export function sheetOf(pathname: string): SheetRoute | null {
       return { kind: 'session', sessionId: id };
     case 'gym':
       return { kind: 'gym', slug: id };
+    case 'settings':
+      // The Settings sheet opens on its Delete account page itself when it sees this address (wave-2 contract).
+      return id === 'delete' ? { kind: 'settings' } : null;
     default:
       return null;
   }
