@@ -492,7 +492,7 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
         </ul>
         {shown && climbs.length === 0 && <Note>No climbs on this set.</Note>}
         {shown && climbs.length > 0 && filtered.length === 0 && <Note>No climb matches the filter.</Note>}
-        {shown && filtered.length > 0 && rows.length === 0 && <Note>Every climb here is completed. Turn off Hide Completed to see them.</Note>}
+        {shown && filtered.length > 0 && rows.length === 0 && <Note>Every climb here is completed. Turn off Hide completed to see them.</Note>}
         {!shown && <Note>Nothing is up on this wall. Plan a reset to set it.</Note>}
         {stripped.length > 0 && <p className="px-4 pb-4 text-[13px] text-fg-muted lg:px-0">{stripped.length} stripped</p>}
       </div>

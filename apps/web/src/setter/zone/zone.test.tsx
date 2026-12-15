@@ -100,9 +100,9 @@ describe('the list bar', () => {
   it('shows the count and the toggle', () => {
     const html = renderToStaticMarkup(<ListBar filter={NO_FILTER} onFilter={noop} sort="grade" onSort={noop} dir="asc" onDir={noop} hide onHide={noop} count={17} />);
     expect(html).toContain('Filter not set');
-    expect(html).toContain('Hide Completed');
+    expect(html).toContain('Hide completed');
     expect(html).toMatch(/role="switch"[^>]*checked=""/);
-    expect(html).toMatch(/>17<\/span> Climbs/);
+    expect(html).toMatch(/>17<\/span> climbs/);
     expect(html).toContain('Asc');
   });
 

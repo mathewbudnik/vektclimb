@@ -107,16 +107,20 @@ export function SelectBar({ count, total, onAll, onNone, onClose, children }: { 
   );
 }
 
-/** Plastic's bar over the cards: Filter, Sort + Asc/Desc, Hide Completed, and how many climbs show. */
+/** Apple's switch in the kit's teal, drawn after an `<input type="checkbox" role="switch" className="peer sr-only">`. */
+export const switchLook =
+  'relative h-[31px] w-[51px] shrink-0 rounded-full bg-white/[0.16] transition-colors after:absolute after:top-[2px] after:left-[2px] after:size-[27px] after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:bg-[#79C1B4] peer-checked:after:translate-x-5 peer-focus-visible:outline peer-focus-visible:outline-2 motion-reduce:transition-none motion-reduce:after:transition-none';
+
+/** Plastic's bar over the cards: Filter, Sort + Asc/Desc, Hide completed, and how many climbs show. It wraps on a phone
+ *  as the gym page's bar does (GymScreen CardBar): the filter and the sort on one line, the switch and the count under. */
 export function ListBar(p: { filter: Filter; onFilter: () => void; sort: Sort; onSort: (s: Sort) => void; dir: Dir; onDir: () => void; hide: boolean; onHide: (on: boolean) => void; count: number }) {
-  const cell = 'flex min-h-12 items-center justify-center gap-2 px-2';
   return (
-    <div className="grid grid-cols-2 gap-y-1 px-2 py-2 text-[15px] sm:grid-cols-4">
-      <button type="button" className={`${cell} mx-1 rounded-full bg-white/[0.08] font-semibold`} onClick={p.onFilter} aria-label={`Filter: ${filterLabel(p.filter)}`}>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 text-[15px] lg:px-0">
+      <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white/[0.08] px-4 font-semibold" onClick={p.onFilter} aria-label={`Filter: ${filterLabel(p.filter)}`}>
         <ZoneIcon name="filter" className="size-5 shrink-0" />
         <span className={filterCount(p.filter) ? 'text-[#79C1B4]' : ''}>{filterLabel(p.filter)}</span>
       </button>
-      <div className={cell}>
+      <span className="flex items-center gap-1">
         <label className="sr-only" htmlFor="zone-sort">
           Sort by
         </label>
@@ -127,18 +131,18 @@ export function ListBar(p: { filter: Filter; onFilter: () => void; sort: Sort; o
             </option>
           ))}
         </select>
-        <button type="button" className="inline-flex min-h-11 items-center gap-1 px-1 font-semibold" onClick={p.onDir} aria-label={p.dir === 'asc' ? 'Ascending. Switch to descending' : 'Descending. Switch to ascending'}>
+        <button type="button" className="inline-flex min-h-11 items-center gap-1 rounded-full px-2 font-semibold" onClick={p.onDir} aria-label={p.dir === 'asc' ? 'Ascending. Switch to descending' : 'Descending. Switch to ascending'}>
           <ZoneIcon name={p.dir} className="size-5" />
           {p.dir === 'asc' ? 'Asc' : 'Desc'}
         </button>
-      </div>
-      <label className={`${cell} relative cursor-pointer`}>
-        <span>Hide Completed</span>
-        <input type="checkbox" role="switch" aria-label="Hide Completed" className="peer sr-only" checked={p.hide} onChange={(e) => p.onHide(e.target.checked)} />
-        <span aria-hidden="true" className="relative h-[31px] w-[51px] shrink-0 rounded-full bg-white/[0.16] transition-colors after:absolute after:top-[2px] after:left-[2px] after:size-[27px] after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:bg-[#79C1B4] peer-checked:after:translate-x-5 peer-focus-visible:outline peer-focus-visible:outline-2" />
+      </span>
+      <label className="flex min-h-11 cursor-pointer items-center gap-2">
+        <span className="text-[13px] font-semibold whitespace-nowrap text-fg-muted">Hide completed</span>
+        <input type="checkbox" role="switch" aria-label="Hide completed" className="peer sr-only" checked={p.hide} onChange={(e) => p.onHide(e.target.checked)} />
+        <span aria-hidden="true" className={switchLook} />
       </label>
-      <p className={`${cell} text-fg-muted`} role="status">
-        <span className="font-semibold tabular-nums text-fg">{p.count}</span> {p.count === 1 ? 'Climb' : 'Climbs'}
+      <p className="ml-auto text-fg-muted" role="status">
+        <span className="font-semibold tabular-nums text-fg">{p.count}</span> {p.count === 1 ? 'climb' : 'climbs'}
       </p>
     </div>
   );

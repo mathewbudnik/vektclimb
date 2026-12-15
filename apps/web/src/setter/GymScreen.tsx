@@ -210,12 +210,12 @@ function CardBar({ wallName, onClear, sort, onSort, asc, onAsc, hide, onHide, co
         </button>
       </span>
       <label className="flex min-h-11 items-center gap-2">
-        <span className={barLabel}>Hide Completed</span>
+        <span className={barLabel}>Hide completed</span>
         <button
           type="button"
           role="switch"
           aria-checked={hide}
-          aria-label="Hide Completed"
+          aria-label="Hide completed"
           onClick={() => onHide(!hide)}
           className={`relative h-[31px] w-[51px] rounded-full transition-colors ${hide ? 'bg-[#79C1B4]' : 'bg-white/[0.16]'}`}
         >
