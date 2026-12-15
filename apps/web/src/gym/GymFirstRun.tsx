@@ -4,9 +4,8 @@ import { PLAYABLE_GYMS, isGymSlug, type GymSlug } from '@vekt/shared';
 import { useRouterState } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { SheetRow, SheetRows } from '../design/sheetKit';
-import { mapFirstOn } from '../map/mapFirst';
 import { postHomeGym, useMe } from '../session';
-import { GLASS_TAP } from '../spray/glass';
+import { GLASS_TAP, useSprayGlass } from '../spray/glass';
 import { gymFromUrl, useGym } from './GymContext';
 import { bumpAskCount, readAskCount, readGym, readWelcomed } from './storage';
 
@@ -19,7 +18,8 @@ export function GymFirstRun() {
   // Onboarding asks for the gym itself, as its first full-screen step. The welcome poster leads straight there.
   const onOnboarding = useRouterState({ select: (s) => s.location.pathname === '/onboarding' || s.location.pathname === '/welcome' });
   const [open, setOpen] = useState(() => named === null && readGym() === null && readAskCount() < MAX_ASKS);
-  const [glass] = useState(mapFirstOn);
+  // The switch, read once; with it on this also puts on the glass taps' haptic, so Not now (GLASS_TAP) is not dead to the touch on a cold start.
+  const glass = useSprayGlass();
   // The account already answered on another device (playtest 27 Nov #9): take its gym and don't ask again.
   const saved = me.data?.homeGym;
   const known = isGymSlug(saved) ? saved : null;
