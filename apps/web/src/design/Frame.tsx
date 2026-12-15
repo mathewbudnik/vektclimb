@@ -16,13 +16,10 @@ type FrameProps = {
 
 export function Crosshair({ className }: { className: string }) {
   return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 17 17"
-      className={`pointer-events-none absolute size-[17px] text-fg ${className}`}
-    >
-      <path d="M8.5 0v17M0 8.5h17" stroke="currentColor" strokeWidth="1" shapeRendering="crispEdges" />
-    </svg>
+    <span aria-hidden="true" className={`pointer-events-none absolute size-[17px] text-fg ${className}`}>
+      <span className="absolute inset-y-0 left-[8px] w-px bg-current" />
+      <span className="absolute inset-x-0 top-[8px] h-px bg-current" />
+    </span>
   );
 }
 

@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { REMIX, type RemixName } from './remixIcons';
+import { REMIX, RemixIcon, type RemixName } from './remixIcons';
 
 type Paths = { fill: string; line: string };
 
@@ -580,13 +580,7 @@ export function Icon({ name, className = 'size-6', fill, surface, play, loop }: 
       </svg>
     );
   }
-  if (name in REMIX) {
-    return (
-      <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden="true">
-        <path d={REMIX[name as RemixName]} />
-      </svg>
-    );
-  }
+  if (name in REMIX) return <RemixIcon name={name as RemixName} className={className} />;
   const p = iconPaths(name);
   return (
     <svg viewBox="0 0 256 256" className={className} aria-hidden="true" fill="currentColor">
