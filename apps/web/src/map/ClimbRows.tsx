@@ -3,7 +3,7 @@
 // a tap opens the climb, and press-and-hold opens the radial quick log, through the handlers GymMap already has.
 // A row with no room for full marks shows smaller ones, or dots in the hold colour (rowLayout.ts). A mark looks as the mock-up's does (lab/halftone-map/HalftoneMap.tsx
 // `Squircle4`, with the hold colours of holdLook.ts): a soft hold colour, a squircle 1.55 times as wide as tall, a small
-// shadow, and a white badge for a climb you sent (a check) or flashed (a bolt). A climb already sent stays in its place
+// shadow, and for a climb you sent a white ring and check badge, for a flash an amber ring and bolt badge. A climb already sent stays in its place
 // and takes no touch (today's chips leave it out; the wall under it takes the tap, as before).
 import type { GymPayload } from '@vekt/shared';
 import { useMemo } from 'react';
@@ -51,11 +51,19 @@ type Props = {
   friends?: Readonly<Record<string, number>>;
 };
 
-/** The small white badge on a sent or flashed mark's corner. */
+/** Sent and flashed read apart at a glance (owner 2026-12-15: "hard to see what I sent or flashed"): white for sent, amber for a flash. */
+export const DONE_INK = { sent: '#F2F2F3', flash: '#FFC53D' } as const;
+
+/** The badge on a sent or flashed mark's corner: a check on white, or a bolt on amber, big enough to read at arm's length. */
 function Badge({ icon, h }: { icon: 'check' | 'flash'; h: number }) {
+  const size = Math.max(16, h * 0.7);
   return (
-    <span className="absolute grid place-items-center rounded-full bg-[#F2F2F3] text-[#121214] shadow-[0_0_0_1.5px_#121214]" style={{ width: h * 0.56, height: h * 0.56, right: -h * 0.2, top: -h * 0.22 }}>
-      <RemixIcon name={icon} className="size-[74%]" />
+    <span
+      data-done-badge={icon}
+      className="absolute grid place-items-center rounded-full text-[#121214] shadow-[0_0_0_2px_#121214,0_1px_4px_rgb(0_0_0/0.5)]"
+      style={{ width: size, height: size, right: -size * 0.72, top: -size * 0.58, background: icon === 'flash' ? DONE_INK.flash : DONE_INK.sent }}
+    >
+      <RemixIcon name={icon} className="size-[78%]" />
     </span>
   );
 }
@@ -92,8 +100,8 @@ export function ClimbRows({ layout, selected, hot, sent, flashed, picked, friend
                 borderRadius: m.dot ? d / 2 : d * 0.34,
                 background: look.background,
                 color: look.color,
-                // A sent dot carries a white ring where a mark carries its badge.
-                boxShadow: m.dot && done ? '0 0 0 1.5px #F2F2F3' : `inset 0 0 0 1px ${look.edge}, 0 1px 3px rgb(0 0 0 / 0.45)`,
+                // A done mark or dot wears a ring in its ink (white sent, amber flash), outside a dark gap so it reads on any wall.
+                boxShadow: done ? `0 0 0 1.5px #121214, 0 0 0 ${m.dot ? 3 : 3.5}px ${first ? DONE_INK.flash : DONE_INK.sent}, 0 1px 4px rgb(0 0 0 / 0.5)` : `inset 0 0 0 1px ${look.edge}, 0 1px 3px rgb(0 0 0 / 0.45)`,
                 fontSize: Math.max(10, d * 0.46),
               };
               const body = (
