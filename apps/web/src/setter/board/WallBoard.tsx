@@ -3,7 +3,7 @@
 import { Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import type { SetterClimb, SetterColor, SetterDay, SetterTag, WallKind } from '@vekt/shared';
-import { pill } from '../../design/pill';
+import { secondary } from '../SetterShell';
 import { gradeLabel } from '../grades';
 import { canTakeStretch, firstOpenPlace, groupWarnings, placed, poolOf, type DayWall } from './board';
 import { EntrySheet } from '../EntrySheet';
@@ -130,18 +130,18 @@ export function StretchCards({ day, wall, admin, busy, warned, highlighted, drag
             </div>
             {s.staffId === null && (
               <div className="flex gap-2">
-                <button type="button" className={`${pill} flex-1`} disabled={busy} onClick={() => on.onClaim(s.n)}>
+                <button type="button" className={`${secondary} flex-1`} disabled={busy} onClick={() => on.onClaim(s.n)}>
                   Claim
                 </button>
                 {admin && (
-                  <button type="button" className={pill} disabled={busy} onClick={() => on.onAssign(s.n)}>
+                  <button type="button" className={secondary} disabled={busy} onClick={() => on.onAssign(s.n)}>
                     Assign…
                   </button>
                 )}
               </div>
             )}
             {canTakeStretch(wall, s.n, day.me, takeKind) && (
-              <button type="button" className={pill} disabled={busy} onClick={() => on.onTakeStretch(s.n)}>
+              <button type="button" className={secondary} disabled={busy} onClick={() => on.onTakeStretch(s.n)}>
                 Take my stretch
               </button>
             )}

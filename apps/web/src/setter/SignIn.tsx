@@ -2,12 +2,11 @@
 import { Link, Navigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { pill } from '../design/pill';
 import { ApiError, googleSignIn, sendEmailCode, signInWithCode, useProviders } from '../session';
 import { TestSignIn } from '../TestSignIn';
 import { useSetterMe } from './api';
 import { RemixIcon } from '../design/remixIcons';
-import { Note, SetterShell, primary } from './SetterShell';
+import { Note, SetterShell, primary, secondary } from './SetterShell';
 
 const field = 'min-h-11 w-full rounded-[12px] bg-white/[0.08] px-3 text-[16px] outline-none focus-visible:ring-2 focus-visible:ring-[#79C1B4]/70';
 
@@ -25,7 +24,7 @@ function DevSignInForm() {
         accounts={TEST_ACCOUNTS}
         autoFirst
         onSignedIn={() => qc.invalidateQueries({ queryKey: ['setter'] })}
-        styles={{ button: primary, secondary: pill, input: field, label: 'text-[15px] text-fg-muted', error: 'text-[15px] text-ink-vermilion-text' }}
+        styles={{ button: primary, secondary, input: field, label: 'text-[15px] text-fg-muted', error: 'text-[15px] text-ink-vermilion-text' }}
       />
     </div>
   );
@@ -116,7 +115,7 @@ function CodeSignInForm() {
           <button type="submit" className={primary} disabled={busy || code.length !== 6}>
             Sign in
           </button>
-          <button type="button" className={pill} onClick={() => setSent(false)}>
+          <button type="button" className={secondary} onClick={() => setSent(false)}>
             Use another email
           </button>
         </form>

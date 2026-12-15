@@ -2,7 +2,7 @@
 // then one style chip (or "Place without a style") and it is placed.
 import { useMemo, useState } from 'react';
 import { anchorOfPlace, DNA_SKILLS, type SetterDay, type SetterRopes, type SetterTag } from '@vekt/shared';
-import { pill } from '../../design/pill';
+import { secondary } from '../SetterShell';
 import { Sheet } from '../Sheet';
 import { GradeDot } from '../Swatch';
 import { StyleChips } from '../StyleChips';
@@ -63,7 +63,7 @@ export function PoolSheet({ day, wall, stretch, pos, picked: chosen, busy, refus
         </h2>
         {refusal ? <p className="text-[15px] font-semibold text-ink-vermilion-text" role="alert">{refusal}</p> : gone && <p className="text-[15px] text-ink-vermilion-text" role="alert">{holder(picked.id)} took that a moment ago.</p>}
         <StyleChips tags={skillTags(tags)} skillsOnly single value={[]} disabled={busy || gone} warnings={gone ? {} : styleNotes} onChange={([t]) => onTake(picked.id, t ?? null)} />
-        <button type="button" className={pill} disabled={busy || gone} onClick={() => onTake(picked.id, null)}>
+        <button type="button" className={secondary} disabled={busy || gone} onClick={() => onTake(picked.id, null)}>
           Place without a style
         </button>
         <button type="button" className="min-h-11 text-[15px] font-semibold text-fg-muted" onClick={() => setPickedId(null)}>
