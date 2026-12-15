@@ -20,7 +20,7 @@ import { FOCUS_RING } from './chipStyle';
 import { angleLine } from './copy';
 import { pastLink } from './resetCopy';
 import { FootPresets } from './FootPresets';
-import { GLASS_PILL, GlassIconButton, GlassLayer, SprayFrame, useSprayGlass } from './glass';
+import { GLASS_TAP, GlassIconButton, GlassLayer, SprayFrame, useSprayGlass } from './glass';
 import { PhotoViewer } from './PhotoViewer';
 import { ProblemBrowser } from './ProblemBrowser';
 import { StaffPhotoPanel } from './StaffPhotoPanel';
@@ -149,7 +149,7 @@ function GlassWall({
         ) : failed ? (
           <Quiet>
             <p role="alert" className="text-[17px] font-semibold">Couldn't load the photo.</p>
-            <button type="button" onClick={retry} className={GLASS_PILL}>Try again</button>
+            <button type="button" onClick={retry} className={GLASS_TAP}>Try again</button>
           </Quiet>
         ) : (
           <div className="grid size-full place-items-center text-[15px] text-fg-muted" aria-busy="true">Loading the photo</div>
@@ -307,7 +307,7 @@ export function SprayWallView({ wallId, go, back }: { wallId: string; go: (href:
   if (panel === undefined && q.data) setPanel(q.data.canEdit && (q.data.draftPhoto || q.data.wall.status !== 'published' || !q.data.wall.photo) ? 'manage' : null);
   const rows = q.data ? wallMenu(q.data) : [];
   const glass = useSprayGlass();
-  const tb = glass ? GLASS_PILL : TEXT_BUTTON;
+  const tb = glass ? GLASS_TAP : TEXT_BUTTON;
   const moreButton = ok && rows.length > 0 ? <MoreButton ref={more} onClick={() => setMenu(true)} /> : undefined;
 
   let body: ReactNode;
@@ -316,7 +316,7 @@ export function SprayWallView({ wallId, go, back }: { wallId: string; go: (href:
     body = (
       <Quiet>
         <p className="text-[17px] leading-[1.4]">Sign in to see this spray wall.</p>
-        <A href="/onboarding" go={go} className={glass ? GLASS_PILL : 'vekt-cta text-[15px]'}>{user ? 'Finish profile' : 'Sign in'}</A>
+        <A href="/onboarding" go={go} className={glass ? GLASS_TAP : 'vekt-cta text-[15px]'}>{user ? 'Finish profile' : 'Sign in'}</A>
       </Quiet>
     );
   else if (offline && !q.data)
@@ -365,7 +365,8 @@ export function SprayWallView({ wallId, go, back }: { wallId: string; go: (href:
       }}
     />
   );
-  const menuSheet = glassMenu || (menu && (
+  // AnimatePresence lets the glass menu shrink back into ⋯ when it closes.
+  const menuSheet = glass ? <AnimatePresence>{glassMenu}</AnimatePresence> : (menu && (
     <Sheet title={q.data?.wall.name ?? 'Spray wall'} onClose={closeMenu}>
       <MenuRows
         go={go}

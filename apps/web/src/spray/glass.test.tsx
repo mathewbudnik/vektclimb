@@ -101,9 +101,10 @@ describe('the problem list in glass', () => {
     const h = list();
     expect(h).toContain('data-problem-list');
     expect(h).toContain('data-row="problem-a2"');
-    expect(h).toMatch(/data-problem-card="a2" data-sent=""/);
+    // The sent mark is inside the card, as on the old row.
+    expect(h).toMatch(/data-problem-card="a2">(?:(?!data-problem-card=).)*data-sent=""/s);
     expect(text(h)).toContain('Open Heron');
-    expect(text(h)).toContain('Sent');
+    expect(text(h)).toContain('Sent by you');
     expect(h).not.toContain('<ul');
   });
   it('Filter is a glass control with its old hook, beside a glass search', () => {

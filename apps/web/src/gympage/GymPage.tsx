@@ -6,7 +6,7 @@ import { gymInfo, holdName, isGymSlug, type GymClimbRow, type GymNewsItem, type 
 import { useState, type ReactNode } from 'react';
 import { mapHref } from '../climb/ClimbScreen';
 import { GradeSquircle } from '../design/GradeSquircle';
-import { SprayFrame } from '../spray/glass';
+import { GlassBack, SprayFrame, sprayTitleWeight, useSprayGlass } from '../spray/glass';
 import { PhotoHeader } from '../design/Photo';
 import { shortDate } from '../map/territoryCopy';
 import { FOCUS, MUTED, TEXT_BUTTON } from '../lists/styles';
@@ -45,7 +45,7 @@ function Quiet({ children }: { children: ReactNode }) {
 function Section({ id, title, note, children }: { id: string; title: string; note?: string; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className="flex flex-col border-t-8 border-tile px-4 pt-4 pb-2">
-      <h2 id={id} className="text-[22px] leading-tight font-semibold">{title}</h2>
+      <h2 id={id} className={`text-[22px] leading-tight ${sprayTitleWeight()}`}>{title}</h2>
       {note && <p className={`${MUTED} pt-0.5`}>{note}</p>}
       {children}
     </section>
@@ -275,5 +275,8 @@ export function GymPageScreen() {
   // Opened from the Gym tab it is a tab's own page: no back arrow.
   const fromTab = useRouterState({ select: (s) => (s.location.state as { fromTab?: boolean } | undefined)?.fromTab === true });
   const go = (href: string) => void router.navigate({ href });
-  return <GymPageView slug={slug} go={go} back={fromTab ? undefined : <BackButton go={go} />} />;
+  // Map-first has no old tab page: from a tab it is the glass page too, with back to the map (the home with no tab bar).
+  const glass = useSprayGlass();
+  const back = !fromTab ? <BackButton go={go} /> : glass ? <GlassBack label="Back to the map" onBack={() => go('/')} /> : undefined;
+  return <GymPageView slug={slug} go={go} back={back} />;
 }

@@ -16,7 +16,7 @@ import { DEFAULT_BROWSE, activeCount, clearedBrowse, type BrowseState } from './
 import { persistVisit, startVisitFor } from './browseSession';
 import { FOCUS_RING } from './chipStyle';
 import { ClimbRow } from './ClimbRow';
-import { GLASS_PILL, GlassIconButton, useSprayGlass } from './glass';
+import { GLASS_TAP, GlassIconButton, useSprayGlass } from './glass';
 import { problemHref } from './problemNav';
 import { useBrowse, useBrowseCount, useFootRules } from './useBrowse';
 import { useHolds } from './useHolds';
@@ -43,19 +43,27 @@ function GlassClimbRow({ card, href, go }: { card: SprayProblemCard; href: strin
   ]
     .filter(Boolean)
     .join(' · ');
+  // data-sent sits on the check inside the card, as on the old row (e2e reads it as a descendant of the card).
   const grade = (
     <span className="inline-flex items-center gap-1.5 text-[17px] font-semibold text-fg">
-      {card.sent && <RemixIcon name="check" className="size-4 text-yours" />}
-      {card.sent && <span className="sr-only">Sent</span>}
+      {card.sent && (
+        <span data-sent="" className="inline-flex">
+          <RemixIcon name="check" className="size-4 text-yours" />
+          <span className="sr-only">Sent by you</span>
+        </span>
+      )}
       {gradeLabelOf(card.grade, 'boulder')}
     </span>
   );
   return (
-    <div data-problem-card={card.id} data-sent={card.sent ? '' : undefined}>
+    <div data-problem-card={card.id}>
       <SheetRow title={card.name} sub={sub} value={grade} onTap={() => go(href)} data={`problem-${card.id}`} />
     </div>
   );
 }
+
+/** A chip's clear mark: the Remix close in the map-first look, the old × off. */
+const ClearMark = ({ glass }: { glass: boolean }) => (glass ? <RemixIcon name="closeSmall" className="size-5" /> : <span aria-hidden="true" className="text-[20px] leading-none">×</span>);
 
 /** One narrowing choice on the wall page, with a button that clears just it. */
 function FilterChip({ attr, label, onClear }: { attr: string; label: string; onClear: () => void }) {
@@ -64,7 +72,7 @@ function FilterChip({ attr, label, onClear }: { attr: string; label: string; onC
     <span {...{ [attr]: '' }} className={`inline-flex min-h-11 items-center gap-1 rounded-full pl-4 text-[15px] ${chipFace(glass)}`}>
       {label}
       <button type="button" aria-label={`Clear ${label}`} onClick={onClear} className={`vekt-press grid min-h-11 min-w-11 place-items-center rounded-full ${FOCUS_RING}`}>
-        <span aria-hidden="true" className="text-[20px] leading-none">×</span>
+        <ClearMark glass={glass} />
       </button>
     </span>
   );
@@ -98,8 +106,8 @@ export function ProblemBrowser({
   filterSlot?: HTMLElement | null;
 }) {
   const glass = useSprayGlass();
-  const tb = glass ? GLASS_PILL : TEXT_BUTTON;
-  const btn = glass ? `${GLASS_PILL} ${FOCUS_RING}` : BTN;
+  const tb = glass ? GLASS_TAP : TEXT_BUTTON;
+  const btn = glass ? `${GLASS_TAP} ${FOCUS_RING}` : BTN;
   const [visit] = useState(() => startVisitFor(remember, wall.id, KNOWN, userId, photo.id));
   // The wall page has no control for Yours, so a remembered Yours choice must not stick.
   const [state, setState] = useState<BrowseState>(() => (remember ? { ...visit.state, view: 'all' } : visit.state));
@@ -351,7 +359,7 @@ export function ProblemBrowser({
                 }}
                 className={`vekt-press grid min-h-11 min-w-11 place-items-center rounded-full ${FOCUS_RING}`}
               >
-                <span aria-hidden="true" className="text-[20px] leading-none">×</span>
+                <ClearMark glass={glass} />
               </button>
             </span>
           )}
@@ -362,7 +370,7 @@ export function ProblemBrowser({
             <span data-hold-chip className={`inline-flex min-h-11 items-center gap-1 rounded-full pl-4 text-[15px] ${chipFace(glass)}`}>
               {copy.holdChip}
               <button type="button" aria-label={`Remove ${copy.holdChip}`} onClick={() => setState({ ...state, hold: null })} className={`vekt-press grid min-h-11 min-w-11 place-items-center rounded-full ${FOCUS_RING}`}>
-                <span aria-hidden="true" className="text-[20px] leading-none">×</span>
+                <ClearMark glass={glass} />
               </button>
             </span>
           )}

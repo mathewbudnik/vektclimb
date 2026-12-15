@@ -4,7 +4,7 @@ import { useParams, useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { footRuleLabel, gradeLabelOf, type FootRuleKey, type SprayListItem, type SprayListPage } from '@vekt/shared';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { SprayFrame } from './glass';
+import { SprayFrame, sprayTitleWeight } from './glass';
 import { pill } from '../design/pill';
 import { ShareNote, useShare } from '../feed/ShareNote';
 import { FIELD, TEXT_BUTTON } from '../lists/styles';
@@ -181,7 +181,7 @@ export function SprayListPageView({ page, offline, go }: { page: SprayListPage; 
 
   return (
     <article data-spray-list={id ?? 'saved'} className="flex flex-col pb-6">
-      <h2 ref={heading} tabIndex={-1} className="px-4 pt-3 text-[22px] leading-tight font-semibold outline-hidden">{saved ? copy.savedTitle : page.name}</h2>
+      <h2 ref={heading} tabIndex={-1} className={`px-4 pt-3 text-[22px] leading-tight ${sprayTitleWeight()} outline-hidden`}>{saved ? copy.savedTitle : page.name}</h2>
       <p className="px-4 pb-1 text-[15px] text-fg-muted">
         {page.wall.name} · {page.wall.angleDeg}°
       </p>

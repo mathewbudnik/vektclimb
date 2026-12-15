@@ -4,7 +4,7 @@
 import { useParams, useRouter } from '@tanstack/react-router';
 import type { SprayPhotoHistory } from '@vekt/shared';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { SprayFrame } from './glass';
+import { SprayFrame, sprayTitleWeight } from './glass';
 import { TEXT_BUTTON } from '../lists/styles';
 import { useMe } from '../session';
 import { signedOut } from './api';
@@ -38,7 +38,7 @@ function Loaded({ wallId, photo, go }: { wallId: string; photo: Entry; go: Go })
   const ratio = { aspectRatio: `${photo.width} / ${photo.height}`, maxHeight: '70dvh' };
   return (
     <article data-past-photo={photo.id} className="flex flex-col pb-6">
-      <h2 className="px-4 pt-3 text-[22px] leading-tight font-semibold">{pastPhotoTitle(photo.publishedAt, to)}</h2>
+      <h2 className={`px-4 pt-3 text-[22px] leading-tight ${sprayTitleWeight()}`}>{pastPhotoTitle(photo.publishedAt, to)}</h2>
       <p className="px-4 pt-1 pb-3 text-[15px] leading-[1.4] text-fg-muted">{pastPhotoNote(to)}</p>
       {url ? (
         <HoldUsePhoto
