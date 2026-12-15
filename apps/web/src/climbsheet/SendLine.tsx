@@ -1,10 +1,10 @@
 // The line under the climb sheet's tiles after a log: what was logged and Undo while the send is still held (the flick's
 // LogBar wording, map/hold/LogBar.tsx), what the server said once it answers, or a note (sign in first, link copied).
-import { Link } from '@tanstack/react-router';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect } from 'react';
 import { GlassTile } from '../design/sheetKit';
 import type { Bar } from '../map/hold/useMapLog';
+import { OnboardingPill } from './pages';
 
 export type SheetNote = { text: string; link?: { to: '/onboarding'; label: string } };
 
@@ -65,11 +65,7 @@ export function SendLine({ bar, note, climbId, onUndo, onDismiss }: { bar: Bar |
               Undo
             </GlassTile>
           )}
-          {line.link && (
-            <Link to={line.link.to} className="type-label inline-flex h-9 shrink-0 items-center px-3 text-fg underline underline-offset-4">
-              {line.link.label}
-            </Link>
-          )}
+          {line.link && <OnboardingPill label={line.link.label} />}
         </motion.div>
       )}
     </AnimatePresence>

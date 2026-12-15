@@ -1,29 +1,35 @@
 // The pages a climb sheet pushes over itself (back button in the header): your attempts, the comments and what can be
-// done to one, the other climbs on the wall, beta video, add to a list and report a problem. Glass kit rows and tiles;
-// the report and block steps reuse the safety screens' own forms.
-import { Link } from '@tanstack/react-router';
+// done to one, the other climbs on the wall, beta video, add to a list and report a problem. Glass kit rows and tiles
+// throughout; the report, block and list steps keep the safety and lists screens' own calls, reasons and wording.
+import { useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import { AnimatePresence } from 'motion/react';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
-import { COMMENT_MAX, type ClimbComment, type GymClimb, type GymSlug } from '@vekt/shared';
+import { COMMENT_MAX, REPORT_NOTE_MAX, type ClimbComment, type ClimbReportReason, type GymClimb, type GymSlug, type ReportReason, type ReportTarget } from '@vekt/shared';
 import { BetaStrip } from '../beta/BetaStrip';
 import { commentErrorFor, counterText, editedComposer, loadErrorLine, menuActions, type CommentAction } from '../climb/comments';
 import { useClimbComments } from '../climb/useClimbComments';
+import { CREW_KEY } from '../crew/useCrew';
 import { boxOf, GlassMenu, type Box } from '../design/GlassMenu';
 import { haptic } from '../design/haptics';
 import { RemixIcon, type RemixName } from '../design/remixIcons';
 import { GlassTile, SheetRow, SheetRows } from '../design/sheetKit';
 import { Avatar, age, GYM_TZ } from '../feed/cards/parts';
-import { ListRows } from '../lists/AddToList';
+import { INBOX_KEY } from '../inbox/useInbox';
+import { errorLine } from '../lists/copy';
+import { useListActions, useMyLists } from '../lists/useLists';
 import { holdLook } from '../map/holdLook';
 import { useTry } from '../projects/useClimbState';
-import { BlockStep } from '../safety/PersonMenu';
-import { ReportSheet } from '../safety/ReportSheet';
+import { BLOCKS_KEY, blockPlayer, MY_REPORTS_KEY, postReport } from '../safety/api';
+import { reasonsFor, thanksLine } from '../safety/ReportSheet';
+import { ApiError } from '../session';
+import { LEAGUE_KEY } from '../stack/useLeague';
 import { colourName, gradeText } from './climbFacts';
 
 export type CommentStep = 'delete' | 'reportComment' | 'reportClimber' | 'block';
 
 const QUIET = 'text-[15px] text-[#9A99A2]';
-/** SheetRows' look for a list that is not made of SheetRows. */
+/** SheetRows' look for the comments, a <ul> (SheetRows is a <div>). */
 const GROUP = 'mx-4 mt-5 overflow-hidden rounded-[14px] bg-white/[0.06] [&>*+*]:border-t [&>*+*]:border-white/[0.08]';
 
 /** A row that only says something: no tap. */
@@ -226,21 +232,147 @@ export function CommentsPage({ climbId, live, onStep }: { climbId: string; live:
 export function CommentStepPage({ climbId, comment, step, onDone, onStep }: { climbId: string; comment: ClimbComment; step: CommentStep; onDone: () => void; onStep: (step: CommentStep) => void }) {
   const thread = useClimbComments(climbId);
   if (step === 'delete') return <DeleteStep comment={comment} thread={thread} onDone={onDone} />;
-  // The safety screens' own forms (reasons, note, Block after a player's report), as on the old climb page.
+  if (step === 'reportComment') return <ReportForm target={{ type: 'climb_comment', id: comment.id }} onDone={onDone} onSent={thread.refresh} />;
+  if (step === 'reportClimber') return <ReportForm target={{ type: 'player', id: comment.author.userId }} onDone={onDone} onSent={thread.refresh} onBlock={() => onStep('block')} />;
   return (
-    <div className="px-5 pt-2">
-      {step === 'reportComment' && <ReportSheet target={{ type: 'climb_comment', id: comment.id }} onDone={onDone} onSent={thread.refresh} />}
-      {step === 'reportClimber' && <ReportSheet target={{ type: 'player', id: comment.author.userId }} onDone={onDone} onSent={thread.refresh} onBlock={() => onStep('block')} />}
-      {step === 'block' && (
-        <BlockStep
-          userId={comment.author.userId}
-          onBlocked={() => {
-            thread.refresh();
-            onDone();
-          }}
-          onCancel={onDone}
-        />
+    <BlockForm
+      userId={comment.author.userId}
+      onBlocked={() => {
+        thread.refresh();
+        onDone();
+      }}
+      onCancel={onDone}
+    />
+  );
+}
+
+// ----- report and block (the safety screens' calls, reasons and wording, in the kit) -----
+
+/** The delete step's 50 px glass button (Send, Done, Block, Cancel). */
+const PAIR = 'h-[50px] rounded-full text-[16px] font-semibold';
+/** A text field on the sheet, as the comment box. */
+const FIELD = 'w-full rounded-[14px] bg-white/[0.06] px-4 text-[16px] text-fg placeholder:text-[#8E8D95] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/30';
+
+/** Why: the reasons as a pick list, a note (a climb's, or "Something else"), Send; then the thanks line, with Block after a climber's report. */
+function ReportForm({ target, onDone, onSent, onBlock }: { target: { type: ReportTarget; id: string }; onDone: () => void; onSent?: () => void; onBlock?: () => void }) {
+  const qc = useQueryClient();
+  const reasons = reasonsFor(target.type);
+  const isClimb = target.type === 'climb';
+  const [reason, setReason] = useState<ReportReason | ClimbReportReason | null>(null);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [sent, setSent] = useState(false);
+  const noted = isClimb || reason === 'other';
+
+  async function send() {
+    if (!reason || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const text = note.trim();
+      const withNote = text && noted ? { note: text } : {};
+      await postReport(
+        target.type === 'climb'
+          ? { targetType: 'climb', targetId: target.id, reason: reason as ClimbReportReason, ...withNote }
+          : { targetType: target.type as Exclude<ReportTarget, 'climb' | 'missing_climb'>, targetId: target.id, reason: reason as ReportReason, ...withNote },
+      );
+      haptic('commit');
+      setSent(true);
+      void qc.invalidateQueries({ queryKey: MY_REPORTS_KEY });
+      onSent?.();
+    } catch (err) {
+      setError(err instanceof ApiError && err.code === 'rate_limited' ? 'Too many reports today. Try again tomorrow.' : 'Couldn’t send. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (sent)
+    return (
+      <div data-report-sent className="px-5 pt-1">
+        <p role="status" className="text-[17px] leading-[1.4]">
+          {thanksLine(target.type)}
+        </p>
+        <div className={`mt-4 grid gap-2 ${onBlock ? 'grid-cols-2' : ''}`}>
+          {onBlock && (
+            <GlassTile name="report-block" label="Block" onTap={onBlock} className={`${PAIR} text-red`}>
+              Block
+            </GlassTile>
+          )}
+          <GlassTile name="report-done" label="Done" onTap={onDone} className={PAIR}>
+            Done
+          </GlassTile>
+        </div>
+      </div>
+    );
+
+  return (
+    <div data-report-form={target.type}>
+      <div role="group" aria-label="Why are you reporting this?">
+        <SheetRows>
+          {reasons.map((r) => (
+            <SheetRow key={r.value} title={r.label} checked={reason === r.value} onTap={() => setReason(r.value)} data={`reason-${r.value}`} />
+          ))}
+        </SheetRows>
+      </div>
+      {noted && (
+        <div className="mx-4 mt-3">
+          <textarea aria-label="Note" value={note} maxLength={REPORT_NOTE_MAX} rows={3} onChange={(e) => setNote(e.target.value)} placeholder={isClimb ? 'Which hold? (optional)' : 'What happened? (optional)'} className={`${FIELD} resize-none py-3 leading-[1.4]`} />
+          <p className="type-caption pr-1 text-right text-[#9A99A2] tabular-nums">
+            {note.length}/{REPORT_NOTE_MAX}
+          </p>
+        </div>
       )}
+      {error && (
+        <p role="alert" className="px-5 pt-2 text-[15px]">
+          {error}
+        </p>
+      )}
+      <div className="mx-4 mt-4 grid">
+        <GlassTile name="report-send" label="Send report" onTap={() => void send()} className={`${PAIR} ${!reason || busy ? 'opacity-40' : ''}`}>
+          Send
+        </GlassTile>
+      </div>
+    </div>
+  );
+}
+
+/** Block a climber: what it does, then Block or Cancel. The same call and refreshes as the safety screens' block step. */
+function BlockForm({ userId, onBlocked, onCancel }: { userId: string; onBlocked: () => void; onCancel: () => void }) {
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function block() {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await blockPlayer(userId);
+      await Promise.all([CREW_KEY, INBOX_KEY, LEAGUE_KEY, BLOCKS_KEY].map((queryKey) => qc.invalidateQueries({ queryKey })));
+      haptic('commit');
+      onBlocked();
+    } catch {
+      setError('Couldn’t block. Try again.');
+      setBusy(false);
+    }
+  }
+  return (
+    <div data-block-step className="px-5 pt-1">
+      <p className="text-[17px] leading-[1.4]">They won't be able to see your posts or reach you. They won't be told.</p>
+      {error && (
+        <p role="alert" className="mt-2 text-[15px]">
+          {error}
+        </p>
+      )}
+      <div className="mt-4 grid grid-cols-2 gap-2">
+        <GlassTile name="block" label="Block" onTap={() => void block()} className={`${PAIR} text-red ${busy ? 'opacity-40' : ''}`}>
+          Block
+        </GlassTile>
+        <GlassTile name="block-cancel" label="Cancel" onTap={onCancel} className={PAIR}>
+          Cancel
+        </GlassTile>
+      </div>
     </div>
   );
 }
@@ -315,10 +447,12 @@ export function ClimbRow({ climb, status, onTap, data }: { climb: Pick<GymClimb,
 export function OthersPage({ climbs, sent, flashed, onOpen }: { climbs: GymClimb[]; sent: ReadonlySet<string>; flashed: ReadonlySet<string> | undefined; onOpen: (climbId: string) => void }) {
   if (climbs.length === 0) return <p className={`${QUIET} px-5 pt-2`}>No other climbs on this wall.</p>;
   return (
-    <div data-other-climbs className={GROUP}>
-      {climbs.map((c) => (
-        <ClimbRow key={c.id} climb={c} status={flashed?.has(c.id) ? 'Flashed' : sent.has(c.id) ? 'Sent' : undefined} onTap={() => onOpen(c.id)} data={`climb-${c.id}`} />
-      ))}
+    <div data-other-climbs>
+      <SheetRows>
+        {climbs.map((c) => (
+          <ClimbRow key={c.id} climb={c} status={flashed?.has(c.id) ? 'Flashed' : sent.has(c.id) ? 'Sent' : undefined} onTap={() => onOpen(c.id)} data={`climb-${c.id}`} />
+        ))}
+      </SheetRows>
     </div>
   );
 }
@@ -333,27 +467,118 @@ export function BetaPage({ climbId, name, signedIn, sentHere }: { climbId: strin
   );
 }
 
+/** Sign in (or finish the profile) first: a glass pill, as the send line's Undo. */
+export function OnboardingPill({ label }: { label: string }) {
+  const navigate = useNavigate();
+  return (
+    <GlassTile name="onboarding" label={label} onTap={() => void navigate({ to: '/onboarding' })} className="type-label h-9 shrink-0 rounded-full px-4">
+      {label}
+    </GlassTile>
+  );
+}
+
 export function ListsPage({ climbId, canLog, signedIn }: { climbId: string; canLog: boolean; signedIn: boolean }) {
   if (!canLog)
     return (
       <div className="flex items-center gap-3 px-5 pt-2">
         <p className={`${QUIET} flex-1`}>{signedIn ? 'Finish your profile to make lists.' : 'Sign in to make lists.'}</p>
-        <Link to="/onboarding" className="type-label text-fg underline underline-offset-4">
-          {signedIn ? 'Finish profile' : 'Sign in'}
-        </Link>
+        <OnboardingPill label={signedIn ? 'Finish profile' : 'Sign in'} />
       </div>
     );
+  return <ListPicks climbId={climbId} />;
+}
+
+/** Your lists as a pick list (a tap puts the climb in or takes it out), then a field to make a new list with it in. */
+function ListPicks({ climbId }: { climbId: string }) {
+  const q = useMyLists(climbId);
+  const actions = useListActions();
+  const [pending, setPending] = useState<Record<string, boolean>>({});
+  const [error, setError] = useState('');
+  const [name, setName] = useState('');
+  const [creating, setCreating] = useState(false);
+  const nameId = useId();
+  const lists = q.data?.lists;
+
+  // As the lists screen's rows: the row flips at once and goes back, with a line, if the worker refuses.
+  async function toggle(id: string, has: boolean) {
+    if (id in pending) return;
+    setError('');
+    haptic('commit');
+    setPending((p) => ({ ...p, [id]: !has }));
+    try {
+      await (has ? actions.removeItem(id, climbId) : actions.add(id, climbId));
+    } catch (e) {
+      setError(errorLine(e));
+    } finally {
+      setPending(({ [id]: _drop, ...rest }) => rest);
+    }
+  }
+
+  async function create(e?: FormEvent) {
+    e?.preventDefault();
+    const trimmed = name.trim();
+    if (!trimmed || creating) return;
+    setCreating(true);
+    setError('');
+    try {
+      const made = await actions.create({ name: trimmed, public: false });
+      setName('');
+      await actions.add(made.id, climbId);
+      haptic('commit');
+    } catch (err) {
+      setError(errorLine(err)); // the typed name stays when the create itself failed
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  let body: ReactNode;
+  if (q.isPending)
+    body = (
+      <p className={`${QUIET} px-5 pt-2`} aria-busy="true">
+        Loading your lists
+      </p>
+    );
+  else if (!lists)
+    body = (
+      <SheetRows>
+        <SheetRow title="Couldn't load your lists" value="Try again" onTap={() => void q.refetch()} chevron={false} data="lists-retry" />
+      </SheetRows>
+    );
+  else if (lists.length === 0) body = <p className={`${QUIET} px-5 pt-2`}>No lists yet. Name one below.</p>;
+  else
+    body = (
+      <SheetRows>
+        {lists.map((l) => {
+          const has = pending[l.id] ?? l.has === true;
+          return <SheetRow key={l.id} title={l.name} checked={has} onTap={() => void toggle(l.id, has)} data={`list-${l.id}`} />;
+        })}
+      </SheetRows>
+    );
+
   return (
-    <div data-sheet-lists className="px-5">
-      <ListRows climbId={climbId} />
+    <div data-sheet-lists>
+      {body}
+      <form onSubmit={(e) => void create(e)} className="mx-4 mt-5 flex flex-col gap-2">
+        <label htmlFor={nameId} className="type-caption px-1 text-[#8E8D95]">
+          New list
+        </label>
+        <input id={nameId} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="Name it" className={`${FIELD} h-[50px]`} />
+        <div className="flex justify-end">
+          <GlassTile name="list-create" label="Create and add" onTap={() => void create()} className={`type-label h-9 rounded-full px-4 ${!name.trim() || creating ? 'opacity-40' : ''}`}>
+            Create and add
+          </GlassTile>
+        </div>
+      </form>
+      {error && (
+        <p role="alert" className="px-5 pt-2 text-[15px]">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
 
 export function ReportPage({ climbId, onDone }: { climbId: string; onDone: () => void }) {
-  return (
-    <div className="px-5 pt-2">
-      <ReportSheet target={{ type: 'climb', id: climbId }} onDone={onDone} />
-    </div>
-  );
+  return <ReportForm target={{ type: 'climb', id: climbId }} onDone={onDone} />;
 }
