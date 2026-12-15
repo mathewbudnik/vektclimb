@@ -1053,7 +1053,6 @@ test.describe('bounties', () => {
 
   test('long row labels (First ascent, Bounty share, Terranova) fit at phone width, unclipped', async ({ page }) => {
     test.skip(page.viewportSize()!.width > 500, 'phone width only');
-    await page.emulateMedia({ colorScheme: 'light' });
     const { net } = await mockApi(page);
     net.freshArch = true;
     net.scout = () => scoutState({ scouts: 0 });

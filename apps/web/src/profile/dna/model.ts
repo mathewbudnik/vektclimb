@@ -34,10 +34,11 @@ export const skillName = (id: StyleId): string => SKILL_NAME[id] ?? id;
 /** Max links drawn, hardest first (spec section 3); the bars' list shows all. */
 export const DRAWN_LINKS = 12;
 
-/** Ink per strand and theme, from dna.py: lit cords, the pale cord above, and the dark band where a link joins. */
+/** Ink per strand, from dna.py: lit cords, the pale cord above, and the dark band where a link joins. */
 export const DNA_COLORS = {
-  light: { lit: ['#6F00FF', '#F15060', '#E5D849'], pale: ['#B9A0F5', '#E9A9BC', '#D9D3B0'], band: '#171326' },
-  dark: { lit: ['#8A35FF', '#FF6B7B', '#E5D849'], pale: ['#3A2566', '#57304A', '#4A4632'], band: '#0C0917' },
+  lit: ['#8A35FF', '#FF6B7B', '#E5D849'],
+  pale: ['#3A2566', '#57304A', '#4A4632'],
+  band: '#0C0917',
 } as const;
 
 /** The axis runs to V8, or the climber's hardest if higher (spec section 5). */

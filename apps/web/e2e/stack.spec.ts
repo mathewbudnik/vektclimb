@@ -291,7 +291,7 @@ test('the week result says what holding paid, in rows under the rank and XP stat
   await serve(page, true, () =>
     board({ floor: 3, me: { floor: 3, maxFloor: 3, rank: 6 }, lastResult: { fromFloor: 2, toFloor: 3, rank: 2, veks: 340, result: 'up', podiums: [{ place: 1, area: 'Arch', xp: 30 }], held: { pieces: 3, xp: 30 }, bountyXp: 40 } }),
   );
-  for (const scheme of ['light', 'dark'] as const) {
+  for (const scheme of ['dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto('/stack');
     const dialog = page.getByRole('dialog');

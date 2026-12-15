@@ -255,7 +255,6 @@ test.describe('the tag step', () => {
   test('at 375 px, long usual picks show two chips and More, never a cut name', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 });
     const errors = watchErrors(page);
-    await page.emulateMedia({ colorScheme: 'light' });
     await mockApi(page, { usual: { movement: ['movement-compression', 'movement-drop-knee', 'movement-heel-hook'] } });
     await logClimbs(page, [easy.id]);
     const row = tagStep(page).locator('[data-tag-row="movement"]');
@@ -281,7 +280,6 @@ test.describe('the tag step', () => {
 
   test('a send still queued offline is asked too, with no scout step; its tag lands after the send', async ({ page }, info) => {
     const errors = watchErrors(page);
-    await page.emulateMedia({ colorScheme: 'light' });
     await mockApi(page, { scout: true });
     // Routes added later win: while `down`, the log and every tag call fail as offline. The tag PUT answers
     // 403 no_send until the send is on the server, as the worker does.
@@ -381,7 +379,7 @@ test.describe('the tag step', () => {
     expect(errors).toEqual([]);
   });
 
-  for (const theme of ['light', 'dark'] as const) {
+  for (const theme of ['dark'] as const) {
     test(`screenshots, ${theme}`, async ({ page }, info) => {
       const errors = watchErrors(page);
       await page.emulateMedia({ colorScheme: theme });

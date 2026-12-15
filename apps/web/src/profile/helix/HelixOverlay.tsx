@@ -18,7 +18,6 @@ import {
   type StyleNode,
 } from './model';
 import type { HelixNavState } from './useHelixNav';
-import { useDomTheme } from '../../design/useDomTheme';
 
 export type OverlayHandle = {
   update: (frame: ProjectionFrame) => void;
@@ -56,7 +55,6 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
   const sigs = useMemo(() => signatureNodes(mastery, 3), [mastery]);
   const { totalSends, visibleRungs } = useMemo(() => helixMetrics(mastery), [mastery]);
   const dayOne = totalSends === 0;
-  const dark = useDomTheme() === 'dark';
   const sigIds = useMemo(() => new Set(sigs.map((s) => s.id)), [sigs]);
 
   const spotlightIds = useMemo(() => {
@@ -398,7 +396,7 @@ export const HelixOverlay = forwardRef<OverlayHandle, Props>(function HelixOverl
                 }`}
               >
                 {st === 'mastered' && (
-                  <span className="font-bold" style={{ color: selected ? (dark ? HELIX_INDIGO : '#B98CFF') : 'var(--ink-yours-text)' }} aria-hidden="true">
+                  <span className="font-bold" style={{ color: selected ? HELIX_INDIGO : 'var(--ink-yours-text)' }} aria-hidden="true">
                     ✓
                   </span>
                 )}

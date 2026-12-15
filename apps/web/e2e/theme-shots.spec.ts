@@ -12,7 +12,7 @@ const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url)
 const gym = JSON.parse(fixture) as GymPayload;
 const SST = { latitude: 29.7712244, longitude: -95.3774621 };
 const json = (r: Route, body: unknown) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(body) });
-const THEMES = ['light', 'dark'] as const;
+const THEMES = ['dark'] as const;
 
 const shot = async (page: Page, screen: string, theme: string) => {
   await page.evaluate(() => document.fonts.ready);
@@ -40,7 +40,7 @@ for (const theme of THEMES) {
       await mockMap(page);
       await mockCrew(page, ME_IN_CREW);
       await page.goto('/stack');
-      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(18, 18, 20)');
       await page.locator('[data-board] [data-row]').first().waitFor();
       await shot(page, 'stack', theme);
     });

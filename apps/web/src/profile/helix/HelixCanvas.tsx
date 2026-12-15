@@ -29,6 +29,7 @@ import {
   PILLAR_IDS,
   PILLAR_SHADE,
   EMPTY_VISIBLE_RUNGS,
+  HELIX_COLORS,
   RUNG_COUNT,
   SENDS_PER_LEVEL,
   helixMetrics,
@@ -41,7 +42,6 @@ import {
   type StyleNode,
 } from './model';
 import { GLOBE_CANT_Z, type HelixNavControls, type ProjectedNode } from './useHelixNav';
-import { useHelixColors } from './useHelixColors';
 
 export type ProjectionFrame = {
   nodes: Record<string, ProjectedNode>;
@@ -218,7 +218,7 @@ function HelixScene({
   onProject,
   onRungFocus,
 }: Props & { dragging: MutableRefObject<boolean> }) {
-  const { ink, paper } = useHelixColors();
+  const { ink, paper } = HELIX_COLORS;
   const { camera, size, invalidate } = useThree();
   const tiltRef = useRef<THREE.Group>(null);
   const spinRef = useRef<THREE.Group>(null);

@@ -20,7 +20,7 @@ async function open(page: Page, errors: string[], query = '') {
   await page.waitForTimeout(700);
 }
 
-for (const theme of ['light', 'dark'] as const) {
+for (const theme of ['dark'] as const) {
   test.describe(theme, () => {
     test.use({ colorScheme: theme });
     test(`map hud ${theme}`, async ({ page }) => {

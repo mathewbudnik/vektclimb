@@ -155,9 +155,8 @@ test('a failed save puts the switch back and says so', async ({ page }) => {
   await expect(sw).toHaveAttribute('aria-checked', 'false');
 });
 
-for (const scheme of ['light', 'dark'] as const) {
+for (const scheme of ['dark'] as const) {
   test(`private switch screenshot (${scheme})`, async ({ page }, info) => {
-    await page.addInitScript((m) => localStorage.setItem('vekt.theme', m), scheme);
     await mockProfile(page, ME);
     await page.route('**/api/me/sessions', (r) => r.fulfill(json(SESSIONS)));
     await page.route('**/api/me/session-privacy', (r) => r.fulfill(json({ private: [`${ME.id}:sst:2026-11-20`] })));

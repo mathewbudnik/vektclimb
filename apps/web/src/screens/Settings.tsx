@@ -8,7 +8,6 @@ import { BrandMark } from '../design/BrandMark';
 import { Frame } from '../design/Frame';
 import { pill } from '../design/pill';
 import { ACCENTS, useAccent } from '../design/accent';
-import { useThemeMode, type ThemeMode } from '../design/themeMode';
 import { usePetalSide, type PetalSide } from '../map/hold/petalSide';
 import { RemixIcon } from '../design/remixIcons';
 import { INBOX_KEY } from '../inbox/useInbox';
@@ -410,12 +409,6 @@ export function ImportCsv() {
   );
 }
 
-const MODES: { mode: ThemeMode; label: string }[] = [
-  { mode: 'system', label: 'System' },
-  { mode: 'light', label: 'Light' },
-  { mode: 'dark', label: 'Dark' },
-];
-
 const PETAL_SIDES: { side: PetalSide; label: string }[] = [
   { side: 'right', label: 'Opens right' },
   { side: 'left', label: 'Opens left' },
@@ -458,44 +451,6 @@ function PetalSideSetting() {
   );
 }
 
-function Appearance() {
-  const [mode, setMode] = useThemeMode();
-
-  function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
-    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
-    if (!step) return;
-    e.preventDefault();
-    const at = MODES.findIndex((m) => m.mode === mode);
-    const next = MODES[(at + step + MODES.length) % MODES.length]!;
-    setMode(next.mode);
-    e.currentTarget.querySelector<HTMLElement>(`[data-mode="${next.mode}"]`)?.focus();
-  }
-
-  return (
-    <div className="flex flex-col gap-2">
-      <div role="radiogroup" aria-label="Appearance" onKeyDown={onKeyDown} className="flex gap-2">
-        {MODES.map(({ mode: m, label }) => (
-          <button
-            key={m}
-            type="button"
-            role="radio"
-            aria-checked={mode === m}
-            tabIndex={mode === m ? 0 : -1}
-            data-mode={m}
-            data-active={mode === m || undefined}
-            onClick={() => setMode(m)}
-            className="vekt-chip flex-1 text-[15px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg"
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      <p className="text-[15px] leading-[1.4] text-fg-muted">System follows your phone.</p>
-      <AccentPicker />
-    </div>
-  );
-}
-
 /** Beta only (owner, 2026-12-13): try VEKT in Momentum's orange. Remove with design/accent.ts. */
 function AccentPicker() {
   const [accent, setAccent] = useAccent();
@@ -511,7 +466,7 @@ function AccentPicker() {
   }
 
   return (
-    <div className="mt-2 flex flex-col gap-2">
+    <div className="flex flex-col gap-2">
       <h3 id="accent-label" className="text-[15px] font-medium">Accent colour (beta)</h3>
       <div role="radiogroup" aria-labelledby="accent-label" onKeyDown={onKeyDown} className="flex gap-2">
         {ACCENTS.map(({ accent: a, label }) => (
@@ -572,7 +527,7 @@ export function SettingsScreen() {
     body = (
       <div className="flex flex-col lg:max-w-[720px] lg:py-6">
         <Section title="Appearance">
-          <Appearance />
+          <AccentPicker />
           <PetalSideSetting />
         </Section>
         <Section title="Your name">
