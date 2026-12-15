@@ -169,10 +169,8 @@ export function WallsAdminScreen() {
         if (!w) return null;
         return (
           <Sheet label={w.shown} onClose={() => setActing(null)}>
-            <div>
-              <h2 className="type-title">{w.shown}</h2>
-              <p className="mt-1 text-[13px] text-fg-muted">{wallFacts(w, slug)}</p>
-            </div>
+            <h2 className="type-title">{w.shown}</h2>
+            <p className="-mt-2 text-[13px] text-fg-muted">{wallFacts(w, slug)}</p>
             <div className={rows}>
               <button type="button" {...rowLight} className={actionRow} disabled={busy} onClick={() => { setActing(null); setRenaming(w); }}>
                 <span className="flex-1">Rename</span>

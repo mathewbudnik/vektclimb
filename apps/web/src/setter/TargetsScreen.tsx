@@ -192,7 +192,6 @@ function WallTargets({ slug, wall, gymDefault, gym, maxGrade, onSaved }: { slug:
   const name = wallLabel(slug, wall.name);
   return (
     <div className="flex flex-col gap-4">
-      <h2 className="type-title">{name}</h2>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Rotation in weeks">
           <input className={field} inputMode="numeric" value={rotation} placeholder={String(gymDefault)} onChange={(e) => setRotation(e.target.value)} />
@@ -320,6 +319,7 @@ export function TargetsScreen() {
       </div>
       {open && (
         <Sheet label={wallLabel(slug, open.name)} onClose={() => setEditing(null)}>
+          <h2 className="type-title">{wallLabel(slug, open.name)}</h2>
           <WallTargets key={JSON.stringify(open)} slug={slug} wall={open} gymDefault={t.staleWeeks} gym={t.gym} maxGrade={maxGrade} onSaved={() => setEditing(null)} />
         </Sheet>
       )}
