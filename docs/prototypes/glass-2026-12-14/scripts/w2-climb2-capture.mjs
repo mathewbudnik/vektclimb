@@ -108,16 +108,19 @@ async function open(url, st = {}, { mapFirst = true, signedIn = true } = {}) {
     const c = SST.climbs.find((x) => x.id === id);
     const w = SST.walls.find((x) => x.id === c.wallId);
     const youSent = s.sent.includes(id);
-    return {
+    const p = {
       // The fixture keeps the gym payload's hidden "V?"; the climb page reads "V?" only with a null number (K3).
       id, gymSlug: 'sst', wallId: c.wallId, wallName: SHOWN[w.name] ?? w.name, grade: c.gradeNumeric === null ? c.grade : `V${c.gradeNumeric}`, gradeNumeric: c.gradeNumeric, kind: 'boulder', holdColor: c.holdColor, holdColor2: c.holdColor2,
       setDate: w.setStartedAt, setters: [], setterTags: [], climberTags: [], crowdGrade: null, sends: 12,
       recentSenders: youSent ? [{ id: 'u1', name: 'Mathew', at: NOW - 2 * 864e5, flash: s.flashed.includes(id) }] : [], youSent, youProject: false, live: true,
       rating: signedIn ? ratingOf(id) : null, crowdStars: crowdOf(id),
     };
+    // `over(id, page)`: a page the worker's other states would give (a taken-down climb, a send it has not counted yet).
+    return s.over ? s.over(id, p) : p;
   };
   await page.route('**/api/**', (r) => (missed.push(new URL(r.request().url()).pathname), json(r, { error: 'not mocked' }, 404)));
-  await page.route('**/api/gyms/sst', (r) => json(r, SST_TEXT));
+  // `gameOff`: the game-off gym, whose map shows the climb marks to flick (as map-zones.spec serves it).
+  await page.route('**/api/gyms/sst', (r) => json(r, s.gameOff ? { ...SST, gym: { ...SST.gym, game: false } } : SST_TEXT));
   await page.route('**/api/gyms/*/state', (r) => json(r, { layers: [], asOf: NOW }));
   await page.route('**/api/gyms/*/crews', (r) => json(r, { crews: [] }));
   await page.route('**/api/gyms/*/popularity', (r) => json(r, { since: new Date(NOW - 7 * 864e5).toISOString(), climbs: { [COMP]: 6, [HUMMINGBIRD]: 3, [PEARL]: 2 } }));
@@ -643,6 +646,119 @@ const shots = {
       { label: 'Mock-up R4 (s=details)', file: a },
       { label: 'Build: Your take', file: `${RAW}/take-page.png` },
     ], 'R4\'s optional layer after a log ("Optional. Add what you like.", Rating, Softer / As set / Harder) is where the wording comes from. The approved r7 to r9 mock-ups have no such page, so the build uses the kit\'s pieces: R9\'s star on a glass track, and the kit\'s pick-list rows for the grade.');
+  },
+
+  // ----- the review's fixes (13 to 16) -----
+
+  /** 13: a send still held for Undo, then the Rating stat: the stat posts the send, as the row does, and the stars come at once. */
+  async held() {
+    const o = await climbSheet(COMP, { ratings: { [COMP]: { mine: null, others: others(18) } } });
+    const { page, s } = o;
+    await page.click(`${SHEET} [data-control="log"]`);
+    await page.waitForSelector(`${SHEET} [data-row="take"]`, { timeout: 3000 });
+    await sleep(500);
+    check('held: the send is held for Undo (nothing posted yet)', s.posts.length === 0, s.posts.length);
+    const a = await shot(page, 'held-sheet');
+    const t0 = Date.now();
+    await page.click(`${SHEET} button[data-climb-stat="rating"]`);
+    await page.waitForSelector(`${SHEET} [data-take="open"]`, { timeout: 5000 });
+    const ms = Date.now() - t0;
+    check('held: the Rating stat posted the held send and the stars came well inside the 6 s Undo window', s.posts.length === 1 && ms < 2000, `${ms} ms, ${s.posts.length} post`);
+    await sleep(700);
+    const c = await shot(page, 'held-take');
+    await o.ctx.close();
+    await compose('13-held-send-rating-stat', [
+      { label: 'Log a send: held for Undo', file: a },
+      { label: `Rating stat: the stars (${(Math.ceil(ms / 100) / 10).toFixed(1)} s)`, file: c },
+    ], 'Review fix. Blue V1, Comp Wall 13, 18 ratings. Before, the Rating stat pushed Your take without posting a send still held for Undo, so the page said "Saving your send" until the 6 s window closed (5.2 s in the click-through). It now posts it, as the Rate this climb row does.');
+  },
+
+  /** 14: a taken-down climb with no send: no Log on the sheet, so Your take no longer asks for one. */
+  async takendown() {
+    const o = await climbSheet(COMP, { ratings: { [COMP]: { mine: null, others: others(18) } }, over: (id, p) => ({ ...p, live: false }) });
+    const { page } = o;
+    await page.waitForSelector(`${SHEET} [data-climb-retired]`);
+    const a = await shot(page, 'down-sheet');
+    await page.click(`${SHEET} button[data-climb-stat="rating"]`);
+    await page.waitForSelector(`${SHEET} [data-take="takenDown"]`, { timeout: 5000 });
+    await sleep(900);
+    const line = await page.locator(`${SHEET} [data-take-line]`).textContent();
+    check('takendown: the line says who can rate it', line === 'This climb has been taken down. Only climbers who sent it can rate it.', line);
+    const c = await shot(page, 'down-take');
+    await o.ctx.close();
+    await compose('14-taken-down', [
+      { label: 'Taken down, not sent', file: a },
+      { label: 'Rating stat: Your take', file: c },
+    ], 'Review fix. A climb off the wall has no Log on the sheet, but Your take said "Log a send to rate this climb." It now says only climbers who sent it can rate it, which is the worker\'s rule (a live send of the climb).');
+  },
+
+  /** 15: the worker has the send but has not counted it for rating: the page asks again, then says the send is on the phone. */
+  async queued() {
+    const o = await climbSheet(COMP, { sent: [COMP], ratings: { [COMP]: { mine: null, others: others(18) } }, over: (id, p) => ({ ...p, rating: { canRate: false, canVoteGrade: true, mine: null, stars: null, grade: null } }) });
+    const { page } = o;
+    await page.click(`${SHEET} [data-row="take"]`);
+    await page.waitForSelector(`${SHEET} [data-take="saving"]`, { timeout: 5000 });
+    await sleep(900);
+    const a = await shot(page, 'queued-saving');
+    await page.waitForFunction(() => /saved on this phone/.test(document.querySelector('[data-sheet="climb"] [data-take-line]')?.textContent ?? ''), null, { timeout: 30000 });
+    await sleep(500);
+    const line = await page.locator(`${SHEET} [data-take-line]`).textContent();
+    check('queued: after the waits the line says the send is on the phone', line === 'Your send is saved on this phone. You can rate it once it syncs.', line);
+    const c = await shot(page, 'queued-gaveup');
+    await o.ctx.close();
+    await compose('15-send-not-counted-yet', [
+      { label: 'Saving your send', file: a },
+      { label: 'After the waits', file: c },
+    ], 'Review fix (wording). While the server has not counted a send for rating, the page asks for the climb at once and then every 2 s, ten times; then it says the send is saved on this phone, in the words the map uses for a queued send, instead of "has not reached the server yet".');
+  },
+
+  /** 16: the map's flick, then Add details, with the climb's sheet opened earlier (its page cached from before the send). */
+  async stale() {
+    const o = await open('/?view=individual', { gameOff: true });
+    const { page } = o;
+    await page.waitForSelector('[data-layer="base"] [data-walls] > [data-wall-id]', { state: 'attached', timeout: 20000 });
+    await page.waitForFunction(() => document.querySelectorAll('[data-loadin]').length === 0, null, { timeout: 10000 });
+    await sleep(800);
+    await page.mouse.move(195, 422);
+    for (let i = 0; i < 12; i++) await page.mouse.wheel(0, -400);
+    await page.waitForSelector('[data-left-climb]', { timeout: 8000 });
+    await sleep(1200);
+    const mark = await page.locator('[data-left-climb]').evaluateAll((els) => {
+      const ok = els.flatMap((e) => {
+        const r = e.getBoundingClientRect();
+        const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
+        return x > 60 && x < innerWidth - 60 && y > 120 && y < innerHeight - 200 && document.elementFromPoint(x, y)?.closest('[data-left-climb]') === e ? [{ id: e.getAttribute('data-climb-id'), x, y }] : [];
+      });
+      return ok.reduce((m, k) => (Math.hypot(k.x - 195, k.y - 422) < Math.hypot(m.x - 195, m.y - 422) ? k : m));
+    });
+    // Look at the climb first: its page is cached from before the send.
+    await page.mouse.click(mark.x, mark.y);
+    await page.waitForSelector(`${SHEET} [data-climb-sheet]`, { timeout: 8000 });
+    await sleep(900);
+    await page.click(`${SHEET} [data-control="close"]`);
+    await sleep(1200);
+    await page.mouse.move(mark.x, mark.y);
+    await page.mouse.down();
+    await sleep(380);
+    const petal = await page.locator('[data-petal="send"] [data-petal-label]').boundingBox();
+    await page.mouse.move(petal.x + petal.width / 2, petal.y + petal.height / 2, { steps: 6 });
+    await sleep(120);
+    await page.mouse.up();
+    await page.waitForSelector('[data-log-bar="send"] [data-log-details]', { timeout: 4000 });
+    await sleep(500);
+    const a = await shot(page, 'stale-bar');
+    const t0 = Date.now();
+    await page.click('[data-log-details]');
+    await page.waitForSelector(`${SHEET} [data-take="open"]`, { timeout: 8000 });
+    const ms = Date.now() - t0;
+    check('stale: Add details reaches the stars without the 2 s wait', ms < 1500 && new URL(page.url()).hash === '#rate', `${ms} ms ${page.url()}`);
+    await sleep(800);
+    const c = await shot(page, 'stale-take');
+    await o.ctx.close();
+    await compose('16-add-details-after-the-sheet', [
+      { label: 'Flick: Sent, Add details', file: a },
+      { label: `Add details: the stars (${(Math.ceil(ms / 100) / 10).toFixed(1)} s)`, file: c },
+    ], 'Review fix. With the climb\'s sheet opened before the flick, its cached page still said the climber could not rate, and Add details showed "Saving your send" for 2 s although the server had the send. The page now asks for the climb at once, then every 2 s.');
   },
 };
 
