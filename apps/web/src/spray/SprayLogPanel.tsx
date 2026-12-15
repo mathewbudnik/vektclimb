@@ -16,6 +16,7 @@ import type { PendingLog } from './logQueue';
 import { changeVote, hiddenNoLog, like, liked, logButtons, logError, logGroup, queued, sendsLine, sentLine, sentOn, skip, voteAsk, voteButton, voteSaved, removeVote } from './socialCopy';
 import { VOTE_GRADES, canFlash, logBody, radioStep, tickOf, voteControls } from './socialState';
 import { useLike, useLogActions, useVote } from './useSocial';
+import { useSprayGlass } from './glass';
 
 const ACTION = `vekt-press inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full border border-hair-strong px-4 text-[15px] font-semibold disabled:opacity-40 ${FOCUS_RING}`;
 const VOTE_CHIP = `vekt-press inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-hair-strong px-3 text-[15px] font-semibold ${FOCUS_RING} aria-checked:border-fg aria-checked:bg-fg aria-checked:text-bg aria-checked:focus-visible:outline-bg aria-checked:focus-visible:ring-2 aria-checked:focus-visible:ring-fg`;
@@ -236,6 +237,7 @@ export function SendBar({ problem, social, pending, onQueued }: BarProps) {
   const open = problem.status === 'published' && !problem.hidden;
   const { sent, result } = sentState(social, pending, done);
   const big = 'text-[28px] leading-none font-semibold';
+  const glass = useSprayGlass();
   return (
     <>
       <div data-send-bar className="flex items-center gap-3 px-4 pt-2">
@@ -257,7 +259,12 @@ export function SendBar({ problem, social, pending, onQueued }: BarProps) {
             aria-haspopup="dialog"
             aria-label={sent ? `${sentLine(result)}. Log again` : 'Log this climb'}
             onClick={() => setSheet('log')}
-            className={`vekt-press ml-auto inline-flex size-12 min-h-12 shrink-0 items-center justify-center rounded-full ${sent ? 'border-2 border-yours text-yours' : 'bg-indigo text-on-accent'} ${FOCUS_RING}`}
+            className={
+              glass
+                ? // Map-first: the sheet's one filled action, glass (design/sheet.css .vekt-glass-fill), as the mock-up's Log a send.
+                  `vekt-glass ml-auto inline-flex size-12 min-h-12 shrink-0 items-center justify-center rounded-full ${sent ? 'text-fg' : 'vekt-glass-fill'}`
+                : `vekt-press ml-auto inline-flex size-12 min-h-12 shrink-0 items-center justify-center rounded-full ${sent ? 'border-2 border-yours text-yours' : 'bg-indigo text-on-accent'} ${FOCUS_RING}`
+            }
           >
             <RemixIcon name="check" className="size-6" />
           </button>
@@ -289,8 +296,9 @@ export function LikeButton({ problemId, social, onError }: { problemId: string; 
       onError(logError(e));
     }
   }
+  const glass = useSprayGlass();
   return (
-    <button type="button" data-like aria-pressed={on} disabled={likes.busy} onClick={() => void toggle()} className={`${pill} w-full justify-center gap-1.5 whitespace-nowrap px-2 disabled:opacity-40 ${FOCUS_RING} aria-pressed:text-yours`}>
+    <button type="button" data-like aria-pressed={on} disabled={likes.busy} onClick={() => void toggle()} className={glass ? 'vekt-glass inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full px-2 text-[15px] font-semibold whitespace-nowrap disabled:opacity-40' : `${pill} w-full justify-center gap-1.5 whitespace-nowrap px-2 disabled:opacity-40 ${FOCUS_RING} aria-pressed:text-yours`}>
       <RemixIcon name="thumbUp" filled={on} className="size-5" />
       {on ? liked : like}
     </button>

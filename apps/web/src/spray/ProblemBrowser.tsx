@@ -33,7 +33,14 @@ const chipFace = (glass: boolean) => (glass ? 'vekt-glass' : 'bg-tile ring-1 rin
 
 /** One climb as a kit row (the map-first look): name, setter and date, the grade and a tick when you've sent it. */
 function GlassClimbRow({ card, href, go }: { card: SprayProblemCard; href: string; go: (href: string) => void }) {
-  const sub = [card.setter?.name ?? copy.anon, copy.dateLine(card.publishedAt ?? card.updatedAt, Date.now()), card.status === 'draft' ? copy.draft : card.hidden ? copy.hidden : null, card.gone > 0 ? copy.goneLine(card.gone) : null]
+  const sub = [
+    card.setter?.name ?? copy.anon,
+    card.sends > 0 ? (card.sends === 1 ? '1 send' : `${card.sends} sends`) : null,
+    copy.dateLine(card.publishedAt ?? card.updatedAt, Date.now()),
+    card.benchmark ? 'Benchmark' : null,
+    card.status === 'draft' ? copy.draft : card.hidden ? copy.hidden : null,
+    card.gone > 0 ? copy.goneLine(card.gone) : null,
+  ]
     .filter(Boolean)
     .join(' · ');
   const grade = (

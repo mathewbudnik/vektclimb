@@ -5,6 +5,8 @@ import { useParams, useRouter } from '@tanstack/react-router';
 import type { SprayWallPage } from '@vekt/shared';
 import { AnimatePresence } from 'motion/react';
 import { useState, type ReactNode, useEffect, useRef } from 'react';
+import { GlassMenu, boxOf } from '../design/GlassMenu';
+import type { RemixName } from '../design/remixIcons';
 import { GlassSheet } from '../design/sheetKit';
 import { DETENT_FRACTION, type Detent } from '../design/sheetDetents';
 import { BackButton } from '../gympage/GymPageLoading';
@@ -90,6 +92,8 @@ export function wallMenu(page: SprayWallPage): MenuRow[] {
 }
 
 type Panel = 'photo' | 'manage' | null;
+/** The wall menu's icons in the map-first glass menu. */
+const MENU_ICON: Record<string, RemixName> = { holds: 'edit', photo: 'image', manage: 'settings', past: 'history' };
 
 const CloseRow = ({ children, onClose }: { children: ReactNode; onClose: () => void }) => (
   <div className="flex items-center justify-between gap-3 px-4">
@@ -343,7 +347,25 @@ export function SprayWallView({ wallId, go, back }: { wallId: string; go: (href:
       </Quiet>
     );
 
-  const menuSheet = menu && (
+  // Map-first: the kit's glass menu, grown out of ⋯ (design/GlassMenu.tsx). Off: the old sheet.
+  const glassMenu = menu && glass && more.current && (
+    <GlassMenu
+      from={boxOf(more.current)}
+      label={q.data?.wall.name ?? 'Spray wall'}
+      align="right"
+      groups={[rows.map((r) => ({ id: r.key, label: r.label, icon: MENU_ICON[r.key] }))]}
+      dataAttr={{ 'data-wall-menu': '' }}
+      onClose={closeMenu}
+      onPick={(id) => {
+        const r = rows.find((x) => x.key === id);
+        closeMenu();
+        if (!r) return;
+        if (r.href) go(r.href);
+        else setPanel(r.key as Panel);
+      }}
+    />
+  );
+  const menuSheet = glassMenu || (menu && (
     <Sheet title={q.data?.wall.name ?? 'Spray wall'} onClose={closeMenu}>
       <MenuRows
         go={go}
@@ -361,7 +383,7 @@ export function SprayWallView({ wallId, go, back }: { wallId: string; go: (href:
         )}
       />
     </Sheet>
-  );
+  ));
   // Map-first, a published wall with a photo is the photo and a sheet (GlassWall), on the glass layer with no header.
   if (glass && shownLoaded && q.data?.wall.status === 'published' && q.data.wall.photo)
     return (

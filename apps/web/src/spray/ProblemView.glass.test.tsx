@@ -71,7 +71,10 @@ describe('a problem in glass', () => {
     expect(h).toContain('data-list-actions="p1"');
     expect(h).toContain('data-set-by');
     expect(text(h)).toContain('Quiet Otter');
-    expect(text(h)).toContain('V3 · 30° wall');
+    // Under the name, the wall and the date (the grade is the big number just below).
+    expect(text(h)).toMatch(/Quiet Otter 30° wall · \d+ (Dec|Jan) (1969|1970) V3/);
+    // The log tick is the sheet's one filled glass action, as the mock-up's Log a send.
+    expect(nav(h, 'Log this climb')).toContain('vekt-glass-fill');
     expect(h).not.toContain('<header');
     // The zoom controls are glass and at the photo's foot, clear of back and ⋯.
     expect(nav(h, 'Zoom in')).toContain('vekt-glass');
@@ -91,5 +94,6 @@ describe('a problem in glass', () => {
     expect(h).not.toContain('data-sheet="problem"');
     expect(h).toContain('data-problem-page="p1"');
     expect(nav(h, 'Zoom in')).not.toContain('vekt-glass');
+    expect(nav(h, 'Log this climb')).toContain('bg-indigo');
   });
 });

@@ -118,7 +118,8 @@ function FollowRow({ page, slug, name }: { page: GymPage; slug: string; name: st
 export function GymSheetBody({ slug, go, onWall }: { slug: string; go: (href: string) => void; onWall?: (wallId: string) => void }) {
   const { me, known, ok, page, gym } = useGymData(slug);
   const name = isGymSlug(slug) ? gymInfo(slug).name : 'this gym';
-  const walls = gym.data?.walls ?? [];
+  // Newest reset first; a stripped wall (no set) last.
+  const walls = [...(gym.data?.walls ?? [])].sort((a, b) => (b.setStartedAt ?? -1) - (a.setStartedAt ?? -1));
   const wallTap = (id: string) => (onWall ? () => onWall(id) : undefined);
   const numbers: [string, string][] = gym.data
     ? [[String(gym.data.climbs.length), 'Climbs'], [String(walls.length), 'Walls'], ...(page.data ? [[String(page.data.newThisWeekTotal), 'New this week'] as [string, string]] : [])]

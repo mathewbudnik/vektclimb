@@ -119,6 +119,8 @@ describe('GymSheetBody', () => {
     expect(t).toContain('Pearl Portside 10 Dec');
     expect(h).toContain('data-row="wall-w3"');
     expect(t).toContain('Stripped');
+    expect(h.indexOf('data-row="wall-w2"')).toBeLessThan(h.indexOf('data-row="wall-w1"'));
+    expect(h.indexOf('data-row="wall-w1"')).toBeLessThan(h.indexOf('data-row="wall-w3"'));
     expect(h).toContain('data-row="follow"');
     expect(h).toMatch(/data-row="follow" aria-pressed="false"/);
   });
@@ -127,7 +129,8 @@ describe('GymSheetBody', () => {
     const plain = html(<GymSheetBody slug="sst" go={noop} />);
     expect(text(plain)).not.toMatch(/\bdue\b|overdue|days left/i);
     // No chevron on a wall row without onWall; with it, the row has one.
-    const row = (h: string) => h.slice(h.indexOf('data-row="wall-w1"'), h.indexOf('data-row="wall-w2"'));
+    // Newest reset first: w2 (10 Dec), w1 (18 Oct), then w3 (stripped).
+    const row = (h: string) => h.slice(h.indexOf('data-row="wall-w1"'), h.indexOf('data-row="wall-w3"'));
     expect(row(plain)).not.toContain('<svg');
     expect(row(html(<GymSheetBody slug="sst" go={noop} onWall={noop} />))).toContain('<svg');
   });

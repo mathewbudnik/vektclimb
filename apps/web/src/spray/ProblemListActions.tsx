@@ -8,9 +8,12 @@ import { Sheet } from '../safety/PersonMenu';
 import { FOCUS_RING } from './chipStyle';
 import * as copy from './listsCopy';
 import { useListActions, useProblemLists } from './useSprayLists';
+import { GLASS_PILL, useSprayGlass } from './glass';
 
 const BTN = `${pill} px-4 disabled:opacity-40 ${FOCUS_RING}`;
 const ROW = `${BTN} w-full justify-center whitespace-nowrap`;
+/** Map-first: the same row of actions in glass. */
+const GLASS_ROW = `${GLASS_PILL} w-full whitespace-nowrap`;
 const PRESSED = 'aria-pressed:border-fg aria-pressed:bg-fg aria-pressed:text-bg aria-pressed:focus-visible:outline-bg aria-pressed:focus-visible:ring-2 aria-pressed:focus-visible:ring-fg';
 const BOX = 'size-5 shrink-0 accent-[var(--fg)] outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg';
 
@@ -31,12 +34,13 @@ export function ProblemListActionsView({
   like: ReactNode;
 }) {
   const off = offline || busy || data === null;
+  const glass = useSprayGlass();
   return (
     <div data-list-actions className="flex flex-col gap-1 px-4 pt-3">
       <div className={`grid gap-2 ${like ? 'grid-cols-3' : 'grid-cols-2'}`}>
-        <button type="button" aria-haspopup="dialog" disabled={off} onClick={onOpenSheet} className={ROW}>{copy.addToList}</button>
+        <button type="button" aria-haspopup="dialog" disabled={off} onClick={onOpenSheet} className={glass ? GLASS_ROW : ROW}>{copy.addToList}</button>
         {like}
-        <button type="button" aria-pressed={data?.saved ?? false} disabled={off} onClick={() => data && onSave(!data.saved)} className={`${ROW} ${PRESSED}`}>{data?.saved ? copy.savedWord : copy.saveWord}</button>
+        <button type="button" aria-pressed={data?.saved ?? false} disabled={off} onClick={() => data && onSave(!data.saved)} className={glass ? `${GLASS_ROW} aria-pressed:font-bold` : `${ROW} ${PRESSED}`}>{data?.saved ? copy.savedWord : copy.saveWord}</button>
       </div>
       {offline && <p role="status" className="text-[13px] text-fg-muted">{copy.offlineLists}</p>}
     </div>

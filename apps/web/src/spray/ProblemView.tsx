@@ -415,7 +415,7 @@ function Loaded({ p, go, steps, offline, menu, onCloseMenu, glass }: { p: SprayP
               <div className="px-5 pt-3 pb-1">
                 <h1 className="type-title truncate">{p.name}</h1>
                 <p className="mt-1 text-[15px] text-[#9A99A2]">
-                  {gradeLabelOf(p.grade, 'boulder')} · {p.wall.name}
+                  {p.publishedAt === null ? p.wall.name : `${p.wall.name} · ${dateLine(p.publishedAt, Date.now())}`}
                 </p>
               </div>
             }
