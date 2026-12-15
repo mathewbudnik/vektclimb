@@ -81,7 +81,14 @@ export function EntrySheet({ slug, climbId, onClose, slot }: Props) {
   const holderName = holder ? (g.staff.find((s) => s.id === holder)?.name ?? 'someone else') : null;
   const editable = !holder && !c.stripped;
   // Closing with taps that aren't saved asks first.
-  const requestClose = () => (editable && isDirty(climb.data!, { pin, tags, more }) ? setConfirming(true) : onClose());
+  const dirty = editable && isDirty(climb.data!, { pin, tags, more });
+  const requestClose = () => (dirty ? setConfirming(true) : onClose());
+  // The sheet's own Close, the scrim and Escape ask the same question before the sheet moves, so it stays up showing it.
+  const mayClose = () => {
+    if (!dirty) return true;
+    setConfirming(true);
+    return false;
+  };
   const sameSet = [wall.data.current, wall.data.pending].find((s) => s?.id === c.setId);
   const others = (sameSet?.climbs ?? []).filter((x) => x.id !== c.id && !x.stripped);
   const dot = (x: SetterClimb, at: Pt | null) => {
@@ -172,7 +179,7 @@ export function EntrySheet({ slug, climbId, onClose, slot }: Props) {
       : [];
 
   return (
-    <Sheet label="Finish climb" onClose={requestClose} footer={footer}>
+    <Sheet label="Finish climb" onClose={onClose} onRequestClose={mayClose} footer={footer}>
       <ClimbTop
         dateSet={c.dateSet}
         onDate={editable ? (ms) => put('dateSet', ms) : undefined}

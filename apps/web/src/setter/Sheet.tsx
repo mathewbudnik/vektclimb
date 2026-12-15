@@ -3,10 +3,12 @@
 // everything fits there and at full height when not, so a footer is never off the screen. Escape, Close and a tap on
 // the dim page behind slide it away; it takes focus when it opens, and the page behind doesn't scroll. At full height
 // `footer` stays at the sheet's bottom edge while the content scrolls; at half it follows the content, because the
-// kit's sheet keeps its full height and slides down, so its bottom edge is below the screen. The sheet asks its owner
-// to close (onClose) once it has slid away; an owner that keeps it open (unsaved changes: the entry sheet asks first)
-// gets it back, showing whatever it shows now. With one sheet open over another, Escape closes only the top one
-// (sheetStack). Sheets render into document.body, so a sheet opened from inside another stacks beside it.
+// kit's sheet keeps its full height and slides down, so its bottom edge is below the screen. An owner with something to
+// lose passes onRequestClose: Close, the scrim and Escape ask it first, and false keeps the sheet up where it is (the
+// entry sheet shows "Close without saving?" there). Otherwise the sheet asks its owner to close (onClose) once it has
+// slid away; an owner that keeps it open from onClose gets it back, showing whatever it shows now. With one sheet open
+// over another, Escape closes only the top one (sheetStack). Sheets render into document.body, so a sheet opened from
+// inside another stacks beside it.
 import { AnimatePresence, motion } from 'motion/react';
 import { Children, isValidElement, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -14,7 +16,14 @@ import { GlassSheet, SheetHeadButton, type Detent } from '../design/sheetKit';
 import { DETENT_FRACTION } from '../design/sheetDetents';
 import { closeSheet, isTopSheet, openSheet } from './sheetStack';
 
-type Props = { label: string; onClose: () => void; children: ReactNode; footer?: ReactNode };
+type Props = {
+  label: string;
+  onClose: () => void;
+  children: ReactNode;
+  footer?: ReactNode;
+  /** Asked before the sheet hides on Close, the scrim or Escape: false keeps it up (the owner shows its own question). */
+  onRequestClose?: () => boolean;
+};
 
 /** The grabber and the room above and below the header, px: the height the measure leaves out. */
 const CHROME = 24;
@@ -27,17 +36,23 @@ function splitTitle(children: ReactNode): { title: ReactElement<{ className?: st
   return { title: null, rest: all };
 }
 
-export function Sheet({ label, onClose, children, footer }: Props) {
+export function Sheet({ label, onClose, children, footer, onRequestClose }: Props) {
   const panel = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const foot = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
+  const mayClose = useRef(onRequestClose);
+  mayClose.current = onRequestClose;
   // Full until measured (the same on the server): a footer at the end of tall content is always on the screen.
   const [detent, setDetent] = useState<Detent>('full');
   const [shown, setShown] = useState(true);
-  const shut = useRef(() => setShown(false)).current;
+  // Close, the scrim and Escape. Read through refs: this is made once, and the Escape listener holds it.
+  const shut = useRef(() => {
+    if (mayClose.current?.() === false) return;
+    setShown(false);
+  }).current;
   // Closes asked for. An owner that closes the sheet unmounts it in the same render as this count goes up; one that
   // keeps it (a question first) renders it again, and then it comes back up.
   const [asked, setAsked] = useState(0);
