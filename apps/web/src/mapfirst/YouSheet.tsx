@@ -86,7 +86,7 @@ export function YouSheet({ onClose }: { onClose: () => void }) {
         {ready ? name.trim().charAt(0).toUpperCase() : <RemixIcon name="you" className="size-5 text-[#C9C8CE]" />}
       </span>
       <span className="min-w-0 flex-1">
-        <h2 className="truncate text-[20px] leading-tight font-extrabold">{name}</h2>
+        <h2 className="type-title truncate text-[20px] leading-tight">{name}</h2>
         <span className="block truncate text-[14px] text-[#9A99A2]">{info.name}</span>
       </span>
       <SheetHeadButton name="close" icon="close" label="Close" onTap={onClose} />
