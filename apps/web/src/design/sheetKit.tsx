@@ -1,0 +1,253 @@
+// The sheet kit (2026-12-14): the halftone-map mock-up's sheet chrome, header buttons, grouped rows, glass tiles and
+// rating, promoted from lab/halftone-map/R7.tsx (round 9, glass strength g=2) for app-wide use. Code as in R7, minus the
+// lab's data and stills props. The surfaces are the glass kit's (design/glass.css and the --gk-* tokens, R7's g=2 look
+// already flattened); design/sheet.css adds the filled tile. The press is design/press.ts (R7's usePress, ported: the
+// tap is the element's click, so keyboards work). Detent maths from design/sheetDetents.ts.
+//
+// Exports and props
+//   GlassSheet       { name, detent, setDetent, onClose, header, accent?, children }
+//                    A bottom sheet at three heights ('small' | 'half' | 'full'). Drag the grabber or header; it springs
+//                    to the nearest height (a fling carries). Fixed to the viewport (its height is a share of the
+//                    window); a 400 px left panel on a wide screen. Render it inside <AnimatePresence> so it slides out.
+//                    Gives its children useSheet() = { inSheet: true, close: onClose } (design/sheetContext.ts).
+//                    `accent` tints the grabber (a wall's colour). DOM: data-sheet={name}, data-detent, data-sheet-handle.
+//   SheetHeadButton  { name, icon: RemixName, label, onTap?(el), onHold?(el), forced?: 'down' }
+//                    A 34 px round glass button for a sheet's header (close, more). `forced` keeps it lit while its menu is open.
+//   SheetRows        { children }  A rounded group of rows with hairlines between (one group per topic).
+//   SheetRow         { title, value?, sub?, checked?, onTap?, chevron? = true, data? }
+//                    A 50 px row: title, quiet value, chevron. `sub` adds a second line (60 px). `checked` (true/false)
+//                    puts a check circle at the end instead of the chevron: a pick list, one row per choice. data-row={data}.
+//   GlassTile        { name, onTap?(el), onHold?(el), fill?, label?, forced?, className?, style?, children }
+//                    A glass control with the kit's press (grows 1.08, held 1.14 at 350 ms, springs back). Size, radius
+//                    and layout come from className. `fill` = the one filled action in a sheet; colour it with style.
+//                    DOM: data-control={name}, data-pressed while down.
+//   RatingStars      { kind: 'a' | 'b', value, count, colour }
+//                    (a) one star, the number and a quiet count; (b) five stars filled to the value. Renders nothing
+//                    below RATING_MIN ratings (owner rule: the average shows once 3 people have rated).
+//   StarIcon         { filled?, className?, style? }  Remix star, line or fill.
+//   RATING_MIN       3
+//
+// Type (styles/tokens.css, all Bricolage Grotesque):
+//   .type-title    28/1.12, 800, -0.015em   sheet and screen titles
+//   .type-number   44/1, 800, -0.03em, tabular   big numbers
+//   .type-body     16/1.375, 400            rows, paragraphs
+//   .type-label    13/1.25, 600             tile and button labels
+//   .type-caption  12/1.3, 400              stat keys, small notes
+import { animate, motion, useMotionValue, useReducedMotion } from 'motion/react';
+import { useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
+import { haptics } from './haptics';
+import { pressScale, SPRING_BACK, SPRING_IN, usePress } from './press';
+import { REMIX, REMIX_FILL, RemixIcon, type RemixName } from './remixIcons';
+import { SheetContext } from './sheetContext';
+import { detentOffset, DETENT_FRACTION, snapDetent, type Detent } from './sheetDetents';
+import './glass.css';
+import './sheet.css';
+
+export type { Detent };
+
+const SHEET = { type: 'spring', stiffness: 380, damping: 36 } as const;
+
+// ----- glass tile: a control with the kit's press -----
+
+export type GlassTileProps = {
+  name: string;
+  onTap?: (el: HTMLElement) => void;
+  onHold?: (el: HTMLElement) => void;
+  fill?: boolean;
+  label?: string;
+  forced?: 'down' | 'held';
+  className?: string;
+  style?: CSSProperties;
+  children: ReactNode;
+};
+
+export function GlassTile({ name, onTap, onHold, fill, label, forced, className, style, children }: GlassTileProps) {
+  const p = usePress(onHold);
+  const reduced = useReducedMotion() ?? false;
+  const state = forced ?? p.state;
+  return (
+    <motion.button
+      type="button"
+      data-control={name}
+      data-pressed={state !== 'up' || undefined}
+      aria-label={label}
+      className={`vekt-glass ${fill ? 'vekt-glass-fill' : ''} pointer-events-auto cursor-pointer ${className ?? ''}`}
+      style={style}
+      animate={{ scale: pressScale(state, reduced) }}
+      transition={state === 'up' ? SPRING_BACK : SPRING_IN}
+      {...p.handlers}
+      onPointerDown={(e) => {
+        // The press is this control's: not the map's pan, not the sheet's drag.
+        e.stopPropagation();
+        p.handlers.onPointerDown(e);
+      }}
+      onClick={p.guardClick((e) => onTap?.(e.currentTarget))}
+    >
+      {children}
+    </motion.button>
+  );
+}
+
+// ----- sheets: grabber, three detents -----
+
+export type GlassSheetProps = {
+  name: string;
+  detent: Detent;
+  setDetent: (d: Detent) => void;
+  onClose: () => void;
+  header: ReactNode;
+  accent?: string;
+  children: ReactNode;
+};
+
+export function GlassSheet({ name, detent, setDetent, onClose, header, accent, children }: GlassSheetProps) {
+  const vh = typeof window === 'undefined' ? 844 : window.innerHeight;
+  const full = vh * DETENT_FRACTION.full;
+  const y = useMotionValue(full);
+  const target = detentOffset(detent, vh);
+  useEffect(() => {
+    const a = animate(y, target, SHEET);
+    return () => a.stop();
+  }, [target, y]);
+  const start = useRef<{ y0: number; p0: number; t0: number } | null>(null);
+  const drag = {
+    onPointerDown: (e: React.PointerEvent) => {
+      e.stopPropagation();
+      // A press that starts on a header button stays that button's: capturing it here would take its click away.
+      if ((e.target as Element).closest('button, a, input, select, textarea, [role="button"]')) return;
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+      start.current = { y0: y.get(), p0: e.clientY, t0: performance.now() };
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      if (!start.current) return;
+      y.set(Math.max(-12, start.current.y0 + e.clientY - start.current.p0));
+    },
+    onPointerUp: (e: React.PointerEvent) => {
+      if (!start.current) return;
+      const v = (e.clientY - start.current.p0) / Math.max(1, performance.now() - start.current.t0);
+      start.current = null;
+      const best = snapDetent(y.get(), v, vh);
+      if (best !== detent) haptics.selectionChanged();
+      setDetent(best);
+      animate(y, detentOffset(best, vh), SHEET);
+    },
+  };
+  const ctx = useMemo(() => ({ inSheet: true, close: onClose }), [onClose]);
+  return (
+    <SheetContext.Provider value={ctx}>
+      <motion.section
+        data-sheet={name}
+        data-detent={detent}
+        className="vekt-glass-sheet pointer-events-auto fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-[480px] flex-col overflow-hidden rounded-t-[34px] lg:inset-x-auto lg:bottom-4 lg:left-4 lg:w-[400px] lg:rounded-[30px]"
+        style={{ height: full, y }}
+        initial={{ y: full }}
+        exit={{ y: full, transition: { duration: 0.22 } }}
+        onPointerDown={(e) => e.stopPropagation()}
+      >
+        <div className="shrink-0 touch-none select-none" {...drag} data-sheet-handle>
+          <span className="vekt-glass-grabber" style={accent ? { background: accent, opacity: 0.55 } : undefined} aria-hidden />
+          {header}
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-10">{children}</div>
+      </motion.section>
+    </SheetContext.Provider>
+  );
+}
+
+/** A round glass button in a sheet header (Apple's share / close). */
+export function SheetHeadButton({ name, icon, onTap, onHold, label, forced }: { name: string; icon: RemixName; onTap?: (el: HTMLElement) => void; onHold?: (el: HTMLElement) => void; label: string; forced?: 'down' }) {
+  return (
+    <GlassTile name={name} label={label} onTap={onTap} onHold={onHold} forced={forced} className="grid size-[34px] place-items-center rounded-full">
+      <RemixIcon name={icon} className="size-[18px] text-[#D9D8DE]" />
+    </GlassTile>
+  );
+}
+
+// ----- grouped rows -----
+
+export function SheetRows({ children }: { children: ReactNode }) {
+  return <div className="mx-4 mt-5 overflow-hidden rounded-[14px] bg-white/[0.06] [&>*+*]:border-t [&>*+*]:border-white/[0.08]">{children}</div>;
+}
+
+/** The light under the finger on a row (glass.css .vekt-glass-row reads --px / --py and data-pressed). */
+const rowLight = {
+  onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.style.setProperty('--px', `${e.clientX - r.left}px`);
+    e.currentTarget.style.setProperty('--py', `${e.clientY - r.top}px`);
+    e.currentTarget.dataset.pressed = '1';
+  },
+  onPointerUp: (e: React.PointerEvent<HTMLElement>) => delete e.currentTarget.dataset.pressed,
+  onPointerLeave: (e: React.PointerEvent<HTMLElement>) => delete e.currentTarget.dataset.pressed,
+  onPointerCancel: (e: React.PointerEvent<HTMLElement>) => delete e.currentTarget.dataset.pressed,
+};
+
+export type SheetRowProps = { title: string; value?: ReactNode; sub?: string; checked?: boolean; onTap?: () => void; chevron?: boolean; data?: string };
+
+export function SheetRow({ title, value, sub, checked, onTap, chevron = true, data }: SheetRowProps) {
+  const pick = checked !== undefined;
+  return (
+    <button
+      type="button"
+      data-row={data}
+      aria-pressed={pick ? checked : undefined}
+      onClick={onTap}
+      {...rowLight}
+      className={`vekt-glass-row flex w-full cursor-pointer items-center gap-3 px-4 text-left active:bg-white/[0.05] ${sub ? 'min-h-[60px] py-2' : 'h-[50px]'}`}
+    >
+      {sub ? (
+        <span className="min-w-0 flex-1">
+          <span className="block text-[16px]">{title}</span>
+          <span className="block text-[13px] text-[#9A99A2]">{sub}</span>
+        </span>
+      ) : (
+        <span className="flex-1 text-[16px]">{title}</span>
+      )}
+      {value !== undefined && <span className="text-[15px] text-[#9A99A2] tabular-nums">{value}</span>}
+      {pick ? (
+        <span className={`grid size-[22px] place-items-center rounded-full ${checked ? 'bg-[#F2F2F3] text-[#121214]' : 'border border-white/25'}`}>{checked && <RemixIcon name="check" className="size-4" />}</span>
+      ) : (
+        chevron && <RemixIcon name="arrowRightS" className="size-5 text-[#6F6E76]" />
+      )}
+    </button>
+  );
+}
+
+// ----- rating -----
+
+/** Below this many ratings a climb's average is hidden (owner rule). */
+export const RATING_MIN = 3;
+
+export const StarIcon = ({ filled = false, className, style }: { filled?: boolean; className?: string; style?: CSSProperties }) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden className={className} style={style}>
+    <path d={filled ? (REMIX_FILL.star ?? REMIX.star) : REMIX.star} />
+  </svg>
+);
+
+/** (a) one star, the number and a quiet count; (b) five stars filled to the value. */
+export function RatingStars({ kind, value, count, colour }: { kind: 'a' | 'b'; value: number; count: number; colour: string }) {
+  if (count < RATING_MIN) return null;
+  if (kind === 'a')
+    return (
+      <span data-rating="a" className="inline-flex items-center gap-1" aria-label={`${value} of 5 from ${count} ratings`}>
+        <StarIcon filled className="size-[15px]" style={{ color: colour }} />
+        {value.toFixed(1)}
+        <span className="text-[13px] font-normal text-[#8E8D95]">({count})</span>
+      </span>
+    );
+  return (
+    <span data-rating="b" className="flex h-[25px] items-center gap-[2px]" aria-label={`${value} of 5 from ${count} ratings`}>
+      {[0, 1, 2, 3, 4].map((i) => {
+        const fill = Math.max(0, Math.min(1, value - i));
+        return (
+          <span key={i} className="relative size-[15px]">
+            <StarIcon className="absolute inset-0 size-full text-white/25" />
+            <span className="absolute inset-y-0 left-0 overflow-hidden" style={{ width: `${fill * 100}%` }}>
+              <StarIcon filled className="size-[15px] max-w-none" style={{ color: colour }} />
+            </span>
+          </span>
+        );
+      })}
+    </span>
+  );
+}
