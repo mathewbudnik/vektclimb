@@ -194,6 +194,56 @@ try {
     await ctx.close();
   }
 
+  // ---- 1c. A flick that takes a wall: the capture moment (switch on, game on), then Continue; phone and desktop ----
+  for (const [key, still, viewport] of [
+    ['capture', 'r14-capture-moment', undefined],
+    ['capture-desk', 'r15-capture-moment-desktop', { width: 1280, height: 800 }],
+  ]) {
+    if (!want(key)) continue;
+    const { ctx, page } = await atRest('/', viewport ? { viewport } : {});
+    await page.route('**/api/log', (r) => {
+      const body = r.request().postDataJSON();
+      const wallId = M.SST.climbs.find((c) => c.id === body.sends[0].climbId)?.wallId;
+      const res = {
+        accepted: body.sends.map((s) => ({ clientId: s.clientId, ascentId: `a-${s.clientId}`, points: 100, kind: 'at', countsForTerritory: true, xp: 30 })),
+        rejected: [],
+        tier: { tier: 'CORE', provisional: false },
+        takes: [{ wallId, from: { userId: 'u-sam', name: 'Sam', ink: null }, mine: 300, theirs: 200, heldSince: null }],
+      };
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(res) });
+    });
+    await zoomIn(page);
+    await flick(page);
+    await page.waitForSelector('[data-capture-moment]', { timeout: 15000 }).catch(() => {});
+    await sleep(1500);
+    const up = await page.locator('[data-capture-moment]').count();
+    check(`1c ${key}: a take after the Undo window brings up the capture moment`, up === 1);
+    const look = await page.evaluate(() => {
+      const d = document.querySelector('[data-capture-moment]');
+      if (!d) return null;
+      const glass = d.querySelectorAll('.vekt-glass').length;
+      const h2 = d.querySelector('h2');
+      const panel = d.querySelector('.vekt-glass-sheet')?.getBoundingClientRect();
+      return {
+        glassPieces: glass,
+        titleWeight: h2 ? getComputedStyle(h2).fontWeight : null,
+        buttons: [...d.querySelectorAll('button')].map((x) => x.textContent.trim()),
+        panel: panel ? [Math.round(panel.x), Math.round(panel.y), Math.round(panel.width), Math.round(panel.height)] : null,
+        cut: [...d.querySelectorAll('h2, p, span, button')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent.slice(0, 30)),
+      };
+    });
+    console.log(`     capture moment: ${JSON.stringify(look)}; under it ${JSON.stringify(await hud(page))}`);
+    await jpeg(page, still);
+    const go = page.locator('[data-capture-moment] button').filter({ hasText: /Continue/ }).first();
+    if (await go.count()) {
+      await go.click();
+      await page.waitForSelector('[data-capture-moment]', { state: 'detached', timeout: 5000 }).catch(() => {});
+      await sleep(5000); // the bar's life after the answer
+      await hudBack(page, `1c ${key}: after Continue`);
+    } else check(`1c ${key}: a Continue button`, false);
+    await ctx.close();
+  }
+
   // ---- 2. The queue pill ----
   if (want('queue')) {
     for (const [key, logStatus, want] of [
@@ -415,7 +465,9 @@ try {
     const icons = await page.evaluate(() => [...document.querySelectorAll('[data-layers-menu] [role="radio"]')].map((r) => r.querySelector('svg')?.getAttribute('data-icon') ?? r.querySelector('svg path')?.getAttribute('d')?.slice(0, 18) ?? null));
     check('7 layers: 272 px, four rows Thermal / Friends tonight / Mine / Projects', menu?.[2] === 272 && rows.length === 4 && /^Thermal/.test(rows[0]) && /^Friends tonight/.test(rows[1]), `${JSON.stringify(menu)} ${JSON.stringify(rows)}`);
     console.log(`     row icons: ${JSON.stringify(icons)}`);
-    // Room for "N sends": put a three-digit count in the friends row's detail and look for a cut label.
+    await jpeg(page, 'r11-layers'); // before the room test below writes into the row
+    // Room for "N sends": put a three-digit count in the friends row's detail and look for a cut label. With no layer on;
+    // scratchpad layers-room.mjs found "12 sends" cuts "Friends tonight" (111/117 px) once a layer is ticked.
     const room = await page.evaluate(() => {
       const row = [...document.querySelectorAll('[data-layers-menu] [role="radio"]')].find((r) => r.textContent.includes('Friends tonight'));
       if (!row) return null;
@@ -430,7 +482,6 @@ try {
       return out;
     });
     console.log(`     cut with a longer detail: ${JSON.stringify(room)}`);
-    await jpeg(page, 'r11-layers');
     await ctx.close();
   }
 

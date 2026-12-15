@@ -8,7 +8,8 @@ every route is as it was.
 
 - `router.tsx` draws one `MapScreen` for `/` and for every sheet path below, outside the route outlet. The map stays
   mounted while sheets open and close, so the camera is where the climber left it. Other paths render their page
-  with no tab bar. `/stack` (divisions, parked) goes to `/`; `/crew` goes to `/feed?view=crew`, the Feed sheet.
+  with no tab bar. `/stack` (divisions, parked) goes to `/`; `/crew` goes to `/feed?view=crew`, the Feed sheet;
+  `/?log=true` (the old tab bar's Log list) is the bare map.
 - `SheetHost.tsx`, mounted once in `screens/Map.tsx`, shows the sheet the address names (`routes.ts` `sheetOf`). The
   address drives it, so Back, links and reloads work.
 - Closing returns to `/`, with the camera unchanged, by any of: the sheet's own close button (it calls `onClose`), a
