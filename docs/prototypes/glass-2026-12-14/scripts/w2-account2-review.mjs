@@ -25,7 +25,9 @@ const mem = fs.readFileSync(`${ROOT}/apps/web/e2e/fixtures/memorial-gym.json`, '
 const SST = JSON.parse(sst);
 const json = (r, body, status = 200) => r.fulfill({ status, contentType: 'application/json', body: typeof body === 'string' ? body : JSON.stringify(body) });
 
-const T = Date.now();
+// Switch off (before/after stills against the base): one fixed time, and on the pages that print a time the page's
+// clock pinned to it, so the stills are the same pixels run to run.
+const T = MAPFIRST ? Date.now() : Date.parse('2026-12-15T09:00:00Z');
 const ME = {
   id: 'u1', displayName: 'Mathew', birthYear: 1990, profileComplete: true, termsAccepted: true, tier: { tier: 'BASE', provisional: true },
   kaya: { linked: false }, crewId: null, grade: { consistent: null, hardest: null }, ink: 'aqua', body: { heightCm: 178, reachCm: 183 },
@@ -75,8 +77,11 @@ const b = await pw.chromium.launch({ args: ['--enable-gpu', '--use-angle=metal',
 const boxes = {};
 
 let current = null;
-async function open(url, { me = ME, inbox = INBOX, gym = 'sst', welcomed = true, setter = false, w = 390, h = 844, providers, scheme } = {}) {
+async function open(url, { me = ME, inbox = INBOX, gym = 'sst', welcomed = true, setter = false, w = 390, h = 844, providers, scheme, pin = false } = {}) {
   const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: w < 600 ? 2 : 1, ...(scheme ? { colorScheme: scheme } : {}) });
+  // Only where the page prints a time (pages, inbox): a pinned Date.now() leaves the onboarding photo's cross-fade at a
+  // different point each run.
+  if (!MAPFIRST && pin) await ctx.clock.setFixedTime(T);
   const page = await ctx.newPage();
   current = { ctx, page };
   const posts = [];
@@ -400,7 +405,7 @@ const shots = {
       ['kaya', '/link-kaya', 'text:Linking Kaya isn’t open yet.', {}],
       ['admin', '/admin/reports', 'text:Rude Name 42', {}],
     ]) {
-      const { ctx, page } = await open(url, opts);
+      const { ctx, page } = await open(url, { ...opts, pin: true });
       const [kind, v] = ready.split(/:(.*)/);
       await (kind === 'heading' ? page.getByRole('heading', { name: v }) : page.getByText(v).first()).waitFor({ timeout: 8000 });
       await sleep(800);
@@ -416,13 +421,15 @@ const shots = {
         check('kaya: Open the map', path(page) === '/', path(page));
       }
       if (name === 'admin') {
+        // Switch on: the destructive labels red and the clip the kit's link row. Switch off: as before (no red, the old link).
         const red = await page.locator('button span.text-\\[\\#FF6961\\]').allInnerTexts();
-        check('admin: Remove and both suspends red, Keep and Seen not', JSON.stringify(red) === JSON.stringify(['Remove', 'Suspend 7 days', 'Suspend for good', 'Remove', 'Suspend 7 days', 'Suspend for good']), JSON.stringify(red));
-        const clip = page.locator('[data-row="clip"]');
-        check('admin: the clip is a link row to the file, opened in a new tab', (await clip.getAttribute('href'))?.endsWith('/api/clips/v1.mp4') && (await clip.getAttribute('target')) === '_blank', await clip.getAttribute('href'));
+        const wantRed = MAPFIRST ? ['Remove', 'Suspend 7 days', 'Suspend for good', 'Remove', 'Suspend 7 days', 'Suspend for good'] : [];
+        check(`admin: ${MAPFIRST ? 'Remove and both suspends red, Keep and Seen not' : 'no red labels (as before)'}`, JSON.stringify(red) === JSON.stringify(wantRed), JSON.stringify(red));
+        const clip = page.getByRole('link', { name: 'Open clip' });
+        check(`admin: the clip ${MAPFIRST ? 'is a link row' : 'link'} to the file, opened in a new tab`, (await clip.getAttribute('href'))?.endsWith('/api/clips/v1.mp4') && (await clip.getAttribute('target')) === '_blank' && (await page.locator('[data-row="clip"]').count()) === (MAPFIRST ? 1 : 0), await clip.getAttribute('href'));
         await page.getByRole('button', { name: 'Suspend for good' }).first().click();
         await page.getByText('Suspend for good? They can’t pick a name again.').waitFor();
-        check('admin: the confirm is red', (await page.getByRole('button', { name: 'Yes, suspend for good' }).locator('span.text-\\[\\#FF6961\\]').count()) === 1);
+        check(`admin: the confirm is ${MAPFIRST ? 'red' : 'not red (as before)'}`, (await page.getByRole('button', { name: 'Yes, suspend for good' }).locator('span.text-\\[\\#FF6961\\]').count()) === (MAPFIRST ? 1 : 0));
         await sleep(400);
         await shot(page, 'admin-confirm');
       }
@@ -481,7 +488,7 @@ const shots = {
   },
   // Item 5: inbox items over the map.
   inbox: async () => {
-    const { ctx, page } = await open('/inbox');
+    const { ctx, page } = await open('/inbox', { pin: true });
     await page.waitForSelector(MAPFIRST ? '[data-sheet="inbox"] [data-inbox-item]' : '[data-inbox-item]');
     await sleep(1200);
     await scan(page, 'inbox', MAPFIRST ? '[data-sheet="inbox"]' : 'body');
