@@ -1,10 +1,10 @@
 // The gym2 reviewer's captures (wave 2, 2026-12-15): what the review changed, with the switch on. Reports in the glass
 // form (problem, someone's comment, someone's list: Send, the thanks line, Done), the spray leaderboard with the segmented
 // period and kit rows (and with the switch off, unchanged), and the gym sheet's wall rows when the host passes onWall (the
-// dev preview /lab/preview/gym). Mock data and the photo stand-in are the builder's (w2-gym2-capture.mjs), with a haptics
+// dev preview /lab/preview/gym), and Back from a cold link to a spray wall landing on the map. Mock data and the photo stand-in are the builder's (w2-gym2-capture.mjs), with a haptics
 // spy and stateful log/like/save/vote mocks. Starts its own vite on 5403 (VEKT_VITE_CACHE set), captures, stops it.
 // Chromium with GPU raster, 390x844 at DPR 2, JPEG under 400 KB into docs/prototypes/glass-2026-12-14/w2-gym2/.
-// node docs/prototypes/glass-2026-12-14/scripts/w2-gym2-review.mjs [fixes|gymWalls]
+// node docs/prototypes/glass-2026-12-14/scripts/w2-gym2-review.mjs [fixes|gymWalls|wallBack]
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -507,6 +507,18 @@ P.gymWalls = async (b) => {
   await first.click();
   await sleep(500);
   say('  tapped wall ->', await page.locator('[data-gym-preview]').getAttribute('data-gym-wall'), 'vibrate', JSON.stringify(await vib(page)));
+  await ctx.close();
+};
+
+P.wallBack = async (b) => {
+  // A cold link to a spray wall (a shared link in a tab that had other pages): Back goes to the map, not out of the app.
+  const { ctx, page } = await open(b, `/spray/${WALL}`);
+  await page.waitForSelector('[data-sheet="spray-wall"] [data-problem-list]');
+  await sleep(1000);
+  await page.locator('[data-glass-back]').first().click();
+  await sleep(2500);
+  say('wall back from a cold link ->', page.url());
+  await shoot(page, 'review-wall-back-cold');
   await ctx.close();
 };
 
