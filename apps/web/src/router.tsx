@@ -249,6 +249,13 @@ const routeTree = rootRoute.addChildren([
     // `?view=individual` prints each climber's own ink and `?view=crew` the crews'; with neither, the remembered choice holds (Individual at first).
     // `?log=true` is the tab bar's Log button: the map asks where you climbed.
     validateSearch: homeSearch,
+    // Map-first: there is no tab bar and no Log list (the hold menu on a mark logs), so an old `?log=true` link is the
+    // bare map; it replaces this entry. Off, as before.
+    beforeLoad: ({ search }) => {
+      if (!mapFirstOn() || !search.log) return;
+      const { log: _log, zone: _zone, ...rest } = search;
+      throw redirect({ to: '/', search: rest, replace: true });
+    },
   }),
   createRoute({
     getParentRoute: () => rootRoute,

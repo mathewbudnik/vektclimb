@@ -247,6 +247,12 @@ test('switch on: /stack is the map, /settings/delete opens Settings, /feed?view=
     await expect(page.locator('[data-sheet="feed"]')).toBeVisible();
     await expect(tabBar(page)).toHaveCount(0);
   }
+  // The old tab bar's Log address: the bare map, never the old Log list under it.
+  await page.goto('/?log=true&zone=sst-r1');
+  await expect.poll(() => new URL(page.url()).search).toBe('');
+  await waitForMapReady(page);
+  await expect(page.locator('[data-log-title], [data-sheet]')).toHaveCount(0);
+  await hudBack(page);
 });
 
 test('switch on: ?wall=<id> glides the camera to that wall, with no wall sheet', async ({ page }) => {

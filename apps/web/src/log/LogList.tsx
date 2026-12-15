@@ -1,9 +1,7 @@
 import { holdName, type GymClimb, type GymWall, type Pads } from '@vekt/shared';
 import { useEffect, useMemo, useRef } from 'react';
 import { GradeSquircle } from '../design/GradeSquircle';
-import { RemixIcon } from '../design/remixIcons';
 import type { ClimbFilter } from '../filters/climbFilter';
-import { mapFirstOn } from '../map/mapFirst';
 import { zoneShapes } from '../map/zoneOutlines';
 import { ordinal } from './TickRows';
 import type { Stake } from './wallStake';
@@ -103,8 +101,6 @@ export function LogList({
   const rows = useMemo(() => logRows(scope, byWall), [scope.map((w) => w.id).join(), byWall]);
   const title = wall?.name ?? (zoneId && names.get(zoneId)) ?? gymName;
   const listRef = useRef<HTMLUListElement>(null);
-  // Map-first (only at a typed `?log=true` there): the title at 800 and Remix icons, the glass build's rules. Off, as before.
-  const glass = mapFirstOn();
   // A climb picked on the map scrolls into view here.
   useEffect(() => {
     if (picked) listRef.current?.querySelector(`[data-log-row="${CSS.escape(picked)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -117,18 +113,14 @@ export function LogList({
     >
       <div aria-hidden="true" className="mx-auto mt-2 mb-1 h-1 w-9 shrink-0 rounded-full bg-hair-strong lg:hidden" />
       <div className="flex shrink-0 items-center gap-2 px-4 pt-2 lg:pt-5">
-        <h2 data-log-title className={`min-w-0 truncate text-[20px] leading-tight ${glass ? 'font-[800]' : 'font-semibold'}`}>
+        <h2 data-log-title className="min-w-0 truncate text-[20px] leading-tight font-semibold">
           {title}
         </h2>
         {(wall || zoneId) && (
           <button type="button" data-log-clear aria-label="Show the whole gym" onClick={onClear} className="vekt-press -my-2 grid size-11 shrink-0 place-items-center text-fg-muted">
-            {glass ? (
-              <RemixIcon name="closeSmall" className="size-5" />
-            ) : (
-              <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5">
-                <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" />
-              </svg>
-            )}
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5">
+              <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" />
+            </svg>
           </button>
         )}
         <span className="ml-auto shrink-0 text-[13px] text-fg-muted tabular-nums">
@@ -176,13 +168,9 @@ export function LogList({
                     {stake.text}
                   </span>
                 )}
-                {glass ? (
-                  <RemixIcon name="arrowRightS" className="size-5 shrink-0 text-fg-muted" />
-                ) : (
-                  <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0 text-fg-muted">
-                    <path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                )}
+                <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0 text-fg-muted">
+                  <path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
               </button>
             </li>
           );
