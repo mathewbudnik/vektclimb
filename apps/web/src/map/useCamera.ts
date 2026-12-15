@@ -80,6 +80,8 @@ export function useCamera(options: Options) {
 
   const g = useRef({
     pointers: new Map<number, Pt>(),
+    /** Each finger's pointerType ('touch', 'mouse', 'pen'), for letting go of the ones a new first finger replaces. */
+    kinds: new Map<number, string>(),
     moved: false,
     start: [0, 0] as Pt,
     downEl: null as Element | null,
@@ -251,9 +253,16 @@ export function useCamera(options: Options) {
 
   const onPointerDown = (e: React.PointerEvent) => {
     const s = g.current;
+    // A first finger (isPrimary) means every earlier one of its kind has lifted, whether or not the map heard the lift.
+    if (e.isPrimary) for (const [id, kind] of [...s.kinds]) if (id !== e.pointerId && kind === e.pointerType) lose(id);
     if (tw.current?.isActive()) stop();
     if (s.pointers.size === 0) s.rect = null;
     s.pointers.set(e.pointerId, local(e));
+    s.kinds.set(e.pointerId, e.pointerType);
+    // A lift sent to this element after a re-render removed it reaches neither the map nor the window (see lostOnRemoved).
+    // The listener is the same function every time, so an element pressed again keeps one.
+    e.target.addEventListener('pointerup', lostOnRemoved);
+    e.target.addEventListener('pointercancel', lostOnRemoved);
     if (s.pointers.size === 1) {
       s.moved = false;
       s.start = local(e);
@@ -335,10 +344,11 @@ export function useCamera(options: Options) {
     }
   };
 
-  const onPointerUp = (e: React.PointerEvent) => {
+  const onPointerUp = (e: Pick<React.PointerEvent, 'type' | 'pointerId' | 'clientX' | 'clientY' | 'timeStamp'>) => {
     const s = g.current;
     if (!s.pointers.has(e.pointerId)) return;
     s.pointers.delete(e.pointerId);
+    s.kinds.delete(e.pointerId);
     if (s.pointers.size === 1) s.pinch = null;
     const hd = o.current.hold;
     if (hd) {
@@ -377,6 +387,19 @@ export function useCamera(options: Options) {
     if (s.moved && !s.pinched && !s.turnDrag && e.type === 'pointerup' && fling(e.timeStamp)) return;
     release(s.turnDrag);
   };
+
+  /**
+   * A finger the map can no longer hear ends as a pointercancel at the map would: no tap, no fling, an open menu closes
+   * logging nothing, and the camera settles once no finger is left. Kept, it pinched every later pan about itself and the
+   * camera never settled, so the map-first HUD stayed hidden for good (glass-all's fuzz, 2026-12-15).
+   */
+  const lose = (pointerId: number) => onPointerUp({ type: 'pointercancel', pointerId, clientX: 0, clientY: 0, timeStamp: performance.now() });
+  const loseRef = useRef(lose);
+  loseRef.current = lose;
+  /** On the element a finger went down on: a lift sent to it once a re-render has removed it from the page. */
+  const lostOnRemoved = useRef((e: Event) => {
+    if (!(e.currentTarget as Node).isConnected) loseRef.current((e as PointerEvent).pointerId);
+  }).current;
 
   /** ← and → turn by 45° steps. Only when the map itself has focus: a focused wall keeps its keys. */
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -421,6 +444,29 @@ export function useCamera(options: Options) {
     },
     [],
   );
+
+  // A lift that lands off the map (a sheet came up over the finger) reaches the window, in the bubble phase, after React
+  // has handed the map everything that was for it: a finger still held then is one the map missed. Leaving the page or
+  // the app lifts every finger, and the lifts may never come.
+  useEffect(() => {
+    const missed = (e: PointerEvent) => loseRef.current(e.pointerId);
+    const all = () => {
+      for (const id of [...g.current.pointers.keys()]) loseRef.current(id);
+    };
+    const hidden = () => document.visibilityState === 'hidden' && all();
+    window.addEventListener('pointerup', missed);
+    window.addEventListener('pointercancel', missed);
+    window.addEventListener('blur', all);
+    window.addEventListener('pagehide', all);
+    document.addEventListener('visibilitychange', hidden);
+    return () => {
+      window.removeEventListener('pointerup', missed);
+      window.removeEventListener('pointercancel', missed);
+      window.removeEventListener('blur', all);
+      window.removeEventListener('pagehide', all);
+      document.removeEventListener('visibilitychange', hidden);
+    };
+  }, []);
 
   /** True when the gesture that just ended moved the map: the click that follows it is not a tap. */
   const dragged = () => g.current.moved;
