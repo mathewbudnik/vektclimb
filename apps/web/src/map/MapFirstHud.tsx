@@ -1,14 +1,16 @@
 // The map-first map's controls (owner 2026-12-14), and nothing else on the screen: the gym name in a glass pill top-left, and
 // a dock of two glass pills at the foot, "Map layers" and "You". Classes and sizes copied from `R7Hud` in
 // lab/halftone-map/R7.tsx, on the glass kit's buttons. Map layers opens the compact glass menu above the dock (the mock-up's
-// `menus8.layers` without its "All layers" row), one layer at a time; the pill then names the layer on. You goes to the profile.
-import { useNavigate } from '@tanstack/react-router';
+// `menus8.layers` without its "All layers" row), one layer at a time; the pill then names the layer on. You opens the You
+// sheet over the map (/you, mapfirst/YouSheet.tsx). While any sheet is up the controls step aside, as R7Hud's do.
+import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useRef, useState } from 'react';
 import { GlassButton } from '../design/GlassButton';
 import { GlassMenu, boxOf, type Box } from '../design/GlassMenu';
 import { RemixIcon, type RemixName } from '../design/remixIcons';
 import { GymPicker } from '../gym/GymPicker';
+import { sheetOf } from '../mapfirst/routes';
 import { useMe } from '../session';
 import { IR_BAR, type MapLayer } from './mapLayers';
 
@@ -56,15 +58,19 @@ export function MapFirstHud({
   const me = useMe();
   const reduced = useReducedMotion() ?? false;
   const initial = me.data?.displayName?.trim().charAt(0).toUpperCase() ?? '';
+  // A sheet is open over the map (mapfirst/routes.ts): the gym pill rises out and the dock drops out of its way (R7Hud).
+  const sheetUp = useRouterState({ select: (s) => sheetOf(s.location.pathname) !== null });
+  const show = calm && !sheetUp;
   // Fast out (the map is moving), a touch slower back in; none at all with reduced motion.
-  const fade = { duration: reduced ? 0 : calm ? 0.25 : 0.1 };
+  const fade = { duration: reduced ? 0 : show ? 0.25 : 0.1 };
+  const shift = (y: number) => (sheetUp && !reduced ? y : 0);
   return (
-    <div data-hud data-map-first-hud data-calm={calm} className="pointer-events-none absolute inset-0 z-30">
-      <motion.div className="absolute top-[max(14px,env(safe-area-inset-top))] left-4" animate={{ opacity: calm ? 1 : 0 }} transition={fade} style={{ pointerEvents: calm ? 'auto' : 'none' }}>
+    <div data-hud data-map-first-hud data-calm={calm} data-sheet-up={sheetUp || undefined} className="pointer-events-none absolute inset-0 z-30">
+      <motion.div className="absolute top-[max(14px,env(safe-area-inset-top))] left-4" animate={{ opacity: show ? 1 : 0, y: shift(-10) }} transition={fade} style={{ pointerEvents: show ? 'auto' : 'none' }}>
         <GymPicker glass />
       </motion.div>
       <AnimatePresence>
-        {calm && away && onHome && (
+        {show && away && onHome && (
           <motion.div
             key="home"
             className="absolute top-[max(14px,env(safe-area-inset-top))] right-4"
@@ -82,9 +88,9 @@ export function MapFirstHud({
       <motion.div
         data-dock-bar
         className="absolute bottom-[max(20px,env(safe-area-inset-bottom))] left-1/2 flex -translate-x-1/2 items-center gap-2"
-        animate={{ opacity: calm ? 1 : 0 }}
+        animate={{ opacity: show ? 1 : 0, y: shift(20) }}
         transition={fade}
-        style={{ pointerEvents: calm ? 'auto' : 'none' }}
+        style={{ pointerEvents: show ? 'auto' : 'none' }}
       >
         <GlassButton
           ref={pill}
@@ -100,7 +106,7 @@ export function MapFirstHud({
           {layer === 'popularity' ? <Swatch className="h-[6px] w-6" /> : <RemixIcon name="sections" className="size-5" />}
           {on ? on.label : 'Map layers'}
         </GlassButton>
-        <GlassButton data-control="you" shape="capsule" radius={25} onClick={() => void navigate({ to: '/profile' })} className="h-[50px] gap-2 pr-5 pl-2 text-[15px] font-semibold text-[#F2F2F3]">
+        <GlassButton data-control="you" shape="capsule" radius={25} onClick={() => void navigate({ to: '/you' })} className="h-[50px] gap-2 pr-5 pl-2 text-[15px] font-semibold text-[#F2F2F3]">
           <span className="grid size-[34px] place-items-center rounded-full bg-white/[0.14] text-[13px]">{initial || <RemixIcon name="you" className="size-4" />}</span>
           You
         </GlassButton>

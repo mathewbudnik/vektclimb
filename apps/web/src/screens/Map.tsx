@@ -26,6 +26,7 @@ import { useGymLive } from '../live/useGymLive';
 import { GymMap, type MapApi, type MapOverlay } from '../map/GymMap';
 import { MAP_FIRST_CROP, MAP_FIRST_PAINT, mapFirstOn } from '../map/mapFirst';
 import { MapFirstHud } from '../map/MapFirstHud';
+import { SheetHost, useClimbTap } from '../mapfirst/SheetHost';
 import { MapFirstLayer } from '../map/MapFirstLayer';
 import { layerRows, useMapLayers } from '../map/useMapLayers';
 import { GRADES_AT, rowRuns, zoomFor } from '../map/rowLayout';
@@ -75,15 +76,14 @@ export { GymNotFoundError, fetchGym };
 
 const NO_LAYERS: LayerStateDTO[] = [];
 const NO_FLIPS = new Map<string, number>();
-/** Map-first: a climb mark's tap opens the mock-up's climb sheet, which is not built yet. */
-const noClimb = () => {};
 /** On the Log screen a phone's map frames walls and climbs in the half above the list; a wide screen's map already stops at the list. */
 const logFree = (size: [number, number], top: number): [number, number, number, number] =>
   window.matchMedia('(min-width: 1024px)').matches ? [0, top, size[0], size[1] - 40] : [0, top, size[0], size[1] * (1 - LOG_SHEET_FRAC)];
 
 export function MapScreen() {
   const { slug, info } = useGym();
-  const search = useSearch({ from: '/' });
+  // Map-first draws this screen under its sheets too (/profile, /climb/$id…), where `/` has no match: no search then.
+  const search: { view?: MapView } = useSearch({ from: '/', shouldThrow: false }) ?? {};
   const navigate = useNavigate();
   // With the game off the map is the gym's climbs only: Individual, whatever the URL or the stored view says.
   const gameOn = useGameOn();
@@ -218,6 +218,8 @@ export function MapScreen() {
     },
     [selected],
   );
+  // Map-first: a climb mark opens the climb's sheet over the map; the camera stays where it is (mapfirst/SheetHost.tsx).
+  const climbTap = useClimbTap();
   // Back steps out one layer at a time: the focused climb, then the wall's sheet (map/backLayers).
   const pickedNow = useRef(picked);
   pickedNow.current = picked;
@@ -627,7 +629,7 @@ export function MapScreen() {
           flips={gameOn ? flips : NO_FLIPS}
           selectedWallId={selected}
           onSelectWall={mapFirst ? tapWall : setSelected}
-          onSelectClimb={mapFirst ? noClimb : selectClimb}
+          onSelectClimb={mapFirst ? climbTap : selectClimb}
           payoff={payoff}
           onPayoffDone={endPayoff}
           settled={settled}
@@ -833,6 +835,8 @@ export function MapScreen() {
         <div className="relative min-h-0 flex-1">
           {body}
           {!selected && !zonesOpen && !logging && <MapFirstHud calm={calm} away={away} onHome={goHome} rows={layerRows(Boolean(me.data), mapLayers, sentOnMap?.size ?? 0)} layer={mapLayers.layer} onLayer={mapLayers.setLayer} onMenu={mapLayers.menuOpened} />}
+          {/* Every destination opens here as a glass sheet over the map, picked by the address (mapfirst/README.md). */}
+          <SheetHost />
         </div>
       </div>
     );

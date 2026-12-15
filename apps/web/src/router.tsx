@@ -1,7 +1,7 @@
 import { Link, Navigate, Outlet, createRootRoute, createRoute, createRouter, lazyRouteComponent, useParams, useRouterState } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { MotionConfig } from 'motion/react';
-import { Suspense, lazy, useEffect, useRef, type ComponentType, type LazyExoticComponent } from 'react';
+import { Suspense, lazy, memo, useEffect, useRef, type ComponentType, type LazyExoticComponent } from 'react';
 import { SPRAY_LIST_PARAM_MAX, type FeedView } from '@vekt/shared';
 import { DitherDefs } from './design/Dither';
 import { Frame } from './design/Frame';
@@ -13,12 +13,14 @@ import { prefetchProfileIfSignedIn } from './profile/useProfile';
 import { TabBar } from './design/TabBar';
 import { CheckInProvider } from './log/CheckInStatus';
 import { LogQueueProvider, QueueBanner } from './log/useLogQueue';
-import { homeSearch, logFromSearch } from './map/wallParam';
+import { homeSearch } from './map/wallParam';
 import { MapScreen } from './screens/Map';
 import { GymPageLoading } from './gympage/GymPageLoading';
 import { parseShow, type GymShow } from './spray/gymPages';
 import { SprayWallLoading } from './spray/SprayWallLoading';
 import { mapFirstOn } from './map/mapFirst';
+import { preloadSheets } from './mapfirst/registry';
+import { sheetOf } from './mapfirst/routes';
 import { useMe } from './session';
 import { isSetterPath, setterRoutes } from './setter/routes';
 
@@ -28,7 +30,6 @@ import { isSetterPath, setterRoutes } from './setter/routes';
 const StackScreen = lazyRouteComponent(() => import('./screens/Stack'), 'StackScreen');
 const FeedScreen = lazyRouteComponent(() => import('./screens/Feed'), 'FeedScreen');
 const ProfileScreen = lazyRouteComponent(() => import('./screens/Profile'), 'ProfileScreen');
-const YouScreen = lazyRouteComponent(() => import('./screens/YouRoute'), 'YouScreen');
 const SessionScreen = lazyRouteComponent(() => import('./sessions/SessionPage'), 'SessionScreen');
 const ClimberScreen = lazyRouteComponent(() => import('./climber/ClimberScreen'), 'ClimberScreen');
 const ClimbScreen = lazyRouteComponent(() => import('./climb/ClimbScreen'), 'ClimbScreen');
@@ -142,7 +143,7 @@ function TermsGate({ pathname }: { pathname: string }) {
 
 /** Warms the tab screens' chunks; a failed fetch just means the tap loads it as before. */
 export function preloadTabScreens(): void {
-  for (const screen of [StackScreen, FeedScreen, ProfileScreen, YouScreen, InboxScreen, SettingsScreen]) {
+  for (const screen of [StackScreen, FeedScreen, ProfileScreen, InboxScreen, SettingsScreen]) {
     void Promise.resolve(screen.preload?.()).catch(() => {});
   }
 }
@@ -165,16 +166,22 @@ function ProfilePrefetch() {
   return null;
 }
 
+// Map-first draws the map here for `/` and every sheet path. Memoised: the shell renders again on each change of path
+// (a sheet opening, swapping or closing), and the map has no props, so it need not render with it.
+const MapUnderSheets = memo(MapScreen);
+
 function Shell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const logging = useRouterState({ select: (s) => logFromSearch(s.location.search) });
-  // The map-first map has no tab bar (owner 2026-12-14): its own controls are on the map. Providers and gates stay.
-  const mapFirstHome = pathname === '/' && !logging && mapFirstOn();
+  // Map-first (owner 2026-12-14): the app is the map with a few glass controls, and no tab bar anywhere. The map and
+  // every destination that opens as a sheet over it (mapfirst/README.md) share this one MapScreen, drawn here rather
+  // than through the outlet, so the map and its camera stay put while sheets open and close. Providers and gates stay.
+  const mapFirst = mapFirstOn();
+  const onMap = mapFirst && (pathname === '/' || sheetOf(pathname) !== null);
   // Hooks sit above the TV early return, so the TV check reads the path at mount: a wall display never preloads.
   useEffect(() => {
     const { pathname: atMount } = window.location;
     if (atMount === '/tv' || atMount.startsWith('/tv/') || isSetterPath(atMount)) return;
-    return whenIdle(preloadTabScreens);
+    return whenIdle(mapFirstOn() ? preloadSheets : preloadTabScreens);
   }, []);
 
   // The TV is a bare wall display, and the setter app has its own frame: neither gets the tab bar, log queue or gates.
@@ -199,11 +206,9 @@ function Shell() {
         <GymFirstRun />
         <ProfilePrefetch />
         {/* Phones: the tab bar floats over the screen (styles/tokens.css, .vekt-shell). From `lg` it is the left rail. */}
-        {mapFirstHome ? (
+        {mapFirst ? (
           <div className="relative grid h-dvh grid-rows-[minmax(0,1fr)]">
-            <main className="flex min-h-0 flex-col">
-              <Outlet />
-            </main>
+            <main className="flex min-h-0 flex-col">{onMap ? <MapUnderSheets /> : <Outlet />}</main>
           </div>
         ) : (
         <div className="vekt-shell relative grid h-dvh grid-rows-[minmax(0,1fr)] lg:grid-cols-[240px_minmax(0,1fr)] lg:grid-rows-1">
@@ -268,10 +273,14 @@ const routeTree = rootRoute.addChildren([
   createRoute({
     getParentRoute: () => rootRoute,
     path: '/profile',
-    component: () => (mapFirstOn() ? <YouScreen /> : <ProfileScreen />),
-    // `?page=progress` is the map-first You view's Progress page, so Back steps from it to You.
+    // Map-first draws the map and the profile sheet in the shell instead. An arrow as before, so with the switch off the
+    // page loads exactly as it did.
+    component: () => <ProfileScreen />,
+    // `?page=progress`: the Progress page of the map-first profile, so Back steps from it to the profile.
     validateSearch: (search: Record<string, unknown>): { page?: 'progress' } => (search.page === 'progress' ? { page: 'progress' } : {}),
   }),
+  // Map-first: the You sheet over the map (mapfirst/YouSheet.tsx); the shell draws the map. With the switch off, the profile.
+  createRoute({ getParentRoute: () => rootRoute, path: '/you', component: () => <Navigate to="/profile" replace /> }),
   // One climber's session at one gym on one day; `$id` is `{userId}:{gym}:{day}`. `?comment=1` opens it ready to comment.
   createRoute({
     getParentRoute: () => rootRoute,
