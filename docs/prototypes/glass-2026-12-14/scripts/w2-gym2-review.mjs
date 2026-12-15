@@ -1,10 +1,11 @@
 // The gym2 reviewer's captures (wave 2, 2026-12-15): what the review changed, with the switch on. Reports in the glass
 // form (problem, someone's comment, someone's list: Send, the thanks line, Done), the spray leaderboard with the segmented
 // period and kit rows (and with the switch off, unchanged), and the gym sheet's wall rows when the host passes onWall (the
-// dev preview /lab/preview/gym), and Back from a cold link to a spray wall landing on the map. Mock data and the photo stand-in are the builder's (w2-gym2-capture.mjs), with a haptics
+// dev preview /lab/preview/gym), and Back from a cold link to a spray wall landing on the map, and the editors moved onto glass (your own list's rename,
+// order and delete; staff foot rules, retire, wall edit and hold use; the gym's new list and new circuit). Mock data and the photo stand-in are the builder's (w2-gym2-capture.mjs), with a haptics
 // spy and stateful log/like/save/vote mocks. Starts its own vite on 5403 (VEKT_VITE_CACHE set), captures, stops it.
 // Chromium with GPU raster, 390x844 at DPR 2, JPEG under 400 KB into docs/prototypes/glass-2026-12-14/w2-gym2/.
-// node docs/prototypes/glass-2026-12-14/scripts/w2-gym2-review.mjs [fixes|gymWalls|wallBack]
+// node docs/prototypes/glass-2026-12-14/scripts/w2-gym2-review.mjs [fixes|gymWalls|wallBack|editors]
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -520,6 +521,130 @@ P.wallBack = async (b) => {
   say('wall back from a cold link ->', page.url());
   await shoot(page, 'review-wall-back-cold');
   await ctx.close();
+};
+
+// Controls not on the glass kit in what is on screen: anything pressable outside a glass surface. The kit's text field
+// (settings/rows fieldInput) and switch (SwitchRow) are listed too; they are the kit's own and expected.
+const OFFKIT = () =>
+  [...document.querySelectorAll('button, a[href], [role=tab], [role=radio], [role=switch], input, textarea, select')]
+    .filter((e) => {
+      const r = e.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[hidden], [aria-hidden="true"]');
+    })
+    .filter((e) => !e.closest('.vekt-glass, .vekt-glass-row, .vekt-glass-fill, .vekt-glass-menu'))
+    .map((e) => `${e.tagName.toLowerCase()}${e.getAttribute('role') ? `[${e.getAttribute('role')}]` : ''} "${(e.getAttribute('aria-label') || e.value || e.textContent || '').trim().slice(0, 28)}"`);
+const offkit = async (page, label) => say(`  off the kit, ${label}: ${JSON.stringify(await page.evaluate(OFFKIT))}`);
+const OWN_LIST = '88888888-8888-4888-8888-888888888888';
+const ownList = (page) =>
+  page.route(`**/api/spray/lists/${OWN_LIST}`, (r) =>
+    r.request().method() === 'GET'
+      ? json(r, { ...listPage(OWN_LIST, 'personal', 'My projects'), public: false, own: true, canEdit: true, owner: { id: 'u1', name: 'Mathew' } })
+      : json(r, {}),
+  );
+
+P.editors = async (b) => {
+  // A. Your own list: Rename, Change order (a move), Delete list (the red glass confirm).
+  {
+    const { ctx, page } = await open(b, `/spray/list/${OWN_LIST}`);
+    await ownList(page);
+    await page.reload();
+    await page.waitForSelector('[data-list-item]');
+    await sleep(800);
+    await page.getByRole('button', { name: 'Rename' }).click();
+    await sleep(500);
+    await offkit(page, 'own list rename');
+    await shoot(page, 'review-own-list-rename');
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await sleep(400);
+    await page.getByRole('button', { name: 'Change order' }).click();
+    await sleep(500);
+    vib(page);
+    await page.getByRole('button', { name: 'Move Quiet Otter down' }).click();
+    await sleep(300);
+    say('  Move down vibrate', JSON.stringify(await vib(page)));
+    await offkit(page, 'own list order');
+    await shoot(page, 'review-own-list-order');
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await sleep(400);
+    await page.getByRole('button', { name: 'Delete list' }).click();
+    await sleep(600);
+    say('  Delete', JSON.stringify(await font(page, '[data-glass-confirm] [data-control="confirm-yes"]')));
+    await offkit(page, 'own list delete');
+    await shoot(page, 'review-own-list-delete');
+    await ctx.close();
+  }
+  // B. Staff on a wall: Manage wall with a foot rule (Remove asks in red), Retire (red), Edit name or angle; hold use.
+  {
+    const { ctx, page } = await open(b, `/spray/${WALL}`, { staff: true });
+    await page.route(`**/api/spray/walls/${WALL}/foot-rules`, (r) => json(r, { canEdit: true, presets: [{ id: 'fr1', label: 'Red feet only' }] }));
+    await page.reload();
+    await page.waitForSelector('[data-sheet="spray-wall"] [data-problem-list]');
+    await sleep(900);
+    await page.locator('[data-more]').first().click();
+    await page.waitForSelector('[data-wall-menu]');
+    await sleep(400);
+    await page.locator('[data-wall-menu] [role="menuitem"]', { hasText: 'Manage wall' }).click();
+    await sleep(900);
+    await toFull(page, 'spray-wall');
+    await sleep(400);
+    await offkit(page, 'manage wall');
+    await shoot(page, 'review-staff-manage');
+    await page.getByRole('button', { name: 'Remove Red feet only' }).click();
+    await sleep(600);
+    await shoot(page, 'review-staff-foot-remove');
+    await page.locator('[data-foot-presets] [data-control="confirm-no"]').click();
+    await sleep(400);
+    await page.getByRole('button', { name: 'Retire this wall' }).click();
+    await sleep(600);
+    await page.locator('[role="group"][aria-label="Retire this wall"]').scrollIntoViewIfNeeded();
+    await sleep(300);
+    say('  Retire', JSON.stringify(await font(page, '[role="group"][aria-label="Retire this wall"] [data-control="confirm-yes"]')));
+    await shoot(page, 'review-staff-retire');
+    await page.locator('[role="group"][aria-label="Retire this wall"] [data-control="confirm-no"]').click();
+    await sleep(400);
+    await page.getByRole('button', { name: 'Edit name or angle' }).click();
+    await sleep(900);
+    await offkit(page, 'edit name or angle');
+    await shoot(page, 'review-staff-edit-wall');
+    await page.keyboard.press('Escape');
+    await sleep(700);
+    await page.locator('[data-more]').first().click();
+    await page.waitForSelector('[data-wall-menu]');
+    await sleep(400);
+    await page.locator('[data-wall-menu] [role="menuitem"]', { hasText: 'Wall photo' }).click();
+    await sleep(900);
+    vib(page);
+    await page.getByRole('button', { name: 'Show hold use' }).click();
+    await sleep(700);
+    say('  Show hold use vibrate', JSON.stringify(await vib(page)));
+    await offkit(page, 'hold use');
+    await shoot(page, 'review-staff-hold-use');
+    await ctx.close();
+  }
+  // C. Staff on the gym's lists: New list, New circuit (the colour a check list).
+  {
+    const { ctx, page } = await open(b, '/spray/gym/sst/lists', { staff: true });
+    await page.route(`**/api/spray/walls/${WALL}/lists`, (r) => json(r, { ...WALL_LISTS, canEdit: true }));
+    await page.reload();
+    await page.waitForSelector('[data-wall-lists]');
+    await sleep(900);
+    await page.getByRole('button', { name: 'New list' }).first().click();
+    await sleep(600);
+    await offkit(page, 'new list');
+    await shoot(page, 'review-new-list');
+    await page.getByRole('button', { name: 'Cancel' }).first().click();
+    await sleep(400);
+    await page.getByRole('button', { name: /New circuit/ }).first().click();
+    await sleep(600);
+    await page.locator('[data-new-list="circuit"] input').first().fill('Tuesday reds');
+    vib(page);
+    await page.locator('[data-new-list="circuit"] [role="radio"]').nth(1).click();
+    await sleep(400);
+    say('  colour rows', await page.locator('[data-new-list="circuit"] [role="radio"]').count(), 'picked', JSON.stringify(await page.locator('[data-new-list="circuit"] [role="radio"][aria-checked="true"]').allTextContents()), 'vibrate', JSON.stringify(await vib(page)));
+    await offkit(page, 'new circuit');
+    await shoot(page, 'review-new-circuit');
+    await ctx.close();
+  }
 };
 
 // ----- run -----
