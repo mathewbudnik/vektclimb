@@ -62,7 +62,7 @@ function ColorForm({ start, onSave, label }: { start: Draft; onSave: (d: Omit<Dr
       <div className="flex min-h-[50px] items-center gap-3 rounded-[14px] bg-white/[0.06] px-4">
         <label className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-3 text-[16px]">
           Two colours
-          <input type="checkbox" className={switchInput} checked={d.hex2 != null} onChange={(e) => setD({ ...d, hex2: e.target.checked ? '#000000' : null })} />
+          <input type="checkbox" role="switch" className={switchInput} checked={d.hex2 != null} onChange={(e) => setD({ ...d, hex2: e.target.checked ? '#000000' : null })} />
         </label>
         {d.hex2 != null && <input aria-label="Second colour" type="color" className={well} value={d.hex2} onChange={(e) => setD({ ...d, hex2: e.target.value })} />}
       </div>

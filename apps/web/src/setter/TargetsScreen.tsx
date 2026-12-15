@@ -203,7 +203,7 @@ function WallTargets({ slug, wall, gymDefault, gym, maxGrade, onSaved }: { slug:
           Own spread
           {!own && <span className="block text-[13px] text-fg-muted">{gym ? 'Follows the gym’s' : 'No target set'}</span>}
         </span>
-        <input type="checkbox" className={switchInput} checked={own} onChange={(e) => setOwn(e.target.checked)} />
+        <input type="checkbox" role="switch" className={switchInput} checked={own} onChange={(e) => setOwn(e.target.checked)} />
       </label>
       {own && <Steppers weights={weights} onChange={setWeights} label={`${name} spread`} maxGrade={maxGrade} kind={kind} />}
       {failed && <p className="text-[15px] text-ink-vermilion-text" role="alert">That didn’t save. Try again.</p>}

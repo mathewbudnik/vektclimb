@@ -93,7 +93,7 @@ function Form({ slug, start }: { slug: string; start: ClimberView }) {
         <legend className={`mb-1 ${sectionTitle}`}>Setter names</legend>
         <label className="flex min-h-[50px] cursor-pointer items-center justify-between gap-3 rounded-[14px] bg-white/[0.06] px-4 text-[16px]">
           Hide setter names from climbers
-          <input type="checkbox" className={switchInput} checked={hideSetters} onChange={(e) => setHideSetters(e.target.checked)} />
+          <input type="checkbox" role="switch" className={switchInput} checked={hideSetters} onChange={(e) => setHideSetters(e.target.checked)} />
         </label>
         <p className="text-[14px] text-fg-muted">Climbers don’t see setter names anywhere today. With this on, printed tags leave them off too, whatever the Cards screen is set to.</p>
       </fieldset>

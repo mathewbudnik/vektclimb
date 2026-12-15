@@ -131,7 +131,7 @@ export function PushSettings({ onClose }: { onClose: () => void }) {
             {NOTICE_KINDS.map((k) => (
               <label key={k} className="flex min-h-[50px] cursor-pointer items-center justify-between gap-3 px-4 text-[16px]">
                 {NOTICE_KIND_LABELS[k]}
-                <input type="checkbox" className={switchInput} checked={!s.off.includes(k)} disabled={busy} onChange={() => void toggle(k)} />
+                <input type="checkbox" role="switch" className={switchInput} checked={!s.off.includes(k)} disabled={busy} onChange={() => void toggle(k)} />
               </label>
             ))}
           </Rows>

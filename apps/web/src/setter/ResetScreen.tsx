@@ -148,7 +148,7 @@ export function ResetScreen() {
             {p.previous && (
               <label className="flex min-h-11 cursor-pointer items-center gap-3 text-[15px]">
                 {oldLabel}
-                <input type="checkbox" className={switchInput} checked={showOld} onChange={(e) => setShowOld(e.target.checked)} />
+                <input type="checkbox" role="switch" className={switchInput} checked={showOld} onChange={(e) => setShowOld(e.target.checked)} />
               </label>
             )}
           </div>
