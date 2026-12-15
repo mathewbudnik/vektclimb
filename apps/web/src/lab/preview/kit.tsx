@@ -1,6 +1,7 @@
 // Preview of the sheet kit (design/sheetKit.tsx) for stills: /lab/preview/kit. Every piece once, on a plain dark page,
 // with the type scale and the glass buttons above the sheet. `?d=small|half|full` picks the sheet's height (half by
-// default). More opens the glass menu (a choice and an action); "Open a page" pushes a page on SHEET_PAGE_SPRING.
+// default). More opens the glass menu (a choice and an action); the round Layers button opens the choice-only menu
+// (kind="radio", as the map's layers pill does); "Open a page" pushes a page on SHEET_PAGE_SPRING.
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useState } from 'react';
 import { GlassButton } from '../../design/GlassButton';
@@ -40,6 +41,7 @@ export default function KitPreview() {
   const [layer, setLayer] = useState<'thermal' | 'mine'>('thermal');
   const [tapped, setTapped] = useState<string | null>(null);
   const [menu, setMenu] = useState<Box | null>(null);
+  const [layersMenu, setLayersMenu] = useState<Box | null>(null);
   const [sort, setSort] = useState('newest');
   const [page, setPage] = useState<{ pushed: boolean; dir: 1 | -1 }>({ pushed: false, dir: 1 });
   const push = (pushed: boolean) => setPage({ pushed, dir: pushed ? 1 : -1 });
@@ -161,7 +163,7 @@ export default function KitPreview() {
         <div className="flex items-start justify-between gap-3">
           <p className="type-caption text-[#8E8D95]">Type scale</p>
           <div className="flex gap-2">
-            <GlassButton aria-label="Layers" data-kit-button="round" className="size-11 text-[#F2F2F3]" onClick={() => setTapped('round')}>
+            <GlassButton aria-label="Layers" data-kit-button="round" className="size-11 text-[#F2F2F3]" onClick={(e) => setLayersMenu(boxOf(e.currentTarget))}>
               <RemixIcon name="sections" className="size-5" />
             </GlassButton>
             {/* An icon and a label. Not the dock's You pill: its avatar is the dock's own look, not AvatarChip. */}
@@ -214,6 +216,25 @@ export default function KitPreview() {
             onPick={(id) => (SORTS.some((s) => s.id === id) ? setSort(id) : setTapped(id), setMenu(null))}
             onClose={() => setMenu(null)}
             dataAttr={{ 'data-kit-menu': 'more' }}
+          />
+        )}
+      </AnimatePresence>
+      {/* A choice only (kind="radio"), as the map's Map layers pill opens it: the same two layers as the sheet's rows. */}
+      <AnimatePresence>
+        {layersMenu && (
+          <GlassMenu
+            key="layers"
+            from={layersMenu}
+            label="Map layers"
+            kind="radio"
+            align="right"
+            groups={[[
+              { id: 'thermal', label: 'Thermal', on: layer === 'thermal' },
+              { id: 'mine', label: 'Mine', on: layer === 'mine' },
+            ]]}
+            onPick={(id) => (setLayer(id === 'mine' ? 'mine' : 'thermal'), setLayersMenu(null))}
+            onClose={() => setLayersMenu(null)}
+            dataAttr={{ 'data-kit-menu': 'layers' }}
           />
         )}
       </AnimatePresence>
