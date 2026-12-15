@@ -3,6 +3,7 @@
 import { Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import type { SetterClimb, SetterColor, SetterDay, SetterTag, WallKind } from '@vekt/shared';
+import { RemixIcon } from '../../design/remixIcons';
 import { secondary } from '../SetterShell';
 import { gradeLabel } from '../grades';
 import { canTakeStretch, firstOpenPlace, groupWarnings, placed, poolOf, type DayWall } from './board';
@@ -213,9 +214,10 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
     const climbs = (wall.set?.climbs ?? []).filter((c) => !c.stripped).sort((a, b) => (a.grade ?? 99) - (b.grade ?? 99));
     return (
       <section id={`wall-${wall.id}`} aria-label={wall.name} className="flex scroll-mt-16 flex-col gap-2 px-4 py-4 lg:px-0">
-        <h2 className="flex items-center gap-2 text-[17px] font-semibold">
-          <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} className="inline-flex min-h-11 items-center underline underline-offset-4">
+        <h2 className="flex items-center gap-2 text-[20px] leading-tight font-[800]">
+          <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} className="inline-flex min-h-11 items-center gap-0.5">
             {wall.name}
+            <RemixIcon name="arrowRightS" className="size-5 text-[#6F6E76]" />
           </Link>
           <span className="rounded-full bg-white/[0.1] px-2 text-[12px] font-semibold">Live</span>
           <AgeChip ageDays={wall.ageDays} rotationWeeks={wall.rotationWeeks} limitWeeks={wall.limitWeeks} where="board" />
@@ -233,13 +235,14 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
   return (
     <section id={`wall-${wall.id}`} data-wall={wall.id} aria-label={wall.name} className="flex scroll-mt-16 flex-col gap-2 py-4" onClickCapture={swallowClickCapture} onPointerDownCapture={clearSwallow}>
       <div className="flex items-baseline justify-between gap-3 px-4 lg:px-0">
-        <h2 className="text-[17px] font-semibold">
-          <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} search={{ set: wall.set!.id }} className="inline-flex min-h-11 items-center underline underline-offset-4">
+        <h2 className="text-[20px] leading-tight font-[800]">
+          <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} search={{ set: wall.set!.id }} className="inline-flex min-h-11 items-center gap-0.5">
             {wall.name}
+            <RemixIcon name="arrowRightS" className="size-5 text-[#6F6E76]" />
           </Link>
           <AgeChip ageDays={wall.ageDays} rotationWeeks={wall.rotationWeeks} limitWeeks={wall.limitWeeks} where="board" />
         </h2>
-        <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} search={{ set: wall.set!.id }} className="inline-flex min-h-11 items-center text-[13px] font-semibold text-fg-muted underline underline-offset-2">
+        <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} search={{ set: wall.set!.id }} className={secondary}>
           Publish…
         </Link>
       </div>
