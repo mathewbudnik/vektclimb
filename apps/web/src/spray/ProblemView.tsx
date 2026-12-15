@@ -193,7 +193,7 @@ function LoadingLine({ children }: { children: ReactNode }) {
 const KNOWN = { presets: null, tags: SETTER_TAGS } as const;
 
 /** A card's holds drawn on the photo's hold set: what the list already knows of a problem. */
-function cardMarks(card: SprayProblemCard, set: { holds: { id: string; points: Mark['points'] }[] } | undefined): Mark[] {
+function cardMarks(card: SprayProblemCard, set: { holds: { id: string; points: Mark['points'] }[] } | null | undefined): Mark[] {
   const holds = new Map((set?.holds ?? []).map((h) => [h.id, h.points]));
   return decodeCardHolds(card.holds).flatMap(({ h, r }) => {
     const points = holds.get(h);
