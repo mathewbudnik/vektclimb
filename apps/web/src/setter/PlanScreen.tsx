@@ -5,7 +5,7 @@
 // Without ?date= this address is the Assignment page itself (the sidebar's Assignment link points here).
 import { Link, Navigate, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
-import { checkDay, ropeCheckInput, type SetterColor, type SetterDay, type SetterDue, type SetterGym } from '@vekt/shared';
+import { checkDay, ropeCheckInput, type SetterColor, type SetterDay, type SetterDue, type SetterGym, type Warning } from '@vekt/shared';
 import { GlassButton } from '../design/GlassButton';
 import { RemixIcon } from '../design/remixIcons';
 import { SetterError, call, useRefreshSetter, useSetterDay, useSetterDue, useSetterFloor, useSetterGym, wallLabel } from './api';
@@ -18,7 +18,7 @@ import { gradeLabel, nClimbs } from './grades';
 import { GymFloorMap } from './GymFloorMap';
 import { WallView3D } from './WallView3D';
 import { openingAngle } from '../map/camera';
-import { lowerBlocked, planPayload, planSlots, prefillOf, spread, toDistribution, totalOf, type Counts } from './plan';
+import { lowerBlocked, planPayload, planSlots, prefillOf, spread, toDistribution, totalOf, warningWalls, type Counts } from './plan';
 import { Note, SetterShell } from './SetterShell';
 import { Btn, CheckBox, Rows, ViewSwitch, glassLink, rowLight, sectionTitle, tab as tabClass } from './fields';
 import { joinNames } from './wallList';
@@ -76,6 +76,8 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
     [slots, day, ropes],
   );
   const wallOfSlot = new Map(slots.map((s) => [s.id, s.wallId]));
+  // A warning that names climbs but not their wall says which wall (or walls) it is on.
+  const wallsOf = (w: Warning) => warningWalls(w, wallOfSlot, (id) => (dayWall.has(id) ? wallLabel(g.slug, dayWall.get(id)!.name) : undefined));
   const total = Object.values(plan).reduce((sum, dist) => sum + dist.reduce((a, d) => a + Object.values(d.counts).reduce((x, y) => x + y, 0), 0), 0);
   // Route and boulder grades don't share a chart: the day's chart is its boulders, or its routes when only rope walls are picked.
   const ropeDay = pickedIds.length > 0 && pickedIds.every((id) => kindOf(ropes, id) === 'rope');
@@ -83,7 +85,7 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
   // With a curve, the drawer shows the gym after the day (standing plus planned), so it agrees with each card's last line.
   const charted = daySpread(fill, planned, ropeDay);
   const dirty = JSON.stringify(counts) !== JSON.stringify(initial);
-  const removedNames = removed.map((id) => dayWall.get(id)!.name);
+  const removedNames = removed.map((id) => wallLabel(g.slug, dayWall.get(id)!.name));
 
   const toggle = (w: DayWall) => {
     const { [w.id]: was, ...rest } = manual;
@@ -264,7 +266,7 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
         </section>
       ) : (
         sw && (
-          <section key={shown} id={`plan-wall-${shown}`} aria-label={sw.name} className="flex flex-col gap-3 pb-4">
+          <section key={shown} id={`plan-wall-${shown}`} aria-label={wallLabel(g.slug, sw.name)} className="flex flex-col gap-3 pb-4">
             {fw && (
               <WallView3D
                 polyline={fw.polyline}
@@ -295,7 +297,6 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
             <div className="px-4 lg:px-8">
               {carded ? (
                 <AutoCard
-                  wall={{ ...sw, name: wallLabel(g.slug, sw.name) }}
                   size={auto.has(shown) ? (sizes[shown] ?? 0) : totalOf(counts[shown]!)}
                   onSize={(n) => setSizes({ ...sizes, [shown]: Math.min(MAX_CLIMBS, Math.max(MIN_CLIMBS, n)) })}
                   counts={counts[shown]!}
@@ -359,7 +360,10 @@ function PlanBody({ g, day: loaded, due, date, today, onReload }: { g: SetterGym
                 {warnings.map((w) => (
                   <div key={`${w.kind}|${w.slotIds.join(',')}|${w.text}`}>
                     <button type="button" onClick={() => openWarning(w.slotIds)} {...rowLight} className="vekt-glass-row flex min-h-[50px] w-full cursor-pointer items-center gap-3 px-4 py-2 text-left text-[15px] text-ink-vermilion-text">
-                      <span className="min-w-0 flex-1">{w.text}</span>
+                      <span className="min-w-0 flex-1">
+                        {wallsOf(w) && <span data-warning-wall className="block text-[13px] font-semibold text-fg-muted">{wallsOf(w)}</span>}
+                        {w.text}
+                      </span>
                       <RemixIcon name="arrowRightS" className="size-5 shrink-0 text-fg-muted" />
                     </button>
                   </div>

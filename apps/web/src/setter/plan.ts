@@ -1,5 +1,18 @@
 // The numbers behind Plan the day: a wall's counts, the check slots they make, and the spread across walls.
-import { ROPE_GRADES, type CheckSlot, type Distribution, type SetterDay, type WallKind } from '@vekt/shared';
+import { ROPE_GRADES, type CheckSlot, type Distribution, type SetterDay, type WallKind, type Warning } from '@vekt/shared';
+import { joinNames } from './wallList';
+
+/**
+ * The walls a day warning is about, by the names setters know ("Comp Wall 17 and Comp Wall 18"), or null when its text
+ * already names them all. A next-door, same-grade or anchor warning names climbs but not their wall.
+ */
+export function warningWalls(w: Pick<Warning, 'slotIds' | 'text'>, wallOfSlot: ReadonlyMap<string, string>, nameOf: (wallId: string) => string | undefined): string | null {
+  const names = [...new Set(w.slotIds.map((id) => wallOfSlot.get(id)))].flatMap((id) => {
+    const name = id ? nameOf(id) : undefined;
+    return name ? [name] : [];
+  });
+  return names.length === 0 || names.every((n) => w.text.includes(n)) ? null : joinNames(names);
+}
 
 /** Climbs per colour, then per grade ("0".."17", or "none"): what the count grid edits. */
 export type Counts = Record<string, Record<string, number>>;
