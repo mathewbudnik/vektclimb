@@ -91,7 +91,7 @@ function ContactRow({ slug, contact }: { slug: string; contact: Contact }) {
       ) : (
         <div className="flex flex-wrap gap-2">
           <Btn aria-label={`Edit ${name}`} onClick={() => { setDraft(contact); setMode('edit'); }}>Edit</Btn>
-          <Btn aria-label={`Remove ${name}`} onClick={() => setMode('confirm')}>Remove</Btn>
+          <Btn kind="danger" aria-label={`Remove ${name}`} onClick={() => setMode('confirm')}>Remove</Btn>
         </div>
       )}
       {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}

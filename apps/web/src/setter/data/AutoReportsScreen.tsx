@@ -128,7 +128,7 @@ function ConfigRow({ slug, config, contacts }: { slug: string; config: AutoRepor
         <div className="flex flex-wrap gap-2">
           <Btn disabled={busy} onClick={() => run(async () => { const r = await makeReportNow(config.id); setNotice(r.remade ? 'Remade.' : 'Made.'); }, () => undefined)}>Make it now</Btn>
           <Btn aria-label={`Edit ${config.name}`} onClick={() => { setDraft(config); setMode('edit'); }}>Edit</Btn>
-          <Btn aria-label={`Remove ${config.name}`} onClick={() => setMode('confirm')}>Remove</Btn>
+          <Btn kind="danger" aria-label={`Remove ${config.name}`} onClick={() => setMode('confirm')}>Remove</Btn>
         </div>
       )}
       {notice && <p className="text-[15px] text-fg-muted" role="status">{notice}</p>}
