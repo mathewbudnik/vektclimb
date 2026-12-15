@@ -1,7 +1,7 @@
 // The map-first map's floor (owner 2026-12-14, on the walls with no floor under them: "it didn't feel like free floating
 // walls"): the old map's floor, quietened. The plate is one dark surface whose edge fades out, in place of the old grid,
 // hard outline and checker slab; the mats are the old FloorLines as they were; each wall's floor zone is filled a lighter grey,
-// Plastic's padded floor against its white walkway. No halftone of its own: Thermal's dots (HeatCanvas) are the only screen here.
+// Plastic's padded floor against its white walkway, and keeps its hairline edge. No halftone of its own: Thermal's dots (HeatCanvas) are the only screen here.
 // Drawn in plan space at the live angle (FloorLayer's `hybrid`), under the walls; it takes no taps.
 import type { GymWall } from '@vekt/shared';
 import type { FloorBox } from './geometry';
@@ -32,11 +32,16 @@ export function HybridFloor({ floor: f, lines, walls, at }: { floor: FloorBox; l
           <polygon key={i} points={ring((FADE * i) / RINGS)} />
         ))}
       </g>
-      <FloorLines lines={lines} at={at} />
       {/* Plastic's two floors (owner 2026-12-15, "the grey and the white"): each wall's floor zone, the padded fall zone in
           front of it, is a lighter grey; the walkway is the plate. One group opacity, so where zones meet they do not darken. */}
       <g data-hybrid-zones fill={ZONE_INK} opacity={ZONE_ALPHA}>
         {walls.map((w) => (w.zone ? <polygon key={w.id} points={pts(w.zone.map(([x, y]) => at(x, y)))} /> : null))}
+      </g>
+      {/* The outlines stay over the shading (owner 2026-12-15: "it's important to have those floor outlines ... to determine
+          where you are in the gym"): the mats, then each zone's own edge, FloorZones' hairline. */}
+      <FloorLines lines={lines} at={at} />
+      <g data-hybrid-zone-edges fill="none" stroke="var(--fg)" strokeOpacity={0.22} strokeWidth={1}>
+        {walls.map((w) => (w.zone ? <polygon key={w.id} points={pts(w.zone.map(([x, y]) => at(x, y)))} vectorEffect="non-scaling-stroke" /> : null))}
       </g>
     </g>
   );
