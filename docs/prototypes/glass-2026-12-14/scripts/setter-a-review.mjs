@@ -1,7 +1,7 @@
 // Review captures for the glass setter pass (setter-a), on the same invented Silver Street data (setter-a-mock.mjs):
 // the entry sheet keeping itself up when a close would lose unsaved taps, and the climb page's Setter row open.
 // 390x844 at DPR 2, GPU raster. Prints a check per tap.
-// node setter-a-review.mjs [entry] [setter]   (PORT=5307; JPEGs go to docs/prototypes/glass-2026-12-14/setter-a/)
+// node setter-a-review.mjs [entry] [setter] [states]   (PORT=5307; JPEGs go to docs/prototypes/glass-2026-12-14/setter-a/)
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import { PINNED, WALLS, installSetterApi } from './setter-a-mock.mjs';
@@ -103,6 +103,41 @@ try {
     await page.evaluate(() => document.querySelector('[role="group"][aria-label="Solo or collab"]')?.scrollIntoView({ block: 'center' }));
     await sleep(400);
     await shot(page, 'climb-setter');
+    await ctx.close();
+  }
+  if (run('states')) {
+    // The climb page's other states: the status menu, and the Colour, Wall and Location rows open, then the page's end.
+    const id = WALLS.find((w) => w.id === PINNED).cur.climbs[0].id;
+    const { ctx, page } = await open(`/setter/sst/climb/${id}`);
+    await page.waitForSelector('main h1', { timeout: 15000 });
+    await sleep(1000);
+    await page.click('main button[aria-label^="Status:"]');
+    await sleep(500);
+    const menu = await page.evaluate(() => {
+      const m = document.querySelector('main [role="menu"]');
+      const r = m?.getBoundingClientRect();
+      return m ? { items: m.querySelectorAll('[role="menuitem"]').length, inside: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, bg: getComputedStyle(m).backgroundColor, blur: getComputedStyle(m).backdropFilter } : null;
+    });
+    check('status menu opens on the kit’s menu glass, on screen', !!menu && menu.items > 0 && menu.inside && menu.blur !== 'none', menu ? `${menu.items} items, ${menu.bg}, ${menu.blur}` : 'no menu');
+    await shot(page, 'climb-status-menu');
+    await page.click('button[aria-label="Close the menu"]');
+    await sleep(300);
+    const openRow = async (name, file) => {
+      const head = page.locator('main button[aria-expanded]', { hasText: name }).first();
+      await head.click();
+      await sleep(700);
+      await head.evaluate((e) => e.scrollIntoView({ block: 'start' }));
+      await page.locator('main').evaluate((m) => m.scrollBy(0, -12));
+      await sleep(400);
+      check(`${name} row opens`, (await head.getAttribute('aria-expanded')) === 'true');
+      await shot(page, file);
+    };
+    await openRow('Blue', 'climb-colour');
+    await openRow('Wall', 'climb-wall');
+    await openRow('Location', 'climb-location');
+    await page.locator('main').evaluate((m) => m.scrollTo(0, m.scrollHeight));
+    await sleep(500);
+    await shot(page, 'climb-bottom');
     await ctx.close();
   }
 } finally {
