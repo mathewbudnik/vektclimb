@@ -192,7 +192,7 @@ const notices = () => ({
 });
 
 /** Every GET the setter screens make, by path. */
-function answer(path, q) {
+export function answer(path, q) {
   let m;
   if (path === '/me') return { email: 'me@vekt.test', gyms: [{ slug: 'sst', name: 'Silver Street', role: 'admin' }, { slug: 'memorial', name: 'Memorial', role: 'setter' }] };
   if (path === '/gyms/sst') return gym();
