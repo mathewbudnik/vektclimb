@@ -58,10 +58,10 @@ export const launch = () => pw.chromium.launch({ args: ['--enable-gpu', '--use-a
 
 /**
  * A signed-in page at `url` (390x844 at DPR 2). `mapFirst` sets the switch; `game` turns the gym's game on or off;
- * `posts` collects POST /api/log bodies; `logStatus` answers them (200; 401 for "Sign in to sync"; 0 drops the connection,
- * so the send waits in the queue). `touch`: a touch phone (trusted touches through CDP for a pinch).
+ * `posts` collects POST /api/log bodies; `logStatus` answers them (200; 401 for "Sign in to sync"; 400 for a refused send;
+ * 0 drops the connection, so the send waits in the queue). `touch`: a touch phone (trusted touches through CDP for a pinch).
  */
-export async function open(b, base, url, { mapFirst = true, errors = [], posts = [], logStatus = 200, me = ME, viewport = { width: 390, height: 844 }, touch = false } = {}) {
+export async function open(b, base, url, { mapFirst = true, game = true, errors = [], posts = [], logStatus = 200, me = ME, viewport = { width: 390, height: 844 }, touch = false } = {}) {
   const ctx = await b.newContext({ viewport, deviceScaleFactor: 2, hasTouch: touch, isMobile: touch });
   const page = await ctx.newPage();
   const missed = [];
@@ -74,7 +74,7 @@ export async function open(b, base, url, { mapFirst = true, errors = [], posts =
     else localStorage.removeItem('vekt.mapfirst');
   }, mapFirst);
   await page.route('**/api/**', (r) => (missed.push(new URL(r.request().url()).pathname), json(r, { error: 'not mocked' }, 404)));
-  await page.route('**/api/gyms/sst', (r) => json(r, SST_TEXT));
+  await page.route('**/api/gyms/sst', (r) => json(r, game ? SST_TEXT : { ...SST, gym: { ...SST.gym, game: false } }));
   await page.route('**/api/gyms/*/state', (r) => json(r, { layers: [], asOf: Date.now() }));
   await page.route('**/api/gyms/*/crews', (r) => json(r, { crews: [] }));
   await page.route('**/api/gyms/*/popularity', (r) => json(r, { since: new Date(NOW - 7 * DAY).toISOString(), climbs: Object.fromEntries(graded.slice(0, 40).map((c, i) => [c.id, (i % 7) + 1])) }));
@@ -106,7 +106,7 @@ export async function open(b, base, url, { mapFirst = true, errors = [], posts =
   await page.route('**/api/climbs/*', (r) => json(r, climbPage(new URL(r.request().url()).pathname.split('/').pop())));
   await page.route('**/api/climbs/*/comments', (r) => json(r, { items: [], total: 0, nextCursor: null }));
   await page.route('**/api/climbs/*/tries', (r) => json(r, { tries: 1 }));
-  await page.route('**/api/gym-page/*', (r) => json(r, { error: 'not mocked' }, 404));
+  await page.route('**/api/gyms/*/page', (r) => json(r, { gym: { slug: 'sst', name: 'Silver Street' }, home: true, following: true, canPost: false, news: [], newThisWeek: [], newThisWeekTotal: 0, classics: [] }));
   await page.route('**/api/log', (r) => {
     const body = r.request().postDataJSON();
     posts.push(body);
