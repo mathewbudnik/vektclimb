@@ -6,7 +6,8 @@ import { DEFAULT_BROWSE, type BrowseState } from './browseFilter';
 
 vi.mock('../map/mapFirst', async (orig) => ({ ...(await orig<typeof import('../map/mapFirst')>()), mapFirstOn: () => true }));
 vi.mock('./SpraySheet', () => ({ SpraySheet: ({ title, children }: { title: string; children: React.ReactNode }) => <section role="dialog" aria-label={title}>{children}</section> }));
-const { FilterRows, Pick, Radio, gradeSummary } = await import('./FilterRows');
+const { FilterRows, gradeSummary } = await import('./FilterRows');
+const { Pick, Radio } = await import('./glassRows');
 const { BrowseFilterSheet } = await import('./BrowseFilterSheet');
 
 const noop = () => {};

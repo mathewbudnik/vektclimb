@@ -36,7 +36,7 @@ import { FillButton, fieldInput } from '../settings/rows';
 import { anon, dateLine, moreBy, offlineCached } from './browseCopy';
 import { DEFAULT_BROWSE } from './browseFilter';
 import { showSetter } from './browseSession';
-import { GLASS_TAP, GlassConfirm } from './glass';
+import { GLASS_TAP, GlassConfirm, GRADE_CHIP } from './glass';
 import * as listsCopy from './listsCopy';
 import { GlassClimbRow } from './ProblemBrowser';
 import { useAddToList } from './ProblemListActions';
@@ -73,8 +73,6 @@ const TITLE: Record<Exclude<Sub['kind'], 'comments'>, string> = {
 };
 const commentsTitle = (n: number | undefined): string => (n ? `${n} ${n === 1 ? 'comment' : 'comments'}` : 'Comments');
 
-/** A spray problem has no hold colour: its grade chip is the kit's quiet glass, so the one filled colour stays on Log a send. */
-const CHIP = { background: 'rgb(255 255 255 / 0.14)', color: '#F2F2F3' };
 const QUIET = 'text-[15px] text-[#9A99A2]';
 const TILE = 'type-label flex h-[60px] flex-col items-center justify-center gap-1 rounded-[16px]';
 
@@ -84,7 +82,7 @@ function MainHeader({ grade, name, sub, more, onClose }: { grade: string; name: 
     <div className="flex items-start gap-3 px-5 pt-3 pb-1">
       <div className="min-w-0 flex-1">
         <h1 className="type-title">
-          <span data-grade-chip className="mr-2 inline-grid h-[26px] min-w-[38px] -translate-y-[3px] place-items-center rounded-[9px] px-1.5 align-middle text-[14px] font-semibold tabular-nums" style={CHIP}>
+          <span data-grade-chip className="mr-2 inline-grid h-[26px] min-w-[38px] -translate-y-[3px] place-items-center rounded-[9px] px-1.5 align-middle text-[14px] font-semibold tabular-nums" style={GRADE_CHIP}>
             {grade}
           </span>
           {name}
@@ -525,13 +523,13 @@ function Page({ sub, p, social, pending, done, setDone, listData, offline, busy,
   switch (sub.kind) {
     case 'log':
       return (
-        <div className="px-5 pt-2">
+        <div className="pt-2">
           <LogSheetBody problem={p} social={social} pending={pending.rows} done={done} onDone={setDone} onClose={pop} onQueued={pending.reload} />
         </div>
       );
     case 'grade':
       return social ? (
-        <div className="px-4 pt-4">
+        <div className="px-5 pt-4">
           <GradeSheetBody problem={p} social={social} />
         </div>
       ) : (

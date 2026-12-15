@@ -55,7 +55,7 @@ export function WallForm({ edit, name, angle, symmetric, angleLocked, busy, erro
               disabled={angleLocked}
               aria-describedby={helpId}
               onChange={(e) => onAngle(e.target.value)}
-              className={`${fieldInput} w-28 disabled:opacity-50`}
+              className={`${fieldInput} max-w-28 disabled:opacity-50`}
             />
             <span aria-hidden="true" className="text-[17px]">°</span>
           </div>

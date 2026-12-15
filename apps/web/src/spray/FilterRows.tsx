@@ -3,14 +3,14 @@
 // The on/off choices are the one glass switch (settings/rows.tsx SwitchRow). Clear filters and Show N stay at the foot.
 // BrowseFilterSheet.tsx owns the draft and the count; this file only draws it.
 import { MAX_BOULDER_GRADE, SETTER_TAGS, SPRAY_BROWSE_SORTS, SPRAY_BROWSE_TAGS_MAX, SPRAY_FOOT_RULES, gradeLabelOf } from '@vekt/shared';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { GlassButton } from '../design/GlassButton';
-import { RemixIcon } from '../design/remixIcons';
-import { rowLight, SheetRow, SheetRows } from '../design/sheetKit';
+import { SheetRow, SheetRows } from '../design/sheetKit';
 import { SwitchRow } from '../settings/rows';
 import { BUILTIN_SETTER_TAGS, tagName } from '../setter/tags';
 import { anyList, benchRow, clearFilters, clearHold, holdRow, inListRow, mineOnly, savedRow, showCount, sortLabel, sortLabels } from './browseCopy';
 import { clearedBrowse, setGrade, type BrowseState } from './browseFilter';
+import { Pick, Radio, SelectRow } from './glassRows';
 import { stylesMax } from './problemsCopy';
 import { likedOnly, sentFilters, yourClimbing } from './socialCopy';
 
@@ -21,44 +21,6 @@ const G = (g: number) => gradeLabelOf(g, 'boulder');
 export function gradeSummary(s: Pick<BrowseState, 'gmin' | 'gmax' | 'vq'>): string {
   const range = s.gmin === null && s.gmax === null ? 'Any' : s.gmin !== null && s.gmax !== null ? (s.gmin === s.gmax ? G(s.gmin) : `${G(s.gmin)} to ${G(s.gmax)}`) : s.gmin !== null ? `${G(s.gmin)} and up` : `Up to ${G(s.gmax!)}`;
   return s.vq ? range : `${range}, no V?`;
-}
-
-/** One choice: its name and what is picked; open, its options as rows under it. Opening one closes the others. */
-export function Pick({ title, summary, open, onToggle, data, children }: { title: string; summary: string; open: boolean; onToggle: () => void; data: string; children: ReactNode }) {
-  return (
-    <div role="group" aria-label={title}>
-      <SheetRows>
-        <button type="button" data-row={data} aria-expanded={open} onClick={onToggle} {...rowLight} className="vekt-glass-row flex h-[50px] w-full cursor-pointer items-center gap-3 px-4 text-left active:bg-white/[0.05]">
-          <span className="shrink-0 text-[16px]">{title}</span>
-          <span className="min-w-0 flex-1 truncate text-right text-[15px] text-[#9A99A2]">{summary}</span>
-          <RemixIcon name="arrowRightS" className={`size-5 shrink-0 text-[#6F6E76] motion-safe:transition-transform motion-safe:duration-200 ${open ? 'rotate-90' : ''}`} />
-        </button>
-        {open && children}
-      </SheetRows>
-    </div>
-  );
-}
-
-/** A picked-one-of-many option: the kit's check row, read out as a radio. */
-export const Radio = ({ title, on, onTap, data, attrs }: { title: string; on: boolean; onTap: () => void; data: string; attrs?: Record<string, string | undefined> }) => (
-  <SheetRow title={title} checked={on} onTap={onTap} data={data} attrs={{ role: 'radio', 'aria-checked': on, 'aria-pressed': undefined, ...attrs }} />
-);
-
-/** A row whose value is a native picker (the phone's own wheel): a grade or a list. */
-export function SelectRow({ label, value, options, onChange, data, attrs }: { label: string; value: string; options: { value: string; label: string }[]; onChange: (v: string) => void; data: string; attrs?: Record<`data-${string}`, string> }) {
-  return (
-    <label data-row={data} className="flex h-[50px] cursor-pointer items-center gap-3 px-4">
-      <span className="flex-1 text-[16px]">{label}</span>
-      <select aria-label={label} {...attrs} value={value} onChange={(e) => onChange(e.target.value)} className="max-w-[60%] cursor-pointer appearance-none rounded-md bg-transparent text-right text-[15px] text-[#9A99A2] outline-none focus-visible:ring-2 focus-visible:ring-white/40">
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-      <RemixIcon name="caretDown" className="size-4 shrink-0 text-[#6F6E76]" />
-    </label>
-  );
 }
 
 type Props = {
@@ -147,12 +109,13 @@ export function FilterRows({ draft, change, presets, canPickHold, onPickHold, li
           <SelectRow label={inListRow} value={draft.inList ?? ''} options={[{ value: '', label: anyList }, ...allLists.map((l) => ({ value: l.id, label: l.name }))]} onChange={(v) => change({ ...draft, inList: v === '' ? null : v })} data="in-list" />
         )}
       </SheetRows>
-      {/* At the foot of the sheet while the rows scroll under it. */}
-      <div className="sticky bottom-0 mt-6 grid grid-cols-2 gap-2 bg-gradient-to-t from-black/55 to-transparent px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <GlassButton shape="capsule" lens={false} onClick={() => change({ ...clearedBrowse(draft), q: draft.q })} className="h-[50px] rounded-full text-[16px] font-semibold">
+      {/* At the foot of the screen while the rows scroll under it: -2.5rem undoes the sheet's own 2.5rem foot padding (the
+          kit's scroller), which sticky keeps clear; the fade is the sheet's own fill, so no row shows through below. */}
+      <div className="sticky -bottom-10 z-10 mt-6 grid grid-cols-2 gap-2 bg-linear-to-t from-[var(--gk-sheet-fill)] from-70% to-transparent px-4 pt-6 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <GlassButton shape="capsule" lens={false} onClick={() => change({ ...clearedBrowse(draft), q: draft.q })} className="h-[50px] justify-center rounded-full px-3 text-[16px] font-semibold whitespace-nowrap">
           {clearFilters}
         </GlassButton>
-        <GlassButton shape="capsule" lens={false} data-apply="" disabled={count === 0} onClick={() => onApply(draft)} className="vekt-glass-fill h-[50px] rounded-full px-3 text-[16px] font-semibold whitespace-nowrap disabled:opacity-40">
+        <GlassButton shape="capsule" lens={false} data-apply="" disabled={count === 0} onClick={() => onApply(draft)} className="vekt-glass-fill h-[50px] justify-center rounded-full px-3 text-[16px] font-semibold whitespace-nowrap disabled:opacity-40">
           {showCount(count)}
         </GlassButton>
       </div>

@@ -18,6 +18,7 @@ import { changeVote, hiddenNoLog, like, liked, logButtons, logError, logGroup, q
 import { VOTE_GRADES, canFlash, logBody, radioStep, tickOf, voteControls } from './socialState';
 import { useLike, useLogActions, useVote } from './useSocial';
 import { GLASS_PILL, GLASS_TAP, useSprayGlass } from './glass';
+import { GlassWhen } from './glassRows';
 
 const ACTION = `vekt-press inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full border border-hair-strong px-4 text-[15px] font-semibold disabled:opacity-40 ${FOCUS_RING}`;
 /** Map-first: the log sheet's buttons in glass (GlassButton gives the kit's press). */
@@ -42,14 +43,28 @@ export function VoteStep({ value, onVote, onSkip }: { value: number | null; onVo
   const chips = useRef<(HTMLButtonElement | null)[]>([]);
   const stop = value ?? 0;
   const glass = useSprayGlass();
+  const skipButton = (
+    <button type="button" onClick={onSkip} className={glass ? GLASS_TAP : `vekt-press inline-flex min-h-11 shrink-0 items-center px-2 text-[15px] font-medium underline underline-offset-4 ${FOCUS_RING}`}>
+      {skip}
+    </button>
+  );
   return (
     <div data-vote-step className="flex flex-col gap-2">
-      <p id="spray-vote-ask" className="text-[15px] font-semibold">{voteAsk}</p>
+      {glass ? (
+        // Map-first: Skip beside the question, so the grades scroll edge to edge of the sheet (its 20 px padding undone) with
+        // room for the glass shadows; a narrower scroller clipped them into a dark band.
+        <div className="flex items-center justify-between gap-3">
+          <p id="spray-vote-ask" className="text-[15px] font-semibold">{voteAsk}</p>
+          {skipButton}
+        </div>
+      ) : (
+        <p id="spray-vote-ask" className="text-[15px] font-semibold">{voteAsk}</p>
+      )}
       <div className="flex items-center gap-2">
         <div
           role="radiogroup"
           aria-label={voteAsk}
-          className="flex min-w-0 flex-1 gap-2 overflow-x-auto"
+          className={glass ? '-mx-5 -my-3 flex min-w-0 flex-1 gap-2 overflow-x-auto px-5 py-4 [scrollbar-width:none]' : 'flex min-w-0 flex-1 gap-2 overflow-x-auto'}
           onKeyDown={(e) => {
             const at = chips.current.findIndex((c) => c === document.activeElement);
             const to = radioStep(at < 0 ? stop : at, e.key, VOTE_GRADES.length);
@@ -75,9 +90,7 @@ export function VoteStep({ value, onVote, onSkip }: { value: number | null; onVo
             </button>
           ))}
         </div>
-        <button type="button" onClick={onSkip} className={glass ? GLASS_TAP : `vekt-press inline-flex min-h-11 shrink-0 items-center px-2 text-[15px] font-medium underline underline-offset-4 ${FOCUS_RING}`}>
-          {skip}
-        </button>
+        {!glass && skipButton}
       </div>
     </div>
   );
@@ -159,7 +172,8 @@ export function LogSheetBody({ problem, social, pending, done, onDone, onClose, 
   }
 
   return (
-    <div data-spray-log className="flex flex-col gap-3 pb-2">
+    // Map-first it is a page of the problem sheet: it pads itself, and its Day row spans the sheet as the kit's rows do.
+    <div data-spray-log className={`flex flex-col gap-3 pb-2 ${glass ? 'px-5' : ''}`}>
       {sent && (
         <div className="flex flex-col gap-0.5">
           <TickLine result={sentResult} />
@@ -167,7 +181,13 @@ export function LogSheetBody({ problem, social, pending, done, onDone, onClose, 
           {waiting && <p role="status" className="text-[13px] text-fg-muted">{queued}</p>}
         </div>
       )}
-      <LogWhenPicker value={when} onChange={setWhen} min={earliestDay(problem.publishedAt, GYM_TZ)} max={today} />
+      {glass ? (
+        <div className="-mx-5 -mt-3 mb-2">
+          <GlassWhen value={when} onChange={setWhen} min={earliestDay(problem.publishedAt, GYM_TZ)} max={today} />
+        </div>
+      ) : (
+        <LogWhenPicker value={when} onChange={setWhen} min={earliestDay(problem.publishedAt, GYM_TZ)} max={today} />
+      )}
       {glass ? (
         // Map-first: glass with the kit's press; Sent it is the one filled action, as the tick that opened this sheet.
         <div role="group" aria-label={logGroup} className="flex flex-wrap items-center gap-2">

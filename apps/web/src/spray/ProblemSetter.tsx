@@ -22,7 +22,7 @@ import {
 } from '@vekt/shared';
 import { useEffect, useMemo, useReducer, useRef, useState, type Dispatch, type KeyboardEvent, type ReactNode } from 'react';
 import { GLASS_PILL, SprayFrame, SprayPill, sprayTextButton, useSprayGlass } from './glass';
-import { Pick, Radio, SelectRow } from './FilterRows';
+import { Pick, Radio, SelectRow } from './glassRows';
 import { SheetRow } from '../design/sheetKit';
 import { SwitchRow, fieldInput, fieldLabel } from '../settings/rows';
 import { Segmented } from '../design/Segmented';
@@ -56,6 +56,8 @@ const noGuard: UseGuard = () => ({ blocked: false, proceed: () => {}, stay: () =
 
 const RING = 'outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-fg';
 const BTN = `${pill} px-4 ${RING}`;
+/** Map-first: each step's way forward (Next, Publish, Save changes) is the screen's one filled glass action. */
+const FORWARD = `${GLASS_PILL} vekt-glass-fill px-6`;
 const HIT_PX = 22;
 const ROLE_ORDER: SprayRole[] = ['start', 'hand', 'foot', 'finish'];
 const ROLE_WORD: Record<SprayRole, string> = { start: 'Start', hand: 'Hand', foot: 'Foot', finish: 'Finish' };
@@ -306,7 +308,7 @@ function GlassDetails({
       {issue && <p role="status" data-issue className="mx-5 mt-4 text-[15px]">{issueLine(issue)}</p>}
       <div className="mt-5 flex gap-2 px-4">
         <SprayPill onClick={onBack} plain={BTN}>Back</SprayPill>
-        <SprayPill data-next disabled={issue !== null} onClick={onNext} plain={BTN} glassClass={`${GLASS_PILL} vekt-glass-fill px-6`}>Next</SprayPill>
+        <SprayPill data-next disabled={issue !== null} onClick={onNext} plain={BTN} glassClass={FORWARD}>Next</SprayPill>
       </div>
     </div>
   );
@@ -373,11 +375,11 @@ export function CheckStep({
       <div className="flex flex-wrap gap-2 px-4 pt-4">
         <SprayPill disabled={busy} onClick={onBack} plain={BTN}>Back</SprayPill>
         {kind === 'published' ? (
-          <SprayPill data-save disabled={busy} onClick={onChanges} plain={BTN}>Save changes</SprayPill>
+          <SprayPill data-save disabled={busy} onClick={onChanges} plain={BTN} glassClass={FORWARD}>Save changes</SprayPill>
         ) : (
           <>
-            <SprayPill data-save disabled={busy} onClick={onDraft} plain={BTN}>Save as draft</SprayPill>
-            {canPublish && <SprayPill data-save disabled={busy} onClick={onPublish} plain={BTN}>Publish</SprayPill>}
+            <SprayPill data-save disabled={busy} onClick={onDraft} plain={BTN} glassClass={canPublish ? undefined : FORWARD}>Save as draft</SprayPill>
+            {canPublish && <SprayPill data-save disabled={busy} onClick={onPublish} plain={BTN} glassClass={FORWARD}>Publish</SprayPill>}
           </>
         )}
       </div>
@@ -606,7 +608,7 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
           )}
           <p role="status" aria-live="polite" className="sr-only">{pk.notice ? notice(pk.notice) : roleSummaryText(counts)}</p>
           <div className="px-4">
-            <SprayPill data-next disabled={holdsProblem !== null} onClick={() => goStep('details')} plain={BTN}>Next</SprayPill>
+            <SprayPill data-next disabled={holdsProblem !== null} onClick={() => goStep('details')} plain={BTN} glassClass={FORWARD}>Next</SprayPill>
           </div>
         </div>
       )}

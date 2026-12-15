@@ -10,7 +10,10 @@ import { FIELD } from '../lists/styles';
 import { pill } from '../design/pill';
 import type { PendingLog } from './logQueue';
 import { FOCUS_RING } from './chipStyle';
-import { GlassConfirm, useSprayGlass } from './glass';
+import { GLASS_TAP, GlassConfirm, useSprayGlass } from './glass';
+import { GlassWhen, Radio } from './glassRows';
+import { SheetRows } from '../design/sheetKit';
+import { FillButton, fieldInput, fieldLabel } from '../settings/rows';
 import { wholeNumber } from './socialState';
 import { cancel, edit, keep, logError, logRow, save, undo, undoAsk, waiting, yourLogs } from './socialCopy';
 import { useLogActions } from './useSocial';
@@ -38,6 +41,7 @@ export function LogEditForm({ log, minDay, today, busy, error, onSave, onCancel 
   const [note, setNote] = useState(log.note ?? '');
   const day = when === 'today' ? today : when;
   const n = tries === '' ? null : Number(tries);
+  const glass = useSprayGlass();
   const submit = () => {
     const patch: SprayLogPatch = {};
     if (result !== log.result) patch.result = result;
@@ -47,6 +51,40 @@ export function LogEditForm({ log, minDay, today, busy, error, onSave, onCancel 
     if (Object.keys(patch).length === 0) return onCancel();
     onSave(patch);
   };
+  if (glass)
+    // Map-first: the result as check rows, the kit's fields, the Day row, and the filled Save (YourLogs pads 20px around it).
+    return (
+      <form
+        data-log-edit
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!busy) submit();
+        }}
+        className="-mx-5 flex flex-col pb-5"
+      >
+        <div role="radiogroup" aria-label="Result">
+          <SheetRows className="mt-2">
+            {SPRAY_LOG_RESULTS.map((r) => (
+              <Radio key={r} title={WORD[r]} on={result === r} onTap={() => setResult(r)} data={`result-${r}`} />
+            ))}
+          </SheetRows>
+        </div>
+        <label className="mx-4 mt-5 flex flex-col gap-2">
+          <span className={`${fieldLabel} px-1`}>Tries</span>
+          <input aria-label="Tries" type="text" inputMode="numeric" pattern="[0-9]*" maxLength={String(SPRAY_TRIES_MAX).length} value={tries} onChange={(e) => setTries(wholeNumber(e.target.value))} className={`${fieldInput} max-w-28`} />
+        </label>
+        <GlassWhen value={when} onChange={setWhen} min={minDay} max={today} />
+        <label className="mx-4 mt-5 flex flex-col gap-2">
+          <span className={`${fieldLabel} px-1`}>Note</span>
+          <textarea rows={2} maxLength={NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} className={`${fieldInput} h-auto resize-none py-3 leading-[1.4]`} />
+        </label>
+        {error && <p role="alert" className="mx-5 mt-3 text-[15px]">{error}</p>}
+        <div className="mx-4 mt-5 grid grid-cols-2 gap-2">
+          <FillButton type="submit" name="save-log" disabled={busy}>{save}</FillButton>
+          <FillButton plain name="cancel-log" disabled={busy} onTap={onCancel}>{cancel}</FillButton>
+        </div>
+      </form>
+    );
   return (
     <form
       data-log-edit
@@ -115,13 +153,14 @@ export function YourLogs({ logs, pending, problemId, publishedAt, onQueueChange 
   }
 
   return (
-    <section data-your-logs aria-label={yourLogs} className="flex flex-col px-4 pt-4">
-      <h3 className="pb-1 text-[15px] font-semibold">{yourLogs}</h3>
+    <section data-your-logs aria-label={yourLogs} className={`flex flex-col ${glass ? 'px-5 pt-4' : 'px-4 pt-4'}`}>
+      {/* Map-first the page's title already says Your logs. */}
+      {!glass && <h3 className="pb-1 text-[15px] font-semibold">{yourLogs}</h3>}
       <ul className="flex flex-col">
         {pending.map((p) => (
           <li key={p.body.clientId} data-log-waiting className="flex min-h-11 items-center justify-between gap-2 border-t border-hair text-[15px] first:border-t-0">
             <span>{waiting}</span>
-            <button type="button" onClick={() => setAsking({ clientId: p.body.clientId, result: p.body.result })} className={`${BTN} border-0`}>{undo}</button>
+            <button type="button" onClick={() => setAsking({ clientId: p.body.clientId, result: p.body.result })} className={glass ? GLASS_TAP : `${BTN} border-0`}>{undo}</button>
           </li>
         ))}
         {logs.slice(0, SPRAY_YOUR_LOGS_SHOWN).map((l) => (
@@ -142,9 +181,9 @@ export function YourLogs({ logs, pending, problemId, publishedAt, onQueueChange 
             ) : (
               <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2 text-[15px]">
                 <span className="py-2">{logRow(l)}</span>
-                <span className="flex">
-                  <button type="button" data-edit-for={l.id} onClick={() => { opener.current = l.id; setEditing(l.id); }} className={`${BTN} border-0`}>{edit}</button>
-                  <button type="button" onClick={() => setAsking(l)} className={`${BTN} border-0`}>{undo}</button>
+                <span className={glass ? 'flex gap-2 py-1.5' : 'flex'}>
+                  <button type="button" data-edit-for={l.id} onClick={() => { opener.current = l.id; setEditing(l.id); }} className={glass ? GLASS_TAP : `${BTN} border-0`}>{edit}</button>
+                  <button type="button" onClick={() => setAsking(l)} className={glass ? GLASS_TAP : `${BTN} border-0`}>{undo}</button>
                 </span>
               </div>
             )}
