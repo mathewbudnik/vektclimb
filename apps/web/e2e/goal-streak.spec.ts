@@ -94,7 +94,7 @@ test('picking a past week shows that week and Back returns', async ({ page }) =>
   await expect(page.locator('[data-week-back]')).toHaveCount(0);
 });
 
-for (const scheme of ['light', 'dark'] as const) {
+for (const scheme of ['dark'] as const) {
   test(`goal module at 390 px ${scheme} fits and has no console errors`, async ({ page }) => {
     const errors: string[] = [];
     page.on('console', (m) => m.type() === 'error' && !m.text().startsWith('Failed to load resource') && errors.push(m.text())); // unmocked requests 502 under preview
@@ -103,7 +103,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await mockProfile(page, ME);
     await page.route('**/api/me/weeks', (r) => r.fulfill(json(weeksFixture(3))));
     await page.goto('/profile');
-    await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(18, 18, 20)');
     const box = await page.locator('[data-week-chart]').boundingBox();
     expect(box!.width).toBeGreaterThan(300);
     expect(box!.width).toBeLessThanOrEqual(390 - 32);

@@ -84,7 +84,7 @@ test.describe('Notifications inbox', () => {
       ...FULL.items.slice(2),
     ];
     await mockInbox(page, ME, { unread: 2, items });
-    for (const scheme of ['light', 'dark'] as const) {
+    for (const scheme of ['dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       await page.goto('/inbox');
       const rows = page.locator('[data-inbox-item="wall_taken"]');

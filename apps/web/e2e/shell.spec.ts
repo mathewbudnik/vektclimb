@@ -19,24 +19,23 @@ test('tab bar has exactly 4 tabs with the exact labels', async ({ page }) => {
   await expect(tabs).toHaveText([...TABS]);
 });
 
-test('navigation moves between tabs and every tab keeps the chosen mode', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('vekt.theme', 'dark'));
+test('navigation moves between tabs and every tab keeps the dark page', async ({ page }) => {
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: 'Main' });
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(TITLE.Map);
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(18, 18, 20)');
 
-  const expected: Record<(typeof TABS)[number], { path: string; theme: string }> = {
-    Gym: { path: '/gym/sst', theme: 'dark' },
-    Feed: { path: '/feed', theme: 'dark' },
-    You: { path: '/profile', theme: 'dark' },
-    Map: { path: '/', theme: 'dark' },
+  const expected: Record<(typeof TABS)[number], { path: string }> = {
+    Gym: { path: '/gym/sst' },
+    Feed: { path: '/feed' },
+    You: { path: '/profile' },
+    Map: { path: '/' },
   };
   for (const label of ['Gym', 'Feed', 'You', 'Map'] as const) {
     await nav.getByRole('link', { name: label, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`${expected[label].path}$`));
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(TITLE[label]);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', expected[label].theme);
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(18, 18, 20)');
     await expect(nav.getByRole('link', { name: label, exact: true })).toHaveAttribute('aria-current', 'page');
   }
 });
@@ -44,7 +43,7 @@ test('navigation moves between tabs and every tab keeps the chosen mode', async 
 test('deep links render the right tab', async ({ page }) => {
   await page.goto('/stack');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Divisions');
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(18, 18, 20)');
 });
 
 test('shell has no drafting chrome, and everything is set in Chivo', async ({ page }) => {

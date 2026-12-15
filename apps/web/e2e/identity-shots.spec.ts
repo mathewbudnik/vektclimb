@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { board, rows } from './fixtures/league';
 import { ME, PROGRESS, mockProfile } from './profile.fixture';
 
-// Identity pass screenshots (map floor halftone, division card) from mocked data, Light and Dark.
+// Identity pass screenshots (map floor halftone, division card) from mocked data, dark.
 // Opt-in: SHOTS=identity-before (or -after) npx playwright test identity-shots --project=mobile --project=desktop
 const tag = process.env.SHOTS ?? '';
 test.skip(!tag.startsWith('identity'), 'set SHOTS=identity-before|identity-after to write screenshots');
@@ -11,8 +11,7 @@ test.skip(!tag.startsWith('identity'), 'set SHOTS=identity-before|identity-after
 const gymFixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
 const json = (body: unknown) => ({ contentType: 'application/json', body: JSON.stringify(body) });
 
-async function serve(page: Page, theme: 'light' | 'dark') {
-  await page.addInitScript((t) => localStorage.setItem('vekt.theme', t), theme);
+async function serve(page: Page, _theme: 'dark') {
   await mockProfile(page, ME, { ...PROGRESS, division: { floor: 2, maxFloor: 3, rank: 6, veksThisWeek: 175, promotions: 3, podiums: 2, floorPlayers: 41, totalPlayers: 250 } });
   await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: gymFixture }));
   await page.route('**/api/gyms/sst/state', (r) => r.fulfill(json({ layers: [], asOf: Date.now() })));
@@ -37,7 +36,7 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: `docs/screenshots/identity/${tag}-${name}-${width}.png` });
 }
 
-for (const theme of ['light', 'dark'] as const) {
+for (const theme of ['dark'] as const) {
   test(`map ${theme}`, async ({ page }) => {
     const errors = errorsOf(page);
     await serve(page, theme);
@@ -77,7 +76,7 @@ for (const theme of ['light', 'dark'] as const) {
 }
 
 // Every division's row on You, both themes.
-for (const theme of ['light', 'dark'] as const) {
+for (const theme of ['dark'] as const) {
   test(`all nine cards ${theme}`, async ({ page }) => {
     test.skip(page.viewportSize()!.width > 640, 'phone width');
     for (let floor = 0; floor < 9; floor++) {
@@ -94,7 +93,7 @@ for (const theme of ['light', 'dark'] as const) {
 }
 
 // Divisions: the board, the all-divisions sheet, and (desktop) the stack beside it, on a few floors.
-for (const theme of ['light', 'dark'] as const) {
+for (const theme of ['dark'] as const) {
   test(`ladder ${theme}`, async ({ page }) => {
     const errors = errorsOf(page);
     await serve(page, theme);
