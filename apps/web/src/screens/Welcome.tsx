@@ -148,7 +148,8 @@ export function WelcomeScreen() {
             </span>
           </BrandMark>
         </h1>
-        <p className="mb-[22px] text-[15px] leading-[1.4]">
+        {/* Map-first: the mock-up's .foot p, max-width 300px. */}
+        <p className={`mb-[22px] text-[15px] leading-[1.4]${mapFirst ? ' max-w-[300px]' : ''}`}>
           Log every climb at your gym from the map.{mapFirst && ' Hold a climb, slide, let go.'}
         </p>
         <div className="flex gap-2">
