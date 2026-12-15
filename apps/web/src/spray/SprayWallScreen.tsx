@@ -37,7 +37,7 @@ function useBottom(el: HTMLElement | null): number {
     const read = () => setBottom(Math.ceil(el.getBoundingClientRect().bottom));
     read();
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(read);
-    ro?.observe(el);
+    ro?.observe(el, { box: 'border-box' }); // the status bar's room is padding: the content box never changes
     window.addEventListener('resize', read);
     return () => {
       ro?.disconnect();
