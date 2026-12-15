@@ -164,9 +164,10 @@ export default function KitPreview() {
             <GlassButton aria-label="Layers" data-kit-button="round" className="size-11 text-[#F2F2F3]" onClick={() => setTapped('round')}>
               <RemixIcon name="sections" className="size-5" />
             </GlassButton>
+            {/* An icon and a label. Not the dock's You pill: its avatar is the dock's own look, not AvatarChip. */}
             <GlassButton shape="capsule" data-kit-button="capsule" className="h-11 gap-2 pr-4 pl-3 text-[15px] font-semibold text-[#F2F2F3]" onClick={() => setTapped('pill')}>
-              <AvatarChip name="Mathew" size="sm" />
-              You
+              <RemixIcon name="filter" className="size-5" />
+              Filter
             </GlassButton>
           </div>
         </div>
