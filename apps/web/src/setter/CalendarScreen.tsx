@@ -31,7 +31,7 @@ function Cell({ day, inMonth, today, selected, info, onPick }: { day: string; in
       onClick={onPick}
       aria-pressed={selected}
       aria-label={`${dayLabel(day, 'long')}${said ? `: ${said}` : ''}`}
-      className={`flex min-h-[3.75rem] min-w-0 cursor-pointer flex-col items-center gap-1 rounded-[14px] px-0.5 py-1 lg:min-h-24 lg:items-start lg:px-2 lg:py-2 ${inMonth ? '' : 'opacity-40'}`}
+      className={`flex min-h-[3.75rem] min-w-0 cursor-pointer flex-col items-center gap-1 rounded-[14px] px-0.5 py-1 lg:min-h-24 lg:px-2 lg:py-2 ${inMonth ? '' : 'opacity-40'}`}
     >
       <span
         className={`grid size-8 place-items-center rounded-full text-[15px] font-semibold tabular-nums transition-colors ${selected ? 'bg-[#F2F2F3] text-[#121214]' : today ? 'text-[#79C1B4]' : ''}`}
@@ -47,7 +47,7 @@ function Cell({ day, inMonth, today, selected, info, onPick }: { day: string; in
         </span>
       )}
       {(off > 0 || tasks > 0) && (
-        <span className="flex flex-wrap items-center justify-center gap-1 text-[10px] font-semibold leading-none text-fg-muted lg:justify-start" aria-hidden="true">
+        <span className="flex flex-wrap items-center justify-center gap-1 text-[10px] font-semibold leading-none text-fg-muted" aria-hidden="true">
           {off > 0 && <span>off</span>}
           {tasks > 0 && <span className="rounded-full bg-white/[0.1] px-1.5 py-0.5 text-fg tabular-nums">{tasks}</span>}
         </span>
