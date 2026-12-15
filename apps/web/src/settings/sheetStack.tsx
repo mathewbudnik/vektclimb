@@ -3,7 +3,7 @@
 // out to it; with reduced motion the pages swap with a fade. The sheet's scroll box goes back to the top on every push
 // and pop, so a long page never opens half way down.
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { SheetHeadButton } from '../design/sheetKit';
 
 /** The pages open in a sheet, root first. Pure, so the push and pop rules can be tested. */
@@ -24,6 +24,25 @@ export function usePageStack<P>(root: P): PageStack<P> {
     setPages((s) => popPage(s));
   }, []);
   return { page: pages[pages.length - 1]!, depth: pages.length - 1, dir, push, pop };
+}
+
+/**
+ * Escape in a sheet with pages: back a page, or close from the root. An open menu takes it first (GlassMenu's
+ * data-menu-scrim), as the sheet host's own Escape does (mapfirst/SheetHost.tsx). The key is marked handled rather
+ * than stopped, so the host sees it was used and leaves the sheet open, and other listeners still get it.
+ */
+export function useSheetEscape(depth: number, pop: () => void, onClose: () => void) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[data-menu-scrim]')) return;
+      e.preventDefault();
+      if (depth > 0) pop();
+      else onClose();
+    };
+    // Capture: this runs before the host's listener on window, whatever order the two were added in.
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [depth, pop, onClose]);
 }
 
 /** The sheet header (the kit preview's layout): Back on a pushed page, the title, Close. */

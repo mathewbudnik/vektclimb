@@ -6,7 +6,7 @@
 import { defaultInk } from '@vekt/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useAccent, ACCENTS } from '../../design/accent';
 import { GlassSheet, SheetRow, SheetRows, type Detent } from '../../design/sheetKit';
 import { useGym } from '../../gym/GymContext';
@@ -25,7 +25,7 @@ import { AccentPage, InkPage, inkHex, inkName, PETAL_SIDES, PetalPage, Swatch } 
 import { NotificationsPage, pushSummary } from '../../settings/NotificationsPage';
 import { BlockedPage, DataPage, FollowingPage, HealthPage } from '../../settings/PrivacyPages';
 import { FactRow, FillButton, GroupLabel, GroupNote, LinkRow, PageText, SwitchRow } from '../../settings/rows';
-import { StackHeader, StackPage, usePageStack } from '../../settings/sheetStack';
+import { StackHeader, StackPage, usePageStack, useSheetEscape } from '../../settings/sheetStack';
 import { useSetterMe } from '../../setter/api';
 
 export type SettingsPageId =
@@ -69,18 +69,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
   const stack = usePageStack<SettingsPageId>('root');
   const router = useRouter();
   const me = useMe();
-
-  // Escape: back a page, or close from the root. Captured and stopped here, so the sheet host's own Escape doesn't also close.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      e.stopPropagation();
-      if (stack.depth > 0) stack.pop();
-      else onClose();
-    };
-    document.addEventListener('keydown', onKey, true);
-    return () => document.removeEventListener('keydown', onKey, true);
-  }, [stack, onClose]);
+  useSheetEscape(stack.depth, stack.pop, onClose);
 
   /** Another place in the app (sign-in, the setter tool). The host closes the sheet for a page; Back returns here. */
   const go = (href: string) => void router.navigate({ href });

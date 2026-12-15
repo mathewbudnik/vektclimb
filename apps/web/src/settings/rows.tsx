@@ -32,8 +32,8 @@ export function FactRow({ title, value, data }: { title: string; value: ReactNod
   );
 }
 
-/** The light under the finger, as the kit's SheetRow does it (glass.css .vekt-glass-row). */
-const rowLight = {
+/** The light under the finger, as the kit's SheetRow does it (glass.css .vekt-glass-row), for rows the kit's SheetRow can't draw. */
+export const rowLight = {
   onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     e.currentTarget.style.setProperty('--px', `${e.clientX - r.left}px`);

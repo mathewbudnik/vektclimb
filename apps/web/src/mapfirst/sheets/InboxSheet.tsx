@@ -13,24 +13,11 @@ import { rowAction, splitNew, type ThreadTarget } from '../../inbox/sheetModel';
 import { Thread } from '../../inbox/Thread';
 import { useInbox, useMarkSeen } from '../../inbox/useInbox';
 import { useMe } from '../../session';
-import { FillButton, GroupLabel, PageText } from '../../settings/rows';
-import { StackHeader, StackPage, usePageStack } from '../../settings/sheetStack';
+import { FillButton, GroupLabel, PageText, rowLight } from '../../settings/rows';
+import { StackHeader, StackPage, usePageStack, useSheetEscape } from '../../settings/sheetStack';
 
 type Page = { kind: 'list' } | { kind: 'thread'; target: ThreadTarget };
 const pageId = (p: Page) => (p.kind === 'list' ? 'list' : `thread:${p.target.type}:${p.target.id}`);
-
-/** The light under the finger, as the kit's rows do it (design/glass.css .vekt-glass-row). */
-const rowLight = {
-  onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    e.currentTarget.style.setProperty('--px', `${e.clientX - r.left}px`);
-    e.currentTarget.style.setProperty('--py', `${e.clientY - r.top}px`);
-    e.currentTarget.dataset.pressed = '1';
-  },
-  onPointerUp: (e: React.PointerEvent<HTMLElement>) => delete e.currentTarget.dataset.pressed,
-  onPointerLeave: (e: React.PointerEvent<HTMLElement>) => delete e.currentTarget.dataset.pressed,
-  onPointerCancel: (e: React.PointerEvent<HTMLElement>) => delete e.currentTarget.dataset.pressed,
-};
 
 function InboxRow({ item, unread, now, onTap }: { item: InboxItem; unread: boolean; now: number; onTap?: () => void }) {
   const action = rowAction(item);
@@ -99,16 +86,7 @@ export function InboxSheet({ onClose }: { onClose: () => void }) {
     }
   }, [inbox.data, newCount, markSeen]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      e.stopPropagation();
-      if (stack.depth > 0) stack.pop();
-      else onClose();
-    };
-    document.addEventListener('keydown', onKey, true);
-    return () => document.removeEventListener('keydown', onKey, true);
-  }, [stack, onClose]);
+  useSheetEscape(stack.depth, stack.pop, onClose);
 
   /** The place an item points at (a wall, a session, a climber): the host swaps in that sheet, or the page opens; Back returns here. */
   const go = (href: string) => void router.navigate({ href });
