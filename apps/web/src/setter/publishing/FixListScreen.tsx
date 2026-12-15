@@ -9,7 +9,8 @@ import { notReadyLine, publishClimb, rowTarget, useDayReady } from '../apiPublis
 import { dayLabel } from '../calendar';
 import { EntrySheet } from '../EntrySheet';
 import { nClimbs } from '../grades';
-import { Note, SetterShell, primary } from '../SetterShell';
+import { Btn, fillLink, rowLight, rows, sectionTitle } from '../fields';
+import { Note, SetterShell } from '../SetterShell';
 import { Swatch } from '../Swatch';
 import { notYoursLine } from '../wallList';
 
@@ -20,18 +21,18 @@ type WallProps = { wall: Wall; me: string | undefined; admin: boolean; busy: str
 export function FixWall({ wall, me, admin, busy, onOpen, onPublish }: WallProps) {
   const up = wall.status === 'current';
   return (
-    <section className="border-b border-hair py-4" aria-label={wall.wallName}>
-      <header className="flex items-baseline justify-between gap-3 px-4 pb-1 lg:px-0">
-        <h2 className="text-[17px] font-semibold">{wall.wallName}</h2>
+    <section className="px-4 py-4 lg:px-0" aria-label={wall.wallName}>
+      <header className="flex items-baseline justify-between gap-3 px-1 pb-2">
+        <h2 className={sectionTitle}>{wall.wallName}</h2>
         <span className="text-[13px] text-fg-muted">{up ? `Live · ${wall.ready} on the map` : `Planned · ${wall.ready} ready`}</span>
       </header>
-      <ul className="divide-y divide-hair">
+      <ul className={rows}>
         {wall.problems.map((row) => {
           const why = problemsText(row.problems);
           const mine = admin || (row.holder !== null && row.holder === me);
           return (
-            <li key={row.climbId} className="flex items-center gap-2 pr-4 lg:pr-0">
-              <button type="button" className="grid min-h-14 min-w-0 flex-1 grid-cols-[auto_3.5rem_1fr] items-center gap-3 py-1 pl-4 text-left lg:pl-0" onClick={() => onOpen(row, wall)}>
+            <li key={row.climbId} className="flex items-center gap-2 pr-3">
+              <button type="button" {...rowLight} className="vekt-glass-row grid min-h-14 min-w-0 flex-1 cursor-pointer grid-cols-[auto_3.5rem_1fr] items-center gap-3 py-1 pl-4 text-left" onClick={() => onOpen(row, wall)}>
                 <Swatch color={row.color ?? undefined} />
                 <span className="text-[15px] font-semibold tabular-nums">{row.grade}</span>
                 <span className="min-w-0">
@@ -42,9 +43,9 @@ export function FixWall({ wall, me, admin, busy, onOpen, onPublish }: WallProps)
                 </span>
               </button>
               {row.canPublish && mine && (
-                <button type="button" className={`${primary} min-h-10 px-4`} disabled={busy !== null} onClick={() => onPublish(row)}>
+                <Btn kind="fill" className="px-4 text-[14px]" disabled={busy !== null} onClick={() => onPublish(row)}>
                   Publish this climb
-                </button>
+                </Btn>
               )}
             </li>
           );
@@ -99,7 +100,7 @@ export function FixListScreen() {
       {walls.length === 0 ? (
         <div className="flex flex-col items-start gap-4 px-4 py-6 lg:px-8">
           <p className="text-[15px]">Nothing to fix. {ready.data.walls.length ? 'Every climb set this day is ready or live.' : 'Nothing is planned for this day.'}</p>
-          <Link to="/setter/$gym/day/$date" params={{ gym: slug, date }} className={primary}>
+          <Link to="/setter/$gym/day/$date" params={{ gym: slug, date }} className={fillLink}>
             Open the board
           </Link>
         </div>

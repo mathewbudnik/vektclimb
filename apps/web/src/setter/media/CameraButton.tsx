@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { SetterClimb } from '@vekt/shared';
-import { pill } from '../../design/pill';
+import { RemixIcon } from '../../design/remixIcons';
+import { glassLink } from '../fields';
 import { mediaErrorLine, refreshMedia, uploadMedia, useMediaEnabled } from '../apiMedia';
 import { downscalePhoto } from './downscale';
 
@@ -43,7 +44,7 @@ export function CameraButton({ climb, readOnly }: Props) {
       {shot && (
         <button
           type="button"
-          className={`relative size-11 shrink-0 overflow-hidden rounded-lg bg-tile ${shot.state === 'failed' ? 'ring-2 ring-ink-vermilion' : ''}`}
+          className={`relative size-11 shrink-0 overflow-hidden rounded-[12px] bg-white/[0.06] ${shot.state === 'failed' ? 'ring-2 ring-ink-vermilion' : ''}`}
           aria-label={status}
           title={status}
           disabled={shot.state !== 'failed'}
@@ -55,8 +56,10 @@ export function CameraButton({ climb, readOnly }: Props) {
         </button>
       )}
       <span role="status" className="sr-only">{status}</span>
-      <label className={`${pill} cursor-pointer`}>
-        <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
+      {/* !absolute: .vekt-glass makes its children relative, which would undo sr-only. */}
+      <label className={`${glassLink} cursor-pointer px-4`}>
+        <input type="file" accept="image/*" capture="environment" className="sr-only !absolute" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
+        <RemixIcon name="camera" className="size-5" />
         Photo
       </label>
     </div>

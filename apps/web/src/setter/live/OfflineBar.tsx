@@ -1,6 +1,7 @@
 // Under the setter shell's top bar: saves kept on this phone and not sent yet, and saves the server refused on replay.
 import { Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
+import { RemixIcon } from '../../design/remixIcons';
 import { useOfflineQueue } from './offlineQueue';
 
 /** The browser's own idea of whether it is online, kept current. */
@@ -26,11 +27,11 @@ export function OfflineBar() {
   const online = useOnline();
   if (!waiting.length && !failed.length && online) return null;
   return (
-    <div className="flex shrink-0 flex-col border-b border-hair bg-tile text-[15px]" role="status">
+    <div className="flex shrink-0 flex-col bg-white/[0.06] text-[15px]" role="status">
       {!online && !waiting.length && <p className="px-4 py-2 lg:px-6">No connection. Done and status changes are kept on this phone until it’s back.</p>}
       {waiting.length > 0 && <p className="px-4 py-2 font-semibold lg:px-6">{waitingLine(waiting.length, online)}</p>}
       {failed.map((f) => (
-        <div key={f.id} className="flex items-center gap-2 border-t border-hair px-4 py-1 lg:px-6" role="alert">
+        <div key={f.id} className="flex items-center gap-2 border-t border-white/[0.08] px-4 py-1 lg:px-6" role="alert">
           <p className="min-w-0 flex-1">
             Couldn’t send: {f.what} on {f.climb}. Someone changed it.
           </p>
@@ -38,7 +39,7 @@ export function OfflineBar() {
             Open
           </Link>
           <button type="button" aria-label="Dismiss" className="grid min-h-11 min-w-11 shrink-0 place-items-center text-fg-muted" onClick={() => void dismiss(f.id)}>
-            ✕
+            <RemixIcon name="close" className="size-5" />
           </button>
         </div>
       ))}
