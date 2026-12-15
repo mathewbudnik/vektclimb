@@ -66,7 +66,7 @@ function SetPicker({ wall, shown, onPick }: { wall: { current: SetterSet | null;
   return (
     <label className="flex items-center gap-2 text-[15px] font-semibold">
       Set
-      <select className="min-h-11 rounded-lg border border-hair-strong bg-bg px-2 text-[15px]" value={shown ?? ''} onChange={(e) => onPick(e.target.value || undefined)}>
+      <select className="min-h-11 rounded-full bg-white/[0.08] px-3 text-[15px] font-semibold" value={shown ?? ''} onChange={(e) => onPick(e.target.value || undefined)}>
         {options.map((o) => (
           <option key={o.id} value={o.id}>{o.label}</option>
         ))}
@@ -436,11 +436,11 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
         {/* The set's notes, in Plastic's grey box. Tapping it opens Edit set, where the notes are written. */}
         <div className="px-4 py-3 lg:px-0">
           {g.runByVekt && shown ? (
-            <button type="button" onClick={() => setEditingSet(true)} aria-label={shown.notes ? `Notes: ${shown.notes}. Edit` : 'Add notes'} className="block min-h-16 w-full whitespace-pre-wrap rounded-lg bg-tile px-3 py-2 text-left text-[15px]">
+            <button type="button" onClick={() => setEditingSet(true)} aria-label={shown.notes ? `Notes: ${shown.notes}. Edit` : 'Add notes'} className="block min-h-16 w-full whitespace-pre-wrap rounded-[14px] bg-white/[0.06] px-4 py-3 text-left text-[15px]">
               {shown.notes ?? <span className="text-fg-muted">Notes</span>}
             </button>
           ) : (
-            <p className="min-h-16 whitespace-pre-wrap rounded-lg bg-tile px-3 py-2 text-[15px]">{shown?.notes ?? <span className="text-fg-muted">Notes</span>}</p>
+            <p className="min-h-16 whitespace-pre-wrap rounded-[14px] bg-white/[0.06] px-4 py-3 text-[15px]">{shown?.notes ?? <span className="text-fg-muted">Notes</span>}</p>
           )}
         </div>
         <WallRopeControls slug={slug} role={g.role} wall={w} set={shown} refresh={() => void refresh()} />

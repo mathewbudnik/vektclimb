@@ -6,7 +6,6 @@ import { PLASTIC_ANGLE } from './GymFloorMap';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { STATUS_NAMES, type ClimbEdit, type SetterClimb } from '@vekt/shared';
-import { pill } from '../design/pill';
 import { notYoursLine, statusChoices } from './wallList';
 import { SetterError, editOf, saveClimb, useMoveWalls, useRefreshSetter, useSetterClimb, useSetterGym, useSetterWall } from './api';
 import { reapply } from './climb/reapply';
@@ -14,7 +13,7 @@ import { wallLabel } from './apiAdmin';
 import { gradeLabel } from './grades';
 import { useWallKind } from './apiRopes';
 import { useGymTags } from './apiTags';
-import { Note, SetterShell, primary } from './SetterShell';
+import { Note, SetterShell, primary, secondary } from './SetterShell';
 import { ClimbRows, ClimbTop } from './climb/ClimbRows';
 import { FeedbackRow } from './climb/FeedbackRow';
 import { RouteFields } from './ropes/RouteFields';
@@ -138,24 +137,24 @@ export function ClimbScreen() {
       }
     >
       {theirs && dirty && kept !== theirs.version && problem !== 'reapplied' && (
-        <div className="flex flex-col gap-2 border-b border-hair bg-tile px-4 py-3 lg:px-8" role="alert">
+        <div className="mx-4 mb-3 flex flex-col gap-2 rounded-[16px] bg-white/[0.06] p-4 lg:mx-8" role="alert">
           <p className="text-[15px] font-semibold">Someone else changed this climb.</p>
           <p className="text-[15px]">Load theirs to see it (your changes here are dropped), or keep editing. Saving over theirs will be refused, so nothing of theirs is lost.</p>
           <div className="flex gap-2">
-            <button type="button" className={pill} onClick={loadTheirs}>
+            <button type="button" className={secondary} onClick={loadTheirs}>
               Load theirs
             </button>
-            <button type="button" className={pill} onClick={() => setKept(theirs.version)}>
+            <button type="button" className={secondary} onClick={() => setKept(theirs.version)}>
               Keep editing
             </button>
           </div>
         </div>
       )}
       {problem === 'reapplied' && (
-        <div className="flex flex-col gap-2 border-b border-hair bg-tile px-4 py-3 lg:px-8" role="alert">
+        <div className="mx-4 mb-3 flex flex-col gap-2 rounded-[16px] bg-white/[0.06] p-4 lg:mx-8" role="alert">
           <p className="text-[15px] font-semibold">Someone else saved this climb after you opened it.</p>
           <p className="text-[15px]">This is their version with your changes put back on top. Check it and save again.</p>
-          <button type="button" className={`${pill} self-start`} onClick={reload}>
+          <button type="button" className={`${secondary} self-start`} onClick={reload}>
             Drop my changes
           </button>
         </div>
