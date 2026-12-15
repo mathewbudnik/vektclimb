@@ -7,14 +7,17 @@ import { SetterError, day, useRefreshSetter, useSetterGym } from '../api';
 import { deleteWall, moved, renameWall, reorderWalls, restoreWall, retireWall, setSlowWall, useAdminWalls, wallLabel } from '../apiAdmin';
 import { GlassButton } from '../../design/GlassButton';
 import { RemixIcon } from '../../design/remixIcons';
+import { SheetRow } from '../../design/sheetKit';
 import { Btn, Field, Rows, input, rowLight, switchInput } from '../fields';
 import { nClimbs } from '../grades';
 import { Note, SetterShell } from '../SetterShell';
 import { Sheet } from '../Sheet';
 import { ChangeLiveSetSheet, canChangeLiveSet } from './ChangeLiveSetSheet';
 
-/** One action in a wall's sheet: a row with its label (red for Delete) and a chevron. */
-const actionRow = 'vekt-glass-row flex min-h-[50px] w-full cursor-pointer items-center gap-3 px-4 text-left text-[16px] disabled:cursor-default disabled:opacity-40';
+/** The wall sheet's Edit line row, a link, in the kit's row look (SheetRow draws buttons only). */
+const actionRow = 'vekt-glass-row flex min-h-[50px] w-full cursor-pointer items-center gap-3 px-4 text-left text-[16px]';
+/** A wall sheet row that can't be used while a change is going through fades (setter.css [data-setter-row]). */
+const rowAttrs = (busy: boolean) => ({ disabled: busy, 'data-setter-row': true });
 
 /** What the row says under the name: what's up, or that it's retired. */
 export function wallFacts(w: AdminWall, slug: string): string {
@@ -171,16 +174,8 @@ export function WallsAdminScreen() {
             <h2 className="type-title">{w.shown}</h2>
             <p className="-mt-2 text-[13px] text-fg-muted">{wallFacts(w, slug)}</p>
             <Rows>
-              <button type="button" {...rowLight} className={actionRow} disabled={busy} onClick={() => { setActing(null); setRenaming(w); }}>
-                <span className="flex-1">Rename</span>
-                <RemixIcon name="arrowRightS" className="size-5 text-[#6F6E76]" />
-              </button>
-              {canChangeLiveSet(w, vekt) && (
-                <button type="button" {...rowLight} className={actionRow} disabled={busy} onClick={() => { setActing(null); setChanging(w); }}>
-                  <span className="flex-1">Change live set</span>
-                  <RemixIcon name="arrowRightS" className="size-5 text-[#6F6E76]" />
-                </button>
-              )}
+              <SheetRow title="Rename" attrs={rowAttrs(busy)} onTap={() => { setActing(null); setRenaming(w); }} />
+              {canChangeLiveSet(w, vekt) && <SheetRow title="Change live set" attrs={rowAttrs(busy)} onTap={() => { setActing(null); setChanging(w); }} />}
               {vekt && w.editable && w.retiredAt == null && (
                 <Link to="/setter/$gym/walls/$wall/line" params={{ gym: slug, wall: w.id }} {...rowLight} className={actionRow}>
                   <span className="flex-1">Edit line</span>
@@ -199,21 +194,20 @@ export function WallsAdminScreen() {
             </Rows>
             {(w.retiredAt != null || vekt) && (
               <Rows>
+                {/* Retire and Delete are red, as every destructive action (SheetRow takes its colour from the wrapper). */}
                 {w.retiredAt == null ? (
                   vekt && (
-                    <button type="button" {...rowLight} className={`${actionRow} text-ink-vermilion-text`} disabled={busy} onClick={() => retire(w)}>
-                      Retire
-                    </button>
+                    <div className="text-ink-vermilion-text">
+                      <SheetRow title="Retire" chevron={false} attrs={rowAttrs(busy)} onTap={() => retire(w)} />
+                    </div>
                   )
                 ) : (
-                  <button type="button" {...rowLight} className={actionRow} disabled={busy} onClick={() => { setActing(null); void run(() => restoreWall(w.id)); }}>
-                    Bring back
-                  </button>
+                  <SheetRow title="Bring back" chevron={false} attrs={rowAttrs(busy)} onTap={() => { setActing(null); void run(() => restoreWall(w.id)); }} />
                 )}
                 {vekt && !w.everSet && (
-                  <button type="button" {...rowLight} className={`${actionRow} text-ink-vermilion-text`} disabled={busy} onClick={() => remove(w)}>
-                    Delete
-                  </button>
+                  <div className="text-ink-vermilion-text">
+                    <SheetRow title="Delete" chevron={false} attrs={rowAttrs(busy)} onTap={() => remove(w)} />
+                  </div>
                 )}
               </Rows>
             )}
