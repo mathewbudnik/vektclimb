@@ -276,7 +276,10 @@ export function SprayComments({ problemId, canPost }: { problemId: string; canPo
       {ask?.kind === 'report' && (
         <SpraySheet detent="full" title="Report comment" onClose={() => setAsk(null)}>
           {glass ? (
-            <GlassReport target={{ type: 'spray_comment', id: ask.c.id }} onDone={() => setAsk(null)} onSent={actions.refresh} />
+            // The form brings the kit's own margins: out of the modal's padding, it lines up as on the problem sheet.
+            <div className="-mx-4">
+              <GlassReport target={{ type: 'spray_comment', id: ask.c.id }} onDone={() => setAsk(null)} onSent={actions.refresh} />
+            </div>
           ) : (
           <ReportSheet target={{ type: 'spray_comment', id: ask.c.id }} onDone={() => setAsk(null)} onSent={actions.refresh} />
           )}

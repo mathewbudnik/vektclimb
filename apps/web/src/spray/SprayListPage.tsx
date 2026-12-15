@@ -273,8 +273,11 @@ export function SprayListPageView({ page, offline, go }: { page: SprayListPage; 
       {report && id && (
         <SpraySheet detent="full" title="Report list" onClose={glass ? closeReport : () => setReport(false)}>
           {glass ? (
-            // Map-first: the glass form. The thanks line shows, and Done or close then goes to the wall (the safety sheet goes at once).
-            <GlassReport target={{ type: 'spray_list', id }} onDone={closeReport} onSent={() => setReported(true)} />
+            // Map-first: the glass form, out of the modal's padding (it brings the kit's margins). The thanks line shows, and Done
+            // or close then goes to the wall (the safety sheet goes at once).
+            <div className="-mx-4">
+              <GlassReport target={{ type: 'spray_list', id }} onDone={closeReport} onSent={() => setReported(true)} />
+            </div>
           ) : (
           <ReportSheet target={{ type: 'spray_list', id }} onDone={() => setReport(false)} onSent={() => go(wallHref(page.wall.id))} />
           )}
