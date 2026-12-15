@@ -2,9 +2,11 @@
 // wall itself in 3D, and how long the set has been up in the age colours. The card opens the wall's page.
 import { Link } from '@tanstack/react-router';
 import { ageStanding, ageTone, type SetterDue } from '@vekt/shared';
+import { RemixIcon } from '../../design/remixIcons';
 import { day, wallLabel } from '../api';
 import { dayOfMs } from '../calendar';
 import { ageLabel } from '../due';
+import { chip } from '../fields';
 import { ageLine } from '../GymFloorMap';
 import { nClimbs } from '../grades';
 import { WallThumb } from '../WallThumb';
@@ -37,16 +39,18 @@ export function WallCard({ slug, wall, polyline, parts, onEdit }: { slug: string
         )}
       </Link>
       {(wall.pendingDate != null || onEdit) && (
-        <div className="flex items-center justify-between gap-2 border-t border-white/[0.08] px-2">
+        // Quiet glass pills: a tertiary action is a quiet glass pill (owner decision, wave 2).
+        <div className="flex items-center justify-between gap-2 border-t border-white/[0.08] px-3 py-2">
           {wall.pendingDate != null ? (
-            <Link to="/setter/$gym/day/$date" params={{ gym: slug, date: dayOfMs(wall.pendingDate) }} className="inline-flex min-h-11 items-center px-2 text-[13px] font-semibold" aria-label={`Board for ${day(wall.pendingDate)}`}>
+            <Link to="/setter/$gym/day/$date" params={{ gym: slug, date: dayOfMs(wall.pendingDate) }} className={`${chip} gap-0.5 pr-2`} aria-label={`Board for ${day(wall.pendingDate)}`}>
               Planned {day(wall.pendingDate)}
+              <RemixIcon name="arrowRightS" className="size-4 text-[#9A99A2]" />
             </Link>
           ) : (
             <span />
           )}
           {onEdit && (
-            <button type="button" className="min-h-11 rounded-full px-3 text-[13px] font-semibold text-fg-muted active:bg-white/[0.08]" onClick={onEdit} aria-label={`Edit ${name} settings`}>
+            <button type="button" className={chip} onClick={onEdit} aria-label={`Edit ${name} settings`}>
               Edit
             </button>
           )}
