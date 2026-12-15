@@ -269,7 +269,9 @@ const routeTree = rootRoute.addChildren([
   createRoute({
     getParentRoute: () => rootRoute,
     path: '/profile',
-    component: ProfileScreen,
+    // Map-first draws the map and the profile sheet in the shell instead. An arrow as before, so with the switch off the
+    // page loads exactly as it did.
+    component: () => <ProfileScreen />,
     // `?page=progress`: the Progress page of the map-first profile, so Back steps from it to the profile.
     validateSearch: (search: Record<string, unknown>): { page?: 'progress' } => (search.page === 'progress' ? { page: 'progress' } : {}),
   }),

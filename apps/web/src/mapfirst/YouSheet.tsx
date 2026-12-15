@@ -7,6 +7,7 @@ import { accentFor, levelProgress } from '@vekt/shared';
 import { useNavigate } from '@tanstack/react-router';
 import { motion, useReducedMotion } from 'motion/react';
 import { useState, type ReactNode } from 'react';
+import { haptics } from '../design/haptics';
 import { RemixIcon } from '../design/remixIcons';
 import { GlassSheet, GlassTile, SheetHeadButton, SheetRow, SheetRows, type Detent } from '../design/sheetKit';
 import { SPRING_S, springEase } from '../design/spring';
@@ -77,7 +78,11 @@ export function YouSheet({ onClose }: { onClose: () => void }) {
   const inbox = useInbox(ready);
   const projects = useProjects(ready);
   const unread = inbox.data?.unread ?? 0;
-  const go = (to: To) => void navigate({ to, replace: true });
+  // A row swaps this sheet for its own (a replace, so closing that one lands on the map).
+  const go = (to: To) => {
+    haptics.impactLight();
+    void navigate({ to, replace: true });
+  };
   const name = (ready && user?.displayName) || 'You';
 
   const header = (

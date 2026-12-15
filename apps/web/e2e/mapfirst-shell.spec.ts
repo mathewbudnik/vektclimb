@@ -97,6 +97,38 @@ test('switch on: You, then Feed, then close lands on the map', async ({ page }) 
   await expect(page.locator('[data-sheet]')).toHaveCount(0);
 });
 
+test('switch on: a drag down on the grabber past the smallest height closes the sheet; a short one does not', async ({ page }) => {
+  await serve(page);
+  await mapFirst(page);
+  await openMap(page);
+  await page.locator('[data-control="you"]').click();
+  const sheet = page.locator('[data-sheet="you"]');
+  await expect(sheet).toHaveAttribute('data-detent', 'full');
+  await page.waitForTimeout(900); // the sheet has risen
+  // A finger's pace: one step a frame for eight frames, so the speed at the end is a real one.
+  const grab = async (dy: number) => {
+    const box = (await page.locator('[data-sheet="you"] [data-sheet-handle]').boundingBox())!;
+    const [x, y] = [box.x + box.width / 2, box.y + 8];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    for (let i = 1; i <= 8; i++) {
+      await page.mouse.move(x, y + (dy * i) / 8);
+      await page.waitForTimeout(16);
+    }
+    await page.mouse.up();
+  };
+  // A short drag only moves it down a height (the kit snaps it to half).
+  await grab(120);
+  await page.waitForTimeout(600);
+  await expect(sheet).toBeVisible();
+  await expect(sheet).toHaveAttribute('data-detent', 'half');
+  expect(path(page)).toBe('/you');
+  await page.waitForTimeout(600);
+  await grab(400);
+  await expect.poll(() => path(page)).toBe('/');
+  await expect(page.locator('[data-sheet]')).toHaveCount(0);
+});
+
 test('switch on: the gym menu has "About this gym", which opens the gym sheet', async ({ page }) => {
   await serve(page);
   await mapFirst(page);
