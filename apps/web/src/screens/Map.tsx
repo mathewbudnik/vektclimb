@@ -417,7 +417,9 @@ export function MapScreen() {
   const barNow = useRef(mapLog.bar);
   barNow.current = mapLog.bar;
   // Map-first: the bar takes the dock's place from when it shows until its exit has played, so the two never overlap.
+  // Its height keeps the queue pill above it.
   const [barUp, setBarUp] = useState(false);
+  const [barHeight, setBarHeight] = useState(64);
   useEffect(() => {
     if (mapLog.bar) setBarUp(true);
   }, [mapLog.bar]);
@@ -741,7 +743,7 @@ export function MapScreen() {
         {wall && picked && !wide && <button type="button" data-focus-off aria-label="Let go of the climb" onClick={() => setPicked(null)} className="absolute inset-0 cursor-default" />}
         <div ref={layerRef} data-hold-layer className="pointer-events-none absolute inset-0 z-40">
           <PetalMenu menu={holdMenu.menu} hover={holdMenu.hover} />
-          <LogBar bar={mapLog.bar} onUndo={mapLog.undo} onDetails={() => void openDetails()} mapFirst={mapFirst} onGone={() => setBarUp(false)} />
+          <LogBar bar={mapLog.bar} onUndo={mapLog.undo} onDetails={() => void openDetails()} mapFirst={mapFirst} onGone={() => setBarUp(false)} onSize={setBarHeight} />
         </div>
         {mapCapture && me.data && <MapCapture run={mapCapture} payload={payload} gymName={info.name} me={me.data.id} onDone={() => setMapCapture(null)} />}
         {logging && (
@@ -864,6 +866,7 @@ export function MapScreen() {
               calm={calm}
               away={away}
               barUp={barUp || mapLog.bar !== null}
+              barHeight={barHeight}
               onHome={goHome}
               rows={layerRows(Boolean(me.data), mapLayers, sentOnMap?.size ?? 0)}
               layer={mapLayers.layer}

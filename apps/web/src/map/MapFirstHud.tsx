@@ -22,18 +22,20 @@ export type LayerRow = { id: MapLayer; label: string; detail?: string; swatch?: 
 
 const Swatch = ({ className = '' }: { className?: string }) => <span aria-hidden="true" data-ir-swatch className={`inline-block rounded-full align-middle ${className}`} style={{ background: IR_BAR }} />;
 
-/** The dock's foot, which the log bar (map/hold/LogBar.tsx) shares; the dock is 50 px tall, the bar 64. */
+/** The dock's foot, which the log bar (map/hold/LogBar.tsx) shares, and the dock's height. */
 const DOCK_BOTTOM = 'max(20px,env(safe-area-inset-bottom))';
+const DOCK_H = 50;
 
 /**
  * `calm`: the camera is at rest, so the pills show (they fade while it moves and come back 300 ms after it settles, as in the
  * lab). `away`: it settled off the home view, so the round "whole gym" button shows top right (lab: HalftoneMap.tsx `Hud`).
- * `barUp`: the log bar is in the dock's place.
+ * `barUp`: the log bar is in the dock's place; `barHeight` is its height, so the queue pill stays above it.
  */
 export function MapFirstHud({
   calm = true,
   away = false,
   barUp = false,
+  barHeight = 64,
   onHome,
   rows = [],
   layer = null,
@@ -43,6 +45,7 @@ export function MapFirstHud({
   calm?: boolean;
   away?: boolean;
   barUp?: boolean;
+  barHeight?: number;
   onHome?: () => void;
   /** The layers this viewer can pick, in menu order. */
   rows?: LayerRow[];
@@ -98,8 +101,8 @@ export function MapFirstHud({
       </AnimatePresence>
       <motion.div
         className="absolute left-1/2 -translate-x-1/2"
-        style={{ bottom: `calc(${DOCK_BOTTOM} + 60px)`, pointerEvents: show ? 'auto' : 'none' }}
-        animate={{ opacity: show ? 1 : 0, y: barUp ? -14 : shift(20) }}
+        style={{ bottom: `calc(${DOCK_BOTTOM} + ${DOCK_H + 10}px)`, pointerEvents: show ? 'auto' : 'none' }}
+        animate={{ opacity: show ? 1 : 0, y: barUp ? DOCK_H - barHeight : shift(20) }}
         transition={fade}
       >
         <QueuePill />

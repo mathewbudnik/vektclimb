@@ -5,6 +5,7 @@
 // kit's quiet glass pills, not purple text.
 import { Link } from '@tanstack/react-router';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { useCallback, useRef } from 'react';
 import { GlassButton } from '../../design/GlassButton';
 import { RemixIcon, type RemixName } from '../../design/remixIcons';
 import type { Bar } from './useMapLog';
@@ -76,26 +77,38 @@ function Actions({ bar, onUndo, onDetails, glass }: { bar: Bar; onUndo(): void; 
   return bar.phase === 'failed' ? null : details;
 }
 
-/** `onGone`: the bar's exit has finished (the map brings its dock back then). */
+/** `onGone`: the bar's exit has finished (the map brings its dock back then). `onSize`: its height, as it changes. */
 export function LogBar({
   bar,
   onUndo,
   onDetails,
   mapFirst = false,
   onGone,
+  onSize,
 }: {
   bar: Bar | null;
   onUndo(): void;
   onDetails(): void;
   mapFirst?: boolean;
   onGone?: () => void;
+  onSize?: (height: number) => void;
 }) {
   const calm = useReducedMotion();
+  const sizeTo = useRef(onSize);
+  sizeTo.current = onSize;
+  // A second line of text makes the bar taller; the map keeps what sits above it clear of it.
+  const measured = useCallback((el: HTMLDivElement | null) => {
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => sizeTo.current?.(el.offsetHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   return (
     <AnimatePresence onExitComplete={onGone}>
       {bar && (
         <motion.div
           key="bar"
+          ref={measured}
           data-log-bar={bar.kind}
           data-log-phase={bar.kind === 'send' ? bar.phase : undefined}
           className="vekt-petals vekt-petal-glass pointer-events-auto absolute right-3 left-3 mx-auto flex max-w-[440px] items-center gap-2.5 rounded-[28px] py-[9px] pr-[9px] pl-2.5"
