@@ -1,7 +1,7 @@
 // The map-first map's floor (owner 2026-12-14, on the walls with no floor under them: "it didn't feel like free floating
 // walls"): the old map's floor, quietened. The plate is one dark surface whose edge fades out, in place of the old grid,
-// hard outline and checker slab; the mats are the old FloorLines as they were; each wall's floor zone keeps the hairline
-// FloorZones gives it, without the dot fill. No halftone of its own: Thermal's dots (HeatCanvas) are the only screen here.
+// hard outline and checker slab; the mats are the old FloorLines as they were; each wall's floor zone is filled a lighter grey,
+// Plastic's padded floor against its white walkway. No halftone of its own: Thermal's dots (HeatCanvas) are the only screen here.
 // Drawn in plan space at the live angle (FloorLayer's `hybrid`), under the walls; it takes no taps.
 import type { GymWall } from '@vekt/shared';
 import type { FloorBox } from './geometry';
@@ -14,6 +14,11 @@ const RINGS = 6;
 /** Each ring's share of the page's ink: six stacked make the plate about 3 % lighter than the page (24 against 18 of 255),
  *  so the walls' dark faces keep most of their edge and the labels' page-coloured halos stay out of sight. */
 const RING_ALPHA = 0.005;
+
+/** The padded floor's lightness over the plate: clearly a second floor, still well under the walls' faces. */
+const ZONE_ALPHA = 0.16;
+/** Plastic draws its padded floor a cool blue-grey (rgb 231 237 243 on white); here a slate, so it reads as floor, not as a wall's shadow. */
+const ZONE_INK = "#8FA3BF";
 
 const pts = (p: Pt[]) => p.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
 
@@ -28,9 +33,10 @@ export function HybridFloor({ floor: f, lines, walls, at }: { floor: FloorBox; l
         ))}
       </g>
       <FloorLines lines={lines} at={at} />
-      {/* FloorZones' footprint edge (var(--fg) at 0.2, 1 px), without its dot fill. */}
-      <g data-hybrid-zones fill="none" stroke="var(--fg)" strokeOpacity={0.2} strokeWidth={1}>
-        {walls.map((w) => (w.zone ? <polygon key={w.id} points={pts(w.zone.map(([x, y]) => at(x, y)))} vectorEffect="non-scaling-stroke" /> : null))}
+      {/* Plastic's two floors (owner 2026-12-15, "the grey and the white"): each wall's floor zone, the padded fall zone in
+          front of it, is a lighter grey; the walkway is the plate. One group opacity, so where zones meet they do not darken. */}
+      <g data-hybrid-zones fill={ZONE_INK} opacity={ZONE_ALPHA}>
+        {walls.map((w) => (w.zone ? <polygon key={w.id} points={pts(w.zone.map(([x, y]) => at(x, y)))} /> : null))}
       </g>
     </g>
   );
