@@ -1071,8 +1071,9 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
   // Pointer devices also get the full readout on hover (never on touch, never on the TV).
   const [hoverId, setHoverId] = useState<string | null>(null);
   const emphasis = useMemo(
-    () => emphasisFor(tv ? null : hoverId, selectedWallId, allWalls.map((w) => w.id), tv ? null : areaIds),
-    [tv, hoverId, selectedWallId, allWalls, areaIds],
+    // The map-first screen (`quiet`) has no hover: the mock-up's walls stay as they are under a mouse.
+    () => emphasisFor(tv || quiet ? null : hoverId, selectedWallId, allWalls.map((w) => w.id), tv ? null : areaIds),
+    [tv, quiet, hoverId, selectedWallId, allWalls, areaIds],
   );
   const hover = useMemo(() => {
     if (quiet || !hoverId || hoverId === selectedWallId || tv || !committed) return null;

@@ -56,7 +56,9 @@ export function WallNames({ payload, overlay, layout }: { payload: GymPayload; o
   const pieces = level !== 'gym';
 
   const labels = useMemo(() => {
-    const walls: GymWall[] = painted.map((p) => p.wall);
+    // In the payload's order, as the lab walks them (the paint order puts the far walls first, which names a different set).
+    const order = new Map(payload.walls.map((w, i) => [w.id, i]));
+    const walls: GymWall[] = painted.map((p) => p.wall).sort((a, b) => order.get(a.id)! - order.get(b.id)!);
     const box = (b: Box): Box => [...toScreen(view, [b[0], b[1]]), ...toScreen(view, [b[2], b[3]])] as Box;
     const onScreen = (b: Box) => b[2] > 20 && b[0] < size[0] - 20 && b[3] > 100 && b[1] < size[1] - 110;
     // Close in, the climbs' marks (lab: hx = 0.78 d + 4, a few px above and below) are kept clear too.
@@ -84,7 +86,7 @@ export function WallNames({ payload, overlay, layout }: { payload: GymPayload; o
       taken.push(mine);
       return [{ key, wallId: pieces ? key : null, name, at }];
     });
-  }, [pieces, painted, view, size, structure, count, layout]);
+  }, [pieces, payload, painted, view, size, structure, count, layout]);
 
   if (turning) return null;
   return (
