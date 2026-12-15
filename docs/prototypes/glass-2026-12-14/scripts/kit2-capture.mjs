@@ -161,6 +161,29 @@ const runs = {
     }
   },
 
+  // Item 1 on a wide screen (1280x800): the sheet is a 400 px left panel that still moves with its heights, so the
+  // wheel does there what it does on a phone, and never closes it.
+  wide: async () => {
+    const { ctx, page } = await open(`/climb/${CLIMB.id}`, { wide: true });
+    await page.waitForSelector('[data-sheet="climb"] [data-row="other-climbs"]', { timeout: 20000 });
+    await settled();
+    const rect = () => page.$eval('[data-sheet="climb"]', (s) => { const r = s.getBoundingClientRect(); return { detent: s.getAttribute('data-detent'), top: Math.round(r.top), left: Math.round(r.left), width: Math.round(r.width) }; });
+    const a = await rect();
+    check('wide: the climb sheet opens at half as a 400 px left panel', a.detent === 'half' && a.width === 400 && a.left === 16, JSON.stringify(a));
+    await page.screenshot({ path: `${SCRATCH}/wide-half.png` });
+    await swipe(page, 'climb', 4, 40);
+    await settled();
+    const b = await rect();
+    check('wide: a wheel down on its content at half raises the panel to full (it moves up), and nothing closes', b.detent === 'full' && b.top < a.top && (await page.evaluate(() => location.pathname)) === `/climb/${CLIMB.id}`, JSON.stringify(b));
+    await page.screenshot({ path: `${SCRATCH}/wide-full.png` });
+    await sleep(400);
+    await swipe(page, 'climb', 3, -40);
+    await settled();
+    const c = await rect();
+    check('wide: a wheel up with its content at the top lowers it to half again', c.detent === 'half' && c.top === a.top, JSON.stringify(c));
+    await ctx.close();
+  },
+
   // Item 2: the map-first gym menu's gyms are menuitemradio rows, the current gym checked; About this gym an action.
   menu: async () => {
     const { ctx, page } = await open('/');
