@@ -1,10 +1,14 @@
-// Staff form for a spray wall: a name, the angle, and whether the holds are mirrored. Adds a wall, or edits one.
+// Staff form for a spray wall: a name, the angle, and whether the holds are mirrored. Adds a wall, or edits one. Map-first:
+// the glass sheet's fields, the one glass switch and the filled action (settings/rows.tsx).
 import type { SprayWall } from '@vekt/shared';
 import { useId, useState, type FormEvent } from 'react';
 import { pill } from '../design/pill';
+import { SheetRows } from '../design/sheetKit';
+import { FillButton, SwitchRow, fieldInput, fieldLabel } from '../settings/rows';
 import { SpraySheet } from './SpraySheet';
 import { Switch } from '../push/NotificationSettings';
 import { wallError } from './copy';
+import { useSprayGlass } from './glass';
 import { useSprayActions } from './useSpray';
 
 const FIELD =
@@ -29,6 +33,43 @@ export function WallForm({ edit, name, angle, symmetric, angleLocked, busy, erro
   const nameId = useId();
   const angleId = useId();
   const helpId = useId();
+  const glass = useSprayGlass();
+  if (glass)
+    return (
+      <form onSubmit={onSubmit} className="-mx-4 -mt-2 flex flex-col pb-2">
+        <div className="mx-4 flex flex-col gap-2">
+          <label htmlFor={nameId} className={`${fieldLabel} px-1`}>Name</label>
+          <input id={nameId} type="text" maxLength={40} value={name} onChange={(e) => onName(e.target.value)} autoComplete="off" className={fieldInput} />
+        </div>
+        <div className="mx-4 mt-5 flex flex-col gap-2">
+          <label htmlFor={angleId} className={`${fieldLabel} px-1`}>Angle</label>
+          <div className="flex items-center gap-2">
+            <input
+              id={angleId}
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={70}
+              step={1}
+              value={angle}
+              disabled={angleLocked}
+              aria-describedby={helpId}
+              onChange={(e) => onAngle(e.target.value)}
+              className={`${fieldInput} w-28 disabled:opacity-50`}
+            />
+            <span aria-hidden="true" className="text-[17px]">°</span>
+          </div>
+          <p id={helpId} className="px-1 text-[13px] leading-[1.35] text-[#9A99A2]">How far the wall leans past vertical. It can't change once the wall is published.</p>
+        </div>
+        <SheetRows>
+          <SwitchRow label="The holds are mirrored left to right" on={symmetric} onToggle={onSymmetric} data="mirrored" />
+        </SheetRows>
+        {error && <p role="alert" className="mx-5 mt-3 text-[15px]">{error}</p>}
+        <FillButton type="submit" name="save-wall" disabled={busy || name.trim() === '' || angle.trim() === ''} className="mx-4 mt-6">
+          {edit ? 'Save' : 'Add wall'}
+        </FillButton>
+      </form>
+    );
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4 pb-2">
       <div className="flex flex-col gap-1">

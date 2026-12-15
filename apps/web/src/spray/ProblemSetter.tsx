@@ -21,7 +21,10 @@ import {
   type SprayWallPage,
 } from '@vekt/shared';
 import { useEffect, useMemo, useReducer, useRef, useState, type Dispatch, type KeyboardEvent, type ReactNode } from 'react';
-import { GLASS_PILL, SprayFrame, SprayPill, sprayTextButton } from './glass';
+import { GLASS_PILL, SprayFrame, SprayPill, sprayTextButton, useSprayGlass } from './glass';
+import { Pick, Radio, SelectRow } from './FilterRows';
+import { SheetRow } from '../design/sheetKit';
+import { SwitchRow, fieldInput, fieldLabel } from '../settings/rows';
 import { Segmented } from '../design/Segmented';
 import { pill } from '../design/pill';
 import { FIELD, TEXT_BUTTON } from '../lists/styles';
@@ -147,6 +150,8 @@ export function DetailsStep({
   const [own, setOwn] = useState<boolean | null>(null);
   const matched = presetOf(f, presets);
   const isOwn = f.footKey === 'custom' && (own ?? matched === null);
+  const glass = useSprayGlass();
+  if (glass) return <GlassDetails f={f} dispatch={dispatch} angleDeg={angleDeg} issue={issue} presets={presets} rand={rand} onBack={onBack} onNext={onNext} isOwn={isOwn} matched={matched} setOwn={setOwn} />;
   return (
     <div data-details className="flex flex-col gap-4 pb-6">
       <StepLine step="details" />
@@ -215,6 +220,98 @@ export function DetailsStep({
   );
 }
 
+/**
+ * Map-first: step 2 in the glass sheet's fields and rows. The foot rule and the styles are rows that say what is picked and
+ * open their check list (FilterRows.tsx), not walls of pills (owner 2026-12-13); the grade is the phone's own picker.
+ */
+function GlassDetails({
+  f,
+  dispatch,
+  angleDeg,
+  issue,
+  presets,
+  rand,
+  onBack,
+  onNext,
+  isOwn,
+  matched,
+  setOwn,
+}: {
+  f: Form;
+  dispatch: Dispatch<FormAction>;
+  angleDeg: number;
+  issue: Issue | null;
+  presets: { id: string; label: string }[];
+  rand: () => number;
+  onBack?: () => void;
+  onNext?: () => void;
+  isOwn: boolean;
+  matched: { id: string; label: string } | null;
+  setOwn: (v: boolean | null) => void;
+}) {
+  const [open, setOpen] = useState<'foot' | 'style' | null>(null);
+  const toggle = (k: 'foot' | 'style') => setOpen((o) => (o === k ? null : k));
+  const full = f.tags.length >= 3;
+  const footLabel = isOwn ? 'Your own words' : f.footKey === 'custom' ? (matched?.label ?? 'Your own words') : SPRAY_FOOT_RULES[f.footKey as keyof typeof SPRAY_FOOT_RULES];
+  return (
+    <div data-details className="flex flex-col pb-6">
+      <StepLine step="details" />
+      <p className="px-4 text-[15px] text-[#9A99A2]">{angleDeg}° wall</p>
+      <div className="mx-4 mt-4 flex items-end gap-2">
+        <label className="flex min-w-0 flex-1 flex-col gap-2">
+          <span className={`${fieldLabel} px-1`}>Name</span>
+          <input type="text" value={f.name} maxLength={SPRAY_PROBLEM_NAME_MAX} onChange={(e) => dispatch({ type: 'name', value: e.target.value })} className={fieldInput} autoComplete="off" />
+        </label>
+        <SprayPill aria-label="Random name" onClick={() => dispatch({ type: 'random', rand })} plain={BTN} glassClass={`${GLASS_PILL} h-12`}>Random</SprayPill>
+      </div>
+      <div className="-mt-1">
+        <div className="mx-4 mt-5 overflow-hidden rounded-[14px] bg-white/[0.06]">
+          <SelectRow
+            label="Grade"
+            value={f.grade === null ? '' : String(f.grade)}
+            options={[{ value: '', label: gradeLabelOf(null, 'boulder') }, ...GRADES.map((g) => ({ value: String(g), label: gradeLabelOf(g, 'boulder') }))]}
+            onChange={(v) => dispatch({ type: 'grade', value: v === '' ? null : Number(v) })}
+            data="grade"
+            attrs={{ 'data-grade': '' }}
+          />
+        </div>
+      </div>
+      <Pick title="Foot rule" summary={footLabel} open={open === 'foot'} onToggle={() => toggle('foot')} data="foot-rule">
+        {FOOT_KEYS.map((key) => (
+          <Radio key={key} title={SPRAY_FOOT_RULES[key]} on={f.footKey === key} onTap={() => (setOwn(null), dispatch({ type: 'footKey', value: key }))} data={`foot-${key}`} />
+        ))}
+        {presets.map((p) => (
+          <Radio key={p.id} title={p.label} on={!isOwn && matched?.id === p.id} onTap={() => (setOwn(false), dispatch({ type: 'preset', label: p.label }))} data={`foot-p-${p.id}`} />
+        ))}
+        <Radio title="Your own words" on={isOwn} onTap={() => (setOwn(true), dispatch({ type: 'footKey', value: 'custom' }))} data="foot-custom" />
+      </Pick>
+      {isOwn && (
+        <div className="mx-4 mt-3">
+          <input data-foot-text type="text" aria-label="Your own foot rule" value={f.footText} maxLength={SPRAY_FOOT_RULE_TEXT_MAX} onChange={(e) => dispatch({ type: 'footText', value: e.target.value })} className={fieldInput} autoComplete="off" />
+        </div>
+      )}
+      <Pick title="Style" summary={f.tags.length ? f.tags.map((t) => tagName(BUILTIN_SETTER_TAGS, t)).join(', ') : 'None'} open={open === 'style'} onToggle={() => toggle('style')} data="style">
+        {SETTER_TAGS.map((t) => {
+          const on = f.tags.includes(t);
+          const off = !on && full;
+          return <SheetRow key={t} title={tagName(BUILTIN_SETTER_TAGS, t)} checked={on} onTap={() => !off && dispatch({ type: 'tag', value: t })} data={`style-${t}`} attrs={{ 'data-style': t, 'aria-disabled': off || undefined }} />;
+        })}
+      </Pick>
+      {full && <p className="mx-8 mt-2 text-[13px] text-[#8E8D95]">{stylesMax}</p>}
+      <label className="mx-4 mt-5 flex flex-col gap-2">
+        <span className={`${fieldLabel} px-1`}>Description</span>
+        <textarea value={f.description} maxLength={SPRAY_PROBLEM_DESC_MAX} rows={4} onChange={(e) => dispatch({ type: 'description', value: e.target.value })} className={`${fieldInput} h-auto resize-none py-3 leading-[1.4]`} />
+        {f.description.length >= DESC_SHOW_AT && <span data-desc-count className="px-1 text-[13px] text-[#9A99A2]">{f.description.length} / {SPRAY_PROBLEM_DESC_MAX}</span>}
+      </label>
+      {issue && <p role="status" data-issue className="mx-5 mt-4 text-[15px]">{issueLine(issue)}</p>}
+      <div className="mt-5 flex gap-2 px-4">
+        <SprayPill onClick={onBack} plain={BTN}>Back</SprayPill>
+        <SprayPill data-next disabled={issue !== null} onClick={onNext} plain={BTN} glassClass={`${GLASS_PILL} vekt-glass-fill px-6`}>Next</SprayPill>
+      </div>
+    </div>
+  );
+}
+
 export type Summary = { name: string; grade: number | null; rule: string; roles: string; tags: string[]; angleDeg: number };
 
 /** Step 3: the photo with the marks, the facts, and the ways to save. */
@@ -247,6 +344,7 @@ export function CheckStep({
   onChanges: () => void;
   onBack: () => void;
 }) {
+  const glass = useSprayGlass();
   return (
     <div data-check className="flex flex-col pb-6">
       <StepLine step="check" />
@@ -258,7 +356,13 @@ export function CheckStep({
         {summary.tags.length > 0 && <p className="text-fg-muted">{summary.tags.join(' · ')}</p>}
       </div>
       {error}
-      {kind !== 'published' && canPublish && (
+      {kind !== 'published' && canPublish && glass && (
+        // Map-first: the one glass switch, in a kit row.
+        <div className="mx-4 mt-3 overflow-hidden rounded-[14px] bg-white/[0.06]">
+          <SwitchRow label={iSentIt} on={sentIt} onToggle={() => onSentIt(!sentIt)} data="sent-it" />
+        </div>
+      )}
+      {kind !== 'published' && canPublish && !glass && (
         <button type="button" role="switch" aria-checked={sentIt} data-sent-it onClick={() => onSentIt(!sentIt)} className={`vekt-press mx-4 mt-3 flex min-h-11 items-center justify-between gap-3 text-[15px] ${RING}`}>
           {iSentIt}
           <span aria-hidden="true" className={`relative h-6 w-10 shrink-0 rounded-full ring-1 ring-inset ring-hair-strong ${sentIt ? 'bg-fg' : 'bg-tile'}`}>
@@ -303,6 +407,7 @@ const startState = (problem: SprayProblem | null, backup: Backup | null) =>
 
 function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, live, problem, go, useGuard, reload, refreshLive }: BodyProps) {
   const actions = useProblemActions();
+  const glass = useSprayGlass();
   const photo = useMemo<PhotoSize>(() => ({ width: photoMeta.width, height: photoMeta.height }), [photoMeta.width, photoMeta.height]);
   const scope = problem ? `edit:${problem.id}` : `new:${wallId}`;
   const [backup] = useState(() => readBackup(scope));
@@ -478,12 +583,19 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
                   onChange={(role) => dispatchPick({ type: 'active', role })}
                 />
               </div>
+              {glass ? (
+                // Map-first: the one glass switch, in a kit row.
+                <div className="mx-4 overflow-hidden rounded-[14px] bg-white/[0.06]">
+                  <SwitchRow label="Number the holds" on={pk.numbered} onToggle={() => dispatchPick({ type: 'number', on: !pk.numbered })} data="number-holds" />
+                </div>
+              ) : (
               <button type="button" role="switch" aria-checked={pk.numbered} data-number-holds onClick={() => dispatchPick({ type: 'number', on: !pk.numbered })} className={`vekt-press mx-4 flex min-h-11 items-center justify-between gap-3 text-[15px] ${RING}`}>
                 Number the holds
                 <span aria-hidden="true" className={`relative h-6 w-10 shrink-0 rounded-full ring-1 ring-inset ring-hair-strong ${pk.numbered ? 'bg-fg' : 'bg-tile'}`}>
                   <span className={`absolute top-0.5 left-0.5 size-5 rounded-full bg-bg shadow-[0_1px_3px_rgb(0_0_0/0.3)] motion-safe:transition-transform motion-safe:duration-100 ${pk.numbered ? 'translate-x-4' : ''}`} />
                 </span>
               </button>
+              )}
               <HoldPicker order={order} state={pk} dispatch={dispatchPick} />
               {dropped > 0 && <p className="px-4 text-[15px] leading-[1.4]">{droppedLine(dropped)}</p>}
               {goneNote && <p data-gone-note role="status" className="px-4 text-[15px] leading-[1.4]">{holdGoneNote}</p>}

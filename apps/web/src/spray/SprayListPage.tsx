@@ -4,7 +4,8 @@ import { useParams, useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { footRuleLabel, gradeLabelOf, type FootRuleKey, type SprayListItem, type SprayListPage } from '@vekt/shared';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { SprayFrame, sprayTitleWeight } from './glass';
+import { SprayFrame, sprayTextButton, sprayTitleWeight, useSprayGlass } from './glass';
+import { SwitchRow } from '../settings/rows';
 import { pill } from '../design/pill';
 import { ShareNote, useShare } from '../feed/ShareNote';
 import { FIELD, TEXT_BUTTON } from '../lists/styles';
@@ -31,6 +32,13 @@ const wallHref = (id: string) => `/spray/${encodeURIComponent(id)}`;
 const Quiet = ({ children }: { children: ReactNode }) => <div className="flex flex-col items-start gap-3 px-4 py-6">{children}</div>;
 
 function Switch({ label, on, disabled, onToggle }: { label: string; on: boolean; disabled: boolean; onToggle: () => void }) {
+  // Map-first: the one glass switch (settings/rows.tsx), in a kit row.
+  if (useSprayGlass())
+    return (
+      <div className="overflow-hidden rounded-[14px] bg-white/[0.06]">
+        <SwitchRow label={label} on={on} busy={disabled} onToggle={onToggle} />
+      </div>
+    );
   return (
     <button type="button" role="switch" aria-checked={on} disabled={disabled} onClick={onToggle} className={`vekt-press flex min-h-11 items-center justify-between gap-3 text-[15px] disabled:opacity-40 ${FOCUS_RING}`}>
       {label}
@@ -60,7 +68,7 @@ function Row({ item, n, go, onRemove, busy }: { item: SprayListItem; n: number |
         </span>
       </ListLink>
       {onRemove && (
-        <button type="button" aria-label={copy.removeLabel(item.name)} disabled={busy} onClick={onRemove} className={`${TEXT_BUTTON} shrink-0 text-fg-muted disabled:opacity-40`}>Remove</button>
+        <button type="button" aria-label={copy.removeLabel(item.name)} disabled={busy} onClick={onRemove} className={sprayTextButton(`${TEXT_BUTTON} shrink-0 text-fg-muted disabled:opacity-40`)}>Remove</button>
       )}
     </li>
   );
@@ -125,9 +133,9 @@ function Controls({ page, offline, go, onOrder }: { page: SprayListPage; offline
   return (
     <div data-list-controls className="flex flex-col px-4 pb-3">
       <div className="flex flex-wrap items-center gap-1">
-        {!benchmarks && <button type="button" disabled={off} onClick={() => { setName(page.name); setStep('rename'); }} className={`${TEXT_BUTTON} disabled:opacity-40`}>{copy.renameWord}</button>}
-        {page.items.length > 1 && <button type="button" disabled={off} onClick={onOrder} className={`${TEXT_BUTTON} disabled:opacity-40`}>{copy.changeOrder}</button>}
-        <button type="button" disabled={off} onClick={() => setStep('delete')} className={`${TEXT_BUTTON} disabled:opacity-40`}>{copy.deleteList}</button>
+        {!benchmarks && <button type="button" disabled={off} onClick={() => { setName(page.name); setStep('rename'); }} className={sprayTextButton(`${TEXT_BUTTON} disabled:opacity-40`)}>{copy.renameWord}</button>}
+        {page.items.length > 1 && <button type="button" disabled={off} onClick={onOrder} className={sprayTextButton(`${TEXT_BUTTON} disabled:opacity-40`)}>{copy.changeOrder}</button>}
+        <button type="button" disabled={off} onClick={() => setStep('delete')} className={sprayTextButton(`${TEXT_BUTTON} disabled:opacity-40`)}>{copy.deleteList}</button>
       </div>
       {personal && <Switch label={copy.publicWord} on={page.public} disabled={off} onToggle={() => void run(() => actions.patch(id, { public: !page.public }))} />}
       {error && <p role="alert" className="text-[15px]">{error}</p>}
@@ -200,13 +208,13 @@ export function SprayListPageView({ page, offline, go }: { page: SprayListPage; 
             showList(page.wall.id, saved || id === null ? 'saved' : { inList: id }, KNOWN);
             go(h);
           }}
-          className={TEXT_BUTTON}
+          className={sprayTextButton(TEXT_BUTTON)}
           data-open-in-problems=""
         >
           {copy.openInProblems}
         </ListLink>
         {canShare && id && (
-          <button type="button" onClick={() => void share(page.name, sprayListShareUrl(id, { native: isNative(), origin: location.origin, apiBase: API_BASE }))} className={TEXT_BUTTON}>{copy.shareWord}</button>
+          <button type="button" onClick={() => void share(page.name, sprayListShareUrl(id, { native: isNative(), origin: location.origin, apiBase: API_BASE }))} className={sprayTextButton(TEXT_BUTTON)}>{copy.shareWord}</button>
         )}
       </div>
       <ShareNote note={note} label="List link" />
@@ -226,7 +234,7 @@ export function SprayListPageView({ page, offline, go }: { page: SprayListPage; 
       )}
       {page.kind === 'personal' && !page.own && id && (
         <div className="flex flex-col items-start px-2 pt-4">
-          <button type="button" onClick={() => setReport(true)} className={`${TEXT_BUTTON} text-fg-muted`}>{copy.reportWord}</button>
+          <button type="button" onClick={() => setReport(true)} className={sprayTextButton(`${TEXT_BUTTON} text-fg-muted`)}>{copy.reportWord}</button>
         </div>
       )}
       {report && id && (
@@ -260,14 +268,14 @@ function ListScreen({ q, go, back, name, missing }: { q: ListQuery; go: (href: s
     body = (
       <Quiet>
         <p data-list-missing className="text-[17px] leading-[1.4]">{copy.missingList}</p>
-        <ListLink href={missing.href} go={go} className={TEXT_BUTTON}>{missing.label}</ListLink>
+        <ListLink href={missing.href} go={go} className={sprayTextButton(TEXT_BUTTON)}>{missing.label}</ListLink>
       </Quiet>
     );
   else if (offline)
     body = (
       <Quiet>
         <p role="status" className="text-[17px] leading-[1.4]">{copy.offlineLists}</p>
-        <button type="button" onClick={() => void q.refetch()} className={TEXT_BUTTON}>{copy.tryAgain}</button>
+        <button type="button" onClick={() => void q.refetch()} className={sprayTextButton(TEXT_BUTTON)}>{copy.tryAgain}</button>
       </Quiet>
     );
   else if (me.isPending || q.isPending) body = <Quiet><p className="text-[15px] text-fg-muted" aria-busy="true">{copy.loadingList}</p></Quiet>;
@@ -275,7 +283,7 @@ function ListScreen({ q, go, back, name, missing }: { q: ListQuery; go: (href: s
     body = (
       <Quiet>
         <p role="alert" className="text-[17px] font-semibold">{copy.listLoadError}</p>
-        <button type="button" onClick={() => void q.refetch()} className={TEXT_BUTTON}>{copy.tryAgain}</button>
+        <button type="button" onClick={() => void q.refetch()} className={sprayTextButton(TEXT_BUTTON)}>{copy.tryAgain}</button>
       </Quiet>
     );
 
