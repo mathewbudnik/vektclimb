@@ -62,7 +62,8 @@ export function NameField({ label, initial, action, busy, error, onSubmit, onCan
 /** The pushed list's header: Back, the name and what it holds, More, Close. Report this list asks the sheet to push the report. */
 export function ListHead({ id, mode, setMode, onBack, onClose, onReport }: { id: string; mode: ListMode; setMode: (m: ListMode) => void; onBack: () => void; onClose: () => void; onReport: (name: string) => void }) {
   const actions = useListActions();
-  const list = useList(id).data ?? null;
+  const q = useList(id);
+  const list = q.data ?? null;
   const [error, setError] = useState('');
   const items: GlassMenuItem[] = !list
     ? []
@@ -95,7 +96,7 @@ export function ListHead({ id, mode, setMode, onBack, onClose, onReport }: { id:
     <PushedHead
       title={list?.name ?? 'List'}
       titleData={{ 'data-list-name': '' }}
-      sub={error || (list ? listSub(list) : 'Loading the list')}
+      sub={error || (list ? listSub(list) : q.isPending ? 'Loading the list' : undefined)}
       backLabel="Back to projects"
       onBack={onBack}
       onClose={onClose}
