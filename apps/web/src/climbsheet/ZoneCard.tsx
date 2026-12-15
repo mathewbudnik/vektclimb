@@ -29,8 +29,7 @@ export function cardPlace(anchor: { left: number; top: number; width: number; he
 }
 
 /**
- * `onZone`: glide the map to this wall (the host's camera); the card has closed by then. `onOpenClimb` is no longer used
- * (the card lists no climbs); it stays optional only so lab/preview/climb.tsx, which still passes it, compiles.
+ * `onZone`: glide the map to this wall (the host's camera); the card has closed by then.
  */
 export function ZoneCard({
   wallId,
@@ -42,7 +41,6 @@ export function ZoneCard({
   anchor: DOMRect;
   onClose: () => void;
   onZone?: (wallId: string) => void;
-  onOpenClimb?: (climbId: string) => void;
 }) {
   const still = useReducedMotion() ?? false;
   const { slug } = useGym();

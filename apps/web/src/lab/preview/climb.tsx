@@ -124,7 +124,7 @@ function Preview() {
         <PetalMenu menu={holdMenu.menu} hover={holdMenu.hover} />
       </div>
       <AnimatePresence>{sheet && <ClimbSheet key="climb" climbId={climbId} onClose={() => setSheet(false)} onOpenClimb={setClimbId} />}</AnimatePresence>
-      <AnimatePresence>{zoneId && anchor && <ZoneCard key="zone" wallId={zoneId} anchor={anchor} onClose={() => setAnchor(null)} onOpenClimb={(id) => (setClimbId(id), setSheet(true))} />}</AnimatePresence>
+      <AnimatePresence>{zoneId && anchor && <ZoneCard key="zone" wallId={zoneId} anchor={anchor} onClose={() => setAnchor(null)} />}</AnimatePresence>
     </div>
   );
 }
