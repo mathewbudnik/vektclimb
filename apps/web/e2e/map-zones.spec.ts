@@ -147,15 +147,17 @@ test.describe('switch on: climbs in one row', () => {
     await expect(page.locator('[data-map-climb-row]').first()).toBeAttached();
   });
 
-  test('a tap on a mark does what a chip tap does: the climb is picked', async ({ page }) => {
+  test('a tap on a mark opens no old sheet (the mock-up opens a climb sheet that is not built yet)', async ({ page }) => {
     await serveGameOff(page);
     await zoomToRows(page);
     const [first] = await clearMarks(page);
-    const id = first!.id;
     await page.mouse.click(first!.x, first!.y);
-    await expect(page.locator('[data-focus-chip]')).toBeAttached();
-    await expect(page.locator('[data-climbs-left] [data-map-climb-row]')).toHaveCount(0); // the marks give way to the focus
-    expect(id).toBeTruthy();
+    await page.waitForTimeout(700);
+    await expect(page.locator('[data-focus-chip]')).toHaveCount(0);
+    await expect(page.locator('[data-wall-sheet]')).toHaveCount(0);
+    await expect(page.locator('[data-map-region][inert]')).toHaveCount(0);
+    await expect(page.locator('[data-map-first-hud]')).toBeAttached();
+    await expect(page.locator('[data-left-climb]').first()).toBeVisible();
   });
 
   test('hold on a mark opens the radial log; slide to Send and the mark turns to a sent one', async ({ page }) => {
@@ -179,5 +181,96 @@ test.describe('switch on: climbs in one row', () => {
     await expect(page.locator('[data-log-bar="send"]')).toBeVisible();
     await expect(page.locator(`[data-left-climb][data-climb-id="${id}"]`)).toHaveCount(0);
     await expect(page.locator('[data-sent-climb]')).toHaveCount(1);
+  });
+});
+
+// ---- Phone fixes (owner's first run on a real iPhone, 2026-12-14) ----
+test.describe('switch on: a tap never takes the map away', () => {
+  /** A point on a wall's face that no count, name or mark covers. */
+  const bareWall = (page: Page) =>
+    page.evaluate(() => {
+      for (const w of document.querySelectorAll('[data-layer="base"] [data-walls] > [data-wall-id]')) {
+        const r = w.getBoundingClientRect();
+        for (let fy = 0.3; fy < 0.8; fy += 0.1)
+          for (let fx = 0.3; fx < 0.8; fx += 0.1) {
+            const [x, y] = [r.left + r.width * fx, r.top + r.height * fy];
+            if (x < 40 || x > innerWidth - 40 || y < 120 || y > innerHeight - 140) continue;
+            const el = document.elementFromPoint(x, y);
+            if (el?.closest('[data-wall-id]') === w && !el.closest('[data-zoom-wall],[data-zoom-structure],[data-chip-wall]')) return { x, y };
+          }
+      }
+      return null;
+    });
+
+  test('a tap on a wall opens no wall sheet and no tile, and the controls and the camera still answer', async ({ page }) => {
+    await serve(page);
+    await page.goto('/?view=individual&mapfirst=1');
+    await waitForMapReady(page);
+    await page.waitForTimeout(600);
+    const at = (await bareWall(page))!;
+    expect(at).not.toBeNull();
+    await page.mouse.click(at.x, at.y);
+    await page.waitForTimeout(900);
+    await expect(page.locator('[data-wall-sheet]')).toHaveCount(0);
+    await expect(page.locator('[data-climb-tile]')).toHaveCount(0);
+    await expect(page.locator('[data-map-region][inert]')).toHaveCount(0);
+    await expect(page.locator('[data-map-first-hud]')).toBeAttached();
+    // The map still pans.
+    const wall = page.locator('[data-layer="base"] [data-walls] > [data-wall-id]').first();
+    const before = (await wall.boundingBox())!.x;
+    const vp = page.viewportSize()!;
+    await page.mouse.move(vp.width / 2, vp.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(vp.width / 2 + 60, vp.height / 2, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForTimeout(700);
+    expect(Math.abs((await wall.boundingBox())!.x - before)).toBeGreaterThan(5);
+  });
+
+  test('a failed gym-state request opens no gym sheet over the map', async ({ page }) => {
+    await serve(page);
+    await page.route('**/api/gyms/sst/state', (r) => r.fulfill({ status: 503, body: 'down' }));
+    await page.goto('/?view=individual&mapfirst=1');
+    await waitForMapReady(page);
+    await page.waitForTimeout(1500);
+    await expect(page.locator('[data-gym-sheet]')).toHaveCount(0);
+    await expect(page.locator('[data-map-first-hud]')).toBeAttached();
+  });
+});
+
+test.describe('switch on: the load-in', () => {
+  /** Milliseconds from the first wall being drawn to every wall being fully shown. */
+  const wholeGymAfter = (page: Page) =>
+    page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          let t0 = -1;
+          const tick = () => {
+            const walls = [...document.querySelectorAll('[data-layer="base"] [data-walls] > [data-wall-id]')];
+            const group = document.querySelector<SVGElement>('[data-layer="base"] [data-walls]');
+            if (t0 < 0 && walls.length) t0 = performance.now();
+            const shown = walls.length > 0 && group && getComputedStyle(group).visibility !== 'hidden' && Number(getComputedStyle(group).opacity) > 0.99 && walls.every((w) => Number(getComputedStyle(w).opacity) > 0.99);
+            if (shown) return resolve(performance.now() - t0);
+            requestAnimationFrame(tick);
+          };
+          tick();
+        }),
+    );
+
+  test('the whole gym is up within a second', async ({ page }) => {
+    await serve(page);
+    const up = page.waitForFunction(() => document.querySelector('[data-layer="base"] [data-walls]') !== null);
+    await page.goto('/?view=individual&mapfirst=1');
+    await up;
+    expect(await wholeGymAfter(page)).toBeLessThan(1000);
+  });
+
+  test('with reduced motion the gym is simply there', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await serve(page);
+    const up = page.waitForFunction(() => document.querySelector('[data-layer="base"] [data-walls]') !== null);
+    await page.goto('/?view=individual&mapfirst=1');
+    await up;
+    expect(await wholeGymAfter(page)).toBeLessThan(100);
   });
 });

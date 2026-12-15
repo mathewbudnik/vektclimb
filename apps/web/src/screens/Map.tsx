@@ -75,6 +75,8 @@ export { GymNotFoundError, fetchGym };
 
 const NO_LAYERS: LayerStateDTO[] = [];
 const NO_FLIPS = new Map<string, number>();
+/** Map-first: a climb mark's tap opens the mock-up's climb sheet, which is not built yet. */
+const noClimb = () => {};
 /** On the Log screen a phone's map frames walls and climbs in the half above the list; a wide screen's map already stops at the list. */
 const logFree = (size: [number, number], top: number): [number, number, number, number] =>
   window.matchMedia('(min-width: 1024px)').matches ? [0, top, size[0], size[1] - 40] : [0, top, size[0], size[1] * (1 - LOG_SHEET_FRAC)];
@@ -135,7 +137,12 @@ export function MapScreen() {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, selectWall] = useState<string | null>(null);
+  // Map-first has no wall sheet: the mock-up's tap opens a climb sheet that is not built yet, so nothing selects a wall there.
+  // A selected wall would also put the old sheet and tile up, make the map inert and take the controls away.
+  const setSelected = useCallback((id: string | null) => {
+    if (!mapFirst) selectWall(id);
+  }, [mapFirst]);
   // A push about one wall opens the map at `?wall=<id>`: open that wall's sheet once, then take the param off the URL.
   // A since-last-visit replay goes first: the sheet waits until it has ended, so the replay never plays over it.
   const router = useRouter();
@@ -426,6 +433,11 @@ export function MapScreen() {
   }, []);
   useEffect(() => () => clearTimeout(calmTimer.current), []);
   const [focusZone, setFocusZone] = useState<string | null>(null);
+  // The mock-up's recentre button lets go of the tapped zone as it glides home (HalftoneMap.tsx onHome: setFocus(null)).
+  const goHome = useCallback(() => {
+    setFocusZone(null);
+    mapApi.current?.home();
+  }, []);
   const lastOverlay = useRef<MapOverlay | null>(null);
   const sentOnMap = useMemo(() => {
     if (mapLog.localSent.size === 0) return sent.data;
@@ -461,10 +473,17 @@ export function MapScreen() {
         const runs = rowRuns(payload.walls, climbsByWall(payload.climbs), o.painted, o.angle, (c) => !shown || shown.has(c.id)).filter((r) => r.wallId === key);
         atLeast = Math.max(GRADES_AT, zoomFor(runs, o.angle) ?? GRADES_AT);
         setFocusZone(key);
-      }
+      } else setFocusZone(null);
       mapApi.current?.toWalls(walls, [14, 92, o.size[0] - 14, o.size[1] - 124], atLeast);
     },
     [payload, slug, shown],
+  );
+  // Map-first: a tap on a wall does what the mock-up's does (HalftoneMap.tsx onTap, `goZone`): close in on that wall.
+  const tapWall = useCallback(
+    (id: string | null) => {
+      if (id) zoomTo('wall', id);
+    },
+    [zoomTo],
   );
   // The same narrowing for the lists: the wall sheet and the walls list read these, so they agree with the chips.
   const shownClimbs = useMemo(() => (payload && shown ? payload.climbs.filter((c) => shown.has(c.id)) : payload?.climbs), [payload, shown]);
@@ -502,7 +521,8 @@ export function MapScreen() {
   const offline = (gym.isError && !missing) || (gameOn && live.failed);
   // Losing the connection puts the sheet up: the offline notice and its retry live there.
   useEffect(() => {
-    if (offline) setZonesOpen(true);
+    // Map-first has no offline notice yet: the old gym sheet must not open on it (it also takes the controls away).
+    if (offline && !mapFirst) setZonesOpen(true);
   }, [offline]);
   const retry = useCallback(() => void Promise.all([gym.refetch(), refetch()]), [gym.refetch, refetch]);
   const since = live.lastUpdate > 0 && gym.dataUpdatedAt > 0 ? Math.min(gym.dataUpdatedAt, live.lastUpdate) : gym.dataUpdatedAt || live.lastUpdate || null;
@@ -525,7 +545,7 @@ export function MapScreen() {
     let stop = () => {};
     let tries = 0;
     const start = () => {
-      if (root && wallsDrawn(root)) stop = playLoadIn(root, reduced, reveal);
+      if (root && wallsDrawn(root)) stop = playLoadIn(root, reduced, reveal, mapFirst);
       else if (++tries < 120) frame = requestAnimationFrame(start);
       else reveal();
     };
@@ -534,7 +554,7 @@ export function MapScreen() {
       cancelAnimationFrame(frame);
       stop();
     };
-  }, [ready, payload, reduced, reveal]);
+  }, [ready, payload, reduced, reveal, mapFirst]);
 
   const firstDay = useMemo(() => {
     const t = territory;
@@ -606,8 +626,8 @@ export function MapScreen() {
           layers={gameOn ? layers : NO_LAYERS}
           flips={gameOn ? flips : NO_FLIPS}
           selectedWallId={selected}
-          onSelectWall={setSelected}
-          onSelectClimb={selectClimb}
+          onSelectWall={mapFirst ? tapWall : setSelected}
+          onSelectClimb={mapFirst ? noClimb : selectClimb}
           payoff={payoff}
           onPayoffDone={endPayoff}
           settled={settled}
@@ -812,7 +832,7 @@ export function MapScreen() {
         {/* No app bar, no tab bar, no paper grain: the map is the screen, with two controls over it (map/MapFirstHud.tsx). */}
         <div className="relative min-h-0 flex-1">
           {body}
-          {!selected && !zonesOpen && !logging && <MapFirstHud calm={calm} away={away} onHome={() => mapApi.current?.home()} rows={layerRows(Boolean(me.data), mapLayers, sentOnMap?.size ?? 0)} layer={mapLayers.layer} onLayer={mapLayers.setLayer} onMenu={mapLayers.menuOpened} />}
+          {!selected && !zonesOpen && !logging && <MapFirstHud calm={calm} away={away} onHome={goHome} rows={layerRows(Boolean(me.data), mapLayers, sentOnMap?.size ?? 0)} layer={mapLayers.layer} onLayer={mapLayers.setLayer} onMenu={mapLayers.menuOpened} />}
         </div>
       </div>
     );
