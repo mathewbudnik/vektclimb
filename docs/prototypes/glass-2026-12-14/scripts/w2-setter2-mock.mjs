@@ -9,7 +9,8 @@
 // answers 404 and is listed in `missed`.
 import fs from 'node:fs';
 
-const ROOT = '/Users/mathewbudnik/vektclimb/.claude/worktrees/glass-w2-setter2';
+// The worktree this file is in (integrator, wave 2: was glass-w2-setter2 by name; the tour imports it from glass-w2-all).
+const ROOT = new URL('../../../..', import.meta.url).pathname.replace(/\/$/, '');
 const CLIMBER_GYM = fs.readFileSync(`${ROOT}/apps/web/e2e/fixtures/sst-gym.json`, 'utf8');
 const FLOOR = JSON.parse(fs.readFileSync(`${ROOT}/apps/web/src/setter/sstFloor.fixture.json`, 'utf8'));
 const DAY_MS = 864e5;
