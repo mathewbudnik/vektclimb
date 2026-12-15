@@ -1,6 +1,7 @@
 // Two stills side by side under their labels, as one JPEG under 400 KB (glass swarm wave 2, kit2): mock-up left and
 // build right, or before left and after right.
 //   node kit2-pair.mjs <left.png> <right.png> <out.jpg> "<left label>" "<right label>" [x,y,w,h crop in image pixels]
+// A file may carry its own crop as file.png@x,y,w,h (a pane cut out of an earlier composite).
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 
@@ -9,10 +10,11 @@ const [left, right, out, la, lb, crop] = process.argv.slice(2);
 const GAP = 24;
 const HEAD = 64;
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-const pane = async (file) => {
+const pane = async (arg) => {
+  const [file, own] = arg.split('@');
   let img = sharp(file);
-  if (crop) {
-    const [left, top, width, height] = crop.split(',').map(Number);
+  if (own ?? crop) {
+    const [left, top, width, height] = (own ?? crop).split(',').map(Number);
     img = img.extract({ left, top, width, height });
   }
   const buf = await img.png().toBuffer();
