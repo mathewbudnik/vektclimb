@@ -3,10 +3,10 @@
 import { useBlocker, useParams, useRouter } from '@tanstack/react-router';
 import { checkHold, moveBy, pointInPolygon, ringAt, roundCoord, type PhotoSize, type Pt, type SprayHold, type SprayHoldCheck, type SprayHoldSet, type SprayWallPage } from '@vekt/shared';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { Frame } from '../design/Frame';
+import { GLASS_PILL, GlassBack, SprayFrame, SprayPill, sprayTextButton, useSprayGlass } from './glass';
 import { pill } from '../design/pill';
 import { Segmented } from '../design/Segmented';
-import { Icon } from '../design/icons';
+import { RemixIcon } from '../design/remixIcons';
 import { TEXT_BUTTON } from '../lists/styles';
 import { useMe } from '../session';
 import { signedOut } from './api';
@@ -52,8 +52,8 @@ export function SaveProblem({ error, onLoadTheirs, onSaveMine }: { error: unknow
       <p className="text-[15px] leading-[1.4]">{saveError(error)}</p>
       {changed && (
         <div className="flex flex-wrap gap-2">
-          <button type="button" data-load-theirs onClick={onLoadTheirs} className={BTN}>Load their holds</button>
-          <button type="button" data-save-mine onClick={onSaveMine} className={BTN}>Save mine over theirs</button>
+          <SprayPill data-load-theirs onClick={onLoadTheirs} plain={BTN}>Load their holds</SprayPill>
+          <SprayPill data-save-mine onClick={onSaveMine} plain={BTN}>Save mine over theirs</SprayPill>
         </div>
       )}
     </div>
@@ -65,8 +65,8 @@ function Ask({ text, yes, no, onYes, onNo, name }: { text: string; yes: string; 
     <div role="alert" data-ask={name} className="flex flex-col items-start gap-1 border-b border-hair px-4 py-2">
       <p className="text-[15px] leading-[1.4]">{text}</p>
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={onYes} className={BTN}>{yes}</button>
-        <button type="button" onClick={onNo} className={BTN}>{no}</button>
+        <SprayPill onClick={onYes} plain={BTN}>{yes}</SprayPill>
+        <SprayPill onClick={onNo} plain={BTN}>{no}</SprayPill>
       </div>
     </div>
   );
@@ -86,9 +86,9 @@ export function RemovalCheck({ removed, check, onSave, onKeep, onRetry }: { remo
         </ul>
       )}
       <div className="flex flex-wrap gap-2 pt-1">
-        <button type="button" data-save-anyway autoFocus onClick={onSave} className={BTN}>{saveAnyway}</button>
-        <button type="button" onClick={onKeep} className={BTN}>{keepEditing}</button>
-        {check === 'failed' && <button type="button" data-retry-check onClick={onRetry} className={BTN}>Try again</button>}
+        <SprayPill data-save-anyway autoFocus onClick={onSave} plain={BTN}>{saveAnyway}</SprayPill>
+        <SprayPill onClick={onKeep} plain={BTN}>{keepEditing}</SprayPill>
+        {check === 'failed' && <SprayPill data-retry-check onClick={onRetry} plain={BTN}>Try again</SprayPill>}
       </div>
     </div>
   );
@@ -100,7 +100,7 @@ export function CopyOutlines({ onCopy, copied }: { onCopy: () => void; copied: n
   return (
     <div data-copy-outlines className="flex shrink-0 flex-col items-start gap-1 border-b border-hair px-4 py-2">
       <p className="text-[15px] leading-[1.4]">{copyHoldsNote}</p>
-      <button type="button" onClick={onCopy} className={BTN}>{copyHoldsButton}</button>
+      <SprayPill onClick={onCopy} plain={BTN}>{copyHoldsButton}</SprayPill>
     </div>
   );
 }
@@ -132,25 +132,25 @@ export function EditBar(p: BarProps) {
   return (
     <div className="flex shrink-0 flex-col gap-2 border-t border-hair px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" data-undo disabled={!p.canUndo} onClick={p.onUndo} className={BTN}>Undo</button>
-        <button type="button" data-redo disabled={!p.canRedo} onClick={p.onRedo} className={BTN}>Redo</button>
+        <SprayPill data-undo disabled={!p.canUndo} onClick={p.onUndo} plain={BTN}>Undo</SprayPill>
+        <SprayPill data-redo disabled={!p.canRedo} onClick={p.onRedo} plain={BTN}>Redo</SprayPill>
         <p data-hold-count className="min-w-0 flex-1 text-[15px] leading-tight">
           {holdCount(p.count)}
           {(p.finding || p.unsavedCount > 0) && <span data-hold-note className="block text-[13px] text-fg-muted">{p.finding ? findingShape : unsaved(p.unsavedCount)}</span>}
         </p>
-        <button type="button" data-save disabled={p.saveLabel !== 'Save'} onClick={p.onSave} className={BTN}>{p.saveLabel}</button>
+        <SprayPill data-save disabled={p.saveLabel !== 'Save'} onClick={p.onSave} plain={BTN}>{p.saveLabel}</SprayPill>
       </div>
       {(p.editing ?? p.selected) && (
         <div data-hold-actions className="flex h-11 items-center gap-2">
           {p.selected ? (
             <>
               <div data-hold-scroll className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto">
-                <button type="button" onClick={p.onSmaller} className={ACT}>Smaller</button>
-                <button type="button" onClick={p.onBigger} className={ACT}>Bigger</button>
-                {p.hasPoint && <button type="button" onClick={p.onRemovePoint} className={ACT}>Remove point</button>}
-                <button type="button" aria-label="Delete hold" onClick={p.onDelete} className={ACT}>Delete</button>
+                <SprayPill onClick={p.onSmaller} plain={ACT} glassClass={`${GLASS_PILL} px-3!`}>Smaller</SprayPill>
+                <SprayPill onClick={p.onBigger} plain={ACT} glassClass={`${GLASS_PILL} px-3!`}>Bigger</SprayPill>
+                {p.hasPoint && <SprayPill onClick={p.onRemovePoint} plain={ACT} glassClass={`${GLASS_PILL} px-3!`}>Remove point</SprayPill>}
+                <SprayPill aria-label="Delete hold" onClick={p.onDelete} plain={ACT} glassClass={`${GLASS_PILL} px-3!`}>Delete</SprayPill>
               </div>
-              <button type="button" data-done onClick={p.onDone} className={ACT}>Done</button>
+              <SprayPill data-done onClick={p.onDone} plain={ACT} glassClass={`${GLASS_PILL} px-3!`}>Done</SprayPill>
             </>
           ) : (
             <p className="text-[15px] text-fg-muted">Tap to add or pick a hold. Tap it again to add one on top.</p>
@@ -489,7 +489,7 @@ function EditorBody({ page, set, url, failed, retryPhoto, reload, useGuard, offl
       ) : failed ? (
         <div className="flex min-h-0 flex-1 flex-col items-start gap-3 px-4 py-6">
           <p role="alert" className="text-[17px] font-semibold">Couldn't load the photo.</p>
-          <button type="button" onClick={retryPhoto} className={TEXT_BUTTON}>Try again</button>
+          <button type="button" onClick={retryPhoto} className={sprayTextButton(TEXT_BUTTON)}>Try again</button>
         </div>
       ) : (
         <div className="grid min-h-0 flex-1 place-items-center bg-tile text-[15px] text-fg-muted" aria-busy="true">Loading the photo</div>
@@ -547,14 +547,14 @@ function Editor({ page, go, useGuard, offline: wallOffline }: { page: SprayWallP
     return (
       <Quiet>
         <p role="status" className="text-[17px] leading-[1.4]">You're offline. Marking holds needs a connection.</p>
-        <button type="button" onClick={() => void q.refetch()} className={TEXT_BUTTON}>Try again</button>
+        <button type="button" onClick={() => void q.refetch()} className={sprayTextButton(TEXT_BUTTON)}>Try again</button>
       </Quiet>
     );
   if (!data && q.data === null)
     return (
       <Quiet>
         <p data-spray-missing className="text-[17px] leading-[1.4]">This photo isn't available.</p>
-        <a href="/" onClick={(e) => (e.preventDefault(), go('/'))} className={TEXT_BUTTON}>Back to the map</a>
+        <a href="/" onClick={(e) => (e.preventDefault(), go('/'))} className={sprayTextButton(TEXT_BUTTON)}>Back to the map</a>
       </Quiet>
     );
   if (!data && q.isPending) return <Quiet><p className="text-[15px] text-fg-muted" aria-busy="true">Loading the holds</p></Quiet>;
@@ -562,7 +562,7 @@ function Editor({ page, go, useGuard, offline: wallOffline }: { page: SprayWallP
     return (
       <Quiet>
         <p role="alert" className="text-[17px] font-semibold">Couldn't load the holds.</p>
-        <button type="button" onClick={() => void q.refetch()} className={TEXT_BUTTON}>Try again</button>
+        <button type="button" onClick={() => void q.refetch()} className={sprayTextButton(TEXT_BUTTON)}>Try again</button>
       </Quiet>
     );
   if (!data.editable)
@@ -597,21 +597,21 @@ export function HoldEditorView({ wallId, go, back, useGuard = noGuard }: { wallI
     body = (
       <Quiet>
         <p className="text-[17px] leading-[1.4]">Sign in to see this spray wall.</p>
-        {link('/onboarding', 'vekt-cta text-[15px]', user ? 'Finish profile' : 'Sign in')}
+        {link('/onboarding', sprayTextButton('vekt-cta text-[15px]'), user ? 'Finish profile' : 'Sign in')}
       </Quiet>
     );
   else if (offline)
     body = (
       <Quiet>
         <p role="status" className="text-[17px] leading-[1.4]">You're offline. Marking holds needs a connection.</p>
-        <button type="button" onClick={() => void q.refetch()} className={TEXT_BUTTON}>Try again</button>
+        <button type="button" onClick={() => void q.refetch()} className={sprayTextButton(TEXT_BUTTON)}>Try again</button>
       </Quiet>
     );
   else if (q.data === null)
     body = (
       <Quiet>
         <p data-spray-missing className="text-[17px] leading-[1.4]">This spray wall isn't available.</p>
-        {link('/', TEXT_BUTTON, 'Back to the map')}
+        {link('/', sprayTextButton(TEXT_BUTTON), 'Back to the map')}
       </Quiet>
     );
   else if (me.isPending || q.isPending) body = <Quiet><p className="text-[15px] text-fg-muted" aria-busy="true">Loading the spray wall</p></Quiet>;
@@ -619,7 +619,7 @@ export function HoldEditorView({ wallId, go, back, useGuard = noGuard }: { wallI
     body = (
       <Quiet>
         <p role="alert" className="text-[17px] font-semibold">Couldn't load the spray wall.</p>
-        <button type="button" onClick={() => void q.refetch()} className={TEXT_BUTTON}>Try again</button>
+        <button type="button" onClick={() => void q.refetch()} className={sprayTextButton(TEXT_BUTTON)}>Try again</button>
       </Quiet>
     );
   else if (!q.data.canEdit) body = <Quiet><p data-not-staff className="text-[17px] leading-[1.4]">Only this gym's staff can mark holds.</p></Quiet>;
@@ -627,9 +627,9 @@ export function HoldEditorView({ wallId, go, back, useGuard = noGuard }: { wallI
   else body = <Editor page={q.data} go={go} useGuard={useGuard} offline={offline} />;
 
   return (
-    <Frame title="Mark holds" back={back}>
+    <SprayFrame name="holds" title="Mark holds" back={back}>
       <div className="absolute inset-0 flex flex-col overflow-y-auto">{body}</div>
-    </Frame>
+    </SprayFrame>
   );
 }
 
@@ -645,9 +645,12 @@ function useLeaveGuard(dirty: boolean): Guard {
  */
 function HoldBackButton({ go, wallId }: { go: (href: string) => void; wallId: string }) {
   const router = useRouter();
+  const glass = useSprayGlass();
+  const back = () => (router.history.canGoBack() ? router.history.back() : go(`/spray/${encodeURIComponent(wallId)}`));
+  if (glass) return <GlassBack onBack={back} />;
   return (
-    <button type="button" aria-label="Back" onClick={() => (router.history.canGoBack() ? router.history.back() : go(`/spray/${encodeURIComponent(wallId)}`))} className="vekt-press grid size-11 place-items-center">
-      <Icon name="arrowLeft" className="size-6" />
+    <button type="button" aria-label="Back" onClick={back} className="vekt-press grid size-11 place-items-center">
+      <RemixIcon name="arrowLeft" className="size-6" />
     </button>
   );
 }

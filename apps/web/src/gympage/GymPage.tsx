@@ -6,7 +6,7 @@ import { gymInfo, holdName, isGymSlug, type GymClimbRow, type GymNewsItem, type 
 import { useState, type ReactNode } from 'react';
 import { mapHref } from '../climb/ClimbScreen';
 import { GradeSquircle } from '../design/GradeSquircle';
-import { Frame } from '../design/Frame';
+import { SprayFrame } from '../spray/glass';
 import { PhotoHeader } from '../design/Photo';
 import { shortDate } from '../map/territoryCopy';
 import { FOCUS, MUTED, TEXT_BUTTON } from '../lists/styles';
@@ -261,11 +261,11 @@ export function GymPageView({ slug, go, back }: { slug: string; go: (href: strin
   else body = <Loaded page={q.data} slug={slug} go={go} />;
 
   return (
-    <Frame title={known ? gymInfo(slug).name : 'Gym'} back={back}>
+    <SprayFrame name="gym-page" title={known ? gymInfo(slug).name : 'Gym'} back={back}>
       <div className="absolute inset-0 flex flex-col overflow-y-auto">
         <div className="mx-auto flex min-h-full w-full max-w-xl shrink-0 flex-col">{body}</div>
       </div>
-    </Frame>
+    </SprayFrame>
   );
 }
 

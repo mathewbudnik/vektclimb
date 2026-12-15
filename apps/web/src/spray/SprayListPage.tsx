@@ -4,7 +4,7 @@ import { useParams, useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { footRuleLabel, gradeLabelOf, type FootRuleKey, type SprayListItem, type SprayListPage } from '@vekt/shared';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Frame } from '../design/Frame';
+import { SprayFrame } from './glass';
 import { pill } from '../design/pill';
 import { ShareNote, useShare } from '../feed/ShareNote';
 import { FIELD, TEXT_BUTTON } from '../lists/styles';
@@ -280,11 +280,11 @@ function ListScreen({ q, go, back, name, missing }: { q: ListQuery; go: (href: s
     );
 
   return (
-    <Frame title={q.data?.kind === 'saved' ? copy.savedTitle : (q.data?.name ?? name)} back={back}>
+    <SprayFrame name="list" title={q.data?.kind === 'saved' ? copy.savedTitle : (q.data?.name ?? name)} back={back}>
       <div className="absolute inset-0 flex flex-col overflow-y-auto">
         <div className="mx-auto flex min-h-full w-full max-w-xl shrink-0 flex-col">{body}</div>
       </div>
-    </Frame>
+    </SprayFrame>
   );
 }
 

@@ -4,7 +4,7 @@ import { useParams, useRouter, useSearch } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { browseKey, gradeLabelOf, gymInfo, isGymSlug, type SprayLeaderboard, type SprayLeaderboardPeriod, type SprayWallListItem } from '@vekt/shared';
 import { useState, type ReactNode } from 'react';
-import { Frame } from '../design/Frame';
+import { SprayFrame } from './glass';
 import { pill } from '../design/pill';
 import { Avatar } from '../feed/cards/parts';
 import { UnderlineTabs } from '../feed/Tabs';
@@ -69,11 +69,11 @@ function GymShell({ slug, title, go, back, children }: { slug: string; title: st
   else if (me.isError) body = <Failed line="Couldn't load this page." retry={() => me.refetch()} />;
   else body = children;
   return (
-    <Frame title={title} back={back}>
+    <SprayFrame name="gym-pages" title={title} back={back}>
       <div className="absolute inset-0 flex flex-col overflow-y-auto">
         <div className="mx-auto flex min-h-full w-full max-w-xl shrink-0 flex-col pb-6">{body}</div>
       </div>
-    </Frame>
+    </SprayFrame>
   );
 }
 

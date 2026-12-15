@@ -38,13 +38,13 @@ function useGymData(slug: string) {
 
 /** The gym's name and, once the page is in, whether it is open now. */
 export function GymSheetHeader({ slug, onClose, now = Date.now() }: { slug: string; onClose: () => void; now?: number }) {
-  const { known, page } = useGymData(slug);
+  const { page } = useGymData(slug);
   const hours = page.data?.hours ?? null;
   const line = hours ? openLine(hours, now) : '';
   return (
     <div className="flex items-start gap-3 px-5 pt-3 pb-1">
       <div className="min-w-0 flex-1">
-        <h2 className="type-title truncate">{known ? gymInfo(slug).name : 'Gym'}</h2>
+        <h2 className="type-title truncate">{isGymSlug(slug) ? gymInfo(slug).name : 'Gym'}</h2>
         {line && <p data-open-line className="mt-1 text-[15px] text-[#9A99A2]">{line}</p>}
       </div>
       <div className="flex gap-2 pt-1">
@@ -117,7 +117,7 @@ function FollowRow({ page, slug, name }: { page: GymPage; slug: string; name: st
 /** Everything under the header. `onWall` (optional) makes the wall and set rows glide the map to that wall. */
 export function GymSheetBody({ slug, go, onWall }: { slug: string; go: (href: string) => void; onWall?: (wallId: string) => void }) {
   const { me, known, ok, page, gym } = useGymData(slug);
-  const name = known ? gymInfo(slug).name : 'this gym';
+  const name = isGymSlug(slug) ? gymInfo(slug).name : 'this gym';
   const walls = gym.data?.walls ?? [];
   const wallTap = (id: string) => (onWall ? () => onWall(id) : undefined);
   const numbers: [string, string][] = gym.data

@@ -2,7 +2,7 @@
 // Reset keeps every problem on the photo it was set on, so each old photo opens its problems. Game-free. `PastVersionsView` is router-free.
 import { useParams, useRouter } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { Frame } from '../design/Frame';
+import { SprayFrame } from './glass';
 import { TEXT_BUTTON } from '../lists/styles';
 import { useMe } from '../session';
 import { signedOut } from './api';
@@ -90,11 +90,11 @@ export function PastVersionsView({ wallId, go, back }: { wallId: string; go: (hr
     );
 
   return (
-    <Frame title={pastTitle} back={back}>
+    <SprayFrame name="past" title={pastTitle} back={back}>
       <div className="absolute inset-0 flex flex-col overflow-y-auto">
         <div className="mx-auto flex min-h-full w-full max-w-xl shrink-0 flex-col">{body}</div>
       </div>
-    </Frame>
+    </SprayFrame>
   );
 }
 

@@ -4,7 +4,7 @@
 import { useParams, useRouter } from '@tanstack/react-router';
 import type { SprayPhotoHistory } from '@vekt/shared';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Frame } from '../design/Frame';
+import { SprayFrame } from './glass';
 import { TEXT_BUTTON } from '../lists/styles';
 import { useMe } from '../session';
 import { signedOut } from './api';
@@ -103,11 +103,11 @@ export function PastPhotoView({ wallId, photoId, go, back }: { wallId: string; p
   else body = <PastQuiet><p className="text-[15px] text-fg-muted" aria-busy="true">Loading the past version</p></PastQuiet>;
 
   return (
-    <Frame title={pastTitle} back={back}>
+    <SprayFrame name="past-photo" title={pastTitle} back={back}>
       <div className="absolute inset-0 flex flex-col overflow-y-auto">
         <div className="mx-auto flex min-h-full w-full max-w-xl shrink-0 flex-col">{body}</div>
       </div>
-    </Frame>
+    </SprayFrame>
   );
 }
 

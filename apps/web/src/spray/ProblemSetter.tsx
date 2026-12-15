@@ -21,7 +21,7 @@ import {
   type SprayWallPage,
 } from '@vekt/shared';
 import { useEffect, useMemo, useReducer, useRef, useState, type Dispatch, type KeyboardEvent, type ReactNode } from 'react';
-import { Frame } from '../design/Frame';
+import { GLASS_PILL, SprayFrame, SprayPill, sprayTextButton } from './glass';
 import { Segmented } from '../design/Segmented';
 import { pill } from '../design/pill';
 import { FIELD, TEXT_BUTTON } from '../lists/styles';
@@ -82,8 +82,8 @@ function Ask({ text, yes, no, onYes, onNo, name }: { text: string; yes: string; 
     <div role="alert" data-ask={name} className="flex flex-col items-start gap-1 border-b border-hair px-4 py-2">
       <p className="text-[15px] leading-[1.4]">{text}</p>
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={onYes} className={BTN}>{yes}</button>
-        <button type="button" onClick={onNo} className={BTN}>{no}</button>
+        <SprayPill onClick={onYes} plain={BTN}>{yes}</SprayPill>
+        <SprayPill onClick={onNo} plain={BTN}>{no}</SprayPill>
       </div>
     </div>
   );
@@ -98,8 +98,8 @@ export function ProblemSaveError({ error, onLoad, onKeep }: { error: unknown; on
       {(error as { status?: unknown } | null)?.status === 401 && <p className="text-[15px] leading-[1.4]">Your problem is kept on this phone.</p>}
       {changed && (
         <div className="flex flex-wrap gap-2">
-          <button type="button" data-load-saved onClick={onLoad} className={BTN}>Load the saved version</button>
-          <button type="button" data-save-mine onClick={onKeep} className={BTN}>Save mine over it</button>
+          <SprayPill data-load-saved onClick={onLoad} plain={BTN}>Load the saved version</SprayPill>
+          <SprayPill data-save-mine onClick={onKeep} plain={BTN}>Save mine over it</SprayPill>
         </div>
       )}
     </div>
@@ -156,7 +156,7 @@ export function DetailsStep({
           <span className="font-medium">Name</span>
           <input type="text" value={f.name} maxLength={SPRAY_PROBLEM_NAME_MAX} onChange={(e) => dispatch({ type: 'name', value: e.target.value })} className={FIELD} autoComplete="off" />
         </label>
-        <button type="button" aria-label="Random name" onClick={() => dispatch({ type: 'random', rand })} className={`${BTN} self-end`}>Random</button>
+        <SprayPill aria-label="Random name" onClick={() => dispatch({ type: 'random', rand })} plain={`${BTN} self-end`} glassClass={`${GLASS_PILL} self-end`}>Random</SprayPill>
       </div>
       <Field label="Grade">
         <select data-grade value={f.grade === null ? '' : String(f.grade)} onChange={(e) => dispatch({ type: 'grade', value: e.target.value === '' ? null : Number(e.target.value) })} className={FIELD}>
@@ -208,8 +208,8 @@ export function DetailsStep({
       </Field>
       {issue && <p role="status" data-issue className="px-4 text-[15px]">{issueLine(issue)}</p>}
       <div className="flex gap-2 px-4">
-        <button type="button" onClick={onBack} className={BTN}>Back</button>
-        <button type="button" data-next disabled={issue !== null} onClick={onNext} className={BTN}>Next</button>
+        <SprayPill onClick={onBack} plain={BTN}>Back</SprayPill>
+        <SprayPill data-next disabled={issue !== null} onClick={onNext} plain={BTN}>Next</SprayPill>
       </div>
     </div>
   );
@@ -267,13 +267,13 @@ export function CheckStep({
         </button>
       )}
       <div className="flex flex-wrap gap-2 px-4 pt-4">
-        <button type="button" disabled={busy} onClick={onBack} className={BTN}>Back</button>
+        <SprayPill disabled={busy} onClick={onBack} plain={BTN}>Back</SprayPill>
         {kind === 'published' ? (
-          <button type="button" data-save disabled={busy} onClick={onChanges} className={BTN}>Save changes</button>
+          <SprayPill data-save disabled={busy} onClick={onChanges} plain={BTN}>Save changes</SprayPill>
         ) : (
           <>
-            <button type="button" data-save disabled={busy} onClick={onDraft} className={BTN}>Save as draft</button>
-            {canPublish && <button type="button" data-save disabled={busy} onClick={onPublish} className={BTN}>Publish</button>}
+            <SprayPill data-save disabled={busy} onClick={onDraft} plain={BTN}>Save as draft</SprayPill>
+            {canPublish && <SprayPill data-save disabled={busy} onClick={onPublish} plain={BTN}>Publish</SprayPill>}
           </>
         )}
       </div>
@@ -449,7 +449,7 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
     ) : failed ? (
       <Quiet>
         <p role="alert" className="text-[17px] font-semibold">Couldn't load the photo.</p>
-        <button type="button" onClick={retry} className={TEXT_BUTTON}>Try again</button>
+        <button type="button" onClick={retry} className={sprayTextButton(TEXT_BUTTON)}>Try again</button>
       </Quiet>
     ) : (
       <div className="grid w-full place-items-center bg-tile text-[15px] text-fg-muted" style={ratio} aria-busy="true">Loading the photo</div>
@@ -494,7 +494,7 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
           )}
           <p role="status" aria-live="polite" className="sr-only">{pk.notice ? notice(pk.notice) : roleSummaryText(counts)}</p>
           <div className="px-4">
-            <button type="button" data-next disabled={holdsProblem !== null} onClick={() => goStep('details')} className={BTN}>Next</button>
+            <SprayPill data-next disabled={holdsProblem !== null} onClick={() => goStep('details')} plain={BTN}>Next</SprayPill>
           </div>
         </div>
       )}
@@ -511,7 +511,7 @@ function SetterBody({ wallId, wallName, angleDeg, gymName, photo: photoMeta, liv
             unsavedId !== null ? (
               <div className="flex flex-col items-start gap-1 px-4 pt-3">
                 <p role="status" className="text-[15px] leading-[1.4]">{sentUnsaved}</p>
-                <button type="button" onClick={() => go(`/spray/problem/${encodeURIComponent(unsavedId)}`)} className={BTN}>Open the problem</button>
+                <SprayPill onClick={() => go(`/spray/problem/${encodeURIComponent(unsavedId)}`)} plain={BTN}>Open the problem</SprayPill>
               </div>
             ) :
             error !== null &&
@@ -552,7 +552,7 @@ function Loader({ source, go, useGuard, reload }: { source: Source; go: (href: s
       return (
         <Quiet>
           <p role="status" className="text-[17px] leading-[1.4]">You're offline. Setting a problem needs a connection.</p>
-          <button type="button" onClick={() => void q.refetch()} className={TEXT_BUTTON}>Try again</button>
+          <button type="button" onClick={() => void q.refetch()} className={sprayTextButton(TEXT_BUTTON)}>Try again</button>
         </Quiet>
       );
     if (q.data === null)
@@ -565,7 +565,7 @@ function Loader({ source, go, useGuard, reload }: { source: Source; go: (href: s
     return (
       <Quiet>
         <p role="alert" className="text-[17px] font-semibold">Couldn't load the holds.</p>
-        <button type="button" onClick={() => void q.refetch()} className={TEXT_BUTTON}>Try again</button>
+        <button type="button" onClick={() => void q.refetch()} className={sprayTextButton(TEXT_BUTTON)}>Try again</button>
       </Quiet>
     );
   }
@@ -611,21 +611,21 @@ export function ProblemSetterView({ wallId, problemId, go, back, useGuard = noGu
     body = (
       <Quiet>
         <p className="text-[17px] leading-[1.4]">Sign in to set a problem.</p>
-        <A href="/onboarding" go={go} className="vekt-cta text-[15px]">{user ? 'Finish profile' : 'Sign in'}</A>
+        <A href="/onboarding" go={go} className={sprayTextButton('vekt-cta text-[15px]')}>{user ? 'Finish profile' : 'Sign in'}</A>
       </Quiet>
     );
   else if (offline && !firstProblem.current)
     body = (
       <Quiet>
         <p role="status" className="text-[17px] leading-[1.4]">You're offline. Setting a problem needs a connection.</p>
-        <button type="button" onClick={() => void q.refetch()} className={TEXT_BUTTON}>Try again</button>
+        <button type="button" onClick={() => void q.refetch()} className={sprayTextButton(TEXT_BUTTON)}>Try again</button>
       </Quiet>
     );
   else if (q.data === null && !firstProblem.current)
     body = (
       <Quiet>
         <p data-spray-missing className="text-[17px] leading-[1.4]">This {what} isn't available.</p>
-        <A href="/" go={go} className={TEXT_BUTTON}>Back to the map</A>
+        <A href="/" go={go} className={sprayTextButton(TEXT_BUTTON)}>Back to the map</A>
       </Quiet>
     );
   else if ((me.isPending || q.isPending) && !firstProblem.current) body = <Quiet><p className="text-[15px] text-fg-muted" aria-busy="true">Loading the {what}</p></Quiet>;
@@ -633,7 +633,7 @@ export function ProblemSetterView({ wallId, problemId, go, back, useGuard = noGu
     body = (
       <Quiet>
         <p role="alert" className="text-[17px] font-semibold">Couldn't load the {what}.</p>
-        <button type="button" onClick={() => void q.refetch()} className={TEXT_BUTTON}>Try again</button>
+        <button type="button" onClick={() => void q.refetch()} className={sprayTextButton(TEXT_BUTTON)}>Try again</button>
       </Quiet>
     );
   else if (editing) {
@@ -664,11 +664,11 @@ export function ProblemSetterView({ wallId, problemId, go, back, useGuard = noGu
   }
 
   return (
-    <Frame title={editing ? 'Edit problem' : 'Set a problem'} back={back}>
+    <SprayFrame name="setter" title={editing ? 'Edit problem' : 'Set a problem'} back={back}>
       <div className="absolute inset-0 flex flex-col overflow-y-auto">
         <div className="mx-auto flex min-h-full w-full max-w-xl shrink-0 flex-col">{body}</div>
       </div>
-    </Frame>
+    </SprayFrame>
   );
 }
 
