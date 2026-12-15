@@ -68,13 +68,14 @@ function Preview() {
     return () => clearTimeout(t);
   }, [payload, glide]);
 
-  // The zone card is held out of the zone's label: its rect once the glide has settled.
+  // The zone card is held out of the zone's label: its rect once the glide has settled (with time for a still to touch
+  // the map first, as the hold that opens it on a phone does).
   useEffect(() => {
     if (!zoneId || !payload) return;
     const t = setTimeout(() => {
       const el = document.querySelector(`[data-zone-count="${zoneId}"]`) ?? document.querySelector(`[data-wall-name="${zoneId}"]`);
       setAnchor(el ? el.getBoundingClientRect() : new DOMRect(window.innerWidth / 2 - 40, window.innerHeight / 2, 80, 24));
-    }, 1600);
+    }, 2600);
     return () => clearTimeout(t);
   }, [zoneId, payload]);
 
