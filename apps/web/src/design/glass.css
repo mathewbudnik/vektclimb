@@ -64,8 +64,9 @@
   opacity: 1;
   transition-duration: 60ms;
 }
+/* The app's one focus ring (tokens.css :focus-visible, --fg), not the accent: a purple ring read as a lit button. */
 .vekt-glass:focus-visible {
-  outline: 2px solid var(--accent-mark);
+  outline: 2px solid var(--fg);
   outline-offset: 3px;
 }
 /* Content sits over the lens layer and the sheen. */
