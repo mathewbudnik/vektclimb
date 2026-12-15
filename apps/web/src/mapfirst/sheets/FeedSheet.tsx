@@ -1,7 +1,8 @@
 // The feed as a glass sheet over the map (map-first, 2026-12-14). Sends from you and the people you follow, by day,
 // with Respect (the fist bump), Congratulate on milestones and the comment counts. A post pushes its session inside
-// this sheet (no page, no tab bar), and Report or Block push from the session; a send in it opens its climb at
-// /climb/$id, which the shell shows as the climb sheet.
+// this sheet (the one session screen, feed/glass/SessionView.tsx; no page, no tab bar), and Report or Block push from
+// the session; a send in it opens its climb at /climb/$id, which the shell shows as the climb sheet. A climber's initial
+// on a post, or their row on a session, goes to /climber/$id: the shell opens their profile sheet.
 // Chrome and rows are the kit's (design/sheetKit.tsx), from the halftone-map mock-up (lab/halftone-map/R7.tsx).
 // Crew items are parked (parked.ts), so the sheet has the Following view only.
 import { useQueryClient } from '@tanstack/react-query';
@@ -50,13 +51,14 @@ export function FeedSheet({ onClose }: { onClose: () => void }) {
     void qc.invalidateQueries({ queryKey: ['feed'] });
     if (open) void qc.invalidateQueries({ queryKey: sessionDetailKey(open) });
   };
+  const toPerson = (id: string) => void navigate({ to: '/climber/$id', params: { id } });
   const { anchor, tucked } = useSheetScroll(open ? (safety ? `${open}/safety` : open) : '');
   useEscape(() => (open ? back() : onClose()));
 
   const header = safety ? (
     <PushedHead {...safetyHead(safety)} backLabel="Back to the session" onBack={back} onClose={onClose} />
   ) : open ? (
-    <SessionHead id={open} onBack={back} onClose={onClose} onSafety={report} />
+    <SessionHead id={open} onBack={back} backLabel="Back to the feed" onClose={onClose} onSafety={report} />
   ) : (
     <div className="flex items-start gap-3 px-5 pt-3 pb-1">
       <div className="min-w-0 flex-1">
@@ -92,13 +94,21 @@ export function FeedSheet({ onClose }: { onClose: () => void }) {
   else if (open)
     body = (
       <PushIn key={open} dir={dir}>
-        <SessionBody id={open} onClimb={(id) => void navigate({ to: '/climb/$id', params: { id } })} onSafety={report} />
+        <SessionBody
+          id={open}
+          onClimb={(id) => void navigate({ to: '/climb/$id', params: { id } })}
+          onSafety={report}
+          onPerson={toPerson}
+          onProblem={(href) => void navigate({ href })}
+          // A send change that empties the session goes back to the feed; one that moves its only send opens that day.
+          onLeave={(where) => (where === 'back' ? back() : setOpen(where.to))}
+        />
       </PushIn>
     );
   else
     body = (
       <PushIn key="feed" dir={-1} skip={!pushed}>
-        <FeedPosts meId={user.id} onOpen={push} />
+        <FeedPosts meId={user.id} onOpen={push} onPerson={toPerson} />
       </PushIn>
     );
 

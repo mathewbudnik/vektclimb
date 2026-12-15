@@ -1,24 +1,29 @@
-// The profile page inside the glass profile sheet (mapfirst/sheets/ProfileSheet.tsx), from the halftone-map mock-up's
-// You sheet (lab/halftone-map/R7.tsx YouSheet, round 9): the initial, name and gym; level and XP; three large numbers;
-// the last 8 weeks; the Climber DNA helix as approved (profile/dna, untouched); then stats, grades and sessions as plain
-// rows. A session row opens that session inside the same sheet. Another climber is the same page from
-// GET /api/climbers/:id with a glass Follow, and no level, chart or DNA (that endpoint has none). Crews, divisions and
-// trophies are parked (parked.ts): nothing here leads to them.
+// The page inside the glass You sheet (mapfirst/YouSheet.tsx, at /you and /profile: owner 2026-12-15, one sheet), from
+// the halftone-map mock-up's You sheet (lab/halftone-map/R7.tsx YouSheet, round 9): the initial, name and gym; level and
+// XP; three large numbers; the last 8 weeks; the Climber DNA helix as approved (profile/dna, untouched: only its frame is
+// styled here); then the rows Projects, Sessions, Feed and Inbox, and Settings in a group of its own. Sessions pushes
+// your sessions, grades and stats inside the same sheet (SessionsBody), and a session there pushes that session. Another
+// climber (/climber/$id) is the same page from GET /api/climbers/:id with a glass Follow, their numbers, grades and
+// recent sessions, and no level, chart or DNA (that endpoint has none). Crews, divisions and trophies are parked
+// (parked.ts): nothing here leads to them.
 import { gymInfo, type Progress, type Pyramid } from '@vekt/shared';
+import { useRouter } from '@tanstack/react-router';
 import { motion, useReducedMotion } from 'motion/react';
 import { signedOut } from '../climber/api';
 import { useClimber } from '../climber/useClimber';
 import { useFollow } from '../climber/useFollow';
-import { haptic } from '../design/haptics';
+import { haptic, haptics } from '../design/haptics';
 import { RemixIcon } from '../design/remixIcons';
 import { GlassTile, SheetRow, SheetRows } from '../design/sheetKit';
 import { GYM_TZ } from '../feed/cards/parts';
 import { useGym } from '../gym/GymContext';
 import { useGameOn } from '../gym/useGameOn';
+import { useInbox } from '../inbox/useInbox';
 import { gymToday } from '../log/checkIn';
 import { ClimberDna } from '../profile/dna/ClimberDna';
 import { useProgress } from '../profile/progress/useProgress';
 import { useProfile } from '../profile/useProfile';
+import { useProjects } from '../projects/useProjects';
 import { useMe } from '../session';
 import { useSessions } from '../sessions/useSessions';
 import {
@@ -62,15 +67,20 @@ function MyHeader({ collapsed, onBack, onClose }: Omit<HeaderProps, 'userId'>) {
   const gameOn = useGameOn();
   const user = me.data ?? undefined;
   const profile = useProfile(user?.profileComplete === true && gameOn);
-  const name = user ? user.displayName : me.isPending ? '' : 'You';
+  // No name yet (signed out, or a profile not finished): the person icon and "You". Loading: a blank circle.
+  const named = user?.displayName ?? '';
+  const name = named || (me.isPending ? '' : 'You');
   return (
-    <PageHeader person lead={<Initial name={user || me.isPending ? name : null} />} title={name || ' '} sub={info.name} onBack={onBack} onClose={onClose}>
+    <PageHeader person data={{ 'data-you-header': '' }} lead={<Initial name={named || me.isPending ? named : null} />} title={name || ' '} sub={info.name} onBack={onBack} onClose={onClose}>
       {gameOn && profile.data && <LevelRow level={profile.data.level} xpToNext={profile.data.xpToNext} collapsed={collapsed} />}
     </PageHeader>
   );
 }
 
-/** Level and the XP bar under the name. Folds away once the page scrolls (adaptive chrome), back near the top. */
+/**
+ * Level and the XP bar under the name: the one place the level shows. Folds away once the page scrolls (adaptive
+ * chrome), back near the top.
+ */
 function LevelRow({ level, xpToNext, collapsed }: { level: number; xpToNext: number; collapsed: boolean }) {
   const reduced = useReducedMotion() ?? false;
   const share = levelShare(level, xpToNext);
@@ -78,6 +88,7 @@ function LevelRow({ level, xpToNext, collapsed }: { level: number; xpToNext: num
   return (
     <motion.div
       data-profile-level={level}
+      data-you-level={level}
       data-collapsed={collapsed || undefined}
       initial={false}
       animate={collapsed ? { height: 0, opacity: 0 } : { height: 'auto', opacity: 1 }}
@@ -114,16 +125,18 @@ function ClimberHeader({ userId, onBack, onClose }: { userId: string; onBack?: (
   const p = q.data ?? null;
   const last = p?.climbing?.sessions[0];
   const sub = !p ? undefined : p.climbing === null ? 'Private account' : last ? `Last climbed ${monthDay(last.day)} at ${gymInfo(last.gym).name}` : undefined;
-  return <PageHeader person lead={<Initial name={p?.name ?? ''} />} title={p ? p.name : q.isPending ? ' ' : 'Climber'} sub={sub} onBack={onBack} onClose={onClose} />;
+  // As on the You sheet: a blank circle while loading, the person icon when there is no climber to show (signed out, unfinished, gone).
+  return <PageHeader person lead={<Initial name={p ? p.name : q.isPending ? '' : null} />} title={p ? p.name : q.isPending ? ' ' : 'Climber'} sub={sub} onBack={onBack} onClose={onClose} />;
 }
 
 // ----- body -----
 
 /**
- * The session list's links: a row opens its session (pushed in the sheet), and Show all. SheetPages keeps Show all on
- * the page's own entry, so it is still open when Back brings the page back.
+ * The page's links inside the sheet: a session row opens its session (pushed in the sheet), Show all opens a climber's
+ * whole list in place, and the You sheet's Sessions row pushes your sessions page. SheetPages keeps Show all on the
+ * page's own entry, so it is still open when Back brings the page back.
  */
-export type SessionNav = { onSession: (id: string) => void; allSessions: boolean; onShowAll: () => void };
+export type SessionNav = { onSession: (id: string) => void; allSessions: boolean; onShowAll: () => void; onSessions?: () => void };
 
 type BodyProps = { userId?: string } & SessionNav;
 
@@ -132,27 +145,87 @@ export function ProfileBody({ userId, ...nav }: BodyProps) {
   return mine || userId === undefined ? <MyBody nav={nav} /> : <ClimberBody userId={userId} nav={nav} />;
 }
 
+type To = '/feed' | '/projects' | '/inbox' | '/settings';
+
+/** A You row swaps this sheet for its own (a replace, so closing that one lands on the map). */
+function useGo(): (to: To) => void {
+  // No router in a bare render (unit tests): the rows are still drawn, they just have nowhere to go.
+  const router = useRouter({ warn: false }) as ReturnType<typeof useRouter> | undefined;
+  return (to) => {
+    haptics.impactLight();
+    void router?.navigate({ to, replace: true });
+  };
+}
+
+/** Settings, in a group of its own under the rows: there signed in or not (app settings, legal, setter tools). */
+function SettingsRows() {
+  const go = useGo();
+  return (
+    <SheetRows>
+      <SheetRow title="Settings" data="you-settings" attrs={{ 'data-you-row': 'settings' }} onTap={() => go('/settings')} />
+    </SheetRows>
+  );
+}
+
 function MyBody({ nav }: { nav: SessionNav }) {
   const me = useMe();
   const user = me.data ?? undefined;
   if (me.isPending) return <Quiet busy>Reading your profile.</Quiet>;
   // A server error is not a sign-out.
   if (me.isError) return <Retry name="me" what="Couldn't load your profile." onRetry={() => void me.refetch()} />;
-  if (!user) return <SignInPrompt text="Sign in to see your sends, your weeks and your Climber DNA." cta="Sign in" />;
-  if (user.profileComplete !== true) return <SignInPrompt text="Finish your profile to see your sends." cta="Finish profile" />;
-  return <MyProfile userId={user.id} nav={nav} />;
+  // Signed out (the sheet opens at half height, SheetPages): one line, the Sign in pill, then Settings. Nothing empty.
+  if (!user)
+    return (
+      <div data-you-signed-out>
+        <SignInPrompt text="Sign in to see your sends, your weeks and your Climber DNA." cta="Sign in" />
+        <SettingsRows />
+      </div>
+    );
+  if (user.profileComplete !== true)
+    return (
+      <div data-you-unfinished>
+        <SignInPrompt text="Finish your profile to see your sends." cta="Finish profile" />
+        <SettingsRows />
+      </div>
+    );
+  return <MyProfile nav={nav} />;
 }
 
-function MyProfile({ userId, nav }: { userId: string; nav: SessionNav }) {
+/**
+ * The Climber DNA's own type and actions, set from its frame (profile/dna stays as approved): the style name at the
+ * title weight (800), and "Wind it up" (and its Try again) as a quiet glass pill (the kit's glass tokens, as glass.css
+ * puts them on the map HUD's switch) instead of an underlined word.
+ */
+const DNA_FRAME = [
+  '[&_[data-dna-style]]:[font-weight:800]',
+  '[&_[data-dna-style]]:tracking-[-0.015em]',
+  '[&_button.underline]:no-underline',
+  '[&_button.underline]:ml-0',
+  '[&_button.underline]:min-h-9',
+  '[&_button.underline]:rounded-full',
+  '[&_button.underline]:px-4',
+  '[&_button.underline]:[background-color:var(--gk-fill)]',
+  '[&_button.underline]:[background-image:var(--gk-sheen)]',
+  '[&_button.underline]:[backdrop-filter:var(--gk-blur)]',
+  '[&_button.underline]:[-webkit-backdrop-filter:var(--gk-blur)]',
+  '[&_button.underline]:[box-shadow:var(--gk-lift),var(--gk-rim)]',
+].join(' ');
+
+function MyProfile({ nav }: { nav: SessionNav }) {
   const { slug } = useGym();
+  const go = useGo();
   const progress = useProgress(true);
   const sessions = useSessions(true);
+  const projects = useProjects(true);
+  const inbox = useInbox(true);
   const p = progress.data;
   const list = sessions.data?.sessions;
   const walls = p ? wallsClimbed(p.wallsSent, slug) : null;
+  const unread = inbox.data?.unread ?? 0;
   return (
-    <div data-profile-page="me">
+    <div data-profile-page="me" data-you-view>
       <BigNumbers
+        kind="you"
         items={[
           { key: 'month', value: list ? String(sendsThisMonth(list, gymToday(GYM_TZ))) : '–', label: 'Sends this month' },
           { key: 'hardest', value: p ? gradeLabel(p.pyramid.all.hardest) : '–', label: 'Hardest' },
@@ -161,23 +234,49 @@ function MyProfile({ userId, nav }: { userId: string; nav: SessionNav }) {
       />
       <WeeksChart weeks={sessions.data?.weeks} />
       {/* The approved 3D cable helix, as is. Its height is held so the rows below do not jump while it loads. */}
-      <section data-helix-frame className="mx-5 mt-6 min-h-[440px] rounded-[16px] bg-white/[0.04] px-4 pt-4 pb-2 lg:min-h-[520px]">
+      <section data-helix-frame data-you-helix className={`mx-5 mt-6 min-h-[440px] rounded-[16px] bg-white/[0.04] px-4 pt-4 pb-2 lg:min-h-[520px] ${DNA_FRAME}`}>
         <ClimberDna />
       </section>
+      <SheetRows>
+        <SheetRow title="Projects" value={projects.data ? String(projects.data.open.length) : undefined} data="you-projects" attrs={{ 'data-you-row': 'projects' }} onTap={() => go('/projects')} />
+        <SheetRow title="Sessions" value={list ? String(list.length) : undefined} data="you-sessions" attrs={{ 'data-you-row': 'sessions' }} onTap={nav.onSessions} />
+        <SheetRow title="Feed" data="you-feed" attrs={{ 'data-you-row': 'feed' }} onTap={() => go('/feed')} />
+        <SheetRow title="Inbox" value={unread > 0 ? String(unread) : undefined} data="you-inbox" attrs={{ 'data-you-row': 'inbox' }} onTap={() => go('/inbox')} />
+      </SheetRows>
+      <SettingsRows />
+    </div>
+  );
+}
+
+/** The header of the You sheet's Sessions page. */
+export function SessionsHeader({ onBack, onClose }: { onBack: () => void; onClose: () => void }) {
+  return <PageHeader title="Sessions" sub="Last 12 weeks" onBack={onBack} backLabel="Back to your profile" onClose={onClose} />;
+}
+
+/** The You sheet's Sessions page: every session of the last 12 weeks (a row pushes it), then your grades and stats. */
+export function SessionsBody({ onSession }: { onSession: (id: string) => void }) {
+  const me = useMe();
+  const progress = useProgress(true);
+  const sessions = useSessions(true);
+  const userId = me.data?.id;
+  const p = progress.data;
+  const list = sessions.data?.sessions;
+  return (
+    <div data-you-sessions>
+      {sessions.isError ? (
+        <Retry name="sessions" what="Couldn't load your sessions." onRetry={() => void sessions.refetch()} />
+      ) : (
+        <Sessions bare rows={userId && list ? list.map((s) => mySessionRow(userId, s)) : undefined} empty="No sessions in the last 12 weeks." nav={{ onSession, allSessions: true, onShowAll: () => {} }} />
+      )}
       {progress.isError ? (
         <Retry name="progress" what="Couldn't load your progress." onRetry={() => void progress.refetch()} />
       ) : !p ? (
         <Quiet busy>Reading your progress.</Quiet>
       ) : (
         <>
-          <Stats p={p} />
           <Grades pyramid={p.pyramid.all} empty="No sends yet. Log a climb and your grades start here." />
+          <Stats p={p} />
         </>
-      )}
-      {sessions.isError ? (
-        <Retry name="sessions" what="Couldn't load your sessions." onRetry={() => void sessions.refetch()} />
-      ) : (
-        <Sessions rows={list?.map((s) => mySessionRow(userId, s))} empty="No sessions in the last 12 weeks." nav={nav} />
       )}
     </div>
   );
@@ -196,10 +295,12 @@ function WeeksChart({ weeks }: { weeks: readonly { weekStart: string; sends: num
           {now} this week
         </span>
       </div>
-      <div data-profile-chart role="img" aria-label={label} className="mt-3 flex h-[96px] items-end gap-[7px] border-b border-white/[0.12]">
+      <div data-you-chart role="img" aria-label={label} className="mt-3 flex h-[96px] items-end gap-[7px] border-b border-white/[0.12]">
         {bars.map((b) => (
           <div
             key={b.weekStart}
+            data-you-bar
+            data-sends={b.sends}
             data-current={b.current || undefined}
             className="min-h-[3px] flex-1 rounded-t-[4px]"
             style={{ height: `${b.height * 100}%`, background: b.current ? ACCENT : 'rgb(255 255 255 / 0.22)' }}
@@ -285,13 +386,16 @@ function Grades({ pyramid, empty }: { pyramid: Pyramid; empty: string }) {
   );
 }
 
-/** Session rows, newest first: the first few, then all of them in place. A row opens the session inside this sheet. */
-function Sessions({ rows, empty, title = 'Sessions', nav }: { rows: SessionRowData[] | undefined; empty: string; title?: string; nav: SessionNav }) {
+/**
+ * Session rows, newest first: the first few, then all of them in place. A row opens the session inside this sheet.
+ * `bare` drops the section's heading, on a page whose own header already says it (the You sheet's Sessions page).
+ */
+function Sessions({ rows, empty, title = 'Sessions', bare = false, nav }: { rows: SessionRowData[] | undefined; empty: string; title?: string; bare?: boolean; nav: SessionNav }) {
   if (!rows) return <Quiet busy>Reading your sessions.</Quiet>;
   const shown = nav.allSessions ? rows : rows.slice(0, FIRST_SESSIONS);
   return (
     <>
-      <SectionHead title={title} aside={rows.length > 0 ? 'Last 12 weeks' : undefined} />
+      {!bare && <SectionHead title={title} aside={rows.length > 0 ? 'Last 12 weeks' : undefined} />}
       {rows.length === 0 ? (
         <Quiet>{empty}</Quiet>
       ) : (
@@ -309,8 +413,11 @@ function Sessions({ rows, empty, title = 'Sessions', nav }: { rows: SessionRowDa
 // ----- another climber -----
 
 function ClimberBody({ userId, nav }: { userId: string; nav: SessionNav }) {
+  const me = useMe();
   const q = useClimber(userId);
-  if (signedOut(q.error)) return <SignInPrompt text="Sign in to see this climber." cta="Sign in" />;
+  // The worker answers 401 signed out and 403 while the profile is unfinished: both are told what to do, not "Couldn't load".
+  if (signedOut(q.error) || (me.isSuccess && !me.data)) return <SignInPrompt text="Sign in to see this climber." cta="Sign in" />;
+  if (me.data && me.data.profileComplete !== true) return <SignInPrompt text="Finish your profile to see this climber." cta="Finish profile" />;
   if (q.isPending) return <Quiet busy>Loading.</Quiet>;
   if (q.isError) return <Retry name="climber" what="Couldn't load this climber." onRetry={() => void q.refetch()} />;
   const p = q.data;

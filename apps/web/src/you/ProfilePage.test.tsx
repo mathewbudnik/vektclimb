@@ -1,16 +1,18 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { DEFAULT_GYM, type ClimberProfile, type Me, type PlayerSession, type Profile, type Progress, type Pyramid, type Sessions } from '@vekt/shared';
+import { DEFAULT_GYM, type ClimberProfile, type Inbox, type Me, type PlayerSession, type Profile, type Progress, type Projects, type Pyramid, type Sessions } from '@vekt/shared';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { climberKey } from '../climber/api';
 import { ClimberView } from '../climber/ClimberScreen';
 import { SheetContext } from '../design/sheetContext';
+import { INBOX_KEY } from '../inbox/useInbox';
 import { PROGRESS_KEY } from '../profile/progress/useProgress';
 import { PROFILE_KEY } from '../profile/useProfile';
+import { PROJECTS_KEY } from '../projects/useProjects';
 import { ME_KEY } from '../session';
 import { SESSIONS_KEY } from '../sessions/useSessions';
-import { FIRST_SESSIONS, ProfileBody, ProfileHeader } from './ProfilePage';
+import { FIRST_SESSIONS, ProfileBody, ProfileHeader, SessionsBody, SessionsHeader } from './ProfilePage';
 
 vi.mock('../gym/useGameOn', () => ({ useGameOn: () => true }));
 
@@ -65,77 +67,84 @@ const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, 
 /** The session list's links, as SheetPages passes them (Show all not opened yet). */
 const NAV = { onSession: () => {}, allSessions: false, onShowAll: () => {} };
 
-describe('my profile', () => {
+describe('my profile: the You sheet', () => {
   const full = () => {
     const qc = client();
     qc.setQueryData(PROGRESS_KEY, PROGRESS);
     qc.setQueryData(SESSIONS_KEY, SESSIONS);
+    qc.setQueryData(PROJECTS_KEY, { open: [{}, {}, {}], sent: [] } as unknown as Projects);
+    qc.setQueryData([...INBOX_KEY, DEFAULT_GYM], { unread: 2, items: [] } as unknown as Inbox);
     return qc;
   };
 
-  it('shows the three numbers, the weeks, the DNA frame, stats, grades and sessions', () => {
+  it('shows the three numbers, the weeks and the DNA frame, then the rows and Settings in its own group', () => {
     const html = render(<ProfileBody {...NAV} />, full());
     const t = text(html);
+    expect(html).toContain('data-you-view');
     // Sends this month: the Dec 14, 10 and 3 sessions (2 + 3 + 4).
-    expect(html).toMatch(/data-profile-stat="month"[^>]*><div class="type-number[^"]*">9</);
-    expect(html).toMatch(/data-profile-stat="hardest"[^>]*><div class="type-number[^"]*">V6</);
-    expect(html).toMatch(/data-profile-stat="walls"[^>]*><div class="type-number[^"]*">2</);
+    expect(html).toMatch(/data-you-stat="month"[^>]*><div class="type-number[^"]*">9</);
+    expect(html).toMatch(/data-you-stat="hardest"[^>]*><div class="type-number[^"]*">V6</);
+    expect(html).toMatch(/data-you-stat="walls"[^>]*><div class="type-number[^"]*">2</);
     expect(t).toContain('Last 8 weeks 2 this week');
-    expect(html).toContain('data-helix-frame');
-    expect(t).toContain('Stats All time');
-    expect(t).toContain('Sends 41');
-    expect(t).toContain('Hardest send First sent Nov 3 · Silver Street V6');
-    expect(t).toContain('Next step V6 · 2 of 5 sends');
-    expect(html).toContain('data-row="grade-0"');
-    expect(t).toContain('Sessions Last 12 weeks');
-    expect(t).toContain('Mon, Dec 14 Silver Street · 2 sends, 1 flash V5');
+    expect([...html.matchAll(/data-you-bar="true" data-sends="(\d+)"/g)].map((m) => m[1])).toEqual(['3', '0', '5', '8', '2', '6', '4', '2']);
+    expect(html).toMatch(/data-helix-frame="true" data-you-helix="true"/);
+    // The rows in the mock-up's order (lab/halftone-map/R7.tsx), with Sessions and Feed for its Lists and Crew.
+    expect([...html.matchAll(/data-row="(you-[a-z]+)"/g)].map((m) => m[1])).toEqual(['you-projects', 'you-sessions', 'you-feed', 'you-inbox', 'you-settings']);
+    expect(t).toContain('Projects 3 Sessions 7 Feed Inbox 2 Settings');
+    // Settings sits in a group of its own.
+    expect(html).toMatch(/data-row="you-inbox".*?<\/button><\/div><div class="mx-4 mt-5[^"]*"><button[^>]*data-row="you-settings"/);
   });
 
-  it(`lists the first ${FIRST_SESSIONS} sessions, then a row for all of them`, () => {
-    const html = render(<ProfileBody {...NAV} />, full());
-    expect([...html.matchAll(/data-row="session-([^"]+)"/g)].map((m) => m[1])).toHaveLength(FIRST_SESSIONS);
-    expect(html).toContain('data-row="session-u-me:sst:2026-12-14"');
-    expect(text(html)).toContain('Show all 7 sessions');
-  });
-
-  it('lists every session, with no Show all row, on a page where Show all was opened', () => {
-    const html = render(<ProfileBody {...NAV} allSessions />, full());
-    expect([...html.matchAll(/data-row="session-([^"]+)"/g)]).toHaveLength(7);
-    expect(html).not.toContain('data-row="sessions-all"');
-  });
-
-  it('leads nowhere parked: no trophies, divisions or crew', () => {
+  it('leaves the sessions, grades and stats to the Sessions page, and leads nowhere parked', () => {
     const t = text(render(<ProfileBody {...NAV} />, full()));
-    for (const word of ['Trophies', 'Divisions', 'Crew', 'Inbox', 'Settings']) expect(t).not.toContain(word);
+    for (const word of ['Trophies', 'Divisions', 'Crew', 'Stats', 'Grades', 'Show all', 'Mon, Dec 14']) expect(t).not.toContain(word);
   });
 
-  it('asks a signed-out climber to sign in, and someone without a profile to finish it', () => {
-    expect(text(render(<ProfileBody {...NAV} />, client(null)))).toContain('Sign in to see your sends, your weeks and your Climber DNA. Sign in');
-    const half = text(render(<ProfileBody {...NAV} />, client({ ...ME, profileComplete: false })));
-    expect(half).toContain('Finish your profile to see your sends. Finish profile');
+  it('styles the DNA from its frame: the style name at 800, Wind it up as a glass pill, never underlined', () => {
+    const html = render(<ProfileBody {...NAV} />, full());
+    const frame = (html.match(/<section data-helix-frame[^>]*class="([^"]+)"/)?.[1] ?? '').replace(/&amp;/g, '&');
+    expect(frame).toContain('[&_[data-dna-style]]:[font-weight:800]');
+    expect(frame).toContain('[&_button.underline]:no-underline');
+    expect(frame).toContain('[&_button.underline]:rounded-full');
+    expect(frame).toContain('[&_button.underline]:[background-color:var(--gk-fill)]');
   });
 
-  it('says it is reading while progress and sessions load', () => {
+  it('asks a signed-out climber to sign in with one pill, and someone without a profile to finish it; Settings stays', () => {
+    const out = render(<ProfileBody {...NAV} />, client(null));
+    expect(text(out)).toContain('Sign in to see your sends, your weeks and your Climber DNA. Sign in Settings');
+    expect(out).toContain('data-you-signed-out');
+    expect(out).toMatch(/data-control="sign-in"[^>]*class="vekt-glass vekt-glass-fill[^"]*rounded-full px-7/);
+    for (const part of ['data-you-stats', 'data-you-chart', 'data-helix-frame', 'data-row="you-projects"']) expect(out).not.toContain(part);
+    const half = render(<ProfileBody {...NAV} />, client({ ...ME, profileComplete: false }));
+    expect(text(half)).toContain('Finish your profile to see your sends. Finish profile Settings');
+    expect(half).toContain('data-you-unfinished');
+    expect(half).not.toContain('data-you-signed-out');
+  });
+
+  it('shows dashes while progress and sessions load', () => {
     const t = text(render(<ProfileBody {...NAV} />, client()));
-    expect(t).toContain('Reading your progress.');
-    expect(t).toContain('Reading your sessions.');
     expect(t).toContain('– Sends this month');
+    expect(t).toContain('– Hardest');
   });
 
-  it('puts the name, gym, level and XP bar in the header', () => {
-    const qc = client();
+  it('puts the name, gym, level and XP bar in the header: the one place the level shows', () => {
+    const qc = full();
     qc.setQueryData(PROFILE_KEY, { level: 7, xp: 4420, xpToNext: 480, titles: ['SLAB II'] } as Profile);
     const html = render(<ProfileHeader collapsed={false} onClose={() => {}} />, qc);
     const t = text(html);
-    // The You sheet's header (R7, mapfirst/YouSheet.tsx): the name as a title (800) at 20 px, so You and Profile read as one header.
+    // R7's You sheet header: the name as a title (800) at 20 px.
     expect(html).toMatch(/<h2 class="type-title truncate text-\[20px\] leading-tight">Mathew<\/h2>/);
+    expect(html).toContain('data-you-header');
     expect(t).toContain('Silver Street');
     expect(html).toContain('data-profile-level="7"');
+    expect(html).toContain('data-you-level="7"');
     expect(t).toContain('Level 7 480 XP to level 8');
     expect(html).toContain('aria-valuenow="63"'); // 820 of 1,300
     expect(t).not.toContain('SLAB'); // titles are removed for now
     expect(html).toContain('data-control="close"');
     expect(html).not.toContain('data-control="back"');
+    // The body has no second level.
+    expect(text(render(<ProfileBody {...NAV} />, qc))).not.toContain('Level');
   });
 
   it('shows the first letter of the name, and the person icon instead of a letter when signed out', () => {
@@ -143,12 +152,53 @@ describe('my profile', () => {
     const out = render(<ProfileHeader collapsed={false} onClose={() => {}} />, client(null));
     expect(out).toMatch(/rounded-full[^"]*font-semibold"><svg/);
     expect(out).toMatch(/<h2 class="type-title truncate text-\[20px\] leading-tight">You<\/h2>/);
+    // A profile not finished has no name yet: the same icon and "You", never an empty circle and a blank title.
+    const unnamed = render(<ProfileHeader collapsed={false} onClose={() => {}} />, client({ ...ME, displayName: '', profileComplete: false }));
+    expect(unnamed).toMatch(/rounded-full[^"]*font-semibold"><svg/);
+    expect(unnamed).toMatch(/<h2 class="type-title truncate text-\[20px\] leading-tight">You<\/h2>/);
   });
 
   it('folds the level row away when the page has scrolled', () => {
     const qc = client();
     qc.setQueryData(PROFILE_KEY, { level: 7, xp: 4420, xpToNext: 480, titles: [] } as unknown as Profile);
     expect(render(<ProfileHeader collapsed onClose={() => {}} />, qc)).toContain('data-collapsed="true"');
+  });
+});
+
+describe('my Sessions page', () => {
+  const full = () => {
+    const qc = client();
+    qc.setQueryData(PROGRESS_KEY, PROGRESS);
+    qc.setQueryData(SESSIONS_KEY, SESSIONS);
+    return qc;
+  };
+
+  it('lists every session of the last 12 weeks, then grades and stats', () => {
+    const html = render(<SessionsBody onSession={() => {}} />, full());
+    const t = text(html);
+    expect(html).toContain('data-you-sessions');
+    expect([...html.matchAll(/data-row="session-([^"]+)"/g)]).toHaveLength(7);
+    expect(html).not.toContain('data-row="sessions-all"');
+    expect(t).toContain('Mon, Dec 14 Silver Street · 2 sends, 1 flash V5');
+    expect(t).toContain('Next step V6 · 2 of 5 sends');
+    expect(html).toContain('data-row="grade-0"');
+    expect(t).toContain('Stats All time');
+    expect(t).toContain('Sends 41');
+    expect(t).toContain('Hardest send First sent Nov 3 · Silver Street V6');
+    expect(t.indexOf('Mon, Dec 14')).toBeLessThan(t.indexOf('Grades'));
+    expect(t.indexOf('Grades')).toBeLessThan(t.indexOf('Stats'));
+  });
+
+  it('says it is reading while progress and sessions load', () => {
+    const t = text(render(<SessionsBody onSession={() => {}} />, client()));
+    expect(t).toContain('Reading your progress.');
+    expect(t).toContain('Reading your sessions.');
+  });
+
+  it('heads the page Sessions, with Back to your profile', () => {
+    const html = render(<SessionsHeader onBack={() => {}} onClose={() => {}} />, client());
+    expect(text(html)).toContain('Sessions Last 12 weeks');
+    expect(html).toContain('aria-label="Back to your profile"');
   });
 });
 
@@ -182,8 +232,23 @@ describe("another climber's profile", () => {
     expect(t).toContain('41 Sends V6 Hardest V4 Best flash');
     expect(t).toContain('Recent sessions');
     expect(html).toContain('data-row="session-u-lena:sst:2026-12-01"');
+    expect(html).toMatch(/data-profile-stat="sends"[^>]*><div class="type-number[^"]*">41</);
     expect(html).not.toContain('data-helix-frame');
-    expect(html).not.toContain('data-profile-chart');
+    expect(html).not.toContain('data-you-chart');
+    expect(html).not.toContain('data-you-view');
+    expect(html).not.toContain('data-row="you-settings"');
+  });
+
+  it(`lists their first ${FIRST_SESSIONS} sessions, then a row for all of them, all of them once opened`, () => {
+    const many = lena();
+    const days = ['2026-12-14', '2026-12-10', '2026-12-03', '2026-11-28', '2026-11-20', '2026-11-12', '2026-11-05'];
+    many.climbing!.sessions = days.map((day) => ({ id: `u-lena:sst:${day}`, gym: 'sst', day, sends: 2, flashes: 1, hardest: 'V5' }));
+    const html = render(<ProfileBody userId="u-lena" {...NAV} />, withLena(many));
+    expect([...html.matchAll(/data-row="session-([^"]+)"/g)]).toHaveLength(FIRST_SESSIONS);
+    expect(text(html)).toContain('Show all 7 sessions');
+    const all = render(<ProfileBody userId="u-lena" {...NAV} allSessions />, withLena(many));
+    expect([...all.matchAll(/data-row="session-([^"]+)"/g)]).toHaveLength(7);
+    expect(all).not.toContain('data-row="sessions-all"');
   });
 
   it('shows Following as plain glass with a check once followed', () => {

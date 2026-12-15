@@ -1,14 +1,16 @@
-// Static renders of the map-first social sheets' bodies (FeedSheet, ProjectsSheet): what each state says and links.
+// Static renders of the map-first social sheets' bodies (FeedSheet, ProjectsSheet, the one session screen): what each
+// state says and links.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { FeedPerson, FeedResponse, ListPage, MyList, Projects, SessionCard, SessionDetail } from '@vekt/shared';
+import { DEFAULT_GYM, type FeedPerson, type FeedResponse, type ListPage, type Me, type MyList, type Projects, type SessionCard, type SessionDetail } from '@vekt/shared';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ListBody } from '../../lists/glass/ListView';
 import { ProjectsBody } from '../../projects/glass/ProjectsBody';
+import { ME_KEY } from '../../session';
 import { feedKey } from '../useFeed';
 import { FeedPosts } from './FeedPosts';
-import { SessionBody } from './SessionView';
+import { SessionBody, SessionHead, sessionWhen } from './SessionView';
 
 const NOW = Date.UTC(2026, 11, 4, 20); // Friday 4 Dec 2026, 14:00 in Houston
 const H = 3_600_000;
@@ -91,6 +93,16 @@ describe('FeedPosts', () => {
     expect(t).toContain('That\'s everything from the last four weeks.');
   });
 
+  it('draws each post as a group of the kit rows, and a climber’s initial goes to their profile (not your own)', () => {
+    const html = render(<FeedPosts meId="me" onOpen={() => {}} onPerson={() => {}} />, feed({ cards: [session(), session({ id: 'me:sst:2026-12-04', own: true, person: person('me', 'Mat') })] }));
+    expect(html).toMatch(/<article data-feed-post="session" data-feed-post-id="lena:sst:2026-12-04"><div class="mx-4 mt-5 [^"]*mx-0! mt-0!"/);
+    expect(html).toContain('vekt-glass-row');
+    expect(html).toMatch(/data-person="lena" aria-label="Open Lena&#x27;s profile"/);
+    expect(html).not.toContain('data-person="me"');
+    // Without somewhere to go, the initial is just an initial.
+    expect(render(<FeedPosts meId="me" onOpen={() => {}} />, feed({ cards: [session()] }))).not.toContain('data-person=');
+  });
+
   it('with nobody followed, says what to do and offers climbers to follow', () => {
     const t = text(render(<FeedPosts meId="me" onOpen={() => {}} />, feed({ suggestions: [person('ana', 'Ana', false)], cards: [session({ person: person('y', 'Gym regular', false) })] })));
     expect(t).toContain("You don't follow anyone yet.");
@@ -129,26 +141,103 @@ const detail = (over: Partial<SessionDetail> = {}): SessionDetail => ({
   ...over,
 });
 
+const SID = 'lena:sst:2026-12-04';
+const ME: Me = { id: 'me', displayName: 'Mat', profileComplete: true, crewId: null } as Me;
+/** A session in the cache, and who is signed in (null: nobody). */
+const withSession =
+  (d: SessionDetail | null, me: Me | null = ME, id = SID) =>
+  (qc: QueryClient) => {
+    qc.setQueryData([...ME_KEY, DEFAULT_GYM], me);
+    qc.setQueryData(['session', id], d);
+  };
+const body = (extra: Partial<Parameters<typeof SessionBody>[0]> = {}, id = SID) => <SessionBody id={id} onClimb={() => {}} onSafety={() => {}} {...extra} />;
+
 describe('SessionBody', () => {
-  it('lists the climbs (a set climb opens, a spray problem does not), Respect and the comments with a field', () => {
-    const html = render(<SessionBody id="lena:sst:2026-12-04" onClimb={() => {}} onSafety={() => {}} />, (qc) => qc.setQueryData(['session', 'lena:sst:2026-12-04'], detail()));
+  it('lists the climbs (a set climb opens, a spray problem only with somewhere to open it), Respect and the comments with a field', () => {
+    const html = render(body(), withSession(detail()));
     const t = text(html);
     expect(t).toContain('2 climbs');
     expect(html).toContain('aria-label="Open the V5 blue on Pearl"');
     expect(t).toContain('Flash');
     expect(t).toContain('Night Shift');
-    expect(html).not.toContain('aria-label="Open the V3');
+    expect(html).not.toContain('aria-label="V3 Night Shift on Spray wall, open the problem"');
     expect(html).toContain('data-respect="on"');
     expect(t).toContain('1 comment');
     expect(t).toContain('Strong send on the blue.');
     expect(html).toContain('data-comment-composer');
+    // The climbs are the kit's rows.
+    expect(html).toMatch(/<button[^>]*data-session-climb="a1"[^>]*class="vekt-glass-row/);
+    const opens = render(body({ onProblem: () => {} }), withSession(detail()));
+    expect(opens).toContain('aria-label="V3 Night Shift on Spray wall, open the problem"');
   });
 
-  it('takes no comments on a private session, and says when the session is gone', () => {
-    const own = text(render(<SessionBody id="me:sst:2026-12-04" onClimb={() => {}} onSafety={() => {}} />, (qc) => qc.setQueryData(['session', 'me:sst:2026-12-04'], detail({ id: 'me:sst:2026-12-04', own: true, private: true, comments: [] }))));
+  it('puts who climbed it first, to their profile; never on your own session', () => {
+    const theirs = render(body({ onPerson: () => {} }), withSession(detail()));
+    expect(theirs).toMatch(/data-row="person"[^>]*aria-label="Open Lena&#x27;s profile"/);
+    expect(text(theirs)).toContain('Lena Climbs V5');
+    const own = render(body({ onPerson: () => {} }, 'me:sst:2026-12-04'), withSession(detail({ id: 'me:sst:2026-12-04', own: true, person: person('me', 'Mat') }), ME, 'me:sst:2026-12-04'));
+    expect(own).not.toContain('data-row="person"');
+  });
+
+  it('says why a send was not scored, and shows its note', () => {
+    const climbs: SessionDetail['climbs'] = [
+      { ascentId: 'a3', climbId: 'c3', clipId: null, at: NOW - 3 * H, grade: 'V3', hold: 'Black', holdHex: null, wall: 'Pearl', flash: false, scored: false, reason: 'stale', note: 'Heel hook on the lip.' },
+      { ascentId: 'a4', climbId: 'c4', clipId: null, at: NOW - 3 * H, grade: 'V2', hold: 'Red', holdHex: null, wall: 'Geo', flash: false, scored: false, reason: 'game_off' },
+    ];
+    const html = render(body(), withSession(detail({ climbs })));
+    const t = text(html);
+    expect(t).toContain('Pearl · logged too late');
+    expect(t).toContain('Heel hook on the lip.');
+    expect(t).toContain('Not scored');
+    expect(html).toContain('data-session-note');
+    expect(html).toMatch(/data-session-climb="a3" data-scored="false"/);
+    // A game-off send is a plain send: nothing was missed.
+    expect(html).toMatch(/data-session-climb="a4" data-scored="true"/);
+  });
+
+  it('gives each of your own set-climb sends a ⋯ for Edit and Delete; none on a spray send or on someone else', () => {
+    const own = render(body({}, 'me:sst:2026-12-04'), withSession(detail({ id: 'me:sst:2026-12-04', own: true, person: person('me', 'Mat') }), ME, 'me:sst:2026-12-04'));
+    expect([...own.matchAll(/data-ascent-menu="([^"]+)"/g)].map((m) => m[1])).toEqual(['a1']);
+    expect(own).toContain('aria-label="More for this send"');
+    expect(render(body(), withSession(detail()))).not.toContain('data-ascent-menu');
+  });
+
+  it('keeps a private session private: the private line, no Respect and no comments; says when the session is gone', () => {
+    const html = render(body({}, 'me:sst:2026-12-04'), withSession(detail({ id: 'me:sst:2026-12-04', own: true, private: true, comments: [] }), ME, 'me:sst:2026-12-04'));
+    const own = text(html);
+    expect(own).toContain('Private. Hidden from the feed.');
     expect(own).toContain('Private sessions take no comments.');
-    const gone = text(render(<SessionBody id="x:sst:2026-12-04" onClimb={() => {}} onSafety={() => {}} />, (qc) => qc.setQueryData(['session', 'x:sst:2026-12-04'], null)));
+    expect(html).toContain('data-session-private');
+    expect(html).not.toContain('data-respect');
+    const gone = text(render(body({}, 'x:sst:2026-12-04'), withSession(null, ME, 'x:sst:2026-12-04')));
     expect(gone).toContain("This session isn't there any more.");
+  });
+
+  it('asks to sign in only when signed out; an unfinished profile is told to finish it', () => {
+    const out = text(render(body(), withSession(detail(), null)));
+    expect(out).toContain('Sign in to see this session. Sign in');
+    const half = text(render(body(), withSession(detail(), { ...ME, profileComplete: false })));
+    expect(half).toContain('Finish your profile to see this session. Finish profile');
+    expect(half).not.toContain('Sign in');
+  });
+});
+
+describe('SessionHead', () => {
+  it('titles the session with its day, where and when under it; shorter beside Back', () => {
+    const root = render(<SessionHead id={SID} onClose={() => {}} onSafety={() => {}} />, withSession(detail()));
+    expect(root).toMatch(/<h2 class="type-title[^"]*">Friday, Dec 4<\/h2>/);
+    expect(text(root)).toContain('Silver Street · 10:00 AM · 1h 40m');
+    expect(root).not.toContain('data-control="back"');
+    const pushed = render(<SessionHead id={SID} onBack={() => {}} backLabel="Back to the feed" onClose={() => {}} onSafety={() => {}} />, withSession(detail()));
+    expect(pushed).toMatch(/<h2 class="type-title[^"]*">Fri, Dec 4<\/h2>/);
+    expect(pushed).toContain('aria-label="Back to the feed"');
+  });
+
+  it('reads the day and gym from the id before the session is in', () => {
+    expect(text(render(<SessionHead id={SID} onClose={() => {}} onSafety={() => {}} />, () => {}))).toContain('Friday, Dec 4 Silver Street');
+    // Each part holds together (no-break spaces): a header too narrow for the line wraps it at a dot.
+    expect(sessionWhen({ gym: 'memorial', startAt: NOW - 4 * H, minutes: null })).toBe('Memorial\u00a0City · 10:00\u00a0AM');
+    expect(sessionWhen({ gym: 'sst', startAt: NOW - 4 * H, minutes: 95 })).toBe('Silver\u00a0Street · 10:00\u00a0AM · 1h\u00a035m');
   });
 });
 

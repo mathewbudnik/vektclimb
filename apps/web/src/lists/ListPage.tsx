@@ -7,7 +7,7 @@ import { gymInfo, holdName, isGymSlug, type ListItem, type ListPage as ListData 
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { dotColours } from '../climb/ClimbScreen';
 import { Frame } from '../design/Frame';
-import { Icon } from '../design/icons';
+import { RemixIcon } from '../design/remixIcons';
 import { pill } from '../design/pill';
 import { ShareNote, useShare } from '../feed/ShareNote';
 import { mapFirstOn } from '../map/mapFirst';
@@ -275,7 +275,7 @@ function BackButton({ go }: { go: (href: string) => void }) {
   const router = useRouter();
   return (
     <button type="button" aria-label="Back" onClick={() => (window.history.length > 1 ? router.history.back() : go('/lists'))} className="vekt-press grid size-11 place-items-center">
-      <Icon name="arrowLeft" className="size-6" />
+      <RemixIcon name="arrowLeft" className="size-6" />
     </button>
   );
 }

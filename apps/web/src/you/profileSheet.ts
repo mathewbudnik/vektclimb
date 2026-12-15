@@ -1,6 +1,5 @@
-// Pure helpers for the glass profile and session sheets (mapfirst/sheets/ProfileSheet.tsx and SessionSheet.tsx).
+// Pure helpers for the glass You, profile and session sheets (mapfirst/sheets/ProfileSheet.tsx, feed/glass/SessionView.tsx).
 import { gymInfo, levelBounds, sessionId, type Best, type ClimberSession, type GymSlug, type PlayerSession, type Progress, type Pyramid } from '@vekt/shared';
-import { holdLook } from '../map/holdLook';
 import { gradePath } from '../profile/progress/gradePath';
 import { triesText } from '../projects/copy';
 
@@ -75,22 +74,9 @@ export function sessionSub(r: SessionRowData): string {
   return `${gymInfo(r.gym).name} · ${line}`;
 }
 
-/** "1 fist bump", "12 fist bumps". */
-export const fistBumps = (n: number): string => plural(n, 'fist bump');
-
 /** "6:12 PM" in the gym's timezone. */
 export const timeOfDay = (at: number, tz: string): string =>
   new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(at).replace(/\s/g, ' ');
-
-/**
- * A grade squircle's fill and text: the hold colour's family on the map's palette, or a quiet glass grey with no colour
- * to read. A black hold gets the map mark's light edge, or it would sink into the dark sheet.
- */
-export function squircleLook(hex: string | null | undefined): { background: string; color: string; boxShadow?: string } {
-  if (!hex || !/^#[0-9a-f]{6}$/i.test(hex)) return { background: 'rgb(255 255 255 / 0.14)', color: '#F2F2F3' };
-  const look = holdLook(hex);
-  return look.family === 'black' ? { background: look.background, color: look.color, boxShadow: `inset 0 0 0 1px ${look.edge}` } : { background: look.background, color: look.color };
-}
 
 /** One plain stat row: a title, the value at the end, and where a best was set under the title. */
 export type StatRow = { key: string; title: string; value: string; sub?: string };

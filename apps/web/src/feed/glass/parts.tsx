@@ -1,23 +1,19 @@
 // Pieces the glass feed and projects sheets share (map-first, 2026-12-14), each taken from the halftone-map mock-up
 // (lab/halftone-map/R7.tsx): the round initial of its You sheet, the grade chip of its climb sheet header (the climb's
-// hold colour from map/holdLook, the marks' palette), its three-column stat strip, and rows that sit in the kit's
-// SheetRows with the kit's row light (design/glass.css .vekt-glass-row). Controls and surfaces are the kit's
-// (design/sheetKit.tsx); nothing here draws its own glass.
+// hold colour from map/holdLook, the marks' palette), its three-column stat strip, and climb rows on the kit's SheetRow
+// in its SheetRows. Controls, rows and surfaces are the kit's (design/sheetKit.tsx); nothing here draws its own glass.
 import { accentFor } from '@vekt/shared';
 import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { boxOf, GlassMenu, type Box, type GlassMenuItem } from '../../design/GlassMenu';
 import { RemixIcon, type RemixName } from '../../design/remixIcons';
-import { GlassTile, rowLight, SheetHeadButton } from '../../design/sheetKit';
+import { GlassTile, SheetHeadButton, SheetRow } from '../../design/sheetKit';
 import { holdLook, type Family } from '../../map/holdLook';
 import { initials } from '../cards/parts';
 import { holdHex } from './feedItems';
 
 /** The map's own accent (the mock-up's turquoise): a sheet that is not about one wall uses it. */
 export const ACCENT = accentFor('turquoise', 'medium');
-
-/** A row's tap target in a SheetRows group: the kit row's classes (its light is the kit's rowLight). */
-export const ROW = 'vekt-glass-row flex w-full cursor-pointer items-center gap-3 px-4 text-left active:bg-white/[0.05]';
 
 const FAMILY_NAME: Record<Family, string> = {
   red: 'Red',
@@ -81,7 +77,11 @@ export function Caption({ children, first = false }: { children: ReactNode; firs
   return <h3 className={`-mb-3 flex items-center gap-2 px-8 text-[13px] font-normal text-[#9A99A2] ${first ? 'pt-2' : 'pt-6'}`}>{children}</h3>;
 }
 
-/** One climb in a group: its grade chip, a title, a quiet second line and value, and a chevron when it opens. */
+/**
+ * One climb in a group: its grade chip, a title, a quiet second line and value. One that opens is the kit's SheetRow
+ * (the chip leading, its chevron). One that doesn't (a spray problem, a list's retired climb) is drawn in the same
+ * row's layout: the kit has no read-only row.
+ */
 export function ClimbRow({
   grade,
   colour,
@@ -95,34 +95,24 @@ export function ClimbRow({
   grade: string;
   colour: string | null | undefined;
   title: string;
-  sub?: string | null;
+  sub?: ReactNode;
   value?: ReactNode;
   onTap?: () => void;
   label?: string;
-  dataAttr?: Record<`data-${string}`, string>;
+  dataAttr?: Record<`data-${string}`, string | boolean | undefined>;
 }) {
-  const body = (
-    <>
-      <GradeChip grade={grade} colour={colour} />
+  const shown = value === null ? undefined : value;
+  const chip = <GradeChip grade={grade} colour={colour} />;
+  if (onTap) return <SheetRow title={title} sub={sub || undefined} value={shown} leading={chip} onTap={onTap} attrs={{ 'aria-label': label, ...dataAttr }} />;
+  return (
+    <div {...dataAttr} className={`flex w-full items-center gap-3 px-4 ${sub ? 'min-h-[60px] py-2' : 'h-[50px]'}`}>
+      {chip}
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[16px]">{title}</span>
-        {sub && <span className="block truncate text-[13px] text-[#9A99A2]">{sub}</span>}
+        {sub && <span className="block text-[13px] text-[#9A99A2]">{sub}</span>}
       </span>
-      {value !== undefined && value !== null && <span className="shrink-0 text-[15px] text-[#9A99A2] tabular-nums">{value}</span>}
-      {onTap && <RemixIcon name="arrowRightS" className="size-5 shrink-0 text-[#6F6E76]" />}
-    </>
-  );
-  const size = sub ? 'min-h-[60px] py-2' : 'h-[50px]';
-  if (!onTap)
-    return (
-      <div {...dataAttr} className={`flex w-full items-center gap-3 px-4 ${size}`}>
-        {body}
-      </div>
-    );
-  return (
-    <button type="button" {...dataAttr} aria-label={label} onClick={onTap} {...rowLight} className={`${ROW} ${size}`}>
-      {body}
-    </button>
+      {shown !== undefined && <span className="shrink-0 text-[15px] text-[#9A99A2] tabular-nums">{shown}</span>}
+    </div>
   );
 }
 
@@ -239,12 +229,13 @@ export function useSheetScroll(path: string): { anchor: RefObject<HTMLDivElement
 
 /**
  * The header of a view pushed inside a sheet (a session, a list, a report): Back, the title in the sheet title's type
- * (800), a quiet line, More when there is one, then Close. The other glass sheets' pushed pages have the same row.
+ * (800), a quiet line, More when there is one, then Close. The other glass sheets' pushed pages have the same row. With
+ * no `onBack` it heads a sheet's first page (a session opened at /session/$id): the same row without Back.
  */
 export function PushedHead({
   title,
   sub,
-  backLabel,
+  backLabel = 'Back',
   onBack,
   onClose,
   more,
@@ -252,21 +243,22 @@ export function PushedHead({
 }: {
   title: string;
   sub?: string;
-  backLabel: string;
-  onBack: () => void;
+  backLabel?: string;
+  onBack?: () => void;
   onClose: () => void;
   more?: ReactNode;
   titleData?: Record<`data-${string}`, string>;
 }) {
   return (
     <div className="flex items-center gap-3 px-5 pt-3 pb-1">
-      <SheetHeadButton name="back" icon="arrowLeftS" label={backLabel} onTap={onBack} />
+      {onBack && <SheetHeadButton name="back" icon="arrowLeftS" label={backLabel} onTap={onBack} />}
       <div className="min-w-0 flex-1">
         {/* A list's name runs to 40 characters: two lines before it cuts, rather than one. */}
         <h2 {...titleData} className="type-title line-clamp-2 break-words">
           {title}
         </h2>
-        {sub && <p className="mt-0.5 truncate text-[15px] text-[#9A99A2]">{sub}</p>}
+        {/* Two lines before it cuts too: a session's gym, time and length beside Back, More and Close. */}
+        {sub && <p className="mt-0.5 line-clamp-2 text-[15px] text-[#9A99A2]">{sub}</p>}
       </div>
       {more}
       <SheetHeadButton name="close" icon="close" label="Close" onTap={onClose} />

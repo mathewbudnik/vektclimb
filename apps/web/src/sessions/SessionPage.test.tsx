@@ -10,6 +10,7 @@ import { SessionView, commentFromSearch, duration, startLabel } from './SessionP
 import { fetchSessionDetail, idFromParam, sessionDetailKey } from './useSessionDetail';
 import { ApiError, ME_KEY } from '../session';
 import { BETA_STATUS_KEY } from '../beta/useBeta';
+import { SheetContext } from '../design/sheetContext';
 
 // These tests cover the game-on wording; useGameOn is false until a gym loads.
 vi.mock('../gym/useGameOn', () => ({ useGameOn: () => true }));
@@ -347,5 +348,34 @@ describe('a spray send on the session page (S5)', () => {
     const html = own(detail().climbs);
     expect(html).toContain('data-ascent-menu');
     expect(html).not.toContain('open the problem');
+  });
+});
+
+// Moved from the retired sessions/SessionSheetPage.test.tsx: the old page (switch off) drops its own chrome in a sheet.
+describe('the old session page inside a sheet', () => {
+  const view = (inSheet: boolean) => {
+    const qc = client();
+    qc.setQueryData(sessionDetailKey(ID), detail());
+    return renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <SheetContext.Provider value={{ inSheet, close: () => {} }}>
+          <SessionView id={ID} go={() => {}} back={<button type="button">Back</button>} />
+        </SheetContext.Provider>
+      </QueryClientProvider>,
+    );
+  };
+
+  it('drops the app bar, back button and share in a sheet', () => {
+    const html = view(true);
+    expect(html).not.toContain('grid-cols-[3rem_1fr_3rem]'); // the Frame's app bar
+    expect(html).not.toContain('>Back<');
+    expect(html).toContain(`data-session-page="${ID}"`);
+  });
+
+  it('keeps them outside one', () => {
+    const html = view(false);
+    expect(html).toContain('grid-cols-[3rem_1fr_3rem]');
+    expect(html).toContain('>Back<');
+    expect(html).toContain('data-session-share');
   });
 });
