@@ -166,8 +166,11 @@ describe('type', () => {
     expect(css).toContain('--font-weight-black: 600;');
   });
 
-  it('has no 700-900 font-weight in tokens.css', () => {
-    expect(css).not.toMatch(/font-weight:\s*[7-9]00/);
+  // But the glass type scale's titles and big numbers, at 800 (owner 2026-12-14, see below).
+  it('has no 700-900 font-weight in tokens.css but .type-title and .type-number at 800', () => {
+    const scale = /\.type-(title|number) \{[^}]*\}/g;
+    expect([...css.matchAll(scale)].map((m) => /font-weight:\s*(\d+)/.exec(m[0])?.[1])).toEqual(['800', '800']);
+    expect(css.replace(scale, '')).not.toMatch(/font-weight:\s*[7-9]00/);
   });
 
   // 200 is the thin VEKT word on the welcome poster (halftone round 2, owner 2026-12-13); nothing else uses it. 800 is the weight of
