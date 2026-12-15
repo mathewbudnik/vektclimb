@@ -1,7 +1,7 @@
 # Where VEKT stands
 
 Read this first when you come back. Update it whenever a task lands or starts.
-Last updated: 2026-12-14.
+Last updated: 2026-12-15.
 
 ## Live now
 
@@ -134,6 +134,7 @@ Checked on the live site at 390 px, signed out: the Log screen and a climb page 
 | Setter plan-a-day redesign: the map in selection, clear zone names, no screens inside screens, a whiteboard-simple day | session `map-and-simplify-the-set` | Waits on the owner's round-4 answers. Direction from 2026-12-11: "an overglorified spreadsheet with buttons". |
 | Momentum business case: pricing research, a business case draft and a what-to-avoid list | `docs/research/momentum-business-case-2026-12-11/` | Drafts, not committed. Waits on Momentum's real spend and a timed reset. A cost story for the director and GMs is drafted from it in `docs/plan/cost-story.md` (session `plan-cost-story`, branch `claude/lucid-hofstadter-d0fd19`, not committed); it waits on facts only the owner has. |
 | Halftone and glass restyle, finishing pass (owner, 2026-12-13): the welcome poster opens once for a new signed-out visitor, real halftone photos (poster, Feed empty state, You, Gym page), gym-name and today's-sends capsules on the map, the round map buttons move clear of the after-send bar, and the photos take an amber wash in the two Momentum accents. Calls made and what is not done: the 2026-12-13 section of `docs/screenshots/restyle-2026-12-13/README.md`. | branch `claude/restyle-finish` | Committed, not pushed. Waits on the owner's look at the screenshots. |
+| Liquid glass swarm, wave 2 (2026-12-15): the glass kit's content gestures, AvatarChip, GradeChip and page spring; the hybrid map floor, Thermal and the camera's missed-lift fix; the log bar over the dock and the queue pill; You and /profile as one sheet; Your take, Report, Block and lists inside the climb sheet; the gym sheet and spray on the kit; account pages and onboarding's ?next=; the setter side on the kit. All behind `?mapfirst=1` except the setter side. A tour of the merged build, 22 stills with a line each, is in `docs/prototypes/glass-2026-12-14/tour/`. | branch `claude/glass-w2-all` (the eight wave-2 branches merged on `claude/glass-all`) | Committed, not pushed. Waits on the owner's look at the tour. Not tried on a real phone. |
 | Plastic setter history import | session `import-plastic-setter-hi` | Holds migration 0042; no commits yet. |
 | TestFlight beta for 5–20 Silver Street climbers. Run sheet `docs/testflight.md` | none | Waits on the owner: Apple Developer enrollment (owner will pay when ready), then App IDs, signing, a .p8 key, App Store Connect. Live sign-in is still off (`apple:false, emailOtp:false`). Cloudflare Email Sending is on hold under the no-paid-services rule. |
 
