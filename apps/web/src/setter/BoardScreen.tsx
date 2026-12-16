@@ -290,7 +290,7 @@ export function BoardScreen() {
   if (!list) {
     return (
       <SetterShell gym={shell} title={`${dayLabel(date, 'weekday')}`} bare>
-        {floor.data ? <MapBoard slug={slug} day={day.data} floor={floor.data} /> : <Note>{floor.isError ? 'The map didn’t load. Reload and try again.' : 'Loading…'}</Note>}
+        {floor.data ? <MapBoard slug={slug} day={day.data} floor={floor.data} ropes={ropes.data} /> : <Note>{floor.isError ? 'The map didn’t load. Reload and try again.' : 'Loading…'}</Note>}
       </SetterShell>
     );
   }

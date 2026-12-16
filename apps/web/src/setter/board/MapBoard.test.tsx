@@ -1,17 +1,175 @@
-import { describe, expect, it } from 'vitest';
-import { dockLine } from './MapBoard';
+import type { ReactNode } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import { projector } from '@vekt/geometry';
+import type { SetterClimb, SetterColor, SetterDay, SetterFloor } from '@vekt/shared';
+import { SetterError } from '../api';
+import { MapBoard, commit, frameOf, nextSpot, sectionMarks, settleLocal, shownOf, type Local } from './MapBoard';
+import { sectionsOf, spotKey, spotsOf, type Spot } from './mapSpots';
 
-describe('the map board dock', () => {
-  const base = { error: null, flash: null, warm: null, mine: 0, empty: 0 };
-  it('leads a setter through the day: take spots, give them a grade and colour, swap', () => {
-    expect(dockLine(base)).toBe('Tap a zone’s name to take four spots');
-    expect(dockLine({ ...base, mine: 4, empty: 4 })).toBe('Tap one of your spots to give it a grade and colour');
-    expect(dockLine({ ...base, mine: 4, empty: 0 })).toBe('Tap two of yours to swap places');
+vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn(), cancelQueries: vi.fn(), setQueryData: vi.fn(), getQueryData: vi.fn() }) }));
+// The map, stood in for: it draws the board's own layer at a fixed view, and every name tag the board gives it.
+vi.mock('../GymFloorMap', () => ({
+  GymFloorMap: ({ layer, nameTag, floor }: { layer: (o: unknown, walls: unknown[]) => { node: ReactNode }; nameTag: (id: string) => { node: ReactNode } | null; floor: SetterFloor }) => (
+    <div data-map>
+      {layer({ view: { k: 1, x: 0, y: 0 }, angle: 0, size: [390, 844] }, floor.walls.map((wall) => ({ wall, height: 10 }))).node}
+      {floor.walls.map((w) => (
+        <span key={w.id} data-tag-of={w.id}>
+          {nameTag(w.id)?.node ?? 'none'}
+        </span>
+      ))}
+    </div>
+  ),
+}));
+
+type DayWall = SetterDay['walls'][number];
+const climb = (id: string, over: Partial<SetterClimb> = {}): SetterClimb => ({
+  id, setId: 's', wallId: 'a', colorId: 'g', grade: 2, status: 1, setterIds: [], tags: [], risk: 0, intensity: 0, complexity: 0, notes: null, name: null,
+  gem: false, benchmark: false, points: null, pin: null, dateSet: null, live: false, stripped: false, version: 1, claimedBy: null, stretch: null, pos: null, ...over,
+});
+const LINE: [number, number][] = [[0, 0], [240, 0]];
+const wall = (climbs: SetterClimb[], stretches: DayWall['stretches']): DayWall => ({
+  id: 'a', name: 'Zone 7', structure: 'Zones', wallOrder: 1, stretchSize: 4, targets: null, stretches, set: { id: 's', status: 'pending', climbs }, otherPending: null,
+  live: [], ageDays: null, rotationWeeks: 6,
+});
+const pool = (n: number) => Array.from({ length: n }, (_, i) => climb(`p${i}`, { grade: i }));
+const mine = (id: string, stretch: number, pos: number, over: Partial<SetterClimb> = {}) => climb(id, { claimedBy: 'me', stretch, pos, colorId: 'r', grade: 3, ...over });
+
+describe('a write on the board', () => {
+  it('re-reads the day after it lands, and only then', async () => {
+    const order: string[] = [];
+    const onFail = vi.fn();
+    await commit(async () => void order.push('write'), { onFail, refresh: async () => void order.push('read') });
+    expect(order).toEqual(['write', 'read']);
+    expect(onFail).not.toHaveBeenCalled();
   });
-  it('puts a refusal first, then what just happened, then a warm note', () => {
-    const all = { error: 'Every spot on Zone 7 is taken.', flash: 'Swapped places', warm: 'Orange next to red: both warm', mine: 4, empty: 0 };
-    expect(dockLine(all)).toBe('Every spot on Zone 7 is taken.');
-    expect(dockLine({ ...all, error: null })).toBe('Swapped places');
-    expect(dockLine({ ...all, error: null, flash: null })).toBe('Orange next to red: both warm');
+
+  it('a stale write puts the chip back: it shakes, the day re-reads and the chip shows the winner’s grade and colour, with no message', async () => {
+    const at = { wallId: 'a', stretch: 0, pos: 0 };
+    const k = spotKey(at);
+    const before: Spot = { ...at, climb: mine('c', 0, 0, { grade: 3, colorId: 'g' }), holder: 'me', at: [0, 0] };
+    // This setter taps V6 red: the chip shows it at once, while the write is out.
+    const tapped: Local = { grade: 6, colorId: 'r' };
+    let local: Record<string, Local> = { [k]: tapped };
+    expect(shownOf(before, local[k])).toEqual({ grade: 6, colorId: 'r', done: false });
+    // Someone else changed it to V4 blue a moment before: the write is refused as stale.
+    let server = before;
+    const shook: string[] = [];
+    const result = await commit(
+      async () => {
+        throw new SetterError(409, 'stale');
+      },
+      {
+        onFail: () => {
+          local = settleLocal(local, k);
+          shook.push(k);
+        },
+        refresh: async () => {
+          server = { ...before, climb: mine('c', 0, 0, { grade: 4, colorId: 'b', version: 2 }) };
+        },
+      },
+    );
+    expect(result).toBeUndefined();
+    expect(shook).toEqual([k]);
+    expect(shownOf(server, local[k])).toEqual({ grade: 4, colorId: 'b', done: false });
+  });
+
+  it('clears a chip’s local values after its write only if nothing newer was tapped meanwhile', () => {
+    const first: Local = { grade: 2, colorId: 'r' };
+    const newer: Local = { grade: 5, colorId: 'r' };
+    expect(settleLocal({ k: first }, 'k', first)).toEqual({});
+    expect(settleLocal({ k: newer }, 'k', first)).toEqual({ k: newer });
+  });
+});
+
+describe('what a chip shows', () => {
+  const s: Spot = { wallId: 'a', stretch: 0, pos: 0, climb: mine('c', 0, 0, { status: 5 }), holder: 'me', at: [0, 0] };
+  it('is the saved climb, with a tapped grade or colour over it', () => {
+    expect(shownOf(s)).toEqual({ grade: 3, colorId: 'r', done: true });
+    expect(shownOf(s, { grade: 8 })).toEqual({ grade: 8, colorId: 'r', done: true });
+    expect(shownOf({ ...s, climb: null }, { grade: 1 })).toEqual({ grade: 1, colorId: null, done: false });
+  });
+});
+
+describe('the next spot after a colour lands', () => {
+  const w = wall([mine('a0', 0, 0), mine('a2', 0, 2, { colorId: null }), ...pool(6)], [{ n: 0, staffId: 'me' }, { n: 1, staffId: 'jo' }]);
+  const spots = spotsOf(w, LINE);
+  const key = (pos: number, stretch = 0) => spotKey({ wallId: 'a', stretch, pos });
+  it('is your next spot along the wall with no grade or no colour, coming round to the start', () => {
+    expect(nextSpot(spots, key(0), 'me', (s) => shownOf(s))).toBe(key(1));
+    expect(nextSpot(spots, key(3), 'me', (s) => shownOf(s))).toBe(key(1));
+    // a spot painted a moment ago (its local values) counts as done
+    const local: Record<string, Local> = { [key(1)]: { grade: 2, colorId: 'b' } };
+    expect(nextSpot(spots, key(1), 'me', (s) => shownOf(s, local[spotKey(s)]))).toBe(key(2));
+  });
+  it('is nothing when all yours are graded and coloured', () => {
+    const full = wall([0, 1, 2, 3].map((p) => mine(`m${p}`, 0, p)), [{ n: 0, staffId: 'me' }]);
+    expect(nextSpot(spotsOf(full, LINE), key(0), 'me', (s) => shownOf(s))).toBeNull();
+  });
+});
+
+describe('sections on the wall', () => {
+  const w = wall(pool(12), [{ n: 0, staffId: 'me' }, { n: 1, staffId: null }, { n: 2, staffId: 'jo' }]);
+  const spots = spotsOf(w, LINE);
+  const marks = sectionMarks(sectionsOf(w, spots), (s) => ({ x: s.at[0], y: 100, h: 20 }), 'me', () => 'JR');
+  it('labels each section under its boulders: You, Open or the holder’s initials', () => {
+    expect(marks.labels.map((l) => [l.n, l.kind, l.text])).toEqual([
+      [0, 'you', 'You'],
+      [1, 'open', 'Open'],
+      [2, 'them', 'JR'],
+    ]);
+    expect(marks.labels[0]!.x).toBe((spots[0]!.at[0] + spots[3]!.at[0]) / 2);
+    expect(marks.labels[0]!.y).toBeGreaterThan(110);
+  });
+  it('draws a divider between neighbouring sections, halfway between them', () => {
+    expect(marks.dividers.map((d) => d.x)).toEqual([(spots[3]!.at[0] + spots[4]!.at[0]) / 2, (spots[7]!.at[0] + spots[8]!.at[0]) / 2]);
+  });
+});
+
+describe('framing a long wall', () => {
+  // 24 spots 10 units apart along x: at 27 px a gap, the whole wall is far wider than a phone.
+  const long = Array.from({ length: 24 }, (_, i): Spot => ({ wallId: 'a', stretch: Math.floor(i / 4), pos: i % 4, climb: null, holder: null, at: [i * 10, 0] }));
+  const frame = (anchor: number[]) => frameOf(long, anchor.map((i) => spotKey(long[i]!)), Math.PI / 2, [390, 500])!;
+  it('zooms in until the chips are 24 px wide, and opens on your section', () => {
+    const f = frame([12, 13, 14, 15]);
+    const xs = f.points.map((p) => p[0]);
+    expect(f.points.length).toBeLessThan(long.length);
+    expect(xs).toContain(120);
+    expect(xs).toContain(150);
+    // on screen the room between two chips is 27 px at that zoom, which leaves a 24 px chip
+    const proj = projector({ angle: Math.PI / 2 });
+    const [a, b] = [proj(0, 0), proj(10, 0)];
+    expect(Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]) * (31 / 20)) * f.atLeast).toBeCloseTo(27);
+    // and what it frames fits across the phone at that zoom
+    const ends = [proj(Math.min(...xs), 0), proj(Math.max(...xs), 0)];
+    expect(Math.abs(ends[0]![0] - ends[1]![0]) * f.atLeast).toBeLessThanOrEqual(390 - 48);
+  });
+  it('opens on the start of the wall when you hold nothing there', () => {
+    expect(frame([0, 1, 2, 3]).points[0]).toEqual([0, 0]);
+  });
+  it('frames the whole wall when it fits', () => {
+    const short = long.slice(0, 5);
+    expect(frameOf(short, [spotKey(short[0]!)], Math.PI / 2, [390, 500])!.points).toHaveLength(5);
+  });
+});
+
+describe('the map board', () => {
+  const colour = (id: string, name: string): SetterColor => ({ id, name, hex: '#888888', hex2: null, gradeStart: null, gradeEnd: null, sort: 0, family: 'cool' });
+  const day = {
+    date: '2026-12-16', rev: 'r1', me: 'me', targets: null, maxGrade: 10, colors: [colour('r', 'Red'), colour('o', 'Orange')], clashes: [], names: { me: 'Max Tran', jo: 'Jo Reyes' }, warnings: [],
+    staff: [{ id: 'me', email: 'm@t', name: 'Max Tran', role: 'setter', joined: true, mark: 0 }, { id: 'jo', email: 'j@t', name: 'Jo Reyes', role: 'setter', joined: true, mark: 1 }],
+    walls: [wall([mine('a', 0, 0, { colorId: 'r' }), mine('b', 0, 1, { colorId: 'o' }), ...pool(6)], [{ n: 0, staffId: 'me' }, { n: 1, staffId: 'jo' }])],
+  } as unknown as SetterDay;
+  const floor = { walls: [{ id: 'a', name: 'Zone 7', polyline: LINE, parts: null, labelAt: [0, 0] }], floorLines: [] } as unknown as SetterFloor;
+  const out = renderToStaticMarkup(<MapBoard slug="sst" day={day} floor={floor} />);
+  it('draws every boulder on the wall line', () => {
+    expect(out.match(/data-spot="/g)).toHaveLength(8);
+  });
+  it('has no dock line, no warm dots and no initials by the wall’s name', () => {
+    expect(out).not.toContain('data-dock');
+    expect(out).not.toContain('data-warm-dot');
+    expect(out).not.toContain('data-initials');
+    expect(out).toContain('data-tag-of="a">none<');
+    expect(out).not.toMatch(/Tap |swap|warm/i);
   });
 });

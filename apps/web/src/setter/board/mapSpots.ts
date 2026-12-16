@@ -1,6 +1,7 @@
 // The numbers behind the map board (docs/plan/setter-map-board.md): each lit zone's spots along its wall line, who holds
-// them, warm colours side by side, and what tapping two of your own does. Pure; MapBoard only draws it.
-import { placeInSections, type SetterClimb, type SetterColor, type SetterDay } from '@vekt/shared';
+// them, its sections, which pool slot a painted spot takes, and which sections go back. Pure; MapBoard only draws it.
+import { SETTER_STATUS, placeInSections, type SetterClimb, type SetterColor, type SetterDay } from '@vekt/shared';
+import { poolOf } from './board';
 
 export type DayWall = SetterDay['walls'][number];
 type Pt = [number, number];
@@ -11,21 +12,6 @@ export function initialsOf(name: string): string {
   if (words.length === 0) return '?';
   if (words.length === 1) return words[0]!.slice(0, 1).toUpperCase() + words[0]!.slice(1, 2).toLowerCase();
   return (words[0]![0]! + words[words.length - 1]![0]!).toUpperCase();
-}
-
-/**
- * Each setter's own colour (owner 2026-12-15): muted, mid-light tones, well away from every hold colour (red, orange,
- * yellow, pink, blue, green, purple, black, white, salmon, teal, grey), so a setter's ring never reads as a climb.
- */
-// Ordered so setters numbered one after another get tones far apart (straw, steel, orchid, sage, clay, ...).
-export const SETTER_TONES: readonly string[] = ['#D8C98F', '#8FA6D2', '#C99CC4', '#93B78C', '#B88A6C', '#A9C4C9', '#D3A7A0', '#A79CD6', '#B4B886', '#8C9AA8'];
-
-/** A setter's tone: their kept number (setter_staff.mark), else one worked out from their id. */
-export function toneOf(staff: { id: string; mark?: number | null }): string {
-  if (staff.mark != null) return SETTER_TONES[((staff.mark % SETTER_TONES.length) + SETTER_TONES.length) % SETTER_TONES.length]!;
-  let h = 0;
-  for (const ch of staff.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return SETTER_TONES[h % SETTER_TONES.length]!;
 }
 
 /** A place on a zone's wall: the climb in it (null while nobody has given it a grade and colour) and who holds its stretch. */
@@ -58,43 +44,33 @@ export function spotsOf(w: DayWall, line: Pt[]): Spot[] {
   return out;
 }
 
-/** The lowest stretch nobody holds that still has a spot in it, or null when every spot of the zone is taken. */
-export function nextOpenStretch(w: DayWall): number | null {
-  const size = Math.max(1, w.stretchSize);
-  const slots = live(w).length;
-  for (let n = 0; n < stretchCountOf(w); n++) {
-    if (n * size >= slots) break;
-    if (!w.stretches.some((s) => s.n === n && s.staffId)) return n;
-  }
-  return null;
-}
-
-/** Spots side by side (wall order, any setter) whose climbs are both warm. Black is neutral, so it never counts. */
-export function warmPairs(spots: Spot[], familyOf: (colorId: string | null) => SetterColor['family'] | undefined): [Spot, Spot][] {
-  const out: [Spot, Spot][] = [];
-  for (let i = 1; i < spots.length; i++) {
-    const [a, b] = [spots[i - 1]!, spots[i]!];
-    if (a.climb && b.climb && familyOf(a.climb.colorId) === 'warm' && familyOf(b.climb.colorId) === 'warm') out.push([a, b]);
+/** A wall's sections, one per stretch that has a spot, in wall order: who holds it and its first and last spot. */
+export function sectionsOf(w: DayWall, spots: Spot[]): { n: number; holder: string | null; from: Spot; to: Spot }[] {
+  const out: { n: number; holder: string | null; from: Spot; to: Spot }[] = [];
+  for (const s of spots) {
+    const last = out[out.length - 1];
+    if (last?.n === s.stretch) last.to = s;
+    else out.push({ n: s.stretch, holder: w.stretches.find((x) => x.n === s.stretch)?.staffId ?? null, from: s, to: s });
   }
   return out;
 }
 
-/** The pair's one-line note: the later one next to the earlier, "Orange next to red: both warm". */
-export function warmLine(a: Spot, b: Spot, nameOf: (colorId: string | null) => string): string {
-  const later = nameOf(b.climb?.colorId ?? null).toLowerCase();
-  const earlier = nameOf(a.climb?.colorId ?? null).toLowerCase();
-  return `${later.charAt(0).toUpperCase()}${later.slice(1)} next to ${earlier}: both warm`;
-}
+/** The pool slot an empty spot takes when it is painted: the first planned at that grade, else the easiest left. */
+export const slotFor = (w: DayWall, grade: number | null): SetterClimb | undefined => {
+  const pool = poolOf(w);
+  return pool.find((c) => c.grade === grade) ?? pool[0];
+};
 
-/**
- * What tapping your boulder `a` and then spot `b` does. Only another boulder of yours swaps (an empty spot of yours is
- * picked instead, to be given its own grade and colour): in the same stretch, `move` (the worker swaps the two places);
- * in another stretch or zone, `swap` (grade and colour trade over). Anything else, nothing.
- */
-export function swapPlan(a: SetterClimb, b: Spot, me: string): { kind: 'move'; pos: number } | { kind: 'swap'; with: SetterClimb } | null {
-  if (!b.climb || b.climb.id === a.id || b.climb.claimedBy !== me) return null;
-  if (b.wallId === a.wallId && b.stretch === a.stretch) return { kind: 'move', pos: b.pos };
-  return { kind: 'swap', with: b.climb };
+/** Whether any boulder in stretch `n` of the wall is marked finished: such a section is never given back. */
+export const finishedIn = (w: DayWall, n: number): boolean => live(w).some((c) => c.stretch === n && c.status >= SETTER_STATUS.COMPLETE);
+
+/** The sections `me` holds today, on any wall still being set, that go back when they take `keep`: those with nothing finished. */
+export function toGiveBack(day: Pick<SetterDay, 'walls'>, me: string, keep: { wallId: string; n: number }): { setId: string; n: number }[] {
+  return day.walls.flatMap((w) =>
+    w.set?.status === 'pending'
+      ? w.stretches.filter((s) => s.staffId === me && !(w.id === keep.wallId && s.n === keep.n) && !finishedIn(w, s.n)).map((s) => ({ setId: w.set!.id, n: s.n }))
+      : [],
+  );
 }
 
 /** Hold colours on the board, with yellow a clear lemon and orange a deep orange so the two never read alike. */
@@ -104,6 +80,13 @@ export function boardHex(c: Pick<SetterColor, 'name' | 'hex'>): string {
   if (name === 'orange') return '#F2620F';
   return c.hex;
 }
+
+/** Dark hold colours (black) get a white edge and white text, so a black boulder never looks like an empty spot. */
+export const isDark = (hex: string): boolean => {
+  const n = parseInt(hex.replace('#', '').slice(0, 6), 16);
+  if (Number.isNaN(n)) return false;
+  return 0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255) < 60;
+};
 
 /** The tray's colours: warm first, then cool, then black and white (the neutrals), each group in the gym's own order. */
 export function trayColors(colors: SetterColor[]): { warm: SetterColor[]; rest: SetterColor[] } {

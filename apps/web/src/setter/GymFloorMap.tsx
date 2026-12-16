@@ -85,6 +85,11 @@ type Props = {
   focusInset?: [number, number, number, number];
   /** Where a picked wall is framed, the same way (default: the whole map, less a small margin). */
   wallInset?: [number, number, number, number];
+  /**
+   * The map board: the part of the picked wall to frame when it is picked (plan points along it) and how close at least
+   * (px per projected unit), so a long wall opens close enough to read every grade. Default: the whole wall.
+   */
+  wallFocus?: { points: [number, number][]; atLeast: number } | null;
 };
 
 type AgeTone = 'none' | 'orange' | 'red';
@@ -624,7 +629,7 @@ export function overlayLayout(
   return { labels: placeLabels(labels, 1, taken, within), dots };
 }
 
-function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, selectedWallId = null, selectedClimbId = null, onClimb, chips = true, ageToneOf, whoOf, focus, now = Date.now(), className = '', nameTag, layer, onBare, focusInset, wallInset }: Props & { climber: GymPayload }) {
+function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, selectedWallId = null, selectedClimbId = null, onClimb, chips = true, ageToneOf, whoOf, focus, now = Date.now(), className = '', nameTag, layer, onBare, focusInset, wallInset, wallFocus }: Props & { climber: GymPayload }) {
   const reduced = useReducedMotion() ?? false;
   // The climber map's walls that the setter's floor has (it leaves retired walls out), with their climbs: a wall with
   // none up recedes, as on the climber map. The map draws no chips of its own here (rowMarks, chipsOff); the setter's
@@ -651,7 +656,10 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
     return () => ro.disconnect();
   }, []);
   // A picked wall: the camera glides to it (again once the map area has its new height). Let go: back to the whole gym.
+  // The part of it to frame is read when the wall is picked, not watched: a re-read of the day never moves the camera.
   const was = useRef<string | null>(null);
+  const part = useRef(wallFocus);
+  part.current = wallFocus;
   useEffect(() => {
     const before = was.current;
     was.current = selectedWallId;
@@ -662,7 +670,8 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
     const about = focus ? payload.walls.filter((w) => focus.has(w.id)) : [];
     const frameAbout = () =>
       m.toWalls(about, focusInset ? [focusInset[0], focusInset[1], size[0] - focusInset[2], size[1] - focusInset[3]] : [size[0] * 0.22, size[1] * 0.3, size[0] * 0.78, size[1] * 0.88]);
-    if (wall) m.toWalls([wall], wallInset ? [wallInset[0], wallInset[1], size[0] - wallInset[2], size[1] - wallInset[3]] : [28, 64, size[0] - 28, size[1] - 28]);
+    const rect: [number, number, number, number] = wallInset ? [wallInset[0], wallInset[1], size[0] - wallInset[2], size[1] - wallInset[3]] : [28, 64, size[0] - 28, size[1] - 28];
+    if (wall) m.toWalls(part.current ? [{ ...wall, polyline: part.current.points, parts: null }] : [wall], rect, part.current?.atLeast);
     else if (about.length) frameAbout();
     else if (before) m.home();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the inset is a constant of the caller's

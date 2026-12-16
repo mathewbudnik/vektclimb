@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SetterClimb, SetterColor, SetterDay } from '@vekt/shared';
-import { SETTER_TONES, boardHex, initialsOf, nextOpenStretch, spotsOf, swapPlan, toneOf, trayColors, warmLine, warmPairs } from './mapSpots';
+import { boardHex, finishedIn, initialsOf, sectionsOf, slotFor, spotsOf, toGiveBack, trayColors } from './mapSpots';
 
 type DayWall = SetterDay['walls'][number];
 const LINE: [number, number][] = [[0, 0], [160, 0]];
@@ -16,9 +16,6 @@ const wall = (climbs: SetterClimb[], stretches: DayWall['stretches'], over: Part
   live: [], ageDays: null, rotationWeeks: 6, ...over,
 });
 const colour = (id: string, name: string, family: SetterColor['family'], sort = 0): SetterColor => ({ id, name, hex: '#123456', hex2: null, gradeStart: null, gradeEnd: null, sort, family });
-const COLORS = [colour('r', 'Red', 'warm'), colour('o', 'Orange', 'warm'), colour('b', 'Blue', 'cool'), colour('k', 'Black', 'neutral')];
-const family = (id: string | null) => COLORS.find((c) => c.id === id)?.family;
-const nameOf = (id: string | null) => COLORS.find((c) => c.id === id)?.name ?? 'unpainted';
 
 describe('initialsOf', () => {
   it('takes first and last name, and two letters of a one-word name', () => {
@@ -26,18 +23,6 @@ describe('initialsOf', () => {
     expect(initialsOf('mary van der berg')).toBe('MB');
     expect(initialsOf('Juliana')).toBe('Ju');
     expect(initialsOf('  ')).toBe('?');
-  });
-});
-
-describe('toneOf', () => {
-  it('uses the kept number, wrapping past the palette, and a steady tone without one', () => {
-    expect(toneOf({ id: 'x', mark: 0 })).toBe(SETTER_TONES[0]);
-    expect(toneOf({ id: 'x', mark: SETTER_TONES.length + 2 })).toBe(SETTER_TONES[2]);
-    expect(toneOf({ id: 'abc' })).toBe(toneOf({ id: 'abc', mark: null }));
-    expect(SETTER_TONES).toContain(toneOf({ id: 'abc' }));
-  });
-  it('keeps ten tones apart from each other', () => {
-    expect(new Set(SETTER_TONES).size).toBe(10);
   });
 });
 
@@ -64,45 +49,6 @@ describe('spotsOf', () => {
   });
 });
 
-describe('nextOpenStretch', () => {
-  it('is the lowest stretch nobody holds, and null once every spot is taken', () => {
-    expect(nextOpenStretch(wall(pool(9), [{ n: 0, staffId: 'a' }, { n: 1, staffId: null }, { n: 2, staffId: null }]))).toBe(1);
-    expect(nextOpenStretch(wall(pool(9), [{ n: 0, staffId: 'a' }, { n: 1, staffId: 'b' }, { n: 2, staffId: 'c' }]))).toBeNull();
-    expect(nextOpenStretch(wall(pool(5), []))).toBe(0);
-  });
-});
-
-describe('warmPairs', () => {
-  it('flags warm next to warm across two setters, and never black', () => {
-    const w = wall([held('a', 'r', 'me', 0, 2), held('b', 'o', 'me', 0, 3), held('c', 'r', 'jo', 1, 0), held('d', 'k', 'jo', 1, 1), held('e', 'r', 'jo', 1, 2)], [{ n: 0, staffId: 'me' }, { n: 1, staffId: 'jo' }]);
-    const pairs = warmPairs(spotsOf(w, LINE), family);
-    expect(pairs.map(([a, b]) => [a.climb!.id, b.climb!.id])).toEqual([['a', 'b'], ['b', 'c']]);
-    expect(warmLine(pairs[0]![0], pairs[0]![1], nameOf)).toBe('Orange next to red: both warm');
-  });
-  it('skips an empty spot between two warm ones', () => {
-    const w = wall([...pool(1), held('a', 'r', 'me', 0, 0), held('b', 'o', 'me', 0, 2)], [{ n: 0, staffId: 'me' }]);
-    expect(warmPairs(spotsOf(w, LINE), family)).toEqual([]);
-  });
-});
-
-describe('swapPlan', () => {
-  const mine = held('a', 'r', 'me', 0, 0);
-  const spot = (over: Partial<Parameters<typeof swapPlan>[1]>) => ({ wallId: 'a', stretch: 0, pos: 1, climb: null, holder: 'me', at: [0, 0] as [number, number], ...over });
-  it('swaps places with your boulder in the same stretch (a move), never with an empty spot', () => {
-    expect(swapPlan(mine, spot({ climb: held('b', 'o', 'me', 0, 1) }), 'me')).toEqual({ kind: 'move', pos: 1 });
-    expect(swapPlan(mine, spot({ pos: 3 }), 'me')).toBeNull();
-  });
-  it('swaps grade and colour with your boulder in another stretch or zone', () => {
-    const other = held('b', 'o', 'me', 2, 0, { wallId: 'z' });
-    expect(swapPlan(mine, spot({ wallId: 'z', stretch: 2, pos: 0, climb: other }), 'me')).toEqual({ kind: 'swap', with: other });
-  });
-  it('does nothing with someone else’s spot, your empty spot in another stretch, or itself', () => {
-    expect(swapPlan(mine, spot({ holder: 'jo' }), 'me')).toBeNull();
-    expect(swapPlan(mine, spot({ stretch: 1 }), 'me')).toBeNull();
-    expect(swapPlan(mine, spot({ pos: 0, climb: mine }), 'me')).toBeNull();
-  });
-});
-
 describe('colours', () => {
   it('draws yellow as lemon and orange as deep orange, others as the gym has them', () => {
     expect(boardHex({ name: 'Yellow', hex: '#F2D13A' })).toBe('#F7E23B');
@@ -113,5 +59,50 @@ describe('colours', () => {
     const t = trayColors([colour('w', 'White', 'neutral', 9), colour('b', 'Blue', 'cool', 3), colour('r', 'Red', 'warm', 4), colour('k', 'Black', 'neutral', 7), colour('y', 'Yellow', 'warm', 0)]);
     expect(t.warm.map((c) => c.name)).toEqual(['Yellow', 'Red']);
     expect(t.rest.map((c) => c.name)).toEqual(['Blue', 'Black', 'White']);
+  });
+});
+
+describe('sectionsOf', () => {
+  it('gives one section per stretch, in wall order, with its holder and its first and last spot', () => {
+    const w = wall([...pool(7), held('m', 'r', 'me', 0, 1)], [{ n: 0, staffId: 'me' }, { n: 1, staffId: null }]);
+    const secs = sectionsOf(w, spotsOf(w, LINE));
+    expect(secs.map((s) => [s.n, s.holder, [s.from.stretch, s.from.pos], [s.to.stretch, s.to.pos]])).toEqual([
+      [0, 'me', [0, 0], [0, 3]],
+      [1, null, [1, 0], [1, 3]],
+    ]);
+  });
+  it('leaves out a stretch with no spot in it', () => {
+    const w = wall(pool(4), [{ n: 0, staffId: 'jo' }, { n: 1, staffId: 'me' }]);
+    expect(sectionsOf(w, spotsOf(w, LINE)).map((s) => [s.n, s.holder])).toEqual([[0, 'jo']]);
+  });
+});
+
+describe('slotFor', () => {
+  it('takes the pool slot planned at the painted grade', () => {
+    const w = wall([climb('a', 'g', 2), climb('b', 'g', 5), climb('c', 'g', 5), held('m', 'r', 'me', 0, 0, { grade: 5 })], [{ n: 0, staffId: 'me' }]);
+    expect(slotFor(w, 5)?.id).toBe('b');
+  });
+  it('falls back to the easiest slot left, and to nothing when the pool is empty', () => {
+    const w = wall([climb('a', 'g', 4), climb('b', 'g', 1)], []);
+    expect(slotFor(w, 9)?.id).toBe('b');
+    expect(slotFor(w, null)?.id).toBe('b');
+    expect(slotFor(wall([held('m', 'r', 'me', 0, 0)], []), 3)).toBeUndefined();
+  });
+});
+
+describe('giving a section back', () => {
+  const me = (stretches: DayWall['stretches'], climbs: SetterClimb[], over: Partial<DayWall> = {}) => wall(climbs, stretches, over);
+  it('knows a stretch with a finished boulder in it', () => {
+    const w = me([{ n: 0, staffId: 'me' }, { n: 1, staffId: 'me' }], [held('a', 'r', 'me', 0, 0, { status: 5 }), held('b', 'r', 'me', 1, 0)]);
+    expect(finishedIn(w, 0)).toBe(true);
+    expect(finishedIn(w, 1)).toBe(false);
+  });
+  it('gives back every other section you hold today that has nothing finished, on any wall', () => {
+    const a = me([{ n: 0, staffId: 'me' }, { n: 1, staffId: 'me' }, { n: 2, staffId: 'jo' }], [held('x', 'r', 'me', 1, 0, { status: 5 }), ...pool(8)]);
+    const b = me([{ n: 0, staffId: 'me' }], pool(4), { id: 'b', set: { id: 'sb', status: 'pending', climbs: pool(4) } });
+    const done = me([{ n: 0, staffId: 'me' }], pool(4), { id: 'c', set: { id: 'sc', status: 'current', climbs: pool(4) } });
+    const day = { walls: [a, b, done] } as unknown as SetterDay;
+    expect(toGiveBack(day, 'me', { wallId: 'b', n: 0 })).toEqual([{ setId: 's', n: 0 }]);
+    expect(toGiveBack(day, 'me', { wallId: 'a', n: 2 })).toEqual([{ setId: 's', n: 0 }, { setId: 'sb', n: 0 }]);
   });
 });

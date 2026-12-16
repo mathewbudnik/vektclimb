@@ -56,7 +56,8 @@
   }
 }
 
-/* Start the day, when the plan or a strip is refused: a short side-to-side shake of the tile. */
+/* Start the day, when the plan or a strip is refused, and a boulder or section on the map board whose write is refused
+   (or Finished pressed too early): a short side-to-side shake. */
 @keyframes vekt-shake {
   20%, 60% { transform: translateX(-6px); }
   40%, 80% { transform: translateX(6px); }
@@ -66,6 +67,26 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .vekt-shake {
+    animation: none;
+  }
+}
+
+/* The map board: an open section breathes while you hold none; a boulder's tick pops in when it is marked finished. */
+@keyframes vekt-breathe {
+  50% { opacity: 0.4; }
+}
+.vekt-breathe {
+  animation: vekt-breathe 2.2s ease-in-out infinite;
+}
+@keyframes vekt-pop {
+  from { transform: scale(0); }
+}
+.vekt-pop {
+  animation: vekt-pop 500ms cubic-bezier(0.3, 1.9, 0.45, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .vekt-breathe,
+  .vekt-pop {
     animation: none;
   }
 }
