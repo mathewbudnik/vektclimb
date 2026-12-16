@@ -65,12 +65,13 @@ const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n
 /**
  * Zoom runs from the gym fitting the screen (`limits.min` overrides that) to one 60-unit wall
  * filling the short side. The middle of the screen stays inside the world box, so the gym can
- * never be panned off. `world` is the projected world box at `c.angle`.
+ * never be panned off. `world` is the projected world box at `c.angle`. `limits.nearest` lets the zoom come at least that
+ * near (an opened wall whose boulders need it).
  */
-export function clampCamera(c: Camera, world: Box, screen: [number, number], limits: { min?: number; max?: number } = {}): Camera {
+export function clampCamera(c: Camera, world: Box, screen: [number, number], limits: { min?: number; max?: number; nearest?: number } = {}): Camera {
   const fit = Math.min(screen[0] / (world[2] - world[0]), screen[1] / (world[3] - world[1]));
   const min = limits.min ?? fit;
-  const max = Math.max(min, limits.max ?? Math.min(screen[0], screen[1]) / WALL_UNITS);
+  const max = Math.max(min, limits.nearest ?? 0, limits.max ?? Math.min(screen[0], screen[1]) / WALL_UNITS);
   const k = clamp(c.k, min, max);
   const [px, py] = projector({ angle: c.angle })(c.cx, c.cy);
   const x = clamp(px, world[0], world[2]);

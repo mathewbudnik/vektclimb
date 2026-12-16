@@ -36,6 +36,8 @@ const FOCUS_INSET: [number, number, number, number] = [24, 96, 24, 110];
 const ZONE_INSET: [number, number, number, number] = [16, 110, 16, 250];
 /** A crowded wall's chips shrink to fit the room between them, down to this; below it they show no grade. */
 const SMALL = 12;
+/** Where section labels may sit: this far in from each edge (left, top, right, bottom). */
+const LABEL_CLEAR: [number, number, number, number] = [12, 128, 12, 96];
 const TEXT_FROM = 13;
 
 /** What was tapped on a chip and isn't read back from the server yet: a draft grade, or a write on its way. */
@@ -64,6 +66,50 @@ export async function commit(work: () => Promise<void>, h: { onFail: () => void;
     h.onFail();
   }
   await h.refresh().catch(() => undefined);
+}
+
+/**
+ * A chip's writes in a row. Each goes out at the boulder's version the setter saw when tapping, or, behind another write
+ * of the same chip, at the version that write left: a change someone else made meanwhile is refused as stale, never
+ * written over. Once one is refused, the chip's writes tapped before that are dropped.
+ */
+export type Chain = { epoch: number; pending: number; version: number | null };
+export type Ticket = { epoch: number; version: number | null | 'chain' };
+export const newChain = (): Chain => ({ epoch: 0, pending: 0, version: null });
+
+/** A tap on the chip: `seen` is the boulder's version on screen (null for an empty place). */
+export function ticketFor(c: Chain, seen: number | null): Ticket {
+  const t: Ticket = { epoch: c.epoch, version: c.pending > 0 ? 'chain' : seen };
+  c.pending++;
+  return t;
+}
+
+/** Runs one queued write: `work` gets the version to send and answers the version it leaves. */
+export async function runTicket(
+  c: Chain,
+  t: Ticket,
+  work: (version: number | null) => Promise<number | null>,
+  h: { onFail: () => void; refresh: () => Promise<unknown> },
+): Promise<'done' | 'failed' | 'dropped'> {
+  if (t.epoch !== c.epoch) return 'dropped';
+  const version = t.version === 'chain' ? c.version : t.version;
+  let failed = false;
+  await commit(
+    async () => {
+      c.version = await work(version);
+      c.pending--;
+    },
+    {
+      onFail: () => {
+        failed = true;
+        c.epoch++;
+        c.pending = 0;
+        h.onFail();
+      },
+      refresh: h.refresh,
+    },
+  );
+  return failed ? 'failed' : 'done';
 }
 
 /** Your next spot along the wall (after `from`, then round from the start) still missing a grade or a colour; null when there is none. */
@@ -95,9 +141,14 @@ export function sectionMarks(sections: Section[], at: (s: Spot) => At, me: strin
     const off = Math.abs(ny) * (h / 2 + 14) + Math.abs(nx) * (h * 0.78 + 26);
     return { n: sec.n, x: (a.x + b.x) / 2 + nx * off, y: (a.y + b.y) / 2 + ny * off, kind, text: kind === 'open' ? 'Open' : kind === 'you' ? 'You' : initials(sec.holder!) };
   });
+  // Across the wall line, halfway between the two neighbouring boulders, long enough to cross them.
   const dividers = sections.slice(1).map((sec, i) => {
     const [p, c] = [at(sections[i]!.to), at(sec.from)];
-    return { x: (p.x + c.x) / 2, top: Math.min(p.y - p.h / 2, c.y - c.h / 2) - 4, bottom: Math.max(p.y + p.h / 2, c.y + c.h / 2) + 4 };
+    const [dx, dy] = [c.x - p.x, c.y - p.y];
+    const d = Math.hypot(dx, dy) || 1;
+    const h = Math.max(p.h, c.h);
+    const len = Math.abs(dy / d) * h * (SPOT_W / SPOT_H) + Math.abs(dx / d) * h + 8;
+    return { x: (p.x + c.x) / 2, y: (p.y + c.y) / 2, deg: (Math.atan2(dy, dx) * 180) / Math.PI + 90, len };
   });
   return { labels, dividers };
 }
@@ -158,7 +209,7 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
   const [shaking, setShaking] = useState<string[]>([]);
   const [pop, setPop] = useState<string | null>(null);
   const [inFlight, setInFlight] = useState(0);
-  /** Writes go out one after another, each reading the boulder's version once the one before is read back. */
+  /** Writes go out one after another. */
   const queue = useRef<Promise<void>>(Promise.resolve());
   /** Where the map last drew each spot (before the zoom) and its size, for framing a wall. */
   const seen = useRef<{ at: (s: Spot) => [number, number]; size: [number, number] } | null>(null);
@@ -209,18 +260,32 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
     return { w, climb: w?.set?.climbs.find((c) => !c.stripped && c.stretch === Number(stretch) && c.pos === Number(pos)) ?? null };
   };
   const now = (k: string) => climbAt(qc.getQueryData<SetterDay>(key) ?? day, k);
-  /** Queues a write for chip (or section) `k`; `mine` are the chip's local values it writes, cleared once read back. */
-  const run = (k: string, work: () => Promise<void>, mine?: Local) => {
+  /** Queues a section's write (take or give back): `k` shakes if it is refused. */
+  const run = (k: string, work: () => Promise<void>) => {
     setInFlight((n) => n + 1);
     queue.current = queue.current.then(async () => {
-      await commit(work, {
+      await commit(work, { onFail: () => shake(k), refresh });
+      setInFlight((n) => n - 1);
+    });
+  };
+  /** Each chip's writes in a row (Chain). */
+  const chains = useRef(new Map<string, Chain>());
+  /** Queues a write of chip `k`'s boulder at the version on screen now; `mine` are the chip's local values it writes, cleared once read back. */
+  const write = (k: string, work: (version: number | null) => Promise<number | null>, mine: Local) => {
+    let c = chains.current.get(k);
+    if (!c) chains.current.set(k, (c = newChain()));
+    const chain = c;
+    const ticket = ticketFor(chain, now(k).climb?.version ?? null);
+    setInFlight((n) => n + 1);
+    queue.current = queue.current.then(async () => {
+      const outcome = await runTicket(chain, ticket, work, {
         onFail: () => {
           setLocal((l) => settleLocal(l, k));
           shake(k);
         },
         refresh,
       });
-      if (mine) setLocal((l) => settleLocal(l, k, mine));
+      if (outcome === 'done') setLocal((l) => settleLocal(l, k, mine));
       setInFlight((n) => n - 1);
     });
   };
@@ -316,21 +381,24 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
 
   /** Writes spot `k`'s grade and colour (`mine`): an empty place takes a slot of the plan first (slotFor its grade). */
   const writePair = (k: string, mine: Local) =>
-    run(
+    write(
       k,
-      async () => {
+      async (version) => {
         let { w, climb } = now(k);
-        if (!climb) {
-          if (!w || mine.colorId == null) return;
+        if (version === null) {
+          // An empty place when tapped: if a boulder has landed there since, that tap was about something else.
+          if (climb) throw new Error('placed meanwhile');
+          if (!w || mine.colorId == null) return null;
           const slot = slotFor(w, mine.grade ?? null);
           if (!slot) throw new Error('nothing left to set');
           const [, stretch, pos] = k.split('|').map(Number);
           climb = climbAt(await writeDay('POST', `/climbs/${slot.id}/take`, { stretch, pos, tag: null }), k).climb;
           if (!climb) throw new Error('not placed');
-        }
+          version = climb.version;
+        } else if (!climb) throw new Error('gone');
         const colorId = mine.colorId ?? climb.colorId;
-        if (colorId == null) return;
-        await changePair(climb.id, { version: climb.version, colorId, grade: mine.grade !== undefined ? mine.grade : climb.grade });
+        if (colorId == null) return version;
+        return (await changePair(climb.id, { version, colorId, grade: mine.grade !== undefined ? mine.grade : climb.grade })).version;
       },
       mine,
     );
@@ -366,12 +434,12 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
       setTimeout(() => setPop((p) => (p === k ? null : p)), 600);
       setSelected(null);
     }
-    run(
+    write(
       k,
-      async () => {
+      async (version) => {
         const { climb } = now(k);
-        if (!climb) throw new Error('nothing there');
-        await markFinished(climb.id, { version: climb.version, finished: !!mine.done });
+        if (!climb || version === null) throw new Error('nothing there');
+        return (await markFinished(climb.id, { version, finished: !!mine.done })).version;
       },
       mine,
     );
@@ -410,7 +478,10 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
     };
     const at = new Map(placed.map(({ s, x, y }) => [spotKey(s), { x, y, h: sizeOf(s)[1] }]));
     const open = zone ? wallOf(zone) : undefined;
-    const marks = open?.set?.status === 'pending' ? sectionMarks(sectionsOf(open, spots.get(open.id) ?? []), (s) => at.get(spotKey(s))!, me, (id) => initialsOf(nameOf(id))) : { labels: [], dividers: [] };
+    const all = open?.set?.status === 'pending' ? sectionMarks(sectionsOf(open, spots.get(open.id) ?? []), (s) => at.get(spotKey(s))!, me, (id) => initialsOf(nameOf(id))) : { labels: [], dividers: [] };
+    // Labels stay clear of the gym bar and the map's corner buttons at the top, and of the nav at the bottom.
+    const [left, top, right, bottom] = LABEL_CLEAR;
+    const marks = { ...all, labels: all.labels.filter((l) => l.x > left && l.x < o.size[0] - right && l.y > top && l.y < o.size[1] - bottom) };
     const LABEL_H = 20;
     const labelW = (text: string) => Math.max(32, text.length * 7 + 16);
     const taken: Box[] = [
@@ -423,7 +494,13 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
     const node = (
       <div className="pointer-events-none absolute inset-0" style={{ zIndex: 4 }}>
         {marks.dividers.map((d, i) => (
-          <div key={i} data-section-divider aria-hidden="true" className="absolute border-l-[1.2px] border-dashed border-white/[0.28]" style={{ left: d.x, top: d.top, height: d.bottom - d.top }} />
+          <div
+            key={i}
+            data-section-divider
+            aria-hidden="true"
+            className="absolute border-t-[1.2px] border-dashed border-white/[0.28]"
+            style={{ left: d.x - d.len / 2, top: d.y, width: d.len, transform: `rotate(${d.deg}deg)` }}
+          />
         ))}
         {placed.map(({ s, x, y }) => {
           const k = spotKey(s);
@@ -481,8 +558,7 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
         })}
       </div>
     );
-    // The section labels over the boulders and over the open wall's own name (which always shows where it stands), so a
-    // tap on "You" or "Open" never lands on either.
+    // The section labels over the boulders, so a tap on "You" or "Open" never lands on one.
     const labels = (
       <div className="pointer-events-none absolute inset-0" style={{ zIndex: 7 }}>
         {open &&

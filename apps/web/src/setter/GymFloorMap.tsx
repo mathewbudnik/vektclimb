@@ -723,7 +723,8 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
             ))}
           </svg>
         )}
-        {layout.labels.map(({ id, at, lines, short }) => {
+        {/* On the map board an opened wall's sections carry its labels: its own name steps aside for them. */}
+        {layout.labels.filter((l) => !(nameTag && l.id === selectedWallId)).map(({ id, at, lines, short }) => {
           const wall = byId.get(id)!;
           const age = wall.setDate == null ? null : Math.max(0, Math.floor((now - wall.setDate) / DAY));
           const on = picked?.has(id) ?? false;

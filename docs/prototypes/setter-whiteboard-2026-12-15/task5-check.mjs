@@ -20,7 +20,8 @@ async function run(name, viewport) {
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const io = { missed: [], log: [], aborted: [] };
-  await installMapBoardApi(page, boardState(), io);
+  const state = boardState();
+  await installMapBoardApi(page, state, io);
   await page.goto(`${BASE}/setter/sst/day/${TODAY}`);
   await page.waitForSelector('[data-map-board]', { timeout: 30000 });
   await sleep(1500);
@@ -32,6 +33,8 @@ async function run(name, viewport) {
   await page.locator('[data-setter-label="sst-w4495"]').click();
   await sleep(1200);
   const widths = await page.locator('[data-chip-wall="sst-w4495"]').evaluateAll((els) => els.map((e) => Number(e.getAttribute('data-spot-w'))));
+  const dividers = await page.locator('[data-section-divider]').evaluateAll((els) => els.map((e) => e.style.transform).join(' '));
+  await say(`Zone 9 dividers: ${dividers}; wall name shown: ${await page.locator('[data-setter-label="sst-w4495"]').count()}`);
   await say(`Zone 9 open: chips ${widths.join(',')} px wide; sections ${await page.locator('[data-section]').evaluateAll((els) => els.map((e) => `${e.getAttribute('data-section')}:${e.textContent}`).join(' '))}`);
   await shot('2-wall');
 
@@ -58,8 +61,25 @@ async function run(name, viewport) {
   await say(`Blue tapped: chip ${await page.locator(`[data-spot="${first}"]`).getAttribute('data-spot-grade')} ${await page.locator(`[data-spot="${first}"]`).getAttribute('data-spot-colour')}; panel now on ${await page.locator('[data-grade-panel]').getAttribute('data-grade-panel')}`);
   await shot('5-colour');
 
-  // Back to that boulder: Finished, the tick pops and the panel closes.
+  // Someone else changes that boulder to V2 a moment before this setter taps V7 then Red on it (two writes queued):
+  // the first is refused as stale, the second never goes out, and the chip shows the winner's V2 with no message.
+  const theirs = state.zones.flatMap((z) => z.climbs).find((c) => c.id === 'mb-sst-w4495-9');
+  Object.assign(theirs, { grade: 2, version: theirs.version + 1 });
   await page.locator(`[data-spot="${first}"]`).click();
+  await sleep(400);
+  const before = io.log.length;
+  // The pair answers slowly here, so both taps are queued before the first is answered.
+  const slow = async (r) => (await sleep(600), r.fallback());
+  await page.route('**/climbs/*/pair', slow);
+  await page.locator('[data-g="7"]').click();
+  await page.locator('[data-colour="Red"]').click();
+  await sleep(2000);
+  await page.unroute('**/climbs/*/pair', slow);
+  await say(`stale: writes ${io.log.slice(before).join(' | ')}; server has V${theirs.grade} ${theirs.colorId}; chip shows ${await page.locator(`[data-spot="${first}"]`).getAttribute('data-spot-grade')} ${await page.locator(`[data-spot="${first}"]`).getAttribute('data-spot-colour')}`);
+  await shot('5b-stale');
+
+  // Back to that boulder: Finished, the tick pops and the panel closes.
+  if ((await page.locator('[data-grade-panel]').getAttribute('data-grade-panel').catch(() => null)) !== first) await page.locator(`[data-spot="${first}"]`).click();
   await sleep(500);
   await page.locator('[data-finished]').click();
   await sleep(200);
@@ -121,6 +141,7 @@ async function long() {
     els.filter((e) => { const r = e.getBoundingClientRect(); return r.right > 0 && r.left < innerWidth; }).map((e) => `${e.getAttribute('data-spot')?.split('|').slice(1).join(':')}=${e.getAttribute('data-spot-w')}`),
   );
   console.log(`[long] on screen: ${seen.join(' ')}`);
+  console.log(`[long] dividers: ${await page.locator('[data-section-divider]').evaluateAll((els) => els.map((e) => e.style.transform).join(' '))}; labels: ${await page.locator('[data-section]').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return `${e.textContent}@${Math.round(r.x)},${Math.round(r.y)}`; }).join(' '))}`);
   await page.screenshot({ path: `${OUT}/task5-long-wall.jpg`, type: 'jpeg', quality: 84 });
 }
 

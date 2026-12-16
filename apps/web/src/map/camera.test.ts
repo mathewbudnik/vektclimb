@@ -48,6 +48,13 @@ describe('clampCamera', () => {
     expect(clampCamera(cam({ k: 0.0001 }), WORLD, SCREEN, { min: 0.2 }).k).toBe(0.2);
   });
 
+  it('lets an opened wall come nearer than one wall filling the screen, never less near', () => {
+    const usual = Math.min(...SCREEN) / 60;
+    expect(clampCamera(cam({ k: 99 }), WORLD, SCREEN, { nearest: usual * 3 }).k).toBeCloseTo(usual * 3);
+    expect(clampCamera(cam({ k: usual * 2 }), WORLD, SCREEN, { nearest: usual * 3 }).k).toBeCloseTo(usual * 2);
+    expect(clampCamera(cam({ k: 99 }), WORLD, SCREEN, { nearest: usual / 2 }).k).toBeCloseTo(usual);
+  });
+
   it('never lets the gym leave the screen', () => {
     for (const [cx, cy] of [[1e5, 0], [-1e5, 1e5], [0, -1e5], [500, 300]]) {
       const c = clampCamera(cam({ cx: cx!, cy: cy!, k: 1.2 }), WORLD, SCREEN);

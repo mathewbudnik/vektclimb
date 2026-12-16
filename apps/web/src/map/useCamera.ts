@@ -24,7 +24,7 @@ type Options = {
   viewportRef: RefObject<HTMLDivElement | null>;
   screen: [number, number] | null;
   /** The projected world box at an angle, and the smallest zoom allowed (the whole gym fits). */
-  limitsAt: (angle: number) => { world: Box; min: number };
+  limitsAt: (angle: number) => { world: Box; min: number; nearest?: number };
   /** Draw this camera. `settled` is false while a gesture or a tween is still moving it. `idle`: a finger just let go,
    * so a costly redraw may wait for a pause (another gesture may follow at once). */
   paint: (c: Camera, settled: boolean, idle?: boolean) => void;
@@ -110,8 +110,8 @@ export function useCamera(options: Options) {
   const clampNow = (c: Camera): Camera => {
     const { screen, limitsAt } = o.current;
     if (!screen) return c;
-    const { world, min } = limitsAt(c.angle);
-    return clampCamera(c, world, screen, { min });
+    const { world, min, nearest } = limitsAt(c.angle);
+    return clampCamera(c, world, screen, { min, nearest });
   };
   const apply = (c: Camera, settled: boolean, idle = false) => {
     cam.current = c;

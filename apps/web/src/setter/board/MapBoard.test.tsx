@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { projector } from '@vekt/geometry';
 import type { SetterClimb, SetterColor, SetterDay, SetterFloor } from '@vekt/shared';
 import { SetterError } from '../api';
-import { MapBoard, commit, frameOf, nextSpot, sectionMarks, settleLocal, shownOf, type Local } from './MapBoard';
+import { MapBoard, commit, frameOf, newChain, nextSpot, runTicket, sectionMarks, settleLocal, shownOf, ticketFor, type Local } from './MapBoard';
 import { sectionsOf, spotKey, spotsOf, type Spot } from './mapSpots';
 
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn(), cancelQueries: vi.fn(), setQueryData: vi.fn(), getQueryData: vi.fn() }) }));
@@ -47,16 +47,22 @@ describe('a write on the board', () => {
   it('a stale write puts the chip back: it shakes, the day re-reads and the chip shows the winner’s grade and colour, with no message', async () => {
     const at = { wallId: 'a', stretch: 0, pos: 0 };
     const k = spotKey(at);
-    const before: Spot = { ...at, climb: mine('c', 0, 0, { grade: 3, colorId: 'g' }), holder: 'me', at: [0, 0] };
-    // This setter taps V6 red: the chip shows it at once, while the write is out.
+    const before: Spot = { ...at, climb: mine('c', 0, 0, { grade: 3, colorId: 'g', version: 1 }), holder: 'me', at: [0, 0] };
+    // This setter taps V6 red on the boulder they see at version 1: the chip shows it at once, while the write is out.
     const tapped: Local = { grade: 6, colorId: 'r' };
     let local: Record<string, Local> = { [k]: tapped };
     expect(shownOf(before, local[k])).toEqual({ grade: 6, colorId: 'r', done: false });
-    // Someone else changed it to V4 blue a moment before: the write is refused as stale.
+    const chain = newChain();
+    const ticket = ticketFor(chain, 1);
+    // Someone else changed it to V4 blue (version 2) a moment before: the server refuses version 1 as stale.
     let server = before;
+    const sent: (number | null)[] = [];
     const shook: string[] = [];
-    const result = await commit(
-      async () => {
+    const outcome = await runTicket(
+      chain,
+      ticket,
+      async (version) => {
+        sent.push(version);
         throw new SetterError(409, 'stale');
       },
       {
@@ -69,9 +75,47 @@ describe('a write on the board', () => {
         },
       },
     );
-    expect(result).toBeUndefined();
+    expect(sent).toEqual([1]);
+    expect(outcome).toBe('failed');
     expect(shook).toEqual([k]);
+    expect(local).toEqual({});
     expect(shownOf(server, local[k])).toEqual({ grade: 4, colorId: 'b', done: false });
+  });
+
+  it('a write queued behind one that goes stale never goes out, so it can’t overwrite the winner', async () => {
+    const chain = newChain();
+    // V6 then red, tapped quickly on the boulder seen at version 1; both are queued.
+    const first = ticketFor(chain, 1);
+    const second = ticketFor(chain, 1);
+    const sent: string[] = [];
+    const onFail = vi.fn();
+    const refresh = async () => undefined;
+    expect(
+      await runTicket(chain, first, async () => {
+        sent.push('V6');
+        throw new SetterError(409, 'stale');
+      }, { onFail, refresh }),
+    ).toBe('failed');
+    // The refresh brought in the winner's version 2, but the red tap was made on version 1: it is dropped.
+    expect(await runTicket(chain, second, async (v) => (sent.push(`red@${v}`), 3), { onFail, refresh })).toBe('dropped');
+    expect(sent).toEqual(['V6']);
+    expect(onFail).toHaveBeenCalledTimes(1);
+    // A tap made after that starts again from the boulder as it is then.
+    const later = ticketFor(chain, 2);
+    expect(await runTicket(chain, later, async (v) => (sent.push(`green@${v}`), 3), { onFail, refresh })).toBe('done');
+    expect(sent).toEqual(['V6', 'green@2']);
+  });
+
+  it('a queued write goes out at the version its own chip’s last write left, not one a re-read brought in', async () => {
+    const chain = newChain();
+    const first = ticketFor(chain, 1);
+    const second = ticketFor(chain, 1);
+    const sent: (number | null)[] = [];
+    const h = { onFail: vi.fn(), refresh: async () => undefined };
+    await runTicket(chain, first, async (v) => (sent.push(v), 2), h);
+    // Meanwhile someone else's change (version 3) came in with the re-read; the second write still says 2, so the server can refuse it.
+    await runTicket(chain, second, async (v) => (sent.push(v), 4), h);
+    expect(sent).toEqual([1, 2]);
   });
 
   it('clears a chip’s local values after its write only if nothing newer was tapped meanwhile', () => {
@@ -126,8 +170,22 @@ describe('sections on the wall', () => {
     expect(down.labels[0]!.x).toBeGreaterThan(115);
     expect(down.labels[0]!.y).toBe((spots[0]!.at[0] + spots[3]!.at[0]) / 2);
   });
-  it('draws a divider between neighbouring sections, halfway between them', () => {
+  it('draws a divider between neighbouring sections, halfway between them, across the wall', () => {
     expect(marks.dividers.map((d) => d.x)).toEqual([(spots[3]!.at[0] + spots[4]!.at[0]) / 2, (spots[7]!.at[0] + spots[8]!.at[0]) / 2]);
+    expect(marks.dividers.map((d) => d.y)).toEqual([100, 100]);
+    // The wall runs across the screen: the divider stands up.
+    expect(Math.abs(Math.sin((marks.dividers[0]!.deg * Math.PI) / 180))).toBeCloseTo(1);
+  });
+  it('lays the divider across a wall that runs down the screen', () => {
+    const down = sectionMarks(sectionsOf(w, spots), (s) => ({ x: 100, y: s.at[0], h: 20 }), 'me', () => 'JR');
+    expect(down.dividers[0]).toMatchObject({ x: 100, y: (spots[3]!.at[0] + spots[4]!.at[0]) / 2 });
+    expect(Math.abs(Math.cos((down.dividers[0]!.deg * Math.PI) / 180))).toBeCloseTo(1);
+    // Long enough to cross the boulders' width (a chip is about 1.55 times as wide as it is tall).
+    expect(down.dividers[0]!.len).toBeGreaterThan(31);
+  });
+  it('lays the divider across a diagonal wall', () => {
+    const diag = sectionMarks(sectionsOf(w, spots), (s) => ({ x: s.at[0], y: s.at[0], h: 20 }), 'me', () => 'JR');
+    expect(((diag.dividers[0]!.deg % 180) + 180) % 180).toBeCloseTo(135);
   });
 });
 
