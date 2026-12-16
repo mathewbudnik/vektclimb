@@ -171,10 +171,13 @@ test('switch on: holding a wall count opens its zone card, and letting go is not
   await page.waitForTimeout(400);
   await expect(page.locator(`[data-zone-card="${wallId}"]`)).toBeVisible();
   expect(path(page)).toBe('/');
-  // The camera did not close in on the wall: the count is where it was.
-  expect(await count.boundingBox()).toEqual(box);
+  // While the card is up the map behind it is dimmed and pushed back (design/depth.ts).
+  await expect.poll(() => page.locator('[data-map-region]').evaluate((el) => getComputedStyle(el).transform)).not.toBe('none');
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-zone-card]')).toHaveCount(0);
+  // The camera did not close in on the wall: once the map is back in place, the count is where it was.
+  await expect.poll(() => page.locator('[data-map-region]').evaluate((el) => getComputedStyle(el).transform)).toBe('none');
+  expect(await count.boundingBox()).toEqual(box);
 });
 
 test('switch on: a tap on a climb mark opens its sheet, and the camera stays where it was', async ({ page }) => {
@@ -202,10 +205,12 @@ test('switch on: a tap on a climb mark opens its sheet, and the camera stays whe
   await page.mouse.click(mark.x, mark.y);
   await expect(page.locator('[data-sheet="climb"]')).toBeVisible();
   expect(path(page)).toBe(`/climb/${mark.id}`);
-  expect(await at.boundingBox()).toEqual(before);
+  // While the sheet is up the map behind may be pushed back by its height (design/depth.ts), so the mark is measured
+  // once the sheet has gone and the map is back in place: the camera never moved.
   await page.keyboard.press('Escape');
   await expect.poll(() => path(page)).toBe('/');
   await expect(page.locator('[data-sheet]')).toHaveCount(0);
+  await expect.poll(() => page.locator('[data-map-region]').evaluate((el) => getComputedStyle(el).transform)).toBe('none');
   expect(await at.boundingBox()).toEqual(before);
 });
 

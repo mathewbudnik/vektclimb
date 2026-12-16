@@ -158,7 +158,7 @@ export function usePresenceSpring(spring: Spring = HOUSE_SPRING): { progress: Mo
   useEffect(() => {
     springTo(progress, present ? 1 : 0, { spring, reduced, onDone: present ? undefined : () => safeToRemove?.() });
     // No stop on a change of `present`: the next call retargets the same spring, which is the point.
-  }, [present]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [present]);
   useEffect(() => () => stopSpring(progress), [progress]);
   return { progress, present };
 }

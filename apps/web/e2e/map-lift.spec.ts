@@ -67,6 +67,9 @@ async function pan(page: Page, cdp: CDPSession, from: P) {
     await touch(cdp, 'touchMove', [{ x: from.x + 3 * i, y: from.y }]);
     await page.waitForTimeout(30);
   }
+  // The finger rests before it lifts, so the map does not glide on (a release while moving carries its speed, and these
+  // pans compare distances to the px).
+  await page.waitForTimeout(80);
   await touch(cdp, 'touchEnd', []);
   await page.waitForTimeout(700);
   const after = await wallBox(page);
@@ -187,6 +190,7 @@ async function mousePanIsOnePointer(page: Page, from: P) {
     await page.mouse.move(from.x + 3 * i, from.y);
     await page.waitForTimeout(30);
   }
+  await page.waitForTimeout(80);
   await page.mouse.up();
   await page.waitForTimeout(700);
   const after = await wallBox(page);
