@@ -64,6 +64,10 @@ type Props = {
   ageToneOf?: (wallId: string, ageDays: number) => AgeTone;
   /** Today, for the age lines (tests pin it). */
   now?: number;
+  /** Who is setting a wall ("You, Juliana"): shown under its name in place of the date and age. Null keeps the date. */
+  whoOf?: (wallId: string) => string | null;
+  /** The walls the map is about (a setting day's): only they are named, and each is outlined. Default: every wall named. */
+  focus?: ReadonlySet<string>;
   className?: string;
 };
 
@@ -74,7 +78,7 @@ export const PLASTIC_ANGLE = DEFAULT_ANGLE - 2 * SNAP;
 
 const WALL_HEIGHT = 40;
 const MARGIN = 20;
-/** The map's accent (the mock-up's medium turquoise, design/sheet.css .vekt-glass-fill): picked walls. */
+/** The setter accent (setter.css, light electric indigo): who sets where, and picked walls on the plan map. */
 const ACCENT = 'var(--setter-accent)';
 /** A grade pill's height on screen, in CSS pixels (its width is PILL_W times that). */
 const DOT_PX = 20;
@@ -159,7 +163,7 @@ function arrange(parent: Element, els: Element[]): void {
 }
 
 /** The plan map: Plastic's plan, drawn here (the map as it was before the map-first look; still the map with the switch off). */
-function PlanFloorMap({ floor, slug, colors, label, nameOf, onWall, picked, selectedWallId, selectedClimbId, onClimb, chips = true, ageToneOf, now = Date.now(), className = '' }: Props) {
+function PlanFloorMap({ floor, slug, colors, label, nameOf, onWall, picked, selectedWallId, selectedClimbId, onClimb, chips = true, ageToneOf, whoOf, focus, now = Date.now(), className = '' }: Props) {
   const reduced = useReducedMotion() ?? false;
   const viewport = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -220,7 +224,7 @@ function PlanFloorMap({ floor, slug, colors, label, nameOf, onWall, picked, sele
   // No label covers another (placeLabels). The picked wall's label goes first, whole, so it always shows.
   const selectedLabel = selected ? labels.find((l) => l.id === selected.id) : undefined;
   const ordered: Label[] = selectedLabel ? [{ ...selectedLabel, fixed: true }, ...labels.filter((l) => l !== selectedLabel)] : labels;
-  const shownLabels = placeLabels(ordered, u, [], within).map((p) => ({ ...p, wall: walls.get(p.id)! }));
+  const shownLabels = placeLabels(focus ? ordered.filter((l) => focus.has(l.id)) : ordered, u, [], within).map((p) => ({ ...p, wall: walls.get(p.id)! }));
 
   // ----- the camera -----
 
@@ -483,6 +487,7 @@ function PlanFloorMap({ floor, slug, colors, label, nameOf, onWall, picked, sele
               </g>
               {shownLabels.map(({ wall, at, lines, short }) => {
                 const age = wall.setDate == null ? null : Math.max(0, Math.floor((now - wall.setDate) / DAY));
+                const who = whoOf?.(wall.id) ?? null;
                 // Lines stack up from the label's foot: the name on top, then the date, then the age.
                 const baseline = (i: number) => at[1] - (3 + (lines - 1 - i) * 11) * u;
                 const halo = { stroke: 'var(--color-bg)', strokeWidth: 3 * u, paintOrder: 'stroke' as const };
@@ -494,11 +499,11 @@ function PlanFloorMap({ floor, slug, colors, label, nameOf, onWall, picked, sele
                       {short ? shortName(nameOf(wall.name)) : nameOf(wall.name)}
                     </text>
                     {lines > 1 && (
-                      <text x={at[0]} y={baseline(1)} textAnchor="middle" fontSize={10 * u} fill="var(--color-fg-muted)" {...halo}>
-                        {wall.setDate == null ? 'Nothing up' : shortDate(wall.setDate)}
+                      <text data-who-line={who ? '' : undefined} x={at[0]} y={baseline(1)} textAnchor="middle" fontSize={(who ? 12 : 10) * u} fontWeight={who ? 600 : undefined} fill={who ? ACCENT : 'var(--color-fg-muted)'} {...halo}>
+                        {who ?? (wall.setDate == null ? 'Nothing up' : shortDate(wall.setDate))}
                       </text>
                     )}
-                    {lines > 2 && wall.setDate != null && age != null && (
+                    {lines > 2 && !who && wall.setDate != null && age != null && (
                       <text data-age-line x={at[0]} y={baseline(2)} textAnchor="middle" fontSize={10 * u} fontWeight={600} fill={TONE_FILL[ageToneOf?.(wall.id, age) ?? 'none']} {...halo}>
                         {ageLine(wall.setDate, now)}
                       </text>
@@ -555,6 +560,10 @@ const PILL_PX = DOT_PX;
 /** The climber map's name ink and the halo that lets it read over any wall (map/WallNames.tsx). */
 const NAME_INK = '#F2F2F3';
 const HALO = '0 0 3px #121214, 0 0 3px #121214, 0 1px 6px #121214';
+/** How dark the screen over the faces of the walls the map is not about. */
+const LIT_SCREEN = 0.55;
+/** The light wash over a lit wall's sides. */
+const LIT_WASH = 0.22;
 const TONE_INK: Record<AgeTone, string> = { none: '#9A99A2', orange: 'var(--color-age-orange-text)', red: 'var(--color-age-red-text)' };
 
 /** A floor wall with the height the map stands it at. */
@@ -569,7 +578,7 @@ type Stood = { wall: Wall; height: number };
 export function overlayLayout(
   o: { view: View; angle: number; size: [number, number] },
   walls: Stood[],
-  opts: { nameOf: (name: string) => string; selectedWallId?: string | null; chips?: boolean; colors: Map<string, SetterColor>; label: (wallId: string, grade: number | null) => string },
+  opts: { nameOf: (name: string) => string; selectedWallId?: string | null; chips?: boolean; colors: Map<string, SetterColor>; label: (wallId: string, grade: number | null) => string; whoOf?: (wallId: string) => string | null; focus?: ReadonlySet<string> },
 ): { labels: Placed[]; dots: SpotDot[] } {
   const proj = projector({ angle: o.angle });
   const at = (x: number, y: number, z: number): Pt => toScreen(o.view, proj(x, y, z));
@@ -584,19 +593,20 @@ export function overlayLayout(
     : [];
   const pw = PILL_PX * PILL_W;
   const taken: Box[] = dots.map((d) => [d.x - pw / 2, d.y - PILL_PX / 2, pw, PILL_PX]);
-  const labels: Label[] = walls.map(({ wall, height }) => ({
+  const labels: Label[] = (opts.focus ? walls.filter((w) => opts.focus!.has(w.wall.id)) : walls).map(({ wall, height }) => ({
     id: wall.id,
     at: at(wall.labelAt[0], wall.labelAt[1], height),
-    chars: opts.nameOf(wall.name).length,
+    // A who line ("You, Juliana") can be wider than the name, and takes the place of the date and age.
+    chars: Math.max(opts.nameOf(wall.name).length, Math.ceil((opts.whoOf?.(wall.id)?.length ?? 0) * 0.85)),
     short: shortName(opts.nameOf(wall.name)).length || undefined,
-    most: wall.setDate == null ? 2 : 3,
+    most: opts.whoOf?.(wall.id) ? 2 : wall.setDate == null ? 2 : 3,
     fixed: wall.id === opts.selectedWallId || undefined,
   }));
   const within: Box = [FIT_MARGIN, FIT_MARGIN, o.size[0] - 2 * FIT_MARGIN, o.size[1] - 2 * FIT_MARGIN];
   return { labels: placeLabels(labels, 1, taken, within), dots };
 }
 
-function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, selectedWallId = null, selectedClimbId = null, onClimb, chips = true, ageToneOf, now = Date.now(), className = '' }: Props & { climber: GymPayload }) {
+function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, selectedWallId = null, selectedClimbId = null, onClimb, chips = true, ageToneOf, whoOf, focus, now = Date.now(), className = '' }: Props & { climber: GymPayload }) {
   const reduced = useReducedMotion() ?? false;
   // The climber map's walls that the setter's floor has (it leaves retired walls out), with their climbs: a wall with
   // none up recedes, as on the climber map. The map draws no chips of its own here (rowMarks, chipsOff); the setter's
@@ -630,9 +640,13 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
     const m = api.current;
     if (!m || !size) return;
     const wall = selectedWallId ? payload.walls.find((w) => w.id === selectedWallId) : undefined;
+    // The walls the map is about, framed in the middle with room round them, so where they are in the gym still reads.
+    const about = focus ? payload.walls.filter((w) => focus.has(w.id)) : [];
+    const frameAbout = () => m.toWalls(about, [size[0] * 0.22, size[1] * 0.3, size[0] * 0.78, size[1] * 0.88]);
     if (wall) m.toWalls([wall], [28, 64, size[0] - 28, size[1] - 28]);
+    else if (about.length) frameAbout();
     else if (before) m.home();
-  }, [selectedWallId, size, payload]);
+  }, [selectedWallId, size, payload, focus]);
 
   const [away, setAway] = useState(false);
   const moving = useCallback((m: boolean, isAway: boolean) => {
@@ -649,24 +663,39 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
 
   const overlay = (o: MapOverlay) => {
     if (o.turning) return null;
-    const layout = overlayLayout(o, walls, { nameOf, selectedWallId, chips, colors, label });
+    const layout = overlayLayout(o, walls, { nameOf, selectedWallId, chips, colors, label, whoOf, focus });
     const byId = new Map(walls.map((w) => [w.wall.id, w.wall]));
-    const lifted = selectedWallId ? o.painted.find((p) => p.wall.id === selectedWallId) : undefined;
+    // What the map is about, lit (owner 2026-12-15: "quite difficult to determine what's being selected, the only change is
+    // the text that gets highlighted"): the tapped wall, else the picked walls (Plan a day), the day's walls (Board) or the
+    // walls the filter covers (Gym). The other walls go under a dark screen, their own faces only, so the floor lines and
+    // zone outlines stay at full strength (owner, same day: keep the floor outlines); the lit walls take a light wash and
+    // edge. Brightness, not a hue: turquoise, blue and white are already the zones' colours.
+    const litIds = selectedWallId ? new Set([selectedWallId]) : new Set([...(picked ?? []), ...(focus ?? [])]);
+    const anyLit = litIds.size > 0 && litIds.size < walls.length;
+    const facePts = (f: Face) => f.pts.map((p) => toScreen(o.view, p).map((n) => n.toFixed(1)).join(',')).join(' ');
+    const facesOf = (want: boolean) =>
+      anyLit ? o.painted.filter((p) => litIds.has(p.wall.id) === want).flatMap((w) => w.faces.filter((f) => !f.hidden).map((f, i) => ({ id: w.wall.id, key: `${w.wall.id}:${i}`, pts: facePts(f), cap: f.cap }))) : [];
+    const litFaces = facesOf(true);
+    const dimFaces = facesOf(false);
     return (
       <>
-        {lifted && (
-          <svg aria-hidden="true" data-picked-wall={selectedWallId} className="pointer-events-none absolute inset-0 size-full overflow-visible">
-            {lifted.faces
-              .filter((f) => !f.hidden)
-              .map((f, i) => (
-                <polygon key={i} points={f.pts.map((p) => toScreen(o.view, p).map((n) => n.toFixed(1)).join(',')).join(' ')} fill="none" stroke={NAME_INK} strokeOpacity={0.85} strokeWidth={1.5} strokeLinejoin="round" />
+        {anyLit && (
+          <svg aria-hidden="true" data-picked-wall={selectedWallId ?? undefined} className="pointer-events-none absolute inset-0 size-full overflow-visible">
+            <g data-lit-screen fill="#121214" fillOpacity={LIT_SCREEN}>
+              {dimFaces.map((f) => (
+                <polygon key={f.key} points={f.pts} />
               ))}
+            </g>
+            {litFaces.map((f) => (
+              <polygon key={f.key} data-ringed={f.id} points={f.pts} fill={NAME_INK} fillOpacity={f.cap ? 0 : LIT_WASH} stroke={NAME_INK} strokeWidth={2} strokeLinejoin="round" />
+            ))}
           </svg>
         )}
         {layout.labels.map(({ id, at, lines, short }) => {
           const wall = byId.get(id)!;
           const age = wall.setDate == null ? null : Math.max(0, Math.floor((now - wall.setDate) / DAY));
           const on = picked?.has(id) ?? false;
+          const who = whoOf?.(id) ?? null;
           return (
             <div
               key={id}
@@ -677,13 +706,21 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
               title={short ? nameOf(wall.name) : undefined}
               aria-hidden="true"
               className="pointer-events-auto absolute flex -translate-x-1/2 -translate-y-full cursor-pointer flex-col items-center pb-1 leading-none whitespace-nowrap"
-              style={{ left: at[0], top: at[1], textShadow: HALO, zIndex: id === selectedWallId ? 6 : 5 }}
+              style={{ left: at[0], top: at[1], textShadow: HALO, zIndex: id === selectedWallId ? 6 : 5, opacity: anyLit && !litIds.has(id) ? 0.45 : 1 }}
             >
-              <span className="text-[12px] font-semibold" style={{ color: on ? ACCENT : NAME_INK }}>
-                {short ? shortName(nameOf(wall.name)) : nameOf(wall.name)}
-              </span>
-              {lines > 1 && <span className="mt-[3px] text-[10px] text-[#9A99A2]">{wall.setDate == null ? 'Nothing up' : shortDate(wall.setDate)}</span>}
-              {lines > 2 && wall.setDate != null && age != null && (
+              {litIds.has(id) && anyLit ? (
+                <span data-lit-name className="flex items-center gap-1 rounded-full bg-[#F2F2F3] px-2 py-[3px] text-[12px] font-semibold text-[#121214]" style={{ textShadow: 'none', boxShadow: '0 1px 6px rgb(0 0 0 / 0.6)' }}>
+                  {on && !selectedWallId && <RemixIcon name="check" className="size-[13px]" />}
+                  {short ? shortName(nameOf(wall.name)) : nameOf(wall.name)}
+                </span>
+              ) : (
+                <span className="text-[12px] font-semibold" style={{ color: NAME_INK }}>
+                  {short ? shortName(nameOf(wall.name)) : nameOf(wall.name)}
+                </span>
+              )}
+              {lines > 1 && who && <span data-who-line className="mt-[3px] text-[12px] font-semibold" style={{ color: ACCENT }}>{who}</span>}
+              {lines > 1 && !who && <span className="mt-[3px] text-[10px] text-[#9A99A2]">{wall.setDate == null ? 'Nothing up' : shortDate(wall.setDate)}</span>}
+              {lines > 2 && !who && wall.setDate != null && age != null && (
                 <span data-age-line className="mt-[2px] text-[10px] font-semibold" style={{ color: TONE_INK[ageToneOf?.(id, age) ?? 'none'] }}>
                   {ageLine(wall.setDate, now)}
                 </span>

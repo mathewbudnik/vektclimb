@@ -23,7 +23,6 @@ export function IconButton({ icon, label, onClick, pressed, disabled }: { icon: 
       aria-pressed={pressed}
       disabled={disabled}
       onClick={onClick}
-      lens={!pressed}
       className="size-11 shrink-0 disabled:opacity-40"
       style={pressed ? { backgroundColor: '#F2F2F3', color: '#121214' } : undefined}
     >

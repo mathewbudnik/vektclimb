@@ -15,6 +15,7 @@ import { useWallKind } from './apiRopes';
 import { useGymTags } from './apiTags';
 import { Note, SetterShell, primary, secondary } from './SetterShell';
 import { ClimbRows, ClimbTop } from './climb/ClimbRows';
+import { zoneAccent } from './WallView3D';
 import { FeedbackRow } from './climb/FeedbackRow';
 import { RouteFields } from './ropes/RouteFields';
 import { ClimbMedia } from './media/ClimbMedia';
@@ -186,7 +187,7 @@ export function ClimbScreen() {
           kind={kind}
           readOnly={c.stripped}
           planned={planned}
-          wall={wall.data ? { polyline: wall.data.polyline, zone: wall.data.zone, pads: wall.data.pads, parts: wall.data.parts, angle: PLASTIC_ANGLE } : null}
+          wall={wall.data ? { polyline: wall.data.polyline, zone: wall.data.zone, pads: wall.data.pads, parts: wall.data.parts, angle: PLASTIC_ANGLE, accent: zoneAccent(slug, wall.data.name) } : null}
           others={others.map((x) => {
             const xc = colors.find((k) => k.id === x.colorId);
             return { id: x.id, pin: x.pin, hex: xc?.hex ?? '#888888', hex2: xc?.hex2 ?? null, label: gradeLabel(x.grade, kind) };

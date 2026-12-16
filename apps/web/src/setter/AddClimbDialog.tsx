@@ -11,7 +11,7 @@ import { Btn } from './fields';
 import { gradeLabel } from './grades';
 import { Sheet } from './Sheet';
 import { PLASTIC_ANGLE } from './GymFloorMap';
-import { WallView3D } from './WallView3D';
+import { WallView3D, zoneAccent } from './WallView3D';
 
 type Props = { slug: string; wallId: string; setId: string | null; onDone: (climbId: string) => void; onClose: () => void };
 type Pt = [number, number];
@@ -118,6 +118,7 @@ export function AddClimbDialog({ slug, wallId, setId, onDone, onClose }: Props) 
             pads={wall.data.pads}
             parts={wall.data.parts}
             angle={PLASTIC_ANGLE}
+            accent={zoneAccent(slug, wall.data.name)}
             focusClimbId={made.id}
             climbs={[...others, dotOf(made, pin)]}
             onPick={setPin}

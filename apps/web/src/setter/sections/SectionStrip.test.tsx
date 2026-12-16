@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { SetterClimb, SetterDay, SetterGym } from '@vekt/shared';
 import { KEYS } from '../api';
 import { SectionStrip, initialsOf, piecesOf } from './SectionStrip';
+import { holdLook } from '../../map/holdLook';
 
 type Wall = SetterDay['walls'][number];
 const noop = () => undefined;
@@ -74,8 +75,9 @@ describe('SectionStrip', () => {
     const out = html(wall);
     expect(count(out, 'data-place=')).toBe(12);
     expect(count(out, 'data-place="taken"')).toBe(3);
-    expect(out).toContain('background:#fd9827');
-    expect(out).toContain('linear-gradient(135deg, #376bfb 50%, #fc28fc 50%)');
+    // In the map's colours for each hold (owner 2026-12-15).
+    expect(out).toContain(`background:${holdLook('#fd9827').background}`);
+    expect(out).toContain(`linear-gradient(135deg, ${holdLook('#376bfb').background} 50%, ${holdLook('#fc28fc').background} 50%)`);
   });
   it('still shows who holds what before the gym has loaded, and a holder who has left the staff list', () => {
     const out = html(wall, false);

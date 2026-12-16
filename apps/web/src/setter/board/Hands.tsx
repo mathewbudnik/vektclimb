@@ -1,5 +1,5 @@
-// Everyone's hand, one line per stretch: the wall, then each climb as its colour circle with the grade inside; a tick is a
-// full stretch with nothing wrong in it. Staff who hold nothing are left out.
+// Everyone's hand, one line per stretch: the wall, then each climb as its grade mark; a tick is a full stretch. Staff who
+// hold nothing are left out. No warning marks (owner 2026-12-15: warnings are not displayed on the board).
 import { GradeDot } from '../Swatch';
 import type { Hand } from './board';
 
@@ -26,9 +26,7 @@ export function Hands({ hands, me, ropeWalls }: { hands: Hand[]; me: string; rop
                     {s.dots.map((d, k) => (
                       <GradeDot key={k} color={d.color} grade={d.grade} kind={ropeWalls?.has(s.wallName) ? 'rope' : 'boulder'} size="xs" />
                     ))}
-                    {s.full && !s.warned && <span role="img" aria-label="Full, no warnings">✓</span>}
-                    {s.warned && <span className="font-semibold text-ink-vermilion-text" role="img" aria-label="Has a warning">!</span>}
-                    {!s.warned && s.noted && <span className="font-semibold text-fg-muted" role="img" aria-label="Same grade next door">!</span>}
+                    {s.full && <span role="img" aria-label="Full">✓</span>}
                   </span>
                 </span>
               </li>
