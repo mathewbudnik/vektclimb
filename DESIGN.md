@@ -74,8 +74,11 @@ The one look every screen is built to, climber and setter, signed in and signed 
 - Calm, not snappy (owner 2026-12-16, on an iPhone: "any interaction, button press, screen swap, any animation or transition — I want it gradual, responsive, but not jarringly snappy. Not weird slow transitions you get stuck on either."). A press still answers at once; what follows it eases.
 - Landing: the house spring, `--spring` (k 200, c 26, about 450 ms, no visible overshoot); in GSAP, `springEase` in `design/spring.ts`. It was k 1000, c 42 (290 ms, 6% bounce) until 2026-12-16.
 - Map camera (2026-12-16, owner: tapping "snap zooms out extremely far away… I can't read what's happening"): every move it makes for you (a wall, a zone, a name, recentre) glides eased in and out, no overshoot, 0.55 to 0.8 s by distance (`glideSeconds`, `GLIDE_EASE` in `map/camera.ts`). It never jumps, and it never zooms out past what you tapped. A change of the map's size keeps the view; only opening the map or another gym fits the whole floor.
+- Never make the user wait (owner 2026-12-16: "If they close a menu while it's still opening, reverse the animation instantly from where it is. Don't finish opening before closing."). Every open, close, sheet height and expand can be sent somewhere else mid-flight and turns round from where it is, at the speed it has: one spring each way, never an exit tween (`springTo`, `usePresenceSpring` in `design/interruptible.ts`). Something closing takes no taps or keys, so the next tap reaches what is under it. Plan: `docs/plan/apple-motion-rules.md`.
+- Momentum (owner 2026-12-16: "A fast flick goes further than a slow drag. The release velocity counts, not just where the thumb lifted."). Drags measure the finger's speed as it lifts (its last 100 ms; none if it rested 40 ms), carry it into the spring, and pick the sheet height nearest to where that speed would glide (Apple's projection at iOS's scroll rate, 0.998 per ms). A pan let go while moving glides on from exactly the finger's speed and slows at 0.996 per ms (`design/release.ts`). A flick down past a sheet's smallest height closes it.
+- Depth (owner 2026-12-16: "Menus float above the content, not inside it. The bigger the surface, the deeper the shadow. Everything behind is dimmed and pushed back slightly."). Shadows by size: `--elev-1` controls, `--elev-2` menus and cards, `--elev-3` sheets. While a menu or card is up the map is scaled to 0.975 and dimmed 22%; a sheet does the same by its height, nothing at its smallest, 0.95 and 45% at full, and nothing beside a desktop side panel, so the map under a low sheet stays usable (`design/depth.ts`). Reduced motion keeps the dim and drops the scale.
 - Glass release: `--tilt-ease`, 700 ms. Filled action and chips: 0.97 scale on press.
-- Framer (`motion`): `SPRING_BACK` (520 / 17), `SPRING_IN` (700 / 30) in `design/press.ts`; pages pushed inside a sheet use `SHEET_PAGE_SPRING` and sheets move on the same numbers as the house spring (200 / 26, about 450 ms, no bounce; they were 520 / 44 and 380 / 36, about 330 ms, until 2026-12-16). Exits use `--ease-out`.
+- Framer (`motion`): `SPRING_BACK` (520 / 17), `SPRING_IN` (700 / 30) in `design/press.ts`; pages pushed inside a sheet use `SHEET_PAGE_SPRING` and sheets move on the same numbers as the house spring (200 / 26, about 450 ms, no bounce; they were 520 / 44 and 380 / 36, about 330 ms, until 2026-12-16). Fades out use `--ease-out`; sheets, glass menus and the zone card close on the same spring that opened them (2026-12-16).
 - Reduced motion turns off lean, scale and slides.
 
 **Charts**
@@ -96,7 +99,8 @@ Answer yes or no for each screen, at 390 px wide. Any "no" is a bug to fix or a 
 9. Does each control tip toward the finger on press and spring back, and does reduced motion drop the lean?
 10. Are lists `SheetRows`, with no wall of pills and no card inside a card?
 11. Are all icons Remix Line, with Fill only on the active tab, and no emoji?
-12. Do the animations use `--spring`, `--tilt-ease`, the named springs or the camera glide, and no new curve?
+12. Do the animations use `--spring`, `--tilt-ease`, the named springs, the camera glide or the release glide (`design/release.ts`), and no new curve?
+13. Can every menu, card and sheet be closed while it opens and reopened while it closes, turning round where it is? Does a flick land further than a slow drag? Is the map dimmed and pushed back behind a menu or a high sheet?
 
 ## The formula
 
