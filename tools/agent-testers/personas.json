@@ -1,0 +1,62 @@
+[
+  {
+    "id": "casey",
+    "platform": "web",
+    "side": "climber",
+    "account": "Casey",
+    "start": "/",
+    "profile": "Regular at Silver Street, 29, climbs V4-V5 three times a week, knows Kaya, checks the app between attempts with chalky hands.",
+    "goal": "Find which wall was reset most recently, log two sends there with the quick log, then check her week on You.",
+    "locale": "en-US",
+    "geo": [29.77, -95.374],
+    "device": { "name": "iPhone 15, Safari (WebKit)", "emulate": "iPhone 15", "theme": "dark" }
+  },
+  {
+    "id": "alex",
+    "platform": "web",
+    "side": "climber",
+    "account": "Alex",
+    "start": "/",
+    "profile": "New member, 22, second visit to the gym, climbs V1-V2, impatient, taps the first thing that looks clickable, old small iPhone.",
+    "goal": "Work out what the map shows, find an easy climb on Hummingbird, log it, then turn on the Traffic layer and say what it means.",
+    "locale": "en-US",
+    "geo": [29.77, -95.374],
+    "device": { "name": "iPhone SE, Safari (WebKit)", "emulate": "iPhone SE", "theme": "dark" }
+  },
+  {
+    "id": "morgan",
+    "platform": "web",
+    "side": "climber",
+    "account": "",
+    "start": "/",
+    "profile": "Visitor from another gym, 41, gets dizzy from moving screens (reduced motion on), browses before deciding to sign up, Android.",
+    "goal": "Browse the gym without signing in: walls, climbs, grades. Note where the app asks to sign in and whether it is clear why.",
+    "locale": "en-US",
+    "geo": [29.77, -95.374],
+    "device": { "name": "Galaxy S24, Chrome (Chromium)", "emulate": "Galaxy S24", "theme": "dark", "reduce_motion": true }
+  },
+  {
+    "id": "sam",
+    "platform": "web",
+    "side": "setter",
+    "account": "Sam",
+    "start": "/setter",
+    "profile": "Head setter at Silver Street, 35, plans resets on a phone on the gym floor, wants it as quick as a whiteboard.",
+    "goal": "Plan a reset of one wall for a day this week, put climbs on it with grades and colours, assign them, publish, then check Reports by grade.",
+    "locale": "en-US",
+    "geo": [29.77, -95.374],
+    "device": { "name": "Pixel 7, Chrome (Chromium)", "emulate": "Pixel 7", "theme": "dark" }
+  },
+  {
+    "id": "jo",
+    "platform": "web",
+    "side": "setter",
+    "account": "Jo",
+    "start": "/setter",
+    "profile": "Setter, 27, sets four boulders in a shift, one hand on a drill, wants to see only her climbs for today.",
+    "goal": "Open today's assignment, find her climbs, set the grade and colour of each, and mark them ready to publish.",
+    "locale": "en-US",
+    "geo": [29.77, -95.374],
+    "device": { "name": "iPhone 15 Pro Max, Safari (WebKit)", "emulate": "iPhone 15 Pro Max", "theme": "dark" }
+  }
+]
