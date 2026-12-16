@@ -11,7 +11,7 @@ const day = read<DayInput>('./sst-day-2026-12-15.json');
 type Sent = { url: string; op?: string; query?: string; variables?: Record<string, unknown> };
 
 /** A fake Plastic that answers like the real one and records every request. */
-function fakePlastic(opts: { existingNotes?: string; dropOne?: boolean } = {}) {
+function fakePlastic(opts: { existingNotes?: string; dropOne?: boolean; liveSet?: string } = {}) {
   const sent: Sent[] = [];
   let nextId = 900;
   const made: PlasticClimb[] = [];
@@ -23,6 +23,7 @@ function fakePlastic(opts: { existingNotes?: string; dropOne?: boolean } = {}) {
     }
     const body = JSON.parse(String(init!.body)) as { operationName?: string; query: string; variables?: Record<string, unknown> };
     sent.push({ url, op: body.operationName, query: body.query, variables: body.variables });
+    if (body.query.includes('wallsForGym')) return json({ data: { wallsForGym: [{ id: '4494', wall_set_id: opts.liveSet ?? '71810' }] } });
     if (body.query.includes('wallsetsForWall')) return json({ data: { wallsetsForWall: [{ id: '71810', name: 'Nov 1 Set', notes: opts.existingNotes ?? null }] } });
     if (body.operationName === 'createWallSet') {
       const dist = body.variables!.distribution as { id: string; grades: { id: string; count: number }[] }[];
@@ -92,10 +93,18 @@ describe('sendWall', () => {
 
   it('refuses without the repeated wall id, on a wall with nothing set, or with a VEKT set already in Plastic', async () => {
     await expect(run(fakePlastic(), undefined, '4494', '').done).rejects.toThrow(/must repeat/);
-    await expect(run(fakePlastic(), undefined, '4493', '4493').done).rejects.toThrow(/nothing set/);
+    await expect(run(fakePlastic(), undefined, '4493', '4493').done).rejects.toThrow(/nothing taken/);
     await expect(run(fakePlastic(), undefined, '4497', '4497').done).rejects.toThrow(/0 planned set/);
     const fake = fakePlastic({ existingNotes: 'Added by VEKT from the 2026-12-15 setting day' });
-    await expect(run(fake).done).rejects.toThrow(/already has a VEKT set/);
+    await expect(run(fake).done).rejects.toThrow(/already has this day's VEKT set/);
+    expect(fake.sent.some((s) => s.query?.trim().startsWith('mutation'))).toBe(false);
+    // A VEKT set from an earlier day on the same wall does not block a later reset.
+    await expect(run(fakePlastic({ existingNotes: 'Added by VEKT from the 2026-10-01 setting day' })).done).resolves.toBeTruthy();
+  });
+
+  it('refuses when Plastic moved on since the lookup was read', async () => {
+    const fake = fakePlastic({ liveSet: '79999' });
+    await expect(run(fake).done).rejects.toThrow(/read the lookup again/);
     expect(fake.sent.some((s) => s.query?.trim().startsWith('mutation'))).toBe(false);
   });
 

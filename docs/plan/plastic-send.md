@@ -1,7 +1,22 @@
 # Copying a VEKT setting day into Plastic (row 1.31, gap G1)
 
 Status 2026-12-15: dry run working against the live 2026-12-15 day; sender written and tested against a fake Plastic only.
-Nothing has been sent to Plastic. Code: `tools/plastic-day/`.
+Nothing has been sent to Plastic. The owner's hand reset has not been watched yet. Code: `tools/plastic-day/`.
+
+## Findings first
+
+- **Silver Street is run by VEKT on live** (`runByVekt: true` from `/api/setter/gyms/sst/admin/walls`, read
+  2026-12-15). That contradicts STATUS, CLAUDE.md and gap G1, which all assume the Plastic copy still runs for it.
+  With that flag the copy skips the whole gym, so anything set in Plastic by hand since then has not reached VEKT.
+  Is it intended?
+- **The candidate call is a new pending set per zone, and Publish Set on it replaces the whole wall.** Right after a
+  full strip that is what a reset does. For a fill-in or a half-set zone it would wipe the climbs still up. The owner
+  decides between this and adding climbs into the live set (below).
+- **Pending only.** The dry run reads sets VEKT still has as pending. Row 1.31 says the send happens when the senior
+  setter publishes the day, and VEKT's publish turns the set current. Before or after VEKT's Publish day is the
+  owner's call; the filter changes only once that is answered.
+- **"Taken", not "set".** The 4 Hummingbird 8 climbs have a spot and a setter but are VEKT status 1: taken, none
+  ticked off yet.
 
 Scope (owner, 2026-12-15): add only the boulders the crew set (grade, colour, zone, order along the wall) to those
 zones in Plastic. No strip: old climbs are stripped in Plastic by hand. The owner reviews the result in Plastic and
@@ -15,7 +30,7 @@ presses Publish Set by hand. No setters, tags or status for now.
 - A dot is Plastic's `location`: the string `"x,y"` in the wall's own 500x300 drawing (`util` `y_`/`I_`), the frame
   `toSnapshot` already reads.
 
-## The calls (exact documents from Plastic's own code, build 57945)
+## The calls: a candidate until the owner answers (exact documents from Plastic's own code, build 57945)
 
 Read from Plastic's public JS (`WallResetView-57945.js`, `DateModal-57945.js`), not guessed:
 
@@ -51,7 +66,8 @@ npx tsx tools/plastic-day/dry-run.ts --day tools/plastic-day/sst-day-2026-12-15.
 ```
 
 `sst-day-2026-12-15.json` is the live day (`GET /api/setter/gyms/sst/day/2026-12-15`, read in the owner's session):
-Hummingbird 7 has 15 planned grades and nothing set; Hummingbird 8 has 4 boulders set (spot and setter) and 8 planned.
+Hummingbird 7 has 15 planned grades and nothing taken.
+Hummingbird 8 has 4 climbs taken (spot and setter, none ticked off) and 8 planned.
 The dry run would make one pending "Dec 15 Set" on Zone 8 and write 4 dots: Green V0, Pink V11, Black V4, Purple V8,
 left to right. 5 calls. Planned grades no one has taken are not sent (`--include-bank` sends them too, undotted).
 
@@ -60,8 +76,10 @@ left to right. 5 calls. Planned grades no one has taken are not sent (`--include
 - Separate from `apps/worker/src/plastic/client.ts`, which stays read-only. Two documents only (`createWallSet`,
   `updateClimb`); any other name is refused. Never `updateWall`, strip, delete or `updateMultipleClimbs`.
 - One wall per run: `--wall <id>` must be repeated in `--yes-add-to-plastic-wall <id>`.
-- Before writing: refuses if that VEKT set is in the ledger, or Plastic's wall already has a set whose notes start
-  "Added by VEKT". Notes on the new set say "Added by VEKT from the <date> setting day".
+- Before writing: refuses if that VEKT set is in the ledger, if Plastic's live set on the wall is not the one in
+  the lookup (Plastic moved on: read the lookup again), or if the wall already has a set noted exactly "Added by VEKT
+  from the <date> setting day" (the note the sender writes).
+- One send per VEKT set: a day sent mid-way can't be topped up later by the same set; the rest goes in by hand.
 - `updateClimb` only on ids the new set returned, echoing their fields; stops if Plastic changes a status.
 - If the new set's climbs don't pair one-to-one with the plan by colour and grade, it writes no dots and stops.
 - Ledger file: VEKT set → Plastic wall set, VEKT climb → Plastic climb, saved after every write.
@@ -95,8 +113,9 @@ These are worker changes with a local migration only; none is needed for the one
 
 ## Open for the owner
 
-- Is a new pending set per zone (Full Reset, Set Immediately off) the way you want it in Plastic? The other option,
-  `createClimb` into the live set, has no Publish Set step and shows climbs at once.
+- New pending set per zone (Full Reset, Set Immediately off, then Publish Set by hand), or `createClimb` into the live
+  set (no Publish Set step, climbs show at once, nothing replaced)?
+- Send before or after VEKT's Publish day?
 - The climbs arrive in Plastic as Not set. Kaya's "Published to KAYA" needs status 5+, so they still need checking
   off in Plastic after Publish Set, as today. Sending status is a later yes.
 - Silver Street being run by VEKT on live: intended for now?

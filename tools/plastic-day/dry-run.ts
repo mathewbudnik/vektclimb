@@ -3,7 +3,7 @@
 // nothing sent. day.json is GET /api/setter/gyms/:slug/day/:date (see sst-day-2026-12-15.json for the trimmed shape);
 // the lookup is Plastic's walls, colours and grades (see sst-lookup-2026-12-15.json).
 import { readFileSync } from 'node:fs';
-import { distributionOf, planDay, type DayInput, type PlasticLookup } from './plan';
+import { distributionOf, planDay, vektNoteOf, type DayInput, type PlasticLookup } from './plan';
 
 const args = process.argv.slice(2);
 const flag = (name: string) => {
@@ -29,11 +29,12 @@ for (const p of plans) {
     continue;
   }
   if (p.climbs.length === 0) {
-    console.log(`  nothing to add (${p.skipped.length} planned, none set yet)\n`);
+    console.log(`  nothing to add (${p.skipped.length} planned, none taken yet)\n`);
     continue;
   }
   console.log(`  1. createWallSet: a new pending set "${p.setName}" (Set Immediately off). Wall set ${p.liveWallSetId} stays live until you press Publish Set.`);
-  console.log(`     variables ${JSON.stringify({ name: p.setName, wall_id: p.plasticWallId, set_immediately: false, date: `${day.date}T12:00:00.000Z`, notes: `Added by VEKT from the ${day.date} setting day`, distribution: distributionOf(p), use_circuit_custom: false })}`);
+  console.log(`     Publish Set then REPLACES everything live on ${p.plasticWallName}: right after a full strip of the zone, not for a fill-in.`);
+  console.log(`     variables ${JSON.stringify({ name: p.setName, wall_id: p.plasticWallId, set_immediately: false, date: `${day.date}T12:00:00.000Z`, notes: vektNoteOf(day.date), distribution: distributionOf(p), use_circuit_custom: false })}`);
   calls++;
   console.log('  then, per climb, left to right along the wall:');
   console.log('     #  colour   grade  dot (x,y on the wall drawing)  call');

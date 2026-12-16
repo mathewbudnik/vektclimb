@@ -37,12 +37,12 @@ describe('planDay on the live 2026-12-15 day', () => {
   const h8 = plans.find((p) => p.vektWallName === 'Hummingbird 8')!;
   const h7 = plans.find((p) => p.vektWallName === 'Hummingbird 7')!;
 
-  it('sends only the boulders the crew set, left to right', () => {
+  it('sends only the climbs the crew has taken, left to right', () => {
     expect(h8.plasticWallId).toBe('4494');
     expect(h8.plasticWallName).toBe('Zone 8');
     expect(h8.climbs.map((c) => `${c.colour} ${c.grade}`)).toEqual(['Green V0', 'Pink V11', 'Black V4', 'Purple V8']);
     expect(h8.skipped).toHaveLength(8);
-    expect(h8.skipped.every((s) => s.reason === 'not set yet (no spot, no setter)')).toBe(true);
+    expect(h8.skipped.every((s) => s.reason === 'not taken yet (no spot, no setter)')).toBe(true);
     expect(h7.climbs).toHaveLength(0);
   });
 

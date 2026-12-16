@@ -11,7 +11,7 @@
 // The token is read from the environment only and never printed.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { refreshBearer, plasticQuery, PlasticError, type Fetch, type Query } from '../../apps/worker/src/plastic/client';
-import { distributionOf, planDay, type DayInput, type PlasticLookup, type WallPlan } from './plan';
+import { distributionOf, planDay, vektNoteOf, type DayInput, type PlasticLookup, type WallPlan } from './plan';
 
 const ORIGIN = 'https://set.plastick.rocks';
 const BROWSER_HEADERS = {
@@ -88,7 +88,7 @@ export function checkBeforeSend(input: Pick<SendInput, 'day' | 'lookup' | 'ledge
   if (plans.length !== 1) throw new Error(`refused: the day has ${plans.length} planned set(s) on Plastic wall ${input.wallId}`);
   const plan = plans[0]!;
   if (plan.refused) throw new Error(`refused: ${plan.refused}`);
-  if (plan.climbs.length === 0) throw new Error('refused: nothing set on that wall yet');
+  if (plan.climbs.length === 0) throw new Error('refused: nothing taken on that wall yet');
   const sent = input.ledger.entries.find((e) => e.vektSetId === plan.vektSetId);
   if (sent) throw new Error(`refused: this set was already sent (Plastic wall set ${sent.plasticWallSetId}); nothing sent twice`);
   return plan;
@@ -113,12 +113,19 @@ export async function sendWall(input: SendInput): Promise<LedgerEntry> {
   if (rotated) input.log('warning: Plastic sent back a new refresh token (not saved); check the worker sync still signs in');
   const query: Query = plasticQuery(input.fetch, bearer, input.gapMs);
 
-  // Plastic must still look as the lookup says: same live set on the wall, no VEKT set already waiting there.
+  // Plastic must still look as the lookup says: the same live set on the wall, and no set from this day already there.
+  const { wallsForGym } = await query<{ wallsForGym: { id: string; wall_set_id: string }[] }>(
+    'wallsForGym',
+    `{ wallsForGym(gym_id: ${JSON.stringify(input.lookup.plasticGymId)}) { id wall_set_id } }`,
+  );
+  const live = wallsForGym.find((w) => String(w.id) === input.wallId)?.wall_set_id;
+  if (String(live) !== String(plan.liveWallSetId)) throw new Error(`refused: Plastic's live set on that wall is ${live}, the lookup says ${plan.liveWallSetId}; read the lookup again`);
+  const note = vektNoteOf(input.day.date);
   const { wallsetsForWall } = await query<{ wallsetsForWall: { id: string; name: string; notes: string | null }[] }>(
     'wallsetsForWall',
     `{ wallsetsForWall(wall_id: ${JSON.stringify(input.wallId)}, offset: 0, count: 5) { id name notes } }`,
   );
-  if (wallsetsForWall.some((s) => (s.notes ?? '').startsWith('Added by VEKT'))) throw new Error('refused: Plastic already has a VEKT set on that wall');
+  if (wallsetsForWall.some((s) => (s.notes ?? '').trim() === note)) throw new Error('refused: Plastic already has this day\'s VEKT set on that wall');
 
   const write = plasticWrite(input.fetch, bearer);
   const date = input.day.date;
@@ -129,7 +136,7 @@ export async function sendWall(input: SendInput): Promise<LedgerEntry> {
     competition_id: null,
     competition_round_id: null,
     set_immediately: false,
-    notes: `Added by VEKT from the ${date} setting day`,
+    notes: note,
     distribution: distributionOf(plan),
     use_circuit_custom: false,
   });

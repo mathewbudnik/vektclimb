@@ -24,6 +24,7 @@ export type DayInput = {
 };
 export type PlasticLookup = {
   gym: string;
+  plasticGymId: string;
   walls: { id: string; name: string; wall_set_id: string; placement: Placement }[];
   circuits: { id: string; name: string; color: string; color_secondary: string | null }[];
   grades: { id: string; name: string }[];
@@ -81,13 +82,16 @@ export function setNameOf(date: string): string {
   return `${d.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' })} ${d.getUTCDate()} Set`;
 }
 
+/** The note on a set VEKT made; the sender refuses to make a second one with the same note. */
+export const vektNoteOf = (date: string): string => `Added by VEKT from the ${date} setting day`;
+
 const norm = (hex: string | null | undefined) => (hex ? hex.trim().toLowerCase() : null);
 
 /**
- * A climb counts as set by the crew when it has a spot on the wall, a setter, or is ticked off (status 5+).
- * Planned grades no one has taken are the day's bank, not boulders on the wall.
+ * A climb is taken when it has a spot on the wall, a setter, or is ticked off (status 5+). Planned grades no one has
+ * taken are the day's bank, not boulders on the wall. Taken is not ticked off: VEKT status stays as it is.
  */
-export const isSet = (c: DayClimb): boolean => c.pin !== null || c.setters > 0 || c.status >= 5;
+export const isTaken = (c: DayClimb): boolean => c.pin !== null || c.setters > 0 || c.status >= 5;
 
 /** Left to right along the wall as the board orders it: stretch, then place in the stretch; unplaced last. */
 const alongWall = (a: DayClimb, b: DayClimb) =>
@@ -116,8 +120,8 @@ export function planDay(day: DayInput, lookup: PlasticLookup, opts: { includeBan
     for (const c of [...w.set.climbs].sort(alongWall)) {
       const skip = (reason: string) => plan.skipped.push({ setterClimbId: c.id, reason });
       if (c.stripped) continue;
-      if (!opts.includeBank && !isSet(c)) {
-        skip('not set yet (no spot, no setter)');
+      if (!opts.includeBank && !isTaken(c)) {
+        skip('not taken yet (no spot, no setter)');
         continue;
       }
       if (!pw) continue;
