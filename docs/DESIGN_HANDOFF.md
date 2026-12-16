@@ -81,4 +81,4 @@ Behind the same switch, except the setter side (restyled for everyone). `climb-t
 - Report and Block, one form each, in the climb sheet and on the feed's safety page (`climbsheet/forms.tsx`; `feed/glass/SafetyPage.tsx` is `[data-safety-page="report|block"]`): `[data-report-form="<target type>"]` with `[data-reason="<reason>"]` radios, `[data-report-sent]` after it goes, `[data-block-step]`.
 - Add to a list inside the climb sheet: `[data-sheet-lists]`, `[data-add-to-list-rows]`, each list `[data-list-choice="<list id>"]`. With the switch off the climb page keeps its `[data-add-to-list]` text button.
 - After a flick: `[data-log-bar="send|try|note"]` sits where the dock was (the dock gets `[data-dock-away]`), with `[data-log-undo]` and `[data-log-details]` (to `/climb/<id>#rate`); a send that cannot go out shows `[data-queue-pill]` above it.
-- The map: `[data-hybrid-floor]` the floor under the walls; Layers is `[data-layers-menu]`, and Thermal draws `[data-heat-canvas]`.
+- The map: `[data-hybrid-floor]` the floor under the walls; Layers is `[data-layers-menu]`, and Traffic (the heat layer, was Thermal) draws `[data-heat-canvas]`.

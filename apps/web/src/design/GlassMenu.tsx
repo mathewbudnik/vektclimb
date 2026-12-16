@@ -6,8 +6,10 @@
 import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useGym } from '../gym/GymContext';
 import { haptics } from './haptics';
 import { RemixIcon, type RemixName } from './remixIcons';
+import { menuAccent } from './wallAccent';
 import './glass.css';
 
 export type GlassMenuItem = { id: string; label: string; on?: boolean; detail?: ReactNode; icon?: RemixName };
@@ -76,6 +78,9 @@ export function GlassMenu({
   dataAttr?: Record<string, string>;
 }) {
   const still = useReducedMotion() ?? false;
+  const { slug } = useGym();
+  // On the setter side (/setter/...) the tick keeps the setter's indigo (setter.css).
+  const accent = menuAccent(slug, /^\/setter(\/|$)/.test(window.location.pathname));
   const root = useRef<HTMLDivElement>(null);
   const rows = groups.reduce((n, g) => n + g.length, 0);
   const to = menuPlace(from, rows, groups.length, align, window.innerWidth, window.innerHeight, width);
@@ -134,6 +139,7 @@ export function GlassMenu({
         aria-label={label}
         {...dataAttr}
         className="vekt-glass-menu fixed z-50 overflow-hidden font-normal"
+        style={{ '--menu-accent': accent } as React.CSSProperties}
         initial={still ? { ...open, opacity: 0 } : shut}
         animate={open}
         exit={still ? { opacity: 0, transition: { duration: 0.12 } } : { ...shut, opacity: 0, transition: { duration: 0.18 } }}
@@ -172,9 +178,7 @@ function Row({ it, kind, gutter, i, onPick }: { it: GlassMenuItem; kind: 'radio'
       className="vekt-glass-row vekt-glass-in flex h-11 w-full cursor-pointer items-center gap-3 pr-4 text-left text-[16px]"
       style={{ paddingLeft: gutter ? 12 : 16, animationDelay: `${70 + i * 22}ms` }}
       onPointerDown={(e) => {
-        const r = e.currentTarget.getBoundingClientRect();
-        e.currentTarget.style.setProperty('--px', `${e.clientX - r.left}px`);
-        e.currentTarget.style.setProperty('--py', `${e.clientY - r.top}px`);
+        // The light's place (--px / --py) and the lean are design/tilt.ts's.
         e.currentTarget.dataset.pressed = '1';
       }}
       onPointerUp={lift}
@@ -185,11 +189,11 @@ function Row({ it, kind, gutter, i, onPick }: { it: GlassMenuItem; kind: 'radio'
         onPick(it.id);
       }}
     >
-      {gutter && <span className="grid w-[18px] shrink-0 place-items-center">{it.on && <RemixIcon name="check" className="size-[17px]" />}</span>}
+      {gutter && <span className="grid w-[18px] shrink-0 place-items-center">{it.on && <RemixIcon name="check" className="size-[17px] text-[var(--menu-accent)]" />}</span>}
       <span className={`min-w-0 flex-1 truncate ${it.on ? 'font-semibold text-fg' : 'text-fg/90'}`}>{it.label}</span>
       {it.detail !== undefined && <span className="shrink-0 text-[14px] text-fg-muted tabular-nums">{it.detail}</span>}
       {it.icon && (
-        <span aria-hidden="true" className="shrink-0 text-[var(--gk-icon)]">
+        <span aria-hidden="true" className={`shrink-0 ${it.on ? 'text-[var(--menu-accent)]' : 'text-[var(--gk-icon)]'}`}>
           <RemixIcon name={it.icon} className="size-[19px]" />
         </span>
       )}

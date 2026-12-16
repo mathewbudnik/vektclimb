@@ -1,9 +1,9 @@
-// The glass kit's press (owner, 2026-12-14, halftone-map round 7/8): a control grows to 1.08 under the finger and
-// brightens; held 350 ms it grows to 1.14 and can open a menu; let go and it springs back past 1 and settles.
+// The glass kit's press (owner, 2026-12-14, halftone-map round 7/8): a control brightens under the finger; held 350 ms
+// it grows and can open a menu. Since 2026-12-15 the lean toward the finger and the spring back are CSS (design/tilt.ts,
+// design/glass.css), so this file only marks the state (`data-pressed`: "down" or "held") and runs the hold timer.
 // Ported from the lab's usePress (lab/halftone-map/R7.tsx). The tap itself stays the element's click, so keyboards
-// and screen readers work; this file only drives the look and the hold timer.
+// and screen readers work.
 import { useEffect, useRef, useState } from 'react';
-import { useReducedMotion } from 'motion/react';
 import { haptics } from './haptics';
 
 export const HOLD_MS = 350;
@@ -12,8 +12,11 @@ export const SLOP_PX = 10;
 
 export type PressState = 'up' | 'down' | 'held';
 
-/** Down 1.08, held 1.14. Reduced motion keeps only the brightening, so the size never changes. */
+/** The poster's buttons (screens/Welcome.tsx, not glass) still grow: down 1.08, held 1.14; still with reduced motion. */
 export const pressScale = (s: PressState, reduced: boolean): number => (reduced ? 1 : s === 'held' ? 1.14 : s === 'down' ? 1.08 : 1);
+
+/** A control's `data-pressed`: absent when up, else "down" or "held" (design/glass.css reads both). */
+export const pressedAttr = (s: PressState): 'down' | 'held' | undefined => (s === 'up' ? undefined : s);
 
 /** Lands with overshoot (springs back past 1, then settles); a quicker, firmer spring on the way in. */
 export const SPRING_BACK = { type: 'spring', stiffness: 520, damping: 17, mass: 0.8 } as const;
@@ -101,12 +104,11 @@ export function createSwallow() {
 }
 
 /**
- * Wire a control: spread `handlers` on it, animate its scale to `scale`, and put `data-pressed` on it for the CSS
- * brightening. Wrap its onClick with `guardClick` so a hold that opened a menu is not also a tap.
+ * Wire a control: spread `handlers` on it and put `data-pressed={pressedAttr(state)}` on it for the CSS (brightening,
+ * the held size). Wrap its onClick with `guardClick` so a hold that opened a menu is not also a tap.
  */
 export function usePress(onHold?: (el: HTMLElement) => void, holdLook = false) {
   const [state, setState] = useState<PressState>('up');
-  const reduced = useReducedMotion() ?? false;
   const el = useRef<HTMLElement | null>(null);
   const swallow = useRef<ReturnType<typeof createSwallow> | null>(null);
   swallow.current ??= createSwallow();
@@ -135,10 +137,7 @@ export function usePress(onHold?: (el: HTMLElement) => void, holdLook = false) {
   const handlers = {
     onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
       if (e.button !== 0) return;
-      const box = e.currentTarget.getBoundingClientRect();
-      // The light under the finger (glass.css reads --px / --py).
-      e.currentTarget.style.setProperty('--px', `${e.clientX - box.left}px`);
-      e.currentTarget.style.setProperty('--py', `${e.clientY - box.top}px`);
+      // The light under the finger (--px / --py) and the lean are design/tilt.ts's.
       el.current = e.currentTarget;
       swallow.current!.clear();
       haptics.impactLight();
@@ -162,5 +161,5 @@ export function usePress(onHold?: (el: HTMLElement) => void, holdLook = false) {
       }
       fn?.(e);
     };
-  return { state, scale: pressScale(state, reduced), transition: state === 'up' ? SPRING_BACK : SPRING_IN, handlers, guardClick };
+  return { state, handlers, guardClick };
 }

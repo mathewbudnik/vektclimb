@@ -34,7 +34,7 @@
 //                    role }) is spread onto the row's <button>: it may replace data-row, aria-pressed and type, never
 //                    the row's class or its handlers. Type RowAttrs.
 //   GlassTile        { name, onTap?(el), onHold?(el), fill?, label?, forced?, className?, style?, children }
-//                    A glass control with the kit's press (grows 1.08, held 1.14 at 350 ms, springs back). Size, radius
+//                    A glass control with the kit's press (tips toward the finger, design/tilt.ts; held 1.14 at 350 ms). Size, radius
 //                    and layout come from className. `fill` = the one filled action in a sheet; colour it with style.
 //                    DOM: data-control={name}, data-pressed while down.
 //   AvatarChip       { name: string | null, photoUrl?, size: 'sm' | 'md' | 'lg' }
@@ -72,7 +72,7 @@
 import { animate, motion, useIsPresent, useMotionValue, useReducedMotion } from 'motion/react';
 import { useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
 import { haptics } from './haptics';
-import { pressScale, SPRING_BACK, SPRING_IN, usePress } from './press';
+import { pressedAttr, usePress } from './press';
 import { holdLook } from '../map/holdLook';
 import { REMIX, REMIX_FILL, RemixIcon, type RemixName } from './remixIcons';
 import { SheetContext } from './sheetContext';
@@ -107,18 +107,15 @@ export type GlassTileProps = {
 
 export function GlassTile({ name, onTap, onHold, fill, label, forced, className, style, children }: GlassTileProps) {
   const p = usePress(onHold);
-  const reduced = useReducedMotion() ?? false;
   const state = forced ?? p.state;
   return (
-    <motion.button
+    <button
       type="button"
       data-control={name}
-      data-pressed={state !== 'up' || undefined}
+      data-pressed={pressedAttr(state)}
       aria-label={label}
       className={`vekt-glass ${fill ? 'vekt-glass-fill' : ''} pointer-events-auto cursor-pointer ${className ?? ''}`}
       style={style}
-      animate={{ scale: pressScale(state, reduced) }}
-      transition={state === 'up' ? SPRING_BACK : SPRING_IN}
       {...p.handlers}
       onPointerDown={(e) => {
         // The press is this control's: not the map's pan, not the sheet's drag.
@@ -128,7 +125,7 @@ export function GlassTile({ name, onTap, onHold, fill, label, forced, className,
       onClick={p.guardClick((e) => onTap?.(e.currentTarget))}
     >
       {children}
-    </motion.button>
+    </button>
   );
 }
 
@@ -257,12 +254,9 @@ export function SheetRows({ children, className }: { children: ReactNode; classN
   return <div className={`mx-4 mt-5 overflow-hidden rounded-[14px] bg-white/[0.06] [&>*+*]:border-t [&>*+*]:border-white/[0.08]${className ? ` ${className}` : ''}`}>{children}</div>;
 }
 
-/** The light under the finger on a row (glass.css .vekt-glass-row reads --px / --py and data-pressed). */
+/** A row's press (glass.css .vekt-glass-row reads data-pressed; the light's place and the lean are design/tilt.ts's). */
 export const rowLight = {
   onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    e.currentTarget.style.setProperty('--px', `${e.clientX - r.left}px`);
-    e.currentTarget.style.setProperty('--py', `${e.clientY - r.top}px`);
     e.currentTarget.dataset.pressed = '1';
   },
   onPointerUp: (e: React.PointerEvent<HTMLElement>) => delete e.currentTarget.dataset.pressed,

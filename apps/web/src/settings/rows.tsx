@@ -3,7 +3,7 @@
 import { motion, useReducedMotion } from 'motion/react';
 import { useId, type ReactNode } from 'react';
 import { haptics } from '../design/haptics';
-import { pressScale, SPRING_BACK, SPRING_IN, usePress } from '../design/press';
+import { pressedAttr, SPRING_IN, usePress } from '../design/press';
 import { RemixIcon } from '../design/remixIcons';
 import { rowLight } from '../design/sheetKit';
 import '../design/glass.css';
@@ -144,22 +144,19 @@ export function FillButton({
   className?: string;
 }) {
   const p = usePress();
-  const reduced = useReducedMotion() ?? false;
   return (
-    <motion.button
+    <button
       type={type}
       disabled={disabled}
       data-control={name}
-      data-pressed={p.state !== 'up' || undefined}
+      data-pressed={pressedAttr(p.state)}
       className={`vekt-glass ${plain || danger ? '' : 'vekt-glass-fill'} inline-flex h-[50px] cursor-pointer items-center justify-center gap-2 rounded-full px-6 text-[16px] font-semibold disabled:cursor-default disabled:opacity-50 ${className}`}
       style={danger ? { backgroundColor: 'rgb(255 69 58 / 0.22)', color: '#FF6961' } : undefined}
-      animate={{ scale: pressScale(p.state, reduced) }}
-      transition={p.state === 'up' ? SPRING_BACK : SPRING_IN}
       {...p.handlers}
       onClick={p.guardClick(() => onTap?.())}
     >
       {children}
-    </motion.button>
+    </button>
   );
 }
 

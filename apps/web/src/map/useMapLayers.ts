@@ -62,15 +62,15 @@ export function useMapLayers(slug: GymSlug, signedIn: boolean): LayerData {
 }
 
 /**
- * The menu's rows, in the mock-up's order and with its icons (lab R7.tsx `menus8.layers`): Thermal (was Popularity, and Heat
- * before that; the infrared swatch, or "No sends"; owner 2026-12-14: named Thermal, fire icon), Friends tonight (was Crew
+ * The menu's rows, in the mock-up's order and with its icons (lab R7.tsx `menus8.layers`): Traffic (owner 2026-12-15; was
+ * Thermal, Popularity and Heat before that; the infrared swatch, or "No sends"; the fire icon kept), Friends tonight (was Crew
  * tonight; the group icon), Mine, Projects. A row with no data yet has no detail. The layer's id stays `popularity`.
  * Details are short so every label fits the mock-up's 272 px menu: counts are bare numbers ("12", not "12 sends", which
  * cut "Friends tonight" short), and an empty week is "No sends".
  */
 export function layerRows(signedIn: boolean, d: LayerData, mine: number): LayerRow[] {
   const all: Record<MapLayer, LayerRow> = {
-    popularity: d.popularityTotal === 0 ? { id: 'popularity', label: 'Thermal', detail: 'No sends', icon: 'fire' } : { id: 'popularity', label: 'Thermal', swatch: true, icon: 'fire' },
+    popularity: d.popularityTotal === 0 ? { id: 'popularity', label: 'Traffic', detail: 'No sends', icon: 'fire' } : { id: 'popularity', label: 'Traffic', swatch: true, icon: 'fire' },
     friends: { id: 'friends', label: 'Friends tonight', detail: d.friendsSends === null ? undefined : String(d.friendsSends), icon: 'group' },
     mine: { id: 'mine', label: 'Mine', detail: String(mine), icon: 'you' },
     projects: { id: 'projects', label: 'Projects', detail: d.projects ? String(d.projects.size) : undefined, icon: 'flag' },

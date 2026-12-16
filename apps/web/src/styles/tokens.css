@@ -16,6 +16,10 @@
   /* Underdamped spring (k 1000, c 42) sampled to linear(): settles in ~290 ms with ~6 % overshoot. */
   --spring: linear(0, 0.126, 0.381, 0.638, 0.839, 0.969, 1.037, 1.06, 1.058, 1.044, 1.027, 1.013, 1.004, 0.999, 0.997, 0.996, 1);
   --spring-ms: 290ms;
+  /* The glass letting go of a finger (design/tilt.ts): a looser spring (damping 0.42, 2.2 Hz) that rocks ~20 % past
+     flat and settles in 700 ms. */
+  --tilt-ease: linear(0, 0.072, 0.249, 0.478, 0.712, 0.918, 1.076, 1.178, 1.227, 1.231, 1.202, 1.154, 1.099, 1.046, 1.002, 0.971, 0.952, 0.946, 0.948, 0.957, 0.969, 0.982, 0.994, 1.003, 1);
+  --tilt-ms: 700ms;
   /*
    * Motion timings (owner 2026-12-12, docs/motion-audit-2026-12-12.md). Three durations and two curves, app-wide:
    * press 60 ms (a finger going down), fade 200 ms (colour, opacity, small moves), move 300 ms (things that
@@ -57,14 +61,16 @@
   --glass-track: rgb(255 255 255 / 0.1);
   /* Glass kit (design/glass.css): clear glass with a specular rim, the owner's pick of 2026-12-15 over round 8's g=2
      (which read "weird and shaded"): a faint fill, no grey gradient or dark inner shadow, a 1 px edge bright at the
-     top left and bottom right. */
-  --gk-fill: rgb(255 255 255 / 0.07);
+     top left and bottom right. 2026-12-15 later: the glass takes on the colour behind it, like Apple's (a volume bubble
+     over a red video goes red): a heavier blur and stronger saturation under a fainter fill, and a softer rim (a
+     coloured edge band was tried and read as a neon outline; the colour is in the body, not the border). */
+  --gk-fill: rgb(255 255 255 / 0.03);
   --gk-fill-press: rgb(255 255 255 / 0.14);
-  --gk-blur: blur(14px) saturate(180%) brightness(1.1);
+  --gk-blur: blur(30px) saturate(300%) brightness(0.94);
   --gk-lift: 0 6px 18px rgb(0 0 0 / 0.35);
   --gk-sheen: none;
   --gk-rim: inset 0 0 0 0.5px rgb(255 255 255 / 0.18);
-  --gk-edge: linear-gradient(140deg, rgb(255 255 255 / 0.62), rgb(255 255 255 / 0.1) 35%, rgb(255 255 255 / 0.06) 65%, rgb(255 255 255 / 0.32));
+  --gk-edge: linear-gradient(140deg, rgb(255 255 255 / 0.42), rgb(255 255 255 / 0.08) 35%, rgb(255 255 255 / 0.05) 65%, rgb(255 255 255 / 0.22));
   --gk-edge-fill: linear-gradient(140deg, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.08) 40%, rgb(255 255 255 / 0.04) 65%, rgb(255 255 255 / 0.25));
   --gk-finger: rgb(255 255 255 / 0.3);
   --gk-lens-press: rgb(255 255 255 / 0.06);
@@ -77,8 +83,8 @@
   --gk-group: rgb(0 0 0 / 0.35);
   --gk-row-light: rgb(255 255 255 / 0.2);
   --gk-row-light-edge: rgb(255 255 255 / 0.06);
-  --gk-sheet-fill: rgb(30 30 35 / 0.84);
-  --gk-sheet-blur: blur(30px) saturate(170%);
+  --gk-sheet-fill: rgb(30 30 35 / 0.66);
+  --gk-sheet-blur: blur(40px) saturate(220%);
   --gk-sheet-lift: 0 -8px 40px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.3);
   --gk-grabber: rgb(255 255 255 / 0.25);
   --gk-icon: #C9C8CE;

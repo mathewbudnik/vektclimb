@@ -1,10 +1,10 @@
 // The glass kit's controls (owner, 2026-12-14; ported from lab/halftone-map/R7.tsx, round 8 at strength g=2).
-// Every press is unmistakable: the control grows to 1.08 and brightens with a light under the finger, held 350 ms it
-// grows to 1.14 (and opens its menu if it has one), and on release it springs back past 1 and settles.
-import { motion } from 'motion/react';
+// Every press is unmistakable: the control tips toward the finger and brightens with a light under it (design/tilt.ts,
+// owner 2026-12-15), held 350 ms it grows to 1.14 (and opens its menu if it has one), and on release it springs back
+// past flat and settles. The motion is CSS (design/glass.css); these components only mark the press.
 import type { ComponentProps, ReactNode, Ref } from 'react';
 import { LiquidGlass } from './aceternity/liquid-glass';
-import { usePress } from './press';
+import { pressedAttr, usePress } from './press';
 import './glass.css';
 
 /** Liquid Glass at the owner's pick (g=2): frost inside the lens and its white body, idle and pressed. */
@@ -33,7 +33,7 @@ const Face = ({ children }: { children: ReactNode }) => (
 );
 
 type Shape = 'round' | 'capsule';
-type Lost = 'children' | 'ref' | 'onDrag' | 'onDragStart' | 'onDragEnd' | 'onDragOver' | 'onAnimationStart' | 'onAnimationEnd' | 'onAnimationIteration';
+type Lost = 'children' | 'ref';
 const shapeClass = (s: Shape) => (s === 'round' ? 'grid place-items-center rounded-full' : 'inline-flex items-center rounded-full');
 
 /**
@@ -62,21 +62,19 @@ export function GlassButton({
   const p = usePress(onHold);
   const down = p.state !== 'up';
   return (
-    <motion.button
+    <button
       ref={ref}
       type="button"
       {...rest}
-      data-pressed={down || undefined}
+      data-pressed={pressedAttr(p.state)}
       data-lens={lens || undefined}
       className={['vekt-glass pointer-events-auto cursor-pointer', shapeClass(shape), className].filter(Boolean).join(' ')}
-      animate={{ scale: p.scale }}
-      transition={p.transition}
       {...p.handlers}
       onClick={p.guardClick(onClick)}
     >
       {lens && <GlassLens radius={radius} pressed={down} />}
       {lens ? <Face>{children}</Face> : children}
-    </motion.button>
+    </button>
   );
 }
 
@@ -106,15 +104,14 @@ export function Glass({
 } & Record<`data-${string}`, string | boolean | undefined>) {
   const p = usePress(undefined, holdLook);
   const down = p.state !== 'up';
-  const Tag = as === 'span' ? motion.span : motion.div;
+  const Tag = as;
   return (
     <Tag
       {...rest}
-      data-pressed={down || undefined}
+      data-pressed={pressedAttr(p.state)}
       data-lens={lens || undefined}
+      data-tilt-host=""
       className={[mobileOnly ? 'vekt-glass-m' : 'vekt-glass', className].filter(Boolean).join(' ')}
-      animate={{ scale: p.scale }}
-      transition={p.transition}
       {...p.handlers}
     >
       {lens && <GlassLens radius={radius} pressed={down} />}

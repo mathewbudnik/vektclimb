@@ -41,7 +41,7 @@ describe('SheetRow sub', () => {
   });
 
   it('still takes a string', () => {
-    const html = renderToStaticMarkup(<SheetRow title="Thermal" sub="Where climbers went this week" />);
+    const html = renderToStaticMarkup(<SheetRow title="Traffic" sub="Where climbers went this week" />);
     expect(html).toContain('<span class="block text-[13px] text-[#9A99A2]">Where climbers went this week</span>');
   });
 });
