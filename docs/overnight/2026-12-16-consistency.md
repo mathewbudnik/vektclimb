@@ -2,7 +2,7 @@
 
 Each main screen at 390 px against the 12-item checklist in `DESIGN.md` ("Core look (2026-12-15)"). Mocked APIs, one look per screen, screenshots in the session scratchpad (`shots/cp/` before, `shots/after/` after). Checked by eye plus a code grep for hard-coded greys, uppercase labels, emoji and other icon sets.
 
-Items: 1 page/surface colours, 2 text two levels + Bricolage, 3 weights, 4 one indigo action, 5 wall colour only on ticks/stars/checks/grabber/icons, 6 kit buttons, 7 heights and shapes, 8 glass on controls only, 9 press lean, 10 SheetRows lists, 11 Remix Line icons, 12 named motion curves. Items 9 and 12 cannot be judged from a still; they are marked as not checked in code here and read from the kit only (all screens use `GlassButton` and the kit, so they pass by construction where the control is from the kit).
+Items: 1 page/surface colours, 2 text two levels + Bricolage, 3 weights, 4 one indigo action, 5 wall colour only on ticks/stars/checks/grabber/icons, 6 kit buttons, 7 heights and shapes, 8 glass on controls only, 9 press lean, 10 SheetRows lists, 11 Remix Line icons, 12 named motion curves. Table format: each row lists only the checklist items that failed, and every item not listed is a pass (1 to 8, 10, 11). Items 9 and 12 (press lean, motion curves) cannot be judged from a still and were NOT checked on any screen.
 
 | Screen | Misses |
 |---|---|
@@ -24,9 +24,10 @@ Items: 1 page/surface colours, 2 text two levels + Bricolage, 3 weights, 4 one i
 
 ## Clear-cut misses fixed
 
-1. Stray greys as hard-coded text colours (`#6F6E76`, `#9A99A2`, `#A9A8B0`, `#B9B8C0`; about 190 uses in 70 files, mostly setter, spray, feed, settings, climb sheet) became `text-fg-muted`. This is the "no third grey" rule. The four values were all near `--fg-muted` (#9A99A1) or darker/lighter by a step; they now match. Visible effect: chevrons and placeholders that were darker grey are now the one muted grey.
+1. Stray greys as hard-coded text colours (`#6F6E76`, `#9A99A2`, `#A9A8B0`, `#B9B8C0`; about 160 uses in 60 files outside `lab/`, mostly setter, spray, feed, settings, climb sheet) became `text-fg-muted`. This is the "no third grey" rule. The four values were all near `--fg-muted` (#9A99A1) or darker/lighter by a step; they now match. Visible effect: chevrons and placeholders that were darker grey are now the one muted grey.
+The sweep covered `text-[#...]` utilities only; `bg-`, `border-`, `fill` and `placeholder:` greys, and the `lab/` previews, are untouched. Before/after shots: `/private/tmp/claude-501/s/093841890009/scratchpad/shots/cp/` and `.../shots/after/` (settings 05, setter wall 12, setter entry 13, climb sheet 03).
 2. Hard-coded `#F2F2F3` (the value of `--fg`) in `text-`, `bg-` and `ring-` classes became `text-fg`, `bg-fg`, `ring-fg`. No visual change; the tokens now drive it.
-3. Uppercase eyebrow labels removed: `LogSendSheet` field labels, the `ClimbScreen` crumb, and the "XP this send" / "Level" labels in `SendGauge`.
+3. Not verified by screenshot (screens not captured: the legacy climb page and the send gauge): uppercase eyebrow labels removed: `LogSendSheet` field labels, the `ClimbScreen` crumb, and the "XP this send" / "Level" labels in `SendGauge`.
 
 ## Left for the owner
 
