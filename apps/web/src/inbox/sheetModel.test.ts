@@ -49,6 +49,6 @@ describe('inbox rows while the feed, crews and divisions are paused', () => {
   });
   it('they link again once the switch is on, and other links are untouched', () => {
     expect(rowAction({ kind: 'respect', href: '/feed' }, { divisions: false, feed: false })).toEqual({ kind: 'link', href: '/feed' });
-    expect(rowAction({ kind: 'newSet', href: '/gym/sst' }, paused)).toEqual({ kind: 'link', href: '/gym/sst' });
+    expect(rowAction({ kind: 'new_set', href: '/gym/sst' }, paused)).toEqual({ kind: 'link', href: '/gym/sst' });
   });
 });
