@@ -1,7 +1,7 @@
 # Where VEKT stands
 
 Read this first when you come back. Update it whenever a task lands or starts.
-Last updated: 2026-12-15.
+Last updated: 2026-12-16.
 
 ## Live now
 
@@ -145,6 +145,7 @@ Checked on the live site at 390 px, signed out: the Log screen and a climb page 
 | Liquid glass swarm, wave 2 (2026-12-15): the glass kit's content gestures, AvatarChip, GradeChip and page spring; the hybrid map floor, Thermal and the camera's missed-lift fix; the log bar over the dock and the queue pill; You and /profile as one sheet; Your take, Report, Block and lists inside the climb sheet; the gym sheet and spray on the kit; account pages and onboarding's ?next=; the setter side on the kit. All behind `?mapfirst=1` except the setter side. A tour of the merged build, 22 stills with a line each, is in `docs/prototypes/glass-2026-12-14/tour/`. | merged in #126 | Live since 2026-12-15 (see "Deployed 2026-12-15"). Not tried on a real phone. |
 | Plastic setter history import | session `import-plastic-setter-hi` | Holds migration 0042; no commits yet. |
 | Send to Plastic (row 1.31, gap G1): an owner-only page on the setter day sends the climbs the crew took into Plastic, one wall per press, as a new pending set (published by hand in Plastic) or added to what's up (up to 10). Silver Street is run by VEKT on live, so the copy from Plastic already skips it. Plan, guards and G1 in `docs/plan/plastic-send.md`. | branch `claude/priceless-carson-c66ec6` | Not pushed or deployed; needs migration 0080 remote (owner's yes). Tested against a fake Plastic and in the browser with a faked API only. First real test 2026-12-15: 5 ungraded boulders on Portside with Plastic's + and dots (ids 2294893-97, Not set); nothing else changed. `createWallSet` never tried on real Plastic: first press should be one small wall. |
+| Calm motion (owner, 2026-12-16, iPhone: the map "snap zooms out extremely far away", wants everything "gradual, responsive, but not jarringly snappy"): a map size change keeps the camera's view (it used to jump to the whole gym), camera moves glide 0.55–0.8 s eased in and out, the house spring, sheets and sheet pages are k 200 / c 26 (about 450 ms, no bounce). | branch `claude/calm-motion` | PR open, not merged or deployed. Left for later: Board's day-walls framing on a phone lands on the whole-gym zoom (the setter map board branch rewrites those lines); the focus-climb glide and the deselect ease-back stay 0.45 s / 0.3 s (same reason); tab slide (700/53, ~320 ms), glass menu morph (420/32) and SPRING_IN (700/30, 11% overshoot) not retuned. |
 | TestFlight beta for 5–20 Silver Street climbers. Run sheet `docs/testflight.md` | none | Waits on the owner: Apple Developer enrollment (owner will pay when ready), then App IDs, signing, a .p8 key, App Store Connect. Live sign-in is still off (`apple:false, emailOtp:false`). Cloudflare Email Sending is on hold under the no-paid-services rule. |
 
 ## Next

@@ -71,9 +71,11 @@ The one look every screen is built to, climber and setter, signed in and signed 
 
 **Motion**
 - Press: 60 ms in (`--press-ms`). Fades 200 ms (`--fade-ms`). Things that arrive 300 ms (`--move-ms`).
-- Landing: the house spring, `--spring` (k 1000, c 42, about 290 ms, 6% overshoot); in GSAP, `springEase` in `design/spring.ts`.
+- Calm, not snappy (owner 2026-12-16, on an iPhone: "any interaction, button press, screen swap, any animation or transition — I want it gradual, responsive, but not jarringly snappy. Not weird slow transitions you get stuck on either."). A press still answers at once; what follows it eases.
+- Landing: the house spring, `--spring` (k 200, c 26, about 450 ms, no visible overshoot); in GSAP, `springEase` in `design/spring.ts`. It was k 1000, c 42 (290 ms, 6% bounce) until 2026-12-16.
+- Map camera (2026-12-16, owner: tapping "snap zooms out extremely far away… I can't read what's happening"): every move it makes for you (a wall, a zone, a name, recentre) glides eased in and out, no overshoot, 0.55 to 0.8 s by distance (`glideSeconds`, `GLIDE_EASE` in `map/camera.ts`). It never jumps, and it never zooms out past what you tapped. A change of the map's size keeps the view; only opening the map or another gym fits the whole floor.
 - Glass release: `--tilt-ease`, 700 ms. Filled action and chips: 0.97 scale on press.
-- Framer (`motion`): `SPRING_BACK` (520 / 17), `SPRING_IN` (700 / 30) in `design/press.ts`; pages pushed inside a sheet use `SHEET_PAGE_SPRING` (520 / 44). Exits use `--ease-out`.
+- Framer (`motion`): `SPRING_BACK` (520 / 17), `SPRING_IN` (700 / 30) in `design/press.ts`; pages pushed inside a sheet use `SHEET_PAGE_SPRING` and sheets move on the same numbers as the house spring (200 / 26, about 450 ms, no bounce; they were 520 / 44 and 380 / 36, about 330 ms, until 2026-12-16). Exits use `--ease-out`.
 - Reduced motion turns off lean, scale and slides.
 
 **Charts**
@@ -94,7 +96,7 @@ Answer yes or no for each screen, at 390 px wide. Any "no" is a bug to fix or a 
 9. Does each control tip toward the finger on press and spring back, and does reduced motion drop the lean?
 10. Are lists `SheetRows`, with no wall of pills and no card inside a card?
 11. Are all icons Remix Line, with Fill only on the active tab, and no emoji?
-12. Do the animations use `--spring`, `--tilt-ease` or the named springs, and no new curve?
+12. Do the animations use `--spring`, `--tilt-ease`, the named springs or the camera glide, and no new curve?
 
 ## The formula
 

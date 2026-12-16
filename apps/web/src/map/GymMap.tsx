@@ -21,6 +21,7 @@ import { COLOR, PrintPatterns as PrintPatternsRaw, inkFor, type MapView, type Vi
 import { wallParts } from '@vekt/geometry';
 import { indexWalls, restoreOrder, writeTurn, type TurnIndex } from './turnDom';
 import { IDLE_DRAW_MS, STAGE_REST, stageTransform, useCamera, type CameraHandle } from './useCamera';
+import { GLIDE_EASE, cameraForSize, glideSeconds } from './camera';
 import { pinSpot, placeWall, type PlacedWall } from './viewWalls';
 import { metricsFor, type PlacedLabel } from './labels';
 import { StateGlyph } from './StateGlyph';
@@ -708,7 +709,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     if (target) {
       pressFeedback('tick');
       const k = Math.max(target.k, levelFrom * 2.5);
-      handle.tween(k === target.k ? target : { ...target, k }, { duration: reduced ? 0 : 0.5, ease: 'power2.inOut' });
+      glide(k === target.k ? target : { ...target, k }, true);
     }
   };
 
@@ -755,6 +756,9 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     home,
   });
   camera.current = handle;
+  /** Glide the camera to `to`: eased in and out, 0.55 to 0.8 s by how far it goes (camera.ts). `snapIfReduced`: under reduced motion it lands at once instead of cross-fading. */
+  const glide = (to: Camera, snapIfReduced = false) =>
+    handle.tween(to, { duration: snapIfReduced && reduced ? 0 : size ? glideSeconds(handle.get(), to, size) : 0, ease: GLIDE_EASE });
 
   useLayoutEffect(() => {
     const el = viewportRef.current;
@@ -767,11 +771,27 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     return () => ro.disconnect();
   }, []);
 
-  // Fit the whole floor whenever the viewport size changes, at whatever angle the map is turned to.
+  // The first size, or another gym, fits the whole floor at whatever angle the map is turned to. After that a new size
+  // (a button or a sheet changing the map's height, Safari's bar showing or hiding) keeps what the camera shows: it used
+  // to fit the whole gym again at once (owner 2026-12-16: "snap zooms out extremely far away"). The gym sheet coming up
+  // or going still frames the whole gym above it, as a glide.
+  const fitted = useRef<{ gym: string; reserve: boolean } | null>(null);
   useLayoutEffect(() => {
     if (!size) return;
     const a = drawn.current?.angle ?? home;
-    handle.set(cameraOf(homeView(viewsFor(worldAt(payload.walls, { angle: a }), size, tv, reserve).open, size), a, size));
+    const fit = cameraOf(homeView(viewsFor(worldAt(payload.walls, { angle: a }), size, tv, reserve).open, size), a, size);
+    const was = fitted.current;
+    const gym = tv ? `${payload.gym.slug}:tv` : payload.gym.slug;
+    fitted.current = { gym, reserve: reserve > 0 };
+    if (was?.gym === gym && was.reserve !== reserve > 0) {
+      glide(fit);
+      return;
+    }
+    const c = handle.get();
+    const { world, ...limits } = limitsAt(c.angle);
+    // A glide in flight (its end is not where the camera stands) carries on; its next frame draws at the new size.
+    const next = cameraForSize(was?.gym === gym ? c : null, handle.rest() !== c, fit, world, size, limits);
+    if (next) handle.set(next);
   }, [size, payload, tv, handle, reserve > 0]);
   // Once, when the map first has its size: close in on the zone it opens on.
   const zoneOpened = useRef(false);
@@ -784,18 +804,18 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
   }, [size]);
 
   /** Fit the whole floor and turn the map back to its opening angle, in one glide. */
-  const fit = () => size && handle.tween(cameraOf(viewsFor(worldAt(payload.walls, { angle: home }), size, tv, reserve).fit, home, size), { duration: SPRING_S, ease: springEase });
+  const fit = () => size && glide(cameraOf(viewsFor(worldAt(payload.walls, { angle: home }), size, tv, reserve).fit, home, size));
 
   useImperativeHandle(
     api,
     () => ({
       home() {
         if (!size) return;
-        handle.tween(cameraOf(homeView(viewsFor(worldAt(payload.walls, { angle: home }), size, tv, reserve).fit, size), home, size), { duration: reduced ? 0 : SPRING_S * 1.5, ease: springEase });
+        glide(cameraOf(homeView(viewsFor(worldAt(payload.walls, { angle: home }), size, tv, reserve).fit, size), home, size), true);
       },
       toWalls(list, rect, atLeast = 0) {
         const target = frame(list, rect, atLeast);
-        if (target) handle.tween(target, { duration: reduced ? 0 : 0.45, ease: springEase });
+        if (target) glide(target, true);
       },
     }),
     [size, payload, handle, home, tv, reserve, reduced, crop, limitsAt],
@@ -893,7 +913,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     const free = size ? freeArea(size, top) : null;
     const room = tv || !wall || !free ? 0 : tileRoom(holdGroups((byWall.get(wall.id) ?? []).filter(graded)).length, free);
     const target = wall && free ? frame([wall], [free[0], free[1] + room, free[2], free[3]]) : null;
-    if (target) handle.tween(target, { duration: 0.5, ease: 'power2.inOut' });
+    if (target) glide(target);
     // The climb tile waits for the camera to land: placed mid-glide it can flash and then not fit.
     setTileFrom(target ? committedRef.current : null);
     // Only on selection change, or when the map first gets its size (a push link selects the wall before the
@@ -915,7 +935,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
       if (was.i < 0 || was.wall !== selectedWallId) return;
       const wall = payload.walls.find((w) => w.id === selectedWallId);
       const target = wall ? frame([wall], freeArea(size, top)) : null;
-      if (target) handle.tween(target, { duration: reduced ? 0 : 0.4, ease: 'power2.inOut' });
+      if (target) glide(target, true);
       return;
     }
     const wall = payload.walls.find((w) => w.id === selectedWallId);
@@ -956,17 +976,17 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
       // The wall's glide wins, unless the area is what just changed: then the area is where the player is headed.
       if (areaChanged && selectedAreaId) {
         const target = frame(areaWalls.get(selectedAreaId) ?? [], freeRect(size, top));
-        if (target) handle.tween(target, { duration: 0.6, ease: 'power2.inOut' });
+        if (target) glide(target);
       }
       return;
     }
     if (selectedAreaId) {
       if (!areaChanged && !wallBefore) return;
       const target = frame(areaWalls.get(selectedAreaId) ?? [], gymFreeRect(size, top));
-      if (target) handle.tween(target, { duration: 0.6, ease: 'power2.inOut' });
+      if (target) glide(target);
     } else if (was && areaChanged) {
       const angle = handle.get().angle;
-      handle.tween(cameraOf(viewsFor(worldAt(payload.walls, { angle }), size, tv, reserve).open, angle, size), { duration: 0.6, ease: 'power2.inOut' });
+      glide(cameraOf(viewsFor(worldAt(payload.walls, { angle }), size, tv, reserve).open, angle, size));
     }
   }, [selectedAreaId, selectedWallId]);
 
