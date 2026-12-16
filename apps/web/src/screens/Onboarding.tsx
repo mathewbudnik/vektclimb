@@ -142,9 +142,11 @@ const glassPill = 'w-full';
 function Panel({ step, head, children, lede }: { step: Step; head: string; lede: ReactNode; children?: ReactNode }) {
   const ref = useRef<HTMLHeadingElement>(null);
   useEffect(() => ref.current?.focus({ preventScroll: true }), [step]);
-  const order = useContext(StepsContext);
+  // The gym question is asked only while no gym is remembered, so a reload drops it; it stays out of the count so the
+  // numbers never change under the climber (tester run 49925311766: "Step 2 of 3" became "Step 1 of 2" on reload).
+  const order: Step[] = useContext(StepsContext).filter((s) => s !== 'gym');
   const poster = useContext(PosterContext);
-  const counter = useContext(CounterContext);
+  const counter = useContext(CounterContext) && step !== 'gym';
   const n = order.indexOf(step) + 1;
   return (
     <div className={`flex flex-1 flex-col ${poster ? 'justify-end' : 'justify-start lg:justify-center'}`}>
