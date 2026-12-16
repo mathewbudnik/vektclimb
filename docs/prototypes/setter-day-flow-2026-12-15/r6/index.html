@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Setter day, round 6: grade pickers</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0b0d;--scr:#121214;--fg:#f2f2f3;--mut:#9a99a2;--amb:#ffb020;
+ --gk-fill:rgb(255 255 255/.13);--gk-fill-press:rgb(255 255 255/.2);--gk-blur:blur(7px) saturate(240%) brightness(1.3);
+ --gk-lift:0 12px 28px rgb(0 0 0/.42),0 1px 3px rgb(0 0 0/.3);
+ --gk-sheen:linear-gradient(180deg,rgb(255 255 255/.16),rgb(255 255 255/.02) 52%,rgb(0 0 0/.08));
+ --gk-rim:inset 0 1px 0 rgb(255 255 255/.7),inset 0 0 0 .5px rgb(255 255 255/.2),inset 0 -1px 0 rgb(255 255 255/.16),inset 0 -6px 12px rgb(0 0 0/.14);
+ --gk-finger:rgb(255 255 255/.3);
+ --gk-menu-fill:rgb(46 46 54/.6);--gk-menu-blur:blur(28px) saturate(220%) brightness(1.15);
+ --gk-menu-lift:0 22px 50px rgb(0 0 0/.5),0 2px 8px rgb(0 0 0/.3),inset 0 1px 0 rgb(255 255 255/.42),inset 0 0 0 .5px rgb(255 255 255/.16),inset 0 -.5px 0 rgb(255 255 255/.1)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 Chivo,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;font-weight:500;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent;padding:0}
+button:focus-visible{outline:2px solid var(--fg);outline-offset:3px}
+.page{max-width:1000px;margin:0 auto;padding:20px 16px 40px;display:grid;grid-template-columns:minmax(0,390px) minmax(0,1fr);gap:36px;align-items:start}
+@media(max-width:760px){.page{grid-template-columns:minmax(0,1fr);padding:10px 10px 30px;gap:16px}}
+.phone{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;position:relative;height:min(844px,calc(100dvh - 40px));min-height:640px;border-radius:36px;background:var(--scr);overflow:hidden;box-shadow:0 0 0 1px rgb(255 255 255/.08),0 30px 80px rgb(0 0 0/.5)}
+@media(max-width:760px){.phone{border-radius:24px;height:calc(100dvh - 20px)}}
+.notes h1{font-size:26px;line-height:1.1;margin:8px 0 10px;font-weight:600}
+.notes li{color:#c9c8cf;font-size:15px;margin:6px 0}
+.notes ol{padding-left:20px;margin:0 0 14px}
+.notes .k{color:var(--mut);font-size:13px}
+svg.map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+/* the glass kit (apps/web/src/design/glass.css with the --gk-* values from styles/tokens.css) */
+.gl{position:absolute;isolation:isolate;background-color:var(--gk-fill);-webkit-backdrop-filter:var(--gk-blur);backdrop-filter:var(--gk-blur);box-shadow:var(--gk-lift);border-radius:999px;z-index:5;transition:transform .45s cubic-bezier(.3,1.7,.45,1),background-color .16s}
+.gl::before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:1;background:var(--gk-sheen);box-shadow:var(--gk-rim)}
+.gl::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:1;background:radial-gradient(circle at var(--px,50%) var(--py,50%),var(--gk-finger),rgb(255 255 255/0) 62%);opacity:0;transition:opacity .22s}
+.gl.down{background-color:var(--gk-fill-press);transition:transform .12s ease-out}
+.gl.down::after{opacity:1;transition-duration:.06s}
+.gl>*{position:relative;z-index:2}
+.gl.ind{background-color:rgb(124 31 255/.82);color:#fff}
+.gl.ind.down{background-color:rgb(124 31 255/.95)}
+.panel{position:absolute;z-index:5;isolation:isolate;background-color:var(--gk-menu-fill);-webkit-backdrop-filter:var(--gk-menu-blur);backdrop-filter:var(--gk-menu-blur);box-shadow:var(--gk-menu-lift);border-radius:28px}
+@media(prefers-reduced-motion:reduce){.gl,.gl.down{transition:none!important}*{animation:none!important}}
+.seg{top:12px;left:50%;display:flex;padding:4px;gap:2px;height:44px;translate:-50% 0}
+.seg button{height:36px;padding:0 16px;border-radius:999px;font-size:15px;color:#e4e3e8}
+.seg button[aria-pressed=true]{background:#f2f2f3;color:#121214}
+.back{top:12px;left:12px;height:44px;padding:0 16px 0 12px;display:flex;align-items:center;gap:8px;font-size:16px}
+.back small{color:#c9c8cf;font-size:13px;font-weight:400}
+.main{left:12px;right:12px;height:48px;display:grid;place-items:center;font-size:16px}
+.float{right:12px;height:40px;padding:0 16px;font-size:15px;display:grid;place-items:center}
+.pin{width:32px;height:32px;display:grid;place-items:center;font-size:14px;font-weight:600;translate:-50% -50%}
+.pin.on{background-color:rgb(255 255 255/.9);color:#121214}
+.pin .n{position:absolute;top:35px;left:50%;translate:-50% 0;font-size:11.5px;font-weight:500;color:#ecebf0;white-space:nowrap;text-shadow:0 1px 6px #000,0 0 2px #000}
+.pin .n.amb{color:var(--amb)}
+
+.head{position:absolute;top:14px;left:0;right:0;margin:0;text-align:center;font-size:17px;font-weight:600;line-height:1.25;z-index:4;pointer-events:none;text-shadow:0 1px 10px #000}
+.head small{display:block;font-size:13.5px;font-weight:400;color:#dddce2}
+.head .amb,.amb{color:var(--amb)}
+/* the climber side's filled tile (ClimbSheet GlassTile fill): the wall's own colour, dark text, 16 px corners */
+.tile{position:absolute;z-index:5;left:12px;right:12px;height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px;font-weight:500;box-shadow:inset 0 .5px 0 rgb(255 255 255/.55),0 12px 28px rgb(0 0 0/.42);transition:transform .45s cubic-bezier(.3,1.7,.45,1),filter .16s}
+.tile.down{filter:brightness(1.12);transition:transform .12s ease-out}
+.tile .ico{font-size:18px}
+/* a gym-wide action (spans every wall colour): the same tile, in the app's own white, no indigo (owner 2026-12-15) */
+.tile.start{background:#f2f2f3;color:#121214}
+/* A: the whiteboard row */
+.wbp{left:10px;right:10px;bottom:12px;padding:10px 10px 8px}
+.wbp .hd{display:flex;justify-content:space-between;align-items:center;font-size:15px;font-weight:600;min-height:34px;padding:0 4px 8px}
+.wbp .hd small{font-weight:400;color:#c9c8cf;font-size:13px;margin-left:8px}
+.acts{display:flex;gap:6px}
+.acts button,.gl2{height:34px;padding:0 13px;border-radius:999px;background:rgb(255 255 255/.1);font-size:14px;box-shadow:inset 0 1px 0 rgb(255 255 255/.18)}
+.fin.on{background:#f2f2f3;color:#121214}
+.fin.off{opacity:.4}
+.fin.shake{animation:shake .38s}
+@keyframes shake{20%,60%{transform:translateX(-4px)}40%,80%{transform:translateX(4px)}}
+/* the boulder you're on, small, in its own colour: says which one the panel is changing without words */
+.who{display:flex;align-items:center}
+.mini{min-width:46px;height:30px;padding:0 9px;border-radius:9px;display:inline-grid;place-items:center;font-size:15px;font-weight:600;transition:background .2s}
+.mini.none{border:1.5px dashed rgb(255 255 255/.5)}
+.ini{font-style:normal;margin-left:8px;font-size:13px;font-weight:500;padding:4px 9px;border-radius:999px;background:rgb(255 255 255/.14)}
+/* round 6 */
+.row9{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;padding:2px 0 4px}
+.row9 .k{height:50px;border-radius:13px}.row9 .k b{font-size:17px}
+.row9 .more{color:#c9c8cf}.row9 .more b{font-size:15px}
+.rare{display:flex;justify-content:flex-end;gap:2px;padding:0 0 2px}
+.r{height:30px;padding:0 9px;border-radius:15px;font-size:13px;font-weight:500;color:#a9a8b0}
+.r.on{color:#121214}
+.slide{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 4px;scrollbar-width:none}.slide::-webkit-scrollbar{display:none}
+.slide .wide{flex:0 0 calc((100% - 6px * 6.5) / 7.4);height:54px;scroll-snap-align:start}
+/* K: keypad */
+.kp{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;padding:2px 2px 4px}
+.k{height:52px;border-radius:14px;background:rgb(255 255 255/.08);box-shadow:inset 0 1px 0 rgb(255 255 255/.14);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:#a9a8b0;transition:transform .25s cubic-bezier(.3,1.7,.45,1),background .2s}
+.k.need{color:#f2f2f3;background:rgb(255 255 255/.13)}
+.k b{font-size:19px;font-weight:600;line-height:1;letter-spacing:-.01em}.vq{opacity:.5;margin-right:1px}
+.k .dt{display:flex;gap:3px;height:5px;align-items:center}.k .dt i{width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.75}.k .dt i.ov{background:#ffb020;opacity:1}.k .dt em{font-size:9px;font-style:normal;line-height:1}
+.k.on{transform:scale(1.06)}
+/* W: your four + a strip of every grade */
+.wts{display:grid;gap:8px;padding:2px 2px 8px}
+.wt{height:58px;border-radius:16px;background:rgb(255 255 255/.13);box-shadow:inset 0 1px 0 rgb(255 255 255/.2);font-size:24px;font-weight:600;letter-spacing:-.01em;transition:transform .25s cubic-bezier(.3,1.7,.45,1)}
+.wt.on{transform:scale(1.05);box-shadow:0 0 0 2px #f2f2f3}
+.strip{display:grid;grid-template-columns:repeat(14,1fr);gap:2px;padding:0 0 2px}
+.sn{height:38px;border-radius:19px;font-size:15px;font-weight:500;color:#c9c8cf}
+/* N: numerals */
+.np{display:grid;grid-template-columns:repeat(7,1fr);row-gap:2px;padding:0 2px 2px}
+.n{height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.n b{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-size:22px;font-weight:500;color:#e8e7ec;transition:transform .25s cubic-bezier(.3,1.7,.45,1),background .2s}
+.n.on b{transform:scale(1.08);font-weight:600}
+.n u{height:3px;border-radius:2px;background:#f2f2f3;opacity:.7;text-decoration:none;display:block}.n u.ov{width:6px!important;background:#ffb020;opacity:1}
+.wbs{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;padding:2px 2px 4px}
+.wbs::-webkit-scrollbar{display:none}
+.wb{height:46px;border-radius:14px;background:rgb(255 255 255/.1);box-shadow:inset 0 1px 0 rgb(255 255 255/.2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+.wb b{font-size:15px;font-weight:600}
+.wb small{font-size:11px;color:#c9c8cf;font-weight:400}
+.wb.zero b{color:#8d8c94}
+.wb.on{background:#f2f2f3;color:#121214}.wb.on small{color:#46454c}
+.sws{display:flex;justify-content:space-between;align-items:center;padding:10px 4px 4px}
+.sw{width:30px;height:30px;border-radius:50%;box-shadow:inset 0 1px 0 rgb(255 255 255/.45),0 2px 6px rgb(0 0 0/.35);position:relative}
+.sw.blk{box-shadow:inset 0 0 0 1.5px rgb(255 255 255/.7)}
+.sw.on::after{content:'';position:absolute;inset:-5px;border-radius:50%;box-shadow:0 0 0 2px #f2f2f3}
+.mk{transition:transform .35s cubic-bezier(.3,1.6,.45,1);transform-box:fill-box;transform-origin:center}
+.mk.sel{transform:scale(1.22)}
+@keyframes born{from{opacity:0;transform:translateY(-10px) scale(.4)}}
+.mk.born{animation:born .5s cubic-bezier(.3,1.6,.45,1) both}
+/* open sections breathe until you have one */
+.opn .face,.opn rect{animation:breathe 2.2s ease-in-out infinite}
+@keyframes breathe{50%{opacity:.4}}
+/* a lifted boulder follows the finger; the one it would trade with shows a dashed ring; after the drop they slide into place */
+.mk.lift{transition:none;filter:drop-shadow(0 8px 10px rgb(0 0 0/.6))}
+.phone.lifting{cursor:grabbing}
+.tgt{opacity:0;transition:opacity .15s}
+.mk.over .tgt{opacity:1}
+.mk.flip{animation:flip .5s cubic-bezier(.3,1.25,.45,1)}
+@keyframes flip{from{transform:translate(var(--fx),var(--fy))}}
+.tick{transform-box:fill-box;transform-origin:center}
+.tick.pop{animation:pop .5s cubic-bezier(.3,1.9,.45,1)}
+@keyframes pop{from{transform:scale(0)}}
+.notes .dirs{display:flex;gap:8px;margin:4px 0 14px;flex-wrap:wrap}
+.notes .dirs a{color:#e4e3e8;text-decoration:none;padding:8px 14px;border-radius:999px;background:rgb(255 255 255/.08);font-size:14px}
+.notes .dirs a.on{background:#f2f2f3;color:#121214}
+.notes h2{font-size:15px;margin:16px 0 6px;font-weight:600}
+.notes p{color:#c9c8cf;font-size:14.5px;margin:6px 0}
+.notes .jump a{color:#c8b6ff}
+</style></head><body>
+<div class="page">
+ <div class="phone" id="phone"></div>
+ <div class="notes">
+  <h1>The setting day, round 6: grade pickers</h1>
+  <div class="dirs"><a href="#a" data-dir="a">A · Nine and a small row</a><a href="#b" data-dir="b">B · 9+ swaps in</a><a href="#c" data-dir="c">C · Slide</a></div>
+  <p class="jump"><a href="#__-plan" id="jp">Before the day is planned</a> · <a href="#__-end" id="je">Jump to 3:30 p.m.</a></p>
+  <h2>The day, as I understand it</h2>
+  <ol>
+   <li>Before 7 a.m. any setter picks today’s walls on the map (oldest first) and starts the day.</li>
+   <li>Each wall is cut evenly into sections of about four, one per setter.</li>
+   <li>You tap an open section on a wall to take it. Everyone sees who is where. Tap “You” to give it back.</li>
+   <li>Your four grades come from the whiteboard: the gym’s curve minus what is still up.</li>
+   <li>You pick a colour for each.</li>
+   <li>You mark a boulder finished when it’s done, any time of day.</li>
+   <li>Anyone can change a grade or colour. Hold a boulder and drag it onto another to swap them.</li>
+   <li>When every boulder on a wall is finished, that wall is published on its own, in its wall colour.</li>
+  </ol>
+  <h2 id="dh"></h2><p id="dp"></p>
+ </div>
+</div>
+<script>
+const D={a:['A · Nine and a small row','V0 to V8 in one row of nine, where nearly every boulder is. V9 to V13 sit under them as a short, low row of plain numbers: there when you need one, not taking the room.'],b:['B · 9+ swaps in','One row only. V0 to V8 and a last button, 9+. Tap it and the same row becomes V9 to V13 (tap 0–8 to come back). A boulder that is already V9 or up opens on the high row.'],c:['C · Slide','One row of wide buttons. V0 to V6 fill the screen and V7 peeks in; slide the row left for V8 to V13.']};
+const dir=(location.hash.match(/^#([abc])/)||[,'a'])[1];document.getElementById('dh').textContent=D[dir][0];document.getElementById('dp').textContent=D[dir][1];
+document.getElementById('jp').href='#'+dir+'-plan';document.getElementById('je').href='#'+dir+'-end';
+</script>
+<script src="../walls.js"></script>
+<script>document.write('<script src="day.js?' + Date.now() + '"><\/script>')</script>
+</body></html>
