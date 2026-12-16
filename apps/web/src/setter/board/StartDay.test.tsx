@@ -83,6 +83,24 @@ describe('startDay', () => {
     expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(1);
   });
 
+  it('a wall planned on another day keeps that plan, so a boulder someone already holds is never dropped', async () => {
+    // Staging, 2026-12-16: the oldest wall had a reset planned for Dec 10 with a boulder Sam already held. Re-spreading it
+    // from the curve dropped that boulder, the save was refused (slot_taken) and the tile only shook.
+    const plannedClimb = (id: string, colorId: string, grade: number, holder: string | null): SetterClimb => ({
+      ...live('a', 1)[0]!, id, colorId, grade, status: 1, live: false, setterIds: holder ? [holder] : [], claimedBy: holder, stretch: holder ? 0 : null, pos: holder ? 0 : null,
+    });
+    const a = { ...wall('a', 12, 63), otherPending: { setDate: 0, climbs: [plannedClimb('p1', 'blue', 2, 'x'), plannedClimb('p2', 'blue', 2, null), plannedClimb('p3', 'purple', 7, null)] } };
+    await startDay('sst', '2026-12-16', day({ walls: [a, wall('b', 12, 56)] }), ['a', 'b'], noRope);
+    const put = calls[0]!.body as { walls: { wallId: string; distribution: { colorId: string; counts: Record<string, number> }[] }[] };
+    const sent = (id: string) => put.walls.find((w) => w.wallId === id)!.distribution;
+    expect([...sent('a')].sort((x, y) => x.colorId.localeCompare(y.colorId))).toEqual([
+      { colorId: 'blue', counts: { '2': 2 } },
+      { colorId: 'purple', counts: { '7': 1 } },
+    ]);
+    // A wall with no plan still fills from the curve, one climb for each live one.
+    expect(sent('b').reduce((n, d) => n + Object.values(d.counts).reduce((s, k) => s + k, 0), 0)).toBe(12);
+  });
+
   it('strips nothing when the plan is refused', async () => {
     fail = '/gyms';
     await expect(startDay('sst', '2026-12-16', day(), ['a'], noRope)).rejects.toThrow('refused');

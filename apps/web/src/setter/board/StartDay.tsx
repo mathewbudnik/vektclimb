@@ -7,20 +7,25 @@ import { useMemo, useState } from 'react';
 import type { SetterDay, SetterFloor, SetterRopes } from '@vekt/shared';
 import { KEYS, SetterError, call } from '../api';
 import { kindOf } from '../apiRopes';
-import { hasWeight, planFill, sizeOf } from '../autoPlan';
+import { hasWeight, planFill, sizeOf, startsFromCurve } from '../autoPlan';
 import { dayLabel } from '../calendar';
 import { GymFloorMap } from '../GymFloorMap';
-import { planPayload } from '../plan';
+import { planPayload, prefillOf } from '../plan';
 import { primary } from '../SetterShell';
 import { chunked } from '../zone/zoneList';
 import { Tile } from './Tile';
 import { suggestToday } from './whiteboard';
 
-/** Saves the plan for the picked walls from the gym's curve, then strips each one's live climbs, 100 to a request. */
+/**
+ * Saves the plan for the picked walls, then strips each one's live climbs, 100 to a request. A wall already planned on
+ * another day keeps that plan, which moves to this day as the Plan screen's save does: re-spreading it from the curve
+ * would drop boulders setters already hold, and the save is refused. Only walls with no plan fill from the curve.
+ */
 export async function startDay(slug: string, date: string, day: SetterDay, picked: string[], isRope: (wallId: string) => boolean, onSaved?: () => void): Promise<void> {
-  const manual = Object.fromEntries(picked.map((id) => [id, {}]));
-  const sizes = Object.fromEntries(picked.map((id) => [id, sizeOf(day.walls.find((w) => w.id === id)!)]));
-  const fill = planFill(day, manual, new Set(picked), sizes, isRope);
+  const wallOf = (id: string) => day.walls.find((w) => w.id === id)!;
+  const manual = Object.fromEntries(picked.map((id) => [id, startsFromCurve(wallOf(id)) ? {} : prefillOf(wallOf(id))]));
+  const sizes = Object.fromEntries(picked.map((id) => [id, sizeOf(wallOf(id))]));
+  const fill = planFill(day, manual, new Set(picked.filter((id) => startsFromCurve(wallOf(id)))), sizes, isRope);
   if (!fill) throw new SetterError(400, 'no_curve');
   const { plan } = planPayload(day, fill.counts);
   await call('PUT', `/gyms/${slug}/day/${date}`, { walls: Object.entries(plan).map(([wallId, distribution]) => ({ wallId, distribution })), rev: day.rev });
