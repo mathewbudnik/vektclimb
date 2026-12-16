@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SetterClimb, SetterColor, SetterDay, SetterFloor, SetterRopes } from '@vekt/shared';
-import { NothingPlanned, startDay } from './StartDay';
+import { NothingPlanned, pressStart, startDay, type Phase } from './StartDay';
 
 const calls: { method: string; path: string; body: unknown }[] = [];
 let fail: string | null = null;
@@ -98,5 +98,24 @@ describe('the empty day', () => {
     const html = renderToStaticMarkup(<NothingPlanned slug="sst" date="2026-12-16" day={day({ targets: null })} floor={floor} ropes={ropes} />);
     expect(html).toContain('Plan this day');
     expect(html).not.toContain('Start the day');
+  });
+});
+
+describe('pressing the tile', () => {
+  it('stays saved when the plan went in and the strip failed, so Start cannot run twice', async () => {
+    fail = '/climbs/strip';
+    const phases: Phase[] = [];
+    let failed = 0;
+    await pressStart((saved) => startDay('sst', '2026-12-16', day(), ['a'], noRope, saved), (p) => phases.push(p), () => failed++);
+    expect(phases).toEqual(['working', 'saved', 'saved']);
+    expect(failed).toBe(1);
+    expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(1);
+  });
+
+  it('frees the tile when the plan itself was refused', async () => {
+    fail = '/gyms';
+    const phases: Phase[] = [];
+    await pressStart((saved) => startDay('sst', '2026-12-16', day(), ['a'], noRope, saved), (p) => phases.push(p), () => undefined);
+    expect(phases).toEqual(['working', 'idle']);
   });
 });
