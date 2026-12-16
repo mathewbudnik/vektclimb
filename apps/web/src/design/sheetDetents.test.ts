@@ -1,7 +1,7 @@
 // The content gestures' decisions (design/sheetDetents.ts; sheetGestures.ts wires them): Apple Maps' order, the sheet
 // first below full height, the content at full, and a pull at the top shrinks, then closes.
 import { describe, expect, it } from 'vitest';
-import { COAST_DECAY, DRAG_SLOP, FLING_MS, STOPPED_MS, WHEEL_GAP_MS, WHEEL_SETTLE_MS, axisOf, coast, detentOffset, dragSplit, flingCloses, releaseVelocity, sheetTakesDrag, snapDetent, wheelStep, type Detent, type WheelBurst } from './sheetDetents';
+import { COAST_DECAY, DRAG_SLOP, STOPPED_MS, WHEEL_GAP_MS, WHEEL_SETTLE_MS, axisOf, coast, detentOffset, dragSplit, flingCloses, releaseVelocity, sheetTakesDrag, snapDetent, wheelStep, type Detent, type WheelBurst } from './sheetDetents';
 
 const vh = 844;
 
@@ -80,9 +80,16 @@ describe('a pull down at the top: shrinks to half, then closes (the grabber’s 
     expect(flingCloses(half + 60, 0, vh)).toBe(false);
   });
   it('a fling down carries: a short pull at speed closes, a slow one does not', () => {
-    expect(1.2 * FLING_MS).toBeGreaterThan(vh * 0.26 * 0.4);
     expect(flingCloses(small, 1.2, vh)).toBe(true);
-    expect(flingCloses(small, 0.3, vh)).toBe(false);
+    expect(flingCloses(small, 0.3, vh)).toBe(true);
+    expect(flingCloses(small, 0.15, vh)).toBe(false);
+    expect(flingCloses(small, 0, vh)).toBe(false);
+  });
+  it('the same release closes from further up only when it is faster (rule 2: a flick goes further)', () => {
+    expect(flingCloses(half, 0.3, vh)).toBe(false);
+    expect(flingCloses(half, 1, vh)).toBe(true);
+    expect(flingCloses(full, 1, vh)).toBe(false);
+    expect(flingCloses(full, 1.6, vh)).toBe(true);
   });
 });
 

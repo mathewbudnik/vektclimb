@@ -2,37 +2,35 @@
 // Pure maths for a glass sheet (design/sheetKit.tsx GlassSheet): where each height sits, which one a drag or fling
 // lands on, when a drag closes the sheet, and what a drag or wheel on the sheet's content does (design/sheetGestures.ts
 // wires those to the DOM). The map's own sheets (map/GymSheet.tsx) have fixed heights and do not use this.
+// Where a release lands is design/release.ts's projection (rule 2, momentum: the speed at release, not just the place).
+import { DECELERATION, pickSnap, project } from './release';
+export { releaseVelocity, STOPPED_MS, VELOCITY_MS } from './release';
 
 export type Detent = 'small' | 'half' | 'full';
 export const DETENTS: readonly Detent[] = ['small', 'half', 'full'];
 /** Each height as a share of the screen. */
 export const DETENT_FRACTION: Record<Detent, number> = { small: 0.26, half: 0.52, full: 0.93 };
-/** How far ahead a fling is projected, in ms of its release speed. */
-export const FLING_MS = 180;
 
 /** How far down the sheet is pushed, in px, when it rests at `d` (0 = fully open). */
 export const detentOffset = (d: Detent, vh: number): number => vh * (DETENT_FRACTION.full - DETENT_FRACTION[d]);
 
 /**
- * Where a drag lets go: the offset at release plus the speed (px per ms, positive downward) projected ahead,
- * then the nearest height.
+ * Where a drag lets go: the height nearest to where its release speed (px per ms, positive downward) would glide it
+ * from `offset` (release.ts pickSnap, at iOS's scroll deceleration). A flick goes on a height or two; a drag that had
+ * stopped lands where it was let go.
  */
-export function snapDetent(offset: number, velocity: number, vh: number): Detent {
-  const at = offset + velocity * FLING_MS;
-  let best: Detent = 'small';
-  for (const d of DETENTS) if (Math.abs(detentOffset(d, vh) - at) < Math.abs(detentOffset(best, vh) - at)) best = d;
-  return best;
-}
+export const snapDetent = (offset: number, velocity: number, vh: number): Detent =>
+  DETENTS[pickSnap(DETENTS.map((d) => detentOffset(d, vh)), offset, velocity, DECELERATION.scroll)]!;
 
 /** How far below its smallest height a sheet must be dragged or flung, as a share of that height, to close. */
 export const CLOSE_PAST = 0.4;
 
 /**
- * A drag that lets go at `offset` (px down from fully open) moving at `velocity` (px per ms, down positive) closes the
- * sheet. The same line as the grabber's (mapfirst/routes.ts dragCloses).
+ * A drag on the grabber or the content that lets go at `offset` (px down from fully open) moving at `velocity` (px per
+ * ms, down positive) closes the sheet: where it would glide to is past the line.
  */
 export const flingCloses = (offset: number, velocity: number, vh: number): boolean =>
-  offset + velocity * FLING_MS > detentOffset('small', vh) + vh * DETENT_FRACTION.small * CLOSE_PAST;
+  offset + project(velocity, DECELERATION.scroll) > detentOffset('small', vh) + vh * DETENT_FRACTION.small * CLOSE_PAST;
 
 // ----- the content's own gestures: below full height the sheet moves first, at full the content scrolls -----
 
@@ -57,22 +55,6 @@ export const sheetTakesDrag = (detent: Detent, dy: number, atTop: boolean): bool
 export function dragSplit(y0: number, dy: number, scroll0: number): { y: number; scroll: number } {
   const want = y0 + dy;
   return want >= 0 ? { y: want, scroll: scroll0 } : { y: 0, scroll: scroll0 - want };
-}
-
-/** The window (ms) of moves a release speed is measured over, back from the last move. */
-export const VELOCITY_MS = 100;
-/** A finger whose last move is older than this (ms) when it lifts had stopped: no fling (Android's VelocityTracker: 40). */
-export const STOPPED_MS = 40;
-
-/**
- * The finger's speed at release, px per ms (down positive): over its moves in the VELOCITY_MS before the last one,
- * or 0 if it had stopped (`now`, the lift, more than STOPPED_MS after the last move).
- */
-export function releaseVelocity(samples: readonly { t: number; y: number }[], now: number): number {
-  const last = samples[samples.length - 1];
-  if (!last || now - last.t > STOPPED_MS) return 0;
-  const first = samples.find((s) => last.t - s.t <= VELOCITY_MS)!;
-  return last.t > first.t ? (last.y - first.y) / (last.t - first.t) : 0;
 }
 
 /** How fast a content scroll handed over from a drag slows down: its speed is kept at this share per ms (iOS's normal rate). */

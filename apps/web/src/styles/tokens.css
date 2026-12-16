@@ -68,7 +68,13 @@
   --gk-fill: rgb(255 255 255 / 0.03);
   --gk-fill-press: rgb(255 255 255 / 0.14);
   --gk-blur: blur(30px) saturate(300%) brightness(0.94);
-  --gk-lift: 0 6px 18px rgb(0 0 0 / 0.35);
+  /* Elevation (owner 2026-12-16, rule 3 of docs/plan/apple-motion-rules.md): the bigger the surface, the deeper its
+     shadow. 1: a control on the map. 2: a menu or a card. 3: a sheet, the biggest, coming up from the foot of the screen.
+     The glass kit's lifts below are built on these. */
+  --elev-1: 0 6px 18px rgb(0 0 0 / 0.35);
+  --elev-2: 0 22px 50px rgb(0 0 0 / 0.5), 0 2px 8px rgb(0 0 0 / 0.3);
+  --elev-3: 0 -30px 90px rgb(0 0 0 / 0.6), 0 -4px 14px rgb(0 0 0 / 0.32);
+  --gk-lift: var(--elev-1);
   --gk-sheen: none;
   --gk-rim: inset 0 0 0 0.5px rgb(255 255 255 / 0.18);
   --gk-edge: linear-gradient(140deg, rgb(255 255 255 / 0.42), rgb(255 255 255 / 0.08) 35%, rgb(255 255 255 / 0.05) 65%, rgb(255 255 255 / 0.22));
@@ -79,14 +85,14 @@
   --gk-menu-fill: rgb(46 46 54 / 0.68);
   --gk-menu-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.08), rgb(255 255 255 / 0) 40%);
   --gk-menu-blur: blur(28px) saturate(220%) brightness(1.15);
-  --gk-menu-lift: 0 22px 50px rgb(0 0 0 / 0.5), 0 2px 8px rgb(0 0 0 / 0.3), inset 0 1px 0 rgb(255 255 255 / 0.42), inset 0 0 0 0.5px rgb(255 255 255 / 0.16), inset 0 -0.5px 0 rgb(255 255 255 / 0.1);
+  --gk-menu-lift: var(--elev-2), inset 0 1px 0 rgb(255 255 255 / 0.42), inset 0 0 0 0.5px rgb(255 255 255 / 0.16), inset 0 -0.5px 0 rgb(255 255 255 / 0.1);
   --gk-hair: rgb(255 255 255 / 0.12);
   --gk-group: rgb(0 0 0 / 0.35);
   --gk-row-light: rgb(255 255 255 / 0.2);
   --gk-row-light-edge: rgb(255 255 255 / 0.06);
   --gk-sheet-fill: rgb(30 30 35 / 0.66);
   --gk-sheet-blur: blur(40px) saturate(220%);
-  --gk-sheet-lift: 0 -8px 40px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.3);
+  --gk-sheet-lift: var(--elev-3), inset 0 1px 0 rgb(255 255 255 / 0.3);
   --gk-grabber: rgb(255 255 255 / 0.25);
   --gk-icon: #C9C8CE;
   --poster-wash: #4A1FC4;
