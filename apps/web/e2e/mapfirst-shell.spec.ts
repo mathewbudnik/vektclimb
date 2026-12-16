@@ -159,6 +159,7 @@ test('switch on: holding a wall count opens its zone card, and letting go is not
   await serve(page);
   await mapFirst(page);
   await openMap(page);
+  await zoomToCounts(page);
   const count = page.locator('[data-zone-count]').first();
   const wallId = await count.getAttribute('data-zone-count');
   const box = (await count.boundingBox())!;
@@ -211,6 +212,17 @@ test('switch on: a tap on a climb mark opens its sheet, and the camera stays whe
 
 // ---- Wave 2: the addresses a sheet answers to, the glide to a wall, and the map's controls coming back ----
 /** The dock and the gym pill are back: at full strength (a faded control still counts as visible) and taking taps. */
+/** The zone counts come in past the opening zoom (MapFirstLayer.tsx COUNTS_FROM): wheel in at the middle of the map until they show. */
+async function zoomToCounts(page: Page) {
+  const box = (await page.locator('[data-map-viewport]').boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  for (let i = 0; i < 6 && (await page.locator('[data-zone-count]').count()) === 0; i++) {
+    await page.mouse.wheel(0, -200);
+    await page.waitForTimeout(400); // the wheel's zoom settles
+  }
+  await expect(page.locator('[data-zone-count]').first()).toBeAttached();
+}
+
 async function hudBack(page: Page) {
   for (const at of ['[data-dock-bar]', '[data-control="gym"]'])
     await expect
@@ -225,6 +237,7 @@ async function hudBack(page: Page) {
 }
 /** Hold the first zone count until its card is up, then let go. */
 async function holdCount(page: Page) {
+  await zoomToCounts(page);
   const count = page.locator('[data-zone-count]').first();
   const wallId = (await count.getAttribute('data-zone-count'))!;
   const box = (await count.boundingBox())!;
@@ -282,7 +295,7 @@ test('switch on: Back closes the zone card; "Show its climbs" closes it and glid
   await expect(page.locator('[data-zone-card]')).toHaveCount(0);
   expect(path(page)).toBe('/');
   await hudBack(page);
-  await expect(page.locator('[data-control="back"]')).toHaveCount(0); // still the gym view
+  await expect(page.locator('[data-map-overlay="gym"]')).toBeAttached(); // still the gym view
   await holdCount(page);
   await page.locator('[data-zone-card] button').filter({ hasText: 'Show its climbs' }).click();
   await expect(page.locator('[data-zone-card]')).toHaveCount(0);

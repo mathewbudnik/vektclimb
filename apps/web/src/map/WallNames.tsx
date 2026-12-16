@@ -8,6 +8,7 @@ import type { MapOverlay } from './GymMap';
 import { graded, toScreen, type Box, type Pt } from './model';
 import type { RowLayout } from './ClimbRows';
 import { markWidth } from './rowLayout';
+import { pieceName } from './zoneText';
 
 const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
 const LABEL_H = 20;
@@ -84,7 +85,7 @@ export function useWallLabels({ payload, overlay, layout }: { payload: GymPayloa
       const boxes = list.map((w) => box(w.iso.bbox as Box));
       const around: Box = [Math.min(...boxes.map((b) => b[0])), Math.min(...boxes.map((b) => b[1])), Math.max(...boxes.map((b) => b[2])), Math.max(...boxes.map((b) => b[3]))];
       if (!onScreen(around)) return [];
-      const name = pieces ? `${list[0]!.name} · ${count.get(list[0]!.id) ?? 0}` : key;
+      const name = pieces ? pieceName(list[0]!.name, count.get(list[0]!.id) ?? 0) : key;
       const lw = labelWidth(name);
       const at = placeLabel(around, lw, [...taken, [0, 0, size[0], 88], [0, size[1] - 96, size[0], size[1]]], size);
       const mine: Box = [at[0] - lw / 2, at[1] - LABEL_H / 2, at[0] + lw / 2, at[1] + LABEL_H / 2];

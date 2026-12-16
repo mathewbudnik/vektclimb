@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page, type Route } from '@playwright/t
 import { readFileSync } from 'node:fs';
 import { accentFor, familyOfZone, type GymPayload } from '@vekt/shared';
 import { waitForMapReady } from './ready';
+import { climbsText } from '../src/map/zoneText';
 
 // The map-first gym view behind its switch (?mapfirst=1): zone edges in wall colours with counts, no climb marks at gym zoom.
 const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
@@ -37,10 +38,13 @@ test('switch on: each zone has its edge in its wall colour, counts match, no cli
     await expect(edge.first(), w.name).toHaveAttribute('stroke', accentFor(familyOfZone('sst', w.name)!, 'medium'));
   }
 
-  // Counts are the payload's graded climbs per zone; a count that would sit on another is left out, never wrong.
+  // Counts are the payload's graded climbs per zone, with their unit; a count that would sit on another is left out, never wrong.
+  // The opening view has none: they come in with the first zoom.
+  await expect(page.locator('[data-zone-count]')).toHaveCount(0);
+  await zoomToCounts(page);
   const counts = await page.locator('[data-zone-count]').evaluateAll((els) => els.map((el) => ({ id: el.getAttribute('data-zone-count')!, text: el.textContent })));
   expect(counts.length).toBeGreaterThanOrEqual(8);
-  for (const c of counts) expect(c.text).toBe(String(graded(c.id)));
+  for (const c of counts) expect(c.text).toBe(climbsText(graded(c.id)));
 
   // Gym view: no climb marks.
   await expect(page.locator('[data-climbs-left]')).toHaveCount(0);
@@ -84,6 +88,17 @@ async function serveGameOff(page: Page) {
     return json(r, { accepted: req.sends.map((x) => ({ clientId: x.clientId, ascentId: `a-${x.clientId}`, points: 100, kind: 'at', countsForTerritory: true, xp: 10 })), rejected: [], tier: { tier: 'BASE', provisional: true } });
   });
 }
+/** The zone counts come in past the opening zoom (MapFirstLayer.tsx COUNTS_FROM): wheel in at the middle of the map until they show. */
+async function zoomToCounts(page: Page) {
+  const box = (await page.locator('[data-map-viewport]').boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  for (let i = 0; i < 6 && (await page.locator('[data-zone-count]').count()) === 0; i++) {
+    await page.mouse.wheel(0, -200);
+    await page.waitForTimeout(400); // the wheel's zoom settles
+  }
+  await expect(page.locator('[data-zone-count]').first()).toBeAttached();
+}
+
 const centreOf = async (el: Locator) => {
   const b = (await el.boundingBox())!;
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
@@ -139,6 +154,7 @@ test.describe('switch on: climbs in one row', () => {
     await page.goto('/?view=individual&mapfirst=1');
     await waitForMapReady(page);
     await expect(page.locator('[data-map-overlay="gym"]')).toBeAttached();
+    await zoomToCounts(page);
     const hit = page.locator('[data-zone-count] [data-count-zone]').first();
     await expect(hit).toBeAttached();
     const c = await centreOf(hit);
