@@ -1,210 +1,170 @@
 # Setter day flow: the map board, grown
 
-Status: design, waiting on the owner's approval (2026-12-15). Builds on `docs/plan/setter-map-board.md` and the map board
-already on branch `claude/setter-map-board-068119` (`apps/web/src/setter/board/MapBoard.tsx`, `mapSpots.ts`).
+Status: revised 2026-12-15 after four rounds of clickable mock-ups; waiting on the owner's approval of this revision.
+The first version of this doc (approved earlier the same day) is replaced: its tap menus, Swap action, day summary
+chart, warm-pair mark and single Publish day did not survive the mocks. The mock this doc describes is
+`docs/prototypes/setter-day-flow-2026-12-15/r4/` (version A). It builds on the map board already on branch
+`claude/setter-map-board-068119` (`apps/web/src/setter/board/MapBoard.tsx`, `mapSpots.ts`).
 
 ## Why
 
-The setter side should feel like one clean product, the way Apple would ship it, not a stack of Plastic-shaped screens.
-The owner calls it "a high quality whiteboard": a setter looks at the screen, taps a few things, and within 10 to 15
-seconds knows how everything works. It runs on a phone, often one-handed, and nothing about it should need remembering.
+The setter side should be "a high quality whiteboard": a setter looks at the map, taps a few things, and within 10 to
+15 seconds knows how everything works. It runs on a phone, often one-handed. The owner's words across the mock rounds:
+no sheets, lists or menus; everything on the map; no one-line messages that read like AI directions; it has to match
+how the crew actually runs a day, not just have working buttons.
 
-Setting days are flexible. Headcount changes (7, 8, 10 setters), people set in several zones, someone adds one fill-in
-boulder to a zone set last week, a great V5 stays a V5 when the curve wanted a V6. The app must guide and never block:
-an unusual day must never leave a setter stuck.
+## The day (confirmed by the owner, 2026-12-15)
 
-## The day (owner's words, 2026-12-15)
+1. Before 7 a.m. any setter picks today's walls on the map (oldest first) and starts the day.
+2. Each wall is cut evenly into sections of about four, one per setter.
+3. You tap an open section on a wall to take it. Everyone sees who is where. Tap "You" to give it back.
+4. Your grades come from the whiteboard: the gym's curve minus what is still up.
+5. You pick a colour for each.
+6. You mark a boulder finished when it's done, any time of day.
+7. Anyone can change a grade or colour. Hold a boulder and drag it onto another to swap them.
+8. When every boulder on a wall is finished, that wall is published on its own, in its wall colour.
 
-1. **Morning.** The crew pulls every hold off the zones coming down. Only once a wall is bare does the head setter (or
-   any setter) strip those zones in the app. Old and new climbs never mix.
-2. **The bank.** Stripping a zone gives the day its bank: the grades the gym is missing against its bell curve. The
-   head setter normally goes with the curve. It peaks around V3 to V5 and tapers hard; a few V10s and V11s, maybe one
-   V12, never above V13.
-3. **Setting.** Each setter sets about four boulders, so the day's size follows headcount (8 setters, about 32). Most
-   days everyone sets side by side across 2 or 3 zones; some days one setter spreads across 4 zones or adds a single
-   fill-in. Setters pick a zone, take spots, give each boulder a grade and colour from the bank, swap, move, and give
-   spots back or leave a zone for another. Setters normally do not strip.
-4. **The curve is a guide.** Any grade can be set. A deviation is just a grade change, and next week's bank makes up the
-   gap on its own, because the bank is always the whole gym against the curve.
-5. **End of day.** The head setter checks everything over, ticking each boulder off, then publishes. Ideally a setter
-   ticks their own boulder off when they step off it; in practice (Plastic makes it awkward) the setter in charge does
-   it at the end. Publish puts up what is ticked; the rest goes up later.
-6. **Nothing gets lost.** A boulder that was set but never ticked off or published has gone missing from Kaya before.
-   The whole set must be confirmed: anything set but not up keeps showing and keeps notifying until it is published.
+Each setter picks their own grades (owner, 2026-12-15: version A of round 4, not grades dealt on taking a section).
+
+VEKT's walls are not Plastic's zones, and the two flows differ. Every VEKT wall published here must correspond to the
+right Plastic zone (set), because the Send to Plastic work on `claude/priceless-carson-c66ec6` copies a published wall
+into Plastic zone by zone.
 
 ## Goals
 
-- One screen for the whole day: the gym map. Everything is done on it or in a small sheet over it.
-- Learnable in 15 seconds. Every gesture answers: a tap shows a thing's actions, a hold shows its details and lifts it, a
-  hold then slide moves it. No action needs a particular gesture: everything a slide does is also in the tap actions.
-- The plan never blocks. Over-plan grades, warm pairs and empty spots are shown, never refused.
-- Every grade curve anywhere shows set against needed, per grade.
-- Plastic keeps working. This design adds no Plastic writes: VEKT's setter tool today never writes to Plastic (its
-  Plastic client cannot send a change), and strip, plan and publish only run on a gym VEKT runs (`requireVektRun`:
-  the practice copy, or an adopted gym). Writing a day to Plastic is gap G1 and row 1.31 of
-  `docs/plan/screen-inventory.md`, a separate project (Claude's call after the builder check).
+- One screen for the whole day: the gym map. No sheets, lists or menus over it; the one panel is the grade and colour
+  panel docked at the bottom while you're on a boulder.
+- Learnable in 15 seconds. Tap a section to take it, tap a boulder to work on it, hold a boulder to lift it.
+- Grades are separate buttons, one tap each, each showing how many are still needed ("2 left", "+1" over, "—"). Colours
+  are one tap. Never a stepper or a wheel.
+- State is shown on the things themselves, never in a message: open sections pulse until you have one, "Open" turns to
+  "You", a tick pops onto a finished boulder, swapped boulders slide into each other's places, Finished stays dim until
+  the boulder has a grade and a colour, a published wall's pin fills with its wall colour and says "up".
+- Nothing ever blocks an ordinary flexible day. Over-plan grades are allowed and only counted.
 
 ## Non-goals
 
-- Picking zones or taking spots on a zone before it is stripped. The only exception is a single fill-in boulder on a
-  live zone. (The idea of picking today's zones the night before was dropped.)
-- A bank editor for the head setter. The curve's bank is the default; deviations are grade changes.
-- Setter colours that never repeat. Past 10 setters, colours may repeat; initials tell people apart.
-- Ropes. This is the boulder day; rope walls keep their current screens.
-- Releasing this to climbers differently: the climber map is unchanged.
+- Toasts, hint captions, help bubbles or any instruction line (owner: "stupid one-liners").
+- A Swap button or tap-then-tap swap. A swap is hold and drag.
+- A grade chart or bank graphic. Rejected three times; "N still needed · M over plan" in the header is the summary.
+- Warm-next-to-warm flags. "People know"; not surfaced at all.
+- Indigo anywhere on the setter day.
+- Grades dealt when a section is taken (round 4 version B; the owner picked each setter picking).
+- Ropes. This is the boulder day. The climber map is unchanged.
 
 ## Anti-goals (failure even if it works)
 
-- Looks like the board the owner rejected on 2026-12-15: "doesn't feel clean... so many different weird little
-  graphics... the bell curve graph looks really low effort... from a distance the map looks way too cramped... too many
-  buttons whenever you're actually stripping."
-- A setter marker that could be read as a climb colour.
-- Any flow that stops a setter with "you can't do that" on an ordinary flexible day.
-- Tool modes to remember (pick a tool, then tap).
+- Looks like the boards the owner rejected on 2026-12-15: cramped, weird little graphics, low-effort curve, too many
+  buttons, boring.
+- Boulders stacked in two rows or diagonally on a wall. They sit one after another along the wall with real space
+  between, as on the real wall.
+- A wall top that loses its wall colour when the wall is opened.
+- Any flow that stops a setter with "you can't do that" on an ordinary day.
 
 ## Constraints
 
 - Hard rules in `CLAUDE.md`: Plastic and Kaya must not break; no deploy, push, merge or remote migration without the
   owner's yes. A worker or D1 change gets a local migration only.
-- Look: dark only, setter indigo only for the one main action, no glow, Remix icons, button words at weight 500, no
-  dropdowns, no pill walls (rows with a check list instead), glass on controls (`DESIGN.md`, memories of 2026-12-13 to
-  12-15).
-- Reuse the existing worker routes and data (below). The map stays `GymFloorMap` in map-first mode.
+- Look: dark only, Remix icons, button words at weight 500, no dropdowns, no pill walls, glass on controls. Colour rule
+  (owner, 2026-12-15): an action that belongs to one wall is a filled tile in that wall's family colour, built like the
+  climber side's Sent tile (`GlassTile` fill: `background: fillFor(gym, wall)`, text `ON_ACCENT`). A gym-wide action
+  (Start the day) is the same tile in the app's white. Boulder caps keep the wall colour when focused.
 - Phone first at 390 px; desktop must also work.
+- Reuse the existing worker routes and data (below). The map stays `GymFloorMap` in map-first mode.
 
 ## Approaches
 
-- **A. Grow the map board on this branch (picked by the owner).** Keep the day's data model: today's planned climbs are
-  the bank (a planned climb no one has taken is a grade still to set). "Any grade" already works because painting
-  overwrites the planned grade. Short and over are worked out live from the curve, not stored. Trade-off: the bank stays
-  tied to planned climbs, so an untaken grade shows as an unused planned climb rather than a plain count.
-- **B. Rebuild the day around a separate bank** (counts per grade; a boulder exists only once someone takes a spot).
-  Cleaner for fill-ins and odd days, but needs worker changes and a migration, and the publish and Plastic code expects
-  planned climbs today. Rejected: it risks the Plastic rule for little visible gain.
-- **C. Finish the clickable prototype first.** An order, not a design. Taken as a gate (Claude's call): nothing on the
-  board is restyled or given new gestures until the owner approves the look in the other session's prototype
-  (`docs/prototypes/setter-day-directions-2026-12-15/` on `claude/setter-feel`).
+- **A. Grow the map board on this branch (picked).** Today's planned climbs are the whiteboard: a planned climb with no
+  grade yet is a boulder still to grade, and "still needed" is worked out live from the curve, not stored. Sections are
+  the existing stretches. Trade-off: the whiteboard stays tied to planned climbs.
+- **B. Rebuild the day around a separate bank.** Needs worker changes and a migration, and the publish and Plastic code
+  expects planned climbs. Rejected: risk to the Plastic rule for little visible gain.
 
-## What the owner decided
+## The screens
 
-- Tap a thing, its actions appear (not tool modes).
-- Hold about a second, then slide, like moving iPhone icons. A plain drag only moves the map.
-- Every curve shows set against needed per grade.
-- Strip happens in the app only after the holds are physically off. Strip anything, up to the whole gym; the app
-  suggests zones by age.
-- Bank = the gym against the curve; any grade allowed; grades V0 to V13.
-- Take four is the default; a single spot and a single fill-in on a live zone are also needed; giving spots back and
-  leaving a zone for another are needed.
-- More than 10 setters is fine as long as nothing a setter shows looks like a climb.
-- The head setter checks the day over and publishes the whole day.
-- The action list (strip, take, grade and colour, swap, move, add a spot, give back; publish for the head setter) is
-  fine.
+**Picking today's walls (step 1).** The gym map with the oldest walls already lit, enough for the crew (about four
+boulders a setter). A pin on each lit wall shows its age ("7 wk"). Tapping a wall lights or unlights it. One white tile:
+"Start the day · 3 walls · 34 climbs". Starting the day strips those walls in VEKT (the holds are already off).
+
+**The gym during the day.** Header: "Today · 3 walls · 1 up" over "16 still needed · 2 over plan". Each of today's walls
+has one pin: "2 open", "you · 11/13 ✓", "ready" (ringed in its wall colour) or "up" (filled in its wall colour).
+
+**A wall.** Tapping a pin opens the wall, framed so every grade is readable. A long wall opens on your section (or its
+start) and you drag along it. The wall top keeps its colour. Boulders sit one after another along the bottom of the
+wall; the front face of a U-shaped wall gets its own line. Dashed dividers split the sections; one label under each says
+"Open" (dashed, pulsing until you have a section), "You" (white) or the setter's initials.
+
+**Your boulder.** Taking a section selects your first boulder and opens the panel: a small copy of the boulder in its
+colour (with the owner's initials if it isn't yours) and Finished; the grade buttons V0 to V12 in a 7-column grid with
+how many are left; the nine colours. Tap a grade, tap a colour, and the selection moves on to your next boulder without
+a grade and colour. Tapping any boulder on the wall, anyone's, opens the panel on it.
+
+**Hold and drag.** Hold a graded boulder about a third of a second: it lifts and follows the finger, the boulder it would
+trade with shows a dashed ring, and on release the two trade grade, colour and finished, sliding into place. A quick
+drag that does not hold moves the map. Near the side of the screen the map slides along so a boulder can travel the
+whole wall. An empty or open spot can't be lifted.
+
+**Publishing a wall (step 8).** When every boulder on a wall is finished, the wall's pin says "ready" and the wall shows
+one tile in its wall colour: "✓ Publish Hummingbird 9 · 14". It puts that wall up on its own.
 
 ## Claude's calls (owner can veto)
 
-- **Zones have two states on the board:** live (old climbs, normal climb icons) and stripped (empty spots, then new
-  boulders). There is no "coming down" state, since the app strips only bare walls.
-- **Overview is calm,** like the climber map: at gym zoom, lit zones with one quiet count each (for example "8 of 12");
-  spots, boulders and initials appear only once zoomed into a zone. Exact look follows the approved prototype.
-- **Who holds a boulder** is shown by a small initials badge, not a coloured ring around the boulder, so a setter's
-  colour never sits on a climb icon. The setter colour (`setter_staff.mark`, migration 0080) colours the badge only.
-- **One warm-pair mark:** a single thin line between the two warm boulders, with the note in the bottom bar. Still a
-  guide; black is exempt.
-- **The tray** shows V0 to V10, with a last chip that opens V11 to V13. Grades still in the bank are marked with how
-  many are left; picking a grade the bank didn't ask for shows "V7: 1 over plan" and goes through.
-- **Fill-ins wait for publish:** a boulder added to a live zone stays off the climber map until the head setter
-  publishes the day, like every other new boulder.
-- **The day summary** opens from the gym (tapping the day's title or bare map). It lists, without blocking Publish:
-  how many are set out of the day's total; empty spots, each tappable to fly there; the curve as set against needed
-  (short or over per grade); warm pairs. One button: Publish day.
-- **Anyone can strip** (every setter can edit everything, per the setter-side plan), but Strip lives on a zone's tap
-  actions and the gym's, not on every boulder, so setters rarely meet it.
-
-- **Spots are flexible (owner, 2026-12-15).** A zone's spot count is a starting suggestion, never a limit: the comp wall
-  may take 80, 72, 64 or 20 boulders depending on the week or a competition. A stripped zone starts with as many spots
-  as climbs came off it (Claude's call; `autoPlan`'s `sizeOf` falls back to the stretch size once a zone has no live
-  climbs, so the strip-then-plan step passes the count that came off). Setters add a spot anywhere on the wall line,
-  slide spots along it to space boulders as they like, and set outside the zone they took. Stripping 40 with 8 setters
-  is normal: whatever is set goes up, the rest is dropped at publish, and the next bank catches up.
-- **Ticking off (owner, 2026-12-15).** "Done" is one of a setter's tap actions on their own boulder, and the end-of-day
-  check lists every set boulder with a tick, so the setter in charge can tick the rest. A tick is the existing Complete
-  status (`publishCheck` needs status 5 or more, a grade, a colour and a spot).
-- **Publish the rest, add later (owner).** Publish day puts up every ticked boulder (the existing route already holds
-  the rest back and tells their setter and the head setters). Claude's call: a held-back boulder stays at the top of
-  the day summary and sends one reminder each morning to its setter and the head setters until it is published, so a
-  single boulder can never quietly miss Kaya.
-- **Untaken spots at publish are dropped**, not held back and not kept for another day: the next strip's bank
-  recomputes from the gym anyway (Claude's call after the builder check). Worker change: publish day deletes planned
-  climbs nobody took or painted instead of holding them back with notices.
-- **Give back of a painted boulder** empties the spot and resets that planned climb to the grade the gym is now
-  shortest of, so the bank stays on the curve without storing the planned grade (Claude's call after the builder
-  check).
-- **Branch order:** this branch was cut from the unmerged `claude/setter-feel`; it merges after that one.
-- **The gate holds UI only:** worker and logic work (strip-then-plan, the fill-in change, bank maths) may go ahead
-  before the owner approves the prototype look; anything on screen waits.
-
-## Actions, by what is tapped
-
-| Tapped | Actions | Hold, then slide |
-|---|---|---|
-| Your boulder or spot | Grade and colour (tray), Swap with…, Move, Give back | lift; drop on a spot = move, on your boulder = swap |
-| Someone else's boulder | Whose it is, its grade and colour (no writes) | details only |
-| A stripped zone | Take four, Take one, Add a spot, Give back all mine here | hold on bare wall: add a spot there; slide a spot to respace |
-| A live zone | Strip (says how many climbs come off), Add a boulder (fill-in) | — |
-| The gym / day title | Strip zones… (rows sorted oldest first, with a check list), Day summary, Publish day | — |
-
-Give back keeps nothing: the spot empties and its grade returns to the bank.
+- **Sections are even,** as the confirmed day says: a 13-boulder wall cut for three setters is 5/4/4, not 4/4/4/1. The
+  worker's stretches are its slots over the stretch size today (`stretchCount` in `apps/worker/src/setter/claims.ts`),
+  so this is a small worker change to how stretches are counted and placed.
+- **Taking a second section** gives back your first one if none of its boulders is finished yet; if one is, you hold
+  both.
+- **Give back** empties the section's grades, colours and finished ticks, and the label goes back to "Open". A section
+  with a finished boulder in it can't be given back by tapping "You".
+- **Finished is not a lock.** Anyone can change a finished boulder's grade or colour, or swap it.
+- **Publish is per wall and needs every boulder on it finished.** This replaces the earlier Publish day with held-back
+  boulders: an unfinished wall stays on the map as "11/13 ✓" until it is done, so a boulder can't quietly miss the
+  climber map.
+- **Who may publish:** any setter (the existing `/sets/:id/publish` route allows staff; with every boulder finished there
+  is no one else's unfinished climb to refuse on).
+- **Fill-ins and adding a spot** (from the first version: a single boulder on a live wall; more spots than came off) are
+  still wanted but were not in the mocks. They come after this flow, each with its own small mock.
+- **Haptics:** a light tick on lift, on swap and on finished.
 
 ## Built on what exists
 
 | Need | Existing piece | Change |
 |---|---|---|
-| Strip a zone or many | `POST /climbs/strip` (by ids or selector); a bare wall ends and banks its live set | none expected |
-| Plan the stripped zones from the curve | `autoPlan` (`apps/web/src/setter/autoPlan.ts`) + `PUT /gyms/:slug/day/:date` | call it from the board after a strip, for the stripped zones only |
-| Take four / take one | `POST /sets/:id/stretches/:n/claim`, `POST /climbs/:id/take` | none |
+| Strip today's walls | `POST /climbs/strip` | none expected |
+| Plan the stripped walls from the curve | `autoPlan` (`apps/web/src/setter/autoPlan.ts`) + `PUT /gyms/:slug/day/:date` | call it for the walls just stripped, only |
+| Sections, take, give back | `POST /sets/:id/stretches/:n/claim`, `/release`; `sectionsFor`, `placeInSections` | even sections (above) |
 | Grade and colour | `PUT /climbs/:id/pair` | none |
-| Move / swap | `POST /climbs/:id/move`, `POST /climbs/swap` | none |
-| Give back | `POST /sets/:id/stretches/:n/release`, `POST /climbs/:id/release` | none |
-| Fill-in on a live zone | `POST /climbs` adds to the current set and puts it live at once | **worker change:** add it held back (not live), and have publish-day put held fill-ins up via the per-climb publish path |
-| Day check | `GET /gyms/:slug/day/:date/ready` | none |
-| Publish day | `POST /gyms/:slug/day/:date/publish` (head setter = admin) | none |
-| Short / over | `autoPlan`'s `need` and `after` | compute live for the summary and tray |
+| Swap | `POST /climbs/swap` | none |
+| Finished | the existing Complete status (5) | none |
+| Publish a wall | `POST /sets/:id/publish` | none expected |
+| Still needed / over plan | `autoPlan`'s `need` and `after` | compute live for the header and the grade buttons |
+| Copy a published wall into Plastic | Send to Plastic, branch `claude/priceless-carson-c66ec6` (not merged, not deployed) | its own project |
 
 ## Order of work (each lands on its own, small commits)
 
-0. Gate: the owner approves the look in the prototype.
-1. Look: restyle the board to the approved prototype (calm overview, badges not rings, one warm mark, the tray's look).
-2. Strip on the board, then plan the stripped zones from the curve.
-3. Bank-aware tray with V11 to V13 and "over plan".
-4. Take one, fill-in on a live zone (with the worker change), give back.
-5. Hold then slide to move and swap.
-6. Day summary and Publish day.
+1. Boulders in one row along the wall; wall tops keep their colour; section dividers and labels.
+2. Pick today's walls and Start the day (strip, then plan the stripped walls).
+3. Take and give back a section, with even sections (worker change).
+4. The grade and colour panel with live "N left", auto-advance, Finished.
+5. Hold and drag to swap.
+6. Publish a wall in its wall colour; pins and header counts.
+7. No messages: remove the board's toasts and hint lines, add the in-place cues.
 
-Each step is checked at 390 px and desktop with the Playwright click-through against the mock API, and screenshots go to
-the owner.
+Each step is checked at 390 px and desktop with the Playwright click-through against the mock API, and screenshots go
+to the owner. Hold and drag also needs a check on a real phone.
 
 ## Risks
 
-- `PUT /gyms/:slug/day/:date` replans by colour and grade. A replan after setters have painted could collide with
-  their paint. Strip-then-plan must touch only the zones just stripped.
-- Publishing a planned set on a wall replaces the wall's live set (`publishSet`). That is right for a reset and wrong
-  for a fill-in, which is why fill-ins need the worker change above.
-- Publish day needs the admin role. A head setter without it can't publish; the summary must say so plainly.
-
-## Separate project: write the day into Plastic (owner, 2026-12-15)
-
-The owner wants an automation that copies a VEKT day into Plastic under their account, so the crew does no double work:
-the crew sets in VEKT, the automation sets up the same reset in Plastic, the owner reviews it in Plastic and presses
-Plastic's Publish by hand. This is its own project (gap G1 and row 1.31 in `docs/plan/screen-inventory.md`), not part of
-this board. It needs: Plastic's reset mutations, learned by watching the owner do one reset by hand; the existing owner
-token; a dry run that lists every change first; a guard that touches only that day's walls and only does what a wall
-reset does by hand; the 90-minute copy from Plastic paused for those walls; and a first trial on one wall.
-
-Narrowed by the owner the same day: the script does not strip in Plastic. It only adds the climbs the crew set (grade,
-colour, zone) to those zones. Old climbs are stripped in Plastic by hand, picked out as now. Saved here to hand to its
-own session.
+- `PUT /gyms/:slug/day/:date` replans by colour and grade. A replan after setters have painted could collide with their
+  paint. Planning must touch only the walls just stripped.
+- Hold and drag versus panning the map: a shaky finger during the hold can turn into a pan. Tune the hold length and
+  movement slop on a real phone.
+- Even sections change where existing stretches' climbs are placed. Days already in progress when it lands must keep
+  their climbs' spots.
+- Publishing a set replaces the wall's live set (`publishSet`), which is right for a reset. Fill-ins must not go through
+  it (the first version of this doc, in git history, has the fill-in worker change).
 
 ## Left to the builder
 
-Exact hold length (start near half a second, tune on a phone), animation and haptics, copy wording within the plain-words
-rule, how the overview count reads, and the order of rows in the summary.
+Exact hold length and movement slop (start near 320 ms and 8 px), animation curves, haptic strength, and how the grade
+buttons show over-plan counts.
