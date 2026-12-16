@@ -231,25 +231,25 @@ describe('cameraForSize', () => {
   const shorter: [number, number] = [390, 620];
 
   it('fits the whole floor on the first size (or another gym)', () => {
-    expect(cameraForSize(null, false, fit, WORLD, shorter, 0.4)).toBe(fit);
+    expect(cameraForSize(null, false, fit, WORLD, shorter, { min: 0.4 })).toBe(fit);
   });
 
   it('keeps the same floor point in the middle at the same zoom when the map gets shorter', () => {
     const zoomed = clampCamera(cam({ cx: 120, cy: 80, k: 2.2 }), WORLD, SCREEN, { min: 0.4 });
-    const next = cameraForSize(zoomed, false, fit, WORLD, shorter, 0.4)!;
+    const next = cameraForSize(zoomed, false, fit, WORLD, shorter, { min: 0.4 })!;
     expect(next).toEqual(zoomed);
     expect(next.k).toBeGreaterThan(fit.k * 5);
   });
 
   it('clamps to the new size: a zoom under the new smallest comes up to it, the middle stays put', () => {
     const wide = clampCamera(cam({ cx: 120, cy: 80, k: 0.45 }), WORLD, SCREEN, { min: 0.4 });
-    const next = cameraForSize(wide, false, fit, WORLD, shorter, 0.5)!;
+    const next = cameraForSize(wide, false, fit, WORLD, shorter, { min: 0.5 })!;
     expect(next.k).toBe(0.5);
     expect([next.cx, next.cy]).toEqual([wide.cx, wide.cy]);
   });
 
   it('leaves a glide in flight alone', () => {
-    expect(cameraForSize(cam({ k: 2 }), true, fit, WORLD, shorter, 0.4)).toBeNull();
+    expect(cameraForSize(cam({ k: 2 }), true, fit, WORLD, shorter, { min: 0.4 })).toBeNull();
   });
 });
 

@@ -75,7 +75,7 @@ The one look every screen is built to, climber and setter, signed in and signed 
 - Landing: the house spring, `--spring` (k 200, c 26, about 450 ms, no visible overshoot); in GSAP, `springEase` in `design/spring.ts`. It was k 1000, c 42 (290 ms, 6% bounce) until 2026-12-16.
 - Map camera (2026-12-16, owner: tapping "snap zooms out extremely far away… I can't read what's happening"): every move it makes for you (a wall, a zone, a name, recentre) glides eased in and out, no overshoot, 0.55 to 0.8 s by distance (`glideSeconds`, `GLIDE_EASE` in `map/camera.ts`). It never jumps, and it never zooms out past what you tapped. A change of the map's size keeps the view; only opening the map or another gym fits the whole floor.
 - Glass release: `--tilt-ease`, 700 ms. Filled action and chips: 0.97 scale on press.
-- Framer (`motion`): `SPRING_BACK` (520 / 17), `SPRING_IN` (700 / 30) in `design/press.ts`; pages pushed inside a sheet use `SHEET_PAGE_SPRING` (520 / 44). Exits use `--ease-out`.
+- Framer (`motion`): `SPRING_BACK` (520 / 17), `SPRING_IN` (700 / 30) in `design/press.ts`; pages pushed inside a sheet use `SHEET_PAGE_SPRING` and sheets move on the same numbers as the house spring (200 / 26, about 450 ms, no bounce; they were 520 / 44 and 380 / 36, about 330 ms, until 2026-12-16). Exits use `--ease-out`.
 - Reduced motion turns off lean, scale and slides.
 
 **Charts**

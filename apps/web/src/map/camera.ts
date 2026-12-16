@@ -136,13 +136,13 @@ export function flingVelocity(samples: { t: number; p: Pt }[], now: number): Pt 
 /**
  * What a change of the map's size does to the camera (owner 2026-12-16: a resize threw it out to the whole gym, "very
  * jarring"). `camera` is null on the first size and for another gym: the whole floor (`fit`). Otherwise it keeps the
- * same floor point in the middle at the same zoom, clamped to the new size's limits. A glide in flight (`moving`) carries
- * on to where it was going: null, nothing to set.
+ * same floor point in the middle at the same zoom, clamped to the new size's limits (`limits`, the same as clampCamera's).
+ * A glide in flight (`moving`) carries on to where it was going: null, nothing to set.
  */
-export function cameraForSize(camera: Camera | null, moving: boolean, fit: Camera, world: Box, screen: [number, number], min: number): Camera | null {
+export function cameraForSize(camera: Camera | null, moving: boolean, fit: Camera, world: Box, screen: [number, number], limits: Parameters<typeof clampCamera>[3]): Camera | null {
   if (!camera) return fit;
   if (moving) return null;
-  return clampCamera(camera, world, screen, { min });
+  return clampCamera(camera, world, screen, limits);
 }
 
 /** Camera glides ease in and out with no overshoot (owner 2026-12-16: "gradual, responsive, but not jarringly snappy"). */

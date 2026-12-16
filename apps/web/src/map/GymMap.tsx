@@ -788,9 +788,9 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
       return;
     }
     const c = handle.get();
-    const { world, min } = limitsAt(c.angle);
+    const { world, ...limits } = limitsAt(c.angle);
     // A glide in flight (its end is not where the camera stands) carries on; its next frame draws at the new size.
-    const next = cameraForSize(was?.gym === gym ? c : null, handle.rest() !== c, fit, world, size, min);
+    const next = cameraForSize(was?.gym === gym ? c : null, handle.rest() !== c, fit, world, size, limits);
     if (next) handle.set(next);
   }, [size, payload, tv, handle, reserve > 0]);
   // Once, when the map first has its size: close in on the zone it opens on.

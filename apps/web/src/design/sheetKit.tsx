@@ -53,7 +53,7 @@
 //                    says the colour to screen readers (", teal") where no colour word is beside the chip. `className`
 //                    places it (the header's mr-2 -translate-y-[3px] align-middle). DOM: data-grade-chip={grade}.
 //                    design/GradeSquircle.tsx stays the old map's chip (switch off).
-//   SHEET_PAGE_SPRING  { type: 'spring', stiffness: 520, damping: 44 }
+//   SHEET_PAGE_SPRING  { type: 'spring', stiffness: 200, damping: 26 }
 //                    The one spring for a page pushed inside a sheet. As the climb sheet uses it: the page comes in
 //                    28 px from the side it is pushed from with a fade and leaves the other way; with reduced motion,
 //                    a fade over 0.12 s and no slide.
@@ -83,7 +83,9 @@ import './sheet.css';
 
 export type { Detent };
 
-const SHEET = { type: 'spring', stiffness: 380, damping: 36 } as const;
+/** A sheet coming up, going down or snapping to a height: the house spring's numbers (design/spring.ts), about 450 ms with no
+ * bounce (owner 2026-12-16: "gradual, responsive, but not jarringly snappy"; it was 380 / 36, about 330 ms). */
+const SHEET = { type: 'spring', stiffness: 200, damping: 26 } as const;
 
 /** Stops waiting to bring a sheet back after a close its owner may refuse (GlassSheet's `keep`). */
 const drop = (keep: { current: (() => void) | null }) => {
@@ -312,8 +314,9 @@ export function SheetRow({ title, value, sub, checked, onTap, chevron = true, da
 
 // ----- one avatar, one grade chip, one page spring -----
 
-/** The spring a page pushed inside a sheet moves on (the climb sheet's pages, climbsheet/ClimbSheet.tsx). */
-export const SHEET_PAGE_SPRING = { type: 'spring', stiffness: 520, damping: 44 } as const;
+/** The spring a page pushed inside a sheet moves on (the climb sheet's pages, climbsheet/ClimbSheet.tsx): the house spring's
+ * numbers, about 450 ms with no bounce (owner 2026-12-16; it was 520 / 44, about 330 ms). */
+export const SHEET_PAGE_SPRING = { type: 'spring', stiffness: 200, damping: 26 } as const;
 
 export type ChipSize = 'sm' | 'md' | 'lg';
 
