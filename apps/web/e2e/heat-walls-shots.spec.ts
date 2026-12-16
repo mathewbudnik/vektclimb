@@ -1,0 +1,65 @@
+import { expect, test, type Page, type Route } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import type { GymPayload } from '@vekt/shared';
+import { waitForMapReady } from './ready';
+
+// Screenshots of the Traffic layer's heat on one busy area, for the owner to compare the wall-hugging heat styles
+// (owner 2026-12-16: "a shape that spreads along the walls"). Not a test of behaviour: it only fails if the map does not load.
+// HEAT_STYLES=band,face,wash picks which styles to shoot (each is `?heat=<style>`); the files go to docs/screenshots/heat-walls/.
+const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
+const gym = JSON.parse(fixture) as GymPayload;
+const json = (r: Route, body: unknown) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+
+// Two busy clusters on neighbouring walls (Zone 7 and Zone 12, Zone 6 beside them), a stretch on Zone 11, one lone busy
+// climb on Zone 15, and every other wall quiet.
+const BUSY: Record<string, (i: number, n: number) => number> = {
+  'sst-w4493': (i, n) => (i < n * 0.6 ? 30 - i : 2),
+  'sst-w4499': (i, n) => (i > n * 0.3 && i < n * 0.8 ? 26 : 1),
+  'sst-w4487': (i) => (i < 3 ? 20 : 0),
+  'sst-w4498': (i, n) => (i > n * 0.5 ? 22 : 0),
+  'sst-w4502': (i) => (i === 4 ? 24 : 0),
+};
+const counts: Record<string, number> = {};
+for (const w of gym.walls) {
+  const rule = BUSY[w.id];
+  if (!rule) continue;
+  const list = gym.climbs.filter((c) => c.wallId === w.id && c.gradeNumeric !== null);
+  list.forEach((c, i) => {
+    const n = rule(i, list.length);
+    if (n > 0) counts[c.id] = n;
+  });
+}
+
+async function serve(page: Page) {
+  await page.addInitScript(() => localStorage.setItem('vekt.pushAsk', JSON.stringify({ notNow: 0, lastAt: 0, done: true })));
+  await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: fixture }));
+  await page.route('**/api/gyms/sst/state', (r) => json(r, { layers: [], asOf: Date.now() }));
+  await page.route('**/api/me?gym=*', (r) => r.fulfill({ status: 401, contentType: 'application/json', body: '{"error":"unauthorized"}' }));
+  await page.route('**/api/gyms/sst/popularity', (r) => json(r, { since: new Date().toISOString(), climbs: counts }));
+}
+
+const styles = (process.env.HEAT_STYLES ?? 'band,face,wash').split(',');
+
+for (const style of styles)
+  test(`heat style ${style}`, async ({ page }, info) => {
+    const errors: string[] = [];
+    // The signed-out /api/me answers 401 on purpose: that one is not an error of the page.
+    page.on('console', (m) => m.type() === 'error' && !m.text().includes('status of 401') && errors.push(m.text()));
+    page.on('pageerror', (e) => errors.push(e.message));
+    await serve(page);
+    await page.goto(`/?mapfirst=1&heat=${style}`);
+    await waitForMapReady(page);
+    await page.locator('[data-control="layers"]').click();
+    await page.locator('[data-layers-menu] [data-menu-row]').filter({ hasText: 'Traffic' }).click();
+    await expect(page.locator('[data-heat-canvas]')).toBeAttached();
+    await page.waitForTimeout(700);
+    const dir = `docs/screenshots/heat-walls/${style}-${info.project.name}`;
+    await page.screenshot({ path: `${dir}-gym.png` });
+    // Close in on Zone 7, the busiest stretch.
+    const box = (await page.locator('[data-layer="base"] [data-walls] > [data-wall-id="sst-w4493"]').boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    for (let i = 0; i < 1; i++) await page.mouse.wheel(0, -400);
+    await page.waitForTimeout(1200);
+    await page.screenshot({ path: `${dir}-close.png` });
+    expect(errors).toEqual([]);
+  });
