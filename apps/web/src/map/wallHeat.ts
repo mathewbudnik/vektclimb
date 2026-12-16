@@ -39,7 +39,7 @@ export const falloff = (d: number, reach: number, h = 0) => (d >= reach ? 0 : (1
  */
 export type HeatRun = { a: Pt; b: Pt; ha: number; hb: number; out: number; wide?: number };
 
-/** A stretch of wall above this heat counts as hot (stretchWidth). */
+/** A stretch of wall above this share of its own outline's peak heat counts as hot (stretchWidth), so a faint wall is measured like a busy one. */
 const HOT = 0.25;
 /** A hot stretch this long (plan units) or longer reaches its full width out from the wall. */
 const FULL_STRETCH = 200;
@@ -122,7 +122,7 @@ export function wallRuns(wall: { polyline: Pt[]; parts?: Part[] | null }, spots:
     if (placed[k]!.length === 0) return;
     const mine: HeatRun[] = [];
     const lens: number[] = [];
-    const hot: boolean[] = [];
+    const peaks: number[] = [];
     for (let i = 0; i < c.pts.length - 1; i++) {
       const a = c.pts[i]!;
       const b = c.pts[i + 1]!;
@@ -132,11 +132,12 @@ export function wallRuns(wall: { polyline: Pt[]; parts?: Part[] | null }, spots:
       if (c.closed) edges.set(`${k}.${i}`, hs);
       for (let j = 0; j < n; j++) {
         lens.push(Math.hypot(pts[j + 1]![0] - pts[j]![0], pts[j + 1]![1] - pts[j]![1]));
-        hot.push(Math.max(hs[j]!, hs[j + 1]!) > HOT);
+        peaks.push(Math.max(hs[j]!, hs[j + 1]!));
         if (hs[j]! > 0.01 || hs[j + 1]! > 0.01) mine.push({ a: pts[j]!, b: pts[j + 1]!, ha: hs[j]!, hb: hs[j + 1]!, out: c.out });
       }
     }
-    const wide = stretchWidth(longestHot(lens, hot, c.closed));
+    const top = Math.max(...peaks);
+    const wide = stretchWidth(longestHot(lens, peaks.map((h) => h > HOT * top), c.closed));
     for (const r of mine) runs.push(wide < 1 ? { ...r, wide } : r);
   });
   return { runs, edges };

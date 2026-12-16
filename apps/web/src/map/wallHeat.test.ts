@@ -71,6 +71,10 @@ describe('a lone send (live Silver Street, 2026-12-16: four sends in a week)', (
     const f = fieldOf(PANEL, front(40, 260, 1));
     expect(extent(f, 150, -1, [0, -1])).toBeGreaterThan(50);
   });
+
+  it('a long stretch keeps its full reach however faint it is: only a short hot stretch narrows', () => {
+    for (const w of [1, 0.2]) expect(wallRuns(block(PANEL), front(40, 260, w)).runs.every((r) => r.wide === undefined), `heat ${w}`).toBe(true);
+  });
 });
 
 describe('heat along the walls', () => {
