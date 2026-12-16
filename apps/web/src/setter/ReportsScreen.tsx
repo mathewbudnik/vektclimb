@@ -186,7 +186,7 @@ function SpreadTab({ slug, colors: gymColors }: { slug: string; colors: SetterCo
       </a>
       <Section title="By grade">
         <p className="text-[14px] text-fg-muted">{plural(r.total, 'climb')} up{r.targets ? ', against the gym’s curve. Tap a grade for its colours.' : '. No target set, so no curve. Tap a grade for its colours.'}</p>
-        <GymCurve standing={r.grades} targets={r.targets} segments={live.data ? colourStacks(live.data.climbs, gymColors) : null} />
+        <GymCurve quiet standing={r.grades} targets={r.targets} segments={live.data ? colourStacks(live.data.climbs, gymColors) : null} />
       </Section>
       {/* The colours are in the bars now; the phone leaves the list out (owner, 2026-12-16), desktop keeps it. */}
       <Section title="By colour" className="max-lg:hidden">

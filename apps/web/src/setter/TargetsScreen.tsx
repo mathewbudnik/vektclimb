@@ -257,7 +257,7 @@ function ReadOnlyTargets({ slug, t, standing }: { slug: string; t: TargetsView; 
 function CurveNow({ standing, targets }: { standing: Standing; targets: GradeTargets | null }) {
   return (
     <div>
-      <p className="mb-1 text-[13px] text-fg-muted">Up now{targets ? ', with the line where the curve says each grade should be' : ''}</p>
+      <p className="mb-1 text-[13px] text-fg-muted">Up now{targets ? ', with a tick where the curve says each grade should be' : ''}</p>
       {standing === 'plastic' ? (
         <p className="text-[15px] text-fg-muted">This gym’s climbs still come from Plastic, so the climbs up now show here once it moves to VEKT.</p>
       ) : standing === 'failed' ? (

@@ -66,7 +66,7 @@ export function SpreadChart({ planned, expected = null, compact = false, kind = 
           <>
             <span className="text-[12px] font-semibold tabular-nums" style={{ marginBottom: labelLift(bar, aim(k)) }}>{planned[k] ?? ''}</span>
             {segs.length > 0 && planned[k] ? (
-              <div className="flex w-full flex-col-reverse gap-[2px] overflow-hidden rounded-t" style={{ height: `${bar + (segs.length - 1) * 2}px` }} data-stack={k}>
+              <div className="flex w-full flex-col-reverse gap-[2px] overflow-hidden rounded-t" style={{ height: `${Math.max(bar, segs.length * 3 - 2)}px` }} data-stack={k}>
                 {segs.map((s) => (
                   <div key={s.key} className="min-h-px w-full" style={{ flex: `${s.count} 1 0px`, ...paint(s) }} />
                 ))}
