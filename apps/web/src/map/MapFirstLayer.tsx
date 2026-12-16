@@ -31,11 +31,17 @@ type Props = {
   projects?: ReadonlySet<string>;
 };
 
+/**
+ * Climbs open from CLIMBS_K on a phone, which is about 2.2 times the zoom the gym opens at there. A big screen opens the
+ * whole gym already past CLIMBS_K, so it keeps that same distance from its own opening zoom (the gym view, with its counts, stays reachable).
+ */
+const CLIMBS_FROM_OPEN = 2.2;
+
 /** Close in the halo of dots round each busy mark is as wide as the mock-up's (HalftoneMap.tsx MARK_PER_K). */
 const MARK_PER_K = 8.5;
 
 export function MapFirstLayer({ payload, overlay, rows, focus, selected, hot, sent, flashed, shown, off, layer = null, popularity, friends, projects }: Props) {
-  const o: MapOverlay = { ...overlay, level: overlay.view.k >= CLIMBS_K ? 'zone' : 'gym' };
+  const o: MapOverlay = { ...overlay, level: overlay.view.k >= Math.max(CLIMBS_K, overlay.open * CLIMBS_FROM_OPEN) ? 'zone' : 'gym' };
   const layout = useRowLayout({ payload, overlay: o, shown, off: off || !rows, focus });
   // Heat: Popularity (infrared) and Mine (indigo) print a halftone from each climb's weight smoothed along its wall.
   const spots = useMemo(() => spotsOf(payload), [payload]);
