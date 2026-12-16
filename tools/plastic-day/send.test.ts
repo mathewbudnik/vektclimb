@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { DayInput, PlasticLookup } from './plan';
-import { checkBeforeSend, sendWall, type Ledger, type PlasticClimb } from './send';
+import { checkBeforeSend, proveOnlyAdded, sendWall, type Ledger, type PlasticClimb } from './send';
 
 const read = <T>(name: string): T => JSON.parse(readFileSync(new URL(name, import.meta.url), 'utf8')) as T;
 const lookup = read<PlasticLookup>('./sst-lookup-2026-12-15.json');
@@ -15,6 +15,7 @@ function fakePlastic(opts: { existingNotes?: string; dropOne?: boolean; liveSet?
   const sent: Sent[] = [];
   let nextId = 900;
   const made: PlasticClimb[] = [];
+  const existing = [{ id: '5001', location: '10,10', climb_status_id: '6', grade_id: '5', circuit_id: '417', stripped: false }];
   const f = async (url: string, init?: RequestInit): Promise<Response> => {
     const json = (data: unknown) => new Response(JSON.stringify(data), { status: 200 });
     if (url.endsWith('/api/user/refresh-token')) {
@@ -24,6 +25,7 @@ function fakePlastic(opts: { existingNotes?: string; dropOne?: boolean; liveSet?
     const body = JSON.parse(String(init!.body)) as { operationName?: string; query: string; variables?: Record<string, unknown> };
     sent.push({ url, op: body.operationName, query: body.query, variables: body.variables });
     if (body.query.includes('wallsForGym')) return json({ data: { wallsForGym: [{ id: '4494', wall_set_id: opts.liveSet ?? '71810' }] } });
+    if (/wallset\(id/.test(body.query)) return json({ data: { wallset: { climbs: [...existing, ...made.filter((m) => m.wall_set_id === '71810')].map((c) => ({ id: c.id, location: c.location, climb_status_id: c.climb_status_id, grade_id: c.grade_id, circuit_id: c.circuit_id, stripped: c.stripped })) } } });
     if (body.query.includes('wallsetsForWall')) return json({ data: { wallsetsForWall: [{ id: '71810', name: 'Nov 1 Set', notes: opts.existingNotes ?? null }] } });
     if (body.operationName === 'createWallSet') {
       const dist = body.variables!.distribution as { id: string; grades: { id: string; count: number }[] }[];
@@ -38,6 +40,17 @@ function fakePlastic(opts: { existingNotes?: string; dropOne?: boolean; liveSet?
       if (opts.dropOne) made.pop();
       return json({ data: { createWallSet: { id: '80000', name: body.variables!.name, wall_id: body.variables!.wall_id, climbs: made } } });
     }
+    if (body.operationName === 'createClimb') {
+      const v = body.variables!;
+      const c = {
+        id: String(nextId++), wall_set_id: String(v.wall_set_id), location: '', grade_id: v.grade_id, circuit_id: v.circuit_id, circuit_custom_id: null,
+        climb_status_id: '1', setter_ids: [], competition_category_ids: [], tag_ids: [], risk: 1, intensity: 1, complexity: 1,
+        notes: '', gem: false, lead: false, stripped: false, date_set: '2026-12-15T12:00:00.000Z', photo_url: null, video_url: null,
+        anchor: null, points: null, name: null, is_benchmark: false,
+      } as PlasticClimb;
+      made.push(c);
+      return json({ data: { createClimb: c } });
+    }
     if (body.operationName === 'updateClimb') {
       const v = body.variables!;
       return json({ data: { updateClimb: { ...made.find((m) => m.id === v.id), ...v } } });
@@ -47,12 +60,12 @@ function fakePlastic(opts: { existingNotes?: string; dropOne?: boolean; liveSet?
   return { f, sent };
 }
 
-const run = (fake: ReturnType<typeof fakePlastic>, ledger: Ledger = { entries: [] }, wall = '4494', confirm: string | undefined = '4494') => {
+const run = (fake: ReturnType<typeof fakePlastic>, ledger: Ledger = { entries: [] }, wall = '4494', confirm: string | undefined = '4494', mode: 'new-set' | 'live' = 'new-set') => {
   const logs: string[] = [];
   return {
     logs,
     ledger,
-    done: sendWall({ day, lookup, ledger, wallId: wall, confirmWallId: confirm, fetch: fake.f, refreshToken: 'r', saveLedger: () => {}, log: (l) => logs.push(l), gapMs: 0 }),
+    done: sendWall({ day, lookup, ledger, wallId: wall, confirmWallId: confirm, fetch: fake.f, refreshToken: 'r', saveLedger: () => {}, log: (l) => logs.push(l), gapMs: 0, mode }),
   };
 };
 
@@ -115,5 +128,27 @@ describe('sendWall', () => {
     expect(fake.sent.filter((s) => s.op === 'updateClimb')).toHaveLength(0);
     expect(entry.climbs).toHaveLength(0);
     expect(r.logs.at(-1)).toMatch(/STOPPED/);
+  });
+
+  it('live mode: adds each climb into the live set with + and a dot, nothing else', async () => {
+    const fake = fakePlastic();
+    const r = run(fake, { entries: [] }, '4494', '4494', 'live');
+    const entry = await r.done;
+    const writes = fake.sent.filter((x) => x.query?.trim().startsWith('mutation'));
+    expect(writes.map((w) => w.op)).toEqual(['createClimb', 'updateClimb', 'createClimb', 'updateClimb', 'createClimb', 'updateClimb', 'createClimb', 'updateClimb']);
+    expect(writes.filter((w) => w.op === 'createClimb').every((w) => w.variables!.wall_set_id === '71810')).toBe(true);
+    expect(entry.plasticWallSetId).toBe('71810');
+    expect(entry.climbs.map((c) => c.dot)).toEqual([true, true, true, true]);
+    const names = new Set(fake.sent.flatMap((x) => [...(x.query ?? '').matchAll(/mutation\s+(\w+)/g)].map((m) => m[1])));
+    expect([...names].sort()).toEqual(['createClimb', 'updateClimb']);
+  });
+
+  it('live mode checks that the climbs already there are untouched', () => {
+    const a = { id: '1', location: '1,1', climb_status_id: '6', grade_id: '5', circuit_id: '417', stripped: false };
+    const n = { ...a, id: '9', climb_status_id: '1' };
+    expect(proveOnlyAdded([a], [a, n], ['9'])).toMatch(/unchanged/);
+    expect(() => proveOnlyAdded([a], [{ ...a, location: '2,2' }, n], ['9'])).toThrow(/changed or went/);
+    expect(() => proveOnlyAdded([a], [n], ['9'])).toThrow(/changed or went/);
+    expect(() => proveOnlyAdded([a], [a, n, { ...n, id: '10' }], ['9'])).toThrow(/not exactly ours/);
   });
 });

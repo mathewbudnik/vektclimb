@@ -114,6 +114,11 @@ describe('planDay refuses rather than guesses', () => {
     expect(p.climbs).toEqual([{ setterClimbId: 'd', colour: 'Red', circuitId: '417', grade: 'V3', gradeId: '5', location: null }]);
   });
 
+  it("sends no grade as Plastic's v? only when asked", () => {
+    const p = planDay(base, lookup, { ungradedAsUnknown: true })[0]!;
+    expect(p.climbs[0]).toMatchObject({ setterClimbId: 'b', grade: 'V?', gradeId: '16' });
+  });
+
   it('refuses walls with no Plastic twin and ignores sets already live', () => {
     expect(plans).toHaveLength(2);
     expect(plans[1]!.refused).toBe('made in VEKT, no Plastic wall');

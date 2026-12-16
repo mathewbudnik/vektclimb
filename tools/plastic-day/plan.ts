@@ -97,7 +97,11 @@ export const isTaken = (c: DayClimb): boolean => c.pin !== null || c.setters > 0
 const alongWall = (a: DayClimb, b: DayClimb) =>
   (a.stretch ?? 99) - (b.stretch ?? 99) || (a.pos ?? 99) - (b.pos ?? 99) || a.id.localeCompare(b.id);
 
-export function planDay(day: DayInput, lookup: PlasticLookup, opts: { includeBank?: boolean } = {}): WallPlan[] {
+/**
+ * includeBank: also plan climbs no one has taken. ungradedAsUnknown: send a climb with no grade as Plastic's own "v?"
+ * (off by default: a spot taken before its grade is picked would otherwise go over as v? for good).
+ */
+export function planDay(day: DayInput, lookup: PlasticLookup, opts: { includeBank?: boolean; ungradedAsUnknown?: boolean } = {}): WallPlan[] {
   const colorOf = new Map(day.colors.map((c) => [c.id, c]));
   const gradeIdOf = new Map(lookup.grades.map((g) => [g.name.toLowerCase(), g.id]));
   const plans: WallPlan[] = [];
@@ -135,13 +139,15 @@ export function planDay(day: DayInput, lookup: PlasticLookup, opts: { includeBan
         skip(circuits.length ? `colour ${colour.name} matches ${circuits.length} Plastic colours` : `colour ${colour.name} has no Plastic colour`);
         continue;
       }
-      if (c.grade === null) {
+      if (c.grade === null && !opts.ungradedAsUnknown) {
         skip('no grade');
         continue;
       }
-      const gradeId = gradeIdOf.get(`v${c.grade}`);
+      // With ungradedAsUnknown, no grade in VEKT is Plastic's own "v?" (ungraded), not a guess.
+      const gradeName = c.grade === null ? 'v?' : `v${c.grade}`;
+      const gradeId = gradeIdOf.get(gradeName);
       if (!gradeId) {
-        skip(`grade V${c.grade} is not a Plastic grade`);
+        skip(c.grade === null ? 'no grade, and Plastic has no v?' : `grade V${c.grade} is not a Plastic grade`);
         continue;
       }
       let location: string | null = null;
@@ -150,7 +156,7 @@ export function planDay(day: DayInput, lookup: PlasticLookup, opts: { includeBan
         // A dot outside the wall's drawing would land off the wall in Plastic: leave it for placing by hand.
         if (x >= 0 && x <= FRAME[0] && y >= 0 && y <= FRAME[1]) location = `${x},${y}`;
       }
-      plan.climbs.push({ setterClimbId: c.id, colour: circuits[0]!.name, circuitId: circuits[0]!.id, grade: `V${c.grade}`, gradeId, location });
+      plan.climbs.push({ setterClimbId: c.id, colour: circuits[0]!.name, circuitId: circuits[0]!.id, grade: c.grade === null ? 'V?' : `V${c.grade}`, gradeId, location });
     }
     plans.push(plan);
   }
