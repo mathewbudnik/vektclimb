@@ -4,8 +4,8 @@ import { SetterClimbSchema } from './setter';
 
 const Named = z.object({ id: z.string(), version: z.number() });
 
-/** POST /climbs/swap: two climbs, each at the version it was read at, and which half of the pair trades places. */
-export const SwapBodySchema = z.object({ a: Named, b: Named, what: z.enum(['grade', 'colour']) });
+/** POST /climbs/swap: two climbs, each at the version it was read at, and which part trades places (the grade, the colour, or both with the finished status). */
+export const SwapBodySchema = z.object({ a: Named, b: Named, what: z.enum(['grade', 'colour', 'all']) });
 export type SwapBody = z.infer<typeof SwapBodySchema>;
 
 /** PUT /climbs/:id/pair: a climb's colour and grade together, at the version it was read at. */
