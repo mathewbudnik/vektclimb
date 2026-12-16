@@ -24,12 +24,20 @@ mix per setter varies (2 warm 2 cool, 3 and 1) depending on the neighbours. So n
 next to each other, including a neighbour from another setter, get a small amber dot and a one-line note
 ("Orange next to red: both warm"). Black is exempt.
 
+## Who is who (owner, 2026-12-15)
+
+- Each setter shows as two initials, first and last name ("JR"), so ten or more people stay readable.
+- Each setter has their own colour, used for their initials bubble and the ring on their boulders. These colours must
+  sit clearly apart from hold colours (red, orange, yellow, pink, blue, green, purple, black, white, and the
+  salmon, teal and grey families): muted, mid-light tones, so a setter's ring never reads as a climb's colour.
+  Assigned once per setter and kept.
+
 ## Look
 
 - Marks are the climber map's own small grade squircles; no big tiles.
 - Empty spot: dashed outline, no fill, no text. Black boulder: solid black with a bright white edge and white text,
   so the two never look alike.
-- Yours: a purple ring. Selected: a white ring and a slight grow.
+- Yours: a ring in your setter colour. Selected: a white ring and a slight grow.
 - Hold colours with clearly separated yellow (lemon) and orange (deep orange).
 - No grade graph, Filter, Pool or Hands on this screen. The curve lives on its own page; Publish day belongs to whoever
   does the end-of-day pass.
