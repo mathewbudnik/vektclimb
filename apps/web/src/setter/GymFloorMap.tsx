@@ -81,6 +81,8 @@ type Props = {
   layer?: (o: { view: View; angle: number; size: [number, number] }, walls: Stood[]) => { node: ReactNode; taken: Box[] };
   /** A tap on the bare map, off every wall and name. */
   onBare?: () => void;
+  /** How dark the screen over the walls the map is not about (map-first only; default LIT_SCREEN). */
+  dim?: number;
   /** Where `focus` is framed, as px kept clear at the left, top, right and bottom (default: the middle of the map, with room round it). */
   focusInset?: [number, number, number, number];
   /** Where a picked wall is framed, the same way (default: the whole map, less a small margin). */
@@ -631,7 +633,7 @@ export function overlayLayout(
   return { labels: placeLabels(labels, 1, taken, within), dots };
 }
 
-function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, selectedWallId = null, selectedClimbId = null, onClimb, chips = true, ageToneOf, whoOf, focus, now = Date.now(), className = '', nameTag, layer, onBare, focusInset, wallInset, wallFocus, onReady }: Props & { climber: GymPayload }) {
+function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, selectedWallId = null, selectedClimbId = null, onClimb, chips = true, ageToneOf, whoOf, focus, now = Date.now(), className = '', nameTag, layer, onBare, focusInset, wallInset, wallFocus, onReady, dim = LIT_SCREEN }: Props & { climber: GymPayload }) {
   const reduced = useReducedMotion() ?? false;
   // The climber map's walls that the setter's floor has (it leaves retired walls out), with their climbs: a wall with
   // none up recedes, as on the climber map. The map draws no chips of its own here (rowMarks, chipsOff); the setter's
@@ -720,7 +722,7 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
       <>
         {anyLit && (
           <svg aria-hidden="true" data-picked-wall={selectedWallId ?? undefined} className="pointer-events-none absolute inset-0 size-full overflow-visible">
-            <g data-lit-screen fill="#121214" fillOpacity={LIT_SCREEN}>
+            <g data-lit-screen fill="#121214" fillOpacity={dim}>
               {dimFaces.map((f) => (
                 <polygon key={f.key} points={f.pts} />
               ))}
