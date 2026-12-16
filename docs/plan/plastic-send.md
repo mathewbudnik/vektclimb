@@ -10,7 +10,7 @@ only; the server answers 404 to anyone else). Per planned wall: the climbs that 
 or not), what won't go and why, then how to send: **New set, after a full strip** (default; a pending set the owner
 publishes in Plastic, which replaces everything on that wall) or **Add to what's up now** (Plastic's +, up to 10, Not
 set beside what's there, with the before/after check). A confirm step, then "In Plastic, open Zone N and press
-Publish Set". Code: `apps/worker/src/plastic/dayPlan.ts` (planner), `plastic/write.ts` (the only write path),
+Publish Set". A new set cut short shows "Finish sending"; an add to what's up cut short says to check Plastic by hand. Code: `apps/worker/src/plastic/dayPlan.ts` (planner), `plastic/write.ts` (the only write path),
 `setter/plasticSend.ts` (routes), `apps/web/src/setter/plastic/`.
 
 **First real test, done 2026-12-15 (owner's yes):** 5 ungraded (v?) Unassigned boulders added to Portside's live set
@@ -113,10 +113,13 @@ left to right. 5 calls. Planned grades no one has taken are not sent (`--include
 - Separate from `apps/worker/src/plastic/client.ts`, which stays read-only. Three documents only (`createWallSet`,
   `createClimb`, `updateClimb`); any other name is refused. Never `updateWall`, strip, delete or `updateMultipleClimbs`.
 - Owner only (OWNER_EMAILS; 404 for anyone else, head setters included), only while VEKT runs the gym, only with the
-  Plastic secret set. One wall per press, so a press stays inside a Worker's 50 outside calls (new set capped at 40).
-- Before writing: refuses if the day changed since the page loaded (`rev`), if the wall's live Plastic set changed,
-  if that VEKT set was sent already, or if the wall already has a set noted exactly "Added by VEKT from the <date>
-  setting day" with no record of it here.
+  Plastic secret set. One wall per press, so a press stays inside a Worker's 50 outside calls (new set capped at 36,
+  44 calls; a test counts them). Works before or after Publish day in VEKT (the day's set on each wall either way).
+- Before writing: refuses if that wall's list changed since the page loaded (a key over its climbs, dots and live
+  Plastic set; taps on other walls don't count), if that VEKT set was sent already, or if the wall already has a set
+  noted exactly "Added by VEKT from the <date> setting day" with no record of it here.
+- A second press within 2 minutes of a send that hasn't made its set yet is refused, so two presses can't make two
+  sets. If the first press errors, wait, then open the page again: it shows what got there.
 - A climb with no grade is not sent (no v?). Grades a Plastic colour doesn't allow are listed as not sent.
 - Every step is recorded in D1 (`plastic_sends`, migration 0080) as it happens. A send cut short is finished on the
   next press: it finds the set it made by its note and writes only the missing dots. A cut-short add to what's up is

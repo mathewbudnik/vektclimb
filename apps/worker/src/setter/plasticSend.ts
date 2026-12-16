@@ -15,7 +15,7 @@ import {
 import { requireOwner } from '../auth';
 import type { Env } from '../index';
 import { fetchGymMap, fetchWalls, plasticQuery, PlasticError, type Fetch, type Query } from '../plastic/client';
-import { dayInputOf, planDay, type PlasticLookup, type WallPlan } from '../plastic/dayPlan';
+import { dayInputOf, planDay, planKeyOf, type PlasticLookup, type WallPlan } from '../plastic/dayPlan';
 import { plasticWrite, sendWall, SendRefused, type SendRecord, type SendStore } from '../plastic/write';
 import { forgetBearer, PlasticAuthBlocked, plasticBearer } from '../sync/plasticAuth';
 import { body, fail, gymOf, requireStaff, type C, type GymRef } from './access';
@@ -112,6 +112,7 @@ function wallView(day: SetterDay, plan: WallPlan, rec: SendRecord | null): Plast
     plasticWallName: plan.plasticWallName,
     liveWallSetId: plan.liveWallSetId,
     setName: plan.setName,
+    planKey: planKeyOf(plan),
     refused: plan.refused ?? null,
     climbs: plan.climbs.map((c) => {
       const v = vektColour(c.setterClimbId);
@@ -163,7 +164,7 @@ plasticSendRoutes.get('/gyms/:slug/day/:date/plastic', async (c) => {
   if (!DayStringSchema.safeParse(date).success) return fail(c, 400, 'invalid');
   const db = c.env.DB;
   const day = await loadDay(db, gym as GymRef, date, me.staffId);
-  const base = { date, rev: day.rev, enabled: Boolean(c.env.PLASTIC_REFRESH_TOKEN), runByVekt: await runByVekt(db, gym.id) };
+  const base = { date, enabled: Boolean(c.env.PLASTIC_REFRESH_TOKEN), runByVekt: await runByVekt(db, gym.id) };
   if (!base.enabled) return c.json({ ...base, walls: [] } satisfies PlasticDayPreview);
   try {
     const { query } = await plasticReader(c);
@@ -185,14 +186,13 @@ plasticSendRoutes.post('/gyms/:slug/day/:date/plastic/:wall', async (c) => {
   if (!c.env.PLASTIC_REFRESH_TOKEN) return fail(c, 409, 'plastic_off');
   if (!(await runByVekt(db, gym.id))) return fail(c, 409, 'not_run_by_vekt');
   const day = await loadDay(db, gym as GymRef, date, me.staffId);
-  // The page shows what it read; anything moved since (a take, a colour, a grade) and the owner looks again first.
-  if (day.rev !== b.rev) return fail(c, 409, 'stale');
   try {
     const { query, bearer } = await plasticReader(c);
     const lookup = await readLookup(query, gym.slug);
     const plan = planDay(dayInputOf(day), lookup).find((p) => p.vektWallId === c.req.param('wall'));
     if (!plan) return fail(c, 404, 'no_planned_set');
-    if (plan.liveWallSetId !== b.liveWallSetId) return fail(c, 409, 'plastic_changed');
+    // The page shows what it read; if this wall moved since (a take, a colour, a dot, Plastic's live set), look again first.
+    if (planKeyOf(plan) !== b.planKey) return fail(c, 409, 'stale');
     const store = d1Store(db, gym.id, me.staffId);
     const result = await sendWall({
       plan,

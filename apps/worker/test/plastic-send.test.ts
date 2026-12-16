@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { WallPlan } from '../src/plastic/dayPlan';
 import { placeOnLayer } from '../src/plastic/place';
-import { proveOnlyAdded, sendWall, SendRefused, type PlasticClimb, type SendRecord, type SendStore } from '../src/plastic/write';
+import { NEW_SET_MAX, proveOnlyAdded, sendWall, SendRefused, type PlasticClimb, type SendRecord, type SendStore } from '../src/plastic/write';
 import { plasticSendDeps } from '../src/setter/plasticSend';
 import { plasticQuery } from '../src/plastic/client';
 import { owner, setterFixture, type SetterFixture } from './setter-fixture';
@@ -167,6 +167,30 @@ describe('sendWall: a new pending set', () => {
   });
 });
 
+describe('sendWall: a second press and the call budget', () => {
+  it('refuses a press while the first may still be making the set, and finishes it once that window has passed', async () => {
+    const store = memoryStore();
+    await store.claim({ vektSetId: 'vset-1', plasticWallId: '4494', mode: 'new-set', plasticWallSetId: null, climbs: [], startedAt: 1, finishedAt: null });
+    const fake = fakePlastic();
+    await expect(send(fake, store)).rejects.toMatchObject({ code: 'busy' });
+    expect(fake.sent).toHaveLength(0);
+    const query = plasticQuery(fake.f, 'bearer-x', 0);
+    const { plasticWrite } = await import('../src/plastic/write');
+    const r = await sendWall({ plan: PLAN, circuits: CIRCUITS, date: '2026-11-18', mode: 'new-set', query, write: plasticWrite(fake.f, 'bearer-x', 0), store, now: () => 1 + 120_000 });
+    expect(r.record.finishedAt).not.toBeNull();
+    expect(fake.mutations().filter((m) => m.op === 'createWallSet')).toHaveLength(1);
+  });
+
+  it('a full new set of 36 stays inside a Worker’s 50 outside calls', async () => {
+    const many: WallPlan = { ...PLAN, climbs: Array.from({ length: NEW_SET_MAX }, (_, i) => ({ ...PLAN.climbs[0]!, setterClimbId: `m${i}`, location: `${i},10` })) };
+    const fake = fakePlastic();
+    await send(fake, memoryStore(), 'new-set', many);
+    // + the 4 reads of Plastic's ids and the sign-in the route makes first
+    expect(fake.sent.length + 4 + 1).toBeLessThanOrEqual(45);
+    await expect(send(fakePlastic(), memoryStore(), 'new-set', { ...many, climbs: [...many.climbs, PLAN.climbs[0]!] })).rejects.toMatchObject({ code: 'too_many' });
+  });
+});
+
 describe('sendWall: adding to what is up (live)', () => {
   it("adds each climb with Plastic's + and its dot, and proves the live climbs didn't move", async () => {
     const fake = fakePlastic();
@@ -232,7 +256,7 @@ describe('the owner endpoints', () => {
     f.addStaff(head.email, 'admin');
     expect((await f.call('GET', `${API}/gyms/sst/plastic`, undefined, head.cookie)).status).toBe(404);
     expect((await preview(head.cookie)).status).toBe(404);
-    expect((await press({ mode: 'new-set', rev: 'x', liveWallSetId: LIVE_SET }, head.cookie)).status).toBe(404);
+    expect((await press({ mode: 'new-set', planKey: 'x' }, head.cookie)).status).toBe(404);
     expect(await (await f.call('GET', `${API}/gyms/sst/plastic`, undefined, boss.cookie)).json()).toEqual({ enabled: true, runByVekt: true });
     expect(fake.sent).toHaveLength(0);
   });
@@ -251,13 +275,19 @@ describe('the owner endpoints', () => {
     expect(fake.mutations()).toHaveLength(0);
   });
 
-  it('sends the wall once, records it, and refuses a stale page or a moved Plastic', async () => {
+  it('sends the wall once, records it, and refuses an old look at the wall', async () => {
     const p = await (await preview()).json();
-    expect((await press({ mode: 'new-set', rev: 'old', liveWallSetId: LIVE_SET })).status).toBe(409);
-    expect(await (await press({ mode: 'new-set', rev: p.rev, liveWallSetId: '1' })).json()).toEqual({ error: 'plastic_changed' });
+    const key = p.walls[0].planKey;
+    expect(await (await press({ mode: 'new-set', planKey: 'old' })).json()).toEqual({ error: 'stale' });
+    // A dot moved on this wall since the page loaded: look again first.
+    f.db.prepare('update setter_climbs set pin_x = pin_x + 5 where grade = 0').run();
+    expect(await (await press({ mode: 'new-set', planKey: key })).json()).toEqual({ error: 'stale' });
+    f.db.prepare('update setter_climbs set pin_x = pin_x - 5 where grade = 0').run();
+    // Something changed elsewhere on the day (another wall's climb): this wall's send still goes.
+    f.db.exec(`insert into walls (id, gym_id, name, polyline_json, iso_geometry_json, display_order) values ('sst-w4493', 'sst', 'Hummingbird 7', '[]', '{}', 3)`);
     expect(fake.mutations()).toHaveLength(0);
 
-    const res = await press({ mode: 'new-set', rev: p.rev, liveWallSetId: LIVE_SET });
+    const res = await press({ mode: 'new-set', planKey: key });
     expect(res.status).toBe(200);
     const r = await res.json();
     expect(r.wall.sent).toEqual({ mode: 'new-set', plasticWallSetId: '80000', climbs: 2, dots: 2, finished: true });
@@ -266,18 +296,29 @@ describe('the owner endpoints', () => {
     expect(dots.map(([x, y]) => [Math.round(x!), Math.round(y!)]).sort((a, b) => a[0]! - b[0]!)).toEqual([[120, 200], [200, 210]]);
     expect(f.db.prepare('select plastic_wall_set_id, finished_at is not null as done from plastic_sends').get()).toEqual({ plastic_wall_set_id: '80000', done: 1 });
 
-    const again = await press({ mode: 'new-set', rev: p.rev, liveWallSetId: LIVE_SET });
+    const again = await press({ mode: 'new-set', planKey: key });
     expect(await again.json()).toMatchObject({ error: 'already_sent' });
     expect((await (await preview()).json()).walls[0].sent.finished).toBe(true);
   });
 
-  it('refuses while VEKT does not run the gym, or with no Plastic sign-in', async () => {
+  it('still shows and sends the wall after Publish day in VEKT', async () => {
+    f.db.prepare('update setter_climbs set status = 5 where grade in (0, 3)').run();
+    const pub = await f.call('POST', `${API}/gyms/sst/day/${DATE}/publish`, {}, boss.cookie);
+    expect(pub.status).toBe(200);
+    expect(f.db.prepare("select status from setter_sets where wall_id = 'sst-w4494'").get()).toEqual({ status: 'current' });
     const p = await (await preview()).json();
+    expect(p.walls.map((w: { vektWallId: string; climbs: unknown[] }) => [w.vektWallId, w.climbs.length])).toEqual([['sst-w4494', 2]]);
+    const res = await press({ mode: 'new-set', planKey: p.walls[0].planKey });
+    expect((await res.json()).wall.sent).toMatchObject({ climbs: 2, finished: true });
+  });
+
+  it('refuses while VEKT does not run the gym, or with no Plastic sign-in', async () => {
+    const key = (await (await preview()).json()).walls[0].planKey;
     f.db.exec('update setter_gyms set run_by_vekt = 0');
-    expect(await (await press({ mode: 'new-set', rev: p.rev, liveWallSetId: LIVE_SET })).json()).toEqual({ error: 'not_run_by_vekt' });
+    expect(await (await press({ mode: 'new-set', planKey: key })).json()).toEqual({ error: 'not_run_by_vekt' });
     f.db.exec('update setter_gyms set run_by_vekt = 1');
     delete f.env.PLASTIC_REFRESH_TOKEN;
-    expect(await (await press({ mode: 'new-set', rev: p.rev, liveWallSetId: LIVE_SET })).json()).toEqual({ error: 'plastic_off' });
+    expect(await (await press({ mode: 'new-set', planKey: key })).json()).toEqual({ error: 'plastic_off' });
     expect((await (await preview()).json()).enabled).toBe(false);
     expect(fake.mutations()).toHaveLength(0);
   });

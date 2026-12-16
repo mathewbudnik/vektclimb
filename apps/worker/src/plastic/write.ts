@@ -91,8 +91,10 @@ export class SendRefused extends Error {
 
 /** Live mode is for a handful of climbs on a wall that stays up. */
 export const LIVE_MAX = 10;
-/** One press stays well inside a Worker's 50 outside calls: reads + one write per climb (two in live mode). */
-export const NEW_SET_MAX = 40;
+/** One press stays inside a Worker's 50 outside calls: sign-in, 4 reads of ids, 1 of the wall's sets, the new set, a read of it, a dot per climb. */
+export const NEW_SET_MAX = 36;
+/** A send that started this recently and hasn't made its set yet may still be running: a second press waits. */
+export const BUSY_MS = 120_000;
 
 type SetClimb = PlasticClimb;
 const readSet = async (query: Query, id: string): Promise<SetClimb[]> => {
@@ -165,6 +167,9 @@ async function sendNewSet(input: SendInput, prior: SendRecord | null): Promise<S
   const note = vektNoteOf(input.date);
   let rec = prior;
 
+  if (rec && !rec.plasticWallSetId && input.now() - rec.startedAt < BUSY_MS) {
+    throw new SendRefused('busy', 'a send for this wall started under 2 minutes ago; wait, then open this page again');
+  }
   if (!rec || !rec.plasticWallSetId) {
     const { wallsetsForWall } = await query<{ wallsetsForWall: { id: string; notes: string | null }[] }>(
       'wallsetsForWall',

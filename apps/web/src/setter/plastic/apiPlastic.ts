@@ -50,15 +50,12 @@ export function refusalText(e: unknown): string {
   const detail = e instanceof PlasticSendError ? e.detail : null;
   switch (code) {
     case 'stale':
-      return 'The board changed since this page loaded. Check the list again, then send.';
-    case 'plastic_changed':
-      return 'This wall changed in Plastic since this page loaded. Check the list again, then send.';
+      return 'This wall changed since this page loaded, in VEKT or in Plastic. Check its list again, then send.';
     case 'already_sent':
       return 'This wall was sent to Plastic already.';
     case 'already_in_plastic':
       return 'Plastic already has a set from VEKT for this day on this wall. Nothing was sent.';
     case 'busy':
-      return 'A send for this wall is already running.';
     case 'too_many':
     case 'other_mode':
     case 'live_unfinished':

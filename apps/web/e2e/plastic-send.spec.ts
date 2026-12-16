@@ -13,14 +13,13 @@ const climbs = [
   { colour: 'Black', hex: '#1b1b1f', hex2: null, grade: 'V4', dot: true },
   { colour: 'Purple', hex: '#8a4fff', hex2: null, grade: 'V8', dot: false },
 ];
-const wall = (over: Record<string, unknown>) => ({ plasticWallName: null, liveWallSetId: null, setName: 'Dec 16 Set', refused: null, climbs: [], skipped: [], sent: null, ...over });
+const wall = (over: Record<string, unknown>) => ({ plasticWallName: null, liveWallSetId: null, setName: 'Dec 16 Set', planKey: '4-abc', refused: null, climbs: [], skipped: [], sent: null, ...over });
 
 function serve(page: Page) {
   const posts: unknown[] = [];
   let sent: Record<string, unknown> | null = null;
   const preview = () => ({
     date: DATE,
-    rev: 'r1',
     enabled: true,
     runByVekt: true,
     walls: [
@@ -84,7 +83,7 @@ test('the owner checks what goes to Plastic, picks how, confirms, and is told to
   await h8.locator('[data-plastic-confirm]').click();
   await expect(h8.getByText('Sent 4 climbs to Plastic as a new set, 3 with a dot. In Plastic, open Zone 8 and press Publish Set.')).toBeVisible();
   await expect(h8.getByRole('link', { name: 'Open Plastic' })).toHaveAttribute('href', 'https://set.plastick.rocks/');
-  expect(posts).toEqual([{ mode: 'new-set', rev: 'r1', liveWallSetId: '71810' }]);
+  expect(posts).toEqual([{ mode: 'new-set', planKey: '4-abc' }]);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/plastic-send-${info.project.name}-3-sent.png`, fullPage: true });
   expect(errors).toEqual([]);
 });

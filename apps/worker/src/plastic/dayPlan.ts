@@ -142,7 +142,8 @@ export function planDay(day: DayInput, lookup: PlasticLookup, opts: { includeBan
   const gradeIdOf = new Map(lookup.grades.map((g) => [g.name.toLowerCase(), g.id]));
   const plans: WallPlan[] = [];
   for (const w of day.walls) {
-    if (!w.set || w.set.status !== 'pending') continue;
+    // The day's set on each wall: planned, or already published in VEKT that day (loadDay only gives one set on the date).
+    if (!w.set) continue;
     const plasticId = plasticWallIdOf(lookup.gym, w.id);
     const pw = plasticId ? lookup.walls.find((x) => x.id === plasticId) : undefined;
     const plan: WallPlan = {
@@ -204,6 +205,18 @@ export function planDay(day: DayInput, lookup: PlasticLookup, opts: { includeBan
     plans.push(plan);
   }
   return plans;
+}
+
+/**
+ * What one wall's send would write, as a short key: the climbs (id, colour, grade, dot) and the wall's live Plastic set.
+ * The page sends it back; the server refuses if it no longer matches, so a send is always what the owner looked at.
+ * Changes elsewhere on the day don't move it (the day's rev moves with every tap anywhere in the gym).
+ */
+export function planKeyOf(plan: WallPlan): string {
+  const text = JSON.stringify([plan.liveWallSetId, plan.refused ?? null, plan.climbs.map((c) => [c.setterClimbId, c.circuitId, c.gradeId, c.location])]);
+  let h = 0x811c9dc5; // FNV-1a, 32 bit: enough to notice a change, not a secret
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return `${plan.climbs.length}-${(h >>> 0).toString(16)}`;
 }
 
 export type Distribution = { id: string; grades: { id: string; count: number }[] }[];

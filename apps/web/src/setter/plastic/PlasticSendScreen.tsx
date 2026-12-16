@@ -18,7 +18,7 @@ const PLASTIC_URL = 'https://set.plastick.rocks/';
 /** Adding to what's up is for a handful of climbs (the server's cap). */
 const LIVE_MAX = 10;
 
-type WallProps = { wall: PlasticSendWall; slug: string; date: string; rev: string; disabled: boolean };
+type WallProps = { wall: PlasticSendWall; slug: string; date: string; disabled: boolean };
 
 function SentNote({ wall }: { wall: PlasticSendWall }) {
   const s = wall.sent!;
@@ -38,7 +38,7 @@ function SentNote({ wall }: { wall: PlasticSendWall }) {
   );
 }
 
-function WallSend({ wall, slug, date, rev, disabled }: WallProps) {
+function WallSend({ wall, slug, date, disabled }: WallProps) {
   const qc = useQueryClient();
   const zone = wall.plasticWallName ?? 'the wall';
   const n = wall.climbs.length;
@@ -47,12 +47,14 @@ function WallSend({ wall, slug, date, rev, disabled }: WallProps) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const unfinished = wall.sent !== null && !wall.sent.finished;
+  // An add to what's up that stopped is not retried: what got there is checked in Plastic by hand.
+  const liveStopped = unfinished && wall.sent!.mode === 'live';
 
   const send = async () => {
     setBusy(true);
     setProblem(null);
     try {
-      const r = await sendPlasticWall(slug, date, wall.vektWallId, { mode, rev, liveWallSetId: wall.liveWallSetId ?? '' });
+      const r = await sendPlasticWall(slug, date, wall.vektWallId, { mode, planKey: wall.planKey });
       if (r.stopped === 'mismatch') setProblem('Plastic made the new set, but its climbs didn’t match this list, so no dots were written. Check the set in Plastic.');
     } catch (e) {
       setProblem(refusalText(e));
@@ -104,6 +106,10 @@ function WallSend({ wall, slug, date, rev, disabled }: WallProps) {
 
       {wall.sent?.finished ? (
         <SentNote wall={wall} />
+      ) : liveStopped ? (
+        <p className="px-1 text-[15px]" data-plastic-sent="live-stopped">
+          The add to what’s up on {zone} stopped part way: {nClimbs(wall.sent!.climbs)} in Plastic, {wall.sent!.dots} with a dot. Check {zone} in Plastic by hand; this wall can’t be sent again from here.
+        </p>
       ) : (
         n > 0 &&
         !wall.refused && (
@@ -197,7 +203,7 @@ export function PlasticSendScreen() {
       ) : (
         <div className="lg:grid lg:grid-cols-2 lg:gap-x-8 lg:px-8">
           {p.walls.map((w) => (
-            <WallSend key={w.vektWallId} wall={w} slug={slug} date={date} rev={p.rev} disabled={off !== null} />
+            <WallSend key={w.vektWallId} wall={w} slug={slug} date={date} disabled={off !== null} />
           ))}
         </div>
       )}

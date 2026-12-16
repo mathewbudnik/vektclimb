@@ -137,8 +137,9 @@ describe('planDay refuses rather than guesses', () => {
     ]);
   });
 
-  it('refuses walls with no Plastic twin and ignores sets already live', () => {
-    expect(plans).toHaveLength(2);
+  it('refuses walls with no Plastic twin, and plans a set already published in VEKT that day', () => {
+    expect(plans).toHaveLength(3);
     expect(plans[1]!.refused).toBe('made in VEKT, no Plastic wall');
+    expect(plans[2]).toMatchObject({ vektWallId: 'sst-w4493', plasticWallId: '4493', climbs: [] });
   });
 });
