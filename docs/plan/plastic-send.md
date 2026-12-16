@@ -9,8 +9,21 @@ can't be read back). Plastic ids 2294893-2294897, all Not set, no dots, not publ
 (`ledger-sst.json`). A passive recorder showed Plastic sent exactly
 `createClimb {wall_set_id: 71454, circuit_id: 1440, grade_id: 16, anchor: null}` five times and no other write, the
 same call the sender's `--mode live` makes. Before/after read of the set: 24 -> 29, none of the 24 changed or gone, the
-only new ones are ours (`portside-test-2026-12-15-check.json`). Still untested against real Plastic: `updateClimb` for
-the dot, and `createWallSet`. The 5 stay until the owner deletes them by hand. Code: `tools/plastic-day/`.
+only new ones are ours (`portside-test-2026-12-15-check.json`). Dots added the same evening (owner's yes) with Plastic's own
+location map, one `updateClimb` per climb: 151,190.85 / 181,200.85 / 211,203.85 / 241,193.85 / 269,176.85, all still
+Not set. A fresh read after a page reload, run through the sender's own `proveOnlyAdded`: the 24 climbs that were there
+are unchanged, the only new ones are ours. Still untested against real Plastic: `createWallSet`. The 5 stay until
+the owner deletes them by hand.
+
+What the dot test taught:
+- Plastic's own `updateClimb` sends more fields than the sender's echo: also `climb_type_id`, `wall_set_id`, `wall_id`,
+  `thumbnail_url`, `video_thumbnail_url` (plus client-only `optimistic`, `__typename`). The sender should echo those too
+  before its first real run.
+- The dry run's planned dots for Portside (130,205 ... 280,185) landed on top of live climbs' markers; on a fill-in
+  into a live set the planner must keep new dots clear of existing ones (20 px used here). After a full strip this
+  doesn't matter.
+- While one climb's dialog was open, three extra dot moves on that same climb were recorded before the intended click
+  (likely clicks in the visible test window). Only our climb was touched; the last write set the final spot. Code: `tools/plastic-day/`.
 
 ## Findings first
 

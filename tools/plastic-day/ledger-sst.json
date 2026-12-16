@@ -10,29 +10,35 @@
     {
      "setterClimbId": "test-portside-1",
      "plasticClimbId": "2294893",
-     "dot": false
+     "dot": true,
+     "location": "151,190.85"
     },
     {
      "setterClimbId": "test-portside-2",
      "plasticClimbId": "2294894",
-     "dot": false
+     "dot": true,
+     "location": "181,200.85"
     },
     {
      "setterClimbId": "test-portside-3",
      "plasticClimbId": "2294895",
-     "dot": false
+     "dot": true,
+     "location": "211,203.85"
     },
     {
      "setterClimbId": "test-portside-4",
      "plasticClimbId": "2294896",
-     "dot": false
+     "dot": true,
+     "location": "241,193.85"
     },
     {
      "setterClimbId": "test-portside-5",
      "plasticClimbId": "2294897",
-     "dot": false
+     "dot": true,
+     "location": "269,176.85"
     }
-   ]
+   ],
+   "dotsAt": "2026-12-16T03:41Z"
   }
  ]
 }
