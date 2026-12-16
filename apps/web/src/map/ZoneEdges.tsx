@@ -16,8 +16,8 @@ const HALO = '0 0 3px var(--bg), 0 0 3px var(--bg), 0 1px 5px var(--bg)';
 /** Zones with climbs, in the payload's order: where two counts would touch, the first keeps its number (as the lab's R5 does). */
 export const withClimbs = <T extends { e: { count: number } }>(zones: T[]): T[] => zones.filter(({ e }) => e.count > 0);
 
-/** `names`: the wall names' boxes, which a count keeps clear of (countPlacement.ts). */
-export function ZoneEdges({ payload, overlay, names = [] }: { payload: GymPayload; overlay: MapOverlay; names?: Box[] }) {
+/** `names`: the wall names' boxes, which a count keeps clear of (countPlacement.ts). `focus`: the tapped zone; the other counts dim. */
+export function ZoneEdges({ payload, overlay, names = [], focus = null }: { payload: GymPayload; overlay: MapOverlay; names?: Box[]; focus?: string | null }) {
   const edges = useMemo<ZoneEdge[]>(() => zoneEdges(payload.gym.slug as GymSlug, payload.walls, payload.climbs), [payload]);
   const { view, angle, level, turning, painted, size } = overlay;
   // A tap on a count closes in on its wall (data-zoom-wall; GymMap's onZoom), and carries its zone for the log flow.
@@ -51,7 +51,7 @@ export function ZoneEdges({ payload, overlay, names = [] }: { payload: GymPayloa
           data-zone-count={e.wallId}
           aria-hidden="true"
           className="absolute -translate-x-1/2 -translate-y-1/2 text-[12px] leading-none font-semibold whitespace-nowrap tabular-nums"
-          style={{ left: at[0], top: at[1], color: e.colour, textShadow: HALO }}
+          style={{ left: at[0], top: at[1], color: e.colour, textShadow: HALO, opacity: focus && e.wallId !== focus ? 0.35 : 1, transition: 'opacity 200ms' }}
         >
           {countText(e.count)}
           {zoneOf.get(e.wallId) && <span data-zoom-wall={e.wallId} data-count-zone={zoneOf.get(e.wallId)} className="pointer-events-auto absolute -inset-3.5 cursor-pointer" />}

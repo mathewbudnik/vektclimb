@@ -50,6 +50,8 @@ type Props = {
   picked?: ReadonlySet<string> | null;
   /** Friends tonight: how many of the people you follow sent each climb today; a small round count at the mark's corner (lab `CrewMarks`, initials there). */
   friends?: Readonly<Record<string, number>>;
+  /** The tapped zone's wall lifts (GymMap LIFT_PX): its marks ride up with it, on the same spring. */
+  lift?: { wallId: string; px: number } | null;
 };
 
 /** Sent and flashed read apart at a glance (owner 2026-12-15: "hard to see what I sent or flashed"): white for sent, amber for a flash. */
@@ -69,7 +71,7 @@ function Badge({ icon, h }: { icon: 'check' | 'flash'; h: number }) {
   );
 }
 
-export function ClimbRows({ layout, selected, hot, sent, flashed, picked, friends }: Props) {
+export function ClimbRows({ layout, selected, hot, sent, flashed, picked, friends, lift = null }: Props) {
   if (!layout) return null;
   const { runs, rows, info } = layout;
 
@@ -87,7 +89,14 @@ export function ClimbRows({ layout, selected, hot, sent, flashed, picked, friend
         if (!marks) return null;
         const left = marks.filter((m) => !sent?.has(m.id)).length;
         return (
-          <div key={run.key} data-left-wall={run.wallId} data-left={left} data-map-climb-row={run.key} className="vekt-chips-in" style={{ opacity: dim(run.wallId) }}>
+          <div
+            key={run.key}
+            data-left-wall={run.wallId}
+            data-left={left}
+            data-map-climb-row={run.key}
+            className="vekt-chips-in"
+            style={{ opacity: dim(run.wallId), transform: lift?.wallId === run.wallId ? `translateY(${lift.px}px)` : undefined, transition: 'transform var(--spring-ms) var(--spring)' }}
+          >
             {marks.map((m) => {
               const c = info.get(m.id);
               if (!c) return null;
