@@ -12,6 +12,7 @@
  *   .vekt-glass-menu a menu or small card: thicker blur, lifted surface, inset hairlines between rows
  *   .vekt-glass-sheet a sheet's body (design/sheetKit.tsx GlassSheet)
  * `data-pressed` on a control (design/press.ts) brightens it; `data-lens` means the Liquid Glass layer is its body.
+ * 2026-12-15: the owner picked clear glass with a specular rim (the --gk-* tokens) and the lens is off by default.
  */
 
 .vekt-glass,
@@ -24,23 +25,33 @@
   border: 0;
   box-shadow: var(--gk-lift);
   color: var(--fg);
+  /* Button words one step under the page's semibold (owner 2026-12-15: Bricolage at 600 looked "funky" on buttons). */
+  font-weight: 500;
   transition: background-color 160ms, box-shadow 160ms;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
 }
-/* The rim and sheen: a bright hairline on top, a soft one at the foot, light falling down the face. */
+/* The rim: a 1 px edge drawn as a gradient ring (masked to the border box), bright at the top left and bottom right. */
 .vekt-glass::before,
 .vekt-glass-m::before {
   content: '';
   position: absolute;
   inset: 0;
+  padding: 1px;
   border-radius: inherit;
   pointer-events: none;
   z-index: 1;
-  background: var(--gk-sheen);
-  box-shadow: var(--gk-rim);
+  background: var(--gk-edge);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+/* Picked (a white chip, tab or icon button): plain white, no rim. */
+.vekt-glass[aria-pressed='true']::before,
+.vekt-glass[aria-selected='true']::before {
+  display: none;
 }
 /* The light under the finger, at --px / --py. */
 .vekt-glass::after,

@@ -10,7 +10,8 @@ import './glass.css';
 /** Liquid Glass at the owner's pick (g=2): frost inside the lens and its white body, idle and pressed. */
 const LENS = { bevelDepth: 10, scale: 26, aberration: 2, frost: 2.2, up: 0.11, down: 0.2 } as const;
 
-/** The Aceternity Liquid Glass layer as a control's body: refracts what is behind it in Chromium, frosted in WebKit. */
+/** The Aceternity Liquid Glass layer as a control's body (off by default since 2026-12-15: the owner picked the clear
+ *  glass with a specular rim, design/glass.css, over the refracting lens): refracts what is behind it in Chromium, frosted in WebKit. */
 export function GlassLens({ radius, pressed }: { radius: number; pressed: boolean }) {
   return (
     <LiquidGlass
@@ -42,7 +43,7 @@ const shapeClass = (s: Shape) => (s === 'round' ? 'grid place-items-center round
  */
 export function GlassButton({
   shape = 'round',
-  lens = true,
+  lens = false,
   radius = 22,
   onHold,
   onClick,
@@ -88,7 +89,7 @@ export function GlassButton({
 export function Glass({
   as = 'div',
   mobileOnly = false,
-  lens = true,
+  lens = false,
   radius = 22,
   holdLook = false,
   className,

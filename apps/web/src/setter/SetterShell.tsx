@@ -9,7 +9,7 @@ import { Link, Navigate, useNavigate, useRouterState, useSearch } from '@tanstac
 import { useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Glass, GlassButton, GlassLens } from '../design/GlassButton';
+import { Glass, GlassButton } from '../design/GlassButton';
 import { GlassMenu, boxOf, type Box, type GlassMenuItem } from '../design/GlassMenu';
 import { pressFeedback } from '../design/haptics';
 import { RemixIcon, type RemixName } from '../design/remixIcons';
@@ -80,9 +80,8 @@ function TabBar({ sections }: { sections: Section[] }) {
   return (
     <nav aria-label="Setter sections" className="shrink-0 px-4 pt-2 pb-[max(10px,env(safe-area-inset-bottom))] lg:hidden">
       <LayoutGroup id="setter-tabs">
-        {/* The lens glass the map's controls and this frame's top bar use, without their press-grow: a tab's own pill is its feedback. */}
-        <div data-lens className="vekt-glass mx-auto max-w-[420px] rounded-[27px]">
-        <GlassLens radius={27} pressed={false} />
+        {/* The glass the map's controls use, without their press-grow: a tab's own pill is its feedback. */}
+        <div className="vekt-glass mx-auto max-w-[420px] rounded-[27px]">
         <ul className="grid grid-cols-4 p-[3px]">
           {sections.map((s) => (
             <li key={s.id}>
@@ -303,7 +302,7 @@ export function Note({ children }: { children: ReactNode }) {
  * written as utilities so a caller's own size, place or colour classes still win.
  */
 export const primary =
-  'vekt-press inline-flex min-h-12 shrink-0 items-center justify-center rounded-full bg-[var(--setter-fill)] px-6 text-[16px] font-semibold text-white shadow-[inset_0_0.5px_0_rgb(255_255_255/0.55)] active:bg-[var(--setter-fill-press)] disabled:opacity-40';
+  'vekt-press inline-flex min-h-12 shrink-0 items-center justify-center rounded-full bg-[var(--setter-fill)] px-6 text-[16px] font-medium text-white shadow-[inset_0_0.5px_0_rgb(255_255_255/0.55)] active:bg-[var(--setter-fill-press)] disabled:opacity-40';
 
 /** A second action beside the main one (Clear, Cancel): a glass capsule (design/glass.css). */
 export const secondary = 'vekt-glass setter-flat vekt-press inline-flex min-h-11 shrink-0 items-center justify-center rounded-full px-5 text-[15px] font-semibold disabled:opacity-40';
