@@ -15,6 +15,21 @@ const nativeHtml = (): Plugin => ({
       .replace(/\s*<!-- Start the map's API calls now[\s\S]*?<script data-early-fetch>[\s\S]*?<\/script>/, ''),
 });
 
+// `API_PROXY=https://<remote worker>` serves this dev build against that worker. The worker refuses sign-in from
+// another origin (`bad_origin`), so the proxy sends the remote's own Host and Origin, and carries the live WebSocket.
+function apiProxy(remote: string | undefined) {
+  if (!remote) return 'http://localhost:8787';
+  return {
+    target: remote,
+    changeOrigin: true,
+    ws: true,
+    configure: (proxy: { on: (event: string, fn: (req: { setHeader: (k: string, v: string) => void }) => void) => void }) => {
+      proxy.on('proxyReq', (req) => req.setHeader('origin', remote));
+      proxy.on('proxyReqWs', (req) => req.setHeader('origin', remote));
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => ({
   cacheDir: process.env.VEKT_VITE_CACHE || undefined,
   plugins: [react(), tailwindcss(), ...(mode === 'ios' || mode === 'android' ? [nativeHtml()] : [])],
@@ -35,6 +50,6 @@ export default defineConfig(({ mode }) => ({
       },
     },
   },
-  server: { proxy: { '/api': process.env.API_PROXY ?? 'http://localhost:8787' } },
+  server: { proxy: { '/api': apiProxy(process.env.API_PROXY) } },
   test: { include: ['src/**/*.test.{ts,tsx}'] },
 }));
