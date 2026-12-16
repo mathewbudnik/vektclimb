@@ -5,7 +5,7 @@ import { Link } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import type { SetterDay, SetterFloor, SetterRopes } from '@vekt/shared';
-import { KEYS, call } from '../api';
+import { KEYS, SetterError, call } from '../api';
 import { kindOf } from '../apiRopes';
 import { hasWeight, planFill, sizeOf } from '../autoPlan';
 import { dayLabel } from '../calendar';
@@ -21,7 +21,7 @@ export async function startDay(slug: string, date: string, day: SetterDay, picke
   const manual = Object.fromEntries(picked.map((id) => [id, {}]));
   const sizes = Object.fromEntries(picked.map((id) => [id, sizeOf(day.walls.find((w) => w.id === id)!)]));
   const fill = planFill(day, manual, new Set(picked), sizes, isRope);
-  if (!fill) throw new Error('no_curve');
+  if (!fill) throw new SetterError(400, 'no_curve');
   const { plan } = planPayload(day, fill.counts);
   await call('PUT', `/gyms/${slug}/day/${date}`, { walls: Object.entries(plan).map(([wallId, distribution]) => ({ wallId, distribution })), rev: day.rev });
   onSaved?.();
@@ -43,7 +43,9 @@ export async function pressStart(start: (onSaved: () => void) => Promise<void>, 
       saved = true;
       setPhase('saved');
     });
-  } catch {
+  } catch (e) {
+    // A refusal shakes the tile; anything else is a bug, logged as well.
+    if (!(e instanceof SetterError)) console.error(e);
     onFail();
   } finally {
     setPhase(saved ? 'saved' : 'idle');
@@ -118,9 +120,17 @@ function Picker({ slug, date, day, floor, ropes }: Props) {
   );
 }
 
-/** The empty day: the map picker when the gym has a curve and the map and ropes have loaded, else the old Plan this day link. */
-export function NothingPlanned({ slug, date, day, floor, ropes }: Omit<Props, 'floor' | 'ropes'> & { floor?: SetterFloor; ropes?: SetterRopes }) {
-  if (hasWeight(day.targets) && floor && ropes) return <Picker slug={slug} date={date} day={day} floor={floor} ropes={ropes} />;
+/**
+ * Whether an empty day opens on the map picker: only for the gym's own today (`today`, from the due read; undefined while
+ * it loads), with a curve, the map and the ropes loaded. Starting a day strips the picked walls at once, so no other date
+ * ever offers it.
+ */
+export const showsPicker = (day: Pick<SetterDay, 'targets'>, date: string, today: string | undefined, floor?: SetterFloor, ropes?: SetterRopes): boolean =>
+  date === today && hasWeight(day.targets) && !!floor && !!ropes;
+
+/** The empty day: the map picker on the gym's today (showsPicker), else the old Plan this day link. */
+export function NothingPlanned({ slug, date, today, day, floor, ropes }: Omit<Props, 'floor' | 'ropes'> & { today: string | undefined; floor?: SetterFloor; ropes?: SetterRopes }) {
+  if (showsPicker(day, date, today, floor, ropes)) return <Picker slug={slug} date={date} day={day} floor={floor!} ropes={ropes!} />;
   return (
     <div className="flex flex-col items-start gap-4 px-4 py-6 lg:px-8">
       <p className="text-[15px]">Nothing is planned for {dayLabel(date, 'weekday')}.</p>

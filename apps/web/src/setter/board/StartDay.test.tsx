@@ -1,18 +1,26 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SetterClimb, SetterColor, SetterDay, SetterFloor, SetterRopes } from '@vekt/shared';
-import { NothingPlanned, pressStart, startDay, type Phase } from './StartDay';
+import { NothingPlanned, pressStart, showsPicker, startDay, type Phase } from './StartDay';
 
 const calls: { method: string; path: string; body: unknown }[] = [];
 let fail: string | null = null;
-vi.mock('../api', () => ({
-  KEYS: { day: (s: string, d: string) => ['setter', 'day', s, d] },
-  call: vi.fn(async (method: string, path: string, body: unknown) => {
-    calls.push({ method, path, body });
-    if (fail && path.startsWith(fail)) throw new Error('refused');
-    return {};
-  }),
-}));
+vi.mock('../api', () => {
+  class SetterError extends Error {
+    constructor(readonly status: number, readonly code: string) {
+      super(code);
+    }
+  }
+  return {
+    KEYS: { day: (s: string, d: string) => ['setter', 'day', s, d] },
+    SetterError,
+    call: vi.fn(async (method: string, path: string, body: unknown) => {
+      calls.push({ method, path, body });
+      if (fail && path.startsWith(fail)) throw new SetterError(409, 'refused');
+      return {};
+    }),
+  };
+});
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
 vi.mock('@tanstack/react-router', () => ({ Link: ({ children }: { children: unknown }) => <a href="/plan">{children as string}</a> }));
 vi.mock('../SetterShell', () => ({ primary: 'primary' }));
@@ -86,7 +94,7 @@ describe('the empty day', () => {
   it('lights the suggested walls and the white tile reads the walls and climbs', () => {
     // A crew of 3 asks for 12 climbs: the oldest wall (12) covers it, so a alone is suggested; crew of 4 wants 16: a + b.
     const four = day({ staff: [...day().staff, { id: 'w', email: 'w@t', name: 'w', role: 'setter', joined: true, mark: 3 }] });
-    const html = renderToStaticMarkup(<NothingPlanned slug="sst" date="2026-12-16" day={four} floor={floor} ropes={ropes} />);
+    const html = renderToStaticMarkup(<NothingPlanned slug="sst" date="2026-12-16" today="2026-12-16" day={four} floor={floor} ropes={ropes} />);
     expect(html).toContain('data-focus="a,b"');
     expect(html).toContain('Start the day · 2 walls · 24 climbs');
     expect(html).toContain('9 wk');
@@ -95,9 +103,24 @@ describe('the empty day', () => {
   });
 
   it('with no curve, shows the Plan this day link and no Start tile', () => {
-    const html = renderToStaticMarkup(<NothingPlanned slug="sst" date="2026-12-16" day={day({ targets: null })} floor={floor} ropes={ropes} />);
+    const html = renderToStaticMarkup(<NothingPlanned slug="sst" date="2026-12-16" today="2026-12-16" day={day({ targets: null })} floor={floor} ropes={ropes} />);
     expect(html).toContain('Plan this day');
     expect(html).not.toContain('Start the day');
+  });
+
+  it('on any date but the gym’s today, shows the Plan this day link and never the Start tile (starting strips live walls)', () => {
+    for (const date of ['2026-12-17', '2026-12-15']) {
+      const html = renderToStaticMarkup(<NothingPlanned slug="sst" date={date} today="2026-12-16" day={day()} floor={floor} ropes={ropes} />);
+      expect(html).toContain('Plan this day');
+      expect(html).not.toContain('Start the day');
+      expect(html).not.toContain('data-start-day');
+    }
+  });
+
+  it('shows no picker while the gym’s today is still loading', () => {
+    expect(showsPicker(day(), '2026-12-16', undefined, floor, ropes)).toBe(false);
+    expect(showsPicker(day(), '2026-12-16', '2026-12-16', floor, ropes)).toBe(true);
+    expect(showsPicker(day(), '2026-12-16', '2026-12-16', undefined, ropes)).toBe(false);
   });
 });
 
@@ -110,6 +133,21 @@ describe('pressing the tile', () => {
     expect(phases).toEqual(['working', 'saved', 'saved']);
     expect(failed).toBe(1);
     expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(1);
+  });
+
+  it('logs a failure that is not a refusal (a bug), and still shakes the tile', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    let failed = 0;
+    await pressStart(async () => {
+      throw new TypeError('boom');
+    }, () => undefined, () => failed++);
+    expect(failed).toBe(1);
+    expect(log).toHaveBeenCalledTimes(1);
+    log.mockClear();
+    fail = '/gyms';
+    await pressStart((saved) => startDay('sst', '2026-12-16', day(), ['a'], noRope, saved), () => undefined, () => undefined);
+    expect(log).not.toHaveBeenCalled();
+    log.mockRestore();
   });
 
   it('frees the tile when the plan itself was refused', async () => {
