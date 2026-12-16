@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { AddStaffSchema, type SetterMe, type SetterRole, type SetterStaff } from '@vekt/shared';
 import { ownerEmails } from '../auth';
 import type { Env } from '../index';
-import { body, fail, gymOf, requireStaff, sessionEmail } from './access';
+import { NEXT_MARK, body, fail, gymOf, requireStaff, sessionEmail } from './access';
 
 export const staffRoutes = new Hono<{ Bindings: Env }>();
 
@@ -27,10 +27,10 @@ staffRoutes.get('/me', async (c) => {
 
 export async function listStaff(db: D1Database, gymId: string): Promise<SetterStaff[]> {
   const { results } = await db
-    .prepare('SELECT id, email, name, role, user_id FROM setter_staff WHERE gym_id = ? AND removed_at IS NULL ORDER BY role, name, id')
+    .prepare('SELECT id, email, name, role, user_id, mark FROM setter_staff WHERE gym_id = ? AND removed_at IS NULL ORDER BY role, name, id')
     .bind(gymId)
-    .all<{ id: string; email: string; name: string; role: SetterRole; user_id: string | null }>();
-  return results.map((r) => ({ id: r.id, email: r.email, name: r.name, role: r.role, joined: r.user_id != null }));
+    .all<{ id: string; email: string; name: string; role: SetterRole; user_id: string | null; mark: number | null }>();
+  return results.map((r) => ({ id: r.id, email: r.email, name: r.name, role: r.role, joined: r.user_id != null, mark: r.mark }));
 }
 
 /** A staff member's name, released from the team or not ("Someone" when the row is gone). */
@@ -52,10 +52,10 @@ staffRoutes.post('/gyms/:slug/staff', async (c) => {
   const add = await body(c, AddStaffSchema);
   await c.env.DB
     .prepare(
-      `INSERT INTO setter_staff (id, gym_id, email, name, role, added_by, added_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO setter_staff (id, gym_id, email, name, role, added_by, added_at, mark) VALUES (?, ?, ?, ?, ?, ?, ?, ${NEXT_MARK})
        ON CONFLICT (gym_id, email) DO UPDATE SET name = excluded.name, role = excluded.role, removed_at = NULL`,
     )
-    .bind(crypto.randomUUID(), gym.id, add.email, add.name, add.role, me.userId, Date.now())
+    .bind(crypto.randomUUID(), gym.id, add.email, add.name, add.role, me.userId, Date.now(), gym.id)
     .run();
   return c.json(await listStaff(c.env.DB, gym.id));
 });

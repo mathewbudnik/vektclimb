@@ -41,7 +41,8 @@ export const SetterMeSchema = z.object({
 });
 export type SetterMe = z.infer<typeof SetterMeSchema>;
 
-export const SetterStaffSchema = z.object({ id: z.string(), email: z.string(), name: z.string(), role: SetterRoleSchema, joined: z.boolean() });
+/** `mark`: the setter's own colour on the map board, an index into the app's setter tones; assigned once and kept. */
+export const SetterStaffSchema = z.object({ id: z.string(), email: z.string(), name: z.string(), role: SetterRoleSchema, joined: z.boolean(), mark: z.number().int().nullable().optional() });
 export type SetterStaff = z.infer<typeof SetterStaffSchema>;
 export const AddStaffSchema = z.object({ email: z.string().trim().toLowerCase().email(), name: z.string().trim().min(1).max(40), role: SetterRoleSchema });
 
