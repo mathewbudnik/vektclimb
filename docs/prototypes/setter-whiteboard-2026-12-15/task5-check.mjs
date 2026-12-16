@@ -88,6 +88,17 @@ async function run(name, viewport) {
   await say(`Zone 11 given back: sections ${await page.locator('[data-section]').evaluateAll((els) => els.map((e) => `${e.getAttribute('data-section')}:${e.textContent}`).join(' '))}`);
   await shot('8-given-back');
 
+  // Take one, give it a draft grade, then take the other open section: the first goes back (nothing finished in it) and its draft goes with it.
+  await page.locator('[data-section="open"]').first().click();
+  await sleep(1200);
+  const drafted = await page.locator('[data-grade-panel]').getAttribute('data-grade-panel');
+  await page.locator('[data-g="3"]').click();
+  await sleep(300);
+  await page.locator('[data-section="open"]').first().click();
+  await sleep(1500);
+  await say(`second section taken: sections ${await page.locator('[data-section]').evaluateAll((els) => els.map((e) => `${e.getAttribute('data-section')}:${e.textContent}`).join(' '))}; the first's drafted chip now reads "${await page.locator(`[data-spot="${drafted}"]`).textContent()}"`);
+  await shot('9-moved-on');
+
   await say(`writes: ${io.log.join(' | ')}`);
   await say(`aborted: ${io.aborted.join(' | ') || 'none'}; errors: ${errors.join(' | ') || 'none'}`);
 }

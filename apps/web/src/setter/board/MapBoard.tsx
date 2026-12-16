@@ -244,6 +244,10 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
   /** Your first spot on the wall still missing a grade or a colour. */
   const firstOpen = (id: string) => (spots.get(id) ?? []).find((s) => s.holder === me && (shown(s).grade == null || shown(s).colorId == null));
 
+  /** A section going back to the pool takes its chips' drafts with it. */
+  const forget = (wallId: string, n: number) =>
+    setLocal((l) => Object.fromEntries(Object.entries(l).filter(([k]) => !k.startsWith(`${wallId}|${n}|`))));
+
   const take = (w: DayWall, n: number) => {
     pressFeedback('tick');
     if (zone !== w.id) {
@@ -254,12 +258,17 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
       const fresh = await writeDay('POST', `/sets/${w.set!.id}/stretches/${n}/claim`);
       setSelected(spotKey({ wallId: w.id, stretch: n, pos: 0 }));
       // Taking a second section gives back the one you had, unless something in it is finished.
-      for (const r of toGiveBack(fresh, me, { wallId: w.id, n })) await writeDay('POST', `/sets/${r.setId}/stretches/${r.n}/release`);
+      for (const r of toGiveBack(fresh, me, { wallId: w.id, n })) {
+        await writeDay('POST', `/sets/${r.setId}/stretches/${r.n}/release`);
+        const gone = fresh.walls.find((x) => x.set?.id === r.setId);
+        if (gone) forget(gone.id, r.n);
+      }
     });
   };
   const giveBack = (w: DayWall, n: number) => {
     pressFeedback('tick');
     setSelected((k) => (k?.startsWith(`${w.id}|${n}|`) ? null : k));
+    forget(w.id, n);
     run(secKey(w.id, n), async () => void (await writeDay('POST', `/sets/${w.set!.id}/stretches/${n}/release`)));
   };
   const tapSection = (wallId: string, n: number) => {
@@ -275,13 +284,17 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
   const tapSpot = (k: string) => {
     const s = byKey.get(k);
     if (!s) return;
-    const w = wallOf(s.wallId);
+    // On the whole gym a chip only opens its wall (a stray tap there never takes or gives back a section).
+    if (zone !== s.wallId) {
+      pressFeedback('tick');
+      const first = firstOpen(s.wallId);
+      return openWall(s.wallId, s.climb || s.holder === me ? k : first ? spotKey(first) : null);
+    }
     // A boulder place in an open section: the tap takes the section.
-    if (!s.climb && s.holder === null) return w ? tapSection(w.id, s.stretch) : undefined;
+    if (!s.climb && s.holder === null) return tapSection(s.wallId, s.stretch);
     // Someone else's empty place has nothing to change.
     if (!s.climb && s.holder !== me) return;
     pressFeedback('tick');
-    if (zone !== s.wallId) return openWall(s.wallId, k);
     setSelected(selected === k ? null : k);
   };
 
@@ -466,7 +479,12 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
             </div>
           );
         })}
-        {/* the labels on top, so a tap on "You" never lands on a boulder */}
+      </div>
+    );
+    // The section labels over the boulders and over the open wall's own name (which always shows where it stands), so a
+    // tap on "You" or "Open" never lands on either.
+    const labels = (
+      <div className="pointer-events-none absolute inset-0" style={{ zIndex: 7 }}>
         {open &&
           marks.labels.map((l) => (
             <div
@@ -475,14 +493,22 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
               data-section={l.kind}
               aria-hidden="true"
               className={`pointer-events-auto absolute grid h-[20px] -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full px-2 text-[11.5px] leading-none font-semibold whitespace-nowrap ${l.kind === 'you' ? 'bg-[#F2F2F3] text-[#121214]' : l.kind === 'them' ? 'bg-white/[0.14] text-[#E8E7EC]' : 'border-[1.1px] border-dashed border-white/55 text-[#E8E7EC]'} ${l.kind === 'open' && !holdsAny ? 'vekt-breathe' : ''} ${shaking.includes(secKey(open.id, l.n)) ? 'vekt-shake' : ''}`}
-              style={{ left: l.x, top: l.y, minWidth: 32, zIndex: 5 }}
+              style={{ left: l.x, top: l.y, minWidth: 32 }}
             >
               {l.text}
             </div>
           ))}
       </div>
     );
-    return { node, taken };
+    return {
+      node: (
+        <>
+          {node}
+          {labels}
+        </>
+      ),
+      taken,
+    };
   };
 
   const selClimb = sel?.climb ?? null;
