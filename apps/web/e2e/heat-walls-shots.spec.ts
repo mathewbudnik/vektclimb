@@ -10,6 +10,8 @@ import { waitForMapReady } from './ready';
 // MapFirstLayer.tsx (a6e756a3): on this branch `before` is not a style and falls back to the default, so do not re-shoot them here.
 // HEAT_MOCK=gym swaps the one-area mock for a week of traffic across all of Silver Street (owner 2026-12-16: "exaggerate the
 // zones that are quite popular"), into docs/screenshots/heat-walls/gym-traffic/; HEAT_TAG names the files in place of the style.
+// There `before-*` is the wall heat before the Traffic contrast (ec4ae491's mapLayers.ts and wallHeat.ts), `after-*` this one.
+// The run reuses any server already on port 4173, even another session's: check the port is free first.
 const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
 const gym = JSON.parse(fixture) as GymPayload;
 const json = (r: Route, body: unknown) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
