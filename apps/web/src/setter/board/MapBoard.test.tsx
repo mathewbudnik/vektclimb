@@ -6,7 +6,7 @@ import type { SetterClimb, SetterColor, SetterDay, SetterFloor } from '@vekt/sha
 import { SetterError } from '../api';
 import { fillFor, ON_ACCENT } from '../../climbsheet/zoneTint';
 import { NotReadyError } from '../apiPublish';
-import { MapBoard, PublishTile, commit, holdsFinished, pinText, pressPublish, publishTileFor, frameOf, newChain, nextSpot, runPair, runTicket, sectionMarks, selectionOn, settleLocal, shownOf, swappableOn, ticketFor, wallsText, type Local } from './MapBoard';
+import { MapBoard, PILL_MIN_H, PublishTile, chipsDrawn, commit, holdsFinished, pinText, pressPublish, publishTileFor, frameOf, newChain, nextSpot, runPair, runTicket, sectionMarks, selectionOn, settleLocal, shownOf, swappableOn, pillFace, ticketFor, wallsText, type Local } from './MapBoard';
 import { sectionsOf, spotKey, spotsOf, type Spot } from './mapSpots';
 
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn(), cancelQueries: vi.fn(), setQueryData: vi.fn(), getQueryData: vi.fn() }) }));
@@ -297,8 +297,12 @@ describe('the map board', () => {
   } as unknown as SetterDay;
   const floor = { walls: [{ id: 'a', name: 'Zone 7', polyline: LINE, parts: null, labelAt: [0, 0] }], floorLines: [] } as unknown as SetterFloor;
   const out = renderToStaticMarkup(<MapBoard slug="sst" day={day} floor={floor} />);
-  it('draws every boulder on the wall line', () => {
+  it('draws every boulder on the wall line, each as a pill: no dashed box, no small square, nothing faded', () => {
     expect(out.match(/data-spot="/g)).toHaveLength(8);
+    expect(out).not.toMatch(/data-spot="[^>]*dashed/);
+    expect(out).not.toContain('data-spot-small');
+    expect(out).not.toMatch(/data-spot="[^>]*opacity:0\.4/);
+    expect(out).not.toMatch(/data-spot="[^>]*border-radius:4px/);
   });
   it('has no dock line, no warm dots and no initials by the wall’s name', () => {
     expect(out).not.toContain('data-dock');
@@ -306,6 +310,32 @@ describe('the map board', () => {
     expect(out).not.toContain('data-initials');
     expect(out).toMatch(/data-tag-of="a"><span data-pin="mine"/);
     expect(out).not.toMatch(/Tap |swap|warm/i);
+  });
+});
+
+describe('a chip', () => {
+  it('draws only when it is big enough for its grade: "V13" on a pill at least as tall as an opened wall’s narrowest chip', () => {
+    expect(PILL_MIN_H).toBe(15);
+    expect(chipsDrawn([20, 15, 15], true)).toEqual([true, true, true]);
+  });
+  it('on a wall that isn’t opened, draws all of the wall’s chips or none (its pin speaks for it)', () => {
+    expect(chipsDrawn([20, 20, 14], false)).toEqual([false, false, false]);
+    expect(chipsDrawn([20, 16, 15], false)).toEqual([true, true, true]);
+  });
+  it('on the opened wall, draws each one that fits and leaves out a squeezed one', () => {
+    expect(chipsDrawn([20, 9, 20], true)).toEqual([true, false, true]);
+  });
+  it('is the grade pill in the hold colour, white text on a dark colour with a light edge', () => {
+    expect(pillFace('#fffd38', 5)).toEqual({ background: '#fffd38', ink: '#16141C', edge: null, text: 'V5' });
+    expect(pillFace('#000000', 13)).toMatchObject({ background: '#000000', ink: '#FFFFFF', text: 'V13' });
+    expect(pillFace('#000000', 13).edge).toMatch(/inset/);
+  });
+  it('is light grey with its grade before a colour, and a quiet pill with no text, no dash and a thin inset edge when empty', () => {
+    expect(pillFace(null, 4)).toMatchObject({ background: '#D9D8DE', text: 'V4' });
+    const empty = pillFace(null, null);
+    expect(empty.text).toBeNull();
+    expect(empty.background).toBe('rgb(255 255 255 / 0.09)');
+    expect(empty.edge).toBe('inset 0 0 0 1px rgb(255 255 255 / 0.22)');
   });
 });
 

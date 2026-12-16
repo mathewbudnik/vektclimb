@@ -34,15 +34,16 @@ const CHIP = 24;
 /** The map's own margin round a wall it frames (GymMap's PAD). */
 const PAD = 24;
 const SCREEN = '#121214';
+/** The rest of the gym, under a darker screen than the other setter maps': only today's walls (or the opened one) read. */
+const DIM = 0.78;
 /** Today's walls fill the map, clear of the gym bar at the top. */
 const FOCUS_INSET: [number, number, number, number] = [24, 96, 24, 110];
 /** An opened wall: framed clear of the gym bar and of the panel, with room under the boulders for the section labels. */
 const ZONE_INSET: [number, number, number, number] = [16, 110, 16, 250];
-/** A crowded wall's chips shrink to fit the room between them, down to this; below it they show no grade. */
-const SMALL = 12;
 /** Where section labels may sit: this far in from each edge (left, top, right, bottom). */
 const LABEL_CLEAR: [number, number, number, number] = [12, 128, 12, 96];
-const TEXT_FROM = 13;
+/** The smallest chip drawn, px high: the narrowest chip an opened wall is framed for (CHIP wide), still big enough for "V13". */
+export const PILL_MIN_H = Math.round(CHIP / 1.55);
 
 /** What was tapped on a chip and isn't read back from the server yet: a draft grade, or a write on its way. */
 export type Local = { grade?: number | null; colorId?: string | null; done?: boolean };
@@ -183,6 +184,24 @@ export const selectionOn = (w: DayWall | undefined, k: string | null): string | 
 /** A boulder that can be swapped now: placed, on the open wall, on a set not yet up, and with no write or draft of its own on the way (`busy`). */
 export const swappableOn = (s: Spot, zone: string | null, w: DayWall | undefined, busy: boolean): boolean =>
   !!s.climb && zone === s.wallId && w?.set?.status === 'pending' && !busy;
+
+/**
+ * Which of one wall's chips draw, by their heights on screen. There is one chip, the grade pill, and it draws only when it
+ * is big enough to carry its grade. On a wall that isn't opened that is all of the wall's chips or none (its pin speaks for
+ * it); on the opened wall, each one that fits.
+ */
+export function chipsDrawn(heights: number[], opened: boolean): boolean[] {
+  const fits = heights.map((h) => h >= PILL_MIN_H);
+  return opened || fits.every(Boolean) ? fits : fits.map(() => false);
+}
+
+/** A pill's face: the hold colour with its grade; a grade with no colour yet, light grey; nothing yet, a quiet empty pill (no text). */
+export function pillFace(hex: string | null, grade: number | null): { background: string; ink: string; edge: string | null; text: string | null } {
+  const text = grade == null ? null : `V${grade}`;
+  if (hex) return { background: hex, ink: isDark(hex) ? '#FFFFFF' : '#16141C', edge: isDark(hex) ? 'inset 0 0 0 1.5px rgb(255 255 255 / 0.6)' : null, text };
+  if (grade != null) return { background: '#D9D8DE', ink: '#16141C', edge: null, text };
+  return { background: 'rgb(255 255 255 / 0.09)', ink: '#16141C', edge: 'inset 0 0 0 1px rgb(255 255 255 / 0.22)', text: null };
+}
 
 /** The gym view's header: how many walls are lit today. */
 export const wallsText = (n: number): string => `${n} wall${n === 1 ? '' : 's'}`;
@@ -702,9 +721,16 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
     }
     const sizeOf = (s: Spot): [number, number] => {
       const k = spotKey(s);
-      const w = k === selKey ? SPOT_W : Math.max(SMALL, Math.min(SPOT_W, Math.floor((room.get(k) ?? Infinity) - 3)));
-      return w >= SPOT_W ? [SPOT_W, SPOT_H] : [w, Math.max(SMALL, Math.round(w / 1.55))];
+      const w = k === selKey ? SPOT_W : Math.max(0, Math.min(SPOT_W, Math.floor((room.get(k) ?? Infinity) - 3)));
+      return w >= SPOT_W ? [SPOT_W, SPOT_H] : [w, Math.round(w / 1.55)];
     };
+    // With a wall opened only its chips draw; on the gym view, today's walls whose chips are big enough for their grades.
+    const drawn = [...new Set(placed.map((p) => p.s.wallId))].flatMap((id) => {
+      if (zone && id !== zone) return [];
+      const row = placed.filter((p) => p.s.wallId === id);
+      const on = chipsDrawn(row.map((p) => sizeOf(p.s)[1]), id === zone);
+      return row.filter((_, i) => on[i]);
+    });
     const at = new Map(placed.map(({ s, x, y }) => [spotKey(s), { x, y, h: sizeOf(s)[1] }]));
     const open = zone ? wallOf(zone) : undefined;
     const all = open?.set?.status === 'pending' ? sectionMarks(sectionsOf(open, spots.get(open.id) ?? []), (s) => at.get(spotKey(s))!, me, (id) => initialsOf(nameOf(id))) : { labels: [], dividers: [] };
@@ -714,7 +740,7 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
     const LABEL_H = 20;
     const labelW = (text: string) => Math.max(32, text.length * 7 + 16);
     const taken: Box[] = [
-      ...placed.map(({ s, x, y }): Box => {
+      ...drawn.map(({ s, x, y }): Box => {
         const [w, h] = sizeOf(s);
         return [x - w / 2, y - h / 2, w, h];
       }),
@@ -731,17 +757,15 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
             style={{ left: d.x - d.len / 2, top: d.y, width: d.len, transform: `rotate(${d.deg}deg)` }}
           />
         ))}
-        {placed.map(({ s, x, y }) => {
+        {drawn.map(({ s, x, y }) => {
           const k = spotKey(s);
           const sh = shown(s);
           const col = sh.colorId ? colors.get(sh.colorId) : undefined;
-          const hex = col ? boardHex(col) : null;
-          const dark = hex ? isDark(hex) : false;
+          const face = pillFace(col ? boardHex(col) : null, sh.grade);
           const mine = s.holder === me;
           const on = k === selKey;
           const openSec = !s.climb && s.holder === null;
           const [w, h] = sizeOf(s);
-          const small = h < TEXT_FROM;
           const ring = on ? `0 0 0 2px ${SCREEN}, 0 0 0 4.4px #FFFFFF` : mine ? `0 0 0 2px ${SCREEN}, 0 0 0 3.2px rgb(255 255 255 / 0.5)` : null;
           const up = lift.lifted === k;
           const over = lift.over === k;
@@ -760,22 +784,20 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
               data-spot-grade={sh.grade ?? undefined}
               data-spot-colour={col?.name ?? undefined}
               data-spot-done={sh.done || undefined}
-              data-spot-small={small || undefined}
               data-spot-w={w}
               data-swap-ok={(lift.lifted && swappable(s)) || undefined}
               data-lifted={up || undefined}
               data-lift-over={over || undefined}
               aria-hidden="true"
-              className={`pointer-events-auto absolute grid cursor-pointer place-items-center leading-none font-semibold tabular-nums transition-transform duration-300 ${openSec && !holdsAny ? 'vekt-breathe' : ''} ${shaking.includes(k) ? 'vekt-shake' : ''} ${fl ? 'vekt-flip' : ''}`}
+              className={`pointer-events-auto absolute grid cursor-pointer place-items-center leading-none font-semibold tabular-nums transition-transform duration-300 ${shaking.includes(k) ? 'vekt-shake' : ''} ${fl ? 'vekt-flip' : ''}`}
               style={{
                 ...(fl && { ['--fx' as string]: `${fl[0]}px`, ['--fy' as string]: `${fl[1]}px` }),
                 left: x - w / 2,
                 top: y - h / 2,
                 width: w,
                 height: h,
-                borderRadius: small ? 4 : Math.round(h * 0.35),
+                borderRadius: Math.round(h * 0.35),
                 fontSize: Math.round(h * 0.55),
-                opacity: zone && s.wallId !== zone ? 0.4 : 1,
                 // Lifted: drawn on top, a size up with a shadow; useLift moves it under the finger.
                 transform: up ? 'scale(1.3)' : on ? 'scale(1.22)' : undefined,
                 transition: up ? 'none' : undefined,
@@ -783,17 +805,16 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
                 cursor: up ? 'grabbing' : undefined,
                 zIndex: up ? 10 : on ? 3 : mine ? 2 : 1,
                 // Wide enough to show round the lifted boulder (1.3 times this one) when it sits right on top.
-                outline: over ? '2px dashed #FFFFFF' : undefined,
+                outline: over ? '2px solid #FFFFFF' : undefined,
                 outlineOffset: over ? 6 : undefined,
                 touchAction: 'none',
                 WebkitTouchCallout: 'none',
-                background: hex ?? (sh.grade != null ? '#D9D8DE' : openSec ? 'transparent' : 'rgb(255 255 255 / 0.16)'),
-                color: dark ? '#FFFFFF' : '#16141C',
-                border: openSec ? '1.5px dashed rgb(255 255 255 / 0.55)' : undefined,
-                boxShadow: [dark ? 'inset 0 0 0 1.5px rgb(255 255 255 / 0.6)' : null, ring].filter(Boolean).join(', ') || undefined,
+                background: face.background,
+                color: face.ink,
+                boxShadow: [face.edge, ring].filter(Boolean).join(', ') || undefined,
               }}
             >
-              {small || sh.grade == null ? null : `V${sh.grade}`}
+              {face.text}
               {sh.done && (
                 <span data-tick className={`absolute -top-[5px] -right-[5px] grid size-[12px] place-items-center rounded-full bg-[#F2F2F3] text-[#121214] ${pop === k ? 'vekt-pop' : ''}`} style={{ boxShadow: `0 0 0 1px ${SCREEN}` }}>
                   <RemixIcon name="check" className="size-[10px]" />
@@ -897,6 +918,7 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
           nameTag={pinTag}
           layer={layer}
           focusInset={FOCUS_INSET}
+          dim={DIM}
           onReady={(api) => (pan.current = api.panBy)}
           className="h-full"
         />
