@@ -30,7 +30,8 @@ to the work.
 - No toasts, captions, hint lines or help bubbles on the board. State shows on the thing itself.
 - A wall action is a filled tile in `fillFor(slug, wallName)` (`apps/web/src/climbsheet/zoneTint.ts`) with text
   `ON_ACCENT`, 52 px tall, 16 px corners. Start the day uses the same tile in `#F2F2F3` with text `#121214`.
-- Grades V0 to V12 as separate buttons in a 7-column grid; never a stepper.
+- Grades as separate buttons, never a stepper: V0 to V8 in one row of nine (54 px tall, 14 px corners, 19 px numerals,
+  5 px gaps, the glass of `r6#c`), V9 to V13 as a small row of 30 px text buttons under it, right-aligned. Mock: `r6/index.html#a`.
 - Hold to lift: 320 ms. Movement slop before the hold fires: 8 px (more than that is a pan).
 - Phone first at 390 px; desktop must work.
 
@@ -192,12 +193,14 @@ to the work.
   - `sectionsOf` gives one section per stretch with its holder.
   - `slotFor` prefers a slot planned at the grade.
   - `GradePanel` behaviour:
-    - It renders V0 to V12 buttons with "2 left", "+1" or "—".
+    - It renders V0 to V8 as large buttons and V9 to V13 as small ones, each with `data-g`.
+    - Under a common grade: one dot per boulder still needed, at most three (`left[g] = 5` shows 3); one amber dot when `over[g] > 0`; none otherwise.
+    - The picked grade is filled with the boulder's colour (white before a colour exists).
     - Finished has `aria-disabled="true"` until a grade and a colour exist.
     - A colour tap calls `onColour`.
     - The mini chip shows the grade in the colour, plus the holder's initials only when the boulder isn't yours.
 - [ ] **Step 2: Run** them. Expected: FAIL.
-- [ ] **Step 3: Implement**, matching `r4` version A.
+- [ ] **Step 3: Implement**, matching `r4` version A, with the grade buttons of `r6` version A.
   - **Boulders** are one row on the wall line (the existing `layer`). A wall that can't show every chip at 24 px or more
     opens framed on your section, else its start, and is dragged along. Widen `ZONE_INSET` use or add a `wallFocus` box
     to `GymFloorMap`'s `toWalls` call; the frame must hold 24 px chips.

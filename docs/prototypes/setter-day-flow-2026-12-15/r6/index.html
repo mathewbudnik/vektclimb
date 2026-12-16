@@ -72,8 +72,9 @@ svg.map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displ
 .mini.none{border:1.5px dashed rgb(255 255 255/.5)}
 .ini{font-style:normal;margin-left:8px;font-size:13px;font-weight:500;padding:4px 9px;border-radius:999px;background:rgb(255 255 255/.14)}
 /* round 6 */
-.row9{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;padding:2px 0 4px}
-.row9 .k{height:50px;border-radius:13px}.row9 .k b{font-size:17px}
+.row9{display:grid;grid-template-columns:repeat(9,1fr);gap:5px;padding:2px 0 4px}
+/* owner 2026-12-15: A's layout with C's glass buttons (54 px tall, 14 px corners, 19 px numerals) */
+.row9 .k{height:54px;border-radius:14px}.row9 .k b{font-size:19px}
 .row9 .more{color:#c9c8cf}.row9 .more b{font-size:15px}
 .rare{display:flex;justify-content:flex-end;gap:2px;padding:0 0 2px}
 .r{height:30px;padding:0 9px;border-radius:15px;font-size:13px;font-weight:500;color:#a9a8b0}
@@ -155,7 +156,7 @@ svg.map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displ
  </div>
 </div>
 <script>
-const D={a:['A · Nine and a small row','V0 to V8 in one row of nine, where nearly every boulder is. V9 to V13 sit under them as a short, low row of plain numbers: there when you need one, not taking the room.'],b:['B · 9+ swaps in','One row only. V0 to V8 and a last button, 9+. Tap it and the same row becomes V9 to V13 (tap 0–8 to come back). A boulder that is already V9 or up opens on the high row.'],c:['C · Slide','One row of wide buttons. V0 to V6 fill the screen and V7 peeks in; slide the row left for V8 to V13.']};
+const D={a:['A · Nine and a small row (picked)','Picked by the owner, in C’s glass buttons. V0 to V8 in one row of nine, where nearly every boulder is. V9 to V13 sit under them as a short, low row of plain numbers: there when you need one, not taking the room.'],b:['B · 9+ swaps in','One row only. V0 to V8 and a last button, 9+. Tap it and the same row becomes V9 to V13 (tap 0–8 to come back). A boulder that is already V9 or up opens on the high row.'],c:['C · Slide','One row of wide buttons. V0 to V6 fill the screen and V7 peeks in; slide the row left for V8 to V13.']};
 const dir=(location.hash.match(/^#([abc])/)||[,'a'])[1];document.getElementById('dh').textContent=D[dir][0];document.getElementById('dp').textContent=D[dir][1];
 document.getElementById('jp').href='#'+dir+'-plan';document.getElementById('je').href='#'+dir+'-end';
 </script>

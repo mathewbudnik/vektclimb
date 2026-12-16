@@ -35,8 +35,10 @@ into Plastic zone by zone.
 - One screen for the whole day: the gym map. No sheets, lists or menus over it; the one panel is the grade and colour
   panel docked at the bottom while you're on a boulder.
 - Learnable in 15 seconds. Tap a section to take it, tap a boulder to work on it, hold a boulder to lift it.
-- Grades are separate buttons, one tap each, each showing how many are still needed ("2 left", "+1" over, "—"). Colours
-  are one tap. Never a stepper or a wheel.
+- Grades are separate buttons, one tap each. V0 to V8, where nearly every boulder is, get one full row; V9 to V13 (about
+  7% of the curve) are a short line of small numbers under it. Under each common grade, one dot per boulder still needed
+  (up to three; one amber dot when over plan). Colours are one tap. Never a stepper or a wheel. (Owner, round 6: "A, with
+  the liquid glass from C", see `docs/prototypes/setter-day-flow-2026-12-15/r6/index.html#a`.)
 - State is shown on the things themselves, never in a message: open sections pulse until you have one, "Open" turns to
   "You", a tick pops onto a finished boulder, swapped boulders slide into each other's places, Finished stays dim until
   the boulder has a grade and a colour, a published wall's pin fills with its wall colour and says "up".
@@ -95,8 +97,8 @@ wall; the front face of a U-shaped wall gets its own line. Dashed dividers split
 "Open" (dashed, pulsing until you have a section), "You" (white) or the setter's initials.
 
 **Your boulder.** Taking a section selects your first boulder and opens the panel: a small copy of the boulder in its
-colour (with the owner's initials if it isn't yours) and Finished; the grade buttons V0 to V12 in a 7-column grid with
-how many are left; the nine colours. Tap a grade, tap a colour, and the selection moves on to your next boulder without
+colour (with the owner's initials if it isn't yours) and Finished; V0 to V8 as one row of nine glass buttons (54 px tall,
+14 px corners, 19 px numerals) with the still-needed dots, and V9 to V13 as a small row under it; the nine colours. Tap a grade, tap a colour, and the selection moves on to your next boulder without
 a grade and colour. Tapping any boulder on the wall, anyone's, opens the panel on it.
 
 **Hold and drag.** Hold a graded boulder about a third of a second: it lifts and follows the finger, the boulder it would
@@ -146,7 +148,7 @@ one tile in its wall colour: "✓ Publish Hummingbird 9 · 14". It puts that wal
 1. Boulders in one row along the wall; wall tops keep their colour; section dividers and labels.
 2. Pick today's walls and Start the day (strip, then plan the stripped walls).
 3. Take and give back a section.
-4. The grade and colour panel with live "N left", auto-advance, Finished.
+4. The grade and colour panel with live still-needed dots, auto-advance, Finished.
 5. Hold and drag to swap.
 6. Publish a wall in its wall colour; pins and header counts.
 7. No messages: remove the board's toasts and hint lines, add the in-place cues.
