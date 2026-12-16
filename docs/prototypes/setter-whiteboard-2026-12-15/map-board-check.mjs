@@ -155,6 +155,17 @@ async function run(name, viewport, touch) {
     const gym = await t.pins();
     expect(gym.length >= 4 && (await page.locator('[data-day-head]').innerText()).trim().length > 0, `gym view: a header and a pin beside each wall (${gym.join(' ')})`);
     await noHelp(t, 'gym view');
+    const boxes = await page.evaluate(() => {
+      const r = (e) => { const x = e.getBoundingClientRect(); return { l: x.left, t: x.top, r: x.right, b: x.bottom }; };
+      return { head: r(document.querySelector('[data-day-head]')), pins: [...document.querySelectorAll('[data-pin]')].map((e) => ({ id: e.closest('[data-setter-label]')?.getAttribute('data-setter-label'), box: r(e) })) };
+    });
+    const hit = (a, c) => a.l < c.r && c.l < a.r && a.t < c.b && c.t < a.b;
+    const overlaps = [];
+    boxes.pins.forEach((p, i) => {
+      if (hit(p.box, boxes.head)) overlaps.push(`${p.id}~header`);
+      boxes.pins.slice(i + 1).forEach((q) => hit(p.box, q.box) && overlaps.push(`${p.id}~${q.id}`));
+    });
+    expect(boxes.pins.length >= 4 && overlaps.length === 0, `gym view: ${boxes.pins.length} pins, none overlaps the header or another pin (${overlaps.join(', ') || 'none'})`);
     await t.openWall(W);
     expect((await t.sections()).includes('open:Open'), `Zone 11 open: sections ${await t.sections()}`);
 
@@ -350,7 +361,21 @@ async function run(name, viewport, touch) {
     await t.openWall(Z10);
     expect((await tile.count()) === 1 && (await tile.innerText()).trim() === 'Publish Zone 10 · 12', `9. a finished wall shows its tile ("${(await tile.innerText()).trim()}")`);
     const tileBg = await tile.evaluate((e) => getComputedStyle(e).backgroundColor);
-    expect(tileBg !== 'rgb(242, 242, 243)' && tileBg !== 'rgba(0, 0, 0, 0)', `9. the tile's background is the wall colour (${tileBg}), not the white of Start the day`);
+    // The wall's own colour, from the app's zone mapping (the same fillFor the tile and the pin use), as the browser prints it.
+    const wallRgb = await page.evaluate(async () => {
+      const { fillFor, KIT_ACCENT } = await import('/src/climbsheet/zoneTint.ts');
+      const c = document.createElement('i');
+      const out = {};
+      for (const [k, v] of [['wall', fillFor('sst', 'Zone 10')], ['kit', KIT_ACCENT]]) {
+        c.style.color = v;
+        document.body.append(c);
+        out[k] = getComputedStyle(c).color.replace('rgb(', 'rgb(');
+        c.remove();
+      }
+      return out;
+    });
+    const asBg = (rgb) => rgb.replace(/^rgb\((.*)\)$/, 'rgb($1)');
+    expect(tileBg === asBg(wallRgb.wall) && wallRgb.wall !== wallRgb.kit, `9. the tile's background is Zone 10's own colour (${tileBg}, expected ${wallRgb.wall}, not the kit default ${wallRgb.kit})`);
     await t.shot('6-ready');
     await noHelp(t, 'the publish tile');
     const first = page.locator(`[data-chip-wall="${Z10}"]`).first();
@@ -365,7 +390,7 @@ async function run(name, viewport, touch) {
     expect(io.log.includes(`POST /sets/mb-set-${Z10}/publish`) && state.up.has(Z10), '9. one publish write for that wall, and it is up on the server');
     const pins = await t.pins();
     const upPin = await page.locator('[data-pin="up"]').first().evaluate((e) => ({ text: e.textContent, bg: getComputedStyle(e).backgroundColor }));
-    expect((await tile.count()) === 0 && pins.some((p) => p.startsWith('up:')) && upPin.bg === tileBg, `9. back on the gym view the pin reads "${upPin.text}" in the same wall colour as the tile (${upPin.bg})`);
+    expect((await tile.count()) === 0 && upPin.text.trim() === 'up' && pins.includes('up:up') && upPin.bg === asBg(wallRgb.wall), `9. back on the gym view the pin reads "${upPin.text.trim()}" and is filled in Zone 10's colour (${upPin.bg})`);
     await t.shot('7-published');
     await noHelp(t, 'after publish');
     // The second wall is refused: not_ready, the tile goes after the re-read, no words.
@@ -375,6 +400,18 @@ async function run(name, viewport, touch) {
     await sleep(1800);
     expect(io.log.filter((w) => w.endsWith('/publish')).length === 2 && !state.up.has(Z9) && (await tile.count()) === 0, '9. a boulder un-finished meanwhile: the publish is refused and the tile is gone after the re-read');
     await noHelp(t, 'after a refused publish');
+    const refusal = await page.evaluate(() => {
+      const out = [];
+      const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n; (n = w.nextNode()); ) {
+        const el = n.parentElement;
+        if (!el || ['SCRIPT', 'STYLE', 'NOSCRIPT'].includes(el.tagName)) continue;
+        const cs = getComputedStyle(el);
+        if (cs.display !== 'none' && cs.visibility !== 'hidden' && /not ready|refused|error|try again/i.test(n.textContent)) out.push(n.textContent.trim());
+      }
+      return out;
+    });
+    expect(refusal.length === 0, `9. no words about the refusal on the page${refusal.length ? ` (${refusal.join(' | ')})` : ''}`);
     allErrors.push(...t.errors);
     await t.close();
   }
