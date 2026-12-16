@@ -22,19 +22,25 @@ async function run(dir, w = 390, h = 844) {
   const shot = async (n) => { await sleep(750); await phone.screenshot({ path: `${OUT}/${dir}-${n}.png` }); };
   const tap = async (sel) => { await sleep(150); const box = await page.locator(sel).first().boundingBox(); if (!box) throw new Error(`${dir}: nothing at ${sel}`); await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); await sleep(700); };
   const go = async (hash) => { await page.goto("about:blank"); await page.goto(`file://${HERE}index.html#${hash}`); await sleep(900); };
-  // every boulder with a grade shows it, and every mark is on screen
-  const readable = async (where) => {
-    const r = await page.evaluate(() => { const p = document.getElementById('phone').getBoundingClientRect(); const ms = [...document.querySelectorAll('[data-spot]')];
+  // every boulder with a grade shows it; boulders sit one after another with space between; your part of the wall is on screen
+  const readable = async (where, one) => {
+    const r = await page.evaluate(() => { const p = document.getElementById('phone').getBoundingClientRect(); const ms = [...document.querySelectorAll('[data-spot]')], bx = ms.map((m) => m.querySelector('.face').getBoundingClientRect());
       const graded = ms.filter((m) => m.querySelector('.face').getAttribute('fill') !== 'none' && !/rgb\(255 255 255/.test(m.querySelector('.face').getAttribute('fill')));
-      return { n: ms.length, graded: graded.length, withText: graded.filter((m) => m.querySelector('text')).length, off: ms.filter((m) => { const b = m.querySelector('.face').getBoundingClientRect(); return b.left < p.left + 4 || b.right > p.right - 4 || b.top < p.top + 60 || b.bottom > p.bottom - 4; }).length }; });
-    expect(r.withText === r.graded, `${dir} ${where}: every graded boulder shows its grade (${r.withText}/${r.graded})`);
-    expect(r.off === 0, `${dir} ${where}: all ${r.n} marks on screen, under the top bar`);
+      const mine = [...document.querySelectorAll('[data-mine] .face')].map((f) => f.getBoundingClientRect());
+      let tight = 0; for (let i = 0; i < bx.length; i++) for (let j = i + 1; j < bx.length; j++) { const a = bx[i], b = bx[j]; if (Math.abs(a.y - b.y) < a.height && Math.abs((a.x + a.width / 2) - (b.x + b.width / 2)) < a.width * 1.25) tight++; }
+      const ys = bx.map((b) => b.y + b.height / 2);
+      return { n: ms.length, w: Math.round(bx[0].width), graded: graded.length, withText: graded.filter((m) => m.querySelector('text')).length, tight, ySpread: Math.round(Math.max(...ys) - Math.min(...ys)), rightward: bx.every((b, i) => !i || b.x > bx[i - 1].x),
+        off: mine.filter((b) => b.left < p.left + 4 || b.right > p.right - 4 || b.top < p.top + 60 || b.bottom > p.bottom - 4).length }; });
+    expect(r.withText === r.graded, `${dir} ${where}: every graded boulder shows its grade (${r.withText}/${r.graded}, chips ${r.w}px)`);
+    expect(r.tight === 0, `${dir} ${where}: a third of a chip between neighbours, nothing stacked`);
+    if (one) expect(r.rightward, `${dir} ${where}: one after another, left to right`);
+    expect(r.off === 0, `${dir} ${where}: your boulders on screen`);
   };
   console.log(`-- ${dir}`);
   if (dir === 'b') { await go('b-plan'); await shot('0-plan'); await tap('[data-start]'); }
   else await go(dir);
   await shot('1-today');
-  await tap(`[data-pin="${H10}"]`); await shot('2-wall'); await readable('Hummingbird 10');
+  await tap(`[data-pin="${H10}"]`); await shot('2-wall'); await readable('Hummingbird 10', true);
   await tap(`[data-sec="${H10}:0"]`);
   expect((await phone.innerText()).includes(dir === 'b' ? 'Yours:' : 'boulders are yours'), `${dir}: took the left section`);
   await shot('3-taken');
@@ -54,6 +60,7 @@ async function run(dir, w = 390, h = 844) {
     await tap(`[data-spot="${H10}:0"]`); expect((await phone.innerText()).includes('finished'), 'c: a tap marks it finished');
   }
   await readable('your section');
+  { const pb = await phone.boundingBox(); await page.mouse.move(pb.x + 300, pb.y + 680); await page.mouse.down(); for (let i = 1; i <= 10; i++) { await page.mouse.move(pb.x + 300 - i * 15, pb.y + 680); await sleep(20); } await page.mouse.up(); await sleep(400); await shot('5b-dragged-along'); }
   await tap(`[data-sec="${H10}:2"]`); expect(await page.locator(`[data-sec="${H10}:0"] text`).textContent() === 'You', `${dir}: a finished boulder keeps your first section when you take a second`);
   await tap(`[data-sec="${H10}:2"]`); expect((await phone.innerText()).includes('Section given back'), `${dir}: tap You to give a section back`);
   // 3:30 p.m.: a finished wall is published on its own, in its wall colour

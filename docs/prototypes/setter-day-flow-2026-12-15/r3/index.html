@@ -59,6 +59,8 @@ svg.map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displ
 .tile{position:absolute;z-index:5;left:12px;right:12px;height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px;font-weight:500;box-shadow:inset 0 .5px 0 rgb(255 255 255/.55),0 12px 28px rgb(0 0 0/.42);transition:transform .45s cubic-bezier(.3,1.7,.45,1),filter .16s}
 .tile.down{filter:brightness(1.12);transition:transform .12s ease-out}
 .tile .ico{font-size:18px}
+/* a gym-wide action (spans every wall colour): the same tile, in the app's own white, no indigo (owner 2026-12-15) */
+.tile.start{background:#f2f2f3;color:#121214}
 /* A: the whiteboard row */
 .wbp{left:10px;right:10px;bottom:12px;padding:10px 10px 8px}
 .wbp .hd{display:flex;justify-content:space-between;align-items:center;font-size:15px;font-weight:600;min-height:34px;padding:0 4px 8px}
@@ -112,7 +114,7 @@ svg.map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displ
    <li>Each wall is cut evenly into sections of about four, one per setter.</li>
    <li>You tap an open section on a wall to take it. Everyone sees who is where. Tap “You” to give it back.</li>
    <li>Your four grades come from the whiteboard: the gym’s curve minus what is still up.</li>
-   <li>You pick a colour for each. Warm next to warm gets flagged, never blocked.</li>
+   <li>You pick a colour for each.</li>
    <li>You mark a boulder finished when it’s done, any time of day.</li>
    <li>Anyone can change a grade or colour, or swap two boulders.</li>
    <li>When every boulder on a wall is finished, that wall is published on its own, in its wall colour.</li>

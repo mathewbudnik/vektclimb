@@ -93,7 +93,7 @@ function deal(id, s, colours = true) {
     q.c = fromSet[Math.floor(rnd() * fromSet.length)] ?? 'black'; used.add(q.c);
   });
 }
-function claim(id, s, who) { Z[id].secs[s].o = who; if (who === 0) { st.born = id; clearTimeout(bornT); bornT = setTimeout(() => (st.born = null), 900); } if (who !== 0) deal(id, s); else if (DIR === 'b') deal(id, s, false); }
+function claim(id, s, who) { Z[id].secs[s].o = who; if (who === 0) st.last = { w: id, s }; if (who === 0) { st.born = id; clearTimeout(bornT); bornT = setTimeout(() => (st.born = null), 900); } if (who !== 0) deal(id, s); else if (DIR === 'b') deal(id, s, false); }
 function startDay() {
   [...st.pick].forEach(open); st.pick = new Set(); st.phase = 'day';
   // the crew gets in: five setters have taken a section each; a couple have finished boulders already
@@ -117,23 +117,32 @@ function layout(id) {
   const P = list.map((m, j) => at(id, (j + 0.5) / list.length));
   return { list, P };
 }
-// the biggest chip (px) that touches nothing at zoom k: one row, or two staggered rows on the wall face
+// Boulders sit one after another along the wall, in one row, with real space between them (owner 2026-12-15: no
+// diagonal stacking). The front face of a U gets its own line, because it is a different face of the wall.
+// The biggest chip (px) that leaves a third of a chip between neighbours at zoom k:
 function chips(id, k) {
-  const base = layout(id).P;
-  const lv = PATH[id].level;
-  const place = (w, two) => base.map((q, j) => [q[0], q[1] + lv[q[2]] * (w * k * 0.68 + 5 * k) + (two ? (j % 2 ? 1 : -1) * (w * k * 0.68 * 0.8 + 3 * k) : 0)]);
-  const clear = (Q, w) => { const hw = (w / 2 + 3) * k, hh = (w * 0.34 + 3) * k; for (let i = 0; i < Q.length; i++) for (let j = i + 1; j < Q.length; j++) if (Math.abs(Q[i][0] - Q[j][0]) < 2 * hw && Math.abs(Q[i][1] - Q[j][1]) < 2 * hh) return false; return true; };
-  const best = (two) => { let w = 34; while (w > 12 && !clear(place(w, two), w)) w -= 0.5; return { w, P: place(w, two) }; };
-  const a = best(false); if (a.w >= 24) return a;
-  const b = best(true); return b.w > a.w ? b : a;
+  const base = layout(id).P, lv = PATH[id].level;
+  const place = (w) => base.map((q) => [q[0], q[1] + lv[q[2]] * (w * k * 0.68 + 6 * k)]);
+  const clear = (Q, w) => { const hw = w * 0.66 * k, hh = (w * 0.34 + 3) * k; for (let i = 0; i < Q.length; i++) for (let j = i + 1; j < Q.length; j++) if (Math.abs(Q[i][0] - Q[j][0]) < 2 * hw && Math.abs(Q[i][1] - Q[j][1]) < 2 * hh) return false; return true; };
+  let w = 30; while (w > 12 && !clear(place(w), w)) w -= 0.5; return { w, P: place(w) };
 }
+// Frame the wall so every grade is readable. A long wall that can't fit at a readable size opens on your section
+// (or the start of the wall) and you drag the map along it.
 function fitFocus(T, B) {
   const id = st.focus, pw = phone.clientWidth, ph = phone.clientHeight, avail = Math.max(120, ph - T - B), M = 16;
   const at2 = (s) => { const c = chips(id, s), h = (c.w * 0.34 + 22) * s, w = (c.w / 2 + 6) * s, xs = c.P.map((q) => q[0]), ys = c.P.map((q) => q[1]); return { c, bb: [Math.min(...xs) - w, Math.min(...ys) - h, Math.max(...xs) + w, Math.max(...ys) + h] }; };
   const need = (bb) => Math.max((bb[2] - bb[0]) / (pw - 2 * M), (bb[3] - bb[1]) / (avail - 2 * M));
   let s = need(PATH[id].bb) * 1.02; for (let i = 0; i < 8; i++) { const n = need(at2(s).bb); if (n > s) s = n * 1.01; else break; }
-  for (let z = s * 0.95; z > s * 0.4; z *= 0.95) { if (at2(s).c.w >= 30) break; if (need(at2(z).bb) > z) break; s = z; }
-  const bb = at2(s).bb, cx = (bb[0] + bb[2]) / 2, cy = (bb[1] + bb[3]) / 2;
+  for (let z = s * 0.95; z > s * 0.4; z *= 0.95) { if (at2(s).c.w >= 28) break; if (need(at2(z).bb) > z) break; s = z; }
+  let r = at2(s), cx = (r.bb[0] + r.bb[2]) / 2;
+  if (r.c.w < 24) {
+    const s0 = s; while (s > s0 * 0.25 && chips(id, s).w < 24) s *= 0.96; r = at2(s);
+    const z = Z[id], mine = z.spots.map((q, i) => (z.secs[q.sec]?.o === 0 ? i : -1)).filter((i) => i >= 0), last = st.last && st.last.w === id && z.secs[st.last.s].o === 0 ? z.spots.map((q, i) => (q.sec === st.last.s ? i : -1)).filter((i) => i >= 0) : null,
+      on = st.sel && st.sel.w === id ? [st.sel.i] : last ?? (mine.length ? mine : [0, 1, 2, 3].filter((i) => i < r.c.P.length));
+    cx = on.reduce((a, i) => a + r.c.P[i][0], 0) / on.length;
+    const half = (pw * s) / 2 - M * s; cx = Math.max(r.bb[0] + half, Math.min(r.bb[2] - half, cx));
+  }
+  const cy = (r.bb[1] + r.bb[3]) / 2;
   return [cx - (pw * s) / 2, cy - (T + avail / 2) * s, pw * s, ph * s];
 }
 function fit(b, T, B) {
@@ -166,7 +175,7 @@ function mapSVG() {
 }
 function marks(id) {
   const z = Z[id], k = unitsPerPx(), { list } = layout(id), c = chips(id, k), P = c.P, wpx = c.w, cw = wpx * k, ch = cw * 0.68, rx = cw * 0.24, text = wpx >= 19, fs = (wpx < 26 ? 10.5 : 12) * k;
-  let s = '';
+  let s = '', labels = '';
   if (z.state !== 'today') { list.forEach((m, j) => { const [x, y] = P[j]; s += `<g opacity=".5"><rect x="${x - cw / 2}" y="${y - ch / 2}" width="${cw}" height="${ch}" rx="${rx}" fill="${C[m.c]}"/>${text ? `<text x="${x}" y="${y + fs * 0.36}" text-anchor="middle" font-size="${fs}" font-weight="600" fill="${darkInk(m.c) ? '#fff' : '#16141c'}">${GR[m.g]}</text>` : ''}</g>`; }); return s; }
   const top = Math.min(...P.map((q) => q[1])) - ch / 2, bot = Math.max(...P.map((q) => q[1])) + ch / 2;
   // sections: a quiet divider between them and one label each below the wall (who, or Open)
@@ -174,23 +183,20 @@ function marks(id) {
     const js = z.spots.map((q, i) => (q.sec === si ? i : -1)).filter((i) => i >= 0), x0 = P[js[0]][0], x1 = P[js[js.length - 1]][0];
     if (si > 0) { const xp = (P[js[0] - 1][0] + x0) / 2; s += `<line x1="${xp}" y1="${top - 4 * k}" x2="${xp}" y2="${bot + 4 * k}" stroke="rgb(255 255 255 / .28)" stroke-width="${1.2 * k}" stroke-dasharray="${2 * k} ${2.5 * k}"/>`; }
     const mine = sec.o === 0, lbl = sec.o == null ? 'Open' : mine ? 'You' : S[sec.o][1], lw = (sec.o == null ? 44 : mine ? 38 : 32) * k, lh = 20 * k, lx = (x0 + x1) / 2, ly = bot + 16 * k;
-    s += `<g data-sec="${id}:${si}" style="cursor:pointer"><rect x="${lx - lw / 2}" y="${ly - lh / 2}" width="${lw}" height="${lh}" rx="${lh / 2}" fill="${mine ? '#f2f2f3' : sec.o == null ? 'none' : 'rgb(255 255 255 / .14)'}" stroke="${sec.o == null ? 'rgb(255 255 255 / .55)' : 'none'}" stroke-width="${1.1 * k}" ${sec.o == null ? `stroke-dasharray="${2.5 * k} ${2 * k}"` : ''}/><text x="${lx}" y="${ly + 4 * k}" text-anchor="middle" font-size="${11.5 * k}" font-weight="600" fill="${mine ? '#121214' : '#e8e7ec'}">${lbl}</text></g>`;
+    labels += `<g data-sec="${id}:${si}" style="cursor:pointer"><rect x="${lx - lw / 2}" y="${ly - lh / 2}" width="${lw}" height="${lh}" rx="${lh / 2}" fill="${mine ? '#f2f2f3' : sec.o == null ? 'none' : 'rgb(255 255 255 / .14)'}" stroke="${sec.o == null ? 'rgb(255 255 255 / .55)' : 'none'}" stroke-width="${1.1 * k}" ${sec.o == null ? `stroke-dasharray="${2.5 * k} ${2 * k}"` : ''}/><text x="${lx}" y="${ly + 4 * k}" text-anchor="middle" font-size="${11.5 * k}" font-weight="600" fill="${mine ? '#121214' : '#e8e7ec'}">${lbl}</text></g>`;
   });
   list.forEach((m, j) => {
     const [x, y] = P[j], q = z.spots[m.i], sec = z.secs[q.sec], mine = sec.o === 0, sel = st.sel && st.sel.w === id && st.sel.i === m.i, swp = st.swap && st.swap.w === id && st.swap.i === m.i;
     const fill = q.c ? C[q.c] : q.g != null ? '#d9d8de' : sec.o == null ? 'none' : 'rgb(255 255 255 / .16)';
     const stroke = sec.o == null ? 'rgb(255 255 255 / .55)' : q.c === 'black' ? 'rgb(255 255 255 / .6)' : 'none';
-    s += `<g class="mk ${sel ? 'sel' : ''} ${swp ? 'swp' : ''} ${st.born === id && sec.o === 0 ? 'born' : ''} ${st.dragging === m.i && st.focus === id ? 'drag' : ''}" data-spot="${id}:${m.i}" style="cursor:pointer;animation-delay:${(m.i % 6) * 70}ms"><rect x="${x - cw / 2 - 6 * k}" y="${y - ch / 2 - 8 * k}" width="${cw + 12 * k}" height="${ch + 16 * k}" fill="transparent"/>`;
+    s += `<g class="mk ${sel ? 'sel' : ''} ${swp ? 'swp' : ''} ${st.born === id && sec.o === 0 ? 'born' : ''} ${st.dragging === m.i && st.focus === id ? 'drag' : ''}" data-spot="${id}:${m.i}" ${mine ? 'data-mine' : ''} style="cursor:pointer;animation-delay:${(m.i % 6) * 70}ms"><rect x="${x - cw / 2 - 6 * k}" y="${y - ch / 2 - 8 * k}" width="${cw + 12 * k}" height="${ch + 16 * k}" fill="transparent"/>`;
     if (mine || sel || swp) s += `<rect x="${x - cw / 2 - 2.2 * k}" y="${y - ch / 2 - 2.2 * k}" width="${cw + 4.4 * k}" height="${ch + 4.4 * k}" rx="${rx + 2.2 * k}" fill="none" stroke="${swp ? '#ffb020' : sel ? '#fff' : 'rgb(255 255 255 / .5)'}" stroke-width="${(sel || swp ? 2.4 : 1.2) * k}" ${swp ? `stroke-dasharray="${3 * k} ${2 * k}"` : ''}/>`;
     s += `<rect class="face" x="${x - cw / 2}" y="${y - ch / 2}" width="${cw}" height="${ch}" rx="${rx}" fill="${fill}" stroke="${stroke}" stroke-width="${1.2 * k}" ${sec.o == null ? `stroke-dasharray="${2.5 * k} ${2 * k}"` : ''}/>`;
     if (q.g != null && text) s += `<text x="${x}" y="${y + fs * 0.36}" text-anchor="middle" font-size="${fs}" font-weight="600" fill="${q.c && darkInk(q.c) ? '#fff' : '#16141c'}">${GR[q.g]}</text>`;
     if (q.done) { const r = Math.min(5.5, wpx * 0.19) * k, tx = x + cw / 2 - r * 0.3, ty = y - ch / 2 + r * 0.3, u = r / 5.5; s += `<circle cx="${tx}" cy="${ty}" r="${r}" fill="#f2f2f3" stroke="#121214" stroke-width="${k}"/><path d="M${tx - 2.6 * u} ${ty}l${1.8 * u} ${1.8 * u} ${3.2 * u} -${3.4 * u}" fill="none" stroke="#121214" stroke-width="${1.5 * u}" stroke-linecap="round"/>`; }
-    // warm next to warm: an amber bar under both, a flag never a block
-    const nb = [z.spots[m.i - 1], z.spots[m.i + 1]].some((n) => n && n.c && WARM.includes(n.c));
-    if (q.c && WARM.includes(q.c) && nb) s += `<line x1="${x - cw * 0.35}" y1="${y + ch / 2 + 4 * k}" x2="${x + cw * 0.35}" y2="${y + ch / 2 + 4 * k}" stroke="#ffb020" stroke-width="${2 * k}" stroke-linecap="round"/>`;
     s += '</g>';
   });
-  return s;
+  return s + labels; // labels on top, so tapping "You" never lands on a boulder's tap area
 }
 
 // ---- the glass on top ----
@@ -209,7 +215,7 @@ const ready = (id) => Z[id].state === 'today' && Z[id].spots.every((q) => q.g !=
 function bottom() {
   if (st.phase === 'plan') {
     const n = [...st.pick].reduce((a, id) => a + Z[id].old.length, 0);
-    return `<p class="cap" style="bottom:76px">Tap a wall to add or take it off.</p>${st.pick.size ? `<button class="gl ind main" style="bottom:16px" data-start>Start the day · ${st.pick.size} walls · ${n} climbs</button>` : ''}`;
+    return `<p class="cap" style="bottom:76px">Tap a wall to add or take it off.</p>${st.pick.size ? `<button class="tile main start" style="bottom:16px" data-start>Start the day · ${st.pick.size} walls · ${n} climbs</button>` : ''}`;
   }
   if (!st.focus) return `<p class="cap" style="bottom:22px">${today().some((id) => Z[id].secs.some((x) => x.o === 0)) ? 'Tap a wall to open it.' : 'Tap a wall, then an open section to take it.'}</p>`;
   const id = st.focus, z = Z[id];
@@ -324,14 +330,12 @@ phone.addEventListener('click', (e) => {
     else st.sel = st.sel && st.sel.w === w && st.sel.i === i ? null : { w, i }; }
   else if (d.g != null && st.sel) { const q = Z[st.sel.w].spots[st.sel.i]; q.g = +d.g; }
   else if (d.dg && st.sel) { const q = Z[st.sel.w].spots[st.sel.i]; q.g = Math.max(0, Math.min(13, (q.g ?? shortest(bank())) + +d.dg)); }
-  else if (d.c && st.sel) { const { w, i } = st.sel, q = Z[w].spots[i]; q.c = d.c; if (q.g == null) q.g = shortest(bank()); const warn = warmNote(w, i);
-    if (DIR === 'a') { const nx = nextOf(w, i); if (nx) st.sel = nx; toast(warn || `${GR[q.g]} ${q.c}${nx ? ' · next one' : ''}`); } else if (warn) toast(warn); }
+  else if (d.c && st.sel) { const { w, i } = st.sel, q = Z[w].spots[i]; q.c = d.c; if (q.g == null) q.g = shortest(bank()); if (DIR === 'a') { const nx = nextOf(w, i); if (nx) st.sel = nx; toast(`${GR[q.g]} ${q.c}${nx ? ' · next one' : ''}`); } }
   else if (d.done !== undefined && st.sel) { const q = Z[st.sel.w].spots[st.sel.i]; if (q.g == null || !q.c) { toast('Give it a grade and a colour first'); return render(); } q.done = !q.done; if (q.done) { const w = st.sel.w; st.sel = null; toast(ready(w) ? `${byId[w].name} is ready to publish` : `${GR[q.g]} ${q.c || ''} finished`); } }
   else if (d.swap !== undefined && st.sel) { st.swap = st.swap ? null : { ...st.sel }; }
   else if (d.publish !== undefined) { const id = st.focus, z = Z[id], n = z.spots.length; z.old = z.spots.map((q) => ({ g: q.g, c: q.c, t: q.t })); z.spots = []; z.secs = []; z.state = 'live'; z.up = true; st.focus = null; toast(`${byId[id].name} is up · ${n} climbs`); }
   render();
 });
-function warmNote(w, i) { const sp = Z[w].spots, q = sp[i]; if (!WARM.includes(q.c)) return ''; const nb = [sp[i - 1], sp[i + 1]].find((x) => x && x.c && WARM.includes(x.c)); return nb ? `${cap1(q.c)} next to ${nb.c}: both warm` : ''; }
 
 // ---- C: drag a boulder: up or down changes its grade, sideways its colour ----
 let press = null, suppress = false;
@@ -352,7 +356,7 @@ addEventListener('pointermove', (e) => {
   if (press.mode === 'g') q.g = Math.max(0, Math.min(13, (press.g0 ?? shortest(bank())) + Math.round(-dy / 28)));
   else { q.c = ORDER[(((ORDER.indexOf(press.c0 ?? 'blue') + Math.round(dx / 30)) % 9) + 9) % 9]; if (q.g == null) q.g = shortest(bank()); }
   const b = bank(); redraw(); const m = document.querySelector(`[data-spot="${press.w}:${press.i}"]`);
-  if (m) bubble(m, press.mode === 'g' ? `<b>${GR[q.g]}</b> <span>· ${b.left[q.g] ? `${b.left[q.g]} more still needed` : b.over[q.g] ? `${b.over[q.g]} over plan` : 'on plan'}</span>` : `<b>${cap1(q.c)}</b> <span>· ${warmNote(press.w, press.i) || 'drag on for the next colour'}</span>`);
+  if (m) bubble(m, press.mode === 'g' ? `<b>${GR[q.g]}</b> <span>· ${b.left[q.g] ? `${b.left[q.g]} more still needed` : b.over[q.g] ? `${b.over[q.g]} over plan` : 'on plan'}</span>` : `<b>${cap1(q.c)}</b> <span>· drag on for the next colour</span>`);
 }, { passive: false });
 addEventListener('pointerup', () => {
   if (!press) return; clearTimeout(press.t);
