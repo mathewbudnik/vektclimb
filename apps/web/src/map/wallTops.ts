@@ -2,10 +2,12 @@
 // evenly cut ... I like the gaps, where the zones are, but I want it to trace the top of the walls a bit better").
 // The wall's own cap face is what is coloured, so it cannot hang off the wall at a corner, a rib or an overhang. IsoWall draws it
 // (inside the wall's face, so a nearer wall still covers it); this file works out what to draw from the cap's corners.
-//   thin cap  : the cap, less `GAP / 2` at each edge it shares with a neighbouring zone, grown by a same-colour stroke to
-//               at least MIN_TOP px thick (the stroke runs round both rails of the cap, so the thickness is even all along);
-//   thick cap : (Pearl, a low island seen from above) the cap keeps its lighter top, and a RIM px band just inside its
+//   thin cap  : the cap, less `GAP / 2` at each edge it shares with a neighbouring zone;
+//   thick cap : (Pearl, a low island seen from above) the cap keeps its lighter top, and a RIM-unit band just inside its
 //               outline is coloured, along every edge that is not shared with a neighbour, and cut back half a gap at each end.
+// Both are in map units, nothing in screen px, so a top scales with its wall: owner 2026-12-16, zooming out on a phone, the
+// tops "shrink and grow", "come off the sides of the walls". A thin cap was grown to 4 px by a fixed-px stroke: mid-pinch the
+// stroke shrank with the map, it grew back when the zoom settled, and where it was wider than the wall it hung over its sides.
 // Corners are stored as weights over the cap's own corners, so the shape is the same at every turn of the camera
 // (the projection is affine): the turn writes it again from the new corners without any geometry (turnDom.ts).
 import { wallParts } from '@vekt/geometry';
@@ -15,10 +17,8 @@ import { isThin, lineDist } from './zoneEdgeGeometry';
 
 /** Screen px between the coloured tops of two zones that meet. */
 export const GAP = 8;
-/** The least thickness (screen px) of a coloured top; a cap thinner than this is grown to it. */
-export const MIN_TOP = 4;
-/** The coloured band inside a thick cap's outline, screen px. */
-export const RIM = 3;
+/** The coloured band inside a thick cap's outline, in map units: a thin wall's own thickness, so it reads as the same top. */
+export const RIM = 4;
 
 export type PartTop = { kind: 'rib' } | { kind: 'block'; thin: boolean; /** Edges of the outline (corner i to i + 1) shared with a neighbouring zone. */ shared: number[]; /** Corners of the outline, without a repeated last one. */ n: number };
 export type WallTop = { colour: string; family: WallFamily; parts: PartTop[] };
