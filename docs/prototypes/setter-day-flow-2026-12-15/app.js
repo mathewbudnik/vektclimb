@@ -1,401 +1,355 @@
-// The setting day as agreed with the owner on 2026-12-15 (docs/superpowers/specs/2026-12-15-setter-day-flow-design.md).
-// Three moments: morning strip, setting from the bank, end-of-day check and publish. Map look follows the calmer
-// direction mock (docs/prototypes/setter-day-directions-2026-12-15 on claude/setter-feel).
+// The setting day, everything on the map (owner, 2026-12-15: no menus, no lists, no sheets; liquid glass buttons;
+// the bank in the climbs' own colours; "still needed" and "over plan" kept). Design: docs/superpowers/specs/
+// 2026-12-15-setter-day-flow-design.md. One segmented control on top, one glass panel or button at the foot.
 {
-// ---- walls: spots sit evenly along the line through each zone's climbs, in wall order ----
-for (const w of WALLS) {
-  const p = w.pins; if (p.length < 2) continue;
-  let A = p[0], B = p[1], best = -1;
-  for (const a of p) for (const b of p) { const d = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2; if (d > best) { best = d; A = a; B = b; } }
-  if (A[0] > B[0]) [A, B] = [B, A];
-  const ax = [B[0] - A[0], B[1] - A[1]], pr = (q) => (q[0] - A[0]) * ax[0] + (q[1] - A[1]) * ax[1];
-  const path = [...p].sort((a, b) => pr(a) - pr(b)).filter((q, i, arr) => !i || Math.hypot(q[0] - arr[i - 1][0], q[1] - arr[i - 1][1]) > 3);
-  const seg = path.slice(1).map((q, i) => Math.hypot(q[0] - path[i][0], q[1] - path[i][1])), L = seg.reduce((a, b) => a + b, 0);
-  w.pins = p.map((_, i) => { let t = (L * (i + 0.5)) / p.length, j = 0; while (j < seg.length - 1 && t > seg[j]) t -= seg[j++]; const f = seg[j] ? t / seg[j] : 0; return [path[j][0] + (path[j + 1][0] - path[j][0]) * f, path[j][1] + (path[j + 1][1] - path[j][1]) * f]; });
-}
-for (const w of WALLS) { const xs = w.pins.map((p) => p[0]), ys = w.pins.map((p) => p[1]); w.pb = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; w.la = [Math.min(...xs) - 4, Math.min(...ys) - 16]; }
 const W = WALLS, byId = Object.fromEntries(W.map((w) => [w.id, w])), byName = Object.fromEntries(W.map((w) => [w.name, w.id]));
+// ---- each wall's line: the foot of its faces, joined where they touch, marks at half height on the wall.
+// A wall whose faces don't join (the two sides of Hummingbird 9) keeps them as separate runs, filled left to right.
+const PATH = {};
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+for (const w of W) {
+  const segs = w.faces.map(([d]) => { const n = d.match(/-?\d+(\.\d+)?/g).map(Number); return [[n[0], n[1] - 20], [n[2], n[3] - 20]]; }).filter(([a, b]) => dist(a, b) > 10);
+  const runs = [], left = segs.slice();
+  while (left.length) {
+    const run = left.shift().slice(); let grew = true;
+    while (grew) { grew = false; for (let i = 0; i < left.length; i++) { const [a, b] = left[i];
+      if (dist(a, run[run.length - 1]) < 3) run.push(b); else if (dist(b, run[run.length - 1]) < 3) run.push(a); else if (dist(b, run[0]) < 3) run.unshift(a); else if (dist(a, run[0]) < 3) run.unshift(b); else continue;
+      left.splice(i, 1); grew = true; break; } }
+    if (run[0][0] > run[run.length - 1][0]) run.reverse();
+    const cum = [0]; for (let i = 1; i < run.length; i++) cum.push(cum[i - 1] + dist(run[i], run[i - 1]));
+    runs.push({ pts: run, cum, L: cum[cum.length - 1] });
+  }
+  runs.sort((a, b) => Math.min(...a.pts.map((q) => q[0])) - Math.min(...b.pts.map((q) => q[0])));
+  PATH[w.id] = { runs, L: runs.reduce((a, r) => a + r.L, 0), bb: w.bb, mid: [(w.bb[0] + w.bb[2]) / 2, (w.bb[1] + w.bb[3]) / 2] };
+}
+function at(id, t) {
+  let d = t * PATH[id].L; const rs = PATH[id].runs; let r = rs[0];
+  for (r of rs) { if (d <= r.L) break; d -= r.L; }
+  let i = 1; while (i < r.cum.length - 1 && r.cum[i] < d) i++;
+  const a = r.pts[i - 1], b = r.pts[i], seg = r.cum[i] - r.cum[i - 1] || 1, f = Math.min(1, Math.max(0, (d - r.cum[i - 1]) / seg));
+  return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+}
 const FAM = { t: '#5FB8A6', s: '#6FA6CC', p: '#E6E6EA' };
 const C = { red: '#E5484D', orange: '#F2620F', yellow: '#F7E23B', pink: '#F27FB8', blue: '#3E8BF0', green: '#35C27A', purple: '#9B6BFF', black: '#1B1B1F', white: '#F2F2F3' };
-const WARM = ['red', 'orange', 'yellow', 'pink'], COOL = ['blue', 'green', 'purple'], NEUT = ['black', 'white'];
+const ORDER = ['red', 'orange', 'yellow', 'pink', 'blue', 'green', 'purple', 'black', 'white'];
+const WARM = ['red', 'orange', 'yellow', 'pink'], COOL = ['blue', 'green', 'purple'];
 const GR = Array.from({ length: 14 }, (_, i) => 'V' + i);
 const WT = [6, 10, 13, 14, 13, 11, 9, 7, 5, 3, 2, 1, 0.45, 0.15]; // the gym's curve, V0 to V13
-const S = [['You', '#D9CFB4', 'Max Tran'], ['JR', '#8FA7C9', 'Juliana Reyes'], ['DK', '#C9A38F', 'Dev Kapoor'], ['AL', '#9CC29A', 'Ana Lima'], ['TS', '#C59BC2', 'Tom Saito'], ['MP', '#C2BE8F', 'Mia Park'], ['CN', '#8FC2BD', 'Cole Nash'], ['RB', '#B0A0D6', 'Rae Brooks']];
-const HEAD = 'Juliana Reyes';
-const cap = (s) => s[0].toUpperCase() + s.slice(1);
-const num = (id) => (byId[id].name.match(/(\d+)$/) || [, byId[id].name[0]])[1];
+const S = ['Max Tran', 'Juliana Reyes', 'Dev Kapoor', 'Ana Lima', 'Tom Saito', 'Mia Park', 'Cole Nash', 'Rae Brooks']; // 0 is you
+const CREW = 8, PER = 4;
 const AGE = { 'Hummingbird 9': 7, 'Hummingbird 10': 7, 'Comp Wall 16': 6, 'Hummingbird 11': 5, 'Arch 2': 5, 'Wave Wall 4': 5, 'Comp Wall 15': 4, 'Geo 21': 4, 'Hummingbird 7': 3, 'Arch 3': 3 };
 const ageOf = (id) => AGE[byId[id].name] ?? 1 + (byId[id].n % 3);
-const CREW = 8, PER = 4;
+const num = (id) => (byId[id].name.match(/(\d+)$/) || [, byId[id].name[0]])[1];
+const cap1 = (s) => s[0].toUpperCase() + s.slice(1);
+const darkInk = (c) => c === 'black' || c === 'purple' || c === 'blue' || c === 'red';
 
-// ---- the gym's climbs, seeded so every visit looks the same ----
+// ---- the gym, seeded so every visit looks the same ----
 let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 const TOTAL = W.reduce((n, w) => n + w.pins.length, 0);
-const TARGET = (() => { const sum = WT.reduce((a, b) => a + b), raw = WT.map((v) => (v / sum) * TOTAL), t = raw.map(Math.floor); let left = TOTAL - t.reduce((a, b) => a + b, 0); raw.map((v, i) => [v - t[i], i]).sort((a, b) => b[0] - a[0]).slice(0, left).forEach(([, i]) => t[i]++); return t; })();
+const TARGET = (() => { const sum = WT.reduce((a, b) => a + b), raw = WT.map((v) => (v / sum) * TOTAL), t = raw.map(Math.floor); const left = TOTAL - t.reduce((a, b) => a + b, 0); raw.map((v, i) => [v - t[i], i]).sort((a, b) => b[0] - a[0]).slice(0, left).forEach(([, i]) => t[i]++); return t; })();
 let Z = {}, st = {};
 function fresh() {
   seed = 11;
-  const grades = TARGET.flatMap((n, g) => Array(n).fill(g)); for (let i = grades.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [grades[i], grades[j]] = [grades[j], grades[i]]; }
+  const g = TARGET.flatMap((n, gr) => Array(n).fill(gr)); for (let i = g.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [g[i], g[j]] = [g[j], g[i]]; }
   let k = 0; Z = {};
-  for (const w of W) Z[w.id] = { state: 'live', old: w.pins.map((p, i) => ({ g: grades[k++], c: (i % 2 ? COOL.concat(NEUT) : WARM)[Math.floor(rnd() * (i % 2 ? 5 : 4))], x: p[0], y: p[1] })), spots: [] };
-  // last week a great V5 stayed a V5 (the curve wanted a V6): the gym is one V6 short, one V5 over
-  const kept = Z[byName['Arch 3']].old.find((o) => o.g === 6) ?? Z[byName['Arch 3']].old[0]; kept.g = 5;
-  st = { focus: null, sel: null, sheet: null, confirm: null, high: false, msg: '', toast: '', pick: new Set(), published: null, held: [], gone: null };
+  for (const w of W) { const n = w.pins.length; Z[w.id] = { state: 'live', old: w.pins.map((_, i) => ({ g: g[k++], c: (i % 2 ? COOL : WARM)[Math.floor(rnd() * 3)], t: (i + 0.5) / n })), spots: [] }; }
+  st = { mode: 'strip', focus: null, sel: null, pick: new Set(), published: false, toast: '', bubble: null, seeded: { set: false, check: false } };
+  suggest();
 }
-const P = (o, x, y) => ({ o, g: null, c: null, done: false, x, y, fill: false });
-function strip(id) { Z[id].state = 'stripped'; Z[id].spots = byId[id].pins.map((p) => P(null, p[0], p[1])); }
+function suggest() { st.pick = new Set(); let n = 0; for (const w of [...W].sort((a, b) => ageOf(b.id) - ageOf(a.id))) { if (n >= CREW * PER) break; st.pick.add(w.id); n += w.pins.length; } }
+const spot = (o, t, fill = false) => ({ o, g: null, c: null, tick: false, up: false, fill, t });
+function strip(id) { const n = Z[id].old.length; Z[id].state = 'stripped'; Z[id].old = []; Z[id].spots = Array.from({ length: n }, (_, i) => spot(null, (i + 0.5) / n)); }
 const isToday = (id) => Z[id].state === 'stripped' || Z[id].spots.length > 0;
 const today = () => W.map((w) => w.id).filter(isToday);
-const all = () => Object.entries(Z).flatMap(([w, z]) => z.spots.map((s, i) => ({ w, i, s })));
-// ---- the bank: the gym against its curve, live from what is up and what is set today ----
+const all = () => today().flatMap((w) => Z[w].spots.map((s, i) => ({ w, i, s })));
 function bank() {
-  const liveOld = Array(14).fill(0), set = Array(14).fill(0);
-  for (const z of Object.values(Z)) { if (z.state === 'live') z.old.forEach((o) => liveOld[o.g]++); z.spots.forEach((s) => s.g != null && set[s.g]++); }
-  const plan = TARGET.map((t, g) => Math.max(0, t - liveOld[g]));
-  return { plan, set, left: plan.map((p, g) => Math.max(0, p - set[g])), over: plan.map((p, g) => Math.max(0, set[g] - p)) };
+  const liveOld = Array(14).fill(0), set = Array(14).fill(0), cols = Array.from({ length: 14 }, () => []);
+  for (const z of Object.values(Z)) z.old.forEach((o) => liveOld[o.g]++);
+  for (const { s } of all()) if (s.g != null) { set[s.g]++; s.c && cols[s.g].push(s.c); }
+  const plan = TARGET.map((t, g) => Math.max(0, t - liveOld[g] - (Object.values(Z).some((z) => z.state === 'stripped') ? 0 : t)));
+  return { plan, set, cols, left: plan.map((p, g) => Math.max(0, p - set[g])), over: plan.map((p, g) => Math.max(0, set[g] - p)) };
 }
-const sumOf = (a) => a.reduce((x, y) => x + y, 0);
-function shortest(b) { let best = 0; b.left.forEach((v, g) => { if (v > b.left[best]) best = g; }); return best; }
-function paintFromBank(s, i) { const b = bank(); s.g = shortest(b); s.c = (i % 2 ? COOL : WARM)[Math.floor(rnd() * 3)]; }
-
-// ---- scenes ----
-const SCENES = [
-  ['morning', 'Morning', 'Strip once the holds are off', [
-    'The crew has pulled the holds. Tap Strip zones (top right).',
-    'The oldest zones are already ticked, enough for 8 setters × 4. Untick or add one: the count follows.',
-    'Strip. The old climbs leave the map and the zones open as empty spots.',
-    'You can also tap any wall on the map and strip it from its own card.'],
-    'Only the lead normally does this. The zones open with as many spots as climbs came off; that is a starting point, not a limit.'],
-  ['setting', 'Setting', 'Take spots, set from the bank', [
-    'Tap zone 10 (or its wall) to zoom in. Other setters already hold fours.',
-    'Take four. Tap one of your spots: the tray shows grades still in the bank with how many are left.',
-    'Pick any grade. One the bank didn’t ask for says “over plan” and still goes through. V11+ opens V11 to V13.',
-    'Hold one of your boulders, then slide it onto another of yours to swap, or onto an open spot to move it.',
-    'Tap a live wall (try 11) and Add a boulder for a fill-in.',
-    'Tap Bank (top right) for the curve: set against still needed.'],
-    'A plain drag would move the map; only a hold lifts a boulder. Warm next to warm gets one amber line, never a block.'],
-  ['end', 'End of day', 'Tick off, then publish', [
-    'Tap Today (top left) for the day check.',
-    'Tick the boulders that are finished, or Tick all on a zone.',
-    'Publish day puts up everything ticked. The rest is held back.',
-    'Held-back boulders stay at the top of the check and remind their setter and the head setters every morning until they go up.'],
-    'Nothing here blocks Publish. Empty spots are dropped; next week’s bank catches up the curve.'],
-];
-let scene = (location.hash || '#morning').slice(1); if (!SCENES.some((s) => s[0] === scene)) scene = 'morning';
-function setScene(name) {
-  scene = name; fresh(); cur = null;
-  if (name === 'morning') { suggest(); return; }
-  ['Hummingbird 9', 'Hummingbird 10', 'Comp Wall 16'].forEach((n) => strip(byName[n]));
-  const hold = (n, who) => { const sp = Z[byName[n]].spots; who.forEach((o, k) => { for (let i = k * PER; i < k * PER + PER && i < sp.length; i++) sp[i].o = o; }); };
-  hold('Hummingbird 9', [1, 2, 3]); hold('Hummingbird 10', [4, 5]); hold('Comp Wall 16', [6]);
-  for (const { s, i } of all()) if (s.o != null && rnd() < 0.75) paintFromBank(s, i);
-  const h10 = Z[byName['Hummingbird 10']].spots; Object.assign(h10[2], { g: 3, c: 'orange' }); Object.assign(h10[3], { g: 2, c: 'red' });
-  if (name === 'end') {
-    hold('Hummingbird 10', [4, 5, 0]); hold('Hummingbird 9', [1, 2, 3, 7]); hold('Comp Wall 16', [6]);
-    for (const { s, i } of all()) if (s.o != null && s.g == null) paintFromBank(s, i);
-    const h11 = Z[byName['Hummingbird 11']]; const a = h11.old[4], b = h11.old[5]; h11.spots.push({ ...P(7, (a.x + b.x) / 2, (a.y + b.y) / 2 - 1), fill: true }); paintFromBank(h11.spots[0], 1);
-    let n = 0; for (const { s } of all()) if (s.g != null) s.done = ++n % 7 !== 0 && s.o !== 0; // most ticked; yours and a few others not yet
-    Z[byName['Hummingbird 10']].spots.filter((s) => s.o === 0).slice(0, 3).forEach((s) => (s.done = true));
-  }
+const sum = (a) => a.reduce((x, y) => x + y, 0);
+const shortest = (b) => b.left.reduce((best, v, g) => (v > b.left[best] ? g : best), 0);
+function paint(s, i) { const b = bank(); s.g = shortest(b); s.c = (i % 2 ? COOL : WARM)[Math.floor(rnd() * 3)]; }
+// the crew arrives: runs of four, left to right, zone by zone
+function seedSet() {
+  if (st.seeded.set) return; st.seeded.set = true;
+  if (!today().length) [...st.pick].forEach(strip);
+  const open = () => all().filter((x) => x.s.o == null);
+  for (let who = 1; who <= 5; who++) { const zone = open()[0]?.w; open().filter((x) => x.w === zone).slice(0, PER).forEach((x) => (x.s.o = who)); }
+  for (const { s, i } of all()) if (s.o != null && rnd() < 0.7) paint(s, i);
 }
-function suggest() { // oldest first until the crew's day is covered
-  st.pick = new Set(); let n = 0;
-  for (const w of [...W].sort((a, b) => ageOf(b.id) - ageOf(a.id))) { if (n >= CREW * PER) break; st.pick.add(w.id); n += w.pins.length; }
+function seedCheck() {
+  seedSet(); if (st.seeded.check) return; st.seeded.check = true;
+  for (const who of [6, 7, 0]) open4(who);
+  function open4(who) { all().filter((x) => x.s.o == null).slice(0, PER).forEach((x) => (x.s.o = who)); }
+  const h11 = byName['Hummingbird 11']; if (!Z[h11].spots.length) { addFill(h11, 7); }
+  for (const { s, i } of all()) if (s.o != null && s.g == null) paint(s, i);
+  let n = 0; for (const { s } of all()) if (s.g != null) s.tick = ++n % 6 !== 0;
+}
+function addFill(id, who) {
+  const z = Z[id], ts = [0, ...z.old.map((o) => o.t), ...z.spots.map((s) => s.t), 1].sort((a, b) => a - b);
+  let best = 0; for (let i = 1; i < ts.length; i++) if (ts[i] - ts[i - 1] > ts[best + 1] - ts[best]) best = i - 1;
+  const s = spot(who, (ts[best] + ts[best + 1]) / 2, true); z.spots.push(s); z.spots.sort((a, b) => a.t - b.t); return z.spots.indexOf(s);
 }
 
-// ---- map ----
-let cur = null;
-function frame(ids, pw, ph, bottom) {
-  const one = ids.length === 1;
-  let b = ids.reduce((b, id) => { const w = byId[id], q = one ? w.pb : w.bb; return [Math.min(b[0], q[0] - 14), Math.min(b[1], q[1] - 18), Math.max(b[2], q[2] + 14), Math.max(b[3], q[3] + 14)]; }, [1e9, 1e9, -1e9, -1e9]);
-  const mw = one ? 110 : 230; if (b[2] - b[0] < mw) { const c = (b[0] + b[2]) / 2; b[0] = c - mw / 2; b[2] = c + mw / 2; }
-  const pad = 22; b = [b[0] - pad, b[1] - pad - 50 * ((b[3] - b[1]) / ph), b[2] + pad, b[3] + pad];
-  let w = b[2] - b[0], h = b[3] - b[1]; const avail = ph - bottom;
-  if (w / pw > h / avail) h = (w / pw) * avail; else w = (h / avail) * pw;
-  const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
-  return [cx - w / 2, cy - h / 2, w, (h * ph) / avail];
+// ---- geometry: fit a box between the top control and the bottom glass ----
+const phone = document.getElementById('phone');
+let cur = null, vb = null, userVB = null, viewKey = '';
+function fit(b, T, B) {
+  const pw = phone.clientWidth, ph = phone.clientHeight, P = 26;
+  let [x0, y0, x1, y1] = b; const minW = st.focus ? 120 : 260; if (x1 - x0 < minW) { const c = (x0 + x1) / 2; x0 = c - minW / 2; x1 = c + minW / 2; }
+  const avail = Math.max(120, ph - T - B); let s = Math.max((x1 - x0) / (pw - 2 * P), (y1 - y0) / (avail - 2 * P));
+  if (st.focus) s = Math.min(s, (0.84 * layout(st.focus).gap) / CHIP);
+  const w = pw * s, h = ph * s, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  return [cx - w / 2, cy - (T + avail / 2) * s, w, h];
 }
-const gymIds = () => W.map((w) => w.id);
-function zonePins(ids, k) {
-  const Pn = ids.map((id) => { const p = byId[id].pins, n = p.length; return { id, x: p.reduce((a, q) => a + q[0], 0) / n, y: p.reduce((a, q) => a + q[1], 0) / n - 10 * k }; });
-  const R = 30 * k;
-  for (let it = 0; it < 40; it++) for (const a of Pn) for (const b of Pn) { if (a === b) continue; const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01; if (d < R) { const m = (R - d) / 2; a.x -= (dx / d) * m; a.y -= (dy / d) * m; b.x += (dx / d) * m; b.y += (dy / d) * m; } }
-  return Pn;
+function box() {
+  if (st.focus) return PATH[st.focus].bb;
+  const ids = st.mode === 'strip' || !today().length ? W.map((w) => w.id) : today();
+  return ids.reduce((b, id) => { const q = byId[id].bb; return [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[2]), Math.max(b[3], q[3])]; }, [1e9, 1e9, -1e9, -1e9]);
 }
-const warmAt = (id, i) => { const sp = Z[id].spots, s = sp[i]; return s && WARM.includes(s.c) ? [sp[i - 1], sp[i + 1]].filter((q) => q && WARM.includes(q.c)) : []; };
-function mapSVG(o) {
-  const k = Math.max(o.vb[2] / o.pw, o.vb[3] / o.ph), f = st.focus;
-  let s = `<svg class="map" id="map" viewBox="${(cur ?? o.vb).join(' ')}" preserveAspectRatio="xMidYMid meet">`;
+const unitsPerPx = () => { const v = cur ?? vb; return Math.max(v[2] / phone.clientWidth, v[3] / phone.clientHeight); };
+function toPx(x, y) { const v = cur ?? vb, k = unitsPerPx(), pw = phone.clientWidth, ph = phone.clientHeight; return [(x - v[0]) / k + (pw - v[2] / k) / 2, (y - v[1]) / k + (ph - v[3] / k) / 2]; }
+
+// ---- the map ----
+function mapSVG() {
+  const k = Math.max(vb[2] / phone.clientWidth, vb[3] / phone.clientHeight), f = st.focus;
+  let s = `<svg class="map" id="map" viewBox="${(cur ?? vb).join(' ')}" preserveAspectRatio="xMidYMid meet">`;
   for (const w of [...W].sort((a, b) => a.bb[3] - b.bb[3])) {
-    const lit = isToday(w.id), on = f === w.id, picked = st.sheet === 'strip' && st.pick.has(w.id);
-    const op = on ? 1 : f ? 0.3 : scene === 'morning' ? (picked ? 1 : 0.55) : lit ? 1 : 0.4;
-    s += `<g opacity="${op}" data-wall="${w.id}" style="cursor:pointer">`;
-    for (const [d, sh] of w.faces) s += `<path d="${d}" fill="hsl(240 4% ${(on ? 24 : 17) + sh * 16}%)" stroke="#0e0e10" stroke-width="${0.6 * k}"/>`;
-    s += `<path d="${w.cap}" fill="${picked ? FAM[w.f] + '55' : '#2b2b31'}" stroke="${on ? '#f2f2f3' : FAM[w.f]}" stroke-width="${(on ? 2.6 : picked ? 3 : 2) * k}" stroke-linejoin="round"/></g>`;
+    const picked = st.mode === 'strip' && st.pick.has(w.id), on = f === w.id, lit = st.mode === 'strip' ? picked : isToday(w.id);
+    const op = f ? (on ? 1 : 0.22) : st.mode === 'strip' ? (picked ? 1 : 0.5) : lit ? 1 : 0.32;
+    s += `<g opacity="${op}" data-wall="${w.id}" style="cursor:pointer;transition:opacity .3s">`;
+    for (const [d, sh] of w.faces) s += `<path d="${d}" fill="hsl(240 4% ${(picked || on ? 26 : 17) + sh * 16}%)" stroke="#0e0e10" stroke-width="${0.6 * k}"/>`;
+    s += `<path d="${w.cap}" fill="${picked ? '#e9e8ee' : '#2b2b31'}" stroke="${picked || on ? '#ffffff' : FAM[w.f]}" stroke-width="${(picked || on ? 2.4 : 1.8) * k}" stroke-linejoin="round"/></g>`;
   }
-  if (f) s += zoneMarks(f, k);
-  const pinned = today().filter((id) => id !== f);
-  if (!f || scene !== 'morning') for (const p of zonePins(pinned, k)) {
-    const r = 13 * k, z = Z[p.id], n = z.state === 'stripped' ? `${z.spots.filter((q) => q.g != null).length}/${z.spots.length}` : '';
-    s += `<g data-wall="${p.id}" style="cursor:pointer" opacity="${f ? 0.75 : 1}"><circle cx="${p.x}" cy="${p.y}" r="${r + 8 * k}" fill="transparent"/><circle cx="${p.x}" cy="${p.y}" r="${r}" fill="rgb(28 28 33 / .92)" stroke="rgb(255 255 255 / .38)" stroke-width="${0.8 * k}"/><text x="${p.x}" y="${p.y + 4.3 * k}" text-anchor="middle" font-size="${12.5 * k}" font-weight="600" fill="#f2f2f3">${num(p.id)}</text>${n && !f ? `<text x="${p.x}" y="${p.y + r + 12 * k}" text-anchor="middle" font-size="${10.5 * k}" fill="#c9c8cf" style="paint-order:stroke" stroke="#121214" stroke-width="${3 * k}">${n}</text>` : ''}</g>`;
-  }
+  if (f) s += marks(f);
   return s + '</svg>';
 }
-function zoneMarks(id, k) {
-  const z = Z[id]; let s = '';
-  if (z.state === 'live') z.old.forEach((o, i) => { s += `<circle class="${st.gone === id ? 'gone' : ''}" cx="${o.x}" cy="${o.y}" r="${4.2 * k}" fill="${C[o.c]}" stroke="${o.c === 'black' ? 'rgb(255 255 255 / .7)' : '#121214'}" stroke-width="${1 * k}" opacity=".9"/>`; });
-  // one amber line between warm neighbours
-  z.spots.forEach((q, i) => { const n = z.spots[i + 1]; if (n && WARM.includes(q.c) && WARM.includes(n.c)) s += `<line x1="${q.x}" y1="${q.y + 13 * k}" x2="${n.x}" y2="${n.y + 13 * k}" stroke="#ffb020" stroke-width="${2.2 * k}" stroke-linecap="round"/>`; });
-  z.spots.forEach((q, i) => (s += chip(id, i, k)));
-  // who holds what: one initials badge over each run of a holder's spots
-  z.spots.forEach((q, i) => { if (q.o == null || (z.spots[i - 1] && z.spots[i - 1].o === q.o && !q.fill)) return; const r = 8.5 * k, y = q.y - 20 * k; s += `<g pointer-events="none"><circle cx="${q.x}" cy="${y}" r="${r}" fill="${S[q.o][1]}" stroke="#121214" stroke-width="${1.2 * k}"/><text x="${q.x}" y="${y + 3.3 * k}" text-anchor="middle" font-size="${(q.o === 0 ? 7.5 : 8.5) * k}" font-weight="700" fill="#121214">${S[q.o][0]}</text></g>`; });
+function layout(id) {
+  const z = Z[id], list = [...z.old.map((o) => ({ ...o, old: true })), ...z.spots.map((q, i) => ({ ...q, i }))].sort((a, b) => a.t - b.t);
+  const P = list.map((m, j) => at(id, (j + 0.5) / list.length)); let gap = PATH[id].L / Math.max(1, list.length);
+  for (let i = 1; i < P.length; i++) gap = Math.min(gap, dist(P[i], P[i - 1])); // a corner brings two neighbours closer
+  return { list, P, gap };
+}
+const CHIP = 23; // px: wide enough for the grade
+function marks(id) {
+  const z = Z[id], k = unitsPerPx(), { list, P, gap } = layout(id);
+  const wpx = Math.max(12, Math.min(32, (0.84 * gap) / k)), cw = wpx * k, ch = cw * 0.68, rx = cw * 0.24, text = wpx >= 19, fs = (wpx < 24 ? 10 : 11) * k;
+  let s = '';
+  list.forEach((m, j) => { const n = list[j + 1]; if (n && !m.old && !n.old && WARM.includes(m.c) && WARM.includes(n.c)) { const a = P[j], b = P[j + 1]; s += `<line x1="${a[0]}" y1="${a[1] + ch * 0.95}" x2="${b[0]}" y2="${b[1] + ch * 0.95}" stroke="#ffb020" stroke-width="${2 * k}" stroke-linecap="round"/>`; } });
+  list.forEach((m, j) => {
+    const [x, y] = P[j];
+    if (m.old) { s += `<g data-old="${id}:${j}" opacity=".42" style="cursor:pointer"><rect x="${x - cw / 2}" y="${y - ch / 2}" width="${cw}" height="${ch}" rx="${rx}" fill="${C[m.c]}"/>${text ? `<text x="${x}" y="${y + fs * 0.36}" text-anchor="middle" font-size="${fs}" font-weight="600" fill="${darkInk(m.c) ? '#fff' : '#16141c'}">${GR[m.g]}</text>` : ''}</g>`; return; }
+    const q = z.spots[m.i], mine = q.o === 0, sel = st.sel && st.sel.w === id && st.sel.i === m.i, lift = st.lift && st.lift.w === id && st.lift.i === m.i;
+    const fill = q.g != null ? C[q.c] : q.o == null ? 'none' : 'rgb(255 255 255 / .2)';
+    const stroke = q.g == null && q.o == null ? 'rgb(255 255 255 / .55)' : q.c === 'black' ? 'rgb(255 255 255 / .6)' : 'none';
+    s += `<g class="mk ${sel ? 'sel' : ''} ${lift ? 'lift' : ''} ${st.born === id ? 'born' : ''}" data-spot="${id}:${m.i}" style="cursor:pointer;animation-delay:${j * 25}ms"><rect x="${x - cw / 2 - 6 * k}" y="${y - ch / 2 - 8 * k}" width="${cw + 12 * k}" height="${ch + 16 * k}" fill="transparent"/>`;
+    if (mine || sel) s += `<rect x="${x - cw / 2 - 2.6 * k}" y="${y - ch / 2 - 2.6 * k}" width="${cw + 5.2 * k}" height="${ch + 5.2 * k}" rx="${rx + 2.6 * k}" fill="none" stroke="#fff" stroke-width="${(sel ? 2.2 : 1.6) * k}"/>`;
+    if (q.up === false && st.published && q.g != null && !q.tick) s += `<rect x="${x - cw / 2 - 2.6 * k}" y="${y - ch / 2 - 2.6 * k}" width="${cw + 5.2 * k}" height="${ch + 5.2 * k}" rx="${rx + 2.6 * k}" fill="none" stroke="#ffb020" stroke-width="${1.8 * k}" stroke-dasharray="${3 * k} ${2 * k}"/>`;
+    s += `<rect class="face" x="${x - cw / 2}" y="${y - ch / 2}" width="${cw}" height="${ch}" rx="${rx}" fill="${fill}" stroke="${stroke}" stroke-width="${1.2 * k}" ${q.g == null && q.o == null ? `stroke-dasharray="${2.5 * k} ${2 * k}"` : ''}/>`;
+    if (q.g != null && text) s += `<text x="${x}" y="${y + fs * 0.36}" text-anchor="middle" font-size="${fs}" font-weight="600" fill="${darkInk(q.c) ? '#fff' : '#16141c'}">${GR[q.g]}</text>`;
+    if (q.tick && (st.mode === 'check' || q.up)) { const tx = x + cw / 2, ty = y - ch / 2; s += `<circle cx="${tx}" cy="${ty}" r="${5 * k}" fill="#f2f2f3" stroke="#121214" stroke-width="${k}"/><path d="M${tx - 2.4 * k} ${ty}l${1.7 * k} ${1.7 * k} ${3 * k} -${3.2 * k}" fill="none" stroke="#121214" stroke-width="${1.4 * k}" stroke-linecap="round"/>`; }
+    s += '</g>';
+  });
   return s;
 }
-function chip(id, i, k) {
-  const q = Z[id].spots[i], sel = st.sel && st.sel.w === id && st.sel.i === i, lift = st.lift && st.lift.w === id && st.lift.i === i;
-  const set = q.g != null, cw = (set ? 28 : 21) * k, ch = (set ? 19 : 14) * k, rx = (set ? 6 : 5) * k, x = q.x, y = q.y;
-  let s = `<g data-spot="${id}:${i}" class="${st.born === id ? 'born' : ''} ${lift ? 'lift' : ''}" style="cursor:pointer;animation-delay:${i * 30}ms"><rect x="${x - 17 * k}" y="${y - 15 * k}" width="${34 * k}" height="${30 * k}" fill="transparent"/>`;
-  const ring = sel ? '#f2f2f3' : '#121214', rw = (sel ? 2.4 : 1.4) * k;
-  s += `<rect x="${x - cw / 2 - rw}" y="${y - ch / 2 - rw}" width="${cw + 2 * rw}" height="${ch + 2 * rw}" rx="${rx + rw}" fill="${ring}"/>`;
-  if (set) {
-    const dark = q.c === 'black' || q.c === 'purple';
-    s += `<rect x="${x - cw / 2}" y="${y - ch / 2}" width="${cw}" height="${ch}" rx="${rx}" fill="${C[q.c]}"/>${q.c === 'black' ? `<rect x="${x - cw / 2 + 0.7 * k}" y="${y - ch / 2 + 0.7 * k}" width="${cw - 1.4 * k}" height="${ch - 1.4 * k}" rx="${rx}" fill="none" stroke="rgb(255 255 255 / .6)" stroke-width="${1.1 * k}"/>` : ''}<text x="${x}" y="${y + 4.2 * k}" text-anchor="middle" font-size="${11.5 * k}" font-weight="650" fill="${dark ? '#fff' : '#16141c'}">${GR[q.g]}</text>`;
-    if (q.done) s += `<circle cx="${x + cw / 2}" cy="${y - ch / 2}" r="${4.6 * k}" fill="#f2f2f3" stroke="#121214" stroke-width="${1 * k}"/><path d="M${x + cw / 2 - 2.2 * k} ${y - ch / 2}l${1.6 * k} ${1.6 * k} ${2.8 * k} -${3 * k}" fill="none" stroke="#121214" stroke-width="${1.3 * k}" stroke-linecap="round"/>`;
-  } else s += `<rect x="${x - cw / 2}" y="${y - ch / 2}" width="${cw}" height="${ch}" rx="${rx}" fill="${q.o == null ? '#2a2a31' : '#43434c'}"/>`;
-  return s + '</g>';
-}
 
-// ---- docks and sheets ----
-const ini = (id) => { const os = [...new Set(Z[id].spots.map((q) => q.o).filter((o) => o != null))]; return `<span class="ini">${os.map((o) => `<i style="background:${S[o][1]}">${S[o][0]}</i>`).join('')}</span>`; };
-function curveHTML(b) {
-  const top = 11, mx = Math.max(...b.plan.slice(0, top).map((v, g) => Math.max(v, b.set[g])), 1), H = 60;
-  return `<div class="curve" role="group" aria-label="Grades: set against still needed">${GR.slice(0, top).map((g, i) => {
-    const need = b.left[i], over = b.over[i], th = Math.max(3, (b.plan[i] / mx) * H), fh = (Math.min(b.set[i], b.plan[i]) / mx) * H, oh = (over / mx) * H;
-    return `<div class="col ${over ? 'over' : ''}" aria-label="${g}: ${b.set[i]} set of ${b.plan[i]}"><span class="num">${over ? '+' + over : need || ''}</span><span class="stack" style="height:${H}px">${oh ? `<span class="ov" style="height:${oh}px"></span>` : ''}<span class="trk" style="height:${th}px"><span class="fil" style="height:${fh}px"></span></span></span><span class="gx">${g}</span></div>`;
-  }).join('')}</div><div class="key"><span><i class="k1"></i>Set</span><span><i class="k2"></i>Still needed (number above)</span>${b.over.some((v) => v) ? '<span><i class="k3"></i>Over plan</span>' : ''}</div>`;
+// ---- the glass on top ----
+function seg() { return st.focus ? '' : `<div class="gl seg" role="group" aria-label="Part of the day">${['strip', 'set', 'check'].map((m) => `<button data-mode="${m}" aria-pressed="${st.mode === m}">${cap1(m)}</button>`).join('')}</div>`; }
+function backBtn() {
+  if (!st.focus) return ''; const z = Z[st.focus], open = z.spots.filter((q) => q.o == null).length;
+  const sub = z.state === 'live' && !z.spots.length ? `up ${ageOf(st.focus)} weeks` : st.mode === 'check' ? `${z.spots.filter((q) => q.tick).length} of ${z.spots.filter((q) => q.g != null).length} ticked` : open ? `${open} open` : `${z.spots.filter((q) => q.g != null).length} of ${z.spots.length} set`;
+  return `<button class="gl back" data-back aria-label="Back to the gym"><span>‹ ${byId[st.focus].name}</span><small>${sub}</small></button>`;
 }
-function tray() {
-  const { w, i } = st.sel, q = Z[w].spots[i], b = bank();
-  const range = st.high ? [11, 12, 13] : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-  const gb = (g) => { const left = b.left[g] + (q.g === g ? 1 : 0); return `<button data-g="${g}" class="${q.g === g ? 'on' : ''} ${left ? '' : 'none'}" aria-label="${GR[g]}${left ? `, ${left} left in the bank` : ''}">${GR[g]}${left ? `<b>${left}</b>` : ''}</button>`; };
-  const sw = (c) => `<button class="sw ${c === 'black' ? 'blk' : ''} ${q.c === c ? 'on' : ''}" style="background:${C[c]}" data-c="${c}" aria-label="${c}"></button>`;
-  const w2 = warmAt(w, i);
-  const line = q.g != null && b.over[q.g] ? `<span class="over">${GR[q.g]}: ${b.over[q.g]} over plan, fine</span>` : w2.length ? `<span class="over">${cap(q.c)} next to ${w2[0].c}: both warm</span>` : `<span>${q.g == null ? 'Numbers are what the bank still needs' : 'Hold it to slide it'}</span>`;
-  return `<div class="dock g"><div class="gr">${range.map(gb).join('')}<button class="more" data-high>${st.high ? 'V0–10' : 'V11+'}</button></div>
-    <div class="cr">${WARM.map(sw).join('')}<span style="width:4px"></span>${COOL.map(sw).join('')}${NEUT.map(sw).join('')}</div>
-    <div class="cap">${line}<span class="acts">${q.g != null ? `<button data-done>${q.done ? 'Not done' : 'Done'}</button>` : ''}<button data-give>Give back</button></span></div></div>`;
+function bankPanel() {
+  const b = bank(), selS = st.sel ? Z[st.sel.w].spots[st.sel.i] : null, need = sum(b.left), over = sum(b.over);
+  const hdL = `<span>${need} still needed${over ? ` · <span class="amb">${over} over plan</span>` : ''}</span>`;
+  const hdR = selS ? `<button data-give>Give back</button>` : st.mode === 'check' ? `<span style="color:#c9c8cf">${all().filter((x) => x.s.tick).length} ticked</span>` : '';
+  const cols = GR.map((g, i) => {
+    const tiles = []; const cs = [...b.cols[i]].sort((a, c) => ORDER.indexOf(a) - ORDER.indexOf(c));
+    cs.forEach((c, j) => tiles.push(`<i class="${j >= b.plan[i] ? 'ovr' : ''} ${c === 'black' ? 'blk' : ''}" style="background:${C[c]}"></i>`));
+    for (let j = 0; j < b.left[i]; j++) tiles.push('<i class="need"></i>');
+    const empty = !b.plan[i] && !b.set[i];
+    return `<button class="col ${empty ? 'dim' : ''} ${selS && selS.g === i ? 'on' : ''}" data-g="${i}" ${selS ? '' : 'tabindex="-1"'} aria-label="${g}: ${b.set[i]} set, ${b.left[i]} still needed${b.over[i] ? `, ${b.over[i]} over plan` : ''}"><span class="stk">${tiles.slice(0, 8).join('')}</span><span>${g}</span></button>`;
+  }).join('');
+  const sws = selS ? `<div class="sws">${ORDER.map((c, j) => `${j === 4 || j === 7 ? '<span style="width:4px"></span>' : ''}<button class="sw ${c === 'black' ? 'blk' : ''} ${selS.c === c ? 'on' : ''}" style="background:${C[c]}" data-c="${c}" aria-label="${c}"></button>`).join('')}</div>` : '';
+  return `<div class="panel bank" id="bank"><div class="hd">${hdL}${hdR}</div><div class="cols">${cols}</div>${sws}</div>`;
 }
-function zoneDock(id) {
-  const z = Z[id], b = bank();
-  if (z.state === 'live') {
-    if (st.confirm === id) return `<div class="dock g"><div class="zt"><div><h3>Holds all off ${byId[id].name}?</h3><p>${z.old.length} climbs leave the map and the zone opens for setting.</p></div></div><div class="two"><button class="cta sec" data-cancel>Not yet</button><button class="cta" data-strip="${id}">Strip ${z.old.length}</button></div></div>`;
-    const fills = z.spots.length ? ` · ${z.spots.length} fill-in` : '';
-    return `<div class="dock g"><div class="zt"><div><h3>${byId[id].name}</h3><p>${z.old.length} climbs · up ${ageOf(id)} weeks${fills}</p></div>${ini(id)}</div><div class="two"><button class="cta sec" data-ask="${id}">Strip</button><button class="cta ${scene === 'morning' ? 'sec' : ''}" data-fill="${id}">Add a boulder</button></div></div>`;
+function bottom() {
+  if (st.mode === 'strip') {
+    const n = [...st.pick].reduce((a, id) => a + Z[id].old.length, 0);
+    return `<p class="cap" style="bottom:72px">${st.pick.size ? 'Oldest walls first, enough for 8 setters. Tap a wall to add or remove it.' : 'Tap the walls whose holds are off.'}</p>${st.pick.size ? `<button class="gl ind main" style="bottom:14px" data-strip>Strip ${st.pick.size} wall${st.pick.size > 1 ? 's' : ''} · ${n} climbs</button>` : ''}`;
   }
-  const mine = z.spots.filter((q) => q.o === 0), open = z.spots.filter((q) => q.o == null).length;
-  const warm = z.spots.findIndex((q, i) => warmAt(id, i).length && i < z.spots.length - 1 && WARM.includes(z.spots[i + 1]?.c));
-  return `<div class="dock g"><div class="zt"><div><h3>${byId[id].name}</h3><p>${open} open of ${z.spots.length}${mine.length ? ` · yours ${mine.filter((q) => q.g != null).length} of ${mine.length} set` : ''}</p></div>${ini(id)}</div>
-    ${warm >= 0 ? `<p class="note"><span class="dotw"></span>${cap(z.spots[warm].c)} next to ${z.spots[warm + 1].c}: both warm</p>` : ''}
-    ${mine.length ? `<p class="small">Tap one of yours to set it. Hold one, then slide it to move or swap.</p>` : ''}
-    <div class="two">${open ? `<button class="cta ${mine.length ? 'sec' : ''}" data-take="${id}">${mine.length ? 'Take four more' : 'Take four'}</button><button class="cta sec" data-one="${id}">Take one</button>` : ''}</div></div>`;
-}
-function stripSheet() {
-  const rows = [...W].sort((a, b) => ageOf(b.id) - ageOf(a.id)).filter((w) => Z[w.id].state === 'live');
-  const n = [...st.pick].reduce((a, id) => a + byId[id].pins.length, 0);
-  return `<div class="sheet" role="dialog" aria-label="Strip zones"><div class="grab"></div><h3>Strip zones</h3><p class="lead">Once the holds are off. Oldest first; the ticked ones cover ${CREW} setters × ${PER}.</p>
-    ${rows.map((w) => `<button class="rowz" data-pick="${w.id}"><span class="ck ${st.pick.has(w.id) ? 'on' : ''}">${st.pick.has(w.id) ? '✓' : ''}</span><span class="nm">${w.name}<small>${w.pins.length} climbs · up ${ageOf(w.id)} weeks</small></span></button>`).join('')}
-    <div class="stick"><button class="cta" data-stripall ${st.pick.size ? '' : 'disabled'}>Strip ${st.pick.size} zone${st.pick.size === 1 ? '' : 's'} · ${n} climbs</button><p class="small" style="text-align:center">${n} spots open for a crew of ${CREW} (about ${CREW * PER})</p></div></div>`;
-}
-function bankSheet() {
-  const b = bank();
-  return `<div class="sheet" role="dialog" aria-label="Bank"><div class="grab"></div><h3>Today’s bank</h3><p class="lead">What the gym is short of against its curve, counting every live climb. Last week’s kept V5 is why there is an extra V6 here.</p>
-    <div class="sum"><b>${sumOf(b.set)}</b><span>set of ${sumOf(b.plan)} · ${sumOf(b.left)} still needed${sumOf(b.over) ? ` · ${sumOf(b.over)} over` : ''}</span></div>${curveHTML(b)}
-    <p class="small">V11 to V13: ${[11, 12, 13].map((g) => `${GR[g]} ${b.set[g]}/${b.plan[g]}`).join(' · ')}</p><button class="cta sec" data-close>Close</button></div>`;
-}
-function daySheet() {
-  const b = bank(), set = all().filter((x) => x.s.g != null), open = all().filter((x) => x.s.g == null), todo = set.filter((x) => !x.s.done && !x.s.up);
-  const warmPairs = today().flatMap((id) => Z[id].spots.map((q, i) => [id, i]).filter(([id, i]) => i < Z[id].spots.length - 1 && WARM.includes(Z[id].spots[i].c) && WARM.includes(Z[id].spots[i + 1].c)));
-  const row = ({ w, i, s }, act) => `<div class="rowz"><span class="chip" style="background:${C[s.c]};color:${s.c === 'black' || s.c === 'purple' ? '#fff' : '#16141c'};${s.c === 'black' ? 'box-shadow:inset 0 0 0 1.2px rgb(255 255 255/.6)' : ''}">${GR[s.g]}</span><span class="nm">${byId[w].name}${s.fill ? ' · fill-in' : ''}<small>${S[s.o][2]}</small></span>${act}</div>`;
-  if (st.published) {
-    const held = st.held.filter((x) => !x.s.up);
-    return `<div class="sheet" role="dialog" aria-label="Day check"><div class="grab"></div><h3>Published</h3><p class="lead">${st.published} boulders are live for climbers.</p>
-      ${held.length ? `<p class="sec-h">Held back · ${held.length}</p><p class="small" style="margin-top:0">Each setter and the head setters were told. They get a reminder every morning until it goes up.</p>${held.map((x) => row(x, x.s.done ? `<button class="text" data-up="${x.w}:${x.i}">Put it up</button>` : `<button class="ck" data-tick="${x.w}:${x.i}" aria-label="Tick off"></button>`)).join('')}` : '<p class="small">Nothing held back. The whole set is confirmed.</p>'}
-      <button class="cta sec" data-close>Close</button></div>`;
+  let h = bankPanel();
+  if (st.mode === 'check') {
+    const ready = all().filter((x) => x.s.g != null && x.s.tick && !x.s.up).length, held = all().filter((x) => x.s.g != null && !x.s.tick).length;
+    h = h.replace('class="panel bank"', 'class="panel bank" style="bottom:72px"');
+    if (ready) h += `<button class="gl ind main" style="bottom:14px" data-publish>${st.published ? `Put up ${ready}` : `Publish ${ready}`}</button>`;
+    else if (st.published) h += `<p class="cap" style="bottom:16px">${held ? `${held} held back. Their setters and the head setters get a reminder each morning.` : 'Everything is up.'}</p>`;
   }
-  const zones = today().filter((id) => Z[id].spots.some((q) => q.g != null && !q.done));
-  return `<div class="sheet" role="dialog" aria-label="Day check"><div class="grab"></div><h3>Today</h3>
-    <div class="sum"><b>${set.length}</b><span>set of ${sumOf(b.plan)} · ${set.length - todo.length} ticked off</span></div>
-    ${todo.length ? `<p class="sec-h">Not ticked off · ${todo.length}</p>${zones.map((id) => { const xs = todo.filter((x) => x.w === id); return xs.map((x) => row(x, `<button class="ck" data-tick="${x.w}:${x.i}" aria-label="Tick off"></button>`)).join('') + (xs.length > 1 ? `<button class="text" data-tickzone="${id}">Tick all ${xs.length} on ${byId[id].name}</button>` : ''); }).join('')}` : '<p class="sec-h">Every boulder is ticked off</p>'}
-    <p class="sec-h">Worth a look</p><div class="lines">
-      <p>${open.length ? `${open.length} empty spot${open.length > 1 ? 's' : ''}, dropped when you publish` : 'No empty spots'}</p>
-      <p>${b.left.some((v) => v) ? `Short: ${b.left.map((v, g) => (v ? `${GR[g]} ${v}` : '')).filter(Boolean).join(', ')}` : 'Curve covered'}${b.over.some((v) => v) ? ` · Over: ${b.over.map((v, g) => (v ? `${GR[g]} +${v}` : '')).filter(Boolean).join(', ')}` : ''}</p>
-      ${warmPairs.length ? `<p><span class="dotw"></span>${warmPairs.length} warm pair${warmPairs.length > 1 ? 's' : ''} side by side</p>` : ''}</div>
-    ${curveHTML(b)}
-    <div class="stick"><button class="cta" data-publish>Publish day${todo.length ? ` · ${set.length - todo.length} ticked` : ''}</button>${todo.length ? `<p class="small" style="text-align:center">The ${todo.length} not ticked off are held back, not lost.</p>` : ''}</div></div>`;
+  return h;
 }
-function dock() {
-  if (st.sheet === 'strip') return stripSheet();
-  if (st.sheet === 'bank') return bankSheet();
-  if (st.sheet === 'day') return daySheet();
-  if (st.sel) return tray();
-  if (st.focus) return zoneDock(st.focus);
-  const msg = st.msg || (scene === 'morning' ? (today().length ? 'Tap a zone to open it' : 'Holds off? Strip zones, top right') : 'Tap a zone to open it');
-  return `<div class="hint g">${msg}</div>`;
+function floatBtn() {
+  if (!st.focus || st.sel) return '';
+  const z = Z[st.focus], open = z.spots.filter((q) => q.o == null).length;
+  if (st.mode === 'set' && z.state === 'stripped' && open) return `<button class="gl float" data-take>Take ${Math.min(PER, open)}</button>`;
+  if (st.mode === 'set' && z.state === 'live') return `<button class="gl float" data-fill>Add a boulder</button>`;
+  const un = z.spots.filter((q) => q.g != null && !q.tick).length;
+  if (st.mode === 'check' && un) return `<button class="gl float" data-tickall>Tick all ${un}</button>`;
+  return '';
 }
-function header() {
-  const b = bank();
-  const left = st.focus ? `<button class="pill g" data-back>‹ ${scene === 'end' ? 'Today' : 'Gym'}</button>` : `<button class="pill g" data-day>Today${today().length ? ` <small>${all().filter((x) => x.s.g != null).length}/${sumOf(b.plan)}</small>` : ''}</button>`;
-  const right = scene === 'morning' && !today().length ? `<button class="pill g" data-openstrip>Strip zones</button>` : `<button class="pill g" data-bank>Bank <small>${sumOf(b.left)} left</small></button>`;
-  return `<div class="hdr">${left}${right}</div>`;
+function pins() {
+  if (st.focus) return '';
+  const ids = st.mode === 'strip' ? W.map((w) => w.id).filter((id) => st.pick.has(id) || Z[id].state === 'stripped') : today();
+  const P = ids.map((id) => { const [x, y] = toPx(...PATH[id].mid); return { id, x, y: y - 14 }; });
+  for (let it = 0; it < 30; it++) for (const a of P) for (const b of P) { if (a === b) continue; const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.1; if (d < 58) { const m = (58 - d) / 2; a.x -= (dx / d) * m; a.y -= (dy / d) * m; b.x += (dx / d) * m; b.y += (dy / d) * m; } }
+  return P.map(({ id, x, y }) => {
+    const z = Z[id], set = z.spots.filter((q) => q.g != null);
+    let n = '', amb = false, on = false;
+    if (st.mode === 'strip') { on = st.pick.has(id); n = on ? `${ageOf(id)} wk` : 'stripped'; }
+    else if (st.mode === 'set') n = z.state === 'live' ? 'fill-in' : `${set.length}/${z.spots.length}`;
+    else { const held = st.published && set.some((q) => !q.tick); n = held ? `${set.filter((q) => !q.tick).length} held` : `${set.filter((q) => q.tick).length}/${set.length} ✓`; amb = held; }
+    return `<button class="gl pin ${on ? 'on' : ''}" data-pin="${id}" style="left:${x}px;top:${y}px" aria-label="${byId[id].name}">${num(id)}<span class="n ${amb ? 'amb' : ''}">${n}</span></button>`;
+  }).join('');
 }
 
 // ---- render ----
-const phone = document.getElementById('phone'), notes = document.getElementById('notes'), seg = document.getElementById('scenes');
-function bottomFor() { return st.sheet ? 0.62 * phone.clientHeight : st.sel ? 200 : st.focus ? 190 : 70; }
-function target(pw, ph) { const ids = st.focus ? [st.focus] : scene === 'morning' || !today().length ? gymIds() : today(); return frame(ids, pw, ph, bottomFor()); }
 function render() {
-  const pw = phone.clientWidth, ph = phone.clientHeight;
-  seg.innerHTML = SCENES.map(([id, n]) => `<button data-scene="${id}" aria-pressed="${id === scene}">${n}</button>`).join('');
-  const sc = SCENES.find((x) => x[0] === scene);
-  notes.innerHTML = `<h2>${sc[2]}</h2><ol>${sc[3].map((t) => `<li>${t}</li>`).join('')}</ol><p class="k">${sc[4]}</p>
-    <h2 style="margin-top:24px">Every gesture answers</h2><p>Tap anything for what you can do with it. Press and hold a boulder, a spot or a wall for what it is; keep holding and slide to move one of yours. Nothing is refused: the curve, warm pairs and empty spots are shown, never enforced.</p>
-    <p class="k">Sample crew and grades. Walls and climb positions are Silver Street’s. Your initials badge is “You”.</p>`;
-  phone.innerHTML = mapSVG({ vb: target(pw, ph), pw, ph }) + header() + dock() + (st.toast ? `<div class="toast">${st.toast}</div>` : '');
-  glide();
+  if (st.mode !== 'strip' && st.sel && Z[st.sel.w].spots[st.sel.i]?.o !== 0) st.sel = null;
+  vb = vb ?? [0, 0, 1, 1];
+  phone.innerHTML = mapSVG() + seg() + backBtn() + bottom() + floatBtn() + (st.toast ? `<div class="gl toast">${st.toast}</div>` : '') + bubbleHTML();
+  const bk = document.getElementById('bank'), btm = st.mode === 'strip' ? 96 : (bk ? phone.clientHeight - bk.offsetTop : 80);
+  const fl = phone.querySelector('.float'); if (fl) fl.style.bottom = btm + 12 + 'px';
+  const key = st.mode + '|' + st.focus; if (key !== viewKey) { viewKey = key; userVB = null; }
+  vb = userVB ?? fit(box(), st.focus ? 70 : 64, btm + (st.focus ? 64 : 8)); glide(); placePins();
 }
+function placePins() { phone.querySelectorAll('.pin').forEach((p) => p.remove()); phone.insertAdjacentHTML('beforeend', pins()); }
 function glide() {
-  const svg = document.getElementById('map'); if (!svg) return;
-  const tgt = target(svg.clientWidth, svg.clientHeight), from = cur ?? tgt; cur = tgt;
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches || from.every((v, i) => Math.abs(v - tgt[i]) < 0.5)) return svg.setAttribute('viewBox', tgt.join(' '));
-  const t0 = performance.now(), D = 520, ease = (t) => 1 - (1 - t) ** 3;
-  const step = (now) => { const t = Math.min(1, (now - t0) / D), e = ease(t); svg.setAttribute('viewBox', from.map((v, i) => v + (tgt[i] - v) * e).join(' ')); if (t < 1 && svg.isConnected) requestAnimationFrame(step); };
-  requestAnimationFrame(step);
+  const svg = document.getElementById('map'), from = cur ?? vb, to = vb; cur = to;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || from.every((v, i) => Math.abs(v - to[i]) < 0.5)) { svg.setAttribute('viewBox', to.join(' ')); svg.innerHTML = mapSVG().replace(/^<svg[^>]*>|<\/svg>$/g, ''); return; }
+  const t0 = performance.now(), D = 480, ease = (t) => 1 - (1 - t) ** 3; let raf;
+  const step = (now) => {
+    const t = Math.min(1, (now - t0) / D), e = ease(t); cur = from.map((v, i) => v + (to[i] - v) * e);
+    if (!svg.isConnected) return; svg.setAttribute('viewBox', cur.join(' '));
+    if (t < 1) { placePins(); raf = requestAnimationFrame(step); } else { cur = to; svg.innerHTML = mapSVG().replace(/^<svg[^>]*>|<\/svg>$/g, ''); placePins(); }
+  };
+  raf = requestAnimationFrame(step);
 }
-let toastT; const toast = (t) => { st.toast = t; clearTimeout(toastT); toastT = setTimeout(() => { st.toast = ''; render(); }, 2400); };
+let toastT; const toast = (t) => { st.toast = t; clearTimeout(toastT); toastT = setTimeout(() => { st.toast = ''; phone.querySelector('.toast')?.remove(); }, 2400); };
+function bubbleHTML() { if (!st.bubble) return ''; const [x, y] = st.bubble.at; return `<div class="gl bubble" style="left:${x}px;top:${y}px">${st.bubble.html}</div>`; }
+let bubT; function bubble(el, html, ms) { const r = el.getBoundingClientRect(), p = phone.getBoundingClientRect(); st.bubble = { at: [r.left + r.width / 2 - p.left, r.top - p.top + 8], html }; phone.querySelector('.bubble')?.remove(); phone.insertAdjacentHTML('beforeend', bubbleHTML()); clearTimeout(bubT); if (ms) bubT = setTimeout(hideBubble, ms); navigator.vibrate?.(8); }
+function hideBubble() { st.bubble = null; phone.querySelector('.bubble')?.remove(); }
+function aboutWall(id) { const z = Z[id]; return `<b>${byId[id].name}</b> <span>· ${z.state === 'live' ? `${z.old.length} climbs · up ${ageOf(id)} weeks` : `${z.spots.filter((q) => q.o == null).length} open of ${z.spots.length}`}</span>`; }
+function aboutSpot(w, i) { const q = Z[w].spots[i]; return `<b>${q.g != null ? `${GR[q.g]} ${cap1(q.c)}` : q.o == null ? 'Open spot' : 'Not set yet'}</b> <span>· ${q.o == null ? 'nobody yet' : q.o === 0 ? 'yours' : S[q.o]}${q.fill ? ' · fill-in' : ''}${q.tick ? ' · ticked' : ''}</span>`; }
 
 // ---- actions ----
-function takeFour(id) { const open = Z[id].spots.map((q, i) => (q.o == null ? i : -1)).filter((i) => i >= 0).slice(0, PER); open.forEach((i) => (Z[id].spots[i].o = 0)); st.focus = id; toast(`Took ${open.length} spots on ${byId[id].name}`); }
-function takeOne(id, i) { const j = i ?? Z[id].spots.findIndex((q) => q.o == null); if (j < 0) return; Z[id].spots[j].o = 0; st.focus = id; st.sel = { w: id, i: j }; }
-function doStrip(ids) {
-  st.gone = ids.length === 1 ? ids[0] : null; st.confirm = null; render();
-  setTimeout(() => { ids.forEach(strip); st.gone = null; st.born = ids.length === 1 ? ids[0] : null; st.sheet = null; st.pick = new Set(); toast(`Stripped ${ids.length} zone${ids.length > 1 ? 's' : ''}. ${ids.reduce((n, id) => n + Z[id].spots.length, 0)} spots open`); render(); setTimeout(() => (st.born = null), 900); }, ids.length === 1 ? 480 : 0);
+function setMode(m) {
+  st.mode = m; st.focus = null; st.sel = null; st.published = m === 'check' ? st.published : st.published;
+  if (m === 'set') seedSet(); if (m === 'check') seedCheck();
 }
-function fillIn(id) {
-  const z = Z[id], i = Math.max(1, Math.floor(z.old.length / 2)), a = z.old[i - 1], b = z.old[i];
-  z.spots.push({ ...P(0, (a.x + b.x) / 2, (a.y + b.y) / 2 - 1), fill: true }); st.sel = { w: id, i: z.spots.length - 1 }; st.focus = id;
+function doStrip() {
+  const ids = [...st.pick], n = ids.reduce((a, id) => a + Z[id].old.length, 0);
+  ids.forEach(strip); st.pick = new Set(); st.mode = 'set'; seedSet(); toast(`Stripped ${ids.length} walls · ${n} spots open`);
 }
-function giveBack(w, i) {
-  const z = Z[w];
-  if (z.spots[i].fill) z.spots.splice(i, 1); else Object.assign(z.spots[i], { o: null, g: null, c: null, done: false });
-  st.sel = null; toast('Given back. Its grade is back in the bank');
-}
-document.addEventListener('click', (e) => {
-  if (suppress) { suppress = false; if (!e.target.closest('.card [data-act]')) return; }
-  const act = e.target.closest('[data-act]');
-  if (act) { const [k, w, i] = act.dataset.act.split(':'); document.querySelector('.card')?.remove();
-    if (k === 'one') takeOne(w, i != null ? +i : undefined); else if (k === 'four') takeFour(w); else if (k === 'edit') { st.focus = w; st.sel = { w, i: +i }; } else if (k === 'give') giveBack(w, +i); else if (k === 'zoom') { st.focus = w; st.sel = null; } else if (k === 'strip') { st.focus = w; st.confirm = w; } else if (k === 'fill') fillIn(w);
-    render(); return; }
-  const el = e.target.closest('[data-scene],[data-wall],[data-spot],[data-g],[data-c],[data-high],[data-give],[data-done],[data-take],[data-one],[data-ask],[data-cancel],[data-strip],[data-fill],[data-openstrip],[data-pick],[data-stripall],[data-bank],[data-day],[data-close],[data-back],[data-tick],[data-tickzone],[data-publish],[data-up]');
-  if (!el) { if (e.target.closest('#phone') && !e.target.closest('.sheet,.dock')) { if (st.sel) st.sel = null; else if (st.focus && !e.target.closest('svg [data-wall]')) { st.focus = null; st.confirm = null; } render(); } return; }
-  const d = el.dataset; st.msg = '';
-  if (d.scene) { history.replaceState(null, '', '#' + d.scene); setScene(d.scene); }
-  else if (d.wall) { if (st.sheet === 'strip') { st.pick.has(d.wall) ? st.pick.delete(d.wall) : st.pick.add(d.wall); } else { st.focus = d.wall; st.sel = null; st.confirm = null; st.sheet = null; } }
-  else if (d.spot) tapSpot(...d.spot.split(':'));
-  else if (d.g != null && st.sel) { const q = Z[st.sel.w].spots[st.sel.i]; q.g = +d.g; if (!q.c) { st.msg = ''; } }
-  else if (d.c && st.sel) { const { w, i } = st.sel, q = Z[w].spots[i]; q.c = d.c; if (q.g == null) q.g = shortest(bank()); st.sel = null; st.high = false; const w2 = warmAt(w, i); toast(w2.length ? `${cap(q.c)} next to ${w2[0].c}: both warm` : `${GR[q.g]} ${q.c} set`); }
-  else if (d.high !== undefined) st.high = !st.high;
-  else if (d.give !== undefined && st.sel) giveBack(st.sel.w, st.sel.i);
-  else if (d.done !== undefined && st.sel) { const q = Z[st.sel.w].spots[st.sel.i]; q.done = !q.done; st.sel = null; toast(q.done ? 'Ticked off' : 'Not done'); }
-  else if (d.take) takeFour(d.take);
-  else if (d.one) takeOne(d.one);
-  else if (d.ask) st.confirm = d.ask;
-  else if (d.cancel !== undefined) st.confirm = null;
-  else if (d.strip) return doStrip([d.strip]);
-  else if (d.fill) fillIn(d.fill);
-  else if (d.openstrip !== undefined) { st.sheet = 'strip'; st.focus = null; if (!st.pick.size) suggest(); }
-  else if (d.pick) st.pick.has(d.pick) ? st.pick.delete(d.pick) : st.pick.add(d.pick);
-  else if (d.stripall !== undefined) return doStrip([...st.pick]);
-  else if (d.bank !== undefined) { st.sheet = st.sheet === 'bank' ? null : 'bank'; st.sel = null; }
-  else if (d.day !== undefined) { st.sheet = st.sheet === 'day' ? null : 'day'; st.sel = null; st.focus = null; }
-  else if (d.close !== undefined) st.sheet = null;
-  else if (d.back !== undefined) { st.focus = null; st.sel = null; st.confirm = null; }
-  else if (d.tick) { const [w, i] = d.tick.split(':'); Z[w].spots[+i].done = true; }
-  else if (d.tickzone) Z[d.tickzone].spots.forEach((q) => q.g != null && (q.done = true));
-  else if (d.publish !== undefined) { const set = all().filter((x) => x.s.g != null); set.forEach((x) => { if (x.s.done) x.s.up = true; }); for (const id of today()) Z[id].spots = Z[id].spots.filter((q) => q.g != null); st.published = set.filter((x) => x.s.done).length; st.held = all().filter((x) => !x.s.up); }
-  else if (d.up) { const [w, i] = d.up.split(':'); Z[w].spots[+i].up = true; st.published++; toast(`${GR[Z[w].spots[+i].g]} on ${byId[w].name} is up`); }
+function select(w, i) { st.sel = st.sel && st.sel.w === w && st.sel.i === i ? null : { w, i }; }
+function takeN(id) { const open = Z[id].spots.map((q, i) => (q.o == null ? i : -1)).filter((i) => i >= 0).slice(0, PER); open.forEach((i) => (Z[id].spots[i].o = 0)); toast(`${open.length} spots are yours`); }
+function warmNote(w, i) { const sp = Z[w].spots, q = sp[i]; if (!WARM.includes(q.c)) return ''; const nb = [sp[i - 1], sp[i + 1]].find((x) => x && WARM.includes(x.c)); return nb ? `${cap1(q.c)} next to ${nb.c}: both warm` : ''; }
+phone.addEventListener('click', (e) => {
+  if (suppress) { suppress = false; return; }
+  hideBubble();
+  const el = e.target.closest('[data-mode],[data-back],[data-strip],[data-pin],[data-take],[data-fill],[data-tickall],[data-publish],[data-give],[data-g],[data-c],[data-spot],[data-old],[data-wall]');
+  if (!el) { if (e.target.closest('.panel,.gl')) return; if (st.sel) st.sel = null; else if (st.focus) st.focus = null; return render(); }
+  const d = el.dataset;
+  if (d.mode) setMode(d.mode);
+  else if (d.back !== undefined) { st.focus = null; st.sel = null; }
+  else if (d.strip !== undefined) doStrip();
+  else if (d.pin || d.wall) { const id = d.pin || d.wall;
+    if (st.mode === 'strip') { if (Z[id].state === 'live') st.pick.has(id) ? st.pick.delete(id) : st.pick.add(id); }
+    else if (st.focus === id) { st.sel = null; }
+    else if (st.mode === 'set' || isToday(id)) { st.focus = id; st.sel = null; st.born = null; } }
+  else if (d.take !== undefined) takeN(st.focus);
+  else if (d.fill !== undefined) { const i = addFill(st.focus, 0); st.sel = { w: st.focus, i }; }
+  else if (d.tickall !== undefined) Z[st.focus].spots.forEach((q) => q.g != null && (q.tick = true));
+  else if (d.publish !== undefined) { const up = all().filter((x) => x.s.g != null && x.s.tick && !x.s.up); up.forEach((x) => (x.s.up = true)); const was = st.published; st.published = true; for (const id of today()) Z[id].spots = Z[id].spots.filter((q) => q.g != null); const held = all().filter((x) => !x.s.tick).length; toast(was ? `${up.length} more up` : `${up.length} live${held ? ` · ${held} held back` : ''}`); st.focus = null; }
+  else if (d.give !== undefined && st.sel) { const { w, i } = st.sel, q = Z[w].spots[i]; if (q.fill) Z[w].spots.splice(i, 1); else Object.assign(q, { o: null, g: null, c: null, tick: false }); st.sel = null; toast('Given back'); }
+  else if (d.g != null && st.sel) Z[st.sel.w].spots[st.sel.i].g = +d.g;
+  else if (d.c && st.sel) { const { w, i } = st.sel, q = Z[w].spots[i]; q.c = d.c; if (q.g == null) q.g = shortest(bank()); st.sel = null; toast(warmNote(w, i) || `${GR[q.g]} ${q.c}`); }
+  else if (d.spot) { const [w, i] = d.spot.split(':'), q = Z[w].spots[+i];
+    if (st.mode === 'check') { if (q.g != null) q.tick = !q.tick; else return bubble(el, aboutSpot(w, +i), 1400); }
+    else if (q.o == null) { q.o = 0; st.sel = { w, i: +i }; }
+    else if (q.o === 0) select(w, +i);
+    else return bubble(el, aboutSpot(w, +i), 1400); }
+  else if (d.old) return bubble(el, `<b>Up ${ageOf(st.focus)} weeks</b> <span>· stays until this wall is stripped</span>`, 1400);
   render();
 });
-function tapSpot(w, i) {
-  i = +i; const q = Z[w].spots[i];
-  if (q.o == null) { st.msg = ''; st.focus = w; st.sel = null; return toast('Open spot. Take four, or Take one'); }
-  if (q.o !== 0) return toast(`${S[q.o][2]}’s ${q.g != null ? GR[q.g] : 'spot'}`);
-  st.focus = w; st.sel = st.sel && st.sel.w === w && st.sel.i === i ? null : { w, i }; st.high = false;
-}
-// ---- hold for details; keep holding and slide to move one of yours ----
+// ---- hold: what it is; keep holding and slide to move one of yours ----
 let press = null, suppress = false;
-const spotAt = (el) => { const [w, i] = el.dataset.spot.split(':'); return { w, i: +i, s: Z[w].spots[+i] }; };
-function card(el, x, y) {
-  const r = phone.getBoundingClientRect(); let h = '';
-  if (el.dataset.spot) {
-    const { w, i, s } = spotAt(el), z = byId[w], nb = [Z[w].spots[i - 1], Z[w].spots[i + 1]].filter((q) => q && q.c);
-    h = `<b>${s.g != null ? `${GR[s.g]} · ${cap(s.c)}` : 'Empty spot'}</b><p>${z.name} · ${i + 1} of ${Z[w].spots.length}, left to right${s.fill ? ' · fill-in' : ''}</p><p>${s.o == null ? 'Nobody has it yet' : s.o === 0 ? 'Yours' : `${S[s.o][2]}’s`}${nb.length ? ` · next to ${nb.map((q) => q.c).join(' and ')}` : ''}${s.done ? ' · ticked off' : ''}</p>
-      <div class="acts">${s.o == null ? `<button data-act="one:${w}:${i}">Take this one</button><button data-act="four:${w}">Take four</button>` : s.o === 0 ? `<button data-act="edit:${w}:${i}">Grade and colour</button><button data-act="give:${w}:${i}">Give back</button>` : ''}</div>${s.o === 0 && s.g != null ? '<p class="k">Keep holding and slide to move it</p>' : ''}`;
-  } else {
-    const w = el.dataset.wall, z = Z[w];
-    h = `<b>${byId[w].name}</b><p>${z.state === 'live' ? `${z.old.length} live climbs · up ${ageOf(w)} weeks` : `${z.spots.filter((q) => q.o == null).length} open of ${z.spots.length}`}</p><div class="acts">${z.state === 'live' ? `<button data-act="strip:${w}">Strip</button><button data-act="fill:${w}">Add a boulder</button>` : `<button data-act="four:${w}">Take four</button><button data-act="one:${w}">Take one</button>`}<button data-act="zoom:${w}">Zoom in</button></div>`;
-  }
-  const c = document.createElement('div'); c.className = 'card g'; c.innerHTML = h; phone.appendChild(c);
-  const cw = 250; c.style.left = Math.min(Math.max(8, x - r.left - cw / 2), r.width - cw - 8) + 'px'; const above = y - r.top - c.offsetHeight - 30; c.style.top = (above >= 60 ? above : Math.min(y - r.top + 30, r.height - c.offsetHeight - 8)) + 'px';
-  navigator.vibrate?.(10);
-}
 phone.addEventListener('pointerdown', (e) => {
-  if (e.target.closest('.card')) return; document.querySelector('.card')?.remove();
-  const el = e.target.closest('svg [data-spot], svg [data-wall]'); if (!el || st.sheet) return;
+  suppress = false;
+  const g = e.target.closest('.gl'); if (g) glassDown(g, e);
+  const el = e.target.closest('svg [data-spot], svg [data-wall], .pin'); if (!el) return;
   press = { el, x: e.clientX, y: e.clientY, held: false, drag: null };
-  press.t = setTimeout(() => { if (!press) return; press.held = true; suppress = true;
-    if (el.dataset.spot) { const { w, i, s } = spotAt(el); if (s.o === 0 && s.g != null) { st.lift = { w, i }; render(); press.el = document.querySelector(`[data-spot="${w}:${i}"]`); } }
-    card(press.el, e.clientX, e.clientY); }, 450);
+  press.t = setTimeout(() => {
+    if (!press) return; press.held = true; suppress = true;
+    if (el.dataset.spot) { const [w, i] = el.dataset.spot.split(':'), q = Z[w].spots[+i];
+      if (q.o === 0 && q.g != null && st.mode === 'set') { st.lift = { w, i: +i }; st.sel = null; const svg = document.getElementById('map'); svg.innerHTML = mapSVG().replace(/^<svg[^>]*>|<\/svg>$/g, ''); press.el = svg.querySelector(`[data-spot="${w}:${i}"]`); }
+      bubble(press.el, aboutSpot(w, +i)); }
+    else bubble(el, aboutWall(el.dataset.wall || el.dataset.pin));
+  }, 420);
 });
 addEventListener('pointermove', (e) => {
-  if (!press) return;
-  const d = Math.hypot(e.clientX - press.x, e.clientY - press.y);
-  if (!press.held) { if (d > 8) { clearTimeout(press.t); press = null; } return; } // a plain drag is the map's, not a boulder's
-  if (!press.drag && d > 6 && st.lift) {
-    document.querySelector('.card')?.remove(); const s = Z[st.lift.w].spots[st.lift.i];
-    const g = document.createElement('div'); g.className = 'ghost'; g.textContent = GR[s.g]; g.style.background = C[s.c]; g.style.color = s.c === 'black' || s.c === 'purple' ? '#fff' : '#16141c'; document.body.appendChild(g); press.drag = g;
-  }
-  if (press.drag) {
-    e.preventDefault(); press.drag.style.left = e.clientX + 'px'; press.drag.style.top = e.clientY + 'px';
-    document.querySelectorAll('.drop').forEach((x) => x.classList.remove('drop'));
-    document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-spot]')?.classList.add('drop');
-  }
+  if (!press) return; const d = Math.hypot(e.clientX - press.x, e.clientY - press.y);
+  if (!press.held) { if (d > 8) { clearTimeout(press.t); press = null; } return; }
+  if (!press.drag && d > 6 && st.lift) { hideBubble(); const q = Z[st.lift.w].spots[st.lift.i], g = document.createElement('div'); g.className = 'ghost'; g.textContent = GR[q.g]; Object.assign(g.style, { background: C[q.c], color: darkInk(q.c) ? '#fff' : '#16141c', width: '34px', height: '24px' }); document.body.appendChild(g); press.drag = g; }
+  if (press.drag) { e.preventDefault(); press.drag.style.left = e.clientX + 'px'; press.drag.style.top = e.clientY + 'px'; document.querySelectorAll('.drop').forEach((x) => x.classList.remove('drop')); document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-spot]')?.classList.add('drop'); }
 }, { passive: false });
 addEventListener('pointerup', (e) => {
   if (!press) return; clearTimeout(press.t);
   if (press.drag) {
     press.drag.remove(); const tgt = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-spot]'), a = Z[st.lift.w].spots[st.lift.i];
-    if (tgt) {
-      const b = spotAt(tgt);
-      if (b.s === a) {} else if (b.s.o === 0) { [a.g, b.s.g] = [b.s.g, a.g]; [a.c, b.s.c] = [b.s.c, a.c]; [a.done, b.s.done] = [b.s.done, a.done]; toast(a.g != null ? 'Swapped' : 'Moved'); }
-      else if (b.s.o == null) { b.s.o = 0; Object.assign(b.s, { g: a.g, c: a.c, done: a.done }); Object.assign(a, { g: null, c: null, done: false }); toast('Moved. That spot is yours now'); }
-      else toast(`That’s ${S[b.s.o][2]}’s`);
-    }
-    st.lift = null; st.sel = null; press = null; render(); return;
+    if (tgt) { const [w, i] = tgt.dataset.spot.split(':'), b = Z[w].spots[+i];
+      if (b === a) {} else if (b.o === 0) { [a.g, b.g] = [b.g, a.g]; [a.c, b.c] = [b.c, a.c]; toast(a.g != null ? 'Swapped' : 'Moved'); }
+      else if (b.o == null) { b.o = 0; Object.assign(b, { g: a.g, c: a.c }); Object.assign(a, { g: null, c: null }); toast('Moved'); }
+      else toast(`That one is ${S[b.o]}’s`); }
+    st.lift = null; press = null; hideBubble(); render(); return;
   }
-  if (press.held && st.lift) { st.lift = null; render(); }
+  if (press.held) { if (st.lift) { st.lift = null; render(); } setTimeout(hideBubble, 900); }
   press = null;
 });
 addEventListener('pointercancel', () => { if (press) { clearTimeout(press.t); press.drag?.remove(); press = null; st.lift = null; } });
 phone.addEventListener('contextmenu', (e) => e.preventDefault());
-// glass tips toward the finger
-document.addEventListener('pointerdown', (e) => {
-  const g = e.target.closest('.g'); if (!g || g.classList.contains('dock') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const r = g.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5, base = g.classList.contains('hint') ? 'translateX(-50%) ' : '';
-  g.classList.add('press'); g.style.transform = `${base}perspective(500px) rotateY(${x * 10}deg) rotateX(${-y * 8}deg) scale(.97)`;
-  const up = () => { g.classList.remove('press'); g.style.transform = base; removeEventListener('pointerup', up); removeEventListener('pointercancel', up); };
-  addEventListener('pointerup', up); addEventListener('pointercancel', up);
+// ---- the map moves: drag to pan, pinch or scroll to zoom ----
+const fingers = new Map(); let pan = null, redrawT;
+const svgEl = () => document.getElementById('map');
+function setView(v) { cur = vb = userVB = v; svgEl()?.setAttribute('viewBox', v.join(' ')); placePins(); clearTimeout(redrawT); redrawT = setTimeout(() => { const m = svgEl(); if (m) m.innerHTML = mapSVG().replace(/^<svg[^>]*>|<\/svg>$/g, ''); }, 120); }
+function zoomAt(px, py, f) { const v = cur, k = unitsPerPx(), X = v[0] + px * k, Y = v[1] + py * k; f = Math.min(Math.max(v[2] * f, 40), 1500) / v[2]; setView([X - px * k * f, Y - py * k * f, v[2] * f, v[3] * f]); }
+phone.addEventListener('pointerdown', (e) => {
+  if (!e.target.closest('svg.map')) return;
+  const r = phone.getBoundingClientRect(); fingers.set(e.pointerId, [e.clientX - r.left, e.clientY - r.top]);
+  pan = { x: e.clientX, y: e.clientY, v: cur.slice(), moved: false, d0: null };
+  if (fingers.size === 2) { const [a, b] = [...fingers.values()]; pan.d0 = Math.hypot(a[0] - b[0], a[1] - b[1]); pan.mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; pan.w0 = cur[2]; }
 });
-addEventListener('hashchange', () => { const h = location.hash.slice(1); if (SCENES.some((s) => s[0] === h) && h !== scene) { setScene(h); render(); } });
-setScene(scene);
+addEventListener('pointermove', (e) => {
+  if (!pan || (press && press.held)) return;
+  const r = phone.getBoundingClientRect(); if (fingers.has(e.pointerId)) fingers.set(e.pointerId, [e.clientX - r.left, e.clientY - r.top]);
+  if (fingers.size === 2 && pan.d0) { const [a, b] = [...fingers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); zoomAt(pan.mid[0], pan.mid[1], (pan.w0 * pan.d0) / d / cur[2]); pan.moved = true; return; }
+  const dx = e.clientX - pan.x, dy = e.clientY - pan.y; if (!pan.moved && Math.hypot(dx, dy) < 8) return;
+  pan.moved = true; hideBubble(); const k = pan.v[2] / phone.clientWidth; setView([pan.v[0] - dx * k, pan.v[1] - dy * k, pan.v[2], pan.v[3]]);
+});
+addEventListener('pointerup', (e) => { fingers.delete(e.pointerId); if (pan && pan.moved) suppress = true; if (!fingers.size) pan = null; });
+addEventListener('pointercancel', (e) => { fingers.delete(e.pointerId); pan = null; });
+phone.addEventListener('wheel', (e) => { if (!e.target.closest('svg.map')) return; e.preventDefault(); const r = phone.getBoundingClientRect(); zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(e.deltaY * 0.002)); }, { passive: false });
+// glass presses: grows, brightens under the finger, tips toward it, springs back
+function glassDown(g, e) {
+  const r = g.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+  g.style.setProperty('--px', x * 100 + '%'); g.style.setProperty('--py', y * 100 + '%'); g.classList.add('down');
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !g.classList.contains('panel')) g.style.transform = `perspective(500px) rotateY(${(x - 0.5) * 10}deg) rotateX(${-(y - 0.5) * 8}deg) scale(${g.classList.contains('seg') ? 1.03 : 1.08})`;
+  const up = () => { g.classList.remove('down'); g.style.transform = ''; removeEventListener('pointerup', up); removeEventListener('pointercancel', up); };
+  addEventListener('pointerup', up); addEventListener('pointercancel', up);
+}
+fresh();
+const h = location.hash.slice(1); if (h === 'set' || h === 'check') setMode(h);
 new ResizeObserver(() => { cur = null; render(); }).observe(phone);
 }
