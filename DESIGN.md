@@ -25,6 +25,77 @@ How the look was reached, as a working rule: start from references (Apple Maps, 
 - **The radial flick on hold stays the climber's quick log.**
 - **Katy (ropes)** gets the same map built the same way, with taller walls. If Silver Street is scaled for about 15 ft, the Katy monolith is about 50 to 55 ft and the exterior walls about 40 ft. Rope climbs are coloured lines on the wall with a small grade icon each, drawn as a gentle route-like squiggle, not straight verticals. This is a stand-in until real 3D renders exist.
 
+## Core look (2026-12-15)
+
+The one look every screen is built to, climber and setter, signed in and signed out. It is what the glass kit does in code today (`apps/web/src/design/`, `apps/web/src/styles/tokens.css`), written down so a screen is checked against it and not re-decided. Where an older section above says something different, this section wins. Plan: `docs/plan/core-plan.md` section 3.
+
+**Dark only.** No light mode. `:root` sets `color-scheme: dark`.
+
+**Colours**
+- Page `--bg` `#121214`. Surface `--tile` `#1C1C1F` (sections, the 8 px band). Lines `--hair` `#2A2A2E`, `--hair-strong` `#3A3A40`.
+- Text has two levels: `--fg` `#F2F2F3` and `--fg-muted` `#9A99A1`. No third grey.
+- The one main action is indigo: `--indigo` `#7C1FFF` with `--on-accent` white. In code that is `.vekt-cta` and, on the setter side, `.setter-fill` (`--setter-fill`). One per screen. No glow; the setter's fill has a short dark shadow only.
+- Wall colour (`--wall-accent-turquoise`, `-sky`, `-pearl`, via `design/wallAccent.ts`) goes on ticks, checkmarks, stars, the grabber and icons only. Never on a rim, a fill behind words, a heading or a chart.
+- Hold colours show only on `GradeChip` (`design/sheetKit.tsx`).
+- Red `--red` is for rivals and errors.
+
+**Type**
+- Family: Bricolage Grotesque, normal width, everywhere (`--font-sans`). Numbers are tabular.
+- Scale: `.type-title` 28 / 800, `.type-number` 44 / 800 (big numbers on You), `.type-body` 16 / 400, `.type-label` 13 / 600, `.type-caption` 12 / 400. Row text is 15 and 17 for stat values.
+- Titles and big numbers are 800. Everything else is 400 to 600.
+- Words on buttons, tabs and selects are 500, set once in `glass.css`. A button that is a heading (`font-[800]`) keeps its weight.
+- No uppercase eyebrows, no spaced mono labels.
+
+**Glass**
+- Glass is for controls: buttons, round icon buttons, chips, tabs, tiles (`GlassButton`, `Glass`, `GlassTile`, `SheetHeadButton`, `GlassMenu`). Not for page backgrounds and not for cards.
+- Body is clear: `--gk-fill` white 0.03, `--gk-blur` blur 30 / saturate 300% / brightness 0.94 over the map, so it takes on the colour behind it. No grey gradient, no inner shadow, no coloured edge.
+- The specular rim is a 1 px gradient ring (`--gk-edge`), bright at the top left and bottom right. A picked chip is plain white with no rim.
+- Press: the glass tips about 5 degrees toward the finger, scales to 0.97 and lights up under the finger (`design/tilt.ts`, `--gk-finger`). On release it springs back past flat (`--tilt-ease`, `--tilt-ms` 700 ms). Held 350 ms it stands up, grows to 1.14 and opens its menu. A light haptic goes with the press. Reduced motion: no lean or scale; the light stays.
+- Flat glass: inside a sheet or menu (`.vekt-glass-sheet`, `.vekt-glass-menu`) and on setter pages (`.setter-flat`) the fill is 0.07 and blur 14 px, with no lift shadow. The rim stays.
+- Sheets (`GlassSheet`): fill 0.66, blur 40, saturate 220%. Menus: `--gk-menu-*`.
+
+**Buttons**
+- Three steps: main action 48 px (16 px text), ordinary button 44 px, chip 40 px. A way to another list is words and a chevron, no capsule.
+- Shapes: round (44 px, icon only) or pill (`rounded-full`, text). No other radius on a button. No cut corners.
+- The filled action is `.vekt-glass-fill` / `.vekt-cta` shape. Everything else is glass.
+- A screen that draws its own button is a bug. Use the kit.
+
+**Sheets and rows**
+- Sheets follow Apple Maps: grabber, title with one quiet subtitle, one filled action, plain rows, three heights (`small`, `half`, `full`).
+- Content is `SheetRows` and `SheetRow` (50 px, 60 px with a second line): title, quiet value, chevron or check. A pick list is one row per choice, with `checked`.
+- No walls of pills, no cards inside cards, no halftone band. Tags stay as chips, in a `ChipRow`, only when there are a handful.
+- Menus: check on the left for the active item, label, quiet detail, Remix icon at the end, hairlines between rows.
+
+**Icons**
+- Remix Line only (`design/remixIcons.tsx`, `RemixIcon`). Remix Fill only for the active tab. Game marks stay `VektGlyph`. No emoji, no other icon set, no hand-drawn SVG panels.
+
+**Motion**
+- Press: 60 ms in (`--press-ms`). Fades 200 ms (`--fade-ms`). Things that arrive 300 ms (`--move-ms`).
+- Landing: the house spring, `--spring` (k 1000, c 42, about 290 ms, 6% overshoot); in GSAP, `springEase` in `design/spring.ts`.
+- Glass release: `--tilt-ease`, 700 ms. Filled action and chips: 0.97 scale on press.
+- Framer (`motion`): `SPRING_BACK` (520 / 17), `SPRING_IN` (700 / 30) in `design/press.ts`; pages pushed inside a sheet use `SHEET_PAGE_SPRING` (520 / 44). Exits use `--ease-out`.
+- Reduced motion turns off lean, scale and slides.
+
+**Charts**
+- Still open. The setter charts (`SpreadChart`, `GymCurve`, `overview/StatsCharts`) and You's 8-week bars are drawn separately. The intended rule, from the core plan: one style, set and needed bars at the same spacing, labels in `--fg`, one accent bar at most, no wall colour. Check against it, but do not call a chart wrong until the style is fixed.
+
+### Checklist
+
+Answer yes or no for each screen, at 390 px wide. Any "no" is a bug to fix or a reason to change this section.
+
+1. Is the page `--bg` and every surface `--tile`, with no other background colour?
+2. Is all text `--fg` or `--fg-muted`, in Bricolage Grotesque?
+3. Are only titles and big numbers at 800, and button words at 500?
+4. Is there at most one indigo main action, with no glow?
+5. Does wall colour appear only on ticks, stars, checks, the grabber and icons?
+6. Is every button, chip, tab and icon button from the kit (`GlassButton`, `GlassTile`, `.vekt-cta`, `SheetHeadButton`), not drawn on the screen?
+7. Are button heights 48 (main), 44 (ordinary) or 40 (chip), and shapes round or pill only?
+8. Does glass sit on controls only, flat (0.07, no lift) inside sheets and menus?
+9. Does each control tip toward the finger on press and spring back, and does reduced motion drop the lean?
+10. Are lists `SheetRows`, with no wall of pills and no card inside a card?
+11. Are all icons Remix Line, with Fill only on the active tab, and no emoji?
+12. Do the animations use `--spring`, `--tilt-ease` or the named springs, and no new curve?
+
 ## The formula
 
 VEKT is a gamified social territory game for bouldering gyms. **Strava's structure and social proof, KAYA Climb's gym-speed logging and hold/grade clarity, Duolingo's leagues, quests, and celebrations — VEKT's game.** From Duolingo take the mechanics, not the presentation: see "Game feel" (2026-12-03).
