@@ -105,7 +105,7 @@ function Swap({ change }: { change: boolean }) {
 export default function SetterBPreview() {
   const s = param('s') ?? 'kit';
   return (
-    <div data-setter-b-preview={s} className="fixed inset-0 overflow-y-auto bg-[#121214] text-fg">
+    <div data-setter-b-preview={s} className="fixed inset-0 overflow-y-auto bg-[#121214] text-[#F2F2F3]">
       {s === 'kit' && <Kit />}
       {s === 'entry' && <EntrySheet slug="sst" climbId={param('c') ?? ''} onClose={() => undefined} />}
       {s === 'tags' && <Tags />}

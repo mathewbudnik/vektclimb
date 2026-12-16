@@ -185,7 +185,7 @@ function MenuRow({ it, gutter, onPick, i }: { it: MenuItem; gutter: boolean; onP
     >
       {gutter && <span className="grid w-[18px] shrink-0 place-items-center">{it.on && <RemixIcon name="check" className="size-[17px]" />}</span>}
       <span className={`min-w-0 flex-1 truncate ${it.on ? 'font-semibold text-white' : 'text-[#E4E3E8]'}`}>{it.label}</span>
-      {it.detail !== undefined && <span className="text-[14px] text-fg-muted tabular-nums">{it.detail}</span>}
+      {it.detail !== undefined && <span className="text-[14px] text-[#9A99A2] tabular-nums">{it.detail}</span>}
       {it.icon && <RemixIcon name={it.icon as never} className="size-[19px] text-[#C9C8CE]" />}
     </button>
   );
@@ -255,10 +255,10 @@ function GlassMenu({ from, items, onPick, onClose, align, name }: { from: Rect; 
           {items.map((g, gi) => (
             <div key={gi} className={gi ? 'mt-1 border-t-[6px] border-black/20' : ''}>
               {g.map((it) => (
-                <button key={it.id} type="button" data-menu-item={it.id} onClick={() => (haptic.selectionChanged(), onPick(it.id))} className="flex h-11 w-full cursor-pointer items-center gap-3 px-4 text-left text-[16px] text-fg active:bg-white/10">
+                <button key={it.id} type="button" data-menu-item={it.id} onClick={() => (haptic.selectionChanged(), onPick(it.id))} className="flex h-11 w-full cursor-pointer items-center gap-3 px-4 text-left text-[16px] text-[#F2F2F3] active:bg-white/10">
                   {g.some((x) => x.on !== undefined) && <span className="w-4 shrink-0">{it.on && <RemixIcon name="check" className="size-4" />}</span>}
                   <span className="min-w-0 flex-1 truncate">{it.label}</span>
-                  {it.sub && <span className="text-[13px] text-fg-muted">{it.sub}</span>}
+                  {it.sub && <span className="text-[13px] text-[#9A99A2]">{it.sub}</span>}
                   {it.icon && <RemixIcon name={it.icon as never} className="size-[18px] text-[#C9C8CE]" />}
                 </button>
               ))}
@@ -310,7 +310,7 @@ function Sheet({ name, detent, setDetent, children, header, accent }: { name: st
     <motion.section
       data-r7-sheet={name}
       data-detent={detent}
-      className="r7-sheet pointer-events-auto absolute inset-x-0 bottom-0 z-40 mx-auto flex max-w-[480px] flex-col overflow-hidden rounded-t-[34px] text-fg lg:inset-x-auto lg:bottom-4 lg:left-4 lg:w-[400px] lg:rounded-[30px]"
+      className="r7-sheet pointer-events-auto absolute inset-x-0 bottom-0 z-40 mx-auto flex max-w-[480px] flex-col overflow-hidden rounded-t-[34px] text-[#F2F2F3] lg:inset-x-auto lg:bottom-4 lg:left-4 lg:w-[400px] lg:rounded-[30px]"
       style={{ height: full, y }}
       initial={{ y: full }}
       exit={{ y: full, transition: { duration: 0.22 } }}
@@ -341,8 +341,8 @@ function PlainRow({ title, value, onTap, chevron = true, data }: { title: string
   return (
     <button type="button" data-row={data} onClick={onTap} className="flex h-[50px] w-full cursor-pointer items-center gap-3 px-4 text-left active:bg-white/[0.05]">
       <span className="flex-1 text-[16px]">{title}</span>
-      {value && <span className="text-[15px] text-fg-muted tabular-nums">{value}</span>}
-      {chevron && <RemixIcon name="arrowRightS" className="size-5 text-fg-muted" />}
+      {value && <span className="text-[15px] text-[#9A99A2] tabular-nums">{value}</span>}
+      {chevron && <RemixIcon name="arrowRightS" className="size-5 text-[#6F6E76]" />}
     </button>
   );
 }
@@ -370,7 +370,7 @@ function ClimbSheet({ id, log, extra, detent, setDetent, onClose, onLog, menuOpe
           </span>
           {COLOUR_NAME[familyOf(c.holdColor)]}
         </h2>
-        <p className="mt-1 text-[15px] text-fg-muted">{wall?.name}{set ? ` · set ${set} days ago` : ''}</p>
+        <p className="mt-1 text-[15px] text-[#9A99A2]">{wall?.name}{set ? ` · set ${set} days ago` : ''}</p>
       </div>
       <div className="flex gap-2 pt-1">
         <HeadButton name="more" icon="dotsThree" label="More" onTap={(el) => setMenu(rectOf(el))} onHold={(el) => setMenu(rectOf(el))} forced={menuOpen ? 'down' : undefined} />
@@ -452,16 +452,16 @@ function LayersSheet({ layer, pick, detent, setDetent, onClose }: { layer: Layer
   );
   return (
     <Sheet name="layers" detent={detent} setDetent={setDetent} header={header}>
-      <p className="px-5 text-[15px] text-fg-muted">One at a time, over the walls.</p>
+      <p className="px-5 text-[15px] text-[#9A99A2]">One at a time, over the walls.</p>
       <Rows>
         {LAYERS.map((l) => (
           <button key={l.id} type="button" data-row={`layer-${l.id}`} onClick={() => pick(l.id)} className="flex min-h-[60px] w-full cursor-pointer items-center gap-3 px-4 py-2 text-left active:bg-white/[0.05]">
             <span className="min-w-0 flex-1">
               <span className="block text-[16px]">{l.name}</span>
-              <span className="block text-[13px] text-fg-muted">{l.sub}</span>
+              <span className="block text-[13px] text-[#9A99A2]">{l.sub}</span>
             </span>
             {l.id === 'heat' && <span className="h-[6px] w-8 rounded-full" style={{ background: IR_BAR }} />}
-            <span className={`grid size-[22px] place-items-center rounded-full ${layer === l.id ? 'bg-fg text-[#121214]' : 'border border-white/25'}`}>{layer === l.id && <RemixIcon name="check" className="size-4" />}</span>
+            <span className={`grid size-[22px] place-items-center rounded-full ${layer === l.id ? 'bg-[#F2F2F3] text-[#121214]' : 'border border-white/25'}`}>{layer === l.id && <RemixIcon name="check" className="size-4" />}</span>
           </button>
         ))}
       </Rows>
@@ -478,7 +478,7 @@ function YouSheet({ detent, setDetent, onClose }: { detent: Detent; setDetent: (
       <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[#2E2E35] text-[17px] font-semibold">{ME.initial}</span>
       <span className="min-w-0 flex-1">
         <span className="block text-[20px] leading-tight font-semibold">{ME.name}</span>
-        <span className="block text-[14px] text-fg-muted">Silver Street</span>
+        <span className="block text-[14px] text-[#9A99A2]">Silver Street</span>
       </span>
       <HeadButton name="close" icon="close" label="Close" onTap={onClose} />
     </div>
@@ -493,14 +493,14 @@ function YouSheet({ detent, setDetent, onClose }: { detent: Detent; setDetent: (
         ].map(([n, k]) => (
           <div key={k}>
             <div className="text-[44px] leading-none font-semibold tracking-[-0.03em] tabular-nums">{n}</div>
-            <div className="mt-1.5 text-[13px] text-fg-muted">{k}</div>
+            <div className="mt-1.5 text-[13px] text-[#9A99A2]">{k}</div>
           </div>
         ))}
       </div>
       <div className="mt-7 px-5">
         <div className="flex items-baseline justify-between">
           <span className="text-[17px] font-semibold">Last 8 weeks</span>
-          <span className="text-[14px] text-fg-muted tabular-nums">{ME.weeks.at(-1)} this week</span>
+          <span className="text-[14px] text-[#9A99A2] tabular-nums">{ME.weeks.at(-1)} this week</span>
         </div>
         <div data-you-chart className="mt-3 flex h-[96px] items-end gap-[7px] border-b border-white/[0.12]">
           {ME.weeks.map((n, i) => (
@@ -566,14 +566,14 @@ function ZoneCard({ hold, onClose, v8, onZone }: { hold: ZoneHold; onClose: () =
             ].map(([n, k]) => (
               <div key={k}>
                 <div className="text-[19px] leading-none font-semibold whitespace-nowrap tabular-nums">{n}</div>
-                <div className="mt-1 text-[12px] text-fg-muted">{k}</div>
+                <div className="mt-1 text-[12px] text-[#9A99A2]">{k}</div>
               </div>
             ))}
           </div>
           {v8 && (
             <button type="button" data-zone-open className="r8-row r8-sep -mx-4 mt-3 flex h-11 w-[calc(100%+32px)] cursor-pointer items-center px-4 text-left text-[15px] text-[#E4E3E8]" onClick={() => (onClose(), onZone?.(w.id))}>
               <span className="flex-1">Show its climbs</span>
-              <RemixIcon name="arrowRightS" className="size-5 text-fg-muted" />
+              <RemixIcon name="arrowRightS" className="size-5 text-[#9A99A2]" />
             </button>
           )}
         </motion.div>
@@ -666,26 +666,26 @@ export function R7Hud(p: R7HudProps) {
       <AnimatePresence>
         {show && (
           <motion.div key="gym" className="absolute top-[max(14px,env(safe-area-inset-top))] left-4" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10, transition: { duration: 0.12 } }}>
-            <Control name="gym" lens={22} onTap={(el) => setOpen({ id: 'gym', from: rectOf(el) })} onHold={hold('gym')} className="flex h-11 items-center gap-1 rounded-full pr-3 pl-4 text-[16px] font-semibold text-fg">
+            <Control name="gym" lens={22} onTap={(el) => setOpen({ id: 'gym', from: rectOf(el) })} onHold={hold('gym')} className="flex h-11 items-center gap-1 rounded-full pr-3 pl-4 text-[16px] font-semibold text-[#F2F2F3]">
               Silver Street
-              <RemixIcon name="caretDown" className="size-4 text-fg-muted" />
+              <RemixIcon name="caretDown" className="size-4 text-[#A9A8B0]" />
             </Control>
           </motion.div>
         )}
         {show && away && (
           <motion.div key="fit" className="absolute top-[max(14px,env(safe-area-inset-top))] right-4" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8, transition: { duration: 0.12 } }}>
-            <Control name="back" lens={22} label="Whole gym" onTap={onHome} className="grid size-11 place-items-center rounded-full text-fg">
+            <Control name="back" lens={22} label="Whole gym" onTap={onHome} className="grid size-11 place-items-center rounded-full text-[#F2F2F3]">
               <RemixIcon name="fit" className="size-5" />
             </Control>
           </motion.div>
         )}
         {show && (
           <motion.div key="dock" data-dock-bar className="absolute bottom-[max(20px,env(safe-area-inset-bottom))] left-1/2 flex -translate-x-1/2 items-center gap-2" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20, transition: { duration: 0.12 } }}>
-            <Control name="layers" lens={25} forced={forcedPress} onTap={() => setPanel('layers')} onHold={hold('layers')} className={`flex h-[50px] items-center gap-2 rounded-full pr-5 pl-4 text-[15px] font-semibold whitespace-nowrap text-fg ${layer !== 'none' ? 'r7-on' : ''}`}>
+            <Control name="layers" lens={25} forced={forcedPress} onTap={() => setPanel('layers')} onHold={hold('layers')} className={`flex h-[50px] items-center gap-2 rounded-full pr-5 pl-4 text-[15px] font-semibold whitespace-nowrap text-[#F2F2F3] ${layer !== 'none' ? 'r7-on' : ''}`}>
               {layer === 'heat' ? <span className="h-[6px] w-6 rounded-full" style={{ background: IR_BAR }} /> : <RemixIcon name="sections" className="size-5" />}
               {layer === 'none' ? 'Map layers' : LAYERS.find((l) => l.id === layer)?.name}
             </Control>
-            <Control name="you" lens={25} onTap={() => setPanel('you')} onHold={hold('you')} className="flex h-[50px] items-center gap-2 rounded-full pr-5 pl-2 text-[15px] font-semibold text-fg">
+            <Control name="you" lens={25} onTap={() => setPanel('you')} onHold={hold('you')} className="flex h-[50px] items-center gap-2 rounded-full pr-5 pl-2 text-[15px] font-semibold text-[#F2F2F3]">
               <span className="grid size-[34px] place-items-center rounded-full bg-white/[0.14] text-[13px]">{ME.initial}</span>
               You
             </Control>

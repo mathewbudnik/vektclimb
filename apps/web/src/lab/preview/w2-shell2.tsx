@@ -33,7 +33,7 @@ const PROBLEM = {
 
 export default function W2Shell2Preview() {
   return (
-    <div data-w2-shell2-preview className="fixed inset-0 flex flex-col justify-end bg-[#121214] pb-[max(20px,env(safe-area-inset-bottom))] text-fg">
+    <div data-w2-shell2-preview className="fixed inset-0 flex flex-col justify-end bg-[#121214] pb-[max(20px,env(safe-area-inset-bottom))] text-[#F2F2F3]">
       <SendBar problem={PROBLEM} social={undefined} pending={[]} />
     </div>
   );

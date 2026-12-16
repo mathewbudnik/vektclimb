@@ -12,7 +12,7 @@ const noop = () => {};
 export default function Climb2Preview() {
   const s = new URLSearchParams(window.location.search).get('s');
   return (
-    <div data-climb2-preview className="fixed inset-0 bg-[#121214] text-fg">
+    <div data-climb2-preview className="fixed inset-0 bg-[#121214] text-[#F2F2F3]">
       {s === 'old' ? (
         <Sheet title="Block Ana?" onClose={noop}>
           <BlockStep userId="u2" onBlocked={noop} onCancel={noop} />

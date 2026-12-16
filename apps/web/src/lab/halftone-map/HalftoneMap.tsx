@@ -270,7 +270,7 @@ const Mark = memo(function Mark({
       {detail && <span className="text-[10px] leading-none font-semibold tabular-nums">{gradeOf(climb)}</span>}
       {log === 'flashed' && detail && (
         <span
-          className="absolute grid place-items-center rounded-full bg-fg text-[#121214]"
+          className="absolute grid place-items-center rounded-full bg-[#F2F2F3] text-[#121214]"
           style={{
             width: d * 0.5,
             height: d * 0.5,
@@ -283,7 +283,7 @@ const Mark = memo(function Mark({
       )}
       {log === 'sent' && detail && (
         <span
-          className="absolute grid place-items-center rounded-full bg-fg text-[#121214]"
+          className="absolute grid place-items-center rounded-full bg-[#F2F2F3] text-[#121214]"
           style={{
             width: d * 0.5,
             height: d * 0.5,
@@ -1344,7 +1344,7 @@ const Squircle4 = memo(function Squircle4({
   const look = holdLook(pal, climb.holdColor, selected);
   const tried = log === 'tried';
   const badge = (icon: 'check' | 'flash') => (
-    <span className="absolute grid place-items-center rounded-full bg-fg text-[#121214] shadow-[0_0_0_1.5px_#121214]" style={{ width: h * 0.56, height: h * 0.56, right: -h * 0.2, top: -h * 0.22 }}>
+    <span className="absolute grid place-items-center rounded-full bg-[#F2F2F3] text-[#121214] shadow-[0_0_0_1.5px_#121214]" style={{ width: h * 0.56, height: h * 0.56, right: -h * 0.2, top: -h * 0.22 }}>
       <RemixIcon name={icon} className="size-[74%]" />
     </span>
   );

@@ -34,7 +34,7 @@ export default function Account2Preview() {
     return createRouter({ routeTree: root.addChildren([any]), history: createMemoryHistory({ initialEntries: [q.get('path') ?? '/settings/delete'] }) });
   });
   return (
-    <div data-account2-preview className="fixed inset-0 overflow-hidden bg-[#121214] text-fg">
+    <div data-account2-preview className="fixed inset-0 overflow-hidden bg-[#121214] text-[#F2F2F3]">
       {q.get('bg') === '1' && <div aria-hidden className="absolute inset-0 bg-cover bg-top" style={{ backgroundImage: 'url(/__account2-bg.png)' }} />}
       <RouterProvider router={router} />
     </div>
