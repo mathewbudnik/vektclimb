@@ -15,9 +15,9 @@ const climbs = [
 ];
 const wall = (over: Record<string, unknown>) => ({ plasticWallName: null, liveWallSetId: null, setName: 'Dec 16 Set', planKey: '4-abc', refused: null, climbs: [], skipped: [], sent: null, ...over });
 
-function serve(page: Page) {
+function serve(page: Page, start: Record<string, unknown> | null = null) {
   const posts: unknown[] = [];
-  let sent: Record<string, unknown> | null = null;
+  let sent: Record<string, unknown> | null = start;
   const preview = () => ({
     date: DATE,
     enabled: true,
@@ -43,7 +43,7 @@ function serve(page: Page) {
       const path = url.pathname.replace(/^\/api\/setter/, '');
       if (r.request().method() === 'POST' && path === `/gyms/sst/day/${DATE}/plastic/sst-w4494`) {
         posts.push(r.request().postDataJSON());
-        sent = { mode: 'new-set', plasticWallSetId: '80000', climbs: 4, dots: 3, finished: true };
+        sent = { mode: 'new-set', plasticWallSetId: '80000', climbs: 4, dots: 3, finished: true, stopped: null };
         return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ wall: preview().walls[0], log: [], stopped: null }) });
       }
       const body = r.request().method() === 'GET' ? answer(path) : undefined;
@@ -86,4 +86,13 @@ test('the owner checks what goes to Plastic, picks how, confirms, and is told to
   expect(posts).toEqual([{ mode: 'new-set', planKey: '4-abc' }]);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/plastic-send-${info.project.name}-3-sent.png`, fullPage: true });
   expect(errors).toEqual([]);
+});
+
+test('a send that stopped for good says to check Plastic by hand, with no button to press again', async ({ page }, info) => {
+  await serve(page, { mode: 'new-set', plasticWallSetId: '80000', climbs: 0, dots: 0, finished: false, stopped: 'mismatch' });
+  await page.goto(`/setter/sst/plastic/${DATE}`);
+  const h8 = page.locator('[data-plastic-wall="sst-w4494"]');
+  await expect(h8.locator('[data-plastic-sent="mismatch"]')).toContainText('Check that set in Plastic by hand');
+  await expect(h8.locator('[data-plastic-send]')).toHaveCount(0);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/plastic-send-${info.project.name}-4-stopped.png`, fullPage: true });
 });

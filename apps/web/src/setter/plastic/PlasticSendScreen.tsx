@@ -15,8 +15,9 @@ import { Swatch } from '../Swatch';
 import { PLASTIC_KEY, refusalText, sendPlasticWall, usePlasticPreview } from './apiPlastic';
 
 const PLASTIC_URL = 'https://set.plastick.rocks/';
-/** Adding to what's up is for a handful of climbs (the server's cap). */
+/** Adding to what's up is for a handful of climbs; a new set takes at most 36 in one send (the server's caps). */
 const LIVE_MAX = 10;
+const NEW_SET_MAX = 36;
 
 type WallProps = { wall: PlasticSendWall; slug: string; date: string; disabled: boolean };
 
@@ -47,8 +48,11 @@ function WallSend({ wall, slug, date, disabled }: WallProps) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const unfinished = wall.sent !== null && !wall.sent.finished;
-  // An add to what's up that stopped is not retried: what got there is checked in Plastic by hand.
+  // Stopped for good: a new set that didn't match the list, or any add to what's up that didn't finish. Checked in
+  // Plastic by hand; the server won't send this wall again.
+  const mismatch = unfinished && wall.sent!.stopped === 'mismatch';
   const liveStopped = unfinished && wall.sent!.mode === 'live';
+  const tooMany = !unfinished && mode === 'new-set' && n > NEW_SET_MAX;
 
   const send = async () => {
     setBusy(true);
@@ -106,6 +110,13 @@ function WallSend({ wall, slug, date, disabled }: WallProps) {
 
       {wall.sent?.finished ? (
         <SentNote wall={wall} />
+      ) : mismatch ? (
+        <div className="flex flex-col items-start gap-3 px-1" data-plastic-sent="mismatch">
+          <p className="text-[15px]">Plastic made the new set on {zone}, but its climbs didn’t match this list, so no dots were written. Check that set in Plastic by hand; this wall can’t be sent again from here.</p>
+          <a href={PLASTIC_URL} target="_blank" rel="noreferrer" className={glassLink}>
+            Open Plastic
+          </a>
+        </div>
       ) : liveStopped ? (
         <p className="px-1 text-[15px]" data-plastic-sent="live-stopped">
           The add to what’s up on {zone} stopped part way: {nClimbs(wall.sent!.climbs)} in Plastic, {wall.sent!.dots} with a dot. Check {zone} in Plastic by hand; this wall can’t be sent again from here.
@@ -116,7 +127,9 @@ function WallSend({ wall, slug, date, disabled }: WallProps) {
           <>
             {unfinished ? (
               <p className="px-1 text-[15px]">
-                The last send stopped part way: {nClimbs(wall.sent!.climbs)} in Plastic, {wall.sent!.dots} with a dot. Sending again finishes it without adding any twice.
+                {wall.sent!.plasticWallSetId
+                  ? `The last send stopped part way: the set is in Plastic, ${wall.sent!.dots} of ${nClimbs(wall.sent!.climbs)} with a dot. Finishing writes only what’s missing.`
+                  : 'The last send stopped before Plastic confirmed the new set. Finishing looks for it in Plastic first, so nothing is made twice. If it asks you to wait, try again in 2 minutes.'}
               </p>
             ) : (
               <Rows name="How to send">
@@ -137,7 +150,11 @@ function WallSend({ wall, slug, date, disabled }: WallProps) {
                 />
               </Rows>
             )}
-            {asking ? (
+            {tooMany ? (
+              <p className="px-1 text-[15px]">
+                One send makes at most {NEW_SET_MAX} climbs, and this wall has {n}. Enter this reset in Plastic by hand.
+              </p>
+            ) : asking ? (
               <div className="flex flex-col gap-3 px-1" role="group" aria-label="Confirm send">
                 <p className="text-[15px] font-semibold">
                   {unfinished ? `Finish sending to Plastic’s ${zone}?` : mode === 'new-set' ? `Make a new set of ${nClimbs(n)} on Plastic’s ${zone}?` : `Add ${nClimbs(n)} to what’s up on Plastic’s ${zone}?`}

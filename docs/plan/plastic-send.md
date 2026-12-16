@@ -10,7 +10,8 @@ only; the server answers 404 to anyone else). Per planned wall: the climbs that 
 or not), what won't go and why, then how to send: **New set, after a full strip** (default; a pending set the owner
 publishes in Plastic, which replaces everything on that wall) or **Add to what's up now** (Plastic's +, up to 10, Not
 set beside what's there, with the before/after check). A confirm step, then "In Plastic, open Zone N and press
-Publish Set". A new set cut short shows "Finish sending"; an add to what's up cut short says to check Plastic by hand. Code: `apps/worker/src/plastic/dayPlan.ts` (planner), `plastic/write.ts` (the only write path),
+Publish Set". A new set cut short shows "Finish sending"; a send stopped for good says to check Plastic by hand. A zone over 36
+climbs is entered in Plastic by hand. Code: `apps/worker/src/plastic/dayPlan.ts` (planner), `plastic/write.ts` (the only write path),
 `setter/plasticSend.ts` (routes), `apps/web/src/setter/plastic/`.
 
 **First real test, done 2026-12-15 (owner's yes):** 5 ungraded (v?) Unassigned boulders added to Portside's live set
@@ -121,9 +122,13 @@ left to right. 5 calls. Planned grades no one has taken are not sent (`--include
 - A second press within 2 minutes of a send that hasn't made its set yet is refused, so two presses can't make two
   sets. If the first press errors, wait, then open the page again: it shows what got there.
 - A climb with no grade is not sent (no v?). Grades a Plastic colour doesn't allow are listed as not sent.
-- Every step is recorded in D1 (`plastic_sends`, migration 0080) as it happens. A send cut short is finished on the
-  next press: it finds the set it made by its note and writes only the missing dots. A cut-short add to what's up is
-  not retried; it's checked by hand.
+- Every send is recorded in D1 (`plastic_sends`, migration 0080): the new set's id as soon as it exists, each climb
+  added to what's up as soon as it exists, and the dots once at the end (D1 Free allows 50 queries a request; a test
+  counts them). A new set cut short is finished on the next press: it finds the set by its note and writes only the
+  missing dots. A late press takes a stalled send over with a conditional update, so two presses can't both make a set.
+- Plastic refusing a write outright (GraphQL errors, nothing made) drops the record, so the next press starts clean.
+- Stopped for good, shown on the page with "check it in Plastic by hand" and no button: a new set whose climbs didn't
+  pair with the list, and any add to what's up that failed after making a climb.
 - `updateClimb` only on ids the new set returned, echoing their fields; stops if Plastic changes a status.
 - If the new set's climbs don't pair one-to-one with the plan by colour and grade, it writes no dots and stops.
 - Add to what's up: up to 10, each result checked against the plan, then the set is read again and every climb that

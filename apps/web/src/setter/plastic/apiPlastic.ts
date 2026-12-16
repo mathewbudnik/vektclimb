@@ -56,6 +56,7 @@ export function refusalText(e: unknown): string {
     case 'already_in_plastic':
       return 'Plastic already has a set from VEKT for this day on this wall. Nothing was sent.';
     case 'busy':
+    case 'stopped':
     case 'too_many':
     case 'other_mode':
     case 'live_unfinished':

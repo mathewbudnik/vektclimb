@@ -57,7 +57,7 @@ async function readLookup(query: Query, slug: string): Promise<PlasticLookup> {
   };
 }
 
-type Row = { vekt_set_id: string; plastic_wall_id: string; mode: string; plastic_wall_set_id: string | null; climbs_json: string; started_at: number; finished_at: number | null };
+type Row = { vekt_set_id: string; plastic_wall_id: string; mode: string; plastic_wall_set_id: string | null; climbs_json: string; started_at: number; finished_at: number | null; stopped: string | null };
 const toRecord = (r: Row): SendRecord => ({
   vektSetId: r.vekt_set_id,
   plasticWallId: r.plastic_wall_id,
@@ -66,6 +66,7 @@ const toRecord = (r: Row): SendRecord => ({
   climbs: JSON.parse(r.climbs_json) as SendRecord['climbs'],
   startedAt: r.started_at,
   finishedAt: r.finished_at,
+  stopped: r.stopped as SendRecord['stopped'],
 });
 
 function d1Store(db: D1Database, gymId: string, by: string): SendStore {
@@ -86,8 +87,25 @@ function d1Store(db: D1Database, gymId: string, by: string): SendStore {
     },
     save: async (rec) => {
       await db
-        .prepare('UPDATE plastic_sends SET plastic_wall_set_id = ?, climbs_json = ?, finished_at = ? WHERE vekt_set_id = ?')
-        .bind(rec.plasticWallSetId, JSON.stringify(rec.climbs), rec.finishedAt, rec.vektSetId)
+        .prepare('UPDATE plastic_sends SET plastic_wall_set_id = ?, climbs_json = ?, finished_at = ?, stopped = ? WHERE vekt_set_id = ?')
+        .bind(rec.plasticWallSetId, JSON.stringify(rec.climbs), rec.finishedAt, rec.stopped, rec.vektSetId)
+        .run();
+    },
+    retake: async (id, was, now) => {
+      const res = await db
+        .prepare('UPDATE plastic_sends SET started_at = ? WHERE vekt_set_id = ? AND plastic_wall_set_id IS NULL AND started_at = ?')
+        .bind(now, id, was)
+        .run();
+      return (res.meta.changes ?? 0) > 0;
+    },
+    release: async (id) => {
+      // Only a record of a send that made nothing: no new set yet, or an add to what's up with no climb made.
+      await db
+        .prepare(
+          `DELETE FROM plastic_sends WHERE vekt_set_id = ? AND finished_at IS NULL
+             AND ((mode = 'new-set' AND plastic_wall_set_id IS NULL) OR (mode = 'live' AND climbs_json = '[]'))`,
+        )
+        .bind(id)
         .run();
     },
   };
@@ -120,7 +138,7 @@ function wallView(day: SetterDay, plan: WallPlan, rec: SendRecord | null): Plast
     }),
     skipped: plan.skipped.map((s) => ({ text: textOf(s.setterClimbId), reason: s.reason })),
     sent: rec
-      ? { mode: rec.mode, plasticWallSetId: rec.plasticWallSetId, climbs: rec.climbs.length, dots: rec.climbs.filter((c) => c.dot).length, finished: rec.finishedAt != null }
+      ? { mode: rec.mode, plasticWallSetId: rec.plasticWallSetId, climbs: rec.climbs.length, dots: rec.climbs.filter((c) => c.dot).length, finished: rec.finishedAt != null, stopped: rec.stopped }
       : null,
   };
 }

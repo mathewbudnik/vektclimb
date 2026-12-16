@@ -73,14 +73,23 @@ export type SendRecord = {
   climbs: { setterClimbId: string; plasticClimbId: string; location: string | null; dot: boolean }[];
   startedAt: number;
   finishedAt: number | null;
+  /** Stopped for good, to be checked in Plastic by hand: 'mismatch' (the new set didn't pair with the plan) or 'live'. */
+  stopped: 'mismatch' | 'live' | null;
 };
 export type SendStore = {
   get: (vektSetId: string) => Promise<SendRecord | null>;
   /** Records a new send; false when one for this set is already there (a second press racing the first). */
   claim: (r: SendRecord) => Promise<boolean>;
   save: (r: SendRecord) => Promise<void>;
+  /** Takes over a send that never made its set, only if nobody else did since (`startedAt` still `was`). */
+  retake: (vektSetId: string, was: number, now: number) => Promise<boolean>;
+  /** Drops the record of a send Plastic refused before making anything, so the next press starts clean. */
+  release: (vektSetId: string) => Promise<void>;
 };
 export type SendResult = { record: SendRecord; log: string[]; stopped?: string };
+
+/** Plastic answered with GraphQL errors (no HTTP failure): it refused the write, so nothing was made. */
+const refusedByPlastic = (e: unknown) => e instanceof PlasticError && e.status === undefined;
 
 /** A send refused before anything was written, with a code the page can explain. */
 export class SendRefused extends Error {
@@ -91,7 +100,11 @@ export class SendRefused extends Error {
 
 /** Live mode is for a handful of climbs on a wall that stays up. */
 export const LIVE_MAX = 10;
-/** One press stays inside a Worker's 50 outside calls: sign-in, 4 reads of ids, 1 of the wall's sets, the new set, a read of it, a dot per climb. */
+/**
+ * One press stays inside a Worker's 50 outside calls: sign-in, 4 reads of ids, 1 of the wall's sets, the new set, a read
+ * of it, a dot per climb. Progress is saved a fixed number of times, not per dot (D1 Free allows 50 queries a request,
+ * and the route spends about 25 before sending); a dot lost to a cut-short send is simply written again.
+ */
 export const NEW_SET_MAX = 36;
 /** A send that started this recently and hasn't made its set yet may still be running: a second press waits. */
 export const BUSY_MS = 120_000;
@@ -155,6 +168,7 @@ export async function sendWall(input: SendInput): Promise<SendResult> {
   if (plan.climbs.length === 0) throw new SendRefused('nothing_taken', 'nothing on that wall can be sent yet');
   const rec = await store.get(plan.vektSetId);
   if (rec?.finishedAt) throw new SendRefused('already_sent', 'this set was sent to Plastic already');
+  if (rec?.stopped) throw new SendRefused('stopped', 'the last send to this wall stopped; check it in Plastic by hand');
   if (rec && rec.mode !== input.mode) throw new SendRefused('other_mode', `this set was started as ${rec.mode}; finish it that way`);
   return input.mode === 'live' ? sendLive(input, rec) : sendNewSet(input, rec);
 }
@@ -167,8 +181,11 @@ async function sendNewSet(input: SendInput, prior: SendRecord | null): Promise<S
   const note = vektNoteOf(input.date);
   let rec = prior;
 
-  if (rec && !rec.plasticWallSetId && input.now() - rec.startedAt < BUSY_MS) {
-    throw new SendRefused('busy', 'a send for this wall started under 2 minutes ago; wait, then open this page again');
+  if (rec && !rec.plasticWallSetId) {
+    if (input.now() - rec.startedAt < BUSY_MS) throw new SendRefused('busy', 'a send for this wall started under 2 minutes ago; wait, then open this page again');
+    // Past the wait: take the send over, so two late presses can't both make a set.
+    if (!(await store.retake(rec.vektSetId, rec.startedAt, input.now()))) throw new SendRefused('busy', 'a send for this wall is already running');
+    rec.startedAt = input.now();
   }
   if (!rec || !rec.plasticWallSetId) {
     const { wallsetsForWall } = await query<{ wallsetsForWall: { id: string; notes: string | null }[] }>(
@@ -178,7 +195,7 @@ async function sendNewSet(input: SendInput, prior: SendRecord | null): Promise<S
     const ours = wallsetsForWall.find((s) => (s.notes ?? '').trim() === note);
     if (!rec) {
       if (ours) throw new SendRefused('already_in_plastic', 'Plastic already has a VEKT set from this day on that wall');
-      rec = { vektSetId: plan.vektSetId, plasticWallId: wallId, mode: 'new-set', plasticWallSetId: null, climbs: [], startedAt: input.now(), finishedAt: null };
+      rec = { vektSetId: plan.vektSetId, plasticWallId: wallId, mode: 'new-set', plasticWallSetId: null, climbs: [], startedAt: input.now(), finishedAt: null, stopped: null };
       if (!(await store.claim(rec))) throw new SendRefused('busy', 'a send for this wall is already running');
     }
     if (ours) {
@@ -186,17 +203,25 @@ async function sendNewSet(input: SendInput, prior: SendRecord | null): Promise<S
       rec.plasticWallSetId = String(ours.id);
       log.push(`found the set made earlier (${ours.id})`);
     } else {
-      const created = await write<{ id: string; climbs: SetClimb[] }>('createWallSet', {
-        name: plan.setName,
-        wall_id: wallId,
-        date: `${input.date}T12:00:00.000Z`,
-        competition_id: null,
-        competition_round_id: null,
-        set_immediately: false,
-        notes: note,
-        distribution: distributionOf(plan, input.circuits),
-        use_circuit_custom: false,
-      });
+      let created: { id: string; climbs: SetClimb[] };
+      try {
+        created = await write<{ id: string; climbs: SetClimb[] }>('createWallSet', {
+          name: plan.setName,
+          wall_id: wallId,
+          date: `${input.date}T12:00:00.000Z`,
+          competition_id: null,
+          competition_round_id: null,
+          set_immediately: false,
+          notes: note,
+          distribution: distributionOf(plan, input.circuits),
+          use_circuit_custom: false,
+        });
+      } catch (e) {
+        // Refused outright: no set was made, so the next press starts clean. Anything less certain keeps the record,
+        // and the next press looks for the set by its note first.
+        if (refusedByPlastic(e)) await store.release(rec.vektSetId);
+        throw e;
+      }
       rec.plasticWallSetId = String(created.id);
       log.push(`made pending set ${created.id} "${plan.setName}" with ${created.climbs.length} climb(s)`);
     }
@@ -208,6 +233,8 @@ async function sendNewSet(input: SendInput, prior: SendRecord | null): Promise<S
   if (rec.climbs.length === 0) {
     const pairs = pairClimbs(plan, made);
     if (!pairs) {
+      rec.stopped = 'mismatch';
+      await store.save(rec);
       log.push('STOPPED: the new set’s climbs do not match the plan one to one; no dots written');
       return { record: rec, log, stopped: 'mismatch' };
     }
@@ -216,17 +243,19 @@ async function sendNewSet(input: SendInput, prior: SendRecord | null): Promise<S
   }
 
   const byId = new Map(made.map((m) => [String(m.id), m]));
-  for (const c of rec.climbs) {
-    if (c.dot || !c.location) continue;
-    const m = byId.get(c.plasticClimbId);
-    if (!m || String(m.wall_set_id) !== setId) throw new Error(`refused: climb ${c.plasticClimbId} is not in set ${setId}`);
-    const updated = await write<SetClimb>('updateClimb', { ...echoOf(m), id: m.id, location: c.location });
-    if (String(updated.climb_status_id) !== String(m.climb_status_id)) throw new Error('Plastic changed a status; stopping');
-    c.dot = true;
+  try {
+    for (const c of rec.climbs) {
+      if (c.dot || !c.location) continue;
+      const m = byId.get(c.plasticClimbId);
+      if (!m || String(m.wall_set_id) !== setId) throw new Error(`refused: climb ${c.plasticClimbId} is not in set ${setId}`);
+      const updated = await write<SetClimb>('updateClimb', { ...echoOf(m), id: m.id, location: c.location });
+      if (String(updated.climb_status_id) !== String(m.climb_status_id)) throw new Error('Plastic changed a status; stopping');
+      c.dot = true;
+    }
+    rec.finishedAt = input.now();
+  } finally {
     await store.save(rec);
   }
-  rec.finishedAt = input.now();
-  await store.save(rec);
   log.push(`${rec.climbs.filter((c) => c.dot).length} of ${rec.climbs.length} climbs have a dot`);
   return { record: rec, log };
 }
@@ -238,22 +267,32 @@ async function sendLive(input: SendInput, prior: SendRecord | null): Promise<Sen
   if (plan.climbs.length > LIVE_MAX) throw new SendRefused('too_many', `${plan.climbs.length} climbs; adding to what is up is capped at ${LIVE_MAX}`);
   const setId = plan.liveWallSetId!;
   const before = await readSet(query, setId);
-  const rec: SendRecord = { vektSetId: plan.vektSetId, plasticWallId: plan.plasticWallId!, mode: 'live', plasticWallSetId: setId, climbs: [], startedAt: input.now(), finishedAt: null };
+  const rec: SendRecord = { vektSetId: plan.vektSetId, plasticWallId: plan.plasticWallId!, mode: 'live', plasticWallSetId: setId, climbs: [], startedAt: input.now(), finishedAt: null, stopped: null };
   if (!(await store.claim(rec))) throw new SendRefused('busy', 'a send for this wall is already running');
-  for (const c of plan.climbs) {
-    const made = await write<SetClimb>('createClimb', { wall_set_id: setId, grade_id: c.gradeId, circuit_id: c.circuitId, circuit_custom_id: null, anchor: null });
-    rec.climbs.push({ setterClimbId: c.setterClimbId, plasticClimbId: String(made.id), location: c.location, dot: false });
-    await store.save(rec);
-    if (String(made.wall_set_id) !== setId || String(made.circuit_id) !== c.circuitId || String(made.grade_id) !== c.gradeId) {
-      throw new Error(`Plastic made climb ${made.id} differently from the plan; stopping`);
+  try {
+    for (const c of plan.climbs) {
+      const made = await write<SetClimb>('createClimb', { wall_set_id: setId, grade_id: c.gradeId, circuit_id: c.circuitId, circuit_custom_id: null, anchor: null });
+      // Every climb made is recorded at once: that record is what a check by hand starts from.
+      rec.climbs.push({ setterClimbId: c.setterClimbId, plasticClimbId: String(made.id), location: c.location, dot: false });
+      await store.save(rec);
+      if (String(made.wall_set_id) !== setId || String(made.circuit_id) !== c.circuitId || String(made.grade_id) !== c.gradeId) {
+        throw new Error(`Plastic made climb ${made.id} differently from the plan; stopping`);
+      }
+      if (!c.location) continue;
+      const updated = await write<SetClimb>('updateClimb', { ...echoOf(made), id: made.id, location: c.location });
+      if (String(updated.climb_status_id) !== String(made.climb_status_id)) throw new Error('Plastic changed a status; stopping');
+      rec.climbs.at(-1)!.dot = true;
     }
-    if (!c.location) continue;
-    const updated = await write<SetClimb>('updateClimb', { ...echoOf(made), id: made.id, location: c.location });
-    if (String(updated.climb_status_id) !== String(made.climb_status_id)) throw new Error('Plastic changed a status; stopping');
-    rec.climbs.at(-1)!.dot = true;
-    await store.save(rec);
+    log.push(proveOnlyAdded(before, await readSet(query, setId), rec.climbs.map((c) => c.plasticClimbId)));
+  } catch (e) {
+    // Plastic refused before making anything: start clean next time. Otherwise stop for good and say so on the page.
+    if (rec.climbs.length === 0 && refusedByPlastic(e)) await store.release(rec.vektSetId);
+    else {
+      rec.stopped = 'live';
+      await store.save(rec);
+    }
+    throw e;
   }
-  log.push(proveOnlyAdded(before, await readSet(query, setId), rec.climbs.map((c) => c.plasticClimbId)));
   rec.finishedAt = input.now();
   await store.save(rec);
   log.push(`added ${rec.climbs.length} climb(s) to the live set, ${rec.climbs.filter((c) => c.dot).length} with a dot`);

@@ -22,6 +22,7 @@ export const PlasticSendWallSchema = z.object({
       climbs: z.number(),
       dots: z.number(),
       finished: z.boolean(),
+      stopped: z.enum(['mismatch', 'live']).nullable(), // stopped for good: check Plastic by hand
     })
     .nullable(),
 });

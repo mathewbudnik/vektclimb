@@ -9,5 +9,6 @@ CREATE TABLE `plastic_sends` (
   `climbs_json` text NOT NULL DEFAULT '[]',
   `started_at` integer NOT NULL,
   `finished_at` integer,
+  `stopped` text,
   `sent_by` text
 );

@@ -13,7 +13,7 @@ const PLACEMENT = { posX: 300, posY: 200, scaleX: 0.3, scaleY: 0.3, rotate: 0 };
 const LIVE_SET = '71810';
 
 /** A fake Plastic: wall 4494 "Zone 8" with one live climb; Green 422 and Red 417 allow v0 (2), v3 (5) and v5 (7). */
-function fakePlastic(opts: { notes?: string; dropOne?: boolean; failUpdateAt?: number } = {}) {
+function fakePlastic(opts: { notes?: string; dropOne?: boolean; failUpdateAt?: number; refuse?: 'createWallSet' | 'createClimb' } = {}) {
   const sent: Sent[] = [];
   let nextId = 900;
   let updates = 0;
@@ -34,6 +34,8 @@ function fakePlastic(opts: { notes?: string; dropOne?: boolean; failUpdateAt?: n
     const body = JSON.parse(String(init!.body)) as { operationName?: string; query: string; variables?: Record<string, unknown> };
     sent.push({ op: body.operationName, query: body.query, variables: body.variables });
     const q = body.query;
+    // Plastic refusing a write: GraphQL errors, nothing made.
+    if (opts.refuse && body.operationName === opts.refuse) return json({ errors: [{ message: 'Validation failed' }] });
     if (q.includes('wallsForGym')) return json({ data: { wallsForGym: [{ id: '4494', name: 'Zone 8', climb_type_id: '1', wall_set_id: LIVE_SET, current_set_date: null, group_name: null, wall_map: null }] } });
     if (q.includes('gymMap')) return json({ data: { gymMap: { id: 'm', layers: [{ id: 'l', walls: [{ id: 'p', wall_id: '4494', ...PLACEMENT }] }] } } });
     if (q.includes('circuitsForGym')) return json({ data: { circuitsForGym: [{ id: '422', name: 'Green', color: '#22aa44', color_secondary: null, grades }, { id: '417', name: 'Red', color: '#fc0d1b', color_secondary: null, grades }] } });
@@ -69,14 +71,23 @@ function fakePlastic(opts: { notes?: string; dropOne?: boolean; failUpdateAt?: n
   return { f, sent, climbs, mutations, names };
 }
 
-const memoryStore = (): SendStore & { rows: Map<string, SendRecord> } => {
+const memoryStore = (): SendStore & { rows: Map<string, SendRecord>; saves: { n: number } } => {
   const rows = new Map<string, SendRecord>();
+  const saves = { n: 0 };
   const copy = (r: SendRecord) => JSON.parse(JSON.stringify(r)) as SendRecord;
   return {
     rows,
     get: async (id) => (rows.has(id) ? copy(rows.get(id)!) : null),
     claim: async (r) => (rows.has(r.vektSetId) ? false : (rows.set(r.vektSetId, copy(r)), true)),
-    save: async (r) => void rows.set(r.vektSetId, copy(r)),
+    save: async (r) => void (saves.n++, rows.set(r.vektSetId, copy(r))),
+    retake: async (id, was, now) => {
+      const r = rows.get(id);
+      if (!r || r.plasticWallSetId || r.startedAt !== was) return false;
+      rows.set(id, { ...r, startedAt: now });
+      return true;
+    },
+    release: async (id) => void rows.delete(id),
+    saves,
   };
 };
 
@@ -152,11 +163,29 @@ describe('sendWall: a new pending set', () => {
     expect(r.record.finishedAt).toBe(1);
   });
 
-  it("stops without a single dot when Plastic's new set doesn't match the plan", async () => {
+  it("stops for good without a single dot when Plastic's new set doesn't match the plan", async () => {
     const fake = fakePlastic({ dropOne: true });
-    const r = await send(fake, memoryStore());
+    const store = memoryStore();
+    const r = await send(fake, store);
     expect(r.stopped).toBe('mismatch');
     expect(fake.mutations().map((m) => m.op)).toEqual(['createWallSet']);
+    expect(store.rows.get('vset-1')!.stopped).toBe('mismatch');
+    await expect(send(fake, store)).rejects.toMatchObject({ code: 'stopped' });
+    expect(fake.mutations()).toHaveLength(1);
+  });
+
+  it('a set Plastic refused leaves no record, so the next press starts clean', async () => {
+    const store = memoryStore();
+    await expect(send(fakePlastic({ refuse: 'createWallSet' }), store)).rejects.toThrow(/Validation failed/);
+    expect(store.rows.size).toBe(0);
+    expect((await send(fakePlastic(), store)).record.finishedAt).toBe(1);
+  });
+
+  it('saves progress a fixed number of times, however many dots', async () => {
+    const many: WallPlan = { ...PLAN, climbs: Array.from({ length: 30 }, (_, i) => ({ ...PLAN.climbs[0]!, setterClimbId: `m${i}`, location: `${i},10` })) };
+    const store = memoryStore();
+    await send(fakePlastic(), store, 'new-set', many);
+    expect(store.saves.n).toBeLessThanOrEqual(3);
   });
 
   it('refuses a wall with no Plastic twin or nothing taken, before any call', async () => {
@@ -170,7 +199,7 @@ describe('sendWall: a new pending set', () => {
 describe('sendWall: a second press and the call budget', () => {
   it('refuses a press while the first may still be making the set, and finishes it once that window has passed', async () => {
     const store = memoryStore();
-    await store.claim({ vektSetId: 'vset-1', plasticWallId: '4494', mode: 'new-set', plasticWallSetId: null, climbs: [], startedAt: 1, finishedAt: null });
+    await store.claim({ vektSetId: 'vset-1', plasticWallId: '4494', mode: 'new-set', plasticWallSetId: null, climbs: [], startedAt: 1, finishedAt: null, stopped: null });
     const fake = fakePlastic();
     await expect(send(fake, store)).rejects.toMatchObject({ code: 'busy' });
     expect(fake.sent).toHaveLength(0);
@@ -201,10 +230,20 @@ describe('sendWall: adding to what is up (live)', () => {
     expect(r.record.climbs).toHaveLength(3);
   });
 
-  it('refuses to retry an unfinished live add, and more than 10 climbs', async () => {
+  it('an add that stopped after making a climb stays stopped; one Plastic refused outright can be sent again', async () => {
     const store = memoryStore();
     await expect(send(fakePlastic({ failUpdateAt: 0 }), store, 'live')).rejects.toThrow();
-    await expect(send(fakePlastic(), store, 'live')).rejects.toMatchObject({ code: 'live_unfinished' });
+    expect(store.rows.get('vset-1')).toMatchObject({ stopped: 'live', climbs: [{ setterClimbId: 'a' }] });
+    await expect(send(fakePlastic(), store, 'live')).rejects.toMatchObject({ code: 'stopped' });
+    await expect(send(fakePlastic(), store, 'new-set')).rejects.toMatchObject({ code: 'stopped' });
+
+    const clean = memoryStore();
+    await expect(send(fakePlastic({ refuse: 'createClimb' }), clean, 'live')).rejects.toThrow(/Validation failed/);
+    expect(clean.rows.size).toBe(0);
+    expect((await send(fakePlastic(), clean, 'live')).record.climbs).toHaveLength(3);
+  });
+
+  it('refuses more than 10 climbs', async () => {
     const many = { ...PLAN, climbs: Array.from({ length: 11 }, (_, i) => ({ ...PLAN.climbs[0]!, setterClimbId: `m${i}` })) };
     await expect(send(fakePlastic(), memoryStore(), 'live', many)).rejects.toMatchObject({ code: 'too_many' });
   });
@@ -290,7 +329,7 @@ describe('the owner endpoints', () => {
     const res = await press({ mode: 'new-set', planKey: key });
     expect(res.status).toBe(200);
     const r = await res.json();
-    expect(r.wall.sent).toEqual({ mode: 'new-set', plasticWallSetId: '80000', climbs: 2, dots: 2, finished: true });
+    expect(r.wall.sent).toEqual({ mode: 'new-set', plasticWallSetId: '80000', climbs: 2, dots: 2, finished: true, stopped: null });
     expect(fake.mutations().map((m) => m.op)).toEqual(['createWallSet', 'updateClimb', 'updateClimb']);
     const dots = fake.mutations().slice(1).map((m) => (m.variables!.location as string).split(',').map(Number));
     expect(dots.map(([x, y]) => [Math.round(x!), Math.round(y!)]).sort((a, b) => a[0]! - b[0]!)).toEqual([[120, 200], [200, 210]]);
@@ -299,6 +338,20 @@ describe('the owner endpoints', () => {
     const again = await press({ mode: 'new-set', planKey: key });
     expect(await again.json()).toMatchObject({ error: 'already_sent' });
     expect((await (await preview()).json()).walls[0].sent.finished).toBe(true);
+  });
+
+  it('a press stays well inside D1 Free’s 50 queries, and a late press takes over a send that never made its set', async () => {
+    const key = (await (await preview()).json()).walls[0].planKey;
+    const setId = (f.db.prepare("select id from setter_sets where wall_id = 'sst-w4494'").get() as { id: string }).id;
+    f.db.prepare(`insert into plastic_sends (vekt_set_id, gym_id, plastic_wall_id, mode, climbs_json, started_at) values (?, 'sst', '4494', 'new-set', '[]', 1)`).run(setId);
+    const prepare = f.env.DB.prepare.bind(f.env.DB);
+    let queries = 0;
+    f.env.DB.prepare = ((sql: string) => (queries++, prepare(sql))) as typeof f.env.DB.prepare;
+    const res = await press({ mode: 'new-set', planKey: key });
+    f.env.DB.prepare = prepare;
+    expect((await res.json()).wall.sent).toMatchObject({ finished: true, stopped: null });
+    expect(fake.mutations().filter((m) => m.op === 'createWallSet')).toHaveLength(1);
+    expect(queries).toBeLessThanOrEqual(35);
   });
 
   it('still shows and sends the wall after Publish day in VEKT', async () => {
