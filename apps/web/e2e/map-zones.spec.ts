@@ -40,7 +40,7 @@ test('switch on: each zone has its edge in its wall colour, counts match, no cli
   // Counts are the payload's graded climbs per zone; a count that would sit on another is left out, never wrong.
   const counts = await page.locator('[data-zone-count]').evaluateAll((els) => els.map((el) => ({ id: el.getAttribute('data-zone-count')!, text: el.textContent })));
   expect(counts.length).toBeGreaterThanOrEqual(8);
-  for (const c of counts) expect(c.text).toBe(String(graded(c.id)));
+  for (const c of counts) expect(c.text).toBe(`${graded(c.id)} ${graded(c.id) === 1 ? 'climb' : 'climbs'}`);
 
   // Gym view: no climb marks.
   await expect(page.locator('[data-climbs-left]')).toHaveCount(0);

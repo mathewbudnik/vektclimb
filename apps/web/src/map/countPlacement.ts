@@ -31,8 +31,8 @@ export type Zone = {
 /** A wall's side face on screen, by the wall (= zone) it belongs to. */
 export type Face = { id: string; pts: readonly Pt[] };
 
-/** Half the size of a count's text box (12 px digits, 600 weight). */
-export const halfSize = (text: string): Pt => [(text.length * 7.4 + 2) / 2, 7.5];
+/** Half the size of a count's text box (12 px, 600 weight: "26 climbs" measures 56 px). */
+export const halfSize = (text: string): Pt => [(text.length * 6.2 + 2) / 2, 7.5];
 
 const len = (a: Pt, b: Pt) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 

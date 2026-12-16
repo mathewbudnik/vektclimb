@@ -10,6 +10,8 @@ import { toScreen, type Box, type Pt } from './model';
 import { zoneEdges, type ZoneEdge } from './zoneEdgeGeometry';
 
 // A halo in the page colour, so a count reads over the wall's print on either page.
+/** A zone's count as shown: with its unit, so it reads on sight (owner 2026-12-15: a bare number meant nothing to climbers). */
+export const countText = (n: number): string => `${n} ${n === 1 ? 'climb' : 'climbs'}`;
 const HALO = '0 0 3px var(--bg), 0 0 3px var(--bg), 0 1px 5px var(--bg)';
 /** Zones with climbs, in the payload's order: where two counts would touch, the first keeps its number (as the lab's R5 does). */
 export const withClimbs = <T extends { e: { count: number } }>(zones: T[]): T[] => zones.filter(({ e }) => e.count > 0);
@@ -33,7 +35,7 @@ export function ZoneEdges({ payload, overlay, names = [] }: { payload: GymPayloa
       const z = floorOf.get(e.wallId);
       return z ? { fill: z.map(([x, y]) => sc([x, y, e.mid[2]])) } : {};
     };
-    const zones = withClimbs(edges.map((e) => ({ e }))).map(({ e }): Zone & { e: ZoneEdge } => ({ e, id: e.wallId, text: String(e.count), lines: e.lines.map((l) => l.map(sc)), ...fillOf(e) }));
+    const zones = withClimbs(edges.map((e) => ({ e }))).map(({ e }): Zone & { e: ZoneEdge } => ({ e, id: e.wallId, text: countText(e.count), lines: e.lines.map((l) => l.map(sc)), ...fillOf(e) }));
     const caps = painted.flatMap((p) => p.faces.filter((f) => f.cap && !f.hidden).map((f) => f.pts.map(([x, y]): Pt => [x * view.k + view.x, y * view.k + view.y])));
     const sides = painted.flatMap((p) => p.faces.filter((f) => !f.cap && !f.hidden).map((f) => ({ id: p.wall.id, pts: f.pts.map(([x, y]): Pt => [x * view.k + view.x, y * view.k + view.y]) })));
     // The top bar and the dock (the names keep out of them too, WallNames.tsx) are not for counts either.
@@ -51,7 +53,7 @@ export function ZoneEdges({ payload, overlay, names = [] }: { payload: GymPayloa
           className="absolute -translate-x-1/2 -translate-y-1/2 text-[12px] leading-none font-semibold whitespace-nowrap tabular-nums"
           style={{ left: at[0], top: at[1], color: e.colour, textShadow: HALO }}
         >
-          {e.count}
+          {countText(e.count)}
           {zoneOf.get(e.wallId) && <span data-zoom-wall={e.wallId} data-count-zone={zoneOf.get(e.wallId)} className="pointer-events-auto absolute -inset-3.5 cursor-pointer" />}
         </div>
       ))}

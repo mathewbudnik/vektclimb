@@ -1,10 +1,11 @@
 // The map-first view's wall names (owner 2026-12-14). At the gym view one name per structure (Arch, Wave Wall, Hummingbird, ...);
-// closer in, one per zone with its climb count; a name with no clear spot is left out. Each name sits beside its own wall's
+// closer in, one per zone (no count: the climbs are on screen there, and a bare number read as nothing, owner 2026-12-15);
+// a name with no clear spot is left out. Each name sits beside its own wall's
 // top edge (namePlacement.ts). Drawn through GymMap's overlay slot, in screen space at the drawn view.
 import type { GymPayload } from '@vekt/shared';
 import { useMemo } from 'react';
 import type { MapOverlay } from './GymMap';
-import { graded, type Box } from './model';
+import type { Box } from './model';
 import type { RowLayout } from './ClimbRows';
 import { markWidth } from './rowLayout';
 import { labelWidth, placeNames, type NameLabel } from './namePlacement';
@@ -21,11 +22,6 @@ export const nameBox = (l: NameLabel): Box => [l.at[0] - labelWidth(l.name) / 2,
 /** The names that fit, where they go. */
 export function useWallLabels({ payload, overlay, layout }: { payload: GymPayload; overlay: MapOverlay; layout?: RowLayout | null }): NameLabel[] {
   const { view, size, level, painted, angle } = overlay;
-  const count = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const c of payload.climbs) if (graded(c)) m.set(c.wallId, (m.get(c.wallId) ?? 0) + 1);
-    return m;
-  }, [payload]);
   // Piece names once the camera has come in; at the gym view one name per structure.
   const pieces = level !== 'gym';
 
@@ -37,8 +33,8 @@ export function useWallLabels({ payload, overlay, layout }: { payload: GymPayloa
       const hx = markWidth(m.d) / 2 + 4;
       return [m.at[0] - hx, m.at[1] - half - 3, m.at[0] + hx, m.at[1] + half + 3];
     });
-    return placeNames({ payload, painted, view, angle, size, pieces, marks, text: (w) => `${w.name} · ${count.get(w.id) ?? 0}` });
-  }, [pieces, payload, painted, view, angle, size, count, layout]);
+    return placeNames({ payload, painted, view, angle, size, pieces, marks });
+  }, [pieces, payload, painted, view, angle, size, layout]);
 }
 
 export function WallNames({ overlay, labels }: { overlay: MapOverlay; labels: NameLabel[] }) {

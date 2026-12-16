@@ -37,12 +37,10 @@ type Args = {
   pieces: boolean;
   /** What the names keep clear of besides walls: the climbs' marks. */
   marks?: readonly Box[];
-  /** Each zone's name text, by wall id (close in). */
-  text?: (wall: GymWall) => string;
 };
 
 /** The names that fit, where they go: beside their own wall's top edge, never around its box. */
-export function placeNames({ payload, painted, view, angle, size, pieces, marks = [], text = (w) => w.name }: Args): NameLabel[] {
+export function placeNames({ payload, painted, view, angle, size, pieces, marks = [] }: Args): NameLabel[] {
   const slug = payload.gym.slug as GymSlug;
   const at = project({ angle });
   const sc = ([x, y, z]: readonly number[]): Pt => toScreen(view, at(x!, y!, z!));
@@ -66,7 +64,7 @@ export function placeNames({ payload, painted, view, angle, size, pieces, marks 
   const named: Box[] = [];
   const out: NameLabel[] = [];
   for (const [key, list] of groups) {
-    const name = pieces ? text(list[0]!) : key;
+    const name = pieces ? list[0]!.name : key;
     const half: Pt = [labelWidth(name) / 2, LABEL_H / 2];
     // A structure's middle piece first, then outwards: the name reads as the whole structure's.
     const mid = (list.length - 1) / 2;
