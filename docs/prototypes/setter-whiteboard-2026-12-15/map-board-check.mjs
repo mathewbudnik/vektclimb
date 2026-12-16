@@ -5,6 +5,8 @@
 //   grade, colour and finished   6 a quick drag pans the map and swaps nothing   7 chips show text, none overlap
 //   8 give back: "Open" again; a section with a finished boulder is kept, also when another setter finished it unseen
 //   9 publish in the wall colour, pin "up"; a boulder on the up wall opens no panel   10 no help text   11 no console errors
+//   12 one chip style: every chip a pill (no dashed box, no small square, no faded chip of another wall), chips only on
+//   today's walls, the rest of the gym dim, and the panel offers Silver Street's eight colours
 // plus: hold in place swaps nothing; ungraded chips, empty spots and open sections don't lift; a plain tap opens the panel;
 // another date's empty day offers Plan this day, never Start the day.
 // The mock's day is the setter mock's TODAY, which its /due also answers as the gym's today.
@@ -12,7 +14,7 @@
 // Run: node docs/prototypes/setter-whiteboard-2026-12-15/map-board-check.mjs  (needs the app on BASE, default :5187)
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
-import { TODAY, boardState, installMapBoardApi } from './map-board-mock.mjs';
+import { SST_COLORS, TODAY, boardState, installMapBoardApi } from './map-board-mock.mjs';
 
 const HERE = new URL('.', import.meta.url).pathname;
 const pw = createRequire(`${HERE}../../../package.json`)('playwright');
@@ -22,6 +24,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const failures = [];
 const W = 'sst-w4498'; // Zone 11: Leah holds section 0, sections 1 and 2 are open
+const TODAYS = ['sst-w4493', 'sst-w4494', 'sst-w4495', 'sst-w4496', 'sst-w4498']; // Zone 7 to 11
 const [Z9, Z10] = ['sst-w4495', 'sst-w4496'];
 const browser = await pw.chromium.launch();
 
@@ -54,10 +57,18 @@ async function open(name, viewport, touch, { seed, path = `/setter/sst/day/${TOD
   await load();
   const t = {
     page, io, state, errors, load, close: () => ctx.close(),
-    shot: async (n) => {
+    shot: async (n, file = `day-${name}-${n}.jpg`) => {
       await sleep(450);
-      await page.screenshot({ path: `${OUT}/day-${name}-${n}.jpg`, type: 'jpeg', quality: 84 });
+      await page.screenshot({ path: `${OUT}/${file}`, type: 'jpeg', quality: 84 });
     },
+    /** Every chip drawn: its wall, and whether it is anything but a pill (a dashed edge, a square corner, faded). */
+    chipLooks: () =>
+      page.locator('[data-spot]').evaluateAll((els) =>
+        els.map((e) => {
+          const cs = getComputedStyle(e);
+          return { wall: e.getAttribute('data-chip-wall'), k: e.getAttribute('data-spot'), h: e.offsetHeight, dashed: cs.borderStyle.includes('dashed') || cs.outlineStyle === 'dashed', radius: parseFloat(cs.borderTopLeftRadius), faded: Number(cs.opacity) < 1 };
+        }),
+      ),
     chip: (k) => page.locator(`[data-spot="${k}"]`),
     centre: async (k) => {
       const r = await page.locator(`[data-spot="${k}"]`).boundingBox();
@@ -179,6 +190,11 @@ async function run(name, viewport, touch) {
       boxes.pins.slice(i + 1).forEach((q) => hit(p.box, q.box) && overlaps.push(`${p.id}~${q.id}`));
     });
     expect(boxes.pins.length >= 4 && overlaps.length === 0, `gym view: ${boxes.pins.length} pins, none overlaps the header or another pin (${overlaps.join(', ') || 'none'})`);
+    const gymChips = await t.chipLooks();
+    expect(gymChips.every((c) => TODAYS.includes(c.wall)), `12. gym view: chips only on today's walls (${gymChips.length} chips, on ${[...new Set(gymChips.map((c) => c.wall))].join(' ') || 'no wall'})`);
+    const lit = await page.evaluate(() => ({ screen: document.querySelectorAll('[data-lit-screen] polygon').length, opacity: Number(document.querySelector('[data-lit-screen]')?.getAttribute('fill-opacity')), ringed: [...new Set([...document.querySelectorAll('[data-ringed]')].map((e) => e.getAttribute('data-ringed')))] }));
+    expect(lit.screen > 0 && lit.opacity >= 0.75 && lit.ringed.length === TODAYS.length && lit.ringed.every((id) => TODAYS.includes(id)), `12. gym view: today's ${lit.ringed.length} walls lit, the rest of the gym under a dark screen (${lit.screen} faces at ${lit.opacity})`);
+    if (name === 'phone') await t.shot('', 'simple-phone-gym.jpg');
     await t.openWall(W);
     expect((await t.sections()).includes('open:Open'), `Zone 11 open: sections ${await t.sections()}`);
 
@@ -188,6 +204,9 @@ async function run(name, viewport, touch) {
     await sleep(500);
     expect((await page.locator('[data-section="you"]').first().textContent()).trim() === 'You' && (await t.panel()) === A, `2. take a section: the label reads "You" and the panel opens on ${A}`);
     expect(io.log.includes(`POST /sets/mb-set-${W}/stretches/1/claim`), '2. the take is one stretch claim');
+    const tray = await page.locator('[data-colour]').evaluateAll((els) => els.map((e) => e.getAttribute('data-colour')));
+    const sst = SST_COLORS.map((c) => c.name);
+    expect(tray.length === 8 && [...tray].sort().join() === [...sst].sort().join(), `12. the panel offers Silver Street's eight colours (${tray.join(' ')})`);
     await t.shot('2-taken');
     await noHelp(t, 'a section taken, panel open');
 
@@ -235,13 +254,17 @@ async function run(name, viewport, touch) {
     const chips = await page.locator(`[data-chip-wall="${W}"][data-spot-grade]`).evaluateAll((els) =>
       els.map((e) => {
         const r = e.getBoundingClientRect();
-        return { k: e.getAttribute('data-spot'), text: e.textContent.trim(), small: e.hasAttribute('data-spot-small'), l: r.left, t: r.top, r: r.right, b: r.bottom };
+        return { k: e.getAttribute('data-spot'), text: e.textContent.trim(), l: r.left, t: r.top, r: r.right, b: r.bottom };
       }),
     );
-    const blank = chips.filter((c) => !c.small && !c.text);
+    const blank = chips.filter((c) => !c.text);
     const hits = [];
     chips.forEach((a, i) => chips.slice(i + 1).forEach((b) => a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5 && hits.push(`${a.k}~${b.k}`)));
-    expect(chips.length >= 7 && blank.length === 0 && hits.length === 0, `7. ${chips.length} graded chips on Zone 11: ${chips.filter((c) => c.small).length} small, text on all the rest (blank: ${blank.map((c) => c.k).join(',') || 'none'}), overlaps: ${hits.join(', ') || 'none'}`);
+    expect(chips.length >= 7 && blank.length === 0 && hits.length === 0, `7. ${chips.length} graded chips on Zone 11, text on every one (blank: ${blank.map((c) => c.k).join(',') || 'none'}), overlaps: ${hits.join(', ') || 'none'}`);
+    const looks = await t.chipLooks();
+    const odd = looks.filter((c) => c.wall !== W || c.dashed || c.faded || c.radius < Math.round(c.h * 0.35) - 0.5 || c.h < 15);
+    expect(looks.length === 12 && odd.length === 0, `12. Zone 11 open: its 12 places all drawn, each a pill at least 15 px high, no dash, nothing faded, no chip of another wall (odd: ${odd.map((c) => `${c.k} h${c.h} r${c.radius}${c.dashed ? ' dashed' : ''}${c.faded ? ' faded' : ''}`).join(', ') || 'none'})`);
+    if (name === 'phone') await t.shot('', 'simple-phone-wall.jpg');
     await noHelp(t, 'Zone 11 with painted and finished boulders');
 
     // A plain tap still opens the panel (a second one closes it).
@@ -287,7 +310,8 @@ async function run(name, viewport, touch) {
     await sleep(400);
     await t.glide(qa, qb, 6, 20);
     await sleep(150);
-    expect((await t.chip(B).getAttribute('data-lift-over')) != null, '5. the boulder under the lifted one shows the ring');
+    const overRing = await t.chip(B).evaluate((e) => `${getComputedStyle(e).outlineStyle} ${getComputedStyle(e).outlineWidth}`);
+    expect((await t.chip(B).getAttribute('data-lift-over')) != null && overRing === 'solid 2px', `5. the boulder under the lifted one shows the ring (${overRing})`);
     await t.shot('5-lifted');
     await t.up();
     await sleep(2000);
@@ -429,11 +453,9 @@ async function run(name, viewport, touch) {
     expect((await tile.count()) === 0 && upPin.text.trim() === 'up' && pins.includes('up:up') && upPin.bg === asBg(wallRgb.wall), `9. back on the gym view the pin reads "${upPin.text.trim()}" and is filled in Zone 10's colour (${upPin.bg})`);
     await t.shot('7-published');
     await noHelp(t, 'after publish');
-    // The up wall: tapping a boulder opens the wall with nothing selected; a second tap inside opens no panel and writes nothing.
+    // The up wall: opened by its name it has nothing selected; a tap on its boulder opens no panel and writes nothing.
     const writes = io.log.length;
-    const upChip = page.locator(`[data-chip-wall="${Z10}"]`).nth(1);
-    await upChip.click({ force: true });
-    await sleep(1400);
+    await t.openWall(Z10);
     const firstPanel = await page.locator('[data-grade-panel]').count();
     const opened = (await page.locator('[data-day-head]').count()) === 0; // the tap did open the wall (the gym header goes)
     await page.locator(`[data-chip-wall="${Z10}"]`).nth(1).click({ force: true });
