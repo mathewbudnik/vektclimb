@@ -37,6 +37,8 @@ export const useDayReady = (slug: string, date: string, { poll = false }: { poll
 export const publishDay = async (slug: string, date: string): Promise<PublishDayResult> => PublishDayResultSchema.parse(await post(`/gyms/${slug}/day/${date}/publish`));
 export const publishClimb = async (id: string): Promise<SetterClimb> => SetterClimbSchema.parse(await post(`/climbs/${id}/publish`));
 /** The wall screen's publish; a climb with no grade or colour refuses it by name. */
+/** The map board's publish of one wall: refused not_ready, with nothing written, if any boulder on it is no longer finished. */
+export const publishFinishedWall = (setId: string) => post(`/sets/${setId}/publish`, { allFinished: true });
 export const publishWall = (setId: string, finishedOnly: boolean) => post(`/sets/${setId}/publish`, finishedOnly ? { finishedOnly: true } : {});
 
 export type ReadyCounts = {

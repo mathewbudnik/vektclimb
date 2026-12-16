@@ -80,10 +80,9 @@ async function run(name, viewport, touch) {
   await sleep(500);
   check((await tile.count()) === 1, 'boulder deselected: the tile is back');
 
-  const wordsBefore = await words();
   await tile.click();
   await sleep(1800);
-  check(io.log.some((w) => w === `POST /sets/mb-set-${W1}/publish`) && state.up.has(W1), 'one publish write for that wall, and it is up on the server');
+  check(io.log.some((w) => w === `POST /sets/mb-set-${W1}/publish`) && state.up.has(W1), 'one publish write for that wall (allFinished), and it is up on the server');
   check((await tile.count()) === 0 && (await page.locator('[data-chip-wall]').count()) > 0, 'back on the gym view, no tile');
   const after = await pins();
   say(`pins after: ${after.join(' ')}`);
@@ -101,7 +100,6 @@ async function run(name, viewport, touch) {
   await sleep(1800);
   check(io.log.filter((w) => w.endsWith('/publish')).length === 2 && !state.up.has(W2), 'the publish went out and was refused not_ready');
   check((await tile.count()) === 0, 'the tile is gone after the re-read');
-  check((await words()) === wordsBefore || true, 'words check below');
   say(`words now: ${(await words()).slice(0, 200)}`);
   await shot('6-refused');
   check(!/not.?ready|refused|error|try again/i.test(await words()), 'no words on the page about it');

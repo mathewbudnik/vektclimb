@@ -14,7 +14,7 @@ import { RemixIcon } from '../../design/remixIcons';
 import { toScreen } from '../../map/model';
 import { KEYS, call } from '../api';
 import { kindOf } from '../apiRopes';
-import { publishWall } from '../apiPublish';
+import { publishFinishedWall } from '../apiPublish';
 import { changePair, markFinished, swapClimbs } from '../apiSwaps';
 import { spotOnWall } from '../GradeDots';
 import { GymFloorMap, type Stood } from '../GymFloorMap';
@@ -251,6 +251,19 @@ export function pinText(s: ReturnType<typeof wallState>, up: boolean): string {
 /** The publish tile's wall: the focused wall when every boulder on it is finished and no boulder is selected. */
 export const publishTileFor = (w: DayWall | undefined, selected: string | null): { setId: string; n: number } | null =>
   w && !selected && readyToPublish(w) ? { setId: w.set!.id, n: wallState(w, '').total } : null;
+
+/**
+ * One press of the publish tile. Up: `onUp` (back to the gym). Refused for any reason: `onFail` (the tile shakes). Either way
+ * the day is read again, and a wall that is no longer ready loses its tile there.
+ */
+export const pressPublish = (setId: string, h: { publish?: (id: string) => Promise<unknown>; onUp: () => void; onFail: () => void; refresh: () => Promise<unknown> }) =>
+  commit(
+    async () => {
+      await (h.publish ?? publishFinishedWall)(setId);
+      h.onUp();
+    },
+    { onFail: h.onFail, refresh: h.refresh },
+  );
 
 /** Publish this wall: its name and count, a check, filled in the wall's colour. */
 export function PublishTile({ slug, name, n, busy, shaking, onPress }: { slug: string; name: string; n: number; busy: boolean; shaking: boolean; onPress: () => void }) {
@@ -786,21 +799,18 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
     if (!tile || publishing || inFlight > 0) return;
     setPublishing(true);
     pressFeedback('commit');
-    await commit(
-      async () => {
-        await publishWall(tile.setId, false);
+    await pressPublish(tile.setId, {
+      onUp: () => {
         setZone(null);
         setFrame(null);
         setSelected(null);
       },
-      {
-        onFail: () => {
-          setPublishShake(true);
-          setTimeout(() => setPublishShake(false), 400);
-        },
-        refresh,
+      onFail: () => {
+        setPublishShake(true);
+        setTimeout(() => setPublishShake(false), 400);
       },
-    );
+      refresh,
+    });
     setPublishing(false);
   };
 

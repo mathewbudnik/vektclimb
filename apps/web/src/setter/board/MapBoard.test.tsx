@@ -6,7 +6,7 @@ import type { SetterClimb, SetterColor, SetterDay, SetterFloor } from '@vekt/sha
 import { SetterError } from '../api';
 import { fillFor, ON_ACCENT } from '../../climbsheet/zoneTint';
 import { NotReadyError } from '../apiPublish';
-import { MapBoard, PublishTile, commit, pinText, publishTileFor, frameOf, newChain, nextSpot, runPair, runTicket, sectionMarks, settleLocal, shownOf, ticketFor, type Local } from './MapBoard';
+import { MapBoard, PublishTile, commit, pinText, pressPublish, publishTileFor, frameOf, newChain, nextSpot, runPair, runTicket, sectionMarks, settleLocal, shownOf, ticketFor, type Local } from './MapBoard';
 import { sectionsOf, spotKey, spotsOf, type Spot } from './mapSpots';
 
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn(), cancelQueries: vi.fn(), setQueryData: vi.fn(), getQueryData: vi.fn() }) }));
@@ -351,13 +351,23 @@ describe('publishing a finished wall', () => {
     expect(out).toContain('rounded-[16px]');
   });
   it('is gone on the re-read when another setter un-finished a boulder and the publish was refused not_ready', async () => {
-    const refresh = vi.fn(async () => undefined);
+    let shown: DayWall = ready;
+    const refresh = vi.fn(async () => {
+      shown = unfinished; // the re-read: someone un-finished a boulder
+    });
     const onFail = vi.fn();
     const onUp = vi.fn();
-    await commit(async () => { throw new NotReadyError([]); }, { onFail, refresh });
+    expect(publishTileFor(shown, null)).not.toBeNull();
+    await pressPublish('s', { publish: async () => { throw new NotReadyError([]); }, onUp, onFail, refresh });
+    expect(onUp).not.toHaveBeenCalled();
     expect(onFail).toHaveBeenCalledTimes(1);
     expect(refresh).toHaveBeenCalledTimes(1);
-    expect(onUp).not.toHaveBeenCalled();
-    expect(publishTileFor(unfinished, null)).toBeNull();
+    expect(publishTileFor(shown, null)).toBeNull();
+  });
+  it('goes back to the gym on success and still re-reads', async () => {
+    const refresh = vi.fn(async () => undefined);
+    const [onUp, onFail] = [vi.fn(), vi.fn()];
+    await pressPublish('s', { publish: async () => ({}), onUp, onFail, refresh });
+    expect([onUp.mock.calls.length, onFail.mock.calls.length, refresh.mock.calls.length]).toEqual([1, 0, 1]);
   });
 });

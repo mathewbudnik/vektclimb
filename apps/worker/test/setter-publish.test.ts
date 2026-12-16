@@ -189,4 +189,31 @@ describe('keepUnready (round 4, publish day)', () => {
     expect(row(p.ids[1]!).deleted_at).not.toBeNull();
     expect(row(p.ids[2]!).deleted_at).not.toBeNull();
   });
+
+  describe('allFinished', () => {
+    const publish = (id: string, body: unknown) => f.call('POST', `/api/setter/sets/${id}/publish`, body, cookie);
+    const setStatus = (id: string) => f.db.prepare('select status from setter_sets where id = ?').get(id);
+    it('publishes when every climb is finished', async () => {
+      const pending = await (await reset(false, { '3': 2, '5': 1 })).json();
+      f.db.prepare('update setter_climbs set status = 5 where set_id = ?').run(pending.id);
+      expect((await publish(pending.id, { allFinished: true })).status).toBe(200);
+      expect(setStatus(pending.id)).toEqual({ status: 'current' });
+    });
+    it('refuses not_ready and writes nothing when one graded, coloured climb is not finished; no body still publishes', async () => {
+      const pending = await (await reset(false, { '3': 2, '5': 1 })).json();
+      f.db.prepare('update setter_climbs set status = 5 where set_id = ?').run(pending.id);
+      f.db.prepare('update setter_climbs set status = 1 where id = ?').run(pending.climbs[0].id);
+      const res = await publish(pending.id, { allFinished: true });
+      expect(res.status).toBe(409);
+      expect((await res.json()).error).toBe('not_ready');
+      expect(setStatus(pending.id)).toEqual({ status: 'pending' });
+      expect(f.db.prepare('select count(*) as n from setter_climbs where set_id = ? and deleted_at is not null').get(pending.id)).toEqual({ n: 0 });
+      expect((await publish(pending.id, {})).status).toBe(200);
+      expect(setStatus(pending.id)).toEqual({ status: 'current' });
+    });
+    it('answers 400 when sent with finishedOnly', async () => {
+      const pending = await (await reset(false, { '3': 2 })).json();
+      expect((await publish(pending.id, { allFinished: true, finishedOnly: true })).status).toBe(400);
+    });
+  });
 });

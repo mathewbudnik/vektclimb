@@ -102,12 +102,14 @@ export async function installMapBoardApi(page, state = boardState(), { missed = 
       return json(r, 200, day(req));
     }
     if ((x = path.match(/^\/sets\/([^/]+)\/publish$/)) && m === 'POST') {
-      // as the worker: a wall publishes only when every boulder on it is placed, graded, coloured and finished
+      // as the worker: grade and colour are always checked; `allFinished` also refuses any boulder below status 5 (409, nothing written)
       const z = zoneOfSet(x[1]);
       if (!z) return json(r, 404, { error: 'set_not_found' });
       state.onPublish?.(z);
-      const bad = z.climbs.filter((c) => c.stretch != null && (c.colorId == null || c.grade == null || c.status < 5));
-      if (bad.length) return json(r, 409, { error: 'not_ready', climbs: bad.map((c) => ({ climbId: c.id, text: `V${c.grade}`, problems: ['not_complete'] })) });
+      if (b.allFinished && b.finishedOnly) return json(r, 400, { error: 'invalid' });
+      if (b.allFinished && z.climbs.some((c) => c.status < 5)) return json(r, 409, { error: 'not_ready', climbs: [] });
+      const bad = z.climbs.filter((c) => c.stretch != null && (c.colorId == null || c.grade == null));
+      if (bad.length) return json(r, 409, { error: 'not_ready', climbs: bad.map((c) => ({ climbId: c.id, text: `V${c.grade}`, problems: ['no_grade'] })) });
       state.up.add(z.id);
       bump();
       return json(r, 200, { published: z.climbs.filter((c) => c.stretch != null).length });
