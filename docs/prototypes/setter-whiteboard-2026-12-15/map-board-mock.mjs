@@ -2,9 +2,23 @@
 // every read, with today's setting day replaced by a stateful one: five zones lit (Zone 7 to 11), eleven setters with
 // first and last names and their kept colour numbers, and the board's own writes answered in memory (claim a stretch,
 // release it, take a slot into a place, pair, finished, move, swap). Every other write is aborted, so nothing leaves the page.
-import { COLORS, TODAY, answer, installSetterApi } from '../glass-2026-12-14/scripts/w2-setter2-mock.mjs';
+import { TODAY, answer, installSetterApi } from '../glass-2026-12-14/scripts/w2-setter2-mock.mjs';
 
 export { TODAY };
+
+// Silver Street's own hold colours (apps/web/e2e/fixtures/sst-gym.json): eight single colours, no white, no two-tone. The
+// ids are the setter mock's, so its clashes and its other walls' climbs still point at real colours.
+export const SST_COLORS = [
+  { id: 'co-yel', name: 'Yellow', hex: '#fffd38', hex2: null, gradeStart: 0, gradeEnd: 1, sort: 0, family: 'warm' },
+  { id: 'co-grn', name: 'Green', hex: '#389867', hex2: null, gradeStart: 1, gradeEnd: 2, sort: 1, family: 'cool' },
+  { id: 'co-org', name: 'Orange', hex: '#fd9827', hex2: null, gradeStart: 2, gradeEnd: 3, sort: 2, family: 'warm' },
+  { id: 'co-blu', name: 'Blue', hex: '#376bfb', hex2: null, gradeStart: 3, gradeEnd: 4, sort: 3, family: 'cool' },
+  { id: 'co-red', name: 'Red', hex: '#fc0d1b', hex2: null, gradeStart: 4, gradeEnd: 5, sort: 4, family: 'warm' },
+  { id: 'co-pur', name: 'Purple', hex: '#7f0f7e', hex2: null, gradeStart: 5, gradeEnd: 6, sort: 5, family: 'cool' },
+  { id: 'co-pnk', name: 'Pink', hex: '#fc28fc', hex2: null, gradeStart: 6, gradeEnd: 7, sort: 6, family: 'warm' },
+  { id: 'co-blk', name: 'Black', hex: '#000000', hex2: null, gradeStart: 7, gradeEnd: 10, sort: 7, family: 'neutral' },
+];
+const COLORS = SST_COLORS;
 
 const people = [
   ['st-me', 'Max Tran'], ['st-jul', 'Juliana Reyes'], ['st-dan', 'Dana Kim'], ['st-kai', 'Kai Lopez'], ['st-lea', 'Leah Ortiz'],
@@ -50,10 +64,11 @@ export function boardState() {
 
 const dayOf = (state, plain, empty = false) => {
   // `?empty`: before Start the day, no wall has a set; the plan the page PUTs (state.started) brings today's five back.
-  if (empty && !state.started) return { ...plain, rev: `mb-${state.rev}`, me: 'st-me', staff: STAFF, names: NAMES, warnings: [], walls: plain.walls.map((w) => ({ ...w, set: null, stretches: [] })) };
+  if (empty && !state.started) return { ...plain, colors: SST_COLORS, rev: `mb-${state.rev}`, me: 'st-me', staff: STAFF, names: NAMES, warnings: [], walls: plain.walls.map((w) => ({ ...w, set: null, stretches: [] })) };
   const lit = new Map(state.zones.map((z) => [z.id, z]));
   return {
     ...plain,
+    colors: SST_COLORS,
     rev: `mb-${state.rev}`,
     me: 'st-me',
     staff: STAFF,
@@ -88,6 +103,8 @@ export async function installMapBoardApi(page, state = boardState(), { missed = 
         plain ??= answer(path, url.searchParams); // the setter mock's own day, for every other wall
         return json(r, 200, day(req));
       }
+      // The gym itself, with the same eight colours.
+      if (path === '/gyms/sst') return json(r, 200, { ...answer(path, url.searchParams), colors: SST_COLORS });
       return r.fallback();
     }
     log.push(`${m} ${path}`);
