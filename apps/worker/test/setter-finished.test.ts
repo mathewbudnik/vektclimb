@@ -110,6 +110,14 @@ describe('mark finished', () => {
     expect(notices(ana)).toEqual([]);
   });
 
+  it('refuses a gym that is not run in VEKT, and writes nothing', async () => {
+    f.db.exec("update setter_gyms set run_by_vekt = 0 where gym_id = 'sst'");
+    const res = await finish(placed, true, ana);
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toBe('not_run_by_vekt');
+    expect(row(placed.id)).toMatchObject({ status: SETTER_STATUS.NOT_SET, version: placed.version });
+  });
+
   it('refuses someone who is not staff of the gym', async () => {
     const outsider = await f.signIn('dan');
     expect((await finish(placed, true, { cookie: outsider.cookie, staffId: '' })).status).toBe(403);

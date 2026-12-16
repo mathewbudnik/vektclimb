@@ -9,6 +9,7 @@ import { localDay } from './assignment';
 import { climbWithGym, type ClimbWithGym } from './climbs';
 import { climbText } from './claims';
 import { wallRope } from './ropes';
+import { requireVektRun } from './sets';
 import { afterResponse, boardLink, noticeInserts, pushNotices, wallFacts, type NoticeDraft } from './notify';
 
 export const swapRoutes = new Hono<{ Bindings: Env }>();
@@ -25,6 +26,7 @@ swapRoutes.post('/climbs/swap', async (c) => {
   if (!a || !z) return fail(c, 404, 'climb_not_found');
   if (a.gym_id !== z.gym_id) return fail(c, 400, 'mixed_gyms');
   const me = await requireStaff(c, a.gym_id);
+  await requireVektRun(c, a.gym_id);
   if (a.set_status !== 'pending' || z.set_status !== 'pending') return fail(c, 409, 'not_pending');
   if (a.stripped_at != null || z.stripped_at != null) return fail(c, 409, 'stale');
   if (a.version !== b.a.version || z.version !== b.b.version) return fail(c, 409, 'stale');
@@ -97,6 +99,7 @@ swapRoutes.put('/climbs/:id/pair', async (c) => {
   const row = await climbWithGym(db, c.req.param('id'));
   if (!row) return fail(c, 404, 'climb_not_found');
   const me = await requireStaff(c, row.gym_id);
+  await requireVektRun(c, row.gym_id);
   const b = await body(c, ChangePairSchema);
   if (row.set_status !== 'pending') return fail(c, 409, 'not_pending');
   if (row.stripped_at != null || row.version !== b.version) return fail(c, 409, 'stale');
@@ -137,6 +140,7 @@ swapRoutes.put('/climbs/:id/finished', async (c) => {
   const row = await climbWithGym(db, c.req.param('id'));
   if (!row) return fail(c, 404, 'climb_not_found');
   const me = await requireStaff(c, row.gym_id);
+  await requireVektRun(c, row.gym_id);
   const b = await body(c, FinishedSchema);
   if (row.set_status !== 'pending') return fail(c, 409, 'not_pending');
   if (row.stripped_at != null || row.version !== b.version) return fail(c, 409, 'stale');

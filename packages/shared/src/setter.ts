@@ -304,6 +304,8 @@ export type SetterDay = z.infer<typeof SetterDaySchema>;
 
 /** POST /sets/:id/stretches/:n/claim: no body (or no staffId) claims it for the caller; an admin may name a setter to assign it to. */
 export const ClaimStretchSchema = z.object({ staffId: z.string().min(1).optional() });
+/** POST /sets/:id/stretches/:n/release. `unlessFinished`: refuse (409 `has_finished`, nothing written) when a boulder in the stretch is finished. No body releases as before. */
+export const ReleaseStretchSchema = z.object({ unlessFinished: z.boolean().optional() });
 export const TakeSchema = z.object({ stretch: z.number().int().min(0), pos: z.number().int().min(0), tag: Tag.nullable().default(null) });
 export type Take = z.infer<typeof TakeSchema>;
 export const MoveSchema = z.object({ pos: z.number().int().min(0) });
