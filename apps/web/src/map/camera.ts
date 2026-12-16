@@ -132,3 +132,32 @@ export function flingVelocity(samples: { t: number; p: Pt }[], now: number): Pt 
   const dt = b.t - a.t;
   return dt > 0 ? [(b.p[0] - a.p[0]) / dt, (b.p[1] - a.p[1]) / dt] : [0, 0];
 }
+
+/**
+ * What a change of the map's size does to the camera (owner 2026-12-16: a resize threw it out to the whole gym, "very
+ * jarring"). `camera` is null on the first size and for another gym: the whole floor (`fit`). Otherwise it keeps the
+ * same floor point in the middle at the same zoom, clamped to the new size's limits. A glide in flight (`moving`) carries
+ * on to where it was going: null, nothing to set.
+ */
+export function cameraForSize(camera: Camera | null, moving: boolean, fit: Camera, world: Box, screen: [number, number], min: number): Camera | null {
+  if (!camera) return fit;
+  if (moving) return null;
+  return clampCamera(camera, world, screen, { min });
+}
+
+/** Camera glides ease in and out with no overshoot (owner 2026-12-16: "gradual, responsive, but not jarringly snappy"). */
+export const GLIDE_EASE = 'power2.inOut';
+export const GLIDE_MIN_S = 0.55;
+export const GLIDE_MAX_S = 0.8;
+
+/**
+ * How long the camera takes to glide from `a` to `b` on this screen: 0.55 s for a short hop, up to 0.8 s for a pan of a
+ * screen's diagonal, an eightfold zoom or a half turn, whichever is furthest.
+ */
+export function glideSeconds(a: Camera, b: Camera, screen: [number, number]): number {
+  const zoom = Math.abs(Math.log2(b.k / a.k)) / 3;
+  const pan = (Math.hypot(b.cx - a.cx, b.cy - a.cy) * Math.min(a.k, b.k)) / Math.hypot(screen[0], screen[1]);
+  const turn = Math.abs(nearestTurn(b.angle, a.angle) - a.angle) / Math.PI;
+  const far = Math.min(1, Math.max(zoom, pan, turn) || 0);
+  return GLIDE_MIN_S + (GLIDE_MAX_S - GLIDE_MIN_S) * far;
+}

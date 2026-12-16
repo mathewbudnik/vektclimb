@@ -1,6 +1,6 @@
 import { projector } from '@vekt/geometry';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_ANGLE, TWIST_GATE, clampCamera, fitTo, flingVelocity, hold, nearestTurn, openingAngle, pinchOf, pinchStep, planUnder, snapAngle, twistPast, viewOf, zoomLevel, type Camera } from './camera';
+import { DEFAULT_ANGLE, GLIDE_MAX_S, GLIDE_MIN_S, TWIST_GATE, cameraForSize, clampCamera, fitTo, flingVelocity, glideSeconds, hold, nearestTurn, openingAngle, pinchOf, pinchStep, planUnder, snapAngle, twistPast, viewOf, zoomLevel, type Camera } from './camera';
 import type { Box, Pt } from './model';
 
 const SCREEN: [number, number] = [390, 760];
@@ -222,5 +222,61 @@ describe('zoomLevel', () => {
   });
   it('is the gym until the fitting zoom is known', () => {
     expect(zoomLevel(4, 0)).toBe('gym');
+  });
+});
+
+describe('cameraForSize', () => {
+  const fit = cam({ cx: 0, cy: 0, k: 0.4 });
+  const shorter: [number, number] = [390, 620];
+
+  it('fits the whole floor on the first size (or another gym)', () => {
+    expect(cameraForSize(null, false, fit, WORLD, shorter, 0.4)).toBe(fit);
+  });
+
+  it('keeps the same floor point in the middle at the same zoom when the map gets shorter', () => {
+    const zoomed = clampCamera(cam({ cx: 120, cy: 80, k: 2.2 }), WORLD, SCREEN, { min: 0.4 });
+    const next = cameraForSize(zoomed, false, fit, WORLD, shorter, 0.4)!;
+    expect(next).toEqual(zoomed);
+    expect(next.k).toBeGreaterThan(fit.k * 5);
+  });
+
+  it('clamps to the new size: a zoom under the new smallest comes up to it, the middle stays put', () => {
+    const wide = clampCamera(cam({ cx: 120, cy: 80, k: 0.45 }), WORLD, SCREEN, { min: 0.4 });
+    const next = cameraForSize(wide, false, fit, WORLD, shorter, 0.5)!;
+    expect(next.k).toBe(0.5);
+    expect([next.cx, next.cy]).toEqual([wide.cx, wide.cy]);
+  });
+
+  it('leaves a glide in flight alone', () => {
+    expect(cameraForSize(cam({ k: 2 }), true, fit, WORLD, shorter, 0.4)).toBeNull();
+  });
+});
+
+describe('glideSeconds', () => {
+  it('takes the shortest time for a hop and never less', () => {
+    expect(glideSeconds(cam(), cam(), SCREEN)).toBe(GLIDE_MIN_S);
+    expect(glideSeconds(cam(), cam({ cx: 505 }), SCREEN)).toBeCloseTo(GLIDE_MIN_S, 2);
+  });
+
+  it('grows with the distance and stops at the longest', () => {
+    const near = glideSeconds(cam(), cam({ cx: 600 }), SCREEN);
+    const far = glideSeconds(cam(), cam({ cx: 800 }), SCREEN);
+    expect(near).toBeGreaterThan(GLIDE_MIN_S);
+    expect(far).toBeGreaterThan(near);
+    expect(glideSeconds(cam(), cam({ cx: 50_000 }), SCREEN)).toBe(GLIDE_MAX_S);
+  });
+
+  it('times a zoom by its ratio, the same in and out', () => {
+    // Tap a wall from the whole gym on a phone: about four times closer.
+    const inward = glideSeconds(cam({ k: 0.63 }), cam({ k: 2.7 }), SCREEN);
+    expect(inward).toBeGreaterThan(0.65);
+    expect(inward).toBeLessThan(GLIDE_MAX_S);
+    expect(glideSeconds(cam({ k: 2.7 }), cam({ k: 0.63 }), SCREEN)).toBeCloseTo(inward);
+    expect(glideSeconds(cam({ k: 0.5 }), cam({ k: 8 }), SCREEN)).toBe(GLIDE_MAX_S);
+  });
+
+  it('times a turn the short way round', () => {
+    expect(glideSeconds(cam({ angle: 0 }), cam({ angle: Math.PI }), SCREEN)).toBe(GLIDE_MAX_S);
+    expect(glideSeconds(cam({ angle: 0.1 }), cam({ angle: 2 * Math.PI }), SCREEN)).toBeCloseTo(glideSeconds(cam({ angle: 0.1 }), cam({ angle: 0 }), SCREEN));
   });
 });
