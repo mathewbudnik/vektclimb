@@ -15,7 +15,7 @@
 // that renders: a pan or a pinch writes one transform on the drawing (and a scale on each name and dot, so they hold
 // their size on screen), a turn writes the new corner points straight into the SVG once a frame, and React redraws only
 // when the map comes to rest, to place the names afresh.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useQuery } from '@tanstack/react-query';
 import { buildFaces, projector, wallParts, type Face } from '@vekt/geometry';
@@ -69,6 +69,18 @@ type Props = {
   /** The walls the map is about (a setting day's): only they are named, and each is outlined. Default: every wall named. */
   focus?: ReadonlySet<string>;
   className?: string;
+  /** Always the map-first map, whatever the switch says (the map board is built on it). */
+  mapFirst?: boolean;
+  /**
+   * The map board (map-first only): a tag drawn beside a lit wall's name (the initials of who sets there), with its width
+   * in characters so names keep clear of each other. With it, names show alone (no date or age lines), and a tap on a
+   * name reaches `onWall` as `name:<id>`, apart from a tap on the wall itself.
+   */
+  nameTag?: (wallId: string) => { node: ReactNode; chars: number } | null;
+  /** The map board's own layer over the map (its spots), and the boxes on screen the names keep clear of. */
+  layer?: (o: { view: View; angle: number; size: [number, number] }, walls: Stood[]) => { node: ReactNode; taken: Box[] };
+  /** A tap on the bare map, off every wall and name. */
+  onBare?: () => void;
 };
 
 type AgeTone = 'none' | 'orange' | 'red';
@@ -540,7 +552,7 @@ function PlanFloorMap({ floor, slug, colors, label, nameOf, onWall, picked, sele
  */
 export function GymFloorMap(props: Props) {
   const [first] = useState(mapFirstOn);
-  return first && props.slug ? <SetterGymMap {...props} slug={props.slug} /> : <PlanFloorMap {...props} />;
+  return (first || props.mapFirst) && props.slug ? <SetterGymMap {...props} slug={props.slug} /> : <PlanFloorMap {...props} />;
 }
 
 function SetterGymMap(props: Props & { slug: string }) {
@@ -567,7 +579,7 @@ const LIT_WASH = 0.22;
 const TONE_INK: Record<AgeTone, string> = { none: '#9A99A2', orange: 'var(--color-age-orange-text)', red: 'var(--color-age-red-text)' };
 
 /** A floor wall with the height the map stands it at. */
-type Stood = { wall: Wall; height: number };
+export type Stood = { wall: Wall; height: number };
 
 /**
  * Where the labels and the picked wall's grade pills go over the map-first map, in screen pixels at the view the map is
@@ -578,7 +590,7 @@ type Stood = { wall: Wall; height: number };
 export function overlayLayout(
   o: { view: View; angle: number; size: [number, number] },
   walls: Stood[],
-  opts: { nameOf: (name: string) => string; selectedWallId?: string | null; chips?: boolean; colors: Map<string, SetterColor>; label: (wallId: string, grade: number | null) => string; whoOf?: (wallId: string) => string | null; focus?: ReadonlySet<string> },
+  opts: { nameOf: (name: string) => string; selectedWallId?: string | null; chips?: boolean; colors: Map<string, SetterColor>; label: (wallId: string, grade: number | null) => string; whoOf?: (wallId: string) => string | null; focus?: ReadonlySet<string>; tagChars?: (wallId: string) => number; taken?: Box[] },
 ): { labels: Placed[]; dots: SpotDot[] } {
   const proj = projector({ angle: o.angle });
   const at = (x: number, y: number, z: number): Pt => toScreen(o.view, proj(x, y, z));
@@ -592,21 +604,21 @@ export function overlayLayout(
       })
     : [];
   const pw = PILL_PX * PILL_W;
-  const taken: Box[] = dots.map((d) => [d.x - pw / 2, d.y - PILL_PX / 2, pw, PILL_PX]);
+  const taken: Box[] = [...dots.map((d): Box => [d.x - pw / 2, d.y - PILL_PX / 2, pw, PILL_PX]), ...(opts.taken ?? [])];
   const labels: Label[] = (opts.focus ? walls.filter((w) => opts.focus!.has(w.wall.id)) : walls).map(({ wall, height }) => ({
     id: wall.id,
     at: at(wall.labelAt[0], wall.labelAt[1], height),
     // A who line ("You, Juliana") can be wider than the name, and takes the place of the date and age.
-    chars: Math.max(opts.nameOf(wall.name).length, Math.ceil((opts.whoOf?.(wall.id)?.length ?? 0) * 0.85)),
+    chars: Math.max(opts.nameOf(wall.name).length + (opts.tagChars?.(wall.id) ?? 0), Math.ceil((opts.whoOf?.(wall.id)?.length ?? 0) * 0.85)),
     short: shortName(opts.nameOf(wall.name)).length || undefined,
-    most: opts.whoOf?.(wall.id) ? 2 : wall.setDate == null ? 2 : 3,
+    most: opts.whoOf?.(wall.id) || opts.tagChars ? 2 : wall.setDate == null ? 2 : 3,
     fixed: wall.id === opts.selectedWallId || undefined,
   }));
   const within: Box = [FIT_MARGIN, FIT_MARGIN, o.size[0] - 2 * FIT_MARGIN, o.size[1] - 2 * FIT_MARGIN];
   return { labels: placeLabels(labels, 1, taken, within), dots };
 }
 
-function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, selectedWallId = null, selectedClimbId = null, onClimb, chips = true, ageToneOf, whoOf, focus, now = Date.now(), className = '' }: Props & { climber: GymPayload }) {
+function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, selectedWallId = null, selectedClimbId = null, onClimb, chips = true, ageToneOf, whoOf, focus, now = Date.now(), className = '', nameTag, layer, onBare }: Props & { climber: GymPayload }) {
   const reduced = useReducedMotion() ?? false;
   // The climber map's walls that the setter's floor has (it leaves retired walls out), with their climbs: a wall with
   // none up recedes, as on the climber map. The map draws no chips of its own here (rowMarks, chipsOff); the setter's
@@ -656,14 +668,16 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
   const tapWall = useCallback(
     (id: string | null) => {
       if (id) onWall(id);
+      else onBare?.();
     },
-    [onWall],
+    [onWall, onBare],
   );
   const tapClimb = useCallback((_wall: string, id: string) => onClimb?.(id), [onClimb]);
 
   const overlay = (o: MapOverlay) => {
     if (o.turning) return null;
-    const layout = overlayLayout(o, walls, { nameOf, selectedWallId, chips, colors, label, whoOf, focus });
+    const extra = layer?.(o, walls);
+    const layout = overlayLayout(o, walls, { nameOf, selectedWallId, chips, colors, label, whoOf, focus, tagChars: nameTag ? (id) => nameTag(id)?.chars ?? 0 : undefined, taken: extra?.taken });
     const byId = new Map(walls.map((w) => [w.wall.id, w.wall]));
     // What the map is about, lit (owner 2026-12-15: "quite difficult to determine what's being selected, the only change is
     // the text that gets highlighted"): the tapped wall, else the picked walls (Plan a day), the day's walls (Board) or the
@@ -696,10 +710,11 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
           const age = wall.setDate == null ? null : Math.max(0, Math.floor((now - wall.setDate) / DAY));
           const on = picked?.has(id) ?? false;
           const who = whoOf?.(id) ?? null;
+          const tag = nameTag?.(id) ?? null;
           return (
             <div
               key={id}
-              data-wall-id={id}
+              data-wall-id={nameTag ? `name:${id}` : id}
               data-setter-label={id}
               data-short={short || undefined}
               data-picked={on || undefined}
@@ -712,15 +727,16 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
                 <span data-lit-name className="flex items-center gap-1 rounded-full bg-fg px-2 py-[3px] text-[12px] font-semibold text-[#121214]" style={{ textShadow: 'none', boxShadow: '0 1px 6px rgb(0 0 0 / 0.6)' }}>
                   {on && !selectedWallId && <RemixIcon name="check" className="size-[13px]" />}
                   {short ? shortName(nameOf(wall.name)) : nameOf(wall.name)}
+                  {tag?.node}
                 </span>
               ) : (
                 <span className="text-[12px] font-semibold" style={{ color: NAME_INK }}>
                   {short ? shortName(nameOf(wall.name)) : nameOf(wall.name)}
                 </span>
               )}
-              {lines > 1 && who && <span data-who-line className="mt-[3px] text-[12px] font-semibold" style={{ color: ACCENT }}>{who}</span>}
-              {lines > 1 && !who && <span className="mt-[3px] text-[10px] text-fg-muted">{wall.setDate == null ? 'Nothing up' : shortDate(wall.setDate)}</span>}
-              {lines > 2 && !who && wall.setDate != null && age != null && (
+              {lines > 1 && who && !nameTag && <span data-who-line className="mt-[3px] text-[12px] font-semibold" style={{ color: ACCENT }}>{who}</span>}
+              {lines > 1 && !who && !nameTag && <span className="mt-[3px] text-[10px] text-fg-muted">{wall.setDate == null ? 'Nothing up' : shortDate(wall.setDate)}</span>}
+              {lines > 2 && !who && !nameTag && wall.setDate != null && age != null && (
                 <span data-age-line className="mt-[2px] text-[10px] font-semibold" style={{ color: TONE_INK[ageToneOf?.(id, age) ?? 'none'] }}>
                   {ageLine(wall.setDate, now)}
                 </span>
@@ -733,6 +749,7 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
             <SpotPills dots={layout.dots} size={PILL_PX} selectedId={selectedClimbId} chipWall={selectedWallId} />
           </svg>
         )}
+        {extra?.node}
       </>
     );
   };

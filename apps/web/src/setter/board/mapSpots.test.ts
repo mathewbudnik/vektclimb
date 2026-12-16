@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SetterClimb, SetterColor, SetterDay } from '@vekt/shared';
-import { SETTER_TONES, boardHex, initialsOf, nextOpenStretch, spotsOf, swapPlan, toneOf, trayColors, warmLine, warmPairs } from './mapBoard';
+import { SETTER_TONES, boardHex, initialsOf, nextOpenStretch, spotsOf, swapPlan, toneOf, trayColors, warmLine, warmPairs } from './mapSpots';
 
 type DayWall = SetterDay['walls'][number];
 const LINE: [number, number][] = [[0, 0], [160, 0]];

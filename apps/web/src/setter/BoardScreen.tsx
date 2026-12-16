@@ -1,9 +1,10 @@
-// /setter/$gym/day/$date: the setting day's board, the crew's whiteboard on a phone. Each wall being set, its stretches
+// /setter/$gym/day/$date: the setting day as the map (board/MapBoard.tsx, owner 2026-12-15: "the map is the board").
+// With `?list=1`, the list board below: the crew's whiteboard on a phone. Each wall being set, its stretches
 // left to right, who holds each, the pool of unclaimed slots and everyone's hand. The warnings are not shown here (owner
 // 2026-12-15: "the warnings look bad and unfinished, I don't want them displayed"); Take my stretch and the pool still
 // use the same checks to pick slots that fit. It re-reads itself
 // every 4 seconds (see useSetterDay), so a claim on one phone shows up on the others.
-import { Link, useParams, useRouterState } from '@tanstack/react-router';
+import { Link, useParams, useRouterState, useSearch } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SetterDaySchema, type SetterClimb, type SetterDay } from '@vekt/shared';
@@ -16,6 +17,7 @@ import { kindOf, useSetterRopes } from './apiRopes';
 import { handsOf, pickStretch, poolOf, settersOn, type DayWall } from './board/board';
 import { Hands } from './board/Hands';
 import { WallBoard, type BoardActions } from './board/WallBoard';
+import { MapBoard } from './board/MapBoard';
 import { dayLabel } from './calendar';
 import { gradeLabel } from './grades';
 import { Note, SetterShell, primary } from './SetterShell';
@@ -266,6 +268,8 @@ export function BoardScreen() {
   const { gym: slug, date } = useParams({ strict: false }) as { gym: string; date: string };
   const gym = useSetterGym(slug);
   const day = useSetterDay(slug, date);
+  const list = (useSearch({ strict: false }) as { list?: 1 }).list === 1;
+  const floor = useSetterFloor(slug);
   const title = 'Board';
   if (gym.isPending || day.isPending) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
   if (!gym.data) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
@@ -282,6 +286,13 @@ export function BoardScreen() {
             Plan this day
           </Link>
         </div>
+      </SetterShell>
+    );
+  }
+  if (!list) {
+    return (
+      <SetterShell gym={shell} title={`${dayLabel(date, 'weekday')}`} bare>
+        {floor.data ? <MapBoard slug={slug} day={day.data} floor={floor.data} /> : <Note>{floor.isError ? 'The map didn’t load. Reload and try again.' : 'Loading…'}</Note>}
       </SetterShell>
     );
   }

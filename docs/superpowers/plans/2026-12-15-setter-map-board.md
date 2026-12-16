@@ -55,7 +55,7 @@ pins agree. Every write goes through routes that already exist; the only worker 
 
 ### Task 2: Board maths (pure)
 
-**Files:** Create `apps/web/src/setter/board/mapBoard.ts` + `mapBoard.test.ts`.
+**Files:** Create `apps/web/src/setter/board/mapSpots.ts` + `mapSpots.test.ts`.
 
 **Produces:**
 - `initialsOf(name: string): string` — "Juliana Ruiz" → "JR", "Juliana" → "Ju".
@@ -69,7 +69,7 @@ pins agree. Every write goes through routes that already exist; the only worker 
 - `boardHex(color): string` — lemon yellow and deep orange for Yellow/Orange, else the gym's hex.
 
 - [ ] Tests for each (warm pair across setters, black exempt, partial last stretch, held stretch past the plan's end).
-- [ ] Implement, `npx vitest run --maxWorkers=2 src/setter/board/mapBoard.test.ts`, commit.
+- [ ] Implement, `npx vitest run --maxWorkers=2 src/setter/board/mapSpots.test.ts`, commit.
 
 ### Task 3: Map hooks in `GymFloorMap`
 
