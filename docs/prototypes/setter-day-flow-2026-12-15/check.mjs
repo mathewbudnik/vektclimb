@@ -27,13 +27,19 @@ const clean = async (where) => {
   const boxes = await phone.locator('svg [data-spot] .face, svg [data-old] rect').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.top, r.right, r.bottom]));
   let hit = 0; for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) { const [a, c] = [boxes[i], boxes[j]]; if (a[0] < c[2] - 0.5 && c[0] < a[2] - 0.5 && a[1] < c[3] - 0.5 && c[1] < a[3] - 0.5) hit++; }
   expect(hit === 0, `${where}: no marks overlap (${boxes.length} marks)`);
+  // every mark on screen, clear of the glass
+  const glass = await phone.locator('.gl, .panel').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.top, r.right, r.bottom]));
+  const ph = await phone.boundingBox(); let off = 0, under = 0;
+  for (const m of boxes) { if (m[0] < ph.x + 8 || m[2] > ph.x + ph.width - 8 || m[1] < ph.y + 8 || m[3] > ph.y + ph.height - 8) off++; if (glass.some((g) => m[0] < g[2] && g[0] < m[2] && m[1] < g[3] && g[1] < m[3])) under++; }
+  expect(off === 0 && under === 0, `${where}: every mark on screen and clear of the glass (${off} off, ${under} under)`);
 };
 
 // Strip
 await page.goto(URL0); await sleep(800);
 expect(/Strip 3 walls · 34 climbs/.test(await text()), 'the three oldest walls are picked for 8 setters');
 await shot('01-strip');
-await tap('svg [data-wall="sst-w4502"]');
+const cw = await page.locator('svg [data-wall="sst-w4502"] path').last().boundingBox();
+await page.mouse.click(cw.x + cw.width / 2, cw.y + cw.height / 2 + 10); await sleep(600);
 expect(/Strip 4 walls · 42 climbs/.test(await text()), 'tapping a wall on the map adds it');
 await tap('svg [data-wall="sst-w4502"]');
 await clean('strip');
@@ -67,6 +73,10 @@ await tap('[data-back]');
 const before = await page.locator('#map').getAttribute('viewBox');
 await page.mouse.move(200, 500); await page.mouse.down(); await page.mouse.move(120, 460, { steps: 6 }); await page.mouse.up(); await sleep(300);
 expect(before !== (await page.locator('#map').getAttribute('viewBox')), 'dragging the map pans it');
+const w0 = (await page.locator('#map').getAttribute('viewBox')).split(' ')[2];
+await page.mouse.move(200, 400); await page.mouse.wheel(0, -300); await sleep(300);
+expect(w0 !== (await page.locator('#map').getAttribute('viewBox')).split(' ')[2], 'scrolling zooms the map');
+await tap('[data-mode="check"]'); await tap('[data-mode="set"]');
 // fill-in on a live wall
 await tap('svg [data-wall="sst-w4498"]');
 await tap('[data-fill]'); await tap('[data-c="blue"]');

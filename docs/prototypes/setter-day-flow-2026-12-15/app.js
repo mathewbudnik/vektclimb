@@ -97,16 +97,23 @@ function addFill(id, who) {
 // ---- geometry: fit a box between the top control and the bottom glass ----
 const phone = document.getElementById('phone');
 let cur = null, vb = null, userVB = null, viewKey = '';
+function fitFocus(T, B) {
+  const id = st.focus, pw = phone.clientWidth, ph = phone.clientHeight, avail = Math.max(120, ph - T - B), M = 14;
+  const at = (s) => { const c = chips(id, s), h = (c.w * 0.34 + 4) * s, w = (c.w / 2 + 4) * s, xs = c.P.map((q) => q[0]), ys = c.P.map((q) => q[1]); return { c, bb: [Math.min(...xs) - w, Math.min(...ys) - h, Math.max(...xs) + w, Math.max(...ys) + h] }; };
+  const need = (bb) => Math.max((bb[2] - bb[0]) / (pw - 2 * M), (bb[3] - bb[1]) / (avail - 2 * M));
+  let s = need(PATH[id].bb) * 1.02; for (let i = 0; i < 8; i++) { const r = at(s), n = need(r.bb); if (n > s) s = n * 1.01; else break; } // all marks in view
+  for (let z = s * 0.95; z > s * 0.4; z *= 0.95) { const r = at(z); if (at(s).c.w >= 24) break; if (need(r.bb) > z) break; s = z; } // closer, while the marks still fit
+  const bb = at(s).bb, cx = (bb[0] + bb[2]) / 2, cy = (bb[1] + bb[3]) / 2;
+  return [cx - (pw * s) / 2, cy - (T + avail / 2) * s, pw * s, ph * s];
+}
 function fit(b, T, B) {
   const pw = phone.clientWidth, ph = phone.clientHeight, P = 26;
   let [x0, y0, x1, y1] = b; const minW = st.focus ? 120 : 260; if (x1 - x0 < minW) { const c = (x0 + x1) / 2; x0 = c - minW / 2; x1 = c + minW / 2; }
   const avail = Math.max(120, ph - T - B); let s = Math.max((x1 - x0) / (pw - 2 * P), (y1 - y0) / (avail - 2 * P));
-  if (st.focus) s = Math.min(s, (0.84 * layout(st.focus).gap) / CHIP);
   const w = pw * s, h = ph * s, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
   return [cx - w / 2, cy - (T + avail / 2) * s, w, h];
 }
 function box() {
-  if (st.focus) return PATH[st.focus].bb;
   const ids = st.mode === 'strip' || !today().length ? W.map((w) => w.id) : today();
   return ids.reduce((b, id) => { const q = byId[id].bb; return [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[2]), Math.max(b[3], q[3])]; }, [1e9, 1e9, -1e9, -1e9]);
 }
@@ -122,6 +129,7 @@ function mapSVG() {
     const op = f ? (on ? 1 : 0.22) : st.mode === 'strip' ? (picked ? 1 : 0.5) : lit ? 1 : 0.32;
     s += `<g opacity="${op}" data-wall="${w.id}" style="cursor:pointer;transition:opacity .3s">`;
     for (const [d, sh] of w.faces) s += `<path d="${d}" fill="hsl(240 4% ${(picked || on ? 26 : 17) + sh * 16}%)" stroke="#0e0e10" stroke-width="${0.6 * k}"/>`;
+    s += `<path d="${w.cap}" fill="none" stroke="transparent" stroke-width="${16 * k}" stroke-linejoin="round"/>`;
     s += `<path d="${w.cap}" fill="${picked ? '#e9e8ee' : '#2b2b31'}" stroke="${picked || on ? '#ffffff' : FAM[w.f]}" stroke-width="${(picked || on ? 2.4 : 1.8) * k}" stroke-linejoin="round"/></g>`;
   }
   if (f) s += marks(f);
@@ -133,12 +141,23 @@ function layout(id) {
   for (let i = 1; i < P.length; i++) gap = Math.min(gap, dist(P[i], P[i - 1])); // a corner brings two neighbours closer
   return { list, P, gap };
 }
-const CHIP = 23; // px: wide enough for the grade
+// The biggest chip (px) that touches nothing at zoom k: one row on the wall, or two staggered rows on its face when
+// one row would leave the grades unreadable.
+function chips(id, k) {
+  const base = layout(id).P;
+  const place = (w, two) => base.map((q, j) => [q[0], q[1] + (two ? (j % 2 ? 1 : -1) * (w * k * 0.68 * 0.8 + 3 * k) : 0)]);
+  const clear = (Q, w) => { const hw = (w / 2 + 3) * k, hh = (w * 0.34 + 3) * k; for (let i = 0; i < Q.length; i++) for (let j = i + 1; j < Q.length; j++) if (Math.abs(Q[i][0] - Q[j][0]) < 2 * hw && Math.abs(Q[i][1] - Q[j][1]) < 2 * hh) return false; return true; };
+  const best = (two) => { let w = 30; while (w > 12 && !clear(place(w, two), w)) w -= 0.5; return { w, P: place(w, two) }; };
+  const a = best(false); if (a.w >= 22) return a;
+  const b = best(true); return b.w > a.w ? b : a;
+}
 function marks(id) {
   const z = Z[id], k = unitsPerPx(), { list, P, gap } = layout(id);
-  const wpx = Math.max(12, Math.min(32, (0.84 * gap) / k)), cw = wpx * k, ch = cw * 0.68, rx = cw * 0.24, text = wpx >= 19, fs = (wpx < 24 ? 10 : 11) * k;
+  // one row when the grades fit; otherwise two staggered rows on the wall face, so no chip shrinks to a dot
+  const c = chips(id, k); P.splice(0, P.length, ...c.P); const wpx = c.w, cw = wpx * k, ch = cw * 0.68, rx = cw * 0.24, text = wpx >= 19, fs = (wpx < 24 ? 10 : 11) * k;
   let s = '';
-  list.forEach((m, j) => { const n = list[j + 1]; if (n && !m.old && !n.old && WARM.includes(m.c) && WARM.includes(n.c)) { const a = P[j], b = P[j + 1]; s += `<line x1="${a[0]}" y1="${a[1] + ch * 0.95}" x2="${b[0]}" y2="${b[1] + ch * 0.95}" stroke="#ffb020" stroke-width="${2 * k}" stroke-linecap="round"/>`; } });
+  // warm next to warm: a short amber bar under each of the two
+  list.forEach((m, j) => { const warmBy = [list[j - 1], list[j + 1]].some((n) => n && !n.old && WARM.includes(n.c)); if (!m.old && WARM.includes(m.c) && warmBy) s += `<line x1="${P[j][0] - cw * 0.35}" y1="${P[j][1] + ch * 0.5 + 4 * k}" x2="${P[j][0] + cw * 0.35}" y2="${P[j][1] + ch * 0.5 + 4 * k}" stroke="#ffb020" stroke-width="${2 * k}" stroke-linecap="round"/>`; });
   list.forEach((m, j) => {
     const [x, y] = P[j];
     if (m.old) { s += `<g data-old="${id}:${j}" opacity=".42" style="cursor:pointer"><rect x="${x - cw / 2}" y="${y - ch / 2}" width="${cw}" height="${ch}" rx="${rx}" fill="${C[m.c]}"/>${text ? `<text x="${x}" y="${y + fs * 0.36}" text-anchor="middle" font-size="${fs}" font-weight="600" fill="${darkInk(m.c) ? '#fff' : '#16141c'}">${GR[m.g]}</text>` : ''}</g>`; return; }
@@ -146,7 +165,7 @@ function marks(id) {
     const fill = q.g != null ? C[q.c] : q.o == null ? 'none' : 'rgb(255 255 255 / .2)';
     const stroke = q.g == null && q.o == null ? 'rgb(255 255 255 / .55)' : q.c === 'black' ? 'rgb(255 255 255 / .6)' : 'none';
     s += `<g class="mk ${sel ? 'sel' : ''} ${lift ? 'lift' : ''} ${st.born === id ? 'born' : ''}" data-spot="${id}:${m.i}" style="cursor:pointer;animation-delay:${j * 25}ms"><rect x="${x - cw / 2 - 6 * k}" y="${y - ch / 2 - 8 * k}" width="${cw + 12 * k}" height="${ch + 16 * k}" fill="transparent"/>`;
-    if (mine || sel) s += `<rect x="${x - cw / 2 - 2.6 * k}" y="${y - ch / 2 - 2.6 * k}" width="${cw + 5.2 * k}" height="${ch + 5.2 * k}" rx="${rx + 2.6 * k}" fill="none" stroke="#fff" stroke-width="${(sel ? 2.2 : 1.6) * k}"/>`;
+    if (mine || sel) s += `<rect x="${x - cw / 2 - 2 * k}" y="${y - ch / 2 - 2 * k}" width="${cw + 4 * k}" height="${ch + 4 * k}" rx="${rx + 2 * k}" fill="none" stroke="#fff" stroke-width="${(sel ? 2.2 : 1.6) * k}"/>`;
     if (q.up === false && st.published && q.g != null && !q.tick) s += `<rect x="${x - cw / 2 - 2.6 * k}" y="${y - ch / 2 - 2.6 * k}" width="${cw + 5.2 * k}" height="${ch + 5.2 * k}" rx="${rx + 2.6 * k}" fill="none" stroke="#ffb020" stroke-width="${1.8 * k}" stroke-dasharray="${3 * k} ${2 * k}"/>`;
     s += `<rect class="face" x="${x - cw / 2}" y="${y - ch / 2}" width="${cw}" height="${ch}" rx="${rx}" fill="${fill}" stroke="${stroke}" stroke-width="${1.2 * k}" ${q.g == null && q.o == null ? `stroke-dasharray="${2.5 * k} ${2 * k}"` : ''}/>`;
     if (q.g != null && text) s += `<text x="${x}" y="${y + fs * 0.36}" text-anchor="middle" font-size="${fs}" font-weight="600" fill="${darkInk(q.c) ? '#fff' : '#16141c'}">${GR[q.g]}</text>`;
@@ -223,7 +242,7 @@ function render() {
   const bk = document.getElementById('bank'), btm = st.mode === 'strip' ? 96 : (bk ? phone.clientHeight - bk.offsetTop : 80);
   const fl = phone.querySelector('.float'); if (fl) fl.style.bottom = btm + 12 + 'px';
   const key = st.mode + '|' + st.focus; if (key !== viewKey) { viewKey = key; userVB = null; }
-  vb = userVB ?? fit(box(), st.focus ? 70 : 64, btm + (st.focus ? 64 : 8)); glide(); placePins();
+  vb = userVB ?? (st.focus ? fitFocus(70, btm + 64) : fit(box(), 64, btm + 8)); glide(); placePins();
 }
 function placePins() { phone.querySelectorAll('.pin').forEach((p) => p.remove()); phone.insertAdjacentHTML('beforeend', pins()); }
 function glide() {
