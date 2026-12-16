@@ -81,9 +81,67 @@ select,
   background-color: var(--gk-fill-press);
 }
 .vekt-glass[data-pressed]::after,
-.vekt-glass-m[data-pressed]::after {
+.vekt-glass-m[data-pressed]::after,
+.vekt-glass[data-tilt]::after,
+.vekt-glass-m[data-tilt]::after {
   opacity: 1;
   transition-duration: 60ms;
+}
+/* Glass in a sheet or a menu sits on that surface: no lift. On the near-black map the lift is out of sight, but on a
+   sheet's lighter grey it drew a dark halo that made the same button read shaded (owner 2026-12-15: "Try again" and
+   Close looked darker than the gym pill). The filled action keeps its own edge (sheet.css). */
+.vekt-glass-sheet .vekt-glass:not(.vekt-glass-fill),
+.vekt-glass-menu .vekt-glass:not(.vekt-glass-fill) {
+  box-shadow: none;
+}
+
+/*
+ * The press: the glass tips toward your finger (owner 2026-12-15, design/tilt.ts sets --tilt-* and data-tilt). Down, it
+ * leans toward the press point and shrinks to 0.97 in 110 ms; let go and it springs back past flat over 700 ms. Held
+ * long enough to open a menu (data-pressed="held", design/press.ts), it stands up flat and grows instead. Reduced
+ * motion: no lean and no size change; the light under the finger and the brightening stay.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .vekt-glass,
+  .vekt-glass-m {
+    transition:
+      background-color 160ms,
+      box-shadow 160ms,
+      transform var(--tilt-ms) var(--tilt-ease);
+  }
+  .vekt-glass-row {
+    transition: transform var(--tilt-ms) var(--tilt-ease);
+  }
+  .vekt-cta {
+    transition:
+      transform var(--tilt-ms) var(--tilt-ease),
+      background-color 120ms ease,
+      opacity 120ms ease;
+  }
+  :is(.vekt-glass, .vekt-glass-m, .vekt-glass-row, .vekt-cta:not(:disabled))[data-tilt] {
+    transform: perspective(var(--tilt-p, 400px)) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) scale(0.97);
+  }
+  :is(.vekt-glass, .vekt-glass-m)[data-tilt] {
+    transition:
+      background-color 60ms,
+      box-shadow 160ms,
+      transform 110ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .vekt-glass-row[data-tilt] {
+    transition: transform 110ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .vekt-cta[data-tilt]:not(:disabled) {
+    transition:
+      transform 110ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      background-color var(--press-ms) linear;
+  }
+  :is(.vekt-glass, .vekt-glass-m)[data-pressed='held'] {
+    transform: scale(1.14);
+    transition:
+      background-color 160ms,
+      box-shadow 160ms,
+      transform var(--tilt-ms) var(--tilt-ease);
+  }
 }
 /* The app's one focus ring (tokens.css :focus-visible, --fg), not the accent: a purple ring read as a lit button. */
 .vekt-glass:focus-visible {
@@ -139,6 +197,10 @@ select,
   .vekt-glass-m::after,
   .vekt-glass-m > [data-glass-lens] {
     display: none;
+  }
+  .vekt-glass-m[data-tilt],
+  .vekt-glass-m[data-pressed='held'] {
+    transform: none;
   }
 }
 
@@ -208,6 +270,7 @@ select,
   transition: opacity 200ms;
 }
 .vekt-glass-row[data-pressed]::after,
+.vekt-glass-row[data-tilt]::after,
 .vekt-glass-row:focus-visible::after {
   opacity: 1;
   transition-duration: 50ms;

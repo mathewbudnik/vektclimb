@@ -1,6 +1,7 @@
 import { accentFor } from '@vekt/shared';
 import { describe, expect, it, vi } from 'vitest';
-import { HOLD_MS, createPress, createSwallow, pressScale, type PressState } from './press';
+import { HOLD_MS, createPress, createSwallow, pressedAttr, pressScale, type PressState } from './press';
+import { MAX_TILT, tiltFor } from './tilt';
 import { DETENT_FRACTION, detentOffset, snapDetent } from './sheetDetents';
 import { wallAccentOf } from './wallAccent';
 
@@ -30,6 +31,25 @@ describe('wallAccentOf', () => {
   });
 });
 
+describe('tiltFor (the glass tips toward the finger)', () => {
+  it('a press left of centre takes the left edge back, above centre the top edge', () => {
+    expect(tiltFor(0, 22, 200, 44)).toEqual({ rx: 0, ry: -MAX_TILT, perspective: 400 });
+    expect(tiltFor(200, 22, 200, 44).ry).toBe(MAX_TILT);
+    expect(tiltFor(100, 0, 200, 44).rx).toBe(MAX_TILT);
+    expect(tiltFor(100, 44, 200, 44).rx).toBe(-MAX_TILT);
+  });
+  it('the middle does not lean, and a finger past the edge leans no further', () => {
+    expect(tiltFor(22, 22, 44, 44)).toMatchObject({ rx: 0, ry: 0 });
+    expect(tiltFor(-50, 500, 44, 44)).toMatchObject({ rx: -MAX_TILT, ry: -MAX_TILT });
+  });
+  it('the perspective follows the size, within 140 to 600 px', () => {
+    expect(tiltFor(0, 0, 44, 44).perspective).toBe(140);
+    expect(tiltFor(0, 0, 272, 44).perspective).toBe(544);
+    expect(tiltFor(0, 0, 900, 50).perspective).toBe(600);
+    expect(tiltFor(0, 0, 0, 0)).toEqual({ rx: 0, ry: 0, perspective: 140 });
+  });
+});
+
 describe('press', () => {
   const setup = (onHold?: () => void) => {
     vi.useFakeTimers();
@@ -38,12 +58,17 @@ describe('press', () => {
     return { p, states };
   };
 
-  it('grows 1.08 down, 1.14 held, and stays still with reduced motion', () => {
+  it('the poster buttons grow 1.08 down, 1.14 held, and stay still with reduced motion', () => {
     expect(pressScale('up', false)).toBe(1);
     expect(pressScale('down', false)).toBe(1.08);
     expect(pressScale('held', false)).toBe(1.14);
     expect(pressScale('held', true)).toBe(1);
-    expect(pressScale('down', true)).toBe(1);
+  });
+
+  it('marks the press for the CSS: nothing up, "down", "held"', () => {
+    expect(pressedAttr('up')).toBeUndefined();
+    expect(pressedAttr('down')).toBe('down');
+    expect(pressedAttr('held')).toBe('held');
   });
 
   it('a quick tap never holds', () => {

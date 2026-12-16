@@ -172,9 +172,7 @@ function Row({ it, kind, gutter, i, onPick }: { it: GlassMenuItem; kind: 'radio'
       className="vekt-glass-row vekt-glass-in flex h-11 w-full cursor-pointer items-center gap-3 pr-4 text-left text-[16px]"
       style={{ paddingLeft: gutter ? 12 : 16, animationDelay: `${70 + i * 22}ms` }}
       onPointerDown={(e) => {
-        const r = e.currentTarget.getBoundingClientRect();
-        e.currentTarget.style.setProperty('--px', `${e.clientX - r.left}px`);
-        e.currentTarget.style.setProperty('--py', `${e.clientY - r.top}px`);
+        // The light's place (--px / --py) and the lean are design/tilt.ts's.
         e.currentTarget.dataset.pressed = '1';
       }}
       onPointerUp={lift}

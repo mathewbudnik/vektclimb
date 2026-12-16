@@ -1,8 +1,8 @@
 import { Link, Navigate } from '@tanstack/react-router';
-import { motion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { BrandMark } from '../design/BrandMark';
-import { usePress } from '../design/press';
+import { pressScale, SPRING_BACK, SPRING_IN, usePress } from '../design/press';
 import { writeWelcomed } from '../gym/storage';
 import { mapFirstOn } from '../map/mapFirst';
 import { useMe } from '../session';
@@ -16,9 +16,10 @@ const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
 /** The kit's press on any element: the scale it animates to and the pointer handlers that drive it. */
 function usePressMotion() {
   const p = usePress();
+  const reduced = useReducedMotion() ?? false;
   return {
     p,
-    motion: { 'data-pressed': p.state !== 'up' || undefined, animate: { scale: p.scale }, transition: p.transition, ...p.handlers },
+    motion: { 'data-pressed': p.state !== 'up' || undefined, animate: { scale: pressScale(p.state, reduced) }, transition: p.state === 'up' ? SPRING_BACK : SPRING_IN, ...p.handlers },
   };
 }
 

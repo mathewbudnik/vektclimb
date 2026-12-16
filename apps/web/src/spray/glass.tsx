@@ -42,11 +42,11 @@ export function useSprayGlass(): boolean {
 export const GLASS_PILL = 'vekt-glass inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-full px-4 text-[15px] font-semibold disabled:opacity-40';
 
 /**
- * GLASS_PILL for a plain button or link that is not a GlassButton (Try again, Show more, Sign in): it grows a little
- * under the finger, as the kit's press does (design/press.ts), and gives the same light haptic on touch (onGlassTap),
- * so no glass control is dead to the touch.
+ * GLASS_PILL for a plain button or link that is not a GlassButton (Try again, Show more, Sign in): it tips toward the
+ * finger like every glass control (design/tilt.ts) and gives the same light haptic on touch (onGlassTap), so no glass
+ * control is dead to the touch.
  */
-export const GLASS_TAP = `${GLASS_PILL} ${TAP_MARK} motion-safe:transition-[scale] motion-safe:duration-150 active:scale-[1.06]`;
+export const GLASS_TAP = `${GLASS_PILL} ${TAP_MARK}`;
 
 /** A page's section title weight: Bricolage 800 in the map-first look (titles and big numbers), the old 600 off. Not a hook. */
 export const sprayTitleWeight = (): string => (mapFirstOn() ? 'font-[800]' : 'font-semibold');
