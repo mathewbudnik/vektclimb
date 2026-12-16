@@ -1,7 +1,8 @@
 import { projector } from '@vekt/geometry';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_ANGLE, GLIDE_MAX_S, GLIDE_MIN_S, TWIST_GATE, cameraForSize, clampCamera, fitTo, flingVelocity, glideSeconds, hold, nearestTurn, openingAngle, pinchOf, pinchStep, planUnder, snapAngle, twistPast, viewOf, zoomLevel, type Camera } from './camera';
+import { DEFAULT_ANGLE, TWIST_GATE, clampCamera, fitTo, flingVelocity, hold, nearestTurn, openingAngle, pinchOf, pinchStep, planUnder, snapAngle, twistPast, viewOf, zoomLevel, type Camera } from './camera';
 import type { Box, Pt } from './model';
+import { GLIDE_MAX_S, GLIDE_MIN_S, cameraForSize, glideSeconds } from './camera';
 
 const SCREEN: [number, number] = [390, 760];
 const WORLD: Box = [-400, -200, 400, 300];
