@@ -42,8 +42,21 @@ const STEPS: Step[] = ['signin', 'profile', 'howto-1', 'howto-2', 'howto-3'];
  */
 const MAP_FIRST_STEPS: Step[] = ['signin', 'profile'];
 
-/** Where a Sign in or Finish profile goes: onboarding, told which sheet to come back to (`next`) once it is done. */
-export const onboardingHref = (next?: string): string => (next ? `/onboarding?next=${encodeURIComponent(next)}` : '/onboarding');
+/**
+ * Where a Sign in or Finish profile goes: onboarding, told which sheet to come back to (`next`) once it is done.
+ * `account`: the climber said they have an account, so onboarding is sign-in only (see accountFlow).
+ */
+export const onboardingHref = (next?: string, account = false): string => {
+  const params = [next ? `next=${encodeURIComponent(next)}` : null, account ? 'account=1' : null].filter(Boolean);
+  return params.length > 0 ? `/onboarding?${params.join('&')}` : '/onboarding';
+};
+
+/**
+ * `?account=1` ("I have an account" on the welcome poster): sign in and nothing else. No gym question before it (the
+ * account's own gym is taken after), no step counter, no how-to panels after; the profile step shows only for an
+ * account that never finished it. The router parses `1` as a number.
+ */
+export const accountFlow = (search: { account?: unknown }): boolean => search.account === 1 || search.account === '1';
 
 /** Pages that are onboarding or one of its gates: coming back to one would loop, so they come back to the map. */
 const NOT_BACK = new Set(['/onboarding', '/welcome', '/agree', '/restore']);
@@ -66,6 +79,8 @@ export function returnTo(next: unknown): string {
 const StepsContext = createContext<Step[]>(STEPS);
 /** True on a photo step: the copy sits at the bottom on the photo's wash. */
 const PosterContext = createContext(true);
+/** False in the sign-in-only flow: one screen needs no "Step n of N". */
+const CounterContext = createContext(true);
 
 /** The halftone pictures in public/halftone (see its README), all generated; none is a real climber or route. */
 type Photo = 'hand-crimp' | 'hand-sloper' | 'hand-edge' | 'hand-reach' | 'gym-reach' | 'climb-overhang' | 'climb-arete';
@@ -129,20 +144,23 @@ function Panel({ step, head, children, lede }: { step: Step; head: string; lede:
   useEffect(() => ref.current?.focus({ preventScroll: true }), [step]);
   const order = useContext(StepsContext);
   const poster = useContext(PosterContext);
+  const counter = useContext(CounterContext);
   const n = order.indexOf(step) + 1;
   return (
     <div className={`flex flex-1 flex-col ${poster ? 'justify-end' : 'justify-start lg:justify-center'}`}>
       <div className={`relative isolate flex flex-col gap-4 ${poster ? 'lg:pb-6' : 'flex-1 lg:flex-none'}`}>
         {/* The wash rises behind the copy, so white text never sits on bare dots (public/halftone/README.md). */}
         {poster && <div aria-hidden className="pointer-events-none absolute -inset-x-[100vw] -top-28 bottom-0 -z-10 bg-[linear-gradient(transparent,var(--poster-wash)_112px)]" />}
-        <div className="flex items-center gap-3">
-          <div data-onboarding-progress aria-hidden className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/20 lg:max-w-[320px]">
-            <div className="h-full rounded-full bg-white transition-[width] duration-300" style={{ width: `${(n / order.length) * 100}%` }} />
+        {counter && (
+          <div className="flex items-center gap-3">
+            <div data-onboarding-progress aria-hidden className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/20 lg:max-w-[320px]">
+              <div className="h-full rounded-full bg-white transition-[width] duration-300" style={{ width: `${(n / order.length) * 100}%` }} />
+            </div>
+            <p className="type-caption shrink-0 text-white/80 tabular-nums">
+              Step {n} of {order.length}
+            </p>
           </div>
-          <p className="type-caption shrink-0 text-white/80 tabular-nums">
-            Step {n} of {order.length}
-          </p>
-        </div>
+        )}
         <h2 ref={ref} tabIndex={-1} className="type-title outline-none lg:text-[40px]">
           {head}
         </h2>
@@ -345,8 +363,8 @@ const TEST_STYLES = {
   error: 'text-[15px] font-medium text-[#FFB4AB]',
 };
 
-/** `back`: where onboarding ends (map-first); Google's round trip comes back to onboarding with it. */
-function SignIn({ back }: { back: string }) {
+/** `back`: where onboarding ends (map-first); Google's round trip comes back to onboarding with it, and with `account`. */
+function SignIn({ back, account }: { back: string; account: boolean }) {
   const gameOn = useGameOn();
   const providers = useProviders();
   const refresh = useRefreshMe();
@@ -415,7 +433,7 @@ function SignIn({ back }: { back: string }) {
       )}
       {showGoogle && !native && (
         <div className="max-w-[420px]">
-          <PosterButton onTap={() => void googleSignIn(onboardingHref(back === '/' ? undefined : back))} className="w-full">
+          <PosterButton onTap={() => void googleSignIn(onboardingHref(back === '/' ? undefined : back, account))} className="w-full">
             Continue with Google
           </PosterButton>
         </div>
@@ -610,6 +628,7 @@ function Backdrop({ photo }: { photo: Photo | null }) {
 /**
  * Gym (when none is remembered) → sign in → profile (18+) → three how-to panels → MAP. Map-first: gym → sign in →
  * profile → back to the map, or to the sheet named by `?next=` (the one whose Sign in or Finish profile was tapped).
+ * `?account=1`: sign in → (profile, if never finished) → back.
  */
 export function OnboardingScreen() {
   const me = useMe();
@@ -622,6 +641,7 @@ export function OnboardingScreen() {
   const [mapFirst] = useState(mapFirstOn);
   const next = useRouterState({ select: (s) => (s.location.search as { next?: unknown }).next });
   const back = mapFirst ? returnTo(next) : '/';
+  const account = useRouterState({ select: (s) => accountFlow(s.location.search as { account?: unknown }) });
   const [after, setAfter] = useState<After>('howto-1');
   // Fixed on arrival: the question is asked when nothing is remembered and the URL names no gym.
   const [askGym] = useState(() => named === null && readGym() === null);
@@ -634,7 +654,8 @@ export function OnboardingScreen() {
     setGym(known);
     setAdopted(true);
   }, [askGym, picked, adopted, known, setGym]);
-  const gymStep = askGym && !adopted && !(known && !picked);
+  // Sign-in only: no gym question before signing in; after, the account's gym is taken, and asked only if it has none.
+  const gymStep = askGym && !adopted && !(known && !picked) && !(account && !me.data);
   const order = mapFirst ? MAP_FIRST_STEPS : STEPS;
   const steps = gymStep ? (['gym', ...order] as Step[]) : order;
 
@@ -650,7 +671,7 @@ export function OnboardingScreen() {
     photo = 'hand-sloper';
     body = <GymStep onPicked={() => setPicked(true)} />;
   } else if (!me.data) {
-    body = <SignIn back={back} />;
+    body = <SignIn back={back} account={account} />;
   } else if (!me.data.profileComplete) {
     photo = null;
     // displayName is '' until a moderated name exists, so a provider's real name is never prefilled.
@@ -668,8 +689,8 @@ export function OnboardingScreen() {
         onDone={() => void navigate({ to: '/', replace: true })}
       />
     );
-  } else if (mapFirst) {
-    // Signed in with a profile: done. Replace, so Back from the sheet does not land on onboarding again.
+  } else if (mapFirst || account) {
+    // Signed in with a profile: done (sign-in only skips the how-to panels). Replace, so Back from the sheet does not land on onboarding again.
     closable = false;
     photo = null;
     body = <GoTo href={back} />;
@@ -707,11 +728,13 @@ export function OnboardingScreen() {
       <h1 className="sr-only">VEKT</h1>
       <StepsContext.Provider value={steps}>
         <PosterContext.Provider value={photo !== null}>
-          <div className="absolute inset-0 overflow-x-hidden overflow-y-auto overscroll-contain">
-            <div className="mx-auto flex min-h-full w-full max-w-[520px] flex-col px-[18px] pt-[calc(max(env(safe-area-inset-top),10px)+56px)] lg:mx-0 lg:max-w-[640px] lg:pb-12 lg:pl-12">
-              {body}
+          <CounterContext.Provider value={!account}>
+            <div className="absolute inset-0 overflow-x-hidden overflow-y-auto overscroll-contain">
+              <div className="mx-auto flex min-h-full w-full max-w-[520px] flex-col px-[18px] pt-[calc(max(env(safe-area-inset-top),10px)+56px)] lg:mx-0 lg:max-w-[640px] lg:pb-12 lg:pl-12">
+                {body}
+              </div>
             </div>
-          </div>
+          </CounterContext.Provider>
         </PosterContext.Provider>
       </StepsContext.Provider>
       {closable && <CloseButton back={back} />}
