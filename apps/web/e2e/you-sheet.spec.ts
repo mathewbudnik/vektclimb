@@ -501,3 +501,24 @@ test('your own session: More keeps it private, which saves and swaps the comment
   await sheet.locator('[data-control="more"]').click();
   await expect(page.getByRole('menuitem', { name: 'Show in the feed' })).toBeVisible();
 });
+
+// Divisions, crews and the feed are paused in a normal build (src/parked.ts); the e2e build has them on, so these two
+// switch them off with the stored `vekt.extras` value that `?extras=0` writes.
+test('paused: the You sheet has no Feed row', async ({ page }) => {
+  await setup(page);
+  await page.addInitScript(() => localStorage.setItem('vekt.extras', '0'));
+  await page.goto('/you');
+  await expect(page.locator('[data-sheet="you"]')).toBeVisible();
+  const old = await page.locator('[data-you-view] [data-you-row]').evaluateAll((els) => els.map((e) => e.getAttribute('data-you-row')));
+  expect(old).toEqual(['projects', 'sessions', 'inbox', 'settings']);
+});
+
+test('paused: /feed, /crew and /stack open the map, and Back skips them', async ({ page }) => {
+  await setup(page);
+  await page.addInitScript(() => localStorage.setItem('vekt.extras', '0'));
+  for (const from of ['/feed', '/feed?view=crew', '/crew', '/stack']) {
+    await page.goto(from);
+    await expect.poll(() => path(page)).toBe('/');
+    await expect(page.locator('[data-sheet]')).toHaveCount(0);
+  }
+});

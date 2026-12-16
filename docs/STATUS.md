@@ -148,6 +148,7 @@ Checked on the live site at 390 px, signed out: the Log screen and a climb page 
 ## Next
 
 - **Core plan (owner, 2026-12-15): `docs/plan/core-plan.md`.** The Plastic, Kaya (gym) and Stōkt replacements are the floor. Built extras (territory, Traffic, the helix, goals) are kept and finished, each with its business reason. Only divisions, crews and the feed are paused. It adds a consistency pass to one core look (the halftone title screen and the helix go to glass) and an engineering flow (board, small PRs, CI, reviewer, weekly release). It waits on the owner's answers in its section 6.
+- **Divisions, crews and the feed are paused (branch `claude/pause-extras`, not deployed):** hidden from climbers with the code kept (`apps/web/src/parked.ts`); `?extras=1` (stored in `vekt.extras`) or a build made with `VITE_EXTRAS_DEFAULT=1` brings them back, e2e builds have it on. It goes live with the next deploy.
 - Motion plan steps 2 to 7 (`docs/motion-audit-2026-12-12.md`): one enter and exit for sheets, screen transitions, icon state changes, loading skeletons, clean-up, then the setter side. Not approved yet.
 - Map gestures (#98): the owner tries both maps on a phone, and the twist gate (about 6°), momentum length and zoom limits get tuned from their notes. Left over: one slow frame as a twist starts, the setter wall page (`WallView3D`) still turns with buttons only, and the setter map opens cut off at the right edge.
 - Feel the haptics from #92 on a real iPhone; the iOS app needs a new build first.

@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { rowAction, splitNew, threadOf } from './sheetModel';
+
+// Crews, divisions and the feed are paused in a normal build (parked.ts); these tests are about them being on.
+vi.stubEnv('VITE_EXTRAS_DEFAULT', '1');
 
 describe('inbox sheet rows', () => {
   it('a comment on a session opens its thread inside the sheet, with the id decoded', () => {
@@ -36,5 +39,16 @@ describe('inbox sheet rows', () => {
     expect(splitNew(['a', 'b', 'c'], 2)).toEqual({ fresh: ['a', 'b'], earlier: ['c'] });
     expect(splitNew(['a'], 5)).toEqual({ fresh: ['a'], earlier: [] });
     expect(splitNew(['a', 'b'], 0)).toEqual({ fresh: [], earlier: ['a', 'b'] });
+  });
+});
+
+describe('inbox rows while the feed, crews and divisions are paused', () => {
+  const paused = { divisions: true, feed: true };
+  it('a link to the feed, a crew or the divisions page does nothing', () => {
+    for (const href of ['/feed', '/feed?view=crew', '/crew', '/stack']) expect(rowAction({ kind: 'respect', href }, paused)).toEqual({ kind: 'none' });
+  });
+  it('they link again once the switch is on, and other links are untouched', () => {
+    expect(rowAction({ kind: 'respect', href: '/feed' }, { divisions: false, feed: false })).toEqual({ kind: 'link', href: '/feed' });
+    expect(rowAction({ kind: 'new_set', href: '/gym/sst' }, paused)).toEqual({ kind: 'link', href: '/gym/sst' });
   });
 });

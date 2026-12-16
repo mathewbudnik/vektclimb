@@ -22,6 +22,7 @@ import { SetterToolsEntry } from '../profile/SetterToolsEntry';
 import { SessionsSection } from '../sessions/SessionsSection';
 import { WeekModule } from '../sessions/WeekModule';
 import { signOut, useMe, useRefreshMe } from '../session';
+import { PARKED } from '../parked';
 
 const TEXT_ACTION = 'vekt-press inline-flex min-h-11 items-center self-start px-2 text-[15px] font-medium underline underline-offset-4';
 const note = 'text-[15px] leading-[1.4] text-fg-muted';
@@ -212,7 +213,7 @@ function Signed({ name, tier, provisional, profile, grade, ink, meId }: { name: 
         <PhotoHeader photo="gym-reach" className="h-[180px]" />
         <Identity name={name} tier={tier} provisional={provisional} profile={profile} grade={grade} />
         <Shortcuts />
-        {gameOn && division && (
+        {gameOn && division && !PARKED.divisions && (
           <div className="border-t-8 border-tile">
             <DivisionRow div={division} meId={meId} />
           </div>

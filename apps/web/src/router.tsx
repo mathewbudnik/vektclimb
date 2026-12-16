@@ -19,6 +19,7 @@ import { GymPageLoading } from './gympage/GymPageLoading';
 import { parseShow, type GymShow } from './spray/gymPages';
 import { SprayWallLoading } from './spray/SprayWallLoading';
 import { mapFirstOn } from './map/mapFirst';
+import { PARKED } from './parked';
 import { preloadSheets } from './mapfirst/registry';
 import { sheetOf } from './mapfirst/routes';
 import { useMe } from './session';
@@ -263,20 +264,24 @@ const routeTree = rootRoute.addChildren([
     // Map-first: divisions are parked (owner 2026-12-14), so the address goes to the bare map; it replaces this entry,
     // so Back skips it. Off, the Divisions page as before.
     beforeLoad: () => {
-      if (mapFirstOn()) throw redirect({ to: '/', replace: true });
+      if (mapFirstOn() || PARKED.divisions) throw redirect({ to: '/', replace: true });
     },
     component: StackScreen,
   }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: '/feed',
+    // The feed is paused (parked.ts), so the address goes to the bare map; it replaces this entry, so Back skips it.
+    beforeLoad: () => {
+      if (PARKED.feed) throw redirect({ to: '/', replace: true });
+    },
     component: FeedScreen,
     // `?view=following|crew|gym`; with none, the remembered view holds (Following at first).
     validateSearch: (search: Record<string, unknown>): { view?: FeedView } =>
       search.view === 'following' || search.view === 'crew' || search.view === 'gym' ? { view: search.view } : {},
   }),
   // The Crew tab became Feed: old links (stored inbox rows, pushes, bookmarks) land on Feed, Crew.
-  createRoute({ getParentRoute: () => rootRoute, path: '/crew', component: () => <Navigate to="/feed" search={{ view: 'crew' }} replace /> }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/crew', component: () => (PARKED.crews || PARKED.feed ? <Navigate to="/" replace /> : <Navigate to="/feed" search={{ view: 'crew' }} replace />) }),
   createRoute({
     getParentRoute: () => rootRoute,
     path: '/profile',

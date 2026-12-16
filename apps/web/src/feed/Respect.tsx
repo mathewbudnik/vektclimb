@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { RemixIcon } from '../design/remixIcons';
 import { reactFeed } from './api';
 import { feedKey } from './useFeed';
+import { PARKED } from '../parked';
 
 type Flip = (t: ReactionTally) => ReactionTally;
 export type RespectCache = { key: QueryKey; apply: (data: unknown, sessionId: string, flip: Flip) => unknown };
@@ -113,7 +114,9 @@ type BarProps = {
 export function RespectBar({ sessionId, tally, own, name, onComment, onShare, comments = 0, cache }: BarProps) {
   const { toggle, error } = useRespect(cache, sessionId);
   const on = respected(tally);
-  const line = socialLine(respectCount(tally), comments);
+  // Fist bumps are paused with the feed (parked.ts): no Respect button, and no Respect count in the line.
+  const paused = PARKED.feed;
+  const line = socialLine(paused ? 0 : respectCount(tally), comments);
   return (
     <div className="flex flex-col">
       {line && (
@@ -121,7 +124,8 @@ export function RespectBar({ sessionId, tally, own, name, onComment, onShare, co
           {line}
         </p>
       )}
-      <div className="mt-2.5 grid grid-cols-3 border-t border-hair">
+      <div className={`mt-2.5 grid ${paused ? 'grid-cols-2' : 'grid-cols-3'} border-t border-hair`}>
+        {!paused && (
         <button
           type="button"
           data-respect={sessionId}
@@ -133,6 +137,7 @@ export function RespectBar({ sessionId, tally, own, name, onComment, onShare, co
         >
           <RemixIcon filled={on && !own} className="size-[22px]" name="thumbUp" />
         </button>
+        )}
         <button type="button" data-comment={sessionId} aria-label="Comment" onClick={onComment} className={`${actionButton} text-fg`}>
           <RemixIcon className="size-[22px]" name="chat" />
         </button>

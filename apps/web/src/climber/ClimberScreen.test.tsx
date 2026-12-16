@@ -6,6 +6,9 @@ import { signedOut } from './api';
 import { ApiError } from '../session';
 import { ClimberView, FollowToggle, type ClimberState } from './ClimberScreen';
 
+// Crews, divisions and the feed are paused in a normal build (parked.ts); these tests are about them being on.
+vi.stubEnv('VITE_EXTRAS_DEFAULT', '1');
+
 vi.mock('./useClimber', () => ({ useClimber: () => ({ isPending: true }) }));
 
 const pyr = (sends: number): Pyramid => ({

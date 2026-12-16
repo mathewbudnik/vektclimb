@@ -14,6 +14,9 @@ import { ME_KEY } from '../session';
 import { SESSIONS_KEY } from '../sessions/useSessions';
 import { FIRST_SESSIONS, ProfileBody, ProfileHeader, SessionsBody, SessionsHeader } from './ProfilePage';
 
+// Crews, divisions and the feed are paused in a normal build (parked.ts); these tests are about them being on.
+vi.stubEnv('VITE_EXTRAS_DEFAULT', '1');
+
 vi.mock('../gym/useGameOn', () => ({ useGameOn: () => true }));
 
 beforeEach(() => {

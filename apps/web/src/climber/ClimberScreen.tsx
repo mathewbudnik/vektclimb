@@ -13,6 +13,7 @@ import { useMe } from '../session';
 import { signedOut } from './api';
 import { useClimber } from './useClimber';
 import { useFollow } from './useFollow';
+import { PARKED } from '../parked';
 
 export type ClimberState = { status: 'loading' } | { status: 'error' } | { status: 'missing' } | { status: 'ready'; profile: ClimberProfile };
 
@@ -132,15 +133,15 @@ export function ClimberView({ state, onRetry, go, back }: { state: ClimberState;
       <Quiet>
         <p data-climber-missing className="text-[17px] leading-[1.4]">This climber isn't available.</p>
         <a
-          href="/feed"
+          href={PARKED.feed ? '/' : '/feed'}
           onClick={(e) => {
             if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
             e.preventDefault();
-            go('/feed');
+            go(PARKED.feed ? '/' : '/feed');
           }}
           className="vekt-press inline-flex min-h-11 items-center text-[15px] font-semibold underline underline-offset-4"
         >
-          Back to Feed
+          {PARKED.feed ? 'Back to the map' : 'Back to Feed'}
         </a>
       </Quiet>
     );
@@ -160,7 +161,7 @@ export function ClimberView({ state, onRetry, go, back }: { state: ClimberState;
 function BackButton({ go }: { go: (href: string) => void }) {
   const router = useRouter();
   return (
-    <button type="button" aria-label="Back" onClick={() => (window.history.length > 1 ? router.history.back() : go('/feed'))} className="vekt-press grid size-11 place-items-center">
+    <button type="button" aria-label="Back" onClick={() => (window.history.length > 1 ? router.history.back() : go(PARKED.feed ? '/' : '/feed'))} className="vekt-press grid size-11 place-items-center">
       <RemixIcon className="size-6" name="arrowLeft" />
     </button>
   );
