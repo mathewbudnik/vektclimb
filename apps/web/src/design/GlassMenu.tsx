@@ -3,11 +3,16 @@
 // Rows: a check when picked, the label, a quiet detail, a trailing Remix icon; inset hairlines between rows, a darker
 // band between groups; each row brightens under the finger and the rows come in one after another.
 // Portalled to <body> with position: fixed, so nothing the map draws can paint over it.
-import { motion, useReducedMotion } from 'motion/react';
+// Rule 1 (docs/plan/apple-motion-rules.md): one spring opens and closes it (design/interruptible.ts usePresenceSpring),
+// so a close mid-open turns round from where it is, and a reopen mid-close turns it back; while it closes it takes no
+// taps and no keys, so the next tap reaches what is under it. Rule 3: it dims and pushes back the map (design/depth.ts).
+import { motion, useTransform, type MotionStyle } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useGym } from '../gym/GymContext';
+import { MENU_DEPTH, useDepthLayer } from './depth';
 import { haptics } from './haptics';
+import { usePresenceSpring, type Spring } from './interruptible';
 import { RemixIcon, type RemixName } from './remixIcons';
 import { menuAccent } from './wallAccent';
 import './glass.css';
@@ -20,7 +25,7 @@ const ROW = 44;
 const GROUP_GAP = 9;
 const PAD = 5;
 const EDGE = 10;
-const MORPH = { type: 'spring', stiffness: 420, damping: 32 } as const;
+const MORPH: Spring = { stiffness: 420, damping: 32 };
 
 export const boxOf = (el: Element): Box => {
   const r = el.getBoundingClientRect();
@@ -77,7 +82,10 @@ export function GlassMenu({
   onClose: () => void;
   dataAttr?: Record<string, string>;
 }) {
-  const still = useReducedMotion() ?? false;
+  const { progress, present } = usePresenceSpring(MORPH);
+  useDepthLayer(progress, (p) => MENU_DEPTH * Math.min(1, Math.max(0, p)));
+  const live = useRef(present);
+  live.current = present;
   const { slug } = useGym();
   // On the setter side (/setter/...) the tick keeps the setter's indigo (setter.css).
   const accent = menuAccent(slug, /^\/setter(\/|$)/.test(window.location.pathname));
@@ -94,6 +102,7 @@ export function GlassMenu({
   }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (!live.current) return; // closing: keys go to what is under it
       if (e.key === 'Escape') {
         e.preventDefault();
         closeRef.current();
@@ -117,8 +126,14 @@ export function GlassMenu({
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const shut = { left: from.left, top: from.top, width: from.width, height: from.height, borderRadius: Math.min(from.height / 2, 22), opacity: 0.6 };
-  const open = { left: to.left, top: to.top, width: to.width, height: to.height, borderRadius: 20, opacity: 1 };
+  // Shut is the control's own box and shape; open is the menu. Both ends of one progress, so it can turn round anywhere.
+  const lerp = (a: number, b: number) => (p: number) => a + (b - a) * p;
+  const left = useTransform(progress, lerp(from.left, to.left));
+  const top = useTransform(progress, lerp(from.top, to.top));
+  const w = useTransform(progress, lerp(from.width, to.width));
+  const h = useTransform(progress, lerp(from.height, to.height));
+  const borderRadius = useTransform(progress, lerp(Math.min(from.height / 2, 22), 20));
+  const opacity = useTransform(progress, [0, 0.25, 1], [0, 0.85, 1]);
   let n = 0;
   return createPortal(
     <>
@@ -128,6 +143,7 @@ export function GlassMenu({
         data-menu-scrim
         aria-hidden="true"
         className="fixed inset-0 z-50"
+        style={{ pointerEvents: present ? 'auto' : 'none' }}
         onPointerDown={() => (armed.current = true)}
         onClick={() => armed.current && onClose()}
         onContextMenu={(e) => e.preventDefault()}
@@ -138,12 +154,9 @@ export function GlassMenu({
         aria-modal="true"
         aria-label={label}
         {...dataAttr}
+        data-closing={present ? undefined : ''}
         className="vekt-glass-menu fixed z-50 overflow-hidden font-normal"
-        style={{ '--menu-accent': accent } as React.CSSProperties}
-        initial={still ? { ...open, opacity: 0 } : shut}
-        animate={open}
-        exit={still ? { opacity: 0, transition: { duration: 0.12 } } : { ...shut, opacity: 0, transition: { duration: 0.18 } }}
-        transition={still ? { duration: 0.12 } : MORPH}
+        style={{ '--menu-accent': accent, left, top, width: w, height: h, borderRadius, opacity, pointerEvents: present ? 'auto' : 'none' } as MotionStyle}
       >
         <div role={kind === 'radio' ? 'radiogroup' : 'menu'} aria-label={label} style={{ width, paddingBlock: PAD }}>
           {groups.map((g, gi) => {

@@ -1,7 +1,5 @@
 // Map-first (owner 2026-12-14): which sheet an address opens over the map, and the pure maths of closing one.
 // The table is the registry contract in README.md; the host (SheetHost.tsx) renders the sheet a path names.
-import { DETENT_FRACTION, FLING_MS, detentOffset, type Detent } from '../design/sheetDetents';
-
 export type SheetRoute =
   | { kind: 'you' }
   | { kind: 'profile'; userId?: string }
@@ -86,16 +84,4 @@ export function historyIndex(state: unknown): number | null {
  */
 export function stepsToMap(at: number | null, mapAt: number | null): number | null {
   return at !== null && mapAt !== null && at > mapAt ? at - mapAt : null;
-}
-
-/** How far below its smallest height a sheet must be dragged or flung, as a share of that height, to close. */
-export const CLOSE_PAST = 0.4;
-
-/**
- * A drag on a sheet's grabber that ends low enough closes it: started at `from`, moved `dy` px down, let go at `v` px
- * per ms (down is positive). The kit's sheet then springs to its smallest height and the host closes it from there.
- */
-export function dragCloses(from: Detent, dy: number, v: number, vh: number): boolean {
-  const at = Math.max(-12, detentOffset(from, vh) + dy) + v * FLING_MS;
-  return at > detentOffset('small', vh) + vh * DETENT_FRACTION.small * CLOSE_PAST;
 }
