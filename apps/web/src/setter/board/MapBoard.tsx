@@ -721,7 +721,8 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
     }
     const sizeOf = (s: Spot): [number, number] => {
       const k = spotKey(s);
-      const w = k === selKey ? SPOT_W : Math.max(0, Math.min(SPOT_W, Math.floor((room.get(k) ?? Infinity) - 3)));
+      // The selected chip, and the one held up to swap (its selection drops when it lifts), keep their full size.
+      const w = k === selKey || k === lift.lifted ? SPOT_W : Math.max(0, Math.min(SPOT_W, Math.floor((room.get(k) ?? Infinity) - 3)));
       return w >= SPOT_W ? [SPOT_W, SPOT_H] : [w, Math.round(w / 1.55)];
     };
     // With a wall opened only its chips draw; on the gym view, today's walls whose chips are big enough for their grades.
@@ -729,7 +730,8 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
       if (zone && id !== zone) return [];
       const row = placed.filter((p) => p.s.wallId === id);
       const on = chipsDrawn(row.map((p) => sizeOf(p.s)[1]), id === zone);
-      return row.filter((_, i) => on[i]);
+      // A held chip never disappears under the finger, whatever the zoom.
+      return row.filter((p, i) => on[i] || spotKey(p.s) === lift.lifted);
     });
     const at = new Map(placed.map(({ s, x, y }) => [spotKey(s), { x, y, h: sizeOf(s)[1] }]));
     const open = zone ? wallOf(zone) : undefined;
