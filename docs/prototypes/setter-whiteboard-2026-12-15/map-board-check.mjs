@@ -3,8 +3,11 @@
 //   1 start the day (PUT the plan before the strip; a failed strip leaves the tile shut)   2 take a section: "You", panel
 //   3 grade then colour, selection moves on   4 finished: dim until a colour, then done   5 hold and drag swaps
 //   grade, colour and finished   6 a quick drag pans the map and swaps nothing   7 chips show text, none overlap
-//   8 give back: "Open" again   9 publish in the wall colour, pin "up"   10 no help text   11 no console errors
-// plus: hold in place swaps nothing; ungraded chips, empty spots and open sections don't lift; a plain tap opens the panel.
+//   8 give back: "Open" again; a section with a finished boulder is kept, also when another setter finished it unseen
+//   9 publish in the wall colour, pin "up"; a boulder on the up wall opens no panel   10 no help text   11 no console errors
+// plus: hold in place swaps nothing; ungraded chips, empty spots and open sections don't lift; a plain tap opens the panel;
+// another date's empty day offers Plan this day, never Start the day.
+// The mock's day is the setter mock's TODAY, which its /due also answers as the gym's today.
 // Screenshots go to OUT (default: this folder's check/, day-phone-* and day-desktop-*).
 // Run: node docs/prototypes/setter-whiteboard-2026-12-15/map-board-check.mjs  (needs the app on BASE, default :5187)
 import fs from 'node:fs';
@@ -141,6 +144,16 @@ async function run(name, viewport, touch) {
     await tile.click({ force: true }).catch(() => {});
     await sleep(500);
     expect(puts() === 1, '1. and pressing it again writes no second plan');
+    allErrors.push(...t.errors);
+    await t.close();
+  }
+
+  {
+    // Start the day strips live walls at once: an empty day on any other date keeps the Plan this day link.
+    const other = new Date(Date.parse(`${TODAY}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+    const t = await open(name, viewport, touch, { seed: (s) => (s.started = false), path: `/setter/sst/day/${other}`, ready: 'a[href*="/plan"]' });
+    const { page, io } = t;
+    expect((await page.locator('[data-start-tile]').count()) === 0 && (await page.getByText('Plan this day').count()) === 1 && io.log.length === 0, `1. ${other} (not the gym's today): Plan this day, no Start tile, nothing written`);
     allErrors.push(...t.errors);
     await t.close();
   }
@@ -344,6 +357,29 @@ async function run(name, viewport, touch) {
     allErrors.push(...t.errors);
     await t.close();
   }
+  {
+    // Another setter finished a boulder in your section, and this board hasn't read it yet: "You" sends the release with
+    // unlessFinished, the server keeps the section (409), the label shakes and the boulder stays finished.
+    const t = await open(name, viewport, touch);
+    const { page, io, state } = t;
+    await t.openWall(Z9);
+    await page.locator('[data-section="open"]').first().click();
+    await sleep(1200);
+    const z9 = state.zones.find((z) => z.id === Z9);
+    const mineN = z9.stretches.find((s) => s.staffId === 'st-me').n;
+    const slot = z9.climbs.find((c) => c.stretch == null);
+    Object.assign(slot, { claimedBy: 'st-me', stretch: mineN, pos: 0, setterIds: ['st-me'], status: 5, version: slot.version + 1 });
+    const releases = () => io.log.filter((w) => w.endsWith(`/stretches/${mineN}/release`)).length;
+    await page.locator('[data-section="you"]').first().click();
+    await sleep(150);
+    const shook = await page.locator('[data-section="you"]').first().evaluate((e) => e.className.includes('vekt-shake')).catch(() => false);
+    await sleep(1200);
+    expect(releases() === 1 && z9.stretches.find((s) => s.n === mineN).staffId === 'st-me' && slot.status === 5 && slot.stretch === mineN, `8. a boulder finished by someone else meanwhile: the release is refused, the section and its finished boulder are kept (releases sent: ${releases()})`);
+    expect(shook && (await page.locator('[data-section="you"]').count()) === 1 && (await page.locator(`[data-spot="${Z9}|${mineN}|0"][data-spot-done]`).count()) === 1, `8. its "You" label shook and stays, and the re-read shows the finished boulder`);
+    await noHelp(t, 'after a refused give-back');
+    allErrors.push(...t.errors);
+    await t.close();
+  }
 
   // ---- 9. Publish ----------------------------------------------------------------------------------------------------
   {
@@ -393,6 +429,22 @@ async function run(name, viewport, touch) {
     expect((await tile.count()) === 0 && upPin.text.trim() === 'up' && pins.includes('up:up') && upPin.bg === asBg(wallRgb.wall), `9. back on the gym view the pin reads "${upPin.text.trim()}" and is filled in Zone 10's colour (${upPin.bg})`);
     await t.shot('7-published');
     await noHelp(t, 'after publish');
+    // The up wall: tapping a boulder opens the wall with nothing selected; a second tap inside opens no panel and writes nothing.
+    const writes = io.log.length;
+    const upChip = page.locator(`[data-chip-wall="${Z10}"]`).nth(1);
+    await upChip.click({ force: true });
+    await sleep(1400);
+    const firstPanel = await page.locator('[data-grade-panel]').count();
+    const opened = (await page.locator('[data-day-head]').count()) === 0; // the tap did open the wall (the gym header goes)
+    await page.locator(`[data-chip-wall="${Z10}"]`).nth(1).click({ force: true });
+    await sleep(600);
+    expect(opened && firstPanel === 0 && (await page.locator('[data-grade-panel]').count()) === 0 && (await page.locator('[data-spot-selected]').count()) === 0 && io.log.length === writes, `9. the up wall: a tap on its boulder opens the wall (${opened}) but no grade panel, and writes nothing (writes ${io.log.length - writes})`);
+    await page.locator(`[data-chip-wall="${Z10}"]`).nth(1).click({ force: true });
+    await sleep(300);
+    const shaking = await page.locator('.vekt-shake').count();
+    expect(shaking === 0, '9. nothing shakes on the up wall');
+    // back to the gym view (the mock keeps Zone 10 up)
+    await t.load();
     // The second wall is refused: not_ready, the tile goes after the re-read, no words.
     await t.openWall(Z9);
     expect((await tile.count()) === 1, '9. Zone 9: its tile shows');

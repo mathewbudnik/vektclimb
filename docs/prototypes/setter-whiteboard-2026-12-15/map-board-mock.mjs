@@ -126,11 +126,13 @@ export async function installMapBoardApi(page, state = boardState(), { missed = 
       return json(r, 200, day(req));
     }
     if ((x = path.match(/^\/sets\/([^/]+)\/stretches\/(\d+)\/release$/)) && m === 'POST') {
-      // as the worker: the stretch's climbs go back in the pool, keeping their grade and colour
+      // as the worker: the stretch's climbs go back in the pool, keeping their grade and colour; with `unlessFinished` a
+      // finished boulder in the stretch refuses it (409 has_finished, nothing written)
       const z = zoneOfSet(x[1]);
       const s = z?.stretches.find((s) => s.n === Number(x[2]));
       if (!s) return json(r, 400, { error: 'no_such_stretch' });
       if (s.staffId && s.staffId !== 'st-me') return json(r, 403, { error: 'not_yours' });
+      if (b.unlessFinished && z.climbs.some((c) => c.stretch === s.n && c.status >= 5)) return json(r, 409, { error: 'has_finished' });
       for (const c of z.climbs) if (c.stretch === s.n && c.claimedBy === s.staffId) Object.assign(c, { claimedBy: null, stretch: null, pos: null, setterIds: [], status: 1, version: c.version + 1 });
       s.staffId = null;
       bump();
