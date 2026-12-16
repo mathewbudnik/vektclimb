@@ -293,11 +293,14 @@ test('switch on: Back closes the zone card; "Show its climbs" closes it and glid
   await mapFirst(page);
   await openMap(page);
   await holdCount(page);
+  // The camera as drawn: Back must not glide anywhere (the counts need a zoom first, so the view is not the opening one).
+  const camera = () => page.locator('[data-layer="base"] > g').getAttribute('transform');
+  const before = await camera();
   await page.goBack();
   await expect(page.locator('[data-zone-card]')).toHaveCount(0);
   expect(path(page)).toBe('/');
   await hudBack(page);
-  await expect(page.locator('[data-map-overlay="gym"]')).toBeAttached(); // still the gym view
+  expect(await camera()).toBe(before);
   await holdCount(page);
   await page.locator('[data-zone-card] button').filter({ hasText: 'Show its climbs' }).click();
   await expect(page.locator('[data-zone-card]')).toHaveCount(0);
