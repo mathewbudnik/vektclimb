@@ -37,9 +37,34 @@ describe('falloff', () => {
     expect(falloff(15, 30)).toBeLessThan(0.5);
     expect(falloff(15, 30, 1)).toBeGreaterThan(0.5);
   });
-  it('reaches about a third of a wall height (12) when faint, nearly a wall height and a half (56) at the hottest', () => {
-    expect(reachOf(0)).toBe(12);
-    expect(reachOf(1)).toBe(56);
+  it('reaches a sixth of a wall height (6) when faint, about three fifths (24) at the hottest: well under the spread along it', () => {
+    expect(reachOf(0)).toBe(6);
+    expect(reachOf(1)).toBe(24);
+    expect(spreadOf(1)).toBeGreaterThan(2 * reachOf(1));
+  });
+});
+
+// A thin panel (Zone 12 is about 4 units thick, its climbs pinned to one long side): floor on both sides.
+const PANEL: Pt[] = [
+  [0, 0],
+  [300, 0],
+  [300, 4],
+  [0, 4],
+];
+/** How far the printed heat (a dot shows from 0.04) runs from a point, stepping by `d` until it is gone. */
+const extent = (f: (x: number, y: number) => number, x: number, y: number, d: [number, number]) => {
+  let n = 0;
+  while (f(x + d[0] * (n + 1), y + d[1] * (n + 1)) >= 0.04 && n < 400) n++;
+  return n;
+};
+
+describe('a lone send (live Silver Street, 2026-12-16: four sends in a week)', () => {
+  it('prints a band at least twice as long along the wall as it is wide across it, not a disc', () => {
+    const f = fieldOf(PANEL, [{ x: 150, y: 0, w: 1 }]);
+    const along = extent(f, 150, -1, [1, 0]) + extent(f, 150, -1, [-1, 0]);
+    // Across both sides of the panel, as the eye sees it from above.
+    const across = extent(f, 150, -1, [0, -1]) + 6 + extent(f, 150, 5, [0, 1]);
+    expect(along).toBeGreaterThanOrEqual(2 * across);
   });
 });
 
@@ -52,13 +77,13 @@ describe('heat along the walls', () => {
     expect(Math.abs(a - b)).toBeLessThan(0.02);
   });
 
-  it('has gone by a wall height and a half out from the hottest wall', () => {
+  it('has gone by about three fifths of a wall height out from the hottest wall', () => {
     const f = fieldOf(LONG, front(40, 260, 1));
     expect(f(150, -2)).toBeGreaterThan(0.8);
+    expect(f(150, -12)).toBeGreaterThan(0);
     expect(f(150, -20)).toBeGreaterThan(0);
-    expect(f(150, -60)).toBe(0);
-    expect(f(150, -40)).toBeGreaterThan(0);
-    expect(f(150, -80)).toBe(0);
+    expect(f(150, -26)).toBe(0);
+    expect(f(150, -40)).toBe(0);
   });
 
   it('a lone busy climb throws a band along the wall, not a disc: as far along as out, the along point is hotter', () => {
@@ -74,8 +99,8 @@ describe('heat along the walls', () => {
     const faint = fieldOf(LONG, [{ x: 150, y: 0, w: 0.2 }]);
     expect(hot(150 + 40, -2)).toBeGreaterThan(0);
     expect(faint(150 + 40, -2)).toBe(0);
-    expect(hot(150, -25)).toBeGreaterThan(0.2);
-    expect(faint(150, -25)).toBe(0);
+    expect(hot(150, -12)).toBeGreaterThan(0.2);
+    expect(faint(150, -12)).toBe(0);
   });
 
   it('two busy climbs with a quiet gap between them blend into one band', () => {
@@ -162,9 +187,9 @@ describe('heat along the walls', () => {
   it('wash: a fainter floor heat reaches past the band', () => {
     const { runs } = wallRuns(block(LONG), front(40, 260, 1));
     const r = runs.find((q) => q.a[0] >= 140 && q.a[1] === 0)!;
-    expect(runHeat(r, [150, -75], 'band')).toBe(0);
-    expect(runHeat(r, [150, -75], 'wash')).toBeGreaterThan(0);
-    expect(runHeat(r, [150, -75], 'wash')).toBeLessThan(0.3);
+    expect(runHeat(r, [150, -35], 'band')).toBe(0);
+    expect(runHeat(r, [150, -35], 'wash')).toBeGreaterThan(0);
+    expect(runHeat(r, [150, -35], 'wash')).toBeLessThan(0.3);
   });
 });
 

@@ -1,7 +1,7 @@
 // The Traffic heat as a band along the walls (owner 2026-12-16: "a shape that spreads along the walls", not a round blob).
 // Heat lives on each wall's footprint: every busy climb warms the outline a little way each side of it, so neighbouring busy
 // stretches run together into one band. The floor's heat at a point is then the outline's heat
-// at the nearest point of a footprint segment, fading to nothing within about one wall height (walls are 40 units tall).
+// at the nearest point of a footprint segment, fading to nothing within about three fifths of a wall height (walls are 40 units tall).
 import { wallParts, type Part } from '@vekt/geometry';
 import type { Pt } from './model';
 
@@ -15,8 +15,12 @@ export const DEFAULT_HEAT_STYLE: HeatStyle = 'face';
 export const spreadOf = (w: number) => 16 + 40 * w ** 1.5;
 /** The outline is cut into pieces no longer than this; the heat is straight-line between their ends. */
 const PIECE = 6;
-/** How far out from the wall a stretch of heat `h` reaches: about a third of a wall height when faint, nearly a wall height and a half at the hottest. */
-export const reachOf = (h: number) => 12 + 44 * h ** 1.6;
+/**
+ * How far out from the wall a stretch of heat `h` reaches: a sixth of a wall height when faint, about three fifths at the
+ * hottest. Well under the spread along the wall (owner 2026-12-16: "just glowing circles... doesn't flow with the wall"):
+ * live, a week is a handful of lone sends, and with reach equal to spread each one printed as a disc round its climb.
+ */
+export const reachOf = (h: number) => 6 + 18 * h ** 1.6;
 /** The wash style's faint floor heat reaches this much further, at this strength. */
 const WASH_REACH = 2;
 const WASH = 0.38;

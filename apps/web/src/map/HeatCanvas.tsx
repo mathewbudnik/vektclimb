@@ -1,6 +1,6 @@
 // The map-first map's heat layer (owner 2026-12-14): one canvas, a halftone on the floor along the busy stretches of wall,
 // with the walls cut out of it so the dots sit behind and around them. The heat follows the walls (owner 2026-12-16): it is
-// worked out from each wall's footprint in map/wallHeat.ts, spreads along the wall and fades within about a wall height of it,
+// worked out from each wall's footprint in map/wallHeat.ts, spreads along the wall and fades within about three fifths of a wall height of it,
 // and in the `face` style climbs the wall faces too. Lattice (45 degrees, 5.6 px) and ink ramp as lab/halftone-map/Halftone.tsx.
 // It redraws when the settled view changes, not per frame (the overlay is not drawn while the camera turns), and the face
 // dots and the close-in halo of dots round each busy mark are printed wall by wall in paint order, so a wall in front covers one behind.
