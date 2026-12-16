@@ -4,7 +4,7 @@ import { useReducedMotion } from 'motion/react';
 import { memo, useEffect, useRef } from 'react';
 import type { Face } from '@vekt/geometry';
 import { densityToLevel, type Ink } from '../design/patterns';
-import { graded, layerMood, mutedOpacity } from './model';
+import { graded, layerMood, mutedOpacity, restOpacity } from './model';
 import { IndividualFace, PrintFace, PrintTop, blendAxis, blendId, faceStyle, facesRight, individualInks, inkFor, type MapView, type Viewer } from './print';
 import { twinNumbers } from './twins';
 import { PAINT_EDGE, faceShapes, shapePoints, type WallPaint } from './wallColours';
@@ -171,7 +171,8 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, laye
 
   const live = climbs.filter(graded).length;
   const stripped = wall.setStatus === 'stripped';
-  const dash = stripped ? '3 3' : undefined;
+  // The map-first map (zone tops) draws a stripped wall solid, with a grey top and its "Being reset" label (ZoneEdges.tsx).
+  const dash = stripped && !top ? '3 3' : undefined;
   const held = wall.setStatus === 'turf' && !plain && !flat ? layer : undefined;
   const inks = inkFor(held, viewer);
   const blend = view === 'individual' && !plain && !flat ? individualInks(held, viewer) : null;
@@ -189,11 +190,11 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, laye
       data-ink-a={blend?.a}
       data-ink-b={blend?.b ?? undefined}
       data-share={blend?.share.toFixed(2)}
-      // Walls with no graded climbs recede; the drawing stays whole.
+      // Walls with no graded climbs recede on the old map (restOpacity); the drawing stays whole.
       data-emphasis={base ? emphasis : undefined}
       style={{
         // `--rise` is the load-in's: it fades the wall in without fighting the opacity React owns.
-        opacity: `calc(var(--rise, 1) * ${(live === 0 && mode === 'base' ? 0.42 : 1) * (emphasis === 'muted' ? mutedOpacity(dimmed) : 1)})`,
+        opacity: `calc(var(--rise, 1) * ${restOpacity(live, mode === 'base', top !== undefined) * (emphasis === 'muted' ? mutedOpacity(dimmed) : 1)})`,
         transition: reduced ? 'none' : `opacity ${areaDim ? 350 : 150}ms`,
         // Chrome rings a focused SVG group in white even when the focus came from a finger or from the sheet handing it
         // back (tokens.css takes the ring off keyboard focus only): on the map-first map it framed the wall after a tap.

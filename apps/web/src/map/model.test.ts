@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { GymPayload, GymWall, LayerStateDTO } from '@vekt/shared';
 import { projector } from '@vekt/geometry';
-import { emphasisFor, fitView, initials, layerDensity, planAt, shownGym, tierOf, wallKey, wallReadout, zoomAt } from './model';
+import { emphasisFor, fitView, restOpacity, initials, layerDensity, planAt, shownGym, tierOf, wallKey, wallReadout, zoomAt } from './model';
 
 const bands = [
   { tier: 'BASE' as const, min: 0, max: 2 },
@@ -110,5 +110,14 @@ describe('shownGym', () => {
     expect(shown.walls.map((w) => w.id)).toEqual(raw.walls.map((w) => w.id));
     expect(shown.climbs).toBe(raw.climbs);
     expect(shownGym('katy', raw).walls.map((w) => w.name)).toEqual(raw.walls.map((w) => w.name));
+  });
+});
+
+describe('restOpacity', () => {
+  it('fades an empty wall on the old map, and keeps it solid on the map-first map (a see-through wall read as a bug)', () => {
+    expect(restOpacity(0, true, false)).toBe(0.42);
+    expect(restOpacity(0, true, true)).toBe(1);
+    expect(restOpacity(5, true, false)).toBe(1);
+    expect(restOpacity(0, false, false)).toBe(1);
   });
 });

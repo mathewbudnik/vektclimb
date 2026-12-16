@@ -104,6 +104,12 @@ export function zoomAt(v: View, p: Pt, factor: number, min: number, max: number)
 
 export const toScreen = (v: View, [x, y]: Pt): Pt => [x * v.k + v.x, y * v.k + v.y];
 
+/**
+ * A wall's opacity at rest: a wall with no graded climbs recedes on the old map. On the map-first map (`solid`) it stays
+ * opaque: at 0.42 the floor and the walls behind showed through it, and a stripped zone read as a drawing bug (owner 2026-12-16).
+ */
+export const restOpacity = (live: number, base: boolean, solid: boolean): number => (live === 0 && base && !solid ? 0.42 : 1);
+
 /** How far a muted wall drops back: 32 % behind a selected wall, 45 % behind a mouse hover. */
 export const mutedOpacity = (selected: boolean): number => (selected ? 0.32 : 0.45);
 

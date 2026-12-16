@@ -25,7 +25,10 @@ export type WallTop = { colour: string; family: WallFamily; parts: PartTop[] };
 
 const dist = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!);
 
-/** Every zone with a colour family: its colour and, per part of the wall, how its cap is coloured. */
+/** The top of a zone a setter has stripped: a quiet grey a step above the plain caps, not the wall's colour (owner 2026-12-16). */
+export const RESET_TOP = '#7A7A82';
+
+/** Every zone with a colour family: its colour (grey while it is being reset) and, per part of the wall, how its cap is coloured. */
 export function wallTops(slug: GymSlug, walls: GymWall[]): Map<string, WallTop> {
   const out = new Map<string, WallTop>();
   for (const w of walls) {
@@ -42,7 +45,7 @@ export function wallTops(slug: GymSlug, walls: GymWall[]): Map<string, WallTop> 
       });
       return { kind: 'block', thin: isThin(poly as Pt[]), shared, n };
     });
-    out.set(w.id, { colour: accentFor(family, 'medium'), family, parts });
+    out.set(w.id, { colour: w.setStatus === 'stripped' ? RESET_TOP : accentFor(family, 'medium'), family, parts });
   }
   return out;
 }
