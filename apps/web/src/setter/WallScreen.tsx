@@ -356,13 +356,13 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
         <ProgressBar done={progress.done} total={progress.total} />
         {/* Plastic's header: the set date small over the name (the name is the bar's title), then select, +, refresh and ⋮. */}
         <div className="flex items-center gap-1 px-4 pt-2 max-lg:pb-3 lg:px-0">
-          {/* On a phone the main action leads the row, and the set's date is left to the day picker or the set picker. */}
+          {/* On a phone the main action leads the row; the set's date is left to the Assignment day picker or the set picker. */}
           {publishable && (
             <button type="button" className={`${primary} mr-1 flex-1 lg:hidden`} disabled={busy} onClick={() => publish()}>
               {publishLabel}
             </button>
           )}
-          <div className={`mr-auto min-w-0 text-[13px] text-fg-muted ${publishable ? 'max-lg:hidden' : ''}`}>
+          <div className={`mr-auto min-w-0 text-[13px] text-fg-muted ${publishable || embedded ? 'max-lg:hidden' : ''}`}>
             {!shown ? (
               'No set up'
             ) : kind === 'pending' ? (
