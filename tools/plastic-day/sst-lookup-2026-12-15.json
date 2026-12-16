@@ -1,0 +1,465 @@
+{
+ "note": "Silver Street boulder lookup, read only from the Plastic web app's own responses in the owner's signed-in Chrome tab on 2026-12-15 (wallsForGym, gymMap, circuitsForGym, allGrades). Every circuit lists the same grades. No tokens.",
+ "gym": "sst",
+ "plasticGymId": "37",
+ "capturedAt": "2026-12-15",
+ "walls": [
+  {
+   "id": "4497",
+   "name": "Arch",
+   "wall_set_id": "72048",
+   "current_set_date": "2026-11-12T23:54:37.000Z",
+   "placement": {
+    "posX": 591.0,
+    "posY": -49.0,
+    "scaleX": 0.315099,
+    "scaleY": 0.315099,
+    "rotate": 0.0
+   }
+  },
+  {
+   "id": "4503",
+   "name": "Portside",
+   "wall_set_id": "71454",
+   "current_set_date": "2026-10-22T23:11:41.000Z",
+   "placement": {
+    "posX": 369.0,
+    "posY": 0.0,
+    "scaleX": 0.294989,
+    "scaleY": 0.294989,
+    "rotate": 179.839
+   }
+  },
+  {
+   "id": "4510",
+   "name": "Starboard",
+   "wall_set_id": "71455",
+   "current_set_date": "2026-10-23T23:12:31.000Z",
+   "placement": {
+    "posX": 368.0,
+    "posY": 55.0,
+    "scaleX": 0.366175,
+    "scaleY": 0.366175,
+    "rotate": 0.0
+   }
+  },
+  {
+   "id": "4492",
+   "name": "Zone 1",
+   "wall_set_id": "72235",
+   "current_set_date": "2026-11-12T16:45:16.000Z",
+   "placement": {
+    "posX": 485.0,
+    "posY": -13.0,
+    "scaleX": 0.372039,
+    "scaleY": 0.372039,
+    "rotate": 91.4255
+   }
+  },
+  {
+   "id": "4496",
+   "name": "Zone 10",
+   "wall_set_id": "71570",
+   "current_set_date": "2026-10-29T23:15:04.000Z",
+   "placement": {
+    "posX": 155.0,
+    "posY": 182.0,
+    "scaleX": 0.426278,
+    "scaleY": 0.426278,
+    "rotate": 89.9492
+   }
+  },
+  {
+   "id": "4498",
+   "name": "Zone 11",
+   "wall_set_id": "70543",
+   "current_set_date": "2026-10-01T19:33:25.000Z",
+   "placement": {
+    "posX": 262.0,
+    "posY": 252.0,
+    "scaleX": 0.461793,
+    "scaleY": 0.461793,
+    "rotate": 0.0
+   }
+  },
+  {
+   "id": "4499",
+   "name": "Zone 12",
+   "wall_set_id": "73128",
+   "current_set_date": "2026-12-10T17:04:56.000Z",
+   "placement": {
+    "posX": 398.0,
+    "posY": 265.0,
+    "scaleX": 0.354223,
+    "scaleY": 0.354223,
+    "rotate": 0.0
+   }
+  },
+  {
+   "id": "4500",
+   "name": "Zone 13",
+   "wall_set_id": "73130",
+   "current_set_date": "2026-12-10T17:08:12.000Z",
+   "placement": {
+    "posX": 363.0,
+    "posY": 347.0,
+    "scaleX": 0.28687,
+    "scaleY": 0.28687,
+    "rotate": 181.063
+   }
+  },
+  {
+   "id": "4501",
+   "name": "Zone 14",
+   "wall_set_id": "71297",
+   "current_set_date": "2026-10-19T02:35:51.000Z",
+   "placement": {
+    "posX": 248.0,
+    "posY": 353.0,
+    "scaleX": 0.390453,
+    "scaleY": 0.390453,
+    "rotate": 180.779
+   }
+  },
+  {
+   "id": "4502",
+   "name": "Zone 15",
+   "wall_set_id": "72879",
+   "current_set_date": "2026-12-03T17:27:57.000Z",
+   "placement": {
+    "posX": 111.0,
+    "posY": 354.0,
+    "scaleX": 0.358085,
+    "scaleY": 0.358085,
+    "rotate": 180.032
+   }
+  },
+  {
+   "id": "4504",
+   "name": "Zone 16",
+   "wall_set_id": "72878",
+   "current_set_date": "2026-12-03T17:23:03.000Z",
+   "placement": {
+    "posX": 5.0,
+    "posY": 388.0,
+    "scaleX": 0.328555,
+    "scaleY": 0.328555,
+    "rotate": 178.876
+   }
+  },
+  {
+   "id": "4505",
+   "name": "Zone 17",
+   "wall_set_id": "72684",
+   "current_set_date": "2026-12-03T23:17:27.000Z",
+   "placement": {
+    "posX": -73.0,
+    "posY": 348.0,
+    "scaleX": 0.394753,
+    "scaleY": 0.394753,
+    "rotate": -89.9612
+   }
+  },
+  {
+   "id": "4506",
+   "name": "Zone 18",
+   "wall_set_id": "72863",
+   "current_set_date": "2026-12-03T14:54:10.000Z",
+   "placement": {
+    "posX": -98.0,
+    "posY": 213.0,
+    "scaleX": 0.320761,
+    "scaleY": 0.320761,
+    "rotate": -89.471
+   }
+  },
+  {
+   "id": "4507",
+   "name": "Zone 19",
+   "wall_set_id": "72612",
+   "current_set_date": "2026-11-24T16:35:45.000Z",
+   "placement": {
+    "posX": -22.0,
+    "posY": 155.0,
+    "scaleX": 0.374438,
+    "scaleY": 0.374438,
+    "rotate": 88.9304
+   }
+  },
+  {
+   "id": "4488",
+   "name": "Zone 2",
+   "wall_set_id": "72275",
+   "current_set_date": "2026-11-19T21:14:30.000Z",
+   "placement": {
+    "posX": 499.0,
+    "posY": 84.0,
+    "scaleX": 0.323068,
+    "scaleY": 0.323068,
+    "rotate": 0.0
+   }
+  },
+  {
+   "id": "4508",
+   "name": "Zone 20",
+   "wall_set_id": "72530",
+   "current_set_date": "2026-11-25T02:05:41.000Z",
+   "placement": {
+    "posX": 54.0,
+    "posY": 120.0,
+    "scaleX": 0.381974,
+    "scaleY": 0.381974,
+    "rotate": 268.504
+   }
+  },
+  {
+   "id": "4509",
+   "name": "Zone 21",
+   "wall_set_id": "72605",
+   "current_set_date": "2026-11-24T15:59:54.000Z",
+   "placement": {
+    "posX": -45.0,
+    "posY": 30.0,
+    "scaleX": 0.321855,
+    "scaleY": 0.321855,
+    "rotate": 178.41
+   }
+  },
+  {
+   "id": "4511",
+   "name": "Zone 22",
+   "wall_set_id": "72611",
+   "current_set_date": "2026-11-24T16:34:40.000Z",
+   "placement": {
+    "posX": -78.0,
+    "posY": 80.0,
+    "scaleX": 0.308858,
+    "scaleY": 0.239937,
+    "rotate": 85.0547
+   }
+  },
+  {
+   "id": "4489",
+   "name": "Zone 3",
+   "wall_set_id": "72491",
+   "current_set_date": "2026-11-19T21:23:08.000Z",
+   "placement": {
+    "posX": 540.0,
+    "posY": 20.0,
+    "scaleX": 0.354195,
+    "scaleY": 0.354195,
+    "rotate": -89.9518
+   }
+  },
+  {
+   "id": "4490",
+   "name": "Zone 4",
+   "wall_set_id": "72049",
+   "current_set_date": "2026-11-14T00:11:48.000Z",
+   "placement": {
+    "posX": 610.0,
+    "posY": 210.0,
+    "scaleX": 0.357991,
+    "scaleY": 0.357991,
+    "rotate": 91.6638
+   }
+  },
+  {
+   "id": "4491",
+   "name": "Zone 5",
+   "wall_set_id": "72264",
+   "current_set_date": "2026-11-13T17:25:37.000Z",
+   "placement": {
+    "posX": 614.0,
+    "posY": 332.0,
+    "scaleX": 0.35066,
+    "scaleY": 0.35066,
+    "rotate": 90.9659
+   }
+  },
+  {
+   "id": "4487",
+   "name": "Zone 6",
+   "wall_set_id": "67914",
+   "current_set_date": "2026-07-17T17:02:45.000Z",
+   "placement": {
+    "posX": 501.0,
+    "posY": 272.0,
+    "scaleX": 0.247371,
+    "scaleY": 0.247371,
+    "rotate": 0.0
+   }
+  },
+  {
+   "id": "4493",
+   "name": "Zone 7",
+   "wall_set_id": "69696",
+   "current_set_date": "2026-09-03T13:32:56.000Z",
+   "placement": {
+    "posX": 424.0,
+    "posY": 184.0,
+    "scaleX": 0.332969,
+    "scaleY": 0.43495,
+    "rotate": 176.82
+   }
+  },
+  {
+   "id": "4494",
+   "name": "Zone 8",
+   "wall_set_id": "71810",
+   "current_set_date": "2026-11-06T01:06:46.000Z",
+   "placement": {
+    "posX": 304.0,
+    "posY": 143.0,
+    "scaleX": 0.422697,
+    "scaleY": 0.394218,
+    "rotate": 179.865
+   }
+  },
+  {
+   "id": "4495",
+   "name": "Zone 9",
+   "wall_set_id": "71738",
+   "current_set_date": "2026-10-29T15:05:41.000Z",
+   "placement": {
+    "posX": 214.0,
+    "posY": 83.0,
+    "scaleX": 0.303101,
+    "scaleY": 0.295134,
+    "rotate": 180.961
+   }
+  }
+ ],
+ "circuits": [
+  {
+   "id": "1440",
+   "name": "Unassigned",
+   "color": "#ffffff",
+   "color_secondary": "#b7b7b7"
+  },
+  {
+   "id": "417",
+   "name": "Red",
+   "color": "#fc0d1b",
+   "color_secondary": null
+  },
+  {
+   "id": "418",
+   "name": "Black",
+   "color": "#000000",
+   "color_secondary": null
+  },
+  {
+   "id": "419",
+   "name": "Pink",
+   "color": "#fc28fc",
+   "color_secondary": null
+  },
+  {
+   "id": "420",
+   "name": "Purple",
+   "color": "#7f0f7e",
+   "color_secondary": null
+  },
+  {
+   "id": "421",
+   "name": "Blue",
+   "color": "#376bfb",
+   "color_secondary": null
+  },
+  {
+   "id": "422",
+   "name": "Green",
+   "color": "#389867",
+   "color_secondary": null
+  },
+  {
+   "id": "423",
+   "name": "Yellow",
+   "color": "#fffd38",
+   "color_secondary": null
+  },
+  {
+   "id": "424",
+   "name": "Orange",
+   "color": "#fd9827",
+   "color_secondary": null
+  },
+  {
+   "id": "530",
+   "name": "Gray",
+   "color": "#9E9E9E",
+   "color_secondary": null
+  }
+ ],
+ "grades": [
+  {
+   "id": "16",
+   "name": "v?"
+  },
+  {
+   "id": "91",
+   "name": "vIntro"
+  },
+  {
+   "id": "1",
+   "name": "vB"
+  },
+  {
+   "id": "2",
+   "name": "v0"
+  },
+  {
+   "id": "3",
+   "name": "v1"
+  },
+  {
+   "id": "4",
+   "name": "v2"
+  },
+  {
+   "id": "5",
+   "name": "v3"
+  },
+  {
+   "id": "6",
+   "name": "v4"
+  },
+  {
+   "id": "7",
+   "name": "v5"
+  },
+  {
+   "id": "8",
+   "name": "v6"
+  },
+  {
+   "id": "9",
+   "name": "v7"
+  },
+  {
+   "id": "10",
+   "name": "v8"
+  },
+  {
+   "id": "11",
+   "name": "v9"
+  },
+  {
+   "id": "12",
+   "name": "v10"
+  },
+  {
+   "id": "13",
+   "name": "v11"
+  },
+  {
+   "id": "14",
+   "name": "v12"
+  },
+  {
+   "id": "15",
+   "name": "v13"
+  }
+ ]
+}
