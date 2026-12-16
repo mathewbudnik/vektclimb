@@ -1,7 +1,12 @@
 # Copying a VEKT setting day into Plastic (row 1.31, gap G1)
 
 Status 2026-12-15: dry run working against the live 2026-12-15 day; sender written and tested against a fake Plastic only.
-Nothing has been sent to Plastic. The owner's hand reset has not been watched yet. Code: `tools/plastic-day/`.
+Nothing has been sent to Plastic. The owner's hand reset has not been watched yet.
+
+**First real test, approved by the owner 2026-12-15:** 5 ungraded (v?) Unassigned boulders added to Portside's live
+set, no publish, no check-off, nothing deleted or moved (`test-portside-2026-12-15.json`, `--mode live
+--ungraded-as-unknown --wall 4503`). Not run yet: no `PLASTIC_REFRESH_TOKEN` exists on the laptop (it is only a Worker
+secret, which can't be read back). Waits on the owner adding it to `apps/worker/.dev.vars`. Code: `tools/plastic-day/`.
 
 ## Findings first
 
@@ -43,8 +48,12 @@ Read from Plastic's public JS (`WallResetView-57945.js`, `DateModal-57945.js`), 
    merges the open climb with the change). The sender echoes every field from the climb `createWallSet` just made
    and changes only `location`.
 
-Also seen and not used: `createClimb(wall_set_id, grade_id, circuit_id, circuit_custom_id, anchor)` (the + button,
-adds to whichever set is open) and `addToWallSet` (Fill-in).
+3. `createClimb(wall_set_id, grade_id, circuit_id, circuit_custom_id, anchor)`: the + button on a wall page. The
+   sender's `--mode live` uses it to add climbs straight into the wall's live set (they show at once as Not set; no
+   Publish Set; nothing else on the wall changes). Capped at 10 climbs; reads the set before and after and fails loudly
+   if any climb that was there changed or went.
+
+Also seen and not used: `addToWallSet` (Fill-in).
 
 Still to confirm by watching the owner do one by hand: the `date` format the form sends, whether sending only
 non-zero counts is accepted (the form sends every colour and grade, zeros too), and that this is the owner's own way
@@ -73,8 +82,9 @@ left to right. 5 calls. Planned grades no one has taken are not sent (`--include
 
 ## The sender's guards (`send.ts`)
 
-- Separate from `apps/worker/src/plastic/client.ts`, which stays read-only. Two documents only (`createWallSet`,
-  `updateClimb`); any other name is refused. Never `updateWall`, strip, delete or `updateMultipleClimbs`.
+- Separate from `apps/worker/src/plastic/client.ts`, which stays read-only. Three documents only (`createWallSet`,
+  `createClimb`, `updateClimb`); any other name is refused. `--mode new-set|live` is required.
+- A climb with no grade is skipped unless `--ungraded-as-unknown`, which sends it as Plastic's own v?. Never `updateWall`, strip, delete or `updateMultipleClimbs`.
 - One wall per run: `--wall <id>` must be repeated in `--yes-add-to-plastic-wall <id>`.
 - Before writing: refuses if that VEKT set is in the ledger, if Plastic's live set on the wall is not the one in
   the lookup (Plastic moved on: read the lookup again), or if the wall already has a set noted exactly "Added by VEKT
