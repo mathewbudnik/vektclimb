@@ -55,9 +55,10 @@ const distTo = (c: Chain, p: Pt) => Math.min(...c.pts.slice(1).map((b, i) => seg
 
 /**
  * The heat of a wall's outline at point `p` on it: the hottest climb's, eased off with the distance to it, so a busy climb
- * warms SPREAD each way and two busy neighbours meet in one band. Straight-line distance, not along the outline: a climb
- * pinned to one side of a thin panel warms the other side too (Plastic's pins do not say which side a climb is on), and a
- * block much thicker than SPREAD keeps its heat on the side it is on.
+ * warms SPREAD each way and two busy neighbours meet in one band. Straight-line distance, not along the outline: most walls
+ * are panels about 4 units thick, and their climbs are pinned to one long side (all of Zone 12's are), but a climb's mark reads
+ * as on whichever face is toward the camera, so its heat warms both faces and the floor on both sides. A block much thicker
+ * than SPREAD keeps its heat on the side the climb is on.
  */
 function alongHeat(placed: WallSpot[], p: Pt): number {
   let h = 0;

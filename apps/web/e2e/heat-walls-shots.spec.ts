@@ -6,6 +6,8 @@ import { waitForMapReady } from './ready';
 // Screenshots of the Traffic layer's heat on one busy area, for the owner to compare the wall-hugging heat styles
 // (owner 2026-12-16: "a shape that spreads along the walls"). Not a test of behaviour: it only fails if the map does not load.
 // HEAT_STYLES=band,face,wash picks which styles to shoot (each is `?heat=<style>`); the files go to docs/screenshots/heat-walls/.
+// The `before-*` files are the old radial heat, shot with this spec and HEAT_STYLES=before on origin/main's HeatCanvas.tsx and
+// MapFirstLayer.tsx (a6e756a3): on this branch `before` is not a style and falls back to the default, so do not re-shoot them here.
 const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
 const gym = JSON.parse(fixture) as GymPayload;
 const json = (r: Route, body: unknown) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
