@@ -530,10 +530,11 @@ export function MapScreen() {
     },
     [zoomTo],
   );
-  // Esc lets go of it too.
+  // Esc lets go of it too, once no sheet, zone card or menu is up (that Esc closes those first).
   useEffect(() => {
     if (!focusZone) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setFocusZone(null);
+    const onKey = (e: KeyboardEvent) =>
+      e.key === 'Escape' && !document.querySelector('[data-sheet], [data-zone-card], [data-menu-scrim]') && setFocusZone(null);
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [focusZone]);
