@@ -25,14 +25,24 @@
   border: 0;
   box-shadow: var(--gk-lift);
   color: var(--fg);
-  /* Button words one step under the page's semibold (owner 2026-12-15: Bricolage at 600 looked "funky" on buttons). */
-  font-weight: 500;
   transition: background-color 160ms, box-shadow 160ms;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
 }
+/* Button words one step under the page's semibold (owner 2026-12-15: Bricolage at 600 looked "funky" on buttons, and
+   picked this over a second face). Unlayered, so it wins over a control's own font-semibold; a button that is a heading
+   (font-[800]) keeps its weight. */
+button:not([class*='font-[8']),
+select,
+[role='tab'],
+.vekt-glass,
+.vekt-glass a,
+.vekt-glass button {
+  font-weight: 500;
+}
+
 /* The rim: a 1 px edge drawn as a gradient ring (masked to the border box), bright at the top left and bottom right. */
 .vekt-glass::before,
 .vekt-glass-m::before {
