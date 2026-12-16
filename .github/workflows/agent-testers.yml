@@ -1,0 +1,104 @@
+# AI testers on the staging site: one Claude Code agent per persona, each in its own phone browser
+# (Playwright device profile), playing a climber or setter from tools/agent-testers/personas.json.
+# Manual only. Adapted from https://github.com/pierridotite/mobile-agent-testers (MIT): only its
+# phone-browser part. Results are encrypted with tools/agent-testers/results_public.pem before upload;
+# decrypt on your Mac with: cd tools/agent-testers && bash scripts/collect.sh <run id>
+name: Agent testers
+
+on:
+  workflow_dispatch:
+    inputs:
+      personas:
+        description: Personas from tools/agent-testers/personas.json (comma-separated, all = every one)
+        default: "casey,alex,sam,jo"
+      web_url:
+        description: Site to test. Staging only, never the live site.
+        default: "https://vektclimb-staging.dailylab.workers.dev"
+      brief:
+        description: Brief the agents follow (path inside tools/agent-testers)
+        default: AGENT_BRIEF.md
+      model:
+        description: Claude model for the agents
+        default: sonnet
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: tools/agent-testers
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      web: ${{ steps.m.outputs.web }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Check setup and target
+        env: { U: "${{ inputs.web_url }}" }
+        run: |
+          test -s results_public.pem || { echo "::error::results_public.pem is missing: run tools/agent-testers/setup.sh and commit the key"; exit 1; }
+          case "$U" in
+            https://vektclimb-staging.dailylab.workers.dev*|http://localhost*|http://127.0.0.1*) ;;
+            *) echo "::error::web_url must be the staging site, not $U"; exit 1 ;;
+          esac
+      - id: m
+        env: { W: "${{ inputs.personas }}" }
+        run: PERSONAS="$W" PLATFORM=web python3 scripts/matrix.py >> "$GITHUB_OUTPUT"
+
+  web:
+    needs: plan
+    if: needs.plan.outputs.web != '[]'
+    # Playwright 1.58.0 has no dependency list for Ubuntu 26.04 yet (upstream #46): pin 24.04.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 6   # Claude subscription usage: keep batches small
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.web) }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }   # no token in .git/config: the agent reads text the site wrote
+      - name: Tools (Playwright with WebKit and Chromium, Claude Code)
+        run: |
+          python3 -m pip install -q playwright==1.58.0 pillow
+          python3 -m playwright install --with-deps webkit chromium > /dev/null
+          npm install -g --silent @anthropic-ai/claude-code
+      - name: Sign-in note for the agent
+        env: { PASSCODE: "${{ secrets.STAGING_PASSCODE }}" }
+        run: |
+          test -n "$PASSCODE" || { echo "::error::the STAGING_PASSCODE secret is missing: run tools/agent-testers/setup.sh"; exit 1; }
+          echo "::add-mask::$PASSCODE"
+          printf 'Staging test passcode: %s\n' "$PASSCODE" > signin.md
+      - name: Browser + agent
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          PERSONA: ${{ matrix.persona }}
+          DEVICE: ${{ matrix.device }}
+          WEB_DEVICE: ${{ matrix.emulate }}
+          THEME: ${{ matrix.theme }}
+          INCREASE_CONTRAST: ${{ matrix.increase_contrast }}
+          REDUCE_MOTION: ${{ matrix.reduce_motion }}
+          COLOR_FILTER: ${{ matrix.color_filter }}
+          LOCALE: ${{ matrix.locale }}
+          GEO: ${{ matrix.geo }}
+          WEB_URL: ${{ inputs.web_url }}
+          BRIEF: ${{ inputs.brief }}
+          MODEL: ${{ inputs.model }}
+        run: bash scripts/web/run_agent.sh
+      # The agent can write to the workspace: put the trusted scripts and the public key back, drop the note.
+      - name: Restore the workflow's own scripts
+        if: always()
+        run: |
+          rm -f signin.md
+          git checkout -- scripts results_public.pem
+      - name: Encrypt results
+        if: always()
+        run: bash scripts/encrypt_results.sh "${{ matrix.persona }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "results-${{ matrix.persona }}", path: tools/agent-testers/results.enc/, retention-days: 14 }
