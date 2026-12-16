@@ -35,6 +35,18 @@ These cover what can't be undone or belongs to someone else. If one blocks what 
 - **Stop dev servers as soon as a check is done** (`vite`, `wrangler dev`), and run unit tests with `npx vitest run --maxWorkers=2` while other sessions are open. The owner's 16 GB laptop freezes when several sessions each keep a stack alive.
 - **Test runs rewrite `docs/screenshots/` and `apps/web/e2e/fixtures/sst-gym.json`.** Put them back with `git checkout --` unless the change was meant.
 
+### The flow (owner, 2026-12-15; full version in `docs/plan/core-plan.md` section 4)
+
+- **Scope is the core plan.** VEKT replaces Plastic, Kaya (gym features) and Stōkt, and finishes what's already built (territory, Traffic, the helix, goals) to the same standard. Divisions, crews and the feed are paused. Work outside that gets raised with the owner, not started.
+- **One look.** Screens use the shared glass kit in `apps/web/src/design/` and the "Core look" in `DESIGN.md`. A screen that draws its own button or chart is a bug.
+- **Design, then build.** Work bigger than a day gets a one-page design the owner approves once. Then build it without asking again unless the design turns out wrong.
+- **Small PRs, same template** (`.github/pull_request_template.md`): what changed, screenshots at 390 px and desktop, what was tested, what wasn't.
+- **Checks before the owner.** CI and a separate reviewer pass come first. The owner sees only work that has passed.
+- **Unfinished work sits behind a switch** that's off on the live site.
+- **At most three working sessions at a time.** Don't start new work while finished work waits to merge, and a session doesn't start other sessions unless the owner asked.
+- **Weekly release.** The owner gets one demo and one yes a week. Outside that, only blockers go to them.
+- **Coach the owner.** When a request goes against this flow, say so in one to three lines: the pattern, why it matters here, and what you'd do. Then do what the owner decides. Flag real mismatches only.
+
 ---
 
 ## Verification
