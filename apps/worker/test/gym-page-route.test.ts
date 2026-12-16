@@ -571,7 +571,9 @@ describe('shape and privacy', () => {
     expect(Object.keys(set).sort()).toEqual(['at', 'climbs', 'id', 'kind', 'wallId', 'wallName']);
     expect(Object.keys(body.newThisWeek[0]).sort()).toEqual(['climbId', 'grade', 'holdColor', 'holdColor2', 'kind', 'setDate', 'wallId', 'wallName']);
     for (const secret of [s.id, staffRow(s.email), s.email, p.email]) expect(text).not.toContain(secret);
-    expect(text).not.toMatch(/xp|level|division|tier|territory|crown|scout|bounty|ink/i);
+    // Field names only: the body's random ids can spell "xp" or "ink" by chance.
+    const keys = (v: unknown): string[] => (v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => [k, ...keys(x)]) : []);
+    for (const k of keys(body)) expect(k).not.toMatch(/^(xp|level|division|tier|territory|crown|scout|bounty|ink)/i);
   });
 
   it('is the same with the game off for every gym and on', async () => {
