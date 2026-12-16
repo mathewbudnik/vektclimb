@@ -169,6 +169,8 @@ export type MapOverlay = {
   painted: PlacedWall[];
   /** A picked climb has the camera's focus: the marks give way to it. */
   focusing: boolean;
+  /** The zoom the whole gym opens at on this screen (the gym level starts from it). */
+  open: number;
 };
 
 const SIGNED_OUT: Viewer = { userId: null, crewUserIds: new Set() };
@@ -1369,7 +1371,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
             <Callouts labels={climbTile ? labels.filter((l) => l.id !== selectedWallId) : labels} selected={selectedWallId} tv={tv} hover={hover} bounds={size ? labelBounds(size, tv) : undefined} />
             {/* After the tags, so a tap on a name opens its area even where a tag's touch target reaches. */}
             <AreaMarkers markers={areaMarkers} selected={selectedAreaId} dimAll={selectedWallId !== null} onActivate={onSelectArea} />
-            {overlay && committed && size && <div data-map-overlay={level} className="pointer-events-none absolute inset-0">{overlay({ level, view: committed, angle, size, turning, painted, focusing: focusIndex >= 0 })}</div>}
+            {overlay && committed && size && <div data-map-overlay={level} className="pointer-events-none absolute inset-0">{overlay({ level, view: committed, angle, size, turning, painted, focusing: focusIndex >= 0, open: levelFrom })}</div>}
             {zoneLabels.length > 0 && (
               <div data-zone-labels aria-hidden="true" className="pointer-events-none absolute inset-0">
                 {zoneLabels.map((l) => (
