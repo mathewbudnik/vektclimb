@@ -1,7 +1,10 @@
 // Map-first climb rows (owner 2026-12-14): zoomed to a wall or zone, a zone's graded climbs sit on its face in ONE row,
 // in Plastic's own wall order (`spatialIndex`), evenly spaced as the camera sees the row, never staggered or nudged
-// off the wall. A row whose marks would touch at the current zoom shows its count instead. This is the approved
-// mock-up's layout (round 5: lab/halftone-map/layout5.ts) as pure functions over the payload, with no module state.
+// off the wall. From the first zoom with climbs every climb facing the camera shows (owner 2026-12-15: "climbs on your
+// screen should appear evenly or at least be shown"): a row that has no room for full marks takes smaller grade marks,
+// and below those the smallest marks packed edge over edge like a fanned hand, which spread apart as the zoom grows (owner
+// 2026-12-15: "Stop resorting to dots I want the squircle icons"). Round 5 of the mock-up
+// (lab/halftone-map/layout5.ts) showed a count instead; that is gone. Pure functions over the payload, no module state.
 import { buildFaces, pinOnParts, wallParts, type Face } from '@vekt/geometry';
 import type { GymClimb, GymWall } from '@vekt/shared';
 import { project } from './geometry';
@@ -19,6 +22,8 @@ export const MAX_K = 6.4;
 /** The mark's height (19 to 24 px with zoom, the mock-up's big size) and the size a crowded view drops to. */
 export const bigD = (k: number): number => Math.min(24, Math.max(19, k * 9.2));
 export const SMALL_D = 17;
+/** The smallest grade mark (its grade at 10 px still reads); a row with less room packs these edge over edge. */
+export const MIN_D = 13;
 /** A mark is 1.55 times as wide as tall; one needs its size plus a clear 5 px all round. */
 export const markWidth = (d: number): number => Math.round(d * 1.55);
 const room = (d: number): [number, number] => [markWidth(d) + 5, d + 5];
@@ -35,8 +40,10 @@ export type Run = {
   /** Plan polylines of the whole run. */
   top: Pt[][];
 };
-export type Placed = { id: string; wallId: string; run: string; index: number; at: Pt };
-export type Rows = { placed: Placed[]; counted: Run[]; d: number };
+/** `d`: this mark's height; `packed`: the row has no room even at MIN_D, so its marks overlap one another along it. */
+export type Placed = { id: string; wallId: string; run: string; index: number; at: Pt; d: number; packed: boolean };
+/** `d`: the full mark size at this view; `squeezed`: rows drawn smaller than it. */
+export type Rows = { placed: Placed[]; d: number; squeezed: number };
 
 const dist = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 /** Distance along a chain of segments to the point nearest p. */
@@ -199,39 +206,72 @@ export function coveredBy(painted: PlacedWall[], view: View): (id: string, p: Pt
 
 const selfFits = (pts: { at: Pt }[], r: [number, number]) => pts.every((p, i) => pts.every((q, j) => j <= i || !clash(p.at, q.at, r)));
 
+/** How much a run's facing marks must be spread (in projected plan units) before they stop touching: larger means it fits later. */
+function fitScale(run: Run, proj: (x: number, y: number, z?: number) => Pt, [w, h]: [number, number]): number {
+  const pts = run.slots.filter((s) => s.seen).map((s) => proj(s.at[0], s.at[1], s.z));
+  let k = 0;
+  for (let i = 0; i < pts.length; i++)
+    for (let j = i + 1; j < pts.length; j++) {
+      const dx = Math.abs(pts[i]![0] - pts[j]![0]);
+      const dy = Math.abs(pts[i]![1] - pts[j]![1]);
+      k = Math.max(k, Math.min(dx ? w / dx : Infinity, dy ? h / dy : Infinity));
+    }
+  return k;
+}
+
+/** The largest grade mark a row's points leave room for (each pair apart by a mark and 5 px across or down). */
+function roomFor(pts: { at: Pt }[]): number {
+  let d = Infinity;
+  for (let i = 0; i < pts.length; i++)
+    for (let j = i + 1; j < pts.length; j++) {
+      const dx = Math.abs(pts[i]!.at[0] - pts[j]!.at[0]);
+      const dy = Math.abs(pts[i]!.at[1] - pts[j]!.at[1]);
+      d = Math.min(d, Math.max((dx - 5) / 1.55, dy - 5));
+    }
+  return d;
+}
+/** Two marks of heights a and b (widths 1.55 times) touch, with 5 px kept between them. */
+const touch = (p: Pt, a: number, q: Pt, b: number) => Math.abs(p[0] - q[0]) < (markWidth(a) + markWidth(b)) / 2 + 5 && Math.abs(p[1] - q[1]) < (a + b) / 2 + 5;
+
 function layoutAt(runs: Run[], angle: number, view: View, size: [number, number], d: number, covered: (id: string, p: Pt) => boolean, focus: string | null): Rows {
   const proj = project({ angle });
-  const r = room(d);
   const placed: Placed[] = [];
-  const counted: Run[] = [];
+  let squeezed = 0;
   const laid = runs
-    // A mark behind a nearer wall is hidden like one on a far face.
-    .map((run) => ({ run, pts: screenSlots(run, proj, view).filter((p) => !covered(run.wallId, p.at)) }))
+    // `all`: every mark on a face toward the camera; `pts`: those not behind a nearer wall, which are drawn. A row's size
+    // comes from all of them, so a mark that comes out from an edge as the zoom grows never shrinks its row.
+    .map((run) => {
+      const all = screenSlots(run, proj, view);
+      return { run, all, pts: all.filter((p) => !covered(run.wallId, p.at)) };
+    })
     .filter(({ pts }) => pts.some(({ at: [x, y] }) => x > -60 && x < size[0] + 60 && y > -60 && y < size[1] + 60));
-  const mid: Pt = [size[0] / 2, size[1] / 2];
-  const centre = (pts: { at: Pt }[]) => (pts.length ? dist(pts[Math.floor(pts.length / 2)]!.at, mid) : Infinity);
-  // The zone the climber tapped goes first, then the rows nearest the middle of the screen, so a crowded edge gives way, not the row you are looking at.
-  laid.sort((a, b) => Number(b.run.wallId === focus) - Number(a.run.wallId === focus) || centre(a.pts) - centre(b.pts));
+  // The zone the climber tapped goes first, then the rows that fit at the least zoom. This order does not depend on where
+  // the camera is, so zooming in never hands a row's room to a neighbour that fits later.
+  const need = new Map(laid.map(({ run }) => [run.key, fitScale(run, proj, room(d))]));
+  laid.sort((a, b) => Number(b.run.wallId === focus) - Number(a.run.wallId === focus) || need.get(a.run.key)! - need.get(b.run.key)! || (a.run.key < b.run.key ? -1 : 1));
+  const marks = () => placed.filter((m) => !m.packed);
   for (const l of laid) {
-    if (!selfFits(l.pts, r) || !l.pts.every((p) => placed.every((m) => !clash(p.at, m.at, r)))) {
-      counted.push(l.run);
-      continue;
-    }
-    for (const p of l.pts) placed.push({ id: p.slot.id, wallId: l.run.wallId, run: l.run.key, index: p.slot.index, at: p.at });
+    const clear = (s: number) => l.pts.every((p) => marks().every((m) => !touch(p.at, s, m.at, m.d)));
+    // Full marks where they fit; else the largest smaller grade mark that does; else the smallest, packed, which always show.
+    const fit = Math.min(d, Math.floor(roomFor(l.all)));
+    let s = 0;
+    for (let t = fit; t >= MIN_D && !s; t--) if (clear(t)) s = t;
+    const packed = s === 0;
+    if (s !== d) squeezed++;
+    for (const p of l.pts) placed.push({ id: p.slot.id, wallId: l.run.wallId, run: l.run.key, index: p.slot.index, at: p.at, d: packed ? MIN_D : s, packed });
   }
-  return { placed, counted, d };
+  return { placed, d, squeezed };
 }
 
 /**
- * Lays every run out on screen at this view, at the big size if that fits as well as the small size does. A run whose
- * marks would touch at either size is in `counted` (its count shows, and zooming in makes it fit).
+ * Lays every run out on screen at this view: at the big size once every row on screen fits at it, else at the small
+ * size, so zooming in changes the full size once and never back.
  */
 export function layoutRows(runs: Run[], painted: PlacedWall[], angle: number, view: View, size: [number, number], focus: string | null = null): Rows {
   const covered = coveredBy(painted, view);
   const big = layoutAt(runs, angle, view, size, bigD(view.k), covered, focus);
-  if (!big.counted.length) return big;
-  const small = layoutAt(runs, angle, view, size, SMALL_D, covered, focus);
-  return small.counted.length < big.counted.length ? small : big;
+  if (!big.squeezed) return big;
+  return layoutAt(runs, angle, view, size, SMALL_D, covered, focus);
 }
 
 /** The least zoom at which every run of a zone fits in one row on its own, or null past the camera's limit (the mock-up's `zoomFor`). */
@@ -242,44 +282,4 @@ export function zoomFor(runs: Run[], angle: number): number | null {
   for (let k = CLIMBS_K; k <= 4.5; k += 0.05) if (fits(k, bigD(k))) return k;
   for (let k = CLIMBS_K; k <= MAX_K; k += 0.05) if (fits(k, SMALL_D)) return k;
   return null;
-}
-
-/** Plan polylines to screen at the half height of a counted run's face: where its count sits, `frac` of the way along (the middle by default). */
-export function countSpot(run: Run, angle: number, view: View, h: number, frac = 0.5): Pt | null {
-  const lines = run.face.length ? run.face : run.top;
-  const segs = lines.flatMap((l) => l.slice(1).map((b, i) => [l[i]!, b] as [Pt, Pt]));
-  let u = segs.reduce((a, [p, q]) => a + dist(p, q), 0) * frac;
-  const proj = project({ angle });
-  for (const [p, q] of segs) {
-    const L = dist(p, q);
-    if (u <= L) return toScreen(view, proj(L ? p[0] + ((q[0] - p[0]) * u) / L : p[0], L ? p[1] + ((q[1] - p[1]) * u) / L : p[1], h / 2));
-    u -= L;
-  }
-  return null;
-}
-
-/** A row count's box: 22 px tall, 30 px wide or its digits and padding (ClimbRows' count chip). */
-export const countSize = (n: number): [number, number] => [Math.max(30, String(n).length * 7.4 + 12), 22];
-const ALONG = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8];
-/**
- * Where each counted run's count goes: the middle of its face, or the nearest place along it clear of every mark and every
- * count already set (3 px apart). The marks keep the places the layout gave them (the mock-up's); a count with no clear
- * place is left out, never drawn under a mark (the zone's name at this zoom carries its count). By run key.
- */
-export function countSpots(rows: Rows, angle: number, view: View, heights: ReadonlyMap<string, number>): Map<string, Pt> {
-  const out = new Map<string, Pt>();
-  const set: { at: Pt; size: [number, number] }[] = [];
-  const mark: [number, number] = [markWidth(rows.d), rows.d];
-  const apart = (a: Pt, as: [number, number], b: Pt, bs: [number, number]) => Math.abs(a[0] - b[0]) >= (as[0] + bs[0]) / 2 + 3 || Math.abs(a[1] - b[1]) >= (as[1] + bs[1]) / 2 + 3;
-  for (const run of rows.counted) {
-    const size = countSize(run.slots.length);
-    for (const f of ALONG) {
-      const at = countSpot(run, angle, view, heights.get(run.wallId) ?? 0, f);
-      if (!at || !rows.placed.every((m) => apart(at, size, m.at, mark)) || !set.every((c) => apart(at, size, c.at, c.size))) continue;
-      out.set(run.key, at);
-      set.push({ at, size });
-      break;
-    }
-  }
-  return out;
 }

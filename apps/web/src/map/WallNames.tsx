@@ -67,9 +67,12 @@ export function useWallLabels({ payload, overlay, layout }: { payload: GymPayloa
     const box = (b: Box): Box => [...toScreen(view, [b[0], b[1]]), ...toScreen(view, [b[2], b[3]])] as Box;
     const onScreen = (b: Box) => b[2] > 20 && b[0] < size[0] - 20 && b[3] > 100 && b[1] < size[1] - 110;
     // Close in, the climbs' marks (lab: hx = 0.78 d + 4, a few px above and below) are kept clear too.
-    const half = layout ? Math.max(4, layout.rows.d / 2) : 0;
-    const hx = layout ? markWidth(layout.rows.d) / 2 + 4 : 0;
-    const marks: Box[] = layout ? layout.rows.placed.map((m): Box => [m.at[0] - hx, m.at[1] - half - 3, m.at[0] + hx, m.at[1] + half + 3]) : [];
+    // Each mark at its own size (smaller, or packed, in a crowded row).
+    const marks: Box[] = (layout?.rows.placed ?? []).map((m): Box => {
+      const half = Math.max(4, m.d / 2);
+      const hx = markWidth(m.d) / 2 + 4;
+      return [m.at[0] - hx, m.at[1] - half - 3, m.at[0] + hx, m.at[1] + half + 3];
+    });
     const taken: Box[] = [...marks, ...walls.map((w) => box(w.iso.bbox as Box))];
     const named: Box[] = [];
     const groups = new Map<string, GymWall[]>();

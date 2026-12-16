@@ -66,7 +66,7 @@ export function MapFirstLayer({ payload, overlay, rows, focus, selected, hot, se
       {print && !o.turning && <HeatCanvas view={o.view} size={o.size} angle={o.angle} painted={o.painted} print={print} />}
       <ZoneEdges payload={payload} overlay={o} names={labels.map(nameBox)} />
       <WallNames overlay={o} labels={labels} />
-      {rows && <ClimbRows payload={payload} overlay={o} layout={layout} selected={selected} hot={hot} sent={sent} flashed={flashed} picked={picked} friends={layer === 'friends' ? friends : undefined} />}
+      {rows && <ClimbRows layout={layout} selected={selected} hot={hot} sent={sent} flashed={flashed} picked={picked} friends={layer === 'friends' ? friends : undefined} />}
     </>
   );
 }
