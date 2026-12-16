@@ -45,7 +45,7 @@ export function boardState() {
     });
     return { ...z, climbs, stretches };
   });
-  return { zones, rev: 1, started: true };
+  return { zones, rev: 1, started: true, up: new Set() };
 }
 
 const dayOf = (state, plain, empty = false) => {
@@ -61,7 +61,7 @@ const dayOf = (state, plain, empty = false) => {
     warnings: [],
     walls: plain.walls.map((w) => {
       const z = lit.get(w.id);
-      return z ? { ...w, name: z.name, stretchSize: 4, stretches: z.stretches, set: { id: `mb-set-${z.id}`, status: 'pending', climbs: z.climbs } } : { ...w, set: null, stretches: [] };
+      return z ? { ...w, name: z.name, stretchSize: 4, stretches: z.stretches, set: { id: `mb-set-${z.id}`, status: state.up?.has(z.id) ? 'current' : 'pending', climbs: z.climbs } } : { ...w, set: null, stretches: [] };
     }),
   };
 };
@@ -100,6 +100,17 @@ export async function installMapBoardApi(page, state = boardState(), { missed = 
       state.started = true;
       bump();
       return json(r, 200, day(req));
+    }
+    if ((x = path.match(/^\/sets\/([^/]+)\/publish$/)) && m === 'POST') {
+      // as the worker: a wall publishes only when every boulder on it is placed, graded, coloured and finished
+      const z = zoneOfSet(x[1]);
+      if (!z) return json(r, 404, { error: 'set_not_found' });
+      state.onPublish?.(z);
+      const bad = z.climbs.filter((c) => c.stretch != null && (c.colorId == null || c.grade == null || c.status < 5));
+      if (bad.length) return json(r, 409, { error: 'not_ready', climbs: bad.map((c) => ({ climbId: c.id, text: `V${c.grade}`, problems: ['not_complete'] })) });
+      state.up.add(z.id);
+      bump();
+      return json(r, 200, { published: z.climbs.filter((c) => c.stretch != null).length });
     }
     if (path === '/climbs/strip' && m === 'POST') return json(r, 200, { stripped: (b.ids ?? []).length });
     if ((x = path.match(/^\/sets\/([^/]+)\/stretches\/(\d+)\/claim$/)) && m === 'POST') {
