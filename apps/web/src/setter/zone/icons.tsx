@@ -14,6 +14,11 @@ const NAMES = {
   delete: 'deleteBin',
   fill: 'brush',
   reset: 'calendar',
+  tag: 'tag',
+  plan: 'calendarPlus',
+  publish: 'check',
+  chart: 'barChart',
+  photo: 'image',
 } as const satisfies Record<string, RemixName>;
 
 export type ZoneIconName = keyof typeof NAMES;
