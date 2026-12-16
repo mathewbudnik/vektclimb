@@ -12,5 +12,9 @@ export type SwapBody = z.infer<typeof SwapBodySchema>;
 export const ChangePairSchema = z.object({ version: z.number(), colorId: z.string(), grade: z.number().int().nullable() });
 export type ChangePair = z.infer<typeof ChangePairSchema>;
 
+/** PUT /climbs/:id/finished: mark a climb finished (or not), at the version it was read at. */
+export const FinishedSchema = z.object({ version: z.number(), finished: z.boolean() });
+export type Finished = z.infer<typeof FinishedSchema>;
+
 export const SwapResultSchema = z.object({ a: SetterClimbSchema, b: SetterClimbSchema });
 export type SwapResult = z.infer<typeof SwapResultSchema>;

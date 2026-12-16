@@ -1,7 +1,7 @@
 // Round 4, track W: swap the grade, the colour or everything of two climbs of one setting day. Both climbs name the version they were
 // read at and trade in one batch with a guard, so a half swap can't land; the other holder is told in the same batch.
 import { Hono } from 'hono';
-import { ChangePairSchema, gradeLabelOf, MAX_BOULDER_GRADE, ROPE_GRADES, SwapBodySchema, type SwapResult } from '@vekt/shared';
+import { ChangePairSchema, FinishedSchema, gradeLabelOf, MAX_BOULDER_GRADE, ROPE_GRADES, SETTER_STATUS, SwapBodySchema, type SwapResult } from '@vekt/shared';
 import type { Env } from '../index';
 import { body, fail, requireStaff, sessionEmail } from './access';
 import { CLIMB_COLS, toClimb, type ClimbRow } from './dto';
@@ -123,6 +123,45 @@ swapRoutes.put('/climbs/:id/pair', async (c) => {
     const set = await db.prepare('SELECT set_date FROM setter_sets WHERE id = ?').bind(row.set_id).first<{ set_date: number }>();
     const next = await climbText(db, { color_id: b.colorId, grade: b.grade, wall_id: row.wall_id });
     drafts.push({ staffId: row.claimed_by, kind: 'edited', text: `${facts.who} changed your ${await climbText(db, row)} on ${facts.wall} to ${next}`, link: boardLink(facts.slug, localDay(set!.set_date, facts.timezone), row.wall_id) });
+  }
+  const notices = noticeInserts(db, row.gym_id, me.staffId, drafts, { sql: 'EXISTS (SELECT 1 FROM setter_climbs WHERE id = ? AND version = ?)', args: [row.id, row.version + 1] }, now);
+  const [res] = await db.batch([update, ...notices.statements]);
+  if (res!.meta.changes === 0) return fail(c, 409, 'stale');
+  afterResponse(c, pushNotices(c.env, notices.ids));
+  return c.json(toClimb((await climbWithGym(db, row.id))!));
+});
+
+// Any setter of the gym marks a placed, graded, coloured boulder of a planned set finished, or clears it; its holder is told.
+swapRoutes.put('/climbs/:id/finished', async (c) => {
+  const db = c.env.DB;
+  const row = await climbWithGym(db, c.req.param('id'));
+  if (!row) return fail(c, 404, 'climb_not_found');
+  const me = await requireStaff(c, row.gym_id);
+  const b = await body(c, FinishedSchema);
+  if (row.set_status !== 'pending') return fail(c, 409, 'not_pending');
+  if (row.stripped_at != null || row.version !== b.version) return fail(c, 409, 'stale');
+  const ready = row.color_id != null && row.grade != null && row.stretch != null && row.pos != null;
+  if (b.finished && !ready) return fail(c, 409, 'not_ready');
+
+  const now = Date.now();
+  const update = db
+    .prepare(
+      `UPDATE setter_climbs SET status = ?, version = version + 1, updated_at = ?
+       WHERE id = ? AND version = ? AND deleted_at IS NULL AND stripped_at IS NULL
+         AND EXISTS (SELECT 1 FROM setter_sets ss WHERE ss.id = setter_climbs.set_id AND ss.status = 'pending')`,
+    )
+    .bind(b.finished ? SETTER_STATUS.COMPLETE : SETTER_STATUS.NOT_SET, now, row.id, row.version);
+  // Finishing someone else's climb tells its holder, in the same batch and only if the change landed.
+  const drafts: NoticeDraft[] = [];
+  if (row.claimed_by && row.claimed_by !== me.staffId) {
+    const facts = await wallFacts(db, row.gym_id, row.wall_id, me.staffId);
+    const set = await db.prepare('SELECT set_date FROM setter_sets WHERE id = ?').bind(row.set_id).first<{ set_date: number }>();
+    drafts.push({
+      staffId: row.claimed_by,
+      kind: 'edited',
+      text: `${facts.who} marked your ${await climbText(db, row)} on ${facts.wall} ${b.finished ? 'finished' : 'not finished'}`,
+      link: boardLink(facts.slug, localDay(set!.set_date, facts.timezone), row.wall_id),
+    });
   }
   const notices = noticeInserts(db, row.gym_id, me.staffId, drafts, { sql: 'EXISTS (SELECT 1 FROM setter_climbs WHERE id = ? AND version = ?)', args: [row.id, row.version + 1] }, now);
   const [res] = await db.batch([update, ...notices.statements]);
