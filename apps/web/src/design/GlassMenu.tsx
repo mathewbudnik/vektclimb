@@ -140,7 +140,7 @@ export function GlassMenu({
       {/* Clear, but it takes the tap: a tap outside closes the menu and does nothing else. Only a tap that starts on it:
           a phone sends the click of the hold that opened the menu to whatever is under the finger, which is this. */}
       <div
-        data-menu-scrim
+        data-menu-scrim={present ? '' : undefined}
         aria-hidden="true"
         className="fixed inset-0 z-50"
         style={{ pointerEvents: present ? 'auto' : 'none' }}
