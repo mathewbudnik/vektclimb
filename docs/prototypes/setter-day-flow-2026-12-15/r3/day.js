@@ -81,19 +81,19 @@ function bank() {
 const sum = (a) => a.reduce((x, y) => x + y, 0);
 const shortest = (b) => b.left.reduce((best, v, g) => (v > b.left[best] ? g : best), 0);
 // deal: four grades spread across what the whiteboard still needs (2/4/6/8, not 0-3), colours alternating warm and cool
-function deal(id, s) {
+function deal(id, s, colours = true) {
   const sp = secSpots(id, s), b = bank(), need = b.left.flatMap((n, g) => Array(n).fill(g));
   const pool = need.length >= sp.length ? need : [...need, ...Array(sp.length - need.length).fill(shortest(b))];
   const gs = sp.map((_, j) => pool[Math.min(pool.length - 1, Math.round(((j + 1) * pool.length) / (sp.length + 1) - 0.5))]);
   const used = new Set();
   sp.forEach(([q, i], j) => {
-    q.g = gs[j];
+    q.g = gs[j]; if (!colours) return;
     const leftC = Z[id].spots[i - 1]?.c, rightC = Z[id].spots[i + 1]?.c, warmLeft = (leftC ? WARM.includes(leftC) : j % 2 === 1) || (rightC && WARM.includes(rightC));
     const fromSet = (warmLeft ? COOL.slice(0, 3) : WARM).filter((c) => !used.has(c));
     q.c = fromSet[Math.floor(rnd() * fromSet.length)] ?? 'black'; used.add(q.c);
   });
 }
-function claim(id, s, who) { Z[id].secs[s].o = who; if (who === 0) { st.born = id; clearTimeout(bornT); bornT = setTimeout(() => (st.born = null), 900); } if (DIR === 'b' || who !== 0) deal(id, s); }
+function claim(id, s, who) { Z[id].secs[s].o = who; if (who === 0) { st.born = id; clearTimeout(bornT); bornT = setTimeout(() => (st.born = null), 900); } if (who !== 0) deal(id, s); else if (DIR === 'b') deal(id, s, false); }
 function startDay() {
   [...st.pick].forEach(open); st.pick = new Set(); st.phase = 'day';
   // the crew gets in: five setters have taken a section each; a couple have finished boulders already
@@ -292,12 +292,13 @@ const about = (w, i) => { const q = Z[w].spots[i], o = Z[w].secs[q.sec].o; retur
 
 // ---- actions ----
 const yourFirstOpen = (id) => { const sp = Z[id].spots.map((q, i) => [q, i]).filter(([q]) => Z[id].secs[q.sec].o === 0); return (sp.find(([q]) => q.g == null || !q.c) || [])[1]; };
+function giveBack(w, k) { Z[w].secs[k].o = null; secSpots(w, k).forEach(([q]) => Object.assign(q, { g: null, c: null, done: false })); }
 function take(id, s) {
   const was = today().flatMap((w) => Z[w].secs.map((x, k) => [w, k, x])).find(([, , x]) => x.o === 0);
-  if (was) { const [w, k] = was; if (secSpots(w, k).every(([q]) => q.g == null)) Z[w].secs[k].o = null; }
+  if (was) { const [w, k] = was; if (!secSpots(w, k).some(([q]) => q.done)) giveBack(w, k); }
   claim(id, s, 0); const n = secSpots(id, s).length;
   if (DIR === 'a') { st.sel = { w: id, i: secSpots(id, s)[0][1] }; toast(`${n} boulders are yours`); }
-  else if (DIR === 'b') toast(`Yours: ${secSpots(id, s).map(([q]) => GR[q.g]).join(', ')}. Tap one to change it.`);
+  else if (DIR === 'b') toast(`Yours: ${secSpots(id, s).map(([q]) => GR[q.g]).join(', ')}. Tap one for its colour.`);
   else toast(`${n} boulders are yours`);
 }
 function nextOf(w, i) { const q = Z[w].spots[i], o = Z[w].secs[q.sec].o, rest = Z[w].spots.map((x, j) => [x, j]).filter(([x, j]) => j !== i && Z[w].secs[x.sec].o === o && (x.g == null || !x.c)); return rest.length ? { w, i: (rest.find(([, j]) => j > i) || rest[0])[1] } : null; }
@@ -315,11 +316,11 @@ phone.addEventListener('click', (e) => {
     if (st.phase === 'plan') st.pick.has(id) ? st.pick.delete(id) : st.pick.add(id);
     else if (st.focus !== id && (Z[id].state === 'today' || Z[id].up)) { st.focus = id; st.sel = null; st.swap = null; if (DIR === 'a') { const f = yourFirstOpen(id); if (f != null) st.sel = { w: id, i: f }; } }
     else if (st.focus === id) { st.sel = null; } }
-  else if (d.sec) { const [w, s] = d.sec.split(':'), sec = Z[w].secs[+s]; if (sec.o == null) take(w, +s); else return bubble(el, `<b>${sec.o === 0 ? 'Your section' : S[sec.o][0]}</b> <span>· ${secSpots(w, +s).length} boulders</span>`); }
+  else if (d.sec) { const [w, s] = d.sec.split(':'), sec = Z[w].secs[+s]; if (sec.o == null) take(w, +s); else if (sec.o === 0 && !secSpots(w, +s).some(([q]) => q.done)) { giveBack(w, +s); st.sel = null; toast('Section given back'); } else return bubble(el, `<b>${sec.o === 0 ? 'Your section' : S[sec.o][0]}</b> <span>· ${secSpots(w, +s).length} boulders</span>`); }
   else if (d.spot) { const [w, i0] = d.spot.split(':'), i = +i0, q = Z[w].spots[i], sec = Z[w].secs[q.sec];
     if (sec.o == null) take(w, q.sec);
     else if (st.swap) { if (st.swap.w === w && st.swap.i === i) st.swap = null; else swapWith(w, i); }
-    else if (DIR === 'c') { if (q.g == null) return bubble(el, `<b>Drag it</b> <span>· up or down for a grade</span>`); q.done = !q.done; toast(`${GR[q.g]} ${q.c || ''} ${q.done ? 'finished' : 'not finished'}`); }
+    else if (DIR === 'c') { if (q.g == null || !q.c) return bubble(el, `<b>Drag it</b> <span>· ${q.g == null ? 'up or down for a grade' : 'sideways for a colour'}</span>`); q.done = !q.done; toast(`${GR[q.g]} ${q.c || ''} ${q.done ? 'finished' : 'not finished'}`); }
     else st.sel = st.sel && st.sel.w === w && st.sel.i === i ? null : { w, i }; }
   else if (d.g != null && st.sel) { const q = Z[st.sel.w].spots[st.sel.i]; q.g = +d.g; }
   else if (d.dg && st.sel) { const q = Z[st.sel.w].spots[st.sel.i]; q.g = Math.max(0, Math.min(13, (q.g ?? shortest(bank())) + +d.dg)); }

@@ -54,6 +54,8 @@ async function run(dir, w = 390, h = 844) {
     await tap(`[data-spot="${H10}:0"]`); expect((await phone.innerText()).includes('finished'), 'c: a tap marks it finished');
   }
   await readable('your section');
+  await tap(`[data-sec="${H10}:2"]`); expect(await page.locator(`[data-sec="${H10}:0"] text`).textContent() === 'You', `${dir}: a finished boulder keeps your first section when you take a second`);
+  await tap(`[data-sec="${H10}:2"]`); expect((await phone.innerText()).includes('Section given back'), `${dir}: tap You to give a section back`);
   // 3:30 p.m.: a finished wall is published on its own, in its wall colour
   await go(`${dir}-end`); await shot('6-end');
   await tap(`[data-pin="${H9}"]`); await readable('Hummingbird 9, finished');

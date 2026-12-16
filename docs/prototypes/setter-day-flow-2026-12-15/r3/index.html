@@ -110,7 +110,7 @@ svg.map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displ
   <ol>
    <li>Before 7 a.m. any setter picks today’s walls on the map (oldest first) and starts the day.</li>
    <li>Each wall is cut evenly into sections of about four, one per setter.</li>
-   <li>You tap an open section on a wall to take it. Everyone sees who is where.</li>
+   <li>You tap an open section on a wall to take it. Everyone sees who is where. Tap “You” to give it back.</li>
    <li>Your four grades come from the whiteboard: the gym’s curve minus what is still up.</li>
    <li>You pick a colour for each. Warm next to warm gets flagged, never blocked.</li>
    <li>You mark a boulder finished when it’s done, any time of day.</li>
@@ -121,7 +121,7 @@ svg.map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displ
  </div>
 </div>
 <script>
-const D={a:['A · Whiteboard row','The whiteboard is a row of grades along the bottom, each with how many are still needed. Tap your boulder, tap a grade, tap a colour; it moves on to your next one.'],b:['B · Dealt four','Taking a section deals you four grades spread across what is still needed, with colours already alternating warm and cool. Tap a boulder to change its grade or colour, swap it or mark it finished, on a small card beside it.'],c:['C · Drag the boulder','No panels. Drag a boulder up or down to change its grade, sideways to change its colour. Tap it when it’s finished.']};
+const D={a:['A · Whiteboard row','The whiteboard is a row of grades along the bottom, each with how many are still needed. Tap your boulder, tap a grade, tap a colour; it moves on to your next one.'],b:['B · Dealt four','Taking a section deals you four grades spread across what is still needed (2/4/6/8, not 0–3). Tap a boulder to pick its colour, change its grade, swap it or mark it finished, on a small card beside it.'],c:['C · Drag the boulder','No panels. Drag a boulder up or down to change its grade, sideways to change its colour. Tap it when it’s finished.']};
 const dir=(location.hash.match(/^#([abc])/)||[,'b'])[1];document.getElementById('dh').textContent=D[dir][0];document.getElementById('dp').textContent=D[dir][1];
 document.getElementById('jp').href='#'+dir+'-plan';document.getElementById('je').href='#'+dir+'-end';
 </script>
