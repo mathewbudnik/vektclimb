@@ -124,7 +124,8 @@ const WORD_FACE = { fontVariationSettings: "'opsz' 12", fontWeight: 250 } as con
 
 /**
  * The signed-out welcome poster (halftone round 2, variant 1: one full-bleed halftone photo, the thin VEKT word,
- * one line of copy, two buttons, the left one glass). Both buttons open the existing sign-in steps.
+ * one line of copy, two buttons, the left one glass). "Get started" opens the sign-up steps; "I have an account" opens
+ * onboarding's sign-in only (Onboarding.tsx accountFlow).
  * A new visitor is sent here once from the front door (router.tsx WelcomeGate); showing it marks this device as welcomed.
  * "Look at the map first" keeps the signed-out map one tap away, as it was before the poster. With the map-first switch
  * on, the word is in the mock-up's face, the line is the mock-up's (the flick is how the map logs), and "Look at the map
@@ -157,6 +158,7 @@ export function WelcomeScreen() {
           <PosterGlassLink className="h-[50px] flex-1">
             <Link
               to="/onboarding"
+              search={{ account: 1 } as never}
               data-welcome-signin
               className={`flex size-full items-center justify-center rounded-full px-3 text-[15px] font-semibold whitespace-nowrap ${focus}`}
             >

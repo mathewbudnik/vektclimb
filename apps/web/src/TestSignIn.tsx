@@ -1,4 +1,4 @@
-// Test servers only (providers.devSignIn): sign in as a test account with no code. Local dev servers let any
+// Test servers only (providers.devSignIn): sign in as a test account with no email code. Local dev servers let any
 // email in; the staging test site wants its passcode and @vekt.test emails, and the passcode is kept on this
 // device so it is typed once.
 import { useEffect, useRef, useState } from 'react';
@@ -97,7 +97,7 @@ export function TestSignIn({
 
   return (
     <div className="flex max-w-[420px] flex-col gap-4" aria-label="Test sign-in">
-      <p className={styles.label}>Test site: pick a test account. No code needed.</p>
+      <p className={styles.label}>Test site: pick a test account. The first sign-in on a phone may ask for the test passcode.</p>
       <div className="flex flex-col gap-2">
         {accounts.map((a) => (
           <button key={a.email} type="button" className={styles.button} disabled={busy} onClick={() => void go(a.email)}>
