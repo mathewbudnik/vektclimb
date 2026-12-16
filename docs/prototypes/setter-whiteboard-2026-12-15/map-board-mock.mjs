@@ -45,10 +45,12 @@ export function boardState() {
     });
     return { ...z, climbs, stretches };
   });
-  return { zones, rev: 1 };
+  return { zones, rev: 1, started: true };
 }
 
-const dayOf = (state, plain) => {
+const dayOf = (state, plain, empty = false) => {
+  // `?empty`: before Start the day, no wall has a set; the plan the page PUTs (state.started) brings today's five back.
+  if (empty && !state.started) return { ...plain, rev: `mb-${state.rev}`, me: 'st-me', staff: STAFF, names: NAMES, warnings: [], walls: plain.walls.map((w) => ({ ...w, set: null, stretches: [] })) };
   const lit = new Map(state.zones.map((z) => [z.id, z]));
   return {
     ...plain,
@@ -74,7 +76,8 @@ export async function installMapBoardApi(page, state = boardState(), { missed = 
   const json = (r, status, body) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
   const zoneOfSet = (id) => state.zones.find((z) => `mb-set-${z.id}` === id);
   const climbOf = (id) => state.zones.flatMap((z) => z.climbs.map((c) => ({ z, c }))).find((x) => x.c.id === id);
-  const day = () => dayOf(state, plain);
+  const wantsEmpty = (req) => /[?&]empty\b/.test(req.headers().referer ?? '');
+  const day = (req) => dayOf(state, plain, wantsEmpty(req));
   await page.route('**/api/setter/**', async (r) => {
     const req = r.request();
     const url = new URL(req.url());
@@ -83,7 +86,7 @@ export async function installMapBoardApi(page, state = boardState(), { missed = 
     if (m === 'GET') {
       if (path === `/gyms/sst/day/${TODAY}`) {
         plain ??= answer(path, url.searchParams); // the setter mock's own day, for every other wall
-        return json(r, 200, day());
+        return json(r, 200, day(req));
       }
       return r.fallback();
     }
@@ -91,6 +94,14 @@ export async function installMapBoardApi(page, state = boardState(), { missed = 
     const b = req.postData() ? JSON.parse(req.postData()) : {};
     const bump = () => (state.rev += 1);
     let x;
+    if (path === `/gyms/sst/day/${TODAY}` && m === 'PUT') {
+      // Start the day, step one: the plan is saved, which sets today's walls. Step two is the strip, logged after it.
+      if (b.rev !== `mb-${state.rev}`) return json(r, 409, { error: 'stale' });
+      state.started = true;
+      bump();
+      return json(r, 200, day(req));
+    }
+    if (path === '/climbs/strip' && m === 'POST') return json(r, 200, { stripped: (b.ids ?? []).length });
     if ((x = path.match(/^\/sets\/([^/]+)\/stretches\/(\d+)\/claim$/)) && m === 'POST') {
       const z = zoneOfSet(x[1]);
       const s = z?.stretches.find((s) => s.n === Number(x[2]));
@@ -98,7 +109,7 @@ export async function installMapBoardApi(page, state = boardState(), { missed = 
       if (s.staffId && s.staffId !== 'st-me') return json(r, 409, { error: 'taken', holder: NAMES[s.staffId] });
       s.staffId = 'st-me';
       bump();
-      return json(r, 200, day());
+      return json(r, 200, day(req));
     }
     if ((x = path.match(/^\/climbs\/([^/]+)\/take$/)) && m === 'POST') {
       const hit = climbOf(x[1]);
@@ -108,7 +119,7 @@ export async function installMapBoardApi(page, state = boardState(), { missed = 
       if (hit.z.climbs.some((c) => c.stretch === b.stretch && c.pos === b.pos)) return json(r, 409, { error: 'place_full' });
       Object.assign(hit.c, { claimedBy: 'st-me', stretch: b.stretch, pos: b.pos, setterIds: ['st-me'], version: hit.c.version + 1 });
       bump();
-      return json(r, 200, day());
+      return json(r, 200, day(req));
     }
     if ((x = path.match(/^\/climbs\/([^/]+)\/pair$/)) && m === 'PUT') {
       const hit = climbOf(x[1]);
@@ -126,7 +137,7 @@ export async function installMapBoardApi(page, state = boardState(), { missed = 
       if (other) Object.assign(other, { pos: hit.c.pos, version: other.version + 1 });
       Object.assign(hit.c, { pos: b.pos, version: hit.c.version + 1 });
       bump();
-      return json(r, 200, day());
+      return json(r, 200, day(req));
     }
     if (path === '/climbs/swap' && m === 'POST') {
       const [a, z] = [climbOf(b.a.id)?.c, climbOf(b.b.id)?.c];

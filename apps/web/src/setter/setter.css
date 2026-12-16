@@ -55,3 +55,17 @@
     left: calc(var(--setter-rail) + 1rem);
   }
 }
+
+/* Start the day, when the plan or a strip is refused: a short side-to-side shake of the tile. */
+@keyframes vekt-shake {
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+.vekt-shake {
+  animation: vekt-shake 400ms ease-in-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vekt-shake {
+    animation: none;
+  }
+}

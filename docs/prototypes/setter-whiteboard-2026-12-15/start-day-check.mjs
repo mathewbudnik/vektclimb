@@ -1,0 +1,40 @@
+// Click-through of Start the day on the mock's ?empty day at 390 px: the suggested walls lit, a tap on/off, Start, and the
+// order of the writes (PUT the plan, then the strip). Run: node docs/prototypes/setter-whiteboard-2026-12-15/start-day-check.mjs
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import { TODAY, boardState, installMapBoardApi } from './map-board-mock.mjs';
+
+const HERE = new URL('.', import.meta.url).pathname;
+const pw = createRequire(`${HERE}../../../package.json`)('playwright');
+const BASE = process.env.BASE ?? 'http://localhost:5187';
+const OUT = process.env.OUT ?? `${HERE}check`;
+fs.mkdirSync(OUT, { recursive: true });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const b = await pw.chromium.launch();
+const page = await (await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })).newPage();
+const errors = [];
+page.on('pageerror', (e) => errors.push(String(e)));
+page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+const io = { missed: [], log: [], aborted: [] };
+const state = boardState();
+state.started = false;
+await installMapBoardApi(page, state, io);
+await page.goto(`${BASE}/setter/sst/day/${TODAY}?empty`);
+await page.waitForSelector('[data-start-tile]', { timeout: 30000 });
+await sleep(1500);
+const tile = page.locator('[data-start-tile]');
+console.log('tile:', await tile.textContent());
+await page.screenshot({ path: `${OUT}/start-day-1-suggested.jpg`, type: 'jpeg', quality: 84 });
+await page.locator('[data-age-weeks]').first().click();
+await sleep(500);
+console.log('after tapping Zone 4:', await tile.textContent());
+await page.locator('[data-age-weeks]').first().click();
+await sleep(500);
+console.log('after tapping it again:', await tile.textContent());
+await tile.click();
+await page.waitForSelector('[data-map-board]', { timeout: 15000 });
+await sleep(1500);
+await page.screenshot({ path: `${OUT}/start-day-2-started.jpg`, type: 'jpeg', quality: 84 });
+console.log('writes:', io.log.join(' | '));
+console.log('aborted:', io.aborted.join(' | '), 'errors:', errors.join(' | ') || 'none');
+await b.close();

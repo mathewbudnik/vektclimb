@@ -18,6 +18,8 @@ import { handsOf, pickStretch, poolOf, settersOn, type DayWall } from './board/b
 import { Hands } from './board/Hands';
 import { WallBoard, type BoardActions } from './board/WallBoard';
 import { MapBoard } from './board/MapBoard';
+import { hasWeight } from './autoPlan';
+import { NothingPlanned } from './board/StartDay';
 import { dayLabel } from './calendar';
 import { gradeLabel } from './grades';
 import { Note, SetterShell, primary } from './SetterShell';
@@ -270,6 +272,7 @@ export function BoardScreen() {
   const day = useSetterDay(slug, date);
   const list = (useSearch({ strict: false }) as { list?: 1 }).list === 1;
   const floor = useSetterFloor(slug);
+  const ropes = useSetterRopes(slug);
   const title = 'Board';
   if (gym.isPending || day.isPending) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
   if (!gym.data) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
@@ -279,13 +282,8 @@ export function BoardScreen() {
   if (!day.data) return <SetterShell gym={shell} title={title}><Note>The board didn’t load. Reload and try again.</Note></SetterShell>;
   if (!day.data.walls.some((w) => w.set)) {
     return (
-      <SetterShell gym={shell} title={title}>
-        <div className="flex flex-col items-start gap-4 px-4 py-6 lg:px-8">
-          <p className="text-[15px]">Nothing is planned for {dayLabel(date, 'weekday')}.</p>
-          <Link to="/setter/$gym/plan" params={{ gym: slug }} search={{ date }} className={primary}>
-            Plan this day
-          </Link>
-        </div>
+      <SetterShell gym={shell} title={title} bare={hasWeight(day.data.targets) && !!floor.data && !!ropes.data}>
+        <NothingPlanned slug={slug} date={date} day={day.data} floor={floor.data} ropes={ropes.data} />
       </SetterShell>
     );
   }
