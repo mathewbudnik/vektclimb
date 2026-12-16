@@ -590,9 +590,11 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
       return !!s && swappable(s) && shown(s).grade != null;
     },
     onLift: () => setSelected(null),
-    targetAt: ([x, y], self) => {
+    targetAt: ([x, y], self, home) => {
       const els = root.current?.querySelectorAll<HTMLElement>('[data-swap-ok]') ?? [];
       const chips = [...els].map((el) => {
+        // The lifted chip counts at its own place, not under the finger.
+        if (el.dataset.spot === self) return { key: self, x: home[0], y: home[1], w: el.offsetWidth };
         const r = el.getBoundingClientRect();
         return { key: el.dataset.spot!, x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width };
       });

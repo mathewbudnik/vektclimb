@@ -96,6 +96,17 @@ async function run(name, viewport, touch) {
   check((await page.locator('[data-grade-panel]').count()) === 0, 'and opens no panel');
   await shot('3-panned');
 
+  // 2b. Hold 400 ms and let go in place: it lifts with no ring on a neighbour, and goes back without a write or a panel.
+  const h0 = await centre(A);
+  await down(h0);
+  await sleep(400);
+  const liftedInPlace = (await chip(A).getAttribute('data-lifted')) != null;
+  const ringsInPlace = await page.locator('[data-lift-over]').count();
+  await up();
+  await sleep(700);
+  const h1 = await centre(A);
+  check(liftedInPlace && ringsInPlace === 0 && swaps() === 0 && Math.hypot(h1[0] - h0[0], h1[1] - h0[1]) < 1 && (await page.locator('[data-grade-panel]').count()) === 0, `held and let go in place: lifted, no ring, no swap, back in place (off by ${Math.hypot(h1[0] - h0[0], h1[1] - h0[1]).toFixed(1)} px), no panel`);
+
   // 3. A press that drifts 7 px and holds: it lifts and the map stays where it is.
   const [pa, pb] = [await centre(A), await centre(B)];
   await down(pa);

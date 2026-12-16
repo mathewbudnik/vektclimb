@@ -21,8 +21,26 @@ describe('the boulder a lifted one is dropped on', () => {
   });
 
   it('is never the lifted chip itself', () => {
-    expect(liftTarget({ x: 110, y: 100 }, chips, 'a')).toBe('b');
+    expect(liftTarget({ x: 120, y: 100 }, chips, 'a')).toBe('b');
     expect(liftTarget({ x: 100, y: 100 }, [chips[0]!], 'a')).toBeNull();
+  });
+
+  it('is nothing while the finger is nearer the lifted chip’s own place than any other, so letting go there swaps nothing', () => {
+    // At 390 px neighbours in a section sit about 29 px apart: inside the 30 px reach of each other's centres.
+    const close = [
+      { key: 'a', x: 100, y: 100, w: 31 },
+      { key: 'b', x: 129, y: 100, w: 31 },
+    ];
+    expect(liftTarget({ x: 100, y: 100 }, close, 'a')).toBeNull();
+    expect(liftTarget({ x: 110, y: 100 }, close, 'a')).toBeNull();
+  });
+
+  it('is the neighbour once the finger is clearly past the midpoint toward it', () => {
+    const close = [
+      { key: 'a', x: 100, y: 100, w: 31 },
+      { key: 'b', x: 129, y: 100, w: 31 },
+    ];
+    expect(liftTarget({ x: 120, y: 100 }, close, 'a')).toBe('b');
   });
 });
 

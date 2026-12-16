@@ -7,16 +7,19 @@ import { pressFeedback } from '../../design/haptics';
 
 type Pt = [number, number];
 
-/** The chip a lifted boulder would land on: the nearest centre within max(30, 0.9 × its width) px of `from`, never `self`. */
+/**
+ * The chip a lifted boulder would land on: the nearest centre within max(30, 0.9 × its width) px of `from`. `self`'s
+ * entry is its own place (where it sits un-lifted) and competes too: while that is the nearest, the answer is null, so
+ * letting go where it was picked up swaps nothing.
+ */
 export function liftTarget(from: { x: number; y: number }, chips: { key: string; x: number; y: number; w: number }[], self: string): string | null {
   let best: string | null = null;
   let bestD = Infinity;
   for (const c of chips) {
-    if (c.key === self) continue;
     const d = Math.hypot(c.x - from.x, c.y - from.y);
     if (d < Math.max(30, 0.9 * c.w) && d < bestD) [best, bestD] = [c.key, d];
   }
-  return best;
+  return best === self ? null : best;
 }
 
 export type LiftPhase = 'idle' | 'pending' | 'lifted';
@@ -65,13 +68,13 @@ type Options = {
   canLift?(k: string): boolean;
   /** Chip `k` lifted. */
   onLift?(k: string): void;
-  /** The chip under the finger (client px) that `self` could swap with. */
-  targetAt?(at: Pt, self: string): string | null;
+  /** The chip under the finger (client px) that `self` could swap with; `home` is where `self` sits un-lifted (client px). */
+  targetAt?(at: Pt, self: string, home: Pt): string | null;
   /** The board on screen, and the map's pan (answers how far the drawing really moved, px), for sliding along at the edge. */
   edge?: { box(): DOMRect | null; panBy(dx: number, dy: number): Pt };
 };
 
-type Press = { key: string; el: HTMLElement; id: number; start: Pt; at: Pt; panned: Pt; edge: Pt; raf: number; timer: ReturnType<typeof setTimeout> | undefined };
+type Press = { key: string; el: HTMLElement; id: number; start: Pt; at: Pt; home: Pt; panned: Pt; edge: Pt; raf: number; timer: ReturnType<typeof setTimeout> | undefined };
 
 /**
  * Pointer handlers for a chip, the chip that is lifted and the one it is over. The lifted chip's transform is written
@@ -97,7 +100,8 @@ export function useLift(options: Options) {
   const place = (s: Press) => {
     const [x, y] = offset(s);
     s.el.style.transform = `translate(${x}px, ${y}px) scale(${LIFT_SCALE})`;
-    const t = o.current.targetAt?.(s.at, s.key) ?? null;
+    // The chip's own place moves with the map as it slides along.
+    const t = o.current.targetAt?.(s.at, s.key, [s.home[0] + s.panned[0], s.home[1] + s.panned[1]]) ?? null;
     if (t !== overRef.current) {
       overRef.current = t;
       setOver(t);
@@ -172,7 +176,8 @@ export function useLift(options: Options) {
         // Already gone.
       }
       const at: Pt = [e.clientX, e.clientY];
-      const s: Press = { key, el, id: e.pointerId, start: at, at, panned: [0, 0], edge: [0, 0], raf: 0, timer: undefined };
+      const r = el.getBoundingClientRect();
+      const s: Press = { key, el, id: e.pointerId, start: at, at, home: [r.left + r.width / 2, r.top + r.height / 2], panned: [0, 0], edge: [0, 0], raf: 0, timer: undefined };
       p.current = s;
       s.timer = setTimeout(() => {
         if (p.current !== s || step({ type: 'timer' }) !== 'lift') return;
