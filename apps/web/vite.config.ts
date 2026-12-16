@@ -1,5 +1,5 @@
 import { defineConfig } from 'vitest/config';
-import type { Plugin } from 'vite';
+import type { Plugin, ProxyOptions } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
@@ -17,13 +17,13 @@ const nativeHtml = (): Plugin => ({
 
 // `API_PROXY=https://<remote worker>` serves this dev build against that worker. The worker refuses sign-in from
 // another origin (`bad_origin`), so the proxy sends the remote's own Host and Origin, and carries the live WebSocket.
-function apiProxy(remote: string | undefined) {
+function apiProxy(remote: string | undefined): string | ProxyOptions {
   if (!remote) return 'http://localhost:8787';
   return {
     target: remote,
     changeOrigin: true,
     ws: true,
-    configure: (proxy: { on: (event: string, fn: (req: { setHeader: (k: string, v: string) => void }) => void) => void }) => {
+    configure: (proxy) => {
       proxy.on('proxyReq', (req) => req.setHeader('origin', remote));
       proxy.on('proxyReqWs', (req) => req.setHeader('origin', remote));
     },
