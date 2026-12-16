@@ -15,7 +15,18 @@ describe('placeLabel', () => {
     // middle, (x0 - w/2 - 6, 150), out on the empty floor.
     const taken: Box[] = [[0, 0, 500, 20], [0, 304, 500, 420], [404, 0, 500, 420]];
     const near = distTo([bottom, right]);
-    expect(near(placeLabel(box, 80, taken, size), 80)).toBeGreaterThan(24);
-    expect(near(placeLabel(box, 80, taken, size, near), 80)).toBeLessThanOrEqual(24);
+    expect(near(placeLabel(box, 80, taken, size)!, 80)).toBeGreaterThan(24);
+    expect(near(placeLabel(box, 80, taken, size, { near })!, 80)).toBeLessThanOrEqual(24);
+  });
+
+  it('never puts a name on the top bar or the dock, and leaves it out when no spot is near and clear', () => {
+    const near = distTo([bottom, right]);
+    const bar: Box = [0, 0, 500, 88];
+    const dock: Box = [0, 304, 500, 420];
+    const at = placeLabel(box, 80, [], size, { near, reserved: [bar, dock] })!;
+    const r: Box = [at[0] - 40, at[1] - 10, at[0] + 40, at[1] + 10];
+    for (const b of [bar, dock]) expect(r[3] <= b[1] || r[1] >= b[3]).toBe(true);
+    // Every spot near the walls reserved: no name.
+    expect(placeLabel(box, 80, [], size, { near, reserved: [[0, 0, 500, 420]] })).toBeNull();
   });
 });

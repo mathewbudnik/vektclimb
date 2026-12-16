@@ -39,16 +39,9 @@ export function distTo(polys: readonly (readonly Pt[])[]): (at: Pt, w: number) =
   };
 }
 
-/**
- * The spot near `box` (above, below, beside) that covers the least of what is already there. With `near` (how far a spot is
- * from the structure's own walls), a spot more than NEAR px from them costs heavily: round an L-shaped structure (Comp Wall),
- * the spots beside its bounding box are empty floor, and the name landed by another structure's walls (owner 2026-12-16).
- */
-export function placeLabel(box: Box, w: number, taken: Box[], size: [number, number], near?: (at: Pt, w: number) => number): Pt {
-  const [x0, y0, x1, y1] = box;
+const spotsAround = ([x0, y0, x1, y1]: Box, w: number): Pt[] => {
   const [cx, cy] = [(x0 + x1) / 2, (y0 + y1) / 2];
-  const h = LABEL_H;
-  const spots: Pt[] = [
+  return [
     [cx, y0 - 12],
     [cx, y1 + 12],
     [x0 + w / 2, y0 - 12],
@@ -58,14 +51,29 @@ export function placeLabel(box: Box, w: number, taken: Box[], size: [number, num
     [x0 + w / 2, y1 + 12],
     [x1 - w / 2, y1 + 12],
   ];
-  let best = spots[0]!;
+};
+
+/** Where a name may go: `near`, how far a spot is from the structure's own walls; `pieces`, its walls' own boxes (more spots); `reserved`, never (the top bar, the dock). */
+export type LabelRoom = { near?: (at: Pt, w: number) => number; pieces?: Box[]; reserved?: Box[] };
+
+/**
+ * The spot near `box` (above, below, beside) that covers the least of what is already there. With `near`, only a spot within
+ * NEAR px of the structure's own walls will do: round an L-shaped structure (Comp Wall) the spots beside its bounding box are
+ * empty floor, and the name landed by another structure's walls (owner 2026-12-16). The spots round each of its walls' own
+ * boxes are tried too. A spot on a `reserved` box never will do. Null when no spot will.
+ */
+export function placeLabel(box: Box, w: number, taken: Box[], size: [number, number], room: LabelRoom = {}): Pt | null {
+  const h = LABEL_H;
+  const spots = [box, ...(room.pieces ?? [])].flatMap((b) => spotsAround(b, w));
+  let best: Pt | null = null;
   let least = Infinity;
   spots.forEach(([px, py], i) => {
     const x = Math.min(size[0] - w / 2 - 4, Math.max(w / 2 + 4, px));
     const y = Math.min(size[1] - h / 2 - 4, Math.max(h / 2 + 4, py));
     const r: Box = [x - w / 2, y - h / 2, x + w / 2, y + h / 2];
-    const far = near ? Math.max(0, near([x, y], w) - NEAR) * 1000 : 0;
-    const cost = taken.reduce((n, t) => n + overlap(r, t), 0) + i * 12 + (Math.abs(x - px) + Math.abs(y - py)) * 20 + far;
+    if (room.reserved?.some((t) => overlap(r, t) > 0)) return;
+    if (room.near && room.near([x, y], w) > NEAR) return;
+    const cost = taken.reduce((n, t) => n + overlap(r, t), 0) + i * 12 + (Math.abs(x - px) + Math.abs(y - py)) * 20;
     if (cost < least) [best, least] = [[x, y], cost];
   });
   return best;
@@ -121,7 +129,9 @@ export function useWallLabels({ payload, overlay, layout }: { payload: GymPayloa
       // The group's own wall faces on screen: the name keeps beside one of them.
       const ids = new Set(list.map((w) => w.id));
       const own = painted.filter((p) => ids.has(p.wall.id)).flatMap((p) => p.faces.filter((f) => !f.hidden).map((f) => f.pts.map((q) => toScreen(view, q))));
-      const at = placeLabel(around, lw, [...taken, [0, 0, size[0], 88], [0, size[1] - 96, size[0], size[1]]], size, own.length ? distTo(own) : undefined);
+      // The top bar and the dock are never for a name.
+      const at = placeLabel(around, lw, taken, size, { near: own.length ? distTo(own) : undefined, pieces: boxes, reserved: [[0, 0, size[0], 88], [0, size[1] - 96, size[0], size[1]]] });
+      if (!at) return [];
       const mine: Box = [at[0] - lw / 2, at[1] - LABEL_H / 2, at[0] + lw / 2, at[1] + LABEL_H / 2];
       // A name with no clear spot is left out rather than drawn over a climb or another name (the lab does this close in; a gym of single walls, like Memorial, needs it at the gym view too).
       if ([...named, ...marks].some((b) => b[0] < mine[2] && mine[0] < b[2] && b[1] < mine[3] && mine[1] < b[3])) return [];
