@@ -3,7 +3,8 @@
 // (['gym', slug], walls and their set start) and the spray list. Wall ages are dates, never "due". Built from the sheet kit
 // (design/sheetKit.tsx); mapfirst/sheets/GymSheet.tsx puts them in a GlassSheet. Router-free: links go through `go`.
 import { useQuery } from '@tanstack/react-query';
-import { gymInfo, isGymSlug, pieceName, type GymNewsItem, type GymPage, type GymSlug } from '@vekt/shared';
+import { gymInfo, isGymSlug, pieceName, type GymClimb, type GymNewsItem, type GymPage, type GymSlug } from '@vekt/shared';
+import { holdLook, type Family, type HoldLook } from '../map/holdLook';
 import { useState, type ReactNode } from 'react';
 import { SheetHeadButton, SheetRow, SheetRows } from '../design/sheetKit';
 import { fetchGym, noRetryIfMissing } from '../gym/fetchGym';
@@ -55,18 +56,85 @@ function useGymData(slug: string) {
 }
 
 /** The gym's name and, once the page is in, whether it is open now. */
-export function GymSheetHeader({ slug, onClose, now = Date.now() }: { slug: string; onClose: () => void; now?: number }) {
+export function GymSheetHeader({ slug, onClose, title, now = Date.now() }: { slug: string; onClose: () => void; title?: ReactNode; now?: number }) {
   const { page } = useGymData(slug);
   const hours = page.data?.hours ?? null;
   const line = hours ? openLine(hours, now) : '';
   return (
     <div className="flex items-start gap-3 px-5 pt-3 pb-1">
       <div className="min-w-0 flex-1">
-        <h2 className="type-title truncate">{isGymSlug(slug) ? gymInfo(slug).name : 'Gym'}</h2>
+        <h2 className="type-title truncate">{title ?? (isGymSlug(slug) ? gymInfo(slug).name : 'Gym')}</h2>
         {line && <p data-open-line className="mt-1 text-[15px] text-fg-muted">{line}</p>}
       </div>
       <div className="flex gap-2 pt-1">
         <SheetHeadButton name="close" icon="close" label="Close" onTap={onClose} />
+      </div>
+    </div>
+  );
+}
+
+/** Family order up a bar, so the same colour sits at the same height in every bar; neutrals at the foot keep the tops in colour. */
+const FAMILY_ORDER: Family[] = ['black', 'grey', 'white', 'red', 'salmon', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink'];
+const BAR_MAX = 72;
+
+/** One bar per V grade, stacked in the climbs' hold colours (owner 2026-12-16: the numbers alone felt bare). A tap names a bar. */
+export function GradeSpread({ climbs }: { climbs: GymClimb[] }) {
+  const [picked, setPicked] = useState<number | null>(null);
+  const graded = climbs.filter((c) => c.gradeNumeric !== null);
+  if (graded.length === 0) return null;
+  const top = Math.max(...graded.map((c) => Math.floor(c.gradeNumeric!)));
+  const bars = Array.from({ length: top + 1 }, (_, g) => {
+    const at = graded.filter((c) => Math.floor(c.gradeNumeric!) === g);
+    const byFamily = new Map<Family, { n: number; look: HoldLook }>();
+    for (const c of at) {
+      const look = holdLook(c.holdColor);
+      const e = byFamily.get(look.family);
+      if (e) e.n++;
+      else byFamily.set(look.family, { n: 1, look });
+    }
+    const parts = FAMILY_ORDER.flatMap((f) => (byFamily.has(f) ? [{ family: f, ...byFamily.get(f)! }] : []));
+    return { g, n: at.length, parts };
+  });
+  const most = Math.max(...bars.map((b) => b.n));
+  const caption = picked === null ? `${graded.length} graded climbs` : `V${picked} · ${climbsLine(bars[picked]!.n)}`;
+  return (
+    <div data-grade-spread className="mx-5 mt-6">
+      <div className="flex items-baseline justify-between">
+        <span className="type-label text-[#8E8D95]">Grades</span>
+        <span data-grade-caption className="text-[13px] text-fg-muted tabular-nums">{caption}</span>
+      </div>
+      <div className="mt-3 flex items-end gap-[3px]" style={{ height: BAR_MAX }}>
+        {bars.map((b) => (
+          <button
+            key={b.g}
+            type="button"
+            aria-label={`V${b.g}: ${climbsLine(b.n)}`}
+            aria-pressed={picked === b.g}
+            data-grade-bar={b.g}
+            onClick={() => setPicked(picked === b.g ? null : b.g)}
+            className="flex h-full min-w-0 flex-1 cursor-pointer flex-col-reverse items-stretch gap-[2px] [-webkit-tap-highlight-color:transparent]"
+            style={{ opacity: picked === null || picked === b.g ? 1 : 0.35, transition: 'opacity 160ms ease-out' }}
+          >
+            {b.n === 0 ? (
+              <span className="h-[2px] rounded-full bg-white/10" />
+            ) : (
+              b.parts.map((p, i) => (
+                <span
+                  key={p.family}
+                  className={i === b.parts.length - 1 ? 'rounded-t-[4px]' : ''}
+                  style={{ height: Math.max(2, (p.n / most) * (BAR_MAX - 2 * b.parts.length)), background: p.look.background, boxShadow: p.family === 'black' ? `inset 0 0 0 1px ${p.look.edge}` : undefined }}
+                />
+              ))
+            )}
+          </button>
+        ))}
+      </div>
+      <div className="mt-1.5 flex gap-[3px]">
+        {bars.map((b) => (
+          <span key={b.g} className={`flex-1 text-center text-[11px] tabular-nums ${picked === b.g ? 'text-fg' : 'text-fg-muted'}`}>
+            {b.g}
+          </span>
+        ))}
       </div>
     </div>
   );
@@ -139,9 +207,14 @@ export function GymSheetBody({ slug, go, onWall }: { slug: string; go: (href: st
   // Newest reset first; a stripped wall (no set) last.
   const walls = [...(gym.data?.walls ?? [])].sort((a, b) => (b.setStartedAt ?? -1) - (a.setStartedAt ?? -1));
   const wallTap = (id: string) => (onWall ? () => onWall(id) : undefined);
-  const numbers: [string, string][] = gym.data
-    ? [[String(gym.data.climbs.length), 'Climbs'], [String(walls.length), 'Walls'], ...(page.data ? [[String(page.data.newThisWeekTotal), 'New this week'] as [string, string]] : [])]
-    : [];
+  // Three numbers either way, so the row stays balanced: signed in, the third is new this week; signed out, the hardest grade.
+  const grades = (gym.data?.climbs ?? []).flatMap((c) => (c.gradeNumeric === null ? [] : [Math.floor(c.gradeNumeric)]));
+  const third: [string, string] | null = page.data
+    ? [String(page.data.newThisWeekTotal), 'New this week']
+    : grades.length > 0
+      ? [`V${Math.max(...grades)}`, 'Hardest']
+      : null;
+  const numbers: [string, string][] = gym.data ? [[String(gym.data.climbs.length), 'Climbs'], [String(walls.length), 'Walls'], ...(third ? [third] : [])] : [];
 
   let pageBody: ReactNode;
   if (!known || page.data === null) pageBody = <Quiet>This gym isn't available.</Quiet>;
@@ -201,6 +274,7 @@ export function GymSheetBody({ slug, go, onWall }: { slug: string; go: (href: st
   return (
     <div data-gym-sheet-body={slug}>
       {numbers.length > 0 && <Numbers items={numbers} />}
+      {gym.data && <GradeSpread climbs={gym.data.climbs} />}
       {pageBody}
       {walls.length > 0 && (
         <>
