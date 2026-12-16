@@ -13,6 +13,7 @@ import { GymFloorMap } from '../GymFloorMap';
 import { planPayload } from '../plan';
 import { primary } from '../SetterShell';
 import { chunked } from '../zone/zoneList';
+import { Tile } from './Tile';
 import { suggestToday } from './whiteboard';
 
 /** Saves the plan for the picked walls from the gym's curve, then strips each one's live climbs, 100 to a request. */
@@ -110,17 +111,9 @@ function Picker({ slug, date, day, floor, ropes }: Props) {
           className="h-full"
         />
       </div>
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center px-3 pb-[max(16px,env(safe-area-inset-bottom))]">
-        <button
-          type="button"
-          data-start-tile
-          disabled={busy || !picked.length}
-          onClick={() => void start()}
-          className={`vekt-press pointer-events-auto h-[52px] w-full max-w-[400px] rounded-[16px] bg-[#F2F2F3] px-5 text-[16px] font-medium text-[#121214] disabled:opacity-60 ${shake ? 'vekt-shake' : ''}`}
-        >
-          {picked.length ? `Start the day · ${walls} · ${climbs} climbs` : 'Start the day'}
-        </button>
-      </div>
+      <Tile fill="#F2F2F3" ink="#121214" attr="data-start-tile" busy={busy || !picked.length} shaking={shake} onPress={() => void start()}>
+        {picked.length ? `Start the day · ${walls} · ${climbs} climbs` : 'Start the day'}
+      </Tile>
     </div>
   );
 }

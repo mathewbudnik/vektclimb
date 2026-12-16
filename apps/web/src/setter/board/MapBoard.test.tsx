@@ -4,7 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { projector } from '@vekt/geometry';
 import type { SetterClimb, SetterColor, SetterDay, SetterFloor } from '@vekt/shared';
 import { SetterError } from '../api';
-import { MapBoard, commit, pinText, frameOf, newChain, nextSpot, runPair, runTicket, sectionMarks, settleLocal, shownOf, ticketFor, type Local } from './MapBoard';
+import { fillFor, ON_ACCENT } from '../../climbsheet/zoneTint';
+import { NotReadyError } from '../apiPublish';
+import { MapBoard, PublishTile, commit, pinText, publishTileFor, frameOf, newChain, nextSpot, runPair, runTicket, sectionMarks, settleLocal, shownOf, ticketFor, type Local } from './MapBoard';
 import { sectionsOf, spotKey, spotsOf, type Spot } from './mapSpots';
 
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn(), cancelQueries: vi.fn(), setQueryData: vi.fn(), getQueryData: vi.fn() }) }));
@@ -325,5 +327,37 @@ describe('the gym view’s header', () => {
   it('puts a status beside each wall', () => {
     expect(out).toMatch(/data-tag-of="a"><[^>]*data-pin="mine"[^>]*>you · 0\/4 ✓/);
     expect(out).toMatch(/data-tag-of="b"><[^>]*data-pin="up"[^>]*>up</);
+  });
+});
+
+describe('publishing a finished wall', () => {
+  const done = (id: string, stretch: number, pos: number) => mine(id, stretch, pos, { status: 5 });
+  const ready = wall([done('a', 0, 0), done('b', 0, 1), done('c', 0, 2)], [{ n: 0, staffId: 'me' }]);
+  const unfinished = wall([done('a', 0, 0), done('b', 0, 1), mine('c', 0, 2)], [{ n: 0, staffId: 'me' }]);
+  it('offers the tile only when every boulder is finished and none is selected', () => {
+    expect(publishTileFor(ready, null)).toEqual({ setId: 's', n: 3 });
+    expect(publishTileFor(ready, 'a|0|0')).toBeNull();
+    expect(publishTileFor(unfinished, null)).toBeNull();
+    expect(publishTileFor(undefined, null)).toBeNull();
+  });
+  it('reads Publish, the wall and its count, with a check, in the wall colour', () => {
+    const out = renderToStaticMarkup(<PublishTile slug="sst" name="Zone 7" n={3} busy={false} shaking={false} onPress={() => undefined} />);
+    expect(out).toContain('data-publish-tile');
+    expect(out).toContain('Publish Zone 7 · 3');
+    expect(out).toContain('<svg');
+    expect(out.toLowerCase()).toContain(`background:${fillFor('sst', 'Zone 7')}`.toLowerCase());
+    expect(out.toLowerCase()).toContain(`color:${ON_ACCENT}`.toLowerCase());
+    expect(out).toContain('h-[52px]');
+    expect(out).toContain('rounded-[16px]');
+  });
+  it('is gone on the re-read when another setter un-finished a boulder and the publish was refused not_ready', async () => {
+    const refresh = vi.fn(async () => undefined);
+    const onFail = vi.fn();
+    const onUp = vi.fn();
+    await commit(async () => { throw new NotReadyError([]); }, { onFail, refresh });
+    expect(onFail).toHaveBeenCalledTimes(1);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(onUp).not.toHaveBeenCalled();
+    expect(publishTileFor(unfinished, null)).toBeNull();
   });
 });

@@ -14,6 +14,7 @@ import { RemixIcon } from '../../design/remixIcons';
 import { toScreen } from '../../map/model';
 import { KEYS, call } from '../api';
 import { kindOf } from '../apiRopes';
+import { publishWall } from '../apiPublish';
 import { changePair, markFinished, swapClimbs } from '../apiSwaps';
 import { spotOnWall } from '../GradeDots';
 import { GymFloorMap, type Stood } from '../GymFloorMap';
@@ -22,7 +23,8 @@ import { GradePanel } from './GradePanel';
 import { boardHex, finishedIn, initialsOf, isDark, sectionsOf, slotFor, spotKey, spotsOf, toGiveBack, trayColors, type DayWall, type Spot } from './mapSpots';
 import { fillFor, ON_ACCENT } from '../../climbsheet/zoneTint';
 import { liftTarget, useLift } from './useLift';
-import { todayWalls, wallState, whiteboard } from './whiteboard';
+import { Tile } from './Tile';
+import { readyToPublish, todayWalls, wallState, whiteboard } from './whiteboard';
 
 /** A chip's height on screen at its largest, px; it is 1.55 times as wide, as the climber map's marks are. */
 const SPOT_H = 20;
@@ -246,6 +248,20 @@ export function pinText(s: ReturnType<typeof wallState>, up: boolean): string {
   return s.open > 0 ? `${s.open} open` : '';
 }
 
+/** The publish tile's wall: the focused wall when every boulder on it is finished and no boulder is selected. */
+export const publishTileFor = (w: DayWall | undefined, selected: string | null): { setId: string; n: number } | null =>
+  w && !selected && readyToPublish(w) ? { setId: w.set!.id, n: wallState(w, '').total } : null;
+
+/** Publish this wall: its name and count, a check, filled in the wall's colour. */
+export function PublishTile({ slug, name, n, busy, shaking, onPress }: { slug: string; name: string; n: number; busy: boolean; shaking: boolean; onPress: () => void }) {
+  return (
+    <Tile fill={fillFor(slug, name)} ink={ON_ACCENT} attr="data-publish-tile" busy={busy} shaking={shaking} onPress={onPress}>
+      <RemixIcon name="check" className="size-[20px]" />
+      {`Publish ${name} · ${n}`}
+    </Tile>
+  );
+}
+
 type Props = { slug: string; day: SetterDay; floor: SetterFloor; ropes?: SetterRopes };
 
 export function MapBoard({ slug, day, floor, ropes }: Props) {
@@ -263,6 +279,8 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
   /** Two boulders just swapped: each slides in from the other's place (`d`: b's place less a's, px). */
   const [flip, setFlip] = useState<{ a: string; b: string; d: [number, number] } | null>(null);
   const [inFlight, setInFlight] = useState(0);
+  const [publishing, setPublishing] = useState(false);
+  const [publishShake, setPublishShake] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   /** The map's pan, for a lifted boulder near the edge. */
   const pan = useRef<((dx: number, dy: number) => [number, number]) | null>(null);
@@ -762,6 +780,30 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
     };
   };
 
+  const tile = publishTileFor(zone ? wallOf(zone) : undefined, selected);
+  /** Publishes the open wall alone. Up, the board goes back to the gym; refused (not_ready or anything else), the tile shakes and the day is read again. */
+  const publish = async () => {
+    if (!tile || publishing || inFlight > 0) return;
+    setPublishing(true);
+    pressFeedback('commit');
+    await commit(
+      async () => {
+        await publishWall(tile.setId, false);
+        setZone(null);
+        setFrame(null);
+        setSelected(null);
+      },
+      {
+        onFail: () => {
+          setPublishShake(true);
+          setTimeout(() => setPublishShake(false), 400);
+        },
+        refresh,
+      },
+    );
+    setPublishing(false);
+  };
+
   const selClimb = sel?.climb ?? null;
   const selLocal = sel ? local[spotKey(sel)] : undefined;
   const selShown = sel ? shownOf(sel, selLocal) : null;
@@ -809,6 +851,7 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
           className="h-full"
         />
       </div>
+      {tile && zone && <PublishTile slug={slug} name={wallOf(zone)!.name} n={tile.n} busy={publishing || inFlight > 0} shaking={publishShake} onPress={() => void publish()} />}
       {sel && selShown && (
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center px-[10px] pb-[max(12px,env(safe-area-inset-bottom))]">
           <GradePanel
