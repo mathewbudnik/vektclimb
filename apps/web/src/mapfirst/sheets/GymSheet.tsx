@@ -5,6 +5,8 @@
 import { useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
 import { GlassSheet, type Detent } from '../../design/sheetKit';
+import { isGymSlug } from '@vekt/shared';
+import { GymSwitchTitle } from '../../gym/GymPicker';
 import { GymSheetBody, GymSheetHeader } from '../../gympage/GymSheetParts';
 
 export function GymSheet({ slug, onClose, onWall }: { slug: string; onClose: () => void; onWall?: (wallId: string) => void }) {
@@ -12,7 +14,7 @@ export function GymSheet({ slug, onClose, onWall }: { slug: string; onClose: () 
   const [detent, setDetent] = useState<Detent>('half');
   const go = (href: string) => void router.navigate({ href });
   return (
-    <GlassSheet name="gym" detent={detent} setDetent={setDetent} onClose={onClose} header={<GymSheetHeader slug={slug} onClose={onClose} />}>
+    <GlassSheet name="gym" detent={detent} setDetent={setDetent} onClose={onClose} header={<GymSheetHeader slug={slug} onClose={onClose} title={isGymSlug(slug) ? <GymSwitchTitle slug={slug} /> : undefined} />}>
       <GymSheetBody slug={slug} go={go} onWall={onWall} />
     </GlassSheet>
   );

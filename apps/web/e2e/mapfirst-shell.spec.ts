@@ -144,15 +144,17 @@ test('switch on: a drag down on the grabber past the smallest height closes the 
   await expect(page.locator('[data-sheet]')).toHaveCount(0);
 });
 
-test('switch on: the gym menu has "About this gym", which opens the gym sheet', async ({ page }) => {
+test('switch on: a tap on the gym name opens the gym sheet, and its title switches gyms', async ({ page }) => {
   await serve(page);
   await mapFirst(page);
   await openMap(page);
   await page.locator('[data-control="gym"]').click();
-  await expect(page.locator('[data-gym-menu]')).toBeVisible();
-  await page.locator('[data-gym-menu] [data-menu-row]').filter({ hasText: 'About this gym' }).click();
   await expect(page.locator('[data-sheet="gym"]')).toBeVisible();
   expect(path(page)).toBe('/gym/sst');
+  await page.locator('[data-gym-switch]').click();
+  await expect(page.locator('[data-gym-menu]')).toBeVisible();
+  await page.locator('[data-gym-menu] [data-menu-row]').filter({ hasText: 'Memorial City' }).click();
+  await expect.poll(() => path(page)).toBe('/gym/memorial');
 });
 
 test('switch on: holding a wall count opens its zone card, and letting go is not a tap', async ({ page }) => {

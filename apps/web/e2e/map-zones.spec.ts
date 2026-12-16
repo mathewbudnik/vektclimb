@@ -9,6 +9,16 @@ const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url)
 const gym = JSON.parse(fixture) as GymPayload;
 const graded = (wallId: string) => gym.climbs.filter((c) => c.wallId === wallId && c.gradeNumeric !== null).length;
 
+async function holdGym(page: Page) {
+  // A menu still fading out would pass the check below before the hold lands.
+  await expect(page.locator('[data-gym-menu]')).toHaveCount(0);
+  const box = (await page.locator('[data-control="gym"]').boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await expect(page.locator('[data-gym-menu]')).toBeVisible();
+  await page.mouse.up();
+}
+
 async function serve(page: Page) {
   await page.route('**/api/me?gym=*', (r) => r.fulfill({ status: 401, contentType: 'application/json', body: '{"error":"unauthorized"}' }));
   await page.route('**/api/gyms/sst', (r) => r.fulfill({ contentType: 'application/json', body: fixture }));
@@ -268,11 +278,11 @@ test.describe('switch on: climbs in one row', () => {
     await zoomToRows(page);
     await flickSend(page);
     await expect(page.locator('[data-log-bar="send"]')).toBeVisible();
-    // The gyms are checkable rows (menuitemradio, kit2's GlassMenu rowRole); About this gym is the one plain menuitem.
-    await page.locator('[data-control="gym"]').click();
+    // A hold on the gym name opens the switch menu (a tap opens the gym sheet); the gyms are checkable rows (menuitemradio).
+    await holdGym(page);
     await page.locator('[data-gym-menu] [role="menuitemradio"]', { hasText: 'Memorial City' }).click();
     await expect(page.locator('[data-gym-missing]')).toBeVisible();
-    await page.locator('[data-control="gym"]').click();
+    await holdGym(page);
     await page.locator('[data-gym-menu] [role="menuitemradio"]', { hasText: 'Silver Street' }).click();
     await waitForMapReady(page);
     await expect(page.locator('[data-log-bar]')).toHaveCount(0);
