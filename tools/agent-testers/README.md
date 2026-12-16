@@ -26,5 +26,14 @@ It writes `results_public.pem` (commit it) and keeps the private key in `~/.mobi
     gh run watch
     bash scripts/collect.sh <run id>     # downloads and decrypts into runs/<id>/, writes SUMMARY.md
 
-`personas.json` holds the testers (climbers Casey, Alex, Morgan; setters Sam, Jo) and `AGENT_BRIEF.md`
-what they check. Agents sometimes misread a screen: open the screenshots before trusting a finding.
+Batches (6 at most at once):
+
+    -f personas=riley,devon,priya,marcus,casey,alex      # climber swarm: sends and zones across the gym
+    -f personas=sam,jo,morgan                            # setters on phones + a signed-out visitor
+    -f personas=samdesk,morgan -f brief=briefs/audit.md  # full audit: every screen, nesting, unclear buttons
+
+`personas.json` holds the testers: climbers Casey, Alex, Morgan (signed out) and the swarm Riley, Devon,
+Priya, Marcus (each a new @vekt.test account working a different part of the gym); setters Sam and Jo on
+phones and Sam at a desk (`samdesk`, not in the same batch as `sam`). `AGENT_BRIEF.md` sends each after
+their persona's goal; `briefs/audit.md` turns any of them into a full usability audit. Agents sometimes
+misread a screen: open the screenshots before trusting a finding.

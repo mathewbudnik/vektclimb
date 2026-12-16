@@ -24,9 +24,12 @@ sends and editing climbs here is fine.
 ## Signing in
 Your persona's `start` is the page to begin on: if it is not `/`, open it first with
 `bash scripts/web/gesture.sh url <URL><start>`. If your persona has an `account`, sign in when the
-app asks (or from the sign-in button) with the "Test sign-in" picker: choose that name. When it asks
-for a passcode, read `signin.md` and type the passcode from it. Never write the passcode into your
-report or findings. If `account` is empty, stay signed out unless the goal says otherwise.
+app asks (or from the sign-in button) with the "Test sign-in" picker: choose that name, or, when the
+account is an e-mail address, type it under "Or another test email" (that creates a new climber the
+first time). When it asks for a passcode, read `signin.md` and type the passcode from it. Never write
+the passcode into your report or findings. If `account` is empty, stay signed out unless the goal says
+otherwise. Other testers use the same gym at the same time: climbs, sends and owned areas may change
+under you. That is expected; report it only if the app shows it confusingly or wrongly.
 
 ## Rules
 - Take a screenshot after EVERY action and look at it before the next one. Number them in order.
