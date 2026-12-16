@@ -68,7 +68,7 @@ const TITLE: Record<Exclude<Sub['kind'], 'comments'>, string> = {
 };
 const commentsTitle = (n: number | undefined): string => (n ? `${n} ${n === 1 ? 'comment' : 'comments'}` : 'Comments');
 
-const QUIET = 'text-[15px] text-[#9A99A2]';
+const QUIET = 'text-[15px] text-fg-muted';
 const TILE = 'type-label flex h-[60px] flex-col items-center justify-center gap-1 rounded-[16px]';
 
 /** The header: grade chip and name, who set it and when, then ⋯ and close (the climb sheet's header). */
@@ -80,7 +80,7 @@ function MainHeader({ grade, name, sub, more, onClose }: { grade: string; name: 
           <GradeChip grade={grade} colour={null} size="lg" className="mr-2 -translate-y-[3px] align-middle" />
           {name}
         </h1>
-        <p className="mt-1 min-h-[1lh] text-[15px] text-[#9A99A2]">{sub}</p>
+        <p className="mt-1 min-h-[1lh] text-[15px] text-fg-muted">{sub}</p>
       </div>
       <div className="flex gap-2 pt-1">
         {more}
@@ -179,7 +179,7 @@ export function ProblemSheet({ p, card, offline, go, onClose, detent, setDetent,
           <div ref={box}>
             {card && (
               <article data-problem-placeholder={card.id} className="pb-6">
-                {offline && <p role="status" className="mx-5 mt-3 text-[13px] text-[#9A99A2]">{offlineCached}</p>}
+                {offline && <p role="status" className="mx-5 mt-3 text-[13px] text-fg-muted">{offlineCached}</p>}
                 <p className={`mx-5 mt-4 ${QUIET}`}>{aboutLine({ footRule: card.footRule, benchmark: card.benchmark ?? false })}</p>
               </article>
             )}
@@ -373,8 +373,8 @@ function Loaded({ p, top, nav, still, push, pop, box, pageKey, offline, go, onCl
         )}
         <p className={`mx-5 mt-4 ${QUIET}`}>{aboutLine(p)}</p>
         {p.description && <p className="mx-5 mt-2 text-[15px] leading-[1.45] whitespace-pre-line">{p.description}</p>}
-        {removed > 0 && <p className="mx-5 mt-2 text-[15px] leading-[1.4] text-[#9A99A2]">{removedLine(removed)}</p>}
-        {p.own && !p.canDelete && <p data-has-sends className="mx-5 mt-2 text-[13px] leading-[1.4] text-[#9A99A2]">{hasSends}</p>}
+        {removed > 0 && <p className="mx-5 mt-2 text-[15px] leading-[1.4] text-fg-muted">{removedLine(removed)}</p>}
+        {p.own && !p.canDelete && <p data-has-sends className="mx-5 mt-2 text-[13px] leading-[1.4] text-fg-muted">{hasSends}</p>}
         <p data-role-list className="sr-only">{roleSummaryText(roleCounts(p.holds.map((h) => ({ r: h.role }))))}</p>
         {open && (
           <SheetRows>
@@ -449,8 +449,8 @@ function Notes({ p, offline, go }: { p: SprayProblem; offline: boolean; go: (hre
           </a>
         </div>
       )}
-      {offline && <p role="status" className="mx-5 mt-3 text-[13px] text-[#9A99A2]">{offlineCached}</p>}
-      {p.status === 'draft' && <p data-draft className="mx-5 mt-3 text-[13px] text-[#9A99A2]">Draft</p>}
+      {offline && <p role="status" className="mx-5 mt-3 text-[13px] text-fg-muted">{offlineCached}</p>}
+      {p.status === 'draft' && <p data-draft className="mx-5 mt-3 text-[13px] text-fg-muted">Draft</p>}
       {p.hidden && p.status !== 'published' && <p data-hidden role="status" className="mx-5 mt-3 text-[15px]">{hiddenLine}</p>}
     </>
   );
@@ -618,13 +618,13 @@ function ListsPage({ data, problemId, wallId, offline }: { data: SprayProblemLis
         </>
       )}
       <form onSubmit={(e) => void make(e)} className="mx-4 mt-6 flex flex-col gap-2">
-        <label htmlFor="atl-new" className="type-label px-1 text-[#9A99A2]">{listsCopy.newListName}</label>
+        <label htmlFor="atl-new" className="type-label px-1 text-fg-muted">{listsCopy.newListName}</label>
         <input id="atl-new" value={name} maxLength={40} autoComplete="off" onChange={(e) => setName(e.target.value)} className={fieldInput} />
         <FillButton type="submit" name="make-list" disabled={busy !== null || offline || !name.trim()} className="mt-2">
           {listsCopy.makeList}
         </FillButton>
       </form>
-      {offline && <p role="status" className={`mx-5 mt-3 text-[13px] text-[#9A99A2]`}>{listsCopy.offlineLists}</p>}
+      {offline && <p role="status" className={`mx-5 mt-3 text-[13px] text-fg-muted`}>{listsCopy.offlineLists}</p>}
       {error && <p role="alert" className="mx-5 mt-3 text-[15px]">{error}</p>}
     </div>
   );

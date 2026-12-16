@@ -93,7 +93,7 @@ export function MapFirstHud({
             exit={{ opacity: 0, transition: { duration: reduced ? 0 : 0.1 } }}
             transition={{ duration: reduced ? 0 : 0.25 }}
           >
-            <GlassButton data-control="back" aria-label="Whole gym" onClick={onHome} className="size-11 text-[#F2F2F3]">
+            <GlassButton data-control="back" aria-label="Whole gym" onClick={onHome} className="size-11 text-fg">
               <RemixIcon name="fit" className="size-[22px]" />
             </GlassButton>
           </motion.div>
@@ -124,12 +124,12 @@ export function MapFirstHud({
           radius={25}
           onClick={openMenu}
           onHold={openMenu}
-          className="h-[50px] gap-2 pr-5 pl-4 text-[15px] font-semibold whitespace-nowrap text-[#F2F2F3]"
+          className="h-[50px] gap-2 pr-5 pl-4 text-[15px] font-semibold whitespace-nowrap text-fg"
         >
           {layer === 'popularity' ? <Swatch className="h-[6px] w-6" /> : <RemixIcon name="sections" className="size-5" />}
           {on ? on.label : 'Map layers'}
         </GlassButton>
-        <GlassButton data-control="you" shape="capsule" radius={25} onClick={() => void navigate({ to: '/you' })} className="h-[50px] gap-2 pr-5 pl-2 text-[15px] font-semibold text-[#F2F2F3]">
+        <GlassButton data-control="you" shape="capsule" radius={25} onClick={() => void navigate({ to: '/you' })} className="h-[50px] gap-2 pr-5 pl-2 text-[15px] font-semibold text-fg">
           <span className="grid size-[34px] place-items-center rounded-full bg-white/[0.14] text-[13px]">{initial || <RemixIcon name="you" className="size-4" />}</span>
           You
         </GlassButton>

@@ -25,7 +25,7 @@ const BTN = `${pill} px-4 ${FOCUS_RING}`;
 const LINK = `vekt-press inline-flex min-h-11 items-center px-2 text-[15px] font-medium underline underline-offset-4 disabled:opacity-60 ${FOCUS_RING}`;
 /** Map-first: the climb sheet's comment rows (climbsheet/pages.tsx CommentRow) in its grouped card. */
 const GROUP = 'mx-4 mt-1 overflow-hidden rounded-[14px] bg-white/[0.06] [&>*+*]:border-t [&>*+*]:border-white/[0.08]';
-const MUTED = 'shrink-0 text-[13px] text-[#9A99A2]';
+const MUTED = 'shrink-0 text-[13px] text-fg-muted';
 
 type Actions = ReturnType<typeof useCommentActions>;
 
@@ -194,7 +194,7 @@ export function SprayComments({ problemId, canPost }: { problemId: string; canPo
                   data-comment-menu={c.id}
                   {...(c.own ? { 'data-edit-comment': c.id } : {})}
                   onClick={(e) => setMenu({ c, from: boxOf(e.currentTarget) })}
-                  className={`-mt-2 grid size-11 shrink-0 cursor-pointer place-items-center text-[#9A99A2] ${FOCUS_RING}`}
+                  className={`-mt-2 grid size-11 shrink-0 cursor-pointer place-items-center text-fg-muted ${FOCUS_RING}`}
                 >
                   <RemixIcon className="size-5" name="dotsThree" />
                 </button>

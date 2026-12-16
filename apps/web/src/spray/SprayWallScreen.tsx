@@ -201,7 +201,7 @@ function GlassWall({
           header={
             <div className="px-5 pt-3 pb-2">
               <h1 className="type-title truncate">{wall.name}</h1>
-              <p className="mt-1 text-[15px] text-[#9A99A2]">
+              <p className="mt-1 text-[15px] text-fg-muted">
                 {angleLine(wall.angleDeg)} · {gym.name}
               </p>
             </div>

@@ -37,12 +37,12 @@ describe('SheetRow sub', () => {
   it('takes a node as its second line', () => {
     const html = renderToStaticMarkup(<SheetRow title="Blue V3" sub={<span data-line>Set 3 Dec · 4 tries</span>} />);
     expect(html).toContain('min-h-[60px]');
-    expect(html).toContain('<span class="block text-[13px] text-[#9A99A2]"><span data-line="true">Set 3 Dec · 4 tries</span></span>');
+    expect(html).toContain('<span class="block text-[13px] text-fg-muted"><span data-line="true">Set 3 Dec · 4 tries</span></span>');
   });
 
   it('still takes a string', () => {
     const html = renderToStaticMarkup(<SheetRow title="Traffic" sub="Where climbers went this week" />);
-    expect(html).toContain('<span class="block text-[13px] text-[#9A99A2]">Where climbers went this week</span>');
+    expect(html).toContain('<span class="block text-[13px] text-fg-muted">Where climbers went this week</span>');
   });
 });
 
@@ -70,7 +70,7 @@ describe('SheetRow attrs', () => {
 describe('AvatarChip', () => {
   it('is R7’s You sheet avatar at lg: 44 px, the first letter at 17 px, 600', () => {
     const html = renderToStaticMarkup(<AvatarChip name=" mathew budnik" size="lg" />);
-    expect(html).toBe('<span aria-hidden="true" data-avatar="lg" class="grid shrink-0 place-items-center overflow-hidden rounded-full bg-white/[0.08] font-semibold text-[#F2F2F3] size-11 text-[17px]">M</span>');
+    expect(html).toBe('<span aria-hidden="true" data-avatar="lg" class="grid shrink-0 place-items-center overflow-hidden rounded-full bg-white/[0.08] font-semibold text-fg size-11 text-[17px]">M</span>');
   });
 
   it('has a size for posts and one for comments', () => {

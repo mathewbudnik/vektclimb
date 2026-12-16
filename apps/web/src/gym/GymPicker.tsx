@@ -66,10 +66,10 @@ export function GymPicker({ glass = false }: { glass?: boolean }) {
           onClick={open}
           onHold={open}
           data-control="gym"
-          className="h-11 gap-1 pr-3 pl-4 text-[16px] font-semibold text-[#F2F2F3]"
+          className="h-11 gap-1 pr-3 pl-4 text-[16px] font-semibold text-fg"
         >
           {info.name}
-          <RemixIcon name="caretDown" className="size-4 text-[#A9A8B0]" />
+          <RemixIcon name="caretDown" className="size-4 text-fg-muted" />
         </GlassButton>
       ) : (
       <button

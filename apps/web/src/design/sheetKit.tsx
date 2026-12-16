@@ -295,16 +295,16 @@ export function SheetRow({ title, value, sub, checked, onTap, chevron = true, da
       {sub ? (
         <span className="min-w-0 flex-1">
           <span className="block text-[16px]">{title}</span>
-          <span className="block text-[13px] text-[#9A99A2]">{sub}</span>
+          <span className="block text-[13px] text-fg-muted">{sub}</span>
         </span>
       ) : (
         <span className="flex-1 text-[16px]">{title}</span>
       )}
-      {value !== undefined && <span className="text-[15px] text-[#9A99A2] tabular-nums">{value}</span>}
+      {value !== undefined && <span className="text-[15px] text-fg-muted tabular-nums">{value}</span>}
       {pick ? (
-        <span className={`grid size-[22px] place-items-center rounded-full ${checked ? 'bg-[#F2F2F3] text-[#121214]' : 'border border-white/25'}`}>{checked && <RemixIcon name="check" className="size-4" />}</span>
+        <span className={`grid size-[22px] place-items-center rounded-full ${checked ? 'bg-fg text-[#121214]' : 'border border-white/25'}`}>{checked && <RemixIcon name="check" className="size-4" />}</span>
       ) : (
-        chevron && <RemixIcon name="arrowRightS" className="size-5 text-[#6F6E76]" />
+        chevron && <RemixIcon name="arrowRightS" className="size-5 text-fg-muted" />
       )}
     </button>
   );
@@ -327,7 +327,7 @@ const AVATAR_ICON: Record<ChipSize, string> = { lg: 'size-5', md: 'size-[18px]',
 /** A person: the photo, else the first letter of the name; the person icon for nobody (null). */
 export function AvatarChip({ name, photoUrl, size }: { name: string | null; photoUrl?: string | null; size: ChipSize }) {
   return (
-    <span aria-hidden="true" data-avatar={size} className={`grid shrink-0 place-items-center overflow-hidden rounded-full bg-white/[0.08] font-semibold text-[#F2F2F3] ${AVATAR[size]}`}>
+    <span aria-hidden="true" data-avatar={size} className={`grid shrink-0 place-items-center overflow-hidden rounded-full bg-white/[0.08] font-semibold text-fg ${AVATAR[size]}`}>
       {photoUrl ? (
         <img src={photoUrl} alt="" className="size-full object-cover" />
       ) : name === null ? (

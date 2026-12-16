@@ -36,14 +36,14 @@ function InboxRow({ item, unread, now, onTap }: { item: InboxItem; unread: boole
             {relativeTime(item.at, now)}
           </time>
         </span>
-        {item.detail && <span className="mt-0.5 line-clamp-2 block text-[14px] leading-[1.35] text-[#9A99A2]">{item.detail}</span>}
+        {item.detail && <span className="mt-0.5 line-clamp-2 block text-[14px] leading-[1.35] text-fg-muted">{item.detail}</span>}
         {item.cta && action.kind === 'link' && (
           <span data-inbox-cta className="mt-1 block text-[14px] font-semibold text-[#79c1b4]">
             {item.cta}
           </span>
         )}
       </span>
-      {action.kind !== 'none' && <RemixIcon name="arrowRightS" className="mt-2 size-5 shrink-0 text-[#6F6E76]" />}
+      {action.kind !== 'none' && <RemixIcon name="arrowRightS" className="mt-2 size-5 shrink-0 text-fg-muted" />}
     </>
   );
   const row = 'relative flex w-full items-start gap-3 py-3 pr-3 pl-5 text-left';
@@ -121,7 +121,7 @@ export function InboxSheet({ onClose }: { onClose: () => void }) {
           <i style={{ backgroundPosition: '50% 40%' }} />
         </div>
         <p className="mx-5 mt-4 text-[17px] font-semibold">Nothing yet</p>
-        <p className="mx-5 mt-1 text-[15px] leading-[1.45] text-[#9A99A2]">Comments, follows, new sets and the walls you lose show up here.</p>
+        <p className="mx-5 mt-1 text-[15px] leading-[1.45] text-fg-muted">Comments, follows, new sets and the walls you lose show up here.</p>
       </div>
     );
   else {

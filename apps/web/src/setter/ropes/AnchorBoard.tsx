@@ -59,7 +59,7 @@ export function AnchorBoard({ day, wall, layout, colors, admin, busy, warned, hi
             <div
               key={`box-${s.n}`}
               aria-hidden="true"
-              className={`rounded-[14px] ${mine ? 'bg-white/[0.08] ring-2 ring-[#F2F2F3] ring-inset' : s.staffId ? 'bg-white/[0.06]' : 'border border-dashed border-white/[0.14]'}`}
+              className={`rounded-[14px] ${mine ? 'bg-white/[0.08] ring-2 ring-fg ring-inset' : s.staffId ? 'bg-white/[0.06]' : 'border border-dashed border-white/[0.14]'}`}
               style={{ gridRow: '2 / 4', gridColumn: `${col} / span ${size}` }}
             />,
             ...row.map((c, pos) => (

@@ -81,7 +81,7 @@ function ItemCard({ item }: { item: Item }) {
         <div className="flex min-h-[54px] items-center gap-3 px-4 py-2.5">
           <div className="min-w-0 flex-1">
             <h2 className="text-[17px] leading-[1.3] font-semibold break-all">{item.label || '(gone)'}</h2>
-            <p className="type-caption text-[#9A99A2]">{TYPE[item.targetType]}</p>
+            <p className="type-caption text-fg-muted">{TYPE[item.targetType]}</p>
           </div>
           {item.held && <span className="type-label shrink-0 rounded-full bg-white/[0.1] px-2.5 py-1">Hidden</span>}
         </div>
@@ -100,12 +100,12 @@ function ItemCard({ item }: { item: Item }) {
             <li key={i} className="flex flex-col gap-0.5 border-t border-white/[0.08] px-4 py-2.5 text-[15px] leading-[1.4]">
               <span>
                 <span className="font-semibold">{REASON[r.reason]}</span>
-                <span className="text-[#9A99A2]"> · {when(r.at)}</span>
+                <span className="text-fg-muted"> · {when(r.at)}</span>
               </span>
               {r.note && <span className="break-words text-[#D9D8DE]">“{r.note}”</span>}
             </li>
           ))}
-          {item.reports.length === 0 && <li className="border-t border-white/[0.08] px-4 py-2.5 text-[15px] text-[#9A99A2]">No reports left.</li>}
+          {item.reports.length === 0 && <li className="border-t border-white/[0.08] px-4 py-2.5 text-[15px] text-fg-muted">No reports left.</li>}
         </ul>
       </SheetRows>
       {confirming ? (
@@ -144,7 +144,7 @@ export function AdminReportsScreen() {
   let body;
   if (q.isPending)
     body = (
-      <p className="type-body text-[#9A99A2]" aria-busy="true">
+      <p className="type-body text-fg-muted" aria-busy="true">
         Loading reports
       </p>
     );

@@ -197,7 +197,7 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
           <details className="group rounded-[14px] bg-white/[0.06] px-4" open={isFiltering(filter)}>
             <summary className="flex min-h-[50px] cursor-pointer list-none items-center justify-between gap-3 text-[16px] font-semibold">
               <span>Filter{isFiltering(filter) ? ` · ${matching} of ${boardClimbs.length} shown` : ''}</span>
-              <RemixIcon name="arrowRightS" className="size-5 text-[#6F6E76] transition-transform group-open:rotate-90" />
+              <RemixIcon name="arrowRightS" className="size-5 text-fg-muted transition-transform group-open:rotate-90" />
             </summary>
             <div className="flex flex-col gap-3 pb-3">
             <div className="flex flex-col gap-3 pt-3" role="group" aria-label="Filter the board">

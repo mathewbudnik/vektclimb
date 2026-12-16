@@ -25,7 +25,7 @@ export const RECENT_SETS = 5;
 /** A group's heading, tucked close to its rows (SheetRows brings its own top margin). */
 const Heading = ({ children }: { children: ReactNode }) => <h3 className="type-label mx-5 mt-7 -mb-3 text-[#8E8D95]">{children}</h3>;
 const Quiet = ({ children, alert = false }: { children: ReactNode; alert?: boolean }) => (
-  <p role={alert ? 'alert' : undefined} className="type-body mx-5 mt-4 text-[#9A99A2]">{children}</p>
+  <p role={alert ? 'alert' : undefined} className="type-body mx-5 mt-4 text-fg-muted">{children}</p>
 );
 
 /** A row that only states something (an hour, a set, a wall's last reset with no map to glide): the kit row's look with no tap. */
@@ -35,12 +35,12 @@ function Fact({ title, value, sub, data }: { title: string; value?: string; sub?
       {sub ? (
         <span className="min-w-0 flex-1">
           <span className="block text-[16px]">{title}</span>
-          <span className="block text-[13px] text-[#9A99A2]">{sub}</span>
+          <span className="block text-[13px] text-fg-muted">{sub}</span>
         </span>
       ) : (
         <span className="flex-1 text-[16px]">{title}</span>
       )}
-      {value !== undefined && <span className="text-[15px] text-[#9A99A2] tabular-nums">{value}</span>}
+      {value !== undefined && <span className="text-[15px] text-fg-muted tabular-nums">{value}</span>}
     </div>
   );
 }
@@ -63,7 +63,7 @@ export function GymSheetHeader({ slug, onClose, now = Date.now() }: { slug: stri
     <div className="flex items-start gap-3 px-5 pt-3 pb-1">
       <div className="min-w-0 flex-1">
         <h2 className="type-title truncate">{isGymSlug(slug) ? gymInfo(slug).name : 'Gym'}</h2>
-        {line && <p data-open-line className="mt-1 text-[15px] text-[#9A99A2]">{line}</p>}
+        {line && <p data-open-line className="mt-1 text-[15px] text-fg-muted">{line}</p>}
       </div>
       <div className="flex gap-2 pt-1">
         <SheetHeadButton name="close" icon="close" label="Close" onTap={onClose} />
@@ -78,7 +78,7 @@ function Numbers({ items }: { items: [string, string][] }) {
       {items.map(([n, k]) => (
         <div key={k}>
           <div className="type-number tabular-nums">{n}</div>
-          <div className="type-caption mt-1.5 text-[#9A99A2]">{k}</div>
+          <div className="type-caption mt-1.5 text-fg-muted">{k}</div>
         </div>
       ))}
     </div>

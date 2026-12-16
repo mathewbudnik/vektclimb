@@ -120,7 +120,7 @@ function Head({ c, p }: { c: Facts; p: ClimbPage | null }) {
   const meta = [place, p ? (p.setDate ? `Set ${shortDate(p.setDate, GYM_TZ)}` : null) : null, p ? `${p.sends} ${p.sends === 1 ? 'send' : 'sends'}` : null].filter(Boolean).join(' · ');
   return (
     <div data-climb-head className="flex flex-col px-4 pt-5">
-      <p data-climb-crumb className="truncate text-[12px] font-semibold tracking-wide text-fg-muted uppercase">
+      <p data-climb-crumb className="truncate text-[12px] font-semibold text-fg-muted">
         {crumb}
       </p>
       <h2 className="mt-1 flex items-center gap-2.5 text-[26px] leading-tight font-semibold uppercase">

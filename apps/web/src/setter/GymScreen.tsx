@@ -154,7 +154,7 @@ function TodayCard({ slug, today }: { slug: string; today: NonNullable<SetterDue
     <Link to="/setter/$gym/day/$date" params={{ gym: slug, date: today.date }} className="vekt-press mx-4 mt-4 block rounded-[16px] bg-white/[0.06] p-4 lg:mx-8">
       <h2 className="flex items-center text-[15px] font-semibold">
         <span className="flex-1">Today</span>
-        <RemixIcon name="arrowRightS" className="size-5 text-[#6F6E76]" />
+        <RemixIcon name="arrowRightS" className="size-5 text-fg-muted" />
       </h2>
       <ul className="mt-2 flex flex-col gap-2">
         {today.walls.map((w) => (
@@ -312,8 +312,8 @@ function GymLinks({ slug }: { slug: string }) {
           <li key={l.to}>
             <Link to={l.to} className="flex h-[50px] items-center gap-3 px-4 text-[16px] active:bg-white/[0.05]">
               <span className="flex-1">{l.label}</span>
-              {'count' in l && <span className="text-[15px] text-[#9A99A2] tabular-nums">{l.count}</span>}
-              <RemixIcon name="arrowRightS" className="size-5 text-[#6F6E76]" />
+              {'count' in l && <span className="text-[15px] text-fg-muted tabular-nums">{l.count}</span>}
+              <RemixIcon name="arrowRightS" className="size-5 text-fg-muted" />
             </Link>
           </li>
         ))}

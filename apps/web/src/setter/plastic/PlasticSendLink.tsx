@@ -9,7 +9,7 @@ export function PlasticSendLink({ slug, day }: { slug: string; day: SetterDay })
   const access = usePlasticAccess(slug);
   if (!access.data || !day.walls.some((w) => w.set)) return null;
   return (
-    <Link to="/setter/$gym/plastic/$date" params={{ gym: slug, date: day.date }} className="inline-flex min-h-11 items-center gap-0.5 self-start text-[15px] font-semibold text-[#A9A8B0]" data-plastic-link>
+    <Link to="/setter/$gym/plastic/$date" params={{ gym: slug, date: day.date }} className="inline-flex min-h-11 items-center gap-0.5 self-start text-[15px] font-semibold text-fg-muted" data-plastic-link>
       Send to Plastic
       <RemixIcon name="arrowRightS" className="size-5" />
     </Link>

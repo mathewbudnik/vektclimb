@@ -96,7 +96,7 @@ function Walls({ slug, go, children }: { slug: string; go: (href: string) => voi
 
 const WallHeading = ({ id, wall, glass }: { id: string; wall: SprayWallListItem; glass: boolean }) => (
   // Map-first: the wall's name as the kit's group label over its card of rows.
-  <h2 id={id} className={glass ? 'type-label px-8 pt-5 pb-2 text-[#9A99A2]' : 'border-b border-hair px-4 pt-5 pb-2 text-[17px] font-semibold'}>{wall.name}</h2>
+  <h2 id={id} className={glass ? 'type-label px-8 pt-5 pb-2 text-fg-muted' : 'border-b border-hair px-4 pt-5 pb-2 text-[17px] font-semibold'}>{wall.name}</h2>
 );
 
 /** One wall's climbs under one fixed filter. The rows carry the list's key, so Previous and Next walk this wall's list. */

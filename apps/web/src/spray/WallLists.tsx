@@ -157,7 +157,7 @@ export function WallListsView({ wallId, data, offline, go, title = copy.listsTit
   return (
     <section data-wall-lists aria-labelledby={`lists-h-${wallId}`} className="flex flex-col pt-4">
       {/* Map-first: the wall's name as the kit's group label over its card of lists. */}
-      <h2 id={`lists-h-${wallId}`} className={glass ? 'type-label px-8 pt-3 pb-2 text-[#9A99A2]' : 'px-4 pb-1 text-[17px] font-semibold'}>{title}</h2>
+      <h2 id={`lists-h-${wallId}`} className={glass ? 'type-label px-8 pt-3 pb-2 text-fg-muted' : 'px-4 pb-1 text-[17px] font-semibold'}>{title}</h2>
       {empty ? (
         <p className="px-4 pb-2 text-[15px] text-fg-muted">{copy.emptyLists}</p>
       ) : (

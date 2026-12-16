@@ -6,7 +6,7 @@ import { useFeedback } from '../apiData';
 import { leanLine } from '../data/FeedbackTab';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const muted = 'text-[15px] text-[#9A99A2]';
+const muted = 'text-[15px] text-fg-muted';
 
 function Counts({ c }: { c: FeedbackClimb }) {
   const { easier, asSet, harder } = c.votes;
@@ -18,11 +18,11 @@ function Counts({ c }: { c: FeedbackClimb }) {
       <p>{line}</p>
       {easier + asSet + harder > 0 ? (
         <>
-          <p className="text-[#9A99A2]">Easier {easier} · As set {asSet} · Harder {harder}</p>
-          <p className="text-[#9A99A2]">{leanLine(c)}</p>
+          <p className="text-fg-muted">Easier {easier} · As set {asSet} · Harder {harder}</p>
+          <p className="text-fg-muted">{leanLine(c)}</p>
         </>
       ) : (
-        <p className="text-[#9A99A2]">No grade votes yet</p>
+        <p className="text-fg-muted">No grade votes yet</p>
       )}
     </div>
   );
