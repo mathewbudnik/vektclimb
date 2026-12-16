@@ -25,6 +25,13 @@ const SPOT_W = Math.round(SPOT_H * 1.55);
 const GRADES = Array.from({ length: 11 }, (_, g) => g);
 const AMBER = '#FFB020';
 const SCREEN = '#121214';
+/** Today's zones fill the map, clear of the gym bar at the top and the dock at the bottom. */
+const FOCUS_INSET: [number, number, number, number] = [24, 96, 24, 110];
+/** One zone, picked: framed clear of the tray. */
+const ZONE_INSET: [number, number, number, number] = [36, 110, 36, 230];
+/** A crowded zone's spots shrink to fit the room between them, down to this; below it they show no grade. */
+const SMALL = 12;
+const TEXT_FROM = 13;
 
 /** Dark hold colours (black) get a white edge and white text, so a black boulder never looks like an empty spot. */
 const isDark = (hex: string): boolean => {
@@ -50,6 +57,8 @@ export function MapBoard({ slug, day, floor }: Props) {
   const key = KEYS.day(slug, day.date);
   const me = day.me;
   const [selected, setSelected] = useState<string | null>(null);
+  /** The zone being worked on: the camera closes in on it and lights it alone. */
+  const [zone, setZone] = useState<string | null>(null);
   /** A grade picked for an empty spot before its colour: it is written with the colour (a pair needs both). */
   const [draft, setDraft] = useState<{ key: string; grade: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -129,6 +138,7 @@ export function MapBoard({ slug, day, floor }: Props) {
     const n = nextOpenStretch(w);
     if (n === null) return say(`Every spot on ${w.name} is taken.`);
     pressFeedback('tick');
+    setZone(wallId);
     void act(async () => {
       await writeDay('POST', `/sets/${w.set!.id}/stretches/${n}/claim`);
       setSelected(null);
@@ -189,6 +199,7 @@ export function MapBoard({ slug, day, floor }: Props) {
     if (s.holder === me) {
       pressFeedback('tick');
       setDraft(null);
+      setZone(s.wallId);
       return setSelected(k);
     }
     setSelected(null);
@@ -200,6 +211,7 @@ export function MapBoard({ slug, day, floor }: Props) {
   const onWall = (id: string) => {
     if (id.startsWith('name:')) return takeFour(id.slice(5));
     setSelected(null);
+    setZone(lit.has(id) ? id : null);
   };
 
   // Who sets each zone, in stretch order: their initials beside the zone's name.
@@ -239,9 +251,25 @@ export function MapBoard({ slug, day, floor }: Props) {
         placed.push({ s, x: sx, y: sy });
       }
     }
-    const taken: Box[] = placed.map(({ x, y }) => [x - SPOT_W / 2, y - SPOT_H / 2, SPOT_W, SPOT_H]);
+    // Each zone's spots as big as the room between neighbours allows (the climber map's marks when there is room), so
+    // grades read whenever the zone is close enough; zoom in and they grow.
+    const room = new Map<string, number>();
+    for (let i = 1; i < placed.length; i++) {
+      const [a, b] = [placed[i - 1]!, placed[i]!];
+      if (a.s.wallId !== b.s.wallId) continue;
+      const gap = Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y) * (SPOT_W / SPOT_H));
+      room.set(a.s.wallId, Math.min(room.get(a.s.wallId) ?? Infinity, gap));
+    }
+    const sizeOf = (s: Spot): [number, number] => {
+      const w = spotKey(s) === selected ? SPOT_W : Math.max(SMALL, Math.min(SPOT_W, Math.floor((room.get(s.wallId) ?? Infinity) - 3)));
+      return w >= SPOT_W ? [SPOT_W, SPOT_H] : [w, Math.max(SMALL, Math.round(w / 1.55))];
+    };
+    const taken: Box[] = placed.map(({ s, x, y }) => {
+      const [w, h] = sizeOf(s);
+      return [x - w / 2, y - h / 2, w, h];
+    });
     const node = (
-      <div className="pointer-events-none absolute inset-0" style={{ zIndex: 7 }}>
+      <div className="pointer-events-none absolute inset-0" style={{ zIndex: 4 }}>
         {placed.map(({ s, x, y }) => {
           const k = spotKey(s);
           const c = s.climb;
@@ -252,9 +280,11 @@ export function MapBoard({ slug, day, floor }: Props) {
           const on = k === selected;
           const ring = s.holder ? tone(s.holder) : null;
           const draftGrade = !c && draft?.key === k ? draft.grade : null;
+          const [w, h] = sizeOf(s);
+          const small = h < TEXT_FROM;
           const edge = !c
             ? 'none'
-            : [dark ? 'inset 0 0 0 1.5px rgb(255 255 255 / 0.95)' : null, `0 0 0 1.5px ${SCREEN}`, on ? '0 0 0 3.5px #FFFFFF' : ring ? `0 0 0 3.5px ${ring}` : null].filter(Boolean).join(', ');
+            : [dark ? 'inset 0 0 0 1.5px rgb(255 255 255 / 0.95)' : null, `0 0 0 1.5px ${SCREEN}`, on ? '0 0 0 3.5px #FFFFFF' : ring ? `0 0 0 ${small ? 2.5 : 3.5}px ${ring}` : null].filter(Boolean).join(', ');
           return (
             <div
               key={k}
@@ -267,13 +297,17 @@ export function MapBoard({ slug, day, floor }: Props) {
               data-spot-selected={on || undefined}
               data-spot-grade={c?.grade ?? undefined}
               data-spot-colour={col?.name ?? undefined}
+              data-spot-small={small || undefined}
               aria-hidden="true"
               className="pointer-events-auto absolute grid cursor-pointer place-items-center rounded-[7px] text-[11px] leading-none font-semibold tabular-nums transition-transform duration-150"
               style={{
-                left: x - SPOT_W / 2,
-                top: y - SPOT_H / 2,
-                width: SPOT_W,
-                height: SPOT_H,
+                left: x - w / 2,
+                top: y - h / 2,
+                width: w,
+                height: h,
+                borderRadius: small ? 4 : Math.round(h * 0.35),
+                fontSize: Math.round(h * 0.55),
+                opacity: zone && s.wallId !== zone ? 0.4 : 1,
                 transform: on ? 'scale(1.3)' : undefined,
                 zIndex: on ? 3 : mine ? 2 : 1,
                 background: hex ?? 'transparent',
@@ -282,7 +316,7 @@ export function MapBoard({ slug, day, floor }: Props) {
                 boxShadow: edge,
               }}
             >
-              {c ? (c.grade === null ? 'V?' : `V${c.grade}`) : draftGrade !== null ? <span className="text-[#F2F2F3]">V{draftGrade}</span> : null}
+              {small ? null : c ? (c.grade === null ? 'V?' : `V${c.grade}`) : draftGrade !== null ? <span className="text-[#F2F2F3]">V{draftGrade}</span> : null}
               {warmKeys.has(k) && <span data-warm-dot className="absolute -top-[4px] -right-[4px] size-2 rounded-full" style={{ background: AMBER, boxShadow: `0 0 0 1.5px ${SCREEN}` }} />}
             </div>
           );
@@ -320,6 +354,7 @@ export function MapBoard({ slug, day, floor }: Props) {
 
   return (
     <div className="relative h-full" data-map-board>
+      <div className="absolute inset-0">
       <GymFloorMap
         floor={boardFloor}
         slug={slug}
@@ -331,11 +366,18 @@ export function MapBoard({ slug, day, floor }: Props) {
         nameOf={(n) => n}
         onWall={onWall}
         onClimb={tapSpot}
-        onBare={() => setSelected(null)}
+        onBare={() => {
+          setSelected(null);
+          setZone(null);
+        }}
+        selectedWallId={zone}
+        wallInset={ZONE_INSET}
         nameTag={nameTag}
         layer={layer}
-        className="absolute inset-0"
+        focusInset={FOCUS_INSET}
+        className="h-full"
       />
+      </div>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center px-3 pb-[max(16px,env(safe-area-inset-bottom))]">
         {sel ? (
           <div data-tray role="group" aria-label="Grade and colour" className="vekt-glass pointer-events-auto flex w-full max-w-[400px] flex-col gap-[10px] rounded-[22px] px-3 pt-[10px] pb-3 text-[#F2F2F3]">

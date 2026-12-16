@@ -17,7 +17,8 @@ export function initialsOf(name: string): string {
  * Each setter's own colour (owner 2026-12-15): muted, mid-light tones, well away from every hold colour (red, orange,
  * yellow, pink, blue, green, purple, black, white, salmon, teal, grey), so a setter's ring never reads as a climb.
  */
-export const SETTER_TONES: readonly string[] = ['#C9B98F', '#A4B88E', '#93A6C4', '#BE9DB5', '#C4A086', '#AEAE7E', '#9CB4B9', '#AFA2C8', '#C7A7A1', '#B5AA9A'];
+// Ordered so setters numbered one after another get tones far apart (straw, steel, orchid, sage, clay, ...).
+export const SETTER_TONES: readonly string[] = ['#D8C98F', '#8FA6D2', '#C99CC4', '#93B78C', '#B88A6C', '#A9C4C9', '#D3A7A0', '#A79CD6', '#B4B886', '#8C9AA8'];
 
 /** A setter's tone: their kept number (setter_staff.mark), else one worked out from their id. */
 export function toneOf(staff: { id: string; mark?: number | null }): string {
@@ -86,14 +87,14 @@ export function warmLine(a: Spot, b: Spot, nameOf: (colorId: string | null) => s
 }
 
 /**
- * What tapping your boulder `a` and then spot `b` does: in the same stretch, `move` (the worker swaps the two places, or
- * moves `a` into an empty one); a boulder of yours in another stretch, `swap` (grade and colour trade over); else nothing.
+ * What tapping your boulder `a` and then spot `b` does. Only another boulder of yours swaps (an empty spot of yours is
+ * picked instead, to be given its own grade and colour): in the same stretch, `move` (the worker swaps the two places);
+ * in another stretch or zone, `swap` (grade and colour trade over). Anything else, nothing.
  */
 export function swapPlan(a: SetterClimb, b: Spot, me: string): { kind: 'move'; pos: number } | { kind: 'swap'; with: SetterClimb } | null {
-  if (b.climb?.id === a.id || b.holder !== me) return null;
+  if (!b.climb || b.climb.id === a.id || b.climb.claimedBy !== me) return null;
   if (b.wallId === a.wallId && b.stretch === a.stretch) return { kind: 'move', pos: b.pos };
-  if (b.climb && b.climb.claimedBy === me) return { kind: 'swap', with: b.climb };
-  return null;
+  return { kind: 'swap', with: b.climb };
 }
 
 /** Hold colours on the board, with yellow a clear lemon and orange a deep orange so the two never read alike. */

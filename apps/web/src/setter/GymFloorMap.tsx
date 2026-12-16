@@ -81,6 +81,10 @@ type Props = {
   layer?: (o: { view: View; angle: number; size: [number, number] }, walls: Stood[]) => { node: ReactNode; taken: Box[] };
   /** A tap on the bare map, off every wall and name. */
   onBare?: () => void;
+  /** Where `focus` is framed, as px kept clear at the left, top, right and bottom (default: the middle of the map, with room round it). */
+  focusInset?: [number, number, number, number];
+  /** Where a picked wall is framed, the same way (default: the whole map, less a small margin). */
+  wallInset?: [number, number, number, number];
 };
 
 type AgeTone = 'none' | 'orange' | 'red';
@@ -613,12 +617,14 @@ export function overlayLayout(
     short: shortName(opts.nameOf(wall.name)).length || undefined,
     most: opts.whoOf?.(wall.id) || opts.tagChars ? 2 : wall.setDate == null ? 2 : 3,
     fixed: wall.id === opts.selectedWallId || undefined,
+    // The map board's names are its controls: each lit one always shows, in full.
+    always: (!!opts.tagChars && !!opts.focus?.has(wall.id)) || undefined,
   }));
   const within: Box = [FIT_MARGIN, FIT_MARGIN, o.size[0] - 2 * FIT_MARGIN, o.size[1] - 2 * FIT_MARGIN];
   return { labels: placeLabels(labels, 1, taken, within), dots };
 }
 
-function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, selectedWallId = null, selectedClimbId = null, onClimb, chips = true, ageToneOf, whoOf, focus, now = Date.now(), className = '', nameTag, layer, onBare }: Props & { climber: GymPayload }) {
+function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, selectedWallId = null, selectedClimbId = null, onClimb, chips = true, ageToneOf, whoOf, focus, now = Date.now(), className = '', nameTag, layer, onBare, focusInset, wallInset }: Props & { climber: GymPayload }) {
   const reduced = useReducedMotion() ?? false;
   // The climber map's walls that the setter's floor has (it leaves retired walls out), with their climbs: a wall with
   // none up recedes, as on the climber map. The map draws no chips of its own here (rowMarks, chipsOff); the setter's
@@ -654,10 +660,12 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
     const wall = selectedWallId ? payload.walls.find((w) => w.id === selectedWallId) : undefined;
     // The walls the map is about, framed in the middle with room round them, so where they are in the gym still reads.
     const about = focus ? payload.walls.filter((w) => focus.has(w.id)) : [];
-    const frameAbout = () => m.toWalls(about, [size[0] * 0.22, size[1] * 0.3, size[0] * 0.78, size[1] * 0.88]);
-    if (wall) m.toWalls([wall], [28, 64, size[0] - 28, size[1] - 28]);
+    const frameAbout = () =>
+      m.toWalls(about, focusInset ? [focusInset[0], focusInset[1], size[0] - focusInset[2], size[1] - focusInset[3]] : [size[0] * 0.22, size[1] * 0.3, size[0] * 0.78, size[1] * 0.88]);
+    if (wall) m.toWalls([wall], wallInset ? [wallInset[0], wallInset[1], size[0] - wallInset[2], size[1] - wallInset[3]] : [28, 64, size[0] - 28, size[1] - 28]);
     else if (about.length) frameAbout();
     else if (before) m.home();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the inset is a constant of the caller's
   }, [selectedWallId, size, payload, focus]);
 
   const [away, setAway] = useState(false);

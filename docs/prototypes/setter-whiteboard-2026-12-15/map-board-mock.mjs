@@ -1,0 +1,151 @@
+// The map board's click-through mock (2026-12-15): the setter mock (glass-2026-12-14/scripts/w2-setter2-mock.mjs) for
+// every read, with today's setting day replaced by a stateful one: five zones lit (Zone 7 to 11), eleven setters with
+// first and last names and their kept colour numbers, and the board's own writes answered in memory (claim a stretch,
+// take a slot into a place, pair, move, swap). Every other write is aborted, so nothing leaves the page.
+import { COLORS, TODAY, answer, installSetterApi } from '../glass-2026-12-14/scripts/w2-setter2-mock.mjs';
+
+export { TODAY };
+
+const people = [
+  ['st-me', 'Max Tran'], ['st-jul', 'Juliana Reyes'], ['st-dan', 'Dana Kim'], ['st-kai', 'Kai Lopez'], ['st-lea', 'Leah Ortiz'],
+  ['st-ben', 'Ben Adler'], ['st-rio', 'Rio Sato'], ['st-ana', 'Ana Price'], ['st-tom', 'Tom Hale'], ['st-ivy', 'Ivy Chen'], ['st-sol', 'Sol Mendes'],
+];
+export const STAFF = people.map(([id, name], mark) => ({ id, email: `${id.slice(3)}@vekt.test`, name, role: id === 'st-me' ? 'admin' : 'setter', joined: true, mark }));
+const NAMES = Object.fromEntries(STAFF.map((s) => [s.id, s.name]));
+const colour = (name) => COLORS.find((c) => c.name === name).id;
+
+// Each zone: 12 slots (three stretches of four). `held`: who holds each stretch, and what they have set so far, place by place.
+const ZONES = [
+  { id: 'sst-w4493', name: 'Zone 7', held: [['st-jul', [[3, 'Red'], [5, 'Blue'], [1, 'Yellow'], [7, 'Green']]], ['st-dan', [[2, 'Black'], [6, 'Pink']]], [null]] },
+  { id: 'sst-w4494', name: 'Zone 8', held: [['st-kai', [[1, 'Purple'], [5, 'Red'], [3, 'Green'], [8, 'Yellow']]], ['st-ben', []], ['st-rio', [[4, 'Blue']]]] },
+  { id: 'sst-w4495', name: 'Zone 9', held: [['st-ana', [[0, 'Green'], [2, 'Orange']]], ['st-tom', []], [null]] },
+  { id: 'sst-w4496', name: 'Zone 10', held: [['st-ivy', [[6, 'Blue'], [4, 'Black'], [2, 'Pink']]], ['st-sol', []], [null]] },
+  { id: 'sst-w4498', name: 'Zone 11', held: [['st-lea', [[2, 'Yellow'], [5, 'Black'], [3, 'Pink'], [7, 'Blue']]], [null], [null]] },
+];
+const PLAN = [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 6, 7]; // the curve's grades for each zone's 12 slots
+const PLAN_COLOURS = ['Yellow', 'Green', 'Orange', 'Blue', 'Red', 'Purple', 'Pink', 'Black'];
+
+const base = (wallId, i) => ({
+  id: `mb-${wallId}-${i}`, setId: `mb-set-${wallId}`, wallId, colorId: colour(PLAN_COLOURS[PLAN[i] % PLAN_COLOURS.length]), grade: PLAN[i], status: 1, setterIds: [], tags: [],
+  risk: 0, intensity: 0, complexity: 0, notes: null, name: null, gem: false, benchmark: false, points: null, pin: null, dateSet: null, live: false, stripped: false,
+  version: 1, claimedBy: null, stretch: null, pos: null,
+});
+
+/** A fresh board: call per test so each run starts from the same day. */
+export function boardState() {
+  const zones = ZONES.map((z) => {
+    const climbs = Array.from({ length: 12 }, (_, i) => base(z.id, i));
+    const stretches = z.held.map(([staffId], n) => ({ n, staffId: staffId ?? null }));
+    let next = 0;
+    z.held.forEach(([staffId, picks = []], n) => {
+      picks.forEach(([grade, name], pos) => {
+        const c = climbs[next++];
+        Object.assign(c, { claimedBy: staffId, stretch: n, pos, grade, colorId: colour(name), setterIds: [staffId] });
+      });
+    });
+    return { ...z, climbs, stretches };
+  });
+  return { zones, rev: 1 };
+}
+
+const dayOf = (state, plain) => {
+  const lit = new Map(state.zones.map((z) => [z.id, z]));
+  return {
+    ...plain,
+    rev: `mb-${state.rev}`,
+    me: 'st-me',
+    staff: STAFF,
+    names: NAMES,
+    warnings: [],
+    walls: plain.walls.map((w) => {
+      const z = lit.get(w.id);
+      return z ? { ...w, name: z.name, stretchSize: 4, stretches: z.stretches, set: { id: `mb-set-${z.id}`, status: 'pending', climbs: z.climbs } } : { ...w, set: null, stretches: [] };
+    }),
+  };
+};
+
+/**
+ * The setter mock plus the stateful day. `log` collects every write the page sent (method and path), so a check can show
+ * which routes the board used; `aborted` the writes nobody answers.
+ */
+export async function installMapBoardApi(page, state = boardState(), { missed = [], log = [], aborted = [] } = {}) {
+  let plain;
+  await installSetterApi(page, missed);
+  const json = (r, status, body) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+  const zoneOfSet = (id) => state.zones.find((z) => `mb-set-${z.id}` === id);
+  const climbOf = (id) => state.zones.flatMap((z) => z.climbs.map((c) => ({ z, c }))).find((x) => x.c.id === id);
+  const day = () => dayOf(state, plain);
+  await page.route('**/api/setter/**', async (r) => {
+    const req = r.request();
+    const url = new URL(req.url());
+    const path = url.pathname.replace(/^\/api\/setter/, '');
+    const m = req.method();
+    if (m === 'GET') {
+      if (path === `/gyms/sst/day/${TODAY}`) {
+        plain ??= answer(path, url.searchParams); // the setter mock's own day, for every other wall
+        return json(r, 200, day());
+      }
+      return r.fallback();
+    }
+    log.push(`${m} ${path}`);
+    const b = req.postData() ? JSON.parse(req.postData()) : {};
+    const bump = () => (state.rev += 1);
+    let x;
+    if ((x = path.match(/^\/sets\/([^/]+)\/stretches\/(\d+)\/claim$/)) && m === 'POST') {
+      const z = zoneOfSet(x[1]);
+      const s = z?.stretches.find((s) => s.n === Number(x[2]));
+      if (!s) return json(r, 400, { error: 'no_such_stretch' });
+      if (s.staffId && s.staffId !== 'st-me') return json(r, 409, { error: 'taken', holder: NAMES[s.staffId] });
+      s.staffId = 'st-me';
+      bump();
+      return json(r, 200, day());
+    }
+    if ((x = path.match(/^\/climbs\/([^/]+)\/take$/)) && m === 'POST') {
+      const hit = climbOf(x[1]);
+      if (!hit) return json(r, 404, { error: 'climb_not_found' });
+      if (hit.z.stretches.find((s) => s.n === b.stretch)?.staffId !== 'st-me') return json(r, 403, { error: 'not_your_stretch' });
+      if (hit.c.claimedBy) return json(r, 409, { error: 'taken', holder: NAMES[hit.c.claimedBy] });
+      if (hit.z.climbs.some((c) => c.stretch === b.stretch && c.pos === b.pos)) return json(r, 409, { error: 'place_full' });
+      Object.assign(hit.c, { claimedBy: 'st-me', stretch: b.stretch, pos: b.pos, setterIds: ['st-me'], version: hit.c.version + 1 });
+      bump();
+      return json(r, 200, day());
+    }
+    if ((x = path.match(/^\/climbs\/([^/]+)\/pair$/)) && m === 'PUT') {
+      const hit = climbOf(x[1]);
+      if (!hit) return json(r, 404, { error: 'climb_not_found' });
+      if (hit.c.claimedBy !== 'st-me') return json(r, 403, { error: 'not_yours' });
+      if (hit.c.version !== b.version) return json(r, 409, { error: 'stale' });
+      Object.assign(hit.c, { colorId: b.colorId, grade: b.grade, version: hit.c.version + 1 });
+      bump();
+      return json(r, 200, hit.c);
+    }
+    if ((x = path.match(/^\/climbs\/([^/]+)\/move$/)) && m === 'POST') {
+      const hit = climbOf(x[1]);
+      if (!hit || hit.c.claimedBy !== 'st-me') return json(r, 403, { error: 'not_yours' });
+      const other = hit.z.climbs.find((c) => c.stretch === hit.c.stretch && c.pos === b.pos);
+      if (other) Object.assign(other, { pos: hit.c.pos, version: other.version + 1 });
+      Object.assign(hit.c, { pos: b.pos, version: hit.c.version + 1 });
+      bump();
+      return json(r, 200, day());
+    }
+    if (path === '/climbs/swap' && m === 'POST') {
+      const [a, z] = [climbOf(b.a.id)?.c, climbOf(b.b.id)?.c];
+      if (!a || !z) return json(r, 404, { error: 'climb_not_found' });
+      if (a.version !== b.a.version || z.version !== b.b.version) return json(r, 409, { error: 'stale' });
+      const k = b.what === 'grade' ? 'grade' : 'colorId';
+      [a[k], z[k]] = [z[k], a[k]];
+      a.version += 1;
+      z.version += 1;
+      bump();
+      return json(r, 200, { a, b: z });
+    }
+    aborted.push(`${m} ${path}`);
+    return r.abort();
+  });
+  // Any other write anywhere under /api: never answered.
+  await page.route('**/api/**', (r) => {
+    if (r.request().method() === 'GET' || new URL(r.request().url()).pathname.startsWith('/api/setter/')) return r.fallback();
+    aborted.push(`${r.request().method()} ${new URL(r.request().url()).pathname}`);
+    return r.abort();
+  });
+}

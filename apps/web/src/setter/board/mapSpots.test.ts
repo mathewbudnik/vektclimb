@@ -88,9 +88,9 @@ describe('warmPairs', () => {
 describe('swapPlan', () => {
   const mine = held('a', 'r', 'me', 0, 0);
   const spot = (over: Partial<Parameters<typeof swapPlan>[1]>) => ({ wallId: 'a', stretch: 0, pos: 1, climb: null, holder: 'me', at: [0, 0] as [number, number], ...over });
-  it('moves within one stretch, onto a boulder or an empty place', () => {
-    expect(swapPlan(mine, spot({ pos: 3 }), 'me')).toEqual({ kind: 'move', pos: 3 });
+  it('swaps places with your boulder in the same stretch (a move), never with an empty spot', () => {
     expect(swapPlan(mine, spot({ climb: held('b', 'o', 'me', 0, 1) }), 'me')).toEqual({ kind: 'move', pos: 1 });
+    expect(swapPlan(mine, spot({ pos: 3 }), 'me')).toBeNull();
   });
   it('swaps grade and colour with your boulder in another stretch or zone', () => {
     const other = held('b', 'o', 'me', 2, 0, { wallId: 'z' });
