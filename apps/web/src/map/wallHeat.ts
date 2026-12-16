@@ -1,7 +1,7 @@
 // The Traffic heat as a band along the walls (owner 2026-12-16: "a shape that spreads along the walls", not a round blob).
 // Heat lives on each wall's footprint: every busy climb warms the outline a little way each side of it, so neighbouring busy
 // stretches run together into one band. The floor's heat at a point is then the outline's heat
-// at the nearest point of a footprint segment, fading to nothing within about three fifths of a wall height (walls are 40 units tall).
+// at the nearest point of a footprint segment, fading to nothing within about one wall height (walls are 40 units tall).
 import { wallParts, type Part } from '@vekt/geometry';
 import type { Pt } from './model';
 
@@ -15,12 +15,8 @@ export const DEFAULT_HEAT_STYLE: HeatStyle = 'face';
 export const spreadOf = (w: number) => 16 + 40 * w ** 1.5;
 /** The outline is cut into pieces no longer than this; the heat is straight-line between their ends. */
 const PIECE = 6;
-/**
- * How far out from the wall a stretch of heat `h` reaches: a sixth of a wall height when faint, about three fifths at the
- * hottest. Well under the spread along the wall (owner 2026-12-16: "just glowing circles... doesn't flow with the wall"):
- * live, a week is a handful of lone sends, and with reach equal to spread each one printed as a disc round its climb.
- */
-export const reachOf = (h: number) => 6 + 18 * h ** 1.6;
+/** How far out from the wall a stretch of heat `h` reaches: about a third of a wall height when faint, nearly a wall height and a half at the hottest. */
+export const reachOf = (h: number) => 12 + 44 * h ** 1.6;
 /** The wash style's faint floor heat reaches this much further, at this strength. */
 const WASH_REACH = 2;
 const WASH = 0.38;
@@ -37,8 +33,41 @@ export function segDist(p: Pt, a: Pt, b: Pt): { d: number; t: number; side: numb
 /** How the floor fades out from a wall of heat `h`: full at the face, nothing at `reach`; the hottest stay bright further out. */
 export const falloff = (d: number, reach: number, h = 0) => (d >= reach ? 0 : (1 - d / reach) ** (1.5 - 0.9 * h));
 
-/** A piece of a wall's footprint and its heat at each end. `out` is the sign of the side the floor is on (a block's outside), 0 for a rib (floor both sides). */
-export type HeatRun = { a: Pt; b: Pt; ha: number; hb: number; out: number };
+/**
+ * A piece of a wall's footprint and its heat at each end. `out` is the sign of the side the floor is on (a block's outside),
+ * 0 for a rib (floor both sides). `wide` scales how far out the heat reaches (reachOf): 1 unless set (stretchWidth).
+ */
+export type HeatRun = { a: Pt; b: Pt; ha: number; hb: number; out: number; wide?: number };
+
+/** A stretch of wall above this heat counts as hot (stretchWidth). */
+const HOT = 0.25;
+/** A hot stretch this long (plan units) or longer reaches its full width out from the wall. */
+const FULL_STRETCH = 200;
+/** The narrowest a short hot stretch gets, as a share of its full reach. */
+const MIN_WIDE = 0.5;
+/**
+ * How far out a wall's heat reaches, as a share of reachOf, from its longest hot stretch along the outline (owner 2026-12-16:
+ * Traffic was "just glowing circles... doesn't flow with the wall"). Live, a week is a handful of lone sends: a lone send's
+ * hot stretch is about a hundred units long, and at full reach (56, as far as it spreads along) it printed as a disc round
+ * its climb. A short stretch is drawn narrower, so it reads as a band along its wall; a long busy stretch keeps the full reach.
+ */
+export const stretchWidth = (longest: number): number => Math.max(MIN_WIDE, Math.min(1, longest / FULL_STRETCH));
+
+/** The longest run of hot pieces end to end, round the join too for a closed outline. `lens` and `hot` are per piece, in order. */
+function longestHot(lens: number[], hot: boolean[], closed: boolean): number {
+  if (hot.length === 0) return 0;
+  if (hot.every(Boolean)) return lens.reduce((a, b) => a + b, 0);
+  let best = 0;
+  let cur = 0;
+  // A closed outline is walked twice over so a stretch across the join is counted whole.
+  const n = closed ? hot.length * 2 : hot.length;
+  for (let i = 0; i < n; i++) {
+    const k = i % hot.length;
+    cur = hot[k] ? cur + lens[k]! : 0;
+    best = Math.max(best, cur);
+  }
+  return best;
+}
 
 /** A climb on the floor plan (at the foot of its wall) and its heat, 0 to 1. */
 export type WallSpot = { x: number; y: number; w: number };
@@ -91,6 +120,9 @@ export function wallRuns(wall: { polyline: Pt[]; parts?: Part[] | null }, spots:
   }
   chains.forEach((c, k) => {
     if (placed[k]!.length === 0) return;
+    const mine: HeatRun[] = [];
+    const lens: number[] = [];
+    const hot: boolean[] = [];
     for (let i = 0; i < c.pts.length - 1; i++) {
       const a = c.pts[i]!;
       const b = c.pts[i + 1]!;
@@ -98,8 +130,14 @@ export function wallRuns(wall: { polyline: Pt[]; parts?: Part[] | null }, spots:
       const pts = Array.from({ length: n + 1 }, (_, j): Pt => [a[0] + ((b[0] - a[0]) * j) / n, a[1] + ((b[1] - a[1]) * j) / n]);
       const hs = pts.map((q) => alongHeat(placed[k]!, q));
       if (c.closed) edges.set(`${k}.${i}`, hs);
-      for (let j = 0; j < n; j++) if (hs[j]! > 0.01 || hs[j + 1]! > 0.01) runs.push({ a: pts[j]!, b: pts[j + 1]!, ha: hs[j]!, hb: hs[j + 1]!, out: c.out });
+      for (let j = 0; j < n; j++) {
+        lens.push(Math.hypot(pts[j + 1]![0] - pts[j]![0], pts[j + 1]![1] - pts[j]![1]));
+        hot.push(Math.max(hs[j]!, hs[j + 1]!) > HOT);
+        if (hs[j]! > 0.01 || hs[j + 1]! > 0.01) mine.push({ a: pts[j]!, b: pts[j + 1]!, ha: hs[j]!, hb: hs[j + 1]!, out: c.out });
+      }
     }
+    const wide = stretchWidth(longestHot(lens, hot, c.closed));
+    for (const r of mine) runs.push(wide < 1 ? { ...r, wide } : r);
   });
   return { runs, edges };
 }
@@ -109,7 +147,7 @@ export function runHeat(r: HeatRun, p: Pt, style: HeatStyle = 'band'): number {
   const { d, t, side } = segDist(p, r.a, r.b);
   if (r.out !== 0 && d > 0.5 && Math.sign(side) !== r.out) return 0;
   const h = r.ha + (r.hb - r.ha) * t;
-  const reach = reachOf(h);
+  const reach = reachOf(h) * (r.wide ?? 1);
   const band = h * falloff(d, reach, h);
   return style === 'wash' ? Math.max(band, WASH * h * falloff(d, reach * WASH_REACH) ** 1.3) : band;
 }
@@ -123,7 +161,7 @@ export function floorField(runs: HeatRun[], style: HeatStyle): (x: number, y: nu
   const cells = new Map<number, HeatRun[]>();
   const hot = [...runs].sort((p, q) => Math.max(q.ha, q.hb) - Math.max(p.ha, p.hb));
   for (const r of hot) {
-    const reach = reachOf(Math.max(r.ha, r.hb)) * (style === 'wash' ? WASH_REACH : 1);
+    const reach = reachOf(Math.max(r.ha, r.hb)) * (r.wide ?? 1) * (style === 'wash' ? WASH_REACH : 1);
     const i0 = Math.floor((Math.min(r.a[0], r.b[0]) - reach) / cell);
     const i1 = Math.floor((Math.max(r.a[0], r.b[0]) + reach) / cell);
     const j0 = Math.floor((Math.min(r.a[1], r.b[1]) - reach) / cell);
