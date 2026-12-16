@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { GymPayload } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
-import { MIN_SENDS, QUIET, infrared, popularSends, spotsOf, stretchHeat, trafficCurve } from './mapLayers';
+import { QUIET, infrared, popularSends, spotsOf, stretchHeat, trafficCurve } from './mapLayers';
 import { layerRows, layersFor, type LayerData } from './useMapLayers';
 
 const gym = JSON.parse(readFileSync(new URL('../../e2e/fixtures/sst-gym.json', import.meta.url), 'utf8')) as GymPayload;
@@ -41,7 +41,7 @@ describe('heat', () => {
     expect(trafficCurve(1) - trafficCurve(0.75)).toBeGreaterThan(trafficCurve(0.5) - trafficCurve(0.3));
   });
 
-  it('Traffic: a wall at a fifth of the busiest one is left out, and so is a stretch under MIN_SENDS', () => {
+  it('Traffic: a wall at a fifth of the busiest one is left out', () => {
     const wall = (id: string) => gym.climbs.filter((c) => c.wallId === id && c.gradeNumeric !== null).map((c) => c.id);
     const busy = wall('sst-w4493');
     const quiet = wall('sst-w4494');
@@ -49,9 +49,13 @@ describe('heat', () => {
     const h = stretchHeat(gym, (c) => counts[c.id] ?? 0, true);
     expect(h.get(busy[5]!)).toBeCloseTo(1, 5);
     expect(quiet.some((id) => h.has(id))).toBe(false);
-    // a gym where the busiest climb has one send shows nothing at all
-    const thin = stretchHeat(gym, (c) => (c.id === busy[0] ? MIN_SENDS - 1 : 0), true);
-    expect(thin.size).toBe(0);
+  });
+
+  it('Traffic on a quiet week still shows where the sends were (live SST 2026-12-16: five climbs, one send each)', () => {
+    const ids = gym.climbs.filter((c) => c.gradeNumeric !== null).map((c) => c.id);
+    const sent = new Set([ids[0]!, ids[40]!, ids[80]!]);
+    const h = stretchHeat(gym, (c) => (sent.has(c.id) ? 1 : 0), true);
+    for (const id of sent) expect(h.get(id)).toBeGreaterThan(0);
   });
 
   it('Mine keeps every sent stretch, however few', () => {
