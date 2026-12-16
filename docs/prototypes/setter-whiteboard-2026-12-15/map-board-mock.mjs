@@ -97,7 +97,8 @@ export async function installMapBoardApi(page, state = boardState(), { missed = 
     if (path === `/gyms/sst/day/${TODAY}` && m === 'PUT') {
       // Start the day, step one: the plan is saved, which sets today's walls. Step two is the strip, logged after it.
       if (b.rev !== `mb-${state.rev}`) return json(r, 409, { error: 'stale' });
-      state.started = true;
+      // `state.failStrip`: the plan is saved but the day still reads empty, and the strip fails (the tile must stay shut).
+      if (!state.failStrip) state.started = true;
       bump();
       return json(r, 200, day(req));
     }
@@ -114,7 +115,7 @@ export async function installMapBoardApi(page, state = boardState(), { missed = 
       bump();
       return json(r, 200, { published: z.climbs.filter((c) => c.stretch != null).length });
     }
-    if (path === '/climbs/strip' && m === 'POST') return json(r, 200, { stripped: (b.ids ?? []).length });
+    if (path === '/climbs/strip' && m === 'POST') return state.failStrip ? json(r, 500, { error: 'strip_failed' }) : json(r, 200, { stripped: (b.ids ?? []).length });
     if ((x = path.match(/^\/sets\/([^/]+)\/stretches\/(\d+)\/claim$/)) && m === 'POST') {
       const z = zoneOfSet(x[1]);
       const s = z?.stretches.find((s) => s.n === Number(x[2]));

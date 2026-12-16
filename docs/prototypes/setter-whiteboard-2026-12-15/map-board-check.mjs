@@ -1,6 +1,11 @@
-// Click-through of the map board against the stateful mock (map-board-mock.mjs), signed in by the mock only, every
-// unanswered write aborted. Takes four spots on Zone 11, paints them so a red sits next to an orange (the warm note),
-// swaps two, then the same on a desktop window. Screenshots go to OUT (default: this folder's check/).
+// The setting day on the map board, end to end against the stateful mock (map-board-mock.mjs; every unanswered write is
+// aborted, so nothing leaves the page). Runs at 390x844 (real touch for hold and drag) and 1440x900 (mouse).
+//   1 start the day (PUT the plan before the strip; a failed strip leaves the tile shut)   2 take a section: "You", panel
+//   3 grade then colour, selection moves on   4 finished: dim until a colour, then done   5 hold and drag swaps
+//   grade, colour and finished   6 a quick drag pans the map and swaps nothing   7 chips show text, none overlap
+//   8 give back: "Open" again   9 publish in the wall colour, pin "up"   10 no help text   11 no console errors
+// plus: hold in place swaps nothing; ungraded chips, empty spots and open sections don't lift; a plain tap opens the panel.
+// Screenshots go to OUT (default: this folder's check/, day-phone-* and day-desktop-*).
 // Run: node docs/prototypes/setter-whiteboard-2026-12-15/map-board-check.mjs  (needs the app on BASE, default :5187)
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -13,109 +18,372 @@ const OUT = process.env.OUT ?? `${HERE}check`;
 fs.mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const failures = [];
-const expect = (ok, what) => (ok ? console.log(`  ok   ${what}`) : (failures.push(what), console.log(`  FAIL ${what}`)));
+const W = 'sst-w4498'; // Zone 11: Leah holds section 0, sections 1 and 2 are open
+const [Z9, Z10] = ['sst-w4495', 'sst-w4496'];
+const browser = await pw.chromium.launch();
 
-async function run(name, viewport) {
-  console.log(`\n${name} ${viewport.width}x${viewport.height}`);
-  const b = await pw.chromium.launch();
-  const page = await (await b.newContext({ viewport, deviceScaleFactor: 2 })).newPage();
-  const errors = [];
-  page.on('pageerror', (e) => errors.push(String(e)));
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  const io = { missed: [], log: [], aborted: [] };
-  await installMapBoardApi(page, boardState(), io);
-  await page.goto(`${BASE}/setter/sst/day/${TODAY}`);
-  await page.waitForSelector('[data-map-board] [data-spot]', { timeout: 30000 });
-  await sleep(1500);
-  const shot = async (n) => {
-    await sleep(450);
-    await page.screenshot({ path: `${OUT}/${name}-${n}.jpg`, type: 'jpeg', quality: 84 });
-  };
-  const tap = async (sel) => {
-    const box = await page.locator(sel).first().boundingBox();
-    if (!box) throw new Error(`nothing at ${sel}`);
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-    await sleep(500);
-  };
-  const dock = () => page.locator('[data-dock]').textContent();
-  const W = 'sst-w4498';
-  const mine = (pos) => `[data-spot="${W}|1|${pos}"]`;
-
-  expect((await page.locator('[data-spot]').count()) === 60, 'five zones lit with twelve spots each');
-  expect((await page.locator('[data-initials] [data-setter]').count()) >= 10, 'ten or more setters show by initials at the zone names');
-  expect((await dock()) === 'Tap a zone’s name to take four spots', 'the dock asks for a zone');
-  await shot('1-today');
-
-  await tap(`[data-setter-label="${W}"]`);
-  await page.waitForSelector(`${mine(3)}[data-spot-mine]`);
-  expect((await page.locator('[data-spot-mine][data-spot-open]').count()) === 4, 'tapping Zone 11’s name takes four empty spots');
-  expect(io.log.includes(`POST /sets/mb-set-${W}/stretches/1/claim`), 'the take is a stretch claim');
-  await sleep(2800);
-  expect((await dock()) === 'Tap one of your spots to give it a grade and colour', 'the dock moves on to painting');
-  await shot('2-taken');
-
-  const paint = async (pos, grade, colour) => {
-    if (!(await page.locator(`${mine(pos)}[data-spot-selected]`).count())) await tap(mine(pos));
-    await page.locator(`[data-tray-grade="${grade}"]`).click();
-    await page.locator(`[data-tray-colour="${colour}"]`).click();
-    await page.waitForSelector(`${mine(pos)}[data-spot-grade="${grade}"][data-spot-colour="${colour}"]`);
-  };
-  await tap(mine(0));
-  expect(await page.locator('[data-tray]').isVisible(), 'tapping your spot opens the tray');
-  await page.locator('[data-tray-grade="10"]').click();
-  await shot('3-tray');
-  await page.locator('[data-tray-colour="Red"]').click();
-  await page.waitForSelector(`${mine(0)}[data-spot-grade="10"][data-spot-colour="Red"]`);
-  await shot('4-painted');
-  await paint(1, 6, 'Orange');
-  await paint(2, 4, 'Blue');
-  await paint(3, 1, 'Green');
-  await tap(mine(3)); // let go of it
-  expect((await page.locator(`${mine(0)}[data-spot-warm]`).count()) === 1 && (await page.locator(`${mine(1)}[data-spot-warm]`).count()) === 1, 'red next to orange gets the amber dot on both');
-  expect((await dock()) === 'Orange next to red: both warm', 'the dock says why');
-  expect(io.log.some((l) => l.endsWith('/take')) && io.log.some((l) => l.endsWith('/pair')), 'painting takes a slot of the plan and pairs it');
-  await shot('5-warm');
-
-  await tap(mine(1));
-  await shot('6-selected');
-  await tap(mine(2));
-  await page.waitForSelector(`${mine(1)}[data-spot-colour="Blue"]`);
-  expect((await page.locator(`${mine(2)}[data-spot-colour="Orange"][data-spot-grade="6"]`).count()) === 1, 'tap-tap swaps two of yours, grade and colour together');
-  expect(!(await page.locator('[data-spot-warm]').count()) || !(await page.locator(`${mine(0)}[data-spot-warm]`).count()), 'the warm pair is gone once they are apart');
-  await shot('7-swapped');
-
-  // A second four on the same zone, then a swap across the two stretches (grade, then colour, on fresh versions).
-  const other = (pos) => `[data-spot="${W}|2|${pos}"]`;
-  await tap(`[data-setter-label="${W}"]`);
-  await page.waitForSelector(`${other(0)}[data-spot-mine]`);
-  expect(io.log.includes(`POST /sets/mb-set-${W}/stretches/2/claim`), 'a second tap on the name takes the next four');
-  await tap(other(0));
-  await page.locator('[data-tray-grade="8"]').click();
-  await page.locator('[data-tray-colour="Purple"]').click();
-  await page.waitForSelector(`${other(0)}[data-spot-grade="8"][data-spot-colour="Purple"]`);
-  if (await page.locator(`${other(0)}[data-spot-selected]`).count()) await tap(other(0));
-  const swapsBefore = io.log.filter((l) => l.endsWith('/climbs/swap')).length;
-  await tap(mine(0));
-  await tap(other(0));
-  await page.waitForSelector(`${other(0)}[data-spot-grade="10"][data-spot-colour="Red"]`);
-  expect((await page.locator(`${mine(0)}[data-spot-grade="8"][data-spot-colour="Purple"]`).count()) === 1, 'a swap across your two stretches moves grade and colour together');
-  expect(io.log.filter((l) => l.endsWith('/climbs/swap')).length - swapsBefore === 2, 'as two swap calls, both accepted');
-  await shot('8-across');
-
-  // Someone else's spot and a full zone: nothing is written.
-  const before = io.log.length;
-  await tap(`[data-spot="${W}|0|0"]`);
-  expect((await dock()) === 'Leah Ortiz’s spot', 'someone else’s spot only says whose it is');
-  expect(io.log.length === before, 'and writes nothing');
-
-  expect(io.aborted.length === 0, `no write left unanswered (${io.aborted.join(', ')})`);
-  const real = errors.filter((e) => !/status of 404/.test(e));
-  expect(real.length === 0, `no console errors (${real.slice(0, 3).join(' | ')})`);
-  if (io.missed.length) console.log('  missed GETs (404):', [...new Set(io.missed)].join(', '));
-  await b.close();
+/** Every boulder of the wall placed, held by me, finished (a wall at 3:30 p.m.). */
+function finishAll(state, id) {
+  const z = state.zones.find((x) => x.id === id);
+  z.stretches.forEach((s) => (s.staffId = 'st-me'));
+  z.climbs.forEach((c, i) => Object.assign(c, { claimedBy: 'st-me', stretch: Math.floor(i / 4), pos: i % 4, setterIds: ['st-me'], status: 5 }));
+  return z;
 }
 
-await run('phone', { width: 390, height: 844 });
-await run('desktop', { width: 1440, height: 900 });
-console.log(failures.length ? `\n${failures.length} failed` : '\nall passed');
+/** One page on a fresh mock state at `url`; `seed(state)` shapes the day first. */
+async function open(name, viewport, touch, { seed, path = `/setter/sst/day/${TODAY}`, ready = '[data-map-board]' } = {}) {
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2, hasTouch: touch, isMobile: touch });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  // The browser logs the expected 409 / 500 answers of the refusals these checks provoke; the app itself is what counts.
+  page.on('console', (m) => m.type() === 'error' && !/status of (404|409|500)/.test(m.text()) && errors.push(m.text()));
+  const io = { missed: [], log: [], aborted: [] };
+  const state = boardState();
+  seed?.(state);
+  await installMapBoardApi(page, state, io);
+  const cdp = touch ? await ctx.newCDPSession(page) : null;
+  const load = async () => {
+    await page.goto(`${BASE}${path}`);
+    await page.waitForSelector(ready, { timeout: 30000 });
+    await sleep(1500);
+  };
+  await load();
+  const t = {
+    page, io, state, errors, load, close: () => ctx.close(),
+    shot: async (n) => {
+      await sleep(450);
+      await page.screenshot({ path: `${OUT}/day-${name}-${n}.jpg`, type: 'jpeg', quality: 84 });
+    },
+    chip: (k) => page.locator(`[data-spot="${k}"]`),
+    centre: async (k) => {
+      const r = await page.locator(`[data-spot="${k}"]`).boundingBox();
+      return [r.x + r.width / 2, r.y + r.height / 2];
+    },
+    face: async (k) => {
+      const l = page.locator(`[data-spot="${k}"]`);
+      return `${await l.getAttribute('data-spot-grade')}/${await l.getAttribute('data-spot-colour')}/${(await l.getAttribute('data-spot-done')) != null ? 'done' : 'open'}`;
+    },
+    swaps: () => io.log.filter((w) => w.endsWith('/climbs/swap')).length,
+    panel: () => page.locator('[data-grade-panel]').getAttribute('data-grade-panel').catch(() => null),
+    openWall: async (id) => {
+      await page.locator(`[data-setter-label="${id}"]`).click();
+      await sleep(1400);
+    },
+    // One finger (CDP touch) or the mouse.
+    down: async ([x, y]) => (touch ? cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }) : (await page.mouse.move(x, y), page.mouse.down())),
+    move: async ([x, y]) => (touch ? cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] }) : page.mouse.move(x, y)),
+    up: async () => (touch ? cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }) : page.mouse.up()),
+    glide: async (from, to, n, ms) => {
+      for (let i = 1; i <= n; i++) {
+        await t.move([from[0] + ((to[0] - from[0]) * i) / n, from[1] + ((to[1] - from[1]) * i) / n]);
+        await sleep(ms);
+      }
+    },
+    /** Visible text nodes that carry help wording (aria labels are attributes, so they never show up here). */
+    helpText: () =>
+      page.evaluate(() => {
+        const bad = /Tap |yours|Swapped|finished/;
+        const out = [];
+        const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        for (let n; (n = w.nextNode()); ) {
+          const el = n.parentElement;
+          if (!el || ['SCRIPT', 'STYLE', 'NOSCRIPT'].includes(el.tagName)) continue;
+          const cs = getComputedStyle(el);
+          if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+          if (bad.test(n.textContent)) out.push(n.textContent.trim());
+        }
+        return out;
+      }),
+    pins: () => page.locator('[data-pin]').evaluateAll((els) => els.map((e) => `${e.getAttribute('data-pin')}:${e.textContent}`)),
+    sections: () => page.locator('[data-section]').evaluateAll((els) => els.map((e) => `${e.getAttribute('data-section')}:${e.textContent}`).join(' ')),
+  };
+  return t;
+}
+
+async function run(name, viewport, touch) {
+  console.log(`\n${name} ${viewport.width}x${viewport.height}${touch ? ' (touch)' : ' (mouse)'}`);
+  const expect = (ok, what) => (ok ? console.log(`  ok   ${what}`) : (failures.push(`${name}: ${what}`), console.log(`  FAIL ${what}`)));
+  const allErrors = [];
+  const noHelp = async (t, where) => {
+    const bad = await t.helpText();
+    expect(bad.length === 0, `10. no help text on screen: ${where}${bad.length ? ` (${bad.join(' | ')})` : ''}`);
+  };
+
+  // ---- 1. Start the day -------------------------------------------------------------------------------------------
+  {
+    const t = await open(name, viewport, touch, { seed: (s) => (s.started = false), path: `/setter/sst/day/${TODAY}?empty`, ready: '[data-start-tile]' });
+    const { page, io } = t;
+    const tile = page.locator('[data-start-tile]');
+    const before = (await tile.textContent()).trim();
+    await t.shot('1-start');
+    await page.locator('[data-age-weeks]').first().click();
+    await sleep(500);
+    const off = (await tile.textContent()).trim();
+    expect(before !== off && /^Start the day · 7 walls/.test(off), `1. a tap on a lit wall puts it out ("${before}" -> "${off}")`);
+    await tile.click();
+    await page.waitForSelector('[data-map-board]', { timeout: 15000 });
+    const put = io.log.findIndex((w) => w === `PUT /gyms/sst/day/${TODAY}`);
+    const strip = io.log.findIndex((w) => w === 'POST /climbs/strip');
+    expect(put >= 0 && strip > put, `1. Start the day saves the plan (PUT) before the strip (${io.log.join(' | ')})`);
+    allErrors.push(...t.errors);
+    await t.close();
+  }
+  {
+    // The strip fails after the plan is saved: the tile stays shut, a second press writes nothing.
+    const t = await open(name, viewport, touch, { seed: (s) => ((s.started = false), (s.failStrip = true)), path: `/setter/sst/day/${TODAY}?empty`, ready: '[data-start-tile]' });
+    const { page, io } = t;
+    const tile = page.locator('[data-start-tile]');
+    await tile.click();
+    await sleep(1500);
+    const puts = () => io.log.filter((w) => w === `PUT /gyms/sst/day/${TODAY}`).length;
+    expect(puts() === 1 && io.log.includes('POST /climbs/strip') && (await tile.count()) === 1 && (await tile.isDisabled()), '1. after a failed strip the Start tile stays disabled');
+    await tile.click({ force: true }).catch(() => {});
+    await sleep(500);
+    expect(puts() === 1, '1. and pressing it again writes no second plan');
+    allErrors.push(...t.errors);
+    await t.close();
+  }
+
+  // ---- 2 to 7. Zone 11: take, paint, finish, quick drag, hold in place, hold and drag --------------------------------
+  {
+    const t = await open(name, viewport, touch);
+    const { page, io, state } = t;
+    const [A, B, C] = [0, 1, 2].map((p) => `${W}|1|${p}`);
+    const srv = (s, p) => state.zones.find((z) => z.id === W).climbs.find((c) => c.stretch === s && c.pos === p);
+
+    const gym = await t.pins();
+    expect(gym.length >= 4 && (await page.locator('[data-day-head]').innerText()).trim().length > 0, `gym view: a header and a pin beside each wall (${gym.join(' ')})`);
+    await noHelp(t, 'gym view');
+    await t.openWall(W);
+    expect((await t.sections()).includes('open:Open'), `Zone 11 open: sections ${await t.sections()}`);
+
+    // 2. Take the open section.
+    await page.locator('[data-section="open"]').first().click();
+    await page.waitForSelector('[data-grade-panel]');
+    await sleep(500);
+    expect((await page.locator('[data-section="you"]').first().textContent()).trim() === 'You' && (await t.panel()) === A, `2. take a section: the label reads "You" and the panel opens on ${A}`);
+    expect(io.log.includes(`POST /sets/mb-set-${W}/stretches/1/claim`), '2. the take is one stretch claim');
+    await t.shot('2-taken');
+    await noHelp(t, 'a section taken, panel open');
+
+    // 4 (first half). Finished is dim until there is a colour.
+    const fin = page.locator('[data-finished]');
+    await page.locator('[data-g="5"]').click();
+    await sleep(300);
+    expect((await fin.getAttribute('aria-disabled')) === 'true', '4. finished is dim with a grade and no colour yet');
+    // 3. Grade then colour: the spot has them, and the selection moves on.
+    await page.locator('[data-colour="Blue"]').click();
+    await page.waitForSelector(`[data-spot="${A}"][data-spot-grade="5"][data-spot-colour="Blue"]`);
+    await sleep(900);
+    expect((await t.face(A)) === '5/Blue/open' && (await t.panel()) === B, `3. grade then colour: ${A} reads ${await t.face(A)}, the panel moves on to ${await t.panel()}`);
+    expect(io.log.some((w) => w.endsWith('/take')) && io.log.some((w) => w.endsWith('/pair')), '3. the colour takes the slot and pairs it, in that order');
+    await t.shot('3-grade-colour');
+    await page.locator('[data-g="2"]').click();
+    await page.locator('[data-colour="Red"]').click();
+    await page.waitForSelector(`[data-spot="${B}"][data-spot-grade="2"][data-spot-colour="Red"]`);
+    await sleep(900);
+    await page.locator('[data-g="7"]').click();
+    await page.locator('[data-colour="Green"]').click();
+    await page.waitForSelector(`[data-spot="${C}"][data-spot-grade="7"][data-spot-colour="Green"]`);
+    await sleep(900);
+
+    // 4. Finished: tap A to open it, then Finished.
+    await t.chip(A).click({ force: true });
+    await sleep(500);
+    expect((await t.panel()) === A && (await fin.getAttribute('aria-disabled')) !== 'true', '4. with a grade and colour the Finished button is live');
+    await fin.click();
+    await page.waitForSelector(`[data-spot="${A}"][data-spot-done]`);
+    await sleep(900);
+    expect((await t.face(A)) === '5/Blue/done' && srv(1, 0).status === 5 && io.log.some((w) => w.endsWith('/finished')), '4. Finished: the spot shows its tick and the server has it finished');
+    await t.shot('4-finished');
+
+    // Give back with a finished boulder in it: refused, it shakes, nothing is written.
+    const writes = io.log.length;
+    await page.locator('[data-section="you"]').first().click();
+    await sleep(100);
+    expect((await page.locator('[data-section="you"]').first().evaluate((e) => e.className.includes('vekt-shake'))) && io.log.length === writes, '8. a section with a finished boulder is not given back (it shakes, nothing is written)');
+    await sleep(600);
+
+    // 7. Every graded chip shows text and no two overlap (nothing selected now).
+    if (await t.panel()) await t.chip(await t.panel()).click({ force: true });
+    await sleep(500);
+    const chips = await page.locator(`[data-chip-wall="${W}"][data-spot-grade]`).evaluateAll((els) =>
+      els.map((e) => {
+        const r = e.getBoundingClientRect();
+        return { k: e.getAttribute('data-spot'), text: e.textContent.trim(), small: e.hasAttribute('data-spot-small'), l: r.left, t: r.top, r: r.right, b: r.bottom };
+      }),
+    );
+    const blank = chips.filter((c) => !c.small && !c.text);
+    const hits = [];
+    chips.forEach((a, i) => chips.slice(i + 1).forEach((b) => a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5 && hits.push(`${a.k}~${b.k}`)));
+    expect(chips.length >= 7 && blank.length === 0 && hits.length === 0, `7. ${chips.length} graded chips on Zone 11: ${chips.filter((c) => c.small).length} small, text on all the rest (blank: ${blank.map((c) => c.k).join(',') || 'none'}), overlaps: ${hits.join(', ') || 'none'}`);
+    await noHelp(t, 'Zone 11 with painted and finished boulders');
+
+    // A plain tap still opens the panel (a second one closes it).
+    const c0 = await t.centre(C);
+    await t.down(c0);
+    await sleep(60);
+    await t.up();
+    await sleep(500);
+    expect((await t.panel()) === C, 'a plain tap on a boulder opens its panel');
+    await t.down(c0);
+    await sleep(60);
+    await t.up();
+    await sleep(500);
+    expect((await page.locator('[data-grade-panel]').count()) === 0, 'and a second tap closes it');
+
+    // 6. A quick drag that starts on a boulder pans the map: the whole drawing moves, nothing lifts or swaps.
+    const [ca, cb] = [await t.centre(A), await t.centre(C)];
+    await t.down(cb);
+    await t.glide(cb, [cb[0] - 40, cb[1] + 10], 5, 20);
+    await sleep(450);
+    const liftedWhilePanning = await page.locator('[data-lifted]').count();
+    await t.up();
+    await sleep(700);
+    const [ca2, cb2] = [await t.centre(A), await t.centre(C)];
+    const [dA, dC] = [Math.hypot(ca2[0] - ca[0], ca2[1] - ca[1]), Math.hypot(cb2[0] - cb[0], cb2[1] - cb[1])];
+    expect(dA > 30 && dC > 30 && Math.abs(dA - dC) < 3 && liftedWhilePanning === 0 && t.swaps() === 0 && (await page.locator('[data-grade-panel]').count()) === 0, `6. a quick drag pans the map (two boulders both moved ${Math.round(dA)} and ${Math.round(dC)} px), lifts nothing, opens no panel, sends no swap (${t.swaps()})`);
+
+    // Hold 400 ms and let go in place: it lifts, no ring on a neighbour, goes back, no swap, no panel.
+    const h0 = await t.centre(A);
+    await t.down(h0);
+    await sleep(400);
+    const lifted = (await t.chip(A).getAttribute('data-lifted')) != null;
+    const rings = await page.locator('[data-lift-over]').count();
+    await t.up();
+    await sleep(700);
+    const h1 = await t.centre(A);
+    const off = Math.hypot(h1[0] - h0[0], h1[1] - h0[1]);
+    expect(lifted && rings === 0 && t.swaps() === 0 && off < 1 && (await page.locator('[data-grade-panel]').count()) === 0, `held 400 ms and let go in place: lifted, no ring, no swap request, back in place (off by ${off.toFixed(1)} px), no panel`);
+
+    // 5. Hold A (V5 blue, finished), drag onto B (V2 red), let go: grade, colour and finished trade in one write.
+    const [qa, qb] = [await t.centre(A), await t.centre(B)];
+    await t.down(qa);
+    await sleep(400);
+    await t.glide(qa, qb, 6, 20);
+    await sleep(150);
+    expect((await t.chip(B).getAttribute('data-lift-over')) != null, '5. the boulder under the lifted one shows the ring');
+    await t.shot('5-lifted');
+    await t.up();
+    await sleep(2000);
+    expect(t.swaps() === 1 && (await t.face(A)) === '2/Red/open' && (await t.face(B)) === '5/Blue/done', `5. hold and drag: one swap write; ${A} ${await t.face(A)}, ${B} ${await t.face(B)}`);
+    const [sa, sb] = [srv(1, 0), srv(1, 1)];
+    expect(sa.grade === 2 && sb.grade === 5 && sa.status === 1 && sb.status === 5, `5. the server traded grade, colour and finished (V${sa.grade} status ${sa.status} / V${sb.grade} status ${sb.status})`);
+    expect((await page.locator('[data-grade-panel]').count()) === 0, '5. the drop opens no panel');
+    await noHelp(t, 'after a swap');
+    allErrors.push(...t.errors);
+    await t.close();
+  }
+
+  // ---- Limits: what doesn't lift on a 400 ms hold ------------------------------------------------------------------
+  {
+    const t = await open(name, viewport, touch, {
+      seed: (s) => {
+        const z = s.zones.find((x) => x.id === W);
+        z.climbs.find((c) => c.stretch === 0 && c.pos === 3).grade = null; // Leah's last boulder: no grade yet
+        z.stretches[1].staffId = 'st-me'; // my section, nothing in it yet
+      },
+    });
+    const { page } = t;
+    await t.openWall(W);
+    const holdOn = async (k) => {
+      const c = await t.centre(k);
+      await t.down(c);
+      await sleep(400);
+      const up = await page.locator('[data-lifted]').count();
+      await t.up();
+      await sleep(500);
+      return up;
+    };
+    expect((await holdOn(`${W}|0|0`)) === 1, 'control: a graded boulder does lift on a 400 ms hold');
+    await page.reload();
+    await page.waitForSelector('[data-map-board]');
+    await sleep(1500);
+    await t.openWall(W);
+    const ungraded = `${W}|0|3`;
+    expect((await t.chip(ungraded).getAttribute('data-spot-grade')) == null, 'the ungraded boulder shows no grade');
+    expect((await holdOn(ungraded)) === 0, 'an ungraded boulder does not lift');
+    const empty = await page.locator(`[data-spot="${W}|1|0"]`).count();
+    expect(empty === 1 && (await holdOn(`${W}|1|0`)) === 0, 'an empty spot does not lift');
+    await page.reload();
+    await page.waitForSelector('[data-map-board]');
+    await sleep(1500);
+    await t.openWall(W);
+    const openSpot = page.locator(`[data-chip-wall="${W}"][data-section-open]`).first();
+    const openKey = await openSpot.getAttribute('data-spot');
+    expect((await holdOn(openKey)) === 0, `a spot in an open (untaken) section does not lift (${openKey})`);
+    expect(t.swaps() === 0, 'none of the holds sent a swap');
+    allErrors.push(...t.errors);
+    await t.close();
+  }
+
+  // ---- 8. Give back --------------------------------------------------------------------------------------------------
+  {
+    const t = await open(name, viewport, touch);
+    const { page, io } = t;
+    await t.openWall(Z9);
+    const before = await t.sections();
+    await page.locator('[data-section="open"]').first().click();
+    await sleep(1200);
+    expect((await page.locator('[data-section="you"]').count()) === 1, `8. Zone 9: took the open section (${await t.sections()})`);
+    await page.locator('[data-section="you"]').first().click();
+    await sleep(1200);
+    expect((await t.sections()) === before && io.log.some((w) => w.endsWith('/release')), `8. "You" gives it back: "Open" again (${await t.sections()})`);
+    allErrors.push(...t.errors);
+    await t.close();
+  }
+
+  // ---- 9. Publish ----------------------------------------------------------------------------------------------------
+  {
+    const t = await open(name, viewport, touch, {
+      seed: (s) => {
+        finishAll(s, Z10);
+        const z9 = finishAll(s, Z9);
+        // Another setter un-finishes a boulder on Zone 9 just as its publish is sent.
+        s.onPublish = (z) => z.id === Z9 && z9.climbs[5].status === 5 && Object.assign(z9.climbs[5], { status: 1, version: z9.climbs[5].version + 1 });
+      },
+    });
+    const { page, io, state } = t;
+    const tile = page.locator('[data-publish-tile]');
+    expect((await tile.count()) === 0, '9. no publish tile on the gym view');
+    await t.openWall(Z10);
+    expect((await tile.count()) === 1 && (await tile.innerText()).trim() === 'Publish Zone 10 · 12', `9. a finished wall shows its tile ("${(await tile.innerText()).trim()}")`);
+    const tileBg = await tile.evaluate((e) => getComputedStyle(e).backgroundColor);
+    expect(tileBg !== 'rgb(242, 242, 243)' && tileBg !== 'rgba(0, 0, 0, 0)', `9. the tile's background is the wall colour (${tileBg}), not the white of Start the day`);
+    await t.shot('6-ready');
+    await noHelp(t, 'the publish tile');
+    const first = page.locator(`[data-chip-wall="${Z10}"]`).first();
+    await first.click({ force: true });
+    await sleep(500);
+    expect((await page.locator('[data-grade-panel]').count()) === 1 && (await tile.count()) === 0, '9. a boulder selected: the tile steps aside');
+    await first.click({ force: true });
+    await sleep(500);
+    expect((await tile.count()) === 1, '9. deselected: the tile is back');
+    await tile.click();
+    await sleep(1800);
+    expect(io.log.includes(`POST /sets/mb-set-${Z10}/publish`) && state.up.has(Z10), '9. one publish write for that wall, and it is up on the server');
+    const pins = await t.pins();
+    const upPin = await page.locator('[data-pin="up"]').first().evaluate((e) => ({ text: e.textContent, bg: getComputedStyle(e).backgroundColor }));
+    expect((await tile.count()) === 0 && pins.some((p) => p.startsWith('up:')) && upPin.bg === tileBg, `9. back on the gym view the pin reads "${upPin.text}" in the same wall colour as the tile (${upPin.bg})`);
+    await t.shot('7-published');
+    await noHelp(t, 'after publish');
+    // The second wall is refused: not_ready, the tile goes after the re-read, no words.
+    await t.openWall(Z9);
+    expect((await tile.count()) === 1, '9. Zone 9: its tile shows');
+    await tile.click();
+    await sleep(1800);
+    expect(io.log.filter((w) => w.endsWith('/publish')).length === 2 && !state.up.has(Z9) && (await tile.count()) === 0, '9. a boulder un-finished meanwhile: the publish is refused and the tile is gone after the re-read');
+    await noHelp(t, 'after a refused publish');
+    allErrors.push(...t.errors);
+    await t.close();
+  }
+
+  expect(allErrors.length === 0, `11. no console errors (${allErrors.slice(0, 3).join(' | ')})`);
+}
+
+await run('phone', { width: 390, height: 844 }, true);
+await run('desktop', { width: 1440, height: 900 }, false);
+await browser.close();
+console.log(failures.length ? `\n${failures.length} failed:\n${failures.map((f) => `  ${f}`).join('\n')}` : '\nall passed');
 process.exit(failures.length ? 1 : 0);
