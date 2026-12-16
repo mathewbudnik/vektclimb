@@ -2,7 +2,7 @@
 // `h.f` is the fixture of the test that is running: call `setup()` in `beforeEach`.
 import { expect } from 'vitest';
 import { app } from '../src/index';
-import { gymNoonMs, localDay } from '../src/visits';
+import { dayMinus, gymNoonMs, localDay } from '../src/visits';
 import { addMemorial } from './sets-fixture';
 import { ORIGIN, owner, setterFixture, type SetterFixture } from './setter-fixture';
 import { jpeg } from './spray-images';
@@ -65,7 +65,8 @@ export async function publishedWall(s: P, name: string, slug = 'sst'): Promise<{
 }
 
 export const nowDay = (ms = Date.now()) => localDay(ms, TZ);
-export const dayAgo = (n: number) => nowDay(Date.now() - n * DAY);
+// Calendar days back, not n × 24 h: across a daylight-saving change, late-evening n × 24 h lands a day short.
+export const dayAgo = (n: number) => dayMinus(nowDay(), n);
 export const noonOf = (day: string) => gymNoonMs(day, TZ);
 
 /** A problem row inserted directly (no holds needed to read, log, vote or comment on it). */
