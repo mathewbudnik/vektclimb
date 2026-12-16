@@ -1,0 +1,147 @@
+<!doctype html>
+<!-- Setter day as a whiteboard (owner 2026-12-15: "as simple as an overglorified whiteboard", claim a zone, claim
+     boulders, claim colours, tap one thing then another to swap, as few buttons as possible, no graph on the page).
+     Mock-up only, plain HTML in the app's look (Bricolage, the clear-rim glass from design/glass.css, indigo main action).
+     ?v=b  boulders in wall order, grades already filled from the curve: tap to claim, tap two to swap, a colour tray
+     ?v=c  the whiteboard itself: one list of the day's grades, tap to put your initial and a colour on one -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&display=swap" />
+<style>
+  :root { --bg: #121214; --fg: #f2f2f3; --mute: #8e8d96; --hair: rgb(255 255 255 / 0.08); --ind: #7c1fff; --ind-text: #a77bff; }
+  * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+  body { background: var(--bg); color: var(--fg); font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-weight: 400; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; font-weight: 500; }
+  .page { max-width: 430px; margin: 0 auto; padding: 18px 16px 140px; }
+  .top { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+  h1 { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; }
+  .sub { color: var(--mute); font-size: 15px; margin-top: 4px; }
+  .quiet { color: var(--mute); font-size: 15px; display: inline-flex; align-items: center; gap: 2px; min-height: 44px; }
+  .map { margin: 16px -16px 6px; height: 156px; background: url(map-zones.jpg) center / cover; }
+  /* Glass, as design/glass.css (clear rim). */
+  .glass { position: relative; isolation: isolate; background: rgb(255 255 255 / 0.07); backdrop-filter: blur(14px) saturate(180%) brightness(1.1); -webkit-backdrop-filter: blur(14px) saturate(180%) brightness(1.1); box-shadow: 0 6px 18px rgb(0 0 0 / 0.35); }
+  .glass::before { content: ''; position: absolute; inset: 0; padding: 1px; border-radius: inherit; pointer-events: none; background: linear-gradient(140deg, rgb(255 255 255 / 0.62), rgb(255 255 255 / 0.1) 35%, rgb(255 255 255 / 0.06) 65%, rgb(255 255 255 / 0.32)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+  .fill { background: var(--ind); color: #fff; min-height: 48px; border-radius: 999px; padding: 0 24px; font-size: 16px; }
+  .dock { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px max(16px, env(safe-area-inset-bottom)); background: linear-gradient(180deg, rgb(18 18 20 / 0), rgb(18 18 20 / 0.92) 30%); }
+  .dock-in { max-width: 398px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+  .hint { text-align: center; color: var(--mute); font-size: 14px; min-height: 18px; }
+
+  /* B: zones of boulders in wall order */
+  .zone { margin-top: 22px; }
+  .zone-h { display: flex; align-items: baseline; justify-content: space-between; }
+  .zone-h h2 { font-size: 20px; font-weight: 800; letter-spacing: -0.01em; }
+  .zone-h .who { color: var(--mute); font-size: 14px; }
+  .row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+  .tile { position: relative; aspect-ratio: 1; border-radius: 18px; display: grid; place-items: center; font-size: 22px; font-weight: 700; transition: transform 180ms cubic-bezier(.2,.9,.3,1.3), box-shadow 160ms; }
+  .tile.open { background: rgb(255 255 255 / 0.04); color: var(--mute); font-weight: 500; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14); }
+  .tile.open.mine::after { content: 'Pick colour'; color: var(--ind-text); }
+  .tile.open::after { content: 'Tap to take'; position: absolute; bottom: 8px; font-size: 10px; font-weight: 500; color: rgb(255 255 255 / 0.35); }
+  .tile .me { position: absolute; right: 6px; bottom: 6px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 600; background: rgb(18 18 20 / 0.72); color: #fff; }
+  .tile.sel { transform: scale(1.06); box-shadow: 0 0 0 2.5px var(--fg), 0 10px 24px rgb(0 0 0 / 0.5); z-index: 2; }
+  .tray { display: flex; justify-content: space-between; padding: 10px 12px; border-radius: 26px; }
+  .sw { width: 30px; height: 30px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18); }
+  .sw.on { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--fg); }
+
+  /* C: the whiteboard list */
+  .board { margin-top: 18px; border-radius: 22px; padding: 4px 0; }
+  .wb { display: grid; grid-template-columns: 56px 1fr auto; align-items: center; gap: 12px; min-height: 52px; padding: 0 16px; position: relative; width: 100%; text-align: left; }
+  .wb + .wb::before { content: ''; position: absolute; top: 0; left: 16px; right: 16px; height: 0.5px; background: var(--hair); }
+  .wb .g { font-size: 20px; font-weight: 700; }
+  .wb .w { color: var(--mute); font-size: 14px; }
+  .wb .tag { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; }
+  .wb .dot { width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2); }
+  .wb .ini { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 600; background: rgb(255 255 255 / 0.1); }
+  .wb .ini.mine { background: var(--ind); }
+  .wb .free { color: rgb(255 255 255 / 0.3); font-size: 15px; }
+  .wb.sel { background: rgb(255 255 255 / 0.06); }
+  .wb-sws { display: flex; gap: 10px; padding: 4px 16px 14px 84px; }
+  .wb-sws .sw { width: 26px; height: 26px; }
+</style>
+</head>
+<body>
+<div class="page" id="app"></div>
+<div class="dock"><div class="dock-in" id="dock"></div></div>
+<script>
+const V = new URLSearchParams(location.search).get('v') || 'b';
+const COL = { yellow: '#F2C14E', orange: '#F0954A', red: '#E5675C', pink: '#F08BB8', purple: '#A77BFF', blue: '#5B8DEF', green: '#5CC98A', black: '#26262B', white: '#F2F2F3' };
+const ME = 'M';
+// Grades come from the curve, already in wall order (left to right). Colour and setter are what people claim.
+const zones = [
+  { name: 'Zone 17', slots: [['V4', 'M', 'blue'], ['V0', 'M', 'yellow'], ['V3', 'M', 'orange'], ['V5', 'M', 'red'], ['V1', 'J', 'yellow'], ['V3', 'J', 'orange'], ['V5', 'J', 'red'], ['V1', 'J', 'yellow']] },
+  { name: 'Zone 18', slots: [['V2', 'D', 'green'], ['V6', 'D', 'black'], ['V3', null, null], ['V4', null, null], ['V1', null, null], ['V5', null, null], ['V2', null, null], ['V4', null, null]] },
+].map((z) => ({ ...z, slots: z.slots.map(([g, who, c]) => ({ g, who, c })) }));
+let sel = null; // [zone, slot] in B, row index in C
+let hint = '';
+
+function render() { V === 'c' ? renderC() : renderB(); }
+
+function header(sub) {
+  return `<div class="top"><div><h1>Tue 15 Dec</h1><p class="sub">${sub}</p></div><button class="quiet" data-curve>Curve ›</button></div>`;
+}
+
+function renderB() {
+  const app = document.getElementById('app');
+  app.innerHTML = header('Zone 17 and Zone 18 · 3 setters') + '<div class="map"></div>' + zones.map((z, zi) => {
+    const people = [...new Set(z.slots.map((s) => s.who).filter(Boolean))].map((w) => (w === ME ? 'You' : w === 'J' ? 'Juliana' : 'Dev'));
+    return `<section class="zone"><div class="zone-h"><h2>${z.name}</h2><span class="who">${people.join(', ') || 'Nobody yet'}</span></div><div class="row">` + z.slots.map((s, si) => {
+      const isSel = sel && sel[0] === zi && sel[1] === si;
+      if (!s.who) return `<button class="tile open${isSel ? ' sel' : ''}" data-z="${zi}" data-s="${si}">${s.g}</button>`;
+      if (!s.c) return `<button class="tile open mine${isSel ? ' sel' : ''}" data-z="${zi}" data-s="${si}" style="color:var(--fg)">${s.g}<span class="me">M</span></button>`;
+      const bg = COL[s.c]; const fg = s.c === 'black' ? '#fff' : '#121214';
+      return `<button class="tile${isSel ? ' sel' : ''}" data-z="${zi}" data-s="${si}" style="background:${bg};color:${fg};${s.c === 'black' ? 'box-shadow:inset 0 0 0 1px rgb(255 255 255/.2)' : ''}">${s.g}<span class="me">${s.who === ME ? 'M' : s.who}</span></button>`;
+    }).join('') + '</div></section>';
+  }).join('');
+  const dock = document.getElementById('dock');
+  const s = sel && zones[sel[0]].slots[sel[1]];
+  dock.innerHTML = `<p class="hint">${hint}</p>` + (s
+    ? `<div class="tray glass">${Object.entries(COL).map(([k, v]) => `<button class="sw${s.c === k ? ' on' : ''}" data-c="${k}" style="background:${v}" aria-label="${k}"></button>`).join('')}</div>`
+    : `<button class="fill" data-publish>Publish day</button>`);
+}
+
+function tapB(zi, si) {
+  const s = zones[zi].slots[si];
+  if (!sel) {
+    if (!s.who) { s.who = ME; s.c = null; sel = [zi, si]; hint = 'Yours. Pick its colour, or tap another boulder to swap'; return render(); }
+    sel = [zi, si]; hint = 'Tap another boulder to swap, or pick a colour'; return render();
+  }
+  if (sel[0] === zi && sel[1] === si) { sel = null; hint = ''; return render(); }
+  const a = zones[sel[0]].slots[sel[1]];
+  [a.g, s.g] = [s.g, a.g]; [a.who, s.who] = [s.who, a.who]; [a.c, s.c] = [s.c, a.c];
+  sel = null; hint = 'Swapped'; render();
+}
+
+// C: the day's grades as the whiteboard has them, low to high.
+const rows = zones.flatMap((z) => z.slots.map((s) => ({ ...s, zone: z.name }))).sort((a, b) => +a.g.slice(1) - +b.g.slice(1));
+function renderC() {
+  const app = document.getElementById('app');
+  const left = rows.filter((r) => !r.who).length;
+  app.innerHTML = header(`${rows.length} boulders · ${left} not taken`) + '<div class="board glass">' + rows.map((r, i) => {
+    const isSel = sel === i;
+    const right = r.who
+      ? `<span class="tag">${r.c ? `<span class="dot" style="background:${COL[r.c]}"></span>` : '<span class="free">colour?</span>'}<span class="ini${r.who === ME ? ' mine' : ''}">${r.who}</span></span>`
+      : '<span class="free">Tap to take</span>';
+    return `<button class="wb${isSel ? ' sel' : ''}" data-r="${i}"><span class="g">${r.g}</span><span class="w">${r.zone}</span>${right}</button>` +
+      (isSel ? `<div class="wb-sws">${Object.entries(COL).map(([k, v]) => `<button class="sw${r.c === k ? ' on' : ''}" data-rc="${k}" style="background:${v}" aria-label="${k}"></button>`).join('')}</div>` : '');
+  }).join('') + '</div>';
+  document.getElementById('dock').innerHTML = `<p class="hint">${hint}</p>` + `<button class="fill" data-publish>Publish day</button>`;
+}
+function tapC(i) {
+  const r = rows[i];
+  if (sel === null) { if (!r.who) { r.who = ME; hint = 'Yours. Pick its colour'; } else hint = 'Pick a colour, or tap another row to swap'; sel = i; return render(); }
+  if (sel === i) { sel = null; hint = ''; return render(); }
+  const a = rows[sel]; [a.who, r.who] = [r.who, a.who]; [a.c, r.c] = [r.c, a.c]; sel = null; hint = 'Swapped'; render();
+}
+
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.z) return tapB(+t.dataset.z, +t.dataset.s);
+  if (t.dataset.c) { const s = zones[sel[0]].slots[sel[1]]; s.c = t.dataset.c; sel = null; hint = ''; return render(); }
+  if (t.dataset.r) return tapC(+t.dataset.r);
+  if (t.dataset.rc) { rows[sel].c = t.dataset.rc; sel = null; hint = ''; return render(); }
+});
+render();
+</script>
+</body>
+</html>
