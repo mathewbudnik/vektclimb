@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { placeOnLayer } from '../../apps/worker/src/plastic/place';
-import { distributionOf, planDay, plasticWallIdOf, setNameOf, wallPointOf, type DayInput, type PlasticLookup } from './plan';
+import { distributionOf, planDay, plasticWallIdOf, setNameOf, wallPointOf, type DayInput, type PlasticLookup } from '../src/plastic/dayPlan';
+import { placeOnLayer } from '../src/plastic/place';
 
-const read = <T>(name: string): T => JSON.parse(readFileSync(new URL(name, import.meta.url), 'utf8')) as T;
-const lookup = read<PlasticLookup>('./sst-lookup-2026-12-15.json');
-const day = read<DayInput>('./sst-day-2026-12-15.json');
+// The live 2026-12-15 day and the Plastic ids read that night (tools/plastic-day; no per-colour grade lists).
+const read = <T>(name: string): T => JSON.parse(readFileSync(join(__dirname, '../../../tools/plastic-day', name), 'utf8')) as T;
+const lookup = read<PlasticLookup>('sst-lookup-2026-12-15.json');
+const day = read<DayInput>('sst-day-2026-12-15.json');
 
 describe('wallPointOf', () => {
   it('undoes placeOnLayer for every Silver Street wall', () => {
@@ -58,8 +60,8 @@ describe('planDay on the live 2026-12-15 day', () => {
     }
   });
 
-  it('builds the count grid for the new set', () => {
-    expect(distributionOf(h8)).toEqual([
+  it('builds the count grid for the new set (an old lookup: counts above zero only)', () => {
+    expect(distributionOf(h8, lookup.circuits)).toEqual([
       { id: '422', grades: [{ id: '2', count: 1 }] },
       { id: '419', grades: [{ id: '13', count: 1 }] },
       { id: '418', grades: [{ id: '6', count: 1 }] },
@@ -117,6 +119,22 @@ describe('planDay refuses rather than guesses', () => {
   it("sends no grade as Plastic's v? only when asked", () => {
     const p = planDay(base, lookup, { ungradedAsUnknown: true })[0]!;
     expect(p.climbs[0]).toMatchObject({ setterClimbId: 'b', grade: 'V?', gradeId: '16' });
+  });
+
+  it("skips a grade the Plastic colour doesn't allow, and sends every colour's full grid like the reset form", () => {
+    const red = { ...lookup.circuits.find((c) => c.id === '417')!, grades: [{ id: '2', name: 'v0' }, { id: '5', name: 'v3' }] };
+    const black = { ...lookup.circuits.find((c) => c.id === '418')!, grades: [{ id: '2', name: 'v0' }] };
+    const withGrades: PlasticLookup = { ...lookup, circuits: [red, black] };
+    const one = { ...base, walls: [{ ...base.walls[0]!, set: { ...base.walls[0]!.set!, climbs: [
+      { id: 'x', colorId: 'red', grade: 3, status: 1, pin: null, stretch: 0, pos: 0, setters: 1, stripped: false },
+      { id: 'y', colorId: 'red', grade: 5, status: 1, pin: null, stretch: 0, pos: 1, setters: 1, stripped: false },
+    ] } }] };
+    const p = planDay(one, withGrades)[0]!;
+    expect(p.skipped).toEqual([{ setterClimbId: 'y', reason: "Plastic's Red has no V5" }]);
+    expect(distributionOf(p, withGrades.circuits)).toEqual([
+      { id: '417', grades: [{ id: '2', count: 0 }, { id: '5', count: 1 }] },
+      { id: '418', grades: [{ id: '2', count: 0 }] },
+    ]);
   });
 
   it('refuses walls with no Plastic twin and ignores sets already live', () => {

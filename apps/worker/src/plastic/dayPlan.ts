@@ -1,9 +1,10 @@
 // Pure planning for copying a VEKT setting day into Plastic (gap G1 / row 1.31). No I/O, no network.
-// Input: one day as GET /api/setter/gyms/:slug/day/:date returns it (trimmed), and a lookup of Plastic's ids
-// (walls with their gym-map placement, circuits = hold colours, grades). Output: per wall, the new pending set
-// Plastic would get and, per climb, its colour, grade and dot. Anything that can't be matched exactly is listed
-// as not sent, never guessed.
-import type { Placement, Pt } from '../../apps/worker/src/plastic/place';
+// Input: one day (SetterDay, trimmed by `dayInputOf`) and a lookup of Plastic's ids read live (walls with their
+// gym-map placement, circuits = hold colours with the grades each allows, grades). Output: per wall, the new set
+// Plastic would get and, per climb, its colour, grade and dot. Anything that can't be matched exactly is listed as
+// not sent, never guessed.
+import type { SetterDay } from '@vekt/shared';
+import type { Placement, Pt } from './place';
 
 export type DayClimb = {
   id: string;
@@ -22,11 +23,19 @@ export type DayInput = {
   colors: { id: string; name: string; hex: string; hex2: string | null }[];
   walls: { id: string; name: string; set: { id: string; status: string; climbs: DayClimb[] } | null }[];
 };
+export type PlasticCircuit = {
+  id: string;
+  name: string;
+  color: string;
+  color_secondary: string | null;
+  /** The grades Plastic's reset form offers for this colour. Absent in lookups saved before 2026-12-16: any grade. */
+  grades?: { id: string; name: string }[];
+};
 export type PlasticLookup = {
   gym: string;
   plasticGymId: string;
   walls: { id: string; name: string; wall_set_id: string; placement: Placement }[];
-  circuits: { id: string; name: string; color: string; color_secondary: string | null }[];
+  circuits: PlasticCircuit[];
   grades: { id: string; name: string }[];
 };
 
@@ -57,6 +66,33 @@ export type WallPlan = {
 
 /** Plastic's dot frame is the wall's own drawing, 500x300. */
 const FRAME: Pt = [500, 300];
+
+/** The day as the planner reads it. A climb's setters are its holder and the setters named on it. */
+export function dayInputOf(day: SetterDay): DayInput {
+  return {
+    date: day.date,
+    colors: day.colors.map((c) => ({ id: c.id, name: c.name, hex: c.hex, hex2: c.hex2 ?? null })),
+    walls: day.walls.map((w) => ({
+      id: w.id,
+      name: w.name,
+      set: w.set && {
+        id: w.set.id,
+        status: w.set.status,
+        climbs: w.set.climbs.map((c) => ({
+          id: c.id,
+          colorId: c.colorId,
+          grade: c.grade,
+          status: c.status,
+          pin: c.pin,
+          stretch: c.stretch,
+          pos: c.pos,
+          setters: new Set([...c.setterIds, ...(c.claimedBy ? [c.claimedBy] : [])]).size,
+          stripped: c.stripped,
+        })),
+      },
+    })),
+  };
+}
 
 /** The inverse of `placeOnLayer`: a point on the 1000x600 gym map layer back into the wall's own drawing. */
 export function wallPointOf([X, Y]: Pt, at: Placement): Pt {
@@ -139,15 +175,22 @@ export function planDay(day: DayInput, lookup: PlasticLookup, opts: { includeBan
         skip(circuits.length ? `colour ${colour.name} matches ${circuits.length} Plastic colours` : `colour ${colour.name} has no Plastic colour`);
         continue;
       }
+      const circuit = circuits[0]!;
       if (c.grade === null && !opts.ungradedAsUnknown) {
         skip('no grade');
         continue;
       }
       // With ungradedAsUnknown, no grade in VEKT is Plastic's own "v?" (ungraded), not a guess.
       const gradeName = c.grade === null ? 'v?' : `v${c.grade}`;
+      const label = c.grade === null ? 'V?' : `V${c.grade}`;
       const gradeId = gradeIdOf.get(gradeName);
       if (!gradeId) {
-        skip(c.grade === null ? 'no grade, and Plastic has no v?' : `grade V${c.grade} is not a Plastic grade`);
+        skip(c.grade === null ? 'no grade, and Plastic has no v?' : `grade ${label} is not a Plastic grade`);
+        continue;
+      }
+      // Plastic's reset form only counts the grades a colour allows; anything else could not be made.
+      if (circuit.grades && !circuit.grades.some((g) => String(g.id) === gradeId)) {
+        skip(`Plastic's ${circuit.name} has no ${label}`);
         continue;
       }
       let location: string | null = null;
@@ -156,24 +199,30 @@ export function planDay(day: DayInput, lookup: PlasticLookup, opts: { includeBan
         // A dot outside the wall's drawing would land off the wall in Plastic: leave it for placing by hand.
         if (x >= 0 && x <= FRAME[0] && y >= 0 && y <= FRAME[1]) location = `${x},${y}`;
       }
-      plan.climbs.push({ setterClimbId: c.id, colour: circuits[0]!.name, circuitId: circuits[0]!.id, grade: c.grade === null ? 'V?' : `V${c.grade}`, gradeId, location });
+      plan.climbs.push({ setterClimbId: c.id, colour: circuit.name, circuitId: circuit.id, grade: label, gradeId, location });
     }
     plans.push(plan);
   }
   return plans;
 }
 
+export type Distribution = { id: string; grades: { id: string; count: number }[] }[];
+
 /**
- * Plastic's reset count grid for one wall, as its reset form sends it (`WallResetView`, onClickReset):
- * `[{ id: circuit id, grades: [{ id: grade id, count }] }]`. The form sends every colour and grade, zeros too;
- * this sends only the counts above zero.
+ * Plastic's reset count grid for one wall, as its reset form sends it (`WallResetView` onClickReset): every colour
+ * with every grade that colour allows, zeros included, `[{ id: circuit id, grades: [{ id: grade id, count }] }]`.
+ * With an old lookup that doesn't list each colour's grades, only the counts above zero.
  */
-export function distributionOf(plan: WallPlan): { id: string; grades: { id: string; count: number }[] }[] {
-  const byCircuit = new Map<string, Map<string, number>>();
-  for (const c of plan.climbs) {
-    const g = byCircuit.get(c.circuitId) ?? new Map<string, number>();
-    g.set(c.gradeId, (g.get(c.gradeId) ?? 0) + 1);
-    byCircuit.set(c.circuitId, g);
+export function distributionOf(plan: WallPlan, circuits: PlasticCircuit[]): Distribution {
+  const counts = new Map<string, number>();
+  for (const c of plan.climbs) counts.set(`${c.circuitId}/${c.gradeId}`, (counts.get(`${c.circuitId}/${c.gradeId}`) ?? 0) + 1);
+  if (circuits.every((c) => c.grades)) {
+    return circuits.map((c) => ({ id: String(c.id), grades: c.grades!.map((g) => ({ id: String(g.id), count: counts.get(`${c.id}/${g.id}`) ?? 0 })) }));
   }
-  return [...byCircuit].map(([id, g]) => ({ id, grades: [...g].map(([grade, count]) => ({ id: grade, count })) }));
+  const byCircuit = new Map<string, { id: string; count: number }[]>();
+  for (const [key, count] of counts) {
+    const [circuit, grade] = key.split('/') as [string, string];
+    byCircuit.set(circuit, [...(byCircuit.get(circuit) ?? []), { id: grade, count }]);
+  }
+  return [...byCircuit].map(([id, grades]) => ({ id, grades }));
 }

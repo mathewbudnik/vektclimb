@@ -3,7 +3,7 @@
 // nothing sent. day.json is GET /api/setter/gyms/:slug/day/:date (see sst-day-2026-12-15.json for the trimmed shape);
 // the lookup is Plastic's walls, colours and grades (see sst-lookup-2026-12-15.json).
 import { readFileSync } from 'node:fs';
-import { distributionOf, planDay, vektNoteOf, type DayInput, type PlasticLookup } from './plan';
+import { distributionOf, planDay, vektNoteOf, type DayInput, type PlasticLookup } from '../../apps/worker/src/plastic/dayPlan';
 
 const args = process.argv.slice(2);
 const flag = (name: string) => {
@@ -38,7 +38,7 @@ for (const p of plans) {
   } else {
     console.log(`  1. createWallSet: a new pending set "${p.setName}" (Set Immediately off). Wall set ${p.liveWallSetId} stays live until you press Publish Set.`);
     console.log(`     Publish Set then REPLACES everything live on ${p.plasticWallName}: right after a full strip of the zone, not for a fill-in.`);
-    console.log(`     variables ${JSON.stringify({ name: p.setName, wall_id: p.plasticWallId, set_immediately: false, date: `${day.date}T12:00:00.000Z`, notes: vektNoteOf(day.date), distribution: distributionOf(p), use_circuit_custom: false })}`);
+    console.log(`     variables ${JSON.stringify({ name: p.setName, wall_id: p.plasticWallId, set_immediately: false, date: `${day.date}T12:00:00.000Z`, notes: vektNoteOf(day.date), distribution: distributionOf(p, lookup.circuits), use_circuit_custom: false })}`);
     calls++;
   }
   console.log('  then, per climb, left to right along the wall:');
@@ -55,4 +55,4 @@ for (const p of plans) {
   console.log('');
 }
 console.log(`Would send ${calls} write(s). Never sent: updateWall (Publish Set), any strip or delete, any status change.`);
-console.log(`Send with: npx tsx tools/plastic-day/send.ts --day ${dayFile} --lookup ${lookupFile} --ledger tools/plastic-day/ledger-${lookup.gym}.json --mode ${mode}${args.includes('--ungraded-as-unknown') ? ' --ungraded-as-unknown' : ''} --wall <id> --yes-add-to-plastic-wall <id>`);
+console.log('Send from VEKT: the owner\'s Send to Plastic page on the setting day (apps/worker/src/plastic/write.ts).');
