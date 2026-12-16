@@ -70,7 +70,7 @@ function Avatar({ size = 30 }: { size?: number }) {
   const share = Math.min(1, ME.sendsThisMonth / 60);
   return (
     <span className="grid shrink-0 place-items-center rounded-full p-[2.5px]" style={{ width: size, height: size, background: `conic-gradient(${INDIGO} 0 ${share * 100}%, rgb(255 255 255 / 0.16) ${share * 100}% 100%)` }} data-avatar>
-      <span className="grid size-full place-items-center rounded-full bg-[#2A2A31] text-[12px] font-semibold text-[#F2F2F3]">{ME.initial}</span>
+      <span className="grid size-full place-items-center rounded-full bg-[#2A2A31] text-[12px] font-semibold text-fg">{ME.initial}</span>
     </span>
   );
 }
@@ -100,7 +100,7 @@ function Row({ title, sub, right, onClick, data }: { title: ReactNode; sub?: Rea
     <button type="button" data-row={data} onClick={onClick} className="flex min-h-[52px] w-full cursor-pointer items-center gap-3 border-t border-white/[0.08] px-5 py-2.5 text-left first:border-t-0 active:bg-white/[0.04]">
       <span className="min-w-0 flex-1">
         <span className="block text-[15px] leading-snug font-medium">{title}</span>
-        {sub && <span className="block text-[13px] leading-snug text-[#9A99A2]">{sub}</span>}
+        {sub && <span className="block text-[13px] leading-snug text-fg-muted">{sub}</span>}
       </span>
       {right ?? <RemixIcon name="arrowRightS" className="size-5 text-[#77767E]" />}
     </button>
@@ -171,14 +171,14 @@ export function R4Hud(p: R4HudProps) {
             type="button"
             data-control="gym"
             onClick={() => setPanel(panel === 'gym' ? 'none' : 'gym')}
-            className="htm-glass htm-press pointer-events-auto absolute top-[max(14px,env(safe-area-inset-top))] left-4 flex h-11 cursor-pointer items-center gap-1 rounded-full pr-3.5 pl-4 text-[15px] font-semibold text-[#F2F2F3]"
+            className="htm-glass htm-press pointer-events-auto absolute top-[max(14px,env(safe-area-inset-top))] left-4 flex h-11 cursor-pointer items-center gap-1 rounded-full pr-3.5 pl-4 text-[15px] font-semibold text-fg"
             initial={{ opacity: 0, y: -12, scale: 0.94 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -12, scale: 0.94, transition: { duration: 0.12 } }}
             transition={SPRING}
           >
             Silver Street
-            <RemixIcon name="caretDown" className="size-4 text-[#A9A8B0]" />
+            <RemixIcon name="caretDown" className="size-4 text-fg-muted" />
           </motion.button>
         )}
         {show && away && (
@@ -188,7 +188,7 @@ export function R4Hud(p: R4HudProps) {
             data-control="back"
             aria-label="Whole gym"
             onClick={onHome}
-            className="htm-glass htm-press pointer-events-auto absolute top-[max(14px,env(safe-area-inset-top))] right-4 grid size-11 cursor-pointer place-items-center rounded-full text-[#F2F2F3]"
+            className="htm-glass htm-press pointer-events-auto absolute top-[max(14px,env(safe-area-inset-top))] right-4 grid size-11 cursor-pointer place-items-center rounded-full text-fg"
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.8, transition: { duration: 0.12 } }}
@@ -202,7 +202,7 @@ export function R4Hud(p: R4HudProps) {
             <motion.div
               key="dock"
               data-dock-bar
-              className="htm-glass pointer-events-auto absolute bottom-[max(18px,env(safe-area-inset-bottom))] left-1/2 flex h-[58px] -translate-x-1/2 items-center gap-1 rounded-full p-1.5 text-[14px] font-semibold text-[#F2F2F3]"
+              className="htm-glass pointer-events-auto absolute bottom-[max(18px,env(safe-area-inset-bottom))] left-1/2 flex h-[58px] -translate-x-1/2 items-center gap-1 rounded-full p-1.5 text-[14px] font-semibold text-fg"
               initial={{ opacity: 0, y: 24, scale: 0.94 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 24, scale: 0.94, transition: { duration: 0.12 } }}
@@ -219,7 +219,7 @@ export function R4Hud(p: R4HudProps) {
           ) : (
             <motion.div
               key="caps"
-              className="absolute inset-x-4 bottom-[max(18px,env(safe-area-inset-bottom))] flex items-end justify-between text-[14px] font-semibold text-[#F2F2F3]"
+              className="absolute inset-x-4 bottom-[max(18px,env(safe-area-inset-bottom))] flex items-end justify-between text-[14px] font-semibold text-fg"
               initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 24, transition: { duration: 0.12 } }}
@@ -262,7 +262,7 @@ function LayersList({ layer, pick, centred }: { layer: Layer; pick: (l: Layer) =
       exit={{ opacity: 0, scale: 0.92, y: 10, transition: { duration: 0.14 } }}
       transition={SPRING}
     >
-      <div className="px-5 pt-4 pb-1.5 text-[13px] font-medium text-[#9A99A2]">Show on the map</div>
+      <div className="px-5 pt-4 pb-1.5 text-[13px] font-medium text-fg-muted">Show on the map</div>
       {LAYERS.map((l) => (
         <Row
           key={l.id}
@@ -276,7 +276,7 @@ function LayersList({ layer, pick, centred }: { layer: Layer; pick: (l: Layer) =
           sub={l.summary}
           onClick={() => pick(l.id)}
           right={
-            <span className={`grid size-6 place-items-center rounded-full transition-colors ${l.id === layer ? 'bg-[#F2F2F3] text-[#121214]' : 'border border-white/25'}`}>
+            <span className={`grid size-6 place-items-center rounded-full transition-colors ${l.id === layer ? 'bg-fg text-[#121214]' : 'border border-white/25'}`}>
               {l.id === layer && <RemixIcon name="check" className="size-4" />}
             </span>
           }
@@ -318,11 +318,11 @@ function ClimbSheet({ id, log, extra, pal }: { id: string; log: Mine | undefined
         <Chip id={id} pal={pal} h={40} />
         <span className="min-w-0 flex-1">
           <span className="block text-[17px] font-semibold">{wallName(id)}</span>
-          <span className="block text-[13px] text-[#9A99A2]">
+          <span className="block text-[13px] text-fg-muted">
             {sendsOf(id, extra)} sends this week · {statusText(log)}
           </span>
         </span>
-        <span className="flex shrink-0 flex-col items-center gap-1 text-[11px] font-medium text-[#9A99A2]">
+        <span className="flex shrink-0 flex-col items-center gap-1 text-[11px] font-medium text-fg-muted">
           <RemixIcon name="log" className="size-5 text-[#E4E3E8]" />
           Hold to log
         </span>
@@ -340,18 +340,18 @@ function DetailsSheet({ id, log, pal, onClose }: { id: string; log: Mine | undef
       <div className="flex items-center gap-3 px-5 pt-2">
         <Chip id={id} pal={pal} h={32} />
         <span className="flex-1 text-[17px] font-semibold">
-          {verb} <span className="font-normal text-[#9A99A2]">on {wallName(id)}</span>
+          {verb} <span className="font-normal text-fg-muted">on {wallName(id)}</span>
         </span>
-        <button type="button" data-details-done onClick={onClose} className="htm-glass htm-press relative cursor-pointer rounded-full px-4 py-2 text-[15px] font-semibold text-[#F2F2F3]">
+        <button type="button" data-details-done onClick={onClose} className="htm-glass htm-press relative cursor-pointer rounded-full px-4 py-2 text-[15px] font-semibold text-fg">
           Done
         </button>
       </div>
-      <div className="px-5 pt-2 pb-3 text-[13px] text-[#9A99A2]">Optional. Add what you like.</div>
+      <div className="px-5 pt-2 pb-3 text-[13px] text-fg-muted">Optional. Add what you like.</div>
       <div className="flex items-center justify-between border-t border-white/[0.08] px-5 py-3.5">
         <span className="text-[15px] font-medium">Rating</span>
         <span className="flex gap-2" data-rating>
           {[1, 2, 3, 4, 5].map((n) => (
-            <button key={n} type="button" aria-label={`${n} of 5`} onClick={() => setStars(n)} className={`htm-press size-6 cursor-pointer rounded-[8px] ${n <= stars ? 'bg-[#F2F2F3]' : 'border border-white/25 bg-white/[0.04]'}`} />
+            <button key={n} type="button" aria-label={`${n} of 5`} onClick={() => setStars(n)} className={`htm-press size-6 cursor-pointer rounded-[8px] ${n <= stars ? 'bg-fg' : 'border border-white/25 bg-white/[0.04]'}`} />
           ))}
         </span>
       </div>
@@ -359,18 +359,18 @@ function DetailsSheet({ id, log, pal, onClose }: { id: string; log: Mine | undef
         <span className="text-[15px] font-medium">Grade</span>
         <span className="flex rounded-full bg-black/25 p-1 text-[13px] font-medium" data-grade-vote>
           {['Softer', 'As set', 'Harder'].map((t, i) => (
-            <button key={t} type="button" onClick={() => setVote(i)} className={`cursor-pointer rounded-full px-3 py-1.5 transition-colors ${vote === i ? 'htm-glass relative text-[#F2F2F3]' : 'text-[#A9A8B0]'}`}>
+            <button key={t} type="button" onClick={() => setVote(i)} className={`cursor-pointer rounded-full px-3 py-1.5 transition-colors ${vote === i ? 'htm-glass relative text-fg' : 'text-fg-muted'}`}>
               {t}
             </button>
           ))}
         </span>
       </div>
       <label className="flex items-center gap-3 border-t border-white/[0.08] px-5 py-3.5">
-        <RemixIcon name="chat" className="size-5 text-[#9A99A2]" />
+        <RemixIcon name="chat" className="size-5 text-fg-muted" />
         <input placeholder="Add a comment" className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-[#77767E]" />
       </label>
       <div className="pb-2">
-        <Row title="Add beta video" sub="Your crew sees it" right={<RemixIcon name="videoAdd" className="size-5 text-[#9A99A2]" />} />
+        <Row title="Add beta video" sub="Your crew sees it" right={<RemixIcon name="videoAdd" className="size-5 text-fg-muted" />} />
       </div>
     </Sheet>
   );
@@ -388,11 +388,11 @@ function CrewSheet({ onTerritory }: { onTerritory: () => void }) {
             <span className="flex items-center gap-3">
               <Initials who={s.initials} />
               <span>
-                {s.name} sent {gradeOf(CLIMB.get(s.climbId)!)} <span className="text-[#9A99A2]">on {wallName(s.climbId)}</span>
+                {s.name} sent {gradeOf(CLIMB.get(s.climbId)!)} <span className="text-fg-muted">on {wallName(s.climbId)}</span>
               </span>
             </span>
           }
-          right={<span className="text-[13px] text-[#9A99A2] tabular-nums">{s.minutesAgo} min</span>}
+          right={<span className="text-[13px] text-fg-muted tabular-nums">{s.minutesAgo} min</span>}
         />
       ))}
       <Row data="territory" title="Territory" sub={`Your crew holds ${yourWalls} walls this week`} onClick={onTerritory} />
@@ -448,7 +448,7 @@ function YouSheet4({ option, pal, onClose }: { option: 'a' | 'b'; pal: PaletteId
               <div className="relative">
                 <span className="htm-numscreen" aria-hidden />
                 <span className="relative block text-[76px] leading-[0.86] font-semibold tracking-[-0.045em] tabular-nums">{ME.sendsThisMonth}</span>
-                <span className="relative mt-1.5 block text-[13px] font-medium text-[#B9B8C0]">sends this month</span>
+                <span className="relative mt-1.5 block text-[13px] font-medium text-fg-muted">sends this month</span>
               </div>
               <div className="w-[136px] pb-1">{weeks}</div>
             </div>
@@ -462,7 +462,7 @@ function YouSheet4({ option, pal, onClose }: { option: 'a' | 'b'; pal: PaletteId
               ).map(([n, l]) => (
                 <div key={l}>
                   <span className="block text-[22px] leading-tight font-semibold tabular-nums">{n}</span>
-                  <span className="block text-[12px] text-[#9A99A2]">{l}</span>
+                  <span className="block text-[12px] text-fg-muted">{l}</span>
                 </div>
               ))}
             </div>
@@ -474,23 +474,23 @@ function YouSheet4({ option, pal, onClose }: { option: 'a' | 'b'; pal: PaletteId
                 {ME.hardest}
               </span>
               <div className="flex-1">
-                <span className="block text-[13px] font-medium text-[#B9B8C0]">Hardest this month</span>
+                <span className="block text-[13px] font-medium text-fg-muted">Hardest this month</span>
                 <span className="mt-1 flex items-baseline gap-1.5">
                   <span className="text-[40px] leading-none font-semibold tracking-[-0.04em] tabular-nums">{ME.sendsThisMonth}</span>
-                  <span className="text-[13px] text-[#9A99A2]">sends</span>
+                  <span className="text-[13px] text-fg-muted">sends</span>
                   <span className="ml-2 text-[22px] leading-none font-semibold tabular-nums">{ME.walls}</span>
-                  <span className="text-[13px] text-[#9A99A2]">walls</span>
+                  <span className="text-[13px] text-fg-muted">walls</span>
                 </span>
               </div>
             </div>
             <div className="mt-4">{weeks}</div>
-            <div className="mt-1.5 flex justify-between text-[12px] text-[#9A99A2]">
+            <div className="mt-1.5 flex justify-between text-[12px] text-fg-muted">
               <span>8 weeks ago</span>
               <span className="text-[#E4E3E8]">This week, {ME.weeks[ME.weeks.length - 1]}</span>
             </div>
           </div>
         )}
-        <div data-helix-frame className="mx-5 mt-4 grid h-[96px] shrink-0 place-items-center rounded-[20px] border border-dashed border-white/15 px-6 text-center text-[12px] leading-snug text-[#9A99A2]">
+        <div data-helix-frame className="mx-5 mt-4 grid h-[96px] shrink-0 place-items-center rounded-[20px] border border-dashed border-white/15 px-6 text-center text-[12px] leading-snug text-fg-muted">
           Climber DNA. The 3D cable helix from profile/dna sits in this frame.
         </div>
         <div className="mt-2 min-h-0 flex-1 overflow-hidden">

@@ -110,7 +110,7 @@ export function ZoneCard({
               ].map(([n, k]) => (
                 <div key={k}>
                   <div className="text-[19px] leading-none font-semibold whitespace-nowrap tabular-nums">{n}</div>
-                  <div className="type-caption mt-1 text-[#9A99A2]">{k}</div>
+                  <div className="type-caption mt-1 text-fg-muted">{k}</div>
                 </div>
               ))}
             </div>
@@ -131,7 +131,7 @@ export function ZoneCard({
             onClick={() => (onClose(), onZone?.(wallId))}
           >
             <span className="flex-1">Show its climbs</span>
-            <RemixIcon name="arrowRightS" className="size-5 text-[#9A99A2]" />
+            <RemixIcon name="arrowRightS" className="size-5 text-fg-muted" />
           </button>
         </motion.div>
       </motion.div>

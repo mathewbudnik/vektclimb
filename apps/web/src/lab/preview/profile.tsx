@@ -17,7 +17,7 @@ export default function ProfilePreview() {
   const [{ user, session, detent }] = useState(read);
   const [open, setOpen] = useState(true);
   return (
-    <div data-profile-preview data-closed={!open || undefined} className="fixed inset-0 overflow-hidden bg-[#121214] text-[#F2F2F3]">
+    <div data-profile-preview data-closed={!open || undefined} className="fixed inset-0 overflow-hidden bg-[#121214] text-fg">
       {!open && (
         <div className="grid h-full place-items-center">
           <GlassTile name="reopen" onTap={() => setOpen(true)} className="type-label flex h-[44px] items-center rounded-full px-6">

@@ -122,7 +122,7 @@ export function BodyPage({ initial }: { initial: BodySize }) {
           }}
           aria-invalid={error?.field === which}
         />
-        <span aria-hidden className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-[15px] text-[#9A99A2]">
+        <span aria-hidden className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-[15px] text-fg-muted">
           cm
         </span>
       </span>

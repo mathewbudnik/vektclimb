@@ -73,7 +73,7 @@ export function TagForm({ start, builtin = false, label, onSave, remove }: { sta
               aria-label={TAG_COLOR_NAMES[c]}
               aria-pressed={d.color === c}
               onClick={() => setD({ ...d, color: c })}
-              className="size-11 cursor-pointer rounded-full p-1 ring-2 ring-transparent ring-inset aria-pressed:ring-[#F2F2F3]"
+              className="size-11 cursor-pointer rounded-full p-1 ring-2 ring-transparent ring-inset aria-pressed:ring-fg"
             >
               <span className="block size-full rounded-full" style={{ backgroundColor: c }} />
             </button>
@@ -91,7 +91,7 @@ export function TagForm({ start, builtin = false, label, onSave, remove }: { sta
               aria-label={TAG_ICON_NAMES[icon]}
               aria-pressed={d.icon === icon}
               onClick={() => setD({ ...d, icon })}
-              className="flex min-h-11 cursor-pointer items-center justify-center rounded-[12px] text-fg-muted aria-pressed:bg-[#F2F2F3] aria-pressed:text-[#121214]"
+              className="flex min-h-11 cursor-pointer items-center justify-center rounded-[12px] text-fg-muted aria-pressed:bg-fg aria-pressed:text-[#121214]"
             >
               <TagIconSvg icon={icon} className="size-6" />
             </button>
@@ -225,7 +225,7 @@ export function TagsScreen() {
                     {admin ? (
                       <button type="button" aria-label={`Edit ${t.name}`} onClick={() => { setEditing(t.id); setAdding(false); }} {...rowLight} className="vekt-glass-row flex min-h-14 w-full cursor-pointer items-center gap-3 px-4 py-2 text-left">
                         {face}
-                        <RemixIcon name="arrowRightS" className="size-5 text-[#6F6E76]" />
+                        <RemixIcon name="arrowRightS" className="size-5 text-fg-muted" />
                       </button>
                     ) : (
                       <div className="flex min-h-14 items-center gap-3 px-4 py-2">{face}</div>

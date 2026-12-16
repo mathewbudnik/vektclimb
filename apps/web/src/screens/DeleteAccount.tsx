@@ -11,7 +11,7 @@ export function DeleteAccountScreen() {
   let body;
   if (me.isPending)
     body = (
-      <p className="type-body text-[#9A99A2]" aria-busy="true">
+      <p className="type-body text-fg-muted" aria-busy="true">
         Loading
       </p>
     );

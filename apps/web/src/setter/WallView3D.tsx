@@ -199,10 +199,10 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, accent = null,
           shorter drawing (a climb's Location row) the wall reaches the corner, so they sit under it, clear of the pills. */}
       <div className={compact ? 'flex justify-end gap-2 px-4 pt-2' : 'absolute right-3 bottom-3 flex gap-2'}>
         {/* A bigger angle turns the drawing clockwise (map/camera.ts: mapTurns are 45° steps clockwise). */}
-        <GlassButton className="size-11 text-[#F2F2F3]" onClick={() => setTurn(turn - SNAP)} aria-label="Turn the wall left" title="Turn left">
+        <GlassButton className="size-11 text-fg" onClick={() => setTurn(turn - SNAP)} aria-label="Turn the wall left" title="Turn left">
           <RemixIcon name="anticlockwise" className="size-[22px]" />
         </GlassButton>
-        <GlassButton className="size-11 text-[#F2F2F3]" onClick={() => setTurn(turn + SNAP)} aria-label="Turn the wall right" title="Turn right">
+        <GlassButton className="size-11 text-fg" onClick={() => setTurn(turn + SNAP)} aria-label="Turn the wall right" title="Turn right">
           <RemixIcon name="clockwise" className="size-[22px]" />
         </GlassButton>
       </div>

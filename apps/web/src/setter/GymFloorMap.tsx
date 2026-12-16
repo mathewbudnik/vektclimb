@@ -518,14 +518,14 @@ function PlanFloorMap({ floor, slug, colors, label, nameOf, onWall, picked, sele
       </div>
       <div className="absolute right-3 bottom-3 flex gap-2">
         {away && (
-          <GlassButton aria-label="Whole gym" onClick={() => handle.tween(homeCam, { duration: reduced ? 0 : 0.35, ease: 'power2.inOut' })} className="size-11 text-[#F2F2F3]">
+          <GlassButton aria-label="Whole gym" onClick={() => handle.tween(homeCam, { duration: reduced ? 0 : 0.35, ease: 'power2.inOut' })} className="size-11 text-fg">
             <RemixIcon name="fit" className="size-[22px]" />
           </GlassButton>
         )}
-        <GlassButton aria-label="Zoom out" onClick={() => zoom(1 / 1.4)} className="size-11 text-[#F2F2F3]">
+        <GlassButton aria-label="Zoom out" onClick={() => zoom(1 / 1.4)} className="size-11 text-fg">
           <RemixIcon name="subtract" className="size-[22px]" />
         </GlassButton>
-        <GlassButton aria-label="Zoom in" onClick={() => zoom(1.4)} className="size-11 text-[#F2F2F3]">
+        <GlassButton aria-label="Zoom in" onClick={() => zoom(1.4)} className="size-11 text-fg">
           <RemixIcon name="add" className="size-[22px]" />
         </GlassButton>
       </div>
@@ -709,7 +709,7 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
               style={{ left: at[0], top: at[1], textShadow: HALO, zIndex: id === selectedWallId ? 6 : 5, opacity: anyLit && !litIds.has(id) ? 0.45 : 1 }}
             >
               {litIds.has(id) && anyLit ? (
-                <span data-lit-name className="flex items-center gap-1 rounded-full bg-[#F2F2F3] px-2 py-[3px] text-[12px] font-semibold text-[#121214]" style={{ textShadow: 'none', boxShadow: '0 1px 6px rgb(0 0 0 / 0.6)' }}>
+                <span data-lit-name className="flex items-center gap-1 rounded-full bg-fg px-2 py-[3px] text-[12px] font-semibold text-[#121214]" style={{ textShadow: 'none', boxShadow: '0 1px 6px rgb(0 0 0 / 0.6)' }}>
                   {on && !selectedWallId && <RemixIcon name="check" className="size-[13px]" />}
                   {short ? shortName(nameOf(wall.name)) : nameOf(wall.name)}
                 </span>
@@ -719,7 +719,7 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
                 </span>
               )}
               {lines > 1 && who && <span data-who-line className="mt-[3px] text-[12px] font-semibold" style={{ color: ACCENT }}>{who}</span>}
-              {lines > 1 && !who && <span className="mt-[3px] text-[10px] text-[#9A99A2]">{wall.setDate == null ? 'Nothing up' : shortDate(wall.setDate)}</span>}
+              {lines > 1 && !who && <span className="mt-[3px] text-[10px] text-fg-muted">{wall.setDate == null ? 'Nothing up' : shortDate(wall.setDate)}</span>}
               {lines > 2 && !who && wall.setDate != null && age != null && (
                 <span data-age-line className="mt-[2px] text-[10px] font-semibold" style={{ color: TONE_INK[ageToneOf?.(id, age) ?? 'none'] }}>
                   {ageLine(wall.setDate, now)}
@@ -773,7 +773,7 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
             exit={{ opacity: 0, transition: { duration: reduced ? 0 : 0.1 } }}
             transition={{ duration: reduced ? 0 : 0.25 }}
           >
-            <GlassButton data-control="whole-gym" aria-label="Whole gym" onClick={() => api.current?.home()} className="size-11 text-[#F2F2F3]">
+            <GlassButton data-control="whole-gym" aria-label="Whole gym" onClick={() => api.current?.home()} className="size-11 text-fg">
               <RemixIcon name="fit" className="size-[22px]" />
             </GlassButton>
           </motion.div>

@@ -59,7 +59,7 @@ export function WallForm({ edit, name, angle, symmetric, angleLocked, busy, erro
             />
             <span aria-hidden="true" className="text-[17px]">°</span>
           </div>
-          <p id={helpId} className="px-1 text-[13px] leading-[1.35] text-[#9A99A2]">How far the wall leans past vertical. It can't change once the wall is published.</p>
+          <p id={helpId} className="px-1 text-[13px] leading-[1.35] text-fg-muted">How far the wall leans past vertical. It can't change once the wall is published.</p>
         </div>
         <SheetRows>
           <SwitchRow label="The holds are mirrored left to right" on={symmetric} onToggle={onSymmetric} data="mirrored" />

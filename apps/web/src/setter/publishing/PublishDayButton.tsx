@@ -39,7 +39,7 @@ export function PublishDayButton({ slug, date, day }: Props) {
       )}
       {line && (
         // A way to the fix list, not a third button beside Publish day: words and a chevron (owner 2026-12-15, hierarchy).
-        <Link to="/setter/$gym/fix/$date" params={{ gym: slug, date }} className={`inline-flex min-h-11 items-center gap-0.5 text-[15px] font-semibold ${line.urgent ? 'text-ink-vermilion-text' : 'text-[#A9A8B0]'}`}>
+        <Link to="/setter/$gym/fix/$date" params={{ gym: slug, date }} className={`inline-flex min-h-11 items-center gap-0.5 text-[15px] font-semibold ${line.urgent ? 'text-ink-vermilion-text' : 'text-fg-muted'}`}>
           {line.text}
           <RemixIcon name="arrowRightS" className="size-5" />
         </Link>

@@ -179,7 +179,7 @@ export function WallsAdminScreen() {
               {vekt && w.editable && w.retiredAt == null && (
                 <Link to="/setter/$gym/walls/$wall/line" params={{ gym: slug, wall: w.id }} {...rowLight} className={actionRow}>
                   <span className="flex-1">Edit line</span>
-                  <RemixIcon name="arrowRightS" className="size-5 text-[#6F6E76]" />
+                  <RemixIcon name="arrowRightS" className="size-5 text-fg-muted" />
                 </Link>
               )}
               {w.retiredAt == null && (

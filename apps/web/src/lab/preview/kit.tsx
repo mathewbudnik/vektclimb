@@ -60,7 +60,7 @@ export default function KitPreview() {
           <GradeChip grade="V4" colour={TEAL} size="lg" className="mr-2 -translate-y-[3px] align-middle" />
           Teal
         </h2>
-        <p className="mt-1 text-[15px] text-[#9A99A2]">Pearl · set 12 days ago</p>
+        <p className="mt-1 text-[15px] text-fg-muted">Pearl · set 12 days ago</p>
       </div>
       <div className="flex gap-2 pt-1">
         <SheetHeadButton name="more" icon="dotsThree" label="More" forced={menu ? 'down' : undefined} onTap={(el) => setMenu(boxOf(el))} />
@@ -139,7 +139,7 @@ export default function KitPreview() {
         <div className="flex gap-3 py-3 pr-2 pl-4">
           <AvatarChip name="Jo Park" size="sm" />
           <p className="min-w-0 flex-1 text-[15px] leading-[1.4]">
-            <span className="font-semibold">Jo Park</span> <span className="text-[13px] text-[#9A99A2]">2h</span>
+            <span className="font-semibold">Jo Park</span> <span className="text-[13px] text-fg-muted">2h</span>
             <br />
             The heel on the arete goes.
           </p>
@@ -159,22 +159,22 @@ export default function KitPreview() {
   );
 
   return (
-    <div data-kit-preview data-kit-closed={!open || undefined} data-kit-tapped={tapped ?? undefined} className="fixed inset-0 overflow-hidden bg-[#121214] text-[#F2F2F3]">
+    <div data-kit-preview data-kit-closed={!open || undefined} data-kit-tapped={tapped ?? undefined} className="fixed inset-0 overflow-hidden bg-[#121214] text-fg">
       <div className="px-5 pt-[max(20px,env(safe-area-inset-top))]">
         <div className="flex items-start justify-between gap-3">
           <p className="type-caption text-[#8E8D95]">Type scale</p>
           <div className="flex gap-2">
             {/* Glass around a control that is already a button (the setter shell's header buttons): the click stays the button's. */}
             <Glass data-kit-glass="wrapped" className="grid size-11 place-items-center rounded-full">
-              <button type="button" aria-label="Notifications" className="grid size-11 place-items-center text-[#F2F2F3]" onClick={() => setTapped('wrapped')}>
+              <button type="button" aria-label="Notifications" className="grid size-11 place-items-center text-fg" onClick={() => setTapped('wrapped')}>
                 <RemixIcon name="bell" className="size-5" />
               </button>
             </Glass>
-            <GlassButton aria-label="Layers" data-kit-button="round" className="size-11 text-[#F2F2F3]" onClick={(e) => setLayersMenu(boxOf(e.currentTarget))}>
+            <GlassButton aria-label="Layers" data-kit-button="round" className="size-11 text-fg" onClick={(e) => setLayersMenu(boxOf(e.currentTarget))}>
               <RemixIcon name="sections" className="size-5" />
             </GlassButton>
             {/* An icon and a label. Not the dock's You pill: its avatar is the dock's own look, not AvatarChip. */}
-            <GlassButton shape="capsule" data-kit-button="capsule" className="h-11 gap-2 pr-4 pl-3 text-[15px] font-semibold text-[#F2F2F3]" onClick={() => setTapped('pill')}>
+            <GlassButton shape="capsule" data-kit-button="capsule" className="h-11 gap-2 pr-4 pl-3 text-[15px] font-semibold text-fg" onClick={() => setTapped('pill')}>
               <RemixIcon name="filter" className="size-5" />
               Filter
             </GlassButton>
@@ -184,11 +184,11 @@ export default function KitPreview() {
         <div className="mt-2 flex items-end gap-6">
           <div>
             <div className="type-number">27</div>
-            <div className="type-caption mt-1.5 text-[#9A99A2]">Sends this month</div>
+            <div className="type-caption mt-1.5 text-fg-muted">Sends this month</div>
           </div>
           <div>
             <div className="type-number">V6</div>
-            <div className="type-caption mt-1.5 text-[#9A99A2]">Hardest</div>
+            <div className="type-caption mt-1.5 text-fg-muted">Hardest</div>
           </div>
         </div>
         <p className="type-body mt-3">One layer at a time, over the walls.</p>

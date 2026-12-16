@@ -14,7 +14,7 @@ export default function SocialPreview() {
   const [open, setOpen] = useState(true);
   const close = () => setOpen(false);
   return (
-    <div data-social-preview={which} data-preview-closed={!open || undefined} className="fixed inset-0 overflow-hidden bg-[#121214] text-[#F2F2F3]">
+    <div data-social-preview={which} data-preview-closed={!open || undefined} className="fixed inset-0 overflow-hidden bg-[#121214] text-fg">
       <div data-preview-backdrop aria-hidden="true" className="absolute inset-0 bg-cover bg-top" style={{ backgroundImage: 'url(/__preview-map.jpg)' }} />
       <AnimatePresence>{open && (which === 'projects' ? <ProjectsSheet key="projects" list={list} onClose={close} /> : <FeedSheet key="feed" onClose={close} />)}</AnimatePresence>
     </div>

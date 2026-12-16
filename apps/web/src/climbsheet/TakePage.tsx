@@ -20,8 +20,8 @@ import { Caption } from '../feed/glass/parts';
 import { OnboardingPill } from './pages';
 import { averageLine, starsText, takeLine, takeMode, voteNote, votesText, WAIT_MS, WAIT_TRIES } from './take';
 
-const QUIET = 'text-[15px] text-[#9A99A2]';
-const NOTE = 'px-8 pt-2 text-[13px] text-[#9A99A2]';
+const QUIET = 'text-[15px] text-fg-muted';
+const NOTE = 'px-8 pt-2 text-[13px] text-fg-muted';
 
 type Props = {
   climbId: string;
@@ -60,7 +60,7 @@ export function TakePage({ climbId, page, offline, signedIn, canLog, sentHere, g
       <Caption first>Climbers’ rating</Caption>
       <div className="mt-5 flex min-h-[25px] items-center gap-3 px-8">
         {page?.crowdStars && <RatingStars kind="b" value={page.crowdStars.average} count={page.crowdStars.count} colour={accent} />}
-        <p data-take-average className="text-[13px] text-[#9A99A2]">
+        <p data-take-average className="text-[13px] text-fg-muted">
           {averageLine(page?.crowdStars)}
         </p>
       </div>

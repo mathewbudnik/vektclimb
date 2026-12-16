@@ -48,7 +48,7 @@ export function ManageScreen() {
                   <div key={r.to}>
                     <Link to={`/setter/${slug}/${r.to}`} {...rowLight} className="vekt-glass-row flex min-h-[50px] items-center justify-between gap-3 px-4 text-[16px]">
                       {r.label}
-                      <RemixIcon name="arrowRightS" className="size-5 text-[#6F6E76]" />
+                      <RemixIcon name="arrowRightS" className="size-5 text-fg-muted" />
                     </Link>
                   </div>
                 ))}

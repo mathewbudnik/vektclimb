@@ -92,7 +92,7 @@ function TabBar({ sections }: { sections: Section[] }) {
                 data-setter-tab={s.id}
                 aria-current={s.active ? 'page' : undefined}
                 onPointerDown={() => pressFeedback('tick')}
-                className={`relative flex h-[50px] flex-col items-center justify-center gap-1 rounded-[24px] ${s.active ? 'font-semibold text-fg' : 'font-medium text-[#A9A8B0]'}`}
+                className={`relative flex h-[50px] flex-col items-center justify-center gap-1 rounded-[24px] ${s.active ? 'font-semibold text-fg' : 'font-medium text-fg-muted'}`}
               >
                 {s.active && <motion.span layoutId="setter-tab" aria-hidden="true" className="absolute inset-0 rounded-[24px] bg-white/[0.13]" transition={reduced ? { duration: 0 } : TAB_SLIDE} />}
                 <RemixIcon name={s.icon} filled={s.active} className="relative size-6" />
@@ -140,7 +140,7 @@ function AccountMenu({ gym }: { gym: Props['gym'] }) {
         className="h-11 min-w-0 max-w-[62vw] gap-1 pr-3 pl-4 text-[16px] font-semibold"
       >
         <span className="truncate">{gym?.name ?? 'VEKT setter'}</span>
-        <RemixIcon name="caretDown" className="size-[18px] shrink-0 text-[#A9A8B0]" />
+        <RemixIcon name="caretDown" className="size-[18px] shrink-0 text-fg-muted" />
       </GlassButton>
       <AnimatePresence>
         {from && (

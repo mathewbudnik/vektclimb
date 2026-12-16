@@ -221,7 +221,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
         <h2 className="flex items-center gap-2 text-[20px] leading-tight font-[800]">
           <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} className="inline-flex min-h-11 items-center gap-0.5">
             {wall.name}
-            <RemixIcon name="arrowRightS" className="size-5 text-[#6F6E76]" />
+            <RemixIcon name="arrowRightS" className="size-5 text-fg-muted" />
           </Link>
           <span className="rounded-full bg-white/[0.1] px-2 text-[12px] font-semibold">Live</span>
           <AgeChip ageDays={wall.ageDays} rotationWeeks={wall.rotationWeeks} limitWeeks={wall.limitWeeks} where="board" />
@@ -242,7 +242,7 @@ export function WallBoard({ day, wall, slug, admin, busy, highlighted, warned, r
         <h2 className="text-[20px] leading-tight font-[800]">
           <Link to="/setter/$gym/wall/$wall" params={{ gym: slug, wall: wall.id }} search={{ set: wall.set!.id }} className="inline-flex min-h-11 items-center gap-0.5">
             {wall.name}
-            <RemixIcon name="arrowRightS" className="size-5 text-[#6F6E76]" />
+            <RemixIcon name="arrowRightS" className="size-5 text-fg-muted" />
           </Link>
           <AgeChip ageDays={wall.ageDays} rotationWeeks={wall.rotationWeeks} limitWeeks={wall.limitWeeks} where="board" />
         </h2>

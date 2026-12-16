@@ -91,7 +91,7 @@ function useListRows(climbId: string, feel?: () => void) {
 /** The glass sheet's rows (the climb sheet's Add to a list page): a pick list of your lists, then the new-list field. */
 function GlassListRows({ climbId }: { climbId: string }) {
   const { q, lists, pending, error, name, setName, creating, nameId, toggle, create } = useListRows(climbId, () => haptic('commit'));
-  const quiet = 'px-5 pt-2 text-[15px] text-[#9A99A2]';
+  const quiet = 'px-5 pt-2 text-[15px] text-fg-muted';
   let body;
   if (q.isPending)
     body = (

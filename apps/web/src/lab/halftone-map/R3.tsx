@@ -160,7 +160,7 @@ export function R3Hud(p: R3HudProps) {
               type="button"
               data-control="gym"
               onClick={() => setPanel(nav === 'c' ? (panel === 'menu' ? 'none' : 'menu') : panel === 'gym' ? 'none' : 'gym')}
-              className="pointer-events-auto flex cursor-pointer items-center gap-1 text-[21px] font-medium tracking-[-0.01em] text-[#F2F2F3]"
+              className="pointer-events-auto flex cursor-pointer items-center gap-1 text-[21px] font-medium tracking-[-0.01em] text-fg"
             >
               Silver Street
               <RemixIcon name="caretDown" className="size-4 text-[#8A8993]" />
@@ -243,11 +243,11 @@ function LayersList({ layer, pick }: { layer: Layer; pick: (l: Layer) => void })
           <Row
             key={l.id}
             data={`layer-${l.id}`}
-            title={<span className={l.id === layer ? 'text-[#F2F2F3]' : 'text-[#D9D8DE]'}>{l.name}</span>}
+            title={<span className={l.id === layer ? 'text-fg' : 'text-[#D9D8DE]'}>{l.name}</span>}
             sub={l.summary}
             onClick={() => pick(l.id)}
             right={
-              <span className={`grid size-6 place-items-center rounded-full ${l.id === layer ? 'bg-[#F2F2F3] text-[#121214]' : 'border border-white/20'}`}>
+              <span className={`grid size-6 place-items-center rounded-full ${l.id === layer ? 'bg-fg text-[#121214]' : 'border border-white/20'}`}>
                 {l.id === layer && <RemixIcon name="check" className="size-4" />}
               </span>
             }
@@ -279,14 +279,14 @@ function GymList({ onClose }: { onClose: () => void }) {
       <span className="htm-dotband pointer-events-none absolute inset-x-0 top-0 h-9" aria-hidden />
       <div className="relative pt-2">
         {GYMS.map((g) => (
-          <Row key={g.name} data={`gym-${g.name}`} title={g.name} sub={g.sub} onClick={onClose} right={g.here ? <RemixIcon name="check" className="size-5 text-[#F2F2F3]" /> : <span />} />
+          <Row key={g.name} data={`gym-${g.name}`} title={g.name} sub={g.sub} onClick={onClose} right={g.here ? <RemixIcon name="check" className="size-5 text-fg" /> : <span />} />
         ))}
       </div>
       <div className="relative flex items-center justify-between border-t border-white/[0.07] px-5 py-3 text-[13px]">
         <span className="text-[#8A8993]">At Katy</span>
         <span className="flex gap-4 font-medium" data-discipline>
           {(['Boulders', 'Ropes'] as const).map((d, i) => (
-            <button key={d} type="button" onClick={() => setRopes(i === 1)} className={`cursor-pointer ${ropes === (i === 1) ? 'text-[#F2F2F3] underline decoration-white/40 underline-offset-4' : 'text-[#8A8993]'}`}>
+            <button key={d} type="button" onClick={() => setRopes(i === 1)} className={`cursor-pointer ${ropes === (i === 1) ? 'text-fg underline decoration-white/40 underline-offset-4' : 'text-[#8A8993]'}`}>
               {d}
             </button>
           ))}
@@ -349,7 +349,7 @@ function Radial() {
             <span className={`vekt-glass grid size-14 place-items-center rounded-full ${i === 2 ? 'ring-2 ring-white/70' : ''}`}>
               <RemixIcon name={it.icon} className="size-6" />
             </span>
-            <span className="text-[13px] font-medium text-[#F2F2F3]">{it.name}</span>
+            <span className="text-[13px] font-medium text-fg">{it.name}</span>
           </motion.div>
         );
       })}
@@ -406,7 +406,7 @@ function DetailsSheet({ id, log, onClose }: { id: string; log: Mine | undefined;
             {verb} {gradeOf(c)}
             <span className="ml-2 text-[13px] font-normal text-[#8A8993]">logged</span>
           </span>
-          <button type="button" data-details-done onClick={onClose} className="cursor-pointer px-2 py-2 text-[15px] font-semibold text-[#F2F2F3]">
+          <button type="button" data-details-done onClick={onClose} className="cursor-pointer px-2 py-2 text-[15px] font-semibold text-fg">
             Done
           </button>
         </div>
@@ -420,7 +420,7 @@ function DetailsSheet({ id, log, onClose }: { id: string; log: Mine | undefined;
                 type="button"
                 aria-label={`${n} of 5`}
                 onClick={() => setStars(n)}
-                className={`size-6 cursor-pointer rounded-full ${n <= stars ? 'bg-[#F2F2F3]' : 'htm-dotfill border border-white/20'}`}
+                className={`size-6 cursor-pointer rounded-full ${n <= stars ? 'bg-fg' : 'htm-dotfill border border-white/20'}`}
               />
             ))}
           </span>
@@ -429,7 +429,7 @@ function DetailsSheet({ id, log, onClose }: { id: string; log: Mine | undefined;
           <span className="text-[15px] font-medium">Grade</span>
           <span className="flex rounded-full bg-white/[0.06] p-1 text-[13px] font-medium" data-grade-vote>
             {['Softer', 'As set', 'Harder'].map((t, i) => (
-              <button key={t} type="button" onClick={() => setVote(i)} className={`cursor-pointer rounded-full px-3 py-1.5 ${vote === i ? 'bg-[#F2F2F3] text-[#121214]' : 'text-[#B9B8C0]'}`}>
+              <button key={t} type="button" onClick={() => setVote(i)} className={`cursor-pointer rounded-full px-3 py-1.5 ${vote === i ? 'bg-fg text-[#121214]' : 'text-fg-muted'}`}>
                 {t}
               </button>
             ))}

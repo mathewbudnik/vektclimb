@@ -124,7 +124,7 @@ const Mark = memo(function Mark({ climb, wallId, x, y, d, hit, log, pulse, hot, 
     <span data-mark className="relative grid place-items-center rounded-full" style={{ width: size, height: size, ...style }}>
       {detail && <span className="text-[9.5px] leading-none font-semibold tabular-nums">{gradeOf(climb)}</span>}
       {state === 'flashed' && d >= 12 && (
-        <span className="absolute grid place-items-center rounded-full bg-[#F2F2F3] text-[#121214]" style={{ width: d * 0.5, height: d * 0.5, right: -d * 0.16, top: -d * 0.16 }}>
+        <span className="absolute grid place-items-center rounded-full bg-fg text-[#121214]" style={{ width: d * 0.5, height: d * 0.5, right: -d * 0.16, top: -d * 0.16 }}>
           <RemixIcon name="flash" className="size-[72%]" />
         </span>
       )}

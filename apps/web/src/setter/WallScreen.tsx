@@ -353,7 +353,7 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
                   className="vekt-glass ml-0.5 inline-flex min-h-9 items-center gap-0.5 rounded-full pr-2 pl-3 text-[13px] font-semibold active:!bg-[var(--gk-fill-press)]"
                 >
                   {setDay(shown.setDate)}
-                  <RemixIcon name="arrowRightS" className="size-4 text-[#9A99A2]" />
+                  <RemixIcon name="arrowRightS" className="size-4 text-fg-muted" />
                 </Link>
               </>
             ) : (

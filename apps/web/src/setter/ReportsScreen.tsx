@@ -404,7 +404,7 @@ export function ReportsScreen() {
               replace
               activeOptions={{ exact: true, includeSearch: true }}
               aria-current={tab === t.tab ? 'page' : undefined}
-              className="vekt-glass inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-[15px] font-semibold active:!bg-[var(--gk-fill-press)] aria-[current=page]:!bg-[#F2F2F3] aria-[current=page]:!text-[#121214]"
+              className="vekt-glass inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-[15px] font-semibold active:!bg-[var(--gk-fill-press)] aria-[current=page]:!bg-fg aria-[current=page]:!text-[#121214]"
             >
               {t.label}
             </Link>

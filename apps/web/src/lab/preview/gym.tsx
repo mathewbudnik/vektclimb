@@ -11,7 +11,7 @@ export default function GymSheetPreview() {
   const [slug] = useState(startSlug);
   const [wall, setWall] = useState<string | null>(null);
   return (
-    <div data-gym-preview data-gym-closed={!open || undefined} data-gym-wall={wall ?? undefined} className="fixed inset-0 overflow-hidden bg-[#121214] text-[#F2F2F3]">
+    <div data-gym-preview data-gym-closed={!open || undefined} data-gym-wall={wall ?? undefined} className="fixed inset-0 overflow-hidden bg-[#121214] text-fg">
       {!open && (
         <button type="button" onClick={() => setOpen(true)} className="type-label m-5 text-[#C9C8CE]">
           Open the gym sheet

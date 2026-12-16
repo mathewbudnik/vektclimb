@@ -113,10 +113,10 @@ export function SendGauge({
         <span className={`${compact ? 'text-[40px]' : 'text-[64px]'} leading-[0.82] font-semibold tracking-[-0.05em] text-fg tabular-nums`}>
           {xp > 0 ? counting ? <CountUp to={xp} prefix="+" run={moving} delay={0} duration={levelUp ? 1.4 : 0.8} ease={EASE_WITH_HELIX} /> : '+0' : '0'}
         </span>
-        <span className="text-[11px] font-semibold tracking-[0.14em] text-yours uppercase">XP this send</span>
+        <span className="text-[11px] font-semibold text-yours">XP this send</span>
       </div>
       <div data-tick-level="" className={`flex flex-col gap-2 ${compact ? '' : 'items-end'}`}>
-        <span className="text-[11px] font-semibold tracking-[0.14em] text-fg-muted uppercase">Level</span>
+        <span className="text-[11px] font-semibold text-fg-muted">Level</span>
         <motion.span
           key={level}
           className={`inline-block ${compact ? 'text-[36px]' : 'text-[48px]'} leading-[0.82] font-semibold text-fg tabular-nums`}

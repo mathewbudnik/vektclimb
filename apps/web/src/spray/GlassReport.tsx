@@ -70,7 +70,7 @@ export function GlassReport({ target, onDone, onSent }: { target: SprayReportTar
       {reason === 'other' && (
         <div className="mx-4 mt-3">
           <textarea aria-label="Note" value={note} maxLength={REPORT_NOTE_MAX} rows={3} onChange={(e) => setNote(e.target.value)} placeholder="What happened? (optional)" className={`${FIELD} resize-none py-3 leading-[1.4]`} />
-          <p className="type-caption pr-1 text-right text-[#9A99A2] tabular-nums">
+          <p className="type-caption pr-1 text-right text-fg-muted tabular-nums">
             {note.length}/{REPORT_NOTE_MAX}
           </p>
         </div>

@@ -22,7 +22,7 @@ export default function AccountPreview() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
   return (
-    <div data-account-preview data-account-closed={!open || undefined} className="fixed inset-0 overflow-hidden bg-[#121214] text-[#F2F2F3]">
+    <div data-account-preview data-account-closed={!open || undefined} className="fixed inset-0 overflow-hidden bg-[#121214] text-fg">
       {q.get('bg') === '1' && <div aria-hidden className="absolute inset-0 bg-cover bg-top" style={{ backgroundImage: 'url(/__account-bg.png)' }} />}
       <AnimatePresence>
         {open && (which === 'inbox' ? <InboxSheet key="inbox" onClose={() => setOpen(false)} /> : <SettingsSheet key="settings" onClose={() => setOpen(false)} />)}

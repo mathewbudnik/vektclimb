@@ -14,8 +14,8 @@ export function Pick({ title, summary, open, onToggle, data, children }: { title
       <SheetRows>
         <button type="button" data-row={data} aria-expanded={open} onClick={onToggle} {...rowLight} className="vekt-glass-row flex h-[50px] w-full cursor-pointer items-center gap-3 px-4 text-left active:bg-white/[0.05]">
           <span className="shrink-0 text-[16px]">{title}</span>
-          <span className="min-w-0 flex-1 truncate text-right text-[15px] text-[#9A99A2]">{summary}</span>
-          <RemixIcon name="arrowRightS" className={`size-5 shrink-0 text-[#6F6E76] motion-safe:transition-transform motion-safe:duration-200 ${open ? 'rotate-90' : ''}`} />
+          <span className="min-w-0 flex-1 truncate text-right text-[15px] text-fg-muted">{summary}</span>
+          <RemixIcon name="arrowRightS" className={`size-5 shrink-0 text-fg-muted motion-safe:transition-transform motion-safe:duration-200 ${open ? 'rotate-90' : ''}`} />
         </button>
         {open && children}
       </SheetRows>
@@ -33,14 +33,14 @@ export function SelectRow({ label, value, options, onChange, data, attrs }: { la
   return (
     <label data-row={data} className="flex h-[50px] cursor-pointer items-center gap-3 px-4">
       <span className="flex-1 text-[16px]">{label}</span>
-      <select aria-label={label} {...attrs} value={value} onChange={(e) => onChange(e.target.value)} className="max-w-[60%] cursor-pointer appearance-none rounded-md bg-transparent text-right text-[15px] text-[#9A99A2] outline-none focus-visible:ring-2 focus-visible:ring-white/40">
+      <select aria-label={label} {...attrs} value={value} onChange={(e) => onChange(e.target.value)} className="max-w-[60%] cursor-pointer appearance-none rounded-md bg-transparent text-right text-[15px] text-fg-muted outline-none focus-visible:ring-2 focus-visible:ring-white/40">
         {options.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
           </option>
         ))}
       </select>
-      <RemixIcon name="caretDown" className="size-4 shrink-0 text-[#6F6E76]" />
+      <RemixIcon name="caretDown" className="size-4 shrink-0 text-fg-muted" />
     </label>
   );
 }
@@ -65,7 +65,7 @@ export function GlassWhen({ value, onChange, min, max }: { value: LogWhen; onCha
         {/* The native date input lies over the whole row, transparent, so the row taps it (as LogWhenPicker's chip). */}
         <label data-row="when-pick" className="vekt-glass-row relative flex h-[50px] cursor-pointer items-center gap-3 px-4">
           <span className="flex-1 text-[16px]">{picked ? whenLabel(value) : 'Another day'}</span>
-          <span className={`grid size-[22px] place-items-center rounded-full ${picked ? 'bg-[#F2F2F3] text-[#121214]' : 'border border-white/25'}`}>{picked && <RemixIcon name="check" className="size-4" />}</span>
+          <span className={`grid size-[22px] place-items-center rounded-full ${picked ? 'bg-fg text-[#121214]' : 'border border-white/25'}`}>{picked && <RemixIcon name="check" className="size-4" />}</span>
           <input
             type="date"
             data-log-when="pick"
@@ -115,13 +115,13 @@ export function LinkRow({ href, go, title, sub, value, leading, data }: { href: 
       {sub ? (
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[16px]">{title}</span>
-          <span className="block text-[13px] text-[#9A99A2]">{sub}</span>
+          <span className="block text-[13px] text-fg-muted">{sub}</span>
         </span>
       ) : (
         <span className="min-w-0 flex-1 truncate text-[16px]">{title}</span>
       )}
-      {value !== undefined && <span className="shrink-0 text-[15px] text-[#9A99A2] tabular-nums">{value}</span>}
-      <RemixIcon name="arrowRightS" className="size-5 shrink-0 text-[#6F6E76]" />
+      {value !== undefined && <span className="shrink-0 text-[15px] text-fg-muted tabular-nums">{value}</span>}
+      <RemixIcon name="arrowRightS" className="size-5 shrink-0 text-fg-muted" />
     </a>
   );
 }
