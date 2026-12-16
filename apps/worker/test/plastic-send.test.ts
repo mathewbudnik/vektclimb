@@ -244,8 +244,8 @@ describe('the owner endpoints', () => {
     expect(p.walls[0]).toMatchObject({ vektWallId: 'sst-w4494', plasticWallName: 'Zone 8', liveWallSetId: LIVE_SET, setName: 'Nov 18 Set', refused: null, sent: null });
     // Pins set straight in the table carry no stretch or place, so the two come in id order here.
     expect([...p.walls[0].climbs].sort((a: { grade: string }, b: { grade: string }) => a.grade.localeCompare(b.grade))).toEqual([
-      { colour: 'Green', hex: '#22aa44', grade: 'V0', dot: true },
-      { colour: 'Green', hex: '#22aa44', grade: 'V3', dot: true },
+      { colour: 'Green', hex: '#22aa44', hex2: null, grade: 'V0', dot: true },
+      { colour: 'Green', hex: '#22aa44', hex2: null, grade: 'V3', dot: true },
     ]);
     expect(p.walls[0].skipped).toEqual([{ text: 'Green V5', reason: 'not taken yet (no spot, no setter)' }]);
     expect(fake.mutations()).toHaveLength(0);

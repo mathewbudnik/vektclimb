@@ -23,6 +23,7 @@ import { SpreadChart } from './SpreadChart';
 import { GymFloorMap } from './GymFloorMap';
 import { expectedOf, targetsFor } from './targets';
 import { notYoursLine } from './wallList';
+import { PlasticSendLink } from './plastic/PlasticSendLink';
 import { PublishDayButton } from './publishing/PublishDayButton';
 
 /** The day's planned climbs per grade, for the header chart. */
@@ -190,6 +191,7 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
             />
           )}
           <PublishDayButton slug={slug} date={day.date} day={day} />
+          <PlasticSendLink slug={slug} day={day} />
           <SpreadChart planned={planned} expected={ropeDay ? null : expectedOf(targetsFor(null, day.targets), planned)} compact kind={ropeDay ? 'rope' : 'boulder'} />
           {/* Filters fold away so the walls come first; the summary says what is on. */}
           <details className="group rounded-[14px] bg-white/[0.06] px-4" open={isFiltering(filter)}>

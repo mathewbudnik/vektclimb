@@ -11,7 +11,8 @@ export const PlasticSendWallSchema = z.object({
   liveWallSetId: z.string().nullable(), // the wall's live Plastic set now; a send is refused when it moved
   setName: z.string(), // "Dec 15 Set"
   refused: z.string().nullable(), // why this wall can't be sent at all
-  climbs: z.array(z.object({ colour: z.string(), hex: z.string().nullable(), grade: z.string(), dot: z.boolean() })), // along the wall
+  // along the wall; colour is Plastic's name, hex/hex2 the VEKT colour's paint
+  climbs: z.array(z.object({ colour: z.string(), hex: z.string().nullable(), hex2: z.string().nullable(), grade: z.string(), dot: z.boolean() })),
   skipped: z.array(z.object({ text: z.string(), reason: z.string() })), // taken climbs, and the bank, that won't be sent
   sent: z
     .object({

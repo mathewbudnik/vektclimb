@@ -101,12 +101,11 @@ function wallView(day: SetterDay, plan: WallPlan, rec: SendRecord | null): Plast
   const wall = day.walls.find((w) => w.id === plan.vektWallId)!;
   const climbOf = new Map((wall.set?.climbs ?? []).map((c) => [c.id, c]));
   const colourOf = new Map(day.colors.map((c) => [c.id, c]));
-  const textOf = (id: string) => {
+  const vektColour = (id: string) => {
     const c = climbOf.get(id);
-    const colour = c?.colorId ? colourOf.get(c.colorId) : undefined;
-    return `${colour?.name ?? 'No colour'} ${c?.grade == null ? 'V?' : `V${c.grade}`}`;
+    return c?.colorId ? colourOf.get(c.colorId) : undefined;
   };
-  const hexOf = (colourName: string) => day.colors.find((c) => c.name.toLowerCase() === colourName.toLowerCase())?.hex ?? null;
+  const textOf = (id: string) => `${vektColour(id)?.name ?? 'No colour'} ${climbOf.get(id)?.grade == null ? 'V?' : `V${climbOf.get(id)!.grade}`}`;
   return {
     vektWallId: plan.vektWallId,
     wallName: wall.name,
@@ -114,7 +113,10 @@ function wallView(day: SetterDay, plan: WallPlan, rec: SendRecord | null): Plast
     liveWallSetId: plan.liveWallSetId,
     setName: plan.setName,
     refused: plan.refused ?? null,
-    climbs: plan.climbs.map((c) => ({ colour: c.colour, hex: hexOf(c.colour), grade: c.grade, dot: c.location !== null })),
+    climbs: plan.climbs.map((c) => {
+      const v = vektColour(c.setterClimbId);
+      return { colour: c.colour, hex: v?.hex ?? null, hex2: v?.hex2 ?? null, grade: c.grade, dot: c.location !== null };
+    }),
     skipped: plan.skipped.map((s) => ({ text: textOf(s.setterClimbId), reason: s.reason })),
     sent: rec
       ? { mode: rec.mode, plasticWallSetId: rec.plasticWallSetId, climbs: rec.climbs.length, dots: rec.climbs.filter((c) => c.dot).length, finished: rec.finishedAt != null }

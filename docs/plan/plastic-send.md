@@ -1,7 +1,17 @@
 # Copying a VEKT setting day into Plastic (row 1.31, gap G1)
 
-Status 2026-12-15: dry run working against the live 2026-12-15 day; sender written and tested against a fake Plastic only.
-Nothing has been sent to Plastic. The owner's hand reset has not been watched yet.
+Status 2026-12-16: a **Send to Plastic** page on the setter day (owner only) sends one wall per press from the worker,
+tested against a fake Plastic only. `createWallSet` (the new-set path) has never been sent to real Plastic: the first
+real press should be one small wall with the owner watching. Needs migration 0080 on the remote D1 and a deploy, both
+with the owner's yes. The command-line sender is gone (one write path); the dry run stays.
+
+**The page** (`/setter/<gym>/plastic/<date>`, a "Send to Plastic" link under Publish day on the board, shown to owners
+only; the server answers 404 to anyone else). Per planned wall: the climbs that would go (colour, grade, with its dot
+or not), what won't go and why, then how to send: **New set, after a full strip** (default; a pending set the owner
+publishes in Plastic, which replaces everything on that wall) or **Add to what's up now** (Plastic's +, up to 10, Not
+set beside what's there, with the before/after check). A confirm step, then "In Plastic, open Zone N and press
+Publish Set". Code: `apps/worker/src/plastic/dayPlan.ts` (planner), `plastic/write.ts` (the only write path),
+`setter/plasticSend.ts` (routes), `apps/web/src/setter/plastic/`.
 
 **First real test, done 2026-12-15 (owner's yes):** 5 ungraded (v?) Unassigned boulders added to Portside's live set
 71454 through Plastic's own + button, in a browser the owner signed in to (no token on the laptop; the worker's secret
@@ -16,14 +26,15 @@ are unchanged, the only new ones are ours. Still untested against real Plastic: 
 the owner deletes them by hand.
 
 What the dot test taught:
-- Plastic's own `updateClimb` sends more fields than the sender's echo: also `climb_type_id`, `wall_set_id`, `wall_id`,
-  `thumbnail_url`, `video_thumbnail_url` (plus client-only `optimistic`, `__typename`). The sender should echo those too
-  before its first real run.
+- Plastic's own `updateClimb` call carries more variables than ours (`climb_type_id`, `wall_set_id`, `wall_id`,
+  `thumbnail_url`, `video_thumbnail_url`, `optimistic`, `__typename`), but its document (`DateModal-57945.js`) is the
+  same as ours and declares none of them, so they never reach the server. **Correction 2026-12-16:** no echo change
+  needed; an earlier note here said otherwise.
 - The dry run's planned dots for Portside (130,205 ... 280,185) landed on top of live climbs' markers; on a fill-in
   into a live set the planner must keep new dots clear of existing ones (20 px used here). After a full strip this
   doesn't matter.
 - While one climb's dialog was open, three extra dot moves on that same climb were recorded before the intended click
-  (likely clicks in the visible test window). Only our climb was touched; the last write set the final spot. Code: `tools/plastic-day/`.
+  (likely clicks in the visible test window). Only our climb was touched; the last write set the final spot.
 
 ## Findings first
 
@@ -72,9 +83,9 @@ Read from Plastic's public JS (`WallResetView-57945.js`, `DateModal-57945.js`), 
 
 Also seen and not used: `addToWallSet` (Fill-in).
 
-Still to confirm by watching the owner do one by hand: the `date` format the form sends, whether sending only
-non-zero counts is accepted (the form sends every colour and grade, zeros too), and that this is the owner's own way
-to do a reset.
+Read from the form since (2026-12-16): `date` is the moment it was sent, a full ISO time (ours: `<date>T12:00:00.000Z`);
+the grid is every colour with every grade that colour allows, zeros included, and the page now sends it the same way.
+Still to confirm by watching the owner do one by hand: that this is the owner's own way to do a reset.
 
 ## Ids
 
@@ -88,7 +99,7 @@ dots for Hummingbird 8 land on Zone 8's wall face next to its current climbs. An
 ## Dry run
 
 ```
-npx tsx tools/plastic-day/dry-run.ts --day tools/plastic-day/sst-day-2026-12-15.json --lookup tools/plastic-day/sst-lookup-2026-12-15.json
+npx tsx tools/plastic-day/dry-run.ts --day tools/plastic-day/sst-day-2026-12-15.json --lookup tools/plastic-day/sst-lookup-2026-12-15.json --mode new-set
 ```
 
 `sst-day-2026-12-15.json` is the live day (`GET /api/setter/gyms/sst/day/2026-12-15`, read in the owner's session):
@@ -97,20 +108,24 @@ Hummingbird 8 has 4 climbs taken (spot and setter, none ticked off) and 8 planne
 The dry run would make one pending "Dec 15 Set" on Zone 8 and write 4 dots: Green V0, Pink V11, Black V4, Purple V8,
 left to right. 5 calls. Planned grades no one has taken are not sent (`--include-bank` sends them too, undotted).
 
-## The sender's guards (`send.ts`)
+## The sender's guards (`apps/worker/src/plastic/write.ts`, `setter/plasticSend.ts`)
 
 - Separate from `apps/worker/src/plastic/client.ts`, which stays read-only. Three documents only (`createWallSet`,
-  `createClimb`, `updateClimb`); any other name is refused. `--mode new-set|live` is required.
-- A climb with no grade is skipped unless `--ungraded-as-unknown`, which sends it as Plastic's own v?. Never `updateWall`, strip, delete or `updateMultipleClimbs`.
-- One wall per run: `--wall <id>` must be repeated in `--yes-add-to-plastic-wall <id>`.
-- Before writing: refuses if that VEKT set is in the ledger, if Plastic's live set on the wall is not the one in
-  the lookup (Plastic moved on: read the lookup again), or if the wall already has a set noted exactly "Added by VEKT
-  from the <date> setting day" (the note the sender writes).
-- One send per VEKT set: a day sent mid-way can't be topped up later by the same set; the rest goes in by hand.
+  `createClimb`, `updateClimb`); any other name is refused. Never `updateWall`, strip, delete or `updateMultipleClimbs`.
+- Owner only (OWNER_EMAILS; 404 for anyone else, head setters included), only while VEKT runs the gym, only with the
+  Plastic secret set. One wall per press, so a press stays inside a Worker's 50 outside calls (new set capped at 40).
+- Before writing: refuses if the day changed since the page loaded (`rev`), if the wall's live Plastic set changed,
+  if that VEKT set was sent already, or if the wall already has a set noted exactly "Added by VEKT from the <date>
+  setting day" with no record of it here.
+- A climb with no grade is not sent (no v?). Grades a Plastic colour doesn't allow are listed as not sent.
+- Every step is recorded in D1 (`plastic_sends`, migration 0080) as it happens. A send cut short is finished on the
+  next press: it finds the set it made by its note and writes only the missing dots. A cut-short add to what's up is
+  not retried; it's checked by hand.
 - `updateClimb` only on ids the new set returned, echoing their fields; stops if Plastic changes a status.
 - If the new set's climbs don't pair one-to-one with the plan by colour and grade, it writes no dots and stops.
-- Ledger file: VEKT set → Plastic wall set, VEKT climb → Plastic climb, saved after every write.
-- Token from `PLASTIC_REFRESH_TOKEN` in the environment only, never printed.
+- Add to what's up: up to 10, each result checked against the plan, then the set is read again and every climb that
+  was there must be unchanged and the only new ones ours.
+- The token stays a Worker secret (`plasticBearer`), never sent to the page or logged.
 
 ## G1: the copy from Plastic and a day run in VEKT
 
