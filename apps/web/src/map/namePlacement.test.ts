@@ -3,32 +3,32 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { openingAngle, viewOf } from './camera';
 import { clipLines } from './countPlacement';
-import { project } from './geometry';
-import { toScreen, type Box, type Pt, type View } from './model';
-import { LABEL_H, labelWidth, placeNames, type NameLabel } from './namePlacement';
+import { shownGym, type Box, type Pt, type View } from './model';
+import { LABEL_H, labelWidth, placeNames, screenFaces, type NameLabel } from './namePlacement';
 import { paintOrder } from './paintOrder';
 import { placeWall } from './viewWalls';
-import { wallEdgeLines } from './zoneEdgeGeometry';
 
 // The Silver Street payload the e2e specs mock.
-const payload = JSON.parse(readFileSync(new URL('../../e2e/fixtures/sst-gym.json', import.meta.url), 'utf8')) as GymPayload;
+// As the app shows it ("Hummingbird 12", not Plastic's "Zone 12"): the names' widths are the real ones.
+const payload = shownGym('sst', JSON.parse(readFileSync(new URL('../../e2e/fixtures/sst-gym.json', import.meta.url), 'utf8')) as GymPayload);
 const angle = openingAngle('sst');
 const placedAll = payload.walls.map((w) => placeWall(w, { angle }, { all: true }));
 const painted = paintOrder(placedAll.map((p) => p.wall), { angle }).map((w) => placedAll.find((p) => p.wall.id === w.id)!);
-const edges = wallEdgeLines(payload.walls);
 const PHONE: [number, number] = [390, 844];
 const DESK: [number, number] = [1280, 800];
-/** Beside its edge: OUT px off it, a few more where that spot is taken or the edge curves away; within a name's height (20 px). */
-const NEAR = LABEL_H;
+/** Beside its wall: OUT px off its top, up to 7 more where that spot is taken, a little more off a rounded corner (Pearl).
+ *  The bounding-box placement this replaces put names 50-100 px away. */
+const NEAR = 24;
 
 const centre = (ids: string[]): Pt => {
   const pts = payload.walls.filter((w) => ids.includes(w.id)).flatMap((w) => w.polyline);
   return [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.reduce((s, p) => s + p[1], 0) / pts.length];
 };
 const viewAt = (c: Pt, k: number, size: [number, number]): View => viewOf({ cx: c[0], cy: c[1], k, angle }, size);
+/** A wall as drawn on screen (its top and its side faces), as closed outlines. */
 const screenEdges = (id: string, view: View): Pt[][] => {
-  const at = project({ angle });
-  return (edges.get(id) ?? []).map((l) => l.map(([x, y, z]) => toScreen(view, at(x, y, z))));
+  const { caps, sides } = screenFaces(painted, view);
+  return [...caps, ...sides].filter((c) => c.id === id).map((c) => [...c.pts, c.pts[0]!]);
 };
 /** How far a box is from some polylines, px (0 if one crosses it): sampled every px along each segment. */
 const boxDist = (b: Box, lines: Pt[][]): number => {
@@ -51,7 +51,7 @@ const boxOf = (l: NameLabel): Box => {
 const structure = (id: string) => structureOf('sst', plasticName(payload.walls.find((w) => w.id === id)!.name)).name;
 
 describe('wall names at Silver Street', () => {
-  it("close in, each zone's name sits just beside its own wall's edge, nearer it than any other wall", () => {
+  it("close in, each zone's name sits just beside its own wall, nearer it than any other wall", () => {
     let checked = 0;
     for (const size of [PHONE, DESK])
       for (const w of payload.walls)
@@ -70,7 +70,7 @@ describe('wall names at Silver Street', () => {
   });
 
   it('names the two zones the owner saw floating in empty floor beside their own walls (Hummingbird 7 and 12)', () => {
-    for (const zone of ['Zone 7', 'Zone 12']) {
+    for (const zone of ['Hummingbird 7', 'Hummingbird 12']) {
       const w = payload.walls.find((x) => x.name === zone)!;
       const view = viewAt(centre([w.id]), 2.5, PHONE);
       const l = placeNames({ payload, painted, view, angle, size: PHONE, pieces: true }).find((x) => x.wallId === w.id);
@@ -92,6 +92,24 @@ describe('wall names at Silver Street', () => {
         for (const o of payload.walls) if (structure(o.id) !== l.name) expect(boxDist(b, screenEdges(o.id, view)), `${l.name} vs ${o.name}`).toBeGreaterThan(own);
       }
     }
+  });
+
+  it('names the tapped zone close in, beside its own top, even where its neighbours crowd every other spot', () => {
+    let named = 0;
+    let bare = 0;
+    for (const w of payload.walls)
+      for (const k of [3, 5]) {
+        const view = viewAt(centre([w.id]), k, PHONE);
+        const hit = (first: string | null) => placeNames({ payload, painted, view, angle, size: PHONE, pieces: true, first }).find((l) => l.wallId === w.id);
+        if (!hit(null)) bare++;
+        const l = hit(w.id);
+        if (!l) continue;
+        named++;
+        expect(boxDist(boxOf(l), screenEdges(w.id, view)), `${w.name} at k ${k}`).toBeLessThanOrEqual(NEAR);
+      }
+    // Every zone and zoom: the tapped zone is named (without the tap, some of these had no spot).
+    expect(bare).toBeGreaterThan(0);
+    expect(named).toBe(payload.walls.length * 2);
   });
 
   it('never puts two names on top of each other, or under the top bar or the dock', () => {

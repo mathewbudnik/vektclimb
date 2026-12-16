@@ -119,25 +119,15 @@ export function midOf(lines: Pt3[][]): Pt3 | null {
   return null;
 }
 
-/** Each wall's top edges in plan space (`topEdges`, with the walls of its own zone as neighbours), by wall id. */
-export function wallEdgeLines(walls: GymWall[]): Map<string, Pt3[][]> {
-  return new Map(
-    walls.map((w) => {
-      const neighbours = walls.filter((o) => o.id !== w.id && w.regionId !== null && o.regionId === w.regionId).map((o) => o.polyline);
-      return [w.id, topEdges(w, neighbours).filter((l) => l.length > 1)];
-    }),
-  );
-}
-
 /** Every zone with a colour family (a wall's name is the one on screen, "Comp Wall 13", or Plastic's, "Zone 13"): its segments, colour and graded count. A zone with no family is left out (the map keeps its look). */
 export function zoneEdges(slug: GymSlug, walls: GymWall[], climbs: Pick<GymClimb, 'wallId' | 'gradeNumeric'>[]): ZoneEdge[] {
   const counts = new Map<string, number>();
   for (const c of climbs) if (graded(c)) counts.set(c.wallId, (counts.get(c.wallId) ?? 0) + 1);
-  const edges = wallEdgeLines(walls);
   return walls.flatMap((w) => {
     const family = familyOfZone(slug, plasticName(w.name));
     if (!family) return [];
-    const lines = edges.get(w.id)!;
+    const neighbours = walls.filter((o) => o.id !== w.id && w.regionId !== null && o.regionId === w.regionId).map((o) => o.polyline);
+    const lines = topEdges(w, neighbours).filter((l) => l.length > 1);
     const mid = midOf(lines);
     return mid ? [{ wallId: w.id, name: w.name, family, colour: accentFor(family, 'medium'), lines, mid, count: counts.get(w.id) ?? 0 }] : [];
   });

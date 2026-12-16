@@ -27,6 +27,8 @@ export type Zone = {
   fill?: readonly Pt[];
   /** Half the label's box, px, when it is not a count (a wall name): by default `halfSize(text)`. */
   half?: Pt;
+  /** The floor zone's side is only preferred, not required: a name close in, where that side holds the zone's own climbs. */
+  eitherSide?: boolean;
 };
 /** A wall's side face on screen, by the wall (= zone) it belongs to. */
 export type Face = { id: string; pts: readonly Pt[] };
@@ -215,7 +217,7 @@ export function placeCounts(
         if (!hit) continue;
         for (const side of [-1, 1]) {
           const want = floorSide.get(hit.line);
-          if (want && side !== want) continue;
+          if (want && side !== want && !z.eitherSide) continue;
           // The normal (up the screen first), then the centre that puts the box's nearest side OUT px from the edge.
           const n: Pt = [-hit.dir[1] * side, hit.dir[0] * side];
           const reach = OUT + extra + Math.abs(n[0]) * hw + Math.abs(n[1]) * hh;
@@ -226,7 +228,7 @@ export function placeCounts(
           if (sides.some((f) => f.id !== z.id && boxesTouch(box, f.box, 1) && polyHitsBox(f.pts, box, 1))) continue;
           if (names.some((b) => boxesTouch(box, b, room)) || taken.some((b) => boxesTouch(box, b, APART))) continue;
           if (!ok(z, box)) continue;
-          const cost = extra * 6 + Math.abs(f - 0.5) * 20 + (n[1] > 0 ? 2 : 0) + (z.fill ? Math.min(polyDist(z.fill, probe(hit, side)), 60) * 0.5 : 0);
+          const cost = extra * 6 + Math.abs(f - 0.5) * 20 + (n[1] > 0 ? 2 : 0) + (z.fill ? Math.min(polyDist(z.fill, probe(hit, side)), 60) * 0.5 : 0) + (want && side !== want ? 40 : 0);
           if (!best || cost < best.cost) best = { c, cost };
         }
       }
