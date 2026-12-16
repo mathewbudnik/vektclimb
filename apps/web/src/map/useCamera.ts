@@ -4,7 +4,7 @@
 // change; nothing here touches React state, so a gesture costs no render of its own.
 import gsap from 'gsap';
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
-import { SNAP, clampCamera, flingVelocity, hold, nearestTurn, pinchOf, pinchStep, planUnder, snapAngle, type Camera, type Pinch } from './camera';
+import { SNAP, clampCamera, flingVelocity, glidePath, hold, nearestTurn, pinchOf, pinchStep, planUnder, snapAngle, type Camera, type Pinch } from './camera';
 import { HOLD_MS, holdStep, type HoldEffect, type HoldEvent, type HoldPhase } from './hold/holdGesture';
 import type { Box, Pt, View } from './model';
 
@@ -14,8 +14,8 @@ export type CameraHandle = {
   rest(): Camera;
   /** Jump to a camera and settle there. */
   set(c: Camera): void;
-  /** Ease to a camera, any of whose fields may be left as they are. Instant under reduced motion. */
-  tween(to: Partial<Camera>, opts: { duration: number; ease: gsap.EaseString | gsap.EaseFunction }): gsap.core.Tween;
+  /** Ease to a camera, any of whose fields may be left as they are. Instant under reduced motion. `glide`: along `glidePath` (a zoom on a log scale into the point that stays put). */
+  tween(to: Partial<Camera>, opts: { duration: number; ease: gsap.EaseString | gsap.EaseFunction; glide?: boolean }): gsap.core.Tween;
   /** How many pointers (fingers, a mouse button) are down on the map, as far as it knows. */
   held(): number;
 };
@@ -143,7 +143,7 @@ export function useCamera(options: Options) {
         stop();
         apply(c, true);
       },
-      tween(to, { duration, ease }) {
+      tween(to, { duration, ease, glide = false }) {
         stop();
         const start = cam.current;
         const end: Camera = { ...start, ...to };
@@ -176,6 +176,24 @@ export function useCamera(options: Options) {
           return t as unknown as gsap.core.Tween;
         }
         if (to.angle !== undefined) goal.current = end.angle;
+        if (glide) {
+          const path = glidePath(start, end);
+          const g = { u: 0 };
+          const t = gsap.to(g, {
+            u: 1,
+            duration,
+            ease,
+            onUpdate: () => apply(path(g.u), false),
+            onComplete: () => {
+              tw.current = null;
+              goal.current = null;
+              target.current = null;
+              apply(end, true);
+            },
+          });
+          tw.current = t;
+          return t;
+        }
         const p = { ...start };
         const t = gsap.to(p, {
           cx: end.cx,

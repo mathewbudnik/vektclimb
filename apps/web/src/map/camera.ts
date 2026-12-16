@@ -132,3 +132,28 @@ export function flingVelocity(samples: { t: number; p: Pt }[], now: number): Pt 
   const dt = b.t - a.t;
   return dt > 0 ? [(b.p[0] - a.p[0]) / dt, (b.p[1] - a.p[1]) / dt] : [0, 0];
 }
+
+/**
+ * The camera along a glide from `a` to `b` (owner 2026-12-15: a tapped zone "snapped"; a linear zoom on the house spring did
+ * 80 % of a 6x zoom in the first 80 ms). The zoom runs on a log scale, the same ratio each step, about the one plan point that
+ * stays put on screen, so the map zooms into where it is going instead of sliding and zooming at once. A turn, or a glide that
+ * hardly zooms, runs straight.
+ */
+export function glidePath(a: Camera, b: Camera): (u: number) => Camera {
+  const r = a.k / b.k;
+  const straight = (u: number): Camera => ({ cx: a.cx + (b.cx - a.cx) * u, cy: a.cy + (b.cy - a.cy) * u, k: a.k + (b.k - a.k) * u, angle: a.angle + (b.angle - a.angle) * u });
+  if (a.angle !== b.angle || Math.abs(1 - r) < 0.05) return straight;
+  const P: Pt = [(b.cx - r * a.cx) / (1 - r), (b.cy - r * a.cy) / (1 - r)];
+  return (u) => {
+    if (u <= 0) return a;
+    const k = a.k * (b.k / a.k) ** u;
+    return { cx: P[0] - (P[0] - a.cx) * (a.k / k), cy: P[1] - (P[1] - a.cy) * (a.k / k), k, angle: a.angle };
+  };
+}
+
+/** A critically damped spring (no overshoot, as iOS's default): eases in, a quarter of the way at 100 ms of 600, 80 % by 300 ms, settles softly. */
+const GLIDE_A = 6;
+const GLIDE_END = 1 - (1 + GLIDE_A) * Math.exp(-GLIDE_A);
+export const glideEase = (p: number): number => (p <= 0 ? 0 : p >= 1 ? 1 : (1 - (1 + GLIDE_A * p) * Math.exp(-GLIDE_A * p)) / GLIDE_END);
+/** How long a glide to a zone, or home, takes, s. */
+export const GLIDE_S = 0.6;

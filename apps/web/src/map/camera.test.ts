@@ -1,6 +1,6 @@
 import { projector } from '@vekt/geometry';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_ANGLE, TWIST_GATE, clampCamera, fitTo, flingVelocity, hold, nearestTurn, openingAngle, pinchOf, pinchStep, planUnder, snapAngle, twistPast, viewOf, zoomLevel, type Camera } from './camera';
+import { DEFAULT_ANGLE, TWIST_GATE, clampCamera, fitTo, flingVelocity, glideEase, glidePath, hold, nearestTurn, openingAngle, pinchOf, pinchStep, planUnder, snapAngle, twistPast, viewOf, zoomLevel, type Camera } from './camera';
 import type { Box, Pt } from './model';
 
 const SCREEN: [number, number] = [390, 760];
@@ -222,5 +222,61 @@ describe('zoomLevel', () => {
   });
   it('is the gym until the fitting zoom is known', () => {
     expect(zoomLevel(4, 0)).toBe('gym');
+  });
+});
+
+describe('the glide to a tapped zone', () => {
+  const from = cam({ cx: 500, cy: 300, k: 1 });
+  const to = cam({ cx: 620, cy: 380, k: 6 });
+
+  it('starts and ends where it should', () => {
+    const path = glidePath(from, to);
+    expect(path(0)).toEqual(from);
+    const end = path(1);
+    expect(end.cx).toBeCloseTo(to.cx, 9);
+    expect(end.cy).toBeCloseTo(to.cy, 9);
+    expect(end.k).toBeCloseTo(to.k, 9);
+  });
+
+  it('zooms by the same ratio each step (log scale), so a 6x zoom is not over in the first frames', () => {
+    const path = glidePath(from, to);
+    const ratios = [0, 0.25, 0.5, 0.75].map((u) => path(u + 0.25).k / path(u).k);
+    for (const r of ratios) expect(r).toBeCloseTo(ratios[0]!, 9);
+  });
+
+  it('keeps one plan point fixed on screen the whole way: the map zooms into it, it does not slide and zoom at once', () => {
+    const path = glidePath(from, to);
+    const fixed = (c: Camera, p: Pt) => {
+      const v = viewOf(c, SCREEN);
+      const [x, y] = projector({ angle: c.angle })(p[0], p[1]);
+      return [x * v.k + v.x, y * v.k + v.y];
+    };
+    // The point P with c1 = P - (P - c0) k0 / k1.
+    const r = from.k / to.k;
+    const P: Pt = [(to.cx - r * from.cx) / (1 - r), (to.cy - r * from.cy) / (1 - r)];
+    const at0 = fixed(from, P);
+    for (const u of [0.2, 0.5, 0.8, 1]) {
+      const at = fixed(path(u), P);
+      expect(at[0]).toBeCloseTo(at0[0]!, 6);
+      expect(at[1]).toBeCloseTo(at0[1]!, 6);
+    }
+  });
+
+  it('pans in a straight line when the zoom hardly changes', () => {
+    const path = glidePath(from, cam({ cx: 700, cy: 300, k: 1.02 }));
+    expect(path(0.5).cx).toBeCloseTo(600, 6);
+  });
+
+  it('eases without overshoot: starts gently, is mostly there by 300 ms of 600, ends exactly at 1', () => {
+    expect(glideEase(0)).toBe(0);
+    expect(glideEase(1)).toBe(1);
+    let last = 0;
+    for (let p = 0.01; p <= 1; p += 0.01) {
+      expect(glideEase(p)).toBeGreaterThanOrEqual(last);
+      expect(glideEase(p)).toBeLessThanOrEqual(1);
+      last = glideEase(p);
+    }
+    expect(glideEase(1 / 6)).toBeLessThan(0.35);
+    expect(glideEase(0.5)).toBeGreaterThan(0.75);
   });
 });

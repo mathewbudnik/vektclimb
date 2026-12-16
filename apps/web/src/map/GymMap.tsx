@@ -15,7 +15,7 @@ import { IsoWall } from './IsoWall';
 import { wallPaint, type WallPaint } from './wallColours';
 import { paintOrder } from './paintOrder';
 import { wallTops } from './wallTops';
-import { SNAP, openingAngle, cameraOf, clampCamera, fitTo, hold, viewOf, zoomLevel, type Camera, type ZoomLevel } from './camera';
+import { GLIDE_S, SNAP, openingAngle, cameraOf, clampCamera, fitTo, glideEase, hold, viewOf, zoomLevel, type Camera, type ZoomLevel } from './camera';
 import { GRID, RESERVE_BOTTOM, SLAB, floorOf, labelBounds, project, viewsFor, worldAt, type FloorBox } from './geometry';
 import { COLOR, PrintPatterns as PrintPatternsRaw, inkFor, type MapView, type Viewer } from './print';
 import { wallParts } from '@vekt/geometry';
@@ -789,11 +789,12 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     () => ({
       home() {
         if (!size) return;
-        handle.tween(cameraOf(homeView(viewsFor(worldAt(payload.walls, { angle: home }), size, tv, reserve).fit, size), home, size), { duration: reduced ? 0 : SPRING_S * 1.5, ease: springEase });
+        handle.tween(cameraOf(homeView(viewsFor(worldAt(payload.walls, { angle: home }), size, tv, reserve).fit, size), home, size), { duration: reduced ? 0 : GLIDE_S, ease: glideEase, glide: true });
       },
       toWalls(list, rect, atLeast = 0) {
         const target = frame(list, rect, atLeast);
-        if (target) handle.tween(target, { duration: reduced ? 0 : 0.45, ease: springEase });
+        // A short glide into the zone (owner 2026-12-15: the tap snapped there); instant under reduced motion.
+        if (target) handle.tween(target, { duration: reduced ? 0 : GLIDE_S, ease: glideEase, glide: true });
       },
     }),
     [size, payload, handle, home, tv, reserve, reduced, crop, limitsAt],
