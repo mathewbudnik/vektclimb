@@ -113,20 +113,14 @@ This is how a small, senior team ships steadily. Each step exists so that you re
    A red check blocks the merge, so nothing broken reaches you.
 5. **Review by a second pair of eyes before you.** A separate reviewer session reads every PR against the core look and the code rules. The building session fixes what it finds. You only see work that has passed.
 6. **Switches for anything unfinished.** New work lands behind a switch that's off on the live site, so main is always safe to ship and nothing half-done is visible.
-7. **A weekly release.** One day a week:
-   - you get one demo of what landed: a short tour, plus a link to try it on your phone;
-   - you say yes, and it goes live;
-   - the release gets a short changelog in plain words, which can be shown to Momentum.
-
-   Outside that day, only blockers reach you.
+7. **A weekly demo.** One day a week you get one demo of what landed: a short tour, plus a link to try it on your phone, and a short changelog in plain words that can be shown to Momentum. Outside that day, only blockers and product calls reach you.
 8. **At most three working sessions:** the main build, fixes that block it, and one spare. Nothing new starts until something merges.
-9. **A standing yes for the safe steps** (your call; it changes the hard rules in `CLAUDE.md`):
-   - **Allowed without asking:** pushing branches and opening PRs; merging a PR into `main` once CI and the reviewer have passed it; deploying `main` to the staging site.
-   - **Still needs your yes:**
-     - deploying to vektclimb.com (the weekly release);
-     - remote database migrations;
-     - anything that writes to Plastic;
-     - turning on a paused feature.
+9. **The standing yes (decided 2026-12-15).** With one developer and no users, review gates only slow things down, so sessions push, merge into `main` once CI passes, and deploy without asking. What still needs your yes:
+   - anything that writes to Plastic;
+   - anything touching Kaya;
+   - live database migrations.
+
+   When the first setters get a link, live deploys go back to needing your yes.
 
 ## 5. Setters trying it
 
@@ -141,6 +135,6 @@ This is how a small, senior team ships steadily. Each step exists so that you re
 
 ## 6. Decisions waiting on you
 
-1. The standing yes in section 4, point 9: yes, no, or narrower?
-2. Your weekly release day.
-3. Is turning on GitHub Actions CI (free minutes) and a GitHub Project board OK?
+1. Your weekly demo day.
+
+Done: the standing yes (section 4, point 9), the board (https://github.com/users/mathewbudnik/projects/2) and CI on every PR.
