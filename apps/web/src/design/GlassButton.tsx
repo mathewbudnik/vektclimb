@@ -110,6 +110,7 @@ export function Glass({
       {...rest}
       data-pressed={pressedAttr(p.state)}
       data-lens={lens || undefined}
+      data-tilt-host=""
       className={[mobileOnly ? 'vekt-glass-m' : 'vekt-glass', className].filter(Boolean).join(' ')}
       {...p.handlers}
     >

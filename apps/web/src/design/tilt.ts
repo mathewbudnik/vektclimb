@@ -5,8 +5,22 @@
 // `data-tilt`; design/glass.css draws the lean (and skips it under prefers-reduced-motion, keeping the press light).
 // It also places the finger light (--px / --py), which the glass controls, rows and menu rows read.
 
-/** What leans. */
+/** What leans: glass that is itself the control. A glass track, card or bar around controls (a segmented switch, the
+ *  queue pill) does not, and neither does anything marked `data-no-tilt`; Glass (GlassButton.tsx), which wraps a link
+ *  or a button, opts in with `data-tilt-host`. */
 export const TILT_SELECTOR = '.vekt-glass, .vekt-glass-m, .vekt-glass-row, .vekt-cta';
+const CONTROL = 'button, a[href], label, summary, [role="button"], [role="menuitem"], [role="menuitemradio"], [role="radio"], [role="tab"], [role="switch"], [role="option"], [data-tilt-host]';
+/** A finger on a text field or a native picker is typing or choosing, not pressing (and a picker can swallow the
+ *  pointerup, which would leave the control tipped). */
+const FIELD = 'input:not([type="checkbox"]):not([type="radio"]), select, textarea';
+
+/** The element that leans for a press on `target`, or null. */
+export function tiltTarget(target: Element | null): HTMLElement | null {
+  const el = target?.closest?.(TILT_SELECTOR) as HTMLElement | null;
+  if (!el || !el.matches(CONTROL) || el.closest('[data-no-tilt]') || target!.closest(FIELD)) return null;
+  if ((el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true') return null;
+  return el;
+}
 /** The most a control leans, at its very edge, in degrees. */
 export const MAX_TILT = 5;
 
@@ -33,8 +47,8 @@ function lift() {
 
 function down(e: PointerEvent) {
   if (e.button !== 0) return;
-  const el = (e.target as Element | null)?.closest?.(TILT_SELECTOR) as HTMLElement | null;
-  if (!el || (el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true') return;
+  const el = tiltTarget(e.target as Element | null);
+  if (!el) return;
   lift();
   const r = el.getBoundingClientRect();
   const x = e.clientX - r.left;
