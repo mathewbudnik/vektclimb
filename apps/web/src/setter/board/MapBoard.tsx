@@ -20,7 +20,8 @@ import { GymFloorMap, type Stood } from '../GymFloorMap';
 import type { Box } from '../gymFit';
 import { GradePanel } from './GradePanel';
 import { boardHex, finishedIn, initialsOf, isDark, sectionsOf, slotFor, spotKey, spotsOf, toGiveBack, trayColors, type DayWall, type Spot } from './mapSpots';
-import { whiteboard } from './whiteboard';
+import { fillFor, ON_ACCENT } from '../../climbsheet/zoneTint';
+import { todayWalls, wallState, whiteboard } from './whiteboard';
 
 /** A chip's height on screen at its largest, px; it is 1.55 times as wide, as the climber map's marks are. */
 const SPOT_H = 20;
@@ -192,7 +193,19 @@ export function frameOf(spots: Spot[], anchor: string[], at: (s: Spot) => [numbe
 
 const secKey = (wallId: string, n: number) => `sec:${wallId}:${n}`;
 /** Names show alone on the board (no date or age lines), and a tap on one opens its wall. */
-const noTag = () => null;
+/** Over plan, in the amber the mock-up uses. */
+const AMBER = '#FFB020';
+
+/**
+ * What a wall's pin says beside its name, one thing at a time: up (published today) over ready to publish over your own
+ * progress over sections nobody has taken. A wall with none of these says nothing.
+ */
+export function pinText(s: ReturnType<typeof wallState>, up: boolean): string {
+  if (up) return 'up';
+  if (s.ready) return 'ready';
+  if (s.mine) return `you · ${s.finished}/${s.total} ✓`;
+  return s.open > 0 ? `${s.open} open` : '';
+}
 
 type Props = { slug: string; day: SetterDay; floor: SetterFloor; ropes?: SetterRopes };
 
@@ -230,6 +243,35 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
     return [...t.warm, ...t.rest];
   }, [day.colors]);
   const board = useMemo(() => whiteboard(day, isRope), [day, ropes]); // eslint-disable-line react-hooks/exhaustive-deps
+  const upCount = day.walls.filter((w) => !isRope(w.id) && w.set?.status === 'current').length;
+  const todayCount = todayWalls(day, isRope).length + upCount;
+  /** The status tag beside a wall's name on the gym view: ringed in the wall's colour when ready, filled in it when up. */
+  const pinTag = (id: string) => {
+    const w = wallOf(id);
+    if (zone || !w?.set || isRope(id)) return null;
+    const up = w.set.status === 'current';
+    const text = pinText(wallState(w, me), up);
+    if (!text) return null;
+    const kind = up ? 'up' : text === 'ready' ? 'ready' : text.startsWith('you') ? 'mine' : 'open';
+    const fill = fillFor(slug, w.name);
+    return {
+      chars: text.length + 1,
+      node: (
+        <span
+          data-pin={kind}
+          className="ml-1 rounded-full px-[6px] py-[1px] text-[11px] font-medium"
+          style={{
+            textShadow: 'none',
+            color: up ? ON_ACCENT : kind === 'open' ? '#46454C' : '#121214',
+            background: up ? fill : undefined,
+            boxShadow: kind === 'ready' ? `inset 0 0 0 1.5px ${fill}` : undefined,
+          }}
+        >
+          {text}
+        </span>
+      ),
+    };
+  };
   const nameOf = (id: string) => day.names[id] ?? 'Someone';
 
   const lines = useMemo(() => new Map(floor.walls.map((w) => [w.id, w.polyline as [number, number][]])), [floor.walls]);
@@ -597,6 +639,20 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
 
   return (
     <div className="relative h-full" data-map-board>
+      {!zone && (
+        <p data-day-head className="pointer-events-none absolute inset-x-0 top-[14px] z-[4] m-0 text-center text-[17px] leading-[1.25] font-semibold" style={{ textShadow: '0 1px 10px #000' }}>
+          Today · {todayCount} walls{upCount ? ` · ${upCount} up` : ''}
+          <small className="block text-[13.5px] font-normal text-[#DDDCE2]">
+            {board.stillNeeded} still needed
+            {board.overPlan ? (
+              <>
+                {' · '}
+                <span style={{ color: AMBER }}>{board.overPlan} over plan</span>
+              </>
+            ) : null}
+          </small>
+        </p>
+      )}
       <div className="absolute inset-0">
         <GymFloorMap
           floor={boardFloor}
@@ -613,7 +669,7 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
           selectedWallId={zone}
           wallInset={ZONE_INSET}
           wallFocus={frame}
-          nameTag={noTag}
+          nameTag={pinTag}
           layer={layer}
           focusInset={FOCUS_INSET}
           className="h-full"

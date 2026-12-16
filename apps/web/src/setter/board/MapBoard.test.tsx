@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { projector } from '@vekt/geometry';
 import type { SetterClimb, SetterColor, SetterDay, SetterFloor } from '@vekt/shared';
 import { SetterError } from '../api';
-import { MapBoard, commit, frameOf, newChain, nextSpot, runTicket, sectionMarks, settleLocal, shownOf, ticketFor, type Local } from './MapBoard';
+import { MapBoard, commit, pinText, frameOf, newChain, nextSpot, runTicket, sectionMarks, settleLocal, shownOf, ticketFor, type Local } from './MapBoard';
 import { sectionsOf, spotKey, spotsOf, type Spot } from './mapSpots';
 
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn(), cancelQueries: vi.fn(), setQueryData: vi.fn(), getQueryData: vi.fn() }) }));
@@ -239,7 +239,48 @@ describe('the map board', () => {
     expect(out).not.toContain('data-dock');
     expect(out).not.toContain('data-warm-dot');
     expect(out).not.toContain('data-initials');
-    expect(out).toContain('data-tag-of="a">none<');
+    expect(out).toMatch(/data-tag-of="a"><span data-pin="mine"/);
     expect(out).not.toMatch(/Tap |swap|warm/i);
+  });
+});
+
+describe('a wall’s pin', () => {
+  const st = (over: Partial<Parameters<typeof pinText>[0]> = {}) => ({ open: 0, mine: false, finished: 0, total: 8, ready: false, ...over });
+  it('says how many sections nobody has taken', () => {
+    expect(pinText(st({ open: 2 }), false)).toBe('2 open');
+  });
+  it('says your progress when you hold a section', () => {
+    expect(pinText(st({ mine: true, finished: 11, total: 13 }), false)).toBe('you · 11/13 ✓');
+  });
+  it('says ready when every boulder is finished', () => {
+    expect(pinText(st({ ready: true, mine: true, finished: 8 }), false)).toBe('ready');
+  });
+  it('says up for a wall published today, over everything else', () => {
+    expect(pinText(st({ ready: true, mine: true, open: 1 }), true)).toBe('up');
+  });
+  it('says nothing when every section is held by others', () => {
+    expect(pinText(st(), false)).toBe('');
+  });
+  it('shows open sections ahead of nothing but behind yours', () => {
+    expect(pinText(st({ open: 1, mine: true, finished: 2, total: 4 }), false)).toBe('you · 2/4 ✓');
+  });
+});
+
+describe('the gym view’s header', () => {
+  const colour = (id: string): SetterColor => ({ id, name: id, hex: '#888888', hex2: null, gradeStart: null, gradeEnd: null, sort: 0, family: 'cool' });
+  const base = (status: 'pending' | 'current', id = 'a'): DayWall => ({ ...wall([mine('a', 0, 0), ...pool(3)], [{ n: 0, staffId: 'me' }]), id, set: { id: `s${id}`, status, climbs: [mine('a', 0, 0), ...pool(3)] } });
+  const day = {
+    date: '2026-12-16', rev: 'r1', me: 'me', targets: null, maxGrade: 10, colors: [colour('r')], clashes: [], names: { me: 'Max Tran' }, warnings: [], staff: [],
+    walls: [base('pending', 'a'), base('current', 'b')],
+  } as unknown as SetterDay;
+  const floor = { walls: ['a', 'b'].map((id) => ({ id, name: 'Zone 7', polyline: LINE, parts: null, labelAt: [0, 0] })), floorLines: [] } as unknown as SetterFloor;
+  const out = renderToStaticMarkup(<MapBoard slug="sst" day={day} floor={floor} />);
+  it('counts today’s walls with those already up, and what is still needed', () => {
+    expect(out).toContain('Today · 2 walls · 1 up');
+    expect(out).toContain('0 still needed');
+  });
+  it('puts a status beside each wall', () => {
+    expect(out).toMatch(/data-tag-of="a"><[^>]*data-pin="mine"[^>]*>you · 0\/4 ✓/);
+    expect(out).toMatch(/data-tag-of="b"><[^>]*data-pin="up"[^>]*>up</);
   });
 });
