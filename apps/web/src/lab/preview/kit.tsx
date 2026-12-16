@@ -102,7 +102,7 @@ export default function KitPreview() {
         <SheetRow title="Open a page" data="push" onTap={() => push(true)} />
       </SheetRows>
       <SheetRows>
-        <SheetRow title="Thermal" sub="Where people climbed this week" checked={layer === 'thermal'} onTap={() => setLayer('thermal')} data="layer-thermal" />
+        <SheetRow title="Traffic" sub="Where people climbed this week" checked={layer === 'thermal'} onTap={() => setLayer('thermal')} data="layer-thermal" />
         <SheetRow title="Mine" sub="12 sends here" checked={layer === 'mine'} onTap={() => setLayer('mine')} data="layer-mine" />
       </SheetRows>
 
@@ -236,7 +236,7 @@ export default function KitPreview() {
             kind="radio"
             align="right"
             groups={[[
-              { id: 'thermal', label: 'Thermal', on: layer === 'thermal' },
+              { id: 'thermal', label: 'Traffic', on: layer === 'thermal' },
               { id: 'mine', label: 'Mine', on: layer === 'mine' },
             ]]}
             onPick={(id) => (setLayer(id === 'mine' ? 'mine' : 'thermal'), setLayersMenu(null))}

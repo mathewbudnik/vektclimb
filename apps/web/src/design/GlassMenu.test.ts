@@ -4,7 +4,7 @@ import { rowRole } from './GlassMenu';
 
 describe('rowRole', () => {
   it('a radio menu: every row is a radio, checked or not', () => {
-    expect(rowRole('radio', { id: 'a', label: 'Thermal', on: true })).toEqual({ role: 'radio', checked: true });
+    expect(rowRole('radio', { id: 'a', label: 'Traffic', on: true })).toEqual({ role: 'radio', checked: true });
     expect(rowRole('radio', { id: 'b', label: 'Mine', on: false })).toEqual({ role: 'radio', checked: false });
     expect(rowRole('radio', { id: 'c', label: 'Projects' })).toEqual({ role: 'radio', checked: false });
   });
