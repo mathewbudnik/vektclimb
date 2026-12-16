@@ -56,14 +56,13 @@ export function heatBox(payload: GymPayload): [number, number, number, number] {
  * (FAINT) and rises steeply, so the few busiest stretches carry the map and middling ones stay a light print. */
 export const QUIET = 0.25;
 const FAINT = 0.14;
-/** Nor does a stretch that averages under this many sends this week, however quiet the rest of the gym is. */
-export const MIN_SENDS = 2;
+// No floor in sends: live Silver Street had five sends in a week (2026-12-16) and a 2-send floor hid all of them.
 export const trafficCurve = (r: number): number => (r <= QUIET ? 0 : FAINT + (1 - FAINT) * ((Math.min(1, r) - QUIET) / (1 - QUIET)) ** 1.8);
 
 /**
  * Each graded climb's heat, 0 to 1: its raw weight averaged with its two neighbours each side on the wall, then rescaled so the
  * hottest is 1 (lab round2.ts stretchHeat). `raw` is the climb's weight before smoothing. With `contrast` (Traffic, where raw is
- * sends) a stretch under MIN_SENDS is dropped and the rescale goes through `trafficCurve`; climbs left at 0 are left out.
+ * sends) the rescale goes through `trafficCurve`; climbs left at 0 are left out.
  * Empty when nothing is above 0.
  */
 export function stretchHeat(payload: GymPayload, raw: (c: GymClimb) => number, contrast: boolean): Map<string, number> {
@@ -86,7 +85,7 @@ export function stretchHeat(payload: GymPayload, raw: (c: GymClimb) => number, c
   const top = Math.max(0, ...out.values());
   if (top <= 0) return new Map();
   for (const [k, v] of out) {
-    const h = contrast ? (v < MIN_SENDS ? 0 : trafficCurve(v / top)) : Math.min(1, v / top);
+    const h = contrast ? trafficCurve(v / top) : Math.min(1, v / top);
     if (h > 0) out.set(k, h);
     else out.delete(k);
   }
