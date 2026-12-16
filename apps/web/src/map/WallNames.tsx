@@ -13,8 +13,38 @@ import { zoneName } from './zoneText';
 const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
 const LABEL_H = 20;
 const labelWidth = (name: string) => Math.max(44, name.length * 7.2 + 8);
-/** The spot near `box` (above, below, beside) that covers the least of what is already there. */
-function placeLabel(box: Box, w: number, taken: Box[], size: [number, number]): Pt {
+/** A name this far (px) or nearer to one of its own walls reads as that wall's. */
+const NEAR = 24;
+const segToPt = (a: Pt, b: Pt, q: Pt) => {
+  const L2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2;
+  const f = L2 ? Math.max(0, Math.min(1, ((q[0] - a[0]) * (b[0] - a[0]) + (q[1] - a[1]) * (b[1] - a[1])) / L2)) : 0;
+  return Math.hypot(q[0] - a[0] - f * (b[0] - a[0]), q[1] - a[1] - f * (b[1] - a[1]));
+};
+/**
+ * How far a label of width `w` centred at a point is from the nearest of some screen polygons (a structure's wall faces):
+ * 0 where it touches one. Edge to box, both ways (an edge's ends to the box, the box's corners to the edge).
+ */
+export function distTo(polys: readonly (readonly Pt[])[]): (at: Pt, w: number) => number {
+  return ([x, y], w) => {
+    const [x0, y0, x1, y1] = [x - w / 2, y - LABEL_H / 2, x + w / 2, y + LABEL_H / 2];
+    const toBox = (q: Pt) => Math.hypot(Math.max(x0 - q[0], 0, q[0] - x1), Math.max(y0 - q[1], 0, q[1] - y1));
+    const corners: Pt[] = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+    let best = Infinity;
+    for (const poly of polys)
+      for (let i = 0; i < poly.length; i++) {
+        const [a, b] = [poly[i]!, poly[(i + 1) % poly.length]!];
+        best = Math.min(best, toBox(a), toBox(b), ...corners.map((c) => segToPt(a, b, c)));
+      }
+    return best;
+  };
+}
+
+/**
+ * The spot near `box` (above, below, beside) that covers the least of what is already there. With `near` (how far a spot is
+ * from the structure's own walls), a spot more than NEAR px from them costs heavily: round an L-shaped structure (Comp Wall),
+ * the spots beside its bounding box are empty floor, and the name landed by another structure's walls (owner 2026-12-16).
+ */
+export function placeLabel(box: Box, w: number, taken: Box[], size: [number, number], near?: (at: Pt, w: number) => number): Pt {
   const [x0, y0, x1, y1] = box;
   const [cx, cy] = [(x0 + x1) / 2, (y0 + y1) / 2];
   const h = LABEL_H;
@@ -34,7 +64,8 @@ function placeLabel(box: Box, w: number, taken: Box[], size: [number, number]): 
     const x = Math.min(size[0] - w / 2 - 4, Math.max(w / 2 + 4, px));
     const y = Math.min(size[1] - h / 2 - 4, Math.max(h / 2 + 4, py));
     const r: Box = [x - w / 2, y - h / 2, x + w / 2, y + h / 2];
-    const cost = taken.reduce((n, t) => n + overlap(r, t), 0) + i * 12 + (Math.abs(x - px) + Math.abs(y - py)) * 20;
+    const far = near ? Math.max(0, near([x, y], w) - NEAR) * 1000 : 0;
+    const cost = taken.reduce((n, t) => n + overlap(r, t), 0) + i * 12 + (Math.abs(x - px) + Math.abs(y - py)) * 20 + far;
     if (cost < least) [best, least] = [[x, y], cost];
   });
   return best;
@@ -87,7 +118,10 @@ export function useWallLabels({ payload, overlay, layout }: { payload: GymPayloa
       if (!onScreen(around)) return [];
       const name = pieces ? zoneName(list[0]!.name, count.get(list[0]!.id) ?? 0, list[0]!.setStatus === 'stripped') : key;
       const lw = labelWidth(name);
-      const at = placeLabel(around, lw, [...taken, [0, 0, size[0], 88], [0, size[1] - 96, size[0], size[1]]], size);
+      // The group's own wall faces on screen: the name keeps beside one of them.
+      const ids = new Set(list.map((w) => w.id));
+      const own = painted.filter((p) => ids.has(p.wall.id)).flatMap((p) => p.faces.filter((f) => !f.hidden).map((f) => f.pts.map((q) => toScreen(view, q))));
+      const at = placeLabel(around, lw, [...taken, [0, 0, size[0], 88], [0, size[1] - 96, size[0], size[1]]], size, own.length ? distTo(own) : undefined);
       const mine: Box = [at[0] - lw / 2, at[1] - LABEL_H / 2, at[0] + lw / 2, at[1] + LABEL_H / 2];
       // A name with no clear spot is left out rather than drawn over a climb or another name (the lab does this close in; a gym of single walls, like Memorial, needs it at the gym view too).
       if ([...named, ...marks].some((b) => b[0] < mine[2] && mine[0] < b[2] && b[1] < mine[3] && mine[1] < b[3])) return [];
