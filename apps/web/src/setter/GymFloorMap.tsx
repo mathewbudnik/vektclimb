@@ -671,7 +671,8 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
     const frameAbout = () =>
       m.toWalls(about, focusInset ? [focusInset[0], focusInset[1], size[0] - focusInset[2], size[1] - focusInset[3]] : [size[0] * 0.22, size[1] * 0.3, size[0] * 0.78, size[1] * 0.88]);
     const rect: [number, number, number, number] = wallInset ? [wallInset[0], wallInset[1], size[0] - wallInset[2], size[1] - wallInset[3]] : [28, 64, size[0] - 28, size[1] - 28];
-    if (wall) m.toWalls(part.current ? [{ ...wall, polyline: part.current.points, parts: null }] : [wall], rect, part.current?.atLeast);
+    // A part of the wall is framed as its line of boulders (no height to leave room for), so they sit in the middle.
+    if (wall) m.toWalls(part.current ? [{ ...wall, polyline: part.current.points, parts: null, prism: { ...wall.prism, height: 0 } }] : [wall], rect, part.current?.atLeast);
     else if (about.length) frameAbout();
     else if (before) m.home();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the inset is a constant of the caller's

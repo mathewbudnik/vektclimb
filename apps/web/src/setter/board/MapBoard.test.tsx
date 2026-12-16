@@ -121,15 +121,21 @@ describe('sections on the wall', () => {
     expect(marks.labels[0]!.x).toBe((spots[0]!.at[0] + spots[3]!.at[0]) / 2);
     expect(marks.labels[0]!.y).toBeGreaterThan(110);
   });
+  it('puts the label beside the boulders on a wall that runs down the screen', () => {
+    const down = sectionMarks(sectionsOf(w, spots), (s) => ({ x: 100, y: s.at[0], h: 20 }), 'me', () => 'JR');
+    expect(down.labels[0]!.x).toBeGreaterThan(115);
+    expect(down.labels[0]!.y).toBe((spots[0]!.at[0] + spots[3]!.at[0]) / 2);
+  });
   it('draws a divider between neighbouring sections, halfway between them', () => {
     expect(marks.dividers.map((d) => d.x)).toEqual([(spots[3]!.at[0] + spots[4]!.at[0]) / 2, (spots[7]!.at[0] + spots[8]!.at[0]) / 2]);
   });
 });
 
 describe('framing a long wall', () => {
+  const atPi2 = (s: Spot) => projector({ angle: Math.PI / 2 })(s.at[0], s.at[1]);
   // 24 spots 10 units apart along x: at 27 px a gap, the whole wall is far wider than a phone.
   const long = Array.from({ length: 24 }, (_, i): Spot => ({ wallId: 'a', stretch: Math.floor(i / 4), pos: i % 4, climb: null, holder: null, at: [i * 10, 0] }));
-  const frame = (anchor: number[]) => frameOf(long, anchor.map((i) => spotKey(long[i]!)), Math.PI / 2, [390, 500])!;
+  const frame = (anchor: number[]) => frameOf(long, anchor.map((i) => spotKey(long[i]!)), atPi2, [390, 500])!;
   it('zooms in until the chips are 24 px wide, and opens on your section', () => {
     const f = frame([12, 13, 14, 15]);
     const xs = f.points.map((p) => p[0]);
@@ -147,9 +153,15 @@ describe('framing a long wall', () => {
   it('opens on the start of the wall when you hold nothing there', () => {
     expect(frame([0, 1, 2, 3]).points[0]).toEqual([0, 0]);
   });
+  it('keeps a tight pair further along the wall out of the frame instead of zooming in on it', () => {
+    const tight = long.map((s, i) => (i === 22 ? { ...s, at: [long[21]!.at[0] + 1, 0] as [number, number] } : s));
+    const f = frameOf(tight, [4, 5, 6, 7].map((i) => spotKey(tight[i]!)), atPi2, [390, 500])!;
+    expect(f.atLeast).toBeCloseTo(frame([4, 5, 6, 7]).atLeast);
+    expect(f.points).not.toContainEqual(tight[22]!.at);
+  });
   it('frames the whole wall when it fits', () => {
     const short = long.slice(0, 5);
-    expect(frameOf(short, [spotKey(short[0]!)], Math.PI / 2, [390, 500])!.points).toHaveLength(5);
+    expect(frameOf(short, [spotKey(short[0]!)], atPi2, [390, 500])!.points).toHaveLength(5);
   });
 });
 

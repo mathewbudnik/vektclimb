@@ -81,12 +81,19 @@ export function nextSpot(spots: Spot[], from: string, me: string, shown: (s: Spo
 type Section = ReturnType<typeof sectionsOf>[number];
 type At = { x: number; y: number; h: number };
 
-/** A wall's section labels (under each section's boulders: You, Open or the holder's initials) and the dividers between sections, on screen. */
+/** A wall's section labels (by each section's boulders: You, Open or the holder's initials) and the dividers between sections, on screen. */
 export function sectionMarks(sections: Section[], at: (s: Spot) => At, me: string, initials: (id: string) => string) {
   const labels = sections.map((sec) => {
     const [a, b] = [at(sec.from), at(sec.to)];
     const kind = sec.holder === null ? ('open' as const) : sec.holder === me ? ('you' as const) : ('them' as const);
-    return { n: sec.n, x: (a.x + b.x) / 2, y: Math.max(a.y + a.h / 2, b.y + b.h / 2) + 14, kind, text: kind === 'open' ? 'Open' : kind === 'you' ? 'You' : initials(sec.holder!) };
+    // Below the boulders on a wall that runs across the screen, beside them on one that runs down it.
+    const [dx, dy] = [b.x - a.x, b.y - a.y];
+    const len = Math.hypot(dx, dy);
+    let [nx, ny] = len > 0 ? [-dy / len, dx / len] : [0, 1];
+    if (Math.abs(dy) > Math.abs(dx) ? nx < 0 : ny < 0) [nx, ny] = [-nx, -ny];
+    const h = Math.max(a.h, b.h);
+    const off = Math.abs(ny) * (h / 2 + 14) + Math.abs(nx) * (h * 0.78 + 26);
+    return { n: sec.n, x: (a.x + b.x) / 2 + nx * off, y: (a.y + b.y) / 2 + ny * off, kind, text: kind === 'open' ? 'Open' : kind === 'you' ? 'You' : initials(sec.holder!) };
   });
   const dividers = sections.slice(1).map((sec, i) => {
     const [p, c] = [at(sections[i]!.to), at(sec.from)];
@@ -96,32 +103,39 @@ export function sectionMarks(sections: Section[], at: (s: Spot) => At, me: strin
 }
 
 /**
- * Where an opened wall is framed: the zoom at which the closest two chips have room for 24 px chips (`atLeast`, px per
- * projected unit), and the run of spots around `anchor` (your section, else the wall's start) that fits the frame at that
- * zoom: the whole wall when it fits. `size` is the frame's width and height in px. Null for a wall of one spot.
+ * Where an opened wall is framed: the longest run of spots around `anchor` (your section, else the wall's start) that fits
+ * the frame at the zoom where its closest two chips have room to be 24 px wide (`atLeast`, px per projected unit); the
+ * whole wall when it fits. `at` places a spot as the map draws it, before the zoom; `size` is the frame's width and height
+ * in px. Null for a wall of one spot.
  */
-export function frameOf(spots: Spot[], anchor: string[], angle: number, size: [number, number]): { points: [number, number][]; atLeast: number } | null {
+export function frameOf(spots: Spot[], anchor: string[], at: (s: Spot) => [number, number], size: [number, number]): { points: [number, number][]; atLeast: number } | null {
   if (spots.length < 2) return null;
-  const proj = projector({ angle });
-  const P = spots.map((s) => proj(s.at[0], s.at[1]));
-  let gap = Infinity;
-  for (let i = 1; i < P.length; i++) gap = Math.min(gap, Math.max(Math.abs(P[i]![0] - P[i - 1]![0]), Math.abs(P[i]![1] - P[i - 1]![1]) * (SPOT_W / SPOT_H)));
-  if (!(gap > 0)) return null;
-  const atLeast = (CHIP + 3) / gap;
+  const P = spots.map(at);
+  // The zoom a run of spots needs: its closest two neighbours get 27 px of room (a 24 px chip and a gap).
+  const need = (a: number, b: number) => {
+    let gap = Infinity;
+    for (let i = a + 1; i <= b; i++) gap = Math.min(gap, Math.max(Math.abs(P[i]![0] - P[i - 1]![0]), Math.abs(P[i]![1] - P[i - 1]![1]) * (SPOT_W / SPOT_H)));
+    return gap > 0 && gap < Infinity ? (CHIP + 3) / gap : Infinity;
+  };
   const [W, H] = [size[0] - 2 * PAD, size[1] - 2 * PAD];
   const fits = (a: number, b: number) => {
+    const k = need(a, b);
     const run = P.slice(a, b + 1);
     const xs = run.map((p) => p[0]);
     const ys = run.map((p) => p[1]);
-    return (Math.max(...xs) - Math.min(...xs)) * atLeast <= W && (Math.max(...ys) - Math.min(...ys)) * atLeast <= H;
+    return k < Infinity && (Math.max(...xs) - Math.min(...xs)) * k <= W && (Math.max(...ys) - Math.min(...ys)) * k <= H;
   };
   const idx = anchor.map((k) => spots.findIndex((s) => spotKey(s) === k)).filter((i) => i >= 0);
   let [a, b] = idx.length ? [Math.min(...idx), Math.max(...idx)] : [0, 0];
+  if (a === b) [a, b] = b + 1 < P.length ? [a, b + 1] : [a - 1, b];
+  // Grow the run along the wall while it still fits at the zoom it needs (a tight pair further on stays out of frame).
   for (let grew = true; grew; ) {
     grew = false;
     if (b + 1 < P.length && fits(a, b + 1)) [b, grew] = [b + 1, true];
     if (a > 0 && fits(a - 1, b)) [a, grew] = [a - 1, true];
   }
+  const atLeast = need(a, b);
+  if (atLeast === Infinity) return null;
   return { points: spots.slice(a, b + 1).map((s) => s.at), atLeast };
 }
 
@@ -146,8 +160,8 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
   const [inFlight, setInFlight] = useState(0);
   /** Writes go out one after another, each reading the boulder's version once the one before is read back. */
   const queue = useRef<Promise<void>>(Promise.resolve());
-  /** The turn and size the map was last drawn at, for framing a wall. */
-  const seen = useRef<{ angle: number; size: [number, number] } | null>(null);
+  /** Where the map last drew each spot (before the zoom) and its size, for framing a wall. */
+  const seen = useRef<{ at: (s: Spot) => [number, number]; size: [number, number] } | null>(null);
 
   const isRope = (id: string) => kindOf(ropes, id) === 'rope';
   const walls: DayWall[] = useMemo(() => day.walls.filter((w) => w.set), [day.walls]);
@@ -218,8 +232,9 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
     if (!w || !seen.current) return null;
     const held = [...w.stretches].sort((a, b) => a.n - b.n).find((s) => s.staffId === me)?.n;
     const on = n ?? held ?? list[0]?.stretch;
+    const { at, size } = seen.current;
     const [l, t, r, b] = ZONE_INSET;
-    return frameOf(list, list.filter((s) => s.stretch === on).map(spotKey), seen.current.angle, [seen.current.size[0] - l - r, seen.current.size[1] - t - b]);
+    return frameOf(list, list.filter((s) => s.stretch === on).map(spotKey), (s) => at(s), [size[0] - l - r, size[1] - t - b]);
   };
   const openWall = (id: string, select: string | null) => {
     setZone(id);
@@ -350,8 +365,15 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
   };
 
   const layer = (o: { view: Parameters<typeof toScreen>[0]; angle: number; size: [number, number] }, stood: Stood[]) => {
-    seen.current = { angle: o.angle, size: o.size };
     const proj = projector({ angle: o.angle });
+    const heights = new Map(stood.map(({ wall, height }) => [wall.id, { parts: wall.parts, height }]));
+    seen.current = {
+      size: o.size,
+      at: (s) => {
+        const w = heights.get(s.wallId);
+        return proj(...spotOnWall(s.at, w?.parts, w?.height ?? 0));
+      },
+    };
     const placed: { s: Spot; x: number; y: number }[] = [];
     for (const { wall, height } of stood) {
       for (const s of spots.get(wall.id) ?? []) {
@@ -360,16 +382,17 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
         placed.push({ s, x: sx, y: sy });
       }
     }
-    // Each wall's chips as big as the room between neighbours allows, so grades read whenever the wall is close enough.
+    // Each chip as big as the room to its neighbours on the wall allows, so grades read wherever the wall is close enough.
     const room = new Map<string, number>();
     for (let i = 1; i < placed.length; i++) {
       const [a, b] = [placed[i - 1]!, placed[i]!];
       if (a.s.wallId !== b.s.wallId) continue;
       const gap = Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y) * (SPOT_W / SPOT_H));
-      room.set(a.s.wallId, Math.min(room.get(a.s.wallId) ?? Infinity, gap));
+      for (const k of [spotKey(a.s), spotKey(b.s)]) room.set(k, Math.min(room.get(k) ?? Infinity, gap));
     }
     const sizeOf = (s: Spot): [number, number] => {
-      const w = spotKey(s) === selected ? SPOT_W : Math.max(SMALL, Math.min(SPOT_W, Math.floor((room.get(s.wallId) ?? Infinity) - 3)));
+      const k = spotKey(s);
+      const w = k === selected ? SPOT_W : Math.max(SMALL, Math.min(SPOT_W, Math.floor((room.get(k) ?? Infinity) - 3)));
       return w >= SPOT_W ? [SPOT_W, SPOT_H] : [w, Math.max(SMALL, Math.round(w / 1.55))];
     };
     const at = new Map(placed.map(({ s, x, y }) => [spotKey(s), { x, y, h: sizeOf(s)[1] }]));

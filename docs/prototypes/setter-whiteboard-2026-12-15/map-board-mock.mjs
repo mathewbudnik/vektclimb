@@ -1,7 +1,7 @@
 // The map board's click-through mock (2026-12-15): the setter mock (glass-2026-12-14/scripts/w2-setter2-mock.mjs) for
 // every read, with today's setting day replaced by a stateful one: five zones lit (Zone 7 to 11), eleven setters with
 // first and last names and their kept colour numbers, and the board's own writes answered in memory (claim a stretch,
-// take a slot into a place, pair, move, swap). Every other write is aborted, so nothing leaves the page.
+// release it, take a slot into a place, pair, finished, move, swap). Every other write is aborted, so nothing leaves the page.
 import { COLORS, TODAY, answer, installSetterApi } from '../glass-2026-12-14/scripts/w2-setter2-mock.mjs';
 
 export { TODAY };
@@ -111,6 +111,26 @@ export async function installMapBoardApi(page, state = boardState(), { missed = 
       bump();
       return json(r, 200, day(req));
     }
+    if ((x = path.match(/^\/sets\/([^/]+)\/stretches\/(\d+)\/release$/)) && m === 'POST') {
+      // as the worker: the stretch's climbs go back in the pool, keeping their grade and colour
+      const z = zoneOfSet(x[1]);
+      const s = z?.stretches.find((s) => s.n === Number(x[2]));
+      if (!s) return json(r, 400, { error: 'no_such_stretch' });
+      if (s.staffId && s.staffId !== 'st-me') return json(r, 403, { error: 'not_yours' });
+      for (const c of z.climbs) if (c.stretch === s.n && c.claimedBy === s.staffId) Object.assign(c, { claimedBy: null, stretch: null, pos: null, setterIds: [], status: 1, version: c.version + 1 });
+      s.staffId = null;
+      bump();
+      return json(r, 200, day(req));
+    }
+    if ((x = path.match(/^\/climbs\/([^/]+)\/finished$/)) && m === 'PUT') {
+      const hit = climbOf(x[1]);
+      if (!hit) return json(r, 404, { error: 'climb_not_found' });
+      if (hit.c.version !== b.version) return json(r, 409, { error: 'stale' });
+      if (b.finished && (hit.c.colorId == null || hit.c.grade == null || hit.c.stretch == null)) return json(r, 409, { error: 'not_ready' });
+      Object.assign(hit.c, { status: b.finished ? 5 : 1, version: hit.c.version + 1 });
+      bump();
+      return json(r, 200, hit.c);
+    }
     if ((x = path.match(/^\/climbs\/([^/]+)\/take$/)) && m === 'POST') {
       const hit = climbOf(x[1]);
       if (!hit) return json(r, 404, { error: 'climb_not_found' });
@@ -124,7 +144,6 @@ export async function installMapBoardApi(page, state = boardState(), { missed = 
     if ((x = path.match(/^\/climbs\/([^/]+)\/pair$/)) && m === 'PUT') {
       const hit = climbOf(x[1]);
       if (!hit) return json(r, 404, { error: 'climb_not_found' });
-      if (hit.c.claimedBy !== 'st-me') return json(r, 403, { error: 'not_yours' });
       if (hit.c.version !== b.version) return json(r, 409, { error: 'stale' });
       Object.assign(hit.c, { colorId: b.colorId, grade: b.grade, version: hit.c.version + 1 });
       bump();
