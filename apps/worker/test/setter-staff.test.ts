@@ -73,23 +73,3 @@ describe('staff', () => {
     expect(list.filter((r) => r.email === 'a@example.com')).toEqual([expect.objectContaining({ role: 'admin', joined: false })]);
   });
 });
-
-describe('setter colours (map board)', () => {
-  it('each setter keeps the number they were given, removed or not; a new one takes the next', async () => {
-    const o = await owner(f);
-    const add = async (name: string) => (await f.call('POST', '/api/setter/gyms/sst/staff', { email: `${name}@example.com`, name, role: 'setter' }, o.cookie)).json();
-    await add('ana');
-    let list = await add('ben');
-    const mark = (l: { name: string; mark: number }[], n: string) => l.find((r) => r.name === n)!.mark;
-    const [a, b] = [mark(list, 'ana'), mark(list, 'ben')];
-    expect(b).toBe(a + 1);
-    const ana = list.find((r: { name: string }) => r.name === 'ana');
-    await f.call('DELETE', `/api/setter/gyms/sst/staff/${ana.id}`, undefined, o.cookie);
-    list = await add('cat');
-    expect(mark(list, 'ben')).toBe(b);
-    expect(mark(list, 'cat')).toBe(b + 1);
-    // a second add of the same email keeps the number it had
-    list = await add('ben');
-    expect(mark(list, 'ben')).toBe(b);
-  });
-});

@@ -26,18 +26,15 @@ export async function gymOf(c: C, slug: string): Promise<GymRef> {
   return g ?? fail(c, 404, 'gym_not_found');
 }
 
-/** A new staff row's colour on the map board: the gym's next number, kept for good (migration 0080). Binds the gym id. */
-export const NEXT_MARK = '(SELECT coalesce(max(mark), -1) + 1 FROM setter_staff WHERE gym_id = ?)';
-
 /** An owner's own staff row at a gym; one that was removed comes back as admin. Safe when two first requests race. */
 async function addOwnerRow(c: C, gymId: string, email: string, name: string, userId: string): Promise<string> {
   const db = c.env.DB;
   await db
     .prepare(
-      `INSERT INTO setter_staff (id, gym_id, email, user_id, name, role, added_at, mark) VALUES (?, ?, ?, ?, ?, 'admin', ?, ${NEXT_MARK})
+      `INSERT INTO setter_staff (id, gym_id, email, user_id, name, role, added_at) VALUES (?, ?, ?, ?, ?, 'admin', ?)
        ON CONFLICT (gym_id, email) DO UPDATE SET removed_at = NULL, role = 'admin'`,
     )
-    .bind(crypto.randomUUID(), gymId, email, userId, name || email.split('@')[0]!, Date.now(), gymId)
+    .bind(crypto.randomUUID(), gymId, email, userId, name || email.split('@')[0]!, Date.now())
     .run();
   const row = await db.prepare('SELECT id FROM setter_staff WHERE gym_id = ? AND email = ?').bind(gymId, email).first<{ id: string }>();
   return row!.id;

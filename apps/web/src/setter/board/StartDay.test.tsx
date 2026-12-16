@@ -44,7 +44,7 @@ const wall = (id: string, n: number, ageDays: number | null): DayWall => ({
 const TARGETS = { '0': 2, '1': 3, '2': 4, '3': 6, '4': 7, '5': 6, '6': 4, '7': 3, '8': 2 };
 const day = (over: Partial<SetterDay> = {}): SetterDay => ({
   date: '2026-12-16', rev: 'r7', me: 'me', targets: TARGETS, maxGrade: 10, colors: COLOURS, clashes: [], names: {}, warnings: [],
-  staff: ['x', 'y', 'z'].map((id, mark) => ({ id, email: `${id}@t`, name: id, role: 'setter', joined: true, mark })),
+  staff: ['x', 'y', 'z'].map((id) => ({ id, email: `${id}@t`, name: id, role: 'setter', joined: true })),
   walls: [wall('a', 12, 63), wall('b', 12, 56), wall('c', 10, 49), wall('d', 12, 7)],
   ...over,
 });
@@ -93,7 +93,7 @@ describe('startDay', () => {
 describe('the empty day', () => {
   it('lights the suggested walls and the white tile reads the walls and climbs', () => {
     // A crew of 3 asks for 12 climbs: the oldest wall (12) covers it, so a alone is suggested; crew of 4 wants 16: a + b.
-    const four = day({ staff: [...day().staff, { id: 'w', email: 'w@t', name: 'w', role: 'setter', joined: true, mark: 3 }] });
+    const four = day({ staff: [...day().staff, { id: 'w', email: 'w@t', name: 'w', role: 'setter', joined: true }] });
     const html = renderToStaticMarkup(<NothingPlanned slug="sst" date="2026-12-16" today="2026-12-16" day={four} floor={floor} ropes={ropes} />);
     expect(html).toContain('data-focus="a,b"');
     expect(html).toContain('Start the day · 2 walls · 24 climbs');

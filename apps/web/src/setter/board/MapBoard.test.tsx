@@ -292,7 +292,7 @@ describe('the map board', () => {
   const colour = (id: string, name: string): SetterColor => ({ id, name, hex: '#888888', hex2: null, gradeStart: null, gradeEnd: null, sort: 0, family: 'cool' });
   const day = {
     date: '2026-12-16', rev: 'r1', me: 'me', targets: null, maxGrade: 10, colors: [colour('r', 'Red'), colour('o', 'Orange')], clashes: [], names: { me: 'Max Tran', jo: 'Jo Reyes' }, warnings: [],
-    staff: [{ id: 'me', email: 'm@t', name: 'Max Tran', role: 'setter', joined: true, mark: 0 }, { id: 'jo', email: 'j@t', name: 'Jo Reyes', role: 'setter', joined: true, mark: 1 }],
+    staff: [{ id: 'me', email: 'm@t', name: 'Max Tran', role: 'setter', joined: true }, { id: 'jo', email: 'j@t', name: 'Jo Reyes', role: 'setter', joined: true }],
     walls: [wall([mine('a', 0, 0, { colorId: 'r' }), mine('b', 0, 1, { colorId: 'o' }), ...pool(6)], [{ n: 0, staffId: 'me' }, { n: 1, staffId: 'jo' }])],
   } as unknown as SetterDay;
   const floor = { walls: [{ id: 'a', name: 'Zone 7', polyline: LINE, parts: null, labelAt: [0, 0] }], floorLines: [] } as unknown as SetterFloor;
