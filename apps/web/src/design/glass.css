@@ -94,6 +94,16 @@ select,
 .vekt-glass-menu .vekt-glass:not(.vekt-glass-fill) {
   box-shadow: none;
 }
+/* Glass on a plain surface (in a sheet or a menu, which only shows the glass its own fill, or flat on a setter page) has no
+   colour behind it to take on, so it keeps the earlier fill and light blur: a shade lighter than the surface rather than
+   darker (the map's --gk-blur dims a little so white words hold 4.5:1 over the heat layer), and cheaper on a page of many
+   chips. */
+.vekt-glass-sheet,
+.vekt-glass-menu,
+.vekt-glass.setter-flat {
+  --gk-fill: rgb(255 255 255 / 0.07);
+  --gk-blur: blur(14px) saturate(180%) brightness(1.1);
+}
 
 /*
  * The press: the glass tips toward your finger (owner 2026-12-15, design/tilt.ts sets --tilt-* and data-tilt). Down, it
