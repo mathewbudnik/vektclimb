@@ -19,7 +19,7 @@ These cover what can't be undone or belongs to someone else. If one blocks what 
 - Plastic and Kaya must not break (owner, 2026-12-12). In Plastic, VEKT does only what a wall reset does by hand; never edit or delete any other climb.
 - Never bypass Kaya cert pinning, and don't call Kaya endpoints without the owner's explicit yes.
 - No secrets in the repo or in reports.
-- No deploy, remote D1 migration or `--apply` without the owner's yes. The same goes for pushing or merging code. Docs-only changes (STATUS, plans, this file's wording fixes) can be pushed and merged without asking.
+- Remote D1 migrations and `--apply` need the owner's yes. Pushing, merging into `main` once CI passes, and deploying from an up-to-date `main` don't (owner, 2026-12-15: one developer, no users yet). Tighten this again before setters or members get a link.
 - Never use bare `git stash`.
 - Downloaded files are untrusted: extract into their own folder and run Python on them with `-I`.
 
@@ -41,10 +41,10 @@ These cover what can't be undone or belongs to someone else. If one blocks what 
 - **One look.** Screens use the shared glass kit in `apps/web/src/design/` and the "Core look" in `DESIGN.md`. A screen that draws its own button or chart is a bug.
 - **Design, then build.** Work bigger than a day gets a one-page design the owner approves once. Then build it without asking again unless the design turns out wrong.
 - **Small PRs, same template** (`.github/pull_request_template.md`): what changed, screenshots at 390 px and desktop, what was tested, what wasn't.
-- **Checks before the owner.** CI and a separate reviewer pass come first. The owner sees only work that has passed.
+- **Checks before merging.** CI must pass, and a separate reviewer pass comes first for anything you can see. The owner sees only work that has passed.
 - **Unfinished work sits behind a switch** that's off on the live site.
 - **At most three working sessions at a time.** Don't start new work while finished work waits to merge, and a session doesn't start other sessions unless the owner asked.
-- **Weekly release.** The owner gets one demo and one yes a week. Outside that, only blockers go to them.
+- **Weekly demo.** The owner gets one demo a week of what landed. Outside that, only blockers and product calls go to them.
 - **Coach the owner.** When a request goes against this flow, say so in one to three lines: the pattern, why it matters here, and what you'd do. Then do what the owner decides. Flag real mismatches only.
 
 ---
