@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { HOLD_MS, createPress, createSwallow, pressedAttr, pressScale, type PressState } from './press';
 import { MAX_TILT, tiltFor } from './tilt';
 import { DETENT_FRACTION, detentOffset, snapDetent } from './sheetDetents';
-import { wallAccentOf } from './wallAccent';
+import { menuAccent, wallAccentOf } from './wallAccent';
 
 describe('wallAccentOf', () => {
   it('maps every Silver Street structure to its wall colour', () => {
@@ -28,6 +28,15 @@ describe('wallAccentOf', () => {
     expect(accentFor('turquoise')).toBe('#79C1B4');
     expect(accentFor('sky')).toBe('#7FBAD9');
     expect(accentFor('pearl')).toBe('#DBD7D2');
+  });
+});
+
+describe('menuAccent (the picked row\'s tick and icon in a glass menu)', () => {
+  it("is the gym's main wall colour from the shared table, else the app's accent; the setter side keeps its indigo", () => {
+    expect(menuAccent('sst')).toBe(accentFor('turquoise'));
+    expect(menuAccent('katy')).toBe(accentFor('maroon'));
+    expect(menuAccent('memorial')).toBe('var(--ink-yours-text)');
+    expect(menuAccent('sst', true)).toBe('var(--setter-accent, var(--ink-yours-text))');
   });
 });
 

@@ -82,5 +82,18 @@ export function familyOfZone(slug: GymSlug, rawZone: string): WallFamily | null 
   return (structure && familyOfStructure(slug, structure.name)) ?? GYM_WALLS[slug]?.defaultFamily ?? null;
 }
 
+/**
+ * A gym's one colour family (owner 2026-12-15: the picked row's tick and icon in a glass menu take the gym's wall
+ * colour): the family most of its structures share (ties go to the first listed), else its default family, else null
+ * (no colours given). Silver Street is turquoise (Comp Wall, Geo, Arch), Katy maroon.
+ */
+export function gymFamily(slug: GymSlug): WallFamily | null {
+  const count = new Map<WallFamily, number>();
+  for (const s of structuresOf(slug)) count.set(s.family, (count.get(s.family) ?? 0) + 1);
+  let best: WallFamily | null = null;
+  for (const [family, n] of count) if (best === null || n > count.get(best)!) best = family;
+  return best ?? GYM_WALLS[slug]?.defaultFamily ?? null;
+}
+
 /** A family's dark-map accent as a hex colour. */
 export const accentFor = (family: WallFamily, strength: AccentStrength = 'medium'): string => WALL_ACCENTS[family][strength];

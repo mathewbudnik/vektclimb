@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accentFor, familyOfStructure, familyOfZone, structureOfZone, WALL_ACCENTS } from './wallTable';
+import { accentFor, familyOfStructure, familyOfZone, gymFamily, structureOfZone, WALL_ACCENTS } from './wallTable';
 import { structureOf } from './wallNames';
 
 // Silver Street's zones as the hard-coded table had them before the shared table (structure, then zones left to right).
@@ -45,6 +45,13 @@ describe('wall table', () => {
   it("holds Katy's families as data: walls maroon, no structures yet", () => {
     expect(familyOfZone('katy', 'Anything')).toBe('maroon');
     expect(familyOfStructure('katy', 'Anything')).toBeNull();
+  });
+
+  it("gives each gym one family: the one most of its walls share, else its default, else none", () => {
+    expect(gymFamily('sst')).toBe('turquoise'); // Comp Wall, Geo, Arch over Hummingbird and Wave Wall
+    expect(gymFamily('katy')).toBe('maroon');
+    expect(gymFamily('memorial')).toBeNull();
+    expect(gymFamily('nowhere' as never)).toBeNull();
   });
 
   it('gives accents by strength, medium by default', () => {
