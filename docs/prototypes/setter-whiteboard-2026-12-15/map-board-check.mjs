@@ -84,6 +84,24 @@ async function run(name, viewport) {
   expect(!(await page.locator('[data-spot-warm]').count()) || !(await page.locator(`${mine(0)}[data-spot-warm]`).count()), 'the warm pair is gone once they are apart');
   await shot('7-swapped');
 
+  // A second four on the same zone, then a swap across the two stretches (grade, then colour, on fresh versions).
+  const other = (pos) => `[data-spot="${W}|2|${pos}"]`;
+  await tap(`[data-setter-label="${W}"]`);
+  await page.waitForSelector(`${other(0)}[data-spot-mine]`);
+  expect(io.log.includes(`POST /sets/mb-set-${W}/stretches/2/claim`), 'a second tap on the name takes the next four');
+  await tap(other(0));
+  await page.locator('[data-tray-grade="8"]').click();
+  await page.locator('[data-tray-colour="Purple"]').click();
+  await page.waitForSelector(`${other(0)}[data-spot-grade="8"][data-spot-colour="Purple"]`);
+  if (await page.locator(`${other(0)}[data-spot-selected]`).count()) await tap(other(0));
+  const swapsBefore = io.log.filter((l) => l.endsWith('/climbs/swap')).length;
+  await tap(mine(0));
+  await tap(other(0));
+  await page.waitForSelector(`${other(0)}[data-spot-grade="10"][data-spot-colour="Red"]`);
+  expect((await page.locator(`${mine(0)}[data-spot-grade="8"][data-spot-colour="Purple"]`).count()) === 1, 'a swap across your two stretches moves grade and colour together');
+  expect(io.log.filter((l) => l.endsWith('/climbs/swap')).length - swapsBefore === 2, 'as two swap calls, both accepted');
+  await shot('8-across');
+
   // Someone else's spot and a full zone: nothing is written.
   const before = io.log.length;
   await tap(`[data-spot="${W}|0|0"]`);
