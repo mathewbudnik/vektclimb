@@ -2,6 +2,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
+// Crews, divisions and the feed are paused in a normal build (parked.ts); these tests are about them being on.
+vi.stubEnv('VITE_EXTRAS_DEFAULT', '1');
+
 let mockGameOn = true;
 let mockTerritory = true;
 vi.mock('../gym/useGameOn', () => ({ useGameOn: () => mockGameOn }));

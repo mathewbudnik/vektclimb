@@ -30,6 +30,7 @@ import { ApiError, saveProfile, useMe, useRefreshMe } from '../session';
 import { LEAGUE_KEY } from '../stack/useLeague';
 import { MapFirstAccount } from '../you/MapFirstAccount';
 import { Lede } from './Stage';
+import { PARKED } from '../parked';
 
 export const NAME_RULE = '2–24 characters: letters, numbers, spaces, . _ -. Keep it clean.';
 const input =
@@ -542,9 +543,11 @@ export function SettingsScreen() {
         <Section title="Height and reach">
           <BodySizeForm initial={me.data.body} />
         </Section>
-        <Section title="Crew">
-          <CrewSettings />
-        </Section>
+        {!PARKED.crews && (
+          <Section title="Crew">
+            <CrewSettings />
+          </Section>
+        )}
         <Section title="Following">
           <FollowingSettings />
         </Section>

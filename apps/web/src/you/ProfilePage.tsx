@@ -42,6 +42,7 @@ import {
 } from './profileSheet';
 import { ACCENT, ACCENT_DEEP, BigNumbers, InfoRow, MUTED, PageHeader, QUIET, Quiet, Retry, SectionHead, SignInPrompt } from './sheetParts';
 import { wallsClimbed, weekBars } from './youStats';
+import { PARKED } from '../parked';
 
 /** Sessions shown before "Show all". */
 export const FIRST_SESSIONS = 5;
@@ -240,7 +241,7 @@ function MyProfile({ nav }: { nav: SessionNav }) {
       <SheetRows>
         <SheetRow title="Projects" value={projects.data ? String(projects.data.open.length) : undefined} data="you-projects" attrs={{ 'data-you-row': 'projects' }} onTap={() => go('/projects')} />
         <SheetRow title="Sessions" value={list ? String(list.length) : undefined} data="you-sessions" attrs={{ 'data-you-row': 'sessions' }} onTap={nav.onSessions} />
-        <SheetRow title="Feed" data="you-feed" attrs={{ 'data-you-row': 'feed' }} onTap={() => go('/feed')} />
+        {!PARKED.feed && <SheetRow title="Feed" data="you-feed" attrs={{ 'data-you-row': 'feed' }} onTap={() => go('/feed')} />}
         <SheetRow title="Inbox" value={unread > 0 ? String(unread) : undefined} data="you-inbox" attrs={{ 'data-you-row': 'inbox' }} onTap={() => go('/inbox')} />
       </SheetRows>
       <SettingsRows />

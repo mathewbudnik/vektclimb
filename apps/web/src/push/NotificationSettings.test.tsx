@@ -4,6 +4,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { PushState } from './support';
 
+// Crews, divisions and the feed are paused in a normal build (parked.ts); these tests are about them being on.
+vi.stubEnv('VITE_EXTRAS_DEFAULT', '1');
+
 const hook = vi.hoisted(() => ({ state: 'on' as string }));
 vi.mock('./usePush', () => ({
   usePush: () => ({ state: hook.state, checked: true, busy: false, enable: async () => {}, disable: async () => {} }),

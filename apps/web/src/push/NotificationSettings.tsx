@@ -6,6 +6,7 @@ import { ME_KEY } from '../session';
 import { postPushPrefs } from './api';
 import { InstallSteps } from './InstallSteps';
 import { usePush } from './usePush';
+import { PARKED } from '../parked';
 
 export const KINDS: { key: keyof PushPrefs; label: string }[] = [
   { key: 'wallTaken', label: 'Someone takes my wall' },
@@ -107,7 +108,7 @@ export function NotificationSettings({ prefs: initial }: { prefs: PushPrefs }) {
       {top}
       <h3 className="mt-3 text-[15px] font-semibold">From other climbers</h3>
       <p className={note}>{on ? 'These also hide them from your inbox.' : 'These switches hide them from your inbox.'}</p>
-      {SOCIAL_KINDS.map(({ key, label }) => (
+      {SOCIAL_KINDS.filter((k) => !(k.key === 'respect' && PARKED.feed)).map(({ key, label }) => (
         <Switch key={key} label={label} on={prefs[key]} disabled={saving} onToggle={() => void toggleKind(key)} />
       ))}
       <p role="alert" className="min-h-5 text-[15px] font-medium">

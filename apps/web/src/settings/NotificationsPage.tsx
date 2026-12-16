@@ -91,7 +91,7 @@ export function NotificationsPage({ prefs: initial }: { prefs: PushPrefs }) {
       )}
       <GroupLabel>From other climbers</GroupLabel>
       <SheetRows>
-        {SOCIAL_KINDS.map(({ key, label }) => (
+        {SOCIAL_KINDS.filter((k) => !(k.key === 'respect' && PARKED.feed)).map(({ key, label }) => (
           <SwitchRow key={key} label={label} on={prefs[key]} busy={saving} onToggle={() => void toggleKind(key)} />
         ))}
       </SheetRows>

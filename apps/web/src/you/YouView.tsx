@@ -22,6 +22,7 @@ import { useSessions } from '../sessions/useSessions';
 import { useWeeks } from '../sessions/useWeeks';
 import { useMe } from '../session';
 import { sendsThisWeek, wallsClimbed, weekBars } from './youStats';
+import { PARKED } from '../parked';
 
 /** The gym-level turquoise (owner 2026-12-14): the one accent on this view. */
 const ACCENT = accentFor('turquoise', 'medium');
@@ -222,17 +223,21 @@ function Signed({ name, onProgress }: { name: string; onProgress: () => void }) 
         <button type="button" data-you-row="progress" className={ROW} onClick={onProgress}>
           <RowBody icon="flash" label="Progress" detail={streak > 0 ? `${streak}-week streak` : undefined} />
         </button>
-        <Link to="/feed" data-you-row="feed" className={ROW}>
-          <RowBody icon="home" label="Feed" />
-        </Link>
-        {gameOn && (
+        {!PARKED.feed && (
+          <Link to="/feed" data-you-row="feed" className={ROW}>
+            <RowBody icon="home" label="Feed" />
+          </Link>
+        )}
+        {gameOn && !PARKED.divisions && (
           <Link to="/stack" data-you-row="divisions" className={ROW}>
             <RowBody icon="divisions" label="Divisions" detail={league} />
           </Link>
         )}
-        <Link to="/feed" search={{ view: 'crew' }} data-you-row="crew" className={ROW}>
-          <RowBody icon="crew" label="Crew" />
-        </Link>
+        {!PARKED.crews && (
+          <Link to="/feed" search={{ view: 'crew' }} data-you-row="crew" className={ROW}>
+            <RowBody icon="crew" label="Crew" />
+          </Link>
+        )}
         <Link to="/inbox" data-you-row="inbox" className={ROW}>
           <RowBody icon="bell" label="Inbox" detail={unread > 0 ? `${unread} new` : undefined} dot={unread > 0} />
         </Link>

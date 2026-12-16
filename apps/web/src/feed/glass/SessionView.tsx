@@ -31,6 +31,7 @@ import { SignInPrompt } from '../../you/sheetParts';
 import { setSessionPrivate, unfollow } from '../api';
 import { GYM_TZ, age, opensPage } from '../cards/parts';
 import { privateNote } from '../cards/SessionCard';
+import { PARKED } from '../../parked';
 import { sessionRespectCache } from '../Respect';
 import { RespectTile } from './FeedPosts';
 import { ACCENT, Caption, ClimbRow, colourName, HeadMore, PushedHead, Quiet, Retry, SmallTile, StatStrip } from './parts';
@@ -558,7 +559,7 @@ export function SessionBody({
         <p data-session-private className="px-5 pt-4 text-[15px] leading-[1.4] text-[#9A99A2]">
           Private. {privateNote(gameOn)}
         </p>
-      ) : (
+      ) : PARKED.feed ? null : (
         <div className="mt-4 flex px-5">
           <RespectTile sessionId={d.id} tally={d.reactions} own={d.own} name={name} cache={sessionRespectCache(d.id)} />
         </div>

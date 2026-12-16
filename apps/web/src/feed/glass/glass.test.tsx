@@ -12,6 +12,9 @@ import { feedKey } from '../useFeed';
 import { FeedPosts } from './FeedPosts';
 import { SessionBody, SessionHead, sessionWhen } from './SessionView';
 
+// Crews, divisions and the feed are paused in a normal build (parked.ts); these tests are about them being on.
+vi.stubEnv('VITE_EXTRAS_DEFAULT', '1');
+
 const NOW = Date.UTC(2026, 11, 4, 20); // Friday 4 Dec 2026, 14:00 in Houston
 const H = 3_600_000;
 

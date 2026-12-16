@@ -28,9 +28,11 @@ export default defineConfig({
       command: 'npm run build -w apps/web && npm run preview -w apps/web -- --port 4173 --strictPort',
       url: 'http://localhost:4173',
       reuseExistingServer: !process.env.CI,
+      // Crews, divisions and the feed are paused in a normal build (apps/web/src/parked.ts); the e2e build has them on.
+      env: { VITE_EXTRAS_DEFAULT: '1' },
       timeout: 120_000,
     },
     // mastery-helix.spec.ts needs dev-only routes. A running dev server is reused: it serves the same code.
-    { command: 'npm run dev -w apps/web -- --port 5173 --strictPort', url: 'http://localhost:5173', reuseExistingServer: true, timeout: 120_000 },
+    { command: 'npm run dev -w apps/web -- --port 5173 --strictPort', url: 'http://localhost:5173', reuseExistingServer: true, env: { VITE_EXTRAS_DEFAULT: '1' }, timeout: 120_000 },
   ],
 });

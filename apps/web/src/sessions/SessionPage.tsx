@@ -30,6 +30,7 @@ import { NOT_SCORED } from './SessionsSection';
 import { TodayGoalsList } from './TodayGoalsList';
 import { gymToday } from '../log/checkIn';
 import { idFromParam, sessionDetailKey, useSessionDetail } from './useSessionDetail';
+import { PARKED } from '../parked';
 
 /** The 8 px tile band between sections. */
 const band = 'h-2 shrink-0 bg-tile';
@@ -63,7 +64,7 @@ function BackButton({ go }: { go: (href: string) => void }) {
     <button
       type="button"
       aria-label="Back"
-      onClick={() => (window.history.length > 1 ? router.history.back() : go('/feed'))}
+      onClick={() => (window.history.length > 1 ? router.history.back() : go(PARKED.feed ? '/' : '/feed'))}
       className="vekt-press grid size-11 place-items-center"
     >
       <RemixIcon className="size-6" name="arrowLeft" />
@@ -283,15 +284,15 @@ export function SessionView({ id, go, back, focusComment = false }: { id: string
       <Quiet>
         <p data-session-missing className="text-[17px] leading-[1.4]">This session isn't available.</p>
         <a
-          href="/feed"
+          href={PARKED.feed ? '/' : '/feed'}
           onClick={(e) => {
             if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
             e.preventDefault();
-            go('/feed');
+            go(PARKED.feed ? '/' : '/feed');
           }}
           className="vekt-press inline-flex min-h-11 items-center text-[15px] font-semibold underline underline-offset-4"
         >
-          Back to Feed
+          {PARKED.feed ? 'Back to the map' : 'Back to Feed'}
         </a>
       </Quiet>
     );

@@ -2,6 +2,7 @@ import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { pressFeedback } from './haptics';
 import { useGym } from '../gym/GymContext';
 import { preloadHelix } from '../profile/preloadHelix';
+import { PARKED } from '../parked';
 import { RemixIcon, type RemixName } from './remixIcons';
 
 /**
@@ -57,13 +58,15 @@ export function TabBar() {
       </button>
     </li>
   );
+  // The feed is paused (parked.ts): its tab leaves the bar and the grid takes one column fewer.
+  const tabs = PARKED.feed ? TABS.filter((t) => t.to !== '/feed') : TABS;
   return (
     <nav
       aria-label="Main"
       className="vekt-tabbar lg:h-full lg:border-r lg:border-hair lg:bg-bg lg:pt-6"
     >
-      <ul className="grid grid-cols-5 lg:grid-cols-1 lg:gap-1 lg:px-3">
-        {TABS.flatMap((tab, i) => {
+      <ul className={`grid ${tabs.length < TABS.length ? 'grid-cols-4' : 'grid-cols-5'} lg:grid-cols-1 lg:gap-1 lg:px-3`}>
+        {tabs.flatMap((tab, i) => {
           const active = !(onLog && tab.to === '/') && isTabActive(pathname, tab.to);
           const item = (
             <li key={tab.to}>

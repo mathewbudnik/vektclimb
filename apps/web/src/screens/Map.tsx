@@ -25,6 +25,7 @@ import type { Prediction } from '../map/logReaction';
 import { useGymLive } from '../live/useGymLive';
 import { GymMap, type MapApi, type MapOverlay } from '../map/GymMap';
 import { MAP_FIRST_CROP, MAP_FIRST_PAINT, mapFirstOn } from '../map/mapFirst';
+import { PARKED } from '../parked';
 import { MapFirstHud } from '../map/MapFirstHud';
 import { SheetHost, useClimbTap } from '../mapfirst/SheetHost';
 import { MapFirstLayer } from '../map/MapFirstLayer';
@@ -95,7 +96,7 @@ export function MapScreen() {
   const mapFirst = useMemo(mapFirstOn, []);
   // The URL wins; without one the remembered choice holds, and Individual leads until Crew is picked.
   // Map-first has no Crew switch: the climbs' map, whatever the URL or the stored view says.
-  const view: MapView = gameOn && !mapFirst ? (search.view ?? readMapView()) : 'individual';
+  const view: MapView = gameOn && !mapFirst && !PARKED.crews ? (search.view ?? readMapView()) : 'individual';
   const setView = useCallback(
     (next: MapView) => {
       writeMapView(next);
@@ -743,9 +744,11 @@ export function MapScreen() {
           {/* Two rows at most: the view switch and its one-line status, then the crews. */}
           <div className="flex flex-col gap-2 lg:max-w-[680px]">
             <div className="flex items-center gap-3">
-              <div className="pointer-events-auto shrink-0">
-                <ViewSwitch view={view} onChange={setView} />
-              </div>
+              {!PARKED.crews && (
+                <div className="pointer-events-auto shrink-0">
+                  <ViewSwitch view={view} onChange={setView} />
+                </div>
+              )}
               {view === 'crew' && <MapHeader text={crewMap ? crewHeader(crewMap, viewer.sideId, sides ?? {}) : 'Crew Map loading'} />}
               {view === 'individual' && viewer.userId && <MapHeader text={individualHeader(layers, viewer.userId)} />}
             </div>
