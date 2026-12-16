@@ -649,7 +649,9 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
 
   const api = useRef<MapApi>(null);
   const ready = useRef(onReady);
-  useEffect(() => ready.current?.({ panBy: (dx, dy) => api.current?.panBy(dx, dy) ?? [0, 0] }), []);
+  useEffect(() => {
+    ready.current?.({ panBy: (dx, dy) => api.current?.panBy(dx, dy) ?? [0, 0] });
+  }, []);
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<[number, number] | null>(null);
   useLayoutEffect(() => {

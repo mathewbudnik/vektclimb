@@ -24,7 +24,8 @@ async function run(name, viewport, touch) {
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  // The refused swap's 409 is the browser logging the expected answer, not the app.
+  page.on('console', (m) => m.type() === 'error' && !/status of 409/.test(m.text()) && errors.push(m.text()));
   const io = { missed: [], log: [], aborted: [] };
   const state = boardState();
   const zone = state.zones.find((z) => z.id === WALL);
@@ -148,6 +149,32 @@ async function run(name, viewport, touch) {
   check(ca.grade === 5 && cb.grade === 3 && ca.status === 1 && cb.status === 5 && ca.version === 2 && cb.version === 2, `server: V${ca.grade} status ${ca.status} v${ca.version} / V${cb.grade} status ${cb.status} v${cb.version}`);
   check((await page.locator('[data-grade-panel]').count()) === 0, 'the drop opens no panel');
   await shot('7-swapped');
+
+  // 6. Someone else changes the boulder underneath while it is being dropped on: the swap is refused, both chips shake
+  // (no slide), and both show what the server has, with no words.
+  const [ra, rb] = [await centre(A), await centre(B)];
+  await down(ra);
+  await sleep(400);
+  await glide(ra, rb, 6, 20);
+  await sleep(100);
+  const theirs = climb(0, 1);
+  Object.assign(theirs, { grade: 2, version: theirs.version + 1 });
+  // Every word on the page outside the boulders' own labels.
+  const words = () => page.evaluate(() => [...document.body.querySelectorAll('*')].filter((e) => e.childElementCount === 0 && !e.closest('[data-spot]') && e.textContent.trim()).map((e) => e.textContent.trim()).join('|'));
+  const text0 = await words();
+  await up();
+  let anims = [];
+  for (let i = 0; i < 12 && !(anims.length === 2 && anims.every((x) => x === 'vekt-shake')); i++) {
+    await sleep(30);
+    anims = await Promise.all([A, B].map((k) => chip(k).evaluate((e) => getComputedStyle(e).animationName)));
+  }
+  check(swaps() === 2 && anims.every((x) => x === 'vekt-shake'), `a stale swap goes out, is refused and both chips shake: ${anims.join(', ')}`);
+  await shot('8-refused');
+  await sleep(1500);
+  const [sa, sb] = [climb(0, 0), climb(0, 1)];
+  check((await face(A)) === `${sa.grade}/Blue/open` && (await face(B)) === `${sb.grade}/Red/done` && sb.grade === 2, `then both show the server's boulders: ${A}=${await face(A)} ${B}=${await face(B)}`);
+  const text1 = await words();
+  check(text1 === text0, `and nothing is written on the page${text1 === text0 ? '' : `: ${text1.replace(text0, '')}`}`);
 
   say(`writes: ${io.log.join(' | ') || 'none'}`);
   check(errors.length === 0, `console errors: ${errors.join(' | ') || 'none'}`);

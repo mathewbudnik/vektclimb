@@ -532,8 +532,8 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
     );
   };
 
-  /** A boulder that can be swapped now: placed on the open wall of a set not yet up, with no write of its own on the way. */
-  const swappable = (s: Spot) => !!s.climb && zone === s.wallId && wallOf(s.wallId)?.set?.status === 'pending' && !chains.current.get(spotKey(s))?.pending;
+  /** A boulder that can be swapped now: placed on the open wall of a set not yet up, with no write of its own on the way and no draft on it. */
+  const swappable = (s: Spot) => !!s.climb && zone === s.wallId && wallOf(s.wallId)?.set?.status === 'pending' && !chains.current.get(spotKey(s))?.pending && !local[spotKey(s)];
   /** Swaps boulders `a` and `b` (grade, colour and finished) in one write; they slide into each other's places. */
   const swap = (a: string, b: string) => {
     const [sa, sb] = [byKey.get(a), byKey.get(b)];
@@ -567,6 +567,8 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
         },
         {
           onFail: () => {
+            // The slide gives way to the shake (both are animations on the chip).
+            setFlip(null);
             setLocal((l) => settleLocal(settleLocal(l, a), b));
             shake(a);
             shake(b);
