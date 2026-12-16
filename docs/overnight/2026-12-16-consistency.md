@@ -15,9 +15,9 @@ Items: 1 page/surface colours, 2 text two levels + Bricolage, 3 weights, 4 one i
 | Sessions | ✓ |
 | Gym sheet | ✓ (mock returned an error state, rows and numerals look right) |
 | Spray wall | ✓ but only the empty frame (no photo in the mock). Not a full judgement. |
-| Onboarding poster | 4 ✗ two filled-looking buttons side by side ("I have an account" tinted indigo glass, "Get started" white). Left: the title screen is an owner call. |
+| Onboarding poster | 4 ✗ two filled-looking buttons side by side ("I have an account" tinted indigo glass, "Get started" white). Title screen is an owner call. |
 | Log bar after a flick | Skipped, see below |
-| Setter Board (Gym page) | 4 ✗ "Plan a day" is the only filled action, ✓. The map did not load in the mock (404), so only the frame was judged. |
+| Setter Board (Gym page) | 4 ✓ "Plan a day" is the only filled action. The map did not load in the mock (404), so only the frame was judged. |
 | Setter wall page | 4 ✓ one indigo ("Publish all"). 1 ✓. Stray greys before the fix (see fix 1). |
 | Setter climb entry sheet | ✓ one indigo ("Done"). Stray greys before the fix. |
 | Setter tab bar | ✓ |
