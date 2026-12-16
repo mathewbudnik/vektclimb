@@ -147,18 +147,24 @@ function tray() {
     <div class="row cr">${WARM.map(sw).join('')}<span style="width:6px"></span>${COOL.map(sw).join('')}</div>
     <div class="cap">${warn}<button data-give>Give back</button></div></div>`;
 }
+function curve(armable) {
+  const t = target(), p = placed(), mx = Math.max(...t, 1);
+  return `<div class="bars">${GR.map((g, i) => { const done = Math.min(p[i], t[i]), over = Math.max(0, p[i] - t[i]);
+    const tag = `${p[i]}/${t[i]}`, full = p[i] >= t[i];
+    return `<${armable ? `button data-arm="${g}"` : 'div'} class="bar ${arm === g ? 'on' : ''} ${full ? 'full' : ''}" aria-label="${g}: ${p[i]} set of ${t[i]} needed"><b>${tag}</b><span class="need" style="height:${(t[i] / mx) * 40 + 4}px"><span class="fill" style="height:${t[i] ? (done / t[i]) * 100 : 0}%"></span>${over ? `<span class="over">+${over}</span>` : ''}</span>${g}</${armable ? 'button' : 'div'}>`; }).join('')}</div>`;
+}
 function poolDock() {
-  const t = target(), p = placed();
-  return `<div class="dock g"><div class="pool">${GR.map((g, i) => { const left = t[i] - p[i]; return `<button data-arm="${g}" class="${arm === g ? 'on' : ''}" ${left <= 0 ? 'disabled' : ''}>${g}<small>${Math.max(0, left)} left</small></button>`; }).join('')}</div>
-    <div class="small">${arm ? `Tap one of your empty spots for ${arm}` : 'The day’s curve. Tap a grade, then one of your spots.'}</div></div>`;
+  const t = target(), p = placed(), left = t.reduce((a, b) => a + b, 0) - p.reduce((a, b) => a + b, 0);
+  return `<div class="dock g"><div style="display:flex;justify-content:space-between;font-size:14px"><span>The day’s curve</span><span style="color:var(--mut)">${p.reduce((a, b) => a + b, 0)} set · ${Math.max(0, left)} to go</span></div>${curve(true)}
+    <div class="small">${arm ? `Tap one of your empty spots for ${arm}` : 'Filled = set, outline = still needed. Tap a grade, then one of your spots.'}</div></div>`;
 }
 const dock = () => (stage === 'plan' ? '' : sel ? tray() : dir === 'd' && focus ? poolDock() : msg ? `<div class="hint g">${msg}</div>` : `<div class="hint g">${dir === 'c' ? 'Tap a zone’s name to take four spots' : dir === 'b' ? 'Tap a zone on the map' : 'Tap a lit zone to zoom in'}</div>`);
 function planView(pw, ph) {
   const t = target(), mx = Math.max(...t, 1);
   return mapSVG({ vb: frame(W.map((w) => w.id), pw, ph, 250), pw, ph, plan: true }) +
     `<div class="hdr"><span class="pill g">Silver Street · plan the day</span></div>
-    <div class="dock g"><div style="font-size:15px">${today.size} zones · ${total()} climbs to set</div><div class="small" style="margin-top:2px">Tap walls to add or remove. The curve fills from the count.</div>
-    <div class="bars">${t.map((n, i) => `<div><b>${n}</b><i style="height:${(n / mx) * 34}px"></i>${GR[i]}</div>`).join('')}</div>
+    <div class="dock g"><div style="font-size:15px">${today.size} zones · ${total()} climbs to set</div><div class="small" style="margin-top:2px">Tap walls to add or remove. The curve comes from the count.</div>
+    ${curve(false)}<div class="small" style="margin-top:4px">Filled = already set on these walls, outline = still needed.</div>
     <button class="cta g" data-stage="set">Open the day</button></div>`;
 }
 function setView(pw, ph) {
@@ -180,7 +186,7 @@ function render() {
   seg.innerHTML = DIRS.map(([id, n]) => `<button data-dir="${id}" aria-pressed="${id === dir}">${n}</button>`).join('');
   const d = DIRS.find((x) => x[0] === dir);
   notes.innerHTML = `<h2>${d[1]}</h2><p>${d[2]}</p><ol>${d[3].map((t) => `<li>${t}</li>`).join('')}</ol><p class="k">${d[4]}</p>
-    <h2 style="margin-top:24px">Same in all four</h2><p>Plan the day: tap ‹ Plan, tap walls to add or remove them; the grade curve fills from the number of climbs. Other setters (initials, each with their own muted colour) already hold some spots. A warm colour next to another warm one gets an amber dot; nothing is blocked. Give back returns a spot.</p><p class="k">Sample crew and grades. Walls and climb positions are Silver Street’s.</p>`;
+    <h2 style="margin-top:24px">Every gesture answers</h2><p>Tap a spot to set it. Press and hold anything (a spot, a boulder, a zone’s name) to see what it is and what you can do. Drag one of your boulders onto another spot to move it or swap; on the map it drags straight away, in tiles after a short hold so the list still scrolls. Dropping on someone else’s spot tells you whose it is.</p><h2 style="margin-top:24px">Same in all four</h2><p>Plan the day: tap ‹ Plan, tap walls to add or remove them; the grade curve fills from the number of climbs. Other setters (initials, each with their own muted colour) already hold some spots. A warm colour next to another warm one gets an amber dot; nothing is blocked. Give back returns a spot.</p><p class="k">Sample crew and grades. Walls and climb positions are Silver Street’s.</p>`;
   phone.innerHTML = stage === 'plan' ? planView(pw, ph) : setView(pw, ph);
   glide();
 }
@@ -196,6 +202,13 @@ function glide() {
   requestAnimationFrame(step);
 }
 document.addEventListener('click', (e) => {
+  if (suppress && !e.target.closest('[data-act]')) { suppress = false; return; } suppress = false;
+  const act = e.target.closest('[data-act]');
+  if (act) { const [k, w, i] = act.dataset.act.split(':'); document.querySelector('.card')?.remove();
+    if (k === 'four') take(w); else if (k === 'one') { const j = i != null ? +i : spots[w].findIndex((q) => q.o == null); if (j >= 0) { spots[w][j].o = 0; focus = w; sel = { w, i: j }; msg = ''; } }
+    else if (k === 'edit') { sel = { w, i: +i }; focus = w; } else if (k === 'give') { Object.assign(spots[w][+i], { o: null, g: null, c: null }); msg = 'Given back'; }
+    else if (k === 'zoom') { focus = w; msg = 'Tap the zone’s name to take four spots'; } else if (k === 'ask') msg = `Sent ${S[+w][0]} a swap request`;
+    render(); return; }
   const el = e.target.closest('[data-dir],[data-stage],[data-take],[data-spot],[data-g],[data-c],[data-give],[data-plan],[data-arm],[data-focus]');
   if (!el) { if (e.target.closest('#phone') && (sel || arm)) { sel = null; arm = null; render(); } return; }
   const ds = el.dataset;
@@ -211,6 +224,63 @@ document.addEventListener('click', (e) => {
   else if (ds.arm) { arm = arm === ds.arm ? null : ds.arm; sel = null; }
   render();
 });
+// Hold for info; drag to move or swap. Tap still works as before.
+let press = null, suppress = false;
+const spotOf = (el) => { const [w, i] = el.dataset.spot.split(':'); return { w, i: +i, s: spots[w][+i] }; };
+function card(el, x, y) {
+  const r = phone.getBoundingClientRect(); let h = '';
+  if (el.dataset.spot) {
+    const { w, i, s } = spotOf(el), z = byId[w], nb = [spots[w][i - 1], spots[w][i + 1]].filter((q) => q && q.c);
+    h = `<b>${s.g ? `${s.g} · ${cap(s.c)}` : 'Empty spot'}</b><p>${z.name} · ${i + 1} of ${spots[w].length}, left to right</p><p>${s.o == null ? 'Nobody has it yet' : s.o === 0 ? 'Yours' : `${S[s.o][0]}’s`}${nb.length ? ` · next to ${nb.map((q) => q.c).join(' and ')}` : ''}</p>${s.g && warmPair(w, i) ? '<p class="warn">Two warm colours side by side</p>' : ''}
+      <div class="acts">${s.o == null ? `<button data-act="one:${w}:${i}">Take this one</button><button data-act="four:${w}">Take four</button>` : s.o === 0 ? `<button data-act="edit:${w}:${i}">Grade and colour</button><button data-act="give:${w}:${i}">Give back</button>` : `<button data-act="ask:${s.o}">Ask ${S[s.o][0]} to swap</button>`}</div><p class="k">Or drag it onto another spot</p>`;
+  } else {
+    const w = el.dataset.take || el.dataset.focus, z = byId[w];
+    h = `<b>${z.name}</b><p>${spots[w].filter((q) => q.o == null).length} open of ${spots[w].length} · ${who(w).map((o) => S[o][0]).join(', ') || 'nobody yet'}</p><div class="acts"><button data-act="four:${w}">Take four</button><button data-act="one:${w}">Take one</button><button data-act="zoom:${w}">Zoom in</button></div>`;
+  }
+  const c = document.createElement('div'); c.className = 'card g'; c.innerHTML = h; phone.appendChild(c);
+  const cw = 250; c.style.left = Math.min(Math.max(8, x - r.left - cw / 2), r.width - cw - 8) + 'px'; const above = y - r.top - c.offsetHeight - 28; c.style.top = (above >= 60 ? above : Math.min(y - r.top + 28, r.height - c.offsetHeight - 8)) + 'px';
+  navigator.vibrate?.(10);
+}
+phone.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('.card')) return;
+  document.querySelector('.card')?.remove();
+  const el = e.target.closest('[data-spot],[data-take],[data-focus]'); if (!el || stage === 'plan' || !el.closest('#phone')) return;
+  press = { el, x: e.clientX, y: e.clientY, held: false, drag: null };
+  press.t = setTimeout(() => { if (!press) return; press.held = true; suppress = true; card(el, e.clientX, e.clientY); }, 450);
+});
+addEventListener('pointermove', (e) => {
+  if (!press) return;
+  const d = Math.hypot(e.clientX - press.x, e.clientY - press.y);
+  const quick = press.el.closest('svg') || press.held; // on the map a drag starts at once; in tiles after a hold, so lists still scroll
+  if (!press.drag && d > 8) {
+    clearTimeout(press.t);
+    if (press.el.dataset.spot && quick && spotOf(press.el).s.o === 0 && spotOf(press.el).s.g) {
+      document.querySelector('.card')?.remove(); const { s } = spotOf(press.el);
+      const g = document.createElement('div'); g.className = 'ghost'; g.textContent = s.g; g.style.background = C[s.c]; g.style.color = s.c === 'black' || s.c === 'purple' ? '#fff' : '#16141c'; document.body.appendChild(g); press.drag = g; suppress = true;
+    } else if (!press.held) { press = null; return; }
+  }
+  if (press?.drag) {
+    e.preventDefault(); press.drag.style.left = e.clientX + 'px'; press.drag.style.top = e.clientY + 'px';
+    document.querySelectorAll('.drop').forEach((x) => x.classList.remove('drop'));
+    document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-spot]')?.classList.add('drop');
+  }
+}, { passive: false });
+addEventListener('pointerup', (e) => {
+  if (!press) return; clearTimeout(press.t);
+  if (press.drag) {
+    press.drag.remove(); const tgt = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-spot]'); const a = spotOf(press.el);
+    if (tgt && tgt !== press.el) {
+      const b = spotOf(tgt);
+      if (b.s.o === 0) { [a.s.g, b.s.g] = [b.s.g, a.s.g]; [a.s.c, b.s.c] = [b.s.c, a.s.c]; msg = b.s.g && a.s.g ? 'Swapped' : 'Moved'; }
+      else if (b.s.o == null) { b.s.o = 0; b.s.g = a.s.g; b.s.c = a.s.c; a.s.g = a.s.c = null; msg = 'Moved to an open spot, which is now yours'; }
+      else msg = `That’s ${S[b.s.o][0]}’s spot. Hold it to ask them to swap`;
+    } else msg = 'Drop it on another spot';
+    sel = null; press = null; render(); return;
+  }
+  press = null;
+});
+addEventListener('pointercancel', () => { if (press) { clearTimeout(press.t); press.drag?.remove(); press = null; } });
+phone.addEventListener('contextmenu', (e) => e.preventDefault());
 // Glass tips toward the finger.
 document.addEventListener('pointerdown', (e) => {
   const g = e.target.closest('.g'); if (!g || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
