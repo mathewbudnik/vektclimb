@@ -3,10 +3,14 @@
 Status 2026-12-15: dry run working against the live 2026-12-15 day; sender written and tested against a fake Plastic only.
 Nothing has been sent to Plastic. The owner's hand reset has not been watched yet.
 
-**First real test, approved by the owner 2026-12-15:** 5 ungraded (v?) Unassigned boulders added to Portside's live
-set, no publish, no check-off, nothing deleted or moved (`test-portside-2026-12-15.json`, `--mode live
---ungraded-as-unknown --wall 4503`). Not run yet: no `PLASTIC_REFRESH_TOKEN` exists on the laptop (it is only a Worker
-secret, which can't be read back). Waits on the owner adding it to `apps/worker/.dev.vars`. Code: `tools/plastic-day/`.
+**First real test, done 2026-12-15 (owner's yes):** 5 ungraded (v?) Unassigned boulders added to Portside's live set
+71454 through Plastic's own + button, in a browser the owner signed in to (no token on the laptop; the worker's secret
+can't be read back). Plastic ids 2294893-2294897, all Not set, no dots, not published to Kaya
+(`ledger-sst.json`). A passive recorder showed Plastic sent exactly
+`createClimb {wall_set_id: 71454, circuit_id: 1440, grade_id: 16, anchor: null}` five times and no other write, the
+same call the sender's `--mode live` makes. Before/after read of the set: 24 -> 29, none of the 24 changed or gone, the
+only new ones are ours (`portside-test-2026-12-15-check.json`). Still untested against real Plastic: `updateClimb` for
+the dot, and `createWallSet`. The 5 stay until the owner deletes them by hand. Code: `tools/plastic-day/`.
 
 ## Findings first
 

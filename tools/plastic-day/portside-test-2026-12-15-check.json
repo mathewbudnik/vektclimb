@@ -1,0 +1,60 @@
+{
+  "before": 24,
+  "after": 29,
+  "changedOrGone": [],
+  "added": [
+    {
+      "id": "2294893",
+      "location": "",
+      "climb_status_id": "1",
+      "grade_id": "16",
+      "circuit_id": "1440",
+      "stripped": false,
+      "wall_set_id": "71454"
+    },
+    {
+      "id": "2294894",
+      "location": "",
+      "climb_status_id": "1",
+      "grade_id": "16",
+      "circuit_id": "1440",
+      "stripped": false,
+      "wall_set_id": "71454"
+    },
+    {
+      "id": "2294895",
+      "location": "",
+      "climb_status_id": "1",
+      "grade_id": "16",
+      "circuit_id": "1440",
+      "stripped": false,
+      "wall_set_id": "71454"
+    },
+    {
+      "id": "2294896",
+      "location": "",
+      "climb_status_id": "1",
+      "grade_id": "16",
+      "circuit_id": "1440",
+      "stripped": false,
+      "wall_set_id": "71454"
+    },
+    {
+      "id": "2294897",
+      "location": "",
+      "climb_status_id": "1",
+      "grade_id": "16",
+      "circuit_id": "1440",
+      "stripped": false,
+      "wall_set_id": "71454"
+    }
+  ],
+  "onlyOurs": true,
+  "writesSent": [
+    "createClimb {\"anchor\":null,\"wall_set_id\":\"71454\",\"circuit_id\":\"1440\",\"grade_id\":\"16\"}",
+    "createClimb {\"anchor\":null,\"wall_set_id\":\"71454\",\"circuit_id\":\"1440\",\"grade_id\":\"16\"}",
+    "createClimb {\"anchor\":null,\"wall_set_id\":\"71454\",\"circuit_id\":\"1440\",\"grade_id\":\"16\"}",
+    "createClimb {\"anchor\":null,\"wall_set_id\":\"71454\",\"circuit_id\":\"1440\",\"grade_id\":\"16\"}",
+    "createClimb {\"anchor\":null,\"wall_set_id\":\"71454\",\"circuit_id\":\"1440\",\"grade_id\":\"16\"}"
+  ]
+}
