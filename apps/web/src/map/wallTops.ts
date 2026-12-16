@@ -5,7 +5,7 @@
 //   thin cap  : the cap, less `GAP / 2` at each edge it shares with a neighbouring zone;
 //   thick cap : (Pearl, a low island seen from above) the cap keeps its lighter top, and a RIM-unit band just inside its
 //               outline is coloured, along every edge that is not shared with a neighbour, and cut back half a gap at each end.
-// Both are in map units, nothing in screen px, so a top scales with its wall: owner 2026-12-16, zooming out on a phone, the
+// Both are in map units (only the gaps are screen px, at the zoom the map is drawn at), so a top scales with its wall: owner 2026-12-16, zooming out on a phone, the
 // tops "shrink and grow", "come off the sides of the walls". A thin cap was grown to 4 px by a fixed-px stroke: mid-pinch the
 // stroke shrank with the map, it grew back when the zoom settled, and where it was wider than the wall it hung over its sides.
 // Corners are stored as weights over the cap's own corners, so the shape is the same at every turn of the camera
