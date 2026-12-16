@@ -74,9 +74,10 @@ type Props = {
   /**
    * The map board (map-first only): a tag drawn beside a lit wall's name (the initials of who sets there), with its width
    * in characters so names keep clear of each other. With it, names show alone (no date or age lines), and a tap on a
-   * name reaches `onWall` as `name:<id>`, apart from a tap on the wall itself.
+   * name reaches `onWall` as `name:<id>`, apart from a tap on the wall itself. `line` is a plain fact shown under the name
+   * when there is room, in place of the date line.
    */
-  nameTag?: (wallId: string) => { node: ReactNode; chars: number } | null;
+  nameTag?: (wallId: string) => { node: ReactNode; chars: number; line?: string } | null;
   /** The map board's own layer over the map (its spots), and the boxes on screen the names keep clear of. */
   layer?: (o: { view: View; angle: number; size: [number, number] }, walls: Stood[]) => { node: ReactNode; taken: Box[] };
   /** A tap on the bare map, off every wall and name. */
@@ -603,7 +604,7 @@ export type Stood = { wall: Wall; height: number };
 export function overlayLayout(
   o: { view: View; angle: number; size: [number, number] },
   walls: Stood[],
-  opts: { nameOf: (name: string) => string; selectedWallId?: string | null; chips?: boolean; colors: Map<string, SetterColor>; label: (wallId: string, grade: number | null) => string; whoOf?: (wallId: string) => string | null; focus?: ReadonlySet<string>; tagChars?: (wallId: string) => number; taken?: Box[] },
+  opts: { nameOf: (name: string) => string; selectedWallId?: string | null; chips?: boolean; colors: Map<string, SetterColor>; label: (wallId: string, grade: number | null) => string; whoOf?: (wallId: string) => string | null; focus?: ReadonlySet<string>; tagChars?: (wallId: string) => number; tagLine?: (wallId: string) => string | undefined; taken?: Box[] },
 ): { labels: Placed[]; dots: SpotDot[] } {
   const proj = projector({ angle: o.angle });
   const at = (x: number, y: number, z: number): Pt => toScreen(o.view, proj(x, y, z));
@@ -622,7 +623,8 @@ export function overlayLayout(
     id: wall.id,
     at: at(wall.labelAt[0], wall.labelAt[1], height),
     // A who line ("You, Juliana") can be wider than the name, and takes the place of the date and age.
-    chars: Math.max(opts.nameOf(wall.name).length + (opts.tagChars?.(wall.id) ?? 0), Math.ceil((opts.whoOf?.(wall.id)?.length ?? 0) * 0.85)),
+    // A tag's line is in the smaller type, so it counts for less than a name's characters.
+    chars: Math.max(opts.nameOf(wall.name).length + (opts.tagChars?.(wall.id) ?? 0), Math.ceil((opts.whoOf?.(wall.id)?.length ?? 0) * 0.85), Math.ceil((opts.tagLine?.(wall.id)?.length ?? 0) * 0.8)),
     short: shortName(opts.nameOf(wall.name)).length || undefined,
     most: opts.whoOf?.(wall.id) || opts.tagChars ? 2 : wall.setDate == null ? 2 : 3,
     fixed: wall.id === opts.selectedWallId || undefined,
@@ -704,7 +706,7 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
   const overlay = (o: MapOverlay) => {
     if (o.turning) return null;
     const extra = layer?.(o, walls);
-    const layout = overlayLayout(o, walls, { nameOf, selectedWallId, chips, colors, label, whoOf, focus, tagChars: nameTag ? (id) => nameTag(id)?.chars ?? 0 : undefined, taken: extra?.taken });
+    const layout = overlayLayout(o, walls, { nameOf, selectedWallId, chips, colors, label, whoOf, focus, tagChars: nameTag ? (id) => nameTag(id)?.chars ?? 0 : undefined, tagLine: nameTag ? (id) => nameTag(id)?.line : undefined, taken: extra?.taken });
     const byId = new Map(walls.map((w) => [w.wall.id, w.wall]));
     // What the map is about, lit (owner 2026-12-15: "quite difficult to determine what's being selected, the only change is
     // the text that gets highlighted"): the tapped wall, else the picked walls (Plan a day), the day's walls (Board) or the
@@ -762,6 +764,7 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
                   {short ? shortName(nameOf(wall.name)) : nameOf(wall.name)}
                 </span>
               )}
+              {lines > 1 && tag?.line && <span data-tag-line className="mt-[3px] text-[10px] font-semibold text-fg">{tag.line}</span>}
               {lines > 1 && who && !nameTag && <span data-who-line className="mt-[3px] text-[12px] font-semibold" style={{ color: ACCENT }}>{who}</span>}
               {lines > 1 && !who && !nameTag && <span className="mt-[3px] text-[10px] text-fg-muted">{wall.setDate == null ? 'Nothing up' : shortDate(wall.setDate)}</span>}
               {lines > 2 && !who && !nameTag && wall.setDate != null && age != null && (

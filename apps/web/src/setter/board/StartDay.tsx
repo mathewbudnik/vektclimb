@@ -8,29 +8,41 @@ import type { SetterDay, SetterFloor, SetterRopes } from '@vekt/shared';
 import { KEYS, SetterError, call } from '../api';
 import { kindOf } from '../apiRopes';
 import { hasWeight, planFill, sizeOf, startsFromCurve } from '../autoPlan';
-import { dayLabel } from '../calendar';
+import { dayLabel, dayOfMs } from '../calendar';
 import { GymFloorMap } from '../GymFloorMap';
-import { planPayload, prefillOf } from '../plan';
+import { planPayload, prefillOf, totalOf } from '../plan';
 import { primary } from '../SetterShell';
 import { chunked } from '../zone/zoneList';
 import { Tile } from './Tile';
 import { suggestToday } from './whiteboard';
 
+type DayWall = SetterDay['walls'][number];
+
 /**
- * Saves the plan for the picked walls, then strips each one's live climbs, 100 to a request. A wall already planned on
- * another day keeps that plan, which moves to this day as the Plan screen's save does: re-spreading it from the curve
- * would drop boulders setters already hold, and the save is refused. Only walls with no plan fill from the curve.
+ * Whether a wall keeps the plan it has on another day: only when that plan has coloured boulders. A plan of uncoloured
+ * boulders, or none, counts as nothing, so the wall fills from the curve instead (the save keeps uncoloured boulders).
+ */
+export const keepsPlan = (w: DayWall): boolean => !startsFromCurve(w) && totalOf(prefillOf(w)) > 0;
+
+/** The climbs a picked wall brings to the day: its kept plan's, else one for each climb up now. */
+export const climbsFor = (w: DayWall): number => (keepsPlan(w) ? totalOf(prefillOf(w)) : w.live.length);
+
+/**
+ * Saves the plan for the picked walls, then strips the live climbs of the walls the save took, 100 to a request. A wall
+ * that keeps its plan from another day (keepsPlan) moves it to this day as the Plan screen's save does: re-spreading it
+ * from the curve would drop boulders setters already hold, and the save is refused. The rest fill from the curve. A wall
+ * the save leaves out is never stripped.
  */
 export async function startDay(slug: string, date: string, day: SetterDay, picked: string[], isRope: (wallId: string) => boolean, onSaved?: () => void): Promise<void> {
   const wallOf = (id: string) => day.walls.find((w) => w.id === id)!;
-  const manual = Object.fromEntries(picked.map((id) => [id, startsFromCurve(wallOf(id)) ? {} : prefillOf(wallOf(id))]));
+  const manual = Object.fromEntries(picked.map((id) => [id, keepsPlan(wallOf(id)) ? prefillOf(wallOf(id)) : {}]));
   const sizes = Object.fromEntries(picked.map((id) => [id, sizeOf(wallOf(id))]));
-  const fill = planFill(day, manual, new Set(picked.filter((id) => startsFromCurve(wallOf(id)))), sizes, isRope);
+  const fill = planFill(day, manual, new Set(picked.filter((id) => !keepsPlan(wallOf(id)))), sizes, isRope);
   if (!fill) throw new SetterError(400, 'no_curve');
   const { plan } = planPayload(day, fill.counts);
   await call('PUT', `/gyms/${slug}/day/${date}`, { walls: Object.entries(plan).map(([wallId, distribution]) => ({ wallId, distribution })), rev: day.rev });
   onSaved?.();
-  const ids = picked.flatMap((id) => day.walls.find((w) => w.id === id)?.live.map((c) => c.id) ?? []);
+  const ids = picked.filter((id) => plan[id]).flatMap((id) => wallOf(id).live.map((c) => c.id));
   for (const part of chunked(ids, 100)) await call('POST', '/climbs/strip', { ids: part });
 }
 
@@ -81,11 +93,14 @@ function Picker({ slug, date, day, floor, ropes }: Props) {
   };
   const nameTag = (id: string) => {
     const w = eligible.get(id);
-    if (!w || w.ageDays == null) return null;
+    if (!w) return null;
+    // A plan for another day reads as the Plan screen reads it, on the line under the name; otherwise the wall's age.
+    if (w.otherPending) return { node: null, chars: 0, line: `Planned for ${dayLabel(dayOfMs(w.otherPending.setDate), 'weekday')}: starting moves it here` };
+    if (w.ageDays == null) return null;
     const text = `${Math.round(w.ageDays / 7)} wk`;
     return { node: <span data-age-weeks>{text}</span>, chars: text.length };
   };
-  const climbs = picked.reduce((n, id) => n + (eligible.get(id)?.live.length ?? 0), 0);
+  const climbs = picked.reduce((n, id) => n + (eligible.has(id) ? climbsFor(eligible.get(id)!) : 0), 0);
   const walls = `${picked.length} wall${picked.length === 1 ? '' : 's'}`;
   const start = async () => {
     if (busy || !picked.length) return;

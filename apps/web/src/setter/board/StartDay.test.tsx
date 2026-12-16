@@ -25,8 +25,8 @@ vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQue
 vi.mock('@tanstack/react-router', () => ({ Link: ({ children }: { children: unknown }) => <a href="/plan">{children as string}</a> }));
 vi.mock('../SetterShell', () => ({ primary: 'primary' }));
 vi.mock('../GymFloorMap', () => ({
-  GymFloorMap: ({ focus, nameTag }: { focus: ReadonlySet<string>; nameTag: (id: string) => { node: unknown } | null }) => (
-    <div data-focus={[...focus].join(',')}>{['a', 'b', 'c', 'd'].map((id) => <span key={id}>{nameTag(id)?.node as string}</span>)}</div>
+  GymFloorMap: ({ focus, nameTag }: { focus: ReadonlySet<string>; nameTag: (id: string) => { node: unknown; line?: string } | null }) => (
+    <div data-focus={[...focus].join(',')}>{['a', 'b', 'c', 'd'].map((id) => <span key={id}>{nameTag(id)?.node as string}{nameTag(id)?.line}</span>)}</div>
   ),
 }));
 
@@ -48,6 +48,12 @@ const day = (over: Partial<SetterDay> = {}): SetterDay => ({
   walls: [wall('a', 12, 63), wall('b', 12, 56), wall('c', 10, 49), wall('d', 12, 7)],
   ...over,
 });
+/** A boulder on a plan for another day; `holder` has taken it. A null colour is a boulder added with no colour yet. */
+const plannedClimb = (id: string, colorId: string | null, grade: number | null, holder: string | null): SetterClimb => ({
+  ...live('a', 1)[0]!, id, colorId, grade, status: 1, live: false, setterIds: holder ? [holder] : [], claimedBy: holder, stretch: holder ? 0 : null, pos: holder ? 0 : null,
+});
+const FRI_18_DEC = Date.UTC(2026, 11, 18, 18);
+const total = (d: { counts: Record<string, number> }[]) => d.reduce((n, x) => n + Object.values(x.counts).reduce((s, k) => s + k, 0), 0);
 const ropes = { walls: [] } as unknown as SetterRopes;
 const floor = { walls: [] } as unknown as SetterFloor;
 const noRope = () => false;
@@ -86,9 +92,6 @@ describe('startDay', () => {
   it('a wall planned on another day keeps that plan, so a boulder someone already holds is never dropped', async () => {
     // Staging, 2026-12-16: the oldest wall had a reset planned for Dec 10 with a boulder Sam already held. Re-spreading it
     // from the curve dropped that boulder, the save was refused (slot_taken) and the tile only shook.
-    const plannedClimb = (id: string, colorId: string, grade: number, holder: string | null): SetterClimb => ({
-      ...live('a', 1)[0]!, id, colorId, grade, status: 1, live: false, setterIds: holder ? [holder] : [], claimedBy: holder, stretch: holder ? 0 : null, pos: holder ? 0 : null,
-    });
     const a = { ...wall('a', 12, 63), otherPending: { setDate: 0, climbs: [plannedClimb('p1', 'blue', 2, 'x'), plannedClimb('p2', 'blue', 2, null), plannedClimb('p3', 'purple', 7, null)] } };
     await startDay('sst', '2026-12-16', day({ walls: [a, wall('b', 12, 56)] }), ['a', 'b'], noRope);
     const put = calls[0]!.body as { walls: { wallId: string; distribution: { colorId: string; counts: Record<string, number> }[] }[] };
@@ -99,6 +102,21 @@ describe('startDay', () => {
     ]);
     // A wall with no plan still fills from the curve, one climb for each live one.
     expect(sent('b').reduce((n, d) => n + Object.values(d.counts).reduce((s, k) => s + k, 0), 0)).toBe(12);
+  });
+
+  it('a plan with no coloured boulders, or none at all, fills from the curve: the wall is saved before it is stripped', async () => {
+    // Review of 627ee611: such a plan counted as nothing, the wall was left out of the save, and the strip still took its
+    // climbs, leaving it bare with its plan on the old date.
+    for (const climbs of [[plannedClimb('u1', null, 3, 'x'), plannedClimb('u2', null, null, null)], []]) {
+      calls.length = 0;
+      const a = { ...wall('a', 12, 63), otherPending: { setDate: FRI_18_DEC, climbs } };
+      await startDay('sst', '2026-12-16', day({ walls: [a, wall('b', 12, 56)] }), ['a', 'b'], noRope);
+      const put = calls[0]!.body as { walls: { wallId: string; distribution: { colorId: string; counts: Record<string, number> }[] }[] };
+      expect(put.walls.map((w) => w.wallId).sort()).toEqual(['a', 'b']);
+      expect(total(put.walls.find((w) => w.wallId === 'a')!.distribution)).toBe(12);
+      const stripped = calls.filter((c) => c.path === '/climbs/strip').flatMap((c) => (c.body as { ids: string[] }).ids);
+      expect(stripped.filter((id) => id.startsWith('a-'))).toHaveLength(12);
+    }
   });
 
   it('strips nothing when the plan is refused', async () => {
@@ -118,6 +136,15 @@ describe('the empty day', () => {
     expect(html).toContain('9 wk');
     expect(html).toContain('8 wk');
     expect(html).not.toContain('disabled=');
+  });
+
+  it('a wall planned for another day: the tile counts that plan, and its name says the plan moves here', () => {
+    const a = { ...wall('a', 12, 63), otherPending: { setDate: FRI_18_DEC, climbs: [plannedClimb('p1', 'blue', 2, null), plannedClimb('p2', 'blue', 4, null), plannedClimb('p3', 'red', 6, null)] } };
+    const html = renderToStaticMarkup(<NothingPlanned slug="sst" date="2026-12-16" today="2026-12-16" day={day({ walls: [a, wall('b', 12, 56)] })} floor={floor} ropes={ropes} />);
+    expect(html).toContain('data-focus="a"');
+    expect(html).toContain('Start the day · 1 wall · 3 climbs');
+    expect(html).toContain('Planned for Fri 18 Dec: starting moves it here');
+    expect(html).toContain('8 wk'); // b has no plan: its age as before
   });
 
   it('with no curve, shows the Plan this day link and no Start tile', () => {
