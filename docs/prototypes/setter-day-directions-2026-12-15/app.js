@@ -19,7 +19,7 @@ const GR = Array.from({ length: 11 }, (_, i) => 'V' + i), CURVE = [6, 10, 13, 14
 const S = [['You', '#D9CFB4'], ['JR', '#8FA7C9'], ['DK', '#C9A38F'], ['AL', '#9CC29A'], ['TS', '#C59BC2'], ['MP', '#C2BE8F'], ['CN', '#8FC2BD'], ['RB', '#B0A0D6'], ['EH', '#D6A0A8'], ['SW', '#A8B8A0'], ['KO', '#A0B4D6']];
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const DIRS = [
-  ['a', 'Map', 'The map is the board. This is the version built on its branch today.', ['Tap a lit zone (try Hummingbird 11) to zoom in, then tap its name to take four spots.', 'Tap one of your dashed spots, pick a grade and a colour.', 'Tap one of yours, then another of yours: they swap.', 'Put orange next to red to see the warm warning.'], 'Good: you see the whole room and who is where. Watch: spots on busy walls are small for a thumb.'],
+  ['a', 'Map', 'The map is the board. This is the version built on its branch today.', ['Tap a zone number (try 11) to zoom in, then Take four.', 'Tap one of your spots (cream ring), pick a grade and a colour.', 'Tap one of yours, then another of yours: they swap.', 'Put orange next to red to see the warm warning.'], 'Good: you see the whole room and who is where. Watch: spots on busy walls are small for a thumb.'],
   ['b', 'Strip', 'The map says where; a big strip under it is where you work.', ['Tap a zone’s name on the map to open its strip.', 'Tap Take four, then set your spots in the big tiles.', 'Tiles run left to right, the way the wall does.', 'The map above updates as you go.'], 'Good: thumb-size targets, wall order. Watch: two places to look.'],
   ['c', 'Rows', 'No big map. Every zone is a row, with a small locator showing where it is in the gym.', ['Scroll the zones; each row shows who is on it.', 'Tap a zone’s name to take four spots.', 'Set and swap in the row’s tiles.', 'The locator answers “where is zone 17?”.'], 'Good: closest to the whiteboard; all zones and all setters at a glance. Watch: less feel for the room.'],
   ['d', 'Pool', 'The day’s grade curve becomes a pool you take grades from. Colours are suggested from your neighbours.', ['Zoom into a zone and take four spots, as on the map.', 'Tap a grade in the pool, then one of your empty spots.', 'A colour is suggested: cool next to warm, never the same as a neighbour.', 'Tap a set boulder to change its colour, or tap two to swap.'], 'Good: the curve fills itself, fewer choices per boulder. Watch: suggestions may feel pushy.'],
@@ -52,11 +52,11 @@ function take(w) {
   const open = spots[w].map((s, i) => (s.o == null ? i : -1)).filter((i) => i >= 0).slice(0, 4);
   if (!open.length) return (msg = 'No open spots left on this zone');
   open.forEach((i) => (spots[w][i].o = 0)); sel = null; focus = w;
-  msg = dir === 'd' ? 'Tap a grade in the pool, then one of your spots' : 'Tap one of your spots to give it a grade and colour';
+  msg = '';
 }
 function tapSpot(w, i) {
   const s = spots[w][i];
-  if (s.o == null) return (msg = dir === 'b' || dir === 'c' ? 'Take four first, then set them' : 'Tap the zone’s name to take spots');
+  if (s.o == null) return (msg = 'Take four first, or hold the spot to take just this one');
   if (s.o !== 0) return (msg = `That’s ${S[s.o][0]}’s spot`);
   if (dir === 'd' && arm && !s.g) { s.g = arm; s.c = suggest(w, i); msg = `${arm}, ${s.c} suggested. Tap it to change the colour`; arm = null; sel = null; return; }
   if (sel && !(sel.w === w && sel.i === i) && spots[sel.w][sel.i].g) {
@@ -79,54 +79,49 @@ function frame(ids, pw, ph, bottom) {
   const H = (h * ph) / avail;
   return [cx - w / 2, cy - h / 2, w, H];
 }
+const num = (w) => (byId[w].name.match(/(\d+)$/) || [, byId[w].name[0]])[1];
+const YOU = S[0][1];
+function pins(ids, k) {
+  // One numbered pin per zone, pushed apart so none overlap.
+  const P = ids.map((id) => { const p = byId[id].pins, n = p.length; return { id, x: p.reduce((a, q) => a + q[0], 0) / n, y: p.reduce((a, q) => a + q[1], 0) / n - 10 * k }; });
+  const R = 30 * k;
+  for (let it = 0; it < 40; it++) for (const a of P) for (const b of P) { if (a === b) continue; const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01; if (d < R) { const m = (R - d) / 2; a.x -= (dx / d) * m; a.y -= (dy / d) * m; b.x += (dx / d) * m; b.y += (dy / d) * m; } }
+  return P;
+}
 function mapSVG(o) {
   const k = Math.max(o.vb[2] / o.pw, o.vb[3] / o.ph);
   const walls = [...W].sort((a, b) => a.bb[3] - b.bb[3]);
   let s = `<svg class="map" id="map" viewBox="${(cur ?? o.vb).join(' ')}" preserveAspectRatio="xMidYMid meet" style="${o.style ?? ''}">`;
   for (const w of walls) {
-    const lit = today.has(w.id), dim = o.plan ? 1 : lit ? 1 : 0.22, f = FAM[w.f];
-    s += `<g opacity="${dim}" ${o.plan ? `data-plan="${w.id}" style="cursor:pointer"` : ''}>`;
-    for (const [d, sh] of w.faces) s += `<path d="${d}" fill="hsl(240 5% ${18 + sh * 16}%)" stroke="#0e0e10" stroke-width="${0.6 * k}"/>`;
-    s += `<path d="${w.cap}" fill="${o.plan && lit ? f + '55' : '#2b2b31'}" stroke="${f}" stroke-width="${(o.plan && lit ? 3.5 : 2.2) * k}" stroke-linejoin="round"/>`;
-    if (o.focus === w.id) s += `<path d="${w.cap}" fill="none" stroke="#fff" stroke-width="${1.2 * k}" stroke-dasharray="${4 * k} ${3 * k}"/>`;
-    s += '</g>';
+    const lit = today.has(w.id), f = FAM[w.f], on = o.focus === w.id;
+    const op = o.plan ? (lit ? 1 : 0.55) : on ? 1 : o.focus ? (lit ? 0.4 : 0.14) : lit ? 1 : 0.2;
+    s += `<g opacity="${op}" ${o.plan ? `data-plan="${w.id}" style="cursor:pointer"` : lit && !on && o.marks ? `data-focus="${w.id}" style="cursor:pointer"` : ''}>`;
+    for (const [d, sh] of w.faces) s += `<path d="${d}" fill="hsl(240 4% ${(on ? 24 : 17) + sh * 16}%)" stroke="#0e0e10" stroke-width="${0.6 * k}"/>`;
+    s += `<path d="${w.cap}" fill="${o.plan && lit ? f + '40' : '#2b2b31'}" stroke="${on ? '#f2f2f3' : f}" stroke-width="${(on ? 2.6 : o.plan && lit ? 3 : 2) * k}" stroke-linejoin="round"/></g>`;
   }
   if (o.plan) {
     const done = new Set();
-    for (const w of W) {
-      if (!done.has(w.s)) { done.add(w.s); const ws = W.filter((x) => x.s === w.s); const cx = ws.reduce((a, x) => a + (x.bb[0] + x.bb[2]) / 2, 0) / ws.length, cy = Math.min(...ws.map((x) => x.bb[1])); const n = ws.filter((x) => today.has(x.id)).length; s += `<text x="${cx}" y="${cy - 8 * k}" text-anchor="middle" font-size="${(n ? 13 : 12) * k}" fill="${n ? '#f2f2f3' : '#8e8d96'}" font-weight="${n ? 600 : 500}" style="paint-order:stroke" stroke="#121214" stroke-width="${3 * k}">${w.s}${n ? ' · ' + n + ' today' : ''}</text>`; }
-    }
+    for (const w of W) if (today.has(w.id) && !done.has(w.s)) { done.add(w.s); const ws = W.filter((x) => x.s === w.s && today.has(x.id)); const cx = ws.reduce((a, x) => a + (x.bb[0] + x.bb[2]) / 2, 0) / ws.length, cy = Math.min(...ws.map((x) => x.bb[1])); s += `<text x="${cx}" y="${cy - 10 * k}" text-anchor="middle" font-size="${13 * k}" fill="#f2f2f3" font-weight="600" style="paint-order:stroke" stroke="#121214" stroke-width="${4 * k}">${w.s}</text>`; }
   }
   if (o.marks) {
-    for (const id of today) {
-      const w = byId[id];
-      w.pins.forEach(([x, y], i) => (s += o.focus === id ? mark(id, i, x, y, k) : dot(id, i, x, y, k)));
-      s += label(w.name, w.la, k, who(id), o.labelAct(id), 14);
+    if (o.focus) { const w = byId[o.focus]; w.pins.forEach(([x, y], i) => (s += chip(o.focus, i, x, y, k))); }
+    for (const p of pins([...today].filter((id) => id !== o.focus), k)) {
+      const n = num(p.id), r = 13 * k;
+      s += `<g data-focus="${p.id}" style="cursor:pointer" opacity="${o.focus ? 0.7 : 1}"><circle cx="${p.x}" cy="${p.y}" r="${r + 8 * k}" fill="transparent"/><circle cx="${p.x}" cy="${p.y}" r="${r}" fill="rgb(28 28 33 / .92)" stroke="rgb(255 255 255 / .38)" stroke-width="${0.8 * k}"/><text x="${p.x}" y="${p.y + 4.3 * k}" text-anchor="middle" font-size="${12.5 * k}" font-weight="600" fill="#f2f2f3">${n}</text></g>`;
     }
   }
   return s + '</svg>';
 }
-function label(name, [x, y], k, ws, act, fs) {
-  const tw = name.length * fs * 0.56 * k; let s = `<g ${act} style="cursor:pointer"><rect x="${x - 6 * k}" y="${y - 16 * k}" width="${tw + 12 * k + ws.length * 25 * k}" height="${30 * k}" fill="transparent"/>`;
-  s += `<text x="${x}" y="${y + 4 * k}" font-size="${fs * k}" font-weight="600" fill="#f2f2f3" style="paint-order:stroke" stroke="#121214" stroke-width="${3 * k}">${name}</text>`;
-  ws.forEach((o, j) => { const cx = x + tw + 16 * k + j * 25 * k, r = 11 * k, t = S[o][0]; s += `<rect x="${cx - (t.length > 2 ? 17 : 11) * k}" y="${y - 11 * k}" width="${(t.length > 2 ? 34 : 22) * k}" height="${22 * k}" rx="${r}" fill="${S[o][1]}"/><text x="${cx}" y="${y + 4 * k}" text-anchor="middle" font-size="${10.5 * k}" font-weight="700" fill="#121214">${t}</text>`; });
-  return s + '</g>';
-}
-function dot(w, i, x, y, k) {
-  const sp = spots[w][i], r = 4.2 * k;
-  return `<g data-focus="${w}" style="cursor:pointer"><circle cx="${x}" cy="${y}" r="${10 * k}" fill="transparent"/>${sp.o != null ? `<circle cx="${x}" cy="${y}" r="${r + 2 * k}" fill="${S[sp.o][1]}"/>` : ''}<circle cx="${x}" cy="${y}" r="${r}" fill="${sp.g ? C[sp.c] : '#121214'}" stroke="${sp.g ? (sp.c === 'black' ? '#fff' : 'none') : 'rgba(255,255,255,.6)'}" stroke-width="${1 * k}" ${sp.g ? '' : `stroke-dasharray="${2 * k} ${1.5 * k}"`}/></g>`;
-}
-function mark(w, i, x, y, k) {
-  const sp = spots[w][i], isSel = sel && sel.w === w && sel.i === i, z = isSel ? 1.35 : 1;
-  const mw = 24 * k * z, mh = 17 * k * z, rx = 5 * k * z;
-  let s = `<g data-spot="${w}:${i}" style="cursor:pointer"><rect x="${x - 16 * k}" y="${y - 14 * k}" width="${32 * k}" height="${28 * k}" fill="transparent"/>`;
-  if (isSel) s += `<rect x="${x - mw / 2 - 3.5 * k}" y="${y - mh / 2 - 3.5 * k}" width="${mw + 7 * k}" height="${mh + 7 * k}" rx="${rx + 3 * k}" fill="#f2f2f3"/>`;
-  else if (sp.o != null) s += `<rect x="${x - mw / 2 - 2.5 * k}" y="${y - mh / 2 - 2.5 * k}" width="${mw + 5 * k}" height="${mh + 5 * k}" rx="${rx + 2.5 * k}" fill="${S[sp.o][1]}"/>`;
-  if (sp.g) {
+function chip(w, i, x, y, k) {
+  const sp = spots[w][i], isSel = sel && sel.w === w && sel.i === i, z = isSel ? 1.22 : 1;
+  const set = !!sp.g, cw = (set ? 27 : 20) * k * z, ch = (set ? 18 : 13) * k * z, rx = (set ? 6 : 5) * k * z;
+  let s = `<g data-spot="${w}:${i}" style="cursor:pointer"><rect x="${x - 17 * k}" y="${y - 15 * k}" width="${34 * k}" height="${30 * k}" fill="transparent"/>`;
+  const ring = isSel ? '#f2f2f3' : sp.o === 0 ? YOU : '#121214', rw = (isSel || sp.o === 0 ? 2.2 : 1.6) * k;
+  s += `<rect x="${x - cw / 2 - rw}" y="${y - ch / 2 - rw}" width="${cw + 2 * rw}" height="${ch + 2 * rw}" rx="${rx + rw}" fill="${ring}"/>`;
+  if (set) {
     const dark = sp.c === 'black' || sp.c === 'purple';
-    s += `<rect x="${x - mw / 2}" y="${y - mh / 2}" width="${mw}" height="${mh}" rx="${rx}" fill="${C[sp.c]}" ${sp.c === 'black' ? `stroke="#fff" stroke-width="${1.2 * k}"` : ''}/><text x="${x}" y="${y + 4 * k * z}" text-anchor="middle" font-size="${11 * k * z}" font-weight="700" fill="${dark ? '#fff' : '#16141c'}">${sp.g}</text>`;
-  } else s += `<rect x="${x - mw / 2}" y="${y - mh / 2}" width="${mw}" height="${mh}" rx="${rx}" fill="#121214" stroke="${sp.o != null ? '#121214' : 'rgba(255,255,255,.55)'}" stroke-width="${1.2 * k}" stroke-dasharray="${3 * k} ${2 * k}"/>`;
-  if (sp.g && warmPair(w, i)) s += `<circle cx="${x + mw / 2}" cy="${y - mh / 2}" r="${4.5 * k}" fill="#ffb020" stroke="#121214" stroke-width="${1.5 * k}"/>`;
+    s += `<rect x="${x - cw / 2}" y="${y - ch / 2}" width="${cw}" height="${ch}" rx="${rx}" fill="${C[sp.c]}"/>${sp.c === 'black' ? `<rect x="${x - cw / 2 + 0.6 * k}" y="${y - ch / 2 + 0.6 * k}" width="${cw - 1.2 * k}" height="${ch - 1.2 * k}" rx="${rx}" fill="none" stroke="rgb(255 255 255 / .55)" stroke-width="${1.1 * k}"/>` : ''}<text x="${x}" y="${y + 4.2 * k * z}" text-anchor="middle" font-size="${11.5 * k * z}" font-weight="650" fill="${dark ? '#fff' : '#16141c'}">${sp.g}</text>`;
+  } else s += `<rect x="${x - cw / 2}" y="${y - ch / 2}" width="${cw}" height="${ch}" rx="${rx}" fill="${sp.o == null ? '#26262c' : '#3a3a42'}"/>`;
   return s + '</g>';
 }
 function locator(id) {
@@ -136,48 +131,67 @@ function locator(id) {
 const ini = (w) => `<span class="ini">${who(w).map((o) => `<i style="background:${S[o][1]}">${S[o][0]}</i>`).join('')}</span>`;
 function cell(w, i) {
   const s = spots[w][i], isSel = sel && sel.w === w && sel.i === i;
-  const st = s.g ? `background:${C[s.c]};color:${s.c === 'black' || s.c === 'purple' ? '#fff' : '#16141c'};${s.c === 'black' ? 'box-shadow:inset 0 0 0 1.5px #fff' : ''}` : 'background:#121214';
-  return `<button class="cell ${s.g ? '' : 'open'} ${isSel ? 'sel' : ''}" style="${st}" data-spot="${w}:${i}" aria-label="Spot ${i + 1}${s.g ? ', ' + s.g + ' ' + s.c : ''}">${s.g ?? ''}${s.o != null ? `<span class="o" style="background:${S[s.o][1]}"></span>` : ''}${s.g && warmPair(w, i) ? '<span class="wd"></span>' : ''}</button>`;
+  const st = s.g ? `background:${C[s.c]};color:${s.c === 'black' || s.c === 'purple' ? '#fff' : '#16141c'};${s.c === 'black' ? '--in:inset 0 0 0 1px rgb(255 255 255/.55);' : ''}` : `background:${s.o == null ? '#222227' : '#33333a'}`;
+  return `<button class="cell ${s.o === 0 ? 'mine' : ''} ${isSel ? 'sel' : ''}" style="${st}" data-spot="${w}:${i}" aria-label="Spot ${i + 1}${s.g ? ', ' + s.g + ' ' + s.c : s.o == null ? ', open' : ''}">${s.g ?? ''}</button>`;
 }
 function tray() {
   const s = spots[sel.w][sel.i];
   const sw = (c) => `<button class="sw ${c === 'black' ? 'blk' : ''} ${s.c === c ? 'on' : ''}" style="background:${C[c]}" data-c="${c}" aria-label="${c}"></button>`;
   const warn = s.g && warmPair(sel.w, sel.i) ? (() => { const a = spots[sel.w], n = [a[sel.i - 1], a[sel.i + 1]].find((x) => x && WARM.includes(x.c)); return `<span class="warn">${cap(s.c)} next to ${n.c}: both warm</span>`; })() : `<span>Tap another of yours to swap</span>`;
-  return `<div class="dock g">${dir === 'd' ? '' : `<div class="row gr">${GR.map((g) => `<button data-g="${g}" class="${s.g === g ? 'on' : ''}">${g}</button>`).join('')}</div>`}
+  return `<div class="dock g">${dir === 'd' ? '' : (() => { const t = target(), p = placed(); return `<div class="row gr">${GR.map((g, i) => `<button data-g="${g}" class="${s.g === g ? 'on' : ''} ${p[i] >= t[i] ? 'used' : ''}">${g}</button>`).join('')}</div>`; })()}
     <div class="row cr">${WARM.map(sw).join('')}<span style="width:6px"></span>${COOL.map(sw).join('')}</div>
     <div class="cap">${warn}<button data-give>Give back</button></div></div>`;
 }
 function curve(armable) {
-  const t = target(), p = placed(), mx = Math.max(...t, 1);
-  return `<div class="bars">${GR.map((g, i) => { const done = Math.min(p[i], t[i]), over = Math.max(0, p[i] - t[i]);
-    const tag = `${p[i]}/${t[i]}`, full = p[i] >= t[i];
-    return `<${armable ? `button data-arm="${g}"` : 'div'} class="bar ${arm === g ? 'on' : ''} ${full ? 'full' : ''}" aria-label="${g}: ${p[i]} set of ${t[i]} needed"><b>${tag}</b><span class="need" style="height:${(t[i] / mx) * 40 + 4}px"><span class="fill" style="height:${t[i] ? (done / t[i]) * 100 : 0}%"></span>${over ? `<span class="over">+${over}</span>` : ''}</span>${g}</${armable ? 'button' : 'div'}>`; }).join('')}</div>`;
+  const t = target(), p = placed(), mx = Math.max(...t.map((v, i) => Math.max(v, p[i])), 1), H = 64;
+  return `<div class="curve" role="group" aria-label="Grade curve: set against needed">${GR.map((g, i) => {
+    const need = Math.max(0, t[i] - p[i]), over = Math.max(0, p[i] - t[i]), th = Math.max(3, (t[i] / mx) * H), fh = (Math.min(p[i], t[i]) / mx) * H, oh = (over / mx) * H;
+    const top = over ? `+${over}` : need ? need : '';
+    const tag = armable ? `button data-arm="${g}"` : 'div';
+    return `<${tag} class="col ${arm === g ? 'on' : ''} ${over ? 'over' : ''}" aria-label="${g}: ${p[i]} set of ${t[i]}${need ? `, ${need} to go` : over ? `, ${over} over` : ', done'}"><span class="num">${top}</span><span class="stack" style="height:${H}px">${oh ? `<span class="ov" style="height:${oh}px"></span>` : ''}<span class="trk" style="height:${th}px"><span class="fil" style="height:${fh}px"></span></span></span><span class="gx">${g}</span><span class="tip">${g} · ${p[i]} set of ${t[i]}</span></${armable ? 'button' : 'div'}>`;
+  }).join('')}</div><div class="key"><span><i class="k1"></i>Set</span><span><i class="k2"></i>Still needed (number above)</span>${p.some((v, i) => v > t[i]) ? '<span><i class="k3"></i>Over plan</span>' : ''}</div>`;
 }
+const sums = () => { const t = target(), p = placed(); const set = p.reduce((a, v, i) => a + Math.min(v, t[i]), 0), all = t.reduce((a, b) => a + b, 0); return { set: p.reduce((a, b) => a + b, 0), left: all - set, all }; };
 function poolDock() {
-  const t = target(), p = placed(), left = t.reduce((a, b) => a + b, 0) - p.reduce((a, b) => a + b, 0);
-  return `<div class="dock g"><div style="display:flex;justify-content:space-between;font-size:14px"><span>The day’s curve</span><span style="color:var(--mut)">${p.reduce((a, b) => a + b, 0)} set · ${Math.max(0, left)} to go</span></div>${curve(true)}
-    <div class="small">${arm ? `Tap one of your empty spots for ${arm}` : 'Filled = set, outline = still needed. Tap a grade, then one of your spots.'}</div></div>`;
+  const m = sums();
+  return `<div class="dock g"><div class="hero"><b>${m.set}</b><span>of ${m.all} set</span><em>${arm ? `Tap one of your spots for ${arm}` : 'Pick a grade'}</em></div>${curve(true)}</div>`;
 }
-const dock = () => (stage === 'plan' ? '' : sel ? tray() : dir === 'd' && focus ? poolDock() : msg ? `<div class="hint g">${msg}</div>` : `<div class="hint g">${dir === 'c' ? 'Tap a zone’s name to take four spots' : dir === 'b' ? 'Tap a zone on the map' : 'Tap a lit zone to zoom in'}</div>`);
+function zoneDock(w) {
+  const mineHere = spots[w].filter((s) => s.o === 0), open = spots[w].filter((s) => s.o == null).length;
+  const warm = spots[w].map((_, i) => i).filter((i) => spots[w][i].g && warmPair(w, i));
+  const warmLine = warm.length ? `<p class="note"><span class="dotw"></span>${cap(spots[w][warm[0]].c)} and ${spots[w][warm[1]]?.c ?? 'a warm colour'} side by side at ${warm[0] + 1}–${warm[0] + 2}</p>` : '';
+  return `<div class="dock g"><div class="zt"><div><h3>${byId[w].name}</h3><p>${open} open of ${spots[w].length}${mineHere.length ? ` · yours ${mineHere.filter((s) => s.g).length}/${mineHere.length} set` : ''}</p></div>${ini(w)}</div>${warmLine}
+    ${mineHere.length ? `<p class="small">Tap one of yours to set it. Hold any boulder for more, or drag yours to move it.</p>` : open ? `<button class="cta" data-take="${w}">Take four</button>` : '<p class="small">No open spots here.</p>'}</div>`;
+}
+const dock = () => {
+  if (stage === 'plan') return '';
+  if (sel) return tray();
+  const fz = focus && today.has(focus) ? focus : null;
+  if (dir === 'd' && fz) return poolDock();
+  if (dir === 'a' && fz) return zoneDock(fz);
+  if (msg) return `<div class="hint g">${msg}</div>`;
+  return dir === 'c' ? '' : dir === 'b' ? '' : `<div class="hint g">Tap a zone to open it</div>`;
+};
 function planView(pw, ph) {
-  const t = target(), mx = Math.max(...t, 1);
-  return mapSVG({ vb: frame(W.map((w) => w.id), pw, ph, 250), pw, ph, plan: true }) +
-    `<div class="hdr"><span class="pill g">Silver Street · plan the day</span></div>
-    <div class="dock g"><div style="font-size:15px">${today.size} zones · ${total()} climbs to set</div><div class="small" style="margin-top:2px">Tap walls to add or remove. The curve comes from the count.</div>
-    ${curve(false)}<div class="small" style="margin-top:4px">Filled = already set on these walls, outline = still needed.</div>
-    <button class="cta g" data-stage="set">Open the day</button></div>`;
+  const m = sums();
+  return mapSVG({ vb: frame(W.map((w) => w.id), pw, ph, 280), pw, ph, plan: true }) +
+    `<div class="hdr"><span class="pill g">Plan the day</span></div>
+    <div class="dock g"><div class="hero"><b>${m.all}</b><span>climbs on ${today.size} zones</span><em>Tap walls to add or remove</em></div>
+    ${curve(false)}<button class="cta" data-stage="set">Open the day</button></div>`;
 }
 function setView(pw, ph) {
   const fz = focus && today.has(focus) ? focus : null;
-  const hdr = `<div class="hdr"><button class="pill g" data-stage="plan">‹ Plan</button>${fz && dir !== 'c' ? '<button class="pill g" data-focus="">All zones</button>' : ''}<span class="pill g">${mine().length ? `You: ${mine().filter((x) => x.s.g).length}/${mine().length} set` : 'Today'}</span></div>`;
-  if (dir === 'a' || dir === 'd') return mapSVG({ vb: frame(fz ? [fz] : [...today], pw, ph, sel || dir === 'd' ? 190 : 70), pw, ph, marks: true, focus: fz, labelAct: (id) => (fz === id ? `data-take="${id}"` : `data-focus="${id}"`) }) + hdr + dock();
+  const back = fz && dir !== 'c' ? '<button class="pill g" data-focus="">‹ Today</button>' : '<button class="pill g" data-stage="plan">‹ Plan</button>';
+  const hdr = `<div class="hdr">${back}</div>`;
+  if (dir === 'a' || dir === 'd') return mapSVG({ vb: frame(fz ? [fz] : [...today], pw, ph, sel ? 200 : fz ? (dir === 'd' ? 190 : 170) : 70), pw, ph, marks: true, focus: fz }) + hdr + dock();
   if (dir === 'b') {
-    const mh = ph * 0.42, f = focus && today.has(focus) ? focus : null;
-    const strip = f ? `<div class="strip-h"><h3>${byId[f].name}</h3>${ini(f)}<button class="pill g" data-take="${f}">Take four</button></div><div class="cells">${spots[f].map((_, i) => cell(f, i)).join('')}</div><p class="small">Left to right, as on the wall. ${spots[f].filter((s) => s.o == null).length} open.</p>`
-      : `<p style="color:var(--mut);margin:8px 2px">Tap a zone on the map to open it here.</p>${[...today].map((w) => `<button class="zh" data-focus="${w}"><span class="nm">${byId[w].name}<small>${spots[w].filter((s) => s.o == null).length} open of ${spots[w].length}</small></span>${ini(w)}</button>`).join('')}`;
-    return mapSVG({ vb: frame(f ? [f] : [...today], pw, mh, 0), pw, ph: mh, marks: true, labelAct: (id) => `data-focus="${id}"`, style: `height:${mh}px;bottom:auto`, focus: f }) + hdr + `<div class="sheet">${strip}</div>` + dock();
+    const mh = ph * 0.44;
+    const mineHere = fz ? spots[fz].filter((s) => s.o === 0).length : 0;
+    const strip = fz ? `<div class="zt"><div><h3>${byId[fz].name}</h3><p>${spots[fz].filter((s) => s.o == null).length} open of ${spots[fz].length} · left to right</p></div>${ini(fz)}</div><div class="cells">${spots[fz].map((_, i) => cell(fz, i)).join('')}</div>${mineHere ? '' : `<button class="cta" data-take="${fz}">Take four</button>`}`
+      : `${[...today].map((w) => `<button class="zh" data-focus="${w}"><span class="zn">${num(w)}</span><span class="nm">${byId[w].name}<small>${spots[w].filter((s) => s.o == null).length} open of ${spots[w].length}</small></span>${ini(w)}</button>`).join('')}`;
+    return mapSVG({ vb: frame(fz ? [fz] : [...today], pw, mh, 0), pw, ph: mh, marks: true, style: `height:${mh}px;bottom:auto`, focus: fz }) + hdr + `<div class="sheet">${strip}</div>` + dock();
   }
-  return hdr + `<div class="list">${[...today].map((w) => `<div class="zr ${focus === w ? 'on' : ''}"><button class="zh" data-take="${w}">${locator(w)}<span class="nm">${byId[w].name}<small>${spots[w].filter((s) => s.o == null).length} open of ${spots[w].length}</small></span>${ini(w)}</button><div class="cells">${spots[w].map((_, i) => cell(w, i)).join('')}</div></div>`).join('')}</div>` + dock();
+  return hdr + `<div class="list">${[...today].map((w) => { const mineHere = spots[w].some((s) => s.o === 0); return `<div class="zr ${focus === w ? 'on' : ''}"><div class="zh">${locator(w)}<span class="nm">${byId[w].name}<small>${spots[w].filter((s) => s.o == null).length} open of ${spots[w].length}</small></span>${ini(w)}</div><div class="cells">${spots[w].map((_, i) => cell(w, i)).join('')}</div>${mineHere ? '' : `<button class="take" data-take="${w}">Take four</button>`}</div>`; }).join('')}</div>` + dock();
 }
 // Render
 const phone = document.getElementById('phone'), notes = document.getElementById('notes'), seg = document.getElementById('dir');
@@ -186,7 +200,7 @@ function render() {
   seg.innerHTML = DIRS.map(([id, n]) => `<button data-dir="${id}" aria-pressed="${id === dir}">${n}</button>`).join('');
   const d = DIRS.find((x) => x[0] === dir);
   notes.innerHTML = `<h2>${d[1]}</h2><p>${d[2]}</p><ol>${d[3].map((t) => `<li>${t}</li>`).join('')}</ol><p class="k">${d[4]}</p>
-    <h2 style="margin-top:24px">Every gesture answers</h2><p>Tap a spot to set it. Press and hold anything (a spot, a boulder, a zone’s name) to see what it is and what you can do. Drag one of your boulders onto another spot to move it or swap; on the map it drags straight away, in tiles after a short hold so the list still scrolls. Dropping on someone else’s spot tells you whose it is.</p><h2 style="margin-top:24px">Same in all four</h2><p>Plan the day: tap ‹ Plan, tap walls to add or remove them; the grade curve fills from the number of climbs. Other setters (initials, each with their own muted colour) already hold some spots. A warm colour next to another warm one gets an amber dot; nothing is blocked. Give back returns a spot.</p><p class="k">Sample crew and grades. Walls and climb positions are Silver Street’s.</p>`;
+    <h2 style="margin-top:24px">Every gesture answers</h2><p>Tap a spot to set it. Press and hold anything (a spot, a boulder, a zone’s name) to see what it is and what you can do. Drag one of your boulders onto another spot to move it or swap; on the map it drags straight away, in tiles after a short hold so the list still scrolls. Dropping on someone else’s spot tells you whose it is.</p><h2 style="margin-top:24px">Same in all four</h2><p>Plan the day: tap ‹ Plan, tap walls to add or remove them; the grade curve fills from the number of climbs. Other setters (initials, each with their own muted colour) already hold some spots. A warm colour next to another warm one is noted in the zone’s sheet; nothing is blocked. Give back returns a spot.</p><p class="k">Sample crew and grades. Walls and climb positions are Silver Street’s.</p>`;
   phone.innerHTML = stage === 'plan' ? planView(pw, ph) : setView(pw, ph);
   glide();
 }
@@ -207,7 +221,7 @@ document.addEventListener('click', (e) => {
   if (act) { const [k, w, i] = act.dataset.act.split(':'); document.querySelector('.card')?.remove();
     if (k === 'four') take(w); else if (k === 'one') { const j = i != null ? +i : spots[w].findIndex((q) => q.o == null); if (j >= 0) { spots[w][j].o = 0; focus = w; sel = { w, i: j }; msg = ''; } }
     else if (k === 'edit') { sel = { w, i: +i }; focus = w; } else if (k === 'give') { Object.assign(spots[w][+i], { o: null, g: null, c: null }); msg = 'Given back'; }
-    else if (k === 'zoom') { focus = w; msg = 'Tap the zone’s name to take four spots'; } else if (k === 'ask') msg = `Sent ${S[+w][0]} a swap request`;
+    else if (k === 'zoom') { focus = w; msg = ''; } else if (k === 'ask') msg = `Sent ${S[+w][0]} a swap request`;
     render(); return; }
   const el = e.target.closest('[data-dir],[data-stage],[data-take],[data-spot],[data-g],[data-c],[data-give],[data-plan],[data-arm],[data-focus]');
   if (!el) { if (e.target.closest('#phone') && (sel || arm)) { sel = null; arm = null; render(); } return; }
@@ -216,7 +230,7 @@ document.addEventListener('click', (e) => {
   else if (ds.stage) { stage = ds.stage; sel = null; msg = ''; }
   else if (ds.plan) { today.has(ds.plan) ? today.delete(ds.plan) : today.add(ds.plan); }
   else if (ds.take) take(ds.take);
-  else if (ds.focus !== undefined) { focus = ds.focus || null; sel = null; msg = focus && (dir === 'a' || dir === 'd') ? 'Tap the zone’s name to take four spots' : ''; }
+  else if (ds.focus !== undefined) { focus = ds.focus || null; sel = null; msg = ''; }
   else if (ds.spot) { const [w, i] = ds.spot.split(':'); tapSpot(w, +i); }
   else if (ds.g && sel) { const s = spots[sel.w][sel.i]; s.g = ds.g; if (!s.c) s.c = suggest(sel.w, sel.i); }
   else if (ds.c && sel) { const s = spots[sel.w][sel.i]; s.c = ds.c; if (!s.g) s.g = 'V3'; const wp = warmPair(sel.w, sel.i); msg = wp ? 'Two warm colours side by side' : 'Set. Tap another spot, or two of yours to swap'; sel = null; }
@@ -234,7 +248,7 @@ function card(el, x, y) {
     h = `<b>${s.g ? `${s.g} · ${cap(s.c)}` : 'Empty spot'}</b><p>${z.name} · ${i + 1} of ${spots[w].length}, left to right</p><p>${s.o == null ? 'Nobody has it yet' : s.o === 0 ? 'Yours' : `${S[s.o][0]}’s`}${nb.length ? ` · next to ${nb.map((q) => q.c).join(' and ')}` : ''}</p>${s.g && warmPair(w, i) ? '<p class="warn">Two warm colours side by side</p>' : ''}
       <div class="acts">${s.o == null ? `<button data-act="one:${w}:${i}">Take this one</button><button data-act="four:${w}">Take four</button>` : s.o === 0 ? `<button data-act="edit:${w}:${i}">Grade and colour</button><button data-act="give:${w}:${i}">Give back</button>` : `<button data-act="ask:${s.o}">Ask ${S[s.o][0]} to swap</button>`}</div><p class="k">Or drag it onto another spot</p>`;
   } else {
-    const w = el.dataset.take || el.dataset.focus, z = byId[w];
+    const w = el.dataset.take || el.dataset.focus; if (!w) return; const z = byId[w];
     h = `<b>${z.name}</b><p>${spots[w].filter((q) => q.o == null).length} open of ${spots[w].length} · ${who(w).map((o) => S[o][0]).join(', ') || 'nobody yet'}</p><div class="acts"><button data-act="four:${w}">Take four</button><button data-act="one:${w}">Take one</button><button data-act="zoom:${w}">Zoom in</button></div>`;
   }
   const c = document.createElement('div'); c.className = 'card g'; c.innerHTML = h; phone.appendChild(c);

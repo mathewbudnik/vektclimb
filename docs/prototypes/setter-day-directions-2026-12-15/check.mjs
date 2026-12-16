@@ -10,14 +10,14 @@ for (const [W, H] of [[390, 844], [1280, 900]]) {
   const hb8 = await page.evaluate(() => WALLS.find((w) => w.name === 'Hummingbird 11').id);
   // A
   await shot('a0');
-  await page.getByText('Hummingbird 11', { exact: true }).click({ force: true }); await shot('a1a'); await page.locator(`[data-take="${hb8}"]`).first().click({ force: true }); await shot('a1');
+  await page.locator(`g[data-focus="${hb8}"] circle`).nth(1).click({ force: true }); await shot('a1a'); await page.locator(`[data-take="${hb8}"]`).first().click({ force: true }); await shot('a1');
   const mineSpots = async () => page.evaluate(() => [...document.querySelectorAll('[data-spot]')].map((e) => e.dataset.spot));
   const ms = (await mineSpots()).filter((s) => s.startsWith(hb8));
   await page.locator(`[data-spot="${ms[0]}"]`).first().click({ force: true }); await page.locator('[data-g="V6"]').click(); await page.locator('[data-c="orange"]').click(); await shot('a2');
   await page.locator(`[data-spot="${ms[1]}"]`).first().click({ force: true }); await page.locator('[data-g="V3"]').click(); await page.locator('[data-c="red"]').click(); await shot('a3');
   await page.locator(`[data-spot="${ms[1]}"]`).first().click({ force: true }); await shot('a3b'); await page.locator(`[data-spot="${ms[2]}"]`).first().click({ force: true }); await shot('a4');
   // B
-  await page.locator('[data-dir="b"]').click(); await shot('b0');
+  await page.locator('[data-dir="b"]').click(); await page.locator('[data-focus=""]').first().click(); await shot('b0');
   await page.locator(`[data-focus="${hb8}"]`).first().click({ force: true }); await shot('b1');
   // C
   await page.locator('[data-dir="c"]').click(); await shot('c0');
@@ -25,7 +25,7 @@ for (const [W, H] of [[390, 844], [1280, 900]]) {
   await page.locator('[data-dir="d"]').click(); await shot('d0');
   await page.locator('[data-arm="V2"]').click(); await page.locator(`[data-spot="${ms[3]}"]`).first().click({ force: true }); await shot('d1');
   // Plan
-  await page.locator('[data-stage="plan"]').click(); await shot('p0');
+  await page.locator('.hdr [data-focus=""]').click(); await shot('d2'); await page.locator('[data-stage="plan"]').click(); await shot('p0');
   console.log(W, 'errors', errs.slice(0, 4));
 }
 await b.close();
