@@ -34,7 +34,7 @@
 //                    role }) is spread onto the row's <button>: it may replace data-row, aria-pressed and type, never
 //                    the row's class or its handlers. Type RowAttrs.
 //   GlassTile        { name, onTap?(el), onHold?(el), fill?, label?, forced?, className?, style?, children }
-//                    A glass control with the kit's press (grows 1.08, held 1.14 at 350 ms, springs back). Size, radius
+//                    A glass control with the kit's press (tips toward the finger, design/tilt.ts; held 1.14 at 350 ms). Size, radius
 //                    and layout come from className. `fill` = the one filled action in a sheet; colour it with style.
 //                    DOM: data-control={name}, data-pressed while down.
 //   AvatarChip       { name: string | null, photoUrl?, size: 'sm' | 'md' | 'lg' }
