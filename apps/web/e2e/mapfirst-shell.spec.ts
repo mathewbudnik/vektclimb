@@ -118,7 +118,10 @@ test('switch on: a drag down on the grabber past the smallest height closes the 
   await expect(sheet).toHaveAttribute('data-detent', 'full');
   await page.waitForTimeout(900); // the sheet has risen
   // A finger's pace: one step a frame for eight frames, so the speed at the end is a real one.
-  const grab = async (dy: number) => {
+  // Distances are the phone's (844 tall), scaled to this screen.
+  const tall = page.viewportSize()!.height / 844;
+  const grab = async (dyPhone: number) => {
+    const dy = dyPhone * tall;
     const box = (await page.locator('[data-sheet="you"] [data-sheet-handle]').boundingBox())!;
     const [x, y] = [box.x + box.width / 2, box.y + 8];
     await page.mouse.move(x, y);
@@ -187,7 +190,9 @@ test('switch on: a tap on a climb mark opens its sheet, and the camera stays whe
     els.flatMap((e) => {
       const r = e.getBoundingClientRect();
       const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
-      const inside = x > 40 && x < innerWidth - 40 && y > 80 && y < innerHeight * 0.4;
+      // The climb sheet covers the bottom of a phone, and the left 400 px of a wide screen: pick a mark clear of it.
+      const wide = innerWidth >= 1024;
+      const inside = x > (wide ? 440 : 40) && x < innerWidth - 40 && y > 80 && y < (wide ? innerHeight - 120 : innerHeight * 0.4);
       return inside && document.elementFromPoint(x, y)?.closest('[data-left-climb]') === e ? [{ id: e.getAttribute('data-climb-id')!, x, y }] : [];
     }),
   );
@@ -329,9 +334,12 @@ test.describe('switch on, a touch phone', () => {
       cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], i) => ({ x, y, id: i + 1, radiusX: 4, radiusY: 4, force: 1 })) });
     const wall = page.locator('[data-layer="base"] [data-walls] > [data-wall-id]').first();
     const before = (await wall.boundingBox())!.width;
-    await touch('touchStart', [[160, 420], [230, 420]]);
+    // The fingers' distances are the phone's (390 by 844), scaled to this screen, so the pinch is the same shape at any size.
+    const vp = page.viewportSize()!;
+    const [sx, sy] = [vp.width / 390, vp.height / 844];
+    await touch('touchStart', [[160 * sx, 420 * sy], [230 * sx, 420 * sy]]);
     for (let i = 1; i <= 12; i++) {
-      await touch('touchMove', [[160 - i * 6, 420 - i * 3], [230 + i * 6, 420 + i * 3]]);
+      await touch('touchMove', [[(160 - i * 6) * sx, (420 - i * 3) * sy], [(230 + i * 6) * sx, (420 + i * 3) * sy]]);
       await page.waitForTimeout(16);
     }
     await expect(page.locator('[data-map-first-hud]')).toHaveAttribute('data-calm', 'false');

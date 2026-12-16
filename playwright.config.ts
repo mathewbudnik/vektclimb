@@ -33,6 +33,7 @@ export default defineConfig({
       timeout: 120_000,
     },
     // mastery-helix.spec.ts needs dev-only routes. A running dev server is reused: it serves the same code.
-    { command: 'npm run dev -w apps/web -- --port 5173 --strictPort', url: 'http://localhost:5173', reuseExistingServer: true, env: { VITE_EXTRAS_DEFAULT: '1' }, timeout: 120_000 },
+    // E2E_NO_DEV=1 leaves it out (the CI smoke set has no spec that needs it).
+    ...(process.env.E2E_NO_DEV === '1' ? [] : [{ command: 'npm run dev -w apps/web -- --port 5173 --strictPort', url: 'http://localhost:5173', reuseExistingServer: true, env: { VITE_EXTRAS_DEFAULT: '1' }, timeout: 120_000 }]),
   ],
 });
