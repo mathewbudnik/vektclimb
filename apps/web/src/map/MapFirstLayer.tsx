@@ -38,6 +38,13 @@ type Props = {
  */
 const CLIMBS_FROM_OPEN = 2.2;
 
+/**
+ * The zone counts wait until the climber has come in this much past the opening zoom (owner 2026-12-16: the numbers by
+ * the walls "make no sense"). At the opening view on a phone, twenty "12 climbs" labels were a wall of text: the gym opens
+ * on its names and coloured tops, and the counts come in with the first zoom.
+ */
+const COUNTS_FROM = 1.4;
+
 /** Close in the halo of dots round each busy mark is as wide as the mock-up's (HalftoneMap.tsx MARK_PER_K). */
 const MARK_PER_K = 8.5;
 
@@ -81,7 +88,7 @@ export function MapFirstLayer({ payload, overlay, rows, focus, selected, hot, se
   return (
     <>
       {print && !o.turning && <HeatCanvas view={o.view} size={o.size} angle={o.angle} painted={o.painted} print={print} />}
-      <ZoneEdges payload={payload} overlay={o} names={labels.map(nameBox)} />
+      <ZoneEdges payload={payload} overlay={o} names={labels.map(nameBox)} counts={o.view.k >= o.open * COUNTS_FROM} />
       <WallNames overlay={o} labels={labels} />
       {rows && <ClimbRows layout={layout} selected={selected} hot={hot} sent={sent} flashed={flashed} picked={picked} friends={layer === 'friends' ? friends : undefined} />}
     </>

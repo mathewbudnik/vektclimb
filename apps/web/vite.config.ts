@@ -1,5 +1,5 @@
 import { defineConfig } from 'vitest/config';
-import type { Plugin } from 'vite';
+import type { Plugin, ProxyOptions } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
@@ -14,6 +14,21 @@ const nativeHtml = (): Plugin => ({
       .replace(/\s*<!-- vektclimb\.com is the one address[\s\S]*?<\/script>/, '')
       .replace(/\s*<!-- Start the map's API calls now[\s\S]*?<script data-early-fetch>[\s\S]*?<\/script>/, ''),
 });
+
+// `API_PROXY=https://<remote worker>` serves this dev build against that worker. The worker refuses sign-in from
+// another origin (`bad_origin`), so the proxy sends the remote's own Host and Origin, and carries the live WebSocket.
+function apiProxy(remote: string | undefined): string | ProxyOptions {
+  if (!remote) return 'http://localhost:8787';
+  return {
+    target: remote,
+    changeOrigin: true,
+    ws: true,
+    configure: (proxy) => {
+      proxy.on('proxyReq', (req) => req.setHeader('origin', remote));
+      proxy.on('proxyReqWs', (req) => req.setHeader('origin', remote));
+    },
+  };
+}
 
 export default defineConfig(({ mode }) => ({
   cacheDir: process.env.VEKT_VITE_CACHE || undefined,
@@ -35,6 +50,6 @@ export default defineConfig(({ mode }) => ({
       },
     },
   },
-  server: { proxy: { '/api': process.env.API_PROXY ?? 'http://localhost:8787' } },
+  server: { proxy: { '/api': apiProxy(process.env.API_PROXY) } },
   test: { include: ['src/**/*.test.{ts,tsx}'] },
 }));
