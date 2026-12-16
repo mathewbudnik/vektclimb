@@ -532,12 +532,14 @@ describe('cards', () => {
     const x = await world();
     named(x);
     const bodies: string[] = [];
+    const keys = (v: unknown): string[] => (v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => [k, ...keys(x)]) : []);
     for (const p of [x.P, x.Q, x.S, x.M]) bodies.push(await (await browse(p, x.p2)).text(), await (await browse(p, x.p2, 'mine=1')).text());
     const staffIds = (f.db.prepare('select id from setter_staff').all() as { id: string }[]).map((r) => r.id);
     for (const b of bodies) {
       expect(b).not.toMatch(/@/);
       for (const id of staffIds) expect(b).not.toContain(id);
-      expect(b).not.toMatch(/xp|level|division|territory|crown|scout|bounty/i);
+      // Field names only: the body's random ids can spell "xp" by chance.
+      for (const k of keys(JSON.parse(b))) expect(k).not.toMatch(/^(xp|level|division|territory|crown|scout|bounty)/i);
     }
     f.env.GAME_OFF_GYMS = '*';
     const off = await (await browse(x.Q, x.p2)).text();

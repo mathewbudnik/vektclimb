@@ -93,7 +93,9 @@ describe('the plain flow', () => {
     expect(Object.keys(body.items[0]!).sort()).toEqual(
       ['addedAt', 'climbId', 'grade', 'gymSlug', 'holdColor', 'holdColor2', 'kind', 'live', 'wallId', 'wallName', 'youSent'],
     );
-    expect(JSON.stringify(body)).not.toMatch(/xp|level|division|tier|ink|territory/i);
+    // Field names only: the body's random ids can spell "xp" or "ink" by chance.
+    const keys = (v: unknown): string[] => (v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => [k, ...keys(x)]) : []);
+    for (const k of keys(body)) expect(k).not.toMatch(/^(xp|level|division|tier|ink|territory)/i);
 
     expect((await call('DELETE', `/api/lists/${made.id}`, me.cookie)).status).toBe(204);
     expect((await getList(made.id, me.cookie)).status).toBe(404);
