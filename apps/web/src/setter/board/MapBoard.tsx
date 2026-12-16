@@ -12,9 +12,9 @@ import { SETTER_STATUS, SetterDaySchema, type SetterClimb, type SetterDay, type 
 import { pressFeedback } from '../../design/haptics';
 import { RemixIcon } from '../../design/remixIcons';
 import { toScreen } from '../../map/model';
-import { KEYS, call } from '../api';
+import { KEYS, SetterError, call } from '../api';
 import { kindOf } from '../apiRopes';
-import { publishFinishedWall } from '../apiPublish';
+import { NotReadyError, publishFinishedWall } from '../apiPublish';
 import { changePair, markFinished, swapClimbs } from '../apiSwaps';
 import { spotOnWall } from '../GradeDots';
 import { GymFloorMap, type Stood } from '../GymFloorMap';
@@ -62,11 +62,15 @@ export function settleLocal(local: Record<string, Local>, k: string, mine?: Loca
   return rest;
 }
 
-/** One write: on a refusal `onFail` (the chip shakes, its local values go), and either way the day is read again. No words. */
+/** A refusal from the server (or the board's own check before a write): the chip shakes and nothing is logged. */
+const refused = (e: unknown) => e instanceof SetterError || e instanceof NotReadyError;
+
+/** One write: on a refusal `onFail` (the chip shakes, its local values go), and either way the day is read again. No words. Anything that isn't a refusal is a bug: it is logged, and the chip still shakes. */
 export async function commit(work: () => Promise<void>, h: { onFail: () => void; refresh: () => Promise<unknown> }): Promise<void> {
   try {
     await work();
-  } catch {
+  } catch (e) {
+    if (!refused(e)) console.error(e);
     h.onFail();
   }
   await h.refresh().catch(() => undefined);
@@ -165,6 +169,23 @@ export function nextSpot(spots: Spot[], from: string, me: string, shown: (s: Spo
   const next = spots.slice(i + 1).find(open) ?? spots.slice(0, Math.max(0, i)).find(open);
   return next ? spotKey(next) : null;
 }
+
+/**
+ * Whether section `n` of wall `w` holds a finished boulder, as the server last said or as tapped here and not written yet
+ * (`shown`): such a section is never given back (a give-back would clear its boulders' finished).
+ */
+export const holdsFinished = (w: DayWall, n: number, spots: Spot[], shown: (s: Spot) => Shown): boolean =>
+  finishedIn(w, n) || spots.some((s) => s.wallId === w.id && s.stretch === n && shown(s).done);
+
+/** A chip can be selected (its grade panel opened) only on a wall still being set; on a wall that is up, `k` gives way to nothing. */
+export const selectionOn = (w: DayWall | undefined, k: string | null): string | null => (w?.set?.status === 'pending' ? k : null);
+
+/** A boulder that can be swapped now: placed, on the open wall, on a set not yet up, and with no write or draft of its own on the way (`busy`). */
+export const swappableOn = (s: Spot, zone: string | null, w: DayWall | undefined, busy: boolean): boolean =>
+  !!s.climb && zone === s.wallId && w?.set?.status === 'pending' && !busy;
+
+/** The gym view's header: how many walls are lit today. */
+export const wallsText = (n: number): string => `${n} wall${n === 1 ? '' : 's'}`;
 
 type Section = ReturnType<typeof sectionsOf>[number];
 type At = { x: number; y: number; h: number };
@@ -353,7 +374,12 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
   const spots = useMemo(() => new Map(walls.map((w) => [w.id, spotsOf(w, lines.get(w.id) ?? [])])), [walls, lines]);
   const byKey = useMemo(() => new Map([...spots.values()].flat().map((s) => [spotKey(s), s])), [spots]);
   const wallOf = (id: string) => walls.find((w) => w.id === id);
-  const sel = selected ? (byKey.get(selected) ?? null) : null;
+  // A wall published while its panel was open closes the panel: an up wall takes no writes.
+  const sel = (() => {
+    const s = selected ? byKey.get(selected) : undefined;
+    return s && selectionOn(wallOf(s.wallId), selected) ? s : null;
+  })();
+  const selKey = sel ? spotKey(sel) : null;
   const holdsAny = walls.some((w) => w.set?.status === 'pending' && w.stretches.some((s) => s.staffId === me));
   const shown = (s: Spot) => shownOf(s, local[spotKey(s)]);
 
@@ -421,7 +447,7 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
   const openWall = (id: string, select: string | null) => {
     setZone(id);
     setFrame(frameFor(id));
-    setSelected(select);
+    setSelected(selectionOn(wallOf(id), select));
   };
   /** Your first spot on the wall still missing a grade or a colour. */
   const firstOpen = (id: string) => (spots.get(id) ?? []).find((s) => s.holder === me && (shown(s).grade == null || shown(s).colorId == null));
@@ -439,9 +465,15 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
     run(secKey(w.id, n), async () => {
       const fresh = await writeDay('POST', `/sets/${w.set!.id}/stretches/${n}/claim`);
       setSelected(spotKey({ wallId: w.id, stretch: n, pos: 0 }));
-      // Taking a second section gives back the one you had, unless something in it is finished.
+      // Taking a second section gives back the one you had, unless something in it is finished: if a boulder there was
+      // finished since the day was read, the server keeps the section (has_finished) and so does the board.
       for (const r of toGiveBack(fresh, me, { wallId: w.id, n })) {
-        await writeDay('POST', `/sets/${r.setId}/stretches/${r.n}/release`);
+        try {
+          await writeDay('POST', `/sets/${r.setId}/stretches/${r.n}/release`, { unlessFinished: true });
+        } catch (e) {
+          if (e instanceof SetterError && e.code === 'has_finished') continue;
+          throw e;
+        }
         const gone = fresh.walls.find((x) => x.set?.id === r.setId);
         if (gone) forget(gone.id, r.n);
       }
@@ -451,7 +483,13 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
     pressFeedback('tick');
     setSelected((k) => (k?.startsWith(`${w.id}|${n}|`) ? null : k));
     forget(w.id, n);
-    run(secKey(w.id, n), async () => void (await writeDay('POST', `/sets/${w.set!.id}/stretches/${n}/release`)));
+    run(secKey(w.id, n), async () => {
+      // A boulder in it finished by a write ahead in the queue, or by a re-read since the tap: kept.
+      const cur = (qc.getQueryData<SetterDay>(key) ?? day).walls.find((x) => x.id === w.id);
+      if (cur && finishedIn(cur, n)) throw new SetterError(409, 'has_finished');
+      // The server keeps it too when someone else finished a boulder in it that this board hasn't read yet.
+      await writeDay('POST', `/sets/${w.set!.id}/stretches/${n}/release`, { unlessFinished: true });
+    });
   };
   const tapSection = (wallId: string, n: number) => {
     const w = wallOf(wallId);
@@ -459,7 +497,7 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
     const holder = w.stretches.find((s) => s.n === n)?.staffId ?? null;
     if (holder === null) return take(w, n);
     if (holder !== me) return;
-    if (finishedIn(w, n)) return shake(secKey(wallId, n));
+    if (holdsFinished(w, n, spots.get(wallId) ?? [], shown)) return shake(secKey(wallId, n));
     giveBack(w, n);
   };
 
@@ -473,6 +511,8 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
       const first = firstOpen(s.wallId);
       return openWall(s.wallId, s.climb || s.holder === me ? k : first ? spotKey(first) : null);
     }
+    // On a wall that is up nothing is selected or written.
+    if (!selectionOn(wallOf(s.wallId), k)) return;
     // A boulder place in an open section: the tap takes the section.
     if (!s.climb && s.holder === null) return tapSection(s.wallId, s.stretch);
     // Someone else's empty place has nothing to change.
@@ -505,15 +545,15 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
         let { w, climb } = now(k);
         if (version === null) {
           // An empty place when tapped: if a boulder has landed there since, that tap was about something else.
-          if (climb) throw new Error('placed meanwhile');
+          if (climb) throw new SetterError(409, 'placed_meanwhile');
           if (!w || mine.colorId == null) return null;
           const slot = slotFor(w, mine.grade ?? null);
-          if (!slot) throw new Error('nothing left to set');
+          if (!slot) throw new SetterError(409, 'nothing_left');
           const [, stretch, pos] = k.split('|').map(Number);
           climb = climbAt(await writeDay('POST', `/climbs/${slot.id}/take`, { stretch, pos, tag: null }), k).climb;
-          if (!climb) throw new Error('not placed');
+          if (!climb) throw new SetterError(409, 'not_placed');
           version = climb.version;
-        } else if (!climb) throw new Error('gone');
+        } else if (!climb) throw new SetterError(409, 'stale');
         const colorId = mine.colorId ?? climb.colorId;
         if (colorId == null) return version;
         return (await changePair(climb.id, { version, colorId, grade: mine.grade !== undefined ? mine.grade : climb.grade })).version;
@@ -556,7 +596,7 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
       k,
       async (version) => {
         const { climb } = now(k);
-        if (!climb || version === null) throw new Error('nothing there');
+        if (!climb || version === null) throw new SetterError(409, 'stale');
         return (await markFinished(climb.id, { version, finished: !!mine.done })).version;
       },
       mine,
@@ -564,7 +604,7 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
   };
 
   /** A boulder that can be swapped now: placed on the open wall of a set not yet up, with no write of its own on the way and no draft on it. */
-  const swappable = (s: Spot) => !!s.climb && zone === s.wallId && wallOf(s.wallId)?.set?.status === 'pending' && !chains.current.get(spotKey(s))?.pending && !local[spotKey(s)];
+  const swappable = (s: Spot) => swappableOn(s, zone, wallOf(s.wallId), !!chains.current.get(spotKey(s))?.pending || !!local[spotKey(s)]);
   /** Swaps boulders `a` and `b` (grade, colour and finished) in one write; they slide into each other's places. */
   const swap = (a: string, b: string) => {
     const [sa, sb] = [byKey.get(a), byKey.get(b)];
@@ -592,7 +632,7 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
         pair,
         async ([va, vb]) => {
           const [x, y] = [now(a).climb, now(b).climb];
-          if (!x || !y || va == null || vb == null) throw new Error('gone');
+          if (!x || !y || va == null || vb == null) throw new SetterError(409, 'stale');
           const r = await swapClimbs({ a: { id: x.id, version: va }, b: { id: y.id, version: vb }, what: 'all' });
           return [r.a.version, r.b.version];
         },
@@ -662,7 +702,7 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
     }
     const sizeOf = (s: Spot): [number, number] => {
       const k = spotKey(s);
-      const w = k === selected ? SPOT_W : Math.max(SMALL, Math.min(SPOT_W, Math.floor((room.get(k) ?? Infinity) - 3)));
+      const w = k === selKey ? SPOT_W : Math.max(SMALL, Math.min(SPOT_W, Math.floor((room.get(k) ?? Infinity) - 3)));
       return w >= SPOT_W ? [SPOT_W, SPOT_H] : [w, Math.max(SMALL, Math.round(w / 1.55))];
     };
     const at = new Map(placed.map(({ s, x, y }) => [spotKey(s), { x, y, h: sizeOf(s)[1] }]));
@@ -698,7 +738,7 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
           const hex = col ? boardHex(col) : null;
           const dark = hex ? isDark(hex) : false;
           const mine = s.holder === me;
-          const on = k === selected;
+          const on = k === selKey;
           const openSec = !s.climb && s.holder === null;
           const [w, h] = sizeOf(s);
           const small = h < TEXT_FROM;
@@ -774,7 +814,7 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
               data-wall-id={secKey(open.id, l.n)}
               data-section={l.kind}
               aria-hidden="true"
-              className={`pointer-events-auto absolute grid h-[20px] -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full px-2 text-[11.5px] leading-none font-semibold whitespace-nowrap ${l.kind === 'you' ? 'bg-[#F2F2F3] text-[#121214]' : l.kind === 'them' ? 'bg-white/[0.14] text-[#E8E7EC]' : 'border-[1.1px] border-dashed border-white/55 text-[#E8E7EC]'} ${l.kind === 'open' && !holdsAny ? 'vekt-breathe' : ''} ${shaking.includes(secKey(open.id, l.n)) ? 'vekt-shake' : ''}`}
+              className={`pointer-events-auto absolute grid h-[20px] -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full px-2 text-[11.5px] leading-none font-medium whitespace-nowrap ${l.kind === 'you' ? 'bg-[#F2F2F3] text-[#121214]' : l.kind === 'them' ? 'bg-white/[0.14] text-[#E8E7EC]' : 'border-[1.1px] border-dashed border-white/55 text-[#E8E7EC]'} ${l.kind === 'open' && !holdsAny ? 'vekt-breathe' : ''} ${shaking.includes(secKey(open.id, l.n)) ? 'vekt-shake' : ''}`}
               style={{ left: l.x, top: l.y, minWidth: 32 }}
             >
               {l.text}
@@ -793,7 +833,7 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
     };
   };
 
-  const tile = publishTileFor(zone ? wallOf(zone) : undefined, selected);
+  const tile = publishTileFor(zone ? wallOf(zone) : undefined, selKey);
   /** Publishes the open wall alone. Up, the board goes back to the gym; refused (not_ready or anything else), the tile shakes and the day is read again. */
   const publish = async () => {
     if (!tile || publishing || inFlight > 0) return;
@@ -826,7 +866,7 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
     <div ref={root} className="relative h-full" data-map-board>
       {!zone && (
         <p data-day-head className="pointer-events-none absolute inset-x-0 top-[14px] z-[4] m-0 text-center text-[17px] leading-[1.25] font-semibold" style={{ textShadow: '0 1px 10px #000' }}>
-          Today · {todayCount} walls{upCount ? ` · ${upCount} up` : ''}
+          Today · {wallsText(todayCount)}{upCount ? ` · ${upCount} up` : ''}
           <small className="block text-[13.5px] font-normal text-[#DDDCE2]">
             {board.stillNeeded} still needed
             {board.overPlan ? (
@@ -850,7 +890,7 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
           nameOf={(n) => n}
           onWall={onWall}
           onClimb={tapSpot}
-          onBare={() => (selected ? setSelected(null) : setZone(null))}
+          onBare={() => (selKey ? setSelected(null) : setZone(null))}
           selectedWallId={zone}
           wallInset={ZONE_INSET}
           wallFocus={frame}

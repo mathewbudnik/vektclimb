@@ -6,7 +6,7 @@ import type { SetterClimb, SetterColor, SetterDay, SetterFloor } from '@vekt/sha
 import { SetterError } from '../api';
 import { fillFor, ON_ACCENT } from '../../climbsheet/zoneTint';
 import { NotReadyError } from '../apiPublish';
-import { MapBoard, PublishTile, commit, pinText, pressPublish, publishTileFor, frameOf, newChain, nextSpot, runPair, runTicket, sectionMarks, settleLocal, shownOf, ticketFor, type Local } from './MapBoard';
+import { MapBoard, PublishTile, commit, holdsFinished, pinText, pressPublish, publishTileFor, frameOf, newChain, nextSpot, runPair, runTicket, sectionMarks, selectionOn, settleLocal, shownOf, swappableOn, ticketFor, wallsText, type Local } from './MapBoard';
 import { sectionsOf, spotKey, spotsOf, type Spot } from './mapSpots';
 
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn(), cancelQueries: vi.fn(), setQueryData: vi.fn(), getQueryData: vi.fn() }) }));
@@ -44,6 +44,26 @@ describe('a write on the board', () => {
     await commit(async () => void order.push('write'), { onFail, refresh: async () => void order.push('read') });
     expect(order).toEqual(['write', 'read']);
     expect(onFail).not.toHaveBeenCalled();
+  });
+
+  it('logs a failure that is not a refusal (a bug), and keeps quiet on a refusal; either way the chip shakes and the day re-reads', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const onFail = vi.fn();
+    const refresh = vi.fn(async () => undefined);
+    await commit(async () => {
+      throw new SetterError(409, 'stale');
+    }, { onFail, refresh });
+    await commit(async () => {
+      throw new NotReadyError([]);
+    }, { onFail, refresh });
+    expect(log).not.toHaveBeenCalled();
+    const bug = new TypeError('x is undefined');
+    await commit(async () => {
+      throw bug;
+    }, { onFail, refresh });
+    expect(log).toHaveBeenCalledWith(bug);
+    expect([onFail.mock.calls.length, refresh.mock.calls.length]).toEqual([3, 3]);
+    log.mockRestore();
   });
 
   it('a stale write puts the chip back: it shakes, the day re-reads and the chip shows the winner’s grade and colour, with no message', async () => {
@@ -324,6 +344,13 @@ describe('the gym view’s header', () => {
     expect(out).toContain('Today · 2 walls · 1 up');
     expect(out).toContain('0 still needed');
   });
+  it('says 1 wall, not 1 walls', () => {
+    expect(wallsText(1)).toBe('1 wall');
+    expect(wallsText(0)).toBe('0 walls');
+    expect(wallsText(3)).toBe('3 walls');
+    const one = renderToStaticMarkup(<MapBoard slug="sst" day={{ ...day, walls: [base('pending', 'a')] }} floor={floor} />);
+    expect(one).toContain('Today · 1 wall<');
+  });
   it('puts a status beside each wall', () => {
     expect(out).toMatch(/data-tag-of="a"><[^>]*data-pin="mine"[^>]*>you · 0\/4 ✓/);
     expect(out).toMatch(/data-tag-of="b"><[^>]*data-pin="up"[^>]*>up</);
@@ -369,5 +396,38 @@ describe('publishing a finished wall', () => {
     const [onUp, onFail] = [vi.fn(), vi.fn()];
     await pressPublish('s', { publish: async () => ({}), onUp, onFail, refresh });
     expect([onUp.mock.calls.length, onFail.mock.calls.length, refresh.mock.calls.length]).toEqual([1, 0, 1]);
+  });
+});
+
+describe('giving back a section', () => {
+  const at = (stretch: number, pos: number, c: SetterClimb | null): Spot => ({ wallId: 'a', stretch, pos, climb: c, holder: 'me', at: [0, 0] });
+  const w = wall([mine('x', 0, 0), mine('y', 0, 1), mine('z', 1, 0, { status: 5 })], [{ n: 0, staffId: 'me' }, { n: 1, staffId: 'me' }]);
+  const spots = [at(0, 0, w.set!.climbs[0]!), at(0, 1, w.set!.climbs[1]!), at(1, 0, w.set!.climbs[2]!)];
+  it('is refused for a section the server has a finished boulder in', () => {
+    expect(holdsFinished(w, 1, spots, (s) => shownOf(s))).toBe(true);
+  });
+  it('is refused while your own Finished is tapped but not written yet', () => {
+    const local: Record<string, Local> = { [spotKey(spots[1]!)]: { done: true } };
+    expect(holdsFinished(w, 0, spots, (s) => shownOf(s))).toBe(false);
+    expect(holdsFinished(w, 0, spots, (s) => shownOf(s, local[spotKey(s)]))).toBe(true);
+  });
+  it('goes ahead for a section with nothing finished, here or on the server', () => {
+    expect(holdsFinished(w, 0, spots, (s) => shownOf(s))).toBe(false);
+  });
+});
+
+describe('a wall that is up', () => {
+  const pending = wall([mine('x', 0, 0)], [{ n: 0, staffId: 'me' }]);
+  const up: DayWall = { ...pending, set: { ...pending.set!, status: 'current' } };
+  const spot: Spot = { wallId: 'a', stretch: 0, pos: 0, climb: pending.set!.climbs[0]!, holder: 'me', at: [0, 0] };
+  it('opens with nothing selected: a tap on its boulder opens no grade panel', () => {
+    expect(selectionOn(up, 'a|0|0')).toBeNull();
+    expect(selectionOn(pending, 'a|0|0')).toBe('a|0|0');
+    expect(selectionOn(undefined, 'a|0|0')).toBeNull();
+  });
+  it('lets none of its boulders lift for a swap', () => {
+    expect(swappableOn(spot, 'a', up, false)).toBe(false);
+    expect(swappableOn(spot, 'a', pending, false)).toBe(true);
+    expect(swappableOn(spot, 'a', pending, true)).toBe(false);
   });
 });
