@@ -78,6 +78,13 @@
 .vekt-breathe {
   animation: vekt-breathe 2.2s ease-in-out infinite;
 }
+/* Two boulders swapped on the map board: each slides in from the other's place (--fx, --fy). */
+@keyframes vekt-flip {
+  from { transform: translate(var(--fx), var(--fy)); }
+}
+.vekt-flip {
+  animation: vekt-flip 500ms cubic-bezier(0.3, 1.25, 0.45, 1);
+}
 @keyframes vekt-pop {
   from { transform: scale(0); }
 }
@@ -86,6 +93,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .vekt-breathe,
+  .vekt-flip,
   .vekt-pop {
     animation: none;
   }

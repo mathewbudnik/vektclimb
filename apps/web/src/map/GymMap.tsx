@@ -156,6 +156,8 @@ export type MapApi = {
   home(): void;
   /** Glide to frame these walls in a screen rect (px from the map's top left), at least this close. */
   toWalls(list: GymWall[], rect: Box, atLeast?: number): void;
+  /** Slide the drawing (dx, dy) px at once; answers how far it really moved. */
+  panBy(dx: number, dy: number): Pt;
 };
 
 /** What an overlay layer gets: the zoom level, the view the map is drawn at (plan to screen with `project({ angle })` then `toScreen(view, ...)`), the walls and the size. `turning`: the map is mid-turn, so the drawing is stale. */
@@ -801,6 +803,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
         const target = frame(list, rect, atLeast);
         if (target) handle.tween(target, { duration: reduced ? 0 : 0.45, ease: springEase });
       },
+      panBy: (dx, dy) => handle.panBy(dx, dy),
     }),
     [size, payload, handle, home, tv, reserve, reduced, crop, limitsAt],
   );

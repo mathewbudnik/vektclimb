@@ -2,7 +2,7 @@
 // lit and each one's boulders sit in one row on its wall line, cut into sections. Tap a wall to open it: a long wall opens
 // close enough for every grade to read, on your section (else its start), and you drag along it. Under each section is
 // who holds it: tap "Open" to take it, "You" to give it back. Tap a boulder for its panel: grade buttons, colour taps and
-// Finished. Nothing is ever written in words on the board: a refused write shakes the chip and the day is read again. The
+// Finished. Hold a boulder and drag it onto another to swap the two (useLift). Nothing is ever written in words on the board: a refused write shakes the chip and the day is read again. The
 // writes are the board's own routes (claim, release, take, pair, finished); the day re-reads itself every 4 s
 // (useSetterDay), so what one setter does shows on everyone's phone.
 import { useQueryClient } from '@tanstack/react-query';
@@ -14,13 +14,14 @@ import { RemixIcon } from '../../design/remixIcons';
 import { toScreen } from '../../map/model';
 import { KEYS, call } from '../api';
 import { kindOf } from '../apiRopes';
-import { changePair, markFinished } from '../apiSwaps';
+import { changePair, markFinished, swapClimbs } from '../apiSwaps';
 import { spotOnWall } from '../GradeDots';
 import { GymFloorMap, type Stood } from '../GymFloorMap';
 import type { Box } from '../gymFit';
 import { GradePanel } from './GradePanel';
 import { boardHex, finishedIn, initialsOf, isDark, sectionsOf, slotFor, spotKey, spotsOf, toGiveBack, trayColors, type DayWall, type Spot } from './mapSpots';
 import { fillFor, ON_ACCENT } from '../../climbsheet/zoneTint';
+import { liftTarget, useLift } from './useLift';
 import { todayWalls, wallState, whiteboard } from './whiteboard';
 
 /** A chip's height on screen at its largest, px; it is 1.55 times as wide, as the climber map's marks are. */
@@ -105,6 +106,44 @@ export async function runTicket(
         failed = true;
         c.epoch++;
         c.pending = 0;
+        h.onFail();
+      },
+      refresh: h.refresh,
+    },
+  );
+  return failed ? 'failed' : 'done';
+}
+
+/**
+ * One write of two chips (a swap): queued in both chips' chains. It is dropped if either chain was refused since it was
+ * queued (the other chain gets its place in line back); refused, both chains drop what was queued behind it.
+ */
+export async function runPair(
+  pair: readonly (readonly [Chain, Ticket])[],
+  work: (versions: (number | null)[]) => Promise<[number, number]>,
+  h: { onFail: () => void; refresh: () => Promise<unknown> },
+): Promise<'done' | 'failed' | 'dropped'> {
+  if (pair.some(([c, t]) => t.epoch !== c.epoch)) {
+    for (const [c, t] of pair) if (t.epoch === c.epoch) c.pending--;
+    return 'dropped';
+  }
+  const versions = pair.map(([c, t]) => (t.version === 'chain' ? c.version : t.version));
+  let failed = false;
+  await commit(
+    async () => {
+      const after = await work(versions);
+      pair.forEach(([c], i) => {
+        c.version = after[i]!;
+        c.pending--;
+      });
+    },
+    {
+      onFail: () => {
+        failed = true;
+        for (const [c] of pair) {
+          c.epoch++;
+          c.pending = 0;
+        }
         h.onFail();
       },
       refresh: h.refresh,
@@ -221,7 +260,12 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
   const [local, setLocal] = useState<Record<string, Local>>({});
   const [shaking, setShaking] = useState<string[]>([]);
   const [pop, setPop] = useState<string | null>(null);
+  /** Two boulders just swapped: each slides in from the other's place (`d`: b's place less a's, px). */
+  const [flip, setFlip] = useState<{ a: string; b: string; d: [number, number] } | null>(null);
   const [inFlight, setInFlight] = useState(0);
+  const root = useRef<HTMLDivElement>(null);
+  /** The map's pan, for a lifted boulder near the edge. */
+  const pan = useRef<((dx: number, dy: number) => [number, number]) | null>(null);
   /** Writes go out one after another. */
   const queue = useRef<Promise<void>>(Promise.resolve());
   /** Where the map last drew each spot (before the zoom) and its size, for framing a wall. */
@@ -390,7 +434,8 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
 
   const tapSpot = (k: string) => {
     const s = byKey.get(k);
-    if (!s) return;
+    // The release of a lift reaches the map as a tap on the boulder: it opens nothing.
+    if (!s || lift.dropped()) return;
     // On the whole gym a chip only opens its wall (a stray tap there never takes or gives back a section).
     if (zone !== s.wallId) {
       pressFeedback('tick');
@@ -487,6 +532,73 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
     );
   };
 
+  /** A boulder that can be swapped now: placed on the open wall of a set not yet up, with no write of its own on the way. */
+  const swappable = (s: Spot) => !!s.climb && zone === s.wallId && wallOf(s.wallId)?.set?.status === 'pending' && !chains.current.get(spotKey(s))?.pending;
+  /** Swaps boulders `a` and `b` (grade, colour and finished) in one write; they slide into each other's places. */
+  const swap = (a: string, b: string) => {
+    const [sa, sb] = [byKey.get(a), byKey.get(b)];
+    if (!sa || !sb || !swappable(sa) || !swappable(sb)) return;
+    const centre = (k: string): [number, number] => {
+      const el = root.current?.querySelector<HTMLElement>(`[data-spot="${k}"]`);
+      return el ? [el.offsetLeft + el.offsetWidth / 2, el.offsetTop + el.offsetHeight / 2] : [0, 0];
+    };
+    const [ca, cb] = [centre(a), centre(b)];
+    const [sha, shb] = [shown(sa), shown(sb)];
+    const mineA: Local = { grade: shb.grade, colorId: shb.colorId, done: shb.done };
+    const mineB: Local = { grade: sha.grade, colorId: sha.colorId, done: sha.done };
+    pressFeedback('tick');
+    setLocal((l) => ({ ...l, [a]: mineA, [b]: mineB }));
+    setFlip({ a, b, d: [cb[0] - ca[0], cb[1] - ca[1]] });
+    setTimeout(() => setFlip((f) => (f?.a === a && f.b === b ? null : f)), 650);
+    const pair = [a, b].map((k) => {
+      let c = chains.current.get(k);
+      if (!c) chains.current.set(k, (c = newChain()));
+      return [c, ticketFor(c, now(k).climb?.version ?? null)] as const;
+    });
+    setInFlight((n) => n + 1);
+    queue.current = queue.current.then(async () => {
+      const outcome = await runPair(
+        pair,
+        async ([va, vb]) => {
+          const [x, y] = [now(a).climb, now(b).climb];
+          if (!x || !y || va == null || vb == null) throw new Error('gone');
+          const r = await swapClimbs({ a: { id: x.id, version: va }, b: { id: y.id, version: vb }, what: 'all' });
+          return [r.a.version, r.b.version];
+        },
+        {
+          onFail: () => {
+            setLocal((l) => settleLocal(settleLocal(l, a), b));
+            shake(a);
+            shake(b);
+          },
+          refresh,
+        },
+      );
+      if (outcome !== 'failed') setLocal((l) => settleLocal(settleLocal(l, a, mineA), b, mineB));
+      setInFlight((n) => n - 1);
+    });
+  };
+  const lift = useLift({
+    hold: 320,
+    slop: 8,
+    onDrop: swap,
+    // Empty places, open sections and boulders with no grade stay put.
+    canLift: (k) => {
+      const s = byKey.get(k);
+      return !!s && swappable(s) && shown(s).grade != null;
+    },
+    onLift: () => setSelected(null),
+    targetAt: ([x, y], self) => {
+      const els = root.current?.querySelectorAll<HTMLElement>('[data-swap-ok]') ?? [];
+      const chips = [...els].map((el) => {
+        const r = el.getBoundingClientRect();
+        return { key: el.dataset.spot!, x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width };
+      });
+      return liftTarget({ x, y }, chips, self);
+    },
+    edge: { box: () => root.current?.getBoundingClientRect() ?? null, panBy: (dx, dy) => pan.current?.(dx, dy) ?? [0, 0] },
+  });
+
   const layer = (o: { view: Parameters<typeof toScreen>[0]; angle: number; size: [number, number] }, stood: Stood[]) => {
     const proj = projector({ angle: o.angle });
     const heights = new Map(stood.map(({ wall, height }) => [wall.id, { parts: wall.parts, height }]));
@@ -534,7 +646,7 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
       ...marks.labels.map((l): Box => [l.x - labelW(l.text) / 2, l.y - LABEL_H / 2, labelW(l.text), LABEL_H]),
     ];
     const node = (
-      <div className="pointer-events-none absolute inset-0" style={{ zIndex: 4 }}>
+      <div className="pointer-events-none absolute inset-0" style={{ zIndex: lift.lifted ? 8 : 4 }}>
         {marks.dividers.map((d, i) => (
           <div
             key={i}
@@ -556,9 +668,13 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
           const [w, h] = sizeOf(s);
           const small = h < TEXT_FROM;
           const ring = on ? `0 0 0 2px ${SCREEN}, 0 0 0 4.4px #FFFFFF` : mine ? `0 0 0 2px ${SCREEN}, 0 0 0 3.2px rgb(255 255 255 / 0.5)` : null;
+          const up = lift.lifted === k;
+          const over = lift.over === k;
+          const fl = flip?.a === k ? flip.d : flip?.b === k ? ([-flip.d[0], -flip.d[1]] as const) : null;
           return (
             <div
               key={k}
+              {...lift.handlers(k)}
               data-spot={k}
               data-chip-wall={s.wallId}
               data-climb-id={k}
@@ -571,9 +687,13 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
               data-spot-done={sh.done || undefined}
               data-spot-small={small || undefined}
               data-spot-w={w}
+              data-swap-ok={(lift.lifted && swappable(s)) || undefined}
+              data-lifted={up || undefined}
+              data-lift-over={over || undefined}
               aria-hidden="true"
-              className={`pointer-events-auto absolute grid cursor-pointer place-items-center leading-none font-semibold tabular-nums transition-transform duration-300 ${openSec && !holdsAny ? 'vekt-breathe' : ''} ${shaking.includes(k) ? 'vekt-shake' : ''}`}
+              className={`pointer-events-auto absolute grid cursor-pointer place-items-center leading-none font-semibold tabular-nums transition-transform duration-300 ${openSec && !holdsAny ? 'vekt-breathe' : ''} ${shaking.includes(k) ? 'vekt-shake' : ''} ${fl ? 'vekt-flip' : ''}`}
               style={{
+                ...(fl && { ['--fx' as string]: `${fl[0]}px`, ['--fy' as string]: `${fl[1]}px` }),
                 left: x - w / 2,
                 top: y - h / 2,
                 width: w,
@@ -581,8 +701,17 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
                 borderRadius: small ? 4 : Math.round(h * 0.35),
                 fontSize: Math.round(h * 0.55),
                 opacity: zone && s.wallId !== zone ? 0.4 : 1,
-                transform: on ? 'scale(1.22)' : undefined,
-                zIndex: on ? 3 : mine ? 2 : 1,
+                // Lifted: drawn on top, a size up with a shadow; useLift moves it under the finger.
+                transform: up ? 'scale(1.3)' : on ? 'scale(1.22)' : undefined,
+                transition: up ? 'none' : undefined,
+                filter: up ? 'drop-shadow(0 8px 10px rgb(0 0 0 / 0.6))' : undefined,
+                cursor: up ? 'grabbing' : undefined,
+                zIndex: up ? 10 : on ? 3 : mine ? 2 : 1,
+                // Wide enough to show round the lifted boulder (1.3 times this one) when it sits right on top.
+                outline: over ? '2px dashed #FFFFFF' : undefined,
+                outlineOffset: over ? 6 : undefined,
+                touchAction: 'none',
+                WebkitTouchCallout: 'none',
                 background: hex ?? (sh.grade != null ? '#D9D8DE' : openSec ? 'transparent' : 'rgb(255 255 255 / 0.16)'),
                 color: dark ? '#FFFFFF' : '#16141C',
                 border: openSec ? '1.5px dashed rgb(255 255 255 / 0.55)' : undefined,
@@ -638,7 +767,7 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
       : null;
 
   return (
-    <div className="relative h-full" data-map-board>
+    <div ref={root} className="relative h-full" data-map-board>
       {!zone && (
         <p data-day-head className="pointer-events-none absolute inset-x-0 top-[14px] z-[4] m-0 text-center text-[17px] leading-[1.25] font-semibold" style={{ textShadow: '0 1px 10px #000' }}>
           Today · {todayCount} walls{upCount ? ` · ${upCount} up` : ''}
@@ -672,6 +801,7 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
           nameTag={pinTag}
           layer={layer}
           focusInset={FOCUS_INSET}
+          onReady={(api) => (pan.current = api.panBy)}
           className="h-full"
         />
       </div>

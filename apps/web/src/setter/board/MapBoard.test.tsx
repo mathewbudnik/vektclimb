@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { projector } from '@vekt/geometry';
 import type { SetterClimb, SetterColor, SetterDay, SetterFloor } from '@vekt/shared';
 import { SetterError } from '../api';
-import { MapBoard, commit, pinText, frameOf, newChain, nextSpot, runTicket, sectionMarks, settleLocal, shownOf, ticketFor, type Local } from './MapBoard';
+import { MapBoard, commit, pinText, frameOf, newChain, nextSpot, runPair, runTicket, sectionMarks, settleLocal, shownOf, ticketFor, type Local } from './MapBoard';
 import { sectionsOf, spotKey, spotsOf, type Spot } from './mapSpots';
 
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn(), cancelQueries: vi.fn(), setQueryData: vi.fn(), getQueryData: vi.fn() }) }));
@@ -116,6 +116,49 @@ describe('a write on the board', () => {
     // Meanwhile someone else's change (version 3) came in with the re-read; the second write still says 2, so the server can refuse it.
     await runTicket(chain, second, async (v) => (sent.push(v), 4), h);
     expect(sent).toEqual([1, 2]);
+  });
+
+  it('a swap goes out at both chips’ versions in one write and leaves both chains at the versions it answers', async () => {
+    const [a, b] = [newChain(), newChain()];
+    const pair = [[a, ticketFor(a, 3)], [b, ticketFor(b, 7)]] as const;
+    // A tap on either chip while the swap is in line goes out at the version the swap leaves.
+    const next = ticketFor(b, 7);
+    const sent: (number | null)[][] = [];
+    const h = { onFail: vi.fn(), refresh: vi.fn(async () => undefined) };
+    expect(await runPair(pair, async (v) => (sent.push(v), [4, 8]), h)).toBe('done');
+    expect(sent).toEqual([[3, 7]]);
+    expect([a.version, a.pending, b.version, b.pending]).toEqual([4, 0, 8, 1]);
+    expect(h.refresh).toHaveBeenCalledTimes(1);
+    const later: (number | null)[] = [];
+    await runTicket(b, next, async (v) => (later.push(v), 9), h);
+    expect(later).toEqual([8]);
+  });
+
+  it('a refused swap shakes once and drops the writes queued behind it on both chips', async () => {
+    const [a, b] = [newChain(), newChain()];
+    const pair = [[a, ticketFor(a, 3)], [b, ticketFor(b, 7)]] as const;
+    const behindA = ticketFor(a, 3);
+    const behindB = ticketFor(b, 7);
+    const h = { onFail: vi.fn(), refresh: async () => undefined };
+    expect(await runPair(pair, async () => Promise.reject(new SetterError(409, 'stale')), h)).toBe('failed');
+    expect(h.onFail).toHaveBeenCalledTimes(1);
+    expect(await runTicket(a, behindA, async () => 1, h)).toBe('dropped');
+    expect(await runTicket(b, behindB, async () => 1, h)).toBe('dropped');
+    expect([a.pending, b.pending]).toEqual([0, 0]);
+  });
+
+  it('a swap queued behind a write that went stale never goes out, and gives the other chip its place in line back', async () => {
+    const [a, b] = [newChain(), newChain()];
+    const first = ticketFor(a, 3);
+    const pair = [[a, ticketFor(a, 3)], [b, ticketFor(b, 7)]] as const;
+    const h = { onFail: vi.fn(), refresh: async () => undefined };
+    await runTicket(a, first, async () => Promise.reject(new SetterError(409, 'stale')), h);
+    const work = vi.fn(async () => [1, 1] as [number, number]);
+    expect(await runPair(pair, work, h)).toBe('dropped');
+    expect(work).not.toHaveBeenCalled();
+    expect(b.pending).toBe(0);
+    // b's next tap goes out at the version on screen, not behind a swap that never happened.
+    expect(ticketFor(b, 7).version).toBe(7);
   });
 
   it('clears a chip’s local values after its write only if nothing newer was tapped meanwhile', () => {

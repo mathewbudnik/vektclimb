@@ -4,7 +4,7 @@
 // change; nothing here touches React state, so a gesture costs no render of its own.
 import gsap from 'gsap';
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
-import { SNAP, clampCamera, flingVelocity, hold, nearestTurn, pinchOf, pinchStep, planUnder, snapAngle, type Camera, type Pinch } from './camera';
+import { SNAP, clampCamera, flingVelocity, hold, nearestTurn, pinchOf, pinchStep, planUnder, snapAngle, viewOf, type Camera, type Pinch } from './camera';
 import { HOLD_MS, holdStep, type HoldEffect, type HoldEvent, type HoldPhase } from './hold/holdGesture';
 import type { Box, Pt, View } from './model';
 
@@ -18,6 +18,8 @@ export type CameraHandle = {
   tween(to: Partial<Camera>, opts: { duration: number; ease: gsap.EaseString | gsap.EaseFunction }): gsap.core.Tween;
   /** How many pointers (fingers, a mouse button) are down on the map, as far as it knows. */
   held(): number;
+  /** Slide the drawing (dx, dy) screen px at once, no tween; it settles once the slides stop. Answers how far it really moved (less at the gym's edge). */
+  panBy(dx: number, dy: number): Pt;
 };
 
 type Options = {
@@ -63,6 +65,8 @@ const TURN_PER_PX = 0.008; // a mouse drag
 const DOUBLE_TAP_MS = 320;
 const DOUBLE_TAP_PX = 30;
 export const SNAP_MS = 0.28;
+/** After this long with no further panBy, the camera settles. */
+const PAN_REST_MS = 120;
 /** A fling glides on for this long (s), covering velocity × FLING_REACH px; slower than this px/ms it just stops. */
 const FLING_S = 0.55;
 const FLING_REACH = 220;
@@ -79,6 +83,8 @@ export function useCamera(options: Options) {
   const goal = useRef<number | null>(null);
   /** True from the first moving frame until the camera settles. */
   const unsettled = useRef(false);
+  /** The settle after a run of panBy calls. */
+  const panRest = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const g = useRef({
     pointers: new Map<number, Pt>(),
@@ -133,6 +139,7 @@ export function useCamera(options: Options) {
     tw.current = null;
     goal.current = null;
     target.current = null;
+    clearTimeout(panRest.current);
   };
 
   const handle = useMemo<CameraHandle>(() => {
@@ -198,6 +205,18 @@ export function useCamera(options: Options) {
         return t;
       },
       held: () => g.current.pointers.size,
+      panBy(dx, dy) {
+        const screen = o.current.screen;
+        if (!screen) return [0, 0];
+        stop();
+        const c = cam.current;
+        const mid: Pt = [screen[0] / 2, screen[1] / 2];
+        const next = clampNow(hold(screen, planUnder(c, screen, mid), [mid[0] + dx, mid[1] + dy], c.k, c.angle));
+        const [from, to] = [viewOf(c, screen), viewOf(next, screen)];
+        apply(next, false);
+        panRest.current = setTimeout(() => release(), PAN_REST_MS);
+        return [to.x - from.x, to.y - from.y];
+      },
     };
     return self;
     // The handle is stable; everything it reads lives in refs.

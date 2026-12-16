@@ -162,8 +162,8 @@ export async function installMapBoardApi(page, state = boardState(), { missed = 
       const [a, z] = [climbOf(b.a.id)?.c, climbOf(b.b.id)?.c];
       if (!a || !z) return json(r, 404, { error: 'climb_not_found' });
       if (a.version !== b.a.version || z.version !== b.b.version) return json(r, 409, { error: 'stale' });
-      const k = b.what === 'grade' ? 'grade' : 'colorId';
-      [a[k], z[k]] = [z[k], a[k]];
+      // 'all' trades the grade, the colour and the finished status together.
+      for (const k of b.what === 'all' ? ['grade', 'colorId', 'status'] : [b.what === 'grade' ? 'grade' : 'colorId']) [a[k], z[k]] = [z[k], a[k]];
       a.version += 1;
       z.version += 1;
       bump();

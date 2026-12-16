@@ -90,6 +90,8 @@ type Props = {
    * (px per projected unit), so a long wall opens close enough to read every grade. Default: the whole wall.
    */
   wallFocus?: { points: [number, number][]; atLeast: number } | null;
+  /** The map board: the map's pan, once (map-first only). `panBy` answers how far the drawing really moved, px. */
+  onReady?: (api: { panBy(dx: number, dy: number): [number, number] }) => void;
 };
 
 type AgeTone = 'none' | 'orange' | 'red';
@@ -629,7 +631,7 @@ export function overlayLayout(
   return { labels: placeLabels(labels, 1, taken, within), dots };
 }
 
-function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, selectedWallId = null, selectedClimbId = null, onClimb, chips = true, ageToneOf, whoOf, focus, now = Date.now(), className = '', nameTag, layer, onBare, focusInset, wallInset, wallFocus }: Props & { climber: GymPayload }) {
+function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, selectedWallId = null, selectedClimbId = null, onClimb, chips = true, ageToneOf, whoOf, focus, now = Date.now(), className = '', nameTag, layer, onBare, focusInset, wallInset, wallFocus, onReady }: Props & { climber: GymPayload }) {
   const reduced = useReducedMotion() ?? false;
   // The climber map's walls that the setter's floor has (it leaves retired walls out), with their climbs: a wall with
   // none up recedes, as on the climber map. The map draws no chips of its own here (rowMarks, chipsOff); the setter's
@@ -646,6 +648,8 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
   }, [floor, payload]);
 
   const api = useRef<MapApi>(null);
+  const ready = useRef(onReady);
+  useEffect(() => ready.current?.({ panBy: (dx, dy) => api.current?.panBy(dx, dy) ?? [0, 0] }), []);
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<[number, number] | null>(null);
   useLayoutEffect(() => {
