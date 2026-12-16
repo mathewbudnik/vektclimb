@@ -118,7 +118,9 @@ select,
       background-color 120ms ease,
       opacity 120ms ease;
   }
-  :is(.vekt-glass, .vekt-glass-m, .vekt-glass-row, .vekt-cta:not(:disabled))[data-tilt] {
+  /* Kept at (0,2,0) so the held rule below, which comes later, wins over it. */
+  :is(.vekt-glass, .vekt-glass-m, .vekt-glass-row)[data-tilt],
+  .vekt-cta[data-tilt]:not(:disabled) {
     transform: perspective(var(--tilt-p, 400px)) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) scale(0.97);
   }
   :is(.vekt-glass, .vekt-glass-m)[data-tilt] {
