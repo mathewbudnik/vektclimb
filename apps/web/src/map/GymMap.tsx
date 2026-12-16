@@ -15,7 +15,7 @@ import { IsoWall } from './IsoWall';
 import { wallPaint, type WallPaint } from './wallColours';
 import { paintOrder } from './paintOrder';
 import { wallTops } from './wallTops';
-import { SNAP, openingAngle, cameraOf, clampCamera, fitTo, hold, viewOf, zoomLevel, type Camera, type ZoomLevel } from './camera';
+import { SNAP, openingAngle, cameraOf, clampCamera, fitTo, hold, nearestFor, viewOf, zoomLevel, type Camera, type ZoomLevel } from './camera';
 import { GRID, RESERVE_BOTTOM, SLAB, floorOf, labelBounds, project, viewsFor, worldAt, type FloorBox } from './geometry';
 import { COLOR, PrintPatterns as PrintPatternsRaw, inkFor, type MapView, type Viewer } from './print';
 import { wallParts } from '@vekt/geometry';
@@ -154,8 +154,8 @@ type Props = {
 export type MapApi = {
   /** Glide back to the home view (every wall on screen, the opening turn). */
   home(): void;
-  /** Glide to frame these walls in a screen rect (px from the map's top left), at least this close. */
-  toWalls(list: GymWall[], rect: Box, atLeast?: number): void;
+  /** Glide to frame these walls in a screen rect (px from the map's top left), at least this close. `nearer`: `atLeast` may pass the usual closest zoom (the setter board's opened wall only). */
+  toWalls(list: GymWall[], rect: Box, atLeast?: number, opts?: { nearer?: boolean }): void;
   /** Slide the drawing (dx, dy) px at once; answers how far it really moved. */
   panBy(dx: number, dy: number): Pt;
 };
@@ -682,7 +682,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
   selectedNow.current = selectedWallId ?? selectedAreaId;
   const wallNow = useRef(selectedWallId);
   wallNow.current = selectedWallId;
-  /** How near an opened wall needs the camera (toWalls' `atLeast`); 0 everywhere else, which keeps the usual limit. */
+  /** How near an opened wall needs the camera (toWalls' `atLeast` with `nearer`); 0 everywhere else, which keeps the usual limit. */
   const nearest = useRef(0);
   const limitsAt = useMemo(() => {
     const worlds = new Map<number, Box>();
@@ -798,8 +798,8 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
         if (!size) return;
         handle.tween(cameraOf(homeView(viewsFor(worldAt(payload.walls, { angle: home }), size, tv, reserve).fit, size), home, size), { duration: reduced ? 0 : SPRING_S * 1.5, ease: springEase });
       },
-      toWalls(list, rect, atLeast = 0) {
-        nearest.current = atLeast;
+      toWalls(list, rect, atLeast = 0, opts) {
+        nearest.current = nearestFor(atLeast, opts?.nearer);
         const target = frame(list, rect, atLeast);
         if (target) handle.tween(target, { duration: reduced ? 0 : 0.45, ease: springEase });
       },

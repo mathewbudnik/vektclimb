@@ -1,6 +1,6 @@
 import { projector } from '@vekt/geometry';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_ANGLE, TWIST_GATE, clampCamera, fitTo, flingVelocity, hold, nearestTurn, openingAngle, pinchOf, pinchStep, planUnder, snapAngle, twistPast, viewOf, zoomLevel, type Camera } from './camera';
+import { DEFAULT_ANGLE, TWIST_GATE, clampCamera, fitTo, flingVelocity, hold, nearestFor, nearestTurn, openingAngle, pinchOf, pinchStep, planUnder, snapAngle, twistPast, viewOf, zoomLevel, type Camera } from './camera';
 import type { Box, Pt } from './model';
 
 const SCREEN: [number, number] = [390, 760];
@@ -53,6 +53,16 @@ describe('clampCamera', () => {
     expect(clampCamera(cam({ k: 99 }), WORLD, SCREEN, { nearest: usual * 3 }).k).toBeCloseTo(usual * 3);
     expect(clampCamera(cam({ k: usual * 2 }), WORLD, SCREEN, { nearest: usual * 3 }).k).toBeCloseTo(usual * 2);
     expect(clampCamera(cam({ k: 99 }), WORLD, SCREEN, { nearest: usual / 2 }).k).toBeCloseTo(usual);
+  });
+
+  it('a wall framed for the climber map keeps the usual closest zoom, even on a screen under 384 px; only the setter board opts in past it', () => {
+    const narrow: [number, number] = [360, 760];
+    const usual = 360 / 60;
+    // The climber map's wall tap: toWalls with an atLeast for its grades, and no `nearer`.
+    const climber = clampCamera(cam({ k: 99 }), WORLD, narrow, { nearest: nearestFor(usual * 1.8) });
+    expect(climber.k).toBeCloseTo(usual);
+    const setter = clampCamera(cam({ k: 99 }), WORLD, narrow, { nearest: nearestFor(usual * 1.8, true) });
+    expect(setter.k).toBeCloseTo(usual * 1.8);
   });
 
   it('never lets the gym leave the screen', () => {

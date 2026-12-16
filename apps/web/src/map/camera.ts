@@ -60,6 +60,13 @@ export function hold(screen: [number, number], plan: Pt, at: Pt, k: number, angl
   return cameraOf({ k, x: at[0] - qx * k, y: at[1] - qy * k }, angle, screen);
 }
 
+/**
+ * The `nearest` limit a wall framed by toWalls sets: its `atLeast` only when the caller asks to come past the usual limit
+ * (`nearer`: the setter board's opened wall, whose boulders need it); 0 otherwise, so the climber map keeps one wall
+ * filling the short side as its closest.
+ */
+export const nearestFor = (atLeast: number, nearer = false): number => (nearer ? atLeast : 0);
+
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
 /**
