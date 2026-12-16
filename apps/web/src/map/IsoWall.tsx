@@ -99,7 +99,8 @@ export function CapTop({ f, top, wallId, k, mode }: { f: Face; top: WallTop; wal
   const shared = part.kind === 'block' ? part.shared : [];
   // Less half a gap from each shared edge; a cap too short for that stays whole.
   const trimmed = shared.length > 0 ? trimmedCap(f.pts, n, shared, GAP / 2 / k) : null;
-  const common = { ...mark, fill: top.colour };
+  // `stroke` names the colour for the tests (DESIGN_HANDOFF: data-zone-edge); at width 0 it draws nothing outside the cap.
+  const common = { ...mark, fill: top.colour, stroke: top.colour, strokeWidth: 0 };
   return trimmed ? <polygon {...common} data-top-poly={encodeWeights(trimmed)} data-top-n={n} points={pointsOf(trimmed, f.pts)} /> : <polygon {...common} points={pts(f)} />;
 }
 
