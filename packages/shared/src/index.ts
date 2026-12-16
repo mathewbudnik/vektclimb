@@ -19,6 +19,7 @@ export * from './setterChecks';
 export * from './setterSections';
 export * from './setterTargets';
 export * from './setterColorNames';
+export * from './plasticSend';
 export * from './weeks';
 export * from './setterMedia';
 export * from './setterAdmin';

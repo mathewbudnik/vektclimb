@@ -1,0 +1,94 @@
+{
+ "date": "2026-12-15",
+ "note": "TEST day (owner, 2026-12-15): 5 ungraded boulders onto Portside in Plastic, added to its live set, no publish, no check-off.",
+ "colors": [
+  {
+   "id": "unassigned",
+   "name": "Unassigned",
+   "hex": "#ffffff",
+   "hex2": "#b7b7b7"
+  }
+ ],
+ "walls": [
+  {
+   "id": "sst-w4503",
+   "name": "Portside",
+   "set": {
+    "id": "test-portside-2026-12-15",
+    "status": "pending",
+    "climbs": [
+     {
+      "id": "test-portside-1",
+      "colorId": "unassigned",
+      "grade": null,
+      "status": 1,
+      "pin": [
+       655.4,
+       134.7
+      ],
+      "stretch": 0,
+      "pos": 0,
+      "setters": 1,
+      "stripped": false
+     },
+     {
+      "id": "test-portside-2",
+      "colorId": "unassigned",
+      "grade": null,
+      "status": 1,
+      "pin": [
+       646.5,
+       130.9
+      ],
+      "stretch": 0,
+      "pos": 1,
+      "setters": 1,
+      "stripped": false
+     },
+     {
+      "id": "test-portside-3",
+      "colorId": "unassigned",
+      "grade": null,
+      "status": 1,
+      "pin": [
+       634.7,
+       130.3
+      ],
+      "stretch": 0,
+      "pos": 2,
+      "setters": 1,
+      "stripped": false
+     },
+     {
+      "id": "test-portside-4",
+      "colorId": "unassigned",
+      "grade": null,
+      "status": 1,
+      "pin": [
+       622.9,
+       133.3
+      ],
+      "stretch": 0,
+      "pos": 3,
+      "setters": 1,
+      "stripped": false
+     },
+     {
+      "id": "test-portside-5",
+      "colorId": "unassigned",
+      "grade": null,
+      "status": 1,
+      "pin": [
+       611.1,
+       140.7
+      ],
+      "stretch": 0,
+      "pos": 4,
+      "setters": 1,
+      "stripped": false
+     }
+    ]
+   }
+  }
+ ]
+}

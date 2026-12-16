@@ -28,6 +28,7 @@ import { tagRoutes } from './tags';
 import { gymMenuRoutes } from './gymMenu';
 import { contactsRoutes } from './contacts';
 import { autoReportsRoutes } from './autoReports';
+import { plasticSendRoutes } from './plasticSend';
 
 export const setterRoutes = new Hono<{ Bindings: Env }>();
 
@@ -58,3 +59,4 @@ setterRoutes.route('/', setterCardRoutes);
 setterRoutes.route('/', gymMenuRoutes);
 setterRoutes.route('/', contactsRoutes);
 setterRoutes.route('/', autoReportsRoutes);
+setterRoutes.route('/', plasticSendRoutes);

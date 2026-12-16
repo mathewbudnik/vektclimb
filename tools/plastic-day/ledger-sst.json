@@ -1,0 +1,44 @@
+{
+ "entries": [
+  {
+   "vektSetId": "test-portside-2026-12-15",
+   "plasticWallId": "4503",
+   "plasticWallSetId": "71454",
+   "sentAt": "2026-12-16T03:35:52Z",
+   "via": "Plastic's own + button in a signed-in browser (owner's test, 2026-12-15)",
+   "climbs": [
+    {
+     "setterClimbId": "test-portside-1",
+     "plasticClimbId": "2294893",
+     "dot": true,
+     "location": "151,190.85"
+    },
+    {
+     "setterClimbId": "test-portside-2",
+     "plasticClimbId": "2294894",
+     "dot": true,
+     "location": "181,200.85"
+    },
+    {
+     "setterClimbId": "test-portside-3",
+     "plasticClimbId": "2294895",
+     "dot": true,
+     "location": "211,203.85"
+    },
+    {
+     "setterClimbId": "test-portside-4",
+     "plasticClimbId": "2294896",
+     "dot": true,
+     "location": "241,193.85"
+    },
+    {
+     "setterClimbId": "test-portside-5",
+     "plasticClimbId": "2294897",
+     "dot": true,
+     "location": "269,176.85"
+    }
+   ],
+   "dotsAt": "2026-12-16T03:41Z"
+  }
+ ]
+}
