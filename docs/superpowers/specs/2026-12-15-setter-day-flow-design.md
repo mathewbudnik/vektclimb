@@ -1,6 +1,6 @@
 # Setter day flow: the map board, grown
 
-Status: revised 2026-12-15 after four rounds of clickable mock-ups; waiting on the owner's approval of this revision.
+Status: revised 2026-12-15 after four rounds of clickable mock-ups; approved by the owner the same day.
 The first version of this doc (approved earlier the same day) is replaced: its tap menus, Swap action, day summary
 chart, warm-pair mark and single Publish day did not survive the mocks. The mock this doc describes is
 `docs/prototypes/setter-day-flow-2026-12-15/r4/` (version A). It builds on the map board already on branch
@@ -109,9 +109,10 @@ one tile in its wall colour: "✓ Publish Hummingbird 9 · 14". It puts that wal
 
 ## Claude's calls (owner can veto)
 
-- **Sections are even,** as the confirmed day says: a 13-boulder wall cut for three setters is 5/4/4, not 4/4/4/1. The
-  worker's stretches are its slots over the stretch size today (`stretchCount` in `apps/worker/src/setter/claims.ts`),
-  so this is a small worker change to how stretches are counted and placed.
+- **Sections stay the existing stretches for now** (revised while planning): a 13-boulder wall with stretch size 4 is
+  4/4/4/1, not the mock's 5/4/4. Even sections looked small in the mock but the stretch size runs through about ten
+  files (claims, places, rope anchors, the day checks, the drag rules), so it is its own follow-up, not part of this
+  build.
 - **Taking a second section** gives back your first one if none of its boulders is finished yet; if one is, you hold
   both.
 - **Give back** empties the section's grades, colours and finished ticks, and the label goes back to "Open". A section
@@ -132,10 +133,10 @@ one tile in its wall colour: "✓ Publish Hummingbird 9 · 14". It puts that wal
 |---|---|---|
 | Strip today's walls | `POST /climbs/strip` | none expected |
 | Plan the stripped walls from the curve | `autoPlan` (`apps/web/src/setter/autoPlan.ts`) + `PUT /gyms/:slug/day/:date` | call it for the walls just stripped, only |
-| Sections, take, give back | `POST /sets/:id/stretches/:n/claim`, `/release`; `sectionsFor`, `placeInSections` | even sections (above) |
-| Grade and colour | `PUT /climbs/:id/pair` | none |
-| Swap | `POST /climbs/swap` | none |
-| Finished | the existing Complete status (5) | none |
+| Sections, take, give back | `POST /sets/:id/stretches/:n/claim`, `/release`; `sectionsFor`, `placeInSections` | none |
+| Grade and colour | `PUT /climbs/:id/pair` | any setter of the gym, not only the holder (anyone edits anything) |
+| Swap | `POST /climbs/swap` | any setter; a new `what: 'all'` trades grade, colour and finished in one write |
+| Finished | the existing Complete status (5) | a small route to set or clear it alone, open to any setter |
 | Publish a wall | `POST /sets/:id/publish` | none expected |
 | Still needed / over plan | `autoPlan`'s `need` and `after` | compute live for the header and the grade buttons |
 | Copy a published wall into Plastic | Send to Plastic, branch `claude/priceless-carson-c66ec6` (not merged, not deployed) | its own project |
@@ -144,7 +145,7 @@ one tile in its wall colour: "✓ Publish Hummingbird 9 · 14". It puts that wal
 
 1. Boulders in one row along the wall; wall tops keep their colour; section dividers and labels.
 2. Pick today's walls and Start the day (strip, then plan the stripped walls).
-3. Take and give back a section, with even sections (worker change).
+3. Take and give back a section.
 4. The grade and colour panel with live "N left", auto-advance, Finished.
 5. Hold and drag to swap.
 6. Publish a wall in its wall colour; pins and header counts.
@@ -159,8 +160,6 @@ to the owner. Hold and drag also needs a check on a real phone.
   paint. Planning must touch only the walls just stripped.
 - Hold and drag versus panning the map: a shaky finger during the hold can turn into a pan. Tune the hold length and
   movement slop on a real phone.
-- Even sections change where existing stretches' climbs are placed. Days already in progress when it lands must keep
-  their climbs' spots.
 - Publishing a set replaces the wall's live set (`publishSet`), which is right for a reset. Fill-ins must not go through
   it (the first version of this doc, in git history, has the fill-in worker change).
 
