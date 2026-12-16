@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Pt } from './model';
-import { edgeHeatAt, faceHeat, falloff, floorField, gymHeat, reachOf, runHeat, segDist, wallRuns } from './wallHeat';
+import { edgeHeatAt, faceHeat, falloff, floorField, gymHeat, reachOf, runHeat, segDist, spreadOf, wallRuns } from './wallHeat';
 
 // A long thin block wall along the x axis, 10 deep: its floor runs out from y < 0 (front) and y > 10 (back).
 const LONG: Pt[] = [
@@ -30,15 +30,16 @@ describe('segDist', () => {
 });
 
 describe('falloff', () => {
-  it('is full at the face and nothing at the reach', () => {
+  it('is full at the face and nothing at the reach; the hottest stay bright further out', () => {
     expect(falloff(0, 30)).toBe(1);
     expect(falloff(30, 30)).toBe(0);
     expect(falloff(15, 30)).toBeGreaterThan(0);
     expect(falloff(15, 30)).toBeLessThan(0.5);
+    expect(falloff(15, 30, 1)).toBeGreaterThan(0.5);
   });
-  it('reaches half a wall height (20) when barely warm, one wall height (40) at the hottest', () => {
-    expect(reachOf(0)).toBe(20);
-    expect(reachOf(1)).toBe(40);
+  it('reaches about a third of a wall height (12) when faint, nearly a wall height and a half (56) at the hottest', () => {
+    expect(reachOf(0)).toBe(12);
+    expect(reachOf(1)).toBe(56);
   });
 });
 
@@ -51,19 +52,30 @@ describe('heat along the walls', () => {
     expect(Math.abs(a - b)).toBeLessThan(0.02);
   });
 
-  it('has gone by one wall height out from the wall', () => {
+  it('has gone by a wall height and a half out from the hottest wall', () => {
     const f = fieldOf(LONG, front(40, 260, 1));
     expect(f(150, -2)).toBeGreaterThan(0.8);
     expect(f(150, -20)).toBeGreaterThan(0);
-    expect(f(150, -40)).toBe(0);
     expect(f(150, -60)).toBe(0);
+    expect(f(150, -40)).toBeGreaterThan(0);
+    expect(f(150, -80)).toBe(0);
   });
 
   it('a lone busy climb throws a band along the wall, not a disc: as far along as out, the along point is hotter', () => {
     const f = fieldOf(LONG, [{ x: 150, y: 0, w: 1 }]);
     expect(f(150 + 20, -2)).toBeGreaterThan(f(150, -22));
     expect(f(150 + 30, -2)).toBeGreaterThan(0);
-    expect(f(150 + 60, -2)).toBe(0);
+    expect(f(150 + 80, -2)).toBe(0);
+  });
+
+  it('the busiest climbs spread further along the wall, and their band is wider and brighter than a faint one', () => {
+    expect(spreadOf(1)).toBeGreaterThan(2 * spreadOf(0.1));
+    const hot = fieldOf(LONG, [{ x: 150, y: 0, w: 1 }]);
+    const faint = fieldOf(LONG, [{ x: 150, y: 0, w: 0.2 }]);
+    expect(hot(150 + 40, -2)).toBeGreaterThan(0);
+    expect(faint(150 + 40, -2)).toBe(0);
+    expect(hot(150, -25)).toBeGreaterThan(0.2);
+    expect(faint(150, -25)).toBe(0);
   });
 
   it('two busy climbs with a quiet gap between them blend into one band', () => {
@@ -150,17 +162,18 @@ describe('heat along the walls', () => {
   it('wash: a fainter floor heat reaches past the band', () => {
     const { runs } = wallRuns(block(LONG), front(40, 260, 1));
     const r = runs.find((q) => q.a[0] >= 140 && q.a[1] === 0)!;
-    expect(runHeat(r, [150, -50], 'band')).toBe(0);
-    expect(runHeat(r, [150, -50], 'wash')).toBeGreaterThan(0);
-    expect(runHeat(r, [150, -50], 'wash')).toBeLessThan(0.3);
+    expect(runHeat(r, [150, -75], 'band')).toBe(0);
+    expect(runHeat(r, [150, -75], 'wash')).toBeGreaterThan(0);
+    expect(runHeat(r, [150, -75], 'wash')).toBeLessThan(0.3);
   });
 });
 
 describe('faceHeat', () => {
-  it('a hot stretch climbs the whole face; a warm one only part way, fading with height', () => {
+  it('the hottest stretch climbs the whole face; a faint one only its foot, fading with height', () => {
     expect(faceHeat(1, 0)).toBe(1);
     expect(faceHeat(1, 0.9)).toBeGreaterThan(0);
     expect(faceHeat(0.3, 0.6)).toBe(0);
+    expect(faceHeat(0.15, 0.3)).toBe(0);
     expect(faceHeat(0.6, 0.2)).toBeLessThan(faceHeat(0.6, 0));
   });
 });

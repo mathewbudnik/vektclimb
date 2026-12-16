@@ -11,12 +11,12 @@ export type HeatStyle = (typeof HEAT_STYLES)[number];
 /** The owner's pick of the three (2026-12-16 variants): the band, with the heat climbing the wall faces. */
 export const DEFAULT_HEAT_STYLE: HeatStyle = 'face';
 
-/** A busy climb warms its wall this far each way along the outline (plan units). */
-export const SPREAD = 34;
+/** A climb of heat `w` warms its wall this far each way along the outline (plan units): the busiest stretches reach furthest. */
+export const spreadOf = (w: number) => 16 + 40 * w ** 1.5;
 /** The outline is cut into pieces no longer than this; the heat is straight-line between their ends. */
 const PIECE = 6;
-/** How far out from the wall a stretch of heat `h` reaches: half a wall height when barely warm, a wall height at the hottest. */
-export const reachOf = (h: number) => 20 + 20 * h;
+/** How far out from the wall a stretch of heat `h` reaches: about a third of a wall height when faint, nearly a wall height and a half at the hottest. */
+export const reachOf = (h: number) => 12 + 44 * h ** 1.6;
 /** The wash style's faint floor heat reaches this much further, at this strength. */
 const WASH_REACH = 2;
 const WASH = 0.38;
@@ -30,8 +30,8 @@ export function segDist(p: Pt, a: Pt, b: Pt): { d: number; t: number; side: numb
   return { d: Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy), t, side: dx * (p[1] - a[1]) - dy * (p[0] - a[0]) };
 }
 
-/** How the floor fades out from a wall: full at the face, nothing at `reach`. */
-export const falloff = (d: number, reach: number) => (d >= reach ? 0 : (1 - d / reach) ** 1.5);
+/** How the floor fades out from a wall of heat `h`: full at the face, nothing at `reach`; the hottest stay bright further out. */
+export const falloff = (d: number, reach: number, h = 0) => (d >= reach ? 0 : (1 - d / reach) ** (1.5 - 0.9 * h));
 
 /** A piece of a wall's footprint and its heat at each end. `out` is the sign of the side the floor is on (a block's outside), 0 for a rib (floor both sides). */
 export type HeatRun = { a: Pt; b: Pt; ha: number; hb: number; out: number };
@@ -55,16 +55,17 @@ const distTo = (c: Chain, p: Pt) => Math.min(...c.pts.slice(1).map((b, i) => seg
 
 /**
  * The heat of a wall's outline at point `p` on it: the hottest climb's, eased off with the distance to it, so a busy climb
- * warms SPREAD each way and two busy neighbours meet in one band. Straight-line distance, not along the outline: most walls
+ * warms `spreadOf` each way and two busy neighbours meet in one band. Straight-line distance, not along the outline: most walls
  * are panels about 4 units thick, and their climbs are pinned to one long side (all of Zone 12's are), but a climb's mark reads
  * as on whichever face is toward the camera, so its heat warms both faces and the floor on both sides. A block much thicker
- * than SPREAD keeps its heat on the side the climb is on.
+ * than the spread keeps its heat on the side the climb is on.
  */
 function alongHeat(placed: WallSpot[], p: Pt): number {
   let h = 0;
   for (const q of placed) {
     const ds = Math.hypot(q.x - p[0], q.y - p[1]);
-    if (ds < SPREAD) h = Math.max(h, q.w * (1 - (ds / SPREAD) ** 2));
+    const spread = spreadOf(q.w);
+    if (ds < spread) h = Math.max(h, q.w * (1 - (ds / spread) ** 2));
   }
   return h;
 }
@@ -105,31 +106,39 @@ export function runHeat(r: HeatRun, p: Pt, style: HeatStyle = 'band'): number {
   if (r.out !== 0 && d > 0.5 && Math.sign(side) !== r.out) return 0;
   const h = r.ha + (r.hb - r.ha) * t;
   const reach = reachOf(h);
-  const band = h * falloff(d, reach);
+  const band = h * falloff(d, reach, h);
   return style === 'wash' ? Math.max(band, WASH * h * falloff(d, reach * WASH_REACH) ** 1.3) : band;
 }
 
 /** The floor's heat at any plan point, from every run within reach (the hottest wins), bucketed so a point only looks at runs near it. */
 export function floorField(runs: HeatRun[], style: HeatStyle): (x: number, y: number) => number {
-  // A run is filed by its middle, which is up to half a piece from its ends.
-  const cell = reachOf(1) * (style === 'wash' ? WASH_REACH : 1) + PIECE;
-  const buckets = new Map<string, HeatRun[]>();
-  for (const r of runs) {
-    const key = `${Math.floor((r.a[0] + r.b[0]) / 2 / cell)},${Math.floor((r.a[1] + r.b[1]) / 2 / cell)}`;
-    const list = buckets.get(key);
-    if (list) list.push(r);
-    else buckets.set(key, [r]);
+  // Each run is filed in every small cell its own reach touches, hottest first, so a point reads one cell and stops at the
+  // first run that cannot beat what it has. The filing is done once per heat; the lookups run for every dot of every redraw.
+  const cell = 8;
+  const key = (i: number, j: number) => (i + 1000) * 4096 + (j + 1000);
+  const cells = new Map<number, HeatRun[]>();
+  const hot = [...runs].sort((p, q) => Math.max(q.ha, q.hb) - Math.max(p.ha, p.hb));
+  for (const r of hot) {
+    const reach = reachOf(Math.max(r.ha, r.hb)) * (style === 'wash' ? WASH_REACH : 1);
+    const i0 = Math.floor((Math.min(r.a[0], r.b[0]) - reach) / cell);
+    const i1 = Math.floor((Math.max(r.a[0], r.b[0]) + reach) / cell);
+    const j0 = Math.floor((Math.min(r.a[1], r.b[1]) - reach) / cell);
+    const j1 = Math.floor((Math.max(r.a[1], r.b[1]) + reach) / cell);
+    for (let i = i0; i <= i1; i++)
+      for (let j = j0; j <= j1; j++) {
+        const list = cells.get(key(i, j));
+        if (list) list.push(r);
+        else cells.set(key(i, j), [r]);
+      }
   }
   return (x, y) => {
+    const list = cells.get(key(Math.floor(x / cell), Math.floor(y / cell)));
+    if (!list) return 0;
     let best = 0;
-    const cx = Math.floor(x / cell);
-    const cy = Math.floor(y / cell);
-    for (let i = -1; i <= 1; i++)
-      for (let j = -1; j <= 1; j++) {
-        const list = buckets.get(`${cx + i},${cy + j}`);
-        if (!list) continue;
-        for (const r of list) if (Math.max(r.ha, r.hb) > best) best = Math.max(best, runHeat(r, [x, y], style));
-      }
+    for (const r of list) {
+      if (Math.max(r.ha, r.hb) <= best) break;
+      best = Math.max(best, runHeat(r, [x, y], style));
+    }
     return Math.min(1, best);
   };
 }
@@ -156,5 +165,5 @@ export function edgeHeatAt(hs: number[], t: number): number {
   return hs[i]! + (hs[i + 1]! - hs[i]!) * (f - i);
 }
 
-/** How strongly a face prints at height fraction `u` (0 floor, 1 top) where its wall's heat is `h`: a hot stretch climbs the whole face, a warm one part way. */
-export const faceHeat = (h: number, u: number) => h * Math.max(0, 1 - u / (0.3 + 0.7 * h)) ** 0.8;
+/** How strongly a face prints at height fraction `u` (0 floor, 1 top) where its wall's heat is `h`: the hottest stretch climbs the whole face, a faint one only its foot. */
+export const faceHeat = (h: number, u: number) => h * Math.max(0, 1 - u / (0.1 + 0.9 * h)) ** 0.8;
