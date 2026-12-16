@@ -14,11 +14,11 @@ import { gradeLabel } from './grades';
 import { RemixIcon } from '../design/remixIcons';
 import { caption, ChevronName, chip, glassLink, input, Segmented, sectionTitle } from './fields';
 import { Note, SetterShell } from './SetterShell';
-import { GapLines, SpreadChart } from './SpreadChart';
+import { GymCurve } from './GymCurve';
+import { SpreadChart } from './SpreadChart';
 import { Swatch } from './Swatch';
 import { tagName } from './tags';
-import { expectedOf } from './targets';
-import { filterClimbs, paintOf, rangeOf, sortClimbs, stiffnessLabel, topStyles, type QuickFilter, type RangePreset, type SortKey } from './reports';
+import { colourStacks, filterClimbs, paintOf, rangeOf, sortClimbs, stiffnessLabel, topStyles, type QuickFilter, type RangePreset, type SortKey } from './reports';
 import type { ReportClimbRow } from '@vekt/shared';
 
 type TabProps = { slug: string; colors: SetterColor[]; range: { from: string; to: string } | null; setRange: (r: { from: string; to: string }) => void };
@@ -158,9 +158,9 @@ function SettersTab({ slug, range, setRange }: { slug: string; range: { from: st
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, children, className = '' }: { title: string; children: ReactNode; className?: string }) {
   return (
-    <section aria-label={title} className="flex flex-col gap-3">
+    <section aria-label={title} className={`flex flex-col gap-3 ${className}`}>
       <h2 className={sectionTitle}>{title}</h2>
       {children}
     </section>
@@ -169,6 +169,8 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function SpreadTab({ slug, colors: gymColors }: { slug: string; colors: SetterColor[] }) {
   const report = useSpreadReport(slug);
+  // The live climbs one by one: each grade's bar is split into the colours set at it. Until they load the bars are plain.
+  const live = useClimbsReportPlus(slug);
   const gymTags = useGymTags(slug).data ?? [];
   if (report.isPending) return <Note>Loading…</Note>;
   if (!report.data) return <p className="text-[15px] text-ink-vermilion-text" role="alert">The report didn’t load. Reload and try again.</p>;
@@ -183,11 +185,11 @@ function SpreadTab({ slug, colors: gymColors }: { slug: string; colors: SetterCo
         Download CSV
       </a>
       <Section title="By grade">
-        <p className="text-[14px] text-fg-muted">{plural(r.total, 'climb')} up{r.targets ? ', against the gym’s target' : '. No target set, so no ticks.'}</p>
-        <SpreadChart planned={r.grades} expected={expectedOf(r.targets, r.grades)} />
-        <GapLines targets={r.targets} planned={r.grades} />
+        <p className="text-[14px] text-fg-muted">{plural(r.total, 'climb')} up{r.targets ? ', against the gym’s curve. Tap a grade for its colours.' : '. No target set, so no curve. Tap a grade for its colours.'}</p>
+        <GymCurve standing={r.grades} targets={r.targets} segments={live.data ? colourStacks(live.data.climbs, gymColors) : null} />
       </Section>
-      <Section title="By colour">
+      {/* The colours are in the bars now; the phone leaves the list out (owner, 2026-12-16), desktop keeps it. */}
+      <Section title="By colour" className="max-lg:hidden">
         <ul className="grid grid-cols-2 gap-x-6 sm:grid-cols-3 lg:grid-cols-4">
           {colors.map((c) => (
             <li key={c.colorId ?? 'none'} className="flex min-h-11 items-center gap-2 border-b border-hair text-[15px]">

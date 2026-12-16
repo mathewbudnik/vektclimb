@@ -1,5 +1,6 @@
 // Wording, sorting and date ranges for the reports screen.
 import type { SetterColor, SetterReportClimbs } from '@vekt/shared';
+import type { Segment } from './SpreadChart';
 
 export type ReportClimb = SetterReportClimbs['climbs'][number];
 export type RangePreset = '8w' | '3m' | 'year';
@@ -36,3 +37,24 @@ export const topStyles = (styles: Record<string, number>): [string, number][] =>
 /** A report row's paint for its swatch: the gym's colour by id; else the row's own name, hex and second hex (a retired or unlinked colour); undefined for no colour. */
 export const paintOf = (colors: SetterColor[], row: { colorId: string | null; name: string | null; hex: string | null; hex2?: string | null }): Pick<SetterColor, 'name' | 'hex' | 'hex2'> | undefined =>
   colors.find((k) => k.id === row.colorId) ?? (row.name && row.hex ? { name: row.name, hex: row.hex, hex2: row.hex2 ?? null } : undefined);
+
+/**
+ * Each grade's live climbs split by colour, for the gym curve's bars: keyed as the spread's grades ("none" for no
+ * grade), each list in the gym's colour order (its `sort`) so a colour always sits at the same height; colours the gym
+ * doesn't know (a climb from Plastic) come after, by name.
+ */
+export function colourStacks(rows: Pick<ReportClimb, 'grade' | 'colorId' | 'colorName' | 'hex' | 'hex2'>[], colors: SetterColor[]): Record<string, Segment[]> {
+  const rank = new Map(colors.map((c) => [c.id, c.sort]));
+  const out: Record<string, Segment[]> = {};
+  for (const r of rows) {
+    const known = colors.find((c) => c.id === r.colorId);
+    const key = known?.id ?? r.hex ?? 'none';
+    const list = (out[r.grade == null ? 'none' : String(r.grade)] ??= []);
+    const seg = list.find((s) => s.key === key);
+    if (seg) seg.count += 1;
+    else list.push({ key, name: known?.name ?? r.colorName ?? r.hex ?? 'no colour', hex: known?.hex ?? r.hex ?? '#888888', hex2: known ? known.hex2 : (r.hex2 ?? null), count: 1 });
+  }
+  const order = (s: Segment) => rank.get(s.key) ?? Number.MAX_SAFE_INTEGER;
+  for (const list of Object.values(out)) list.sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name));
+  return out;
+}
