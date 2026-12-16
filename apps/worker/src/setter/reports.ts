@@ -242,6 +242,7 @@ export async function climbsReport(db: D1Database, gym: GymRef): Promise<SetterR
         setters: setterIds.flatMap((id) => names.get(id) ?? []),
         setterIds,
         setterClimbId: r.linked,
+        tags: setterTagsOf(r),
       };
     }),
   };

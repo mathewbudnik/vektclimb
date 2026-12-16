@@ -39,9 +39,9 @@ export const paintOf = (colors: SetterColor[], row: { colorId: string | null; na
   colors.find((k) => k.id === row.colorId) ?? (row.name && row.hex ? { name: row.name, hex: row.hex, hex2: row.hex2 ?? null } : undefined);
 
 /**
- * Each grade's live climbs split by colour, for the gym curve's bars: keyed as the spread's grades ("none" for no
- * grade), each list in the gym's colour order (its `sort`) so a colour always sits at the same height; colours the gym
- * doesn't know (a climb from Plastic) come after, by name.
+ * Each grade's live climbs by colour, for a tap on the phone's Spread chart: keyed as the spread's grades ("none" for no
+ * grade), each list in the gym's colour order (its `sort`); colours the gym doesn't know (a climb from Plastic) come
+ * after, by name.
  */
 export function colourStacks(rows: Pick<ReportClimb, 'grade' | 'colorId' | 'colorName' | 'hex' | 'hex2'>[], colors: SetterColor[]): Record<string, Segment[]> {
   const rank = new Map(colors.map((c) => [c.id, c.sort]));
@@ -56,5 +56,15 @@ export function colourStacks(rows: Pick<ReportClimb, 'grade' | 'colorId' | 'colo
   }
   const order = (s: Segment) => rank.get(s.key) ?? Number.MAX_SAFE_INTEGER;
   for (const list of Object.values(out)) list.sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name));
+  return out;
+}
+
+/** Climbs per grade, keyed as the spread's grades ("none" for no grade). */
+export function gradeCounts(rows: Pick<ReportClimb, 'grade'>[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const r of rows) {
+    const k = r.grade == null ? 'none' : String(r.grade);
+    out[k] = (out[k] ?? 0) + 1;
+  }
   return out;
 }

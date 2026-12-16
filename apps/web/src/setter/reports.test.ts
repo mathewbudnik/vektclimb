@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SetterColor, SetterReportClimbs } from '@vekt/shared';
-import { colourStacks, filterClimbs, paintOf, rangeOf, sortClimbs, stiffnessLabel, topStyles } from './reports';
+import { colourStacks, filterClimbs, gradeCounts, paintOf, rangeOf, sortClimbs, stiffnessLabel, topStyles } from './reports';
 
 type Row = SetterReportClimbs['climbs'][number];
 const row = (id: string, over: Partial<Row> = {}): Row => ({
@@ -111,5 +111,11 @@ describe('colourStacks', () => {
     const out = colourStacks([row(3, 'blu', '#0000ff'), row(3, null, '#ff8800'), row(3, 'yel', '#ffff00'), row(3, 'blu', '#0000ff'), row(null, 'yel', '#ffff00')], gymColours);
     expect(out['3']!.map((s) => [s.name, s.count])).toEqual([['Yellow', 1], ['Blue', 2], ['#ff8800', 1]]);
     expect(out.none!.map((s) => s.key)).toEqual(['yel']);
+  });
+});
+
+describe('gradeCounts', () => {
+  it('counts climbs per grade, "none" for no grade', () => {
+    expect(gradeCounts([{ grade: 3 }, { grade: 3 }, { grade: null }, { grade: 0 }])).toEqual({ '3': 2, none: 1, '0': 1 });
   });
 });

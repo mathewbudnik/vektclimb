@@ -96,7 +96,7 @@ export type SetterReportSettersPlus = z.infer<typeof SetterReportSettersPlusSche
 
 const ClimbRowSchema = SetterReportClimbsSchema.shape.climbs.element;
 export const SetterReportClimbsPlusSchema = z.object({
-  climbs: z.array(ClimbRowSchema.extend({ setterClimbId: z.string().nullable(), setterIds: z.array(z.string()) })),
+  climbs: z.array(ClimbRowSchema.extend({ setterClimbId: z.string().nullable(), setterIds: z.array(z.string()), tags: z.array(z.string()).optional() })), // tags: the setter's style tags (the phone's style filter); absent from an older worker
 });
 export type SetterReportClimbsPlus = z.infer<typeof SetterReportClimbsPlusSchema>;
 export type ReportClimbRow = SetterReportClimbsPlus['climbs'][number];
