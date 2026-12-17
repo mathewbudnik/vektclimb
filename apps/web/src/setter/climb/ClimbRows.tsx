@@ -24,6 +24,7 @@ import { tagName } from '../tags';
 import { ColorBar } from '../Swatch';
 import { WallView3D } from '../WallView3D';
 import { ColourGradePicker } from './ColourGradePicker';
+import { usePhone } from '../usePhone';
 import '../../design/glass.css';
 
 type Pt = [number, number];
@@ -280,6 +281,7 @@ export function ClimbRows({ climbId, value: v, set, colors, staff, kind, readOnl
   // Two or more setters on the climb start the row on Collab, otherwise on Solo.
   const [setterMode, setSetterMode] = useState<SetterMode>(v.setterIds.length >= 2 ? 'collab' : 'solo');
   const mediaOn = useMediaEnabled();
+  const phone = usePhone();
   const toggle = (r: RowName) => setOpen(open === r ? null : r);
   const color = colors.find((k) => k.id === v.colorId);
   const setters = v.setterIds.map((id) => staff.find((s) => s.id === id)?.name).filter(Boolean) as string[];
@@ -340,21 +342,27 @@ export function ClimbRows({ climbId, value: v, set, colors, staff, kind, readOnl
     ),
     ...(mediaOn ? [row('media', 'Media', undefined, media)] : []),
     row('tags', 'Tags', v.tags.map((k) => tagName(tags, k)).join(', '), <StyleChips tags={tags} value={v.tags} onChange={(tags) => set('tags', tags)} disabled={readOnly} />),
-    row(
-      'points',
-      'Points',
-      v.points ?? '',
-      <input
-        aria-label="Points"
-        className={input}
-        inputMode="numeric"
-        disabled={readOnly}
-        value={v.points ?? ''}
-        onChange={(e) => set('points', e.target.value === '' ? null : Math.min(10000, Number(e.target.value.replace(/\D/g, ''))))}
-      />,
-    ),
-    { key: 'benchmark', head: <SwitchRow label="Benchmark" checked={v.benchmark} disabled={readOnly} onChange={(b) => set('benchmark', b)} /> },
-    { key: 'gem', head: <SwitchRow label="Gem" checked={v.gem} disabled={readOnly} onChange={(b) => set('gem', b)} /> },
+    // Points, Benchmark and Gem, like Risk, Intensity and Complexity below, are desktop only (owner, 2026-12-16): on a
+    // phone they are left out, and what they hold is saved unchanged.
+    ...(phone
+      ? []
+      : [
+          row(
+            'points',
+            'Points',
+            v.points ?? '',
+            <input
+              aria-label="Points"
+              className={input}
+              inputMode="numeric"
+              disabled={readOnly}
+              value={v.points ?? ''}
+              onChange={(e) => set('points', e.target.value === '' ? null : Math.min(10000, Number(e.target.value.replace(/\D/g, ''))))}
+            />,
+          ),
+          { key: 'benchmark', head: <SwitchRow label="Benchmark" checked={v.benchmark} disabled={readOnly} onChange={(b) => set('benchmark', b)} /> },
+          { key: 'gem', head: <SwitchRow label="Gem" checked={v.gem} disabled={readOnly} onChange={(b) => set('gem', b)} /> },
+        ]),
     row('name', 'Name', v.name ?? '', <input aria-label="Name" className={input} maxLength={60} disabled={readOnly} value={v.name ?? ''} onChange={(e) => set('name', e.target.value || null)} />),
   ];
 
@@ -364,11 +372,13 @@ export function ClimbRows({ climbId, value: v, set, colors, staff, kind, readOnl
 
       {feedback}
 
-      <div className="flex flex-wrap gap-x-6 gap-y-4 px-1 pt-2">
-        <Scale tall label="Risk" value={v.risk} onChange={(n) => !readOnly && set('risk', n)} />
-        <Scale tall label="Intensity" value={v.intensity} onChange={(n) => !readOnly && set('intensity', n)} />
-        <Scale tall label="Complexity" value={v.complexity} onChange={(n) => !readOnly && set('complexity', n)} />
-      </div>
+      {!phone && (
+        <div className="flex flex-wrap gap-x-6 gap-y-4 px-1 pt-2">
+          <Scale tall label="Risk" value={v.risk} onChange={(n) => !readOnly && set('risk', n)} />
+          <Scale tall label="Intensity" value={v.intensity} onChange={(n) => !readOnly && set('intensity', n)} />
+          <Scale tall label="Complexity" value={v.complexity} onChange={(n) => !readOnly && set('complexity', n)} />
+        </div>
+      )}
     </div>
   );
 }

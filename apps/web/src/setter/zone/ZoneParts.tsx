@@ -39,6 +39,13 @@ const menuIcon: Record<MenuId, ZoneIconName> = {
   fill: 'fill',
   planned: 'reset',
   editSet: 'edit',
+  select: 'select',
+  tagMode: 'tag',
+  refresh: 'refresh',
+  publishFinished: 'publish',
+  planDay: 'plan',
+  gymTab: 'chart',
+  photoTab: 'photo',
 };
 
 /** Plastic's "Additional options" sheet behind ⋮. `last` (the admin's delete) sits under a rule at the end. */

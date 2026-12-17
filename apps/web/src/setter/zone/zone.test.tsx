@@ -27,6 +27,14 @@ describe('the ⋮ menu', () => {
     expect(menuItems({ ...base, pending: { name: 'Geo 21' } }).find((i) => i.id === 'planned')?.label).toBe('Planned set: Geo 21');
   });
 
+  it('on a phone puts the header icons, the second publish, Plan a day and the Gym and Photo tabs first', () => {
+    const phone = { selecting: false, tagging: false, canPick: true, finished: 3, planDay: true };
+    expect(ids({ phone })).toEqual(['publishFinished', 'select', 'tagMode', 'planDay', 'gymTab', 'photoTab', 'refresh', 'print', 'stripColours', 'stripTags', 'reset', 'fill', 'editSet']);
+    expect(menuItems({ ...base, phone }).find((i) => i.id === 'publishFinished')?.label).toBe('Publish the 3 finished');
+    expect(ids({ phone: { ...phone, canPick: false, finished: null, planDay: false } }).slice(0, 4)).toEqual(['gymTab', 'photoTab', 'refresh', 'print']);
+    expect(menuItems({ ...base, phone: { ...phone, selecting: true, tagging: true } }).filter((i) => i.id === 'select' || i.id === 'tagMode').map((i) => i.label)).toEqual(['Leave select mode', 'Leave tag mode']);
+  });
+
   it('a bare wall can be reset and its cards printed', () => expect(ids({ shown: null, hasClimbs: false })).toEqual(['print', 'reset']));
 
   it('renders each row as a button, with the delete row last', () => {

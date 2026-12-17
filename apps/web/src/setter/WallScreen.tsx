@@ -42,6 +42,7 @@ import { PhotoTab } from './zone/PhotoTab';
 import { readZoneTab, setterCards, tagCounts, writeZoneTab, type ZoneTab } from './zone/tabData';
 import { TagModeBar } from './zone/TagModeBar';
 import { bulkTagLine, createTapper, hasTag, pickTag, revert, sendTap, settle, tagModeLabel, tapFailLine, tapFullLine, writeSavedTags, type TagMode } from './zone/tagMode';
+import { usePhone } from './usePhone';
 import { NO_FILTER, filterClimbs, hideCompleted, menuItems, setProgress, sortClimbs, toggleId, withPicked, type Dir, type Filter, type MenuId, type Sort } from './zone/zoneList';
 
 type Shown = { kind: SetterSet['status']; shown: SetterSet | null };
@@ -83,9 +84,14 @@ export function WallScreen() {
 
 const Bare = ({ children }: { children: ReactNode }) => <>{children}</>;
 
+/** The tabs the phone build moves into ⋮ (owner, 2026-12-16: the six didn't fit). */
+const PHONE_HIDDEN_TABS = ['gym', 'photo'] as const;
+
 /** The zone page itself. `embedded` is for the Assignment page, which shows one zone per tab inside its own frame: no
- *  shell around it and no set picker (the tab's day already says which set). */
-export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string; wallId: string; set?: string; embedded?: boolean }) {
+ *  shell around it and no set picker (the tab's day already says which set). `planDay` puts Plan a day in ⋮ on a phone.
+ *  On a phone (below `lg`) the header is Publish, + and ⋮; select, tag, refresh and the second publish move into ⋮. */
+export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slug: string; wallId: string; set?: string; embedded?: boolean; planDay?: () => void }) {
+  const phone = usePhone();
   const Shell: typeof SetterShell = embedded ? Bare : SetterShell;
   const navigate = useNavigate();
   const refresh = useRefreshSetter();
@@ -322,7 +328,16 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
     else if (id === 'fill') void navigate({ to: '/setter/$gym/wall/$wall/reset', params: { gym: slug, wall: wallId }, search: { mode: 'fill' } });
     else if (id === 'planned' && w.pending) void navigate({ to: '/setter/$gym/wall/$wall', params: { gym: slug, wall: wallId }, search: { set: w.pending.id } });
     else if (id === 'editSet') setEditingSet(true);
+    else if (id === 'select') selecting ? leaveSelect() : (tagMode && leaveTagMode(), setNotice(null), setSelecting(true));
+    else if (id === 'tagMode') tagMode ? leaveTagMode() : enterTagMode();
+    else if (id === 'refresh') void reread();
+    else if (id === 'publishFinished') publish(true);
+    else if (id === 'planDay') planDay?.();
+    else if (id === 'gymTab') setTab('gym');
+    else if (id === 'photoTab') setTab('photo');
   };
+  const publishable = g.runByVekt && kind === 'pending' && !selecting;
+  const publishLabel = finished < pendingClimbs.length ? `Publish all ${pendingClimbs.length}` : 'Publish';
   const usedColors = [...new Set(climbs.map((c) => c.colorId).filter((x): x is string => !!x))];
   const usedTags = [...new Set(climbs.flatMap((c) => c.tags))].sort();
   // Each filter group offers what this set uses plus anything already picked (a status just changed, or a pick carried
@@ -340,8 +355,14 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
       <div className="mx-auto max-w-6xl lg:px-8 lg:py-4">
         <ProgressBar done={progress.done} total={progress.total} />
         {/* Plastic's header: the set date small over the name (the name is the bar's title), then select, +, refresh and ⋮. */}
-        <div className="flex items-center gap-1 px-4 pt-2 lg:px-0">
-          <div className="mr-auto min-w-0 text-[13px] text-fg-muted">
+        <div className="flex items-center gap-1 px-4 pt-2 max-lg:pb-3 lg:px-0">
+          {/* On a phone the main action leads the row; the set's date is left to the Assignment day picker or the set picker. */}
+          {publishable && (
+            <button type="button" className={`${primary} mr-1 flex-1 lg:hidden`} disabled={busy} onClick={() => publish()}>
+              {publishLabel}
+            </button>
+          )}
+          <div className={`mr-auto min-w-0 text-[13px] text-fg-muted ${publishable || embedded ? 'max-lg:hidden' : ''}`}>
             {!shown ? (
               'No set up'
             ) : kind === 'pending' ? (
@@ -361,24 +382,24 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
             )}
             {named && <p className="truncate text-[15px] font-semibold text-fg">{setTitle(shown.name)}</p>}
           </div>
-          {editable && shown && climbs.length > 0 && (
+          {!phone && editable && shown && climbs.length > 0 && (
             <IconButton icon="select" label={selecting ? 'Leave select mode' : 'Select climbs'} pressed={selecting} onClick={() => (selecting ? leaveSelect() : (tagMode && leaveTagMode(), setNotice(null), setSelecting(true)))} />
           )}
-          {editable && shown && climbs.length > 0 && (
+          {!phone && editable && shown && climbs.length > 0 && (
             <IconButton icon="tag" label={tagMode ? 'Leave tag mode' : 'Tag climbs'} pressed={tagMode !== null} onClick={() => (tagMode ? leaveTagMode() : enterTagMode())} />
           )}
           <WallHeaderActions slug={slug} role={g.role} wall={w} set={shown} refresh={() => void refresh()} part="add" />
-          <IconButton icon="refresh" label="Refresh" disabled={reading} onClick={() => void reread()} />
+          {!phone && <IconButton icon="refresh" label="Refresh" disabled={reading} onClick={() => void reread()} />}
           <IconButton icon="more" label="More" onClick={() => setMenuOpen(true)} />
         </div>
         <div className="flex flex-wrap items-center gap-2 px-4 pb-2 empty:hidden lg:px-0">
           {!embedded && <SetPicker wall={w} shown={set ?? (kind === 'pending' ? w.pending?.id : undefined)} onPick={(id) => void navigate({ to: '/setter/$gym/wall/$wall', params: { gym: slug, wall: wallId }, search: id ? { set: id } : {} })} />}
           {kind === 'current' && <AgeChip ageDays={w.ageDays} rotationWeeks={w.rotationWeeks} limitWeeks={w.limitWeeks} where="wall" />}
         </div>
-        {g.runByVekt && kind === 'pending' && !selecting && (
-          <div className="flex flex-wrap gap-2 px-4 pb-3 lg:px-0">
+        {publishable && (
+          <div className="flex flex-wrap gap-2 px-4 pb-3 max-lg:hidden lg:px-0">
             <button type="button" className={primary} disabled={busy} onClick={() => publish()}>
-              {finished < pendingClimbs.length ? `Publish all ${pendingClimbs.length}` : 'Publish'}
+              {publishLabel}
             </button>
             {finished >= 1 && finished < pendingClimbs.length && (
               <button type="button" className={secondary} disabled={busy} onClick={() => publish(true)}>
@@ -411,6 +432,7 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
         <ZoneTabs
           tab={tab}
           onTab={setTab}
+          hide={phone ? PHONE_HIDDEN_TABS : undefined}
           panels={{
             map: (
               <>
@@ -440,7 +462,8 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
         />
 
         {/* The set's notes, in Plastic's grey box. Tapping it opens Edit set, where the notes are written. */}
-        <div className="px-4 py-3 lg:px-0">
+        {/* An empty notes box is left off a phone; Edit set in ⋮ writes the notes. */}
+        <div className={`px-4 py-3 lg:px-0 ${shown?.notes ? '' : 'max-lg:hidden'}`}>
           {g.runByVekt && shown ? (
             <button type="button" onClick={() => setEditingSet(true)} aria-label={shown.notes ? `Notes: ${shown.notes}. Edit` : 'Add notes'} className="block min-h-16 w-full whitespace-pre-wrap rounded-[14px] bg-white/[0.06] px-4 py-3 text-left text-[15px]">
               {shown.notes ?? <span className="text-fg-muted">Notes</span>}
@@ -506,7 +529,22 @@ export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string
 
       {menuOpen && (
         <ZoneMenu
-          items={menuItems({ runByVekt: g.runByVekt, kind, shown, pending: w.pending, hasClimbs: climbs.length > 0 })}
+          items={menuItems({
+            runByVekt: g.runByVekt,
+            kind,
+            shown,
+            pending: w.pending,
+            hasClimbs: climbs.length > 0,
+            phone: phone
+              ? {
+                  selecting,
+                  tagging: tagMode !== null,
+                  canPick: editable && !!shown && climbs.length > 0,
+                  finished: publishable && finished >= 1 && finished < pendingClimbs.length ? finished : null,
+                  planDay: !!planDay,
+                }
+              : undefined,
+          })}
           onPick={pick}
           onClose={() => setMenuOpen(false)}
           last={

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SetterColor, SetterReportClimbs } from '@vekt/shared';
-import { filterClimbs, paintOf, rangeOf, sortClimbs, stiffnessLabel, topStyles } from './reports';
+import { colourStacks, filterClimbs, gradeCounts, paintOf, rangeOf, sortClimbs, stiffnessLabel, topStyles } from './reports';
 
 type Row = SetterReportClimbs['climbs'][number];
 const row = (id: string, over: Partial<Row> = {}): Row => ({
@@ -99,5 +99,23 @@ describe('paintOf', () => {
   it('falls back to the row’s own name and hex, or nothing for no colour', () => {
     expect(paintOf([tiger], { colorId: 'gone', name: 'Retired', hex: '#123456' })).toEqual({ name: 'Retired', hex: '#123456', hex2: null });
     expect(paintOf([tiger], { colorId: null, name: null, hex: null })).toBeUndefined();
+  });
+});
+
+describe('colourStacks', () => {
+  const col = (id: string, name: string, hex: string, sort: number): SetterColor => ({ id, name, hex, hex2: null, gradeStart: null, gradeEnd: null, sort, family: 'warm' });
+  const gymColours = [col('blu', 'Blue', '#0000ff', 1), col('yel', 'Yellow', '#ffff00', 0)];
+  const row = (grade: number | null, colorId: string | null, hex: string, colorName: string | null = null) => ({ grade, colorId, colorName, hex, hex2: null });
+
+  it('counts each grade’s climbs by colour, in the gym’s colour order, unknown colours last', () => {
+    const out = colourStacks([row(3, 'blu', '#0000ff'), row(3, null, '#ff8800'), row(3, 'yel', '#ffff00'), row(3, 'blu', '#0000ff'), row(null, 'yel', '#ffff00')], gymColours);
+    expect(out['3']!.map((s) => [s.name, s.count])).toEqual([['Yellow', 1], ['Blue', 2], ['#ff8800', 1]]);
+    expect(out.none!.map((s) => s.key)).toEqual(['yel']);
+  });
+});
+
+describe('gradeCounts', () => {
+  it('counts climbs per grade, "none" for no grade', () => {
+    expect(gradeCounts([{ grade: 3 }, { grade: 3 }, { grade: null }, { grade: 0 }])).toEqual({ '3': 2, none: 1, '0': 1 });
   });
 });

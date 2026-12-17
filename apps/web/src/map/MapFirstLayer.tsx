@@ -9,6 +9,7 @@ import type { MapOverlay } from './GymMap';
 import { HeatCanvas, type HeatPrint } from './HeatCanvas';
 import { MINE_INK, MINE_WEIGHT, POPULARITY_HALO_INK, heatBox, infrared, spotsOf, stretchHeat, type MapLayer } from './mapLayers';
 import { CLIMBS_K } from './rowLayout';
+import { DEFAULT_HEAT_STYLE, HEAT_STYLES, gymHeat, type HeatStyle } from './wallHeat';
 import { WallNames, nameBox, useWallLabels } from './WallNames';
 import { ZoneEdges } from './ZoneEdges';
 
@@ -37,8 +38,21 @@ type Props = {
  */
 const CLIMBS_FROM_OPEN = 2.2;
 
+/**
+ * The zone counts wait until the climber has come in this much past the opening zoom (owner 2026-12-16: the numbers by
+ * the walls "make no sense"). At the opening view on a phone, twenty "12 climbs" labels were a wall of text: the gym opens
+ * on its names and coloured tops, and the counts come in with the first zoom.
+ */
+const COUNTS_FROM = 1.4;
+
 /** Close in the halo of dots round each busy mark is as wide as the mock-up's (HalftoneMap.tsx MARK_PER_K). */
 const MARK_PER_K = 8.5;
+
+/** The heat's style: the default, or `?heat=band|face|wash` to compare them (the 2026-12-16 variants). */
+function heatStyle(): HeatStyle {
+  const asked = new URLSearchParams(window.location.search).get('heat');
+  return HEAT_STYLES.find((s) => s === asked) ?? DEFAULT_HEAT_STYLE;
+}
 
 export function MapFirstLayer({ payload, overlay, rows, focus, selected, hot, sent, flashed, shown, off, layer = null, popularity, friends, projects }: Props) {
   const o: MapOverlay = { ...overlay, level: overlay.view.k >= Math.max(CLIMBS_K, overlay.open * CLIMBS_FROM_OPEN) ? 'zone' : 'gym' };
@@ -51,26 +65,30 @@ export function MapFirstLayer({ payload, overlay, rows, focus, selected, hot, se
     if (layer === 'mine') return stretchHeat(payload, (c) => (sent?.has(c.id) ? MINE_WEIGHT : 0), false);
     return null;
   }, [layer, payload, popularity, sent]);
+  // The heat along the walls is worked out once per payload and heat; a new view only redraws it.
+  const style = useMemo(heatStyle, []);
+  const walls = useMemo(() => (heat && heat.size > 0 ? gymHeat(payload.walls, spots.map((s) => ({ ...s, w: heat.get(s.id) ?? 0 })), style) : null), [heat, payload, spots, style]);
   const print = useMemo<HeatPrint | null>(() => {
-    if (!heat || heat.size === 0) return null;
+    if (!walls || !heat) return null;
     const ink = layer === 'mine' ? MINE_INK : POPULARITY_HALO_INK;
     const marks = (layout?.rows.placed ?? []).flatMap((m) => {
       const w = heat.get(m.id) ?? 0;
       return w > 0.15 ? [{ wallId: m.wallId, at: m.at, w }] : [];
     });
     return {
-      points: spots.map((s) => ({ x: s.x, y: s.y, w: heat.get(s.id) ?? 0 })),
+      heat: walls,
+      style,
       inkAt: layer === 'mine' ? () => MINE_INK : infrared,
       box,
       halo: layout ? { marks, markD: Math.min(24, Math.max(5.5, overlay.view.k * MARK_PER_K)), ink } : null,
     };
-  }, [heat, layer, spots, box, layout, overlay.view.k]);
+  }, [heat, walls, style, layer, box, layout, overlay.view.k]);
   const labels = useWallLabels({ payload, overlay: o, layout });
   const picked = useMemo(() => (layer === 'mine' ? (sent ?? new Set<string>()) : layer === 'projects' ? (projects ?? new Set<string>()) : layer === 'friends' ? new Set(Object.keys(friends ?? {})) : null), [layer, sent, projects, friends]);
   return (
     <>
       {print && !o.turning && <HeatCanvas view={o.view} size={o.size} angle={o.angle} painted={o.painted} print={print} />}
-      <ZoneEdges payload={payload} overlay={o} names={labels.map(nameBox)} />
+      <ZoneEdges payload={payload} overlay={o} names={labels.map(nameBox)} counts={o.view.k >= o.open * COUNTS_FROM} />
       <WallNames overlay={o} labels={labels} />
       {rows && <ClimbRows layout={layout} selected={selected} hot={hot} sent={sent} flashed={flashed} picked={picked} friends={layer === 'friends' ? friends : undefined} />}
     </>

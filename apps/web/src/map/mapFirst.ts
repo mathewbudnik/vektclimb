@@ -30,5 +30,8 @@ export const MAP_FIRST_PAINT: WallPaint = {
   cap: '#5E5E66',
   seed: 0,
 };
-/** The home view this much closer than "every wall on screen" (the lab's round 5 to 9 value). */
-export const MAP_FIRST_CROP = 1.18;
+/**
+ * The home view this much closer than "every wall on screen". It was 1.18 (the lab's round 5 to 9 value), which cut Arch
+ * off at the left on phones; five of six testers flagged it, and the owner chose every wall on screen (2026-12-16).
+ */
+export const MAP_FIRST_CROP = 1;

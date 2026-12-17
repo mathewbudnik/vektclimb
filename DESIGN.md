@@ -17,7 +17,7 @@ How the look was reached, as a working rule: start from references (Apple Maps, 
 - **Every press is unmistakable.** The glass tips toward your finger (owner 2026-12-15: about 5° and 0.97, a light at the finger) and springs back past flat over 700 ms; glass buttons, pills, menu rows and the filled action alike (design/tilt.ts). Holding (350 ms) stands it up, grows it to 1.14 and opens its menu out of the control's own shape. A light haptic on press. With reduced motion, only the light and the brightening stay. A glass menu's picked tick and icon take the gym's wall colour (turquoise at Silver Street; the app accent where a gym has no colours); rims and textures never do.
 - **Menus use one layout everywhere:** a checkmark on the left for the active item, the label, a quiet detail, the Remix icon at the end, and hairline separators.
 - **The accent follows the wall you are on** (climber side). Turquoise on Comp, Geo and Arch; sky blue on Hummingbird and Wave; near-white on Pearl. At Katy the walls are maroon and the top-out is grey.
-- **Map at gym zoom shows no individual climbs.** Each wall shows its zones as top-edge segments in the wall's colour, with a climb count per zone. Zoomed to a wall or zone, the climbs sit on the wall face in one row, in wall order. Never staggered, never pushed off the wall.
+- **Map at gym zoom shows no individual climbs.** Each wall shows its zones as top-edge segments in the wall's colour. *Changed 2026-12-16 (owner read the bare counts as zone numbers):* the opening view shows the names and coloured tops only; from the first zoom in, each zone gets its count with its unit ("12 climbs"), and a zone's name close in reads "Comp Wall 13 · 8 climbs". Never a bare number by a wall. Zoomed to a wall or zone, the climbs sit on the wall face in one row, in wall order. Never staggered, never pushed off the wall.
 - **Popularity layer:** an infrared halftone that radiates from under popular wall stretches onto the flat floor. It is a toggle, off by default, labelled "Popularity" with a group-of-people icon. It counts sends logged in VEKT over the last 7 days.
 - **Sheets follow Apple Maps:** a grabber, a title with one quiet subtitle, one filled primary action, plain rows, three heights. No halftone band, no cards inside cards, no walls of pills.
 - **You follows Strava's profile:** one row of three large numbers, a plain 8-week bar chart with one accent bar, the 3D helix, then plain rows. Large numerals are wanted on this screen.
@@ -71,9 +71,11 @@ The one look every screen is built to, climber and setter, signed in and signed 
 
 **Motion**
 - Press: 60 ms in (`--press-ms`). Fades 200 ms (`--fade-ms`). Things that arrive 300 ms (`--move-ms`).
-- Landing: the house spring, `--spring` (k 1000, c 42, about 290 ms, 6% overshoot); in GSAP, `springEase` in `design/spring.ts`.
+- Calm, not snappy (owner 2026-12-16, on an iPhone: "any interaction, button press, screen swap, any animation or transition — I want it gradual, responsive, but not jarringly snappy. Not weird slow transitions you get stuck on either."). A press still answers at once; what follows it eases.
+- Landing: the house spring, `--spring` (k 200, c 26, about 450 ms, no visible overshoot); in GSAP, `springEase` in `design/spring.ts`. It was k 1000, c 42 (290 ms, 6% bounce) until 2026-12-16.
+- Map camera (2026-12-16, owner: tapping "snap zooms out extremely far away… I can't read what's happening"): every move it makes for you (a wall, a zone, a name, recentre) glides eased in and out, no overshoot, 0.55 to 0.8 s by distance (`glideSeconds`, `GLIDE_EASE` in `map/camera.ts`). It never jumps, and it never zooms out past what you tapped. A change of the map's size keeps the view; only opening the map or another gym fits the whole floor.
 - Glass release: `--tilt-ease`, 700 ms. Filled action and chips: 0.97 scale on press.
-- Framer (`motion`): `SPRING_BACK` (520 / 17), `SPRING_IN` (700 / 30) in `design/press.ts`; pages pushed inside a sheet use `SHEET_PAGE_SPRING` (520 / 44). Exits use `--ease-out`.
+- Framer (`motion`): `SPRING_BACK` (520 / 17), `SPRING_IN` (700 / 30) in `design/press.ts`; pages pushed inside a sheet use `SHEET_PAGE_SPRING` and sheets move on the same numbers as the house spring (200 / 26, about 450 ms, no bounce; they were 520 / 44 and 380 / 36, about 330 ms, until 2026-12-16). Exits use `--ease-out`.
 - Reduced motion turns off lean, scale and slides.
 
 **Charts**
@@ -94,7 +96,7 @@ Answer yes or no for each screen, at 390 px wide. Any "no" is a bug to fix or a 
 9. Does each control tip toward the finger on press and spring back, and does reduced motion drop the lean?
 10. Are lists `SheetRows`, with no wall of pills and no card inside a card?
 11. Are all icons Remix Line, with Fill only on the active tab, and no emoji?
-12. Do the animations use `--spring`, `--tilt-ease` or the named springs, and no new curve?
+12. Do the animations use `--spring`, `--tilt-ease`, the named springs or the camera glide, and no new curve?
 
 ## The formula
 

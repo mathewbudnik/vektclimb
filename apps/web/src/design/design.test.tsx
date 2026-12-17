@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextChipState } from './sendState';
@@ -67,14 +68,21 @@ describe('tab paths', () => {
 });
 
 describe('springEase', async () => {
-  const { springEase } = await import('./spring');
-  it('starts at 0, overshoots a little, and lands on 1', () => {
+  const { springEase, SPRING_S } = await import('./spring');
+  it('starts at 0, lands on 1 with no bounce you can see, and is gradual at the start', () => {
     expect(springEase(0)).toBe(0);
     expect(springEase(1)).toBe(1);
     const peak = Math.max(...Array.from({ length: 100 }, (_, i) => springEase(i / 100)));
-    expect(peak).toBeGreaterThan(1.02);
-    expect(peak).toBeLessThan(1.1);
+    expect(peak).toBeLessThan(1.005);
     expect(Math.abs(springEase(0.99) - 1)).toBeLessThan(0.01);
+    // Owner 2026-12-16: the old spring covered 84 % of the way in its first 72 ms. This one is under half way at 100 ms.
+    expect(springEase(0.1 / SPRING_S)).toBeLessThan(0.5);
+  });
+  it('matches the --spring samples in tokens.css', () => {
+    const css = readFileSync(new URL('../styles/tokens.css', import.meta.url), 'utf8');
+    const samples = css.match(/--spring: linear\(([^)]*)\)/)![1]!.split(',').map(Number);
+    expect(`${SPRING_S * 1000}ms`).toBe(css.match(/--spring-ms: (\d+ms)/)![1]);
+    samples.forEach((v, i) => expect(springEase(i / (samples.length - 1))).toBeCloseTo(v, 2));
   });
 });
 

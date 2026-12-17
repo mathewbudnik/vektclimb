@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { howto, onboardingHref, profileLede, returnTo, signInLede } from './Onboarding';
+import { accountFlow, howto, onboardingHref, profileLede, returnTo, signInLede } from './Onboarding';
 
 const TERRITORY = /wall|take|hold|division|crew|bount|XP|score|swords/i;
 
@@ -45,5 +45,19 @@ describe('onboarding comes back to the sheet that sent the climber (map-first)',
 
   it('never comes back to onboarding or a gate, which would loop', () => {
     for (const loop of ['/onboarding', '/onboarding/', '/onboarding?next=/x', '/welcome', '/agree', '/restore']) expect(returnTo(loop)).toBe('/');
+  });
+});
+
+describe('"I have an account" goes straight to signing in', () => {
+  it('its address carries ?account=1, with or without a sheet to come back to', () => {
+    expect(onboardingHref(undefined, true)).toBe('/onboarding?account=1');
+    expect(onboardingHref('/climb/c1', true)).toBe('/onboarding?next=%2Fclimb%2Fc1&account=1');
+    expect(onboardingHref('/climb/c1')).toBe('/onboarding?next=%2Fclimb%2Fc1');
+  });
+
+  it('reads the flag as the router parses it (a number) or as a string, and nothing else', () => {
+    expect(accountFlow({ account: 1 })).toBe(true);
+    expect(accountFlow({ account: '1' })).toBe(true);
+    for (const no of [{}, { account: 0 }, { account: 'yes' }, { next: '/x' }]) expect(accountFlow(no)).toBe(false);
   });
 });
