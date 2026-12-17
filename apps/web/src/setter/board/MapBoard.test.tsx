@@ -304,6 +304,16 @@ describe('the map board', () => {
     expect(out).not.toMatch(/data-spot="[^>]*opacity:0\.4/);
     expect(out).not.toMatch(/data-spot="[^>]*border-radius:4px/);
   });
+  it('anchors each boulder to its plan point, moved by translate (its transform is its own scale), so it turns with the map', () => {
+    const chips = [...out.matchAll(/<div[^>]*data-spot="[^"]*"[^>]*>/g)].map((m) => m[0]);
+    expect(chips).toHaveLength(8);
+    for (const c of chips) {
+      expect(c).toMatch(/data-live-at="-?[\d.e-]+ -?[\d.e-]+ -?[\d.e-]+"/);
+      expect(c).toContain('data-live-prop="translate"');
+      // A transition on translate would make the chip lag behind the map.
+      expect(c).toContain('transition-[transform]');
+    }
+  });
   it('has no dock line, no warm dots and no initials by the wall’s name', () => {
     expect(out).not.toContain('data-dock');
     expect(out).not.toContain('data-warm-dot');
