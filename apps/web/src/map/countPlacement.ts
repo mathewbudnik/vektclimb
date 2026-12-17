@@ -25,16 +25,12 @@ export type Zone = {
   lines: Pt[][];
   /** Plastic's floor zone for the wall (where a climber stands), on screen at the wall's top height: the count goes on its side. */
   fill?: readonly Pt[];
-  /** Half the label's box, px, when it is not a count (a wall name): by default `halfSize(text)`. */
-  half?: Pt;
-  /** The floor zone's side is only preferred, not required: a name close in, where that side holds the zone's own climbs. */
-  eitherSide?: boolean;
 };
 /** A wall's side face on screen, by the wall (= zone) it belongs to. */
 export type Face = { id: string; pts: readonly Pt[] };
 
-/** Half the size of a count's text box (12 px, 600 weight: "26 climbs" measures 56 px). */
-export const halfSize = (text: string): Pt => [(text.length * 6.2 + 2) / 2, 7.5];
+/** Half the size of a count's text box (12 px digits, 600 weight). */
+export const halfSize = (text: string): Pt => [(text.length * 7.4 + 2) / 2, 7.5];
 
 const len = (a: Pt, b: Pt) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
@@ -88,65 +84,6 @@ const inPoly = (poly: readonly Pt[], q: Pt) => {
   }
   return c;
 };
-/** The parts of some polylines inside a rect: a long wall's edge with the camera close in is mostly off screen. */
-export function clipLines(lines: readonly (readonly Pt[])[], [x0, y0, x1, y1]: Box): Pt[][] {
-  const out: Pt[][] = [];
-  for (const l of lines) {
-    let cur: Pt[] = [];
-    for (let i = 1; i < l.length; i++) {
-      const [a, b] = [l[i - 1]!, l[i]!];
-      // Liang-Barsky: the part of a→b with t in [t0, t1] is inside.
-      const d: Pt = [b[0] - a[0], b[1] - a[1]];
-      let [t0, t1] = [0, 1];
-      const edge = (p: number, q: number) => {
-        if (p === 0) return q >= 0;
-        const r = q / p;
-        if (p < 0) t0 = Math.max(t0, r);
-        else t1 = Math.min(t1, r);
-        return t0 <= t1;
-      };
-      const ok = edge(-d[0], a[0] - x0) && edge(d[0], x1 - a[0]) && edge(-d[1], a[1] - y0) && edge(d[1], y1 - a[1]);
-      if (!ok || t1 - t0 < 1e-9) {
-        if (cur.length > 1) out.push(cur);
-        cur = [];
-        continue;
-      }
-      const p: Pt = [a[0] + d[0] * t0, a[1] + d[1] * t0];
-      const q: Pt = [a[0] + d[0] * t1, a[1] + d[1] * t1];
-      if (cur.length === 0 || t0 > 0) {
-        if (cur.length > 1) out.push(cur);
-        cur = [p];
-      }
-      cur.push(q);
-      if (t1 < 1) {
-        if (cur.length > 1) out.push(cur);
-        cur = [];
-      }
-    }
-    if (cur.length > 1) out.push(cur);
-  }
-  return out;
-}
-
-const segDist = (p: Pt, a: Pt, b: Pt): number => {
-  const L2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2;
-  const f = L2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / L2)) : 0;
-  return len(p, [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
-};
-/** How far a box is from some polylines, px: 0 where one enters it. */
-export function boxLineDist(box: Box, lines: readonly (readonly Pt[])[]): number {
-  if (clipLines(lines, box).length > 0) return 0;
-  const corners: Pt[] = [[box[0], box[1]], [box[2], box[1]], [box[2], box[3]], [box[0], box[3]]];
-  const toBox = (p: Pt) => Math.hypot(Math.max(box[0] - p[0], 0, p[0] - box[2]), Math.max(box[1] - p[1], 0, p[1] - box[3]));
-  let best = Infinity;
-  for (const l of lines)
-    for (let i = 1; i < l.length; i++) {
-      const [a, b] = [l[i - 1]!, l[i]!];
-      best = Math.min(best, toBox(a), toBox(b), ...corners.map((c) => segDist(c, a, b)));
-    }
-  return best;
-}
-
 /** How far a point is from a polygon: 0 inside it. */
 function polyDist(poly: readonly Pt[], q: Pt): number {
   if (inPoly(poly, q)) return 0;
@@ -189,26 +126,16 @@ const boxesTouch = (a: Box, b: Box, room: number) => a[0] - room < b[2] && b[0] 
 
 /**
  * The count of each zone that has a clear spot, in the zones' order (the first at a spot keeps it). `caps`: every wall top's
- * outline on screen; `names`: the wall names' boxes (or, placing names, whatever they keep `room` px clear of); `faces`: the
- * walls' side faces, of which a count may cover only its own.
+ * outline on screen; `names`: the wall names' boxes; `faces`: the walls' side faces, of which a count may cover only its own.
  */
-export function placeCounts(
-  zones: Zone[],
-  caps: readonly (readonly Pt[])[],
-  names: readonly Box[],
-  size?: [number, number],
-  faces: readonly Face[] = [],
-  room = NAME_ROOM,
-  /** A last say on a spot, given the zone and the box there. */
-  ok: (z: Zone, box: Box) => boolean = () => true,
-): Map<string, Pt> {
+export function placeCounts(zones: Zone[], caps: readonly (readonly Pt[])[], names: readonly Box[], size?: [number, number], faces: readonly Face[] = []): Map<string, Pt> {
   const out = new Map<string, Pt>();
   const taken: Box[] = [];
   const sides = faces.map((f) => ({ ...f, box: f.pts.reduce<Box>((b, p) => [Math.min(b[0], p[0]), Math.min(b[1], p[1]), Math.max(b[2], p[0]), Math.max(b[3], p[1])], [Infinity, Infinity, -Infinity, -Infinity]) }));
   for (const z of zones) {
     const L = total(z.lines);
     if (L <= 0) continue;
-    const [hw, hh] = z.half ?? halfSize(z.text);
+    const [hw, hh] = halfSize(z.text);
     const floorSide = floorSides(z, L, caps);
     let best: { c: Pt; cost: number } | null = null;
     for (const extra of FURTHER)
@@ -217,7 +144,7 @@ export function placeCounts(
         if (!hit) continue;
         for (const side of [-1, 1]) {
           const want = floorSide.get(hit.line);
-          if (want && side !== want && !z.eitherSide) continue;
+          if (want && side !== want) continue;
           // The normal (up the screen first), then the centre that puts the box's nearest side OUT px from the edge.
           const n: Pt = [-hit.dir[1] * side, hit.dir[0] * side];
           const reach = OUT + extra + Math.abs(n[0]) * hw + Math.abs(n[1]) * hh;
@@ -226,9 +153,8 @@ export function placeCounts(
           if (size && (box[0] < 2 || box[1] < 2 || box[2] > size[0] - 2 || box[3] > size[1] - 2)) continue;
           if (caps.some((p) => polyHitsBox(p, box, BAND_ROOM))) continue;
           if (sides.some((f) => f.id !== z.id && boxesTouch(box, f.box, 1) && polyHitsBox(f.pts, box, 1))) continue;
-          if (names.some((b) => boxesTouch(box, b, room)) || taken.some((b) => boxesTouch(box, b, APART))) continue;
-          if (!ok(z, box)) continue;
-          const cost = extra * 6 + Math.abs(f - 0.5) * 20 + (n[1] > 0 ? 2 : 0) + (z.fill ? Math.min(polyDist(z.fill, probe(hit, side)), 60) * 0.5 : 0) + (want && side !== want ? 40 : 0);
+          if (names.some((b) => boxesTouch(box, b, NAME_ROOM)) || taken.some((b) => boxesTouch(box, b, APART))) continue;
+          const cost = extra * 6 + Math.abs(f - 0.5) * 20 + (n[1] > 0 ? 2 : 0) + (z.fill ? Math.min(polyDist(z.fill, probe(hit, side)), 60) * 0.5 : 0);
           if (!best || cost < best.cost) best = { c, cost };
         }
       }

@@ -194,8 +194,11 @@ export const NewSetSchema = z.object({
 
 export const NewClimbSchema = z.object({ setId: z.string(), colorId: z.string().nullable(), grade: Grade });
 
-/** POST /sets/:id/publish: with `finishedOnly`, slots below status 5 are left off the map and removed from the set. */
-export const PublishSchema = z.object({ finishedOnly: z.boolean().optional() });
+/**
+ * POST /sets/:id/publish: with `finishedOnly`, slots below status 5 are left off the map and removed from the set; with
+ * `allFinished`, a set with any climb below status 5 is refused (409 not_ready) and nothing is written. Not both.
+ */
+export const PublishSchema = z.object({ finishedOnly: z.boolean().optional(), allFinished: z.boolean().optional() });
 
 export const StripSchema = z.union([
   z.object({ ids: z.array(z.string()).min(1).max(100) }),
@@ -300,6 +303,8 @@ export type SetterDay = z.infer<typeof SetterDaySchema>;
 
 /** POST /sets/:id/stretches/:n/claim: no body (or no staffId) claims it for the caller; an admin may name a setter to assign it to. */
 export const ClaimStretchSchema = z.object({ staffId: z.string().min(1).optional() });
+/** POST /sets/:id/stretches/:n/release. `unlessFinished`: refuse (409 `has_finished`, nothing written) when a boulder in the stretch is finished. No body releases as before. */
+export const ReleaseStretchSchema = z.object({ unlessFinished: z.boolean().optional() });
 export const TakeSchema = z.object({ stretch: z.number().int().min(0), pos: z.number().int().min(0), tag: Tag.nullable().default(null) });
 export type Take = z.infer<typeof TakeSchema>;
 export const MoveSchema = z.object({ pos: z.number().int().min(0) });

@@ -118,7 +118,10 @@ test('switch on: a drag down on the grabber past the smallest height closes the 
   await expect(sheet).toHaveAttribute('data-detent', 'full');
   await page.waitForTimeout(900); // the sheet has risen
   // A finger's pace: one step a frame for eight frames, so the speed at the end is a real one.
-  const grab = async (dy: number) => {
+  // Distances are the phone's (844 tall), scaled to this screen.
+  const tall = page.viewportSize()!.height / 844;
+  const grab = async (dyPhone: number) => {
+    const dy = dyPhone * tall;
     const box = (await page.locator('[data-sheet="you"] [data-sheet-handle]').boundingBox())!;
     const [x, y] = [box.x + box.width / 2, box.y + 8];
     await page.mouse.move(x, y);
@@ -141,21 +144,24 @@ test('switch on: a drag down on the grabber past the smallest height closes the 
   await expect(page.locator('[data-sheet]')).toHaveCount(0);
 });
 
-test('switch on: the gym menu has "About this gym", which opens the gym sheet', async ({ page }) => {
+test('switch on: a tap on the gym name opens the gym sheet, and its title switches gyms', async ({ page }) => {
   await serve(page);
   await mapFirst(page);
   await openMap(page);
   await page.locator('[data-control="gym"]').click();
-  await expect(page.locator('[data-gym-menu]')).toBeVisible();
-  await page.locator('[data-gym-menu] [data-menu-row]').filter({ hasText: 'About this gym' }).click();
   await expect(page.locator('[data-sheet="gym"]')).toBeVisible();
   expect(path(page)).toBe('/gym/sst');
+  await page.locator('[data-gym-switch]').click();
+  await expect(page.locator('[data-gym-menu]')).toBeVisible();
+  await page.locator('[data-gym-menu] [data-menu-row]').filter({ hasText: 'Memorial City' }).click();
+  await expect.poll(() => path(page)).toBe('/gym/memorial');
 });
 
 test('switch on: holding a wall count opens its zone card, and letting go is not a tap', async ({ page }) => {
   await serve(page);
   await mapFirst(page);
   await openMap(page);
+  await zoomToCounts(page);
   const count = page.locator('[data-zone-count]').first();
   const wallId = await count.getAttribute('data-zone-count');
   const box = (await count.boundingBox())!;
@@ -168,10 +174,13 @@ test('switch on: holding a wall count opens its zone card, and letting go is not
   await page.waitForTimeout(400);
   await expect(page.locator(`[data-zone-card="${wallId}"]`)).toBeVisible();
   expect(path(page)).toBe('/');
-  // The camera did not close in on the wall: the count is where it was.
-  expect(await count.boundingBox()).toEqual(box);
+  // While the card is up the map behind it is dimmed and pushed back (design/depth.ts).
+  await expect.poll(() => page.locator('[data-map-region]').evaluate((el) => getComputedStyle(el).transform)).not.toBe('none');
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-zone-card]')).toHaveCount(0);
+  // The camera did not close in on the wall: once the map is back in place, the count is where it was.
+  await expect.poll(() => page.locator('[data-map-region]').evaluate((el) => getComputedStyle(el).transform)).toBe('none');
+  expect(await count.boundingBox()).toEqual(box);
 });
 
 test('switch on: a tap on a climb mark opens its sheet, and the camera stays where it was', async ({ page }) => {
@@ -187,7 +196,9 @@ test('switch on: a tap on a climb mark opens its sheet, and the camera stays whe
     els.flatMap((e) => {
       const r = e.getBoundingClientRect();
       const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
-      const inside = x > 40 && x < innerWidth - 40 && y > 80 && y < innerHeight * 0.4;
+      // The climb sheet covers the bottom of a phone, and the left 400 px of a wide screen: pick a mark clear of it.
+      const wide = innerWidth >= 1024;
+      const inside = x > (wide ? 440 : 40) && x < innerWidth - 40 && y > 80 && y < (wide ? innerHeight - 120 : innerHeight * 0.4);
       return inside && document.elementFromPoint(x, y)?.closest('[data-left-climb]') === e ? [{ id: e.getAttribute('data-climb-id')!, x, y }] : [];
     }),
   );
@@ -197,15 +208,28 @@ test('switch on: a tap on a climb mark opens its sheet, and the camera stays whe
   await page.mouse.click(mark.x, mark.y);
   await expect(page.locator('[data-sheet="climb"]')).toBeVisible();
   expect(path(page)).toBe(`/climb/${mark.id}`);
-  expect(await at.boundingBox()).toEqual(before);
+  // While the sheet is up the map behind may be pushed back by its height (design/depth.ts), so the mark is measured
+  // once the sheet has gone and the map is back in place: the camera never moved.
   await page.keyboard.press('Escape');
   await expect.poll(() => path(page)).toBe('/');
   await expect(page.locator('[data-sheet]')).toHaveCount(0);
+  await expect.poll(() => page.locator('[data-map-region]').evaluate((el) => getComputedStyle(el).transform)).toBe('none');
   expect(await at.boundingBox()).toEqual(before);
 });
 
 // ---- Wave 2: the addresses a sheet answers to, the glide to a wall, and the map's controls coming back ----
 /** The dock and the gym pill are back: at full strength (a faded control still counts as visible) and taking taps. */
+/** The zone counts come in past the opening zoom (MapFirstLayer.tsx COUNTS_FROM): wheel in at the middle of the map until they show. */
+async function zoomToCounts(page: Page) {
+  const box = (await page.locator('[data-map-viewport]').boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  for (let i = 0; i < 6 && (await page.locator('[data-zone-count]').count()) === 0; i++) {
+    await page.mouse.wheel(0, -200);
+    await page.waitForTimeout(400); // the wheel's zoom settles
+  }
+  await expect(page.locator('[data-zone-count]').first()).toBeAttached();
+}
+
 async function hudBack(page: Page) {
   for (const at of ['[data-dock-bar]', '[data-control="gym"]'])
     await expect
@@ -220,6 +244,7 @@ async function hudBack(page: Page) {
 }
 /** Hold the first zone count until its card is up, then let go. */
 async function holdCount(page: Page) {
+  await zoomToCounts(page);
   const count = page.locator('[data-zone-count]').first();
   const wallId = (await count.getAttribute('data-zone-count'))!;
   const box = (await count.boundingBox())!;
@@ -273,11 +298,14 @@ test('switch on: Back closes the zone card; "Show its climbs" closes it and glid
   await mapFirst(page);
   await openMap(page);
   await holdCount(page);
+  // The camera as drawn: Back must not glide anywhere (the counts need a zoom first, so the view is not the opening one).
+  const camera = () => page.locator('[data-layer="base"] > g').getAttribute('transform');
+  const before = await camera();
   await page.goBack();
   await expect(page.locator('[data-zone-card]')).toHaveCount(0);
   expect(path(page)).toBe('/');
   await hudBack(page);
-  await expect(page.locator('[data-control="back"]')).toHaveCount(0); // still the gym view
+  expect(await camera()).toBe(before);
   await holdCount(page);
   await page.locator('[data-zone-card] button').filter({ hasText: 'Show its climbs' }).click();
   await expect(page.locator('[data-zone-card]')).toHaveCount(0);
@@ -315,6 +343,24 @@ test('switch on: the dock and gym pill come back after a sheet closes and after 
   await hudBack(page);
 });
 
+test('switch on: with a mouse or trackpad, the turn buttons turn the map 45° each way; a touch phone has none', async ({ page }) => {
+  await serve(page);
+  await mapFirst(page);
+  await openMap(page);
+  const buttons = page.locator('[data-turn-buttons]');
+  if (!(await page.evaluate(() => matchMedia('(pointer: fine)').matches))) {
+    await expect(buttons).toBeHidden();
+    return;
+  }
+  const vp = page.locator('[data-map-viewport]');
+  const start = Number(await vp.getAttribute('data-angle'));
+  await page.locator('[data-control="turn-right"]').click();
+  await expect.poll(async () => Number(await vp.getAttribute('data-angle'))).toBe((start + 45) % 360);
+  await expect(page.locator('[data-control="turn-left"]')).toBeVisible();
+  await page.locator('[data-control="turn-left"]').click();
+  await expect.poll(async () => Number(await vp.getAttribute('data-angle'))).toBe(start);
+});
+
 test.describe('switch on, a touch phone', () => {
   test.use({ hasTouch: true });
 
@@ -329,9 +375,12 @@ test.describe('switch on, a touch phone', () => {
       cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], i) => ({ x, y, id: i + 1, radiusX: 4, radiusY: 4, force: 1 })) });
     const wall = page.locator('[data-layer="base"] [data-walls] > [data-wall-id]').first();
     const before = (await wall.boundingBox())!.width;
-    await touch('touchStart', [[160, 420], [230, 420]]);
+    // The fingers' distances are the phone's (390 by 844), scaled to this screen, so the pinch is the same shape at any size.
+    const vp = page.viewportSize()!;
+    const [sx, sy] = [vp.width / 390, vp.height / 844];
+    await touch('touchStart', [[160 * sx, 420 * sy], [230 * sx, 420 * sy]]);
     for (let i = 1; i <= 12; i++) {
-      await touch('touchMove', [[160 - i * 6, 420 - i * 3], [230 + i * 6, 420 + i * 3]]);
+      await touch('touchMove', [[(160 - i * 6) * sx, (420 - i * 3) * sy], [(230 + i * 6) * sx, (420 + i * 3) * sy]]);
       await page.waitForTimeout(16);
     }
     await expect(page.locator('[data-map-first-hud]')).toHaveAttribute('data-calm', 'false');

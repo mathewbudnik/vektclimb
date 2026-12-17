@@ -30,7 +30,7 @@ export function choiceOf(s: { flash: boolean; when: LogWhen; tries: number; star
 }
 
 const LINE = 'flex min-h-14 items-center justify-between gap-3 border-b border-hair';
-const LABEL = 'text-[13px] font-semibold tracking-wide uppercase';
+const LABEL = 'text-[13px] font-semibold';
 
 function Line({ label, children }: { label: string; children: ReactNode }) {
   return (

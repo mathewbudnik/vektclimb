@@ -142,8 +142,8 @@ export function SetterHome() {
             <li key={g.slug}>
               <Link to="/setter/$gym" params={{ gym: g.slug }} className="flex h-[54px] items-center gap-3 px-4 text-[16px] font-semibold active:bg-white/[0.05]">
                 <span className="flex-1">{g.name}</span>
-                <span className="text-[15px] font-normal text-[#9A99A2]">{g.role === 'admin' ? 'Admin' : 'Setter'}</span>
-                <RemixIcon name="arrowRightS" className="size-5 text-[#6F6E76]" />
+                <span className="text-[15px] font-normal text-fg-muted">{g.role === 'admin' ? 'Admin' : 'Setter'}</span>
+                <RemixIcon name="arrowRightS" className="size-5 text-fg-muted" />
               </Link>
             </li>
           ))}

@@ -279,7 +279,7 @@ export function ColorsScreen() {
           <div key={c.id}>
             <button type="button" aria-label={`Edit ${c.name}`} onClick={() => setEditing(c.id)} {...rowLight} className="vekt-glass-row flex min-h-[50px] w-full cursor-pointer items-center gap-3 px-4 text-left">
               <ColorFace c={c} />
-              <RemixIcon name="arrowRightS" className="size-5 shrink-0 text-[#6F6E76]" />
+              <RemixIcon name="arrowRightS" className="size-5 shrink-0 text-fg-muted" />
             </button>
           </div>
         ))}

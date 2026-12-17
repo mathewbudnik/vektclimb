@@ -37,7 +37,7 @@ export function colourName(colour: string | null | undefined): string | null {
 
 /** A quiet title over a group of rows (an inset grouped list's header); `first` right under a section's title. */
 export function Caption({ children, first = false }: { children: ReactNode; first?: boolean }) {
-  return <h3 className={`-mb-3 flex items-center gap-2 px-8 text-[13px] font-normal text-[#9A99A2] ${first ? 'pt-2' : 'pt-6'}`}>{children}</h3>;
+  return <h3 className={`-mb-3 flex items-center gap-2 px-8 text-[13px] font-normal text-fg-muted ${first ? 'pt-2' : 'pt-6'}`}>{children}</h3>;
 }
 
 /**
@@ -72,9 +72,9 @@ export function ClimbRow({
       {chip}
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[16px]">{title}</span>
-        {sub && <span className="block text-[13px] text-[#9A99A2]">{sub}</span>}
+        {sub && <span className="block text-[13px] text-fg-muted">{sub}</span>}
       </span>
-      {shown !== undefined && <span className="shrink-0 text-[15px] text-[#9A99A2] tabular-nums">{shown}</span>}
+      {shown !== undefined && <span className="shrink-0 text-[15px] text-fg-muted tabular-nums">{shown}</span>}
     </div>
   );
 }
@@ -96,7 +96,7 @@ export function StatStrip({ items }: { items: [string, ReactNode][] }) {
 /** A plain line in a sheet: loading, an empty state, a note. */
 export function Quiet({ children, busy, dataAttr }: { children: ReactNode; busy?: boolean; dataAttr?: Record<`data-${string}`, string> }) {
   return (
-    <p {...dataAttr} aria-busy={busy || undefined} className="px-5 pt-5 text-[15px] leading-[1.4] text-[#9A99A2]">
+    <p {...dataAttr} aria-busy={busy || undefined} className="px-5 pt-5 text-[15px] leading-[1.4] text-fg-muted">
       {children}
     </p>
   );
@@ -221,7 +221,7 @@ export function PushedHead({
           {title}
         </h2>
         {/* Two lines before it cuts too: a session's gym, time and length beside Back, More and Close. */}
-        {sub && <p className="mt-0.5 line-clamp-2 text-[15px] text-[#9A99A2]">{sub}</p>}
+        {sub && <p className="mt-0.5 line-clamp-2 text-[15px] text-fg-muted">{sub}</p>}
       </div>
       {more}
       <SheetHeadButton name="close" icon="close" label="Close" onTap={onClose} />
@@ -271,7 +271,7 @@ export function TuckLine({ tucked, children }: { tucked: boolean; children: Reac
   const still = useReducedMotion() ?? false;
   return (
     <motion.p
-      className="overflow-hidden text-[15px] text-[#9A99A2]"
+      className="overflow-hidden text-[15px] text-fg-muted"
       initial={false}
       animate={tucked ? { height: 0, opacity: 0, marginTop: 0 } : { height: 'auto', opacity: 1, marginTop: 4 }}
       transition={still ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 38 }}

@@ -258,7 +258,7 @@ function GlassDetails({
   return (
     <div data-details className="flex flex-col pb-6">
       <StepLine step="details" />
-      <p className="px-4 text-[15px] text-[#9A99A2]">{angleDeg}° wall</p>
+      <p className="px-4 text-[15px] text-fg-muted">{angleDeg}° wall</p>
       <div className="mx-4 mt-4 flex items-end gap-2">
         <label className="flex min-w-0 flex-1 flex-col gap-2">
           <span className={`${fieldLabel} px-1`}>Name</span>
@@ -303,7 +303,7 @@ function GlassDetails({
       <label className="mx-4 mt-5 flex flex-col gap-2">
         <span className={`${fieldLabel} px-1`}>Description</span>
         <textarea value={f.description} maxLength={SPRAY_PROBLEM_DESC_MAX} rows={4} onChange={(e) => dispatch({ type: 'description', value: e.target.value })} className={`${fieldInput} h-auto resize-none py-3 leading-[1.4]`} />
-        {f.description.length >= DESC_SHOW_AT && <span data-desc-count className="px-1 text-[13px] text-[#9A99A2]">{f.description.length} / {SPRAY_PROBLEM_DESC_MAX}</span>}
+        {f.description.length >= DESC_SHOW_AT && <span data-desc-count className="px-1 text-[13px] text-fg-muted">{f.description.length} / {SPRAY_PROBLEM_DESC_MAX}</span>}
       </label>
       {issue && <p role="status" data-issue className="mx-5 mt-4 text-[15px]">{issueLine(issue)}</p>}
       <div className="mt-5 flex gap-2 px-4">

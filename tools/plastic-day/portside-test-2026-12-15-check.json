@@ -1,0 +1,485 @@
+{
+ "checkedAt": "2026-12-16T03:43:22.812Z",
+ "result": "checked: the 24 climbs that were there are unchanged; the only new ones are ours (2294893, 2294894, 2294895, 2294896, 2294897)",
+ "before": [
+  {
+   "id": "2238366",
+   "location": "128.31863166953528,193.95438898450948",
+   "climb_status_id": "6",
+   "grade_id": "2",
+   "circuit_id": "420",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2238367",
+   "location": "113.6,123.31",
+   "climb_status_id": "6",
+   "grade_id": "2",
+   "circuit_id": "420",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2239869",
+   "location": "107.6,180.89",
+   "climb_status_id": "6",
+   "grade_id": "2",
+   "circuit_id": "423",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2238368",
+   "location": "212.49999999999997,224.69642857142856",
+   "climb_status_id": "6",
+   "grade_id": "3",
+   "circuit_id": "420",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2238369",
+   "location": "273.6,197.89",
+   "climb_status_id": "6",
+   "grade_id": "3",
+   "circuit_id": "422",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2238370",
+   "location": "301.6,134.51",
+   "climb_status_id": "6",
+   "grade_id": "3",
+   "circuit_id": "420",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2239870",
+   "location": "99.6,155.89",
+   "climb_status_id": "6",
+   "grade_id": "3",
+   "circuit_id": "418",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2238371",
+   "location": "113.70471633629529,198.29972658920025",
+   "climb_status_id": "6",
+   "grade_id": "4",
+   "circuit_id": "419",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2238373",
+   "location": "127.6,45.11",
+   "climb_status_id": "6",
+   "grade_id": "4",
+   "circuit_id": "422",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2238375",
+   "location": "183.92857142857142,230.05357142857142",
+   "climb_status_id": "6",
+   "grade_id": "4",
+   "circuit_id": "423",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2238372",
+   "location": "122.92471042471041,211.33365508365506",
+   "climb_status_id": "6",
+   "grade_id": "5",
+   "circuit_id": "418",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2238376",
+   "location": "124.6,109.71",
+   "climb_status_id": "6",
+   "grade_id": "5",
+   "circuit_id": "423",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2238380",
+   "location": "132.6,62.89",
+   "climb_status_id": "6",
+   "grade_id": "5",
+   "circuit_id": "421",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2239743",
+   "location": "131.6,84.89",
+   "climb_status_id": "6",
+   "grade_id": "5",
+   "circuit_id": "419",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2239877",
+   "location": "166.07142857142856,224.91071428571428",
+   "climb_status_id": "6",
+   "grade_id": "5",
+   "circuit_id": "421",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2238377",
+   "location": "298.6,109.04",
+   "climb_status_id": "6",
+   "grade_id": "6",
+   "circuit_id": "421",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2238378",
+   "location": "102.7371194379391,167.32435597189695",
+   "climb_status_id": "6",
+   "grade_id": "6",
+   "circuit_id": "424",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2238379",
+   "location": "301.6,160.04",
+   "climb_status_id": "6",
+   "grade_id": "6",
+   "circuit_id": "417",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2238381",
+   "location": "142.85714285714283,215.7678571428571",
+   "climb_status_id": "6",
+   "grade_id": "6",
+   "circuit_id": "417",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2238382",
+   "location": "108.86160714285714,190.20758928571428",
+   "climb_status_id": "6",
+   "grade_id": "6",
+   "circuit_id": "422",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2238384",
+   "location": "293.6,183.04",
+   "climb_status_id": "6",
+   "grade_id": "7",
+   "circuit_id": "423",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2239868",
+   "location": "104.6,142.89",
+   "climb_status_id": "6",
+   "grade_id": "7",
+   "circuit_id": "421",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2239878",
+   "location": "318.74999999999994,148.66071428571428",
+   "climb_status_id": "6",
+   "grade_id": "7",
+   "circuit_id": "419",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2238385",
+   "location": "246.42857142857142,214.19642857142856",
+   "climb_status_id": "6",
+   "grade_id": "8",
+   "circuit_id": "424",
+   "stripped": false,
+   "wall_set_id": "71454"
+  }
+ ],
+ "after": [
+  {
+   "id": "2294893",
+   "location": "151,190.85",
+   "climb_status_id": "1",
+   "grade_id": "16",
+   "circuit_id": "1440",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2294894",
+   "location": "181,200.85",
+   "climb_status_id": "1",
+   "grade_id": "16",
+   "circuit_id": "1440",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2294895",
+   "location": "211,203.85",
+   "climb_status_id": "1",
+   "grade_id": "16",
+   "circuit_id": "1440",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2294896",
+   "location": "241,193.85",
+   "climb_status_id": "1",
+   "grade_id": "16",
+   "circuit_id": "1440",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2294897",
+   "location": "269,176.85",
+   "climb_status_id": "1",
+   "grade_id": "16",
+   "circuit_id": "1440",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2238366",
+   "location": "128.31863166953528,193.95438898450948",
+   "climb_status_id": "6",
+   "grade_id": "2",
+   "circuit_id": "420",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2238367",
+   "location": "113.6,123.31",
+   "climb_status_id": "6",
+   "grade_id": "2",
+   "circuit_id": "420",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2239869",
+   "location": "107.6,180.89",
+   "climb_status_id": "6",
+   "grade_id": "2",
+   "circuit_id": "423",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2238368",
+   "location": "212.49999999999997,224.69642857142856",
+   "climb_status_id": "6",
+   "grade_id": "3",
+   "circuit_id": "420",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2238369",
+   "location": "273.6,197.89",
+   "climb_status_id": "6",
+   "grade_id": "3",
+   "circuit_id": "422",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2238370",
+   "location": "301.6,134.51",
+   "climb_status_id": "6",
+   "grade_id": "3",
+   "circuit_id": "420",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2239870",
+   "location": "99.6,155.89",
+   "climb_status_id": "6",
+   "grade_id": "3",
+   "circuit_id": "418",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2238371",
+   "location": "113.70471633629529,198.29972658920025",
+   "climb_status_id": "6",
+   "grade_id": "4",
+   "circuit_id": "419",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2238373",
+   "location": "127.6,45.11",
+   "climb_status_id": "6",
+   "grade_id": "4",
+   "circuit_id": "422",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2238375",
+   "location": "183.92857142857142,230.05357142857142",
+   "climb_status_id": "6",
+   "grade_id": "4",
+   "circuit_id": "423",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2238372",
+   "location": "122.92471042471041,211.33365508365506",
+   "climb_status_id": "6",
+   "grade_id": "5",
+   "circuit_id": "418",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2238376",
+   "location": "124.6,109.71",
+   "climb_status_id": "6",
+   "grade_id": "5",
+   "circuit_id": "423",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2238380",
+   "location": "132.6,62.89",
+   "climb_status_id": "6",
+   "grade_id": "5",
+   "circuit_id": "421",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2239743",
+   "location": "131.6,84.89",
+   "climb_status_id": "6",
+   "grade_id": "5",
+   "circuit_id": "419",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2239877",
+   "location": "166.07142857142856,224.91071428571428",
+   "climb_status_id": "6",
+   "grade_id": "5",
+   "circuit_id": "421",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2238377",
+   "location": "298.6,109.04",
+   "climb_status_id": "6",
+   "grade_id": "6",
+   "circuit_id": "421",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2238378",
+   "location": "102.7371194379391,167.32435597189695",
+   "climb_status_id": "6",
+   "grade_id": "6",
+   "circuit_id": "424",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2238379",
+   "location": "301.6,160.04",
+   "climb_status_id": "6",
+   "grade_id": "6",
+   "circuit_id": "417",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2238381",
+   "location": "142.85714285714283,215.7678571428571",
+   "climb_status_id": "6",
+   "grade_id": "6",
+   "circuit_id": "417",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2238382",
+   "location": "108.86160714285714,190.20758928571428",
+   "climb_status_id": "6",
+   "grade_id": "6",
+   "circuit_id": "422",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2238384",
+   "location": "293.6,183.04",
+   "climb_status_id": "6",
+   "grade_id": "7",
+   "circuit_id": "423",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2239868",
+   "location": "104.6,142.89",
+   "climb_status_id": "6",
+   "grade_id": "7",
+   "circuit_id": "421",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2239878",
+   "location": "318.74999999999994,148.66071428571428",
+   "climb_status_id": "6",
+   "grade_id": "7",
+   "circuit_id": "419",
+   "stripped": false,
+   "wall_set_id": "71454"
+  },
+  {
+   "id": "2238385",
+   "location": "246.42857142857142,214.19642857142856",
+   "climb_status_id": "6",
+   "grade_id": "8",
+   "circuit_id": "424",
+   "stripped": false,
+   "wall_set_id": "71454"
+  }
+ ]
+}

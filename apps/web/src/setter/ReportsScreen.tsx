@@ -1,8 +1,11 @@
 // /setter/$gym/reports?tab=setters|spread|climbs|engagement|feedback: what each setter set, how the gym's live climbs
 // spread against its target, how climbers sent, tried and graded each live climb, the gym's last 12 months, and climbers'
 // feedback per climb. Counts only; no climber names. Each tab is one entry in TABS; the history import adds its own there.
+// On a phone (owner, 2026-12-16: "mobile really needs to be very simple") only Spread, Climbs and Feedback show, Spread
+// is the chart alone (PhoneSpread), and the CSV downloads and the Climbs tab's roll-ups are desktop only.
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
+import { usePhone } from './usePhone';
 import { rollUp, type SetterColor, type SetterReportSettersPlus, type SetterReportSpread, type SetterTag } from '@vekt/shared';
 import { useGymTags } from './apiTags';
 import { useSetterDue, useSetterGym, useSpreadReport, wallLabel } from './api';
@@ -18,7 +21,7 @@ import { GapLines, SpreadChart } from './SpreadChart';
 import { Swatch } from './Swatch';
 import { tagName } from './tags';
 import { expectedOf } from './targets';
-import { filterClimbs, paintOf, rangeOf, sortClimbs, stiffnessLabel, topStyles, type QuickFilter, type RangePreset, type SortKey } from './reports';
+import { colourStacks, filterClimbs, gradeCounts, paintOf, rangeOf, sortClimbs, stiffnessLabel, topStyles, type QuickFilter, type RangePreset, type SortKey } from './reports';
 import type { ReportClimbRow } from '@vekt/shared';
 
 type TabProps = { slug: string; colors: SetterColor[]; range: { from: string; to: string } | null; setRange: (r: { from: string; to: string }) => void };
@@ -30,6 +33,8 @@ const TABS: { tab: string; label: string; render: (p: TabProps) => ReactNode }[]
   { tab: 'engagement', label: 'Engagement', render: (p) => <EngagementTab slug={p.slug} /> },
   { tab: 'feedback', label: 'Feedback', render: (p) => <FeedbackTab slug={p.slug} colors={p.colors} /> },
 ];
+/** The tabs a phone shows. */
+const PHONE_TABS = ['spread', 'climbs', 'feedback'];
 const PRESETS: { id: RangePreset; label: string }[] = [
   { id: '8w', label: '8 weeks' },
   { id: '3m', label: '3 months' },
@@ -167,13 +172,52 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+/**
+ * Spread on a phone (owner, 2026-12-16): the bars with the red target marks, each count with how far it is off its mark
+ * ("13 +4"), a style filter, and a tap on a grade for its climbs by colour. The lists under the chart are desktop only.
+ * A picked style has no marks: the targets are for the whole gym.
+ */
+function PhoneSpread({ slug, r, colors, tags }: { slug: string; r: SetterReportSpread; colors: SetterColor[]; tags: SetterTag[] }) {
+  const live = useClimbsReportPlus(slug);
+  const [style, setStyle] = useState('');
+  const rows = live.data?.climbs ?? null;
+  // An older worker sends no tags: then there is nothing to filter by.
+  const styles = rows?.some((c) => c.tags) ? Object.entries(r.styles).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])) : [];
+  const shown = style && rows ? rows.filter((c) => c.tags?.includes(style)) : null;
+  const grades = shown ? gradeCounts(shown) : r.grades;
+  return (
+    <Section title="By grade">
+      <div className="flex items-center justify-between gap-3">
+        <p className="min-w-0 text-[14px] text-fg-muted">
+          {shown ? `${plural(shown.length, 'climb')} tagged ${tagName(tags, style)}` : `${plural(r.total, 'climb')} up`}
+          {!shown && (r.targets ? '. Red marks: the gym’s target.' : '. No target set.')}
+        </p>
+        {styles.length > 0 && (
+          <label className="shrink-0">
+            <span className="sr-only">Style</span>
+            <select className="min-h-11 max-w-[11rem] rounded-full bg-white/[0.08] px-3 text-[15px] font-semibold" value={style} onChange={(e) => setStyle(e.target.value)}>
+              <option value="">All styles</option>
+              {styles.map(([key]) => (
+                <option key={key} value={key}>{tagName(tags, key)}</option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+      <SpreadChart planned={grades} expected={shown ? null : expectedOf(r.targets, r.grades)} diff segments={rows ? colourStacks(shown ?? rows, colors) : null} />
+    </Section>
+  );
+}
+
 function SpreadTab({ slug, colors: gymColors }: { slug: string; colors: SetterColor[] }) {
   const report = useSpreadReport(slug);
   const gymTags = useGymTags(slug).data ?? [];
+  const phone = usePhone();
   if (report.isPending) return <Note>Loading…</Note>;
   if (!report.data) return <p className="text-[15px] text-ink-vermilion-text" role="alert">The report didn’t load. Reload and try again.</p>;
   const r: SetterReportSpread = report.data;
   if (r.total === 0) return <p className="text-[15px] text-fg-muted">No climbs are up yet.</p>;
+  if (phone) return <PhoneSpread slug={slug} r={r} colors={gymColors} tags={gymTags} />;
   const colors = r.colors.filter((c) => c.count > 0);
   const styles = Object.entries(r.styles).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   return (
@@ -327,7 +371,9 @@ function ClimbsTab({ slug, colors }: { slug: string; colors: SetterColor[] }) {
   const pick = (key: SortKey) => setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: key === 'grade' || key === 'stiffness' || key === 'age' ? 'desc' : 'asc' }));
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <Segmented label="Show" value={view} options={VIEWS.map((v) => ({ value: v.id, label: v.label }))} onChange={setView} />
+      <div className="max-lg:hidden">
+        <Segmented label="Show" value={view} options={VIEWS.map((v) => ({ value: v.id, label: v.label }))} onChange={setView} />
+      </div>
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0" role="group" aria-label="Quick filters">
         {FILTERS.map((f) => (
           <button key={f.id} type="button" className={`${chip} shrink-0`} aria-pressed={filter === f.id} onClick={() => setFilter(filter === f.id ? null : f.id)}>
@@ -339,7 +385,7 @@ function ClimbsTab({ slug, colors }: { slug: string; colors: SetterColor[] }) {
         <p className="text-[14px] text-fg-muted">
           {plural(rows.length, 'climb')}{filter ? ` of ${report.data.climbs.length}` : ''}.{view === 'climbs' ? ` Sorted by ${COLUMNS.find((c) => c.key === sort.key)?.label.toLowerCase()}, ${sort.dir === 'asc' ? 'lowest' : 'highest'} first.` : ''}
         </p>
-        <a className={glassLink} href={csvHref(slug, 'climbs.csv', { filter: filter ?? undefined, sort: sort.key, dir: sort.dir })} download>
+        <a className={`${glassLink} max-lg:hidden`} href={csvHref(slug, 'climbs.csv', { filter: filter ?? undefined, sort: sort.key, dir: sort.dir })} download>
           <RemixIcon name="download" className="size-5" />
           Download CSV
         </a>
@@ -382,7 +428,9 @@ function ClimbsTab({ slug, colors }: { slug: string; colors: SetterColor[] }) {
 export function ReportsScreen() {
   const { gym: slug } = useParams({ strict: false }) as { gym: string };
   const search = useSearch({ strict: false }) as { tab?: string; from?: string; to?: string };
-  const tab = TABS.some((t) => t.tab === search.tab) ? search.tab! : 'setters';
+  const phone = usePhone();
+  const tabs = phone ? TABS.filter((t) => PHONE_TABS.includes(t.tab)) : TABS;
+  const tab = tabs.some((t) => t.tab === search.tab) ? search.tab! : phone ? 'spread' : 'setters';
   const range = search.from && search.to ? { from: search.from, to: search.to } : null;
   const navigate = useNavigate();
   const setRange = (r: { from: string; to: string }) => void navigate({ to: '/setter/$gym/reports', params: { gym: slug }, search: { ...search, ...r }, replace: true });
@@ -395,7 +443,7 @@ export function ReportsScreen() {
     <SetterShell gym={shell} title={title}>
       <div className="flex min-w-0 flex-col gap-5 px-4 py-5 lg:max-w-[1100px] lg:px-8">
         <nav className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-wrap lg:px-0" aria-label="Reports">
-          {TABS.map((t) => (
+          {tabs.map((t) => (
             <Link
               key={t.tab}
               to="/setter/$gym/reports"
@@ -404,7 +452,7 @@ export function ReportsScreen() {
               replace
               activeOptions={{ exact: true, includeSearch: true }}
               aria-current={tab === t.tab ? 'page' : undefined}
-              className="vekt-glass inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-[15px] font-semibold active:!bg-[var(--gk-fill-press)] aria-[current=page]:!bg-[#F2F2F3] aria-[current=page]:!text-[#121214]"
+              className="vekt-glass inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-[15px] font-semibold active:!bg-[var(--gk-fill-press)] aria-[current=page]:!bg-fg aria-[current=page]:!text-[#121214]"
             >
               {t.label}
             </Link>

@@ -1,0 +1,948 @@
+// The setting day as the map (docs/plan/setter-map-board.md; the flow is round 4 A, owner 2026-12-15). Today's walls are
+// lit and each one's boulders sit in one row on its wall line, cut into sections. Tap a wall to open it: a long wall opens
+// close enough for every grade to read, on your section (else its start), and you drag along it. Under each section is
+// who holds it: tap "Open" to take it, "You" to give it back. Tap a boulder for its panel: grade buttons, colour taps and
+// Finished. Hold a boulder and drag it onto another to swap the two (useLift). Nothing is ever written in words on the board: a refused write shakes the chip and the day is read again. The
+// writes are the board's own routes (claim, release, take, pair, finished); the day re-reads itself every 4 s
+// (useSetterDay), so what one setter does shows on everyone's phone.
+import { useQueryClient } from '@tanstack/react-query';
+import { useMemo, useRef, useState } from 'react';
+import { projector } from '@vekt/geometry';
+import { SETTER_STATUS, SetterDaySchema, type SetterClimb, type SetterDay, type SetterFloor, type SetterRopes } from '@vekt/shared';
+import { pressFeedback } from '../../design/haptics';
+import { RemixIcon } from '../../design/remixIcons';
+import { toScreen } from '../../map/model';
+import { KEYS, SetterError, call } from '../api';
+import { kindOf } from '../apiRopes';
+import { NotReadyError, publishFinishedWall } from '../apiPublish';
+import { changePair, markFinished, swapClimbs } from '../apiSwaps';
+import { spotOnWall } from '../GradeDots';
+import { GymFloorMap, type Stood } from '../GymFloorMap';
+import type { Box } from '../gymFit';
+import { GradePanel } from './GradePanel';
+import { boardHex, finishedIn, initialsOf, isDark, sectionsOf, slotFor, spotKey, spotsOf, toGiveBack, trayColors, type DayWall, type Spot } from './mapSpots';
+import { fillFor, ON_ACCENT } from '../../climbsheet/zoneTint';
+import { liftTarget, useLift } from './useLift';
+import { Tile } from './Tile';
+import { readyToPublish, todayWalls, wallState, whiteboard } from './whiteboard';
+
+/** A chip's height on screen at its largest, px; it is 1.55 times as wide, as the climber map's marks are. */
+const SPOT_H = 20;
+const SPOT_W = Math.round(SPOT_H * 1.55);
+/** The narrowest chip an opened wall shows (r4: below it the wall opens on your section and you drag along). */
+const CHIP = 24;
+/** The map's own margin round a wall it frames (GymMap's PAD). */
+const PAD = 24;
+const SCREEN = '#121214';
+/** The rest of the gym, under a darker screen than the other setter maps': only today's walls (or the opened one) read. */
+const DIM = 0.78;
+/** Today's walls fill the map, clear of the gym bar at the top. */
+const FOCUS_INSET: [number, number, number, number] = [24, 96, 24, 110];
+/** An opened wall: framed clear of the gym bar and of the panel, with room under the boulders for the section labels. */
+const ZONE_INSET: [number, number, number, number] = [16, 110, 16, 250];
+/** Where section labels may sit: this far in from each edge (left, top, right, bottom). */
+const LABEL_CLEAR: [number, number, number, number] = [12, 128, 12, 96];
+/** The smallest chip drawn, px high: the narrowest chip an opened wall is framed for (CHIP wide), still big enough for "V13". */
+export const PILL_MIN_H = Math.round(CHIP / 1.55);
+
+/** What was tapped on a chip and isn't read back from the server yet: a draft grade, or a write on its way. */
+export type Local = { grade?: number | null; colorId?: string | null; done?: boolean };
+export type Shown = { grade: number | null; colorId: string | null; done: boolean };
+
+/** What a chip shows: the saved boulder, with anything tapped on it since over it. */
+export const shownOf = (s: Spot, local?: Local): Shown => ({
+  grade: local?.grade !== undefined ? local.grade : (s.climb?.grade ?? null),
+  colorId: local?.colorId !== undefined ? local.colorId : (s.climb?.colorId ?? null),
+  done: local?.done ?? (!!s.climb && s.climb.status >= SETTER_STATUS.COMPLETE),
+});
+
+/** Drops a chip's local values: those of one write (`mine`) once it is read back, unless newer ones were tapped since; all of them when `mine` is left out. */
+export function settleLocal(local: Record<string, Local>, k: string, mine?: Local): Record<string, Local> {
+  if (!(k in local) || (mine && local[k] !== mine)) return local;
+  const { [k]: _gone, ...rest } = local;
+  return rest;
+}
+
+/** A refusal from the server (or the board's own check before a write): the chip shakes and nothing is logged. */
+const refused = (e: unknown) => e instanceof SetterError || e instanceof NotReadyError;
+
+/** One write: on a refusal `onFail` (the chip shakes, its local values go), and either way the day is read again. No words. Anything that isn't a refusal is a bug: it is logged, and the chip still shakes. */
+export async function commit(work: () => Promise<void>, h: { onFail: () => void; refresh: () => Promise<unknown> }): Promise<void> {
+  try {
+    await work();
+  } catch (e) {
+    if (!refused(e)) console.error(e);
+    h.onFail();
+  }
+  await h.refresh().catch(() => undefined);
+}
+
+/**
+ * A chip's writes in a row. Each goes out at the boulder's version the setter saw when tapping, or, behind another write
+ * of the same chip, at the version that write left: a change someone else made meanwhile is refused as stale, never
+ * written over. Once one is refused, the chip's writes tapped before that are dropped.
+ */
+export type Chain = { epoch: number; pending: number; version: number | null };
+export type Ticket = { epoch: number; version: number | null | 'chain' };
+export const newChain = (): Chain => ({ epoch: 0, pending: 0, version: null });
+
+/** A tap on the chip: `seen` is the boulder's version on screen (null for an empty place). */
+export function ticketFor(c: Chain, seen: number | null): Ticket {
+  const t: Ticket = { epoch: c.epoch, version: c.pending > 0 ? 'chain' : seen };
+  c.pending++;
+  return t;
+}
+
+/** Runs one queued write: `work` gets the version to send and answers the version it leaves. */
+export async function runTicket(
+  c: Chain,
+  t: Ticket,
+  work: (version: number | null) => Promise<number | null>,
+  h: { onFail: () => void; refresh: () => Promise<unknown> },
+): Promise<'done' | 'failed' | 'dropped'> {
+  if (t.epoch !== c.epoch) return 'dropped';
+  const version = t.version === 'chain' ? c.version : t.version;
+  let failed = false;
+  await commit(
+    async () => {
+      c.version = await work(version);
+      c.pending--;
+    },
+    {
+      onFail: () => {
+        failed = true;
+        c.epoch++;
+        c.pending = 0;
+        h.onFail();
+      },
+      refresh: h.refresh,
+    },
+  );
+  return failed ? 'failed' : 'done';
+}
+
+/**
+ * One write of two chips (a swap): queued in both chips' chains. It is dropped if either chain was refused since it was
+ * queued (the other chain gets its place in line back); refused, both chains drop what was queued behind it.
+ */
+export async function runPair(
+  pair: readonly (readonly [Chain, Ticket])[],
+  work: (versions: (number | null)[]) => Promise<[number, number]>,
+  h: { onFail: () => void; refresh: () => Promise<unknown> },
+): Promise<'done' | 'failed' | 'dropped'> {
+  if (pair.some(([c, t]) => t.epoch !== c.epoch)) {
+    for (const [c, t] of pair) if (t.epoch === c.epoch) c.pending--;
+    return 'dropped';
+  }
+  const versions = pair.map(([c, t]) => (t.version === 'chain' ? c.version : t.version));
+  let failed = false;
+  await commit(
+    async () => {
+      const after = await work(versions);
+      pair.forEach(([c], i) => {
+        c.version = after[i]!;
+        c.pending--;
+      });
+    },
+    {
+      onFail: () => {
+        failed = true;
+        for (const [c] of pair) {
+          c.epoch++;
+          c.pending = 0;
+        }
+        h.onFail();
+      },
+      refresh: h.refresh,
+    },
+  );
+  return failed ? 'failed' : 'done';
+}
+
+/** Your next spot along the wall (after `from`, then round from the start) still missing a grade or a colour; null when there is none. */
+export function nextSpot(spots: Spot[], from: string, me: string, shown: (s: Spot) => Shown): string | null {
+  const i = spots.findIndex((s) => spotKey(s) === from);
+  const open = (s: Spot) => {
+    if (s.holder !== me || spotKey(s) === from) return false;
+    const sh = shown(s);
+    return sh.grade == null || sh.colorId == null;
+  };
+  const next = spots.slice(i + 1).find(open) ?? spots.slice(0, Math.max(0, i)).find(open);
+  return next ? spotKey(next) : null;
+}
+
+/**
+ * Whether section `n` of wall `w` holds a finished boulder, as the server last said or as tapped here and not written yet
+ * (`shown`): such a section is never given back (a give-back would clear its boulders' finished).
+ */
+export const holdsFinished = (w: DayWall, n: number, spots: Spot[], shown: (s: Spot) => Shown): boolean =>
+  finishedIn(w, n) || spots.some((s) => s.wallId === w.id && s.stretch === n && shown(s).done);
+
+/** A chip can be selected (its grade panel opened) only on a wall still being set; on a wall that is up, `k` gives way to nothing. */
+export const selectionOn = (w: DayWall | undefined, k: string | null): string | null => (w?.set?.status === 'pending' ? k : null);
+
+/** A boulder that can be swapped now: placed, on the open wall, on a set not yet up, and with no write or draft of its own on the way (`busy`). */
+export const swappableOn = (s: Spot, zone: string | null, w: DayWall | undefined, busy: boolean): boolean =>
+  !!s.climb && zone === s.wallId && w?.set?.status === 'pending' && !busy;
+
+/**
+ * Which of one wall's chips draw, by their heights on screen. There is one chip, the grade pill, and it draws only when it
+ * is big enough to carry its grade. On a wall that isn't opened that is all of the wall's chips or none (its pin speaks for
+ * it); on the opened wall, each one that fits.
+ */
+export function chipsDrawn(heights: number[], opened: boolean): boolean[] {
+  const fits = heights.map((h) => h >= PILL_MIN_H);
+  return opened || fits.every(Boolean) ? fits : fits.map(() => false);
+}
+
+/** A pill's face: the hold colour with its grade; a grade with no colour yet, light grey; nothing yet, a quiet empty pill (no text). */
+export function pillFace(hex: string | null, grade: number | null): { background: string; ink: string; edge: string | null; text: string | null } {
+  const text = grade == null ? null : `V${grade}`;
+  if (hex) return { background: hex, ink: isDark(hex) ? '#FFFFFF' : '#16141C', edge: isDark(hex) ? 'inset 0 0 0 1.5px rgb(255 255 255 / 0.6)' : null, text };
+  if (grade != null) return { background: '#D9D8DE', ink: '#16141C', edge: null, text };
+  return { background: 'rgb(255 255 255 / 0.09)', ink: '#16141C', edge: 'inset 0 0 0 1px rgb(255 255 255 / 0.22)', text: null };
+}
+
+/** The gym view's header: how many walls are lit today. */
+export const wallsText = (n: number): string => `${n} wall${n === 1 ? '' : 's'}`;
+
+type Section = ReturnType<typeof sectionsOf>[number];
+type At = { x: number; y: number; h: number };
+
+/** A wall's section labels (by each section's boulders: You, Open or the holder's initials) and the dividers between sections, on screen. */
+export function sectionMarks(sections: Section[], at: (s: Spot) => At, me: string, initials: (id: string) => string) {
+  const labels = sections.map((sec) => {
+    const [a, b] = [at(sec.from), at(sec.to)];
+    const kind = sec.holder === null ? ('open' as const) : sec.holder === me ? ('you' as const) : ('them' as const);
+    // Below the boulders on a wall that runs across the screen, beside them on one that runs down it.
+    const [dx, dy] = [b.x - a.x, b.y - a.y];
+    const len = Math.hypot(dx, dy);
+    let [nx, ny] = len > 0 ? [-dy / len, dx / len] : [0, 1];
+    if (Math.abs(dy) > Math.abs(dx) ? nx < 0 : ny < 0) [nx, ny] = [-nx, -ny];
+    const h = Math.max(a.h, b.h);
+    const off = Math.abs(ny) * (h / 2 + 14) + Math.abs(nx) * (h * 0.78 + 26);
+    return { n: sec.n, x: (a.x + b.x) / 2 + nx * off, y: (a.y + b.y) / 2 + ny * off, kind, text: kind === 'open' ? 'Open' : kind === 'you' ? 'You' : initials(sec.holder!) };
+  });
+  // Across the wall line, halfway between the two neighbouring boulders, long enough to cross them.
+  const dividers = sections.slice(1).map((sec, i) => {
+    const [p, c] = [at(sections[i]!.to), at(sec.from)];
+    const [dx, dy] = [c.x - p.x, c.y - p.y];
+    const d = Math.hypot(dx, dy) || 1;
+    const h = Math.max(p.h, c.h);
+    const len = Math.abs(dy / d) * h * (SPOT_W / SPOT_H) + Math.abs(dx / d) * h + 8;
+    return { x: (p.x + c.x) / 2, y: (p.y + c.y) / 2, deg: (Math.atan2(dy, dx) * 180) / Math.PI + 90, len };
+  });
+  return { labels, dividers };
+}
+
+/**
+ * Where an opened wall is framed: the longest run of spots around `anchor` (your section, else the wall's start) that fits
+ * the frame at the zoom where its closest two chips have room to be 24 px wide (`atLeast`, px per projected unit); the
+ * whole wall when it fits. `at` places a spot as the map draws it, before the zoom; `size` is the frame's width and height
+ * in px. Null for a wall of one spot.
+ */
+export function frameOf(spots: Spot[], anchor: string[], at: (s: Spot) => [number, number], size: [number, number]): { points: [number, number][]; atLeast: number } | null {
+  if (spots.length < 2) return null;
+  const P = spots.map(at);
+  // The zoom a run of spots needs: its closest two neighbours get 27 px of room (a 24 px chip and a gap).
+  const need = (a: number, b: number) => {
+    let gap = Infinity;
+    for (let i = a + 1; i <= b; i++) gap = Math.min(gap, Math.max(Math.abs(P[i]![0] - P[i - 1]![0]), Math.abs(P[i]![1] - P[i - 1]![1]) * (SPOT_W / SPOT_H)));
+    return gap > 0 && gap < Infinity ? (CHIP + 3) / gap : Infinity;
+  };
+  const [W, H] = [size[0] - 2 * PAD, size[1] - 2 * PAD];
+  const fits = (a: number, b: number) => {
+    const k = need(a, b);
+    const run = P.slice(a, b + 1);
+    const xs = run.map((p) => p[0]);
+    const ys = run.map((p) => p[1]);
+    return k < Infinity && (Math.max(...xs) - Math.min(...xs)) * k <= W && (Math.max(...ys) - Math.min(...ys)) * k <= H;
+  };
+  const idx = anchor.map((k) => spots.findIndex((s) => spotKey(s) === k)).filter((i) => i >= 0);
+  let [a, b] = idx.length ? [Math.min(...idx), Math.max(...idx)] : [0, 0];
+  if (a === b) [a, b] = b + 1 < P.length ? [a, b + 1] : [a - 1, b];
+  // Grow the run along the wall while it still fits at the zoom it needs (a tight pair further on stays out of frame).
+  for (let grew = true; grew; ) {
+    grew = false;
+    if (b + 1 < P.length && fits(a, b + 1)) [b, grew] = [b + 1, true];
+    if (a > 0 && fits(a - 1, b)) [a, grew] = [a - 1, true];
+  }
+  const atLeast = need(a, b);
+  if (atLeast === Infinity) return null;
+  return { points: spots.slice(a, b + 1).map((s) => s.at), atLeast };
+}
+
+const secKey = (wallId: string, n: number) => `sec:${wallId}:${n}`;
+/** Names show alone on the board (no date or age lines), and a tap on one opens its wall. */
+/** Over plan, in the amber the mock-up uses. */
+const AMBER = '#FFB020';
+
+/**
+ * What a wall's pin says beside its name, one thing at a time: up (published today) over ready to publish over your own
+ * progress over sections nobody has taken. A wall with none of these says nothing.
+ */
+export function pinText(s: ReturnType<typeof wallState>, up: boolean): string {
+  if (up) return 'up';
+  if (s.ready) return 'ready';
+  if (s.mine) return `you · ${s.finished}/${s.total} ✓`;
+  return s.open > 0 ? `${s.open} open` : '';
+}
+
+/** The publish tile's wall: the focused wall when every boulder on it is finished and no boulder is selected. */
+export const publishTileFor = (w: DayWall | undefined, selected: string | null): { setId: string; n: number } | null =>
+  w && !selected && readyToPublish(w) ? { setId: w.set!.id, n: wallState(w, '').total } : null;
+
+/**
+ * One press of the publish tile. Up: `onUp` (back to the gym). Refused for any reason: `onFail` (the tile shakes). Either way
+ * the day is read again, and a wall that is no longer ready loses its tile there.
+ */
+export const pressPublish = (setId: string, h: { publish?: (id: string) => Promise<unknown>; onUp: () => void; onFail: () => void; refresh: () => Promise<unknown> }) =>
+  commit(
+    async () => {
+      await (h.publish ?? publishFinishedWall)(setId);
+      h.onUp();
+    },
+    { onFail: h.onFail, refresh: h.refresh },
+  );
+
+/** Publish this wall: its name and count, a check, filled in the wall's colour. */
+export function PublishTile({ slug, name, n, busy, shaking, onPress }: { slug: string; name: string; n: number; busy: boolean; shaking: boolean; onPress: () => void }) {
+  return (
+    <Tile fill={fillFor(slug, name)} ink={ON_ACCENT} attr="data-publish-tile" busy={busy} shaking={shaking} onPress={onPress}>
+      <RemixIcon name="check" className="size-[20px]" />
+      {`Publish ${name} · ${n}`}
+    </Tile>
+  );
+}
+
+type Props = { slug: string; day: SetterDay; floor: SetterFloor; ropes?: SetterRopes };
+
+export function MapBoard({ slug, day, floor, ropes }: Props) {
+  const qc = useQueryClient();
+  const key = KEYS.day(slug, day.date);
+  const me = day.me;
+  const [selected, setSelected] = useState<string | null>(null);
+  /** The wall that's open: the camera closes in on it and lights it alone. */
+  const [zone, setZone] = useState<string | null>(null);
+  /** The part of the open wall to frame, and how close (frameOf). */
+  const [frame, setFrame] = useState<ReturnType<typeof frameOf>>(null);
+  const [local, setLocal] = useState<Record<string, Local>>({});
+  const [shaking, setShaking] = useState<string[]>([]);
+  const [pop, setPop] = useState<string | null>(null);
+  /** Two boulders just swapped: each slides in from the other's place (`d`: b's place less a's, px). */
+  const [flip, setFlip] = useState<{ a: string; b: string; d: [number, number] } | null>(null);
+  const [inFlight, setInFlight] = useState(0);
+  const [publishing, setPublishing] = useState(false);
+  const [publishShake, setPublishShake] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  /** The map's pan, for a lifted boulder near the edge. */
+  const pan = useRef<((dx: number, dy: number) => [number, number]) | null>(null);
+  /** Writes go out one after another. */
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  /** Where the map last drew each spot (before the zoom) and its size, for framing a wall. */
+  const seen = useRef<{ at: (s: Spot) => [number, number]; size: [number, number] } | null>(null);
+
+  const isRope = (id: string) => kindOf(ropes, id) === 'rope';
+  const walls: DayWall[] = useMemo(() => day.walls.filter((w) => w.set), [day.walls]);
+  const wallIds = walls.map((w) => w.id).join(' ');
+  const lit = useMemo(() => new Set(wallIds.split(' ').filter(Boolean)), [wallIds]);
+  // Today's walls by the names the day gives them; the floor keeps only what the map needs.
+  const boardFloor = useMemo(() => {
+    const named = new Map(walls.map((w) => [w.id, w.name]));
+    return { ...floor, walls: floor.walls.map((w) => (named.has(w.id) ? { ...w, name: named.get(w.id)! } : w)) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the walls' names, not each poll's new array
+  }, [floor, walls.map((w) => `${w.id}:${w.name}`).join(' ')]);
+  const colors = useMemo(() => new Map(day.colors.map((c) => [c.id, c])), [day.colors]);
+  const tray = useMemo(() => {
+    const t = trayColors(day.colors);
+    return [...t.warm, ...t.rest];
+  }, [day.colors]);
+  const board = useMemo(() => whiteboard(day, isRope), [day, ropes]); // eslint-disable-line react-hooks/exhaustive-deps
+  const upCount = day.walls.filter((w) => !isRope(w.id) && w.set?.status === 'current').length;
+  const todayCount = todayWalls(day, isRope).length + upCount;
+  /** The status tag beside a wall's name on the gym view: ringed in the wall's colour when ready, filled in it when up. */
+  const pinTag = (id: string) => {
+    const w = wallOf(id);
+    if (zone || !w?.set || isRope(id)) return null;
+    const up = w.set.status === 'current';
+    const text = pinText(wallState(w, me), up);
+    if (!text) return null;
+    const kind = up ? 'up' : text === 'ready' ? 'ready' : text.startsWith('you') ? 'mine' : 'open';
+    const fill = fillFor(slug, w.name);
+    return {
+      chars: text.length + 1,
+      node: (
+        <span
+          data-pin={kind}
+          className="ml-1 rounded-full px-[6px] py-[1px] text-[11px] font-medium"
+          style={{
+            textShadow: 'none',
+            color: up ? ON_ACCENT : kind === 'open' ? '#46454C' : '#121214',
+            background: up ? fill : undefined,
+            boxShadow: kind === 'ready' ? `inset 0 0 0 1.5px ${fill}` : undefined,
+          }}
+        >
+          {text}
+        </span>
+      ),
+    };
+  };
+  const nameOf = (id: string) => day.names[id] ?? 'Someone';
+
+  const lines = useMemo(() => new Map(floor.walls.map((w) => [w.id, w.polyline as [number, number][]])), [floor.walls]);
+  const spots = useMemo(() => new Map(walls.map((w) => [w.id, spotsOf(w, lines.get(w.id) ?? [])])), [walls, lines]);
+  const byKey = useMemo(() => new Map([...spots.values()].flat().map((s) => [spotKey(s), s])), [spots]);
+  const wallOf = (id: string) => walls.find((w) => w.id === id);
+  // A wall published while its panel was open closes the panel: an up wall takes no writes.
+  const sel = (() => {
+    const s = selected ? byKey.get(selected) : undefined;
+    return s && selectionOn(wallOf(s.wallId), selected) ? s : null;
+  })();
+  const selKey = sel ? spotKey(sel) : null;
+  const holdsAny = walls.some((w) => w.set?.status === 'pending' && w.stretches.some((s) => s.staffId === me));
+  const shown = (s: Spot) => shownOf(s, local[spotKey(s)]);
+
+  const shake = (k: string) => {
+    setShaking((list) => [...list, k]);
+    setTimeout(() => setShaking((list) => list.filter((x) => x !== k)), 400);
+  };
+  /** One write that answers with the day: the day is put in place at once (no wait for the next poll). */
+  const writeDay = async (method: 'POST' | 'PUT', path: string, body: unknown = {}): Promise<SetterDay> => {
+    await qc.cancelQueries({ queryKey: key });
+    const fresh = SetterDaySchema.parse(await call(method, path, body));
+    await qc.cancelQueries({ queryKey: key });
+    qc.setQueryData(key, fresh);
+    return fresh;
+  };
+  const refresh = () => qc.invalidateQueries({ queryKey: key });
+  /** The boulder on spot `k` as the day stands now (after the writes before this one). */
+  const climbAt = (d: SetterDay, k: string): { w: DayWall | undefined; climb: SetterClimb | null } => {
+    const [wallId, stretch, pos] = k.split('|');
+    const w = d.walls.find((x) => x.id === wallId);
+    return { w, climb: w?.set?.climbs.find((c) => !c.stripped && c.stretch === Number(stretch) && c.pos === Number(pos)) ?? null };
+  };
+  const now = (k: string) => climbAt(qc.getQueryData<SetterDay>(key) ?? day, k);
+  /** Queues a section's write (take or give back): `k` shakes if it is refused. */
+  const run = (k: string, work: () => Promise<void>) => {
+    setInFlight((n) => n + 1);
+    queue.current = queue.current.then(async () => {
+      await commit(work, { onFail: () => shake(k), refresh });
+      setInFlight((n) => n - 1);
+    });
+  };
+  /** Each chip's writes in a row (Chain). */
+  const chains = useRef(new Map<string, Chain>());
+  /** Queues a write of chip `k`'s boulder at the version on screen now; `mine` are the chip's local values it writes, cleared once read back. */
+  const write = (k: string, work: (version: number | null) => Promise<number | null>, mine: Local) => {
+    let c = chains.current.get(k);
+    if (!c) chains.current.set(k, (c = newChain()));
+    const chain = c;
+    const ticket = ticketFor(chain, now(k).climb?.version ?? null);
+    setInFlight((n) => n + 1);
+    queue.current = queue.current.then(async () => {
+      const outcome = await runTicket(chain, ticket, work, {
+        onFail: () => {
+          setLocal((l) => settleLocal(l, k));
+          shake(k);
+        },
+        refresh,
+      });
+      if (outcome === 'done') setLocal((l) => settleLocal(l, k, mine));
+      setInFlight((n) => n - 1);
+    });
+  };
+
+  /** Frames wall `id` on stretch `n`, else the first you hold there, else its start. */
+  const frameFor = (id: string, n?: number) => {
+    const w = wallOf(id);
+    const list = spots.get(id) ?? [];
+    if (!w || !seen.current) return null;
+    const held = [...w.stretches].sort((a, b) => a.n - b.n).find((s) => s.staffId === me)?.n;
+    const on = n ?? held ?? list[0]?.stretch;
+    const { at, size } = seen.current;
+    const [l, t, r, b] = ZONE_INSET;
+    return frameOf(list, list.filter((s) => s.stretch === on).map(spotKey), (s) => at(s), [size[0] - l - r, size[1] - t - b]);
+  };
+  const openWall = (id: string, select: string | null) => {
+    setZone(id);
+    setFrame(frameFor(id));
+    setSelected(selectionOn(wallOf(id), select));
+  };
+  /** Your first spot on the wall still missing a grade or a colour. */
+  const firstOpen = (id: string) => (spots.get(id) ?? []).find((s) => s.holder === me && (shown(s).grade == null || shown(s).colorId == null));
+
+  /** A section going back to the pool takes its chips' drafts with it. */
+  const forget = (wallId: string, n: number) =>
+    setLocal((l) => Object.fromEntries(Object.entries(l).filter(([k]) => !k.startsWith(`${wallId}|${n}|`))));
+
+  const take = (w: DayWall, n: number) => {
+    pressFeedback('tick');
+    if (zone !== w.id) {
+      setZone(w.id);
+      setFrame(frameFor(w.id, n));
+    }
+    run(secKey(w.id, n), async () => {
+      const fresh = await writeDay('POST', `/sets/${w.set!.id}/stretches/${n}/claim`);
+      setSelected(spotKey({ wallId: w.id, stretch: n, pos: 0 }));
+      // Taking a second section gives back the one you had, unless something in it is finished: if a boulder there was
+      // finished since the day was read, the server keeps the section (has_finished) and so does the board.
+      for (const r of toGiveBack(fresh, me, { wallId: w.id, n })) {
+        try {
+          await writeDay('POST', `/sets/${r.setId}/stretches/${r.n}/release`, { unlessFinished: true });
+        } catch (e) {
+          if (e instanceof SetterError && e.code === 'has_finished') continue;
+          throw e;
+        }
+        const gone = fresh.walls.find((x) => x.set?.id === r.setId);
+        if (gone) forget(gone.id, r.n);
+      }
+    });
+  };
+  const giveBack = (w: DayWall, n: number) => {
+    pressFeedback('tick');
+    setSelected((k) => (k?.startsWith(`${w.id}|${n}|`) ? null : k));
+    forget(w.id, n);
+    run(secKey(w.id, n), async () => {
+      // A boulder in it finished by a write ahead in the queue, or by a re-read since the tap: kept.
+      const cur = (qc.getQueryData<SetterDay>(key) ?? day).walls.find((x) => x.id === w.id);
+      if (cur && finishedIn(cur, n)) throw new SetterError(409, 'has_finished');
+      // The server keeps it too when someone else finished a boulder in it that this board hasn't read yet.
+      await writeDay('POST', `/sets/${w.set!.id}/stretches/${n}/release`, { unlessFinished: true });
+    });
+  };
+  const tapSection = (wallId: string, n: number) => {
+    const w = wallOf(wallId);
+    if (w?.set?.status !== 'pending') return;
+    const holder = w.stretches.find((s) => s.n === n)?.staffId ?? null;
+    if (holder === null) return take(w, n);
+    if (holder !== me) return;
+    if (holdsFinished(w, n, spots.get(wallId) ?? [], shown)) return shake(secKey(wallId, n));
+    giveBack(w, n);
+  };
+
+  const tapSpot = (k: string) => {
+    const s = byKey.get(k);
+    // The release of a lift reaches the map as a tap on the boulder: it opens nothing.
+    if (!s || lift.dropped()) return;
+    // On the whole gym a chip only opens its wall (a stray tap there never takes or gives back a section).
+    if (zone !== s.wallId) {
+      pressFeedback('tick');
+      const first = firstOpen(s.wallId);
+      return openWall(s.wallId, s.climb || s.holder === me ? k : first ? spotKey(first) : null);
+    }
+    // On a wall that is up nothing is selected or written.
+    if (!selectionOn(wallOf(s.wallId), k)) return;
+    // A boulder place in an open section: the tap takes the section.
+    if (!s.climb && s.holder === null) return tapSection(s.wallId, s.stretch);
+    // Someone else's empty place has nothing to change.
+    if (!s.climb && s.holder !== me) return;
+    pressFeedback('tick');
+    setSelected(selected === k ? null : k);
+  };
+
+  const onWall = (raw: string) => {
+    if (raw.startsWith('sec:')) {
+      const at = raw.lastIndexOf(':');
+      return tapSection(raw.slice(4, at), Number(raw.slice(at + 1)));
+    }
+    const id = raw.replace(/^name:/, '');
+    if (!lit.has(id)) {
+      setSelected(null);
+      return setZone(null);
+    }
+    if (zone === id) return setSelected(null);
+    pressFeedback('tick');
+    const first = firstOpen(id);
+    openWall(id, first ? spotKey(first) : null);
+  };
+
+  /** Writes spot `k`'s grade and colour (`mine`): an empty place takes a slot of the plan first (slotFor its grade). */
+  const writePair = (k: string, mine: Local) =>
+    write(
+      k,
+      async (version) => {
+        let { w, climb } = now(k);
+        if (version === null) {
+          // An empty place when tapped: if a boulder has landed there since, that tap was about something else.
+          if (climb) throw new SetterError(409, 'placed_meanwhile');
+          if (!w || mine.colorId == null) return null;
+          const slot = slotFor(w, mine.grade ?? null);
+          if (!slot) throw new SetterError(409, 'nothing_left');
+          const [, stretch, pos] = k.split('|').map(Number);
+          climb = climbAt(await writeDay('POST', `/climbs/${slot.id}/take`, { stretch, pos, tag: null }), k).climb;
+          if (!climb) throw new SetterError(409, 'not_placed');
+          version = climb.version;
+        } else if (!climb) throw new SetterError(409, 'stale');
+        const colorId = mine.colorId ?? climb.colorId;
+        if (colorId == null) return version;
+        return (await changePair(climb.id, { version, colorId, grade: mine.grade !== undefined ? mine.grade : climb.grade })).version;
+      },
+      mine,
+    );
+
+  const pickGrade = (g: number) => {
+    if (!sel) return;
+    const k = spotKey(sel);
+    pressFeedback('tick');
+    const mine: Local = { ...local[k], grade: g };
+    setLocal((l) => ({ ...l, [k]: mine }));
+    // Before the boulder has a colour the grade is only a draft: a pair is written with both.
+    if (shownOf(sel, local[k]).colorId != null) writePair(k, mine);
+  };
+  const pickColour = (colorId: string) => {
+    if (!sel) return;
+    const k = spotKey(sel);
+    pressFeedback('tick');
+    const mine: Local = { ...local[k], colorId };
+    setLocal((l) => ({ ...l, [k]: mine }));
+    writePair(k, mine);
+    if (sel.holder !== me) return;
+    const next = nextSpot(spots.get(sel.wallId) ?? [], k, me, (s) => shownOf(s, spotKey(s) === k ? mine : local[spotKey(s)]));
+    if (next) setSelected(next);
+  };
+  const finish = () => {
+    if (!sel) return;
+    const k = spotKey(sel);
+    const mine: Local = { ...local[k], done: !shownOf(sel, local[k]).done };
+    setLocal((l) => ({ ...l, [k]: mine }));
+    if (mine.done) {
+      pressFeedback('commit');
+      setPop(k);
+      setTimeout(() => setPop((p) => (p === k ? null : p)), 600);
+      setSelected(null);
+    }
+    write(
+      k,
+      async (version) => {
+        const { climb } = now(k);
+        if (!climb || version === null) throw new SetterError(409, 'stale');
+        return (await markFinished(climb.id, { version, finished: !!mine.done })).version;
+      },
+      mine,
+    );
+  };
+
+  /** A boulder that can be swapped now: placed on the open wall of a set not yet up, with no write of its own on the way and no draft on it. */
+  const swappable = (s: Spot) => swappableOn(s, zone, wallOf(s.wallId), !!chains.current.get(spotKey(s))?.pending || !!local[spotKey(s)]);
+  /** Swaps boulders `a` and `b` (grade, colour and finished) in one write; they slide into each other's places. */
+  const swap = (a: string, b: string) => {
+    const [sa, sb] = [byKey.get(a), byKey.get(b)];
+    if (!sa || !sb || !swappable(sa) || !swappable(sb)) return;
+    const centre = (k: string): [number, number] => {
+      const el = root.current?.querySelector<HTMLElement>(`[data-spot="${k}"]`);
+      return el ? [el.offsetLeft + el.offsetWidth / 2, el.offsetTop + el.offsetHeight / 2] : [0, 0];
+    };
+    const [ca, cb] = [centre(a), centre(b)];
+    const [sha, shb] = [shown(sa), shown(sb)];
+    const mineA: Local = { grade: shb.grade, colorId: shb.colorId, done: shb.done };
+    const mineB: Local = { grade: sha.grade, colorId: sha.colorId, done: sha.done };
+    pressFeedback('tick');
+    setLocal((l) => ({ ...l, [a]: mineA, [b]: mineB }));
+    setFlip({ a, b, d: [cb[0] - ca[0], cb[1] - ca[1]] });
+    setTimeout(() => setFlip((f) => (f?.a === a && f.b === b ? null : f)), 650);
+    const pair = [a, b].map((k) => {
+      let c = chains.current.get(k);
+      if (!c) chains.current.set(k, (c = newChain()));
+      return [c, ticketFor(c, now(k).climb?.version ?? null)] as const;
+    });
+    setInFlight((n) => n + 1);
+    queue.current = queue.current.then(async () => {
+      const outcome = await runPair(
+        pair,
+        async ([va, vb]) => {
+          const [x, y] = [now(a).climb, now(b).climb];
+          if (!x || !y || va == null || vb == null) throw new SetterError(409, 'stale');
+          const r = await swapClimbs({ a: { id: x.id, version: va }, b: { id: y.id, version: vb }, what: 'all' });
+          return [r.a.version, r.b.version];
+        },
+        {
+          onFail: () => {
+            // The slide gives way to the shake (both are animations on the chip).
+            setFlip(null);
+            setLocal((l) => settleLocal(settleLocal(l, a), b));
+            shake(a);
+            shake(b);
+          },
+          refresh,
+        },
+      );
+      if (outcome !== 'failed') setLocal((l) => settleLocal(settleLocal(l, a, mineA), b, mineB));
+      setInFlight((n) => n - 1);
+    });
+  };
+  const lift = useLift({
+    hold: 320,
+    slop: 8,
+    onDrop: swap,
+    // Empty places, open sections and boulders with no grade stay put.
+    canLift: (k) => {
+      const s = byKey.get(k);
+      return !!s && swappable(s) && shown(s).grade != null;
+    },
+    onLift: () => setSelected(null),
+    targetAt: ([x, y], self, home) => {
+      const els = root.current?.querySelectorAll<HTMLElement>('[data-swap-ok]') ?? [];
+      const chips = [...els].map((el) => {
+        // The lifted chip counts at its own place, not under the finger.
+        if (el.dataset.spot === self) return { key: self, x: home[0], y: home[1], w: el.offsetWidth };
+        const r = el.getBoundingClientRect();
+        return { key: el.dataset.spot!, x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width };
+      });
+      return liftTarget({ x, y }, chips, self);
+    },
+    edge: { box: () => root.current?.getBoundingClientRect() ?? null, panBy: (dx, dy) => pan.current?.(dx, dy) ?? [0, 0] },
+  });
+
+  const layer = (o: { view: Parameters<typeof toScreen>[0]; angle: number; size: [number, number] }, stood: Stood[]) => {
+    const proj = projector({ angle: o.angle });
+    const heights = new Map(stood.map(({ wall, height }) => [wall.id, { parts: wall.parts, height }]));
+    seen.current = {
+      size: o.size,
+      at: (s) => {
+        const w = heights.get(s.wallId);
+        return proj(...spotOnWall(s.at, w?.parts, w?.height ?? 0));
+      },
+    };
+    const placed: { s: Spot; x: number; y: number }[] = [];
+    for (const { wall, height } of stood) {
+      for (const s of spots.get(wall.id) ?? []) {
+        const [x, y, z] = spotOnWall(s.at, wall.parts, height);
+        const [sx, sy] = toScreen(o.view, proj(x, y, z));
+        placed.push({ s, x: sx, y: sy });
+      }
+    }
+    // Each chip as big as the room to its neighbours on the wall allows, so grades read wherever the wall is close enough.
+    const room = new Map<string, number>();
+    for (let i = 1; i < placed.length; i++) {
+      const [a, b] = [placed[i - 1]!, placed[i]!];
+      if (a.s.wallId !== b.s.wallId) continue;
+      const gap = Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y) * (SPOT_W / SPOT_H));
+      for (const k of [spotKey(a.s), spotKey(b.s)]) room.set(k, Math.min(room.get(k) ?? Infinity, gap));
+    }
+    const sizeOf = (s: Spot): [number, number] => {
+      const k = spotKey(s);
+      // The selected chip, and the one held up to swap (its selection drops when it lifts), keep their full size.
+      const w = k === selKey || k === lift.lifted ? SPOT_W : Math.max(0, Math.min(SPOT_W, Math.floor((room.get(k) ?? Infinity) - 3)));
+      return w >= SPOT_W ? [SPOT_W, SPOT_H] : [w, Math.round(w / 1.55)];
+    };
+    // With a wall opened only its chips draw; on the gym view, today's walls whose chips are big enough for their grades.
+    const drawn = [...new Set(placed.map((p) => p.s.wallId))].flatMap((id) => {
+      if (zone && id !== zone) return [];
+      const row = placed.filter((p) => p.s.wallId === id);
+      const on = chipsDrawn(row.map((p) => sizeOf(p.s)[1]), id === zone);
+      // A held chip never disappears under the finger, whatever the zoom.
+      return row.filter((p, i) => on[i] || spotKey(p.s) === lift.lifted);
+    });
+    const at = new Map(placed.map(({ s, x, y }) => [spotKey(s), { x, y, h: sizeOf(s)[1] }]));
+    const open = zone ? wallOf(zone) : undefined;
+    const all = open?.set?.status === 'pending' ? sectionMarks(sectionsOf(open, spots.get(open.id) ?? []), (s) => at.get(spotKey(s))!, me, (id) => initialsOf(nameOf(id))) : { labels: [], dividers: [] };
+    // Labels stay clear of the gym bar and the map's corner buttons at the top, and of the nav at the bottom.
+    const [left, top, right, bottom] = LABEL_CLEAR;
+    const marks = { ...all, labels: all.labels.filter((l) => l.x > left && l.x < o.size[0] - right && l.y > top && l.y < o.size[1] - bottom) };
+    const LABEL_H = 20;
+    const labelW = (text: string) => Math.max(32, text.length * 7 + 16);
+    const taken: Box[] = [
+      ...drawn.map(({ s, x, y }): Box => {
+        const [w, h] = sizeOf(s);
+        return [x - w / 2, y - h / 2, w, h];
+      }),
+      ...marks.labels.map((l): Box => [l.x - labelW(l.text) / 2, l.y - LABEL_H / 2, labelW(l.text), LABEL_H]),
+    ];
+    const node = (
+      <div className="pointer-events-none absolute inset-0" style={{ zIndex: lift.lifted ? 8 : 4 }}>
+        {marks.dividers.map((d, i) => (
+          <div
+            key={i}
+            data-section-divider
+            aria-hidden="true"
+            className="absolute border-t-[1.2px] border-dashed border-white/[0.28]"
+            style={{ left: d.x - d.len / 2, top: d.y, width: d.len, transform: `rotate(${d.deg}deg)` }}
+          />
+        ))}
+        {drawn.map(({ s, x, y }) => {
+          const k = spotKey(s);
+          const sh = shown(s);
+          const col = sh.colorId ? colors.get(sh.colorId) : undefined;
+          const face = pillFace(col ? boardHex(col) : null, sh.grade);
+          const mine = s.holder === me;
+          const on = k === selKey;
+          const openSec = !s.climb && s.holder === null;
+          const [w, h] = sizeOf(s);
+          const ring = on ? `0 0 0 2px ${SCREEN}, 0 0 0 4.4px #FFFFFF` : mine ? `0 0 0 2px ${SCREEN}, 0 0 0 3.2px rgb(255 255 255 / 0.5)` : null;
+          const up = lift.lifted === k;
+          const over = lift.over === k;
+          const fl = flip?.a === k ? flip.d : flip?.b === k ? ([-flip.d[0], -flip.d[1]] as const) : null;
+          return (
+            <div
+              key={k}
+              {...lift.handlers(k)}
+              data-spot={k}
+              data-chip-wall={s.wallId}
+              data-climb-id={k}
+              data-spot-mine={mine || undefined}
+              data-spot-open={!s.climb || undefined}
+              data-section-open={openSec || undefined}
+              data-spot-selected={on || undefined}
+              data-spot-grade={sh.grade ?? undefined}
+              data-spot-colour={col?.name ?? undefined}
+              data-spot-done={sh.done || undefined}
+              data-spot-w={w}
+              data-swap-ok={(lift.lifted && swappable(s)) || undefined}
+              data-lifted={up || undefined}
+              data-lift-over={over || undefined}
+              aria-hidden="true"
+              className={`pointer-events-auto absolute grid cursor-pointer place-items-center leading-none font-semibold tabular-nums transition-transform duration-300 ${shaking.includes(k) ? 'vekt-shake' : ''} ${fl ? 'vekt-flip' : ''}`}
+              style={{
+                ...(fl && { ['--fx' as string]: `${fl[0]}px`, ['--fy' as string]: `${fl[1]}px` }),
+                left: x - w / 2,
+                top: y - h / 2,
+                width: w,
+                height: h,
+                borderRadius: Math.round(h * 0.35),
+                fontSize: Math.round(h * 0.55),
+                // Lifted: drawn on top, a size up with a shadow; useLift moves it under the finger.
+                transform: up ? 'scale(1.3)' : on ? 'scale(1.22)' : undefined,
+                transition: up ? 'none' : undefined,
+                filter: up ? 'drop-shadow(0 8px 10px rgb(0 0 0 / 0.6))' : undefined,
+                cursor: up ? 'grabbing' : undefined,
+                zIndex: up ? 10 : on ? 3 : mine ? 2 : 1,
+                // Wide enough to show round the lifted boulder (1.3 times this one) when it sits right on top.
+                outline: over ? '2px solid #FFFFFF' : undefined,
+                outlineOffset: over ? 6 : undefined,
+                touchAction: 'none',
+                WebkitTouchCallout: 'none',
+                background: face.background,
+                color: face.ink,
+                boxShadow: [face.edge, ring].filter(Boolean).join(', ') || undefined,
+              }}
+            >
+              {face.text}
+              {sh.done && (
+                <span data-tick className={`absolute -top-[5px] -right-[5px] grid size-[12px] place-items-center rounded-full bg-[#F2F2F3] text-[#121214] ${pop === k ? 'vekt-pop' : ''}`} style={{ boxShadow: `0 0 0 1px ${SCREEN}` }}>
+                  <RemixIcon name="check" className="size-[10px]" />
+                </span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    );
+    // The section labels over the boulders, so a tap on "You" or "Open" never lands on one.
+    const labels = (
+      <div className="pointer-events-none absolute inset-0" style={{ zIndex: 7 }}>
+        {open &&
+          marks.labels.map((l) => (
+            <div
+              key={l.n}
+              data-wall-id={secKey(open.id, l.n)}
+              data-section={l.kind}
+              aria-hidden="true"
+              className={`pointer-events-auto absolute grid h-[20px] -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full px-2 text-[11.5px] leading-none font-medium whitespace-nowrap ${l.kind === 'you' ? 'bg-[#F2F2F3] text-[#121214]' : l.kind === 'them' ? 'bg-white/[0.14] text-[#E8E7EC]' : 'border-[1.1px] border-dashed border-white/55 text-[#E8E7EC]'} ${l.kind === 'open' && !holdsAny ? 'vekt-breathe' : ''} ${shaking.includes(secKey(open.id, l.n)) ? 'vekt-shake' : ''}`}
+              style={{ left: l.x, top: l.y, minWidth: 32 }}
+            >
+              {l.text}
+            </div>
+          ))}
+      </div>
+    );
+    return {
+      node: (
+        <>
+          {node}
+          {labels}
+        </>
+      ),
+      taken,
+    };
+  };
+
+  const tile = publishTileFor(zone ? wallOf(zone) : undefined, selKey);
+  /** Publishes the open wall alone. Up, the board goes back to the gym; refused (not_ready or anything else), the tile shakes and the day is read again. */
+  const publish = async () => {
+    if (!tile || publishing || inFlight > 0) return;
+    setPublishing(true);
+    pressFeedback('commit');
+    await pressPublish(tile.setId, {
+      onUp: () => {
+        setZone(null);
+        setFrame(null);
+        setSelected(null);
+      },
+      onFail: () => {
+        setPublishShake(true);
+        setTimeout(() => setPublishShake(false), 400);
+      },
+      refresh,
+    });
+    setPublishing(false);
+  };
+
+  const selClimb = sel?.climb ?? null;
+  const selLocal = sel ? local[spotKey(sel)] : undefined;
+  const selShown = sel ? shownOf(sel, selLocal) : null;
+  const panelClimb: SetterClimb | null =
+    selClimb && selShown
+      ? { ...selClimb, grade: selShown.grade, colorId: selShown.colorId, status: selLocal?.done === undefined ? selClimb.status : selShown.done ? SETTER_STATUS.COMPLETE : SETTER_STATUS.NOT_SET }
+      : null;
+
+  return (
+    <div ref={root} className="relative h-full" data-map-board>
+      {!zone && (
+        <p data-day-head className="pointer-events-none absolute inset-x-0 top-[14px] z-[4] m-0 text-center text-[17px] leading-[1.25] font-semibold" style={{ textShadow: '0 1px 10px #000' }}>
+          Today · {wallsText(todayCount)}{upCount ? ` · ${upCount} up` : ''}
+          <small className="block text-[13.5px] font-normal text-[#DDDCE2]">
+            {board.stillNeeded} still needed
+            {board.overPlan ? (
+              <>
+                {' · '}
+                <span style={{ color: AMBER }}>{board.overPlan} over plan</span>
+              </>
+            ) : null}
+          </small>
+        </p>
+      )}
+      <div className="absolute inset-0">
+        <GymFloorMap
+          floor={boardFloor}
+          slug={slug}
+          mapFirst
+          focus={lit}
+          chips={false}
+          colors={colors}
+          label={(_w, g) => (g === null ? 'V?' : `V${g}`)}
+          nameOf={(n) => n}
+          onWall={onWall}
+          onClimb={tapSpot}
+          onBare={() => (selKey ? setSelected(null) : setZone(null))}
+          selectedWallId={zone}
+          wallInset={ZONE_INSET}
+          wallFocus={frame}
+          nameTag={pinTag}
+          layer={layer}
+          focusInset={FOCUS_INSET}
+          dim={DIM}
+          onReady={(api) => (pan.current = api.panBy)}
+          className="h-full"
+        />
+      </div>
+      {tile && zone && <PublishTile slug={slug} name={wallOf(zone)!.name} n={tile.n} busy={publishing || inFlight > 0} shaking={publishShake} onPress={() => void publish()} />}
+      {sel && selShown && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center px-[10px] pb-[max(12px,env(safe-area-inset-bottom))]">
+          <GradePanel
+            spot={sel}
+            climb={panelClimb}
+            draftGrade={selShown.colorId == null ? selShown.grade : null}
+            left={board.left}
+            over={board.over}
+            colors={tray}
+            holderInitials={sel.holder && sel.holder !== me ? initialsOf(nameOf(sel.holder)) : null}
+            busy={inFlight > 0}
+            onGrade={pickGrade}
+            onColour={(c) => pickColour(c.id)}
+            onFinished={finish}
+          />
+        </div>
+      )}
+    </div>
+  );
+}

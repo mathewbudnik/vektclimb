@@ -44,7 +44,7 @@ export function WallCard({ slug, wall, polyline, parts, onEdit }: { slug: string
           {wall.pendingDate != null ? (
             <Link to="/setter/$gym/day/$date" params={{ gym: slug, date: dayOfMs(wall.pendingDate) }} className={`${chip} gap-0.5 pr-2`} aria-label={`Board for ${day(wall.pendingDate)}`}>
               Planned {day(wall.pendingDate)}
-              <RemixIcon name="arrowRightS" className="size-4 text-[#9A99A2]" />
+              <RemixIcon name="arrowRightS" className="size-4 text-fg-muted" />
             </Link>
           ) : (
             <span />

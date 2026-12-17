@@ -1,6 +1,8 @@
 // /setter/$gym/assignment?date=&zone=: the Assignment page, laid out like Plastic's (2026-12-08 baseline). The day at
 // the top ("Today ▾") opens the list of set days; under it one tab per wall set or planned that day, and each tab is
 // that wall's zone page. "Plan a day" opens the planning board (/setter/$gym/plan?date=), which leads back here.
+// On a phone (owner, 2026-12-16: "way too much visual clutter") the day picker carries the date, and Plan a day sits in
+// the wall's ⋮ menu while a wall is shown; with no sets that day it stays at the top.
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
 import { RemixIcon } from '../design/remixIcons';
@@ -9,6 +11,8 @@ import { useAssignment, useSetDates, useSetterDue, useSetterGym, wallLabel } fro
 import { DAYS_PER_PAGE, boardDay, dayTitle, emptyLine, pastSetDays, setParam, shownTab, zoneTabs, type ZoneTab } from './assignment';
 import { Btn, Rows, glassLink, sectionTitle, tab as tabClass } from './fields';
 import { Note, SetterShell } from './SetterShell';
+import { dayLabel } from './calendar';
+import { usePhone } from './usePhone';
 import { Sheet } from './Sheet';
 import { ZonePage } from './WallScreen';
 
@@ -58,6 +62,7 @@ export function AssignmentScreen() {
   const date = picked ?? today;
   const a = useAssignment(slug, date);
   const [picking, setPicking] = useState(false);
+  const phone = usePhone();
 
   if (gym.isPending || due.isPending) return <SetterShell title="Assignment"><Note>Loading…</Note></SetterShell>;
   if (!gym.data) return <SetterShell title="Assignment"><Note>You don’t have access to this gym.</Note></SetterShell>;
@@ -79,9 +84,10 @@ export function AssignmentScreen() {
         <button type="button" aria-haspopup="dialog" onClick={() => setPicking(true)} className={`flex min-h-11 cursor-pointer items-center gap-1 ${sectionTitle}`}>
           <span className="sr-only">Set date: </span>
           {dayTitle(date, today)}
+          {date === today && <span className="font-normal text-fg-muted">&nbsp;· {dayLabel(today)}</span>}
           <RemixIcon name="caretDown" className="size-5 text-fg-muted" />
         </button>
-        {g.runByVekt && (
+        {g.runByVekt && !(phone && tab) && (
           <Link to="/setter/$gym/plan" params={{ gym: slug }} search={{ date: boardDay(date, today) }} className={`${glassLink} ml-auto`}>
             <RemixIcon name="calendarPlus" className="size-5" />
             Plan a day
@@ -95,7 +101,14 @@ export function AssignmentScreen() {
       ) : a.isError ? (
         <Note>The day didn’t load. Reload and try again.</Note>
       ) : tab ? (
-        <ZonePage key={tab.set.id} slug={slug} wallId={tab.wall.id} set={setParam(tab.set)} embedded />
+        <ZonePage
+          key={tab.set.id}
+          slug={slug}
+          wallId={tab.wall.id}
+          set={setParam(tab.set)}
+          embedded
+          planDay={g.runByVekt ? () => void navigate({ to: '/setter/$gym/plan', params: { gym: slug }, search: { date: boardDay(date, today) } }) : undefined}
+        />
       ) : (
         <div className="px-4 py-10 text-center lg:px-8">
           <h2 className={sectionTitle}>{emptyLine(date, today)}</h2>

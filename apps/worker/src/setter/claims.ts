@@ -2,7 +2,7 @@
 // never lets two setters hold the same stretch or slot: each claim and take is one conditional statement, read from
 // `meta.changes`, backed by a primary key (stretches) and a unique index (places).
 import { Hono } from 'hono';
-import { ClaimStretchSchema, MoveSchema, ClimbStyleSchema, TakeSchema, gradeLabelOf, isSectionSpot, pieceName, placeInSections, type CheckSlot, type GymSlug } from '@vekt/shared';
+import { ClaimStretchSchema, ReleaseStretchSchema, MoveSchema, ClimbStyleSchema, SETTER_STATUS, TakeSchema, gradeLabelOf, isSectionSpot, pieceName, placeInSections, type CheckSlot, type GymSlug } from '@vekt/shared';
 import type { Env } from '../index';
 import { body, fail, requireStaff, type C, type GymRef, type Staff } from './access';
 import { localDay } from './assignment';
@@ -212,18 +212,37 @@ claimRoutes.post('/sets/:id/stretches/:n/release', async (c) => {
   const { set, me } = await pendingSet(c, c.req.param('id'));
   const n = Number(c.req.param('n'));
   if (!Number.isInteger(n) || n < 0) return fail(c, 400, 'no_such_stretch');
+  // No body releases as it always has; `unlessFinished` keeps a stretch with a finished boulder in it (the map board).
+  const text = (await c.req.text()).trim();
+  const parsed = ReleaseStretchSchema.safeParse(text ? parseJson(text) : {});
+  if (!parsed.success) return fail(c, 400, 'invalid');
   const held = await db.prepare('SELECT staff_id FROM setter_stretches WHERE set_id = ? AND n = ?').bind(set.id, n).first<{ staff_id: string }>();
   if (held) {
     if (held.staff_id !== me.staffId && me.role !== 'admin') return fail(c, 403, 'not_yours');
+    // The batch's own guard, checked in the write itself: a boulder finished in the stretch by now aborts the whole batch.
+    const guard = parsed.data.unlessFinished
+      ? [
+          db
+            .prepare('INSERT INTO setter_guard (n) SELECT count(*) FROM setter_climbs WHERE set_id = ? AND stretch = ? AND status >= ? AND deleted_at IS NULL AND stripped_at IS NULL')
+            .bind(set.id, n, SETTER_STATUS.COMPLETE),
+          db.prepare('DELETE FROM setter_guard'),
+        ]
+      : [];
     const event = [
+      ...guard,
       stretchSlotsRelease(db, set.id, n, held.staff_id, Date.now()),
       db.prepare('DELETE FROM setter_stretches WHERE set_id = ? AND n = ? AND staff_id = ?').bind(set.id, n, held.staff_id),
     ];
-    if (held.staff_id === me.staffId) await db.batch(event);
-    else {
-      const date = dateOf(set);
-      const text = `${await nameOf(db, me.staffId)} released your ${stretchName(await wallRope(db, set.wall_id), n)} on ${await wallNameOf(db, set)} (${shortDay(date)}). Its climbs are back in the pool.`;
-      await withNotices(c, set, me.staffId, event, [{ staffId: held.staff_id, kind: 'released', text, link: boardLink(set.gym.slug, date, set.wall_id) }], null);
+    try {
+      if (held.staff_id === me.staffId) await db.batch(event);
+      else {
+        const date = dateOf(set);
+        const words = `${await nameOf(db, me.staffId)} released your ${stretchName(await wallRope(db, set.wall_id), n)} on ${await wallNameOf(db, set)} (${shortDay(date)}). Its climbs are back in the pool.`;
+        await withNotices(c, set, me.staffId, event, [{ staffId: held.staff_id, kind: 'released', text: words, link: boardLink(set.gym.slug, date, set.wall_id) }], null);
+      }
+    } catch (e) {
+      if (guard.length && e instanceof Error && /CHECK constraint failed/i.test(`${e.message} ${(e.cause as Error | undefined)?.message ?? ''}`)) return fail(c, 409, 'has_finished');
+      throw e;
     }
     // letting go of a stretch past the end of a shrunk plan changes how many sections the wall has
     await placeHeld(db, set.id, set.wall_id);

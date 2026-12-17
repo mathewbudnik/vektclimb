@@ -2,7 +2,7 @@ import { buildFaces, wallParts } from '@vekt/geometry';
 import { accentFor, pieceName, type GymPayload } from '@vekt/shared';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { GAP, decodeWeights, encodeWeights, pathOf, place, pointsOf, rimRuns, thickness, trimRun, trimmedCap, wallTops } from './wallTops';
+import { GAP, decodeWeights, encodeWeights, pathOf, place, pointsOf, rimRuns, thickness, trimRun, trimmedCap, wallTops, RESET_TOP } from './wallTops';
 
 // The Silver Street payload the e2e specs mock.
 const payload = JSON.parse(readFileSync(new URL('../../e2e/fixtures/sst-gym.json', import.meta.url), 'utf8')) as GymPayload;
@@ -156,5 +156,15 @@ describe('wallTops at Silver Street', () => {
         });
       }
     }
+  });
+});
+
+describe('a zone being reset', () => {
+  it('keeps a quiet grey top, not its wall colour', () => {
+    const z11 = payload.walls.find((w) => w.name === 'Zone 11')!;
+    const walls = payload.walls.map((w) => (w.id === z11.id ? { ...w, setStatus: 'stripped' as const } : w));
+    const tops = wallTops('sst', walls);
+    expect(tops.get(z11.id)!.colour).toBe(RESET_TOP);
+    expect(tops.get(z11.id)!.colour).not.toBe(wallTops('sst', payload.walls).get(z11.id)!.colour);
   });
 });

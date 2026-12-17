@@ -28,7 +28,7 @@ export function FactRow({ title, value, data }: { title: string; value: ReactNod
   return (
     <div data-row={data} className="flex h-[50px] items-center gap-3 px-4">
       <span className="flex-1 text-[16px]">{title}</span>
-      <span className="min-w-0 truncate text-[15px] text-[#9A99A2]">{value}</span>
+      <span className="min-w-0 truncate text-[15px] text-fg-muted">{value}</span>
     </div>
   );
 }
@@ -59,8 +59,8 @@ export function LinkRow({
       className="vekt-glass-row flex h-[50px] w-full cursor-pointer items-center gap-3 px-4 text-left text-fg no-underline active:bg-white/[0.05]"
     >
       <span className="flex-1 text-[16px]">{title}</span>
-      {value !== undefined && <span className="min-w-0 truncate text-[15px] text-[#9A99A2]">{value}</span>}
-      <RemixIcon name={external ? 'externalLink' : 'arrowRightS'} className="size-5 shrink-0 text-[#6F6E76]" />
+      {value !== undefined && <span className="min-w-0 truncate text-[15px] text-fg-muted">{value}</span>}
+      <RemixIcon name={external ? 'externalLink' : 'arrowRightS'} className="size-5 shrink-0 text-fg-muted" />
     </a>
   );
 }
@@ -113,7 +113,7 @@ export function SwitchRow({ label, note, on, busy, onToggle, data }: { label: st
         <span id={id} className="block text-[16px]">
           {label}
         </span>
-        {note && <span className="mt-0.5 block text-[13px] leading-[1.35] text-[#9A99A2]">{note}</span>}
+        {note && <span className="mt-0.5 block text-[13px] leading-[1.35] text-fg-muted">{note}</span>}
       </span>
       <GlassSwitch on={on} busy={busy} labelledBy={id} onToggle={onToggle} />
     </div>
@@ -162,10 +162,10 @@ export function FillButton({
 
 /** A text field in the sheet's look: label over a rounded, lightly lit well. */
 export const fieldInput =
-  'h-12 w-full rounded-[14px] border-0 bg-white/[0.07] px-4 text-[17px] text-fg outline-none placeholder:text-[#6F6E76] focus-visible:ring-2 focus-visible:ring-white/40 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-[#FF6961]/70';
-export const fieldLabel = 'type-label text-[#9A99A2]';
+  'h-12 w-full rounded-[14px] border-0 bg-white/[0.07] px-4 text-[17px] text-fg outline-none placeholder:text-fg-muted focus-visible:ring-2 focus-visible:ring-white/40 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-[#FF6961]/70';
+export const fieldLabel = 'type-label text-fg-muted';
 
 /** Plain text on a page (a page's opening line, a list's empty state). */
 export function PageText({ children, muted = false }: { children: ReactNode; muted?: boolean }) {
-  return <p className={`mx-5 mt-4 text-[15px] leading-[1.45] ${muted ? 'text-[#9A99A2]' : ''}`}>{children}</p>;
+  return <p className={`mx-5 mt-4 text-[15px] leading-[1.45] ${muted ? 'text-fg-muted' : ''}`}>{children}</p>;
 }

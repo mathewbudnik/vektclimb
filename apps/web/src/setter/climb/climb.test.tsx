@@ -136,6 +136,17 @@ describe('the climb sheet as Plastic’s rows', () => {
     expect(page).not.toContain('Comments');
   });
 
+  it('leaves Plastic’s extras off on a phone, and keeps the rest', () => {
+    vi.stubGlobal('window', { matchMedia: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }) });
+    try {
+      const page = rows({}, true);
+      for (const gone of ['>Points<', '>Benchmark<', '>Gem<', '>Risk<', '>Intensity<', '>Complexity<']) expect(page).not.toContain(gone);
+      for (const kept of ['Red, V1', '>Setter<', '>Notes<', '>Location<', '>Media<', '>Tags<', '>Name<']) expect(page).toContain(kept);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('shows what each row holds', () => {
     const page = rows();
     expect(page).toContain('Juliana');

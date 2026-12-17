@@ -31,6 +31,7 @@ import { SignInPrompt } from '../../you/sheetParts';
 import { setSessionPrivate, unfollow } from '../api';
 import { GYM_TZ, age, opensPage } from '../cards/parts';
 import { privateNote } from '../cards/SessionCard';
+import { PARKED } from '../../parked';
 import { sessionRespectCache } from '../Respect';
 import { RespectTile } from './FeedPosts';
 import { ACCENT, Caption, ClimbRow, colourName, HeadMore, PushedHead, Quiet, Retry, SmallTile, StatStrip } from './parts';
@@ -212,7 +213,7 @@ function EditPanel({ c, sessionDay, busy, error, onSave, onCancel }: { c: Climb;
   return (
     <form data-ascent-edit onSubmit={save} className="flex flex-col gap-3 px-4 py-3.5">
       <p className="text-[16px] font-semibold">Edit send</p>
-      {canMoveDay ? <DayPicker value={when} onChange={setWhen} min={earliestDay(null, GYM_TZ)} max={today} /> : <p className="text-[13px] text-[#9A99A2]">The day can't be changed on this send.</p>}
+      {canMoveDay ? <DayPicker value={when} onChange={setWhen} min={earliestDay(null, GYM_TZ)} max={today} /> : <p className="text-[13px] text-fg-muted">The day can't be changed on this send.</p>}
       <label className="flex flex-col">
         <span className="sr-only">Note</span>
         <textarea
@@ -221,11 +222,11 @@ function EditPanel({ c, sessionDay, busy, error, onSave, onCancel }: { c: Climb;
           rows={3}
           onChange={(e) => setNote(e.target.value)}
           placeholder="Beta, how it felt, what to try next"
-          className="min-h-[88px] w-full resize-none rounded-[14px] bg-white/[0.08] px-4 py-3 text-[16px] text-[#F2F2F3] outline-none placeholder:text-[#8E8D95] focus-visible:ring-2 focus-visible:ring-white/30"
+          className="min-h-[88px] w-full resize-none rounded-[14px] bg-white/[0.08] px-4 py-3 text-[16px] text-fg outline-none placeholder:text-[#8E8D95] focus-visible:ring-2 focus-visible:ring-white/30"
         />
       </label>
       <div className="flex items-center gap-2">
-        <span data-note-count className="mr-auto text-[13px] text-[#9A99A2] tabular-nums">
+        <span data-note-count className="mr-auto text-[13px] text-fg-muted tabular-nums">
           {note.length}/{NOTE_MAX}
         </span>
         <GlassTile name="send-edit-save" label="Save the send" onTap={() => save()} className={`type-label flex h-8 items-center rounded-full px-4 ${ready ? '' : 'opacity-40'}`}>
@@ -252,7 +253,7 @@ function DeletePanel({ c, busy, error, onDelete, onCancel }: { c: Climb; busy: b
     <div data-ascent-confirm role="group" aria-label="Delete this send" className="flex flex-col gap-3 px-4 py-3.5">
       <div>
         <p className="text-[16px] font-semibold">Delete this send? This can't be undone.</p>
-        <p className="mt-1 text-[13px] leading-[1.4] text-[#9A99A2]">
+        <p className="mt-1 text-[13px] leading-[1.4] text-fg-muted">
           It comes off your sessions and pyramid.{game ? ` ${game}` : ''}
         </p>
       </div>
@@ -393,7 +394,7 @@ function CommentRow({ comment, now, onMore, open }: { comment: SessionComment; n
       <div className="min-w-0 flex-1">
         <p className="flex items-baseline gap-1.5">
           <span className="truncate text-[15px] font-semibold">{comment.own ? 'You' : comment.author.name}</span>
-          <span className="shrink-0 text-[13px] text-[#9A99A2]">{age(comment.at, now)}</span>
+          <span className="shrink-0 text-[13px] text-fg-muted">{age(comment.at, now)}</span>
         </p>
         <p className="mt-0.5 text-[15px] leading-[1.4] break-words whitespace-pre-line">{comment.body}</p>
       </div>
@@ -435,7 +436,7 @@ function Composer({ sessionId }: { sessionId: string }) {
           value={text}
           maxLength={COMMENT_MAX}
           onChange={(e) => setText(e.target.value)}
-          className="h-11 min-w-0 flex-1 rounded-full bg-white/[0.08] px-4 text-[16px] text-[#F2F2F3] outline-none placeholder:text-[#8E8D95] focus-visible:ring-2 focus-visible:ring-white/30"
+          className="h-11 min-w-0 flex-1 rounded-full bg-white/[0.08] px-4 text-[16px] text-fg outline-none placeholder:text-[#8E8D95] focus-visible:ring-2 focus-visible:ring-white/30"
         />
         {/* The glass climb sheet's Post; Enter in the field posts too (the form's one field). */}
         <GlassTile name="post" label="Post comment" onTap={() => void submit()} className={`type-label h-11 shrink-0 rounded-full px-4 ${!body || busy ? 'opacity-40' : ''}`}>
@@ -555,10 +556,10 @@ export function SessionBody({
         ]}
       />
       {d.private ? (
-        <p data-session-private className="px-5 pt-4 text-[15px] leading-[1.4] text-[#9A99A2]">
+        <p data-session-private className="px-5 pt-4 text-[15px] leading-[1.4] text-fg-muted">
           Private. {privateNote(gameOn)}
         </p>
-      ) : (
+      ) : PARKED.feed ? null : (
         <div className="mt-4 flex px-5">
           <RespectTile sessionId={d.id} tally={d.reactions} own={d.own} name={name} cache={sessionRespectCache(d.id)} />
         </div>

@@ -22,7 +22,7 @@ import { ACCENT, Caption, Quiet, Retry, SmallTile } from './parts';
 
 /** The line of actions under a post: the post's group draws the hairline above it. */
 const ACTIONS = 'flex min-h-[48px] items-center gap-3 px-4 py-2';
-const SUB = 'block truncate text-[13px] text-[#9A99A2]';
+const SUB = 'block truncate text-[13px] text-fg-muted';
 
 /** One post: a group of the kit's rows. The day's list spaces the posts, so the group's own margins are undone. */
 function PostGroup({ kind, id, children }: { kind: GlassCard['type']; id: string; children: ReactNode }) {
@@ -55,7 +55,7 @@ export function RespectTile({ sessionId, tally, own, name, cache }: { sessionId:
   const n = respectCount(tally);
   if (own)
     return n > 0 ? (
-      <span data-respect="own" className="flex items-center gap-1.5 text-[13px] text-[#9A99A2] tabular-nums">
+      <span data-respect="own" className="flex items-center gap-1.5 text-[13px] text-fg-muted tabular-nums">
         <RemixIcon name="thumbUp" className="size-[17px]" />
         {n} {n === 1 ? 'fist bump' : 'fist bumps'}
       </span>
@@ -90,7 +90,7 @@ function CommentCount({ n }: { n: number }) {
   const line = commentsLine(n);
   if (!line) return null;
   return (
-    <span data-comment-count={n} className="flex items-center gap-1.5 text-[13px] text-[#9A99A2] tabular-nums">
+    <span data-comment-count={n} className="flex items-center gap-1.5 text-[13px] text-fg-muted tabular-nums">
       <RemixIcon name="chat" className="size-[17px]" />
       {line}
     </span>
@@ -105,7 +105,7 @@ function Grades({ grades, more }: { grades: SessionCard['grades']; more: number 
       {grades.map((g, i) => (
         <GradeChip key={i} grade={g.grade} colour={holdHex(g.hold)} size="sm" named />
       ))}
-      {more > 0 && <span className="text-[13px] text-[#9A99A2] tabular-nums">+{more}</span>}
+      {more > 0 && <span className="text-[13px] text-fg-muted tabular-nums">+{more}</span>}
     </span>
   );
 }
@@ -143,7 +143,7 @@ function SessionPost({ card, now, onOpen, onPerson }: { card: SessionCard; now: 
             sub={
               <>
                 <span className="block truncate">{meta}</span>
-                <span className="mt-1.5 block text-[15px] text-[#F2F2F3] tabular-nums">{sendsLine(card)}</span>
+                <span className="mt-1.5 block text-[15px] text-fg tabular-nums">{sendsLine(card)}</span>
                 {took && <span className="mt-0.5 block">{took}</span>}
                 {spray && <span className="mt-0.5 block">{spray}</span>}
                 {card.grades.length > 0 && (
@@ -245,7 +245,7 @@ function MilestonePost({ card, now, meId, onPerson }: { card: MilestoneCard; now
               {card.mine ? 'Congratulated' : 'Congratulate'}
             </SmallTile>
           )}
-          {line && <span className="text-[13px] text-[#9A99A2] tabular-nums">{line}</span>}
+          {line && <span className="text-[13px] text-fg-muted tabular-nums">{line}</span>}
           {error && (
             <span role="alert" className="text-[13px]">
               Not saved. Try again.

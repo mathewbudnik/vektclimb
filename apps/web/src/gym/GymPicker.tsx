@@ -1,8 +1,8 @@
 // The map app-bar title: the gym's name with a caret. A tap (or a hold) opens a glass menu out of the name to switch gyms.
-// On the map-first map (`glass`) the menu also has "About this gym", which opens the gym's sheet over the map; there
-// the gyms are checkable menu items (menuitemradio, the current gym aria-checked) next to that action. With the switch
-// off the menu is a radio group, as before.
-import { PLAYABLE_GYMS, type GymSlug } from '@vekt/shared';
+// On the map-first map (`glass`) a tap opens the gym's sheet straight away (owner 2026-12-16: "About this gym" inside the
+// switch menu was nested too deep); a hold still opens the switch menu, and the sheet's own title switches gyms
+// (GymSwitchTitle). With the switch off the menu is a radio group, as before.
+import { PLAYABLE_GYMS, gymInfo, type GymSlug } from '@vekt/shared';
 import { useNavigate } from '@tanstack/react-router';
 import { AnimatePresence } from 'motion/react';
 import { useRef, useState } from 'react';
@@ -12,8 +12,54 @@ import { RemixIcon } from '../design/remixIcons';
 import { usePress } from '../design/press';
 import { useGym } from './GymContext';
 
-/** The menu row that opens the gym's sheet (never a gym slug). */
-const ABOUT = 'about';
+const gymItems = (slug: string) =>
+  PLAYABLE_GYMS.map((g) => ({
+    id: g.slug,
+    label: g.name,
+    on: g.slug === slug,
+    detail: g.disciplines.includes('rope') ? 'Ropes' : undefined,
+    icon: 'gym' as const,
+  }));
+
+/** The gym sheet's title: the gym's name with a caret; a tap opens the switch menu, and picking a gym moves map and sheet to it. */
+export function GymSwitchTitle({ slug }: { slug: GymSlug }) {
+  const { setGym } = useGym();
+  const name = gymInfo(slug).name;
+  const navigate = useNavigate();
+  const [from, setFrom] = useState<Box | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const close = () => {
+    setFrom(null);
+    button.current?.focus();
+  };
+  const choose = (next: string) => {
+    setFrom(null);
+    if (next === slug) return;
+    setGym(next as GymSlug);
+    void navigate({ to: '/gym/$slug', params: { slug: next } });
+  };
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        aria-label={`${name}, switch gym`}
+        aria-haspopup="dialog"
+        data-gym-switch
+        onClick={() => button.current && setFrom(boxOf(button.current))}
+        className="type-title inline-flex max-w-full cursor-pointer items-center gap-1 text-left select-none [-webkit-tap-highlight-color:transparent]"
+      >
+        <span className="truncate">{name}</span>
+        <RemixIcon name="caretDown" className="size-5 shrink-0 text-fg-muted" />
+      </button>
+      <AnimatePresence>
+        {from && (
+          <GlassMenu key="gym-switch" from={from} label="Choose your gym" kind="radio" align="left" dataAttr={{ 'data-gym-menu': '' }} groups={[gymItems(slug)]} onPick={choose} onClose={close} />
+        )}
+      </AnimatePresence>
+    </>
+  );
+}
 
 /** `glass`: the name sits in a glass pill of its own (the map-first map's top-left control, as lab/halftone-map/R7.tsx draws it). */
 export function GymPicker({ glass = false }: { glass?: boolean }) {
@@ -46,13 +92,7 @@ export function GymPicker({ glass = false }: { glass?: boolean }) {
     setFrom(null);
     void navigate({ to: '/gym/$slug', params: { slug } });
   };
-  const gyms = PLAYABLE_GYMS.map((g) => ({
-    id: g.slug,
-    label: g.name,
-    on: g.slug === slug,
-    detail: g.disciplines.includes('rope') ? 'Ropes' : undefined,
-    icon: 'gym' as const,
-  }));
+  const gyms = gymItems(slug);
 
   return (
     <>
@@ -61,15 +101,13 @@ export function GymPicker({ glass = false }: { glass?: boolean }) {
           ref={button}
           shape="capsule"
           radius={22}
-          aria-label={`Gym: ${info.name}, change`}
-          aria-haspopup="dialog"
-          onClick={open}
+          aria-label={`Gym: ${info.name}`}
+          onClick={about}
           onHold={open}
           data-control="gym"
-          className="h-11 gap-1 pr-3 pl-4 text-[16px] font-semibold text-[#F2F2F3]"
+          className="h-11 gap-1 pr-4 pl-4 text-[16px] font-semibold text-fg"
         >
           {info.name}
-          <RemixIcon name="caretDown" className="size-4 text-[#A9A8B0]" />
         </GlassButton>
       ) : (
       <button
@@ -95,8 +133,8 @@ export function GymPicker({ glass = false }: { glass?: boolean }) {
             kind={glass ? 'menu' : 'radio'}
             align={align}
             dataAttr={{ 'data-gym-menu': '' }}
-            groups={glass ? [gyms, [{ id: ABOUT, label: 'About this gym', icon: 'arrowRightS' }]] : [gyms]}
-            onPick={(id) => (glass && id === ABOUT ? about() : choose(id))}
+            groups={[gyms]}
+            onPick={choose}
             onClose={close}
           />
         )}

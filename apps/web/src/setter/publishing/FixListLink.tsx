@@ -15,7 +15,7 @@ export function FixListLink({ slug, date }: Props) {
     <Link to="/setter/$gym/fix/$date" params={{ gym: slug, date }} {...rowLight} className="vekt-glass-row mx-4 mt-3 flex min-h-[50px] items-center justify-between gap-3 rounded-[14px] bg-white/[0.06] px-4 text-[15px] lg:mx-8">
       <span className="font-semibold">Fix list</span>
       <span className={`ml-auto ${line.urgent ? 'font-semibold text-ink-vermilion-text' : 'text-fg-muted'}`}>{line.text}</span>
-      <RemixIcon name="arrowRightS" className="size-5 shrink-0 text-[#6F6E76]" />
+      <RemixIcon name="arrowRightS" className="size-5 shrink-0 text-fg-muted" />
     </Link>
   );
 }

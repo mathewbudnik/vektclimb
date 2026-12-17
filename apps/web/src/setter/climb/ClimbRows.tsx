@@ -24,6 +24,7 @@ import { tagName } from '../tags';
 import { ColorBar } from '../Swatch';
 import { WallView3D } from '../WallView3D';
 import { ColourGradePicker } from './ColourGradePicker';
+import { usePhone } from '../usePhone';
 import '../../design/glass.css';
 
 type Pt = [number, number];
@@ -96,7 +97,7 @@ export function ClimbTop({ dateSet, onDate, status, statusChoices, onStatus, men
   const canStatus = !!onStatus && !!statusChoices?.length;
   return (
     <div className="flex items-center gap-2">
-      <label className="flex min-w-0 flex-1 flex-col text-[13px] font-semibold text-[#9A99A2] sm:flex-row sm:items-center sm:gap-2">
+      <label className="flex min-w-0 flex-1 flex-col text-[13px] font-semibold text-fg-muted sm:flex-row sm:items-center sm:gap-2">
         <span className="shrink-0 whitespace-nowrap">Date set</span>
         <input
           className="min-h-9 w-full min-w-0 rounded-lg bg-transparent text-[16px] font-normal text-fg outline-none disabled:opacity-100 sm:min-h-11"
@@ -153,8 +154,8 @@ function RowHead({ label, summary, open, onToggle }: { label: ReactNode; summary
   return (
     <button type="button" aria-expanded={open} {...rowLight} className={ownRow} onClick={onToggle}>
       {typeof label === 'string' ? <span className="shrink-0">{label}</span> : label}
-      <span className="flex min-w-0 flex-1 items-center justify-end gap-2 truncate text-[15px] text-[#9A99A2]">{summary}</span>
-      <RemixIcon name="arrowRightS" className={`size-5 shrink-0 text-[#6F6E76] transition-transform motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} />
+      <span className="flex min-w-0 flex-1 items-center justify-end gap-2 truncate text-[15px] text-fg-muted">{summary}</span>
+      <RemixIcon name="arrowRightS" className={`size-5 shrink-0 text-fg-muted transition-transform motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} />
     </button>
   );
 }
@@ -219,7 +220,7 @@ export function SetterChoices({ ids, staff, mode: picked, onMode, set, readOnly 
         }}
       />
       {staff.length === 0 ? (
-        <p className="px-1 text-[15px] text-[#9A99A2]">No setters added yet.</p>
+        <p className="px-1 text-[15px] text-fg-muted">No setters added yet.</p>
       ) : (
         <Rows>
           {staff.map((s) => (
@@ -233,9 +234,9 @@ export function SetterChoices({ ids, staff, mode: picked, onMode, set, readOnly 
 
 /** The Wall row's choices: the climb's own wall first, then the walls set the same day. */
 export function WallChoices({ wallId, home, choices, logged = false, onWall, disabled }: WallMove & { disabled: boolean }) {
-  if (choices === null) return <p className="px-1 text-[15px] text-[#9A99A2]">Loading the walls…</p>;
+  if (choices === null) return <p className="px-1 text-[15px] text-fg-muted">Loading the walls…</p>;
   // Each send holds the wall it was logged on, so a logged climb moving would leave its sends behind.
-  if (logged) return <p className="px-1 text-[15px] text-[#9A99A2]">Climbers have logged this climb on {home.name}, so it stays there. If it’s on the wrong wall, strip it here and add it on the right one.</p>;
+  if (logged) return <p className="px-1 text-[15px] text-fg-muted">Climbers have logged this climb on {home.name}, so it stays there. If it’s on the wrong wall, strip it here and add it on the right one.</p>;
   return (
     <div className="flex flex-col gap-2">
       <Rows>
@@ -243,7 +244,7 @@ export function WallChoices({ wallId, home, choices, logged = false, onWall, dis
           <CheckRow key={w.id} title={w.name} checked={w.id === wallId} disabled={disabled} onTap={() => onWall(w.id)} />
         ))}
       </Rows>
-      <p className="px-1 text-[13px] text-[#9A99A2]">{choices.length ? 'A climb can move to a wall with a set from the same day. Its spot is cleared, so place it again after saving.' : 'No other wall has a set from the same day.'}</p>
+      <p className="px-1 text-[13px] text-fg-muted">{choices.length ? 'A climb can move to a wall with a set from the same day. Its spot is cleared, so place it again after saving.' : 'No other wall has a set from the same day.'}</p>
     </div>
   );
 }
@@ -280,6 +281,7 @@ export function ClimbRows({ climbId, value: v, set, colors, staff, kind, readOnl
   // Two or more setters on the climb start the row on Collab, otherwise on Solo.
   const [setterMode, setSetterMode] = useState<SetterMode>(v.setterIds.length >= 2 ? 'collab' : 'solo');
   const mediaOn = useMediaEnabled();
+  const phone = usePhone();
   const toggle = (r: RowName) => setOpen(open === r ? null : r);
   const color = colors.find((k) => k.id === v.colorId);
   const setters = v.setterIds.map((id) => staff.find((s) => s.id === id)?.name).filter(Boolean) as string[];
@@ -304,7 +306,7 @@ export function ClimbRows({ climbId, value: v, set, colors, staff, kind, readOnl
       undefined,
       <>
         <ColourGradePicker colors={colors} kind={kind} colorId={v.colorId} grade={v.grade} disabled={readOnly || planned} onColor={(id) => set('colorId', id)} onGrade={(g) => set('grade', g)} />
-        {planned && <p className="px-1 text-[13px] text-[#9A99A2]">This climb’s colour and grade come from the day’s plan. Change them in Plan a day.</p>}
+        {planned && <p className="px-1 text-[13px] text-fg-muted">This climb’s colour and grade come from the day’s plan. Change them in Plan a day.</p>}
       </>,
     ),
     row('setter', 'Setter', setters.join(', ') || 'None', <SetterChoices ids={v.setterIds} staff={staff} mode={setterMode} onMode={setSetterMode} set={set} readOnly={readOnly} />),
@@ -316,7 +318,7 @@ export function ClimbRows({ climbId, value: v, set, colors, staff, kind, readOnl
       v.pin ? <RemixIcon name="check" className="size-6 text-[color:var(--setter-accent)]" /> : 'Not placed',
       <>
         {movedTo ? (
-          <p className="px-1 text-[15px] text-[#9A99A2]">Place it on {movedTo.name} after saving.</p>
+          <p className="px-1 text-[15px] text-fg-muted">Place it on {movedTo.name} after saving.</p>
         ) : wall ? (
           <div className="-mx-5">
             <WallView3D
@@ -333,28 +335,34 @@ export function ClimbRows({ climbId, value: v, set, colors, staff, kind, readOnl
             />
           </div>
         ) : (
-          <p className="px-1 text-[15px] text-[#9A99A2]">Loading the wall…</p>
+          <p className="px-1 text-[15px] text-fg-muted">Loading the wall…</p>
         )}
-        {!readOnly && !movedTo && <p className="px-1 text-[13px] text-[#9A99A2]">{v.pin ? 'Tap the wall or the floor to move this climb, or drag its dot along the wall.' : 'Tap the wall or the floor where this climb starts.'}</p>}
+        {!readOnly && !movedTo && <p className="px-1 text-[13px] text-fg-muted">{v.pin ? 'Tap the wall or the floor to move this climb, or drag its dot along the wall.' : 'Tap the wall or the floor where this climb starts.'}</p>}
       </>,
     ),
     ...(mediaOn ? [row('media', 'Media', undefined, media)] : []),
     row('tags', 'Tags', v.tags.map((k) => tagName(tags, k)).join(', '), <StyleChips tags={tags} value={v.tags} onChange={(tags) => set('tags', tags)} disabled={readOnly} />),
-    row(
-      'points',
-      'Points',
-      v.points ?? '',
-      <input
-        aria-label="Points"
-        className={input}
-        inputMode="numeric"
-        disabled={readOnly}
-        value={v.points ?? ''}
-        onChange={(e) => set('points', e.target.value === '' ? null : Math.min(10000, Number(e.target.value.replace(/\D/g, ''))))}
-      />,
-    ),
-    { key: 'benchmark', head: <SwitchRow label="Benchmark" checked={v.benchmark} disabled={readOnly} onChange={(b) => set('benchmark', b)} /> },
-    { key: 'gem', head: <SwitchRow label="Gem" checked={v.gem} disabled={readOnly} onChange={(b) => set('gem', b)} /> },
+    // Points, Benchmark and Gem, like Risk, Intensity and Complexity below, are desktop only (owner, 2026-12-16): on a
+    // phone they are left out, and what they hold is saved unchanged.
+    ...(phone
+      ? []
+      : [
+          row(
+            'points',
+            'Points',
+            v.points ?? '',
+            <input
+              aria-label="Points"
+              className={input}
+              inputMode="numeric"
+              disabled={readOnly}
+              value={v.points ?? ''}
+              onChange={(e) => set('points', e.target.value === '' ? null : Math.min(10000, Number(e.target.value.replace(/\D/g, ''))))}
+            />,
+          ),
+          { key: 'benchmark', head: <SwitchRow label="Benchmark" checked={v.benchmark} disabled={readOnly} onChange={(b) => set('benchmark', b)} /> },
+          { key: 'gem', head: <SwitchRow label="Gem" checked={v.gem} disabled={readOnly} onChange={(b) => set('gem', b)} /> },
+        ]),
     row('name', 'Name', v.name ?? '', <input aria-label="Name" className={input} maxLength={60} disabled={readOnly} value={v.name ?? ''} onChange={(e) => set('name', e.target.value || null)} />),
   ];
 
@@ -364,11 +372,13 @@ export function ClimbRows({ climbId, value: v, set, colors, staff, kind, readOnl
 
       {feedback}
 
-      <div className="flex flex-wrap gap-x-6 gap-y-4 px-1 pt-2">
-        <Scale tall label="Risk" value={v.risk} onChange={(n) => !readOnly && set('risk', n)} />
-        <Scale tall label="Intensity" value={v.intensity} onChange={(n) => !readOnly && set('intensity', n)} />
-        <Scale tall label="Complexity" value={v.complexity} onChange={(n) => !readOnly && set('complexity', n)} />
-      </div>
+      {!phone && (
+        <div className="flex flex-wrap gap-x-6 gap-y-4 px-1 pt-2">
+          <Scale tall label="Risk" value={v.risk} onChange={(n) => !readOnly && set('risk', n)} />
+          <Scale tall label="Intensity" value={v.intensity} onChange={(n) => !readOnly && set('intensity', n)} />
+          <Scale tall label="Complexity" value={v.complexity} onChange={(n) => !readOnly && set('complexity', n)} />
+        </div>
+      )}
     </div>
   );
 }

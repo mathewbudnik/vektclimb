@@ -29,6 +29,7 @@ const AutoReportsScreen = lazyRouteComponent(() => import('./data/AutoReportsScr
 const ContactsScreen = lazyRouteComponent(() => import('./data/ContactsScreen'), 'ContactsScreen');
 const ManageScreen = lazyRouteComponent(() => import('./ManageScreen'), 'ManageScreen');
 const FixListScreen = lazyRouteComponent(() => import('./publishing/FixListScreen'), 'FixListScreen');
+const PlasticSendScreen = lazyRouteComponent(() => import('./plastic/PlasticSendScreen'), 'PlasticSendScreen');
 
 const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
@@ -76,7 +77,13 @@ export const setterRoutes = <R extends AnyRoute>(root: R) => [
     validateSearch: (search: Record<string, unknown>): { date?: string } =>
       typeof search.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(search.date) ? { date: search.date } : {},
   }),
-  createRoute({ getParentRoute: () => root, path: '/setter/$gym/day/$date', component: BoardScreen }),
+  createRoute({
+    getParentRoute: () => root,
+    path: '/setter/$gym/day/$date',
+    component: BoardScreen,
+    // The map board by default; `?list=1` keeps the list board (finish sheets, Publish day) reachable for now.
+    validateSearch: (search: Record<string, unknown>): { list?: 1 } => (search.list === 1 || search.list === '1' ? { list: 1 } : {}),
+  }),
   createRoute({
     getParentRoute: () => root,
     path: '/setter/$gym/assignment',
@@ -125,5 +132,6 @@ export const setterRoutes = <R extends AnyRoute>(root: R) => [
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/contacts', component: ContactsScreen }),
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/auto-reports', component: AutoReportsScreen }),
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/fix/$date', component: FixListScreen }),
+  createRoute({ getParentRoute: () => root, path: '/setter/$gym/plastic/$date', component: PlasticSendScreen }),
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/manage', component: ManageScreen }),
 ];

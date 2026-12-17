@@ -65,7 +65,7 @@ function Row({ item, n, go, onRemove, busy }: { item: SprayListItem; n: number |
       .join(' · ');
     const leading = (
       <span className="flex shrink-0 items-center gap-2">
-        {n !== null && <span aria-hidden="true" className="w-5 text-[15px] text-[#9A99A2] tabular-nums">{n}.</span>}
+        {n !== null && <span aria-hidden="true" className="w-5 text-[15px] text-fg-muted tabular-nums">{n}.</span>}
         <GradeChip grade={gradeLabelOf(item.grade, 'boulder')} colour={null} size="md" />
       </span>
     );

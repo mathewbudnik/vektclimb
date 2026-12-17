@@ -21,16 +21,16 @@ import '../design/sheet.css';
 import './setter.css';
 
 /** A field's caption: the mock-up's stat keys, a step larger. Also the header above a group of rows. */
-export const caption = 'text-[13px] font-semibold text-[#9A99A2]';
+export const caption = 'text-[13px] font-semibold text-fg-muted';
 /** A section's title inside a screen: 20 px at the type scale's 800 (sheet titles use .type-title). */
 export const sectionTitle = 'text-[20px] leading-[1.2] font-[800] tracking-[-0.01em]';
 const well =
-  'min-h-11 w-full rounded-[12px] bg-white/[0.06] text-[16px] font-normal text-fg ring-1 ring-white/[0.1] ring-inset outline-none placeholder:text-[#6F6E76] focus:ring-2 focus:ring-[color:var(--setter-accent)]/70 disabled:opacity-50';
+  'min-h-11 w-full rounded-[12px] bg-white/[0.06] text-[16px] font-normal text-fg ring-1 ring-white/[0.1] ring-inset outline-none placeholder:text-fg-muted focus:ring-2 focus:ring-[color:var(--setter-accent)]/70 disabled:opacity-50';
 export const select = `${well} px-3`;
 export const input = `${well} px-3.5`;
 /** A small glass capsule. `.vekt-glass` is unlayered, so the picked and pressed fills need the important form. */
 export const chip =
-  'vekt-glass setter-flat inline-flex min-h-10 cursor-pointer items-center justify-center rounded-full px-3.5 text-[14px] font-semibold active:!bg-[var(--gk-fill-press)] disabled:cursor-default disabled:opacity-40 aria-pressed:!bg-[#F2F2F3] aria-pressed:!text-[#121214]';
+  'vekt-glass setter-flat inline-flex min-h-10 cursor-pointer items-center justify-center rounded-full px-3.5 text-[14px] font-semibold active:!bg-[var(--gk-fill-press)] disabled:cursor-default disabled:opacity-40 aria-pressed:!bg-fg aria-pressed:!text-[#121214]';
 /** The same chip (40 px: a step under a button, owner 2026-12-15 on buttons all the same size). */
 export const chipTall = chip;
 /** Apple's switch, drawn on a native checkbox (keep role="switch" on it): the setter side's one switch. On is the kit's
@@ -39,7 +39,7 @@ export const switchInput =
   'relative h-[31px] w-[51px] shrink-0 cursor-pointer appearance-none rounded-full bg-white/[0.16] transition-colors duration-200 before:absolute before:top-[2px] before:left-[2px] before:size-[27px] before:rounded-full before:bg-white before:shadow-[0_3px_8px_rgb(0_0_0/0.35)] before:transition-transform before:duration-200 checked:bg-[var(--setter-accent)] checked:before:translate-x-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--setter-accent)] disabled:cursor-default disabled:opacity-40 motion-reduce:transition-none motion-reduce:before:transition-none';
 /** A tab in a scrolling row of tabs (the walls on the planning board, the zones on Assignment): glass, the open one white. */
 export const tab =
-  'vekt-glass setter-flat inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full px-4 text-[15px] font-semibold active:!bg-[var(--gk-fill-press)] aria-selected:!bg-[#F2F2F3] aria-selected:!text-[#121214]';
+  'vekt-glass setter-flat inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full px-4 text-[15px] font-semibold active:!bg-[var(--gk-fill-press)] aria-selected:!bg-fg aria-selected:!text-[#121214]';
 /** A link in a glass button's clothes (CSS only: it brightens under the finger). */
 export const glassLink =
   'vekt-glass setter-flat inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold active:!bg-[var(--gk-fill-press)]';
@@ -54,7 +54,7 @@ export function ChevronName({ text }: { text: string }) {
       {text.slice(0, cut)}
       <span className="whitespace-nowrap">
         {text.slice(cut)}
-        <RemixIcon name="arrowRightS" className="ml-0.5 inline size-4 align-[-3px] text-[#6F6E76]" />
+        <RemixIcon name="arrowRightS" className="ml-0.5 inline size-4 align-[-3px] text-fg-muted" />
       </span>
     </>
   );
@@ -111,7 +111,7 @@ export function StepButton({ dir, label, onClick, disabled = false, small = fals
   );
 }
 
-const HOUSE_SPRING = { type: 'spring', stiffness: 1000, damping: 42, mass: 1 } as const;
+const HOUSE_SPRING = { type: 'spring', stiffness: 200, damping: 26, mass: 1 } as const;
 
 /**
  * Two to four short options on one glass track (R3's grade vote): the picked one is white and slides there on the
@@ -140,9 +140,9 @@ export function Segmented<T extends string | number>({ label, value, options, on
             aria-label={o.aria}
             disabled={disabled}
             onClick={() => onChange(o.value)}
-            className="min-h-11 min-w-fit flex-1 cursor-pointer rounded-full px-2.5 text-[15px] font-semibold text-[#B9B8C0] transition-colors aria-pressed:text-[#121214] disabled:cursor-default disabled:opacity-40"
+            className="min-h-11 min-w-fit flex-1 cursor-pointer rounded-full px-2.5 text-[15px] font-semibold text-fg-muted transition-colors aria-pressed:text-[#121214] disabled:cursor-default disabled:opacity-40"
           >
-            {on && <motion.span layoutId={`seg-${id}`} aria-hidden="true" className="absolute inset-0 rounded-full bg-[#F2F2F3]" transition={reduced ? { duration: 0 } : HOUSE_SPRING} />}
+            {on && <motion.span layoutId={`seg-${id}`} aria-hidden="true" className="absolute inset-0 rounded-full bg-fg" transition={reduced ? { duration: 0 } : HOUSE_SPRING} />}
             <span className="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap">{o.label}</span>
           </button>
         );
@@ -173,7 +173,7 @@ export function Rows({ children, className = '', name }: { children: ReactNode; 
 /** The kit's check circle (SheetRow `checked`), which the kit doesn't export: for a tick that isn't a whole row (a task's tick). */
 export function CheckCircle({ on }: { on: boolean }) {
   return (
-    <span aria-hidden="true" className={`grid size-[22px] shrink-0 place-items-center rounded-full ${on ? 'bg-[#F2F2F3] text-[#121214]' : 'border border-white/25'}`}>
+    <span aria-hidden="true" className={`grid size-[22px] shrink-0 place-items-center rounded-full ${on ? 'bg-fg text-[#121214]' : 'border border-white/25'}`}>
       {on && <RemixIcon name="check" className="size-4" />}
     </span>
   );
@@ -205,7 +205,7 @@ export function CheckBox({ className = '', ...props }: Omit<ComponentProps<'inpu
       <input
         type="checkbox"
         {...props}
-        className="peer absolute inset-0 m-0 size-full cursor-pointer appearance-none rounded-full border border-white/25 checked:border-transparent checked:bg-[#F2F2F3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--setter-accent)] disabled:cursor-default disabled:opacity-40"
+        className="peer absolute inset-0 m-0 size-full cursor-pointer appearance-none rounded-full border border-white/25 checked:border-transparent checked:bg-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--setter-accent)] disabled:cursor-default disabled:opacity-40"
       />
       <RemixIcon name="check" className="pointer-events-none relative size-4 text-[#121214] opacity-0 peer-checked:opacity-100" />
     </span>
@@ -293,10 +293,10 @@ export function Choice({ label, value, options, onChange, disabled = false, scro
                 <span className="truncate">{picked.label}</span>
               </>
             ) : (
-              <span className="text-[#9A99A2]">Pick one</span>
+              <span className="text-fg-muted">Pick one</span>
             )}
           </span>
-          <RemixIcon name="arrowRightS" className={`size-5 shrink-0 text-[#6F6E76] transition-transform duration-200 ${open ? 'rotate-90' : ''}`} />
+          <RemixIcon name="arrowRightS" className={`size-5 shrink-0 text-fg-muted transition-transform duration-200 ${open ? 'rotate-90' : ''}`} />
         </button>
         {open &&
           options.map((o) => (

@@ -4,6 +4,7 @@
 import { projector, type View3 } from '@vekt/geometry';
 import { gymInfo, isGymSlug } from '@vekt/shared';
 import { planAt, type Box, type Pt, type View } from './model';
+import { releaseVelocity } from '../design/release';
 
 export type Camera = { cx: number; cy: number; k: number; angle: number };
 
@@ -60,17 +61,25 @@ export function hold(screen: [number, number], plan: Pt, at: Pt, k: number, angl
   return cameraOf({ k, x: at[0] - qx * k, y: at[1] - qy * k }, angle, screen);
 }
 
+/**
+ * The `nearest` limit a wall framed by toWalls sets: its `atLeast` only when the caller asks to come past the usual limit
+ * (`nearer`: the setter board's opened wall, whose boulders need it); 0 otherwise, so the climber map keeps one wall
+ * filling the short side as its closest.
+ */
+export const nearestFor = (atLeast: number, nearer = false): number => (nearer ? atLeast : 0);
+
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
 /**
  * Zoom runs from the gym fitting the screen (`limits.min` overrides that) to one 60-unit wall
  * filling the short side. The middle of the screen stays inside the world box, so the gym can
- * never be panned off. `world` is the projected world box at `c.angle`.
+ * never be panned off. `world` is the projected world box at `c.angle`. `limits.nearest` lets the zoom come at least that
+ * near (an opened wall whose boulders need it).
  */
-export function clampCamera(c: Camera, world: Box, screen: [number, number], limits: { min?: number; max?: number } = {}): Camera {
+export function clampCamera(c: Camera, world: Box, screen: [number, number], limits: { min?: number; max?: number; nearest?: number } = {}): Camera {
   const fit = Math.min(screen[0] / (world[2] - world[0]), screen[1] / (world[3] - world[1]));
   const min = limits.min ?? fit;
-  const max = Math.max(min, limits.max ?? Math.min(screen[0], screen[1]) / WALL_UNITS);
+  const max = Math.max(min, limits.nearest ?? 0, limits.max ?? Math.min(screen[0], screen[1]) / WALL_UNITS);
   const k = clamp(c.k, min, max);
   const [px, py] = projector({ angle: c.angle })(c.cx, c.cy);
   const x = clamp(px, world[0], world[2]);
@@ -123,37 +132,36 @@ export function pinchStep(c: Camera, screen: [number, number], last: Pinch, a: P
   return { camera: hold(screen, planUnder(c, screen, last.mid), now.mid, k, c.angle + turned - last.turned), pinch: { ...now, twist, turned } };
 }
 
-/** The finger's speed in px/ms over the last 100 ms before `now`; zero if it was resting. */
+/** The finger's speed in px/ms as it lifts: over its last 100 ms of moves, zero if it had rested (design/release.ts). */
 export function flingVelocity(samples: { t: number; p: Pt }[], now: number): Pt {
-  const recent = samples.filter((s) => now - s.t <= 100);
-  if (recent.length < 2) return [0, 0];
-  const a = recent[0]!;
-  const b = recent[recent.length - 1]!;
-  const dt = b.t - a.t;
-  return dt > 0 ? [(b.p[0] - a.p[0]) / dt, (b.p[1] - a.p[1]) / dt] : [0, 0];
+  return [releaseVelocity(samples.map((s) => ({ t: s.t, y: s.p[0] })), now), releaseVelocity(samples.map((s) => ({ t: s.t, y: s.p[1] })), now)];
 }
 
 /**
- * The camera along a glide from `a` to `b` (owner 2026-12-15: a tapped zone "snapped"; a linear zoom on the house spring did
- * 80 % of a 6x zoom in the first 80 ms). The zoom runs on a log scale, the same ratio each step, about the one plan point that
- * stays put on screen, so the map zooms into where it is going instead of sliding and zooming at once. A turn, or a glide that
- * hardly zooms, runs straight.
+ * What a change of the map's size does to the camera (owner 2026-12-16: a resize threw it out to the whole gym, "very
+ * jarring"). `camera` is null on the first size and for another gym: the whole floor (`fit`). Otherwise it keeps the
+ * same floor point in the middle at the same zoom, clamped to the new size's limits (`limits`, the same as clampCamera's).
+ * A glide in flight (`moving`) carries on to where it was going: null, nothing to set.
  */
-export function glidePath(a: Camera, b: Camera): (u: number) => Camera {
-  const r = a.k / b.k;
-  const straight = (u: number): Camera => ({ cx: a.cx + (b.cx - a.cx) * u, cy: a.cy + (b.cy - a.cy) * u, k: a.k + (b.k - a.k) * u, angle: a.angle + (b.angle - a.angle) * u });
-  if (a.angle !== b.angle || Math.abs(1 - r) < 0.05) return straight;
-  const P: Pt = [(b.cx - r * a.cx) / (1 - r), (b.cy - r * a.cy) / (1 - r)];
-  return (u) => {
-    if (u <= 0) return a;
-    const k = a.k * (b.k / a.k) ** u;
-    return { cx: P[0] - (P[0] - a.cx) * (a.k / k), cy: P[1] - (P[1] - a.cy) * (a.k / k), k, angle: a.angle };
-  };
+export function cameraForSize(camera: Camera | null, moving: boolean, fit: Camera, world: Box, screen: [number, number], limits: Parameters<typeof clampCamera>[3]): Camera | null {
+  if (!camera) return fit;
+  if (moving) return null;
+  return clampCamera(camera, world, screen, limits);
 }
 
-/** A critically damped spring (no overshoot, as iOS's default): eases in, a quarter of the way at 100 ms of 600, 80 % by 300 ms, settles softly. */
-const GLIDE_A = 6;
-const GLIDE_END = 1 - (1 + GLIDE_A) * Math.exp(-GLIDE_A);
-export const glideEase = (p: number): number => (p <= 0 ? 0 : p >= 1 ? 1 : (1 - (1 + GLIDE_A * p) * Math.exp(-GLIDE_A * p)) / GLIDE_END);
-/** How long a glide to a zone, or home, takes, s. */
-export const GLIDE_S = 0.6;
+/** Camera glides ease in and out with no overshoot (owner 2026-12-16: "gradual, responsive, but not jarringly snappy"). */
+export const GLIDE_EASE = 'power2.inOut';
+export const GLIDE_MIN_S = 0.55;
+export const GLIDE_MAX_S = 0.8;
+
+/**
+ * How long the camera takes to glide from `a` to `b` on this screen: 0.55 s for a short hop, up to 0.8 s for a pan of a
+ * screen's diagonal, an eightfold zoom or a half turn, whichever is furthest.
+ */
+export function glideSeconds(a: Camera, b: Camera, screen: [number, number]): number {
+  const zoom = Math.abs(Math.log2(b.k / a.k)) / 3;
+  const pan = (Math.hypot(b.cx - a.cx, b.cy - a.cy) * Math.min(a.k, b.k)) / Math.hypot(screen[0], screen[1]);
+  const turn = Math.abs(nearestTurn(b.angle, a.angle) - a.angle) / Math.PI;
+  const far = Math.min(1, Math.max(zoom, pan, turn) || 0);
+  return GLIDE_MIN_S + (GLIDE_MAX_S - GLIDE_MIN_S) * far;
+}

@@ -4,7 +4,7 @@ import { TAG_TYPE_NAMES, type TagType } from '@vekt/shared';
 import type { TagCounts } from './tabData';
 
 // The tag sheet's chip, so a picked group looks like a picked tag.
-const chip = 'vekt-press inline-flex min-h-11 items-center rounded-full bg-white/[0.06] px-4 text-[15px] font-semibold text-[#A9A8B0] aria-pressed:bg-white/[0.16] aria-pressed:text-fg';
+const chip = 'vekt-press inline-flex min-h-11 items-center rounded-full bg-white/[0.06] px-4 text-[15px] font-semibold text-fg-muted aria-pressed:bg-white/[0.16] aria-pressed:text-fg';
 // A group named in the gym's tags, else (before they load: terrain, holds) the word with a capital.
 const groupName = (g: string) => TAG_TYPE_NAMES[g as TagType] ?? g.charAt(0).toUpperCase() + g.slice(1);
 

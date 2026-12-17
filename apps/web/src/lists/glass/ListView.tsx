@@ -41,7 +41,7 @@ export function NameField({ label, initial, action, busy, error, onSubmit, onCan
           value={name}
           maxLength={40}
           onChange={(e) => setName(e.target.value)}
-          className="h-11 min-w-0 flex-1 rounded-full bg-white/[0.08] px-4 text-[16px] text-[#F2F2F3] outline-none placeholder:text-[#8E8D95] focus-visible:ring-2 focus-visible:ring-white/30"
+          className="h-11 min-w-0 flex-1 rounded-full bg-white/[0.08] px-4 text-[16px] text-fg outline-none placeholder:text-[#8E8D95] focus-visible:ring-2 focus-visible:ring-white/30"
         />
         <GlassTile name="list-name-save" onTap={() => submit()} className={`type-label h-11 shrink-0 rounded-full px-4 ${busy || !name.trim() ? 'opacity-40' : ''}`}>
           {action}

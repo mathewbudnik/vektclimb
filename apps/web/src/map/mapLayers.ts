@@ -51,12 +51,21 @@ export function heatBox(payload: GymPayload): [number, number, number, number] {
   return [f.x0 - 30, f.y0 - 30, f.x1 + 30, f.y1 + 30];
 }
 
+/** Traffic's contrast (owner 2026-12-16: "exaggerate the zones that are quite popular... some of the other zones we don't really
+ * have to show as much"): a stretch under a quarter of the busiest stretch's sends shows nothing; above that it starts faint
+ * (FAINT) and rises steeply, so the few busiest stretches carry the map and middling ones stay a light print. */
+export const QUIET = 0.25;
+const FAINT = 0.14;
+// No floor in sends: live Silver Street had five sends in a week (2026-12-16) and a 2-send floor hid all of them.
+export const trafficCurve = (r: number): number => (r <= QUIET ? 0 : FAINT + (1 - FAINT) * ((Math.min(1, r) - QUIET) / (1 - QUIET)) ** 1.8);
+
 /**
  * Each graded climb's heat, 0 to 1: its raw weight averaged with its two neighbours each side on the wall, then rescaled so the
- * hottest is 1 (lab round2.ts stretchHeat). `raw` is the climb's weight before smoothing; popularity's is sends over the busiest
- * climb's, and the rescale is lifted to the 1.5 power as the mock-up's week heat is (`sharpen`). Empty when nothing is above 0.
+ * hottest is 1 (lab round2.ts stretchHeat). `raw` is the climb's weight before smoothing. With `contrast` (Traffic, where raw is
+ * sends) the rescale goes through `trafficCurve`; climbs left at 0 are left out.
+ * Empty when nothing is above 0.
  */
-export function stretchHeat(payload: GymPayload, raw: (c: GymClimb) => number, sharpen: boolean): Map<string, number> {
+export function stretchHeat(payload: GymPayload, raw: (c: GymClimb) => number, contrast: boolean): Map<string, number> {
   const out = new Map<string, number>();
   const by = climbsByWall(payload.climbs);
   for (const w of payload.walls) {
@@ -75,7 +84,11 @@ export function stretchHeat(payload: GymPayload, raw: (c: GymClimb) => number, s
   }
   const top = Math.max(0, ...out.values());
   if (top <= 0) return new Map();
-  for (const [k, v] of out) out.set(k, sharpen ? (v / top) ** 1.5 : Math.min(1, v / top));
+  for (const [k, v] of out) {
+    const h = contrast ? trafficCurve(v / top) : Math.min(1, v / top);
+    if (h > 0) out.set(k, h);
+    else out.delete(k);
+  }
   return out;
 }
 

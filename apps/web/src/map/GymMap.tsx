@@ -15,12 +15,13 @@ import { IsoWall } from './IsoWall';
 import { wallPaint, type WallPaint } from './wallColours';
 import { paintOrder } from './paintOrder';
 import { wallTops } from './wallTops';
-import { GLIDE_S, SNAP, openingAngle, cameraOf, clampCamera, fitTo, glideEase, hold, viewOf, zoomLevel, type Camera, type ZoomLevel } from './camera';
+import { SNAP, openingAngle, cameraOf, clampCamera, fitTo, hold, nearestFor, viewOf, zoomLevel, type Camera, type ZoomLevel } from './camera';
 import { GRID, RESERVE_BOTTOM, SLAB, floorOf, labelBounds, project, viewsFor, worldAt, type FloorBox } from './geometry';
 import { COLOR, PrintPatterns as PrintPatternsRaw, inkFor, type MapView, type Viewer } from './print';
 import { wallParts } from '@vekt/geometry';
 import { indexWalls, restoreOrder, writeTurn, type TurnIndex } from './turnDom';
 import { IDLE_DRAW_MS, STAGE_REST, stageTransform, useCamera, type CameraHandle } from './useCamera';
+import { GLIDE_EASE, cameraForSize, glideSeconds } from './camera';
 import { pinSpot, placeWall, type PlacedWall } from './viewWalls';
 import { metricsFor, type PlacedLabel } from './labels';
 import { StateGlyph } from './StateGlyph';
@@ -156,8 +157,12 @@ type Props = {
 export type MapApi = {
   /** Glide back to the home view (every wall on screen, the opening turn). */
   home(): void;
-  /** Glide to frame these walls in a screen rect (px from the map's top left), at least this close. */
-  toWalls(list: GymWall[], rect: Box, atLeast?: number): void;
+  /** Glide to frame these walls in a screen rect (px from the map's top left), at least this close. `nearer`: `atLeast` may pass the usual closest zoom (the setter board's opened wall only). */
+  toWalls(list: GymWall[], rect: Box, atLeast?: number, opts?: { nearer?: boolean }): void;
+  /** Slide the drawing (dx, dy) px at once; answers how far it really moved. */
+  panBy(dx: number, dy: number): Pt;
+  /** Turn one 45° step about the middle of the screen (1 = clockwise). */
+  turn(dir: 1 | -1): void;
 };
 
 /** What an overlay layer gets: the zoom level, the view the map is drawn at (plan to screen with `project({ angle })` then `toScreen(view, ...)`), the walls and the size. `turning`: the map is mid-turn, so the drawing is stale. */
@@ -171,6 +176,8 @@ export type MapOverlay = {
   painted: PlacedWall[];
   /** A picked climb has the camera's focus: the marks give way to it. */
   focusing: boolean;
+  /** The zoom the whole gym opens at on this screen (the gym level starts from it). */
+  open: number;
 };
 
 const SIGNED_OUT: Viewer = { userId: null, crewUserIds: new Set() };
@@ -681,6 +688,8 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
   selectedNow.current = selectedWallId ?? selectedAreaId;
   const wallNow = useRef(selectedWallId);
   wallNow.current = selectedWallId;
+  /** How near an opened wall needs the camera (toWalls' `atLeast` with `nearer`); 0 everywhere else, which keeps the usual limit. */
+  const nearest = useRef(0);
   const limitsAt = useMemo(() => {
     const worlds = new Map<number, Box>();
     return (at: number) => {
@@ -697,7 +706,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
         const cover: Pt = [size[0] / 2 - (fx0 + fx1) / 2, size[1] / 2 - (fy0 + fy1) / 2];
         world = [world[0] + Math.min(0, cover[0]) / minK, world[1] + Math.min(0, cover[1]) / minK, world[2] + Math.max(0, cover[0]) / minK, world[3] + Math.max(0, cover[1]) / minK];
       }
-      return { world, min: minK };
+      return { world, min: minK, nearest: nearest.current };
     };
   }, [payload, minK, size, top]);
 
@@ -709,11 +718,11 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     if (target) {
       pressFeedback('tick');
       const k = Math.max(target.k, levelFrom * 2.5);
-      handle.tween(k === target.k ? target : { ...target, k }, { duration: reduced ? 0 : 0.5, ease: 'power2.inOut' });
+      glide(k === target.k ? target : { ...target, k }, true);
     }
   };
 
-  const { handle, bind } = useCamera({
+  const { handle, bind, turnStep } = useCamera({
     viewportRef,
     screen: size,
     limitsAt,
@@ -756,6 +765,9 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     home,
   });
   camera.current = handle;
+  /** Glide the camera to `to`: eased in and out, 0.55 to 0.8 s by how far it goes (camera.ts). `snapIfReduced`: under reduced motion it lands at once instead of cross-fading. */
+  const glide = (to: Camera, snapIfReduced = false) =>
+    handle.tween(to, { duration: snapIfReduced && reduced ? 0 : size ? glideSeconds(handle.get(), to, size) : 0, ease: GLIDE_EASE });
 
   useLayoutEffect(() => {
     const el = viewportRef.current;
@@ -768,11 +780,27 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     return () => ro.disconnect();
   }, []);
 
-  // Fit the whole floor whenever the viewport size changes, at whatever angle the map is turned to.
+  // The first size, or another gym, fits the whole floor at whatever angle the map is turned to. After that a new size
+  // (a button or a sheet changing the map's height, Safari's bar showing or hiding) keeps what the camera shows: it used
+  // to fit the whole gym again at once (owner 2026-12-16: "snap zooms out extremely far away"). The gym sheet coming up
+  // or going still frames the whole gym above it, as a glide.
+  const fitted = useRef<{ gym: string; reserve: boolean } | null>(null);
   useLayoutEffect(() => {
     if (!size) return;
     const a = drawn.current?.angle ?? home;
-    handle.set(cameraOf(homeView(viewsFor(worldAt(payload.walls, { angle: a }), size, tv, reserve).open, size), a, size));
+    const fit = cameraOf(homeView(viewsFor(worldAt(payload.walls, { angle: a }), size, tv, reserve).open, size), a, size);
+    const was = fitted.current;
+    const gym = tv ? `${payload.gym.slug}:tv` : payload.gym.slug;
+    fitted.current = { gym, reserve: reserve > 0 };
+    if (was?.gym === gym && was.reserve !== reserve > 0) {
+      glide(fit);
+      return;
+    }
+    const c = handle.get();
+    const { world, ...limits } = limitsAt(c.angle);
+    // A glide in flight (its end is not where the camera stands) carries on; its next frame draws at the new size.
+    const next = cameraForSize(was?.gym === gym ? c : null, handle.rest() !== c, fit, world, size, limits);
+    if (next) handle.set(next);
   }, [size, payload, tv, handle, reserve > 0]);
   // Once, when the map first has its size: close in on the zone it opens on.
   const zoneOpened = useRef(false);
@@ -785,20 +813,23 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
   }, [size]);
 
   /** Fit the whole floor and turn the map back to its opening angle, in one glide. */
-  const fit = () => size && handle.tween(cameraOf(viewsFor(worldAt(payload.walls, { angle: home }), size, tv, reserve).fit, home, size), { duration: SPRING_S, ease: springEase });
+  const fit = () => size && glide(cameraOf(viewsFor(worldAt(payload.walls, { angle: home }), size, tv, reserve).fit, home, size));
 
   useImperativeHandle(
     api,
     () => ({
       home() {
+        nearest.current = 0;
         if (!size) return;
-        handle.tween(cameraOf(homeView(viewsFor(worldAt(payload.walls, { angle: home }), size, tv, reserve).fit, size), home, size), { duration: reduced ? 0 : GLIDE_S, ease: glideEase, glide: true });
+        glide(cameraOf(homeView(viewsFor(worldAt(payload.walls, { angle: home }), size, tv, reserve).fit, size), home, size), true);
       },
-      toWalls(list, rect, atLeast = 0) {
+      toWalls(list, rect, atLeast = 0, opts) {
+        nearest.current = nearestFor(atLeast, opts?.nearer);
         const target = frame(list, rect, atLeast);
-        // A short glide into the zone (owner 2026-12-15: the tap snapped there); instant under reduced motion.
-        if (target) handle.tween(target, { duration: reduced ? 0 : GLIDE_S, ease: glideEase, glide: true });
+        if (target) glide(target, true);
       },
+      panBy: (dx, dy) => handle.panBy(dx, dy),
+      turn: (dir) => turnStep(dir),
     }),
     [size, payload, handle, home, tv, reserve, reduced, crop, limitsAt],
   );
@@ -876,8 +907,8 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     const fit = { ...fitTo(plan, view, [fw, fh], PAD), k: Math.max(atLeast, Math.min((fw - 2 * PAD) / Math.max(pw, 1e-6), (fh - 2 * PAD) / Math.max(ph + height, 1e-6))) };
     const rise = height * fit.k;
     const mid: Pt = [(x0 + x1) / 2, (y0 + y1) / 2 + rise / 2];
-    const { world, min } = limitsAt(angle);
-    return clampCamera(hold(size, [fit.cx, fit.cy], mid, fit.k, angle), world, size, { min });
+    const { world, min, nearest: near } = limitsAt(angle);
+    return clampCamera(hold(size, [fit.cx, fit.cy], mid, fit.k, angle), world, size, { min, nearest: near });
   };
 
   // The camera glides to the tapped wall, fitted into the part of the map the sheet leaves free.
@@ -887,8 +918,8 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
       // The sheet is gone: if the glide left the middle of the screen past the gym's edge, ease back inside.
       // (A wall opened from an area hands the camera back to that area: the area effect below does it.)
       const c = handle.get();
-      const { world, min } = limitsAt(c.angle);
-      const inside = clampCamera(c, world, size, { min });
+      const { world, min, nearest: near } = limitsAt(c.angle);
+      const inside = clampCamera(c, world, size, { min, nearest: near });
       if (inside !== c) handle.tween(inside, { duration: 0.3, ease: 'power2.inOut' });
       return;
     }
@@ -897,7 +928,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     const free = size ? freeArea(size, top) : null;
     const room = tv || !wall || !free ? 0 : tileRoom(holdGroups((byWall.get(wall.id) ?? []).filter(graded)).length, free);
     const target = wall && free ? frame([wall], [free[0], free[1] + room, free[2], free[3]]) : null;
-    if (target) handle.tween(target, { duration: 0.5, ease: 'power2.inOut' });
+    if (target) glide(target);
     // The climb tile waits for the camera to land: placed mid-glide it can flash and then not fit.
     setTileFrom(target ? committedRef.current : null);
     // Only on selection change, or when the map first gets its size (a push link selects the wall before the
@@ -919,7 +950,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
       if (was.i < 0 || was.wall !== selectedWallId) return;
       const wall = payload.walls.find((w) => w.id === selectedWallId);
       const target = wall ? frame([wall], freeArea(size, top)) : null;
-      if (target) handle.tween(target, { duration: reduced ? 0 : 0.4, ease: 'power2.inOut' });
+      if (target) glide(target, true);
       return;
     }
     const wall = payload.walls.find((w) => w.id === selectedWallId);
@@ -927,11 +958,11 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     if (!spot) return;
     const c = handle.get();
     const [x0, y0, x1, y1] = freeArea(size, top);
-    const { world, min } = limitsAt(c.angle);
+    const { world, min, nearest: near } = limitsAt(c.angle);
     // At least as near as the wall's own framing: a climb picked from the whole gym lands close in, not at the gym's zoom.
     const k = Math.max(c.k, min * 4, frame([wall!], [x0, y0, x1, y1])?.k ?? 0);
     // The chip sits `z` up its wall: its floor point goes that far below the middle of the free strip.
-    const target = clampCamera(hold(size, [spot[0], spot[1]], [(x0 + x1) / 2, (y0 + y1) / 2 + spot[2] * k], k, c.angle), world, size, { min });
+    const target = clampCamera(hold(size, [spot[0], spot[1]], [(x0 + x1) / 2, (y0 + y1) / 2 + spot[2] * k], k, c.angle), world, size, { min, nearest: near });
     handle.tween(target, { duration: reduced ? 0 : 0.45, ease: 'power2.inOut' });
   }, [focusIndex, selectedWallId, Boolean(size)]);
   const focusChip = useMemo(() => {
@@ -960,17 +991,17 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
       // The wall's glide wins, unless the area is what just changed: then the area is where the player is headed.
       if (areaChanged && selectedAreaId) {
         const target = frame(areaWalls.get(selectedAreaId) ?? [], freeRect(size, top));
-        if (target) handle.tween(target, { duration: 0.6, ease: 'power2.inOut' });
+        if (target) glide(target);
       }
       return;
     }
     if (selectedAreaId) {
       if (!areaChanged && !wallBefore) return;
       const target = frame(areaWalls.get(selectedAreaId) ?? [], gymFreeRect(size, top));
-      if (target) handle.tween(target, { duration: 0.6, ease: 'power2.inOut' });
+      if (target) glide(target);
     } else if (was && areaChanged) {
       const angle = handle.get().angle;
-      handle.tween(cameraOf(viewsFor(worldAt(payload.walls, { angle }), size, tv, reserve).open, angle, size), { duration: 0.6, ease: 'power2.inOut' });
+      glide(cameraOf(viewsFor(worldAt(payload.walls, { angle }), size, tv, reserve).open, angle, size));
     }
   }, [selectedAreaId, selectedWallId]);
 
@@ -1375,7 +1406,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
             <Callouts labels={climbTile ? labels.filter((l) => l.id !== selectedWallId) : labels} selected={selectedWallId} tv={tv} hover={hover} bounds={size ? labelBounds(size, tv) : undefined} />
             {/* After the tags, so a tap on a name opens its area even where a tag's touch target reaches. */}
             <AreaMarkers markers={areaMarkers} selected={selectedAreaId} dimAll={selectedWallId !== null} onActivate={onSelectArea} />
-            {overlay && committed && size && <div data-map-overlay={level} className="pointer-events-none absolute inset-0">{overlay({ level, view: committed, angle, size, turning, painted, focusing: focusIndex >= 0 })}</div>}
+            {overlay && committed && size && <div data-map-overlay={level} className="pointer-events-none absolute inset-0">{overlay({ level, view: committed, angle, size, turning, painted, focusing: focusIndex >= 0, open: levelFrom })}</div>}
             {zoneLabels.length > 0 && (
               <div data-zone-labels aria-hidden="true" className="pointer-events-none absolute inset-0">
                 {zoneLabels.map((l) => (

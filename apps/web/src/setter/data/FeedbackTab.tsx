@@ -106,7 +106,7 @@ export function FeedbackTab({ slug, colors }: { slug: string; colors: SetterColo
         <>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-[14px] text-fg-muted">{rows.length} {rows.length === 1 ? 'climb' : 'climbs'}</p>
-            <a className={glassLink} href={csvHref(slug, 'feedback.csv', { mine: mine ? '1' : undefined })} download>
+            <a className={`${glassLink} max-lg:hidden`} href={csvHref(slug, 'feedback.csv', { mine: mine ? '1' : undefined })} download>
               <RemixIcon name="download" className="size-5" />
               Download CSV
             </a>

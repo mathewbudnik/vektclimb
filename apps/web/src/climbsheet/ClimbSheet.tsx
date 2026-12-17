@@ -314,7 +314,7 @@ export function ClimbSheet({ climbId, onClose, onOpenClimb }: { climbId: string;
           )}
         </h2>
         {facts && (
-          <p className="mt-1 text-[15px] text-[#9A99A2]">
+          <p className="mt-1 text-[15px] text-fg-muted">
             {facts.wallName}
             {setAgo(facts.setDate, Date.now()) ? ` · ${setAgo(facts.setDate, Date.now())}` : ''}
           </p>
@@ -357,7 +357,7 @@ export function ClimbSheet({ climbId, onClose, onOpenClimb }: { climbId: string;
   } else if (!facts) {
     body =
       state.kind === 'missing' ? (
-        <p className="px-5 pt-2 text-[15px] text-[#9A99A2]">This climb is not on the map any more.</p>
+        <p className="px-5 pt-2 text-[15px] text-fg-muted">This climb is not on the map any more.</p>
       ) : state.kind === 'error' ? (
         <SheetRows>
           <SheetRow title="Couldn't load this climb" value="Try again" onTap={state.retry} chevron={false} data="retry" />
@@ -396,7 +396,7 @@ export function ClimbSheet({ climbId, onClose, onOpenClimb }: { climbId: string;
             )}
           </div>
         ) : (
-          <p data-climb-retired className="mt-3 px-5 text-[15px] text-[#9A99A2]">
+          <p data-climb-retired className="mt-3 px-5 text-[15px] text-fg-muted">
             This climb has been taken down.
           </p>
         )}

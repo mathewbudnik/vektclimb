@@ -35,7 +35,7 @@ function PreviewGroup({ preview, adding, onAdd, onCancel }: { preview: ImportPre
                   </li>
                 ))}
               </ul>
-              {preview.errorCount > preview.errors.length && <p className="text-[#9A99A2]">And {(preview.errorCount - preview.errors.length).toLocaleString('en-US')} more.</p>}
+              {preview.errorCount > preview.errors.length && <p className="text-fg-muted">And {(preview.errorCount - preview.errors.length).toLocaleString('en-US')} more.</p>}
               <p>Fix these rows and choose the file again.</p>
             </>
           ) : n === 0 ? (

@@ -12,6 +12,9 @@ import { ApiError, ME_KEY } from '../session';
 import { BETA_STATUS_KEY } from '../beta/useBeta';
 import { SheetContext } from '../design/sheetContext';
 
+// Crews, divisions and the feed are paused in a normal build (parked.ts); these tests are about them being on.
+vi.stubEnv('VITE_EXTRAS_DEFAULT', '1');
+
 // These tests cover the game-on wording; useGameOn is false until a gym loads.
 vi.mock('../gym/useGameOn', () => ({ useGameOn: () => true }));
 

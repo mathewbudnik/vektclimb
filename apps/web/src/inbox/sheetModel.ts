@@ -26,10 +26,12 @@ function decode(s: string): string {
 export type RowAction = { kind: 'thread'; target: ThreadTarget } | { kind: 'link'; href: string } | { kind: 'none' };
 
 /** What a tap on the row does. The weekly league result has nowhere to go while divisions are parked. */
-export function rowAction(item: Pick<InboxItem, 'kind' | 'href'>, parked: { divisions: boolean } = PARKED): RowAction {
+export function rowAction(item: Pick<InboxItem, 'kind' | 'href'>, parked: { divisions: boolean; feed?: boolean } = PARKED): RowAction {
   const thread = threadOf(item);
   if (thread) return { kind: 'thread', target: thread };
   if (item.kind === 'league_week' && parked.divisions) return { kind: 'none' };
+  // A link to the feed, a crew or the divisions page goes nowhere while they are paused (their routes would only bounce to the map).
+  if (item.href && (parked.feed ?? PARKED.feed) && /^\/(feed|crew|stack)(\/|\?|#|$)/.test(item.href)) return { kind: 'none' };
   return item.href ? { kind: 'link', href: item.href } : { kind: 'none' };
 }
 

@@ -22,7 +22,7 @@ import { BlockForm, FIELD, PAIR, RED, ReportForm } from './forms';
 
 export type CommentStep = 'delete' | 'reportComment' | 'reportClimber' | 'block';
 
-const QUIET = 'text-[15px] text-[#9A99A2]';
+const QUIET = 'text-[15px] text-fg-muted';
 
 const dayText = (at: number) => new Date(at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: GYM_TZ });
 
@@ -57,7 +57,7 @@ export function AttemptsPage({ climbId, gym, canLog, isSent, flashed, tries, sen
         </div>
         <SheetRow title={flashed ? 'Flashed' : 'Sent'} value={isSent ? (sentAt ? dayText(sentAt) : 'Yes') : 'Not yet'} chevron={false} data="send" />
       </SheetRows>
-      <p className={`px-5 pt-3 text-[13px] text-[#9A99A2]`}>{isSent ? 'A try only counts before the send.' : 'Add a try each time you get on it.'}</p>
+      <p className={`px-5 pt-3 text-[13px] text-fg-muted`}>{isSent ? 'A try only counts before the send.' : 'Add a try each time you get on it.'}</p>
     </div>
   );
 }
@@ -113,7 +113,7 @@ function Composer({ thread }: { thread: Thread }) {
         </p>
       )}
       <div className="flex items-center justify-end gap-3">
-        {counter && <span className="text-[13px] text-[#9A99A2] tabular-nums">{counter}</span>}
+        {counter && <span className="text-[13px] text-fg-muted tabular-nums">{counter}</span>}
         <GlassTile name="post" label="Post comment" onTap={() => void submit()} className={`type-label h-9 rounded-full px-4 ${!body || busy ? 'opacity-40' : ''}`}>
           Post
         </GlassTile>
@@ -130,7 +130,7 @@ function CommentRow({ comment, now, onMore }: { comment: ClimbComment; now: numb
       <div className="min-w-0 flex-1">
         <p className="flex items-baseline gap-1.5">
           <span className="truncate text-[15px] font-semibold">{comment.own ? 'You' : comment.author.name}</span>
-          <span className="shrink-0 text-[13px] text-[#9A99A2]">{age(comment.at, now)}</span>
+          <span className="shrink-0 text-[13px] text-fg-muted">{age(comment.at, now)}</span>
         </p>
         <p className="mt-0.5 text-[15px] leading-[1.4] break-words whitespace-pre-line">{comment.body}</p>
       </div>
@@ -140,7 +140,7 @@ function CommentRow({ comment, now, onMore }: { comment: ClimbComment; now: numb
         aria-haspopup="menu"
         data-comment-menu={comment.id}
         onClick={(e) => onMore(boxOf(e.currentTarget))}
-        className="-mt-2 grid size-11 shrink-0 cursor-pointer place-items-center text-[#9A99A2]"
+        className="-mt-2 grid size-11 shrink-0 cursor-pointer place-items-center text-fg-muted"
       >
         <RemixIcon className="size-5" name="dotsThree" />
       </button>

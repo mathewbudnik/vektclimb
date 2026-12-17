@@ -20,14 +20,17 @@
 // Known limit: at full, a drag that starts by scrolling the content stays a scroll when the content reaches its top
 // (the browser owns the gesture by then); the next pull down moves the sheet.
 import type { MotionValue } from 'motion/react';
+import { stopSpring } from './interruptible';
 import { HOLD_MS } from './press';
-import { axisOf, coast, dragSplit, flingCloses, releaseVelocity, sheetTakesDrag, snapDetent, VELOCITY_MS, wheelStep, type Detent, type WheelBurst } from './sheetDetents';
+import { addSample, releaseVelocity } from './release';
+import { axisOf, coast, dragSplit, flingCloses, sheetTakesDrag, snapDetent, wheelStep, type Detent, type WheelBurst } from './sheetDetents';
 
 export type ContentSheet = {
   /** The sheet's height now. */
   detent: Detent;
-  /** Spring to `to` after a drag (with the drag's haptic), and close the sheet too when `close`. */
-  settle: (to: Detent, close: boolean) => void;
+  /** Spring to `to` after a drag (with the drag's haptic) at the release speed `v` (px per ms), and close the sheet
+   * too when `close`. */
+  settle: (to: Detent, close: boolean, v: number) => void;
   /** Move to `to` (a wheel step, focus moving out of sight). */
   step: (to: Detent) => void;
 };
@@ -107,7 +110,7 @@ export function bindContentGestures(content: HTMLElement, root: HTMLElement, y: 
     // A lift after the sheet moved is not a tap on what was under the finger.
     if (e?.cancelable) e.preventDefault();
     const to = snapDetent(at, v, window.innerHeight);
-    sheet().settle(to, e?.type === 'touchend' && flingCloses(at, v, window.innerHeight));
+    sheet().settle(to, e?.type === 'touchend' && flingCloses(at, v, window.innerHeight), v);
     // The drag had raised the sheet to full and was scrolling the content: a flick carries the scroll on.
     if (to === 'full' && at <= 0 && v < 0) startCoast(-v);
   };
@@ -138,8 +141,7 @@ export function bindContentGestures(content: HTMLElement, root: HTMLElement, y: 
     const next = dragSplit(d.from.y, t.clientY - d.from.finger, d.from.scroll);
     y.set(next.y);
     if (next.scroll !== content.scrollTop) content.scrollTop = next.scroll;
-    d.samples.push({ t: e.timeStamp, y: t.clientY });
-    while (d.samples.length > 2 && e.timeStamp - d.samples[0]!.t > VELOCITY_MS) d.samples.shift();
+    addSample(d.samples, e.timeStamp, t.clientY);
   };
   const onTouchMove = (e: TouchEvent) => {
     const d = drag;
@@ -166,7 +168,7 @@ export function bindContentGestures(content: HTMLElement, root: HTMLElement, y: 
       }
       d.mode = 'sheet';
       d.from = { y: y.get(), scroll: content.scrollTop, finger: t.clientY };
-      y.stop();
+      stopSpring(y);
       // The press under the finger ends, as it does when the browser starts a scroll (design/press.ts, the row light).
       if (pointerId !== null) d.target?.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId, pointerType: 'touch', isPrimary: true }));
       follow(d, e, t);

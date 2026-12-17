@@ -2,6 +2,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { REMIX, REMIX_FILL } from './remixIcons';
 
+// Crews, divisions and the feed are paused in a normal build (parked.ts); these tests are about them being on.
+vi.stubEnv('VITE_EXTRAS_DEFAULT', '1');
+
 let mockPath = '/stack';
 let mockSearch: Record<string, unknown> = {};
 vi.mock('@tanstack/react-router', () => ({
@@ -24,6 +27,16 @@ const text = (li: string) => li.replace(/<[^>]+>/g, '');
 const pathOf = (li: string) => /<path d="([^"]+)"/.exec(li)![1];
 
 describe('TabBar', () => {
+  it('paused (the normal build): no Feed tab, four columns', () => {
+    vi.stubEnv('VITE_EXTRAS_DEFAULT', '0');
+    try {
+      expect(texts()).toEqual(['Map', 'Gym', 'Log', 'You']);
+      expect(html()).toContain('grid-cols-4');
+    } finally {
+      vi.stubEnv('VITE_EXTRAS_DEFAULT', '1');
+    }
+  });
+
   it('has five tabs in order, Log is a plain outline tab', () => {
     const lis = items();
     expect(lis.map(text)).toEqual(['Map', 'Gym', 'Log', 'Feed', 'You']);

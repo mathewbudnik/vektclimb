@@ -68,15 +68,29 @@ export const setProgress = (climbs: Pick<SetterClimb, 'status'>[]): { done: numb
 
 export const toggleId = (list: string[], id: string): string[] => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
 
-export type MenuId = 'print' | 'stripColours' | 'stripTags' | 'reset' | 'fill' | 'planned' | 'editSet';
+export type MenuId = 'print' | 'stripColours' | 'stripTags' | 'reset' | 'fill' | 'planned' | 'editSet' | PhoneMenuId;
+/** The rows the phone build adds (owner, 2026-12-16): what the desktop shows as header icons, tabs and buttons. */
+export type PhoneMenuId = 'select' | 'tagMode' | 'refresh' | 'publishFinished' | 'planDay' | 'gymTab' | 'photoTab';
 export type MenuItem = { id: MenuId; label: string };
+
+/** What the phone's ⋮ adds on top of the desktop rows; left out, the menu is the desktop one. */
+export type PhoneMenu = { selecting: boolean; tagging: boolean; canPick: boolean; finished: number | null; planDay: boolean };
 
 /**
  * The ⋮ sheet's rows, in order. Print is always there; everything that changes the wall needs a gym VEKT runs and a set
- * that isn't a past one. The admin's delete row comes after these, from admin/WallHeaderActions.
+ * that isn't a past one. The admin's delete row comes after these, from admin/WallHeaderActions. On a phone (`phone`)
+ * the header's select, tag and refresh icons, the second publish button, Plan a day and the Gym and Photo tabs come first.
  */
-export function menuItems(o: { runByVekt: boolean; kind: SetterSet['status']; shown: Pick<SetterSet, 'status'> | null; pending: { name: string } | null; hasClimbs: boolean }): MenuItem[] {
-  const items: MenuItem[] = [{ id: 'print', label: 'Print climb cards' }];
+export function menuItems(o: { runByVekt: boolean; kind: SetterSet['status']; shown: Pick<SetterSet, 'status'> | null; pending: { name: string } | null; hasClimbs: boolean; phone?: PhoneMenu }): MenuItem[] {
+  const items: MenuItem[] = [];
+  const p = o.phone;
+  if (p) {
+    if (p.finished !== null) items.push({ id: 'publishFinished', label: `Publish the ${p.finished} finished` });
+    if (p.canPick) items.push({ id: 'select', label: p.selecting ? 'Leave select mode' : 'Select climbs' }, { id: 'tagMode', label: p.tagging ? 'Leave tag mode' : 'Tag climbs' });
+    if (p.planDay) items.push({ id: 'planDay', label: 'Plan a day' });
+    items.push({ id: 'gymTab', label: 'Gym spread' }, { id: 'photoTab', label: 'Wall photo' }, { id: 'refresh', label: 'Refresh' });
+  }
+  items.push({ id: 'print', label: 'Print climb cards' });
   if (!o.runByVekt) return items;
   const editable = o.kind !== 'past' && o.shown !== null;
   if (editable && o.hasClimbs) items.push({ id: 'stripColours', label: 'Strip by colours' }, { id: 'stripTags', label: 'Strip by tags' });

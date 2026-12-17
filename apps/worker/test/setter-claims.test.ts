@@ -123,6 +123,66 @@ describe('stretches', () => {
     expect((await f.call('POST', `${API}/sets/${setId}/stretches/1/claim`, undefined, ana.cookie)).status).toBe(200);
   });
 
+  describe('unlessFinished', () => {
+    const releaseKeeping = (n: number, cookie: string) => f.call('POST', `${API}/sets/${setId}/stretches/${n}/release`, { unlessFinished: true }, cookie);
+    const finish = (id: string) => f.db.prepare('update setter_climbs set status = 5 where id = ?').run(id);
+    const stretchRow = (n: number) => f.db.prepare('select staff_id from setter_stretches where set_id = ? and n = ?').get(setId, n);
+
+    it('answers 409 has_finished and writes nothing when a boulder in the stretch is finished', async () => {
+      await claim(0, ana);
+      await take(slots[0]!, 0, 0, ana);
+      await take(slots[1]!, 0, 1, ana);
+      finish(slots[0]!);
+      const before = [row(slots[0]!), row(slots[1]!)];
+      const res = await releaseKeeping(0, ana.cookie);
+      expect(res.status).toBe(409);
+      expect(await res.json()).toEqual({ error: 'has_finished' });
+      expect([row(slots[0]!), row(slots[1]!)]).toEqual(before);
+      expect(row(slots[0]!)).toMatchObject({ status: 5, claimed_by: ana.staffId, stretch: 0, pos: 0 });
+      expect(stretchRow(0)).toEqual({ staff_id: ana.staffId });
+      expect(f.db.prepare('select count(*) as n from setter_guard').get()).toEqual({ n: 0 });
+    });
+
+    it('refuses an admin releasing someone else\'s stretch the same way, and tells nobody', async () => {
+      await claim(0, ana);
+      await take(slots[0]!, 0, 0, ana);
+      finish(slots[0]!);
+      const res = await releaseKeeping(0, ownerCookie);
+      expect(res.status).toBe(409);
+      expect(stretchRow(0)).toEqual({ staff_id: ana.staffId });
+      expect(f.db.prepare('select count(*) as n from setter_notices where staff_id = ?').get(ana.staffId)).toEqual({ n: 0 });
+    });
+
+    it('releases as before when nothing in the stretch is finished', async () => {
+      await claim(0, ana);
+      await take(slots[0]!, 0, 0, ana);
+      const res = await releaseKeeping(0, ana.cookie);
+      expect(res.status).toBe(200);
+      expect((await res.json()).walls[0].stretches[0].staffId).toBeNull();
+      expect(row(slots[0]!)).toMatchObject({ claimed_by: null, stretch: null, pos: null });
+      expect(stretchRow(0)).toBeUndefined();
+    });
+
+    it('without the flag a release is unchanged: the stretch goes, finished or not', async () => {
+      await claim(0, ana);
+      await take(slots[0]!, 0, 0, ana);
+      finish(slots[0]!);
+      expect((await releaseStretch(0, ana.cookie)).status).toBe(200);
+      expect(row(slots[0]!)).toMatchObject({ claimed_by: null, stretch: null, status: 1 });
+      expect(stretchRow(0)).toBeUndefined();
+      // and no body at all, as older callers send
+      await claim(0, ana);
+      expect((await f.call('POST', `${API}/sets/${setId}/stretches/0/release`, undefined, ana.cookie)).status).toBe(200);
+      expect(stretchRow(0)).toBeUndefined();
+    });
+
+    it('refuses a body that is not the schema', async () => {
+      await claim(0, ana);
+      expect((await f.call('POST', `${API}/sets/${setId}/stretches/0/release`, { unlessFinished: 'yes' }, ana.cookie)).status).toBe(400);
+      expect(stretchRow(0)).toEqual({ staff_id: ana.staffId });
+    });
+  });
+
   it('an admin can release anyone\'s stretch', async () => {
     await claim(1, ana);
     expect((await releaseStretch(1, ownerCookie)).status).toBe(200);

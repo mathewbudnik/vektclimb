@@ -46,5 +46,6 @@ throwaway: never push it, PR it or merge it into main. Fixes needed only once th
 `staging-fix/*` and are cherry-picked after the merges (now: `staging-fix/kaya-fixtures`, test fixtures on the
 climber branch that lack `setAt` and `tags`; `staging-fix/setter-reports-game-off`, setter reports in
 `apps/worker/src/setter/reports.ts` counting game-off sends, without which Comments & ratings reads zero with the
-game off). A merge conflict stops the script; resolve it on
+game off; `staging-fix/game-on-sst`, `GAME_OFF_GYMS` set to `"memorial,katy"` as on live, so the territory game is on
+at Silver Street for the AI testers' climber runs). A merge conflict stops the script; resolve it on
 `staging` only, never on the merged branches.

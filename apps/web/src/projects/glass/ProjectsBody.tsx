@@ -23,7 +23,7 @@ function Numbers({ items }: { items: [string, number][] }) {
       {items.map(([k, n]) => (
         <div key={k}>
           <div className="type-number">{n}</div>
-          <div className="mt-1.5 text-[13px] text-[#9A99A2]">{k}</div>
+          <div className="mt-1.5 text-[13px] text-fg-muted">{k}</div>
         </div>
       ))}
     </div>

@@ -173,7 +173,16 @@ setRoutes.post('/sets/:id/publish', async (c) => {
   const text = (await c.req.text()).trim(); // no body at all means publish everything
   const parsed = PublishSchema.safeParse(text ? parseJson(text) : {});
   if (!parsed.success) return fail(c, 400, 'invalid');
-  const { finishedOnly } = parsed.data;
+  const { finishedOnly, allFinished } = parsed.data;
+  if (finishedOnly && allFinished) return fail(c, 400, 'invalid');
+  if (allFinished) {
+    // Another setter may have un-finished a boulder since the board last read: nothing is published or noticed.
+    const open = await db
+      .prepare('SELECT id FROM setter_climbs WHERE set_id = ? AND deleted_at IS NULL AND stripped_at IS NULL AND status < 5')
+      .bind(set.id)
+      .all<{ id: string }>();
+    if (open.results.length) return c.json({ error: 'not_ready', climbs: [] }, 409);
+  }
   if (finishedOnly) {
     // Publishing the finished deletes the rest from the set: nothing to publish is refused, and so is deleting a slot someone
     // else holds, unless the caller is an admin.

@@ -18,6 +18,7 @@ import { KEYS, useSetterMe } from './api';
 import type { SetterGym } from '@vekt/shared';
 import { Bell } from './live/Bell';
 import { preloadSetterScreens } from './routes';
+import { ClimberSwitch } from './SideSwitch';
 import { OfflineBar } from './live/OfflineBar';
 import '../design/glass.css';
 import '../design/sheet.css';
@@ -92,7 +93,7 @@ function TabBar({ sections }: { sections: Section[] }) {
                 data-setter-tab={s.id}
                 aria-current={s.active ? 'page' : undefined}
                 onPointerDown={() => pressFeedback('tick')}
-                className={`relative flex h-[50px] flex-col items-center justify-center gap-1 rounded-[24px] ${s.active ? 'font-semibold text-fg' : 'font-medium text-[#A9A8B0]'}`}
+                className={`relative flex h-[50px] flex-col items-center justify-center gap-1 rounded-[24px] ${s.active ? 'font-semibold text-fg' : 'font-medium text-fg-muted'}`}
               >
                 {s.active && <motion.span layoutId="setter-tab" aria-hidden="true" className="absolute inset-0 rounded-[24px] bg-white/[0.13]" transition={reduced ? { duration: 0 } : TAB_SLIDE} />}
                 <RemixIcon name={s.icon} filled={s.active} className="relative size-6" />
@@ -122,8 +123,8 @@ function AccountMenu({ gym }: { gym: Props['gym'] }) {
   const groups: GlassMenuItem[][] = [[back], account].filter((g) => g.length > 0);
   const pick = (id: string) => {
     setFrom(null);
-    // The way back to the climber app (owner, 2026-12-11): You, where the Setter tools row lives.
-    if (id === 'back') void navigate({ to: '/profile' });
+    // The way back to the climber app: the map, as the top-left Climber switch (owner, 2026-12-16).
+    if (id === 'back') void navigate({ to: '/' });
     if (id === 'switch') void navigate({ to: '/setter' });
     if (id === 'out') void out();
   };
@@ -140,7 +141,7 @@ function AccountMenu({ gym }: { gym: Props['gym'] }) {
         className="h-11 min-w-0 max-w-[62vw] gap-1 pr-3 pl-4 text-[16px] font-semibold"
       >
         <span className="truncate">{gym?.name ?? 'VEKT setter'}</span>
-        <RemixIcon name="caretDown" className="size-[18px] shrink-0 text-[#A9A8B0]" />
+        <RemixIcon name="caretDown" className="size-[18px] shrink-0 text-fg-muted" />
       </GlassButton>
       <AnimatePresence>
         {from && (
@@ -167,7 +168,7 @@ function Rail({ gym, sections }: { gym: Props['gym']; sections: Section[] }) {
   const row = 'flex min-h-11 items-center gap-3 rounded-[12px] px-3 text-left text-[15px] font-semibold hover:bg-white/[0.06]';
   return (
     <nav className="flex h-full flex-col overflow-y-auto overscroll-contain p-3" aria-label="Setter sections">
-      <Link to="/profile" data-back-to-app className={`${row} text-fg-muted`}>
+      <Link to="/" data-back-to-app className={`${row} text-fg-muted`}>
         <RemixIcon name="arrowLeftS" className="size-5" />
         Back to VEKT
       </Link>
@@ -254,8 +255,9 @@ export function SetterShell({ gym: given, title, back, action, bare = false, chi
                 </Link>
               </Glass>
             ) : (
-              <span className="min-w-0 lg:hidden">
+              <span className="flex min-w-0 items-center gap-2 lg:hidden">
                 <AccountMenu gym={gym} />
+                <ClimberSwitch />
               </span>
             )}
             <p aria-hidden="true" className={`min-w-0 flex-1 truncate text-center text-[16px] font-semibold transition-opacity duration-200 ${scrolled || bare ? '' : 'opacity-0'} ${bare ? 'invisible' : ''}`}>

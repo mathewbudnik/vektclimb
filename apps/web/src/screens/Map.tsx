@@ -5,6 +5,7 @@ import { AnimatePresence, useReducedMotion } from 'motion/react';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCrew } from '../crew/useCrew';
+import { useBackdropDepth } from '../design/depth';
 import { Frame } from '../design/Frame';
 import { GymPicker } from '../gym/GymPicker';
 import { SprayWallLinks } from '../spray/SprayWallLinks';
@@ -25,11 +26,12 @@ import type { Prediction } from '../map/logReaction';
 import { useGymLive } from '../live/useGymLive';
 import { GymMap, type MapApi, type MapOverlay } from '../map/GymMap';
 import { MAP_FIRST_CROP, MAP_FIRST_PAINT, mapFirstOn } from '../map/mapFirst';
+import { PARKED } from '../parked';
 import { MapFirstHud } from '../map/MapFirstHud';
 import { SheetHost, useClimbTap } from '../mapfirst/SheetHost';
-import { MapFirstLayer } from '../map/MapFirstLayer';
+import { MapFirstLayer, climbsFrom } from '../map/MapFirstLayer';
 import { layerRows, useMapLayers } from '../map/useMapLayers';
-import { CLIMBS_K, GRADES_AT, rowRuns, zoomFor } from '../map/rowLayout';
+import { GRADES_AT, rowRuns, zoomFor } from '../map/rowLayout';
 import { GymSheet } from '../map/GymSheet';
 import { areaName } from '../map/areaName';
 import { logFromSearch, wallFromSearch, wallMayOpen, withoutWallParam, zoneFromSearch } from '../map/wallParam';
@@ -95,7 +97,7 @@ export function MapScreen() {
   const mapFirst = useMemo(mapFirstOn, []);
   // The URL wins; without one the remembered choice holds, and Individual leads until Crew is picked.
   // Map-first has no Crew switch: the climbs' map, whatever the URL or the stored view says.
-  const view: MapView = gameOn && !mapFirst ? (search.view ?? readMapView()) : 'individual';
+  const view: MapView = gameOn && !mapFirst && !PARKED.crews ? (search.view ?? readMapView()) : 'individual';
   const setView = useCallback(
     (next: MapView) => {
       writeMapView(next);
@@ -444,8 +446,8 @@ export function MapScreen() {
   const focusLanded = useRef(false);
   const onMoving = useCallback((moving: boolean, isAway: boolean, k?: number) => {
     clearTimeout(calmTimer.current);
-    if (k !== undefined) {
-      if (k >= CLIMBS_K) focusLanded.current = true;
+    if (k !== undefined && lastOverlay.current) {
+      if (k >= climbsFrom(lastOverlay.current.open)) focusLanded.current = true;
       else if (focusLanded.current) {
         focusLanded.current = false;
         setFocusZone(null);
@@ -585,6 +587,10 @@ export function MapScreen() {
   // the ink prints and the sheet follows. The CSS holds the walls hidden until this starts.
   const reduced = useReducedMotion() ?? false;
   const mapRef = useRef<HTMLDivElement>(null);
+  // Map-first, rule 3 (design/depth.ts): while a menu or sheet is up, the map behind it is dimmed and pushed back.
+  const regionRef = useRef<HTMLDivElement>(null);
+  const dimRef = useRef<HTMLDivElement>(null);
+  useBackdropDepth(regionRef, dimRef, reduced);
   const [intro, setIntro] = useState<'wait' | 'done'>(() => (loadInPlayed() ? 'done' : 'wait'));
   const reveal = useCallback(() => setIntro('done'), []);
   // `reveal` flips `intro` while the ink is still fading in: the effect must not list it, or its cleanup
@@ -690,7 +696,7 @@ export function MapScreen() {
       <div ref={mapRef} data-loadin={intro === 'wait' ? 'pending' : undefined} className="relative h-full overflow-hidden">
         {/* On phones the sheet is modal: the map and its controls behind it are inert. */}
         {/* On the Log screen a wide screen's map stops at the list's side panel. */}
-        <div data-map-region className={`absolute inset-0 ${logging ? 'lg:right-[440px]' : ''}`} inert={Boolean(wall) && !wide && !logging}>
+        <div ref={mapFirst ? regionRef : undefined} data-map-region className={`absolute inset-0 ${logging ? 'lg:right-[440px]' : ''}`} inert={Boolean(wall) && !wide && !logging}>
         <GymMap
           key={payload.gym.slug}
           payload={payload}
@@ -764,9 +770,11 @@ export function MapScreen() {
           {/* Two rows at most: the view switch and its one-line status, then the crews. */}
           <div className="flex flex-col gap-2 lg:max-w-[680px]">
             <div className="flex items-center gap-3">
-              <div className="pointer-events-auto shrink-0">
-                <ViewSwitch view={view} onChange={setView} />
-              </div>
+              {!PARKED.crews && (
+                <div className="pointer-events-auto shrink-0">
+                  <ViewSwitch view={view} onChange={setView} />
+                </div>
+              )}
               {view === 'crew' && <MapHeader text={crewMap ? crewHeader(crewMap, viewer.sideId, sides ?? {}) : 'Crew Map loading'} />}
               {view === 'individual' && viewer.userId && <MapHeader text={individualHeader(layers, viewer.userId)} />}
             </div>
@@ -904,6 +912,8 @@ export function MapScreen() {
         {/* No app bar, no tab bar, no paper grain: the map is the screen, with two controls over it (map/MapFirstHud.tsx). */}
         <div className="relative min-h-0 flex-1">
           {body}
+          {/* Dims the map while a menu or sheet is up (useBackdropDepth); under the controls, above the map. */}
+          <div ref={dimRef} data-depth-dim aria-hidden="true" className="pointer-events-none absolute inset-0 z-[25] bg-black opacity-0" />
           {!selected && !zonesOpen && !logging && (
             <MapFirstHud
               calm={calm}
@@ -911,6 +921,7 @@ export function MapScreen() {
               barUp={barUp || mapLog.bar !== null}
               barHeight={barHeight}
               onHome={goHome}
+              onTurn={(dir) => mapApi.current?.turn(dir)}
               rows={layerRows(Boolean(me.data), mapLayers, sentOnMap?.size ?? 0)}
               layer={mapLayers.layer}
               onLayer={mapLayers.setLayer}

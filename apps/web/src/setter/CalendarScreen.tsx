@@ -34,7 +34,7 @@ function Cell({ day, inMonth, today, selected, info, onPick }: { day: string; in
       className={`flex min-h-[3.75rem] min-w-0 cursor-pointer flex-col items-center gap-1 rounded-[14px] px-0.5 py-1 lg:min-h-24 lg:px-2 lg:py-2 ${inMonth ? '' : 'opacity-40'}`}
     >
       <span
-        className={`grid size-8 place-items-center rounded-full text-[15px] font-semibold tabular-nums transition-colors ${selected ? 'bg-[#F2F2F3] text-[#121214]' : today ? 'text-[color:var(--setter-accent)]' : ''}`}
+        className={`grid size-8 place-items-center rounded-full text-[15px] font-semibold tabular-nums transition-colors ${selected ? 'bg-fg text-[#121214]' : today ? 'text-[color:var(--setter-accent)]' : ''}`}
       >
         {Number(day.slice(8))}
       </span>

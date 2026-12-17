@@ -12,18 +12,95 @@ How the look was reached, as a working rule: start from references (Apple Maps, 
 
 - **One map screen.** A few glass controls sit on it; everything else opens from the map as sheets and menus. Controls at rest: gym switcher, Map layers, You, and recentre only after the map has moved. Every control on screen has a purpose.
 - **Dark mode only.** Light mode is scrapped. This replaces the System / Light / Dark section.
-- **Liquid glass on the controls, middle strength:** a translucent light fill (white at about 0.13), backdrop saturate 240% and brightness 1.3, a bright top rim, a faint bottom rim and an inner shadow. No purple glow and no outline borders. *Superseded 2026-12-15:* clear glass with a specular rim, picked by the owner from a side-by-side: a faint white fill (0.07), blur 14 px, saturate 180%, brightness 1.1, a 1 px edge bright at the top left and bottom right, a light drop shadow; no grey gradient, no inner shadow, no refracting lens. *Later 2026-12-15:* the glass takes on the colour behind it, like Apple's (owner: a volume bubble over a red video goes red): on the map, white fill 0.03, blur 30 px, saturate 300%, brightness 0.94 (white words hold 4.5:1 over the heat layer), and a softer edge (0.42 at the top left). The colour is in the body, not the border: a coloured edge band read as a neon outline and was dropped. Glass in a sheet or menu, or flat on a setter page, keeps the 0.07 / 14 px recipe (nothing coloured behind it). Sheets are more see-through (0.66 fill, blur 40 px, saturate 220%). Words on glass buttons are weight 500, one step under the page's 600; Bricolage stays everywhere (owner picked this over Hanken Grotesk on buttons).
+- **Liquid glass on the controls, middle strength:** a translucent light fill (white at about 0.13), backdrop saturate 240% and brightness 1.3, a bright top rim, a faint bottom rim and an inner shadow. No purple glow and no outline borders. *Superseded 2026-12-15:* clear glass with a specular rim, picked by the owner from a side-by-side: a faint white fill (0.07), blur 14 px, saturate 180%, brightness 1.1, a 1 px edge bright at the top left and bottom right, a light drop shadow; no grey gradient, no inner shadow, no refracting lens. *Later 2026-12-15:* the glass takes on the colour behind it, like Apple's (owner: a volume bubble over a red video goes red): on the map, white fill 0.03, blur 30 px, saturate 300%, brightness 0.94 (white words hold 4.5:1 over the heat layer), and a softer edge (0.42 at the top left). The colour is in the body, not the border: a coloured edge band read as a neon outline and was dropped. Glass in a sheet or menu, or flat on a setter page, keeps the 0.07 / 14 px recipe (nothing coloured behind it). Sheets are more see-through (0.66 fill, blur 40 px, saturate 220%). *Changed 2026-12-16:* sheet fill 0.9. Testers found map chips and wall labels showing through the climb and You sheets' text (where the blur is weak or not drawn, and behind glass buttons inside a sheet); the sheet now reads without relying on the blur, and the map behind is dimmed by the depth rule. Words on glass buttons are weight 500, one step under the page's 600; Bricolage stays everywhere (owner picked this over Hanken Grotesk on buttons).
 - **Setter side, 2026-12-15 (owner: buttons "weird and shaded", "all the same size", no hierarchy; turquoise reads as one zone's colour).** Glass sitting in the page (chips, tabs, plain buttons) is a quiet tinted capsule with a hairline edge: no lift, no grey gradient, no inner shadow. The full glass stays on controls floating over the map. Sizes step down: the one main action is a filled 48 px capsule (16 px text), ordinary buttons 44 px, chips 40 px, a way to another list is words and a chevron. The main action and the setter accent are electric indigo (the climber side keeps the zone accent); no coloured glow. Which strength the floating glass should be is still open.
 - **Every press is unmistakable.** The glass tips toward your finger (owner 2026-12-15: about 5° and 0.97, a light at the finger) and springs back past flat over 700 ms; glass buttons, pills, menu rows and the filled action alike (design/tilt.ts). Holding (350 ms) stands it up, grows it to 1.14 and opens its menu out of the control's own shape. A light haptic on press. With reduced motion, only the light and the brightening stay. A glass menu's picked tick and icon take the gym's wall colour (turquoise at Silver Street; the app accent where a gym has no colours); rims and textures never do.
 - **Menus use one layout everywhere:** a checkmark on the left for the active item, the label, a quiet detail, the Remix icon at the end, and hairline separators.
 - **The accent follows the wall you are on** (climber side). Turquoise on Comp, Geo and Arch; sky blue on Hummingbird and Wave; near-white on Pearl. At Katy the walls are maroon and the top-out is grey.
-- **Map at gym zoom shows no individual climbs.** Each wall shows its zones as top-edge segments in the wall's colour, with a climb count per zone. Zoomed to a wall or zone, the climbs sit on the wall face in one row, in wall order. Never staggered, never pushed off the wall.
+- **Map at gym zoom shows no individual climbs.** Each wall shows its zones as top-edge segments in the wall's colour. *Changed 2026-12-16 (owner read the bare counts as zone numbers):* the opening view shows the names and coloured tops only; from the first zoom in, each zone gets its count with its unit ("12 climbs"), and a zone's name close in reads "Comp Wall 13 · 8 climbs". Never a bare number by a wall. Zoomed to a wall or zone, the climbs sit on the wall face in one row, in wall order. Never staggered, never pushed off the wall.
 - **Popularity layer:** an infrared halftone that radiates from under popular wall stretches onto the flat floor. It is a toggle, off by default, labelled "Popularity" with a group-of-people icon. It counts sends logged in VEKT over the last 7 days.
 - **Sheets follow Apple Maps:** a grabber, a title with one quiet subtitle, one filled primary action, plain rows, three heights. No halftone band, no cards inside cards, no walls of pills.
 - **You follows Strava's profile:** one row of three large numbers, a plain 8-week bar chart with one accent bar, the 3D helix, then plain rows. Large numerals are wanted on this screen.
 - **Climb rating** is one filled star in the wall's colour, the number and a quiet count, for example "4.2 (18)". The average is visible before you have sent the climb.
 - **The radial flick on hold stays the climber's quick log.**
 - **Katy (ropes)** gets the same map built the same way, with taller walls. If Silver Street is scaled for about 15 ft, the Katy monolith is about 50 to 55 ft and the exterior walls about 40 ft. Rope climbs are coloured lines on the wall with a small grade icon each, drawn as a gentle route-like squiggle, not straight verticals. This is a stand-in until real 3D renders exist.
+
+## Core look (2026-12-15)
+
+The one look every screen is built to, climber and setter, signed in and signed out. It is what the glass kit does in code today (`apps/web/src/design/`, `apps/web/src/styles/tokens.css`), written down so a screen is checked against it and not re-decided. Where an older section above says something different, this section wins. Plan: `docs/plan/core-plan.md` section 3.
+
+**Dark only.** No light mode. `:root` sets `color-scheme: dark`.
+
+**Colours**
+- Page `--bg` `#121214`. Surface `--tile` `#1C1C1F` (sections, the 8 px band). Lines `--hair` `#2A2A2E`, `--hair-strong` `#3A3A40`.
+- Text has two levels: `--fg` `#F2F2F3` and `--fg-muted` `#9A99A1`. No third grey.
+- The one main action is indigo: `--indigo` `#7C1FFF` with `--on-accent` white. In code that is `.vekt-cta` and, on the setter side, `.setter-fill` (`--setter-fill`). One per screen. No glow; the setter's fill has a short dark shadow only.
+- Wall colour (`--wall-accent-turquoise`, `-sky`, `-pearl`, via `design/wallAccent.ts`) goes on ticks, checkmarks, stars, the grabber and icons only. Never on a rim, a fill behind words, a heading or a chart.
+- Hold colours show only on `GradeChip` (`design/sheetKit.tsx`).
+- Red `--red` is for rivals and errors.
+
+**Type**
+- Family: Bricolage Grotesque, normal width, everywhere (`--font-sans`). Numbers are tabular.
+- Scale: `.type-title` 28 / 800, `.type-number` 44 / 800 (big numbers on You), `.type-body` 16 / 400, `.type-label` 13 / 600, `.type-caption` 12 / 400. Row text is 15 and 17 for stat values.
+- Titles and big numbers are 800. Everything else is 400 to 600.
+- Words on buttons, tabs and selects are 500, set once in `glass.css`. A button that is a heading (`font-[800]`) keeps its weight.
+- No uppercase eyebrows, no spaced mono labels.
+
+**Glass**
+- Glass is for controls: buttons, round icon buttons, chips, tabs, tiles (`GlassButton`, `Glass`, `GlassTile`, `SheetHeadButton`, `GlassMenu`). Not for page backgrounds and not for cards.
+- Body is clear: `--gk-fill` white 0.03, `--gk-blur` blur 30 / saturate 300% / brightness 0.94 over the map, so it takes on the colour behind it. No grey gradient, no inner shadow, no coloured edge.
+- The specular rim is a 1 px gradient ring (`--gk-edge`), bright at the top left and bottom right. A picked chip is plain white with no rim.
+- Press: the glass tips about 5 degrees toward the finger, scales to 0.97 and lights up under the finger (`design/tilt.ts`, `--gk-finger`). On release it springs back past flat (`--tilt-ease`, `--tilt-ms` 700 ms). Held 350 ms it stands up, grows to 1.14 and opens its menu. A light haptic goes with the press. Reduced motion: no lean or scale; the light stays.
+- Flat glass: inside a sheet or menu (`.vekt-glass-sheet`, `.vekt-glass-menu`) and on setter pages (`.setter-flat`) the fill is 0.07 and blur 14 px, with no lift shadow. The rim stays.
+- Sheets (`GlassSheet`): fill 0.9 (was 0.66 until 2026-12-16), blur 40, saturate 220%. Menus: `--gk-menu-*`.
+
+**Buttons**
+- Three steps: main action 48 px (16 px text), ordinary button 44 px, chip 40 px. A way to another list is words and a chevron, no capsule.
+- Shapes: round (44 px, icon only) or pill (`rounded-full`, text). No other radius on a button. No cut corners.
+- The filled action is `.vekt-glass-fill` / `.vekt-cta` shape. Everything else is glass.
+- A screen that draws its own button is a bug. Use the kit.
+
+**Sheets and rows**
+- Sheets follow Apple Maps: grabber, title with one quiet subtitle, one filled action, plain rows, three heights (`small`, `half`, `full`).
+- Content is `SheetRows` and `SheetRow` (50 px, 60 px with a second line): title, quiet value, chevron or check. A pick list is one row per choice, with `checked`.
+- No walls of pills, no cards inside cards, no halftone band. Tags stay as chips, in a `ChipRow`, only when there are a handful.
+- Menus: check on the left for the active item, label, quiet detail, Remix icon at the end, hairlines between rows.
+
+**Icons**
+- Remix Line only (`design/remixIcons.tsx`, `RemixIcon`). Remix Fill only for the active tab. Game marks stay `VektGlyph`. No emoji, no other icon set, no hand-drawn SVG panels.
+
+**Motion**
+- Press: 60 ms in (`--press-ms`). Fades 200 ms (`--fade-ms`). Things that arrive 300 ms (`--move-ms`).
+- Calm, not snappy (owner 2026-12-16, on an iPhone: "any interaction, button press, screen swap, any animation or transition — I want it gradual, responsive, but not jarringly snappy. Not weird slow transitions you get stuck on either."). A press still answers at once; what follows it eases.
+- Landing: the house spring, `--spring` (k 200, c 26, about 450 ms, no visible overshoot); in GSAP, `springEase` in `design/spring.ts`. It was k 1000, c 42 (290 ms, 6% bounce) until 2026-12-16.
+- Map camera (2026-12-16, owner: tapping "snap zooms out extremely far away… I can't read what's happening"): every move it makes for you (a wall, a zone, a name, recentre) glides eased in and out, no overshoot, 0.55 to 0.8 s by distance (`glideSeconds`, `GLIDE_EASE` in `map/camera.ts`). It never jumps, and it never zooms out past what you tapped. A change of the map's size keeps the view; only opening the map or another gym fits the whole floor.
+- Never make the user wait (owner 2026-12-16: "If they close a menu while it's still opening, reverse the animation instantly from where it is. Don't finish opening before closing."). Every open, close, sheet height and expand can be sent somewhere else mid-flight and turns round from where it is, heading back at once (a finger's release keeps its speed): one spring each way, never an exit tween (`springTo`, `usePresenceSpring` in `design/interruptible.ts`). Something closing takes no taps or keys, so the next tap reaches what is under it. Plan: `docs/plan/apple-motion-rules.md`.
+- Momentum (owner 2026-12-16: "A fast flick goes further than a slow drag. The release velocity counts, not just where the thumb lifted."). Drags measure the finger's speed as it lifts (its last 100 ms; none if it rested 40 ms), carry it into the spring, and pick the sheet height nearest to where that speed would glide (Apple's projection at iOS's scroll rate, 0.998 per ms). A pan let go while moving glides on from exactly the finger's speed and slows at 0.996 per ms (`design/release.ts`). A flick down past a sheet's smallest height closes it.
+- Depth (owner 2026-12-16: "Menus float above the content, not inside it. The bigger the surface, the deeper the shadow. Everything behind is dimmed and pushed back slightly."). Shadows by size: `--elev-1` controls, `--elev-2` menus and cards, `--elev-3` sheets. While a menu or card is up the map is scaled to 0.975 and dimmed 22%; a sheet does the same by its height, nothing at its smallest, 0.95 and 45% at full, and nothing beside a desktop side panel, so the map under a low sheet stays usable (`design/depth.ts`). Reduced motion keeps the dim and drops the scale.
+- Glass release: `--tilt-ease`, 700 ms. Filled action and chips: 0.97 scale on press.
+- Framer (`motion`): `SPRING_BACK` (520 / 17), `SPRING_IN` (700 / 30) in `design/press.ts`; pages pushed inside a sheet use `SHEET_PAGE_SPRING` and sheets move on the same numbers as the house spring (200 / 26, about 450 ms, no bounce; they were 520 / 44 and 380 / 36, about 330 ms, until 2026-12-16). Fades out use `--ease-out`; sheets, glass menus and the zone card close on the same spring that opened them (2026-12-16).
+- Reduced motion turns off lean, scale and slides.
+
+**Charts**
+- Still open. The setter charts (`SpreadChart`, `GymCurve`, `overview/StatsCharts`) and You's 8-week bars are drawn separately. The intended rule, from the core plan: one style, set and needed bars at the same spacing, labels in `--fg`, one accent bar at most, no wall colour. Check against it, but do not call a chart wrong until the style is fixed.
+
+### Checklist
+
+Answer yes or no for each screen, at 390 px wide. Any "no" is a bug to fix or a reason to change this section.
+
+1. Is the page `--bg` and every surface `--tile`, with no other background colour?
+2. Is all text `--fg` or `--fg-muted`, in Bricolage Grotesque?
+3. Are only titles and big numbers at 800, and button words at 500?
+4. Is there at most one indigo main action, with no glow?
+5. Does wall colour appear only on ticks, stars, checks, the grabber and icons?
+6. Is every button, chip, tab and icon button from the kit (`GlassButton`, `GlassTile`, `.vekt-cta`, `SheetHeadButton`), not drawn on the screen?
+7. Are button heights 48 (main), 44 (ordinary) or 40 (chip), and shapes round or pill only?
+8. Does glass sit on controls only, flat (0.07, no lift) inside sheets and menus?
+9. Does each control tip toward the finger on press and spring back, and does reduced motion drop the lean?
+10. Are lists `SheetRows`, with no wall of pills and no card inside a card?
+11. Are all icons Remix Line, with Fill only on the active tab, and no emoji?
+12. Do the animations use `--spring`, `--tilt-ease`, the named springs, the camera glide or the release glide (`design/release.ts`), and no new curve?
+13. Can every menu, card and sheet be closed while it opens and reopened while it closes, turning round where it is? Does a flick land further than a slow drag? Is the map dimmed and pushed back behind a menu or a high sheet?
 
 ## The formula
 
