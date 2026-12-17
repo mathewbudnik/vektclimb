@@ -23,6 +23,9 @@ vi.mock('@vekt/shared', async (orig) => {
   return { ...real, SetterDaySchema: { ...real.SetterDaySchema, parse: (x: unknown) => x } };
 });
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn(async () => undefined), cancelQueries: vi.fn(async () => undefined), setQueryData: vi.fn(), getQueryData: vi.fn() }) }));
+// What the board reads besides the day once it has the corner controls (#178): the gym's tags and the router.
+vi.mock('../apiTags', () => ({ useGymTags: () => ({ data: [] }) }));
+vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }));
 // The map, stood in for: it hands the test the board's own wall-tap handler.
 let onWall: (raw: string) => void = () => undefined;
 vi.mock('../GymFloorMap', () => ({
