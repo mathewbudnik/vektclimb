@@ -7,25 +7,25 @@
  *                        or var(--setter-accent) in an SVG fill/stroke. On :root, because setter sheets render into
  *                        document.body and the lab previews have no shell.
  * --setter-accent-press  the same accent under a finger.
- * --setter-fill          a screen's main action (.setter-fill over the kit's .vekt-glass-fill), white text;
+ * --setter-fill          a screen's main action (.setter-fill over the kit's .vekt-glass-fill), aubergine text;
  * --setter-fill-press    the same under a finger.
  * --setter-rail          the laptop's left rail (SetterShell), which a sheet sits beside, never over.
  */
 :root {
-  /* Electric indigo (owner 2026-12-15): the setter side spans every zone colour (Comp's turquoise, Hummingbird's blue, Pearl's
-     white), so its accent is none of them. The accent is the light indigo that reads as text on the page (6.2:1); the
-     filled main action is the deep electric indigo (--indigo, white text 6.0:1). */
-  --setter-accent: #a77bff;
-  --setter-accent-press: #b994ff;
-  --setter-fill: #7c1fff;
-  --setter-fill-press: #8b3dff;
+  /* Pink (owner 2026-12-17: "pink replaces electric indigo everywhere on the setter side"): one accent, the picked pink
+     (--select, styles/tokens.css). The main action is filled pink with aubergine words (--on-select); the accent as text on the
+     page is the same pink (6.4:1 on #121214). No indigo or purple next to it. */
+  --setter-accent: var(--select);
+  --setter-accent-press: #ff6fb5;
+  --setter-fill: var(--select);
+  --setter-fill-press: #ff6fb5;
   --setter-rail: 240px;
 }
 
-/* The setter's filled main action in indigo, over the glass kit's turquoise .vekt-glass-fill (the climber side keeps that). */
+/* The setter's filled main action in pink, over the glass kit's turquoise .vekt-glass-fill (the climber side keeps that). */
 .vekt-glass.vekt-glass-fill.setter-fill {
   background-color: var(--setter-fill);
-  color: #ffffff;
+  color: var(--on-select);
 }
 .vekt-glass.vekt-glass-fill.setter-fill[data-pressed] {
   background-color: var(--setter-fill-press);
