@@ -189,6 +189,15 @@ describe('reading', () => {
     expect((await read(Pl, v)).presets).toEqual(forP.presets);
     expect((await list(null, w)).status).toBe(401);
   });
+  it('keeps the order added when two presets share a millisecond', async () => {
+    const S = await staff('Sam');
+    const w = await mkWall(S, 'Spray A');
+    // Ids that sort against the order added, so a tie broken on id would flip them.
+    const put = f.db.prepare('insert into spray_foot_presets (id, gym_id, label, created_at) values (?, ?, ?, 5)');
+    put.run('ffffffff-0000-4000-8000-000000000000', 'sst', 'Red feet');
+    put.run('00000000-0000-4000-8000-000000000000', 'sst', 'Blue feet');
+    expect((await (await list(S, w)).json()).presets.map((x: { label: string }) => x.label)).toEqual(['Red feet', 'Blue feet']);
+  });
   it('leaves removed presets out and 404s a draft, retired, unknown or long wall id', async () => {
     const S = await staff('Sam');
     const Pl = await player('Pat');
