@@ -26,7 +26,7 @@ export function ZoneTabs({ tab, onTab, panels, hide = [] }: Props) {
                 role="tab"
                 aria-selected={t.id === tab}
                 aria-controls="zone-tab-panel"
-                className={`relative isolate flex h-10 flex-1 items-center justify-center rounded-full px-2.5 text-[14px] whitespace-nowrap ${t.id === tab ? 'font-semibold text-[var(--on-select)]' : 'font-medium text-fg-muted'}`}
+                className={`relative isolate flex h-11 flex-1 items-center justify-center rounded-full px-2.5 text-[14px] whitespace-nowrap ${t.id === tab ? 'font-semibold text-[var(--on-select)]' : 'font-medium text-fg-muted'}`}
                 onClick={() => {
                   if (t.id !== tab) pressFeedback('tick');
                   onTab(t.id);
