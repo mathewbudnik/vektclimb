@@ -180,6 +180,9 @@ export function nextSpot(spots: Spot[], from: string, me: string, shown: (s: Spo
 export const holdsFinished = (w: DayWall, n: number, spots: Spot[], shown: (s: Spot) => Shown): boolean =>
   finishedIn(w, n) || spots.some((s) => s.wallId === w.id && s.stretch === n && shown(s).done);
 
+/** The question before a section with `n` boulders in it goes back to the pool. */
+export const giveBackAsk = (n: number): string => `Give back this section? ${n === 1 ? 'Its boulder goes' : `Its ${n} boulders go`} back to the pool.`;
+
 /** A chip can be selected (its grade panel opened) only on a wall still being set; on a wall that is up, `k` gives way to nothing. */
 export const selectionOn = (w: DayWall | undefined, k: string | null): string | null => (w?.set?.status === 'pending' ? k : null);
 
@@ -493,9 +496,9 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
     run(secKey(w.id, n), async () => {
       const fresh = await writeDay('POST', `/sets/${w.set!.id}/stretches/${n}/claim`);
       setSelected(spotKey({ wallId: w.id, stretch: n, pos: 0 }));
-      // Taking a second section gives back the one you had, unless something in it is finished: if a boulder there was
-      // finished since the day was read, the server keeps the section (has_finished) and so does the board.
-      for (const r of toGiveBack(fresh, me, { wallId: w.id, n })) {
+      // Taking a second section gives back the ones you had only while nothing is placed in them (nor a grade tapped
+      // there); if a boulder there was finished since the day was read, the server keeps the section (has_finished) too.
+      for (const r of toGiveBack(fresh, me, { wallId: w.id, n }, new Set(Object.keys(local).map((x) => x.slice(0, x.lastIndexOf('|')))))) {
         try {
           await writeDay('POST', `/sets/${r.setId}/stretches/${r.n}/release`, { unlessFinished: true });
         } catch (e) {
@@ -526,6 +529,9 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
     if (holder === null) return take(w, n);
     if (holder !== me) return;
     if (holdsFinished(w, n, spots.get(wallId) ?? [], shown)) return shake(secKey(wallId, n));
+    // With boulders in it, it goes back only after a question that says how many (as the list board asks).
+    const placed = (spots.get(wallId) ?? []).filter((s) => s.stretch === n && (s.climb || spotKey(s) in local)).length;
+    if (placed > 0 && !window.confirm(giveBackAsk(placed))) return;
     giveBack(w, n);
   };
 

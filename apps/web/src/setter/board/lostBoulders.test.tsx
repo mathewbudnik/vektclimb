@@ -1,5 +1,5 @@
-// Diagnosis (2026-12-17): "my boulders keep getting reset and deleted" on the map board. Each test states what a setter
-// would expect and fails on main at 1da6614f / c78b898f, showing the cause.
+// "My boulders keep getting reset and deleted" on the map board (owner, 2026-12-17). Each test states what a setter would
+// expect; the diagnosis ones failed on main at 1da6614f, showing the cause.
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -60,15 +60,55 @@ describe('cause 1: taking a section on another wall puts your unfinished boulder
     expect(toGiveBack(dayWith('me'), 'me', { wallId: 'B', n: 0 })).toEqual([]);
   });
 
-  it('the board itself: tapping an Open section on wall B sends a release of your section on wall A', async () => {
+  it('the board itself: tapping an Open section on wall B sends no release of your section on wall A', async () => {
     calls.length = 0;
-    answer = (_m, path) => (path.endsWith('/claim') ? dayWith('me') : dayWith('me'));
+    answer = () => dayWith('me');
     renderToStaticMarkup(<MapBoard slug="sst" day={dayWith(null)} floor={floor} />);
     onWall('sec:B:0'); // the Open label under wall B (an empty chip in that section goes the same way, MapBoard tapSpot -> tapSection)
-    await vi.waitFor(() => expect(calls.length).toBeGreaterThanOrEqual(2));
-    // Fails: the second request is POST /sets/set-A/stretches/0/release {unlessFinished: true}, which on the server
-    // (claims.ts releaseWhere) clears claimed_by, stretch, pos and status of a0, a1, a2: they vanish from the wall.
+    await vi.waitFor(() => expect(calls.length).toBe(1));
+    await new Promise((r) => setTimeout(r, 30)); // the rest of the take's queued work
+    // On main the second request was POST /sets/set-A/stretches/0/release {unlessFinished: true}, which on the server
+    // (claims.ts releaseWhere) clears claimed_by, stretch, pos and status of a0, a1, a2: they vanished from the wall.
     expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(['POST /sets/set-B/stretches/0/claim']);
+  });
+
+  it('an empty section you hold still goes back when you take another', () => {
+    const day = dayWith('me');
+    day.walls[0]!.stretches.push({ n: 1, staffId: 'me' });
+    expect(toGiveBack(day, 'me', { wallId: 'B', n: 0 })).toEqual([{ setId: 'set-A', n: 1 }]);
+    // ...unless a grade was tapped on a place there and not written yet.
+    expect(toGiveBack(day, 'me', { wallId: 'B', n: 0 }, new Set(['A|1']))).toEqual([]);
+  });
+});
+
+describe('the "You" label: giving back a section with boulders in it asks first', () => {
+  const tapYou = async (confirm: boolean, day: SetterDay) => {
+    calls.length = 0;
+    answer = () => day;
+    const ask = vi.fn(() => confirm);
+    vi.stubGlobal('window', { confirm: ask });
+    try {
+      renderToStaticMarkup(<MapBoard slug="sst" day={day} floor={floor} />);
+      onWall('sec:A:0');
+      await new Promise((r) => setTimeout(r, 30));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    return { asked: ask.mock.calls.map((c) => (c as unknown[])[0]), sent: calls.map((c) => `${c.method} ${c.path}`) };
+  };
+
+  it('says how many boulders go back, and keeps the section on Cancel', async () => {
+    expect(await tapYou(false, dayWith(null))).toEqual({ asked: ['Give back this section? Its 3 boulders go back to the pool.'], sent: [] });
+  });
+
+  it('gives it back on OK', async () => {
+    expect(await tapYou(true, dayWith(null))).toEqual({ asked: ['Give back this section? Its 3 boulders go back to the pool.'], sent: ['POST /sets/set-A/stretches/0/release'] });
+  });
+
+  it('gives back an empty section with no question', async () => {
+    const empty = dayWith(null);
+    empty.walls[0]!.set!.climbs = [climb('a-pool', 'A')];
+    expect(await tapYou(false, empty)).toEqual({ asked: [], sent: ['POST /sets/set-A/stretches/0/release'] });
   });
 });
 
