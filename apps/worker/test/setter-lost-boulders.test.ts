@@ -51,3 +51,13 @@ it('giving back a section (as the board does when you take another) empties its 
   expect(d.walls[0].stretches[0].staffId).toBeNull();
   expect(d.walls[0].set.climbs.filter((c: { stretch: number | null }) => c.stretch === 0)).toEqual([]);
 });
+
+it('a colour picked first on an empty place: the pair goes in with no grade, and the boulder keeps none', async () => {
+  // The board's writePair for a colour with no grade tapped (pairWork): take the easiest slot, then PUT pair with grade null.
+  expect((await f.call('POST', `${API}/sets/${setId}/stretches/0/claim`, {}, cookie)).status).toBe(200);
+  const taken = await (await f.call('POST', `${API}/climbs/${slots[0]!.id}/take`, { stretch: 0, pos: 0, tag: null }, cookie)).json();
+  const v = taken.walls[0].set.climbs.find((c: { id: string }) => c.id === slots[0]!.id).version;
+  const res = await f.call('PUT', `${API}/climbs/${slots[0]!.id}/pair`, { version: v, colorId: orange, grade: null }, cookie);
+  expect(res.status).toBe(200);
+  expect(await res.json()).toMatchObject({ id: slots[0]!.id, colorId: orange, grade: null, stretch: 0, pos: 0 });
+});

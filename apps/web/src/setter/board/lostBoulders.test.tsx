@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { SetterClimb, SetterDay, SetterFloor } from '@vekt/shared';
 import { SetterError } from '../api';
-import { MapBoard, newChain, runTicket, ticketFor } from './MapBoard';
+import { MapBoard, completes, newChain, pairWork, runTicket, ticketFor, type PairIO } from './MapBoard';
 import { toGiveBack } from './mapSpots';
 
 // The board's requests, answered by a fake server (`answer`), and recorded.
@@ -140,5 +140,82 @@ describe('cause 2: a second tap on the same chip in the window after its write l
     const second = await runTicket(chain, t2!, pair, h('colour'));
     // Fails: t2 went out at version 1 (the cache's), the server is at 2, the colour is refused and the chip's local values are wiped.
     expect({ second, wiped }).toEqual({ second: 'done', wiped: [] });
+  });
+});
+
+describe('cause 3: a colour picked first on an empty place', () => {
+  // Wall B's pool: V0, V1, V2 and V3, nothing placed; you hold section 0.
+  const empty = () => dayWith('me').walls[1]!;
+  const io = (w: DayWall, log: string[]): PairIO => ({
+    now: () => ({ w, climb: null }),
+    take: async (id) => (log.push(`take ${id}`), { ...w.set!.climbs.find((c) => c.id === id)!, claimedBy: 'me', stretch: 0, pos: 0, version: 2 }),
+    pair: async (id, b) => (log.push(`pair ${id} ${b.colorId} ${b.grade}`), { ...w.set!.climbs.find((c) => c.id === id)!, ...b, version: b.version + 1 }),
+    reread: async () => undefined,
+  });
+
+  it('sends no grade: the slot’s planned grade is not the setter’s', async () => {
+    const log: string[] = [];
+    expect(await pairWork({ colorId: 'o' }, null, io(empty(), log))).toBe(3);
+    expect(log).toEqual(['take b0', 'pair b0 o null']);
+  });
+
+  it('with a grade tapped first, takes a slot planned at that grade and sends it', async () => {
+    const log: string[] = [];
+    await pairWork({ grade: 2, colorId: 'o' }, null, io(empty(), log));
+    expect(log).toEqual(['take b2', 'pair b2 o 2']);
+  });
+
+  it('re-colouring a placed boulder keeps its grade', async () => {
+    const log: string[] = [];
+    const placed = climb('a1', 'A', { grade: 4, colorId: 'r', version: 7 });
+    await pairWork({ colorId: 'o' }, 7, { ...io(empty(), log), now: () => ({ w: empty(), climb: placed }) });
+    expect(log).toEqual(['pair a1 o 4']);
+  });
+
+  it('moves the selection on only when the tap completes a new boulder', () => {
+    const s = (grade: number | null, colorId: string | null) => ({ grade, colorId, done: false });
+    expect(completes(s(null, null), s(null, 'o'))).toBe(false); // colour first: stay for the grade
+    expect(completes(s(null, 'o'), s(5, 'o'))).toBe(true); // then the grade: next spot
+    expect(completes(s(5, null), s(5, 'o'))).toBe(true); // grade first, then the colour
+    expect(completes(s(5, 'o'), s(5, 'r'))).toBe(false); // re-colour: stay
+    expect(completes(s(5, 'o'), s(6, 'o'))).toBe(false); // re-grade: stay
+  });
+});
+
+describe('cause 4: two setters race for the same pool slot', () => {
+  // Wall B's pool with two V2 slots: b2 and b2x.
+  const pool = () => {
+    const w = dayWith('me').walls[1]!;
+    w.set!.climbs.push(climb('b2x', 'B', { grade: 2 }));
+    return w;
+  };
+  const racing = (w: DayWall, refuse: string[], log: string[]): PairIO => ({
+    now: () => ({ w, climb: null }),
+    take: async (id) => {
+      log.push(`take ${id}`);
+      if (refuse.includes(id)) throw new SetterError(409, 'taken');
+      return { ...w.set!.climbs.find((c) => c.id === id)!, claimedBy: 'me', stretch: 0, pos: 0, version: 2 };
+    },
+    pair: async (id, b) => (log.push(`pair ${id} ${b.grade}`), { ...w.set!.climbs.find((c) => c.id === id)!, ...b, version: 3 }),
+    reread: async () => void log.push('reread'),
+  });
+
+  it('loses the slot, reads the day again and takes the next one of that grade', async () => {
+    const log: string[] = [];
+    expect(await pairWork({ grade: 2, colorId: 'o' }, null, racing(pool(), ['b2'], log))).toBe(3);
+    expect(log).toEqual(['take b2', 'reread', 'take b2x', 'pair b2x 2']);
+  });
+
+  it('tries once more only, then is refused', async () => {
+    const log: string[] = [];
+    await expect(pairWork({ grade: 2, colorId: 'o' }, null, racing(pool(), ['b2', 'b2x'], log))).rejects.toMatchObject({ code: 'taken' });
+    expect(log).toEqual(['take b2', 'reread', 'take b2x']);
+  });
+
+  it('does not retry any other refusal', async () => {
+    const log: string[] = [];
+    const io = racing(pool(), [], log);
+    await expect(pairWork({ grade: 2, colorId: 'o' }, null, { ...io, take: async () => Promise.reject(new SetterError(403, 'not_your_stretch')) })).rejects.toMatchObject({ code: 'not_your_stretch' });
+    expect(log).toEqual([]);
   });
 });
