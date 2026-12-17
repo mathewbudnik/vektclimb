@@ -1,14 +1,11 @@
 // The climb sheet's words and numbers, pure so they are tested here: the colour's name, how long ago the wall was set,
 // what the climber has done on it, and the three stats under the tiles (lab/halftone-map/R7.tsx ClimbSheet, round 9).
-import type { ClimbPage, GymClimb, GymPayload } from '@vekt/shared';
+import { holdName, type ClimbPage, type GymClimb, type GymPayload } from '@vekt/shared';
 import { RATING_MIN } from '../design/sheetKit';
-import { familyOf, type Family } from '../map/holdLook';
 import { graded } from '../map/model';
 
-const COLOUR_NAME: Record<Family, string> = { red: 'Red', salmon: 'Salmon', orange: 'Orange', yellow: 'Yellow', green: 'Green', teal: 'Teal', blue: 'Blue', purple: 'Purple', pink: 'Pink', black: 'Black', grey: 'Grey', white: 'White' };
-
 /** "Green": the hold colour's family, as the map's marks sort it. */
-export const colourName = (hex: string): string => COLOUR_NAME[familyOf(hex)];
+export const colourName = (hex: string): string => holdName(hex);
 
 /** The grade on the chip, as the map's marks write it: "V?" with a number reads V and the number; anything else as set (ropes too). */
 export const gradeText = (grade: string, gradeNumeric: number | null): string => (grade === 'V?' && gradeNumeric !== null ? `V${gradeNumeric}` : grade);

@@ -2,37 +2,21 @@
 // (lab/halftone-map/R7.tsx): the round initial of its You sheet, the grade chip of its climb sheet header (the climb's
 // hold colour from map/holdLook, the marks' palette), its three-column stat strip, and climb rows on the kit's SheetRow
 // in its SheetRows. Controls, rows and surfaces are the kit's (design/sheetKit.tsx); nothing here draws its own glass.
-import { accentFor } from '@vekt/shared';
+import { accentFor, holdName } from '@vekt/shared';
 import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { boxOf, GlassMenu, type Box, type GlassMenuItem } from '../../design/GlassMenu';
 import { RemixIcon, type RemixName } from '../../design/remixIcons';
 import { GlassTile, GradeChip, SHEET_PAGE_SPRING, SheetHeadButton, SheetRow } from '../../design/sheetKit';
-import { holdLook, type Family } from '../../map/holdLook';
 import { holdHex } from './feedItems';
 
 /** The map's own accent (the mock-up's turquoise): a sheet that is not about one wall uses it. */
 export const ACCENT = accentFor('turquoise', 'medium');
 
-const FAMILY_NAME: Record<Family, string> = {
-  red: 'Red',
-  salmon: 'Salmon',
-  orange: 'Orange',
-  yellow: 'Yellow',
-  green: 'Green',
-  teal: 'Teal',
-  blue: 'Blue',
-  purple: 'Purple',
-  pink: 'Pink',
-  black: 'Black',
-  grey: 'Grey',
-  white: 'White',
-};
-
 /** A climb's colour in a word, as the climb sheet titles it ("Teal"); null with no colour. */
 export function colourName(colour: string | null | undefined): string | null {
   const hex = holdHex(colour);
-  return hex ? FAMILY_NAME[holdLook(hex).family] : null;
+  return hex ? holdName(hex) : null;
 }
 
 /** A quiet title over a group of rows (an inset grouped list's header); `first` right under a section's title. */

@@ -35,6 +35,22 @@
   --wall-accent-sky: #7FBAD9;
   --wall-accent-pearl: #DBD7D2;
   --on-wall-accent: #101113;
+  /* Hold colours, one paint per family (packages/shared/src/holdColours.ts HOLD_PAINT; styles/holdColours.test.ts keeps
+     the two in step). Hold data, not theme: never an accent. Black carries the brighter edge on the dark page. */
+  --hold-red: #E26D5C;
+  --hold-salmon: #EEA693;
+  --hold-orange: #EA9344;
+  --hold-yellow: #F0C04E;
+  --hold-green: #56AE6C;
+  --hold-mint: #98E8C9;
+  --hold-teal: #50BFBE;
+  --hold-blue: #5992E7;
+  --hold-purple: #8E53B0;
+  --hold-pink: #DB7CD4;
+  --hold-black: #2E2E2E;
+  --hold-grey: #97989C;
+  --hold-white: #E7E7EA;
+  --hold-black-edge: rgb(255 255 255 / 0.42);
 }
 
 /* Strava pass (2026-12-06): a plain near-black page, one rationed indigo accent. */
