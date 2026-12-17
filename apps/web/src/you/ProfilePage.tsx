@@ -40,7 +40,7 @@ import {
   xpToNextLabel,
   type SessionRowData,
 } from './profileSheet';
-import { ACCENT, ACCENT_DEEP, BigNumbers, InfoRow, MUTED, PageHeader, QUIET, Quiet, Retry, SectionHead, SignInPrompt } from './sheetParts';
+import { ACCENT, BigNumbers, InfoRow, MUTED, PageHeader, QUIET, Quiet, Retry, SectionHead, SignInPrompt } from './sheetParts';
 import { wallsClimbed, weekBars } from './youStats';
 import { PARKED } from '../parked';
 
@@ -331,7 +331,11 @@ function Stats({ p }: { p: Progress }) {
 
 const Swatch = ({ colour }: { colour: string }) => <i aria-hidden className="inline-block size-2.5 rounded-[3px]" style={{ background: colour }} />;
 
-/** The all-time grade pyramid as rows: flashes in the accent, sent after tries in its darker shade; the next step first. */
+/** The grade bars are neutral, not a wall or hold colour (DESIGN.md: wall colour never goes on a chart). */
+const FLASH_BAR = 'var(--fg)';
+const AFTER_BAR = 'rgb(255 255 255 / 0.4)';
+
+/** The all-time grade pyramid as rows: flashes in white, sent after tries in grey; the next step first. */
 function Grades({ pyramid, empty }: { pyramid: Pyramid; empty: string }) {
   const max = Math.max(1, ...pyramid.rows.map((r) => r.sends));
   const step = nextStep(pyramid);
@@ -343,11 +347,11 @@ function Grades({ pyramid, empty }: { pyramid: Pyramid; empty: string }) {
           pyramid.sends > 0 ? (
             <span className="flex items-center gap-3 text-[13px]">
               <span className="flex items-center gap-1.5">
-                <Swatch colour={ACCENT} />
+                <Swatch colour={FLASH_BAR} />
                 Flash
               </span>
               <span className="flex items-center gap-1.5">
-                <Swatch colour={ACCENT_DEEP} />
+                <Swatch colour={AFTER_BAR} />
                 After tries
               </span>
             </span>
@@ -372,8 +376,8 @@ function Grades({ pyramid, empty }: { pyramid: Pyramid; empty: string }) {
                   V{r.grade}
                 </span>
                 <span aria-hidden className="flex h-2.5 gap-0.5 overflow-hidden rounded-[3px]">
-                  {r.flashes > 0 && <span className="h-full rounded-[3px]" style={{ width: `${(r.flashes / max) * 100}%`, background: ACCENT }} />}
-                  {after > 0 && <span className="h-full rounded-[3px]" style={{ width: `${(after / max) * 100}%`, background: ACCENT_DEEP }} />}
+                  {r.flashes > 0 && <span className="h-full rounded-[3px]" style={{ width: `${(r.flashes / max) * 100}%`, background: FLASH_BAR }} />}
+                  {after > 0 && <span className="h-full rounded-[3px]" style={{ width: `${(after / max) * 100}%`, background: AFTER_BAR }} />}
                 </span>
                 <span aria-hidden className="text-right text-[15px] tabular-nums" style={{ color: r.sends ? undefined : QUIET }}>
                   {r.sends}

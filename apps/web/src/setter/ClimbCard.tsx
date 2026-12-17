@@ -122,8 +122,8 @@ export function ClimbCard({ climb, onOpen, onStatus, onMenu, onSetter, selectabl
             aria-label={`Status: ${climb.statusLabel}`}
             className="vekt-glass vekt-press ml-auto inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-[15px] font-semibold"
           >
-            {/* Plastic's status button leads with a square in the accent colour. */}
-            <span aria-hidden="true" className="size-3.5 rounded-[3px] bg-[var(--setter-accent)]" />
+            {/* A hollow ring, not Plastic's filled accent square: a filled lilac square beside a hold stripe read as a purple hold. */}
+            <span aria-hidden="true" data-status-mark className="size-3 shrink-0 rounded-full border-2 border-fg-muted" />
             {climb.statusLabel}
           </button>
         </div>

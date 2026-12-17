@@ -9,8 +9,6 @@ import { onboardingHref } from '../screens/Onboarding';
 
 /** The gym-level turquoise (owner 2026-12-14): the one accent on You. */
 export const ACCENT = accentFor('turquoise', 'medium');
-/** The darker of the pair: a grade sent after tries, beside a flash in ACCENT. */
-export const ACCENT_DEEP = accentFor('turquoise', 'top');
 
 export const MUTED = '#9A99A2';
 export const QUIET = '#77767E';
