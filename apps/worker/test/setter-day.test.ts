@@ -230,6 +230,17 @@ describe('a pending set on another date', () => {
     expect(new Date(s.set_date).toISOString()).toBe('2026-11-18T18:00:00.000Z');
   });
 
+  it('takes the new day into its name when the name is the one VEKT gave it, and keeps a name a setter typed', async () => {
+    // Assignment, 2026-12-16: "Hummingbird 7 2026-12-15" showed under "Today · 16 Dec" after Start the day moved it.
+    const next = Date.UTC(2026, 10, 25, 18);
+    const auto = await (await f.call('POST', '/api/setter/walls/w1/sets', { name: 'The Arch 2026-11-25', setDate: next, distribution: [{ colorId: orange, counts: { '5': 1 } }], setNow: false }, cookie)).json();
+    const typed = await (await f.call('POST', '/api/setter/walls/w2/sets', { name: 'Comp prep', setDate: next, distribution: [{ colorId: blue, counts: { '3': 1 } }], setNow: false }, cookie)).json();
+    expect((await put([A({ '5': 1 }), B({ '3': 1 })])).status).toBe(200);
+    const nameOf = (id: string) => (f.db.prepare('select name from setter_sets where id = ?').get(id) as { name: string }).name;
+    expect(nameOf(auto.id)).toBe(`The Arch ${DATE}`);
+    expect(nameOf(typed.id)).toBe('Comp prep');
+  });
+
   it('with a boulder someone holds: a fresh spread that drops it is refused, the plan as it stands moves here and keeps it', async () => {
     // Start the day on staging, 2026-12-16: the picker re-spread a wall planned for another day and lost a held boulder.
     f.addStaff('pat@example.com', 'setter');

@@ -204,7 +204,7 @@ dayRoutes.get('/gyms/:slug/day/:date', async (c) => {
   return c.json(day);
 });
 
-type Pending = { id: string; wall_id: string; set_date: number };
+type Pending = { id: string; wall_id: string; set_date: number; name: string };
 type Slot = { id: string; set_id: string; color_id: string | null; grade: number | null; claimed_by: string | null };
 
 const keyOf = (colorId: string | null, grade: number | null) => `${colorId}|${grade}`;
@@ -230,7 +230,7 @@ dayRoutes.put('/gyms/:slug/day/:date', async (c) => {
   if (plan.rev !== undefined && planRev(plan.rev) !== (await loadDay(db, gym, date, me.staffId)).rev) return fail(c, 409, 'stale');
 
   const { results: pending } = await db
-    .prepare("SELECT id, wall_id, set_date FROM setter_sets WHERE gym_id = ? AND status = 'pending'")
+    .prepare("SELECT id, wall_id, set_date, name FROM setter_sets WHERE gym_id = ? AND status = 'pending'")
     .bind(gym.id)
     .all<Pending>();
   const { results: slots } = await db
@@ -295,7 +295,13 @@ dayRoutes.put('/gyms/:slug/day/:date', async (c) => {
       );
       continue;
     }
-    if (localDay(existing.set_date, gym.timezone) !== date) statements.push(db.prepare("UPDATE setter_sets SET set_date = ? WHERE id = ? AND status = 'pending'").bind(noon, existing.id));
+    const was = localDay(existing.set_date, gym.timezone);
+    if (was !== date) {
+      // The name VEKT gave it ends in the day it was made for: it moves with the plan. A name a setter typed stays.
+      const auto = `${pieceName(gym.slug as GymSlug, wall.shown)} ${was}`;
+      const name = existing.name === auto ? `${pieceName(gym.slug as GymSlug, wall.shown)} ${date}` : existing.name;
+      statements.push(db.prepare("UPDATE setter_sets SET set_date = ?, name = ? WHERE id = ? AND status = 'pending'").bind(noon, name, existing.id));
+    }
     const mine = slots.filter((s) => s.set_id === existing.id && s.color_id != null); // newest first; slots with no colour are in no distribution
     const have = new Map<string, Slot[]>();
     for (const s of mine) have.set(keyOf(s.color_id, s.grade), [...(have.get(keyOf(s.color_id, s.grade)) ?? []), s]);
