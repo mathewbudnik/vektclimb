@@ -75,6 +75,17 @@ export const EDGE_PX = 20;
 /** Kept clear at the foot of the full drawing for the turn buttons in its corner, px, so a pill never opens under them. */
 const BUTTONS_PX = 60;
 
+/** A panned or zoomed wall runs off the drawing's box: each edge fades out over this many px instead of slicing the
+ *  wall with a straight line (the same fade as the chip rows, design/ChipRow.tsx). */
+const EDGE_FADE_PX = 16;
+const edgeFade = (to: 'bottom' | 'right') => {
+  const mask = `linear-gradient(to ${to}, transparent, #000 ${EDGE_FADE_PX}px, #000 calc(100% - ${EDGE_FADE_PX}px), transparent)`;
+  return { maskImage: mask, WebkitMaskImage: mask };
+};
+/** Top and bottom on the stage, the sides on the drawing inside it: two masks, one inside the other, fade all four edges. */
+const FADE_Y = edgeFade('bottom');
+const FADE_X = edgeFade('right');
+
 const poly = (pts: Pt[]) => pts.map((p) => `${p[0].toFixed(2)},${p[1].toFixed(2)}`).join(' ');
 
 const round1 = (n: number) => Math.round(n * 10) / 10 + 0;
@@ -331,7 +342,7 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, accent = null,
         onPointerUp={bind.onPointerUp}
         onPointerCancel={bind.onPointerCancel}
       >
-        <div data-stage className="absolute inset-0">
+        <div data-stage className="absolute inset-0" style={FADE_Y}>
           <svg
             className={`absolute inset-0 block size-full overflow-visible ${onPick ? 'cursor-crosshair' : ''}`}
             onClick={pick}
@@ -339,6 +350,7 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, accent = null,
             role={onPick ? 'button' : 'img'}
             aria-label={onPick ? 'The wall in 3D: tap a face or the floor where the climb starts, or drag its dot along the wall' : 'The wall in 3D'}
             data-turn={Math.round((shown.angle - angle) / SNAP)}
+            style={FADE_X}
           >
             <g ref={world} transform={`translate(${shown.view.x} ${shown.view.y}) scale(${shown.view.k})`}>
               {pads.map((p, i) => (
