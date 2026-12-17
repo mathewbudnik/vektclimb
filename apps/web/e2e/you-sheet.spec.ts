@@ -522,3 +522,19 @@ test('paused: /feed, /crew and /stack open the map, and Back skips them', async 
     await expect(page.locator('[data-sheet]')).toHaveCount(0);
   }
 });
+
+test('switch on: a setter at this gym has a Setter switch top left that opens the setter side; a climber does not', async ({ page }) => {
+  await setup(page, { setter: true });
+  await page.goto('/');
+  const sw = page.locator('[data-side-switch="setter"]');
+  await expect(sw).toBeVisible();
+  await sw.click();
+  await expect.poll(() => path(page)).toBe('/setter/sst');
+});
+
+test('switch on: a signed-in climber who is not a setter has no Setter switch', async ({ page }) => {
+  await setup(page, { setter: false });
+  await page.goto('/');
+  await expect(page.locator('[data-control="gym"]')).toBeVisible();
+  await expect(page.locator('[data-side-switch]')).toHaveCount(0);
+});

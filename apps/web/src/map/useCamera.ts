@@ -399,19 +399,25 @@ export function useCamera(options: Options) {
     if (!(e.currentTarget as Node).isConnected) loseRef.current((e as PointerEvent).pointerId);
   }).current;
 
+  /** Turn one 45° step (1 = clockwise), stacking on a turn in flight: the arrow keys and the map's turn buttons. */
+  const turnStep = (dir: 1 | -1) => {
+    const base = goal.current ?? snapAngle(cam.current.angle);
+    handle.tween(clampNow({ ...cam.current, angle: base + dir * SNAP }), { duration: SNAP_MS, ease: 'power2.inOut' });
+  };
   /** ← and → turn by 45° steps. Only when the map itself has focus: a focused wall keeps its keys. */
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.target !== e.currentTarget || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
     e.preventDefault();
-    const base = goal.current ?? snapAngle(cam.current.angle);
-    handle.tween(clampNow({ ...cam.current, angle: base + (e.key === 'ArrowRight' ? SNAP : -SNAP) }), { duration: SNAP_MS, ease: 'power2.inOut' });
+    turnStep(e.key === 'ArrowRight' ? 1 : -1);
   };
 
   // The wheel listener registers once (it must be non-passive, so it can't be a React prop). Its
   // settle timer survives re-renders, so a render mid-zoom can't cancel the commit.
   const wheelIdle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  /** What the wheel burst in progress does: it keeps the axis it started on, so a diagonal swipe never zooms and turns at once. */
+  /** What the wheel burst in progress does, once its first few px say which way the fingers mostly move. */
   const wheelDoes = useRef<'zoom' | 'turn' | null>(null);
+  /** The burst's px before it has decided. */
+  const wheelSum = useRef<[number, number]>([0, 0]);
   /** Safari's trackpad pinch-and-twist in progress: the camera when it began. */
   const gesture = useRef<Camera | null>(null);
   const { enabled, viewportRef } = options;
@@ -429,19 +435,45 @@ export function useCamera(options: Options) {
       stop();
       const c = cam.current;
       g.current.rect = null;
-      wheelDoes.current ??= !e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY) ? 'turn' : 'zoom';
+      // Line-mode wheels (Firefox with a mouse) report lines, not px.
+      const unit = e.deltaMode === 1 ? 16 : 1;
+      let dx = e.deltaX * unit;
+      let dy = e.deltaY * unit;
+      const ax = Math.abs(dx);
+      const ay = Math.abs(dy);
+      if (e.ctrlKey) wheelDoes.current = 'zoom';
+      else if (!wheelDoes.current) {
+        // A swipe's first events are tiny and often a little diagonal: decide on the first 6 px, then spend them.
+        const sum = wheelSum.current;
+        sum[0] += dx;
+        sum[1] += dy;
+        if (Math.abs(sum[0]) + Math.abs(sum[1]) < 6) {
+          clearTimeout(wheelIdle.current);
+          wheelIdle.current = setTimeout(() => {
+            wheelDoes.current = null;
+            wheelSum.current = [0, 0];
+          }, 140);
+          return;
+        }
+        wheelDoes.current = Math.abs(sum[0]) > Math.abs(sum[1]) ? 'turn' : 'zoom';
+        [dx, dy] = sum;
+      } else if (wheelDoes.current === 'zoom' && ax > 4 && ax > ay * 2) wheelDoes.current = 'turn';
+      // A new swipe the other way while the last one's momentum still runs: follow the fingers.
+      else if (wheelDoes.current === 'turn' && ay > 4 && ay > ax * 2) wheelDoes.current = 'zoom';
+      wheelSum.current = [0, 0];
       if (wheelDoes.current === 'turn') {
         // Fingers moving right turn the map the way a drag to the right would.
         const mid: Pt = [screen[0] / 2, screen[1] / 2];
-        apply(clampNow(hold(screen, planUnder(c, screen, mid), mid, c.k, c.angle - e.deltaX * SWIPE_TURN_PER_PX)), false);
+        apply(clampNow(hold(screen, planUnder(c, screen, mid), mid, c.k, c.angle - dx * SWIPE_TURN_PER_PX)), false);
       } else {
-        const factor = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015));
+        const factor = Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0015));
         const at = local(e);
         apply(clampNow(hold(screen, planUnder(c, screen, at), at, c.k * factor, c.angle)), false);
       }
       clearTimeout(wheelIdle.current);
       wheelIdle.current = setTimeout(() => {
         wheelDoes.current = null;
+        wheelSum.current = [0, 0];
         release();
       }, 140);
     };
@@ -519,5 +551,5 @@ export function useCamera(options: Options) {
   /** True when the gesture that just ended moved the map: the click that follows it is not a tap. */
   const dragged = () => g.current.moved;
 
-  return { handle, dragged, bind: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onKeyDown } };
+  return { handle, dragged, turnStep, bind: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onKeyDown } };
 }

@@ -15,6 +15,7 @@ import { GymPicker } from '../gym/GymPicker';
 import { QueuePill } from '../log/useLogQueue';
 import { sheetOf } from '../mapfirst/routes';
 import { useMe } from '../session';
+import { SetterSwitch } from '../setter/SideSwitch';
 import { IR_BAR, type MapLayer } from './mapLayers';
 
 /** One row of the layers menu: the mock-up's label on the left, a quiet detail and an icon on the right. */
@@ -30,6 +31,8 @@ const DOCK_H = 50;
  * `calm`: the camera is at rest, so the pills show (they fade while it moves and come back 300 ms after it settles, as in the
  * lab). `away`: it settled off the home view, so the round "whole gym" button shows top right (lab: HalftoneMap.tsx `Hud`).
  * `barUp`: the log bar is in the dock's place; `barHeight` is its height, so the queue pill stays above it.
+ * `onTurn`: with a mouse or trackpad, two round buttons under the top-right corner turn the map 45° each way, since a
+ * computer has no twist (owner 2026-12-16).
  */
 export function MapFirstHud({
   calm = true,
@@ -37,6 +40,7 @@ export function MapFirstHud({
   barUp = false,
   barHeight = 64,
   onHome,
+  onTurn,
   rows = [],
   layer = null,
   onLayer,
@@ -47,6 +51,7 @@ export function MapFirstHud({
   barUp?: boolean;
   barHeight?: number;
   onHome?: () => void;
+  onTurn?: (dir: 1 | -1) => void;
   /** The layers this viewer can pick, in menu order. */
   rows?: LayerRow[];
   layer?: MapLayer | null;
@@ -80,8 +85,9 @@ export function MapFirstHud({
   const shift = (y: number) => (sheetUp && !reduced ? y : 0);
   return (
     <div data-hud data-map-first-hud data-calm={calm} data-sheet-up={sheetUp || undefined} className="pointer-events-none absolute inset-0 z-30">
-      <motion.div className="absolute top-[max(14px,env(safe-area-inset-top))] left-4" animate={{ opacity: show ? 1 : 0, y: shift(-10) }} transition={fade} style={{ pointerEvents: show ? 'auto' : 'none' }}>
+      <motion.div className="absolute top-[max(14px,env(safe-area-inset-top))] left-4 flex items-center gap-2" animate={{ opacity: show ? 1 : 0, y: shift(-10) }} transition={fade} style={{ pointerEvents: show ? 'auto' : 'none' }}>
         <GymPicker glass />
+        {me.data && <SetterSwitch />}
       </motion.div>
       <AnimatePresence>
         {show && away && onHome && (
@@ -99,6 +105,22 @@ export function MapFirstHud({
           </motion.div>
         )}
       </AnimatePresence>
+      {onTurn && (
+        <motion.div
+          data-turn-buttons
+          className="absolute top-[calc(max(14px,env(safe-area-inset-top))+56px)] right-4 hidden flex-col gap-2 pointer-fine:flex"
+          animate={{ opacity: show ? 1 : 0 }}
+          transition={fade}
+          style={{ pointerEvents: show ? 'auto' : 'none' }}
+        >
+          <GlassButton data-control="turn-left" aria-label="Turn the map left" onClick={() => onTurn(-1)} className="size-11 text-fg">
+            <RemixIcon name="turnLeft" className="size-[22px]" />
+          </GlassButton>
+          <GlassButton data-control="turn-right" aria-label="Turn the map right" onClick={() => onTurn(1)} className="size-11 text-fg">
+            <RemixIcon name="turnRight" className="size-[22px]" />
+          </GlassButton>
+        </motion.div>
+      )}
       <motion.div
         className="absolute left-1/2 -translate-x-1/2"
         style={{ bottom: `calc(${DOCK_BOTTOM} + ${DOCK_H + 10}px)`, pointerEvents: show ? 'auto' : 'none' }}
