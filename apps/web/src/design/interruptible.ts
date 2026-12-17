@@ -64,11 +64,15 @@ export class SpringTrack {
     return done ? { x: this.target, v: 0, done } : { x: this.target + d, v, done };
   }
 
-  /** Head for `to` from wherever it is at `now`. `velocity` (units per s) replaces its own speed: a finger's release. */
+  /**
+   * Head for `to` from wherever it is at `now`. `velocity` (units per s) replaces its own speed: a finger's release.
+   * Without one it keeps its speed when the new target is ahead, and drops it when the target is behind, so a close
+   * while it opens heads back at once instead of carrying on first (owner: "reverse the animation instantly").
+   */
   retarget(to: number, now: number, velocity?: number): void {
     const s = this.sample(now);
     this.x0 = s.x;
-    this.v0 = velocity ?? s.v;
+    this.v0 = velocity ?? ((to - s.x) * s.v < 0 ? 0 : s.v);
     this.t0 = now;
     this.target = to;
     this.rest = Math.max(0.001, Math.abs(to - s.x) / 1000);

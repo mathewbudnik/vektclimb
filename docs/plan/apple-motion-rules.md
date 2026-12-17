@@ -15,7 +15,7 @@ Branch `claude/apple-motion-rules`. Map-first screens first. Map drawing is out 
 
 ## Audit (main at `ab068d02`)
 
-Measured headless at 390 x 844 and 1280 x 800 before any change (`scripts` in the PR).
+Measured headless at 390 x 844 and 1280 x 800 before any change.
 
 | Where | Library | Rule 1 | Rule 2 | Rule 3 |
 | --- | --- | --- | --- | --- |
@@ -31,7 +31,8 @@ Measured headless at 390 x 844 and 1280 x 800 before any change (`scripts` in th
 ## One shared piece per rule
 
 1. **Interruptible spring, `design/interruptible.ts`.** `SpringTrack`: the house spring (k 200, c 26) solved exactly,
-   so a new target starts from the position and speed it has now; nothing jumps and nothing finishes first.
+   so a new target starts from where it is; nothing jumps and nothing finishes first. A target behind it (a close
+   while it opens) drops its speed so it heads back at once; a finger's release gives its own speed.
    `springTo(value, to, { velocity, clamp })` drives a motion value with it (a second call retargets the running one;
    `stopSpring` hands it to a finger). `usePresenceSpring()` is the open/close progress for anything inside
    `AnimatePresence`: it springs 1 on open, 0 on close, turns round if the item comes back mid-exit, and only then lets

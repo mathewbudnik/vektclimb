@@ -151,20 +151,22 @@ export function GlassSheet({ name, detent, setDetent, onClose, header, accent, c
   // target turns it from where it is at the speed it has. Closed, it slides away on the same spring and is removed once
   // it is gone; brought back before that (the same sheet opened again), it turns round. While it leaves it takes no
   // taps, so the map under it answers at once.
+  // Reduced motion: it is just there, and just gone.
   const [present, safeToRemove] = usePresence();
+  const reduced = useReducedMotion() ?? false;
   const removed = useRef(safeToRemove);
   removed.current = safeToRemove;
   useEffect(() => {
-    springTo(y, present ? target : full, { spring: SHEET, clamp: [0, full], onDone: present ? undefined : () => removed.current?.() });
-  }, [present, target, full, y]);
+    springTo(y, present ? target : full, { spring: SHEET, reduced, clamp: [Math.min(0, y.get()), full], onDone: present ? undefined : () => removed.current?.() });
+  }, [present, target, full, y, reduced]);
   useEffect(() => () => stopSpring(y), [y]);
   // Rule 3: the map behind is dimmed and pushed back by how much of the screen the sheet covers (design/depth.ts).
   useDepthLayer(y, sheetDepthNow);
   // The content's own drags, wheel and focus (design/sheetGestures.ts): below full height they move the sheet first.
   const body = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLElement>(null);
-  const live = useRef({ detent, setDetent, onClose, present });
-  live.current = { detent, setDetent, onClose, present };
+  const live = useRef({ detent, setDetent, onClose, present, reduced });
+  live.current = { detent, setDetent, onClose, present, reduced };
   /** Let go after a drag (the grabber's or the content's): spring to `to` at the finger's speed (px per ms), and close
    * too when `close`. Rule 2: the speed carries into the spring, so a flick keeps moving as the finger left it. */
   const settle = useRef((to: Detent, close: boolean, v: number) => {
@@ -174,9 +176,10 @@ export function GlassSheet({ name, detent, setDetent, onClose, header, accent, c
     // once this settle has ended. A closing sheet's exit retargets the spring, which drops this onDone; so does any
     // other move of the sheet.
     const back = () => {
-      if (live.current.present) springTo(y, detentOffset(live.current.detent, window.innerHeight), { spring: SHEET });
+      if (live.current.present) springTo(y, detentOffset(live.current.detent, window.innerHeight), { spring: SHEET, reduced: live.current.reduced });
     };
-    springTo(y, detentOffset(to, h), { spring: SHEET, velocity: v * 1000, clamp: [0, h * DETENT_FRACTION.full], onDone: close ? back : undefined });
+    // Never past fully open (no bounce off the top), but from an overdrag above it the sheet eases down, not snaps.
+    springTo(y, detentOffset(to, h), { spring: SHEET, reduced: live.current.reduced, velocity: v * 1000, clamp: [Math.min(0, y.get()), h * DETENT_FRACTION.full], onDone: close ? back : undefined });
     if (close) live.current.onClose();
     else live.current.setDetent(to);
   }).current;

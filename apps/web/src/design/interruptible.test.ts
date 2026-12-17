@@ -40,7 +40,7 @@ describe('springAt', () => {
 });
 
 describe('SpringTrack: closing while it opens', () => {
-  it('turns round from where it is, with no jump in position or speed', () => {
+  it('turns round from where it is: no jump in position, and it heads back at once', () => {
     const t = new SpringTrack(0);
     t.retarget(1, 0);
     const before = t.sample(90);
@@ -49,23 +49,23 @@ describe('SpringTrack: closing while it opens', () => {
     t.retarget(0, 90);
     const after = t.sample(90);
     expect(after.x).toBeCloseTo(before.x, 9);
-    expect(after.v).toBeCloseTo(before.v, 9);
+    expect(after.v).toBe(0);
+    // every frame from here on is closer to shut than the one before, until it rests
+    let last = before.x;
+    for (let ms = 94; ms <= 400; ms += 4) {
+      const x = t.sample(ms).x;
+      expect(x).toBeLessThanOrEqual(last + 1e-9);
+      last = x;
+    }
+    expect(t.sample(900).x).toBeCloseTo(0, 2);
   });
 
-  it('never finishes opening first: it heads back within a few frames and never reaches the open end', () => {
+  it('a new target further the same way keeps its speed (no stall)', () => {
     const t = new SpringTrack(0);
-    t.retarget(1, 0);
-    const at = t.sample(90).x;
-    t.retarget(0, 90);
-    let top = at;
-    let topAt = 90;
-    for (let ms = 90; ms <= 700; ms += 4) {
-      const x = t.sample(ms).x;
-      if (x > top) [top, topAt] = [x, ms];
-    }
-    expect(top).toBeLessThan(at + 0.15);
-    expect(topAt - 90).toBeLessThan(80);
-    expect(t.sample(700).x).toBeCloseTo(0, 2);
+    t.retarget(100, 0);
+    const before = t.sample(60);
+    t.retarget(200, 60);
+    expect(t.sample(60).v).toBeCloseTo(before.v, 9);
   });
 
   it('comes to rest exactly on the target and reports done', () => {
@@ -126,7 +126,8 @@ describe('springTo', () => {
     const mid = v.get();
     springTo(v, 0);
     step(16);
-    expect(Math.abs(v.get() - mid)).toBeLessThan(15);
+    expect(v.get()).toBeLessThan(mid);
+    expect(mid - v.get()).toBeLessThan(15);
     step(1500);
     expect(v.get()).toBe(0);
     expect(opened).not.toHaveBeenCalled();
