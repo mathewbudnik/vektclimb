@@ -584,20 +584,26 @@ test('dragging pans the map without selecting a wall', async ({ page }) => {
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-test('a mouse Shift-drag turns the map', async ({ page }) => {
+test('a trackpad two-finger sideways swipe turns the map, and a Shift-drag only pans', async ({ page }) => {
   await serveGym(page);
   await page.goto('/');
   await waitForMapReady(page);
   const vp = page.locator('[data-map-viewport]');
   await expect(vp).toHaveAttribute('data-angle', angleAt(0));
   const box = (await vp.boundingBox())!;
+  const mid = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  // Shift no longer turns (owner 2026-12-16: turning is on the trackpad, no keys).
   await page.keyboard.down('Shift');
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.move(mid.x, mid.y);
   await page.mouse.down();
-  await page.mouse.move(box.x + box.width / 2 + 110, box.y + box.height / 2, { steps: 8 });
+  await page.mouse.move(mid.x + 110, mid.y, { steps: 8 });
   await page.mouse.up();
   await page.keyboard.up('Shift');
-  await expect(vp).toHaveAttribute('data-angle', angleAt(1));
+  await expect(vp).toHaveAttribute('data-angle', angleAt(0));
+  // Fingers moving right scroll with a negative deltaX: about 230 px of it is an eighth of a turn.
+  await page.mouse.move(mid.x, mid.y);
+  for (let i = 0; i < 4; i++) await page.mouse.wheel(-60, 0);
+  await expect.poll(async () => Number(await vp.getAttribute('data-angle'))).not.toBe(Number(angleAt(0)));
   await expect(page.locator('[data-layer="base"] [data-wall-id]')).toHaveCount(gym.walls.length);
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
