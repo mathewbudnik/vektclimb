@@ -1,5 +1,6 @@
 // Press-and-hold on a climb: which way a press is going (tap, hold-for-menu, pan, pinch) and which petal a finger is on.
 // Pure decisions only; the component owns the timer, the pointers and the DOM.
+import { project } from '../../design/release';
 import type { Pt } from '../model';
 
 /** How long a press must stay on a climb before the menu opens. */
@@ -12,6 +13,12 @@ export const HOLD_MOVE_PX = 10;
 export const CANCEL_PX = 40;
 /** The furthest a finger may be from a petal's middle and still pick it. */
 export const PETAL_REACH_PX = 95;
+/** A flick that lifts inside CANCEL_PX still logs if it is at least this fast (px per ms) and heading out. */
+export const FLICK_MIN_SPEED = 0.8;
+/** ...and has already moved this far from the climb, so a finger rolling as it lifts logs nothing. */
+export const FLICK_MIN_PX = 12;
+/** How far either side of a petal's middle a flick may be heading and still pick it, degrees (a petal is 46° wide). */
+export const FLICK_SWEEP_DEG = 25;
 
 export type HoldPhase = 'idle' | 'pending' | 'menu' | 'pan' | 'pinch';
 export type HoldEvent =
@@ -75,5 +82,35 @@ export function pickPetal(d: Pt, centres: Pt[], enabled: boolean[]): number | nu
     }
   });
   if (best < 0 || bestDist > PETAL_REACH_PX || !enabled[best]) return null;
+  return best;
+}
+
+/**
+ * Which petal a release picks, counting its speed (rule 2 of docs/plan/apple-motion-rules.md, owner 2026-12-16).
+ * `d` is the finger minus the climb's centre at the lift, `v` its release speed in px per ms (design/release.ts).
+ * A finger on a petal keeps that petal: the one lit with "Release to log" is the one logged. The speed only counts for
+ * a quick flick that lifts inside CANCEL_PX before it reaches a petal: fast enough, already FLICK_MIN_PX out, heading
+ * away from the climb, and aimed (where the flick would carry it, Apple's projection) within FLICK_SWEEP_DEG of a
+ * petal's middle. A disabled petal still picks nothing, never its neighbour. Letting go far past the petals logs
+ * nothing, as before.
+ */
+export function flickPetal(d: Pt, v: Pt, centres: Pt[], enabled: boolean[]): number | null {
+  const dist = Math.hypot(d[0], d[1]);
+  if (dist >= CANCEL_PX) return pickPetal(d, centres, enabled);
+  if (dist < FLICK_MIN_PX || Math.hypot(v[0], v[1]) < FLICK_MIN_SPEED) return null;
+  if (v[0] * d[0] + v[1] * d[1] <= 0) return null; // heading back to the climb: a cancel
+  const end: Pt = [d[0] + project(v[0]), d[1] + project(v[1])];
+  const heading = Math.atan2(end[1], end[0]);
+  let best = -1;
+  let bestOff = Infinity;
+  centres.forEach((c, i) => {
+    const turn = heading - Math.atan2(c[1], c[0]);
+    const off = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)));
+    if (off < bestOff) {
+      best = i;
+      bestOff = off;
+    }
+  });
+  if (best < 0 || (bestOff * 180) / Math.PI > FLICK_SWEEP_DEG || !enabled[best]) return null;
   return best;
 }

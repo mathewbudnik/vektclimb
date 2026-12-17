@@ -10,6 +10,7 @@ const chip = { left: 190, top: 393, width: 20, height: 14 } as DOMRect;
 const CHIP_AT: [number, number] = [200, 400];
 
 let state: HoldMenuState;
+let clock = 0;
 let deps: HoldMenuDeps;
 const make = (over: Partial<HoldMenuDeps> = {}) => {
   deps = {
@@ -22,6 +23,7 @@ const make = (over: Partial<HoldMenuDeps> = {}) => {
     onBlocked: vi.fn(),
     feedback: vi.fn(),
     onChange: (s) => (state = s),
+    now: () => clock,
     ...over,
   };
   return createHoldMenu(() => deps);
@@ -35,6 +37,7 @@ const centre = (i: number): [number, number] => {
 
 beforeEach(() => {
   state = { menu: null, hover: null, hotClimbId: null };
+  clock = 0;
 });
 
 describe('createHoldMenu', () => {
@@ -91,6 +94,50 @@ describe('createHoldMenu', () => {
     m.onEnd([CHIP_AT[0] + 30, CHIP_AT[1]], layer);
     expect(deps.onPick).not.toHaveBeenCalled();
     expect(state.menu).toBeNull();
+  });
+
+  /** Moves from the climb toward petal `i`, `px` far in `steps` moves `ms` apart; returns the last point. */
+  const slide = (m: ReturnType<typeof make>, i: number, px: number, steps: number, ms: number): [number, number] => {
+    const c = state.menu!.layout.petals[i]!.centre;
+    const len = Math.hypot(c[0], c[1]);
+    let at: [number, number] = CHIP_AT;
+    for (let k = 1; k <= steps; k++) {
+      clock += ms;
+      at = [CHIP_AT[0] + (c[0] / len) * (px * k) / steps, CHIP_AT[1] + (c[1] / len) * (px * k) / steps];
+      m.onMove(at, layer);
+    }
+    return at;
+  };
+
+  it('a quick flick toward Send that lifts within 40 px still logs Send (its speed counts)', () => {
+    const m = make();
+    open(m);
+    const at = slide(m, 1, 30, 3, 8); // 30 px in 24 ms: 1.25 px per ms
+    clock += 4;
+    m.onEnd(at, layer);
+    expect(deps.onPick).toHaveBeenCalledWith('send', climb);
+  });
+
+  it('the same 30 px moved slowly, or stopped before lifting, logs nothing', () => {
+    const slow = make();
+    open(slow);
+    slow.onEnd(slide(slow, 1, 30, 3, 40), layer); // 0.25 px per ms
+    expect(deps.onPick).not.toHaveBeenCalled();
+    const stopped = make();
+    open(stopped);
+    const at = slide(stopped, 1, 30, 3, 8);
+    clock += 60; // rested before lifting
+    stopped.onEnd(at, layer);
+    expect(deps.onPick).not.toHaveBeenCalled();
+  });
+
+  it('a quick flick toward a disabled Flash logs nothing', () => {
+    const m = make({ canFlash: () => false });
+    open(m);
+    const at = slide(m, 0, 30, 3, 8);
+    clock += 4;
+    m.onEnd(at, layer);
+    expect(deps.onPick).not.toHaveBeenCalled();
   });
 
   it('a cancelled press (null) logs nothing and closes', () => {
