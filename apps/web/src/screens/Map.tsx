@@ -900,6 +900,7 @@ export function MapScreen() {
               barUp={barUp || mapLog.bar !== null}
               barHeight={barHeight}
               onHome={goHome}
+              onTurn={(dir) => mapApi.current?.turn(dir)}
               rows={layerRows(Boolean(me.data), mapLayers, sentOnMap?.size ?? 0)}
               layer={mapLayers.layer}
               onLayer={mapLayers.setLayer}

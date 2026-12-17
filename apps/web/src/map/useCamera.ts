@@ -4,7 +4,7 @@
 // change; nothing here touches React state, so a gesture costs no render of its own.
 import gsap from 'gsap';
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
-import { SNAP, clampCamera, flingVelocity, hold, nearestTurn, pinchOf, pinchStep, planUnder, snapAngle, type Camera, type Pinch } from './camera';
+import { SNAP, clampCamera, flingVelocity, hold, nearestTurn, pinchOf, pinchStep, planUnder, snapAngle, twistPast, type Camera, type Pinch } from './camera';
 import { HOLD_MS, holdStep, type HoldEffect, type HoldEvent, type HoldPhase } from './hold/holdGesture';
 import type { Box, Pt, View } from './model';
 import { DECELERATION, glide } from '../design/release';
@@ -60,7 +60,8 @@ export const stageTransform = (to: View, from: View) => {
 };
 
 const SLOP = 6;
-const TURN_PER_PX = 0.008; // a mouse drag
+/** A trackpad's two-finger sideways swipe turns the map this much per px it scrolls (about 230 px per eighth turn). */
+const SWIPE_TURN_PER_PX = 0.0034;
 const DOUBLE_TAP_MS = 320;
 const DOUBLE_TAP_PX = 30;
 export const SNAP_MS = 0.28;
@@ -84,7 +85,6 @@ export function useCamera(options: Options) {
     moved: false,
     start: [0, 0] as Pt,
     downEl: null as Element | null,
-    turnDrag: false,
     pinch: null as Pinch | null,
     /** Where the map sits on the page, read once when a gesture starts: a read per finger move would force a layout each time. */
     rect: null as DOMRect | null,
@@ -200,7 +200,7 @@ export function useCamera(options: Options) {
     // The handle is stable; everything it reads lives in refs.
   }, []);
 
-  /** Let go: the map settles where it is. `snap` (a mouse's Shift+drag) eases it to the nearest 45° first. */
+  /** Let go: the map settles where it is. `snap` eases it to the nearest 45° first. */
   const release = (snap = false) => {
     const c = cam.current;
     const a = snap ? snapAngle(c.angle) : c.angle;
@@ -277,8 +277,6 @@ export function useCamera(options: Options) {
       s.downEl = e.target as Element;
       s.pinched = false;
       s.trail = [{ t: e.timeStamp, p: s.start }];
-      // Drag moves the map for mouse and touch alike, as every map does; Shift+drag with a mouse turns it.
-      s.turnDrag = e.pointerType === 'mouse' && e.shiftKey;
     }
     if (s.pointers.size === 2) {
       const [a, b] = [...s.pointers.values()] as [Pt, Pt];
@@ -337,12 +335,7 @@ export function useCamera(options: Options) {
       s.pointers.set(e.pointerId, p);
       s.trail.push({ t: e.timeStamp, p });
       if (s.trail.length > 12) s.trail.shift();
-      if (s.turnDrag) {
-        const mid: Pt = [screen[0] / 2, screen[1] / 2];
-        apply(clampNow(hold(screen, planUnder(c, screen, mid), mid, c.k, c.angle + (p[0] - prev[0]) * TURN_PER_PX)), false);
-      } else {
-        apply(clampNow(hold(screen, planUnder(c, screen, prev), p, c.k, c.angle)), false);
-      }
+      apply(clampNow(hold(screen, planUnder(c, screen, prev), p, c.k, c.angle)), false);
     } else if (s.pointers.size === 2 && s.pinch) {
       s.pointers.set(e.pointerId, p);
       const [a, b] = [...s.pointers.values()] as [Pt, Pt];
@@ -392,8 +385,8 @@ export function useCamera(options: Options) {
       s.lastTap = id ? null : { t: now, at };
       o.current.onTap(id);
     }
-    if (s.moved && !s.pinched && !s.turnDrag && e.type === 'pointerup' && fling(e.timeStamp)) return;
-    release(s.turnDrag);
+    if (s.moved && !s.pinched && e.type === 'pointerup' && fling(e.timeStamp)) return;
+    release();
   };
 
   /**
@@ -409,37 +402,119 @@ export function useCamera(options: Options) {
     if (!(e.currentTarget as Node).isConnected) loseRef.current((e as PointerEvent).pointerId);
   }).current;
 
+  /** Turn one 45° step (1 = clockwise), stacking on a turn in flight: the arrow keys and the map's turn buttons. */
+  const turnStep = (dir: 1 | -1) => {
+    const base = goal.current ?? snapAngle(cam.current.angle);
+    handle.tween(clampNow({ ...cam.current, angle: base + dir * SNAP }), { duration: SNAP_MS, ease: 'power2.inOut' });
+  };
   /** ← and → turn by 45° steps. Only when the map itself has focus: a focused wall keeps its keys. */
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.target !== e.currentTarget || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
     e.preventDefault();
-    const base = goal.current ?? snapAngle(cam.current.angle);
-    handle.tween(clampNow({ ...cam.current, angle: base + (e.key === 'ArrowRight' ? SNAP : -SNAP) }), { duration: SNAP_MS, ease: 'power2.inOut' });
+    turnStep(e.key === 'ArrowRight' ? 1 : -1);
   };
 
   // The wheel listener registers once (it must be non-passive, so it can't be a React prop). Its
   // settle timer survives re-renders, so a render mid-zoom can't cancel the commit.
   const wheelIdle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /** What the wheel burst in progress does, once its first few px say which way the fingers mostly move. */
+  const wheelDoes = useRef<'zoom' | 'turn' | null>(null);
+  /** The burst's px before it has decided. */
+  const wheelSum = useRef<[number, number]>([0, 0]);
+  /** Safari's trackpad pinch-and-twist in progress: the camera when it began. */
+  const gesture = useRef<Camera | null>(null);
   const { enabled, viewportRef } = options;
   useEffect(() => {
     const el = viewportRef.current;
     if (!el || !enabled) return;
+    // A trackpad (owner 2026-12-16: turn on the trackpad, no keys): two fingers up and down zoom, sideways turn the map
+    // about the screen's middle, a pinch (ctrlKey) zooms. Browsers other than Safari don't report a twist.
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const screen = o.current.screen;
       if (!screen) return;
+      // Safari can also send its pinch as wheel events; its gesture events already handle it.
+      if (gesture.current && e.ctrlKey) return;
       stop();
       const c = cam.current;
-      const factor = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015));
       g.current.rect = null;
-      const at = local(e);
-      apply(clampNow(hold(screen, planUnder(c, screen, at), at, c.k * factor, c.angle)), false);
+      // Line-mode wheels (Firefox with a mouse) report lines, not px.
+      const unit = e.deltaMode === 1 ? 16 : 1;
+      let dx = e.deltaX * unit;
+      let dy = e.deltaY * unit;
+      const ax = Math.abs(dx);
+      const ay = Math.abs(dy);
+      if (e.ctrlKey) wheelDoes.current = 'zoom';
+      else if (!wheelDoes.current) {
+        // A swipe's first events are tiny and often a little diagonal: decide on the first 6 px, then spend them.
+        const sum = wheelSum.current;
+        sum[0] += dx;
+        sum[1] += dy;
+        if (Math.abs(sum[0]) + Math.abs(sum[1]) < 6) {
+          clearTimeout(wheelIdle.current);
+          wheelIdle.current = setTimeout(() => {
+            wheelDoes.current = null;
+            wheelSum.current = [0, 0];
+          }, 140);
+          return;
+        }
+        wheelDoes.current = Math.abs(sum[0]) > Math.abs(sum[1]) ? 'turn' : 'zoom';
+        [dx, dy] = sum;
+      } else if (wheelDoes.current === 'zoom' && ax > 4 && ax > ay * 2) wheelDoes.current = 'turn';
+      // A new swipe the other way while the last one's momentum still runs: follow the fingers.
+      else if (wheelDoes.current === 'turn' && ay > 4 && ay > ax * 2) wheelDoes.current = 'zoom';
+      wheelSum.current = [0, 0];
+      if (wheelDoes.current === 'turn') {
+        // Fingers moving right turn the map the way a drag to the right would.
+        const mid: Pt = [screen[0] / 2, screen[1] / 2];
+        apply(clampNow(hold(screen, planUnder(c, screen, mid), mid, c.k, c.angle - dx * SWIPE_TURN_PER_PX)), false);
+      } else {
+        const factor = Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0015));
+        const at = local(e);
+        apply(clampNow(hold(screen, planUnder(c, screen, at), at, c.k * factor, c.angle)), false);
+      }
       clearTimeout(wheelIdle.current);
-      wheelIdle.current = setTimeout(() => release(), 140);
+      wheelIdle.current = setTimeout(() => {
+        wheelDoes.current = null;
+        wheelSum.current = [0, 0];
+        release();
+      }, 140);
+    };
+    // Safari on a Mac: the trackpad's pinch and twist, with the same gate a touch pinch has before it turns.
+    type Gesture = Event & { scale: number; rotation: number; clientX: number; clientY: number };
+    const onGestureStart = (e: Event) => {
+      e.preventDefault();
+      // A touch screen's pinch is the pointer handlers' job.
+      if (g.current.pointers.size > 0) return;
+      stop();
+      g.current.rect = null;
+      gesture.current = cam.current;
+    };
+    const onGestureChange = (e: Event) => {
+      e.preventDefault();
+      const start = gesture.current;
+      const screen = o.current.screen;
+      if (!start || !screen) return;
+      const { scale, rotation } = e as Gesture;
+      const at = local(e as Gesture);
+      const c = cam.current;
+      apply(clampNow(hold(screen, planUnder(c, screen, at), at, start.k * scale, start.angle + twistPast((rotation * Math.PI) / 180))), false);
+    };
+    const onGestureEnd = (e: Event) => {
+      e.preventDefault();
+      if (!gesture.current) return;
+      gesture.current = null;
+      release();
     };
     el.addEventListener('wheel', onWheel, { passive: false });
+    el.addEventListener('gesturestart', onGestureStart);
+    el.addEventListener('gesturechange', onGestureChange);
+    el.addEventListener('gestureend', onGestureEnd);
     return () => {
       el.removeEventListener('wheel', onWheel);
+      el.removeEventListener('gesturestart', onGestureStart);
+      el.removeEventListener('gesturechange', onGestureChange);
+      el.removeEventListener('gestureend', onGestureEnd);
       clearTimeout(wheelIdle.current);
     };
   }, [enabled, viewportRef]);
@@ -479,5 +554,5 @@ export function useCamera(options: Options) {
   /** True when the gesture that just ended moved the map: the click that follows it is not a tap. */
   const dragged = () => g.current.moved;
 
-  return { handle, dragged, bind: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onKeyDown } };
+  return { handle, dragged, turnStep, bind: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onKeyDown } };
 }

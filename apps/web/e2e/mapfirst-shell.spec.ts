@@ -343,6 +343,24 @@ test('switch on: the dock and gym pill come back after a sheet closes and after 
   await hudBack(page);
 });
 
+test('switch on: with a mouse or trackpad, the turn buttons turn the map 45° each way; a touch phone has none', async ({ page }) => {
+  await serve(page);
+  await mapFirst(page);
+  await openMap(page);
+  const buttons = page.locator('[data-turn-buttons]');
+  if (!(await page.evaluate(() => matchMedia('(pointer: fine)').matches))) {
+    await expect(buttons).toBeHidden();
+    return;
+  }
+  const vp = page.locator('[data-map-viewport]');
+  const start = Number(await vp.getAttribute('data-angle'));
+  await page.locator('[data-control="turn-right"]').click();
+  await expect.poll(async () => Number(await vp.getAttribute('data-angle'))).toBe((start + 45) % 360);
+  await expect(page.locator('[data-control="turn-left"]')).toBeVisible();
+  await page.locator('[data-control="turn-left"]').click();
+  await expect.poll(async () => Number(await vp.getAttribute('data-angle'))).toBe(start);
+});
+
 test.describe('switch on, a touch phone', () => {
   test.use({ hasTouch: true });
 
