@@ -80,12 +80,25 @@ const where = (c: RowClimb): string => {
 
 const nameOf = (c: RowClimb) => `${c.colourName} ${c.grade}`;
 
-/** The hold's fill and ink for the tick, as the grade chip paints it; a quiet light fill with no colour. */
-function tickLook(hex: string | null): { background: string; color: string } {
+/** The hold's fill, ink and edge for the tick, as the grade chip paints it; a quiet light fill with no colour. */
+function tickLook(hex: string | null): { background: string; color: string; boxShadow?: string } {
   const h = /^#?([0-9a-f]{6})$/i.exec(hex?.trim() ?? '')?.[1];
   if (!h) return { background: '#E4E3E8', color: '#16141C' };
   const look = holdLook(`#${h}`, true);
-  return { background: look.background, color: look.color };
+  return { background: look.background, color: look.color, boxShadow: look.family === 'black' ? `inset 0 0 0 1px ${look.edge}` : undefined };
+}
+
+/** Status where it can't be changed from the list: a bare tick in the hold colour, or "Not set". Nothing like a button. */
+function StatusMark({ c }: { c: RowClimb }) {
+  if (!c.done) return <span className="text-[13px] text-fg-muted">Not set</span>;
+  const look = tickLook(c.hex);
+  const ink = look.boxShadow ? '#E4E3E8' : look.background;
+  return (
+    <span data-tick="done" style={{ color: ink }}>
+      <RemixIcon name="check" className="size-5" />
+      <span className="sr-only">Complete</span>
+    </span>
+  );
 }
 
 /** Complete: a circle in the hold colour with a tick. Not complete: an empty ring. */
@@ -153,7 +166,7 @@ function Ledger({ climbs, onOpen, onDone, picked, pickLabel, lit }: Omit<ClimbLi
           </>
         );
         return (
-          <li key={c.id} id={`climb-card-${c.id}`} data-climb-card={c.id} data-lit={lit === c.id || undefined} className={`flex h-[52px] scroll-mt-32 items-center ${lit === c.id ? 'bg-white/[0.06]' : ''}`}>
+          <li key={c.id} id={`climb-card-${c.id}`} data-climb-card={c.id} data-lit={(!picking && lit === c.id) || undefined} className={`flex h-[52px] scroll-mt-32 items-center ${!picking && lit === c.id ? 'bg-white/[0.06]' : ''}`}>
             {onOpen ? (
               <button type="button" aria-label={label} aria-pressed={picking ? on : undefined} onClick={() => onOpen(c.id)} className="vekt-glass-row flex h-full min-w-0 flex-1 cursor-pointer items-center gap-3 pl-4 text-left active:bg-white/[0.05]">
                 {body}
@@ -170,9 +183,8 @@ function Ledger({ climbs, onOpen, onDone, picked, pickLabel, lit }: Omit<ClimbLi
                 <Tick c={c} size="row" />
               </button>
             ) : (
-              <span className="grid w-12 shrink-0 place-items-center opacity-70">
-                <Tick c={c} size="row" />
-                <span className="sr-only">{c.done ? 'Complete' : 'Not set'}</span>
+              <span className="grid min-w-12 shrink-0 place-items-center pr-3">
+                <StatusMark c={c} />
               </span>
             )}
           </li>
@@ -217,7 +229,7 @@ function Board({ climbs, onOpen, picked, pickLabel, lit }: Omit<ClimbListProps, 
                 const on = picked?.has(c.id) ?? false;
                 const label = picking ? (pickLabel?.(c) ?? `Select ${nameOf(c)}`) : `${nameOf(c)}, ${where(c)}, ${c.done ? 'complete' : 'not set'}`;
                 const chip = (
-                  <span className={`relative grid place-items-center rounded-[10px] p-0.5 ${on || lit === c.id ? 'ring-2 ring-fg' : ''}`}>
+                  <span className={`relative grid place-items-center rounded-[10px] p-0.5 ${on || (!picking && lit === c.id) ? 'ring-2 ring-fg' : ''}`}>
                     <GradeChip grade={c.grade} colour={c.hex} size="md" />
                     {c.done && (
                       <span className="absolute -top-1.5 -right-1.5 rounded-full ring-2 ring-[#1c1c20]">
@@ -228,7 +240,7 @@ function Board({ climbs, onOpen, picked, pickLabel, lit }: Omit<ClimbListProps, 
                   </span>
                 );
                 return (
-                  <li key={c.id} id={`climb-card-${c.id}`} data-climb-card={c.id} data-lit={lit === c.id || undefined} className="scroll-mt-32">
+                  <li key={c.id} id={`climb-card-${c.id}`} data-climb-card={c.id} data-lit={(!picking && lit === c.id) || undefined} className="scroll-mt-32">
                     {onOpen ? (
                       <button type="button" aria-label={label} aria-pressed={picking ? on : undefined} onClick={() => onOpen(c.id)} className="grid h-12 min-w-12 cursor-pointer place-items-center rounded-[12px] active:bg-white/[0.08]">
                         {chip}
