@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import { SNAP, clampCamera, flingVelocity, hold, nearestTurn, pinchOf, pinchStep, planUnder, snapAngle, twistPast, type Camera, type Pinch } from './camera';
 import { HOLD_MS, holdStep, type HoldEffect, type HoldEvent, type HoldPhase } from './hold/holdGesture';
 import type { Box, Pt, View } from './model';
+import { DECELERATION, glide } from '../design/release';
 
 export type CameraHandle = {
   get(): Camera;
@@ -64,10 +65,6 @@ const SWIPE_TURN_PER_PX = 0.0034;
 const DOUBLE_TAP_MS = 320;
 const DOUBLE_TAP_PX = 30;
 export const SNAP_MS = 0.28;
-/** A fling glides on for this long (s), covering velocity × FLING_REACH px; slower than this px/ms it just stops. */
-const FLING_S = 0.55;
-const FLING_REACH = 220;
-const FLING_MIN = 0.25;
 
 export function useCamera(options: Options) {
   const o = useRef(options);
@@ -211,16 +208,22 @@ export function useCamera(options: Options) {
     else if (unsettled.current) apply(clampNow(c), true, true);
   };
 
-  /** A one-finger pan let go while moving glides on and eases to a stop. True if it flung. */
+  /**
+   * A one-finger pan let go while moving glides on (rule 2 of docs/plan/apple-motion-rules.md, momentum): it starts at
+   * the finger's speed as it lifted and slows like a scroll (design/release.ts glide), so a flick goes further than a
+   * slow drag and nothing jumps ahead of the finger. True if it flung.
+   */
   const fling = (now: number) => {
     const s = g.current;
     const screen = o.current.screen;
     const v = flingVelocity(s.trail, now);
-    if (!screen || o.current.reduced || Math.hypot(v[0], v[1]) < FLING_MIN) return false;
+    const speed = Math.hypot(v[0], v[1]);
+    const run = glide(speed, DECELERATION.map);
+    if (!screen || o.current.reduced || run.distance < 1) return false;
     const c = cam.current;
     const from = s.trail[s.trail.length - 1]!.p;
-    const to: Pt = [from[0] + v[0] * FLING_REACH, from[1] + v[1] * FLING_REACH];
-    handle.tween(clampNow(hold(screen, planUnder(c, screen, from), to, c.k, c.angle)), { duration: FLING_S, ease: 'expo.out' });
+    const to: Pt = [from[0] + (v[0] / speed) * run.distance, from[1] + (v[1] / speed) * run.distance];
+    handle.tween(clampNow(hold(screen, planUnder(c, screen, from), to, c.k, c.angle)), { duration: run.ms / 1000, ease: run.ease });
     return true;
   };
 

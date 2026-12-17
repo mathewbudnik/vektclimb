@@ -7,11 +7,10 @@
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { AnimatePresence } from 'motion/react';
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
-import type { Detent } from '../design/sheetDetents';
 import { useGym } from '../gym/GymContext';
 import { useBackLayers } from '../map/backLayers';
 import { ClimbSheet, FeedSheet, GymSheet, InboxSheet, ProfileSheet, ProjectsSheet, SessionSheet, SettingsSheet, ZoneCard } from './registry';
-import { dragCloses, historyIndex, sheetKey, sheetOf, stepsToMap, type SheetRoute } from './routes';
+import { historyIndex, sheetKey, sheetOf, stepsToMap, type SheetRoute } from './routes';
 import { useZoneHold } from './useZoneHold';
 import { YouSheet } from './YouSheet';
 
@@ -120,35 +119,6 @@ export function SheetHost({ onWall }: { onWall?: (wallId: string) => void }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open, zone, close]);
-
-  // A drag on a sheet's grabber that ends well below its smallest height closes it (the kit's sheet stops at that height).
-  useEffect(() => {
-    if (!route) return;
-    let from: { detent: Detent; y: number; t: number; id: number } | null = null;
-    const down = (e: PointerEvent) => {
-      from = null;
-      const t = e.target as Element | null;
-      const handle = t?.closest('[data-sheet-handle]');
-      if (!handle?.closest('[data-sheet-host]') || t?.closest('button, a, input, select, textarea, [role="button"]')) return;
-      const d = handle.closest('[data-sheet]')?.getAttribute('data-detent');
-      if (d === 'small' || d === 'half' || d === 'full') from = { detent: d, y: e.clientY, t: performance.now(), id: e.pointerId };
-    };
-    const up = (e: PointerEvent) => {
-      if (!from || e.pointerId !== from.id) return;
-      const { detent, y, t } = from;
-      from = null;
-      const dy = e.clientY - y;
-      if (e.type === 'pointerup' && dragCloses(detent, dy, dy / Math.max(1, performance.now() - t), window.innerHeight)) close();
-    };
-    window.addEventListener('pointerdown', down, true);
-    window.addEventListener('pointerup', up, true);
-    window.addEventListener('pointercancel', up, true);
-    return () => {
-      window.removeEventListener('pointerdown', down, true);
-      window.removeEventListener('pointerup', up, true);
-      window.removeEventListener('pointercancel', up, true);
-    };
-  }, [route, close]);
 
   return (
     <>

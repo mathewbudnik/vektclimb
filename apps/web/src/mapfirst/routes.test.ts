@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { detentOffset } from '../design/sheetDetents';
-import { dragCloses, historyIndex, sheetKey, sheetOf, stepsToMap } from './routes';
+import { historyIndex, sheetKey, sheetOf, stepsToMap } from './routes';
 
 describe('sheetOf: the sheet a path opens over the map', () => {
   it('every registry path', () => {
@@ -62,23 +62,5 @@ describe('closing goes back to the map entry', () => {
     expect(stepsToMap(3, 5)).toBeNull();
     expect(stepsToMap(4, null)).toBeNull(); // a reload at a sheet: where the map was is not known
     expect(stepsToMap(null, 2)).toBeNull();
-  });
-});
-
-describe('dragCloses: a drag down past the smallest height closes the sheet', () => {
-  const vh = 844;
-  const small = 0.26 * vh;
-  it('a short drag or a slow one back to the smallest height does not', () => {
-    expect(dragCloses('small', 20, 0, vh)).toBe(false);
-    expect(dragCloses('half', detentOffset('small', vh) - detentOffset('half', vh), 0, vh)).toBe(false);
-  });
-  it('dragged well below the smallest height does', () => {
-    expect(dragCloses('small', small * 0.5, 0, vh)).toBe(true);
-    expect(dragCloses('half', detentOffset('small', vh) - detentOffset('half', vh) + small * 0.5, 0, vh)).toBe(true);
-  });
-  it('a fling down from the smallest height does; a fling up never does', () => {
-    expect(dragCloses('small', 30, 1.2, vh)).toBe(true);
-    expect(dragCloses('small', -30, -1.2, vh)).toBe(false);
-    expect(dragCloses('full', -200, -2, vh)).toBe(false);
   });
 });
