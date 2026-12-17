@@ -106,7 +106,7 @@ export function ListBar(p: { filter: Filter; onFilter: () => void; sort: Sort; o
         <label className="sr-only" htmlFor="zone-sort">
           Sort by
         </label>
-        <select id="zone-sort" className="min-h-11 rounded-full bg-white/[0.08] px-3 text-[15px] font-semibold" value={p.sort} onChange={(e) => p.onSort(e.target.value as Sort)}>
+        <select id="zone-sort" className="min-h-11 rounded-full bg-white/[0.08] px-3 text-[16px] font-semibold" value={p.sort} onChange={(e) => p.onSort(e.target.value as Sort)}>
           {SORTS.map((s) => (
             <option key={s.id} value={s.id}>
               {s.label}

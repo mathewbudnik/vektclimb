@@ -170,7 +170,7 @@ export function LogSendSheet({
           {noteOpen ? (
             <label className="flex flex-col gap-2 py-3">
               <span className={LABEL}>Note (only you see it)</span>
-              <textarea data-log-note value={note} maxLength={NOTE_MAX} rows={3} autoFocus onChange={(e) => setNote(e.target.value)} className="rounded-[12px] border border-hair-strong bg-bg p-3 text-[15px]" />
+              <textarea data-log-note value={note} maxLength={NOTE_MAX} rows={3} autoFocus onChange={(e) => setNote(e.target.value)} className="rounded-[12px] border border-hair-strong bg-bg p-3 text-[16px]" />
             </label>
           ) : (
             <button type="button" data-log-note-open onClick={() => setNoteOpen(true)} className={`vekt-press ${LINE} w-full text-left`}>

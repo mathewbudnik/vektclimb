@@ -280,6 +280,8 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -webkit-tap-highlight-color: transparent;
+    /* No double-tap zoom: a second tap on a card zoomed Safari to 2x and it stayed on every screen. Pinch zoom still works. */
+    touch-action: manipulation;
     transition:
       background-color var(--fade-ms) linear,
       color var(--fade-ms) linear;

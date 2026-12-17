@@ -195,7 +195,7 @@ function PhoneSpread({ slug, r, colors, tags }: { slug: string; r: SetterReportS
         {styles.length > 0 && (
           <label className="shrink-0">
             <span className="sr-only">Style</span>
-            <select className="min-h-11 max-w-[11rem] rounded-full bg-white/[0.08] px-3 text-[15px] font-semibold" value={style} onChange={(e) => setStyle(e.target.value)}>
+            <select className="min-h-11 max-w-[11rem] rounded-full bg-white/[0.08] px-3 text-[16px] font-semibold" value={style} onChange={(e) => setStyle(e.target.value)}>
               <option value="">All styles</option>
               {styles.map(([key]) => (
                 <option key={key} value={key}>{tagName(tags, key)}</option>

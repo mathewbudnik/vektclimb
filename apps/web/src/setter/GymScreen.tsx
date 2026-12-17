@@ -195,7 +195,7 @@ function CardBar({ wallName, onClear, sort, onSort, asc, onAsc, hide, onHide, co
       </span>
       <span className="flex items-center gap-1">
         <label className="sr-only" htmlFor="card-sort">Sort</label>
-        <select id="card-sort" value={sort} onChange={(e) => onSort(e.target.value as CardSort)} className="min-h-11 rounded-full bg-white/[0.08] px-3 text-[15px] font-semibold">
+        <select id="card-sort" value={sort} onChange={(e) => onSort(e.target.value as CardSort)} className="min-h-11 rounded-full bg-white/[0.08] px-3 text-[16px] font-semibold">
           {SORTS.map((o) => (
             <option key={o.id} value={o.id}>{o.label}</option>
           ))}

@@ -33,7 +33,7 @@ export function SelectRow({ label, value, options, onChange, data, attrs }: { la
   return (
     <label data-row={data} className="flex h-[50px] cursor-pointer items-center gap-3 px-4">
       <span className="flex-1 text-[16px]">{label}</span>
-      <select aria-label={label} {...attrs} value={value} onChange={(e) => onChange(e.target.value)} className="max-w-[60%] cursor-pointer appearance-none rounded-md bg-transparent text-right text-[15px] text-fg-muted outline-none focus-visible:ring-2 focus-visible:ring-white/40">
+      <select aria-label={label} {...attrs} value={value} onChange={(e) => onChange(e.target.value)} className="max-w-[60%] cursor-pointer appearance-none rounded-md bg-transparent text-right text-[16px] text-fg-muted outline-none focus-visible:ring-2 focus-visible:ring-white/40">
         {options.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
