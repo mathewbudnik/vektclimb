@@ -77,7 +77,13 @@ export const setterRoutes = <R extends AnyRoute>(root: R) => [
     validateSearch: (search: Record<string, unknown>): { date?: string } =>
       typeof search.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(search.date) ? { date: search.date } : {},
   }),
-  createRoute({ getParentRoute: () => root, path: '/setter/$gym/day/$date', component: BoardScreen }),
+  createRoute({
+    getParentRoute: () => root,
+    path: '/setter/$gym/day/$date',
+    component: BoardScreen,
+    // The map board by default; `?list=1` keeps the list board (finish sheets, Publish day) reachable for now.
+    validateSearch: (search: Record<string, unknown>): { list?: 1 } => (search.list === 1 || search.list === '1' ? { list: 1 } : {}),
+  }),
   createRoute({
     getParentRoute: () => root,
     path: '/setter/$gym/assignment',

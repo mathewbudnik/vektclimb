@@ -61,17 +61,25 @@ export function hold(screen: [number, number], plan: Pt, at: Pt, k: number, angl
   return cameraOf({ k, x: at[0] - qx * k, y: at[1] - qy * k }, angle, screen);
 }
 
+/**
+ * The `nearest` limit a wall framed by toWalls sets: its `atLeast` only when the caller asks to come past the usual limit
+ * (`nearer`: the setter board's opened wall, whose boulders need it); 0 otherwise, so the climber map keeps one wall
+ * filling the short side as its closest.
+ */
+export const nearestFor = (atLeast: number, nearer = false): number => (nearer ? atLeast : 0);
+
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
 /**
  * Zoom runs from the gym fitting the screen (`limits.min` overrides that) to one 60-unit wall
  * filling the short side. The middle of the screen stays inside the world box, so the gym can
- * never be panned off. `world` is the projected world box at `c.angle`.
+ * never be panned off. `world` is the projected world box at `c.angle`. `limits.nearest` lets the zoom come at least that
+ * near (an opened wall whose boulders need it).
  */
-export function clampCamera(c: Camera, world: Box, screen: [number, number], limits: { min?: number; max?: number } = {}): Camera {
+export function clampCamera(c: Camera, world: Box, screen: [number, number], limits: { min?: number; max?: number; nearest?: number } = {}): Camera {
   const fit = Math.min(screen[0] / (world[2] - world[0]), screen[1] / (world[3] - world[1]));
   const min = limits.min ?? fit;
-  const max = Math.max(min, limits.max ?? Math.min(screen[0], screen[1]) / WALL_UNITS);
+  const max = Math.max(min, limits.nearest ?? 0, limits.max ?? Math.min(screen[0], screen[1]) / WALL_UNITS);
   const k = clamp(c.k, min, max);
   const [px, py] = projector({ angle: c.angle })(c.cx, c.cy);
   const x = clamp(px, world[0], world[2]);

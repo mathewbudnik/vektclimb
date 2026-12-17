@@ -15,7 +15,7 @@ import { IsoWall } from './IsoWall';
 import { wallPaint, type WallPaint } from './wallColours';
 import { paintOrder } from './paintOrder';
 import { wallTops } from './wallTops';
-import { SNAP, openingAngle, cameraOf, clampCamera, fitTo, hold, viewOf, zoomLevel, type Camera, type ZoomLevel } from './camera';
+import { SNAP, openingAngle, cameraOf, clampCamera, fitTo, hold, nearestFor, viewOf, zoomLevel, type Camera, type ZoomLevel } from './camera';
 import { GRID, RESERVE_BOTTOM, SLAB, floorOf, labelBounds, project, viewsFor, worldAt, type FloorBox } from './geometry';
 import { COLOR, PrintPatterns as PrintPatternsRaw, inkFor, type MapView, type Viewer } from './print';
 import { wallParts } from '@vekt/geometry';
@@ -155,8 +155,10 @@ type Props = {
 export type MapApi = {
   /** Glide back to the home view (every wall on screen, the opening turn). */
   home(): void;
-  /** Glide to frame these walls in a screen rect (px from the map's top left), at least this close. */
-  toWalls(list: GymWall[], rect: Box, atLeast?: number): void;
+  /** Glide to frame these walls in a screen rect (px from the map's top left), at least this close. `nearer`: `atLeast` may pass the usual closest zoom (the setter board's opened wall only). */
+  toWalls(list: GymWall[], rect: Box, atLeast?: number, opts?: { nearer?: boolean }): void;
+  /** Slide the drawing (dx, dy) px at once; answers how far it really moved. */
+  panBy(dx: number, dy: number): Pt;
   /** Turn one 45° step about the middle of the screen (1 = clockwise). */
   turn(dir: 1 | -1): void;
 };
@@ -683,6 +685,8 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
   selectedNow.current = selectedWallId ?? selectedAreaId;
   const wallNow = useRef(selectedWallId);
   wallNow.current = selectedWallId;
+  /** How near an opened wall needs the camera (toWalls' `atLeast` with `nearer`); 0 everywhere else, which keeps the usual limit. */
+  const nearest = useRef(0);
   const limitsAt = useMemo(() => {
     const worlds = new Map<number, Box>();
     return (at: number) => {
@@ -699,7 +703,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
         const cover: Pt = [size[0] / 2 - (fx0 + fx1) / 2, size[1] / 2 - (fy0 + fy1) / 2];
         world = [world[0] + Math.min(0, cover[0]) / minK, world[1] + Math.min(0, cover[1]) / minK, world[2] + Math.max(0, cover[0]) / minK, world[3] + Math.max(0, cover[1]) / minK];
       }
-      return { world, min: minK };
+      return { world, min: minK, nearest: nearest.current };
     };
   }, [payload, minK, size, top]);
 
@@ -812,13 +816,16 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     api,
     () => ({
       home() {
+        nearest.current = 0;
         if (!size) return;
         glide(cameraOf(homeView(viewsFor(worldAt(payload.walls, { angle: home }), size, tv, reserve).fit, size), home, size), true);
       },
-      toWalls(list, rect, atLeast = 0) {
+      toWalls(list, rect, atLeast = 0, opts) {
+        nearest.current = nearestFor(atLeast, opts?.nearer);
         const target = frame(list, rect, atLeast);
         if (target) glide(target, true);
       },
+      panBy: (dx, dy) => handle.panBy(dx, dy),
       turn: (dir) => turnStep(dir),
     }),
     [size, payload, handle, home, tv, reserve, reduced, crop, limitsAt],
@@ -895,8 +902,8 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     const fit = { ...fitTo(plan, view, [fw, fh], PAD), k: Math.max(atLeast, Math.min((fw - 2 * PAD) / Math.max(pw, 1e-6), (fh - 2 * PAD) / Math.max(ph + height, 1e-6))) };
     const rise = height * fit.k;
     const mid: Pt = [(x0 + x1) / 2, (y0 + y1) / 2 + rise / 2];
-    const { world, min } = limitsAt(angle);
-    return clampCamera(hold(size, [fit.cx, fit.cy], mid, fit.k, angle), world, size, { min });
+    const { world, min, nearest: near } = limitsAt(angle);
+    return clampCamera(hold(size, [fit.cx, fit.cy], mid, fit.k, angle), world, size, { min, nearest: near });
   };
 
   // The camera glides to the tapped wall, fitted into the part of the map the sheet leaves free.
@@ -906,8 +913,8 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
       // The sheet is gone: if the glide left the middle of the screen past the gym's edge, ease back inside.
       // (A wall opened from an area hands the camera back to that area: the area effect below does it.)
       const c = handle.get();
-      const { world, min } = limitsAt(c.angle);
-      const inside = clampCamera(c, world, size, { min });
+      const { world, min, nearest: near } = limitsAt(c.angle);
+      const inside = clampCamera(c, world, size, { min, nearest: near });
       if (inside !== c) handle.tween(inside, { duration: 0.3, ease: 'power2.inOut' });
       return;
     }
@@ -946,11 +953,11 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     if (!spot) return;
     const c = handle.get();
     const [x0, y0, x1, y1] = freeArea(size, top);
-    const { world, min } = limitsAt(c.angle);
+    const { world, min, nearest: near } = limitsAt(c.angle);
     // At least as near as the wall's own framing: a climb picked from the whole gym lands close in, not at the gym's zoom.
     const k = Math.max(c.k, min * 4, frame([wall!], [x0, y0, x1, y1])?.k ?? 0);
     // The chip sits `z` up its wall: its floor point goes that far below the middle of the free strip.
-    const target = clampCamera(hold(size, [spot[0], spot[1]], [(x0 + x1) / 2, (y0 + y1) / 2 + spot[2] * k], k, c.angle), world, size, { min });
+    const target = clampCamera(hold(size, [spot[0], spot[1]], [(x0 + x1) / 2, (y0 + y1) / 2 + spot[2] * k], k, c.angle), world, size, { min, nearest: near });
     handle.tween(target, { duration: reduced ? 0 : 0.45, ease: 'power2.inOut' });
   }, [focusIndex, selectedWallId, Boolean(size)]);
   const focusChip = useMemo(() => {

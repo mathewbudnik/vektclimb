@@ -33,8 +33,8 @@ const noticeCount = () => (f.db.prepare('select count(*) as n from setter_notice
 const claim = (n: number, w: Who) => f.call('POST', `${API}/sets/${setId}/stretches/${n}/claim`, {}, w.cookie);
 const take = (id: string, stretch: number, pos: number, w: Who) => f.call('POST', `${API}/climbs/${id}/take`, { stretch, pos, tag: null }, w.cookie);
 const dayClimbs = async (): Promise<Climb[]> => (await (await f.call('GET', `${API}/gyms/sst/day/${DATE}`, undefined, boss.cookie)).json()).walls[0].set.climbs;
-const row = (id: string) => f.db.prepare('select color_id, grade, version, claimed_by, stretch, pos from setter_climbs where id = ?').get(id) as { color_id: string; grade: number; version: number; claimed_by: string | null; stretch: number | null; pos: number | null };
-const swap = (a: Climb, b: Climb, what: 'grade' | 'colour', w: Who) =>
+const row = (id: string) => f.db.prepare('select color_id, grade, status, version, claimed_by, stretch, pos from setter_climbs where id = ?').get(id) as { color_id: string; grade: number; status: number; version: number; claimed_by: string | null; stretch: number | null; pos: number | null };
+const swap = (a: Climb, b: Climb, what: 'grade' | 'colour' | 'all', w: Who) =>
   f.call('POST', `${API}/climbs/swap`, { a: { id: a.id, version: a.version }, b: { id: b.id, version: b.version }, what }, w.cookie);
 const holdSome = async () => {
   const greens = slots.filter((c) => c.colorId === green);
@@ -129,12 +129,36 @@ describe('swapping two climbs of one day', () => {
     expect(row(benClimb.id).grade).toBe(5);
   });
 
-  it('gives 403 not_yours to a setter who holds neither, and changes nothing', async () => {
+  it('lets a setter who holds neither swap two climbs, and tells both holders', async () => {
     const res = await swap(anaClimb, benClimb, 'grade', cat);
-    expect(res.status).toBe(403);
-    expect((await res.json()).error).toBe('not_yours');
-    expect(row(anaClimb.id).grade).toBe(3);
-    expect(row(benClimb.id).grade).toBe(5);
+    expect(res.status).toBe(200);
+    expect(row(anaClimb.id).grade).toBe(5);
+    expect(row(benClimb.id).grade).toBe(3);
+    expect(notices(ana).map((n) => n.kind)).toEqual(['edited']);
+    expect(notices(ben).map((n) => n.kind)).toEqual(['edited']);
+    expect(notices(cat)).toEqual([]);
+  });
+
+  it('swaps grade, colour and finished together with what: all', async () => {
+    f.db.prepare('update setter_climbs set status = 5 where id = ?').run(anaClimb.id);
+    f.db.prepare('update setter_climbs set status = 1 where id = ?').run(benClimb.id);
+    const res = await swap(anaClimb, benClimb, 'all', ana);
+    expect(res.status).toBe(200);
+    expect(row(anaClimb.id)).toMatchObject({ color_id: orange, grade: 5, status: 1, version: anaClimb.version + 1 });
+    expect(row(benClimb.id)).toMatchObject({ color_id: green, grade: 3, status: 5, version: benClimb.version + 1 });
+    const wall = pieceName('sst', (f.db.prepare("select name from walls where id = 'w1'").get() as { name: string }).name);
+    expect(notices(ana)).toEqual([]);
+    expect(notices(ben)).toEqual([{ kind: 'edited', text: `ana swapped your orange V5 on ${wall} with a green V3`, link: `/setter/sst/day/${DATE}#wall-w1` }]);
+  });
+
+  it('what: all refuses a stale version and changes neither', async () => {
+    f.db.prepare('update setter_climbs set status = 5 where id = ?').run(anaClimb.id);
+    f.db.prepare('update setter_climbs set version = version + 1 where id = ?').run(benClimb.id);
+    const res = await swap(anaClimb, benClimb, 'all', ana);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'stale' });
+    expect(row(anaClimb.id)).toMatchObject({ color_id: green, grade: 3, status: 5, version: anaClimb.version });
+    expect(row(benClimb.id)).toMatchObject({ color_id: orange, grade: 5, status: 1, version: benClimb.version + 1 });
     expect(noticeCount()).toBe(0);
   });
 
@@ -299,12 +323,20 @@ describe('change pair', () => {
     expect((await res.json()).error).toBe('not_pending');
   });
 
-  it("gives 403 to ben changing ana's climb, and to a setter changing a pool slot", async () => {
+  it("lets any setter change a pair on someone else's pending climb, and tells the holder", async () => {
     const res = await change(anaClimb, { colorId: orange, grade: 2 }, ben);
+    expect(res.status).toBe(200);
+    expect(row(anaClimb.id)).toMatchObject({ color_id: orange, grade: 2 });
+    expect(notices(ana).map((n) => n.kind)).toEqual(['edited']);
+    expect((await change(poolClimb, { colorId: orange, grade: 2 }, ben)).status).toBe(200);
+  });
+
+  it("still refuses someone who isn't staff of the gym", async () => {
+    const outsider = await f.signIn('dan');
+    const res = await f.call('PUT', `${API}/climbs/${anaClimb.id}/pair`, { version: anaClimb.version, colorId: orange, grade: 2 }, outsider.cookie);
     expect(res.status).toBe(403);
-    expect((await res.json()).error).toBe('not_yours');
-    expect((await change(poolClimb, { colorId: orange, grade: 2 }, ben)).status).toBe(403);
-    expect((await change(poolClimb, { colorId: orange, grade: 2 }, boss)).status).toBe(200);
+    const sw = await f.call('POST', `${API}/climbs/swap`, { a: { id: anaClimb.id, version: anaClimb.version }, b: { id: benClimb.id, version: benClimb.version }, what: 'grade' }, outsider.cookie);
+    expect(sw.status).toBe(403);
     expect(row(anaClimb.id)).toMatchObject({ color_id: green, grade: 3 });
   });
 

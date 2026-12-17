@@ -229,6 +229,24 @@ describe('a pending set on another date', () => {
     const s = f.db.prepare('select set_date from setter_sets where id = ?').get(made.id) as { set_date: number };
     expect(new Date(s.set_date).toISOString()).toBe('2026-11-18T18:00:00.000Z');
   });
+
+  it('with a boulder someone holds: a fresh spread that drops it is refused, the plan as it stands moves here and keeps it', async () => {
+    // Start the day on staging, 2026-12-16: the picker re-spread a wall planned for another day and lost a held boulder.
+    f.addStaff('pat@example.com', 'setter');
+    const pat = (f.db.prepare(`select id from setter_staff where email = 'pat@example.com'`).get() as { id: string }).id;
+    const next = Date.UTC(2026, 10, 25, 18);
+    const made = await (await f.call('POST', '/api/setter/walls/w1/sets', { name: 'Next week', setDate: next, distribution: [{ colorId: orange, counts: { '5': 1 } }], setNow: false }, cookie)).json();
+    const held = rowsOf('w1')[0]!.id;
+    f.db.exec(`update setter_climbs set claimed_by = '${pat}', claimed_at = 1, setter_ids_json = '["${pat}"]' where id = '${held}'`);
+    const respread = await put([{ wallId: 'w1', distribution: [{ colorId: blue, counts: { '3': 1 } }] }]);
+    expect(respread.status).toBe(409);
+    expect(await respread.json()).toEqual({ error: 'slot_taken', holders: ['pat'] });
+    const moved = await put([A({ '5': 1 })]);
+    expect(moved.status).toBe(200);
+    const day = await moved.json();
+    expect(day.walls[0].set.id).toBe(made.id);
+    expect(day.walls[0].set.climbs.map((c: { id: string; claimedBy: string | null }) => [c.id, c.claimedBy])).toEqual([[held, pat]]);
+  });
 });
 
 describe('rev and a wall\'s pending set on another date', () => {

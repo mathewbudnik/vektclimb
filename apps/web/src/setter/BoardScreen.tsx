@@ -1,14 +1,15 @@
-// /setter/$gym/day/$date: the setting day's board, the crew's whiteboard on a phone. Each wall being set, its stretches
+// /setter/$gym/day/$date: the setting day as the map (board/MapBoard.tsx, owner 2026-12-15: "the map is the board").
+// With `?list=1`, the list board below: the crew's whiteboard on a phone. Each wall being set, its stretches
 // left to right, who holds each, the pool of unclaimed slots and everyone's hand. The warnings are not shown here (owner
 // 2026-12-15: "the warnings look bad and unfinished, I don't want them displayed"); Take my stretch and the pool still
 // use the same checks to pick slots that fit. It re-reads itself
 // every 4 seconds (see useSetterDay), so a claim on one phone shows up on the others.
-import { Link, useParams, useRouterState } from '@tanstack/react-router';
+import { Link, useParams, useRouterState, useSearch } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SetterDaySchema, type SetterClimb, type SetterDay } from '@vekt/shared';
 import { RemixIcon } from '../design/remixIcons';
-import { KEYS, SetterError, call, readWall, useCalendar, useSetterDay, useSetterFloor, useSetterGym } from './api';
+import { KEYS, SetterError, call, readWall, useCalendar, useSetterDay, useSetterDue, useSetterFloor, useSetterGym } from './api';
 import { BoardFilterContext, NO_FILTER, isFiltering, keeps, type BoardFilter } from './board/filter';
 import { Choice } from './fields';
 import { isNoConnection } from './live/offlineQueue';
@@ -16,6 +17,8 @@ import { kindOf, useSetterRopes } from './apiRopes';
 import { handsOf, pickStretch, poolOf, settersOn, type DayWall } from './board/board';
 import { Hands } from './board/Hands';
 import { WallBoard, type BoardActions } from './board/WallBoard';
+import { MapBoard } from './board/MapBoard';
+import { NothingPlanned, showsPicker } from './board/StartDay';
 import { dayLabel } from './calendar';
 import { gradeLabel } from './grades';
 import { Note, SetterShell, primary } from './SetterShell';
@@ -266,6 +269,11 @@ export function BoardScreen() {
   const { gym: slug, date } = useParams({ strict: false }) as { gym: string; date: string };
   const gym = useSetterGym(slug);
   const day = useSetterDay(slug, date);
+  const list = (useSearch({ strict: false }) as { list?: 1 }).list === 1;
+  const floor = useSetterFloor(slug);
+  const ropes = useSetterRopes(slug);
+  /** The gym's own today: only that day offers Start the day. */
+  const due = useSetterDue(slug);
   const title = 'Board';
   if (gym.isPending || day.isPending) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
   if (!gym.data) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
@@ -275,13 +283,15 @@ export function BoardScreen() {
   if (!day.data) return <SetterShell gym={shell} title={title}><Note>The board didn’t load. Reload and try again.</Note></SetterShell>;
   if (!day.data.walls.some((w) => w.set)) {
     return (
-      <SetterShell gym={shell} title={title}>
-        <div className="flex flex-col items-start gap-4 px-4 py-6 lg:px-8">
-          <p className="text-[15px]">Nothing is planned for {dayLabel(date, 'weekday')}.</p>
-          <Link to="/setter/$gym/plan" params={{ gym: slug }} search={{ date }} className={primary}>
-            Plan this day
-          </Link>
-        </div>
+      <SetterShell gym={shell} title={title} bare={showsPicker(day.data, date, due.data?.today, floor.data, ropes.data)}>
+        <NothingPlanned slug={slug} date={date} today={due.data?.today} day={day.data} floor={floor.data} ropes={ropes.data} />
+      </SetterShell>
+    );
+  }
+  if (!list) {
+    return (
+      <SetterShell gym={shell} title={`${dayLabel(date, 'weekday')}`} bare>
+        {floor.data ? <MapBoard slug={slug} day={day.data} floor={floor.data} ropes={ropes.data} /> : <Note>{floor.isError ? 'The map didn’t load. Reload and try again.' : 'Loading…'}</Note>}
       </SetterShell>
     );
   }
