@@ -485,6 +485,8 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
   // Keyed on whether an overlay is on, not on the callback itself (a new arrow each render), so the rows' layout only recomputes with the camera, angle or walls.
   const hasOverlay = Boolean(overlay);
   const painted = useMemo<PlacedWall[]>(() => (hasOverlay ? walls.map((w) => ({ wall: w, faces: facesOf.get(w.id) ?? [] })) : []), [hasOverlay, walls, facesOf]);
+  const paintedRef = useRef(painted);
+  paintedRef.current = painted;
   /** The walls of each area, by region id, placed at the camera's angle. */
   const areaWalls = useMemo(() => {
     const m = new Map<string, GymWall[]>();
@@ -569,12 +571,18 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
   /** Stages follow the camera by CSS transform, each relative to the view its SVG was last drawn at. */
   const baseRef = useRef<View | null>(null);
   baseRef.current = baseView;
-  const moveStages = useCallback((v: View) => {
+  /**
+   * A pan or pinch at the drawn angle: the stages carry the drawing by a transform. The overlay (marks, names, counts,
+   * heat) follows the camera too, at its own size: a mark stays the size it was drawn while the map under it scales.
+   * Mid-turn, the turn's own frame does that (`follow` false).
+   */
+  const moveStages = useCallback((v: View, follow = true) => {
     const d = drawn.current;
     if (!d) return;
     if (stageA.current) stageA.current.style.transform = stageTransform(v, baseRef.current ?? d.view);
     if (stageB.current) stageB.current.style.transform = stageTransform(v, d.view);
-  }, []);
+    if (follow) live.frame({ view: v, angle: d.angle }, { to: v, from: d.view }, () => paintedRef.current);
+  }, [live]);
 
   /** One turn frame: project the walls at the camera's angle and write them into the SVG. */
   const turnFrame = useCallback(() => {
@@ -653,7 +661,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
       const t = turnDom.current;
       if (t) {
         // Mid-turn: the SVG is rewritten in place, at most once per frame.
-        moveStages(v);
+        moveStages(v, false);
         t.cam = c;
         if (!t.raf) t.raf = requestAnimationFrame(turnFrame);
       } else if (d && Math.abs(c.angle - d.angle) < 1e-5) {
