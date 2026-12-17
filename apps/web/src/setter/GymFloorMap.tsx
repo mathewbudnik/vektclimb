@@ -97,6 +97,10 @@ type Props = {
   wallFocus?: { points: [number, number][]; atLeast: number } | null;
   /** The map board: the map's pan, once (map-first only). `panBy` answers how far the drawing really moved, px. */
   onReady?: (api: { panBy(dx: number, dy: number): [number, number] }) => void;
+  /** The map board: walls lit with the picked wall (the day's other zones in its structure, opened together). */
+  alsoLit?: ReadonlySet<string>;
+  /** Map-first: how far down the whole-gym button sits, px, clear of the screen's corner controls; the turn buttons go under it. */
+  cornerTop?: number;
 };
 
 type AgeTone = 'none' | 'orange' | 'red';
@@ -673,12 +677,13 @@ function LitFaces({ o, litIds, dim, selectedWallId }: { o: MapOverlay; litIds: R
   return (
     <svg aria-hidden="true" data-picked-wall={selectedWallId ?? undefined} className="pointer-events-none absolute inset-0 size-full overflow-visible">
       <g ref={screen} data-lit-screen fill="#121214" fillOpacity={dim} />
-      <g ref={lit} fill={NAME_INK} stroke={NAME_INK} strokeWidth={2} strokeLinejoin="round" />
+      {/* A light wash only: no white edge round the lit wall (owner 2026-12-17: it read as the rejected selection box); its own top line keeps its colour. */}
+      <g ref={lit} fill={NAME_INK} />
     </svg>
   );
 }
 
-function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, selectedWallId = null, selectedClimbId = null, onClimb, chips = true, ageToneOf, whoOf, focus, now = Date.now(), className = '', nameTag, layer, onBare, focusInset, wallInset, wallFocus, onReady, dim = LIT_SCREEN }: Props & { climber: GymPayload }) {
+function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, selectedWallId = null, selectedClimbId = null, onClimb, chips = true, ageToneOf, whoOf, focus, now = Date.now(), className = '', nameTag, layer, onBare, focusInset, wallInset, wallFocus, onReady, dim = LIT_SCREEN, alsoLit, cornerTop }: Props & { climber: GymPayload }) {
   const reduced = useReducedMotion() ?? false;
   // The climber map's walls that the setter's floor has (it leaves retired walls out), with their climbs: a wall with
   // none up recedes, as on the climber map. The map draws no chips of its own here (rowMarks, chipsOff); the setter's
@@ -757,13 +762,13 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
     // walls the filter covers (Gym). The other walls go under a dark screen, their own faces only, so the floor lines and
     // zone outlines stay at full strength (owner, same day: keep the floor outlines); the lit walls take a light wash and
     // edge. Brightness, not a hue: turquoise, blue and white are already the zones' colours.
-    const litIds = selectedWallId ? new Set([selectedWallId]) : new Set([...(picked ?? []), ...(focus ?? [])]);
+    const litIds = selectedWallId ? new Set([selectedWallId, ...(alsoLit ?? [])]) : new Set([...(picked ?? []), ...(focus ?? [])]);
     const anyLit = litIds.size > 0 && litIds.size < walls.length;
     return (
       <>
         {anyLit && <LitFaces o={o} litIds={litIds} dim={dim} selectedWallId={selectedWallId} />}
-        {/* On the map board an opened wall's sections carry its labels: its own name steps aside for them. */}
-        {layout.labels.filter((l) => !(nameTag && l.id === selectedWallId)).map(({ id, at, lines, short }) => {
+        {/* On the map board an opened wall needs no names: its chip in the corner says which it is (owner 2026-12-17). */}
+        {layout.labels.filter(() => !(nameTag && selectedWallId)).map(({ id, at, lines, short }) => {
           const wall = byId.get(id)!;
           const age = wall.setDate == null ? null : Math.max(0, Math.floor((now - wall.setDate) / DAY));
           const on = picked?.has(id) ?? false;
@@ -845,6 +850,7 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
           <motion.div
             key="home"
             className="absolute top-3 right-3 z-10"
+            style={cornerTop === undefined ? undefined : { top: cornerTop }}
             initial={{ opacity: 0, scale: reduced ? 1 : 0.85 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, transition: { duration: reduced ? 0 : 0.1 } }}
@@ -857,7 +863,7 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
         )}
       </AnimatePresence>
       {/* With a mouse or trackpad, two buttons under the corner turn the map 45° each way, as on the climber map (owner 2026-12-16). */}
-      <div data-turn-buttons className="absolute top-[68px] right-3 z-10 hidden flex-col gap-2 pointer-fine:flex">
+      <div data-turn-buttons className="absolute top-[68px] right-3 z-10 hidden flex-col gap-2 pointer-fine:flex" style={cornerTop === undefined ? undefined : { top: cornerTop + 56 }}>
         <GlassButton data-control="turn-left" aria-label="Turn the map left" onClick={() => api.current?.turn(-1)} className="size-11 text-fg">
           <RemixIcon name="turnLeft" className="size-[22px]" />
         </GlassButton>

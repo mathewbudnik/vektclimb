@@ -17,6 +17,7 @@ import { notReadyLine, publishWall } from './apiPublish';
 import { sendOrQueue } from './live/offlineQueue';
 import { afterStatus, seedClimbPage } from './zone/afterStatus';
 import { dayOfMs } from './calendar';
+import { shownSetName } from './assignment';
 import { holdersLine, notYoursLine, othersRemoved, setTitle, readHideFinished, setEditBody, setEditMessage, statusChoices, statusMessage, writeHideFinished } from './wallList';
 import { Sheet } from './Sheet';
 import { Btn, CheckRow, Field, Rows, input, toDay } from './fields';
@@ -295,16 +296,18 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
     if (!w.pending) return;
     const up = w.current?.climbs.filter((c) => !c.stripped).length ?? 0;
     const cut = pendingClimbs.length - finished;
+    const planName = shownSetName(w.pending.name, dayOfMs(w.pending.setDate));
     const ask = finishedOnly
       ? `Publish the ${finished} finished ${finished === 1 ? 'climb' : 'climbs'}? ${othersRemoved(cut)}`
       : up
-        ? `Publish ${w.pending.name}? The ${nClimbs(up)} up now come off the climber map.`
-        : `Publish ${w.pending.name}?`;
+        ? `Publish ${planName}? The ${nClimbs(up)} up now come off the climber map.`
+        : `Publish ${planName}?`;
     if (!window.confirm(finishedOnly && up ? `${ask} The ${nClimbs(up)} up now come off the climber map.` : ask)) return;
     void act(
       async () => {
         await publishWall(w.pending!.id, finishedOnly);
-        void navigate({ to: '/setter/$gym/wall/$wall', params: { gym: slug, wall: wallId }, search: {} });
+        // On Assignment the setter stays on the day; the wall page drops its ?set= for the set now up.
+        if (!embedded) void navigate({ to: '/setter/$gym/wall/$wall', params: { gym: slug, wall: wallId }, search: {} });
       },
       (e) => {
         if (!(e instanceof SetterError)) return notReadyLine(e);
@@ -562,7 +565,7 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
           onDone={() => {
             setDeleting(false);
             void refresh();
-            void navigate({ to: '/setter/$gym/wall/$wall', params: { gym: slug, wall: w.id }, search: {} });
+            if (!embedded) void navigate({ to: '/setter/$gym/wall/$wall', params: { gym: slug, wall: w.id }, search: {} });
           }}
         />
       )}

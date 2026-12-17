@@ -4,6 +4,8 @@ import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { DELETE_WORD, type SetterRole, type SetterSet, type SetterWall } from '@vekt/shared';
 import { AddClimbDialog } from '../AddClimbDialog';
+import { shownSetName } from '../assignment';
+import { dayOfMs } from '../calendar';
 import { SetterError, useSetterGym } from '../api';
 import { deleteSet, wallLabel } from '../apiAdmin';
 import { GlassButton } from '../../design/GlassButton';
@@ -23,7 +25,7 @@ type Props = { slug: string; role: SetterRole; wall: SetterWall; set: SetterSet 
 export function deleteWords(set: SetterSet, wallName: string): { title: string; body: string } {
   const up = set.climbs.filter((c) => !c.stripped).length;
   if (set.status === 'pending')
-    return { title: 'Delete this plan', body: `The planned set “${set.name}” and its ${nClimbs(set.climbs.length)} are removed from ${wallName}. It can’t be deleted while someone holds a slot.` };
+    return { title: 'Delete this plan', body: `The planned set “${shownSetName(set.name, dayOfMs(set.setDate))}” and its ${nClimbs(set.climbs.length)} are removed from ${wallName}. It can’t be deleted while someone holds a slot.` };
   if (set.status === 'current')
     return {
       title: 'Delete this set',

@@ -91,7 +91,7 @@ export function TagForm({ start, builtin = false, label, onSave, remove }: { sta
               aria-label={TAG_ICON_NAMES[icon]}
               aria-pressed={d.icon === icon}
               onClick={() => setD({ ...d, icon })}
-              className="flex min-h-11 cursor-pointer items-center justify-center rounded-[12px] text-fg-muted aria-pressed:bg-fg aria-pressed:text-[#121214]"
+              className="flex min-h-11 cursor-pointer items-center justify-center rounded-[12px] text-fg-muted aria-pressed:bg-[var(--select)] aria-pressed:text-[var(--on-select)]"
             >
               <TagIconSvg icon={icon} className="size-6" />
             </button>

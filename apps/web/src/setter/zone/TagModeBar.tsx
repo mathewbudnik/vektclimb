@@ -5,7 +5,7 @@ import { secondary } from '../SetterShell';
 import { TagBadge } from '../TagBadge';
 import { BUILTIN_SETTER_TAGS, groupTags } from '../tags';
 
-const chip = 'vekt-press inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-white/[0.06] pl-2.5 pr-4 text-[15px] font-semibold text-[#D9D8DE] aria-pressed:bg-white/[0.18] aria-pressed:text-fg aria-pressed:ring-1 aria-pressed:ring-white/60 aria-pressed:ring-inset';
+const chip = 'vekt-press inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-white/[0.06] pl-2.5 pr-4 text-[15px] font-semibold text-[#D9D8DE] aria-pressed:bg-[var(--select)] aria-pressed:text-[var(--on-select)]';
 
 export function TagModeBar({ tags, picked, onPick, count, onDone, problem = null }: { tags: SetterTag[]; picked: string | null; onPick: (tag: string) => void; count: number; onDone: () => void; problem?: string | null }) {
   // Before the gym's tags load, the built-ins, as the tag sheets do.

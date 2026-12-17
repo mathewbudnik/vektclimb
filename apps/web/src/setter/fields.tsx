@@ -3,7 +3,7 @@
 // sheet kit (design/sheetKit.tsx): dark only, Bricolage, Remix icons, the kit's press on every button.
 //
 //   input, select        class strings: a dark inset well with a teal focus ring
-//   chip, chipTall       class strings: a small glass capsule; aria-pressed turns it white, as R7's picked rows
+//   chip, chipTall       class strings: a small glass capsule; aria-pressed turns it pink (--select), the setter side's picked look
 //   caption              class string: a field's caption above its control
 //   switchInput          class string for <input type="checkbox" role="switch">: Apple's switch in the kit's teal
 //   glassLink, fillLink  class strings for a link that looks like a glass button
@@ -30,16 +30,16 @@ export const select = `${well} px-3`;
 export const input = `${well} px-3.5`;
 /** A small glass capsule. `.vekt-glass` is unlayered, so the picked and pressed fills need the important form. */
 export const chip =
-  'vekt-glass setter-flat inline-flex min-h-10 cursor-pointer items-center justify-center rounded-full px-3.5 text-[14px] font-semibold active:!bg-[var(--gk-fill-press)] disabled:cursor-default disabled:opacity-40 aria-pressed:!bg-fg aria-pressed:!text-[#121214]';
+  'vekt-glass setter-flat inline-flex min-h-10 cursor-pointer items-center justify-center rounded-full px-3.5 text-[14px] font-semibold active:!bg-[var(--gk-fill-press)] disabled:cursor-default disabled:opacity-40 aria-pressed:!bg-[var(--select)] aria-pressed:!text-[var(--on-select)]';
 /** The same chip (40 px: a step under a button, owner 2026-12-15 on buttons all the same size). */
 export const chipTall = chip;
 /** Apple's switch, drawn on a native checkbox (keep role="switch" on it): the setter side's one switch. On is the kit's
  *  teal. The kit has none yet; the climber side's settings/rows.tsx GlassSwitch is the same switch as a button. */
 export const switchInput =
   'relative h-[31px] w-[51px] shrink-0 cursor-pointer appearance-none rounded-full bg-white/[0.16] transition-colors duration-200 before:absolute before:top-[2px] before:left-[2px] before:size-[27px] before:rounded-full before:bg-white before:shadow-[0_3px_8px_rgb(0_0_0/0.35)] before:transition-transform before:duration-200 checked:bg-[var(--setter-accent)] checked:before:translate-x-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--setter-accent)] disabled:cursor-default disabled:opacity-40 motion-reduce:transition-none motion-reduce:before:transition-none';
-/** A tab in a scrolling row of tabs (the walls on the planning board, the zones on Assignment): glass, the open one white. */
+/** A tab in a scrolling row of tabs (the walls on the planning board, the zones on Assignment): glass, the open one pink. */
 export const tab =
-  'vekt-glass setter-flat inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full px-4 text-[15px] font-semibold active:!bg-[var(--gk-fill-press)] aria-selected:!bg-fg aria-selected:!text-[#121214]';
+  'vekt-glass setter-flat inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full px-4 text-[15px] font-semibold active:!bg-[var(--gk-fill-press)] aria-selected:!bg-[var(--select)] aria-selected:!text-[var(--on-select)]';
 /** A link in a glass button's clothes (CSS only: it brightens under the finger). */
 export const glassLink =
   'vekt-glass setter-flat inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold active:!bg-[var(--gk-fill-press)]';
@@ -114,7 +114,7 @@ export function StepButton({ dir, label, onClick, disabled = false, small = fals
 const HOUSE_SPRING = { type: 'spring', stiffness: 200, damping: 26, mass: 1 } as const;
 
 /**
- * Two to four short options on one glass track (R3's grade vote): the picked one is white and slides there on the
+ * Two to four short options on one glass track (R3's grade vote): the picked one is pink and slides there on the
  * house spring. Each option is a button with aria-pressed.
  */
 export function Segmented<T extends string | number>({ label, value, options, onChange, disabled = false, fit = false }: {
@@ -140,9 +140,9 @@ export function Segmented<T extends string | number>({ label, value, options, on
             aria-label={o.aria}
             disabled={disabled}
             onClick={() => onChange(o.value)}
-            className="min-h-11 min-w-fit flex-1 cursor-pointer rounded-full px-2.5 text-[15px] font-semibold text-fg-muted transition-colors aria-pressed:text-[#121214] disabled:cursor-default disabled:opacity-40"
+            className="min-h-11 min-w-fit flex-1 cursor-pointer rounded-full px-2.5 text-[15px] font-semibold text-fg-muted transition-colors aria-pressed:text-[var(--on-select)] disabled:cursor-default disabled:opacity-40"
           >
-            {on && <motion.span layoutId={`seg-${id}`} aria-hidden="true" className="absolute inset-0 rounded-full bg-fg" transition={reduced ? { duration: 0 } : HOUSE_SPRING} />}
+            {on && <motion.span layoutId={`seg-${id}`} aria-hidden="true" className="absolute inset-0 rounded-full bg-[var(--select)]" transition={reduced ? { duration: 0 } : HOUSE_SPRING} />}
             <span className="relative inline-flex items-center justify-center gap-1.5 whitespace-nowrap">{o.label}</span>
           </button>
         );

@@ -1,24 +1,25 @@
-// The setter app's frame, in the glass kit (owner 2026-12-14: "liquid glass screens applied throughout"). On a phone:
-// a row of glass controls at the top (the gym capsule, or a round back arrow, then the bell and the screen's own
-// action), the screen's title large at the top of the page (it moves into the bar as the page scrolls, as iOS does),
-// and the four sections in a glass tab bar at the bottom: Gym, Map, Setters, Assignment. The gym capsule opens the
-// account menu (Back to VEKT, Switch gym, Sign out). On a laptop the sections sit in a plain left rail instead, with
-// the account at its foot. No drawer and no nested lists (owner 2026-12-14: "get rid of that nested UI"): a wall is
-// reached from the Gym page or the map.
+// The setter app's frame, in the glass kit. On a phone (owner 2026-12-17, the corner buttons: "clean, minimalist buttons,
+// everything kind of tucked away in the screen ... not nesting things in a menu"): the gym chip top left, with the open
+// wall's or zone's chip under it (`under`); the screen's main action top right as a pink pill (`action`), with a small
+// glass stack of views or tools under it (`side`); and the four sections alone in a glass tab bar at the bottom: Gym, Map,
+// Setters, Assignment. Nothing is stacked on the tab bar. On a map screen (`bare`) the corners float over the map, which
+// takes the whole screen. The gym chip opens a short menu: Climber side, Switch gym, Sign out. There is no bell: notices
+// sit at the top of the Gym tab, and its tab carries the app's small unread dot. On a laptop the sections sit in a plain
+// left rail instead, with the account at its foot.
 import { Link, Navigate, useNavigate, useRouterState, useSearch } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Glass, GlassButton } from '../design/GlassButton';
 import { GlassMenu, boxOf, type Box, type GlassMenuItem } from '../design/GlassMenu';
 import { pressFeedback } from '../design/haptics';
 import { RemixIcon, type RemixName } from '../design/remixIcons';
 import { signOut } from '../session';
 import { KEYS, useSetterMe } from './api';
-import type { SetterGym } from '@vekt/shared';
-import { Bell } from './live/Bell';
+import { gymInfo, isGymSlug, type SetterGym } from '@vekt/shared';
+import { CornerSlotsContext, type CornerSlots } from './Corners';
+import { useNoticeWatch } from './live/Bell';
 import { preloadSetterScreens } from './routes';
-import { ClimberSwitch } from './SideSwitch';
 import { OfflineBar } from './live/OfflineBar';
 import '../design/glass.css';
 import '../design/sheet.css';
@@ -30,10 +31,14 @@ type Props = {
   title: string;
   /** Where the back arrow goes, when the screen has one. */
   back?: { to: string; label: string };
-  /** A button on the right of the top bar. */
+  /** The screen's main action, top right (a pink pill). */
   action?: ReactNode;
-  /** No large title: the screen runs edge to edge under the bar (the map). The title stays for screen readers. */
+  /** No large title: the screen runs edge to edge under the corners (the map). The title stays for screen readers. */
   bare?: boolean;
+  /** The chip under the gym chip, top left: the wall or zone open, and the way to switch it. */
+  under?: ReactNode;
+  /** A bare screen's controls under the action, top right: one small glass stack of views or tools. */
+  side?: ReactNode;
   children: ReactNode;
 };
 
@@ -74,8 +79,11 @@ function useSignOut() {
  */
 const TAB_SLIDE = { type: 'spring', stiffness: 700, damping: 53, mass: 1 } as const;
 
-/** The phone's tab bar: a glass capsule, icon over label, the section you are in on a lighter pill that slides between tabs. */
-function TabBar({ sections }: { sections: Section[] }) {
+/** The app's small unread dot (you/YouView.tsx, inbox/InboxBell.tsx), on the Gym tab's icon while notices are unread. */
+const UnreadDot = () => <span data-unread-dot aria-hidden="true" className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full border-2 border-bg bg-vermilion" />;
+
+/** The phone's tab bar: a glass capsule, icon over label, the section you are in on a pink pill that slides between tabs. */
+function TabBar({ sections, unread }: { sections: Section[]; unread: number }) {
   const reduced = useReducedMotion() ?? false;
   if (sections.length === 0) return null;
   return (
@@ -92,11 +100,15 @@ function TabBar({ sections }: { sections: Section[] }) {
                 activeOptions={{ exact: true, includeSearch: true }}
                 data-setter-tab={s.id}
                 aria-current={s.active ? 'page' : undefined}
+                aria-label={s.id === 'gym' && unread > 0 ? `${s.label}, ${unread} unread ${unread === 1 ? 'notice' : 'notices'}` : undefined}
                 onPointerDown={() => pressFeedback('tick')}
-                className={`relative flex h-[50px] flex-col items-center justify-center gap-1 rounded-[24px] ${s.active ? 'font-semibold text-fg' : 'font-medium text-fg-muted'}`}
+                className={`relative flex h-[50px] flex-col items-center justify-center gap-1 rounded-[24px] ${s.active ? 'font-semibold text-[var(--on-select)]' : 'font-medium text-fg-muted'}`}
               >
-                {s.active && <motion.span layoutId="setter-tab" aria-hidden="true" className="absolute inset-0 rounded-[24px] bg-white/[0.13]" transition={reduced ? { duration: 0 } : TAB_SLIDE} />}
-                <RemixIcon name={s.icon} filled={s.active} className="relative size-6" />
+                {s.active && <motion.span layoutId="setter-tab" aria-hidden="true" className="absolute inset-0 rounded-[24px] bg-[var(--select)]" transition={reduced ? { duration: 0 } : TAB_SLIDE} />}
+                <span className="relative">
+                  <RemixIcon name={s.icon} filled={s.active} className="size-6" />
+                  {s.id === 'gym' && unread > 0 && <UnreadDot />}
+                </span>
                 <span className="relative text-[11px] leading-none">{s.label}</span>
               </Link>
             </li>
@@ -108,7 +120,13 @@ function TabBar({ sections }: { sections: Section[] }) {
   );
 }
 
-/** The gym capsule (the mock-up's gym control, lab/halftone-map/R7.tsx) and the account menu behind it. */
+/** The gym chip's words: the gym's short name ("Silver Street"), as the climber side's gym chip says it. */
+const shortName = (gym: Props['gym']) => (gym ? (isGymSlug(gym.slug) ? gymInfo(gym.slug).name : gym.name) : 'VEKT setter');
+
+/**
+ * The gym chip, top left, and its menu: Climber side (the climber map, which the Climber chip beside it used to open),
+ * Switch gym when there is more than one, Sign out. No dot on it (owner 2026-12-17): notices are on the Gym tab.
+ */
 function AccountMenu({ gym }: { gym: Props['gym'] }) {
   const me = useSetterMe();
   const navigate = useNavigate();
@@ -119,12 +137,11 @@ function AccountMenu({ gym }: { gym: Props['gym'] }) {
     ...(me.data && me.data.gyms.length > 1 ? [{ id: 'switch', label: 'Switch gym', icon: 'gym' as const }] : []),
     ...(me.data ? [{ id: 'out', label: 'Sign out', icon: 'logoutBoxR' as const }] : []),
   ];
-  const back: GlassMenuItem = { id: 'back', label: 'Back to VEKT', icon: 'arrowLeftS' };
-  const groups: GlassMenuItem[][] = [[back], account].filter((g) => g.length > 0);
+  const climber: GlassMenuItem = { id: 'climber', label: 'Climber side', icon: 'map' };
+  const groups: GlassMenuItem[][] = [[climber], account].filter((g) => g.length > 0);
   const pick = (id: string) => {
     setFrom(null);
-    // The way back to the climber app: the map, as the top-left Climber switch (owner, 2026-12-16).
-    if (id === 'back') void navigate({ to: '/' });
+    if (id === 'climber') void navigate({ to: '/' });
     if (id === 'switch') void navigate({ to: '/setter' });
     if (id === 'out') void out();
   };
@@ -136,18 +153,17 @@ function AccountMenu({ gym }: { gym: Props['gym'] }) {
         data-setter-account
         aria-haspopup="menu"
         aria-expanded={from !== null}
-        aria-label={`${gym?.name ?? 'VEKT setter'}: account`}
+        aria-label={`${gym?.name ?? 'VEKT setter'}: menu`}
         onClick={(e) => setFrom(boxOf(e.currentTarget))}
-        className="h-11 min-w-0 max-w-[62vw] gap-1 pr-3 pl-4 text-[16px] font-semibold"
+        className="h-11 min-w-0 max-w-[62vw] px-4 text-[16px] font-semibold"
       >
-        <span className="truncate">{gym?.name ?? 'VEKT setter'}</span>
-        <RemixIcon name="caretDown" className="size-[18px] shrink-0 text-fg-muted" />
+        <span className="truncate">{shortName(gym)}</span>
       </GlassButton>
       <AnimatePresence>
         {from && (
           <GlassMenu
             from={from}
-            label="Account"
+            label="Gym"
             groups={groups}
             onPick={pick}
             onClose={() => {
@@ -161,16 +177,16 @@ function AccountMenu({ gym }: { gym: Props['gym'] }) {
   );
 }
 
-/** The laptop's left rail: back to the app, the gym, the four sections, and the account at the foot. */
-function Rail({ gym, sections }: { gym: Props['gym']; sections: Section[] }) {
+/** The laptop's left rail: the climber side, the gym, the four sections, and the account at the foot. */
+function Rail({ gym, sections, unread }: { gym: Props['gym']; sections: Section[]; unread: number }) {
   const me = useSetterMe();
   const out = useSignOut();
   const row = 'flex min-h-11 items-center gap-3 rounded-[12px] px-3 text-left text-[15px] font-semibold hover:bg-white/[0.06]';
   return (
     <nav className="flex h-full flex-col overflow-y-auto overscroll-contain p-3" aria-label="Setter sections">
       <Link to="/" data-back-to-app className={`${row} text-fg-muted`}>
-        <RemixIcon name="arrowLeftS" className="size-5" />
-        Back to VEKT
+        <RemixIcon name="map" className="size-5" />
+        Climber side
       </Link>
       <div className="px-3 pt-2 pb-4">
         <p className="type-caption text-fg-muted">VEKT setter</p>
@@ -186,8 +202,12 @@ function Rail({ gym, sections }: { gym: Props['gym']; sections: Section[] }) {
             aria-current={s.active ? 'page' : undefined}
             className={`${row} ${s.active ? 'bg-white/[0.08] text-fg' : 'text-fg-muted'}`}
           >
-            <RemixIcon name={s.icon} filled={s.active} className="size-5" />
+            <span className="relative">
+              <RemixIcon name={s.icon} filled={s.active} className="size-5" />
+              {s.id === 'gym' && unread > 0 && <UnreadDot />}
+            </span>
             {s.label}
+            {s.id === 'gym' && unread > 0 && <span className="ml-auto text-[13px] font-normal text-fg-muted tabular-nums">{unread} new</span>}
           </Link>
         ))}
       </div>
@@ -225,11 +245,12 @@ function useKnownGym(gym: Props['gym'], pathname: string): Props['gym'] {
 
 let preloaded = false;
 
-export function SetterShell({ gym: given, title, back, action, bare = false, children }: Props) {
+export function SetterShell({ gym: given, title, back, action, bare = false, under, side, children }: Props) {
   const me = useSetterMe();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const gym = useKnownGym(given, pathname);
   const sections = useSections(gym);
+  const unread = useNoticeWatch(gym?.slug);
   // Once per visit, after the first screen has drawn: the other screens' code, so a tab tap never waits on it.
   useEffect(() => {
     if (preloaded) return;
@@ -238,47 +259,65 @@ export function SetterShell({ gym: given, title, back, action, bare = false, chi
   }, []);
   // The large title has scrolled under the bar: the bar shows the title small.
   const [scrolled, setScrolled] = useState(false);
+  // The corner places a bare screen fills from inside (Corners.tsx Corner).
+  const [slots, setSlots] = useState<CornerSlots>({ under: null, action: null, side: null });
+  // Stable refs: a new ref each render would be called with null and the element again, and set the slots in a loop.
+  const slotRef = useMemo(() => {
+    const at = (k: keyof CornerSlots) => (el: HTMLDivElement | null) => setSlots((s) => (s[k] === el ? s : { ...s, [k]: el }));
+    return { under: at('under'), action: at('action'), side: at('side') };
+  }, []);
   // Signed out (or the session ran out) anywhere past the sign-in screen: back to sign-in.
   if (me.data === null && pathname !== '/setter') return <Navigate to="/setter" replace />;
+  const lead = back ? (
+    <Glass className="grid size-11 shrink-0 place-items-center rounded-full">
+      <Link to={back.to} aria-label={back.label} className="grid size-11 place-items-center rounded-full">
+        <RemixIcon name="arrowLeftS" className="size-6" />
+      </Link>
+    </Glass>
+  ) : (
+    <span className="flex min-w-0 lg:hidden">
+      <AccountMenu gym={gym} />
+    </span>
+  );
   return (
     <div className="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] bg-bg text-fg lg:grid-cols-[var(--setter-rail)_minmax(0,1fr)]">
       <aside data-setter-rail className="hidden min-h-0 border-r border-white/[0.06] lg:block">
-        <Rail gym={gym} sections={sections} />
+        <Rail gym={gym} sections={sections} unread={unread} />
       </aside>
-      <div className="flex min-h-0 flex-col">
-        <header className="shrink-0 px-4 pt-[max(10px,env(safe-area-inset-top))] pb-2 lg:px-8 lg:pt-4">
-          <div className="flex h-11 items-center gap-2">
-            {back ? (
-              <Glass className="grid size-11 shrink-0 place-items-center rounded-full">
-                <Link to={back.to} aria-label={back.label} className="grid size-11 place-items-center rounded-full">
-                  <RemixIcon name="arrowLeftS" className="size-6" />
-                </Link>
-              </Glass>
-            ) : (
-              <span className="flex min-w-0 items-center gap-2 lg:hidden">
-                <AccountMenu gym={gym} />
-                <ClimberSwitch />
-              </span>
-            )}
-            <p aria-hidden="true" className={`min-w-0 flex-1 truncate text-center text-[16px] font-semibold transition-opacity duration-200 ${scrolled || bare ? '' : 'opacity-0'} ${bare ? 'invisible' : ''}`}>
-              {title}
-            </p>
-            <div className="flex shrink-0 items-center gap-2">
-              {gym && (
-                <Glass className="grid size-11 place-items-center rounded-full">
-                  <Bell slug={gym.slug} />
-                </Glass>
-              )}
-              {action}
+      <div className="relative flex min-h-0 flex-col">
+        {bare ? (
+          // The corners float over the map; only their own controls take taps, so the map between them still pans.
+          <header data-corners className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-start justify-between gap-2 px-4 pt-[max(10px,env(safe-area-inset-top))] lg:px-8 lg:pt-4">
+            <div className="flex min-w-0 flex-col items-start gap-2 [&>*]:pointer-events-auto">
+              {lead}
+              {under}
+              <div ref={slotRef.under} className="contents" />
             </div>
-          </div>
-        </header>
+            <div className="flex shrink-0 flex-col items-end gap-2 [&>*]:pointer-events-auto">
+              {action}
+              <div ref={slotRef.action} className="contents" />
+              {side}
+              <div ref={slotRef.side} className="contents" />
+            </div>
+          </header>
+        ) : (
+          <header className="shrink-0 px-4 pt-[max(10px,env(safe-area-inset-top))] pb-2 lg:px-8 lg:pt-4">
+            <div className="flex h-11 items-center gap-2">
+              {lead}
+              <p aria-hidden="true" className={`min-w-0 flex-1 truncate text-center text-[16px] font-semibold transition-opacity duration-200 ${scrolled ? '' : 'opacity-0'}`}>
+                {title}
+              </p>
+              {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
+            </div>
+            {under && <div className="pt-2">{under}</div>}
+          </header>
+        )}
         <OfflineBar />
-        <main className="min-h-0 flex-1 overflow-y-auto" onScroll={bare ? undefined : (e) => setScrolled(e.currentTarget.scrollTop > 30)}>
+        <main className="relative min-h-0 flex-1 overflow-y-auto" onScroll={bare ? undefined : (e) => setScrolled(e.currentTarget.scrollTop > 30)}>
           <h1 className={bare ? 'sr-only' : 'type-title px-4 pt-1 pb-3 text-balance lg:px-8'}>{title}</h1>
-          {children}
+          {bare ? <CornerSlotsContext.Provider value={slots}>{children}</CornerSlotsContext.Provider> : children}
         </main>
-        <TabBar sections={sections} />
+        <TabBar sections={sections} unread={unread} />
       </div>
     </div>
   );
@@ -304,7 +343,7 @@ export function Note({ children }: { children: ReactNode }) {
  * written as utilities so a caller's own size, place or colour classes still win.
  */
 export const primary =
-  'vekt-press inline-flex min-h-12 shrink-0 items-center justify-center rounded-full bg-[var(--setter-fill)] px-6 text-[16px] font-medium text-white shadow-[inset_0_0.5px_0_rgb(255_255_255/0.55)] active:bg-[var(--setter-fill-press)] disabled:opacity-40';
+  'vekt-press inline-flex min-h-12 shrink-0 items-center justify-center rounded-full bg-[var(--setter-fill)] px-6 text-[16px] font-semibold text-[var(--on-select)] active:bg-[var(--setter-fill-press)] disabled:opacity-40';
 
 /** A second action beside the main one (Clear, Cancel): a glass capsule (design/glass.css). */
 export const secondary = 'vekt-glass setter-flat vekt-press inline-flex min-h-11 shrink-0 items-center justify-center rounded-full px-5 text-[15px] font-semibold disabled:opacity-40';

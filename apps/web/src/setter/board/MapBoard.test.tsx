@@ -4,12 +4,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { projector } from '@vekt/geometry';
 import type { SetterClimb, SetterColor, SetterDay, SetterFloor } from '@vekt/shared';
 import { SetterError } from '../api';
-import { fillFor, ON_ACCENT } from '../../climbsheet/zoneTint';
 import { NotReadyError } from '../apiPublish';
-import { MapBoard, PILL_MIN_H, PublishTile, chipsDrawn, commit, holdsFinished, pinText, pressPublish, publishTileFor, frameOf, newChain, nextSpot, runPair, runTicket, sectionMarks, selectionOn, settleLocal, shownOf, swappableOn, pillFace, ticketFor, wallsText, type Local } from './MapBoard';
+import { MapBoard, PILL_MIN_H, chipRoom, chipSize, chipsDrawn, commit, holdsFinished, pinText, pressPublish, publishPillFor, publishAsk, frameOf, newChain, nextSpot, runPair, runTicket, sectionMarks, selectionOn, settleLocal, shownOf, swappableOn, pillFace, ticketFor, wallsText, headLine, type Local } from './MapBoard';
 import { sectionsOf, spotKey, spotsOf, type Spot } from './mapSpots';
 
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn(), cancelQueries: vi.fn(), setQueryData: vi.fn(), getQueryData: vi.fn() }) }));
+// The wall chip's menu and the views read the gym's tags and can open the wall page.
+vi.mock('../apiTags', () => ({ useGymTags: () => ({ data: [] }) }));
+vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }));
 // The map, stood in for: it draws the board's own layer at a fixed view, and every name tag the board gives it.
 vi.mock('../GymFloorMap', () => ({
   GymFloorMap: ({ layer, nameTag, floor }: { layer: (o: unknown, walls: unknown[]) => { node: ReactNode }; nameTag: (id: string) => { node: ReactNode } | null; floor: SetterFloor }) => (
@@ -63,6 +65,9 @@ describe('a write on the board', () => {
     }, { onFail, refresh });
     expect(log).toHaveBeenCalledWith(bug);
     expect([onFail.mock.calls.length, refresh.mock.calls.length]).toEqual([3, 3]);
+    // The refusal goes to onFail, so the pink Publish can say why it was refused.
+    expect(onFail.mock.calls[0]![0]).toBeInstanceOf(SetterError);
+    expect(onFail.mock.calls[2]![0]).toBe(bug);
     log.mockRestore();
   });
 
@@ -297,8 +302,9 @@ describe('the map board', () => {
   } as unknown as SetterDay;
   const floor = { walls: [{ id: 'a', name: 'Zone 7', polyline: LINE, parts: null, labelAt: [0, 0] }], floorLines: [] } as unknown as SetterFloor;
   const out = renderToStaticMarkup(<MapBoard slug="sst" day={day} floor={floor} />);
-  it('draws every boulder on the wall line, each as a pill: no dashed box, no small square, nothing faded', () => {
-    expect(out.match(/data-spot="/g)).toHaveLength(8);
+  it('draws the placed boulders and only your next empty place, each as a pill: no rows of empty boxes, no dashed box, nothing faded', () => {
+    // Placed: a|0|0 and a|0|1 (yours); a|0|2 is your next place to fill; your a|0|3 and Jo's empty a|1|* stay off the wall.
+    expect([...out.matchAll(/data-spot="([^"]+)"/g)].map((m) => m[1])).toEqual(['a|0|0', 'a|0|1', 'a|0|2']);
     expect(out).not.toMatch(/data-spot="[^>]*dashed/);
     expect(out).not.toContain('data-spot-small');
     expect(out).not.toMatch(/data-spot="[^>]*opacity:0\.4/);
@@ -306,13 +312,24 @@ describe('the map board', () => {
   });
   it('anchors each boulder to its plan point, moved by translate (its transform is its own scale), so it turns with the map', () => {
     const chips = [...out.matchAll(/<div[^>]*data-spot="[^"]*"[^>]*>/g)].map((m) => m[0]);
-    expect(chips).toHaveLength(8);
+    expect(chips).toHaveLength(3);
     for (const c of chips) {
       expect(c).toMatch(/data-live-at="-?[\d.e-]+ -?[\d.e-]+ -?[\d.e-]+"/);
       expect(c).toContain('data-live-prop="translate"');
       // A transition on translate would make the chip lag behind the map.
       expect(c).toContain('transition-[transform]');
     }
+  });
+  it('heads the day with Today on the gym’s today and the date on any other day, on the wall chip top left', () => {
+    expect(headLine('2026-12-16', '2026-12-16', 3, 0)).toBe('Today · 3 walls');
+    expect(headLine('2026-12-19', '2026-12-16', 1, 1)).toBe('Sat 19 Dec · 1 wall · 1 up');
+    expect(out).toMatch(/data-wall-chip[^>]*>.*Today · 1 wall/);
+  });
+  it('has nothing over the bottom of the map: no zone strip, no publish tile and no day head in the middle', () => {
+    expect(out).not.toContain('data-zone-strip');
+    expect(out).not.toContain('data-publish-tile');
+    expect(out).not.toContain('data-day-head');
+    expect(out).not.toContain('data-pill="publish"');
   });
   it('has no dock line, no warm dots and no initials by the wall’s name', () => {
     expect(out).not.toContain('data-dock');
@@ -334,6 +351,25 @@ describe('a chip', () => {
   });
   it('on the opened wall, draws each one that fits and leaves out a squeezed one', () => {
     expect(chipsDrawn([20, 9, 20], true)).toEqual([true, false, true]);
+  });
+  it('never drops a placed boulder on the opened wall, however narrow its section: three placed chips draw at the smallest readable size', () => {
+    // One section 20 px long on screen, at the scale the board's map stand-in draws a 390 px phone (k = 1): the whole-zone
+    // framing squeezes the chips far below PILL_MIN_H.
+    const w = wall([mine('c0', 0, 0), mine('c1', 0, 1), mine('c2', 0, 2), ...pool(1)], [{ n: 0, staffId: 'me' }]);
+    const spots = spotsOf(w, [[0, 0], [20, 0]]);
+    expect(spots.map((s) => !!s.climb)).toEqual([true, true, true, false]);
+    const room = chipRoom(spots.map((s) => ({ k: spotKey(s), wallId: s.wallId, x: s.at[0], y: s.at[1] })));
+    const squeezed = spots.map((s) => chipSize(room.get(spotKey(s)) ?? Infinity, false, false));
+    expect(chipsDrawn(squeezed.map(([, h]) => h), true)).toEqual([false, false, false, false]);
+    // Placed (kept): drawn at CHIP by PILL_MIN_H, over their neighbours; the empty place may still drop out.
+    const sizes = spots.map((s) => chipSize(room.get(spotKey(s)) ?? Infinity, false, !!s.climb));
+    expect(sizes.slice(0, 3)).toEqual([[24, PILL_MIN_H], [24, PILL_MIN_H], [24, PILL_MIN_H]]);
+    expect(chipsDrawn(sizes.map(([, h]) => h), true)).toEqual([true, true, true, false]);
+  });
+  it('keeps its own size when it has the room, and the selected or held chip is always full size', () => {
+    expect(chipSize(Infinity, false, true)).toEqual([31, 20]);
+    expect(chipSize(28, false, true)).toEqual([25, 16]);
+    expect(chipSize(4, true, false)).toEqual([31, 20]);
   });
   it('is the grade pill in the hold colour, white text on a dark colour with a light edge', () => {
     expect(pillFace('#fffd38', 5)).toEqual({ background: '#fffd38', ink: '#16141C', edge: null, text: 'V5' });
@@ -397,39 +433,29 @@ describe('the gym view’s header', () => {
   });
 });
 
-describe('publishing a finished wall', () => {
+describe('publishing from the pink pill', () => {
   const done = (id: string, stretch: number, pos: number) => mine(id, stretch, pos, { status: 5 });
   const ready = wall([done('a', 0, 0), done('b', 0, 1), done('c', 0, 2)], [{ n: 0, staffId: 'me' }]);
   const unfinished = wall([done('a', 0, 0), done('b', 0, 1), mine('c', 0, 2)], [{ n: 0, staffId: 'me' }]);
-  it('offers the tile only when every boulder is finished and none is selected', () => {
-    expect(publishTileFor(ready, null)).toEqual({ setId: 's', n: 3 });
-    expect(publishTileFor(ready, 'a|0|0')).toBeNull();
-    expect(publishTileFor(unfinished, null)).toBeNull();
-    expect(publishTileFor(undefined, null)).toBeNull();
+  it('offers Publish on a zone not up yet, finished or not (publishing all is still allowed with Not set climbs)', () => {
+    expect(publishPillFor(ready)).toEqual({ setId: 's', n: 3, finished: true });
+    expect(publishPillFor(unfinished)).toEqual({ setId: 's', n: 3, finished: false });
+    expect(publishPillFor({ ...ready, set: { ...ready.set!, status: 'current' } })).toBeNull();
+    expect(publishPillFor(undefined)).toBeNull();
   });
-  it('reads Publish, the wall and its count, with a check, in the wall colour', () => {
-    const out = renderToStaticMarkup(<PublishTile slug="sst" name="Zone 7" n={3} busy={false} shaking={false} onPress={() => undefined} />);
-    expect(out).toContain('data-publish-tile');
-    expect(out).toContain('Publish Zone 7 · 3');
-    expect(out).toContain('<svg');
-    expect(out.toLowerCase()).toContain(`background:${fillFor('sst', 'Zone 7')}`.toLowerCase());
-    expect(out.toLowerCase()).toContain(`color:${ON_ACCENT}`.toLowerCase());
-    expect(out).toContain('h-[52px]');
-    expect(out).toContain('rounded-[16px]');
+  it('asks first when the zone is not all finished, as the wall page does, naming what comes off the map', () => {
+    expect(publishAsk('Comp Wall 17', 0)).toBe('Publish Comp Wall 17?');
+    expect(publishAsk('Comp Wall 17', 8)).toBe('Publish Comp Wall 17? The 8 climbs up now come off the climber map.');
   });
-  it('is gone on the re-read when another setter un-finished a boulder and the publish was refused not_ready', async () => {
-    let shown: DayWall = ready;
-    const refresh = vi.fn(async () => {
-      shown = unfinished; // the re-read: someone un-finished a boulder
-    });
+  it('a refused publish fails with its reason and re-reads the day', async () => {
+    const refresh = vi.fn(async () => undefined);
     const onFail = vi.fn();
     const onUp = vi.fn();
-    expect(publishTileFor(shown, null)).not.toBeNull();
-    await pressPublish('s', { publish: async () => { throw new NotReadyError([]); }, onUp, onFail, refresh });
+    const no = new NotReadyError([]);
+    await pressPublish('s', { publish: async () => { throw no; }, onUp, onFail, refresh });
     expect(onUp).not.toHaveBeenCalled();
-    expect(onFail).toHaveBeenCalledTimes(1);
+    expect(onFail).toHaveBeenCalledWith(no);
     expect(refresh).toHaveBeenCalledTimes(1);
-    expect(publishTileFor(shown, null)).toBeNull();
   });
   it('goes back to the gym on success and still re-reads', async () => {
     const refresh = vi.fn(async () => undefined);

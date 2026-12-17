@@ -32,7 +32,7 @@ describe('wallAccentOf', () => {
 });
 
 describe('menuAccent (the picked row\'s tick and icon in a glass menu)', () => {
-  it("is the gym's main wall colour from the shared table, else the app's accent; the setter side keeps its indigo", () => {
+  it("is the gym's main wall colour from the shared table, else the app's accent; the setter side keeps its own accent (pink)", () => {
     expect(menuAccent('sst')).toBe(accentFor('turquoise'));
     expect(menuAccent('katy')).toBe(accentFor('maroon'));
     expect(menuAccent('memorial')).toBe('var(--ink-yours-text)');

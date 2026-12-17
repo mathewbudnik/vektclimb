@@ -5,17 +5,32 @@
 // Finished. Hold a boulder and drag it onto another to swap the two (useLift). Nothing is ever written in words on the board: a refused write shakes the chip and the day is read again. The
 // writes are the board's own routes (claim, release, take, pair, finished); the day re-reads itself every 4 s
 // (useSetterDay), so what one setter does shows on everyone's phone.
+// The controls sit in the shell's corners (owner 2026-12-17, corner buttons): top left, under the gym chip, the wall chip
+// ("Comp Wall 17 ▾ / 0 of 15 placed", or the day with nothing open), whose menu switches between the day's zones and
+// holds the day, Plan a day and the wall page; top right the pink Publish, with the views stack under it (Map, Wall,
+// Setters, Tags). Nothing sits over the bottom of the map but the grade panel of a picked boulder.
 import { useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
+import { AnimatePresence } from 'motion/react';
 import { useMemo, useRef, useState } from 'react';
 import { projector } from '@vekt/geometry';
 import { SETTER_STATUS, SetterDaySchema, type SetterClimb, type SetterDay, type SetterFloor, type SetterRopes } from '@vekt/shared';
+import { GlassMenu, boxOf, type Box as MenuBox, type GlassMenuItem } from '../../design/GlassMenu';
 import { pressFeedback } from '../../design/haptics';
 import { RemixIcon } from '../../design/remixIcons';
 import { liveAttrs, planAt3, type Anchor } from '../../map/liveOverlay';
 import { toScreen } from '../../map/model';
-import { KEYS, SetterError, call } from '../api';
+import { KEYS, SetterError, call, wallLabel } from '../api';
+import { useGymTags } from '../apiTags';
+import { Corner, CornerStack, PinkPill, WallChip, useCornerTop } from '../Corners';
+import { nClimbs } from '../grades';
+import { SettersView } from '../zone/SettersTab';
+import { WallTab } from '../zone/StatsTab';
+import { TagsView } from '../zone/TagsTab';
+import { setterCards, tagCounts } from '../zone/tabData';
+import { dayTitle } from '../assignment';
 import { kindOf } from '../apiRopes';
-import { NotReadyError, publishFinishedWall } from '../apiPublish';
+import { NotReadyError, publishFinishedWall, publishWall } from '../apiPublish';
 import { changePair, markFinished, swapClimbs } from '../apiSwaps';
 import { spotOnWall } from '../GradeDots';
 import { GymFloorMap, type Stood } from '../GymFloorMap';
@@ -24,8 +39,8 @@ import { GradePanel } from './GradePanel';
 import { boardHex, finishedIn, initialsOf, isDark, placedIn, sectionsOf, slotFor, spotKey, spotsOf, toGiveBack, trayColors, type DayWall, type Spot } from './mapSpots';
 import { fillFor, ON_ACCENT } from '../../climbsheet/zoneTint';
 import { liftTarget, useLift } from './useLift';
-import { Tile } from './Tile';
 import { readyToPublish, todayWalls, wallState, whiteboard } from './whiteboard';
+import { dropsOn, groupOf, stripZones } from './zoneGroup';
 
 /** A chip's height on screen at its largest, px; it is 1.55 times as wide, as the climber map's marks are. */
 const SPOT_H = 20;
@@ -39,12 +54,14 @@ const SCREEN = '#121214';
 const FAILED = '#FF5A4E';
 /** The rest of the gym, under a darker screen than the other setter maps': only today's walls (or the opened one) read. */
 const DIM = 0.78;
-/** Today's walls fill the map, clear of the gym bar at the top. */
-const FOCUS_INSET: [number, number, number, number] = [24, 96, 24, 110];
-/** An opened wall: framed clear of the gym bar and of the panel, with room under the boulders for the section labels. */
-const ZONE_INSET: [number, number, number, number] = [16, 110, 16, 250];
+/** How far down the corner's two chips reach from the corner's top (Corners useCornerTop), px, with a little room under them. */
+const UNDER_CHIPS = 106;
+/** Today's walls fill the map, clear of the gym chip and the wall chip under it, top left (`top`: the corner's top). */
+const focusInset = (top: number): [number, number, number, number] => [24, top + UNDER_CHIPS, 24, 40];
+/** An opened wall: framed whole and centred in the free space (owner 2026-12-17, mock B), clear of the chips and of the views stack on the right. */
+const zoneInset = (top: number): [number, number, number, number] => [16, top + UNDER_CHIPS, 80, 40];
 /** Where section labels may sit: this far in from each edge (left, top, right, bottom). */
-const LABEL_CLEAR: [number, number, number, number] = [12, 128, 12, 96];
+const labelClear = (top: number): [number, number, number, number] => [12, top + UNDER_CHIPS, 64, 24];
 /** The smallest chip drawn, px high: the narrowest chip an opened wall is framed for (CHIP wide), still big enough for "V13". */
 export const PILL_MIN_H = Math.round(CHIP / 1.55);
 
@@ -70,12 +87,12 @@ export function settleLocal(local: Record<string, Local>, k: string, mine?: Loca
 const refused = (e: unknown) => e instanceof SetterError || e instanceof NotReadyError;
 
 /** One write: on a refusal `onFail` (the chip shakes, its local values go), and either way the day is read again. No words. Anything that isn't a refusal is a bug: it is logged, and the chip still shakes. */
-export async function commit(work: () => Promise<void>, h: { onFail: () => void; refresh: () => Promise<unknown> }): Promise<void> {
+export async function commit(work: () => Promise<void>, h: { onFail: (e?: unknown) => void; refresh: () => Promise<unknown> }): Promise<void> {
   try {
     await work();
   } catch (e) {
     if (!refused(e)) console.error(e);
-    h.onFail();
+    h.onFail(e);
   }
   await h.refresh().catch(() => undefined);
 }
@@ -249,6 +266,30 @@ export function chipsDrawn(heights: number[], opened: boolean): boolean[] {
   return opened || fits.every(Boolean) ? fits : fits.map(() => false);
 }
 
+/** The room each chip has on screen: the gap to its nearest neighbour on the same wall, along the row (`points` in wall order). */
+export function chipRoom(points: { k: string; wallId: string; x: number; y: number }[]): Map<string, number> {
+  const room = new Map<string, number>();
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = [points[i - 1]!, points[i]!];
+    if (a.wallId !== b.wallId) continue;
+    const gap = Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y) * (SPOT_W / SPOT_H));
+    for (const k of [a.k, b.k]) room.set(k, Math.min(room.get(k) ?? Infinity, gap));
+  }
+  return room;
+}
+
+/**
+ * A chip's size on screen, as big as its `room` allows. `full`: the selected chip or the one held up, always full size.
+ * `kept`: a placed boulder (or a refused pick) on an opened wall, which never drops out at any zoom: a chip that disappears
+ * looks like a deleted boulder (owner 2026-12-17). Squeezed, it is drawn at the smallest readable size, over its neighbours.
+ */
+export function chipSize(room: number, full: boolean, kept: boolean): [number, number] {
+  const w = full ? SPOT_W : Math.max(0, Math.min(SPOT_W, Math.floor(room - 3)));
+  if (w >= SPOT_W) return [SPOT_W, SPOT_H];
+  const h = Math.round(w / 1.55);
+  return kept && h < PILL_MIN_H ? [CHIP, PILL_MIN_H] : [w, h];
+}
+
 /** A pill's face: the hold colour with its grade; a grade with no colour yet, light grey; nothing yet, a quiet empty pill (no text). */
 export function pillFace(hex: string | null, grade: number | null): { background: string; ink: string; edge: string | null; text: string | null } {
   const text = grade == null ? null : `V${grade}`;
@@ -259,6 +300,10 @@ export function pillFace(hex: string | null, grade: number | null): { background
 
 /** The gym view's header: how many walls are lit today. */
 export const wallsText = (n: number): string => `${n} wall${n === 1 ? '' : 's'}`;
+
+/** The head's first line: the day ("Today", or its date on another day), its walls, and how many are up. */
+export const headLine = (date: string, today: string | undefined, walls: number, up: number): string =>
+  `${dayTitle(date, today ?? date)} · ${wallsText(walls)}${up ? ` · ${up} up` : ''}`;
 
 type Section = ReturnType<typeof sectionsOf>[number];
 type At = { x: number; y: number; h: number };
@@ -342,15 +387,18 @@ export function pinText(s: ReturnType<typeof wallState>, up: boolean): string {
   return s.open > 0 ? `${s.open} open` : '';
 }
 
-/** The publish tile's wall: the focused wall when every boulder on it is finished and no boulder is selected. */
-export const publishTileFor = (w: DayWall | undefined, selected: string | null): { setId: string; n: number } | null =>
-  w && !selected && readyToPublish(w) ? { setId: w.set!.id, n: wallState(w, '').total } : null;
+/** The Publish pill's wall: the zone open while its set is not up yet, finished or not (publishing all is allowed with Not set climbs). */
+export const publishPillFor = (w: DayWall | undefined): { setId: string; n: number; finished: boolean } | null =>
+  w?.set?.status === 'pending' ? { setId: w.set.id, n: wallState(w, '').total, finished: readyToPublish(w) } : null;
+
+/** The question before publishing a zone not all finished, as the wall page asks it: `up` climbs now on the wall come off the map. */
+export const publishAsk = (name: string, up: number): string => (up ? `Publish ${name}? The ${nClimbs(up)} up now come off the climber map.` : `Publish ${name}?`);
 
 /**
- * One press of the publish tile. Up: `onUp` (back to the gym). Refused for any reason: `onFail` (the tile shakes). Either way
- * the day is read again, and a wall that is no longer ready loses its tile there.
+ * One press of Publish. Up: `onUp` (back to the gym). Refused for any reason: `onFail` with the refusal (the pill shakes).
+ * Either way the day is read again.
  */
-export const pressPublish = (setId: string, h: { publish?: (id: string) => Promise<unknown>; onUp: () => void; onFail: () => void; refresh: () => Promise<unknown> }) =>
+export const pressPublish = (setId: string, h: { publish?: (id: string) => Promise<unknown>; onUp: () => void; onFail: (e?: unknown) => void; refresh: () => Promise<unknown> }) =>
   commit(
     async () => {
       await (h.publish ?? publishFinishedWall)(setId);
@@ -359,27 +407,39 @@ export const pressPublish = (setId: string, h: { publish?: (id: string) => Promi
     { onFail: h.onFail, refresh: h.refresh },
   );
 
-/** Publish this wall: its name and count, a check, filled in the wall's colour. */
-export function PublishTile({ slug, name, n, busy, shaking, onPress }: { slug: string; name: string; n: number; busy: boolean; shaking: boolean; onPress: () => void }) {
-  return (
-    <Tile fill={fillFor(slug, name)} ink={ON_ACCENT} attr="data-publish-tile" busy={busy} shaking={shaking} onPress={onPress}>
-      <RemixIcon name="check" className="size-[20px]" />
-      {`Publish ${name} · ${n}`}
-    </Tile>
-  );
-}
+/** The views of the open zone, in the stack under Publish: the map, then the wall page's Wall, Setters and Tags tabs. */
+const VIEWS = [
+  { id: 'map', label: 'Map', icon: 'map' },
+  { id: 'wall', label: 'Wall', icon: 'layoutRow' },
+  { id: 'setters', label: 'Setters', icon: 'group' },
+  { id: 'tags', label: 'Tags', icon: 'tag' },
+] as const;
+type View = (typeof VIEWS)[number]['id'];
 
-type Props = { slug: string; day: SetterDay; floor: SetterFloor; ropes?: SetterRopes };
+/** `today`: the gym's own today, so another day reads as its date; `onPickDay` puts the date list in the wall chip's menu and `onPlanDay` Plan a day (Assignment). */
+type Props = { slug: string; day: SetterDay; floor: SetterFloor; ropes?: SetterRopes; today?: string; onPickDay?: () => void; onPlanDay?: () => void };
 
-export function MapBoard({ slug, day, floor, ropes }: Props) {
+export function MapBoard({ slug, day, floor, ropes, today, onPickDay, onPlanDay }: Props) {
   const qc = useQueryClient();
+  const navigate = useNavigate();
+  const gymTags = useGymTags(slug).data ?? [];
+  /** The open zone's view (the stack under Publish), and the wall chip's menu. */
+  const [view, setView] = useState<View>('map');
+  const [tagGroup, setTagGroup] = useState('all');
+  const [menuFrom, setMenuFrom] = useState<MenuBox | null>(null);
+  const top = useCornerTop();
   const key = KEYS.day(slug, day.date);
   const me = day.me;
   const [selected, setSelected] = useState<string | null>(null);
-  /** The wall that's open: the camera closes in on it and lights it alone. */
-  const [zone, setZone] = useState<string | null>(null);
-  /** The part of the open wall to frame, and how close (frameOf). */
-  const [frame, setFrame] = useState<ReturnType<typeof frameOf>>(null);
+  /**
+   * The zone being worked. It opens with the day's other zones in its structure (Comp Wall 13, 14 and 15 together): all
+   * of them lit, their boulders and sections drawn, the camera close on your section and dragged along across them.
+   */
+  const [zone, setZoneRaw] = useState<string | null>(null);
+  const setZone = (id: string | null) => {
+    if (id === null) setView('map');
+    setZoneRaw(id);
+  };
   const [local, setLocal] = useState<Record<string, Local>>({});
   const [shaking, setShaking] = useState<string[]>([]);
   const [pop, setPop] = useState<string | null>(null);
@@ -393,13 +453,16 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
   const pan = useRef<((dx: number, dy: number) => [number, number]) | null>(null);
   /** Writes go out one after another. */
   const queue = useRef<Promise<void>>(Promise.resolve());
-  /** Where the map last drew each spot (before the zoom) and its size, for framing a wall. */
-  const seen = useRef<{ at: (s: Spot) => [number, number]; size: [number, number] } | null>(null);
 
   const isRope = (id: string) => kindOf(ropes, id) === 'rope';
   const walls: DayWall[] = useMemo(() => day.walls.filter((w) => w.set), [day.walls]);
   const wallIds = walls.map((w) => w.id).join(' ');
   const lit = useMemo(() => new Set(wallIds.split(' ').filter(Boolean)), [wallIds]);
+  const groupIds = zone ? groupOf(walls, zone).join(' ') : '';
+  const group = useMemo(() => new Set(groupIds.split(' ').filter(Boolean)), [groupIds]);
+  const together = group.size > 1;
+  /** Whether wall `id` is open: in the zone's group, or the zone itself when it opened alone. */
+  const opened = (id: string) => !!zone && (together ? group.has(id) : id === zone);
   // Today's walls by the names the day gives them; the floor keeps only what the map needs.
   const boardFloor = useMemo(() => {
     const named = new Map(walls.map((w) => [w.id, w.name]));
@@ -517,20 +580,8 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
     });
   };
 
-  /** Frames wall `id` on stretch `n`, else the first you hold there, else its start. */
-  const frameFor = (id: string, n?: number) => {
-    const w = wallOf(id);
-    const list = spots.get(id) ?? [];
-    if (!w || !seen.current) return null;
-    const held = [...w.stretches].sort((a, b) => a.n - b.n).find((s) => s.staffId === me)?.n;
-    const on = n ?? held ?? list[0]?.stretch;
-    const { at, size } = seen.current;
-    const [l, t, r, b] = ZONE_INSET;
-    return frameOf(list, list.filter((s) => s.stretch === on).map(spotKey), (s) => at(s), [size[0] - l - r, size[1] - t - b]);
-  };
   const openWall = (id: string, select: string | null) => {
     setZone(id);
-    setFrame(frameFor(id));
     setSelected(selectionOn(wallOf(id), select));
   };
   /** Your first spot on the wall still missing a grade or a colour. */
@@ -542,10 +593,7 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
 
   const take = (w: DayWall, n: number) => {
     pressFeedback('tick');
-    if (zone !== w.id) {
-      setZone(w.id);
-      setFrame(frameFor(w.id, n));
-    }
+    setZone(w.id);
     run(secKey(w.id, n), async () => {
       const fresh = await writeDay('POST', `/sets/${w.set!.id}/stretches/${n}/claim`);
       setSelected(spotKey({ wallId: w.id, stretch: n, pos: 0 }));
@@ -593,11 +641,13 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
     // The release of a lift reaches the map as a tap on the boulder: it opens nothing.
     if (!s || lift.dropped()) return;
     // On the whole gym a chip only opens its wall (a stray tap there never takes or gives back a section).
-    if (zone !== s.wallId) {
+    if (!opened(s.wallId)) {
       pressFeedback('tick');
       const first = firstOpen(s.wallId);
       return openWall(s.wallId, s.climb || s.holder === me ? k : first ? spotKey(first) : null);
     }
+    // A chip on an open zone beside the one being worked makes its zone the one worked (its progress and Publish).
+    setZone(s.wallId);
     // On a wall that is up nothing is selected or written.
     if (!selectionOn(wallOf(s.wallId), k)) return;
     // A boulder place in an open section: the tap takes the section.
@@ -618,7 +668,17 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
       setSelected(null);
       return setZone(null);
     }
-    if (zone === id) return setSelected(null);
+    if (opened(id)) {
+      setZone(id);
+      // A tap on an open wall takes its first open section when you hold none there (no Open labels to tap: owner
+      // 2026-12-17), else picks your next place to fill.
+      const w = wallOf(id);
+      const mine = w?.stretches.some((x) => x.staffId === me);
+      const free = w?.set?.status === 'pending' && !mine ? [...w.stretches].sort((a, b) => a.n - b.n).find((x) => x.staffId === null) : undefined;
+      if (free) return tapSection(id, free.n);
+      const next = firstOpen(id);
+      return setSelected(next ? selectionOn(w, spotKey(next)) : null);
+    }
     pressFeedback('tick');
     const first = firstOpen(id);
     openWall(id, first ? spotKey(first) : null);
@@ -686,11 +746,12 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
   };
 
   /** A boulder that can be swapped now: placed on the open wall of a set not yet up, with no write of its own on the way and no draft on it. */
-  const swappable = (s: Spot) => swappableOn(s, zone, wallOf(s.wallId), !!chains.current.get(spotKey(s))?.pending || !!local[spotKey(s)]);
+  const swappable = (s: Spot) => swappableOn(s, opened(s.wallId) ? s.wallId : null, wallOf(s.wallId), !!chains.current.get(spotKey(s))?.pending || !!local[spotKey(s)]);
   /** Swaps boulders `a` and `b` (grade, colour and finished) in one write; they slide into each other's places. */
   const swap = (a: string, b: string) => {
     const [sa, sb] = [byKey.get(a), byKey.get(b)];
-    if (!sa || !sb || !swappable(sa) || !swappable(sb)) return;
+    // Never across two walls: each wall's set keeps its own climbs.
+    if (!sa || !sb || sa.wallId !== sb.wallId || !swappable(sa) || !swappable(sb)) return;
     const centre = (k: string): [number, number] => {
       const el = root.current?.querySelector<HTMLElement>(`[data-spot="${k}"]`);
       return el ? [el.offsetLeft + el.offsetWidth / 2, el.offsetTop + el.offsetHeight / 2] : [0, 0];
@@ -759,13 +820,6 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
   const layer = (o: { view: Parameters<typeof toScreen>[0]; angle: number; size: [number, number] }, stood: Stood[]) => {
     const proj = projector({ angle: o.angle });
     const heights = new Map(stood.map(({ wall, height }) => [wall.id, { parts: wall.parts, height }]));
-    seen.current = {
-      size: o.size,
-      at: (s) => {
-        const w = heights.get(s.wallId);
-        return proj(...spotOnWall(s.at, w?.parts, w?.height ?? 0));
-      },
-    };
     // `p`: the chip's plan point and height, so it can follow the camera while the map moves (map/liveOverlay.ts).
     const placed: { s: Spot; x: number; y: number; p: Anchor }[] = [];
     for (const { wall, height } of stood) {
@@ -776,36 +830,45 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
       }
     }
     // Each chip as big as the room to its neighbours on the wall allows, so grades read wherever the wall is close enough.
-    const room = new Map<string, number>();
-    for (let i = 1; i < placed.length; i++) {
-      const [a, b] = [placed[i - 1]!, placed[i]!];
-      if (a.s.wallId !== b.s.wallId) continue;
-      const gap = Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y) * (SPOT_W / SPOT_H));
-      for (const k of [spotKey(a.s), spotKey(b.s)]) room.set(k, Math.min(room.get(k) ?? Infinity, gap));
-    }
+    const room = chipRoom(placed.map(({ s, x, y }) => ({ k: spotKey(s), wallId: s.wallId, x, y })));
     const sizeOf = (s: Spot): [number, number] => {
       const k = spotKey(s);
-      // The selected chip, and the one held up to swap (its selection drops when it lifts), keep their full size.
-      const w = k === selKey || k === lift.lifted ? SPOT_W : Math.max(0, Math.min(SPOT_W, Math.floor((room.get(k) ?? Infinity) - 3)));
-      return w >= SPOT_W ? [SPOT_W, SPOT_H] : [w, Math.round(w / 1.55)];
+      // The selected chip, and the one held up to swap (its selection drops when it lifts), keep their full size; a placed
+      // boulder or a refused pick on an opened wall is never squeezed out (chipSize).
+      return chipSize(room.get(k) ?? Infinity, k === selKey || k === lift.lifted, opened(s.wallId) && (!!s.climb || !!local[k]?.failed));
     };
-    // With a wall opened only its chips draw; on the gym view, today's walls whose chips are big enough for their grades.
+    // Placed boulders draw; an empty place only when it is the next one to fill in a section you hold, or one you are
+    // working on. No rows of empty boxes (owner 2026-12-17): "0 of 15 placed" on the wall chip says what is left.
+    const nextMine = new Set<string>();
+    for (const [, list] of spots) {
+      const seenSec = new Set<number>();
+      for (const s of list) if (!s.climb && s.holder === me && !seenSec.has(s.stretch)) (seenSec.add(s.stretch), nextMine.add(spotKey(s)));
+    }
+    const shows = (s: Spot) => !!s.climb || nextMine.has(spotKey(s)) || spotKey(s) === selKey || spotKey(s) in local;
+    // With a zone opened only its group's chips draw; on the gym view, today's walls whose chips are big enough for their grades.
     const drawn = [...new Set(placed.map((p) => p.s.wallId))].flatMap((id) => {
-      if (zone && id !== zone) return [];
-      const row = placed.filter((p) => p.s.wallId === id);
-      const on = chipsDrawn(row.map((p) => sizeOf(p.s)[1]), id === zone);
-      // A held chip never disappears under the finger, whatever the zoom.
-      return row.filter((p, i) => on[i] || spotKey(p.s) === lift.lifted);
+      if (zone && !opened(id)) return [];
+      const row = placed.filter((p) => p.s.wallId === id && shows(p.s));
+      const on = chipsDrawn(row.map((p) => sizeOf(p.s)[1]), opened(id));
+      // A held chip never disappears under the finger, whatever the zoom; nor does a refused pick's red ring.
+      return row.filter((p, i) => on[i] || spotKey(p.s) === lift.lifted || !!local[spotKey(p.s)]?.failed);
     });
     const at = new Map(placed.map(({ s, x, y }) => [spotKey(s), { x, y, h: sizeOf(s)[1] }]));
-    const open = zone ? wallOf(zone) : undefined;
-    const all = open?.set?.status === 'pending' ? sectionMarks(sectionsOf(open, spots.get(open.id) ?? []), (s) => at.get(spotKey(s))!, me, (id) => initialsOf(nameOf(id))) : { labels: [], dividers: [] };
+    // Each open zone still being set has its own sections, labelled under its own boulders.
+    const all = walls
+      .filter((w) => opened(w.id) && w.set?.status === 'pending')
+      .map((w) => ({ wallId: w.id, ...sectionMarks(sectionsOf(w, spots.get(w.id) ?? []), (s) => at.get(spotKey(s))!, me, (id) => initialsOf(nameOf(id))) }));
     // Labels stay clear of the gym bar and the map's corner buttons at the top, and of the nav at the bottom.
-    const [left, top, right, bottom] = LABEL_CLEAR;
-    const marks = { ...all, labels: all.labels.filter((l) => l.x > left && l.x < o.size[0] - right && l.y > top && l.y < o.size[1] - bottom) };
-    // The section labels and dividers follow the camera from the open wall's chips' mean height.
-    const zs = open ? placed.filter((p) => p.s.wallId === open.id).map((p) => p.p[2]) : [];
-    const zOpen = zs.length ? zs.reduce((a, b) => a + b, 0) / zs.length : 0;
+    const [left, labelTop, right, bottom] = labelClear(top);
+    // The section labels and dividers follow the camera from their own wall's chips' mean height.
+    const zOf = (wallId: string) => {
+      const zs = placed.filter((p) => p.s.wallId === wallId).map((p) => p.p[2]);
+      return zs.length ? zs.reduce((a, b) => a + b, 0) / zs.length : 0;
+    };
+    const marks = {
+      dividers: all.flatMap((m) => m.dividers.map((d) => ({ ...d, wallId: m.wallId }))),
+      labels: all.flatMap((m) => m.labels.filter((l) => l.kind !== 'open').map((l) => ({ ...l, wallId: m.wallId }))).filter((l) => l.x > left && l.x < o.size[0] - right && l.y > labelTop && l.y < o.size[1] - bottom),
+    };
     const LABEL_H = 20;
     const labelW = (text: string) => Math.max(32, text.length * 7 + 16);
     const taken: Box[] = [
@@ -820,7 +883,7 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
         {marks.dividers.map((d, i) => (
           <div
             key={i}
-            {...liveAttrs(planAt3(o, [d.x, d.y], zOpen), `v:${i}`, null, 'translate')}
+            {...liveAttrs(planAt3(o, [d.x, d.y], zOf(d.wallId)), `v:${i}`, null, 'translate')}
             data-section-divider
             aria-hidden="true"
             className="absolute border-t-[1.2px] border-dashed border-white/[0.28]"
@@ -864,7 +927,7 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
               data-spot-done={sh.done || undefined}
               data-spot-failed={failed || undefined}
               data-spot-w={w}
-              data-swap-ok={(lift.lifted && swappable(s)) || undefined}
+              data-swap-ok={(lift.lifted && swappable(s) && dropsOn(lift.lifted, s.wallId)) || undefined}
               data-lifted={up || undefined}
               data-lift-over={over || undefined}
               aria-hidden="true"
@@ -907,15 +970,14 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
     // The section labels over the boulders, so a tap on "You" or "Open" never lands on one.
     const labels = (
       <div className="pointer-events-none absolute inset-0" style={{ zIndex: 7 }}>
-        {open &&
-          marks.labels.map((l) => (
+        {marks.labels.map((l) => (
             <div
-              key={l.n}
-              {...liveAttrs(planAt3(o, [l.x, l.y], zOpen), `l:${l.n}`)}
-              data-wall-id={secKey(open.id, l.n)}
+              key={`${l.wallId}:${l.n}`}
+              {...liveAttrs(planAt3(o, [l.x, l.y], zOf(l.wallId)), `l:${l.wallId}:${l.n}`)}
+              data-wall-id={secKey(l.wallId, l.n)}
               data-section={l.kind}
               aria-hidden="true"
-              className={`pointer-events-auto absolute grid h-[20px] -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full px-2 text-[11.5px] leading-none font-medium whitespace-nowrap ${l.kind === 'you' ? 'bg-[#F2F2F3] text-[#121214]' : l.kind === 'them' ? 'bg-white/[0.14] text-[#E8E7EC]' : 'border-[1.1px] border-dashed border-white/55 text-[#E8E7EC]'} ${l.kind === 'open' && !holdsAny ? 'vekt-breathe' : ''} ${shaking.includes(secKey(open.id, l.n)) ? 'vekt-shake' : ''}`}
+              className={`pointer-events-auto absolute grid h-[20px] -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full px-2 text-[11.5px] leading-none font-medium whitespace-nowrap ${l.kind === 'you' ? 'bg-[#F2F2F3] text-[#121214]' : l.kind === 'them' ? 'bg-white/[0.14] text-[#E8E7EC]' : 'border-[1.1px] border-dashed border-white/55 text-[#E8E7EC]'} ${l.kind === 'open' && !holdsAny ? 'vekt-breathe' : ''} ${shaking.includes(secKey(l.wallId, l.n)) ? 'vekt-shake' : ''}`}
               style={{ left: l.x, top: l.y, minWidth: 32 }}
             >
               {l.text}
@@ -934,17 +996,25 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
     };
   };
 
-  const tile = publishTileFor(zone ? wallOf(zone) : undefined, selKey);
-  /** Publishes the open wall alone. Up, the board goes back to the gym; refused (not_ready or anything else), the tile shakes and the day is read again. */
+  const zoneWall = zone ? wallOf(zone) : undefined;
+  const pill = publishPillFor(zoneWall);
+  /**
+   * Publishes the open zone. All finished: as the finished-wall tile did (allFinished, no question). Not all finished: the
+   * wall page's Publish all, after its question. Up, the board goes back to the gym; refused, the pill shakes and the day
+   * is read again.
+   */
   const publish = async () => {
-    if (!tile || publishing || inFlight > 0) return;
+    if (!pill || !zoneWall || publishing || inFlight > 0) return;
+    if (!pill.finished && !window.confirm(publishAsk(wallLabel(slug, zoneWall.name), zoneWall.live.length))) return;
     setPublishing(true);
     pressFeedback('commit');
-    await pressPublish(tile.setId, {
+    await pressPublish(pill.setId, {
+      publish: pill.finished ? publishFinishedWall : (id) => publishWall(id, false),
       onUp: () => {
-        setZone(null);
-        setFrame(null);
         setSelected(null);
+        // Its neighbours stay open: the crew goes on with them.
+        if (together) return;
+        setZone(null);
       },
       onFail: () => {
         setPublishShake(true);
@@ -954,6 +1024,57 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
     });
     setPublishing(false);
   };
+
+  const zones = stripZones(walls, zone);
+  const menu: GlassMenuItem[][] = [
+    onPickDay ? [{ id: 'day', label: dayTitle(day.date, today ?? day.date), detail: wallsText(todayCount), icon: 'calendar' as const }] : [],
+    [
+      ...zones.map((z) => ({ id: `zone:${z.id}`, label: wallLabel(slug, z.name), detail: z.detail, on: z.id === zone })),
+      ...(zone ? [{ id: 'all', label: 'All of the day’s walls', icon: 'fit' as const }] : []),
+    ],
+    [
+      ...(onPlanDay ? [{ id: 'plan', label: 'Plan a day', icon: 'calendarPlus' as const }] : []),
+      ...(zoneWall ? [{ id: 'page', label: 'Wall page', detail: 'List, add, tools', icon: 'arrowRightS' as const }] : []),
+    ],
+  ].filter((g) => g.length > 0);
+  const pickMenu = (id: string) => {
+    setMenuFrom(null);
+    if (id === 'day') onPickDay?.();
+    else if (id === 'plan') onPlanDay?.();
+    else if (id === 'all') {
+      setSelected(null);
+      setZone(null);
+    } else if (id === 'page' && zoneWall) void navigate({ to: '/setter/$gym/wall/$wall', params: { gym: slug, wall: zoneWall.id }, search: zoneWall.set ? { set: zoneWall.set.id } : {} });
+    else if (id.startsWith('zone:')) {
+      setView('map');
+      onWall(id.slice(5));
+    }
+  };
+  const progress = zoneWall ? zones.find((z) => z.id === zoneWall.id)?.detail : null;
+  const chip = zoneWall ? (
+    <WallChip title={wallLabel(slug, zoneWall.name)} sub={progress} open={!!menuFrom} onClick={(el) => setMenuFrom(boxOf(el))} />
+  ) : (
+    <WallChip
+      title={headLine(day.date, today, todayCount, upCount)}
+      sub={
+        <>
+          {board.stillNeeded} still needed
+          {board.overPlan ? (
+            <>
+              {' · '}
+              <span style={{ color: AMBER }}>{board.overPlan} over plan</span>
+            </>
+          ) : null}
+        </>
+      }
+      open={!!menuFrom}
+      onClick={(el) => setMenuFrom(boxOf(el))}
+    />
+  );
+  const viewClimbs = (zoneWall?.set?.climbs ?? []).filter((c) => !c.stripped);
+  const kind = zoneWall ? kindOf(ropes, zoneWall.id) : 'boulder';
+  /** The map's own corner buttons (whole gym, turn) sit under the corner's Publish and stack while a zone is open. */
+  const cornerTop = zone ? top + (pill ? 52 : 0) + 180 + 8 : undefined;
 
   const selClimb = sel?.climb ?? null;
   const selLocal = sel ? local[spotKey(sel)] : undefined;
@@ -965,20 +1086,20 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
 
   return (
     <div ref={root} className="relative h-full" data-map-board>
-      {!zone && (
-        <p data-day-head className="pointer-events-none absolute inset-x-0 top-[14px] z-[4] m-0 text-center text-[17px] leading-[1.25] font-semibold" style={{ textShadow: '0 1px 10px #000' }}>
-          Today · {wallsText(todayCount)}{upCount ? ` · ${upCount} up` : ''}
-          <small className="block text-[13.5px] font-normal text-[#DDDCE2]">
-            {board.stillNeeded} still needed
-            {board.overPlan ? (
-              <>
-                {' · '}
-                <span style={{ color: AMBER }}>{board.overPlan} over plan</span>
-              </>
-            ) : null}
-          </small>
-        </p>
+      <Corner slot="under">{chip}</Corner>
+      {pill && (
+        <Corner slot="action">
+          <PinkPill attr={{ 'data-pill': 'publish' }} disabled={publishing || inFlight > 0} shaking={publishShake} onClick={() => void publish()}>
+            Publish {pill.n}
+          </PinkPill>
+        </Corner>
       )}
+      {zone && (
+        <Corner slot="side">
+          <CornerStack kind="views" label="Views of the wall" items={VIEWS.map((v) => ({ ...v, on: v.id === view }))} onPick={(id) => setView(id as View)} />
+        </Corner>
+      )}
+      <AnimatePresence>{menuFrom && <GlassMenu from={menuFrom} label="Walls of the day" groups={menu} onPick={pickMenu} onClose={() => setMenuFrom(null)} />}</AnimatePresence>
       <div className="absolute inset-0">
         <GymFloorMap
           floor={boardFloor}
@@ -993,17 +1114,25 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
           onClimb={tapSpot}
           onBare={() => (selKey ? setSelected(null) : setZone(null))}
           selectedWallId={zone}
-          wallInset={ZONE_INSET}
-          wallFocus={frame}
+          alsoLit={together ? group : undefined}
+          wallInset={zoneInset(top)}
           nameTag={pinTag}
           layer={layer}
-          focusInset={FOCUS_INSET}
+          focusInset={focusInset(top)}
           dim={DIM}
           onReady={(api) => (pan.current = api.panBy)}
+          cornerTop={cornerTop}
           className="h-full"
         />
       </div>
-      {tile && zone && <PublishTile slug={slug} name={wallOf(zone)!.name} n={tile.n} busy={publishing || inFlight > 0} shaking={publishShake} onPress={() => void publish()} />}
+      {zoneWall && view !== 'map' && (
+        // The wall page's tabs for the open zone, over the dimmed map, clear of the chips and of the stack.
+        <div data-view-panel={view} className="absolute inset-x-0 top-0 bottom-0 z-[15] overflow-y-auto bg-[#121214]/85 pr-[52px] pb-4 pl-0 backdrop-blur-md lg:pr-[80px] lg:pl-8" style={{ paddingTop: top + UNDER_CHIPS }}>
+          {view === 'wall' && <WallTab slug={slug} wallId={zoneWall.id} climbs={viewClimbs} colors={day.colors} kind={kind} />}
+          {view === 'setters' && <SettersView cards={setterCards(viewClimbs, new Map(Object.entries(day.names)), day.colors)} kind={kind} />}
+          {view === 'tags' && <TagsView counts={tagCounts(viewClimbs, gymTags)} group={tagGroup} onGroup={setTagGroup} />}
+        </div>
+      )}
       {sel && selShown && (
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center px-[10px] pb-[max(12px,env(safe-area-inset-bottom))]">
           <GradePanel

@@ -54,6 +54,10 @@
   --lip-opacity: 0.52;
   --indigo: #7C1FFF;
   --on-accent: #FFFFFF;
+  /* The setter side's one "picked" look (owner 2026-12-16: "the pink also stands out a lot better"): the current tab, the
+     picked segment, a pressed chip. Pink with aubergine words, no glow, no rim. Not for main actions or hold colours. */
+  --select: #FF4FA3;
+  --on-select: #1A0B3D;
   --accent-mark: var(--indigo);
   --glass: rgb(40 40 46 / 0.7);
   --glass-line: rgb(255 255 255 / 0.16);

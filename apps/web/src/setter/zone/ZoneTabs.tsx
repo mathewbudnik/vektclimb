@@ -1,6 +1,6 @@
 // The zone page's tab strip and the open tab's panel. Controlled: the page keeps which tab is open (and remembers it),
 // and hands in each panel ready to draw. The strip is a glass segmented control (the setter tab bar's look): the chosen
-// tab's pill slides to it (Aceternity's Tabs pattern on motion's layoutId), and the strip scrolls sideways on a narrow
+// tab's pink pill slides to it (Aceternity's Tabs pattern on motion's layoutId), and the strip scrolls sideways on a narrow
 // phone rather than squeezing the names. The phone build leaves the Gym and Photo tabs to the ⋮ menu (`hide`): a hidden
 // tab joins the strip while it is the open one, so the strip always shows which tab this is.
 import type { ReactNode } from 'react';
@@ -26,14 +26,14 @@ export function ZoneTabs({ tab, onTab, panels, hide = [] }: Props) {
                 role="tab"
                 aria-selected={t.id === tab}
                 aria-controls="zone-tab-panel"
-                className={`relative isolate flex h-10 flex-1 items-center justify-center rounded-full px-2.5 text-[14px] whitespace-nowrap ${t.id === tab ? 'font-semibold text-fg' : 'font-medium text-fg-muted'}`}
+                className={`relative isolate flex h-11 flex-1 items-center justify-center rounded-full px-2.5 text-[14px] whitespace-nowrap ${t.id === tab ? 'font-semibold text-[var(--on-select)]' : 'font-medium text-fg-muted'}`}
                 onClick={() => {
                   if (t.id !== tab) pressFeedback('tick');
                   onTab(t.id);
                 }}
               >
                 {t.label}
-                {t.id === tab && <motion.span layoutId="zone-tab" aria-hidden="true" className="absolute inset-0 -z-10 rounded-full bg-white/[0.13]" transition={reduced ? { duration: 0 } : SPRING_BACK} />}
+                {t.id === tab && <motion.span layoutId="zone-tab" aria-hidden="true" className="absolute inset-0 -z-10 rounded-full bg-[var(--select)]" transition={reduced ? { duration: 0 } : SPRING_BACK} />}
               </button>
             ))}
           </div>
