@@ -1,4 +1,6 @@
-// /setter/$gym/assignment?date=&zone=: the Assignment page, laid out like Plastic's (2026-12-08 baseline). The day at
+// /setter/$gym/assignment?date=&zone=: the Assignment tab. Today and the days to come open on the map board, where every
+// zone of the day shows and is worked together (owner 2026-12-16: "you need to see all of that on the map"); the head's
+// day opens the date list, which ends in Plan a day. A past day keeps the page below, laid out like Plastic's (2026-12-08 baseline). The day at
 // the top ("Today ▾") opens the list of set days; under it one tab per wall set or planned that day, and each tab is
 // that wall's zone page. "Plan a day" opens the planning board (/setter/$gym/plan?date=), which leads back here.
 // On a phone (owner, 2026-12-16: "way too much visual clutter") the day picker carries the date, and Plan a day sits in
@@ -8,7 +10,8 @@ import { useState } from 'react';
 import { RemixIcon } from '../design/remixIcons';
 import { SheetRow } from '../design/sheetKit';
 import { useAssignment, useSetDates, useSetterDue, useSetterGym, wallLabel } from './api';
-import { DAYS_PER_PAGE, boardDay, dayTitle, emptyLine, pastSetDays, setParam, shownTab, zoneTabs, type ZoneTab } from './assignment';
+import { DAYS_PER_PAGE, boardDay, dayTitle, emptyLine, opensBoard, pastSetDays, setParam, shownTab, upcomingSetDays, zoneTabs, type ZoneTab } from './assignment';
+import { MapDay } from './BoardScreen';
 import { Btn, Rows, glassLink, sectionTitle, tab as tabClass } from './fields';
 import { Note, SetterShell } from './SetterShell';
 import { dayLabel } from './calendar';
@@ -16,15 +19,18 @@ import { usePhone } from './usePhone';
 import { Sheet } from './Sheet';
 import { ZonePage } from './WallScreen';
 
-/** Plastic's "Select Set Date" list: Today, then the set days before it, five at a time. */
-export function DateSheet({ days, today, date, onPick, onClose }: { days: string[]; today: string; date: string; onPick: (day: string) => void; onClose: () => void }) {
+/**
+ * Plastic's "Select Set Date" list: the planned days to come, Today, then the set days before it, five at a time. Plan a
+ * day sits at its foot: the one way in to planning from Assignment.
+ */
+export function DateSheet({ days, upcoming = [], today, date, onPick, onPlan, onClose }: { days: string[]; upcoming?: string[]; today: string; date: string; onPick: (day: string) => void; onPlan?: () => void; onClose: () => void }) {
   const [shown, setShown] = useState(DAYS_PER_PAGE);
   return (
     <Sheet label="Select set date" onClose={onClose}>
       <h2 className="type-title">Select set date</h2>
       <Rows>
         {/* A pick list in the kit's look: the day shown has the check at the end of its row. */}
-        {[today, ...days.slice(0, shown)].map((d) => (
+        {[...upcoming, today, ...days.slice(0, shown)].map((d) => (
           <SheetRow key={d} title={dayTitle(d, today)} checked={d === date} attrs={{ 'aria-current': d === date ? 'true' : undefined }} onTap={() => onPick(d)} />
         ))}
       </Rows>
@@ -33,6 +39,11 @@ export function DateSheet({ days, today, date, onPick, onClose }: { days: string
         <Btn className="self-center" onClick={() => setShown(shown + DAYS_PER_PAGE)}>
           Load more
         </Btn>
+      )}
+      {onPlan && (
+        <Rows>
+          <SheetRow title="Plan a day" leading={<RemixIcon name="calendarPlus" className="size-5" />} onTap={onPlan} />
+        </Rows>
       )}
     </Sheet>
   );
@@ -77,6 +88,26 @@ export function AssignmentScreen() {
     setPicking(false);
     go(d === today ? {} : { date: d });
   };
+  const planDay = () => void navigate({ to: '/setter/$gym/plan', params: { gym: slug }, search: { date: boardDay(date, today) } });
+  const dateSheet = picking && (
+    <DateSheet
+      days={pastSetDays(dates.data ?? [], today)}
+      upcoming={upcomingSetDays(dates.data ?? [], today)}
+      today={today}
+      date={date}
+      onPick={pickDay}
+      onPlan={g.runByVekt ? planDay : undefined}
+      onClose={() => setPicking(false)}
+    />
+  );
+  if (opensBoard(date, today, g.runByVekt)) {
+    return (
+      <>
+        <MapDay slug={slug} date={date} today={today} shell={shell} title="Assignment" onPickDay={() => setPicking(true)} />
+        {dateSheet}
+      </>
+    );
+  }
 
   return (
     <SetterShell gym={shell} title="Assignment">
@@ -107,7 +138,7 @@ export function AssignmentScreen() {
           wallId={tab.wall.id}
           set={setParam(tab.set)}
           embedded
-          planDay={g.runByVekt ? () => void navigate({ to: '/setter/$gym/plan', params: { gym: slug }, search: { date: boardDay(date, today) } }) : undefined}
+          planDay={g.runByVekt ? planDay : undefined}
         />
       ) : (
         <div className="px-4 py-10 text-center lg:px-8">
@@ -115,7 +146,7 @@ export function AssignmentScreen() {
           <p className="mt-2 text-[15px] text-fg-muted">Pick another day from the date at the top to see its sets.</p>
         </div>
       )}
-      {picking && <DateSheet days={pastSetDays(dates.data ?? [], today)} today={today} date={date} onPick={pickDay} onClose={() => setPicking(false)} />}
+      {dateSheet}
     </SetterShell>
   );
 }

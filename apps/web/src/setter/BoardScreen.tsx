@@ -6,7 +6,7 @@
 // every 4 seconds (see useSetterDay), so a claim on one phone shows up on the others.
 import { Link, useParams, useRouterState, useSearch } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { SetterDaySchema, type SetterClimb, type SetterDay } from '@vekt/shared';
 import { RemixIcon } from '../design/remixIcons';
 import { KEYS, SetterError, call, readWall, useCalendar, useSetterDay, useSetterDue, useSetterFloor, useSetterGym } from './api';
@@ -19,6 +19,7 @@ import { Hands } from './board/Hands';
 import { WallBoard, type BoardActions } from './board/WallBoard';
 import { MapBoard } from './board/MapBoard';
 import { NothingPlanned, showsPicker } from './board/StartDay';
+import { dayTitle } from './assignment';
 import { dayLabel } from './calendar';
 import { gradeLabel } from './grades';
 import { Note, SetterShell, primary } from './SetterShell';
@@ -265,36 +266,68 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
   );
 }
 
+type ShellGym = NonNullable<ComponentProps<typeof SetterShell>['gym']>;
+
+/** The day's title as a button that opens the date list: "Today ▾", "Sat 19 Dec ▾". */
+function DayButton({ date, today, onPick }: { date: string; today: string | undefined; onPick: () => void }) {
+  return (
+    <button type="button" aria-haspopup="dialog" data-day-pick onClick={onPick} className="pointer-events-auto inline-flex min-h-11 cursor-pointer items-center gap-1 text-[17px] font-semibold" style={{ textShadow: '0 1px 10px #000' }}>
+      <span className="sr-only">Set date: </span>
+      {dayTitle(date, today ?? date)}
+      <RemixIcon name="caretDown" className="size-5 text-fg-muted" />
+    </button>
+  );
+}
+
+/**
+ * One day on the map board, in the shell: the board when the day has a plan, else the empty day (Start the day on the
+ * gym's today). The Assignment tab shows it for today and the days to come, with `onPickDay` opening its date list.
+ */
+export function MapDay({ slug, date, today, shell, title = dayLabel(date, 'weekday'), onPickDay }: { slug: string; date: string; today: string | undefined; shell: ShellGym; title?: string; onPickDay?: () => void }) {
+  const day = useSetterDay(slug, date);
+  const floor = useSetterFloor(slug);
+  const ropes = useSetterRopes(slug);
+  if (day.isPending) return <SetterShell gym={shell} title={title}><Note>Loading…</Note></SetterShell>;
+  if (!day.data) return <SetterShell gym={shell} title={title}><Note>The board didn’t load. Reload and try again.</Note></SetterShell>;
+  if (!day.data.walls.some((w) => w.set)) {
+    const picker = showsPicker(day.data, date, today, floor.data, ropes.data);
+    return (
+      <SetterShell gym={shell} title={title} bare={picker}>
+        <div className={picker ? 'relative h-full' : ''}>
+          {onPickDay && (
+            <div className={picker ? 'pointer-events-none absolute inset-x-0 top-[6px] z-[4] flex justify-center' : 'px-4 pt-2 lg:px-8'}>
+              <DayButton date={date} today={today} onPick={onPickDay} />
+            </div>
+          )}
+          <NothingPlanned slug={slug} date={date} today={today} day={day.data} floor={floor.data} ropes={ropes.data} />
+        </div>
+      </SetterShell>
+    );
+  }
+  return (
+    <SetterShell gym={shell} title={title} bare>
+      {floor.data ? <MapBoard slug={slug} day={day.data} floor={floor.data} ropes={ropes.data} today={today} onPickDay={onPickDay} /> : <Note>{floor.isError ? 'The map didn’t load. Reload and try again.' : 'Loading…'}</Note>}
+    </SetterShell>
+  );
+}
+
 export function BoardScreen() {
   const { gym: slug, date } = useParams({ strict: false }) as { gym: string; date: string };
   const gym = useSetterGym(slug);
-  const day = useSetterDay(slug, date);
   const list = (useSearch({ strict: false }) as { list?: 1 }).list === 1;
-  const floor = useSetterFloor(slug);
-  const ropes = useSetterRopes(slug);
+  const day = useSetterDay(slug, date);
   /** The gym's own today: only that day offers Start the day. */
   const due = useSetterDue(slug);
   const title = 'Board';
-  if (gym.isPending || day.isPending) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
+  if (gym.isPending) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
   if (!gym.data) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
   const g = gym.data;
   const shell = { slug: g.slug, name: g.name, role: g.role };
   if (!g.runByVekt) return <SetterShell gym={shell} title={title}><Note>This gym’s climbs still come from Plastic.</Note></SetterShell>;
+  if (day.isPending) return <SetterShell gym={shell} title={title}><Note>Loading…</Note></SetterShell>;
   if (!day.data) return <SetterShell gym={shell} title={title}><Note>The board didn’t load. Reload and try again.</Note></SetterShell>;
-  if (!day.data.walls.some((w) => w.set)) {
-    return (
-      <SetterShell gym={shell} title={title} bare={showsPicker(day.data, date, due.data?.today, floor.data, ropes.data)}>
-        <NothingPlanned slug={slug} date={date} today={due.data?.today} day={day.data} floor={floor.data} ropes={ropes.data} />
-      </SetterShell>
-    );
-  }
-  if (!list) {
-    return (
-      <SetterShell gym={shell} title={`${dayLabel(date, 'weekday')}`} bare>
-        {floor.data ? <MapBoard slug={slug} day={day.data} floor={floor.data} ropes={ropes.data} /> : <Note>{floor.isError ? 'The map didn’t load. Reload and try again.' : 'Loading…'}</Note>}
-      </SetterShell>
-    );
-  }
+  // The map board, and the empty day on either board.
+  if (!list || !day.data.walls.some((w) => w.set)) return <MapDay slug={slug} date={date} today={due.data?.today} shell={shell} />;
   return (
     <SetterShell gym={shell} title={title}>
       <Board slug={slug} day={day.data} admin={g.role === 'admin'} />

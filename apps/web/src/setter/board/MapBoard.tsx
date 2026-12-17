@@ -13,6 +13,7 @@ import { pressFeedback } from '../../design/haptics';
 import { RemixIcon } from '../../design/remixIcons';
 import { toScreen } from '../../map/model';
 import { KEYS, SetterError, call } from '../api';
+import { dayTitle } from '../assignment';
 import { kindOf } from '../apiRopes';
 import { NotReadyError, publishFinishedWall } from '../apiPublish';
 import { changePair, markFinished, swapClimbs } from '../apiSwaps';
@@ -206,6 +207,10 @@ export function pillFace(hex: string | null, grade: number | null): { background
 /** The gym view's header: how many walls are lit today. */
 export const wallsText = (n: number): string => `${n} wall${n === 1 ? '' : 's'}`;
 
+/** The head's first line: the day ("Today", or its date on another day), its walls, and how many are up. */
+export const headLine = (date: string, today: string | undefined, walls: number, up: number): string =>
+  `${dayTitle(date, today ?? date)} · ${wallsText(walls)}${up ? ` · ${up} up` : ''}`;
+
 type Section = ReturnType<typeof sectionsOf>[number];
 type At = { x: number; y: number; h: number };
 
@@ -315,9 +320,10 @@ export function PublishTile({ slug, name, n, busy, shaking, onPress }: { slug: s
   );
 }
 
-type Props = { slug: string; day: SetterDay; floor: SetterFloor; ropes?: SetterRopes };
+/** `today`: the gym's own today, so another day's head reads as its date; `onPickDay` makes the head open the date list (Assignment). */
+type Props = { slug: string; day: SetterDay; floor: SetterFloor; ropes?: SetterRopes; today?: string; onPickDay?: () => void };
 
-export function MapBoard({ slug, day, floor, ropes }: Props) {
+export function MapBoard({ slug, day, floor, ropes, today, onPickDay }: Props) {
   const qc = useQueryClient();
   const key = KEYS.day(slug, day.date);
   const me = day.me;
@@ -889,7 +895,15 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
     <div ref={root} className="relative h-full" data-map-board>
       {!zone && (
         <p data-day-head className="pointer-events-none absolute inset-x-0 top-[14px] z-[4] m-0 text-center text-[17px] leading-[1.25] font-semibold" style={{ textShadow: '0 1px 10px #000' }}>
-          Today · {wallsText(todayCount)}{upCount ? ` · ${upCount} up` : ''}
+          {onPickDay ? (
+            <button type="button" aria-haspopup="dialog" data-day-pick onClick={onPickDay} className="pointer-events-auto inline-flex cursor-pointer items-center gap-1 font-semibold">
+              <span className="sr-only">Set date: </span>
+              {headLine(day.date, today, todayCount, upCount)}
+              <RemixIcon name="caretDown" className="size-5 text-fg-muted" />
+            </button>
+          ) : (
+            headLine(day.date, today, todayCount, upCount)
+          )}
           <small className="block text-[13.5px] font-normal text-[#DDDCE2]">
             {board.stillNeeded} still needed
             {board.overPlan ? (

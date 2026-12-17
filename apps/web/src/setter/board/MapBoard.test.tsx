@@ -6,7 +6,7 @@ import type { SetterClimb, SetterColor, SetterDay, SetterFloor } from '@vekt/sha
 import { SetterError } from '../api';
 import { fillFor, ON_ACCENT } from '../../climbsheet/zoneTint';
 import { NotReadyError } from '../apiPublish';
-import { MapBoard, PILL_MIN_H, PublishTile, chipsDrawn, commit, holdsFinished, pinText, pressPublish, publishTileFor, frameOf, newChain, nextSpot, runPair, runTicket, sectionMarks, selectionOn, settleLocal, shownOf, swappableOn, pillFace, ticketFor, wallsText, type Local } from './MapBoard';
+import { MapBoard, PILL_MIN_H, PublishTile, chipsDrawn, commit, holdsFinished, pinText, pressPublish, publishTileFor, frameOf, newChain, nextSpot, runPair, runTicket, sectionMarks, selectionOn, settleLocal, shownOf, swappableOn, pillFace, ticketFor, wallsText, headLine, type Local } from './MapBoard';
 import { sectionsOf, spotKey, spotsOf, type Spot } from './mapSpots';
 
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn(), cancelQueries: vi.fn(), setQueryData: vi.fn(), getQueryData: vi.fn() }) }));
@@ -303,6 +303,15 @@ describe('the map board', () => {
     expect(out).not.toContain('data-spot-small');
     expect(out).not.toMatch(/data-spot="[^>]*opacity:0\.4/);
     expect(out).not.toMatch(/data-spot="[^>]*border-radius:4px/);
+  });
+  it('heads the day with Today on the gym’s today and the date on any other day', () => {
+    expect(headLine('2026-12-16', '2026-12-16', 3, 0)).toBe('Today · 3 walls');
+    expect(headLine('2026-12-19', '2026-12-16', 1, 1)).toBe('Sat 19 Dec · 1 wall · 1 up');
+    expect(out).toContain('data-day-head');
+  });
+  it('opens the date list from the day when Assignment asks for it, and not otherwise', () => {
+    expect(out).not.toContain('data-day-pick');
+    expect(renderToStaticMarkup(<MapBoard slug="sst" day={day} floor={floor} today="2026-12-16" onPickDay={() => undefined} />)).toMatch(/data-day-pick[^>]*>.*Today · 1 wall/);
   });
   it('has no dock line, no warm dots and no initials by the wall’s name', () => {
     expect(out).not.toContain('data-dock');

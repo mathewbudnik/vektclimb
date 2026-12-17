@@ -39,3 +39,19 @@ export const setParam = (set: ZoneTab['set']): string | undefined => (set.status
 /** The day the planning board opens on from a shown day: that day when it is still to come, else today. */
 export const boardDay = (date: string, today: string): string => (date > today ? date : today);
 
+
+/**
+ * Whether the Assignment tab shows a day on the map board, where all of the day's zones show and are worked together
+ * (owner 2026-12-16): today and the days to come, for a gym run by VEKT. A past day stays on the zone page, since the
+ * board reads only planned and live sets.
+ */
+export const opensBoard = (date: string, today: string, runByVekt: boolean): boolean => runByVekt && date >= today;
+
+/** The date list's days to come that have a plan, soonest first. */
+export const upcomingSetDays = (dates: string[], today: string): string[] => [...new Set(dates)].filter((d) => d > today).sort();
+
+/**
+ * A plan's name as shown: an automatic name ends in the day the plan was made ("Hummingbird 7 2026-12-15"), and a plan
+ * moved to another day kept it, so the date in it is put right. A name a setter typed is left alone.
+ */
+export const shownSetName = (name: string, setDay: string): string => name.replace(/ \d{4}-\d{2}-\d{2}$/, ` ${setDay}`);

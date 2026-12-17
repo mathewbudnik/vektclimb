@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { DateSheet, ZoneTabs } from './AssignmentScreen';
-import { boardDay, dayTitle, emptyLine, pastSetDays, setParam, shownTab, zoneTabs, type ZoneTab } from './assignment';
+import { boardDay, dayTitle, emptyLine, opensBoard, pastSetDays, setParam, shownSetName, shownTab, upcomingSetDays, zoneTabs, type ZoneTab } from './assignment';
 
 const TODAY = '2026-12-08';
 const row = (wall: string, status: ZoneTab['set']['status'], id = `${wall}-${status}`) => ({ wall: { id: wall, name: `Hummingbird ${wall}` }, set: { id, status } }) as ZoneTab;
@@ -31,6 +31,43 @@ describe('the date list', () => {
 
   it('has no Load more when every day fits', () => {
     expect(renderToStaticMarkup(<DateSheet days={['2026-12-03']} today={TODAY} date={TODAY} onPick={noop} onClose={noop} />)).not.toContain('Load more');
+  });
+});
+
+describe('which page a day opens on', () => {
+  it('today and the days to come open on the map board, where every zone of the day shows together', () => {
+    expect(opensBoard(TODAY, TODAY, true)).toBe(true);
+    expect(opensBoard('2026-12-12', TODAY, true)).toBe(true);
+  });
+
+  it('a past day stays on the zone page: the board reads only planned and live sets', () => {
+    expect(opensBoard('2026-12-03', TODAY, true)).toBe(false);
+  });
+
+  it('a gym whose climbs still come from Plastic keeps the zone page (it has no board)', () => {
+    expect(opensBoard(TODAY, TODAY, false)).toBe(false);
+  });
+
+  it('lists the planned days to come, soonest first, once each', () => {
+    expect(upcomingSetDays(['2026-12-20', '2026-12-03', TODAY, '2026-12-12', '2026-12-20'], TODAY)).toEqual(['2026-12-12', '2026-12-20']);
+  });
+
+  it('puts the days to come above Today in the date list, and Plan a day at its foot', () => {
+    const html = renderToStaticMarkup(<DateSheet days={['2026-12-03']} upcoming={['2026-12-12']} today={TODAY} date={TODAY} onPick={noop} onPlan={noop} onClose={noop} />);
+    expect(html.indexOf('Sat 12 Dec')).toBeLessThan(html.indexOf('Today'));
+    expect(html.indexOf('Today')).toBeLessThan(html.indexOf('Thu 3 Dec'));
+    expect(html.indexOf('Thu 3 Dec')).toBeLessThan(html.indexOf('Plan a day'));
+  });
+});
+
+describe('a plan’s name', () => {
+  it('shows the day the plan is for, not the day it was made, when the name ends in a date', () => {
+    expect(shownSetName('Hummingbird 7 2026-12-15', '2026-12-16')).toBe('Hummingbird 7 2026-12-16');
+  });
+
+  it('is left alone when it already matches or a setter named it', () => {
+    expect(shownSetName('Hummingbird 7 2026-12-16', '2026-12-16')).toBe('Hummingbird 7 2026-12-16');
+    expect(shownSetName('Winter comp set', '2026-12-16')).toBe('Winter comp set');
   });
 });
 
