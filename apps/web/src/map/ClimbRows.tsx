@@ -14,19 +14,20 @@ import { holdLook } from './holdLook';
 import { layoutRows, markWidth, rowRuns, type Rows, type Run } from './rowLayout';
 import type { MapOverlay } from './GymMap';
 import { leftClimbs, type LeftClimb } from './leftClimbs';
+import { liveAttrs } from './liveOverlay';
 import { climbsByWall } from './model';
 
 /** What the marks and the names share: every zone's run, the climbs' grades and colours, and where they lie on screen. */
 export type RowLayout = { runs: Run[]; rows: Rows; info: Map<string, LeftClimb> };
 
 /**
- * The rows at the drawn view; `null` at the gym view, while turning, or while a climb or the after-log moment has the map.
+ * The rows at the settled view (a turn keeps them, moved by map/liveOverlay.ts); `null` at the gym view, or while a climb or the after-log moment has the map.
  * `focus`: the zone the climber tapped, which gets its room first.
  */
 export function useRowLayout({ payload, overlay, shown, off = false, focus = null }: { payload: GymPayload; overlay: MapOverlay; shown?: ReadonlySet<string>; off?: boolean; focus?: string | null }): RowLayout | null {
-  const { view, angle, size, turning, painted, level, focusing } = overlay;
+  const { view, angle, size, painted, level, focusing } = overlay;
   const byWall = useMemo(() => climbsByWall(payload.climbs), [payload]);
-  const drawing = !(turning || off || focusing || level === 'gym');
+  const drawing = !(off || focusing || level === 'gym');
   const info = useMemo(() => {
     const m = new Map<string, LeftClimb>();
     if (drawing) for (const [, list] of byWall) for (const c of leftClimbs(list, undefined) ?? []) m.set(c.id, c);
@@ -94,7 +95,6 @@ export function ClimbRows({ layout, selected, hot, sent, flashed, picked, friend
             data-left-wall={run.wallId}
             data-left={left}
             data-map-climb-row={run.key}
-            className="vekt-chips-in"
             style={{ opacity: dim(run.wallId), transform: lift?.wallId === run.wallId ? `translateY(${lift.px}px)` : undefined, transition: 'transform var(--spring-ms) var(--spring)' }}
           >
             {marks.map((m) => {
@@ -105,7 +105,9 @@ export function ClimbRows({ layout, selected, hot, sent, flashed, picked, friend
               const look = holdLook(c.hex);
               const d = m.d;
               const w = markWidth(d);
-              const style = { left: m.at[0] - w / 2, top: m.at[1] - d / 2, width: w, height: d, zIndex: done ? 2 : 1, opacity: fade(m.id), transition: 'opacity 200ms' };
+              // --face: set while the map turns, as the mark's side turns away from the camera (map/liveOverlay.ts).
+              const style = { left: m.at[0] - w / 2, top: m.at[1] - d / 2, width: w, height: d, zIndex: done ? 2 : 1, opacity: `calc(var(--face, 1) * ${fade(m.id) ?? 1})`, transition: 'opacity 200ms' };
+              const anchor = liveAttrs(m.p, `m:${m.id}`, m.n);
               const face = {
                 borderRadius: d * 0.34,
                 background: look.background,
@@ -122,7 +124,7 @@ export function ClimbRows({ layout, selected, hot, sent, flashed, picked, friend
               );
               if (done)
                 return (
-                  <div key={m.id} data-sent-climb={c.grade} data-state={first ? 'flashed' : 'sent'} className="pointer-events-none absolute" style={style}>
+                  <div key={m.id} {...anchor} data-sent-climb={c.grade} data-state={first ? 'flashed' : 'sent'} className="pointer-events-none absolute" style={style}>
                     {body}
                   </div>
                 );
@@ -130,6 +132,7 @@ export function ClimbRows({ layout, selected, hot, sent, flashed, picked, friend
               return (
                 <div
                   key={m.id}
+                  {...anchor}
                   data-left-climb={c.grade}
                   data-climb-id={c.id}
                   data-chip-wall={run.wallId}
@@ -153,9 +156,10 @@ export function ClimbRows({ layout, selected, hot, sent, flashed, picked, friend
           return n ? (
             <span
               key={`friends-${m.id}`}
+              {...liveAttrs(m.p, `f:${m.id}`, m.n)}
               data-friend-sends={m.id}
               className="pointer-events-none absolute grid size-[22px] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-[#ECEBF0] text-[11px] font-semibold text-[#121214] tabular-nums shadow-[0_0_0_2px_#121214]"
-              style={{ left: m.at[0] + m.d * 0.5 + 6, top: m.at[1] - m.d * 0.5 - 8, zIndex: 7 }}
+              style={{ left: m.at[0] + m.d * 0.5 + 6, top: m.at[1] - m.d * 0.5 - 8, zIndex: 7, opacity: 'var(--face, 1)' }}
             >
               {n}
             </span>

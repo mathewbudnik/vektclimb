@@ -9,6 +9,7 @@ import { graded, toScreen, type Box, type Pt } from './model';
 import type { RowLayout } from './ClimbRows';
 import { markWidth } from './rowLayout';
 import { zoneName } from './zoneText';
+import { liveAttrs, planAt3 } from './liveOverlay';
 
 const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
 const LABEL_H = 20;
@@ -83,7 +84,8 @@ const INK = '#F2F2F3';
 const HALO_COLOUR = '#121214';
 const HALO = `0 0 3px ${HALO_COLOUR}, 0 0 3px ${HALO_COLOUR}, 0 1px 6px ${HALO_COLOUR}`;
 
-export type NameLabel = { key: string; wallId: string | null; name: string; at: Pt };
+/** `z`: the height of its walls' tops, which the name is held at while the map moves (map/liveOverlay.ts). */
+export type NameLabel = { key: string; wallId: string | null; name: string; at: Pt; z: number };
 /** A name's tap area on screen (the text, its padding and the 32 px minimum height), for what has to keep clear of it (the zone counts). */
 export const nameBox = (l: NameLabel): Box => [l.at[0] - labelWidth(l.name) / 2, l.at[1] - 16, l.at[0] + labelWidth(l.name) / 2, l.at[1] + 16];
 
@@ -139,7 +141,7 @@ export function useWallLabels({ payload, overlay, layout, focus = null }: { payl
       if ([...named, ...marks].some((b) => b[0] < mine[2] && mine[0] < b[2] && b[1] < mine[3] && mine[1] < b[3])) return [];
       named.push(mine);
       taken.push(mine);
-      return [{ key, wallId: pieces ? key : null, name, at }];
+      return [{ key, wallId: pieces ? key : null, name, at, z: Math.max(...list.map((w) => w.prism.height)) }];
     });
   }, [pieces, payload, painted, view, size, structure, count, layout, focus]);
 }
@@ -148,13 +150,13 @@ export function useWallLabels({ payload, overlay, layout, focus = null }: { payl
 const DIM = 0.35;
 
 export function WallNames({ overlay, labels, focus = null }: { overlay: MapOverlay; labels: NameLabel[]; focus?: string | null }) {
-  const { level, turning } = overlay;
-  if (turning) return null;
+  const { level, view, angle } = overlay;
   return (
     <div data-wall-names={level}>
       {labels.map((l) => (
         <div
           key={l.key}
+          {...liveAttrs(planAt3({ view, angle }, l.at, l.z), `n:${l.key}`)}
           data-wall-name={l.wallId ?? undefined}
           data-structure={l.wallId ? undefined : l.name}
           data-zoom-wall={l.wallId ?? undefined}
