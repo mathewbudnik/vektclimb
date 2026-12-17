@@ -246,7 +246,19 @@ function roomFor(pts: { at: Pt }[]): number {
 /** Two marks of heights a and b (widths 1.55 times) touch, with 5 px kept between them. */
 const touch = (p: Pt, a: number, q: Pt, b: number) => Math.abs(p[0] - q[0]) < (markWidth(a) + markWidth(b)) / 2 + 5 && Math.abs(p[1] - q[1]) < (a + b) / 2 + 5;
 
-function layoutAt(runs: Run[], angle: number, view: View, size: [number, number], d: number, covered: (id: string, p: Pt) => boolean, focus: string | null): Rows {
+/**
+ * Rows are laid out this far past each edge, in screens, so a pan or a pinch out brings marks that are already there
+ * (they follow the camera, map/liveOverlay.ts) instead of marks that appear when the finger lifts.
+ */
+export const LAYOUT_SCREENS = 1;
+
+/** Whether any of a row's points is within `m` px of the screen (`m` < 0: a share of the screen's size each side). */
+const nearScreen = (pts: { at: Pt }[], size: [number, number], m: number) => {
+  const [mx, my] = m < 0 ? [-m * size[0], -m * size[1]] : [m, m];
+  return pts.some(({ at: [x, y] }) => x > -mx && x < size[0] + mx && y > -my && y < size[1] + my);
+};
+
+function layoutAt(runs: Run[], angle: number, view: View, size: [number, number], d: number, covered: (id: string, p: Pt) => boolean, focus: string | null, screens: number): Rows {
   const proj = project({ angle });
   const placed: Placed[] = [];
   let squeezed = 0;
@@ -257,7 +269,7 @@ function layoutAt(runs: Run[], angle: number, view: View, size: [number, number]
       const all = screenSlots(run, proj, view);
       return { run, all, pts: all.filter((p) => !covered(run.wallId, p.at)) };
     })
-    .filter(({ pts }) => pts.some(({ at: [x, y] }) => x > -60 && x < size[0] + 60 && y > -60 && y < size[1] + 60));
+    .filter(({ pts }) => nearScreen(pts, size, -screens) || nearScreen(pts, size, 60));
   // The zone the climber tapped goes first, then the rows that fit at the least zoom. This order does not depend on where
   // the camera is, so zooming in never hands a row's room to a neighbour that fits later.
   const need = new Map(laid.map(({ run }) => [run.key, fitScale(run, proj, room(d))]));
@@ -270,7 +282,8 @@ function layoutAt(runs: Run[], angle: number, view: View, size: [number, number]
     let s = 0;
     for (let t = fit; t >= MIN_D && !s; t--) if (clear(t)) s = t;
     const packed = s === 0;
-    if (s !== d) squeezed++;
+    // Only a row on screen decides the size: one out past the edge never shrinks what is in view.
+    if (s !== d && nearScreen(l.pts, size, 60)) squeezed++;
     for (const p of l.pts) placed.push({ id: p.slot.id, wallId: l.run.wallId, run: l.run.key, index: p.slot.index, at: p.at, d: packed ? MIN_D : s, packed, p: [p.slot.at[0], p.slot.at[1], p.slot.z], ...(p.slot.n && { n: toward(p.slot.n, angle) }) });
   }
   return { placed, d, squeezed };
@@ -280,11 +293,11 @@ function layoutAt(runs: Run[], angle: number, view: View, size: [number, number]
  * Lays every run out on screen at this view: at the big size once every row on screen fits at it, else at the small
  * size, so zooming in changes the full size once and never back.
  */
-export function layoutRows(runs: Run[], painted: PlacedWall[], angle: number, view: View, size: [number, number], focus: string | null = null): Rows {
+export function layoutRows(runs: Run[], painted: PlacedWall[], angle: number, view: View, size: [number, number], focus: string | null = null, screens = LAYOUT_SCREENS): Rows {
   const covered = coveredBy(painted, view);
-  const big = layoutAt(runs, angle, view, size, bigD(view.k), covered, focus);
+  const big = layoutAt(runs, angle, view, size, bigD(view.k), covered, focus, screens);
   if (!big.squeezed) return big;
-  return layoutAt(runs, angle, view, size, SMALL_D, covered, focus);
+  return layoutAt(runs, angle, view, size, SMALL_D, covered, focus, screens);
 }
 
 /** The least zoom at which every run of a zone fits in one row on its own, or null past the camera's limit (the mock-up's `zoomFor`). */
