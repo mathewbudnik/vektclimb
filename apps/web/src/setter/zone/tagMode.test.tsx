@@ -94,7 +94,7 @@ describe('the tag mode bar', () => {
 
 describe('a climb row in tag mode', () => {
   it('names the tag in the row’s label', () => {
-    const climb: RowClimb = { id: 'c1', grade: 'V4', hex: '#000000', colourName: 'Red', place: 1, setterName: null, stretch: null, done: true, placed: false };
+    const climb: RowClimb = { id: 'c1', grade: 'V4', gradeValue: 4, hex: '#000000', colourName: 'Red', place: 1, setterName: null, stretch: null, done: true, placed: false };
     const html = renderToStaticMarkup(<ClimbList climbs={[climb]} summary="" variant="ledger" onOpen={noop} picked={new Set()} pickLabel={() => 'Tag Red V4 on Hummingbird 7 with League Boulder'} />);
     expect(html).toContain('aria-label="Tag Red V4 on Hummingbird 7 with League Boulder"');
     expect(html).not.toContain('aria-label="Select Red V4');

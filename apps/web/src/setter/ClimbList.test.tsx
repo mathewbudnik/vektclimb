@@ -2,9 +2,9 @@ import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { SetterClimb } from '@vekt/shared';
-import { CLIMB_LIST, ClimbList, climbListVariant, placesOf, rowClimbOf, stretchesOf, summaryLine, type ClimbListProps, type RowClimb } from './ClimbList';
+import { CLIMB_LIST, ClimbList, climbListVariant, gradeSections, placesOf, rowClimbOf, stretchesOf, summaryLine, type ClimbListProps, type RowClimb } from './ClimbList';
 
-const row = (over: Partial<RowClimb> = {}): RowClimb => ({ id: 'c1', grade: 'V4', hex: '#F7941D', colourName: 'Orange', place: 3, setterName: 'Mathew Budnik', stretch: 0, done: false, placed: true, ...over });
+const row = (over: Partial<RowClimb> = {}): RowClimb => ({ id: 'c1', grade: 'V4', gradeValue: 4, hex: '#F7941D', colourName: 'Orange', place: 3, setterName: 'Mathew Budnik', stretch: 0, done: false, placed: true, ...over });
 const climb = (over: Partial<SetterClimb> = {}): SetterClimb => ({
   id: 'c1', setId: 's1', wallId: 'w1', colorId: 'co-1', grade: 4, status: 1, setterIds: [], tags: [], risk: 0, intensity: 0, complexity: 0, notes: null, name: null,
   gem: false, benchmark: false, points: null, pin: null, dateSet: null, live: false, stripped: false, version: 1, claimedBy: null, stretch: null, pos: null, ...over,
@@ -126,6 +126,24 @@ describe('the stretch board (B)', () => {
   });
 });
 
+describe('zone, then grade', () => {
+  it('cuts the climbs into grades, easiest first and no grade last, keeping their order inside a grade', () => {
+    const climbs = [row({ id: 'a', grade: 'V5', gradeValue: 5 }), row({ id: 'b', grade: 'V?', gradeValue: null }), row({ id: 'c', grade: 'V2', gradeValue: 2 }), row({ id: 'd', grade: 'V5', gradeValue: 5 })];
+    expect(gradeSections(climbs).map((g) => [g.label, g.climbs.map((c) => c.id)])).toEqual([
+      ['V2', ['c']],
+      ['V5', ['a', 'd']],
+      ['No grade', ['b']],
+    ]);
+  });
+
+  it('draws the zone header once, then a titled section per grade', () => {
+    const out = html({ variant: 'ledger', climbs: [row({ id: 'a' }), row({ id: 'b', grade: 'V6', gradeValue: 6 })] });
+    expect(out.match(/data-zone-header/g)).toHaveLength(1);
+    expect(out.match(/data-grade-section=/g)).toHaveLength(2);
+    expect(out).toContain('>V4 · 1<');
+  });
+});
+
 describe('the list’s data', () => {
   it('counts the place from the left over the whole set', () => {
     const places = placesOf([climb({ id: 'x', pos: 5 }), climb({ id: 'y', pos: 1 }), climb({ id: 'z', pin: [10, 0] }), climb({ id: 'n' })]);
@@ -143,7 +161,7 @@ describe('the list’s data', () => {
       kind: 'boulder',
       places: new Map([['c1', 4]]),
     });
-    expect(r).toMatchObject({ grade: 'V4', hex: '#F7941D', colourName: 'Orange', place: 4, setterName: 'Sam Lee', stretch: 2, done: true, placed: true });
+    expect(r).toMatchObject({ grade: 'V4', gradeValue: 4, hex: '#F7941D', colourName: 'Orange', place: 4, setterName: 'Sam Lee', stretch: 2, done: true, placed: true });
   });
 
   it('names who holds an unfinished slot when nobody has set it yet', () => {

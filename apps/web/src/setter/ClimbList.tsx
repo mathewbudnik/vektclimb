@@ -1,12 +1,20 @@
-// VEKT's own climb list for the setter side (2026-12-16), replacing Plastic's climb card. Two ways to draw it, one picked
-// by CLIMB_LIST below while the owner chooses between the mock-ups:
-//   'ledger' (A): one 52 px row per climb: the grade chip in the hold colour, where it sits ("3rd from left"), the
-//                 setter's initials, then the done tick. The row opens the climb; the tick marks it Complete or Not set.
+// VEKT's own climb list for the setter side (2026-12-16), replacing Plastic's climb card. The look is not settled: the
+// owner picks it from new mock-ups (one climb's card, and the whole list grouped by zone, then grade). So the pieces are
+// apart, each swappable on its own:
+//   ZoneHeader    the zone's line: its name and the facts every climb shares (summaryLine)
+//   gradeSections the climbs cut into grades (pure), drawn by GradeSection
+//   ClimbRow      one climb: what it shows and the two taps (open, done)
+// The data (RowClimb, rowClimbOf, placesOf) and the taps don't change with the look. Two interim looks, picked by
+// CLIMB_LIST:
+//   'ledger' (A): zone header, grade sections, one 52 px ClimbRow per climb: the grade chip in the hold colour, where it
+//                 sits ("3rd from left"), the setter's initials, then the done tick. The row opens the climb; the tick
+//                 marks it Complete or Not set.
 //   'board'  (B): one row per stretch, as the crew splits the wall: the holder's initials, the stretch's grade chips in
 //                 wall order, and how many are complete. A chip opens its climb.
 // The facts every climb shares (the wall, how many, how many placed) sit once in the line above the list. The hold colour
 // is on the grade chip and the tick only. A climb with nothing to do on tap (a read-only gym) draws no button.
 // It only shows the climbs and reports taps; the screens decide what a tap does.
+import type { ReactNode } from 'react';
 import type { SetterClimb, SetterColor } from '@vekt/shared';
 import { SETTER_STATUS } from '@vekt/shared';
 import { GradeChip } from '../design/sheetKit';
@@ -29,6 +37,8 @@ export type RowClimb = {
   id: string;
   /** As setters read it: V4, 5.10a. */
   grade: string;
+  /** The stored grade, for grouping and order; null with no grade. */
+  gradeValue: number | null;
   /** The hold's hex, or null with no colour. */
   hex: string | null;
   colourName: string;
@@ -55,6 +65,7 @@ export function rowClimbOf(c: SetterClimb, o: { colors: Map<string, Pick<SetterC
   return {
     id: c.id,
     grade: gradeLabel(c.grade, o.kind),
+    gradeValue: c.grade,
     hex: colour?.hex ?? null,
     colourName: colour?.name ?? 'No colour',
     place: o.places.get(c.id) ?? null,
@@ -140,58 +151,100 @@ export type ClimbListProps = {
   lit?: string | null;
 };
 
-/** The list: the summary line, then the climbs as ledger rows or as the stretch board. */
+/** The list: the zone's header, then the climbs (the ledger's grade sections, or the stretch board). */
 export function ClimbList({ variant = climbListVariant(), ...p }: ClimbListProps) {
   return (
     <section data-climb-list={variant} className="px-4 pt-2 pb-4 lg:px-0">
-      <p className="pb-2 text-[13px] text-fg-muted tabular-nums">{p.summary}</p>
+      <ZoneHeader summary={p.summary} />
       {variant === 'board' ? <Board {...p} /> : <Ledger {...p} />}
     </section>
   );
 }
 
+/** The zone's line over its climbs: the shared facts, said once. */
+export function ZoneHeader({ summary }: { summary: string }) {
+  return <p data-zone-header className="pb-2 text-[13px] text-fg-muted tabular-nums">{summary}</p>;
+}
+
+export type GradeGroup = { key: string; label: string; climbs: RowClimb[] };
+
+/** The climbs cut into grades, easiest first, no grade last; each keeps the order it was given in. */
+export function gradeSections(climbs: RowClimb[]): GradeGroup[] {
+  const groups = new Map<string, GradeGroup & { at: number }>();
+  for (const c of climbs) {
+    const key = c.gradeValue === null ? 'none' : String(c.gradeValue);
+    const g = groups.get(key) ?? { key, label: c.gradeValue === null ? 'No grade' : c.grade, climbs: [], at: c.gradeValue ?? Number.POSITIVE_INFINITY };
+    g.climbs.push(c);
+    groups.set(key, g);
+  }
+  return [...groups.values()].sort((a, b) => a.at - b.at).map(({ at: _at, ...g }) => g);
+}
+
 const group = 'overflow-hidden rounded-[14px] bg-white/[0.06] lg:max-w-2xl [&>*+*]:border-t [&>*+*]:border-white/[0.08]';
+
+/** One grade's climbs under a quiet title: "V4 · 3". */
+export function GradeSection({ label, count, children }: { label: string; count: number; children: ReactNode }) {
+  return (
+    <section data-grade-section={label} className="pt-3 first:pt-0">
+      <h3 className="px-1 pb-1.5 text-[13px] font-semibold text-fg-muted tabular-nums">
+        {label} · {count}
+      </h3>
+      <ul className={group}>{children}</ul>
+    </section>
+  );
+}
+
+type RowTaps = Pick<ClimbListProps, 'onOpen' | 'onDone' | 'pickLabel'> & { picking: boolean; on: boolean; lit: boolean };
+
+/** One climb. Its look is the part the owner's pick replaces; the taps and DOM hooks (climb-card-<id>, data-climb-card,
+ *  the open button first) stay. */
+export function ClimbRow({ c, onOpen, onDone, pickLabel, picking, on, lit }: { c: RowClimb } & RowTaps) {
+  const label = picking ? (pickLabel?.(c) ?? `Select ${nameOf(c)}`) : `${nameOf(c)}, ${where(c)}${c.setterName ? `, ${c.setterName}` : ''}`;
+  const body = (
+    <>
+      <GradeChip grade={c.grade} colour={c.hex} size="md" />
+      <span className={`min-w-0 flex-1 truncate text-[16px] ${c.placed ? '' : 'text-fg-muted'}`}>{where(c)}</span>
+      <span className="w-7 shrink-0 text-right text-[13px] font-semibold text-fg-muted">{c.setterName ? initialsOf(c.setterName) : ''}</span>
+    </>
+  );
+  return (
+    <li id={`climb-card-${c.id}`} data-climb-card={c.id} data-lit={(!picking && lit) || undefined} className={`flex h-[52px] scroll-mt-32 items-center ${!picking && lit ? 'bg-white/[0.06]' : ''}`}>
+      {onOpen ? (
+        <button type="button" aria-label={label} aria-pressed={picking ? on : undefined} onClick={() => onOpen(c.id)} className="vekt-glass-row flex h-full min-w-0 flex-1 cursor-pointer items-center gap-3 pl-4 text-left active:bg-white/[0.05]">
+          {body}
+        </button>
+      ) : (
+        <span className="flex h-full min-w-0 flex-1 items-center gap-3 pl-4">{body}</span>
+      )}
+      {picking ? (
+        <span className="grid w-12 shrink-0 place-items-center">
+          <Picked on={on} />
+        </span>
+      ) : onDone ? (
+        <button type="button" aria-label={`${nameOf(c)} complete`} aria-pressed={c.done} onClick={() => onDone(c.id)} className="mr-0.5 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full active:bg-white/[0.08]">
+          <Tick c={c} size="row" />
+        </button>
+      ) : (
+        <span className="grid min-w-12 shrink-0 place-items-center pr-3">
+          <StatusMark c={c} />
+        </span>
+      )}
+    </li>
+  );
+}
 
 function Ledger({ climbs, onOpen, onDone, picked, pickLabel, lit }: Omit<ClimbListProps, 'summary' | 'variant'>) {
   const picking = picked !== undefined;
   return (
-    <ul className={group}>
-      {climbs.map((c) => {
-        const on = picked?.has(c.id) ?? false;
-        const label = picking ? (pickLabel?.(c) ?? `Select ${nameOf(c)}`) : `${nameOf(c)}, ${where(c)}${c.setterName ? `, ${c.setterName}` : ''}`;
-        const body = (
-          <>
-            <GradeChip grade={c.grade} colour={c.hex} size="md" />
-            <span className={`min-w-0 flex-1 truncate text-[16px] ${c.placed ? '' : 'text-fg-muted'}`}>{where(c)}</span>
-            <span className="w-7 shrink-0 text-right text-[13px] font-semibold text-fg-muted">{c.setterName ? initialsOf(c.setterName) : ''}</span>
-          </>
-        );
-        return (
-          <li key={c.id} id={`climb-card-${c.id}`} data-climb-card={c.id} data-lit={(!picking && lit === c.id) || undefined} className={`flex h-[52px] scroll-mt-32 items-center ${!picking && lit === c.id ? 'bg-white/[0.06]' : ''}`}>
-            {onOpen ? (
-              <button type="button" aria-label={label} aria-pressed={picking ? on : undefined} onClick={() => onOpen(c.id)} className="vekt-glass-row flex h-full min-w-0 flex-1 cursor-pointer items-center gap-3 pl-4 text-left active:bg-white/[0.05]">
-                {body}
-              </button>
-            ) : (
-              <span className="flex h-full min-w-0 flex-1 items-center gap-3 pl-4">{body}</span>
-            )}
-            {picking ? (
-              <span className="grid w-12 shrink-0 place-items-center">
-                <Picked on={on} />
-              </span>
-            ) : onDone ? (
-              <button type="button" aria-label={`${nameOf(c)} complete`} aria-pressed={c.done} onClick={() => onDone(c.id)} className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full mr-0.5 active:bg-white/[0.08]">
-                <Tick c={c} size="row" />
-              </button>
-            ) : (
-              <span className="grid min-w-12 shrink-0 place-items-center pr-3">
-                <StatusMark c={c} />
-              </span>
-            )}
-          </li>
-        );
-      })}
-    </ul>
+    <div className="lg:max-w-2xl">
+      {gradeSections(climbs).map((g) => (
+        <GradeSection key={g.key} label={g.label} count={g.climbs.length}>
+          {g.climbs.map((c) => (
+            <ClimbRow key={c.id} c={c} onOpen={onOpen} onDone={onDone} pickLabel={pickLabel} picking={picking} on={picked?.has(c.id) ?? false} lit={lit === c.id} />
+          ))}
+        </GradeSection>
+      ))}
+    </div>
   );
 }
 
