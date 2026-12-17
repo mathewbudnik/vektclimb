@@ -1,6 +1,7 @@
 // The switch between the climber map and the setter tools, top left on both sides (owner, 2026-12-16: "if you're a
 // registered setter, there should just be a button on the front page ... in the top left corner, and for everyone else it
-// shouldn't exist"). It replaces digging for the Setter tools row in Settings, which stays as a second way in.
+// shouldn't exist"). It replaces digging for the Setter tools row in Settings, which stays as a second way in. The way back
+// is "Climber side" in the setter gym chip's menu (SetterShell, owner 2026-12-17: corner buttons).
 import { useNavigate } from '@tanstack/react-router';
 import { GlassButton } from '../design/GlassButton';
 import { RemixIcon } from '../design/remixIcons';
@@ -25,17 +26,6 @@ export function SetterSwitch() {
     >
       <RemixIcon name="hammer" className="size-5" />
       Setter
-    </GlassButton>
-  );
-}
-
-/** On the setter side: "Climber", back to the climber map. */
-export function ClimberSwitch() {
-  const navigate = useNavigate();
-  return (
-    <GlassButton shape="capsule" data-side-switch="climber" aria-label="Climber map" onClick={() => void navigate({ to: '/' })} className={pill}>
-      <RemixIcon name="map" className="size-5" />
-      Climber
     </GlassButton>
   );
 }
