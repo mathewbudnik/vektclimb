@@ -67,7 +67,7 @@ function SetPicker({ wall, shown, onPick }: { wall: { current: SetterSet | null;
   return (
     <label className="flex items-center gap-2 text-[15px] font-semibold">
       Set
-      <select className="min-h-11 rounded-full bg-white/[0.08] px-3 text-[15px] font-semibold" value={shown ?? ''} onChange={(e) => onPick(e.target.value || undefined)}>
+      <select className="min-h-11 rounded-full bg-white/[0.08] px-3 text-[16px] font-semibold" value={shown ?? ''} onChange={(e) => onPick(e.target.value || undefined)}>
         {options.map((o) => (
           <option key={o.id} value={o.id}>{o.label}</option>
         ))}
