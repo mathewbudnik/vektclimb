@@ -23,8 +23,8 @@ export const labelled = <T extends { e: { count: number; wallId: string } }>(zon
   ...(counts ? withClimbs(zones.filter(({ e }) => !reset.has(e.wallId))) : []),
 ];
 
-/** `names`: the wall names' boxes, which a count keeps clear of (countPlacement.ts). `counts` off: the coloured tops only (the opening view). */
-export function ZoneEdges({ payload, overlay, names = [], counts = true }: { payload: GymPayload; overlay: MapOverlay; names?: Box[]; counts?: boolean }) {
+/** `names`: the wall names' boxes, which a count keeps clear of (countPlacement.ts). `counts` off: the coloured tops only (the opening view). `focus`: the tapped zone; the other labels dim. */
+export function ZoneEdges({ payload, overlay, names = [], counts = true, focus = null }: { payload: GymPayload; overlay: MapOverlay; names?: Box[]; counts?: boolean; focus?: string | null }) {
   const edges = useMemo<ZoneEdge[]>(() => zoneEdges(payload.gym.slug as GymSlug, payload.walls, payload.climbs), [payload]);
   const { view, angle, level, turning, painted, size } = overlay;
   // A tap on a count closes in on its wall (data-zoom-wall; GymMap's onZoom), and carries its zone for the log flow.
@@ -60,7 +60,7 @@ export function ZoneEdges({ payload, overlay, names = [], counts = true }: { pay
           {...(reset.has(e.wallId) ? { 'data-zone-reset': e.wallId } : { 'data-zone-count': e.wallId })}
           aria-hidden="true"
           className="absolute -translate-x-1/2 -translate-y-1/2 text-[12px] leading-none font-semibold whitespace-nowrap tabular-nums"
-          style={{ left: at[0], top: at[1], color: reset.has(e.wallId) ? 'var(--fg-muted)' : e.colour, textShadow: HALO }}
+          style={{ left: at[0], top: at[1], color: reset.has(e.wallId) ? 'var(--fg-muted)' : e.colour, textShadow: HALO, opacity: focus && e.wallId !== focus ? 0.35 : 1, transition: 'opacity 200ms' }}
         >
           {reset.has(e.wallId) ? RESET : climbsText(e.count)}
           {zoneOf.get(e.wallId) && <span data-zoom-wall={e.wallId} data-count-zone={zoneOf.get(e.wallId)} className="pointer-events-auto absolute -inset-3.5 cursor-pointer" />}

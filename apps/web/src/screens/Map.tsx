@@ -29,7 +29,7 @@ import { MAP_FIRST_CROP, MAP_FIRST_PAINT, mapFirstOn } from '../map/mapFirst';
 import { PARKED } from '../parked';
 import { MapFirstHud } from '../map/MapFirstHud';
 import { SheetHost, useClimbTap } from '../mapfirst/SheetHost';
-import { MapFirstLayer } from '../map/MapFirstLayer';
+import { MapFirstLayer, climbsFrom } from '../map/MapFirstLayer';
 import { layerRows, useMapLayers } from '../map/useMapLayers';
 import { GRADES_AT, rowRuns, zoomFor } from '../map/rowLayout';
 import { GymSheet } from '../map/GymSheet';
@@ -442,8 +442,17 @@ export function MapScreen() {
   const [calm, setCalm] = useState(true);
   const [away, setAway] = useState(false);
   const calmTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const onMoving = useCallback((moving: boolean, isAway: boolean) => {
+  // A tapped zone is let go once the camera settles back out at the gym view, after it has been in close (a pinch out).
+  const focusLanded = useRef(false);
+  const onMoving = useCallback((moving: boolean, isAway: boolean, k?: number) => {
     clearTimeout(calmTimer.current);
+    if (k !== undefined && lastOverlay.current) {
+      if (k >= climbsFrom(lastOverlay.current.open)) focusLanded.current = true;
+      else if (focusLanded.current) {
+        focusLanded.current = false;
+        setFocusZone(null);
+      }
+    }
     if (moving) return setCalm(false);
     setAway(isAway);
     calmTimer.current = setTimeout(() => setCalm(true), 300);
@@ -468,6 +477,8 @@ export function MapScreen() {
     };
   }, [mapFirst, calm]);
   const [focusZone, setFocusZone] = useState<string | null>(null);
+  // Another gym lets go of the tapped zone: its id would dim the whole new map.
+  useEffect(() => setFocusZone(null), [slug]);
   // The mock-up's recentre button lets go of the tapped zone as it glides home (HalftoneMap.tsx onHome: setFocus(null)).
   const goHome = useCallback(() => {
     setFocusZone(null);
@@ -507,6 +518,7 @@ export function MapScreen() {
       if (kind === 'wall') {
         const runs = rowRuns(payload.walls, climbsByWall(payload.climbs), o.painted, o.angle, (c) => !shown || shown.has(c.id)).filter((r) => r.wallId === key);
         atLeast = Math.max(GRADES_AT, zoomFor(runs, o.angle) ?? GRADES_AT);
+        focusLanded.current = false;
         setFocusZone(key);
       } else setFocusZone(null);
       mapApi.current?.toWalls(walls, [14, 92, o.size[0] - 14, o.size[1] - 124], atLeast);
@@ -514,12 +526,22 @@ export function MapScreen() {
     [payload, slug, shown],
   );
   // Map-first: a tap on a wall does what the mock-up's does (HalftoneMap.tsx onTap, `goZone`): close in on that wall.
+  // A tap on the bare floor lets go of the tapped zone, and its neighbours' climbs come back.
   const tapWall = useCallback(
     (id: string | null) => {
       if (id) zoomTo('wall', id);
+      else setFocusZone(null);
     },
     [zoomTo],
   );
+  // Esc lets go of it too, once no sheet, zone card or menu is up (that Esc closes those first).
+  useEffect(() => {
+    if (!focusZone) return;
+    const onKey = (e: KeyboardEvent) =>
+      e.key === 'Escape' && !document.querySelector('[data-sheet], [data-zone-card], [data-menu-scrim]') && setFocusZone(null);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [focusZone]);
   // The same narrowing for the lists: the wall sheet and the walls list read these, so they agree with the chips.
   const shownClimbs = useMemo(() => (payload && shown ? payload.climbs.filter((c) => shown.has(c.id)) : payload?.climbs), [payload, shown]);
   // Done/total counts ignore the Unsent choice (it only decides what is listed), so they never read as nothing topped.
@@ -721,6 +743,7 @@ export function MapScreen() {
           api={mapApi}
           onMoving={mapFirst ? onMoving : undefined}
           onZoom={mapFirst ? zoomTo : undefined}
+          focusWallId={mapFirst ? focusZone : null}
           shown={shown}
           chipsOff={Boolean(tick || payoff)}
           flatWalls={!gameOn}

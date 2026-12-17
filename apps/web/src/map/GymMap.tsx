@@ -145,10 +145,12 @@ type Props = {
   zoneTops?: boolean;
   /** Map-first: a handle to glide the camera (home, or frame some walls: from lab/halftone-map/HtMap.tsx). */
   api?: Ref<MapApi>;
-  /** Map-first: the camera began to move (true) or settled (false). `away`: it settled somewhere other than the home view. */
-  onMoving?: (moving: boolean, away: boolean) => void;
+  /** Map-first: the camera began to move (true) or settled (false). `away`: it settled somewhere other than the home view; `k`: the zoom it settled at. */
+  onMoving?: (moving: boolean, away: boolean, k?: number) => void;
   /** Map-first: a wall's count or name (`wall`, a wall id) or a structure's name (`structure`, its name) was tapped, to close in on it. */
   onZoom?: (kind: 'wall' | 'structure', key: string) => void;
+  /** Map-first: the zone the climber tapped. It lifts as a selected wall does and the rest dim, with no sheet and no glide of its own. */
+  focusWallId?: string | null;
 };
 
 /** What the map-first screen can ask the camera to do. */
@@ -183,7 +185,8 @@ const TV_VIEWER: Viewer = { ...SIGNED_OUT, tv: true };
 
 /** Half degrees in a radian. */
 const HALF_DEGREES = 360 / Math.PI;
-const LIFT_PX = -6;
+/** How far a selected (or tapped) wall lifts on screen, px: what sits on it (its climb marks) lifts with it. */
+export const LIFT_PX = -6;
 const SHADOW: Pt = [4, 4];
 const CELL = 2;
 /** Clear space around a wall the camera glides to, px. */
@@ -415,7 +418,7 @@ export const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`
  * callout labels. Gestures move the layers with a CSS
  * transform (compositor only) and commit to the SVG when they end.
  */
-export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, onSelectClimb, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, pickedSent = false, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0, tools, keyExtra, sentIds, shown, chipsOff = false, flatWalls = false, zoneLines = false, hold: holdMenu, hotClimbId = null, overlay, rowMarks = false, bare = false, paint: onePaint, fill = false, crop = 1, quiet = false, zoneTops = false, api, onMoving, onZoom, onZone, freeArea = freeRect, coverFrac, still = false, openZone = null }: Props) {
+export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, onSelectClimb, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, pickedSent = false, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0, tools, keyExtra, sentIds, shown, chipsOff = false, flatWalls = false, zoneLines = false, hold: holdMenu, hotClimbId = null, overlay, rowMarks = false, bare = false, paint: onePaint, fill = false, crop = 1, quiet = false, zoneTops = false, api, onMoving, onZoom, onZone, freeArea = freeRect, coverFrac, still = false, openZone = null, focusWallId = null }: Props) {
   /** Framing keeps clear of the map's controls: at least the old 64 px, more when the controls run lower. */
   const top = Math.max(64, hudBottom + 8);
   const wide = useWide();
@@ -522,7 +525,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     // Every settle reports (a reduced-motion glide settles without ever moving); a move reports once.
     if (m && moving.current) return;
     moving.current = m;
-    onMovingRef.current?.(m, !m && view !== undefined && at !== undefined && awayRef.current(view, at));
+    onMovingRef.current?.(m, !m && view !== undefined && at !== undefined && awayRef.current(view, at), m ? undefined : view?.k);
   }, []);
 
   const draw = useCallback(() => {
@@ -833,20 +836,22 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
 
   // ----- selection: lift, shadow, wash -----
 
-  const [liftId, setLiftId] = useState<string | null>(selectedWallId);
+  /** The wall that lifts: the open one, else the map-first screen's tapped zone. */
+  const lifted = selectedWallId ?? focusWallId;
+  const [liftId, setLiftId] = useState<string | null>(lifted);
   // The view the map was drawn at when a wall was tapped: the tile shows once the glide draws a new one.
   const [tileFrom, setTileFrom] = useState<View | null>(null);
   const committedRef = useRef(committed);
   committedRef.current = committed;
   useEffect(() => {
-    if (selectedWallId) setLiftId(selectedWallId);
-  }, [selectedWallId]);
+    if (lifted) setLiftId(lifted);
+  }, [lifted]);
 
   useEffect(() => {
     const lift = liftRef.current;
     const shadow = shadowRef.current;
     if (!lift || !shadow) return;
-    const on = selectedWallId !== null;
+    const on = lifted !== null;
     gsap.killTweensOf([lift, shadow]);
 
     if (reduced) {
@@ -882,7 +887,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
       tl.kill();
       gsap.killTweensOf([lift, shadow]);
     };
-  }, [selectedWallId, reduced]);
+  }, [lifted, reduced]);
 
   /** The camera that frames these walls in the part of the map the sheet leaves free, at the current angle. */
   const frame = (list: GymWall[], rect: Box, atLeast = 0): Camera | null => {
@@ -1120,8 +1125,8 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
   const [hoverId, setHoverId] = useState<string | null>(null);
   const emphasis = useMemo(
     // The map-first screen (`quiet`) has no hover: the mock-up's walls stay as they are under a mouse.
-    () => emphasisFor(tv || quiet ? null : hoverId, selectedWallId, allWalls.map((w) => w.id), tv ? null : areaIds),
-    [tv, quiet, hoverId, selectedWallId, allWalls, areaIds],
+    () => emphasisFor(tv || quiet ? null : hoverId, lifted, allWalls.map((w) => w.id), tv ? null : areaIds),
+    [tv, quiet, hoverId, lifted, allWalls, areaIds],
   );
   const hover = useMemo(() => {
     if (quiet || !hoverId || hoverId === selectedWallId || tv || !committed) return null;
@@ -1324,7 +1329,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
               <MapPatterns k={k} />
               <PrintPatterns k={k} dots={view === 'individual'} />
               <g transform={transformOf(baseView ?? committed)}>
-                <FloorLayer floor={floor} lines={payload.gym.floorLines} walls={walls} emphasis={emphasis} dimmed={selectedWallId !== null || areaIds !== null} areaDim={selectedWallId === null && areaIds !== null} zoneInk={zoneInk} fills={fills} pads={fills ? payload.gym.pads : undefined} k={k} blank={!tv && view === 'individual'} angle={angle} liveRef={floorLive} zones={zones} plain={flatWalls} hybrid={bare} />
+                <FloorLayer floor={floor} lines={payload.gym.floorLines} walls={walls} emphasis={emphasis} dimmed={lifted !== null || areaIds !== null} areaDim={lifted === null && areaIds !== null} zoneInk={zoneInk} fills={fills} pads={fills ? payload.gym.pads : undefined} k={k} blank={!tv && view === 'individual'} angle={angle} liveRef={floorLive} zones={zones} plain={flatWalls} hybrid={bare} />
                 {rx.wave && <WaveRings wave={rx.wave} angle={angle} />}
                 <g data-walls style={{ opacity: `calc(${stale ? 0.45 : 1} * var(--load, 1))`, transition: reduced ? 'none' : 'opacity 150ms' }}>
                 {walls.map((w) => (
@@ -1337,8 +1342,8 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
                     layer={layerFor(w.id)}
                     mode="base"
                     emphasis={emphasis.get(w.id)}
-                    dimmed={selectedWallId !== null || areaIds !== null}
-                    areaDim={selectedWallId === null && areaIds !== null}
+                    dimmed={lifted !== null || areaIds !== null}
+                    areaDim={lifted === null && areaIds !== null}
                     pickedClimbId={w.id === selectedWallId ? pickedClimbId : null}
                     flipSeq={flipSeqOf(layerFor(w.id)?.key ?? '')}
                     quietFlip={Date.now() - (reactedAt.current.get(layerFor(w.id)?.key ?? '') ?? 0) < 10_000}

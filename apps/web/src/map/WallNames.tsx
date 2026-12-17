@@ -87,8 +87,8 @@ export type NameLabel = { key: string; wallId: string | null; name: string; at: 
 /** A name's tap area on screen (the text, its padding and the 32 px minimum height), for what has to keep clear of it (the zone counts). */
 export const nameBox = (l: NameLabel): Box => [l.at[0] - labelWidth(l.name) / 2, l.at[1] - 16, l.at[0] + labelWidth(l.name) / 2, l.at[1] + 16];
 
-/** The names that fit, where they go. */
-export function useWallLabels({ payload, overlay, layout }: { payload: GymPayload; overlay: MapOverlay; layout?: RowLayout | null }): NameLabel[] {
+/** The names that fit, where they go. `focus`: the tapped zone, whose name is placed first. */
+export function useWallLabels({ payload, overlay, layout, focus = null }: { payload: GymPayload; overlay: MapOverlay; layout?: RowLayout | null; focus?: string | null }): NameLabel[] {
   const { view, size, level, painted } = overlay;
   const slug = payload.gym.slug as GymSlug;
   const structure = useMemo(() => new Map(payload.walls.map((w) => [w.id, structureOf(slug, plasticName(w.name)).name])), [payload, slug]);
@@ -103,7 +103,9 @@ export function useWallLabels({ payload, overlay, layout }: { payload: GymPayloa
   return useMemo<NameLabel[]>(() => {
     // In the payload's order, as the lab walks them (the paint order puts the far walls first, which names a different set).
     const order = new Map(payload.walls.map((w, i) => [w.id, i]));
-    const walls: GymWall[] = painted.map((p) => p.wall).sort((a, b) => order.get(a.id)! - order.get(b.id)!);
+    // A tapped zone goes first, so its own name is never the one left out.
+    const rank = (w: GymWall) => (w.id === focus ? -1 : order.get(w.id)!);
+    const walls: GymWall[] = painted.map((p) => p.wall).sort((a, b) => rank(a) - rank(b));
     const box = (b: Box): Box => [...toScreen(view, [b[0], b[1]]), ...toScreen(view, [b[2], b[3]])] as Box;
     const onScreen = (b: Box) => b[2] > 20 && b[0] < size[0] - 20 && b[3] > 100 && b[1] < size[1] - 110;
     // Close in, the climbs' marks (lab: hx = 0.78 d + 4, a few px above and below) are kept clear too.
@@ -139,10 +141,13 @@ export function useWallLabels({ payload, overlay, layout }: { payload: GymPayloa
       taken.push(mine);
       return [{ key, wallId: pieces ? key : null, name, at }];
     });
-  }, [pieces, payload, painted, view, size, structure, count, layout]);
+  }, [pieces, payload, painted, view, size, structure, count, layout, focus]);
 }
 
-export function WallNames({ overlay, labels }: { overlay: MapOverlay; labels: NameLabel[] }) {
+/** Opacity of the other names while a zone is tapped: they step back with their walls. */
+const DIM = 0.35;
+
+export function WallNames({ overlay, labels, focus = null }: { overlay: MapOverlay; labels: NameLabel[]; focus?: string | null }) {
   const { level, turning } = overlay;
   if (turning) return null;
   return (
@@ -156,7 +161,8 @@ export function WallNames({ overlay, labels }: { overlay: MapOverlay; labels: Na
           data-zoom-structure={l.wallId ? undefined : l.name}
           aria-hidden="true"
           className="pointer-events-auto absolute cursor-pointer flex min-h-8 -translate-x-1/2 -translate-y-1/2 items-center px-1.5 text-[12px] leading-none font-semibold whitespace-nowrap"
-          style={{ left: l.at[0], top: l.at[1], color: INK, textShadow: HALO, zIndex: 5 }}
+          data-focused={focus && l.wallId === focus ? '' : undefined}
+          style={{ left: l.at[0], top: l.at[1], color: INK, textShadow: HALO, zIndex: 5, opacity: focus && l.wallId !== focus ? DIM : 1, transition: 'opacity 200ms' }}
         >
           {l.name}
         </div>
