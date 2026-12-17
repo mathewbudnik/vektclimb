@@ -55,20 +55,29 @@ export function sectionsOf(w: DayWall, spots: Spot[]): { n: number; holder: stri
   return out;
 }
 
-/** The pool slot an empty spot takes when it is painted: the first planned at that grade, else the easiest left. */
-export const slotFor = (w: DayWall, grade: number | null): SetterClimb | undefined => {
-  const pool = poolOf(w);
+/** The pool slot an empty spot takes when it is painted: the first planned at that grade, else the easiest left; never one in `skip` (lost to another setter). */
+export const slotFor = (w: DayWall, grade: number | null, skip: ReadonlySet<string> = new Set()): SetterClimb | undefined => {
+  const pool = poolOf(w).filter((c) => !skip.has(c.id));
   return pool.find((c) => c.grade === grade) ?? pool[0];
 };
 
 /** Whether any boulder in stretch `n` of the wall is marked finished: such a section is never given back. */
 export const finishedIn = (w: DayWall, n: number): boolean => live(w).some((c) => c.stretch === n && c.status >= SETTER_STATUS.COMPLETE);
 
-/** The sections `me` holds today, on any wall still being set, that go back when they take `keep`: those with nothing finished. */
-export function toGiveBack(day: Pick<SetterDay, 'walls'>, me: string, keep: { wallId: string; n: number }): { setId: string; n: number }[] {
+/** How many boulders are placed in stretch `n` of the wall, finished or not. */
+export const placedIn = (w: DayWall, n: number): number => live(w).filter((c) => c.stretch === n).length;
+
+/**
+ * The sections `me` holds today, on any wall still being set, that go back when they take `keep`: only empty ones. A
+ * section with a boulder placed in it, finished or not, is never given back on its own (owner report 2026-12-17), nor one
+ * in `drafted` (`wallId|n`: a grade tapped there and not written yet).
+ */
+export function toGiveBack(day: Pick<SetterDay, 'walls'>, me: string, keep: { wallId: string; n: number }, drafted: ReadonlySet<string> = new Set()): { setId: string; n: number }[] {
   return day.walls.flatMap((w) =>
     w.set?.status === 'pending'
-      ? w.stretches.filter((s) => s.staffId === me && !(w.id === keep.wallId && s.n === keep.n) && !finishedIn(w, s.n)).map((s) => ({ setId: w.set!.id, n: s.n }))
+      ? w.stretches
+          .filter((s) => s.staffId === me && !(w.id === keep.wallId && s.n === keep.n) && placedIn(w, s.n) === 0 && !drafted.has(`${w.id}|${s.n}`))
+          .map((s) => ({ setId: w.set!.id, n: s.n }))
       : [],
   );
 }
