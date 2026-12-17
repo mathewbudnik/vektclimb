@@ -3,7 +3,7 @@
 // `SessionView` is router-free (tests render it with the query seeded); `SessionScreen` is the route.
 import { Link, useParams, useRouter, useSearch } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import type { SessionDetail } from '@vekt/shared';
+import { holdFill, type SessionDetail } from '@vekt/shared';
 import { BetaPlayer } from '../beta/BetaPlayer';
 import { useBetaStatus } from '../beta/useBeta';
 import { HeartRateRow } from '../health/HeartRateRow';
@@ -11,12 +11,13 @@ import { useRef, useState, type ReactNode } from 'react';
 import { Frame } from '../design/Frame';
 import { RemixIcon } from '../design/remixIcons';
 import { useSheet } from '../design/sheetContext';
-import { HOLD_HEX, PostMenu, privateNote, sessionTitle, shareTitle } from '../feed/cards/SessionCard';
+import { PostMenu, privateNote, sessionTitle, shareTitle } from '../feed/cards/SessionCard';
 import { Avatar, GYM_TZ, Header, PersonAvatarLink, PersonName, Stats, gymName, inkOf, quiet } from '../feed/cards/parts';
 import { RespectBar, sessionRespectCache } from '../feed/Respect';
 import { sessionPath } from '../feed/share';
 import { ShareNote, useShare } from '../feed/ShareNote';
 import { WallDrawing } from '../feed/WallDrawing';
+import { holdHex } from '../feed/glass/feedItems';
 import { useGameOn } from '../gym/useGameOn';
 import { PersonMenu } from '../safety/PersonMenu';
 import { useMe } from '../session';
@@ -127,7 +128,7 @@ function SprayClimbRow({ c, problemId, available, go }: { c: SessionDetail['clim
 }
 
 function ClimbRow({ c, menu }: { c: SessionDetail['climbs'][number]; menu?: Menu }) {
-  const hex = c.holdHex ?? HOLD_HEX[c.hold] ?? 'transparent';
+  const hex = holdFill(c.holdHex ?? holdHex(c.hold)) ?? 'transparent';
   // A game-off send is a plain send: the game is off at that gym, so nothing was missed.
   const missed = !c.scored && c.reason !== 'game_off';
   const right = missed && c.reason ? `Not scored: ${NOT_SCORED[c.reason]}` : missed ? 'Not scored' : climbTryNote(c);

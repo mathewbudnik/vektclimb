@@ -1,6 +1,7 @@
 // The after-logging sheet's facts as label-and-value rows (owner, 2026-12-03; mock art/mockups/payoff-sheet.html,
 // "Indigo only"): the head names the piece and what happened to it, a line lists the sends, then one hairline
 // row per fact. Indigo is the only accent.
+import { holdFill } from '@vekt/shared';
 import { animate } from 'motion/react';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { TakeStatus } from './takeLine';
@@ -81,7 +82,7 @@ export function SendsLine({ sends, count }: { sends: { grade: string; flash: boo
       <p className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-[22px] leading-tight font-semibold tabular-nums">
         {sends.slice(0, SHOWN_SENDS).map((s, i) => (
           <span key={i} className="inline-flex items-center gap-2">
-            {s.hex && <span data-send-hold aria-hidden="true" className="size-3 shrink-0 rounded-full ring-[1.5px] ring-hair-strong" style={{ background: s.hex }} />}
+            {s.hex && <span data-send-hold aria-hidden="true" className="size-3 shrink-0 rounded-full ring-[1.5px] ring-hair-strong" style={{ background: holdFill(s.hex) ?? s.hex }} />}
             <span>
               {s.grade || 'Ungraded'}
               {one && s.hold ? ` ${s.hold}` : ''}

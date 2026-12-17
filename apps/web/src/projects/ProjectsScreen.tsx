@@ -1,7 +1,7 @@
 // Projects (from You): the climbs you marked as projects, open ones then sent ones, private to you.
 // Strava's plain list: a stats row, then hairline rows; a row opens its wall on the map.
 import { Link, useRouter } from '@tanstack/react-router';
-import { gymInfo, type ProjectRow } from '@vekt/shared';
+import { gymInfo, holdFill, type ProjectRow } from '@vekt/shared';
 import type { ReactNode } from 'react';
 import { Frame } from '../design/Frame';
 import { RemixIcon } from '../design/remixIcons';
@@ -62,7 +62,7 @@ function ProjectLine({ row, meta, right, sub }: { row: ProjectRow; meta: string;
         }}
         className="vekt-press flex min-h-14 items-center gap-3 py-2.5"
       >
-        <span aria-hidden="true" className="size-3 shrink-0 rounded-full ring-[1.5px] ring-hair-strong" style={{ background: row.holdColor }} />
+        <span aria-hidden="true" className="size-3 shrink-0 rounded-full ring-[1.5px] ring-hair-strong" style={{ background: holdFill(row.holdColor) ?? row.holdColor }} />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-[16px] font-semibold">
             {row.grade} {row.hold}

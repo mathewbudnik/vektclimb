@@ -1,8 +1,7 @@
 // The glass feed (map-first FeedSheet, 2026-12-14): which feed cards it shows, how they group by day, and the words on
 // its rows. Pure, so the rules are tested without a browser.
-import type { FeedCard, FeedPerson, MilestoneCard, SessionCard, TogetherCard } from '@vekt/shared';
+import { HOLD_PAINT, holdFamilyNamed, type FeedCard, type FeedPerson, type MilestoneCard, type SessionCard, type TogetherCard } from '@vekt/shared';
 import { PARKED } from '../../parked';
-import { HOLD_HEX } from '../cards/SessionCard';
 import { dayKey, when } from '../time';
 
 export type GlassCard = SessionCard | TogetherCard | MilestoneCard;
@@ -64,11 +63,12 @@ export const commentsLine = (n: number): string | null => (n > 0 ? plural(n, 'co
 /** "3 congratulated", or null with none. */
 export const congratsLine = (n: number): string | null => (n > 0 ? `${n} congratulated` : null);
 
-/** A hold colour as a hex: a hex as it is, a hold name through Plastic's table (HOLD_HEX), else null (no colour to show). */
+/** A hold colour as a hex: a hex as it is, a hold name ("Pink") as its family's paint, else null (no colour to show). */
 export function holdHex(colour: string | null | undefined): string | null {
   if (!colour) return null;
   const c = colour.trim();
   if (/^#[0-9a-f]{6}$/i.test(c)) return c;
   if (/^[0-9a-f]{6}$/i.test(c)) return `#${c}`;
-  return HOLD_HEX[c] ?? null;
+  const family = holdFamilyNamed(c);
+  return family ? HOLD_PAINT[family].fill : null;
 }

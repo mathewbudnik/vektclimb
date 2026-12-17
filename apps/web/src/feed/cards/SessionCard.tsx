@@ -2,7 +2,7 @@
 // three stats, the walls taken in the climber's ink, grades with hold-colour dots, then Respect, Comment and Share.
 // Tapping the title, stats, drawing or grades opens the session page. A ⋯ menu keeps your own session private, or unfollows.
 import { useQueryClient } from '@tanstack/react-query';
-import type { SessionCard as SessionCardData } from '@vekt/shared';
+import { holdFill, type SessionCard as SessionCardData } from '@vekt/shared';
 import { useEffect, useRef, useState } from 'react';
 import { RemixIcon } from '../../design/remixIcons';
 import { useGameOn } from '../../gym/useGameOn';
@@ -11,21 +11,8 @@ import { RespectBar, feedRespectCache } from '../Respect';
 import { sessionPath } from '../share';
 import { ShareNote, useShare } from '../ShareNote';
 import { WallDrawing } from '../WallDrawing';
+import { holdHex } from '../glass/feedItems';
 import { FollowButton, Stats, Who, card as cardClass, gymName, inkOf, list, num, quiet, title, weekday, type CardProps } from './parts';
-
-/** Plastic's hold colours, as `holdName` names them (packages/shared/src/holdName.ts). Hold data, not theme. */
-export const HOLD_HEX: Record<string, string> = {
-  Red: '#FC0D1B',
-  Orange: '#FD9827',
-  Yellow: '#FFFD38',
-  Green: '#389867',
-  Blue: '#376BFB',
-  Purple: '#7F0F7E',
-  Pink: '#FC28FC',
-  Black: '#000000',
-  White: '#FFFFFF',
-  Grey: '#808080',
-};
 
 export const PRIVATE_NOTE = 'Hidden from the feed. Walls you take still show your name.';
 /** With the game off there are no walls to take, so the note says only what privacy does. */
@@ -56,7 +43,7 @@ function Grades({ grades, more }: { grades: SessionCardData['grades']; more: num
         <span key={i} data-grade-chip={g.grade} data-grade={g.grade} className={`${num} inline-flex items-center gap-1`}>
           <span
             className="size-2 rounded-full ring-1 ring-fg/35"
-            style={{ background: (g.hold && HOLD_HEX[g.hold]) || 'transparent' }}
+            style={{ background: holdFill(holdHex(g.hold)) ?? 'transparent' }}
             aria-hidden="true"
           />
           {g.grade}

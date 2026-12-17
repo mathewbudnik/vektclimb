@@ -3,7 +3,7 @@
 // ripples out to the other walls. Only transforms, opacity and the band's `points` move, and every
 // layer returns to its exact resting value, so the end state is a fresh render plus the band.
 import type { Face } from '@vekt/geometry';
-import type { LayerStateDTO } from '@vekt/shared';
+import { holdFill, type LayerStateDTO } from '@vekt/shared';
 import gsap from 'gsap';
 import type { Viewer } from './print';
 import type { Pt } from './model';
@@ -253,7 +253,7 @@ export function buildLogTimeline(a: LogArgs): gsap.core.Timeline {
   if (a.rings) {
     const { lead, trail, origin: o } = a.rings;
     origin([lead, trail], o);
-    attr(trail as Element, 'stroke', a.holdColor);
+    attr(trail as Element, 'stroke', holdFill(a.holdColor) ?? a.holdColor);
     const end = 0.4 * Math.exp(-R / 520);
     const ring = (el: SVGElement, to: number) =>
       tl.fromTo(el, { scaleX: 0, scaleY: 0, opacity: 1 }, { scaleX: to, scaleY: to, opacity: end, duration: WAVE_S, ease: 'power2.out', immediateRender: false }, T.wave);

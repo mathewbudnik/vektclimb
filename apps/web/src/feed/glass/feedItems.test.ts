@@ -1,4 +1,4 @@
-import type { FeedCard, FeedPerson, MilestoneCard, SessionCard, TogetherCard } from '@vekt/shared';
+import { HOLD_PAINT, type FeedCard, type FeedPerson, type MilestoneCard, type SessionCard, type TogetherCard } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
 import { byDay, commentsLine, congratsLine, dayLabel, glassCards, holdHex, rowTime, sendsLine } from './feedItems';
 
@@ -114,7 +114,7 @@ describe('words', () => {
   it('reads a hold colour from a hex or a hold name', () => {
     expect(holdHex('#376bfb')).toBe('#376bfb');
     expect(holdHex('376BFB')).toBe('#376BFB');
-    expect(holdHex('Pink')).toBe('#FC28FC');
+    expect(holdHex('Pink')).toBe(HOLD_PAINT.pink.fill);
     expect(holdHex('Mauve')).toBeNull();
     expect(holdHex(null)).toBeNull();
   });

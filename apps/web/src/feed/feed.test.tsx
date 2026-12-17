@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider, type InfiniteData } from '@tanstack/react-query';
-import type { FeedPerson, FeedResponse, MilestoneCard as MilestoneCardData, SessionCard as SessionCardData, SessionDetail, TogetherCard as TogetherCardData } from '@vekt/shared';
+import { HOLD_PAINT, type FeedPerson, type FeedResponse, type MilestoneCard as MilestoneCardData, type SessionCard as SessionCardData, type SessionDetail, type TogetherCard as TogetherCardData } from '@vekt/shared';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -94,7 +94,7 @@ describe('SessionCard', () => {
     const html = card(session());
     expect([...html.matchAll(/data-grade="([^"]+)"/g)].map((m) => m[1])).toEqual(['V5', 'V4', 'V3']);
     for (const m of html.matchAll(/<span[^>]*data-grade-chip[^>]*>/g)) expect(m[0]).not.toMatch(/border/);
-    expect(html).toContain('background:#FC28FC'); // Pink
+    expect(html).toContain(`background:${HOLD_PAINT.pink.fill}`); // Pink, as the map paints it
   });
 
   it('counts the grades past eight as "+n"', () => {

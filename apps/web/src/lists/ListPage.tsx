@@ -3,7 +3,7 @@
 // Retired climbs stay on the list and say so. Game-free. `ListView` is router-free (tests render it).
 import { useQueryClient } from '@tanstack/react-query';
 import { useParams, useRouter } from '@tanstack/react-router';
-import { gymInfo, holdName, isGymSlug, type ListItem, type ListPage as ListData } from '@vekt/shared';
+import { gymInfo, holdFill, holdName, isGymSlug, type ListItem, type ListPage as ListData } from '@vekt/shared';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { dotColours } from '../climb/ClimbScreen';
 import { Frame } from '../design/Frame';
@@ -53,7 +53,7 @@ function Row({ item, manyGyms, own, go, onRemove }: { item: ListItem; manyGyms: 
       <A href={`/climb/${encodeURIComponent(item.climbId)}`} go={go} className={`vekt-press flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2.5 ${FOCUS}`}>
         <span className="flex shrink-0 -space-x-1.5" aria-hidden="true">
           {dotColours(item.holdColor, item.holdColor2).map((hex) => (
-            <span key={hex} data-hold-dot className="size-5 rounded-full ring-1 ring-fg/50" style={{ backgroundColor: hex }} />
+            <span key={hex} data-hold-dot className="size-5 rounded-full ring-1 ring-fg/50" style={{ backgroundColor: holdFill(hex) ?? hex }} />
           ))}
         </span>
         <span className="flex min-w-0 flex-col">

@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRoute, createRouter } from '@tanstack/react-router';
-import { DEFAULT_GYM, type FeedPerson, type Me, type SessionComment, type SessionDetail } from '@vekt/shared';
+import { DEFAULT_GYM, HOLD_PAINT, type FeedPerson, type Me, type SessionComment, type SessionDetail } from '@vekt/shared';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PRIVATE_NOTE } from '../feed/cards/SessionCard';
@@ -101,8 +101,8 @@ describe('SessionView', () => {
       expect(t).toContain(`${label} ${value}`);
     expect(t).toContain('2 climbs');
     expect([...html.matchAll(/data-session-climb="([^"]+)"/g)].map((m) => m[1])).toEqual(['a1', 'a2']);
-    expect(html).toContain('background:#7F0F7E'); // the climb's own hold colour
-    expect(html).toContain('background:#FC0D1B'); // no holdHex: Red from the hold name
+    expect(html).toContain(`background:${HOLD_PAINT.purple.fill}`); // the climb's own hold colour, as the map paints it
+    expect(html).toContain(`background:${HOLD_PAINT.red.fill}`); // no holdHex: Red from the hold name
     expect(t).toContain('Comp Wall 15 , purple Flash');
     expect(t).toContain('2 comments');
     expect(t).toContain('That Comp Wall 15 heel is brutal. Nice.');

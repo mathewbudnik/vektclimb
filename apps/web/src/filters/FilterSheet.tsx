@@ -1,6 +1,6 @@
 // The map's Filters: a bottom sheet over the map, and the tool button that opens it.
 import { useEffect, useMemo, useRef } from 'react';
-import { STYLE_IDS, gradeLabelOf, holdName, type GymClimb, type StyleId } from '@vekt/shared';
+import { STYLE_IDS, gradeLabelOf, holdFill, holdName, type GymClimb, type StyleId } from '@vekt/shared';
 import { Segmented } from '../design/Segmented';
 import { skillLabel } from '../log/tags';
 import { ToolButton } from '../map/ToolButton';
@@ -138,7 +138,7 @@ export function FilterSheet({ filter, base = filter, climbs, signedIn, sent, onC
             const on = filter.colors.includes(name);
             return (
               <button key={name} type="button" aria-pressed={on} onClick={() => set({ colors: toggle(base.colors, name) })} className={chip(on)}>
-                <span aria-hidden="true" className="size-4 rounded-full ring-1 ring-hair-strong" style={{ background: hex }} />
+                <span aria-hidden="true" className="size-4 rounded-full ring-1 ring-hair-strong" style={{ background: holdFill(hex) ?? hex }} />
                 {name}
               </button>
             );

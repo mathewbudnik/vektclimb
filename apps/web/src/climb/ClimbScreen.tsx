@@ -5,7 +5,7 @@
 // shows. `ClimbView` is route-free (tests render it with the data mocked); `ClimbScreen` is the route.
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useRouter, useRouterState } from '@tanstack/react-router';
-import { gradeLabelOf, holdName, isGymSlug, sessionId, type ClimbPage, type GymPayload, type GymSlug, type Sessions } from '@vekt/shared';
+import { gradeLabelOf, holdFill, holdName, isGymSlug, sessionId, type ClimbPage, type GymPayload, type GymSlug, type Sessions } from '@vekt/shared';
 import { useEffect, useState, type ReactNode } from 'react';
 import { dayFor, earliestDay, gymToday } from '../log/checkIn';
 import { saveNote } from '../log/NoteStep';
@@ -126,7 +126,7 @@ function Head({ c, p }: { c: Facts; p: ClimbPage | null }) {
       <h2 className="mt-1 flex items-center gap-2.5 text-[26px] leading-tight font-semibold uppercase">
         <span className="flex shrink-0 -space-x-1.5" aria-hidden="true">
           {dotColours(c.holdColor, c.holdColor2).map((hex) => (
-            <span key={hex} data-hold-dot className="size-5 rounded-full ring-1 ring-fg/50" style={{ backgroundColor: hex }} />
+            <span key={hex} data-hold-dot className="size-5 rounded-full ring-1 ring-fg/50" style={{ backgroundColor: holdFill(hex) ?? hex }} />
           ))}
         </span>
         <span className="truncate">{[holdName(c.holdColor), c.grade].filter(Boolean).join(' ')}</span>
