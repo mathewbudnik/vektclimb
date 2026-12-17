@@ -677,7 +677,8 @@ function LitFaces({ o, litIds, dim, selectedWallId }: { o: MapOverlay; litIds: R
   return (
     <svg aria-hidden="true" data-picked-wall={selectedWallId ?? undefined} className="pointer-events-none absolute inset-0 size-full overflow-visible">
       <g ref={screen} data-lit-screen fill="#121214" fillOpacity={dim} />
-      <g ref={lit} fill={NAME_INK} stroke={NAME_INK} strokeWidth={2} strokeLinejoin="round" />
+      {/* A light wash only: no white edge round the lit wall (owner 2026-12-17: it read as the rejected selection box); its own top line keeps its colour. */}
+      <g ref={lit} fill={NAME_INK} />
     </svg>
   );
 }
@@ -766,8 +767,8 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
     return (
       <>
         {anyLit && <LitFaces o={o} litIds={litIds} dim={dim} selectedWallId={selectedWallId} />}
-        {/* On the map board an opened wall's sections carry its labels: its own name steps aside for them. */}
-        {layout.labels.filter((l) => !(nameTag && l.id === selectedWallId)).map(({ id, at, lines, short }) => {
+        {/* On the map board an opened wall needs no names: its chip in the corner says which it is (owner 2026-12-17). */}
+        {layout.labels.filter(() => !(nameTag && selectedWallId)).map(({ id, at, lines, short }) => {
           const wall = byId.get(id)!;
           const age = wall.setDate == null ? null : Math.max(0, Math.floor((now - wall.setDate) / DAY));
           const on = picked?.has(id) ?? false;

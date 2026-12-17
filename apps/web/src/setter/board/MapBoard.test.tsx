@@ -302,8 +302,9 @@ describe('the map board', () => {
   } as unknown as SetterDay;
   const floor = { walls: [{ id: 'a', name: 'Zone 7', polyline: LINE, parts: null, labelAt: [0, 0] }], floorLines: [] } as unknown as SetterFloor;
   const out = renderToStaticMarkup(<MapBoard slug="sst" day={day} floor={floor} />);
-  it('draws every boulder on the wall line, each as a pill: no dashed box, no small square, nothing faded', () => {
-    expect(out.match(/data-spot="/g)).toHaveLength(8);
+  it('draws the placed boulders and only your next empty place, each as a pill: no rows of empty boxes, no dashed box, nothing faded', () => {
+    // Placed: a|0|0 and a|0|1 (yours); a|0|2 is your next place to fill; your a|0|3 and Jo's empty a|1|* stay off the wall.
+    expect([...out.matchAll(/data-spot="([^"]+)"/g)].map((m) => m[1])).toEqual(['a|0|0', 'a|0|1', 'a|0|2']);
     expect(out).not.toMatch(/data-spot="[^>]*dashed/);
     expect(out).not.toContain('data-spot-small');
     expect(out).not.toMatch(/data-spot="[^>]*opacity:0\.4/);
@@ -311,7 +312,7 @@ describe('the map board', () => {
   });
   it('anchors each boulder to its plan point, moved by translate (its transform is its own scale), so it turns with the map', () => {
     const chips = [...out.matchAll(/<div[^>]*data-spot="[^"]*"[^>]*>/g)].map((m) => m[0]);
-    expect(chips).toHaveLength(8);
+    expect(chips).toHaveLength(3);
     for (const c of chips) {
       expect(c).toMatch(/data-live-at="-?[\d.e-]+ -?[\d.e-]+ -?[\d.e-]+"/);
       expect(c).toContain('data-live-prop="translate"');

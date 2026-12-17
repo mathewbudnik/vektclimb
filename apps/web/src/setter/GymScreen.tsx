@@ -445,6 +445,8 @@ export function GymScreen() {
                 selectedWallId={selected}
                 ageToneOf={ageToneOf}
                 cornerTop={cornerTop + 56}
+                // A picked wall framed clear of the gym chip and its own chip, top left, and of the Filter stack.
+                wallInset={[16, cornerTop + 106, 72, 24]}
                 className="min-h-[320px] flex-1"
               />
             )}
