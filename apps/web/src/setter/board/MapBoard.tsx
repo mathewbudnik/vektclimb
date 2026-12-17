@@ -266,6 +266,30 @@ export function chipsDrawn(heights: number[], opened: boolean): boolean[] {
   return opened || fits.every(Boolean) ? fits : fits.map(() => false);
 }
 
+/** The room each chip has on screen: the gap to its nearest neighbour on the same wall, along the row (`points` in wall order). */
+export function chipRoom(points: { k: string; wallId: string; x: number; y: number }[]): Map<string, number> {
+  const room = new Map<string, number>();
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = [points[i - 1]!, points[i]!];
+    if (a.wallId !== b.wallId) continue;
+    const gap = Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y) * (SPOT_W / SPOT_H));
+    for (const k of [a.k, b.k]) room.set(k, Math.min(room.get(k) ?? Infinity, gap));
+  }
+  return room;
+}
+
+/**
+ * A chip's size on screen, as big as its `room` allows. `full`: the selected chip or the one held up, always full size.
+ * `kept`: a placed boulder (or a refused pick) on an opened wall, which never drops out at any zoom: a chip that disappears
+ * looks like a deleted boulder (owner 2026-12-17). Squeezed, it is drawn at the smallest readable size, over its neighbours.
+ */
+export function chipSize(room: number, full: boolean, kept: boolean): [number, number] {
+  const w = full ? SPOT_W : Math.max(0, Math.min(SPOT_W, Math.floor(room - 3)));
+  if (w >= SPOT_W) return [SPOT_W, SPOT_H];
+  const h = Math.round(w / 1.55);
+  return kept && h < PILL_MIN_H ? [CHIP, PILL_MIN_H] : [w, h];
+}
+
 /** A pill's face: the hold colour with its grade; a grade with no colour yet, light grey; nothing yet, a quiet empty pill (no text). */
 export function pillFace(hex: string | null, grade: number | null): { background: string; ink: string; edge: string | null; text: string | null } {
   const text = grade == null ? null : `V${grade}`;
@@ -806,18 +830,12 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay, onPlanDay 
       }
     }
     // Each chip as big as the room to its neighbours on the wall allows, so grades read wherever the wall is close enough.
-    const room = new Map<string, number>();
-    for (let i = 1; i < placed.length; i++) {
-      const [a, b] = [placed[i - 1]!, placed[i]!];
-      if (a.s.wallId !== b.s.wallId) continue;
-      const gap = Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y) * (SPOT_W / SPOT_H));
-      for (const k of [spotKey(a.s), spotKey(b.s)]) room.set(k, Math.min(room.get(k) ?? Infinity, gap));
-    }
+    const room = chipRoom(placed.map(({ s, x, y }) => ({ k: spotKey(s), wallId: s.wallId, x, y })));
     const sizeOf = (s: Spot): [number, number] => {
       const k = spotKey(s);
-      // The selected chip, and the one held up to swap (its selection drops when it lifts), keep their full size.
-      const w = k === selKey || k === lift.lifted ? SPOT_W : Math.max(0, Math.min(SPOT_W, Math.floor((room.get(k) ?? Infinity) - 3)));
-      return w >= SPOT_W ? [SPOT_W, SPOT_H] : [w, Math.round(w / 1.55)];
+      // The selected chip, and the one held up to swap (its selection drops when it lifts), keep their full size; a placed
+      // boulder or a refused pick on an opened wall is never squeezed out (chipSize).
+      return chipSize(room.get(k) ?? Infinity, k === selKey || k === lift.lifted, opened(s.wallId) && (!!s.climb || !!local[k]?.failed));
     };
     // Placed boulders draw; an empty place only when it is the next one to fill in a section you hold, or one you are
     // working on. No rows of empty boxes (owner 2026-12-17): "0 of 15 placed" on the wall chip says what is left.

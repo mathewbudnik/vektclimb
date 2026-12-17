@@ -5,7 +5,7 @@ import { projector } from '@vekt/geometry';
 import type { SetterClimb, SetterColor, SetterDay, SetterFloor } from '@vekt/shared';
 import { SetterError } from '../api';
 import { NotReadyError } from '../apiPublish';
-import { MapBoard, PILL_MIN_H, chipsDrawn, commit, holdsFinished, pinText, pressPublish, publishPillFor, publishAsk, frameOf, newChain, nextSpot, runPair, runTicket, sectionMarks, selectionOn, settleLocal, shownOf, swappableOn, pillFace, ticketFor, wallsText, headLine, type Local } from './MapBoard';
+import { MapBoard, PILL_MIN_H, chipRoom, chipSize, chipsDrawn, commit, holdsFinished, pinText, pressPublish, publishPillFor, publishAsk, frameOf, newChain, nextSpot, runPair, runTicket, sectionMarks, selectionOn, settleLocal, shownOf, swappableOn, pillFace, ticketFor, wallsText, headLine, type Local } from './MapBoard';
 import { sectionsOf, spotKey, spotsOf, type Spot } from './mapSpots';
 
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn(), cancelQueries: vi.fn(), setQueryData: vi.fn(), getQueryData: vi.fn() }) }));
@@ -351,6 +351,25 @@ describe('a chip', () => {
   });
   it('on the opened wall, draws each one that fits and leaves out a squeezed one', () => {
     expect(chipsDrawn([20, 9, 20], true)).toEqual([true, false, true]);
+  });
+  it('never drops a placed boulder on the opened wall, however narrow its section: three placed chips draw at the smallest readable size', () => {
+    // One section 20 px long on screen, at the scale the board's map stand-in draws a 390 px phone (k = 1): the whole-zone
+    // framing squeezes the chips far below PILL_MIN_H.
+    const w = wall([mine('c0', 0, 0), mine('c1', 0, 1), mine('c2', 0, 2), ...pool(1)], [{ n: 0, staffId: 'me' }]);
+    const spots = spotsOf(w, [[0, 0], [20, 0]]);
+    expect(spots.map((s) => !!s.climb)).toEqual([true, true, true, false]);
+    const room = chipRoom(spots.map((s) => ({ k: spotKey(s), wallId: s.wallId, x: s.at[0], y: s.at[1] })));
+    const squeezed = spots.map((s) => chipSize(room.get(spotKey(s)) ?? Infinity, false, false));
+    expect(chipsDrawn(squeezed.map(([, h]) => h), true)).toEqual([false, false, false, false]);
+    // Placed (kept): drawn at CHIP by PILL_MIN_H, over their neighbours; the empty place may still drop out.
+    const sizes = spots.map((s) => chipSize(room.get(spotKey(s)) ?? Infinity, false, !!s.climb));
+    expect(sizes.slice(0, 3)).toEqual([[24, PILL_MIN_H], [24, PILL_MIN_H], [24, PILL_MIN_H]]);
+    expect(chipsDrawn(sizes.map(([, h]) => h), true)).toEqual([true, true, true, false]);
+  });
+  it('keeps its own size when it has the room, and the selected or held chip is always full size', () => {
+    expect(chipSize(Infinity, false, true)).toEqual([31, 20]);
+    expect(chipSize(28, false, true)).toEqual([25, 16]);
+    expect(chipSize(4, true, false)).toEqual([31, 20]);
   });
   it('is the grade pill in the hold colour, white text on a dark colour with a light edge', () => {
     expect(pillFace('#fffd38', 5)).toEqual({ background: '#fffd38', ink: '#16141C', edge: null, text: 'V5' });
