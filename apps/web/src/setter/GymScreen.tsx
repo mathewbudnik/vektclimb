@@ -1,8 +1,10 @@
-// /setter/$gym: Plastic's Map page. The gym map fills the screen; the first tap on a wall picks it (its grade dots float
-// above it, and its climbs show as cards under the map, behind a Filter / Sort / Hide Completed bar); a second tap on the
-// same wall opens its page. The bar over the map holds Plastic's map filter, which narrows the walls drawn as picked, the
-// dots and the cards, and stays on until it's cleared; its ⋮ strips by colour or tag across the walls the filter covers.
-// With `?view=list` it is the Gym overview: today's setting day, then the gym's stats and a card
+// /setter/$gym: Plastic's Map page. The gym map fills the screen under the corner controls (owner 2026-12-17, corner
+// buttons): the first tap on a wall picks it (its grade dots float above it, its name sits in the chip under the gym chip
+// with × to let it go, and its climbs show as cards under the map behind a Sort / Hide Completed row); a second tap on the
+// same wall, or a tap on its chip, opens its page. The Filter button, top right, opens Plastic's map filter, which narrows
+// the walls drawn as picked, the dots and the cards, and stays on until it's cleared; the strip by colour or tag across
+// the walls the filter covers sits at the foot of that sheet. Planning a day lives in the Assignment tab.
+// With `?view=list` it is the Gym overview: the notices, today's setting day, then the gym's stats and a card
 // per wall (overview/GymOverview), oldest against its rotation first. Admins set a wall's rotation and stretch size from its card.
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
@@ -16,18 +18,21 @@ import { ClimbCard } from './ClimbCard';
 import { Btn, switchInput } from './fields';
 import { GymFloorMap } from './GymFloorMap';
 import { gradeLabel } from './grades';
+import { Corner, CornerStack, WallChip } from './Corners';
+import { Notices } from './live/NoticesSheet';
 import { Note, SetterShell, primary } from './SetterShell';
 import { Sheet } from './Sheet';
 import { GymOverview } from './overview/GymOverview';
 import { FixListLink } from './publishing/FixListLink';
 import { listed, readHideFinished, writeHideFinished } from './wallList';
-import { MapBar, MapFilterSheet, MapMenu, MapStripSheet, MoreButton } from './zone/MapParts';
+import { MapFilterSheet, MapStripSheet } from './zone/MapParts';
 import {
   SORTS,
   chunked,
   coveredWalls,
   leftToRight,
   mapFilterCount,
+  mapFilterLabel,
   narrowFloor,
   passesMapFilter,
   readMapFilter,
@@ -172,10 +177,8 @@ function TodayCard({ slug, today }: { slug: string; today: NonNullable<SetterDue
 
 const barLabel = 'text-[13px] font-semibold text-fg-muted';
 
-/** Plastic's bar over the cards: the wall filter with × to clear it, Sort with Asc, Hide Completed, and the count. */
-function CardBar({ wallName, onClear, sort, onSort, asc, onAsc, hide, onHide, count }: {
-  wallName: string;
-  onClear: () => void;
+/** Plastic's bar over the cards: Sort with Asc, Hide Completed, and the count. The picked wall and its × are the corner chip. */
+function CardBar({ sort, onSort, asc, onAsc, hide, onHide, count }: {
   sort: CardSort;
   onSort: (s: CardSort) => void;
   asc: boolean;
@@ -186,16 +189,9 @@ function CardBar({ wallName, onClear, sort, onSort, asc, onAsc, hide, onHide, co
 }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-3 pb-1 lg:px-8">
-      <span className="inline-flex min-h-11 items-center gap-1 rounded-full bg-white/[0.08] pl-4 text-[15px] font-semibold">
-        <span className="sr-only">Filter: </span>
-        {wallName}
-        <button type="button" onClick={onClear} aria-label="Clear the filter" className="grid size-11 place-items-center rounded-full text-fg-muted hover:text-fg">
-          <RemixIcon name="close" className="size-4" />
-        </button>
-      </span>
       <span className="flex items-center gap-1">
         <label className="sr-only" htmlFor="card-sort">Sort</label>
-        <select id="card-sort" value={sort} onChange={(e) => onSort(e.target.value as CardSort)} className="min-h-11 rounded-full bg-white/[0.08] px-3 text-[16px] font-semibold">
+        <select id="card-sort" value={sort} onChange={(e) => onSort(e.target.value as CardSort)} className="h-11 min-h-11 rounded-full bg-white/[0.08] px-3 text-[16px] font-semibold">
           {SORTS.map((o) => (
             <option key={o.id} value={o.id}>{o.label}</option>
           ))}
@@ -219,7 +215,7 @@ function CardBar({ wallName, onClear, sort, onSort, asc, onAsc, hide, onHide, co
 }
 
 /** The picked wall's climbs (its set that's up) as Plastic's cards: one column on a phone, more on a wider screen. */
-function WallCards({ g, wallId, kind, onClear, filter, ctx }: { g: SetterGym; wallId: string; kind: 'boulder' | 'rope'; onClear: () => void; filter: MapFilter; ctx: MapContext }) {
+function WallCards({ g, wallId, kind, filter, ctx }: { g: SetterGym; wallId: string; kind: 'boulder' | 'rope'; filter: MapFilter; ctx: MapContext }) {
   const navigate = useNavigate();
   const wall = useSetterWall(wallId);
   const mediaOn = useMediaEnabled();
@@ -240,8 +236,6 @@ function WallCards({ g, wallId, kind, onClear, filter, ctx }: { g: SetterGym; wa
   return (
     <section aria-label={`${name} climbs`}>
       <CardBar
-        wallName={name}
-        onClear={onClear}
         sort={sort}
         onSort={setSort}
         asc={asc}
@@ -338,7 +332,6 @@ export function GymScreen() {
     setFilterRaw(f);
   };
   const [filtering, setFiltering] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
   const [stripBy, setStripBy] = useState<{ by: 'colour' | 'tag'; picked: string[] } | null>(null);
   const [stripping, setStripping] = useState(false);
   const [stripFailed, setStripFailed] = useState(false);
@@ -420,24 +413,22 @@ export function GymScreen() {
           dragged up from them: the map itself takes every drag for panning. */}
       <div className={`flex flex-col ${list ? '' : selected ? 'h-[62dvh] min-h-[360px] lg:h-[68dvh]' : 'h-full'}`}>
         {!g.runByVekt && (g.role === 'admin' ? <Adopt slug={g.slug} name={g.name} /> : <Note>{g.name}’s climbs still come from Plastic. An admin can move the gym to VEKT.</Note>)}
-        {/* Gym and Map are the sidebar's own items, so no Map/Walls switch here. */}
-        {!list && floor.data ? (
-          <MapBar filter={filter} count={shownClimbs} onFilter={() => setFiltering(true)}>
-            {g.runByVekt && (
-              <Link to="/setter/$gym/plan" params={{ gym: g.slug }} className={`${primary} !px-4`}>
-                Plan a day
-              </Link>
-            )}
-            {g.runByVekt && <MoreButton onClick={() => setMenuOpen(true)} />}
-          </MapBar>
-        ) : (
-          g.runByVekt && (
-            <div className="flex items-center gap-3 px-4 pb-2 lg:px-8">
-              <Link to="/setter/$gym/plan" params={{ gym: g.slug }} className={`${primary} ml-auto`}>
-                Plan a day
-              </Link>
-            </div>
-          )
+        {/* Top right on the map: Filter, pink with a count while it is on (owner 2026-12-17, corner buttons). */}
+        {!list && floor.data && (
+          <Corner slot="side">
+            <CornerStack kind="tools" label="Map tools" items={[{ id: 'filter', label: mapFilterLabel(filter), icon: 'filter', on: filterOn, count: mapFilterCount(filter) }]} onPick={() => setFiltering(true)} />
+          </Corner>
+        )}
+        {selected && (
+          <Corner slot="under">
+            <WallChip
+              title={wallLabel(g.slug, g.walls.find((w) => w.id === selected)?.name ?? '')}
+              sub="Open the wall"
+              caret={false}
+              onClick={() => onWall(selected)}
+              clear={{ label: 'Let go of the wall', onClear: () => select(null) }}
+            />
+          </Corner>
         )}
         {!list && (
           <>
@@ -452,6 +443,7 @@ export function GymScreen() {
                 onWall={onWall}
                 selectedWallId={selected}
                 ageToneOf={ageToneOf}
+                cornerTop={66}
                 className="min-h-[320px] flex-1"
               />
             )}
@@ -462,6 +454,7 @@ export function GymScreen() {
         )}
         {list && (
           <>
+            <Notices slug={g.slug} />
             <GymLinks slug={g.slug} />
             {due.isPending && <Note>Loading…</Note>}
             {due.isError && <Note>The list didn’t load. Reload and try again.</Note>}
@@ -473,7 +466,7 @@ export function GymScreen() {
           </>
         )}
       </div>
-      {selected && <WallCards key={selected} g={g} wallId={selected} kind={kindOf(ropes.data, selected)} onClear={() => select(null)} filter={filter} ctx={ctx} />}
+      {selected && <WallCards key={selected} g={g} wallId={selected} kind={kindOf(ropes.data, selected)} filter={filter} ctx={ctx} />}
       {filtering && (
         <MapFilterSheet
           filter={filter}
@@ -485,17 +478,19 @@ export function GymScreen() {
           setters={filterSetters}
           tags={filterTags}
           gymTags={gymTags}
-        />
-      )}
-      {menuOpen && (
-        <MapMenu
-          scope={stripScope}
-          onPick={(by) => {
-            setMenuOpen(false);
-            setStripFailed(false);
-            setStripBy({ by, picked: [] });
-          }}
-          onClose={() => setMenuOpen(false)}
+          shown={shownClimbs}
+          strip={
+            g.runByVekt
+              ? {
+                  scope: stripScope,
+                  onPick: (by) => {
+                    setFiltering(false);
+                    setStripFailed(false);
+                    setStripBy({ by, picked: [] });
+                  },
+                }
+              : undefined
+          }
         />
       )}
       {stripBy && (

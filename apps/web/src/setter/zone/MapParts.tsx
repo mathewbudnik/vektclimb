@@ -1,36 +1,15 @@
-// The map page's pieces, as on Plastic's Map page: the bar over the map (Filter, how many climbs show, ⋮), the filter
-// sheet (GymMapFilterModal: grade range, colours, date set, age, walls, setters, tags, benchmark, gem), and the ⋮ sheet with
-// Strip by colours / by tags. They show state and report taps; GymScreen decides what a tap does.
-import type { ReactNode } from 'react';
+// The map page's pieces, as on Plastic's Map page: the filter sheet (GymMapFilterModal: grade range, colours, date set,
+// age, walls, setters, tags, benchmark, gem) with Strip by colours / by tags at its foot (owner 2026-12-17, corner
+// buttons: the map's ⋮ is gone, the Filter button in the corner stack opens this), and the strip sheet. They show state
+// and report taps; GymScreen decides what a tap does.
 import type { SetterColor, SetterTag, WallKind } from '@vekt/shared';
-import { GlassButton } from '../../design/GlassButton';
-import { RemixIcon } from '../../design/remixIcons';
 import { SheetRow } from '../../design/sheetKit';
 import { Btn, CheckRow, Rows } from '../fields';
 import { Sheet } from '../Sheet';
 import { gradeLabel, gradesFor, nClimbs } from '../grades';
 import { ZoneIcon } from './icons';
 import { ColourChips, Group, TagChips } from './ZoneParts';
-import { AGE_PICKS, NO_MAP_FILTER, mapFilterCount, mapFilterLabel, toggleId, type MapFilter } from './zoneList';
-
-/** The row over the map: Filter with its state, the climbs it leaves, then whatever the page adds (Plan a day, ⋮). */
-export function MapBar({ filter, count, onFilter, children }: { filter: MapFilter; count: number; onFilter: () => void; children?: ReactNode }) {
-  const on = mapFilterCount(filter) > 0;
-  return (
-    <div className="flex items-center gap-1.5 whitespace-nowrap px-4 pb-2 lg:gap-2 lg:px-8">
-      <GlassButton shape="capsule" onClick={onFilter} aria-label={`Filter: ${mapFilterLabel(filter)}`} className="h-11 shrink-0 gap-2 pr-3.5 pl-2.5 text-[15px] font-semibold">
-        <ZoneIcon name="filter" className="size-5 shrink-0" />
-        <span className={on ? 'text-[color:var(--setter-accent)]' : ''}>{mapFilterLabel(filter)}</span>
-      </GlassButton>
-      {on && (
-        <span className="min-w-0 truncate text-[14px] text-fg-muted" role="status">
-          <span className="font-semibold tabular-nums text-fg">{count}</span> {count === 1 ? 'climb' : 'climbs'}
-        </span>
-      )}
-      <span className="ml-auto flex shrink-0 items-center gap-1">{children}</span>
-    </div>
-  );
-}
+import { AGE_PICKS, NO_MAP_FILTER, mapFilterCount, toggleId, type MapFilter } from './zoneList';
 
 const select = 'min-h-[50px] min-w-0 flex-1 bg-transparent px-2 text-[16px]';
 
@@ -79,6 +58,10 @@ export function MapFilterSheet(p: {
   setters: { id: string; name: string }[];
   tags: string[];
   gymTags: SetterTag[];
+  /** How many climbs the filter leaves on the map. */
+  shown?: number;
+  /** Strip by colours or tags over `scope` (the walls the filter covers, else every wall), at the sheet's foot. */
+  strip?: { scope: string; onPick: (by: 'colour' | 'tag') => void };
 }) {
   const f = p.filter;
   const set = (o: Partial<MapFilter>) => p.onChange({ ...f, ...o });
@@ -92,7 +75,15 @@ export function MapFilterSheet(p: {
         </Btn>
       }
     >
-      <h2 className="text-[17px] font-semibold">Filter</h2>
+      <h2 className="text-[17px] font-semibold">
+        Filter
+        {mapFilterCount(f) > 0 && p.shown !== undefined && (
+          <span className="font-normal text-fg-muted" role="status">
+            {' · '}
+            <span className="tabular-nums">{nClimbs(p.shown)}</span> on the map
+          </span>
+        )}
+      </h2>
       {p.kinds.includes('boulder') && <GradeRange kind="boulder" value={f.boulderGrades} onChange={(r) => set({ boulderGrades: r })} />}
       {p.kinds.includes('rope') && <GradeRange kind="rope" value={f.ropeGrades} onChange={(r) => set({ ropeGrades: r })} />}
       {p.colors.length > 0 && (
@@ -137,30 +128,19 @@ export function MapFilterSheet(p: {
         <CheckRow title="Benchmark" checked={f.benchmark} onTap={() => set({ benchmark: !f.benchmark })} />
         <CheckRow title="Gem" checked={f.gem} onTap={() => set({ gem: !f.gem })} />
       </Group>
+      {p.strip && (
+        <section data-map-strip aria-label="Strip" className="flex flex-col gap-2">
+          <h3 className="text-[15px] font-semibold">Strip</h3>
+          <p className="text-[15px] text-fg-muted">Strip climbs on {p.strip.scope}.</p>
+          <Rows>
+            <SheetRow title="Strip by colours" leading={<ZoneIcon name="strip" className="size-5 text-[#C9C8CE]" />} chevron={false} onTap={() => p.strip!.onPick('colour')} attrs={{ 'data-menu': 'stripColours' }} />
+            <SheetRow title="Strip by tags" leading={<ZoneIcon name="strip" className="size-5 text-[#C9C8CE]" />} chevron={false} onTap={() => p.strip!.onPick('tag')} attrs={{ 'data-menu': 'stripTags' }} />
+          </Rows>
+        </section>
+      )}
     </Sheet>
   );
 }
-
-/** The map's ⋮: Strip by colours or by tags, over the walls the filter covers (every wall while it's off). */
-export function MapMenu({ scope, onPick, onClose }: { scope: string; onPick: (by: 'colour' | 'tag') => void; onClose: () => void }) {
-  return (
-    <Sheet label="More for the map" onClose={onClose}>
-      <h2 className="text-[17px] font-semibold">More</h2>
-      <p className="text-[15px] text-fg-muted">Strip climbs on {scope}.</p>
-      <Rows>
-        <SheetRow title="Strip by colours" leading={<ZoneIcon name="strip" className="size-5 text-[#C9C8CE]" />} chevron={false} onTap={() => onPick('colour')} attrs={{ 'data-menu': 'stripColours' }} />
-        <SheetRow title="Strip by tags" leading={<ZoneIcon name="strip" className="size-5 text-[#C9C8CE]" />} chevron={false} onTap={() => onPick('tag')} attrs={{ 'data-menu': 'stripTags' }} />
-      </Rows>
-    </Sheet>
-  );
-}
-
-/** The ⋮ button for the map bar. */
-export const MoreButton = ({ onClick }: { onClick: () => void }) => (
-  <GlassButton aria-label="More for the map" title="More" onClick={onClick} className="size-11 shrink-0">
-    <RemixIcon name="moreVertical" className="size-[22px]" />
-  </GlassButton>
-);
 
 /** Strip by colours or tags from the map: pick some, see how many climbs on how many walls, then strip them. */
 export function MapStripSheet(p: {
