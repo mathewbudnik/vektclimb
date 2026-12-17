@@ -28,6 +28,21 @@ export const shiftOf = (from: Cam, to: Cam, p: Anchor): Pt => {
   return [b[0] - a[0], b[1] - a[1]];
 };
 
+/**
+ * Whether a drawing of the screen plus `pad` px each side, carried by the CSS `matrix(m)`, still covers the whole screen:
+ * each screen corner, taken back through the matrix, lands inside the drawing.
+ */
+export function coversScreen(m: readonly [number, number, number, number, number, number], size: [number, number], pad: number): boolean {
+  const [a, b, c, d, e, f] = m;
+  const det = a * d - b * c;
+  if (Math.abs(det) < 1e-12) return false;
+  return ([[0, 0], [size[0], 0], [0, size[1]], [size[0], size[1]]] as const).every(([x, y]) => {
+    const [u, v] = [x - e, y - f];
+    const [px, py] = [(d * u - c * v) / det, (a * v - b * u) / det];
+    return px >= -pad && px <= size[0] + pad && py >= -pad && py <= size[1] + pad;
+  });
+}
+
 /** The 2D affine map (CSS `matrix(a, b, c, d, e, f)`) that carries the floor (z = 0) drawn at one camera to where another draws it. */
 export function floorMatrix(from: Cam, to: Cam): [number, number, number, number, number, number] {
   const basis = (cam: Cam) => {

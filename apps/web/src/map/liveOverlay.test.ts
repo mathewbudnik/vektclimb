@@ -2,7 +2,7 @@ import { buildFaces } from '@vekt/geometry';
 import type { GymPayload } from '@vekt/shared';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { GLIDE_MS, GLIDE_STEP_MS, counterStage, facing, floorMatrix, glideAdvance, planAt3, screenOf, shiftOf, type Cam } from './liveOverlay';
+import { GLIDE_MS, GLIDE_STEP_MS, counterStage, coversScreen, facing, floorMatrix, glideAdvance, planAt3, screenOf, shiftOf, type Cam } from './liveOverlay';
 import { openingAngle, viewOf } from './camera';
 import { layoutRows, rowRuns } from './rowLayout';
 import { climbsByWall, type Pt } from './model';
@@ -120,5 +120,19 @@ describe('glideAdvance', () => {
     let frames = 0;
     for (let t = 0; ms < GLIDE_MS; t += 300, frames++) [ms, last] = [glideAdvance(ms, last, t), t];
     expect(frames).toBeGreaterThanOrEqual(Math.ceil(GLIDE_MS / GLIDE_STEP_MS));
+  });
+});
+
+describe('coversScreen', () => {
+  const size: [number, number] = [390, 844];
+  it('holds while a drawing carried by a transform still reaches every corner of the screen', () => {
+    expect(coversScreen([1, 0, 0, 1, 0, 0], size, 72)).toBe(true);
+    expect(coversScreen([1, 0, 0, 1, 70, -70], size, 72)).toBe(true);
+    // Panned past its margin: the edge would show.
+    expect(coversScreen([1, 0, 0, 1, 80, 0], size, 72)).toBe(false);
+    // Zoomed out to half: the drawing no longer fills the screen.
+    expect(coversScreen([0.5, 0, 0, 0.5, 0, 0], size, 72)).toBe(false);
+    // Zoomed in: always covers.
+    expect(coversScreen([2, 0, 0, 2, -195, -422], size, 72)).toBe(true);
   });
 });

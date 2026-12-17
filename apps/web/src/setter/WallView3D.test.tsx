@@ -45,6 +45,25 @@ describe('WallView3D', () => {
     expect(renderToStaticMarkup(<WallView3D polyline={square} zone={null} pads={[]} climbs={climbs} focusClimbId="a" />)).not.toContain('data-dot-handle');
   });
 
+  it('is a camera viewport: it takes every touch, and the drawing sits in one group the camera moves', () => {
+    const html = renderToStaticMarkup(<WallView3D polyline={square} zone={null} pads={[]} climbs={climbs} selectedId="a" />);
+    // touch-none: a drag pans the wall and a pinch zooms it, instead of scrolling or zooming the page.
+    expect(html).toMatch(/<div data-wall-view="true"[^>]*class="[^"]*touch-none[^"]*overflow-hidden/);
+    expect(html).toContain('data-stage');
+    // No viewBox: the SVG is in screen px and the camera's group carries the zoom, so the pills keep their size on screen.
+    expect(html).toMatch(/<svg class="absolute inset-0 block size-full[^"]*" role="img" aria-label="The wall in 3D"/);
+    expect(html).not.toMatch(/<svg [^>]*viewBox[^>]*aria-label="The wall in 3D"/);
+    const m = html.match(/<g transform="translate\(([-\d.e]+) ([-\d.e]+)\) scale\(([-\d.e]+)\)">/);
+    expect(m).not.toBeNull();
+    const k = Number(m![3]);
+    const pill = html.match(/<rect data-pill="true" x="[-\d.e]+" y="[-\d.e]+" width="[-\d.e]+" height="([-\d.e]+)"/);
+    expect(Number(pill![1]) * k).toBeCloseTo(20, 6);
+    // The turn buttons stay, and "Whole wall" only shows once the wall has been moved.
+    expect(html).toContain('aria-label="Turn the wall left"');
+    expect(html).toContain('aria-label="Turn the wall right"');
+    expect(html).not.toContain('Whole wall');
+  });
+
   it('draws the Arch pieces: both blocks and both ribs, plus the deck between the ribs', () => {
     const parts = [
       { kind: 'block' as const, poly: [[770, 93], [778, 101], [779, 112], [783, 115], [783, 98], [772, 89]] as [number, number][] },

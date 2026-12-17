@@ -9,7 +9,7 @@
 import { wallParts } from '@vekt/geometry';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { project } from './geometry';
-import { floorMatrix, type Anchor, type Cam, type LiveOverlay } from './liveOverlay';
+import { coversScreen, floorMatrix, type Anchor, type Cam, type LiveOverlay } from './liveOverlay';
 import type { PlacedWall } from './viewWalls';
 import type { Pt, View } from './model';
 import { edgeHeatAt, faceHeat, type GymHeat, type HeatStyle } from './wallHeat';
@@ -84,13 +84,15 @@ export function HeatCanvas({ view, size, angle, painted, print, live }: { view: 
       const l = last.current;
       if (!cv || !l) return;
       const t = performance.now();
-      if (t - l.end >= Math.max(LIVE_REDRAW_MS, l.ms / DUTY - l.ms)) {
+      const m = floorMatrix(l.cam, cam);
+      // Redraw every so often, and at once if the carried drawing's edge would come on screen (a fast pan or a pinch out).
+      if (t - l.end >= Math.max(LIVE_REDRAW_MS, l.ms / DUTY - l.ms) || !coversScreen(m, args.current.size, PAD)) {
         drawHeat(cv, cam, args.current.size, now(), args.current.print);
         const end = performance.now();
         last.current = { cam, ms: end - t, end };
         cv.style.transform = '';
       } else {
-        const [a, b, c, d, e, f] = floorMatrix(l.cam, cam);
+        const [a, b, c, d, e, f] = m;
         cv.style.transform = `matrix(${a}, ${b}, ${c}, ${d}, ${e}, ${f})`;
       }
     });

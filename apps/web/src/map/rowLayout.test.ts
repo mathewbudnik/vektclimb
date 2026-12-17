@@ -1,7 +1,7 @@
 import { GYM_WALLS, pieceName, type GymClimb, type GymPayload, type GymWall } from '@vekt/shared';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CLIMBS_K, MAX_K as CAMERA_MAX, MIN_D, SMALL_D, bigD, coveredBy, layoutRows, markWidth, rowRuns, zoomFor, type Placed, type Rows } from './rowLayout';
+import { CLIMBS_K, LAYOUT_SCREENS, MAX_K as CAMERA_MAX, MIN_D, SMALL_D, bigD, coveredBy, layoutRows, markWidth, rowRuns, zoomFor, type Placed, type Rows } from './rowLayout';
 import { openingAngle, viewOf } from './camera';
 import { paintOrder } from './paintOrder';
 import { climbsByWall, graded, toScreen, type Pt, type View } from './model';
@@ -76,6 +76,24 @@ describe('climb rows at Silver Street', () => {
       for (const a of graded2) for (const b of graded2) if (a.id < b.id) expect(Math.abs(a.at[0] - b.at[0]) >= (markWidth(a.d) + markWidth(b.d)) / 2 || Math.abs(a.at[1] - b.at[1]) >= (a.d + b.d) / 2, `${a.id} ${b.id}`).toBe(true);
       expect(marks).toBeGreaterThan(0);
     }
+  });
+
+  it('lays rows out a screen past each edge, and the marks on screen are the same as with only the rows near it', () => {
+    expect(LAYOUT_SCREENS).toBe(1);
+    const on = (p: Placed) => p.at[0] > -30 && p.at[0] < SCREEN[0] + 30 && p.at[1] > -30 && p.at[1] < SCREEN[1] + 30;
+    let past = 0;
+    for (const k of [CLIMBS_K, 2.5, 4])
+      for (const w of payload.walls) {
+        const view = viewAt(w.id, k);
+        const wide = layoutRows(runs, painted, angle, view, SCREEN);
+        const tight = layoutRows(runs, painted, angle, view, SCREEN, null, 0);
+        past += wide.placed.filter((p) => !on(p)).length - tight.placed.filter((p) => !on(p)).length;
+        // What is in view doesn't change: same marks, same places, same sizes (so no more overlap than before).
+        const key = (p: Placed) => `${p.id} ${p.at.map((n) => n.toFixed(2))} ${p.d} ${p.packed}`;
+        expect(wide.placed.filter(on).map(key).sort(), `${pieceName('sst', w.name)} at ${k}`).toEqual(tight.placed.filter(on).map(key).sort());
+        expect(wide.d).toBe(tight.d);
+      }
+    expect(past).toBeGreaterThan(0);
   });
 
   it('lays every zone out the same whichever way the payload lists its walls', () => {
@@ -226,7 +244,8 @@ describe('zooming in', () => {
     for (const target of runs) {
       let last = new Map<string, Placed>();
       for (const k of ks) {
-        const now = new Map(zone(target.wallId, k).rows.placed.map((p) => [p.id, p]));
+        // On screen: the rows laid out past the edges for a pan are not what this is about.
+        const now = new Map(zone(target.wallId, k).rows.placed.filter((p) => p.at[0] > -60 && p.at[0] < SCREEN[0] + 60 && p.at[1] > -60 && p.at[1] < SCREEN[1] + 60).map((p) => [p.id, p]));
         for (const [id, was] of last) {
           const p = now.get(id);
           if (p && rank(p) < rank(was)) worse.push(`${target.wallId} k${k.toFixed(2)}: ${id} ${was.packed ? 'packed' : 'mark'} ${was.d} > ${p.packed ? 'packed' : 'mark'} ${p.d}`);
