@@ -409,7 +409,12 @@ export function PlanScreen() {
   };
   const title = 'Plan a day';
   const back = { to: `/setter/${slug}/assignment`, label: 'Assignment' };
-  if (!picked) return <Navigate to="/setter/$gym/assignment" params={{ gym: slug }} replace />;
+  // Plan a day with no date (the Map and Gym pages) plans the gym's today; it used to land back on Assignment.
+  if (!picked) {
+    if (due.data) return <Navigate to="/setter/$gym/plan" params={{ gym: slug }} search={{ date: due.data.today }} replace />;
+    if (due.isPending) return <SetterShell title={title} back={back}><Note>Loading…</Note></SetterShell>;
+    return <Navigate to="/setter/$gym/assignment" params={{ gym: slug }} replace />;
+  }
   if (gym.isPending || due.isPending) return <SetterShell title={title} back={back}><Note>Loading…</Note></SetterShell>;
   if (!gym.data) return <SetterShell title={title} back={back}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
   const g = gym.data;
