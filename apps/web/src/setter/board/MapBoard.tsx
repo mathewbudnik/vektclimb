@@ -21,7 +21,7 @@ import { spotOnWall } from '../GradeDots';
 import { GymFloorMap, type Stood } from '../GymFloorMap';
 import type { Box } from '../gymFit';
 import { GradePanel } from './GradePanel';
-import { boardHex, finishedIn, initialsOf, isDark, sectionsOf, slotFor, spotKey, spotsOf, toGiveBack, trayColors, type DayWall, type Spot } from './mapSpots';
+import { boardHex, finishedIn, initialsOf, isDark, placedIn, sectionsOf, slotFor, spotKey, spotsOf, toGiveBack, trayColors, type DayWall, type Spot } from './mapSpots';
 import { fillFor, ON_ACCENT } from '../../climbsheet/zoneTint';
 import { liftTarget, useLift } from './useLift';
 import { Tile } from './Tile';
@@ -495,10 +495,10 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
   const chains = useRef(new Map<string, Chain>());
   /**
    * Queues a write of chip `k`'s boulder at the version on screen now; `mine` are the chip's local values it writes, cleared
-   * once read back. Refused, they go too (the chip shows the boulder as the server has it), unless `keep`: placing a
-   * boulder on an empty place, where there is nothing else to show, keeps the pick on the chip marked failed.
+   * once read back. Refused, they go too (the chip shows the boulder as the server has it), unless `keep()` says so after
+   * the refusal: a boulder that couldn't be placed for want of a slot keeps the pick on the chip, marked failed.
    */
-  const write = (k: string, work: (version: number | null) => Promise<number | null>, mine: Local, keep = false) => {
+  const write = (k: string, work: (version: number | null) => Promise<number | null>, mine: Local, keep: () => boolean = () => false) => {
     let c = chains.current.get(k);
     if (!c) chains.current.set(k, (c = newChain()));
     const chain = c;
@@ -507,7 +507,7 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
     queue.current = queue.current.then(async () => {
       const outcome = await runTicket(chain, ticket, work, {
         onFail: () => {
-          setLocal((l) => (keep && l[k] ? { ...l, [k]: { ...l[k], failed: true } } : settleLocal(l, k)));
+          setLocal((l) => (keep() && l[k] ? { ...l, [k]: { ...l[k], failed: true } } : settleLocal(l, k)));
           shake(k);
         },
         refresh,
@@ -583,7 +583,7 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
     if (holder !== me) return;
     if (holdsFinished(w, n, spots.get(wallId) ?? [], shown)) return shake(secKey(wallId, n));
     // With boulders in it, it goes back only after a question that says how many (as the list board asks).
-    const placed = (spots.get(wallId) ?? []).filter((s) => s.stretch === n && (s.climb || spotKey(s) in local)).length;
+    const placed = placedIn(w, n);
     if (placed > 0 && !window.confirm(giveBackAsk(placed))) return;
     giveBack(w, n);
   };
@@ -627,6 +627,7 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
   /** Writes spot `k`'s grade and colour (`mine`) (pairWork): an empty place takes a slot of the plan first. */
   const writePair = (k: string, mine: Local) => {
     const [, stretch, pos] = k.split('|').map(Number);
+    let noSlot = false;
     write(
       k,
       (version) =>
@@ -635,9 +636,13 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
           take: async (id) => climbAt(await writeDay('POST', `/climbs/${id}/take`, { stretch, pos, tag: null }), k).climb,
           pair: async (id, b) => putClimb(await changePair(id, b)),
           reread: refresh,
+        }).catch((e: unknown) => {
+          // Lost the slot race twice, or nothing left in the pool: the pick stays (failed) for another tap.
+          noSlot = e instanceof SetterError && (e.code === 'taken' || e.code === 'nothing_left');
+          throw e;
         }),
       mine,
-      !now(k).climb,
+      () => noSlot,
     );
   };
 
@@ -647,7 +652,8 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
     const k = spotKey(sel);
     pressFeedback('tick');
     const { failed: _failed, ...prev } = local[k] ?? {};
-    const mine: Local = { ...prev, ...change };
+    // A colour on an empty place with no grade tapped: the grade is held empty, not the pool slot's once it is taken.
+    const mine: Local = { ...(!now(k).climb && prev.grade === undefined && { grade: null }), ...prev, ...change };
     setLocal((l) => ({ ...l, [k]: mine }));
     const [before, after] = [shownOf(sel, local[k]), shownOf(sel, mine)];
     if (after.colorId != null) writePair(k, mine);
@@ -710,7 +716,7 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
           const [x, y] = [now(a).climb, now(b).climb];
           if (!x || !y || va == null || vb == null) throw new SetterError(409, 'stale');
           const r = await swapClimbs({ a: { id: x.id, version: va }, b: { id: y.id, version: vb }, what: 'all' });
-          return [r.a.version, r.b.version];
+          return [putClimb(r.a).version, putClimb(r.b).version];
         },
         {
           onFail: () => {
