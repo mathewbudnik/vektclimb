@@ -234,11 +234,16 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, accent = null,
     place(viewOf(handle.get(), screenRef.current));
   });
 
-  // The fitted view when the drawing changes size or the wall's shape changes; a wall the setter has moved keeps its place.
+  // The fitted view when the drawing changes size or a climb's spot moves the box; a wall the setter has moved keeps its
+  // place. Another wall (the same page shown for the next wall or climb) always opens fitted.
   const awayRef = useRef(away);
   awayRef.current = away;
+  const wallKey = JSON.stringify([polyline, parts ?? null, angle]);
+  const lastWall = useRef(wallKey);
   useLayoutEffect(() => {
-    handle.set(awayRef.current ? clamp(handle.get()) : homeCam);
+    const other = lastWall.current !== wallKey;
+    lastWall.current = wallKey;
+    handle.set(awayRef.current && !other ? clamp(handle.get()) : homeCam);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [homeCam]);
 

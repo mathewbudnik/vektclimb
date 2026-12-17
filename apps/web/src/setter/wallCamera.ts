@@ -1,6 +1,7 @@
 // The one-wall drawing's camera limits (setter/WallView3D.tsx), as pure maths on the map camera (map/camera.ts). The
 // wall opens fitted to its area, clear of the turn buttons' corner; it can be zoomed in to five times that and out to
-// a little less, and the middle of the screen never leaves the wall's box, so the wall can't be lost.
+// a little less, and the middle of the screen never leaves the box round the wall (close in on a bent wall that box can
+// still show bare floor; "Whole wall" brings it back).
 import { cameraOf, type Camera } from '../map/camera';
 import type { Box as WorldBox } from '../map/model';
 
