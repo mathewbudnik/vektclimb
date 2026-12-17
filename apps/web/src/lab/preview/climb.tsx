@@ -107,6 +107,7 @@ function Preview() {
           hold={holdMenu.hold}
           hotClimbId={holdMenu.hotClimbId}
           api={api}
+          focusWallId={wallId}
           overlay={(o) => {
             last.current = o;
             return <MapFirstLayer payload={payload} overlay={o} rows focus={wallId} selected={null} hot={holdMenu.hotClimbId} sent={sent.data} flashed={sent.flashed} off={false} />;

@@ -477,6 +477,8 @@ export function MapScreen() {
     };
   }, [mapFirst, calm]);
   const [focusZone, setFocusZone] = useState<string | null>(null);
+  // Another gym lets go of the tapped zone: its id would dim the whole new map.
+  useEffect(() => setFocusZone(null), [slug]);
   // The mock-up's recentre button lets go of the tapped zone as it glides home (HalftoneMap.tsx onHome: setFocus(null)).
   const goHome = useCallback(() => {
     setFocusZone(null);
