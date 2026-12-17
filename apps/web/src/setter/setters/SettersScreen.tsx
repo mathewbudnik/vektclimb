@@ -1,12 +1,13 @@
 // /setter/$gym/setters: the sidebar's Setters page, as in Plastic. One card per setter with the climbs they are
-// credited on at this gym, all time. A gym with boulders and routes gets a Boulders / Routes switch, as Plastic does. Admins get a link to the team form (add, remove, change role) at /users.
-import { Link, useParams } from '@tanstack/react-router';
+// credited on at this gym, all time. A gym with boulders and routes gets a Boulders / Routes switch, as Plastic does. The
+// team form (add, remove, change role, /users) is reached from Settings → Users; its link here went on 2026-12-16.
+import { useParams } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { SetterCardsSchema, type SetterCards, type WallKind } from '@vekt/shared';
 import { KEYS, call, useSetterGym } from '../api';
 import { useSetterRopes } from '../apiRopes';
-import { chip, glassLink } from '../fields';
+import { chip } from '../fields';
 import { Note, SetterShell } from '../SetterShell';
 import { SetterCard } from './SetterCard';
 import { anyCredited, setterCardViews } from './setterCards';
@@ -48,11 +49,6 @@ export function SettersScreen() {
               ? 'Every climb each setter is credited on at this gym, including climbs that have come down.'
               : 'No climb at this gym has a setter on it yet. A card fills in when its setter is picked on a climb.'}
           </p>
-          {g.role === 'admin' && (
-            <Link to="/setter/$gym/users" params={{ gym: g.slug }} className={`${glassLink} mx-4 mt-3 lg:mx-8`}>
-              Add or remove setters
-            </Link>
-          )}
           {has.length > 1 && (
             <div role="group" aria-label="Climb type" className="flex gap-1 px-4 pt-3 lg:px-8">
               {has.map((k) => (

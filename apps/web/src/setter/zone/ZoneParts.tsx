@@ -14,7 +14,7 @@ import { nClimbs } from '../grades';
 import { ZoneIcon, type ZoneIconName } from './icons';
 import { NO_FILTER, SORTS, filterCount, filterLabel, type Dir, type Filter, type MenuId, type MenuItem, type Sort } from './zoneList';
 
-/** A 44px round glass icon button for the header row; pressed in, it turns light (select mode, tag mode). */
+/** A 44px round glass icon button for the header row; pressed in, it turns pink (select mode, tag mode). */
 export function IconButton({ icon, label, onClick, pressed, disabled }: { icon: ZoneIconName | 'more' | 'tag'; label: string; onClick: () => void; pressed?: boolean; disabled?: boolean }) {
   return (
     <GlassButton
@@ -24,9 +24,9 @@ export function IconButton({ icon, label, onClick, pressed, disabled }: { icon: 
       disabled={disabled}
       onClick={onClick}
       className="size-11 shrink-0 disabled:opacity-40"
-      style={pressed ? { backgroundColor: '#F2F2F3', color: '#121214' } : undefined}
+      style={pressed ? { backgroundColor: 'var(--select)', color: 'var(--on-select)' } : undefined}
     >
-      {icon === 'more' ? <RemixIcon name="moreVertical" className="size-[22px]" /> : icon === 'tag' ? <RemixIcon name="tag" className="size-[22px]" /> : <ZoneIcon name={icon} className="size-[22px]" />}
+      {icon === 'more' ? <RemixIcon name="moreVertical" className="size-5" /> : icon === 'tag' ? <RemixIcon name="tag" className="size-5" /> : <ZoneIcon name={icon} className="size-5" />}
     </GlassButton>
   );
 }
@@ -43,7 +43,6 @@ const menuIcon: Record<MenuId, ZoneIconName> = {
   tagMode: 'tag',
   refresh: 'refresh',
   publishFinished: 'publish',
-  planDay: 'plan',
   gymTab: 'chart',
   photoTab: 'photo',
 };

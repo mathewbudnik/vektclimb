@@ -888,7 +888,8 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
   return (
     <div ref={root} className="relative h-full" data-map-board>
       {!zone && (
-        <p data-day-head className="pointer-events-none absolute inset-x-0 top-[14px] z-[4] m-0 text-center text-[17px] leading-[1.25] font-semibold" style={{ textShadow: '0 1px 10px #000' }}>
+        // On a phone, under the shell's floating gym and Climber chips (12 px + 44 px), not beside them.
+        <p data-day-head className="pointer-events-none absolute inset-x-0 top-[64px] z-[4] lg:top-[14px] m-0 text-center text-[17px] leading-[1.25] font-semibold" style={{ textShadow: '0 1px 10px #000' }}>
           Today · {wallsText(todayCount)}{upCount ? ` · ${upCount} up` : ''}
           <small className="block text-[13.5px] font-normal text-[#DDDCE2]">
             {board.stillNeeded} still needed

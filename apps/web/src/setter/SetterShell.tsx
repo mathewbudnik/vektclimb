@@ -1,14 +1,17 @@
-// The setter app's frame, in the glass kit (owner 2026-12-14: "liquid glass screens applied throughout"). On a phone:
-// a row of glass controls at the top (the gym capsule, or a round back arrow, then the bell and the screen's own
-// action), the screen's title large at the top of the page (it moves into the bar as the page scrolls, as iOS does),
-// and the four sections in a glass tab bar at the bottom: Gym, Map, Setters, Assignment. The gym capsule opens the
-// account menu (Back to VEKT, Switch gym, Sign out). On a laptop the sections sit in a plain left rail instead, with
-// the account at its foot. No drawer and no nested lists (owner 2026-12-14: "get rid of that nested UI"): a wall is
-// reached from the Gym page or the map.
+// The setter app's frame, in the glass kit (owner 2026-12-14: "liquid glass screens applied throughout"). On a phone the
+// top mirrors the climber map's (owner 2026-12-16: "There's way too many buttons. It covers half the screen. I need
+// minimalist."): the gym chip and the Climber chip float over the page, with no band behind them, in the climber HUD's
+// glass and sizes (map/MapFirstHud.tsx). A pushed page has a round back arrow there instead, plus its own action if it
+// has one, and its title large at the top of the page. The four sections sit in a glass tab bar at the bottom: Gym, Map,
+// Setters, Assignment; the one you are in is pink (--select). The gym chip opens a menu: Notices (a dot on the chip while
+// any are unread), Switch gym, Sign out. On a laptop the sections sit in a plain left rail instead, with Notices and the
+// account at its foot. No drawer and no nested lists (owner 2026-12-14: "get rid of that nested UI"): a wall is reached
+// from the Gym page or the map.
 import { Link, Navigate, useNavigate, useRouterState, useSearch } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { gymInfo, isGymSlug } from '@vekt/shared';
 import { Glass, GlassButton } from '../design/GlassButton';
 import { GlassMenu, boxOf, type Box, type GlassMenuItem } from '../design/GlassMenu';
 import { pressFeedback } from '../design/haptics';
@@ -16,7 +19,8 @@ import { RemixIcon, type RemixName } from '../design/remixIcons';
 import { signOut } from '../session';
 import { KEYS, useSetterMe } from './api';
 import type { SetterGym } from '@vekt/shared';
-import { Bell } from './live/Bell';
+import { badgeText, useNoticeWatch } from './live/Bell';
+import { NoticesSheet } from './live/NoticesSheet';
 import { preloadSetterScreens } from './routes';
 import { ClimberSwitch } from './SideSwitch';
 import { OfflineBar } from './live/OfflineBar';
@@ -32,7 +36,7 @@ type Props = {
   back?: { to: string; label: string };
   /** A button on the right of the top bar. */
   action?: ReactNode;
-  /** No large title: the screen runs edge to edge under the bar (the map). The title stays for screen readers. */
+  /** No top padding: the screen runs edge to edge under the floating chips (the map). */
   bare?: boolean;
   children: ReactNode;
 };
@@ -45,8 +49,8 @@ function sectionsOf(slug: string, pathname: string, view: string | undefined): S
   return [
     { id: 'gym', label: 'Gym', icon: 'gym', to: `/setter/${slug}`, search: { view: 'list' }, active: home && view === 'list' },
     { id: 'map', label: 'Map', icon: 'map', to: `/setter/${slug}`, active: home && view !== 'list' },
-    // The team form (/users) is reached from the Setters page, so it counts as Setters too.
-    { id: 'setters', label: 'Setters', icon: 'group', to: `/setter/${slug}/setters`, active: [`/setter/${slug}/setters`, `/setter/${slug}/users`].includes(pathname) },
+    // The team form (/users) is reached from Settings, as the rest of Settings is, so no tab is current on it.
+    { id: 'setters', label: 'Setters', icon: 'group', to: `/setter/${slug}/setters`, active: pathname === `/setter/${slug}/setters` },
     // Assignment is the set-day list; the planning board behind it (/plan) counts as Assignment too.
     { id: 'assignment', label: 'Assignment', icon: 'calendar', to: `/setter/${slug}/assignment`, active: [`/setter/${slug}/assignment`, `/setter/${slug}/plan`].includes(pathname) },
   ];
@@ -74,7 +78,7 @@ function useSignOut() {
  */
 const TAB_SLIDE = { type: 'spring', stiffness: 700, damping: 53, mass: 1 } as const;
 
-/** The phone's tab bar: a glass capsule, icon over label, the section you are in on a lighter pill that slides between tabs. */
+/** The phone's tab bar: a glass capsule, icon over label, the section you are in on the pink pill that slides between tabs. */
 function TabBar({ sections }: { sections: Section[] }) {
   const reduced = useReducedMotion() ?? false;
   if (sections.length === 0) return null;
@@ -93,9 +97,9 @@ function TabBar({ sections }: { sections: Section[] }) {
                 data-setter-tab={s.id}
                 aria-current={s.active ? 'page' : undefined}
                 onPointerDown={() => pressFeedback('tick')}
-                className={`relative flex h-[50px] flex-col items-center justify-center gap-1 rounded-[24px] ${s.active ? 'font-semibold text-fg' : 'font-medium text-fg-muted'}`}
+                className={`relative flex h-[50px] flex-col items-center justify-center gap-1 rounded-[24px] ${s.active ? 'font-semibold text-[var(--on-select)]' : 'font-medium text-fg-muted'}`}
               >
-                {s.active && <motion.span layoutId="setter-tab" aria-hidden="true" className="absolute inset-0 rounded-[24px] bg-white/[0.13]" transition={reduced ? { duration: 0 } : TAB_SLIDE} />}
+                {s.active && <motion.span layoutId="setter-tab" aria-hidden="true" className="absolute inset-0 rounded-[24px] bg-[var(--select)]" transition={reduced ? { duration: 0 } : TAB_SLIDE} />}
                 <RemixIcon name={s.icon} filled={s.active} className="relative size-6" />
                 <span className="relative text-[11px] leading-none">{s.label}</span>
               </Link>
@@ -108,23 +112,35 @@ function TabBar({ sections }: { sections: Section[] }) {
   );
 }
 
-/** The gym capsule (the mock-up's gym control, lab/halftone-map/R7.tsx) and the account menu behind it. */
-function AccountMenu({ gym }: { gym: Props['gym'] }) {
+/** The gym's short name, as the climber map's gym chip says it ("Silver Street"); the setter API's full name otherwise. */
+export const shortGymName = (gym: { slug: string; name: string } | undefined): string =>
+  !gym ? 'VEKT setter' : isGymSlug(gym.slug) ? gymInfo(gym.slug).name : gym.name;
+
+/** The gym chip's menu: Notices first (with how many are unread), then Switch gym (more than one gym) and Sign out. */
+export function gymMenu(unread: number, gyms: number, signedIn: boolean): GlassMenuItem[][] {
+  const notices: GlassMenuItem = { id: 'notices', label: 'Notices', icon: 'bell', ...(unread > 0 ? { detail: `${badgeText(unread)} new` } : {}) };
+  const account: GlassMenuItem[] = [
+    ...(gyms > 1 ? [{ id: 'switch', label: 'Switch gym', icon: 'gym' as const }] : []),
+    ...(signedIn ? [{ id: 'out', label: 'Sign out', icon: 'logoutBoxR' as const }] : []),
+  ];
+  return [[notices], account].filter((g) => g.length > 0);
+}
+
+/**
+ * The gym chip, as the climber map's (gym/GymPicker.tsx glass): the gym's short name in a 44 px glass capsule, a small
+ * dot while notices are unread, and the menu behind it. The way back to the climber side is the Climber chip beside it.
+ */
+function GymChip({ gym, unread }: { gym: NonNullable<Props['gym']>; unread: number }) {
   const me = useSetterMe();
   const navigate = useNavigate();
   const out = useSignOut();
   const button = useRef<HTMLButtonElement>(null);
   const [from, setFrom] = useState<Box | null>(null);
-  const account: GlassMenuItem[] = [
-    ...(me.data && me.data.gyms.length > 1 ? [{ id: 'switch', label: 'Switch gym', icon: 'gym' as const }] : []),
-    ...(me.data ? [{ id: 'out', label: 'Sign out', icon: 'logoutBoxR' as const }] : []),
-  ];
-  const back: GlassMenuItem = { id: 'back', label: 'Back to VEKT', icon: 'arrowLeftS' };
-  const groups: GlassMenuItem[][] = [[back], account].filter((g) => g.length > 0);
+  const [notices, setNotices] = useState(false);
+  const name = shortGymName(gym);
   const pick = (id: string) => {
     setFrom(null);
-    // The way back to the climber app: the map, as the top-left Climber switch (owner, 2026-12-16).
-    if (id === 'back') void navigate({ to: '/' });
+    if (id === 'notices') setNotices(true);
     if (id === 'switch') void navigate({ to: '/setter' });
     if (id === 'out') void out();
   };
@@ -136,19 +152,19 @@ function AccountMenu({ gym }: { gym: Props['gym'] }) {
         data-setter-account
         aria-haspopup="menu"
         aria-expanded={from !== null}
-        aria-label={`${gym?.name ?? 'VEKT setter'}: account`}
+        aria-label={unread > 0 ? `${name}: menu, ${unread} unread ${unread === 1 ? 'notice' : 'notices'}` : `${name}: menu`}
         onClick={(e) => setFrom(boxOf(e.currentTarget))}
-        className="h-11 min-w-0 max-w-[62vw] gap-1 pr-3 pl-4 text-[16px] font-semibold"
+        className="h-11 min-w-0 shrink gap-1 px-4 text-[15px] font-semibold text-fg"
       >
-        <span className="truncate">{gym?.name ?? 'VEKT setter'}</span>
-        <RemixIcon name="caretDown" className="size-[18px] shrink-0 text-fg-muted" />
+        <span className="truncate">{name}</span>
+        {unread > 0 && <span aria-hidden="true" data-unread-dot className="!absolute top-[6px] right-[8px] z-[2] size-2 rounded-full bg-vermilion" />}
       </GlassButton>
       <AnimatePresence>
         {from && (
           <GlassMenu
             from={from}
-            label="Account"
-            groups={groups}
+            label={name}
+            groups={gymMenu(unread, me.data?.gyms.length ?? 0, !!me.data)}
             onPick={pick}
             onClose={() => {
               setFrom(null);
@@ -157,14 +173,16 @@ function AccountMenu({ gym }: { gym: Props['gym'] }) {
           />
         )}
       </AnimatePresence>
+      {notices && <NoticesSheet slug={gym.slug} onClose={() => setNotices(false)} />}
     </>
   );
 }
 
-/** The laptop's left rail: back to the app, the gym, the four sections, and the account at the foot. */
-function Rail({ gym, sections }: { gym: Props['gym']; sections: Section[] }) {
+/** The laptop's left rail: back to the app, the gym, the four sections, and Notices and the account at the foot. */
+function Rail({ gym, sections, unread }: { gym: Props['gym']; sections: Section[]; unread: number }) {
   const me = useSetterMe();
   const out = useSignOut();
+  const [notices, setNotices] = useState(false);
   const row = 'flex min-h-11 items-center gap-3 rounded-[12px] px-3 text-left text-[15px] font-semibold hover:bg-white/[0.06]';
   return (
     <nav className="flex h-full flex-col overflow-y-auto overscroll-contain p-3" aria-label="Setter sections">
@@ -184,7 +202,7 @@ function Rail({ gym, sections }: { gym: Props['gym']; sections: Section[] }) {
             search={s.search ?? {}}
             activeOptions={{ exact: true, includeSearch: true }}
             aria-current={s.active ? 'page' : undefined}
-            className={`${row} ${s.active ? 'bg-white/[0.08] text-fg' : 'text-fg-muted'}`}
+            className={`${row} ${s.active ? 'bg-[var(--select)] text-[var(--on-select)] hover:bg-[var(--select)]' : 'text-fg-muted'}`}
           >
             <RemixIcon name={s.icon} filled={s.active} className="size-5" />
             {s.label}
@@ -193,6 +211,14 @@ function Rail({ gym, sections }: { gym: Props['gym']; sections: Section[] }) {
       </div>
       {me.data && (
         <div className="mt-auto flex flex-col gap-1 border-t border-white/[0.08] pt-3">
+          {gym && (
+            <button type="button" data-rail-notices onClick={() => setNotices(true)} className={`${row} text-fg-muted`}>
+              <RemixIcon name="bell" className="size-5" />
+              <span className="flex-1">Notices</span>
+              {unread > 0 && <span className="text-[13px] text-fg tabular-nums">{badgeText(unread)} new</span>}
+            </button>
+          )}
+          {gym && notices && <NoticesSheet slug={gym.slug} onClose={() => setNotices(false)} />}
           <p className="truncate px-3 pb-1 text-[13px] text-fg-muted">{me.data.email}</p>
           {me.data.gyms.length > 1 && (
             <Link to="/setter" className={`${row} text-fg-muted`}>
@@ -236,46 +262,44 @@ export function SetterShell({ gym: given, title, back, action, bare = false, chi
     preloaded = true;
     setTimeout(preloadSetterScreens, 800);
   }, []);
-  // The large title has scrolled under the bar: the bar shows the title small.
-  const [scrolled, setScrolled] = useState(false);
+  const unread = useNoticeWatch(gym?.slug);
   // Signed out (or the session ran out) anywhere past the sign-in screen: back to sign-in.
   if (me.data === null && pathname !== '/setter') return <Navigate to="/setter" replace />;
+  // The four tab pages leave their title to the tab bar (or the rail); every other page keeps its large title.
+  const tabPage = !back && sections.some((s) => s.active);
+  // Where the page starts under the floating row (12 px + 44 px, plus 12 px), unless it runs edge to edge under it. On a
+  // laptop the row is empty unless the page has a back arrow or an action.
+  const pad = bare ? '' : back || action ? 'pt-[68px]' : 'pt-[68px] lg:pt-6';
   return (
     <div className="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] bg-bg text-fg lg:grid-cols-[var(--setter-rail)_minmax(0,1fr)]">
       <aside data-setter-rail className="hidden min-h-0 border-r border-white/[0.06] lg:block">
-        <Rail gym={gym} sections={sections} />
+        <Rail gym={gym} sections={sections} unread={unread} />
       </aside>
-      <div className="flex min-h-0 flex-col">
-        <header className="shrink-0 px-4 pt-[max(10px,env(safe-area-inset-top))] pb-2 lg:px-8 lg:pt-4">
+      <div className="relative flex min-h-0 flex-col pt-[env(safe-area-inset-top)]">
+        {/* The row floats over the page with no band behind it, as the climber map's chips do; only the controls take taps,
+            so the map under the row still pans. 12 px down, level with the map's whole-gym circle. */}
+        <header data-setter-top className="pointer-events-none absolute inset-x-0 top-[env(safe-area-inset-top)] z-30 px-4 pt-3 lg:px-8">
           <div className="flex h-11 items-center gap-2">
             {back ? (
-              <Glass className="grid size-11 shrink-0 place-items-center rounded-full">
+              <Glass className="pointer-events-auto grid size-11 shrink-0 place-items-center rounded-full">
                 <Link to={back.to} aria-label={back.label} className="grid size-11 place-items-center rounded-full">
-                  <RemixIcon name="arrowLeftS" className="size-6" />
+                  <RemixIcon name="arrowLeftS" className="size-5" />
                 </Link>
               </Glass>
             ) : (
               <span className="flex min-w-0 items-center gap-2 lg:hidden">
-                <AccountMenu gym={gym} />
+                {gym && <GymChip gym={gym} unread={unread} />}
                 <ClimberSwitch />
               </span>
             )}
-            <p aria-hidden="true" className={`min-w-0 flex-1 truncate text-center text-[16px] font-semibold transition-opacity duration-200 ${scrolled || bare ? '' : 'opacity-0'} ${bare ? 'invisible' : ''}`}>
-              {title}
-            </p>
-            <div className="flex shrink-0 items-center gap-2">
-              {gym && (
-                <Glass className="grid size-11 place-items-center rounded-full">
-                  <Bell slug={gym.slug} />
-                </Glass>
-              )}
-              {action}
-            </div>
+            {action && <div className="pointer-events-auto ml-auto flex shrink-0 items-center gap-2">{action}</div>}
+          </div>
+          <div className="pointer-events-auto">
+            <OfflineBar />
           </div>
         </header>
-        <OfflineBar />
-        <main className="min-h-0 flex-1 overflow-y-auto" onScroll={bare ? undefined : (e) => setScrolled(e.currentTarget.scrollTop > 30)}>
-          <h1 className={bare ? 'sr-only' : 'type-title px-4 pt-1 pb-3 text-balance lg:px-8'}>{title}</h1>
+        <main className={`min-h-0 flex-1 overflow-y-auto ${pad}`}>
+          <h1 className={bare || tabPage ? 'sr-only' : 'type-title px-4 pt-1 pb-3 text-balance lg:px-8'}>{title}</h1>
           {children}
         </main>
         <TabBar sections={sections} />

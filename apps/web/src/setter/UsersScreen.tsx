@@ -74,7 +74,7 @@ export function UsersScreen() {
   if (gym.isError || !gym.data) return <SetterShell title="Users"><Note>You don’t have access to this gym.</Note></SetterShell>;
   const g = gym.data;
   const shell = { slug: g.slug, name: g.name, role: g.role };
-  const back = { to: `/setter/${g.slug}/setters`, label: 'Back to Setters' };
+  const back = { to: `/setter/${g.slug}/manage`, label: 'Back to Settings' };
   if (g.role !== 'admin') return <SetterShell gym={shell} title="Users" back={back}><Note>Only admins can change the team.</Note></SetterShell>;
 
   const add = async (e: FormEvent) => {
