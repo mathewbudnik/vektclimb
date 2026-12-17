@@ -6,7 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import qrcode from 'qrcode-generator';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { DEFAULT_TAG_SETTINGS, TAG_FIELDS_OPTIONAL, TAG_LAYOUTS, TAG_PAPERS, type SetterSet, type TagSettings } from '@vekt/shared';
+import { DEFAULT_TAG_SETTINGS, TAG_FIELDS_OPTIONAL, TAG_LAYOUTS, TAG_PAPERS, holdFill, type SetterSet, type TagSettings } from '@vekt/shared';
 import { useSetterGym, useSetterWall, wallLabel } from '../api';
 import { DATA_KEYS, saveTagSettings, useClimberView } from '../apiData';
 import { Btn, CheckBox, CheckRow, Rows, Segmented, caption, chip, chipTall, sectionTitle, select } from '../fields';
@@ -232,7 +232,7 @@ function Chooser({ slug, wallId, which }: { slug: string; wallId: string; which:
                 return (
                   <div key={c.id}>
                     <label className="flex min-h-[50px] cursor-pointer items-center gap-3 px-4 text-[16px]">
-                      <span className="size-4 shrink-0 rounded-full ring-1 ring-white/25" style={{ background: color?.hex ?? 'transparent' }} aria-hidden="true" />
+                      <span className="size-4 shrink-0 rounded-full ring-1 ring-white/25" style={{ background: holdFill(color?.hex) ?? 'transparent' }} aria-hidden="true" />
                       <span className="min-w-0 flex-1 truncate">{color?.name.toLowerCase() ?? 'no colour'}</span>
                       <span className="font-semibold tabular-nums">{gradeLabel(c.grade, kind)}</span>
                       <CheckBox checked={!picked || picked.has(c.id)} onChange={() => toggle(c.id)} />

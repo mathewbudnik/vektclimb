@@ -72,7 +72,7 @@ export function DotMark({ dot, x, y, size, faded, on, onSelect, chipWall }: { do
           <polygon points={`${left + w},${top} ${left + w},${top + h} ${left},${top + h}`} fill={markPaint(dot.hex2)} clipPath={`url(#${clip})`} />
         </>
       )}
-      <text x={x} y={y} dy="0.36em" textAnchor="middle" fontSize={font} fontWeight={600} fill={markInk(dot.hex, dot.hex2)} pointerEvents="none" style={{ fontVariantNumeric: 'tabular-nums' }}>
+      <text x={x} y={y} dy="0.36em" textAnchor="middle" fontSize={font} fontWeight={600} fill={markInk(dot.hex)} pointerEvents="none" style={{ fontVariantNumeric: 'tabular-nums' }}>
         {text}
       </text>
       {on && <rect data-selected x={left - ring} y={top - ring} width={w + ring * 2} height={h + ring * 2} rx={rx + ring} fill="none" stroke="var(--setter-accent)" strokeWidth={2.5} vectorEffect="non-scaling-stroke" pointerEvents="none" />}
@@ -113,7 +113,7 @@ export function GradeDots({ dots, focusId, onPick }: { dots: GradeDot[]; focusId
           <span
             aria-hidden="true"
             className={`inline-flex h-6 w-10 items-center justify-center rounded-[9px] border border-hair-strong font-semibold tabular-nums leading-none tracking-tight ${text.length > 3 ? 'text-[10px]' : 'text-[12px]'} ${d.id === focusId ? 'ring-2 ring-[color:var(--setter-accent)] ring-offset-1 ring-offset-bg' : ''}`}
-            style={{ background: d.hex2 ? `linear-gradient(135deg, ${markPaint(d.hex)} 50%, ${markPaint(d.hex2)} 50%)` : markPaint(d.hex), color: markInk(d.hex, d.hex2) }}
+            style={{ background: d.hex2 ? `linear-gradient(135deg, ${markPaint(d.hex)} 50%, ${markPaint(d.hex2)} 50%)` : markPaint(d.hex), color: markInk(d.hex) }}
           >
             {text}
           </span>

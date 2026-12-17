@@ -2,9 +2,9 @@
 // small in its colour, Finished, V0 to V8 as one row of big buttons with a dot for each still needed (amber when over
 // plan), V9 to V13 as a small row under them, and the gym's colours. No words beyond the grades and Finished.
 import { useState, type CSSProperties } from 'react';
-import { SETTER_STATUS, type SetterClimb, type SetterColor } from '@vekt/shared';
+import { SETTER_STATUS, holdFamily, holdFill, holdLook, type SetterClimb, type SetterColor } from '@vekt/shared';
 import { RemixIcon } from '../../design/remixIcons';
-import { boardHex, isDark, spotKey, type Spot } from './mapSpots';
+import { spotKey, type Spot } from './mapSpots';
 
 const COMMON = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 const RARE = [9, 10, 11, 12, 13];
@@ -27,15 +27,18 @@ type Props = {
   onFinished(): void;
 };
 
-/** A filled grade or chip in a hold colour: dark text on it, white on black (with a white edge, so it never reads as empty). */
-const fillOf = (hex: string | null): CSSProperties =>
-  hex ? { background: hex, color: isDark(hex) ? '#FFFFFF' : '#16141C', boxShadow: isDark(hex) ? 'inset 0 0 0 1.5px rgb(255 255 255 / 0.7)' : undefined } : { background: '#F2F2F3', color: '#121214' };
+/** A filled grade or chip in the map's paint for the hold colour and its ink; black gets a white edge, so it never reads as empty. */
+const fillOf = (hex: string | null): CSSProperties => {
+  if (!hex) return { background: '#F2F2F3', color: '#121214' };
+  const look = holdLook(hex);
+  return { background: look.background, color: look.color, boxShadow: look.family === 'black' ? `inset 0 0 0 1.5px ${look.edge}` : undefined };
+};
 
-const swatchBg = (c: SetterColor): string => (c.hex2 ? `linear-gradient(135deg, ${boardHex(c)} 50%, ${c.hex2} 50%)` : boardHex(c));
+const swatchBg = (c: SetterColor): string => holdFill(c.hex, c.hex2) ?? c.hex;
 
 export function GradePanel({ spot, climb, draftGrade, left, over, colors, holderInitials, busy, onGrade, onColour, onFinished }: Props) {
   const colour = climb?.colorId ? colors.find((c) => c.id === climb.colorId) : undefined;
-  const hex = colour ? boardHex(colour) : null;
+  const hex = colour ? colour.hex : null;
   const grade = draftGrade ?? climb?.grade ?? null;
   const ready = !!climb && climb.grade != null && climb.colorId != null && climb.stretch != null;
   const done = !!climb && climb.status >= SETTER_STATUS.COMPLETE;
@@ -112,7 +115,7 @@ export function GradePanel({ spot, climb, draftGrade, left, over, colors, holder
       <div className="flex items-center justify-between gap-1 px-1 pt-[10px] pb-1">
         {colors.map((c) => {
           const on = c.id === climb?.colorId;
-          const dark = isDark(boardHex(c));
+          const dark = holdFamily(c.hex) === 'black';
           return (
             <button
               key={c.id}
@@ -122,7 +125,7 @@ export function GradePanel({ spot, climb, draftGrade, left, over, colors, holder
               aria-pressed={on}
               onClick={() => onColour(c)}
               className="vekt-press relative size-[30px] shrink-0 rounded-full"
-              style={{ background: swatchBg(c), boxShadow: dark ? 'inset 0 0 0 1.5px rgb(255 255 255 / 0.7)' : 'inset 0 1px 0 rgb(255 255 255 / 0.45), 0 2px 6px rgb(0 0 0 / 0.35)' }}
+              style={{ background: swatchBg(c), boxShadow: dark ? `inset 0 0 0 1.5px ${holdLook(c.hex).edge}` : 'inset 0 1px 0 rgb(255 255 255 / 0.45), 0 2px 6px rgb(0 0 0 / 0.35)' }}
             >
               {on && <span aria-hidden="true" className="absolute -inset-[5px] rounded-full shadow-[0_0_0_2px_#F2F2F3]" />}
             </button>

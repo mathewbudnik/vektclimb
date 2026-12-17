@@ -5,10 +5,9 @@
 // In glass (wave 2): every circle and grade is a glass control with the kit's press, and the picked one turns white, as
 // the setter's chips and segmented controls do (fields.tsx chip, Segmented). A colour sits as a disc inside its glass
 // circle, so a picked colour shows a white ring round it.
-import type { SetterColor, WallKind } from '@vekt/shared';
+import { holdFill, holdLook, type SetterColor, type WallKind } from '@vekt/shared';
 import { chip } from '../fields';
 import { gradeLabel, gradesFor } from '../grades';
-import { inkOn } from '../Swatch';
 
 type Props = {
   colors: readonly SetterColor[];
@@ -60,8 +59,8 @@ export function ColourGradePicker({ colors, kind, colorId, grade, onColor, onGra
           >
             <span
               aria-hidden="true"
-              className="grid size-[34px] place-items-center rounded-full text-[12px] font-semibold shadow-[inset_0_0_0_1px_rgb(255_255_255/0.18)]"
-              style={{ background: k.hex2 ? `linear-gradient(135deg, ${k.hex} 50%, ${k.hex2} 50%)` : k.hex, color: inkOn(k.hex, k.hex2) }}
+              className="grid size-[34px] place-items-center rounded-full text-[12px] font-semibold"
+              style={{ background: holdFill(k.hex, k.hex2) ?? k.hex, color: holdLook(k.hex).color, boxShadow: `inset 0 0 0 1px ${holdLook(k.hex).edge}` }}
             >
               {colourShort(k.name)}
             </span>

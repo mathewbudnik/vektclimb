@@ -8,7 +8,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef, useState } from 'react';
 import { projector } from '@vekt/geometry';
-import { SETTER_STATUS, SetterDaySchema, type SetterClimb, type SetterDay, type SetterFloor, type SetterRopes } from '@vekt/shared';
+import { SETTER_STATUS, SetterDaySchema, holdLook, type SetterClimb, type SetterDay, type SetterFloor, type SetterRopes } from '@vekt/shared';
 import { pressFeedback } from '../../design/haptics';
 import { RemixIcon } from '../../design/remixIcons';
 import { toScreen } from '../../map/model';
@@ -20,7 +20,7 @@ import { spotOnWall } from '../GradeDots';
 import { GymFloorMap, type Stood } from '../GymFloorMap';
 import type { Box } from '../gymFit';
 import { GradePanel } from './GradePanel';
-import { boardHex, finishedIn, initialsOf, isDark, sectionsOf, slotFor, spotKey, spotsOf, toGiveBack, trayColors, type DayWall, type Spot } from './mapSpots';
+import { finishedIn, initialsOf, sectionsOf, slotFor, spotKey, spotsOf, toGiveBack, trayColors, type DayWall, type Spot } from './mapSpots';
 import { fillFor, ON_ACCENT } from '../../climbsheet/zoneTint';
 import { liftTarget, useLift } from './useLift';
 import { Tile } from './Tile';
@@ -198,7 +198,8 @@ export function chipsDrawn(heights: number[], opened: boolean): boolean[] {
 /** A pill's face: the hold colour with its grade; a grade with no colour yet, light grey; nothing yet, a quiet empty pill (no text). */
 export function pillFace(hex: string | null, grade: number | null): { background: string; ink: string; edge: string | null; text: string | null } {
   const text = grade == null ? null : `V${grade}`;
-  if (hex) return { background: hex, ink: isDark(hex) ? '#FFFFFF' : '#16141C', edge: isDark(hex) ? 'inset 0 0 0 1.5px rgb(255 255 255 / 0.6)' : null, text };
+  const look = hex ? holdLook(hex) : null;
+  if (look) return { background: look.background, ink: look.color, edge: look.family === 'black' ? `inset 0 0 0 1.5px ${look.edge}` : null, text };
   if (grade != null) return { background: '#D9D8DE', ink: '#16141C', edge: null, text };
   return { background: 'rgb(255 255 255 / 0.09)', ink: '#16141C', edge: 'inset 0 0 0 1px rgb(255 255 255 / 0.22)', text: null };
 }
@@ -763,7 +764,7 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
           const k = spotKey(s);
           const sh = shown(s);
           const col = sh.colorId ? colors.get(sh.colorId) : undefined;
-          const face = pillFace(col ? boardHex(col) : null, sh.grade);
+          const face = pillFace(col ? col.hex : null, sh.grade);
           const mine = s.holder === me;
           const on = k === selKey;
           const openSec = !s.climb && s.holder === null;

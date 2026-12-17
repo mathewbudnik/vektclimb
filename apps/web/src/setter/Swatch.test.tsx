@@ -1,28 +1,20 @@
 // The colour marks: the climber map's grade tile (owner 2026-12-15), and a list row's colour bar.
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { ColorBar, GradeDot, inkOn } from './Swatch';
+import { HOLD_PAINT } from '@vekt/shared';
+import { ColorBar, GradeDot, Swatch } from './Swatch';
 import { holdLook } from '../map/holdLook';
 
 const paint = (name: string, hex: string, hex2: string | null = null) => ({ name, hex, hex2 });
 // Silver Street's own values (round 4 notes, 6)
 const YELLOW = '#fffd38', PURPLE = '#7f0f7e', ORANGE = '#fd9827', BLUE = '#376bfb', BLACK = '#000000';
 
-describe('inkOn', () => {
-  it('is dark on yellow and light on purple, by contrast, not by name', () => {
-    expect(inkOn(YELLOW)).toBe('#121214');
-    expect(inkOn(PURPLE)).toBe('#ffffff');
-    expect(inkOn('#ffe674')).toBe('#121214'); // Memorial's yellow, whatever it is called
-    expect(inkOn('#e6e6e6')).toBe('#121214'); // a white hold
-    expect([inkOn(ORANGE), inkOn(BLUE), inkOn(BLACK)]).toEqual(['#121214', '#ffffff', '#ffffff']);
-  });
-  it('on a two-colour hold is light only when both halves carry it', () => {
-    expect(inkOn(PURPLE, BLUE)).toBe('#ffffff');
-    expect(inkOn(PURPLE, YELLOW)).toBe('#121214');
-  });
-  it('reads a short hex and falls back to dark on anything else', () => {
-    expect(inkOn('#000')).toBe('#ffffff');
-    expect(inkOn('not a colour')).toBe('#121214');
+describe('Swatch', () => {
+  it("is the map's paint for the hold, with black's brighter edge", () => {
+    const html = (c: Parameters<typeof Swatch>[0]['color']) => renderToStaticMarkup(<Swatch color={c} />);
+    expect(html(paint('Purple', PURPLE))).toContain(`background:${HOLD_PAINT.purple.fill}`);
+    expect(html(paint('Black', BLACK))).toContain(`border-color:${HOLD_PAINT.black.edge}`);
+    expect(html(undefined)).toContain('background:transparent');
   });
 });
 
@@ -50,10 +42,11 @@ describe('GradeDot', () => {
 });
 
 describe('ColorBar', () => {
-  it('is the hold colour, split for two colours, and empty without one', () => {
+  it("is the map's paint for the hold, split for two colours, and empty without one", () => {
     const html = (c: Parameters<typeof ColorBar>[0]['color']) => renderToStaticMarkup(<ColorBar color={c} />);
-    expect(html(paint('Orange', ORANGE))).toContain(`background:${ORANGE}`);
-    expect(html(paint('Two', BLUE, YELLOW))).toContain(`linear-gradient(180deg, ${BLUE} 50%, ${YELLOW} 50%)`);
+    expect(html(paint('Orange', ORANGE))).toContain(`background:${HOLD_PAINT.orange.fill}`);
+    expect(html(paint('Two', BLUE, YELLOW))).toContain(`linear-gradient(180deg, ${HOLD_PAINT.blue.fill} 50%, ${HOLD_PAINT.yellow.fill} 50%)`);
+    expect(html(paint('Black', BLACK))).toContain(`inset 0 0 0 1px ${HOLD_PAINT.black.edge}`);
     expect(html(undefined)).toContain('background:transparent');
   });
 });

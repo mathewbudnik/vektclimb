@@ -1,7 +1,7 @@
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import type { SetterClimb, SetterColor } from '@vekt/shared';
+import { HOLD_PAINT, type SetterClimb, type SetterColor } from '@vekt/shared';
 import { GradePanel } from './GradePanel';
 import type { Spot } from './mapSpots';
 
@@ -49,7 +49,7 @@ describe('GradePanel', () => {
   it('fills the picked grade with the boulder’s colour, and white before it has one', () => {
     const coloured = gradeButton(html({ climb: climb({ grade: 4, colorId: 'b' }) }), 4);
     expect(coloured).toContain('aria-pressed="true"');
-    expect(coloured).toContain('background:#3E8BF0');
+    expect(coloured).toContain(`background:${HOLD_PAINT.blue.fill}`);
     const drafted = gradeButton(html({ draftGrade: 7 }), 7);
     expect(drafted).toContain('aria-pressed="true"');
     expect(drafted).toContain('background:#F2F2F3');
@@ -82,7 +82,7 @@ describe('GradePanel', () => {
 
   it('shows the boulder small in its colour, with the holder’s initials only when it isn’t yours', () => {
     const mine = html({ climb: climb() });
-    expect(mine).toMatch(/<span[^>]*data-mini[^>]*background:#3E8BF0[^>]*>V4</);
+    expect(mine).toMatch(new RegExp(`<span[^>]*data-mini[^>]*background:${HOLD_PAINT.blue.fill}[^>]*>V4<`));
     expect(mine).not.toContain('data-holder');
     const theirs = html({ climb: climb({ claimedBy: 'jo' }), holderInitials: 'JR' });
     expect(theirs).toMatch(/data-holder[^>]*>JR</);

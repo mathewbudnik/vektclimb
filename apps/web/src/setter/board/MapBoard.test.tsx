@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { projector } from '@vekt/geometry';
-import type { SetterClimb, SetterColor, SetterDay, SetterFloor } from '@vekt/shared';
+import { HOLD_PAINT, type SetterClimb, type SetterColor, type SetterDay, type SetterFloor } from '@vekt/shared';
 import { SetterError } from '../api';
 import { fillFor, ON_ACCENT } from '../../climbsheet/zoneTint';
 import { NotReadyError } from '../apiPublish';
@@ -325,10 +325,11 @@ describe('a chip', () => {
   it('on the opened wall, draws each one that fits and leaves out a squeezed one', () => {
     expect(chipsDrawn([20, 9, 20], true)).toEqual([true, false, true]);
   });
-  it('is the grade pill in the hold colour, white text on a dark colour with a light edge', () => {
-    expect(pillFace('#fffd38', 5)).toEqual({ background: '#fffd38', ink: '#16141C', edge: null, text: 'V5' });
-    expect(pillFace('#000000', 13)).toMatchObject({ background: '#000000', ink: '#FFFFFF', text: 'V13' });
-    expect(pillFace('#000000', 13).edge).toMatch(/inset/);
+  it("is the grade pill in the map's paint for the hold colour, light text on black with a light edge", () => {
+    expect(pillFace('#fffd38', 5)).toEqual({ background: HOLD_PAINT.yellow.fill, ink: '#16141C', edge: null, text: 'V5' });
+    expect(pillFace('#376bfb', 4)).toMatchObject({ background: HOLD_PAINT.blue.fill, ink: HOLD_PAINT.blue.ink });
+    expect(pillFace('#000000', 13)).toMatchObject({ background: HOLD_PAINT.black.fill, ink: HOLD_PAINT.black.ink, text: 'V13' });
+    expect(pillFace('#000000', 13).edge).toBe(`inset 0 0 0 1.5px ${HOLD_PAINT.black.edge}`);
   });
   it('is light grey with its grade before a colour, and a quiet pill with no text, no dash and a thin inset edge when empty', () => {
     expect(pillFace(null, 4)).toMatchObject({ background: '#D9D8DE', text: 'V4' });
