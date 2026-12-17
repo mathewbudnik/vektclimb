@@ -77,15 +77,17 @@ export const liveAttrs = (p: Anchor, key: string, n?: Pt | null, prop?: 'transla
 export type LiveFrame = { cam: Cam; painted: () => PlacedWall[] };
 
 type Entry = { el: HTMLElement | SVGElement; p: Anchor; n: Pt | null; prop: 'transform' | 'translate'; face0: number };
-/**
- * `t0`: when the glide's clock started. It starts on the second frame after the settle, so the first frame (often a long
- * one, after the settle's render) shows everything where it was, and the motion begins once frames come steadily.
- */
-type Glide = { dx: number; dy: number; s: number; t0: number | null; frames: number };
+/** `ms`: how far into the glide it is; `last`: when its last frame ran (null before the first). */
+type Glide = { dx: number; dy: number; s: number; ms: number; last: number | null };
 type Snap = Map<string, { el: Element; rect: DOMRect }>;
 
 /** How long a settle's glide and fades take: under the 250 ms the map's other entrances use. */
 export const GLIDE_MS = 220;
+/** The most a glide moves on by in one frame: a long frame (a render, a busy phone) slows it rather than skipping most of it. */
+export const GLIDE_STEP_MS = 34;
+
+/** A glide's time after a frame at `now`: the first frame leaves it where it was, later ones add their gap, capped. */
+export const glideAdvance = (ms: number, last: number | null, now: number) => (last === null ? ms : ms + Math.min(GLIDE_STEP_MS, Math.max(0, now - last)));
 const ease = (t: number) => 1 - (1 - t) ** 3;
 
 export class LiveOverlay {
@@ -121,7 +123,7 @@ export class LiveOverlay {
   frame(cam: Cam, stage: { to: View; from: View }, painted: () => PlacedWall[]) {
     this.cam = cam;
     this.stage = stage;
-    this.write(performance.now());
+    this.write();
     for (const fn of this.subs) fn({ cam, painted });
   }
 
@@ -142,7 +144,7 @@ export class LiveOverlay {
     else {
       this.invalidate();
       // Mid-gesture, what React just drew goes straight to where the camera is.
-      if (this.cam || this.glides.size) this.write(performance.now());
+      if (this.cam || this.glides.size) this.write();
     }
   }
 
@@ -162,7 +164,6 @@ export class LiveOverlay {
     }
     this.glides.clear();
     if (!snap || this.reduced) return;
-    const now = performance.now();
     const seen = new Set<string>();
     for (const el of root.querySelectorAll<HTMLElement | SVGElement>('[data-live-key]')) {
       const key = el.getAttribute('data-live-key')!;
@@ -177,7 +178,7 @@ export class LiveOverlay {
       const dx = was.rect.left + was.rect.width / 2 - (rect.left + rect.width / 2);
       const dy = was.rect.top + was.rect.height / 2 - (rect.top + rect.height / 2);
       const s = rect.height > 0 && was.rect.height > 0 ? was.rect.height / rect.height : 1;
-      if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5 || Math.abs(s - 1) > 0.01) this.glides.set(el, { dx, dy, s, t0: null, frames: 0 });
+      if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5 || Math.abs(s - 1) > 0.01) this.glides.set(el, { dx, dy, s, ms: 0, last: null });
     }
     // Gone: the element React let go of fades out where it was.
     for (const [key, { el, rect }] of snap) {
@@ -195,8 +196,8 @@ export class LiveOverlay {
       el.animate([{ opacity: getComputedStyle(el).opacity }, { opacity: 0 }], { duration: GLIDE_MS, easing: 'ease-in' }).onfinish = () => el.remove();
     }
     if (this.glides.size) {
-      // Nothing shows at its new place before the glide starts; the glide's clock starts with the next frame.
-      this.write(now);
+      // Nothing shows at its new place before the glide starts.
+      this.write();
       this.loop();
     }
   }
@@ -206,8 +207,8 @@ export class LiveOverlay {
     const tick = () => {
       this.raf = 0;
       const now = performance.now();
-      for (const g of this.glides.values()) if (g.t0 === null && ++g.frames >= 2) g.t0 = now;
-      this.write(now);
+      for (const g of this.glides.values()) [g.ms, g.last] = [glideAdvance(g.ms, g.last, now), now];
+      this.write();
       if (this.glides.size) this.raf = requestAnimationFrame(tick);
     };
     this.raf = requestAnimationFrame(tick);
@@ -225,7 +226,7 @@ export class LiveOverlay {
     return (this.entries = out);
   }
 
-  private write(now: number) {
+  private write() {
     const root = this.root;
     if (!root) return;
     const { cam, at, stage } = this;
@@ -238,7 +239,7 @@ export class LiveOverlay {
       const g = this.glides.get(e.el);
       let [gx, gy, gs] = [0, 0, 1];
       if (g) {
-        const t = g.t0 === null ? 0 : Math.min(1, Math.max(0, (now - g.t0) / GLIDE_MS));
+        const t = Math.min(1, g.ms / GLIDE_MS);
         const left = 1 - ease(t);
         [gx, gy, gs] = [g.dx * left, g.dy * left, 1 + (g.s - 1) * left];
         if (t >= 1) this.glides.delete(e.el);

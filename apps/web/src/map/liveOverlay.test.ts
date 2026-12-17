@@ -2,7 +2,7 @@ import { buildFaces } from '@vekt/geometry';
 import type { GymPayload } from '@vekt/shared';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { counterStage, facing, floorMatrix, planAt3, screenOf, shiftOf, type Cam } from './liveOverlay';
+import { GLIDE_MS, GLIDE_STEP_MS, counterStage, facing, floorMatrix, glideAdvance, planAt3, screenOf, shiftOf, type Cam } from './liveOverlay';
 import { openingAngle, viewOf } from './camera';
 import { layoutRows, rowRuns } from './rowLayout';
 import { climbsByWall, type Pt } from './model';
@@ -103,5 +103,22 @@ describe('marks carry their place on the wall', () => {
     for (const m of faced) expect(facing(angle, m.n!)).toBeGreaterThan(0);
     // Half a turn later every one of them is round the back.
     for (const m of faced) expect(facing(angle + Math.PI, m.n!)).toBeLessThan(0);
+  });
+});
+
+describe('glideAdvance', () => {
+  it('does not move on the first frame, then advances by the time between frames', () => {
+    expect(glideAdvance(0, null, 1000)).toBe(0);
+    expect(glideAdvance(0, 1000, 1016)).toBe(16);
+  });
+
+  it('never jumps more than one step across a long frame, so a stall cannot skip the glide', () => {
+    expect(glideAdvance(16, 1016, 1400)).toBe(16 + GLIDE_STEP_MS);
+    // A whole glide takes several frames however slow they are.
+    let ms = 0;
+    let last: number | null = null;
+    let frames = 0;
+    for (let t = 0; ms < GLIDE_MS; t += 300, frames++) [ms, last] = [glideAdvance(ms, last, t), t];
+    expect(frames).toBeGreaterThanOrEqual(Math.ceil(GLIDE_MS / GLIDE_STEP_MS));
   });
 });
