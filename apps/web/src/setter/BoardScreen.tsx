@@ -225,7 +225,7 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
               />
             </div>
             <div className="flex items-center justify-between gap-3 text-[15px] text-fg-muted">
-              <button type="button" aria-pressed={filter.unfinished} className="vekt-press inline-flex min-h-11 shrink-0 items-center rounded-full bg-white/[0.08] px-4 text-[15px] font-semibold text-fg aria-pressed:bg-fg aria-pressed:text-bg" onClick={() => setFilter({ ...filter, unfinished: !filter.unfinished })}>
+              <button type="button" aria-pressed={filter.unfinished} className="vekt-press inline-flex min-h-11 shrink-0 items-center rounded-full bg-white/[0.08] px-4 text-[15px] font-semibold text-fg aria-pressed:bg-[var(--select)] aria-pressed:text-[var(--on-select)]" onClick={() => setFilter({ ...filter, unfinished: !filter.unfinished })}>
                 Not done yet
               </button>
               {isFiltering(filter) && (
