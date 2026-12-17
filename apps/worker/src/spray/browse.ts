@@ -309,7 +309,7 @@ sprayBrowseRoutes.get('/walls/:id/foot-rules', async (c) => {
   const canEdit = (await staffAt(c, wall.gym_id)) !== null;
   if (wall.status === 'draft' && !canEdit) return fail('not_found', 404);
   const { results } = await c.env.DB
-    .prepare('SELECT id, label FROM spray_foot_presets WHERE gym_id = ? AND removed_at IS NULL ORDER BY created_at, id')
+    .prepare('SELECT id, label FROM spray_foot_presets WHERE gym_id = ? AND removed_at IS NULL ORDER BY created_at, rowid')
     .bind(wall.gym_id)
     .all<{ id: string; label: string }>();
   return c.json(SprayFootPresetsSchema.parse({ canEdit, presets: results }));
