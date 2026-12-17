@@ -15,7 +15,6 @@ const NAMES = {
   fill: 'brush',
   reset: 'calendar',
   tag: 'tag',
-  plan: 'calendarPlus',
   publish: 'check',
   chart: 'barChart',
   photo: 'image',

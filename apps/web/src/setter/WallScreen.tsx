@@ -88,9 +88,9 @@ const Bare = ({ children }: { children: ReactNode }) => <>{children}</>;
 const PHONE_HIDDEN_TABS = ['gym', 'photo'] as const;
 
 /** The zone page itself. `embedded` is for the Assignment page, which shows one zone per tab inside its own frame: no
- *  shell around it and no set picker (the tab's day already says which set). `planDay` puts Plan a day in ⋮ on a phone.
+ *  shell around it and no set picker (the tab's day already says which set).
  *  On a phone (below `lg`) the header is Publish, + and ⋮; select, tag, refresh and the second publish move into ⋮. */
-export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slug: string; wallId: string; set?: string; embedded?: boolean; planDay?: () => void }) {
+export function ZonePage({ slug, wallId, set, embedded = false }: { slug: string; wallId: string; set?: string; embedded?: boolean }) {
   const phone = usePhone();
   const Shell: typeof SetterShell = embedded ? Bare : SetterShell;
   const navigate = useNavigate();
@@ -332,7 +332,6 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
     else if (id === 'tagMode') tagMode ? leaveTagMode() : enterTagMode();
     else if (id === 'refresh') void reread();
     else if (id === 'publishFinished') publish(true);
-    else if (id === 'planDay') planDay?.();
     else if (id === 'gymTab') setTab('gym');
     else if (id === 'photoTab') setTab('photo');
   };
@@ -541,7 +540,6 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
                   tagging: tagMode !== null,
                   canPick: editable && !!shown && climbs.length > 0,
                   finished: publishable && finished >= 1 && finished < pendingClimbs.length ? finished : null,
-                  planDay: !!planDay,
                 }
               : undefined,
           })}

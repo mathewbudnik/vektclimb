@@ -1,27 +1,34 @@
 // /setter/$gym/assignment?date=&zone=: the Assignment page, laid out like Plastic's (2026-12-08 baseline). The day at
 // the top ("Today ▾") opens the list of set days; under it one tab per wall set or planned that day, and each tab is
-// that wall's zone page. "Plan a day" opens the planning board (/setter/$gym/plan?date=), which leads back here.
-// On a phone (owner, 2026-12-16: "way too much visual clutter") the day picker carries the date, and Plan a day sits in
-// the wall's ⋮ menu while a wall is shown; with no sets that day it stays at the top.
-import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
+// that wall's zone page. The day list's first row, "Plan a day", opens the planning board (/setter/$gym/plan?date=),
+// which leads back here: the one way into planning (2026-12-16; the Map, the Gym page and the wall's ⋮ had their own,
+// and the Map's and the Gym page's went to /plan with no date, which only sent you back here).
+import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
 import { RemixIcon } from '../design/remixIcons';
 import { SheetRow } from '../design/sheetKit';
 import { useAssignment, useSetDates, useSetterDue, useSetterGym, wallLabel } from './api';
 import { DAYS_PER_PAGE, boardDay, dayTitle, emptyLine, pastSetDays, setParam, shownTab, zoneTabs, type ZoneTab } from './assignment';
-import { Btn, Rows, glassLink, sectionTitle, tab as tabClass } from './fields';
+import { Btn, Rows, sectionTitle, tab as tabClass } from './fields';
 import { Note, SetterShell } from './SetterShell';
 import { dayLabel } from './calendar';
-import { usePhone } from './usePhone';
 import { Sheet } from './Sheet';
 import { ZonePage } from './WallScreen';
 
-/** Plastic's "Select Set Date" list: Today, then the set days before it, five at a time. */
-export function DateSheet({ days, today, date, onPick, onClose }: { days: string[]; today: string; date: string; onPick: (day: string) => void; onClose: () => void }) {
+/**
+ * Plastic's "Select Set Date" list: Today, then the set days before it, five at a time. `onPlan` (a gym VEKT runs) puts
+ * "Plan a day" above the list, for the day shown or today if that's past.
+ */
+export function DateSheet({ days, today, date, onPick, onClose, onPlan }: { days: string[]; today: string; date: string; onPick: (day: string) => void; onClose: () => void; onPlan?: () => void }) {
   const [shown, setShown] = useState(DAYS_PER_PAGE);
   return (
     <Sheet label="Select set date" onClose={onClose}>
       <h2 className="type-title">Select set date</h2>
+      {onPlan && (
+        <Rows>
+          <SheetRow title="Plan a day" leading={<RemixIcon name="calendarPlus" className="size-5 text-[#C9C8CE]" />} onTap={onPlan} attrs={{ 'data-plan-day': '' }} />
+        </Rows>
+      )}
       <Rows>
         {/* A pick list in the kit's look: the day shown has the check at the end of its row. */}
         {[today, ...days.slice(0, shown)].map((d) => (
@@ -62,7 +69,6 @@ export function AssignmentScreen() {
   const date = picked ?? today;
   const a = useAssignment(slug, date);
   const [picking, setPicking] = useState(false);
-  const phone = usePhone();
 
   if (gym.isPending || due.isPending) return <SetterShell title="Assignment"><Note>Loading…</Note></SetterShell>;
   if (!gym.data) return <SetterShell title="Assignment"><Note>You don’t have access to this gym.</Note></SetterShell>;
@@ -87,12 +93,6 @@ export function AssignmentScreen() {
           {date === today && <span className="font-normal text-fg-muted">&nbsp;· {dayLabel(today)}</span>}
           <RemixIcon name="caretDown" className="size-5 text-fg-muted" />
         </button>
-        {g.runByVekt && !(phone && tab) && (
-          <Link to="/setter/$gym/plan" params={{ gym: slug }} search={{ date: boardDay(date, today) }} className={`${glassLink} ml-auto`}>
-            <RemixIcon name="calendarPlus" className="size-5" />
-            Plan a day
-          </Link>
-        )}
       </div>
       {/* A tab change replaces the address, so Back leaves the page instead of walking back through the tabs. */}
       {tab && <ZoneTabs tabs={tabs} shown={tab.wall.id} nameOf={(name) => wallLabel(slug, name)} onPick={(id) => go({ ...(picked ? { date: picked } : {}), zone: id }, true)} />}
@@ -107,15 +107,23 @@ export function AssignmentScreen() {
           wallId={tab.wall.id}
           set={setParam(tab.set)}
           embedded
-          planDay={g.runByVekt ? () => void navigate({ to: '/setter/$gym/plan', params: { gym: slug }, search: { date: boardDay(date, today) } }) : undefined}
         />
       ) : (
         <div className="px-4 py-10 text-center lg:px-8">
           <h2 className={sectionTitle}>{emptyLine(date, today)}</h2>
-          <p className="mt-2 text-[15px] text-fg-muted">Pick another day from the date at the top to see its sets.</p>
+          <p className="mt-2 text-[15px] text-fg-muted">{g.runByVekt ? 'Pick another day, or plan one, from the date at the top.' : 'Pick another day from the date at the top to see its sets.'}</p>
         </div>
       )}
-      {picking && <DateSheet days={pastSetDays(dates.data ?? [], today)} today={today} date={date} onPick={pickDay} onClose={() => setPicking(false)} />}
+      {picking && (
+        <DateSheet
+          days={pastSetDays(dates.data ?? [], today)}
+          today={today}
+          date={date}
+          onPick={pickDay}
+          onClose={() => setPicking(false)}
+          onPlan={g.runByVekt ? () => void navigate({ to: '/setter/$gym/plan', params: { gym: slug }, search: { date: boardDay(date, today) } }) : undefined}
+        />
+      )}
     </SetterShell>
   );
 }
