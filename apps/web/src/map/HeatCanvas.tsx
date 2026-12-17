@@ -32,10 +32,16 @@ const PITCH = 5.6;
 /** The lattice: rows half a pitch apart on the slant, every other row offset by half a pitch. */
 const ROW_H = PITCH * Math.SQRT1_2;
 
+/**
+ * How far the canvas reaches past each edge of the screen: while the map moves, the last drawing is carried by a
+ * transform until the next redraw, and this keeps its edge off screen in between.
+ */
+const PAD = 72;
+
 /** Draws the whole heat for one camera into the canvas, which keeps its backing store while its size is the same. */
 function drawHeat(cv: HTMLCanvasElement, cam: Cam, size: [number, number], painted: PlacedWall[], print: HeatPrint) {
   const dpr = Math.min(3, window.devicePixelRatio || 1);
-  const [w, h] = [Math.round(size[0] * dpr), Math.round(size[1] * dpr)];
+  const [w, h] = [Math.round((size[0] + 2 * PAD) * dpr), Math.round((size[1] + 2 * PAD) * dpr)];
   if (cv.width !== w) cv.width = w;
   if (cv.height !== h) cv.height = h;
   const ctx = cv.getContext('2d');
@@ -89,7 +95,7 @@ export function HeatCanvas({ view, size, angle, painted, print, live }: { view: 
       }
     });
   }, [live]);
-  return <canvas ref={ref} data-heat-canvas className="pointer-events-none absolute inset-0 origin-top-left" style={{ width: size[0], height: size[1] }} />;
+  return <canvas ref={ref} data-heat-canvas className="pointer-events-none absolute" style={{ left: -PAD, top: -PAD, width: size[0] + 2 * PAD, height: size[1] + 2 * PAD, transformOrigin: `${PAD}px ${PAD}px` }} />;
 }
 
 type Faced = { wall: PlacedWall['wall']; faces: PlacedWall['faces'] }[];
@@ -121,9 +127,10 @@ function fillInks(ctx: CanvasRenderingContext2D, byInk: Map<string, Path2D>) {
 
 /** Every lattice point in the screen box (CSS px), the same lattice the whole canvas uses. */
 function lattice(x0: number, y0: number, x1: number, y1: number, visit: (x: number, y: number) => void) {
-  for (let row = Math.max(0, Math.ceil(y0 / ROW_H)); row * ROW_H <= y1; row++) {
-    const off = row % 2 ? PITCH / 2 : 0;
-    for (let x = off + Math.max(0, Math.ceil((x0 - off) / PITCH)) * PITCH; x <= x1; x += PITCH) visit(x, row * ROW_H);
+  // Anchored to the screen's corner whatever the range, so the dots don't shift as the range grows past it.
+  for (let row = Math.ceil(y0 / ROW_H); row * ROW_H <= y1; row++) {
+    const off = Math.abs(row) % 2 ? PITCH / 2 : 0;
+    for (let x = off + Math.ceil((x0 - off) / PITCH) * PITCH; x <= x1; x += PITCH) visit(x, row * ROW_H);
   }
 }
 
@@ -139,7 +146,7 @@ function drawFloor(ctx: CanvasRenderingContext2D, p: HeatPrint, angle: number, v
   const det = a[0] * b[1] - a[1] * b[0];
   const [x0, y0, x1, y1] = p.box;
   const byInk = new Map<string, Path2D>();
-  lattice(0, 0, size[0] + PITCH, size[1] + PITCH, (x, y) => {
+  lattice(-PAD, -PAD, size[0] + PAD + PITCH, size[1] + PAD + PITCH, (x, y) => {
     const dx = x - o[0];
     const dy = y - o[1];
     const px = (dx * b[1] - dy * b[0]) / det;
@@ -148,12 +155,12 @@ function drawFloor(ctx: CanvasRenderingContext2D, p: HeatPrint, angle: number, v
     dot(byInk, p.inkAt, x, y, p.heat.field(px, py));
   });
   ctx.save();
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.setTransform(dpr, 0, 0, dpr, dpr * PAD, dpr * PAD);
   fillInks(ctx, byInk);
   ctx.restore();
   // The walls stand on the floor: cut them out of it.
   ctx.save();
-  ctx.setTransform(dpr * view.k, 0, 0, dpr * view.k, dpr * view.x, dpr * view.y);
+  ctx.setTransform(dpr * view.k, 0, 0, dpr * view.k, dpr * (view.x + PAD), dpr * (view.y + PAD));
   ctx.globalCompositeOperation = 'destination-out';
   ctx.beginPath();
   for (const { faces: fs } of faces) for (const f of fs) polygon(ctx, f.pts);
@@ -173,7 +180,7 @@ function drawWalls(ctx: CanvasRenderingContext2D, p: HeatPrint, cam: Cam, dpr: n
   const toPx = ([x, y]: Pt): Pt => [x * view.k + view.x, y * view.k + view.y];
   const proj = project({ angle: cam.angle });
   ctx.save();
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.setTransform(dpr, 0, 0, dpr, dpr * PAD, dpr * PAD);
   for (const { wall, faces: fs } of faces) {
     if (fs.length === 0) continue;
     const whole = new Path2D();
