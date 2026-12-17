@@ -431,8 +431,8 @@ export function GymScreen() {
                   className="min-h-0 flex-1"
                 />
                 {/* Bottom left: the corners at the top belong to the chips and the whole-gym circle, and the plan map keeps
-                    its zoom buttons bottom right. */}
-                <MapFilterButton filter={filter} count={shownClimbs} onClick={() => setFiltering(true)} className="absolute bottom-3 left-4 z-10" />
+                    its zoom buttons bottom right. `!absolute`: the glass (design/glass.css, unlayered) sets position. */}
+                <MapFilterButton filter={filter} count={shownClimbs} onClick={() => setFiltering(true)} className="!absolute bottom-3 left-4 z-10" />
               </div>
             )}
             {(floor.isPending || floor.isError) && <div className="pt-[68px] lg:pt-4">{floor.isPending ? <Note>Loading the map…</Note> : <Note>The map didn’t load. Reload and try again.</Note>}</div>}
