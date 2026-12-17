@@ -23,6 +23,7 @@ import { dayTitle } from './assignment';
 import { dayLabel } from './calendar';
 import { gradeLabel } from './grades';
 import { Note, SetterShell, primary } from './SetterShell';
+import { Corner, WallChip } from './Corners';
 import { SpreadChart } from './SpreadChart';
 import { GymFloorMap } from './GymFloorMap';
 import { expectedOf, targetsFor } from './targets';
@@ -268,22 +269,16 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
 
 type ShellGym = NonNullable<ComponentProps<typeof SetterShell>['gym']>;
 
-/** The day's title as a button that opens the date list: "Today ▾", "Sat 19 Dec ▾". */
+/** The day as the corner's chip, top left, that opens the date list: "Today ▾", "Sat 19 Dec ▾". */
 function DayButton({ date, today, onPick }: { date: string; today: string | undefined; onPick: () => void }) {
-  return (
-    <button type="button" aria-haspopup="dialog" data-day-pick onClick={onPick} className="pointer-events-auto inline-flex min-h-11 cursor-pointer items-center gap-1 text-[17px] font-semibold" style={{ textShadow: '0 1px 10px #000' }}>
-      <span className="sr-only">Set date: </span>
-      {dayTitle(date, today ?? date)}
-      <RemixIcon name="caretDown" className="size-5 text-fg-muted" />
-    </button>
-  );
+  return <WallChip title={dayTitle(date, today ?? date)} sub="Nothing planned" onClick={onPick} />;
 }
 
 /**
  * One day on the map board, in the shell: the board when the day has a plan, else the empty day (Start the day on the
  * gym's today). The Assignment tab shows it for today and the days to come, with `onPickDay` opening its date list.
  */
-export function MapDay({ slug, date, today, shell, title = dayLabel(date, 'weekday'), onPickDay }: { slug: string; date: string; today: string | undefined; shell: ShellGym; title?: string; onPickDay?: () => void }) {
+export function MapDay({ slug, date, today, shell, title = dayLabel(date, 'weekday'), onPickDay, onPlanDay }: { slug: string; date: string; today: string | undefined; shell: ShellGym; title?: string; onPickDay?: () => void; onPlanDay?: () => void }) {
   const day = useSetterDay(slug, date);
   const floor = useSetterFloor(slug);
   const ropes = useSetterRopes(slug);
@@ -295,8 +290,10 @@ export function MapDay({ slug, date, today, shell, title = dayLabel(date, 'weekd
       <SetterShell gym={shell} title={title} bare={picker}>
         <div className={picker ? 'relative h-full' : ''}>
           {onPickDay && (
-            <div className={picker ? 'pointer-events-none absolute inset-x-0 top-[6px] z-[4] flex justify-center' : 'px-4 pt-2 lg:px-8'}>
-              <DayButton date={date} today={today} onPick={onPickDay} />
+            <div className={picker ? '' : 'px-4 pt-2 lg:px-8'}>
+              <Corner slot="under">
+                <DayButton date={date} today={today} onPick={onPickDay} />
+              </Corner>
             </div>
           )}
           <NothingPlanned slug={slug} date={date} today={today} day={day.data} floor={floor.data} ropes={ropes.data} />
@@ -306,7 +303,7 @@ export function MapDay({ slug, date, today, shell, title = dayLabel(date, 'weekd
   }
   return (
     <SetterShell gym={shell} title={title} bare>
-      {floor.data ? <MapBoard slug={slug} day={day.data} floor={floor.data} ropes={ropes.data} today={today} onPickDay={onPickDay} /> : <Note>{floor.isError ? 'The map didn’t load. Reload and try again.' : 'Loading…'}</Note>}
+      {floor.data ? <MapBoard slug={slug} day={day.data} floor={floor.data} ropes={ropes.data} today={today} onPickDay={onPickDay} onPlanDay={onPlanDay} /> : <Note>{floor.isError ? 'The map didn’t load. Reload and try again.' : 'Loading…'}</Note>}
     </SetterShell>
   );
 }

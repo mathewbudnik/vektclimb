@@ -24,21 +24,22 @@ export function zoneProgress(w: DayWall): { placed: number; total: number; ready
 /** A zone's name on the switcher: "Comp Wall 14" reads "Comp 14". */
 export const zoneLabel = (name: string): string => name.replace(/ Wall\b/, '');
 
-export type StripZone = { id: string; name: string; label: string; detail: string | null; state: 'open' | 'ready' | 'up'; active: boolean };
+export type StripZone = { id: string; name: string; label: string; detail: string; state: 'open' | 'ready' | 'up'; active: boolean };
 
-/** The switcher's zones, in the board's order: the one being worked (`active`) carries its progress. */
+/** The wall chip menu's zones, in the board's order, each with how it stands: placed so far, ready to publish, or up. */
 export function stripZones(walls: DayWall[], active: string | null): StripZone[] {
   return walls
     .filter((w) => w.set)
     .map((w) => {
       const p = zoneProgress(w);
       const on = w.id === active;
+      const st = p.up ? 'up' : p.ready ? 'ready' : 'open';
       return {
         id: w.id,
         name: w.name,
         label: zoneLabel(w.name),
-        detail: on ? (p.up ? 'up' : `${p.placed} of ${p.total} placed`) : null,
-        state: p.up ? 'up' : p.ready ? 'ready' : 'open',
+        detail: st === 'up' ? 'Up' : st === 'ready' ? 'Ready to publish' : `${p.placed} of ${p.total} placed`,
+        state: st,
         active: on,
       };
     });

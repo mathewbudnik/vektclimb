@@ -4,12 +4,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { projector } from '@vekt/geometry';
 import type { SetterClimb, SetterColor, SetterDay, SetterFloor } from '@vekt/shared';
 import { SetterError } from '../api';
-import { fillFor, ON_ACCENT } from '../../climbsheet/zoneTint';
 import { NotReadyError } from '../apiPublish';
-import { MapBoard, PILL_MIN_H, PublishTile, chipsDrawn, commit, holdsFinished, pinText, pressPublish, publishTileFor, frameOf, newChain, nextSpot, runPair, runTicket, sectionMarks, selectionOn, settleLocal, shownOf, swappableOn, pillFace, ticketFor, wallsText, headLine, type Local } from './MapBoard';
+import { MapBoard, PILL_MIN_H, chipsDrawn, commit, holdsFinished, pinText, pressPublish, publishPillFor, publishAsk, frameOf, newChain, nextSpot, runPair, runTicket, sectionMarks, selectionOn, settleLocal, shownOf, swappableOn, pillFace, ticketFor, wallsText, headLine, type Local } from './MapBoard';
 import { sectionsOf, spotKey, spotsOf, type Spot } from './mapSpots';
 
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn(), cancelQueries: vi.fn(), setQueryData: vi.fn(), getQueryData: vi.fn() }) }));
+// The wall chip's menu and the views read the gym's tags and can open the wall page.
+vi.mock('../apiTags', () => ({ useGymTags: () => ({ data: [] }) }));
+vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }));
 // The map, stood in for: it draws the board's own layer at a fixed view, and every name tag the board gives it.
 vi.mock('../GymFloorMap', () => ({
   GymFloorMap: ({ layer, nameTag, floor }: { layer: (o: unknown, walls: unknown[]) => { node: ReactNode }; nameTag: (id: string) => { node: ReactNode } | null; floor: SetterFloor }) => (
@@ -63,6 +65,9 @@ describe('a write on the board', () => {
     }, { onFail, refresh });
     expect(log).toHaveBeenCalledWith(bug);
     expect([onFail.mock.calls.length, refresh.mock.calls.length]).toEqual([3, 3]);
+    // The refusal goes to onFail, so the pink Publish can say why it was refused.
+    expect(onFail.mock.calls[0]![0]).toBeInstanceOf(SetterError);
+    expect(onFail.mock.calls[2]![0]).toBe(bug);
     log.mockRestore();
   });
 
@@ -314,14 +319,16 @@ describe('the map board', () => {
       expect(c).toContain('transition-[transform]');
     }
   });
-  it('heads the day with Today on the gym’s today and the date on any other day', () => {
+  it('heads the day with Today on the gym’s today and the date on any other day, on the wall chip top left', () => {
     expect(headLine('2026-12-16', '2026-12-16', 3, 0)).toBe('Today · 3 walls');
     expect(headLine('2026-12-19', '2026-12-16', 1, 1)).toBe('Sat 19 Dec · 1 wall · 1 up');
-    expect(out).toContain('data-day-head');
+    expect(out).toMatch(/data-wall-chip[^>]*>.*Today · 1 wall/);
   });
-  it('opens the date list from the day when Assignment asks for it, and not otherwise', () => {
-    expect(out).not.toContain('data-day-pick');
-    expect(renderToStaticMarkup(<MapBoard slug="sst" day={day} floor={floor} today="2026-12-16" onPickDay={() => undefined} />)).toMatch(/data-day-pick[^>]*>.*Today · 1 wall/);
+  it('has nothing over the bottom of the map: no zone strip, no publish tile and no day head in the middle', () => {
+    expect(out).not.toContain('data-zone-strip');
+    expect(out).not.toContain('data-publish-tile');
+    expect(out).not.toContain('data-day-head');
+    expect(out).not.toContain('data-pill="publish"');
   });
   it('has no dock line, no warm dots and no initials by the wall’s name', () => {
     expect(out).not.toContain('data-dock');
@@ -406,39 +413,29 @@ describe('the gym view’s header', () => {
   });
 });
 
-describe('publishing a finished wall', () => {
+describe('publishing from the pink pill', () => {
   const done = (id: string, stretch: number, pos: number) => mine(id, stretch, pos, { status: 5 });
   const ready = wall([done('a', 0, 0), done('b', 0, 1), done('c', 0, 2)], [{ n: 0, staffId: 'me' }]);
   const unfinished = wall([done('a', 0, 0), done('b', 0, 1), mine('c', 0, 2)], [{ n: 0, staffId: 'me' }]);
-  it('offers the tile only when every boulder is finished and none is selected', () => {
-    expect(publishTileFor(ready, null)).toEqual({ setId: 's', n: 3 });
-    expect(publishTileFor(ready, 'a|0|0')).toBeNull();
-    expect(publishTileFor(unfinished, null)).toBeNull();
-    expect(publishTileFor(undefined, null)).toBeNull();
+  it('offers Publish on a zone not up yet, finished or not (publishing all is still allowed with Not set climbs)', () => {
+    expect(publishPillFor(ready)).toEqual({ setId: 's', n: 3, finished: true });
+    expect(publishPillFor(unfinished)).toEqual({ setId: 's', n: 3, finished: false });
+    expect(publishPillFor({ ...ready, set: { ...ready.set!, status: 'current' } })).toBeNull();
+    expect(publishPillFor(undefined)).toBeNull();
   });
-  it('reads Publish, the wall and its count, with a check, in the wall colour', () => {
-    const out = renderToStaticMarkup(<PublishTile slug="sst" name="Zone 7" n={3} busy={false} shaking={false} onPress={() => undefined} />);
-    expect(out).toContain('data-publish-tile');
-    expect(out).toContain('Publish Zone 7 · 3');
-    expect(out).toContain('<svg');
-    expect(out.toLowerCase()).toContain(`background:${fillFor('sst', 'Zone 7')}`.toLowerCase());
-    expect(out.toLowerCase()).toContain(`color:${ON_ACCENT}`.toLowerCase());
-    expect(out).toContain('h-[52px]');
-    expect(out).toContain('rounded-[16px]');
+  it('asks first when the zone is not all finished, as the wall page does, naming what comes off the map', () => {
+    expect(publishAsk('Comp Wall 17', 0)).toBe('Publish Comp Wall 17?');
+    expect(publishAsk('Comp Wall 17', 8)).toBe('Publish Comp Wall 17? The 8 climbs up now come off the climber map.');
   });
-  it('is gone on the re-read when another setter un-finished a boulder and the publish was refused not_ready', async () => {
-    let shown: DayWall = ready;
-    const refresh = vi.fn(async () => {
-      shown = unfinished; // the re-read: someone un-finished a boulder
-    });
+  it('a refused publish fails with its reason and re-reads the day', async () => {
+    const refresh = vi.fn(async () => undefined);
     const onFail = vi.fn();
     const onUp = vi.fn();
-    expect(publishTileFor(shown, null)).not.toBeNull();
-    await pressPublish('s', { publish: async () => { throw new NotReadyError([]); }, onUp, onFail, refresh });
+    const no = new NotReadyError([]);
+    await pressPublish('s', { publish: async () => { throw no; }, onUp, onFail, refresh });
     expect(onUp).not.toHaveBeenCalled();
-    expect(onFail).toHaveBeenCalledTimes(1);
+    expect(onFail).toHaveBeenCalledWith(no);
     expect(refresh).toHaveBeenCalledTimes(1);
-    expect(publishTileFor(shown, null)).toBeNull();
   });
   it('goes back to the gym on success and still re-reads', async () => {
     const refresh = vi.fn(async () => undefined);

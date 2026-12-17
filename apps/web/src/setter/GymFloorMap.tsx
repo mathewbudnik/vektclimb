@@ -99,6 +99,8 @@ type Props = {
   onReady?: (api: { panBy(dx: number, dy: number): [number, number] }) => void;
   /** The map board: walls lit with the picked wall (the day's other zones in its structure, opened together). */
   alsoLit?: ReadonlySet<string>;
+  /** Map-first: how far down the whole-gym button sits, px, clear of the screen's corner controls; the turn buttons go under it. */
+  cornerTop?: number;
 };
 
 type AgeTone = 'none' | 'orange' | 'red';
@@ -680,7 +682,7 @@ function LitFaces({ o, litIds, dim, selectedWallId }: { o: MapOverlay; litIds: R
   );
 }
 
-function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, selectedWallId = null, selectedClimbId = null, onClimb, chips = true, ageToneOf, whoOf, focus, now = Date.now(), className = '', nameTag, layer, onBare, focusInset, wallInset, wallFocus, onReady, dim = LIT_SCREEN, alsoLit }: Props & { climber: GymPayload }) {
+function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, selectedWallId = null, selectedClimbId = null, onClimb, chips = true, ageToneOf, whoOf, focus, now = Date.now(), className = '', nameTag, layer, onBare, focusInset, wallInset, wallFocus, onReady, dim = LIT_SCREEN, alsoLit, cornerTop }: Props & { climber: GymPayload }) {
   const reduced = useReducedMotion() ?? false;
   // The climber map's walls that the setter's floor has (it leaves retired walls out), with their climbs: a wall with
   // none up recedes, as on the climber map. The map draws no chips of its own here (rowMarks, chipsOff); the setter's
@@ -847,6 +849,7 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
           <motion.div
             key="home"
             className="absolute top-3 right-3 z-10"
+            style={cornerTop === undefined ? undefined : { top: cornerTop }}
             initial={{ opacity: 0, scale: reduced ? 1 : 0.85 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, transition: { duration: reduced ? 0 : 0.1 } }}
@@ -859,7 +862,7 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
         )}
       </AnimatePresence>
       {/* With a mouse or trackpad, two buttons under the corner turn the map 45° each way, as on the climber map (owner 2026-12-16). */}
-      <div data-turn-buttons className="absolute top-[68px] right-3 z-10 hidden flex-col gap-2 pointer-fine:flex">
+      <div data-turn-buttons className="absolute top-[68px] right-3 z-10 hidden flex-col gap-2 pointer-fine:flex" style={cornerTop === undefined ? undefined : { top: cornerTop + 56 }}>
         <GlassButton data-control="turn-left" aria-label="Turn the map left" onClick={() => api.current?.turn(-1)} className="size-11 text-fg">
           <RemixIcon name="turnLeft" className="size-[22px]" />
         </GlassButton>

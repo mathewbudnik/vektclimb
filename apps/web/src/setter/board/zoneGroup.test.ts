@@ -67,16 +67,19 @@ describe('the zone switcher', () => {
     expect(zoneLabel('Pearl Portside')).toBe('Pearl Portside');
   });
 
-  it('lists the day’s zones in the board’s order, with progress on the one being worked only', () => {
+  it('lists the day’s zones in the board’s order, each with how it stands', () => {
     const zones = stripZones(DAY, 'c14');
     expect(zones.map((z) => z.id)).toEqual(['h7', 'c15', 'c13', 'c14']);
     expect(zones.find((z) => z.id === 'c14')).toMatchObject({ label: 'Comp 14', detail: '9 of 12 placed', active: true });
-    expect(zones.find((z) => z.id === 'c15')).toMatchObject({ label: 'Comp 15', detail: null, active: false });
+    expect(zones.find((z) => z.id === 'c15')).toMatchObject({ label: 'Comp 15', active: false });
+    // Every zone says how it stands, for its row in the wall chip's menu.
+    expect(zones.every((z) => z.detail !== null)).toBe(true);
   });
 
   it('marks a zone ready to publish and a zone that is up', () => {
     expect(stripZones(DAY, null).find((z) => z.id === 'c13')?.state).toBe('ready');
-    expect(stripZones([wall('a', 'Comp Wall 13', 'Comp Wall', 0, placed(4, 4, { status: 5 }), 'current')], 'a')[0]).toMatchObject({ state: 'up', detail: 'up' });
+    expect(stripZones([wall('a', 'Comp Wall 13', 'Comp Wall', 0, placed(4, 4, { status: 5 }), 'current')], 'a')[0]).toMatchObject({ state: 'up', detail: 'Up' });
+    expect(stripZones(DAY, null).find((z) => z.id === 'c13')?.detail).toBe('Ready to publish');
   });
 });
 
