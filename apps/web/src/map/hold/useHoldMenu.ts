@@ -7,7 +7,8 @@ import { pressFeedback } from '../../design/haptics';
 import { useGym } from '../../gym/GymContext';
 import { mapFirstOn } from '../mapFirst';
 import type { Pt } from '../model';
-import { pickPetal } from './holdGesture';
+import { releaseVelocity, VELOCITY_MS } from '../../design/release';
+import { flickPetal, pickPetal } from './holdGesture';
 import { petalLayout, type PetalLayout, type Side } from './petalLayout';
 import type { PetalMenuState } from './PetalMenu';
 import type { MapLogClimb } from './useMapLog';
@@ -34,6 +35,8 @@ export type HoldMenuDeps = {
   onBlocked: (climb: MapLogClimb) => void;
   feedback: (kind: 'tick') => void;
   onChange: (state: HoldMenuState) => void;
+  /** The clock the finger's moves are timed on, ms (performance.now in the app). */
+  now: () => number;
 };
 
 const CLOSED: HoldMenuState = { menu: null, hover: null, hotClimbId: null };
@@ -42,6 +45,8 @@ export function createHoldMenu(deps: () => HoldMenuDeps) {
   /** The open menu: what is needed to pick again from any finger position. */
   let open: { climb: MapLogClimb; origin: Pt; layout: PetalLayout; enabled: [boolean, boolean, boolean] } | null = null;
   let hover: number | null = null;
+  /** The finger's last moves on the page, for its speed as it lifts. */
+  let moves: { t: number; p: Pt }[] = [];
 
   const publish = (d: HoldMenuDeps) =>
     d.onChange(
@@ -59,6 +64,13 @@ export function createHoldMenu(deps: () => HoldMenuDeps) {
     return pickPetal(d, open.layout.petals.map((p) => p.centre), open.enabled);
   };
 
+  const flickAt = (at: Pt, layer: LayerRect, now: number): number | null => {
+    if (!open) return null;
+    const d: Pt = [at[0] - layer.left - open.origin[0], at[1] - layer.top - open.origin[1]];
+    const axis = (k: 0 | 1) => releaseVelocity(moves.map((m) => ({ t: m.t, y: m.p[k] })), now);
+    return flickPetal(d, [axis(0), axis(1)], open.layout.petals.map((p) => p.centre), open.enabled);
+  };
+
   return {
     onOpen(climbId: string, wallId: string, chip: DOMRect, _at: Pt, layer: LayerRect) {
       const d = deps();
@@ -73,6 +85,7 @@ export function createHoldMenu(deps: () => HoldMenuDeps) {
         enabled: [d.canFlash(climbId), true, true],
       };
       hover = null;
+      moves = [];
       d.onOpen?.();
       d.feedback('tick');
       publish(d);
@@ -80,6 +93,9 @@ export function createHoldMenu(deps: () => HoldMenuDeps) {
 
     onMove(at: Pt, layer: LayerRect) {
       if (!open) return;
+      const t = deps().now();
+      moves.push({ t, p: at });
+      while (moves.length > 2 && t - moves[0]!.t > VELOCITY_MS) moves.shift();
       const next = pickAt(at, layer);
       if (next === hover) return;
       hover = next;
@@ -92,13 +108,14 @@ export function createHoldMenu(deps: () => HoldMenuDeps) {
     onEnd(at: Pt | null, layer: LayerRect) {
       if (!open) return;
       const { climb } = open;
-      // Pick again from where the finger lifted, not from the last hover.
-      const picked = at ? pickAt(at, layer) : null;
+      // Pick again from where the finger lifted, not from the last hover, counting a quick flick's speed.
+      const d0 = deps();
+      const picked = at ? flickAt(at, layer, d0.now()) : null;
       open = null;
+      moves = [];
       hover = null;
-      const d = deps();
-      publish(d);
-      if (picked !== null) d.onPick(ACTIONS[picked]!, climb);
+      publish(d0);
+      if (picked !== null) d0.onPick(ACTIONS[picked]!, climb);
     },
   };
 }
@@ -128,7 +145,7 @@ export function useHoldMenu(opts: {
   const live = useRef(opts);
   live.current = opts;
   const ctl = useRef<HoldMenu | null>(null);
-  ctl.current ??= createHoldMenu(() => ({ ...live.current, feedback: pressFeedback, onChange: setState }));
+  ctl.current ??= createHoldMenu(() => ({ ...live.current, feedback: pressFeedback, onChange: setState, now: () => performance.now() }));
   const rect = (): LayerRect | null => live.current.layerRef.current?.getBoundingClientRect() ?? null;
 
   const hold = useMemo(

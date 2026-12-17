@@ -62,6 +62,19 @@ Measured headless at 390 x 844 and 1280 x 800 before any change.
 5. DESIGN.md: the three rules, dated 2026-12-16, and the glide added to the Motion list.
 6. Petal flick last, if it can keep the 40 px cancel ring safe; otherwise listed as not converted.
 
+## Petal flick (2026-12-17)
+
+- Rule 2: a finger on a petal at the lift keeps that petal (the lit "Release to log" one), and letting go far past the
+  petals still logs nothing. The speed adds one case only: a quick flick that lifts inside the 40 px cancel ring before
+  reaching a petal (`flickPetal` in `map/hold/holdGesture.ts`). It must be at least 0.8 px per ms, already 12 px out,
+  heading away from the climb, and aimed (Apple's projection) within 25° of a petal's middle. A disabled Flash picks
+  nothing, not its neighbour. A stopped finger (40 ms) behaves as before. Sends still wait 6 s with Undo.
+- Rule 1: nothing to change. A new hold takes 220 ms and the menu's exit is 120 ms, so it can never reopen mid-close.
+- Rule 3: the petal menu now floats over an open sheet (z 45, above sheets' 40, under glass menus' 50) and its veil
+  dims and blurs the sheet with the map, like an iOS context menu. No push-back while it is open: the grade core sits on
+  the held chip, and scaling the map would slide the chip out from under it.
+- Not done: the log bar's exit is still a tween; the thresholds need a real thumb on a phone.
+
 ## Check
 
 Headless Chromium at 390 x 844 and 1280 x 800: close the layers menu 90 ms after opening, close and re-tap, slow drag

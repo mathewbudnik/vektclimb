@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Pt } from '../model';
-import { CANCEL_PX, HOLD_MOVE_PX, PETAL_REACH_PX, TAP_MAX_MS, holdStep, pickPetal, type HoldEvent, type HoldPhase } from './holdGesture';
+import { CANCEL_PX, FLICK_MIN_PX, FLICK_MIN_SPEED, HOLD_MOVE_PX, PETAL_REACH_PX, TAP_MAX_MS, flickPetal, holdStep, pickPetal, type HoldEvent, type HoldPhase } from './holdGesture';
 
 const step = (phase: HoldPhase, ev: HoldEvent) => holdStep(phase, ev);
 
@@ -92,5 +92,47 @@ describe('pickPetal', () => {
     const [first, middle] = centres as [Pt, Pt, Pt];
     expect(pickPetal(middle, centres, [true, false, true])).toBeNull();
     expect(pickPetal(first, centres, [true, false, true])).toBe(0);
+  });
+});
+
+describe('flickPetal', () => {
+  const centres: Pt[] = [-50, 0, 50].map((a) => [Math.cos((a * Math.PI) / 180) * 105, Math.sin((a * Math.PI) / 180) * 105]);
+  const all = [true, true, true];
+  /** A point or speed `r` along `deg` degrees (0 = east, clockwise on screen). */
+  const along = (deg: number, r: number): Pt => [Math.cos((deg * Math.PI) / 180) * r, Math.sin((deg * Math.PI) / 180) * r];
+  const FAST = 1.5;
+
+  it('a finger on a petal keeps that petal, whatever its speed', () => {
+    centres.forEach((c, i) => expect(flickPetal(c, along(50, FAST), centres, all)).toBe(i));
+    expect(flickPetal(centres[1]!, along(-50, FAST), centres, all)).toBe(1);
+  });
+
+  it('a quick flick that lifts before the petals picks the one it is aimed at', () => {
+    expect(flickPetal(along(0, 25), along(0, FAST), centres, all)).toBe(1);
+    expect(flickPetal(along(-45, 20), along(-50, FAST), centres, all)).toBe(0);
+    expect(flickPetal(along(48, 30), along(52, FAST), centres, all)).toBe(2);
+  });
+
+  it('a stopped, slow or barely moved finger near the climb logs nothing, as before', () => {
+    expect(flickPetal(along(0, 25), [0, 0], centres, all)).toBeNull();
+    expect(flickPetal(along(0, 25), along(0, FLICK_MIN_SPEED - 0.05), centres, all)).toBeNull();
+    expect(flickPetal(along(0, FLICK_MIN_PX - 1), along(0, FAST), centres, all)).toBeNull();
+  });
+
+  it('heading back to the climb is a cancel', () => {
+    expect(flickPetal(along(0, 25), along(180, FAST), centres, all)).toBeNull();
+  });
+
+  it('aimed away from every petal logs nothing', () => {
+    expect(flickPetal(along(180, 25), along(180, FAST), centres, all)).toBeNull();
+    expect(flickPetal(along(90, 25), along(90, FAST), centres, all)).toBeNull();
+  });
+
+  it('aimed at a disabled petal logs nothing, never its neighbour', () => {
+    expect(flickPetal(along(-50, 25), along(-50, FAST), centres, [false, true, true])).toBeNull();
+  });
+
+  it('letting go far past the petals logs nothing, however fast', () => {
+    expect(flickPetal(along(0, 105 + PETAL_REACH_PX + 5), along(0, FAST), centres, all)).toBeNull();
   });
 });
