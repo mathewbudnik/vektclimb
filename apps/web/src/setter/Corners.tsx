@@ -2,11 +2,24 @@
 // under the gym chip, top left, that names the open wall or zone and switches it; the pink main action, top right; and one
 // small vertical glass stack under it for the views or the map's tools. The chip and the stack are the tab bar's glass
 // (.vekt-glass); the picked view and the main action are the one pink (--select, aubergine words). Each control is 44 px.
-import { createContext, useContext, type ReactNode, type Ref } from 'react';
+import { createContext, useContext, useLayoutEffect, useState, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { GlassButton } from '../design/GlassButton';
 import { pressFeedback } from '../design/haptics';
 import { RemixIcon, type RemixName } from '../design/remixIcons';
+
+/** The corners' top, px: the shell pads its floating header by max(10px, the safe area), so a phone's notch moves them down. */
+export function useCornerTop(): number {
+  const [top, setTop] = useState(10);
+  useLayoutEffect(() => {
+    const el = document.createElement('div');
+    el.style.cssText = 'position:fixed;top:0;height:0;padding-top:env(safe-area-inset-top);visibility:hidden;pointer-events:none';
+    document.body.appendChild(el);
+    setTop(Math.max(10, parseFloat(getComputedStyle(el).paddingTop) || 0));
+    el.remove();
+  }, []);
+  return top;
+}
 
 /** The shell's corner places a screen fills from inside (a map screen's state lives in the screen, not the shell). */
 export type CornerSlots = { under: HTMLElement | null; action: HTMLElement | null; side: HTMLElement | null };

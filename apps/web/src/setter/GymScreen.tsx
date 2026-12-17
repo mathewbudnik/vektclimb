@@ -18,7 +18,7 @@ import { ClimbCard } from './ClimbCard';
 import { Btn, switchInput } from './fields';
 import { GymFloorMap } from './GymFloorMap';
 import { gradeLabel } from './grades';
-import { Corner, CornerStack, WallChip } from './Corners';
+import { Corner, CornerStack, WallChip, useCornerTop } from './Corners';
 import { Notices } from './live/NoticesSheet';
 import { Note, SetterShell, primary } from './SetterShell';
 import { Sheet } from './Sheet';
@@ -336,6 +336,7 @@ export function GymScreen() {
   const [stripping, setStripping] = useState(false);
   const [stripFailed, setStripFailed] = useState(false);
   const refresh = useRefreshSetter();
+  const cornerTop = useCornerTop();
   const dueWalls = due.data?.walls;
   const ctx: MapContext = useMemo(() => {
     const dueOf = new Map((dueWalls ?? []).map((w) => [w.id, w]));
@@ -443,7 +444,7 @@ export function GymScreen() {
                 onWall={onWall}
                 selectedWallId={selected}
                 ageToneOf={ageToneOf}
-                cornerTop={66}
+                cornerTop={cornerTop + 56}
                 className="min-h-[320px] flex-1"
               />
             )}

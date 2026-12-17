@@ -22,7 +22,7 @@ import { liveAttrs, planAt3, type Anchor } from '../../map/liveOverlay';
 import { toScreen } from '../../map/model';
 import { KEYS, SetterError, call, wallLabel } from '../api';
 import { useGymTags } from '../apiTags';
-import { Corner, CornerStack, PinkPill, WallChip } from '../Corners';
+import { Corner, CornerStack, PinkPill, WallChip, useCornerTop } from '../Corners';
 import { nClimbs } from '../grades';
 import { SettersView } from '../zone/SettersTab';
 import { WallTab } from '../zone/StatsTab';
@@ -52,14 +52,14 @@ const PAD = 24;
 const SCREEN = '#121214';
 /** The rest of the gym, under a darker screen than the other setter maps': only today's walls (or the opened one) read. */
 const DIM = 0.78;
-/** Today's walls fill the map, clear of the gym chip and the wall chip under it, top left. */
-const FOCUS_INSET: [number, number, number, number] = [24, 116, 24, 40];
+/** How far down the corner's two chips reach from the corner's top (Corners useCornerTop), px, with a little room under them. */
+const UNDER_CHIPS = 106;
+/** Today's walls fill the map, clear of the gym chip and the wall chip under it, top left (`top`: the corner's top). */
+const focusInset = (top: number): [number, number, number, number] => [24, top + UNDER_CHIPS, 24, 40];
 /** An opened wall: framed clear of the chips, of the views stack on the right and of the panel, with room under the boulders for the section labels. */
-const ZONE_INSET: [number, number, number, number] = [16, 116, 64, 250];
+const zoneInset = (top: number): [number, number, number, number] => [16, top + UNDER_CHIPS, 64, 250];
 /** Where section labels may sit: this far in from each edge (left, top, right, bottom). */
-const LABEL_CLEAR: [number, number, number, number] = [12, 116, 64, 24];
-/** The corner's top, px: where the gym chip, the Publish pill and the stacks under them start. */
-const CORNER_TOP = 10;
+const labelClear = (top: number): [number, number, number, number] => [12, top + UNDER_CHIPS, 64, 24];
 /** The smallest chip drawn, px high: the narrowest chip an opened wall is framed for (CHIP wide), still big enough for "V13". */
 export const PILL_MIN_H = Math.round(CHIP / 1.55);
 
@@ -350,6 +350,7 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay, onPlanDay 
   const [view, setView] = useState<View>('map');
   const [tagGroup, setTagGroup] = useState('all');
   const [menuFrom, setMenuFrom] = useState<MenuBox | null>(null);
+  const top = useCornerTop();
   const key = KEYS.day(slug, day.date);
   const me = day.me;
   const [selected, setSelected] = useState<string | null>(null);
@@ -503,7 +504,7 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay, onPlanDay 
     const held = [...w.stretches].sort((a, b) => a.n - b.n).find((s) => s.staffId === me)?.n;
     const on = n ?? held ?? list[0]?.stretch;
     const { at, size } = seen.current;
-    const [l, t, r, b] = ZONE_INSET;
+    const [l, t, r, b] = zoneInset(top);
     return frameOf(list, list.filter((s) => s.wallId === id && s.stretch === on).map(spotKey), (s) => at(s), [size[0] - l - r, size[1] - t - b]);
   };
   const openWall = (id: string, select: string | null) => {
@@ -788,7 +789,7 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay, onPlanDay 
       .filter((w) => opened(w.id) && w.set?.status === 'pending')
       .map((w) => ({ wallId: w.id, ...sectionMarks(sectionsOf(w, spots.get(w.id) ?? []), (s) => at.get(spotKey(s))!, me, (id) => initialsOf(nameOf(id))) }));
     // Labels stay clear of the gym bar and the map's corner buttons at the top, and of the nav at the bottom.
-    const [left, top, right, bottom] = LABEL_CLEAR;
+    const [left, labelTop, right, bottom] = labelClear(top);
     // The section labels and dividers follow the camera from their own wall's chips' mean height.
     const zOf = (wallId: string) => {
       const zs = placed.filter((p) => p.s.wallId === wallId).map((p) => p.p[2]);
@@ -796,7 +797,7 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay, onPlanDay 
     };
     const marks = {
       dividers: all.flatMap((m) => m.dividers.map((d) => ({ ...d, wallId: m.wallId }))),
-      labels: all.flatMap((m) => m.labels.map((l) => ({ ...l, wallId: m.wallId }))).filter((l) => l.x > left && l.x < o.size[0] - right && l.y > top && l.y < o.size[1] - bottom),
+      labels: all.flatMap((m) => m.labels.map((l) => ({ ...l, wallId: m.wallId }))).filter((l) => l.x > left && l.x < o.size[0] - right && l.y > labelTop && l.y < o.size[1] - bottom),
     };
     const LABEL_H = 20;
     const labelW = (text: string) => Math.max(32, text.length * 7 + 16);
@@ -997,7 +998,7 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay, onPlanDay 
   const viewClimbs = (zoneWall?.set?.climbs ?? []).filter((c) => !c.stripped);
   const kind = zoneWall ? kindOf(ropes, zoneWall.id) : 'boulder';
   /** The map's own corner buttons (whole gym, turn) sit under the corner's Publish and stack while a zone is open. */
-  const cornerTop = zone ? CORNER_TOP + (pill ? 52 : 0) + 188 : undefined;
+  const cornerTop = zone ? top + (pill ? 52 : 0) + 188 + 8 : undefined;
 
   const selClimb = sel?.climb ?? null;
   const selLocal = sel ? local[spotKey(sel)] : undefined;
@@ -1038,11 +1039,11 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay, onPlanDay 
           onBare={() => (selKey ? setSelected(null) : setZone(null))}
           selectedWallId={zone}
           alsoLit={together ? group : undefined}
-          wallInset={ZONE_INSET}
+          wallInset={zoneInset(top)}
           wallFocus={frame}
           nameTag={pinTag}
           layer={layer}
-          focusInset={FOCUS_INSET}
+          focusInset={focusInset(top)}
           dim={DIM}
           onReady={(api) => (pan.current = api.panBy)}
           cornerTop={cornerTop}
@@ -1051,7 +1052,7 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay, onPlanDay 
       </div>
       {zoneWall && view !== 'map' && (
         // The wall page's tabs for the open zone, over the dimmed map, clear of the chips and of the stack.
-        <div data-view-panel={view} className="absolute inset-x-0 top-0 bottom-0 z-[15] overflow-y-auto bg-[#121214]/85 pt-[116px] pr-[68px] pb-4 pl-4 backdrop-blur-md lg:pl-8">
+        <div data-view-panel={view} className="absolute inset-x-0 top-0 bottom-0 z-[15] overflow-y-auto bg-[#121214]/85 pr-[68px] pb-4 pl-4 backdrop-blur-md lg:pl-8" style={{ paddingTop: top + UNDER_CHIPS }}>
           {view === 'wall' && <WallTab slug={slug} wallId={zoneWall.id} climbs={viewClimbs} colors={day.colors} kind={kind} />}
           {view === 'setters' && <SettersView cards={setterCards(viewClimbs, new Map(Object.entries(day.names)), day.colors)} kind={kind} />}
           {view === 'tags' && <TagsView counts={tagCounts(viewClimbs, gymTags)} group={tagGroup} onGroup={setTagGroup} />}
