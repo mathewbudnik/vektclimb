@@ -8,7 +8,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef, useState } from 'react';
 import { projector } from '@vekt/geometry';
-import { SETTER_STATUS, SetterDaySchema, type ChangePair, type SetterClimb, type SetterDay, type SetterFloor, type SetterRopes } from '@vekt/shared';
+import { SETTER_STATUS, SetterDaySchema, type SetterClimb, type SetterDay, type SetterFloor, type SetterRopes } from '@vekt/shared';
 import { pressFeedback } from '../../design/haptics';
 import { RemixIcon } from '../../design/remixIcons';
 import { liveAttrs, planAt3, type Anchor } from '../../map/liveOverlay';
@@ -167,7 +167,7 @@ export async function runPair(
 export type PairIO = {
   now: () => { w: DayWall | undefined; climb: SetterClimb | null };
   take: (slotId: string) => Promise<SetterClimb | null>;
-  pair: (climbId: string, b: ChangePair) => Promise<SetterClimb>;
+  pair: (climbId: string, b: Parameters<typeof changePair>[1]) => Promise<SetterClimb>;
   reread: () => Promise<unknown>;
 };
 
