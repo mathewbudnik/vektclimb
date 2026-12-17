@@ -1,8 +1,10 @@
-// Press-and-drag for the picked climb's dot on the wall drawing. The same start rule as the board (hold 250 ms, or a mouse or pen
-// moving 8 px; a finger that moves first is scrolling), pointer capture, Esc to cancel, and the click after a drag swallowed
-// (400 ms, or until the next press). The dot follows the pointer; it is handed on once, on release.
+// Press-and-drag for the picked climb's dot on the wall drawing. It starts on a 250 ms hold or on a move of 8 px, a finger's
+// too: the drawing takes every touch on it (touch-none, WallView3D), so a finger that moves first on the dot is dragging
+// it, not scrolling the page (the board's rule, board/drag.ts, is for a list that scrolls). Pointer capture, Esc to
+// cancel, and the click after a drag swallowed (400 ms, or until the next press). The dot follows the pointer; it is
+// handed on once, on release.
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { HOLD_MS, MOVE_PX, startsOnMove } from '../board/drag';
+import { HOLD_MS, MOVE_PX } from '../board/drag';
 
 type Pt = [number, number];
 
@@ -30,7 +32,7 @@ export function useDotDrag(opts: Opts): { spot: Pt | null; handle: { onPointerDo
     justDragged.current = false;
     stop.current();
     const el = e.currentTarget;
-    const { pointerId, pointerType, clientX: x0, clientY: y0 } = e;
+    const { pointerId, clientX: x0, clientY: y0 } = e;
     let started = false;
     let moved = false;
     const begin = () => {
@@ -46,11 +48,9 @@ export function useDotDrag(opts: Opts): { spot: Pt | null; handle: { onPointerDo
       if (ev.pointerId !== pointerId) return;
       const far = Math.hypot(ev.clientX - x0, ev.clientY - y0);
       if (far >= MOVE_PX) moved = true;
-      if (!started) {
-        if (startsOnMove(pointerType, far)) {
-          clearTimeout(hold);
-          begin();
-        } else if (pointerType === 'touch' && far >= MOVE_PX) return done();
+      if (!started && far >= MOVE_PX) {
+        clearTimeout(hold);
+        begin();
       }
       if (started && moved) setSpot(latest.current.spotAt(ev.clientX, ev.clientY));
     };
