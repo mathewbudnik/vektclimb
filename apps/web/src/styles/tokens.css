@@ -305,6 +305,14 @@
 @keyframes vekt-tag-in {
   from { opacity: 0; transform: translateY(4px); }
 }
+/* The map overlay's elements that follow the camera (map/liveOverlay.ts) each get their own layer, so moving one every
+   frame is the compositor's job and never repaints the rest (WebKit went from about 40 to 56 fps on a turn). */
+[data-live-at] {
+  will-change: transform;
+}
+[data-live-prop='translate'] {
+  will-change: translate;
+}
 /* The map's grade chips ease in as a piece comes into view, so zooming in reveals them a piece at a time. */
 .vekt-chips-in {
   animation: vekt-tag-in 240ms ease-out backwards;

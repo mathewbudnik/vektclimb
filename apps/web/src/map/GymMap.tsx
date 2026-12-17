@@ -23,6 +23,7 @@ import { indexWalls, restoreOrder, writeTurn, type TurnIndex } from './turnDom';
 import { IDLE_DRAW_MS, STAGE_REST, stageTransform, useCamera, type CameraHandle } from './useCamera';
 import { GLIDE_EASE, cameraForSize, glideSeconds } from './camera';
 import { pinSpot, placeWall, type PlacedWall } from './viewWalls';
+import { LiveOverlay } from './liveOverlay';
 import { metricsFor, type PlacedLabel } from './labels';
 import { StateGlyph } from './StateGlyph';
 import { placeTags } from './tags';
@@ -165,7 +166,12 @@ export type MapApi = {
   turn(dir: 1 | -1): void;
 };
 
-/** What an overlay layer gets: the zoom level, the view the map is drawn at (plan to screen with `project({ angle })` then `toScreen(view, ...)`), the walls and the size. `turning`: the map is mid-turn, so the drawing is stale. */
+/**
+ * What an overlay layer gets: the zoom level, the view the map settled at (plan to screen with `project({ angle })` then
+ * `toScreen(view, ...)`), the walls and the size. `turning`: the map is mid-turn. The overlay stays up while the camera
+ * moves: an element with a plan anchor (`liveAttrs`, map/liveOverlay.ts) is moved to follow it every frame, and `live`
+ * hands each frame to what draws for itself (the heat).
+ */
 export type MapOverlay = {
   level: ZoomLevel;
   view: View;
@@ -178,6 +184,7 @@ export type MapOverlay = {
   focusing: boolean;
   /** The zoom the whole gym opens at on this screen (the gym level starts from it). */
   open: number;
+  live: LiveOverlay;
 };
 
 const SIGNED_OUT: Viewer = { userId: null, crewUserIds: new Set() };
@@ -440,6 +447,12 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
    * repaint froze the moment the finger lifted). A zoom or a turn redraws it.
    */
   const [baseView, setBaseView] = useState<View | null>(null);
+  /** The view the overlay is laid out at: the last settled one (a turn that begins keeps it, and the overlay follows the camera from there). */
+  const [settledView, setSettledView] = useState<View | null>(null);
+  const live = useMemo(() => new LiveOverlay(), []);
+  live.reduced = reduced;
+  const sizeRef = useRef(size);
+  sizeRef.current = size;
   const opening = openingAngle(payload.gym.slug);
   // With `fill`: the eighth turn of the gym (three steps of 15° each) that gets the biggest whole-gym view on this screen.
   const home = useMemo(() => {
@@ -537,6 +550,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     drawn.current = { view: p.view, angle: p.angle };
     const keepBase = p.settled && before !== null && before.angle === p.angle;
     const set = () => {
+      if (p.settled) setSettledView(p.view);
       setCommitted(p.view);
       setBaseView((b) => (keepBase && b !== null && b.k === p.view.k ? b : p.view));
       // A turn that begins leaves the walls as drawn: the frame that follows writes them in place.
@@ -545,6 +559,8 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     };
     if (p.settled) {
       floorLive.current?.(null);
+      // Where the overlay is on screen now, so the settled layout can glide from there.
+      live.snapshot();
       set();
       setMoving(false, p.view, p.angle);
     } else flushSync(set);
@@ -567,9 +583,19 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     t.raf = 0;
     const c = t.cam;
     t.ix ??= indexWalls(viewportRef.current!);
-    if (t.ix) writeTurn(t.ix, payload.walls.map((w) => placeWall(w, { angle: c.angle }, { all: true })), { angle: c.angle });
+    const placedNow = payload.walls.map((w) => placeWall(w, { angle: c.angle }, { all: true }));
+    if (t.ix) writeTurn(t.ix, placedNow, { angle: c.angle });
     floorLive.current?.(c.angle);
-  }, [payload]);
+    // The overlay (marks, names, counts, heat) turns with the walls.
+    const sz = sizeRef.current;
+    const d = drawn.current;
+    if (sz && d) {
+      const v = viewOf(c, sz);
+      const byId = new Map(placedNow.map((p) => [p.wall.id, p]));
+      let order: PlacedWall[] | null = null;
+      live.frame({ view: v, angle: c.angle }, { to: v, from: d.view }, () => (order ??= paintOrder(placedNow.map((p) => p.wall), { angle: c.angle }).map((w) => byId.get(w.id)!)));
+    }
+  }, [payload, live]);
 
   /** Leave in-place mode: write the final frame, and hand React the DOM in the order it expects. */
   const endTurn = (final?: Camera) => {
@@ -654,6 +680,11 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     if (stageA.current) stageA.current.style.transform = committed && baseView ? stageTransform(committed, baseView) : STAGE_REST;
     if (stageB.current) stageB.current.style.transform = STAGE_REST;
   }, [committed, baseView]);
+  // After every render: the overlay's anchors are read afresh, and a settle glides it from where it was to its new layout.
+  useLayoutEffect(() => {
+    live.at = settledView ?? committed ? { view: (settledView ?? committed)!, angle } : null;
+    live.afterRender();
+  });
 
   // The gym sheet stays up over the bottom of a phone's map, so the whole gym is fitted above it.
   const coverBy = coverFrac ?? (territory && sheetUp ? GYM_SHEET_FRAC : 0);
@@ -1122,7 +1153,15 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
   }, [tv, view, committed, size, turning, crewMap, sides, viewer, areaWalls, angle, labels, bountyMarkers, selectedWallId, sheetUp, placed, payload.gym.pads]);
 
   // Pointer devices also get the full readout on hover (never on touch, never on the TV).
-  const [hoverId, setHoverId] = useState<string | null>(null);
+  const [hoverId, setHoverIdNow] = useState<string | null>(null);
+  // Only a change renders: a finger's pointerover fires on every mark that slides under it while the map moves, and each
+  // set, even to the same null, rendered the whole map.
+  const hoverNow = useRef<string | null>(null);
+  const setHoverId = useCallback((id: string | null) => {
+    if (id === hoverNow.current) return;
+    hoverNow.current = id;
+    setHoverIdNow(id);
+  }, []);
   const emphasis = useMemo(
     // The map-first screen (`quiet`) has no hover: the mock-up's walls stay as they are under a mouse.
     () => emphasisFor(tv || quiet ? null : hoverId, lifted, allWalls.map((w) => w.id), tv ? null : areaIds),
@@ -1303,7 +1342,8 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
       ref={viewportRef}
       data-map-viewport
       className="map-viewport relative h-full w-full touch-none overflow-hidden select-none focus-visible:-outline-offset-2"
-      onPointerOver={tv ? undefined : (e) => setHoverId(e.pointerType === 'mouse' ? wallIdOf(e.target as Element) : null)}
+      // Not while a press moves the map: what slides under the pointer then is not a hover.
+      onPointerOver={tv ? undefined : (e) => !e.buttons && !moving.current && setHoverId(e.pointerType === 'mouse' ? wallIdOf(e.target as Element) : null)}
       onPointerLeave={tv ? undefined : () => setHoverId(null)}
       data-angle={Math.round((((angle * 180) / Math.PI) % 360 + 360) % 360)}
       tabIndex={tv ? undefined : 0}
@@ -1406,7 +1446,11 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
             <Callouts labels={climbTile ? labels.filter((l) => l.id !== selectedWallId) : labels} selected={selectedWallId} tv={tv} hover={hover} bounds={size ? labelBounds(size, tv) : undefined} />
             {/* After the tags, so a tap on a name opens its area even where a tag's touch target reaches. */}
             <AreaMarkers markers={areaMarkers} selected={selectedAreaId} dimAll={selectedWallId !== null} onActivate={onSelectArea} />
-            {overlay && committed && size && <div data-map-overlay={level} className="pointer-events-none absolute inset-0">{overlay({ level, view: committed, angle, size, turning, painted, focusing: focusIndex >= 0, open: levelFrom })}</div>}
+            {overlay && committed && size && (
+              <div data-map-overlay={level} ref={(el) => void (live.root = el)} className="pointer-events-none absolute inset-0">
+                {overlay({ level, view: settledView ?? committed, angle, size, turning, painted, focusing: focusIndex >= 0, open: levelFrom, live })}
+              </div>
+            )}
             {zoneLabels.length > 0 && (
               <div data-zone-labels aria-hidden="true" className="pointer-events-none absolute inset-0">
                 {zoneLabels.map((l) => (

@@ -9,6 +9,7 @@ import { placeCounts, type Zone } from './countPlacement';
 import { toScreen, type Box, type Pt } from './model';
 import { zoneEdges, type ZoneEdge } from './zoneEdgeGeometry';
 import { RESET, climbsText } from './zoneText';
+import { liveAttrs, planAt3 } from './liveOverlay';
 
 // A halo in the page colour, so a count reads over the wall's print on either page.
 const HALO = '0 0 3px var(--bg), 0 0 3px var(--bg), 0 1px 5px var(--bg)';
@@ -26,16 +27,16 @@ export const labelled = <T extends { e: { count: number; wallId: string } }>(zon
 /** `names`: the wall names' boxes, which a count keeps clear of (countPlacement.ts). `counts` off: the coloured tops only (the opening view). `focus`: the tapped zone; the other labels dim. */
 export function ZoneEdges({ payload, overlay, names = [], counts = true, focus = null }: { payload: GymPayload; overlay: MapOverlay; names?: Box[]; counts?: boolean; focus?: string | null }) {
   const edges = useMemo<ZoneEdge[]>(() => zoneEdges(payload.gym.slug as GymSlug, payload.walls, payload.climbs), [payload]);
-  const { view, angle, level, turning, painted, size } = overlay;
+  const { view, angle, level, painted, size } = overlay;
   // A tap on a count closes in on its wall (data-zoom-wall; GymMap's onZoom), and carries its zone for the log flow.
   const zoneOf = useMemo(() => new Map(payload.walls.flatMap((w) => (w.regionId ? [[w.id, w.regionId] as const] : []))), [payload]);
   const floorOf = useMemo(() => new Map(payload.walls.flatMap((w) => (w.zone ? [[w.id, w.zone] as const] : []))), [payload]);
   const reset = useMemo(() => new Set(payload.walls.filter((w) => w.setStatus === 'stripped').map((w) => w.id)), [payload]);
   // Where each count sits (countPlacement.ts): beside its zone's top edge, clear of every wall top, name and other count.
-  // Nothing is projected while the map turns: the drawing would be stale anyway.
+  // While the map moves they keep this layout, moved with the camera (map/liveOverlay.ts).
   const tags = useMemo(() => {
     // Counts wait for the gym view: closer in, the climbs themselves (or a zone's own count) are on screen.
-    if (turning || level !== 'gym') return [];
+    if (level !== 'gym') return [];
     const at = project({ angle });
     const sc = ([x, y, z]: [number, number, number]) => toScreen(view, at(x, y, z));
     // Plastic's floor zone, lifted to the wall's top so it shares the edge's screen frame: the count keeps to its side.
@@ -49,13 +50,13 @@ export function ZoneEdges({ payload, overlay, names = [], counts = true, focus =
     // The top bar and the dock (the names keep out of them too, WallNames.tsx) are not for counts either.
     const placed = placeCounts(zones, caps, [...names, [0, 0, size[0], 88], [0, size[1] - 96, size[0], size[1]]], size, sides);
     return zones.flatMap((z) => (placed.has(z.id) ? [{ e: z.e, at: placed.get(z.id)! }] : []));
-  }, [edges, floorOf, reset, view, angle, level, turning, painted, names, size, counts]);
-  if (turning) return null;
+  }, [edges, floorOf, reset, view, angle, level, painted, names, size, counts]);
   return (
     <div data-zone-edges={level}>
       {tags.map(({ e, at }) => (
         <div
           key={e.wallId}
+          {...liveAttrs(planAt3({ view, angle }, at, e.mid[2]), `c:${e.wallId}`)}
           // A zone being reset says so, quietly, in the muted text colour: no count, nothing that reads as an error.
           {...(reset.has(e.wallId) ? { 'data-zone-reset': e.wallId } : { 'data-zone-count': e.wallId })}
           aria-hidden="true"

@@ -12,6 +12,7 @@ import { graded, toScreen, type Pt, type View } from './model';
 import type { PlacedWall } from './viewWalls';
 import { pinSpot } from './viewWalls';
 import { isThin, lineDist, oneSide } from './zoneEdgeGeometry';
+import { facing } from './liveOverlay';
 
 /** Climbs show from this zoom in; below it the gym is walls and zones only (the mock-up's CLIMBS_K, in map px per plan unit). */
 export const CLIMBS_K = 1.4;
@@ -28,8 +29,12 @@ export const MIN_D = 13;
 export const markWidth = (d: number): number => Math.round(d * 1.55);
 const room = (d: number): [number, number] => [markWidth(d) + 5, d + 5];
 
-/** One climb's place on its zone's face: a plan point and its height (half way up the face), and whether that face shows. */
-export type Slot = { id: string; index: number; at: Pt; z: number; seen: boolean; s: number };
+/**
+ * One climb's place on its zone's face: a plan point and its height (half way up the face), and whether that face shows.
+ * `n`: the plan normal of the block side it sits on (either way round), so a moving camera can tell when that side turns
+ * away; absent on a rib or a thin wall, which show from both sides.
+ */
+export type Slot = { id: string; index: number; at: Pt; z: number; seen: boolean; s: number; n?: Pt };
 export type Run = {
   wallId: string;
   key: string;
@@ -40,8 +45,11 @@ export type Run = {
   /** Plan polylines of the whole run. */
   top: Pt[][];
 };
-/** `d`: this mark's height; `packed`: the row has no room even at MIN_D, so its marks overlap one another along it. */
-export type Placed = { id: string; wallId: string; run: string; index: number; at: Pt; d: number; packed: boolean };
+/**
+ * `d`: this mark's height; `packed`: the row has no room even at MIN_D, so its marks overlap one another along it. `p`: the
+ * plan point and height `at` is the projection of; `n`: its block side's normal, turned toward the camera at this angle.
+ */
+export type Placed = { id: string; wallId: string; run: string; index: number; at: Pt; d: number; packed: boolean; p: [number, number, number]; n?: Pt };
 /** `d`: the full mark size at this view; `squeezed`: rows drawn smaller than it. */
 export type Rows = { placed: Placed[]; d: number; squeezed: number };
 
@@ -79,7 +87,7 @@ function runsOfWall(w: GymWall, all: GymWall[], climbs: GymClimb[], faces: Face[
   const hidden = new Set(faces.filter((f) => f.hidden).map((f) => f.key));
   // Zones in the same structure share edges; a wall with no region shares none.
   const others = w.regionId === null ? [] : all.filter((o) => o.id !== w.id && o.regionId === w.regionId).map((o) => o.polyline);
-  const chains = parts.map((p, pi): { edges: [Pt, Pt, boolean][]; path: Pt[] } => {
+  const chains = parts.map((p, pi): { edges: [Pt, Pt, boolean][]; path: Pt[]; sides?: boolean } => {
     if (p.kind === 'rib') return { edges: p.line.slice(1).map((b, i): [Pt, Pt, boolean] => [p.line[i]!, b, true]), path: p.line };
     const poly = p.poly.length > 2 && dist(p.poly[0]!, p.poly[p.poly.length - 1]!) < 0.5 ? p.poly.slice(0, -1) : p.poly;
     // A thin wall reads as one line along its length: one long side, all drawn.
@@ -100,7 +108,7 @@ function runsOfWall(w: GymWall, all: GymWall[], climbs: GymClimb[], faces: Face[
       const i = (start + j) % n;
       if (!skip(i)) edges.push([poly[i]!, poly[(i + 1) % n]!, !hidden.has(`${pi}.${i}`)]);
     }
-    return { edges, path: [...poly, poly[0]!] };
+    return { edges, path: [...poly, poly[0]!], sides: true };
   });
   // Each climb on the part its pin is nearest, ordered by where the pin stands round that part.
   const lists: { id: string; index: number; t: number }[][] = chains.map(() => []);
@@ -124,16 +132,18 @@ function runsOfWall(w: GymWall, all: GymWall[], climbs: GymClimb[], faces: Face[
     const list = [...raw].sort((a, b) => dir * (a.index - b.index));
     // Spread evenly as the camera sees the run (its length on screen at half height), so a face turned toward the
     // camera or a rib's end dropping to the floor does not bunch its climbs.
-    const samples: { p: Pt; z: number; seen: boolean; s: number }[] = [];
+    const samples: { p: Pt; z: number; seen: boolean; s: number; n?: Pt }[] = [];
     let run = 0;
-    for (const [a, b, seen] of ch.edges)
+    for (const [a, b, seen] of ch.edges) {
+      const n: Pt | undefined = ch.sides ? [b[1] - a[1], -(b[0] - a[0])] : undefined;
       for (let j = samples.length ? 1 : 0; j <= 8; j++) {
         const p: Pt = [a[0] + ((b[0] - a[0]) * j) / 8, a[1] + ((b[1] - a[1]) * j) / 8];
         const z = zOf(p, k);
         const last = samples.at(-1);
         if (last) run += dist(proj(p[0], p[1], z), proj(last.p[0], last.p[1], last.z));
-        samples.push({ p, z, seen: j === 0 ? (last?.seen ?? seen) : seen, s: run });
+        samples.push({ p, z, seen: j === 0 ? (last?.seen ?? seen) : seen, s: run, ...(n && { n: j === 0 ? (last?.n ?? n) : n }) });
       }
+    }
     // Every edge skipped (all too short, all shared with a neighbour, or a one-point rib): no marks, the zone shows its count.
     if (samples.length === 0) return [];
     const step = run / list.length;
@@ -142,7 +152,7 @@ function runsOfWall(w: GymWall, all: GymWall[], climbs: GymClimb[], faces: Face[
       const j = Math.max(1, samples.findIndex((x) => x.s >= s));
       const [a, b] = [samples[j - 1]!, samples[j] ?? samples[j - 1]!];
       const f = b.s > a.s ? (s - a.s) / (b.s - a.s) : 0;
-      return { id: c.id, index: c.index, at: [a.p[0] + (b.p[0] - a.p[0]) * f, a.p[1] + (b.p[1] - a.p[1]) * f], z: a.z + (b.z - a.z) * f, seen: b.seen, s };
+      return { id: c.id, index: c.index, at: [a.p[0] + (b.p[0] - a.p[0]) * f, a.p[1] + (b.p[1] - a.p[1]) * f], z: a.z + (b.z - a.z) * f, seen: b.seen, s, ...(b.n && { n: b.n }) };
     });
     const chainsOf = (keep: (e: [Pt, Pt, boolean]) => boolean) => {
       const lines: Pt[][] = [];
@@ -163,6 +173,9 @@ function runsOfWall(w: GymWall, all: GymWall[], climbs: GymClimb[], faces: Face[
     return [{ wallId: w.id, key: `${w.id}:${k}`, slots, top: chainsOf(() => true), face: chainsOf((e) => e[2]) }];
   });
 }
+
+/** A block side's normal turned to face the camera at this angle (the side shows, so its outside is toward the viewer). */
+const toward = (n: Pt, angle: number): Pt => (facing(angle, n) >= 0 ? n : [-n[0], -n[1]]);
 
 const clash = (a: Pt, b: Pt, [w, h]: [number, number]) => Math.abs(a[0] - b[0]) < w && Math.abs(a[1] - b[1]) < h;
 /** The marks that show (their face is toward the camera), at the face's middle height, on screen. */
@@ -258,7 +271,7 @@ function layoutAt(runs: Run[], angle: number, view: View, size: [number, number]
     for (let t = fit; t >= MIN_D && !s; t--) if (clear(t)) s = t;
     const packed = s === 0;
     if (s !== d) squeezed++;
-    for (const p of l.pts) placed.push({ id: p.slot.id, wallId: l.run.wallId, run: l.run.key, index: p.slot.index, at: p.at, d: packed ? MIN_D : s, packed });
+    for (const p of l.pts) placed.push({ id: p.slot.id, wallId: l.run.wallId, run: l.run.key, index: p.slot.index, at: p.at, d: packed ? MIN_D : s, packed, p: [p.slot.at[0], p.slot.at[1], p.slot.z], ...(p.slot.n && { n: toward(p.slot.n, angle) }) });
   }
   return { placed, d, squeezed };
 }

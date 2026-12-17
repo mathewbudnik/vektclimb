@@ -25,6 +25,8 @@ import { RemixIcon } from '../design/remixIcons';
 import { fetchGym, noRetryIfMissing } from '../gym/fetchGym';
 import { DEFAULT_ANGLE, SNAP, cameraOf, clampCamera, viewOf, type Camera } from '../map/camera';
 import { GymMap, type MapApi, type MapOverlay } from '../map/GymMap';
+import { liveAttrs } from '../map/liveOverlay';
+import type { PlacedWall } from '../map/viewWalls';
 import { MAP_FIRST_CROP, MAP_FIRST_PAINT, mapFirstOn } from '../map/mapFirst';
 import { toScreen, type Box as WorldBox, type View } from '../map/model';
 import { IDLE_DRAW_MS, useCamera } from '../map/useCamera';
@@ -612,9 +614,10 @@ export function overlayLayout(
   const dots: SpotDot[] = sel
     ? sel.wall.climbs.flatMap((c) => {
         if (!c.pin) return [];
-        const [x, y] = at(...spotOnWall(c.pin, sel.wall.parts, sel.height));
+        const p = spotOnWall(c.pin, sel.wall.parts, sel.height);
+        const [x, y] = at(...p);
         const col = opts.colors.get(c.colorId ?? '');
-        return [{ id: c.id, x, y, hex: col?.hex ?? '#888888', hex2: col?.hex2 ?? null, label: opts.label(sel.wall.id, c.grade) }];
+        return [{ id: c.id, x, y, p, hex: col?.hex ?? '#888888', hex2: col?.hex2 ?? null, label: opts.label(sel.wall.id, c.grade) }];
       })
     : [];
   const pw = PILL_PX * PILL_W;
@@ -633,6 +636,46 @@ export function overlayLayout(
   }));
   const within: Box = [FIT_MARGIN, FIT_MARGIN, o.size[0] - 2 * FIT_MARGIN, o.size[1] - 2 * FIT_MARGIN];
   return { labels: placeLabels(labels, 1, taken, within), dots };
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/**
+ * The lit walls' wash and edge, and the dark screen over the other walls' faces. Drawn by hand, not by React, so the same
+ * code draws them for the settled view and for each frame while the map moves (map/liveOverlay.ts): they turn with the walls.
+ */
+function LitFaces({ o, litIds, dim, selectedWallId }: { o: MapOverlay; litIds: ReadonlySet<string>; dim: number; selectedWallId: string | null }) {
+  const screen = useRef<SVGGElement>(null);
+  const lit = useRef<SVGGElement>(null);
+  const ids = useRef(litIds);
+  ids.current = litIds;
+  const draw = useCallback((painted: PlacedWall[], view: View) => {
+    if (!screen.current || !lit.current) return;
+    const dark: SVGPolygonElement[] = [];
+    const lights: SVGPolygonElement[] = [];
+    for (const w of painted) {
+      for (const f of w.faces) {
+        if (f.hidden) continue;
+        const el = document.createElementNS(SVG_NS, 'polygon');
+        el.setAttribute('points', f.pts.map((p) => toScreen(view, p).map((n) => n.toFixed(1)).join(',')).join(' '));
+        if (ids.current.has(w.wall.id)) {
+          el.setAttribute('data-ringed', w.wall.id);
+          el.setAttribute('fill-opacity', String(f.cap ? 0 : LIT_WASH));
+          lights.push(el);
+        } else dark.push(el);
+      }
+    }
+    screen.current.replaceChildren(...dark);
+    lit.current.replaceChildren(...lights);
+  }, []);
+  useLayoutEffect(() => draw(o.painted, o.view));
+  useEffect(() => o.live.subscribe(({ cam, painted }) => draw(painted(), cam.view)), [o.live, draw]);
+  return (
+    <svg aria-hidden="true" data-picked-wall={selectedWallId ?? undefined} className="pointer-events-none absolute inset-0 size-full overflow-visible">
+      <g ref={screen} data-lit-screen fill="#121214" fillOpacity={dim} />
+      <g ref={lit} fill={NAME_INK} stroke={NAME_INK} strokeWidth={2} strokeLinejoin="round" />
+    </svg>
+  );
 }
 
 function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, selectedWallId = null, selectedClimbId = null, onClimb, chips = true, ageToneOf, whoOf, focus, now = Date.now(), className = '', nameTag, layer, onBare, focusInset, wallInset, wallFocus, onReady, dim = LIT_SCREEN }: Props & { climber: GymPayload }) {
@@ -703,11 +746,12 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
   );
   const tapClimb = useCallback((_wall: string, id: string) => onClimb?.(id), [onClimb]);
 
+  // The layer stays up while the map moves: names and pills follow the camera (map/liveOverlay.ts), the lit faces redraw.
   const overlay = (o: MapOverlay) => {
-    if (o.turning) return null;
     const extra = layer?.(o, walls);
     const layout = overlayLayout(o, walls, { nameOf, selectedWallId, chips, colors, label, whoOf, focus, tagChars: nameTag ? (id) => nameTag(id)?.chars ?? 0 : undefined, tagLine: nameTag ? (id) => nameTag(id)?.line : undefined, taken: extra?.taken });
     const byId = new Map(walls.map((w) => [w.wall.id, w.wall]));
+    const heightOf = new Map(walls.map((w) => [w.wall.id, w.height]));
     // What the map is about, lit (owner 2026-12-15: "quite difficult to determine what's being selected, the only change is
     // the text that gets highlighted"): the tapped wall, else the picked walls (Plan a day), the day's walls (Board) or the
     // walls the filter covers (Gym). The other walls go under a dark screen, their own faces only, so the floor lines and
@@ -715,25 +759,9 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
     // edge. Brightness, not a hue: turquoise, blue and white are already the zones' colours.
     const litIds = selectedWallId ? new Set([selectedWallId]) : new Set([...(picked ?? []), ...(focus ?? [])]);
     const anyLit = litIds.size > 0 && litIds.size < walls.length;
-    const facePts = (f: Face) => f.pts.map((p) => toScreen(o.view, p).map((n) => n.toFixed(1)).join(',')).join(' ');
-    const facesOf = (want: boolean) =>
-      anyLit ? o.painted.filter((p) => litIds.has(p.wall.id) === want).flatMap((w) => w.faces.filter((f) => !f.hidden).map((f, i) => ({ id: w.wall.id, key: `${w.wall.id}:${i}`, pts: facePts(f), cap: f.cap }))) : [];
-    const litFaces = facesOf(true);
-    const dimFaces = facesOf(false);
     return (
       <>
-        {anyLit && (
-          <svg aria-hidden="true" data-picked-wall={selectedWallId ?? undefined} className="pointer-events-none absolute inset-0 size-full overflow-visible">
-            <g data-lit-screen fill="#121214" fillOpacity={dim}>
-              {dimFaces.map((f) => (
-                <polygon key={f.key} points={f.pts} />
-              ))}
-            </g>
-            {litFaces.map((f) => (
-              <polygon key={f.key} data-ringed={f.id} points={f.pts} fill={NAME_INK} fillOpacity={f.cap ? 0 : LIT_WASH} stroke={NAME_INK} strokeWidth={2} strokeLinejoin="round" />
-            ))}
-          </svg>
-        )}
+        {anyLit && <LitFaces o={o} litIds={litIds} dim={dim} selectedWallId={selectedWallId} />}
         {/* On the map board an opened wall's sections carry its labels: its own name steps aside for them. */}
         {layout.labels.filter((l) => !(nameTag && l.id === selectedWallId)).map(({ id, at, lines, short }) => {
           const wall = byId.get(id)!;
@@ -750,6 +778,7 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
               data-picked={on || undefined}
               title={short ? nameOf(wall.name) : undefined}
               aria-hidden="true"
+              {...liveAttrs([wall.labelAt[0], wall.labelAt[1], heightOf.get(id) ?? 0], `s:${id}`)}
               className="pointer-events-auto absolute flex -translate-x-1/2 -translate-y-full cursor-pointer flex-col items-center pb-1 leading-none whitespace-nowrap"
               style={{ left: at[0], top: at[1], textShadow: HALO, zIndex: id === selectedWallId ? 6 : 5, opacity: anyLit && !litIds.has(id) ? 0.45 : 1 }}
             >

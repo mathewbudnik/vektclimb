@@ -80,7 +80,7 @@ export function MapFirstLayer({ payload, overlay, rows, focus, selected, hot, se
     const ink = layer === 'mine' ? MINE_INK : POPULARITY_HALO_INK;
     const marks = (layout?.rows.placed ?? []).flatMap((m) => {
       const w = heat.get(m.id) ?? 0;
-      return w > 0.15 ? [{ wallId: m.wallId, at: m.at, w }] : [];
+      return w > 0.15 ? [{ wallId: m.wallId, p: m.p, w }] : [];
     });
     return {
       heat: walls,
@@ -94,7 +94,7 @@ export function MapFirstLayer({ payload, overlay, rows, focus, selected, hot, se
   const picked = useMemo(() => (layer === 'mine' ? (sent ?? new Set<string>()) : layer === 'projects' ? (projects ?? new Set<string>()) : layer === 'friends' ? new Set(Object.keys(friends ?? {})) : null), [layer, sent, projects, friends]);
   return (
     <>
-      {print && !o.turning && <HeatCanvas view={o.view} size={o.size} angle={o.angle} painted={o.painted} print={print} />}
+      {print && <HeatCanvas view={o.view} size={o.size} angle={o.angle} painted={o.painted} print={print} live={o.live} />}
       <ZoneEdges payload={payload} overlay={o} names={labels.map(nameBox)} counts={o.view.k >= o.open * COUNTS_FROM} focus={focus} />
       <WallNames overlay={o} labels={labels} focus={focus} />
       {rows && <ClimbRows layout={layout} selected={selected} hot={hot} sent={sent} flashed={flashed} picked={picked} friends={layer === 'friends' ? friends : undefined} lift={focus && !reduced ? { wallId: focus, px: LIFT_PX } : null} />}

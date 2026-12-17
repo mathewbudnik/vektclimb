@@ -5,12 +5,16 @@
 // `GradeDots` is the same pills as a plain row, for anywhere outside a drawing.
 import { useId } from 'react';
 import { pinOnParts, snapToParts, type Part } from '@vekt/geometry';
+import { liveAttrs, type Anchor } from '../map/liveOverlay';
 import { markInk, markPaint } from './Swatch';
 
 /** A climb as its pill: hold colours and grade label. */
 export type GradeDot = { id: string; hex: string; hex2: string | null; label: string };
-/** A pill on a drawing: plus where its climb's spot lands, in the drawing's units. */
-export type SpotDot = GradeDot & { x: number; y: number };
+/**
+ * A pill on a drawing: plus where its climb's spot lands, in the drawing's units. `p`: on the map, the spot's plan point
+ * and height, so the pill can follow the camera while the map moves (map/liveOverlay.ts).
+ */
+export type SpotDot = GradeDot & { x: number; y: number; p?: Anchor };
 
 type Pt = [number, number];
 
@@ -38,7 +42,7 @@ const CORNER = 0.38;
 const GAP = 0.12;
 
 /** One pill: the colour (split on the diagonal for a two-colour hold) with the grade in the ink that reads on it. */
-export function DotMark({ dot, x, y, size, faded, on, onSelect, chipWall }: { dot: GradeDot; x: number; y: number; size: number; faded: boolean; on: boolean; onSelect?: (id: string) => void; chipWall?: string }) {
+export function DotMark({ dot, x, y, size, faded, on, onSelect, chipWall, live }: { dot: GradeDot; x: number; y: number; size: number; faded: boolean; on: boolean; onSelect?: (id: string) => void; chipWall?: string; live?: Anchor }) {
   const clip = useId();
   const w = size * PILL_W;
   const h = size;
@@ -50,6 +54,7 @@ export function DotMark({ dot, x, y, size, faded, on, onSelect, chipWall }: { do
   const ring = size * 0.14;
   return (
     <g
+      {...(live && liveAttrs(live, `d:${dot.id}`))}
       data-dot={dot.id}
       data-faded={faded || undefined}
       // On the map-first map the map itself answers the tap: it reads the climb from these (map/GymMap.tsx tapTarget).
@@ -93,7 +98,7 @@ export function SpotPills({ dots, size, selectedId, onSelect, chipWall }: { dots
   return (
     <g data-wall-dots pointerEvents={onSelect ? undefined : 'none'}>
       {order.map((d) => (
-        <DotMark key={d.id} dot={d} x={d.x} y={d.y} size={size} faded={!!selectedId && d.id !== selectedId} on={d.id === selectedId} onSelect={onSelect} chipWall={chipWall} />
+        <DotMark key={d.id} dot={d} x={d.x} y={d.y} size={size} faded={!!selectedId && d.id !== selectedId} on={d.id === selectedId} onSelect={onSelect} chipWall={chipWall} live={d.p} />
       ))}
     </g>
   );
