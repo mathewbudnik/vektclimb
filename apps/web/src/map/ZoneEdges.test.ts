@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { OUT, alongLines, halfSize, placeCounts, polyHitsBox } from './countPlacement';
-import { withClimbs } from './ZoneEdges';
+import { labelled, withClimbs } from './ZoneEdges';
 import type { Box, Pt } from './model';
 
 const z = (wallId: string, count: number) => ({ e: { wallId, count } });
@@ -9,6 +9,12 @@ describe('zone counts', () => {
   it('drops zones with no climbs and keeps the payload order', () => {
     const order = withClimbs([z('b', 3), z('a', 3), z('c', 9), z('d', 0)]).map((x) => x.e.wallId);
     expect(order).toEqual(['b', 'a', 'c']);
+  });
+
+  it('labels a zone being reset from the opening view, first, and the counts only once they are on', () => {
+    const zones = [z('b', 3), z('r', 0), z('c', 9)];
+    expect(labelled(zones, new Set(['r']), false).map((x) => x.e.wallId)).toEqual(['r']);
+    expect(labelled(zones, new Set(['r']), true).map((x) => x.e.wallId)).toEqual(['r', 'b', 'c']);
   });
 });
 

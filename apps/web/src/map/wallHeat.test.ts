@@ -43,6 +43,40 @@ describe('falloff', () => {
   });
 });
 
+// A thin panel (Zone 12 is about 4 units thick, its climbs pinned to one long side): floor on both sides.
+const PANEL: Pt[] = [
+  [0, 0],
+  [300, 0],
+  [300, 4],
+  [0, 4],
+];
+/** How far the printed heat (a dot shows from 0.04) runs from a point, stepping by 1 until it is gone. */
+const extent = (f: (x: number, y: number) => number, x: number, y: number, d: [number, number]) => {
+  let n = 0;
+  while (f(x + d[0] * (n + 1), y + d[1] * (n + 1)) >= 0.04 && n < 400) n++;
+  return n;
+};
+
+describe('a lone send (live Silver Street, 2026-12-16: four sends in a week)', () => {
+  it('prints a band clearly longer along the wall than it is wide across it, not a disc', () => {
+    const f = fieldOf(PANEL, [{ x: 150, y: 0, w: 1 }]);
+    const along = extent(f, 150, -1, [1, 0]) + extent(f, 150, -1, [-1, 0]);
+    // Across both sides of the panel, as the eye sees it from above.
+    const across = extent(f, 150, -1, [0, -1]) + 6 + extent(f, 150, 5, [0, 1]);
+    // Before: 132 along by 114 across, a disc. The narrowest is bounded by the busiest climb still reaching 25 out (below).
+    expect(along).toBeGreaterThanOrEqual(1.7 * across);
+  });
+
+  it('a long busy stretch keeps its full reach out from the wall', () => {
+    const f = fieldOf(PANEL, front(40, 260, 1));
+    expect(extent(f, 150, -1, [0, -1])).toBeGreaterThan(50);
+  });
+
+  it('a long stretch keeps its full reach however faint it is: only a short hot stretch narrows', () => {
+    for (const w of [1, 0.2]) expect(wallRuns(block(PANEL), front(40, 260, w)).runs.every((r) => r.wide === undefined), `heat ${w}`).toBe(true);
+  });
+});
+
 describe('heat along the walls', () => {
   it('is the same at the same distance off a busy stretch, wherever along it you stand', () => {
     const f = fieldOf(LONG, front(40, 260, 1));

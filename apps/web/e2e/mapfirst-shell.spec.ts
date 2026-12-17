@@ -144,21 +144,24 @@ test('switch on: a drag down on the grabber past the smallest height closes the 
   await expect(page.locator('[data-sheet]')).toHaveCount(0);
 });
 
-test('switch on: the gym menu has "About this gym", which opens the gym sheet', async ({ page }) => {
+test('switch on: a tap on the gym name opens the gym sheet, and its title switches gyms', async ({ page }) => {
   await serve(page);
   await mapFirst(page);
   await openMap(page);
   await page.locator('[data-control="gym"]').click();
-  await expect(page.locator('[data-gym-menu]')).toBeVisible();
-  await page.locator('[data-gym-menu] [data-menu-row]').filter({ hasText: 'About this gym' }).click();
   await expect(page.locator('[data-sheet="gym"]')).toBeVisible();
   expect(path(page)).toBe('/gym/sst');
+  await page.locator('[data-gym-switch]').click();
+  await expect(page.locator('[data-gym-menu]')).toBeVisible();
+  await page.locator('[data-gym-menu] [data-menu-row]').filter({ hasText: 'Memorial City' }).click();
+  await expect.poll(() => path(page)).toBe('/gym/memorial');
 });
 
 test('switch on: holding a wall count opens its zone card, and letting go is not a tap', async ({ page }) => {
   await serve(page);
   await mapFirst(page);
   await openMap(page);
+  await zoomToCounts(page);
   const count = page.locator('[data-zone-count]').first();
   const wallId = await count.getAttribute('data-zone-count');
   const box = (await count.boundingBox())!;
@@ -216,6 +219,17 @@ test('switch on: a tap on a climb mark opens its sheet, and the camera stays whe
 
 // ---- Wave 2: the addresses a sheet answers to, the glide to a wall, and the map's controls coming back ----
 /** The dock and the gym pill are back: at full strength (a faded control still counts as visible) and taking taps. */
+/** The zone counts come in past the opening zoom (MapFirstLayer.tsx COUNTS_FROM): wheel in at the middle of the map until they show. */
+async function zoomToCounts(page: Page) {
+  const box = (await page.locator('[data-map-viewport]').boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  for (let i = 0; i < 6 && (await page.locator('[data-zone-count]').count()) === 0; i++) {
+    await page.mouse.wheel(0, -200);
+    await page.waitForTimeout(400); // the wheel's zoom settles
+  }
+  await expect(page.locator('[data-zone-count]').first()).toBeAttached();
+}
+
 async function hudBack(page: Page) {
   for (const at of ['[data-dock-bar]', '[data-control="gym"]'])
     await expect
@@ -230,6 +244,7 @@ async function hudBack(page: Page) {
 }
 /** Hold the first zone count until its card is up, then let go. */
 async function holdCount(page: Page) {
+  await zoomToCounts(page);
   const count = page.locator('[data-zone-count]').first();
   const wallId = (await count.getAttribute('data-zone-count'))!;
   const box = (await count.boundingBox())!;
@@ -283,11 +298,14 @@ test('switch on: Back closes the zone card; "Show its climbs" closes it and glid
   await mapFirst(page);
   await openMap(page);
   await holdCount(page);
+  // The camera as drawn: Back must not glide anywhere (the counts need a zoom first, so the view is not the opening one).
+  const camera = () => page.locator('[data-layer="base"] > g').getAttribute('transform');
+  const before = await camera();
   await page.goBack();
   await expect(page.locator('[data-zone-card]')).toHaveCount(0);
   expect(path(page)).toBe('/');
   await hudBack(page);
-  await expect(page.locator('[data-control="back"]')).toHaveCount(0); // still the gym view
+  expect(await camera()).toBe(before);
   await holdCount(page);
   await page.locator('[data-zone-card] button').filter({ hasText: 'Show its climbs' }).click();
   await expect(page.locator('[data-zone-card]')).toHaveCount(0);

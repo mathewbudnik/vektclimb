@@ -342,14 +342,15 @@ test.describe('first step picks the gym', () => {
     expect(save!.y).toBeGreaterThanOrEqual(0);
   });
 
-  test('signed out, the gym step still comes before sign-in and counts as a step', async ({ page }) => {
+  test('signed out, the gym step still comes before sign-in, outside the step count', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 });
     await mockApi(page);
     await page.goto('/onboarding');
-    await expect(page.getByText('Step 1 of 6')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Memorial City', exact: true })).toBeVisible();
+    await expect(page.getByText(/^Step \d+ of \d+$/)).toHaveCount(0);
     await page.getByRole('button', { name: 'Memorial City', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
-    await expect(page.getByText('Step 2 of 6')).toBeVisible();
+    await expect(page.getByText('Step 1 of 5')).toBeVisible();
   });
 
   test('with a gym already remembered, onboarding starts at the profile step', async ({ page }) => {
