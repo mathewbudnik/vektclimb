@@ -3,12 +3,16 @@
 // app's real data. It grows out of the label as GlassMenu does, portalled to <body> with position: fixed (the anchor is in
 // window coordinates). "Show its climbs" closes the card and glides the camera to that wall, where its climbs are drawn
 // (the mock-up's `onClick={() => (onClose(), onZone?.(w.id))}`). Escape, a tap off it and Back close it.
+// One spring opens it out of the label and folds it back in (design/interruptible.ts), so a close mid-open turns round
+// where it is; while it closes it takes no taps or keys. It dims and pushes back the map as a menu does (design/depth.ts).
 import { useQuery } from '@tanstack/react-query';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion, useReducedMotion, useTransform, type MotionStyle } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { fetchGym, noRetryIfMissing } from '../gym/fetchGym';
 import { useGym } from '../gym/GymContext';
+import { MENU_DEPTH, useDepthLayer } from '../design/depth';
+import { usePresenceSpring, type Spring } from '../design/interruptible';
 import { RemixIcon } from '../design/remixIcons';
 import { graded } from '../map/model';
 import { gradeRange, gradeText } from './climbFacts';
@@ -18,7 +22,7 @@ import '../design/glass.css';
 const W = 256;
 const H = 152;
 const EDGE = 12;
-const MORPH = { type: 'spring', stiffness: 420, damping: 32 } as const;
+const MORPH: Spring = { stiffness: 420, damping: 32 };
 
 /** Where the card sits: over the label when there is room, else under it; kept 12 px inside the window. */
 export function cardPlace(anchor: { left: number; top: number; width: number; height: number }, height: number, vw: number, vh: number) {
@@ -43,6 +47,10 @@ export function ZoneCard({
   onZone?: (wallId: string) => void;
 }) {
   const still = useReducedMotion() ?? false;
+  const { progress, present } = usePresenceSpring(MORPH);
+  useDepthLayer(progress, (p) => MENU_DEPTH * Math.min(1, Math.max(0, p)));
+  const live = useRef(present);
+  live.current = present;
   const { slug } = useGym();
   const gym = useQuery({ queryKey: ['gym', slug], queryFn: () => fetchGym(slug), retry: noRetryIfMissing, staleTime: 60_000 });
   const armed = useRef(false);
@@ -53,7 +61,7 @@ export function ZoneCard({
   useLayoutEffect(() => first.current?.focus({ preventScroll: true }), []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
+      if (e.key !== 'Escape' || !live.current) return;
       e.preventDefault();
       closeRef.current();
     };
@@ -71,17 +79,24 @@ export function ZoneCard({
   const dot = wall ? zoneAccent(slug, wall.name) : null;
 
   const at = cardPlace(anchor, H, window.innerWidth, window.innerHeight);
-  const shut = { left: anchor.left, top: anchor.top, width: anchor.width, height: anchor.height, borderRadius: 8, opacity: 0.5 };
-  const shown = { left: at.left, top: at.top, width: W, height: H, borderRadius: 20, opacity: 1 };
+  // Shut is the label's box; shown is the card. Both ends of one progress, so it can turn round anywhere.
+  const lerp = (a: number, b: number) => (p: number) => a + (b - a) * p;
+  const left = useTransform(progress, lerp(anchor.left, at.left));
+  const top = useTransform(progress, lerp(anchor.top, at.top));
+  const width = useTransform(progress, lerp(anchor.width, W));
+  const height = useTransform(progress, lerp(anchor.height, H));
+  const borderRadius = useTransform(progress, lerp(8, 20));
+  const opacity = useTransform(progress, [0, 0.25, 1], [0, 0.8, 1]);
 
   return createPortal(
     <>
       {/* Clear, but it takes the tap: only a tap that starts on it closes the card (a phone sends the click of the hold
           that opened it to whatever is under the finger, which is this). */}
       <div
-        data-menu-scrim
+        data-menu-scrim={present ? '' : undefined}
         aria-hidden="true"
         className="fixed inset-0 z-50"
+        style={{ pointerEvents: present ? 'auto' : 'none' }}
         onPointerDown={() => (armed.current = true)}
         onClick={() => armed.current && onClose()}
         onContextMenu={(e) => e.preventDefault()}
@@ -89,12 +104,10 @@ export function ZoneCard({
       <motion.div
         role="dialog"
         aria-label={wall?.name ?? 'Zone'}
-        data-zone-card={wallId}
+        data-zone-card={present ? wallId : undefined}
+        data-closing={present ? undefined : ''}
         className="vekt-glass-menu fixed z-50 overflow-hidden"
-        initial={still ? { ...shown, opacity: 0 } : shut}
-        animate={shown}
-        exit={still ? { opacity: 0, transition: { duration: 0.12 } } : { opacity: 0, scale: 0.9, transition: { duration: 0.15 } }}
-        transition={still ? { duration: 0.12 } : MORPH}
+        style={{ left, top, width, height, borderRadius, opacity, pointerEvents: present ? 'auto' : 'none' } as MotionStyle}
       >
         <motion.div className="flex h-full flex-col pt-3.5" style={{ width: W }} initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: still ? 0 : 0.08 } }}>
           <div className="px-4">

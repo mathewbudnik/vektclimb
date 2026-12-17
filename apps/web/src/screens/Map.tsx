@@ -5,6 +5,7 @@ import { AnimatePresence, useReducedMotion } from 'motion/react';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCrew } from '../crew/useCrew';
+import { useBackdropDepth } from '../design/depth';
 import { Frame } from '../design/Frame';
 import { GymPicker } from '../gym/GymPicker';
 import { SprayWallLinks } from '../spray/SprayWallLinks';
@@ -566,6 +567,10 @@ export function MapScreen() {
   // the ink prints and the sheet follows. The CSS holds the walls hidden until this starts.
   const reduced = useReducedMotion() ?? false;
   const mapRef = useRef<HTMLDivElement>(null);
+  // Map-first, rule 3 (design/depth.ts): while a menu or sheet is up, the map behind it is dimmed and pushed back.
+  const regionRef = useRef<HTMLDivElement>(null);
+  const dimRef = useRef<HTMLDivElement>(null);
+  useBackdropDepth(regionRef, dimRef, reduced);
   const [intro, setIntro] = useState<'wait' | 'done'>(() => (loadInPlayed() ? 'done' : 'wait'));
   const reveal = useCallback(() => setIntro('done'), []);
   // `reveal` flips `intro` while the ink is still fading in: the effect must not list it, or its cleanup
@@ -671,7 +676,7 @@ export function MapScreen() {
       <div ref={mapRef} data-loadin={intro === 'wait' ? 'pending' : undefined} className="relative h-full overflow-hidden">
         {/* On phones the sheet is modal: the map and its controls behind it are inert. */}
         {/* On the Log screen a wide screen's map stops at the list's side panel. */}
-        <div data-map-region className={`absolute inset-0 ${logging ? 'lg:right-[440px]' : ''}`} inert={Boolean(wall) && !wide && !logging}>
+        <div ref={mapFirst ? regionRef : undefined} data-map-region className={`absolute inset-0 ${logging ? 'lg:right-[440px]' : ''}`} inert={Boolean(wall) && !wide && !logging}>
         <GymMap
           key={payload.gym.slug}
           payload={payload}
@@ -886,6 +891,8 @@ export function MapScreen() {
         {/* No app bar, no tab bar, no paper grain: the map is the screen, with two controls over it (map/MapFirstHud.tsx). */}
         <div className="relative min-h-0 flex-1">
           {body}
+          {/* Dims the map while a menu or sheet is up (useBackdropDepth); under the controls, above the map. */}
+          <div ref={dimRef} data-depth-dim aria-hidden="true" className="pointer-events-none absolute inset-0 z-[25] bg-black opacity-0" />
           {!selected && !zonesOpen && !logging && (
             <MapFirstHud
               calm={calm}
@@ -893,6 +900,7 @@ export function MapScreen() {
               barUp={barUp || mapLog.bar !== null}
               barHeight={barHeight}
               onHome={goHome}
+              onTurn={(dir) => mapApi.current?.turn(dir)}
               rows={layerRows(Boolean(me.data), mapLayers, sentOnMap?.size ?? 0)}
               layer={mapLayers.layer}
               onLayer={mapLayers.setLayer}

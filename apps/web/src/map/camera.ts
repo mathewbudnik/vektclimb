@@ -4,6 +4,7 @@
 import { projector, type View3 } from '@vekt/geometry';
 import { gymInfo, isGymSlug } from '@vekt/shared';
 import { planAt, type Box, type Pt, type View } from './model';
+import { releaseVelocity } from '../design/release';
 
 export type Camera = { cx: number; cy: number; k: number; angle: number };
 
@@ -131,14 +132,9 @@ export function pinchStep(c: Camera, screen: [number, number], last: Pinch, a: P
   return { camera: hold(screen, planUnder(c, screen, last.mid), now.mid, k, c.angle + turned - last.turned), pinch: { ...now, twist, turned } };
 }
 
-/** The finger's speed in px/ms over the last 100 ms before `now`; zero if it was resting. */
+/** The finger's speed in px/ms as it lifts: over its last 100 ms of moves, zero if it had rested (design/release.ts). */
 export function flingVelocity(samples: { t: number; p: Pt }[], now: number): Pt {
-  const recent = samples.filter((s) => now - s.t <= 100);
-  if (recent.length < 2) return [0, 0];
-  const a = recent[0]!;
-  const b = recent[recent.length - 1]!;
-  const dt = b.t - a.t;
-  return dt > 0 ? [(b.p[0] - a.p[0]) / dt, (b.p[1] - a.p[1]) / dt] : [0, 0];
+  return [releaseVelocity(samples.map((s) => ({ t: s.t, y: s.p[0] })), now), releaseVelocity(samples.map((s) => ({ t: s.t, y: s.p[1] })), now)];
 }
 
 /**

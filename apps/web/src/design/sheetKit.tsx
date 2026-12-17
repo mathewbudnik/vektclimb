@@ -7,7 +7,9 @@
 // Exports and props
 //   GlassSheet       { name, detent, setDetent, onClose, header, accent?, children }
 //                    A bottom sheet at three heights ('small' | 'half' | 'full'). Drag the grabber or header; it springs
-//                    to the nearest height (a fling carries). The content works like Apple Maps' (design/sheetGestures.ts):
+//                    to the height nearest where the release speed would carry it (design/release.ts), and a fling down
+//                    past the smallest height closes it (onClose). One spring moves it everywhere and turns round
+//                    mid-flight (design/interruptible.ts); it dims and pushes back the map by its height (design/depth.ts). The content works like Apple Maps' (design/sheetGestures.ts):
 //                    below full a drag or wheel on it grows the sheet before anything scrolls, at full it scrolls, and
 //                    a pull down at its top shrinks the sheet, then closes it (onClose). An owner that keeps the sheet
 //                    open from onClose (a setter sheet asks "Close without saving?" first) gets it back at the height
@@ -69,14 +71,17 @@
 //   .type-body     16/1.375, 400            rows, paragraphs
 //   .type-label    13/1.25, 600             tile and button labels
 //   .type-caption  12/1.3, 400              stat keys, small notes
-import { animate, motion, useIsPresent, useMotionValue, useReducedMotion } from 'motion/react';
+import { motion, useMotionValue, usePresence, useReducedMotion } from 'motion/react';
 import { useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
 import { haptics } from './haptics';
 import { pressedAttr, usePress } from './press';
 import { holdLook } from '../map/holdLook';
 import { REMIX, REMIX_FILL, RemixIcon, type RemixName } from './remixIcons';
 import { SheetContext } from './sheetContext';
-import { detentOffset, DETENT_FRACTION, snapDetent, type Detent } from './sheetDetents';
+import { sheetDepthNow, useDepthLayer } from './depth';
+import { springTo, stopSpring } from './interruptible';
+import { addSample, releaseVelocity } from './release';
+import { detentOffset, DETENT_FRACTION, flingCloses, snapDetent, type Detent } from './sheetDetents';
 import { bindContentGestures } from './sheetGestures';
 import './glass.css';
 import './sheet.css';
@@ -86,12 +91,6 @@ export type { Detent };
 /** A sheet coming up, going down or snapping to a height: the house spring's numbers (design/spring.ts), about 450 ms with no
  * bounce (owner 2026-12-16: "gradual, responsive, but not jarringly snappy"; it was 380 / 36, about 330 ms). */
 const SHEET = { type: 'spring', stiffness: 200, damping: 26 } as const;
-
-/** Stops waiting to bring a sheet back after a close its owner may refuse (GlassSheet's `keep`). */
-const drop = (keep: { current: (() => void) | null }) => {
-  keep.current?.();
-  keep.current = null;
-};
 
 // ----- glass tile: a control with the kit's press -----
 
@@ -148,72 +147,79 @@ export function GlassSheet({ name, detent, setDetent, onClose, header, accent, c
   const full = vh * DETENT_FRACTION.full;
   const y = useMotionValue(full);
   const target = detentOffset(detent, vh);
+  // Rule 1 (docs/plan/apple-motion-rules.md): one spring moves the sheet up, between heights and away, and any new
+  // target turns it from where it is at the speed it has. Closed, it slides away on the same spring and is removed once
+  // it is gone; brought back before that (the same sheet opened again), it turns round. While it leaves it takes no
+  // taps, so the map under it answers at once.
+  // Reduced motion: it is just there, and just gone.
+  const [present, safeToRemove] = usePresence();
+  const reduced = useReducedMotion() ?? false;
+  const removed = useRef(safeToRemove);
+  removed.current = safeToRemove;
   useEffect(() => {
-    const a = animate(y, target, SHEET);
-    return () => a.stop();
-  }, [target, y]);
+    springTo(y, present ? target : full, { spring: SHEET, reduced, clamp: [Math.min(0, y.get()), full], onDone: present ? undefined : () => removed.current?.() });
+  }, [present, target, full, y, reduced]);
+  useEffect(() => () => stopSpring(y), [y]);
+  // Rule 3: the map behind is dimmed and pushed back by how much of the screen the sheet covers (design/depth.ts).
+  useDepthLayer(y, sheetDepthNow);
   // The content's own drags, wheel and focus (design/sheetGestures.ts): below full height they move the sheet first.
   const body = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLElement>(null);
-  // false while AnimatePresence slides the sheet out.
-  const present = useIsPresent();
-  const live = useRef({ detent, setDetent, onClose, present });
-  live.current = { detent, setDetent, onClose, present };
-  // After a pull that closes: if the owner keeps the sheet (a question first), it springs back once it has settled. A
-  // closing sheet's exit stops that settle, so it never ends here. Any other move of the sheet stops the wait.
-  const keep = useRef<(() => void) | null>(null);
+  const live = useRef({ detent, setDetent, onClose, present, reduced });
+  live.current = { detent, setDetent, onClose, present, reduced };
+  /** Let go after a drag (the grabber's or the content's): spring to `to` at the finger's speed (px per ms), and close
+   * too when `close`. Rule 2: the speed carries into the spring, so a flick keeps moving as the finger left it. */
+  const settle = useRef((to: Detent, close: boolean, v: number) => {
+    if (to !== live.current.detent) haptics.selectionChanged();
+    const h = window.innerHeight;
+    // After a pull that closes: if the owner keeps the sheet (a question first), it springs back to the height it had
+    // once this settle has ended. A closing sheet's exit retargets the spring, which drops this onDone; so does any
+    // other move of the sheet.
+    const back = () => {
+      if (live.current.present) springTo(y, detentOffset(live.current.detent, window.innerHeight), { spring: SHEET, reduced: live.current.reduced });
+    };
+    // Never past fully open (no bounce off the top), but from an overdrag above it the sheet eases down, not snaps.
+    springTo(y, detentOffset(to, h), { spring: SHEET, reduced: live.current.reduced, velocity: v * 1000, clamp: [Math.min(0, y.get()), h * DETENT_FRACTION.full], onDone: close ? back : undefined });
+    if (close) live.current.onClose();
+    else live.current.setDetent(to);
+  }).current;
   useEffect(() => {
     if (!body.current || !root.current) return;
     const unbind = bindContentGestures(body.current, root.current, y, () => ({
       detent: live.current.detent,
-      settle: (to, close) => {
-        drop(keep);
-        if (to !== live.current.detent) haptics.selectionChanged();
-        animate(y, detentOffset(to, window.innerHeight), SHEET);
-        if (!close) {
-          live.current.setDetent(to);
-          return;
-        }
-        // Closing keeps the height it had (`to` is only where it heads), so a sheet kept open goes back there.
-        keep.current = y.on('animationComplete', () => {
-          drop(keep);
-          if (live.current.present) animate(y, detentOffset(live.current.detent, window.innerHeight), SHEET);
-        });
-        live.current.onClose();
-      },
+      settle,
       step: (to) => {
-        drop(keep);
         haptics.selectionChanged();
         live.current.setDetent(to);
       },
     }));
-    return () => {
-      unbind();
-      drop(keep);
-    };
-  }, [y]);
-  const start = useRef<{ y0: number; p0: number; t0: number } | null>(null);
+    return unbind;
+  }, [y, settle]);
+  // The grabber and header: the sheet follows the finger; the release speed (its last 100 ms, not the drag's average)
+  // picks the height and closes the sheet on a fling down past the smallest one (design/release.ts).
+  const start = useRef<{ y0: number; p0: number; id: number; samples: { t: number; y: number }[] } | null>(null);
   const drag = {
     onPointerDown: (e: React.PointerEvent) => {
       e.stopPropagation();
       // A press that starts on a header button stays that button's: capturing it here would take its click away.
       if ((e.target as Element).closest('button, a, input, select, textarea, [role="button"]')) return;
-      drop(keep);
+      stopSpring(y);
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-      start.current = { y0: y.get(), p0: e.clientY, t0: performance.now() };
+      start.current = { y0: y.get(), p0: e.clientY, id: e.pointerId, samples: [{ t: e.timeStamp, y: e.clientY }] };
     },
     onPointerMove: (e: React.PointerEvent) => {
-      if (!start.current) return;
-      y.set(Math.max(-12, start.current.y0 + e.clientY - start.current.p0));
+      const s = start.current;
+      if (!s || e.pointerId !== s.id) return;
+      y.set(Math.max(-12, s.y0 + e.clientY - s.p0));
+      addSample(s.samples, e.timeStamp, e.clientY);
     },
     onPointerUp: (e: React.PointerEvent) => {
-      if (!start.current) return;
-      const v = (e.clientY - start.current.p0) / Math.max(1, performance.now() - start.current.t0);
+      const s = start.current;
+      if (!s || e.pointerId !== s.id) return;
       start.current = null;
-      const best = snapDetent(y.get(), v, vh);
-      if (best !== detent) haptics.selectionChanged();
-      setDetent(best);
-      animate(y, detentOffset(best, vh), SHEET);
+      const v = e.type === 'pointerup' ? releaseVelocity(s.samples, e.timeStamp) : 0;
+      const at = y.get();
+      settle(snapDetent(at, v, window.innerHeight), e.type === 'pointerup' && flingCloses(at, v, window.innerHeight), v);
     },
   };
   const ctx = useMemo(() => ({ inSheet: true, close: onClose }), [onClose]);
@@ -223,13 +229,12 @@ export function GlassSheet({ name, detent, setDetent, onClose, header, accent, c
         ref={root}
         data-sheet={name}
         data-detent={detent}
-        className="vekt-glass-sheet pointer-events-auto fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-[480px] flex-col overflow-hidden rounded-t-[34px] lg:inset-x-auto lg:bottom-4 lg:left-4 lg:w-[400px] lg:rounded-[30px]"
-        style={{ height: full, y }}
-        initial={{ y: full }}
-        exit={{ y: full, transition: { duration: 0.22 } }}
+        data-closing={present ? undefined : ''}
+        className="vekt-glass-sheet fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-[480px] flex-col overflow-hidden rounded-t-[34px] lg:inset-x-auto lg:bottom-4 lg:left-4 lg:w-[400px] lg:rounded-[30px]"
+        style={{ height: full, y, pointerEvents: present ? 'auto' : 'none' }}
         onPointerDown={(e) => e.stopPropagation()}
       >
-        <div className="shrink-0 touch-none select-none" {...drag} data-sheet-handle>
+        <div className="shrink-0 touch-none select-none" {...drag} onPointerCancel={drag.onPointerUp} data-sheet-handle>
           <span className="vekt-glass-grabber" style={accent ? { background: accent, opacity: 0.55 } : undefined} aria-hidden />
           {header}
         </div>

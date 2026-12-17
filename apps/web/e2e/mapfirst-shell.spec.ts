@@ -174,10 +174,13 @@ test('switch on: holding a wall count opens its zone card, and letting go is not
   await page.waitForTimeout(400);
   await expect(page.locator(`[data-zone-card="${wallId}"]`)).toBeVisible();
   expect(path(page)).toBe('/');
-  // The camera did not close in on the wall: the count is where it was.
-  expect(await count.boundingBox()).toEqual(box);
+  // While the card is up the map behind it is dimmed and pushed back (design/depth.ts).
+  await expect.poll(() => page.locator('[data-map-region]').evaluate((el) => getComputedStyle(el).transform)).not.toBe('none');
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-zone-card]')).toHaveCount(0);
+  // The camera did not close in on the wall: once the map is back in place, the count is where it was.
+  await expect.poll(() => page.locator('[data-map-region]').evaluate((el) => getComputedStyle(el).transform)).toBe('none');
+  expect(await count.boundingBox()).toEqual(box);
 });
 
 test('switch on: a tap on a climb mark opens its sheet, and the camera stays where it was', async ({ page }) => {
@@ -205,10 +208,12 @@ test('switch on: a tap on a climb mark opens its sheet, and the camera stays whe
   await page.mouse.click(mark.x, mark.y);
   await expect(page.locator('[data-sheet="climb"]')).toBeVisible();
   expect(path(page)).toBe(`/climb/${mark.id}`);
-  expect(await at.boundingBox()).toEqual(before);
+  // While the sheet is up the map behind may be pushed back by its height (design/depth.ts), so the mark is measured
+  // once the sheet has gone and the map is back in place: the camera never moved.
   await page.keyboard.press('Escape');
   await expect.poll(() => path(page)).toBe('/');
   await expect(page.locator('[data-sheet]')).toHaveCount(0);
+  await expect.poll(() => page.locator('[data-map-region]').evaluate((el) => getComputedStyle(el).transform)).toBe('none');
   expect(await at.boundingBox()).toEqual(before);
 });
 
@@ -336,6 +341,24 @@ test('switch on: the dock and gym pill come back after a sheet closes and after 
   for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -400);
   await expect(page.locator('[data-control="back"]')).toBeVisible();
   await hudBack(page);
+});
+
+test('switch on: with a mouse or trackpad, the turn buttons turn the map 45° each way; a touch phone has none', async ({ page }) => {
+  await serve(page);
+  await mapFirst(page);
+  await openMap(page);
+  const buttons = page.locator('[data-turn-buttons]');
+  if (!(await page.evaluate(() => matchMedia('(pointer: fine)').matches))) {
+    await expect(buttons).toBeHidden();
+    return;
+  }
+  const vp = page.locator('[data-map-viewport]');
+  const start = Number(await vp.getAttribute('data-angle'));
+  await page.locator('[data-control="turn-right"]').click();
+  await expect.poll(async () => Number(await vp.getAttribute('data-angle'))).toBe((start + 45) % 360);
+  await expect(page.locator('[data-control="turn-left"]')).toBeVisible();
+  await page.locator('[data-control="turn-left"]').click();
+  await expect.poll(async () => Number(await vp.getAttribute('data-angle'))).toBe(start);
 });
 
 test.describe('switch on, a touch phone', () => {
