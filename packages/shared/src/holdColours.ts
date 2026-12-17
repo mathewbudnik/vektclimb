@@ -78,14 +78,16 @@ export function hexToOklch(hex: string): [number, number, number] {
 /**
  * Which family a gym's hold colour belongs to, or null when it isn't a hex colour. Purple and pink share hues (Silver
  * Street's purple and pink are both near 328), so below 320 is purple at any lightness and above it the dark one is
- * purple. A light, soft green is mint (Memorial has mint and green).
+ * purple. Hot pinks run on past 0 to about 3 and true reds start near 13, so the cut sits at 8. A light, soft green is
+ * mint (Memorial has mint and green).
  */
 export function holdFamily(hex: string | null | undefined): HoldFamily | null {
   const h = normal(hex);
   if (!h) return null;
   const [L, C, H] = hexToOklch(h);
   if (C < 0.035) return L < 0.32 ? 'black' : L > 0.85 ? 'white' : 'grey';
-  if (H < 38 || H >= 355) return L > 0.75 && C < 0.15 ? 'salmon' : 'red';
+  if (H < 8 || H >= 355) return L < 0.55 ? 'red' : 'pink';
+  if (H < 38) return L > 0.75 && C < 0.15 ? 'salmon' : 'red';
   if (H < 68) return 'orange';
   if (H < 118) return 'yellow';
   if (H < 172) return L > 0.85 && C < 0.12 ? 'mint' : 'green';

@@ -3,7 +3,7 @@ import { RouterProvider, createMemoryHistory, createRootRoute, createRouter } fr
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { holdFill, type SetterColor, type SetterDue, type SetterFloor } from '@vekt/shared';
+import { HOLD_PAINT, type SetterColor, type SetterDue, type SetterFloor } from '@vekt/shared';
 import { GymOverview } from './GymOverview';
 import { gymStats } from './stats';
 import { ColourChart, GradeChart } from './StatsCharts';
@@ -65,7 +65,7 @@ describe('the charts', () => {
     const html = renderToStaticMarkup(<GradeChart bars={s!.bars} kind="boulder" />);
     expect(html).toContain('Climbs per grade, split by hold colour: V2 2, V? 1');
     expect(html).toContain('title="V2 Red: 1"');
-    expect(html).toContain(`background:${holdFill('#ff66aa', '#ffffff')}`);
+    expect(html).toContain(`linear-gradient(135deg, ${HOLD_PAINT.pink.fill} 50%, ${HOLD_PAINT.white.fill} 50%)`);
     expect(html).toContain('data-colour="other"');
   });
   it('a route chart writes 5.x grades', () => {

@@ -10,6 +10,7 @@
 //   Field, Scale, Choice, ViewSwitch, Segmented, Rows, CheckRow, CheckCircle, CheckBox, StepButton, Btn
 //
 // Rows and CheckRow draw the kit's own pieces (design/sheetKit.tsx SheetRows, SheetRow); rowLight is the kit's.
+import { holdFill } from '@vekt/shared';
 import { motion, useReducedMotion } from 'motion/react';
 import { useId, useState, type ComponentProps, type ReactNode } from 'react';
 import { GlassButton } from '../design/GlassButton';
@@ -228,7 +229,7 @@ const Dot = ({ o }: { o: ChoiceOption }) =>
     <span
       aria-hidden="true"
       className="size-3 shrink-0 rounded-full ring-1 ring-white/25"
-      style={{ background: o.hex2 ? `linear-gradient(135deg, ${o.hex} 50%, ${o.hex2} 50%)` : o.hex }}
+      style={{ background: holdFill(o.hex, o.hex2) ?? o.hex }}
     />
   ) : null;
 

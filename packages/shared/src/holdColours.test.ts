@@ -32,6 +32,10 @@ describe('hold families', () => {
   it("keeps Memorial's purple apart from its pink, and its mint apart from its green", () => {
     expect(MEMORIAL.map(holdFamily)).toEqual(['blue', 'yellow', 'red', 'pink', 'mint', 'purple', 'green', 'white', 'grey', 'black']);
   });
+  it('calls hot pinks pink and crimson red', () => {
+    expect(['#ff66aa', '#ff1493', '#ff3399', '#ff0080'].map(holdFamily)).toEqual(['pink', 'pink', 'pink', 'pink']);
+    expect(['#dc143c', '#d6004c', '#ff2d55', '#ff0000'].map(holdFamily)).toEqual(['red', 'red', 'red', 'red']);
+  });
   it('reads a hex with or without # and in 3 digits; anything else has no family', () => {
     expect(holdFamily('FC0D1B')).toBe('red');
     expect(holdFamily('#000')).toBe('black');
@@ -72,7 +76,6 @@ describe('hold paint', () => {
   });
   it('keeps the pink hold clear of a pink app accent (#FF4FA3)', () => {
     expect(deltaE(HOLD_PAINT.pink.fill, '#FF4FA3')).toBeGreaterThan(0.1);
-    expect(holdFamily('#FF4FA3')).not.toBe('pink');
   });
   it('gives black, which nearly vanishes on the page, a brighter edge', () => {
     expect(contrast(HOLD_PAINT.black.fill, '#121214')).toBeLessThan(3);
