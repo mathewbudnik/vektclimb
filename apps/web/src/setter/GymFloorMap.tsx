@@ -827,6 +827,15 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
           </motion.div>
         )}
       </AnimatePresence>
+      {/* With a mouse or trackpad, two buttons under the corner turn the map 45° each way, as on the climber map (owner 2026-12-16). */}
+      <div data-turn-buttons className="absolute top-[68px] right-3 z-10 hidden flex-col gap-2 pointer-fine:flex">
+        <GlassButton data-control="turn-left" aria-label="Turn the map left" onClick={() => api.current?.turn(-1)} className="size-11 text-fg">
+          <RemixIcon name="turnLeft" className="size-[22px]" />
+        </GlassButton>
+        <GlassButton data-control="turn-right" aria-label="Turn the map right" onClick={() => api.current?.turn(1)} className="size-11 text-fg">
+          <RemixIcon name="turnRight" className="size-[22px]" />
+        </GlassButton>
+      </div>
     </div>
   );
 }
