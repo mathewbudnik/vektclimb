@@ -11,6 +11,7 @@ import { projector } from '@vekt/geometry';
 import { SETTER_STATUS, SetterDaySchema, type SetterClimb, type SetterDay, type SetterFloor, type SetterRopes } from '@vekt/shared';
 import { pressFeedback } from '../../design/haptics';
 import { RemixIcon } from '../../design/remixIcons';
+import { liveAttrs, planAt3, type Anchor } from '../../map/liveOverlay';
 import { toScreen } from '../../map/model';
 import { KEYS, SetterError, call } from '../api';
 import { kindOf } from '../apiRopes';
@@ -703,12 +704,13 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
         return proj(...spotOnWall(s.at, w?.parts, w?.height ?? 0));
       },
     };
-    const placed: { s: Spot; x: number; y: number }[] = [];
+    // `p`: the chip's plan point and height, so it can follow the camera while the map moves (map/liveOverlay.ts).
+    const placed: { s: Spot; x: number; y: number; p: Anchor }[] = [];
     for (const { wall, height } of stood) {
       for (const s of spots.get(wall.id) ?? []) {
-        const [x, y, z] = spotOnWall(s.at, wall.parts, height);
-        const [sx, sy] = toScreen(o.view, proj(x, y, z));
-        placed.push({ s, x: sx, y: sy });
+        const p = spotOnWall(s.at, wall.parts, height);
+        const [sx, sy] = toScreen(o.view, proj(...p));
+        placed.push({ s, x: sx, y: sy, p });
       }
     }
     // Each chip as big as the room to its neighbours on the wall allows, so grades read wherever the wall is close enough.
@@ -739,6 +741,9 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
     // Labels stay clear of the gym bar and the map's corner buttons at the top, and of the nav at the bottom.
     const [left, top, right, bottom] = LABEL_CLEAR;
     const marks = { ...all, labels: all.labels.filter((l) => l.x > left && l.x < o.size[0] - right && l.y > top && l.y < o.size[1] - bottom) };
+    // The section labels and dividers follow the camera from the open wall's chips' mean height.
+    const zs = open ? placed.filter((p) => p.s.wallId === open.id).map((p) => p.p[2]) : [];
+    const zOpen = zs.length ? zs.reduce((a, b) => a + b, 0) / zs.length : 0;
     const LABEL_H = 20;
     const labelW = (text: string) => Math.max(32, text.length * 7 + 16);
     const taken: Box[] = [
@@ -753,13 +758,14 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
         {marks.dividers.map((d, i) => (
           <div
             key={i}
+            {...liveAttrs(planAt3(o, [d.x, d.y], zOpen), `v:${i}`, null, 'translate')}
             data-section-divider
             aria-hidden="true"
             className="absolute border-t-[1.2px] border-dashed border-white/[0.28]"
             style={{ left: d.x - d.len / 2, top: d.y, width: d.len, transform: `rotate(${d.deg}deg)` }}
           />
         ))}
-        {drawn.map(({ s, x, y }) => {
+        {drawn.map(({ s, x, y, p }) => {
           const k = spotKey(s);
           const sh = shown(s);
           const col = sh.colorId ? colors.get(sh.colorId) : undefined;
@@ -776,6 +782,7 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
             <div
               key={k}
               {...lift.handlers(k)}
+              {...liveAttrs(p, `b:${k}`, null, 'translate')}
               data-spot={k}
               data-chip-wall={s.wallId}
               data-climb-id={k}
@@ -791,7 +798,7 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
               data-lifted={up || undefined}
               data-lift-over={over || undefined}
               aria-hidden="true"
-              className={`pointer-events-auto absolute grid cursor-pointer place-items-center leading-none font-semibold tabular-nums transition-transform duration-300 ${shaking.includes(k) ? 'vekt-shake' : ''} ${fl ? 'vekt-flip' : ''}`}
+              className={`pointer-events-auto absolute grid cursor-pointer place-items-center leading-none font-semibold tabular-nums transition-[transform] duration-300 ${shaking.includes(k) ? 'vekt-shake' : ''} ${fl ? 'vekt-flip' : ''}`}
               style={{
                 ...(fl && { ['--fx' as string]: `${fl[0]}px`, ['--fy' as string]: `${fl[1]}px` }),
                 left: x - w / 2,
@@ -834,6 +841,7 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
           marks.labels.map((l) => (
             <div
               key={l.n}
+              {...liveAttrs(planAt3(o, [l.x, l.y], zOpen), `l:${l.n}`)}
               data-wall-id={secKey(open.id, l.n)}
               data-section={l.kind}
               aria-hidden="true"

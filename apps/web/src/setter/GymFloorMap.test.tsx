@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { SetterFloor } from '@vekt/shared';
 import { projector } from '@vekt/geometry';
 import { toScreen } from '../map/model';
+import { screenOf } from '../map/liveOverlay';
 import { GymFloorMap, PLASTIC_ANGLE, ageLine, overlayLayout } from './GymFloorMap';
 import { spotOnWall } from './GradeDots';
 import { ClimbCard, initialsOf } from './ClimbCard';
@@ -163,6 +164,16 @@ describe('the map-first layer over the climber map', () => {
     const [x, y] = toScreen(view, proj(...spotOnWall([110, 112], null, 40)));
     expect(dots[0]).toMatchObject({ x, y, hex: '#7f0f7e', label: 'V4' });
     expect(overlayLayout(o, stood, { ...opts, selectedWallId: 'a', chips: false }).dots).toEqual([]);
+  });
+
+  it('gives each pill its plan point, so it can follow the camera while the map turns', () => {
+    const { dots } = overlayLayout(o, stood, { ...opts, selectedWallId: 'a' });
+    expect(dots[0]!.p).toEqual(spotOnWall([110, 112], null, 40));
+    for (const d of dots) {
+      const [x, y] = screenOf({ view, angle: PLASTIC_ANGLE }, d.p!);
+      expect(x).toBeCloseTo(d.x, 6);
+      expect(y).toBeCloseTo(d.y, 6);
+    }
   });
 
   it('leaves out a label that would leave the map, unless it is the picked wall’s', () => {
