@@ -832,8 +832,8 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay, onPlanDay 
       if (zone && !opened(id)) return [];
       const row = placed.filter((p) => p.s.wallId === id && shows(p.s));
       const on = chipsDrawn(row.map((p) => sizeOf(p.s)[1]), opened(id));
-      // A held chip never disappears under the finger, whatever the zoom.
-      return row.filter((p, i) => on[i] || spotKey(p.s) === lift.lifted);
+      // A held chip never disappears under the finger, whatever the zoom; nor does a refused pick's red ring.
+      return row.filter((p, i) => on[i] || spotKey(p.s) === lift.lifted || !!local[spotKey(p.s)]?.failed);
     });
     const at = new Map(placed.map(({ s, x, y }) => [spotKey(s), { x, y, h: sizeOf(s)[1] }]));
     // Each open zone still being set has its own sections, labelled under its own boulders.
