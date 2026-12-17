@@ -107,7 +107,6 @@ export async function runTicket(
   await commit(
     async () => {
       c.version = await work(version);
-      c.pending--;
     },
     {
       onFail: () => {
@@ -119,6 +118,9 @@ export async function runTicket(
       refresh: h.refresh,
     },
   );
+  // Out of line only once the day is read again: a tap before that goes out at the version this write left, not at the
+  // one still in the cache (which the server would refuse as stale).
+  if (!failed) c.pending--;
   return failed ? 'failed' : 'done';
 }
 
@@ -140,10 +142,7 @@ export async function runPair(
   await commit(
     async () => {
       const after = await work(versions);
-      pair.forEach(([c], i) => {
-        c.version = after[i]!;
-        c.pending--;
-      });
+      pair.forEach(([c], i) => (c.version = after[i]!));
     },
     {
       onFail: () => {
@@ -157,6 +156,8 @@ export async function runPair(
       refresh: h.refresh,
     },
   );
+  // As runTicket: out of line only once the day is read again.
+  if (!failed) for (const [c] of pair) c.pending--;
   return failed ? 'failed' : 'done';
 }
 
@@ -416,6 +417,13 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
     return fresh;
   };
   const refresh = () => qc.invalidateQueries({ queryKey: key });
+  /** A boulder's write answers the boulder: it goes in the cached day at once, so a tap before the re-read lands (or when it fails) sees its new version. */
+  const putClimb = (c: SetterClimb): SetterClimb => {
+    qc.setQueryData<SetterDay>(key, (d) =>
+      d && { ...d, walls: d.walls.map((w) => (w.set?.climbs.some((x) => x.id === c.id) ? { ...w, set: { ...w.set, climbs: w.set.climbs.map((x) => (x.id === c.id ? c : x)) } } : w)) },
+    );
+    return c;
+  };
   /** The boulder on spot `k` as the day stands now (after the writes before this one). */
   const climbAt = (d: SetterDay, k: string): { w: DayWall | undefined; climb: SetterClimb | null } => {
     const [wallId, stretch, pos] = k.split('|');
@@ -576,7 +584,7 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
         } else if (!climb) throw new SetterError(409, 'stale');
         const colorId = mine.colorId ?? climb.colorId;
         if (colorId == null) return version;
-        return (await changePair(climb.id, { version, colorId, grade: mine.grade !== undefined ? mine.grade : climb.grade })).version;
+        return putClimb(await changePair(climb.id, { version, colorId, grade: mine.grade !== undefined ? mine.grade : climb.grade })).version;
       },
       mine,
     );
@@ -617,7 +625,7 @@ export function MapBoard({ slug, day, floor, ropes }: Props) {
       async (version) => {
         const { climb } = now(k);
         if (!climb || version === null) throw new SetterError(409, 'stale');
-        return (await markFinished(climb.id, { version, finished: !!mine.done })).version;
+        return putClimb(await markFinished(climb.id, { version, finished: !!mine.done })).version;
       },
       mine,
     );
