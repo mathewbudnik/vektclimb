@@ -26,6 +26,8 @@ import { fillFor, ON_ACCENT } from '../../climbsheet/zoneTint';
 import { liftTarget, useLift } from './useLift';
 import { Tile } from './Tile';
 import { readyToPublish, todayWalls, wallState, whiteboard } from './whiteboard';
+import { dropsOn, groupOf, stripZones } from './zoneGroup';
+import { ZoneStrip } from './ZoneStrip';
 
 /** A chip's height on screen at its largest, px; it is 1.55 times as wide, as the climber map's marks are. */
 const SPOT_H = 20;
@@ -328,7 +330,10 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay }: Props) {
   const key = KEYS.day(slug, day.date);
   const me = day.me;
   const [selected, setSelected] = useState<string | null>(null);
-  /** The wall that's open: the camera closes in on it and lights it alone. */
+  /**
+   * The zone being worked. It opens with the day's other zones in its structure (Comp Wall 13, 14 and 15 together): all
+   * of them lit, their boulders and sections drawn, the camera close on your section and dragged along across them.
+   */
   const [zone, setZone] = useState<string | null>(null);
   /** The part of the open wall to frame, and how close (frameOf). */
   const [frame, setFrame] = useState<ReturnType<typeof frameOf>>(null);
@@ -352,6 +357,11 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay }: Props) {
   const walls: DayWall[] = useMemo(() => day.walls.filter((w) => w.set), [day.walls]);
   const wallIds = walls.map((w) => w.id).join(' ');
   const lit = useMemo(() => new Set(wallIds.split(' ').filter(Boolean)), [wallIds]);
+  const groupIds = zone ? groupOf(walls, zone).join(' ') : '';
+  const group = useMemo(() => new Set(groupIds.split(' ').filter(Boolean)), [groupIds]);
+  const together = group.size > 1;
+  /** Whether wall `id` is open: in the zone's group, or the zone itself when it opened alone. */
+  const opened = (id: string) => !!zone && (together ? group.has(id) : id === zone);
   // Today's walls by the names the day gives them; the floor keeps only what the map needs.
   const boardFloor = useMemo(() => {
     const named = new Map(walls.map((w) => [w.id, w.name]));
@@ -458,16 +468,16 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay }: Props) {
     });
   };
 
-  /** Frames wall `id` on stretch `n`, else the first you hold there, else its start. */
+  /** Frames wall `id` on stretch `n`, else the first you hold there, else its start; the run may carry on along its group's other walls. */
   const frameFor = (id: string, n?: number) => {
     const w = wallOf(id);
-    const list = spots.get(id) ?? [];
+    const list = groupOf(walls, id).flatMap((x) => spots.get(x) ?? []);
     if (!w || !seen.current) return null;
     const held = [...w.stretches].sort((a, b) => a.n - b.n).find((s) => s.staffId === me)?.n;
     const on = n ?? held ?? list[0]?.stretch;
     const { at, size } = seen.current;
     const [l, t, r, b] = ZONE_INSET;
-    return frameOf(list, list.filter((s) => s.stretch === on).map(spotKey), (s) => at(s), [size[0] - l - r, size[1] - t - b]);
+    return frameOf(list, list.filter((s) => s.wallId === id && s.stretch === on).map(spotKey), (s) => at(s), [size[0] - l - r, size[1] - t - b]);
   };
   const openWall = (id: string, select: string | null) => {
     setZone(id);
@@ -483,10 +493,8 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay }: Props) {
 
   const take = (w: DayWall, n: number) => {
     pressFeedback('tick');
-    if (zone !== w.id) {
-      setZone(w.id);
-      setFrame(frameFor(w.id, n));
-    }
+    if (!opened(w.id)) setFrame(frameFor(w.id, n));
+    setZone(w.id);
     run(secKey(w.id, n), async () => {
       const fresh = await writeDay('POST', `/sets/${w.set!.id}/stretches/${n}/claim`);
       setSelected(spotKey({ wallId: w.id, stretch: n, pos: 0 }));
@@ -531,11 +539,13 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay }: Props) {
     // The release of a lift reaches the map as a tap on the boulder: it opens nothing.
     if (!s || lift.dropped()) return;
     // On the whole gym a chip only opens its wall (a stray tap there never takes or gives back a section).
-    if (zone !== s.wallId) {
+    if (!opened(s.wallId)) {
       pressFeedback('tick');
       const first = firstOpen(s.wallId);
       return openWall(s.wallId, s.climb || s.holder === me ? k : first ? spotKey(first) : null);
     }
+    // A chip on an open zone beside the one being worked makes its zone the one worked (its progress and Publish).
+    setZone(s.wallId);
     // On a wall that is up nothing is selected or written.
     if (!selectionOn(wallOf(s.wallId), k)) return;
     // A boulder place in an open section: the tap takes the section.
@@ -556,7 +566,11 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay }: Props) {
       setSelected(null);
       return setZone(null);
     }
-    if (zone === id) return setSelected(null);
+    if (opened(id)) {
+      setZone(id);
+      setFrame(frameFor(id));
+      return setSelected(null);
+    }
     pressFeedback('tick');
     const first = firstOpen(id);
     openWall(id, first ? spotKey(first) : null);
@@ -629,11 +643,12 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay }: Props) {
   };
 
   /** A boulder that can be swapped now: placed on the open wall of a set not yet up, with no write of its own on the way and no draft on it. */
-  const swappable = (s: Spot) => swappableOn(s, zone, wallOf(s.wallId), !!chains.current.get(spotKey(s))?.pending || !!local[spotKey(s)]);
+  const swappable = (s: Spot) => swappableOn(s, opened(s.wallId) ? s.wallId : null, wallOf(s.wallId), !!chains.current.get(spotKey(s))?.pending || !!local[spotKey(s)]);
   /** Swaps boulders `a` and `b` (grade, colour and finished) in one write; they slide into each other's places. */
   const swap = (a: string, b: string) => {
     const [sa, sb] = [byKey.get(a), byKey.get(b)];
-    if (!sa || !sb || !swappable(sa) || !swappable(sb)) return;
+    // Never across two walls: each wall's set keeps its own climbs.
+    if (!sa || !sb || sa.wallId !== sb.wallId || !swappable(sa) || !swappable(sb)) return;
     const centre = (k: string): [number, number] => {
       const el = root.current?.querySelector<HTMLElement>(`[data-spot="${k}"]`);
       return el ? [el.offsetLeft + el.offsetWidth / 2, el.offsetTop + el.offsetHeight / 2] : [0, 0];
@@ -731,20 +746,25 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay }: Props) {
       const w = k === selKey || k === lift.lifted ? SPOT_W : Math.max(0, Math.min(SPOT_W, Math.floor((room.get(k) ?? Infinity) - 3)));
       return w >= SPOT_W ? [SPOT_W, SPOT_H] : [w, Math.round(w / 1.55)];
     };
-    // With a wall opened only its chips draw; on the gym view, today's walls whose chips are big enough for their grades.
+    // With a zone opened only its group's chips draw; on the gym view, today's walls whose chips are big enough for their grades.
     const drawn = [...new Set(placed.map((p) => p.s.wallId))].flatMap((id) => {
-      if (zone && id !== zone) return [];
+      if (zone && !opened(id)) return [];
       const row = placed.filter((p) => p.s.wallId === id);
-      const on = chipsDrawn(row.map((p) => sizeOf(p.s)[1]), id === zone);
+      const on = chipsDrawn(row.map((p) => sizeOf(p.s)[1]), opened(id));
       // A held chip never disappears under the finger, whatever the zoom.
       return row.filter((p, i) => on[i] || spotKey(p.s) === lift.lifted);
     });
     const at = new Map(placed.map(({ s, x, y }) => [spotKey(s), { x, y, h: sizeOf(s)[1] }]));
-    const open = zone ? wallOf(zone) : undefined;
-    const all = open?.set?.status === 'pending' ? sectionMarks(sectionsOf(open, spots.get(open.id) ?? []), (s) => at.get(spotKey(s))!, me, (id) => initialsOf(nameOf(id))) : { labels: [], dividers: [] };
+    // Each open zone still being set has its own sections, labelled under its own boulders.
+    const all = walls
+      .filter((w) => opened(w.id) && w.set?.status === 'pending')
+      .map((w) => ({ wallId: w.id, ...sectionMarks(sectionsOf(w, spots.get(w.id) ?? []), (s) => at.get(spotKey(s))!, me, (id) => initialsOf(nameOf(id))) }));
     // Labels stay clear of the gym bar and the map's corner buttons at the top, and of the nav at the bottom.
     const [left, top, right, bottom] = LABEL_CLEAR;
-    const marks = { ...all, labels: all.labels.filter((l) => l.x > left && l.x < o.size[0] - right && l.y > top && l.y < o.size[1] - bottom) };
+    const marks = {
+      dividers: all.flatMap((m) => m.dividers),
+      labels: all.flatMap((m) => m.labels.map((l) => ({ ...l, wallId: m.wallId }))).filter((l) => l.x > left && l.x < o.size[0] - right && l.y > top && l.y < o.size[1] - bottom),
+    };
     const LABEL_H = 20;
     const labelW = (text: string) => Math.max(32, text.length * 7 + 16);
     const taken: Box[] = [
@@ -793,7 +813,7 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay }: Props) {
               data-spot-colour={col?.name ?? undefined}
               data-spot-done={sh.done || undefined}
               data-spot-w={w}
-              data-swap-ok={(lift.lifted && swappable(s)) || undefined}
+              data-swap-ok={(lift.lifted && swappable(s) && dropsOn(lift.lifted, s.wallId)) || undefined}
               data-lifted={up || undefined}
               data-lift-over={over || undefined}
               aria-hidden="true"
@@ -836,14 +856,13 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay }: Props) {
     // The section labels over the boulders, so a tap on "You" or "Open" never lands on one.
     const labels = (
       <div className="pointer-events-none absolute inset-0" style={{ zIndex: 7 }}>
-        {open &&
-          marks.labels.map((l) => (
+        {marks.labels.map((l) => (
             <div
-              key={l.n}
-              data-wall-id={secKey(open.id, l.n)}
+              key={`${l.wallId}:${l.n}`}
+              data-wall-id={secKey(l.wallId, l.n)}
               data-section={l.kind}
               aria-hidden="true"
-              className={`pointer-events-auto absolute grid h-[20px] -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full px-2 text-[11.5px] leading-none font-medium whitespace-nowrap ${l.kind === 'you' ? 'bg-[#F2F2F3] text-[#121214]' : l.kind === 'them' ? 'bg-white/[0.14] text-[#E8E7EC]' : 'border-[1.1px] border-dashed border-white/55 text-[#E8E7EC]'} ${l.kind === 'open' && !holdsAny ? 'vekt-breathe' : ''} ${shaking.includes(secKey(open.id, l.n)) ? 'vekt-shake' : ''}`}
+              className={`pointer-events-auto absolute grid h-[20px] -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full px-2 text-[11.5px] leading-none font-medium whitespace-nowrap ${l.kind === 'you' ? 'bg-[#F2F2F3] text-[#121214]' : l.kind === 'them' ? 'bg-white/[0.14] text-[#E8E7EC]' : 'border-[1.1px] border-dashed border-white/55 text-[#E8E7EC]'} ${l.kind === 'open' && !holdsAny ? 'vekt-breathe' : ''} ${shaking.includes(secKey(l.wallId, l.n)) ? 'vekt-shake' : ''}`}
               style={{ left: l.x, top: l.y, minWidth: 32 }}
             >
               {l.text}
@@ -870,9 +889,11 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay }: Props) {
     pressFeedback('commit');
     await pressPublish(tile.setId, {
       onUp: () => {
+        setSelected(null);
+        // Its neighbours stay open: the crew goes on with them.
+        if (together) return;
         setZone(null);
         setFrame(null);
-        setSelected(null);
       },
       onFail: () => {
         setPublishShake(true);
@@ -929,6 +950,7 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay }: Props) {
           onClimb={tapSpot}
           onBare={() => (selKey ? setSelected(null) : setZone(null))}
           selectedWallId={zone}
+          alsoLit={together ? group : undefined}
           wallInset={ZONE_INSET}
           wallFocus={frame}
           nameTag={pinTag}
@@ -939,6 +961,7 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay }: Props) {
           className="h-full"
         />
       </div>
+      {walls.length > 1 && !sel && <ZoneStrip zones={stripZones(walls, zone)} fillOf={(name) => fillFor(slug, name)} onPick={onWall} bottom={tile && zone ? 76 : 12} />}
       {tile && zone && <PublishTile slug={slug} name={wallOf(zone)!.name} n={tile.n} busy={publishing || inFlight > 0} shaking={publishShake} onPress={() => void publish()} />}
       {sel && selShown && (
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center px-[10px] pb-[max(12px,env(safe-area-inset-bottom))]">

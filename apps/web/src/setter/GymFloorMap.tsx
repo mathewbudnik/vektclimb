@@ -95,6 +95,8 @@ type Props = {
   wallFocus?: { points: [number, number][]; atLeast: number } | null;
   /** The map board: the map's pan, once (map-first only). `panBy` answers how far the drawing really moved, px. */
   onReady?: (api: { panBy(dx: number, dy: number): [number, number] }) => void;
+  /** The map board: walls lit with the picked wall (the day's other zones in its structure, opened together). */
+  alsoLit?: ReadonlySet<string>;
 };
 
 type AgeTone = 'none' | 'orange' | 'red';
@@ -635,7 +637,7 @@ export function overlayLayout(
   return { labels: placeLabels(labels, 1, taken, within), dots };
 }
 
-function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, selectedWallId = null, selectedClimbId = null, onClimb, chips = true, ageToneOf, whoOf, focus, now = Date.now(), className = '', nameTag, layer, onBare, focusInset, wallInset, wallFocus, onReady, dim = LIT_SCREEN }: Props & { climber: GymPayload }) {
+function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, selectedWallId = null, selectedClimbId = null, onClimb, chips = true, ageToneOf, whoOf, focus, now = Date.now(), className = '', nameTag, layer, onBare, focusInset, wallInset, wallFocus, onReady, dim = LIT_SCREEN, alsoLit }: Props & { climber: GymPayload }) {
   const reduced = useReducedMotion() ?? false;
   // The climber map's walls that the setter's floor has (it leaves retired walls out), with their climbs: a wall with
   // none up recedes, as on the climber map. The map draws no chips of its own here (rowMarks, chipsOff); the setter's
@@ -713,7 +715,7 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
     // walls the filter covers (Gym). The other walls go under a dark screen, their own faces only, so the floor lines and
     // zone outlines stay at full strength (owner, same day: keep the floor outlines); the lit walls take a light wash and
     // edge. Brightness, not a hue: turquoise, blue and white are already the zones' colours.
-    const litIds = selectedWallId ? new Set([selectedWallId]) : new Set([...(picked ?? []), ...(focus ?? [])]);
+    const litIds = selectedWallId ? new Set([selectedWallId, ...(alsoLit ?? [])]) : new Set([...(picked ?? []), ...(focus ?? [])]);
     const anyLit = litIds.size > 0 && litIds.size < walls.length;
     const facePts = (f: Face) => f.pts.map((p) => toScreen(o.view, p).map((n) => n.toFixed(1)).join(',')).join(' ');
     const facesOf = (want: boolean) =>
