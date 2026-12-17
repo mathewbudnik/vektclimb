@@ -146,6 +146,12 @@ describe('the list’s data', () => {
     expect(r).toMatchObject({ grade: 'V4', hex: '#F7941D', colourName: 'Orange', place: 4, setterName: 'Sam Lee', stretch: 2, done: true, placed: true });
   });
 
+  it('names who holds an unfinished slot when nobody has set it yet', () => {
+    const o = { colors: new Map(), staffName: (id: string) => (id === 'st-2' ? 'Kim Ortiz' : undefined), kind: 'boulder' as const, places: new Map() };
+    expect(rowClimbOf(climb({ claimedBy: 'st-2' }), o).setterName).toBe('Kim Ortiz');
+    expect(rowClimbOf(climb(), o).setterName).toBeNull();
+  });
+
   it('says the shared facts once, leaving out placed and complete when every climb is', () => {
     expect(summaryLine('Comp Wall 17', [{ done: true, placed: true }, { done: false, placed: false }])).toBe('Comp Wall 17 · 2 climbs · 1 placed · 1 complete');
     expect(summaryLine(null, [{ done: true, placed: true }])).toBe('1 climb');

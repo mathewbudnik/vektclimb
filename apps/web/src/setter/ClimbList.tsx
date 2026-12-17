@@ -50,7 +50,8 @@ export function placesOf(climbs: SetterClimb[]): Map<string, number> {
 /** A wall's climb as the list draws it. */
 export function rowClimbOf(c: SetterClimb, o: { colors: Map<string, Pick<SetterColor, 'name' | 'hex'>>; staffName: (id: string) => string | undefined; kind: 'boulder' | 'rope'; places: Map<string, number> }): RowClimb {
   const colour = c.colorId ? o.colors.get(c.colorId) : undefined;
-  const who = c.setterIds.map(o.staffName).find((s) => s !== undefined);
+  // Who set it, else who holds it on a planned set (a slot's setter is only written when it is finished).
+  const who = [...c.setterIds, ...(c.claimedBy ? [c.claimedBy] : [])].map(o.staffName).find((s) => s !== undefined);
   return {
     id: c.id,
     grade: gradeLabel(c.grade, o.kind),

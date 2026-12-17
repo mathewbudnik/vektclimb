@@ -510,7 +510,7 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
             summary={summaryLine(name, climbs.map(listed))}
             // In select mode a tap picks the climb; in tag mode it puts the picked tag on or takes it off (before a tag
             // is picked, it does nothing). A gym Plastic still runs is read only: no taps.
-            onOpen={tagMode ? (id) => tapTag(climbs.find((c) => c.id === id)!) : selecting ? (id) => setPicked(toggleId(picked, id)) : g.runByVekt ? (id) => (setLit(id), open(id)) : undefined}
+            onOpen={tagMode ? (tagMode.tag ? (id) => tapTag(climbs.find((c) => c.id === id)!) : undefined) : selecting ? (id) => setPicked(toggleId(picked, id)) : g.runByVekt ? (id) => (setLit(id), open(id)) : undefined}
             onDone={editable && !selecting && !tagMode ? (id) => void toggleDone(climbs.find((c) => c.id === id)!) : undefined}
             picked={selecting ? new Set(picked) : tagMode?.tag ? new Set(climbs.filter((c) => hasTag(c, tagMode.tag!, tagMode.pending)).map((c) => c.id)) : undefined}
             pickLabel={tagMode?.tag ? (r) => tagModeLabel(tagMode.tag!, gymTags, climbLine(climbs.find((c) => c.id === r.id)!)) : undefined}
