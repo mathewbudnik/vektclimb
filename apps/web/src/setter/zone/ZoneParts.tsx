@@ -99,7 +99,7 @@ export function ListBar(p: { filter: Filter; onFilter: () => void; sort: Sort; o
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 text-[15px] lg:px-0">
       <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white/[0.08] px-4 font-semibold" onClick={p.onFilter} aria-label={`Filter: ${filterLabel(p.filter)}`}>
         <ZoneIcon name="filter" className="size-5 shrink-0" />
-        <span className={filterCount(p.filter) ? 'text-[color:var(--setter-accent)]' : ''}>{filterLabel(p.filter)}</span>
+        <span className={filterCount(p.filter) ? 'text-[color:var(--select)]' : ''}>{filterLabel(p.filter)}</span>
       </button>
       <span className="flex items-center gap-1">
         <label className="sr-only" htmlFor="zone-sort">

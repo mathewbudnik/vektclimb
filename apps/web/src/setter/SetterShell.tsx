@@ -116,21 +116,25 @@ function TabBar({ sections }: { sections: Section[] }) {
 export const shortGymName = (gym: { slug: string; name: string } | undefined): string =>
   !gym ? 'VEKT setter' : isGymSlug(gym.slug) ? gymInfo(gym.slug).name : gym.name;
 
-/** The gym chip's menu: Notices first (with how many are unread), then Switch gym (more than one gym) and Sign out. */
-export function gymMenu(unread: number, gyms: number, signedIn: boolean): GlassMenuItem[][] {
-  const notices: GlassMenuItem = { id: 'notices', label: 'Notices', icon: 'bell', ...(unread > 0 ? { detail: `${badgeText(unread)} new` } : {}) };
+/**
+ * The gym chip's menu: Notices first (with how many are unread; only on a gym's pages), then Switch gym (more than one
+ * gym) and Sign out.
+ */
+export function gymMenu(unread: number, gyms: number, signedIn: boolean, inGym = true): GlassMenuItem[][] {
+  const notices: GlassMenuItem[] = inGym ? [{ id: 'notices', label: 'Notices', icon: 'bell', ...(unread > 0 ? { detail: `${badgeText(unread)} new` } : {}) }] : [];
   const account: GlassMenuItem[] = [
     ...(gyms > 1 ? [{ id: 'switch', label: 'Switch gym', icon: 'gym' as const }] : []),
     ...(signedIn ? [{ id: 'out', label: 'Sign out', icon: 'logoutBoxR' as const }] : []),
   ];
-  return [[notices], account].filter((g) => g.length > 0);
+  return [notices, account].filter((g) => g.length > 0);
 }
 
 /**
  * The gym chip, as the climber map's (gym/GymPicker.tsx glass): the gym's short name in a 44 px glass capsule, a small
  * dot while notices are unread, and the menu behind it. The way back to the climber side is the Climber chip beside it.
+ * On the gym list (no gym yet) it says "VEKT setter" and holds Sign out.
  */
-function GymChip({ gym, unread }: { gym: NonNullable<Props['gym']>; unread: number }) {
+function GymChip({ gym, unread }: { gym: Props['gym']; unread: number }) {
   const me = useSetterMe();
   const navigate = useNavigate();
   const out = useSignOut();
@@ -164,7 +168,7 @@ function GymChip({ gym, unread }: { gym: NonNullable<Props['gym']>; unread: numb
           <GlassMenu
             from={from}
             label={name}
-            groups={gymMenu(unread, me.data?.gyms.length ?? 0, !!me.data)}
+            groups={gymMenu(unread, me.data?.gyms.length ?? 0, !!me.data, !!gym)}
             onPick={pick}
             onClose={() => {
               setFrom(null);
@@ -173,7 +177,7 @@ function GymChip({ gym, unread }: { gym: NonNullable<Props['gym']>; unread: numb
           />
         )}
       </AnimatePresence>
-      {notices && <NoticesSheet slug={gym.slug} onClose={() => setNotices(false)} />}
+      {gym && notices && <NoticesSheet slug={gym.slug} onClose={() => setNotices(false)} />}
     </>
   );
 }
@@ -268,7 +272,8 @@ export function SetterShell({ gym: given, title, back, action, bare = false, chi
   // The four tab pages leave their title to the tab bar (or the rail); every other page keeps its large title.
   const tabPage = !back && sections.some((s) => s.active);
   // Where the page starts under the floating row (12 px + 44 px, plus 12 px), unless it runs edge to edge under it. On a
-  // laptop the row is empty unless the page has a back arrow or an action.
+  // laptop the row is empty unless the page has a back arrow or an action. A bar that sticks at top-0 as the page scrolls
+  // (select mode, tag mode) sticks under the row: a sticky bar keeps clear of its scroller's padding.
   const pad = bare ? '' : back || action ? 'pt-[68px]' : 'pt-[68px] lg:pt-6';
   return (
     <div className="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] bg-bg text-fg lg:grid-cols-[var(--setter-rail)_minmax(0,1fr)]">
@@ -288,17 +293,21 @@ export function SetterShell({ gym: given, title, back, action, bare = false, chi
               </Glass>
             ) : (
               <span className="flex min-w-0 items-center gap-2 lg:hidden">
-                {gym && <GymChip gym={gym} unread={unread} />}
+                {(gym || me.data) && <GymChip gym={gym} unread={unread} />}
                 <ClimberSwitch />
               </span>
             )}
             {action && <div className="pointer-events-auto ml-auto flex shrink-0 items-center gap-2">{action}</div>}
           </div>
-          <div className="pointer-events-auto">
-            <OfflineBar />
-          </div>
+          {/* Over a map the saves line floats under the row; on any other page it sits in the page, above the title. */}
+          {bare && (
+            <div className="pointer-events-auto">
+              <OfflineBar />
+            </div>
+          )}
         </header>
         <main className={`min-h-0 flex-1 overflow-y-auto ${pad}`}>
+          {!bare && <OfflineBar />}
           <h1 className={bare || tabPage ? 'sr-only' : 'type-title px-4 pt-1 pb-3 text-balance lg:px-8'}>{title}</h1>
           {children}
         </main>

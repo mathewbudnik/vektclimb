@@ -27,6 +27,10 @@ describe('the gym chip', () => {
     expect(gymMenu(0, 1, false)).toEqual([[{ id: 'notices', label: 'Notices', icon: 'bell' }]]);
     expect(JSON.stringify(gymMenu(2, 3, true))).not.toContain('Back to VEKT');
   });
+
+  it('on the gym list (no gym yet) the menu still signs out, with no Notices', () => {
+    expect(gymMenu(0, 2, true, false).map((g) => g.map((r) => r.id))).toEqual([['switch', 'out']]);
+  });
 });
 
 describe('the map', () => {
@@ -95,5 +99,6 @@ describe('the picked look', () => {
     const src = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8');
     for (const f of ['./SetterShell.tsx', './fields.tsx', './zone/ZoneTabs.tsx', './zone/ZoneParts.tsx']) expect(src(f)).toContain('var(--select)');
     expect(src('./fields.tsx')).not.toMatch(/aria-(pressed|selected):!bg-fg/);
+    expect(src('./CalendarScreen.tsx')).toContain("selected ? 'bg-[var(--select)] text-[var(--on-select)]'");
   });
 });
