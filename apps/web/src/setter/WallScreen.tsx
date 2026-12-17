@@ -1,7 +1,7 @@
 // /setter/$gym/wall/$wall: the zone page, laid out like Plastic's (2026-12-08 baseline). Top to bottom: the progress bar
 // (how much of the set is Complete), the set date with four icons (select, +, refresh, ⋮), Plastic's tabs (Map: the 3D
 // wall with its grade dots; Wall, Gym, Setters, Tags, Photo: zone/ZoneTabs), the set's notes, a bar (Filter, Sort + Asc/Desc, Hide Completed, N Climbs), then the
-// climbs as cards. Switch between the current set, a pending one and past
+// climbs as VEKT's rows (ClimbList). Switch between the current set, a pending one and past
 // ones; publish a pending set; reset, fill in, print cards, strip by colours or tags from ⋮; tag, strip or delete picked
 // climbs in select mode; in tag mode, pick one tag and tap the climbs that have it.
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
@@ -17,23 +17,22 @@ import { notReadyLine, publishWall } from './apiPublish';
 import { sendOrQueue } from './live/offlineQueue';
 import { afterStatus, seedClimbPage } from './zone/afterStatus';
 import { dayOfMs } from './calendar';
-import { holdersLine, notYoursLine, othersRemoved, setTitle, readHideFinished, setEditBody, setEditMessage, statusChoices, statusMessage, writeHideFinished } from './wallList';
+import { holdersLine, notYoursLine, othersRemoved, setTitle, readHideFinished, setEditBody, setEditMessage, statusMessage, writeHideFinished } from './wallList';
 import { Sheet } from './Sheet';
-import { Btn, CheckRow, Field, Rows, input, toDay } from './fields';
+import { Btn, Field, input, toDay } from './fields';
 import { climbName, gradeLabel, nClimbs } from './grades';
 import { useWallKind } from './apiRopes';
 import { useGymTags } from './apiTags';
-import { useMediaEnabled, useSetMedia } from './apiMedia';
 import { Note, SetterShell, primary, secondary } from './SetterShell';
 import { TagSheet } from './TagSheet';
-import { ClimbCard } from './ClimbCard';
+import { ClimbList, placesOf, rowClimbOf, summaryLine } from './ClimbList';
 import { PLASTIC_ANGLE } from './GymFloorMap';
 import { WallView3D, zoneAccent } from './WallView3D';
 import { DeleteSheet, WallHeaderActions } from './admin/WallHeaderActions';
 import { WallSelectionActions } from './admin/WallSelectionActions';
 import { WallRopeControls } from './ropes/WallRopeControls';
 import { AgeChip } from './age/AgeChip';
-import { CardMenu, FilterSheet, IconButton, ListBar, ProgressBar, SelectBar, StripSheet, ZoneMenu } from './zone/ZoneParts';
+import { FilterSheet, IconButton, ListBar, ProgressBar, SelectBar, StripSheet, ZoneMenu } from './zone/ZoneParts';
 import { ZoneTabs } from './zone/ZoneTabs';
 import { GymTab, WallTab } from './zone/StatsTab';
 import { SettersView } from './zone/SettersTab';
@@ -104,7 +103,6 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
   const [filtering, setFiltering] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [stripBy, setStripBy] = useState<{ by: 'colour' | 'tag'; picked: string[] } | null>(null);
-  const [cardMenu, setCardMenu] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [picked, setPickedRaw] = useState<string[]>([]);
@@ -119,7 +117,9 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
   const [entry, setEntry] = useState<string | null>(null);
   const [tagging, setTagging] = useState(false);
   const [editingSet, setEditingSet] = useState(false);
-  const [statusFor, setStatusFor] = useState<string | null>(null);
+  // The climb last opened from the list, lit on the wall drawing; and ticks saved but not yet back from a re-read.
+  const [lit, setLit] = useState<string | null>(null);
+  const [ticking, setTicking] = useState<Record<string, boolean>>({});
   const [hide, setHideRaw] = useState(readHideFinished);
   const setHide = (on: boolean) => {
     writeHideFinished(on);
@@ -144,12 +144,9 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
   const [tapper] = useState(() => createTapper((body) => sendTap(body, aboutTap.current(body)), { onSaved: (res) => writeSavedTags(qc, res.saved) }));
   // The wall is re-read every 10 seconds, except while something is open or being picked: the list mustn't move under a tap.
   const wallKind = useWallKind(slug, wallId);
-  const still = entry === null && !tagging && !selecting && !editingSet && statusFor === null && !menuOpen && !filtering && stripBy === null && cardMenu === null && !deleting;
+  const still = entry === null && !tagging && !selecting && !editingSet && !menuOpen && !filtering && stripBy === null && !deleting;
   const wall = useSetterWall(wallId, set, { poll: still });
   const { kind, shown } = shownOf(wall.data, set);
-  // One read of the set's media for every card's photo/video mark.
-  const mediaOn = useMediaEnabled();
-  const media = useSetMedia(shown?.id, mediaOn);
   // When the read before this one arrived. Reads never overlap, so this read was sent after that moment: a call that
   // finished before it is in this read.
   const lastRead = useRef(0);
@@ -187,7 +184,6 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
   const editable = g.runByVekt && kind !== 'past';
   // Switching to a past set (or one with no climbs) leaves tag mode.
   const tagMode = editable && climbs.length > 0 ? tagModeOn : null;
-  const mediaIds = new Set((media.data ?? []).map((i) => i.climbId));
   const name = wallLabel(slug, w.name);
   // A slot not finished yet in a pending set opens the one-sheet entry; anything else opens the full editor.
   const quick = (c: SetterClimb) => editable && kind === 'pending' && c.status === SETTER_STATUS.NOT_SET;
@@ -241,7 +237,7 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
       void refresh().catch(() => undefined);
     });
   };
-  // On the map in tag mode, a tap on a climb brings its card into view (the card is where it's tagged).
+  // On the map in tag mode, a tap on a climb brings its row into view (the row is where it's tagged).
   const showCard = (id: string) => document.getElementById(`climb-card-${id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   const tagCount = tagMode?.tag ? climbs.filter((c) => hasTag(c, tagMode.tag!, tagMode.pending)).length : 0;
   const act = async (run: () => Promise<unknown>, failure: (e: unknown) => string | null = notYoursLine) => {
@@ -346,8 +342,35 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
   const usedStatuses = withPicked(climbs.map((c) => c.status), filter.statuses).map((v) => ({ value: v, label: STATUS_NAMES[v] ?? `Status ${v}` }));
   const progress = setProgress(climbs);
   const usedSetters = withPicked(climbs.flatMap((c) => c.setterIds), filter.setterIds).map((id) => ({ id, name: staff.get(id) ?? 'Unknown' })).sort((a, b) => a.name.localeCompare(b.name));
-  const climbTitle = (c: SetterClimb) => `${colors.get(c.colorId ?? '')?.name ?? 'No colour'} ${gradeLabel(c.grade, wallKind)}`;
-  const menuFor = cardMenu ? climbs.find((c) => c.id === cardMenu) : undefined;
+  // The tick: Complete, or back to Not set, in one tap. Saved or queued, an unplaced climb opens on Location and a
+  // finished untagged one on Tags, as the status sheet did; a refusal is said above the list.
+  const toggleDone = async (c: SetterClimb) => {
+    const status = c.status >= SETTER_STATUS.COMPLETE ? SETTER_STATUS.NOT_SET : SETTER_STATUS.COMPLETE;
+    const edit = statusEdit(c, status, myStaffId(me.data?.email, g.staff));
+    setError(null);
+    setTicking((t) => ({ ...t, [c.id]: status >= SETTER_STATUS.COMPLETE }));
+    let line: string | null = null;
+    try {
+      // with no signal the change is kept on this phone and sent when the connection is back (track B)
+      await sendOrQueue({ method: 'PUT', path: `/climbs/${c.id}`, body: edit, what: `Status: ${STATUS_NAMES[status] ?? status}`, climb: climbLine(c), climbId: c.id, slug });
+    } catch (e) {
+      line = statusMessage(e);
+    }
+    await refresh().catch(() => undefined);
+    setTicking(({ [c.id]: _done, ...rest }) => rest);
+    if (line !== null) return setError(line);
+    const row = afterStatus(c, status);
+    if (row) {
+      // offline the climb page can't fetch the climb, so it starts from the wall's copy with this change
+      seedClimbPage(qc, c, { status, setterIds: edit.setterIds });
+      void navigate({ to: '/setter/$gym/climb/$climb', params: { gym: slug, climb: c.id }, search: { row } });
+    }
+  };
+  const places = placesOf(climbs);
+  const listed = (c: SetterClimb) => {
+    const r = rowClimbOf(c, { colors, staffName: (id) => staff.get(id), kind: wallKind, places });
+    return c.id in ticking ? { ...r, done: ticking[c.id]! } : r;
+  };
 
   const named = shown && wallLabel(slug, setTitle(shown.name)) !== name;
   return (
@@ -444,6 +467,7 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
                   angle={PLASTIC_ANGLE}
                   accent={zoneAccent(slug, w.name)}
                   climbs={climbs.map((c) => ({ id: c.id, pin: c.pin, hex: colors.get(c.colorId ?? '')?.hex ?? '#888888', hex2: colors.get(c.colorId ?? '')?.hex2 ?? null, label: gradeLabel(c.grade, wallKind) }))}
+                  selectedId={lit ?? undefined}
                   onSelect={tagMode ? showCard : selecting ? (id) => setPicked(toggleId(picked, id)) : open}
                 />
                 {climbs.some((c) => !c.pin) && (
@@ -480,46 +504,19 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
         {climbs.length > 0 && (
           <ListBar filter={filter} onFilter={() => setFiltering(true)} sort={sort} onSort={setSort} dir={dir} onDir={() => setDir(dir === 'asc' ? 'desc' : 'asc')} hide={hide} onHide={setHide} count={rows.length} />
         )}
-        <ul className="grid grid-cols-1 gap-3 px-4 py-4 md:grid-cols-2 lg:px-0 xl:grid-cols-3">
-          {rows.map((c) => {
-            const color = colors.get(c.colorId ?? '');
-            const setters = c.setterIds.map((id) => staff.get(id)).filter((x): x is string => !!x);
-            const pick = () => setPicked(toggleId(picked, c.id));
-            // A gym Plastic still runs is read only: its cards' buttons do nothing.
-            const idle = () => undefined;
-            return (
-              <li key={c.id} id={`climb-card-${c.id}`} className="scroll-mt-32">
-                <ClimbCard
-                  climb={{
-                    id: c.id,
-                    grade: gradeLabel(c.grade, wallKind),
-                    hex: color?.hex ?? '#888888',
-                    hex2: color?.hex2 ?? null,
-                    setAt: c.dateSet,
-                    wallName: name,
-                    setterName: setters[0] ?? null, // the card's avatar is one person, as Plastic's is
-                    hasTags: c.tags.length > 0,
-                    hasMedia: mediaIds.has(c.id),
-                    placed: c.pin !== null,
-                    statusLabel: STATUS_NAMES[c.status] ?? `Status ${c.status}`,
-                  }}
-                  // In select mode a tap anywhere on the card picks it, as the checkbox does.
-                  // In tag mode a tap puts the picked tag on or takes it off (before a tag is picked, it does nothing).
-                  onOpen={tagMode ? () => tapTag(c) : selecting ? pick : g.runByVekt ? () => open(c.id) : idle}
-                  onStatus={editable ? () => setStatusFor(c.id) : idle}
-                  onMenu={g.runByVekt ? () => setCardMenu(c.id) : idle}
-                  // Tag mode shows a checkbox only once a tag is picked.
-                  // The avatar opens the climb page on its Setter row, only where a tap would open the full editor.
-                  onSetter={g.runByVekt && !selecting && !tagMode && !quick(c) ? () => void navigate({ to: '/setter/$gym/climb/$climb', params: { gym: slug, climb: c.id }, search: { row: 'setter' } }) : undefined}
-                  selectable={selecting || !!tagMode?.tag}
-                  selected={tagMode?.tag ? hasTag(c, tagMode.tag, tagMode.pending) : picked.includes(c.id)}
-                  onSelect={tagMode ? () => tapTag(c) : pick}
-                  selectLabel={tagMode?.tag ? tagModeLabel(tagMode.tag, gymTags, climbLine(c)) : undefined}
-                />
-              </li>
-            );
-          })}
-        </ul>
+        {rows.length > 0 && (
+          <ClimbList
+            climbs={rows.map(listed)}
+            summary={summaryLine(name, climbs.map(listed))}
+            // In select mode a tap picks the climb; in tag mode it puts the picked tag on or takes it off (before a tag
+            // is picked, it does nothing). A gym Plastic still runs is read only: no taps.
+            onOpen={tagMode ? (id) => tapTag(climbs.find((c) => c.id === id)!) : selecting ? (id) => setPicked(toggleId(picked, id)) : g.runByVekt ? (id) => (setLit(id), open(id)) : undefined}
+            onDone={editable && !selecting && !tagMode ? (id) => void toggleDone(climbs.find((c) => c.id === id)!) : undefined}
+            picked={selecting ? new Set(picked) : tagMode?.tag ? new Set(climbs.filter((c) => hasTag(c, tagMode.tag!, tagMode.pending)).map((c) => c.id)) : undefined}
+            pickLabel={tagMode?.tag ? (r) => tagModeLabel(tagMode.tag!, gymTags, climbLine(climbs.find((c) => c.id === r.id)!)) : undefined}
+            lit={lit}
+          />
+        )}
         {shown && climbs.length === 0 && <Note>No climbs on this set.</Note>}
         {shown && climbs.length > 0 && filtered.length === 0 && <Note>No climb matches the filter.</Note>}
         {shown && filtered.length > 0 && rows.length === 0 && <Note>Every climb here is completed. Turn off Hide completed to see them.</Note>}
@@ -582,81 +579,10 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
           gymTags={gymTags}
         />
       )}
-      {menuFor && (
-        <CardMenu
-          title={climbTitle(menuFor)}
-          editable={editable}
-          onOpen={() => (setCardMenu(null), open(menuFor.id))}
-          onStrip={() => (setCardMenu(null), strip([menuFor.id]))}
-          onDelete={() => (setCardMenu(null), remove([menuFor.id]))}
-          onClose={() => setCardMenu(null)}
-        />
-      )}
       {entry && <EntrySheet slug={slug} climbId={entry} onClose={() => setEntry(null)} />}
       {editingSet && shown && <SetEditSheet set={shown} onClose={() => setEditingSet(false)} onSaved={() => void refresh()} />}
-      {statusFor && climbs.find((c) => c.id === statusFor) && (
-        <StatusSheet
-          climb={climbs.find((c) => c.id === statusFor)!}
-          onClose={() => setStatusFor(null)}
-          // Resolves to the refusal's line, or null once saved (the sheet then closes). The list is re-read either way.
-          onPick={async (status) => {
-            const c = climbs.find((x) => x.id === statusFor)!;
-            const edit = statusEdit(c, status, myStaffId(me.data?.email, g.staff));
-            let line: string | null = null;
-            try {
-              // with no signal the change is kept on this phone and sent when the connection is back (track B)
-              await sendOrQueue({
-                method: 'PUT',
-                path: `/climbs/${c.id}`,
-                body: edit,
-                what: `Status: ${STATUS_NAMES[status] ?? status}`,
-                climb: climbLine(c),
-                climbId: c.id,
-                slug,
-              });
-            } catch (e) {
-              line = statusMessage(e);
-            }
-            await refresh().catch(() => undefined);
-            // Saved or queued: an unplaced climb opens on Location, a finished untagged one on Tags. A refusal opens nothing.
-            const row = line === null ? afterStatus(c, status) : null;
-            if (row) {
-              // offline the climb page can't fetch the climb, so it starts from the wall's copy with this change
-              seedClimbPage(qc, c, { status, setterIds: edit.setterIds });
-              void navigate({ to: '/setter/$gym/climb/$climb', params: { gym: slug, climb: c.id }, search: { row } });
-            }
-            return line;
-          }}
-        />
-      )}
       {tagging && <TagSheet count={picked.length} tags={gymTags} busy={busy} onApply={(add, remove) => void tag(add, remove)} onClose={() => setTagging(false)} />}
     </Shell>
-  );
-}
-
-function StatusSheet({ climb, onPick, onClose }: { climb: SetterClimb; onPick: (status: number) => Promise<string | null>; onClose: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const pick = async (status: number) => {
-    setBusy(true);
-    setProblem(null);
-    const line = await onPick(status);
-    if (line === null) onClose();
-    else {
-      setProblem(line);
-      setBusy(false);
-    }
-  };
-  return (
-    <Sheet label="Change status" onClose={onClose}>
-      <h2 className="text-[17px] font-semibold">Status</h2>
-      {problem && <p className="text-[15px] text-ink-vermilion-text" role="alert">{problem}</p>}
-      <Rows>
-        {statusChoices(climb.status).map((o) => (
-          <CheckRow key={o.status} title={o.name} checked={o.status === climb.status} disabled={busy} onTap={() => (o.status === climb.status ? onClose() : void pick(o.status))} />
-        ))}
-      </Rows>
-    </Sheet>
   );
 }
 

@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
 import type { BulkTag, BulkTagResult, SetterClimb, SetterTag, SetterWall } from '@vekt/shared';
-import { ClimbCard } from '../ClimbCard';
+import { ClimbList, type RowClimb } from '../ClimbList';
 import { KEYS, SetterError } from '../api';
 import { TagModeBar } from './TagModeBar';
 import { bulkTagLine, createTapper, hasTag, pickTag, revert, settle, tapFailLine, tapFullLine, tagModeLabel, withSavedTags, writeSavedTags, type Pending, type Sent } from './tagMode';
@@ -92,12 +92,12 @@ describe('the tag mode bar', () => {
   });
 });
 
-describe('a card in tag mode', () => {
-  it('names the tag in the checkbox label', () => {
-    const card = { id: 'c1', grade: 'V4', hex: '#000', hex2: null, setAt: null, wallName: 'Hummingbird 7', setterName: null, hasTags: false, hasMedia: false, placed: false, statusLabel: 'Complete' };
-    const html = renderToStaticMarkup(<ClimbCard climb={card} onOpen={noop} onStatus={noop} onMenu={noop} selectable onSelect={noop} selectLabel="Tag Red V4 on Hummingbird 7 with League Boulder" />);
+describe('a climb row in tag mode', () => {
+  it('names the tag in the row’s label', () => {
+    const climb: RowClimb = { id: 'c1', grade: 'V4', hex: '#000000', colourName: 'Red', place: 1, setterName: null, stretch: null, done: true, placed: false };
+    const html = renderToStaticMarkup(<ClimbList climbs={[climb]} summary="" variant="ledger" onOpen={noop} picked={new Set()} pickLabel={() => 'Tag Red V4 on Hummingbird 7 with League Boulder'} />);
     expect(html).toContain('aria-label="Tag Red V4 on Hummingbird 7 with League Boulder"');
-    expect(html).not.toContain('aria-label="Select V4');
+    expect(html).not.toContain('aria-label="Select Red V4');
   });
 
   it('labels the checkbox with the picked tag and the climb', () => {

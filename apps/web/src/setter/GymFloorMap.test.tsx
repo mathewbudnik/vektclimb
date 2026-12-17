@@ -5,7 +5,6 @@ import { projector } from '@vekt/geometry';
 import { toScreen } from '../map/model';
 import { GymFloorMap, PLASTIC_ANGLE, ageLine, overlayLayout } from './GymFloorMap';
 import { spotOnWall } from './GradeDots';
-import { ClimbCard, initialsOf } from './ClimbCard';
 
 const DAY = 86_400_000;
 const NOW = Date.UTC(2026, 11, 8, 18);
@@ -108,36 +107,6 @@ describe('ageLine', () => {
   });
 });
 
-describe('ClimbCard', () => {
-  const climb = {
-    id: 'c1',
-    grade: 'V1',
-    hex: '#7f0f7e',
-    hex2: null,
-    setAt: Date.UTC(2026, 9, 1, 18),
-    wallName: 'Hummingbird 11',
-    setterName: 'Juliana',
-    hasTags: false,
-    hasMedia: false,
-    placed: true,
-    statusLabel: 'Complete',
-  };
-  const none = () => {};
-
-  it('shows the date, grade, wall, marks, setter initials and status', () => {
-    const html = renderToStaticMarkup(<ClimbCard climb={climb} onOpen={none} onStatus={none} onMenu={none} />);
-    for (const text of ['Oct 1', '>V1<', 'Hummingbird 11', '>Ju<', 'Complete', 'More for V1 on Hummingbird 11']) expect(html).toContain(text);
-    expect(html).toContain('data-mark="mapPin" data-on="true"');
-    expect(html).not.toContain('data-mark="tag" data-on');
-    expect(html).not.toContain('type="checkbox"');
-  });
-
-  it('shows a checkbox in select mode', () => {
-    const html = renderToStaticMarkup(<ClimbCard climb={climb} onOpen={none} onStatus={none} onMenu={none} selectable selected onSelect={none} />);
-    expect(html).toMatch(/type="checkbox"[^>]*checked/);
-  });
-});
-
 describe('the map-first layer over the climber map', () => {
   // The walls' tops (the map stands each wall 40 tall), projected as the climber map draws them, then fitted to a phone.
   const proj = projector({ angle: PLASTIC_ANGLE });
@@ -172,9 +141,3 @@ describe('the map-first layer over the climber map', () => {
   });
 });
 
-describe('initialsOf', () => {
-  it('writes initials as Plastic does', () => {
-    expect(initialsOf('Juliana')).toBe('Ju');
-    expect(initialsOf('Sam Setter')).toBe('SS');
-  });
-});

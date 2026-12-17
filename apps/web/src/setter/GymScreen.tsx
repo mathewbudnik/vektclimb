@@ -1,18 +1,17 @@
 // /setter/$gym: Plastic's Map page. The gym map fills the screen; the first tap on a wall picks it (its grade dots float
-// above it, and its climbs show as cards under the map, behind a Filter / Sort / Hide Completed bar); a second tap on the
+// above it, and its climbs show as rows under the map (ClimbList), behind a Filter / Sort / Hide Completed bar); a second tap on the
 // same wall opens its page. The bar over the map holds Plastic's map filter, which narrows the walls drawn as picked, the
 // dots and the cards, and stays on until it's cleared; its ⋮ strips by colour or tag across the walls the filter covers.
 // With `?view=list` it is the Gym overview: today's setting day, then the gym's stats and a card
 // per wall (overview/GymOverview), oldest against its rotation first. Admins set a wall's rotation and stretch size from its card.
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
-import { STATUS_NAMES, ageTone, type SetterClimb, type SetterDue, type SetterGym } from '@vekt/shared';
+import { ageTone, type SetterClimb, type SetterDue, type SetterGym } from '@vekt/shared';
 import { RemixIcon } from '../design/remixIcons';
 import { call, wallLabel, useRefreshSetter, useSetterDue, useSetterFloor, useSetterGym, useSetterWall, useTasks } from './api';
-import { useMediaEnabled, useSetMedia } from './apiMedia';
 import { kindOf, useSetterRopes } from './apiRopes';
 import { useGymTags } from './apiTags';
-import { ClimbCard } from './ClimbCard';
+import { ClimbList, placesOf, rowClimbOf, summaryLine } from './ClimbList';
 import { Btn, switchInput } from './fields';
 import { GymFloorMap } from './GymFloorMap';
 import { gradeLabel } from './grades';
@@ -218,25 +217,24 @@ function CardBar({ wallName, onClear, sort, onSort, asc, onAsc, hide, onHide, co
   );
 }
 
-/** The picked wall's climbs (its set that's up) as Plastic's cards: one column on a phone, more on a wider screen. */
+/** The picked wall's climbs (its set that's up) as VEKT's climb rows. */
 function WallCards({ g, wallId, kind, onClear, filter, ctx }: { g: SetterGym; wallId: string; kind: 'boulder' | 'rope'; onClear: () => void; filter: MapFilter; ctx: MapContext }) {
   const navigate = useNavigate();
   const wall = useSetterWall(wallId);
-  const mediaOn = useMediaEnabled();
   const set = wall.data?.current ?? null;
-  const media = useSetMedia(set?.id, mediaOn);
   const [sort, setSort] = useState<CardSort>('wall');
   const [asc, setAsc] = useState(true);
   const [hide, setHide] = useState(readHideFinished);
   const colors = new Map(g.colors.map((c) => [c.id, c]));
-  const staff = new Map(g.staff.map((p) => [p.id, p]));
-  const withMedia = new Set((media.data ?? []).map((m) => m.climbId).filter(Boolean));
+  const staff = new Map(g.staff.map((p) => [p.id, p.name]));
   // The map filter narrows the cards just as it narrows the dots; a climb with no date reads as its set's date.
   const filtering = mapFilterCount(filter) > 0;
   const fits = (c: SetterClimb) => passesMapFilter({ ...c, wallId, dateSet: c.dateSet ?? set?.setDate ?? null }, filter, ctx);
   const cards = set ? cardOrder(set.climbs.filter(fits), sort, asc, hide, (id) => (id ? colors.get(id)?.name ?? '' : '')) : [];
   const name = wallLabel(g.slug, g.walls.find((w) => w.id === wallId)?.name ?? wall.data?.name ?? '');
   const open = (id: string) => void navigate({ to: '/setter/$gym/climb/$climb', params: { gym: g.slug, climb: id } });
+  const places = placesOf(set?.climbs.filter((c) => !c.stripped) ?? []);
+  const row = (c: SetterClimb) => rowClimbOf(c, { colors, staffName: (id) => staff.get(id), kind, places });
   return (
     <section aria-label={`${name} climbs`}>
       <CardBar
@@ -258,35 +256,11 @@ function WallCards({ g, wallId, kind, onClear, filter, ctx }: { g: SetterGym; wa
       {wall.data && !set && <Note>Nothing is up on {name}.</Note>}
       {set && cards.length === 0 && (filtering ? <Note>No climb on {name} fits the filter.</Note> : <Note>Every climb on {name} is complete.</Note>)}
       {cards.length > 0 && (
-        <ul className="grid grid-cols-1 gap-3 px-4 py-4 sm:grid-cols-2 lg:px-8 xl:grid-cols-3">
-          {cards.map((c) => {
-            const who = c.setterIds.length > 0 ? staff.get(c.setterIds[0]!) : undefined;
-            const paint = c.colorId ? colors.get(c.colorId) : undefined;
-            return (
-              <li key={c.id}>
-                <ClimbCard
-                  climb={{
-                    id: c.id,
-                    grade: gradeLabel(c.grade, kind),
-                    hex: paint?.hex ?? 'transparent',
-                    hex2: paint?.hex2 ?? null,
-                    setAt: c.dateSet ?? set?.setDate ?? null,
-                    wallName: name,
-                    setterName: who?.name ?? null,
-                    hasTags: c.tags.length > 0,
-                    hasMedia: withMedia.has(c.id),
-                    placed: c.pin != null,
-                    statusLabel: STATUS_NAMES[c.status] ?? `Status ${c.status}`,
-                  }}
-                  onOpen={() => open(c.id)}
-                  // The climb page holds the status and the rest for now; the climb sheet (step 2) takes these over.
-                  onStatus={() => open(c.id)}
-                  onMenu={() => open(c.id)}
-                />
-              </li>
-            );
-          })}
-        </ul>
+        <div className="lg:px-8">
+          {/* The bar above names the wall, so the line leaves it out. The status here is shown, not changed: that is
+              on the climb page. */}
+          <ClimbList climbs={cards.map(row)} summary={summaryLine(null, set!.climbs.filter((c) => !c.stripped).map(row))} onOpen={open} />
+        </div>
       )}
     </section>
   );

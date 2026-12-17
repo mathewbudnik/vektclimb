@@ -10,7 +10,6 @@ import { DATA_KEYS } from '../apiData';
 import { FeedbackRow } from './FeedbackRow';
 import { AddClimbDialog, addClimb } from '../AddClimbDialog';
 import { ClimbRows, ClimbTop, SetterChoices, WallChoices, type RowFields } from './ClimbRows';
-import { ClimbCard, SetterAvatar } from '../ClimbCard';
 import { reapply } from './reapply';
 import { ColourGradePicker, colourShort } from './ColourGradePicker';
 
@@ -219,26 +218,6 @@ describe('the climb sheet as Plastic’s rows', () => {
     let mode = '';
     buttons(SetterChoices({ ids: [], staff, mode: 'solo', onMode: (m) => (mode = m), set: () => undefined, readOnly: false })).find((b) => textOf(b.props.children) === 'Collab')!.props.onClick!();
     expect(mode).toBe('collab');
-  });
-});
-
-describe('the card’s setter avatar', () => {
-  const card = { id: 'c1', grade: 'V4', hex: '#000', hex2: null, setAt: null, wallName: 'Hummingbird 7', setterName: 'Juliana', hasTags: false, hasMedia: false, placed: false, statusLabel: 'Complete' };
-  const noop = () => undefined;
-
-  it('card avatar calls onSetter and not the card’s own open', () => {
-    let setter = 0;
-    const avatar = buttons(SetterAvatar({ setterName: 'Juliana', label: 'Change setter for V4 on Hummingbird 7', onSetter: () => setter++ }))[0]!;
-    const e = { stopPropagation: vi.fn() };
-    (avatar.props.onClick as unknown as (e: unknown) => void)(e);
-    expect(setter).toBe(1);
-    // The click stops here, so the card's own tap never sees it.
-    expect(e.stopPropagation).toHaveBeenCalled();
-  });
-
-  it('is only a button when onSetter is given', () => {
-    expect(renderToStaticMarkup(<ClimbCard climb={card} onOpen={noop} onStatus={noop} onMenu={noop} />)).not.toContain('Change setter for');
-    expect(renderToStaticMarkup(<ClimbCard climb={card} onOpen={noop} onStatus={noop} onMenu={noop} onSetter={noop} />)).toContain('aria-label="Change setter for V4 on Hummingbird 7"');
   });
 });
 
