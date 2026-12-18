@@ -375,3 +375,90 @@ select,
     transform: none;
   }
 }
+
+/*
+ * ----- The lens (design/lens.ts, design/LensTrack.tsx) -----
+ * At rest a clear glass pill on the picked item. Lifted (a finger down), a thicker lens with a rainbow fringe at its edge
+ * that magnifies a copy of the row (.vekt-lens-mag) and blurs the real row under it, the iOS 26 tab bar's lens. `--lift`
+ * (0..1, set per frame) fades the fringe in and out with the spring, so it never pops.
+ */
+.vekt-lens {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+  contain: layout paint;
+  will-change: transform;
+  background-color: rgb(255 255 255 / 0.1);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.28);
+  transition: background-color 220ms, box-shadow 220ms;
+}
+.vekt-lens::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(120% 90% at 30% 0%, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0) 55%);
+  box-shadow:
+    inset 0 1px 0.5px rgb(255 255 255 / 0.6),
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.32),
+    inset 0 -1px 1px rgb(255 255 255 / 0.14);
+}
+/* The rainbow edge: a conic ring masked to the rim, as strong as the lift. */
+.vekt-lens::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  padding: 2.5px;
+  pointer-events: none;
+  background: conic-gradient(from 200deg, #ff5fa8, #8a7dff, #4fc3ff, #5dffc8, #fff27a, #ff9a5c, #ff5fa8);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  filter: blur(0.8px);
+  opacity: calc(var(--lift, 0) * 0.75);
+}
+:root[data-glass='b'] .vekt-lens::before {
+  opacity: calc(var(--lift, 0) * 0.28);
+}
+.vekt-lens[data-lifted] {
+  background-color: rgb(44 44 50 / 0.4);
+  -webkit-backdrop-filter: blur(6px) saturate(170%) brightness(1.2);
+  backdrop-filter: blur(6px) saturate(170%) brightness(1.2);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.45);
+}
+.vekt-lens[data-lifted]::after {
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.3),
+    inset 0 1.5px 1px rgb(255 255 255 / 0.7),
+    inset 0 -2px 4px rgb(255 255 255 / 0.22);
+}
+.vekt-lens-mag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vekt-lens {
+    transition: none;
+  }
+}
+/* A mirror copy's words (design/LensTrack.tsx): drawn from an attribute, so the page has one text node per label and
+   a search for "Map" or "You" finds the real tab only. */
+[data-mirror-label]::after {
+  content: attr(data-mirror-label);
+}
+/* The tab bar's picked tab: the lens is its pill on phones (the old inner pill, styles/tokens.css, steps aside). */
+@media (max-width: 1023.98px) {
+  .vekt-tabbar .vekt-tab[aria-current='page'] {
+    background: transparent;
+  }
+}
