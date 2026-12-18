@@ -158,7 +158,7 @@ test.describe('Appearance', () => {
     await mockProfile(page, ME);
     await page.goto('/settings');
     const accents = page.getByRole('radiogroup', { name: 'Accent colour (beta)' });
-    await expect(accents.getByRole('radio')).toHaveCount(3);
+    await expect(accents.getByRole('radio')).toHaveCount(4); // Pink (the default since 2026-12-18), Indigo, Momentum, Soft
     for (const radio of await accents.getByRole('radio').all()) {
       expect((await radio.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     }

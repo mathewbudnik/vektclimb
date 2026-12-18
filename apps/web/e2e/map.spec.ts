@@ -1253,9 +1253,9 @@ test('an area wall row opens the wall, and closing it returns to the area', asyn
   await page.locator('[data-area-row="sst-r4488"]').click();
   const rows = page.locator('[data-area-wall]');
   await expect(rows).toHaveCount(4);
-  // Holders in their ink: your wall "You", Ana's wall, the open ones. Indigo as text is its lighter text shade on the dark page.
+  // Holders in their ink: your wall "You", Ana's wall, the open ones. The accent as text is its lighter text shade on the dark page.
   await expect(page.locator(`[data-area-wall="${arch.id}"] [data-holder]`)).toHaveText('You');
-  await expect(page.locator(`[data-area-wall="${arch.id}"] [data-holder]`)).toHaveCSS('color', 'rgb(179, 139, 255)');
+  await expect(page.locator(`[data-area-wall="${arch.id}"] [data-holder]`)).toHaveCSS('color', 'rgb(255, 111, 181)'); // --ink-yours-text, pink since 2026-12-18
   const zone1 = gym.walls.find((w) => w.name === 'Zone 1')!;
   await expect(page.locator(`[data-area-wall="${zone1.id}"] [data-holder]`)).toHaveText('Ana');
   await expect(page.locator(`[data-area-wall="${zone1.id}"] [data-holder]`)).toHaveCSS('color', 'rgb(255, 107, 123)'); // the text coral-red, as lightened for the dark page

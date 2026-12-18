@@ -138,10 +138,10 @@ for (const theme of THEMES) {
           const body = await bg(page, 'body');
           const sheetBg = await sheet.evaluate((e) => getComputedStyle(e).backgroundColor);
           expect(sheetBg).not.toBe(body);
-          // The primary button keeps its indigo and white text.
+          // The primary button is the one accent, pink since 2026-12-18, with its dark words.
           const log = sheet.getByRole('button', { name: /^Log \d/ });
-          expect(await log.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(124, 31, 255)'); // dark --indigo #7C1FFF (Strava pass)
-          expect(await log.evaluate((e) => getComputedStyle(e).color)).toBe('rgb(255, 255, 255)');
+          expect(await log.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(255, 79, 163)'); // --indigo #FF4FA3
+          expect(await log.evaluate((e) => getComputedStyle(e).color)).toBe('rgb(26, 11, 61)'); // --on-accent #1A0B3D
         }
 
         await sheet.getByRole('button', { name: /^Log \d/ }).click();
