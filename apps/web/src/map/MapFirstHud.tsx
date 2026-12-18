@@ -10,6 +10,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useRef, useState } from 'react';
 import { GlassButton } from '../design/GlassButton';
 import { GlassMenu, boxOf, type Box } from '../design/GlassMenu';
+import { LensTrack } from '../design/LensTrack';
 import { RemixIcon, type RemixName } from '../design/remixIcons';
 import { GymPicker } from '../gym/GymPicker';
 import { QueuePill } from '../log/useLogQueue';
@@ -26,6 +27,9 @@ const Swatch = ({ className = '' }: { className?: string }) => <span aria-hidden
 /** The dock's foot, which the log bar (map/hold/LogBar.tsx) shares, and the dock's height. */
 const DOCK_BOTTOM = 'max(20px,env(safe-area-inset-bottom))';
 const DOCK_H = 50;
+const DOCK = ['layers', 'you'] as const;
+const LAYERS_PILL = 'h-[50px] gap-2 pr-5 pl-4 text-[15px] font-semibold whitespace-nowrap text-fg';
+const YOU_PILL = 'h-[50px] gap-2 pr-5 pl-2 text-[15px] font-semibold text-fg';
 
 /**
  * `calm`: the camera is at rest, so the pills show (they fade while it moves and come back 300 ms after it settles, as in the
@@ -61,10 +65,14 @@ export function MapFirstHud({
 }) {
   const navigate = useNavigate();
   const [from, setFrom] = useState<Box | null>(null);
+  // Read by the dock's lens: once a hold has opened the menu, the press is the menu's and the dock slide picks nothing.
+  const menuOpen = useRef(false);
+  menuOpen.current = from !== null;
   const pill = useRef<HTMLButtonElement>(null);
   const on = rows.find((r) => r.id === layer);
   const openMenu = () => {
     if (!pill.current) return;
+    menuOpen.current = true;
     setFrom(boxOf(pill.current));
     onMenu?.();
   };
@@ -135,29 +143,65 @@ export function MapFirstHud({
       <motion.div
         data-dock-bar
         data-dock-away={barUp || undefined}
-        className="absolute bottom-[max(20px,env(safe-area-inset-bottom))] left-1/2 flex -translate-x-1/2 items-center gap-2"
+        className="absolute bottom-[max(20px,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2"
         animate={{ opacity: dock ? 1 : 0, y: barUp && !reduced ? 20 : shift(20), ...seen(dock) }}
         transition={dockFade}
         style={{ pointerEvents: dock ? 'auto' : 'none' }}
       >
-        <GlassButton
-          ref={pill}
-          data-control="layers"
-          data-layer-on={layer ?? undefined}
-          aria-haspopup="dialog"
-          shape="capsule"
-          radius={25}
-          onClick={openMenu}
-          onHold={openMenu}
-          className="h-[50px] gap-2 pr-5 pl-4 text-[15px] font-semibold whitespace-nowrap text-fg"
-        >
-          {layer === 'popularity' ? <Swatch className="h-[6px] w-6" /> : <RemixIcon name="sections" className="size-5" />}
-          {on ? on.label : 'Map layers'}
-        </GlassButton>
-        <GlassButton data-control="you" shape="capsule" radius={25} onClick={() => void navigate({ to: '/you' })} className="h-[50px] gap-2 pr-5 pl-2 text-[15px] font-semibold text-fg">
-          <span className="grid size-[34px] place-items-center rounded-full bg-white/[0.14] text-[13px]">{initial || <RemixIcon name="you" className="size-4" />}</span>
-          You
-        </GlassButton>
+        {/* The liquid glass lens rides a finger across the dock (2026-12-18, as the tab bar's): press a pill and it lifts
+            and magnifies, slide to the other and let go to open that one. Nothing is picked at rest, so it fades after. */}
+        <LensTrack
+          items={DOCK}
+          selected={-1}
+          transient
+          cancelWhen={() => menuOpen.current}
+          onSlide={(i) => (DOCK[i] === 'layers' ? openMenu() : void navigate({ to: '/you' }))}
+          rowClassName="flex items-center gap-2"
+          lensClassName="vekt-dock-lens"
+          touchAction="none"
+          renderItem={(item, _i, mirror) => {
+            const layersFace = (
+              <>
+                {layer === 'popularity' ? <Swatch className="h-[6px] w-6" /> : <RemixIcon name="sections" className="size-5" />}
+                {mirror ? <span data-mirror-label={on ? on.label : 'Map layers'} /> : on ? on.label : 'Map layers'}
+              </>
+            );
+            const youFace = (
+              <>
+                <span className="grid size-[34px] place-items-center rounded-full bg-white/[0.14] text-[13px]">
+                  {initial ? mirror ? <span data-mirror-label={initial} /> : initial : <RemixIcon name="you" className="size-4" />}
+                </span>
+                {mirror ? <span data-mirror-label="You" /> : 'You'}
+              </>
+            );
+            if (mirror)
+              return item === 'layers' ? (
+                <span key={item} className={`inline-flex items-center rounded-full ${LAYERS_PILL}`}>{layersFace}</span>
+              ) : (
+                <span key={item} className={`inline-flex items-center rounded-full ${YOU_PILL}`}>{youFace}</span>
+              );
+            return item === 'layers' ? (
+              <GlassButton
+                key={item}
+                ref={pill}
+                data-control="layers"
+                data-layer-on={layer ?? undefined}
+                aria-haspopup="dialog"
+                shape="capsule"
+                radius={25}
+                onClick={openMenu}
+                onHold={openMenu}
+                className={LAYERS_PILL}
+              >
+                {layersFace}
+              </GlassButton>
+            ) : (
+              <GlassButton key={item} data-control="you" shape="capsule" radius={25} onClick={() => void navigate({ to: '/you' })} className={YOU_PILL}>
+                {youFace}
+              </GlassButton>
+            );
+          }}
+        />
       </motion.div>
       {/* Portalled (design/GlassMenu.tsx); it grows out of the pill and opens above the dock. */}
       <AnimatePresence>

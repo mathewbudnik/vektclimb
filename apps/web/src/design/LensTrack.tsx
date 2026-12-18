@@ -8,6 +8,9 @@
 //
 // `renderItem(item, i, mirror)` draws an item; with `mirror` true it draws the copy inside the lens, which must be plain
 // (no links, no data-* the tests read, no ids): it is aria-hidden.
+//
+// `transient`: a row with no picked item (the map's dock): the lens shows only while a finger is down and fades once it
+// settles. `cancelWhen`: the press now belongs to something else (a hold that opened a menu), so the slide picks nothing.
 import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { useReducedMotion } from 'motion/react';
 import { haptics } from './haptics';
@@ -31,6 +34,8 @@ export function LensTrack<T>({
   as: Row = 'div',
   dataAttr,
   rowProps,
+  transient = false,
+  cancelWhen,
 }: {
   items: readonly T[];
   /** The picked item, or -1 for none (the lens hides). */
@@ -49,6 +54,8 @@ export function LensTrack<T>({
   as?: 'div' | 'ul';
   dataAttr?: Record<string, string>;
   rowProps?: Record<string, string | undefined>;
+  transient?: boolean;
+  cancelWhen?: () => boolean;
 }) {
   const track = useRef<HTMLDivElement>(null);
   const row = useRef<HTMLElement>(null);
@@ -62,6 +69,8 @@ export function LensTrack<T>({
   slide.current = onSlide;
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
+  const cancelRef = useRef(cancelWhen);
+  cancelRef.current = cancelWhen;
 
   /** Each item's box in the track: the row's direct children, in order. */
   const rects = (): Rect[] => {
@@ -122,8 +131,18 @@ export function LensTrack<T>({
     let slid = false;
     let over = start;
     lens.current?.press(start);
+    const stop = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+    };
     const move = (ev: PointerEvent) => {
       if (ev.pointerId !== id) return;
+      if (cancelRef.current?.()) {
+        stop();
+        lens.current?.release(start);
+        return;
+      }
       if (!slid && Math.hypot(ev.clientX - x0, ev.clientY - y0) > SLIDE_PX) slid = true;
       lens.current?.follow(ev.clientX - t.left, ev.clientY - t.top);
       const now = at(ev.clientX, ev.clientY);
@@ -134,17 +153,15 @@ export function LensTrack<T>({
     };
     const end = (ev: PointerEvent) => {
       if (ev.pointerId !== id) return;
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', end);
-      window.removeEventListener('pointercancel', end);
-      if (ev.type === 'pointercancel') {
-        lens.current?.release(selectedRef.current);
+      stop();
+      if (ev.type === 'pointercancel' || cancelRef.current?.()) {
+        lens.current?.release(transient ? start : selectedRef.current);
         return;
       }
       const i = at(ev.clientX, ev.clientY);
       const picked = slid && i >= 0 && i !== start;
       // A tap lets the item's own click pick it; until the parent re-renders, settle where it will land.
-      lens.current?.release(picked || !slid ? i : selectedRef.current);
+      lens.current?.release(picked || !slid || transient ? i : selectedRef.current);
       if (picked) slide.current(i);
     };
     window.addEventListener('pointermove', move, { passive: true });
@@ -153,7 +170,7 @@ export function LensTrack<T>({
   };
 
   return (
-    <div ref={track} {...dataAttr} data-lens-track="" className={`relative isolate ${className ?? ''}`} style={{ touchAction, ...style }} onPointerDown={onPointerDown} onDragStart={(e) => e.preventDefault()}>
+    <div ref={track} {...dataAttr} data-lens-track="" data-lens-transient={transient || undefined} className={`relative isolate ${className ?? ''}`} style={{ touchAction, ...style }} onPointerDown={onPointerDown} onDragStart={(e) => e.preventDefault()}>
       <Row ref={row as never} {...rowProps} className={rowClassName}>
         {items.map((it, i) => renderItem(it, i, false))}
       </Row>

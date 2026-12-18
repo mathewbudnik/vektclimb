@@ -506,3 +506,34 @@ select,
 body:has([data-sheet='gym-ask']) [data-map-first-hud] * {
   visibility: hidden !important;
 }
+
+/* The map's dock (map/MapFirstHud.tsx): nothing is picked, so the lens is there only while a finger is down, and fades
+   once it has settled on the pill it was let go on. */
+[data-lens-transient] > .vekt-lens {
+  transition: opacity 240ms 140ms, background-color 220ms, box-shadow 220ms;
+}
+[data-lens-transient] > .vekt-lens:not([data-lifted]) {
+  opacity: 0;
+}
+[data-lens-transient] > .vekt-lens[data-lifted] {
+  opacity: 1;
+  transition-delay: 0ms;
+  transition-duration: 90ms, 220ms, 220ms;
+}
+/* The dock's pills at rest, as thick as the tab bar's track: a little more fill and a brighter top edge than the map's
+   other glass, so they read as glass on the near-black map, not flat grey (2026-12-18). */
+:root:not([data-setter]) [data-dock-bar] .vekt-glass:not([data-pressed]) {
+  background-color: rgb(255 255 255 / 0.07);
+}
+:root:not([data-setter]) [data-dock-bar] .vekt-glass {
+  box-shadow:
+    var(--gk-lift),
+    inset 0 1.5px 1px rgb(255 255 255 / 0.55),
+    inset 0 0 0 1px rgb(255 255 255 / 0.12),
+    inset 0 -10px 16px -12px rgb(255 255 255 / 0.3);
+}
+/* Lifted over a dock pill, the lens is near-opaque so the pill's own words under it do not ghost through the
+   magnified copy (WebKit's backdrop blur does not reach them). */
+.vekt-lens.vekt-dock-lens[data-lifted] {
+  background-color: rgb(38 38 44 / 0.9);
+}
