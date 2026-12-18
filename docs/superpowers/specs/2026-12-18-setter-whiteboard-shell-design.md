@@ -306,10 +306,11 @@ The jobs the owner says must stay all have a home above:
    - Neighbour and duplicate warnings are dropped (owner 2026-12-15: "people know").
    - Tasks are dropped.
 
-## 12. Open, needs the owner
+## 12. Decided after the design (owner, 2026-12-18)
 
-1. **Taking from the bank instead of sections (6.1).**
-   - Bank: each boulder you take is yours, and who-is-where comes from where your boulders sit.
-   - Sections: the head setter or planner cuts each wall into stretches of about four, and you take a stretch.
-   - The mock-ups will show both.
-2. **Rope walls (Katy):** move to the new shell later. They keep their current screens, and the old rope screens are not deleted in step 9. Owner to confirm.
+1. **Bank, not sections.** Today's whiteboard lists the day's boulders as a column, V1–V10, with duplicates. Setters write their initials next to the ones they take. The bank works the same way: one entry per boulder, and the taker's initials appear next to it for everyone. Section claims retire after the switch-over.
+2. **Stretches, not only zones.** Crews often set part of a zone: a stretch from one point on a wall to another, sometimes crossing a zone line. In Plan the day, whole zones stay the default. You can also trace a stretch on the wall: it snaps to the wall line and has end handles. Step 2 asks how many setters are in today (default 8). It then suggests boulder counts and spacing from that number and the length selected, at about 4 boulders per setter (12-06 crew rhythm). You can edit the suggestion with a tap. A day's area is a set of wall stretches, and a whole zone is just a stretch covering that zone. This affects how a day is stored; the details are left to the builder.
+
+## 13. Open, needs the owner
+
+1. **Rope walls (Katy):** move to the new shell later. They keep their current screens, and the old rope screens are not deleted in step 9. Owner to confirm.
