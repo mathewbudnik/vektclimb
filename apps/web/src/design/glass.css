@@ -490,3 +490,14 @@ select,
   --gk-menu-fill: rgb(40 40 47 / 0.95);
   --gk-menu-blur: blur(28px) saturate(180%);
 }
+
+/*
+ * Climber sheets are solid enough that a sheet's words never sit on the map (audit 2026-12-18, rows 10, 12, 14: in
+ * WebKit, the iOS app's engine, the sheet's backdrop blur does not reach the map's layers, so at 0.9 the wall names
+ * showed through crisp). The glass is on the controls (owner 12-13: blur on sheets alone was never the point); the
+ * sheet keeps its specular top edge and the faintest hint of what is behind.
+ */
+:root:not([data-setter]) {
+  --gk-sheet-fill: rgb(30 30 35 / 0.985);
+  --gk-sheet-lift: var(--elev-3), inset 0 1px 0 rgb(255 255 255 / 0.3), inset 0 0 0 0.5px rgb(255 255 255 / 0.06);
+}

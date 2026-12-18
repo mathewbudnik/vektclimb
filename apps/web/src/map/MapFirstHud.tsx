@@ -83,9 +83,12 @@ export function MapFirstHud({
   const fade = { duration: reduced ? 0 : show ? 0.25 : 0.1 };
   const dockFade = { duration: reduced ? 0 : dock ? 0.25 : 0.1 };
   const shift = (y: number) => (sheetUp && !reduced ? y : 0);
+  // Faded out, a glass control is also hidden once the fade ends: WebKit painted a faded control's backdrop blur as a
+  // black block over the sheet at full height (audit 2026-12-18, row 14).
+  const seen = (on: boolean) => (on ? { visibility: 'visible' as const } : { transitionEnd: { visibility: 'hidden' as const } });
   return (
     <div data-hud data-map-first-hud data-calm={calm} data-sheet-up={sheetUp || undefined} className="pointer-events-none absolute inset-0 z-30">
-      <motion.div className="absolute top-[max(14px,env(safe-area-inset-top))] left-4 flex items-center gap-2" animate={{ opacity: show ? 1 : 0, y: shift(-10) }} transition={fade} style={{ pointerEvents: show ? 'auto' : 'none' }}>
+      <motion.div className="absolute top-[max(14px,env(safe-area-inset-top))] left-4 flex items-center gap-2" animate={{ opacity: show ? 1 : 0, y: shift(-10), ...seen(show) }} transition={fade} style={{ pointerEvents: show ? 'auto' : 'none' }}>
         <GymPicker glass />
         {me.data && <SetterSwitch />}
       </motion.div>
@@ -109,7 +112,7 @@ export function MapFirstHud({
         <motion.div
           data-turn-buttons
           className="absolute top-[calc(max(14px,env(safe-area-inset-top))+56px)] right-4 hidden flex-col gap-2 pointer-fine:flex"
-          animate={{ opacity: show ? 1 : 0 }}
+          animate={{ opacity: show ? 1 : 0, ...seen(show) }}
           transition={fade}
           style={{ pointerEvents: show ? 'auto' : 'none' }}
         >
@@ -124,7 +127,7 @@ export function MapFirstHud({
       <motion.div
         className="absolute left-1/2 -translate-x-1/2"
         style={{ bottom: `calc(${DOCK_BOTTOM} + ${DOCK_H + 10}px)`, pointerEvents: show ? 'auto' : 'none' }}
-        animate={{ opacity: show ? 1 : 0, y: barUp ? DOCK_H - barHeight : shift(20) }}
+        animate={{ opacity: show ? 1 : 0, y: barUp ? DOCK_H - barHeight : shift(20), ...seen(show) }}
         transition={fade}
       >
         <QueuePill />
@@ -133,7 +136,7 @@ export function MapFirstHud({
         data-dock-bar
         data-dock-away={barUp || undefined}
         className="absolute bottom-[max(20px,env(safe-area-inset-bottom))] left-1/2 flex -translate-x-1/2 items-center gap-2"
-        animate={{ opacity: dock ? 1 : 0, y: barUp && !reduced ? 20 : shift(20) }}
+        animate={{ opacity: dock ? 1 : 0, y: barUp && !reduced ? 20 : shift(20), ...seen(dock) }}
         transition={dockFade}
         style={{ pointerEvents: dock ? 'auto' : 'none' }}
       >
