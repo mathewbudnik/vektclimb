@@ -6,8 +6,10 @@ import { waitForMapReady } from './ready';
 // Screenshots of the Traffic layer's heat for the owner (owner pick C2, 2026-12-18: a band on the floor at the foot of each
 // climbing face, reaching further out where the wall is busier; the Arch a round patch inside its floor zone). Not a test of
 // behaviour: it only fails if the map does not load or the page logs an error. It shoots the whole gym at the four quarter
-// turns, then Hummingbird (Zone 7) and the Arch close up, into docs/screenshots/heat-walls/c2/ (HEAT_TAG names the files).
-// HEAT_MOCK=area swaps the week of traffic across all of Silver Street for one busy area (two busy clusters, a quiet rest).
+// turns, then Hummingbird (Zone 7), the Arch, Pearl, Geo (Zones 21 and 22) and Comp Wall (Zone 13) close up, into
+// docs/screenshots/heat-walls/c2/ (HEAT_TAG names the files). HEAT_MOCK=area swaps the week of traffic across all of Silver
+// Street for one busy area (two busy clusters, a quiet rest); HEAT_MOCK=all makes every climb equally busy, so every wall's
+// band shows at once.
 // The older files in docs/screenshots/heat-walls/ are the band/face/wash styles and the radial heat before them.
 // The run reuses any server already on port 4173, even another session's: check the port is free first.
 const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
@@ -67,8 +69,9 @@ for (const w of gym.walls) {
       if (n > 0) week[c.id] = n;
     });
 }
-const MOCK = process.env.HEAT_MOCK === 'area' ? 'area' : 'gym';
-const counts = MOCK === 'gym' ? week : area;
+const MOCK = process.env.HEAT_MOCK === 'area' ? 'area' : process.env.HEAT_MOCK === 'all' ? 'all' : 'gym';
+const all = Object.fromEntries(gym.climbs.filter((c) => c.gradeNumeric !== null).map((c) => [c.id, 20]));
+const counts = MOCK === 'gym' ? week : MOCK === 'all' ? all : area;
 
 async function serve(page: Page) {
   await page.addInitScript(() => localStorage.setItem('vekt.pushAsk', JSON.stringify({ notNow: 0, lastAt: 0, done: true })));
@@ -108,13 +111,14 @@ async function closeIn(page: Page, wallId: string) {
 }
 
 test('Traffic heat', async ({ page }, info) => {
+  test.setTimeout(90_000);
   const errors: string[] = [];
   // The signed-out /api/me answers 401 on purpose: that one is not an error of the page.
   page.on('console', (m) => m.type() === 'error' && !m.text().includes('status of 401') && errors.push(m.text()));
   page.on('pageerror', (e) => errors.push(e.message));
   await serve(page);
   await openTraffic(page);
-  const dir = `docs/screenshots/heat-walls/c2/${MOCK === 'area' ? 'area-' : ''}${process.env.HEAT_TAG ?? 'c2'}-${info.project.name}`;
+  const dir = `docs/screenshots/heat-walls/c2/${MOCK === 'gym' ? '' : `${MOCK}-`}${process.env.HEAT_TAG ?? 'c2'}-${info.project.name}`;
   // The map opens at 45°: one step left squares it up, then four quarter turns.
   const vp = page.locator('[data-map-viewport]');
   const opened = Number(await vp.getAttribute('data-angle'));
@@ -127,10 +131,17 @@ test('Traffic heat', async ({ page }, info) => {
     await page.screenshot({ path: `${dir}-gym-${await vp.getAttribute('data-angle')}.png` });
     await quarterTurn(page);
   }
-  await closeIn(page, 'sst-w4493');
-  await page.screenshot({ path: `${dir}-hummingbird.png` });
-  await openTraffic(page);
-  await closeIn(page, 'sst-w4497');
-  await page.screenshot({ path: `${dir}-arch.png` });
+  const close: [string, string][] = [
+    ['hummingbird', 'sst-w4493'],
+    ['arch', 'sst-w4497'],
+    ['pearl', 'sst-w4503'],
+    ['geo', 'sst-w4509'],
+    ['comp', 'sst-w4500'],
+  ];
+  for (const [name, wallId] of close) {
+    await openTraffic(page);
+    await closeIn(page, wallId);
+    await page.screenshot({ path: `${dir}-${name}.png` });
+  }
   expect(errors).toEqual([]);
 });

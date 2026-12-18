@@ -141,11 +141,18 @@ describe('the climbing side of a panel', () => {
 describe('nothing behind a wall', () => {
   it('does not curl round a free end of a wall onto its back', () => {
     const f = panel(FRONT_ZONE, climbs(240, 300, 1));
-    // Just past the end on the climbing side a little heat is left; further past it, none, and none beside the back.
-    expect(f(305, -6)).toBeGreaterThan(0);
-    expect(f(320, -6)).toBe(0);
-    expect(f(306, 8)).toBe(0);
-    expect(f(290, 8)).toBe(0);
+    // Past the end the band rounds off: full straight out from the face, less the further round, nothing along the line of
+    // the wall, and none beside the back or behind it.
+    expect(f(300.5, -30)).toBeCloseTo(f(299.5, -30), 2);
+    expect(f(320, -30)).toBeGreaterThan(f(330, -10));
+    expect(f(330, -0.6)).toBeLessThan(0.02);
+    for (const [x, y] of [
+      [330, 1],
+      [306, 8],
+      [290, 8],
+      [310, 30],
+    ] as Pt[])
+      expect(f(x, y), `${x},${y}`).toBe(0);
   });
 
   it('turns the corner between two walls set end to end, with no gap at the join', () => {
@@ -213,6 +220,22 @@ describe('Silver Street (e2e fixture)', () => {
       [560, 352],
     ] as Pt[])
       expect(f(...p), `${p}`).toBe(0);
+  });
+
+  // Open floor where a guard once cut a hard-edged gap into the heat: beside Pearl and Zone 1 where two walls meet end to
+  // end, north of Zone 18's end, beside the Arch past Zone 3's end, and the thin seam off Zone 9's sharp tip (a corner that
+  // turns more than a right angle).
+  it('no gaps cut into the open floor, with every climb in the gym at full heat', () => {
+    const f = heatOf(SST);
+    for (const p of [
+      [683.3, 183],
+      [690, 160],
+      [137.9, 280.7],
+      [794.7, 123.9],
+      [515.8, 180],
+      [506.2, 209],
+    ] as Pt[])
+      expect(f(...p), `${p}`).toBeGreaterThan(0.1);
   });
 
   // Hand-picked from the plan (walls, zones and pins drawn): 6 units out in front of each wall's climbing face, and the same

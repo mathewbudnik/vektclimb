@@ -10,8 +10,9 @@
 // facing the middle of the gym when that is a tie. A thicker block (Pearl's halves) climbs on the edges its zone lies in
 // front of and the edges facing the same way.
 //
-// Nothing behind a wall. A stretch of band lights only the floor on the outer side of its own edge, and fades out within
-// END_FADE past the end of its climbing side, so it never curls round a free end of a wall. On top of that a floor point
+// Nothing behind a wall. A stretch of band lights only the floor on the outer side of its own edge, and past the end of its
+// climbing side it rounds off, fading to nothing along the line of the wall, so it never curls round a free end onto the
+// back (runHeat). On top of that a floor point
 // loses the heat where the back of a panel is nearer to it than any climbing face, and takes no heat from a face it cannot
 // see past a climbing face (floorGuard): a busy band that reaches another wall stops there, a band does not reach round a
 // bend of its own wall into a corner the face beyond hides, and the closed gaps behind the walls (inside Hummingbird,
@@ -31,8 +32,6 @@ export const falloff = (d: number, reach: number) => (d >= reach ? 0 : (1 - d / 
 export const archReachOf = (w: number) => 24 + 70 * w;
 /** The Arch's patch fades out over this many units inside its zone's edge, and is nothing past it. */
 const ZONE_FADE = 8;
-/** A band fades out over this many units past the end of its wall's climbing side. */
-const END_FADE = 10;
 /** Behind a panel the heat goes to nothing over this many units past the line where the back and a climbing face are equally near. */
 const GUARD_FADE = 3;
 /** Two walls' climbing faces whose ends are this close are set end to end: the band turns the corner from one to the other. */
@@ -250,32 +249,44 @@ export function runHeat(r: HeatRun, p: Pt): number {
     return r.ha * falloff(d, archReachOf(r.ha)) * Math.min(1, toEdge(p, r.zone) / ZONE_FADE);
   }
   const rel: Pt = [p[0] - r.a[0], p[1] - r.a[1]];
-  if (dot(rel, r.n) < -0.5) return 0;
   const dx = r.b[0] - r.a[0];
   const dy = r.b[1] - r.a[1];
   const len = Math.hypot(dx, dy);
   const t = len === 0 ? 0 : dot(rel, [dx, dy]) / (len * len);
-  let end = 1;
-  // Past an end of the run: the next piece of the same edge takes over; round a bend of the face, but only where the next
-  // edge's floor is too (not into a corner of the wall); past the end of the climbing side, gone within END_FADE.
-  if (t < 0 || t > 1) {
-    const [at, e] = t < 0 ? [r.a, r.ea] : [r.b, r.eb];
-    if (e.kind === 'piece') return 0;
-    if (e.kind === 'bend') {
-      if (dot([p[0] - at[0], p[1] - at[1]], e.n) < -0.5) return 0;
-    } else {
-      const past = (t < 0 ? -t : t - 1) * len;
-      if (past >= END_FADE) return 0;
-      end = 1 - past / END_FADE;
-    }
+  const past = t < 0 ? r.ea : t > 1 ? r.eb : null;
+  if (!past) {
+    // Alongside the run: only the floor on its own outer side.
+    if (dot(rel, r.n) < -0.5) return 0;
+    const h = r.ha + (r.hb - r.ha) * t;
+    return h * falloff(Math.hypot(rel[0] - t * dx, rel[1] - t * dy), reachOf(h));
   }
-  const tc = Math.max(0, Math.min(1, t));
-  const h = r.ha + (r.hb - r.ha) * tc;
-  return h * falloff(Math.hypot(rel[0] - tc * dx, rel[1] - tc * dy), reachOf(h)) * end;
+  // Past an end of the run. The next piece of the same edge takes over there. Round a bend of the face, all of the corner
+  // between the two faces' outward normals (a sharp corner turns past a right angle, so some of it lies past the line of
+  // this edge). Anywhere else, and past the end of the climbing side, the heat rounds off: full straight out from the face,
+  // nothing along the line of the wall, so it never curls round onto the back; at a bend never behind the next face either.
+  if (past.kind === 'piece') return 0;
+  const at = t < 0 ? r.a : r.b;
+  const h = t < 0 ? r.ha : r.hb;
+  const d: Pt = [p[0] - at[0], p[1] - at[1]];
+  const dist = Math.hypot(d[0], d[1]);
+  let round = dist === 0 ? 1 : Math.max(0, dot(d, r.n) / dist);
+  if (past.kind === 'bend') {
+    if (inCorner(r.n, past.n, d)) round = 1;
+    else if (dot(d, past.n) < -0.5) return 0;
+  }
+  return h * falloff(dist, reachOf(h)) * round;
 }
 
+const cross = (p: Pt, q: Pt) => p[0] * q[1] - p[1] * q[0];
+/** Whether the way `d` lies between the two outward normals `n` and `m` of a corner (nowhere, when they are the same way). */
+const inCorner = (n: Pt, m: Pt, d: Pt) => {
+  const s = cross(n, m);
+  if (Math.abs(s) < 1e-6) return false;
+  return s > 0 ? cross(n, d) >= 0 && cross(d, m) >= 0 : cross(n, d) <= 0 && cross(d, m) <= 0;
+};
+
 /** The furthest a run's heat reaches from it. */
-const reachOfRun = (r: HeatRun) => (r.zone ? archReachOf(r.ha) : reachOf(Math.max(r.ha, r.hb)) + END_FADE);
+const reachOfRun = (r: HeatRun) => (r.zone ? archReachOf(r.ha) : reachOf(Math.max(r.ha, r.hb)));
 
 /** The point of a run its heat at `p` comes from. */
 const sourceOf = (r: HeatRun, p: Pt): Pt => {
@@ -306,7 +317,7 @@ export type FloorGuard = {
 export function floorGuard(fronts: Chain[], backs: Chain[]): FloorGuard {
   const cell = 16;
   // Every edge within a run's furthest reach of a cell is filed in it, so the whole line from a point to its heat's source is.
-  const reach = reachOf(1) + END_FADE;
+  const reach = reachOf(1);
   const key = (i: number, j: number) => (i + 1000) * 4096 + (j + 1000);
   type Filed = { front: Edge[]; back: Chain[] };
   const cells = new Map<number, Filed>();
@@ -380,6 +391,7 @@ export function floorField(runs: HeatRun[], guard?: FloorGuard): (x: number, y: 
     const h = Math.max(r.ha, r.hb);
     const reach = r.zone ? archReachOf(h) : reachOf(h);
     const out = reachOfRun(r);
+    const bends = r.ea.kind === 'bend' || r.eb.kind === 'bend';
     const i0 = Math.floor((Math.min(r.a[0], r.b[0]) - out) / cell);
     const i1 = Math.floor((Math.max(r.a[0], r.b[0]) + out) / cell);
     const j0 = Math.floor((Math.min(r.a[1], r.b[1]) - out) / cell);
@@ -387,9 +399,9 @@ export function floorField(runs: HeatRun[], guard?: FloorGuard): (x: number, y: 
     for (let i = i0; i <= i1; i++)
       for (let j = j0; j <= j1; j++) {
         const c: Pt = [(i + 0.5) * cell, (j + 0.5) * cell];
-        // Leave out a cell wholly past the run's reach, or wholly behind it (runHeat gives nothing there).
+        // Leave out a cell wholly past the run's reach, or wholly behind it (runHeat gives nothing there, unless round a bend).
         const d = segDist(c, r.a, r.b).d;
-        if (d > out + half || dot([c[0] - r.a[0], c[1] - r.a[1]], r.n) < -0.5 - half) continue;
+        if (d > out + half || (!bends && dot([c[0] - r.a[0], c[1] - r.a[1]], r.n) < -0.5 - half)) continue;
         const most = h * falloff(Math.max(0, d - half), reach);
         const list = cells.get(key(i, j));
         if (list) list.push({ r, most });
