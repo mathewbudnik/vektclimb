@@ -139,10 +139,12 @@ export type GlassSheetProps = {
   onClose: () => void;
   header: ReactNode;
   accent?: string;
+  /** Extra attributes on the sheet, e.g. a dialog's role and label. */
+  attrs?: Record<string, string | boolean | undefined>;
   children: ReactNode;
 };
 
-export function GlassSheet({ name, detent, setDetent, onClose, header, accent, children }: GlassSheetProps) {
+export function GlassSheet({ name, detent, setDetent, onClose, header, accent, attrs, children }: GlassSheetProps) {
   const vh = typeof window === 'undefined' ? 844 : window.innerHeight;
   const full = vh * DETENT_FRACTION.full;
   const y = useMotionValue(full);
@@ -227,6 +229,7 @@ export function GlassSheet({ name, detent, setDetent, onClose, header, accent, c
     <SheetContext.Provider value={ctx}>
       <motion.section
         ref={root}
+        {...attrs}
         data-sheet={name}
         data-detent={detent}
         data-closing={present ? undefined : ''}

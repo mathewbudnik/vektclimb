@@ -1,11 +1,13 @@
-// First run: which gym do you climb at? Shown once no gym is remembered, at most twice. Map-first: a glass sheet with the
-// gyms as kit rows and Not now as a quiet glass pill.
+// First run: which gym do you climb at? Shown once no gym is remembered, at most twice. Map-first: the kit's glass sheet
+// (design/sheetKit.tsx GlassSheet, 2026-12-18; it was a fixed panel over a dark scrim that let the dock show through
+// under Not now, audit row 4) with the gyms as kit rows and Not now as a glass capsule. A pull down is Not now.
 import { PLAYABLE_GYMS, isGymSlug, type GymSlug } from '@vekt/shared';
 import { useRouterState } from '@tanstack/react-router';
+import { AnimatePresence } from 'motion/react';
 import { useEffect, useState } from 'react';
-import { SheetRow, SheetRows } from '../design/sheetKit';
+import { GlassSheet, GlassTile, SheetRow, SheetRows, type Detent } from '../design/sheetKit';
 import { postHomeGym, useMe } from '../session';
-import { GLASS_TAP, useSprayGlass } from '../spray/glass';
+import { useSprayGlass } from '../spray/glass';
 import { gymFromUrl, useGym } from './GymContext';
 import { bumpAskCount, readAskCount, readGym, readWelcomed } from './storage';
 
@@ -20,6 +22,7 @@ export function GymFirstRun() {
   const [open, setOpen] = useState(() => named === null && readGym() === null && readAskCount() < MAX_ASKS);
   // The switch, read once; with it on this also puts on the glass taps' haptic, so Not now (GLASS_TAP) is not dead to the touch on a cold start.
   const glass = useSprayGlass();
+  const [detent, setDetent] = useState<Detent>('half');
   // The account already answered on another device (playtest 27 Nov #9): take its gym and don't ask again.
   const saved = me.data?.homeGym;
   const known = isGymSlug(saved) ? saved : null;
@@ -45,21 +48,32 @@ export function GymFirstRun() {
 
   if (glass)
     return (
-      <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 lg:items-center">
-        <section role="dialog" aria-modal="true" aria-labelledby="gym-ask" className="vekt-glass-sheet w-full max-w-[480px] rounded-t-[34px] pt-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] lg:rounded-[30px]">
-          <h2 id="gym-ask" className="type-title px-5">Which gym do you climb at?</h2>
+      <AnimatePresence>
+        <GlassSheet
+          key="gym-ask"
+          name="gym-ask"
+          detent={detent}
+          setDetent={setDetent}
+          onClose={dismiss}
+          attrs={{ role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'gym-ask' }}
+          header={
+            <h2 id="gym-ask" className="type-title px-5 pt-4">
+              Which gym do you climb at?
+            </h2>
+          }
+        >
           <SheetRows>
             {PLAYABLE_GYMS.map((g) => (
               <SheetRow key={g.slug} title={g.name} onTap={() => choose(g.slug)} data={`gym-${g.slug}`} />
             ))}
           </SheetRows>
-          <div className="mt-4 flex justify-center">
-            <button type="button" onClick={dismiss} className={GLASS_TAP}>
+          <div className="mt-5 flex justify-center">
+            <GlassTile name="not-now" onTap={dismiss} className="inline-flex h-11 items-center rounded-full px-5 text-[15px] font-medium text-fg">
               Not now
-            </button>
+            </GlassTile>
           </div>
-        </section>
-      </div>
+        </GlassSheet>
+      </AnimatePresence>
     );
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-fg/40 lg:items-center">

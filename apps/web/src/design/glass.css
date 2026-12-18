@@ -501,3 +501,7 @@ select,
   --gk-sheet-fill: rgb(30 30 35 / 0.985);
   --gk-sheet-lift: var(--elev-3), inset 0 1px 0 rgb(255 255 255 / 0.3), inset 0 0 0 0.5px rgb(255 255 255 / 0.06);
 }
+/* While the first-run gym question is up (gym/GymFirstRun.tsx) the map's controls step aside, as for any sheet. */
+body:has([data-sheet='gym-ask']) [data-map-first-hud] {
+  visibility: hidden;
+}

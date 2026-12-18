@@ -560,9 +560,10 @@ svg[data-crest],
   .vekt-photo[data-photo='hand-edge'] > i { background-image: url(/halftone/hand-edge-dark.jpg); }
   .vekt-photo[data-photo='hand-sloper'] > i { background-image: url(/halftone/hand-sloper-dark.jpg); }
   .vekt-photo[data-photo='gym-reach'] > i { background-image: url(/halftone/gym-reach-dark.jpg); }
-  /* The pictures are printed in indigo. In the Momentum accents the same dots are laid over the accent's own wash:
-     grey, lifted so the paper reads as the wash, then multiplied onto it. */
-  :root[data-accent] .vekt-photo > i { filter: grayscale(1) brightness(3.2); mix-blend-mode: multiply; }
+  /* The pictures are printed in indigo. In every other accent (pink, the default since 2026-12-18, and the Momentum
+     ones) the same dots are laid over the accent's own wash: grey, lifted so the paper reads as the wash, then
+     multiplied onto it. */
+  :root:not([data-accent='indigo']) .vekt-photo > i { filter: grayscale(1) brightness(3.2); mix-blend-mode: multiply; }
   /* A header photo fades into the page; the poster's fades into its wash, where the white text sits. */
   .vekt-photo::after { content: ''; position: absolute; inset: auto 0 0 0; height: 40%; background: linear-gradient(transparent, var(--bg)); }
   .vekt-photo-poster::after { height: 46%; background: linear-gradient(transparent, var(--poster-wash) 78%); }
