@@ -9,6 +9,8 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useRef } from 'react';
 import { GlassButton } from '../../design/GlassButton';
 import { RemixIcon, type RemixName } from '../../design/remixIcons';
+import { wallAccentOf, wallAccentVar } from '../../design/wallAccent';
+import { useGym } from '../../gym/GymContext';
 import type { Bar } from './useMapLog';
 import './petal.css';
 
@@ -142,10 +144,18 @@ function BarBody({ bar, onUndo, onDetails, glass }: { bar: Bar; onUndo(): void; 
   const { title, sub } = textOf(bar, glass);
   const failed = failedHere(bar, glass);
   const icon = failed ? 'errorWarning' : iconOf(bar);
+  // The check is in the colour of the wall you climbed on (owner 12-15: wall colour on ticks and icons), else the one
+  // accent; it was the old indigo (audit 2026-12-18, row 24).
+  const { slug } = useGym();
+  const family = bar.climb ? wallAccentOf(slug, bar.climb.wallName) : null;
   return (
     <>
       {icon && (
-        <span className={`grid size-[38px] shrink-0 place-items-center rounded-full text-bg ${failed ? 'bg-[var(--red)]' : 'bg-yours'}`}>
+        <span
+          data-log-bar-icon
+          className={`grid size-[38px] shrink-0 place-items-center rounded-full ${failed ? 'bg-[var(--red)] text-bg' : ''}`}
+          style={failed ? undefined : { background: family ? wallAccentVar(family) : 'var(--indigo)', color: family ? 'var(--on-wall-accent)' : 'var(--on-accent)' }}
+        >
           <RemixIcon name={icon} className="size-5" />
         </span>
       )}

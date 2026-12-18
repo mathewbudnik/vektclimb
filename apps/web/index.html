@@ -15,6 +15,7 @@
         try {
           var a = localStorage.getItem('vekt.accent');
           if (a === 'momentum' || a === 'momentum-soft') document.documentElement.dataset.accent = a;
+          else if (a === 'indigo-v2') document.documentElement.dataset.accent = 'indigo';
         } catch (e) {}
       })();
     </script>

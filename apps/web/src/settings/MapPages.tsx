@@ -103,8 +103,8 @@ export function AccentPage() {
           </div>
         ))}
       </SheetRows>
-      <GroupNote>Momentum is the amber from Momentum’s logo. Soft is a paler orange. Saved on this device.</GroupNote>
-      {accent !== 'indigo' && (
+      <GroupNote>Pink is VEKT’s own. Momentum is the amber from Momentum’s logo. Soft is a paler orange. Saved on this device.</GroupNote>
+      {(accent === 'momentum' || accent === 'momentum-soft') && (
         <div className="mx-8 mt-5">
           <BrandMark className="h-14" />
         </div>

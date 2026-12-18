@@ -47,13 +47,17 @@
   --hair: #2A2A2E;
   --hair-strong: #3A3A40;
   --grid: rgb(242 242 243 / 0.05);
-  --screen: rgb(195 168 255 / 0.2);
+  --screen: rgb(255 79 163 / 0.2);
   --seam: rgb(242 242 243 / 0.07);
   --screen-page: rgb(242 242 243 / 0.08);
   --ink-ink: var(--fg);
   --lip-opacity: 0.52;
-  --indigo: #7C1FFF;
-  --on-accent: #FFFFFF;
+  /* Pink is the one accent (owner 2026-12-17: "pink replaces electric indigo everywhere"; the climber side from
+     2026-12-18). The token keeps its old name, `--indigo`, so every reader follows. Aubergine words on it (6:1); as text
+     on the page, the lighter --ink-yours-text. Indigo stays an option in Settings ([data-accent="indigo"] below), and
+     the setter side keeps it until its own redesign ([data-setter], router.tsx). */
+  --indigo: #FF4FA3;
+  --on-accent: #1A0B3D;
   /* The setter side's one "picked" look (owner 2026-12-16: "the pink also stands out a lot better"): the current tab, the
      picked segment, a pressed chip. Pink with aubergine words, no glow, no rim. Not for main actions or hold colours. */
   --select: #FF4FA3;
@@ -99,10 +103,10 @@
   --gk-sheet-lift: var(--elev-3), inset 0 1px 0 rgb(255 255 255 / 0.3);
   --gk-grabber: rgb(255 255 255 / 0.25);
   --gk-icon: #C9C8CE;
-  --poster-wash: #4A1FC4;
+  --poster-wash: #7A1450;
   --yours-tint: color-mix(in srgb, var(--indigo) 16%, var(--bg));
-  --bar: #B38BFF;
-  --ink-yours-text: #B38BFF;
+  --bar: #FF4FA3;
+  --ink-yours-text: #FF6FB5;
   --gold-text: #E0A800;
   --ink-vermilion-text: #FF6B7B;
   --age-orange-text: #FF8A57;
@@ -123,6 +127,17 @@
  * white toggle knob reaches 3:1 on them (styles/palette.test.ts).
  * To remove: delete this block, design/accent.ts, the Accent row in screens/Settings.tsx and the two lines in index.html.
  */
+:root[data-accent="indigo"],
+:root[data-setter]:not([data-accent]) {
+  --poster-wash: #4A1FC4;
+  --screen: rgb(195 168 255 / 0.2);
+  --indigo: #7C1FFF;
+  --on-accent: #FFFFFF;
+  --accent-mark: #7C1FFF;
+  --bar: #B38BFF;
+  --ink-yours-text: #B38BFF;
+  --yours-tint: color-mix(in srgb, var(--indigo) 16%, var(--bg));
+}
 :root[data-accent="momentum"] {
   --poster-wash: #6E4408; /* the halftone photos' wash in this accent; white text on it is 5:1 or better */
   --screen: rgb(234 165 64 / 0.2);

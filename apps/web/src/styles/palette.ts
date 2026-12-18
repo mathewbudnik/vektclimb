@@ -1,17 +1,18 @@
 /** The one theme: dark only (owner, 2026-12-14). Kept as a name so `PALETTE.dark` reads the same everywhere. Mirrors `:root` in tokens.css. */
 export type ThemeName = 'dark';
 
-type Palette = { bg: string; tile: string; fg: string; fgMuted: string; hair: string; /** Accent fill (buttons). */ accent: string; /** Progress-bar fill. */ bar: string; yoursText: string; rivalText: string; /** Gold as text. */ goldText: string };
+type Palette = { bg: string; /** Text on the accent fill. */ onAccent: string; tile: string; fg: string; fgMuted: string; hair: string; /** Accent fill (buttons). */ accent: string; /** Progress-bar fill. */ bar: string; yoursText: string; rivalText: string; /** Gold as text. */ goldText: string };
 
 /** Opaque hex for canvas code (Konva) and for contrast tests. `fgMuted` is the opaque muted hex. */
 export const PALETTE: Record<ThemeName, Palette> = {
-  dark: { bg: '#121214', tile: '#1C1C1F', fg: '#F2F2F3', fgMuted: '#9A99A1', hair: '#2A2A2E', accent: '#7C1FFF', bar: '#B38BFF', yoursText: '#B38BFF', rivalText: '#FF6B7B', goldText: '#E0A800' },
+  dark: { bg: '#121214', onAccent: '#1A0B3D', tile: '#1C1C1F', fg: '#F2F2F3', fgMuted: '#9A99A1', hair: '#2A2A2E', accent: '#FF4FA3', bar: '#FF4FA3', yoursText: '#FF6FB5', rivalText: '#FF6B7B', goldText: '#E0A800' },
 };
 
 type AccentInks = { /** Fill under text (buttons, your avatar). */ fill: string; /** Text on the fill. */ onFill: string; /** Borders, rings, dots, toggles. */ mark: string; bar: string; /** The accent as text on the page. */ text: string; /** Share of the fill in the "yours" tint. */ tint: number };
 
 /** The accent themes as opaque hex, for contrast tests. Mirrors the `[data-accent]` blocks in tokens.css. */
-export const ACCENT_INKS: Record<'indigo' | 'momentum' | 'momentum-soft', Record<ThemeName, AccentInks>> = {
+export const ACCENT_INKS: Record<'pink' | 'indigo' | 'momentum' | 'momentum-soft', Record<ThemeName, AccentInks>> = {
+  pink: { dark: { fill: '#FF4FA3', onFill: '#1A0B3D', mark: '#FF4FA3', bar: '#FF4FA3', text: '#FF6FB5', tint: 0.16 } },
   indigo: { dark: { fill: '#7C1FFF', onFill: '#FFFFFF', mark: '#7C1FFF', bar: '#B38BFF', text: '#B38BFF', tint: 0.16 } },
   momentum: { dark: { fill: '#EAA540', onFill: '#1A1A1A', mark: '#B87514', bar: '#EAA540', text: '#F0B45C', tint: 0.16 } },
   'momentum-soft': { dark: { fill: '#FFB88C', onFill: '#1A1A1A', mark: '#DC7238', bar: '#FFB88C', text: '#FFC29B', tint: 0.16 } },
