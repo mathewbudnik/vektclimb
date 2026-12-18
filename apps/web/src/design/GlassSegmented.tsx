@@ -49,7 +49,7 @@ export function GlassSegmented<T extends string>({
         rowProps={{ role: 'radiogroup', 'aria-label': label, ...dataAttr }}
         renderItem={(o, i, mirror) => {
           const on = i === at;
-          const look = `flex min-w-11 flex-1 items-center justify-center rounded-full px-3 text-[13px] sm:text-[15px] ${on ? 'font-semibold text-fg' : 'font-medium text-fg-muted'}`;
+          const look = `flex min-w-11 flex-1 items-center justify-center rounded-full px-3 whitespace-nowrap text-[13px] sm:text-[15px] ${on ? 'font-semibold text-fg' : 'font-medium text-fg-muted'}`;
           if (mirror) return <span key={o.value} aria-hidden="true" data-mirror-label={o.label} className={look} />;
           return (
             <button
