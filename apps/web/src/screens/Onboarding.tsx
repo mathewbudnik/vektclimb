@@ -9,7 +9,7 @@ import { readGym, writeWelcomed } from '../gym/storage';
 import { useGameOn } from '../gym/useGameOn';
 import { LegalLinks } from '../legal/Legal';
 import { mapFirstOn } from '../map/mapFirst';
-import { GlassLink, PlainPage } from '../settings/PlainPage';
+import { GlassLink, GlassNote, PlainPage } from '../settings/PlainPage';
 import { TestSignIn, type TestAccount } from '../TestSignIn';
 import { isNative } from '../native/platform';
 import { NATIVE_GOOGLE_READY, visibleProviders } from '../native/social';
@@ -789,8 +789,9 @@ export function LinkKayaScreen() {
   if (mapFirstOn())
     return (
       <PlainPage title="Kaya">
-        <p className="type-body max-w-[34ch]">{line}</p>
-        <GlassLink to="/">Open the map</GlassLink>
+        <GlassNote action={<GlassLink to="/">Open the map</GlassLink>}>
+          <p>{line}</p>
+        </GlassNote>
       </PlainPage>
     );
   return (

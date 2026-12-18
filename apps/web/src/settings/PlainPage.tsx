@@ -27,6 +27,19 @@ export function GlassLink({ to, children }: { to: string; children: ReactNode })
   );
 }
 
+/**
+ * A short message with its one way on, on a glass panel under the title (2026-12-18, audit rows
+ * 37 and 40: Kaya and a signed-out spray page were bare text on a bare page). `action`: a GlassLink or a fill button.
+ */
+export function GlassNote({ children, action }: { children: ReactNode; action: ReactNode }) {
+  return (
+    <div data-glass-note className="vekt-glass-sheet flex w-full max-w-[440px] flex-col items-start gap-4 rounded-[28px] p-5">
+      <div className="type-body max-w-[34ch] text-fg">{children}</div>
+      {action}
+    </div>
+  );
+}
+
 export function PlainPage({ title, back = true, children, wide = false }: { title: ReactNode; back?: boolean; children?: ReactNode; wide?: boolean }) {
   return (
     <section data-plain-page className="relative flex min-h-0 flex-1 flex-col bg-bg">

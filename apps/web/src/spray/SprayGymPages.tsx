@@ -5,6 +5,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { browseKey, gradeLabelOf, gymInfo, isGymSlug, type SprayLeaderboard, type SprayLeaderboardPeriod, type SprayWallListItem } from '@vekt/shared';
 import { useState, type ReactNode } from 'react';
 import { SprayFrame, sprayTextButton, useSprayGlass } from './glass';
+import { mapFirstOn } from '../map/mapFirst';
+import { GlassNote } from '../settings/PlainPage';
 import { GlassSegmented as Segmented } from '../design/GlassSegmented';
 import { AvatarChip, SheetRows } from '../design/sheetKit';
 import { GlassClimbRow } from './ProblemBrowser';
@@ -38,10 +40,27 @@ const Loading = ({ children }: { children: ReactNode }) => (
 );
 
 function SignIn({ go, finish }: { go: (href: string) => void; finish: boolean }) {
+  const label = finish ? 'Finish profile' : 'Sign in';
+  // Map-first: the message on a glass note with the one main action as a fill, in the spray wall colour (audit row 37: a bare page with a
+  // purple pill). The old look keeps its own.
+  if (mapFirstOn())
+    return (
+      <div className="flex flex-col px-4 pt-4">
+        <GlassNote
+          action={
+            <ListLink href="/onboarding" go={go} className="vekt-glass vekt-glass-fill inline-flex h-[50px] items-center rounded-full px-6 text-[16px] font-semibold no-underline">
+              {label}
+            </ListLink>
+          }
+        >
+          <p>Sign in to see this page.</p>
+        </GlassNote>
+      </div>
+    );
   return (
     <Quiet>
       <p className="text-[17px] leading-[1.4]">Sign in to see this page.</p>
-      <ListLink href="/onboarding" go={go} className="vekt-cta text-[15px]">{finish ? 'Finish profile' : 'Sign in'}</ListLink>
+      <ListLink href="/onboarding" go={go} className="vekt-cta text-[15px]">{label}</ListLink>
     </Quiet>
   );
 }
