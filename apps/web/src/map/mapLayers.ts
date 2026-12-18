@@ -9,9 +9,8 @@ export type MapLayer = 'popularity' | 'friends' | 'mine' | 'projects';
 
 /** The infrared ramp's swatch in the dock pill and the menu row (lab R3.tsx IR_BAR). */
 export const IR_BAR = 'linear-gradient(90deg, rgb(58 36 150), rgb(128 44 160), rgb(214 70 110), rgb(236 132 62), rgb(250 232 178))';
-/** The ink of the Mine layer's dots, and of the halo round a busy mark (lab round2.ts heatInk). */
+/** The ink of the Mine layer's dots (lab round2.ts heatInk). */
 export const MINE_INK = '#8D6BFF';
-export const POPULARITY_HALO_INK = '#E8743F';
 
 // Infrared: deep indigo far out, then magenta, orange, and a pale yellow at the hottest core. Quantised to a dozen inks (lab round2.ts).
 const IR: [number, [number, number, number]][] = [
