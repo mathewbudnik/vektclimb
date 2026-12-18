@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { GymPayload } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
-import { QUIET, infrared, popularSends, spotsOf, stretchHeat, trafficCurve } from './mapLayers';
+import { HOT_SHARE, QUIET, infrared, popularSends, spotsOf, stretchHeat, trafficCurve } from './mapLayers';
 import { layerRows, layersFor, type LayerData } from './useMapLayers';
 
 const gym = JSON.parse(readFileSync(new URL('../../e2e/fixtures/sst-gym.json', import.meta.url), 'utf8')) as GymPayload;
@@ -35,7 +35,9 @@ describe('heat', () => {
     expect(trafficCurve(QUIET)).toBe(0);
     expect(trafficCurve(0.2)).toBe(0);
     expect(trafficCurve(1)).toBeCloseTo(1, 10);
-    // a middling stretch (half the busiest one's sends) prints faint, well under half as hot; the top quarter pulls away
+    // a middling stretch (half the busiest one's sends) prints faint, well under half as hot; the top quarter pulls away;
+    // just over the cut is next to nothing, not a stray speck
+    expect(trafficCurve(0.26)).toBeLessThan(0.01);
     expect(trafficCurve(0.5)).toBeGreaterThan(0.1);
     expect(trafficCurve(0.5)).toBeLessThan(0.3);
     expect(trafficCurve(1) - trafficCurve(0.75)).toBeGreaterThan(trafficCurve(0.5) - trafficCurve(0.3));
@@ -49,6 +51,24 @@ describe('heat', () => {
     const h = stretchHeat(gym, (c) => counts[c.id] ?? 0, true);
     expect(h.get(busy[5]!)).toBeCloseTo(1, 5);
     expect(quiet.some((id) => h.has(id))).toBe(false);
+  });
+
+  it('Traffic shows hotspots, not the whole gym, on a week when every wall is busy (owner 2026-12-18)', () => {
+    // Every climb 10 to 16 sends; Hummingbird's Zone 7 and the Arch twice that.
+    const hot = new Set(['sst-w4493', 'sst-w4497']);
+    const counts = Object.fromEntries(gym.climbs.filter((c) => c.gradeNumeric !== null).map((c, i) => [c.id, (hot.has(c.wallId) ? 2 : 1) * (10 + (i % 7))]));
+    const h = stretchHeat(gym, (c) => counts[c.id] ?? 0, true);
+    expect(h.size).toBeLessThanOrEqual(Math.ceil(ids.length * HOT_SHARE) + 1);
+    expect(h.size).toBeGreaterThan(10);
+    // Anything that prints more than a trace is on the two busy walls.
+    for (const [id, v] of h) if (v > 0.05) expect(hot.has(gym.climbs.find((c) => c.id === id)!.wallId), id).toBe(true);
+    expect(Math.max(...h.values())).toBeCloseTo(1, 10);
+  });
+
+  it('Traffic: the cut never goes below a quarter of the busiest, and a stretch tied with the busiest is always shown', () => {
+    expect(trafficCurve(0.6, 0.6)).toBe(0);
+    expect(trafficCurve(0.61, 0.6)).toBeGreaterThan(0);
+    expect(trafficCurve(1, 1)).toBe(1);
   });
 
   it('Traffic on a quiet week still shows where the sends were (live SST 2026-12-16: five climbs, one send each)', () => {

@@ -3,14 +3,15 @@ import { readFileSync } from 'node:fs';
 import type { GymPayload } from '@vekt/shared';
 import { waitForMapReady } from './ready';
 
-// Screenshots of the Traffic layer's heat on one busy area, for the owner to compare the wall-hugging heat styles
-// (owner 2026-12-16: "a shape that spreads along the walls"). Not a test of behaviour: it only fails if the map does not load.
-// HEAT_STYLES=band,face,wash picks which styles to shoot (each is `?heat=<style>`); the files go to docs/screenshots/heat-walls/.
-// The `before-*` files are the old radial heat, shot with this spec and HEAT_STYLES=before on origin/main's HeatCanvas.tsx and
-// MapFirstLayer.tsx (a6e756a3): on this branch `before` is not a style and falls back to the default, so do not re-shoot them here.
-// HEAT_MOCK=gym swaps the one-area mock for a week of traffic across all of Silver Street (owner 2026-12-16: "exaggerate the
-// zones that are quite popular"), into docs/screenshots/heat-walls/gym-traffic/; HEAT_TAG names the files in place of the style.
-// There `before-*` is the wall heat before the Traffic contrast (ec4ae491's mapLayers.ts and wallHeat.ts), `after-*` this one.
+// Screenshots of the Traffic layer's heat for the owner (owner pick C2, 2026-12-18: a band on the floor at the foot of each
+// climbing face, reaching further out where the wall is busier; the Arch a round patch inside its floor zone). Not a test of
+// behaviour: it only fails if the map does not load or the page logs an error. It shoots the whole gym at the four quarter
+// turns, then Hummingbird (Zone 7), the Arch, Pearl, Geo (Zones 21 and 22) and Comp Wall (Zone 13) close up, into
+// docs/screenshots/heat-walls/c2/ (HEAT_TAG names the files). HEAT_MOCK=area swaps the week of traffic across all of Silver
+// Street for one busy area (two busy clusters, a quiet rest); HEAT_MOCK=heavy is a week when every wall is busy and three
+// are busier (only those three should show: owner 2026-12-18, hotspots, not the whole gym glowing); HEAT_MOCK=all makes
+// every climb equally busy, so there is no hotspot and every wall's band shows at once (a check for bleed between walls).
+// The older files in docs/screenshots/heat-walls/ are the band/face/wash styles and the radial heat before them.
 // The run reuses any server already on port 4173, even another session's: check the port is free first.
 const fixture = readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8');
 const gym = JSON.parse(fixture) as GymPayload;
@@ -69,8 +70,20 @@ for (const w of gym.walls) {
       if (n > 0) week[c.id] = n;
     });
 }
-const MOCK = process.env.HEAT_MOCK === 'gym' ? 'gym' : 'area';
-const counts = MOCK === 'gym' ? week : area;
+// A heavy week: every climb 10 to 30 sends, Hummingbird's Zone 7, the Arch and Zone 17 about twice the rest.
+const HEAVY: Record<string, number> = { 'sst-w4493': 30, 'sst-w4497': 26, 'sst-w4505': 24 };
+const heavy: Record<string, number> = {};
+for (const w of gym.walls) {
+  const level = HEAVY[w.id] ?? 10 + ((w.id.charCodeAt(w.id.length - 1) * 7) % 11);
+  gym.climbs
+    .filter((c) => c.wallId === w.id && c.gradeNumeric !== null)
+    .forEach((c) => {
+      heavy[c.id] = Math.max(1, Math.round(level * (0.35 + 0.9 * rand())));
+    });
+}
+const MOCK = (['area', 'all', 'heavy'] as const).find((m) => m === process.env.HEAT_MOCK) ?? 'gym';
+const all = Object.fromEntries(gym.climbs.filter((c) => c.gradeNumeric !== null).map((c) => [c.id, 20]));
+const counts = { gym: week, all, area, heavy }[MOCK];
 
 async function serve(page: Page) {
   await page.addInitScript(() => localStorage.setItem('vekt.pushAsk', JSON.stringify({ notNow: 0, lastAt: 0, done: true })));
@@ -80,28 +93,67 @@ async function serve(page: Page) {
   await page.route('**/api/gyms/sst/popularity', (r) => json(r, { since: new Date().toISOString(), climbs: counts }));
 }
 
-const styles = (process.env.HEAT_STYLES ?? 'band,face,wash').split(',');
+/** Open the map with the Traffic layer on. */
+async function openTraffic(page: Page) {
+  await page.goto('/?mapfirst=1');
+  await waitForMapReady(page);
+  await page.locator('[data-control="layers"]').click();
+  await page.locator('[data-layers-menu] [data-menu-row]').filter({ hasText: 'Traffic' }).click();
+  await expect(page.locator('[data-heat-canvas]')).toBeAttached();
+  await page.waitForTimeout(700);
+}
 
-for (const style of styles)
-  test(`heat style ${style}`, async ({ page }, info) => {
-    const errors: string[] = [];
-    // The signed-out /api/me answers 401 on purpose: that one is not an error of the page.
-    page.on('console', (m) => m.type() === 'error' && !m.text().includes('status of 401') && errors.push(m.text()));
-    page.on('pageerror', (e) => errors.push(e.message));
-    await serve(page);
-    await page.goto(`/?mapfirst=1&heat=${style}`);
-    await waitForMapReady(page);
-    await page.locator('[data-control="layers"]').click();
-    await page.locator('[data-layers-menu] [data-menu-row]').filter({ hasText: 'Traffic' }).click();
-    await expect(page.locator('[data-heat-canvas]')).toBeAttached();
-    await page.waitForTimeout(700);
-    const dir = `docs/screenshots/heat-walls/${MOCK === 'gym' ? 'gym-traffic/' : ''}${process.env.HEAT_TAG ?? style}-${info.project.name}`;
-    await page.screenshot({ path: `${dir}-gym.png` });
-    // Close in on Zone 7, the busiest stretch.
-    const box = (await page.locator('[data-layer="base"] [data-walls] > [data-wall-id="sst-w4493"]').boundingBox())!;
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    for (let i = 0; i < 1; i++) await page.mouse.wheel(0, -400);
-    await page.waitForTimeout(1200);
-    await page.screenshot({ path: `${dir}-close.png` });
-    expect(errors).toEqual([]);
-  });
+/** Turn the map a quarter turn to the right (two 45° steps). */
+async function quarterTurn(page: Page) {
+  const vp = page.locator('[data-map-viewport]');
+  for (let i = 0; i < 2; i++) {
+    const at = Number(await vp.getAttribute('data-angle'));
+    await page.locator('[data-control="turn-right"]').click();
+    await expect.poll(async () => Number(await vp.getAttribute('data-angle'))).toBe((at + 45) % 360);
+  }
+  await page.waitForTimeout(700);
+}
+
+/** Close in on a wall: wheel in over it. */
+async function closeIn(page: Page, wallId: string) {
+  const box = (await page.locator(`[data-layer="base"] [data-walls] > [data-wall-id="${wallId}"]`).boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, -400);
+  await page.waitForTimeout(1200);
+}
+
+test('Traffic heat', async ({ page }, info) => {
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  // The signed-out /api/me answers 401 on purpose: that one is not an error of the page.
+  page.on('console', (m) => m.type() === 'error' && !m.text().includes('status of 401') && errors.push(m.text()));
+  page.on('pageerror', (e) => errors.push(e.message));
+  await serve(page);
+  await openTraffic(page);
+  const dir = `docs/screenshots/heat-walls/c2/${MOCK === 'gym' ? '' : `${MOCK}-`}${process.env.HEAT_TAG ?? 'c2'}-${info.project.name}`;
+  // The map opens at 45°: one step left squares it up, then four quarter turns.
+  const vp = page.locator('[data-map-viewport]');
+  const opened = Number(await vp.getAttribute('data-angle'));
+  if (opened % 90 !== 0) {
+    await page.locator('[data-control="turn-left"]').click();
+    await expect.poll(async () => Number(await vp.getAttribute('data-angle'))).toBe((opened + 315) % 360);
+  }
+  await page.waitForTimeout(700);
+  for (let turn = 0; turn < 4; turn++) {
+    await page.screenshot({ path: `${dir}-gym-${await vp.getAttribute('data-angle')}.png` });
+    await quarterTurn(page);
+  }
+  const close: [string, string][] = [
+    ['hummingbird', 'sst-w4493'],
+    ['arch', 'sst-w4497'],
+    ['pearl', 'sst-w4503'],
+    ['geo', 'sst-w4509'],
+    ['comp', 'sst-w4500'],
+  ];
+  for (const [name, wallId] of close) {
+    await openTraffic(page);
+    await closeIn(page, wallId);
+    await page.screenshot({ path: `${dir}-${name}.png` });
+  }
+  expect(errors).toEqual([]);
+});
