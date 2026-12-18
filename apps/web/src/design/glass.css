@@ -469,3 +469,24 @@ select,
   background-image: var(--lg-sheen, none);
   box-shadow: var(--lg-spec, inset 0 0 0 0.5px rgb(255 255 255 / 0.16));
 }
+/* The pill that rides a finger down a menu (design/GlassMenu.tsx): under the rows' words, no blur, a lighter glass. */
+.vekt-lens.vekt-menu-lens {
+  z-index: 0;
+  background-color: rgb(255 255 255 / 0.1);
+  box-shadow: none;
+}
+.vekt-lens.vekt-menu-lens[data-lifted] {
+  background-color: rgb(255 255 255 / 0.14);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.3);
+}
+.vekt-glass-menu .vekt-glass-row {
+  z-index: 1;
+}
+/* Climber menus: thicker glass, so a menu's words never mix with the title under it (audit 2026-12-18 row 18; where
+   the blur is weak or missing, the fill alone has to hide what is behind). */
+:root:not([data-setter]) .vekt-glass-menu {
+  --gk-menu-fill: rgb(40 40 47 / 0.95);
+  --gk-menu-blur: blur(28px) saturate(180%);
+}

@@ -13,6 +13,7 @@ import { useGym } from '../gym/GymContext';
 import { MENU_DEPTH, useDepthLayer } from './depth';
 import { haptics } from './haptics';
 import { usePresenceSpring, type Spring } from './interruptible';
+import { createLens, type Lens, type Rect } from './lens';
 import { RemixIcon, type RemixName } from './remixIcons';
 import { menuAccent } from './wallAccent';
 import './glass.css';
@@ -26,6 +27,26 @@ const GROUP_GAP = 9;
 const PAD = 5;
 const EDGE = 10;
 const MORPH: Spring = { stiffness: 420, damping: 32 };
+
+/**
+ * The pointers down right now, so a menu that a hold opened knows the finger that is still on the glass: that finger can
+ * slide onto a row and let go to pick it (press, hold, slide, let go; owner 2026-12-17). One capture listener per window.
+ */
+const down = new Set<number>();
+let tracking = false;
+function trackPointers() {
+  if (tracking || typeof window === 'undefined') return;
+  tracking = true;
+  window.addEventListener('pointerdown', (e) => down.add(e.pointerId), { capture: true, passive: true });
+  for (const t of ['pointerup', 'pointercancel'] as const) window.addEventListener(t, (e) => down.delete(e.pointerId), { capture: true, passive: true });
+}
+trackPointers();
+
+/** The menu row under a point, if it belongs to `root`. */
+export function rowUnder(root: Element | null, x: number, y: number): HTMLElement | null {
+  const el = document.elementFromPoint?.(x, y)?.closest<HTMLElement>('[data-menu-row]') ?? null;
+  return el && root?.contains(el) ? el : null;
+}
 
 export const boxOf = (el: Element): Box => {
   const r = el.getBoundingClientRect();
@@ -96,6 +117,80 @@ export function GlassMenu({
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
 
+  // Press, hold, slide, let go. The finger that opened the menu (still down) or one put down on it: a glass pill rides
+  // it from row to row (design/lens.ts), and letting go on a row picks that row. A tap is the same press and release.
+  // The row's own click is the keyboard's (Enter, Space); a pointer's pick is here.
+  const pickRef = useRef(onPick);
+  pickRef.current = onPick;
+  const hl = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const held = new Set(down);
+    const box = list.current;
+    const rowEls = () => [...(box?.querySelectorAll<HTMLElement>('[data-menu-row]') ?? [])];
+    const rects = (): Rect[] => {
+      const b = box?.getBoundingClientRect();
+      return rowEls().map((r) => {
+        const q = r.getBoundingClientRect();
+        return { x: q.left - (b?.left ?? 0) + 6, y: q.top - (b?.top ?? 0), w: q.width - 12, h: q.height };
+      });
+    };
+    const lens: Lens | null = hl.current ? createLens({ lens: hl.current, rects, radius: 12, grow: [8, 6], magnify: 1, reduced: () => matchMedia('(prefers-reduced-motion: reduce)').matches }) : null;
+    lens?.snap(-1);
+    let over = -1;
+    const at = (e: PointerEvent) => {
+      // Where the finger is (a touch stays aimed at what it first pressed), else what the event names (no layout: tests).
+      const named = (e.target as Element | null)?.closest?.<HTMLElement>('[data-menu-row]') ?? null;
+      const row = typeof document.elementFromPoint === 'function' ? rowUnder(root.current, e.clientX, e.clientY) : named && root.current?.contains(named) ? named : null;
+      return row ? rowEls().indexOf(row) : -1;
+    };
+    const move = (e: PointerEvent) => {
+      if (!held.has(e.pointerId) || !live.current) return;
+      const i = at(e);
+      if (i !== over) {
+        if (i >= 0 && over < 0) {
+          lens?.snap(i);
+          lens?.press(i);
+        }
+        if (i < 0) lens?.snap(-1);
+        else haptics.selectionChanged();
+        over = i;
+      }
+      const b = box?.getBoundingClientRect();
+      if (i >= 0 && b) lens?.follow(e.clientX - b.left, e.clientY - b.top);
+    };
+    const start = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) return;
+      held.add(e.pointerId);
+      move(e);
+    };
+    const up = (e: PointerEvent) => {
+      if (!held.delete(e.pointerId)) return;
+      const i = at(e);
+      over = -1;
+      if (!live.current || i < 0) return lens?.snap(-1);
+      lens?.release(i);
+      const id = rowEls()[i]?.dataset.menuRow;
+      if (id === undefined) return;
+      haptics.selectionChanged();
+      pickRef.current(id);
+    };
+    const cancel = (e: PointerEvent) => {
+      if (held.delete(e.pointerId)) lens?.snap(-1);
+    };
+    window.addEventListener('pointerdown', start, { capture: true });
+    window.addEventListener('pointermove', move, { passive: true });
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancel);
+    return () => {
+      lens?.destroy();
+      window.removeEventListener('pointerdown', start, { capture: true });
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancel);
+    };
+  }, []);
+
   useLayoutEffect(() => {
     const first = root.current?.querySelector<HTMLElement>('[aria-checked="true"]') ?? root.current?.querySelector<HTMLElement>('[data-menu-row]');
     first?.focus({ preventScroll: true });
@@ -158,7 +253,8 @@ export function GlassMenu({
         className="vekt-glass-menu fixed z-50 overflow-hidden font-normal"
         style={{ '--menu-accent': accent, left, top, width: w, height: h, borderRadius, opacity, pointerEvents: present ? 'auto' : 'none' } as MotionStyle}
       >
-        <div role={kind === 'radio' ? 'radiogroup' : 'menu'} aria-label={label} style={{ width, paddingBlock: PAD }}>
+        <div ref={list} role={kind === 'radio' ? 'radiogroup' : 'menu'} aria-label={label} className="relative" style={{ width, paddingBlock: PAD }}>
+          <div ref={hl} aria-hidden="true" className="vekt-lens vekt-menu-lens" />
           {groups.map((g, gi) => {
             const gutter = g.some((it) => it.on);
             return (
@@ -197,7 +293,9 @@ function Row({ it, kind, gutter, i, onPick }: { it: GlassMenuItem; kind: 'radio'
       onPointerUp={lift}
       onPointerLeave={lift}
       onPointerCancel={lift}
-      onClick={() => {
+      onClick={(e) => {
+        // A pointer's pick is the menu's (on release, above); this is Enter and Space.
+        if (e.detail !== 0) return;
         haptics.selectionChanged();
         onPick(it.id);
       }}
