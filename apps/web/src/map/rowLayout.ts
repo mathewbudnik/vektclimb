@@ -309,3 +309,19 @@ export function zoomFor(runs: Run[], angle: number): number | null {
   for (let k = CLIMBS_K; k <= MAX_K; k += 0.05) if (fits(k, SMALL_D)) return k;
   return null;
 }
+
+/**
+ * The closest zoom at which every run of a zone, end marks included, still fits across `width` px (2026-12-18, audit
+ * row 11: on a 390 px phone a long zone opened at its row's zoom and its first and last marks fell off the screen).
+ * Infinity when there is nothing to fit. A row that has less room than it wants takes its smaller marks (layoutRows).
+ */
+export function zoomToFit(runs: Run[], angle: number, width: number): number {
+  const proj = project({ angle });
+  let span = 0;
+  for (const run of runs) {
+    const xs = screenSlots(run, proj, { x: 0, y: 0, k: 1 }).map((s) => s.at[0]);
+    if (xs.length > 1) span = Math.max(span, Math.max(...xs) - Math.min(...xs));
+  }
+  const ends = markWidth(bigD(MAX_K)) + 10;
+  return span > 0 ? Math.max(0, (width - ends) / span) : Infinity;
+}

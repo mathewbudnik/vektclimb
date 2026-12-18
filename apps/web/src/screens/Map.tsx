@@ -31,7 +31,7 @@ import { MapFirstHud } from '../map/MapFirstHud';
 import { SheetHost, useClimbTap } from '../mapfirst/SheetHost';
 import { MapFirstLayer, climbsFrom } from '../map/MapFirstLayer';
 import { layerRows, useMapLayers } from '../map/useMapLayers';
-import { GRADES_AT, rowRuns, zoomFor } from '../map/rowLayout';
+import { CLIMBS_K, GRADES_AT, rowRuns, zoomFor, zoomToFit } from '../map/rowLayout';
 import { GymSheet } from '../map/GymSheet';
 import { areaName } from '../map/areaName';
 import { logFromSearch, wallFromSearch, wallMayOpen, withoutWallParam, zoneFromSearch } from '../map/wallParam';
@@ -517,7 +517,8 @@ export function MapScreen() {
       let atLeast = 0;
       if (kind === 'wall') {
         const runs = rowRuns(payload.walls, climbsByWall(payload.climbs), o.painted, o.angle, (c) => !shown || shown.has(c.id)).filter((r) => r.wallId === key);
-        atLeast = Math.max(GRADES_AT, zoomFor(runs, o.angle) ?? GRADES_AT);
+        // As close as the row wants, but never so close that its end marks leave the screen (the frame below is 14 px in).
+        atLeast = Math.max(CLIMBS_K, Math.min(Math.max(GRADES_AT, zoomFor(runs, o.angle) ?? GRADES_AT), zoomToFit(runs, o.angle, o.size[0] - 28)));
         focusLanded.current = false;
         setFocusZone(key);
       } else setFocusZone(null);
