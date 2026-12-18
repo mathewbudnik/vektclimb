@@ -4,6 +4,7 @@ import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { installTouchFeedback } from './design/haptics';
+import { installGlassOption } from './design/glassOption';
 import { installGlassTilt } from './design/tilt';
 import { installAndroidBackButton } from './native/backButton';
 import { armSplashFallback, hideSplash } from './native/feel';
@@ -19,6 +20,8 @@ armSplashFallback();
 installTouchFeedback();
 // Glass controls, pills and menu rows tip toward the finger (design/tilt.ts, owner 2026-12-15).
 installGlassTilt();
+// The lens strength switch, `?glass=a|b` (design/glassOption.ts).
+installGlassOption();
 await installNativeShim();
 // A tapped notification opens its page (no-op on the web).
 void installNativePushTaps((url) => router.history.push(url)).catch(() => {});

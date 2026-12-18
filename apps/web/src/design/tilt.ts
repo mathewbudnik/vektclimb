@@ -38,11 +38,43 @@ export function tiltFor(x: number, y: number, w: number, h: number): { rx: numbe
   return { rx: round(-ny * MAX_TILT), ry: round(nx * MAX_TILT), perspective: Math.round(Math.min(600, Math.max(140, Math.max(w, h) * 2))) };
 }
 
+/** The most a pressed control stretches toward a dragging finger (a share of its size), and how far it follows it, px. */
+export const MAX_STRETCH = 0.1;
+export const MAX_FOLLOW = 6;
+
+/**
+ * The squish and stretch of a press that drags (2026-12-18, Apple's Liquid Glass buttons): the glass follows the finger a
+ * few px and stretches along the drag, thinning across it, as if pulled; let go and the same spring as the lean settles
+ * it. (dx, dy) is the finger's travel since the press, (w, h) the control's size.
+ */
+export function stretchFor(dx: number, dy: number, w: number, h: number): { tx: number; ty: number; sx: number; sy: number } {
+  const nx = Math.max(-1, Math.min(1, dx / Math.max(60, w)));
+  const ny = Math.max(-1, Math.min(1, dy / Math.max(60, h)));
+  const along = Math.abs(nx) >= Math.abs(ny);
+  const s = MAX_STRETCH * Math.max(Math.abs(nx), Math.abs(ny));
+  const r = (v: number) => Math.round(v * 1000) / 1000 || 0;
+  return { tx: r(nx * MAX_FOLLOW), ty: r(ny * MAX_FOLLOW), sx: r(along ? 1 + s : 1 - s / 2), sy: r(along ? 1 - s / 2 : 1 + s) };
+}
+
 let on: HTMLElement | null = null;
+let from: [number, number] = [0, 0];
+let size: [number, number] = [0, 0];
+
+const STRETCH_VARS = ['--st-tx', '--st-ty', '--st-sx', '--st-sy'] as const;
 
 function lift() {
+  if (on) for (const v of STRETCH_VARS) on.style.removeProperty(v);
   on?.removeAttribute('data-tilt');
   on = null;
+}
+
+function move(e: PointerEvent) {
+  if (!on) return;
+  const s = stretchFor(e.clientX - from[0], e.clientY - from[1], size[0], size[1]);
+  on.style.setProperty('--st-tx', `${s.tx}px`);
+  on.style.setProperty('--st-ty', `${s.ty}px`);
+  on.style.setProperty('--st-sx', `${s.sx}`);
+  on.style.setProperty('--st-sy', `${s.sy}`);
 }
 
 function down(e: PointerEvent) {
@@ -61,6 +93,8 @@ function down(e: PointerEvent) {
   el.style.setProperty('--tilt-p', `${t.perspective}px`);
   el.setAttribute('data-tilt', '');
   on = el;
+  from = [e.clientX, e.clientY];
+  size = [r.width, r.height];
 }
 
 let installed = false;
@@ -69,6 +103,7 @@ export function installGlassTilt(doc: Document = document): void {
   if (installed) return;
   installed = true;
   doc.addEventListener('pointerdown', down, { capture: true, passive: true });
+  doc.addEventListener('pointermove', move, { capture: true, passive: true });
   for (const type of ['pointerup', 'pointercancel', 'dragstart'] as const) doc.addEventListener(type, lift, { capture: true, passive: true });
   // A finger that slides off the control lets it go, as the press itself does (design/press.ts onPointerLeave).
   doc.addEventListener('pointerout', (e) => on && on.contains(e.target as Node) && !on.contains(e.relatedTarget as Node | null) && lift(), { capture: true, passive: true });

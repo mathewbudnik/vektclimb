@@ -1,7 +1,7 @@
 import { Navigate, Outlet, createRootRoute, createRoute, createRouter, lazyRouteComponent, redirect, useParams, useRouterState } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { MotionConfig } from 'motion/react';
-import { Suspense, lazy, memo, useEffect, useRef, type ComponentType, type LazyExoticComponent } from 'react';
+import { Suspense, lazy, memo, useEffect, useLayoutEffect, useRef, type ComponentType, type LazyExoticComponent } from 'react';
 import { SPRAY_LIST_PARAM_MAX, type FeedView } from '@vekt/shared';
 import { DitherDefs } from './design/Dither';
 import { whenIdle } from './design/idle';
@@ -178,6 +178,12 @@ function Shell() {
   // than through the outlet, so the map and its camera stay put while sheets open and close. Providers and gates stay.
   const mapFirst = mapFirstOn();
   const onMap = mapFirst && (pathname === '/' || sheetOf(pathname) !== null);
+  // The climber's liquid glass (design/glass.css, 2026-12-18) is scoped to `:root:not([data-setter])`: the setter side
+  // is being redesigned separately and keeps its look until then. On <html>, so portalled menus and sheets see it too.
+  const setter = isSetterPath(pathname);
+  useLayoutEffect(() => {
+    document.documentElement.toggleAttribute('data-setter', setter);
+  }, [setter]);
   // Hooks sit above the TV early return, so the TV check reads the path at mount: a wall display never preloads.
   useEffect(() => {
     const { pathname: atMount } = window.location;

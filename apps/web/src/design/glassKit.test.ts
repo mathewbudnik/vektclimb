@@ -1,7 +1,8 @@
 import { accentFor } from '@vekt/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { HOLD_MS, createPress, createSwallow, pressedAttr, pressScale, type PressState } from './press';
-import { MAX_TILT, tiltFor } from './tilt';
+import { MAX_FOLLOW, MAX_STRETCH, MAX_TILT, stretchFor, tiltFor } from './tilt';
+import { readGlassOption } from './glassOption';
 import { DETENT_FRACTION, detentOffset, snapDetent } from './sheetDetents';
 import { menuAccent, wallAccentOf } from './wallAccent';
 
@@ -192,5 +193,32 @@ describe('snapDetent', () => {
   it('full is at the top, small is lowest', () => {
     expect(detentOffset('full', vh)).toBe(0);
     expect(detentOffset('small', vh)).toBeCloseTo(vh * (DETENT_FRACTION.full - DETENT_FRACTION.small));
+  });
+});
+
+describe('stretchFor (a press that drags pulls the glass)', () => {
+  it('at rest it is flat and in place', () => {
+    expect(stretchFor(0, 0, 100, 44)).toEqual({ tx: 0, ty: 0, sx: 1, sy: 1 });
+  });
+  it('a sideways drag follows the finger, stretches along it and thins across it', () => {
+    const s = stretchFor(50, 0, 100, 44);
+    expect(s.tx).toBeGreaterThan(0);
+    expect(s.sx).toBeGreaterThan(1);
+    expect(s.sy).toBeLessThan(1);
+  });
+  it('never goes past its limits', () => {
+    const s = stretchFor(-900, 900, 44, 44);
+    expect(Math.abs(s.tx)).toBeLessThanOrEqual(MAX_FOLLOW);
+    expect(Math.abs(s.ty)).toBeLessThanOrEqual(MAX_FOLLOW);
+    expect(Math.max(s.sx, s.sy)).toBeLessThanOrEqual(1 + MAX_STRETCH);
+  });
+});
+
+describe('readGlassOption (?glass=a|b)', () => {
+  it('the link decides even with no storage, and anything else is a', () => {
+    expect(readGlassOption('?glass=b')).toBe('b');
+    expect(readGlassOption('?glass=a')).toBe('a');
+    expect(readGlassOption('?glass=x')).toBe('a');
+    expect(readGlassOption('')).toBe('a');
   });
 });
