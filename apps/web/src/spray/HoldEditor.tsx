@@ -5,7 +5,7 @@ import { checkHold, moveBy, pointInPolygon, ringAt, roundCoord, type PhotoSize, 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { GLASS_PILL, GlassBack, SprayFrame, SprayPill, sprayTextButton, useSprayGlass } from './glass';
 import { pill } from '../design/pill';
-import { Segmented } from '../design/Segmented';
+import { GlassSegmented as Segmented } from '../design/GlassSegmented';
 import { RemixIcon } from '../design/remixIcons';
 import { TEXT_BUTTON } from '../lists/styles';
 import { useMe } from '../session';

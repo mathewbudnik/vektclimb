@@ -25,7 +25,7 @@ import { GLASS_PILL, SprayFrame, SprayPill, sprayTextButton, useSprayGlass } fro
 import { Pick, Radio, SelectRow } from './glassRows';
 import { SheetRow } from '../design/sheetKit';
 import { SwitchRow, fieldInput, fieldLabel } from '../settings/rows';
-import { Segmented } from '../design/Segmented';
+import { GlassSegmented as Segmented } from '../design/GlassSegmented';
 import { pill } from '../design/pill';
 import { FIELD, TEXT_BUTTON } from '../lists/styles';
 import { useMe } from '../session';

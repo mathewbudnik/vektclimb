@@ -1,7 +1,7 @@
 // The map's Filters: a bottom sheet over the map, and the tool button that opens it.
 import { useEffect, useMemo, useRef } from 'react';
 import { STYLE_IDS, gradeLabelOf, holdName, type GymClimb, type StyleId } from '@vekt/shared';
-import { Segmented } from '../design/Segmented';
+import { GlassSegmented as Segmented } from '../design/GlassSegmented';
 import { skillLabel } from '../log/tags';
 import { ToolButton } from '../map/ToolButton';
 import { activeCount, cleared, filterClimbs, type ClimbFilter } from './climbFilter';

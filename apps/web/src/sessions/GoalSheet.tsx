@@ -2,7 +2,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { Weeks } from '@vekt/shared';
 import { useEffect, useRef, useState } from 'react';
-import { Segmented } from '../design/Segmented';
+import { GlassSegmented as Segmented } from '../design/GlassSegmented';
 import { nextMondayLabel, sheetHint } from './weekCopy';
 import { WEEKS_KEY, putGoal } from './useWeeks';
 

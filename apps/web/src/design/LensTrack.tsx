@@ -110,6 +110,8 @@ export function LensTrack<T>({
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || !track.current) return;
+    // The press is this row's: not the map's pan or a sheet's header drag.
+    e.stopPropagation();
     const t = track.current.getBoundingClientRect();
     const at = (x: number, y: number) => nearestItem(rects(), x - t.left, y - t.top);
     const start = at(e.clientX, e.clientY);

@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { browseKey, gradeLabelOf, gymInfo, isGymSlug, type SprayLeaderboard, type SprayLeaderboardPeriod, type SprayWallListItem } from '@vekt/shared';
 import { useState, type ReactNode } from 'react';
 import { SprayFrame, sprayTextButton, useSprayGlass } from './glass';
-import { Segmented } from '../design/Segmented';
+import { GlassSegmented as Segmented } from '../design/GlassSegmented';
 import { AvatarChip, SheetRows } from '../design/sheetKit';
 import { GlassClimbRow } from './ProblemBrowser';
 import { pill } from '../design/pill';
