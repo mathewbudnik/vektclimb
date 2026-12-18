@@ -51,17 +51,20 @@ export function heatBox(payload: GymPayload): [number, number, number, number] {
 }
 
 /** Traffic's contrast (owner 2026-12-16: "exaggerate the zones that are quite popular... some of the other zones we don't really
- * have to show as much"): a stretch under a quarter of the busiest stretch's sends shows nothing; above that it starts faint
- * (FAINT) and rises steeply, so the few busiest stretches carry the map and middling ones stay a light print. */
+ * have to show as much"; 2026-12-18: "I don't want the whole gym glowing", only the hotspots): a stretch under a quarter of
+ * the busiest stretch's sends shows nothing, and nor does one that is not in the busiest HOT_SHARE of the gym's climbs, so a
+ * week when every wall is busy still shows only where it is busiest. Above that cut it rises from nothing, steeply, so the
+ * few busiest stretches carry the map and nothing prints as stray specks on a quiet wall. `r` is the stretch's sends over the busiest's, `cut` the cut on that scale. */
 export const QUIET = 0.25;
-const FAINT = 0.14;
+export const HOT_SHARE = 0.2;
 // No floor in sends: live Silver Street had five sends in a week (2026-12-16) and a 2-send floor hid all of them.
-export const trafficCurve = (r: number): number => (r <= QUIET ? 0 : FAINT + (1 - FAINT) * ((Math.min(1, r) - QUIET) / (1 - QUIET)) ** 1.8);
+export const trafficCurve = (r: number, cut = QUIET): number =>
+  r >= 1 ? 1 : r <= cut ? 0 : ((r - cut) / (1 - cut)) ** 1.8;
 
 /**
  * Each graded climb's heat, 0 to 1: its raw weight averaged with its two neighbours each side on the wall, then rescaled so the
  * hottest is 1 (lab round2.ts stretchHeat). `raw` is the climb's weight before smoothing. With `contrast` (Traffic, where raw is
- * sends) the rescale goes through `trafficCurve`; climbs left at 0 are left out.
+ * sends) the rescale goes through `trafficCurve`, cut to the hotspots; climbs left at 0 are left out.
  * Empty when nothing is above 0.
  */
 export function stretchHeat(payload: GymPayload, raw: (c: GymClimb) => number, contrast: boolean): Map<string, number> {
@@ -83,8 +86,11 @@ export function stretchHeat(payload: GymPayload, raw: (c: GymClimb) => number, c
   }
   const top = Math.max(0, ...out.values());
   if (top <= 0) return new Map();
+  // Traffic's cut: a quarter of the busiest, or where the busiest HOT_SHARE of climbs starts, whichever is higher.
+  const sorted = [...out.values()].sort((a, b) => b - a);
+  const cut = Math.max(QUIET, (sorted[Math.floor(sorted.length * HOT_SHARE)] ?? 0) / top);
   for (const [k, v] of out) {
-    const h = contrast ? trafficCurve(v / top) : Math.min(1, v / top);
+    const h = contrast ? trafficCurve(v / top, cut) : Math.min(1, v / top);
     if (h > 0) out.set(k, h);
     else out.delete(k);
   }
