@@ -169,6 +169,13 @@ describe('createHoldMenu', () => {
     expect(deps.onPick).not.toHaveBeenCalled();
   });
 
+  it('not known yet whether they can log: no menu and no wrong "Sign in", and a short press is still a tap', () => {
+    const m = make({ canLog: null });
+    expect(open(m)).toBeUndefined();
+    expect(deps.onBlocked).not.toHaveBeenCalled();
+    expect(state.menu).toBeNull();
+  });
+
   it('a climb the map no longer has opens nothing', () => {
     const m = make({ climbOf: () => null });
     open(m);

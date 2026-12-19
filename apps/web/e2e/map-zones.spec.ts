@@ -394,6 +394,20 @@ test.describe('switch on: climbs in one row', () => {
       await expect(page.locator('[data-log-bar="note"]')).toBeVisible();
     });
 
+  test('while the account has not loaded, a 300 ms press opens the climb and never says to sign in', async ({ page }) => {
+    await page.clock.install();
+    await serveGameOff(page);
+    await page.route('**/api/me?gym=*', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
+    await zoomToRows(page);
+    const [mark] = await clearMarks(page);
+    await page.mouse.move(mark!.x, mark!.y);
+    await page.mouse.down();
+    await page.clock.fastForward(300);
+    await page.mouse.up();
+    await expect(page.locator('[data-sheet="climb"]')).toBeVisible();
+    await expect(page.locator('[data-log-bar]')).toHaveCount(0);
+  });
+
   test('a gym switch while the bar is up never leaves the dock away', async ({ page }) => {
     await serveGameOff(page);
     // No walls for Memorial here: the map gives way to its "no walls" panel, which takes the bar off mid-show.

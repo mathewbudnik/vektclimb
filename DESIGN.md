@@ -36,7 +36,7 @@ The one look every screen is built to, climber and setter, signed in and signed 
 - Text has two levels: `--fg` `#F2F2F3` and `--fg-muted` `#9A99A1`. No third grey.
 - The one main action is indigo: `--indigo` `#7C1FFF` with `--on-accent` white. In code that is `.vekt-cta` and, on the setter side, `.setter-fill` (`--setter-fill`). One per screen. No glow; the setter's fill has a short dark shadow only.
 - Wall colour (`--wall-accent-turquoise`, `-sky`, `-pearl`, via `design/wallAccent.ts`) goes on ticks, checkmarks, stars, the grabber and icons only. Never on a rim, a fill behind words, a heading or a chart.
-- Hold colours show only on `GradeChip` (`design/sheetKit.tsx`).
+- Hold colours show only on `GradeChip` (`design/sheetKit.tsx`), the climb marks on the map, and the dot of the quick log (`map/hold/LogDock.tsx`; owner, 2026-12-19).
 - Red `--red` is for rivals and errors.
 
 **Type**

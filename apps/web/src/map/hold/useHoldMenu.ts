@@ -27,7 +27,8 @@ export type HoldMenuDeps = {
   climbOf: (climbId: string, wallId: string) => MapLogClimb | null;
   /** Flash is only offered before the first try. */
   canFlash: (climbId: string) => boolean;
-  canLog: boolean;
+  /** Null: not known yet (the account has not loaded). A hold then does nothing, and a short press is still a tap. */
+  canLog: boolean | null;
   onPick: (action: PetalAction, climb: MapLogClimb) => void;
   /** The menu opened: get the location fix ready. */
   onOpen?: () => void;
@@ -77,6 +78,7 @@ export function createHoldMenu(deps: () => HoldMenuDeps) {
       const d = deps();
       const climb = d.climbOf(climbId, wallId);
       if (!climb) return;
+      if (d.canLog === null) return;
       if (!d.canLog) {
         d.onBlocked(climb);
         return false;
@@ -132,7 +134,7 @@ export function useHoldMenu(opts: {
   side: Side;
   climbOf: HoldMenuDeps['climbOf'];
   canFlash: HoldMenuDeps['canFlash'];
-  canLog: boolean;
+  canLog: HoldMenuDeps['canLog'];
   onPick: HoldMenuDeps['onPick'];
   onOpen?: () => void;
   onBlocked: HoldMenuDeps['onBlocked'];

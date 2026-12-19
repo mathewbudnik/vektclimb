@@ -414,7 +414,7 @@ export function MapScreen() {
     side: sideOf(petalSide),
     climbOf,
     canFlash: (id) => mapLog.triesOf(id) === 0,
-    canLog: userId !== null,
+    canLog: me.data === undefined ? null : userId !== null,
     onPick: (action, climb) => (action === 'try' ? mapLog.logTry(climb) : mapLog.logSend(climb, action === 'flash')),
     onOpen: mapLog.warm,
     // Signed out or profile unfinished: a send is blocked with the sign-in note on the bar, nothing is logged.
