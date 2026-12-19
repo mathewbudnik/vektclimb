@@ -99,7 +99,7 @@
   --gk-sheet-lift: var(--elev-3), inset 0 1px 0 rgb(255 255 255 / 0.3);
   --gk-grabber: rgb(255 255 255 / 0.25);
   --gk-icon: #C9C8CE;
-  --poster-wash: #4A1FC4;
+  --poster-wash: #1A0B3D; /* the app icon's aubergine: the halftone photos fade into it (owner 2026-12-18: the pink look) */
   --yours-tint: color-mix(in srgb, var(--indigo) 16%, var(--bg));
   --bar: #B38BFF;
   --ink-yours-text: #B38BFF;
@@ -545,7 +545,7 @@ svg[data-crest],
   .vekt-photo[data-photo='hand-edge'] > i { background-image: url(/halftone/hand-edge-dark.jpg); }
   .vekt-photo[data-photo='hand-sloper'] > i { background-image: url(/halftone/hand-sloper-dark.jpg); }
   .vekt-photo[data-photo='gym-reach'] > i { background-image: url(/halftone/gym-reach-dark.jpg); }
-  /* The pictures are printed in indigo. In the Momentum accents the same dots are laid over the accent's own wash:
+  /* The pictures are printed in magenta. In the Momentum accents the same dots are laid over the accent's own wash:
      grey, lifted so the paper reads as the wash, then multiplied onto it. */
   :root[data-accent] .vekt-photo > i { filter: grayscale(1) brightness(3.2); mix-blend-mode: multiply; }
   /* A header photo fades into the page; the poster's fades into its wash, where the white text sits. */

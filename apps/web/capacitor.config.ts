@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
-// Launch-screen indigo: the middle of the icon's background gradient (#8A2BFF -> #5200C2).
-const INDIGO = '#6E16E0';
+// Behind the launch picture: the app icon's aubergine (tools/render-icons.mjs).
+const AUBERGINE = '#1A0B3D';
 
 // Only `npm run android:local` sets CAP_ANDROID_LOCAL: it lets the emulator reach the host machine over plain http.
 // An env var like VITE_API_BASE never turns cleartext on by itself.
@@ -24,7 +24,7 @@ const config: CapacitorConfig = {
       resize: 'body',
     },
     SplashScreen: {
-      backgroundColor: INDIGO,
+      backgroundColor: AUBERGINE,
       // main.tsx hides it once the app has rendered (native/feel.ts hideSplash), so a cold start never shows white.
       launchAutoHide: false,
       launchShowDuration: 500,
