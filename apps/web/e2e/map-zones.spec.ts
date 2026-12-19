@@ -228,7 +228,7 @@ test.describe('switch on: climbs in one row', () => {
     return best.id;
   }
 
-  test('after a flick the dock steps away and the bar sits where it was; when the bar goes, the dock is back', async ({ page }) => {
+  test('after a flick the dock turns into the log, in its place; Undo turns it back', async ({ page }) => {
     await serveGameOff(page);
     await zoomToRows(page);
     await flickSend(page);
@@ -238,11 +238,76 @@ test.describe('switch on: climbs in one row', () => {
     // The dock takes no taps while the bar is in its place, and the bar's foot is the dock's: 20 px off the bottom.
     await expect(page.locator('[data-dock-bar]')).toHaveCSS('pointer-events', 'none');
     await expect.poll(async () => { const b = (await bar.boundingBox())!; return Math.round(page.viewportSize()!.height - (b.y + b.height)); }).toBe(20);
+    // Its words are inside its pills, where they can be read.
+    for (const at of ['[data-log-bar-title]', '[data-log-bar-sub]'])
+      await expect.poll(async () => { const [b, w] = [(await bar.boundingBox())!, (await page.locator(at).boundingBox())!]; return w.width > 0 && w.y >= b.y && w.y + w.height <= b.y + b.height; }).toBe(true);
     await page.locator('[data-log-undo]').click();
     await expect(bar).toHaveCount(0);
     await expect(page.locator('[data-dock-bar][data-dock-away]')).toHaveCount(0);
     await expect(page.locator('[data-dock-bar]')).toHaveCSS('opacity', '1');
     await expect(page.locator('[data-dock-bar]')).not.toHaveCSS('pointer-events', 'none');
+  });
+
+  /** Drags the log down by `dy` px in `steps` moves, `gap` ms apart, from inside the page: a mouse is slower than a thumb. */
+  const flickLog = (page: Page, dy: number, steps: number, gap: number) =>
+    page.evaluate(
+      async ([dy, steps, gap]) => {
+        Element.prototype.setPointerCapture = () => {}; // a made-up pointer cannot be captured
+        const el = document.querySelector('[data-log-details]')!;
+        const r = el.getBoundingClientRect();
+        const ev = (type: string, y: number) => el.dispatchEvent(new PointerEvent(type, { pointerId: 9, pointerType: 'touch', isPrimary: true, clientX: r.x + 40, clientY: r.y + 25 + y, bubbles: true, cancelable: true, button: 0 }));
+        ev('pointerdown', 0);
+        for (let i = 1; i <= steps!; i++) {
+          await new Promise((done) => setTimeout(done, gap));
+          ev('pointermove', (dy! * i) / steps!);
+        }
+        ev('pointerup', dy!);
+      },
+      [dy, steps, gap] as const,
+    );
+
+  test('a nudge on the log springs back; a flick down keeps the send, posts it and gives the dock back', async ({ page }) => {
+    await serveGameOff(page);
+    const posts: string[] = [];
+    page.on('request', (r) => {
+      if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/log') posts.push(r.url());
+    });
+    await zoomToRows(page);
+    await flickSend(page);
+    const log = page.locator('[data-log-bar="send"]');
+    await expect(log).toBeVisible();
+    await flickLog(page, 18, 6, 30);
+    await page.waitForTimeout(300);
+    await expect(log).toBeVisible();
+    expect(posts).toHaveLength(0);
+    await flickLog(page, 32, 4, 8);
+    await expect(log).toHaveCount(0);
+    await expect.poll(() => posts.length).toBe(1);
+    await expect(page.locator('[data-sent-climb]')).toHaveCount(1);
+    await expect(page.locator('[data-log-dock]')).toHaveCount(0);
+    await expect(page.locator('[data-dock-bar][data-dock-away]')).toHaveCount(0);
+  });
+
+  test('the log starts and ends on the dock’s own pills, to the pixel', async ({ page }) => {
+    await serveGameOff(page);
+    await zoomToRows(page);
+    const pills = () => page.evaluate(() => [...document.querySelectorAll('[data-dock-bar] button')].map((e) => e.getBoundingClientRect()).map((r) => [r.x, r.y, r.width, r.height]));
+    const dock = await pills();
+    await flickSend(page);
+    await expect(page.locator('[data-log-undo]')).toBeVisible();
+    // The last frame the log is drawn in, as Undo turns it back.
+    const last = await page.evaluate(async () => {
+      let at: number[][] = [];
+      document.querySelector<HTMLElement>('[data-log-undo]')!.click();
+      for (;;) {
+        await new Promise((done) => requestAnimationFrame(done));
+        const log = document.querySelector('[data-log-dock]');
+        if (!log) return at;
+        at = [...log.children].map((e) => e.getBoundingClientRect()).map((r) => [r.x, r.y, r.width, r.height]);
+      }
+    });
+    expect(last).toHaveLength(2);
+    last.forEach((r, i) => r.forEach((v, k) => expect(Math.abs(v - dock[i]![k]!)).toBeLessThan(1)));
   });
 
   test('"Add details" on the bar opens the climb sheet at its rating', async ({ page }) => {
@@ -263,7 +328,7 @@ test.describe('switch on: climbs in one row', () => {
     const pill = page.locator('[data-queue-pill]');
     await expect(pill).toHaveText('1 send waiting to sync', { timeout: 12_000 });
     // The bar says so plainly (the pill says why), and the pill rises with the bar, 10 px clear of it.
-    await expect(page.locator('[data-log-bar-sub]')).toHaveText('Saved on this phone. Not synced yet.');
+    await expect(page.locator('[data-log-bar-sub]')).toHaveText('On this phone, not synced yet');
     const gap = async () => {
       const [p, b] = [await pill.boundingBox(), await page.locator('[data-log-bar]').boundingBox()];
       return p && b ? Math.round(b.y - (p.y + p.height)) : null;

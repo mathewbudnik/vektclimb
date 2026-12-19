@@ -73,7 +73,19 @@ Measured headless at 390 x 844 and 1280 x 800 before any change.
 - Rule 3: the petal menu now floats over an open sheet (z 45, above sheets' 40, under glass menus' 50) and its veil
   dims and blurs the sheet with the map, like an iOS context menu. No push-back while it is open: the grade core sits on
   the held chip, and scaling the map would slide the chip out from under it.
-- Not done: the log bar's exit is still a tween; the thresholds need a real thumb on a phone.
+- Not done: the thresholds need a real thumb on a phone.
+
+## The log bar (2026-12-19)
+
+The owner picked "the dock" from four clickable options (today, a flickable bar, the dock, from the climb). On the
+map-first map there is no separate bar any more: Map layers stretches into "Sent V4" and You turns into Undo, then both
+turn back (`map/hold/LogDock.tsx`; the dock's faces are shared in `map/dockFaces.tsx`).
+
+- Rule 1: widths, height and the cross-fade are springs, so a log made while it turns back turns it round from there.
+- Rule 2: a flick or a 50 px drag down puts it away. That keeps the send and gives up Undo. A nudge springs back.
+- With a sheet open or the map moving there is no dock to grow from, so it rises from the foot of the screen.
+  On a phone an open sheet covers it, Undo included, as it covered the bar before (open follow-up).
+- The old design keeps its bar (`map/hold/LogBar.tsx`). Not tried with a real thumb on a phone.
 
 ## Check
 
