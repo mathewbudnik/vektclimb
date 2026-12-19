@@ -1,41 +1,42 @@
-// The Traffic heat (owner's pick C2, 2026-12-18, after two rounds of mock-ups): a band on the floor at the foot of each
-// wall's climbing face, never behind the wall. It runs along the wall with the climbs (a busy climb warms its outline
-// `spreadOf` each way, so busy neighbours run together into one band) and reaches further out where the wall is busier:
-// 14 units off a quiet stretch, 90 off the busiest. The Arch, which people stand under, gets a round patch round each
-// climb instead, kept inside its floor zone.
+// The Traffic heat (owner's pick C2, 2026-12-18, then "no hard cuts on the walls, it should naturally blend around walls"):
+// heat on the floor, hottest at the foot of each wall's climbing face, spreading out across the floor and round the walls.
+//
+// It spreads the way a person would walk. Every point of a climbing face starts with some reach (`reachOf` its heat), and the
+// heat at a floor point is what is left of that reach after the shortest walk there (spreadHeat). Walls cannot be walked
+// through, so a busy band stops at the next wall and the closed gaps behind walls (inside Hummingbird, inside Geo) stay dark.
+// What is left falls by at most a set amount with each step, so open floor never has a hard edge: heat turns a corner, runs on
+// from one wall to the next and rounds a wall's free end by fading. Steps behind a wall's back cost BEHIND times as much,
+// so heat that turns round a free end is gone soon after. The Arch, which people stand under, is warmed from
+// each climb's own spot, and steps outside its floor zone cost the same extra.
 //
 // Which face climbs (climbingSides). Nearly every wall is a panel about 4 units thick: two long sides joined by short end
 // caps. The side its floor zone (wall.zone, Plastic's padded fall zone) lies in front of climbs, the whole side, round its
 // bends too. A panel with no zone (Hummingbird 7, Comp Wall 13) climbs on the side its climbs are pinned to, and on the side
 // facing the middle of the gym when that is a tie. A thicker block (Pearl's halves) climbs on the edges its zone lies in
 // front of and the edges facing the same way.
-//
-// Nothing behind a wall. A stretch of band lights only the floor on the outer side of its own edge, and past the end of its
-// climbing side it rounds off, fading to nothing along the line of the wall, so it never curls round a free end onto the
-// back (runHeat). On top of that a floor point
-// loses the heat where the back of a panel is nearer to it than any climbing face, and takes no heat from a face it cannot
-// see past a climbing face (floorGuard): a busy band that reaches another wall stops there, a band does not reach round a
-// bend of its own wall into a corner the face beyond hides, and the closed gaps behind the walls (inside Hummingbird,
-// inside Geo) stay dark.
 import { wallParts, type Part } from '@vekt/geometry';
 import type { Pt } from './model';
 
 /** A climb of heat `w` warms its wall this far each way along the outline (plan units): the busiest stretches reach furthest. */
 export const spreadOf = (w: number) => 16 + 40 * w ** 1.5;
-/** The outline is cut into pieces no longer than this; the heat is straight-line between their ends. */
-const PIECE = 6;
-/** How far out from the wall a stretch of heat `h` reaches: a third of a wall height when quiet, over two wall heights at the busiest (walls are 40 tall). */
-export const reachOf = (h: number) => 14 + 76 * h;
-/** How the floor fades out from the wall: full at the face, nothing at `reach`. */
-export const falloff = (d: number, reach: number) => (d >= reach ? 0 : (1 - d / reach) ** 1.2);
-/** How far the Arch's round patch reaches round a climb of heat `w`. */
-export const archReachOf = (w: number) => 24 + 70 * w;
-/** The Arch's patch fades out over this many units inside its zone's edge, and is nothing past it. */
-const ZONE_FADE = 8;
-/** Behind a panel the heat goes to nothing over this many units past the line where the back and a climbing face are equally near. */
-const GUARD_FADE = 3;
-/** Two walls' climbing faces whose ends are this close are set end to end: the band turns the corner from one to the other. */
-const JOIN = 8;
+/** How far the busiest stretch's heat walks (plan units): over two wall heights (walls are 40 tall). */
+export const REACH = 90;
+/** How the heat falls off over that walk; `reachOf` is its inverse, so a stretch of heat `h` is exactly `h` hot at its foot. */
+const FALL = 1.2;
+/** How far out from the wall a stretch of heat `h` reaches. */
+export const reachOf = (h: number) => REACH * h ** (1 / FALL);
+/** The heat where `left` of the reach is left. */
+export const heatAt = (left: number) => (left <= 0 ? 0 : Math.min(1, left / REACH) ** FALL);
+/** A step behind a wall's back, or outside the Arch's floor zone, uses up this many times its length. */
+const BEHIND = 2.5;
+/** An Arch climb pinned nearer than this to its zone's edge warms the floor less, down to nothing at the edge. */
+const ZONE_EDGE = 8;
+/** The floor grid the heat spreads over (plan units). */
+const CELL = 2;
+/** A climbing face warms the grid points this near it directly; the rest are reached by walking. */
+const SEED = 3;
+/** Two walls' outlines this close are shut: no heat walks through the crack between them. */
+const CRACK = 4;
 /** A panel's end caps are at most this long, and its two sides at most this far apart (Silver Street's are 3 to 8). */
 const CAP = 10;
 const DEPTH = 10;
@@ -175,7 +176,7 @@ function chainsOf(ring: Edge[], on: boolean[]): Chain[] {
   return chains;
 }
 
-/** The faces of a wall that climb, and the backs of its panels (their other side). The Arch's ribs have neither. */
+/** The faces of a wall that climb, and its backs (a panel's other side, a block's edges that do not climb). The Arch's ribs have neither. */
 export function climbingSides(wall: Wall, pins: Pt[], middle: Pt): { climbs: Chain[]; backs: Chain[] } {
   const climbs: Chain[] = [];
   const backs: Chain[] = [];
@@ -187,18 +188,14 @@ export function climbingSides(wall: Wall, pins: Pt[], middle: Pt): { climbs: Cha
       const k = climbingSide(sides, wall.zone, pins, middle);
       climbs.push({ edges: sides[k], closed: false });
       backs.push({ edges: sides[1 - k]!, closed: false });
-    } else climbs.push(...chainsOf(ring, blockClimbs(ring, wall.zone, pins, middle)));
+    } else {
+      const on = blockClimbs(ring, wall.zone, pins, middle);
+      climbs.push(...chainsOf(ring, on));
+      if (on.some(Boolean)) backs.push(...chainsOf(ring, on.map((c) => !c)).filter((c) => !c.closed));
+    }
   }
   return { climbs, backs };
 }
-
-/**
- * A piece of a climbing face and its heat at each end. What meets it at each end: `bend` with the next edge's outward normal
- * where the face turns, `piece` where the next piece of the same edge goes on, `end` where the climbing side ends. `zone`
- * marks one of the Arch's climbs, a point whose heat is a round patch inside that zone.
- */
-export type RunEnd = { kind: 'bend'; n: Pt } | { kind: 'piece' } | { kind: 'end' };
-export type HeatRun = { a: Pt; b: Pt; ha: number; hb: number; n: Pt; ea: RunEnd; eb: RunEnd; zone?: Pt[] };
 
 /** The outline heat at `p` from the wall's climbs: the hottest climb's, eased off with the straight-line distance to it. */
 function alongHeat(spots: WallSpot[], p: Pt): number {
@@ -211,219 +208,150 @@ function alongHeat(spots: WallSpot[], p: Pt): number {
   return h;
 }
 
-const PIECE_END: RunEnd = { kind: 'piece' };
-const CHAIN_END: RunEnd = { kind: 'end' };
-const endOf = (n: Pt | null): RunEnd => (n ? { kind: 'bend', n } : CHAIN_END);
+/** The wall outlines standing on the floor. The Arch's ribs are overhead: people walk under them. */
+const blocksOf = (walls: Wall[]): Edge[][] => walls.flatMap((w) => wallParts(w).flatMap((p) => (p.kind === 'block' ? [ringOf(p.poly)] : [])));
+
+/** Short lines shutting the cracks between outlines that (nearly) touch, such as walls set end to end. */
+function cracks(rings: Edge[][]): [Pt, Pt][] {
+  const out: [Pt, Pt][] = [];
+  rings.forEach((ring, i) => {
+    for (const { a: p } of ring)
+      rings.forEach((other, j) => {
+        if (i === j) return;
+        for (const e of other) {
+          const { d, t } = segDist(p, e.a, e.b);
+          if (d > 0 && d <= CRACK) out.push([p, [e.a[0] + t * (e.b[0] - e.a[0]), e.a[1] + t * (e.b[1] - e.a[1])]]);
+        }
+      });
+  });
+  return out;
+}
 
 /**
- * The runs along a wall's climbing faces that carry heat, from this wall's climbs (`spots`). `joined` gives the outward
- * normal of another wall's climbing face that starts where this one ends (walls set end to end, like Hummingbird's), so
- * the band turns the corner between them as it does round a bend of one wall.
+ * Whether a floor point is behind a wall: on the outer side of its back (past its ends too, beyond the line of the wall),
+ * and nearer to it than to any climbing face it stands in front of. Asked for every point the heat reaches, so it keeps to
+ * plain numbers.
  */
-export function faceRuns(chains: Chain[], spots: WallSpot[], joined: (p: Pt) => Pt | null = () => null): HeatRun[] {
-  const runs: HeatRun[] = [];
-  for (const { edges, closed } of chains)
-    edges.forEach((e, k) => {
-      const before = k > 0 ? edges[k - 1]! : closed ? edges[edges.length - 1]! : null;
-      const after = k < edges.length - 1 ? edges[k + 1]! : closed ? edges[0]! : null;
-      const m = Math.max(1, Math.ceil(lenOf(e) / PIECE));
-      const pts = Array.from({ length: m + 1 }, (_, j): Pt => [e.a[0] + ((e.b[0] - e.a[0]) * j) / m, e.a[1] + ((e.b[1] - e.a[1]) * j) / m]);
-      const hs = pts.map((p) => alongHeat(spots, p));
-      for (let j = 0; j < m; j++) {
-        if (hs[j]! <= 0.01 && hs[j + 1]! <= 0.01) continue;
-        const ea = j > 0 ? PIECE_END : endOf(before?.n ?? joined(e.a));
-        const eb = j < m - 1 ? PIECE_END : endOf(after?.n ?? joined(e.b));
-        runs.push({ a: pts[j]!, b: pts[j + 1]!, ha: hs[j]!, hb: hs[j + 1]!, n: e.n, ea, eb });
+function behindOf(fronts: Edge[], backs: Edge[][]): (p: Pt) => boolean {
+  // Squared distance from p to the edge, below 0 when p is not on its outer side.
+  const near = ([x, y]: Pt, { a, b, n }: Edge) => {
+    const rx = x - a[0];
+    const ry = y - a[1];
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const t = Math.max(0, Math.min(1, (rx * dx + ry * dy) / (dx * dx + dy * dy)));
+    const d2 = (rx - t * dx) ** 2 + (ry - t * dy) ** 2;
+    return rx * n[0] + ry * n[1] > 0 ? d2 : -d2;
+  };
+  return (p) => {
+    let back = REACH * REACH;
+    let found = false;
+    for (const edges of backs) {
+      let best = Infinity;
+      for (const e of edges) {
+        const d = near(p, e);
+        // At a corner between two edges the point counts as outside when it is outside either.
+        if (Math.abs(d) < Math.abs(best) - 1e-6 || (d > 0 && best < 0 && d < 1e-6 - best)) best = d;
       }
-    });
-  return runs;
+      if (best > 0 && best < back) {
+        back = best;
+        found = true;
+      }
+    }
+    if (!found) return false;
+    for (const e of fronts) {
+      const d = near(p, e);
+      if (d > 0 && d < back) return false;
+    }
+    return true;
+  };
+}
+
+type Seed = { p: Pt; left: number };
+type Grid = { x0: number; y0: number; nx: number; ny: number };
+
+/**
+ * Walks the heat out over the floor grid from its seeds and returns the reach left at each grid point: the most any seed can
+ * bring there by the shortest walk round the walls, each step costing `cost(p)` times its length. Best first, like Dijkstra,
+ * but each point is worked out from both its neighbours across and along (the fast marching method), so the heat spreads
+ * in circles and not in the grid's diamonds.
+ */
+function spreadHeat({ x0, y0, nx, ny }: Grid, seeds: Seed[], lines: [Pt, Pt][], cost: (p: Pt) => number): Float32Array {
+  // Steps a wall stands across: bit 1 from a point to the next along x, bit 2 to the next along y.
+  const shut = new Uint8Array(nx * ny);
+  for (const [a, b] of lines) {
+    const p: Pt = [(a[0] - x0) / CELL, (a[1] - y0) / CELL];
+    const q: Pt = [(b[0] - x0) / CELL, (b[1] - y0) / CELL];
+    for (const [u, v, bit] of [
+      [0, 1, 1],
+      [1, 0, 2],
+    ] as const) {
+      const [lo, hi] = p[v] < q[v] ? [p, q] : [q, p];
+      for (let k = Math.ceil(lo[v]); k < hi[v]; k++) {
+        const m = Math.floor(lo[u] + ((k - lo[v]) / (hi[v] - lo[v])) * (hi[u] - lo[u]));
+        const [i, j] = bit === 1 ? [m, k] : [k, m];
+        shut[j * nx + i]! |= bit;
+      }
+    }
+  }
+  const left = new Float32Array(nx * ny);
+  const done = new Uint8Array(nx * ny);
+  // A heap of grid points, the most reach left on top; a point is pushed again whenever it gets more.
+  const heap: [number, number][] = [];
+  const push = (v: number, k: number) => {
+    let i = heap.length;
+    heap.push([v, k]);
+    while (i > 0 && heap[(i - 1) >> 1]![0] < v) {
+      heap[i] = heap[(i - 1) >> 1]!;
+      i = (i - 1) >> 1;
+    }
+    heap[i] = [v, k];
+  };
+  const pop = (): number => {
+    const top = heap[0]![1];
+    const last = heap.pop()!;
+    const n = heap.length;
+    let i = 0;
+    for (let c = 1; c < n; c = 2 * i + 1) {
+      if (c + 1 < n && heap[c + 1]![0] > heap[c]![0]) c++;
+      if (heap[c]![0] <= last[0]) break;
+      heap[i] = heap[c]!;
+      i = c;
+    }
+    if (n > 0) heap[i] = last;
+    return top;
+  };
+  const raise = (k: number, v: number) => {
+    if (v > left[k]!) push((left[k] = v), k);
+  };
+  for (const { p, left: v } of seeds) raise(Math.round((p[1] - y0) / CELL) * nx + Math.round((p[0] - x0) / CELL), v);
+  const costs = new Float32Array(nx * ny);
+  const from = (k: number, open: boolean) => (open && done[k] ? left[k]! : 0);
+  const visit = (k: number) => {
+    if (done[k]) return;
+    const x = Math.max(from(k - 1, !(shut[k - 1]! & 1)), from(k + 1, !(shut[k]! & 1)));
+    const y = Math.max(from(k - nx, !(shut[k - nx]! & 2)), from(k + nx, !(shut[k]! & 2)));
+    const c = CELL * (costs[k]! ||= cost([x0 + (k % nx) * CELL, y0 + Math.floor(k / nx) * CELL]));
+    raise(k, Math.abs(x - y) >= c ? Math.max(x, y) - c : (x + y - Math.sqrt(2 * c * c - (x - y) ** 2)) / 2);
+  };
+  while (heap.length > 0) {
+    const k = pop();
+    if (done[k]) continue;
+    done[k] = 1;
+    const i = k % nx;
+    const j = Math.floor(k / nx);
+    if (i < 1 || j < 1 || i > nx - 2 || j > ny - 2) continue;
+    if (i > 1 && !(shut[k - 1]! & 1)) visit(k - 1);
+    if (i < nx - 2 && !(shut[k]! & 1)) visit(k + 1);
+    if (j > 1 && !(shut[k - nx]! & 2)) visit(k - nx);
+    if (j < ny - 2 && !(shut[k]! & 2)) visit(k + nx);
+  }
+  return left;
 }
 
 const toEdge = (p: Pt, poly: Pt[]) => Math.min(...poly.map((a, i) => segDist(p, a, poly[(i + 1) % poly.length]!).d));
 
-/** The heat of one run at floor point `p`: its heat at the nearest point, faded with the distance out. Only on its own outer side. */
-export function runHeat(r: HeatRun, p: Pt): number {
-  if (r.zone) {
-    if (!inPoly(p, r.zone)) return 0;
-    const d = Math.hypot(p[0] - r.a[0], p[1] - r.a[1]);
-    return r.ha * falloff(d, archReachOf(r.ha)) * Math.min(1, toEdge(p, r.zone) / ZONE_FADE);
-  }
-  const rel: Pt = [p[0] - r.a[0], p[1] - r.a[1]];
-  const dx = r.b[0] - r.a[0];
-  const dy = r.b[1] - r.a[1];
-  const len = Math.hypot(dx, dy);
-  const t = len === 0 ? 0 : dot(rel, [dx, dy]) / (len * len);
-  const past = t < 0 ? r.ea : t > 1 ? r.eb : null;
-  if (!past) {
-    // Alongside the run: only the floor on its own outer side.
-    if (dot(rel, r.n) < -0.5) return 0;
-    const h = r.ha + (r.hb - r.ha) * t;
-    return h * falloff(Math.hypot(rel[0] - t * dx, rel[1] - t * dy), reachOf(h));
-  }
-  // Past an end of the run. The next piece of the same edge takes over there. Round a bend of the face, all of the corner
-  // between the two faces' outward normals (a sharp corner turns past a right angle, so some of it lies past the line of
-  // this edge). Anywhere else, and past the end of the climbing side, the heat rounds off: full straight out from the face,
-  // nothing along the line of the wall, so it never curls round onto the back; at a bend never behind the next face either.
-  if (past.kind === 'piece') return 0;
-  const at = t < 0 ? r.a : r.b;
-  const h = t < 0 ? r.ha : r.hb;
-  const d: Pt = [p[0] - at[0], p[1] - at[1]];
-  const dist = Math.hypot(d[0], d[1]);
-  let round = dist === 0 ? 1 : Math.max(0, dot(d, r.n) / dist);
-  if (past.kind === 'bend') {
-    if (inCorner(r.n, past.n, d)) round = 1;
-    else if (dot(d, past.n) < -0.5) return 0;
-  }
-  return h * falloff(dist, reachOf(h)) * round;
-}
-
-const cross = (p: Pt, q: Pt) => p[0] * q[1] - p[1] * q[0];
-/** Whether the way `d` lies between the two outward normals `n` and `m` of a corner (nowhere, when they are the same way). */
-const inCorner = (n: Pt, m: Pt, d: Pt) => {
-  const s = cross(n, m);
-  if (Math.abs(s) < 1e-6) return false;
-  return s > 0 ? cross(n, d) >= 0 && cross(d, m) >= 0 : cross(n, d) <= 0 && cross(d, m) <= 0;
-};
-
-/** The furthest a run's heat reaches from it. */
-const reachOfRun = (r: HeatRun) => (r.zone ? archReachOf(r.ha) : reachOf(Math.max(r.ha, r.hb)));
-
-/** The point of a run its heat at `p` comes from. */
-const sourceOf = (r: HeatRun, p: Pt): Pt => {
-  if (r.zone) return r.a;
-  const dx = r.b[0] - r.a[0];
-  const dy = r.b[1] - r.a[1];
-  const len2 = dx * dx + dy * dy;
-  const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((p[0] - r.a[0]) * dx + (p[1] - r.a[1]) * dy) / len2));
-  return [r.a[0] + t * dx, r.a[1] + t * dy];
-};
-const turn = (a: Pt, b: Pt, c: Pt) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
-
-/** What a floor point may take heat from (floorGuard). */
-export type FloorGuard = {
-  /** 1 in front of the walls, 0 behind the back of a panel. */
-  behind: (p: Pt) => number;
-  /** Whether the straight line from `p` to `from`, a point on a climbing face, crosses a climbing face (another wall's, or another stretch of the same wall's). */
-  blocked: (p: Pt, from: Pt) => boolean;
-};
-
-/**
- * Nothing behind a wall. `behind` is 1 where a floor point is nearer to a climbing face it stands in front of than to the
- * back of any panel, falling to 0 over GUARD_FADE where a back is the nearer. A point is behind a back only where its
- * nearest point on the back is not one of the back's two ends, so the floor beyond the end of a wall is left alone.
- * `blocked` keeps a band from carrying on through another wall to the floor on its far side, and from reaching round a
- * bend of its own wall into a corner the face beyond the bend hides.
- */
-export function floorGuard(fronts: Chain[], backs: Chain[]): FloorGuard {
-  const cell = 16;
-  // Every edge within a run's furthest reach of a cell is filed in it, so the whole line from a point to its heat's source is.
-  const reach = reachOf(1);
-  const key = (i: number, j: number) => (i + 1000) * 4096 + (j + 1000);
-  type Filed = { front: Edge[]; back: Chain[] };
-  const cells = new Map<number, Filed>();
-  const file = (pts: Pt[], add: (list: Filed) => void) => {
-    const xs = pts.map((q) => q[0]);
-    const ys = pts.map((q) => q[1]);
-    for (let i = Math.floor((Math.min(...xs) - reach) / cell); i <= Math.floor((Math.max(...xs) + reach) / cell); i++)
-      for (let j = Math.floor((Math.min(...ys) - reach) / cell); j <= Math.floor((Math.max(...ys) + reach) / cell); j++) {
-        let list = cells.get(key(i, j));
-        if (!list) cells.set(key(i, j), (list = { front: [], back: [] }));
-        add(list);
-      }
-  };
-  for (const c of fronts) for (const e of c.edges) file([e.a, e.b], (l) => l.front.push(e));
-  for (const c of backs) file([...c.edges.map((e) => e.a), c.edges[c.edges.length - 1]!.b], (l) => l.back.push(c));
-  const cellOf = (p: Pt) => cells.get(key(Math.floor(p[0] / cell), Math.floor(p[1] / cell)));
-  /** How far `p` is from the edge, how far along it (unclamped) its nearest point is, and how far out (along its normal). */
-  const near = (p: Pt, e: Edge) => {
-    const dx = e.b[0] - e.a[0];
-    const dy = e.b[1] - e.a[1];
-    const t = ((p[0] - e.a[0]) * dx + (p[1] - e.a[1]) * dy) / (dx * dx + dy * dy);
-    const tc = Math.max(0, Math.min(1, t));
-    const qx = p[0] - e.a[0] - tc * dx;
-    const qy = p[1] - e.a[1] - tc * dy;
-    return { d: Math.hypot(qx, qy), t, out: qx * e.n[0] + qy * e.n[1] };
-  };
-  return {
-    behind: (p) => {
-      const list = cellOf(p);
-      if (!list || list.back.length === 0) return 1;
-      let back = Infinity;
-      for (const c of list.back) {
-        let best = { d: Infinity, t: 0, out: 0 };
-        let at = -1;
-        c.edges.forEach((e, k) => {
-          const q = near(p, e);
-          if (q.d < best.d) (best = q), (at = k);
-        });
-        if ((at === 0 && best.t <= 0) || (at === c.edges.length - 1 && best.t >= 1) || best.out <= 0) continue;
-        back = Math.min(back, best.d);
-      }
-      if (back === Infinity) return 1;
-      let front = Infinity;
-      for (const e of list.front) {
-        const q = near(p, e);
-        if (q.out > 0) front = Math.min(front, q.d);
-      }
-      return Math.max(0, Math.min(1, (back - front) / GUARD_FADE));
-    },
-    blocked: (p, from) => {
-      for (const e of cellOf(p)?.front ?? []) {
-        // The faces at `from` itself never count: its own, the one meeting it at a bend, and a wall set end to end with it.
-        if (segDist(from, e.a, e.b).d < JOIN) continue;
-        if (turn(p, from, e.a) * turn(p, from, e.b) < 0 && turn(e.a, e.b, p) * turn(e.a, e.b, from) < 0) return true;
-      }
-      return false;
-    },
-  };
-}
-
-/** The floor's heat at any plan point, from every run within reach (the hottest wins), bucketed so a point only looks at runs near it. */
-export function floorField(runs: HeatRun[], guard?: FloorGuard): (x: number, y: number) => number {
-  // Each run is filed in every small cell its own reach touches in front of it, with the most it can give anywhere in that
-  // cell, best first, so a point reads one cell and stops at the first run that cannot beat what it has. The filing is done
-  // once per heat; the lookups run for every dot of every redraw.
-  const cell = 8;
-  const half = cell * Math.SQRT1_2;
-  const key = (i: number, j: number) => (i + 1000) * 4096 + (j + 1000);
-  const cells = new Map<number, { r: HeatRun; most: number }[]>();
-  for (const r of runs) {
-    const h = Math.max(r.ha, r.hb);
-    const reach = r.zone ? archReachOf(h) : reachOf(h);
-    const out = reachOfRun(r);
-    const bends = r.ea.kind === 'bend' || r.eb.kind === 'bend';
-    const i0 = Math.floor((Math.min(r.a[0], r.b[0]) - out) / cell);
-    const i1 = Math.floor((Math.max(r.a[0], r.b[0]) + out) / cell);
-    const j0 = Math.floor((Math.min(r.a[1], r.b[1]) - out) / cell);
-    const j1 = Math.floor((Math.max(r.a[1], r.b[1]) + out) / cell);
-    for (let i = i0; i <= i1; i++)
-      for (let j = j0; j <= j1; j++) {
-        const c: Pt = [(i + 0.5) * cell, (j + 0.5) * cell];
-        // Leave out a cell wholly past the run's reach, or wholly behind it (runHeat gives nothing there, unless round a bend).
-        const d = segDist(c, r.a, r.b).d;
-        if (d > out + half || (!bends && dot([c[0] - r.a[0], c[1] - r.a[1]], r.n) < -0.5 - half)) continue;
-        const most = h * falloff(Math.max(0, d - half), reach);
-        const list = cells.get(key(i, j));
-        if (list) list.push({ r, most });
-        else cells.set(key(i, j), [{ r, most }]);
-      }
-  }
-  for (const list of cells.values()) list.sort((p, q) => q.most - p.most);
-  return (x, y) => {
-    const list = cells.get(key(Math.floor(x / cell), Math.floor(y / cell)));
-    if (!list) return 0;
-    const p: Pt = [x, y];
-    let best = 0;
-    for (const { r, most } of list) {
-      if (most <= best) break;
-      const v = runHeat(r, p);
-      if (v > best && !guard?.blocked(p, sourceOf(r, p))) best = v;
-    }
-    // The back test is the dearer one: only where there is heat to lose.
-    return best > 0 && guard ? Math.min(1, best) * guard.behind(p) : Math.min(1, best);
-  };
-}
-
+/** The Arch has overhead ribs: its climbs warm the floor under them. */
 const isArch = (w: Wall) => !!w.zone && (w.parts ?? []).some((p) => p.kind === 'rib');
 
 /** The gym's heat: the floor field, worked out once per payload and heat, not per view. `spots` are every climb, its heat 0 when quiet. */
@@ -431,15 +359,42 @@ export type GymHeat = { field: (x: number, y: number) => number };
 export function gymHeat(walls: Wall[], spots: (WallSpot & { wallId: string })[]): GymHeat {
   const xs = walls.flatMap((w) => w.polyline.map((p) => p[0]));
   const ys = walls.flatMap((w) => w.polyline.map((p) => p[1]));
-  const middle: Pt = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
-  const runs: HeatRun[] = [];
-  const faced: { climbs: Chain[]; mine: WallSpot[] }[] = [];
-  const backs: Chain[] = [];
+  const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const middle: Pt = [(minX + maxX) / 2, (minY + maxY) / 2];
+  // Room for the furthest reach past the outermost walls.
+  const pad = REACH + 2 * CELL;
+  // The odd fractions keep grid points off the wall lines: a point exactly on a sloping wall would be open to both its sides.
+  const grid: Grid = { x0: minX - pad - 1.37e-5, y0: minY - pad - 2.93e-5, nx: Math.ceil((maxX - minX + 2 * pad) / CELL) + 1, ny: Math.ceil((maxY - minY + 2 * pad) / CELL) + 1 };
+  const { x0, y0, nx, ny } = grid;
+  const rings = blocksOf(walls);
+  /** Grid points inside a wall: no floor there. */
+  const solid = new Uint8Array(nx * ny);
+  /** Visits every grid point within `by` of a box round `pts`. */
+  const around = (pts: Pt[], by: number, visit: (p: Pt, k: number) => void) => {
+    const px = pts.map((p) => p[0]);
+    const py = pts.map((p) => p[1]);
+    for (let j = Math.max(1, Math.ceil((Math.min(...py) - by - y0) / CELL)); j <= Math.min(ny - 2, (Math.max(...py) + by - y0) / CELL); j++)
+      for (let i = Math.max(1, Math.ceil((Math.min(...px) - by - x0) / CELL)); i <= Math.min(nx - 2, (Math.max(...px) + by - x0) / CELL); i++) visit([x0 + i * CELL, y0 + j * CELL], j * nx + i);
+  };
+  for (const ring of rings) {
+    const poly = ring.map((e) => e.a);
+    around(poly, 0, (p, k) => inPoly(p, poly) && (solid[k] = 1));
+  }
+  const seeds: Seed[] = [];
+  const fronts: Edge[] = [];
+  const backs: Edge[][] = [];
+  const arches: { zone: Pt[]; seeds: Seed[] }[] = [];
   for (const w of walls) {
     const all = spots.filter((s) => s.wallId === w.id);
-    const mine = all.filter((s) => s.w > 0.01);
+    const hot = all.filter((s) => s.w > 0.01);
     if (isArch(w)) {
-      for (const s of mine) runs.push({ a: [s.x, s.y], b: [s.x, s.y], ha: s.w, hb: s.w, n: [0, 0], ea: CHAIN_END, eb: CHAIN_END, zone: w.zone! });
+      const under: Seed[] = [];
+      for (const s of hot) {
+        // A climb pinned at the very edge of the zone (the Arch's feet) has no floor of its own to warm.
+        const h = inPoly([s.x, s.y], w.zone!) ? s.w * Math.min(1, toEdge([s.x, s.y], w.zone!) / ZONE_EDGE) : 0;
+        around([[s.x, s.y]], SEED, (p, k) => !solid[k] && under.push({ p, left: reachOf(h) - Math.hypot(p[0] - s.x, p[1] - s.y) }));
+      }
+      if (under.length > 0) arches.push({ zone: w.zone!, seeds: under });
       continue;
     }
     const sides = climbingSides(
@@ -447,16 +402,41 @@ export function gymHeat(walls: Wall[], spots: (WallSpot & { wallId: string })[])
       all.map((s): Pt => [s.x, s.y]),
       middle,
     );
-    faced.push({ climbs: sides.climbs, mine });
-    backs.push(...sides.backs);
+    backs.push(...sides.backs.map((c) => c.edges));
+    for (const e of sides.climbs.flatMap((c) => c.edges)) {
+      fronts.push(e);
+      if (hot.length === 0) continue;
+      around([e.a, e.b], SEED, (p, k) => {
+        const { d, t } = segDist(p, e.a, e.b);
+        if (solid[k] || d > SEED || t <= 0 || t >= 1 || dot([p[0] - e.a[0], p[1] - e.a[1]], e.n) < 0) return;
+        const h = alongHeat(hot, [e.a[0] + t * (e.b[0] - e.a[0]), e.a[1] + t * (e.b[1] - e.a[1])]);
+        if (h > 0) seeds.push({ p, left: reachOf(h) - d });
+      });
+    }
   }
-  const fronts = faced.flatMap((f) => f.climbs);
-  // Every open climbing face's two ends, for joining walls set end to end.
-  const ends = fronts.flatMap((c) => (c.closed ? [] : [{ c, p: c.edges[0]!.a, n: c.edges[0]!.n }, { c, p: c.edges[c.edges.length - 1]!.b, n: c.edges[c.edges.length - 1]!.n }]));
-  for (const { climbs, mine } of faced) {
-    if (mine.length === 0) continue;
-    const joined = (p: Pt) => ends.find((e) => !climbs.includes(e.c) && Math.hypot(e.p[0] - p[0], e.p[1] - p[1]) <= JOIN)?.n ?? null;
-    runs.push(...faceRuns(climbs, mine, joined));
-  }
-  return { field: floorField(runs, floorGuard(fronts, backs)) };
+  const behind = behindOf(fronts, backs);
+  const lines = [...rings.flatMap((r) => r.map((e): [Pt, Pt] => [e.a, e.b])), ...cracks(rings)];
+  const left = spreadHeat(grid, seeds, lines, (p) => (behind(p) ? BEHIND : 1));
+  // The Arch's heat spreads on its own, so only it pays for leaving the Arch's zone; the hotter of the two shows.
+  for (const arch of arches) spreadHeat(grid, arch.seeds, lines, (p) => (inPoly(p, arch.zone) ? 1 : BEHIND)).forEach((v, k) => v > left[k]! && (left[k] = v));
+  return {
+    field: (x, y) => {
+      const u = (x - x0) / CELL;
+      const v = (y - y0) / CELL;
+      const i = Math.floor(u);
+      const j = Math.floor(v);
+      if (i < 0 || j < 0 || i >= nx - 1 || j >= ny - 1) return 0;
+      // Between the four grid points round it, the ones inside a wall left out.
+      let sum = 0;
+      let weight = 0;
+      for (let c = 0; c < 4; c++) {
+        const k = (j + (c >> 1)) * nx + i + (c & 1);
+        if (solid[k]) continue;
+        const f = (c & 1 ? u - i : 1 - u + i) * (c >> 1 ? v - j : 1 - v + j);
+        sum += f * left[k]!;
+        weight += f;
+      }
+      return weight > 0 ? heatAt(sum / weight) : 0;
+    },
+  };
 }

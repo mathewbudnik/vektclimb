@@ -91,9 +91,15 @@ export function HeatCanvas({ view, size, angle, painted, print, live }: { view: 
   return <canvas ref={ref} data-heat-canvas className="pointer-events-none absolute" style={{ left: -PAD, top: -PAD, width: size[0] + 2 * PAD, height: size[1] + 2 * PAD, transformOrigin: `${PAD}px ${PAD}px` }} />;
 }
 
+/** Adds a polygon to the path, always the same way round: faces drawn opposite ways would cancel out where they overlap. */
 function polygon(ctx: CanvasRenderingContext2D, pts: readonly Pt[]) {
-  ctx.moveTo(pts[0]![0], pts[0]![1]);
-  for (const q of pts.slice(1)) ctx.lineTo(q[0], q[1]);
+  const area = pts.reduce((sum, [x, y], i) => {
+    const [u, v] = pts[(i + 1) % pts.length]!;
+    return sum + x * v - u * y;
+  }, 0);
+  const ring = area < 0 ? [...pts].reverse() : pts;
+  ctx.moveTo(ring[0]![0], ring[0]![1]);
+  for (const q of ring.slice(1)) ctx.lineTo(q[0], q[1]);
   ctx.closePath();
 }
 

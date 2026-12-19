@@ -4,6 +4,7 @@ import type { GymClimb, GymPayload } from '@vekt/shared';
 import { floorOf } from './geometry';
 import { climbsByWall, graded } from './model';
 import { pinSpot } from './viewWalls';
+import { REACH } from './wallHeat';
 
 export type MapLayer = 'popularity' | 'friends' | 'mine' | 'projects';
 
@@ -44,10 +45,10 @@ export function spotsOf(payload: GymPayload): Spot[] {
   );
 }
 
-/** The floor box with room for heat to run out past the outer walls a little (lab round2.ts BOX). */
+/** The floor box with room for the busiest heat to fade out past the outer walls, so the box never cuts it. */
 export function heatBox(payload: GymPayload): [number, number, number, number] {
   const f = floorOf(payload);
-  return [f.x0 - 30, f.y0 - 30, f.x1 + 30, f.y1 + 30];
+  return [f.x0 - REACH, f.y0 - REACH, f.x1 + REACH, f.y1 + REACH];
 }
 
 /** Traffic's contrast (owner 2026-12-16: "exaggerate the zones that are quite popular... some of the other zones we don't really
