@@ -24,9 +24,10 @@ import { KIT_ACCENT, ON_ACCENT } from '../climbsheet/zoneTint';
 import { boxOf, GlassMenu, type Box, type GlassMenuItem } from '../design/GlassMenu';
 import { haptic } from '../design/haptics';
 import { RemixIcon } from '../design/remixIcons';
-import { GlassSheet, GlassTile, GradeChip, SHEET_PAGE_SPRING, SheetHeadButton, SheetRow, SheetRows, type Detent } from '../design/sheetKit';
+import { GlassSheet, GlassTile, GradeChip, SheetHeadButton, SheetRow, SheetRows, type Detent } from '../design/sheetKit';
 import { BUILTIN_SETTER_TAGS, tagName } from '../setter/tags';
 import { FillButton, fieldInput } from '../settings/rows';
+import { StackPage } from '../settings/sheetStack';
 import { anon, dateLine, moreBy, offlineCached } from './browseCopy';
 import { DEFAULT_BROWSE } from './browseFilter';
 import { showSetter } from './browseSession';
@@ -154,18 +155,12 @@ export function ProblemSheet({ p, card, offline, go, onClose, detent, setDetent,
     return () => window.removeEventListener('keydown', onKey, true);
   }, [top, pop]);
 
-  // The next problem, and each page, starts at the top of the sheet.
-  const box = useRef<HTMLDivElement>(null);
   const pageKey = top ? top.kind : `main-${id}`;
-  useLayoutEffect(() => {
-    const scroller = box.current?.parentElement;
-    if (scroller) scroller.scrollTop = 0;
-  }, [pageKey]);
 
   return (
     <AnimatePresence>
       {p ? (
-        <Loaded key="sheet" p={p} top={top} nav={nav} still={still} push={push} pop={pop} box={box} pageKey={pageKey} offline={offline} go={go} onClose={onClose} detent={detent} setDetent={setDetent} dim={dim} setDim={setDim} />
+        <Loaded key="sheet" p={p} top={top} nav={nav} still={still} push={push} pop={pop} pageKey={pageKey} offline={offline} go={go} onClose={onClose} detent={detent} setDetent={setDetent} dim={dim} setDim={setDim} />
       ) : (
         <GlassSheet
           key="sheet"
@@ -176,14 +171,12 @@ export function ProblemSheet({ p, card, offline, go, onClose, detent, setDetent,
           header={<MainHeader grade={gradeLabelOf(card?.grade ?? null, 'boulder')} name={card?.name ?? ''} sub={card ? setLine(card.setter?.name ?? anon, card.publishedAt, card.status === 'draft') : ''} more={null} onClose={onClose} />}
           accent={KIT_ACCENT}
         >
-          <div ref={box}>
-            {card && (
-              <article data-problem-placeholder={card.id} className="pb-6">
-                {offline && <p role="status" className="mx-5 mt-3 text-[13px] text-fg-muted">{offlineCached}</p>}
-                <p className={`mx-5 mt-4 ${QUIET}`}>{aboutLine({ footRule: card.footRule, benchmark: card.benchmark ?? false })}</p>
-              </article>
-            )}
-          </div>
+          {card && (
+            <article data-problem-placeholder={card.id} className="pb-6">
+              {offline && <p role="status" className="mx-5 mt-3 text-[13px] text-fg-muted">{offlineCached}</p>}
+              <p className={`mx-5 mt-4 ${QUIET}`}>{aboutLine({ footRule: card.footRule, benchmark: card.benchmark ?? false })}</p>
+            </article>
+          )}
         </GlassSheet>
       )}
     </AnimatePresence>
@@ -197,11 +190,10 @@ type LoadedProps = Omit<Props, 'p' | 'card'> & {
   still: boolean;
   push: (s: Sub) => void;
   pop: () => void;
-  box: React.RefObject<HTMLDivElement | null>;
   pageKey: string;
 };
 
-function Loaded({ p, top, nav, still, push, pop, box, pageKey, offline, go, onClose, detent, setDetent, dim, setDim }: LoadedProps) {
+function Loaded({ p, top, nav, still, push, pop, pageKey, offline, go, onClose, detent, setDetent, dim, setDim }: LoadedProps) {
   const published = p.status === 'published';
   const open = published && !p.hidden;
   const wallHref = `/spray/${encodeURIComponent(p.wall.id)}`;
@@ -406,20 +398,9 @@ function Loaded({ p, top, nav, still, push, pop, box, pageKey, offline, go, onCl
   return (
     <>
       <GlassSheet name="problem" detent={detent} setDetent={setDetent} onClose={onClose} header={header} accent={accent}>
-        <div ref={box}>
-          <AnimatePresence initial={false} mode="popLayout" custom={nav.dir}>
-            <motion.div
-              key={pageKey}
-              custom={nav.dir}
-              initial={still ? { opacity: 0 } : { opacity: 0, x: 28 * nav.dir }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={still ? { opacity: 0 } : { opacity: 0, x: -28 * nav.dir }}
-              transition={still ? { duration: 0.12 } : SHEET_PAGE_SPRING}
-            >
-              {body}
-            </motion.div>
-          </AnimatePresence>
-        </div>
+        <StackPage id={pageKey} dir={nav.dir}>
+          {body}
+        </StackPage>
       </GlassSheet>
       <AnimatePresence>
         {menu && <GlassMenu key="more" from={menu} label="More" groups={groups} align="right" onPick={onPick} onClose={closeMenu} dataAttr={{ 'data-problem-menu': '' }} />}

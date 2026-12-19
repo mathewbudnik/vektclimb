@@ -244,7 +244,7 @@ export function GlassSheet({ name, detent, setDetent, onClose, header, accent, c
           <span className="vekt-glass-grabber" style={accent ? { background: accent, opacity: 0.55 } : undefined} aria-hidden />
           {header}
         </div>
-        <div ref={body} data-sheet-body className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-10">
+        <div ref={body} data-sheet-body className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain pb-10">
           <SheetLanded.Provider value={landed}>{children}</SheetLanded.Provider>
         </div>
       </section>

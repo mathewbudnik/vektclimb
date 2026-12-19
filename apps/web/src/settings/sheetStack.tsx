@@ -70,9 +70,16 @@ export function StackHeader({ title, onBack, onClose }: { title: string; onBack?
 export function StackPage({ id, dir, children }: { id: string; dir: 1 | -1; children: ReactNode }) {
   const reduced = useReducedMotion() ?? false;
   const ref = useRef<HTMLDivElement>(null);
-  // The sheet's scroll box is this page's parent (GlassSheet's body).
+  const shown = useRef(id);
+  // Read before the new page is in: how far the sheet was scrolled. The scroll box is this page's parent (GlassSheet's body).
+  const leaving = shown.current === id ? null : { page: ref.current, scrolled: ref.current?.parentElement?.scrollTop ?? 0 };
   useLayoutEffect(() => {
+    shown.current = id;
     ref.current?.parentElement?.scrollTo({ top: 0 });
+    // The two pages overlap as they change: the old one is lifted by what was scrolled, so it leaves from where it was.
+    // In a microtask (still before the frame is drawn): popLayout pins the page in one of its own first, and would undo it.
+    const old = leaving?.page;
+    if (old && old !== ref.current) queueMicrotask(() => (old.style.marginTop = `${-leaving.scrolled}px`));
   }, [id]);
   // Variants read `custom` at exit time, so a page leaving on Back slides the right way.
   const variants = {
@@ -86,6 +93,7 @@ export function StackPage({ id, dir, children }: { id: string; dir: 1 | -1; chil
         key={id}
         ref={ref}
         data-sheet-page={id}
+        className="flow-root" // keeps its first row's margin inside, so being pinned on the way out does not shift it
         custom={dir}
         variants={variants}
         initial="enter"
