@@ -239,29 +239,24 @@ describe('zoomFor', () => {
 describe('zooming in', () => {
   const ks = Array.from({ length: Math.round((MAX_K - CLIMBS_K) / 0.05) + 1 }, (_, i) => CLIMBS_K + i * 0.05);
   const rank = (p: Placed) => (p.packed ? 0 : 100 + p.d);
-  it('never makes a climb smaller or hides it while it stays on screen (each zone framed, k stepped by 0.05)', () => {
+  // One test a zone: all of them in one test is seconds of layout, which ran past the 5 s limit on a busy machine.
+  const framed = [...new Set(runs.map((r) => r.wallId))].map((id): [string, string] => [pieceName('sst', payload.walls.find((w) => w.id === id)!.name), id]);
+  it.each(framed)('%s framed, k stepped by 0.05: no climb on screen gets smaller or hides, and the full mark size changes at most once', (_, wallId) => {
+    const steps = ks.map((k) => zone(wallId, k).rows);
     const worse: string[] = [];
-    for (const target of runs) {
-      let last = new Map<string, Placed>();
-      for (const k of ks) {
-        // On screen: the rows laid out past the edges for a pan are not what this is about.
-        const now = new Map(zone(target.wallId, k).rows.placed.filter((p) => p.at[0] > -60 && p.at[0] < SCREEN[0] + 60 && p.at[1] > -60 && p.at[1] < SCREEN[1] + 60).map((p) => [p.id, p]));
-        for (const [id, was] of last) {
-          const p = now.get(id);
-          if (p && rank(p) < rank(was)) worse.push(`${target.wallId} k${k.toFixed(2)}: ${id} ${was.packed ? 'packed' : 'mark'} ${was.d} > ${p.packed ? 'packed' : 'mark'} ${p.d}`);
-        }
-        last = now;
+    let last = new Map<string, Placed>();
+    steps.forEach(({ placed }, i) => {
+      // On screen: the rows laid out past the edges for a pan are not what this is about.
+      const now = new Map(placed.filter((p) => p.at[0] > -60 && p.at[0] < SCREEN[0] + 60 && p.at[1] > -60 && p.at[1] < SCREEN[1] + 60).map((p) => [p.id, p]));
+      for (const [id, was] of last) {
+        const p = now.get(id);
+        if (p && rank(p) < rank(was)) worse.push(`k${ks[i]!.toFixed(2)}: ${id} ${was.packed ? 'packed' : 'mark'} ${was.d} > ${p.packed ? 'packed' : 'mark'} ${p.d}`);
       }
-    }
+      last = now;
+    });
     expect(worse).toEqual([]);
-  });
-  it('changes the full mark size at most once on the way in', () => {
-    const jumpy: string[] = [];
-    for (const target of runs) {
-      const sizes = ks.map((k) => zone(target.wallId, k).rows.d).filter((d, i, all) => i === 0 || d !== all[i - 1]);
-      const small = sizes.filter((d) => d === SMALL_D).length;
-      if (small > 1 || (sizes[0] !== SMALL_D && small > 0)) jumpy.push(`${target.wallId}: ${sizes.join(' > ')}`);
-    }
-    expect(jumpy).toEqual([]);
+    const sizes = steps.map((r) => r.d).filter((d, i, all) => i === 0 || d !== all[i - 1]);
+    const small = sizes.filter((d) => d === SMALL_D).length;
+    expect(small > 1 || (sizes[0] !== SMALL_D && small > 0), sizes.join(' > ')).toBe(false);
   });
 });
