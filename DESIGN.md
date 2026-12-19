@@ -23,6 +23,8 @@ How the look was reached, as a working rule: start from references (Apple Maps, 
 - **You follows Strava's profile:** one row of three large numbers, a plain 8-week bar chart with one accent bar, the 3D helix, then plain rows. Large numerals are wanted on this screen.
 - **Climb rating** is one filled star in the wall's colour, the number and a quiet count, for example "4.2 (18)". The average is visible before you have sent the climb.
 - **The radial flick on hold stays the climber's quick log.**
+- **Territory is a view you turn on (owner, 2026-12-19).** It sits in Map layers; off, the map is the gym's own. On, the whole top of a held wall takes the ink its holder picked; walls nobody holds, and walls just reset, keep the gym's colours. A thin bar under the gym name shows each climber's share of the gym: you and the top two by name for four seconds, then the bar alone; tap it for the names. No glow, no tinted faces, no floor tint, no initials, no "x more to take it". The eight inks are pink, red, orange, yellow, lime, green, blue and violet (`packages/shared/src/inks.ts`).
+- **Close in, one wall speaks (owner, 2026-12-19).** The wall you look at is at full strength and the climbs on the others dim to 0.28. No names on the map close in: the button at the top says the wall and its climbs, with the score under it when Territory is on.
 - **Katy (ropes)** gets the same map built the same way, with taller walls. If Silver Street is scaled for about 15 ft, the Katy monolith is about 50 to 55 ft and the exterior walls about 40 ft. Rope climbs are coloured lines on the wall with a small grade icon each, drawn as a gentle route-like squiggle, not straight verticals. This is a stand-in until real 3D renders exist.
 
 ## Core look (2026-12-15)
