@@ -101,7 +101,8 @@ const MORE: GlassMenuItem[][] = [
   [{ id: 'report', label: 'Report a problem', icon: 'flag' }],
 ];
 
-export function ClimbSheet({ climbId, onClose, onOpenClimb }: { climbId: string; onClose: () => void; onOpenClimb?: (climbId: string) => void }) {
+/** `sentHere`: climbs sent from the map this visit, which the server may not have yet. */
+export function ClimbSheet({ climbId, sentHere, onClose, onOpenClimb }: { climbId: string; sentHere?: ReadonlySet<string>; onClose: () => void; onOpenClimb?: (climbId: string) => void }) {
   // The address's #rate (the map's "Add details" after a flick): the sheet opens on Your take, at full height so its
   // rows are in reach, and goes back to half height on Back. A new #rate while the sheet is open pushes the page.
   const rate = useRouterState({ select: (s) => rateEvent(s.location.hash, s.location.state.__TSR_key ?? s.location.state.key) });
@@ -183,10 +184,10 @@ export function ClimbSheet({ climbId, onClose, onOpenClimb }: { climbId: string;
   const toggleProject = useProjectToggle(gym);
 
   const sentIds = useMemo(() => {
-    const s = new Set(sent.data ?? []);
+    const s = new Set([...(sent.data ?? []), ...(sentHere ?? [])]);
     if (page?.youSent) s.add(page.id);
     return s;
-  }, [sent.data, page?.youSent, page?.id]);
+  }, [sent.data, sentHere, page?.youSent, page?.id]);
   const mapLog = useMapLog({
     gym,
     userId,

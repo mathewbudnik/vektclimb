@@ -774,7 +774,8 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
       holdMenu && !tv
         ? {
             // The chip's place comes from the DOM: the stage can carry a CSS transform mid-gesture, so `data-at` would be stale.
-            target: (el) => el?.closest('[data-chip-wall]') ?? null,
+            // A climb already sent logs nothing on a hold: lifting opens it, as a tap does.
+            target: (el) => el?.closest('[data-chip-wall]:not([data-sent-climb])') ?? null,
             onOpen: (el, at) => holdMenu.onOpen(el.getAttribute('data-climb-id')!, el.getAttribute('data-chip-wall')!, (el.querySelector('rect') ?? el).getBoundingClientRect(), at),
             onMove: holdMenu.onMove,
             onEnd: holdMenu.onEnd,
