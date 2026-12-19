@@ -726,7 +726,7 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
       )}
       <motion.div initial={false} animate={{ top }} transition={{ duration: reduced ? 0 : 0.25 }} className="pointer-events-none absolute left-4 z-20 mt-[env(safe-area-inset-top)] flex flex-col items-start" style={{ textShadow: HALO, maxWidth: `calc(100% - ${acts.length || desktop ? 140 : 86}px)` }}>
         <div data-day-line className="text-[17px] leading-tight font-semibold tabular-nums">{status}</div>
-        {said && <div data-note role="status" className="mt-1 text-[14px]" style={{ color: note || offline || lateHere ? INK : '#A9A8B0' }}>{said}</div>}
+        {said && <div data-note role="status" className="mt-1 text-[14px]" style={{ color: note || offline || lateHere || cutOff ? INK : '#A9A8B0' }}>{said}</div>}
         {link && (
           <button type="button" data-back onClick={link.on} className="vekt-press pointer-events-auto -ml-2 flex h-[44px] items-center text-[14px] font-medium" style={{ color: PINK, textShadow: 'none' }}>
             <span className="rounded-full px-3 py-[7px]" style={{ background: SOLID }}>{link.text}</span>
