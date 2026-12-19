@@ -7,11 +7,12 @@
 // rises from the foot of the screen instead, over the sheet (screens/Map.tsx puts its layer above them; owner 2026-12-19).
 // The dot is the climb's own colour, as its mark is on the map (owner 2026-12-19); a failed send's is red.
 // Rule 1 of docs/plan/apple-motion-rules.md: every move is a springTo, so a new log while it leaves turns it round from
-// where it is. Rule 2: it can be flicked down; that keeps the send and gives up Undo (useMapLog `dismiss`).
+// where it is. It is all drawn by the compositor (design/interruptible.ts usePaintAll): a pill takes the size it is heading
+// for at once and is scaled back to the one it has, and its words are scaled the other way, so they keep their shape. Rule 2: it can be flicked down; that keeps the send and gives up Undo (useMapLog `dismiss`).
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
-import { motion, useMotionValue, useReducedMotion, useTransform, type MotionValue } from 'motion/react';
+import { motion, useMotionValue, useReducedMotion, type MotionValue } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, type PointerEvent, type ReactNode, type Ref } from 'react';
-import { isSpringing, springTo, stopSpring } from '../../design/interruptible';
+import { isSpringing, springTo, stopSpring, usePaintAll, type Paint } from '../../design/interruptible';
 import { SLOP_PX, pressedAttr, usePress } from '../../design/press';
 import { addSample, project, releaseVelocity } from '../../design/release';
 import { RemixIcon } from '../../design/remixIcons';
@@ -53,24 +54,35 @@ export function dockWords(bar: Bar): { title: string; sub: string | null; detail
 
 const canUndo = (bar: Bar) => bar.kind === 'try' || (bar.kind === 'send' && bar.phase === 'held');
 
-/** One of the two pills: the dock's face and the log's, one fading through to the other as `turn` goes 0 to 1. */
-function Pill({ width, height, opacity, turn, dock, log, tappable, children }: { width: MotionValue<number>; height?: MotionValue<number>; opacity: MotionValue<number>; turn: MotionValue<number>; dock: ReactNode; log: ReactNode; tappable: boolean; children?: ReactNode }) {
+/** A face `v` of the way in: a blur goes with the fade, and it shows only in the second half. */
+function faded(v: number): Paint {
+  const o = Math.min(1, Math.max(0, v * 2 - 1));
+  return { opacity: String(o), filter: o > 0 && o < 1 ? `blur(${(4 * (1 - o)).toFixed(2)}px)` : 'none' };
+}
+
+/**
+ * One of the two pills: the dock's face and the log's, one fading through to the other as `turn` goes 0 to 1. `back` is
+ * how much of the log is left as it is dragged down by `y`. `box` is what the dock scales, `words` what it scales back.
+ */
+function Pill({ box, words, height, rise, turn, y, back, dock, log, tappable, children }: { box: Ref<HTMLDivElement>; words: Ref<HTMLDivElement>; height?: MotionValue<number>; rise: MotionValue<number>; turn: MotionValue<number>; y: MotionValue<number>; back: (y: number) => number; dock: ReactNode; log: ReactNode; tappable: boolean; children?: ReactNode }) {
   const press = usePress();
-  const face = (v: number) => Math.min(1, Math.max(0, v * 2 - 1));
-  const blur = (o: number) => (o > 0 && o < 1 ? `blur(${(4 * (1 - o)).toFixed(2)}px)` : 'none');
-  const logO = useTransform(turn, face);
-  const dockO = useTransform(turn, (t) => face(1 - t));
+  const el = { glass: useRef<HTMLDivElement>(null), dock: useRef<HTMLDivElement>(null), log: useRef<HTMLDivElement>(null) };
+  usePaintAll(el.glass, [rise], ([o]) => ({ opacity: String(o) }));
+  usePaintAll(el.log, [turn, y], ([t, d]) => faded(t! * back(d!)));
+  usePaintAll(el.dock, [turn, y], ([t, d]) => faded(1 - t! * back(d!)));
   return (
-    <motion.div className="vekt-glass shrink-0 overflow-hidden rounded-[25px]" data-tilt-host={tappable ? '' : undefined} data-pressed={tappable ? pressedAttr(press.state) : undefined} style={{ width, height: height ?? DOCK_H, opacity }} {...press.handlers}>
-      {/* One child: the glass kit lays a control's direct children out in flow (design/glass.css), and these overlap. */}
-      <div className="size-full">
-        <motion.div aria-hidden="true" className="absolute inset-0" style={{ opacity: dockO, filter: useTransform(dockO, blur) }}>
-          {dock}
-        </motion.div>
-        <motion.div className="absolute inset-0" style={{ opacity: logO, filter: useTransform(logO, blur) }}>
-          {log}
-        </motion.div>
-        {children}
+    <motion.div ref={box} className="shrink-0 origin-left will-change-transform" style={{ height: height ?? DOCK_H }}>
+      <div ref={el.glass} className="vekt-glass size-full overflow-hidden rounded-[25px]" data-tilt-host={tappable ? '' : undefined} data-pressed={tappable ? pressedAttr(press.state) : undefined} {...press.handlers}>
+        {/* One child: the glass kit lays a control's direct children out in flow (design/glass.css), and these overlap. */}
+        <div ref={words} className="size-full origin-left">
+          <div ref={el.dock} aria-hidden="true" className="absolute inset-0">
+            {dock}
+          </div>
+          <div ref={el.log} className="absolute inset-0">
+            {log}
+          </div>
+          {children}
+        </div>
       </div>
     </motion.div>
   );
@@ -113,10 +125,20 @@ export function LogDock({ bar, calm, rows, layer, onUndo, onDetails, onDismiss, 
   const y = useMotionValue(0);
   const rise = useMotionValue(1);
   const all = [turnL, turnR, wl, wr, hl, y, rise];
-  const back = useTransform(y, (v) => 1 - Math.min(1, Math.max(0, v / DRAG_FADE_PX)));
-  const faceL = useTransform(() => turnL.get() * (home ? back.get() : 1));
-  const faceR = useTransform(() => turnR.get() * (home ? back.get() : 1));
-  const drop = useTransform(() => y.get() + (1 - rise.get()) * (DOCK_H + 30));
+  const back = (v: number) => (home ? 1 - Math.min(1, Math.max(0, v / DRAG_FADE_PX)) : 1);
+
+  /** The widths the two pills are laid out at: where each is heading. `wl` and `wr` are the widths they are drawn at. */
+  const laid = useRef({ l: 1, r: 1 });
+  const part = { row: useRef<HTMLDivElement>(null), l: useRef<HTMLDivElement>(null), r: useRef<HTMLDivElement>(null), lWords: useRef<HTMLDivElement>(null), rWords: useRef<HTMLDivElement>(null) };
+  usePaintAll(part.row, [y, rise], ([d, up]) => ({ transform: `translateY(${d! + (1 - up!) * (DOCK_H + 30)}px)` }));
+  // The pair stays centred, so each pill also moves by half of what the two have still to grow.
+  const shift = (a: number, b: number) => (laid.current.l + laid.current.r - a - b) / 2;
+  const redraw = [
+    usePaintAll(part.l, [wl, wr], ([a, b]) => ({ transform: `translateX(${shift(a!, b!)}px) scaleX(${a! / laid.current.l})` })),
+    usePaintAll(part.r, [wl, wr], ([a, b]) => ({ transform: `translateX(${shift(a!, b!) + a! - laid.current.l}px) scaleX(${b! / laid.current.r})` })),
+    usePaintAll(part.lWords, [wl], ([a]) => ({ transform: `scaleX(${laid.current.l / (a || 1)})` })),
+    usePaintAll(part.rWords, [wr], ([b]) => ({ transform: `scaleX(${laid.current.r / (b || 1)})` })),
+  ];
 
   const el = { layers: useRef<HTMLDivElement>(null), log: useRef<HTMLDivElement>(null), you: useRef<HTMLDivElement>(null), act: useRef<HTMLDivElement>(null) };
   const now = useRef({ bar, onUp, onSize });
@@ -144,6 +166,10 @@ export function LogDock({ bar, calm, rows, layer, onUndo, onDetails, onDismiss, 
         rise.set(0);
       }
     }
+    laid.current = { l: left || 1, r: right || 1 };
+    if (part.l.current) part.l.current.style.width = `${left}px`;
+    if (part.r.current) part.r.current.style.width = `${right}px`;
+    redraw.forEach((again) => again());
     const go = (v: MotionValue<number>, to: number) => springTo(v, to, { reduced, onDone: landed });
     go(wl, left);
     go(wr, right);
@@ -213,12 +239,13 @@ export function LogDock({ bar, calm, rows, layer, onUndo, onDetails, onDismiss, 
   const look = shown.climb && !words.failed ? holdLook(shown.climb.hold) : null;
   const act = lastAct.current;
   return (
-    <motion.div
+    <div
+      ref={part.row}
       data-log-dock
       data-log-bar={bar?.kind}
       data-log-phase={bar?.kind === 'send' ? bar.phase : undefined}
       className={`absolute inset-x-0 mx-auto flex w-fit touch-none items-end gap-2 [&_*]:touch-none ${bar ? 'pointer-events-auto' : 'pointer-events-none'}`}
-      style={{ bottom: DOCK_BOTTOM, y: drop }}
+      style={{ bottom: DOCK_BOTTOM }}
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={lift}
@@ -231,10 +258,13 @@ export function LogDock({ bar, calm, rows, layer, onUndo, onDetails, onDismiss, 
       }}
     >
       <Pill
-        width={wl}
+        box={part.l}
+        words={part.lWords}
         height={hl}
-        opacity={rise}
-        turn={faceL}
+        rise={rise}
+        turn={turnL}
+        y={y}
+        back={back}
         tappable={bar !== null && words.details}
         dock={<Face ref={el.layers} className={LAYERS_PILL}><LayersFace rows={rows} layer={layer} /></Face>}
         log={
@@ -267,9 +297,12 @@ export function LogDock({ bar, calm, rows, layer, onUndo, onDetails, onDismiss, 
         {bar && words.details && <button type="button" data-log-details aria-label="Add details" onClick={onDetails} className={TARGET} />}
       </Pill>
       <Pill
-        width={wr}
-        opacity={rise}
-        turn={faceR}
+        box={part.r}
+        words={part.rWords}
+        rise={rise}
+        turn={turnR}
+        y={y}
+        back={back}
         tappable={bar !== null}
         dock={<Face ref={el.you} className={YOU_PILL}><YouFace /></Face>}
         log={<Face ref={el.act} className="h-[50px] px-5 text-[15px] font-medium whitespace-nowrap text-fg">{act?.kind === 'note' ? act.link?.label : 'Undo'}</Face>}
@@ -282,7 +315,7 @@ export function LogDock({ bar, calm, rows, layer, onUndo, onDetails, onDismiss, 
           bar && <button type="button" data-log-you aria-label="You" onClick={you} className={TARGET} />
         )}
       </Pill>
-    </motion.div>
+    </div>
   );
 }
 

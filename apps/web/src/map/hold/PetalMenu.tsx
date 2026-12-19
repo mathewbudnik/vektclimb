@@ -4,6 +4,7 @@
 // Pointer-only: the wall sheet stays the accessible way to log, so the layer is aria-hidden.
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
+import { HOUSE_CURVE } from '../../design/curves';
 import { GradeSquircle } from '../../design/GradeSquircle';
 import { RemixIcon, type RemixName } from '../../design/remixIcons';
 import type { Pt } from '../model';
@@ -34,7 +35,6 @@ const ON_ACCENT = '#101113';
 
 const NAMES = { flash: 'Flash', send: 'Send', try: 'Try' } as const;
 const ICONS: Record<'flash' | 'send' | 'try', RemixName> = { flash: 'flashlight', send: 'check', try: 'add' };
-const SPRING = { type: 'spring', bounce: 0, visualDuration: 0.22 } as const;
 const CLIP_BOX = 'absolute inset-0';
 
 export function PetalMenu({ menu, hover }: { menu: PetalMenuState | null; hover: number | null }) {
@@ -89,7 +89,7 @@ export function PetalMenu({ menu, hover }: { menu: PetalMenuState | null; hover:
                     initial={calm ? { opacity: 0 } : { scale: 0.55, opacity: 0 }}
                     animate={{ scale: !calm && picked ? GROW : 1, opacity: rest }}
                     exit={{ opacity: 0, transition: { duration: 0.12 } }}
-                    transition={{ ...SPRING, delay: calm || entered ? 0 : i * 0.03 }}
+                    transition={{ ...HOUSE_CURVE, delay: calm || entered ? 0 : i * 0.03 }}
                     onAnimationComplete={() => open.current && setEntered(true)}
                   >
                     <div
@@ -97,7 +97,6 @@ export function PetalMenu({ menu, hover }: { menu: PetalMenuState | null; hover:
                       style={{
                         clipPath: `path("${petal.path}")`,
                         WebkitClipPath: `path("${petal.path}")`,
-                        filter: 'blur(14px)',
                         opacity: picked ? 0.3 : 0.22,
                         transform: 'translateY(8px)',
                       }}
@@ -155,7 +154,7 @@ export function PetalMenu({ menu, hover }: { menu: PetalMenuState | null; hover:
                 style={{ left: 0, top: 0, x: '-50%', y: '-50%' }}
                 initial={calm ? { opacity: 0 } : { scale: 0.45, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
-                transition={SPRING}
+                transition={HOUSE_CURVE}
               >
                 <div
                   className="rounded-[15px] border-[3px] border-solid border-white"

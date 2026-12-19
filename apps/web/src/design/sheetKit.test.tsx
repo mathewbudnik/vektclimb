@@ -3,6 +3,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { holdLook } from '../map/holdLook';
+import { HOUSE_CURVE } from './curves';
 import { AvatarChip, GradeChip, SHEET_PAGE_SPRING, SheetRow, SheetRows } from './sheetKit';
 
 const GROUP = 'mx-4 mt-5 overflow-hidden rounded-[14px] bg-white/[0.06] [&amp;&gt;*+*]:border-t [&amp;&gt;*+*]:border-white/[0.08]';
@@ -127,7 +128,7 @@ describe('GradeChip', () => {
 });
 
 describe('SHEET_PAGE_SPRING', () => {
-  it('is the climb sheet’s page spring', () => {
-    expect(SHEET_PAGE_SPRING).toEqual({ type: 'spring', stiffness: 200, damping: 26 });
+  it('is the house curve, which the compositor plays', () => {
+    expect(SHEET_PAGE_SPRING).toBe(HOUSE_CURVE);
   });
 });

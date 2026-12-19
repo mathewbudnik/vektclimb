@@ -6,11 +6,11 @@
 // One spring opens it out of the label and folds it back in (design/interruptible.ts), so a close mid-open turns round
 // where it is; while it closes it takes no taps or keys. It dims and pushes back the map as a menu does (design/depth.ts).
 import { useQuery } from '@tanstack/react-query';
-import { motion, useReducedMotion, useTransform, type MotionStyle } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { fetchGym, noRetryIfMissing } from '../gym/fetchGym';
 import { useGym } from '../gym/GymContext';
+import { useGrowFrom } from '../design/GlassMenu';
 import { MENU_DEPTH, useDepthLayer } from '../design/depth';
 import { usePresenceSpring, type Spring } from '../design/interruptible';
 import { RemixIcon } from '../design/remixIcons';
@@ -22,7 +22,7 @@ import '../design/glass.css';
 const W = 256;
 const H = 152;
 const EDGE = 12;
-const MORPH: Spring = { stiffness: 420, damping: 32 };
+const MORPH: Spring = { stiffness: 525, damping: 42 };
 
 /** Where the card sits: over the label when there is room, else under it; kept 12 px inside the window. */
 export function cardPlace(anchor: { left: number; top: number; width: number; height: number }, height: number, vw: number, vh: number) {
@@ -46,7 +46,6 @@ export function ZoneCard({
   onClose: () => void;
   onZone?: (wallId: string) => void;
 }) {
-  const still = useReducedMotion() ?? false;
   const { progress, present } = usePresenceSpring(MORPH);
   useDepthLayer(progress, (p) => MENU_DEPTH * Math.min(1, Math.max(0, p)));
   const live = useRef(present);
@@ -79,14 +78,8 @@ export function ZoneCard({
   const dot = wall ? zoneAccent(slug, wall.name) : null;
 
   const at = cardPlace(anchor, H, window.innerWidth, window.innerHeight);
-  // Shut is the label's box; shown is the card. Both ends of one progress, so it can turn round anywhere.
-  const lerp = (a: number, b: number) => (p: number) => a + (b - a) * p;
-  const left = useTransform(progress, lerp(anchor.left, at.left));
-  const top = useTransform(progress, lerp(anchor.top, at.top));
-  const width = useTransform(progress, lerp(anchor.width, W));
-  const height = useTransform(progress, lerp(anchor.height, H));
-  const borderRadius = useTransform(progress, lerp(8, 20));
-  const opacity = useTransform(progress, [0, 0.25, 1], [0, 0.8, 1]);
+  const card = useRef<HTMLDivElement>(null);
+  const place = useGrowFrom(card, progress, anchor, { ...at, width: W, height: H });
 
   return createPortal(
     <>
@@ -101,15 +94,16 @@ export function ZoneCard({
         onClick={() => armed.current && onClose()}
         onContextMenu={(e) => e.preventDefault()}
       />
-      <motion.div
+      <div
+        ref={card}
         role="dialog"
         aria-label={wall?.name ?? 'Zone'}
         data-zone-card={present ? wallId : undefined}
         data-closing={present ? undefined : ''}
-        className="vekt-glass-menu fixed z-50 overflow-hidden"
-        style={{ left, top, width, height, borderRadius, opacity, pointerEvents: present ? 'auto' : 'none' } as MotionStyle}
+        className="vekt-glass-menu fixed z-50 overflow-hidden rounded-[20px] will-change-transform"
+        style={{ ...place, pointerEvents: present ? 'auto' : 'none' }}
       >
-        <motion.div className="flex h-full flex-col pt-3.5" style={{ width: W }} initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: still ? 0 : 0.08 } }}>
+        <div className="flex h-full flex-col pt-3.5">
           <div className="px-4">
             <div className="flex items-center gap-2 text-[17px] font-semibold">
               {dot && <span data-zone-dot className="size-2.5 shrink-0 rounded-full" style={{ background: dot }} />}
@@ -146,8 +140,8 @@ export function ZoneCard({
             <span className="flex-1">Show its climbs</span>
             <RemixIcon name="arrowRightS" className="size-5 text-fg-muted" />
           </button>
-        </motion.div>
-      </motion.div>
+        </div>
+      </div>
     </>,
     document.body,
   );

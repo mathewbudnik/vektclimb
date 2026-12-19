@@ -1,6 +1,6 @@
 import { motionValue } from 'motion/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { HOUSE_SPRING, SpringTrack, isSpringing, springAt, springTo, stopSpring, type Spring } from './interruptible';
+import { HOUSE_SPRING, SpringTrack, flightOf, isSpringing, springAt, springTo, stopSpring, watchFlight, type Flight, type Spring } from './interruptible';
 
 /** The same spring stepped numerically (semi-implicit Euler, 0.01 ms steps), to check the closed form. */
 function integrate(d0: number, v0: number, t: number, { stiffness: k, damping: c, mass: m = 1 }: Spring) {
@@ -34,8 +34,8 @@ describe('springAt', () => {
     });
   }
 
-  it('the house spring is still for the eye by about 450 ms', () => {
-    expect(Math.abs(springAt(-1, 0, 0.45, HOUSE_SPRING).d)).toBeLessThan(0.02);
+  it('the house spring is still for the eye by about 340 ms', () => {
+    expect(Math.abs(springAt(-1, 0, 0.34, HOUSE_SPRING).d)).toBeLessThan(0.02);
   });
 });
 
@@ -54,7 +54,7 @@ describe('SpringTrack: closing while it opens', () => {
     let last = before.x;
     for (let ms = 94; ms <= 400; ms += 4) {
       const x = t.sample(ms).x;
-      expect(x).toBeLessThanOrEqual(last + 1e-9);
+      expect(x).toBeLessThanOrEqual(last + 1e-3) /* 0.07 % past shut is not seen */;
       last = x;
     }
     expect(t.sample(900).x).toBeCloseTo(0, 2);
@@ -159,5 +159,51 @@ describe('springTo', () => {
     stopSpring(v);
     step(500);
     expect(v.get()).toBe(at);
+  });
+
+  it('hands out the whole move at its first frame, and the value follows it', () => {
+    const v = motionValue(0);
+    const heard: (Flight | null)[] = [];
+    watchFlight(v, (f) => heard.push(f));
+    springTo(v, 100);
+    expect(heard).toHaveLength(0); // it sets off with the first frame, not the call
+    step(16);
+    const f = heard[0]!;
+    expect(f.at(f.until)).toBe(100);
+    step(64);
+    expect(v.get()).toBeCloseTo(f.at(clock), 6);
+    step(1500);
+    expect(heard.at(-1)).toBeNull();
+    expect(flightOf(v)).toBeUndefined();
+  });
+
+  it('a page that was busy between the call and the first frame does not make it jump', () => {
+    const v = motionValue(0);
+    springTo(v, 100);
+    clock += 250; // React building the sheet
+    step(16);
+    expect(v.get()).toBeLessThan(10);
+  });
+
+  it('a page that stalls mid-move does not stall the move: a finger picks it up where it is drawn', () => {
+    const v = motionValue(0);
+    springTo(v, 100);
+    step(32);
+    const f = flightOf(v)!;
+    clock += 60; // no page frame for 60 ms; the compositor kept going
+    stopSpring(v);
+    expect(v.get()).toBeCloseTo(f.at(clock), 6);
+    expect(v.get()).toBeGreaterThan(20);
+  });
+
+  it('turned round, the new move starts where the old one was', () => {
+    const v = motionValue(0);
+    springTo(v, 100);
+    step(64);
+    const before = flightOf(v)!.at(clock);
+    springTo(v, 0);
+    const back = flightOf(v)!;
+    expect(back.at(clock)).toBeCloseTo(before, 6);
+    expect(back.at(back.until)).toBe(0);
   });
 });

@@ -111,7 +111,7 @@ const probe = (hit: { at: Pt; dir: Pt }, side: number): Pt => [hit.at[0] - hit.d
  * the wrong zone), by a vote along the line: a spot counts where the floor zone is just off one side and clearly not off
  * the other, and not under a wall top (Pearl's floor zone is its own top). A line with no such spot has no side.
  */
-function floorSides(z: Zone, L: number, caps: readonly (readonly Pt[])[]): Map<number, number> {
+function floorSides(z: Zone, L: number, caps: readonly Boxed[]): Map<number, number> {
   const out = new Map<number, number>();
   if (!z.fill) return out;
   const votes = new Map<number, number>();
@@ -119,7 +119,7 @@ function floorSides(z: Zone, L: number, caps: readonly (readonly Pt[])[]): Map<n
     const hit = alongLines(z.lines, s);
     if (!hit) continue;
     const [a, b] = [-1, 1].map((side) => probe(hit, side)) as [Pt, Pt];
-    if (caps.some((c) => inPoly(c, a) || inPoly(c, b))) continue;
+    if (caps.some((c) => (inBox(c.box, a) && inPoly(c.pts, a)) || (inBox(c.box, b) && inPoly(c.pts, b)))) continue;
     const [da, db] = [polyDist(z.fill, a), polyDist(z.fill, b)];
     if (Math.min(da, db) > 1 || Math.max(da, db) < 4) continue;
     votes.set(hit.line, (votes.get(hit.line) ?? 0) + (da < db ? -1 : 1));
@@ -127,6 +127,11 @@ function floorSides(z: Zone, L: number, caps: readonly (readonly Pt[])[]): Map<n
   for (const [k, v] of votes) if (v) out.set(k, Math.sign(v));
   return out;
 }
+
+/** A shape and the box round it: most shapes are nowhere near, and the box says so at once. */
+type Boxed = { pts: readonly Pt[]; box: Box };
+const boxOfPts = (pts: readonly Pt[]): Box => pts.reduce<Box>((b, p) => [Math.min(b[0], p[0]), Math.min(b[1], p[1]), Math.max(b[2], p[0]), Math.max(b[3], p[1])], [Infinity, Infinity, -Infinity, -Infinity]);
+const inBox = (b: Box, q: Pt) => q[0] >= b[0] && q[0] <= b[2] && q[1] >= b[1] && q[1] <= b[3];
 
 const boxesTouch = (a: Box, b: Box, room: number) => a[0] - room < b[2] && b[0] - room < a[2] && a[1] - room < b[3] && b[1] - room < a[3];
 
@@ -137,30 +142,42 @@ const boxesTouch = (a: Box, b: Box, room: number) => a[0] - room < b[2] && b[0] 
 export function placeCounts(zones: Zone[], caps: readonly (readonly Pt[])[], names: readonly Box[], size?: [number, number], faces: readonly Face[] = []): Map<string, Pt> {
   const out = new Map<string, Pt>();
   const taken: Box[] = [];
-  const sides = faces.map((f) => ({ ...f, box: f.pts.reduce<Box>((b, p) => [Math.min(b[0], p[0]), Math.min(b[1], p[1]), Math.max(b[2], p[0]), Math.max(b[3], p[1])], [Infinity, Infinity, -Infinity, -Infinity]) }));
+  const sides = faces.map((f) => ({ ...f, box: boxOfPts(f.pts) }));
+  const tops = caps.map((pts): Boxed => ({ pts, box: boxOfPts(pts) }));
   for (const z of zones) {
     const L = total(z.lines);
     if (L <= 0) continue;
     const [hw, hh] = halfSize(z.text, z.rows);
-    const floorSide = floorSides(z, L, caps);
+    const outs = z.seek ? FAR : FURTHER;
+    // This runs as the map comes to rest, with a finger often about to move it again: an edge too far off the screen for
+    // any of its spots to be on it is passed over, and so (below) is a spot that can't beat the best one so far.
+    if (size) {
+      const b = boxOfPts(z.lines.flat());
+      const reach = OUT + outs.at(-1)! + hw + hh;
+      if (b[2] + reach < 0 || b[0] - reach > size[0] || b[3] + reach < 0 || b[1] - reach > size[1]) continue;
+    }
+    const floorSide = floorSides(z, L, tops);
+    const hits = FRACS.map((f) => alongLines(z.lines, L * f));
     let best: { c: Pt; cost: number } | null = null;
-    for (const extra of z.seek ? FAR : FURTHER)
-      for (const f of FRACS) {
-        const hit = alongLines(z.lines, L * f);
+    for (const extra of outs)
+      for (const [i, f] of FRACS.entries()) {
+        const hit = hits[i];
         if (!hit) continue;
         for (const side of [-1, 1]) {
           const want = floorSide.get(hit.line);
           if (want && side !== want && !z.seek) continue;
           // The normal (up the screen first), then the centre that puts the box's nearest side OUT px from the edge.
           const n: Pt = [-hit.dir[1] * side, hit.dir[0] * side];
+          const base = extra * 6 + Math.abs(f - 0.5) * 20 + (n[1] > 0 ? 2 : 0);
+          if (best && base >= best.cost) continue;
           const reach = OUT + extra + Math.abs(n[0]) * hw + Math.abs(n[1]) * hh;
           const c: Pt = [hit.at[0] + n[0] * reach, hit.at[1] + n[1] * reach];
           const box: Box = [c[0] - hw, c[1] - hh, c[0] + hw, c[1] + hh];
           if (size && (box[0] < 2 || box[1] < 2 || box[2] > size[0] - 2 || box[3] > size[1] - 2)) continue;
-          if (caps.some((p) => polyHitsBox(p, box, BAND_ROOM))) continue;
+          if (tops.some((p) => boxesTouch(box, p.box, BAND_ROOM + 1) && polyHitsBox(p.pts, box, BAND_ROOM))) continue;
           if (sides.some((f) => f.id !== z.id && boxesTouch(box, f.box, 1) && polyHitsBox(f.pts, box, 1))) continue;
           if (names.some((b) => boxesTouch(box, b, NAME_ROOM)) || taken.some((b) => boxesTouch(box, b, APART))) continue;
-          const cost = extra * 6 + Math.abs(f - 0.5) * 20 + (n[1] > 0 ? 2 : 0) + (z.fill ? Math.min(polyDist(z.fill, probe(hit, side)), 60) * 0.5 : 0);
+          const cost = base + (z.fill ? Math.min(polyDist(z.fill, probe(hit, side)), 60) * 0.5 : 0);
           if (!best || cost < best.cost) best = { c, cost };
         }
       }

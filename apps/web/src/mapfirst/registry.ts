@@ -1,6 +1,6 @@
 // The sheets the host can open (README.md has the contract). Each loads on first use and at idle once the map is up,
 // so the map's first paint does not wait for them.
-import { lazy } from 'react';
+import { createElement, lazy, useState, type ComponentType } from 'react';
 
 const load = {
   climb: () => import('../climbsheet/ClimbSheet'),
@@ -14,17 +14,43 @@ const load = {
   gym: () => import('./sheets/GymSheet'),
 };
 
-export const ClimbSheet = lazy(() => load.climb().then((m) => ({ default: m.ClimbSheet })));
-export const ZoneCard = lazy(() => load.zone().then((m) => ({ default: m.ZoneCard })));
-export const ProfileSheet = lazy(() => load.profile().then((m) => ({ default: m.ProfileSheet })));
-export const SessionSheet = lazy(() => load.session().then((m) => ({ default: m.SessionSheet })));
-export const FeedSheet = lazy(() => load.feed().then((m) => ({ default: m.FeedSheet })));
-export const ProjectsSheet = lazy(() => load.projects().then((m) => ({ default: m.ProjectsSheet })));
-export const InboxSheet = lazy(() => load.inbox().then((m) => ({ default: m.InboxSheet })));
-export const SettingsSheet = lazy(() => load.settings().then((m) => ({ default: m.SettingsSheet })));
-export const GymSheet = lazy(() => load.gym().then((m) => ({ default: m.GymSheet })));
+/**
+ * A sheet that loads on first use. Once its chunk is in, it renders straight away: React's lazy() waits a turn even for
+ * a loaded module, and React then holds what comes after that wait back for 300 ms, so every sheet's first open sat
+ * still for a third of a second (2026-12-19). The choice is made once per mount, so an open sheet never swaps.
+ */
+function sheet<P extends object>(get: () => Promise<ComponentType<P>>): { Sheet: ComponentType<P>; warm: () => Promise<unknown> } {
+  let ready: ComponentType<P> | null = null;
+  const warm = () => get().then((C) => (ready = C));
+  const Lazy = lazy(() => warm().then((C) => ({ default: C }))) as unknown as ComponentType<P>;
+  const Sheet = (props: P) => {
+    const [C] = useState<ComponentType<P>>(() => ready ?? Lazy);
+    return createElement(C, props);
+  };
+  return { Sheet, warm };
+}
+
+const climb = sheet(() => load.climb().then((m) => m.ClimbSheet));
+const zone = sheet(() => load.zone().then((m) => m.ZoneCard));
+const profile = sheet(() => load.profile().then((m) => m.ProfileSheet));
+const session = sheet(() => load.session().then((m) => m.SessionSheet));
+const feed = sheet(() => load.feed().then((m) => m.FeedSheet));
+const projects = sheet(() => load.projects().then((m) => m.ProjectsSheet));
+const inbox = sheet(() => load.inbox().then((m) => m.InboxSheet));
+const settings = sheet(() => load.settings().then((m) => m.SettingsSheet));
+const gym = sheet(() => load.gym().then((m) => m.GymSheet));
+
+export const ClimbSheet = climb.Sheet;
+export const ZoneCard = zone.Sheet;
+export const ProfileSheet = profile.Sheet;
+export const SessionSheet = session.Sheet;
+export const FeedSheet = feed.Sheet;
+export const ProjectsSheet = projects.Sheet;
+export const InboxSheet = inbox.Sheet;
+export const SettingsSheet = settings.Sheet;
+export const GymSheet = gym.Sheet;
 
 /** Warms every sheet's chunk; a failed fetch just means the first open loads it. */
 export function preloadSheets(): void {
-  for (const l of Object.values(load)) void l().catch(() => {});
+  for (const s of [climb, zone, profile, session, feed, projects, inbox, settings, gym]) void s.warm().catch(() => {});
 }

@@ -69,14 +69,14 @@ describe('tab paths', () => {
 
 describe('springEase', async () => {
   const { springEase, SPRING_S } = await import('./spring');
-  it('starts at 0, lands on 1 with no bounce you can see, and is gradual at the start', () => {
+  it('starts at 0, lands on 1 with no bounce you can see, and gets most of the way there at once', () => {
     expect(springEase(0)).toBe(0);
     expect(springEase(1)).toBe(1);
     const peak = Math.max(...Array.from({ length: 100 }, (_, i) => springEase(i / 100)));
     expect(peak).toBeLessThan(1.005);
     expect(Math.abs(springEase(0.99) - 1)).toBeLessThan(0.01);
-    // Owner 2026-12-16: the old spring covered 84 % of the way in its first 72 ms. This one is under half way at 100 ms.
-    expect(springEase(0.1 / SPRING_S)).toBeLessThan(0.5);
+    // Owner 2026-12-19: "soft but smooth and responsive". More than half way in its first tenth of a second.
+    expect(springEase(0.1 / SPRING_S)).toBeGreaterThan(0.55);
   });
   it('matches the --spring samples in tokens.css', () => {
     const css = readFileSync(new URL('../styles/tokens.css', import.meta.url), 'utf8');

@@ -9,6 +9,7 @@ import { BEING_SET } from './zoneText';
 import { readableInk, type MapView, type Viewer } from './print';
 import { crewHeader, sectionInk } from './crewMapView';
 import { PANEL_W, useWide } from './WallSheet';
+import { HOUSE_CURVE } from '../design/curves';
 import { RemixIcon } from '../design/remixIcons';
 import { ReportMenu } from '../safety/PersonMenu';
 import { useNameFor } from '../safety/useNameFor';
@@ -204,7 +205,7 @@ export function GymSheet(p: Props) {
         initial: wide ? { x: '100%' } : { y: '100%' },
         animate: { x: 0, y: 0 },
         exit: { ...(wide ? { x: '100%' } : { y: '100%' }), transition: { duration: 0.18, ease: [0.4, 0, 1, 1] as const } },
-        transition: { type: 'spring' as const, visualDuration: 0.28, bounce: 0.12 },
+        transition: HOUSE_CURVE,
       };
   const { areaId } = p;
   // A sheet that mounts while the walls are still printing reveals itself once, at the load-in's pace.

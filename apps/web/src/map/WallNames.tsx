@@ -24,16 +24,20 @@ const segToPt = (a: Pt, b: Pt, q: Pt) => {
  * 0 where it touches one. Edge to box, both ways (an edge's ends to the box, the box's corners to the edge).
  */
 export function distTo(polys: readonly (readonly Pt[])[]): (at: Pt, w: number) => number {
+  const boxed = polys.map((pts) => ({ pts, box: [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))] as Box }));
   return ([x, y], w) => {
     const [x0, y0, x1, y1] = [x - w / 2, y - LABEL_H / 2, x + w / 2, y + LABEL_H / 2];
     const toBox = (q: Pt) => Math.hypot(Math.max(x0 - q[0], 0, q[0] - x1), Math.max(y0 - q[1], 0, q[1] - y1));
     const corners: Pt[] = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
     let best = Infinity;
-    for (const poly of polys)
+    for (const { pts: poly, box: b } of boxed) {
+      // A face whose own box is no nearer than the best so far can't be the nearest.
+      if (Math.hypot(Math.max(x0 - b[2], 0, b[0] - x1), Math.max(y0 - b[3], 0, b[1] - y1)) >= best) continue;
       for (let i = 0; i < poly.length; i++) {
         const [a, b] = [poly[i]!, poly[(i + 1) % poly.length]!];
         best = Math.min(best, toBox(a), toBox(b), ...corners.map((c) => segToPt(a, b, c)));
       }
+    }
     return best;
   };
 }
@@ -71,9 +75,10 @@ export function placeLabel(box: Box, w: number, taken: Box[], size: [number, num
     const y = Math.min(size[1] - h / 2 - 4, Math.max(h / 2 + 4, py));
     const r: Box = [x - w / 2, y - h / 2, x + w / 2, y + h / 2];
     if (room.reserved?.some((t) => overlap(r, t) > 0)) return;
-    if (room.near && room.near([x, y], w) > NEAR) return;
     const cost = taken.reduce((n, t) => n + overlap(r, t), 0) + i * 12 + (Math.abs(x - px) + Math.abs(y - py)) * 20;
-    if (cost < least) [best, least] = [[x, y], cost];
+    if (cost >= least) return;
+    if (room.near && room.near([x, y], w) > NEAR) return; // last: it measures every face of the structure
+    [best, least] = [[x, y], cost];
   });
   return best;
 }

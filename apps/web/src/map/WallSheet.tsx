@@ -37,6 +37,7 @@ import { joinTake, takeStatus } from '../log/takeLine';
 import { climbFlag, faOpen, holdLine } from './bountyCopy';
 import { raceSentence } from './race';
 import { twinNumbers } from './twins';
+import { HOUSE_CURVE } from '../design/curves';
 import { GradeSquircle } from '../design/GradeSquircle';
 import { ordinal } from '../log/TickRows';
 import { useRecaps } from './useRecaps';
@@ -275,7 +276,7 @@ export function WallSheet({ notice, wall, timeZone, climbs, allClimbs, progressC
         initial: off,
         animate: { x: 0, y: 0 },
         exit: { ...off, transition: { duration: 0.18, ease: [0.4, 0, 1, 1] as const } },
-        transition: { type: 'spring' as const, visualDuration: 0.28, bounce: 0.12 },
+        transition: HOUSE_CURVE,
       };
 
   return (

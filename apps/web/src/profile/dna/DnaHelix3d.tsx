@@ -169,7 +169,8 @@ function Helix({ dna, spin, target, from, onSettled }: HelixProps) {
       report.current(target);
     }
     if (u.current > 0) g.rotation.y = turnAtStart.current * (1 - ease(u.current / 0.6));
-    else if (spin) g.rotation.y += dt * ((2 * Math.PI) / TURN_SECONDS);
+    // It rests while out of sight (ClimberDna.tsx): the first frame back must not turn it by the whole pause.
+    else if (spin) g.rotation.y += Math.min(dt, 0.1) * ((2 * Math.PI) / TURN_SECONDS);
     camera.position.set(0, cameraHeight(u.current), 12);
     camera.lookAt(0, 0, 0);
   });
