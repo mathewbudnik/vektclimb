@@ -24,7 +24,8 @@ describe('what the dock says', () => {
   });
 
   it('once saved it gives the points and the line, or the details again when there are none', () => {
-    expect(dockWords(send({ phase: 'saved', xp: 25, line: 'You hold Hummingbird' })).sub).toBe('+25 XP · You hold Hummingbird');
+    expect(dockWords(send({ phase: 'saved', xp: 25, line: 'You hold Hummingbird · Sam needs 2 sends' }))).toMatchObject({ title: 'Sent V4 · +25 XP', sub: 'You hold Hummingbird' });
+    expect(dockWords(send({ phase: 'saved', xp: 25 }))).toMatchObject({ title: 'Sent V4 · +25 XP', sub: 'Add details' });
     expect(dockWords(send({ phase: 'saved' })).sub).toBe('Add details');
   });
 

@@ -4,7 +4,7 @@
 //
 // It is drawn over the real dock, which the map hides while this is up (map/MapFirstHud.tsx `barUp`), and starts and ends
 // as an exact copy of it (map/dockFaces.tsx). With no dock on screen to grow from (a sheet is open, the map is moving) it
-// rises from the foot of the screen instead.
+// rises from the foot of the screen instead. On a phone a sheet covers it, as it did the bar before it.
 // Rule 1 of docs/plan/apple-motion-rules.md: every move is a springTo, so a new log while it leaves turns it round from
 // where it is. Rule 2: it can be flicked down; that keeps the send and gives up Undo (useMapLog `dismiss`).
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
@@ -40,7 +40,13 @@ export function dockWords(bar: Bar): { title: string; sub: string | null; detail
   if (bar.phase === 'failed') return { title, sub: bar.notice?.replace(/^Not saved\.\s*/, '').replace(/^Try again\.$/, 'Log it again.') || null, details: false, failed: true };
   // True whatever held the send (no signal, or a sign-in that the queue pill above asks for).
   if (bar.phase === 'queued') return { title, sub: 'On this phone, not synced yet', details: true, failed: false };
-  return { title, sub: sub === bar.climb.wallName ? 'Add details' : sub, details: true, failed: false };
+  if (bar.phase === 'saved') {
+    // The points go up beside the send and the wall's line loses who is next (the zone's card says that), so it stays
+    // as low as the dock.
+    const line = [bar.line?.replace(/ · .+ needs \d+ sends?$/, ''), bar.notice].filter(Boolean).join(' · ');
+    return { title: bar.xp === null ? title : `${title} · +${bar.xp} XP`, sub: line || 'Add details', details: true, failed: false };
+  }
+  return { title, sub: 'Add details', details: true, failed: false };
 }
 
 const canUndo = (bar: Bar) => bar.kind === 'try' || (bar.kind === 'send' && bar.phase === 'held');
