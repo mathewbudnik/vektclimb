@@ -7,6 +7,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { BlockForm } from '../climbsheet/forms';
 import { CREW_KEY, useCrew } from '../crew/useCrew';
+import { HOUSE_CURVE } from '../design/curves';
 import { RemixIcon } from '../design/remixIcons';
 import { INBOX_KEY } from '../inbox/useInbox';
 import { mapFirstOn } from '../map/mapFirst';
@@ -198,7 +199,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   }, [onClose]);
   const motionProps = reduced
     ? { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: 0.15, ease: 'linear' as const } }
-    : { initial: { y: 24, opacity: 0 }, animate: { y: 0, opacity: 1 }, transition: { type: 'spring' as const, visualDuration: 0.28, bounce: 0.12 } };
+    : { initial: { y: 24, opacity: 0 }, animate: { y: 0, opacity: 1 }, transition: HOUSE_CURVE };
 
   return createPortal(
     // React events bubble through portals: keep taps in here from reaching the row or a draggable sheet behind.

@@ -715,7 +715,7 @@ export function MapScreen() {
       <div ref={mapRef} data-loadin={intro === 'wait' ? 'pending' : undefined} className="relative h-full overflow-hidden">
         {/* On phones the sheet is modal: the map and its controls behind it are inert. */}
         {/* On the Log screen a wide screen's map stops at the list's side panel. */}
-        <div ref={mapFirst ? regionRef : undefined} data-map-region className={`absolute inset-0 ${logging ? 'lg:right-[440px]' : ''}`} inert={Boolean(wall) && !wide && !logging}>
+        <div ref={mapFirst ? regionRef : undefined} data-map-region className={`absolute inset-0 ${mapFirst ? 'will-change-transform ' : ''}${logging ? 'lg:right-[440px]' : ''}`} inert={Boolean(wall) && !wide && !logging}>
         <GymMap
           key={payload.gym.slug}
           payload={payload}

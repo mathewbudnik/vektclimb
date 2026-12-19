@@ -1,18 +1,18 @@
 // The glass kit's menu (owner, 2026-12-14; ported from lab/halftone-map/R7.tsx GlassMenu8, round 8 at g=2).
-// It grows out of the control that opened it: it starts at that control's box and shape and springs open to the menu.
+// It grows out of the control that opened it: it starts small on that control and springs open to the menu (useGrowFrom).
 // Rows: a check when picked, the label, a quiet detail, a trailing Remix icon; inset hairlines between rows, a darker
-// band between groups; each row brightens under the finger and the rows come in one after another.
+// band between groups; each row brightens under the finger. The rows come with the menu, ready to tap (2026-12-19; they came
+// in one after another, which took a third of a second).
 // Portalled to <body> with position: fixed, so nothing the map draws can paint over it.
 // Rule 1 (docs/plan/apple-motion-rules.md): one spring opens and closes it (design/interruptible.ts usePresenceSpring),
 // so a close mid-open turns round from where it is, and a reopen mid-close turns it back; while it closes it takes no
 // taps and no keys, so the next tap reaches what is under it. Rule 3: it dims and pushes back the map (design/depth.ts).
-import { motion, useTransform, type MotionStyle } from 'motion/react';
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useGym } from '../gym/GymContext';
 import { MENU_DEPTH, useDepthLayer } from './depth';
 import { haptics } from './haptics';
-import { usePresenceSpring, type Spring } from './interruptible';
+import { usePaint, usePresenceSpring, type Spring } from './interruptible';
 import { RemixIcon, type RemixName } from './remixIcons';
 import { menuAccent } from './wallAccent';
 import './glass.css';
@@ -25,12 +25,26 @@ const ROW = 44;
 const GROUP_GAP = 9;
 const PAD = 5;
 const EDGE = 10;
-const MORPH: Spring = { stiffness: 420, damping: 32 };
+const MORPH: Spring = { stiffness: 525, damping: 42 };
 
 export const boxOf = (el: Element): Box => {
   const r = el.getBoundingClientRect();
   return { left: r.left, top: r.top, width: r.width, height: r.height };
 };
+
+/** How small a surface starts when it grows out of a little button: smaller and its words are a smudge. */
+const LEAST = 0.3;
+
+/**
+ * A menu or card grows out of its control: it is laid out once, at its place, and scaled up from the control's middle
+ * as it fades in (iOS menus do the same), so no frame lays anything out. `progress` 0 is shut, 1 open.
+ */
+export function useGrowFrom(el: React.RefObject<HTMLElement | null>, progress: Parameters<typeof usePaint>[1], from: Box, to: Box): CSSProperties {
+  const small = Math.min(1, Math.max(LEAST, from.width / to.width));
+  const look = useCallback((p: number) => ({ transform: `scale(${small + (1 - small) * p})`, opacity: String(Math.min(1, Math.max(0, p * 3))) }), [small]);
+  usePaint(el, progress, look);
+  return { ...to, transformOrigin: `${from.left + from.width / 2 - to.left}px ${from.top + from.height / 2 - to.top}px` };
+}
 
 /**
  * Where the menu lands: under its control when the control is in the top half of the screen, over it otherwise;
@@ -126,15 +140,7 @@ export function GlassMenu({
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // Shut is the control's own box and shape; open is the menu. Both ends of one progress, so it can turn round anywhere.
-  const lerp = (a: number, b: number) => (p: number) => a + (b - a) * p;
-  const left = useTransform(progress, lerp(from.left, to.left));
-  const top = useTransform(progress, lerp(from.top, to.top));
-  const w = useTransform(progress, lerp(from.width, to.width));
-  const h = useTransform(progress, lerp(from.height, to.height));
-  const borderRadius = useTransform(progress, lerp(Math.min(from.height / 2, 22), 20));
-  const opacity = useTransform(progress, [0, 0.25, 1], [0, 0.85, 1]);
-  let n = 0;
+  const place = useGrowFrom(root, progress, from, to);
   return createPortal(
     <>
       {/* Clear, but it takes the tap: a tap outside closes the menu and does nothing else. Only a tap that starts on it:
@@ -148,15 +154,15 @@ export function GlassMenu({
         onClick={() => armed.current && onClose()}
         onContextMenu={(e) => e.preventDefault()}
       />
-      <motion.div
+      <div
         ref={root}
         role="dialog"
         aria-modal="true"
         aria-label={label}
         {...dataAttr}
         data-closing={present ? undefined : ''}
-        className="vekt-glass-menu fixed z-50 overflow-hidden font-normal"
-        style={{ '--menu-accent': accent, left, top, width: w, height: h, borderRadius, opacity, pointerEvents: present ? 'auto' : 'none' } as MotionStyle}
+        className="vekt-glass-menu fixed z-50 overflow-hidden rounded-[20px] font-normal will-change-transform"
+        style={{ '--menu-accent': accent, ...place, pointerEvents: present ? 'auto' : 'none' } as CSSProperties}
       >
         <div role={kind === 'radio' ? 'radiogroup' : 'menu'} aria-label={label} style={{ width, paddingBlock: PAD }}>
           {groups.map((g, gi) => {
@@ -165,20 +171,20 @@ export function GlassMenu({
               <div key={gi} role="presentation" className={gi ? 'vekt-glass-group' : undefined}>
                 {g.map((it, ri) => (
                   <div key={it.id} role="presentation" className={ri ? 'vekt-glass-sep' : undefined}>
-                    <Row it={it} kind={kind} gutter={gutter} i={n++} onPick={onPick} />
+                    <Row it={it} kind={kind} gutter={gutter} onPick={onPick} />
                   </div>
                 ))}
               </div>
             );
           })}
         </div>
-      </motion.div>
+      </div>
     </>,
     document.body,
   );
 }
 
-function Row({ it, kind, gutter, i, onPick }: { it: GlassMenuItem; kind: 'radio' | 'menu'; gutter: boolean; i: number; onPick: (id: string) => void }) {
+function Row({ it, kind, gutter, onPick }: { it: GlassMenuItem; kind: 'radio' | 'menu'; gutter: boolean; onPick: (id: string) => void }) {
   const lift = (e: React.PointerEvent<HTMLButtonElement>) => delete e.currentTarget.dataset.pressed;
   const { role, checked } = rowRole(kind, it);
   return (
@@ -188,8 +194,8 @@ function Row({ it, kind, gutter, i, onPick }: { it: GlassMenuItem; kind: 'radio'
       aria-checked={checked}
       tabIndex={kind === 'radio' && !it.on ? -1 : 0}
       data-menu-row={it.id}
-      className="vekt-glass-row vekt-glass-in flex h-11 w-full cursor-pointer items-center gap-3 pr-4 text-left text-[16px]"
-      style={{ paddingLeft: gutter ? 12 : 16, animationDelay: `${70 + i * 22}ms` }}
+      className="vekt-glass-row flex h-11 w-full cursor-pointer items-center gap-3 pr-4 text-left text-[16px]"
+      style={{ paddingLeft: gutter ? 12 : 16 }}
       onPointerDown={(e) => {
         // The light's place (--px / --py) and the lean are design/tilt.ts's.
         e.currentTarget.dataset.pressed = '1';

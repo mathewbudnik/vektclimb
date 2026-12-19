@@ -4,11 +4,11 @@
 // The map-first app says the same in its dock instead: LogDock.tsx, which shares the words and icons here.
 import { Link } from '@tanstack/react-router';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { HOUSE_CURVE } from '../../design/curves';
 import { RemixIcon, type RemixName } from '../../design/remixIcons';
 import type { Bar } from './useMapLog';
 import './petal.css';
 
-const SPRING = { type: 'spring', bounce: 0, visualDuration: 0.3 } as const;
 const BUTTON = 'vekt-press inline-flex min-h-11 shrink-0 items-center rounded-full text-[14px] font-semibold';
 
 type Text = { title: string; sub: string | null };
@@ -76,7 +76,7 @@ export function LogBar({ bar, onUndo, onDetails }: { bar: Bar | null; onUndo(): 
           initial={calm ? { opacity: 0 } : { y: 24, scale: 0.96, opacity: 0 }}
           animate={calm ? { opacity: 1 } : { y: 0, scale: 1, opacity: 1 }}
           exit={{ opacity: 0, transition: { duration: 0.15 } }}
-          transition={SPRING}
+          transition={HOUSE_CURVE}
         >
           <BarBody bar={bar} onUndo={onUndo} onDetails={onDetails} />
         </motion.div>

@@ -9,6 +9,7 @@
 // used; on a wide screen the sheet is a side panel beside the map and counts 0.
 import type { MotionValue } from 'motion/react';
 import { useEffect, useRef, type RefObject } from 'react';
+import { playFrames, watchFlight, type Flight } from './interruptible';
 import { detentOffset } from './sheetDetents';
 
 /** How deep a menu or card sits. */
@@ -36,6 +37,8 @@ export const backdropFor = (d: number, reduced: boolean): { scale: number; dim: 
 // ----- the store: one number per open surface -----
 
 const layers = new Map<object, number>();
+/** Surfaces on the move: how deep each will be at any time. */
+const moving = new Map<object, Flight>();
 const listeners = new Set<() => void>();
 
 /** The deepest surface open now, 0 if none. */
@@ -47,6 +50,23 @@ export function setDepth(key: object, d: number): void {
   else layers.delete(key);
   if (had !== d) listeners.forEach((fn) => fn());
 }
+
+/** The surface is off on a move (null: it has ended, at depth `d`). */
+function setMove(key: object, flight: Flight | null, d: number): void {
+  if (flight) moving.set(key, flight);
+  else moving.delete(key);
+  if (d > 0) layers.set(key, d);
+  else layers.delete(key);
+  listeners.forEach((fn) => fn());
+}
+
+/** The deepest surface at time `t` (ms), moves included. */
+const deepestAt = (t: number): number => {
+  let d = 0;
+  for (const [key, still] of layers) if (!moving.has(key)) d = Math.max(d, still);
+  for (const f of moving.values()) d = Math.max(d, f.at(t));
+  return d;
+};
 
 export function subscribeDepth(fn: () => void): () => void {
   listeners.add(fn);
@@ -61,10 +81,16 @@ export function useDepthLayer(value: MotionValue<number>, toDepth: (v: number) =
     const key = {};
     const put = (v: number) => setDepth(key, map.current(v));
     put(value.get());
-    const off = value.on('change', put);
+    let flying = false;
+    const offFlight = watchFlight(value, (f) => {
+      flying = f !== null;
+      setMove(key, f && { ...f, at: (t) => map.current(f.at(t)) }, map.current(value.get()));
+    });
+    const off = value.on('change', (v) => flying || put(v));
     return () => {
       off();
-      setDepth(key, 0);
+      offFlight();
+      setMove(key, null, 0);
     };
   }, [value]);
 }
@@ -74,21 +100,37 @@ export const sheetDepthNow = (offset: number): number => (typeof window === 'und
 
 /**
  * Applies the deepest open surface to the screen behind: `region` is scaled back, `dim` (an empty layer over it, under
- * the controls) is faded in. Styles are written straight to the elements, so a sheet drag re-renders nothing.
+ * the controls) is faded in. A drag writes the styles straight to the elements, so it re-renders nothing; a surface that
+ * springs plays them as one compositor animation each, in step with its own (design/interruptible.ts playFrames).
  */
 export function useBackdropDepth(region: RefObject<HTMLElement | null>, dim: RefObject<HTMLElement | null>, reduced: boolean): void {
   useEffect(() => {
+    let playing: (Animation | null)[] = [];
+    const pushed = (d: number) => {
+      const { scale } = backdropFor(d, reduced);
+      return scale < 1 ? `scale(${scale})` : 'none';
+    };
+    const shade = (d: number) => String(backdropFor(d, reduced).dim);
     const apply = () => {
-      const d = deepest();
-      const { scale, dim: shade } = backdropFor(d, reduced);
-      const r = region.current;
-      if (r) {
-        r.style.transform = scale < 1 ? `scale(${scale})` : '';
-        r.style.willChange = d > 0 && !reduced ? 'transform' : '';
+      const before = playing;
+      playing = [];
+      if (moving.size) {
+        const from = performance.now();
+        const until = Math.max(...[...moving.values()].map((f) => f.until));
+        if (region.current && !reduced) playing.push(playFrames(region.current, from, until, (t) => ({ transform: pushed(deepestAt(t)) })));
+        if (dim.current) playing.push(playFrames(dim.current, from, until, (t) => ({ opacity: shade(deepestAt(t)) })));
+      } else {
+        const d = deepest();
+        if (region.current) region.current.style.transform = d > 0 ? pushed(d) : '';
+        if (dim.current) dim.current.style.opacity = shade(d);
       }
-      if (dim.current) dim.current.style.opacity = String(shade);
+      before.forEach((a) => a?.cancel());
     };
     apply();
-    return subscribeDepth(apply);
+    const off = subscribeDepth(apply);
+    return () => {
+      off();
+      playing.forEach((a) => a?.cancel());
+    };
   }, [region, dim, reduced]);
 }

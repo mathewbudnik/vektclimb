@@ -403,3 +403,28 @@ test.describe('switch on, a touch phone', () => {
     await expect(page.locator('[data-map-first-hud]')).toHaveAttribute('data-calm', 'true');
   });
 });
+
+// Owner 2026-12-19: "I really want just like everything to feel like instant, really snappy". A first open used to sit
+// still for 300 ms (React holding back a lazy sheet), and the slide was drawn by the page, so a busy page froze it.
+test('a sheet opened for the first time sets off at once, and the browser plays the slide, not the page', async ({ page }) => {
+  await serve(page);
+  await mapFirst(page);
+  await openMap(page);
+  await page.waitForTimeout(2500); // the sheets have loaded in the background
+  const seen = await page.evaluate(
+    () =>
+      new Promise<{ ms: number; plays: string[] }>((resolve) => {
+        const t0 = performance.now();
+        document.querySelector<HTMLElement>('[data-control="you"]')!.click();
+        const look = () => {
+          const anims = document.querySelector('[data-sheet="you"]')?.getAnimations() ?? [];
+          if (anims.length === 0 && performance.now() - t0 < 2000) return void requestAnimationFrame(look);
+          const plays = anims.flatMap((a) => Object.keys((a.effect as KeyframeEffect).getKeyframes()[0] ?? {})).filter((k) => !/offset|easing|composite/i.test(k));
+          resolve({ ms: performance.now() - t0, plays });
+        };
+        requestAnimationFrame(look);
+      }),
+  );
+  expect(seen.plays).toEqual(['transform']); // only what the compositor can move on its own
+  expect(seen.ms).toBeLessThan(250);
+});

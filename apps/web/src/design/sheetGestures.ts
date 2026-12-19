@@ -167,8 +167,8 @@ export function bindContentGestures(content: HTMLElement, root: HTMLElement, y: 
         return;
       }
       d.mode = 'sheet';
+      stopSpring(y); // first: it puts y where the sheet is drawn now
       d.from = { y: y.get(), scroll: content.scrollTop, finger: t.clientY };
-      stopSpring(y);
       // The press under the finger ends, as it does when the browser starts a scroll (design/press.ts, the row light).
       if (pointerId !== null) d.target?.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId, pointerType: 'touch', isPrimary: true }));
       follow(d, e, t);

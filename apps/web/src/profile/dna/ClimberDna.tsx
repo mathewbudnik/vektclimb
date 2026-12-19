@@ -4,6 +4,7 @@
 import type { Dna, StyleId } from '@vekt/shared';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Component, Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useSheetLanded } from '../../design/sheetContext';
 import { DnaBars, DnaCard } from './DnaBars';
 import { dnaHeading, skillWithGrade } from './model';
 import { useDna } from './useDna';
@@ -65,11 +66,31 @@ function Heading({ dna }: { dna: Dna }) {
   );
 }
 
+/**
+ * Whether any of an element is on screen: false once it is scrolled away or a page covers it (you/SheetPages.tsx clips the
+ * page under to nothing). True until the browser says otherwise. Give the returned ref to the element.
+ */
+function useOnScreen(): [(el: Element | null) => void, boolean] {
+  const [el, ref] = useState<Element | null>(null);
+  const [on, setOn] = useState(true);
+  useEffect(() => {
+    if (!el || typeof IntersectionObserver !== 'function') return;
+    const io = new IntersectionObserver((entries) => setOn(entries.at(-1)!.isIntersecting));
+    io.observe(el);
+    return () => io.disconnect();
+  }, [el]);
+  return [ref, on];
+}
+
 type Phase = 'helix' | 'unravelling' | 'bars' | 'winding';
 
 export function DnaView({ dna }: { dna: Dna }) {
   const reduced = useReducedMotion() ?? false;
   const [failed, setFailed] = useState(false);
+  // Building the 3D helix takes a tenth of a second or two: not while the sheet it is in slides up.
+  const landed = useSheetLanded();
+  // It turns, so it draws on every frame: only while someone can see it, or scrolling below it and the next page stutter.
+  const [helixRef, seen] = useOnScreen();
   const draw3d = useMemo(() => canUseWebGL(), []) && !failed;
   const [phase, setPhase] = useState<Phase>('helix');
   const [selected, setSelected] = useState<StyleId | null>(null);
@@ -109,24 +130,27 @@ export function DnaView({ dna }: { dna: Dna }) {
         ) : (
           <motion.div key="helix" {...fade} className="flex flex-col gap-3">
             <button
+              ref={helixRef}
               type="button"
               data-dna-helix
               aria-label="Climber DNA. Tap to see every skill."
               onClick={() => shown === 'helix' && unravel()}
               className="mx-auto h-[440px] w-full max-w-[420px] cursor-pointer lg:h-[520px]"
             >
-              <Catch3d onError={() => setFailed(true)}>
-                <Suspense fallback={<span className="block h-full w-full" aria-busy="true" />}>
-                  <LazyDnaHelix3d
-                    dna={dna}
-                    spin={!reduced}
-                    target={shown === 'unravelling' ? 1 : 0}
-                    from={shown === 'winding' ? 1 : 0}
-                    onSettled={(at) => setPhase(at === 1 ? 'bars' : 'helix')}
-                    onError={() => setFailed(true)}
-                  />
-                </Suspense>
-              </Catch3d>
+              {landed && (
+                <Catch3d onError={() => setFailed(true)}>
+                  <Suspense fallback={<span className="block h-full w-full" aria-busy="true" />}>
+                    <LazyDnaHelix3d
+                      dna={dna}
+                      spin={!reduced && seen}
+                      target={shown === 'unravelling' ? 1 : 0}
+                      from={shown === 'winding' ? 1 : 0}
+                      onSettled={(at) => setPhase(at === 1 ? 'bars' : 'helix')}
+                      onError={() => setFailed(true)}
+                    />
+                  </Suspense>
+                </Catch3d>
+              )}
             </button>
             <DnaCard dna={dna} selected={null} hint="Tap to see every skill." />
           </motion.div>
