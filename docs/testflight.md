@@ -22,7 +22,7 @@ vektclimb.com reports `{"google":true,"apple":false,"emailOtp":false}` today. Th
 
 External testers (an invite link for climbers) need **Beta App Review**, and Beta App Review needs a demo login. The demo login is an emailed code, so email codes have to be live before climbers can get the link.
 
-Google in the app also needs an iOS OAuth client in Google Cloud, plus a URL scheme and a rebuild. The beta doesn't need it. Climbers who signed up on the web with Google can use an emailed code to the same address, and reach the same account. Sign in with Apple also lands on the same account when they share their real email (Apple verifies it, and Better Auth links verified emails by default). With **Hide My Email**, Apple gives a relay address, so they get a new, separate account. Try both with your own account before inviting climbers.
+Google in the app: the iOS client exists since 2026-12-19 ("VEKT iOS" in the VEKT project on Google Cloud). The worker that accepts it is live (`0a0f1de9`). Climbers who signed up on the web with Google can use an emailed code to the same address, and reach the same account. Sign in with Apple also lands on the same account when they share their real email (Apple verifies it, and Better Auth links verified emails by default). With **Hide My Email**, Apple gives a relay address, so they get a new, separate account. Try both with your own account before inviting climbers.
 
 **On the web too:** turning on email sending also shows the emailed-code form on vektclimb.com (and enables the web sign-in-link route). Apple stays app-only: the web sign-in screen never shows an Apple button.
 
@@ -44,7 +44,7 @@ Google in the app also needs an iOS OAuth client in Google Cloud, plus a URL sch
 | API base | The bundle calls `https://vektclimb.com` (no `localhost` in `dist/`) |
 | Release build | Builds clean with `-configuration Release` for the simulator. Launched on iPhone 18 Pro Max against live vektclimb.com: Silver Street map with crews holding walls (`docs/screenshots/testflight/release-map.png`), signed-out You with the DNA helix (`release-you-signed-out.png`). Sign in shows "Sign-in isn't open yet" (`release-signin-closed.png`): that's §1 |
 | Haptics | Not in the app yet: the buttons call `navigator.vibrate`, which iOS doesn't have, and the native haptic helper isn't hooked up. Testers can judge button feel, not buzz |
-| Google URL scheme | Still `TODO-owner-reversed-ios-client-id`. It does nothing while there's no Google iOS client: the Google button stays hidden |
+| Google client | Set 2026-12-19 in `apps/web/.env.ios`, `Info.plist` (reversed) and `apps/worker/wrangler.jsonc`; `src/native/googleClient.test.ts` checks the three agree. Builds 1 to 3 have no Google button |
 
 Build the bundle the upload uses from the repo root, then open Xcode:
 
@@ -162,7 +162,7 @@ After each review: rotate `REVIEW_LOGIN_CODE` (`npx wrangler secret put REVIEW_L
 
 ## 5. Later, not needed for the beta
 
-- Google sign-in in the app: an iOS OAuth client for `com.vektclimb.app`, then `GOOGLE_IOS_CLIENT_ID` (worker secret), `VITE_GOOGLE_IOS_CLIENT_ID` (build env), and the reversed client ID in `Info.plist`, all at once.
+- Google sign-in in the app: a full sign-in on a real iPhone, with build 4 (uploaded 2026-12-19) or later.
 - Web Sign in with Apple: a Services ID, then `APPLE_CLIENT_ID` = that Services ID.
 - Beta video: stays hidden until R2 is enabled.
 - Store screenshots (6.9", spec §7): only for the public App Store, not TestFlight.

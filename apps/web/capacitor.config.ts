@@ -41,11 +41,7 @@ const config: CapacitorConfig = {
         facebook: false,
         twitter: false,
       },
-      // The owner supplies the iOS OAuth client ID (Google Cloud, for com.vektclimb.app) as
-      // GOOGLE_IOS_CLIENT_ID when building. Empty until then; the JS reads it at SocialLogin.initialize().
-      google: {
-        iOSClientId: process.env.GOOGLE_IOS_CLIENT_ID ?? '',
-      },
+      // Google's client ID is not set here: the JS passes it to SocialLogin.initialize() (native/social.ts, from .env.ios).
     },
   },
 };

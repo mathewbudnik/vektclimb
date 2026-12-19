@@ -45,6 +45,9 @@
     // Comma-separated list of gym slugs with the territory game off. `*` = off everywhere, `""` = on everywhere.
     // On at Silver Street only, the pilot gym (territory-core plan step 6).
     "GAME_OFF_GYMS": "memorial,katy",
-    "AUTH_URL": "https://vektclimb.com"
+    "AUTH_URL": "https://vektclimb.com",
+    // Google's client for the iPhone app (com.vektclimb.app), so its ID tokens are accepted next to the web client's.
+    // Public, not a secret. The same ID is in apps/web/.env.ios and, reversed, in the app's Info.plist.
+    "GOOGLE_IOS_CLIENT_ID": "620234639713-7ekhlo0mj04e8arj5uet2oo977cv59n8.apps.googleusercontent.com"
   }
 }
