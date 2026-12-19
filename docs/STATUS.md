@@ -1,11 +1,15 @@
 # Where VEKT stands
 
 Read this first when you come back. Update it whenever a task lands or starts.
-Last updated: 2026-12-18.
+Last updated: 2026-12-19.
 
 ## Live now
 
-vektclimb.com runs `main` at `d7b9d581`, deployed 2026-12-19 (version `dfc59413`): the dock turns into the log, also over an open sheet (#196, #197). On vektclimb.com the map opens signed out at 390 and 1280 px with no errors beyond the signed-out 401, and the log's 10 browser tests pass at both sizes with mocked data; not checked signed in with a real account or on a phone. Earlier the same day, `583666ac` (version `0a0f1de9`) added the iPhone app's Google client ID to the server (#198).
+vektclimb.com runs `main` at `917bc375`, deployed 2026-12-19 (version `58ed2fa7`): the Territory view and the calmer close-up (#206), and sheets and menus that open with far less redrawing (#205). Territory is a row in Map layers where the game is on (Silver Street): held walls take their holder's ink, a thin bar shows each climber's share of the gym, and its names fade after 4 seconds. Zoomed in, climbs on the other walls are dimmed and the top button says the wall and its climbs. The eight inks have new colours under the same stored ids. Checked on vektclimb.com signed out in Chromium, at 390 px (touch) and 1280 px: no errors beyond the signed-out 401. Not checked signed in on live or on a real iPhone, and not in TestFlight build 5. Open: in WebKit under automation the signed-in map freezes unless notifications or service workers are off, before this change too; cause not found. At phone width with a mouse, the turn button covers the third name on the bar.
+
+GitHub's Checks workflow is paused until 2027-01-01 to save the free Actions minutes (owner, 2026-12-19). Pull requests show no checks: run the tests locally before merging.
+
+The deploy before it, `d7b9d581` on 2026-12-19 (version `dfc59413`): the dock turns into the log, also over an open sheet (#196, #197). On vektclimb.com the map opens signed out at 390 and 1280 px with no errors beyond the signed-out 401, and the log's 10 browser tests pass at both sizes with mocked data; not checked signed in with a real account or on a phone. Earlier the same day, `583666ac` (version `0a0f1de9`) added the iPhone app's Google client ID to the server (#198).
 
 The deploy before those, `12b2660b` on 2026-12-18 (version `541fdc9f`): the pink welcome and sign-up screens and the matching phone launch screens (#194, the owner's picks), with the pink 3D side back on the VEKT word. Checked signed out on vektclimb.com in Chromium at 390 px and 1280 px (Get started opens sign-up, no sideways overflow, console shows only the signed-out 401); not checked on a real iPhone. The same screens are in TestFlight build 3, uploaded 2026-12-18 from the local branch `claude/ios-testflight`.
 
