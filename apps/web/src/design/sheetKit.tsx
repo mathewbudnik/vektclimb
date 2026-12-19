@@ -55,7 +55,7 @@
 //                    says the colour to screen readers (", teal") where no colour word is beside the chip. `className`
 //                    places it (the header's mr-2 -translate-y-[3px] align-middle). DOM: data-grade-chip={grade}.
 //                    design/GradeSquircle.tsx stays the old map's chip (switch off).
-//   SHEET_PAGE_SPRING  { type: 'spring', stiffness: 200, damping: 26 }
+//   SHEET_PAGE_SPRING  the house spring (design/spring.ts)
 //                    The one spring for a page pushed inside a sheet. As the climb sheet uses it: the page comes in
 //                    28 px from the side it is pushed from with a fade and leaves the other way; with reduced motion,
 //                    a fade over 0.12 s and no slide.
@@ -71,15 +71,15 @@
 //   .type-body     16/1.375, 400            rows, paragraphs
 //   .type-label    13/1.25, 600             tile and button labels
 //   .type-caption  12/1.3, 400              stat keys, small notes
-import { motion, useMotionValue, usePresence, useReducedMotion } from 'motion/react';
-import { useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useMotionValue, usePresence, useReducedMotion } from 'motion/react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { haptics } from './haptics';
 import { pressedAttr, usePress } from './press';
 import { holdLook } from '../map/holdLook';
 import { REMIX, REMIX_FILL, RemixIcon, type RemixName } from './remixIcons';
-import { SheetContext } from './sheetContext';
+import { SheetContext, SheetLanded } from './sheetContext';
 import { sheetDepthNow, useDepthLayer } from './depth';
-import { springTo, stopSpring } from './interruptible';
+import { HOUSE_SPRING, springTo, stopSpring, usePaint } from './interruptible';
 import { addSample, releaseVelocity } from './release';
 import { detentOffset, DETENT_FRACTION, flingCloses, snapDetent, type Detent } from './sheetDetents';
 import { bindContentGestures } from './sheetGestures';
@@ -88,9 +88,9 @@ import './sheet.css';
 
 export type { Detent };
 
-/** A sheet coming up, going down or snapping to a height: the house spring's numbers (design/spring.ts), about 450 ms with no
- * bounce (owner 2026-12-16: "gradual, responsive, but not jarringly snappy"; it was 380 / 36, about 330 ms). */
-const SHEET = { type: 'spring', stiffness: 200, damping: 26 } as const;
+/** A sheet coming up, going down or snapping to a height: the house spring (design/spring.ts), about 260 ms with no bounce
+ * (owner 2026-12-19: "instant, really snappy"; it was 200 / 26, about 450 ms, from 2026-12-16). */
+const SHEET = HOUSE_SPRING;
 
 // ----- glass tile: a control with the kit's press -----
 
@@ -132,6 +132,8 @@ export function GlassTile({ name, onTap, onHold, fill, label, forced, className,
 
 // ----- sheets: grabber, three detents -----
 
+const slide = (y: number) => ({ transform: `translateY(${y}px)` });
+
 export type GlassSheetProps = {
   name: string;
   detent: Detent;
@@ -146,6 +148,7 @@ export function GlassSheet({ name, detent, setDetent, onClose, header, accent, c
   const vh = typeof window === 'undefined' ? 844 : window.innerHeight;
   const full = vh * DETENT_FRACTION.full;
   const y = useMotionValue(full);
+  const root = useRef<HTMLElement>(null);
   const target = detentOffset(detent, vh);
   // Rule 1 (docs/plan/apple-motion-rules.md): one spring moves the sheet up, between heights and away, and any new
   // target turns it from where it is at the speed it has. Closed, it slides away on the same spring and is removed once
@@ -154,17 +157,20 @@ export function GlassSheet({ name, detent, setDetent, onClose, header, accent, c
   // Reduced motion: it is just there, and just gone.
   const [present, safeToRemove] = usePresence();
   const reduced = useReducedMotion() ?? false;
+  const [landed, setLanded] = useState(false);
+  const land = useCallback(() => setLanded(true), []);
   const removed = useRef(safeToRemove);
   removed.current = safeToRemove;
   useEffect(() => {
-    springTo(y, present ? target : full, { spring: SHEET, reduced, clamp: [Math.min(0, y.get()), full], onDone: present ? undefined : () => removed.current?.() });
+    springTo(y, present ? target : full, { spring: SHEET, reduced, clamp: [Math.min(0, y.get()), full], onDone: present ? land : () => removed.current?.() });
   }, [present, target, full, y, reduced]);
   useEffect(() => () => stopSpring(y), [y]);
+  // Drawn by the browser's compositor while it springs (usePaint), so building the content can't stutter the slide.
+  usePaint(root, y, slide);
   // Rule 3: the map behind is dimmed and pushed back by how much of the screen the sheet covers (design/depth.ts).
   useDepthLayer(y, sheetDepthNow);
   // The content's own drags, wheel and focus (design/sheetGestures.ts): below full height they move the sheet first.
   const body = useRef<HTMLDivElement>(null);
-  const root = useRef<HTMLElement>(null);
   const live = useRef({ detent, setDetent, onClose, present, reduced });
   live.current = { detent, setDetent, onClose, present, reduced };
   /** Let go after a drag (the grabber's or the content's): spring to `to` at the finger's speed (px per ms), and close
@@ -176,10 +182,10 @@ export function GlassSheet({ name, detent, setDetent, onClose, header, accent, c
     // once this settle has ended. A closing sheet's exit retargets the spring, which drops this onDone; so does any
     // other move of the sheet.
     const back = () => {
-      if (live.current.present) springTo(y, detentOffset(live.current.detent, window.innerHeight), { spring: SHEET, reduced: live.current.reduced });
+      if (live.current.present) springTo(y, detentOffset(live.current.detent, window.innerHeight), { spring: SHEET, reduced: live.current.reduced, onDone: land });
     };
     // Never past fully open (no bounce off the top), but from an overdrag above it the sheet eases down, not snaps.
-    springTo(y, detentOffset(to, h), { spring: SHEET, reduced: live.current.reduced, velocity: v * 1000, clamp: [Math.min(0, y.get()), h * DETENT_FRACTION.full], onDone: close ? back : undefined });
+    springTo(y, detentOffset(to, h), { spring: SHEET, reduced: live.current.reduced, velocity: v * 1000, clamp: [Math.min(0, y.get()), h * DETENT_FRACTION.full], onDone: close ? back : land });
     if (close) live.current.onClose();
     else live.current.setDetent(to);
   }).current;
@@ -225,13 +231,13 @@ export function GlassSheet({ name, detent, setDetent, onClose, header, accent, c
   const ctx = useMemo(() => ({ inSheet: true, close: onClose }), [onClose]);
   return (
     <SheetContext.Provider value={ctx}>
-      <motion.section
+      <section
         ref={root}
         data-sheet={name}
         data-detent={detent}
         data-closing={present ? undefined : ''}
         className="vekt-glass-sheet fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-[480px] flex-col overflow-hidden rounded-t-[34px] lg:inset-x-auto lg:bottom-4 lg:left-4 lg:w-[400px] lg:rounded-[30px]"
-        style={{ height: full, y, pointerEvents: present ? 'auto' : 'none' }}
+        style={{ height: full, pointerEvents: present ? 'auto' : 'none' }}
         onPointerDown={(e) => e.stopPropagation()}
       >
         <div className="shrink-0 touch-none select-none" {...drag} onPointerCancel={drag.onPointerUp} data-sheet-handle>
@@ -239,9 +245,9 @@ export function GlassSheet({ name, detent, setDetent, onClose, header, accent, c
           {header}
         </div>
         <div ref={body} data-sheet-body className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-10">
-          {children}
+          <SheetLanded.Provider value={landed}>{children}</SheetLanded.Provider>
         </div>
-      </motion.section>
+      </section>
     </SheetContext.Provider>
   );
 }
@@ -320,8 +326,8 @@ export function SheetRow({ title, value, sub, checked, onTap, chevron = true, da
 // ----- one avatar, one grade chip, one page spring -----
 
 /** The spring a page pushed inside a sheet moves on (the climb sheet's pages, climbsheet/ClimbSheet.tsx): the house spring's
- * numbers, about 450 ms with no bounce (owner 2026-12-16; it was 520 / 44, about 330 ms). */
-export const SHEET_PAGE_SPRING = { type: 'spring', stiffness: 200, damping: 26 } as const;
+ * numbers, about 260 ms with no bounce. */
+export const SHEET_PAGE_SPRING = { type: 'spring', ...HOUSE_SPRING } as const;
 
 export type ChipSize = 'sm' | 'md' | 'lg';
 

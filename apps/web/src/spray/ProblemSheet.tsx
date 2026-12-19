@@ -407,7 +407,7 @@ function Loaded({ p, top, nav, still, push, pop, box, pageKey, offline, go, onCl
     <>
       <GlassSheet name="problem" detent={detent} setDetent={setDetent} onClose={onClose} header={header} accent={accent}>
         <div ref={box}>
-          <AnimatePresence initial={false} mode="wait" custom={nav.dir}>
+          <AnimatePresence initial={false} mode="popLayout" custom={nav.dir}>
             <motion.div
               key={pageKey}
               custom={nav.dir}

@@ -111,7 +111,7 @@ export function StepButton({ dir, label, onClick, disabled = false, small = fals
   );
 }
 
-const HOUSE_SPRING = { type: 'spring', stiffness: 200, damping: 26, mass: 1 } as const;
+const HOUSE_SPRING = { type: 'spring', stiffness: 600, damping: 45, mass: 1 } as const;
 
 /**
  * Two to four short options on one glass track (R3's grade vote): the picked one is pink and slides there on the

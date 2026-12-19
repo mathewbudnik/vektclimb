@@ -1,11 +1,12 @@
-// The house spring (k 200, c 26, m 1), same as `--spring` in tokens.css, as a GSAP ease.
-// Calm (owner 2026-12-16: "gradual, responsive, but not jarringly snappy"): settles in ~450 ms, no overshoot you can see
-// (0.07 %). It was k 1000, c 42: 290 ms with a 6 % bounce, which read as a snap.
+// The house spring (k 600, c 45, m 1), same as `--spring` in tokens.css, as a GSAP ease.
+// Snappy and smooth (owner 2026-12-19, on an iPhone: "I really want just like everything to feel like instant, really snappy,
+// no like slow transitions at all"): settles in ~260 ms, no overshoot you can see. It was k 200, c 26 (450 ms) from
+// 2026-12-16, and k 1000, c 42 (290 ms with a 6 % bounce, which read as a snap) before that.
 
-export const SPRING_S = 0.45;
+export const SPRING_S = 0.26;
 
-const K = 200;
-const C = 26;
+const K = 600;
+const C = 45;
 const W0 = Math.sqrt(K);
 const ZETA = C / (2 * W0);
 const WD = W0 * Math.sqrt(1 - ZETA * ZETA);

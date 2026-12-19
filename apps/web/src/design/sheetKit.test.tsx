@@ -128,6 +128,6 @@ describe('GradeChip', () => {
 
 describe('SHEET_PAGE_SPRING', () => {
   it('is the climb sheet’s page spring', () => {
-    expect(SHEET_PAGE_SPRING).toEqual({ type: 'spring', stiffness: 200, damping: 26 });
+    expect(SHEET_PAGE_SPRING).toEqual({ type: 'spring', stiffness: 600, damping: 45 });
   });
 });

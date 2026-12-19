@@ -7,3 +7,11 @@ export type SheetCtx = { inSheet: boolean; close: () => void };
 export const SheetContext = createContext<SheetCtx>({ inSheet: false, close: () => {} });
 
 export const useSheet = (): SheetCtx => useContext(SheetContext);
+
+/**
+ * False while the sheet this is in slides up, true once it has landed (and outside a sheet). Heavy things wait for it
+ * (the 3D Climber DNA), so they never freeze the slide.
+ */
+export const SheetLanded = createContext(true);
+
+export const useSheetLanded = (): boolean => useContext(SheetLanded);

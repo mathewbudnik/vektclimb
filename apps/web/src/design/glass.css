@@ -107,7 +107,7 @@ select,
 
 /*
  * The press: the glass tips toward your finger (owner 2026-12-15, design/tilt.ts sets --tilt-* and data-tilt). Down, it
- * leans toward the press point and shrinks to 0.97 in 110 ms; let go and it springs back past flat over 700 ms. Held
+ * leans toward the press point and shrinks to 0.97 in 110 ms; let go and it springs back past flat over 400 ms. Held
  * long enough to open a menu (data-pressed="held", design/press.ts), it stands up flat and grows instead. Reduced
  * motion: no lean and no size change; the light under the finger and the brightening stay.
  */
@@ -236,10 +236,6 @@ select,
   box-shadow: var(--gk-menu-lift);
   color: var(--fg);
 }
-/* The rows are drawn once and kept while the box grows round them; without this every frame draws them again. */
-.vekt-glass-menu > div {
-  will-change: transform;
-}
 /* A hairline between rows, inset from both edges. */
 .vekt-glass-sep {
   position: relative;
@@ -294,17 +290,6 @@ select,
 .vekt-glass-row:focus-visible {
   outline: none;
 }
-/* Rows come in one after another as the menu opens. A CSS animation, so nothing keeps its own layer afterwards. */
-@keyframes vekt-glass-row-in {
-  from {
-    opacity: 0;
-    translate: 0 -4px;
-  }
-}
-.vekt-glass-in {
-  animation: vekt-glass-row-in 180ms ease-out backwards;
-}
-
 /* ----- sheets (the surface only; design/sheetDetents.ts has the drag maths) ----- */
 .vekt-glass-sheet {
   isolation: isolate;
@@ -325,8 +310,3 @@ select,
   background: var(--gk-grabber);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .vekt-glass-in {
-    animation: none;
-  }
-}

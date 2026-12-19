@@ -441,7 +441,7 @@ export function ClimbSheet({ climbId, onClose, onOpenClimb }: { climbId: string;
   return (
     <>
       <GlassSheet name="climb" detent={detent} setDetent={setDetent} onClose={onClose} header={header} accent={accent}>
-        <AnimatePresence initial={false} mode="wait" custom={nav.dir}>
+        <AnimatePresence initial={false} mode="popLayout" custom={nav.dir}>
           <motion.div
             key={pageKey}
             custom={nav.dir}

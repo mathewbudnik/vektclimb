@@ -77,7 +77,7 @@ export function MapFirstHud({
   const sheetUp = useRouterState({ select: (s) => sheetOf(s.location.pathname) !== null });
   const show = calm && !sheetUp;
   // Fast out (the map is moving), a touch slower back in; none at all with reduced motion.
-  const fade = { duration: reduced ? 0 : show ? 0.25 : 0.1 };
+  const fade = { duration: reduced ? 0 : show ? 0.15 : 0.1 };
   const shift = (y: number) => (sheetUp && !reduced ? y : 0);
   return (
     <div data-hud data-map-first-hud data-calm={calm} data-sheet-up={sheetUp || undefined} className="pointer-events-none absolute inset-0 z-30">
@@ -116,7 +116,7 @@ export function MapFirstHud({
             initial={{ opacity: 0, scale: reduced ? 1 : 0.85 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, transition: { duration: reduced ? 0 : 0.1 } }}
-            transition={{ duration: reduced ? 0 : 0.25 }}
+            transition={{ duration: reduced ? 0 : 0.15 }}
           >
             <GlassButton data-control="back" aria-label="Whole gym" onClick={onHome} className="size-11 text-fg">
               <RemixIcon name="fit" className="size-[22px]" />
