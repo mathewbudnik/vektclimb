@@ -116,19 +116,22 @@ function GetStarted() {
 }
 
 /**
- * The VEKT word in the mock-up's face, in Bricolage (the owner replaced Chivo, the mock-up's font, and the app has one
- * family): Bricolage's text optical size draws the mock-up's wide letters, and weight 250 its stroke. Left to itself
- * the browser picks the display size at 150 px, whose letters are narrower and thinner (welcome-vs-mockup.jpg).
+ * The VEKT word's 3D side (owner, 2026-12-18, picked from a picture): 14 px down and to the right, fading from the
+ * app icon's bright pink side to dark plum. Half-pixel steps keep the slanted edges smooth.
  */
-const WORD_FACE = { fontVariationSettings: "'opsz' 12", fontWeight: 250 } as const;
+const WORD_DEPTH = 14;
+const WORD_SIDE = Array.from({ length: WORD_DEPTH * 2 }, (_, i) => {
+  const at = (i + 1) / 2;
+  return `${at}px ${at}px 0 color-mix(in srgb, #5A0F44 ${((at / WORD_DEPTH) * 100).toFixed(1)}%, #E0559F)`;
+}).join(', ');
 
 /**
- * The signed-out welcome poster (halftone round 2, variant 1: one full-bleed halftone photo, the thin VEKT word,
+ * The signed-out welcome poster (halftone round 2, variant 1: one full-bleed halftone photo, the VEKT word in 3D,
  * one line of copy, two buttons, the left one glass). "Get started" opens the sign-up steps; "I have an account" opens
  * onboarding's sign-in only (Onboarding.tsx accountFlow).
  * A new visitor is sent here once from the front door (router.tsx WelcomeGate); showing it marks this device as welcomed.
  * "Look at the map first" keeps the signed-out map one tap away, as it was before the poster. With the map-first switch
- * on, the word is in the mock-up's face, the line is the mock-up's (the flick is how the map logs), and "Look at the map
+ * on, the line is the mock-up's (the flick is how the map logs), and "Look at the map
  * first" is a quiet glass pill.
  */
 export function WelcomeScreen() {
@@ -145,7 +148,7 @@ export function WelcomeScreen() {
       <div className="absolute inset-x-0 bottom-0 mx-auto flex w-full max-w-[520px] flex-col px-[18px] pb-[max(env(safe-area-inset-bottom),14px)] lg:mx-0 lg:pb-12 lg:pl-12">
         <h1 className="-ml-2 mb-4">
           <BrandMark className="ml-2 h-[104px]">
-            <span className="block text-[150px] leading-[0.9] font-extralight tracking-[-0.06em]" style={mapFirst ? WORD_FACE : undefined}>
+            <span className="block text-[150px] leading-[0.9] font-extralight tracking-[-0.06em]" style={{ textShadow: WORD_SIDE }}>
               VEKT
             </span>
           </BrandMark>
