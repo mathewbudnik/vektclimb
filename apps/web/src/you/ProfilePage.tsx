@@ -43,8 +43,8 @@ import {
 import { ACCENT, ACCENT_DEEP, BigNumbers, InfoRow, MUTED, PageHeader, QUIET, Quiet, Retry, SectionHead, SignInPrompt } from './sheetParts';
 import { wallsClimbed, weekBars } from './youStats';
 import { PARKED } from '../parked';
-import { ClimberParts, FollowLine, type SocialNav } from '../climber/SocialPages';
-import { mockPick } from '../climber/social';
+import { FollowLine, SendsUpNow } from '../climber/SocialPages';
+import type { FollowSide } from '../climber/social';
 
 /** Sessions shown before "Show all". */
 export const FIRST_SESSIONS = 5;
@@ -139,7 +139,9 @@ function ClimberHeader({ userId, onBack, onClose }: { userId: string; onBack?: (
  * whole list in place, and the You sheet's Sessions row pushes your sessions page. SheetPages keeps Show all on the
  * page's own entry, so it is still open when Back brings the page back.
  */
-export type SessionNav = { onSession: (id: string) => void; allSessions: boolean; onShowAll: () => void; onSessions?: () => void; social?: SocialNav };
+/** The ways on from another climber's page: their follow lists, and the climbs they have sent. */
+export type SocialNav = { onPeople: (side: FollowSide) => void; onClimb: (id: string) => void; onShowSends: () => void };
+export type SessionNav = { onSession: (id: string) => void; allSessions: boolean; onShowAll: () => void; onSessions?: () => void; social?: SocialNav; allSends?: boolean };
 
 type BodyProps = { userId?: string } & SessionNav;
 
@@ -429,7 +431,7 @@ function ClimberBody({ userId, nav }: { userId: string; nav: SessionNav }) {
   return (
     <div data-profile-page={p.userId}>
       {!p.own && (p.followable || p.following) && <FollowTile id={p.userId} following={p.following} />}
-      {nav.social && c && <FollowLine userId={p.userId} nav={nav.social} />}
+      {nav.social && p.follows && <FollowLine follows={p.follows} onPeople={nav.social.onPeople} />}
       {!c ? (
         <Quiet>This account is private.</Quiet>
       ) : (
@@ -441,20 +443,9 @@ function ClimberBody({ userId, nav }: { userId: string; nav: SessionNav }) {
               { key: 'flash', value: gradeLabel(c.hardestFlash), label: 'Best flash' },
             ]}
           />
-          {nav.social ? (
-            <ClimberParts
-              userId={p.userId}
-              look={mockPick('page')}
-              nav={nav.social}
-              grades={<Grades pyramid={c.pyramid.all} empty="No sends to show yet." />}
-              sessions={<Sessions title="Recent sessions" rows={c.sessions.map(climberSessionRow)} empty="No public sessions in the last 12 weeks." nav={nav} />}
-            />
-          ) : (
-            <>
-              <Grades pyramid={c.pyramid.all} empty="No sends to show yet." />
-              <Sessions title="Recent sessions" rows={c.sessions.map(climberSessionRow)} empty="No public sessions in the last 12 weeks." nav={nav} />
-            </>
-          )}
+          {nav.social && <SendsUpNow up={p.up} all={nav.allSends === true} onShowAll={nav.social.onShowSends} onClimb={nav.social.onClimb} />}
+          <Grades pyramid={c.pyramid.all} empty="No sends to show yet." />
+          <Sessions title="Recent sessions" rows={c.sessions.map(climberSessionRow)} empty="No public sessions in the last 12 weeks." nav={nav} />
         </>
       )}
     </div>

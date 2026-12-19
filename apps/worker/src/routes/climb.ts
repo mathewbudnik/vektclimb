@@ -1,8 +1,8 @@
 // GET /api/climbs/:id: everything the climb page shows about one climb, game-free (no XP, territory, holder or bounty).
 // Works signed in or out; a signed-in viewer also gets their own send and project, and who else sent it.
-import { ClimbPageSchema, gradeLabelOf, pieceName, isGymSlug, type ClimbPage, type WallKind } from '@vekt/shared';
+import { ClimbPageSchema, gradeLabelOf, pieceName, isGymSlug, type ClimbPage, type ClimbSenders, type WallKind } from '@vekt/shared';
 import { Hono } from 'hono';
-import { getAuth } from '../auth';
+import { getAuth, requirePlayer } from '../auth';
 import { blockedWith } from '../blocks';
 import { crewOf } from '../feed/audience';
 import { heldIds, inChunks, marks, namesSeenBy } from '../names';
@@ -34,6 +34,8 @@ type Row = {
 };
 
 const MAX_SENDERS = 10;
+/** The Who sent it list: the latest this many. */
+const LIST_SENDERS = 200;
 // A real send: not a repeat and past any hold. Whether it scored for territory is none of this page's business.
 // A deleted send is not one; a repeat counts when its unique send was deleted (REPEAT_LIVE).
 export const REAL_SEND = `(a.is_repeat = 0 OR ${REPEAT_LIVE}) AND (a.hold_until IS NULL OR a.hold_until <= ?) AND ${NOT_VOID}`;
@@ -88,13 +90,7 @@ climbPageRoutes.get('/:id', async (c) => {
   const [gradeHidden, hideSetters, sends, tags, staff, crowdStars] = await Promise.all([
     hiddenGradeSets(db, row.gym_id, now),
     hidesSetters(db, row.gym_id),
-    db
-      .prepare(
-        `SELECT count(DISTINCT a.user_id) AS n FROM ascents a JOIN players p ON p.id = a.user_id
-         WHERE a.climb_id = ? AND p.is_character = 0 AND p.deleted_at IS NULL AND ${REAL_SEND}`,
-      )
-      .bind(id, now)
-      .first<{ n: number }>(),
+    senderCount(db, id, now),
     db
       .prepare(
         `SELECT tag, count(*) AS count FROM (
@@ -122,7 +118,7 @@ climbPageRoutes.get('/:id', async (c) => {
     const [mine, project, senders, ratings] = await Promise.all([
       db.prepare(`SELECT 1 AS x FROM ascents a WHERE a.user_id = ? AND a.climb_id = ? AND ${REAL_SEND} LIMIT 1`).bind(viewer, id, now).first(),
       db.prepare('SELECT 1 AS x FROM projects WHERE user_id = ? AND climb_id = ?').bind(viewer, id).first(),
-      sendersFor(db, viewer, row, now),
+      sendersFor(db, viewer, row, now, MAX_SENDERS),
       ratingFor(db, { climbId: id, viewerId: viewer, gradeHidden: hidden || row.grade_numeric == null }),
     ]);
     youSent = mine != null;
@@ -146,7 +142,7 @@ climbPageRoutes.get('/:id', async (c) => {
     setterTags: strings(row.style_tags_json),
     climberTags,
     crowdGrade: hidden ? null : row.consensus_grade,
-    sends: sends?.n ?? 0,
+    sends,
     recentSenders,
     youSent,
     youProject,
@@ -157,22 +153,53 @@ climbPageRoutes.get('/:id', async (c) => {
   return c.json(ClimbPageSchema.parse(body));
 });
 
+climbPageRoutes.get('/:id/senders', async (c) => {
+  const player = await requirePlayer(c);
+  c.header('Cache-Control', 'private, no-store');
+  const db = c.env.DB;
+  const id = c.req.param('id');
+  const now = Date.now();
+  const row = await db
+    .prepare('SELECT c.id, g.slug AS gym_slug, g.timezone AS tz FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id JOIN gyms g ON g.id = w.gym_id WHERE c.id = ?')
+    .bind(id)
+    .first<SentAt>();
+  if (!row) return c.json({ error: 'climb_not_found' }, 404);
+  const [total, senders] = await Promise.all([senderCount(db, id, now), sendersFor(db, player.id, row, now, LIST_SENDERS)]);
+  const people = senders.map(({ id: userId, ...s }) => ({ userId, own: userId === player.id, ...s }));
+  return c.json({ people, unnamed: Math.max(0, total - people.length) } satisfies ClimbSenders);
+});
+
+/** Every climber with a real send of it, named or not. */
+async function senderCount(db: D1Database, climbId: string, now: number): Promise<number> {
+  const row = await db
+    .prepare(
+      `SELECT count(DISTINCT a.user_id) AS n FROM ascents a JOIN players p ON p.id = a.user_id
+       WHERE a.climb_id = ? AND p.is_character = 0 AND p.deleted_at IS NULL AND ${REAL_SEND}`,
+    )
+    .bind(climbId, now)
+    .first<{ n: number }>();
+  return row?.n ?? 0;
+}
+
+type SentAt = Pick<Row, 'id' | 'gym_slug' | 'tz'>;
+
 /**
- * The latest senders the viewer may see, by the feed's rules: nobody blocked either way, no private session (but the
- * viewer's own), no hidden or held name unless that climber is in the viewer's crew, no character or deleted account.
+ * The latest senders the viewer may see: nobody blocked either way, no private account or private session (but the
+ * viewer's own), no hidden or held name unless that climber is in the viewer's crew, no character, deleted or suspended
+ * account.
  */
-async function sendersFor(db: D1Database, viewer: string, row: Row, now: number): Promise<ClimbPage['recentSenders']> {
+async function sendersFor(db: D1Database, viewer: string, row: SentAt, now: number, max: number): Promise<ClimbPage['recentSenders']> {
   const [blocked, crew, { results }] = await Promise.all([
     blockedWith(db, viewer),
     crewOf(db, viewer),
     db
       .prepare(
-        `SELECT a.user_id, a.effective_at AS at, a.is_flash AS flash, p.show_name FROM ascents a JOIN players p ON p.id = a.user_id
+        `SELECT a.user_id, a.effective_at AS at, a.is_flash AS flash, p.show_name, (p.private_account = 1 OR coalesce(p.suspended_until, 0) > ?) AS closed FROM ascents a JOIN players p ON p.id = a.user_id
          WHERE a.climb_id = ? AND p.is_character = 0 AND p.deleted_at IS NULL AND ${REAL_SEND}
-         ORDER BY a.effective_at DESC, a.id DESC LIMIT 200`,
+         ORDER BY a.effective_at DESC, a.id DESC LIMIT ?`,
       )
-      .bind(row.id, now)
-      .all<{ user_id: string; at: number; flash: number; show_name: number }>(),
+      .bind(now, row.id, now, max * 20)
+      .all<{ user_id: string; at: number; flash: number; show_name: number; closed: number }>(),
   ]);
   const ids = [...new Set(results.map((r) => r.user_id))];
   const [held, priv] = await Promise.all([
@@ -190,11 +217,12 @@ async function sendersFor(db: D1Database, viewer: string, row: Row, now: number)
   const shown = results.filter((r) => {
     if (seen.has(r.user_id) || blocked.has(r.user_id)) return false;
     const self = r.user_id === viewer;
+    if (!self && r.closed === 1) return false;
     if (!self && privateDays.has(`${r.user_id}|${localDay(r.at, row.tz)}`)) return false;
     if (!self && (r.show_name === 0 || held.has(r.user_id)) && !crew.has(r.user_id)) return false;
     seen.add(r.user_id);
     return true;
-  }).slice(0, MAX_SENDERS);
+  }).slice(0, max);
   const names = await namesSeenBy(db, viewer, shown.map((r) => r.user_id));
   return shown.map((r) => ({ id: r.user_id, name: names.get(r.user_id) ?? '', at: r.at, flash: r.flash === 1 }));
 }

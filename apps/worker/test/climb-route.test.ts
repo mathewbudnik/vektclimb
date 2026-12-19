@@ -1,6 +1,6 @@
 // GET /api/climbs/:id: the climb page's read. Game-free; hidden grades and setter names follow the gym's settings.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ClimbPageSchema } from '@vekt/shared';
+import { ClimbPageSchema, ClimbSendersSchema } from '@vekt/shared';
 import { app } from '../src/index';
 import { addPlayer, DAY, fixture, type Fixture } from './sets-fixture';
 
@@ -219,5 +219,58 @@ describe('climb page route', () => {
     const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(NOW - 1000);
     f.db.exec(`insert into session_privacy (user_id, gym_slug, day, private, updated_at) values ('${me.id}', 'sst', '${day}', 1, 0)`);
     expect((await page('c1', me.cookie)).recentSenders.map((s) => s.name)).toEqual(['Mat']);
+  });
+});
+
+describe('who sent it', () => {
+  const senders = async (cookie: string, id = 'c1') => {
+    const res = await get(`${id}/senders`, cookie);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+    return ClimbSendersSchema.parse(await res.json());
+  };
+
+  it('names everyone past the climb page\'s ten, newest first, the viewer marked, once each', async () => {
+    const me = await player('Mat');
+    for (let i = 0; i < 12; i++) {
+      addPlayer(f.db, `p${i}`, `Climber ${i}`);
+      send(`p${i}`, { at: NOW - (i + 2) * 1000, flash: i === 0 });
+    }
+    send('p0', { at: NOW - 500, repeat: true });
+    send(me.id, { at: NOW - 1000 });
+    const r = await senders(me.cookie);
+    expect(r.unnamed).toBe(0);
+    expect(r.people).toHaveLength(13);
+    expect(r.people[0]).toEqual({ userId: me.id, name: 'Mat', own: true, at: NOW - 1000, flash: false });
+    expect(r.people[1]).toEqual({ userId: 'p0', name: 'Climber 0', own: false, at: NOW - 2000, flash: true });
+    expect((await page('c1', me.cookie)).recentSenders).toHaveLength(10);
+  });
+
+  it('counts but never names a private account, a hidden name, a private day, a suspended or a blocked climber', async () => {
+    const me = await player('Mat');
+    for (const [id, name] of [['p1', 'Ann'], ['p2', 'Bo'], ['p3', 'Cy'], ['p4', 'Di'], ['p5', 'Ed'], ['p6', 'Flo']] as const) {
+      addPlayer(f.db, id, name);
+      send(id, { at: NOW - 5000 });
+    }
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(NOW - 5000);
+    f.db.exec(`update players set private_account = 1 where id = 'p1'; update players set show_name = 0 where id = 'p2'; update players set suspended_until = ${NOW + DAY} where id = 'p4';
+      insert into session_privacy (user_id, gym_slug, day, private, updated_at) values ('p3', 'sst', '${day}', 1, 0);
+      insert into blocks (blocker_id, blocked_id, created_at) values ('p5', '${me.id}', 0)`);
+    const r = await senders(me.cookie);
+    expect(r.people.map((p) => p.name)).toEqual(['Flo']);
+    expect(r.unnamed).toBe(5);
+    expect((await page('c1', me.cookie)).recentSenders.map((s) => s.name)).toEqual(['Flo']);
+  });
+
+  it('a private account still sees its own send', async () => {
+    const me = await player('Mat');
+    f.db.exec(`update players set private_account = 1 where id = '${me.id}'`);
+    send(me.id);
+    expect((await senders(me.cookie)).people.map((p) => p.own)).toEqual([true]);
+  });
+
+  it('needs a signed-in climber, and 404s for an unknown climb', async () => {
+    expect((await get('c1/senders')).status).toBe(401);
+    expect((await get('nope/senders', (await player('Mat')).cookie)).status).toBe(404);
   });
 });

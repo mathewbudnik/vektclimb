@@ -15,7 +15,6 @@ import { isGymSlug, type ClimbComment, type ClimbPage, type GymPayload, type Gym
 import { useBetaStatus } from '../beta/useBeta';
 import { useClimbComments } from '../climb/useClimbComments';
 import { useClimbPage } from '../climb/useClimbPage';
-import { useClimber } from '../climber/useClimber';
 import { boxOf, GlassMenu, type Box, type GlassMenuItem } from '../design/GlassMenu';
 import { haptic } from '../design/haptics';
 import { RemixIcon } from '../design/remixIcons';
@@ -33,8 +32,8 @@ import { AttemptsPage, BetaPage, CommentStepPage, CommentsPage, ListsPage, Other
 import { SendLine, type SheetNote } from './SendLine';
 import { hashPushesTake, opensOnTake, rateEvent, takeRow } from './take';
 import { TakePage } from './TakePage';
-import { ClimbsPage, climbsTitle, Opens, PeoplePage, SendersPage, SentByRow } from '../climber/SocialPages';
-import { mockPick, type ClimbSet } from '../climber/social';
+import { PeoplePage, SendersPage } from '../climber/SocialPages';
+import type { FollowSide } from '../climber/social';
 import { SessionBody, SessionHead } from '../feed/glass/SessionView';
 import { ProfileBody, ProfileHeader } from '../you/ProfilePage';
 import { fillFor, KIT_ACCENT, ON_ACCENT } from './zoneTint';
@@ -49,16 +48,15 @@ export type Sub =
   | { kind: 'lists' }
   | { kind: 'report' }
   | { kind: 'senders' }
-  | { kind: 'person'; userId: string; allSessions?: boolean }
-  | { kind: 'people'; userId: string; which: 'followers' | 'following' }
-  | { kind: 'climbs'; userId: string; set: ClimbSet; name: string }
+  | { kind: 'person'; userId: string; allSessions?: boolean; allSends?: boolean }
+  | { kind: 'people'; userId: string; side: FollowSide }
   | { kind: 'session'; id: string }
   | { kind: 'comment'; comment: ClimbComment; step: CommentStep };
 
 const TAKE: Sub = { kind: 'take' };
 
 /** Pages that end in a control that commits (Your take's grade rows sit low on the page too), and the two long lists. */
-const RAISES: ReadonlySet<Sub['kind']> = new Set(['take', 'comments', 'others', 'lists', 'report', 'comment', 'senders', 'person', 'people', 'climbs', 'session']);
+const RAISES: ReadonlySet<Sub['kind']> = new Set(['take', 'comments', 'others', 'lists', 'report', 'comment', 'senders', 'person', 'people', 'session']);
 
 /** What the header and tiles need: the page's answer, else the cached gym payload's copy, so the header shows at once. */
 type Facts = Pick<ClimbPage, 'id' | 'gymSlug' | 'wallId' | 'wallName' | 'grade' | 'gradeNumeric' | 'holdColor' | 'holdColor2' | 'setDate'>;
@@ -102,9 +100,7 @@ const titleOf = (s: Sub, comments: number | null): string => {
     case 'session':
       return '';
     case 'people':
-      return s.which === 'followers' ? 'Followers' : 'Following';
-    case 'climbs':
-      return climbsTitle(s.set, s.name);
+      return s.side === 'followers' ? 'Followers' : 'Following';
     case 'comment':
       return s.step === 'delete' ? 'Delete comment' : s.step === 'block' ? `Block ${s.comment.author.name}?` : s.step === 'reportComment' ? 'Report comment' : `Report ${s.comment.author.name}`;
   }
@@ -483,7 +479,7 @@ export function ClimbSheet({ climbId, onClose: close, onOpenClimb }: { climbId: 
                   <div className="type-caption text-[#8E8D95]">{s.label}</div>
                   <div className="mt-0.5 flex items-center text-[17px] font-semibold tabular-nums">
                     {s.value}
-                    <Opens />
+                    <RemixIcon name="arrowRightS" className="size-[18px] text-fg-muted" />
                   </div>
                 </button>
               );
@@ -498,7 +494,6 @@ export function ClimbSheet({ climbId, onClose: close, onOpenClimb }: { climbId: 
             );
           })}
         </div>
-        {signedIn && mockPick('sent') === 'b' && <SentByRow climbId={id} onTap={() => push({ kind: 'senders' })} />}
         {(signedIn || beta) && (
           <SheetRows>
             {signedIn && <SheetRow title="Your attempts" value={String(tries + (isSent ? 1 : 0))} onTap={() => push({ kind: 'attempts' })} data="attempts" />}
@@ -609,20 +604,6 @@ type SubProps = {
   replace: (s: Sub) => void;
 };
 
-/** A climber inside the climb's sheet: the profile page, with every way on pushed over it. */
-function PersonPage({ userId, allSessions, push, replace, openClimb }: { userId: string; allSessions: boolean; push: (s: Sub) => void; replace: (s: Sub) => void; openClimb: (id: string) => void }) {
-  const name = useClimber(userId).data?.name ?? '';
-  return (
-    <ProfileBody
-      userId={userId}
-      allSessions={allSessions}
-      onShowAll={() => replace({ kind: 'person', userId, allSessions: true })}
-      onSession={(id) => push({ kind: 'session', id })}
-      social={{ onPeople: (which) => push({ kind: 'people', userId, which }), onClimbs: (set) => push({ kind: 'climbs', userId, set, name: name.split(' ')[0] ?? name }), onClimb: openClimb }}
-    />
-  );
-}
-
 function SubPage(p: SubProps) {
   const name = p.facts ? `${gradeText(p.facts.grade, p.facts.gradeNumeric)} ${colourName(p.facts.holdColor)}` : '';
   const router = useRouter();
@@ -631,13 +612,18 @@ function SubPage(p: SubProps) {
     case 'senders':
       return <SendersPage climbId={p.id} onPerson={person} />;
     case 'people':
-      return <PeoplePage userId={p.sub.userId} which={p.sub.which} onPerson={person} />;
-    case 'climbs':
-      return <ClimbsPage userId={p.sub.userId} set={p.sub.set} onClimb={p.openClimb} />;
+      return <PeoplePage userId={p.sub.userId} side={p.sub.side} onPerson={person} />;
     case 'person': {
-      const { userId, allSessions } = p.sub;
+      const sub = p.sub;
       return (
-        <PersonPage userId={userId} allSessions={allSessions === true} push={p.push} replace={p.replace} openClimb={p.openClimb} />
+        <ProfileBody
+          userId={sub.userId}
+          allSessions={sub.allSessions === true}
+          allSends={sub.allSends === true}
+          onShowAll={() => p.replace({ ...sub, allSessions: true })}
+          onSession={(id) => p.push({ kind: 'session', id })}
+          social={{ onPeople: (side) => p.push({ kind: 'people', userId: sub.userId, side }), onClimb: p.openClimb, onShowSends: () => p.replace({ ...sub, allSends: true }) }}
+        />
       );
     }
     case 'session': {

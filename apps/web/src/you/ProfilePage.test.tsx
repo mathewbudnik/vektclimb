@@ -207,6 +207,8 @@ describe('my Sessions page', () => {
 
 describe("another climber's profile", () => {
   const lena = (over: Partial<ClimberProfile> = {}): ClimberProfile => ({
+    up: [],
+    follows: null,
     userId: 'u-lena',
     name: 'Lena K.',
     own: false,
@@ -281,7 +283,7 @@ describe("another climber's profile", () => {
 });
 
 describe('the old climber page inside a sheet', () => {
-  const ready = { status: 'ready', profile: { userId: 'u-lena', name: 'Lena K.', own: false, privateAccount: false, followable: true, following: false, climbing: null } } as const;
+  const ready: { status: 'ready'; profile: ClimberProfile } = { status: 'ready', profile: { userId: 'u-lena', name: 'Lena K.', own: false, privateAccount: false, followable: true, following: false, climbing: null, up: [], follows: null } };
   const view = (inSheet: boolean) =>
     render(
       <SheetContext.Provider value={{ inSheet, close: () => {} }}>
