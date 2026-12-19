@@ -4,7 +4,8 @@
 //
 // It is drawn over the real dock, which the map hides while this is up (map/MapFirstHud.tsx `barUp`), and starts and ends
 // as an exact copy of it (map/dockFaces.tsx). With no dock on screen to grow from (a sheet is open, the map is moving) it
-// rises from the foot of the screen instead. On a phone a sheet covers it, as it did the bar before it.
+// rises from the foot of the screen instead, over the sheet (screens/Map.tsx puts its layer above them; owner 2026-12-19).
+// The dot is the climb's own colour, as its mark is on the map (owner 2026-12-19); a failed send's is red.
 // Rule 1 of docs/plan/apple-motion-rules.md: every move is a springTo, so a new log while it leaves turns it round from
 // where it is. Rule 2: it can be flicked down; that keeps the send and gives up Undo (useMapLog `dismiss`).
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
@@ -15,6 +16,7 @@ import { SLOP_PX, pressedAttr, usePress } from '../../design/press';
 import { addSample, project, releaseVelocity } from '../../design/release';
 import { RemixIcon } from '../../design/remixIcons';
 import { sheetOf } from '../../mapfirst/routes';
+import { holdLook } from '../holdLook';
 import { DOCK_BOTTOM, DOCK_H, LAYERS_PILL, LayersFace, YOU_PILL, YouFace, type LayerRow } from '../dockFaces';
 import type { MapLayer } from '../mapLayers';
 import { iconOf, textOf } from './LogBar';
@@ -208,6 +210,7 @@ export function LogDock({ bar, calm, rows, layer, onUndo, onDetails, onDismiss, 
   if (!shown) return null;
   const words = dockWords(shown);
   const icon = words.failed ? 'errorWarning' : iconOf(shown);
+  const look = shown.climb && !words.failed ? holdLook(shown.climb.hold) : null;
   const act = lastAct.current;
   return (
     <motion.div
@@ -237,7 +240,11 @@ export function LogDock({ bar, calm, rows, layer, onUndo, onDetails, onDismiss, 
         log={
           <div ref={el.log} className={`flex min-h-[50px] w-max min-w-[190px] items-center gap-2.5 py-1.5 pr-5 ${icon ? 'pl-2' : 'pl-5'} ${shown.kind === 'note' && shown.link ? 'max-w-[min(360px,calc(100vw-184px))]' : 'max-w-[min(360px,calc(100vw-128px))]'}`}>
             {icon && (
-              <span className={`grid size-[34px] shrink-0 place-items-center rounded-full text-bg ${words.failed ? 'bg-[var(--red)]' : 'bg-yours'}`}>
+              <span
+                data-log-dot
+                className={`grid size-[34px] shrink-0 place-items-center rounded-full ${look ? '' : 'bg-[var(--red)] text-bg'}`}
+                style={look ? { background: look.background, color: look.color, boxShadow: `inset 0 0 0 1px ${look.edge}` } : undefined}
+              >
                 <RemixIcon name={icon} className="size-5" />
               </span>
             )}

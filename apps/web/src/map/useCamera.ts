@@ -41,8 +41,9 @@ type Options = {
   hold?: {
     /** The holdable element a press landed on, or null. */
     target: (el: Element | null) => Element | null;
-    /** HOLD_MS passed without the press moving: the menu opens. `at` is the pointer in client px. */
-    onOpen: (el: Element, at: Pt) => void;
+    /** HOLD_MS passed without the press moving: the menu opens. `at` is the pointer in client px. False: it was blocked and
+     *  said so instead (signed out), so letting go does nothing, however soon. */
+    onOpen: (el: Element, at: Pt) => void | false;
     /** The pointer moved while the menu is open. Client px. */
     onMove: (at: Pt) => void;
     /** The menu closes. `at`: where the finger let go (client px); null when it closed without a release
@@ -107,6 +108,8 @@ export function useCamera(options: Options) {
     /** When the press went down (performance.now) and the furthest it has been from there while the menu is open. */
     holdDownAt: 0,
     holdDrift: 0,
+    /** The hold was answered with a note instead of the menu, so its lift is not a tap. */
+    holdBlocked: false,
     holdTimer: undefined as ReturnType<typeof setTimeout> | undefined,
   });
 
@@ -273,7 +276,7 @@ export function useCamera(options: Options) {
     } catch {
       // The pointer is already gone; the release that follows closes the menu.
     }
-    hd.onOpen(s.holdEl, s.holdAt);
+    s.holdBlocked = hd.onOpen(s.holdEl, s.holdAt) === false;
   };
 
   const onPointerDown = (e: React.PointerEvent) => {
@@ -313,6 +316,7 @@ export function useCamera(options: Options) {
         s.holdId = e.pointerId;
         s.holdAt = [e.clientX, e.clientY];
         s.holdDownAt = performance.now();
+        s.holdBlocked = false;
         s.holdDrift = 0;
         s.holdTimer = setTimeout(holdFired, HOLD_MS);
       } else if (effect === 'disarm' || effect === 'close') {
@@ -377,8 +381,9 @@ export function useCamera(options: Options) {
       if (effect !== 'none') clearHoldTimer();
       if (effect === 'release') hd.onEnd([e.clientX, e.clientY]);
       else if (effect === 'close' || effect === 'closeTap') hd.onEnd(null);
-      // A hold is never a tap and never flings; a slow tap (closeTap) is a tap, so it runs the tap code below.
-      if (wasMenu && effect !== 'closeTap') {
+      // A hold is never a tap and never flings; a slow tap (closeTap) is a tap, so it runs the tap code below, unless the
+      // hold was blocked: the note it showed is the answer, and a tap would open the climb over it.
+      if (wasMenu && (effect !== 'closeTap' || s.holdBlocked)) {
         s.lastTap = null;
         // A press that stopped a fling or tween left the camera unsettled; this settles it (and does nothing otherwise).
         release();

@@ -121,7 +121,7 @@ type Props = {
   zoneLines?: boolean;
   /** Press-and-hold on a grade chip. Left out: no hold. */
   hold?: {
-    onOpen: (climbId: string, wallId: string, chip: DOMRect, at: Pt) => void;
+    onOpen: (climbId: string, wallId: string, chip: DOMRect, at: Pt) => void | false;
     onMove: (at: Pt) => void;
     onEnd: (at: Pt | null) => void;
   };

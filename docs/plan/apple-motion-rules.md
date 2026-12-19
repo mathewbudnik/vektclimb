@@ -84,7 +84,11 @@ turn back (`map/hold/LogDock.tsx`; the dock's faces are shared in `map/dockFaces
 - Rule 1: widths, height and the cross-fade are springs, so a log made while it turns back turns it round from there.
 - Rule 2: a flick or a 50 px drag down puts it away. That keeps the send and gives up Undo. A nudge springs back.
 - With a sheet open or the map moving there is no dock to grow from, so it rises from the foot of the screen.
-  On a phone an open sheet covers it, Undo included, as it covered the bar before (open follow-up).
+  Over an open sheet it sits in that same place, above the sheet (z 42, under the petal menu's 45), so Undo can be
+  reached. Owner's pick, 2026-12-19, over the sheet's top edge and the top of the screen. It covers whatever is
+  at the sheet's foot while it shows (about 10 s): the climb sheet's Comments row at half height, the lower edge of Log a
+  send and Project at its smallest. A flick down clears it.
+- The dot is the climb's own colour, as its mark is on the map (`map/holdLook.ts`; owner, 2026-12-19). A failed send's is red.
 - The old design keeps its bar (`map/hold/LogBar.tsx`). Not tried with a real thumb on a phone.
 
 ## Check

@@ -414,7 +414,7 @@ export function MapScreen() {
     side: sideOf(petalSide),
     climbOf,
     canFlash: (id) => mapLog.triesOf(id) === 0,
-    canLog: userId !== null,
+    canLog: me.data === undefined ? null : userId !== null,
     onPick: (action, climb) => (action === 'try' ? mapLog.logTry(climb) : mapLog.logSend(climb, action === 'flash')),
     onOpen: mapLog.warm,
     // Signed out or profile unfinished: a send is blocked with the sign-in note on the bar, nothing is logged.
@@ -793,11 +793,12 @@ export function MapScreen() {
         {/* A focused climb: a tap anywhere on the map above the sheet lets go of it (the map itself is inert under a phone's sheet). */}
         {wall && picked && !wide && <button type="button" data-focus-off aria-label="Let go of the climb" onClick={() => setPicked(null)} className="absolute inset-0 cursor-default" />}
         {/* The petal menu floats over an open sheet (z-45: above sheets' 40, under glass menus' 50), its veil dimming
-            the sheet too; the log bar stays at the sheets' level. Both layers cover the same box. */}
+            the sheet too. Map-first, the log is over a sheet as well (z-42), so Undo can be reached; the old design's bar
+            stays at the sheets' level. Both layers cover the same box. */}
         <div ref={layerRef} data-hold-layer className="pointer-events-none absolute inset-0 z-[45]">
           <PetalMenu menu={holdMenu.menu} hover={holdMenu.hover} />
         </div>
-        <div data-log-layer className="pointer-events-none absolute inset-0 z-40">
+        <div data-log-layer className={`pointer-events-none absolute inset-0 ${mapFirst ? 'z-[42]' : 'z-40'}`}>
           {!mapFirst ? (
             <LogBar bar={mapLog.bar} onUndo={mapLog.undo} onDetails={() => void openDetails()} />
           ) : (
