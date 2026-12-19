@@ -3,7 +3,8 @@
 import { motion, useReducedMotion } from 'motion/react';
 import { useId, type ReactNode } from 'react';
 import { haptics } from '../design/haptics';
-import { pressedAttr, SPRING_IN, usePress } from '../design/press';
+import { HOUSE_CURVE } from '../design/curves';
+import { pressedAttr, usePress } from '../design/press';
 import { RemixIcon } from '../design/remixIcons';
 import { rowLight } from '../design/sheetKit';
 import '../design/glass.css';
@@ -98,7 +99,7 @@ export function GlassSwitch({ on, busy = false, labelledBy, onToggle }: { on: bo
         className="absolute top-[2px] left-[2px] block h-[27px] w-[27px] rounded-full bg-white shadow-[0_2px_6px_rgb(0_0_0/0.28)]"
         style={{ originX: on ? 1 : 0 }}
         animate={{ x: on ? 20 : on === null ? 10 : 0, scaleX: !reduced && p.state !== 'up' ? 1.18 : 1 }}
-        transition={reduced ? { duration: 0 } : SPRING_IN}
+        transition={reduced ? { duration: 0 } : HOUSE_CURVE}
       />
     </button>
   );

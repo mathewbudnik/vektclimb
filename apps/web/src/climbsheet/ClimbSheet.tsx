@@ -15,6 +15,7 @@ import { isGymSlug, type ClimbComment, type ClimbPage, type GymPayload, type Gym
 import { useBetaStatus } from '../beta/useBeta';
 import { useClimbComments } from '../climb/useClimbComments';
 import { useClimbPage } from '../climb/useClimbPage';
+import { POP_CURVE } from '../design/curves';
 import { boxOf, GlassMenu, type Box, type GlassMenuItem } from '../design/GlassMenu';
 import { haptic } from '../design/haptics';
 import { RemixIcon } from '../design/remixIcons';
@@ -380,7 +381,7 @@ export function ClimbSheet({ climbId, onClose, onOpenClimb }: { climbId: string;
               className="type-label flex h-[60px] flex-col items-center justify-center gap-1 rounded-[16px]"
               style={{ background: accent, color: ON_ACCENT }}
             >
-              <motion.span key={logLabel} className="grid place-items-center" initial={still ? false : { scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 520, damping: 22 }}>
+              <motion.span key={logLabel} className="grid place-items-center" initial={still ? false : { scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={POP_CURVE}>
                 <RemixIcon name={flashed ? 'flashlight' : 'check'} className="size-[22px]" />
               </motion.span>
               {logLabel}

@@ -79,6 +79,7 @@ import { holdLook } from '../map/holdLook';
 import { REMIX, REMIX_FILL, RemixIcon, type RemixName } from './remixIcons';
 import { SheetContext, SheetLanded } from './sheetContext';
 import { sheetDepthNow, useDepthLayer } from './depth';
+import { HOUSE_CURVE } from './curves';
 import { HOUSE_SPRING, springTo, stopSpring, usePaint } from './interruptible';
 import { addSample, releaseVelocity } from './release';
 import { detentOffset, DETENT_FRACTION, flingCloses, snapDetent, type Detent } from './sheetDetents';
@@ -325,9 +326,8 @@ export function SheetRow({ title, value, sub, checked, onTap, chevron = true, da
 
 // ----- one avatar, one grade chip, one page spring -----
 
-/** The spring a page pushed inside a sheet moves on (the climb sheet's pages, climbsheet/ClimbSheet.tsx): the house spring's
- * numbers, about 260 ms with no bounce. */
-export const SHEET_PAGE_SPRING = { type: 'spring', ...HOUSE_SPRING } as const;
+/** What a page pushed inside a sheet moves on (settings/sheetStack.tsx): the house spring, as a curve the compositor plays. */
+export const SHEET_PAGE_SPRING = HOUSE_CURVE;
 
 export type ChipSize = 'sm' | 'md' | 'lg';
 

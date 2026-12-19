@@ -21,6 +21,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { sendsText } from '../climbsheet/climbFacts';
 import { KIT_ACCENT, ON_ACCENT } from '../climbsheet/zoneTint';
+import { POP_CURVE } from '../design/curves';
 import { boxOf, GlassMenu, type Box, type GlassMenuItem } from '../design/GlassMenu';
 import { haptic } from '../design/haptics';
 import { RemixIcon } from '../design/remixIcons';
@@ -332,7 +333,7 @@ function Loaded({ p, top, nav, still, push, pop, pageKey, offline, go, onClose, 
           <div className="mt-4 grid grid-cols-3 gap-2 px-5" data-send-bar data-accent={accent} data-log-state={flashed ? 'flashed' : sent ? 'sent' : 'none'}>
             {open && (
               <GlassTile name="log" fill label={sent ? `${logLabel}. Log again` : 'Log a send'} onTap={() => push({ kind: 'log' })} className={TILE} style={{ background: accent, color: ON_ACCENT }}>
-                <motion.span key={logLabel} className="grid place-items-center" initial={still ? false : { scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 520, damping: 22 }}>
+                <motion.span key={logLabel} className="grid place-items-center" initial={still ? false : { scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={POP_CURVE}>
                   <RemixIcon name={flashed ? 'flashlight' : 'check'} className="size-[22px]" />
                 </motion.span>
                 {logLabel}
