@@ -178,6 +178,9 @@ test('switch on: holding a wall count opens its zone card, and letting go is not
   await expect.poll(() => page.locator('[data-map-region]').evaluate((el) => getComputedStyle(el).transform)).not.toBe('none');
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-zone-card]')).toHaveCount(0);
+  // The closing card's spring passes shut and comes back, so the map's scale goes, returns for a frame, then goes for good.
+  // It has gone for good once the card has left the page.
+  await expect(page.locator('[role="dialog"][data-closing]')).toHaveCount(0);
   // The camera did not close in on the wall: once the map is back in place, the count is where it was.
   await expect.poll(() => page.locator('[data-map-region]').evaluate((el) => getComputedStyle(el).transform)).toBe('none');
   expect(await count.boundingBox()).toEqual(box);
