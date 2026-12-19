@@ -212,6 +212,50 @@ test.describe('switch on: climbs in one row', () => {
     await expect(page.locator('[data-sent-climb]')).toHaveCount(1);
   });
 
+  test('close in, the map speaks for one wall: its name at the top, no names on the map, the others dimmed but still tappable', async ({ page }) => {
+    await serve(page);
+    await page.goto('/?view=individual&mapfirst=1');
+    await waitForMapReady(page);
+    await expect(page.locator('[data-control="gym"]')).toBeVisible();
+    await expect(page.locator('[data-control="place"]')).toHaveCount(0);
+    await zoomToRows(page);
+    const place = page.locator('[data-control="place"]');
+    await expect(place).toBeVisible();
+    await expect(page.locator('[data-control="gym"]')).toHaveCount(0);
+    await expect(page.locator('[data-structure]')).toHaveCount(0);
+    // One wall at full strength, and the button says that wall's name and count.
+    const full = await page.locator('[data-map-climb-row]:not([data-beside])').evaluateAll((els) => [...new Set(els.map((x) => x.getAttribute('data-left-wall')!))]);
+    expect(full).toHaveLength(1);
+    const wall = gym.walls.find((w) => w.id === full[0])!;
+    // The fixture has Plastic's bare names ("Zone 11"); the app says which structure it is ("Hummingbird 11").
+    await expect(place).toContainText(new RegExp(`\\b${wall.name.match(/\d+/)![0]}\\b`));
+    await expect(place).toContainText(climbsText(graded(wall.id)));
+    await expect(page.locator('[data-map-climb-row][data-beside]').first()).toHaveCSS('opacity', '0.28');
+    // A tap on it opens that wall's card.
+    await place.click();
+    await expect(page.locator(`[data-zone-card="${wall.id}"]`)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-zone-card]')).toHaveCount(0);
+    // A dimmed climb still opens.
+    const beside = await page.locator('[data-beside] [data-left-climb]').evaluateAll((els) =>
+      els.flatMap((el) => {
+        const b = el.getBoundingClientRect();
+        const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+        return document.elementFromPoint(x, y)?.closest('[data-left-climb]') === el ? [{ x, y, id: el.getAttribute('data-climb-id')! }] : [];
+      }),
+    );
+    expect(beside.length).toBeGreaterThan(0);
+    await page.mouse.click(beside[0]!.x, beside[0]!.y);
+    await expect.poll(() => new URL(page.url()).pathname).toBe(`/climb/${beside[0]!.id}`);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-sheet]')).toHaveCount(0);
+    // The whole gym again: the gym's name is back at the top and the structures' on the map.
+    await page.locator('[data-control="back"]').click();
+    await expect(page.locator('[data-control="gym"]')).toBeVisible();
+    await expect(place).toHaveCount(0);
+    await expect(page.locator('[data-structure]').first()).toBeAttached();
+  });
+
   // ---- Wave 2: the bar takes the dock's place while it shows ----
   /** Hold the mark nearest the middle and let go on Send; the mark's id. */
   async function flickSend(page: Page) {
@@ -278,6 +322,8 @@ test.describe('switch on: climbs in one row', () => {
     await zoomToRows(page);
     await flickSend(page);
     await expect(page.locator('[data-log-bar="send"]')).toBeVisible();
+    // Close in, the button at the top names the wall: the gym name is back with the whole gym.
+    await page.locator('[data-control="back"]').click();
     // A hold on the gym name opens the switch menu (a tap opens the gym sheet); the gyms are checkable rows (menuitemradio).
     await holdGym(page);
     await page.locator('[data-gym-menu] [role="menuitemradio"]', { hasText: 'Memorial City' }).click();

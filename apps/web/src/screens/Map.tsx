@@ -28,7 +28,7 @@ import { GymMap, type MapApi, type MapOverlay } from '../map/GymMap';
 import { MAP_FIRST_CROP, MAP_FIRST_PAINT, mapFirstOn } from '../map/mapFirst';
 import { PARKED } from '../parked';
 import { MapFirstHud } from '../map/MapFirstHud';
-import { SheetHost, useClimbTap } from '../mapfirst/SheetHost';
+import { SheetHost, useClimbTap, type ZoneAsk } from '../mapfirst/SheetHost';
 import { MapFirstLayer, climbsFrom } from '../map/MapFirstLayer';
 import { layerRows, useMapLayers } from '../map/useMapLayers';
 import { GRADES_AT, rowRuns, zoomFor } from '../map/rowLayout';
@@ -42,7 +42,8 @@ import { loadInPlayed, playLoadIn, wallsDrawn } from '../map/loadIn';
 import { openingAngle } from '../map/camera';
 import { FloorOnly, StatePanel, StillLoading, bundledFloorFor, floorFromLines } from '../map/MapStates';
 import { OfflineNotice, OfflineSlot } from '../map/OfflineNotice';
-import { climbsByWall } from '../map/model';
+import { climbsByWall, graded } from '../map/model';
+import { zoneDetail } from '../map/zoneText';
 import { CrewLegend, MapHeader } from '../map/CrewMapKey';
 import { CrownLine } from '../map/CrownLine';
 import { crownLine } from '../map/crown';
@@ -477,6 +478,9 @@ export function MapScreen() {
     };
   }, [mapFirst, calm]);
   const [focusZone, setFocusZone] = useState<string | null>(null);
+  // Map-first, close in: the wall being looked at (map/lookedAt.ts), named by the button at the top, which opens its zone card.
+  const [looking, setLooking] = useState<string | null>(null);
+  const [zoneAsk, setZoneAsk] = useState<ZoneAsk | null>(null);
   // Another gym lets go of the tapped zone: its id would dim the whole new map.
   useEffect(() => setFocusZone(null), [slug]);
   // The mock-up's recentre button lets go of the tapped zone as it glides home (HalftoneMap.tsx onHome: setFocus(null)).
@@ -729,7 +733,7 @@ export function MapScreen() {
             mapFirst
               ? (o) => {
                   lastOverlay.current = o;
-                  return <MapFirstLayer payload={payload} overlay={o} rows={view === 'individual'} focus={focusZone} selected={selected} hot={holdMenu.hotClimbId} sent={sentOnMap} flashed={sent.flashed} shown={shown} off={Boolean(tick || payoff)} layer={mapLayers.layer} popularity={mapLayers.popularity} friends={mapLayers.friends} projects={mapLayers.projects} />;
+                  return <MapFirstLayer payload={payload} overlay={o} rows={view === 'individual'} focus={focusZone} selected={selected} hot={holdMenu.hotClimbId} sent={sentOnMap} flashed={sent.flashed} shown={shown} off={Boolean(tick || payoff)} onLook={setLooking} layer={mapLayers.layer} popularity={mapLayers.popularity} friends={mapLayers.friends} projects={mapLayers.projects} />;
                 }
               : undefined
           }
@@ -912,6 +916,9 @@ export function MapScreen() {
     );
   }
 
+  const lookingAt = looking ? payload?.walls.find((w) => w.id === looking) : undefined;
+  const place = lookingAt && payload && { id: lookingAt.id, name: lookingAt.name, detail: zoneDetail(payload.climbs.filter((c) => c.wallId === lookingAt.id && graded(c)).length, lookingAt.setStatus === 'stripped', lookingAt.beingSet) };
+
   if (mapFirst)
     return (
       <div data-map-root className="flex min-h-0 flex-1 flex-col">
@@ -932,10 +939,11 @@ export function MapScreen() {
               layer={mapLayers.layer}
               onLayer={mapLayers.setLayer}
               onMenu={mapLayers.menuOpened}
+              place={place && { ...place, onOpen: (anchor) => setZoneAsk({ wallId: place.id, anchor }) }}
             />
           )}
           {/* Every destination opens here as a glass sheet over the map, picked by the address (mapfirst/README.md). */}
-          <SheetHost onWall={tapWall} />
+          <SheetHost onWall={tapWall} ask={zoneAsk} />
         </div>
       </div>
     );

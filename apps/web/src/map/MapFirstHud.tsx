@@ -45,6 +45,7 @@ export function MapFirstHud({
   layer = null,
   onLayer,
   onMenu,
+  place,
 }: {
   calm?: boolean;
   away?: boolean;
@@ -58,6 +59,8 @@ export function MapFirstHud({
   onLayer?: (l: MapLayer | null) => void;
   /** The menu was opened. */
   onMenu?: () => void;
+  /** Close in, the wall being looked at: the button at the top names it in place of the gym, and opens its zone card. */
+  place?: { name: string; detail: string; onOpen: (anchor: DOMRect) => void };
 }) {
   const navigate = useNavigate();
   const [from, setFrom] = useState<Box | null>(null);
@@ -86,7 +89,21 @@ export function MapFirstHud({
   return (
     <div data-hud data-map-first-hud data-calm={calm} data-sheet-up={sheetUp || undefined} className="pointer-events-none absolute inset-0 z-30">
       <motion.div className="absolute top-[max(14px,env(safe-area-inset-top))] left-4 flex items-center gap-2" animate={{ opacity: show ? 1 : 0, y: shift(-10) }} transition={fade} style={{ pointerEvents: show ? 'auto' : 'none' }}>
-        <GymPicker glass />
+        {place ? (
+          <GlassButton
+            data-control="place"
+            shape="capsule"
+            radius={22}
+            onClick={(e) => place.onOpen(e.currentTarget.getBoundingClientRect())}
+            className="min-h-11 flex-col items-start! justify-center gap-0.5 px-4 text-left text-[15px] leading-tight font-semibold whitespace-nowrap text-fg"
+          >
+            <span>
+              {place.name} <span className="font-normal text-fg-muted">{place.detail}</span>
+            </span>
+          </GlassButton>
+        ) : (
+          <GymPicker glass />
+        )}
         {me.data && <SetterSwitch />}
       </motion.div>
       <AnimatePresence>
