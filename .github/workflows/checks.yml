@@ -42,9 +42,8 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - name: End-to-end smoke (phone width)
-        # Left out as flaky on a slow runner (they pass locally): climb-timer (its fake clock is set 1 s ahead of a real one that has moved on by then),
-        # and the grabber-drag test in mapfirst-shell (the drag's speed decides the sheet height, and frames are slower here).
-        run: npx playwright test map-zones mapfirst-shell onboarding setter-entry-close --project=mobile --workers=2 --grep-invert "drag down on the grabber"
+        # Left out as flaky on a slow runner (it passes locally): climb-timer (its fake clock is set 1 s ahead of a real one that has moved on by then).
+        run: npx playwright test map-zones mapfirst-shell onboarding setter-entry-close --project=mobile --workers=2
       - name: Keep the report if it failed
         if: failure()
         uses: actions/upload-artifact@v4

@@ -117,20 +117,29 @@ test('switch on: a drag down on the grabber past the smallest height closes the 
   const sheet = page.locator('[data-sheet="you"]');
   await expect(sheet).toHaveAttribute('data-detent', 'full');
   await page.waitForTimeout(900); // the sheet has risen
-  // A finger's pace: one step a frame for eight frames, so the speed at the end is a real one.
+  // A finger's pace: eight steps, 32 ms apart. The release speed picks the height (design/release.ts), so each event is
+  // given its time: on a busy machine the real ones come late, and a finger that lifts late counts as stopped.
   // Distances are the phone's (844 tall), scaled to this screen.
+  await page.evaluate(() => {
+    const real = Object.getOwnPropertyDescriptor(Event.prototype, 'timeStamp')!.get!;
+    Object.defineProperty(Event.prototype, 'timeStamp', { configurable: true, get() { return (window as { fingerAt?: number }).fingerAt ?? real.call(this); } });
+  });
+  const fingerAt = (ms: number | undefined) => page.evaluate((t) => void ((window as { fingerAt?: number }).fingerAt = t), ms);
   const tall = page.viewportSize()!.height / 844;
   const grab = async (dyPhone: number) => {
     const dy = dyPhone * tall;
     const box = (await page.locator('[data-sheet="you"] [data-sheet-handle]').boundingBox())!;
     const [x, y] = [box.x + box.width / 2, box.y + 8];
     await page.mouse.move(x, y);
+    const t0 = await page.evaluate(() => performance.now());
+    await fingerAt(t0);
     await page.mouse.down();
     for (let i = 1; i <= 8; i++) {
+      await fingerAt(t0 + i * 32);
       await page.mouse.move(x, y + (dy * i) / 8);
-      await page.waitForTimeout(16);
     }
     await page.mouse.up();
+    await fingerAt(undefined);
   };
   // A short drag only moves it down a height (the kit snaps it to half).
   await grab(120);
