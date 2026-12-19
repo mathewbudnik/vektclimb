@@ -82,6 +82,8 @@ map-first map there is no separate bar any more: Map layers stretches into "Sent
 turn back (`map/hold/LogDock.tsx`; the dock's faces are shared in `map/dockFaces.tsx`).
 
 - Rule 1: widths, height and the cross-fade are springs, so a log made while it turns back turns it round from there.
+  The compositor plays them (`usePaintAll`): each pill is laid out at the width it is heading for and scaled back to the
+  one it has, its words scaled the other way. Only a change of height, when new words need another line, is the page's.
 - Rule 2: a flick or a 50 px drag down puts it away. That keeps the send and gives up Undo. A nudge springs back.
 - With a sheet open or the map moving there is no dock to grow from, so it rises from the foot of the screen.
   Over an open sheet it sits in that same place, above the sheet (z 42, under the petal menu's 45), so Undo can be

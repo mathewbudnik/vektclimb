@@ -11,7 +11,7 @@
 // every frame is held to 60 a second, and stalls whenever React is building something.
 // Units: time in ms (performance.now), speed in units per second (motion's convention); release.ts speeds are per ms.
 import { usePresence, useMotionValue, useReducedMotion, type MotionValue } from 'motion/react';
-import { useEffect, useLayoutEffect, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 
 export type Spring = { stiffness: number; damping: number; mass?: number };
 
@@ -160,7 +160,7 @@ export function playFrames(el: HTMLElement, from: number, until: number, frame: 
   return a;
 }
 
-export type Paint = { transform?: string; opacity?: string };
+export type Paint = { transform?: string; opacity?: string; filter?: string };
 
 /**
  * Draws `value` onto `el`: `look(v)` gives the transform and opacity. A drag writes them as it moves; a spring plays as
@@ -186,6 +186,37 @@ export function usePaint(el: RefObject<HTMLElement | null>, value: MotionValue<n
       playing?.cancel();
     };
   }, [el, value, look]);
+}
+
+/**
+ * usePaint for something drawn from several values at once: `look` gets them in order, and is read afresh each time. The
+ * values must stay the same ones. Returns a redraw, for when what `look` reads besides them has changed.
+ */
+export function usePaintAll(el: RefObject<HTMLElement | null>, values: MotionValue<number>[], look: (v: number[]) => Paint): () => void {
+  const now = useRef(look);
+  now.current = look;
+  const redraw = useRef(() => {});
+  useLayoutEffect(() => {
+    let playing: Animation | null = null;
+    const draw = () => {
+      if (!el.current) return;
+      const before = playing;
+      const moves = values.map((v) => flights.get(v));
+      const until = Math.max(0, ...moves.map((f) => f?.until ?? 0));
+      const at = (t: number) => now.current(values.map((v, i) => moves[i]?.at(t) ?? v.get()));
+      playing = until ? playFrames(el.current, performance.now(), until, (t) => at(t) as Keyframe) : null;
+      if (!until) Object.assign(el.current.style, now.current(values.map((v) => v.get())));
+      before?.cancel(); // only once the next one, or the style, is in its place
+    };
+    redraw.current = draw;
+    const offs = values.flatMap((v) => [watchFlight(v, draw), v.on('change', () => playing || draw())]);
+    draw();
+    return () => {
+      offs.forEach((off) => off());
+      playing?.cancel();
+    };
+  }, []);
+  return () => redraw.current();
 }
 
 /** Stops a spring started by springTo, where it is (a finger took the value). */

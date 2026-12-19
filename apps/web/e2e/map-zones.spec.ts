@@ -339,19 +339,24 @@ test.describe('switch on: climbs in one row', () => {
     const dock = await pills();
     await flickSend(page);
     await expect(page.locator('[data-log-undo]')).toBeVisible();
-    // The last frame the log is drawn in, as Undo turns it back.
-    const last = await page.evaluate(async () => {
+    await page.waitForTimeout(600); // the log has landed
+    // The last frame the log is drawn in, as Undo turns it back; and what the page itself had to draw on the way.
+    const { last, pageDrawn } = await page.evaluate(async () => {
       let at: number[][] = [];
+      let pageDrawn = 0;
+      new MutationObserver((l) => (pageDrawn += l.length)).observe(document.querySelector('[data-log-dock]')!, { subtree: true, attributes: true, attributeFilter: ['style'] });
       document.querySelector<HTMLElement>('[data-log-undo]')!.click();
       for (;;) {
         await new Promise((done) => requestAnimationFrame(done));
         const log = document.querySelector('[data-log-dock]');
-        if (!log) return at;
+        if (!log) return { last: at, pageDrawn };
         at = [...log.children].map((e) => e.getBoundingClientRect()).map((r) => [r.x, r.y, r.width, r.height]);
       }
     });
     expect(last).toHaveLength(2);
     last.forEach((r, i) => r.forEach((v, k) => expect(Math.abs(v - dock[i]![k]!)).toBeLessThan(1)));
+    // The compositor plays it: the page sets its pieces off and puts them down, and writes no style on the frames between.
+    expect(pageDrawn).toBeLessThan(40);
   });
 
   test('"Add details" on the bar opens the climb sheet at its rating', async ({ page }) => {
