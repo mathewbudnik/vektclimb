@@ -5,7 +5,7 @@ import type { GymPayload, GymSlug } from '@vekt/shared';
 import { useMemo } from 'react';
 import { project } from './geometry';
 import type { MapOverlay } from './GymMap';
-import { placeCounts, type Zone } from './countPlacement';
+import { halfSize, placeCounts, type Zone } from './countPlacement';
 import { toScreen, type Box, type Pt } from './model';
 import { zoneEdges, type ZoneEdge } from './zoneEdgeGeometry';
 import { BEING_SET, RESET, climbsText } from './zoneText';
@@ -24,7 +24,7 @@ export const labelled = <T extends { e: { count: number; wallId: string } }>(zon
   ...(counts ? withClimbs(zones.filter(({ e }) => !noted.has(e.wallId))) : []),
 ];
 
-/** A label's parts: "Being reset", or the climbs (once `counts` is on) and "Being set" for a zone planned for today. */
+/** A label's lines: "Being reset", or the climbs (once `counts` is on) and "Being set" for a zone planned for today. */
 export const labelText = (e: { count: number; wallId: string }, reset: ReadonlySet<string>, beingSet: ReadonlySet<string>, counts: boolean): string[] =>
   reset.has(e.wallId) ? [RESET] : [...(counts ? [climbsText(e.count)] : []), ...(beingSet.has(e.wallId) ? [BEING_SET] : [])];
 
@@ -49,29 +49,42 @@ export function ZoneEdges({ payload, overlay, names = [], counts = true, focus =
       const z = floorOf.get(e.wallId);
       return z ? { fill: z.map(([x, y]) => sc([x, y, e.mid[2]])) } : {};
     };
-    const zones = labelled(edges.map((e) => ({ e })), new Set([...reset, ...beingSet]), counts).map(({ e }): Zone & { e: ZoneEdge } => ({ e, id: e.wallId, text: labelText(e, reset, beingSet, counts).join(' · '), lines: e.lines.map((l) => l.map(sc)), ...fillOf(e) }));
+    const zones = labelled(edges.map((e) => ({ e })), new Set([...reset, ...beingSet]), counts).map(({ e }): Zone & { e: ZoneEdge } => {
+      const says = labelText(e, reset, beingSet, counts);
+      return { e, id: e.wallId, text: says.reduce((a, b) => (b.length > a.length ? b : a)), rows: says.length, lines: e.lines.map((l) => l.map(sc)), ...fillOf(e) };
+    });
     const caps = painted.flatMap((p) => p.faces.filter((f) => f.cap && !f.hidden).map((f) => f.pts.map(([x, y]): Pt => [x * view.k + view.x, y * view.k + view.y])));
     const sides = painted.flatMap((p) => p.faces.filter((f) => !f.cap && !f.hidden).map((f) => ({ id: p.wall.id, pts: f.pts.map(([x, y]): Pt => [x * view.k + view.x, y * view.k + view.y]) })));
     // The top bar and the dock (the names keep out of them too, WallNames.tsx) are not for counts either.
-    const placed = placeCounts(zones, caps, [...names, [0, 0, size[0], 88], [0, size[1] - 96, size[0], size[1]]], size, sides);
-    return zones.flatMap((z) => (placed.has(z.id) ? [{ e: z.e, at: placed.get(z.id)! }] : []));
+    const kept: Box[] = [...names, [0, 0, size[0], 88], [0, size[1] - 96, size[0], size[1]]];
+    const placed = placeCounts(zones, caps, kept, size, sides);
+    // A zone being set always says so where it can: with no room for its climbs too, the word alone, clear of the rest.
+    const boxes = zones.flatMap((z): Box[] => {
+      const [at, [hw, hh]] = [placed.get(z.id), halfSize(z.text, z.rows)];
+      return at ? [[at[0] - hw, at[1] - hh, at[0] + hw, at[1] + hh]] : [];
+    });
+    const missed = zones.filter((z) => beingSet.has(z.id) && !placed.has(z.id)).map((z) => ({ ...z, text: BEING_SET, rows: 1, seek: true }));
+    const alone = placeCounts(missed, caps, [...kept, ...boxes], size, sides);
+    return zones.flatMap((z) => {
+      const at = placed.get(z.id) ?? alone.get(z.id);
+      return at ? [{ e: z.e, at, short: !placed.has(z.id) }] : [];
+    });
   }, [edges, floorOf, reset, beingSet, view, angle, level, painted, names, size, counts]);
   return (
     <div data-zone-edges={level}>
-      {tags.map(({ e, at }) => (
+      {tags.map(({ e, at, short }) => (
         <div
           key={e.wallId}
           {...liveAttrs(planAt3({ view, angle }, at, e.mid[2]), `c:${e.wallId}`)}
           // A zone being reset or set says so, quietly, in the muted text colour: nothing that reads as an error.
-          {...(reset.has(e.wallId) ? { 'data-zone-reset': e.wallId } : counts ? { 'data-zone-count': e.wallId } : {})}
+          {...(reset.has(e.wallId) ? { 'data-zone-reset': e.wallId } : counts && !short ? { 'data-zone-count': e.wallId } : {})}
           {...(beingSet.has(e.wallId) ? { 'data-zone-being-set': e.wallId } : {})}
           aria-hidden="true"
           className="absolute -translate-x-1/2 -translate-y-1/2 text-[12px] leading-none font-semibold whitespace-nowrap tabular-nums"
           style={{ left: at[0], top: at[1], color: reset.has(e.wallId) ? 'var(--fg-muted)' : e.colour, textShadow: HALO, opacity: focus && e.wallId !== focus ? 0.35 : 1, transition: 'opacity 200ms' }}
         >
-          {labelText(e, reset, beingSet, counts).map((t, i) => (
-            <span key={t} style={t === BEING_SET ? { color: 'var(--fg-muted)' } : undefined}>
-              {i > 0 && ' · '}
+          {labelText(e, reset, beingSet, counts && !short).map((t) => (
+            <span key={t} className="block text-center not-first:mt-[3px]" style={t === BEING_SET ? { color: 'var(--fg-muted)' } : undefined}>
               {t}
             </span>
           ))}

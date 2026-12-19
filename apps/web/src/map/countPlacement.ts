@@ -17,10 +17,16 @@ const APART = 2;
 const NAME_ROOM = 12;
 const FRACS = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.12, 0.88];
 const FURTHER = [0, 3, 7];
+/** How far out a label that has to be seen (`Zone.seek`) may go, on either side of its edge. */
+const FAR = [...FURTHER, 14, 22, 32];
 
 export type Zone = {
   id: string;
+  /** The label, or the longest line of one with `rows` lines. */
   text: string;
+  rows?: number;
+  /** It has to be seen ("Being set"), so it looks further out, and past its floor zone's side. */
+  seek?: boolean;
   /** The zone's top edge on screen: polylines. */
   lines: Pt[][];
   /** Plastic's floor zone for the wall (where a climber stands), on screen at the wall's top height: the count goes on its side. */
@@ -29,8 +35,8 @@ export type Zone = {
 /** A wall's side face on screen, by the wall (= zone) it belongs to. */
 export type Face = { id: string; pts: readonly Pt[] };
 
-/** Half the size of a count's text box (12 px digits, 600 weight). */
-export const halfSize = (text: string): Pt => [(text.length * 7.4 + 2) / 2, 7.5];
+/** Half the size of a count's text box (12 px digits, 600 weight), `rows` lines high. */
+export const halfSize = (text: string, rows = 1): Pt => [(text.length * 7.4 + 2) / 2, 7.5 * rows];
 
 const len = (a: Pt, b: Pt) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
@@ -135,16 +141,16 @@ export function placeCounts(zones: Zone[], caps: readonly (readonly Pt[])[], nam
   for (const z of zones) {
     const L = total(z.lines);
     if (L <= 0) continue;
-    const [hw, hh] = halfSize(z.text);
+    const [hw, hh] = halfSize(z.text, z.rows);
     const floorSide = floorSides(z, L, caps);
     let best: { c: Pt; cost: number } | null = null;
-    for (const extra of FURTHER)
+    for (const extra of z.seek ? FAR : FURTHER)
       for (const f of FRACS) {
         const hit = alongLines(z.lines, L * f);
         if (!hit) continue;
         for (const side of [-1, 1]) {
           const want = floorSide.get(hit.line);
-          if (want && side !== want) continue;
+          if (want && side !== want && !z.seek) continue;
           // The normal (up the screen first), then the centre that puts the box's nearest side OUT px from the edge.
           const n: Pt = [-hit.dir[1] * side, hit.dir[0] * side];
           const reach = OUT + extra + Math.abs(n[0]) * hw + Math.abs(n[1]) * hh;

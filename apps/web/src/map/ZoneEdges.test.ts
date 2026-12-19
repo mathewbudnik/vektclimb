@@ -36,6 +36,15 @@ const boxAt = (c: Pt, text: string): Box => {
 const strip = (x0: number, x1: number, y: number): Pt[] => [[x0, y], [x1, y], [x1, y + 5], [x0, y + 5]];
 
 describe('count placement', () => {
+  it('a label of two lines takes their height; one that has to be seen looks further out', () => {
+    expect(halfSize('12 climbs', 2)).toEqual([halfSize('12 climbs')[0], 15]);
+    const line: Pt[] = [[0, 100], [100, 100]];
+    // Names fill everything near the edge, above and below.
+    const near: Box[] = [[-50, 70, 150, 99], [-50, 101, 150, 103]];
+    expect(placeCounts([zone('a', line, 'Being set')], [], near).size).toBe(0);
+    expect(placeCounts([{ ...zone('a', line, 'Being set'), seek: true }], [], near).get('a')![1]).toBeGreaterThan(103);
+  });
+
   it('sets a count OUT px from the edge, outward, on a flat wall and on a steep one', () => {
     // A flat edge with its band below it: the count goes above, OUT px clear of the edge.
     const flat = placeCounts([zone('a', [[0, 100], [100, 100]])], [strip(0, 100, 100)], []);
