@@ -45,6 +45,7 @@ Google in the app: the iOS client exists since 2026-12-19 ("VEKT iOS" in the VEK
 | Release build | Builds clean with `-configuration Release` for the simulator. Launched on iPhone 18 Pro Max against live vektclimb.com: Silver Street map with crews holding walls (`docs/screenshots/testflight/release-map.png`), signed-out You with the DNA helix (`release-you-signed-out.png`). Sign in shows "Sign-in isn't open yet" (`release-signin-closed.png`): that's §1 |
 | Haptics | Not in the app yet: the buttons call `navigator.vibrate`, which iOS doesn't have, and the native haptic helper isn't hooked up. Testers can judge button feel, not buzz |
 | Google client | Set 2026-12-19 in `apps/web/.env.ios`, `Info.plist` (reversed) and `apps/worker/wrangler.jsonc`; `src/native/googleClient.test.ts` checks the three agree. Builds 1 to 3 have no Google button |
+| Permission messages | Location (both keys), camera, microphone and Health. Build 4 got Apple's ITMS-90683 warning: the location library contains code for always-on location, so Apple wants that message too, though VEKT only asks for "while using". Camera and microphone are for the setter photo and video buttons. Fixed for build 5 |
 
 Build the bundle the upload uses from the repo root, then open Xcode:
 
