@@ -65,6 +65,7 @@ import { useMe } from '../session';
 import { sendFailed } from '../climb/sendResult';
 import { MapCapture, captureRun, type CaptureRun } from '../map/hold/MapCapture';
 import { LogBar } from '../map/hold/LogBar';
+import { LogDock } from '../map/hold/LogDock';
 import { PetalMenu } from '../map/hold/PetalMenu';
 import { sideOf, usePetalSide } from '../map/hold/petalSide';
 import { useHoldMenu } from '../map/hold/useHoldMenu';
@@ -422,13 +423,9 @@ export function MapScreen() {
   // The bar as it is now, for after the await: a newer send may own it by then and must not be dismissed.
   const barNow = useRef(mapLog.bar);
   barNow.current = mapLog.bar;
-  // Map-first: the bar takes the dock's place from when it shows until its exit has played, so the two never overlap.
-  // Its height keeps the queue pill above it.
+  // Map-first: the log stands in for the dock from when it shows until it has turned back into it. Its height keeps the queue pill above it.
   const [barUp, setBarUp] = useState(false);
-  const [barHeight, setBarHeight] = useState(64);
-  useEffect(() => {
-    if (mapLog.bar) setBarUp(true);
-  }, [mapLog.bar]);
+  const [barHeight, setBarHeight] = useState(50);
   const openDetails = async () => {
     const climb = mapLog.bar?.climb;
     const outcome = await mapLog.openDetails();
@@ -489,6 +486,7 @@ export function MapScreen() {
     if (mapLog.localSent.size === 0) return sent.data;
     return sent.data ? new Set([...sent.data, ...mapLog.localSent]) : mapLog.localSent;
   }, [sent.data, mapLog.localSent]);
+  const dockRows = layerRows(Boolean(me.data), mapLayers, sentOnMap?.size ?? 0);
   // The climber's filter. Stale colours and tags are dropped in memory only; storage changes when they change it.
   const [storedFilter, setFilter] = useClimbFilter(slug);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -800,7 +798,23 @@ export function MapScreen() {
           <PetalMenu menu={holdMenu.menu} hover={holdMenu.hover} />
         </div>
         <div data-log-layer className="pointer-events-none absolute inset-0 z-40">
-          <LogBar bar={mapLog.bar} onUndo={mapLog.undo} onDetails={() => void openDetails()} mapFirst={mapFirst} onGone={() => setBarUp(false)} onSize={setBarHeight} />
+          {!mapFirst ? (
+            <LogBar bar={mapLog.bar} onUndo={mapLog.undo} onDetails={() => void openDetails()} />
+          ) : (
+            (barUp || mapLog.bar) && (
+              <LogDock
+                bar={mapLog.bar}
+                calm={calm && !selected && !zonesOpen && !logging}
+                rows={dockRows}
+                layer={mapLayers.layer}
+                onUndo={mapLog.undo}
+                onDetails={() => void openDetails()}
+                onDismiss={mapLog.dismiss}
+                onUp={setBarUp}
+                onSize={setBarHeight}
+              />
+            )
+          )}
         </div>
         {mapCapture && me.data && <MapCapture run={mapCapture} payload={payload} gymName={info.name} me={me.data.id} onDone={() => setMapCapture(null)} />}
         {logging && (
@@ -925,10 +939,11 @@ export function MapScreen() {
               calm={calm}
               away={away}
               barUp={barUp || mapLog.bar !== null}
+              barOn={mapLog.bar !== null}
               barHeight={barHeight}
               onHome={goHome}
               onTurn={(dir) => mapApi.current?.turn(dir)}
-              rows={layerRows(Boolean(me.data), mapLayers, sentOnMap?.size ?? 0)}
+              rows={dockRows}
               layer={mapLayers.layer}
               onLayer={mapLayers.setLayer}
               onMenu={mapLayers.menuOpened}
