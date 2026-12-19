@@ -53,8 +53,7 @@ export async function loadJobs(db: D1Database, gym: GymRef, me: Staff, now: numb
   ]);
   const downOf = new Map(down.map((c) => [c.id, c]));
   const liveOf = new Map(live.map((c) => [c.source_id, c.id]));
-  const used = new Set([me.staffId, ...docs.flatMap((d) => d.who)]);
-  const names = Object.fromEntries(staff.filter((s) => used.has(s.id)).map((s) => [s.id, s.name]));
+  const names = Object.fromEntries(staff.map((s) => [s.id, s.name]));
   const jobs = rows.map((r, i): SetterJob => ({
     ...docs[i]!,
     id: r.id,
@@ -344,7 +343,7 @@ async function putUp(env: Env, gym: GymRef, row: JobRow, doc: JobDoc, wallId: st
     ({ setId } = await startNewSet(
       env,
       wallId,
-      rows.map(({ s, hex, hex2, label }, i) => ({ sourceId: s.id, spatialIndex: i, pinX: s.pin[0], pinY: s.pin[1], gradeLabel: label, gradeNumeric: s.grade, gradeSource: 'setter', holdColor: hex, holdColor2: hex2, setAt: at })),
+      rows.map(({ s, hex, hex2, label }) => ({ sourceId: s.id, spatialIndex: s.order, pinX: s.pin[0], pinY: s.pin[1], gradeLabel: label, gradeNumeric: s.grade, gradeSource: 'setter', holdColor: hex, holdColor2: hex2, setAt: at })),
       at,
     ));
   }
@@ -363,15 +362,15 @@ async function putUp(env: Env, gym: GymRef, row: JobRow, doc: JobDoc, wallId: st
     db.prepare(`UPDATE climbs SET removed_at = ? WHERE removed_at IS NULL AND set_id = ? AND source_id ${IN} AND source_id NOT ${IN}`).bind(at, setId, ids, list(spots.map((s) => s.id))),
     ...rows.flatMap(({ s, hex, hex2, label, by }) => [
       db
-        .prepare('UPDATE climbs SET removed_at = NULL, pin_x = ?, pin_y = ?, grade_label = ?, grade_numeric = ?, hold_color = ?, hold_color2 = ?, set_at = ? WHERE set_id = ? AND source_id = ?')
-        .bind(s.pin[0], s.pin[1], label, s.grade, hex, hex2, at, setId, s.id),
+        .prepare('UPDATE climbs SET removed_at = NULL, spatial_index = ?, pin_x = ?, pin_y = ?, grade_label = ?, grade_numeric = ?, hold_color = ?, hold_color2 = ?, set_at = ? WHERE set_id = ? AND source_id = ?')
+        .bind(s.order, s.pin[0], s.pin[1], label, s.grade, hex, hex2, at, setId, s.id),
       db
         .prepare(
           `INSERT INTO climbs (id, set_id, source_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, grade_source, hold_color, hold_color2, set_at, style_tags_json, is_feature)
-           SELECT ?1, ?2, ?3, (SELECT coalesce(max(spatial_index), -1) + 1 FROM climbs WHERE set_id = ?2), ?4, ?5, ?6, ?7, 'setter', ?8, ?9, ?10, '[]', 0
+           SELECT ?1, ?2, ?3, ?11, ?4, ?5, ?6, ?7, 'setter', ?8, ?9, ?10, '[]', 0
            WHERE NOT EXISTS (SELECT 1 FROM climbs WHERE set_id = ?2 AND source_id = ?3)`,
         )
-        .bind(crypto.randomUUID(), setId, s.id, s.pin[0], s.pin[1], label, s.grade, hex, hex2, at),
+        .bind(crypto.randomUUID(), setId, s.id, s.pin[0], s.pin[1], label, s.grade, hex, hex2, at, s.order),
       db
         .prepare(
           `INSERT INTO setter_climbs (id, set_id, wall_id, color_id, grade, status, setter_ids_json, claimed_by, claimed_at, pin_x, pin_y, date_set, live_climb_id, created_at, updated_at)

@@ -11,7 +11,7 @@ let kai: string;
 const OLD = NOW - 30 * DAY;
 
 const uuid = () => crypto.randomUUID();
-const places = (n: number, wallId = 'w1') => Array.from({ length: n }, (_, i) => ({ id: uuid(), wallId, u: (i + 0.5) / n, pin: [20 + i, 0] as [number, number], grade: null, colorId: null }));
+const places = (n: number, wallId = 'w1') => Array.from({ length: n }, (_, i) => ({ id: uuid(), wallId, order: 0.2 + i / n, pin: [20 + i, 0] as [number, number], grade: null, colorId: null }));
 const post = (path: string, body: unknown = {}, who = maddie) => f.call('POST', `/api/setter${path}`, body, who);
 const read = async (who = maddie) => (await f.call('GET', '/api/setter/gyms/sst/jobs', undefined, who)).json();
 const job = async (id: string): Promise<SetterJob> => (await read()).jobs.find((j: SetterJob) => j.id === id);
@@ -139,6 +139,8 @@ describe('publishing', () => {
     expect((await grades()).sort()).toEqual(['V1', 'V14', 'V3', 'V5']);
     expect((await payload()).walls.find((w: { id: string }) => w.id === 'w1').beingSet).toBeUndefined();
     expect(one("select count(*) as n from sets where wall_id = 'w1'").n).toBe(1);
+    // In the row where they stand on the wall, not at its end.
+    expect(await grades()).toEqual(['V1', 'V5', 'V14', 'V3']);
     const j = await job(id);
     expect(j.state).toBe('up');
     expect(Object.keys(j.live)).toEqual([j.spots[0]!.id, j.spots[1]!.id]);

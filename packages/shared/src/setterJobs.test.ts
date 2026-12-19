@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { editJob, holderOf, type JobDoc, type JobEdit } from './setterJobs';
 
-const spot = (n: number, grade: number | null = null, colorId: string | null = null) => ({ id: `s${n}`, wallId: 'w', u: n / 10, pin: [n, 0] as [number, number], grade, colorId });
+const spot = (n: number, grade: number | null = null, colorId: string | null = null) => ({ id: `s${n}`, wallId: 'w', order: n, pin: [n, 0] as [number, number], grade, colorId });
 const strip = (o: Partial<JobDoc> = {}): JobDoc => ({ kind: 'strip', down: ['c1'], setters: 2, spots: Array.from({ length: 8 }, (_, i) => spot(i)), who: [null, null], ...o });
 const ok = (d: JobDoc, e: JobEdit, me = 'a', admin = false) => {
   const r = editJob(d, e, me, admin);
@@ -27,9 +27,10 @@ describe('editJob', () => {
 
   it('swaps grade and color but not places, and the same swap undoes it', () => {
     const d = strip({ who: ['a', null], spots: strip().spots.map((s, i) => (i === 0 ? { ...s, grade: 3, colorId: 'red' } : s)) });
-    const s = ok(d, { op: 'swap', a: 's0', b: 's3' });
-    expect(s.spots[3]).toMatchObject({ id: 's3', u: 0.3, grade: 3, colorId: 'red' });
-    expect(ok(s, { op: 'swap', a: 's0', b: 's3' })).toEqual(d);
+    const s = ok(d, { op: 'swap', a: 's0', b: 's3', first: { grade: 3, colorId: 'red' } });
+    expect(ok(s, { op: 'swap', a: 's0', b: 's3', first: { grade: 3, colorId: 'red' } })).toEqual(s); // sent twice
+    expect(s.spots[3]).toMatchObject({ id: 's3', order: 3, grade: 3, colorId: 'red' });
+    expect(ok(s, { op: 'swap', a: 's0', b: 's3', first: { grade: null, colorId: null } })).toEqual(d);
   });
 
   it('gives a section up with or without its boulders, and undo brings them back', () => {

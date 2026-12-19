@@ -9,8 +9,11 @@ export const MAX_JOB_SPOTS = 80;
 export const MAX_JOB_DOWN = 300;
 
 const Id = z.string().min(1).max(80);
-/** Where a boulder goes: how far along the wall's climbing face (0..1), and the point on the floor plan. */
-export const JobPlaceSchema = z.object({ wallId: Id, u: z.number().min(0).max(1), pin: z.tuple([z.number().finite(), z.number().finite()]) });
+/**
+ * Where a boulder goes: its place among the wall's climbs, on their own `spatialIndex` scale (4.5 is between the climbs
+ * numbered 4 and 5; nobody else is renumbered), and the point on the floor plan.
+ */
+export const JobPlaceSchema = z.object({ wallId: Id, order: z.number().min(-1000).max(100_000), pin: z.tuple([z.number().finite(), z.number().finite()]) });
 export type JobPlace = z.infer<typeof JobPlaceSchema>;
 export const JobGradeSchema = z.number().int().min(0).max(17).nullable();
 const ColorId = Id.nullable();
@@ -63,7 +66,8 @@ export const JobEditSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('claim'), section: z.number().int().min(0), spots: z.array(JobSpotSchema.pick({ id: true, grade: true, colorId: true })).max(PER_SECTION).optional() }),
   z.object({ op: z.literal('release'), section: z.number().int().min(0), clear: z.boolean() }),
   z.object({ op: z.literal('set'), id: Id, grade: JobGradeSchema.optional(), colorId: ColorId.optional() }),
-  z.object({ op: z.literal('swap'), a: Id, b: Id }),
+  /** `first`: what `a` held when they were swapped. A press sent twice finds something else there and changes nothing. */
+  z.object({ op: z.literal('swap'), a: Id, b: Id, first: JobSpotSchema.pick({ grade: true, colorId: true }) }),
   /** Only before anyone has started: the new count and where each boulder goes. */
   z.object({ op: z.literal('resize'), setters: z.number().int().min(1).max(20), spots: z.array(JobSpotSchema.extend({ id: z.uuid() })).min(1).max(MAX_JOB_SPOTS) }),
   z.object({ op: z.literal('add'), spot: JobSpotSchema.extend({ id: z.uuid() }), at: z.number().int().min(0).optional() }),
@@ -126,6 +130,7 @@ export function editJob(doc: JobDoc, e: JobEdit, me: string, admin = false): Job
       if (!mine(a)) return refuse(a);
       if (!mine(b)) return refuse(b);
       const [x, y] = [doc.spots[a]!, doc.spots[b]!];
+      if (x.grade !== e.first.grade || x.colorId !== e.first.colorId) return { doc };
       const put = (s: JobSpot, from: JobSpot) => ({ ...s, grade: from.grade, colorId: from.colorId });
       return { doc: { ...doc, spots: doc.spots.map((s, k) => (k === a ? put(x, y) : k === b ? put(y, x) : s)) } };
     }
