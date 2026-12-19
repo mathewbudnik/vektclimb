@@ -10,6 +10,8 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useRef, useState } from 'react';
 import { GlassButton } from '../design/GlassButton';
 import { GlassMenu, boxOf, type Box } from '../design/GlassMenu';
+import { readableInk } from './print';
+import type { wallScore } from './territoryView';
 import { RemixIcon, type RemixName } from '../design/remixIcons';
 import { GymPicker } from '../gym/GymPicker';
 import { QueuePill } from '../log/useLogQueue';
@@ -60,7 +62,7 @@ export function MapFirstHud({
   /** The menu was opened. */
   onMenu?: () => void;
   /** Close in, the wall being looked at: the button at the top names it in place of the gym, and opens its zone card. */
-  place?: { name: string; detail: string; onOpen: (anchor: DOMRect) => void };
+  place?: { name: string; detail: string; /** Territory: who holds it, with their points. */ score: ReturnType<typeof wallScore>; onOpen: (anchor: DOMRect) => void };
 }) {
   const navigate = useNavigate();
   const [from, setFrom] = useState<Box | null>(null);
@@ -100,6 +102,15 @@ export function MapFirstHud({
             <span>
               {place.name} <span className="font-normal text-fg-muted">{place.detail}</span>
             </span>
+            {place.score.length > 0 && (
+              <span data-wall-score className="flex gap-2.5 text-[12px] tabular-nums">
+                {place.score.map((x) => (
+                  <span key={x.id} style={{ color: readableInk(x.hex) }}>
+                    {x.name} {x.points}
+                  </span>
+                ))}
+              </span>
+            )}
           </GlassButton>
         ) : (
           <GymPicker glass />

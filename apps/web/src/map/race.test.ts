@@ -50,7 +50,7 @@ describe('raceSentence', () => {
       ['220', 'c'],
     ]);
     expect(s.parts.some((p) => p.hex?.toUpperCase() === '#F15060')).toBe(false);
-    expect(race(layer([{ ...who('ana', 'Ana', 300), ink: 'teal' as const }, who('me', 'Me', 0)]), ME).parts[0]).toEqual({ t: 'Ana', hex: readableInk('#00838A') });
+    expect(race(layer([{ ...who('ana', 'Ana', 300), ink: 'teal' as const }, who('me', 'Me', 0)]), ME).parts[0]).toEqual({ t: 'Ana', hex: readableInk('#EC443D') });
     expect(readableInk('#6F00FF')).not.toBe('#6F00FF'); // indigo is too dark for body text on the dark page
   });
 

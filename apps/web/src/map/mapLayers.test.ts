@@ -9,15 +9,20 @@ const data = (o: Partial<LayerData> = {}): LayerData => ({ layer: null, setLayer
 
 describe('layers menu rows', () => {
   it('signed out: Traffic only; signed in: the four rows in order', () => {
-    expect(layersFor(false)).toEqual(['popularity']);
-    expect(layerRows(true, data(), 0).map((r) => r.label)).toEqual(['Traffic', 'Friends tonight', 'Mine', 'Projects']);
-    expect(layerRows(false, data(), 0).map((r) => r.label)).toEqual(['Traffic']);
+    expect(layersFor(false, false)).toEqual(['popularity']);
+    expect(layerRows(true, false, data(), 0).map((r) => r.label)).toEqual(['Traffic', 'Friends tonight', 'Mine', 'Projects']);
+    expect(layerRows(false, false, data(), 0).map((r) => r.label)).toEqual(['Traffic']);
+  });
+
+  it('Territory only where the game is on, signed in or out', () => {
+    expect(layersFor(true, true)).toEqual(['popularity', 'territory', 'friends', 'mine', 'projects']);
+    expect(layerRows(false, true, data(), 0).map((r) => r.label)).toEqual(['Traffic', 'Territory']);
   });
 
   it('details: the swatch, or "No sends"; counts as bare numbers (they fit the 272 px menu); open projects', () => {
-    const rows = layerRows(true, data({ popularityTotal: 12, friendsSends: 1, projects: new Set(['a', 'b']) }), 59);
+    const rows = layerRows(true, false, data({ popularityTotal: 12, friendsSends: 1, projects: new Set(['a', 'b']) }), 59);
     expect(rows.map((r) => r.swatch ?? r.detail)).toEqual([true, '1', '59', '2']);
-    expect(layerRows(true, data({ popularityTotal: 0, friendsSends: 14 }), 0).map((r) => r.detail)).toEqual(['No sends', '14', '0', undefined]);
+    expect(layerRows(true, false, data({ popularityTotal: 0, friendsSends: 14 }), 0).map((r) => r.detail)).toEqual(['No sends', '14', '0', undefined]);
   });
 });
 

@@ -14,7 +14,7 @@ import { FloorScreen } from './FloorScreen';
 import { IsoWall } from './IsoWall';
 import { wallPaint, type WallPaint } from './wallColours';
 import { paintOrder } from './paintOrder';
-import { wallTops } from './wallTops';
+import { RESET_TOP, wallTops } from './wallTops';
 import { SNAP, openingAngle, cameraOf, clampCamera, fitTo, hold, nearestFor, viewOf, zoomLevel, type Camera, type ZoomLevel } from './camera';
 import { GRID, RESERVE_BOTTOM, SLAB, floorOf, labelBounds, project, viewsFor, worldAt, type FloorBox } from './geometry';
 import { COLOR, PrintPatterns as PrintPatternsRaw, inkFor, type MapView, type Viewer } from './print';
@@ -144,6 +144,8 @@ type Props = {
   quiet?: boolean;
   /** Each zone's wall top in its wall's colour, drawn in the wall itself (wallTops.ts). Off by default. */
   zoneTops?: boolean;
+  /** Territory: wall id to the ink its top takes instead (territoryView.ts). A wall being reset stays grey. */
+  topInks?: ReadonlyMap<string, string>;
   /** Map-first: a handle to glide the camera (home, or frame some walls: from lab/halftone-map/HtMap.tsx). */
   api?: Ref<MapApi>;
   /** Map-first: the camera began to move (true) or settled (false). `away`: it settled somewhere other than the home view; `k`: the zoom it settled at. */
@@ -425,7 +427,7 @@ export const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`
  * callout labels. Gestures move the layers with a CSS
  * transform (compositor only) and commit to the SVG when they end.
  */
-export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, onSelectClimb, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, pickedSent = false, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0, tools, keyExtra, sentIds, shown, chipsOff = false, flatWalls = false, zoneLines = false, hold: holdMenu, hotClimbId = null, overlay, rowMarks = false, bare = false, paint: onePaint, fill = false, crop = 1, quiet = false, zoneTops = false, api, onMoving, onZoom, onZone, freeArea = freeRect, coverFrac, still = false, openZone = null, focusWallId = null }: Props) {
+export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, onSelectClimb, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, pickedSent = false, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0, tools, keyExtra, sentIds, shown, chipsOff = false, flatWalls = false, zoneLines = false, hold: holdMenu, hotClimbId = null, overlay, rowMarks = false, bare = false, paint: onePaint, fill = false, crop = 1, quiet = false, zoneTops = false, topInks, api, onMoving, onZoom, onZone, freeArea = freeRect, coverFrac, still = false, openZone = null, focusWallId = null }: Props) {
   /** Framing keeps clear of the map's controls: at least the old 64 px, more when the controls run lower. */
   const top = Math.max(64, hudBottom + 8);
   const wide = useWide();
@@ -478,7 +480,8 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
   const allWalls = useMemo(() => placed.map((p) => p.wall), [placed]);
   const facesOf = useMemo(() => new Map(placed.map((p) => [p.wall.id, p.faces])), [placed]);
   const paints = useMemo(() => new Map(payload.walls.map((w) => [w.id, onePaint ?? wallPaint(payload.gym.slug as GymSlug, w.name)])), [payload, onePaint]);
-  const tops = useMemo(() => (zoneTops ? wallTops(payload.gym.slug as GymSlug, payload.walls) : undefined), [zoneTops, payload]);
+  const gymTops = useMemo(() => (zoneTops ? wallTops(payload.gym.slug as GymSlug, payload.walls) : undefined), [zoneTops, payload]);
+  const tops = useMemo(() => (gymTops && topInks ? new Map([...gymTops].map(([id, t]) => [id, topInks.has(id) && t.colour !== RESET_TOP ? { ...t, colour: topInks.get(id)! } : t])) : gymTops), [gymTops, topInks]);
   /** Flat walls: the game-off map, or any map given one paint. */
   const flat = flatWalls || onePaint !== undefined;
   const walls = useMemo(() => paintOrder(allWalls, { angle }), [allWalls, angle]);

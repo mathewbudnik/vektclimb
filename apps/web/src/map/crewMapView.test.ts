@@ -30,13 +30,13 @@ const theirs = { userId: 'x', displayName: 'Xi' };
 
 test("your crew's section is indigo whatever its picked ink", () => expect(sectionInk('c2', 'c2', sides)).toBe('#6F00FF'));
 test('another crew uses its picked ink, or its default from the id', () => {
-  expect(sectionInk('c2', 'c1', { c2: { name: 'Low Tide', crew: true, ink: 'teal' } })).toBe('#00838A');
+  expect(sectionInk('c2', 'c1', { c2: { name: 'Low Tide', crew: true, ink: 'teal' } })).toBe('#EC443D');
   expect(sectionInk('c3', 'c1', sides)).toBe(inkHex(defaultInk('c3')));
 });
 test('an open section has no ink', () => expect(sectionInk(null, 'c1', sides)).toBeNull());
 test('an open section has no initials and a dashed badge', () => expect(sectionBadge(open, 'c1', sides)).toMatchObject({ initials: null, line: 'Open', ink: null }));
-test('a held section carries the holder initials and "holds"', () => expect(sectionBadge(section({ regionId: 'r', holder: 'c2' }), 'c1', sides)).toMatchObject({ initials: 'LT', line: 'holds', ink: '#00838A', challengerInk: null }));
-test('a contested section names both inks', () => expect(sectionBadge(fight, 'c1', sides)).toMatchObject({ line: 'Contested', ink: '#6F00FF', challengerInk: '#00838A' }));
+test('a held section carries the holder initials and "holds"', () => expect(sectionBadge(section({ regionId: 'r', holder: 'c2' }), 'c1', sides)).toMatchObject({ initials: 'LT', line: 'holds', ink: '#EC443D', challengerInk: null }));
+test('a contested section names both inks', () => expect(sectionBadge(fight, 'c1', sides)).toMatchObject({ line: 'Contested', ink: '#6F00FF', challengerInk: '#EC443D' }));
 test('header: "Low Tide holds 3 of 6 walls"', () => expect(crewHeader(map, 'c2', sides)).toBe('Low Tide holds 3 of 6 walls'));
 test('header names the gym leader when your side holds none', () => expect(crewHeader(map, 'c3', sides)).toBe('Low Tide holds 3 of 6 walls'));
 test('header when nothing is held', () => {
@@ -47,7 +47,7 @@ test('header when nothing is held', () => {
 test('legend lists the crews on the map, yours first then by sections held', () => {
   expect(crewLegend(map, sides, 'c1')).toEqual([
     { side: 'c1', name: 'Granite', ink: '#6F00FF', held: 1 },
-    { side: 'c2', name: 'Low Tide', ink: '#00838A', held: 3 },
+    { side: 'c2', name: 'Low Tide', ink: '#EC443D', held: 3 },
   ]);
   expect(crewLegend(map, sides, 'c3').map((l) => l.side)).toEqual(['c3', 'c2', 'c1']);
 });

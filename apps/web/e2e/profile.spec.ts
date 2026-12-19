@@ -128,11 +128,11 @@ test('ink picker saves', async ({ page }) => {
   const group = page.getByRole('radiogroup', { name: 'Your ink' });
   await expect(group.getByRole('radio')).toHaveCount(8);
   await expect(group.getByRole('radio', { checked: true })).toHaveCount(1);
-  await expect(group.getByRole('radio', { name: 'Sunflower' })).toHaveAttribute('aria-checked', 'false');
-  await group.getByRole('radio', { name: 'Sunflower' }).click();
-  await expect(group.getByRole('radio', { name: 'Sunflower' })).toHaveAttribute('aria-checked', 'true');
+  await expect(group.getByRole('radio', { name: 'Yellow' })).toHaveAttribute('aria-checked', 'false');
+  await group.getByRole('radio', { name: 'Yellow' }).click();
+  await expect(group.getByRole('radio', { name: 'Yellow' })).toHaveAttribute('aria-checked', 'true');
   await expect.poll(() => posts).toEqual([{ ink: 'sunflower' }]);
-  await expect(page.getByText('You always see yourself in indigo.')).toBeVisible();
+  await expect(page.getByText('Walls you hold take this colour when Territory is on.')).toBeVisible();
 });
 
 test('ink picker rolls back on error', async ({ page }) => {
@@ -140,11 +140,11 @@ test('ink picker rolls back on error', async ({ page }) => {
   await page.route('**/api/me/ink', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
   await page.goto('/profile');
   const group = page.getByRole('radiogroup', { name: 'Your ink' });
-  await expect(group.getByRole('radio', { name: 'Teal' })).toHaveAttribute('aria-checked', 'true');
-  await group.getByRole('radio', { name: 'Sunflower' }).click();
+  await expect(group.getByRole('radio', { name: 'Red' })).toHaveAttribute('aria-checked', 'true');
+  await group.getByRole('radio', { name: 'Yellow' }).click();
   await expect(page.getByRole('alert').filter({ hasText: "Couldn't save. Try again." })).toBeVisible();
-  await expect(group.getByRole('radio', { name: 'Teal' })).toHaveAttribute('aria-checked', 'true');
-  await expect(group.getByRole('radio', { name: 'Sunflower' })).toHaveAttribute('aria-checked', 'false');
+  await expect(group.getByRole('radio', { name: 'Red' })).toHaveAttribute('aria-checked', 'true');
+  await expect(group.getByRole('radio', { name: 'Yellow' })).toHaveAttribute('aria-checked', 'false');
 });
 
 test('ink picker: a stale failed save does not undo a newer pick', async ({ page }) => {
@@ -159,7 +159,7 @@ test('ink picker: a stale failed save does not undo a newer pick', async ({ page
   });
   await page.goto('/profile');
   const group = page.getByRole('radiogroup', { name: 'Your ink' });
-  await group.getByRole('radio', { name: 'Sunflower' }).click();
+  await group.getByRole('radio', { name: 'Yellow' }).click();
   await group.getByRole('radio', { name: 'Green' }).click();
   await expect.poll(() => calls).toBe(2);
   await page.waitForTimeout(900);
