@@ -26,6 +26,7 @@ import { dayTitle } from './assignment';
 import { dayLabel } from './calendar';
 import { gradeLabel } from './grades';
 import { Note, SetterShell, primary } from './SetterShell';
+import { DayScreen } from './day/DayScreen';
 import { Corner, WallChip } from './Corners';
 import { SpreadChart } from './SpreadChart';
 import { GymFloorMap } from './GymFloorMap';
@@ -314,12 +315,14 @@ function DayButton({ slug, date, today, onPick }: { slug: string; date: string; 
  * One day on the map board, in the shell: the board when the day has a plan, else the empty day (Start the day on the
  * gym's today). The Assignment tab shows it for today and the days to come, with `onPickDay` opening its date list.
  */
-export function MapDay({ slug, date, today, shell, title = dayLabel(date, 'weekday'), onPickDay, onPlanDay }: { slug: string; date: string; today: string | undefined; shell: ShellGym; title?: string; onPickDay?: () => void; onPlanDay?: () => void }) {
+export function MapDay({ slug, date, today, shell, title = dayLabel(date, 'weekday'), onPickDay, onPlanDay, plans = false }: { slug: string; date: string; /** Today's plan made the old way, not the setting day. */ plans?: boolean; today: string | undefined; shell: ShellGym; title?: string; onPickDay?: () => void; onPlanDay?: () => void }) {
   const day = useSetterDay(slug, date);
   const floor = useSetterFloor(slug);
   const ropes = useSetterRopes(slug);
   if (day.isPending) return <SetterShell gym={shell} title={title}><Note>Loading…</Note></SetterShell>;
   if (!day.data) return <SetterShell gym={shell} title={title}><Note>The board didn’t load. Reload and try again.</Note></SetterShell>;
+  // Today is the setting day (day/DayBoard.tsx, owner 2026-12-19). Its plan made ahead, when there is one, is a link from there.
+  if (date === today && !plans && (!floor.data || floor.data.walls.some((w) => kindOf(ropes.data, w.id) !== 'rope'))) return <DayScreen slug={slug} date={date} shell={shell} onDays={onPickDay} />;
   if (!day.data.walls.some((w) => w.set)) {
     const picker = showsPicker(day.data, date, today, floor.data, ropes.data);
     return (
@@ -343,7 +346,8 @@ export function MapDay({ slug, date, today, shell, title = dayLabel(date, 'weekd
 export function BoardScreen() {
   const { gym: slug, date } = useParams({ strict: false }) as { gym: string; date: string };
   const gym = useSetterGym(slug);
-  const list = (useSearch({ strict: false }) as { list?: 1 }).list === 1;
+  const { list: asList, board } = useSearch({ strict: false }) as { list?: 1; board?: 1 };
+  const list = asList === 1;
   const day = useSetterDay(slug, date);
   /** The gym's own today: only that day offers Start the day. */
   const due = useSetterDue(slug);
@@ -356,7 +360,7 @@ export function BoardScreen() {
   if (day.isPending) return <SetterShell gym={shell} title={title}><Note>Loading…</Note></SetterShell>;
   if (!day.data) return <SetterShell gym={shell} title={title}><Note>The board didn’t load. Reload and try again.</Note></SetterShell>;
   // The map board, and the empty day on either board.
-  if (!list || !day.data.walls.some((w) => w.set)) return <MapDay slug={slug} date={date} today={due.data?.today} shell={shell} />;
+  if (!list || !day.data.walls.some((w) => w.set)) return <MapDay slug={slug} date={date} today={due.data?.today} shell={shell} plans={board === 1} />;
   return (
     <SetterShell gym={shell} title={title}>
       <Board slug={slug} day={day.data} admin={g.role === 'admin'} />
