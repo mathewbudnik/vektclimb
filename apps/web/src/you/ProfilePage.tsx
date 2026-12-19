@@ -43,6 +43,8 @@ import {
 import { ACCENT, ACCENT_DEEP, BigNumbers, InfoRow, MUTED, PageHeader, QUIET, Quiet, Retry, SectionHead, SignInPrompt } from './sheetParts';
 import { wallsClimbed, weekBars } from './youStats';
 import { PARKED } from '../parked';
+import { ClimberParts, FollowLine, type SocialNav } from '../climber/SocialPages';
+import { mockPick } from '../climber/social';
 
 /** Sessions shown before "Show all". */
 export const FIRST_SESSIONS = 5;
@@ -137,7 +139,7 @@ function ClimberHeader({ userId, onBack, onClose }: { userId: string; onBack?: (
  * whole list in place, and the You sheet's Sessions row pushes your sessions page. SheetPages keeps Show all on the
  * page's own entry, so it is still open when Back brings the page back.
  */
-export type SessionNav = { onSession: (id: string) => void; allSessions: boolean; onShowAll: () => void; onSessions?: () => void };
+export type SessionNav = { onSession: (id: string) => void; allSessions: boolean; onShowAll: () => void; onSessions?: () => void; social?: SocialNav };
 
 type BodyProps = { userId?: string } & SessionNav;
 
@@ -427,6 +429,7 @@ function ClimberBody({ userId, nav }: { userId: string; nav: SessionNav }) {
   return (
     <div data-profile-page={p.userId}>
       {!p.own && (p.followable || p.following) && <FollowTile id={p.userId} following={p.following} />}
+      {nav.social && c && <FollowLine userId={p.userId} nav={nav.social} />}
       {!c ? (
         <Quiet>This account is private.</Quiet>
       ) : (
@@ -438,8 +441,20 @@ function ClimberBody({ userId, nav }: { userId: string; nav: SessionNav }) {
               { key: 'flash', value: gradeLabel(c.hardestFlash), label: 'Best flash' },
             ]}
           />
-          <Grades pyramid={c.pyramid.all} empty="No sends to show yet." />
-          <Sessions title="Recent sessions" rows={c.sessions.map(climberSessionRow)} empty="No public sessions in the last 12 weeks." nav={nav} />
+          {nav.social ? (
+            <ClimberParts
+              userId={p.userId}
+              look={mockPick('page')}
+              nav={nav.social}
+              grades={<Grades pyramid={c.pyramid.all} empty="No sends to show yet." />}
+              sessions={<Sessions title="Recent sessions" rows={c.sessions.map(climberSessionRow)} empty="No public sessions in the last 12 weeks." nav={nav} />}
+            />
+          ) : (
+            <>
+              <Grades pyramid={c.pyramid.all} empty="No sends to show yet." />
+              <Sessions title="Recent sessions" rows={c.sessions.map(climberSessionRow)} empty="No public sessions in the last 12 weeks." nav={nav} />
+            </>
+          )}
         </>
       )}
     </div>

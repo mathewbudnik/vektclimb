@@ -295,6 +295,21 @@
     background: var(--bg);
     overscroll-behavior: none;
   }
+  /* On a phone a long press is a control's (hold for flash), never the browser's text selection and its Copy bar (owner's
+     screenshot, 2026-12-18). What people write can still be copied: fields here, a comment by its select-text. */
+  @media (pointer: coarse) {
+    body {
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    input,
+    textarea,
+    [contenteditable] {
+      -webkit-user-select: text;
+      user-select: text;
+    }
+  }
   :focus-visible {
     outline: 2px solid var(--fg);
     outline-offset: 2px;
