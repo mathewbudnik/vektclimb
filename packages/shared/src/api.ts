@@ -62,6 +62,8 @@ export const GymWallSchema = z.object({
   setStartedAt: z.number().nullable(),
   freshProgress: z.number(),
   freshTarget: z.number().nullable(),
+  /** A new set is planned here for today, the gym's own day; the climbs stay up until it is published. Left out otherwise. */
+  beingSet: z.boolean().optional(),
 });
 
 /** A climb's scouting state for the viewer (spec: Scout & Lock). Signed out: youScouted and canScout are false. */
@@ -224,7 +226,8 @@ export type TerritoryState = z.infer<typeof TerritoryStateSchema>;
 
 /** `flipped`: the holder changed (including nobody to somebody and back). */
 export type LayerDiff = { key: string; before: LayerStateDTO | null; after: LayerStateDTO; flipped: boolean };
-export type SetEvent = { type: 'flip' | 'reset' | 'new_set'; wallId: string; setId: string; at: number };
+/** `restored`: a set taken down is back up as it was (a reset plan). */
+export type SetEvent = { type: 'flip' | 'reset' | 'new_set' | 'restored'; wallId: string; setId: string; at: number };
 /** Server messages on WS /api/gyms/:slug/live. */
 export type LiveMessage =
   | ({ type: 'snapshot'; layers: LayerStateDTO[]; asOf: number } & Partial<TerritoryState>)

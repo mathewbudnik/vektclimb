@@ -13,4 +13,9 @@ describe('zone label text', () => {
     expect(zoneName('Hummingbird 11', 0, true)).toBe('Hummingbird 11 · Being reset');
     expect(RESET).toBe('Being reset');
   });
+
+  it('a zone planned for today keeps its climbs beside "Being set"; a bare one only says it is being reset', () => {
+    expect(zoneName('Hummingbird 7', 8, false, true)).toBe('Hummingbird 7 · 8 climbs · Being set');
+    expect(zoneName('Hummingbird 7', 0, true, true)).toBe('Hummingbird 7 · Being reset');
+  });
 });

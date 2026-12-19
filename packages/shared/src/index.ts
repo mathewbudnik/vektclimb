@@ -30,6 +30,7 @@ export * from './setterReports';
 export * from './setterAge';
 export * from './setterLive';
 export * from './setterPublish';
+export * from './setterReset';
 export * from './setterSwaps';
 export * from './setterFloor';
 export * from './setterSetters';

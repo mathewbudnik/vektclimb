@@ -13,7 +13,7 @@ import { gymLeague } from '../league';
 import type { Env } from '../index';
 import { topCrews } from './crew';
 import { validFloorLines, validParts, validZone } from '../db/snapshot';
-import { hiddenGradeSets } from '../setter/climberView';
+import { hiddenGradeSets, wallsBeingSet } from '../setter/climberView';
 import { gymNoonMs, localDay } from '../visits';
 import { REAL_SEND } from './climb';
 
@@ -246,7 +246,7 @@ function scoutOf(c: ClimbRow, viewer: Awaited<ReturnType<typeof viewerScouting>>
 /** `viewerId` (a signed-in player) fills each climb's `youScouted` and `canScout`. */
 export async function loadGymPayload(db: D1Database, gym: GymRow, viewerId: string | null = null, env: { GAME_OFF_GYMS?: string } = {}): Promise<GymPayload> {
   const now = Date.now();
-  const [wallRows, climbRows, viewer, bounties, gradeHidden] = await Promise.all([
+  const [wallRows, climbRows, viewer, bounties, gradeHidden, beingSet] = await Promise.all([
     db.prepare(WALLS_SQL).bind(gym.id).all<WallRow>(),
     // viewerId is only set for signed-in requests, which are served private and no-store, never from the public cache.
     db.prepare(CLIMBS_SQL).bind(gym.id, viewerId).all<ClimbRow>(),
@@ -257,6 +257,7 @@ export async function loadGymPayload(db: D1Database, gym: GymRow, viewerId: stri
     }),
     // A gym may hide grades on new sets (setter app, "What climbers see"): such a climb reads as ungraded.
     hiddenGradeSets(db, gym.id, now),
+    wallsBeingSet(db, gym.id, now),
   ]);
   const rows = wallRows.results.flatMap((w) => {
     const polyline = JSON.parse(w.polyline_json) as Pt[];
@@ -289,6 +290,8 @@ export async function loadGymPayload(db: D1Database, gym: GymRow, viewerId: stri
       setStartedAt: w.started_at,
       freshProgress: w.fresh_progress ?? 0,
       freshTarget: w.fresh_target,
+      // A wall with nothing up reads as stripped instead.
+      ...(w.set_id && beingSet.has(w.id) ? { beingSet: true } : {}),
     });
   }
   const kept = new Set(walls.map((w) => w.id));

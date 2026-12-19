@@ -64,29 +64,14 @@ beforeEach(() => {
 });
 
 describe('startDay', () => {
-  it('saves the plan before it strips', async () => {
-    await startDay('sst', '2026-12-16', day(), ['a', 'b'], noRope);
-    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(['PUT /gyms/sst/day/2026-12-16', 'POST /climbs/strip']);
+  it('only saves the plan: the live climbs are left alone until the new set is published', async () => {
+    let saved = 0;
+    await startDay('sst', '2026-12-16', day(), ['a', 'b'], noRope, () => saved++);
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(['PUT /gyms/sst/day/2026-12-16']);
     const put = calls[0]!.body as { walls: { wallId: string }[]; rev: string };
     expect(put.walls.map((w) => w.wallId).sort()).toEqual(['a', 'b']);
     expect(put.rev).toBe('r7');
-  });
-
-  it('strips only the picked walls live climbs, 100 to a request', async () => {
-    await startDay('sst', '2026-12-16', day(), ['a', 'c'], noRope);
-    const ids = calls.filter((c) => c.path === '/climbs/strip').flatMap((c) => (c.body as { ids: string[] }).ids);
-    expect(ids).toHaveLength(22);
-    expect(ids.every((id) => id.startsWith('a-') || id.startsWith('c-'))).toBe(true);
-    const big = day({ walls: [wall('a', 250, 63)] });
-    calls.length = 0;
-    await startDay('sst', '2026-12-16', big, ['a'], noRope);
-    expect(calls.filter((c) => c.path === '/climbs/strip').map((c) => (c.body as { ids: string[] }).ids.length)).toEqual([100, 100, 50]);
-  });
-
-  it('a failed strip leaves the saved plan and rejects', async () => {
-    fail = '/climbs/strip';
-    await expect(startDay('sst', '2026-12-16', day(), ['a'], noRope)).rejects.toThrow('refused');
-    expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(1);
+    expect(saved).toBe(1);
   });
 
   it('a wall planned on another day keeps that plan, so a boulder someone already holds is never dropped', async () => {
@@ -104,9 +89,8 @@ describe('startDay', () => {
     expect(sent('b').reduce((n, d) => n + Object.values(d.counts).reduce((s, k) => s + k, 0), 0)).toBe(12);
   });
 
-  it('a plan with no coloured boulders, or none at all, fills from the curve: the wall is saved before it is stripped', async () => {
-    // Review of 627ee611: such a plan counted as nothing, the wall was left out of the save, and the strip still took its
-    // climbs, leaving it bare with its plan on the old date.
+  it('a plan with no coloured boulders, or none at all, fills from the curve, and the wall is saved', async () => {
+    // Review of 627ee611: such a plan counted as nothing and the wall was left out of the save, with its plan on the old date.
     for (const climbs of [[plannedClimb('u1', null, 3, 'x'), plannedClimb('u2', null, null, null)], []]) {
       calls.length = 0;
       const a = { ...wall('a', 12, 63), otherPending: { setDate: FRI_18_DEC, climbs } };
@@ -114,15 +98,7 @@ describe('startDay', () => {
       const put = calls[0]!.body as { walls: { wallId: string; distribution: { colorId: string; counts: Record<string, number> }[] }[] };
       expect(put.walls.map((w) => w.wallId).sort()).toEqual(['a', 'b']);
       expect(total(put.walls.find((w) => w.wallId === 'a')!.distribution)).toBe(12);
-      const stripped = calls.filter((c) => c.path === '/climbs/strip').flatMap((c) => (c.body as { ids: string[] }).ids);
-      expect(stripped.filter((id) => id.startsWith('a-'))).toHaveLength(12);
     }
-  });
-
-  it('strips nothing when the plan is refused', async () => {
-    fail = '/gyms';
-    await expect(startDay('sst', '2026-12-16', day(), ['a'], noRope)).rejects.toThrow('refused');
-    expect(calls.some((c) => c.path === '/climbs/strip')).toBe(false);
   });
 });
 
@@ -153,7 +129,7 @@ describe('the empty day', () => {
     expect(html).not.toContain('Start the day');
   });
 
-  it('on any date but the gym’s today, shows the Plan this day link and never the Start tile (starting strips live walls)', () => {
+  it('on any date but the gym’s today, shows the Plan this day link and never the Start tile', () => {
     for (const date of ['2026-12-17', '2026-12-15']) {
       const html = renderToStaticMarkup(<NothingPlanned slug="sst" date={date} today="2026-12-16" day={day()} floor={floor} ropes={ropes} />);
       expect(html).toContain('Plan this day');
@@ -170,14 +146,10 @@ describe('the empty day', () => {
 });
 
 describe('pressing the tile', () => {
-  it('stays saved when the plan went in and the strip failed, so Start cannot run twice', async () => {
-    fail = '/climbs/strip';
+  it('stays saved once the plan is in, so Start cannot run twice before the day is read again', async () => {
     const phases: Phase[] = [];
-    let failed = 0;
-    await pressStart((saved) => startDay('sst', '2026-12-16', day(), ['a'], noRope, saved), (p) => phases.push(p), () => failed++);
+    await pressStart((saved) => startDay('sst', '2026-12-16', day(), ['a'], noRope, saved), (p) => phases.push(p), () => undefined);
     expect(phases).toEqual(['working', 'saved', 'saved']);
-    expect(failed).toBe(1);
-    expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(1);
   });
 
   it('logs a failure that is not a refusal (a bug), and still shakes the tile', async () => {

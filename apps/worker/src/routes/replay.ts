@@ -7,6 +7,7 @@ import * as z from 'zod';
 import { requirePlayer } from '../auth';
 import type { Env } from '../index';
 import { namesSeenBy } from '../names';
+import { BANK_STANDS_SQL } from '../sets/putBack';
 import { unitNames } from './crew';
 import { gymFromQuery } from './gymParam';
 
@@ -53,7 +54,7 @@ replayRoutes.get('/', async (c) => {
       .prepare(
         `SELECT w.name AS wall, e.tier, max(e.created_at) AS at
          FROM bank_events e JOIN sets s ON s.id = e.set_id JOIN walls w ON w.id = s.wall_id
-         WHERE w.gym_id = ? AND e.user_id = ? AND e.created_at > ?
+         WHERE w.gym_id = ? AND e.user_id = ? AND e.created_at > ? AND ${BANK_STANDS_SQL}
          GROUP BY e.set_id, e.tier ORDER BY at DESC LIMIT ?`,
       )
       .bind(gym.id, player.id, since, MAX_EVENTS)
