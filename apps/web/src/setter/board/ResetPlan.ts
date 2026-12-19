@@ -83,7 +83,7 @@ export const resetRows = (planned: number, others: number): GlassMenuItem[] => [
 /** Each wall left over, with why, and all of them at once. */
 export const leftOverRows = (walls: ResetWall[]): GlassMenuItem[] => [
   ...walls.map((w) => ({ id: `reset:${w.wallId}`, label: w.name, detail: w.restore ? 'No climbs up' : `Planned ${dayLabel(w.date!, 'weekday')}` })),
-  ...(walls.length > 1 ? [{ id: 'reset:all', label: `All ${walls.length} walls`, icon: 'history' as const }] : []),
+  ...(walls.length > 1 ? [{ id: 'reset:all', label: walls.length === 2 ? 'Reset both walls' : `Reset all ${walls.length} walls`, icon: 'history' as const }] : []),
 ];
 
 /** The walls left over, for the menus, and the press: read, ask, send, and read everything again (the climber map too). */

@@ -80,7 +80,7 @@ describe('the rows', () => {
     expect(leftOverRows(left)).toEqual([
       { id: 'reset:c', label: 'Cave', detail: 'Planned Wed 16 Dec' },
       { id: 'reset:d', label: 'Arch 1', detail: 'No climbs up' },
-      { id: 'reset:all', label: 'All 2 walls', icon: 'history' },
+      { id: 'reset:all', label: 'Reset both walls', icon: 'history' },
     ]);
     expect(leftOverRows(left.slice(0, 1))).toHaveLength(1);
   });
