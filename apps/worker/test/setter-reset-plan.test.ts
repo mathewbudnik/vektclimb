@@ -222,6 +222,22 @@ describe('resetting a plan', () => {
     expect(notices[0]!.text).toMatch(/^owner reset the plan for The Arch \(.+\)\. The 2 boulders you placed are off it\.$/);
   });
 
+  it('a plan with real work on it goes whole: graded, finished, tagged and noted boulders, and a set already sent to Plastic', async () => {
+    const before = liveState('s1');
+    await plan(['w1'], 3);
+    await take('w1', sam, 3);
+    const id = pendingOf('w1')!;
+    f.db.exec(`update setter_climbs set status = 5, grade = 6, tags_json = '["crimp"]', setter_ids_json = '["${samId}"]', notes = 'n', pin_x = 5, pin_y = 1, date_set = ${T} where set_id = '${id}'`);
+    f.db.exec(`insert into plastic_sends (vekt_set_id, gym_id, plastic_wall_id, mode, climbs_json, started_at, finished_at) values ('${id}', 'sst', '1', 'new-set', '[]', 1, 2)`);
+    const walls = await list();
+    expect(walls).toMatchObject([{ boulders: 3, inPlastic: true }]);
+    expect((await reset(walls)).status).toBe(200);
+    expect(n(`setter_climbs where set_id = '${id}'`)).toBe(0);
+    expect(n('plastic_sends')).toBe(1); // what was sent stays on record
+    expect(liveState('s1')).toEqual(before);
+    expect((await plan(['w1'])).status).toBe(200); // and the wall can be planned again
+  });
+
   it('a boulder placed since the setter was told refuses the reset', async () => {
     await plan(['w1']);
     const walls = await list();

@@ -90,7 +90,7 @@ export const leftOverRows = (walls: ResetWall[]): GlassMenuItem[] => [
 export function useResetPlan(slug: string, date: string, today: string | undefined) {
   const qc = useQueryClient();
   const read = { queryKey: KEYS.resets(slug), queryFn: async () => ResetWallsSchema.parse(await call('GET', `/gyms/${slug}/plans/reset`)).walls };
-  const { data } = useQuery({ ...read, refetchInterval: 60_000 });
+  const { data } = useQuery({ ...read, retry: false, refetchInterval: 60_000 });
   const busy = useRef(false);
   const others = leftOver(data ?? [], date, today ?? date);
   /** True once the walls are reset. */
