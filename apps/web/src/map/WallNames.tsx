@@ -1,14 +1,12 @@
 // The map-first view's wall names (owner 2026-12-14). Copied from lab/halftone-map/HalftoneMap.tsx (`placeLabel`, `labels`,
 // and the label's own markup in `Overlay`), fed from the gym payload instead of the lab's data module. At the gym view one
-// name per structure (Arch, Wave Wall, Hummingbird, ...); closer in, one per zone with its climb count; a name with no
-// clear spot is left out. Drawn through GymMap's overlay slot, in screen space at the drawn view.
+// name per structure (Arch, Wave Wall, Hummingbird, ...); a name with no clear spot is left out. Close in there are none: the
+// button at the top names the wall being looked at (lookedAt.ts; owner 2026-12-19).
+// Drawn through GymMap's overlay slot, in screen space at the drawn view.
 import { plasticName, structureOf, type GymPayload, type GymSlug, type GymWall } from '@vekt/shared';
 import { useMemo } from 'react';
 import type { MapOverlay } from './GymMap';
-import { graded, toScreen, type Box, type Pt } from './model';
-import type { RowLayout } from './ClimbRows';
-import { markWidth } from './rowLayout';
-import { zoneName } from './zoneText';
+import { toScreen, type Box, type Pt } from './model';
 import { liveAttrs, planAt3 } from './liveOverlay';
 
 const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
@@ -85,50 +83,34 @@ const HALO_COLOUR = '#121214';
 const HALO = `0 0 3px ${HALO_COLOUR}, 0 0 3px ${HALO_COLOUR}, 0 1px 6px ${HALO_COLOUR}`;
 
 /** `z`: the height of its walls' tops, which the name is held at while the map moves (map/liveOverlay.ts). */
-export type NameLabel = { key: string; wallId: string | null; name: string; at: Pt; z: number };
+export type NameLabel = { name: string; at: Pt; z: number };
 /** A name's tap area on screen (the text, its padding and the 32 px minimum height), for what has to keep clear of it (the zone counts). */
 export const nameBox = (l: NameLabel): Box => [l.at[0] - labelWidth(l.name) / 2, l.at[1] - 16, l.at[0] + labelWidth(l.name) / 2, l.at[1] + 16];
 
-/** The names that fit, where they go. `focus`: the tapped zone, whose name is placed first. */
-export function useWallLabels({ payload, overlay, layout, focus = null }: { payload: GymPayload; overlay: MapOverlay; layout?: RowLayout | null; focus?: string | null }): NameLabel[] {
+/** The names that fit, where they go: one per structure, at the gym view only. */
+export function useWallLabels({ payload, overlay }: { payload: GymPayload; overlay: MapOverlay }): NameLabel[] {
   const { view, size, level, painted } = overlay;
   const slug = payload.gym.slug as GymSlug;
   const structure = useMemo(() => new Map(payload.walls.map((w) => [w.id, structureOf(slug, plasticName(w.name)).name])), [payload, slug]);
-  const count = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const c of payload.climbs) if (graded(c)) m.set(c.wallId, (m.get(c.wallId) ?? 0) + 1);
-    return m;
-  }, [payload]);
-  // Piece names once the camera has come in; at the gym view one name per structure.
-  const pieces = level !== 'gym';
 
   return useMemo<NameLabel[]>(() => {
+    if (level !== 'gym') return [];
     // In the payload's order, as the lab walks them (the paint order puts the far walls first, which names a different set).
     const order = new Map(payload.walls.map((w, i) => [w.id, i]));
-    // A tapped zone goes first, so its own name is never the one left out.
-    const rank = (w: GymWall) => (w.id === focus ? -1 : order.get(w.id)!);
-    const walls: GymWall[] = painted.map((p) => p.wall).sort((a, b) => rank(a) - rank(b));
+    const walls: GymWall[] = painted.map((p) => p.wall).sort((a, b) => order.get(a.id)! - order.get(b.id)!);
     const box = (b: Box): Box => [...toScreen(view, [b[0], b[1]]), ...toScreen(view, [b[2], b[3]])] as Box;
     const onScreen = (b: Box) => b[2] > 20 && b[0] < size[0] - 20 && b[3] > 100 && b[1] < size[1] - 110;
-    // Close in, the climbs' marks (lab: hx = 0.78 d + 4, a few px above and below) are kept clear too.
-    // Each mark at its own size (smaller, or packed, in a crowded row).
-    const marks: Box[] = (layout?.rows.placed ?? []).map((m): Box => {
-      const half = Math.max(4, m.d / 2);
-      const hx = markWidth(m.d) / 2 + 4;
-      return [m.at[0] - hx, m.at[1] - half - 3, m.at[0] + hx, m.at[1] + half + 3];
-    });
-    const taken: Box[] = [...marks, ...walls.map((w) => box(w.iso.bbox as Box))];
+    const taken: Box[] = walls.map((w) => box(w.iso.bbox as Box));
     const named: Box[] = [];
     const groups = new Map<string, GymWall[]>();
     for (const w of walls) {
-      const key = pieces ? w.id : (structure.get(w.id) ?? w.name);
+      const key = structure.get(w.id) ?? w.name;
       groups.set(key, [...(groups.get(key) ?? []), w]);
     }
-    return [...groups].flatMap(([key, list]) => {
+    return [...groups].flatMap(([name, list]) => {
       const boxes = list.map((w) => box(w.iso.bbox as Box));
       const around: Box = [Math.min(...boxes.map((b) => b[0])), Math.min(...boxes.map((b) => b[1])), Math.max(...boxes.map((b) => b[2])), Math.max(...boxes.map((b) => b[3]))];
       if (!onScreen(around)) return [];
-      const name = pieces ? zoneName(list[0]!.name, count.get(list[0]!.id) ?? 0, list[0]!.setStatus === 'stripped', list[0]!.beingSet) : key;
       const lw = labelWidth(name);
       // The group's own wall faces on screen: the name keeps beside one of them.
       const ids = new Set(list.map((w) => w.id));
@@ -137,13 +119,13 @@ export function useWallLabels({ payload, overlay, layout, focus = null }: { payl
       const at = placeLabel(around, lw, taken, size, { near: own.length ? distTo(own) : undefined, pieces: boxes, reserved: [[0, 0, size[0], 88], [0, size[1] - 96, size[0], size[1]]] });
       if (!at) return [];
       const mine: Box = [at[0] - lw / 2, at[1] - LABEL_H / 2, at[0] + lw / 2, at[1] + LABEL_H / 2];
-      // A name with no clear spot is left out rather than drawn over a climb or another name (the lab does this close in; a gym of single walls, like Memorial, needs it at the gym view too).
-      if ([...named, ...marks].some((b) => b[0] < mine[2] && mine[0] < b[2] && b[1] < mine[3] && mine[1] < b[3])) return [];
+      // A name with no clear spot is left out rather than drawn over another name (a gym of single walls, like Memorial, needs it).
+      if (named.some((b) => b[0] < mine[2] && mine[0] < b[2] && b[1] < mine[3] && mine[1] < b[3])) return [];
       named.push(mine);
       taken.push(mine);
-      return [{ key, wallId: pieces ? key : null, name, at, z: Math.max(...list.map((w) => w.prism.height)) }];
+      return [{ name, at, z: Math.max(...list.map((w) => w.prism.height)) }];
     });
-  }, [pieces, payload, painted, view, size, structure, count, layout, focus]);
+  }, [level, payload, painted, view, size, structure]);
 }
 
 /** Opacity of the other names while a zone is tapped: they step back with their walls. */
@@ -155,16 +137,13 @@ export function WallNames({ overlay, labels, focus = null }: { overlay: MapOverl
     <div data-wall-names={level}>
       {labels.map((l) => (
         <div
-          key={l.key}
-          {...liveAttrs(planAt3({ view, angle }, l.at, l.z), `n:${l.key}`)}
-          data-wall-name={l.wallId ?? undefined}
-          data-structure={l.wallId ? undefined : l.name}
-          data-zoom-wall={l.wallId ?? undefined}
-          data-zoom-structure={l.wallId ? undefined : l.name}
+          key={l.name}
+          {...liveAttrs(planAt3({ view, angle }, l.at, l.z), `n:${l.name}`)}
+          data-structure={l.name}
+          data-zoom-structure={l.name}
           aria-hidden="true"
           className="pointer-events-auto absolute cursor-pointer flex min-h-8 -translate-x-1/2 -translate-y-1/2 items-center px-1.5 text-[12px] leading-none font-semibold whitespace-nowrap"
-          data-focused={focus && l.wallId === focus ? '' : undefined}
-          style={{ left: l.at[0], top: l.at[1], color: INK, textShadow: HALO, zIndex: 5, opacity: focus && l.wallId !== focus ? DIM : 1, transition: 'opacity 200ms' }}
+          style={{ left: l.at[0], top: l.at[1], color: INK, textShadow: HALO, zIndex: 5, opacity: focus ? DIM : 1, transition: 'opacity 200ms' }}
         >
           {l.name}
         </div>

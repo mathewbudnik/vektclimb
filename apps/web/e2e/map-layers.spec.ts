@@ -38,22 +38,21 @@ test('switch off: no layers pill and no menu', async ({ page }) => {
   await expect(menu(page)).toHaveCount(0);
 });
 
-test('signed in: four rows in order, with details; no "All layers"', async ({ page }) => {
+test('signed in: five rows in order, with details; no "All layers"', async ({ page }) => {
   await serve(page, true);
   await open(page);
   await page.locator('[data-control="layers"]').click();
   await expect(menu(page)).toBeVisible();
-  await expect(rows(page)).toHaveCount(4);
-  await expect(rows(page)).toHaveText([/Traffic/, /Friends tonight\s*1$/, /Mine\s*5/, /Projects\s*0/]);
+  await expect(rows(page)).toHaveCount(5);
+  await expect(rows(page)).toHaveText([/Traffic/, /Territory/, /Friends tonight\s*1$/, /Mine\s*5/, /Projects\s*0/]);
   await expect(page.getByText('All layers')).toHaveCount(0);
 });
 
-test('signed out: Traffic only', async ({ page }) => {
+test('signed out: Traffic and Territory only', async ({ page }) => {
   await serve(page, false);
   await open(page);
   await page.locator('[data-control="layers"]').click();
-  await expect(rows(page)).toHaveCount(1);
-  await expect(rows(page).first()).toContainText('Traffic');
+  await expect(rows(page)).toHaveText([/Traffic/, /Territory/]);
 });
 
 test('Traffic: no request until it is turned on, then exactly one; one layer at a time; the pill names it', async ({ page }) => {

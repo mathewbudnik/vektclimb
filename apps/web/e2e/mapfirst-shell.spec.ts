@@ -233,8 +233,9 @@ async function zoomToCounts(page: Page) {
   await expect(page.locator('[data-zone-count]').first()).toBeAttached();
 }
 
+/** The dock and the button at the top (the gym, or close in the wall being looked at) are up and take taps. */
 async function hudBack(page: Page) {
-  for (const at of ['[data-dock-bar]', '[data-control="gym"]'])
+  for (const at of ['[data-dock-bar]', '[data-control="gym"], [data-control="place"]'])
     await expect
       .poll(() =>
         page.locator(at).evaluate((el) => {

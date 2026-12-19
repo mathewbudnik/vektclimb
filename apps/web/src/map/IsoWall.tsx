@@ -60,6 +60,9 @@ type Props = {
   k?: number;
 };
 
+/** A wall that changes hands, and the Territory switch, ease from one colour to the other. */
+const RECOLOUR = { transition: 'fill 500ms, stroke 500ms' };
+
 /**
  * A cap face's coloured top (wallTops.ts). A thin cap is filled whole, less half a gap at each edge it shares with a neighbouring
  * zone, and nothing more, so it never leaves the wall. A thick cap (Pearl) keeps its own top and gets a band just inside its
@@ -89,6 +92,7 @@ export function CapTop({ f, top, wallId, k, mode }: { f: Face; top: WallTop; wal
           d={pathOf(laid, closed, f.pts)}
           fill="none"
           stroke={top.colour}
+          style={RECOLOUR}
           strokeWidth={2 * RIM}
           strokeLinejoin="miter"
           clipPath={`url(#${id})`}
@@ -101,7 +105,7 @@ export function CapTop({ f, top, wallId, k, mode }: { f: Face; top: WallTop; wal
   // Less half a gap from each shared edge; a cap too short for that stays whole.
   const trimmed = shared.length > 0 ? trimmedCap(f.pts, n, shared, GAP / 2 / k) : null;
   // `stroke` names the colour for the tests (DESIGN_HANDOFF: data-zone-edge); at width 0 it draws nothing outside the cap.
-  const common = { ...mark, fill: top.colour, stroke: top.colour, strokeWidth: 0 };
+  const common = { ...mark, fill: top.colour, stroke: top.colour, strokeWidth: 0, style: RECOLOUR };
   return trimmed ? <polygon {...common} data-top-poly={encodeWeights(trimmed)} data-top-n={n} points={pointsOf(trimmed, f.pts)} /> : <polygon {...common} points={pts(f)} />;
 }
 
