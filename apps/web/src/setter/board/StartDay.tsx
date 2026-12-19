@@ -1,6 +1,6 @@
 // Before the crew sets anything: an empty setting day as the map (docs/plan/setter-map-board.md). The oldest walls are
-// lit as a suggestion, a tap puts a wall in or out, and one white tile starts the day: the plan is saved, and only then
-// are the picked walls' standing climbs stripped, so a refusal on the plan never costs a climb.
+// lit as a suggestion, a tap puts a wall in or out, and one white tile starts the day. That only saves the plan: the old
+// climbs stay up for climbers until the new set is published (owner 2026-12-18), and a plan can be reset (ResetPlan.ts).
 import { Link } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
@@ -12,7 +12,6 @@ import { dayLabel, dayOfMs } from '../calendar';
 import { GymFloorMap } from '../GymFloorMap';
 import { planPayload, prefillOf, totalOf } from '../plan';
 import { primary } from '../SetterShell';
-import { chunked } from '../zone/zoneList';
 import { Tile } from './Tile';
 import { suggestToday } from './whiteboard';
 
@@ -28,10 +27,9 @@ export const keepsPlan = (w: DayWall): boolean => !startsFromCurve(w) && totalOf
 export const climbsFor = (w: DayWall): number => (keepsPlan(w) ? totalOf(prefillOf(w)) : w.live.length);
 
 /**
- * Saves the plan for the picked walls, then strips the live climbs of the walls the save took, 100 to a request. A wall
- * that keeps its plan from another day (keepsPlan) moves it to this day as the Plan screen's save does: re-spreading it
- * from the curve would drop boulders setters already hold, and the save is refused. The rest fill from the curve. A wall
- * the save leaves out is never stripped.
+ * Saves the plan for the picked walls; nothing comes down. A wall that keeps its plan from another day (keepsPlan) moves
+ * it to this day as the Plan screen's save does: re-spreading it from the curve would drop boulders setters already hold,
+ * and the save is refused. The rest fill from the curve.
  */
 export async function startDay(slug: string, date: string, day: SetterDay, picked: string[], isRope: (wallId: string) => boolean, onSaved?: () => void): Promise<void> {
   const wallOf = (id: string) => day.walls.find((w) => w.id === id)!;
@@ -42,14 +40,12 @@ export async function startDay(slug: string, date: string, day: SetterDay, picke
   const { plan } = planPayload(day, fill.counts);
   await call('PUT', `/gyms/${slug}/day/${date}`, { walls: Object.entries(plan).map(([wallId, distribution]) => ({ wallId, distribution })), rev: day.rev });
   onSaved?.();
-  const ids = picked.filter((id) => plan[id]).flatMap((id) => wallOf(id).live.map((c) => c.id));
-  for (const part of chunked(ids, 100)) await call('POST', '/climbs/strip', { ids: part });
 }
 
 export type Phase = 'idle' | 'working' | 'saved';
 
 /**
- * One press of the tile. The phase goes to 'saved' once the plan is in and stays there when the strip fails, so the tile
+ * One press of the tile. The phase goes to 'saved' once the plan is in and stays there, so the tile
  * cannot start the day twice even when the day can't be read again; only a failure before the plan is saved frees it.
  */
 export async function pressStart(start: (onSaved: () => void) => Promise<void>, setPhase: (p: Phase) => void, onFail: () => void): Promise<void> {
@@ -112,6 +108,7 @@ function Picker({ slug, date, day, floor, ropes }: Props) {
         setTimeout(() => setShake(false), 400);
       },
     );
+    void qc.invalidateQueries({ queryKey: ['gym', slug] }); // the climber map says "Being set" on them
     await qc.invalidateQueries({ queryKey: KEYS.day(slug, date) });
   };
 
@@ -142,8 +139,7 @@ function Picker({ slug, date, day, floor, ropes }: Props) {
 
 /**
  * Whether an empty day opens on the map picker: only for the gym's own today (`today`, from the due read; undefined while
- * it loads), with a curve, the map and the ropes loaded. Starting a day strips the picked walls at once, so no other date
- * ever offers it.
+ * it loads), with a curve, the map and the ropes loaded. No other date ever offers it.
  */
 export const showsPicker = (day: Pick<SetterDay, 'targets'>, date: string, today: string | undefined, floor?: SetterFloor, ropes?: SetterRopes): boolean =>
   date === today && hasWeight(day.targets) && !!floor && !!ropes;

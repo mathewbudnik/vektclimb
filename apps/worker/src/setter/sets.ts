@@ -210,7 +210,7 @@ setRoutes.post('/sets/:id/publish', async (c) => {
   const f = await wallFacts(db, set.gym_id, set.wall_id, me.staffId);
   const drafts = await holderDrafts(db, set.id, 'live', `${f.who} published ${f.wall}. It’s live on the map.`, wallLink(f.slug, set.wall_id));
   const { statements, ids } = noticeInserts(db, set.gym_id, me.staffId, drafts, { sql: "EXISTS (SELECT 1 FROM setter_sets WHERE id = ? AND status = 'current')", args: [set.id] }, Date.now());
-  await publishSet(c.env, set.id, Date.now(), { finishedOnly, extra: statements });
+  if ((await publishSet(c.env, set.id, Date.now(), { finishedOnly, extra: statements })).lost) return fail(c, 409, 'not_pending');
   if (finishedOnly) await dropDeletedClimbMedia(c.env, { setId: set.id }, Date.now()); // the climbs it deleted take their media
   afterResponse(c, pushNotices(c.env, ids));
   return c.json(await loadSet(db, (await setWithGym(db, set.id))!));
@@ -276,6 +276,7 @@ setRoutes.post('/walls/:id/live-set', async (c) => {
   const target = choices.past.find((s) => s.id === b.setId);
   if (!target) return fail(c, 404, 'set_not_found');
   if (target.climbs === 0) return fail(c, 409, 'nothing_to_put_up');
-  await publishSet(c.env, target.id, Date.now(), { wasLive: true, extra: [db.prepare('UPDATE setter_sets SET ended_at = NULL WHERE id = ?').bind(target.id)] });
+  const out = await publishSet(c.env, target.id, Date.now(), { wasLive: true, extra: [db.prepare('UPDATE setter_sets SET ended_at = NULL WHERE id = ?').bind(target.id)] });
+  if (out.lost) return fail(c, 409, 'changed');
   return c.json(await liveSetChoices(db, wall.id));
 });

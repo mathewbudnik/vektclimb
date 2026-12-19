@@ -192,7 +192,10 @@ claimRoutes.post('/sets/:id/stretches/:n/claim', async (c) => {
   }
   const insert = async () => {
     const at = Date.now();
-    const stmt = db.prepare('INSERT INTO setter_stretches (set_id, n, staff_id, claimed_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(set.id, n, holder, at);
+    // Only while the set is still planned: its plan may have been reset (resetPlan.ts) since the read.
+    const stmt = db
+      .prepare("INSERT INTO setter_stretches (set_id, n, staff_id, claimed_at) SELECT ?1, ?2, ?3, ?4 WHERE EXISTS (SELECT 1 FROM setter_sets WHERE id = ?1 AND status = 'pending') ON CONFLICT DO NOTHING")
+      .bind(set.id, n, holder, at);
     if (!drafts.length) return stmt.run();
     const guard = { sql: 'EXISTS (SELECT 1 FROM setter_stretches WHERE set_id = ? AND n = ? AND staff_id = ? AND claimed_at = ?)', args: [set.id, n, holder, at] };
     return (await withNotices(c, set, me.staffId, [stmt], drafts, guard))[0]!;
@@ -201,6 +204,7 @@ claimRoutes.post('/sets/:id/stretches/:n/claim', async (c) => {
   if ((await insert()).meta.changes === 0) {
     let held = await holderNow();
     if (!held && (await insert()).meta.changes === 0) held = await holderNow(); // released in between: try once more
+    if (!held) await pendingSet(c, set.id); // the plan went: refused as any set that isn't planned
     if (!held || held.staff_id !== holder) return c.json({ error: 'taken', holder: await nameOf(db, held?.staff_id ?? null) }, 409);
   }
   await placeHeld(db, set.id, set.wall_id);
