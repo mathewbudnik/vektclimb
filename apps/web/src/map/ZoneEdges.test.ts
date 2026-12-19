@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { OUT, alongLines, halfSize, placeCounts, polyHitsBox } from './countPlacement';
-import { labelled, withClimbs } from './ZoneEdges';
+import { labelText, labelled, withClimbs } from './ZoneEdges';
 import type { Box, Pt } from './model';
 
 const z = (wallId: string, count: number) => ({ e: { wallId, count } });
@@ -16,6 +16,15 @@ describe('zone counts', () => {
     expect(labelled(zones, new Set(['r']), false).map((x) => x.e.wallId)).toEqual(['r']);
     expect(labelled(zones, new Set(['r']), true).map((x) => x.e.wallId)).toEqual(['r', 'b', 'c']);
   });
+
+  it('a zone being set says so from the opening view, with its climbs once the counts are on', () => {
+    const e = { count: 12, wallId: 's' };
+    const [reset, set] = [new Set<string>(['r']), new Set<string>(['s'])];
+    expect(labelText(e, reset, set, false)).toEqual(['Being set']);
+    expect(labelText(e, reset, set, true)).toEqual(['12 climbs', 'Being set']);
+    expect(labelText({ ...e, wallId: 'b' }, reset, set, true)).toEqual(['12 climbs']);
+    expect(labelText({ count: 0, wallId: 'r' }, reset, set, true)).toEqual(['Being reset']);
+  });
 });
 
 const zone = (id: string, line: Pt[], text = '12') => ({ id, text, lines: [line] });
@@ -27,6 +36,15 @@ const boxAt = (c: Pt, text: string): Box => {
 const strip = (x0: number, x1: number, y: number): Pt[] => [[x0, y], [x1, y], [x1, y + 5], [x0, y + 5]];
 
 describe('count placement', () => {
+  it('a label of two lines takes their height; one that has to be seen looks further out', () => {
+    expect(halfSize('12 climbs', 2)).toEqual([halfSize('12 climbs')[0], 15]);
+    const line: Pt[] = [[0, 100], [100, 100]];
+    // Names fill everything near the edge, above and below.
+    const near: Box[] = [[-50, 70, 150, 99], [-50, 101, 150, 103]];
+    expect(placeCounts([zone('a', line, 'Being set')], [], near).size).toBe(0);
+    expect(placeCounts([{ ...zone('a', line, 'Being set'), seek: true }], [], near).get('a')![1]).toBeGreaterThan(103);
+  });
+
   it('sets a count OUT px from the edge, outward, on a flat wall and on a steep one', () => {
     // A flat edge with its band below it: the count goes above, OUT px clear of the edge.
     const flat = placeCounts([zone('a', [[0, 100], [100, 100]])], [strip(0, 100, 100)], []);

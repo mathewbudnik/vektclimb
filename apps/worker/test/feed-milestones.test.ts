@@ -4,6 +4,7 @@ import { localMidnight, weekOf } from '@vekt/engine';
 import { FeedResponseSchema, divisionMeta, type FeedCard } from '@vekt/shared';
 import { app } from '../src/index';
 import { localDay } from '../src/sessionGroups';
+import { putBackStatements } from '../src/sets/putBack';
 import { DAY, HOUR, NOW, addMemorial, addPlayer, fixture, type Fixture } from './sets-fixture';
 
 const ORIGIN = 'http://localhost';
@@ -167,6 +168,18 @@ describe('level milestones on one day', () => {
     xp(b.id, 500, NOW - 4 * DAY + HOUR); // 950: level 4
     const levels = await ofType(a, 'milestone');
     expect(levels.map((m) => [m.id, m.value, m.at])).toEqual([[`${b.id}:level:4`, '4', NOW - 4 * DAY + HOUR]]);
+  });
+
+  it('a bank that Reset plan took back is no level, and the real one later is', async () => {
+    const [a, b] = [await player('Ana'), await player('Bo')];
+    await follow(a, b.id);
+    xp(b.id, 350, NOW - 40 * DAY); // level 2
+    f.db.exec(`insert into bank_events (id, set_id, tier, user_id, xp, share, created_at) values ('b1', 's1', 'CORE', '${b.id}', 600, 'pool70', ${NOW - 4 * DAY})`);
+    xp(b.id, 600, NOW - 4 * DAY, 'bank', 'b1');
+    await f.env.DB.batch(putBackStatements(f.env.DB, 's1', NOW - 4 * DAY));
+    expect(await ofType(a, 'milestone')).toEqual([]);
+    xp(b.id, 600, NOW - DAY, 'bank', 'b2');
+    expect((await ofType(a, 'milestone')).map((m) => [m.value, m.at])).toEqual([['4', NOW - DAY]]);
   });
 
   it('a jump from level 2 to 4 in one row is one card for level 4', async () => {

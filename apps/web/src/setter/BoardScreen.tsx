@@ -6,8 +6,10 @@
 // every 4 seconds (see useSetterDay), so a claim on one phone shows up on the others.
 import { Link, useParams, useRouterState, useSearch } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
+import { AnimatePresence } from 'motion/react';
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { SetterDaySchema, type SetterClimb, type SetterDay } from '@vekt/shared';
+import { GlassMenu, boxOf, type Box as MenuBox } from '../design/GlassMenu';
 import { RemixIcon } from '../design/remixIcons';
 import { KEYS, SetterError, call, readWall, useCalendar, useSetterDay, useSetterDue, useSetterFloor, useSetterGym } from './api';
 import { BoardFilterContext, NO_FILTER, isFiltering, keeps, type BoardFilter } from './board/filter';
@@ -18,6 +20,7 @@ import { handsOf, pickStretch, poolOf, settersOn, type DayWall } from './board/b
 import { Hands } from './board/Hands';
 import { WallBoard, type BoardActions } from './board/WallBoard';
 import { MapBoard } from './board/MapBoard';
+import { leftOverRows, useResetPlan } from './board/ResetPlan';
 import { NothingPlanned, showsPicker } from './board/StartDay';
 import { dayTitle } from './assignment';
 import { dayLabel } from './calendar';
@@ -269,9 +272,42 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
 
 type ShellGym = NonNullable<ComponentProps<typeof SetterShell>['gym']>;
 
-/** The day as the corner's chip, top left, that opens the date list: "Today ▾", "Sat 19 Dec ▾". */
-function DayButton({ date, today, onPick }: { date: string; today: string | undefined; onPick: () => void }) {
-  return <WallChip title={dayTitle(date, today ?? date)} sub="Nothing planned" onClick={onPick} />;
+/**
+ * An empty day as the corner's chip, top left: "Today ▾", "Sat 19 Dec ▾". It opens the date list (`onPick`); when other
+ * walls are left to reset (board/ResetPlan.ts), a menu of both. With neither there is no chip.
+ */
+function DayButton({ slug, date, today, onPick }: { slug: string; date: string; today: string | undefined; onPick?: () => void }) {
+  const { others, resetOthers } = useResetPlan(slug, date, today);
+  const [from, setFrom] = useState<MenuBox | null>(null);
+  if (!onPick && !others.length) return null;
+  const title = dayTitle(date, today ?? date);
+  return (
+    <>
+      <Corner slot="under">
+        <WallChip
+          title={title}
+          sub={others.length ? `Nothing planned · ${others.length} to reset` : 'Nothing planned'}
+          open={!!from}
+          onClick={(el) => (others.length ? setFrom(boxOf(el)) : onPick?.())}
+        />
+      </Corner>
+      <AnimatePresence>
+        {from && (
+          <GlassMenu
+            from={from}
+            label="Other walls to reset"
+            groups={[...(onPick ? [[{ id: 'day', label: title, detail: 'Pick a day', icon: 'calendar' as const }]] : []), leftOverRows(others)]}
+            onPick={(id) => {
+              setFrom(null);
+              if (id === 'day') onPick?.();
+              else void resetOthers(id);
+            }}
+            onClose={() => setFrom(null)}
+          />
+        )}
+      </AnimatePresence>
+    </>
+  );
 }
 
 /**
@@ -289,13 +325,9 @@ export function MapDay({ slug, date, today, shell, title = dayLabel(date, 'weekd
     return (
       <SetterShell gym={shell} title={title} bare={picker}>
         <div className={picker ? 'relative h-full' : ''}>
-          {onPickDay && (
-            <div className={picker ? '' : 'px-4 pt-2 lg:px-8'}>
-              <Corner slot="under">
-                <DayButton date={date} today={today} onPick={onPickDay} />
-              </Corner>
-            </div>
-          )}
+          <div className={picker ? '' : 'px-4 pt-2 lg:px-8'}>
+            <DayButton slug={slug} date={date} today={today} onPick={onPickDay} />
+          </div>
           <NothingPlanned slug={slug} date={date} today={today} day={day.data} floor={floor.data} ropes={ropes.data} />
         </div>
       </SetterShell>

@@ -36,6 +36,7 @@ import { spotOnWall } from '../GradeDots';
 import { GymFloorMap, type Stood } from '../GymFloorMap';
 import type { Box } from '../gymFit';
 import { GradePanel } from './GradePanel';
+import { leftOverRows, resetRows, useResetPlan } from './ResetPlan';
 import { boardHex, finishedIn, initialsOf, isDark, placedIn, sectionsOf, slotFor, spotKey, spotsOf, toGiveBack, trayColors, type DayWall, type Spot } from './mapSpots';
 import { fillFor, ON_ACCENT } from '../../climbsheet/zoneTint';
 import { liftTarget, useLift } from './useLift';
@@ -427,6 +428,9 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay, onPlanDay 
   const [view, setView] = useState<View>('map');
   const [tagGroup, setTagGroup] = useState('all');
   const [menuFrom, setMenuFrom] = useState<MenuBox | null>(null);
+  /** What the chip's menu lists: the day's walls and actions, or the other walls left to reset. */
+  const [menuOf, setMenuOf] = useState<'walls' | 'resets'>('walls');
+  const resets = useResetPlan(slug, day.date, today);
   const top = useCornerTop();
   const key = KEYS.day(slug, day.date);
   const me = day.me;
@@ -1026,7 +1030,9 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay, onPlanDay 
   };
 
   const zones = stripZones(walls, zone);
-  const menu: GlassMenuItem[][] = [
+  /** The walls Reset plan takes: the open one, else every wall of the day still being set. */
+  const resettable = (zoneWall ? [zoneWall] : day.walls).filter((w) => w.set?.status === 'pending').map((w) => w.id);
+  const menu: GlassMenuItem[][] = menuOf === 'resets' ? [leftOverRows(resets.others)] : [
     onPickDay ? [{ id: 'day', label: dayTitle(day.date, today ?? day.date), detail: wallsText(todayCount), icon: 'calendar' as const }] : [],
     [
       ...zones.map((z) => ({ id: `zone:${z.id}`, label: wallLabel(slug, z.name), detail: z.detail, on: z.id === zone })),
@@ -1036,9 +1042,24 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay, onPlanDay 
       ...(onPlanDay ? [{ id: 'plan', label: 'Plan a day', icon: 'calendarPlus' as const }] : []),
       ...(zoneWall ? [{ id: 'page', label: 'Wall page', detail: 'List, add, tools', icon: 'arrowRightS' as const }] : []),
     ],
+    resetRows(resettable.length, resets.others.length),
   ].filter((g) => g.length > 0);
+  const openMenu = (el: Element) => {
+    setMenuOf('walls');
+    setMenuFrom(boxOf(el));
+  };
   const pickMenu = (id: string) => {
+    if (id === 'reset-others') return setMenuOf('resets');
     setMenuFrom(null);
+    if (id === 'reset') {
+      void resets.reset(resettable).then((gone) => {
+        if (!gone) return;
+        setSelected(null);
+        setZone(null);
+      });
+      return;
+    }
+    if (id.startsWith('reset:')) return void resets.resetOthers(id);
     if (id === 'day') onPickDay?.();
     else if (id === 'plan') onPlanDay?.();
     else if (id === 'all') {
@@ -1052,7 +1073,7 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay, onPlanDay 
   };
   const progress = zoneWall ? zones.find((z) => z.id === zoneWall.id)?.detail : null;
   const chip = zoneWall ? (
-    <WallChip title={wallLabel(slug, zoneWall.name)} sub={progress} open={!!menuFrom} onClick={(el) => setMenuFrom(boxOf(el))} />
+    <WallChip title={wallLabel(slug, zoneWall.name)} sub={progress} open={!!menuFrom} onClick={openMenu} />
   ) : (
     <WallChip
       title={headLine(day.date, today, todayCount, upCount)}
@@ -1068,7 +1089,7 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay, onPlanDay 
         </>
       }
       open={!!menuFrom}
-      onClick={(el) => setMenuFrom(boxOf(el))}
+      onClick={openMenu}
     />
   );
   const viewClimbs = (zoneWall?.set?.climbs ?? []).filter((c) => !c.stripped);
@@ -1099,7 +1120,7 @@ export function MapBoard({ slug, day, floor, ropes, today, onPickDay, onPlanDay 
           <CornerStack kind="views" label="Views of the wall" items={VIEWS.map((v) => ({ ...v, on: v.id === view }))} onPick={(id) => setView(id as View)} />
         </Corner>
       )}
-      <AnimatePresence>{menuFrom && <GlassMenu from={menuFrom} label="Walls of the day" groups={menu} onPick={pickMenu} onClose={() => setMenuFrom(null)} />}</AnimatePresence>
+      <AnimatePresence>{menuFrom && <GlassMenu key={menuOf} from={menuFrom} label={menuOf === 'resets' ? 'Other walls to reset' : 'Walls of the day'} groups={menu} onPick={pickMenu} onClose={() => setMenuFrom(null)} />}</AnimatePresence>
       <div className="absolute inset-0">
         <GymFloorMap
           floor={boardFloor}

@@ -22,7 +22,7 @@ vi.mock('@vekt/shared', async (orig) => {
   const real = await orig<typeof import('@vekt/shared')>();
   return { ...real, SetterDaySchema: { ...real.SetterDaySchema, parse: (x: unknown) => x } };
 });
-vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn(async () => undefined), cancelQueries: vi.fn(async () => undefined), setQueryData: vi.fn(), getQueryData: vi.fn() }) }));
+vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn(async () => undefined), cancelQueries: vi.fn(async () => undefined), setQueryData: vi.fn(), getQueryData: vi.fn() }), useQuery: () => ({ data: undefined }) }));
 // What the board reads besides the day once it has the corner controls (#178): the gym's tags and the router.
 vi.mock('../apiTags', () => ({ useGymTags: () => ({ data: [] }) }));
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }));

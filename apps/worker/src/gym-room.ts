@@ -810,9 +810,11 @@ export class GymRoom extends DurableObject<Env> {
     return this.serial(async () => {
       await this.bind(slug);
       await this.load();
-      const diffs = await this.recompute(true);
+      // A set put back as it was took nothing from anyone: no replay events and no "took the wall" for its holders.
+      const restored = e.type === 'restored';
+      const diffs = await this.recompute(true, undefined, restored);
       this.broadcast({ type: 'set', event: e });
-      this.announce(diffs);
+      this.announce(restored ? [] : diffs);
     });
   }
 

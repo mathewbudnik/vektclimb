@@ -62,7 +62,14 @@ export const spotOf = (c: Pick<ClimbRow, 'pin_x' | 'pin_y' | 'anchor' | 'stretch
 export const problemsOf = (c: ClimbRow, rope: WallRope | null, line: Pt[]): PublishProblem[] =>
   publishCheck({ status: c.status, grade: c.grade, colorId: c.color_id, pin: spotOf(c, rope, line) });
 
-export type PublishOutcome = { published: number; heldBack: { climbId: string; problems: PublishProblem[] }[] };
+/** `lost`: another publish of this set got there first, or the plan was reset: nothing was banked or put up. */
+export type PublishOutcome = { published: number; heldBack: { climbId: string; problems: PublishProblem[] }[]; lost?: true };
+
+/**
+ * How long a publish may hold its set. A publish is several writes, so it stamps `published_at` on the set before the
+ * first: a second press, or a plan reset (resetPlan.ts), that lands meanwhile stands back. Past this it was cut off.
+ */
+export const PUBLISH_HOLD_MS = 60_000;
 
 /**
  * Put a pending (or fresh) setter set up on its wall: the wall's live set, if any, is banked; a new live set opens
@@ -87,7 +94,10 @@ export async function publishSet(
   opts: { finishedOnly?: boolean; keepUnready?: boolean; wasLive?: boolean; extra?: D1PreparedStatement[] } = {},
 ): Promise<PublishOutcome> {
   const db = env.DB;
-  const set = await db.prepare('SELECT id, wall_id, set_date FROM setter_sets WHERE id = ?').bind(setId).first<{ id: string; wall_id: string; set_date: number }>();
+  const set = await db
+    .prepare('SELECT id, wall_id, set_date, status, published_at FROM setter_sets WHERE id = ?')
+    .bind(setId)
+    .first<{ id: string; wall_id: string; set_date: number; status: string; published_at: number | null }>();
   if (!set) throw new Error(`unknown setter set ${setId}`);
   const wall = (await wallOf(db, set.wall_id))!;
   const { results: all } = await db
@@ -127,8 +137,19 @@ export async function publishSet(
     });
   }
 
-  await endSetAndBank(env, set.wall_id, at);
-  const { setId: liveSetId } = await startNewSet(env, set.wall_id, news, at);
+  const claim = await db
+    .prepare("UPDATE setter_sets SET published_at = ?1 WHERE id = ?2 AND status = ?3 AND published_at IS ?4 AND (status != 'pending' OR published_at IS NULL OR published_at <= ?1 - ?5)")
+    .bind(at, setId, set.status, set.published_at, PUBLISH_HOLD_MS)
+    .run();
+  if (claim.meta.changes === 0) return { published: 0, heldBack: [], lost: true };
+  let liveSetId: string;
+  try {
+    await endSetAndBank(env, set.wall_id, at);
+    ({ setId: liveSetId } = await startNewSet(env, set.wall_id, news, at));
+  } catch (e) {
+    await db.prepare('UPDATE setter_sets SET published_at = ? WHERE id = ? AND published_at = ?').bind(set.published_at, setId, at).run();
+    throw e;
+  }
   await db.batch([
     // everything in the set that didn't go up just now, whatever its status is by now: a slot finished since the read is not left behind
     ...(opts.finishedOnly

@@ -128,7 +128,7 @@ export function useWallLabels({ payload, overlay, layout, focus = null }: { payl
       const boxes = list.map((w) => box(w.iso.bbox as Box));
       const around: Box = [Math.min(...boxes.map((b) => b[0])), Math.min(...boxes.map((b) => b[1])), Math.max(...boxes.map((b) => b[2])), Math.max(...boxes.map((b) => b[3]))];
       if (!onScreen(around)) return [];
-      const name = pieces ? zoneName(list[0]!.name, count.get(list[0]!.id) ?? 0, list[0]!.setStatus === 'stripped') : key;
+      const name = pieces ? zoneName(list[0]!.name, count.get(list[0]!.id) ?? 0, list[0]!.setStatus === 'stripped', list[0]!.beingSet) : key;
       const lw = labelWidth(name);
       // The group's own wall faces on screen: the name keeps beside one of them.
       const ids = new Set(list.map((w) => w.id));

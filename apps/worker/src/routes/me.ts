@@ -23,6 +23,7 @@ import { gradeBadges } from '../grade';
 import { gymLeague, standings } from '../league';
 import type { Env } from '../index';
 import { forgetEverywhere } from '../names';
+import { BANK_STANDS_SQL } from '../sets/putBack';
 import { NOT_VOID } from '../voids';
 import { gymFromQuery, type GymRow } from './gymParam';
 import { pushPrefsOf } from './push';
@@ -275,7 +276,7 @@ meRoutes.get('/profile', async (c) => {
                 EXISTS (SELECT 1 FROM banners b WHERE b.set_id = e.set_id AND b.user_id = e.user_id AND b.tier = e.tier AND b.is_champion = 1) AS champion,
                 EXISTS (SELECT 1 FROM banners b WHERE b.set_id = e.set_id AND b.user_id = e.user_id) AS recap
          FROM bank_events e JOIN sets s ON s.id = e.set_id JOIN walls w ON w.id = s.wall_id
-         WHERE e.user_id = ? GROUP BY e.set_id, e.tier ORDER BY at DESC, e.set_id, e.tier LIMIT 100`,
+         WHERE e.user_id = ? AND ${BANK_STANDS_SQL} GROUP BY e.set_id, e.tier ORDER BY at DESC, e.set_id, e.tier LIMIT 100`,
       )
       .bind(u.id)
       .all<{ set_id: string; wall: string; gym_id: string; tier: Tier; xp: number; at: number; champion: number; recap: number }>(),

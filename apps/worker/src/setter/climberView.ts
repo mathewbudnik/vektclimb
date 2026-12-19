@@ -89,3 +89,15 @@ export async function hiddenGradeSets(
   const today = localDay(now, timezone);
   return (startedAt, kind) => gradesHidden(kind === 'rope' ? rope : boulder, daysBetween(localDay(startedAt, timezone), today));
 }
+
+/**
+ * For the climber map: the walls with a set planned for today, the gym's own day. Read from the plan each time and stored
+ * nowhere, so "Being set" goes with the plan (published, reset or moved) and with the day.
+ */
+export async function wallsBeingSet(db: D1Database, gymId: string, now: number): Promise<Set<string>> {
+  const { results } = await db
+    .prepare("SELECT s.wall_id, s.set_date, g.timezone FROM setter_sets s JOIN gyms g ON g.id = s.gym_id WHERE s.gym_id = ? AND s.status = 'pending'")
+    .bind(gymId)
+    .all<{ wall_id: string; set_date: number; timezone: string }>();
+  return new Set(results.filter((r) => localDay(r.set_date, r.timezone) === localDay(now, r.timezone)).map((r) => r.wall_id));
+}

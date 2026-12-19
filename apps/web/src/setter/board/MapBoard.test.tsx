@@ -8,7 +8,7 @@ import { NotReadyError } from '../apiPublish';
 import { MapBoard, PILL_MIN_H, chipRoom, chipSize, chipsDrawn, commit, holdsFinished, pinText, pressPublish, publishPillFor, publishAsk, frameOf, newChain, nextSpot, runPair, runTicket, sectionMarks, selectionOn, settleLocal, shownOf, swappableOn, pillFace, ticketFor, wallsText, headLine, type Local } from './MapBoard';
 import { sectionsOf, spotKey, spotsOf, type Spot } from './mapSpots';
 
-vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn(), cancelQueries: vi.fn(), setQueryData: vi.fn(), getQueryData: vi.fn() }) }));
+vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn(), cancelQueries: vi.fn(), setQueryData: vi.fn(), getQueryData: vi.fn() }), useQuery: () => ({ data: undefined }) }));
 // The wall chip's menu and the views read the gym's tags and can open the wall page.
 vi.mock('../apiTags', () => ({ useGymTags: () => ({ data: [] }) }));
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }));
