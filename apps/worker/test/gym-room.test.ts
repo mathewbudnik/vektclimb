@@ -230,6 +230,22 @@ describe('GymRoom.applyAscents', () => {
     expect(ws.sent[0]).toEqual({ type: 'set', event });
     expect((await r.getState()).layers).toEqual([]);
   });
+
+  it('a set put back up (Reset plan) has its holder again, with no replay event and no "took the wall"', async () => {
+    const r = room();
+    await send(r, [asc('1', 'ua', 'a')]);
+    const took = () => (db.prepare('select count(*) as n from layer_events').get() as { n: number }).n;
+    db.exec(`update sets set status = 'archived', ended_at = ${T0} where id = 's1'`);
+    await r.onSetEvent({ type: 'reset', wallId: 'w1', setId: 's1', at: T0 });
+    const before = took();
+    const ws = new FakeSocket();
+    sockets = [ws];
+    db.exec("update sets set status = 'turf', ended_at = null where id = 's1'");
+    await r.onSetEvent({ type: 'restored', wallId: 'w1', setId: 's1', at: T0 });
+    expect((await r.getState()).layers).toMatchObject([{ key: 'w1', holder: { userId: 'ua' } }]);
+    expect(took()).toBe(before);
+    expect(ws.sent.map((m) => m.type)).not.toContain('diff');
+  });
 });
 
 describe('GymRoom: one holder per wall', () => {
