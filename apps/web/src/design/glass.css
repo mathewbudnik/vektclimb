@@ -236,6 +236,10 @@ select,
   box-shadow: var(--gk-menu-lift);
   color: var(--fg);
 }
+/* The rows are drawn once and kept while the box grows round them; without this every frame draws them again. */
+.vekt-glass-menu > div {
+  will-change: transform;
+}
 /* A hairline between rows, inset from both edges. */
 .vekt-glass-sep {
   position: relative;
@@ -304,6 +308,8 @@ select,
 /* ----- sheets (the surface only; design/sheetDetents.ts has the drag maths) ----- */
 .vekt-glass-sheet {
   isolation: isolate;
+  /* Its own layer: the slide moves a picture of it. Without this every frame draws the sheet, and the map under it, again. */
+  will-change: transform;
   background-color: var(--gk-sheet-fill);
   -webkit-backdrop-filter: var(--gk-sheet-blur);
   backdrop-filter: var(--gk-sheet-blur);
