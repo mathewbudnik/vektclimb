@@ -1,7 +1,7 @@
 // The setting day's pieces of work (docs/plan/setting-day.md). Stripping only hides climbs; the wall's set stays open until
 // Publish, so putting them back is exact. Who may change what is `editJob` (shared); this file saves it and moves climbs.
 import { Hono } from 'hono';
-import { editJob, holderOf, JobEditSchema, NewJobSchema, pieceName, sectionsIn, SETTER_STATUS, spotsSet, type GymSlug, type JobDoc, type JobsRead, type JobSpot, type SetterJob } from '@vekt/shared';
+import { editJob, holderOf, isSpotSet, JobEditSchema, NewJobSchema, pieceName, sectionsIn, SETTER_STATUS, spotsSet, type GymSlug, type JobDoc, type JobsRead, type JobSpot, type SetterJob } from '@vekt/shared';
 import type { Env } from '../index';
 import { endSetAndBank, startNewSet } from '../sets/lifecycle';
 import { notifyRoom } from '../sets/fresh';
@@ -191,12 +191,37 @@ jobRoutes.post('/jobs/:id/edit', async (c) => {
   let row = first;
   // Another setter's edit may land between the read and the write: read again and apply this one to that.
   for (let go = 0; go < 12; go++) {
-    if (row.state !== 'open') return fail(c, 409, row.state === 'up' ? 'is_up' : 'put_back');
+    // Up already: a grade or a color can still be put right, and the climb on the map follows.
+    const fix = row.state === 'up' && (e.op === 'set' || e.op === 'swap');
+    if (row.state !== 'open' && !fix) return fail(c, 409, row.state === 'up' ? 'is_up' : 'put_back');
     if (busy(row, Date.now())) return fail(c, 409, 'publishing');
     const done = editJob(docOf(row), e, me.staffId, me.role === 'admin');
     if ('error' in done) return c.json({ error: done.error, holder: await nameOf(db, done.holder) }, 409);
     const doc = JSON.stringify(done.doc);
     if (doc === row.doc_json) return answer(c, gym, me);
+    if (fix) {
+      const was = docOf(row).spots;
+      const changed = done.doc.spots.filter((s, i) => JSON.stringify(s) !== JSON.stringify(was[i]));
+      if (changed.some((s) => !isSpotSet(s))) return fail(c, 409, 'is_up');
+      const at = Date.now();
+      const rows = await Promise.all(changed.map(async (s) => ({ s, ...(await colorHex(db, s.colorId)) })));
+      try {
+        await db.batch([
+          ...turn(db, row, 'up', at, { upAt: row.up_at! }),
+          db.prepare('UPDATE setter_jobs SET doc_json = ? WHERE id = ?').bind(doc, row.id),
+          ...rows.flatMap(({ s, hex, hex2 }) => [
+            db.prepare('UPDATE climbs SET grade_label = ?, grade_numeric = ?, hold_color = ?, hold_color2 = ? WHERE source_id = ? AND removed_at IS NULL').bind(gameGrade(s.grade, null).label, s.grade, hex, hex2 ?? hex, s.id),
+            db.prepare('UPDATE setter_climbs SET grade = ?, color_id = ?, version = version + 1, updated_at = ? WHERE id = ?').bind(s.grade, s.colorId, at, s.id),
+          ]),
+        ]);
+      } catch (err) {
+        if (!isGuard(err)) throw err;
+        row = (await db.prepare(`SELECT ${COLS} FROM setter_jobs WHERE id = ?`).bind(row.id).first<JobRow>())!;
+        continue;
+      }
+      await redraw(c.env, gym, changed.map((s) => s.wallId), at);
+      return answer(c, gym, me);
+    }
     const saved = await db
       .prepare("UPDATE setter_jobs SET doc_json = ?, version = version + 1, updated_at = ?, busy_at = NULL WHERE id = ? AND version = ? AND state = 'open'")
       .bind(doc, Date.now(), row.id, row.version)
@@ -208,11 +233,11 @@ jobRoutes.post('/jobs/:id/edit', async (c) => {
 });
 
 /** Moves a job's state in the same batch as its climbs; the whole batch is dropped if the job moved since it was read. */
-const turn = (db: D1Database, row: JobRow, to: 'open' | 'up' | 'off', at: number, set: { downAt?: number } = {}): D1PreparedStatement[] => [
+const turn = (db: D1Database, row: JobRow, to: 'open' | 'up' | 'off', at: number, set: { downAt?: number; upAt?: number } = {}): D1PreparedStatement[] => [
   ...guard(db, '1 - (SELECT count(*) FROM setter_jobs WHERE id = ? AND version = ? AND state = ?)', row.id, row.version, row.state),
   db
-    .prepare('UPDATE setter_jobs SET state = ?1, version = version + 1, updated_at = ?2, busy_at = NULL, down_at = coalesce(?3, down_at), up_at = CASE WHEN ?1 = \'up\' THEN ?2 ELSE up_at END WHERE id = ?4')
-    .bind(to, at, set.downAt ?? null, row.id),
+    .prepare('UPDATE setter_jobs SET state = ?1, version = version + 1, updated_at = ?2, busy_at = NULL, down_at = coalesce(?3, down_at), up_at = CASE WHEN ?1 = \'up\' THEN coalesce(?5, ?2) ELSE up_at END WHERE id = ?4')
+    .bind(to, at, set.downAt ?? null, row.id, set.upAt ?? null),
 ];
 
 // Put the climbs back (or take an unpublished fill off).

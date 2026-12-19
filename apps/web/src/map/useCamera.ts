@@ -16,7 +16,8 @@ export type CameraHandle = {
   /** Jump to a camera and settle there. */
   set(c: Camera): void;
   /** Ease to a camera, any of whose fields may be left as they are. Instant under reduced motion. */
-  tween(to: Partial<Camera>, opts: { duration: number; ease: gsap.EaseString | gsap.EaseFunction }): gsap.core.Tween;
+  /** `swoop`: pan, zoom and turn as one move that eases back a little on the way, so a long turn stays readable. */
+  tween(to: Partial<Camera>, opts: { duration: number; ease: gsap.EaseString | gsap.EaseFunction; swoop?: boolean }): gsap.core.Tween;
   /** How many pointers (fingers, a mouse button) are down on the map, as far as it knows. */
   held(): number;
   /** Slide the drawing (dx, dy) screen px at once, no tween; it settles once the slides stop. Answers how far it really moved (less at the gym's edge). */
@@ -150,7 +151,7 @@ export function useCamera(options: Options) {
         stop();
         apply(c, true);
       },
-      tween(to, { duration, ease }) {
+      tween(to, { duration, ease, swoop }) {
         stop();
         const start = cam.current;
         const end: Camera = { ...start, ...to };
@@ -183,6 +184,39 @@ export function useCamera(options: Options) {
           return t as unknown as gsap.core.Tween;
         }
         if (to.angle !== undefined) goal.current = end.angle;
+        if (swoop && o.current.screen) {
+          const r = end.k / start.k;
+          const far = (Math.hypot(end.cx - start.cx, end.cy - start.cy) * Math.min(start.k, end.k)) / Math.hypot(...o.current.screen);
+          const level = Math.max(0, 1 - Math.abs(Math.log2(r)) / 1.5);
+          const dip = Math.min(0.45, 0.3 * (Math.abs(end.angle - start.angle) / Math.PI) + 0.3 * Math.min(1, far)) * level;
+          const q = { t: 0 };
+          const s = gsap.to(q, {
+            t: 1,
+            duration,
+            ease,
+            onUpdate: () => {
+              // The zoom grows by the same factor each moment; the pan keeps pace with it, so the target never slides off.
+              const u = Math.abs(r - 1) < 0.02 ? q.t : (1 - r ** -q.t) / (1 - 1 / r);
+              apply(
+                {
+                  cx: start.cx + (end.cx - start.cx) * u,
+                  cy: start.cy + (end.cy - start.cy) * u,
+                  k: start.k * r ** q.t * (1 - dip * Math.sin(Math.PI * q.t) ** 2),
+                  angle: end.angle === start.angle ? start.angle : start.angle + (end.angle - start.angle) * q.t,
+                },
+                false,
+              );
+            },
+            onComplete: () => {
+              tw.current = null;
+              goal.current = null;
+              target.current = null;
+              apply(end, true);
+            },
+          });
+          tw.current = s;
+          return s;
+        }
         const p = { ...start };
         const t = gsap.to(p, {
           cx: end.cx,

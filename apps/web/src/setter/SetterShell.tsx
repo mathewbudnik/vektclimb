@@ -39,6 +39,8 @@ type Props = {
   under?: ReactNode;
   /** A bare screen's controls under the action, top right: one small glass stack of views or tools. */
   side?: ReactNode;
+  /** The setting day: the tabs float over the map; `focus` (a wall is open) puts them and the gym chip away on a phone. */
+  float?: { focus: boolean };
   children: ReactNode;
 };
 
@@ -245,7 +247,7 @@ function useKnownGym(gym: Props['gym'], pathname: string): Props['gym'] {
 
 let preloaded = false;
 
-export function SetterShell({ gym: given, title, back, action, bare = false, under, side, children }: Props) {
+export function SetterShell({ gym: given, title, back, action, bare = false, under, side, float, children }: Props) {
   const me = useSetterMe();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const gym = useKnownGym(given, pathname);
@@ -289,7 +291,7 @@ export function SetterShell({ gym: given, title, back, action, bare = false, und
           // The corners float over the map; only their own controls take taps, so the map between them still pans.
           <header data-corners className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-start justify-between gap-2 px-4 pt-[max(10px,env(safe-area-inset-top))] lg:px-8 lg:pt-4">
             <div className="flex min-w-0 flex-col items-start gap-2 [&>*]:pointer-events-auto">
-              {lead}
+              {!float?.focus && lead}
               {under}
               <div ref={slotRef.under} className="contents" />
             </div>
@@ -317,7 +319,13 @@ export function SetterShell({ gym: given, title, back, action, bare = false, und
           <h1 className={bare ? 'sr-only' : 'type-title px-4 pt-1 pb-3 text-balance lg:px-8'}>{title}</h1>
           {bare ? <CornerSlotsContext.Provider value={slots}>{children}</CornerSlotsContext.Provider> : children}
         </main>
-        <TabBar sections={sections} unread={unread} />
+        {float ? (
+          <div inert={float.focus} className={`absolute inset-x-0 bottom-0 z-30 transition-[translate,opacity] duration-200 motion-reduce:transition-none lg:hidden ${float.focus ? 'pointer-events-none translate-y-full opacity-0' : ''}`}>
+            <TabBar sections={sections} unread={unread} />
+          </div>
+        ) : (
+          <TabBar sections={sections} unread={unread} />
+        )}
       </div>
     </div>
   );

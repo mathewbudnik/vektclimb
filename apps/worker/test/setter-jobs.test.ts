@@ -149,6 +149,19 @@ describe('publishing', () => {
     expect(wallAge()).toBe(OLD);
   });
 
+  it('puts a wrong grade right after it is up, for the setter who set it', async () => {
+    const { id } = await strip(['c2']);
+    await setAll(id, [5]);
+    await post(`/jobs/${id}/publish`);
+    const s = (await job(id)).spots[0]!;
+    expect((await edit(id, { op: 'set', id: s.id, grade: 6 }, kai)).status).toBe(409);
+    expect((await edit(id, { op: 'set', id: s.id, grade: 6 })).status).toBe(200);
+    expect(await grades()).toEqual(['V1', 'V6', 'V3']);
+    expect((await job(id)).state).toBe('up');
+    expect((await edit(id, { op: 'set', id: s.id, grade: null })).status).toBe(409);
+    expect((await edit(id, { op: 'release', section: 0, clear: true })).status).toBe(409);
+  });
+
   it('refuses when nothing is set', async () => {
     const { id } = await strip(['c2']);
     expect(await (await post(`/jobs/${id}/publish`)).json()).toEqual({ error: 'nothing_set' });

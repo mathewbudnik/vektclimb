@@ -82,7 +82,7 @@ export const setterRoutes = <R extends AnyRoute>(root: R) => [
     path: '/setter/$gym/day/$date',
     component: BoardScreen,
     // The map board by default; `?list=1` keeps the list board (finish sheets, Publish day) reachable for now.
-    validateSearch: (search: Record<string, unknown>): { list?: 1 } => (search.list === 1 || search.list === '1' ? { list: 1 } : {}),
+    validateSearch: (search: Record<string, unknown>): { list?: 1; board?: 1 } => ({ ...(String(search.list) === '1' && { list: 1 as const }), ...(String(search.board) === '1' && { board: 1 as const }) }),
   }),
   createRoute({
     getParentRoute: () => root,

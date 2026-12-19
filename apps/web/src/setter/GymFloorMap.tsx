@@ -81,7 +81,7 @@ type Props = {
    */
   nameTag?: (wallId: string) => { node: ReactNode; chars: number; line?: string } | null;
   /** The map board's own layer over the map (its spots), and the boxes on screen the names keep clear of. */
-  layer?: (o: { view: View; angle: number; size: [number, number] }, walls: Stood[]) => { node: ReactNode; taken: Box[] };
+  layer?: (o: MapOverlay, walls: Stood[]) => { node: ReactNode; taken: Box[] };
   /** A tap on the bare map, off every wall and name. */
   onBare?: () => void;
   /** How dark the screen over the walls the map is not about (map-first only; default LIT_SCREEN). */
@@ -93,8 +93,11 @@ type Props = {
   /**
    * The map board: the part of the picked wall to frame when it is picked (plan points along it) and how close at least
    * (px per projected unit), so a long wall opens close enough to read every grade. Default: the whole wall.
+   * `angle`: the turn it reads best at, reached in the same move; `n`: a new number frames it again.
    */
-  wallFocus?: { points: [number, number][]; atLeast: number } | null;
+  wallFocus?: { points: [number, number][]; atLeast: number; angle?: number; n?: number } | null;
+  /** The gym to draw, when the caller holds it (the setting day keeps one copy, so a climb coming down never moves the camera). */
+  climber?: GymPayload;
   /** The map board: the map's pan, once (map-first only). `panBy` answers how far the drawing really moved, px. */
   onReady?: (api: { panBy(dx: number, dy: number): [number, number] }) => void;
   /** The map board: walls lit with the picked wall (the day's other zones in its structure, opened together). */
@@ -576,6 +579,11 @@ export function GymFloorMap(props: Props) {
 }
 
 function SetterGymMap(props: Props & { slug: string }) {
+  if (props.climber) return <MapFirstFloor {...props} climber={props.climber} />;
+  return <ReadGymMap {...props} />;
+}
+
+function ReadGymMap(props: Props & { slug: string }) {
   // The climber map's own query: the same key, so a map already loaded on the climber side is used at once.
   const gym = useQuery({ queryKey: ['gym', props.slug], queryFn: () => fetchGym(props.slug as GymSlug), retry: noRetryIfMissing });
   if (gym.isError) return <PlanFloorMap {...props} />;
@@ -731,11 +739,11 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
     const rect: [number, number, number, number] = wallInset ? [wallInset[0], wallInset[1], size[0] - wallInset[2], size[1] - wallInset[3]] : [28, 64, size[0] - 28, size[1] - 28];
     // A part of the wall is framed as its line of boulders (no height to leave room for), so they sit in the middle; its
     // chips may need the camera nearer than the climber map's closest.
-    if (wall) m.toWalls(part.current ? [{ ...wall, polyline: part.current.points, parts: null, prism: { ...wall.prism, height: 0 } }] : [wall], rect, part.current?.atLeast, { nearer: true });
+    if (wall) m.toWalls(part.current ? [{ ...wall, polyline: part.current.points, parts: null, prism: { ...wall.prism, height: 0 } }] : [wall], rect, part.current?.atLeast, { angle: part.current?.angle, nearer: true });
     else if (about.length) frameAbout();
     else if (before) m.home();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the inset is a constant of the caller's
-  }, [selectedWallId, size, payload, focus]);
+  }, [selectedWallId, size, payload, focus, wallFocus?.n]);
 
   const [away, setAway] = useState(false);
   const moving = useCallback((m: boolean, isAway: boolean) => {
@@ -856,7 +864,7 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
             exit={{ opacity: 0, transition: { duration: reduced ? 0 : 0.1 } }}
             transition={{ duration: reduced ? 0 : 0.25 }}
           >
-            <GlassButton data-control="whole-gym" aria-label="Whole gym" onClick={() => api.current?.home()} className="size-11 text-fg">
+            <GlassButton data-control="whole-gym" aria-label="Whole gym" onClick={() => api.current?.home(part.current?.n !== undefined)} className="size-11 text-fg">
               <RemixIcon name="fit" className="size-[22px]" />
             </GlassButton>
           </motion.div>

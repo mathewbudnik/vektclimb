@@ -34,6 +34,7 @@ export type JobDoc = z.infer<typeof JobDocSchema>;
 
 /** A climb that is down for a job, for drawing it faded and for keeping everyone's place along the wall. */
 export const DownClimbSchema = z.object({ id: z.string(), wallId: z.string(), grade: z.string(), hex: z.string(), pin: z.tuple([z.number(), z.number()]), index: z.number() });
+export type DownClimb = z.infer<typeof DownClimbSchema>;
 export const JobSchema = JobDocSchema.extend({
   id: z.string(),
   state: z.enum(['open', 'up']),
