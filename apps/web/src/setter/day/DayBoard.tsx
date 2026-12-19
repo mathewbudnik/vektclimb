@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { isSpotSet, PER_SECTION, pieceName, type DownClimb, type GymPayload, type GymSlug, type JobEdit, type JobSpot, type NewJob, type SetterColor, type SetterFloor, type SetterJob } from '@vekt/shared';
+import { isSpotSet, PER_SECTION, pieceName, type DownClimb, type GymPayload, type GymSlug, type JobEdit, type JobSpot, type NewJob, type ResetWall, type SetterColor, type SetterFloor, type SetterJob } from '@vekt/shared';
 import { pressFeedback } from '../../design/haptics';
 import { RemixIcon } from '../../design/remixIcons';
 import { ClimbRows } from '../../map/ClimbRows';
@@ -14,6 +14,7 @@ import { holdLook } from '../../map/holdLook';
 import type { LeftClimb } from '../../map/leftClimbs';
 import { liveAttrs, screenOf } from '../../map/liveOverlay';
 import { markWidth, type Placed } from '../../map/rowLayout';
+import { resetWords } from '../board/ResetPlan';
 import { GymFloorMap } from '../GymFloorMap';
 import { boardRows, hiddenFloor, shown as seenOf, squareness, type BoardRows } from './tagRows';
 import { Brackets, OVER_MAP, PLATE_H, bitsOf, layZones, type Section } from './Brackets';
@@ -72,8 +73,12 @@ type Props = {
   boulder: (wallId: string) => boolean;
   /** The climbs as plan points, by id. */
   pins: Map<string, Pt>;
-  /** Plans made the old way, still open: a link to them. */
+  /** Today was planned the old way: a link to that plan. */
   plans: string | null;
+  /** Walls left with an earlier day's plan, or bare: reset from here. */
+  old: ResetWall[];
+  lookOld: () => Promise<ResetWall[]>;
+  resetOld: (walls: ResetWall[]) => Promise<string | null>;
   date: string;
   desktop: boolean;
   onOpen: (open: boolean) => void;
@@ -81,7 +86,7 @@ type Props = {
   onDays?: () => void;
 };
 
-export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans, date, desktop, onOpen, onDays }: Props) {
+export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans, old, lookOld, resetOld, date, desktop, onOpen, onDays }: Props) {
   const reduced = useReducedMotion() ?? false;
   const [marks, setMarks] = useState<Marks>({ a: null, b: null });
   const [wall, setWall] = useState<string | null>(null);
@@ -93,6 +98,8 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
   const [adding, setAdding] = useState<Place | null>(null);
   const [ask, setAsk] = useState<Ask | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  /** Clearing old plans: the walls as they stood when asked, and those the setter left out. */
+  const [clearing, setClearing] = useState<{ walls: ResetWall[]; not: Set<string>; busy?: boolean } | null>(null);
   const [acts, setActs] = useState<Act[]>([]);
   const [far, setFar] = useState(true);
   const glides = useRef(0);
@@ -119,7 +126,14 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
   const hexOf = useMemo(() => new Map(colors.map((c) => [c.id, c.hex])), [colors]);
 
   // ----- the gym: one copy for the map, so a climb coming down never moves the camera -----
-  const [climber] = useState(gym);
+  const [climber, setClimber] = useState(gym);
+  /** Old climbs went back up on a bare wall: the map takes the gym's next read, so the wall stands full again. */
+  const refill = useRef(0);
+  useEffect(() => {
+    if (!refill.current || gymAt <= refill.current) return;
+    refill.current = 0;
+    setClimber(gym);
+  }, [gym, gymAt]);
   const mapFloor = useMemo(() => floor, [floor.walls.map((w) => `${w.id}${w.setDate}`).join()]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Climbs put back a moment ago, until the gym's next read has them again. */
   const lag = useRef(new Map<string, { c: DownClimb; at: number }>());
@@ -361,7 +375,36 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
   };
   const tapWall = (raw: string) => {
     const id = raw.replace(/^name:/, '');
+    if (clearing) {
+      const w = clearing.walls.find((x) => x.wallId === id);
+      if (!w || clearing.busy) return;
+      if (!w.allowed) return setNote('A head setter has to reset that one');
+      const not = new Set(clearing.not);
+      if (!not.delete(id)) not.add(id);
+      return setClearing({ ...clearing, not });
+    }
     return id === wall && !far ? bare(id) : go(id);
+  };
+
+  // ----- plans left from an earlier day -----
+  const askOld = async () => {
+    try {
+      const walls = await lookOld();
+      if (walls.length) setClearing({ walls, not: new Set(walls.filter((w) => !w.allowed).map((w) => w.wallId)) });
+      else setNote('Someone reset those already');
+    } catch {
+      setNote('That didn’t go through. Try again.');
+    }
+  };
+  const toClear = clearing ? clearing.walls.filter((w) => !clearing.not.has(w.wallId)) : [];
+  const clearOld = async () => {
+    if (!clearing || clearing.busy) return;
+    setClearing({ ...clearing, busy: true });
+    if (toClear.some((w) => w.restore)) refill.current = Date.now();
+    const why = await resetOld(toClear);
+    if (why) refill.current = 0;
+    setClearing(null);
+    setNote(why ?? (toClear.length === 1 ? `${toClear[0]!.name} reset` : `${toClear.length} walls reset`));
   };
 
   // ----- acts -----
@@ -553,13 +596,17 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
   // ----- words: where you are, and the way back, always in the same place -----
   const sum = (l: SetterJob[], f: (j: SetterJob) => number) => l.reduce((s, j) => s + f(j), 0);
   const upNow = sum(jobs.filter((j) => j.state === 'up'), doneOf);
-  const whole = (far || !wall) && !marks.a && !sel && !ask && !adding && !takenBy;
+  const whole = (far || !wall) && !marks.a && !sel && !ask && !adding && !takenBy && !clearing;
   useEffect(() => onOpen(!whole), [whole, onOpen]);
   let status: string;
   let hint: string | null = null;
   let link: { text: string; on: () => void } | null = null;
   if (!data) status = failed ? 'The day didn’t load' : '';
-  else if (marks.a) {
+  else if (clearing) {
+    status = `${clearing.walls.length} old ${clearing.walls.length === 1 ? 'plan' : 'plans'}`;
+    hint = clearing.walls.length > 1 ? 'Tap a wall to leave it out' : null;
+    link = { text: 'Cancel', on: () => setClearing(null) };
+  } else if (marks.a) {
     status = marks.b ? `${climbs(stretch.length)} marked` : 'Now tap the last one';
     if (!marks.b) hint = 'Or tap it again for just one';
     const was = marks;
@@ -669,7 +716,21 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
   else if (job?.state === 'up')
     bar = { key: 'again', node: main('Next area', () => (calm(), setCur(null), root.current?.querySelector<HTMLElement>('[data-control="whole-gym"]')?.click(), setWall(null)), false) };
   // A question waits over whatever else is open.
-  if (ask && job && ask.job === job.id)
+  if (clearing) {
+    const { ask: question, says, back } = resetWords(toClear);
+    bar = {
+      key: 'old',
+      node: (
+        <div className="flex flex-col items-center gap-3">
+          <span className="max-w-[340px] rounded-[22px] px-4 py-3 text-center text-[14px] leading-snug font-medium" style={{ background: '#1C1C20' }}>
+            {toClear.length > 0 && <span className="mb-1 block text-[15px] font-semibold">{question}</span>}
+            {toClear.length ? `${says}${back ? ' Climbers keep their sends.' : ''}` : clearing.walls.some((w) => w.allowed) ? 'Tap a wall to reset it' : 'A head setter has to reset these'}
+          </span>
+          {toClear.length > 0 && main(clearing.busy ? 'Resetting…' : toClear.length === 1 ? `Reset ${toClear[0]!.name}` : `Reset ${toClear.length} walls`, () => void clearOld())}
+        </div>
+      ),
+    };
+  } else if (ask && job && ask.job === job.id)
     bar = {
       key: 'ask',
       node:
@@ -697,7 +758,12 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
         label={(_w, g) => (g === null ? 'V?' : `V${g}`)}
         nameOf={(n) => pieceName(slug as GymSlug, n)}
         // Where each open wall stands, in place of its date.
+        picked={clearing ? new Set(toClear.map((w) => w.wallId)) : undefined}
         whoOf={(id) => {
+          if (clearing) {
+            const w = clearing.walls.find((x) => x.wallId === id);
+            return w ? (clearing.not.has(id) ? 'Left as is' : w.restore ? 'No climbs up' : `Planned ${new Date(`${w.date!}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' })}`) : null;
+          }
           const l = open.filter((j) => wallsFor(j).includes(id));
           if (!l.length || (!far && wall)) return null;
           const of = l.flatMap((j) => j.spots.filter((s) => s.wallId === id));
@@ -714,7 +780,7 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
         cornerTop={12}
         className="h-full"
       />
-      {acts.length > 0 && (
+      {acts.length > 0 && !clearing && (
         <button type="button" data-undo aria-label={`Undo ${acts.at(-1)!.text}`} onClick={undo} className="vekt-press absolute z-20 grid size-[44px] place-items-center rounded-full" style={{ top: 'calc(12px + env(safe-area-inset-top))', background: SOLID, color: INK, right: whole && !onDays ? 12 : 64 }}>
           <RemixIcon name="arrowGoBack" className="size-[20px]" />
         </button>
@@ -730,6 +796,11 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
         {link && (
           <button type="button" data-back onClick={link.on} className="vekt-press pointer-events-auto -ml-2 flex h-[44px] items-center text-[14px] font-medium" style={{ color: PINK, textShadow: 'none' }}>
             <span className="rounded-full px-3 py-[7px]" style={{ background: SOLID }}>{link.text}</span>
+          </button>
+        )}
+        {whole && !plans && old.length > 0 && (
+          <button type="button" data-back data-old-plans onClick={() => void askOld()} className="vekt-press pointer-events-auto -ml-2 flex h-[44px] items-center text-[14px] font-medium" style={{ color: PINK, textShadow: 'none' }}>
+            <span className="rounded-full px-3 py-[7px]" style={{ background: SOLID }}>{`${old.length} old ${old.length === 1 ? 'plan' : 'plans'} to reset`}</span>
           </button>
         )}
         {whole && plans && (
