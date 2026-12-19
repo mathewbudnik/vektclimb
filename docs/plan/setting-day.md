@@ -32,8 +32,11 @@ always did. Publishing a cut-off publish again finishes it. Boulders with no gra
 **Put back after a take-back that had opened a new set** closes the empty new set, reopens the old one and takes back what
 its end paid (`sets/putBack.ts`).
 
-**A boulder's place** is a distance along the climbing face (0 to 1) and a point on the floor plan, both from the screen that
-draws them. The climber map orders a wall by those points, so the point is put between the neighbors that stayed up.
+**A boulder's place** is its wall, a point on the floor plan and an `order` on the scale the wall's climbs already use
+(`spatial_index`): 4.5 stands between climbs 4 and 5. Nothing already up is renumbered.
+
+**After publishing** a wrong grade or color can still be fixed: `set` and `swap` edits are allowed on an `up` job and correct
+the live climb.
 
 Old paths are left alone: the pending-set board, the gym page's strip, Reset plan.
 
@@ -50,7 +53,13 @@ Ported from the mock-up: brackets along the wall, tags round corners, one smooth
 the red "has this section" bar, undo for your last ten steps. It opens on today; other dates keep the old board, and
 `?board=1` opens the old board today until the new one has run a real day.
 
-## Order
+Publishing while someone still has boulders to set asks first, and undo asks before it takes off others' work. Changes made
+with no signal are kept on the phone, through a reload, for 12 hours.
 
-1. Server with tests. 2. Map: camera, rows, Lime. 3. One wall start to finish in the app. 4. Several walls, spot fill, undo,
-4 pm. 5. Two phones. 6. A full day at 390 px and on desktop. Merge, remote migration and deploy each wait for the owner.
+Plans left from an earlier day are reset on this map: the link lights their walls, a tap leaves one out, one button resets
+the rest (`board/ResetPlan.ts`, same server route as before).
+
+## Where it stands (2026-12-19)
+
+Built, and on the staging site with migration 0081. Before live: the owner's yes for the migration and the deploy, a day on a
+real phone, and tag printing tested.
