@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { OUT, alongLines, halfSize, placeCounts, polyHitsBox } from './countPlacement';
-import { labelled, withClimbs } from './ZoneEdges';
+import { labelText, labelled, withClimbs } from './ZoneEdges';
 import type { Box, Pt } from './model';
 
 const z = (wallId: string, count: number) => ({ e: { wallId, count } });
@@ -15,6 +15,15 @@ describe('zone counts', () => {
     const zones = [z('b', 3), z('r', 0), z('c', 9)];
     expect(labelled(zones, new Set(['r']), false).map((x) => x.e.wallId)).toEqual(['r']);
     expect(labelled(zones, new Set(['r']), true).map((x) => x.e.wallId)).toEqual(['r', 'b', 'c']);
+  });
+
+  it('a zone being set says so from the opening view, with its climbs once the counts are on', () => {
+    const e = { count: 12, wallId: 's' };
+    const [reset, set] = [new Set<string>(['r']), new Set<string>(['s'])];
+    expect(labelText(e, reset, set, false)).toEqual(['Being set']);
+    expect(labelText(e, reset, set, true)).toEqual(['12 climbs', 'Being set']);
+    expect(labelText({ ...e, wallId: 'b' }, reset, set, true)).toEqual(['12 climbs']);
+    expect(labelText({ count: 0, wallId: 'r' }, reset, set, true)).toEqual(['Being reset']);
   });
 });
 

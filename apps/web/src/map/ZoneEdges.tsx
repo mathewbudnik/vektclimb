@@ -8,7 +8,7 @@ import type { MapOverlay } from './GymMap';
 import { placeCounts, type Zone } from './countPlacement';
 import { toScreen, type Box, type Pt } from './model';
 import { zoneEdges, type ZoneEdge } from './zoneEdgeGeometry';
-import { RESET, climbsText } from './zoneText';
+import { BEING_SET, RESET, climbsText } from './zoneText';
 import { liveAttrs, planAt3 } from './liveOverlay';
 
 // A halo in the page colour, so a count reads over the wall's print on either page.
@@ -16,13 +16,17 @@ const HALO = '0 0 3px var(--bg), 0 0 3px var(--bg), 0 1px 5px var(--bg)';
 /** Zones with climbs, in the payload's order: where two counts would touch, the first keeps its number (as the lab's R5 does). */
 export const withClimbs = <T extends { e: { count: number } }>(zones: T[]): T[] => zones.filter(({ e }) => e.count > 0);
 /**
- * The zones that get a label: those being reset (from the opening view, so a grey wall never stands unexplained), then, once
- * `counts` is on, those with climbs. The reset ones go first and keep their spot where two would touch.
+ * The zones that get a label: those being reset or set (`noted`; from the opening view, so a grey wall never stands
+ * unexplained), then, once `counts` is on, those with climbs. The noted ones go first and keep their spot where two would touch.
  */
-export const labelled = <T extends { e: { count: number; wallId: string } }>(zones: T[], reset: ReadonlySet<string>, counts: boolean): T[] => [
-  ...zones.filter(({ e }) => reset.has(e.wallId)),
-  ...(counts ? withClimbs(zones.filter(({ e }) => !reset.has(e.wallId))) : []),
+export const labelled = <T extends { e: { count: number; wallId: string } }>(zones: T[], noted: ReadonlySet<string>, counts: boolean): T[] => [
+  ...zones.filter(({ e }) => noted.has(e.wallId)),
+  ...(counts ? withClimbs(zones.filter(({ e }) => !noted.has(e.wallId))) : []),
 ];
+
+/** A label's parts: "Being reset", or the climbs (once `counts` is on) and "Being set" for a zone planned for today. */
+export const labelText = (e: { count: number; wallId: string }, reset: ReadonlySet<string>, beingSet: ReadonlySet<string>, counts: boolean): string[] =>
+  reset.has(e.wallId) ? [RESET] : [...(counts ? [climbsText(e.count)] : []), ...(beingSet.has(e.wallId) ? [BEING_SET] : [])];
 
 /** `names`: the wall names' boxes, which a count keeps clear of (countPlacement.ts). `counts` off: the coloured tops only (the opening view). `focus`: the tapped zone; the other labels dim. */
 export function ZoneEdges({ payload, overlay, names = [], counts = true, focus = null }: { payload: GymPayload; overlay: MapOverlay; names?: Box[]; counts?: boolean; focus?: string | null }) {
@@ -32,6 +36,7 @@ export function ZoneEdges({ payload, overlay, names = [], counts = true, focus =
   const zoneOf = useMemo(() => new Map(payload.walls.flatMap((w) => (w.regionId ? [[w.id, w.regionId] as const] : []))), [payload]);
   const floorOf = useMemo(() => new Map(payload.walls.flatMap((w) => (w.zone ? [[w.id, w.zone] as const] : []))), [payload]);
   const reset = useMemo(() => new Set(payload.walls.filter((w) => w.setStatus === 'stripped').map((w) => w.id)), [payload]);
+  const beingSet = useMemo(() => new Set(payload.walls.filter((w) => w.beingSet).map((w) => w.id)), [payload]);
   // Where each count sits (countPlacement.ts): beside its zone's top edge, clear of every wall top, name and other count.
   // While the map moves they keep this layout, moved with the camera (map/liveOverlay.ts).
   const tags = useMemo(() => {
@@ -44,26 +49,32 @@ export function ZoneEdges({ payload, overlay, names = [], counts = true, focus =
       const z = floorOf.get(e.wallId);
       return z ? { fill: z.map(([x, y]) => sc([x, y, e.mid[2]])) } : {};
     };
-    const zones = labelled(edges.map((e) => ({ e })), reset, counts).map(({ e }): Zone & { e: ZoneEdge } => ({ e, id: e.wallId, text: reset.has(e.wallId) ? RESET : climbsText(e.count), lines: e.lines.map((l) => l.map(sc)), ...fillOf(e) }));
+    const zones = labelled(edges.map((e) => ({ e })), new Set([...reset, ...beingSet]), counts).map(({ e }): Zone & { e: ZoneEdge } => ({ e, id: e.wallId, text: labelText(e, reset, beingSet, counts).join(' · '), lines: e.lines.map((l) => l.map(sc)), ...fillOf(e) }));
     const caps = painted.flatMap((p) => p.faces.filter((f) => f.cap && !f.hidden).map((f) => f.pts.map(([x, y]): Pt => [x * view.k + view.x, y * view.k + view.y])));
     const sides = painted.flatMap((p) => p.faces.filter((f) => !f.cap && !f.hidden).map((f) => ({ id: p.wall.id, pts: f.pts.map(([x, y]): Pt => [x * view.k + view.x, y * view.k + view.y]) })));
     // The top bar and the dock (the names keep out of them too, WallNames.tsx) are not for counts either.
     const placed = placeCounts(zones, caps, [...names, [0, 0, size[0], 88], [0, size[1] - 96, size[0], size[1]]], size, sides);
     return zones.flatMap((z) => (placed.has(z.id) ? [{ e: z.e, at: placed.get(z.id)! }] : []));
-  }, [edges, floorOf, reset, view, angle, level, painted, names, size, counts]);
+  }, [edges, floorOf, reset, beingSet, view, angle, level, painted, names, size, counts]);
   return (
     <div data-zone-edges={level}>
       {tags.map(({ e, at }) => (
         <div
           key={e.wallId}
           {...liveAttrs(planAt3({ view, angle }, at, e.mid[2]), `c:${e.wallId}`)}
-          // A zone being reset says so, quietly, in the muted text colour: no count, nothing that reads as an error.
-          {...(reset.has(e.wallId) ? { 'data-zone-reset': e.wallId } : { 'data-zone-count': e.wallId })}
+          // A zone being reset or set says so, quietly, in the muted text colour: nothing that reads as an error.
+          {...(reset.has(e.wallId) ? { 'data-zone-reset': e.wallId } : counts ? { 'data-zone-count': e.wallId } : {})}
+          {...(beingSet.has(e.wallId) ? { 'data-zone-being-set': e.wallId } : {})}
           aria-hidden="true"
           className="absolute -translate-x-1/2 -translate-y-1/2 text-[12px] leading-none font-semibold whitespace-nowrap tabular-nums"
           style={{ left: at[0], top: at[1], color: reset.has(e.wallId) ? 'var(--fg-muted)' : e.colour, textShadow: HALO, opacity: focus && e.wallId !== focus ? 0.35 : 1, transition: 'opacity 200ms' }}
         >
-          {reset.has(e.wallId) ? RESET : climbsText(e.count)}
+          {labelText(e, reset, beingSet, counts).map((t, i) => (
+            <span key={t} style={t === BEING_SET ? { color: 'var(--fg-muted)' } : undefined}>
+              {i > 0 && ' · '}
+              {t}
+            </span>
+          ))}
           {zoneOf.get(e.wallId) && <span data-zoom-wall={e.wallId} data-count-zone={zoneOf.get(e.wallId)} className="pointer-events-auto absolute -inset-3.5 cursor-pointer" />}
         </div>
       ))}

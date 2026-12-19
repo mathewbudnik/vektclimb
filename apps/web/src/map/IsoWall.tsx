@@ -5,6 +5,7 @@ import { memo, useEffect, useRef } from 'react';
 import type { Face } from '@vekt/geometry';
 import { densityToLevel, type Ink } from '../design/patterns';
 import { graded, layerMood, mutedOpacity, restOpacity } from './model';
+import { BEING_SET } from './zoneText';
 import { IndividualFace, PrintFace, PrintTop, blendAxis, blendId, faceStyle, facesRight, individualInks, inkFor, type MapView, type Viewer } from './print';
 import { twinNumbers } from './twins';
 import { PAINT_EDGE, faceShapes, shapePoints, type WallPaint } from './wallColours';
@@ -203,7 +204,7 @@ export const IsoWall = memo(function IsoWall({ wall, faces, viewer, climbs, laye
       {...(base && {
         role: 'button',
         tabIndex: 0,
-        'aria-label': `${wall.name}, ${live} ${live === 1 ? 'climb' : 'climbs'}${wall.setStatus === 'turf' && layer ? `, ${Math.round(layer.heldPct * 100)}% ${layerMood(layer).toLowerCase()}` : ''}`,
+        'aria-label': `${wall.name}, ${live} ${live === 1 ? 'climb' : 'climbs'}${wall.beingSet ? `, ${BEING_SET.toLowerCase()}` : ''}${wall.setStatus === 'turf' && layer ? `, ${Math.round(layer.heldPct * 100)}% ${layerMood(layer).toLowerCase()}` : ''}`,
       })}
       className={base ? 'map-wall' : undefined}
     >

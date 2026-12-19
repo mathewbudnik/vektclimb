@@ -5,6 +5,7 @@ import { climbFlag, holdLine } from './bountyCopy';
 import { sectionName } from './areaName';
 import { OfflineNotice, OfflineSlot } from './OfflineNotice';
 import type { Box } from './model';
+import { BEING_SET } from './zoneText';
 import { readableInk, type MapView, type Viewer } from './print';
 import { crewHeader, sectionInk } from './crewMapView';
 import { PANEL_W, useWide } from './WallSheet';
@@ -556,7 +557,7 @@ function AreaView({ territory, sides, viewer, walls, climbs = [], shownClimbs = 
           const holder = layer?.holder;
           const mine = holder && (holder.userId === viewer.userId || viewer.crewUserIds.has(holder.userId));
           const name = holder ? (viewer.userId !== null && holder.userId === viewer.userId ? 'You' : nameFor(holder.userId, holder.displayName).trim() || 'Someone') : null;
-          const status = w.setStatus === 'fresh' ? 'Fresh set' : w.setStatus === 'stripped' ? 'Stripped' : null;
+          const status = w.beingSet ? BEING_SET : w.setStatus === 'fresh' ? 'Fresh set' : w.setStatus === 'stripped' ? 'Stripped' : null;
           return (
             <Enter as="li" reduced={reduced} key={w.id} className="border-t border-hair">
               <button type="button" data-area-wall={w.id} onClick={() => onWall(w.id)} className="vekt-press flex min-h-[52px] w-full flex-col justify-center py-2 text-left">
