@@ -19,11 +19,11 @@ const LAYERS = [
 ];
 const TERRITORY = { territory: [{ areas: [], gym: { holder: null, counts: {}, endsAt: Date.now() + 1e9 } }], sides: {}, timeZone: 'America/Chicago' };
 
-async function open(page: Page, o: { game?: boolean; signedIn?: boolean } = {}) {
-  const { game = true, signedIn = true } = o;
+async function open(page: Page, o: { game?: boolean; signedIn?: boolean; layers?: object[] } = {}) {
+  const { game = true, signedIn = true, layers = LAYERS } = o;
   await page.addInitScript(() => localStorage.setItem('vekt.pushAsk', JSON.stringify({ notNow: 0, lastAt: 0, done: true })));
   await page.route('**/api/gyms/sst', (r) => json(r, { ...gym, gym: { ...gym.gym, game } }));
-  await page.route('**/api/gyms/sst/state', (r) => json(r, { layers: LAYERS, asOf: Date.now(), ...TERRITORY }));
+  await page.route('**/api/gyms/sst/state', (r) => json(r, { layers, asOf: Date.now(), ...TERRITORY }));
   await page.route('**/api/me?gym=*', (r) => (signedIn ? json(r, ME) : json(r, { error: 'unauthorized' }, 401)));
   await page.route('**/api/me/sent?*', (r) => json(r, { climbIds: [], flashedIds: [] }));
   await page.goto('/?mapfirst=1');
@@ -63,7 +63,7 @@ test('the bar: you first, a game character says so; names go, a tap brings them 
   await open(page);
   const freeArch = await top(page, ARCH).getAttribute('stroke');
   await territory(page);
-  await expect(page.locator('[data-share-name]')).toHaveText([/You\s*4%/, /Ana\s*12%/, /Rook \(game character\)\s*4%/]);
+  await expect(page.locator('[data-share-name]')).toHaveText([/You\s*4%/, /Ana\s*12%/, /Rook \(game\)\s*4%/]);
   await expect(page.locator('[data-share]')).toHaveCount(3);
   const box = (await bar(page).boundingBox())!;
   expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
@@ -89,6 +89,23 @@ test('close in the bar goes, and the button at the top has the wall’s score; t
   await page.locator('[data-control="back"]').click();
   await expect(bar(page)).toHaveCSS('opacity', '1');
   await expect(bar(page)).toHaveAttribute('data-names', 'true');
+});
+
+test('every held wall a game character’s: three names on one line, and the top button clear of the others', async ({ page }) => {
+  const who = ['Pebble', 'Marlow', 'Vesper'].map((n) => ({ userId: `char-${n}`, displayName: n, ink: 'teal', character: true }));
+  await open(page, { layers: ['sst-w4497', 'sst-w4492', 'sst-w4488'].map((id, i) => held(id, who[i]!, [{ ...who[i]!, live: 1240 }, { ...ME_ON, live: 1110 }])) });
+  await territory(page);
+  const names = page.locator('[data-share-name]');
+  await expect(names).toHaveText([/You\s*0%/, /\(game\)\s*4%/, /\(game\)\s*4%/]);
+  const boxes = await names.evaluateAll((els) => els.map((e) => ({ y: e.getBoundingClientRect().y, cut: [...e.querySelectorAll('span')].some((s) => s.scrollWidth > s.clientWidth) })));
+  expect(new Set(boxes.map((b) => b.y)).size).toBe(1);
+  expect(boxes.some((b) => b.cut)).toBe(false);
+  await page.goto('/?mapfirst=1&wall=sst-w4492');
+  await waitForMapReady(page);
+  await territory(page);
+  await expect(page.locator('[data-wall-score]')).toHaveText(/Marlow \(game\) 1240\s*You 1110/);
+  const place = (await page.locator('[data-control="place"]').boundingBox())!;
+  expect(place.x + place.width).toBeLessThan((await page.locator('[data-control="back"]').boundingBox())!.x);
 });
 
 test('signed out: the bar has no you', async ({ page }) => {

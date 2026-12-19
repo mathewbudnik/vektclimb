@@ -36,9 +36,9 @@ describe('shares of the gym', () => {
     expect(s.people.map((p) => [p.name, p.walls])).toEqual([['Ana', 1]]);
     expect(s.free).toBe(3);
   });
-  it('keeps the whole name, so a game character always says it is one', () => {
+  it('a game character always says it is one, in the short form', () => {
     const s = shares([layer('w1', { ...ana, displayName: 'Rook (game character)' })], walls, eyes({ me: null }));
-    expect(s.people[0]!.name).toBe('Rook (game character)');
+    expect(s.people[0]!.name).toBe('Rook (game)');
   });
 });
 

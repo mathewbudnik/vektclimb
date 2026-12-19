@@ -6,7 +6,7 @@ import { defaultInk, HIDDEN_GREY, inkHex, type InkId, type LayerStateDTO } from 
 type Who = { userId: string; displayName: string; ink?: InkId | null };
 /** `me`: the viewer, in their own ink (not the indigo the older map prints you in). `hiddenIds`: who they reported. `nameFor`: safety/useNameFor. */
 export type Eyes = { me: { id: string; ink: InkId | null } | null; hiddenIds: ReadonlySet<string>; nameFor: (userId: string, shown: string) => string };
-/** Someone as the Territory layer prints them. */
+/** Someone as the Territory layer prints them; a game character is always marked, in the short form so three names fit one line. */
 export type Person = { id: string; name: string; hex: string; own: boolean };
 export type Share = Person & { walls: number };
 export type Shares = { people: Share[]; free: number; total: number };
@@ -15,7 +15,7 @@ const personOf = (w: Who, eyes: Eyes): Person => {
   const own = w.userId === eyes.me?.id;
   if (own) return { id: w.userId, name: 'You', hex: inkHex(eyes.me!.ink ?? defaultInk(w.userId)), own };
   const hidden = w.ink === null || eyes.hiddenIds.has(w.userId);
-  return { id: w.userId, name: eyes.nameFor(w.userId, w.displayName), hex: hidden ? HIDDEN_GREY : inkHex(w.ink ?? defaultInk(w.userId)), own };
+  return { id: w.userId, name: eyes.nameFor(w.userId, w.displayName).replace(' (game character)', ' (game)'), hex: hidden ? HIDDEN_GREY : inkHex(w.ink ?? defaultInk(w.userId)), own };
 };
 
 const held = (layers: readonly LayerStateDTO[], wallIds: ReadonlySet<string>) => layers.filter((l) => l.unitKind === 'wall' && l.holder !== null && wallIds.has(l.unit));

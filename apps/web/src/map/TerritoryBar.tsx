@@ -37,7 +37,7 @@ export function TerritoryBar({ shares, show, picked, onPick }: { shares: Shares;
           {free > 0 && <i data-share-open style={{ flexGrow: free, flexBasis: 0, background: '#3A3A40', transition: GROW }} />}
         </span>
       </button>
-      <div inert={!names} className="relative mt-1 flex flex-wrap gap-x-3.5 tabular-nums" style={{ opacity: names ? 1 : 0, transition: 'opacity 400ms' }}>
+      <div inert={!names} className="relative mt-1 flex w-[min(350px,calc(100vw-40px))] gap-x-3.5 tabular-nums" style={{ opacity: names ? 1 : 0, transition: 'opacity 400ms' }}>
         {people.filter((p, i) => i < NAMED || p.id === picked).map((p) => (
           <button
             key={p.id}
@@ -45,7 +45,7 @@ export function TerritoryBar({ shares, show, picked, onPick }: { shares: Shares;
             data-share-name={p.id}
             aria-pressed={picked === p.id}
             onClick={() => onPick(picked === p.id ? null : p.id)}
-            className={`flex h-8 max-w-full cursor-pointer items-center gap-1.5 whitespace-nowrap ${p.own ? 'font-semibold text-fg' : ''}`}
+            className={`flex h-8 min-w-0 cursor-pointer items-center gap-1.5 whitespace-nowrap ${p.own ? 'shrink-0 font-semibold text-fg' : ''}`}
             style={{ opacity: picked && picked !== p.id ? 0.4 : 1 }}
           >
             <i aria-hidden="true" className="size-[7px] shrink-0 rounded-full" style={{ background: p.hex }} />

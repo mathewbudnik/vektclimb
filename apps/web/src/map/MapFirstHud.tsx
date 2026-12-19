@@ -105,8 +105,8 @@ export function MapFirstHud({
             {place.score.length > 0 && (
               <span data-wall-score className="flex gap-2.5 text-[12px] tabular-nums">
                 {place.score.map((x) => (
-                  <span key={x.id} style={{ color: readableInk(x.hex) }}>
-                    {x.name} {x.points}
+                  <span key={x.id} className="flex gap-1" style={{ color: readableInk(x.hex) }}>
+                    <span className="max-w-[130px] truncate">{x.name}</span> {x.points}
                   </span>
                 ))}
               </span>
