@@ -75,8 +75,8 @@ describe('springEase', async () => {
     const peak = Math.max(...Array.from({ length: 100 }, (_, i) => springEase(i / 100)));
     expect(peak).toBeLessThan(1.005);
     expect(Math.abs(springEase(0.99) - 1)).toBeLessThan(0.01);
-    // Owner 2026-12-19: "instant, really snappy". Most of the way there in its first tenth of a second.
-    expect(springEase(0.1 / SPRING_S)).toBeGreaterThan(0.7);
+    // Owner 2026-12-19: "soft but smooth and responsive". More than half way in its first tenth of a second.
+    expect(springEase(0.1 / SPRING_S)).toBeGreaterThan(0.55);
   });
   it('matches the --spring samples in tokens.css', () => {
     const css = readFileSync(new URL('../styles/tokens.css', import.meta.url), 'utf8');

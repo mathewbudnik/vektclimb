@@ -25,7 +25,7 @@ const ROW = 44;
 const GROUP_GAP = 9;
 const PAD = 5;
 const EDGE = 10;
-const MORPH: Spring = { stiffness: 900, damping: 56 };
+const MORPH: Spring = { stiffness: 525, damping: 42 };
 
 export const boxOf = (el: Element): Box => {
   const r = el.getBoundingClientRect();

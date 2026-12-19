@@ -22,7 +22,7 @@ import '../design/glass.css';
 const W = 256;
 const H = 152;
 const EDGE = 12;
-const MORPH: Spring = { stiffness: 900, damping: 56 };
+const MORPH: Spring = { stiffness: 525, damping: 42 };
 
 /** Where the card sits: over the label when there is room, else under it; kept 12 px inside the window. */
 export function cardPlace(anchor: { left: number; top: number; width: number; height: number }, height: number, vw: number, vh: number) {

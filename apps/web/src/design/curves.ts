@@ -4,8 +4,8 @@
 // whatsoever"). A plain curve on a transform or an opacity is played by the compositor on every version. Anything a finger
 // can turn round mid-flight still uses springTo and usePaint (design/interruptible.ts).
 
-/** The house spring (600/45, design/spring.ts), within 1 % of it all the way. */
-export const HOUSE_CURVE = { type: 'tween', duration: 0.26, ease: [0.227, 0.137, 0.192, 1.05] } as const;
+/** The house spring (350/34, design/spring.ts), within 1 % of it all the way. */
+export const HOUSE_CURVE = { type: 'tween', duration: 0.34, ease: [0.228, 0.15, 0.192, 1.051] } as const;
 
 /** Goes past its size and settles: a tick or a star that lands. */
 export const POP_CURVE = { type: 'tween', duration: 0.3, ease: [0.34, 1.56, 0.64, 1] } as const;

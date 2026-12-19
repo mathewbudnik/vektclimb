@@ -89,8 +89,8 @@ import './sheet.css';
 
 export type { Detent };
 
-/** A sheet coming up, going down or snapping to a height: the house spring (design/spring.ts), about 260 ms with no bounce
- * (owner 2026-12-19: "instant, really snappy"; it was 200 / 26, about 450 ms, from 2026-12-16). */
+/** A sheet coming up, going down or snapping to a height: the house spring (design/spring.ts), about 340 ms with no bounce
+ * (owner 2026-12-19: "soft but smooth and responsive"; it was 200 / 26, about 450 ms, from 2026-12-16). */
 const SHEET = HOUSE_SPRING;
 
 // ----- glass tile: a control with the kit's press -----

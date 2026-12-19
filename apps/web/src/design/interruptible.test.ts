@@ -34,8 +34,8 @@ describe('springAt', () => {
     });
   }
 
-  it('the house spring is still for the eye by about 260 ms', () => {
-    expect(Math.abs(springAt(-1, 0, 0.26, HOUSE_SPRING).d)).toBeLessThan(0.02);
+  it('the house spring is still for the eye by about 340 ms', () => {
+    expect(Math.abs(springAt(-1, 0, 0.34, HOUSE_SPRING).d)).toBeLessThan(0.02);
   });
 });
 

@@ -2,7 +2,7 @@
 // moves to a height or expands can be sent somewhere else mid-flight, and turns round from where it is, at the speed it
 // has, without finishing first.
 //
-// SpringTrack is the house spring (k 600, c 45, design/spring.ts) solved exactly from any position and speed, so a new
+// SpringTrack is the house spring (k 350, c 34, design/spring.ts) solved exactly from any position and speed, so a new
 // target picks up the old motion with nothing lost. springTo drives a motion value with it; a second call on the same
 // value retargets the running spring. usePresenceSpring is open/close progress for anything rendered in AnimatePresence.
 // usePaint draws a value onto an element. While springTo moves the value, the whole move is handed to the browser as one
@@ -15,8 +15,8 @@ import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 
 export type Spring = { stiffness: number; damping: number; mass?: number };
 
-/** The house spring: about 260 ms, no visible overshoot (DESIGN.md, Motion). */
-export const HOUSE_SPRING: Spring = { stiffness: 600, damping: 45 };
+/** The house spring: about 340 ms, no visible overshoot (DESIGN.md, Motion). */
+export const HOUSE_SPRING: Spring = { stiffness: 350, damping: 34 };
 
 /** Displacement from the target and speed after `t` seconds, from displacement `d0` and speed `v0` (units per s). */
 export function springAt(d0: number, v0: number, t: number, { stiffness: k, damping: c, mass: m = 1 }: Spring): { d: number; v: number } {
