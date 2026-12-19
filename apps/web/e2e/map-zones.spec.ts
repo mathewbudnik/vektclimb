@@ -242,10 +242,38 @@ test.describe('switch on: climbs in one row', () => {
     await zoomToRows(page);
     const id = await flickSend(page);
     await expect(page.locator('[data-log-phase="queued"]')).toBeVisible({ timeout: 15_000 });
-    const at = await centreOf(page.locator(`[data-sent-climb][data-climb-id="${id}"]`));
+    const at = await centreOf(page.locator(`[data-sent-hit][data-climb-id="${id}"]`));
     await page.mouse.click(at.x, at.y);
     await expect(page.locator(`[data-climb-sheet="${id}"]`)).toBeVisible();
     await expect(page.locator('[data-log-state]')).toHaveAttribute('data-log-state', 'sent');
+  });
+
+  test('where rows cross, a climb still to be logged takes the tap, not a sent one', async ({ page }) => {
+    await serveGameOff(page);
+    const everyOther = gym.walls.flatMap((w) =>
+      gym.climbs.filter((c) => c.wallId === w.id).sort((x, y) => (x.spatialIndex ?? 0) - (y.spatialIndex ?? 0)).filter((_, i) => i % 2).map((c) => c.id),
+    );
+    await page.route('**/api/me/sent?*', (r) => json(r, { climbIds: everyOther }));
+    await page.goto('/?view=individual&mapfirst=1');
+    await waitForMapReady(page);
+    // The Arch, whose two legs stand close enough for their rows to cross.
+    const arch = await centreOf(page.locator('[data-structure]', { hasText: 'Arch' }).first());
+    await page.mouse.move(arch.x + 60, arch.y + 130);
+    let seen = 0;
+    for (let i = 0; i < 6; i++) {
+      await page.mouse.wheel(0, -600);
+      await page.waitForTimeout(800); // the camera settles
+      const marks = await page.locator('[data-left-climb]').evaluateAll((els) =>
+        els.flatMap((e) => {
+          const r = e.getBoundingClientRect();
+          const at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+          return at?.closest('[data-chip-wall]') ? [Boolean(at.closest('[data-sent-hit], [data-sent-climb]'))] : [];
+        }),
+      );
+      seen += marks.length;
+      expect(marks.filter(Boolean), 'unsent climbs under a sent one').toHaveLength(0);
+    }
+    expect(seen).toBeGreaterThan(5);
   });
 
   // iOS itself cannot be driven here: this only checks the rule that stops it (a hold on an empty layer selects the page).

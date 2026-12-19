@@ -7,7 +7,7 @@
 // shadow, and for a climb you sent a white ring and check badge, for a flash an amber ring and bolt badge. A climb already sent stays in its place
 // and opens on a tap like any other; a hold on it logs nothing (GymMap's hold leaves it out), as in its sheet.
 import type { GymPayload } from '@vekt/shared';
-import { useMemo } from 'react';
+import { Fragment, useMemo } from 'react';
 import { RemixIcon } from '../design/remixIcons';
 import { hitRadii } from './ClimbsLeft';
 import { holdLook } from './holdLook';
@@ -134,10 +134,15 @@ export function ClimbRows({ layout, at, selected, hot, sent, flashed, picked, fr
               const touch = `absolute ${open(run) ? 'pointer-events-auto cursor-pointer' : 'pointer-events-none'}`;
               if (done)
                 return (
-                  <div key={m.id} {...anchor} data-sent-climb={c.grade} data-climb-id={c.id} data-chip-wall={run.wallId} data-state={first ? 'flashed' : 'sent'} className={touch} style={style}>
-                    {hit}
-                    {body}
-                  </div>
+                  <Fragment key={m.id}>
+                    {/* Its touch lies under every other mark, so where rows cross the climb still to be logged takes the tap. */}
+                    <div {...liveAttrs(m.p, `h:${m.id}`, m.n)} data-sent-hit="" data-climb-id={c.id} data-chip-wall={run.wallId} className={touch} style={{ ...style, zIndex: 0 }}>
+                      {hit}
+                    </div>
+                    <div {...anchor} data-sent-climb={c.grade} data-state={first ? 'flashed' : 'sent'} className="pointer-events-none absolute" style={style}>
+                      {body}
+                    </div>
+                  </Fragment>
                 );
               return (
                 <div
