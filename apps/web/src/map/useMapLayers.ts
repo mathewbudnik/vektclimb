@@ -6,7 +6,7 @@ import type { GymSlug } from '@vekt/shared';
 import { useCallback, useMemo, useState } from 'react';
 import { useProjects } from '../projects/useProjects';
 import { useFriendsTonight } from './useFriendsTonight';
-import type { LayerRow } from './MapFirstHud';
+import type { LayerRow } from './dockFaces';
 import { popularSends, type MapLayer } from './mapLayers';
 import { usePopularity } from './usePopularity';
 

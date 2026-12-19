@@ -25,3 +25,16 @@
   border: 1px solid var(--glass-line);
   box-shadow: var(--petal-shadow), inset 0 1px 0 var(--glass-line), inset 0 -1px 0 var(--glass-low);
 }
+
+/* The log in the dock (LogDock.tsx): new words rise in when a send is answered. */
+@media (prefers-reduced-motion: no-preference) {
+  .vekt-log-swap {
+    animation: vekt-log-swap 280ms var(--ease-out);
+  }
+  @keyframes vekt-log-swap {
+    from {
+      opacity: 0;
+      transform: translateY(7px);
+    }
+  }
+}
