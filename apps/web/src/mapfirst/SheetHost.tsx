@@ -54,7 +54,10 @@ function RouteSheet({ route, onClose, onOpenClimb, onWall }: { route: SheetRoute
   }
 }
 
-export function SheetHost({ onWall }: { onWall?: (wallId: string) => void }) {
+export type ZoneAsk = { wallId: string; anchor: DOMRect };
+
+/** `ask`: a zone card asked for by the button at the top (the wall being looked at); a new object opens it. */
+export function SheetHost({ onWall, ask = null }: { onWall?: (wallId: string) => void; ask?: ZoneAsk | null }) {
   const router = useRouter();
   const { slug } = useGym();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -85,7 +88,10 @@ export function SheetHost({ onWall }: { onWall?: (wallId: string) => void }) {
     else void router.navigate({ to: '/', replace: true });
   }, [router]);
 
-  const [zone, setZone] = useState<{ wallId: string; anchor: DOMRect } | null>(null);
+  const [zone, setZone] = useState<ZoneAsk | null>(null);
+  useEffect(() => {
+    if (ask) setZone(ask);
+  }, [ask]);
   useZoneHold(useCallback((wallId: string, anchor: DOMRect) => setZone({ wallId, anchor }), []));
   const closeZone = useCallback(() => setZone(null), []);
   // The card gets a history entry of its own at the same address: Back closes it, and closing it by hand takes the entry off.

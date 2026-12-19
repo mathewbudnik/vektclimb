@@ -26,7 +26,7 @@ vi.mock('../design/Frame', () => ({ Frame: ({ children, caption }: { children: u
 vi.mock('../session', () => ({ useMe: () => ({ data: { id: 'u1', crewId: null, profileComplete: true, tier: { tier: 'v3' } } }) }));
 vi.mock('../crew/useCrew', () => ({ useCrew: () => ({ data: undefined }) }));
 vi.mock('../sent/useSent', () => ({ useSent: () => ({ data: new Set(['c1']) }) }));
-vi.mock('../safety/useNameFor', () => ({ mapSides: () => ({}), useMyReports: () => ({ player: new Set() }) }));
+vi.mock('../safety/useNameFor', () => ({ mapSides: () => ({}), useNameFor: () => (_: string, shown: string) => shown, useMyReports: () => ({ player: new Set() }) }));
 vi.mock('../push/usePush', () => ({ usePush: () => ({ state: 'off', checked: true, busy: false, enable: noop }), pushDenied: async () => false }));
 vi.mock('../log/useLogQueue', () => ({ useLogQueue: () => ({ lateBounties: null }), cachedFix: () => null, getFix: async () => null }));
 vi.mock('../map/WallSheet', () => ({ useWide: () => true, WallSheet: () => null }));

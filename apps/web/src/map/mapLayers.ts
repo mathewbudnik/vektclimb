@@ -6,7 +6,7 @@ import { climbsByWall, graded } from './model';
 import { pinSpot } from './viewWalls';
 import { REACH } from './wallHeat';
 
-export type MapLayer = 'popularity' | 'friends' | 'mine' | 'projects';
+export type MapLayer = 'popularity' | 'territory' | 'friends' | 'mine' | 'projects';
 
 /** The infrared ramp's swatch in the dock pill and the menu row (lab R3.tsx IR_BAR). */
 export const IR_BAR = 'linear-gradient(90deg, rgb(58 36 150), rgb(128 44 160), rgb(214 70 110), rgb(236 132 62), rgb(250 232 178))';

@@ -51,7 +51,7 @@ export function InkPage({ current, save = postInk }: { current: InkId; save?: (i
           </div>
         ))}
       </SheetRows>
-      <GroupNote>This is how other climbers see you on the map. You always see yourself in indigo.</GroupNote>
+      <GroupNote>Walls you hold take this colour when Territory is on.</GroupNote>
       {error && <GroupNote alert>Couldn't save. Try again.</GroupNote>}
     </div>
   );

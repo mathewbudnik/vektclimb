@@ -40,6 +40,8 @@ export function useRowLayout({ payload, overlay, shown, off = false, focus = nul
 
 type Props = {
   layout: RowLayout | null;
+  /** The wall being looked at (lookedAt.ts): the other walls' climbs dim, and still take a tap or a hold. */
+  at: string | null;
   /** The open wall: its row is hidden under its sheet's own list, the rest dim. */
   selected: string | null;
   /** The climb whose mark is hidden while its radial menu is open (the menu draws it at the centre). */
@@ -72,14 +74,17 @@ function Badge({ icon, h }: { icon: 'check' | 'flash'; h: number }) {
   );
 }
 
-export function ClimbRows({ layout, selected, hot, sent, flashed, picked, friends, lift = null }: Props) {
+/** A wall beside the one being looked at (owner's pick 2026-12-19, "Other walls dim"). */
+const BESIDE = 0.28;
+
+export function ClimbRows({ layout, at, selected, hot, sent, flashed, picked, friends, lift = null }: Props) {
   if (!layout) return null;
   const { runs, rows, info } = layout;
 
   const placedBy = new Map<string, typeof rows.placed>();
   for (const p of rows.placed) placedBy.set(p.run, [...(placedBy.get(p.run) ?? []), p]);
   const radii = new Map(hitRadii(rows.placed.map((p) => p.at)).map((r, i) => [rows.placed[i]!.id, r]));
-  const dim = (wallId: string) => (selected === null ? 1 : selected === wallId ? 0 : 0.3);
+  const dim = (wallId: string) => (selected !== null ? (selected === wallId ? 0 : 0.3) : at === null || at === wallId ? 1 : BESIDE);
   const open = (r: Run) => !(selected === r.wallId);
   const fade = (id: string): number | undefined => (picked ? (picked.has(id) ? 1 : 0.3) : undefined);
 
@@ -95,7 +100,8 @@ export function ClimbRows({ layout, selected, hot, sent, flashed, picked, friend
             data-left-wall={run.wallId}
             data-left={left}
             data-map-climb-row={run.key}
-            style={{ opacity: dim(run.wallId), transform: lift?.wallId === run.wallId ? `translateY(${lift.px}px)` : undefined, transition: 'transform var(--spring-ms) var(--spring)' }}
+            data-beside={at !== null && at !== run.wallId ? '' : undefined}
+            style={{ opacity: dim(run.wallId), transform: lift?.wallId === run.wallId ? `translateY(${lift.px}px)` : undefined, transition: 'transform var(--spring-ms) var(--spring), opacity 200ms' }}
           >
             {marks.map((m) => {
               const c = info.get(m.id);

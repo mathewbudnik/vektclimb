@@ -1,14 +1,16 @@
 // The map-first screen's overlay: zone counts, wall names and climb marks, over one shared layout (so a name keeps clear of
 // the marks). The levels follow the mock-up's absolute zoom (lab/halftone-map/layout5.ts CLIMBS_K), not GymMap's own
 // gym/wall/zone steps: below it each zone shows a count and each structure a name; from it each zone shows its climbs in a
-// row (or its count when they would touch) and its own name. A tapped zone (`focus`, owner 2026-12-15) shows only its own climbs,
-// its marks lift with its wall, and the other zones' names and counts dim until the climber leaves it.
+// row. There the map speaks for one wall at a time (owner 2026-12-19): the one being looked at (lookedAt.ts) keeps its climbs at
+// full strength, the rest dim, and its name is in the button at the top instead of on the map. A tapped zone (`focus`, owner 2026-12-15) shows only its own climbs,
+// its marks lift with its wall, and the gym view's names and counts dim until the climber leaves it.
 import type { GymPayload } from '@vekt/shared';
 import { useReducedMotion } from 'motion/react';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { ClimbRows, useRowLayout } from './ClimbRows';
 import { LIFT_PX, type MapOverlay } from './GymMap';
 import { HeatCanvas, type HeatPrint } from './HeatCanvas';
+import { lookedAt } from './lookedAt';
 import { MINE_INK, MINE_WEIGHT, heatBox, infrared, spotsOf, stretchHeat, type MapLayer } from './mapLayers';
 import { CLIMBS_K } from './rowLayout';
 import { gymHeat } from './wallHeat';
@@ -27,6 +29,8 @@ type Props = {
   flashed?: ReadonlySet<string>;
   shown?: ReadonlySet<string>;
   off: boolean;
+  /** The wall being looked at close in, or null at the gym view: told each time the map settles on another. */
+  onLook?: (wallId: string | null) => void;
   /** The layer on (map/useMapLayers.ts) and what it reads: sends this week per climb, friends' sends today per climb, open projects. */
   layer?: MapLayer | null;
   popularity?: Readonly<Record<string, number>>;
@@ -49,12 +53,15 @@ export const climbsFrom = (open: number) => Math.max(CLIMBS_K, open * CLIMBS_FRO
  */
 const COUNTS_FROM = 1.4;
 
-export function MapFirstLayer({ payload, overlay, rows, focus, selected, hot, sent, flashed, shown, off, layer = null, popularity, friends, projects }: Props) {
+export function MapFirstLayer({ payload, overlay, rows, focus, selected, hot, sent, flashed, shown, off, onLook, layer = null, popularity, friends, projects }: Props) {
   const o: MapOverlay = { ...overlay, level: overlay.view.k >= climbsFrom(overlay.open) ? 'zone' : 'gym' };
   const reduced = useReducedMotion() ?? false;
   // A tapped zone: only its own climbs (still narrowed by the filter); the others' come back when the climber leaves it.
   const rowShown = useMemo(() => (focus ? new Set(payload.climbs.filter((c) => c.wallId === focus && (!shown || shown.has(c.id))).map((c) => c.id)) : shown), [focus, payload, shown]);
-  const layout = useRowLayout({ payload, overlay: o, shown: rowShown, off: off || !rows, focus });
+  const { level, painted, view, size } = o;
+  const at = useMemo(() => (level === 'gym' ? null : (focus ?? lookedAt({ painted, view, size }))), [level, focus, painted, view, size]);
+  useEffect(() => onLook?.(at), [onLook, at]);
+  const layout = useRowLayout({ payload, overlay: o, shown: rowShown, off: off || !rows, focus: at });
   // Heat: Popularity (infrared) and Mine (indigo) print a halftone from each climb's weight smoothed along its wall.
   const spots = useMemo(() => spotsOf(payload), [payload]);
   const box = useMemo(() => heatBox(payload), [payload]);
@@ -68,14 +75,14 @@ export function MapFirstLayer({ payload, overlay, rows, focus, selected, hot, se
   // The heat along the walls is worked out once per payload and heat; a new view only redraws it.
   const walls = useMemo(() => (heat && heat.size > 0 ? gymHeat(payload.walls, spots.map((s) => ({ ...s, w: heat.get(s.id) ?? 0 }))) : null), [heat, payload, spots]);
   const print = useMemo<HeatPrint | null>(() => (walls ? { heat: walls, inkAt: layer === 'mine' ? () => MINE_INK : infrared, box } : null), [walls, layer, box]);
-  const labels = useWallLabels({ payload, overlay: o, layout, focus });
+  const labels = useWallLabels({ payload, overlay: o });
   const picked = useMemo(() => (layer === 'mine' ? (sent ?? new Set<string>()) : layer === 'projects' ? (projects ?? new Set<string>()) : layer === 'friends' ? new Set(Object.keys(friends ?? {})) : null), [layer, sent, projects, friends]);
   return (
     <>
       {print && <HeatCanvas view={o.view} size={o.size} angle={o.angle} painted={o.painted} print={print} live={o.live} />}
-      <ZoneEdges payload={payload} overlay={o} names={labels.map(nameBox)} counts={o.view.k >= o.open * COUNTS_FROM} focus={focus} />
+      <ZoneEdges payload={payload} overlay={o} names={labels.map(nameBox)} counts={layer !== 'territory' && o.view.k >= o.open * COUNTS_FROM} focus={focus} />
       <WallNames overlay={o} labels={labels} focus={focus} />
-      {rows && <ClimbRows layout={layout} selected={selected} hot={hot} sent={sent} flashed={flashed} picked={picked} friends={layer === 'friends' ? friends : undefined} lift={focus && !reduced ? { wallId: focus, px: LIFT_PX } : null} />}
+      {rows && <ClimbRows layout={layout} at={at} selected={selected} hot={hot} sent={sent} flashed={flashed} picked={picked} friends={layer === 'friends' ? friends : undefined} lift={focus && !reduced ? { wallId: focus, px: LIFT_PX } : null} />}
     </>
   );
 }

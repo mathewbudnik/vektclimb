@@ -57,13 +57,13 @@ const outsider = { userId: 'zed', crewUserIds: new Set<string>() };
 describe('individualInks', () => {
   it('single holder is one ink', () => {
     const l = layer({ holder: hold('ua', 'pink'), standings: [st('ua', 300, 'pink')] });
-    expect(individualInks(l, outsider)).toMatchObject({ a: '#FF48B0', b: null, share: 1, aUser: 'ua', bUser: null });
+    expect(individualInks(l, outsider)).toMatchObject({ a: '#FF4FA3', b: null, share: 1, aUser: 'ua', bUser: null });
   });
   it('share by top two', () => {
     const l = layer({ holder: hold('ua', 'pink'), standings: [st('ua', 300, 'pink'), st('ub', 200, 'sunflower')] });
     const b = individualInks(l, outsider)!;
     expect(b.share).toBeCloseTo(0.6);
-    expect(b.b).toBe('#FFB511');
+    expect(b.b).toBe('#FFD02E');
   });
   it('holder-not-top', () => {
     const l = layer({ holder: hold('ua', 'pink'), standings: [st('ub', 320, 'sunflower'), st('ua', 300, 'pink')] });
@@ -94,7 +94,7 @@ describe('individualInks', () => {
   });
   it('same ink tints the runner-up', () => {
     const l = layer({ holder: hold('ua', 'teal'), standings: [st('ua', 300, 'teal'), st('ub', 200, 'teal')] });
-    expect(individualInks(l, outsider)!.b).toBe(tint('#00838A'));
+    expect(individualInks(l, outsider)!.b).toBe(tint('#EC443D'));
   });
   it('no-holder-contested', () => {
     const l = layer({ contested: true, standings: [st('ua', 100, 'pink'), st('ub', 100, 'sunflower')] });
@@ -104,7 +104,7 @@ describe('individualInks', () => {
   });
   it('the TV has no you', () => {
     const l = layer({ holder: hold('ua', 'pink'), standings: [st('ua', 300, 'pink')] });
-    expect(individualInks(l, { userId: 'ua', crewUserIds: new Set(), tv: true })!.a).toBe('#FF48B0');
+    expect(individualInks(l, { userId: 'ua', crewUserIds: new Set(), tv: true })!.a).toBe('#FF4FA3');
   });
   it('a wall nobody holds (faded standings, not contested) stays open', () => {
     const l = layer({ standings: [st('ua', 0, 'pink'), st('ub', 0, 'sunflower')] });
