@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { holdLook } from '../holdLook';
 import type { Bar, MapLogClimb } from './useMapLog';
 
 vi.mock('@tanstack/react-router', () => ({
@@ -62,6 +63,15 @@ describe('its two sides', () => {
   it('a note’s link takes the right side', () => {
     expect(render(note)).toContain('href="/onboarding"');
     expect(render(note)).not.toContain('data-log-you');
+  });
+
+  it('the dot is the climb’s own colour, as its mark is on the map; a failed send’s is not', () => {
+    for (const hold of ['#fc28fc', '#389867', '#000000', '#fffd38']) {
+      const { background, color } = holdLook(hold);
+      const of = { climb: { ...climb, hold } };
+      for (const bar of [send(of), send({ ...of, flash: true, phase: 'saved' }), { ...trying, ...of } as Bar]) expect(render(bar)).toContain(`background:${background};color:${color}`);
+      expect(render(send({ ...of, phase: 'failed', notice: 'Not saved. Try again.' }))).not.toContain(background);
+    }
   });
 
   it('a failed send warns: red, with the warning icon', () => {

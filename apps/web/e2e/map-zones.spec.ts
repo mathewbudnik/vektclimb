@@ -336,6 +336,46 @@ test.describe('switch on: climbs in one row', () => {
     await expect.poll(gap).toBe(10);
   });
 
+  /** What a tap at the middle of `el` would land on: a box is there even when a sheet is drawn over it. */
+  const hits = (page: Page, el: string) =>
+    page.evaluate((sel) => {
+      const r = document.querySelector(sel)?.getBoundingClientRect();
+      return r ? (document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest(sel) ?? null) !== null : false;
+    }, el);
+
+  test('with a climb sheet open, the log shows over it: Undo can be tapped, and the sheet stays and still works', async ({ page }) => {
+    await serveGameOff(page);
+    await zoomToRows(page);
+    const [first] = await clearMarks(page);
+    await page.mouse.click(first!.x, first!.y);
+    await expect(page.locator('[data-sheet="climb"]')).toBeVisible();
+    await page.waitForTimeout(700); // the sheet comes to rest
+    // Another climb's mark, still clear of the sheet, with room for the petals.
+    const marks = (await clearMarks(page)).filter((m) => m.id !== first!.id);
+    const mark = marks.sort((a, b) => Math.abs(a.x - page.viewportSize()!.width / 2) - Math.abs(b.x - page.viewportSize()!.width / 2))[0]!;
+    expect(mark, 'a mark clear of the sheet').toBeTruthy();
+    await page.mouse.move(mark.x, mark.y);
+    await page.mouse.down();
+    await expect(page.locator('[data-petal="send"]')).toBeVisible();
+    const at = await centreOf(page.locator('[data-petal="send"] [data-petal-label]'));
+    await page.mouse.move(at.x, at.y, { steps: 6 });
+    await expect(page.locator('[data-petal="send"][data-petal-hover]')).toBeVisible();
+    await page.mouse.up();
+    await expect(page.locator('[data-log-bar="send"]')).toBeAttached();
+    await expect.poll(() => hits(page, '[data-log-undo]'), { timeout: 3000 }).toBe(true);
+    await expect.poll(() => hits(page, '[data-log-details]'), { timeout: 1000 }).toBe(true);
+    // At the foot of the screen, where the dock was (owner's pick, 2026-12-19).
+    await expect.poll(async () => { const b = (await page.locator('[data-log-bar="send"]').boundingBox())!; return Math.round(page.viewportSize()!.height - (b.y + b.height)); }).toBe(20);
+    // The sheet under it keeps its own controls.
+    expect(await hits(page, '[data-sheet="climb"] [data-control="close"]')).toBe(true);
+    const undo = await centreOf(page.locator('[data-log-undo]'));
+    await page.mouse.click(undo.x, undo.y);
+    await expect(page.locator('[data-log-dock]')).toHaveCount(0);
+    await expect(page.locator(`[data-left-climb][data-climb-id="${mark.id}"]`)).toHaveCount(1);
+    await expect(page.locator('[data-sheet="climb"]')).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe(`/climb/${first!.id}`);
+  });
+
   for (const ms of [300, 700])
     test(`signed out, a ${ms} ms press says to sign in, and letting go opens nothing`, async ({ page }) => {
       await page.clock.install();
