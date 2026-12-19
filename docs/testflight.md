@@ -162,7 +162,7 @@ After each review: rotate `REVIEW_LOGIN_CODE` (`npx wrangler secret put REVIEW_L
 
 ## 5. Later, not needed for the beta
 
-- Google sign-in in the app: a full sign-in on a real iPhone, once a build after 3 is uploaded.
+- Google sign-in in the app: a full sign-in on a real iPhone, with build 4 (uploaded 2026-12-19) or later.
 - Web Sign in with Apple: a Services ID, then `APPLE_CLIENT_ID` = that Services ID.
 - Beta video: stays hidden until R2 is enabled.
 - Store screenshots (6.9", spec §7): only for the public App Store, not TestFlight.
