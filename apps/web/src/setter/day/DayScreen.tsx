@@ -34,7 +34,7 @@ export function DayScreen({ slug, date, shell, onDays }: { slug: string; date: s
       {ready ? (
         <DayBoard slug={slug} date={date} floor={floor.data} gym={gym.data} gymAt={gym.dataUpdatedAt} colors={info.data.colors} boulder={boulder} pins={pins} plans={plans} desktop={desktop} onOpen={setOpen} onDays={onDays} />
       ) : (
-        <div className="pt-16"><Note>{failed ? 'The map didn’t load. Reload and try again.' : 'Loading…'}</Note></div>
+        <div className="pt-16"><Note key={String(failed)}>{failed ? 'The map didn’t load. Reload and try again.' : 'Loading…'}</Note></div>
       )}
     </SetterShell>
   );

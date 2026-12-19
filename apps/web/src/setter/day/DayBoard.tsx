@@ -33,10 +33,10 @@ const HALO = '0 0 2px #121214, 0 0 4px #121214, 0 0 4px #121214, 0 0 10px #12121
 const GRADES = Array.from({ length: 15 }, (_, g) => g);
 const boulders = (n: number) => `${n} boulder${n === 1 ? '' : 's'}`;
 const climbs = (n: number) => `${n} climb${n === 1 ? '' : 's'}`;
-/** A boulder's id on the map, apart from a climb's. */
-const sid = (j: SetterJob, i: number) => `n:${j.id}:${i}`;
-const parse = (id: string): [string, number] => [id.split(':')[1]!, Number(id.split(':')[2])];
-const isNew = (id: string) => id.startsWith('n:');
+/** A boulder's id on the map, apart from a climb's. No colons: the map cuts its own ids at them. */
+const sid = (j: SetterJob, i: number) => `n_${j.id}_${i}`;
+const parse = (id: string): [string, number] => [id.split('_')[1]!, Number(id.split('_')[2])];
+const isNew = (id: string) => id.startsWith('n_');
 
 type Sel = { job: string; i: number };
 type Ask = { job: string; kind: 'back' } | { job: string; kind: 'give'; i: number };
@@ -697,7 +697,7 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
       />
       {acts.length > 0 && (
         <button type="button" data-undo aria-label={`Undo ${acts.at(-1)!.text}`} onClick={undo} className="vekt-press absolute z-20 grid size-[44px] place-items-center rounded-full" style={{ top: 'calc(12px + env(safe-area-inset-top))', background: SOLID, color: INK, right: whole && !onDays ? 12 : 64 }}>
-          <RemixIcon name="anticlockwise" className="size-[20px]" />
+          <RemixIcon name="arrowGoBack" className="size-[20px]" />
         </button>
       )}
       {whole && onDays && (

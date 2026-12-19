@@ -314,7 +314,8 @@ export function SetterShell({ gym: given, title, back, action, bare = false, und
             {under && <div className="pt-2">{under}</div>}
           </header>
         )}
-        <OfflineBar />
+        {/* The setting day says so itself, in its own line on the map. */}
+        <div hidden={!!float}><OfflineBar /></div>
         <main className="relative min-h-0 flex-1 overflow-y-auto" onScroll={bare ? undefined : (e) => setScrolled(e.currentTarget.scrollTop > 30)}>
           <h1 className={bare ? 'sr-only' : 'type-title px-4 pt-1 pb-3 text-balance lg:px-8'}>{title}</h1>
           {bare ? <CornerSlotsContext.Provider value={slots}>{children}</CornerSlotsContext.Provider> : children}
