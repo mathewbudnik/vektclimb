@@ -22,7 +22,7 @@ vektclimb.com reports `{"google":true,"apple":false,"emailOtp":false}` today. Th
 
 External testers (an invite link for climbers) need **Beta App Review**, and Beta App Review needs a demo login. The demo login is an emailed code, so email codes have to be live before climbers can get the link.
 
-Google in the app: the iOS client exists since 2026-12-19 ("VEKT iOS" in the VEKT project on Google Cloud). **Deploy the worker before uploading a build with it**, or the server refuses the app's Google sign-in. Climbers who signed up on the web with Google can use an emailed code to the same address, and reach the same account. Sign in with Apple also lands on the same account when they share their real email (Apple verifies it, and Better Auth links verified emails by default). With **Hide My Email**, Apple gives a relay address, so they get a new, separate account. Try both with your own account before inviting climbers.
+Google in the app: the iOS client exists since 2026-12-19 ("VEKT iOS" in the VEKT project on Google Cloud). The worker that accepts it is live (`0a0f1de9`). Climbers who signed up on the web with Google can use an emailed code to the same address, and reach the same account. Sign in with Apple also lands on the same account when they share their real email (Apple verifies it, and Better Auth links verified emails by default). With **Hide My Email**, Apple gives a relay address, so they get a new, separate account. Try both with your own account before inviting climbers.
 
 **On the web too:** turning on email sending also shows the emailed-code form on vektclimb.com (and enables the web sign-in-link route). Apple stays app-only: the web sign-in screen never shows an Apple button.
 
@@ -162,7 +162,7 @@ After each review: rotate `REVIEW_LOGIN_CODE` (`npx wrangler secret put REVIEW_L
 
 ## 5. Later, not needed for the beta
 
-- Google sign-in in the app: a full sign-in on a real iPhone, once the worker is deployed and a build after 3 is uploaded.
+- Google sign-in in the app: a full sign-in on a real iPhone, once a build after 3 is uploaded.
 - Web Sign in with Apple: a Services ID, then `APPLE_CLIENT_ID` = that Services ID.
 - Beta video: stays hidden until R2 is enabled.
 - Store screenshots (6.9", spec §7): only for the public App Store, not TestFlight.
