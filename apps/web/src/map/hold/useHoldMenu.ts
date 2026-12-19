@@ -72,11 +72,15 @@ export function createHoldMenu(deps: () => HoldMenuDeps) {
   };
 
   return {
-    onOpen(climbId: string, wallId: string, chip: DOMRect, _at: Pt, layer: LayerRect) {
+    /** False when logging is blocked: the camera then takes the lift as nothing, not as a tap. */
+    onOpen(climbId: string, wallId: string, chip: DOMRect, _at: Pt, layer: LayerRect): void | false {
       const d = deps();
       const climb = d.climbOf(climbId, wallId);
       if (!climb) return;
-      if (!d.canLog) return d.onBlocked(climb);
+      if (!d.canLog) {
+        d.onBlocked(climb);
+        return false;
+      }
       const origin: Pt = [chip.left + chip.width / 2 - layer.left, chip.top + chip.height / 2 - layer.top];
       open = {
         climb,
@@ -150,9 +154,9 @@ export function useHoldMenu(opts: {
 
   const hold = useMemo(
     () => ({
-      onOpen: (climbId: string, wallId: string, chip: DOMRect, at: Pt) => {
+      onOpen: (climbId: string, wallId: string, chip: DOMRect, at: Pt): void | false => {
         const r = rect();
-        if (r) ctl.current!.onOpen(climbId, wallId, chip, at, r);
+        if (r) return ctl.current!.onOpen(climbId, wallId, chip, at, r);
       },
       onMove: (at: Pt) => {
         const r = rect();

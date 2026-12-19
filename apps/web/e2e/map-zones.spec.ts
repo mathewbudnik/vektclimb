@@ -336,6 +336,24 @@ test.describe('switch on: climbs in one row', () => {
     await expect.poll(gap).toBe(10);
   });
 
+  for (const ms of [300, 700])
+    test(`signed out, a ${ms} ms press says to sign in, and letting go opens nothing`, async ({ page }) => {
+      await page.clock.install();
+      await serveGameOff(page);
+      await page.route('**/api/me?gym=*', (r) => r.fulfill({ status: 401, contentType: 'application/json', body: '{"error":"unauthorized"}' }));
+      await zoomToRows(page);
+      const [mark] = await clearMarks(page);
+      await page.mouse.move(mark!.x, mark!.y);
+      await page.mouse.down();
+      await page.clock.fastForward(ms);
+      await expect(page.locator('[data-log-bar="note"]')).toContainText('Sign in to log climbs');
+      await page.mouse.up();
+      await page.waitForTimeout(400);
+      await expect(page.locator('[data-sheet]')).toHaveCount(0);
+      expect(new URL(page.url()).pathname).toBe('/');
+      await expect(page.locator('[data-log-bar="note"]')).toBeVisible();
+    });
+
   test('a gym switch while the bar is up never leaves the dock away', async ({ page }) => {
     await serveGameOff(page);
     // No walls for Memorial here: the map gives way to its "no walls" panel, which takes the bar off mid-show.

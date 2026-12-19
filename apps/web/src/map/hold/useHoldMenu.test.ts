@@ -161,7 +161,7 @@ describe('createHoldMenu', () => {
 
   it('cannot log: calls onBlocked and opens nothing', () => {
     const m = make({ canLog: false });
-    open(m);
+    expect(open(m)).toBe(false); // the camera reads it: letting go is not a tap
     expect(deps.onBlocked).toHaveBeenCalledWith(climb);
     expect(state.menu).toBeNull();
     m.onMove([320, 400], layer);
