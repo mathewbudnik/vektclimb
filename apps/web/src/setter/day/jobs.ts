@@ -1,0 +1,149 @@
+// The setting day's work, shared by every phone on the crew. A change shows at once and is sent in order behind it; the
+// answer replaces what is shown. With no connection it waits and is sent again (each change is safe to send twice, see
+// packages/shared/src/setterJobs.ts). Others' changes arrive every 3 seconds.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { editJob, JobsReadSchema, sectionsIn, type DownClimb, type JobEdit, type JobsRead, type NewJob, type SetterJob } from '@vekt/shared';
+import { KEYS, SetterError, call } from '../api';
+import { isNoConnection } from '../live/offlineQueue';
+
+export type Change =
+  | { do: 'new'; job: string; body: NewJob; climbs: DownClimb[] }
+  | { do: 'edit'; job: string; edit: JobEdit }
+  | { do: 'off'; job: string }
+  /** `was`: the job as it stood, to show it again at once after it was put back. */
+  | { do: 'open'; job: string; was?: SetterJob }
+  | { do: 'publish'; job: string };
+
+/** What the screen shows before the server has answered: the same rules the server runs (editJob). */
+export function applyChange(read: JobsRead, c: Change): JobsRead {
+  const at = read.jobs.findIndex((j) => j.id === c.job);
+  const put = (j: SetterJob): JobsRead => ({ ...read, jobs: at < 0 ? [...read.jobs, j] : read.jobs.map((x, i) => (i === at ? j : x)) });
+  const job = read.jobs[at];
+  switch (c.do) {
+    case 'new': {
+      if (job) return read;
+      const b = c.body;
+      const who = b.kind === 'fill' ? b.spots.map(() => read.me) : Array.from({ length: sectionsIn(b.spots.length) }, () => null);
+      return put({ id: b.id, kind: b.kind, down: b.down, setters: b.setters, spots: b.spots, who, state: 'open', version: 0, at: Date.now(), upAt: null, busy: false, climbs: c.climbs, live: {} });
+    }
+    case 'edit': {
+      if (!job) return read;
+      const r = editJob(job, c.edit, read.me, read.admin);
+      return 'doc' in r ? put({ ...job, ...r.doc }) : read;
+    }
+    case 'off':
+      return { ...read, jobs: read.jobs.filter((j) => j.id !== c.job) };
+    case 'open':
+      return job ? put({ ...job, state: 'open', live: {} }) : c.was ? put({ ...c.was, state: 'open', live: {} }) : read;
+    case 'publish':
+      return job ? put({ ...job, state: 'up' }) : read;
+  }
+}
+
+const send = (slug: string, c: Change) =>
+  c.do === 'new' ? call('POST', `/gyms/${slug}/jobs`, c.body) : c.do === 'edit' ? call('POST', `/jobs/${c.job}/edit`, c.edit) : call('POST', `/jobs/${c.job}/${c.do}`, {});
+
+async function readJobs(qc: QueryClient, slug: string): Promise<JobsRead> {
+  const key = KEYS.jobs(slug);
+  const prev = qc.getQueryData<JobsRead>(key);
+  const res = await call('GET', `/gyms/${slug}/jobs${prev ? `?rev=${encodeURIComponent(prev.rev)}` : ''}`);
+  if (res === null) {
+    const now = qc.getQueryData<JobsRead>(key);
+    if (now) return now;
+  }
+  return JobsReadSchema.parse(res);
+}
+
+const RETRY_MS = 2500;
+/** What has not been sent yet, kept on the phone so a reload with no signal loses nothing. A day-old leftover is dropped. */
+const keptKey = (slug: string) => `vekt:setting-day:${slug}`;
+const keep = (slug: string, me: string | undefined, list: Change[]) => {
+  try {
+    if (!list.length) localStorage.removeItem(keptKey(slug));
+    else if (me) localStorage.setItem(keptKey(slug), JSON.stringify({ me, at: Date.now(), list }));
+  } catch {
+    /* storage full or blocked: the changes still wait in memory */
+  }
+};
+const kept = (slug: string, me: string): Change[] => {
+  try {
+    const k = JSON.parse(localStorage.getItem(keptKey(slug)) ?? 'null') as { me: string; at: number; list: Change[] } | null;
+    return k && k.me === me && k.at > Date.now() - 12 * 3_600_000 ? k.list : [];
+  } catch {
+    return [];
+  }
+};
+
+export function useJobs(slug: string, onRefused: (c: Change, code: string, holder: string | undefined) => void) {
+  const qc = useQueryClient();
+  const key = KEYS.jobs(slug);
+  const [waiting, setWaiting] = useState<Change[]>([]);
+  const [offline, setOffline] = useState(false);
+  const queue = useRef<Change[]>([]);
+  const running = useRef(false);
+  const me = useRef<string | undefined>(undefined);
+  const refused = useRef(onRefused);
+  refused.current = onRefused;
+  const query = useQuery({ queryKey: key, queryFn: () => readJobs(qc, slug), retry: false, refetchInterval: waiting.length ? false : 3000, refetchIntervalInBackground: false });
+
+  const drop = (f: (c: Change) => boolean) => {
+    queue.current = queue.current.filter((c) => !f(c));
+    keep(slug, me.current, queue.current);
+    setWaiting(queue.current);
+  };
+  const run = async () => {
+    if (running.current) return;
+    running.current = true;
+    let tries = 0;
+    while (queue.current.length) {
+      const c = queue.current[0]!;
+      try {
+        await qc.cancelQueries({ queryKey: key }); // a read already out would put the old state back
+        const fresh = JobsReadSchema.parse(await send(slug, c));
+        await qc.cancelQueries({ queryKey: key });
+        qc.setQueryData(key, fresh);
+        drop((x) => x === c);
+        setOffline(false);
+        tries = 0;
+      } catch (e) {
+        // No signal, or the server stumbled: the change stays first in line and goes again.
+        if (isNoConnection(e) || (e instanceof SetterError && e.status >= 500 && ++tries < 4)) {
+          if (isNoConnection(e)) setOffline(true);
+          await new Promise((r) => setTimeout(r, RETRY_MS));
+          continue;
+        }
+        tries = 0;
+        if (!(e instanceof SetterError)) console.error(e);
+        // What was built on a refused start goes with it.
+        drop((x) => x === c || (c.do === 'new' && x.job === c.job));
+        await qc.refetchQueries({ queryKey: key }).catch(() => {});
+        refused.current(c, e instanceof SetterError ? e.code : '', e instanceof SetterError ? e.holder : undefined);
+      }
+    }
+    running.current = false;
+  };
+  const change = (...list: Change[]) => {
+    queue.current = [...queue.current, ...list];
+    keep(slug, me.current, queue.current);
+    setWaiting(queue.current);
+    void run();
+  };
+  // Left from before a reload: sent first.
+  useEffect(() => {
+    if (!query.data || me.current) return;
+    me.current = query.data.me;
+    const left = kept(slug, query.data.me);
+    if (left.length) change(...left);
+  }); // runs once, on the first read
+
+  const data = useMemo(() => (query.data ? waiting.reduce(applyChange, query.data) : undefined), [query.data, waiting]);
+  // Climbs went down or came up, here or on another phone: the gym map, the climber side's too, is read again.
+  const moved = query.data?.jobs.map((j) => `${j.id}${j.state}${Object.keys(j.live).length}`).join();
+  const was = useRef(moved);
+  useEffect(() => {
+    if (was.current !== undefined && was.current !== moved) for (const k of [['gym', slug], KEYS.floor(slug), KEYS.gym(slug)]) void qc.invalidateQueries({ queryKey: k });
+    was.current = moved;
+  }, [moved, qc, slug]);
+  return { data, failed: query.isError && !query.data, change, saving: waiting.length > 0, offline };
+}

@@ -1,0 +1,162 @@
+import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { editJob, type JobEdit, type NewJob, type ResetPlan, type ResetWall, type SetterJob } from '@vekt/shared';
+
+// The setting day (docs/plan/setting-day.md): tap the first and last climb coming down, strip, take a section, set a
+// boulder, publish, take back. The server here is a small stand-in that runs the same edit rules (editJob).
+type Wall = { id: string; name: string; polyline: number[][]; zone: number[][] | null; labelAt: number[] };
+type Climb = { id: string; wallId: string; grade: string; gradeNumeric: number | null; holdColor: string; spatialIndex: number };
+const gym = JSON.parse(readFileSync(new URL('./fixtures/sst-gym.json', import.meta.url), 'utf8')) as { climbs: Climb[] };
+const floor = JSON.parse(readFileSync(new URL('../src/setter/sstFloor.fixture.json', import.meta.url), 'utf8')) as { walls: Wall[] };
+const DATE = '2026-12-18';
+const W = 'sst-w4490';
+const COLORS = [
+  { id: 'co-red', name: 'Red', hex: '#f5001d', hex2: null, gradeStart: null, gradeEnd: null, sort: 0, family: 'warm' },
+  { id: 'co-blu', name: 'Blue', hex: '#376bfb', hex2: null, gradeStart: null, gradeEnd: null, sort: 1, family: 'cool' },
+];
+
+/** `race`: Kai takes the section a moment before this phone's tap lands. */
+async function serve(page: Page, opts: { race?: boolean; old?: ResetWall[]; sent?: ResetPlan[] } = {}) {
+  let old = opts.old ?? [];
+  const jobs: SetterJob[] = [];
+  let rev = 0;
+  const read = () => ({ rev: `r${rev}`, me: 'me', admin: false, timezone: 'America/Chicago', names: { me: 'Mathew Test', kai: 'Kai Reyes' }, jobs });
+  const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
+  await page.route('**/api/**', (r) => r.fulfill(json({ error: 'not_mocked' }, 404)));
+  await page.route('**/api/gyms/sst', (r) => r.fulfill(json({ ...gym, climbs: gym.climbs.filter((c) => !jobs.some((j) => j.down.includes(c.id)) && !old.some((w) => w.restore && w.wallId === c.wallId)) })));
+  await page.route('**/api/setter/**', (r) => {
+    const url = new URL(r.request().url());
+    const path = url.pathname.replace('/api/setter', '');
+    if (path === '/me') return r.fulfill(json({ email: 'me@vekt.test', gyms: [{ slug: 'sst', name: 'Silver Street', role: 'setter' }] }));
+    if (path === '/gyms/sst') return r.fulfill(json({ slug: 'sst', name: 'Silver Street', role: 'setter', runByVekt: true, staleWeeks: 6, walls: [], colors: COLORS, staff: [] }));
+    if (path === '/gyms/sst/floor') return r.fulfill(json(floor));
+    if (path === '/gyms/sst/ropes') return r.fulfill(json({ staleWeeksRope: null, limitWeeksRope: null, walls: [], blends: [], climbs: {} }));
+    if (path === '/gyms/sst/due') return r.fulfill(json({ today: DATE, over: 0, day: null, walls: [] }));
+    if (path === `/gyms/sst/day/${DATE}`) return r.fulfill(json({ date: DATE, rev: 'd', me: 'me', targets: null, maxGrade: 10, walls: [], clashes: [], staff: [], names: {}, warnings: [], colors: COLORS }));
+    if (path === '/gyms/sst/plans/reset') {
+      if (r.request().method() === 'POST') {
+        const b = r.request().postDataJSON() as ResetPlan;
+        opts.sent?.push(b);
+        old = old.filter((w) => !b.walls.some((x) => x.wallId === w.wallId));
+      }
+      return r.fulfill(json({ walls: old }));
+    }
+    if (path === '/gyms/sst/jobs' && r.request().method() === 'GET') return url.searchParams.get('rev') === `r${rev}` ? r.fulfill({ status: 204 }) : r.fulfill(json(read()));
+    const body = r.request().postDataJSON() as unknown;
+    if (path === '/gyms/sst/jobs') {
+      const b = body as NewJob;
+      const climbs = gym.climbs.filter((c) => b.down.includes(c.id)).map((c) => ({ id: c.id, wallId: c.wallId, grade: c.grade, hex: c.holdColor, pin: [0, 0] as [number, number], index: c.spatialIndex }));
+      jobs.push({ ...b, who: Array.from({ length: Math.ceil(b.spots.length / 4) }, () => null), state: 'open', version: 1, at: Date.now(), upAt: null, busy: false, climbs, live: {} });
+    } else {
+      const [, , id, act] = path.split('/');
+      const j = jobs.find((x) => x.id === id)!;
+      if (act === 'edit') {
+        const e = body as JobEdit;
+        if (opts.race && e.op === 'claim' && !j.who[e.section]) j.who[e.section] = 'kai';
+        const done = editJob(j, e, 'me');
+        rev++;
+        if ('error' in done) return r.fulfill(json({ error: done.error, holder: 'Kai Reyes' }, 409));
+        Object.assign(j, done.doc);
+      } else if (act === 'publish') Object.assign(j, { state: 'up', upAt: Date.now() });
+      else if (act === 'open') Object.assign(j, { state: 'open', upAt: null });
+      else jobs.splice(jobs.indexOf(j), 1);
+    }
+    rev++;
+    return r.fulfill(json(read()));
+  });
+  await page.routeWebSocket('**/api/**', (ws) => ws.close());
+  return jobs;
+}
+
+const line = (page: Page) => page.locator('[data-day-line]');
+const tags = (page: Page) => page.locator(`[data-tap][data-chip-wall="${W}"]`);
+
+async function strip(page: Page) {
+  await page.goto(`/setter/sst/day/${DATE}`);
+  await expect(line(page)).toHaveText('Tap the wall you’re working on');
+  await page.locator(`[data-setter-label="${W}"]`).click();
+  await expect(line(page)).toHaveText('Tap the first climb coming down');
+  await page.waitForTimeout(1600); // the camera's glide to the wall
+  await tags(page).nth(1).click();
+  await tags(page).nth(6).click();
+  await page.getByRole('button', { name: /^Strip 6 climbs/ }).click();
+  await expect(line(page)).toHaveText('Stripped 6, 0 of 6 set');
+  await page.waitForTimeout(1600);
+}
+
+test('a setting day: strip, take a section, set a boulder, publish, take it back, put the climbs back', async ({ page }) => {
+  const jobs = await serve(page);
+  await strip(page);
+  expect(jobs[0]!.down).toHaveLength(6);
+  await page.locator('[data-tap^="n_"]').first().click();
+  await expect.poll(() => jobs[0]!.who[0]).toBe('me');
+  await page.locator('[data-bar] [aria-label="V3"]').first().click();
+  await expect(page.locator('[data-mode="color"]')).toBeVisible();
+  await page.locator('[data-bar] [aria-label="Blue"]').first().click();
+  await expect(line(page)).toHaveText('Stripped 6, 1 of 6 set');
+  await expect.poll(() => jobs[0]!.spots[0]).toMatchObject({ grade: 3, colorId: 'co-blu' });
+  // Undo takes the color back off, then the grade.
+  await page.locator('[data-undo]').click();
+  await expect.poll(() => jobs[0]!.spots[0]!.colorId).toBeNull();
+  await page.locator('[data-bar] [aria-label="Red"]').first().click();
+  await expect.poll(() => jobs[0]!.spots[0]!.colorId).toBe('co-red');
+  await page.waitForTimeout(400);
+  await page.getByLabel('Boulder 1, V3').click();
+  await page.locator('[data-control="whole-gym"]').click();
+  await page.waitForTimeout(1500);
+  await page.locator(`[data-setter-label="${W}"]`).click();
+  await page.getByRole('button', { name: 'Publish 1 boulder' }).click();
+  await expect(line(page)).toHaveText('1 boulder up');
+  await page.getByRole('button', { name: 'Take it back' }).click();
+  await expect(line(page)).toHaveText('Stripped 6, 1 of 6 set');
+  await page.getByRole('button', { name: 'Put climbs back' }).click();
+  await expect(page.getByText('1 boulder already set will come off')).toBeVisible();
+  await page.getByRole('button', { name: 'Put 6 back' }).click();
+  await expect.poll(() => jobs.length).toBe(0);
+  await expect(tags(page).first()).toBeVisible();
+});
+
+test('two phones take the same section: the second is told who has it and offered another', async ({ page }) => {
+  const jobs = await serve(page, { race: true });
+  await strip(page);
+  await page.locator('[data-tap^="n_"]').first().click();
+  await expect(page.getByRole('alert')).toContainText('Kai has this section');
+  await expect(page.getByRole('button', { name: 'Take an open one' })).toBeVisible();
+  expect(jobs[0]!.who).toEqual(['kai', null]);
+});
+
+test('old plans are reset on the map, without leaving the setting day', async ({ page }, info) => {
+  const plan = (wallId: string, name: string, over: Partial<ResetWall> = {}): ResetWall => ({ wallId, name, setId: `p-${wallId}`, date: '2026-12-10', boulders: 0, sections: 0, holders: [], up: 12, restore: null, inPlastic: false, allowed: true, ...over });
+  const sent: ResetPlan[] = [];
+  await serve(page, { sent, old: [plan(W, 'Wave Wall 4', { boulders: 2 }), plan('sst-w4493', 'Hummingbird 7', { up: 0, restore: { setId: 's7', climbs: 11 } }), plan('sst-w4504', 'Comp Wall 16', { allowed: false, holders: ['Kai'] })] });
+  const dialogs: string[] = [];
+  page.on('dialog', (d) => (dialogs.push(d.message()), d.dismiss()));
+  await page.goto(`/setter/sst/day/${DATE}`);
+  await page.getByRole('button', { name: '3 old plans to reset' }).click();
+  await expect(line(page)).toHaveText('3 old plans');
+  // One a head setter has to reset starts left out, and says so when tapped.
+  await expect(page.getByRole('button', { name: 'Reset 2 walls' })).toBeVisible();
+  await page.locator('[data-setter-label="sst-w4504"]').click();
+  await expect(page.locator('[data-note]')).toHaveText('A head setter has to reset that one');
+  await expect(page.locator('[data-bar="old"]')).toContainText('Wave Wall 4 and Hummingbird 7?');
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: info.outputPath('old-plans.png') });
+  // Tapping a wall leaves it out, and back in.
+  await page.locator(`[data-setter-label="${W}"]`).click();
+  await expect(page.locator('[data-bar="old"]')).toContainText('11 go back up');
+  await expect(page.locator('[data-bar="old"]')).not.toContainText('placed boulders');
+  await page.locator(`[data-setter-label="${W}"]`).click();
+  await page.getByRole('button', { name: 'Reset 2 walls' }).click();
+  await expect(page.getByRole('button', { name: '1 old plan to reset' })).toBeVisible();
+  await expect(page.locator('[data-note]')).toHaveText('2 walls reset');
+  expect(sent).toEqual([{ walls: [{ wallId: W, setId: `p-${W}`, boulders: 2, sections: 0, restoreId: null }, { wallId: 'sst-w4493', setId: 'p-sst-w4493', boulders: 0, sections: 0, restoreId: 's7' }] }]);
+  expect(dialogs).toEqual([]);
+  await expect(page).toHaveURL(new RegExp(`/day/${DATE}$`));
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: info.outputPath('after.png') });
+  // Nothing is sent on Cancel.
+  await page.getByRole('button', { name: '1 old plan to reset' }).click();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(line(page)).toHaveText('Tap the wall you’re working on');
+  expect(sent).toHaveLength(1);
+});

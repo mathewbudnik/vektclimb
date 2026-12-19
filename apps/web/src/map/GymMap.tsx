@@ -158,10 +158,10 @@ type Props = {
 
 /** What the map-first screen can ask the camera to do. */
 export type MapApi = {
-  /** Glide back to the home view (every wall on screen, the opening turn). */
-  home(): void;
-  /** Glide to frame these walls in a screen rect (px from the map's top left), at least this close. `nearer`: `atLeast` may pass the usual closest zoom (the setter board's opened wall only). */
-  toWalls(list: GymWall[], rect: Box, atLeast?: number, opts?: { nearer?: boolean }): void;
+  /** Glide back to the home view (every wall on screen, the opening turn). `swoop`: as one smooth pan, zoom and turn. */
+  home(swoop?: boolean): void;
+  /** Glide to frame these walls in a screen rect (px from the map's top left), at least this close. `nearer`: `atLeast` may pass the usual closest zoom (the setter board's opened wall only). `angle`: turn to it on the way, as one move. */
+  toWalls(list: GymWall[], rect: Box, atLeast?: number, opts?: { nearer?: boolean; angle?: number }): void;
   /** Slide the drawing (dx, dy) px at once; answers how far it really moved. */
   panBy(dx: number, dy: number): Pt;
   /** Turn one 45° step about the middle of the screen (1 = clockwise). */
@@ -858,18 +858,27 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
   /** Fit the whole floor and turn the map back to its opening angle, in one glide. */
   const fit = () => size && glide(cameraOf(viewsFor(worldAt(payload.walls, { angle: home }), size, tv, reserve).fit, home, size));
 
+  /** One smooth pan, zoom and turn, a little longer the further it turns. */
+  const swoopTo = (to: Camera) => {
+    const turn = Math.abs(to.angle - handle.get().angle) % (2 * Math.PI);
+    handle.tween(to, { duration: reduced ? 0 : 0.75 + 0.5 * (Math.min(turn, 2 * Math.PI - turn) / Math.PI), ease: 'sine.inOut', swoop: true });
+  };
+
   useImperativeHandle(
     api,
     () => ({
-      home() {
+      home(swoop) {
         nearest.current = 0;
         if (!size) return;
-        glide(cameraOf(homeView(viewsFor(worldAt(payload.walls, { angle: home }), size, tv, reserve).fit, size), home, size), true);
+        const to = cameraOf(homeView(viewsFor(worldAt(payload.walls, { angle: home }), size, tv, reserve).fit, size), home, size);
+        if (swoop) swoopTo(to);
+        else glide(to, true);
       },
       toWalls(list, rect, atLeast = 0, opts) {
         nearest.current = nearestFor(atLeast, opts?.nearer);
-        const target = frame(list, rect, atLeast);
-        if (target) glide(target, true);
+        const target = frame(list, rect, atLeast, opts?.angle);
+        if (target && opts?.angle !== undefined) swoopTo(target);
+        else if (target) glide(target, true);
       },
       panBy: (dx, dy) => handle.panBy(dx, dy),
       turn: (dir) => turnStep(dir),
@@ -933,13 +942,13 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
   }, [lifted, reduced]);
 
   /** The camera that frames these walls in the part of the map the sheet leaves free, at the current angle. */
-  const frame = (list: GymWall[], rect: Box, atLeast = 0): Camera | null => {
+  const frame = (list: GymWall[], rect: Box, atLeast = 0, at?: number): Camera | null => {
     if (!size) return null;
     const plan = list.flatMap((w) => wallParts(w).flatMap((p): Pt[] => (p.kind === 'block' ? p.poly : p.line)));
     if (plan.length === 0) return null;
     const [x0, y0, x1, y1] = rect;
     const [fw, fh] = [x1 - x0, y1 - y0];
-    const angle = handle.get().angle;
+    const angle = at ?? handle.get().angle;
     const view = { angle };
     // fitTo frames the floor outline and gives the centre; the walls also rise by their height, so the zoom leaves room for that.
     const proj = project(view);

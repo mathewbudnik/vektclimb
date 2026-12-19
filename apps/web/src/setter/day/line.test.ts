@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+import type { GymPayload, JobsRead } from '@vekt/shared';
+import { applyChange } from './jobs';
+import { lateJobs } from './late';
+import { emptySpots, gymLine, layOut, orderAt, partsOf, placeAt, shortNames, stretchOf, uOf, type LineClimb } from './line';
+
+// Two walls of one feature in a straight run; B's climbs are numbered the other way round.
+const wall = (id: string, name: string, x: number) => ({ id, name, regionId: 'r', polyline: [[x, 0], [x + 100, 0]], parts: null, zone: [[x, 0], [x + 100, 0], [x + 100, 60], [x, 60]] });
+const gym = { walls: [wall('b', 'Zone 2', 100), wall('a', 'Zone 1', 0)] } as unknown as GymPayload;
+const climb = (id: string, wallId: string, x: number, index: number): LineClimb => ({ id, wallId, grade: 'V1', hex: '#ff0000', pin: [x, 8], index });
+const climbs = [climb('a1', 'a', 10, 0), climb('a2', 'a', 50, 1), climb('a3', 'a', 90, 2), climb('b1', 'b', 190, 0), climb('b2', 'b', 110, 1)];
+const line = gymLine(gym, climbs, () => true);
+
+describe('the line of climbs', () => {
+  it('runs wall after wall, each starting where the last one ended', () => {
+    const ids = line.all.map((c) => c.id).join();
+    expect(['a1,a2,a3,b2,b1', 'b1,b2,a3,a2,a1']).toContain(ids);
+  });
+
+  it('marks everything between two taps, and stops at climbs already down', () => {
+    const run = (a: string, b: string, gone: string[] = []) => stretchOf(line, a, b, new Set(gone)).map((c) => c.id).sort().join();
+    expect(run('a2', 'b2')).toBe('a2,a3,b2');
+    expect(run('b2', 'a2')).toBe('a2,a3,b2');
+    expect(run('a1', 'b1', ['a3'])).toBe('a1,a2');
+    expect(run('a2', 'a2')).toBe('a2');
+  });
+
+  it('goes from a place along the wall to its place in the order and back', () => {
+    for (const w of ['a', 'b']) for (const u of [0.05, 0.3, 0.5, 0.77, 0.95]) expect(uOf(line, w, orderAt(line, w, u))).toBeCloseTo(u, 5);
+    const order = orderAt(line, 'a', (uOf(line, 'a', 1) + uOf(line, 'a', 2)) / 2);
+    expect(order).toBeGreaterThan(1);
+    expect(order).toBeLessThan(2);
+  });
+
+  it('keeps a place on a wall with no climbs', () => {
+    const bare = gymLine(gym, [], () => true);
+    expect(uOf(bare, 'a', orderAt(bare, 'a', 0.4))).toBeCloseTo(0.4);
+    expect(placeAt(bare, { wallId: 'a', u: 0.5 }).pin).toHaveLength(2);
+  });
+
+  it('spreads new boulders over the part that came down only', () => {
+    const parts = partsOf(line, stretchOf(line, 'a2', 'b2', new Set()));
+    const places = layOut(line, parts, 8);
+    expect(places).toHaveLength(8);
+    for (const p of places) expect(parts.some((x) => x.wallId === p.wallId && p.u > x.from && p.u < x.to)).toBe(true);
+    expect(new Set(emptySpots(line, places).map((s) => s.id)).size).toBe(8);
+  });
+});
+
+it('tells setters apart by as little of the name as it takes', () => {
+  const s = shortNames({ 1: 'Kai Reyes', 2: 'Maddie Kerr', 3: 'Maddie Lowe', 4: 'Sam Hall', 5: 'Sam Hart', 6: 'Prince' });
+  expect(['1', '2', '3', '4', '5', '6', 'x'].map(s)).toEqual(['Kai', 'Maddie K', 'Maddie L', 'Sam Hall', 'Sam Hart', 'Prince', 'Someone']);
+});
+
+describe('what shows before the server answers', () => {
+  const read: JobsRead = { rev: 'r', me: 'me', admin: false, timezone: 'America/Chicago', names: {}, jobs: [] };
+  const spots = emptySpots(line, layOut(line, [{ wallId: 'a', from: 0, to: 1 }], 8));
+  const made = applyChange(read, { do: 'new', job: 'j', body: { id: 'j', kind: 'strip', down: ['a1'], setters: 2, spots }, climbs: [climbs[0]!] });
+
+  it('a strip opens its sections, and a section is taken at once', () => {
+    expect(made.jobs[0]!.who).toEqual([null, null]);
+    const mine = applyChange(made, { do: 'edit', job: 'j', edit: { op: 'claim', section: 1 } });
+    expect(mine.jobs[0]!.who).toEqual([null, 'me']);
+  });
+
+  it('never takes a section someone holds', () => {
+    const held = { ...made, jobs: [{ ...made.jobs[0]!, who: ['kai', null] }] };
+    expect(applyChange(held, { do: 'edit', job: 'j', edit: { op: 'claim', section: 0 } }).jobs[0]!.who).toEqual(['kai', null]);
+  });
+
+  it('put back, then undone, shows the job as it was', () => {
+    const off = applyChange(made, { do: 'off', job: 'j' });
+    expect(off.jobs).toEqual([]);
+    expect(applyChange(off, { do: 'open', job: 'j', was: made.jobs[0]! }).jobs[0]!.spots).toEqual(spots);
+  });
+
+  it('asks about open work after 4 pm, and about yesterday’s at any hour', () => {
+    const at = (iso: string) => ({ ...made.jobs[0]!, at: Date.parse(iso) });
+    const tz = 'America/Chicago';
+    const morning = at('2026-12-19T10:00:00-06:00');
+    expect(lateJobs([morning], Date.parse('2026-12-19T15:59:00-06:00'), tz).jobs).toHaveLength(0);
+    expect(lateJobs([morning], Date.parse('2026-12-19T16:00:00-06:00'), tz).jobs).toHaveLength(1);
+    expect(lateJobs([at('2026-12-19T17:00:00-06:00')], Date.parse('2026-12-19T18:00:00-06:00'), tz).jobs).toHaveLength(0);
+    expect(lateJobs([morning], Date.parse('2026-12-20T08:00:00-06:00'), tz).text).toContain('Dec 19');
+  });
+});

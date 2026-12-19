@@ -31,6 +31,9 @@ function onWall(w: GymWall): [number, number, number][] {
   return out;
 }
 
+/** Where Plastic (or a setter) put each of the wall's climbs on the floor plan, in the payload's climb order. */
+export const planPins = (w: GymWall): Pt[] => w.iso.pins.map((p) => planOfServerIso(p, w.prism.height / 2));
+
 /** Climb i's chip spot on wall `w` (a payload wall), in plan units and height. */
 export const pinSpot = (w: GymWall, i: number): [number, number, number] | undefined => onWall(w)[i];
 

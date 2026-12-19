@@ -1,0 +1,42 @@
+/*
+ * The setting day's glass (owner 2026-12-18: "it should only be applied to the nav"): the bar at the foot is glass, every
+ * other control on the map a plain solid fill.
+ */
+[data-day-board] {
+  --g6-tint: rgb(32 32 36 / 0.65);
+  --g6-blur: blur(22px) saturate(190%) brightness(1.35);
+  /* One edge, lit from above: bright along the top, a trace elsewhere. */
+  --g6-edge: inset 0 1px 0 rgb(255 255 255 / 0.2), inset 0 0 0 1px rgb(255 255 255 / 0.06);
+  --g6-shadow: 0 8px 24px rgb(0 0 0 / 0.38);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-day-board] {
+    --g6-tint: rgb(34 34 38 / 0.94);
+  }
+}
+[data-day-board] .vekt-glass {
+  background: #26262a;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: var(--g6-shadow);
+}
+[data-day-board] .vekt-glass[data-pressed] {
+  background: #36363b;
+}
+[data-day-board] .vekt-glass::before {
+  display: none;
+}
+[data-day-board] .g6-nav {
+  background: var(--g6-tint);
+  -webkit-backdrop-filter: var(--g6-blur);
+  backdrop-filter: var(--g6-blur);
+  box-shadow: var(--g6-edge), var(--g6-shadow);
+}
+/* A tag or a wall's name that slides under the words on the map fades out until it is clear again. */
+[data-day-board] :is([data-spot], [data-climb-id][data-chip-wall], [data-setter-label]) {
+  transition: opacity 0.16s;
+}
+[data-day-board] [data-under] {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
