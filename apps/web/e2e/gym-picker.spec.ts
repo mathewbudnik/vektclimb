@@ -36,7 +36,8 @@ const wall = (page: Page, name: string) => page.locator(`[data-layer="base"] [da
     await expect(sheet.getByRole('radio', { name: 'Silver Street' })).toBeChecked();
     await expect(sheet.getByRole('radio', { name: 'Memorial City' })).not.toBeChecked();
     await expect(sheet.getByRole('radio', { name: 'Katy' })).toHaveCount(0); // not seeded yet
-    for (let i = 0; i < 2; i++) expect((await rows.nth(i).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    // Polled: the menu scales up from its button as it opens.
+    for (let i = 0; i < 2; i++) await expect.poll(async () => (await rows.nth(i).boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await expect(sheet.getByRole('radio', { name: 'Silver Street' })).toBeFocused();
     await page.screenshot({ path: `test-results/gym-picker-open-${test.info().project.name}.png` });
   });

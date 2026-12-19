@@ -30,7 +30,7 @@ Measured headless at 390 x 844 and 1280 x 800 before any change.
 
 ## One shared piece per rule
 
-1. **Interruptible spring, `design/interruptible.ts`.** `SpringTrack`: the house spring (k 200, c 26) solved exactly,
+1. **Interruptible spring, `design/interruptible.ts`.** `SpringTrack`: the house spring (k 600, c 45 since 2026-12-19; it was k 200, c 26) solved exactly,
    so a new target starts from where it is; nothing jumps and nothing finishes first. A target behind it (a close
    while it opens) drops its speed so it heads back at once; a finger's release gives its own speed.
    `springTo(value, to, { velocity, clamp })` drives a motion value with it (a second call retargets the running one;
