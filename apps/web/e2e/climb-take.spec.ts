@@ -175,13 +175,15 @@ test('a page opened from a scrolled climb sheet: the old page does not jump, the
     const leaving = el.closest('[data-sheet-page]') ?? body.firstElementChild!;
     const place = () => el.getBoundingClientRect().top - body.closest('[data-sheet]')!.getBoundingClientRect().top; // the sheet itself rises for this page
     const before = place();
+    const sheets = document.styleSheets.length;
     el.click();
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-    const arriving = [...body.children].find((c) => c !== leaving && !c.contains(leaving))!;
-    return { scrolled, moved: place() - before, stillThere: el.isConnected, top: arriving.getBoundingClientRect().top - body.getBoundingClientRect().top };
+    const arriving = [...leaving.parentElement!.children].find((c) => c !== leaving)!;
+    return { scrolled, restyled: document.styleSheets.length - sheets, moved: place() - before, stillThere: el.isConnected, top: arriving.getBoundingClientRect().top - body.getBoundingClientRect().top };
   }, SHEET);
   expect(seen.scrolled).toBeGreaterThan(40);
   expect(seen.stillThere).toBe(true);
+  expect(seen.restyled).toBe(0); // a stylesheet added here makes the browser style the whole map behind again: 60 ms a frame
   expect(Math.abs(seen.moved)).toBeLessThan(2);
   expect(seen.top).toBeGreaterThanOrEqual(0); // its own margin, nothing scrolled off
   expect(seen.top).toBeLessThan(30);
