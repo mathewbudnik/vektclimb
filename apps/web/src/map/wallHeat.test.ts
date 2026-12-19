@@ -197,6 +197,29 @@ describe('nothing behind a wall', () => {
     expect(f(310, -40)).toBeGreaterThan(0.3);
   });
 
+  it.each([1, -1])('does not leak through a sloping wall that runs exactly through grid points (slope %i)', (k) => {
+    const flip = (pts: Pt[]): Pt[] => pts.map(([x, y]) => [x, k * y]);
+    const slope: Pt[] = [[0, 0], [200, 200], [196, 204], [-4, 4], [0, 0]];
+    const zone: Pt[] = [[0, 0], [200, 200], [230, 170], [30, -30]];
+    const onIt = [80, 100, 120].map((x) => ({ x, y: k * x, w: 1, wallId: 'p' }));
+    const f = gymHeat([{ id: 'p', polyline: flip(slope), zone: flip(zone) }], onIt).field;
+    expect(f(103, k * 97)).toBeGreaterThan(0.8);
+    for (const d of [5, 6, 8, 12]) expect(f(100 - d, k * (100 + d)), `${d} behind`).toBe(0);
+  });
+
+  it('does not slip through the crack between two walls set end to end', () => {
+    const next = (pts: Pt[]): Pt[] => pts.map(([x, y]) => [x + 302.5, y]);
+    const f = gymHeat(
+      [
+        { id: 'p', polyline: PANEL, zone: FRONT_ZONE },
+        { id: 'q', polyline: next(PANEL), zone: next(FRONT_ZONE) },
+      ],
+      [...climbs(240, 300, 1), ...climbs(302.5, 362.5, 1, 0, 'q')],
+    ).field;
+    expect(f(301, -4)).toBeGreaterThan(0.8);
+    for (const y of [7, 10, 20]) expect(f(302, y), `${y} behind`).toBe(0);
+  });
+
   it("a busy band that reaches another panel stops there instead of carrying on through it", () => {
     // Panel q 40 units in front of p, facing away from it (its zone on its far side, its back toward p).
     const q: Pt[] = [

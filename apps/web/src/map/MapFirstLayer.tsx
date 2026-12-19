@@ -58,11 +58,13 @@ export function MapFirstLayer({ payload, overlay, rows, focus, selected, hot, se
   // Heat: Popularity (infrared) and Mine (indigo) print a halftone from each climb's weight smoothed along its wall.
   const spots = useMemo(() => spotsOf(payload), [payload]);
   const box = useMemo(() => heatBox(payload), [payload]);
+  // Only Mine reads the climber's sends, so logging one does not work the Traffic heat out again.
+  const mine = layer === 'mine' ? sent : undefined;
   const heat = useMemo(() => {
     if (layer === 'popularity') return stretchHeat(payload, (c) => popularity?.[c.id] ?? 0, true);
-    if (layer === 'mine') return stretchHeat(payload, (c) => (sent?.has(c.id) ? MINE_WEIGHT : 0), false);
+    if (layer === 'mine') return stretchHeat(payload, (c) => (mine?.has(c.id) ? MINE_WEIGHT : 0), false);
     return null;
-  }, [layer, payload, popularity, sent]);
+  }, [layer, payload, popularity, mine]);
   // The heat along the walls is worked out once per payload and heat; a new view only redraws it.
   const walls = useMemo(() => (heat && heat.size > 0 ? gymHeat(payload.walls, spots.map((s) => ({ ...s, w: heat.get(s.id) ?? 0 }))) : null), [heat, payload, spots]);
   const print = useMemo<HeatPrint | null>(() => (walls ? { heat: walls, inkAt: layer === 'mine' ? () => MINE_INK : infrared, box } : null), [walls, layer, box]);

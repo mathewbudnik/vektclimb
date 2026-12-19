@@ -363,7 +363,8 @@ export function gymHeat(walls: Wall[], spots: (WallSpot & { wallId: string })[])
   const middle: Pt = [(minX + maxX) / 2, (minY + maxY) / 2];
   // Room for the furthest reach past the outermost walls.
   const pad = REACH + 2 * CELL;
-  const grid: Grid = { x0: minX - pad, y0: minY - pad, nx: Math.ceil((maxX - minX + 2 * pad) / CELL) + 1, ny: Math.ceil((maxY - minY + 2 * pad) / CELL) + 1 };
+  // The odd fractions keep grid points off the wall lines: a point exactly on a sloping wall would be open to both its sides.
+  const grid: Grid = { x0: minX - pad - 1.37e-5, y0: minY - pad - 2.93e-5, nx: Math.ceil((maxX - minX + 2 * pad) / CELL) + 1, ny: Math.ceil((maxY - minY + 2 * pad) / CELL) + 1 };
   const { x0, y0, nx, ny } = grid;
   const rings = blocksOf(walls);
   /** Grid points inside a wall: no floor there. */
