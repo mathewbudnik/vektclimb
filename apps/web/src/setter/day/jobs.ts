@@ -56,6 +56,24 @@ async function readJobs(qc: QueryClient, slug: string): Promise<JobsRead> {
 }
 
 const RETRY_MS = 2500;
+/** What has not been sent yet, kept on the phone so a reload with no signal loses nothing. A day-old leftover is dropped. */
+const keptKey = (slug: string) => `vekt:setting-day:${slug}`;
+const keep = (slug: string, me: string | undefined, list: Change[]) => {
+  try {
+    if (!list.length) localStorage.removeItem(keptKey(slug));
+    else if (me) localStorage.setItem(keptKey(slug), JSON.stringify({ me, at: Date.now(), list }));
+  } catch {
+    /* storage full or blocked: the changes still wait in memory */
+  }
+};
+const kept = (slug: string, me: string): Change[] => {
+  try {
+    const k = JSON.parse(localStorage.getItem(keptKey(slug)) ?? 'null') as { me: string; at: number; list: Change[] } | null;
+    return k && k.me === me && k.at > Date.now() - 12 * 3_600_000 ? k.list : [];
+  } catch {
+    return [];
+  }
+};
 
 export function useJobs(slug: string, onRefused: (c: Change, code: string, holder: string | undefined) => void) {
   const qc = useQueryClient();
@@ -64,12 +82,14 @@ export function useJobs(slug: string, onRefused: (c: Change, code: string, holde
   const [offline, setOffline] = useState(false);
   const queue = useRef<Change[]>([]);
   const running = useRef(false);
+  const me = useRef<string | undefined>(undefined);
   const refused = useRef(onRefused);
   refused.current = onRefused;
   const query = useQuery({ queryKey: key, queryFn: () => readJobs(qc, slug), retry: false, refetchInterval: waiting.length ? false : 3000, refetchIntervalInBackground: false });
 
   const drop = (f: (c: Change) => boolean) => {
     queue.current = queue.current.filter((c) => !f(c));
+    keep(slug, me.current, queue.current);
     setWaiting(queue.current);
   };
   const run = async () => {
@@ -105,9 +125,17 @@ export function useJobs(slug: string, onRefused: (c: Change, code: string, holde
   };
   const change = (...list: Change[]) => {
     queue.current = [...queue.current, ...list];
+    keep(slug, me.current, queue.current);
     setWaiting(queue.current);
     void run();
   };
+  // Left from before a reload: sent first.
+  useEffect(() => {
+    if (!query.data || me.current) return;
+    me.current = query.data.me;
+    const left = kept(slug, query.data.me);
+    if (left.length) change(...left);
+  }); // runs once, on the first read
 
   const data = useMemo(() => (query.data ? waiting.reduce(applyChange, query.data) : undefined), [query.data, waiting]);
   // Climbs went down or came up, here or on another phone: the gym map, the climber side's too, is read again.

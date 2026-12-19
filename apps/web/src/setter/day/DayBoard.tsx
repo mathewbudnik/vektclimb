@@ -39,11 +39,11 @@ const parse = (id: string): [string, number] => [id.split('_')[1]!, Number(id.sp
 const isNew = (id: string) => id.startsWith('n_');
 
 type Sel = { job: string; i: number };
-type Ask = { job: string; kind: 'back' } | { job: string; kind: 'give'; i: number };
+type Ask = { job: string; kind: 'back' | 'publish' } | { job: string; kind: 'give'; i: number };
 type Marks = { a: string | null; b: string | null };
 type Mode = 'grade' | 'color';
 /** Something done, and the one change that takes it back: undo never touches anyone else's work. */
-type Act = { text: string; back: () => void; sel?: Sel | null; mode?: Mode };
+type Act = { text: string; back: () => void; sel?: Sel | null; mode?: Mode; /** The job this act made: undoing it would take the whole job off. */ made?: string };
 
 const REFUSED: Record<string, string> = {
   already_down: 'Someone already stripped part of that.',
@@ -154,7 +154,9 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
   const job = jobs.find((j) => j.id === cur) ?? null;
   // Someone may have taken the section, or put the climbs back, since it was picked.
   const selJob = selected ? jobs.find((j) => j.id === selected.job) : undefined;
-  const sel = selected && selJob && heldBy(selJob, selected.i) === me && selJob.spots[selected.i] ? selected : null;
+  const sel = selected && selJob && heldBy(selJob, selected.i) === me && selJob.spots[selected.i] && (selJob.state === 'open' || isSpotSet(selJob.spots[selected.i]!)) ? selected : null;
+  /** It went up from another phone with this setter's boulder still to do. */
+  const cutOff = !sel && !!selected && selJob?.state === 'up';
   const spot = sel ? selJob!.spots[sel.i]! : undefined;
   const open = jobs.filter((j) => j.state === 'open');
   const [now, setNow] = useState(() => Date.now());
@@ -186,15 +188,27 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
   }, []);
 
   // ----- doing and undoing -----
-  const act = (text: string, does: Change[], back: () => void, undoSel?: Sel | null, was?: Mode) => {
+  const act = (text: string, does: Change[], back: () => void, undoSel?: Sel | null, was?: Mode, made?: string) => {
     if (does.length) change(...does);
-    setActs((l) => [...l.slice(-9), { text, back, sel: undoSel, mode: was }]);
+    setActs((l) => [...l.slice(-9), { text, back, sel: undoSel, mode: was, made }]);
   };
+  /** Everyone else with a section of it, or a boulder to their name. */
+  const others = (j: SetterJob) => [...new Set(j.who.filter((w): w is string => !!w && w !== me))];
+  /** Boulders someone else holds and has not finished. */
+  const waiting = (j: SetterJob) => j.spots.flatMap((s, i) => { const w = heldBy(j, i); return w && w !== me && !isSpotSet(s) ? [w] : []; });
   const ed = (j: SetterJob, edit: JobEdit): Change => ({ do: 'edit', job: j.id, edit });
   const undo = () => {
     const last = acts.at(-1);
     if (!last) return;
     clearTimeout(timer.current);
+    // Others have started in it since: taking it all off is asked about first, never done by an undo.
+    const made = jobs.find((j) => j.id === last.made);
+    if (made && others(made).length) {
+      setActs((l) => l.slice(0, -1));
+      calm();
+      setCur(made.id);
+      return setAsk({ job: made.id, kind: 'back' });
+    }
     setActs((l) => l.slice(0, -1));
     setAsk(null);
     setAdding(null);
@@ -357,7 +371,7 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
     const parts = partsOf(line, stretch);
     const body: NewJob = { id: crypto.randomUUID(), kind: 'strip', down: stretch.map((c) => c.id), setters: Math.max(1, Math.min(4, Math.ceil(stretch.length / PER_SECTION))), spots: emptySpots(line, layOut(line, parts, count)) };
     pressFeedback('tick');
-    act(`strip ${climbs(stretch.length)}`, [{ do: 'new', job: body.id, body, climbs: stretch }], () => (change({ do: 'off', job: body.id }), setMarks(was)));
+    act(`strip ${climbs(stretch.length)}`, [{ do: 'new', job: body.id, body, climbs: stretch }], () => (change({ do: 'off', job: body.id }), setMarks(was)), undefined, undefined, body.id);
     calm();
     setMarks({ a: null, b: null });
     setCur(body.id);
@@ -387,7 +401,9 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
   };
   const takeBack = (j: SetterJob) => {
     act('taking it back', [{ do: 'open', job: j.id }], () => change({ do: 'publish', job: j.id }));
+    const mine = cutOff ? selected : null;
     calm();
+    if (mine) setSel(mine); // straight back to the boulder it cut off
   };
   const size = (j: SetterJob, count: number, setters: number) =>
     act('that change', [ed(j, { op: 'resize', setters, spots: emptySpots(line, layOut(line, partsFor(line, j), count)) })], () => change(ed(j, { op: 'resize', setters: j.setters, spots: j.spots })));
@@ -397,7 +413,7 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
       const j = job?.kind === 'fill' && job.state === 'open' ? job : null;
       const id = j?.id ?? crypto.randomUUID();
       if (j) act('that boulder', [ed(j, { op: 'add', spot: s })], () => change(ed(j, { op: 'remove', id: s.id })));
-      else act('that boulder', [{ do: 'new', job: id, body: { id, kind: 'fill', down: [], setters: 1, spots: [s] }, climbs: [] }], () => change({ do: 'off', job: id }));
+      else act('that boulder', [{ do: 'new', job: id, body: { id, kind: 'fill', down: [], setters: 1, spots: [s] }, climbs: [] }], () => change({ do: 'off', job: id }), undefined, undefined, id);
       setAdding(null);
       setCur(id);
       setSel({ job: id, i: j?.spots.length ?? 0 });
@@ -561,8 +577,9 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
     else if (job.state === 'up') link = { text: 'Take it back', on: () => takeBack(job) };
     else if (sel && job.kind === 'fill') link = { text: 'Take this one off', on: () => removeOne(job, sel.i) };
     else if (sel) link = { text: 'Give up this section', on: () => (groupOf(job, sel.i).some((k) => started(job.spots[k]!)) ? setAsk({ job: job.id, kind: 'give', i: sel.i }) : giveUp(job, sel.i, true)) };
-    else link = { text: job.kind === 'fill' ? 'Take them off' : 'Put climbs back', on: () => (job.spots.some(started) ? setAsk({ job: job.id, kind: 'back' }) : cancel(job)) };
+    else link = { text: job.kind === 'fill' ? 'Take them off' : 'Put climbs back', on: () => (job.spots.some(started) || others(job).length ? setAsk({ job: job.id, kind: 'back' }) : cancel(job)) };
     if (job.state === 'open' && !sel && !ask && !takenBy) hint = job.kind === 'fill' ? 'Tap bare wall to add more' : job.who.includes(null) ? 'Tap an open section to take it' : null;
+    if (cutOff) hint = 'It went up before you finished. Take it back to keep setting.';
   } else {
     status = 'Tap the first climb coming down';
     hint = 'Or bare wall, to add a boulder';
@@ -648,7 +665,7 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
         </div>
       ),
     };
-  else if (job && job.state === 'open' && doneOf(job)) bar = { key: 'publish', node: main(`Publish ${boulders(doneOf(job))}`, () => publish(job), doneOf(job) === job.spots.length || lateHere) };
+  else if (job && job.state === 'open' && doneOf(job)) bar = { key: 'publish', node: main(`Publish ${boulders(doneOf(job))}`, () => (waiting(job).length ? setAsk({ job: job.id, kind: 'publish' }) : publish(job)), doneOf(job) === job.spots.length || lateHere) };
   else if (job?.state === 'up')
     bar = { key: 'again', node: main('Next area', () => (calm(), setCur(null), root.current?.querySelector<HTMLElement>('[data-control="whole-gym"]')?.click(), setWall(null)), false) };
   // A question waits over whatever else is open.
@@ -660,7 +677,9 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
           ? groupOf(job, ask.i).some((k) => started(job.spots[k]!))
             ? asks(`${boulders(groupOf(job, ask.i).filter((k) => started(job.spots[k]!)).length)} here. Leave for the next setter?`, main('Leave them', () => giveUp(job, ask.i, false)), main('Take them off', () => giveUp(job, ask.i, true), false))
             : asks(`Open ${short(heldBy(job, ask.i) ?? '')}’s section for someone else?`, main('Keep it', calm, false), main('Open it up', () => giveUp(job, ask.i, true)))
-          : asks(`${boulders(job.spots.filter(started).length)} already set will come off`, main('Keep setting', () => setAsk(null), false), main(job.kind === 'strip' ? `Put ${job.down.length} back` : 'Take them off', () => cancel(job))),
+          : ask.kind === 'publish'
+            ? asks(`${[...new Set(waiting(job))].map(short).join(' and ')} still ${new Set(waiting(job)).size === 1 ? 'has' : 'have'} ${waiting(job).length} to set`, main('Wait', () => setAsk(null)), main(`Publish ${doneOf(job)} now`, () => publish(job), false))
+          : asks(job.spots.some(started) ? `${boulders(job.spots.filter(started).length)} already set will come off` : `${others(job).map(short).join(' and ')} ${others(job).length === 1 ? 'has' : 'have'} a section here`, main('Keep setting', () => setAsk(null), false), main(job.kind === 'strip' ? `Put ${job.down.length} back` : 'Take them off', () => cancel(job))),
     };
 
   const top = whole && !desktop ? 64 : 14;
