@@ -3,7 +3,7 @@ import type { GymPayload } from '@vekt/shared';
 import { describe, expect, it } from 'vitest';
 import { spotsOf } from './mapLayers';
 import type { Pt } from './model';
-import { climbingSides, falloff, gymHeat, inPoly, reachOf, segDist, spreadOf } from './wallHeat';
+import { climbingSides, gymHeat, heatAt, inPoly, reachOf, segDist, spreadOf } from './wallHeat';
 
 const gymOf = (slug: string) => JSON.parse(readFileSync(new URL(`../../e2e/fixtures/${slug}-gym.json`, import.meta.url), 'utf8')) as GymPayload;
 const SST = gymOf('sst');
@@ -60,11 +60,11 @@ describe('segDist', () => {
 });
 
 describe('the band reaches further where the wall is busier (owner pick C2, 2026-12-18)', () => {
-  it('reaches a third of a wall height off a quiet stretch and 90 units off the busiest', () => {
-    expect(reachOf(0)).toBe(14);
+  it('reaches 90 units off the busiest stretch, less off a quiet one, and is as hot as the stretch at its foot', () => {
     expect(reachOf(1)).toBe(90);
-    expect(falloff(0, 30)).toBe(1);
-    expect(falloff(30, 30)).toBe(0);
+    expect(reachOf(0)).toBe(0);
+    for (const h of [0.1, 0.4, 1]) expect(heatAt(reachOf(h))).toBeCloseTo(h, 10);
+    expect(heatAt(0)).toBe(0);
   });
 
   it('a busy stretch prints far further out from the wall than a quiet one', () => {
@@ -139,20 +139,38 @@ describe('the climbing side of a panel', () => {
 });
 
 describe('nothing behind a wall', () => {
-  it('does not curl round a free end of a wall onto its back', () => {
+  it('fades round a free end of a wall, and is gone a little way along its back', () => {
     const f = panel(FRONT_ZONE, climbs(240, 300, 1));
-    // Past the end the band rounds off: full straight out from the face, less the further round, nothing along the line of
-    // the wall, and none beside the back or behind it.
-    expect(f(300.5, -30)).toBeCloseTo(f(299.5, -30), 2);
-    expect(f(320, -30)).toBeGreaterThan(f(330, -10));
-    expect(f(330, -0.6)).toBeLessThan(0.02);
-    for (const [x, y] of [
-      [330, 1],
-      [306, 8],
-      [290, 8],
-      [310, 30],
-    ] as Pt[])
-      expect(f(x, y), `${x},${y}`).toBe(0);
+    // Round the end in a circle 20 units out, from straight in front to behind: less and less, with no jump.
+    const round = Array.from({ length: 19 }, (_, i) => f(300 + 20 * Math.sin((i * Math.PI) / 18), 2 - 20 * Math.cos((i * Math.PI) / 18)));
+    round.slice(1).forEach((v, i) => {
+      expect(v).toBeLessThan(round[i]! + 0.02);
+      expect(round[i]! - v).toBeLessThan(0.15);
+    });
+    expect(round[0]!).toBeGreaterThan(0.6);
+    expect(round[18]!).toBeLessThan(0.45);
+    expect(f(255, 10)).toBe(0);
+  });
+
+  it('runs on round the joint from a busy wall onto a quiet one set end to end with it (owner 2026-12-18: no hard cuts)', () => {
+    // q turns away from the floor at p's end; only p is busy.
+    const q: Pt[] = [
+      [300, 0],
+      [340, 60],
+      [336.7, 62.2],
+      [296.7, 2.2],
+      [300, 0],
+    ];
+    const f = gymHeat(
+      [
+        { id: 'p', polyline: PANEL, zone: FRONT_ZONE },
+        { id: 'q', polyline: q, zone: [[300, 0], [340, 60], [370, 40], [330, -20]] },
+      ],
+      [...climbs(200, 300, 1), { x: 320, y: 30, w: 0, wallId: 'q' }],
+    ).field;
+    expect(f(310, 9)).toBeGreaterThan(0.6);
+    expect(f(322, 27)).toBeGreaterThan(0.3);
+    expect(f(330, 41)).toBeLessThan(f(322, 27));
   });
 
   it('turns the corner between two walls set end to end, with no gap at the join', () => {
@@ -179,7 +197,7 @@ describe('nothing behind a wall', () => {
     expect(f(310, -40)).toBeGreaterThan(0.3);
   });
 
-  it("a busy band that reaches the back of another panel stops there instead of printing behind it", () => {
+  it("a busy band that reaches another panel stops there instead of carrying on through it", () => {
     // Panel q 40 units in front of p, facing away from it (its zone on its far side, its back toward p).
     const q: Pt[] = [
       [100, -44],
@@ -202,8 +220,8 @@ describe('nothing behind a wall', () => {
       [...climbs(40, 260, 1), { x: 150, y: -44, w: 0, wallId: 'q' }],
     ).field;
     expect(f(150, -10)).toBeGreaterThan(0.5);
-    // Right behind q's back, nearer to it than to p's face.
-    expect(f(150, -36)).toBe(0);
+    // It fades faster toward q's back than out over open floor.
+    expect(f(150, -36)).toBeLessThan(panel(FRONT_ZONE, climbs(40, 260, 1))(150, -36) - 0.1);
     // And on q's own floor, past it, p's heat does not carry on.
     expect(f(150, -50)).toBe(0);
   });
@@ -248,13 +266,15 @@ describe('Silver Street (e2e fixture)', () => {
     ['Zone 22', [161, 225], [174, 214.3]], // Geo 22: zone to the west; behind is inside Geo
     ['Portside', [598.9, 155.2], [670, 150]], // Pearl: the zone's west and north-west faces; nothing off its east side
     ['Starboard', [599.5, 201.6], [662, 200]],
-  ] as [string, Pt, Pt][])('%s climbs on the side its zone or pins say, and nothing prints on the other', (name, front, back) => {
+  ] as [string, Pt, Pt][])('%s climbs on the side its zone or pins say, and fades out round the other', (name, front, back) => {
     const f = heatOf(SST, [name]);
     expect(f(...front)).toBeGreaterThan(0.5);
-    expect(f(...back)).toBe(0);
+    // Pearl's halves stand free, so a little heat rounds their short corners; behind a panel there is none.
+    if (name === 'Portside') expect(f(...back)).toBeLessThan(0.25);
+    else expect(f(...back)).toBe(0);
   });
 
-  it('the Arch prints a round patch inside its floor zone, and nothing past it', () => {
+  it('the Arch warms the floor under its climbs and fades out just past its floor zone', () => {
     const arch = SST.walls.find((w) => w.name === 'Arch')!;
     const f = heatOf(SST, ['Arch']);
     // Every climb of the Arch warms the floor under it, except where it is pinned right at the edge of the zone.
@@ -265,7 +285,7 @@ describe('Silver Street (e2e fixture)', () => {
     const xs = SST.walls.flatMap((w) => w.polyline.map((p) => p[0]));
     const ys = SST.walls.flatMap((w) => w.polyline.map((p) => p[1]));
     for (let x = Math.min(...xs); x < Math.max(...xs); x += 4)
-      for (let y = Math.min(...ys); y < Math.max(...ys); y += 4) if (!inPoly([x, y], arch.zone!)) expect(f(x, y)).toBe(0);
+      for (let y = Math.min(...ys); y < Math.max(...ys); y += 4) if (!inPoly([x, y], arch.zone!) && toZoneEdge(x, y) > 36) expect(f(x, y)).toBe(0);
   });
 });
 
@@ -324,7 +344,7 @@ describe.each([
     expect(lit).toEqual([]);
   });
 
-  it('nor just behind the back of any panel', () => {
+  it('nor behind a wall, further along its back than the heat gets round its ends', () => {
     const f = heatOf(gym);
     const xs = gym.walls.flatMap((w) => w.polyline.map((p) => p[0]));
     const ys = gym.walls.flatMap((w) => w.polyline.map((p) => p[1]));
@@ -334,14 +354,33 @@ describe.each([
     for (const w of gym.walls) {
       if ((w.parts ?? []).some((p) => p.kind === 'rib')) continue;
       const pins = spots.filter((s) => s.wallId === w.id).map((s): Pt => [s.x, s.y]);
-      for (const back of climbingSides(w, pins, middle).backs)
-        for (const e of back.edges) {
-          if (Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]) < 8) continue;
-          const p: Pt = [(e.a[0] + e.b[0]) / 2 + 3 * e.n[0], (e.a[1] + e.b[1]) / 2 + 3 * e.n[1]];
-          expect(f(...p), `${w.name} at ${p}`).toBe(0);
-          checked++;
-        }
+      for (const { edges } of climbingSides(w, pins, middle).backs)
+        for (const e of edges)
+          for (const t of [0.1, 0.5, 0.9]) {
+            const p: Pt = [e.a[0] + t * (e.b[0] - e.a[0]) + 3 * e.n[0], e.a[1] + t * (e.b[1] - e.a[1]) + 3 * e.n[1]];
+            // 36 units: the furthest reach (90), walked at two and a half times the cost. Walls set back to back have no floor between them.
+            const ends = [edges[0]!.a, edges[edges.length - 1]!.b];
+            if (ends.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 36) || gym.walls.some((v) => v !== w && inPoly(p, v.polyline))) continue;
+            expect(f(...p), `${w.name} at ${p}`).toBe(0);
+            checked++;
+          }
     }
-    expect(checked).toBeGreaterThan(30);
+    expect(checked).toBeGreaterThan(10);
+  });
+
+  it('no hard cut anywhere on the open floor (owner 2026-12-18), busy everywhere or on one wall at a time', () => {
+    const blocks = gym.walls.flatMap((w) => (w.parts ?? [{ kind: 'block' as const, poly: w.polyline }]).flatMap((p) => (p.kind === 'block' ? [p.poly] : [])));
+    const xs = gym.walls.flatMap((w) => w.polyline.map((p) => p[0]));
+    const ys = gym.walls.flatMap((w) => w.polyline.map((p) => p[1]));
+    const open: Pt[] = [];
+    for (let x = Math.min(...xs) - 60; x < Math.max(...xs) + 60; x += 3.5)
+      for (let y = Math.min(...ys) - 60; y < Math.max(...ys) + 60; y += 3.5)
+        if (!blocks.some((b) => inPoly([x, y], b) || b.some((a, k) => segDist([x, y], a, b[(k + 1) % b.length]!).d < 2))) open.push([x, y]);
+    for (const f of [heatOf(gym), ...gym.walls.slice(0, 8).map((w) => heatOf(gym, [w.name]))]) {
+      let worst = 0;
+      for (const [x, y] of open) worst = Math.max(worst, Math.abs(f(x, y) - f(x + 1, y)), Math.abs(f(x, y) - f(x, y + 1)));
+      // The steepest it may fall in one unit: from full heat, behind a wall.
+      expect(worst).toBeLessThan(0.06);
+    }
   });
 });
