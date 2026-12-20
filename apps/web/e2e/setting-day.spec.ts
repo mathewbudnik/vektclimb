@@ -15,8 +15,8 @@ const COLORS = [
   { id: 'co-blu', name: 'Blue', hex: '#376bfb', hex2: null, gradeStart: null, gradeEnd: null, sort: 1, family: 'cool' },
 ];
 
-/** `race`: Kai takes the section a moment before this phone's tap lands. */
-async function serve(page: Page, opts: { race?: boolean; old?: ResetWall[]; sent?: ResetPlan[] } = {}) {
+/** `race`: Kai takes the section a moment before this phone's tap lands. `crew`: run once, on the next check for news, as another phone's change. */
+async function serve(page: Page, opts: { race?: boolean; crew?: ((jobs: SetterJob[]) => void) | undefined; old?: ResetWall[]; sent?: ResetPlan[] } = {}) {
   let old = opts.old ?? [];
   const jobs: SetterJob[] = [];
   let rev = 0;
@@ -40,6 +40,11 @@ async function serve(page: Page, opts: { race?: boolean; old?: ResetWall[]; sent
         old = old.filter((w) => !b.walls.some((x) => x.wallId === w.wallId));
       }
       return r.fulfill(json({ walls: old }));
+    }
+    if (path === '/gyms/sst/jobs' && r.request().method() === 'GET' && opts.crew) {
+      opts.crew(jobs);
+      opts.crew = undefined;
+      rev++;
     }
     if (path === '/gyms/sst/jobs' && r.request().method() === 'GET') return url.searchParams.get('rev') === `r${rev}` ? r.fulfill({ status: 204 }) : r.fulfill(json(read()));
     const body = r.request().postDataJSON() as unknown;
@@ -123,6 +128,30 @@ test('two phones take the same section: the second is told who has it and offere
   await expect(page.getByRole('alert')).toContainText('Kai has this section');
   await expect(page.getByRole('button', { name: 'Take an open one' })).toBeVisible();
   expect(jobs[0]!.who).toEqual(['kai', null]);
+});
+
+test('asked whether to publish without Kai: once Kai finishes, the question gives way to the Publish button', async ({ page }) => {
+  const opts: Parameters<typeof serve>[1] = {};
+  const jobs = await serve(page, opts);
+  await strip(page);
+  // Both sections taken: this phone's four are set, Kai has two to go.
+  opts.crew = ([j]) => {
+    j!.who = ['me', 'kai'];
+    j!.spots = j!.spots.map((s, i) => (i < 4 ? { ...s, grade: 3, colorId: 'co-red' } : s));
+    j!.version++;
+  };
+  await expect(line(page)).toHaveText('Stripped 6, 4 of 6 set', { timeout: 15_000 });
+  await page.getByRole('button', { name: 'Publish 4 boulders' }).click();
+  await expect(page.getByText('Kai still has 2 to set')).toBeVisible();
+  opts.crew = ([j]) => {
+    j!.spots = j!.spots.map((s) => ({ ...s, grade: 3, colorId: 'co-red' }));
+    j!.version++;
+  };
+  await expect(page.getByRole('button', { name: 'Publish 6 boulders' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('to set')).toHaveCount(0);
+  expect(jobs[0]!.state).toBe('open');
+  await page.getByRole('button', { name: 'Publish 6 boulders' }).click();
+  await expect(line(page)).toHaveText('6 boulders up');
 });
 
 test('old plans are reset on the map, without leaving the setting day', async ({ page }, info) => {
