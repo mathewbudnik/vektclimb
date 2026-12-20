@@ -23,7 +23,7 @@ const GROUPS: { title: string; rows: Row[] }[] = [
     ],
   },
   { title: 'Crew', rows: [{ to: 'users', label: 'Users', admin: true }, { to: 'tasks', label: 'Tasks' }] },
-  { title: 'Printouts and data', rows: [{ to: 'assignment', label: 'Sets by day' }, { to: 'cards', label: 'Cards' }, { to: 'export', label: 'Export' }, { to: 'auto-reports', label: 'Automated reports', admin: true }] },
+  { title: 'Printouts and data', rows: [{ to: 'assignment', label: 'Sets by day' }, { to: 'cards', label: 'Print tags' }, { to: 'export', label: 'Export' }, { to: 'auto-reports', label: 'Automated reports', admin: true }] },
 ];
 
 export function ManageScreen() {

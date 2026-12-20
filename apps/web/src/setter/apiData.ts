@@ -25,7 +25,6 @@ import {
   type SetterFeedback,
   type SetterReportClimbsPlus,
   type SetterReportSettersPlus,
-  type TagSettings,
 } from '@vekt/shared';
 import { call } from './api';
 
@@ -44,7 +43,6 @@ export const useClimberView = (slug: string) =>
   useQuery({ queryKey: DATA_KEYS.view(slug), queryFn: async (): Promise<ClimberViewRead> => ClimberViewReadSchema.parse(await call('GET', `/gyms/${slug}/climber-view`)), retry: false });
 
 export const saveClimberView = async (slug: string, v: ClimberView) => ClimberViewReadSchema.parse(await call('PUT', `/gyms/${slug}/climber-view`, v));
-export const saveTagSettings = async (slug: string, t: TagSettings) => ClimberViewReadSchema.parse(await call('PUT', `/gyms/${slug}/tag-settings`, t));
 
 export const useGymMenu = (slug: string) =>
   useQuery({ queryKey: DATA_KEYS.gymMenu(slug), queryFn: async (): Promise<GymMenu> => GymMenuSchema.parse(await call('GET', `/gyms/${slug}/gym-menu`)), retry: false });

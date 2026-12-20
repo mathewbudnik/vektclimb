@@ -1,81 +1,67 @@
-// Track C on the web: the tag as data and as markup, the sheet grid, the CSV links, and the wording helpers.
-import { renderToStaticMarkup } from 'react-dom/server';
+// Track C on the web: the printed tag as data and on paper, the CSV links, and the wording helpers.
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_TAG_SETTINGS, rollUp, tagLink, type SetterClimb, type SetterColor, type TagSettings } from '@vekt/shared';
+import { rollUp, type GymClimb, type GymPayload } from '@vekt/shared';
 import { csvHref } from '../apiData';
 import { hideGradesLine } from './ClimberViewSettings';
-import { QrSvg, Tag } from './CardsScreen';
 import { untriedShare } from './EngagementTab';
 import { leanLine } from './FeedbackTab';
-import { grid, pages, tagContent } from './tagLayout';
+import { GRID, PAGE, SIZES, newWalls, pages, tagLayout, tagSize, tagsOf, type Measure } from './tagLayout';
 
-const red: SetterColor = { id: 'red', name: 'Red', hex: '#e11d48', hex2: null, gradeStart: null, gradeEnd: null, sort: 0, family: 'warm' };
-const climb = (over: Partial<SetterClimb> = {}): SetterClimb => ({
-  id: 'c1', setId: 's1', wallId: 'w1', colorId: 'red', grade: 4, status: 5, setterIds: ['ana'], tags: ['holds-crimp', 'terrain-slab', 'movement-dyno'],
-  risk: 0, intensity: 0, complexity: 0, notes: null, name: null, gem: true, benchmark: false, points: null, pin: null,
-  dateSet: Date.UTC(2026, 11, 3, 12), live: true, stripped: false, version: 1, claimedBy: null, stretch: null, pos: null, ...over,
+const climb = (over: Partial<GymClimb> = {}): GymClimb => ({
+  id: 'c1', wallId: 'w1', setId: 's1', grade: 'V4', gradeNumeric: 4, holdColor: '#fc0d1b', holdColor2: '#fc0d1b', spatialIndex: 0, isFeature: false, faName: null,
+  setAt: Date.UTC(2026, 11, 18, 23, 30), tags: [], ...over,
 });
-const ctx = { gymSlug: 'sst', wallId: 'w1', wallLine: 'Comp Wall 15', colors: [red], staffNames: new Map([['ana', 'Ana']]), setDate: Date.UTC(2026, 11, 1, 12), tags: [] };
-const all: TagSettings = { ...DEFAULT_TAG_SETTINGS, fields: { setters: true, dateSet: true, style: true, gem: true } };
+const gym = (climbs: GymClimb[]) => ({ gym: { slug: 'sst' }, walls: [{ id: 'w1', name: 'Zone 15' }, { id: 'w2', name: 'Zone 3' }], climbs }) as unknown as GymPayload;
+const nameOf = (n: string) => n.replace('Zone', 'Comp Wall');
+/** About what the tag font measures: half an em a letter, three quarters of it at its narrowest. */
+const measure: Measure = (text) => [text.length * 0.4, text.length * 0.53];
 
-describe('a tag', () => {
-  it('by default shows only the grade, the colour, the QR and the wall line', () => {
-    expect(tagContent(climb(), ctx, DEFAULT_TAG_SETTINGS)).toEqual({
-      id: 'c1',
-      grade: 'V4',
-      colorName: 'Red',
-      hex: '#e11d48',
-      hex2: null,
-      wallLine: 'Comp Wall 15',
-      qr: 'https://vektclimb.com/?gym=sst&wall=w1',
-      extras: [],
-    });
-    const html = renderToStaticMarkup(<Tag t={tagContent(climb(), ctx, DEFAULT_TAG_SETTINGS)} layout="wide" />);
-    expect(html).toContain('V4');
-    expect(html).toContain('Comp Wall 15');
-    expect(html).toContain('>Red</span>'); // the colour's name, written on the band
-    expect(html).toContain('background:#e11d48');
-    expect(html).toContain('<svg viewBox');
-    expect(html).not.toContain('Ana');
-  });
-
-  it('prints a rope wall route grade on the 5.x scale', () => {
-    expect(tagContent(climb({ grade: 8 }), { ...ctx, kind: 'rope' }, DEFAULT_TAG_SETTINGS).grade).toBe('5.10b');
-    expect(tagContent(climb({ grade: null }), { ...ctx, kind: 'rope' }, DEFAULT_TAG_SETTINGS).grade).toBe('5.?');
-  });
-
-  it('adds setters, date set, style and gem when the gym turns them on', () => {
-    expect(tagContent(climb(), ctx, all).extras).toEqual([
-      { key: 'setters', text: 'Ana' },
-      { key: 'dateSet', text: 'Set Dec 3' },
-      { key: 'style', text: 'crimp, slab' },
-      { key: 'gem', text: 'Gem' },
+describe('printed tags', () => {
+  it('carry the grade, the color, the wall, the date set and a QR to the wall: no setter, no color name', () => {
+    expect(tagsOf(gym([climb()]), nameOf).tags).toEqual([
+      { id: 'c1', wallId: 'w1', grade: 'V4', color: expect.any(String), color2: null, wall: 'Comp Wall 15', date: 'Dec 18, 2026', setAt: Date.UTC(2026, 11, 18, 23, 30), qr: 'https://vektclimb.com/?gym=sst&wall=w1' },
     ]);
-    // Nothing to print: no line.
-    expect(tagContent(climb({ setterIds: [], tags: [], gem: false, dateSet: null }), ctx, all).extras).toEqual([{ key: 'dateSet', text: 'Set Dec 1' }]);
   });
-
-  it('prints V? and "No colour" with a white band for a climb without them, and splits a two-colour band', () => {
-    const t = tagContent(climb({ grade: null, colorId: null }), ctx, DEFAULT_TAG_SETTINGS);
-    expect([t.grade, t.colorName, t.hex]).toEqual(['V?', 'No colour', null]);
-    const two = tagContent(climb(), { ...ctx, colors: [{ ...red, hex2: '#111111' }] }, DEFAULT_TAG_SETTINGS);
-    expect(renderToStaticMarkup(<Tag t={two} layout="small" />)).toContain('linear-gradient(90deg, #e11d48 50%, #111111 50%)');
+  it("read the date in the gym's zone: 7 pm on Dec 18 in Houston is Dec 18", () => {
+    expect(tagsOf(gym([climb({ setAt: Date.UTC(2026, 11, 19, 1) })]), nameOf).tags[0]!.date).toBe('Dec 18, 2026');
   });
-
-  it('opens its wall on its gym\'s map', () => {
-    expect(tagLink('sst', 'w 1')).toBe('https://vektclimb.com/?gym=sst&wall=w%201');
-    const svg = renderToStaticMarkup(<QrSvg text={tagLink('sst', 'w1')} />);
-    expect(svg).toContain('aria-label="QR code for https://vektclimb.com/?gym=sst&amp;wall=w1"');
-    expect(svg.match(/h1v1h-1z/g)!.length).toBeGreaterThan(100);
+  it('run wall by wall, left to right, and leave out and count climbs with no grade', () => {
+    const r = tagsOf(gym([climb({ id: 'b', wallId: 'w2' }), climb({ id: 'a2', spatialIndex: 2 }), climb({ id: 'a1', spatialIndex: 1 }), climb({ id: 'x', grade: 'V?', gradeNumeric: null })]), nameOf);
+    expect(r.tags.map((t) => t.id)).toEqual(['a1', 'a2', 'b']);
+    expect([...r.ungraded]).toEqual([['w1', 1]]);
+  });
+  it('split the color bar only for a real two-color hold', () => {
+    expect(tagsOf(gym([climb({ holdColor2: '#376bfb' })]), nameOf).tags[0]!.color2).toBeTruthy();
+  });
+  it('know the walls set in the last 7 days', () => {
+    const now = Date.UTC(2026, 11, 20);
+    expect(newWalls(tagsOf(gym([climb(), climb({ id: 'old', wallId: 'w2', setAt: Date.UTC(2026, 10, 1) })]), nameOf).tags, now)).toEqual(['w1']);
   });
 });
 
-describe('sheets', () => {
-  it('fits each layout on A4 and Letter', () => {
-    expect(grid('wide', 'a4')).toEqual({ cols: 2, rows: 4 });
-    expect(grid('narrow', 'a4')).toEqual({ cols: 3, rows: 2 });
-    expect(grid('small', 'a4')).toEqual({ cols: 3, rows: 6 });
-    expect(grid('wide', 'letter')).toEqual({ cols: 2, rows: 4 });
+describe('the tag on paper', () => {
+  const cases = SIZES.flatMap((size) => ['V0', 'V13', '5.10b'].map((grade) => [size, grade] as const));
+  it.each(cases)('%i a sheet, %s: portrait, nothing in the top third, nothing over the edge or over anything else', (size, grade) => {
+    const { w, h } = tagSize(size);
+    const l = tagLayout(size, { grade, wall: 'Pearl Starboard', date: 'Dec 18, 2026' }, measure);
+    expect(h).toBeGreaterThan(w);
+    for (const b of [l.band, l.grade, l.qr, ...l.lines]) {
+      expect(b.y).toBeGreaterThanOrEqual(h / 3);
+      expect(b.x + b.w).toBeLessThanOrEqual(w + 1e-9);
+      expect(b.y + b.h).toBeLessThanOrEqual(h + 1e-9);
+    }
+    const info = Math.max(l.qr.y + l.qr.h, ...l.lines.map((x) => x.y + x.h));
+    expect(info).toBeLessThanOrEqual(l.grade.y);
+    expect(l.grade.y).toBeGreaterThanOrEqual(h / 2 - 1e-9); // the grade sits low
+    expect(l.grade.y + l.grade.h).toBeLessThan(l.band.y);
+  });
+  it('fills a letter sheet exactly', () => {
+    for (const size of SIZES) {
+      const { cols, rows } = GRID[size];
+      expect(cols * rows).toBe(size);
+      expect(cols * tagSize(size).w + (cols - 1) * PAGE.gap + 2 * PAGE.margin).toBeCloseTo(PAGE.w);
+      expect(rows * tagSize(size).h + (rows - 1) * PAGE.gap + 2 * PAGE.margin).toBeCloseTo(PAGE.h);
+    }
   });
   it('splits tags into pages', () => {
     expect(pages([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
