@@ -155,6 +155,26 @@ describe('fill-in and one more climb', () => {
     expect((await mapClimbs()).map((c) => c.grade)).toEqual(['V4', 'V2', 'V5']);
   });
 
+  it('goes on the map by itself when an edit gives it the last of its grade and colour', async () => {
+    const w = await (await f.call('GET', '/api/setter/walls/w1', undefined, cookie)).json();
+    const add = async (colorId: string | null, grade: number | null) => (await f.call('POST', '/api/setter/climbs', { setId: w.current.id, colorId, grade }, cookie)).json();
+    const edit = (ids: { id: string; version: number }[], set: object) => f.call('POST', '/api/setter/climbs/edit-many', { climbs: ids.map(({ id, version }) => ({ id, version })), set }, cookie);
+    const one = await add(null, null);
+    const half = (await (await edit([one], { grade: 6 })).json()).climbs[0];
+    expect(half.live).toBe(false);
+    const whole = (await (await edit([half], { colorId: purple })).json()).climbs[0];
+    expect(whole.live).toBe(true);
+    expect((await mapClimbs()).map((c) => c.grade)).toEqual(['V4', 'V6']);
+    // Another edit moves the same one, and never adds a second.
+    expect((await edit([whole], { grade: 7 })).status).toBe(200);
+    expect((await mapClimbs()).map((c) => c.grade)).toEqual(['V4', 'V7']);
+    // Not while Plastic runs the gym.
+    const other = await add(purple, null);
+    f.db.exec('update setter_gyms set run_by_vekt = 0');
+    expect((await (await edit([other], { grade: 2 })).json()).climbs[0].live).toBe(false);
+    expect((await mapClimbs()).map((c) => c.grade)).toEqual(['V4', 'V7']);
+  });
+
   it('adds to a pending set without touching the map', async () => {
     const p = await (await reset(false)).json();
     await f.call('POST', `/api/setter/sets/${p.id}/fill`, { distribution: [{ colorId: purple, counts: { '2': 1 } }] }, cookie);

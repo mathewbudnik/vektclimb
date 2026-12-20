@@ -209,15 +209,29 @@ export async function addLiveClimb(env: Env, setterClimbId: string, at: number):
   const grade = gameGrade(c.grade, rope);
   const { hex, hex2 } = await colorHex(db, c.color_id);
   const id = crypto.randomUUID();
-  await db.batch([
+  // Two requests putting one climb up together add it once.
+  const [added] = await db.batch([
     db
       .prepare(
         `INSERT INTO climbs (id, set_id, source_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, grade_source,
            hold_color, hold_color2, set_at, style_tags_json, is_feature)
-         VALUES (?, ?, ?, (SELECT coalesce(max(spatial_index), -1) + 1 FROM climbs WHERE set_id = ?), ?, ?, ?, ?, 'setter', ?, ?, ?, ?, 0)`,
+         SELECT ?, ?, ?, (SELECT coalesce(max(spatial_index), -1) + 1 FROM climbs WHERE set_id = ?), ?, ?, ?, ?, 'setter', ?, ?, ?, ?, 0
+         WHERE EXISTS (SELECT 1 FROM setter_climbs WHERE id = ? AND live_climb_id IS NULL AND stripped_at IS NULL AND deleted_at IS NULL)`,
       )
-      .bind(id, c.live_set_id, c.id, c.live_set_id, pin[0], pin[1], grade.label, grade.numeric, hex, hex2 ?? hex, c.date_set ?? at, JSON.stringify((JSON.parse(c.tags_json) as string[]).filter(isBuiltinKey))),
-    db.prepare('UPDATE setter_climbs SET live_climb_id = ?, pin_x = ?, pin_y = ?, date_set = coalesce(date_set, ?), anchor = ? WHERE id = ?').bind(id, pin[0], pin[1], at, anchor, c.id),
+      .bind(id, c.live_set_id, c.id, c.live_set_id, pin[0], pin[1], grade.label, grade.numeric, hex, hex2 ?? hex, c.date_set ?? at, JSON.stringify((JSON.parse(c.tags_json) as string[]).filter(isBuiltinKey)), c.id),
+    db.prepare('UPDATE setter_climbs SET live_climb_id = ?, pin_x = ?, pin_y = ?, date_set = coalesce(date_set, ?), anchor = ? WHERE id = ? AND live_climb_id IS NULL AND stripped_at IS NULL AND deleted_at IS NULL').bind(id, pin[0], pin[1], at, anchor, c.id),
   ]);
-  return true;
+  return added!.meta.changes > 0;
+}
+
+/**
+ * A climb added to the set that is up waits off the map until it has a grade and a colour (addLiveClimb): the edit that
+ * gives it the last of the two puts it up. One someone claimed was held back by a publish, and is published by its holder.
+ */
+export async function addFinishedClimb(env: Env, was: ClimbRow & { gym_id: string; set_status: string }, now: { grade: number | null; color_id: string | null }, at: number): Promise<void> {
+  if (was.set_status !== 'current' || was.live_climb_id || was.claimed_by || was.stripped_at != null) return;
+  if (was.grade !== null && was.color_id !== null) return;
+  if (now.grade === null || now.color_id === null) return;
+  const gym = await env.DB.prepare('SELECT run_by_vekt FROM setter_gyms WHERE gym_id = ?').bind(was.gym_id).first<{ run_by_vekt: number }>();
+  if (gym?.run_by_vekt) await addLiveClimb(env, was.id, at);
 }
