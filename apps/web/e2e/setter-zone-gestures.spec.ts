@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 
 // The zone page's wall drawing takes touch like the gym maps (owner 2026-12-17: "the maps for zones aren't interactive
 // they make me swipe out of the app"). Real touches go in through CDP: one finger pans the wall, two fingers pinch it,
-// and neither scrolls nor zooms the page; a tap on a climb still opens it. Signed in as an admin through mocked
+// and neither scrolls nor zooms the page; a tap on a climb brings its card in, and the card opens it. Signed in as an admin through mocked
 // /api/setter routes (reads only): one wall with six placed climbs.
 type Pt = [number, number];
 type FloorWall = { id: string; name: string; polyline: Pt[]; zone: Pt[] | null; labelAt: Pt; parts?: unknown };
@@ -77,7 +77,7 @@ async function touch(cdp: CDPSession, from: Pt[], to: Pt[], steps = 12) {
 test.describe('setter zone wall gestures', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-  test('one finger pans the wall and two pinch it, and the page neither scrolls nor zooms; a tap opens a climb', async ({ page, browserName }) => {
+  test('one finger pans the wall and two pinch it, and the page neither scrolls nor zooms; a tap picks a climb, and its card opens it', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'CDP touch is Chromium only');
     await serveSetter(page);
     await page.goto(`/setter/sst/wall/${W.id}`);
@@ -104,12 +104,60 @@ test.describe('setter zone wall gestures', () => {
     expect(pinched.scale).toBe(1);
     expect(pinched.scroll).toBe(start.scroll);
 
-    // "Whole wall" brings the fitted view back, and a tap on a climb opens it.
+    // "Whole wall" brings the fitted view back, and a tap on a climb brings its card in, which opens it.
     await page.getByRole('button', { name: 'Whole wall' }).click();
     await expect.poll(async () => (await read(page)).zoom).toBe(1);
+    const ids = await page.locator(`${WALL} [data-dot]`).evaluateAll((els) => els.map((e) => e.getAttribute('data-dot')));
     const [x, y] = (await read(page)).pills[2]!;
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 0 }] });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await expect(page).toHaveURL(/\/setter\/sst\/climb\/cl-2$/);
+    const id = ids[2]!;
+    const card = page.locator(`[data-swipe-card="${id}"] [aria-current="true"]`);
+    await expect(card).toBeVisible();
+    await card.click();
+    await expect(page).toHaveURL(new RegExp(`/setter/sst/climb/${id}$`));
+  });
+
+  test('a phone opens on the wall and its climbs, whichever tab was used last', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('vekt.setter.zoneTab', 'photo'));
+    await serveSetter(page);
+    await page.goto(`/setter/sst/wall/${W.id}`);
+    await expect(page.locator('[data-swipe-card]')).toHaveCount(CLIMBS.length);
+    await expect(page.getByRole('tablist')).toHaveCount(0);
+  });
+
+  test('the main button stays above the tab bar on small phones and with no signal, and a climb swiped to after zooming in is on screen', async ({ page, context }) => {
+    await serveSetter(page);
+    await page.goto(`/setter/sst/wall/${W.id}`);
+    const button = page.locator('[data-wall-swipe] + div button');
+    const bar = page.getByRole('navigation', { name: 'Setter sections' });
+    const fits = () => expect.poll(async () => (await button.boundingBox())!.y + (await button.boundingBox())!.height - (await bar.boundingBox())!.y).toBeLessThanOrEqual(0);
+    for (const [width, height] of [[390, 844], [375, 667], [360, 640], [844, 390]] as const) {
+      await page.setViewportSize({ width, height });
+      await fits();
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await context.setOffline(true);
+    await expect(page.getByText(/No connection/)).toBeVisible();
+    await fits();
+    await context.setOffline(false);
+
+    const box = (await page.locator('[data-wall-view]').boundingBox())!;
+    const mid: Pt = [box.x + box.width / 2, box.y + box.height / 2];
+    const cdp = await context.newCDPSession(page);
+    await touch(cdp, [[mid[0] - 30, mid[1]], [mid[0] + 30, mid[1]]], [[mid[0] - 150, mid[1]], [mid[0] + 150, mid[1]]], 16);
+    await expect.poll(async () => (await read(page)).zoom).toBeGreaterThan(2);
+    for (const i of [1, 3, 5, 0]) {
+      const card = page.locator('[data-swipe-card]').nth(i);
+      const id = await card.getAttribute('data-swipe-card');
+      await card.locator('button').evaluate((el: HTMLElement) => el.click());
+      await expect(async () => {
+        const pill = (await page.locator(`${WALL} [data-dot="${id}"] [data-pill]`).boundingBox())!;
+        expect(pill.x).toBeGreaterThanOrEqual(0);
+        expect(pill.x + pill.width).toBeLessThanOrEqual(390);
+        expect(pill.y).toBeGreaterThanOrEqual(box.y);
+        expect(pill.y + pill.height).toBeLessThanOrEqual(box.y + box.height);
+      }).toPass({ timeout: 4000 });
+    }
   });
 });

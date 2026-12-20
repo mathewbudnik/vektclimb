@@ -6,6 +6,7 @@
 import { useId } from 'react';
 import { pinOnParts, snapToParts, type Part } from '@vekt/geometry';
 import { liveAttrs, type Anchor } from '../map/liveOverlay';
+import { REMIX } from '../design/remixIcons';
 import { markInk, markPaint } from './Swatch';
 
 /** A climb as its pill: hold colours and grade label. */
@@ -42,7 +43,7 @@ const CORNER = 0.38;
 const GAP = 0.12;
 
 /** One pill: the colour (split on the diagonal for a two-colour hold) with the grade in the ink that reads on it. */
-export function DotMark({ dot, x, y, size, faded, on, onSelect, chipWall, live }: { dot: GradeDot; x: number; y: number; size: number; faded: boolean; on: boolean; onSelect?: (id: string) => void; chipWall?: string; live?: Anchor }) {
+export function DotMark({ dot, x, y, size, faded, on, check = false, onSelect, chipWall, live }: { dot: GradeDot; x: number; y: number; size: number; faded: boolean; on: boolean; /** A finished climb's check, on the pill's corner. */ check?: boolean; onSelect?: (id: string) => void; chipWall?: string; live?: Anchor }) {
   const clip = useId();
   const w = size * PILL_W;
   const h = size;
@@ -80,6 +81,12 @@ export function DotMark({ dot, x, y, size, faded, on, onSelect, chipWall, live }
       <text x={x} y={y} dy="0.36em" textAnchor="middle" fontSize={font} fontWeight={600} fill={markInk(dot.hex, dot.hex2)} pointerEvents="none" style={{ fontVariantNumeric: 'tabular-nums' }}>
         {text}
       </text>
+      {check && (
+        <g data-done pointerEvents="none" transform={`translate(${left + w} ${top}) scale(${size / 40})`}>
+          <circle r={13} fill="#fff" stroke="#121214" strokeWidth={3} />
+          <path d={REMIX.check} fill="#121214" transform="scale(0.85) translate(-12 -12)" />
+        </g>
+      )}
       {on && <rect data-selected x={left - ring} y={top - ring} width={w + ring * 2} height={h + ring * 2} rx={rx + ring} fill="none" stroke="var(--setter-accent)" strokeWidth={2.5} vectorEffect="non-scaling-stroke" pointerEvents="none" />}
     </g>
   );
@@ -90,15 +97,16 @@ const shortLabel = (label: string) => label.replace(/^5\./, '');
 
 /**
  * Each climb's pill at its own spot. The picked one is drawn last, so its ring is never under a neighbour; without
- * `onSelect` the pills take no taps, so a tap on one reaches the drawing under it (placing a spot).
+ * `onSelect` the pills take no taps, so a tap on one reaches the drawing under it (placing a spot). With `grow` the
+ * picked pill is drawn larger instead, and every pill keeps its full colour.
  */
-export function SpotPills({ dots, size, selectedId, onSelect, chipWall }: { dots: readonly SpotDot[]; size: number; selectedId?: string | null; onSelect?: (id: string) => void; /** The pills are the map-first map's: each carries its wall and climb for the map's own tap. */ chipWall?: string }) {
+export function SpotPills({ dots, size, selectedId, grow = false, done, onSelect, chipWall }: { dots: readonly SpotDot[]; size: number; selectedId?: string | null; grow?: boolean; done?: ReadonlySet<string>; onSelect?: (id: string) => void; /** The pills are the map-first map's: each carries its wall and climb for the map's own tap. */ chipWall?: string }) {
   if (dots.length === 0) return null;
   const order = selectedId ? [...dots.filter((d) => d.id !== selectedId), ...dots.filter((d) => d.id === selectedId)] : dots;
   return (
     <g data-wall-dots pointerEvents={onSelect ? undefined : 'none'}>
       {order.map((d) => (
-        <DotMark key={d.id} dot={d} x={d.x} y={d.y} size={size} faded={!!selectedId && d.id !== selectedId} on={d.id === selectedId} onSelect={onSelect} chipWall={chipWall} live={d.p} />
+        <DotMark key={d.id} dot={d} x={d.x} y={d.y} size={grow && d.id === selectedId ? size * 1.5 : size} faded={!grow && !!selectedId && d.id !== selectedId} on={!grow && d.id === selectedId} check={done?.has(d.id)} onSelect={onSelect} chipWall={chipWall} live={d.p} />
       ))}
     </g>
   );

@@ -28,8 +28,11 @@ import { useMediaEnabled, useSetMedia } from './apiMedia';
 import { Note, SetterShell, primary, secondary } from './SetterShell';
 import { TagSheet } from './TagSheet';
 import { ClimbCard } from './ClimbCard';
+import { WallSwipe } from './zone/WallSwipe';
+import { faceSpots, inWallOrder, turnFor } from './zone/swipeView';
+import { initialsOf } from './board/mapSpots';
 import { PLASTIC_ANGLE } from './GymFloorMap';
-import { WallView3D, zoneAccent } from './WallView3D';
+import { WALL_HEIGHT, WallView3D, zoneAccent } from './WallView3D';
 import { DeleteSheet, WallHeaderActions } from './admin/WallHeaderActions';
 import { WallSelectionActions } from './admin/WallSelectionActions';
 import { WallRopeControls } from './ropes/WallRopeControls';
@@ -127,11 +130,13 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
     setHideRaw(on);
   };
   // Plastic's overview tabs; the open one is remembered across walls and reloads.
-  const [tab, setTabRaw] = useState<ZoneTab>(readZoneTab);
+  // A phone always opens on the wall and its climbs; a computer keeps the last tab picked.
+  const [tab, setTabRaw] = useState<ZoneTab>(() => (phone ? 'map' : readZoneTab()));
   const setTab = (t: ZoneTab) => {
     writeZoneTab(t);
     setTabRaw(t);
   };
+  const [swipeAt, setSwipeAt] = useState<string | null>(null);
   const [tagGroup, setTagGroup] = useState('all');
   // Tag mode: pick one tag, then tap the climbs that have it. The wall keeps polling; `pending` keeps a tap on screen
   // until a read agrees with it.
@@ -336,6 +341,9 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
     else if (id === 'refresh') void reread();
     else if (id === 'publishFinished') publish(true);
     else if (id === 'planDay') planDay?.();
+    else if (id === 'wallTab') setTab('wall');
+    else if (id === 'settersTab') setTab('setters');
+    else if (id === 'tagsTab') setTab('tags');
     else if (id === 'gymTab') setTab('gym');
     else if (id === 'photoTab') setTab('photo');
   };
@@ -348,6 +356,40 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
   const usedGrades = withPicked(climbs.map((c) => c.grade).filter((x): x is number => x !== null), filter.grades).map((v) => ({ value: v, label: gradeLabel(v, wallKind) }));
   const usedStatuses = withPicked(climbs.map((c) => c.status), filter.statuses).map((v) => ({ value: v, label: STATUS_NAMES[v] ?? `Status ${v}` }));
   const progress = setProgress(climbs);
+  // On a phone the Map tab is the wall with its climbs to swipe along (zone/WallSwipe). Picking many climbs and tagging
+  // them still use the cards and their filter.
+  const swiping = phone && tab === 'map' && !selecting && !tagMode && climbs.length > 0;
+  const spots = swiping ? faceSpots(w, climbs, WALL_HEIGHT) : [];
+  const walk = swiping ? inWallOrder(sortClimbs(climbs, 'wall', 'asc', colors), spots, w, turnFor(w, spots, WALL_HEIGHT, PLASTIC_ANGLE)) : [];
+  const walkAt = walk.find((c) => c.id === swipeAt)?.id ?? walk[0]?.id;
+  /** Saves a status. Resolves to the refusal's line, or null once saved. The list is re-read either way. */
+  const saveStatus = async (c: SetterClimb, status: number): Promise<string | null> => {
+    let line: string | null = null;
+    try {
+      // with no signal the change is kept on this phone and sent when the connection is back (track B)
+      await sendOrQueue({
+        method: 'PUT',
+        path: `/climbs/${c.id}`,
+        body: statusEdit(c, status, myStaffId(me.data?.email, g.staff)),
+        what: `Status: ${STATUS_NAMES[status] ?? status}`,
+        climb: climbLine(c),
+        climbId: c.id,
+        slug,
+      });
+    } catch (e) {
+      line = statusMessage(e);
+    }
+    await refresh().catch(() => undefined);
+    return line;
+  };
+  const complete = async (id: string) => {
+    const c = climbs.find((x) => x.id === id)!;
+    if (c.grade === null || c.colorId === null) return open(id);
+    setBusy(true);
+    setError(null);
+    setError(await saveStatus(c, SETTER_STATUS.COMPLETE));
+    setBusy(false);
+  };
   const usedSetters = withPicked(climbs.flatMap((c) => c.setterIds), filter.setterIds).map((id) => ({ id, name: staff.get(id) ?? 'Unknown' })).sort((a, b) => a.name.localeCompare(b.name));
   const climbTitle = (c: SetterClimb) => `${colors.get(c.colorId ?? '')?.name ?? 'No colour'} ${gradeLabel(c.grade, wallKind)}`;
   const menuFor = cardMenu ? climbs.find((c) => c.id === cardMenu) : undefined;
@@ -356,7 +398,7 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
   return (
     <Shell gym={{ slug: g.slug, name: g.name, role: g.role }} title={name} back={back}>
       <div className="mx-auto max-w-6xl lg:px-8 lg:py-4">
-        <ProgressBar done={progress.done} total={progress.total} />
+        {!swiping && <ProgressBar done={progress.done} total={progress.total} />}
         {/* Plastic's header: the set date small over the name (the name is the bar's title), then select, +, refresh and ⋮. */}
         <div className="flex items-center gap-1 px-4 pt-2 max-lg:pb-3 lg:px-0">
           {/* On a phone the main action leads the row; the set's date is left to the Assignment day picker or the set picker. */}
@@ -398,6 +440,11 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
         <div className="flex flex-wrap items-center gap-2 px-4 pb-2 empty:hidden lg:px-0">
           {!embedded && <SetPicker wall={w} shown={set ?? (kind === 'pending' ? w.pending?.id : undefined)} onPick={(id) => void navigate({ to: '/setter/$gym/wall/$wall', params: { gym: slug, wall: wallId }, search: id ? { set: id } : {} })} />}
           {kind === 'current' && <AgeChip ageDays={w.ageDays} rotationWeeks={w.rotationWeeks} limitWeeks={w.limitWeeks} where="wall" />}
+          {swiping && (
+            <p className="ml-auto text-[15px] text-fg-muted" aria-live="polite">
+              {progress.done === progress.total ? `All ${progress.total} complete` : `${progress.done} of ${progress.total} complete`}
+            </p>
+          )}
         </div>
         {publishable && (
           <div className="flex flex-wrap gap-2 px-4 pb-3 max-lg:hidden lg:px-0">
@@ -433,6 +480,7 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
 
         {/* Plastic's tabs over the notes: the drawing, this set's chart, the gym's, one card per setter, the tags, the photo. */}
         <ZoneTabs
+          bare={swiping}
           tab={tab}
           onTab={setTab}
           hide={phone ? PHONE_HIDDEN_TABS : undefined}
@@ -444,11 +492,29 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
                   zone={w.zone}
                   pads={w.pads}
                   parts={w.parts}
-                  angle={PLASTIC_ANGLE}
+                  angle={swiping ? turnFor(w, spots, WALL_HEIGHT, PLASTIC_ANGLE, walkAt) : PLASTIC_ANGLE}
                   accent={zoneAccent(slug, w.name)}
                   climbs={climbs.map((c) => ({ id: c.id, pin: c.pin, hex: colors.get(c.colorId ?? '')?.hex ?? '#888888', hex2: colors.get(c.colorId ?? '')?.hex2 ?? null, label: gradeLabel(c.grade, wallKind) }))}
-                  onSelect={tagMode ? showCard : selecting ? (id) => setPicked(toggleId(picked, id)) : open}
+                  selectedId={swiping ? walkAt : undefined}
+                  swipe={swiping ? { done: new Set(climbs.filter((c) => c.status >= SETTER_STATUS.COMPLETE).map((c) => c.id)), spots } : undefined}
+                  onSelect={swiping ? setSwipeAt : tagMode ? showCard : selecting ? (id) => setPicked(toggleId(picked, id)) : open}
                 />
+                {swiping && walkAt && (
+                  <WallSwipe
+                    climbs={walk.map((c) => {
+                      const color = colors.get(c.colorId ?? '');
+                      const who = c.setterIds.map((id) => staff.get(id)).find((x) => !!x);
+                      const at = c.dateSet ?? shown?.setDate;
+                      return { id: c.id, grade: gradeLabel(c.grade, wallKind), hex: color?.hex ?? null, hex2: color?.hex2 ?? null, date: at ? setDay(at) : null, initials: who ? initialsOf(who) : null, done: c.status >= SETTER_STATUS.COMPLETE, blank: c.grade === null || c.colorId === null, name: climbTitle(c) };
+                    })}
+                    at={walkAt}
+                    onAt={setSwipeAt}
+                    onOpen={g.runByVekt ? open : undefined}
+                    onComplete={editable ? (id) => void complete(id) : undefined}
+                    onStatus={editable ? setStatusFor : undefined}
+                    busy={busy}
+                  />
+                )}
                 {climbs.some((c) => !c.pin) && (
                   <p className="px-4 pt-2 text-[13px] text-fg-muted lg:px-0">
                     {nClimbs(climbs.filter((c) => !c.pin).length)} without a spot yet{kind === 'pending' ? '. Publishing spreads them along the wall until someone places them.' : '.'}
@@ -480,10 +546,10 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
         {error && <p className="px-4 py-2 text-[15px] text-ink-vermilion-text lg:px-0" role="alert">{error}</p>}
         {notice && <p className="px-4 py-2 text-[15px] lg:px-0" role="status">{notice}</p>}
 
-        {climbs.length > 0 && (
+        {climbs.length > 0 && !swiping && (
           <ListBar filter={filter} onFilter={() => setFiltering(true)} sort={sort} onSort={setSort} dir={dir} onDir={() => setDir(dir === 'asc' ? 'desc' : 'asc')} hide={hide} onHide={setHide} count={rows.length} />
         )}
-        <ul className="grid grid-cols-1 gap-3 px-4 py-4 md:grid-cols-2 lg:px-0 xl:grid-cols-3">
+        {!swiping && <ul className="grid grid-cols-1 gap-3 px-4 py-4 md:grid-cols-2 lg:px-0 xl:grid-cols-3">
           {rows.map((c) => {
             const color = colors.get(c.colorId ?? '');
             const setters = c.setterIds.map((id) => staff.get(id)).filter((x): x is string => !!x);
@@ -522,10 +588,10 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
               </li>
             );
           })}
-        </ul>
+        </ul>}
         {shown && climbs.length === 0 && <Note>No climbs on this set.</Note>}
-        {shown && climbs.length > 0 && filtered.length === 0 && <Note>No climb matches the filter.</Note>}
-        {shown && filtered.length > 0 && rows.length === 0 && <Note>Every climb here is completed. Turn off Hide completed to see them.</Note>}
+        {!swiping && shown && climbs.length > 0 && filtered.length === 0 && <Note>No climb matches the filter.</Note>}
+        {!swiping && shown && filtered.length > 0 && rows.length === 0 && <Note>Every climb here is completed. Turn off Hide completed to see them.</Note>}
         {!shown && <Note>Nothing is up on this wall. Plan a reset to set it.</Note>}
         {stripped.length > 0 && <p className="px-4 pb-4 text-[13px] text-fg-muted lg:px-0">{stripped.length} stripped</p>}
       </div>
@@ -604,28 +670,12 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
           // Resolves to the refusal's line, or null once saved (the sheet then closes). The list is re-read either way.
           onPick={async (status) => {
             const c = climbs.find((x) => x.id === statusFor)!;
-            const edit = statusEdit(c, status, myStaffId(me.data?.email, g.staff));
-            let line: string | null = null;
-            try {
-              // with no signal the change is kept on this phone and sent when the connection is back (track B)
-              await sendOrQueue({
-                method: 'PUT',
-                path: `/climbs/${c.id}`,
-                body: edit,
-                what: `Status: ${STATUS_NAMES[status] ?? status}`,
-                climb: climbLine(c),
-                climbId: c.id,
-                slug,
-              });
-            } catch (e) {
-              line = statusMessage(e);
-            }
-            await refresh().catch(() => undefined);
+            const line = await saveStatus(c, status);
             // Saved or queued: an unplaced climb opens on Location, a finished untagged one on Tags. A refusal opens nothing.
             const row = line === null ? afterStatus(c, status) : null;
             if (row) {
               // offline the climb page can't fetch the climb, so it starts from the wall's copy with this change
-              seedClimbPage(qc, c, { status, setterIds: edit.setterIds });
+              seedClimbPage(qc, c, { status, setterIds: statusEdit(c, status, myStaffId(me.data?.email, g.staff)).setterIds });
               void navigate({ to: '/setter/$gym/climb/$climb', params: { gym: slug, climb: c.id }, search: { row } });
             }
             return line;
