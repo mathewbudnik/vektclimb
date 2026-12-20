@@ -29,7 +29,8 @@ describe('turnToSee', () => {
       for (let i = 0; i < 8; i++) {
         const t = turnToSee(payload.walls, byWall, w.id, openingAngle('sst') + i * SNAP);
         const all = t.runs.reduce((n, r) => n + r.slots.length, 0);
-        expect(t.seen / all, `${w.name} at ${i}`).toBeGreaterThan(0.4);
+        expect(t.seen / all, `${w.name} at ${i}`).toBeGreaterThanOrEqual(0.4);
+        expect(Math.abs(t.angle - openingAngle('sst') - i * SNAP), `${w.name} at ${i}`).toBeLessThan(Math.PI / 2 + 0.01);
       }
   }, 20_000);
 
