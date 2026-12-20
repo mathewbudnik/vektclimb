@@ -7,6 +7,7 @@ import { Link } from '@tanstack/react-router';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { isSpotSet, PER_SECTION, pieceName, type DownClimb, type GymPayload, type GymSlug, type JobEdit, type JobSpot, type NewJob, type ResetWall, type SetterColor, type SetterFloor, type SetterJob } from '@vekt/shared';
 import { pressFeedback } from '../../design/haptics';
+import { Glass } from '../../design/GlassButton';
 import { RemixIcon } from '../../design/remixIcons';
 import { ClimbRows } from '../../map/ClimbRows';
 import type { MapOverlay } from '../../map/GymMap';
@@ -606,7 +607,7 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
         </div>
       </>
     );
-    const taken: [number, number, number, number][] = [[0, 0, 290, 112], ...plates.map((p): [number, number, number, number] => [p.x - p.w / 2, p.y - PLATE_H / 2, p.w, PLATE_H]), ...shown.map((m): [number, number, number, number] => [m.at[0] - markWidth(m.d) / 2, m.at[1] - m.d / 2, markWidth(m.d), m.d])];
+    const taken: [number, number, number, number][] = [[0, 0, 290, top + 98], ...plates.map((p): [number, number, number, number] => [p.x - p.w / 2, p.y - PLATE_H / 2, p.w, PLATE_H]), ...shown.map((m): [number, number, number, number] => [m.at[0] - markWidth(m.d) / 2, m.at[1] - m.d / 2, markWidth(m.d), m.d])];
     return { node, taken };
   };
 
@@ -615,6 +616,10 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
   const upNow = sum(jobs.filter((j) => j.state === 'up'), doneOf);
   const whole = (far || !wall) && !marks.a && !sel && !ask && !adding && !takenBy && !clearing;
   useEffect(() => onOpen(!whole), [whole, onOpen]);
+  // Out to the whole gym, as the corner button does; the tab bar and gym chip come back. No work changes.
+  const zoomOut = () => (calm(), setCur(null), root.current?.querySelector<HTMLElement>('[data-control="whole-gym"]')?.click(), setWall(null));
+  // Marking a stretch and clearing old plans have their own way out (Start over, Cancel).
+  const canOut = !whole && !marks.a && !clearing;
   let status: string;
   let hint: string | null = null;
   let link: { text: string; on: () => void } | null = null;
@@ -732,7 +737,7 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
   // A set goes up whole (owner, 2026-12-20): grey and says who is left until every boulder has a grade and a color.
   else if (job && job.state === 'open' && doneOf(job)) bar = { key: 'publish', node: main(`Publish ${boulders(job.spots.length)}`, () => (doneOf(job) === job.spots.length ? publish(job) : setNote(unfinished(job))), doneOf(job) === job.spots.length || lateHere) };
   else if (job?.state === 'up')
-    bar = { key: 'again', node: main('Next area', () => (calm(), setCur(null), root.current?.querySelector<HTMLElement>('[data-control="whole-gym"]')?.click(), setWall(null)), false) };
+    bar = { key: 'again', node: main('Next area', zoomOut, false) };
   // A question waits over whatever else is open.
   if (clearing) {
     const { ask: question, says, back } = resetWords(toClear);
@@ -759,7 +764,7 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
           : asks(job.spots.some(started) ? `${boulders(job.spots.filter(started).length)} already set will come off` : `${others(job).map(short).join(' and ')} ${others(job).length === 1 ? 'has' : 'have'} a section here`, main('Keep setting', () => setAsk(null), false), main(job.kind === 'strip' ? `Put ${job.down.length} back` : 'Take them off', () => cancel(job))),
     };
 
-  const top = whole && !desktop ? 64 : 14;
+  const top = (whole && !desktop) || canOut ? 64 : 14;
   return (
     <div ref={root} data-day-board data-job={job?.id ?? ''} className="absolute inset-0 overflow-hidden" onPointerDownCapture={(e) => { const r = root.current!.getBoundingClientRect(); tapped.current = [e.clientX - r.x, e.clientY - r.y]; }}>
       {/* An open wall's name would sit under the status line; you just tapped it, so it goes. */}
@@ -796,6 +801,15 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
         cornerTop={12}
         className="h-full"
       />
+      {canOut && (
+        <div className="absolute top-[max(10px,env(safe-area-inset-top))] left-4 z-20">
+          <Glass className="grid size-11 place-items-center rounded-full">
+            <button type="button" data-zoom-out aria-label="Back to the whole gym" onClick={zoomOut} className="grid size-11 place-items-center rounded-full">
+              <RemixIcon name="arrowLeftS" className="size-6" />
+            </button>
+          </Glass>
+        </div>
+      )}
       {acts.length > 0 && !clearing && (
         <button type="button" data-undo aria-label={`Undo ${acts.at(-1)!.text}`} onClick={undo} className="vekt-press absolute z-20 grid size-[44px] place-items-center rounded-full" style={{ top: 'calc(12px + env(safe-area-inset-top))', background: SOLID, color: INK, right: whole && !onDays ? 12 : 64 }}>
           <RemixIcon name="arrowGoBack" className="size-[20px]" />

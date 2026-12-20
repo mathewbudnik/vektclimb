@@ -164,6 +164,28 @@ test('Publish waits for Kai: grey and says Kai has 2 left, then goes up once Kai
   await expect(line(page)).toHaveText('6 boulders up');
 });
 
+test('Back on an open wall goes out to the whole gym: the tab bar comes back and no work changes', async ({ page }, info) => {
+  test.skip(info.project.name !== 'mobile', 'the tab bar hides only on a phone');
+  const jobs = await serve(page);
+  await strip(page);
+  await page.locator('[data-tap^="n_"]').first().click();
+  await expect.poll(() => jobs[0]!.who[0]).toBe('me');
+  await page.locator('[data-bar] [aria-label="V3"]').first().click();
+  await expect.poll(() => jobs[0]!.spots[0]!.grade).toBe(3);
+  const tabs = page.locator('div:has(> nav[aria-label="Setter sections"])');
+  const back = page.getByRole('button', { name: 'Back to the whole gym' });
+  await expect(tabs).toHaveAttribute('inert', '');
+  await expect(back).toBeVisible();
+  await page.waitForTimeout(400);
+  if (process.env.DAY_EXIT_SHOT) await page.screenshot({ path: process.env.DAY_EXIT_SHOT });
+  const before = JSON.stringify(jobs);
+  await back.click();
+  await expect(line(page)).toHaveText(/^1 area open/);
+  await expect(tabs).not.toHaveAttribute('inert');
+  await expect(back).toBeHidden();
+  expect(JSON.stringify(jobs)).toBe(before);
+});
+
 test('old plans are reset on the map, without leaving the setting day', async ({ page }, info) => {
   const plan = (wallId: string, name: string, over: Partial<ResetWall> = {}): ResetWall => ({ wallId, name, setId: `p-${wallId}`, date: '2026-12-10', boulders: 0, sections: 0, holders: [], up: 12, restore: null, inPlastic: false, allowed: true, ...over });
   const sent: ResetPlan[] = [];
