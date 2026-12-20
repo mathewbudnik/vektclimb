@@ -25,7 +25,10 @@ different sections never refuse each other; two after the same section get one w
 
 **Publish, wall by wall.** If anything else is still up on the wall, or another open job has climbs of that set down, the new
 boulders join the set that is up. If the wall is bare, the old set ends and is banked and a new one opens, as a full reset
-always did. Publishing a cut-off publish again finishes it. Boulders with no grade or color stay off, and stay in the job.
+always did. Publishing a cut-off publish again finishes it.
+
+**A set goes up whole** (owner, 2026-12-20: "We would never publish half a set."). The server refuses to publish while any
+boulder in the job has no grade or color (error `not_finished`).
 
 **Take it back** hides the new boulders and keeps the rows, so sends logged meanwhile come back when it is published again.
 
@@ -53,7 +56,8 @@ Ported from the mock-up: brackets along the wall, tags round corners, one smooth
 the red "has this section" bar, undo for your last ten steps. It opens on today; other dates keep the old board, and
 `?board=1` opens the old board today until the new one has run a real day.
 
-Publishing while someone still has boulders to set asks first, and undo asks before it takes off others' work. Changes made
+Publish stays gray until every boulder has a grade and a color. Tapping it then says who is left, e.g. "Not finished: Kai has
+2 left". Undo asks before it takes off others' work. Changes made
 with no signal are kept on the phone, through a reload, for 12 hours.
 
 Plans left from an earlier day are reset on this map: the link lights their walls, a tap leaves one out, one button resets

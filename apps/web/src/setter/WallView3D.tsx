@@ -57,7 +57,7 @@ type Props = {
   /** Called when a dot is tapped (when there is no onPick). Same as onSelect; this wins. */
   onPickClimb?: (id: string) => void;
   /** The phone wall page's drawing, over its swipe row (zone/WallSwipe): the picked climb's pill grows and the rest keep their full colour, the climbs in `done` carry a check, each pill sits on its face (`spots`) and goes while that face is turned away, and there are no turn buttons: a new `angle` turns the wall, and so do two fingers. */
-  swipe?: { done: ReadonlySet<string>; spots: FaceSpot[] };
+  swipe?: { done: ReadonlySet<string>; spots: FaceSpot[]; /** Select mode: the picked climbs, ringed in pink. */ picked?: ReadonlySet<string> };
   /** A shorter drawing, for inside a sheet. */
   compact?: boolean;
 };
@@ -444,6 +444,7 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, accent = null,
                 selectedId={selectedId}
                 grow={!!swipe}
                 done={swipe?.done}
+                picked={swipe?.picked}
                 onSelect={onPick || !onSelect ? undefined : (id) => !dragged() && onSelect(id)}
               />
               {grabbed && (
