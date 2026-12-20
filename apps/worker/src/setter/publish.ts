@@ -177,6 +177,13 @@ export async function publishSet(
         )
         .bind(c.pin[0], c.pin[1], set.set_date, c.anchor, liveSetId, c.id, opts.keepUnready ? 1 : 0, opts.keepUnready ? at : null, c.id),
     ),
+    // A climb stripped or deleted while this publish was running had no live climb to take down yet: it comes off here.
+    db
+      .prepare(
+        `UPDATE climbs SET removed_at = ? WHERE set_id = ? AND removed_at IS NULL
+           AND EXISTS (SELECT 1 FROM setter_climbs sc WHERE sc.id = climbs.source_id AND (sc.stripped_at IS NOT NULL OR sc.deleted_at IS NOT NULL))`,
+      )
+      .bind(at, liveSetId),
     ...(opts.extra ?? []),
   ]);
   return { published: placed.length, heldBack };
