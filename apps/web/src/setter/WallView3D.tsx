@@ -130,7 +130,7 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, accent = null,
       const row = page.querySelector('[data-wall-swipe]');
       if (!row) return;
       const rest = row.getBoundingClientRect().bottom + ((row.nextElementSibling as HTMLElement | null)?.offsetHeight ?? 0) - page.getBoundingClientRect().top + page.scrollTop - el.getBoundingClientRect().height;
-      setRoom(Math.round(Math.max(130, Math.min(400, page.clientHeight - rest))));
+      setRoom(Math.round(Math.max(110, Math.min(400, page.clientHeight - rest))));
     };
     measure();
     const ro = new ResizeObserver(measure);

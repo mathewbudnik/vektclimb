@@ -85,7 +85,7 @@ export function WallSwipe({ climbs, at, onAt, onOpen, onComplete, onStatus, busy
               aria-current={c.id === at || undefined}
               aria-label={`${c.name}, ${c.done ? 'complete' : 'not complete'}`}
               onClick={() => (c.id === at ? onOpen?.(c.id) : onAt(c.id))}
-              className="relative flex h-[188px] w-[132px] flex-col overflow-hidden rounded-[14px] bg-tile px-3 pt-3 text-left"
+              className="relative flex h-[188px] [@media(max-height:700px)]:h-[136px] w-[132px] flex-col overflow-hidden rounded-[14px] bg-tile px-3 pt-3 text-left"
             >
               <span className="text-[13px] leading-[18px] text-fg-muted">
                 {c.date}
