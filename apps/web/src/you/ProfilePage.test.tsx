@@ -109,7 +109,7 @@ describe('my profile: the You sheet', () => {
     expect(frame).toContain('[&_[data-dna-style]]:[font-weight:800]');
     expect(frame).toContain('[&_button.underline]:no-underline');
     expect(frame).toContain('[&_button.underline]:rounded-full');
-    expect(frame).toContain('[&_button.underline]:[background-color:var(--gk-fill)]');
+    expect(frame).toContain('[&_button.underline]:bg-white/10');
   });
 
   it('asks a signed-out climber to sign in with one pill, and someone without a profile to finish it; Settings stays', () => {

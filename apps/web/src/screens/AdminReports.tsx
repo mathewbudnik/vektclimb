@@ -89,7 +89,7 @@ function ItemCard({ item }: { item: Item }) {
           (mapFirst ? (
             <LinkRow title="Open clip" href={apiUrl(item.mediaUrl)} external data="clip" />
           ) : (
-            <a href={apiUrl(item.mediaUrl)} target="_blank" rel="noopener" className="flex h-[46px] items-center gap-2 px-4 text-[16px] text-[#79c1b4]">
+            <a href={apiUrl(item.mediaUrl)} target="_blank" rel="noopener" className="flex h-[46px] items-center gap-2 px-4 text-[16px] text-[var(--select)]">
               Open clip
               <RemixIcon name="externalLink" className="size-4" />
             </a>

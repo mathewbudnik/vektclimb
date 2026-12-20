@@ -551,7 +551,7 @@ function PlanFloorMap({ floor, slug, colors, label, nameOf, onWall, picked, sele
           </svg>
         </div>
       </div>
-      <div className="absolute right-3 bottom-3 flex gap-2">
+      <div data-glass-layer className="absolute right-3 bottom-3 flex gap-2">
         {away && (
           <GlassButton aria-label="Whole gym" onClick={() => handle.tween(homeCam, { duration: reduced ? 0 : 0.35, ease: 'power2.inOut' })} className="size-11 text-fg">
             <RemixIcon name="fit" className="size-[22px]" />
@@ -857,6 +857,7 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
         {away && (
           <motion.div
             key="home"
+            data-glass-layer
             className="absolute top-3 right-3 z-10"
             style={cornerTop === undefined ? undefined : { top: cornerTop }}
             initial={{ opacity: 0, scale: reduced ? 1 : 0.85 }}
@@ -871,7 +872,7 @@ function MapFirstFloor({ climber, floor, colors, label, nameOf, onWall, picked, 
         )}
       </AnimatePresence>
       {/* With a mouse or trackpad, two buttons under the corner turn the map 45° each way, as on the climber map (owner 2026-12-16). */}
-      <div data-turn-buttons className="absolute top-[68px] right-3 z-10 hidden flex-col gap-2 pointer-fine:flex" style={cornerTop === undefined ? undefined : { top: cornerTop + 56 }}>
+      <div data-turn-buttons data-glass-layer className="absolute top-[68px] right-3 z-10 hidden flex-col gap-2 pointer-fine:flex" style={cornerTop === undefined ? undefined : { top: cornerTop + 56 }}>
         <GlassButton data-control="turn-left" aria-label="Turn the map left" onClick={() => api.current?.turn(-1)} className="size-11 text-fg">
           <RemixIcon name="turnLeft" className="size-[22px]" />
         </GlassButton>

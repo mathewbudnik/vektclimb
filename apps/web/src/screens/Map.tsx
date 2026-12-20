@@ -31,7 +31,7 @@ import { MapFirstHud } from '../map/MapFirstHud';
 import { SheetHost, useClimbTap, type ZoneAsk } from '../mapfirst/SheetHost';
 import { MapFirstLayer, climbsFrom } from '../map/MapFirstLayer';
 import { layerRows, useMapLayers } from '../map/useMapLayers';
-import { GRADES_AT, zoomFor } from '../map/rowLayout';
+import { CLIMBS_K, GRADES_AT, zoomFor, zoomToFit } from '../map/rowLayout';
 import { turnToSee } from '../map/turnToSee';
 import { GymSheet } from '../map/GymSheet';
 import { areaName } from '../map/areaName';
@@ -525,6 +525,8 @@ export function MapScreen() {
         const { angle, runs } = turnToSee(payload.walls, climbsByWall(payload.climbs), key, o.angle, (c) => !shown || shown.has(c.id));
         if (angle !== o.angle) turn = { angle };
         atLeast = Math.max(GRADES_AT, zoomFor(runs, angle) ?? GRADES_AT);
+        // A long wall opens whole, its first and last climbs on the screen, with smaller marks if it must.
+        atLeast = Math.max(CLIMBS_K, Math.min(atLeast, zoomToFit(runs, angle, o.size[0] - 28)));
         focusLanded.current = false;
         setFocusZone(key);
       } else setFocusZone(null);
@@ -787,6 +789,7 @@ export function MapScreen() {
         <div
           ref={hudRef}
           data-map-hud
+          data-glass-layer
           aria-hidden={hudAway || undefined}
           className={`pointer-events-none absolute inset-x-0 top-0 px-3 pt-3 transition-opacity duration-150 lg:px-8 lg:pt-4 ${hudAway ? 'invisible opacity-0' : ''}`}
         >

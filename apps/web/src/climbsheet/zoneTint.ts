@@ -4,7 +4,7 @@
 import { accentFor, familyOfZone, isGymSlug, plasticName } from '@vekt/shared';
 
 /** The glass kit's own fill (design/sheet.css .vekt-glass-fill), for a wall whose colours have not been given (Memorial). */
-export const KIT_ACCENT = '#79C1B4';
+export const KIT_ACCENT = '#FF4FA3';
 /** Text and icons on a filled accent control (the mock-up's tile text). */
 export const ON_ACCENT = '#101113';
 

@@ -209,11 +209,7 @@ const DNA_FRAME = [
   '[&_button.underline]:min-h-9',
   '[&_button.underline]:rounded-full',
   '[&_button.underline]:px-4',
-  '[&_button.underline]:[background-color:var(--gk-fill)]',
-  '[&_button.underline]:[background-image:var(--gk-sheen)]',
-  '[&_button.underline]:[backdrop-filter:var(--gk-blur)]',
-  '[&_button.underline]:[-webkit-backdrop-filter:var(--gk-blur)]',
-  '[&_button.underline]:[box-shadow:var(--gk-lift),var(--gk-rim)]',
+  '[&_button.underline]:bg-white/10',
 ].join(' ');
 
 function MyProfile({ nav }: { nav: SessionNav }) {

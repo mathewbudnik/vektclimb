@@ -24,7 +24,7 @@ function InboxRow({ item, unread, now, onTap }: { item: InboxItem; unread: boole
   const action = rowAction(item);
   const inner = (
     <>
-      {unread && <span aria-hidden data-unread className="absolute top-[26px] left-[7px] size-[7px] rounded-full bg-[#79c1b4]" />}
+      {unread && <span aria-hidden data-unread className="absolute top-[26px] left-[7px] size-[7px] rounded-full bg-[var(--select)]" />}
       <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-white/[0.08]">
         <RemixIcon name={KIND_ICON[item.kind]} className="size-[18px] text-[#D9D8DE]" />
       </span>
@@ -38,7 +38,7 @@ function InboxRow({ item, unread, now, onTap }: { item: InboxItem; unread: boole
         </span>
         {item.detail && <span className="mt-0.5 line-clamp-2 block text-[14px] leading-[1.35] text-fg-muted">{item.detail}</span>}
         {item.cta && action.kind === 'link' && (
-          <span data-inbox-cta className="mt-1 block text-[14px] font-semibold text-[#79c1b4]">
+          <span data-inbox-cta className="mt-1 block text-[14px] font-semibold text-[var(--select)]">
             {item.cta}
           </span>
         )}

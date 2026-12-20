@@ -242,6 +242,7 @@ export function LogDock({ bar, calm, rows, layer, onUndo, onDetails, onDismiss, 
     <div
       ref={part.row}
       data-log-dock
+      data-glass-layer
       data-log-bar={bar?.kind}
       data-log-phase={bar?.kind === 'send' ? bar.phase : undefined}
       className={`absolute inset-x-0 mx-auto flex w-fit touch-none items-end gap-2 [&_*]:touch-none ${bar ? 'pointer-events-auto' : 'pointer-events-none'}`}

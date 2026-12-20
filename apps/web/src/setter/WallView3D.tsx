@@ -408,7 +408,7 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, accent = null,
       {/* Round icon buttons in the drawing's corner, as the map's zoom buttons sit, instead of a row of text pills. In the
           shorter drawing (a climb's Location row) the wall reaches the corner, so they sit under it, clear of the pills;
           in the full one the wall opens fitted above them (BUTTONS_PX). */}
-      <div className={compact ? 'flex justify-end gap-2 px-4 pt-2' : 'absolute right-3 bottom-3 flex gap-2'}>{buttons}</div>
+      <div data-glass-layer className={compact ? 'flex justify-end gap-2 px-4 pt-2' : 'absolute right-3 bottom-3 flex gap-2'}>{buttons}</div>
     </div>
   );
 }

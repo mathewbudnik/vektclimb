@@ -47,13 +47,13 @@
   --hair: #2A2A2E;
   --hair-strong: #3A3A40;
   --grid: rgb(242 242 243 / 0.05);
-  --screen: rgb(195 168 255 / 0.2);
+  --screen: rgb(255 79 163 / 0.2);
   --seam: rgb(242 242 243 / 0.07);
   --screen-page: rgb(242 242 243 / 0.08);
   --ink-ink: var(--fg);
   --lip-opacity: 0.52;
-  --indigo: #7C1FFF;
-  --on-accent: #FFFFFF;
+  --indigo: #FF4FA3; /* pink since 2026-12-17; the name is the old one */
+  --on-accent: #1A0B3D;
   /* The setter side's one "picked" look (owner 2026-12-16: "the pink also stands out a lot better"): the current tab, the
      picked segment, a pressed chip. Pink with aubergine words, no glow, no rim. Not for main actions or hold colours. */
   --select: #FF4FA3;
@@ -86,7 +86,7 @@
   --gk-finger: rgb(255 255 255 / 0.3);
   --gk-lens-press: rgb(255 255 255 / 0.06);
   --gk-lens-fallback: rgb(72 72 80 / 0.42);
-  --gk-menu-fill: rgb(46 46 54 / 0.68);
+  --gk-menu-fill: rgb(40 40 47 / 0.95); /* solid enough alone: in WebKit the blur does not reach the map's layers */
   --gk-menu-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.08), rgb(255 255 255 / 0) 40%);
   --gk-menu-blur: blur(28px) saturate(220%) brightness(1.15);
   --gk-menu-lift: var(--elev-2), inset 0 1px 0 rgb(255 255 255 / 0.42), inset 0 0 0 0.5px rgb(255 255 255 / 0.16), inset 0 -0.5px 0 rgb(255 255 255 / 0.1);
@@ -94,15 +94,15 @@
   --gk-group: rgb(0 0 0 / 0.35);
   --gk-row-light: rgb(255 255 255 / 0.2);
   --gk-row-light-edge: rgb(255 255 255 / 0.06);
-  --gk-sheet-fill: rgb(30 30 35 / 0.9);
+  --gk-sheet-fill: rgb(30 30 35 / 0.985);
   --gk-sheet-blur: blur(40px) saturate(220%);
   --gk-sheet-lift: var(--elev-3), inset 0 1px 0 rgb(255 255 255 / 0.3);
   --gk-grabber: rgb(255 255 255 / 0.25);
   --gk-icon: #C9C8CE;
   --poster-wash: #1A0B3D; /* the app icon's aubergine: the halftone photos fade into it (owner 2026-12-18: the pink look) */
   --yours-tint: color-mix(in srgb, var(--indigo) 16%, var(--bg));
-  --bar: #B38BFF;
-  --ink-yours-text: #B38BFF;
+  --bar: #FF4FA3;
+  --ink-yours-text: #FF6FB5;
   --gold-text: #E0A800;
   --ink-vermilion-text: #FF6B7B;
   --age-orange-text: #FF8A57;

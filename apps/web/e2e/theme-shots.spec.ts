@@ -140,7 +140,7 @@ for (const theme of THEMES) {
           expect(sheetBg).not.toBe(body);
           // The primary button keeps its indigo and white text.
           const log = sheet.getByRole('button', { name: /^Log \d/ });
-          expect(await log.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(124, 31, 255)'); // dark --indigo #7C1FFF (Strava pass)
+          expect(await log.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(255, 79, 163)'); // --indigo, pink since 2026-12-20
           expect(await log.evaluate((e) => getComputedStyle(e).color)).toBe('rgb(255, 255, 255)');
         }
 
