@@ -50,6 +50,14 @@ const MARK_SIZE = { xs: 'h-5 min-w-[31px] rounded-[7px] text-[11px]', sm: 'h-6 m
 const look = (hex: string) => (/^#[0-9a-f]{6}$/i.test(hex) ? holdLook(hex) : null);
 /** A hold colour as the map paints it (the raw value when it isn't a 6-digit hex). */
 export const markPaint = (hex: string): string => look(hex)?.background ?? hex;
+/** A hold's fill for a dot or a bar: the map's paint, split at `angle` for a two-color hold. */
+export const holdFill = ({ hex, hex2 }: Pick<Paint, 'hex' | 'hex2'>, angle = 135): string =>
+  hex2 ? `linear-gradient(${angle}deg, ${markPaint(hex)} 50%, ${markPaint(hex2)} 50%)` : markPaint(hex);
+/** The bright edge that keeps a black hold from vanishing on the dark page; nothing for the other colors. */
+export const blackEdge = (hex: string | null | undefined): string | undefined => {
+  const l = hex ? look(hex) : null;
+  return l?.family === 'black' ? `inset 0 0 0 1px ${l.edge}` : undefined;
+};
 /** The grade's ink on a mark in that hold colour. */
 export const markInk = (hex: string, hex2?: string | null): string => look(hex)?.color ?? inkOn(hex, hex2);
 
