@@ -348,6 +348,17 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
     setMarks(next);
     act('that climb', [], () => setMarks(was));
   };
+  /** Where two walls meet, finger-sized targets overlap: the tag whose middle is nearest the finger is the one meant. */
+  const nearestTag = (id: string): string => {
+    const r = root.current!.getBoundingClientRect();
+    const [x, y] = [tapped.current[0] + r.x, tapped.current[1] + r.y];
+    const off = (e: HTMLElement) => {
+      const b = e.getBoundingClientRect();
+      return Math.hypot(b.x + b.width / 2 - x, b.y + b.height / 2 - y);
+    };
+    const hit = document.elementsFromPoint(x, y).filter((e): e is HTMLElement => e instanceof HTMLElement && !!e.dataset.tap);
+    return hit.sort((m, n) => off(m) - off(n))[0]?.dataset.tap ?? id;
+  };
   /** The spot on a wall's foot nearest the last tap. */
   const spotAt = (ids: string[], reach: number): Place | null => {
     const o = over.current;
@@ -773,7 +784,7 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
           return l.every((j) => j.kind === 'fill') ? `${of.length} to add` : `${of.filter(isSpotSet).length} of ${of.length} set`;
         }}
         onWall={tapWall}
-        onClimb={tapClimb}
+        onClimb={(id) => tapClimb(nearestTag(id))}
         onBare={() => bare()}
         layer={layer}
         selectedWallId={wall}
