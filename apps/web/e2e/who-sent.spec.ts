@@ -51,7 +51,8 @@ async function serve(page: Page, senders = SENDERS) {
   const sheet = page.locator('[data-sheet="climb"]');
   await sheet.locator('[data-climb-stat="week"]').click();
   await expect(sheet.locator('[data-sheet-title]')).toHaveText('Who sent it');
-  return { sheet, back: () => sheet.locator('[data-control="back"]').click() };
+  // Another climb is a new sheet, drawn after the one still leaving.
+  return { sheet, back: () => sheet.last().locator('[data-control="back"]').click() };
 }
 
 /** The row's place on screen, once the page has come to rest. */
