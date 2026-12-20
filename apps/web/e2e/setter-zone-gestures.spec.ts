@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 
 // The zone page's wall drawing takes touch like the gym maps (owner 2026-12-17: "the maps for zones aren't interactive
 // they make me swipe out of the app"). Real touches go in through CDP: one finger pans the wall, two fingers pinch it,
-// and neither scrolls nor zooms the page; a tap on a climb still opens it. Signed in as an admin through mocked
+// and neither scrolls nor zooms the page; a tap on a climb brings its card in, and the card opens it. Signed in as an admin through mocked
 // /api/setter routes (reads only): one wall with six placed climbs.
 type Pt = [number, number];
 type FloorWall = { id: string; name: string; polyline: Pt[]; zone: Pt[] | null; labelAt: Pt; parts?: unknown };
@@ -77,7 +77,7 @@ async function touch(cdp: CDPSession, from: Pt[], to: Pt[], steps = 12) {
 test.describe('setter zone wall gestures', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-  test('one finger pans the wall and two pinch it, and the page neither scrolls nor zooms; a tap opens a climb', async ({ page, browserName }) => {
+  test('one finger pans the wall and two pinch it, and the page neither scrolls nor zooms; a tap picks a climb, and its card opens it', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'CDP touch is Chromium only');
     await serveSetter(page);
     await page.goto(`/setter/sst/wall/${W.id}`);
@@ -104,12 +104,17 @@ test.describe('setter zone wall gestures', () => {
     expect(pinched.scale).toBe(1);
     expect(pinched.scroll).toBe(start.scroll);
 
-    // "Whole wall" brings the fitted view back, and a tap on a climb opens it.
+    // "Whole wall" brings the fitted view back, and a tap on a climb brings its card in, which opens it.
     await page.getByRole('button', { name: 'Whole wall' }).click();
     await expect.poll(async () => (await read(page)).zoom).toBe(1);
+    const ids = await page.locator(`${WALL} [data-dot]`).evaluateAll((els) => els.map((e) => e.getAttribute('data-dot')));
     const [x, y] = (await read(page)).pills[2]!;
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 0 }] });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await expect(page).toHaveURL(/\/setter\/sst\/climb\/cl-2$/);
+    const id = ids[2]!;
+    const card = page.locator(`[data-swipe-card="${id}"] [aria-current="true"]`);
+    await expect(card).toBeVisible();
+    await card.click();
+    await expect(page).toHaveURL(new RegExp(`/setter/sst/climb/${id}$`));
   });
 });

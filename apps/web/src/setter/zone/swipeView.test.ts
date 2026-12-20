@@ -27,6 +27,11 @@ describe('the climbs on the wall', () => {
     expect(s!.n![1]).toBeGreaterThan(0);
   });
 
+  it('keeps every climb of a thin wall on the side it is climbed, even a spot just behind its line', () => {
+    const spots = faceSpots(thin, [at('a', 20, 20), at('b', 50, 1), at('c', 80, 20)], H);
+    expect(spots.every((s) => s.n![1] > 0)).toBe(true);
+  });
+
   it('leaves out a climb with no spot, and lists it last', () => {
     const climbs = [{ id: 'x', pin: null }, at('a', 30, 20), at('b', 70, 20)];
     const spots = faceSpots(thin, climbs, H);

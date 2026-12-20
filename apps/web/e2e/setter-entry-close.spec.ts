@@ -61,7 +61,8 @@ const sheetOf = (page: Page) => dialog(page).locator('[data-sheet="setter"]');
 async function openEntry(page: Page): Promise<Locator> {
   await serveSetter(page);
   await page.goto(`/setter/sst/wall/${W.id}?set=set-new`);
-  await page.locator('[data-climb-card="cl-0"] button').first().click();
+  // On a phone the climb is a card to swipe to; on a computer it is in the list.
+  await page.locator('[data-swipe-card="cl-0"] button, [data-climb-card="cl-0"] button').first().click();
   const sheet = sheetOf(page);
   await expect(sheet.getByRole('button', { name: 'Crimp', exact: true })).toBeVisible();
   return sheet;

@@ -8,7 +8,7 @@ import { RemixIcon } from '../../design/remixIcons';
 import { Btn } from '../fields';
 import { blackEdge, holdFill } from '../Swatch';
 
-export type SwipeClimb = { id: string; grade: string; hex: string | null; hex2: string | null; date: string | null; initials: string | null; done: boolean; /** "Orange V5", for a screen reader. */ name: string };
+export type SwipeClimb = { id: string; grade: string; hex: string | null; hex2: string | null; date: string | null; initials: string | null; done: boolean; /** It has no grade or no colour yet, so it can't be finished in one tap. */ blank: boolean; /** "Orange V5", for a screen reader. */ name: string };
 
 type Props = {
   climbs: SwipeClimb[];
@@ -17,6 +17,7 @@ type Props = {
   onAt: (id: string) => void;
   /** A tap on the card in the middle. */
   onOpen?: (id: string) => void;
+  /** The main button: finishes the climb, or opens it to be filled in while it is `blank`. */
   onComplete?: (id: string) => void;
   /** A tap on "Completed": the climb's statuses. */
   onStatus?: (id: string) => void;
@@ -107,7 +108,7 @@ export function WallSwipe({ climbs, at, onAt, onOpen, onComplete, onStatus, busy
       {now && (now.done ? onStatus : onComplete) && (
         <div className="px-4 pt-3 pb-4">
           <Btn kind={now.done ? undefined : 'fill'} className="w-full" disabled={busy} onClick={() => (now.done ? onStatus : onComplete)?.(now.id)}>
-            {now.done ? 'Completed' : 'Mark complete'}
+            {now.done ? 'Completed' : now.blank ? 'Finish climb' : 'Mark complete'}
           </Btn>
         </div>
       )}

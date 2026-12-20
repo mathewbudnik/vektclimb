@@ -4,10 +4,11 @@
 import { pinOnParts, projector, wallParts, buildFaces, type Part } from '@vekt/geometry';
 import { SNAP } from '../../map/camera';
 import { facing } from '../../map/liveOverlay';
+import { isThin, oneSide } from '../../map/zoneEdgeGeometry';
 import { boxOf, fitZoom } from '../wallCamera';
 
 type Pt = [number, number];
-type Wall = { polyline: Pt[]; parts?: Part[] | null };
+type Wall = { polyline: Pt[]; parts?: Part[] | null; zone?: Pt[] | null };
 /** `n`: the way its face looks, in plan; none on a rib, which shows from both sides. `part`: which piece. */
 export type FaceSpot = { id: string; at: [number, number, number]; n: Pt | null; part: number };
 
@@ -17,21 +18,52 @@ export const seenAt = (s: Pick<FaceSpot, 'n'>, angle: number): boolean => !s.n |
 
 type Edge = { a: Pt; b: Pt; from: number; len: number; n: Pt | null };
 
-/** A piece's outline (or a rib's line) as its edges, each with how far along it starts and, on an outline, the way it looks out. */
-function edgesOf(p: Part): Edge[] {
-  const block = p.kind === 'block';
-  const pts = block ? [...p.poly, p.poly[0]!] : p.line;
-  // Every outline is read with its outside on the same hand, whichever way it was drawn.
-  const area = pts.slice(1).reduce((sum, b, i) => sum + pts[i]![0] * b[1] - b[0] * pts[i]![1], 0);
-  const line = block && area < 0 ? [...pts].reverse() : pts;
+/** A line as its edges, each with how far along it starts and, with `out`, the way it looks out. */
+function edgesAlong(line: Pt[], out: boolean): Edge[] {
   let from = 0;
   return line.slice(1).flatMap((b, i): Edge[] => {
     const a = line[i]!;
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (len < 0.01) return [];
     from += len;
-    return [{ a, b, from: from - len, len, n: block ? [b[1] - a[1], a[0] - b[0]] : null }];
+    return [{ a, b, from: from - len, len, n: out ? [b[1] - a[1], a[0] - b[0]] : null }];
   });
+}
+
+/** The edge nearest a point, and how far along the line the nearest place on it is. */
+function nearest(list: Edge[], p: Pt): { off: number; edge: number; t: number } {
+  let best = { off: Infinity, edge: 0, t: 0 };
+  list.forEach((e, edge) => {
+    const [dx, dy] = [e.b[0] - e.a[0], e.b[1] - e.a[1]];
+    const f = Math.max(0, Math.min(1, ((p[0] - e.a[0]) * dx + (p[1] - e.a[1]) * dy) / (e.len * e.len)));
+    const off = Math.hypot(p[0] - e.a[0] - f * dx, p[1] - e.a[1] - f * dy);
+    if (off < best.off - 1e-6) best = { off, edge, t: e.from + f * e.len };
+  });
+  return best;
+}
+
+/** How far in front of the line these points stand, all told: below 0, most are behind it. */
+const inFront = (list: Edge[], points: Pt[]): number =>
+  points.reduce((sum, p) => {
+    const e = list[nearest(list, p).edge]!;
+    return sum + ((p[0] - e.a[0]) * e.n![0] + (p[1] - e.a[1]) * e.n![1]) / e.len;
+  }, 0);
+
+/**
+ * A piece as the faces its climbs stand on. Outlines are all read with their outside on the same hand. A thin wall is
+ * climbed on one side, the one its floor zone and its climbs' spots are on, so a spot a little behind its line is still
+ * on that side (`alone`: not so on the Arch, whose pieces are climbed all round). `loop`: the faces go right round.
+ */
+function facesOf(p: Part, alone: boolean, pins: Pt[], zone: Pt[]): { list: Edge[]; loop: boolean } {
+  if (p.kind === 'rib') return { list: edgesAlong(p.line, false), loop: false };
+  if (alone && isThin(p.poly)) {
+    const side = oneSide(p.poly);
+    const list = edgesAlong(side, true);
+    return { list: inFront(list, [...pins, ...zone]) < 0 ? edgesAlong([...side].reverse(), true) : list, loop: false };
+  }
+  const pts = [...p.poly, p.poly[0]!];
+  const area = pts.slice(1).reduce((sum, b, i) => sum + pts[i]![0] * b[1] - b[0] * pts[i]![1], 0);
+  return { list: edgesAlong(area < 0 ? pts.reverse() : pts, true), loop: true };
 }
 
 /** The room a pill wants along its face, plan units. */
@@ -63,28 +95,20 @@ export function spread(at: number[], gap: number, lo: number, hi: number): numbe
  */
 export function faceSpots(wall: Wall, climbs: { id: string; pin: Pt | null }[], height: number): FaceSpot[] {
   const parts = wallParts(wall);
-  const edges = parts.map(edgesOf);
+  const faces = parts.map((p) => facesOf(p, parts.length === 1, climbs.flatMap((c) => (c.pin ? [c.pin] : [])), wall.zone ?? []));
   const near = climbs.flatMap((c) => {
     if (!c.pin) return [];
     const pin = c.pin;
-    let best = { off: Infinity, part: 0, edge: 0, t: 0 };
-    edges.forEach((list, part) =>
-      list.forEach((e, edge) => {
-        const [dx, dy] = [e.b[0] - e.a[0], e.b[1] - e.a[1]];
-        const f = Math.max(0, Math.min(1, ((pin[0] - e.a[0]) * dx + (pin[1] - e.a[1]) * dy) / (e.len * e.len)));
-        const off = Math.hypot(pin[0] - e.a[0] - f * dx, pin[1] - e.a[1] - f * dy);
-        if (off < best.off - 1e-6) best = { off, part, edge, t: e.from + f * e.len };
-      }),
-    );
-    return [{ id: c.id, ...best }];
+    const at = faces.map((f, part) => ({ id: c.id, part, ...nearest(f.list, pin) }));
+    return [at.reduce((a, b) => (b.off < a.off - 1e-6 ? b : a))];
   });
   return parts.flatMap((p, part): FaceSpot[] => {
-    const list = edges[part]!;
+    const { list, loop } = faces[part]!;
     const on = near.filter((s) => s.part === part).sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : 1));
     if (on.length === 0) return [];
     const round = list.at(-1)!.from + list.at(-1)!.len;
-    if (p.kind === 'block') {
-      // An outline is a loop, so it starts after its widest stretch with no climbs (the back of the wall).
+    if (loop) {
+      // A loop of faces starts after its widest stretch with no climbs (the back of the wall).
       const gaps = on.map((s, i) => (i === 0 ? s.t - on.at(-1)!.t + round : s.t - on[i - 1]!.t));
       const start = gaps.indexOf(Math.max(...gaps));
       on.push(...on.splice(0, start).map((s) => ({ ...s, t: s.t + round })));
@@ -93,7 +117,7 @@ export function faceSpots(wall: Wall, climbs: { id: string; pin: Pt | null }[], 
     const lap = on.at(-1)!.t >= round + 1e-6 ? round : 0;
     const places = spread(on.map((s) => s.t), ROOM, list[on[0]!.edge]!.from, Math.max(on.at(-1)!.t, end.from + end.len + lap));
     return on.map((s, i) => {
-      const t = places[i]! % round;
+      const t = loop ? places[i]! % round : places[i]!;
       const e = [...list].reverse().find((x) => x.from <= t) ?? list[0]!;
       const f = Math.min(1, (t - e.from) / e.len);
       return { id: s.id, at: pinOnParts([e.a[0] + (e.b[0] - e.a[0]) * f, e.a[1] + (e.b[1] - e.a[1]) * f], [p], height), n: e.n, part };

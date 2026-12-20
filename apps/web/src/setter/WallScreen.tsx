@@ -382,9 +382,11 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
     return line;
   };
   const complete = async (id: string) => {
+    const c = climbs.find((x) => x.id === id)!;
+    if (c.grade === null || c.colorId === null) return open(id);
     setBusy(true);
     setError(null);
-    setError(await saveStatus(climbs.find((c) => c.id === id)!, SETTER_STATUS.COMPLETE));
+    setError(await saveStatus(c, SETTER_STATUS.COMPLETE));
     setBusy(false);
   };
   const usedSetters = withPicked(climbs.flatMap((c) => c.setterIds), filter.setterIds).map((id) => ({ id, name: staff.get(id) ?? 'Unknown' })).sort((a, b) => a.name.localeCompare(b.name));
@@ -502,7 +504,7 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
                       const color = colors.get(c.colorId ?? '');
                       const who = c.setterIds.map((id) => staff.get(id)).find((x) => !!x);
                       const at = c.dateSet ?? shown?.setDate;
-                      return { id: c.id, grade: gradeLabel(c.grade, wallKind), hex: color?.hex ?? null, hex2: color?.hex2 ?? null, date: at ? setDay(at) : null, initials: who ? initialsOf(who) : null, done: c.status >= SETTER_STATUS.COMPLETE, name: climbTitle(c) };
+                      return { id: c.id, grade: gradeLabel(c.grade, wallKind), hex: color?.hex ?? null, hex2: color?.hex2 ?? null, date: at ? setDay(at) : null, initials: who ? initialsOf(who) : null, done: c.status >= SETTER_STATUS.COMPLETE, blank: c.grade === null || c.colorId === null, name: climbTitle(c) };
                     })}
                     at={walkAt}
                     onAt={setSwipeAt}
