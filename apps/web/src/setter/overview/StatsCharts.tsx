@@ -3,13 +3,14 @@
 // round the marks: a 1 px gap in the page colour separates the colours inside a column, and one baseline sits under
 // all of them. Plain boxes sized in pixels, so they render the same on the server and need no chart library.
 import { gradeLabelOf, type WallKind } from '@vekt/shared';
+import { blackEdge, holdFill } from '../Swatch';
 import { verdict } from '../resetStats';
 import { labelLift } from '../targets';
 import type { Count, GradeBar, Paint } from './stats';
 
 const ROOM = 112; // the tallest column, in pixels
 
-export const fill = (p: Paint): string | undefined => (p.hex == null ? undefined : p.hex2 ? `linear-gradient(135deg, ${p.hex} 50%, ${p.hex2} 50%)` : p.hex);
+export const fill = (p: Paint): string | undefined => (p.hex == null ? undefined : holdFill({ hex: p.hex, hex2: p.hex2 ?? null }));
 /** A grade short enough to sit under a column: "V4", and a route without its "5." ("10a", "In"). */
 const short = (grade: number | null, kind: WallKind) => {
   const label = gradeLabelOf(grade, kind);
@@ -40,7 +41,7 @@ const Parts = ({ bar, kind, faded = false }: { bar: GradeBar; kind: WallKind; fa
         data-colour={p.paint.key}
         title={`${gradeLabelOf(bar.grade, kind)} ${p.paint.name}: ${p.count}${faded ? ' before' : ''}`}
         className={`min-h-px w-full ${p.paint.hex == null ? 'bg-hair-strong' : ''}`}
-        style={{ flexGrow: p.count, flexBasis: 0, background: fill(p.paint), opacity: faded ? 0.3 : undefined }}
+        style={{ flexGrow: p.count, flexBasis: 0, background: fill(p.paint), boxShadow: blackEdge(p.paint.hex), opacity: faded ? 0.3 : undefined }}
       />
     ))}
   </>
@@ -124,7 +125,7 @@ export function ColourChart({ colours }: { colours: Count[] }) {
             <span className="truncate">{c.paint.name}</span>
           </span>
           <span className="h-1.5 overflow-hidden rounded-full bg-white/[0.08]" aria-hidden="true">
-            <span data-colour={c.paint.key} className={`block h-full rounded-full shadow-[inset_0_0_0_1px_var(--color-hair-strong)] ${c.paint.hex == null ? 'bg-hair-strong' : ''}`} style={{ width: `${(c.count / max) * 100}%`, background: fill(c.paint) }} />
+            <span data-colour={c.paint.key} className={`block h-full rounded-full shadow-[inset_0_0_0_1px_var(--color-hair-strong)] ${c.paint.hex == null ? 'bg-hair-strong' : ''}`} style={{ width: `${(c.count / max) * 100}%`, background: fill(c.paint), boxShadow: blackEdge(c.paint.hex) }} />
           </span>
           <span className="text-right text-[13px] tabular-nums text-fg-muted">{c.count}</span>
         </li>

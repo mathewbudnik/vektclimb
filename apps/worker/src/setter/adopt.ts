@@ -52,7 +52,7 @@ export async function adoptGym(db: D1Database, gymId: string, by: string, at: nu
     colorIds.set(key, id);
     const [hex, hex2] = key.split('|') as [string, string];
     const { name: base, family } = colorOfHex(hex);
-    let name = `Colour ${n + 1}`;
+    let name = `Color ${n + 1}`;
     if (!hex2) {
       name = base;
       for (let k = 2; taken.has(name); k++) name = `${base} ${k}`;

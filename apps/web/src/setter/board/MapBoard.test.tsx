@@ -6,6 +6,7 @@ import type { SetterClimb, SetterColor, SetterDay, SetterFloor } from '@vekt/sha
 import { SetterError } from '../api';
 import { NotReadyError } from '../apiPublish';
 import { MapBoard, PILL_MIN_H, chipRoom, chipSize, chipsDrawn, commit, holdsFinished, pinText, pressPublish, publishPillFor, publishAsk, frameOf, newChain, nextSpot, runPair, runTicket, sectionMarks, selectionOn, settleLocal, shownOf, swappableOn, pillFace, ticketFor, wallsText, headLine, type Local } from './MapBoard';
+import { markPaint } from '../Swatch';
 import { sectionsOf, spotKey, spotsOf, type Spot } from './mapSpots';
 
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn(), cancelQueries: vi.fn(), setQueryData: vi.fn(), getQueryData: vi.fn() }), useQuery: () => ({ data: undefined }) }));
@@ -372,8 +373,8 @@ describe('a chip', () => {
     expect(chipSize(4, true, false)).toEqual([31, 20]);
   });
   it('is the grade pill in the hold colour, white text on a dark colour with a light edge', () => {
-    expect(pillFace('#fffd38', 5)).toEqual({ background: '#fffd38', ink: '#16141C', edge: null, text: 'V5' });
-    expect(pillFace('#000000', 13)).toMatchObject({ background: '#000000', ink: '#FFFFFF', text: 'V13' });
+    expect(pillFace('#fffd38', 5)).toEqual({ background: markPaint('#fffd38'), ink: '#16141C', edge: null, text: 'V5' });
+    expect(pillFace('#000000', 13)).toMatchObject({ background: markPaint('#000000'), ink: '#F4F3F7', text: 'V13' });
     expect(pillFace('#000000', 13).edge).toMatch(/inset/);
   });
   it('is light grey with its grade before a colour, and a quiet pill with no text, no dash and a thin inset edge when empty', () => {

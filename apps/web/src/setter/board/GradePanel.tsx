@@ -4,7 +4,8 @@
 import { useState, type CSSProperties } from 'react';
 import { SETTER_STATUS, type SetterClimb, type SetterColor } from '@vekt/shared';
 import { RemixIcon } from '../../design/remixIcons';
-import { boardHex, isDark, spotKey, type Spot } from './mapSpots';
+import { holdFill, markInk, markPaint } from '../Swatch';
+import { isDark, spotKey, type Spot } from './mapSpots';
 
 const COMMON = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 const RARE = [9, 10, 11, 12, 13];
@@ -29,13 +30,11 @@ type Props = {
 
 /** A filled grade or chip in a hold colour: dark text on it, white on black (with a white edge, so it never reads as empty). */
 const fillOf = (hex: string | null): CSSProperties =>
-  hex ? { background: hex, color: isDark(hex) ? '#FFFFFF' : '#16141C', boxShadow: isDark(hex) ? 'inset 0 0 0 1.5px rgb(255 255 255 / 0.7)' : undefined } : { background: '#F2F2F3', color: '#121214' };
-
-const swatchBg = (c: SetterColor): string => (c.hex2 ? `linear-gradient(135deg, ${boardHex(c)} 50%, ${c.hex2} 50%)` : boardHex(c));
+  hex ? { background: markPaint(hex), color: markInk(hex), boxShadow: isDark(hex) ? 'inset 0 0 0 1.5px rgb(255 255 255 / 0.7)' : undefined } : { background: '#F2F2F3', color: '#121214' };
 
 export function GradePanel({ spot, climb, draftGrade, left, over, colors, holderInitials, busy, onGrade, onColour, onFinished }: Props) {
   const colour = climb?.colorId ? colors.find((c) => c.id === climb.colorId) : undefined;
-  const hex = colour ? boardHex(colour) : null;
+  const hex = colour ? colour.hex : null;
   const grade = draftGrade ?? climb?.grade ?? null;
   const ready = !!climb && climb.grade != null && climb.colorId != null && climb.stretch != null;
   const done = !!climb && climb.status >= SETTER_STATUS.COMPLETE;
@@ -112,7 +111,7 @@ export function GradePanel({ spot, climb, draftGrade, left, over, colors, holder
       <div className="flex items-center justify-between gap-1 px-1 pt-[10px] pb-1">
         {colors.map((c) => {
           const on = c.id === climb?.colorId;
-          const dark = isDark(boardHex(c));
+          const dark = isDark(c.hex);
           return (
             <button
               key={c.id}
@@ -122,7 +121,7 @@ export function GradePanel({ spot, climb, draftGrade, left, over, colors, holder
               aria-pressed={on}
               onClick={() => onColour(c)}
               className="vekt-press relative size-[30px] shrink-0 rounded-full"
-              style={{ background: swatchBg(c), boxShadow: dark ? 'inset 0 0 0 1.5px rgb(255 255 255 / 0.7)' : 'inset 0 1px 0 rgb(255 255 255 / 0.45), 0 2px 6px rgb(0 0 0 / 0.35)' }}
+              style={{ background: holdFill(c), boxShadow: dark ? 'inset 0 0 0 1.5px rgb(255 255 255 / 0.7)' : 'inset 0 1px 0 rgb(255 255 255 / 0.45), 0 2px 6px rgb(0 0 0 / 0.35)' }}
             >
               {on && <span aria-hidden="true" className="absolute -inset-[5px] rounded-full shadow-[0_0_0_2px_#F2F2F3]" />}
             </button>

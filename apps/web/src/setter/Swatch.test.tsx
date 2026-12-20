@@ -52,8 +52,8 @@ describe('GradeDot', () => {
 describe('ColorBar', () => {
   it('is the hold colour, split for two colours, and empty without one', () => {
     const html = (c: Parameters<typeof ColorBar>[0]['color']) => renderToStaticMarkup(<ColorBar color={c} />);
-    expect(html(paint('Orange', ORANGE))).toContain(`background:${ORANGE}`);
-    expect(html(paint('Two', BLUE, YELLOW))).toContain(`linear-gradient(180deg, ${BLUE} 50%, ${YELLOW} 50%)`);
+    expect(html(paint('Orange', ORANGE))).toContain(`background:${holdLook(ORANGE).background}`);
+    expect(html(paint('Two', BLUE, YELLOW))).toContain(`linear-gradient(180deg, ${holdLook(BLUE).background} 50%, ${holdLook(YELLOW).background} 50%)`);
     expect(html(undefined)).toContain('background:transparent');
   });
 });
