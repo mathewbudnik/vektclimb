@@ -107,6 +107,15 @@ describe('reset', () => {
     expect(f.db.prepare('select date_set from setter_climbs where set_id = ?').all(s.id)).toEqual([{ date_set: NOW }]);
   });
 
+  it('setNow refuses an empty set and climbs with no grade, and leaves nothing behind', async () => {
+    const empty = await f.call('POST', '/api/setter/walls/w1/sets', { name: 'Empty', setDate: NOW, distribution: [], setNow: true }, cookie);
+    expect([empty.status, await empty.json()]).toEqual([409, { error: 'nothing_to_put_up' }]);
+    const ungraded = await reset(true);
+    expect([ungraded.status, await ungraded.json()]).toEqual([409, { error: 'not_ready' }]);
+    expect((await mapClimbs()).map((c) => c.grade)).toEqual(['V4']);
+    expect(f.db.prepare("select count(*) as n from setter_sets where status != 'current'").get()).toEqual({ n: 0 });
+  });
+
   it('refuses a set date years away from today', async () => {
     for (const setDate of [9e15, -9e15, Date.now() + 20 * 365 * 86_400_000]) {
       const res = await f.call('POST', '/api/setter/walls/w1/sets', { name: 'Far', setDate, distribution: [{ colorId: purple, counts: { '3': 1 } }], setNow: false }, cookie);

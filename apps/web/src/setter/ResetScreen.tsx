@@ -112,7 +112,8 @@ export function ResetScreen() {
       await refresh();
       void navigate({ to: '/setter/$gym/wall/$wall', params: { gym: slug, wall: wallId }, search: shown ? { set: shown } : {} });
     } catch (e) {
-      setError(e instanceof SetterError && e.code === 'pending_exists' ? 'Someone already planned a set on this wall.' : 'That didn’t save. Try again.');
+      const code = e instanceof SetterError ? e.code : '';
+      setError(code === 'pending_exists' ? 'Someone already planned a set on this wall.' : code === 'not_ready' ? 'Every climb needs a grade before the set can go up.' : 'That didn’t save. Try again.');
     } finally {
       setBusy(false);
     }
