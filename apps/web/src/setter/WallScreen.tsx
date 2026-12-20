@@ -130,7 +130,8 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
     setHideRaw(on);
   };
   // Plastic's overview tabs; the open one is remembered across walls and reloads.
-  const [tab, setTabRaw] = useState<ZoneTab>(readZoneTab);
+  // A phone always opens on the wall and its climbs; a computer keeps the last tab picked.
+  const [tab, setTabRaw] = useState<ZoneTab>(() => (phone ? 'map' : readZoneTab()));
   const setTab = (t: ZoneTab) => {
     writeZoneTab(t);
     setTabRaw(t);

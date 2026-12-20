@@ -117,4 +117,12 @@ test.describe('setter zone wall gestures', () => {
     await card.click();
     await expect(page).toHaveURL(new RegExp(`/setter/sst/climb/${id}$`));
   });
+
+  test('a phone opens on the wall and its climbs, whichever tab was used last', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('vekt.setter.zoneTab', 'photo'));
+    await serveSetter(page);
+    await page.goto(`/setter/sst/wall/${W.id}`);
+    await expect(page.locator('[data-swipe-card]')).toHaveCount(CLIMBS.length);
+    await expect(page.getByRole('tablist')).toHaveCount(0);
+  });
 });
