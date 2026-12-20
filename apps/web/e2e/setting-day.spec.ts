@@ -239,3 +239,73 @@ test('old plans are reset on the map, without leaving the setting day', async ({
   await expect(line(page)).toHaveText('Tap the wall you’re working on');
   expect(sent).toHaveLength(1);
 });
+
+test('every tap target on a phone is at least 44 px, and overlapping names open the one tapped', async ({ page }, info) => {
+  test.skip(info.project.name !== 'mobile', 'a phone at 390 px');
+  const jobs = await serve(page);
+  const shots = process.env.DAY_SHOTS;
+  const sizes = (sel: string) =>
+    page.locator(sel).evaluateAll((els) =>
+      els
+        .map((e) => e.getBoundingClientRect())
+        .filter((r) => r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth)
+        .map((r) => ({ x: r.x, y: r.y, w: r.width, h: r.height })),
+    );
+  const least = async (sel: string) => {
+    const l = await sizes(sel);
+    expect(l.length, sel).toBeGreaterThan(0);
+    return { n: l.length, w: Math.min(...l.map((r) => r.w)), h: Math.min(...l.map((r) => r.h)) };
+  };
+  const seen: Record<string, { n: number; w: number; h: number }> = {};
+  // A test click scrolls the map's clipped box to reach a tag near the top; a finger never does. Put it back before looking.
+  const unscroll = () => page.evaluate(() => document.querySelectorAll('*').forEach((e) => (e.scrollTop || e.scrollLeft) && e.scrollTo(0, 0)));
+  await page.goto(`/setter/sst/day/${DATE}`);
+  await expect(line(page)).toHaveText('Tap the wall you’re working on');
+  await page.waitForTimeout(800);
+  seen.wallNames = await least('[data-setter-label]');
+  // Names a fingertip wide overlap where walls are close: a tap on a name's words opens that wall, not its neighbour's.
+  const words = await page.locator('[data-setter-label]').evaluateAll((els) =>
+    els.map((e) => {
+      const [a, b] = [e.getBoundingClientRect(), e.firstElementChild!.getBoundingClientRect()];
+      return { id: e.getAttribute('data-setter-label')!, box: { x: a.x, y: a.y, w: a.width, h: a.height }, at: [b.x + b.width / 2, b.y + b.height / 2] as const };
+    }),
+  );
+  const cross = (a: { x: number; y: number; w: number; h: number }, b: typeof a) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  const pair = words.flatMap((a, i) => words.slice(i + 1).filter((b) => cross(a.box, b.box)).map((b) => [a, b] as const))[0];
+  const overlapping = words.filter((a) => words.some((b) => b !== a && cross(a.box, b.box))).length;
+  for (const n of pair ?? []) {
+    await page.mouse.click(n.at[0], n.at[1]);
+    await expect(page.locator(`[data-setter-label="${n.id}"]`)).toBeHidden();
+    await page.getByRole('button', { name: 'Back to the whole gym' }).click();
+    await page.waitForTimeout(1500);
+  }
+  await page.locator(`[data-setter-label="${W}"]`).click();
+  await page.waitForTimeout(1600);
+  seen.climbChips = await least(`[data-tap][data-chip-wall="${W}"]`);
+  await tags(page).nth(1).click();
+  await tags(page).nth(6).click();
+  await page.getByRole('button', { name: /^Strip 6 climbs/ }).click();
+  await page.waitForTimeout(1600);
+  await unscroll();
+  if (shots) await page.screenshot({ path: `${shots}/open-wall-back-only.png` });
+  seen.emptySlots = await least('[data-tap^="n_"]');
+  await page.locator('[data-tap^="n_"]').first().click();
+  await expect.poll(() => jobs[0]!.who[0]).toBe('me');
+  await page.locator('[data-bar] [aria-label="V3"]').first().click();
+  await page.waitForTimeout(600);
+  await unscroll();
+  if (shots) await page.screenshot({ path: `${shots}/boulder-selected.png` });
+  seen.gradeButtons = await least('[data-strip="grades"] [data-strip-item]');
+  seen.colorButtons = await least('[data-strip="colors"] [data-strip-item]');
+  seen.yourFour = await least('[data-tile]');
+  seen.done = await least('[data-done]');
+  seen.publish = await least('[data-main]');
+  seen.back = await least('[data-zoom-out]');
+  seen.undo = await least('[data-undo]');
+  await page.getByRole('button', { name: 'Done' }).click();
+  await page.waitForTimeout(600);
+  await unscroll();
+  if (shots) await page.screenshot({ path: `${shots}/publish-grey-with-reason.png` });
+  console.log(JSON.stringify({ ...seen, overlappingNames: overlapping, pairTried: pair?.map((n) => n.id) }));
+  for (const [k, v] of Object.entries(seen)) expect([k, v.w >= 44 && v.h >= 44]).toEqual([k, true]);
+});

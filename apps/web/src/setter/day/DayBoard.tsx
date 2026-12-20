@@ -353,6 +353,17 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
     const hit = document.elementsFromPoint(x, y).filter((e): e is HTMLElement => e instanceof HTMLElement && !!e.dataset.tap);
     return hit.sort((m, n) => off(m) - off(n))[0]?.dataset.tap ?? id;
   };
+  /** On the whole gym, finger-sized names overlap too: the name whose words are nearest the finger is the one meant. */
+  const nearestName = (id: string): string => {
+    const r = root.current!.getBoundingClientRect();
+    const [x, y] = [tapped.current[0] + r.x, tapped.current[1] + r.y];
+    const off = (e: Element) => {
+      const b = (e.firstElementChild ?? e).getBoundingClientRect();
+      return Math.hypot(b.x + b.width / 2 - x, b.y + b.height / 2 - y);
+    };
+    const hit = document.elementsFromPoint(x, y).filter((e) => e instanceof HTMLElement && !!e.dataset.setterLabel);
+    return hit.sort((m, n) => off(m) - off(n))[0]?.getAttribute('data-setter-label') ?? id;
+  };
   /** The spot on a wall's foot nearest the last tap. */
   const spotAt = (ids: string[], reach: number): Place | null => {
     const o = over.current;
@@ -382,7 +393,7 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
     if (at) setAdding(at);
   };
   const tapWall = (raw: string) => {
-    const id = raw.replace(/^name:/, '');
+    const id = nearestName(raw.replace(/^name:/, ''));
     if (clearing) {
       const w = clearing.walls.find((x) => x.wallId === id);
       if (!w || clearing.busy) return;
@@ -586,10 +597,10 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
               <div key={m.id} data-ring={m.id} {...liveAttrs(m.p, `r:${m.id}`, m.n)} className="absolute" style={{ ...box(m), outline: `3px solid ${PINK}`, outlineOffset: 2 }} />
             ))}
         </div>
-        {/* What takes the taps: finger-sized, over the tags. */}
+        {/* What takes the taps: at least 44 px a side (a fingertip), over the tags; where two overlap, nearestTag picks. */}
         <div className="pointer-events-none absolute inset-0" style={{ zIndex: 6 }}>
           {shown.map((m) => {
-            const [w, h] = [Math.max(markWidth(m.d) + 2, 30), Math.max(m.d + 16, 38)];
+            const [w, h] = [Math.max(markWidth(m.d) + 2, 44), Math.max(m.d + 16, 44)];
             return <div key={m.id} {...liveAttrs(m.p, `h:${m.id}`, m.n)} data-tap={m.id} data-climb-id={m.id} data-chip-wall={m.wallId} className="pointer-events-auto absolute cursor-pointer" style={{ left: m.at[0] - w / 2, top: m.at[1] - h / 2, width: w, height: h }} />;
           })}
         </div>
@@ -663,7 +674,7 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
     const button = main(`Publish ${boulders(j.spots.length)}`, () => (why ? setNote(why) : publish(j)), ready || lateHere);
     return why ? (
       <div className="flex flex-col items-center gap-2">
-        <span data-why className="max-w-[340px] rounded-full px-4 py-[9px] text-center text-[14px] font-medium" style={{ background: '#1C1C20' }}>{why}</span>
+        <span data-why className="max-w-[calc(100vw-24px)] rounded-[18px] px-4 py-[9px] text-center text-[14px] leading-snug font-medium" style={{ background: '#1C1C20' }}>{why}</span>
         {button}
       </div>
     ) : button;

@@ -40,3 +40,9 @@
   opacity: 0 !important;
   pointer-events: none !important;
 }
+/* A wall's name on the whole gym is a fingertip to tap, 44 px at least, its words still sitting on the wall. */
+[data-day-board] [data-setter-label] {
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: flex-end;
+}
