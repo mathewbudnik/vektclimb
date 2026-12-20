@@ -234,6 +234,9 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
     last.back();
   };
 
+  // The last of the crew finished (or someone published) while it asked whether to wait: nothing left to ask.
+  if (ask?.kind === 'publish' && !jobs.some((j) => j.id === ask.job && j.state === 'open' && waiting(j).length)) setAsk(null);
+
   // ----- the camera: it moves when you open something, then it is yours -----
   /** The smallest turn, either way, that shows these bits of wall well enough to work on. None if they already are. */
   const facingAngle = (list: Part[]) => {
