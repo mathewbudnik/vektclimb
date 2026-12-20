@@ -8,9 +8,9 @@
 // Once logged, a quiet "Rate this climb" row opens Your take (TakePage.tsx: your stars and grade opinion, the optional
 // layer after a log). A tap on the Rating stat opens it too, and so does the address /climb/<id>#rate (read here).
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRouterState } from '@tanstack/react-router';
+import { useRouter, useRouterState } from '@tanstack/react-router';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { isGymSlug, type ClimbComment, type ClimbPage, type GymPayload, type GymSlug } from '@vekt/shared';
 import { useBetaStatus } from '../beta/useBeta';
 import { useClimbComments } from '../climb/useClimbComments';
@@ -34,6 +34,10 @@ import { AttemptsPage, BetaPage, CommentStepPage, CommentsPage, ListsPage, Other
 import { SendLine, type SheetNote } from './SendLine';
 import { hashPushesTake, opensOnTake, rateEvent, takeRow } from './take';
 import { TakePage } from './TakePage';
+import { PeoplePage, SendersPage } from '../climber/SocialPages';
+import type { FollowSide } from '../climber/social';
+import { SessionBody, SessionHead } from '../feed/glass/SessionView';
+import { ProfileBody, ProfileHeader } from '../you/ProfilePage';
 import { fillFor, KIT_ACCENT, ON_ACCENT } from './zoneTint';
 
 /** A page pushed inside the sheet. */
@@ -45,12 +49,16 @@ export type Sub =
   | { kind: 'beta' }
   | { kind: 'lists' }
   | { kind: 'report' }
+  | { kind: 'senders' }
+  | { kind: 'person'; userId: string; allSessions?: boolean; allSends?: boolean }
+  | { kind: 'people'; userId: string; side: FollowSide }
+  | { kind: 'session'; id: string }
   | { kind: 'comment'; comment: ClimbComment; step: CommentStep };
 
 const TAKE: Sub = { kind: 'take' };
 
 /** Pages that end in a control that commits (Your take's grade rows sit low on the page too), and the two long lists. */
-const RAISES: ReadonlySet<Sub['kind']> = new Set(['take', 'comments', 'others', 'lists', 'report', 'comment']);
+const RAISES: ReadonlySet<Sub['kind']> = new Set(['take', 'comments', 'others', 'lists', 'report', 'comment', 'senders', 'person', 'people', 'session']);
 
 /** What the header and tiles need: the page's answer, else the cached gym payload's copy, so the header shows at once. */
 type Facts = Pick<ClimbPage, 'id' | 'gymSlug' | 'wallId' | 'wallName' | 'grade' | 'gradeNumeric' | 'holdColor' | 'holdColor2' | 'setDate'>;
@@ -88,6 +96,13 @@ const titleOf = (s: Sub, comments: number | null): string => {
       return 'Add to a list';
     case 'report':
       return 'Report a problem';
+    case 'senders':
+      return 'Who sent it';
+    case 'person':
+    case 'session':
+      return '';
+    case 'people':
+      return s.side === 'followers' ? 'Followers' : 'Following';
     case 'comment':
       return s.step === 'delete' ? 'Delete comment' : s.step === 'block' ? `Block ${s.comment.author.name}?` : s.step === 'reportComment' ? 'Report comment' : `Report ${s.comment.author.name}`;
   }
@@ -101,29 +116,64 @@ const MORE: GlassMenuItem[][] = [
   [{ id: 'report', label: 'Report a problem', icon: 'flag' }],
 ];
 
+type Left = { id: string; stack: Sub[]; scrolls: number[] };
+/** The climbs walked through people to get to this one, each with the pages that were over it and where they were
+ * scrolled, so Back returns to that person. Kept outside the sheet: the host draws a new sheet for each climb. */
+const walk: { trail: (Left & { to: string })[]; resume: Left | null } = { trail: [], resume: null };
+function cameFrom(climbId: string) {
+  // Returning to a climb, the step that led to it is the one now last; arriving at a new one, likewise.
+  const last = walk.trail.at(-1);
+  return last?.to === climbId ? last : undefined;
+}
+
 /** `sentHere`: climbs sent from the map this visit, which the server may not have yet. */
-export function ClimbSheet({ climbId, sentHere, onClose, onOpenClimb }: { climbId: string; sentHere?: ReadonlySet<string>; onClose: () => void; onOpenClimb?: (climbId: string) => void }) {
+export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: { climbId: string; sentHere?: ReadonlySet<string>; onClose: () => void; onOpenClimb?: (climbId: string) => void }) {
   // The address's #rate (the map's "Add details" after a flick): the sheet opens on Your take, at full height so its
   // rows are in reach, and goes back to half height on Back. A new #rate while the sheet is open pushes the page.
   const rate = useRouterState({ select: (s) => rateEvent(s.location.hash, s.location.state.__TSR_key ?? s.location.state.key) });
   const opening = opensOnTake(rate);
+  // Back from a climb opened off a person: this sheet opens on the pages it had.
+  const [back] = useState(() => (walk.resume?.id === climbId ? walk.resume : null));
+  const tall = opening || (back?.stack.some((s) => RAISES.has(s.kind)) ?? false);
   // The climb shown and the pages pushed over it. Another climb from the host starts again from the top.
-  const [nav, setNav] = useState<{ from: string; id: string; stack: Sub[]; dir: 1 | -1; rate: string }>(() => ({ from: climbId, id: climbId, stack: opening ? [TAKE] : [], dir: 1, rate }));
+  const [nav, setNav] = useState<{ from: string; id: string; stack: Sub[]; dir: 1 | -1; rate: string }>(() => ({ from: climbId, id: climbId, stack: back?.stack ?? (opening ? [TAKE] : []), dir: 1, rate }));
   if (nav.from !== climbId) setNav({ from: climbId, id: climbId, stack: opening ? [TAKE] : [], dir: 1, rate });
+  const [came] = useState(() => cameFrom(climbId));
+  // A sheet opened any other way (the map, a link) starts a new walk.
+  useEffect(() => {
+    if (walk.resume?.id === climbId) walk.resume = null;
+    else if (walk.trail.at(-1)?.to !== climbId) walk.trail = [];
+  }, [climbId]);
+  const onClose = useCallback(() => {
+    walk.trail = [];
+    close();
+  }, [close]);
   const id = nav.from === climbId ? nav.id : climbId;
   const top = nav.from === climbId ? nav.stack.at(-1) : undefined;
-  const [detent, setDetent] = useState<Detent>(opening ? 'full' : 'half');
+  const [detent, setDetent] = useState<Detent>(tall ? 'full' : 'half');
   const [menu, setMenu] = useState<{ kind: 'more' | 'log'; from: Box } | null>(null);
   const [note, setNote] = useState<SheetNote | null>(null);
   const dismissNote = useCallback(() => setNote(null), []);
   const still = useReducedMotion() ?? false;
+  const router = useRouter();
+  // Where each page under the top one was scrolled, by depth, so Back lands there and a pushed page starts at its top.
+  const scrolls = useRef<number[]>(back?.scrolls ?? []);
+  const probe = useRef<HTMLSpanElement>(null);
+  const stackLen = useRef(0);
+  stackLen.current = nav.stack.length;
+  const keepScroll = useCallback(() => {
+    scrolls.current[stackLen.current] = scrollerOf(probe.current)?.scrollTop ?? 0;
+  }, []);
+  useLayoutEffect(() => {
+    if (back) scrollerOf(probe.current)?.scrollTo({ top: back.scrolls[back.stack.length] });
+  }, [back]);
 
   // A page that ends in a control that commits (Send, Create and add, Block, Delete), and a list that can run on past the
   // half fold (the comments with their menus and Load more, a wall's other climbs), raises the sheet to full height: at
   // the lower heights the sheet's bottom part sits below the screen, and neither a scroll nor a drag on the page reaches
   // it, so those rows could not be reached. Once no such page is open (Back, Done, Escape), the sheet goes back to the
   // height it had.
-  const [before, setBefore] = useState<Detent | null>(opening ? 'half' : null);
+  const [before, setBefore] = useState<Detent | null>(tall ? 'half' : null);
   if (before && !nav.stack.some((s) => RAISES.has(s.kind))) {
     setBefore(null);
     setDetent(before);
@@ -138,10 +188,11 @@ export function ClimbSheet({ climbId, sentHere, onClose, onOpenClimb }: { climbI
   );
   const push = useCallback(
     (s: Sub) => {
+      keepScroll();
       raise(s);
       setNav((n) => ({ ...n, stack: [...n.stack, s], dir: 1 }));
     },
-    [raise],
+    [raise, keepScroll],
   );
   const pop = useCallback(() => setNav((n) => ({ ...n, stack: n.stack.slice(0, -1), dir: -1 })), []);
   if (nav.from === climbId && nav.rate !== rate) {
@@ -158,11 +209,23 @@ export function ClimbSheet({ climbId, sentHere, onClose, onOpenClimb }: { climbI
   );
   const openClimb = useCallback(
     (next: string) => {
-      if (onOpenClimb) onOpenClimb(next);
-      else setNav((n) => ({ ...n, id: next, stack: [], dir: 1 }));
+      if (onOpenClimb && next === id) setNav((n) => ({ ...n, stack: [], dir: 1 }));
+      else if (onOpenClimb) {
+        if (nav.stack.some((s) => s.kind === 'person')) {
+          keepScroll();
+          walk.trail = [...walk.trail, { id, stack: nav.stack, scrolls: scrolls.current, to: next }];
+        }
+        onOpenClimb(next);
+      } else setNav((n) => ({ ...n, id: next, stack: [], dir: 1 }));
     },
-    [onOpenClimb],
+    [onOpenClimb, id, nav.stack, keepScroll],
   );
+  const goBack = () => {
+    if (!came || !onOpenClimb) return;
+    walk.resume = came;
+    walk.trail = walk.trail.slice(0, -1);
+    onOpenClimb(came.id);
+  };
 
   // ----- data -----
   const qc = useQueryClient();
@@ -199,6 +262,7 @@ export function ClimbSheet({ climbId, sentHere, onClose, onOpenClimb }: { climbI
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: SENT_KEY });
       void qc.invalidateQueries({ queryKey: ['climb-page'] });
+      void qc.invalidateQueries({ queryKey: ['senders'] });
       void qc.invalidateQueries({ queryKey: POPULARITY_KEY });
     },
   });
@@ -293,7 +357,11 @@ export function ClimbSheet({ climbId, sentHere, onClose, onOpenClimb }: { climbI
   }, [menu, top, pop, onClose]);
 
   // ----- header -----
-  const header = top ? (
+  const header = top?.kind === 'person' ? (
+    <ProfileHeader userId={top.userId} collapsed={false} onBack={pop} onClose={onClose} />
+  ) : top?.kind === 'session' ? (
+    <SessionHead id={top.id} onBack={pop} backLabel="Back" onClose={onClose} onSafety={() => void router.navigate({ to: '/session/$id', params: { id: top.id } })} />
+  ) : top ? (
     <div className="flex items-center gap-3 px-5 pt-3 pb-1">
       <SheetHeadButton name="back" icon="arrowLeftS" label="Back" onTap={pop} />
       <h2 data-sheet-title className="type-title min-w-0 flex-1 truncate">
@@ -303,6 +371,11 @@ export function ClimbSheet({ climbId, sentHere, onClose, onOpenClimb }: { climbI
     </div>
   ) : (
     <div className="flex items-start gap-3 px-5 pt-3 pb-1">
+      {came?.to === climbId && (
+        <div className="pt-1">
+          <SheetHeadButton name="back" icon="arrowLeftS" label="Back" onTap={goBack} />
+        </div>
+      )}
       <div className="min-w-0 flex-1">
         <h2 className="type-title">
           {facts ? (
@@ -414,6 +487,16 @@ export function ClimbSheet({ climbId, sentHere, onClose, onOpenClimb }: { climbI
               </>
             );
             // The climbers' rating opens Your take: the average again, and your own stars once you have sent it.
+            if (s.key === 'week' && signedIn)
+              return (
+                <button key={s.key} type="button" data-climb-stat={s.key} aria-label={`${s.value} this week. Who sent it`} onClick={() => push({ kind: 'senders' })} className={`${cell} cursor-pointer text-left transition-opacity active:opacity-60`}>
+                  <div className="type-caption text-[#8E8D95]">{s.label}</div>
+                  <div className="mt-0.5 flex items-center text-[17px] font-semibold tabular-nums">
+                    {s.value}
+                    <RemixIcon name="arrowRightS" className="size-[18px] text-fg-muted" />
+                  </div>
+                </button>
+              );
             return s.rating ? (
               <button key={s.key} type="button" data-climb-stat={s.key} aria-label={`Rating ${s.value} from ${s.rating.count} ratings. Your take`} onClick={openTake} className={`${cell} cursor-pointer text-left transition-opacity active:opacity-60`}>
                 {inner}
@@ -440,11 +523,12 @@ export function ClimbSheet({ climbId, sentHere, onClose, onOpenClimb }: { climbI
     );
   }
 
-  const pageKey = top ? `${top.kind}${top.kind === 'comment' ? `-${top.comment.id}-${top.step}` : ''}` : `main-${id}`;
+  const pageKey = top ? `${nav.stack.length}-${top.kind}${top.kind === 'comment' ? `-${top.comment.id}-${top.step}` : ''}${'userId' in top ? top.userId : ''}` : `main-${id}`;
   return (
     <>
       <GlassSheet name="climb" detent={detent} setDetent={setDetent} onClose={onClose} header={header} accent={accent}>
-        <StackPage id={pageKey} dir={nav.dir}>
+        <span ref={probe} aria-hidden className="block h-0" />
+        <StackPage id={pageKey} dir={nav.dir} scrollTo={nav.dir === -1 ? scrolls.current[nav.stack.length] : 0}>
           {body}
         </StackPage>
       </GlassSheet>
@@ -467,6 +551,15 @@ export function ClimbSheet({ climbId, sentHere, onClose, onOpenClimb }: { climbI
       </AnimatePresence>
     </>
   );
+}
+
+/** The box a GlassSheet scrolls its children in. */
+function scrollerOf(el: HTMLElement | null): HTMLElement | null {
+  for (let n = el?.parentElement ?? null; n; n = n.parentElement) {
+    const y = getComputedStyle(n).overflowY;
+    if (y === 'auto' || y === 'scroll') return n;
+  }
+  return null;
 }
 
 /** The Comments row's count: the thread's first page, only for a signed-in climber (the server answers no one else). */
@@ -505,13 +598,45 @@ type SubProps = {
 
 function SubPage(p: SubProps) {
   const name = p.facts ? `${gradeText(p.facts.grade, p.facts.gradeNumeric)} ${colourName(p.facts.holdColor)}` : '';
+  const router = useRouter();
+  const person = (userId: string) => p.push({ kind: 'person', userId });
   switch (p.sub.kind) {
+    case 'senders':
+      return <SendersPage climbId={p.id} onPerson={person} />;
+    case 'people':
+      return <PeoplePage userId={p.sub.userId} side={p.sub.side} onPerson={person} />;
+    case 'person': {
+      const sub = p.sub;
+      return (
+        <ProfileBody
+          userId={sub.userId}
+          allSessions={sub.allSessions === true}
+          allSends={sub.allSends === true}
+          onShowAll={() => p.replace({ ...sub, allSessions: true })}
+          onSession={(id) => p.push({ kind: 'session', id })}
+          social={{ onPeople: (side) => p.push({ kind: 'people', userId: sub.userId, side }), onClimb: p.openClimb, onShowSends: () => p.replace({ ...sub, allSends: true }) }}
+        />
+      );
+    }
+    case 'session': {
+      const sessionId = p.sub.id;
+      return (
+        <SessionBody
+          id={sessionId}
+          onClimb={p.openClimb}
+          onSafety={() => void router.navigate({ to: '/session/$id', params: { id: sessionId } })}
+          onPerson={person}
+          onProblem={(href) => void router.navigate({ href })}
+          onLeave={p.pop}
+        />
+      );
+    }
     case 'attempts':
       return <AttemptsPage climbId={p.id} gym={p.gym} canLog={p.canLog} isSent={p.isSent} flashed={p.flashed} tries={p.tries} sentAt={p.sentAt} />;
     case 'take':
       return <TakePage climbId={p.id} page={p.page} offline={p.offline} signedIn={p.signedIn} canLog={p.canLog} sentHere={p.isSent} grade={p.facts ? gradeText(p.facts.grade, p.facts.gradeNumeric) : 'it'} accent={p.accent ?? KIT_ACCENT} />;
     case 'comments':
-      return <CommentsPage climbId={p.id} live={p.page?.live ?? true} onStep={(comment, step) => p.push({ kind: 'comment', comment, step })} />;
+      return <CommentsPage climbId={p.id} live={p.page?.live ?? true} onPerson={person} onStep={(comment, step) => p.push({ kind: 'comment', comment, step })} />;
     case 'comment':
       return <CommentStepPage climbId={p.id} comment={p.sub.comment} step={p.sub.step} onDone={p.pop} onStep={(step) => p.sub.kind === 'comment' && p.replace({ ...p.sub, step })} />;
     case 'others':

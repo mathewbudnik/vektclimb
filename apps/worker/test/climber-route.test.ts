@@ -1,6 +1,6 @@
 // GET /api/climbers/:id: the climber page. Who may open it, what a private account hides, and which sends fill the pyramid.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ClimberProfileSchema, parseSessionId, type ClimberProfile } from '@vekt/shared';
+import { ClimberProfileSchema, FollowListSchema, parseSessionId, type ClimberProfile } from '@vekt/shared';
 import { app } from '../src/index';
 import { canOpenSession } from '../src/routes/sessionDetail';
 import { DAY, HOUR, NOW, fixture, type Fixture } from './sets-fixture';
@@ -143,7 +143,7 @@ describe('climber route: the page', () => {
     send(b.id, NOW - HOUR, { flash: true });
     const res = await raw(a, b.id);
     const body = (await res.json()) as Record<string, unknown>;
-    expect(Object.keys(body).sort()).toEqual(['climbing', 'followable', 'following', 'name', 'own', 'privateAccount', 'userId']);
+    expect(Object.keys(body).sort()).toEqual(['climbing', 'followable', 'following', 'follows', 'name', 'own', 'privateAccount', 'up', 'userId']);
     expect(Object.keys(body.climbing as object).sort()).toEqual(['hardest', 'hardestFlash', 'pyramid', 'sessions']);
     expect(Object.keys((body.climbing as { sessions: object[] }).sessions[0]!).sort()).toEqual(['day', 'flashes', 'gym', 'hardest', 'id', 'sends']);
   });
@@ -160,7 +160,7 @@ describe('climber route: private account (Review Focus 1)', () => {
     f.db.exec(`update players set private_account = 1 where id = '${b.id}'`);
     return { a, b };
   };
-  const seven = ['climbing', 'followable', 'following', 'name', 'own', 'privateAccount', 'userId'];
+  const keys = ['climbing', 'followable', 'following', 'follows', 'name', 'own', 'privateAccount', 'up', 'userId'];
 
   it('others get the name and the follow state only', async () => {
     const { a, b } = await seedPrivate();
@@ -168,9 +168,9 @@ describe('climber route: private account (Review Focus 1)', () => {
     expect(res.status).toBe(200);
     const text = await res.text();
     const body = JSON.parse(text) as Record<string, unknown>;
-    expect(Object.keys(body).sort()).toEqual(seven);
-    expect(body).toMatchObject({ name: 'Bo', own: false, privateAccount: true, followable: true, following: false, climbing: null });
-    for (const m of MARKERS) expect(text).not.toContain(m);
+    expect(Object.keys(body).sort()).toEqual(keys);
+    expect(body).toMatchObject({ name: 'Bo', own: false, privateAccount: true, followable: true, following: false, climbing: null, up: [], follows: null });
+    for (const m of MARKERS) expect(text.replaceAll(b.id, '')).not.toContain(m); // the random id can spell one by chance
   });
 
   it('the same after A follows B, and for a crewmate', async () => {
@@ -179,9 +179,9 @@ describe('climber route: private account (Review Focus 1)', () => {
     crew(a, b);
     const res = await raw(a, b.id);
     const text = await res.text();
-    expect(Object.keys(JSON.parse(text) as object).sort()).toEqual(seven);
-    expect(JSON.parse(text)).toMatchObject({ following: true, climbing: null });
-    for (const m of MARKERS) expect(text).not.toContain(m);
+    expect(Object.keys(JSON.parse(text) as object).sort()).toEqual(keys);
+    expect(JSON.parse(text)).toMatchObject({ following: true, climbing: null, up: [], follows: null });
+    for (const m of MARKERS) expect(text.replaceAll(b.id, '')).not.toContain(m); // the random id can spell one by chance
   });
 
   it('the owner still sees their climbing; switching it off brings it back for others', async () => {
@@ -339,8 +339,8 @@ describe('climber route: which sends count (Review Focus 4 and 5)', () => {
 });
 
 describe('climber route: cost', () => {
-  // Measured on this fixture: requirePlayer's own lookups plus the route's reads (see the commit body).
-  const MEASURED = 14;
+  // Measured on this fixture: requirePlayer's own lookups plus the route's reads, with the climbs on the walls now and both follow lists.
+  const MEASURED = 20;
   it('reads a fixed number of statements however many sessions there are', async () => {
     const a = await player('Ada');
     const b = await player('Bo');
@@ -352,5 +352,75 @@ describe('climber route: cost', () => {
     expect(await status(a, b.id)).toBe(200);
     db.prepare = prepare;
     expect(n).toBeLessThanOrEqual(MEASURED + 2);
+  });
+});
+
+describe('on the walls now', () => {
+  it('lists their live climbs newest first, dated by the first send, and marks the ones you sent', async () => {
+    const [me, ann] = [await player('Mat'), await player('Ann')];
+    const [a, b, gone, removed] = [climb('V4', 4), climb('V6', 6), climb('V2', 2), climb('V3', 3)];
+    f.db.exec(`insert into sets (id, wall_id, status, started_at) values ('old', 'w1', 'archived', ${NOW - 200 * DAY}); update climbs set set_id = 'old' where id = '${gone}'; update climbs set removed_at = ${NOW} where id = '${removed}'`);
+    send(ann.id, NOW - 3 * DAY, { climbId: a, flash: true });
+    send(ann.id, NOW - HOUR, { climbId: a, repeat: true });
+    send(ann.id, NOW - DAY, { climbId: b });
+    send(ann.id, NOW - DAY, { climbId: gone });
+    send(ann.id, NOW - DAY, { climbId: removed });
+    send(me.id, NOW - DAY, { climbId: a });
+    const { up } = await page(me, ann);
+    expect(up).toEqual([
+      { climbId: b, gym: 'sst', wall: expect.any(String), grade: 'V6', holdColor: '#7f0f7e', at: NOW - DAY, flash: false, youSent: false },
+      { climbId: a, gym: 'sst', wall: expect.any(String), grade: 'V4', holdColor: '#7f0f7e', at: NOW - 3 * DAY, flash: true, youSent: true },
+    ]);
+  });
+
+  it('leaves out a private day, and everything for a private account', async () => {
+    const [me, ann] = [await player('Mat'), await player('Ann')];
+    send(ann.id, NOW - HOUR);
+    privateDay(ann.id, TODAY);
+    expect((await page(me, ann)).up).toEqual([]);
+    expect((await page(ann, ann)).climbing).not.toBeNull();
+    f.db.exec(`delete from session_privacy; update players set private_account = 1 where id = '${ann.id}'`);
+    expect(await page(me, ann)).toMatchObject({ climbing: null, up: [], follows: null });
+    expect((await page(ann, ann)).up).toHaveLength(1);
+  });
+
+  it('keeps a grade the gym is hiding hidden', async () => {
+    const [me, ann] = [await player('Mat'), await player('Ann')];
+    f.db.exec(`update sets set started_at = ${NOW - DAY} where id = 's1'; insert or replace into setter_gyms (gym_id, hide_grades_days) values ('sst', 7)`);
+    send(ann.id, NOW - HOUR, { label: 'V6', grade: 6 });
+    expect((await page(me, ann)).up[0]!.grade).toBe('V?');
+  });
+});
+
+describe('followers and following', () => {
+  const list = async (viewer: P, id: string, side: 'followers' | 'following') => {
+    const res = await call('GET', `/api/climbers/${id}/${side}`, undefined, viewer.cookie);
+    return { status: res.status, names: res.status === 200 ? FollowListSchema.parse(await res.json()).people.map((p) => p.name) : [] };
+  };
+
+  it('lists both sides, and the page counts what the lists show', async () => {
+    const [me, ann, bo, cy] = [await player('Mat'), await player('Ann'), await player('Bo'), await player('Cy')];
+    await follow(me, ann);
+    await follow(bo, ann);
+    await follow(ann, cy);
+    expect((await list(me, ann.id, 'followers')).names.sort()).toEqual(['Bo', 'Mat']);
+    expect((await list(me, ann.id, 'following')).names).toEqual(['Cy']);
+    expect((await page(me, ann)).follows).toEqual({ followers: 2, following: 1 });
+    f.db.exec(`update players set show_name = 0 where id = '${bo.id}'`);
+    block(cy, me);
+    expect((await list(me, ann.id, 'followers')).names).toEqual(['Mat']);
+    expect((await list(me, ann.id, 'following')).names).toEqual([]);
+    expect((await page(me, ann)).follows).toEqual({ followers: 1, following: 0 });
+  });
+
+  it('404s for a private account, a block and an unknown climber; open to the owner', async () => {
+    const [me, ann] = [await player('Mat'), await player('Ann')];
+    f.db.exec(`update players set private_account = 1 where id = '${ann.id}'`);
+    expect((await list(me, ann.id, 'followers')).status).toBe(404);
+    expect((await list(ann, ann.id, 'followers')).status).toBe(200);
+    f.db.exec(`update players set private_account = 0 where id = '${ann.id}'`);
+    block(ann, me);
+    expect((await list(me, ann.id, 'following')).status).toBe(404);
+    expect((await list(me, 'nobody', 'following')).status).toBe(404);
   });
 });

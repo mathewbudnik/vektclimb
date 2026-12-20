@@ -272,4 +272,5 @@ describe('statements', () => {
 });
 // Measured with one spray send. The clean tree's counts (before S5) were: meSessions 8, meProgress 6, sessionPage other 23 / own 25,
 // climberPage 14, meWeeks 6, checklist 4, so each is at most +2. The feed adds no statement of its own (see the feed test).
-const PINNED_READERS = { meSessions: 10, meProgress: 7, sessionPage: 24, sessionPageOwn: 26, climberPage: 15, meWeeks: 7, checklist: 4, feed: 32 };
+// climberPage went from 15 to 21 with the climbs on the walls now and the follow lists (2026-12-18).
+const PINNED_READERS = { meSessions: 10, meProgress: 7, sessionPage: 24, sessionPageOwn: 26, climberPage: 21, meWeeks: 7, checklist: 4, feed: 32 };

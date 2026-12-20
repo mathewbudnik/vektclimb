@@ -123,16 +123,18 @@ function Composer({ thread }: { thread: Thread }) {
 }
 
 /** Not a SheetRow: it holds its own button (the "…"), and SheetRow is a button. A list item in SheetRows. */
-function CommentRow({ comment, now, onMore }: { comment: ClimbComment; now: number; onMore: (from: Box) => void }) {
+function CommentRow({ comment, now, onMore, onPerson }: { comment: ClimbComment; now: number; onMore: (from: Box) => void; onPerson: (userId: string) => void }) {
   return (
     <div role="listitem" data-climb-comment={comment.id} className="flex gap-3 py-3 pr-1.5 pl-4">
       <AvatarChip name={comment.author.name} size="sm" />
       <div className="min-w-0 flex-1">
         <p className="flex items-baseline gap-1.5">
-          <span className="truncate text-[15px] font-semibold">{comment.own ? 'You' : comment.author.name}</span>
+          <button type="button" data-comment-author onClick={() => onPerson(comment.author.userId)} className="vekt-press -my-2 cursor-pointer truncate py-2 text-[15px] font-semibold">
+            {comment.own ? 'You' : comment.author.name}
+          </button>
           <span className="shrink-0 text-[13px] text-fg-muted">{age(comment.at, now)}</span>
         </p>
-        <p className="mt-0.5 text-[15px] leading-[1.4] break-words whitespace-pre-line">{comment.body}</p>
+        <p className="mt-0.5 text-[15px] leading-[1.4] break-words whitespace-pre-line select-text">{comment.body}</p>
       </div>
       <button
         type="button"
@@ -148,7 +150,7 @@ function CommentRow({ comment, now, onMore }: { comment: ClimbComment; now: numb
   );
 }
 
-export function CommentsPage({ climbId, live, onStep }: { climbId: string; live: boolean; onStep: (comment: ClimbComment, step: CommentStep) => void }) {
+export function CommentsPage({ climbId, live, onPerson, onStep }: { climbId: string; live: boolean; onPerson: (userId: string) => void; onStep: (comment: ClimbComment, step: CommentStep) => void }) {
   const thread = useClimbComments(climbId);
   const [menu, setMenu] = useState<{ comment: ClimbComment; from: Box } | null>(null);
   const now = Date.now();
@@ -173,7 +175,7 @@ export function CommentsPage({ climbId, live, onStep }: { climbId: string; live:
       <div role="list" aria-label="Comments">
         <SheetRows>
           {thread.rows.map((c) => (
-            <CommentRow key={c.id} comment={c} now={now} onMore={(from) => setMenu({ comment: c, from })} />
+            <CommentRow key={c.id} comment={c} now={now} onMore={(from) => setMenu({ comment: c, from })} onPerson={onPerson} />
           ))}
         </SheetRows>
       </div>

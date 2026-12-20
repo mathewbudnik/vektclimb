@@ -12,6 +12,8 @@ import { useRouter } from '@tanstack/react-router';
 import { motion, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { GlassSheet, SHEET_PAGE_SPRING, type Detent } from '../design/sheetKit';
+import { PeoplePage } from '../climber/SocialPages';
+import type { FollowSide } from '../climber/social';
 import { PushedHead } from '../feed/glass/parts';
 import { SafetyBody, safetyHead, type Safety } from '../feed/glass/SafetyPage';
 import { SessionBody, SessionHead, type SessionLeave } from '../feed/glass/SessionView';
@@ -20,7 +22,8 @@ import { ProfileBody, ProfileHeader, SessionsBody, SessionsHeader } from './Prof
 
 /** A page in the stack. A profile page remembers whether its session list was opened in full. */
 export type SheetPage =
-  | { kind: 'profile'; userId?: string; allSessions?: boolean }
+  | { kind: 'profile'; userId?: string; allSessions?: boolean; allSends?: boolean }
+  | { kind: 'people'; userId: string; side: FollowSide }
   | { kind: 'sessions' }
   | { kind: 'session'; id: string }
   | { kind: 'safety'; safety: Safety };
@@ -28,6 +31,7 @@ export type SheetPage =
 /** A page's identity: a report's next step (report, then block) is the same page. */
 function pageKey(p: SheetPage): string {
   if (p.kind === 'profile') return `profile:${p.userId ?? 'me'}`;
+  if (p.kind === 'people') return `${p.side}:${p.userId}`;
   if (p.kind === 'session') return `session:${p.id}`;
   if (p.kind === 'safety') return `safety:${p.safety.kind}:${p.safety.id}`;
   return 'sessions';
@@ -92,7 +96,7 @@ export function SheetPages({ name, first, startDetent, onClose }: { name: string
   const pop = useCallback(() => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s)), []);
   const replaceTop = (next: SheetPage) => setStack((s) => [...s.slice(0, -1), next]);
   const back = depth > 1 ? pop : undefined;
-  const showAll = () => setStack((s) => s.map((p, i) => (i === s.length - 1 && p.kind === 'profile' ? { ...p, allSessions: true } : p)));
+  const show = (more: { allSessions: true } | { allSends: true }) => setStack((s) => s.map((p, i) => (i === s.length - 1 && p.kind === 'profile' ? { ...p, ...more } : p)));
 
   // A push starts the new page at the top; Back puts the page under it where it was.
   const lastDepth = useRef(depth);
@@ -144,6 +148,7 @@ export function SheetPages({ name, first, startDetent, onClose }: { name: string
     } else if (depth > 1) replaceTop({ kind: 'session', id: where.to });
     else void router.navigate({ to: '/session/$id', params: { id: where.to }, replace: true });
   };
+  const toClimb = (id: string) => void router.navigate({ to: '/climb/$id', params: { id } });
   const toSafety = (safety: Safety) => push({ kind: 'safety', safety });
 
   const header =
@@ -151,6 +156,8 @@ export function SheetPages({ name, first, startDetent, onClose }: { name: string
       <ProfileHeader userId={page.userId} collapsed={collapsed} onBack={back} onClose={onClose} />
     ) : page.kind === 'sessions' ? (
       <SessionsHeader onBack={pop} onClose={onClose} />
+    ) : page.kind === 'people' ? (
+      <PushedHead title={page.side === 'followers' ? 'Followers' : 'Following'} backLabel="Back to their profile" onBack={pop} onClose={onClose} />
     ) : page.kind === 'session' ? (
       <SessionHead id={page.id} onBack={back} backLabel={backTo(stack[depth - 2])} onClose={onClose} onSafety={toSafety} />
     ) : (
@@ -159,13 +166,24 @@ export function SheetPages({ name, first, startDetent, onClose }: { name: string
 
   const body = (p: SheetPage): ReactNode => {
     if (p.kind === 'profile')
-      return <ProfileBody userId={p.userId} allSessions={p.allSessions === true} onShowAll={showAll} onSession={(id) => push({ kind: 'session', id })} onSessions={() => push({ kind: 'sessions' })} />;
+      return (
+        <ProfileBody
+          userId={p.userId}
+          allSessions={p.allSessions === true}
+          allSends={p.allSends === true}
+          onShowAll={() => show({ allSessions: true })}
+          onSession={(id) => push({ kind: 'session', id })}
+          onSessions={() => push({ kind: 'sessions' })}
+          social={p.userId === undefined ? undefined : { onPeople: (side) => push({ kind: 'people', userId: p.userId!, side }), onClimb: toClimb, onShowSends: () => show({ allSends: true }) }}
+        />
+      );
+    if (p.kind === 'people') return <PeoplePage userId={p.userId} side={p.side} onPerson={(userId) => push({ kind: 'profile', userId })} />;
     if (p.kind === 'sessions') return <SessionsBody onSession={(id) => push({ kind: 'session', id })} />;
     if (p.kind === 'session')
       return (
         <SessionBody
           id={p.id}
-          onClimb={(id) => void router.navigate({ to: '/climb/$id', params: { id } })}
+          onClimb={toClimb}
           onSafety={toSafety}
           onPerson={toPerson}
           onProblem={(href) => void router.navigate({ href })}

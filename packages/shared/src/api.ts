@@ -807,14 +807,28 @@ export const ClimberClimbingSchema = z.object({
   pyramid: z.object({ d30: PyramidSchema, d90: PyramidSchema, all: PyramidSchema }),
   sessions: z.array(ClimberSessionSchema),
 });
+/** A climb on the walls now that the climber has sent: their first send of it, and whether the viewer has sent it too. */
+export const ClimberSendSchema = z.object({
+  climbId: z.string(), gym: z.custom<GymSlug>(isGymSlug), wall: z.string(), grade: z.string(), holdColor: z.string(),
+  at: z.number(), flash: z.boolean(), youSent: z.boolean(),
+});
 /** GET /api/climbers/:id. `climbing` is null for someone else's private account. */
 export const ClimberProfileSchema = z.object({
   userId: z.string(), name: z.string(), own: z.boolean(), privateAccount: z.boolean(),
   followable: z.boolean(), following: z.boolean(), climbing: ClimberClimbingSchema.nullable(),
+  /** Newest first; empty for someone else's private account. Older payloads have none. */
+  up: z.array(ClimberSendSchema).default([]),
+  /** How many the viewer would find in each list; null for someone else's private account. */
+  follows: z.object({ followers: z.number().int(), following: z.number().int() }).nullable().default(null),
 });
 export type ClimberSession = z.infer<typeof ClimberSessionSchema>;
 export type ClimberClimbing = z.infer<typeof ClimberClimbingSchema>;
 export type ClimberProfile = z.infer<typeof ClimberProfileSchema>;
+export type ClimberSend = z.infer<typeof ClimberSendSchema>;
+
+/** GET /api/climbers/:id/followers and /following: names the viewer may see, newest follow first. */
+export const FollowListSchema = z.object({ people: z.array(z.object({ userId: z.string(), name: z.string(), own: z.boolean(), grade: z.string().nullable() })) });
+export type FollowList = z.infer<typeof FollowListSchema>;
 
 // ---------- GET /api/me/weeks, PUT /api/me/goal ----------
 
@@ -1051,3 +1065,13 @@ export const ClimbPageSchema = z.object({
   crowdStars: z.object({ average: z.number(), count: z.number().int() }).nullable().optional(),
 });
 export type ClimbPage = z.infer<typeof ClimbPageSchema>;
+
+/**
+ * GET /api/climbs/:id/senders: who sent it, newest first, for a signed-in viewer. `unnamed` counts the senders left out
+ * (a private account, day or name, a block, or past the list's length), so the list and the climb's count agree.
+ */
+export const ClimbSendersSchema = z.object({
+  people: z.array(z.object({ userId: z.string(), name: z.string(), own: z.boolean(), at: z.number(), flash: z.boolean() })),
+  unnamed: z.number().int(),
+});
+export type ClimbSenders = z.infer<typeof ClimbSendersSchema>;

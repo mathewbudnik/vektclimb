@@ -19,6 +19,8 @@ const pyr = (sends: number): Pyramid => ({
 });
 
 const profile = (over: Partial<ClimberProfile> = {}): ClimberProfile => ({
+  up: [],
+  follows: null,
   userId: 'u-lena',
   name: 'Lena K.',
   own: false,

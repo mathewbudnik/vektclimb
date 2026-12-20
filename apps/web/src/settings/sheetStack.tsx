@@ -66,8 +66,8 @@ export function StackHeader({ title, onBack, onClose }: { title: string; onBack?
   );
 }
 
-/** The current page, keyed by `id`: slides with `dir` (1 = pushed, -1 = popped). */
-export function StackPage({ id, dir, children }: { id: string; dir: 1 | -1; children: ReactNode }) {
+/** The current page, keyed by `id`: slides with `dir` (1 = pushed, -1 = popped) and starts scrolled to `scrollTo`. */
+export function StackPage({ id, dir, scrollTo = 0, children }: { id: string; dir: 1 | -1; scrollTo?: number; children: ReactNode }) {
   const reduced = useReducedMotion() ?? false;
   const box = useRef<HTMLDivElement>(null);
   const shown = useRef(id);
@@ -80,13 +80,13 @@ export function StackPage({ id, dir, children }: { id: string; dir: 1 | -1; chil
   useLayoutEffect(() => {
     if (shown.current === id) return;
     shown.current = id;
-    box.current!.parentElement?.scrollTo({ top: 0 });
+    box.current!.parentElement?.scrollTo({ top: scrollTo });
     const lift = before - top();
     for (const page of box.current!.children as HTMLCollectionOf<HTMLElement>) {
       if (page.dataset.sheetPage === id) page.style.position = page.style.top = '';
       else if (page.style.position !== 'absolute') Object.assign(page.style, { position: 'absolute', top: `${lift}px`, width: '100%' });
     }
-  }, [id]);
+  }, [id, scrollTo]);
   // Variants read `custom` at exit time, so a page leaving on Back slides the right way.
   const variants = {
     enter: (d: number) => (reduced ? { opacity: 0 } : { opacity: 0, x: d * 28 }),
