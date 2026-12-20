@@ -28,9 +28,11 @@ function seedWall(wall: string, set: string, sources: string[]) {
   );
 }
 
+/** Where seedWall puts each climb. */
+const PIN: Record<string, number> = { a: 0, b: 10, c: 20, d: 30, e: 0, f: 10 };
 const climb = (sourceId: string, wallSourceId: string, extra: Partial<Snapshot['climbs'][number]> = {}): Snapshot['climbs'][number] => ({
   sourceId, wallSourceId, wallName: wallSourceId, grade: 'V3', gradeId: '3', consensus: null, holdColor: '#000', holdColor2: null,
-  setDate: '2026-11-18T10:00:00.000Z', pin: [Number(sourceId.charCodeAt(0)), 0], ascentCount: 5, wallSetId: '1', tagIds: [], stripped: false, ...extra,
+  setDate: '2026-11-18T10:00:00.000Z', pin: [PIN[sourceId] ?? sourceId.charCodeAt(0), 0], ascentCount: 5, wallSetId: '1', tagIds: [], stripped: false, ...extra,
 });
 const snap = (w1: string[], w2: string[], tweak?: (s: Snapshot) => void): Snapshot => {
   const s = {
@@ -53,7 +55,7 @@ describe('sync', () => {
     const plan = planSync({ gymSlug: 'sst', walls: [] }, same);
     expect(isEmptyPlan(plan)).toBe(true);
     const sum = await run(same);
-    expect(sum).toMatchObject({ frozen: false, added: 0, removed: 0, resets: 0, ascentChanges: 0 });
+    expect(sum).toMatchObject({ frozen: false, added: 0, removed: 0, resets: 0, ascentChanges: 0, edited: 0 });
     expect(n('climbs')).toBe(6);
     expect(f.events).toEqual([]);
   });
@@ -154,6 +156,29 @@ describe('sync', () => {
   it('records an ascent-count change', async () => {
     await run(snap(['a', 'b', 'c', 'd'], ['e', 'f'], (s) => (s.climbs[0]!.ascentCount = 9)));
     expect(f.db.prepare("select kaya_ascent_total from climbs where source_id = 'a'").get()).toEqual({ kaya_ascent_total: 9 });
+  });
+
+  describe('a climb changed in Plastic', () => {
+    const row = (id: string) => f.db.prepare(`select grade_label, grade_numeric, grade_source, hold_color, hold_color2, pin_x, pin_y, set_id, removed_at from climbs where source_id = '${id}'`).get();
+
+    it('takes the new grade, color and place, on the same climb', async () => {
+      const sum = await run(snap(['a', 'b', 'c', 'd'], ['e', 'f'], (s) => Object.assign(s.climbs[0]!, { grade: 'V6', holdColor: '#f00', holdColor2: '#0f0', pin: [42, 7] })));
+      expect(sum).toMatchObject({ edited: 1, added: 0, removed: 0, resets: 0 });
+      expect(row('a')).toEqual({ grade_label: 'V6', grade_numeric: 6, grade_source: 'setter', hold_color: '#f00', hold_color2: '#0f0', pin_x: 42, pin_y: 7, set_id: 's1', removed_at: null });
+      expect(n('climbs')).toBe(6);
+      expect(f.events).toEqual([]);
+    });
+
+    it('keeps the grade VEKT has when Plastic has none', async () => {
+      await run(snap(['a', 'b', 'c', 'd'], ['e', 'f'], (s) => Object.assign(s.climbs[0]!, { grade: '?' })));
+      expect(row('a')).toMatchObject({ grade_label: 'V3', grade_numeric: 3 });
+    });
+
+    it('is settled after one read', async () => {
+      const changed = () => snap(['a', 'b', 'c', 'd'], ['e', 'f'], (s) => Object.assign(s.climbs[0]!, { grade: 'V6' }));
+      await run(changed());
+      expect(await run(changed())).toMatchObject({ edited: 0 });
+    });
   });
 
   describe('freeze', () => {

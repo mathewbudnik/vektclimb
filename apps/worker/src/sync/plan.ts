@@ -29,7 +29,8 @@ const snapshotSchema = z.object({
   ),
 });
 
-export type LiveClimb = { id: string; sourceId: string; ascentTotal: number | null };
+type Shown = Pick<NewClimb, 'gradeLabel' | 'gradeNumeric' | 'holdColor' | 'pinX' | 'pinY'> & { gradeSource: NewClimb['gradeSource']; holdColor2: string | null };
+export type LiveClimb = Shown & { id: string; sourceId: string; ascentTotal: number | null };
 /** `setId` is null for a stripped wall: its last set was banked and no new one has opened. */
 export type WallState = { wallId: string; sourceId: string; setId: string | null; maxSpatial: number; climbs: LiveClimb[] };
 /** The gym's Plastic walls, each with its live set's live (not removed) climbs. */
@@ -51,6 +52,8 @@ export type WallPlan = {
   /** Every incoming climb of the wall, used to open the new set on a reset. */
   incoming: NewClimb[];
   ascentChanges: { climbId: string; sourceId: string; from: number | null; to: number }[];
+  /** Climbs still up whose grade, color or place changed in Plastic, as they should now show. */
+  edited: (Shown & { climbId: string })[];
 };
 export type SyncPlan = { frozen: true; reason: string } | { frozen: false; walls: WallPlan[]; /** Plastic walls VEKT has no row for. */ unknownWalls: number };
 
@@ -84,6 +87,20 @@ function toNewClimb(c: Snapshot['climbs'][number], spatialIndex: number): NewCli
   };
 }
 
+/** Plastic's pins are placed by arithmetic; a smaller difference than this on the 1000-wide map is rounding. */
+const MOVED = 0.5;
+
+/** What a live climb should show now, or null when nothing changed. A climb Plastic has no grade for keeps VEKT's. */
+function edit(live: LiveClimb, c: NewClimb): WallPlan['edited'][number] | null {
+  const graded = c.gradeSource === 'setter' ? c : live;
+  const moved = Math.hypot(live.pinX - c.pinX, live.pinY - c.pinY) > MOVED;
+  const regraded = graded.gradeLabel !== live.gradeLabel || graded.gradeNumeric !== live.gradeNumeric;
+  const recolored = c.holdColor !== live.holdColor || (c.holdColor2 ?? null) !== live.holdColor2;
+  if (!moved && !regraded && !recolored) return null;
+  const at = moved ? c : live;
+  return { climbId: live.id, gradeLabel: graded.gradeLabel, gradeNumeric: graded.gradeNumeric, gradeSource: graded.gradeSource, holdColor: c.holdColor, holdColor2: c.holdColor2 ?? null, pinX: at.pinX, pinY: at.pinY };
+}
+
 /** `pendingStrips` are the wall ids the previous read of this gym found empty. */
 export function planSync(state: SyncState, raw: unknown, pendingStrips: readonly string[] = []): SyncPlan {
   const snap = parseSnapshot(raw);
@@ -115,7 +132,11 @@ export function planSync(state: SyncState, raw: unknown, pendingStrips: readonly
       .map((c) => ({ c, live: ws.climbs.find((l) => l.sourceId === c.sourceId) }))
       .filter(({ c, live }) => live && c.ascentCount != null && c.ascentCount !== live.ascentTotal)
       .map(({ c, live }) => ({ climbId: live!.id, sourceId: c.sourceId, from: live!.ascentTotal, to: c.ascentCount! }));
-    wallPlans.push({ wallId: ws.wallId, setId: ws.setId, added, removed, reset, strip, pendingStrip: emptied && !strip, open, incoming, ascentChanges });
+    const edited = incoming.flatMap((c) => {
+      const live = ws.climbs.find((l) => l.sourceId === c.sourceId);
+      return (live && edit(live, c)) ?? [];
+    });
+    wallPlans.push({ wallId: ws.wallId, setId: ws.setId, added, removed, reset, strip, pendingStrip: emptied && !strip, open, incoming, ascentChanges, edited });
   }
 
   const live = state.walls.reduce((n, w) => n + w.climbs.length, 0);
@@ -128,4 +149,4 @@ export function planSync(state: SyncState, raw: unknown, pendingStrips: readonly
 }
 
 export const isEmptyPlan = (p: SyncPlan): boolean =>
-  !p.frozen && p.walls.every((w) => !w.reset && !w.strip && !w.pendingStrip && !w.open && w.added.length === 0 && w.removed.length === 0 && w.ascentChanges.length === 0);
+  !p.frozen && p.walls.every((w) => !w.reset && !w.strip && !w.pendingStrip && !w.open && w.added.length === 0 && w.removed.length === 0 && w.ascentChanges.length === 0 && w.edited.length === 0);
