@@ -7,6 +7,7 @@ import { TAG_COLORS, TAG_ICONS, TAG_TYPES, TAG_TYPE_NAMES, type GymTagBody, type
 import { RemixIcon } from '../design/remixIcons';
 import { SetterError, call, useSetterGym } from './api';
 import { Btn, Rows, caption, input, rowLight, select } from './fields';
+import { AddButton, BottomAction } from './frame';
 import { Note, SetterShell } from './SetterShell';
 import { Sheet } from './Sheet';
 import { useGymTags } from './apiTags';
@@ -98,12 +99,12 @@ export function TagForm({ start, builtin = false, label, onSave, remove }: { sta
           ))}
         </div>
       </fieldset>
-      <div className="flex flex-wrap items-center gap-2">
-        <Btn kind="fill" className="flex-1" disabled={busy || !d.name.trim()} onClick={() => void save()}>
+      <BottomAction>
+        <Btn kind="fill" className="w-full" disabled={busy || !d.name.trim()} onClick={() => void save()}>
           {label}
         </Btn>
-        {problem && <span className="basis-full text-[13px] text-ink-vermilion-text" role="alert">{problem}</span>}
-      </div>
+      </BottomAction>
+      {problem && <span className="text-[13px] text-ink-vermilion-text" role="alert">{problem}</span>}
       {remove && <div className="flex flex-wrap pt-2">{remove}</div>}
     </div>
   );
@@ -183,12 +184,7 @@ export function TagsScreen() {
       gym={shell}
       title={title}
       action={
-        admin && !adding && (
-          <Btn kind="fill" className="px-4" onClick={() => { setAdding(true); setEditing(null); }}>
-            <RemixIcon name="add" className="size-5" />
-            Add
-          </Btn>
-        )
+        admin && <AddButton label="Add a tag" onClick={() => { setAdding(true); setEditing(null); }} />
       }
     >
       <div className="mx-auto max-w-2xl">
@@ -243,7 +239,7 @@ export function TagsScreen() {
           <h2 className="type-title">{edited.name}</h2>
           <TagForm
             key={edited.id}
-            label="Save"
+            label="Save tag"
             builtin={edited.builtin}
             start={{ name: edited.name, type: edited.type, color: edited.color, icon: edited.icon }}
             remove={!edited.builtin && <RemoveTag slug={slug} tag={edited} onDone={saved} />}

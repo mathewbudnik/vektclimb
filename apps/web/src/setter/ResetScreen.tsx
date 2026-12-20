@@ -13,6 +13,7 @@ import type { GradeBar, KindStats } from './overview/stats';
 import { GradeChart } from './overview/StatsCharts';
 import { countsOf, totalOf, toDistribution, type Counts } from './plan';
 import { perGrade, pourColour, pourInto, projectReset, targetLines } from './resetStats';
+import { BottomAction } from './frame';
 import { Note, SetterShell } from './SetterShell';
 import { expectedOf, targetsFor } from './targets';
 
@@ -204,20 +205,18 @@ export function ResetScreen() {
             {fill && target && <span className="text-fg-muted"> · {target.climbs.filter((c) => !c.stripped).length + grand} on the set after this</span>}
           </p>
           {error && <p className="w-full text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
-          {fill ? (
-            <Btn kind="fill" disabled={busy || grand === 0} onClick={() => submit(false)}>
-              Add {nClimbs(grand)}
-            </Btn>
-          ) : (
-            <>
-              <Btn disabled={busy || grand === 0} onClick={() => submit(false)}>
-                Save as planned
+          <BottomAction>
+            <div className="flex gap-2">
+              {!fill && (
+                <Btn className="flex-1" disabled={busy || grand === 0} onClick={() => submit(false)}>
+                  Save as planned
+                </Btn>
+              )}
+              <Btn kind="fill" className="flex-1" disabled={busy || grand === 0} onClick={() => submit(!fill)}>
+                {fill ? `Add ${nClimbs(grand)}` : 'Set wall now'}
               </Btn>
-              <Btn kind="fill" disabled={busy || grand === 0} onClick={() => submit(true)}>
-                Set wall now
-              </Btn>
-            </>
-          )}
+            </div>
+          </BottomAction>
         </div>
       </div>
     </SetterShell>

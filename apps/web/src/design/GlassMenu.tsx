@@ -17,7 +17,7 @@ import { RemixIcon, type RemixName } from './remixIcons';
 import { menuAccent } from './wallAccent';
 import './glass.css';
 
-export type GlassMenuItem = { id: string; label: string; on?: boolean; detail?: ReactNode; icon?: RemixName };
+export type GlassMenuItem = { id: string; label: string; on?: boolean; detail?: ReactNode; icon?: RemixName; /** Deletes something: red words, as a sheet's delete row. */ danger?: boolean };
 export type Box = { left: number; top: number; width: number; height: number };
 
 const DEFAULT_WIDTH = 272;
@@ -209,7 +209,7 @@ function Row({ it, kind, gutter, onPick }: { it: GlassMenuItem; kind: 'radio' | 
       }}
     >
       {gutter && <span className="grid w-[18px] shrink-0 place-items-center">{it.on && <RemixIcon name="check" className="size-[17px] text-[var(--menu-accent)]" />}</span>}
-      <span className={`min-w-0 flex-1 truncate ${it.on ? 'font-semibold text-fg' : 'text-fg/90'}`}>{it.label}</span>
+      <span className={`min-w-0 flex-1 truncate ${it.danger ? 'text-ink-vermilion-text' : it.on ? 'font-semibold text-fg' : 'text-fg/90'}`}>{it.label}</span>
       {it.detail !== undefined && <span className="shrink-0 text-[14px] text-fg-muted tabular-nums">{it.detail}</span>}
       {it.icon && (
         <span aria-hidden="true" className={`shrink-0 ${it.on ? 'text-[var(--menu-accent)]' : 'text-[var(--gk-icon)]'}`}>

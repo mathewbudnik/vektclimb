@@ -26,7 +26,7 @@ type Props = {
   climb: ClimbCardData;
   onOpen: () => void;
   onStatus: () => void;
-  onMenu: () => void;
+  onMenu: (at: HTMLElement) => void;
   /** Tapping the setter's avatar; without it the avatar is only shown. */
   onSetter?: () => void;
   /** Select mode: a checkbox before the card. */
@@ -105,7 +105,7 @@ export function ClimbCard({ climb, onOpen, onStatus, onMenu, onSetter, selectabl
             <span className="text-[22px] leading-tight font-[800] tabular-nums">{climb.grade}</span>
             <span className="mt-1 truncate text-[15px] text-fg-muted">{climb.wallName}</span>
           </button>
-          <button type="button" onClick={onMenu} aria-label={`More for ${name}`} className="-mt-1 -mr-1.5 inline-flex size-11 shrink-0 items-center justify-center rounded-full text-fg-muted active:bg-white/[0.08]">
+          <button type="button" aria-haspopup="menu" onClick={(e) => onMenu(e.currentTarget)} aria-label={`More for ${name}`} className="-mt-1 -mr-1.5 inline-flex size-11 shrink-0 items-center justify-center rounded-full text-fg-muted active:bg-white/[0.08]">
             <RemixIcon name="moreVertical" className="size-5" />
           </button>
         </div>

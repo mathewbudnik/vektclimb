@@ -1,8 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { SetterClimb } from '@vekt/shared';
-import { FilterSheet, ListBar, ProgressBar, SelectBar, ZoneMenu } from './ZoneParts';
-import { NO_FILTER, filterClimbs, filterLabel, hideCompleted, menuItems, setProgress, sortClimbs, toggleId, withPicked } from './zoneList';
+import { FilterSheet, ListBar, ProgressBar, SelectBar } from './ZoneParts';
+import { NO_FILTER, filterClimbs, filterLabel, hideCompleted, menuItems, setProgress, sortClimbs, splitMenu, toggleId, withPicked } from './zoneList';
 
 const climb = (id: string, over: Partial<SetterClimb> = {}) => ({ id, grade: 3, colorId: 'red', status: 5, setterIds: [], tags: [], dateSet: 0, ...over }) as SetterClimb;
 const noop = () => undefined;
@@ -13,7 +13,7 @@ describe('the ⋮ menu', () => {
 
   it('lists Plastic’s three first, then reset, fill-in and edit set', () => {
     expect(ids({})).toEqual(['print', 'stripColours', 'stripTags', 'reset', 'fill', 'editSet']);
-    expect(menuItems(base).map((i) => i.label)).toEqual(['Print climb cards', 'Strip by colours', 'Strip by tags', 'Reset wall', 'Fill-in', 'Edit set']);
+    expect(menuItems(base).map((i) => i.label)).toEqual(['Print climb cards', 'Strip by color', 'Strip by tag', 'Reset wall', 'Fill-in', 'Edit set']);
   });
 
   it('only prints for a gym Plastic still runs', () => expect(ids({ runByVekt: false })).toEqual(['print']));
@@ -37,11 +37,23 @@ describe('the ⋮ menu', () => {
 
   it('a bare wall can be reset and its cards printed', () => expect(ids({ shown: null, hasClimbs: false })).toEqual(['print', 'reset']));
 
-  it('renders each row as a button, with the delete row last', () => {
-    const html = renderToStaticMarkup(<ZoneMenu items={menuItems(base)} onPick={noop} onClose={noop} last={<button type="button">Delete this set</button>} />);
-    expect(html.match(/data-menu="/g)).toHaveLength(6);
-    expect(html.indexOf('Print climb cards')).toBeLessThan(html.indexOf('Strip by colours'));
-    expect(html.lastIndexOf('Edit set')).toBeLessThan(html.indexOf('Delete this set'));
+  it('a short menu is shown whole; a long one leads with the day’s actions and puts the rest behind More', () => {
+    const at = (o: Partial<Parameters<typeof menuItems>[0]>) => {
+      const { main, rest } = splitMenu(menuItems({ ...base, ...o }));
+      return [main.map((i) => i.id), rest.map((i) => i.id)];
+    };
+    expect(at({})).toEqual([['print', 'stripColours', 'stripTags', 'reset', 'fill', 'editSet'], []]);
+    const phone = { selecting: false, tagging: false, canPick: true, finished: null, planDay: false };
+    expect(at({ phone, canDelete: true })).toEqual([
+      ['select', 'tagMode', 'fill', 'stripColours', 'reset'],
+      ['wallTab', 'gymTab', 'settersTab', 'tagsTab', 'photoTab', 'refresh', 'print', 'stripTags', 'editSet', 'delete'],
+    ]);
+  });
+
+  it('an admin’s last row deletes the set or plan shown', () => {
+    expect(menuItems({ ...base, canDelete: true }).at(-1)?.label).toBe('Delete this set');
+    expect(menuItems({ ...base, canDelete: true, shown: { status: 'pending' } }).at(-1)?.label).toBe('Delete this plan');
+    expect(menuItems({ ...base, canDelete: true, runByVekt: false }).map((i) => i.id)).toEqual(['print']);
   });
 });
 

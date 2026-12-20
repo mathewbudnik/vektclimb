@@ -1,25 +1,17 @@
 // The wall screen's set header (track A), Plastic-shaped since 2026-12-08: the + icon is "Add one climb" for the set
-// shown and opens Plastic's colour-and-grade dialog, and for admins the ⋮ sheet ends with "Delete this plan" or "Delete this set" behind a typed confirm.
+// shown and opens Plastic's colour-and-grade dialog, and for admins the ⋮ pop-up's More ends with "Delete this plan" or "Delete this set" behind a typed confirm.
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
-import { DELETE_WORD, type SetterRole, type SetterSet, type SetterWall } from '@vekt/shared';
+import { DELETE_WORD, type SetterSet, type SetterWall } from '@vekt/shared';
 import { AddClimbDialog } from '../AddClimbDialog';
 import { shownSetName } from '../assignment';
 import { dayOfMs } from '../calendar';
 import { SetterError, useSetterGym } from '../api';
 import { deleteSet, wallLabel } from '../apiAdmin';
-import { GlassButton } from '../../design/GlassButton';
-import { RemixIcon } from '../../design/remixIcons';
-import { SheetRow } from '../../design/sheetKit';
-import { Btn, Field, Rows, input } from '../fields';
+import { Btn, Field, input } from '../fields';
+import { AddButton } from '../frame';
 import { nClimbs } from '../grades';
 import { Sheet } from '../Sheet';
-
-/**
- * `part`: 'add' is the header's + icon; 'delete' is the red last row of the ⋮ sheet. Pass `onDelete` when the row sits in
- * a sheet that closes on tap: the screen then opens `DeleteSheet` itself, so the confirm outlives the menu.
- */
-type Props = { slug: string; role: SetterRole; wall: SetterWall; set: SetterSet | null; refresh: () => void; part?: 'add' | 'delete'; onDelete?: () => void };
 
 /** What deleting does to this set, in words, for the confirm. */
 export function deleteWords(set: SetterSet, wallName: string): { title: string; body: string } {
@@ -72,32 +64,15 @@ export function DeleteSheet({ set, wallName, onDone, onClose }: { set: SetterSet
   );
 }
 
-export function WallHeaderActions({ slug, role, wall, set, refresh, part, onDelete }: Props) {
+/** The round + beside the wall's name: one climb for the set shown. */
+export function WallHeaderActions({ slug, wall, set, refresh }: { slug: string; wall: SetterWall; set: SetterSet | null; refresh: () => void }) {
   const gym = useSetterGym(slug);
   const navigate = useNavigate();
-  const [deleting, setDeleting] = useState(false);
   const [adding, setAdding] = useState(false);
   if (!gym.data?.runByVekt || !set) return null;
-  const name = wallLabel(slug, wall.name);
-
   return (
     <>
-      {part !== 'delete' && set.status !== 'past' && (
-        <GlassButton lens={false} className="size-11 shrink-0" aria-label="Add one climb" title="Add one climb" onClick={() => setAdding(true)}>
-          <RemixIcon name="add" className="size-6" />
-        </GlassButton>
-      )}
-      {part !== 'add' && role === 'admin' && (
-        // The kit's row in a group of its own, red as every destructive action (SheetRow takes its colour from here).
-        <Rows className="text-ink-vermilion-text">
-          <SheetRow
-            title={set.status === 'pending' ? 'Delete this plan' : 'Delete this set'}
-            leading={<RemixIcon name="deleteBin" className="size-5" />}
-            chevron={false}
-            onTap={() => (onDelete ? onDelete() : setDeleting(true))}
-          />
-        </Rows>
-      )}
+      {set.status !== 'past' && <AddButton label="Add one climb" onClick={() => setAdding(true)} />}
       {adding && (
         <AddClimbDialog
           slug={slug}
@@ -108,18 +83,6 @@ export function WallHeaderActions({ slug, role, wall, set, refresh, part, onDele
             setAdding(false);
             refresh();
             void navigate({ to: '/setter/$gym/climb/$climb', params: { gym: slug, climb } });
-          }}
-        />
-      )}
-      {deleting && (
-        <DeleteSheet
-          set={set}
-          wallName={name}
-          onClose={() => setDeleting(false)}
-          onDone={() => {
-            setDeleting(false);
-            refresh();
-            void navigate({ to: '/setter/$gym/wall/$wall', params: { gym: slug, wall: wall.id }, search: {} });
           }}
         />
       )}

@@ -13,6 +13,7 @@ import { wallLabel } from './apiAdmin';
 import { gradeLabel } from './grades';
 import { useWallKind } from './apiRopes';
 import { useGymTags } from './apiTags';
+import { BottomAction } from './frame';
 import { Note, SetterShell, primary, secondary } from './SetterShell';
 import { ClimbRows, ClimbTop } from './climb/ClimbRows';
 import { zoneAccent } from './WallView3D';
@@ -131,12 +132,12 @@ export function ClimbScreen() {
       gym={{ slug: g.slug, name: g.name, role: g.role }}
       title={`${color?.name ?? 'Climb'} ${gradeLabel(edit.grade, kind)}`}
       back={back}
-      action={
-        <button type="button" className={`${primary} min-h-9 px-4`} disabled={busy || c.stripped} onClick={save}>
-          Save
-        </button>
-      }
     >
+      <BottomAction>
+        <button type="button" className={`${primary} w-full`} disabled={busy || c.stripped} onClick={save}>
+          Save climb
+        </button>
+      </BottomAction>
       {theirs && dirty && kept !== theirs.version && problem !== 'reapplied' && (
         <div className="mx-4 mb-3 flex flex-col gap-2 rounded-[16px] bg-white/[0.06] p-4 lg:mx-8" role="alert">
           <p className="text-[15px] font-semibold">Someone else changed this climb.</p>

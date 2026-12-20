@@ -2,12 +2,13 @@
 // assign, edit and tick a task. Tasks with a day are listed by that day, the date shown plainly.
 import { useQueryClient } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { SetterGym, SetterTask, SetterTasks, TaskBody, TaskKind } from '@vekt/shared';
 import { KEYS, SetterError, TASK_KINDS, call, myStaffId, useRefreshSetter, useSetterDue, useSetterGym, useSetterMe, useTasks, wallLabel } from './api';
 import { taskDayText, taskOrder } from './calendar';
 import { RemixIcon } from '../design/remixIcons';
-import { Btn, CheckCircle, Choice, Field, Rows, caption, chipTall, input, rowLight, sectionTitle, select } from './fields';
+import { Btn, CheckCircle, Choice, Field, Rows, caption, chipTall, input, rowLight, select } from './fields';
+import { AddButton, BottomAction } from './frame';
 import { Note, SetterShell } from './SetterShell';
 import { Sheet } from './Sheet';
 
@@ -43,51 +44,38 @@ function TaskFields({ g, draft, set }: { g: SetterGym; draft: Draft; set: (d: Dr
   );
 }
 
-function AddTask({ g }: { g: SetterGym }) {
+function AddTask({ g, onClose }: { g: SetterGym; onClose: () => void }) {
   const refresh = useRefreshSetter();
-  const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(emptyDraft);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const formId = useId();
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setFailed(false);
     try {
       await call('POST', `/gyms/${g.slug}/tasks`, bodyOf(draft));
-      setDraft(emptyDraft);
-      setOpen(false);
       await refresh();
+      onClose();
     } catch {
       setFailed(true);
-    } finally {
       setBusy(false);
     }
   };
-  if (!open) {
-    return (
-      <div className="mx-4 mt-4 lg:mx-8">
-        <Btn kind="fill" aria-expanded={false} onClick={() => setOpen(true)}>
-          <RemixIcon name="add" className="size-5" />
-          Add a task
-        </Btn>
-      </div>
-    );
-  }
   return (
-    <form onSubmit={add} aria-label="Add a task" className="mx-4 mt-5 flex flex-col gap-4 lg:mx-8 lg:max-w-[720px]">
-      <h2 className={sectionTitle}>Add a task</h2>
-      <div className="grid gap-4 sm:grid-cols-2">
+    <Sheet label="Add a task" onClose={onClose}>
+      <h2>Add a task</h2>
+      <form id={formId} onSubmit={add} aria-label="Add a task" className="flex flex-col gap-4">
         <TaskFields g={g} draft={draft} set={setDraft} />
-      </div>
+      </form>
       {failed && <p className="text-[15px] text-ink-vermilion-text" role="alert">That didn’t save. Try again.</p>}
-      <div className="flex gap-2">
-        <Btn kind="fill" type="submit" className="flex-1 sm:flex-none" disabled={busy || draft.title.trim() === ''}>
+      <BottomAction>
+        <Btn kind="fill" type="submit" form={formId} className="w-full" disabled={busy || draft.title.trim() === ''}>
           Add task
         </Btn>
-        <Btn onClick={() => setOpen(false)}>Cancel</Btn>
-      </div>
-    </form>
+      </BottomAction>
+    </Sheet>
   );
 }
 
@@ -114,21 +102,21 @@ function EditSheet({ g, task, mine, onClose }: { g: SetterGym; task: SetterTask;
       <h2 className="type-title">Edit task</h2>
       <TaskFields g={g} draft={draft} set={setDraft} />
       {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
-      <div className="flex flex-wrap justify-end gap-2">
-        {canDelete && (
-          <Btn
-            kind="danger"
-            className="mr-auto"
-            disabled={busy}
-            onClick={() => run(() => call('DELETE', `/tasks/${task.id}`), (e) => (e instanceof SetterError && e.code === 'done' ? 'Someone ticked it off already.' : 'That didn’t delete. Try again.'))}
-          >
-            Delete
-          </Btn>
-        )}
-        <Btn kind="fill" className="flex-1" disabled={busy || draft.title.trim() === ''} onClick={() => run(() => call('PUT', `/tasks/${task.id}`, bodyOf(draft)), () => 'That didn’t save. Try again.')}>
-          Save
+      {canDelete && (
+        <Btn
+          kind="danger"
+          className="self-start"
+          disabled={busy}
+          onClick={() => run(() => call('DELETE', `/tasks/${task.id}`), (e) => (e instanceof SetterError && e.code === 'done' ? 'Someone ticked it off already.' : 'That didn’t delete. Try again.'))}
+        >
+          Delete
         </Btn>
-      </div>
+      )}
+      <BottomAction>
+        <Btn kind="fill" className="w-full" disabled={busy || draft.title.trim() === ''} onClick={() => run(() => call('PUT', `/tasks/${task.id}`, bodyOf(draft)), () => 'That didn’t save. Try again.')}>
+          Save task
+        </Btn>
+      </BottomAction>
     </Sheet>
   );
 }
@@ -217,7 +205,6 @@ function TasksBody({ g, today, data, myId }: { g: SetterGym; today: string; data
 
   return (
     <>
-      <AddTask g={g} />
       <div className="flex gap-2 overflow-x-auto px-4 py-1 pt-4 lg:px-8" role="group" aria-label="Filter tasks">
         {chips.map((c) => (
           <button key={c.id} type="button" className={`${chipTall} min-w-11 shrink-0`} aria-pressed={filter === c.id} onClick={() => setFilter(c.id)}>
@@ -226,7 +213,7 @@ function TasksBody({ g, today, data, myId }: { g: SetterGym; today: string; data
         ))}
       </div>
       {failed && <p className="px-4 pt-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">That didn’t go through. The list is back as it was.</p>}
-      {open.length === 0 && done.length === 0 && <Note>{filter === 'all' ? 'No tasks yet. Add the first one above.' : 'No tasks match this filter.'}</Note>}
+      {open.length === 0 && done.length === 0 && <Note>{filter === 'all' ? 'No tasks yet. Add the first one with +.' : 'No tasks match this filter.'}</Note>}
       {open.length === 0 && done.length > 0 && <Note>Nothing open.</Note>}
       <div className="lg:max-w-[720px]">
         <Group title="By day" tasks={dated} {...row} />
@@ -259,6 +246,7 @@ export function TasksScreen() {
   const due = useSetterDue(slug);
   const me = useSetterMe();
   const tasks = useTasks(slug);
+  const [adding, setAdding] = useState(false);
   const title = 'Tasks';
   if (gym.isPending || tasks.isPending || due.isPending || me.isPending) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
   if (!gym.data) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
@@ -266,7 +254,8 @@ export function TasksScreen() {
   const shell = { slug: g.slug, name: g.name, role: g.role };
   if (!tasks.data || !due.data) return <SetterShell gym={shell} title={title}><Note>The tasks didn’t load. Reload and try again.</Note></SetterShell>;
   return (
-    <SetterShell gym={shell} title={title}>
+    <SetterShell gym={shell} title={title} action={<AddButton label="Add a task" onClick={() => setAdding(true)} />}>
+      {adding && <AddTask g={g} onClose={() => setAdding(false)} />}
       <TasksBody g={g} today={due.data.today} data={tasks.data} myId={myStaffId(me.data?.email, g.staff)} />
     </SetterShell>
   );

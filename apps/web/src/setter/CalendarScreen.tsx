@@ -153,7 +153,7 @@ function DayPanel({ g, day, info, names, myId, tasks, tasksFailed }: { g: Setter
             ))}
           </Rows>
         )}
-        <Link to="/setter/$gym/tasks" params={{ gym: g.slug }} className={`${glassLink} self-start`}>
+        <Link to="/setter/$gym/tasks" params={{ gym: g.slug }} state={{ from: `/setter/${g.slug}/calendar` }} className={`${glassLink} self-start`}>
           All tasks
         </Link>
       </div>

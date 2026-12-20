@@ -9,6 +9,7 @@ import { retireAsk, retireMessage } from './colors';
 import { GRADES, gradeLabel } from './grades';
 import { RemixIcon } from '../design/remixIcons';
 import { Btn, Field, Rows, Segmented, caption, input, rowLight, sectionTitle, select, switchInput } from './fields';
+import { AddButton, BottomAction } from './frame';
 import { Note, SetterShell } from './SetterShell';
 import { Sheet } from './Sheet';
 import { Swatch } from './Swatch';
@@ -78,9 +79,11 @@ function ColorForm({ start, onSave, label }: { start: Draft; onSave: (d: Omit<Dr
         </Field>
       </div>
       {failed && <p className="text-[13px] text-ink-vermilion-text" role="alert">Didn’t save</p>}
-      <Btn kind="fill" className="w-full" disabled={busy || !d.name.trim()} onClick={save}>
-        {label}
-      </Btn>
+      <BottomAction>
+        <Btn kind="fill" className="w-full" disabled={busy || !d.name.trim()} onClick={save}>
+          {label}
+        </Btn>
+      </BottomAction>
     </div>
   );
 }
@@ -252,12 +255,7 @@ export function ColorsScreen() {
       gym={shell}
       title="Colours"
       action={
-        !adding && (
-          <Btn kind="fill" className="px-4" onClick={() => setAdding(true)}>
-            <RemixIcon name="add" className="size-5" />
-            Add
-          </Btn>
-        )
+        <AddButton label="Add a color" onClick={() => setAdding(true)} />
       }
     >
       {adding && (
@@ -292,7 +290,7 @@ export function ColorsScreen() {
           </h2>
           <ColorForm
             key={`${open.id}:${open.name}:${open.hex}:${open.hex2}:${open.gradeStart}:${open.gradeEnd}:${open.sort}`}
-            label="Save"
+            label="Save color"
             start={draftOf(open)}
             onSave={async (d) => {
               await call('PUT', `/gyms/${slug}/colors/${open.id}`, d);

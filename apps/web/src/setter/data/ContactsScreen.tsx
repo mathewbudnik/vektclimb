@@ -1,14 +1,14 @@
 // /setter/$gym/contacts (admins): the people who would get the gym's automated reports. Each contact is a row that opens
-// its sheet (edit, remove); a last row opens the same sheet to add one. Nothing is sent yet.
+// its sheet (edit, remove); + by the title opens the same sheet to add one. Nothing is sent yet.
 import { useParams } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import type { Contact, NewContact } from '@vekt/shared';
-import { RemixIcon } from '../../design/remixIcons';
 import { SheetRow } from '../../design/sheetKit';
 import { SetterError, useSetterGym } from '../api';
 import { DATA_KEYS, addContact, removeContact, saveContact, useContacts } from '../apiData';
 import { Btn, Field, Rows, input } from '../fields';
+import { AddButton, HeadAction } from '../frame';
 import { Note, SetterShell } from '../SetterShell';
 import { Sheet } from '../Sheet';
 
@@ -97,9 +97,9 @@ export function ContactsForm({ slug, contacts }: { slug: string; contacts: Conta
           ))}
         </Rows>
       )}
-      <Rows>
-        <SheetRow title="Add a contact" leading={<RemixIcon name="add" className="size-5 text-[#C9C8CE]" />} data="add-contact" onTap={() => setOpen('new')} />
-      </Rows>
+      <HeadAction>
+        <AddButton label="Add a contact" onClick={() => setOpen('new')} />
+      </HeadAction>
       {open && (open === 'new' || editing) && <ContactSheet key={open} slug={slug} contact={editing} onClose={() => setOpen(null)} />}
     </div>
   );

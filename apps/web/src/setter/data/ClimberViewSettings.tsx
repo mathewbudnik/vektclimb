@@ -3,11 +3,12 @@
 // anywhere yet; the switch keeps them off printed tags and any climber screen that shows them later.
 import { useParams } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { HIDE_GRADES_ALWAYS, type ClimberView, type WallKind } from '@vekt/shared';
 import { useSetterGym } from '../api';
 import { DATA_KEYS, saveClimberView, useClimberView } from '../apiData';
 import { Btn, CheckRow, Field, Rows, caption, input, sectionTitle, switchInput } from '../fields';
+import { BottomAction } from '../frame';
 import { Note, SetterShell } from '../SetterShell';
 
 type Mode = 'off' | 'days' | 'always';
@@ -62,6 +63,7 @@ function Form({ slug, start }: { slug: string; start: ClimberView }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const next: ClimberView = { hideGradesDays: boulders.value, hideGradesDaysRope: ropes.value, hideSetters };
+  const formId = useId();
   const valid = boulders.valid && ropes.valid;
   const dirty = JSON.stringify(next) !== JSON.stringify(saved);
 
@@ -82,7 +84,7 @@ function Form({ slug, start }: { slug: string; start: ClimberView }) {
   };
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-6 px-4 py-5 lg:max-w-xl lg:px-8">
+    <form id={formId} onSubmit={submit} className="flex flex-col gap-6 px-4 py-5 lg:max-w-xl lg:px-8">
       <fieldset className="flex flex-col gap-5">
         <legend className={`mb-1 ${sectionTitle}`}>Grades on new sets</legend>
         <HideGrades kind="boulder" label="Boulders" hide={boulders} />
@@ -97,9 +99,11 @@ function Form({ slug, start }: { slug: string; start: ClimberView }) {
         </label>
         <p className="text-[14px] text-fg-muted">Climbers don’t see setter names anywhere today. With this on, printed tags leave them off too, whatever the Cards screen is set to.</p>
       </fieldset>
-      <Btn kind="fill" type="submit" className="self-start" disabled={busy || !dirty || !valid}>
-        Save
-      </Btn>
+      <BottomAction>
+        <Btn kind="fill" type="submit" form={formId} className="w-full" disabled={busy || !dirty || !valid}>
+          Save
+        </Btn>
+      </BottomAction>
       {note && (
         <p className={`text-[15px] ${note.ok ? 'text-fg-muted' : 'text-ink-vermilion-text'}`} role={note.ok ? 'status' : 'alert'}>
           {note.text}

@@ -6,6 +6,7 @@ import { clampToFrame, faceOf, moveLine, turnLine, type GymDrawing as Drawing } 
 import { SetterError, useRefreshSetter, useSetterGym } from '../api';
 import { saveWallLine, useAdminWalls, useGymDrawing } from '../apiAdmin';
 import { Btn, chip, switchInput } from '../fields';
+import { BottomAction } from '../frame';
 import { Note, SetterShell } from '../SetterShell';
 import { GymDrawing } from './GymDrawing';
 
@@ -95,9 +96,11 @@ export function WallLineEditor({ drawing, saved, busy, error, onSave }: { drawin
         <Btn onClick={() => { setLine(saved); setMode('move'); }}>Back to the saved line</Btn>
       </div>
       {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
-      <Btn kind="fill" className="self-start" disabled={busy || !canSaveLine(line)} onClick={() => onSave(line)}>
-        Save line
-      </Btn>
+      <BottomAction>
+        <Btn kind="fill" className="w-full" disabled={busy || !canSaveLine(line)} onClick={() => onSave(line)}>
+          Save line
+        </Btn>
+      </BottomAction>
     </div>
   );
 }

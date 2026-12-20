@@ -1,28 +1,30 @@
-// The zone page's pieces, laid out like Plastic's: the round icon buttons of the header, the ⋮ sheet, select mode's
+// The zone page's pieces, laid out like Plastic's: the round icon buttons of the header, the ⋮ pop-up, select mode's
 // top bar, the Filter / Sort / Hide Completed / N Climbs bar, and the sheets behind Filter and Strip by colours/tags.
 // They show state and report taps; WallScreen decides what a tap does.
-import type { ReactNode } from 'react';
+import { AnimatePresence } from 'motion/react';
+import { useState, type ReactNode } from 'react';
 import type { SetterColor, SetterTag } from '@vekt/shared';
 import { GlassButton } from '../../design/GlassButton';
-import { RemixIcon } from '../../design/remixIcons';
-import { SheetRow } from '../../design/sheetKit';
+import { GlassMenu, boxOf, type GlassMenuItem } from '../../design/GlassMenu';
+import { RemixIcon, type RemixName } from '../../design/remixIcons';
 import { Btn, CheckRow, Rows, chip, switchInput } from '../fields';
 import { Sheet } from '../Sheet';
 import { Swatch } from '../Swatch';
 import { tagName } from '../tags';
 import { nClimbs } from '../grades';
 import { ZoneIcon, type ZoneIconName } from './icons';
-import { NO_FILTER, SORTS, filterCount, filterLabel, type Dir, type Filter, type MenuId, type MenuItem, type Sort } from './zoneList';
+import { NO_FILTER, SORTS, filterCount, filterLabel, splitMenu, type Dir, type Filter, type MenuId, type MenuItem, type Sort } from './zoneList';
 
 /** A 44px round glass icon button for the header row; pressed in, it turns light (select mode, tag mode). */
-export function IconButton({ icon, label, onClick, pressed, disabled }: { icon: ZoneIconName | 'more' | 'tag'; label: string; onClick: () => void; pressed?: boolean; disabled?: boolean }) {
+export function IconButton({ icon, label, onClick, pressed, disabled }: { icon: ZoneIconName | 'more' | 'tag'; label: string; onClick: (el: HTMLElement) => void; pressed?: boolean; disabled?: boolean }) {
   return (
     <GlassButton
+      aria-haspopup={icon === 'more' ? 'menu' : undefined}
       aria-label={label}
       title={label}
       aria-pressed={pressed}
       disabled={disabled}
-      onClick={onClick}
+      onClick={(e) => onClick(e.currentTarget)}
       className="size-11 shrink-0 disabled:opacity-40"
       style={pressed ? { backgroundColor: '#F2F2F3', color: '#121214' } : undefined}
     >
@@ -31,45 +33,56 @@ export function IconButton({ icon, label, onClick, pressed, disabled }: { icon: 
   );
 }
 
-const menuIcon: Record<MenuId, ZoneIconName> = {
-  print: 'print',
-  stripColours: 'strip',
-  stripTags: 'strip',
-  reset: 'reset',
-  fill: 'fill',
-  planned: 'reset',
+const menuIcon: Record<MenuId, RemixName> = {
+  print: 'printer',
+  stripColours: 'scissorsCut',
+  stripTags: 'scissorsCut',
+  reset: 'calendar',
+  fill: 'brush',
+  planned: 'calendar',
   editSet: 'edit',
-  select: 'select',
+  select: 'listCheck3',
   tagMode: 'tag',
   refresh: 'refresh',
-  publishFinished: 'publish',
-  planDay: 'plan',
-  wallTab: 'chart',
-  settersTab: 'setters',
+  publishFinished: 'check',
+  planDay: 'calendarPlus',
+  wallTab: 'barChart',
+  settersTab: 'group',
   tagsTab: 'tag',
-  gymTab: 'chart',
-  photoTab: 'photo',
+  gymTab: 'barChart',
+  photoTab: 'image',
+  delete: 'deleteBin',
 };
 
-/** Plastic's "Additional options" sheet behind ⋮. `last` (the admin's delete) sits under a rule at the end. */
-export function ZoneMenu({ items, onPick, onClose, last }: { items: MenuItem[]; onPick: (id: MenuId) => void; onClose: () => void; last?: ReactNode }) {
+/**
+ * The wall page's ⋮: a small pop-up by the button, as the climber side's ⋯ is (owner 2026-12-20). The day's main actions,
+ * and More › for the rest in the same pop-up. `at` is the button, which gets the focus back.
+ */
+export function ZoneMenu({ at, items, onPick, onClose }: { at: HTMLElement | null; items: MenuItem[]; onPick: (id: MenuId) => void; onClose: () => void }) {
+  const [more, setMore] = useState(false);
+  if (!at && more) setMore(false);
+  const { main, rest } = splitMenu(items);
+  const row = (it: MenuItem): GlassMenuItem => ({ id: it.id, label: it.label, icon: menuIcon[it.id], danger: it.id === 'delete' });
+  const groups = more
+    ? [rest.filter((it) => it.id !== 'delete'), rest.filter((it) => it.id === 'delete')].map((g) => g.map(row))
+    : [main.map(row), rest.length ? [{ id: 'more', label: 'More', icon: 'arrowRightS' as const }] : []];
   return (
-    <Sheet label="More for this wall" onClose={onClose}>
-      <h2 className="text-[17px] font-semibold">More</h2>
-      <Rows>
-        {items.map((it) => (
-          <SheetRow
-            key={it.id}
-            title={it.label}
-            leading={<ZoneIcon name={menuIcon[it.id]} className="size-5 text-[#C9C8CE]" />}
-            chevron={false}
-            onTap={() => onPick(it.id)}
-            attrs={{ 'data-menu': it.id }}
-          />
-        ))}
-      </Rows>
-      {last && <div className="empty:hidden">{last}</div>}
-    </Sheet>
+    <AnimatePresence>
+      {at && (
+        <GlassMenu
+          key={more ? 'more' : 'main'}
+          from={boxOf(at)}
+          align="right"
+          label="More for this wall"
+          groups={groups.filter((g) => g.length > 0)}
+          onPick={(id) => (id === 'more' ? setMore(true) : onPick(id as MenuId))}
+          onClose={() => {
+            onClose();
+            at.focus();
+          }}
+        />
+      )}
+    </AnimatePresence>
   );
 }
 
@@ -251,20 +264,25 @@ export function StripSheet(p: { by: 'colour' | 'tag'; picked: string[]; onToggle
 }
 
 /** A card's ⋮: open it, or strip or delete just this one. */
-export function CardMenu({ title, editable, onOpen, onStrip, onDelete, onClose }: { title: string; editable: boolean; onOpen: () => void; onStrip: () => void; onDelete: () => void; onClose: () => void }) {
+export function CardMenu({ at, title, editable, onPick, onClose }: { at: HTMLElement | null; title: string; editable: boolean; onPick: (id: 'open' | 'strip' | 'delete') => void; onClose: () => void }) {
+  const groups: GlassMenuItem[][] = [[{ id: 'open', label: 'Open climb', icon: 'arrowRightS' }]];
+  if (editable) groups[0]!.push({ id: 'strip', label: 'Strip this climb', icon: 'scissorsCut' });
+  if (editable) groups.push([{ id: 'delete', label: 'Delete this climb', icon: 'deleteBin', danger: true }]);
   return (
-    <Sheet label={`More for ${title}`} onClose={onClose}>
-      <h2 className="text-[17px] font-semibold">{title}</h2>
-      <Rows>
-        <SheetRow title="Open climb" onTap={onOpen} />
-        {editable && <SheetRow title="Strip this climb" chevron={false} onTap={onStrip} />}
-        {/* Red, as every destructive action (SheetRow has no tone of its own, so the row takes its colour from here). */}
-        {editable && (
-          <div className="text-ink-vermilion-text">
-            <SheetRow title="Delete this climb" chevron={false} onTap={onDelete} />
-          </div>
-        )}
-      </Rows>
-    </Sheet>
+    <AnimatePresence>
+      {at && (
+        <GlassMenu
+          from={boxOf(at)}
+          align="right"
+          label={`More for ${title}`}
+          groups={groups}
+          onPick={(id) => onPick(id as 'open' | 'strip' | 'delete')}
+          onClose={() => {
+            onClose();
+            at.focus();
+          }}
+        />
+      )}
+    </AnimatePresence>
   );
 }
