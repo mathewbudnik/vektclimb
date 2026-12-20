@@ -66,14 +66,27 @@ export function StackHeader({ title, onBack, onClose }: { title: string; onBack?
   );
 }
 
-/** The current page, keyed by `id`: slides with `dir` (1 = pushed, -1 = popped). */
-export function StackPage({ id, dir, children }: { id: string; dir: 1 | -1; children: ReactNode }) {
+/** The current page, keyed by `id`: slides with `dir` (1 = pushed, -1 = popped) and starts scrolled to `scrollTo`. */
+export function StackPage({ id, dir, scrollTo = 0, children }: { id: string; dir: 1 | -1; scrollTo?: number; children: ReactNode }) {
   const reduced = useReducedMotion() ?? false;
-  const ref = useRef<HTMLDivElement>(null);
-  // The sheet's scroll box is this page's parent (GlassSheet's body).
+  const box = useRef<HTMLDivElement>(null);
+  const shown = useRef(id);
+  // Where the pages start in the sheet. The scroll box is the parent (GlassSheet's body), under a header that can change height.
+  const top = () => (box.current?.parentElement?.offsetTop ?? 0) - (box.current?.parentElement?.scrollTop ?? 0);
+  const before = shown.current === id ? 0 : top(); // read before the new page is in
+  // The two pages overlap as they change: the old one is taken out of the flow before the frame is drawn, and put where it
+  // was, so it leaves from there. Done here, not by AnimatePresence's popLayout: that adds a stylesheet to the document on
+  // every change, and the browser then works out the style of the whole map behind again (60 ms a frame).
   useLayoutEffect(() => {
-    ref.current?.parentElement?.scrollTo({ top: 0 });
-  }, [id]);
+    if (shown.current === id) return;
+    shown.current = id;
+    box.current!.parentElement?.scrollTo({ top: scrollTo });
+    const lift = before - top();
+    for (const page of box.current!.children as HTMLCollectionOf<HTMLElement>) {
+      if (page.dataset.sheetPage === id) page.style.position = page.style.top = '';
+      else if (page.style.position !== 'absolute') Object.assign(page.style, { position: 'absolute', top: `${lift}px`, width: '100%' });
+    }
+  }, [id, scrollTo]);
   // Variants read `custom` at exit time, so a page leaving on Back slides the right way.
   const variants = {
     enter: (d: number) => (reduced ? { opacity: 0 } : { opacity: 0, x: d * 28 }),
@@ -81,20 +94,22 @@ export function StackPage({ id, dir, children }: { id: string; dir: 1 | -1; chil
     exit: (d: number) => (reduced ? { opacity: 0 } : { opacity: 0, x: d * -28 }),
   };
   return (
-    <AnimatePresence mode="popLayout" initial={false} custom={dir}>
-      <motion.div
-        key={id}
-        ref={ref}
-        data-sheet-page={id}
-        custom={dir}
-        variants={variants}
-        initial="enter"
-        animate="center"
-        exit="exit"
-        transition={reduced ? { duration: 0.12 } : SHEET_PAGE_SPRING}
-      >
-        {children}
-      </motion.div>
-    </AnimatePresence>
+    <div ref={box} className="relative">
+      <AnimatePresence initial={false} custom={dir}>
+        <motion.div
+          key={id}
+          data-sheet-page={id}
+          className="flow-root" // keeps its first row's margin inside, so being pinned on the way out does not shift it
+          custom={dir}
+          variants={variants}
+          initial="enter"
+          animate="center"
+          exit="exit"
+          transition={reduced ? { duration: 0.12 } : SHEET_PAGE_SPRING}
+        >
+          {children}
+        </motion.div>
+      </AnimatePresence>
+    </div>
   );
 }

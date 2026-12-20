@@ -117,20 +117,29 @@ test('switch on: a drag down on the grabber past the smallest height closes the 
   const sheet = page.locator('[data-sheet="you"]');
   await expect(sheet).toHaveAttribute('data-detent', 'full');
   await page.waitForTimeout(900); // the sheet has risen
-  // A finger's pace: one step a frame for eight frames, so the speed at the end is a real one.
+  // A finger's pace: eight steps, 32 ms apart. The release speed picks the height (design/release.ts), so each event is
+  // given its time: on a busy machine the real ones come late, and a finger that lifts late counts as stopped.
   // Distances are the phone's (844 tall), scaled to this screen.
+  await page.evaluate(() => {
+    const real = Object.getOwnPropertyDescriptor(Event.prototype, 'timeStamp')!.get!;
+    Object.defineProperty(Event.prototype, 'timeStamp', { configurable: true, get() { return (window as { fingerAt?: number }).fingerAt ?? real.call(this); } });
+  });
+  const fingerAt = (ms: number | undefined) => page.evaluate((t) => void ((window as { fingerAt?: number }).fingerAt = t), ms);
   const tall = page.viewportSize()!.height / 844;
   const grab = async (dyPhone: number) => {
     const dy = dyPhone * tall;
     const box = (await page.locator('[data-sheet="you"] [data-sheet-handle]').boundingBox())!;
     const [x, y] = [box.x + box.width / 2, box.y + 8];
     await page.mouse.move(x, y);
+    const t0 = await page.evaluate(() => performance.now());
+    await fingerAt(t0);
     await page.mouse.down();
     for (let i = 1; i <= 8; i++) {
+      await fingerAt(t0 + i * 32);
       await page.mouse.move(x, y + (dy * i) / 8);
-      await page.waitForTimeout(16);
     }
     await page.mouse.up();
+    await fingerAt(undefined);
   };
   // A short drag only moves it down a height (the kit snaps it to half).
   await grab(120);
@@ -178,6 +187,9 @@ test('switch on: holding a wall count opens its zone card, and letting go is not
   await expect.poll(() => page.locator('[data-map-region]').evaluate((el) => getComputedStyle(el).transform)).not.toBe('none');
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-zone-card]')).toHaveCount(0);
+  // The closing card's spring passes shut and comes back, so the map's scale goes, returns for a frame, then goes for good.
+  // It has gone for good once the card has left the page.
+  await expect(page.locator('[role="dialog"][data-closing]')).toHaveCount(0);
   // The camera did not close in on the wall: once the map is back in place, the count is where it was.
   await expect.poll(() => page.locator('[data-map-region]').evaluate((el) => getComputedStyle(el).transform)).toBe('none');
   expect(await count.boundingBox()).toEqual(box);
@@ -230,8 +242,9 @@ async function zoomToCounts(page: Page) {
   await expect(page.locator('[data-zone-count]').first()).toBeAttached();
 }
 
+/** The dock and the button at the top (the gym, or close in the wall being looked at) are up and take taps. */
 async function hudBack(page: Page) {
-  for (const at of ['[data-dock-bar]', '[data-control="gym"]'])
+  for (const at of ['[data-dock-bar]', '[data-control="gym"], [data-control="place"]'])
     await expect
       .poll(() =>
         page.locator(at).evaluate((el) => {
@@ -389,4 +402,29 @@ test.describe('switch on, a touch phone', () => {
     await hudBack(page);
     await expect(page.locator('[data-map-first-hud]')).toHaveAttribute('data-calm', 'true');
   });
+});
+
+// Owner 2026-12-19: "I really want just like everything to feel like instant, really snappy". A first open used to sit
+// still for 300 ms (React holding back a lazy sheet), and the slide was drawn by the page, so a busy page froze it.
+test('a sheet opened for the first time sets off at once, and the browser plays the slide, not the page', async ({ page }) => {
+  await serve(page);
+  await mapFirst(page);
+  await openMap(page);
+  await page.waitForTimeout(2500); // the sheets have loaded in the background
+  const seen = await page.evaluate(
+    () =>
+      new Promise<{ ms: number; plays: string[] }>((resolve) => {
+        const t0 = performance.now();
+        document.querySelector<HTMLElement>('[data-control="you"]')!.click();
+        const look = () => {
+          const anims = document.querySelector('[data-sheet="you"]')?.getAnimations() ?? [];
+          if (anims.length === 0 && performance.now() - t0 < 2000) return void requestAnimationFrame(look);
+          const plays = anims.flatMap((a) => Object.keys((a.effect as KeyframeEffect).getKeyframes()[0] ?? {})).filter((k) => !/offset|easing|composite/i.test(k));
+          resolve({ ms: performance.now() - t0, plays });
+        };
+        requestAnimationFrame(look);
+      }),
+  );
+  expect(seen.plays).toEqual(['transform']); // only what the compositor can move on its own
+  expect(seen.ms).toBeLessThan(250);
 });

@@ -14,7 +14,7 @@ import { nextBody, optimisticMine, spreadRows } from '../climb/rating';
 import { climbPageKey } from '../climb/useClimbPage';
 import { useRating } from '../climb/useRating';
 import { haptic } from '../design/haptics';
-import { SPRING_BACK } from '../design/press';
+import { POP_CURVE } from '../design/curves';
 import { RatingStars, SheetRow, SheetRows, StarIcon } from '../design/sheetKit';
 import { Caption } from '../feed/glass/parts';
 import { OnboardingPill } from './pages';
@@ -151,7 +151,7 @@ function StarTrack({ stars, accent, onPick }: { stars: number | null; accent: st
         const on = stars !== null && n <= stars;
         return (
           <button key={n} type="button" data-star={n} aria-pressed={stars === n} aria-label={starsText(n)} onClick={() => onPick(n)} className="grid size-11 cursor-pointer place-items-center rounded-full">
-            <motion.span key={on ? `on-${stars}` : 'off'} className="grid place-items-center" initial={still || !on ? false : { scale: 0.55 }} animate={{ scale: 1 }} transition={SPRING_BACK}>
+            <motion.span key={on ? `on-${stars}` : 'off'} className="grid place-items-center" initial={still || !on ? false : { scale: 0.55 }} animate={{ scale: 1 }} transition={POP_CURVE}>
               <StarIcon filled={on} className={`size-[30px] ${on ? '' : 'text-white/30'}`} style={on ? { color: accent } : undefined} />
             </motion.span>
           </button>

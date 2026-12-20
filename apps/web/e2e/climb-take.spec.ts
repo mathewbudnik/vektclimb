@@ -157,3 +157,34 @@ test('a send still held for Undo: the Rating stat posts it at once and opens the
   await expect(sheet.locator('[data-take="open"]')).toBeVisible({ timeout: 3000 });
   expect(api.logs()).toBe(1);
 });
+
+// 2026-12-19: pages overlap as they change (they used to take turns). The one leaving stays where the eye had it, however
+// far the sheet was scrolled, and the one arriving starts at its top.
+test('a page opened from a scrolled climb sheet: the old page does not jump, the new one starts at its top', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 400 });
+  await serve(page, { sent: true });
+  await page.goto(`/climb/${climb.id}`);
+  const row = page.locator(`${SHEET} [data-row="other-climbs"]`);
+  await expect(row).toBeVisible();
+  await page.waitForTimeout(800); // at rest
+  const seen = await page.evaluate(async (sel) => {
+    const body = document.querySelector<HTMLElement>(`${sel} [data-sheet-body]`)!;
+    body.scrollTop = 9999;
+    const scrolled = body.scrollTop;
+    const el = body.querySelector<HTMLElement>('[data-row="other-climbs"]')!;
+    const leaving = el.closest('[data-sheet-page]') ?? body.firstElementChild!;
+    const place = () => el.getBoundingClientRect().top - body.closest('[data-sheet]')!.getBoundingClientRect().top; // the sheet itself rises for this page
+    const before = place();
+    const sheets = document.styleSheets.length;
+    el.click();
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const arriving = [...leaving.parentElement!.children].find((c) => c !== leaving)!;
+    return { scrolled, restyled: document.styleSheets.length - sheets, moved: place() - before, stillThere: el.isConnected, top: arriving.getBoundingClientRect().top - body.getBoundingClientRect().top };
+  }, SHEET);
+  expect(seen.scrolled).toBeGreaterThan(40);
+  expect(seen.stillThere).toBe(true);
+  expect(seen.restyled).toBe(0); // a stylesheet added here makes the browser style the whole map behind again: 60 ms a frame
+  expect(Math.abs(seen.moved)).toBeLessThan(2);
+  expect(seen.top).toBeGreaterThanOrEqual(0); // its own margin, nothing scrolled off
+  expect(seen.top).toBeLessThan(30);
+});

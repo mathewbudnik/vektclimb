@@ -26,7 +26,7 @@ const ev = (pointerId: number, x: number, y: number, target: Element = chip, typ
 function setup(withHold = true, reduced = true, holdable: Element = chip) {
   slots.at = 0;
   const calls = {
-    onOpen: vi.fn<(el: Element, at: Pt) => void>(),
+    onOpen: vi.fn<(el: Element, at: Pt) => void | false>(),
     onMove: vi.fn<(at: Pt) => void>(),
     onEnd: vi.fn<(at: Pt | null) => void>(),
     onTap: vi.fn(),
@@ -91,6 +91,21 @@ describe('press-and-hold in useCamera', () => {
       expect(t.onOpen).toHaveBeenCalledOnce();
       t.bind.onPointerUp(ev(1, 100, 200));
       expect(t.onEnd).toHaveBeenCalledExactlyOnceWith(null);
+      expect(t.onTap).toHaveBeenCalledOnce();
+    });
+
+    it('300 ms in place, but the hold was blocked (signed out: a note shows instead of the menu): no tap', () => {
+      const t = setup();
+      t.onOpen.mockReturnValue(false);
+      t.bind.onPointerDown(ev(1, 100, 200));
+      vi.advanceTimersByTime(300);
+      expect(t.onOpen).toHaveBeenCalledOnce();
+      t.bind.onPointerUp(ev(1, 100, 200));
+      expect(t.onTap).not.toHaveBeenCalled();
+      // The next quick press is a tap again.
+      t.bind.onPointerDown(ev(1, 100, 200));
+      vi.advanceTimersByTime(100);
+      t.bind.onPointerUp(ev(1, 100, 200));
       expect(t.onTap).toHaveBeenCalledOnce();
     });
 

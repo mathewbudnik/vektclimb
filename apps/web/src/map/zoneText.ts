@@ -10,6 +10,5 @@ export const RESET = 'Being reset';
 /** What a zone planned for today says beside its climbs, which stay up until the new set is published (owner 2026-12-18: "Label, climbs stay"). */
 export const BEING_SET = 'Being set';
 
-/** A zone's name close in, with its climbs or that it is being reset: "Comp Wall 13 · 8 climbs · Being set". */
-export const zoneName = (name: string, n: number, stripped: boolean, beingSet = false): string =>
-  `${name} · ${stripped ? RESET : climbsText(n)}${!stripped && beingSet ? ` · ${BEING_SET}` : ''}`;
+/** What the button at the top says beside the name of the wall being looked at: "8 climbs", "8 climbs · Being set" or "Being reset". */
+export const zoneDetail = (n: number, stripped: boolean, beingSet = false): string => (stripped ? RESET : `${climbsText(n)}${beingSet ? ` · ${BEING_SET}` : ''}`);

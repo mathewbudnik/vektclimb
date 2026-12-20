@@ -5,9 +5,9 @@
 // stack reads as separate marks (rowLayout.ts; owner 2026-12-15: squircles, never dots). A mark looks as the mock-up's does (lab/halftone-map/HalftoneMap.tsx
 // `Squircle4`, with the hold colours of holdLook.ts): a soft hold colour, a squircle 1.55 times as wide as tall, a small
 // shadow, and for a climb you sent a white ring and check badge, for a flash an amber ring and bolt badge. A climb already sent stays in its place
-// and takes no touch (today's chips leave it out; the wall under it takes the tap, as before).
+// and opens on a tap like any other; a hold on it logs nothing (GymMap's hold leaves it out), as in its sheet.
 import type { GymPayload } from '@vekt/shared';
-import { useMemo } from 'react';
+import { Fragment, useMemo } from 'react';
 import { RemixIcon } from '../design/remixIcons';
 import { hitRadii } from './ClimbsLeft';
 import { holdLook } from './holdLook';
@@ -40,6 +40,8 @@ export function useRowLayout({ payload, overlay, shown, off = false, focus = nul
 
 type Props = {
   layout: RowLayout | null;
+  /** The wall being looked at (lookedAt.ts): the other walls' climbs dim, and still take a tap or a hold. */
+  at: string | null;
   /** The open wall: its row is hidden under its sheet's own list, the rest dim. */
   selected: string | null;
   /** The climb whose mark is hidden while its radial menu is open (the menu draws it at the centre). */
@@ -72,14 +74,17 @@ function Badge({ icon, h }: { icon: 'check' | 'flash'; h: number }) {
   );
 }
 
-export function ClimbRows({ layout, selected, hot, sent, flashed, picked, friends, lift = null }: Props) {
+/** A wall beside the one being looked at (owner's pick 2026-12-19, "Other walls dim"). */
+const BESIDE = 0.28;
+
+export function ClimbRows({ layout, at, selected, hot, sent, flashed, picked, friends, lift = null }: Props) {
   if (!layout) return null;
   const { runs, rows, info } = layout;
 
   const placedBy = new Map<string, typeof rows.placed>();
   for (const p of rows.placed) placedBy.set(p.run, [...(placedBy.get(p.run) ?? []), p]);
   const radii = new Map(hitRadii(rows.placed.map((p) => p.at)).map((r, i) => [rows.placed[i]!.id, r]));
-  const dim = (wallId: string) => (selected === null ? 1 : selected === wallId ? 0 : 0.3);
+  const dim = (wallId: string) => (selected !== null ? (selected === wallId ? 0 : 0.3) : at === null || at === wallId ? 1 : BESIDE);
   const open = (r: Run) => !(selected === r.wallId);
   const fade = (id: string): number | undefined => (picked ? (picked.has(id) ? 1 : 0.3) : undefined);
 
@@ -95,7 +100,8 @@ export function ClimbRows({ layout, selected, hot, sent, flashed, picked, friend
             data-left-wall={run.wallId}
             data-left={left}
             data-map-climb-row={run.key}
-            style={{ opacity: dim(run.wallId), transform: lift?.wallId === run.wallId ? `translateY(${lift.px}px)` : undefined, transition: 'transform var(--spring-ms) var(--spring)' }}
+            data-beside={at !== null && at !== run.wallId ? '' : undefined}
+            style={{ opacity: dim(run.wallId), transform: lift?.wallId === run.wallId ? `translateY(${lift.px}px)` : undefined, transition: 'transform var(--spring-ms) var(--spring), opacity 200ms' }}
           >
             {marks.map((m) => {
               const c = info.get(m.id);
@@ -122,13 +128,22 @@ export function ClimbRows({ layout, selected, hot, sent, flashed, picked, friend
                   {done && !m.packed && <Badge icon={first ? 'flash' : 'check'} h={d} />}
                 </span>
               );
+              const r = radii.get(m.id) ?? 11;
+              // The touch target: up to 44 px across, less where a neighbour is closer.
+              const hit = <span data-chip-hit="" className="absolute rounded-full" style={{ left: w / 2 - r, top: d / 2 - r, width: 2 * r, height: 2 * r }} />;
+              const touch = `absolute ${open(run) ? 'pointer-events-auto cursor-pointer' : 'pointer-events-none'}`;
               if (done)
                 return (
-                  <div key={m.id} {...anchor} data-sent-climb={c.grade} data-state={first ? 'flashed' : 'sent'} className="pointer-events-none absolute" style={style}>
-                    {body}
-                  </div>
+                  <Fragment key={m.id}>
+                    {/* Its touch lies under every other mark, so where rows cross the climb still to be logged takes the tap. */}
+                    <div {...liveAttrs(m.p, `h:${m.id}`, m.n)} data-sent-hit="" data-climb-id={c.id} data-chip-wall={run.wallId} className={touch} style={{ ...style, zIndex: 0 }}>
+                      {hit}
+                    </div>
+                    <div {...anchor} data-sent-climb={c.grade} data-state={first ? 'flashed' : 'sent'} className="pointer-events-none absolute" style={style}>
+                      {body}
+                    </div>
+                  </Fragment>
                 );
-              const r = radii.get(m.id) ?? 11;
               return (
                 <div
                   key={m.id}
@@ -138,11 +153,10 @@ export function ClimbRows({ layout, selected, hot, sent, flashed, picked, friend
                   data-chip-wall={run.wallId}
                   data-state="untouched"
                   data-at={`${m.at[0].toFixed(1)} ${m.at[1].toFixed(1)}`}
-                  className={`absolute ${open(run) ? 'pointer-events-auto cursor-pointer' : 'pointer-events-none'}`}
+                  className={touch}
                   style={{ ...style, opacity: c.id === hot ? 0 : style.opacity }}
                 >
-                  {/* The touch target: up to 44 px across, less where a neighbour is closer. */}
-                  <span data-chip-hit="" className="absolute rounded-full" style={{ left: w / 2 - r, top: d / 2 - r, width: 2 * r, height: 2 * r }} />
+                  {hit}
                   {body}
                 </div>
               );

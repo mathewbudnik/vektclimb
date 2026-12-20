@@ -14,7 +14,7 @@ import { FloorScreen } from './FloorScreen';
 import { IsoWall } from './IsoWall';
 import { wallPaint, type WallPaint } from './wallColours';
 import { paintOrder } from './paintOrder';
-import { wallTops } from './wallTops';
+import { RESET_TOP, wallTops } from './wallTops';
 import { SNAP, openingAngle, cameraOf, clampCamera, fitTo, hold, nearestFor, viewOf, zoomLevel, type Camera, type ZoomLevel } from './camera';
 import { GRID, RESERVE_BOTTOM, SLAB, floorOf, labelBounds, project, viewsFor, worldAt, type FloorBox } from './geometry';
 import { COLOR, PrintPatterns as PrintPatternsRaw, inkFor, type MapView, type Viewer } from './print';
@@ -121,7 +121,7 @@ type Props = {
   zoneLines?: boolean;
   /** Press-and-hold on a grade chip. Left out: no hold. */
   hold?: {
-    onOpen: (climbId: string, wallId: string, chip: DOMRect, at: Pt) => void;
+    onOpen: (climbId: string, wallId: string, chip: DOMRect, at: Pt) => void | false;
     onMove: (at: Pt) => void;
     onEnd: (at: Pt | null) => void;
   };
@@ -144,6 +144,8 @@ type Props = {
   quiet?: boolean;
   /** Each zone's wall top in its wall's colour, drawn in the wall itself (wallTops.ts). Off by default. */
   zoneTops?: boolean;
+  /** Territory: wall id to the ink its top takes instead (territoryView.ts). A wall being reset stays grey. */
+  topInks?: ReadonlyMap<string, string>;
   /** Map-first: a handle to glide the camera (home, or frame some walls: from lab/halftone-map/HtMap.tsx). */
   api?: Ref<MapApi>;
   /** Map-first: the camera began to move (true) or settled (false). `away`: it settled somewhere other than the home view; `k`: the zoom it settled at. */
@@ -156,10 +158,10 @@ type Props = {
 
 /** What the map-first screen can ask the camera to do. */
 export type MapApi = {
-  /** Glide back to the home view (every wall on screen, the opening turn). */
-  home(): void;
-  /** Glide to frame these walls in a screen rect (px from the map's top left), at least this close. `nearer`: `atLeast` may pass the usual closest zoom (the setter board's opened wall only). */
-  toWalls(list: GymWall[], rect: Box, atLeast?: number, opts?: { nearer?: boolean }): void;
+  /** Glide back to the home view (every wall on screen, the opening turn). `swoop`: as one smooth pan, zoom and turn. */
+  home(swoop?: boolean): void;
+  /** Glide to frame these walls in a screen rect (px from the map's top left), at least this close. `nearer`: `atLeast` may pass the usual closest zoom (the setter board's opened wall only). `angle`: turn to it on the way, as one move. */
+  toWalls(list: GymWall[], rect: Box, atLeast?: number, opts?: { nearer?: boolean; angle?: number }): void;
   /** Slide the drawing (dx, dy) px at once; answers how far it really moved. */
   panBy(dx: number, dy: number): Pt;
   /** Turn one 45° step about the middle of the screen (1 = clockwise). */
@@ -425,7 +427,7 @@ export const transformOf = (v: View) => `translate(${v.x} ${v.y}) scale(${v.k})`
  * callout labels. Gestures move the layers with a CSS
  * transform (compositor only) and commit to the SVG when they end.
  */
-export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, onSelectClimb, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, pickedSent = false, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0, tools, keyExtra, sentIds, shown, chipsOff = false, flatWalls = false, zoneLines = false, hold: holdMenu, hotClimbId = null, overlay, rowMarks = false, bare = false, paint: onePaint, fill = false, crop = 1, quiet = false, zoneTops = false, api, onMoving, onZoom, onZone, freeArea = freeRect, coverFrac, still = false, openZone = null, focusWallId = null }: Props) {
+export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, onSelectClimb, payoff = null, onPayoffDone, settled = null, tv = false, viewer: viewerProp, pickedClimbId = null, pickedSent = false, territory, sides, selectedAreaId = null, onSelectArea, stale = false, sheetUp = true, bounties, view: viewProp = 'crew', crewMap, hudBottom = 0, tools, keyExtra, sentIds, shown, chipsOff = false, flatWalls = false, zoneLines = false, hold: holdMenu, hotClimbId = null, overlay, rowMarks = false, bare = false, paint: onePaint, fill = false, crop = 1, quiet = false, zoneTops = false, topInks, api, onMoving, onZoom, onZone, freeArea = freeRect, coverFrac, still = false, openZone = null, focusWallId = null }: Props) {
   /** Framing keeps clear of the map's controls: at least the old 64 px, more when the controls run lower. */
   const top = Math.max(64, hudBottom + 8);
   const wide = useWide();
@@ -478,7 +480,8 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
   const allWalls = useMemo(() => placed.map((p) => p.wall), [placed]);
   const facesOf = useMemo(() => new Map(placed.map((p) => [p.wall.id, p.faces])), [placed]);
   const paints = useMemo(() => new Map(payload.walls.map((w) => [w.id, onePaint ?? wallPaint(payload.gym.slug as GymSlug, w.name)])), [payload, onePaint]);
-  const tops = useMemo(() => (zoneTops ? wallTops(payload.gym.slug as GymSlug, payload.walls) : undefined), [zoneTops, payload]);
+  const gymTops = useMemo(() => (zoneTops ? wallTops(payload.gym.slug as GymSlug, payload.walls) : undefined), [zoneTops, payload]);
+  const tops = useMemo(() => (gymTops && topInks ? new Map([...gymTops].map(([id, t]) => [id, topInks.has(id) && t.colour !== RESET_TOP ? { ...t, colour: topInks.get(id)! } : t])) : gymTops), [gymTops, topInks]);
   /** Flat walls: the game-off map, or any map given one paint. */
   const flat = flatWalls || onePaint !== undefined;
   const walls = useMemo(() => paintOrder(allWalls, { angle }), [allWalls, angle]);
@@ -771,7 +774,8 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
       holdMenu && !tv
         ? {
             // The chip's place comes from the DOM: the stage can carry a CSS transform mid-gesture, so `data-at` would be stale.
-            target: (el) => el?.closest('[data-chip-wall]') ?? null,
+            // A climb already sent logs nothing on a hold: lifting opens it, as a tap does.
+            target: (el) => el?.closest('[data-chip-wall]:not([data-sent-hit])') ?? null,
             onOpen: (el, at) => holdMenu.onOpen(el.getAttribute('data-climb-id')!, el.getAttribute('data-chip-wall')!, (el.querySelector('rect') ?? el).getBoundingClientRect(), at),
             onMove: holdMenu.onMove,
             onEnd: holdMenu.onEnd,
@@ -854,18 +858,27 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
   /** Fit the whole floor and turn the map back to its opening angle, in one glide. */
   const fit = () => size && glide(cameraOf(viewsFor(worldAt(payload.walls, { angle: home }), size, tv, reserve).fit, home, size));
 
+  /** One smooth pan, zoom and turn, a little longer the further it turns. */
+  const swoopTo = (to: Camera) => {
+    const turn = Math.abs(to.angle - handle.get().angle) % (2 * Math.PI);
+    handle.tween(to, { duration: reduced ? 0 : 0.75 + 0.5 * (Math.min(turn, 2 * Math.PI - turn) / Math.PI), ease: 'sine.inOut', swoop: true });
+  };
+
   useImperativeHandle(
     api,
     () => ({
-      home() {
+      home(swoop) {
         nearest.current = 0;
         if (!size) return;
-        glide(cameraOf(homeView(viewsFor(worldAt(payload.walls, { angle: home }), size, tv, reserve).fit, size), home, size), true);
+        const to = cameraOf(homeView(viewsFor(worldAt(payload.walls, { angle: home }), size, tv, reserve).fit, size), home, size);
+        if (swoop) swoopTo(to);
+        else glide(to, true);
       },
       toWalls(list, rect, atLeast = 0, opts) {
         nearest.current = nearestFor(atLeast, opts?.nearer);
-        const target = frame(list, rect, atLeast);
-        if (target) glide(target, true);
+        const target = frame(list, rect, atLeast, opts?.angle);
+        if (target && opts?.angle !== undefined) swoopTo(target);
+        else if (target) glide(target, true);
       },
       panBy: (dx, dy) => handle.panBy(dx, dy),
       turn: (dir) => turnStep(dir),
@@ -929,13 +942,13 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
   }, [lifted, reduced]);
 
   /** The camera that frames these walls in the part of the map the sheet leaves free, at the current angle. */
-  const frame = (list: GymWall[], rect: Box, atLeast = 0): Camera | null => {
+  const frame = (list: GymWall[], rect: Box, atLeast = 0, at?: number): Camera | null => {
     if (!size) return null;
     const plan = list.flatMap((w) => wallParts(w).flatMap((p): Pt[] => (p.kind === 'block' ? p.poly : p.line)));
     if (plan.length === 0) return null;
     const [x0, y0, x1, y1] = rect;
     const [fw, fh] = [x1 - x0, y1 - y0];
-    const angle = handle.get().angle;
+    const angle = at ?? handle.get().angle;
     const view = { angle };
     // fitTo frames the floor outline and gives the centre; the walls also rise by their height, so the zoom leaves room for that.
     const proj = project(view);

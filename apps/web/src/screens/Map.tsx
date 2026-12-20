@@ -28,10 +28,11 @@ import { GymMap, type MapApi, type MapOverlay } from '../map/GymMap';
 import { MAP_FIRST_CROP, MAP_FIRST_PAINT, mapFirstOn } from '../map/mapFirst';
 import { PARKED } from '../parked';
 import { MapFirstHud } from '../map/MapFirstHud';
-import { SheetHost, useClimbTap } from '../mapfirst/SheetHost';
+import { SheetHost, useClimbTap, type ZoneAsk } from '../mapfirst/SheetHost';
 import { MapFirstLayer, climbsFrom } from '../map/MapFirstLayer';
 import { layerRows, useMapLayers } from '../map/useMapLayers';
-import { GRADES_AT, rowRuns, zoomFor } from '../map/rowLayout';
+import { GRADES_AT, zoomFor } from '../map/rowLayout';
+import { turnToSee } from '../map/turnToSee';
 import { GymSheet } from '../map/GymSheet';
 import { areaName } from '../map/areaName';
 import { logFromSearch, wallFromSearch, wallMayOpen, withoutWallParam, zoneFromSearch } from '../map/wallParam';
@@ -42,7 +43,10 @@ import { loadInPlayed, playLoadIn, wallsDrawn } from '../map/loadIn';
 import { openingAngle } from '../map/camera';
 import { FloorOnly, StatePanel, StillLoading, bundledFloorFor, floorFromLines } from '../map/MapStates';
 import { OfflineNotice, OfflineSlot } from '../map/OfflineNotice';
-import { climbsByWall } from '../map/model';
+import { climbsByWall, graded } from '../map/model';
+import { zoneDetail } from '../map/zoneText';
+import { TerritoryBar } from '../map/TerritoryBar';
+import { heldInks, shares, wallScore, type Eyes } from '../map/territoryView';
 import { CrewLegend, MapHeader } from '../map/CrewMapKey';
 import { CrownLine } from '../map/CrownLine';
 import { crownLine } from '../map/crown';
@@ -60,11 +64,12 @@ import { hideNames, wallStakes } from '../log/wallStake';
 import { raceSentence } from '../map/race';
 import { useWide, WallSheet } from '../map/WallSheet';
 import { SinceLastVisit } from '../replay/SinceLastVisit';
-import { mapSides, useMyReports } from '../safety/useNameFor';
+import { mapSides, useMyReports, useNameFor } from '../safety/useNameFor';
 import { useMe } from '../session';
 import { sendFailed } from '../climb/sendResult';
 import { MapCapture, captureRun, type CaptureRun } from '../map/hold/MapCapture';
 import { LogBar } from '../map/hold/LogBar';
+import { LogDock } from '../map/hold/LogDock';
 import { PetalMenu } from '../map/hold/PetalMenu';
 import { sideOf, usePetalSide } from '../map/hold/petalSide';
 import { useHoldMenu } from '../map/hold/useHoldMenu';
@@ -113,7 +118,7 @@ export function MapScreen() {
   const crew = useCrew(Boolean(me.data?.crewId));
   const reported = useMyReports(me.data?.profileComplete === true);
   const sent = useSent(slug, Boolean(me.data));
-  const mapLayers = useMapLayers(slug, Boolean(me.data));
+  const mapLayers = useMapLayers(slug, Boolean(me.data), gameOn);
   const viewer = useMemo(
     () => ({
       userId: me.data?.id ?? null,
@@ -413,7 +418,7 @@ export function MapScreen() {
     side: sideOf(petalSide),
     climbOf,
     canFlash: (id) => mapLog.triesOf(id) === 0,
-    canLog: userId !== null,
+    canLog: me.data === undefined ? null : userId !== null,
     onPick: (action, climb) => (action === 'try' ? mapLog.logTry(climb) : mapLog.logSend(climb, action === 'flash')),
     onOpen: mapLog.warm,
     // Signed out or profile unfinished: a send is blocked with the sign-in note on the bar, nothing is logged.
@@ -422,13 +427,9 @@ export function MapScreen() {
   // The bar as it is now, for after the await: a newer send may own it by then and must not be dismissed.
   const barNow = useRef(mapLog.bar);
   barNow.current = mapLog.bar;
-  // Map-first: the bar takes the dock's place from when it shows until its exit has played, so the two never overlap.
-  // Its height keeps the queue pill above it.
+  // Map-first: the log stands in for the dock from when it shows until it has turned back into it. Its height keeps the queue pill above it.
   const [barUp, setBarUp] = useState(false);
-  const [barHeight, setBarHeight] = useState(64);
-  useEffect(() => {
-    if (mapLog.bar) setBarUp(true);
-  }, [mapLog.bar]);
+  const [barHeight, setBarHeight] = useState(50);
   const openDetails = async () => {
     const climb = mapLog.bar?.climb;
     const outcome = await mapLog.openDetails();
@@ -477,6 +478,9 @@ export function MapScreen() {
     };
   }, [mapFirst, calm]);
   const [focusZone, setFocusZone] = useState<string | null>(null);
+  // Map-first, close in: the wall being looked at (map/lookedAt.ts), named by the button at the top, which opens its zone card.
+  const [looking, setLooking] = useState<string | null>(null);
+  const [zoneAsk, setZoneAsk] = useState<ZoneAsk | null>(null);
   // Another gym lets go of the tapped zone: its id would dim the whole new map.
   useEffect(() => setFocusZone(null), [slug]);
   // The mock-up's recentre button lets go of the tapped zone as it glides home (HalftoneMap.tsx onHome: setFocus(null)).
@@ -489,6 +493,7 @@ export function MapScreen() {
     if (mapLog.localSent.size === 0) return sent.data;
     return sent.data ? new Set([...sent.data, ...mapLog.localSent]) : mapLog.localSent;
   }, [sent.data, mapLog.localSent]);
+  const dockRows = layerRows(Boolean(me.data), gameOn, mapLayers, sentOnMap?.size ?? 0);
   // The climber's filter. Stale colours and tags are dropped in memory only; storage changes when they change it.
   const [storedFilter, setFilter] = useClimbFilter(slug);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -515,13 +520,15 @@ export function MapScreen() {
       const walls = payload.walls.filter((w) => (kind === 'wall' ? w.id === key : structureOf(slug, plasticName(w.name)).name === key));
       if (walls.length === 0) return;
       let atLeast = 0;
+      let turn: { angle: number } | undefined;
       if (kind === 'wall') {
-        const runs = rowRuns(payload.walls, climbsByWall(payload.climbs), o.painted, o.angle, (c) => !shown || shown.has(c.id)).filter((r) => r.wallId === key);
-        atLeast = Math.max(GRADES_AT, zoomFor(runs, o.angle) ?? GRADES_AT);
+        const { angle, runs } = turnToSee(payload.walls, climbsByWall(payload.climbs), key, o.angle, (c) => !shown || shown.has(c.id));
+        if (angle !== o.angle) turn = { angle };
+        atLeast = Math.max(GRADES_AT, zoomFor(runs, angle) ?? GRADES_AT);
         focusLanded.current = false;
         setFocusZone(key);
       } else setFocusZone(null);
-      mapApi.current?.toWalls(walls, [14, 92, o.size[0] - 14, o.size[1] - 124], atLeast);
+      mapApi.current?.toWalls(walls, [14, 92, o.size[0] - 14, o.size[1] - 124], atLeast, turn);
     },
     [payload, slug, shown],
   );
@@ -555,6 +562,19 @@ export function MapScreen() {
   const territory = live.territory?.territory[0] ?? null;
   const layers = useMemo(() => [...live.layers.values()], [live.layers]);
   layersNow.current = layers;
+  // Territory (map/territoryView.ts): who holds which wall, in their inks. `onlyOf`: the one climber whose walls are shown.
+  const [onlyOf, setOnlyOf] = useState<string | null>(null);
+  const nameFor = useNameFor();
+  const eyes: Eyes = { me: me.data ? { id: me.data.id, ink: me.data.ink } : null, hiddenIds: viewer.hiddenIds, nameFor };
+  const wallIds = useMemo(() => (mapFirst && mapLayers.layer === 'territory' && payload ? new Set(payload.walls.map((w) => w.id)) : null), [mapFirst, mapLayers.layer, payload]);
+  const held = wallIds && shares(layers, wallIds, eyes);
+  // Someone picked who has since lost their last wall is no longer picked.
+  const onlyShown = held?.people.some((p) => p.id === onlyOf) ? onlyOf : null;
+  // Kept between renders: new tops redraw every wall.
+  const topInks = useMemo(
+    () => (wallIds ? heldInks(layers, wallIds, { me: me.data ? { id: me.data.id, ink: me.data.ink } : null, hiddenIds: viewer.hiddenIds, nameFor: (_, shown) => shown }, onlyShown) : undefined),
+    [wallIds, layers, me.data, viewer.hiddenIds, onlyShown],
+  );
   const capture = useMemo((): CaptureContext | undefined => {
     if (!payload) return undefined;
     const names = new Map(payload.walls.map((w) => [w.id, w.name]));
@@ -698,7 +718,7 @@ export function MapScreen() {
       <div ref={mapRef} data-loadin={intro === 'wait' ? 'pending' : undefined} className="relative h-full overflow-hidden">
         {/* On phones the sheet is modal: the map and its controls behind it are inert. */}
         {/* On the Log screen a wide screen's map stops at the list's side panel. */}
-        <div ref={mapFirst ? regionRef : undefined} data-map-region className={`absolute inset-0 ${logging ? 'lg:right-[440px]' : ''}`} inert={Boolean(wall) && !wide && !logging}>
+        <div ref={mapFirst ? regionRef : undefined} data-map-region className={`absolute inset-0 ${mapFirst ? 'will-change-transform ' : ''}${logging ? 'lg:right-[440px]' : ''}`} inert={Boolean(wall) && !wide && !logging}>
         <GymMap
           key={payload.gym.slug}
           payload={payload}
@@ -729,7 +749,7 @@ export function MapScreen() {
             mapFirst
               ? (o) => {
                   lastOverlay.current = o;
-                  return <MapFirstLayer payload={payload} overlay={o} rows={view === 'individual'} focus={focusZone} selected={selected} hot={holdMenu.hotClimbId} sent={sentOnMap} flashed={sent.flashed} shown={shown} off={Boolean(tick || payoff)} layer={mapLayers.layer} popularity={mapLayers.popularity} friends={mapLayers.friends} projects={mapLayers.projects} />;
+                  return <MapFirstLayer payload={payload} overlay={o} rows={view === 'individual'} focus={focusZone} selected={selected} hot={holdMenu.hotClimbId} sent={sentOnMap} flashed={sent.flashed} shown={shown} off={Boolean(tick || payoff)} onLook={setLooking} layer={mapLayers.layer} popularity={mapLayers.popularity} friends={mapLayers.friends} projects={mapLayers.projects} />;
                 }
               : undefined
           }
@@ -740,6 +760,7 @@ export function MapScreen() {
           crop={mapFirst ? MAP_FIRST_CROP : undefined}
           quiet={mapFirst}
           zoneTops={mapFirst}
+          topInks={topInks}
           api={mapApi}
           onMoving={mapFirst ? onMoving : undefined}
           onZoom={mapFirst ? zoomTo : undefined}
@@ -795,12 +816,29 @@ export function MapScreen() {
         {/* A focused climb: a tap anywhere on the map above the sheet lets go of it (the map itself is inert under a phone's sheet). */}
         {wall && picked && !wide && <button type="button" data-focus-off aria-label="Let go of the climb" onClick={() => setPicked(null)} className="absolute inset-0 cursor-default" />}
         {/* The petal menu floats over an open sheet (z-45: above sheets' 40, under glass menus' 50), its veil dimming
-            the sheet too; the log bar stays at the sheets' level. Both layers cover the same box. */}
+            the sheet too. Map-first, the log is over a sheet as well (z-42), so Undo can be reached; the old design's bar
+            stays at the sheets' level. Both layers cover the same box. */}
         <div ref={layerRef} data-hold-layer className="pointer-events-none absolute inset-0 z-[45]">
           <PetalMenu menu={holdMenu.menu} hover={holdMenu.hover} />
         </div>
-        <div data-log-layer className="pointer-events-none absolute inset-0 z-40">
-          <LogBar bar={mapLog.bar} onUndo={mapLog.undo} onDetails={() => void openDetails()} mapFirst={mapFirst} onGone={() => setBarUp(false)} onSize={setBarHeight} />
+        <div data-log-layer className={`pointer-events-none absolute inset-0 ${mapFirst ? 'z-[42]' : 'z-40'}`}>
+          {!mapFirst ? (
+            <LogBar bar={mapLog.bar} onUndo={mapLog.undo} onDetails={() => void openDetails()} />
+          ) : (
+            (barUp || mapLog.bar) && (
+              <LogDock
+                bar={mapLog.bar}
+                calm={calm && !selected && !zonesOpen && !logging}
+                rows={dockRows}
+                layer={mapLayers.layer}
+                onUndo={mapLog.undo}
+                onDetails={() => void openDetails()}
+                onDismiss={mapLog.dismiss}
+                onUp={setBarUp}
+                onSize={setBarHeight}
+              />
+            )
+          )}
         </div>
         {mapCapture && me.data && <MapCapture run={mapCapture} payload={payload} gymName={info.name} me={me.data.id} onDone={() => setMapCapture(null)} />}
         {logging && (
@@ -912,6 +950,9 @@ export function MapScreen() {
     );
   }
 
+  const lookingAt = looking ? payload?.walls.find((w) => w.id === looking) : undefined;
+  const place = lookingAt && payload && { id: lookingAt.id, name: lookingAt.name, detail: zoneDetail(payload.climbs.filter((c) => c.wallId === lookingAt.id && graded(c)).length, lookingAt.setStatus === 'stripped', lookingAt.beingSet), score: wallIds ? wallScore(layers.find((l) => l.unitKind === 'wall' && l.unit === lookingAt.id), eyes) : [] };
+
   if (mapFirst)
     return (
       <div data-map-root className="flex min-h-0 flex-1 flex-col">
@@ -919,23 +960,26 @@ export function MapScreen() {
         <div className="relative min-h-0 flex-1">
           {body}
           {/* Dims the map while a menu or sheet is up (useBackdropDepth); under the controls, above the map. */}
-          <div ref={dimRef} data-depth-dim aria-hidden="true" className="pointer-events-none absolute inset-0 z-[25] bg-black opacity-0" />
+          <div ref={dimRef} data-depth-dim aria-hidden="true" className="pointer-events-none absolute inset-0 z-[25] bg-black opacity-0 will-change-[opacity]" />
+          {held && live.lastUpdate > 0 && !selected && !zonesOpen && !logging && <TerritoryBar shares={held} show={calm && !away} picked={onlyShown} onPick={setOnlyOf} />}
           {!selected && !zonesOpen && !logging && (
             <MapFirstHud
               calm={calm}
               away={away}
               barUp={barUp || mapLog.bar !== null}
+              barOn={mapLog.bar !== null}
               barHeight={barHeight}
               onHome={goHome}
               onTurn={(dir) => mapApi.current?.turn(dir)}
-              rows={layerRows(Boolean(me.data), mapLayers, sentOnMap?.size ?? 0)}
+              rows={dockRows}
               layer={mapLayers.layer}
-              onLayer={mapLayers.setLayer}
+              onLayer={(l) => { setOnlyOf(null); mapLayers.setLayer(l); }}
               onMenu={mapLayers.menuOpened}
+              place={place && { ...place, onOpen: (anchor) => setZoneAsk({ wallId: place.id, anchor }) }}
             />
           )}
           {/* Every destination opens here as a glass sheet over the map, picked by the address (mapfirst/README.md). */}
-          <SheetHost onWall={tapWall} />
+          <SheetHost onWall={tapWall} ask={zoneAsk} sentHere={mapLog.localSent} />
         </div>
       </div>
     );

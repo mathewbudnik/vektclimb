@@ -2,7 +2,8 @@ import { Link, Navigate } from '@tanstack/react-router';
 import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { BrandMark } from '../design/BrandMark';
-import { pressScale, SPRING_BACK, SPRING_IN, usePress } from '../design/press';
+import { HOUSE_CURVE, POP_CURVE } from '../design/curves';
+import { pressScale, usePress } from '../design/press';
 import { writeWelcomed } from '../gym/storage';
 import { mapFirstOn } from '../map/mapFirst';
 import { useMe } from '../session';
@@ -19,7 +20,7 @@ function usePressMotion() {
   const reduced = useReducedMotion() ?? false;
   return {
     p,
-    motion: { 'data-pressed': p.state !== 'up' || undefined, animate: { scale: pressScale(p.state, reduced) }, transition: p.state === 'up' ? SPRING_BACK : SPRING_IN, ...p.handlers },
+    motion: { 'data-pressed': p.state !== 'up' || undefined, animate: { scale: pressScale(p.state, reduced) }, transition: p.state === 'up' ? POP_CURVE : HOUSE_CURVE, ...p.handlers },
   };
 }
 

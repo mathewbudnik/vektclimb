@@ -31,7 +31,7 @@ export function useClimbTap(): (wallId: string, climbId: string) => void {
   return useCallback((_wallId: string, climbId: string) => openClimb(router, climbId), [router]);
 }
 
-function RouteSheet({ route, onClose, onOpenClimb, onWall }: { route: SheetRoute; onClose: () => void; onOpenClimb: (climbId: string) => void; onWall?: (wallId: string) => void }) {
+function RouteSheet({ route, sentHere, onClose, onOpenClimb, onWall }: { route: SheetRoute; sentHere?: ReadonlySet<string>; onClose: () => void; onOpenClimb: (climbId: string) => void; onWall?: (wallId: string) => void }) {
   switch (route.kind) {
     case 'you':
       return <YouSheet onClose={onClose} />;
@@ -46,7 +46,7 @@ function RouteSheet({ route, onClose, onOpenClimb, onWall }: { route: SheetRoute
     case 'settings':
       return <SettingsSheet onClose={onClose} />;
     case 'climb':
-      return <ClimbSheet climbId={route.climbId} onClose={onClose} onOpenClimb={onOpenClimb} />;
+      return <ClimbSheet climbId={route.climbId} sentHere={sentHere} onClose={onClose} onOpenClimb={onOpenClimb} />;
     case 'session':
       return <SessionSheet sessionId={route.sessionId} onClose={onClose} />;
     case 'gym':
@@ -54,7 +54,10 @@ function RouteSheet({ route, onClose, onOpenClimb, onWall }: { route: SheetRoute
   }
 }
 
-export function SheetHost({ onWall }: { onWall?: (wallId: string) => void }) {
+export type ZoneAsk = { wallId: string; anchor: DOMRect };
+
+/** `ask`: a zone card asked for by the button at the top (the wall being looked at); a new object opens it. `sentHere`: for the climb sheet. */
+export function SheetHost({ onWall, ask = null, sentHere }: { onWall?: (wallId: string) => void; ask?: ZoneAsk | null; sentHere?: ReadonlySet<string> }) {
   const router = useRouter();
   const { slug } = useGym();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -85,7 +88,10 @@ export function SheetHost({ onWall }: { onWall?: (wallId: string) => void }) {
     else void router.navigate({ to: '/', replace: true });
   }, [router]);
 
-  const [zone, setZone] = useState<{ wallId: string; anchor: DOMRect } | null>(null);
+  const [zone, setZone] = useState<ZoneAsk | null>(null);
+  useEffect(() => {
+    if (ask) setZone(ask);
+  }, [ask]);
   useZoneHold(useCallback((wallId: string, anchor: DOMRect) => setZone({ wallId, anchor }), []));
   const closeZone = useCallback(() => setZone(null), []);
   // The card gets a history entry of its own at the same address: Back closes it, and closing it by hand takes the entry off.
@@ -127,7 +133,7 @@ export function SheetHost({ onWall }: { onWall?: (wallId: string) => void }) {
           <Suspense key={sheetKey(route)} fallback={null}>
             {/* No box of its own (the sheet is fixed to the screen): it marks the sheets the host may close on a drag. */}
             <div data-sheet-host={route.kind} className="contents">
-              <RouteSheet route={route} onClose={close} onOpenClimb={toClimb} onWall={onWall && route.kind === 'gym' && route.slug === slug ? toWall : undefined} />
+              <RouteSheet route={route} sentHere={sentHere} onClose={close} onOpenClimb={toClimb} onWall={onWall && route.kind === 'gym' && route.slug === slug ? toWall : undefined} />
             </div>
           </Suspense>
         )}

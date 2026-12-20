@@ -7,6 +7,7 @@ import type { Env } from '../index';
 import { body, gymOf, requireStaff } from './access';
 import { localDay } from './assignment';
 import { daysBetween } from './days';
+import { wallsWithJobs } from './jobs';
 
 export const climberViewRoutes = new Hono<{ Bindings: Env }>();
 
@@ -91,13 +92,13 @@ export async function hiddenGradeSets(
 }
 
 /**
- * For the climber map: the walls with a set planned for today, the gym's own day. Read from the plan each time and stored
- * nowhere, so "Being set" goes with the plan (published, reset or moved) and with the day.
+ * For the climber map: the walls with a set planned for today, the gym's own day, and those with climbs down for work
+ * under way (jobs.ts). Read each time and stored nowhere, so "Being set" goes with the plan or the work.
  */
 export async function wallsBeingSet(db: D1Database, gymId: string, now: number): Promise<Set<string>> {
   const { results } = await db
     .prepare("SELECT s.wall_id, s.set_date, g.timezone FROM setter_sets s JOIN gyms g ON g.id = s.gym_id WHERE s.gym_id = ? AND s.status = 'pending'")
     .bind(gymId)
     .all<{ wall_id: string; set_date: number; timezone: string }>();
-  return new Set(results.filter((r) => localDay(r.set_date, r.timezone) === localDay(now, r.timezone)).map((r) => r.wall_id));
+  return new Set([...results.filter((r) => localDay(r.set_date, r.timezone) === localDay(now, r.timezone)).map((r) => r.wall_id), ...(await wallsWithJobs(db, gymId))]);
 }

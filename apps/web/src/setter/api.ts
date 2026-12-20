@@ -67,6 +67,7 @@ export const KEYS = {
   me: ['setter', 'me'] as const,
   gym: (slug: string) => ['setter', 'gym', slug] as const,
   day: (slug: string, date: string) => ['setter', 'day', slug, date] as const,
+  jobs: (slug: string) => ['setter', 'jobs', slug] as const,
   resets: (slug: string) => ['setter', 'resets', slug] as const,
   due: (slug: string) => ['setter', 'due', slug] as const,
   floor: (slug: string) => ['setter', 'floor', slug] as const,

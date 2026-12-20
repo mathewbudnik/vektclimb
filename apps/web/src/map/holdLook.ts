@@ -4,13 +4,16 @@
 type LCH = [number, number, number];
 export type Family = 'red' | 'salmon' | 'orange' | 'yellow' | 'green' | 'teal' | 'blue' | 'purple' | 'pink' | 'black' | 'grey' | 'white';
 
-/** [L, C, H°] in OKLCH: one shared mid lightness (0.66 to 0.74, yellow higher), chroma about 70% of each hue's room. */
+/**
+ * [L, C, H°] in OKLCH: one shared mid lightness (0.66 to 0.74, yellow higher), chroma about 70% of each hue's room. Red, orange,
+ * yellow and green are the owner's pick of 2026-12-19 ("Lime"): yellow and orange, and yellow and green, read apart at a glance.
+ */
 const RICH: Record<Family, LCH> = {
-  red: [0.67, 0.15, 30],
+  red: [0.645, 0.17, 25],
   salmon: [0.79, 0.09, 40],
-  orange: [0.74, 0.14, 60],
-  yellow: [0.83, 0.14, 86],
-  green: [0.68, 0.13, 150],
+  orange: [0.75, 0.16, 56],
+  yellow: [0.89, 0.165, 109],
+  green: [0.62, 0.13, 156],
   teal: [0.74, 0.1, 195],
   blue: [0.66, 0.14, 258],
   purple: [0.55, 0.15, 312],

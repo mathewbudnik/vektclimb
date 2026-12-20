@@ -7,6 +7,7 @@
 import { motion } from 'motion/react';
 import { useState, type ReactNode } from 'react';
 import { levelBounds, levelOf, levelProgress } from '@vekt/shared';
+import { POP_CURVE } from '../design/curves';
 import type { MiniFrame } from '../helix/MiniHelix';
 import { CountUp } from './TickRows';
 
@@ -186,7 +187,7 @@ export function SendGauge({
               data-tick-levelup=""
               initial={pop ? { opacity: 0, scale: 0.6, rotate: -8 } : false}
               animate={{ opacity: 1, scale: 1, rotate: -4 }}
-              transition={{ type: 'spring', stiffness: 520, damping: 22 }}
+              transition={POP_CURVE}
               className="absolute top-1 left-1 px-2.5 py-1.5 text-[12px] font-semibold tracking-[0.14em] text-[#171326] uppercase"
               style={{ background: SPARK, clipPath: 'polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px)' }}
             >

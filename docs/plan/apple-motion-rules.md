@@ -30,7 +30,7 @@ Measured headless at 390 x 844 and 1280 x 800 before any change.
 
 ## One shared piece per rule
 
-1. **Interruptible spring, `design/interruptible.ts`.** `SpringTrack`: the house spring (k 200, c 26) solved exactly,
+1. **Interruptible spring, `design/interruptible.ts`.** `SpringTrack`: the house spring (k 350, c 34 since 2026-12-19; it was k 200, c 26) solved exactly,
    so a new target starts from where it is; nothing jumps and nothing finishes first. A target behind it (a close
    while it opens) drops its speed so it heads back at once; a finger's release gives its own speed.
    `springTo(value, to, { velocity, clamp })` drives a motion value with it (a second call retargets the running one;
@@ -73,7 +73,25 @@ Measured headless at 390 x 844 and 1280 x 800 before any change.
 - Rule 3: the petal menu now floats over an open sheet (z 45, above sheets' 40, under glass menus' 50) and its veil
   dims and blurs the sheet with the map, like an iOS context menu. No push-back while it is open: the grade core sits on
   the held chip, and scaling the map would slide the chip out from under it.
-- Not done: the log bar's exit is still a tween; the thresholds need a real thumb on a phone.
+- Not done: the thresholds need a real thumb on a phone.
+
+## The log bar (2026-12-19)
+
+The owner picked "the dock" from four clickable options (today, a flickable bar, the dock, from the climb). On the
+map-first map there is no separate bar any more: Map layers stretches into "Sent V4" and You turns into Undo, then both
+turn back (`map/hold/LogDock.tsx`; the dock's faces are shared in `map/dockFaces.tsx`).
+
+- Rule 1: widths, height and the cross-fade are springs, so a log made while it turns back turns it round from there.
+  The compositor plays them (`usePaintAll`): each pill is laid out at the width it is heading for and scaled back to the
+  one it has, its words scaled the other way. Only a change of height, when new words need another line, is the page's.
+- Rule 2: a flick or a 50 px drag down puts it away. That keeps the send and gives up Undo. A nudge springs back.
+- With a sheet open or the map moving there is no dock to grow from, so it rises from the foot of the screen.
+  Over an open sheet it sits in that same place, above the sheet (z 42, under the petal menu's 45), so Undo can be
+  reached. Owner's pick, 2026-12-19, over the sheet's top edge and the top of the screen. It covers whatever is
+  at the sheet's foot while it shows (about 10 s): the climb sheet's Comments row at half height, the lower edge of Log a
+  send and Project at its smallest. A flick down clears it.
+- The dot is the climb's own colour, as its mark is on the map (`map/holdLook.ts`; owner, 2026-12-19). A failed send's is red.
+- The old design keeps its bar (`map/hold/LogBar.tsx`). Not tried with a real thumb on a phone.
 
 ## Check
 

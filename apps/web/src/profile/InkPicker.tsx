@@ -1,12 +1,12 @@
-// An ink picker: your own (the colour other climbers see you in on the map's Individual view) or your crew's
-// (its sections on the Crew Map). You always see yourself, and your crew, in indigo.
+// An ink picker: your own (the top of every wall you hold, on the map's Territory layer) or your crew's
+// (its sections on the Crew Map, where you always see yourself, and your crew, in indigo).
 import { useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { INKS, type InkId } from '@vekt/shared';
 import { useRef, useState } from 'react';
 import { ME_KEY } from '../session';
 import { postInk } from './api';
 
-const OWN_NOTE = 'This is how other climbers see you on the map. You always see yourself in indigo.';
+const OWN_NOTE = 'Walls you hold take this colour when Territory is on.';
 
 type Props = {
   current: InkId;

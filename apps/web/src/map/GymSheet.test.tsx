@@ -85,7 +85,7 @@ describe('GymSheet words', () => {
   it("a rival crew's standing row uses its crew ink, not vermilion", () => {
     const html = render('r1', 'crew');
     const row = /<li[^>]*data-standing-row="cA"[^>]*>/.exec(html)![0];
-    expect(row).toContain('data-ink="#FF6C2F"'); // Granite's orange
+    expect(row).toContain('data-ink="#FF8A2B"'); // Granite's orange
     expect(row.toLowerCase()).not.toContain('vermilion');
     expect(row).not.toContain('F15060');
     expect(/<li[^>]*data-standing-row="cMine"[^>]*>/.exec(html)![0]).toContain('data-ink="#6F00FF"');

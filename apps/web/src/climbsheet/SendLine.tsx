@@ -2,6 +2,7 @@
 // LogBar wording, map/hold/LogBar.tsx), what the server said once it answers, or a note (sign in first, link copied).
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect } from 'react';
+import { HOUSE_CURVE } from '../design/curves';
 import { GlassTile } from '../design/sheetKit';
 import type { Bar } from '../map/hold/useMapLog';
 import { OnboardingPill } from './pages';
@@ -54,7 +55,7 @@ export function SendLine({ bar, note, climbId, onUndo, onDismiss }: { bar: Bar |
           initial={still ? { opacity: 0 } : { opacity: 0, y: -6 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, transition: { duration: 0.12 } }}
-          transition={{ type: 'spring', stiffness: 520, damping: 40 }}
+          transition={HOUSE_CURVE}
         >
           <div className="min-w-0 flex-1 py-1">
             <b className="block text-[15px] leading-tight font-semibold">{line.title}</b>

@@ -22,6 +22,12 @@ export function namesOf(names: string[]): string {
 
 /** The one question before a reset: what goes back up, what is removed and who is told, with the real numbers. */
 export function resetAsk(walls: ResetWall[]): string {
+  const { ask, says, back } = resetWords(walls);
+  return [ask, says, ...(back ? ['Climbers keep their sends. XP paid when the old climbs came down is taken back, and paid when the set really ends.'] : [])].join('\n\n');
+}
+
+/** The same, in its parts: the question, what happens, and whether climbs go back up. */
+export function resetWords(walls: ResetWall[]): { ask: string; says: string; back: boolean } {
   const sum = (of: (w: ResetWall) => number) => walls.reduce((n, w) => n + of(w), 0);
   const all = namesOf(walls.map((w) => w.name));
   const planned = walls.some((w) => w.setId);
@@ -45,11 +51,7 @@ export function resetAsk(walls: ResetWall[]): string {
   }
   if (holders.length) says.push(`${listed(holders)} ${holders.length === 1 ? 'is' : 'are'} told.`);
   if (walls.some((w) => w.inPlastic)) says.push('The plan was already sent to Plastic, and that copy stays there.');
-  return [
-    planned ? `Reset the plan for ${all}?` : `Put the old climbs back on ${all}?`,
-    says.join(' '),
-    ...(back.length ? ['Climbers keep their sends. XP paid when the old climbs came down is taken back, and paid when the set really ends.'] : []),
-  ].join('\n\n');
+  return { ask: planned ? `Reset the plan for ${all}?` : `Put the old climbs back on ${all}?`, says: says.join(' '), back: back.length > 0 };
 }
 
 /** Why the caller can't reset these walls (the worker's rule: dropping what others hold, or putting climbs back, is a head setter's). */
@@ -93,6 +95,28 @@ export function useResetPlan(slug: string, date: string, today: string | undefin
   const { data } = useQuery({ ...read, retry: false, refetchInterval: 60_000 });
   const busy = useRef(false);
   const others = leftOver(data ?? [], date, today ?? date);
+  const post = (walls: ResetWall[]) => {
+    const asked: ResetPlan = { walls: walls.map((w) => ({ wallId: w.wallId, setId: w.setId, boulders: w.boulders, sections: w.sections, restoreId: w.restore?.setId ?? null })) };
+    return call('POST', `/gyms/${slug}/plans/reset`, asked);
+  };
+  const reread = () => {
+    void qc.invalidateQueries({ queryKey: ['setter'] });
+    void qc.invalidateQueries({ queryKey: ['gym', slug] });
+  };
+  /** The walls left over, read now, for a screen that asks in its own words (the setting day). */
+  const look = async () => leftOver(await qc.fetchQuery({ ...read, staleTime: 0 }), date, today ?? date);
+  /** Resets exactly the walls the setter was shown: null once done, else why not. */
+  const send = async (walls: ResetWall[]): Promise<string | null> => {
+    try {
+      await post(walls);
+      return null;
+    } catch (e) {
+      if (!(e instanceof SetterError)) console.error(e);
+      return resetRefusal(e);
+    } finally {
+      reread();
+    }
+  };
   /** True once the walls are reset. */
   const reset = async (wallIds: string[]): Promise<boolean> => {
     if (busy.current) return false;
@@ -106,8 +130,7 @@ export function useResetPlan(slug: string, date: string, today: string | undefin
         return false;
       }
       if (!window.confirm(resetAsk(walls))) return false;
-      const asked: ResetPlan = { walls: walls.map((w) => ({ wallId: w.wallId, setId: w.setId, boulders: w.boulders, sections: w.sections, restoreId: w.restore?.setId ?? null })) };
-      await call('POST', `/gyms/${slug}/plans/reset`, asked);
+      await post(walls);
       return true;
     } catch (e) {
       if (!(e instanceof SetterError)) console.error(e);
@@ -115,11 +138,10 @@ export function useResetPlan(slug: string, date: string, today: string | undefin
       return false;
     } finally {
       busy.current = false;
-      void qc.invalidateQueries({ queryKey: ['setter'] });
-      void qc.invalidateQueries({ queryKey: ['gym', slug] });
+      reread();
     }
   };
   /** A pick in a menu of `leftOverRows`. */
   const resetOthers = (id: string) => reset(id === 'reset:all' ? others.map((w) => w.wallId) : [id.slice(6)]);
-  return { others, reset, resetOthers };
+  return { others, reset, resetOthers, look, send };
 }

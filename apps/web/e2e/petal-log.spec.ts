@@ -151,6 +151,38 @@ test.describe('Hold a climb to log it', () => {
     await expect(page.locator(`[data-left-climb][data-climb-id="${id}"]`)).toHaveCount(0);
   });
 
+  test('the petals play on the compositor: plain curves, and nothing blurred again on every frame', async ({ page }) => {
+    await mockApi(page);
+    const { chip } = await openChips(page);
+    // Everything that moves while the menu opens and a petal lights. A linear() curve (a motion `type: 'spring'`) is played
+    // by the page itself on iPhones before iOS 27.3, and a blur inside a petal was redrawn as it grew (60 ms a frame).
+    await page.evaluate(() => {
+      const w = window as unknown as { seen: Set<string>; blurred: number };
+      w.seen = new Set();
+      w.blurred = 0;
+      const look = () => {
+        for (const a of document.getAnimations()) {
+          const el = (a.effect as KeyframeEffect).target;
+          if (el?.closest('[data-petal-menu]')) w.seen.add(String(a.effect!.getTiming().easing).replace(/\(.*/, '()'));
+        }
+        for (const el of document.querySelectorAll('[data-petal] *')) if (getComputedStyle(el).filter.includes('blur')) w.blurred++;
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    await hold(page, chip);
+    await slideTo(page, 'send');
+    const { seen, blurred } = await page.evaluate(() => {
+      const w = window as unknown as { seen: Set<string>; blurred: number };
+      return { seen: [...w.seen], blurred: w.blurred };
+    });
+    expect(seen).toContain('cubic-bezier()');
+    expect(seen).not.toContain('linear()');
+    expect(blurred).toBe(0);
+    await page.mouse.move(5, 5);
+    await page.mouse.up();
+  });
+
   test('Undo inside the window posts nothing and the chip comes back', async ({ page }) => {
     await page.clock.install();
     const { posts } = await mockApi(page);

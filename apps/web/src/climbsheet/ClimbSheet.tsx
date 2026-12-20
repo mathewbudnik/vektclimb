@@ -10,15 +10,16 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isGymSlug, type ClimbComment, type ClimbPage, type GymPayload, type GymSlug } from '@vekt/shared';
 import { useBetaStatus } from '../beta/useBeta';
 import { useClimbComments } from '../climb/useClimbComments';
 import { useClimbPage } from '../climb/useClimbPage';
+import { POP_CURVE } from '../design/curves';
 import { boxOf, GlassMenu, type Box, type GlassMenuItem } from '../design/GlassMenu';
 import { haptic } from '../design/haptics';
 import { RemixIcon } from '../design/remixIcons';
-import { GlassSheet, GlassTile, GradeChip, RatingStars, SHEET_PAGE_SPRING, SheetHeadButton, SheetRow, SheetRows, type Detent } from '../design/sheetKit';
+import { GlassSheet, GlassTile, GradeChip, RatingStars, SheetHeadButton, SheetRow, SheetRows, type Detent } from '../design/sheetKit';
 import { fetchGym, noRetryIfMissing } from '../gym/fetchGym';
 import { useGym } from '../gym/GymContext';
 import { readHeldAll } from '../map/hold/heldSend';
@@ -27,6 +28,7 @@ import { POPULARITY_KEY, usePopularity } from '../map/usePopularity';
 import { useClimbState, useProjectToggle } from '../projects/useClimbState';
 import { SENT_KEY, useSent } from '../sent/useSent';
 import { useMe } from '../session';
+import { StackPage } from '../settings/sheetStack';
 import { climbStats, colourName, gradeText, otherClimbs, setAgo, youStatus } from './climbFacts';
 import { AttemptsPage, BetaPage, CommentStepPage, CommentsPage, ListsPage, OthersPage, ReportPage, type CommentStep } from './pages';
 import { SendLine, type SheetNote } from './SendLine';
@@ -123,7 +125,8 @@ function cameFrom(climbId: string) {
   return last?.to === climbId ? last : undefined;
 }
 
-export function ClimbSheet({ climbId, onClose: close, onOpenClimb }: { climbId: string; onClose: () => void; onOpenClimb?: (climbId: string) => void }) {
+/** `sentHere`: climbs sent from the map this visit, which the server may not have yet. */
+export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: { climbId: string; sentHere?: ReadonlySet<string>; onClose: () => void; onOpenClimb?: (climbId: string) => void }) {
   // The address's #rate (the map's "Add details" after a flick): the sheet opens on Your take, at full height so its
   // rows are in reach, and goes back to half height on Back. A new #rate while the sheet is open pushes the page.
   const rate = useRouterState({ select: (s) => rateEvent(s.location.hash, s.location.state.__TSR_key ?? s.location.state.key) });
@@ -234,10 +237,10 @@ export function ClimbSheet({ climbId, onClose: close, onOpenClimb }: { climbId: 
   const toggleProject = useProjectToggle(gym);
 
   const sentIds = useMemo(() => {
-    const s = new Set(sent.data ?? []);
+    const s = new Set([...(sent.data ?? []), ...(sentHere ?? [])]);
     if (page?.youSent) s.add(page.id);
     return s;
-  }, [sent.data, page?.youSent, page?.id]);
+  }, [sent.data, sentHere, page?.youSent, page?.id]);
   const mapLog = useMapLog({
     gym,
     userId,
@@ -441,7 +444,7 @@ export function ClimbSheet({ climbId, onClose: close, onOpenClimb }: { climbId: 
               className="type-label flex h-[60px] flex-col items-center justify-center gap-1 rounded-[16px]"
               style={{ background: accent, color: ON_ACCENT }}
             >
-              <motion.span key={logLabel} className="grid place-items-center" initial={still ? false : { scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 520, damping: 22 }}>
+              <motion.span key={logLabel} className="grid place-items-center" initial={still ? false : { scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={POP_CURVE}>
                 <RemixIcon name={flashed ? 'flashlight' : 'check'} className="size-[22px]" />
               </motion.span>
               {logLabel}
@@ -514,19 +517,9 @@ export function ClimbSheet({ climbId, onClose: close, onOpenClimb }: { climbId: 
     <>
       <GlassSheet name="climb" detent={detent} setDetent={setDetent} onClose={onClose} header={header} accent={accent}>
         <span ref={probe} aria-hidden className="block h-0" />
-        <AnimatePresence initial={false} mode="wait" custom={nav.dir}>
-          <motion.div
-            key={pageKey}
-            custom={nav.dir}
-            initial={still ? { opacity: 0 } : { opacity: 0, x: 28 * nav.dir }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={still ? { opacity: 0 } : { opacity: 0, x: -28 * nav.dir }}
-            transition={still ? { duration: 0.12 } : SHEET_PAGE_SPRING}
-          >
-            <ScrollTo to={() => scrolls.current.splice(nav.stack.length)[0] ?? 0} />
-            {body}
-          </motion.div>
-        </AnimatePresence>
+        <StackPage id={pageKey} dir={nav.dir} scrollTo={nav.dir === -1 ? scrolls.current[nav.stack.length] : 0}>
+          {body}
+        </StackPage>
       </GlassSheet>
       <AnimatePresence>
         {menu?.kind === 'more' && <GlassMenu key="more" from={menu.from} label="More" groups={signedIn ? MORE : [[MORE[0]![1]!]]} align="right" onPick={onMore} onClose={() => setMenu(null)} dataAttr={{ 'data-climb-menu': 'more' }} />}
@@ -556,18 +549,6 @@ function scrollerOf(el: HTMLElement | null): HTMLElement | null {
     if (y === 'auto' || y === 'scroll') return n;
   }
   return null;
-}
-
-/** Puts the sheet's scroll where the page coming in wants it, as it mounts. */
-function ScrollTo({ to }: { to: () => number }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    const box = scrollerOf(ref.current);
-    if (box) box.scrollTop = to();
-    // only as the page mounts
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  return <span ref={ref} aria-hidden className="block h-0" />;
 }
 
 /** The Comments row's count: the thread's first page, only for a signed-in climber (the server answers no one else). */

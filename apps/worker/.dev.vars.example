@@ -24,8 +24,6 @@ APPLE_TEAM_ID=
 APPLE_KEY_ID=
 APPLE_PRIVATE_KEY=
 APPLE_APP_BUNDLE_ID=
-# The iOS app's Google OAuth client ID; its ID tokens are accepted alongside the web client's. Unset: web client only.
-GOOGLE_IOS_CLIENT_ID=
 # App Review's demo login: this address signs in with this fixed emailed code, and no email is sent. Set them only as
 # worker secrets for review builds, never here. Unset: no such login.
 REVIEW_LOGIN_EMAIL=

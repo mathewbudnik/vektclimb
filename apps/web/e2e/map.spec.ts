@@ -1033,7 +1033,7 @@ test('the Crew Map prints every wall plain; the Individual Map prints each wall 
   await expect(page.locator('[data-ink-a]')).toHaveCount(0); // plain walls: no holder ink on the Crew Map
   await page.getByRole('radio', { name: 'Individual' }).click();
   await expect(wall('Arch')).toHaveAttribute('data-ink-a', '#6F00FF');
-  await expect(wall('Zone 1')).toHaveAttribute('data-ink-a', '#FF48B0'); // a crewmate prints in their own ink, not indigo
+  await expect(wall('Zone 1')).toHaveAttribute('data-ink-a', '#FF4FA3'); // a crewmate prints in their own ink, not indigo
   await expect(wall('Zone 2')).toHaveAttribute('data-ink-a', /^#[0-9A-F]{6}$/i);
   await expect(wall('Portside')).toHaveAttribute('data-ink-b', '#6F00FF'); // contested: both inks
 });
@@ -1597,8 +1597,8 @@ test.describe('individual view', () => {
     await mockMap(page, blendLayers());
     await page.goto('/?view=individual');
     const wall = page.locator(`[data-layer="base"] [data-wall-id="${arch()}"]`);
-    await expect(wall).toHaveAttribute('data-ink-a', '#FF48B0');
-    await expect(wall).toHaveAttribute('data-ink-b', '#FFB511');
+    await expect(wall).toHaveAttribute('data-ink-a', '#FF4FA3');
+    await expect(wall).toHaveAttribute('data-ink-b', '#FFD02E');
     await expect(wall).toHaveAttribute('data-share', '0.60');
     await expect(wall.locator('[mask="url(#ht-dots)"]').first()).toBeAttached();
   });
@@ -1619,7 +1619,7 @@ test.describe('individual view', () => {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
     for (let i = 1; i <= 10; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(i * 0.05) });
     await page.waitForTimeout(100);
-    expect(await face.getAttribute('fill')).toBe('#FF48B0');
+    expect(await face.getAttribute('fill')).toBe('#FF4FA3');
     expect(await face.getAttribute('fill-opacity')).toBe('0.77');
     expect(await face.getAttribute('mask')).toBeNull();
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
@@ -1677,7 +1677,7 @@ test.describe('individual view', () => {
     const p = (await wallHitPoint(page, arch()))!;
     await page.mouse.click(p.x, p.y);
     const lifted = page.locator(`[data-layer="lift"] [data-wall-id="${arch()}"]`);
-    await expect(lifted).toHaveAttribute('data-ink-a', '#FF48B0');
+    await expect(lifted).toHaveAttribute('data-ink-a', '#FF4FA3');
     await expect(lifted.locator('[data-p="ind"]').first()).toHaveAttribute('mask', 'url(#ht-dots)');
   });
 
@@ -1689,7 +1689,7 @@ test.describe('individual view', () => {
     await expect(page.locator('[data-ink-a]')).toHaveCount(0);
     await page.getByRole('radio', { name: 'Individual' }).click();
     await expect(page).toHaveURL(/view=individual/);
-    await expect(page.locator(`[data-layer="base"] [data-wall-id="${arch()}"]`)).toHaveAttribute('data-ink-a', '#FF48B0');
+    await expect(page.locator(`[data-layer="base"] [data-wall-id="${arch()}"]`)).toHaveAttribute('data-ink-a', '#FF4FA3');
     await page.locator('[data-open-key]').click();
     const key = page.locator('[data-map-key] [data-individual-key]');
     await expect(key.getByRole('list', { name: 'Climbers on the map' })).toBeVisible();
@@ -1720,9 +1720,9 @@ test.describe('individual view', () => {
     await mockMap(page, blendLayers());
     await page.goto('/');
     await page.getByRole('radio', { name: 'Individual' }).click();
-    await expect(page.locator(`[data-layer="base"] [data-wall-id="${arch()}"]`)).toHaveAttribute('data-ink-a', '#FF48B0');
+    await expect(page.locator(`[data-layer="base"] [data-wall-id="${arch()}"]`)).toHaveAttribute('data-ink-a', '#FF4FA3');
     await page.goto('/');
-    await expect(page.locator(`[data-layer="base"] [data-wall-id="${arch()}"]`)).toHaveAttribute('data-ink-a', '#FF48B0');
+    await expect(page.locator(`[data-layer="base"] [data-wall-id="${arch()}"]`)).toHaveAttribute('data-ink-a', '#FF4FA3');
     await expect(page.getByRole('radio', { name: 'Individual' })).toHaveAttribute('aria-checked', 'true');
     await page.getByRole('radio', { name: 'Crew' }).click();
     await page.goto('/');
@@ -1758,7 +1758,7 @@ test.describe('individual view', () => {
     await page.routeWebSocket('**/api/gyms/memorial/live', (ws) => ws.close());
     await page.goto('/?gym=memorial&view=individual');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Memorial City');
-    await expect(page.locator(`[data-layer="base"] [data-wall-id="${arch()}"]`)).toHaveAttribute('data-ink-a', '#FF48B0');
+    await expect(page.locator(`[data-layer="base"] [data-wall-id="${arch()}"]`)).toHaveAttribute('data-ink-a', '#FF4FA3');
   });
 
   test('crew view is unchanged', async ({ page }) => {
