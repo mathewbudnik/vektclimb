@@ -34,6 +34,7 @@ export const PRIVACY: LegalDoc = {
       head: 'Who can see what',
       body: [
         'Other players see your display name, the walls you hold and where you rank. Turn off “Show my name to everyone” in Settings, and strangers see “A climber” instead. Your crew still sees your name.',
+        'Other climbers can see which climbs you sent, when, and whether you flashed them, along with your climbing stats, who you follow and who follows you. Turn on “Private account” in Settings, and they see only your name. Mark a session private, and that day’s sends stay hidden.',
         'People you block don’t see you on the social side of VEKT, and you don’t see them.',
         'Nobody sees your email, birth year or reports, except the VEKT operator when handling safety.',
       ],
