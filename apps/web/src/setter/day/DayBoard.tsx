@@ -269,7 +269,7 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
     const q = p && lineOf(line.faces.get(p.wallId)!, p.u, Math.min(1, p.u + 1e-3))[0];
     if (!o || !q) return false;
     const s = screenOf({ view: o.view, angle: o.angle }, [q[0], q[1], 0]);
-    return s[0] < 10 || s[0] > o.size[0] - 10 || s[1] < 90 || s[1] > o.size[1] - 170;
+    return s[0] < 10 || s[0] > o.size[0] - 10 || s[1] < 90 || s[1] > o.size[1] - EDIT;
   };
   const calm = () => (clearTimeout(timer.current), setTakenBy(null), setSel(null), setAsk(null), setAdding(null));
   const openJob = (j: SetterJob, wallId = wallsFor(j)[0]!) => {
@@ -316,7 +316,7 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
         return setTakenBy({ job: jid, i });
       }
       if (!who) return j.state === 'up' ? calm() : claim(j, i);
-      if (sel?.job !== jid || sel.i !== i) return choose(j, i);
+      if (sel?.job !== jid || sel.i !== i) return (choose(j, i), offScreen(j, i) && look(under(j, groupOf(j, i)), true));
       // The same spot again: lets go of a section with nothing in it.
       return j.state === 'open' && j.kind === 'strip' && !groupOf(j, i).some((k) => started(j.spots[k]!)) ? giveUp(j, i, true) : calm();
     }
@@ -710,16 +710,26 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
         </div>
       ),
     };
-  } else if (sel && job && spot)
+  } else if (sel && job && spot) {
+    const mine = groupOf(job, sel.i).filter((k) => heldBy(job, k) === me);
+    const named = colors.find((c) => c.id === spot.colorId)?.name;
+    const todo = spot.grade === null ? (spot.colorId === null ? 'pick a grade and color' : 'pick a grade') : spot.colorId === null ? 'pick a color' : `V${spot.grade}${named ? ` ${named}` : ''}`;
     bar = {
       key: 'boulder',
       node: (
-        <div className="flex flex-col items-center gap-[10px]">
-          <Four job={job} is={groupOf(job, sel.i).filter((k) => heldBy(job, k) === me)} on={sel.i} hexOf={hexOf} pick={(i) => i !== sel.i && (choose(job, i), offScreen(job, i) && look(under(job, groupOf(job, i)), true))} swap={(x, y) => swap(job, x, y)} />
+        <div className="flex flex-col items-center gap-2">
+          {/* Which boulder the rows change, and the way to put it down: always here, at the top of the panel. */}
+          <div data-picking className="flex w-[366px] max-w-[calc(100vw-24px)] items-center justify-between rounded-full pl-4" style={{ background: '#1C1C20' }}>
+            <span data-picking-says className="truncate text-[15px] font-semibold">{`Boulder ${mine.indexOf(sel.i) + 1}: ${todo}`}</span>
+            <button type="button" data-done onClick={calm} className="vekt-press h-[44px] shrink-0 rounded-full px-5 text-[15px] font-semibold" style={{ color: PINK }}>Done</button>
+          </div>
+          <Four job={job} is={mine} on={sel.i} hexOf={hexOf} pick={(i) => i !== sel.i && (choose(job, i), offScreen(job, i) && look(under(job, groupOf(job, i)), true))} swap={(x, y) => swap(job, x, y)} />
           {picker}
+          {job.state === 'open' && publishing(job)}
         </div>
       ),
     };
+  }
   else if (whole) bar = late.jobs[0] ? { key: 'late', node: main(`Open ${nameOf(wallsFor(late.jobs[0])[0]!)}`, () => openJob(late.jobs[0]!)) } : null;
   else if (job && job.state === 'open' && job.kind === 'strip' && !job.who.some(Boolean) && !job.spots.some(started))
     bar = {
@@ -798,7 +808,8 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
         selectedWallId={wall}
         alsoLit={wall ? new Set(climber.walls.map((w) => w.id)) : undefined}
         wallFocus={near}
-        wallInset={desktop ? DESK : PHONE}
+        // A boulder's panel covers more of the foot: the camera keeps the wall clear of it.
+        wallInset={sel || adding ? [...(desktop ? DESK : PHONE).slice(0, 3), EDIT] as typeof PHONE : desktop ? DESK : PHONE}
         cornerTop={12}
         className="h-full"
       />
@@ -851,6 +862,8 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
 const NO_COLORS = new Map<string, SetterColor>();
 const DESK: [number, number, number, number] = [60, 130, 90, 180];
 const PHONE: [number, number, number, number] = [24, 130, 24, 220];
+/** How much of the foot a boulder's panel covers: its name, your four, the grade and color rows, and Publish. */
+const EDIT = 400;
 
 /** The boulders in your hands, as the same tags the wall wears. Tap one to go to it; drag one onto another to swap them. */
 function Four({ job, is, on, hexOf, pick, swap }: { job: SetterJob; is: number[]; on: number; hexOf: Map<string, string>; pick: (i: number) => void; swap: (x: number, y: number) => void }) {

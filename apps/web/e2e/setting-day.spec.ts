@@ -96,7 +96,12 @@ test('a setting day: strip, take a section, set a boulder, publish, take it back
   expect(jobs[0]!.down).toHaveLength(6);
   await page.locator('[data-tap^="n_"]').first().click();
   await expect.poll(() => jobs[0]!.who[0]).toBe('me');
+  // The selected boulder is named, with what it still needs, and Publish stays in view, grey with its reason.
+  const says = page.locator('[data-picking-says]');
+  await expect(says).toHaveText('Boulder 1: pick a grade and color');
+  await expect(page.locator('[data-bar="boulder"] [data-why]')).toHaveText('You have 4 left to set, 2 boulders not claimed yet');
   await page.locator('[data-bar] [aria-label="V3"]').first().click();
+  await expect(says).toHaveText('Boulder 1: pick a color');
   // Grade and color sit together: picking a grade leaves the grades up, with the colors under them.
   await expect(page.locator('[data-bar] [aria-label="V12"]')).toBeVisible();
   await expect(page.locator('[data-bar] [aria-label="Blue"]')).toBeVisible();
@@ -110,6 +115,11 @@ test('a setting day: strip, take a section, set a boulder, publish, take it back
   await expect.poll(() => jobs[0]!.spots[0]!.colorId).toBe('co-red');
   await page.waitForTimeout(400);
   await page.getByLabel('Boulder 1, V3').click();
+  await expect(says).toHaveText('Boulder 1: V3 Red');
+  // Done puts the boulder down: the panel goes, Publish stays.
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.locator('[data-picking]')).toHaveCount(0);
+  await expect(page.locator('[data-bar="publish"]')).toBeVisible();
   await page.getByRole('button', { name: 'Back to the whole gym' }).click();
   await page.waitForTimeout(1500);
   await page.locator(`[data-setter-label="${W}"]`).click();
