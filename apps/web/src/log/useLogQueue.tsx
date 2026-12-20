@@ -10,6 +10,7 @@ import { PROFILE_KEY } from '../profile/useProfile';
 import { PROGRESS_KEY } from '../profile/progress/useProgress';
 import { LEAGUE_KEY } from '../stack/useLeague';
 import { useGym } from '../gym/GymContext';
+import { POPULARITY_KEY } from '../map/usePopularity';
 import { ME_KEY, useMe } from '../session';
 import { SENT_KEY } from '../sent/useSent';
 import { MY_CLIMBS_KEY } from '../projects/useClimbState';
@@ -202,6 +203,7 @@ export function LogQueueProvider({ children, queue = logQueue }: { children: Rea
         qc.invalidateQueries({ queryKey: [MY_CLIMBS_KEY] }); // a send closes the climb's tries and project
         qc.invalidateQueries({ queryKey: PROJECTS_KEY }); // a sent project moves to Sent
         qc.invalidateQueries({ queryKey: WEEKS_KEY }); // the week's sessions and goal, for You and the tick row
+        qc.invalidateQueries({ queryKey: POPULARITY_KEY }); // the climb's sends this week, for its sheet and Traffic
       }
       if (res) publishLate(res.bounties, true);
       if (res && res.accepted.length > 0) {
