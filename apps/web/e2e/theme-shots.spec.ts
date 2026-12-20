@@ -141,7 +141,7 @@ for (const theme of THEMES) {
           // The primary button keeps its indigo and white text.
           const log = sheet.getByRole('button', { name: /^Log \d/ });
           expect(await log.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(255, 79, 163)'); // --indigo, pink since 2026-12-20
-          expect(await log.evaluate((e) => getComputedStyle(e).color)).toBe('rgb(255, 255, 255)');
+          expect(await log.evaluate((e) => getComputedStyle(e).color)).toBe('rgb(26, 11, 61)');
         }
 
         await sheet.getByRole('button', { name: /^Log \d/ }).click();
