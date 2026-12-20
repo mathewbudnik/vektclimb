@@ -189,7 +189,7 @@ export async function publishSet(
   return { published: placed.length, heldBack };
 }
 
-/** Put one setter climb of a current set on the live set, after its last climb. Returns false when the set isn't up. */
+/** Put one setter climb of a current set on the live set, after its last climb. Returns false when the set isn't up, or the climb has no grade or no colour yet. */
 export async function addLiveClimb(env: Env, setterClimbId: string, at: number): Promise<boolean> {
   const db = env.DB;
   const c = await db
@@ -199,7 +199,7 @@ export async function addLiveClimb(env: Env, setterClimbId: string, at: number):
     )
     .bind(setterClimbId)
     .first<ClimbRow & { live_set_id: string | null }>();
-  if (!c?.live_set_id) return false;
+  if (!c?.live_set_id || c.grade === null || c.color_id === null) return false;
   const live = await db.prepare("SELECT id FROM sets WHERE id = ? AND status != 'archived' AND ended_at IS NULL").bind(c.live_set_id).first();
   if (!live) return false;
   const wall = (await wallOf(db, c.wall_id))!;

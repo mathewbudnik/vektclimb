@@ -140,6 +140,21 @@ describe('fill-in and one more climb', () => {
     expect((await mapClimbs()).map((c) => c.grade)).toEqual(['V4', 'V2', 'V7']);
   });
 
+  it('a climb added to the set that is up stays off the map until it has a grade and a colour', async () => {
+    const w = await (await f.call('GET', '/api/setter/walls/w1', undefined, cookie)).json();
+    const add = async (colorId: string | null, grade: number | null) => (await f.call('POST', '/api/setter/climbs', { setId: w.current.id, colorId, grade }, cookie)).json();
+    const bare = await add(null, null);
+    expect(bare.live).toBe(false);
+    expect((await add(purple, null)).live).toBe(false);
+    expect((await add(null, 3)).live).toBe(false);
+    await f.call('POST', `/api/setter/sets/${w.current.id}/fill`, { distribution: [{ colorId: purple, counts: { none: 1, '2': 1 } }] }, cookie);
+    expect((await mapClimbs()).map((c) => c.grade)).toEqual(['V4', 'V2']);
+    // Finished later, it is published on its own, as a climb a publish kept back is.
+    f.db.prepare('update setter_climbs set color_id = ?, grade = 5, status = 5, pin_x = 10, pin_y = 0 where id = ?').run(purple, bare.id);
+    expect((await f.call('POST', `/api/setter/climbs/${bare.id}/publish`, {}, cookie)).status).toBe(200);
+    expect((await mapClimbs()).map((c) => c.grade)).toEqual(['V4', 'V2', 'V5']);
+  });
+
   it('adds to a pending set without touching the map', async () => {
     const p = await (await reset(false)).json();
     await f.call('POST', `/api/setter/sets/${p.id}/fill`, { distribution: [{ colorId: purple, counts: { '2': 1 } }] }, cookie);
