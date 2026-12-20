@@ -224,11 +224,13 @@ describe('a rope wall and a boulder wall on one day', () => {
   let rope: Climb;
   let boulder: Climb;
   beforeEach(async () => {
+    // Silver Street has no ropes; the fixture gym plays Katy, which does.
+    f.db.exec(`update gyms set slug = 'katy' where id = 'sst'`);
     expect((await f.call('PUT', `${API}/walls/w2/rope`, { kind: 'rope', anchorStart: 1, anchorEnd: 8, places: null }, boss.cookie)).status).toBe(200);
     const d = await (
       await f.call(
         'PUT',
-        `${API}/gyms/sst/day/${DATE}`,
+        `${API}/gyms/katy/day/${DATE}`,
         {
           walls: [
             { wallId: 'w1', distribution: [{ colorId: green, counts: { '3': 1 } }] },
