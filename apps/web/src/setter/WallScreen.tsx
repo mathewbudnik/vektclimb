@@ -408,7 +408,8 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
     <Shell gym={{ slug: g.slug, name: g.name, role: g.role }} title={name} back={back} action={actions}>
       {phone && publishable && (
         <BottomAction>
-          <button type="button" className={`${primary} w-full`} disabled={busy} onClick={() => publish()}>
+          {/* Pink once every boulder is finished; until then the swipe's own "Mark complete", just above, is the pink one. */}
+          <button type="button" className={`${finished < pendingClimbs.length ? secondary : primary} w-full`} disabled={busy} onClick={() => publish()}>
             {publishLabel}
           </button>
         </BottomAction>
