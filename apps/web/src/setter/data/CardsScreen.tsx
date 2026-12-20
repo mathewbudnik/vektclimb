@@ -9,10 +9,10 @@ import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from
 import { createPortal } from 'react-dom';
 import type { GymPayload, GymSlug, RealGrades, SetterFloor } from '@vekt/shared';
 import { fetchGym, noRetryIfMissing } from '../../gym/fetchGym';
-import { isNative } from '../../native/platform';
+import { printPage } from '../../native/print';
 import { useSetterFloor, useSetterGym, wallLabel } from '../api';
 import { useRealGrades } from '../apiData';
-import { Btn, Segmented } from '../fields';
+import { Btn } from '../fields';
 import { GymFloorMap } from '../GymFloorMap';
 import { Note, SetterShell } from '../SetterShell';
 import { GRID, PAGE, SIZES, newWalls, pages, shortDate, tagLayout, tagSize, tagsOf, type Measure, type Size, type TagContent } from './tagLayout';
@@ -63,7 +63,7 @@ function Tag({ t, size, style }: { t: TagContent; size: Size; style?: CSSPropert
     <div className="vt-tag" data-tag={t.id} style={style}>
       <img src={qrOf(t.qr)} alt="" className="vt-qr" style={at(l.qr)} />
       {l.lines.map((x) => (
-        <div key={x.kind} style={{ ...at(x), fontSize: `${x.font.size}mm`, fontStretch: `${x.font.stretch}%`, lineHeight: `${x.h}mm`, textAlign: x.align, fontWeight: x.kind === 'wall' ? 700 : 500 }}>
+        <div key={x.kind} style={{ ...at(x), fontSize: `${x.font.size}mm`, fontStretch: `${x.font.stretch}%`, lineHeight: `${x.h}mm`, fontWeight: x.kind === 'wall' ? 700 : 500 }}>
           {x.text}
         </div>
       ))}
@@ -189,25 +189,28 @@ function Picker({ slug, gym, grades, floor, first }: { slug: string; gym: GymPay
               <p data-print-count className="text-[15px] leading-tight font-semibold tabular-nums">
                 {`${count(printed.length, 'tag')}, ${count(sheets.length, 'sheet')}`}
                 <span className="block text-[13px] font-normal text-fg-muted">
-                  {isNative() ? 'Print from vektclimb.com on a computer' : `${count(picked.size, 'wall')}${bare ? `, ${bare} with no grade left out` : ''}`}
+                  {`${size} to a sheet${bare ? `, ${bare} with no grade left out` : ''}`}
                 </span>
               </p>
               <div className="flex items-center gap-2">
-                <Segmented
-                  label="Tags to a sheet"
-                  value={size}
-                  options={SIZES.map((s) => ({ value: s, label: String(s), aria: `${s} to a sheet` }))}
-                  onChange={(s) => {
-                    localStorage.setItem(SIZE_KEY, String(s));
-                    setSize(s);
+                <input
+                  type="range"
+                  aria-label="Tag size"
+                  aria-valuetext={`${size} to a sheet`}
+                  min={0}
+                  max={SIZES.length - 1}
+                  value={SIZES.length - 1 - SIZES.indexOf(size)}
+                  onChange={(e) => {
+                    const next = SIZES[SIZES.length - 1 - Number(e.target.value)]!;
+                    localStorage.setItem(SIZE_KEY, String(next));
+                    setSize(next);
                   }}
+                  className="h-11 min-w-0 flex-1 cursor-pointer accent-[#FF4FA3]"
                 />
                 {open ? <Btn onClick={() => setOpen(false)}>Map</Btn> : null}
-                {!isNative() && (
-                  <Btn kind="fill" disabled={!font || printed.length === 0} onClick={() => window.print()}>
-                    Print
-                  </Btn>
-                )}
+                <Btn kind="fill" disabled={!font || printed.length === 0} onClick={() => printPage('VEKT tags')}>
+                  Print
+                </Btn>
               </div>
             </div>
           </>
