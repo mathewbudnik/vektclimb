@@ -1,5 +1,5 @@
 // Map-first (switch on): the editors that were left on old pills are glass. A new list's fields are the kit's and a
-// circuit's colour is a check list (no pills); putting a list in order uses the kit's card and glass pills; foot rules
+// circuit's color is a check list (no pills); putting a list in order uses the kit's card and glass pills; foot rules
 // and the wall's photo pickers are glass pills; Retire asks with the red glass confirm.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SPRAY_CIRCUIT_COLORS, type SprayWallPage } from '@vekt/shared';
@@ -46,7 +46,7 @@ describe('staff and own-list editors in glass', () => {
   it('a new circuit: the kit’s field, the colour a check list read out as radios, Make list a filled glass pill', () => {
     const h = renderToStaticMarkup(<NewListForm kind="circuit" wallId="w1" onDone={noop} onCancel={noop} />);
     expect(h).toMatch(/<input[^>]*class="h-12 w-full rounded-\[14px\]/);
-    expect(h).toContain('<div role="radiogroup" aria-label="Colour">');
+    expect(h).toContain('<div role="radiogroup" aria-label="Color">');
     expect(h.match(/role="radio"/g)?.length).toBe(SPRAY_CIRCUIT_COLORS.length);
     expect(h).toContain(`data-row="colour-${SPRAY_CIRCUIT_COLORS[0]}"`);
     expect(h).toMatch(/<button type="submit" disabled="" class="vekt-glass[^"]*vekt-glass-fill">Make list<\/button>/);

@@ -9,7 +9,7 @@ export function Swatch({ color, small = false }: { color: Paint | undefined; sma
     <span
       className={`inline-block shrink-0 rounded-full border border-hair-strong ${small ? 'size-3.5' : 'size-5'}`}
       style={{ background: color ? holdFill(color) : 'transparent', boxShadow: blackEdge(color?.hex) }}
-      aria-label={color?.name ?? 'No colour'}
+      aria-label={color?.name ?? 'No color'}
       role="img"
     />
   );
@@ -78,7 +78,7 @@ export function GradeDot({ color, grade, kind = 'boulder', size = 'sm' }: { colo
       style={a ? { background, color: a.color, boxShadow: `inset 0 0 0 1px ${a.edge}` } : undefined}
     >
       <span aria-hidden="true">{short}</span>
-      <span className="sr-only">{`${color?.name ?? 'No colour'} ${label}`}</span>
+      <span className="sr-only">{`${color?.name ?? 'No color'} ${label}`}</span>
     </span>
   );
 }

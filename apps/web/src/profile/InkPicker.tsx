@@ -6,7 +6,7 @@ import { useRef, useState } from 'react';
 import { ME_KEY } from '../session';
 import { postInk } from './api';
 
-const OWN_NOTE = 'Walls you hold take this colour when Territory is on.';
+const OWN_NOTE = 'Walls you hold take this color when Territory is on.';
 
 type Props = {
   current: InkId;

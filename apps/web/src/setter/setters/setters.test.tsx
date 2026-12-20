@@ -61,7 +61,7 @@ describe('SetterCard', () => {
     expect(html).toMatch(/>4<\/dd><dt[^>]*>Boulders</);
     expect(html).toMatch(/>V4<\/dd><dt[^>]*>Most-set grade</);
     expect(html).toContain('Red</span></dd>');
-    expect(html).toContain('Climbs per grade, split by hold colour: V2 1, V4 3');
+    expect(html).toContain('Climbs per grade, split by hold color: V2 1, V4 3');
     expect(html).toContain('data-gems="2"');
     expect(html).toContain('title="Red: 2"');
     expect(html).not.toContain('No longer on the team');

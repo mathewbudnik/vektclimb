@@ -33,7 +33,7 @@ export function SlotChip({ climb, color, warned, highlighted, onClick, kind = 'b
         {finished && <span className="text-[13px] font-semibold" role="img" aria-label="Complete">✓</span>}
         {warned && <span className="text-[15px] font-semibold text-ink-vermilion-text" role="img" aria-label="Has a warning">!</span>}
       </span>
-      <span className="w-full truncate text-[12px] text-fg-muted">{[color?.name.toLowerCase() ?? 'no colour', style && tagName(tags, style)].filter(Boolean).join(' · ')}</span>
+      <span className="w-full truncate text-[12px] text-fg-muted">{[color?.name.toLowerCase() ?? 'no color', style && tagName(tags, style)].filter(Boolean).join(' · ')}</span>
     </>
   );
   const base = `flex min-h-12 min-w-0 flex-col items-start justify-center rounded-[10px] bg-white/[0.08] px-2 py-1 text-left ${ring}`;

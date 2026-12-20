@@ -372,9 +372,7 @@ export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: {
   ) : (
     <div className="flex items-start gap-3 px-5 pt-3 pb-1">
       {came?.to === climbId && (
-        <div className="pt-1">
-          <SheetHeadButton name="back" icon="arrowLeftS" label="Back" onTap={goBack} />
-        </div>
+        <SheetHeadButton name="back" icon="arrowLeftS" label="Back" onTap={goBack} />
       )}
       <div className="min-w-0 flex-1">
         <h2 className="type-title">
@@ -396,7 +394,7 @@ export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: {
           </p>
         )}
       </div>
-      <div className="flex gap-2 pt-1">
+      <div className="flex gap-2">
         {facts && <SheetHeadButton name="more" icon="dotsThree" label="More" onTap={(el) => setMenu({ kind: 'more', from: boxOf(el) })} onHold={(el) => setMenu({ kind: 'more', from: boxOf(el) })} forced={menu?.kind === 'more' ? 'down' : undefined} />}
         <SheetHeadButton name="close" icon="close" label="Close" onTap={onClose} />
       </div>

@@ -3,7 +3,7 @@
 // tags to a sheet, and Print. What is up comes from the climber map's own read, so it is right whether the gym's climbs
 // come from VEKT or from Plastic; the grades are staff's own read, for a gym that hides them on new sets. The tag itself is tagLayout.ts.
 import { useQuery } from '@tanstack/react-query';
-import { useParams, useSearch } from '@tanstack/react-router';
+import { useParams, useRouterState, useSearch } from '@tanstack/react-router';
 import qrcode from 'qrcode-generator';
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -240,12 +240,14 @@ export function CardsScreen() {
   const gym = useQuery({ queryKey: ['gym', slug], queryFn: () => fetchGym(slug as GymSlug), retry: noRetryIfMissing });
   const grades = useRealGrades(slug);
   const title = 'Print tags';
+  // Opened from a wall's ⋮, Back returns to that wall.
+  const from = useRouterState({ select: (r) => r.location.state.from });
   if (info.isError) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
   const shell = info.data && { slug: info.data.slug, name: info.data.name, role: info.data.role };
   if (floor.isError || gym.isError || grades.isError) return <SetterShell gym={shell} title={title}><Note>The map didn’t load. Reload and try again.</Note></SetterShell>;
   if (!shell || !floor.data || !gym.data || !grades.data) return <SetterShell gym={shell} title={title}><Note>Loading…</Note></SetterShell>;
   return (
-    <SetterShell gym={shell} title={title} bare back={{ to: `/setter/${slug}`, search: { view: 'list' }, label: 'Back' }}>
+    <SetterShell gym={shell} title={title} bare back={from ? { to: from, label: 'Back to the wall' } : { to: `/setter/${slug}`, search: { view: 'list' }, label: 'Back' }}>
       <Picker slug={slug} gym={gym.data} grades={grades.data} floor={floor.data} first={gym.data.walls.some((w) => w.id === wall) ? wall : undefined} />
     </SetterShell>
   );

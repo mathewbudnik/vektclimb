@@ -11,7 +11,9 @@ import { moved } from '../apiAdmin';
 import { DATA_KEYS, saveGymMenu, useGymMenu } from '../apiData';
 import { GlassButton } from '../../design/GlassButton';
 import { RemixIcon } from '../../design/remixIcons';
-import { Btn, Rows, Segmented, caption, input } from '../fields';
+import { Btn, Rows, Segmented, input } from '../fields';
+import { BottomAction } from '../../design/foot';
+import { AddButton, HeadAction } from '../frame';
 import { Note, SetterShell } from '../SetterShell';
 import { Sheet } from '../Sheet';
 
@@ -183,16 +185,17 @@ export function GymMenuForm({ slug, start }: { slug: string; start: GymMenu }) {
           />
         );
       })()}
-      {adding ? (
-        <div className="flex flex-col gap-2">
-          <p className={`px-1 ${caption}`}>Add which item?</p>
+      <HeadAction>
+        <AddButton label="Add an item" disabled={items.length >= MAX_ITEMS} onClick={() => setAdding(true)} />
+      </HeadAction>
+      {adding && (
+        <Sheet label="Add an item" onClose={() => setAdding(false)}>
+          <h2>Add an item</h2>
           <Rows name="Kind of item">
             {MENU_KINDS.map((k) => (
               <SheetRow
                 key={k.kind}
                 title={k.title}
-                chevron={false}
-                leading={<RemixIcon name="add" className="size-5 text-[#C9C8CE]" />}
                 onTap={() => {
                   const it = newItem(k.kind);
                   edit([...items, it]);
@@ -202,16 +205,13 @@ export function GymMenuForm({ slug, start }: { slug: string; start: GymMenu }) {
               />
             ))}
           </Rows>
-        </div>
-      ) : (
-        <Btn className="self-start" disabled={items.length >= MAX_ITEMS} onClick={() => setAdding(true)}>
-          <RemixIcon name="add" className="size-5" />
-          Add an item
-        </Btn>
+        </Sheet>
       )}
-      <Btn kind="fill" className="self-start" disabled={busy || !dirty || !valid} onClick={submit}>
-        Save
-      </Btn>
+      <BottomAction>
+        <Btn kind="fill" className="w-full" disabled={busy || !dirty || !valid} onClick={submit}>
+          Save menu
+        </Btn>
+      </BottomAction>
       {!valid && <p className="text-[14px] text-fg-muted">Every item needs a title, and each link needs a full https:// address.</p>}
       {note && (
         <p className={`text-[15px] ${note.ok ? 'text-fg-muted' : 'text-ink-vermilion-text'}`} role={note.ok ? 'status' : 'alert'}>

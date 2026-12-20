@@ -115,7 +115,7 @@ function SetterCard({ s, tags }: { s: SetterReportSettersPlus['setters'][number]
           ) : (
             <p className="text-[17px] text-fg-muted">none</p>
           )}
-          <p className="text-[13px] text-fg-muted">most-set colour</p>
+          <p className="text-[13px] text-fg-muted">most-set color</p>
         </div>
       </div>
       <SpreadChart planned={s.grades} compact />
@@ -231,7 +231,7 @@ function SpreadTab({ slug, colors: gymColors }: { slug: string; colors: SetterCo
         <SpreadChart planned={r.grades} expected={expectedOf(r.targets, r.grades)} />
         <GapLines targets={r.targets} planned={r.grades} />
       </Section>
-      <Section title="By colour">
+      <Section title="By color">
         <ul className="grid grid-cols-2 gap-x-6 sm:grid-cols-3 lg:grid-cols-4">
           {colors.map((c) => (
             <li key={c.colorId ?? 'none'} className="flex min-h-11 items-center gap-2 border-b border-hair text-[15px]">
@@ -310,7 +310,7 @@ function ClimbRow({ slug, c, colors }: { slug: string; c: ReportClimbRow; colors
       <td className={cell}>
         <span className="flex items-center gap-2">
           <Swatch color={paintOf(colors, { colorId: c.colorId, name: c.colorName, hex: c.hex, hex2: c.hex2 })} />
-          <span>{c.colorName?.toLowerCase() ?? 'no colour'}</span>
+          <span>{c.colorName?.toLowerCase() ?? 'no color'}</span>
           <span className="font-semibold">{gradeLabel(c.grade)}</span>
         </span>
       </td>
@@ -440,7 +440,7 @@ export function ReportsScreen() {
   if (!gym.data) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
   const shell = { slug: gym.data.slug, name: gym.data.name, role: gym.data.role };
   return (
-    <SetterShell gym={shell} title={title}>
+    <SetterShell gym={shell} title={title} back={{ to: `/setter/${slug}`, label: 'Back to the gym' }}>
       <div className="flex min-w-0 flex-col gap-5 px-4 py-5 lg:max-w-[1100px] lg:px-8">
         <nav className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-wrap lg:px-0" aria-label="Reports">
           {tabs.map((t) => (

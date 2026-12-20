@@ -28,22 +28,17 @@ const withGym = (gym: Partial<SetterGym> | null, el: ReactNode) => {
 
 describe('wall header actions', () => {
   it('shows nothing until the gym is known, or while Plastic runs it', () => {
-    expect(withGym(null, <WallHeaderActions slug="sst" role="admin" wall={wall} set={set('current')} refresh={noop} />)).toBe('');
-    expect(withGym({ runByVekt: false }, <WallHeaderActions slug="sst" role="admin" wall={wall} set={set('current')} refresh={noop} />)).toBe('');
+    expect(withGym(null, <WallHeaderActions slug="sst" wall={wall} set={set('current')} refresh={noop} />)).toBe('');
+    expect(withGym({ runByVekt: false }, <WallHeaderActions slug="sst" wall={wall} set={set('current')} refresh={noop} />)).toBe('');
   });
 
-  it('a setter sees Add one climb and no delete', () => {
-    const html = withGym({ role: 'setter' }, <WallHeaderActions slug="sst" role="setter" wall={wall} set={set('current')} refresh={noop} />);
+  it('a setter sees Add one climb', () => {
+    const html = withGym({ role: 'setter' }, <WallHeaderActions slug="sst" wall={wall} set={set('current')} refresh={noop} />);
     expect(html).toContain('Add one climb');
-    expect(html).not.toContain('Delete');
   });
 
-  it('an admin sees the delete that fits the set', () => {
-    expect(withGym({}, <WallHeaderActions slug="sst" role="admin" wall={wall} set={set('current')} refresh={noop} />)).toContain('Delete this set');
-    expect(withGym({}, <WallHeaderActions slug="sst" role="admin" wall={wall} set={set('pending')} refresh={noop} />)).toContain('Delete this plan');
-    const past = withGym({}, <WallHeaderActions slug="sst" role="admin" wall={wall} set={set('past')} refresh={noop} />);
-    expect(past).toContain('Delete this set');
-    expect(past).not.toContain('Add one climb');
+  it('a past set takes no more climbs', () => {
+    expect(withGym({}, <WallHeaderActions slug="sst" wall={wall} set={set('past')} refresh={noop} />)).not.toContain('Add one climb');
   });
 
   it('says what deleting does', () => {

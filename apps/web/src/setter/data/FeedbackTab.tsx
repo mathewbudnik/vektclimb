@@ -40,7 +40,7 @@ function Row({ slug, c, colors, tags }: { slug: string; c: FeedbackClimb; colors
   const styles = top(c.climberStyles);
   const reactions = top(c.reactions, 4);
   const shared = c.setterTags.filter((t) => c.climberStyles[t]);
-  const title = `${wallLabel(slug, c.wallName)}, ${c.colorName?.toLowerCase() ?? 'no colour'} ${gradeLabel(c.grade)}`;
+  const title = `${wallLabel(slug, c.wallName)}, ${c.colorName?.toLowerCase() ?? 'no color'} ${gradeLabel(c.grade)}`;
   return (
     <tr>
       <th scope="row" className={`${cell} sticky left-0 z-10 min-w-[8.5rem] max-w-[10rem] bg-bg text-left font-semibold break-words`}>

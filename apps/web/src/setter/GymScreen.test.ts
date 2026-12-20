@@ -48,7 +48,7 @@ describe('the cards under the map', () => {
     expect(ids(cardOrder(climbs, 'colour', true, false, name))).toEqual(['b', 'a', 'c']);
   });
   it('offers the wall page\'s sort list, status included', () => {
-    expect(SORTS.map((s) => s.label)).toEqual(['Left to right', 'Grade', 'Colour', 'Status', 'Date set']);
+    expect(SORTS.map((s) => s.label)).toEqual(['Left to right', 'Grade', 'Color', 'Status', 'Date set']);
     expect(ids(cardOrder(climbs, 'status', true, false, name))).toHaveLength(3);
   });
   it('Hide Completed leaves out Complete and later', () => expect(ids(cardOrder(climbs, 'wall', true, true, name))).toEqual(['b', 'c']));

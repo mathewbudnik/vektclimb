@@ -69,12 +69,12 @@ export function ProjectsSheet({ onClose, list: startList }: { onClose: () => voi
     ) : list ? (
       <ListHead id={list} mode={mode} setMode={setMode} onBack={back} onClose={onClose} onReport={reportList} />
     ) : (
-      <div className="flex items-start gap-3 px-5 pt-3 pb-1">
+      <div className="flex items-center gap-3 px-5 pt-3 pb-1">
         <div className="min-w-0 flex-1">
           <h2 className="type-title">Projects</h2>
           <TuckLine tucked={tucked}>Only you see your projects</TuckLine>
         </div>
-        <div className="flex gap-2 pt-1">
+        <div className="flex gap-2">
           <SheetHeadButton name="close" icon="close" label="Close" onTap={onClose} />
         </div>
       </div>

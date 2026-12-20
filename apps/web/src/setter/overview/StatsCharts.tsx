@@ -64,7 +64,7 @@ export function GradeChart({ bars, kind, ghost, stackGhost = false, targets = nu
   const said = cols.filter((c) => c.total > 0).map((c) => `${gradeLabelOf(c.bar.grade, kind)} ${c.total}`).join(', ');
   return (
     <div className="overflow-x-auto">
-      <div role="img" aria-label={`Climbs per grade, split by hold colour: ${said}`} className="min-w-fit">
+      <div role="img" aria-label={`Climbs per grade, split by hold color: ${said}`} className="min-w-fit">
         {/* A target dot can stand above its column and lift the count over it: room for that too. */}
         <div className="flex items-end gap-1.5 border-b border-hair-strong" style={{ height: `${ROOM + (targets ? 32 : 20)}px` }}>
           {cols.map(({ key, bar, old, total, want, verdict: v }) => {
@@ -116,7 +116,7 @@ export function GradeChart({ bars, kind, ghost, stackGhost = false, targets = nu
 export function ColourChart({ colours }: { colours: Count[] }) {
   const max = Math.max(1, ...colours.map((c) => c.count));
   return (
-    <ul className="flex flex-col gap-2" aria-label="Climbs per hold colour">
+    <ul className="flex flex-col gap-2" aria-label="Climbs per hold color">
       {colours.map((c) => (
         <li key={c.paint.key} className="grid grid-cols-[5.5rem_1fr_2rem] items-center gap-3" title={`${c.paint.name}: ${c.count}`}>
           <span className="flex min-w-0 items-center gap-2 text-[13px]">

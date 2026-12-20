@@ -50,18 +50,14 @@ export function useSheetEscape(depth: number, pop: () => void) {
 /** The sheet header (the kit preview's layout): Back on a pushed page, the title, Close. */
 export function StackHeader({ title, onBack, onClose }: { title: string; onBack?: () => void; onClose: () => void }) {
   return (
-    <div className="flex items-start gap-3 px-5 pt-3 pb-1">
+    <div className="flex items-center gap-3 px-5 pt-3 pb-1">
       {onBack && (
-        <div className="pt-1">
-          <SheetHeadButton name="back" icon="arrowLeftS" label="Back" onTap={onBack} />
-        </div>
+        <SheetHeadButton name="back" icon="arrowLeftS" label="Back" onTap={onBack} />
       )}
       <h2 className="type-title min-w-0 flex-1 truncate" data-sheet-title>
         {title}
       </h2>
-      <div className="pt-1">
-        <SheetHeadButton name="close" icon="close" label="Close" onTap={onClose} />
-      </div>
+      <SheetHeadButton name="close" icon="close" label="Close" onTap={onClose} />
     </div>
   );
 }

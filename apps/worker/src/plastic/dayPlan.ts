@@ -168,12 +168,12 @@ export function planDay(day: DayInput, lookup: PlasticLookup, opts: { includeBan
       if (!pw) continue;
       const colour = c.colorId ? colorOf.get(c.colorId) : undefined;
       if (!colour) {
-        skip('no colour');
+        skip('no color');
         continue;
       }
       const circuits = lookup.circuits.filter((p) => norm(p.color) === norm(colour.hex) && norm(p.color_secondary) === norm(colour.hex2));
       if (circuits.length !== 1) {
-        skip(circuits.length ? `colour ${colour.name} matches ${circuits.length} Plastic colours` : `colour ${colour.name} has no Plastic colour`);
+        skip(circuits.length ? `color ${colour.name} matches ${circuits.length} Plastic colors` : `color ${colour.name} has no Plastic color`);
         continue;
       }
       const circuit = circuits[0]!;

@@ -70,13 +70,11 @@ function GlassModal({ title, onClose, start, children }: { title: string; onClos
         setDetent={(d) => (d === 'small' ? onClose() : setDetent(d))}
         onClose={onClose}
         header={
-          <div ref={head} className="flex items-start gap-3 px-5 pt-3">
+          <div ref={head} className="flex items-center gap-3 px-5 pt-3">
             <h2 ref={heading} id={titleId} tabIndex={-1} className="type-title min-w-0 flex-1 break-words outline-none">
               {title}
             </h2>
-            <div className="pt-1">
-              <SheetHeadButton name="close" icon="close" label="Close" onTap={onClose} />
-            </div>
+            <SheetHeadButton name="close" icon="close" label="Close" onTap={onClose} />
           </div>
         }
       >

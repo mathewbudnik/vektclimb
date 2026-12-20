@@ -13,7 +13,7 @@ const GROUPS: { title: string; rows: Row[] }[] = [
     title: 'Gym',
     rows: [
       { to: 'walls', label: 'Walls', admin: true },
-      { to: 'colors', label: 'Colours' },
+      { to: 'colors', label: 'Colors' },
       { to: 'tags', label: 'Tags' },
       { to: 'targets', label: 'Targets' },
       { to: 'settings', label: 'Gym settings', admin: true },

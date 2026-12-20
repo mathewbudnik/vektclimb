@@ -9,15 +9,19 @@
 import { Link, Navigate, useNavigate, useRouterState, useSearch } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Glass, GlassButton } from '../design/GlassButton';
 import { GlassMenu, boxOf, type Box, type GlassMenuItem } from '../design/GlassMenu';
 import { pressFeedback } from '../design/haptics';
 import { RemixIcon, type RemixName } from '../design/remixIcons';
+import { SheetHeadButton } from '../design/sheetKit';
 import { signOut } from '../session';
 import { KEYS, useSetterMe } from './api';
 import { gymInfo, isGymSlug, type SetterGym } from '@vekt/shared';
 import { CornerSlotsContext, type CornerSlots } from './Corners';
+import { FootContext } from '../design/foot';
+import { HeadContext, SettingsContext } from './frame';
 import { useNoticeWatch } from './live/Bell';
 import { preloadSetterScreens } from './routes';
 import { OfflineBar } from './live/OfflineBar';
@@ -31,7 +35,7 @@ type Props = {
   title: string;
   /** Where the back arrow goes, when the screen has one. */
   back?: { to: string; search?: Record<string, string>; label: string };
-  /** The screen's main action, top right (a pink pill). */
+  /** Round buttons beside the title (+, ⋮). The main button goes at the foot (design/foot.tsx BottomAction). */
   action?: ReactNode;
   /** No large title: the screen runs edge to edge under the corners (the map). The title stays for screen readers. */
   bare?: boolean;
@@ -248,8 +252,13 @@ function useKnownGym(gym: Props['gym'], pathname: string): Props['gym'] {
 
 let preloaded = false;
 
-export function SetterShell({ gym: given, title, back, action, bare = false, under, side, float, children }: Props) {
+export function SetterShell({ gym: given, title, back: ownBack, action, bare = false, under, side, float, children }: Props) {
   const me = useSetterMe();
+  const navigate = useNavigate();
+  const settings = useContext(SettingsContext);
+  const back: Props['back'] = settings ? settings.back : ownBack;
+  const [foot, setFoot] = useState<HTMLDivElement | null>(null);
+  const [headEnd, setHeadEnd] = useState<HTMLDivElement | null>(null);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const gym = useKnownGym(given, pathname);
   const sections = useSections(gym);
@@ -271,6 +280,24 @@ export function SetterShell({ gym: given, title, back, action, bare = false, und
   }, []);
   // Signed out (or the session ran out) anywhere past the sign-in screen: back to sign-in.
   if (me.data === null && pathname !== '/setter') return <Navigate to="/setter" replace />;
+  // A Settings page on a phone: its title, Back and button go in the sheet's head, and its content is the sheet's.
+  if (settings?.sheet)
+    return (
+      <>
+        {settings.head &&
+          createPortal(
+            <div className="flex min-h-11 items-center gap-2">
+              {back && <SheetHeadButton name="back" icon="arrowLeftS" label={back.label} onTap={() => void navigate({ to: back.to, search: back.search })} />}
+              <h1 className="type-title min-w-0 flex-1 truncate">{title}</h1>
+              {action}
+              <div ref={setHeadEnd} className="contents" />
+            </div>,
+            settings.head,
+          )}
+        <OfflineBar />
+        <HeadContext.Provider value={headEnd}>{children}</HeadContext.Provider>
+      </>
+    );
   const lead = back ? (
     <Glass className="grid size-11 shrink-0 place-items-center rounded-full">
       <Link to={back.to} search={back.search} aria-label={back.label} className="grid size-11 place-items-center rounded-full">
@@ -307,10 +334,17 @@ export function SetterShell({ gym: given, title, back, action, bare = false, und
           <header className="shrink-0 px-4 pt-[max(10px,env(safe-area-inset-top))] pb-2 lg:px-8 lg:pt-4">
             <div className="flex h-11 items-center gap-2">
               {lead}
-              <p aria-hidden="true" className={`min-w-0 flex-1 truncate text-center text-[16px] font-semibold transition-opacity duration-200 ${scrolled ? '' : 'opacity-0'}`}>
-                {title}
-              </p>
-              {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
+              {back ? (
+                <h1 className="type-title min-w-0 flex-1 truncate">{title}</h1>
+              ) : (
+                <p aria-hidden="true" className={`min-w-0 flex-1 truncate text-center text-[16px] font-semibold transition-opacity duration-200 ${scrolled ? '' : 'opacity-0'}`}>
+                  {title}
+                </p>
+              )}
+              <div className="flex shrink-0 items-center gap-2 empty:hidden">
+                {action}
+                <div ref={setHeadEnd} className="contents" />
+              </div>
             </div>
             {under && <div className="pt-2">{under}</div>}
           </header>
@@ -318,9 +352,12 @@ export function SetterShell({ gym: given, title, back, action, bare = false, und
         {/* The setting day says so itself, in its own line on the map. */}
         <div hidden={!!float}><OfflineBar /></div>
         <main className="relative min-h-0 flex-1 overflow-y-auto" onScroll={bare ? undefined : (e) => setScrolled(e.currentTarget.scrollTop > 30)}>
-          <h1 className={bare ? 'sr-only' : 'type-title px-4 pt-1 pb-3 text-balance lg:px-8'}>{title}</h1>
-          {bare ? <CornerSlotsContext.Provider value={slots}>{children}</CornerSlotsContext.Provider> : children}
+          {(bare || !back) && <h1 className={bare ? 'sr-only' : 'type-title px-4 pt-1 pb-3 text-balance lg:px-8'}>{title}</h1>}
+          <FootContext.Provider value={foot}>
+            {bare ? <CornerSlotsContext.Provider value={slots}>{children}</CornerSlotsContext.Provider> : <HeadContext.Provider value={headEnd}>{children}</HeadContext.Provider>}
+          </FootContext.Provider>
         </main>
+        <div ref={setFoot} data-screen-foot className="shrink-0 px-4 pt-2 empty:hidden lg:px-8 lg:pb-4 lg:[&>*]:w-auto" />
         {float ? (
           <div inert={float.focus} className={`absolute inset-x-0 bottom-0 z-30 transition-[translate,opacity] duration-200 motion-reduce:transition-none lg:hidden ${float.focus ? 'pointer-events-none translate-y-full opacity-0' : ''}`}>
             <TabBar sections={sections} unread={unread} />

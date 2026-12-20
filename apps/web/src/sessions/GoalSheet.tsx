@@ -70,7 +70,7 @@ export function GoalSheet({ weeks, onClose }: { weeks: Weeks; onClose: () => voi
         aria-labelledby="goal-sheet"
         data-goal-sheet
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[440px] rounded-t-2xl border border-hair-strong bg-tile px-4 pt-5 pb-[max(env(safe-area-inset-bottom),1rem)] lg:rounded-2xl lg:pb-4"
+        className="w-full max-w-[440px] rounded-t-[34px] border border-hair-strong bg-tile px-4 pt-5 pb-[max(env(safe-area-inset-bottom),1rem)] lg:rounded-2xl lg:pb-4"
       >
         <h2 id="goal-sheet" className="text-[17px] font-semibold">
           Weekly goal

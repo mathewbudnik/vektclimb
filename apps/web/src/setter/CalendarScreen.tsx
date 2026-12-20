@@ -153,7 +153,7 @@ function DayPanel({ g, day, info, names, myId, tasks, tasksFailed }: { g: Setter
             ))}
           </Rows>
         )}
-        <Link to="/setter/$gym/tasks" params={{ gym: g.slug }} className={`${glassLink} self-start`}>
+        <Link to="/setter/$gym/tasks" params={{ gym: g.slug }} state={{ from: `/setter/${g.slug}/calendar` }} className={`${glassLink} self-start`}>
           All tasks
         </Link>
       </div>
@@ -229,7 +229,7 @@ export function CalendarScreen() {
   const shell = { slug: g.slug, name: g.name, role: g.role };
   if (!due.data) return <SetterShell gym={shell} title={title}><Note>The calendar didn’t load. Reload and try again.</Note></SetterShell>;
   return (
-    <SetterShell gym={shell} title={title}>
+    <SetterShell gym={shell} title={title} back={{ to: `/setter/${slug}`, label: 'Back to the gym' }}>
       <CalendarBody key={slug} g={g} month={picked ?? monthOf(due.data.today)} todayDay={due.data.today} myId={myStaffId(me.data?.email, g.staff)} />
     </SetterShell>
   );

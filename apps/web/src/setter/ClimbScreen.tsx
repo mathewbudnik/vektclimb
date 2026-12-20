@@ -13,6 +13,7 @@ import { wallLabel } from './apiAdmin';
 import { gradeLabel } from './grades';
 import { useWallKind } from './apiRopes';
 import { useGymTags } from './apiTags';
+import { BottomAction } from '../design/foot';
 import { Note, SetterShell, primary, secondary } from './SetterShell';
 import { ClimbRows, ClimbTop } from './climb/ClimbRows';
 import { zoneAccent } from './WallView3D';
@@ -134,12 +135,12 @@ export function ClimbScreen() {
       gym={{ slug: g.slug, name: g.name, role: g.role }}
       title={`${color?.name ?? 'Climb'} ${gradeLabel(edit.grade, kind)}`}
       back={back}
-      action={
-        <button type="button" className={`${primary} min-h-9 px-4`} disabled={busy || c.stripped} onClick={save}>
-          Save
-        </button>
-      }
     >
+      <BottomAction>
+        <button type="button" className={`${primary} w-full`} disabled={busy || c.stripped} onClick={save}>
+          Save climb
+        </button>
+      </BottomAction>
       {theirs && dirty && kept !== theirs.version && problem !== 'reapplied' && (
         <div className="mx-4 mb-3 flex flex-col gap-2 rounded-[16px] bg-white/[0.06] p-4 lg:mx-8" role="alert">
           <p className="text-[15px] font-semibold">Someone else changed this climb.</p>
@@ -165,7 +166,7 @@ export function ClimbScreen() {
       )}
       {problem === 'logged' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">Climbers have logged this climb since you opened it, so it stays on its wall. If it’s on the wrong wall, strip it here and add it on the right one.</p>}
       {problem === 'wall_not_in_day' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">That wall no longer has a set from the same day. Pick another wall.</p>}
-      {problem === 'planned_in_day' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">This climb’s colour and grade come from the day’s plan. Change them in Plan a day.</p>}
+      {problem === 'planned_in_day' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">This climb’s color and grade come from the day’s plan. Change them in Plan a day.</p>}
       {problem === 'not_yours' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">{refusal ?? (holder ? `This one is ${holder}’s.` : 'This one is someone else’s.')}</p>}
       {problem === 'failed' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">That didn’t save. Check your connection and try again.</p>}
       {c.stripped && <Note>This climb has been stripped. It can be read but not changed.</Note>}

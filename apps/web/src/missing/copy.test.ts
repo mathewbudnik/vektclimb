@@ -9,7 +9,7 @@ describe('missing climb copy', () => {
     expect(LINK).toBe('Report a missing climb');
     expect(TITLE).toBe('Report a missing climb');
     expect(NOTE_LABEL).toBe('Note (optional)');
-    expect(NOTE_PLACEHOLDER).toBe('Colour, grade, where on the wall');
+    expect(NOTE_PLACEHOLDER).toBe('Color, grade, where on the wall');
     expect(THANKS).toBe('Thanks. Sent to the gym team.');
     expect(THANKS).toBe(thanksLine('climb'));
   });

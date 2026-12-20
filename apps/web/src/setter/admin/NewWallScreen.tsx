@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { SetterError, useRefreshSetter, useSetterGym } from '../api';
 import { createWall, useGymDrawing } from '../apiAdmin';
 import { Btn, Field, caption, input } from '../fields';
+import { BottomAction } from '../../design/foot';
 import { Note, SetterShell } from '../SetterShell';
 import { GymDrawing } from './GymDrawing';
 
@@ -69,9 +70,11 @@ export function NewWallScreen() {
           </div>
         </div>
         {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
-        <Btn kind="fill" className="self-start" disabled={busy || !name.trim() || line.length < 2} onClick={() => void save()}>
-          Add wall
-        </Btn>
+        <BottomAction>
+          <Btn kind="fill" className="w-full" disabled={busy || !name.trim() || line.length < 2} onClick={() => void save()}>
+            Add wall
+          </Btn>
+        </BottomAction>
         <p className="text-[13px] text-fg-muted">The wall shows in the setter app straight away. Climbers see its climbs once its first set is published.</p>
       </div>
     </SetterShell>

@@ -49,7 +49,7 @@ export function SettersScreen() {
               : 'No climb at this gym has a setter on it yet. A card fills in when its setter is picked on a climb.'}
           </p>
           {g.role === 'admin' && (
-            <Link to="/setter/$gym/users" params={{ gym: g.slug }} className={`${glassLink} mx-4 mt-3 lg:mx-8`}>
+            <Link to="/setter/$gym/users" params={{ gym: g.slug }} state={{ from: `/setter/${g.slug}/setters` }} className={`${glassLink} mx-4 mt-3 lg:mx-8`}>
               Add or remove setters
             </Link>
           )}

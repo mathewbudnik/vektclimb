@@ -27,6 +27,7 @@ const ClimberViewSettings = lazyRouteComponent(() => import('./data/ClimberViewS
 const GymMenuScreen = lazyRouteComponent(() => import('./data/GymMenuScreen'), 'GymMenuScreen');
 const AutoReportsScreen = lazyRouteComponent(() => import('./data/AutoReportsScreen'), 'AutoReportsScreen');
 const ContactsScreen = lazyRouteComponent(() => import('./data/ContactsScreen'), 'ContactsScreen');
+const SettingsFrame = lazyRouteComponent(() => import('./SettingsFrame'), 'SettingsFrame');
 const ManageScreen = lazyRouteComponent(() => import('./ManageScreen'), 'ManageScreen');
 const FixListScreen = lazyRouteComponent(() => import('./publishing/FixListScreen'), 'FixListScreen');
 const PlasticSendScreen = lazyRouteComponent(() => import('./plastic/PlasticSendScreen'), 'PlasticSendScreen');
@@ -37,8 +38,28 @@ export const isSetterPath = (pathname: string) => pathname === '/setter' || path
 
 /** The screens a setter moves between most, loaded at idle once the setter app is open, so a tab tap never waits on its code. */
 export function preloadSetterScreens(): void {
-  for (const screen of [GymScreen, SettersScreen, AssignmentScreen, BoardScreen, WallScreen, ClimbScreen, PlanScreen, CalendarScreen]) void Promise.resolve(screen.preload?.()).catch(() => {});
+  for (const screen of [GymScreen, SettersScreen, AssignmentScreen, BoardScreen, WallScreen, ClimbScreen, PlanScreen, CalendarScreen, SettingsFrame, ManageScreen]) void Promise.resolve(screen.preload?.()).catch(() => {});
 }
+
+/** Settings and its pages share one frame: a sheet over the map on a phone (SettingsFrame.tsx). */
+const settingsRoutes = <R extends AnyRoute>(root: R) => {
+  const frame = createRoute({ getParentRoute: () => root, id: 'setter-settings', component: SettingsFrame });
+  return frame.addChildren([
+    createRoute({ getParentRoute: () => frame, path: '/setter/$gym/users', component: UsersScreen }),
+    createRoute({ getParentRoute: () => frame, path: '/setter/$gym/colors', component: ColorsScreen }),
+    createRoute({ getParentRoute: () => frame, path: '/setter/$gym/tags', component: TagsScreen }),
+    createRoute({ getParentRoute: () => frame, path: '/setter/$gym/targets', component: TargetsScreen }),
+    createRoute({ getParentRoute: () => frame, path: '/setter/$gym/tasks', component: TasksScreen }),
+    createRoute({ getParentRoute: () => frame, path: '/setter/$gym/walls', component: WallsAdminScreen }),
+    createRoute({ getParentRoute: () => frame, path: '/setter/$gym/settings', component: GymSettingsScreen }),
+    createRoute({ getParentRoute: () => frame, path: '/setter/$gym/export', component: ExportScreen }),
+    createRoute({ getParentRoute: () => frame, path: '/setter/$gym/climber-view', component: ClimberViewSettings }),
+    createRoute({ getParentRoute: () => frame, path: '/setter/$gym/gym-menu', component: GymMenuScreen }),
+    createRoute({ getParentRoute: () => frame, path: '/setter/$gym/contacts', component: ContactsScreen }),
+    createRoute({ getParentRoute: () => frame, path: '/setter/$gym/auto-reports', component: AutoReportsScreen }),
+    createRoute({ getParentRoute: () => frame, path: '/setter/$gym/manage', component: ManageScreen }),
+  ]);
+};
 
 export const setterRoutes = <R extends AnyRoute>(root: R) => [
   createRoute({ getParentRoute: () => root, path: '/setter', component: SetterHome }),
@@ -59,10 +80,6 @@ export const setterRoutes = <R extends AnyRoute>(root: R) => [
       search.row === 'setter' || search.row === 'location' || search.row === 'tags' ? { row: search.row } : {},
   }),
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/setters', component: SettersScreen }),
-  createRoute({ getParentRoute: () => root, path: '/setter/$gym/users', component: UsersScreen }),
-  createRoute({ getParentRoute: () => root, path: '/setter/$gym/colors', component: ColorsScreen }),
-  createRoute({ getParentRoute: () => root, path: '/setter/$gym/tags', component: TagsScreen }),
-  createRoute({ getParentRoute: () => root, path: '/setter/$gym/targets', component: TargetsScreen }),
   createRoute({
     getParentRoute: () => root,
     path: '/setter/$gym/wall/$wall/reset',
@@ -94,7 +111,6 @@ export const setterRoutes = <R extends AnyRoute>(root: R) => [
       ...(typeof search.zone === 'string' && search.zone ? { zone: search.zone } : {}),
     }),
   }),
-  createRoute({ getParentRoute: () => root, path: '/setter/$gym/tasks', component: TasksScreen }),
   createRoute({
     getParentRoute: () => root,
     path: '/setter/$gym/calendar',
@@ -113,22 +129,15 @@ export const setterRoutes = <R extends AnyRoute>(root: R) => [
       ...(isDay(search.from) && isDay(search.to) ? { from: search.from, to: search.to } : {}),
     }),
   }),
-  createRoute({ getParentRoute: () => root, path: '/setter/$gym/walls', component: WallsAdminScreen }),
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/walls/new', component: NewWallScreen }),
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/walls/$wall/line', component: WallLineScreen }),
-  createRoute({ getParentRoute: () => root, path: '/setter/$gym/settings', component: GymSettingsScreen }),
   createRoute({
     getParentRoute: () => root,
     path: '/setter/$gym/cards',
     component: CardsScreen,
     validateSearch: (search: Record<string, unknown>): { wall?: string } => (typeof search.wall === 'string' && search.wall ? { wall: search.wall } : {}),
   }),
-  createRoute({ getParentRoute: () => root, path: '/setter/$gym/export', component: ExportScreen }),
-  createRoute({ getParentRoute: () => root, path: '/setter/$gym/climber-view', component: ClimberViewSettings }),
-  createRoute({ getParentRoute: () => root, path: '/setter/$gym/gym-menu', component: GymMenuScreen }),
-  createRoute({ getParentRoute: () => root, path: '/setter/$gym/contacts', component: ContactsScreen }),
-  createRoute({ getParentRoute: () => root, path: '/setter/$gym/auto-reports', component: AutoReportsScreen }),
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/fix/$date', component: FixListScreen }),
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/plastic/$date', component: PlasticSendScreen }),
-  createRoute({ getParentRoute: () => root, path: '/setter/$gym/manage', component: ManageScreen }),
+  settingsRoutes(root),
 ];

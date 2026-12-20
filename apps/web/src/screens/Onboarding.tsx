@@ -94,7 +94,7 @@ const HOWTO: Record<After, { head: string; body: string; photo: Photo }> = {
   },
   'howto-2': {
     head: 'Take walls',
-    body: 'Your sends score on the wall. Score the most this month and the wall is yours, in your colour. Swords mean someone is one send from taking it.',
+    body: 'Your sends score on the wall. Score the most this month and the wall is yours, in your color. Swords mean someone is one send from taking it.',
     photo: 'climb-overhang',
   },
   'howto-3': {
@@ -163,7 +163,7 @@ function Panel({ step, head, children, lede }: { step: Step; head: string; lede:
             </p>
           </div>
         )}
-        <h2 ref={ref} tabIndex={-1} className="type-title outline-none lg:text-[40px]">
+        <h2 ref={ref} tabIndex={-1} className="type-title text-[28px] outline-none lg:text-[40px]">
           {head}
         </h2>
         <p className="max-w-[38ch] text-[16px] leading-[1.4] lg:text-[18px]">{lede}</p>

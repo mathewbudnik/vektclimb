@@ -1,10 +1,11 @@
 // /setter/$gym/settings (admins): the gym's name, timezone, address and default rotation.
 import { useParams } from '@tanstack/react-router';
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { TIMEZONES, type AdminGymSettings } from '@vekt/shared';
 import { SetterError, useRefreshSetter, useSetterGym } from '../api';
 import { saveGymSettings, useGymSettings } from '../apiAdmin';
 import { Btn, caption, input, select } from '../fields';
+import { BottomAction } from '../../design/foot';
 import { Note, SetterShell } from '../SetterShell';
 
 /** The zones to offer: the usual list, plus the gym's own if it isn't on it. */
@@ -17,6 +18,7 @@ function Form({ slug, start }: { slug: string; start: AdminGymSettings }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const zoneMoved = s.timezone !== saved.timezone;
+  const formId = useId();
   const dirty = JSON.stringify(s) !== JSON.stringify(saved);
 
   const submit = async (e: FormEvent) => {
@@ -37,7 +39,7 @@ function Form({ slug, start }: { slug: string; start: AdminGymSettings }) {
   };
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4 px-4 py-4 lg:max-w-xl lg:px-8">
+    <form id={formId} onSubmit={submit} className="flex flex-col gap-4 px-4 py-4 lg:max-w-xl lg:px-8">
       <label className={`flex flex-col gap-1.5 ${caption}`}>
         Gym name
         <input className={input} required maxLength={40} value={s.name} onChange={(e) => setS({ ...s, name: e.target.value })} />
@@ -65,9 +67,11 @@ function Form({ slug, start }: { slug: string; start: AdminGymSettings }) {
         <span className="text-[13px] font-normal text-fg-muted">How long a wall usually stays up, unless it has its own rotation in Targets. Sets turn orange at half of it and red at all of it.</span>
       </label>
       {note && <p className={`text-[15px] ${note.ok ? '' : 'text-ink-vermilion-text'}`} role={note.ok ? 'status' : 'alert'}>{note.text}</p>}
-      <Btn kind="fill" type="submit" className="self-start" disabled={busy || !dirty || !s.name.trim()}>
-        Save settings
-      </Btn>
+      <BottomAction>
+        <Btn kind="fill" type="submit" form={formId} className="w-full" disabled={busy || !dirty || !s.name.trim()}>
+          Save settings
+        </Btn>
+      </BottomAction>
     </form>
   );
 }

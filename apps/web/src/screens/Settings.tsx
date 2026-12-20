@@ -472,7 +472,7 @@ function AccentPicker() {
 
   return (
     <div className="flex flex-col gap-2">
-      <h3 id="accent-label" className="text-[15px] font-medium">Accent colour (beta)</h3>
+      <h3 id="accent-label" className="text-[15px] font-medium">Accent color (beta)</h3>
       <div role="radiogroup" aria-labelledby="accent-label" onKeyDown={onKeyDown} className="flex gap-2">
         {ACCENTS.map(({ accent: a, label }) => (
           <button

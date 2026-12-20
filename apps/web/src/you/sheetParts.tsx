@@ -18,8 +18,8 @@ export const QUIET = '#77767E';
 /**
  * A sheet page's header: the title and one quiet line, Close at the end; an optional lead (the avatar) before the title.
  * A page pushed inside the sheet has Back in the lead's place, in one row as the climb sheet's pushed pages have it.
- * A person's page (`person`) sets the name and gym as R7's You sheet header does (the name as a title, type-title at
- * 20 px, weight 800), so You and another climber read as one header; other pages take the sheet title (type-title).
+ * A person's page (`person`) sets the name and gym as R7's You sheet header does (the name as a
+ * title over a small line), so You and another climber read as one header.
  * `data` lands on the header (the You sheet's `data-you-header`).
  */
 export function PageHeader({
@@ -46,19 +46,17 @@ export function PageHeader({
   const start = onBack ? <SheetHeadButton name="back" icon="arrowLeftS" label={backLabel} onTap={onBack} /> : lead;
   return (
     <div data-sheet-header {...data}>
-      <div className={`flex gap-3 px-5 pt-3 pb-1 ${start ? 'items-center' : 'items-start'}`}>
+      <div className="flex items-center gap-3 px-5 pt-3 pb-1">
         {start}
         <div className="min-w-0 flex-1">
-          <h2 className={person ? 'type-title truncate text-[20px] leading-tight' : 'type-title truncate'}>{title}</h2>
+          <h2 className="type-title truncate">{title}</h2>
           {sub ? (
             <p className={person ? 'truncate text-[14px]' : 'mt-0.5 truncate text-[15px]'} style={{ color: MUTED }}>
               {sub}
             </p>
           ) : null}
         </div>
-        <div className={start ? '' : 'pt-1'}>
-          <SheetHeadButton name="close" icon="close" label="Close" onTap={onClose} />
-        </div>
+        <SheetHeadButton name="close" icon="close" label="Close" onTap={onClose} />
       </div>
       {children}
     </div>

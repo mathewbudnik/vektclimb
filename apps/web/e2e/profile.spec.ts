@@ -132,7 +132,7 @@ test('ink picker saves', async ({ page }) => {
   await group.getByRole('radio', { name: 'Yellow' }).click();
   await expect(group.getByRole('radio', { name: 'Yellow' })).toHaveAttribute('aria-checked', 'true');
   await expect.poll(() => posts).toEqual([{ ink: 'sunflower' }]);
-  await expect(page.getByText('Walls you hold take this colour when Territory is on.')).toBeVisible();
+  await expect(page.getByText('Walls you hold take this color when Territory is on.')).toBeVisible();
 });
 
 test('ink picker rolls back on error', async ({ page }) => {

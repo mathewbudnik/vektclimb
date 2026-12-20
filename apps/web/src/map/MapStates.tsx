@@ -83,7 +83,7 @@ export function StatePanel({ name, busy, children }: { name: string; busy?: bool
         data-state-card
         className="vekt-glass-menu absolute bottom-[calc(max(20px,env(safe-area-inset-bottom))+64px)] left-1/2 z-10 w-[min(340px,calc(100%-32px))] -translate-x-1/2 rounded-[22px] px-4 pt-3.5 pb-3"
       >
-        <h2 className="type-title text-[22px] leading-[1.2]">{name}</h2>
+        <h2 className="type-title">{name}</h2>
         {children}
       </section>
     );

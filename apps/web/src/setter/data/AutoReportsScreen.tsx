@@ -7,9 +7,9 @@ import { useState, type ReactNode } from 'react';
 import { rangeLabel, type AutoReportConfig, type Contact, type NewAutoReport, type ReportPeriod, type ReportRun } from '@vekt/shared';
 import { SetterError, useSetterGym } from '../api';
 import { DATA_KEYS, addAutoReport, makeReportNow, removeAutoReport, saveAutoReport, useAutoReports, useContacts, useRunHtml } from '../apiData';
-import { RemixIcon } from '../../design/remixIcons';
 import { SheetRow } from '../../design/sheetKit';
 import { Btn, CheckBox, Field, Rows, Segmented, caption, glassLink, input } from '../fields';
+import { AddButton, HeadAction } from '../frame';
 import { Note, SetterShell } from '../SetterShell';
 import { Sheet } from '../Sheet';
 
@@ -161,9 +161,9 @@ export function AutoReportsView({ slug, configs, contacts, contactsLink }: { slu
           {contactsLink ?? <a href={`/setter/${slug}/contacts`} className={glassLink}>Go to Contacts</a>}
         </div>
       ) : (
-        <Rows>
-          <SheetRow title="Add an automated report" leading={<RemixIcon name="add" className="size-5 text-[#C9C8CE]" />} data="add-auto-report" onTap={() => setOpen('new')} />
-        </Rows>
+        <HeadAction>
+          <AddButton label="Add an automated report" onClick={() => setOpen('new')} />
+        </HeadAction>
       )}
       {open && (open === 'new' || editing) && <ReportSheet key={open} slug={slug} config={editing} contacts={contacts} onClose={() => setOpen(null)} />}
     </div>
@@ -185,7 +185,7 @@ export function AutoReportsScreen() {
   return (
     <SetterShell gym={shell} title={title}>
       <AutoReportsView slug={slug} configs={reports.data} contacts={contacts.data}
-        contactsLink={<Link to={`/setter/${slug}/contacts`} className={glassLink}>Go to Contacts</Link>} />
+        contactsLink={<Link to={`/setter/${slug}/contacts`} state={{ from: `/setter/${slug}/auto-reports` }} className={glassLink}>Go to Contacts</Link>} />
     </SetterShell>
   );
 }

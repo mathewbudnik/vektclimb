@@ -57,14 +57,14 @@ export function SwapSheet({ slug, date, climb, onClose, onDone }: Props) {
   };
 
   const footer = picked && (
-    <div className="flex items-center gap-3">
-      <span className="flex min-w-0 flex-1 items-center gap-2 text-[13px] text-fg-muted">
+    <div className="flex flex-col gap-3">
+      <span className="flex min-w-0 items-center gap-2 text-[13px] text-fg-muted">
         {after(mine, picked)}
         <span className="truncate">{who(mine)}</span>
         {after(picked, mine)}
         <span className="truncate">{who(picked)}</span>
       </span>
-      <Btn kind="fill" disabled={busy} onClick={() => void swap()}>
+      <Btn kind="fill" className="w-full" disabled={busy} onClick={() => void swap()}>
         Swap
       </Btn>
     </div>
@@ -81,7 +81,7 @@ export function SwapSheet({ slug, date, climb, onClose, onDone }: Props) {
         value={what}
         options={[
           { value: 'grade', label: 'Grade' },
-          { value: 'colour', label: 'Colour' },
+          { value: 'colour', label: 'Color' },
         ]}
         onChange={choose}
       />

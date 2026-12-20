@@ -36,7 +36,7 @@ export const swapError = (e: unknown, sheet: 'swap' | 'change'): string => {
   if (!(e instanceof SetterError)) return 'That didn’t save. Check your connection and try again.';
   if (e.status === 409 || e.status === 404) return sheet === 'swap' ? 'Someone changed one of these. Here’s the latest.' : 'Someone changed this climb. Here’s the latest.';
   if (e.status === 403) return notYoursLine(e) ?? 'This one is someone else’s.';
-  if (e.code === 'color_retired' || e.code === 'color_not_found') return 'That colour isn’t available.';
+  if (e.code === 'color_retired' || e.code === 'color_not_found') return 'That color isn’t available.';
   if (e.status === 400) return sheet === 'swap' ? 'That swap isn’t possible.' : 'That change isn’t possible.';
   return 'That didn’t save. Check your connection and try again.';
 };

@@ -2,7 +2,7 @@
 // (how much of the set is Complete), the set date with four icons (select, +, refresh, ⋮), Plastic's tabs (Map: the 3D
 // wall with its grade dots; Wall, Gym, Setters, Tags, Photo: zone/ZoneTabs), the set's notes, a bar (Filter, Sort + Asc/Desc, Hide Completed, N Climbs), then the
 // climbs as cards. Switch between the current set, a pending one and past
-// ones; publish a pending set; reset, fill in, print cards, strip by colours or tags from ⋮; tag, strip or delete picked
+// ones; publish a pending set; reset, fill in, print cards, strip by color or tag from ⋮; tag, strip or delete picked
 // climbs in select mode; in tag mode, pick one tag and tap the climbs that have it.
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -25,6 +25,7 @@ import { climbName, gradeLabel, nClimbs } from './grades';
 import { useWallKind } from './apiRopes';
 import { useGymTags } from './apiTags';
 import { useMediaEnabled, useSetMedia } from './apiMedia';
+import { BottomAction } from '../design/foot';
 import { Note, SetterShell, primary, secondary } from './SetterShell';
 import { TagSheet } from './TagSheet';
 import { ClimbCard } from './ClimbCard';
@@ -106,9 +107,9 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
   const [dir, setDir] = useState<Dir>('asc');
   const [filter, setFilter] = useState<Filter>(NO_FILTER);
   const [filtering, setFiltering] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuAt, setMenuAt] = useState<HTMLElement | null>(null);
   const [stripBy, setStripBy] = useState<{ by: 'colour' | 'tag'; picked: string[] } | null>(null);
-  const [cardMenu, setCardMenu] = useState<string | null>(null);
+  const [cardMenu, setCardMenu] = useState<{ id: string; at: HTMLElement } | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [picked, setPickedRaw] = useState<string[]>([]);
@@ -150,7 +151,7 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
   const [tapper] = useState(() => createTapper((body) => sendTap(body, aboutTap.current(body)), { onSaved: (res) => writeSavedTags(qc, res.saved) }));
   // The wall is re-read every 10 seconds, except while something is open or being picked: the list mustn't move under a tap.
   const wallKind = useWallKind(slug, wallId);
-  const still = entry === null && !tagging && !selecting && !editingSet && statusFor === null && !menuOpen && !filtering && stripBy === null && cardMenu === null && !deleting;
+  const still = entry === null && !tagging && !selecting && !editingSet && statusFor === null && !menuAt !== null && !filtering && stripBy === null && cardMenu === null && !deleting;
   const wall = useSetterWall(wallId, set, { poll: still });
   const { kind, shown } = shownOf(wall.data, set);
   const shownClimbs = useWithWaiting(shown?.climbs ?? []);
@@ -329,8 +330,9 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
     setReading(false);
   };
   const pick = (id: MenuId) => {
-    setMenuOpen(false);
-    if (id === 'print') void navigate({ to: '/setter/$gym/cards', params: { gym: slug }, search: { wall: wallId } });
+    setMenuAt(null);
+    if (id === 'delete') setDeleting(true);
+    else if (id === 'print') void navigate({ to: '/setter/$gym/cards', params: { gym: slug }, search: { wall: wallId }, state: { from: `/setter/${slug}/wall/${wallId}` } });
     else if (id === 'stripColours') setStripBy({ by: 'colour', picked: [] });
     else if (id === 'stripTags') setStripBy({ by: 'tag', picked: [] });
     else if (id === 'reset') void navigate({ to: '/setter/$gym/wall/$wall/reset', params: { gym: slug, wall: wallId } });
@@ -392,23 +394,32 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
     setBusy(false);
   };
   const usedSetters = withPicked(climbs.flatMap((c) => c.setterIds), filter.setterIds).map((id) => ({ id, name: staff.get(id) ?? 'Unknown' })).sort((a, b) => a.name.localeCompare(b.name));
-  const climbTitle = (c: SetterClimb) => `${colors.get(c.colorId ?? '')?.name ?? 'No colour'} ${gradeLabel(c.grade, wallKind)}`;
-  const menuFor = cardMenu ? climbs.find((c) => c.id === cardMenu) : undefined;
+  const climbTitle = (c: SetterClimb) => `${colors.get(c.colorId ?? '')?.name ?? 'No color'} ${gradeLabel(c.grade, wallKind)}`;
+  const menuFor = cardMenu ? climbs.find((c) => c.id === cardMenu.id) : undefined;
 
   const named = shown && wallLabel(slug, setTitle(shown.name)) !== name;
+  // Beside the wall's name; on Assignment, which has its own frame, on the date's row.
+  const actions = (
+    <>
+      <WallHeaderActions slug={slug} wall={w} set={shown} refresh={() => void refresh()} />
+      <IconButton icon="more" label="More" onClick={setMenuAt} />
+    </>
+  );
   return (
-    <Shell gym={{ slug: g.slug, name: g.name, role: g.role }} title={name} back={back}>
+    <Shell gym={{ slug: g.slug, name: g.name, role: g.role }} title={name} back={back} action={actions}>
+      {phone && publishable && (
+        <BottomAction>
+          {/* Pink once every boulder is finished; until then the swipe's own "Mark complete", just above, is the pink one. */}
+          <button type="button" className={`${finished < pendingClimbs.length ? secondary : primary} w-full`} disabled={busy} onClick={() => publish()}>
+            {publishLabel}
+          </button>
+        </BottomAction>
+      )}
       <div className="mx-auto max-w-6xl lg:px-8 lg:py-4">
         {!swiping && <ProgressBar done={progress.done} total={progress.total} />}
-        {/* Plastic's header: the set date small over the name (the name is the bar's title), then select, +, refresh and ⋮. */}
-        <div className="flex items-center gap-1 px-4 pt-2 max-lg:pb-3 lg:px-0">
-          {/* On a phone the main action leads the row; the set's date is left to the Assignment day picker or the set picker. */}
-          {publishable && (
-            <button type="button" className={`${primary} mr-1 flex-1 lg:hidden`} disabled={busy} onClick={() => publish()}>
-              {publishLabel}
-            </button>
-          )}
-          <div className={`mr-auto min-w-0 text-[13px] text-fg-muted ${publishable || embedded ? 'max-lg:hidden' : ''}`}>
+        {/* Plastic's header: the set date small over the name (the name is the bar's title), then select, tag and refresh; + and ⋮ are beside the name. */}
+        <div className="flex items-center gap-1 px-4 pt-1 max-lg:pb-2 lg:px-0">
+          <div className={`mr-auto min-w-0 text-[13px] text-fg-muted ${embedded ? 'max-lg:hidden' : ''}`}>
             {!shown ? (
               'No set up'
             ) : kind === 'pending' ? (
@@ -434,9 +445,8 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
           {!phone && editable && shown && climbs.length > 0 && (
             <IconButton icon="tag" label={tagMode ? 'Leave tag mode' : 'Tag climbs'} pressed={tagMode !== null} onClick={() => (tagMode ? leaveTagMode() : enterTagMode())} />
           )}
-          <WallHeaderActions slug={slug} role={g.role} wall={w} set={shown} refresh={() => void refresh()} part="add" />
           {!phone && <IconButton icon="refresh" label="Refresh" disabled={reading} onClick={() => void reread()} />}
-          <IconButton icon="more" label="More" onClick={() => setMenuOpen(true)} />
+          {embedded && actions}
         </div>
         <div className="flex flex-wrap items-center gap-2 px-4 pb-2 empty:hidden lg:px-0">
           {!embedded && <SetPicker wall={w} shown={set ?? (kind === 'pending' ? w.pending?.id : undefined)} onPick={(id) => void navigate({ to: '/setter/$gym/wall/$wall', params: { gym: slug, wall: wallId }, search: id ? { set: id } : {} })} />}
@@ -577,7 +587,7 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
                   // In tag mode a tap puts the picked tag on or takes it off (before a tag is picked, it does nothing).
                   onOpen={tagMode ? () => tapTag(c) : selecting ? pick : g.runByVekt ? () => open(c.id) : idle}
                   onStatus={editable ? () => setStatusFor(c.id) : idle}
-                  onMenu={g.runByVekt ? () => setCardMenu(c.id) : idle}
+                  onMenu={g.runByVekt ? (at) => setCardMenu({ id: c.id, at }) : idle}
                   // Tag mode shows a checkbox only once a tag is picked.
                   // The avatar opens the climb page on its Setter row, only where a tap would open the full editor.
                   onSetter={g.runByVekt && !selecting && !tagMode && !quick(c) ? () => void navigate({ to: '/setter/$gym/climb/$climb', params: { gym: slug, climb: c.id }, search: { row: 'setter' } }) : undefined}
@@ -597,33 +607,28 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
         {stripped.length > 0 && <p className="px-4 pb-4 text-[13px] text-fg-muted lg:px-0">{stripped.length} stripped</p>}
       </div>
 
-      {menuOpen && (
-        <ZoneMenu
-          items={menuItems({
-            runByVekt: g.runByVekt,
-            kind,
-            shown,
-            pending: w.pending,
-            hasClimbs: climbs.length > 0,
-            phone: phone
-              ? {
-                  selecting,
-                  tagging: tagMode !== null,
-                  canPick: editable && !!shown && climbs.length > 0,
-                  finished: publishable && finished >= 1 && finished < pendingClimbs.length ? finished : null,
-                  planDay: !!planDay,
-                }
-              : undefined,
-          })}
-          onPick={pick}
-          onClose={() => setMenuOpen(false)}
-          last={
-            g.role === 'admin' && g.runByVekt && shown ? (
-              <WallHeaderActions slug={slug} role={g.role} wall={w} set={shown} refresh={() => void refresh()} part="delete" onDelete={() => (setMenuOpen(false), setDeleting(true))} />
-            ) : undefined
-          }
-        />
-      )}
+      <ZoneMenu
+        at={menuAt}
+        items={menuItems({
+          runByVekt: g.runByVekt,
+          kind,
+          shown,
+          pending: w.pending,
+          hasClimbs: climbs.length > 0,
+          phone: phone
+            ? {
+                selecting,
+                tagging: tagMode !== null,
+                canPick: editable && !!shown && climbs.length > 0,
+                finished: publishable && finished >= 1 && finished < pendingClimbs.length ? finished : null,
+                planDay: !!planDay,
+              }
+            : undefined,
+          canDelete: g.role === 'admin',
+        })}
+        onPick={pick}
+        onClose={() => setMenuAt(null)}
+      />
       {deleting && shown && (
         <DeleteSheet
           set={shown}
@@ -652,16 +657,19 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
           gymTags={gymTags}
         />
       )}
-      {menuFor && (
-        <CardMenu
-          title={climbTitle(menuFor)}
-          editable={editable}
-          onOpen={() => (setCardMenu(null), open(menuFor.id))}
-          onStrip={() => (setCardMenu(null), strip([menuFor.id]))}
-          onDelete={() => (setCardMenu(null), remove([menuFor.id]))}
-          onClose={() => setCardMenu(null)}
-        />
-      )}
+      <CardMenu
+        at={menuFor ? cardMenu!.at : null}
+        title={menuFor ? climbTitle(menuFor) : ''}
+        editable={editable}
+        onPick={(what) => {
+          const id = menuFor!.id;
+          setCardMenu(null);
+          if (what === 'open') open(id);
+          else if (what === 'strip') strip([id]);
+          else remove([id]);
+        }}
+        onClose={() => setCardMenu(null)}
+      />
       {entry && <EntrySheet slug={slug} climbId={entry} onClose={() => setEntry(null)} />}
       {editingSet && shown && <SetEditSheet set={shown} onClose={() => setEditingSet(false)} onSaved={() => void refresh()} />}
       {statusFor && climbs.find((c) => c.id === statusFor) && (

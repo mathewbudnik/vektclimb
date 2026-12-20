@@ -4,6 +4,7 @@ import type { SprayWall } from '@vekt/shared';
 import { useId, useState, type FormEvent } from 'react';
 import { pill } from '../design/pill';
 import { SheetRows } from '../design/sheetKit';
+import { BottomAction } from '../design/foot';
 import { FillButton, SwitchRow, fieldInput, fieldLabel } from '../settings/rows';
 import { SpraySheet } from './SpraySheet';
 import { Switch } from '../push/NotificationSettings';
@@ -33,10 +34,11 @@ export function WallForm({ edit, name, angle, symmetric, angleLocked, busy, erro
   const nameId = useId();
   const angleId = useId();
   const helpId = useId();
+  const formId = useId();
   const glass = useSprayGlass();
   if (glass)
     return (
-      <form onSubmit={onSubmit} className="-mx-4 -mt-2 flex flex-col pb-2">
+      <form id={formId} onSubmit={onSubmit} className="-mx-4 -mt-2 flex flex-col pb-2">
         <div className="mx-4 flex flex-col gap-2">
           <label htmlFor={nameId} className={`${fieldLabel} px-1`}>Name</label>
           <input id={nameId} type="text" maxLength={40} value={name} onChange={(e) => onName(e.target.value)} autoComplete="off" className={fieldInput} />
@@ -65,9 +67,11 @@ export function WallForm({ edit, name, angle, symmetric, angleLocked, busy, erro
           <SwitchRow label="The holds are mirrored left to right" on={symmetric} onToggle={onSymmetric} data="mirrored" />
         </SheetRows>
         {error && <p role="alert" className="mx-5 mt-3 text-[15px]">{error}</p>}
-        <FillButton type="submit" name="save-wall" disabled={busy || name.trim() === '' || angle.trim() === ''} className="mx-4 mt-6">
-          {edit ? 'Save' : 'Add wall'}
-        </FillButton>
+        <BottomAction>
+          <FillButton type="submit" form={formId} name="save-wall" disabled={busy || name.trim() === '' || angle.trim() === ''} className="w-full">
+            {edit ? 'Save' : 'Add wall'}
+          </FillButton>
+        </BottomAction>
       </form>
     );
   return (

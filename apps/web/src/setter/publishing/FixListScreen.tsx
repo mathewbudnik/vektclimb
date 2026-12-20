@@ -38,7 +38,7 @@ export function FixWall({ wall, me, admin, busy, onOpen, onPublish }: WallProps)
                 <span className="min-w-0">
                   <span className="block truncate text-[15px]">{row.holderName ?? 'Nobody yet'}</span>
                   <span className={`block text-[13px] ${why ? 'text-ink-vermilion-text' : 'text-fg-muted'}`}>
-                    {[why || (up ? 'ready' : ''), row.color?.retired ? 'colour retired' : ''].filter(Boolean).join(' · ')}
+                    {[why || (up ? 'ready' : ''), row.color?.retired ? 'color retired' : ''].filter(Boolean).join(' · ')}
                   </span>
                 </span>
               </button>

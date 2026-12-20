@@ -13,7 +13,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Children, isValidElement, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { GlassSheet, SheetHeadButton, type Detent } from '../design/sheetKit';
-import { DETENT_FRACTION } from '../design/sheetDetents';
+import { DETENT_FRACTION, detentOffset } from '../design/sheetDetents';
+import { FootContext } from '../design/foot';
 import { closeSheet, isTopSheet, openSheet } from './sheetStack';
 import './setter.css';
 
@@ -22,6 +23,8 @@ type Props = {
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
+  /** A sheet of pages (Settings): its own header in place of the heading, always full height, content edge to edge. Close stays. */
+  header?: ReactNode;
   /** Asked before the sheet hides on Close, the scrim or Escape: false keeps it up (the owner shows its own question). */
   onRequestClose?: () => boolean;
 };
@@ -37,11 +40,18 @@ function splitTitle(children: ReactNode): { title: ReactElement<{ className?: st
   return { title: null, rest: all };
 }
 
-export function Sheet({ label, onClose, children, footer, onRequestClose }: Props) {
+export function Sheet({ label, onClose, children, footer, header: pageHead, onRequestClose }: Props) {
+  const pages = pageHead !== undefined;
   const panel = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
+  // State as well as a ref: what is inside draws its main button here (frame.tsx BottomAction).
   const foot = useRef<HTMLDivElement>(null);
+  const [footEl, setFootEl] = useState<HTMLDivElement | null>(null);
+  const footRef = useRef((el: HTMLDivElement | null) => {
+    foot.current = el;
+    setFootEl(el);
+  }).current;
   const close = useRef(onClose);
   close.current = onClose;
   const mayClose = useRef(onRequestClose);
@@ -85,27 +95,30 @@ export function Sheet({ label, onClose, children, footer, onRequestClose }: Prop
   // Measured again when a kept sheet comes back up (its content is drawn afresh).
   useLayoutEffect(() => {
     const el = content.current;
-    if (!shown || !el) return;
+    if (!shown || !el || pages) return;
     const fits = () => (head.current?.offsetHeight ?? 0) + el.offsetHeight + (foot.current?.offsetHeight ?? 0) + CHROME <= window.innerHeight * DETENT_FRACTION.half;
     setDetent(fits() ? 'half' : 'full');
     const ro = new ResizeObserver(() => {
       if (!fits()) setDetent('full');
     });
     ro.observe(el);
+    if (foot.current) ro.observe(foot.current);
     return () => ro.disconnect();
-  }, [shown]);
+  }, [shown, pages]);
 
   const { title, rest } = splitTitle(children);
   const header = (
-    <div ref={head} className="flex items-start gap-3 px-5 pt-3 pb-1">
-      {title ? (
+    <div ref={head} className="flex items-center gap-3 px-5 pt-3 pb-1">
+      {pages ? (
+        <div className="min-w-0 flex-1">{pageHead}</div>
+      ) : title ? (
         <h2 id={title.props.id} className={`type-title min-w-0 flex-1 text-balance ${title.props.className?.includes('flex') ? 'flex items-center gap-2' : ''}`}>
           {title.props.children}
         </h2>
       ) : (
         <span className="flex-1" />
       )}
-      <div className="shrink-0 pt-1">
+      <div className="shrink-0">
         <SheetHeadButton name="close" icon="close" label="Close" onTap={shut} />
       </div>
     </div>
@@ -130,9 +143,12 @@ export function Sheet({ label, onClose, children, footer, onRequestClose }: Prop
         )}
         {shown && (
           <GlassSheet key="sheet" name="setter" detent={detent} setDetent={setDetent} onClose={shut} header={header}>
-            <div className={`-mb-10 flex flex-col ${detent === 'full' ? 'min-h-full' : ''}`}>
-              <div ref={content} className="flex flex-col gap-3 px-5 pt-2 pb-6">{rest}</div>
-              {footer && <div ref={foot} className="sticky -bottom-10 mt-auto border-t border-white/[0.08] bg-[#1C1C21] px-5 pt-3 pb-[max(14px,env(safe-area-inset-bottom))]">{footer}</div>}
+            <div className={`-mb-10 flex flex-col ${detent === 'full' ? 'min-h-[calc(100%+2.5rem)]' : ''}`}>
+              <FootContext.Provider value={footEl}>
+                <div ref={content} className={pages ? '' : 'flex flex-col gap-3 px-5 pt-2 pb-6'}>{rest}</div>
+              </FootContext.Provider>
+              {/* Pulled down part way, a sheet of pages keeps its button on the screen. */}
+              <div ref={footRef} data-sheet-foot style={pages && detent !== 'full' ? { bottom: detentOffset(detent, window.innerHeight) - 40 } : undefined} className="sticky -bottom-10 mt-auto border-t border-white/[0.08] bg-[#1C1C21] px-5 pt-3 pb-[max(14px,env(safe-area-inset-bottom))] empty:hidden">{footer}</div>
             </div>
           </GlassSheet>
         )}

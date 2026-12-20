@@ -50,7 +50,7 @@ void main(){
   vec2 A = n*vec2(.9, .5)*hh.y*f;
   vec4 col = at(s - A);
   float a1 = at(s - A*1.11).a, a2 = at(s - A*1.24).a;
-  // Green and blue bend a little further, so they spill past the edge of what is bent. Nothing bent, no colour.
+  // Green and blue bend a little further, so they spill past the edge of what is bent. Nothing bent, no color.
   float bent = smoothstep(.0, .12, f);
   float gr = max(0., a1 - col.a)*bent, bl = max(0., a2 - max(a1, col.a))*bent;
   col += vec4(gr*vec3(.02,.66,.46) + bl*vec3(.10,.26,.98), max(gr, bl));

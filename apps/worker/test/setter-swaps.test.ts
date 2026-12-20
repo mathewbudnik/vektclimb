@@ -174,7 +174,7 @@ describe('swapping two climbs of one day', () => {
   it('words a colour swap the same way', async () => {
     expect((await swap(anaClimb, benClimb, 'colour', ana)).status).toBe(200);
     const wall = pieceName('sst', (f.db.prepare("select name from walls where id = 'w1'").get() as { name: string }).name);
-    expect(notices(ben).map((n) => n.text)).toEqual([`ana swapped colours with your orange V5 on ${wall}: it's now green`]);
+    expect(notices(ben).map((n) => n.text)).toEqual([`ana swapped colors with your orange V5 on ${wall}: it's now green`]);
   });
 
   it('refuses climbs from a current set', async () => {
