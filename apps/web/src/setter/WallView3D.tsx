@@ -118,6 +118,26 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, accent = null,
   const [screen, setScreen] = useState<[number, number]>([390, compact ? 260 : 420]);
   // How much of the screen's left edge strip the drawing covers (EDGE_PX), px.
   const [gutter, setGutter] = useState(0);
+  // The phone wall page's drawing takes the height its page has left over the swipe row, so the row's button stays on the
+  // screen on a small phone and while the "No connection" line shows.
+  const [room, setRoom] = useState<number | null>(null);
+  const roomy = !!swipe;
+  useLayoutEffect(() => {
+    const el = viewport.current;
+    const page = el?.closest('main');
+    if (!roomy || !el || !page) return setRoom(null);
+    const measure = () => {
+      const row = page.querySelector('[data-wall-swipe]');
+      if (!row) return;
+      const rest = row.getBoundingClientRect().bottom + ((row.nextElementSibling as HTMLElement | null)?.offsetHeight ?? 0) - page.getBoundingClientRect().top + page.scrollTop - el.getBoundingClientRect().height;
+      setRoom(Math.round(Math.max(130, Math.min(400, page.clientHeight - rest))));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(page);
+    for (const child of page.children) ro.observe(child);
+    return () => ro.disconnect();
+  }, [roomy]);
   // Measured before the first paint, so the wall doesn't flash at the wrong size.
   useLayoutEffect(() => {
     const el = viewport.current;
@@ -272,10 +292,15 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, accent = null,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [homeCam]);
 
-  // A climb swiped to on a side the setter has turned away brings the fitted view back, which shows it.
+  // A climb swiped to that the setter has turned away from, or zoomed or moved past, brings the fitted view back, which shows it.
   useEffect(() => {
     const spot = swipe?.spots.find((s) => s.id === selectedId);
-    if (spot && awayRef.current && !seenAt(spot, handle.get().angle)) goHome();
+    if (!spot || !awayRef.current) return;
+    const c = handle.get();
+    const v = viewOf(c, screenRef.current);
+    const [x, y] = projector({ angle: c.angle })(...spot.at).map((n, i) => n * v.k + (i ? v.y : v.x)) as Pt;
+    const [w, h] = screenRef.current;
+    if (!seenAt(spot, c.angle) || x < 30 || x > w - 30 || y < 30 || y > h - 30) goHome();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId]);
 
@@ -365,8 +390,9 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, accent = null,
       <div
         ref={viewport}
         data-wall-view
+        style={room === null ? undefined : { height: room }}
         data-zoom={(shown.view.k / homeCam.k).toFixed(2)}
-        className={`relative ${compact ? 'h-[32dvh] max-h-[300px]' : swipe ? 'h-[calc(100dvh-542px)] max-h-[400px] min-h-[200px]' : 'h-[50dvh] max-h-[460px]'} w-full touch-none overflow-hidden bg-bg select-none`}
+        className={`relative ${compact ? 'h-[32dvh] max-h-[300px]' : swipe ? 'h-[200px]' : 'h-[50dvh] max-h-[460px]'} w-full touch-none overflow-hidden bg-bg select-none`}
         onPointerDown={bind.onPointerDown}
         onPointerMove={bind.onPointerMove}
         onPointerUp={bind.onPointerUp}

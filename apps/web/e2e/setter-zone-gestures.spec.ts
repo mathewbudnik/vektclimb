@@ -125,4 +125,39 @@ test.describe('setter zone wall gestures', () => {
     await expect(page.locator('[data-swipe-card]')).toHaveCount(CLIMBS.length);
     await expect(page.getByRole('tablist')).toHaveCount(0);
   });
+
+  test('the main button stays above the tab bar on small phones and with no signal, and a climb swiped to after zooming in is on screen', async ({ page, context }) => {
+    await serveSetter(page);
+    await page.goto(`/setter/sst/wall/${W.id}`);
+    const button = page.locator('[data-wall-swipe] + div button');
+    const bar = page.getByRole('navigation', { name: 'Setter sections' });
+    const fits = () => expect.poll(async () => (await button.boundingBox())!.y + (await button.boundingBox())!.height - (await bar.boundingBox())!.y).toBeLessThanOrEqual(0);
+    for (const [width, height] of [[390, 844], [375, 667], [360, 640], [844, 390]] as const) {
+      await page.setViewportSize({ width, height });
+      await fits();
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await context.setOffline(true);
+    await expect(page.getByText(/No connection/)).toBeVisible();
+    await fits();
+    await context.setOffline(false);
+
+    const box = (await page.locator('[data-wall-view]').boundingBox())!;
+    const mid: Pt = [box.x + box.width / 2, box.y + box.height / 2];
+    const cdp = await context.newCDPSession(page);
+    await touch(cdp, [[mid[0] - 30, mid[1]], [mid[0] + 30, mid[1]]], [[mid[0] - 150, mid[1]], [mid[0] + 150, mid[1]]], 16);
+    await expect.poll(async () => (await read(page)).zoom).toBeGreaterThan(2);
+    for (const i of [1, 3, 5, 0]) {
+      const card = page.locator('[data-swipe-card]').nth(i);
+      const id = await card.getAttribute('data-swipe-card');
+      await card.locator('button').evaluate((el: HTMLElement) => el.click());
+      await expect(async () => {
+        const pill = (await page.locator(`${WALL} [data-dot="${id}"] [data-pill]`).boundingBox())!;
+        expect(pill.x).toBeGreaterThanOrEqual(0);
+        expect(pill.x + pill.width).toBeLessThanOrEqual(390);
+        expect(pill.y).toBeGreaterThanOrEqual(box.y);
+        expect(pill.y + pill.height).toBeLessThanOrEqual(box.y + box.height);
+      }).toPass({ timeout: 4000 });
+    }
+  });
 });

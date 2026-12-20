@@ -67,8 +67,9 @@ export function WallSwipe({ climbs, at, onAt, onOpen, onComplete, onStatus, busy
   const now = climbs.find((c) => c.id === at);
 
   return (
-    <div data-wall-swipe>
+    <>
       <ul
+        data-wall-swipe
         ref={row}
         onScroll={onScroll}
         // A finger on the row takes it over from a glide.
@@ -106,12 +107,13 @@ export function WallSwipe({ climbs, at, onAt, onOpen, onComplete, onStatus, busy
         ))}
       </ul>
       {now && (now.done ? onStatus : onComplete) && (
-        <div className="px-4 pt-3 pb-4">
+        // Beside the row, not in a box with it, so it can stick to the foot of a screen too short for the row.
+        <div className="sticky bottom-0 bg-bg px-4 pt-3 pb-4">
           <Btn kind={now.done ? undefined : 'fill'} className="w-full" disabled={busy} onClick={() => (now.done ? onStatus : onComplete)?.(now.id)}>
             {now.done ? 'Completed' : now.blank ? 'Finish climb' : 'Mark complete'}
           </Btn>
         </div>
       )}
-    </div>
+    </>
   );
 }
