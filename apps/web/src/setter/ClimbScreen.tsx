@@ -19,6 +19,8 @@ import { zoneAccent } from './WallView3D';
 import { FeedbackRow } from './climb/FeedbackRow';
 import { RouteFields } from './ropes/RouteFields';
 import { ClimbMedia } from './media/ClimbMedia';
+import { useWithWaiting } from './live/offlineQueue';
+import { canFill } from './zone/afterStatus';
 
 export function ClimbScreen() {
   const { gym: slug, climb: climbId } = useParams({ strict: false }) as { gym: string; climb: string };
@@ -41,18 +43,19 @@ export function ClimbScreen() {
   const [problem, setProblem] = useState<'reapplied' | 'planned_in_day' | 'not_yours' | 'wall_not_in_day' | 'logged' | 'failed' | null>(null);
   const [refusal, setRefusal] = useState<string | undefined>();
 
-  // The form fills once, from a copy fetched when the screen opened (never an older cached one). A background
+  // The form fills once, from a copy fetched when the screen opened (an older cached one only with no signal). A background
   // refetch never replaces what the setter is typing; a newer save by someone else shows up as the conflict
   // message, and "Load their version" refills the form.
-  const fresh = climb.isFetchedAfterMount && !climb.isFetching;
+  const fresh = canFill(climb);
+  const [latest] = useWithWaiting(climb.data ? [climb.data] : []); // with what this phone has saved but not sent yet
   const [base, setBase] = useState<SetterClimb | null>(null); // the copy the form was filled from
   const [kept, setKept] = useState<number | null>(null); // a newer version the setter chose to edit over
   useEffect(() => {
-    if (climb.data && !edit && fresh) {
-      setEdit(editOf(climb.data));
-      setBase(climb.data);
+    if (latest && !edit && fresh) {
+      setEdit(editOf(latest));
+      setBase(latest);
     }
-  }, [climb.data, edit, fresh]);
+  }, [latest, edit, fresh]);
 
   // Track B: the climb is re-read every 10 s while the screen is visible. A newer version replaces an untouched form;
   // over a form with changes it asks first, so nothing anyone typed is overwritten without them choosing it.

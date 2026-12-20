@@ -10,7 +10,7 @@ vi.mock('../api', async (orig) => {
 });
 
 const { SetterError } = await import('../api');
-const { dismiss, isNoConnection, memoryStore, replay, sendOrQueue, setStore } = await import('./offlineQueue');
+const { dismiss, isNoConnection, memoryStore, replay, sendOrQueue, setStore, withWaiting } = await import('./offlineQueue');
 const { badgeText } = await import('./Bell');
 const { ago } = await import('./NoticesSheet');
 const { deviceLine } = await import('./PushSettings');
@@ -167,6 +167,23 @@ describe('offline queue', () => {
     expect(await replay()).toBe(1);
     expect(await replay()).toBe(1);
     expect(await store.all()).toEqual([]);
+  });
+
+  it('a climb shows what its waiting saves change, the newest last, and keeps the version it was read at', async () => {
+    offline();
+    await sendOrQueue(done('c1', 1, 5));
+    await sendOrQueue(done('c1', 1, 6));
+    const read = [{ id: 'c1', status: 1, version: 3 }, { id: 'c2', status: 1, version: 2 }] as never[];
+    const shown = withWaiting(read, await store.all());
+    expect(shown[0]).toMatchObject({ id: 'c1', status: 6, version: 3 });
+    expect(shown[1]).toBe(read[1]);
+    online();
+    answer = async (method) => {
+      if (method === 'GET') return { version: 9, status: 1, pin: null };
+      throw new SetterError(409, 'stale');
+    };
+    await replay();
+    expect(withWaiting(read, await store.all())).toEqual(read); // refused: the climb is what the server says
   });
 
   it('only a 409 is said to be someone else’s change', async () => {

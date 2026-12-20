@@ -1,4 +1,4 @@
-import type { QueryClient } from '@tanstack/react-query';
+import type { QueryClient, UseQueryResult } from '@tanstack/react-query';
 import type { SetterClimb } from '@vekt/shared';
 import { KEYS } from '../api';
 
@@ -13,3 +13,6 @@ export function afterStatus(c: { status: number; pin: unknown; tags: string[] },
 export function seedClimbPage(qc: QueryClient, c: SetterClimb, change: Partial<SetterClimb>): void {
   if (qc.getQueryData(KEYS.climb(c.id)) === undefined) qc.setQueryData(KEYS.climb(c.id), { ...c, ...change });
 }
+
+/** Whether the climb page may fill its form from the copy it has: one read since the page opened, or, with no signal (the read is paused), the one it was given. */
+export const canFill = (q: Pick<UseQueryResult, 'isFetchedAfterMount' | 'isFetching' | 'fetchStatus'>): boolean => (q.isFetchedAfterMount && !q.isFetching) || q.fetchStatus === 'paused';

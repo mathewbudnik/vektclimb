@@ -1,10 +1,10 @@
 import { createMemoryHistory, createRootRoute, createRouter } from '@tanstack/react-router';
 import { describe, expect, it } from 'vitest';
 import { setterRoutes } from '../routes';
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryObserver, onlineManager } from '@tanstack/react-query';
 import type { SetterClimb } from '@vekt/shared';
 import { KEYS } from '../api';
-import { afterStatus, seedClimbPage } from './afterStatus';
+import { afterStatus, canFill, seedClimbPage } from './afterStatus';
 
 const pin = { x: 1, y: 2 };
 
@@ -63,4 +63,21 @@ describe('seedClimbPage', () => {
     seedClimbPage(qc, climb, { status: 5 });
     expect(qc.getQueryData(KEYS.climb('c1'))).toBe(had);
   });
+});
+
+// The climb page fills its form from a copy read since it opened; with no signal, from the copy it was given.
+describe('canFill', () => {
+  const opened = (online: boolean) => {
+    onlineManager.setOnline(online);
+    const qc = new QueryClient();
+    qc.setQueryData(['climb'], 'the wall’s copy');
+    const q = new QueryObserver(qc, { queryKey: ['climb'], queryFn: () => new Promise<string>(() => {}) });
+    const stop = q.subscribe(() => {});
+    const r = q.getCurrentResult();
+    stop();
+    onlineManager.setOnline(true);
+    return r;
+  };
+  it('waits for the read while there is a connection', () => expect(canFill(opened(true))).toBe(false));
+  it('takes the copy it has with no signal', () => expect(canFill(opened(false))).toBe(true));
 });

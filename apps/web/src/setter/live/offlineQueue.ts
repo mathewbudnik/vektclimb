@@ -5,6 +5,7 @@
 // "Couldn't send" until the setter opens it or dismisses it.
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useSyncExternalStore } from 'react';
+import type { SetterClimb } from '@vekt/shared';
 import { SetterError, call } from '../api';
 
 export type QueuedSave = {
@@ -157,6 +158,14 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l);
 };
 const snapshot = () => items;
+
+/** The climbs with what this phone has saved but not sent yet, so a row shows what the setter just did. The version stays the one that was read. */
+export const withWaiting = (climbs: SetterClimb[], queue: QueuedSave[]): SetterClimb[] => {
+  const waiting = queue.filter((x) => x.state === 'waiting' && x.method === 'PUT').sort((a, b) => a.at - b.at);
+  return climbs.map((c) => waiting.filter((x) => x.climbId === c.id).reduce((shown, x) => ({ ...shown, ...fieldsOf(x.body) }), c));
+};
+
+export const useWithWaiting = (climbs: SetterClimb[]) => withWaiting(climbs, useSyncExternalStore(subscribe, snapshot, snapshot));
 
 /** Replays, and reloads every setter read when anything went. */
 const sendAndRefresh = async (qc: ReturnType<typeof useQueryClient>) => {
