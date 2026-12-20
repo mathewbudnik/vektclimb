@@ -82,3 +82,58 @@ describe('assignment', () => {
     expect(a.sets[0].set.climbs).toHaveLength(3);
   });
 });
+
+describe('while the wall is publishing', () => {
+  const planned = async () =>
+    (await (await f.call('POST', '/api/setter/walls/w1/sets', { name: 'Next', setDate: NOW, distribution: [{ colorId: colorId('#389867'), counts: { '3': 3 } }], setNow: false }, cookie)).json()) as { id: string; climbs: { id: string }[] };
+  /** Runs `act` once, just before the first batch that has `sql` in it is written. */
+  const beforeBatch = (sql: RegExp, act: () => Promise<unknown>) => {
+    const db = f.env.DB;
+    const [prepare, batch] = [db.prepare.bind(db), db.batch.bind(db)];
+    let armed = false;
+    let done = false;
+    db.prepare = ((q: string) => ((armed ||= !done && sql.test(q)), prepare(q))) as typeof db.prepare;
+    db.batch = (async (list: D1PreparedStatement[]) => {
+      if (armed && !done) {
+        done = true;
+        await act();
+      }
+      return batch(list);
+    }) as typeof db.batch;
+  };
+  const strip = (ids: string[]) => f.call('POST', '/api/setter/climbs/strip', { ids }, cookie);
+
+  it('climbs stripped or deleted after the publish read them do not stay on the map', async () => {
+    const p = await planned();
+    beforeBatch(/SET status = 'current', published_at/, async () => {
+      await strip([p.climbs[0]!.id]);
+      await f.call('DELETE', `/api/setter/climbs/${p.climbs[1]!.id}`, undefined, cookie);
+    });
+    expect((await f.call('POST', `/api/setter/sets/${p.id}/publish`, {}, cookie)).status).toBe(200);
+    expect(await mapGrades()).toEqual(['V3']);
+  });
+
+  it('a strip that read the climb before it went up still takes it down', async () => {
+    const p = await planned();
+    beforeBatch(/UPDATE setter_climbs SET stripped_at/, () => f.call('POST', `/api/setter/sets/${p.id}/publish`, {}, cookie));
+    expect((await strip([p.climbs[0]!.id])).status).toBe(200);
+    expect(await mapGrades()).toEqual(['V3', 'V3']);
+  });
+
+  it('stripping the last of the old climbs does not end the set that just went up', async () => {
+    const old = (await wall()).current.climbs.map((c: { id: string }) => c.id);
+    const p = await planned();
+    const prepare = f.env.DB.prepare.bind(f.env.DB);
+    let left = 1;
+    // the publish lands between the strip finding the wall bare and ending its set
+    f.env.DB.prepare = ((q: string) => {
+      const s = prepare(q);
+      if (!/SELECT id, started_at, turf_started_at FROM sets/.test(q) || left-- !== 1) return s;
+      const bind = s.bind.bind(s);
+      return { ...s, bind: (...a: unknown[]) => ({ ...bind(...a), first: async () => (await f.call('POST', `/api/setter/sets/${p.id}/publish`, {}, cookie), bind(...a).first()) }) };
+    }) as typeof f.env.DB.prepare;
+    expect((await strip(old)).status).toBe(200);
+    expect(await mapGrades()).toEqual(['V3', 'V3', 'V3']);
+    expect((await wall()).current.id).toBe(p.id);
+  });
+});

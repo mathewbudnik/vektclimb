@@ -50,7 +50,7 @@ export function WallChip({ title, sub, open, onClick, clear, caret = true, ref }
   ref?: Ref<HTMLButtonElement>;
 }) {
     return (
-      <span className="flex max-w-[calc(100vw-140px)] items-center gap-1" data-corner="wall">
+      <span className="flex max-w-[calc(100vw-140px)] items-center gap-1" data-corner="wall" data-glass-layer>
         <GlassButton
           ref={ref}
           shape="capsule"
@@ -99,7 +99,7 @@ export type StackItem = { id: string; label: string; icon: RemixName; on?: boole
  */
 export function CornerStack({ items, kind, label, onPick }: { items: StackItem[]; kind: 'views' | 'tools'; label: string; onPick: (id: string) => void }) {
   return (
-    <div data-corner="stack" role={kind === 'views' ? 'tablist' : 'group'} aria-label={label} aria-orientation="vertical" className="vekt-glass flex w-12 flex-col rounded-[24px] p-[2px]">
+    <div data-corner="stack" data-glass-layer role={kind === 'views' ? 'tablist' : 'group'} aria-label={label} aria-orientation="vertical" className="vekt-glass flex w-12 flex-col rounded-[24px] p-[2px]">
       {items.map((it, i) => (
         <button
           key={it.id}

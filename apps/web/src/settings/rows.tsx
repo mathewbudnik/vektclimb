@@ -67,7 +67,7 @@ export function LinkRow({
 }
 
 /** The kit's one filled colour (design/sheet.css .vekt-glass-fill), for a switch that is on. */
-const ON = '#79c1b4';
+const ON = 'var(--select)';
 
 /**
  * An iOS switch in the glass kit: a 51 x 31 track, the kit's fill colour when on, a white knob that stretches under the
@@ -131,6 +131,7 @@ export function FillButton({
   disabled,
   onTap,
   name,
+  form,
   plain = false,
   danger = false,
   className = '',
@@ -140,6 +141,8 @@ export function FillButton({
   disabled?: boolean;
   onTap?: () => void;
   name?: string;
+  /** The form this submits, when it is drawn outside it (design/foot.tsx). */
+  form?: string;
   plain?: boolean;
   danger?: boolean;
   className?: string;
@@ -148,6 +151,7 @@ export function FillButton({
   return (
     <button
       type={type}
+      form={form}
       disabled={disabled}
       data-control={name}
       data-pressed={pressedAttr(p.state)}

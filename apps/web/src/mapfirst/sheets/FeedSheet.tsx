@@ -62,12 +62,12 @@ export function FeedSheet({ onClose }: { onClose: () => void }) {
   ) : open ? (
     <SessionHead id={open} onBack={back} backLabel="Back to the feed" onClose={onClose} onSafety={report} />
   ) : (
-    <div className="flex items-start gap-3 px-5 pt-3 pb-1">
+    <div className="flex items-center gap-3 px-5 pt-3 pb-1">
       <div className="min-w-0 flex-1">
         <h2 className="type-title">Feed</h2>
         <TuckLine tucked={tucked}>Sends from you and the people you follow</TuckLine>
       </div>
-      <div className="flex gap-2 pt-1">
+      <div className="flex gap-2">
         <SheetHeadButton name="close" icon="close" label="Close" onTap={onClose} />
       </div>
     </div>

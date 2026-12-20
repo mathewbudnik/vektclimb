@@ -65,6 +65,6 @@ describe('rope grids and lists', () => {
     const d = day([climb('a', { claimedBy: 'ana', stretch: 2, pos: 0, colorId: 'red', grade: 8 }), climb('b', { colorId: 'orange', grade: 9 })]);
     expect(wouldWarn(d, 'b', 2, 1, null, ropes).map((w) => w.text)).toEqual(['Your red 5.10b and your orange 5.10c on anchor 4 will blend together']);
     // without the rope read the wall is checked as boulders
-    expect(wouldWarn(d, 'b', 2, 1).map((w) => w.text)).toEqual(['Your red V8 is next to your orange V9: both warm colours', 'A full stretch only spans V8 to V9 (The Bow, stretch 3)']);
+    expect(wouldWarn(d, 'b', 2, 1).map((w) => w.text)).toEqual(['Your red V8 is next to your orange V9: both warm colors', 'A full stretch only spans V8 to V9 (The Bow, stretch 3)']);
   });
 });

@@ -17,7 +17,7 @@ export function SettersView({ cards, kind }: { cards: SetterCard[]; kind: WallKi
           </p>
           <p className="flex flex-wrap gap-x-4 text-[13px] text-fg-muted">
             {c.topGrade !== null && <span>Most set: {gradeLabel(c.topGrade, kind)}</span>}
-            {c.topColour && <span>Most used colour: {c.topColour}</span>}
+            {c.topColour && <span>Most used color: {c.topColour}</span>}
             {c.gems > 0 && <span>{c.gems} {c.gems === 1 ? 'gem' : 'gems'}</span>}
           </p>
           <SpreadChart planned={c.spread} compact kind={kind} />

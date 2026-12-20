@@ -8,8 +8,8 @@ export function Swatch({ color, small = false }: { color: Paint | undefined; sma
   return (
     <span
       className={`inline-block shrink-0 rounded-full border border-hair-strong ${small ? 'size-3.5' : 'size-5'}`}
-      style={{ background: color ? (color.hex2 ? `linear-gradient(135deg, ${color.hex} 50%, ${color.hex2} 50%)` : color.hex) : 'transparent' }}
-      aria-label={color?.name ?? 'No colour'}
+      style={{ background: color ? holdFill(color) : 'transparent', boxShadow: blackEdge(color?.hex) }}
+      aria-label={color?.name ?? 'No color'}
       role="img"
     />
   );
@@ -78,15 +78,13 @@ export function GradeDot({ color, grade, kind = 'boulder', size = 'sm' }: { colo
       style={a ? { background, color: a.color, boxShadow: `inset 0 0 0 1px ${a.edge}` } : undefined}
     >
       <span aria-hidden="true">{short}</span>
-      <span className="sr-only">{`${color?.name ?? 'No colour'} ${label}`}</span>
+      <span className="sr-only">{`${color?.name ?? 'No color'} ${label}`}</span>
     </span>
   );
 }
 
-const fill = (color: Paint | undefined, angle: number) =>
-  color ? (color.hex2 ? `linear-gradient(${angle}deg, ${color.hex} 50%, ${color.hex2} 50%)` : color.hex) : 'transparent';
 
 /** Plastic's climb-list mark: a thick bar of the hold colour down a row's left edge, split top and bottom for a two-colour hold. */
 export function ColorBar({ color }: { color: Paint | undefined }) {
-  return <span aria-hidden="true" className={`h-10 w-1.5 shrink-0 rounded-full ${color ? '' : 'border border-dashed border-fg-muted'}`} style={{ background: fill(color, 180) }} />;
+  return <span aria-hidden="true" className={`h-10 w-1.5 shrink-0 rounded-full ${color ? '' : 'border border-dashed border-fg-muted'}`} style={{ background: color ? holdFill(color, 180) : 'transparent', boxShadow: blackEdge(color?.hex) }} />;
 }

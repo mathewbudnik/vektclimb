@@ -76,7 +76,7 @@ describe('neighbouring anchors', () => {
   });
   it('same family across anchors is only a mild note', () => {
     expect(texts([route(0, { colorId: 'blue', grade: 4 }), route(1, { colorId: 'purple', grade: 6 })])).toEqual([
-      "Ana's blue 5.7 on anchor 1 is next to Ana's purple 5.9 on anchor 2: both cool colours, alternate where you can",
+      "Ana's blue 5.7 on anchor 1 is next to Ana's purple 5.9 on anchor 2: both cool colors, alternate where you can",
     ]);
   });
   it('anchors with a gap between them are not neighbours', () => {
@@ -97,7 +97,7 @@ describe('a pair and the wall', () => {
   });
   it('a rope wall without anchors set is labelled in 5.x but checked place by place', () => {
     expect(texts([route(0, { colorId: 'red', grade: 7 }), route(1, { colorId: 'orange', grade: 8 })], { layouts: {} })).toEqual([
-      "Ana's red 5.10a is next to Ana's orange 5.10b: both warm colours",
+      "Ana's red 5.10a is next to Ana's orange 5.10b: both warm colors",
     ]);
   });
 });

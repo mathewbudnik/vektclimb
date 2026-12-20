@@ -80,7 +80,7 @@ export function MapFirstHud({
   const fade = { duration: reduced ? 0 : show ? 0.15 : 0.1 };
   const shift = (y: number) => (sheetUp && !reduced ? y : 0);
   return (
-    <div data-hud data-map-first-hud data-calm={calm} data-sheet-up={sheetUp || undefined} className="pointer-events-none absolute inset-0 z-30">
+    <div data-hud data-glass-layer data-map-first-hud data-calm={calm} data-sheet-up={sheetUp || undefined} className="pointer-events-none absolute inset-0 z-30">
       <motion.div className="absolute top-[max(14px,env(safe-area-inset-top))] left-4 flex items-center gap-2" animate={{ opacity: show ? 1 : 0, y: shift(-10) }} transition={fade} style={{ pointerEvents: show ? 'auto' : 'none' }}>
         {place ? (
           <GlassButton

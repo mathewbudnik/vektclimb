@@ -1,23 +1,23 @@
 // /setter/$gym/walls (admins): the gym's walls in their order. Rename, move up and down, retire and bring back, delete a
 // wall that was never set, add a new one, and change a wall's live set (put an older set back up).
-import { Link, useParams } from '@tanstack/react-router';
+import { useNavigate, useParams } from '@tanstack/react-router';
+import { AnimatePresence } from 'motion/react';
 import { useState } from 'react';
 import type { AdminWall } from '@vekt/shared';
 import { SetterError, day, useRefreshSetter, useSetterGym } from '../api';
 import { deleteWall, moved, renameWall, reorderWalls, restoreWall, retireWall, setSlowWall, useAdminWalls, wallLabel } from '../apiAdmin';
 import { GlassButton } from '../../design/GlassButton';
+import { GlassMenu, boxOf, type GlassMenuItem } from '../../design/GlassMenu';
 import { RemixIcon } from '../../design/remixIcons';
-import { SheetRow } from '../../design/sheetKit';
-import { Btn, Field, Rows, input, rowLight, switchInput } from '../fields';
+import { Btn, Field, Rows, input, rowLight } from '../fields';
 import { nClimbs } from '../grades';
+import { BottomAction } from '../../design/foot';
+import { AddButton } from '../frame';
 import { Note, SetterShell } from '../SetterShell';
 import { Sheet } from '../Sheet';
 import { ChangeLiveSetSheet, canChangeLiveSet } from './ChangeLiveSetSheet';
 
 /** The wall sheet's Edit line row, a link, in the kit's row look (SheetRow draws buttons only). */
-const actionRow = 'vekt-glass-row flex min-h-[50px] w-full cursor-pointer items-center gap-3 px-4 text-left text-[16px]';
-/** A wall sheet row that can't be used while a change is going through fades (setter.css [data-setter-row]). */
-const rowAttrs = (busy: boolean) => ({ disabled: busy, 'data-setter-row': true });
 
 /** What the row says under the name: what's up, or that it's retired. */
 export function wallFacts(w: AdminWall, slug: string): string {
@@ -71,13 +71,27 @@ function RenameSheet({ slug, wall, onDone, onClose }: { slug: string; wall: Admi
           Go back to the usual name
         </Btn>
       )}
-      <div className="flex gap-2">
-        <Btn kind="fill" className="flex-1" disabled={busy || !name.trim()} onClick={() => void save(name.trim())}>
+      <BottomAction>
+        <Btn kind="fill" className="w-full" disabled={busy || !name.trim()} onClick={() => void save(name.trim())}>
           Save name
         </Btn>
-      </div>
+      </BottomAction>
     </Sheet>
   );
+}
+
+/** A wall's ⋮: what can be done to it, the ones that take it away last. */
+export function wallActions(w: AdminWall, vekt: boolean): GlassMenuItem[][] {
+  const up = w.retiredAt == null;
+  const change: GlassMenuItem[] = [{ id: 'rename', label: 'Rename', icon: 'edit' }];
+  if (canChangeLiveSet(w, vekt)) change.push({ id: 'liveSet', label: 'Change live set', icon: 'refresh' });
+  if (vekt && w.editable && up) change.push({ id: 'line', label: 'Edit line', icon: 'arrowRightS' });
+  if (up) change.push({ id: 'slow', label: 'Slow wall (no rotation)', on: w.rotationWeeks === 0 });
+  const away: GlassMenuItem[] = [];
+  if (!up) away.push({ id: 'restore', label: 'Bring back', icon: 'arrowGoBack' });
+  else if (vekt) away.push({ id: 'retire', label: 'Retire', icon: 'forbid', danger: true });
+  if (vekt && !w.everSet) away.push({ id: 'delete', label: 'Delete', icon: 'deleteBin', danger: true });
+  return [change, away].filter((g) => g.length > 0);
 }
 
 export function WallsAdminScreen() {
@@ -88,7 +102,8 @@ export function WallsAdminScreen() {
   const refresh = useRefreshSetter();
   const [renaming, setRenaming] = useState<AdminWall | null>(null);
   const [changing, setChanging] = useState<AdminWall | null>(null);
-  const [acting, setActing] = useState<string | null>(null); // the wall whose actions sheet is open
+  const navigate = useNavigate();
+  const [acting, setActing] = useState<{ id: string; at: HTMLElement } | null>(null); // the wall whose ⋮ is open
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -101,6 +116,7 @@ export function WallsAdminScreen() {
   if (!walls.data) return <SetterShell gym={shell} title="Walls"><Note>The walls didn’t load. Try again.</Note></SetterShell>;
   const list = walls.data.walls;
   const vekt = walls.data.runByVekt;
+  const target = list.find((w) => w.id === acting?.id);
 
   const run = async (job: () => Promise<unknown>) => {
     setBusy(true);
@@ -116,13 +132,11 @@ export function WallsAdminScreen() {
   };
   const move = (i: number, by: -1 | 1) => run(() => reorderWalls(slug, moved(list, i, by).map((w) => w.id)));
   const retire = (w: AdminWall) => {
-    setActing(null);
     const what = w.climbsUp > 0 ? `Its ${nClimbs(w.climbsUp)} come off the climber map and the set is banked. ` : '';
     if (!window.confirm(`Retire ${w.shown}? ${what}It leaves Targets, the calendar and the task wall list. Home and the plan still list it for now. You can bring it back.`)) return;
     void run(() => retireWall(w.id, w.climbsUp));
   };
   const remove = (w: AdminWall) => {
-    setActing(null);
     if (!window.confirm(`Delete ${w.shown}? It has never been set, so nothing else goes with it.`)) return;
     void run(() => deleteWall(w.id));
   };
@@ -131,14 +145,7 @@ export function WallsAdminScreen() {
     <SetterShell
       gym={shell}
       title="Walls"
-      action={
-        vekt ? (
-          <Link to="/setter/$gym/walls/new" params={{ gym: slug }} className="vekt-glass vekt-glass-fill setter-fill inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-[14px] font-semibold active:!bg-[var(--setter-fill-press)]">
-            <RemixIcon name="add" className="size-5" />
-            Add a wall
-          </Link>
-        ) : undefined
-      }
+      action={vekt ? <AddButton label="Add a wall" onClick={() => void navigate({ to: '/setter/$gym/walls/new', params: { gym: slug } })} /> : undefined}
     >
       {!vekt && <Note>This gym is still run in Plastic: you can rename and reorder walls here, but adding, retiring and deleting wait until VEKT runs it.</Note>}
       {error && <p className="px-4 pt-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">{error}</p>}
@@ -153,7 +160,7 @@ export function WallsAdminScreen() {
                 <RemixIcon name="arrowDown" className="size-[18px]" />
               </GlassButton>
             </div>
-            <button type="button" aria-label={`${w.shown}: actions`} disabled={busy} onClick={() => setActing(w.id)} {...rowLight} className="vekt-glass-row flex min-h-12 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-[10px] px-2 text-left disabled:cursor-default">
+            <button type="button" aria-label={`${w.shown}: actions`} disabled={busy} aria-haspopup="menu" onClick={(e) => setActing({ id: w.id, at: e.currentTarget })} {...rowLight} className="vekt-glass-row flex min-h-12 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-[10px] px-2 text-left disabled:cursor-default">
               <span className="min-w-0 flex-1">
                 <span className={`block truncate text-[16px] ${w.retiredAt != null ? 'text-fg-muted' : 'text-fg'}`}>
                   {w.shown}
@@ -166,54 +173,30 @@ export function WallsAdminScreen() {
           </div>
         ))}
       </Rows></div>
-      {(() => {
-        const w = list.find((x) => x.id === acting);
-        if (!w) return null;
-        return (
-          <Sheet label={w.shown} onClose={() => setActing(null)}>
-            <h2 className="type-title">{w.shown}</h2>
-            <p className="-mt-2 text-[13px] text-fg-muted">{wallFacts(w, slug)}</p>
-            <Rows>
-              <SheetRow title="Rename" attrs={rowAttrs(busy)} onTap={() => { setActing(null); setRenaming(w); }} />
-              {canChangeLiveSet(w, vekt) && <SheetRow title="Change live set" attrs={rowAttrs(busy)} onTap={() => { setActing(null); setChanging(w); }} />}
-              {vekt && w.editable && w.retiredAt == null && (
-                <Link to="/setter/$gym/walls/$wall/line" params={{ gym: slug, wall: w.id }} {...rowLight} className={actionRow}>
-                  <span className="flex-1">Edit line</span>
-                  <RemixIcon name="arrowRightS" className="size-5 text-fg-muted" />
-                </Link>
-              )}
-              {w.retiredAt == null && (
-                <label className="flex min-h-[50px] cursor-pointer items-center gap-3 px-4 text-[16px]">
-                  <span className="min-w-0 flex-1">
-                    Slow wall
-                    <span className="block text-[13px] text-fg-muted">No rotation, no age colour</span>
-                  </span>
-                  <input type="checkbox" role="switch" className={switchInput} checked={w.rotationWeeks === 0} disabled={busy} onChange={(e) => void run(() => setSlowWall(w, e.target.checked))} />
-                </label>
-              )}
-            </Rows>
-            {(w.retiredAt != null || vekt) && (
-              <Rows>
-                {/* Retire and Delete are red, as every destructive action (SheetRow takes its colour from the wrapper). */}
-                {w.retiredAt == null ? (
-                  vekt && (
-                    <div className="text-ink-vermilion-text">
-                      <SheetRow title="Retire" chevron={false} attrs={rowAttrs(busy)} onTap={() => retire(w)} />
-                    </div>
-                  )
-                ) : (
-                  <SheetRow title="Bring back" chevron={false} attrs={rowAttrs(busy)} onTap={() => { setActing(null); void run(() => restoreWall(w.id)); }} />
-                )}
-                {vekt && !w.everSet && (
-                  <div className="text-ink-vermilion-text">
-                    <SheetRow title="Delete" chevron={false} attrs={rowAttrs(busy)} onTap={() => remove(w)} />
-                  </div>
-                )}
-              </Rows>
-            )}
-          </Sheet>
-        );
-      })()}
+      <AnimatePresence>
+        {acting && target && (
+          <GlassMenu
+            from={boxOf(acting.at)}
+            align="right"
+            label={`Actions for ${target.shown}`}
+            groups={wallActions(target, vekt)}
+            onPick={(id) => {
+              setActing(null);
+              if (id === 'rename') setRenaming(target);
+              else if (id === 'liveSet') setChanging(target);
+              else if (id === 'line') void navigate({ to: '/setter/$gym/walls/$wall/line', params: { gym: slug, wall: target.id } });
+              else if (id === 'slow') void run(() => setSlowWall(target, target.rotationWeeks !== 0));
+              else if (id === 'retire') retire(target);
+              else if (id === 'restore') void run(() => restoreWall(target.id));
+              else if (id === 'delete') remove(target);
+            }}
+            onClose={() => {
+              setActing(null);
+              acting.at.focus();
+            }}
+          />
+        )}
+      </AnimatePresence>
       {renaming && <RenameSheet slug={slug} wall={renaming} onDone={refresh} onClose={() => setRenaming(null)} />}
       {changing && <ChangeLiveSetSheet wall={changing} onDone={refresh} onClose={() => setChanging(null)} />}
     </SetterShell>

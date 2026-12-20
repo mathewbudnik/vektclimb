@@ -82,14 +82,6 @@ export function toGiveBack(day: Pick<SetterDay, 'walls'>, me: string, keep: { wa
   );
 }
 
-/** Hold colours on the board, with yellow a clear lemon and orange a deep orange so the two never read alike. */
-export function boardHex(c: Pick<SetterColor, 'name' | 'hex'>): string {
-  const name = c.name.trim().toLowerCase();
-  if (name === 'yellow') return '#F7E23B';
-  if (name === 'orange') return '#F2620F';
-  return c.hex;
-}
-
 /** Dark hold colours (black) get a white edge and white text, so a black boulder never looks like an empty spot. */
 export const isDark = (hex: string): boolean => {
   const n = parseInt(hex.replace('#', '').slice(0, 6), 16);

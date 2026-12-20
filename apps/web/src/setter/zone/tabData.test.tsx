@@ -126,8 +126,8 @@ describe('the Wall and Gym tabs', () => {
 
   it('draw the grade chart and the colour chart', () => {
     const html = renderToStaticMarkup(<StatsView stats={stats} kind="boulder" targets={null} empty="nothing" />);
-    expect(html).toContain('Climbs per grade, split by hold colour');
-    expect(html).toContain('Climbs per hold colour');
+    expect(html).toContain('Climbs per grade, split by hold color');
+    expect(html).toContain('Climbs per hold color');
     expect(html).toContain('5 climbs');
   });
 

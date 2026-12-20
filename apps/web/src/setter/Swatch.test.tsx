@@ -41,7 +41,7 @@ describe('GradeDot', () => {
   });
   it('names the colour for a screen reader, since the circle is the only place it shows', () => {
     expect(html(<GradeDot color={paint('Orange', ORANGE)} grade={5} />)).toContain('Orange V5');
-    expect(html(<GradeDot color={undefined} grade={null} />)).toContain('No colour V?');
+    expect(html(<GradeDot color={undefined} grade={null} />)).toContain('No color V?');
   });
   it('a route reads short so it fits: 5.10a is 10a', () => {
     const rope = html(<GradeDot color={paint('Blue', BLUE)} grade={7} kind="rope" />);
@@ -52,8 +52,8 @@ describe('GradeDot', () => {
 describe('ColorBar', () => {
   it('is the hold colour, split for two colours, and empty without one', () => {
     const html = (c: Parameters<typeof ColorBar>[0]['color']) => renderToStaticMarkup(<ColorBar color={c} />);
-    expect(html(paint('Orange', ORANGE))).toContain(`background:${ORANGE}`);
-    expect(html(paint('Two', BLUE, YELLOW))).toContain(`linear-gradient(180deg, ${BLUE} 50%, ${YELLOW} 50%)`);
+    expect(html(paint('Orange', ORANGE))).toContain(`background:${holdLook(ORANGE).background}`);
+    expect(html(paint('Two', BLUE, YELLOW))).toContain(`linear-gradient(180deg, ${holdLook(BLUE).background} 50%, ${holdLook(YELLOW).background} 50%)`);
     expect(html(undefined)).toContain('background:transparent');
   });
 });

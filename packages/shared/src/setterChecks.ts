@@ -152,12 +152,12 @@ export function checkDay(input: CheckInput): Warning[] {
     const next = (why: string) => `${climbName(a)} is next to ${climbName(b, false)}: ${why}`;
     // One warning per pair: same colour, then clash, then family. A neutral colour (black) side by side is fine.
     if (a.colorId && a.colorId === b.colorId) {
-      if (familyOf(a) !== 'neutral') out.push(make('same-colour-neighbour', [a, b], next('same colour')));
+      if (familyOf(a) !== 'neutral') out.push(make('same-colour-neighbour', [a, b], next('same color')));
       continue;
     }
     if (a.colorId && b.colorId && clashSet.has(`${a.colorId}|${b.colorId}`)) { out.push(make('clash-neighbour', [a, b], next('hard to tell apart'))); continue; }
     const [fa, fb] = [familyOf(a), familyOf(b)];
-    if (fa && fa === fb && fa !== 'neutral') out.push(make('family-neighbour', [a, b], next(`both ${fa} colours`)));
+    if (fa && fa === fb && fa !== 'neutral') out.push(make('family-neighbour', [a, b], next(`both ${fa} colors`)));
   }
   // grade-neighbour: the same grade next door in someone else's stretch. Inside one stretch it is already a hand-repeat, and
   // with the same colour a duplicate. Rope walls keep round 3's rules.
@@ -182,12 +182,12 @@ export function checkDay(input: CheckInput): Warning[] {
       if (a !== null) byAnchor.set(a, [...(byAnchor.get(a) ?? []), s]);
     }
     const why = (a: Placed, b: Placed): { kind: WarningKind; text: string; mild?: boolean } | null => {
-      if (a.colorId && a.colorId === b.colorId) return familyOf(a) === 'neutral' ? null : { kind: 'same-colour-neighbour', text: 'same colour' };
+      if (a.colorId && a.colorId === b.colorId) return familyOf(a) === 'neutral' ? null : { kind: 'same-colour-neighbour', text: 'same color' };
       if (!a.colorId || !b.colorId) return null;
       if (clashSet.has(`${a.colorId}|${b.colorId}`)) return { kind: 'clash-neighbour', text: 'hard to tell apart' };
       if (blendSet.has(`${a.colorId}|${b.colorId}`)) return { kind: 'clash-neighbour', text: 'they blend together on a rope' };
       const [fa, fb] = [familyOf(a), familyOf(b)];
-      if (fa && fa === fb && fa !== 'neutral') return { kind: 'family-neighbour', text: `both ${fa} colours`, mild: true };
+      if (fa && fa === fb && fa !== 'neutral') return { kind: 'family-neighbour', text: `both ${fa} colors`, mild: true };
       return null;
     };
     for (const [anchor, here] of [...byAnchor.entries()].sort((x, y) => x[0] - y[0])) {

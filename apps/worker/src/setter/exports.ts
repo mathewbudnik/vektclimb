@@ -63,7 +63,7 @@ const strings = (json: string): string[] => {
   }
 };
 
-export const SETTING_HEADER = ['Wall', 'Colour', 'Grade', 'Setters', 'Style', 'Date set', 'Date stripped', 'Status'];
+export const SETTING_HEADER = ['Wall', 'Color', 'Grade', 'Setters', 'Style', 'Date set', 'Date stripped', 'Status'];
 
 /** One row per climb set from `from` to `to` (days in the gym's zone), from published sets that weren't deleted. */
 export async function settingData(db: D1Database, gym: GymRef, from: string, to: string): Promise<string> {
@@ -113,7 +113,7 @@ exportRoutes.get('/gyms/:slug/export/setting.csv', async (c) => {
 
 const pick = <T extends string>(v: string | undefined, allowed: readonly T[]): T | null => (allowed.includes(v as T) ? (v as T) : null);
 
-export const CLIMBS_HEADER = ['Wall', 'Colour', 'Grade', 'Climbers’ grade', 'Stiffness', 'Sends', 'Tries', 'Days up', 'Setters'];
+export const CLIMBS_HEADER = ['Wall', 'Color', 'Grade', 'Climbers’ grade', 'Stiffness', 'Sends', 'Tries', 'Days up', 'Setters'];
 
 /** The Climbs tab as shown: `filter`, `sort` and `dir` as on screen (sends, lowest first, when missing). */
 export async function climbsCsv(db: D1Database, gym: GymRef, filter: QuickFilter | null, sort: SortKey, dir: 'asc' | 'desc'): Promise<string> {
@@ -141,7 +141,7 @@ exportRoutes.get('/gyms/:slug/export/:report{[a-z]+\\.csv}', async (c) => {
         c,
         `${gym.slug}-setters-${from}-to-${to}.csv`,
         toCsv(
-          ['Setter', 'Climbs', 'Sets', 'Walls', 'Climbs per set', 'Gems', 'Most-set colour', 'Grades', 'Styles'],
+          ['Setter', 'Climbs', 'Sets', 'Walls', 'Climbs per set', 'Gems', 'Most-set color', 'Grades', 'Styles'],
           r.setters.map((s) => [
             s.name,
             s.climbs,
@@ -162,7 +162,7 @@ exportRoutes.get('/gyms/:slug/export/:report{[a-z]+\\.csv}', async (c) => {
       return file(
         toCsv(['Section', 'Name', 'Climbs'], [
           ...Object.entries(r.grades).map(([g, n]) => ['Grade', gradeName(g), n]),
-          ...r.colors.map((k) => ['Colour', k.name, k.count]),
+          ...r.colors.map((k) => ['Color', k.name, k.count]),
           ...Object.entries(r.styles).map(([t, n]) => ['Style', tagName(t), n]),
           ...r.walls.map((w) => ['Wall', w.name, w.total]),
         ]),
@@ -177,7 +177,7 @@ exportRoutes.get('/gyms/:slug/export/:report{[a-z]+\\.csv}', async (c) => {
       const [r, tagName] = await Promise.all([feedbackReport(db, gym, staff.staffId, c.req.query('mine') === '1'), tagNameOf()]);
       return file(
         toCsv(
-          ['Wall', 'Colour', 'Grade', 'Climbers’ grade', 'Votes harder', 'Votes as set', 'Votes easier', 'Sends', 'Tries', 'Setter styles', 'Climber styles', 'Reactions', 'Setters'],
+          ['Wall', 'Color', 'Grade', 'Climbers’ grade', 'Votes harder', 'Votes as set', 'Votes easier', 'Sends', 'Tries', 'Setter styles', 'Climber styles', 'Reactions', 'Setters'],
           r.climbs.map((f) => [
             f.wallName,
             f.colorName ?? f.hex,

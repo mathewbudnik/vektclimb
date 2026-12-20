@@ -13,7 +13,7 @@ const GROUPS: { title: string; rows: Row[] }[] = [
     title: 'Gym',
     rows: [
       { to: 'walls', label: 'Walls', admin: true },
-      { to: 'colors', label: 'Colours' },
+      { to: 'colors', label: 'Colors' },
       { to: 'tags', label: 'Tags' },
       { to: 'targets', label: 'Targets' },
       { to: 'settings', label: 'Gym settings', admin: true },
@@ -23,7 +23,7 @@ const GROUPS: { title: string; rows: Row[] }[] = [
     ],
   },
   { title: 'Crew', rows: [{ to: 'users', label: 'Users', admin: true }, { to: 'tasks', label: 'Tasks' }] },
-  { title: 'Printouts and data', rows: [{ to: 'assignment', label: 'Sets by day' }, { to: 'cards', label: 'Cards' }, { to: 'export', label: 'Export' }, { to: 'auto-reports', label: 'Automated reports', admin: true }] },
+  { title: 'Printouts and data', rows: [{ to: 'assignment', label: 'Sets by day' }, { to: 'export', label: 'Export' }, { to: 'auto-reports', label: 'Automated reports', admin: true }] },
 ];
 
 export function ManageScreen() {

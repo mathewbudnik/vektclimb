@@ -3,7 +3,7 @@ import { isBuiltinKey } from '@vekt/shared';
 import { gameGrade } from './publish';
 import { wallRope } from './ropes';
 
-const HOUSE = '#888888';
+export const HOUSE = '#888888';
 
 export async function colorHex(db: D1Database, colorId: string | null): Promise<{ hex: string; hex2: string | null }> {
   if (!colorId) return { hex: HOUSE, hex2: null };

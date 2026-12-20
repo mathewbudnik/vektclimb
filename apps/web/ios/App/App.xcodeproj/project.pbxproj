@@ -25,6 +25,7 @@
 		A7C0DE000000000000000105 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A7C0DE000000000000000005 /* Assets.xcassets */; };
 		A7C0DE000000000000000108 /* VEKTWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = A7C0DE000000000000000008 /* VEKTWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		B7E1A0010000000000000011 /* VektHealthPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7E1A0010000000000000010 /* VektHealthPlugin.swift */; };
+		B7E1A0020000000000000011 /* VektPrintPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7E1A0020000000000000010 /* VektPrintPlugin.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -74,6 +75,7 @@
 		A7C0DE000000000000000007 /* VEKTWatch.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = VEKTWatch.entitlements; sourceTree = "<group>"; };
 		A7C0DE000000000000000008 /* VEKTWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = VEKTWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B7E1A0010000000000000010 /* VektHealthPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VektHealthPlugin.swift; sourceTree = "<group>"; };
+		B7E1A0020000000000000010 /* VektPrintPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VektPrintPlugin.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -118,6 +120,7 @@
 			children = (
 				9575E846302683BC004C1ED7 /* CapacitorView.swift */,
 				B7E1A0010000000000000010 /* VektHealthPlugin.swift */,
+				B7E1A0020000000000000010 /* VektPrintPlugin.swift */,
 				9575E844302683A6004C1ED7 /* App.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
@@ -260,6 +263,7 @@
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */,
 				B7E1A0010000000000000011 /* VektHealthPlugin.swift in Sources */,
+				B7E1A0020000000000000011 /* VektPrintPlugin.swift in Sources */,
 				9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

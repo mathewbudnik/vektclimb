@@ -5,7 +5,7 @@ export const LINK = 'Report a missing climb';
 export const TITLE = 'Report a missing climb';
 export const intro = (wallName: string): string => `Tell the gym team a climb on ${theIfNamed(wallName)} isn't in the app.`;
 export const NOTE_LABEL = 'Note (optional)';
-export const NOTE_PLACEHOLDER = 'Colour, grade, where on the wall';
+export const NOTE_PLACEHOLDER = 'Color, grade, where on the wall';
 export const THANKS = 'Thanks. Sent to the gym team.';
 
 /** One plain line for a failed send. Anything unknown, offline included, reads as a connection problem. */

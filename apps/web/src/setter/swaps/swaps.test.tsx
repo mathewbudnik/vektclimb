@@ -92,8 +92,8 @@ describe('swapError', () => {
     expect(swapError(new SetterError(404, 'climb_not_found'), 'change')).toBe('Someone changed this climb. Here’s the latest.');
     expect(swapError(new SetterError(403, 'not_yours', [], 'Ben'), 'swap')).toBe('This one is Ben’s.');
     expect(swapError(new SetterError(400, 'different_day'), 'swap')).toBe('That swap isn’t possible.');
-    expect(swapError(new SetterError(400, 'color_retired'), 'change')).toBe('That colour isn’t available.');
-    expect(swapError(new SetterError(400, 'color_not_found'), 'change')).toBe('That colour isn’t available.');
+    expect(swapError(new SetterError(400, 'color_retired'), 'change')).toBe('That color isn’t available.');
+    expect(swapError(new SetterError(400, 'color_not_found'), 'change')).toBe('That color isn’t available.');
     expect(swapError(new SetterError(400, 'bad_grade'), 'change')).toBe('That change isn’t possible.');
     expect(swapError(new TypeError('fetch failed'), 'swap')).toBe('That didn’t save. Check your connection and try again.');
   });

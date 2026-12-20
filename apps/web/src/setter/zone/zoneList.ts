@@ -9,7 +9,7 @@ export type Dir = 'asc' | 'desc';
 export const SORTS: { id: Sort; label: string }[] = [
   { id: 'wall', label: 'Left to right' },
   { id: 'grade', label: 'Grade' },
-  { id: 'colour', label: 'Colour' },
+  { id: 'colour', label: 'Color' },
   { id: 'status', label: 'Status' },
   { id: 'date', label: 'Date set' },
 ];
@@ -68,7 +68,7 @@ export const setProgress = (climbs: Pick<SetterClimb, 'status'>[]): { done: numb
 
 export const toggleId = (list: string[], id: string): string[] => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
 
-export type MenuId = 'print' | 'stripColours' | 'stripTags' | 'reset' | 'fill' | 'planned' | 'editSet' | PhoneMenuId;
+export type MenuId = 'print' | 'stripColours' | 'stripTags' | 'reset' | 'fill' | 'planned' | 'editSet' | 'delete' | PhoneMenuId;
 /** The rows the phone build adds (owner, 2026-12-16): what the desktop shows as header icons, tabs and buttons. */
 export type PhoneMenuId = 'select' | 'tagMode' | 'refresh' | 'publishFinished' | 'planDay' | 'wallTab' | 'settersTab' | 'tagsTab' | 'gymTab' | 'photoTab';
 export type MenuItem = { id: MenuId; label: string };
@@ -78,10 +78,10 @@ export type PhoneMenu = { selecting: boolean; tagging: boolean; canPick: boolean
 
 /**
  * The ⋮ sheet's rows, in order. Print is always there; everything that changes the wall needs a gym VEKT runs and a set
- * that isn't a past one. The admin's delete row comes after these, from admin/WallHeaderActions. On a phone (`phone`)
+ * that isn't a past one. The admin's delete row comes after these, behind More. On a phone (`phone`)
  * the header's select, tag and refresh icons, the second publish button, Plan a day and the Gym and Photo tabs come first.
  */
-export function menuItems(o: { runByVekt: boolean; kind: SetterSet['status']; shown: Pick<SetterSet, 'status'> | null; pending: { name: string } | null; hasClimbs: boolean; phone?: PhoneMenu }): MenuItem[] {
+export function menuItems(o: { runByVekt: boolean; kind: SetterSet['status']; shown: Pick<SetterSet, 'status'> | null; pending: { name: string } | null; hasClimbs: boolean; phone?: PhoneMenu; /** An admin's last row: delete the set or plan shown. */ canDelete?: boolean }): MenuItem[] {
   const items: MenuItem[] = [];
   const p = o.phone;
   if (p) {
@@ -93,12 +93,26 @@ export function menuItems(o: { runByVekt: boolean; kind: SetterSet['status']; sh
   items.push({ id: 'print', label: 'Print climb cards' });
   if (!o.runByVekt) return items;
   const editable = o.kind !== 'past' && o.shown !== null;
-  if (editable && o.hasClimbs) items.push({ id: 'stripColours', label: 'Strip by colours' }, { id: 'stripTags', label: 'Strip by tags' });
+  if (editable && o.hasClimbs) items.push({ id: 'stripColours', label: 'Strip by color' }, { id: 'stripTags', label: 'Strip by tag' });
   if (!o.pending && o.kind !== 'past') items.push({ id: 'reset', label: 'Reset wall' });
   if (editable) items.push({ id: 'fill', label: 'Fill-in' });
   if (o.pending && o.kind === 'current') items.push({ id: 'planned', label: `Planned set: ${o.pending.name}` });
   if (o.shown) items.push({ id: 'editSet', label: 'Edit set' });
+  if (o.canDelete && o.shown) items.push({ id: 'delete', label: o.shown.status === 'pending' ? 'Delete this plan' : 'Delete this set' });
   return items;
+}
+
+/** What is behind the ⋮ pop-up's More, in this order. */
+const REST: MenuId[] = ['stripTags', 'editSet', 'planDay', 'print', 'photoTab', 'wallTab', 'gymTab', 'settersTab', 'tagsTab', 'refresh', 'delete'];
+/** What the pop-up shows first, in this order (owner 2026-12-20, "A. Small pop-up"). */
+const MAIN: MenuId[] = ['publishFinished', 'select', 'tagMode', 'fill', 'stripColours', 'planned', 'reset'];
+/** A menu this short is shown whole. */
+const SHORT = 7;
+
+export function splitMenu(items: MenuItem[]): { main: MenuItem[]; rest: MenuItem[] } {
+  if (items.length <= SHORT) return { main: items.filter((i) => i.id !== 'delete'), rest: items.filter((i) => i.id === 'delete') };
+  const main = MAIN.flatMap((id) => items.filter((i) => i.id === id));
+  return { main, rest: items.filter((i) => !main.includes(i)).sort((a, b) => REST.indexOf(a.id) - REST.indexOf(b.id)) };
 }
 
 // ---- The map page (Plastic's GymMapFilterModal and the map ⋮) ----
@@ -209,7 +223,7 @@ export function coveredWalls(narrowed: SetterFloor, f: MapFilter): Set<string> |
 }
 
 /**
- * The map ⋮'s Strip by colours / by tags: every climb up on the walls the filter covers (the tinted ones; every wall
+ * The map ⋮'s Strip by color / by tags: every climb up on the walls the filter covers (the tinted ones; every wall
  * while the filter is off, so `walls` undefined) that has a picked colour, or any picked tag. A filter that covers no
  * wall strips nothing. The same list gives the count shown and the ids sent, so they agree.
  */

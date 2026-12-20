@@ -52,22 +52,19 @@ function ChangePairForm({ climb, day, colors, ropes, onClose, onDone }: Props & 
   };
 
   const footer = (
-    <div className="flex items-center justify-between gap-3">
-      <GradeDot color={colors.find((c) => c.id === colorId)} grade={grade} kind={kind} size="md" />
-      <Btn kind="fill" disabled={busy || !colorId || unchanged} onClick={() => void save()}>
-        Save
-      </Btn>
-    </div>
+    <Btn kind="fill" className="w-full" disabled={busy || !colorId || unchanged} onClick={() => void save()}>
+      Save
+    </Btn>
   );
 
   return (
     <Sheet label="Change" onClose={onClose} footer={footer}>
       <h2 className="flex items-center gap-2 type-title">
-        <GradeDot color={day.colors.find((c) => c.id === mine.colorId) ?? colors.find((c) => c.id === mine.colorId)} grade={mine.grade} kind={kind} size="md" />
+        <GradeDot color={colors.find((c) => c.id === colorId) ?? day.colors.find((c) => c.id === mine.colorId)} grade={grade} kind={kind} size="md" />
         Change
       </h2>
       {error && <p className="text-[15px] font-semibold text-ink-vermilion-text" role="alert">{error}</p>}
-      <Choice label="Colour" value={colorId ?? ''} options={colors.map((c) => ({ value: c.id, label: c.name, hex: c.hex, hex2: c.hex2 }))} onChange={setColorId} />
+      <Choice label="Color" value={colorId ?? ''} options={colors.map((c) => ({ value: c.id, label: c.name, hex: c.hex, hex2: c.hex2 }))} onChange={setColorId} />
       <Choice label="Grade" scroll value={String(grade)} options={grades.map((g) => ({ value: String(g), label: gradeLabel(g, kind) }))} onChange={(v) => setGrade(Number(v))} />
     </Sheet>
   );

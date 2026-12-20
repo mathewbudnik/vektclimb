@@ -13,6 +13,11 @@
  *   .vekt-glass-sheet a sheet's body (design/sheetKit.tsx GlassSheet)
  * `data-pressed` on a control (design/press.ts) brightens it; `data-lens` means the Liquid Glass layer is its body.
  * 2026-12-15: the owner picked clear glass with a specular rim (the --gk-* tokens) and the lens is off by default.
+ *
+ * Where the glass is (owner 2026-12-20: "only ... the parts of the app that are standard to have liquid glass"; Apple's
+ * Materials page: glass is the layer of controls and navigation floating over the content, never in the content itself,
+ * and never glass on glass). `data-glass-layer` marks that floating layer: the map's buttons and dock, the setter's tab
+ * bar, the buttons over a wall. A .vekt-glass anywhere else, or inside a sheet or a menu, is a plain fill with the same press.
  */
 
 .vekt-glass,
@@ -94,15 +99,27 @@ select,
 .vekt-glass-menu .vekt-glass:not(.vekt-glass-fill) {
   box-shadow: none;
 }
-/* Glass on a plain surface (in a sheet or a menu, which only shows the glass its own fill, or flat on a setter page) has no
-   colour behind it to take on, so it keeps the earlier fill and light blur: a shade lighter than the surface rather than
-   darker (the map's --gk-blur dims a little so white words hold 4.5:1 over the heat layer), and cheaper on a page of many
-   chips. */
-.vekt-glass-sheet,
-.vekt-glass-menu,
+/* The content layer: plain fills, no blur, no rim, no lift (see "Where the glass is" above). */
+.vekt-glass:not([data-glass-layer], [data-glass-layer] *),
+:is(.vekt-glass-sheet, .vekt-glass-menu) .vekt-glass,
 .vekt-glass.setter-flat {
-  --gk-fill: rgb(255 255 255 / 0.07);
-  --gk-blur: blur(14px) saturate(180%) brightness(1.1);
+  --gk-fill: rgb(255 255 255 / 0.1);
+  --gk-fill-press: rgb(255 255 255 / 0.18);
+  --gk-blur: none;
+  --gk-edge: none;
+  --gk-edge-fill: none;
+  --gk-lift: none;
+}
+/* Asked for less transparency (the phone's accessibility setting): the floating layer is solid too. */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --gk-fill: rgb(44 44 50);
+    --gk-blur: none;
+    --gk-menu-fill: rgb(40 40 47);
+    --gk-menu-blur: none;
+    --gk-sheet-fill: rgb(30 30 35);
+    --gk-sheet-blur: none;
+  }
 }
 
 /*

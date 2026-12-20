@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { STYLE_IDS, gradeLabelOf, holdName, type GymClimb, type StyleId } from '@vekt/shared';
 import { Segmented } from '../design/Segmented';
 import { skillLabel } from '../log/tags';
+import { holdLook } from '../map/holdLook';
 import { ToolButton } from '../map/ToolButton';
 import { activeCount, cleared, filterClimbs, type ClimbFilter } from './climbFilter';
 
@@ -132,13 +133,13 @@ export function FilterSheet({ filter, base = filter, climbs, signedIn, sent, onC
           {gradeSelect('To', filter.gradeMax, (n) => set({ gradeMax: n, gradeMin: n !== null && base.gradeMin !== null && base.gradeMin > n ? n : base.gradeMin }))}
         </div>
 
-        <h3 className={heading}>Colour</h3>
+        <h3 className={heading}>Color</h3>
         <div className="flex flex-wrap gap-2">
           {colors.map(([name, hex]) => {
             const on = filter.colors.includes(name);
             return (
               <button key={name} type="button" aria-pressed={on} onClick={() => set({ colors: toggle(base.colors, name) })} className={chip(on)}>
-                <span aria-hidden="true" className="size-4 rounded-full ring-1 ring-hair-strong" style={{ background: hex }} />
+                <span aria-hidden="true" className="size-4 rounded-full ring-1 ring-hair-strong" style={{ background: holdLook(hex).background }} />
                 {name}
               </button>
             );

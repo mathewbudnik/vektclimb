@@ -16,6 +16,7 @@ import { GlassButton } from '../design/GlassButton';
 import { haptic } from '../design/haptics';
 import { RemixIcon } from '../design/remixIcons';
 import { SheetRow, SheetRows, rowLight, type RowAttrs } from '../design/sheetKit';
+import { holdFill } from './Swatch';
 import '../design/glass.css';
 import '../design/sheet.css';
 import './setter.css';
@@ -228,7 +229,7 @@ const Dot = ({ o }: { o: ChoiceOption }) =>
     <span
       aria-hidden="true"
       className="size-3 shrink-0 rounded-full ring-1 ring-white/25"
-      style={{ background: o.hex2 ? `linear-gradient(135deg, ${o.hex} 50%, ${o.hex2} 50%)` : o.hex }}
+      style={{ background: holdFill({ hex: o.hex, hex2: o.hex2 ?? null }) }}
     />
   ) : null;
 

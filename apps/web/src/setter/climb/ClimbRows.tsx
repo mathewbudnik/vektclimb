@@ -306,7 +306,7 @@ export function ClimbRows({ climbId, value: v, set, colors, staff, kind, readOnl
       undefined,
       <>
         <ColourGradePicker colors={colors} kind={kind} colorId={v.colorId} grade={v.grade} disabled={readOnly || planned} onColor={(id) => set('colorId', id)} onGrade={(g) => set('grade', g)} />
-        {planned && <p className="px-1 text-[13px] text-fg-muted">This climb’s colour and grade come from the day’s plan. Change them in Plan a day.</p>}
+        {planned && <p className="px-1 text-[13px] text-fg-muted">This climb’s color and grade come from the day’s plan. Change them in Plan a day.</p>}
       </>,
     ),
     row('setter', 'Setter', setters.join(', ') || 'None', <SetterChoices ids={v.setterIds} staff={staff} mode={setterMode} onMode={setSetterMode} set={set} readOnly={readOnly} />),

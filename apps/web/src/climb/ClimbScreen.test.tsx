@@ -406,7 +406,7 @@ describe('ReportSheet for a climb', () => {
         <ReportSheet target={{ type: 'climb', id: 'c1' }} onDone={noop} />
       </QueryClientProvider>,
     );
-    for (const t of ['Loose or spinning hold', 'Broken hold', 'Safety problem', 'Wrong grade or colour', 'Something else']) expect(html).toContain(t);
+    for (const t of ['Loose or spinning hold', 'Broken hold', 'Safety problem', 'Wrong grade or color', 'Something else']) expect(html).toContain(t);
     expect(html).not.toContain('Harassment');
     expect(html.match(/data-reason=/g)).toHaveLength(5);
     expect(html).toContain('Which hold? (optional)');

@@ -28,7 +28,7 @@ const REASON: Record<ReportReason | ClimbReportReason | MissingClimbReason, stri
   loose_hold: 'Loose or spinning hold',
   broken_hold: 'Broken hold',
   safety: 'Safety problem',
-  wrong_info: 'Wrong grade or colour',
+  wrong_info: 'Wrong grade or color',
   missing_climb: 'Not in the app',
 };
 const TYPE: Record<ReportTarget, string> = { player: 'Player name', crew: 'Crew name', fa: 'FA name', comment: 'Comment', clip: 'Beta video', climb: 'Climb', climb_comment: 'Climb comment', list: 'List name', gym_post: 'Gym post', missing_climb: 'Missing climb', spray_problem: 'Spray problem', spray_comment: 'Spray comment', spray_list: 'Spray list name' };
@@ -89,7 +89,7 @@ function ItemCard({ item }: { item: Item }) {
           (mapFirst ? (
             <LinkRow title="Open clip" href={apiUrl(item.mediaUrl)} external data="clip" />
           ) : (
-            <a href={apiUrl(item.mediaUrl)} target="_blank" rel="noopener" className="flex h-[46px] items-center gap-2 px-4 text-[16px] text-[#79c1b4]">
+            <a href={apiUrl(item.mediaUrl)} target="_blank" rel="noopener" className="flex h-[46px] items-center gap-2 px-4 text-[16px] text-[var(--select)]">
               Open clip
               <RemixIcon name="externalLink" className="size-4" />
             </a>

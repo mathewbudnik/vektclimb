@@ -109,7 +109,7 @@ describe('my profile: the You sheet', () => {
     expect(frame).toContain('[&_[data-dna-style]]:[font-weight:800]');
     expect(frame).toContain('[&_button.underline]:no-underline');
     expect(frame).toContain('[&_button.underline]:rounded-full');
-    expect(frame).toContain('[&_button.underline]:[background-color:var(--gk-fill)]');
+    expect(frame).toContain('[&_button.underline]:bg-white/10');
   });
 
   it('asks a signed-out climber to sign in with one pill, and someone without a profile to finish it; Settings stays', () => {
@@ -136,7 +136,7 @@ describe('my profile: the You sheet', () => {
     const html = render(<ProfileHeader collapsed={false} onClose={() => {}} />, qc);
     const t = text(html);
     // R7's You sheet header: the name as a title (800) at 20 px.
-    expect(html).toMatch(/<h2 class="type-title truncate text-\[20px\] leading-tight">Mathew<\/h2>/);
+    expect(html).toMatch(/<h2 class="type-title truncate">Mathew<\/h2>/);
     expect(html).toContain('data-you-header');
     expect(t).toContain('Silver Street');
     expect(html).toContain('data-profile-level="7"');
@@ -154,11 +154,11 @@ describe('my profile: the You sheet', () => {
     expect(render(<ProfileHeader collapsed={false} onClose={() => {}} />, client())).toMatch(/data-avatar="lg"[^>]*>M<\/span>/);
     const out = render(<ProfileHeader collapsed={false} onClose={() => {}} />, client(null));
     expect(out).toMatch(/data-avatar="lg"[^>]*><svg/);
-    expect(out).toMatch(/<h2 class="type-title truncate text-\[20px\] leading-tight">You<\/h2>/);
+    expect(out).toMatch(/<h2 class="type-title truncate">You<\/h2>/);
     // A profile not finished has no name yet: the same icon and "You", never an empty circle and a blank title.
     const unnamed = render(<ProfileHeader collapsed={false} onClose={() => {}} />, client({ ...ME, displayName: '', profileComplete: false }));
     expect(unnamed).toMatch(/data-avatar="lg"[^>]*><svg/);
-    expect(unnamed).toMatch(/<h2 class="type-title truncate text-\[20px\] leading-tight">You<\/h2>/);
+    expect(unnamed).toMatch(/<h2 class="type-title truncate">You<\/h2>/);
   });
 
   it('folds the level row away when the page has scrolled', () => {

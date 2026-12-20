@@ -1,8 +1,8 @@
 // Plastic sync core on recorded fixtures: plan, apply, freeze rule, sync_runs.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Snapshot } from '../src/db/snapshot';
+import { tagList, type Snapshot } from '../src/db/snapshot';
 import { runSync } from '../src/sync/apply';
-import { isEmptyPlan, planSync, tagList } from '../src/sync/plan';
+import { isEmptyPlan, planSync } from '../src/sync/plan';
 import { fixtureSource } from '../src/sync/source';
 import { DAY, NOW, fixture, type Fixture } from './sets-fixture';
 

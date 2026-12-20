@@ -62,12 +62,13 @@ export const spotOf = (c: Pick<ClimbRow, 'pin_x' | 'pin_y' | 'anchor' | 'stretch
 export const problemsOf = (c: ClimbRow, rope: WallRope | null, line: Pt[]): PublishProblem[] =>
   publishCheck({ status: c.status, grade: c.grade, colorId: c.color_id, pin: spotOf(c, rope, line) });
 
-/** `lost`: another publish of this set got there first, or the plan was reset: nothing was banked or put up. */
+/** `lost`: another publish on this wall got there first, or the plan was reset: nothing was banked or put up. */
 export type PublishOutcome = { published: number; heldBack: { climbId: string; problems: PublishProblem[] }[]; lost?: true };
 
 /**
- * How long a publish may hold its set. A publish is several writes, so it stamps `published_at` on the set before the
- * first: a second press, or a plan reset (resetPlan.ts), that lands meanwhile stands back. Past this it was cut off.
+ * How long a publish may hold its wall. A publish is several writes, so it stamps `published_at` on the set before the
+ * first: a second press, a publish of another set on the wall, or a plan reset (resetPlan.ts), that lands meanwhile
+ * stands back. Past this it was cut off.
  */
 export const PUBLISH_HOLD_MS = 60_000;
 
@@ -99,6 +100,7 @@ export async function publishSet(
     .bind(setId)
     .first<{ id: string; wall_id: string; set_date: number; status: string; published_at: number | null }>();
   if (!set) throw new Error(`unknown setter set ${setId}`);
+  if (set.status === 'current') return { published: 0, heldBack: [], lost: true };
   const wall = (await wallOf(db, set.wall_id))!;
   const { results: all } = await db
     .prepare(
@@ -137,9 +139,14 @@ export async function publishSet(
     });
   }
 
+  // Another set of the wall is going up while it is stamped and not yet current. A past set that has been up since has an end after its stamp.
   const claim = await db
-    .prepare("UPDATE setter_sets SET published_at = ?1 WHERE id = ?2 AND status = ?3 AND published_at IS ?4 AND (status != 'pending' OR published_at IS NULL OR published_at <= ?1 - ?5)")
-    .bind(at, setId, set.status, set.published_at, PUBLISH_HOLD_MS)
+    .prepare(
+      `UPDATE setter_sets SET published_at = ?1 WHERE id = ?2 AND status = ?3 AND published_at IS ?4 AND (status != 'pending' OR published_at IS NULL OR published_at <= ?1 - ?5)
+         AND NOT EXISTS (SELECT 1 FROM setter_sets o WHERE o.wall_id = ?6 AND o.id != ?2 AND o.published_at > ?1 - ?5
+           AND (o.status = 'pending' OR (o.status = 'past' AND o.published_at > coalesce(o.ended_at, 0))))`,
+    )
+    .bind(at, setId, set.status, set.published_at, PUBLISH_HOLD_MS, set.wall_id)
     .run();
   if (claim.meta.changes === 0) return { published: 0, heldBack: [], lost: true };
   let liveSetId: string;
@@ -170,12 +177,19 @@ export async function publishSet(
         )
         .bind(c.pin[0], c.pin[1], set.set_date, c.anchor, liveSetId, c.id, opts.keepUnready ? 1 : 0, opts.keepUnready ? at : null, c.id),
     ),
+    // A climb stripped or deleted while this publish was running had no live climb to take down yet: it comes off here.
+    db
+      .prepare(
+        `UPDATE climbs SET removed_at = ? WHERE set_id = ? AND removed_at IS NULL
+           AND EXISTS (SELECT 1 FROM setter_climbs sc WHERE sc.id = climbs.source_id AND (sc.stripped_at IS NOT NULL OR sc.deleted_at IS NOT NULL))`,
+      )
+      .bind(at, liveSetId),
     ...(opts.extra ?? []),
   ]);
   return { published: placed.length, heldBack };
 }
 
-/** Put one setter climb of a current set on the live set, after its last climb. Returns false when the set isn't up. */
+/** Put one setter climb of a current set on the live set, after its last climb. Returns false when the set isn't up, or the climb has no grade or no colour yet. */
 export async function addLiveClimb(env: Env, setterClimbId: string, at: number): Promise<boolean> {
   const db = env.DB;
   const c = await db
@@ -185,7 +199,7 @@ export async function addLiveClimb(env: Env, setterClimbId: string, at: number):
     )
     .bind(setterClimbId)
     .first<ClimbRow & { live_set_id: string | null }>();
-  if (!c?.live_set_id) return false;
+  if (!c?.live_set_id || c.grade === null || c.color_id === null) return false;
   const live = await db.prepare("SELECT id FROM sets WHERE id = ? AND status != 'archived' AND ended_at IS NULL").bind(c.live_set_id).first();
   if (!live) return false;
   const wall = (await wallOf(db, c.wall_id))!;
@@ -195,15 +209,29 @@ export async function addLiveClimb(env: Env, setterClimbId: string, at: number):
   const grade = gameGrade(c.grade, rope);
   const { hex, hex2 } = await colorHex(db, c.color_id);
   const id = crypto.randomUUID();
-  await db.batch([
+  // Two requests putting one climb up together add it once.
+  const [added] = await db.batch([
     db
       .prepare(
         `INSERT INTO climbs (id, set_id, source_id, spatial_index, pin_x, pin_y, grade_label, grade_numeric, grade_source,
            hold_color, hold_color2, set_at, style_tags_json, is_feature)
-         VALUES (?, ?, ?, (SELECT coalesce(max(spatial_index), -1) + 1 FROM climbs WHERE set_id = ?), ?, ?, ?, ?, 'setter', ?, ?, ?, ?, 0)`,
+         SELECT ?, ?, ?, (SELECT coalesce(max(spatial_index), -1) + 1 FROM climbs WHERE set_id = ?), ?, ?, ?, ?, 'setter', ?, ?, ?, ?, 0
+         WHERE EXISTS (SELECT 1 FROM setter_climbs WHERE id = ? AND live_climb_id IS NULL AND stripped_at IS NULL AND deleted_at IS NULL)`,
       )
-      .bind(id, c.live_set_id, c.id, c.live_set_id, pin[0], pin[1], grade.label, grade.numeric, hex, hex2 ?? hex, c.date_set ?? at, JSON.stringify((JSON.parse(c.tags_json) as string[]).filter(isBuiltinKey))),
-    db.prepare('UPDATE setter_climbs SET live_climb_id = ?, pin_x = ?, pin_y = ?, date_set = coalesce(date_set, ?), anchor = ? WHERE id = ?').bind(id, pin[0], pin[1], at, anchor, c.id),
+      .bind(id, c.live_set_id, c.id, c.live_set_id, pin[0], pin[1], grade.label, grade.numeric, hex, hex2 ?? hex, c.date_set ?? at, JSON.stringify((JSON.parse(c.tags_json) as string[]).filter(isBuiltinKey)), c.id),
+    db.prepare('UPDATE setter_climbs SET live_climb_id = ?, pin_x = ?, pin_y = ?, date_set = coalesce(date_set, ?), anchor = ? WHERE id = ? AND live_climb_id IS NULL AND stripped_at IS NULL AND deleted_at IS NULL').bind(id, pin[0], pin[1], at, anchor, c.id),
   ]);
-  return true;
+  return added!.meta.changes > 0;
+}
+
+/**
+ * A climb added to the set that is up waits off the map until it has a grade and a colour (addLiveClimb): the edit that
+ * gives it the last of the two puts it up. One someone claimed was held back by a publish, and is published by its holder.
+ */
+export async function addFinishedClimb(env: Env, was: ClimbRow & { gym_id: string; set_status: string }, now: { grade: number | null; color_id: string | null }, at: number): Promise<void> {
+  if (was.set_status !== 'current' || was.live_climb_id || was.claimed_by || was.stripped_at != null) return;
+  if (was.grade !== null && was.color_id !== null) return;
+  if (now.grade === null || now.color_id === null) return;
+  const gym = await env.DB.prepare('SELECT run_by_vekt FROM setter_gyms WHERE gym_id = ?').bind(was.gym_id).first<{ run_by_vekt: number }>();
+  if (gym?.run_by_vekt) await addLiveClimb(env, was.id, at);
 }

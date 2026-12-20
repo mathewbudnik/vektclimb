@@ -133,7 +133,7 @@ describe('NewListForm', () => {
   });
   it('a circuit adds the nine colours as a radio group and no description', () => {
     const h = form('circuit');
-    expect(h).toMatch(/role="radiogroup"[^>]*aria-label="Colour"/);
+    expect(h).toMatch(/role="radiogroup"[^>]*aria-label="Color"/);
     const names = [...h.matchAll(/role="radio"[^>]*>([^<]*)</g)].map((m) => m[1]);
     expect(names).toEqual(['Red', 'Orange', 'Yellow', 'Green', 'Blue', 'Purple', 'Pink', 'Black', 'White']);
     expect(text(h)).not.toContain('Description (optional)');

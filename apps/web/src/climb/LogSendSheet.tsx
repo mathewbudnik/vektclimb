@@ -96,7 +96,7 @@ export function LogSendSheet({
         aria-modal="true"
         aria-labelledby={titleId}
         data-log-sheet
-        className="relative flex max-h-[calc(100dvh-3rem)] flex-col rounded-t-[18px] border-t border-hair-strong bg-tile lg:mx-auto lg:mb-6 lg:w-[440px] lg:rounded-[18px] lg:border"
+        className="relative flex max-h-[calc(100dvh-3rem)] flex-col rounded-t-[34px] border-t border-hair-strong bg-tile lg:mx-auto lg:mb-6 lg:w-[440px] lg:rounded-[18px] lg:border"
       >
         <div className="flex h-14 shrink-0 items-center border-b border-hair px-2">
           <button type="button" data-log-cancel onClick={onCancel} className={`vekt-press min-h-11 px-2 ${LABEL} text-fg-muted`}>

@@ -6,6 +6,7 @@ import type { Env } from '../index';
 import { body, fail, requireStaff, sessionEmail } from './access';
 import { CLIMB_COLS, toClimb, type ClimbRow } from './dto';
 import { mirrorStatement } from './mirror';
+import { addFinishedClimb } from './publish';
 import { checkTags } from './tagCheck';
 import { listTags } from './tags';
 import { staffName } from './staff';
@@ -287,6 +288,7 @@ climbRoutes.put('/climbs/:id', async (c) => {
   // setter saved again meanwhile, their own write carries their values.
   const mirror = await mirrorStatement(db, next, { id, version: e.version + 1 });
   if (mirror) await mirror.run();
+  await addFinishedClimb(c.env, row, next, Date.now());
   return c.json(toClimb((await climbWithGym(db, id))!));
 });
 
@@ -363,6 +365,7 @@ climbRoutes.post('/climbs/edit-many', async (c) => {
     if (e instanceof Error && /CHECK constraint failed/i.test(`${e.message} ${(e.cause as Error | undefined)?.message ?? ''}`)) return fail(c, 409, 'stale');
     throw e;
   }
+  for (const r of results) await addFinishedClimb(c.env, r, { grade: s.grade !== undefined ? s.grade : r.grade, color_id: s.colorId !== undefined ? s.colorId : r.color_id }, now);
   const { results: after } = await db
     .prepare(`SELECT ${CLIMB_COLS} FROM setter_climbs WHERE id IN (SELECT value FROM json_each(?))`)
     .bind(JSON.stringify(ids))

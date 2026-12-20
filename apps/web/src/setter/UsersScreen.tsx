@@ -1,8 +1,8 @@
 // /setter/$gym/users: the gym's setting team, like Plastic's Settings → Users. Admins add people by email; there is
 // no sign-up, so nobody else can get in. Each person is a row that opens their sheet (role, remove).
-// Reached from the Setters page's "Add or remove setters"; the back arrow returns there.
+// In Settings, and reached from the Setters page's "Add or remove setters", where Back then returns.
 import { useParams } from '@tanstack/react-router';
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import type { SetterRole, SetterStaff } from '@vekt/shared';
 import { SheetRow } from '../design/sheetKit';
 import { Btn, Choice, Field, Rows, Segmented, input } from './fields';
@@ -14,6 +14,8 @@ const ROLES = [
 ];
 import { SetterError, call, useRefreshSetter, useSetterGym, useSetterMe } from './api';
 import { changeRole } from './apiAdmin';
+import { BottomAction } from '../design/foot';
+import { AddButton } from './frame';
 import { Note, SetterShell } from './SetterShell';
 
 /** One person's sheet: their role, and Remove behind a confirm (nobody removes themselves). */
@@ -69,13 +71,14 @@ export function UsersScreen() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const formId = useId();
 
   if (gym.isPending) return <SetterShell title="Users"><Note>Loading…</Note></SetterShell>;
   if (gym.isError || !gym.data) return <SetterShell title="Users"><Note>You don’t have access to this gym.</Note></SetterShell>;
   const g = gym.data;
   const shell = { slug: g.slug, name: g.name, role: g.role };
-  const back = { to: `/setter/${g.slug}/setters`, label: 'Back to Setters' };
-  if (g.role !== 'admin') return <SetterShell gym={shell} title="Users" back={back}><Note>Only admins can change the team.</Note></SetterShell>;
+  if (g.role !== 'admin') return <SetterShell gym={shell} title="Users"><Note>Only admins can change the team.</Note></SetterShell>;
 
   const add = async (e: FormEvent) => {
     e.preventDefault();
@@ -87,6 +90,7 @@ export function UsersScreen() {
       setName('');
       setRole('setter');
       await refresh();
+      setAdding(false);
     } catch (err) {
       setError(err instanceof SetterError && err.code === 'invalid' ? 'Check the email and name.' : 'That didn’t save. Try again.');
     } finally {
@@ -116,20 +120,28 @@ export function UsersScreen() {
   };
 
   return (
-    <SetterShell gym={shell} title="Users" back={back}>
-      <form onSubmit={add} className="grid grid-cols-[minmax(0,1fr)] gap-4 px-4 pt-5 pb-2 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end lg:px-8">
-        <Field label="Email">
-          <input className={input} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        </Field>
-        <Field label="Name">
-          <input className={input} required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
-        </Field>
-        <Choice label="Role" value={role} options={ROLES} onChange={(v) => setRole(v as SetterRole)} />
-        <Btn kind="fill" type="submit" disabled={busy || !email.includes('@') || !name.trim()}>
-          Add
-        </Btn>
-      </form>
-      {error && !person && <p className="px-4 pt-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">{error}</p>}
+    <SetterShell gym={shell} title="Users" action={<AddButton label="Add a user" onClick={() => { setError(null); setAdding(true); }} />}>
+      {adding && (
+        <Sheet label="Add a user" onClose={() => { setError(null); setAdding(false); }}>
+          <h2>Add a user</h2>
+          <form id={formId} onSubmit={add} className="flex flex-col gap-4">
+            <Field label="Email">
+              <input className={input} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+            </Field>
+            <Field label="Name">
+              <input className={input} required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
+            </Field>
+            <Choice label="Role" value={role} options={ROLES} onChange={(v) => setRole(v as SetterRole)} />
+          </form>
+          {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
+          <BottomAction>
+            <Btn kind="fill" type="submit" form={formId} className="w-full" disabled={busy || !email.includes('@') || !name.trim()}>
+              Add user
+            </Btn>
+          </BottomAction>
+        </Sheet>
+      )}
+      {error && !person && !adding && <p className="px-4 pt-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">{error}</p>}
       <div className="mx-4 mt-4 lg:mx-8"><Rows>
         {g.staff.map((s) => (
           <SheetRow

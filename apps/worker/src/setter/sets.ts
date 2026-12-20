@@ -77,6 +77,9 @@ setRoutes.post('/walls/:id/sets', async (c) => {
   await checkColors(c, wall.gym_id, b.distribution.map((d) => d.colorId));
   const pending = await db.prepare("SELECT 1 AS x FROM setter_sets WHERE wall_id = ? AND status = 'pending'").bind(wall.id).first();
   if (pending) return fail(c, 409, 'pending_exists');
+  const rows = climbsOf(b.distribution);
+  if (b.setNow && rows.length === 0) return fail(c, 409, 'nothing_to_put_up');
+  if (b.setNow && rows.some((r) => r.grade === null)) return fail(c, 409, 'not_ready');
 
   const at = Date.now();
   const id = crypto.randomUUID();
@@ -92,7 +95,7 @@ setRoutes.post('/walls/:id/sets', async (c) => {
     if (isSecondPending(e)) return fail(c, 409, 'pending_exists'); // another pending set landed since the check
     throw e;
   }
-  await insertClimbs(db, id, wall.id, climbsOf(b.distribution), at);
+  await insertClimbs(db, id, wall.id, rows, at);
   if (b.setNow) await publishSet(c.env, id, at);
   return c.json(await loadSet(db, (await setWithGym(db, id))!));
 });

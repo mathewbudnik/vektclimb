@@ -1,6 +1,7 @@
 // Changing a wall's live set from wall settings (rebuild map §8 row 11): an admin puts an older set back up.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { NOW } from './sets-fixture';
+import { publishSet } from '../src/setter/publish';
 import { owner, setterFixture, type SetterFixture } from './setter-fixture';
 
 let f: SetterFixture;
@@ -143,5 +144,30 @@ describe('putting an older set back up', () => {
     expect((await change(first, null)).status).toBe(200);
     expect(current()).toBe(first);
     expect(liveSet()).not.toBeNull();
+  });
+});
+
+describe('several changes at once', () => {
+  const states = () => ({ live: f.db.prepare("select count(*) as n from sets where wall_id = 'w1' and status != 'archived' and ended_at is null").get(), current: f.db.prepare("select live_set_id from setter_sets where wall_id = 'w1' and status = 'current'").all() });
+
+  it('two different older sets put up together leave one set up, and the other press is refused', async () => {
+    const res = await f.call('POST', '/api/setter/walls/w1/sets', { name: 'Third', setDate: NOW, distribution: [{ colorId: colorId('#389867'), counts: { '3': 1 } }], setNow: true }, cookie);
+    const third = (await res.json()).id;
+    const rs = await Promise.all([change(first, third), change(second, third)]);
+    expect(rs.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(states()).toEqual({ live: { n: 1 }, current: [{ live_set_id: liveSet() }] });
+  });
+
+  it('a press that lands once its set is already up does not put it up again', async () => {
+    expect((await change(first, second)).status).toBe(200);
+    const up = liveSet();
+    expect(await publishSet(f.env, first, Date.now() + 1, { wasLive: true })).toEqual({ published: 0, heldBack: [], lost: true });
+    expect(liveSet()).toBe(up);
+  });
+
+  it('a set can be changed back straight away', async () => {
+    expect((await change(first, second)).status).toBe(200);
+    expect((await change(second, first)).status).toBe(200);
+    expect(current()).toBe(second);
   });
 });

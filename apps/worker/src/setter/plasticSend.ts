@@ -123,7 +123,7 @@ function wallView(day: SetterDay, plan: WallPlan, rec: SendRecord | null): Plast
     const c = climbOf.get(id);
     return c?.colorId ? colourOf.get(c.colorId) : undefined;
   };
-  const textOf = (id: string) => `${vektColour(id)?.name ?? 'No colour'} ${climbOf.get(id)?.grade == null ? 'V?' : `V${climbOf.get(id)!.grade}`}`;
+  const textOf = (id: string) => `${vektColour(id)?.name ?? 'No color'} ${climbOf.get(id)?.grade == null ? 'V?' : `V${climbOf.get(id)!.grade}`}`;
   return {
     vektWallId: plan.vektWallId,
     wallName: wall.name,

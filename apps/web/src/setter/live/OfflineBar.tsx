@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { RemixIcon } from '../../design/remixIcons';
 import { glassLink } from '../fields';
-import { useOfflineQueue } from './offlineQueue';
+import { useOfflineQueue, type QueuedSave } from './offlineQueue';
 
 /** The browser's own idea of whether it is online, kept current. */
 function useOnline() {
@@ -23,6 +23,8 @@ function useOnline() {
 
 export const waitingLine = (n: number, online: boolean) => (online ? `Sending ${n} saved ${n === 1 ? 'change' : 'changes'}…` : `Saved on this phone, not sent yet (${n})`);
 
+export const failedLine = (f: QueuedSave) => `Couldn’t send: ${f.what} on ${f.climb}.${f.status === 409 ? ' Someone changed it.' : ''}`;
+
 export function OfflineBar() {
   const { waiting, failed, dismiss } = useOfflineQueue();
   const online = useOnline();
@@ -33,9 +35,7 @@ export function OfflineBar() {
       {waiting.length > 0 && <p className="px-4 py-2 font-semibold lg:px-6">{waitingLine(waiting.length, online)}</p>}
       {failed.map((f) => (
         <div key={f.id} className="flex items-center gap-2 border-t border-white/[0.08] px-4 py-1 lg:px-6" role="alert">
-          <p className="min-w-0 flex-1">
-            Couldn’t send: {f.what} on {f.climb}. Someone changed it.
-          </p>
+          <p className="min-w-0 flex-1">{failedLine(f)}</p>
           <Link to="/setter/$gym/climb/$climb" params={{ gym: f.slug, climb: f.climbId }} className={`${glassLink} shrink-0`} onClick={() => void dismiss(f.id)}>
             Open
           </Link>

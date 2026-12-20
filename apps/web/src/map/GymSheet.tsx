@@ -262,7 +262,7 @@ function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties 
       <>
         <header className="shrink-0 px-4 pt-3 pb-2 lg:px-6 lg:pt-6">
           <div className="flex items-start justify-between gap-3">
-            <h2 title={gymName} className="min-w-0 truncate text-[22px] leading-[1.2] font-semibold">{gymName}</h2>
+            <h2 title={gymName} className="min-w-0 truncate type-title">{gymName}</h2>
             <div className="flex shrink-0 items-start">
               <p data-month className="pt-2.5 text-right whitespace-nowrap text-[13px] text-fg-muted">{monthName(crewMap.gym.endsAt, timeZone)}</p>
               <CloseSheet onClose={onClose} />
@@ -319,7 +319,7 @@ function GymView({ gymName, territory, sides, timeZone, viewer, walls, bounties 
     <>
       <header className="shrink-0 px-4 pt-3 pb-2 lg:px-6 lg:pt-6">
         <div className="flex items-start justify-between gap-3">
-          <h2 title={gymName} className="min-w-0 truncate text-[22px] leading-[1.2] font-semibold">{gymName}</h2>
+          <h2 title={gymName} className="min-w-0 truncate type-title">{gymName}</h2>
           <div className="flex shrink-0 items-start">
             {territory && (
               <p data-month className="pt-2.5 text-right whitespace-nowrap text-[13px] text-fg-muted">
@@ -498,7 +498,7 @@ function AreaView({ territory, sides, viewer, walls, climbs = [], shownClimbs = 
           </button>
           <CloseSheet onClose={onClose} />
         </div>
-        <h2 ref={heading} tabIndex={-1} className="text-[22px] leading-[1.2] font-semibold outline-none">
+        <h2 ref={heading} tabIndex={-1} className="type-title outline-none">
           {name ? `${sectionName(name)}, ${members.length} ${members.length === 1 ? 'piece' : 'pieces'}` : 'Wall'}
         </h2>
         {!section && area && (

@@ -1,7 +1,7 @@
 import { GYM_WALLS, pieceName, type GymClimb, type GymPayload, type GymWall } from '@vekt/shared';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CLIMBS_K, LAYOUT_SCREENS, MAX_K as CAMERA_MAX, MIN_D, SMALL_D, bigD, coveredBy, layoutRows, markWidth, rowRuns, zoomFor, type Placed, type Rows } from './rowLayout';
+import { CLIMBS_K, LAYOUT_SCREENS, MAX_K as CAMERA_MAX, MIN_D, SMALL_D, bigD, coveredBy, layoutRows, markWidth, rowRuns, zoomFor, zoomToFit, type Placed, type Rows } from './rowLayout';
 import { openingAngle, viewOf } from './camera';
 import { paintOrder } from './paintOrder';
 import { climbsByWall, graded, toScreen, type Pt, type View } from './model';
@@ -259,4 +259,21 @@ describe('zooming in', () => {
     const small = sizes.filter((d) => d === SMALL_D).length;
     expect(small > 1 || (sizes[0] !== SMALL_D && small > 0), sizes.join(' > ')).toBe(false);
   });
+});
+
+describe('zoomToFit', () => {
+  it('keeps the first and last marks of every wall on a phone', () => {
+    for (const w of payload.walls) {
+      const k = zoomToFit(runs.filter((r) => r.wallId === w.id), angle, 362);
+      if (!Number.isFinite(k)) continue;
+      const placed = zone(w.id, Math.min(k, MAX_K)).rows.placed.filter((p) => p.wallId === w.id);
+      for (const run of new Set(placed.map((p) => p.run))) {
+        const xs = placed.filter((p) => p.run === run);
+        const left = Math.min(...xs.map((p) => p.at[0] - markWidth(p.d) / 2));
+        const right = Math.max(...xs.map((p) => p.at[0] + markWidth(p.d) / 2));
+        expect(right - left, w.name).toBeLessThanOrEqual(362);
+      }
+    }
+  });
+  it('has no limit with nothing to fit', () => expect(zoomToFit([], angle, 362)).toBe(Infinity));
 });

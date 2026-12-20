@@ -1,6 +1,7 @@
 // Fresh set, turf flip, NEW SET banking (spec §5.5–5.7).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyFreshProgress, endSetAndBank, startNewSet } from '../src/sets/lifecycle';
+import { putBackStatements } from '../src/sets/putBack';
 import { DAY, HOUR, NOW, addPlayer, fixture, type Fixture } from './sets-fixture';
 
 let f: Fixture;
@@ -171,6 +172,31 @@ describe('endSetAndBank', () => {
     expect(n('banners')).toBe(0);
     expect(f.kv.size).toBe(0);
     expect(f.events).toEqual([]);
+  });
+
+  it('banks once when several requests end the set together', async () => {
+    seedTurf();
+    const all = await Promise.all([NOW, NOW, NOW + 5].map((at) => endSetAndBank(f.env, 'w1', at)));
+    expect(all.filter((events) => events.length > 0)).toHaveLength(1);
+    expect(one<{ s: number }>('select sum(xp) as s from bank_events').s).toBe(400);
+    expect(one<{ s: number }>("select sum(xp) as s from xp_ledger where kind = 'bank'").s).toBe(400);
+    expect(n('banners')).toBe(2);
+    expect(f.events).toHaveLength(1);
+  });
+
+  it('banks again when a set that was put back up ends a second time', async () => {
+    seedTurf();
+    await endSetAndBank(f.env, 'w1', NOW);
+    await f.env.DB.batch(putBackStatements(f.env.DB, 's1', NOW));
+    expect((await endSetAndBank(f.env, 'w1', NOW + HOUR)).length).toBeGreaterThan(0);
+    expect(one<{ s: number }>('select sum(xp) as s from bank_events').s).toBe(400);
+    expect(n('banners')).toBe(2);
+  });
+
+  it('given a set, leaves a newer one on the wall alone', async () => {
+    seedSet('s2', 'w1', 'fresh', NOW, [3]);
+    expect(await endSetAndBank(f.env, 'w1', NOW, 's1')).toEqual([]);
+    expect(one("select status from sets where id = 's2'")).toEqual({ status: 'fresh' });
   });
 
   it('does nothing for a wall with no live set', async () => {

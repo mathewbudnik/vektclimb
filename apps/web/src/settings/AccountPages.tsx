@@ -13,6 +13,7 @@ import { deleteAccount, downloadMyData } from '../safety/api';
 import { NAME_RULE } from '../screens/Settings';
 import { ApiError, saveProfile, useMe, useRefreshMe } from '../session';
 import { saveBody } from './BodySize';
+import { BottomAction } from '../design/foot';
 import { FillButton, GroupLabel, GroupNote, fieldInput, fieldLabel } from './rows';
 
 export function NamePage({ initialName, birthYear }: { initialName: string; birthYear: number }) {
@@ -46,7 +47,7 @@ export function NamePage({ initialName, birthYear }: { initialName: string; birt
   }
 
   return (
-    <form onSubmit={submit} aria-label="Display name" className="mx-4 mt-5 flex flex-col gap-2">
+    <form id="name-form" onSubmit={submit} aria-label="Display name" className="mx-4 mt-5 flex flex-col gap-2">
       <label className="flex flex-col gap-1.5">
         <span className={fieldLabel}>Display name</span>
         <input
@@ -67,9 +68,11 @@ export function NamePage({ initialName, birthYear }: { initialName: string; birt
       <p role="alert" data-name-status className="min-h-5 px-1 text-[15px] font-medium">
         {error || (saved ? 'Saved' : '')}
       </p>
-      <FillButton type="submit" disabled={busy} name="save-name" className="w-full">
-        Save
-      </FillButton>
+      <BottomAction>
+        <FillButton type="submit" form="name-form" disabled={busy} name="save-name" className="w-full">
+          Save
+        </FillButton>
+      </BottomAction>
     </form>
   );
 }
@@ -130,16 +133,18 @@ export function BodyPage({ initial }: { initial: BodySize }) {
   );
 
   return (
-    <form onSubmit={submit} aria-label="Height and reach" className="mx-4 mt-5 flex flex-col gap-3">
+    <form id="body-form" onSubmit={submit} aria-label="Height and reach" className="mx-4 mt-5 flex flex-col gap-3">
       {field('Height', height, setHeight, 'height')}
       {field('Reach (arm span)', reach, setReach, 'reach')}
       <p className="px-1 text-[13px] leading-[1.35] text-[#8E8D95]">Fingertip to fingertip, arms out wide. Optional, and only you can see these. 5 ft 10 in is 178 cm.</p>
       <p role="alert" data-body-status className="min-h-5 px-1 text-[15px] font-medium">
         {error?.message ?? (saved ? 'Saved' : '')}
       </p>
-      <FillButton type="submit" disabled={busy} name="save-body" className="w-full">
-        Save
-      </FillButton>
+      <BottomAction>
+        <FillButton type="submit" form="body-form" disabled={busy} name="save-body" className="w-full">
+          Save
+        </FillButton>
+      </BottomAction>
     </form>
   );
 }

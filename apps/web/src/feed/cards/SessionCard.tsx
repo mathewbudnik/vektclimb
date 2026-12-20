@@ -19,6 +19,8 @@ export const HOLD_HEX: Record<string, string> = {
   Orange: '#FD9827',
   Yellow: '#FFFD38',
   Green: '#389867',
+  'Neon green': '#42DF35',
+  Mint: '#AAF0D1',
   Blue: '#376BFB',
   Purple: '#7F0F7E',
   Pink: '#FC28FC',

@@ -19,7 +19,7 @@ export function publishCheck(c: { status: number; grade: number | null; colorId:
   return out;
 }
 
-const PROBLEM_WORDS: Record<PublishProblem, string> = { not_complete: 'not Complete', no_grade: 'no grade', no_colour: 'no colour', no_spot: 'no spot' };
+const PROBLEM_WORDS: Record<PublishProblem, string> = { not_complete: 'not Complete', no_grade: 'no grade', no_colour: 'no color', no_spot: 'no spot' };
 /** "not Complete, no grade": the reasons in a notice or a fix-list row. */
 export const problemsText = (problems: readonly PublishProblem[]): string => problems.map((p) => PROBLEM_WORDS[p]).join(', ');
 

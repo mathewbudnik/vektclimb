@@ -51,7 +51,7 @@ export function InkPage({ current, save = postInk }: { current: InkId; save?: (i
           </div>
         ))}
       </SheetRows>
-      <GroupNote>Walls you hold take this colour when Territory is on.</GroupNote>
+      <GroupNote>Walls you hold take this color when Territory is on.</GroupNote>
       {error && <GroupNote alert>Couldn't save. Try again.</GroupNote>}
     </div>
   );

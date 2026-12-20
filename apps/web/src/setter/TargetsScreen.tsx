@@ -8,6 +8,7 @@ import { call, useRefreshSetter, useSetterDay, useSetterDue, useSetterGym, useTa
 import { kindOf, useSetterRopes } from './apiRopes';
 import { gradeLabel as gradeLabelBy } from './grades';
 import { Btn, Field, Rows, StepButton, caption, input, sectionTitle, switchInput } from './fields';
+import { BottomAction } from '../design/foot';
 import { Note, SetterShell } from './SetterShell';
 import { Sheet } from './Sheet';
 import { GymCurve } from './GymCurve';
@@ -127,11 +128,11 @@ function GymTargets({ slug, saved, maxGrade, standing }: { slug: string; saved: 
         <SpreadChart planned={expected(next, PREVIEW) ?? {}} />
       </div>
       {failed && <p className="text-[15px] text-ink-vermilion-text" role="alert">That didn’t save. Try again.</p>}
-      <div>
-        <Btn kind="fill" disabled={busy || same(next, saved)} onClick={save}>
+      <BottomAction>
+        <Btn kind="fill" className="w-full" disabled={busy || same(next, saved)} onClick={save}>
           Save gym spread
         </Btn>
-      </div>
+      </BottomAction>
     </section>
   );
 }
@@ -207,9 +208,11 @@ function WallTargets({ slug, wall, gymDefault, gym, maxGrade, onSaved }: { slug:
       </label>
       {own && <Steppers weights={weights} onChange={setWeights} label={`${name} spread`} maxGrade={maxGrade} kind={kind} />}
       {failed && <p className="text-[15px] text-ink-vermilion-text" role="alert">That didn’t save. Try again.</p>}
-      <Btn kind="fill" className="w-full" disabled={busy || !valid || !dirty} onClick={save}>
-        Save {name}
-      </Btn>
+      <BottomAction>
+        <Btn kind="fill" className="w-full" disabled={busy || !valid || !dirty} onClick={save}>
+          Save {name}
+        </Btn>
+      </BottomAction>
     </div>
   );
 }

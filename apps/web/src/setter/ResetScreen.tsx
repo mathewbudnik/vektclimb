@@ -13,6 +13,7 @@ import type { GradeBar, KindStats } from './overview/stats';
 import { GradeChart } from './overview/StatsCharts';
 import { countsOf, totalOf, toDistribution, type Counts } from './plan';
 import { perGrade, pourColour, pourInto, projectReset, targetLines } from './resetStats';
+import { BottomAction } from '../design/foot';
 import { Note, SetterShell } from './SetterShell';
 import { expectedOf, targetsFor } from './targets';
 
@@ -112,7 +113,8 @@ export function ResetScreen() {
       await refresh();
       void navigate({ to: '/setter/$gym/wall/$wall', params: { gym: slug, wall: wallId }, search: shown ? { set: shown } : {} });
     } catch (e) {
-      setError(e instanceof SetterError && e.code === 'pending_exists' ? 'Someone already planned a set on this wall.' : 'That didn’t save. Try again.');
+      const code = e instanceof SetterError ? e.code : '';
+      setError(code === 'pending_exists' ? 'Someone already planned a set on this wall.' : code === 'not_ready' ? 'Every climb needs a grade before the set can go up.' : 'That didn’t save. Try again.');
     } finally {
       setBusy(false);
     }
@@ -171,7 +173,7 @@ export function ResetScreen() {
         </div>
 
         <div className="flex flex-col gap-3">
-          <h2 className={sectionTitle}>Climbs by colour and grade</h2>
+          <h2 className={sectionTitle}>Climbs by color and grade</h2>
           <div className="flex flex-wrap items-center gap-2">
             <Btn disabled={grand === 0} onClick={() => setCounts({})}>
               Clear all
@@ -184,9 +186,9 @@ export function ResetScreen() {
             {pour && (
               <span className="flex items-center gap-2">
                 <Btn disabled={grand === 0} onClick={() => setCounts(pourInto(counts, pour))}>
-                  Reset colours to
+                  Reset colors to
                 </Btn>
-                <select aria-label="Colour to reset to" className={`${select} !w-auto`} value={pour} onChange={(e) => setPour(e.target.value)}>
+                <select aria-label="Color to reset to" className={`${select} !w-auto`} value={pour} onChange={(e) => setPour(e.target.value)}>
                   {g.colors.map((k) => (
                     <option key={k.id} value={k.id}>{k.name}</option>
                   ))}
@@ -204,20 +206,18 @@ export function ResetScreen() {
             {fill && target && <span className="text-fg-muted"> · {target.climbs.filter((c) => !c.stripped).length + grand} on the set after this</span>}
           </p>
           {error && <p className="w-full text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
-          {fill ? (
-            <Btn kind="fill" disabled={busy || grand === 0} onClick={() => submit(false)}>
-              Add {nClimbs(grand)}
-            </Btn>
-          ) : (
-            <>
-              <Btn disabled={busy || grand === 0} onClick={() => submit(false)}>
-                Save as planned
+          <BottomAction>
+            <div className="flex gap-2">
+              {!fill && (
+                <Btn className="flex-1" disabled={busy || grand === 0} onClick={() => submit(false)}>
+                  Save as planned
+                </Btn>
+              )}
+              <Btn kind="fill" className="flex-1" disabled={busy || grand === 0} onClick={() => submit(!fill)}>
+                {fill ? `Add ${nClimbs(grand)}` : 'Set wall now'}
               </Btn>
-              <Btn kind="fill" disabled={busy || grand === 0} onClick={() => submit(true)}>
-                Set wall now
-              </Btn>
-            </>
-          )}
+            </div>
+          </BottomAction>
         </div>
       </div>
     </SetterShell>

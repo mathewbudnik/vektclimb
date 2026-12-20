@@ -2,6 +2,7 @@
 // wall, read what changes, and put it back up. The set that's up comes down and is banked, as at any reset.
 import { useState } from 'react';
 import type { AdminWall, LiveSetChoice } from '@vekt/shared';
+import { BottomAction } from '../../design/foot';
 import { SetterError, day } from '../api';
 import { changeLiveSet, useLiveSetChoices } from '../apiAdmin';
 import { nClimbs } from '../grades';
@@ -86,14 +87,16 @@ export function ChangeLiveSetSheet({ wall, onDone, onClose }: { wall: AdminWall;
           ))}
         </ul>
         {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
-        <div className="flex gap-2">
-          <Btn disabled={busy} onClick={() => (setPicked(null), setError(null))}>
-            Back
-          </Btn>
-          <Btn kind="fill" className="flex-1" disabled={busy} onClick={() => void go()}>
-            Put it back up
-          </Btn>
-        </div>
+        <BottomAction>
+          <div className="flex gap-2">
+            <Btn disabled={busy} onClick={() => (setPicked(null), setError(null))}>
+              Back
+            </Btn>
+            <Btn kind="fill" className="flex-1" disabled={busy} onClick={() => void go()}>
+              Put it back up
+            </Btn>
+          </div>
+        </BottomAction>
       </Sheet>
     );
   }

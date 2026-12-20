@@ -6,8 +6,9 @@ import type { GymSlug } from '@vekt/shared';
 /** Prefix of every gym's query. */
 export const POPULARITY_KEY = ['popularity'] as const;
 
-async function fetchPopularity(gym: GymSlug) {
-  const res = await fetch(`/api/gyms/${gym}/popularity`, { credentials: 'same-origin' });
+export async function fetchPopularity(gym: GymSlug) {
+  // The answer may be kept for a minute (max-age=60); a re-read after your own send has to count it, so ask the server.
+  const res = await fetch(`/api/gyms/${gym}/popularity`, { credentials: 'same-origin', cache: 'no-cache' });
   if (!res.ok) throw new Error(`/api/gyms/${gym}/popularity → ${res.status}`);
   const api = await import('@vekt/shared');
   return api.GymPopularitySchema.parse(await res.json());
