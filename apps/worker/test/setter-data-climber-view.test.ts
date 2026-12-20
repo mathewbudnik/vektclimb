@@ -104,6 +104,17 @@ describe('the climber map with grades hidden', () => {
     expect((await mapAt(UP + 60_000))['c-old']).toEqual({ grade: 'V2', gradeNumeric: 2 });
   });
 
+  it('still gives staff the real grades to print, and nobody else', async () => {
+    seedLiveSet();
+    await put('climber-view', { hideGradesDays: -1, hideGradesDaysRope: -1, hideSetters: false });
+    f.db.exec(`update climbs set grade_label = 'V?', grade_numeric = null where id = 'c-old'`);
+    const res = await f.call('GET', `${API}/real-grades`, undefined, cookie);
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+    expect(await res.json()).toEqual({ 'c-new': { label: 'V4', numeric: 4 }, 'c-old': null });
+    const climber = await f.signIn('Cam');
+    expect((await f.call('GET', `${API}/real-grades`, undefined, climber.cookie)).status).toBe(403);
+  });
+
   it('"always" hides every set, and off shows every grade', async () => {
     seedLiveSet();
     await put('climber-view', { hideGradesDays: -1, hideGradesDaysRope: -1, hideSetters: false });

@@ -1,6 +1,6 @@
 // Track C on the web: the printed tag as data and on paper, the CSV links, and the wording helpers.
 import { describe, expect, it } from 'vitest';
-import { rollUp, type GymClimb, type GymPayload } from '@vekt/shared';
+import { rollUp, type GymClimb, type GymPayload, type RealGrades } from '@vekt/shared';
 import { csvHref } from '../apiData';
 import { hideGradesLine } from './ClimberViewSettings';
 import { untriedShare } from './EngagementTab';
@@ -12,30 +12,34 @@ const climb = (over: Partial<GymClimb> = {}): GymClimb => ({
   setAt: Date.UTC(2026, 11, 18, 23, 30), tags: [], ...over,
 });
 const gym = (climbs: GymClimb[]) => ({ gym: { slug: 'sst' }, walls: [{ id: 'w1', name: 'Zone 15' }, { id: 'w2', name: 'Zone 3' }], climbs }) as unknown as GymPayload;
+const tagsFor = (climbs: GymClimb[], grades: RealGrades = Object.fromEntries(climbs.map((c) => [c.id, c.gradeNumeric === null ? null : { label: c.grade, numeric: c.gradeNumeric }]))) => tagsOf(gym(climbs), grades, nameOf);
 const nameOf = (n: string) => n.replace('Zone', 'Comp Wall');
 /** About what the tag font measures: half an em a letter, three quarters of it at its narrowest. */
 const measure: Measure = (text) => [text.length * 0.4, text.length * 0.53];
 
 describe('printed tags', () => {
   it('carry the grade, the color, the wall, the date set and a QR to the wall: no setter, no color name', () => {
-    expect(tagsOf(gym([climb()]), nameOf).tags).toEqual([
+    expect(tagsFor([climb()]).tags).toEqual([
       { id: 'c1', wallId: 'w1', grade: 'V4', color: expect.any(String), color2: null, wall: 'Comp Wall 15', date: 'Dec 18, 2026', setAt: Date.UTC(2026, 11, 18, 23, 30), qr: 'https://vektclimb.com/?gym=sst&wall=w1' },
     ]);
   });
   it("read the date in the gym's zone: 7 pm on Dec 18 in Houston is Dec 18", () => {
-    expect(tagsOf(gym([climb({ setAt: Date.UTC(2026, 11, 19, 1) })]), nameOf).tags[0]!.date).toBe('Dec 18, 2026');
+    expect(tagsFor([climb({ setAt: Date.UTC(2026, 11, 19, 1) })]).tags[0]!.date).toBe('Dec 18, 2026');
   });
   it('run wall by wall, left to right, and leave out and count climbs with no grade', () => {
-    const r = tagsOf(gym([climb({ id: 'b', wallId: 'w2' }), climb({ id: 'a2', spatialIndex: 2 }), climb({ id: 'a1', spatialIndex: 1 }), climb({ id: 'x', grade: 'V?', gradeNumeric: null })]), nameOf);
+    const r = tagsFor([climb({ id: 'b', wallId: 'w2' }), climb({ id: 'a2', spatialIndex: 2 }), climb({ id: 'a1', spatialIndex: 1 }), climb({ id: 'x', grade: 'V?', gradeNumeric: null })]);
     expect(r.tags.map((t) => t.id)).toEqual(['a1', 'a2', 'b']);
     expect([...r.ungraded]).toEqual([['w1', 1]]);
   });
+  it('print the real grade while the climber map hides it', () => {
+    expect(tagsFor([climb({ grade: 'V?', gradeNumeric: null })], { c1: { label: 'V7', numeric: 7 } }).tags[0]!.grade).toBe('V7');
+  });
   it('split the color bar only for a real two-color hold', () => {
-    expect(tagsOf(gym([climb({ holdColor2: '#376bfb' })]), nameOf).tags[0]!.color2).toBeTruthy();
+    expect(tagsFor([climb({ holdColor2: '#376bfb' })]).tags[0]!.color2).toBeTruthy();
   });
   it('know the walls set in the last 7 days', () => {
     const now = Date.UTC(2026, 11, 20);
-    expect(newWalls(tagsOf(gym([climb(), climb({ id: 'old', wallId: 'w2', setAt: Date.UTC(2026, 10, 1) })]), nameOf).tags, now)).toEqual(['w1']);
+    expect(newWalls(tagsFor([climb(), climb({ id: 'old', wallId: 'w2', setAt: Date.UTC(2026, 10, 1) })]).tags, now)).toEqual(['w1']);
   });
 });
 

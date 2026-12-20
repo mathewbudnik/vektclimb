@@ -1,7 +1,7 @@
 // A printed climb tag as the owner picked it (2026-12-18): portrait, the top third blank because it is cut off or bolted
 // under a hold; then a small QR with the wall and the date set beside it, the grade in plain Arial Bold as large as fits,
 // and a thin bar in the tag color along the bottom. No setter and no color name. Sizes are millimetres on US letter.
-import { tagLink, type GymPayload } from '@vekt/shared';
+import { tagLink, type GymPayload, type RealGrades } from '@vekt/shared';
 import { GYM_TZ } from '../../feed/cards/parts';
 import { holdLook } from '../../map/holdLook';
 
@@ -28,19 +28,20 @@ const longDate = (ms: number) => new Date(ms).toLocaleDateString('en-US', { mont
 export const shortDate = (ms: number) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: GYM_TZ });
 
 /** The tags for everything up in the gym now, wall by wall, each wall left to right; climbs with no grade get none. */
-export function tagsOf(gym: GymPayload, nameOf: (wall: string) => string): { tags: TagContent[]; ungraded: Map<string, number> } {
+export function tagsOf(gym: GymPayload, grades: RealGrades, nameOf: (wall: string) => string): { tags: TagContent[]; ungraded: Map<string, number> } {
   const ungraded = new Map<string, number>();
   const tags = gym.walls.flatMap((w) =>
     gym.climbs
       .filter((c) => c.wallId === w.id && !c.isFeature)
       .sort((a, b) => a.spatialIndex - b.spatialIndex)
       .flatMap((c): TagContent[] => {
-        if (c.gradeNumeric === null) {
+        const grade = grades[c.id];
+        if (!grade) {
           ungraded.set(w.id, (ungraded.get(w.id) ?? 0) + 1);
           return [];
         }
         const two = c.holdColor2 && c.holdColor2 !== c.holdColor ? holdLook(c.holdColor2).background : null;
-        return [{ id: c.id, wallId: w.id, grade: c.grade, color: holdLook(c.holdColor).background, color2: two, wall: nameOf(w.name), date: c.setAt ? longDate(c.setAt) : '', setAt: c.setAt ?? 0, qr: tagLink(gym.gym.slug, w.id) }];
+        return [{ id: c.id, wallId: w.id, grade: grade.label, color: holdLook(c.holdColor).background, color2: two, wall: nameOf(w.name), date: c.setAt ? longDate(c.setAt) : '', setAt: c.setAt ?? 0, qr: tagLink(gym.gym.slug, w.id) }];
       }),
   );
   return { tags, ungraded };

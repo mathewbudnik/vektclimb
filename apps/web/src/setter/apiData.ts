@@ -6,6 +6,7 @@ import {
   ReportRunHtmlSchema,
   ReportRunMadeSchema,
   ClimberViewReadSchema,
+  RealGradesSchema,
   GymMenuSchema,
   ContactSchema,
   ContactsSchema,
@@ -18,6 +19,7 @@ import {
   type ReportRun,
   type ClimberView,
   type ClimberViewRead,
+  type RealGrades,
   type GymMenu,
   type Contact,
   type NewContact,
@@ -41,6 +43,10 @@ export const DATA_KEYS = {
 
 export const useClimberView = (slug: string) =>
   useQuery({ queryKey: DATA_KEYS.view(slug), queryFn: async (): Promise<ClimberViewRead> => ClimberViewReadSchema.parse(await call('GET', `/gyms/${slug}/climber-view`)), retry: false });
+
+/** What is up now, with the grades the climber map may be hiding. */
+export const useRealGrades = (slug: string) =>
+  useQuery({ queryKey: ['setter', 'real-grades', slug], queryFn: async (): Promise<RealGrades> => RealGradesSchema.parse(await call('GET', `/gyms/${slug}/real-grades`)), retry: false });
 
 export const saveClimberView = async (slug: string, v: ClimberView) => ClimberViewReadSchema.parse(await call('PUT', `/gyms/${slug}/climber-view`, v));
 

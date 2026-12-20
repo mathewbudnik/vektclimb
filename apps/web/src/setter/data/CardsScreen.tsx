@@ -1,16 +1,17 @@
 // /setter/$gym/cards?wall=: print climb tags. The map is the picker: tap the walls to print, or take the walls set this
 // week in one tap. The card at the foot shows the first sheet (tap it for every sheet, where a tap leaves a tag out), the
 // tags to a sheet, and Print. What is up comes from the climber map's own read, so it is right whether the gym's climbs
-// come from VEKT or from Plastic. The tag itself is tagLayout.ts.
+// come from VEKT or from Plastic; the grades are staff's own read, for a gym that hides them on new sets. The tag itself is tagLayout.ts.
 import { useQuery } from '@tanstack/react-query';
 import { useParams, useSearch } from '@tanstack/react-router';
 import qrcode from 'qrcode-generator';
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import type { GymPayload, GymSlug, SetterFloor } from '@vekt/shared';
+import type { GymPayload, GymSlug, RealGrades, SetterFloor } from '@vekt/shared';
 import { fetchGym, noRetryIfMissing } from '../../gym/fetchGym';
 import { isNative } from '../../native/platform';
 import { useSetterFloor, useSetterGym, wallLabel } from '../api';
+import { useRealGrades } from '../apiData';
 import { Btn, Segmented } from '../fields';
 import { GymFloorMap } from '../GymFloorMap';
 import { Note, SetterShell } from '../SetterShell';
@@ -111,8 +112,8 @@ const storedSize = (): Size => SIZES.find((s) => String(s) === localStorage.getI
 const NO_COLORS = new Map();
 const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-function Picker({ slug, gym, floor, first }: { slug: string; gym: GymPayload; floor: SetterFloor; first?: string }) {
-  const { tags, ungraded } = useMemo(() => tagsOf(gym, (n) => wallLabel(slug, n)), [gym, slug]);
+function Picker({ slug, gym, grades, floor, first }: { slug: string; gym: GymPayload; grades: RealGrades; floor: SetterFloor; first?: string }) {
+  const { tags, ungraded } = useMemo(() => tagsOf(gym, grades, (n) => wallLabel(slug, n)), [gym, grades, slug]);
   const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set(first ? [first] : []));
   const [out, setOut] = useState<ReadonlySet<string>>(new Set());
   const [size, setSize] = useState<Size>(storedSize);
@@ -232,14 +233,15 @@ export function CardsScreen() {
   const info = useSetterGym(slug);
   const floor = useSetterFloor(slug);
   const gym = useQuery({ queryKey: ['gym', slug], queryFn: () => fetchGym(slug as GymSlug), retry: noRetryIfMissing });
+  const grades = useRealGrades(slug);
   const title = 'Print tags';
   if (info.isError) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
   const shell = info.data && { slug: info.data.slug, name: info.data.name, role: info.data.role };
-  if (floor.isError || gym.isError) return <SetterShell gym={shell} title={title}><Note>The map didn’t load. Reload and try again.</Note></SetterShell>;
-  if (!shell || !floor.data || !gym.data) return <SetterShell gym={shell} title={title}><Note>Loading…</Note></SetterShell>;
+  if (floor.isError || gym.isError || grades.isError) return <SetterShell gym={shell} title={title}><Note>The map didn’t load. Reload and try again.</Note></SetterShell>;
+  if (!shell || !floor.data || !gym.data || !grades.data) return <SetterShell gym={shell} title={title}><Note>Loading…</Note></SetterShell>;
   return (
     <SetterShell gym={shell} title={title} bare back={{ to: `/setter/${slug}/manage`, label: 'Back' }}>
-      <Picker slug={slug} gym={gym.data} floor={floor.data} first={gym.data.walls.some((w) => w.id === wall) ? wall : undefined} />
+      <Picker slug={slug} gym={gym.data} grades={grades.data} floor={floor.data} first={gym.data.walls.some((w) => w.id === wall) ? wall : undefined} />
     </SetterShell>
   );
 }
