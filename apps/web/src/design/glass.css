@@ -227,6 +227,13 @@ select,
 }
 
 /* ----- menus ----- */
+/* A hold here is never a text selection: on an empty layer iOS selects the whole page, in blue (owner's phone, 2026-12-19). */
+[data-menu-scrim],
+.vekt-glass-menu {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
 .vekt-glass-menu {
   isolation: isolate;
   background-color: var(--gk-menu-fill);

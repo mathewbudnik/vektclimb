@@ -212,6 +212,84 @@ test.describe('switch on: climbs in one row', () => {
     await expect(page.locator('[data-sent-climb]')).toHaveCount(1);
   });
 
+  // On a phone the owner could not open a climb after sending it: it took no touch, so a hold fell through to its wall's
+  // card, and a second hold then selected the whole page (2026-12-19).
+  test('a sent climb still opens: on a tap, and when a hold on it lets go, with no petals and no zone card', async ({ page }) => {
+    await serveGameOff(page);
+    await zoomToRows(page);
+    const id = await flickSend(page);
+    const mark = page.locator('[data-sent-climb]');
+    await expect(mark).toHaveCount(1);
+    const sheet = page.locator(`[data-sheet="climb"] [data-climb-sheet="${id}"]`);
+    const at = await centreOf(mark);
+    await page.mouse.click(at.x, at.y);
+    await expect(sheet).toBeVisible();
+    await page.locator('[data-sheet="climb"] [data-control="close"]').click();
+    await expect(page.locator('[data-sheet="climb"]')).toHaveCount(0);
+    const again = await centreOf(mark);
+    await page.mouse.move(again.x, again.y);
+    await page.mouse.down();
+    await page.waitForTimeout(700); // past the petals' hold and the zone card's
+    await expect(page.locator('[data-petal-menu], [data-zone-card]')).toHaveCount(0);
+    await page.mouse.up();
+    await expect(sheet).toBeVisible();
+    await expect(page.locator('[data-sent-climb]')).toHaveCount(1);
+  });
+
+  test('a send still on the phone (no signal) reads Sent in the climb’s sheet, so it is not logged twice', async ({ page }) => {
+    await serveGameOff(page);
+    await page.route('**/api/log', (r) => r.abort());
+    await zoomToRows(page);
+    const id = await flickSend(page);
+    await expect(page.locator('[data-log-phase="queued"]')).toBeVisible({ timeout: 15_000 });
+    const at = await centreOf(page.locator(`[data-sent-hit][data-climb-id="${id}"]`));
+    await page.mouse.click(at.x, at.y);
+    await expect(page.locator(`[data-climb-sheet="${id}"]`)).toBeVisible();
+    await expect(page.locator('[data-log-state]')).toHaveAttribute('data-log-state', 'sent');
+  });
+
+  test('where rows cross, a climb still to be logged takes the tap, not a sent one', async ({ page }) => {
+    await serveGameOff(page);
+    const everyOther = gym.walls.flatMap((w) =>
+      gym.climbs.filter((c) => c.wallId === w.id).sort((x, y) => (x.spatialIndex ?? 0) - (y.spatialIndex ?? 0)).filter((_, i) => i % 2).map((c) => c.id),
+    );
+    await page.route('**/api/me/sent?*', (r) => json(r, { climbIds: everyOther }));
+    await page.goto('/?view=individual&mapfirst=1');
+    await waitForMapReady(page);
+    // The Arch, whose two legs stand close enough for their rows to cross.
+    const arch = await centreOf(page.locator('[data-structure]', { hasText: 'Arch' }).first());
+    await page.mouse.move(arch.x + 60, arch.y + 130);
+    let seen = 0;
+    for (let i = 0; i < 6; i++) {
+      await page.mouse.wheel(0, -600);
+      await page.waitForTimeout(800); // the camera settles
+      const marks = await page.locator('[data-left-climb]').evaluateAll((els) =>
+        els.flatMap((e) => {
+          const r = e.getBoundingClientRect();
+          const at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+          return at?.closest('[data-chip-wall]') ? [Boolean(at.closest('[data-sent-hit], [data-sent-climb]'))] : [];
+        }),
+      );
+      seen += marks.length;
+      expect(marks.filter(Boolean), 'unsent climbs under a sent one').toHaveLength(0);
+    }
+    expect(seen).toBeGreaterThan(5);
+  });
+
+  // iOS itself cannot be driven here: this only checks the rule that stops it (a hold on an empty layer selects the page).
+  test('the zone card and the clear layer behind it cannot be selected as text', async ({ page }) => {
+    await serveGameOff(page);
+    await page.goto('/?view=individual&mapfirst=1');
+    await waitForMapReady(page);
+    await zoomToRows(page);
+    await page.locator('[data-control="place"]').click();
+    await expect(page.locator('[data-zone-card]')).toBeVisible();
+    const select = await page.locator('[data-menu-scrim], [data-zone-card]').evaluateAll((els) =>
+      els.map((e) => getComputedStyle(e).userSelect || getComputedStyle(e).getPropertyValue('-webkit-user-select')),
+    );
+    expect(select).toEqual(['none', 'none']);
+  });
+
   test('close in, the map speaks for one wall: its name at the top, no names on the map, the others dimmed but still tappable', async ({ page }) => {
     await serve(page);
     await page.goto('/?view=individual&mapfirst=1');
