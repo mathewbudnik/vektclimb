@@ -976,7 +976,7 @@ export function MapScreen() {
             />
           )}
           {/* Every destination opens here as a glass sheet over the map, picked by the address (mapfirst/README.md). */}
-          <SheetHost onWall={tapWall} ask={zoneAsk} />
+          <SheetHost onWall={tapWall} ask={zoneAsk} sentHere={mapLog.localSent} />
         </div>
       </div>
     );
