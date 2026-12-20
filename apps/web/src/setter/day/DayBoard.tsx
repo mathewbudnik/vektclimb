@@ -3,7 +3,6 @@
 // set; one line at the top says where the day stands, with the way back under it; one bar at the foot has the next step.
 // Nothing stripped is lost until Publish, every step can be undone, and the map is always free to pan, zoom and turn.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link } from '@tanstack/react-router';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { isSpotSet, PER_SECTION, pieceName, type DownClimb, type GymPayload, type GymSlug, type JobEdit, type JobSpot, type NewJob, type ResetWall, type SetterColor, type SetterFloor, type SetterJob } from '@vekt/shared';
 import { pressFeedback } from '../../design/haptics';
@@ -74,20 +73,19 @@ type Props = {
   boulder: (wallId: string) => boolean;
   /** The climbs as plan points, by id. */
   pins: Map<string, Pt>;
-  /** Today was planned the old way: a link to that plan. */
-  plans: string | null;
+  /** Today was planned the old way: the old plans' reset waits for that board. */
+  plans: boolean;
   /** Walls left with an earlier day's plan, or bare: reset from here. */
   old: ResetWall[];
   lookOld: () => Promise<ResetWall[]>;
   resetOld: (walls: ResetWall[]) => Promise<string | null>;
-  date: string;
   desktop: boolean;
   onOpen: (open: boolean) => void;
   /** Other days: the list of set days, and planning ahead. */
   onDays?: () => void;
 };
 
-export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans, old, lookOld, resetOld, date, desktop, onOpen, onDays }: Props) {
+export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans, old, lookOld, resetOld, desktop, onOpen, onDays }: Props) {
   const reduced = useReducedMotion() ?? false;
   const [marks, setMarks] = useState<Marks>({ a: null, b: null });
   const [wall, setWall] = useState<string | null>(null);
@@ -736,8 +734,6 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
     };
   // A set goes up whole (owner, 2026-12-20): grey and says who is left until every boulder has a grade and a color.
   else if (job && job.state === 'open' && doneOf(job)) bar = { key: 'publish', node: main(`Publish ${boulders(job.spots.length)}`, () => (doneOf(job) === job.spots.length ? publish(job) : setNote(unfinished(job))), doneOf(job) === job.spots.length || lateHere) };
-  else if (job?.state === 'up')
-    bar = { key: 'again', node: main('Next area', zoomOut, false) };
   // A question waits over whatever else is open.
   if (clearing) {
     const { ask: question, says, back } = resetWords(toClear);
@@ -768,6 +764,8 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
   return (
     <div ref={root} data-day-board data-job={job?.id ?? ''} className="absolute inset-0 overflow-hidden" onPointerDownCapture={(e) => { const r = root.current!.getBoundingClientRect(); tapped.current = [e.clientX - r.x, e.clientY - r.y]; }}>
       {/* An open wall's name would sit under the status line; you just tapped it, so it goes. */}
+      {/* On a phone, Back is the one way out of an open wall: the corner button stays in the page for Back to press, unseen. */}
+      {canOut && !desktop && <style>{'[data-day-board] [data-control="whole-gym"]{display:none!important}'}</style>}
       {wall && !far && <style>{`${line.walls.filter((w) => w.id === wall || job || marks.a).map((w) => `[data-setter-label="${w.id}"]`).join(',')}{display:none!important}`}</style>}
       <GymFloorMap
         floor={mapFloor}
@@ -811,7 +809,7 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
         </div>
       )}
       {acts.length > 0 && !clearing && (
-        <button type="button" data-undo aria-label={`Undo ${acts.at(-1)!.text}`} onClick={undo} className="vekt-press absolute z-20 grid size-[44px] place-items-center rounded-full" style={{ top: 'calc(12px + env(safe-area-inset-top))', background: SOLID, color: INK, right: whole && !onDays ? 12 : 64 }}>
+        <button type="button" data-undo aria-label={`Undo ${acts.at(-1)!.text}`} onClick={undo} className="vekt-press absolute z-20 grid size-[44px] place-items-center rounded-full" style={{ top: 'calc(12px + env(safe-area-inset-top))', background: SOLID, color: INK, right: (whole && !onDays) || (canOut && !desktop) ? 12 : 64 }}>
           <RemixIcon name="arrowGoBack" className="size-[20px]" />
         </button>
       )}
@@ -832,11 +830,6 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
           <button type="button" data-back data-old-plans onClick={() => void askOld()} className="vekt-press pointer-events-auto -ml-2 flex h-[44px] items-center text-[14px] font-medium" style={{ color: PINK, textShadow: 'none' }}>
             <span className="rounded-full px-3 py-[7px]" style={{ background: SOLID }}>{`${old.length} old ${old.length === 1 ? 'plan' : 'plans'} to reset`}</span>
           </button>
-        )}
-        {whole && plans && (
-          <Link to={`/setter/${slug}/day/${date}`} search={{ board: 1 }} data-back className="vekt-press pointer-events-auto -ml-2 flex h-[44px] items-center text-[14px] font-medium" style={{ color: PINK, textShadow: 'none' }}>
-            <span className="rounded-full px-3 py-[7px]" style={{ background: SOLID }}>{plans}</span>
-          </Link>
         )}
       </motion.div>
       <div className={`pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center pb-[max(22px,env(safe-area-inset-bottom))] ${whole && !desktop ? 'mb-[78px]' : ''}`}>

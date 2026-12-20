@@ -108,7 +108,7 @@ test('a setting day: strip, take a section, set a boulder, publish, take it back
   await expect.poll(() => jobs[0]!.spots[0]!.colorId).toBe('co-red');
   await page.waitForTimeout(400);
   await page.getByLabel('Boulder 1, V3').click();
-  await page.locator('[data-control="whole-gym"]').click();
+  await page.getByRole('button', { name: 'Back to the whole gym' }).click();
   await page.waitForTimeout(1500);
   await page.locator(`[data-setter-label="${W}"]`).click();
   // Not all set: Publish stays grey and says who is left, and nothing goes up.
@@ -122,6 +122,8 @@ test('a setting day: strip, take a section, set a boulder, publish, take it back
   await expect(line(page)).toHaveText('Stripped 6, 6 of 6 set', { timeout: 15_000 });
   await page.getByRole('button', { name: 'Publish 6 boulders' }).click();
   await expect(line(page)).toHaveText('6 boulders up');
+  // Back is the way on: no second button for it.
+  await expect(page.getByRole('button', { name: 'Next area' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Take it back' }).click();
   await expect(line(page)).toHaveText('Stripped 6, 6 of 6 set');
   await page.getByRole('button', { name: 'Put climbs back' }).click();
@@ -176,6 +178,8 @@ test('Back on an open wall goes out to the whole gym: the tab bar comes back and
   const back = page.getByRole('button', { name: 'Back to the whole gym' });
   await expect(tabs).toHaveAttribute('inert', '');
   await expect(back).toBeVisible();
+  // One way out on a phone: the corner's whole-gym button stays hidden while Back shows.
+  await expect(page.locator('[data-control="whole-gym"]')).toBeHidden();
   await page.waitForTimeout(400);
   if (process.env.DAY_EXIT_SHOT) await page.screenshot({ path: process.env.DAY_EXIT_SHOT });
   const before = JSON.stringify(jobs);

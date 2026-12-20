@@ -28,11 +28,11 @@ export function DayScreen({ slug, date, shell, onDays }: { slug: string; date: s
   const boulder = useMemo(() => (id: string) => kindOf(ropes.data, id) !== 'rope', [ropes.data]);
   const ready = floor.data && gym.data && info.data && !ropes.isPending;
   const failed = floor.isError || gym.isError || info.isError;
-  const plans = plan.data?.walls.some((w) => w.set?.status === 'pending') ? 'See today’s plan' : null;
+  const plans = !!plan.data?.walls.some((w) => w.set?.status === 'pending');
   return (
     <SetterShell gym={shell} title="Today" bare float={{ focus: open }}>
       {ready ? (
-        <DayBoard slug={slug} date={date} floor={floor.data} gym={gym.data} gymAt={gym.dataUpdatedAt} colors={info.data.colors} boulder={boulder} pins={pins} plans={plans} old={others} lookOld={look} resetOld={send} desktop={desktop} onOpen={setOpen} onDays={onDays} />
+        <DayBoard slug={slug} floor={floor.data} gym={gym.data} gymAt={gym.dataUpdatedAt} colors={info.data.colors} boulder={boulder} pins={pins} plans={plans} old={others} lookOld={look} resetOld={send} desktop={desktop} onOpen={setOpen} onDays={onDays} />
       ) : (
         <div className="pt-16"><Note key={String(failed)}>{failed ? 'The map didn’t load. Reload and try again.' : 'Loading…'}</Note></div>
       )}
