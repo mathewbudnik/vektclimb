@@ -30,8 +30,10 @@ const TAKEN = '#FF5A4F';
 const SOLID = '#26262A';
 const INK = '#F2F2F3';
 const HALO = '0 0 2px #121214, 0 0 4px #121214, 0 0 4px #121214, 0 0 10px #121214, 0 0 16px #121214';
-/** V0 to V14: most days live in the first nine, the rest are a swipe away. */
+/** V0 to V14, in rows of eight: eight 44 px buttons are as many as fit across a 390 px phone. */
 const GRADES = Array.from({ length: 15 }, (_, g) => g);
+const PER_ROW = 8;
+const rowsOf = <T,>(l: T[]) => Array.from({ length: Math.ceil(l.length / PER_ROW) }, (_, k) => l.slice(k * PER_ROW, (k + 1) * PER_ROW));
 const boulders = (n: number) => `${n} boulder${n === 1 ? '' : 's'}`;
 const climbs = (n: number) => `${n} climb${n === 1 ? '' : 's'}`;
 /** A boulder's id on the map, apart from a climb's. No colons: the map cuts its own ids at them. */
@@ -42,9 +44,8 @@ const isNew = (id: string) => id.startsWith('n_');
 type Sel = { job: string; i: number };
 type Ask = { job: string; kind: 'back' } | { job: string; kind: 'give'; i: number };
 type Marks = { a: string | null; b: string | null };
-type Mode = 'grade' | 'color';
 /** Something done, and the one change that takes it back: undo never touches anyone else's work. */
-type Act = { text: string; back: () => void; sel?: Sel | null; mode?: Mode; /** The job this act made: undoing it would take the whole job off. */ made?: string };
+type Act = { text: string; back: () => void; sel?: Sel | null; /** The job this act made: undoing it would take the whole job off. */ made?: string };
 
 const REFUSED: Record<string, string> = {
   already_down: 'Someone already stripped part of that.',
@@ -93,7 +94,6 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
   const [takenBy, setTakenBy] = useState<Sel | null>(null);
   const [cur, setCur] = useState<string | null>(null);
   const [selected, setSel] = useState<Sel | null>(null);
-  const [mode, setMode] = useState<Mode>('grade');
   const [adding, setAdding] = useState<Place | null>(null);
   const [ask, setAsk] = useState<Ask | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -201,9 +201,9 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
   }, []);
 
   // ----- doing and undoing -----
-  const act = (text: string, does: Change[], back: () => void, undoSel?: Sel | null, was?: Mode, made?: string) => {
+  const act = (text: string, does: Change[], back: () => void, undoSel?: Sel | null, made?: string) => {
     if (does.length) change(...does);
-    setActs((l) => [...l.slice(-9), { text, back, sel: undoSel, mode: was, made }]);
+    setActs((l) => [...l.slice(-9), { text, back, sel: undoSel, made }]);
   };
   /** Everyone else with a section of it, or a boulder to their name. */
   const others = (j: SetterJob) => [...new Set(j.who.filter((w): w is string => !!w && w !== me))];
@@ -226,7 +226,6 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
     setTakenBy(null);
     setSel(last.sel ?? null);
     if (last.sel) setCur(last.sel.job);
-    setMode(last.mode ?? 'grade');
     setNote(`Undid: ${last.text}`);
     last.back();
   };
@@ -293,7 +292,6 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
     calm();
     setCur(j.id);
     setSel({ job: j.id, i });
-    setMode(j.spots[i]!.grade === null ? 'grade' : 'color');
   };
   const claim = (j: SetterJob, i: number) => {
     const section = Math.floor(i / PER_SECTION);
@@ -424,7 +422,7 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
     const parts = partsOf(line, stretch);
     const body: NewJob = { id: crypto.randomUUID(), kind: 'strip', down: stretch.map((c) => c.id), setters: Math.max(1, Math.min(4, Math.ceil(stretch.length / PER_SECTION))), spots: emptySpots(line, layOut(line, parts, count)) };
     pressFeedback('tick');
-    act(`strip ${climbs(stretch.length)}`, [{ do: 'new', job: body.id, body, climbs: stretch }], () => (change({ do: 'off', job: body.id }), setMarks(was)), undefined, undefined, body.id);
+    act(`strip ${climbs(stretch.length)}`, [{ do: 'new', job: body.id, body, climbs: stretch }], () => (change({ do: 'off', job: body.id }), setMarks(was)), undefined, body.id);
     calm();
     setMarks({ a: null, b: null });
     setCur(body.id);
@@ -466,18 +464,17 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
       const j = job?.kind === 'fill' && job.state === 'open' ? job : null;
       const id = j?.id ?? crypto.randomUUID();
       if (j) act('that boulder', [ed(j, { op: 'add', spot: s })], () => change(ed(j, { op: 'remove', id: s.id })));
-      else act('that boulder', [{ do: 'new', job: id, body: { id, kind: 'fill', down: [], setters: 1, spots: [s] }, climbs: [] }], () => change({ do: 'off', job: id }), undefined, undefined, id);
+      else act('that boulder', [{ do: 'new', job: id, body: { id, kind: 'fill', down: [], setters: 1, spots: [s] }, climbs: [] }], () => change({ do: 'off', job: id }), undefined, id);
       setAdding(null);
       setCur(id);
-      setSel({ job: id, i: j?.spots.length ?? 0 });
-      return setMode('color');
+      return setSel({ job: id, i: j?.spots.length ?? 0 });
     }
     if (!sel || !spot || !job) return;
     const was = spot;
     const next = { ...spot, ...patch };
     const graded = 'grade' in patch;
-    act(graded ? `V${patch.grade}` : 'that color', [ed(job, { op: 'set', id: was.id, ...patch })], () => change(ed(job, { op: 'set', id: was.id, grade: was.grade, colorId: was.colorId })), sel, graded ? 'grade' : 'color');
-    if (!isSpotSet(next)) return setMode(next.grade === null ? 'grade' : 'color');
+    act(graded ? `V${patch.grade}` : 'that color', [ed(job, { op: 'set', id: was.id, ...patch })], () => change(ed(job, { op: 'set', id: was.id, grade: was.grade, colorId: was.colorId })), sel);
+    if (!isSpotSet(next)) return;
     if (isSpotSet(was)) return; // A change to a finished boulder: stay on it.
     const rest = job.spots.map((s, k) => (k === sel.i ? next : s));
     const g = groupOf(job, sel.i);
@@ -486,7 +483,6 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
     timer.current = setTimeout(() => {
       if (n < 0) return setSel(null);
       setSel({ job: job.id, i: n });
-      setMode(rest[n]!.grade === null ? 'grade' : 'color');
       if (!g.includes(n)) look(under(job, groupOf(job, n)), true);
     }, 260);
   };
@@ -673,21 +669,23 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
     ) : button;
   };
   const face = (g: number) => <span className="text-[17px] font-semibold tabular-nums"><span className="opacity-50">V</span>{g}</span>;
-  const gradeRow = <LensRow kind="grades" scroll={!desktop} barClass="vekt-glass g6-nav" itemW={desktop ? 46 : 38} selected={spot?.grade != null ? String(spot.grade) : null} items={GRADES.map((g) => ({ key: String(g), label: `V${g}`, face: face(g) }))} onPick={(g) => put({ grade: Number(g) })} />;
-  // On a phone the glass runs on past the edge of the screen, cut through a number, so it is plain there is more.
-  const grades = desktop ? gradeRow : (
-    <div data-grade-scroll className="flex w-screen overflow-x-auto overscroll-x-contain px-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ paddingBlock: 20, marginBlock: -20 }}>
-      <div className="shrink-0">{gradeRow}</div>
-      <div aria-hidden className="w-3 shrink-0" />
+  const dot = (hex: string) => <span data-keep className="block size-[26px] rounded-full" style={{ background: holdLook(hex).background, boxShadow: `inset 0 0 0 1px ${holdLook(hex).edge}` }} />;
+  // Grade and color at once, no steps: two rows of grades over the colors, the boulder's own lit in each.
+  const picker = (
+    <div data-picker className="flex flex-col items-center gap-[6px]">
+      {rowsOf(GRADES).map((row, k) => (
+        <LensRow key={`g${k}`} kind="grades" height={48} barClass="vekt-glass g6-nav" itemW={44} selected={spot?.grade != null ? String(spot.grade) : null} items={row.map((g) => ({ key: String(g), label: `V${g}`, face: face(g) }))} onPick={(g) => put({ grade: Number(g) })} />
+      ))}
+      {rowsOf(colors).map((row, k) => (
+        <LensRow key={`c${k}`} kind="colors" height={48} barClass="vekt-glass g6-nav" itemW={44} selected={spot?.colorId ?? null} items={row.map((c) => ({ key: c.id, label: c.name, face: dot(c.hex) }))} onPick={(id) => put({ colorId: id })} />
+      ))}
     </div>
   );
-  const dot = (hex: string) => <span data-keep className="block size-[26px] rounded-full" style={{ background: holdLook(hex).background, boxShadow: `inset 0 0 0 1px ${holdLook(hex).edge}` }} />;
-  const colorRow = <LensRow kind="colors" barClass="vekt-glass g6-nav" itemW={desktop ? 48 : Math.min(44, Math.floor(362 / Math.max(1, colors.length)))} selected={spot?.colorId ?? null} items={colors.map((c) => ({ key: c.id, label: c.name, face: dot(c.hex) }))} onPick={(id) => put({ colorId: id })} />;
 
   let bar: { key: string; node: ReactNode } | null = null;
   if (!data) bar = null;
   else if (marks.a) bar = marks.b && stretch.length ? { key: 'strip', node: main(`Strip ${climbs(stretch.length)}`, strip) } : null;
-  else if (adding) bar = { key: 'grade', node: grades };
+  else if (adding) bar = { key: 'grade', node: picker };
   else if (takenBy && job && heldBy(job, takenBy.i) && heldBy(job, takenBy.i) !== me) {
     const g = groupOf(job, takenBy.i);
     const todo = job.spots.findIndex((v, k) => heldBy(job, k) === me && !isSpotSet(v));
@@ -717,8 +715,8 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
       key: 'boulder',
       node: (
         <div className="flex flex-col items-center gap-[10px]">
-          <Four job={job} is={groupOf(job, sel.i).filter((k) => heldBy(job, k) === me)} on={sel.i} hexOf={hexOf} pick={(i) => (i === sel.i ? setMode(mode === 'grade' ? 'color' : 'grade') : (choose(job, i), offScreen(job, i) && look(under(job, groupOf(job, i)), true)))} swap={(x, y) => swap(job, x, y)} />
-          <div data-mode={mode} key={mode}>{mode === 'grade' ? grades : colorRow}</div>
+          <Four job={job} is={groupOf(job, sel.i).filter((k) => heldBy(job, k) === me)} on={sel.i} hexOf={hexOf} pick={(i) => i !== sel.i && (choose(job, i), offScreen(job, i) && look(under(job, groupOf(job, i)), true))} swap={(x, y) => swap(job, x, y)} />
+          {picker}
         </div>
       ),
     };
@@ -854,7 +852,7 @@ const NO_COLORS = new Map<string, SetterColor>();
 const DESK: [number, number, number, number] = [60, 130, 90, 180];
 const PHONE: [number, number, number, number] = [24, 130, 24, 220];
 
-/** The boulders in your hands, as the same tags the wall wears. Tap one to go to it, again to switch between grade and color; drag one onto another to swap them. */
+/** The boulders in your hands, as the same tags the wall wears. Tap one to go to it; drag one onto another to swap them. */
 function Four({ job, is, on, hexOf, pick, swap }: { job: SetterJob; is: number[]; on: number; hexOf: Map<string, string>; pick: (i: number) => void; swap: (x: number, y: number) => void }) {
   const [W, G] = [54, 8];
   const moved = useRef(false);

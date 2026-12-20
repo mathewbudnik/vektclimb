@@ -97,7 +97,9 @@ test('a setting day: strip, take a section, set a boulder, publish, take it back
   await page.locator('[data-tap^="n_"]').first().click();
   await expect.poll(() => jobs[0]!.who[0]).toBe('me');
   await page.locator('[data-bar] [aria-label="V3"]').first().click();
-  await expect(page.locator('[data-mode="color"]')).toBeVisible();
+  // Grade and color sit together: picking a grade leaves the grades up, with the colors under them.
+  await expect(page.locator('[data-bar] [aria-label="V12"]')).toBeVisible();
+  await expect(page.locator('[data-bar] [aria-label="Blue"]')).toBeVisible();
   await page.locator('[data-bar] [aria-label="Blue"]').first().click();
   await expect(line(page)).toHaveText('Stripped 6, 1 of 6 set');
   await expect.poll(() => jobs[0]!.spots[0]).toMatchObject({ grade: 3, colorId: 'co-blu' });
