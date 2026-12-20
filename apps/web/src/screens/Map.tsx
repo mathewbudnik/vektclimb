@@ -31,7 +31,8 @@ import { MapFirstHud } from '../map/MapFirstHud';
 import { SheetHost, useClimbTap, type ZoneAsk } from '../mapfirst/SheetHost';
 import { MapFirstLayer, climbsFrom } from '../map/MapFirstLayer';
 import { layerRows, useMapLayers } from '../map/useMapLayers';
-import { GRADES_AT, rowRuns, zoomFor } from '../map/rowLayout';
+import { GRADES_AT, zoomFor } from '../map/rowLayout';
+import { turnToSee } from '../map/turnToSee';
 import { GymSheet } from '../map/GymSheet';
 import { areaName } from '../map/areaName';
 import { logFromSearch, wallFromSearch, wallMayOpen, withoutWallParam, zoneFromSearch } from '../map/wallParam';
@@ -519,13 +520,15 @@ export function MapScreen() {
       const walls = payload.walls.filter((w) => (kind === 'wall' ? w.id === key : structureOf(slug, plasticName(w.name)).name === key));
       if (walls.length === 0) return;
       let atLeast = 0;
+      let turn: { angle: number } | undefined;
       if (kind === 'wall') {
-        const runs = rowRuns(payload.walls, climbsByWall(payload.climbs), o.painted, o.angle, (c) => !shown || shown.has(c.id)).filter((r) => r.wallId === key);
-        atLeast = Math.max(GRADES_AT, zoomFor(runs, o.angle) ?? GRADES_AT);
+        const { angle, runs } = turnToSee(payload.walls, climbsByWall(payload.climbs), key, o.angle, (c) => !shown || shown.has(c.id));
+        if (angle !== o.angle) turn = { angle };
+        atLeast = Math.max(GRADES_AT, zoomFor(runs, angle) ?? GRADES_AT);
         focusLanded.current = false;
         setFocusZone(key);
       } else setFocusZone(null);
-      mapApi.current?.toWalls(walls, [14, 92, o.size[0] - 14, o.size[1] - 124], atLeast);
+      mapApi.current?.toWalls(walls, [14, 92, o.size[0] - 14, o.size[1] - 124], atLeast, turn);
     },
     [payload, slug, shown],
   );
