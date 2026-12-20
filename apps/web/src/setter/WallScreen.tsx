@@ -362,7 +362,8 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
   // On a phone the Map tab is the wall with its climbs to swipe along (zone/WallSwipe). Picking many climbs and tagging
   // them still use the cards and their filter.
   // Select mode stays on it too (owner 2026-12-20, "A"): the same wall and cards, picks ringed in pink, a bottom bar.
-  const swiping = phone && tab === 'map' && !tagMode && climbs.length > 0;
+  // The Assignment page's embedded wall has no header of its own for × and Select all, so it keeps the cards there.
+  const swiping = phone && tab === 'map' && !tagMode && climbs.length > 0 && !(selecting && embedded);
   const picking = swiping && selecting;
   const spots = swiping ? faceSpots(w, climbs, WALL_HEIGHT) : [];
   const walk = swiping ? inWallOrder(sortClimbs(climbs, 'wall', 'asc', colors), spots, w, turnFor(w, spots, WALL_HEIGHT, PLASTIC_ANGLE)) : [];
@@ -518,7 +519,8 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
         )}
         {!g.runByVekt && <Note>Read only: this gym’s climbs still come from Plastic.</Note>}
 
-        {selecting && !picking && (
+        {/* A phone picks on the swipe page; with every climb deleted there is nothing to pick, so no bar. */}
+        {selecting && !picking && !(phone && climbs.length === 0) && (
           <SelectBar count={picked.length} total={rows.length} onAll={() => setPicked(rows.map((c) => c.id))} onNone={() => setPicked([])} onClose={leaveSelect}>
             <button type="button" className={secondary} disabled={busy || picked.length === 0} onClick={() => setTagging(true)}>
               Tag
