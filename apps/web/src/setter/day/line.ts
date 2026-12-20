@@ -149,6 +149,23 @@ export function groupOf(j: SetterJob, i: number): number[] {
 }
 export const heldBy = (j: SetterJob, i: number): string | null => holderOf(j, i);
 
+/** Why a set can't go up yet, in plain words for the grey Publish: "Kai has 2 left to set, 2 boulders not claimed yet". */
+export function whyNot(j: SetterJob, me: string, nameOf: (id: string) => string): string {
+  const left = new Map<string, JobSpot[]>();
+  j.spots.forEach((s, i) => { if (!isSpotSet(s)) { const w = heldBy(j, i) ?? ''; left.set(w, [...(left.get(w) ?? []), s]); } });
+  const alone = left.size === 1;
+  const parts = [...left].map(([w, l]) => {
+    const n = l.length;
+    if (!w) return `${n} ${n === 1 ? 'boulder' : 'boulders'} not claimed yet`;
+    if (w !== me) return `${nameOf(w)} has ${n} left to set`;
+    const lacks = l.every((s) => s.grade !== null) ? 'a color' : l.every((s) => s.colorId !== null) ? 'a grade' : null;
+    if (!lacks) return `you have ${n} left to set`;
+    return `${n} ${alone ? (n === 1 ? 'boulder needs' : 'boulders need') : n === 1 ? 'of yours needs' : 'of yours need'} ${lacks}`;
+  });
+  const said = parts.join(', ');
+  return said.charAt(0).toUpperCase() + said.slice(1);
+}
+
 /** First names; the last initial only where two on the crew share one, the whole last name where they share that too. */
 export function shortNames(names: Record<string, string>): (id: string) => string {
   const people = Object.entries(names).map(([id, full]) => {

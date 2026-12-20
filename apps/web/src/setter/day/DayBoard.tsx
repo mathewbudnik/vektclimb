@@ -18,7 +18,7 @@ import { resetWords } from '../board/ResetPlan';
 import { GymFloorMap } from '../GymFloorMap';
 import { boardRows, hiddenFloor, shown as seenOf, squareness, type BoardRows } from './tagRows';
 import { Brackets, OVER_MAP, PLATE_H, bitsOf, layZones, type Section } from './Brackets';
-import { doneOf, emptySpots, groupOf, gymLine, heldBy, layOut, lineOf, partsFor, partsOf, placeAt, placesFor, shortNames, stretchOf, wallsFor, type Part, type Place } from './line';
+import { doneOf, emptySpots, groupOf, gymLine, heldBy, layOut, lineOf, partsFor, partsOf, placeAt, placesFor, shortNames, stretchOf, wallsFor, whyNot, type Part, type Place } from './line';
 import { useJobs, type Change } from './jobs';
 import { lateJobs } from './late';
 import { LensRow } from './lens/LensRow';
@@ -207,12 +207,6 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
   };
   /** Everyone else with a section of it, or a boulder to their name. */
   const others = (j: SetterJob) => [...new Set(j.who.filter((w): w is string => !!w && w !== me))];
-  /** Who still has boulders to finish, for the grey Publish: "Not finished: Kai has 2 left, you have 1". */
-  const unfinished = (j: SetterJob) => {
-    const left = new Map<string, number>();
-    j.spots.forEach((s, i) => { if (!isSpotSet(s)) { const w = heldBy(j, i) ?? ''; left.set(w, (left.get(w) ?? 0) + 1); } });
-    return `Not finished: ${[...left].map(([w, n]) => (w === me ? `you have ${n} left` : w ? `${short(w)} has ${n} left` : `${n} not taken`)).join(', ')}`;
-  };
   const ed = (j: SetterJob, edit: JobEdit): Change => ({ do: 'edit', job: j.id, edit });
   const undo = () => {
     const last = acts.at(-1);
@@ -666,6 +660,18 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
       <div className="flex gap-2">{a}{b}</div>
     </div>
   );
+  // A set goes up whole (owner, 2026-12-20): until every boulder has a grade and a color, Publish is grey with the reason over it.
+  const publishing = (j: SetterJob) => {
+    const ready = doneOf(j) === j.spots.length;
+    const why = ready ? null : whyNot(j, me, short);
+    const button = main(`Publish ${boulders(j.spots.length)}`, () => (why ? setNote(why) : publish(j)), ready || lateHere);
+    return why ? (
+      <div className="flex flex-col items-center gap-2">
+        <span data-why className="max-w-[340px] rounded-full px-4 py-[9px] text-center text-[14px] font-medium" style={{ background: '#1C1C20' }}>{why}</span>
+        {button}
+      </div>
+    ) : button;
+  };
   const face = (g: number) => <span className="text-[17px] font-semibold tabular-nums"><span className="opacity-50">V</span>{g}</span>;
   const gradeRow = <LensRow kind="grades" scroll={!desktop} barClass="vekt-glass g6-nav" itemW={desktop ? 46 : 38} selected={spot?.grade != null ? String(spot.grade) : null} items={GRADES.map((g) => ({ key: String(g), label: `V${g}`, face: face(g) }))} onPick={(g) => put({ grade: Number(g) })} />;
   // On a phone the glass runs on past the edge of the screen, cut through a number, so it is plain there is more.
@@ -732,8 +738,7 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
         </div>
       ),
     };
-  // A set goes up whole (owner, 2026-12-20): grey and says who is left until every boulder has a grade and a color.
-  else if (job && job.state === 'open' && doneOf(job)) bar = { key: 'publish', node: main(`Publish ${boulders(job.spots.length)}`, () => (doneOf(job) === job.spots.length ? publish(job) : setNote(unfinished(job))), doneOf(job) === job.spots.length || lateHere) };
+  else if (job && job.state === 'open') bar = { key: 'publish', node: publishing(job) };
   // A question waits over whatever else is open.
   if (clearing) {
     const { ask: question, says, back } = resetWords(toClear);

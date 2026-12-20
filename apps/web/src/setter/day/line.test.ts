@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { GymPayload, JobsRead } from '@vekt/shared';
+import type { GymPayload, JobsRead, SetterJob } from '@vekt/shared';
 import { applyChange } from './jobs';
 import { lateJobs } from './late';
-import { emptySpots, gymLine, layOut, orderAt, partsOf, placeAt, shortNames, stretchOf, uOf, type LineClimb } from './line';
+import { emptySpots, gymLine, layOut, orderAt, partsOf, placeAt, shortNames, stretchOf, uOf, whyNot, type LineClimb } from './line';
 
 // Two walls of one feature in a straight run; B's climbs are numbered the other way round.
 const wall = (id: string, name: string, x: number) => ({ id, name, regionId: 'r', polyline: [[x, 0], [x + 100, 0]], parts: null, zone: [[x, 0], [x + 100, 0], [x + 100, 60], [x, 60]] });
@@ -82,5 +82,24 @@ describe('what shows before the server answers', () => {
     expect(lateJobs([morning], Date.parse('2026-12-19T16:00:00-06:00'), tz).jobs).toHaveLength(1);
     expect(lateJobs([at('2026-12-19T17:00:00-06:00')], Date.parse('2026-12-19T18:00:00-06:00'), tz).jobs).toHaveLength(0);
     expect(lateJobs([morning], Date.parse('2026-12-20T08:00:00-06:00'), tz).text).toContain('Dec 19');
+  });
+});
+
+describe('why a set can’t go up yet', () => {
+  const spots = emptySpots(line, layOut(line, [{ wallId: 'a', from: 0, to: 1 }], 6));
+  const job = (who: (string | null)[], set: (i: number) => { grade: number | null; colorId: string | null }) =>
+    ({ id: 'j', kind: 'strip', who, spots: spots.map((s, i) => ({ ...s, ...set(i) })) }) as unknown as SetterJob;
+  const names = (id: string) => (id === 'kai' ? 'Kai' : id);
+  const blank = () => ({ grade: null, colorId: null });
+
+  it('names who is left, and the boulders nobody has claimed, in plain words', () => {
+    expect(whyNot(job(['me', null], (i) => (i === 0 ? { grade: 3, colorId: 'c' } : blank())), 'me', names)).toBe('You have 3 left to set, 2 boulders not claimed yet');
+    expect(whyNot(job(['me', 'kai'], (i) => (i < 4 ? { grade: 3, colorId: 'c' } : blank())), 'me', names)).toBe('Kai has 2 left to set');
+    expect(whyNot(job(['kai', 'me'], (i) => (i === 5 ? { grade: 3, colorId: 'c' } : blank())), 'me', names)).toBe('Kai has 4 left to set, you have 1 left to set');
+  });
+
+  it('says what one of yours still needs', () => {
+    expect(whyNot(job(['me', 'me'], (i) => (i === 2 ? { grade: 4, colorId: null } : { grade: 3, colorId: 'c' })), 'me', names)).toBe('1 boulder needs a color');
+    expect(whyNot(job(['me', 'kai'], (i) => (i < 2 ? { grade: null, colorId: 'c' } : i < 4 ? { grade: 3, colorId: 'c' } : blank())), 'me', names)).toBe('2 of yours need a grade, Kai has 2 left to set');
   });
 });

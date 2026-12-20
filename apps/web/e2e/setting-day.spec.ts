@@ -111,15 +111,17 @@ test('a setting day: strip, take a section, set a boulder, publish, take it back
   await page.getByRole('button', { name: 'Back to the whole gym' }).click();
   await page.waitForTimeout(1500);
   await page.locator(`[data-setter-label="${W}"]`).click();
-  // Not all set: Publish stays grey and says who is left, and nothing goes up.
+  // Not all set: Publish stays grey with the reason over it, before any tap, and a tap sends nothing up.
+  await expect(page.locator('[data-why]')).toHaveText('You have 3 left to set, 2 boulders not claimed yet');
   await page.getByRole('button', { name: 'Publish 6 boulders' }).click();
-  await expect(page.getByText('Not finished: you have 3 left, 2 not taken')).toBeVisible();
+  await expect(page.locator('[data-note]')).toHaveText('You have 3 left to set, 2 boulders not claimed yet');
   expect(jobs[0]!.state).toBe('open');
   opts.crew = ([j]) => {
     j!.spots = j!.spots.map((s) => ({ ...s, grade: s.grade ?? 2, colorId: s.colorId ?? 'co-blu' }));
     j!.version++;
   };
   await expect(line(page)).toHaveText('Stripped 6, 6 of 6 set', { timeout: 15_000 });
+  await expect(page.locator('[data-why]')).toHaveCount(0);
   await page.getByRole('button', { name: 'Publish 6 boulders' }).click();
   await expect(line(page)).toHaveText('6 boulders up');
   // Back is the way on: no second button for it.
@@ -153,8 +155,8 @@ test('Publish waits for Kai: grey and says Kai has 2 left, then goes up once Kai
     j!.version++;
   };
   await expect(line(page)).toHaveText('Stripped 6, 4 of 6 set', { timeout: 15_000 });
+  await expect(page.locator('[data-why]')).toHaveText('Kai has 2 left to set');
   await page.getByRole('button', { name: 'Publish 6 boulders' }).click();
-  await expect(page.getByText('Not finished: Kai has 2 left')).toBeVisible();
   expect(jobs[0]!.state).toBe('open');
   opts.crew = ([j]) => {
     j!.spots = j!.spots.map((s) => ({ ...s, grade: 3, colorId: 'co-red' }));
