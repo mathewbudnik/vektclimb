@@ -37,7 +37,7 @@ export function FeedbackRow({ slug, climbId, stripped = false }: { slug: string;
   return (
     <div className="flex flex-col gap-1 rounded-[14px] bg-white/[0.06] px-4 py-3">
       <span className="text-[16px]">Comments &amp; ratings</span>
-      {feedback.isError ? (
+      {feedback.isError || (feedback.isPaused && !feedback.data) ? (
         <p className={muted}>Couldn’t load climber feedback.</p>
       ) : !feedback.data ? (
         <p className={muted}>Loading…</p>

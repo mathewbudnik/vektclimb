@@ -203,7 +203,7 @@ export function ClimbScreen() {
                   wallId: edit.wallId ?? c.wallId,
                   // Names as climbers say them ("Zone 13" is Comp Wall 13), like the rest of the setter screens.
                   home: { id: c.wallId, name: wallLabel(slug, wall.data.name) },
-                  choices: moveWalls.isError ? [] : (moveWalls.data?.walls.map((w) => ({ ...w, name: wallLabel(slug, w.name) })) ?? null),
+                  choices: moveWalls.isError || (moveWalls.isPaused && !moveWalls.data) ? [] : (moveWalls.data?.walls.map((w) => ({ ...w, name: wallLabel(slug, w.name) })) ?? null),
                   logged: moveWalls.data?.logged,
                   // Back on its own wall it gets its spot back; on another wall the spot is cleared, to be placed after saving.
                   onWall: (id) => setEdit({ ...edit, wallId: id, pin: id === c.wallId ? (base?.pin ?? null) : null }),

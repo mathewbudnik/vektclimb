@@ -626,7 +626,7 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
             const row = line === null ? afterStatus(c, status) : null;
             if (row) {
               // offline the climb page can't fetch the climb, so it starts from the wall's copy with this change
-              seedClimbPage(qc, c, { status, setterIds: edit.setterIds });
+              seedClimbPage(qc, c, { status, setterIds: edit.setterIds }, w);
               void navigate({ to: '/setter/$gym/climb/$climb', params: { gym: slug, climb: c.id }, search: { row } });
             }
             return line;

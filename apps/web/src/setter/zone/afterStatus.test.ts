@@ -2,7 +2,7 @@ import { createMemoryHistory, createRootRoute, createRouter } from '@tanstack/re
 import { describe, expect, it } from 'vitest';
 import { setterRoutes } from '../routes';
 import { QueryClient, QueryObserver, onlineManager } from '@tanstack/react-query';
-import type { SetterClimb } from '@vekt/shared';
+import type { SetterClimb, SetterWall } from '@vekt/shared';
 import { KEYS } from '../api';
 import { afterStatus, canFill, seedClimbPage } from './afterStatus';
 
@@ -54,6 +54,14 @@ describe('seedClimbPage', () => {
     const qc = new QueryClient();
     seedClimbPage(qc, climb, { status: 5, setterIds: ['me'] });
     expect(qc.getQueryData(KEYS.climb('c1'))).toEqual({ ...climb, status: 5, setterIds: ['me'] });
+  });
+
+  it('gives it the wall too, which the page reads without naming a set', () => {
+    const qc = new QueryClient();
+    const wall = { id: 'w1', rev: '1' } as SetterWall;
+    qc.setQueryData(KEYS.wall('w1', 's1'), wall); // the wall screen was opened on the planned set
+    seedClimbPage(qc, climb, { status: 5 }, wall);
+    expect(qc.getQueryData(KEYS.wall('w1'))).toBe(wall);
   });
 
   it('leaves a copy the page already has alone', () => {
