@@ -68,7 +68,7 @@ export function AddClimbDialog({ slug, wallId, setId, onDone, onClose }: Props) 
   if (!made) {
     return (
       <Sheet
-        label="Select colour & grade"
+        label="Select color & grade"
         onClose={onClose}
         footer={
           <Btn kind="fill" className="w-full" disabled={!setId || busy || !gym.data} onClick={() => void ok()}>
@@ -76,11 +76,11 @@ export function AddClimbDialog({ slug, wallId, setId, onDone, onClose }: Props) 
           </Btn>
         }
       >
-        <h2 className="type-title">Select colour & grade</h2>
+        <h2 className="type-title">Select color & grade</h2>
         {gym.data ? (
           <ColourGradePicker colors={colors} kind={kind} colorId={colorId} grade={grade} onColor={setColorId} onGrade={setGrade} />
         ) : (
-          <p className="text-[15px] text-fg-muted">{gym.isError ? 'The gym’s colours couldn’t be loaded.' : 'Loading…'}</p>
+          <p className="text-[15px] text-fg-muted">{gym.isError ? 'The gym’s colors couldn’t be loaded.' : 'Loading…'}</p>
         )}
         {!setId && <p className="text-[15px] text-fg-muted">This wall has no set to add a climb to yet.</p>}
         {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}

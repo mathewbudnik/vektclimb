@@ -15,7 +15,7 @@ const dayCount = (from: string, to: string) => Math.round((Date.parse(`${to}T12:
 
 export const REPORT_FILES: { file: string; label: string; what: string }[] = [
   { file: 'setters.csv', label: 'Setters', what: 'per setter, for the range above' },
-  { file: 'spread.csv', label: 'Spread', what: 'live climbs by grade, colour, style and wall' },
+  { file: 'spread.csv', label: 'Spread', what: 'live climbs by grade, color, style and wall' },
   { file: 'climbs.csv', label: 'Climbs', what: 'every live climb with sends, tries and climbers’ grade' },
   { file: 'feedback.csv', label: 'Feedback', what: 'every live climb with votes, styles and reactions' },
   { file: 'engagement.csv', label: 'Engagement', what: 'the last 12 months, by month' },
@@ -28,7 +28,7 @@ function Body({ slug, today }: { slug: string; today: string }) {
     <div className="flex min-w-0 flex-col gap-8 px-4 py-5 lg:max-w-2xl lg:px-8">
       <section className="flex flex-col gap-3" aria-label="Setting data">
         <h2 className={sectionTitle}>Setting data</h2>
-        <p className="text-[15px] text-fg-muted">One row per climb set in the range: wall, colour, grade, setters, style, date set, date stripped and status.</p>
+        <p className="text-[15px] text-fg-muted">One row per climb set in the range: wall, color, grade, setters, style, date set, date stripped and status.</p>
         <div className="grid grid-cols-2 gap-3">
           <label className={`flex flex-col gap-1.5 ${caption}`}>
             From

@@ -43,13 +43,13 @@ export function BulkEditSheet({ count, planned, colors, staff, busy, error, onAp
       <p className="text-[15px] text-fg-muted">Only the fields you change are saved, on every picked climb.</p>
       <Choice label="Status" value={status} options={[{ value: KEEP, label: 'Leave as is' }, ...Object.entries(STATUS_NAMES).map(([n, name]) => ({ value: n, label: name }))]} onChange={setStatus} />
       {planned ? (
-        <p className="text-[13px] text-fg-muted">Colour and grade come from the day’s plan in a planned set, so they aren’t here.</p>
+        <p className="text-[13px] text-fg-muted">Color and grade come from the day’s plan in a planned set, so they aren’t here.</p>
       ) : (
         <>
           <Choice
-            label="Colour"
+            label="Color"
             value={color}
-            options={[{ value: KEEP, label: 'Leave as is' }, ...colors.map((c) => ({ value: c.id, label: c.name, hex: c.hex, hex2: c.hex2 })), { value: 'none', label: 'No colour' }]}
+            options={[{ value: KEEP, label: 'Leave as is' }, ...colors.map((c) => ({ value: c.id, label: c.name, hex: c.hex, hex2: c.hex2 })), { value: 'none', label: 'No color' }]}
             onChange={setColor}
           />
           <Choice

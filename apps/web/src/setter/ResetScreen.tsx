@@ -172,7 +172,7 @@ export function ResetScreen() {
         </div>
 
         <div className="flex flex-col gap-3">
-          <h2 className={sectionTitle}>Climbs by colour and grade</h2>
+          <h2 className={sectionTitle}>Climbs by color and grade</h2>
           <div className="flex flex-wrap items-center gap-2">
             <Btn disabled={grand === 0} onClick={() => setCounts({})}>
               Clear all
@@ -185,9 +185,9 @@ export function ResetScreen() {
             {pour && (
               <span className="flex items-center gap-2">
                 <Btn disabled={grand === 0} onClick={() => setCounts(pourInto(counts, pour))}>
-                  Reset colours to
+                  Reset colors to
                 </Btn>
-                <select aria-label="Colour to reset to" className={`${select} !w-auto`} value={pour} onChange={(e) => setPour(e.target.value)}>
+                <select aria-label="Color to reset to" className={`${select} !w-auto`} value={pour} onChange={(e) => setPour(e.target.value)}>
                   {g.colors.map((k) => (
                     <option key={k.id} value={k.id}>{k.name}</option>
                   ))}

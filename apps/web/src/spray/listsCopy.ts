@@ -24,7 +24,7 @@ export const mineLine = (n: number, sent: number, isPublic: boolean): string => 
 // The new list form.
 export const listNameLabel = 'List name';
 export const descriptionLabel = 'Description (optional)';
-export const colourLegend = 'Colour';
+export const colourLegend = 'Color';
 export const makeList = 'Make list';
 export const cancel = 'Cancel';
 

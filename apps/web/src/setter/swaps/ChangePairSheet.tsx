@@ -67,7 +67,7 @@ function ChangePairForm({ climb, day, colors, ropes, onClose, onDone }: Props & 
         Change
       </h2>
       {error && <p className="text-[15px] font-semibold text-ink-vermilion-text" role="alert">{error}</p>}
-      <Choice label="Colour" value={colorId ?? ''} options={colors.map((c) => ({ value: c.id, label: c.name, hex: c.hex, hex2: c.hex2 }))} onChange={setColorId} />
+      <Choice label="Color" value={colorId ?? ''} options={colors.map((c) => ({ value: c.id, label: c.name, hex: c.hex, hex2: c.hex2 }))} onChange={setColorId} />
       <Choice label="Grade" scroll value={String(grade)} options={grades.map((g) => ({ value: String(g), label: gradeLabel(g, kind) }))} onChange={(v) => setGrade(Number(v))} />
     </Sheet>
   );

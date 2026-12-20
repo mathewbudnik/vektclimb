@@ -81,7 +81,7 @@ export function SwapSheet({ slug, date, climb, onClose, onDone }: Props) {
         value={what}
         options={[
           { value: 'grade', label: 'Grade' },
-          { value: 'colour', label: 'Colour' },
+          { value: 'colour', label: 'Color' },
         ]}
         onChange={choose}
       />

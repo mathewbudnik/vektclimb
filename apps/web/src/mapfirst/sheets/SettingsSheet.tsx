@@ -52,7 +52,7 @@ export const SETTINGS_TITLE: Record<SettingsPageId, string> = {
   delete: 'Delete account',
   ink: 'Your ink',
   petal: 'Log menu side',
-  accent: 'Accent colour',
+  accent: 'Accent color',
   notifications: 'Notifications',
   blocked: 'Blocked climbers',
   following: 'Following',
@@ -272,7 +272,7 @@ function MapGroup({ open }: { open: (p: SettingsPageId) => void }) {
       <SheetRows>
         <FactRow title="Territory" value={`${gameOn ? 'On' : 'Off'} at ${info.name}`} data="territory" />
         <SheetRow title="Log menu side" value={PETAL_SIDES.find((p) => p.side === side)?.short} onTap={() => open('petal')} data="petal-side" />
-        <SheetRow title="Accent colour (beta)" value={ACCENTS.find((a) => a.accent === accent)?.label} onTap={() => open('accent')} data="accent" />
+        <SheetRow title="Accent color (beta)" value={ACCENTS.find((a) => a.accent === accent)?.label} onTap={() => open('accent')} data="accent" />
       </SheetRows>
       <GroupNote>Each gym turns territory on or off for everyone who climbs there.</GroupNote>
     </>

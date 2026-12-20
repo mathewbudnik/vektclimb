@@ -49,7 +49,7 @@ export function SetterCard({ setter }: { setter: SetterCardView }) {
         {s && (
           <>
             <Figure label="Most-set grade">{s.topGrade == null ? '–' : gradeLabelOf(s.topGrade, s.kind)}</Figure>
-            <Figure label="Most-set colour">
+            <Figure label="Most-set color">
               {s.topColour ? (
                 <>
                   <span aria-hidden="true" className={`size-5 ${dot}`} style={{ background: fill(s.topColour) }} />

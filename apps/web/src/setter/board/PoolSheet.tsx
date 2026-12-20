@@ -62,7 +62,7 @@ export function PoolSheet({ day, wall, stretch, pos, picked: chosen, busy, refus
       <Sheet label="Pick a style" onClose={onClose}>
         <h2 className="flex items-center gap-2 text-[17px] font-semibold">
           <GradeDot color={colors.get(picked.colorId ?? '')} grade={picked.grade} kind={kind} size="md" />
-          {colors.get(picked.colorId ?? '')?.name ?? 'No colour'}
+          {colors.get(picked.colorId ?? '')?.name ?? 'No color'}
         </h2>
         {refusal ? <p className="text-[15px] font-semibold text-ink-vermilion-text" role="alert">{refusal}</p> : gone && <p className="text-[15px] text-ink-vermilion-text" role="alert">{holder(picked.id)} took that a moment ago.</p>}
         <StyleChips tags={skillTags(tags)} skillsOnly single value={[]} disabled={busy || gone} warnings={gone ? {} : styleNotes} onChange={([t]) => onTake(picked.id, t ?? null)} />
@@ -101,7 +101,7 @@ export function PoolSheet({ day, wall, stretch, pos, picked: chosen, busy, refus
           return (
             <SheetRow
               key={id}
-              title={colors.get(c.colorId ?? '')?.name ?? 'No colour'}
+              title={colors.get(c.colorId ?? '')?.name ?? 'No color'}
               leading={<GradeDot color={colors.get(c.colorId ?? '')} grade={c.grade} kind={kind} size="md" />}
               sub={line}
               value={!taken && w.length === 0 ? 'Fits' : undefined}

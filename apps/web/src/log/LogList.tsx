@@ -136,7 +136,7 @@ export function LogList({
         <Chip data="filters" on={filterCount > 0} label={filterCount > 0 ? `Filters · ${filterCount}` : 'Filters'} onClick={onFilters} />
         <Chip data="new" on={filter.newOnly} label="New" onClick={() => onFilter({ ...filter, newOnly: !filter.newOnly })} />
         <Chip data="grades" on={filter.gradeMin !== null || filter.gradeMax !== null} label="Grades" onClick={onFilters} />
-        <Chip data="colour" on={filter.colors.length > 0} label="Colour" onClick={onFilters} />
+        <Chip data="colour" on={filter.colors.length > 0} label="Color" onClick={onFilters} />
         {signedIn && <Chip data="unsent" on={filter.unsent} label="Not sent" onClick={() => onFilter({ ...filter, unsent: !filter.unsent })} />}
       </div>
       <ul ref={listRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[max(env(safe-area-inset-bottom),1rem)]">

@@ -67,7 +67,7 @@ export function tagContent(climb: SetterClimb, ctx: Context, settings: TagSettin
   return {
     id: climb.id,
     grade: gradeLabelOf(climb.grade, ctx.kind ?? 'boulder'),
-    colorName: color?.name ?? 'No colour',
+    colorName: color?.name ?? 'No color',
     hex: color?.hex ?? null,
     hex2: color?.hex2 ?? null,
     wallLine: ctx.wallLine,

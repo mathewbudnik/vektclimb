@@ -233,7 +233,7 @@ function Chooser({ slug, wallId, which }: { slug: string; wallId: string; which:
                   <div key={c.id}>
                     <label className="flex min-h-[50px] cursor-pointer items-center gap-3 px-4 text-[16px]">
                       <span className="size-4 shrink-0 rounded-full ring-1 ring-white/25" style={{ background: color?.hex ?? 'transparent' }} aria-hidden="true" />
-                      <span className="min-w-0 flex-1 truncate">{color?.name.toLowerCase() ?? 'no colour'}</span>
+                      <span className="min-w-0 flex-1 truncate">{color?.name.toLowerCase() ?? 'no color'}</span>
                       <span className="font-semibold tabular-nums">{gradeLabel(c.grade, kind)}</span>
                       <CheckBox checked={!picked || picked.has(c.id)} onChange={() => toggle(c.id)} />
                     </label>
@@ -245,7 +245,7 @@ function Chooser({ slug, wallId, which }: { slug: string; wallId: string; which:
 
           <section className="flex flex-col gap-3" aria-label="What tags show">
             <h2 className={sectionTitle}>What tags show</h2>
-            <p className="text-[14px] text-fg-muted">Always: the grade, the colour band with its name, the QR and the wall. Add:</p>
+            <p className="text-[14px] text-fg-muted">Always: the grade, the color band with its name, the QR and the wall. Add:</p>
             <Rows>
               {TAG_FIELDS_OPTIONAL.map((field) => {
                 const locked = field.key === 'setters' && hideSetters;

@@ -16,7 +16,7 @@ const CLIMB_REASONS: { value: ClimbReportReason; label: string }[] = [
   { value: 'loose_hold', label: 'Loose or spinning hold' },
   { value: 'broken_hold', label: 'Broken hold' },
   { value: 'safety', label: 'Safety problem' },
-  { value: 'wrong_info', label: 'Wrong grade or colour' },
+  { value: 'wrong_info', label: 'Wrong grade or color' },
   { value: 'other', label: 'Something else' },
 ];
 

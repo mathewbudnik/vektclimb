@@ -40,7 +40,7 @@ export function buildRunHtml(gymName: string, from: string, to: string, report: 
     wallsSet == null ? '' : stat('Walls set', String(wallsSet)),
     stat('Setters', String(report.setters.length)),
     topGrade ? stat('Most-set grade', `V${esc(topGrade[0])}`) : '',
-    topColor ? stat('Most-set colour', `${HEX.test(topColor.hex) ? `<span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${topColor.hex};margin-right:6px"></span>` : ''}${esc(topColor.name)}`) : '',
+    topColor ? stat('Most-set color', `${HEX.test(topColor.hex) ? `<span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${topColor.hex};margin-right:6px"></span>` : ''}${esc(topColor.name)}`) : '',
   ].join('');
   const cell = 'padding:8px 10px;border-bottom:1px solid #e6e6ea;text-align:';
   const rows = report.setters

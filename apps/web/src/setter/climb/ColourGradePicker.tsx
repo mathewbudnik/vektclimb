@@ -38,7 +38,7 @@ export function ColourGradePicker({ colors, kind, colorId, grade, onColor, onGra
   const grades: (number | null)[] = [null, ...gradesFor(kind)];
   return (
     <fieldset className="flex min-w-0 flex-col gap-3" disabled={disabled}>
-      <div role="group" aria-label="Colour" className={row}>
+      <div role="group" aria-label="Color" className={row}>
         <button
           type="button"
           aria-pressed={colorId === null}

@@ -132,7 +132,7 @@ export function FilterSheet({ filter, base = filter, climbs, signedIn, sent, onC
           {gradeSelect('To', filter.gradeMax, (n) => set({ gradeMax: n, gradeMin: n !== null && base.gradeMin !== null && base.gradeMin > n ? n : base.gradeMin }))}
         </div>
 
-        <h3 className={heading}>Colour</h3>
+        <h3 className={heading}>Color</h3>
         <div className="flex flex-wrap gap-2">
           {colors.map(([name, hex]) => {
             const on = filter.colors.includes(name);

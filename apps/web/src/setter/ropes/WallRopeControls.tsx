@@ -201,7 +201,7 @@ export function WallRopeControls({ slug, role, wall, set, refresh }: Props) {
                         <span className="flex items-center gap-2">
                           <Swatch color={k} small />
                           <span className="font-semibold tabular-nums">{gradeLabelOf(r.climb.grade, 'rope')}</span>
-                          <span className="text-fg-muted">{k?.name.toLowerCase() ?? 'no colour'}</span>
+                          <span className="text-fg-muted">{k?.name.toLowerCase() ?? 'no color'}</span>
                         </span>
                       </td>
                       <td className="py-2 text-right text-fg-muted">{r.leadOnly ? 'Lead only' : 'Lead or TR'}</td>

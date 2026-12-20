@@ -87,7 +87,7 @@ export function MapFilterSheet(p: {
       {p.kinds.includes('boulder') && <GradeRange kind="boulder" value={f.boulderGrades} onChange={(r) => set({ boulderGrades: r })} />}
       {p.kinds.includes('rope') && <GradeRange kind="rope" value={f.ropeGrades} onChange={(r) => set({ ropeGrades: r })} />}
       {p.colors.length > 0 && (
-        <Group label="Colours" picked={f.colorIds.length}>
+        <Group label="Colors" picked={f.colorIds.length}>
           {p.colors.map((c) => (
             <CheckRow key={c.id} title={c.name} checked={f.colorIds.includes(c.id)} onTap={() => set({ colorIds: toggleId(f.colorIds, c.id) })} />
           ))}
@@ -133,7 +133,7 @@ export function MapFilterSheet(p: {
           <h3 className="text-[15px] font-semibold">Strip</h3>
           <p className="text-[15px] text-fg-muted">Strip climbs on {p.strip.scope}.</p>
           <Rows>
-            <SheetRow title="Strip by colours" leading={<ZoneIcon name="strip" className="size-5 text-[#C9C8CE]" />} chevron={false} onTap={() => p.strip!.onPick('colour')} attrs={{ 'data-menu': 'stripColours' }} />
+            <SheetRow title="Strip by colors" leading={<ZoneIcon name="strip" className="size-5 text-[#C9C8CE]" />} chevron={false} onTap={() => p.strip!.onPick('colour')} attrs={{ 'data-menu': 'stripColours' }} />
             <SheetRow title="Strip by tags" leading={<ZoneIcon name="strip" className="size-5 text-[#C9C8CE]" />} chevron={false} onTap={() => p.strip!.onPick('tag')} attrs={{ 'data-menu': 'stripTags' }} />
           </Rows>
         </section>
@@ -159,7 +159,7 @@ export function MapStripSheet(p: {
   tags: string[];
   gymTags: SetterTag[];
 }) {
-  const title = p.by === 'colour' ? 'Strip by colours' : 'Strip by tags';
+  const title = p.by === 'colour' ? 'Strip by colors' : 'Strip by tags';
   const none = p.by === 'colour' ? p.colorIds.length === 0 : p.tags.length === 0;
   return (
     <Sheet
@@ -177,7 +177,7 @@ export function MapStripSheet(p: {
       {none ? (
         <p className="text-[15px]">{p.by === 'colour' ? 'No climbs are up there.' : 'No climb up there has a tag.'}</p>
       ) : p.by === 'colour' ? (
-        <Group label="Colours" picked={p.picked.length}>
+        <Group label="Colors" picked={p.picked.length}>
           <ColourChips ids={p.colorIds} colors={p.colors} on={p.picked} toggle={p.onToggle} />
         </Group>
       ) : (

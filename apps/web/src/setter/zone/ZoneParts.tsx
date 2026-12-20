@@ -161,7 +161,7 @@ export function Group({ label, picked, children }: { label: string; picked?: num
 
 export const ColourChips = ({ ids, colors, on, toggle }: { ids: string[]; colors: Map<string, SetterColor>; on: string[]; toggle: (id: string) => void }) =>
   ids.map((id) => (
-    <CheckRow key={id} title={colors.get(id)?.name ?? 'No colour'} leading={<Swatch color={colors.get(id)} />} checked={on.includes(id)} onTap={() => toggle(id)} />
+    <CheckRow key={id} title={colors.get(id)?.name ?? 'No color'} leading={<Swatch color={colors.get(id)} />} checked={on.includes(id)} onTap={() => toggle(id)} />
   ));
 
 export const TagChips = ({ tags, gymTags, on, toggle }: { tags: string[]; gymTags: SetterTag[]; on: string[]; toggle: (t: string) => void }) =>
@@ -197,7 +197,7 @@ export function FilterSheet(p: { filter: Filter; onChange: (f: Filter) => void; 
         </Group>
       )}
       {p.colorIds.length > 0 && (
-        <Group label="Colour" picked={f.colorIds.length}>
+        <Group label="Color" picked={f.colorIds.length}>
           <ColourChips ids={p.colorIds} colors={p.colors} on={f.colorIds} toggle={(id) => p.onChange({ ...f, colorIds: flip(f.colorIds, id) })} />
         </Group>
       )}
@@ -235,7 +235,7 @@ export function ProgressBar({ done, total }: { done: number; total: number }) {
 
 /** Strip by colours or by tags: pick some, then strip every climb that has one. */
 export function StripSheet(p: { by: 'colour' | 'tag'; picked: string[]; onToggle: (v: string) => void; count: number; busy: boolean; onStrip: () => void; onClose: () => void; colorIds: string[]; colors: Map<string, SetterColor>; tags: string[]; gymTags: SetterTag[] }) {
-  const title = p.by === 'colour' ? 'Strip by colours' : 'Strip by tags';
+  const title = p.by === 'colour' ? 'Strip by colors' : 'Strip by tags';
   return (
     <Sheet
       label={title}
@@ -249,7 +249,7 @@ export function StripSheet(p: { by: 'colour' | 'tag'; picked: string[]; onToggle
       <h2 className="text-[17px] font-semibold">{title}</h2>
       <p className="text-[15px] text-fg-muted">Stripped climbs come off the climber map.</p>
       {p.by === 'colour' ? (
-        <Group label="Colours">
+        <Group label="Colors">
           <ColourChips ids={p.colorIds} colors={p.colors} on={p.picked} toggle={p.onToggle} />
         </Group>
       ) : p.tags.length > 0 ? (

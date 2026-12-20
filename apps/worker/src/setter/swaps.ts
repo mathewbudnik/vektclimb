@@ -58,7 +58,7 @@ swapRoutes.post('/climbs/swap', async (c) => {
       ? `${facts.who} swapped your ${colour} ${gradeLabelOf(mine.grade, kind)} on ${facts.wall} with a ${await colourName(db, theirs.color_id)} ${gradeLabelOf(theirs.grade, theirKind)}`
       : grades
       ? `${facts.who} swapped grades with your ${colour} ${gradeLabelOf(mine.grade, kind)} on ${facts.wall}: it's now ${gradeLabelOf(theirs.grade, theirKind)}`
-      : `${facts.who} swapped colours with your ${colour} ${gradeLabelOf(mine.grade, kind)} on ${facts.wall}: it's now ${await colourName(db, theirs.color_id)}`;
+      : `${facts.who} swapped colors with your ${colour} ${gradeLabelOf(mine.grade, kind)} on ${facts.wall}: it's now ${await colourName(db, theirs.color_id)}`;
     drafts.push({ staffId: mine.claimed_by, kind: 'edited', text, link: boardLink(facts.slug, date, mine.wall_id) });
   }
   const both = { sql: 'EXISTS (SELECT 1 FROM setter_climbs WHERE id = ? AND version = ?) AND EXISTS (SELECT 1 FROM setter_climbs WHERE id = ? AND version = ?)', args: [a.id, a.version + 1, z.id, z.version + 1] };

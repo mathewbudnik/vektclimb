@@ -115,7 +115,7 @@ function SetterCard({ s, tags }: { s: SetterReportSettersPlus['setters'][number]
           ) : (
             <p className="text-[17px] text-fg-muted">none</p>
           )}
-          <p className="text-[13px] text-fg-muted">most-set colour</p>
+          <p className="text-[13px] text-fg-muted">most-set color</p>
         </div>
       </div>
       <SpreadChart planned={s.grades} compact />
@@ -231,7 +231,7 @@ function SpreadTab({ slug, colors: gymColors }: { slug: string; colors: SetterCo
         <SpreadChart planned={r.grades} expected={expectedOf(r.targets, r.grades)} />
         <GapLines targets={r.targets} planned={r.grades} />
       </Section>
-      <Section title="By colour">
+      <Section title="By color">
         <ul className="grid grid-cols-2 gap-x-6 sm:grid-cols-3 lg:grid-cols-4">
           {colors.map((c) => (
             <li key={c.colorId ?? 'none'} className="flex min-h-11 items-center gap-2 border-b border-hair text-[15px]">
@@ -310,7 +310,7 @@ function ClimbRow({ slug, c, colors }: { slug: string; c: ReportClimbRow; colors
       <td className={cell}>
         <span className="flex items-center gap-2">
           <Swatch color={paintOf(colors, { colorId: c.colorId, name: c.colorName, hex: c.hex, hex2: c.hex2 })} />
-          <span>{c.colorName?.toLowerCase() ?? 'no colour'}</span>
+          <span>{c.colorName?.toLowerCase() ?? 'no color'}</span>
           <span className="font-semibold">{gradeLabel(c.grade)}</span>
         </span>
       </td>

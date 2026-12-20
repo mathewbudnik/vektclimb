@@ -163,7 +163,7 @@ export function ClimbScreen() {
       )}
       {problem === 'logged' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">Climbers have logged this climb since you opened it, so it stays on its wall. If it’s on the wrong wall, strip it here and add it on the right one.</p>}
       {problem === 'wall_not_in_day' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">That wall no longer has a set from the same day. Pick another wall.</p>}
-      {problem === 'planned_in_day' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">This climb’s colour and grade come from the day’s plan. Change them in Plan a day.</p>}
+      {problem === 'planned_in_day' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">This climb’s color and grade come from the day’s plan. Change them in Plan a day.</p>}
       {problem === 'not_yours' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">{refusal ?? (holder ? `This one is ${holder}’s.` : 'This one is someone else’s.')}</p>}
       {problem === 'failed' && <p className="px-4 py-3 text-[15px] text-ink-vermilion-text lg:px-8" role="alert">That didn’t save. Check your connection and try again.</p>}
       {c.stripped && <Note>This climb has been stripped. It can be read but not changed.</Note>}

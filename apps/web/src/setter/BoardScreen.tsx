@@ -223,10 +223,10 @@ function Board({ slug, day, admin }: { slug: string; day: SetterDay; admin: bool
                 onChange={(v) => setFilter({ ...filter, setter: v || null })}
               />
               <Choice
-                label="Colour"
+                label="Color"
                 scroll
                 value={filter.color ?? ''}
-                options={[{ value: '', label: 'Every colour' }, ...usedColors.map((k) => ({ value: k.id, label: k.name, hex: k.hex, hex2: k.hex2 }))]}
+                options={[{ value: '', label: 'Every color' }, ...usedColors.map((k) => ({ value: k.id, label: k.name, hex: k.hex, hex2: k.hex2 }))]}
                 onChange={(v) => setFilter({ ...filter, color: v || null })}
               />
             </div>

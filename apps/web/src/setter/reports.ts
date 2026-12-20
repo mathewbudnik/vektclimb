@@ -52,7 +52,7 @@ export function colourStacks(rows: Pick<ReportClimb, 'grade' | 'colorId' | 'colo
     const list = (out[r.grade == null ? 'none' : String(r.grade)] ??= []);
     const seg = list.find((s) => s.key === key);
     if (seg) seg.count += 1;
-    else list.push({ key, name: known?.name ?? r.colorName ?? r.hex ?? 'no colour', hex: known?.hex ?? r.hex ?? '#888888', hex2: known ? known.hex2 : (r.hex2 ?? null), count: 1 });
+    else list.push({ key, name: known?.name ?? r.colorName ?? r.hex ?? 'no color', hex: known?.hex ?? r.hex ?? '#888888', hex2: known ? known.hex2 : (r.hex2 ?? null), count: 1 });
   }
   const order = (s: Segment) => rank.get(s.key) ?? Number.MAX_SAFE_INTEGER;
   for (const list of Object.values(out)) list.sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name));

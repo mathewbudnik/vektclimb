@@ -94,7 +94,7 @@ const HOWTO: Record<After, { head: string; body: string; photo: Photo }> = {
   },
   'howto-2': {
     head: 'Take walls',
-    body: 'Your sends score on the wall. Score the most this month and the wall is yours, in your colour. Swords mean someone is one send from taking it.',
+    body: 'Your sends score on the wall. Score the most this month and the wall is yours, in your color. Swords mean someone is one send from taking it.',
     photo: 'climb-overhang',
   },
   'howto-3': {

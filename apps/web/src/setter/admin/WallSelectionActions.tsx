@@ -14,7 +14,7 @@ export const editError = (e: unknown): string => {
   const code = e instanceof SetterError ? e.code : '';
   if (code === 'stale') return 'Someone saved one of these climbs just now. Nothing was changed. Look again and retry.';
   if (code === 'not_yours') return `${(e as SetterError).holder ?? 'Someone'} holds one of these slots. Only they or an admin can edit it.`;
-  if (code === 'planned_in_day') return 'Colour and grade come from the plan in a planned set.';
+  if (code === 'planned_in_day') return 'Color and grade come from the plan in a planned set.';
   if (code === 'not_editable') return 'Stripped climbs and climbs in past sets can’t be edited.';
   return 'That didn’t save. Try again.';
 };

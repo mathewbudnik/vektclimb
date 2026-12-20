@@ -9,7 +9,7 @@ export type Dir = 'asc' | 'desc';
 export const SORTS: { id: Sort; label: string }[] = [
   { id: 'wall', label: 'Left to right' },
   { id: 'grade', label: 'Grade' },
-  { id: 'colour', label: 'Colour' },
+  { id: 'colour', label: 'Color' },
   { id: 'status', label: 'Status' },
   { id: 'date', label: 'Date set' },
 ];

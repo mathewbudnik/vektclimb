@@ -65,7 +65,7 @@ export function TagForm({ start, builtin = false, label, onSave, remove }: { sta
       </label>
       {builtin && <p className="-mt-2 text-[13px] text-fg-muted">Built in: the name and group stay as they are. Climbers’ profiles read these.</p>}
       <fieldset className="flex flex-col gap-2">
-        <legend className={`pb-1.5 ${caption}`}>Colour</legend>
+        <legend className={`pb-1.5 ${caption}`}>Color</legend>
         <div className="flex flex-wrap items-center gap-2">
           {TAG_COLORS.map((c) => (
             <button
@@ -79,7 +79,7 @@ export function TagForm({ start, builtin = false, label, onSave, remove }: { sta
               <span className="block size-full rounded-full" style={{ backgroundColor: c }} />
             </button>
           ))}
-          <input aria-label="Any colour" type="color" className="h-11 w-12 cursor-pointer rounded-[12px] bg-white/[0.06] p-1 ring-1 ring-white/[0.1] ring-inset" value={d.color} onChange={(e) => setD({ ...d, color: e.target.value })} />
+          <input aria-label="Any color" type="color" className="h-11 w-12 cursor-pointer rounded-[12px] bg-white/[0.06] p-1 ring-1 ring-white/[0.1] ring-inset" value={d.color} onChange={(e) => setD({ ...d, color: e.target.value })} />
         </div>
       </fieldset>
       <fieldset className="flex flex-col gap-2">

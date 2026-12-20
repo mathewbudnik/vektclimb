@@ -43,7 +43,7 @@ export function GradePanel({ spot, climb, draftGrade, left, over, colors, holder
   const mini: CSSProperties = hex ? fillOf(hex) : grade != null ? { background: '#D9D8DE', color: '#16141C' } : { border: '1.5px dashed rgb(255 255 255 / 0.5)' };
 
   return (
-    <div data-grade-panel={spotKey(spot)} aria-busy={busy || undefined} role="group" aria-label="Grade and colour" className="vekt-glass-menu pointer-events-auto w-full max-w-[420px] rounded-[28px] px-[10px] pt-[10px] pb-2 text-[#F2F2F3]">
+    <div data-grade-panel={spotKey(spot)} aria-busy={busy || undefined} role="group" aria-label="Grade and color" className="vekt-glass-menu pointer-events-auto w-full max-w-[420px] rounded-[28px] px-[10px] pt-[10px] pb-2 text-[#F2F2F3]">
       <div className="flex min-h-[34px] items-center justify-between px-1 pb-2">
         <span className="flex items-center">
           <span data-mini className="inline-grid h-[30px] min-w-[46px] place-items-center rounded-[9px] px-[9px] text-[15px] font-semibold tabular-nums transition-colors duration-200" style={mini}>
