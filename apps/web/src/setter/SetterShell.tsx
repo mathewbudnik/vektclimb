@@ -30,7 +30,7 @@ type Props = {
   gym?: { slug: string; name: string; role: 'admin' | 'setter' };
   title: string;
   /** Where the back arrow goes, when the screen has one. */
-  back?: { to: string; label: string };
+  back?: { to: string; search?: Record<string, string>; label: string };
   /** The screen's main action, top right (a pink pill). */
   action?: ReactNode;
   /** No large title: the screen runs edge to edge under the corners (the map). The title stays for screen readers. */
@@ -272,7 +272,7 @@ export function SetterShell({ gym: given, title, back, action, bare = false, und
   if (me.data === null && pathname !== '/setter') return <Navigate to="/setter" replace />;
   const lead = back ? (
     <Glass className="grid size-11 shrink-0 place-items-center rounded-full">
-      <Link to={back.to} aria-label={back.label} className="grid size-11 place-items-center rounded-full">
+      <Link to={back.to} search={back.search} aria-label={back.label} className="grid size-11 place-items-center rounded-full">
         <RemixIcon name="arrowLeftS" className="size-6" />
       </Link>
     </Glass>

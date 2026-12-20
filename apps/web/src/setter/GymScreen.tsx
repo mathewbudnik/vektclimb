@@ -297,6 +297,7 @@ function GymLinks({ slug }: { slug: string }) {
     ...(open > 0 ? [{ to: `/setter/${slug}/tasks`, label: 'Open tasks', count: open }] : []),
     { to: `/setter/${slug}/calendar`, label: 'Calendar' },
     { to: `/setter/${slug}/reports`, label: 'Reports' },
+    { to: `/setter/${slug}/cards`, label: 'Print tags' },
     { to: `/setter/${slug}/manage`, label: 'Settings' },
   ];
   return (

@@ -67,7 +67,9 @@ function Tag({ t, size, style }: { t: TagContent; size: Size; style?: CSSPropert
           {x.text}
         </div>
       ))}
-      <div className="vt-grade" style={{ ...at(l.grade), fontSize: `${l.grade.font.size}mm` }}>{t.grade}</div>
+      <svg className="vt-grade" style={at(l.grade)} viewBox={`0 0 ${l.grade.w} ${l.grade.h}`}>
+        <text x={l.grade.w / 2} y={l.grade.h} fontSize={l.grade.font.size}>{t.grade}</text>
+      </svg>
       <div className="vt-band" style={{ ...at(l.band), background: t.color2 ? `linear-gradient(90deg, ${t.color} 50%, ${t.color2} 50%)` : t.color }} />
     </div>
   );
@@ -243,7 +245,7 @@ export function CardsScreen() {
   if (floor.isError || gym.isError || grades.isError) return <SetterShell gym={shell} title={title}><Note>The map didn’t load. Reload and try again.</Note></SetterShell>;
   if (!shell || !floor.data || !gym.data || !grades.data) return <SetterShell gym={shell} title={title}><Note>Loading…</Note></SetterShell>;
   return (
-    <SetterShell gym={shell} title={title} bare back={{ to: `/setter/${slug}/manage`, label: 'Back' }}>
+    <SetterShell gym={shell} title={title} bare back={{ to: `/setter/${slug}`, search: { view: 'list' }, label: 'Back' }}>
       <Picker slug={slug} gym={gym.data} grades={grades.data} floor={floor.data} first={gym.data.walls.some((w) => w.id === wall) ? wall : undefined} />
     </SetterShell>
   );

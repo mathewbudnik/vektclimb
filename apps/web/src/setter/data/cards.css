@@ -31,16 +31,16 @@
 }
 .vt-tag > * { position: absolute; white-space: nowrap; }
 .vt-qr { display: block; image-rendering: pixelated; }
+/* A drawing, not a line of text: an iPhone moves a line near the foot of the page to the next sheet, where the tag clips it. */
 .vt-grade {
+  overflow: visible;
+  fill: currentColor;
   font-family: Arial, Arimo, Helvetica, sans-serif;
   font-weight: 700;
   font-kerning: none;
   letter-spacing: 0;
-  line-height: 0;
-  text-align: center;
+  text-anchor: middle;
 }
-/* The line's baseline sits on the box's foot, so the box is the figures' own height. */
-.vt-grade::before { content: ""; display: inline-block; height: 100%; }
 .vt-band { box-shadow: inset 0 0 0 0.3mm #121214; }
 
 /* Only the print copy prints; on screen it is not shown. */
