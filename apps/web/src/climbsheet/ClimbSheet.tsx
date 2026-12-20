@@ -10,7 +10,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { isGymSlug, type ClimbComment, type ClimbPage, type GymPayload, type GymSlug } from '@vekt/shared';
 import { useBetaStatus } from '../beta/useBeta';
 import { useClimbComments } from '../climb/useClimbComments';
@@ -116,9 +116,10 @@ const MORE: GlassMenuItem[][] = [
   [{ id: 'report', label: 'Report a problem', icon: 'flag' }],
 ];
 
-/** The climbs walked through people to get to this one, each with the pages that were over it, so Back returns to that
- * person. Kept outside the sheet: the host draws a new sheet for each climb. */
-const walk: { trail: { id: string; stack: Sub[]; to: string }[]; resume: { id: string; stack: Sub[] } | null } = { trail: [], resume: null };
+type Left = { id: string; stack: Sub[]; scrolls: number[] };
+/** The climbs walked through people to get to this one, each with the pages that were over it and where they were
+ * scrolled, so Back returns to that person. Kept outside the sheet: the host draws a new sheet for each climb. */
+const walk: { trail: (Left & { to: string })[]; resume: Left | null } = { trail: [], resume: null };
 function cameFrom(climbId: string) {
   // Returning to a climb, the step that led to it is the one now last; arriving at a new one, likewise.
   const last = walk.trail.at(-1);
@@ -132,10 +133,10 @@ export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: {
   const rate = useRouterState({ select: (s) => rateEvent(s.location.hash, s.location.state.__TSR_key ?? s.location.state.key) });
   const opening = opensOnTake(rate);
   // Back from a climb opened off a person: this sheet opens on the pages it had.
-  const [back] = useState(() => (walk.resume?.id === climbId ? walk.resume.stack : null));
-  const tall = opening || (back?.some((s) => RAISES.has(s.kind)) ?? false);
+  const [back] = useState(() => (walk.resume?.id === climbId ? walk.resume : null));
+  const tall = opening || (back?.stack.some((s) => RAISES.has(s.kind)) ?? false);
   // The climb shown and the pages pushed over it. Another climb from the host starts again from the top.
-  const [nav, setNav] = useState<{ from: string; id: string; stack: Sub[]; dir: 1 | -1; rate: string }>(() => ({ from: climbId, id: climbId, stack: back ?? (opening ? [TAKE] : []), dir: 1, rate }));
+  const [nav, setNav] = useState<{ from: string; id: string; stack: Sub[]; dir: 1 | -1; rate: string }>(() => ({ from: climbId, id: climbId, stack: back?.stack ?? (opening ? [TAKE] : []), dir: 1, rate }));
   if (nav.from !== climbId) setNav({ from: climbId, id: climbId, stack: opening ? [TAKE] : [], dir: 1, rate });
   const [came] = useState(() => cameFrom(climbId));
   // A sheet opened any other way (the map, a link) starts a new walk.
@@ -156,10 +157,16 @@ export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: {
   const still = useReducedMotion() ?? false;
   const router = useRouter();
   // Where each page under the top one was scrolled, by depth, so Back lands there and a pushed page starts at its top.
-  const scrolls = useRef<number[]>([]);
+  const scrolls = useRef<number[]>(back?.scrolls ?? []);
   const probe = useRef<HTMLSpanElement>(null);
   const stackLen = useRef(0);
   stackLen.current = nav.stack.length;
+  const keepScroll = useCallback(() => {
+    scrolls.current[stackLen.current] = scrollerOf(probe.current)?.scrollTop ?? 0;
+  }, []);
+  useLayoutEffect(() => {
+    if (back) scrollerOf(probe.current)?.scrollTo({ top: back.scrolls[back.stack.length] });
+  }, [back]);
 
   // A page that ends in a control that commits (Send, Create and add, Block, Delete), and a list that can run on past the
   // half fold (the comments with their menus and Load more, a wall's other climbs), raises the sheet to full height: at
@@ -181,11 +188,11 @@ export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: {
   );
   const push = useCallback(
     (s: Sub) => {
-      scrolls.current[stackLen.current] = scrollerOf(probe.current)?.scrollTop ?? 0;
+      keepScroll();
       raise(s);
       setNav((n) => ({ ...n, stack: [...n.stack, s], dir: 1 }));
     },
-    [raise],
+    [raise, keepScroll],
   );
   const pop = useCallback(() => setNav((n) => ({ ...n, stack: n.stack.slice(0, -1), dir: -1 })), []);
   if (nav.from === climbId && nav.rate !== rate) {
@@ -204,15 +211,18 @@ export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: {
     (next: string) => {
       if (onOpenClimb && next === id) setNav((n) => ({ ...n, stack: [], dir: 1 }));
       else if (onOpenClimb) {
-        if (nav.stack.some((s) => s.kind === 'person')) walk.trail = [...walk.trail, { id, stack: nav.stack, to: next }];
+        if (nav.stack.some((s) => s.kind === 'person')) {
+          keepScroll();
+          walk.trail = [...walk.trail, { id, stack: nav.stack, scrolls: scrolls.current, to: next }];
+        }
         onOpenClimb(next);
       } else setNav((n) => ({ ...n, id: next, stack: [], dir: 1 }));
     },
-    [onOpenClimb, id, nav.stack],
+    [onOpenClimb, id, nav.stack, keepScroll],
   );
   const goBack = () => {
     if (!came || !onOpenClimb) return;
-    walk.resume = { id: came.id, stack: came.stack };
+    walk.resume = came;
     walk.trail = walk.trail.slice(0, -1);
     onOpenClimb(came.id);
   };
@@ -252,6 +262,7 @@ export function ClimbSheet({ climbId, sentHere, onClose: close, onOpenClimb }: {
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: SENT_KEY });
       void qc.invalidateQueries({ queryKey: ['climb-page'] });
+      void qc.invalidateQueries({ queryKey: ['senders'] });
       void qc.invalidateQueries({ queryKey: POPULARITY_KEY });
     },
   });
