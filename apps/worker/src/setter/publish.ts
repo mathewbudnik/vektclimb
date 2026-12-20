@@ -62,12 +62,13 @@ export const spotOf = (c: Pick<ClimbRow, 'pin_x' | 'pin_y' | 'anchor' | 'stretch
 export const problemsOf = (c: ClimbRow, rope: WallRope | null, line: Pt[]): PublishProblem[] =>
   publishCheck({ status: c.status, grade: c.grade, colorId: c.color_id, pin: spotOf(c, rope, line) });
 
-/** `lost`: another publish of this set got there first, or the plan was reset: nothing was banked or put up. */
+/** `lost`: another publish on this wall got there first, or the plan was reset: nothing was banked or put up. */
 export type PublishOutcome = { published: number; heldBack: { climbId: string; problems: PublishProblem[] }[]; lost?: true };
 
 /**
- * How long a publish may hold its set. A publish is several writes, so it stamps `published_at` on the set before the
- * first: a second press, or a plan reset (resetPlan.ts), that lands meanwhile stands back. Past this it was cut off.
+ * How long a publish may hold its wall. A publish is several writes, so it stamps `published_at` on the set before the
+ * first: a second press, a publish of another set on the wall, or a plan reset (resetPlan.ts), that lands meanwhile
+ * stands back. Past this it was cut off.
  */
 export const PUBLISH_HOLD_MS = 60_000;
 
@@ -99,6 +100,7 @@ export async function publishSet(
     .bind(setId)
     .first<{ id: string; wall_id: string; set_date: number; status: string; published_at: number | null }>();
   if (!set) throw new Error(`unknown setter set ${setId}`);
+  if (set.status === 'current') return { published: 0, heldBack: [], lost: true };
   const wall = (await wallOf(db, set.wall_id))!;
   const { results: all } = await db
     .prepare(
@@ -137,9 +139,14 @@ export async function publishSet(
     });
   }
 
+  // Another set of the wall is going up while it is stamped and not yet current. A past set that has been up since has an end after its stamp.
   const claim = await db
-    .prepare("UPDATE setter_sets SET published_at = ?1 WHERE id = ?2 AND status = ?3 AND published_at IS ?4 AND (status != 'pending' OR published_at IS NULL OR published_at <= ?1 - ?5)")
-    .bind(at, setId, set.status, set.published_at, PUBLISH_HOLD_MS)
+    .prepare(
+      `UPDATE setter_sets SET published_at = ?1 WHERE id = ?2 AND status = ?3 AND published_at IS ?4 AND (status != 'pending' OR published_at IS NULL OR published_at <= ?1 - ?5)
+         AND NOT EXISTS (SELECT 1 FROM setter_sets o WHERE o.wall_id = ?6 AND o.id != ?2 AND o.published_at > ?1 - ?5
+           AND (o.status = 'pending' OR (o.status = 'past' AND o.published_at > coalesce(o.ended_at, 0))))`,
+    )
+    .bind(at, setId, set.status, set.published_at, PUBLISH_HOLD_MS, set.wall_id)
     .run();
   if (claim.meta.changes === 0) return { published: 0, heldBack: [], lost: true };
   let liveSetId: string;
