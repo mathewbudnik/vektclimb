@@ -5,16 +5,15 @@
  * Unlayered like glass.css: surface properties only; size, radius and colour stay with utility classes.
  */
 
-/* The one filled action in a sheet (lab .r7-fill: Apple's blue capsule, in the map's own accent). No lift; the sheen
-   and rim from .vekt-glass stay. A caller's inline background (a wall's accent) wins over this. */
+/* The one filled action in a sheet (lab .r7-fill: Apple's blue capsule, in the app's pink since 2026-12-20). Flat. A caller's inline background (a wall's accent) wins over this. */
 .vekt-glass.vekt-glass-fill {
-  background-color: #79c1b4;
-  color: #0e1f1c;
-  box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.55);
+  background-color: var(--select);
+  color: var(--on-select);
+  box-shadow: none;
 }
 .vekt-glass.vekt-glass-fill::before {
   background: var(--gk-edge-fill);
 }
 .vekt-glass.vekt-glass-fill[data-pressed] {
-  background-color: #8fd3c6;
+  background-color: color-mix(in oklch, var(--select) 88%, white);
 }

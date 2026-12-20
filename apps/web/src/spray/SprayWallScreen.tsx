@@ -184,7 +184,7 @@ function GlassWall({
           <div className="grid size-full place-items-center text-[15px] text-fg-muted" aria-busy="true">Loading the photo</div>
         )}
       </div>
-      <div ref={setControls} data-wall-controls className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between px-4 pt-[max(14px,env(safe-area-inset-top))]">
+      <div ref={setControls} data-wall-controls data-glass-layer className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between px-4 pt-[max(14px,env(safe-area-inset-top))]">
         <div className="pointer-events-auto">{back}</div>
         <div className="pointer-events-auto flex items-center gap-2">
           <div ref={setSlot} className="flex" />

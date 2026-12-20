@@ -280,7 +280,7 @@ test('Escape steps back a page, leaves the DNA as it was, then winds the DNA up,
   await expect(page.locator('[data-sheet]')).toHaveCount(0);
 });
 
-test('the DNA style name is at the title weight, and Wind it up is a quiet glass pill, not underlined', async ({ page }) => {
+test('the DNA style name is at the title weight, and Wind it up is a quiet pill, not underlined', async ({ page }) => {
   await setup(page);
   await page.goto('/you');
   await expect(page.locator('[data-dna-style]')).toHaveCSS('font-weight', '800');
@@ -290,11 +290,11 @@ test('the DNA style name is at the title weight, and Wind it up is a quiet glass
   await expect(wind).toHaveCSS('text-decoration-line', 'none');
   const look = await wind.evaluate((el) => {
     const s = getComputedStyle(el);
-    return { radius: parseFloat(s.borderTopLeftRadius), fill: s.backgroundColor, blur: s.backdropFilter || s.getPropertyValue('-webkit-backdrop-filter') };
+    return { radius: parseFloat(s.borderTopLeftRadius), fill: s.backgroundColor };
   });
   expect(look.radius).toBeGreaterThanOrEqual(18);
   expect(look.fill).not.toBe('rgba(0, 0, 0, 0)');
-  expect(look.blur).toContain('blur');
+  // Plain, since it sits in the sheet's content (owner 2026-12-20: glass is for the bars and map buttons).
 });
 
 test('the chart reads as one image with its eight values', async ({ page }) => {

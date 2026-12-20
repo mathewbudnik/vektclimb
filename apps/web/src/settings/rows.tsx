@@ -67,7 +67,7 @@ export function LinkRow({
 }
 
 /** The kit's one filled colour (design/sheet.css .vekt-glass-fill), for a switch that is on. */
-const ON = '#79c1b4';
+const ON = 'var(--select)';
 
 /**
  * An iOS switch in the glass kit: a 51 x 31 track, the kit's fill colour when on, a white knob that stretches under the

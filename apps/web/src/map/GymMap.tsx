@@ -1507,7 +1507,7 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
       )}
       {!tv && !still && !quiet && <span className="pointer-events-none absolute bottom-6 left-8 hidden text-[13px] text-fg-muted lg:pointer-fine:inline">Drag to move · Scroll to zoom · Shift-drag to turn</span>}
       {!tv && !still && !quiet && (
-        <div data-map-tools className="absolute right-3 bottom-3 flex flex-col gap-2 lg:right-8 lg:bottom-6" onPointerDown={(e) => e.stopPropagation()}>
+        <div data-map-tools data-glass-layer className="absolute right-3 bottom-3 flex flex-col gap-2 lg:right-8 lg:bottom-6" onPointerDown={(e) => e.stopPropagation()}>
           {tools}
           {territory && <MapKey view={view} extra={keyExtra} />}
           <ToolButton icon="fit" label="Fit" onClick={fit} />

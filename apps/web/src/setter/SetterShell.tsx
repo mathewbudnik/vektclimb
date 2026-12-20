@@ -89,7 +89,7 @@ function TabBar({ sections, unread }: { sections: Section[]; unread: number }) {
   const reduced = useReducedMotion() ?? false;
   if (sections.length === 0) return null;
   return (
-    <nav aria-label="Setter sections" className="shrink-0 px-4 pt-2 pb-[max(10px,env(safe-area-inset-bottom))] lg:hidden">
+    <nav data-glass-layer aria-label="Setter sections" className="shrink-0 px-4 pt-2 pb-[max(10px,env(safe-area-inset-bottom))] lg:hidden">
       <LayoutGroup id="setter-tabs">
         {/* The glass the map's controls use, without their press-grow: a tab's own pill is its feedback. */}
         <div className="vekt-glass mx-auto max-w-[420px] rounded-[27px]">
@@ -153,6 +153,7 @@ function AccountMenu({ gym }: { gym: Props['gym'] }) {
         ref={button}
         shape="capsule"
         data-setter-account
+        data-glass-layer
         aria-haspopup="menu"
         aria-expanded={from !== null}
         aria-label={`${gym?.name ?? 'VEKT setter'}: menu`}

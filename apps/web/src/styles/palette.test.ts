@@ -44,10 +44,10 @@ describe('PALETTE', () => {
     const ch = (sh: number) => Math.round(((a >> sh) & 255) * (1 - tint) + ((b >> sh) & 255) * tint);
     return `#${((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0')}`;
   };
-  it('accent: bar clears the hairline track, white reads on the fill, accent text reads on the tint', () => {
+  it('accent: bar clears the hairline track, its ink reads on the fill, accent text reads on the tint', () => {
     const p = PALETTE.dark;
     expect(contrast(p.bar, p.hair)).toBeGreaterThanOrEqual(3);
-    expect(contrast('#FFFFFF', p.accent)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(ACCENT_INKS.indigo.dark.onFill, p.accent)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(p.yoursText, tinted(p.bg, p.accent, 0.16))).toBeGreaterThanOrEqual(4.5);
   });
 });

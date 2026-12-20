@@ -7,7 +7,7 @@ import { useSyncExternalStore } from 'react';
 export type Accent = 'indigo' | 'momentum' | 'momentum-soft';
 export const ACCENT_KEY = 'vekt.accent';
 export const ACCENTS: { accent: Accent; label: string }[] = [
-  { accent: 'indigo', label: 'Indigo' },
+  { accent: 'indigo', label: 'Pink' },
   { accent: 'momentum', label: 'Momentum' },
   { accent: 'momentum-soft', label: 'Soft' },
 ];
