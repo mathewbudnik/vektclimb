@@ -5,7 +5,17 @@ Last updated: 2026-12-20.
 
 ## Live now
 
-vektclimb.com runs `main` at `e4983a53`, deployed 2026-12-20 (version `bc906d16`, no migration): the phone wall page with climbs to swipe and a check on each finished one (#225), who sent it and climber pages (#223), and the privacy line for it with new terms, so everyone agrees again (#226; owner: "Add line, deploy"). Silver Street's setter side is view-only on live, so its wall page has no Mark complete button there. Checked signed out at 390 and 1280 px; agreeing as a returning climber only on a local copy; not tried on a real phone.
+vektclimb.com runs `main` at `165e5b6d`, deployed 2026-12-20 (version `c515fdf2`, web only, no migration; owner: "Merge and deploy"). #228 brings five branches that had been checked together on staging:
+
+- weekly tag printing (finish-line)
+- the setter chaos-check fixes, with offline status changes kept on the phone (setter-bugs)
+- Memorial's neon green and mint, with setter color dots in the map's boulder colors (hold-colors)
+- glass only on the nav and map buttons, with pink main buttons instead of turquoise (nav-glass)
+- one look for menus (one-menu, the owner's "all A"): pop-up ⋮ menus, one full-width main button at the bottom, the title beside a 44 px Back, setter Settings as a sheet over the map on phones, a round + to add to a list, and Publish gray until every boulder is finished
+
+The CSV export headers and automated report text now say "Color". Checked: unit tests pass and 1,270 browser tests pass. The failures were the known `map.spec.ts:1180` and two multi-gym tests, plus crew-map and helix tests that only failed because they hard-code ports. Staging was clicked through at 390 px. On live, only the signed-out map at 390 px was checked (only the signed-out 401). Not checked: the setter side on live (needs sign-in), and a real phone. Phone printing needs a new TestFlight build.
+
+The deploy before it, `e4983a53` on 2026-12-20 (version `bc906d16`, no migration): the phone wall page with climbs to swipe and a check on each finished one (#225), who sent it and climber pages (#223), and the privacy line for it with new terms, so everyone agrees again (#226; owner: "Add line, deploy"). Silver Street's setter side is view-only on live, so its wall page has no Mark complete button there. Checked signed out at 390 and 1280 px; agreeing as a returning climber only on a local copy; not tried on a real phone.
 
 The deploy before it, `094c1225` on 2026-12-20 (version `54049e2e`, worker only, no migration): the copy from Plastic now carries grade, color and place changes to climbs still up (#221), at both gyms; a climb Plastic has no grade for keeps VEKT's. Its first run on real data, the 12:05 pm read on 2026-12-20, edited 154 of Silver Street's 289 climbs: four grades (one at Zone 13, three at Zone 12), 13 climbs moved more than 2 map units (Zones 12 to 14), and the rest the same colour stored once instead of twice or a spot about 1 unit off. No climb was added or lost. Memorial's first run is due about 2:05 pm.
 
