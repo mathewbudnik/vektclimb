@@ -30,6 +30,11 @@ export interface Snapshot {
   }[];
 }
 
+/** Tag ids as strings, whether Plastic sent a list or a single bare id. Stored tags go through it too: some were saved as the bare id. */
+export function tagList(t: unknown): string[] {
+  return (Array.isArray(t) ? t : [t]).filter((x) => typeof x === 'string' || typeof x === 'number').map(String);
+}
+
 type Hours = [open: string, close: string];
 export interface GymMeta {
   address: string;
@@ -329,7 +334,7 @@ export function buildSeedSql(snap: Snapshot): string {
           hold_color: c.holdColor,
           hold_color2: c.holdColor2,
           set_at: Date.parse(c.setDate),
-          style_tags_json: JSON.stringify(c.tagIds),
+          style_tags_json: JSON.stringify(tagList(c.tagIds)),
           is_feature: false,
           fa_user_id: null,
           fa_name: null,

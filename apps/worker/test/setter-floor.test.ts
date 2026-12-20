@@ -1,5 +1,6 @@
 // GET /api/setter/gyms/:slug/floor: each wall's climbs carry what the map filter narrows by.
 import { beforeEach, describe, expect, it } from 'vitest';
+import { SetterFloorSchema, SetterWallSchema } from '@vekt/shared';
 import { DAY, NOW } from './sets-fixture';
 import { owner, setterFixture, type SetterFixture } from './setter-fixture';
 
@@ -31,5 +32,22 @@ describe('floor', () => {
     f.db.exec(`update setter_climbs set stripped_at = ${NOW} where live_climb_id = 'c2'`);
     const floor = await (await f.call('GET', '/api/setter/gyms/sst/floor', undefined, cookie)).json();
     expect(floor.walls.find((w: { id: string }) => w.id === 'w1').climbs).toHaveLength(1);
+  });
+});
+
+// Plastic sends a bare number for some single-tag climbs, and five were stored that way.
+describe('a tag stored as a bare number', () => {
+  it('is adopted as a list, and the map and wall answers parse', async () => {
+    f.db.exec(`update setter_gyms set run_by_vekt = 0; delete from setter_climbs; delete from setter_sets; update climbs set style_tags_json = '254' where id = 'c1'`);
+    expect((await f.call('POST', '/api/setter/gyms/sst/adopt', {}, cookie)).status).toBe(200);
+    expect(f.db.prepare("select tags_json from setter_climbs where live_climb_id = 'c1'").get()).toEqual({ tags_json: '["254"]' });
+  });
+
+  it('already copied into a setter climb does not stop the map or the wall from loading', async () => {
+    f.db.exec(`update setter_climbs set tags_json = '254' where live_climb_id = 'c1'`);
+    const floor = SetterFloorSchema.parse(await (await f.call('GET', '/api/setter/gyms/sst/floor', undefined, cookie)).json());
+    expect(floor.walls.find((w) => w.id === 'w1')!.climbs.map((c) => c.tags)).toEqual([['254'], []]);
+    const wall = SetterWallSchema.parse(await (await f.call('GET', '/api/setter/walls/w1', undefined, cookie)).json());
+    expect(wall.current!.climbs.map((c) => c.tags)).toEqual([['254'], []]);
   });
 });

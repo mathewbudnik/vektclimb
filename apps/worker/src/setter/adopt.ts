@@ -1,4 +1,5 @@
 import { colorOfHex } from '@vekt/shared';
+import { tagList } from '../db/snapshot';
 
 // Taking a gym over from Plastic: from now on its setters run it in VEKT and the Plastic sync skips it.
 // Copies the live sets and climbs into the setter tables, linked to their climbs rows, so nothing on the map moves.
@@ -95,7 +96,7 @@ export async function adoptGym(db: D1Database, gymId: string, by: string, at: nu
         )
         .bind(
           crypto.randomUUID(), setterSetOf.get(climb.set_id)!, climb.wall_id, colorIds.get(pairKey(climb.hold_color, climb.hold_color2))!,
-          climb.grade_numeric, climb.style_tags_json, climb.pin_x, climb.pin_y, climb.set_at, climb.id, at + i, at,
+          climb.grade_numeric, JSON.stringify(tagList(JSON.parse(climb.style_tags_json))), climb.pin_x, climb.pin_y, climb.set_at, climb.id, at + i, at,
         ),
     );
   }

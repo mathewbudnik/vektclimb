@@ -10,6 +10,7 @@ import {
   type Wall,
 } from '@vekt/engine';
 import { isGymSlug, pieceName } from '@vekt/shared';
+import { tagList } from '../db/snapshot';
 import type { Env } from '../index';
 import { ownNames } from '../names';
 import { renderRecapCard } from '../recap/card';
@@ -58,7 +59,7 @@ export async function endSetAndBank(env: Env, wallId: string, at: number, setId:
     grade: r.grade_numeric,
     spatialIndex: r.spatial_index,
     holdColor: r.hold_color,
-    styleTags: JSON.parse(r.style_tags_json) as string[],
+    styleTags: tagList(JSON.parse(r.style_tags_json)),
   }));
   const ascents: Ascent[] = a.results.map((r) => ({
     id: r.id,
