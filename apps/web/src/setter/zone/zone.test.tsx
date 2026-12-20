@@ -29,9 +29,9 @@ describe('the ⋮ menu', () => {
 
   it('on a phone puts the header icons, the second publish, Plan a day and the Gym and Photo tabs first', () => {
     const phone = { selecting: false, tagging: false, canPick: true, finished: 3, planDay: true };
-    expect(ids({ phone })).toEqual(['publishFinished', 'select', 'tagMode', 'planDay', 'gymTab', 'photoTab', 'refresh', 'print', 'stripColours', 'stripTags', 'reset', 'fill', 'editSet']);
+    expect(ids({ phone })).toEqual(['publishFinished', 'select', 'tagMode', 'planDay', 'wallTab', 'gymTab', 'settersTab', 'tagsTab', 'photoTab', 'refresh', 'print', 'stripColours', 'stripTags', 'reset', 'fill', 'editSet']);
     expect(menuItems({ ...base, phone }).find((i) => i.id === 'publishFinished')?.label).toBe('Publish the 3 finished');
-    expect(ids({ phone: { ...phone, canPick: false, finished: null, planDay: false } }).slice(0, 4)).toEqual(['gymTab', 'photoTab', 'refresh', 'print']);
+    expect(ids({ phone: { ...phone, canPick: false, finished: null, planDay: false } }).slice(0, 7)).toEqual(['wallTab', 'gymTab', 'settersTab', 'tagsTab', 'photoTab', 'refresh', 'print']);
     expect(menuItems({ ...base, phone: { ...phone, selecting: true, tagging: true } }).filter((i) => i.id === 'select' || i.id === 'tagMode').map((i) => i.label)).toEqual(['Leave select mode', 'Leave tag mode']);
   });
 

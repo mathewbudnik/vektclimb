@@ -19,6 +19,7 @@ const NAMES = {
   publish: 'check',
   chart: 'barChart',
   photo: 'image',
+  setters: 'group',
 } as const satisfies Record<string, RemixName>;
 
 export type ZoneIconName = keyof typeof NAMES;

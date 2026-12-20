@@ -9,10 +9,11 @@ import { pressFeedback } from '../../design/haptics';
 import { SPRING_BACK } from '../../design/press';
 import { ZONE_TABS, type ZoneTab } from './tabData';
 
-type Props = { tab: ZoneTab; onTab: (tab: ZoneTab) => void; panels: Record<ZoneTab, ReactNode>; hide?: readonly ZoneTab[] };
+type Props = { tab: ZoneTab; onTab: (tab: ZoneTab) => void; panels: Record<ZoneTab, ReactNode>; hide?: readonly ZoneTab[]; /** Only the open panel, no strip: the phone's wall, whose other tabs open from ⋮. */ bare?: boolean };
 
-export function ZoneTabs({ tab, onTab, panels, hide = [] }: Props) {
+export function ZoneTabs({ tab, onTab, panels, hide = [], bare = false }: Props) {
   const reduced = useReducedMotion();
+  if (bare) return <>{panels[tab]}</>;
   return (
     <div>
       <div className="overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:px-0">

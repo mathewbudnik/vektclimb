@@ -16,7 +16,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent,
 import { useReducedMotion } from 'motion/react';
 import { GlassButton } from '../design/GlassButton';
 import { RemixIcon } from '../design/remixIcons';
-import { SpotPills, spotOnWall } from './GradeDots';
+import { PILL_W, SpotPills, spotOnWall } from './GradeDots';
 import { buildFaces, projector, tapOnParts, wallParts, type Part } from '@vekt/geometry';
 import { accentFor, familyOfZone, plasticName, type GymSlug } from '@vekt/shared';
 import { DEFAULT_ANGLE, SNAP, clampCamera, viewOf, type Camera } from '../map/camera';
@@ -27,6 +27,7 @@ import { useCamera } from '../map/useCamera';
 import { PAINT_EDGE } from '../map/wallColours';
 import { isThin } from '../map/zoneEdgeGeometry';
 import { boxOf, fitWall, wallLimits } from './wallCamera';
+import { seenAt, shrinkFor, type FaceSpot } from './zone/swipeView';
 import { dragSpot } from './zone/dotDrag';
 import { useDotDrag } from './zone/useDotDrag';
 
@@ -55,12 +56,14 @@ type Props = {
   onSelect?: (id: string) => void;
   /** Called when a dot is tapped (when there is no onPick). Same as onSelect; this wins. */
   onPickClimb?: (id: string) => void;
+  /** The phone wall page's drawing, over its swipe row (zone/WallSwipe): the picked climb's pill grows and the rest keep their full colour, the climbs in `done` carry a check, each pill sits on its face (`spots`) and goes while that face is turned away, and there are no turn buttons: a new `angle` turns the wall, and so do two fingers. */
+  swipe?: { done: ReadonlySet<string>; spots: FaceSpot[] };
   /** A shorter drawing, for inside a sheet. */
   compact?: boolean;
 };
 
 /** Wall height in plan units: the height the climber map stands every wall at (the worker's WALL_HEIGHT). */
-const WALL_HEIGHT = 40;
+export const WALL_HEIGHT = 40;
 
 /** A grade pill's height on screen, in CSS pixels (its width is PILL_W times that): readable at phone width. */
 const DOT_PX = 20;
@@ -104,7 +107,7 @@ const FLOOR_ALPHA = 0.16;
 /** A thick top's (Pearl's) coloured band inside its outline, screen px. */
 const RIM_PX = 3;
 
-export function WallView3D({ polyline, zone, pads, parts, climbs, accent = null, selectedId: selectedProp, focusClimbId, angle = DEFAULT_ANGLE, onPick, onSelect: selectProp, onPickClimb, compact = false }: Props) {
+export function WallView3D({ polyline, zone, pads, parts, climbs, accent = null, selectedId: selectedProp, focusClimbId, angle = DEFAULT_ANGLE, onPick, onSelect: selectProp, onPickClimb, swipe, compact = false }: Props) {
   const selectedId = focusClimbId ?? selectedProp ?? undefined;
   const onSelect = onPickClimb ?? selectProp;
   const reduced = useReducedMotion() ?? false;
@@ -136,9 +139,9 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, accent = null,
   const boxAt = (a: number) => {
     const view = { angle: a };
     const proj = projector(view);
-    return boxOf([...buildFaces(pieces, WALL_HEIGHT, view).flatMap((f) => f.pts), ...(zone ?? []).map((p) => proj(p[0], p[1], 0)), ...placedPins.map((p) => proj(...spotOnWall(p, parts, WALL_HEIGHT)))]);
+    return boxOf([...buildFaces(pieces, WALL_HEIGHT, view).flatMap((f) => f.pts), ...(swipe ? [] : [...(zone ?? []).map((p) => proj(p[0], p[1], 0)), ...placedPins.map((p) => proj(...spotOnWall(p, parts, WALL_HEIGHT)))])]);
   };
-  const bottom = compact ? 0 : BUTTONS_PX;
+  const bottom = compact || swipe ? 0 : BUTTONS_PX;
   // The geometry, as a key: callers hand a new climbs array each render, and the camera must only re-fit when it changes.
   const shapeKey = JSON.stringify([polyline, zone, parts ?? null, placedPins]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the geometry
@@ -245,18 +248,36 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, accent = null,
     place(viewOf(handle.get(), screenRef.current));
   });
 
+  /** Back to the fitted view, the short way round. */
+  const goHome = () => {
+    const round = 2 * Math.PI * Math.round((handle.get().angle - homeCam.angle) / (2 * Math.PI));
+    handle.tween({ ...homeCam, angle: homeCam.angle + round }, { duration: reduced ? 0 : 0.35, ease: 'power2.inOut' });
+  };
+
   // The fitted view when the drawing changes size or a climb's spot moves the box; a wall the setter has moved keeps its
   // place. Another wall (the same page shown for the next wall or climb) always opens fitted.
   const awayRef = useRef(away);
   awayRef.current = away;
   const wallKey = JSON.stringify([polyline, parts ?? null, angle]);
   const lastWall = useRef(wallKey);
+  const lastPiece = useRef(JSON.stringify([polyline, parts ?? null]));
   useLayoutEffect(() => {
     const other = lastWall.current !== wallKey;
     lastWall.current = wallKey;
+    const pieceKey = JSON.stringify([polyline, parts ?? null]);
+    const turned = other && lastPiece.current === pieceKey;
+    lastPiece.current = pieceKey;
+    if (swipe && turned) return void goHome();
     handle.set(awayRef.current && !other ? clamp(handle.get()) : homeCam);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [homeCam]);
+
+  // A climb swiped to on a side the setter has turned away brings the fitted view back, which shows it.
+  useEffect(() => {
+    const spot = swipe?.spots.find((s) => s.id === selectedId);
+    if (spot && awayRef.current && !seenAt(spot, handle.get().angle)) goHome();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId]);
 
   // In a page that scrolls, a plain wheel over the drawing scrolls the page as it always did; a trackpad pinch (ctrlKey)
   // still zooms the wall and a sideways swipe still turns it (useCamera's own wheel rules).
@@ -298,7 +319,14 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, accent = null,
   const items = [...faces].sort((a, b) => a.depth - b.depth);
 
   // Pills are sized in screen pixels, so they read the same however close the wall is.
-  const dot = DOT_PX / shown.view.k;
+  const full = DOT_PX / shown.view.k;
+  const dot = swipe
+    ? full *
+      shrinkFor(
+        swipe.spots.filter((s) => seenAt(s, shown.angle)).map((s) => proj(...s.at)),
+        [full * PILL_W, full],
+      )
+    : full;
 
   const pick = (e: MouseEvent<SVGSVGElement>) => {
     if (!onPick || dragged()) return;
@@ -311,22 +339,24 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, accent = null,
     drag.handle.onPointerDown(e);
   };
 
-  const fit = () => handle.tween(homeCam, { duration: reduced ? 0 : 0.35, ease: 'power2.inOut' });
-
   const buttons = (
     <>
       {away && (
-        <GlassButton data-control="whole-wall" className="size-11 text-fg" onClick={fit} aria-label="Whole wall" title="Whole wall">
+        <GlassButton data-control="whole-wall" className="size-11 text-fg" onClick={goHome} aria-label="Whole wall" title="Whole wall">
           <RemixIcon name="fit" className="size-[22px]" />
         </GlassButton>
       )}
       {/* A bigger angle turns the drawing clockwise (map/camera.ts: mapTurns are 45° steps clockwise). */}
-      <GlassButton className="size-11 text-fg" onClick={() => turnStep(-1)} aria-label="Turn the wall left" title="Turn left">
-        <RemixIcon name="anticlockwise" className="size-[22px]" />
-      </GlassButton>
-      <GlassButton className="size-11 text-fg" onClick={() => turnStep(1)} aria-label="Turn the wall right" title="Turn right">
-        <RemixIcon name="clockwise" className="size-[22px]" />
-      </GlassButton>
+      {!swipe && (
+        <>
+          <GlassButton className="size-11 text-fg" onClick={() => turnStep(-1)} aria-label="Turn the wall left" title="Turn left">
+            <RemixIcon name="anticlockwise" className="size-[22px]" />
+          </GlassButton>
+          <GlassButton className="size-11 text-fg" onClick={() => turnStep(1)} aria-label="Turn the wall right" title="Turn right">
+            <RemixIcon name="clockwise" className="size-[22px]" />
+          </GlassButton>
+        </>
+      )}
     </>
   );
 
@@ -336,7 +366,7 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, accent = null,
         ref={viewport}
         data-wall-view
         data-zoom={(shown.view.k / homeCam.k).toFixed(2)}
-        className={`relative ${compact ? 'h-[32dvh] max-h-[300px]' : 'h-[50dvh] max-h-[460px]'} w-full touch-none overflow-hidden bg-bg select-none`}
+        className={`relative ${compact ? 'h-[32dvh] max-h-[300px]' : swipe ? 'h-[calc(100dvh-542px)] max-h-[400px] min-h-[200px]' : 'h-[50dvh] max-h-[460px]'} w-full touch-none overflow-hidden bg-bg select-none`}
         onPointerDown={bind.onPointerDown}
         onPointerMove={bind.onPointerMove}
         onPointerUp={bind.onPointerUp}
@@ -378,12 +408,16 @@ export function WallView3D({ polyline, zone, pads, parts, climbs, accent = null,
                 );
               })}
               <SpotPills
-                dots={placed.map((c) => {
-                  const [x, y] = proj(...spotOnWall(c.pin, parts, WALL_HEIGHT));
-                  return { id: c.id, hex: c.hex, hex2: c.hex2, label: c.label, x, y };
+                dots={placed.flatMap((c) => {
+                  const face = swipe?.spots.find((s) => s.id === c.id);
+                  if (face && !seenAt(face, shown.angle)) return [];
+                  const [x, y] = proj(...(face?.at ?? spotOnWall(c.pin, parts, WALL_HEIGHT)));
+                  return [{ id: c.id, hex: c.hex, hex2: c.hex2, label: c.label, x, y }];
                 })}
                 size={dot}
                 selectedId={selectedId}
+                grow={!!swipe}
+                done={swipe?.done}
                 onSelect={onPick || !onSelect ? undefined : (id) => !dragged() && onSelect(id)}
               />
               {grabbed && (

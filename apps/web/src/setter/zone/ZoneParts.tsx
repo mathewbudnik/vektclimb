@@ -44,6 +44,9 @@ const menuIcon: Record<MenuId, ZoneIconName> = {
   refresh: 'refresh',
   publishFinished: 'publish',
   planDay: 'plan',
+  wallTab: 'chart',
+  settersTab: 'setters',
+  tagsTab: 'tag',
   gymTab: 'chart',
   photoTab: 'photo',
 };

@@ -70,7 +70,7 @@ export const toggleId = (list: string[], id: string): string[] => (list.includes
 
 export type MenuId = 'print' | 'stripColours' | 'stripTags' | 'reset' | 'fill' | 'planned' | 'editSet' | PhoneMenuId;
 /** The rows the phone build adds (owner, 2026-12-16): what the desktop shows as header icons, tabs and buttons. */
-export type PhoneMenuId = 'select' | 'tagMode' | 'refresh' | 'publishFinished' | 'planDay' | 'gymTab' | 'photoTab';
+export type PhoneMenuId = 'select' | 'tagMode' | 'refresh' | 'publishFinished' | 'planDay' | 'wallTab' | 'settersTab' | 'tagsTab' | 'gymTab' | 'photoTab';
 export type MenuItem = { id: MenuId; label: string };
 
 /** What the phone's ⋮ adds on top of the desktop rows; left out, the menu is the desktop one. */
@@ -88,7 +88,7 @@ export function menuItems(o: { runByVekt: boolean; kind: SetterSet['status']; sh
     if (p.finished !== null) items.push({ id: 'publishFinished', label: `Publish the ${p.finished} finished` });
     if (p.canPick) items.push({ id: 'select', label: p.selecting ? 'Leave select mode' : 'Select climbs' }, { id: 'tagMode', label: p.tagging ? 'Leave tag mode' : 'Tag climbs' });
     if (p.planDay) items.push({ id: 'planDay', label: 'Plan a day' });
-    items.push({ id: 'gymTab', label: 'Gym spread' }, { id: 'photoTab', label: 'Wall photo' }, { id: 'refresh', label: 'Refresh' });
+    items.push({ id: 'wallTab', label: 'Wall spread' }, { id: 'gymTab', label: 'Gym spread' }, { id: 'settersTab', label: 'Setters' }, { id: 'tagsTab', label: 'Tags' }, { id: 'photoTab', label: 'Wall photo' }, { id: 'refresh', label: 'Refresh' });
   }
   items.push({ id: 'print', label: 'Print climb cards' });
   if (!o.runByVekt) return items;
