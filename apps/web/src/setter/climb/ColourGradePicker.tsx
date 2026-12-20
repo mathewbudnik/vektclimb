@@ -8,7 +8,7 @@
 import type { SetterColor, WallKind } from '@vekt/shared';
 import { chip } from '../fields';
 import { gradeLabel, gradesFor } from '../grades';
-import { inkOn } from '../Swatch';
+import { blackEdge, holdFill, markInk } from '../Swatch';
 
 type Props = {
   colors: readonly SetterColor[];
@@ -61,7 +61,7 @@ export function ColourGradePicker({ colors, kind, colorId, grade, onColor, onGra
             <span
               aria-hidden="true"
               className="grid size-[34px] place-items-center rounded-full text-[12px] font-semibold shadow-[inset_0_0_0_1px_rgb(255_255_255/0.18)]"
-              style={{ background: k.hex2 ? `linear-gradient(135deg, ${k.hex} 50%, ${k.hex2} 50%)` : k.hex, color: inkOn(k.hex, k.hex2) }}
+              style={{ background: holdFill(k), color: markInk(k.hex, k.hex2), boxShadow: blackEdge(k.hex) }}
             >
               {colourShort(k.name)}
             </span>

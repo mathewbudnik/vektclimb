@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SetterClimb, SetterColor, SetterDay } from '@vekt/shared';
-import { boardHex, finishedIn, initialsOf, sectionsOf, slotFor, spotsOf, toGiveBack, trayColors } from './mapSpots';
+import { finishedIn, initialsOf, sectionsOf, slotFor, spotsOf, toGiveBack, trayColors } from './mapSpots';
 
 type DayWall = SetterDay['walls'][number];
 const LINE: [number, number][] = [[0, 0], [160, 0]];
@@ -50,11 +50,6 @@ describe('spotsOf', () => {
 });
 
 describe('colours', () => {
-  it('draws yellow as lemon and orange as deep orange, others as the gym has them', () => {
-    expect(boardHex({ name: 'Yellow', hex: '#F2D13A' })).toBe('#F7E23B');
-    expect(boardHex({ name: 'Orange', hex: '#FD9827' })).toBe('#F2620F');
-    expect(boardHex({ name: 'Blue', hex: '#3B7CF0' })).toBe('#3B7CF0');
-  });
   it('orders the tray warm, then cool, then the neutrals', () => {
     const t = trayColors([colour('w', 'White', 'neutral', 9), colour('b', 'Blue', 'cool', 3), colour('r', 'Red', 'warm', 4), colour('k', 'Black', 'neutral', 7), colour('y', 'Yellow', 'warm', 0)]);
     expect(t.warm.map((c) => c.name)).toEqual(['Yellow', 'Red']);

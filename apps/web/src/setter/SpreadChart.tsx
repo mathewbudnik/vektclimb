@@ -5,6 +5,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { gaps, gradeLabelOf, type GradeTargets, type WallKind } from '@vekt/shared';
+import { holdFill } from './Swatch';
 import { labelLift } from './targets';
 
 type Props = {
@@ -99,7 +100,7 @@ export function SpreadChart({ planned, expected = null, compact = false, kind = 
           <p className="font-semibold">{words(picked)}</p>
           {(segments?.[picked] ?? []).map((s) => (
             <p key={s.key} className="flex items-center gap-2">
-              <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: s.hex2 ? `linear-gradient(90deg, ${s.hex} 50%, ${s.hex2} 50%)` : s.hex, boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.2)' }} />
+              <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: holdFill(s, 90), boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.2)' }} />
               <span className="min-w-0 flex-1 truncate">{s.name.toLowerCase()}</span>
               <span className="tabular-nums">{s.count}</span>
             </p>

@@ -8,6 +8,7 @@ import { GymOverview } from './GymOverview';
 import { gymStats } from './stats';
 import { ColourChart, GradeChart } from './StatsCharts';
 import { WallCard } from './WallCard';
+import { markPaint } from '../Swatch';
 import { WallThumb } from '../WallThumb';
 
 const colour = (id: string, name: string, hex: string, hex2: string | null = null): SetterColor => ({ id, name, hex, hex2, gradeStart: null, gradeEnd: null, sort: 0, family: 'warm' }) as SetterColor;
@@ -65,7 +66,7 @@ describe('the charts', () => {
     const html = renderToStaticMarkup(<GradeChart bars={s!.bars} kind="boulder" />);
     expect(html).toContain('Climbs per grade, split by hold colour: V2 2, V? 1');
     expect(html).toContain('title="V2 Red: 1"');
-    expect(html).toContain('linear-gradient(135deg, #ff66aa 50%, #ffffff 50%)');
+    expect(html).toContain(`linear-gradient(135deg, ${markPaint('#ff66aa')} 50%, ${markPaint('#ffffff')} 50%)`);
     expect(html).toContain('data-colour="other"');
   });
   it('a route chart writes 5.x grades', () => {

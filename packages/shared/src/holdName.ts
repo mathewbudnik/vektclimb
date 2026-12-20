@@ -10,6 +10,10 @@ const HOLD_NAMES: [string, [number, number, number]][] = [
   ['Black', [0, 0, 0]],
   ['White', [255, 255, 255]],
   ['Grey', [128, 128, 128]],
+  // Memorial City's own: without these its purple read Pink, its mint White and its slime green plain Green (2026-12-20).
+  ['Purple', [176, 32, 244]],
+  ['Neon green', [66, 223, 53]],
+  ['Mint', [170, 240, 209]],
 ];
 export function holdName(hex: string): string {
   const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex.trim());

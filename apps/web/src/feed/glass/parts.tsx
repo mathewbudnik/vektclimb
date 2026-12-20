@@ -20,6 +20,8 @@ const FAMILY_NAME: Record<Family, string> = {
   orange: 'Orange',
   yellow: 'Yellow',
   green: 'Green',
+  neon: 'Neon green',
+  mint: 'Mint',
   teal: 'Teal',
   blue: 'Blue',
   purple: 'Purple',
