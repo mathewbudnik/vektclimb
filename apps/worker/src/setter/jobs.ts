@@ -416,6 +416,8 @@ jobRoutes.post('/jobs/:id/publish', async (c) => {
   const doc = docOf(row);
   const ready = spotsSet(doc);
   if (!ready.length) return fail(c, 409, 'nothing_set');
+  // A set goes up whole (owner, 2026-12-20): never half of it.
+  if (ready.length < doc.spots.length) return fail(c, 409, 'not_finished');
   const db = c.env.DB;
   const at = Date.now();
   // The lease: a second press, or an edit, stands back until this one is done or a minute has passed.

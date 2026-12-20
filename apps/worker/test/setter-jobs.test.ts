@@ -132,9 +132,13 @@ describe('working on it', () => {
 });
 
 describe('publishing', () => {
-  it('adds the new boulders to the climbs still up, leaving off any not finished', async () => {
-    const { id } = await strip(['c2']);
-    await setAll(id, [5, 14]);
+  it('waits until every boulder is set, then adds them to the climbs still up', async () => {
+    const { id } = await strip(['c2'], 2);
+    await setAll(id, [5]);
+    // A set goes up whole: never half of it.
+    expect(await (await post(`/jobs/${id}/publish`, {}, kai)).json()).toEqual({ error: 'not_finished' });
+    expect(await grades()).toEqual(['V1', 'V3']);
+    await edit(id, { op: 'set', id: (await job(id)).spots[1]!.id, grade: 14, colorId: red });
     expect((await post(`/jobs/${id}/publish`, {}, kai)).status).toBe(200);
     expect((await grades()).sort()).toEqual(['V1', 'V14', 'V3', 'V5']);
     expect((await payload()).walls.find((w: { id: string }) => w.id === 'w1').beingSet).toBeUndefined();
@@ -150,7 +154,7 @@ describe('publishing', () => {
   });
 
   it('puts a wrong grade right after it is up, for the setter who set it', async () => {
-    const { id } = await strip(['c2']);
+    const { id } = await strip(['c2'], 1);
     await setAll(id, [5]);
     await post(`/jobs/${id}/publish`);
     const s = (await job(id)).spots[0]!;
@@ -168,7 +172,7 @@ describe('publishing', () => {
   });
 
   it('on a bare wall ends the old set and opens a new one', async () => {
-    const { id } = await strip(['c1', 'c2', 'c3']);
+    const { id } = await strip(['c1', 'c2', 'c3'], 2);
     expect((await payload()).walls.find((w: { id: string }) => w.id === 'w1')).toMatchObject({ beingSet: true, setId: 's1' });
     await setAll(id, [4, 6]);
     expect((await post(`/jobs/${id}/publish`)).status).toBe(200);
@@ -180,8 +184,8 @@ describe('publishing', () => {
   });
 
   it('keeps the set open while another job has part of it down, and dates the wall once both halves are new', async () => {
-    const a = await strip(['c1', 'c2']);
-    const b = await strip(['c3']);
+    const a = await strip(['c1', 'c2'], 1);
+    const b = await strip(['c3'], 1);
     await setAll(a.id, [4]);
     await post(`/jobs/${a.id}/publish`);
     expect(one("select status from sets where id = 's1'").status).toBe('turf');
@@ -205,7 +209,7 @@ describe('publishing', () => {
   });
 
   it('two presses at once put it up once', async () => {
-    const { id } = await strip(['c1', 'c2', 'c3']);
+    const { id } = await strip(['c1', 'c2', 'c3'], 2);
     await setAll(id, [4, 6]);
     await Promise.all([post(`/jobs/${id}/publish`), post(`/jobs/${id}/publish`, {}, kai)]);
     await post(`/jobs/${id}/publish`);
@@ -214,7 +218,7 @@ describe('publishing', () => {
   });
 
   it('finishes on the next press when the first was cut off halfway', async () => {
-    const { id } = await strip(['c1', 'c2', 'c3']);
+    const { id } = await strip(['c1', 'c2', 'c3'], 2);
     await setAll(id, [4, 6]);
     f.db.exec("create trigger cut before insert on setter_climbs begin select raise(abort, 'cut off'); end");
     expect((await post(`/jobs/${id}/publish`)).status).toBe(500);
@@ -229,7 +233,7 @@ describe('publishing', () => {
 
 describe('taking it back', () => {
   it('hides the new boulders, keeps the same climbs for the next publish, and follows a change of grade', async () => {
-    const { id } = await strip(['c2']);
+    const { id } = await strip(['c2'], 2);
     await setAll(id, [5, 6]);
     await post(`/jobs/${id}/publish`);
     const was = (await up()).find((c) => c.grade === 'V5')!.id;
@@ -237,14 +241,14 @@ describe('taking it back', () => {
     expect(await grades()).toEqual(['V1', 'V3']);
     const j = await job(id);
     await edit(id, { op: 'set', id: j.spots[0]!.id, grade: 7 });
-    await edit(id, { op: 'set', id: j.spots[1]!.id, grade: null });
+    await edit(id, { op: 'set', id: j.spots[1]!.id, grade: 8 });
     await post(`/jobs/${id}/publish`);
-    expect((await up()).map((c) => c.grade).sort()).toEqual(['V1', 'V3', 'V7']);
+    expect((await up()).map((c) => c.grade).sort()).toEqual(['V1', 'V3', 'V7', 'V8']);
     expect((await up()).find((c) => c.grade === 'V7')!.id).toBe(was);
   });
 
   it('after a whole wall went up, puts the old climbs, set, date and bank back', async () => {
-    const { id } = await strip(['c1', 'c2', 'c3']);
+    const { id } = await strip(['c1', 'c2', 'c3'], 1);
     await setAll(id, [4]);
     await post(`/jobs/${id}/publish`);
     await post(`/jobs/${id}/open`);
@@ -258,7 +262,7 @@ describe('taking it back', () => {
   });
 
   it('republishes onto the set it opened, not another', async () => {
-    const { id } = await strip(['c1', 'c2', 'c3']);
+    const { id } = await strip(['c1', 'c2', 'c3'], 1);
     await setAll(id, [4]);
     await post(`/jobs/${id}/publish`);
     await post(`/jobs/${id}/open`);
@@ -268,7 +272,7 @@ describe('taking it back', () => {
   });
 
   it('says so when other boulders went up on the new set, or its own came down again', async () => {
-    const { id } = await strip(['c1', 'c2', 'c3']);
+    const { id } = await strip(['c1', 'c2', 'c3'], 1);
     await setAll(id, [4]);
     await post(`/jobs/${id}/publish`);
     const fill = uuid();

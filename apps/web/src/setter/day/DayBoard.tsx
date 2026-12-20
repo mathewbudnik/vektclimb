@@ -40,7 +40,7 @@ const parse = (id: string): [string, number] => [id.split('_')[1]!, Number(id.sp
 const isNew = (id: string) => id.startsWith('n_');
 
 type Sel = { job: string; i: number };
-type Ask = { job: string; kind: 'back' | 'publish' } | { job: string; kind: 'give'; i: number };
+type Ask = { job: string; kind: 'back' } | { job: string; kind: 'give'; i: number };
 type Marks = { a: string | null; b: string | null };
 type Mode = 'grade' | 'color';
 /** Something done, and the one change that takes it back: undo never touches anyone else's work. */
@@ -208,8 +208,12 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
   };
   /** Everyone else with a section of it, or a boulder to their name. */
   const others = (j: SetterJob) => [...new Set(j.who.filter((w): w is string => !!w && w !== me))];
-  /** Boulders someone else holds and has not finished. */
-  const waiting = (j: SetterJob) => j.spots.flatMap((s, i) => { const w = heldBy(j, i); return w && w !== me && !isSpotSet(s) ? [w] : []; });
+  /** Who still has boulders to finish, for the grey Publish: "Not finished: Kai has 2 left, you have 1". */
+  const unfinished = (j: SetterJob) => {
+    const left = new Map<string, number>();
+    j.spots.forEach((s, i) => { if (!isSpotSet(s)) { const w = heldBy(j, i) ?? ''; left.set(w, (left.get(w) ?? 0) + 1); } });
+    return `Not finished: ${[...left].map(([w, n]) => (w === me ? `you have ${n} left` : w ? `${short(w)} has ${n} left` : `${n} not taken`)).join(', ')}`;
+  };
   const ed = (j: SetterJob, edit: JobEdit): Change => ({ do: 'edit', job: j.id, edit });
   const undo = () => {
     const last = acts.at(-1);
@@ -235,7 +239,6 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
   };
 
   // The last of the crew finished (or someone published) while it asked whether to wait: nothing left to ask.
-  if (ask?.kind === 'publish' && !jobs.some((j) => j.id === ask.job && j.state === 'open' && waiting(j).length)) setAsk(null);
 
   // ----- the camera: it moves when you open something, then it is yours -----
   /** The smallest turn, either way, that shows these bits of wall well enough to work on. None if they already are. */
@@ -726,7 +729,8 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
         </div>
       ),
     };
-  else if (job && job.state === 'open' && doneOf(job)) bar = { key: 'publish', node: main(`Publish ${boulders(doneOf(job))}`, () => (waiting(job).length ? setAsk({ job: job.id, kind: 'publish' }) : publish(job)), doneOf(job) === job.spots.length || lateHere) };
+  // A set goes up whole (owner, 2026-12-20): grey and says who is left until every boulder has a grade and a color.
+  else if (job && job.state === 'open' && doneOf(job)) bar = { key: 'publish', node: main(`Publish ${boulders(job.spots.length)}`, () => (doneOf(job) === job.spots.length ? publish(job) : setNote(unfinished(job))), doneOf(job) === job.spots.length || lateHere) };
   else if (job?.state === 'up')
     bar = { key: 'again', node: main('Next area', () => (calm(), setCur(null), root.current?.querySelector<HTMLElement>('[data-control="whole-gym"]')?.click(), setWall(null)), false) };
   // A question waits over whatever else is open.
@@ -752,8 +756,6 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
           ? groupOf(job, ask.i).some((k) => started(job.spots[k]!))
             ? asks(`${boulders(groupOf(job, ask.i).filter((k) => started(job.spots[k]!)).length)} here. Leave for the next setter?`, main('Leave them', () => giveUp(job, ask.i, false)), main('Take them off', () => giveUp(job, ask.i, true), false))
             : asks(`Open ${short(heldBy(job, ask.i) ?? '')}’s section for someone else?`, main('Keep it', calm, false), main('Open it up', () => giveUp(job, ask.i, true)))
-          : ask.kind === 'publish'
-            ? asks(`${[...new Set(waiting(job))].map(short).join(' and ')} still ${new Set(waiting(job)).size === 1 ? 'has' : 'have'} ${waiting(job).length} to set`, main('Wait', () => setAsk(null)), main(`Publish ${doneOf(job)} now`, () => publish(job), false))
           : asks(job.spots.some(started) ? `${boulders(job.spots.filter(started).length)} already set will come off` : `${others(job).map(short).join(' and ')} ${others(job).length === 1 ? 'has' : 'have'} a section here`, main('Keep setting', () => setAsk(null), false), main(job.kind === 'strip' ? `Put ${job.down.length} back` : 'Take them off', () => cancel(job))),
     };
 

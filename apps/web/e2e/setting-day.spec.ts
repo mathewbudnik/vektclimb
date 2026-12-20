@@ -90,7 +90,8 @@ async function strip(page: Page) {
 }
 
 test('a setting day: strip, take a section, set a boulder, publish, take it back, put the climbs back', async ({ page }) => {
-  const jobs = await serve(page);
+  const opts: Parameters<typeof serve>[1] = {};
+  const jobs = await serve(page, opts);
   await strip(page);
   expect(jobs[0]!.down).toHaveLength(6);
   await page.locator('[data-tap^="n_"]').first().click();
@@ -110,12 +111,21 @@ test('a setting day: strip, take a section, set a boulder, publish, take it back
   await page.locator('[data-control="whole-gym"]').click();
   await page.waitForTimeout(1500);
   await page.locator(`[data-setter-label="${W}"]`).click();
-  await page.getByRole('button', { name: 'Publish 1 boulder' }).click();
-  await expect(line(page)).toHaveText('1 boulder up');
+  // Not all set: Publish stays grey and says who is left, and nothing goes up.
+  await page.getByRole('button', { name: 'Publish 6 boulders' }).click();
+  await expect(page.getByText('Not finished: you have 3 left, 2 not taken')).toBeVisible();
+  expect(jobs[0]!.state).toBe('open');
+  opts.crew = ([j]) => {
+    j!.spots = j!.spots.map((s) => ({ ...s, grade: s.grade ?? 2, colorId: s.colorId ?? 'co-blu' }));
+    j!.version++;
+  };
+  await expect(line(page)).toHaveText('Stripped 6, 6 of 6 set', { timeout: 15_000 });
+  await page.getByRole('button', { name: 'Publish 6 boulders' }).click();
+  await expect(line(page)).toHaveText('6 boulders up');
   await page.getByRole('button', { name: 'Take it back' }).click();
-  await expect(line(page)).toHaveText('Stripped 6, 1 of 6 set');
+  await expect(line(page)).toHaveText('Stripped 6, 6 of 6 set');
   await page.getByRole('button', { name: 'Put climbs back' }).click();
-  await expect(page.getByText('1 boulder already set will come off')).toBeVisible();
+  await expect(page.getByText('6 boulders already set will come off')).toBeVisible();
   await page.getByRole('button', { name: 'Put 6 back' }).click();
   await expect.poll(() => jobs.length).toBe(0);
   await expect(tags(page).first()).toBeVisible();
@@ -130,7 +140,7 @@ test('two phones take the same section: the second is told who has it and offere
   expect(jobs[0]!.who).toEqual(['kai', null]);
 });
 
-test('asked whether to publish without Kai: once Kai finishes, the question gives way to the Publish button', async ({ page }) => {
+test('Publish waits for Kai: grey and says Kai has 2 left, then goes up once Kai finishes', async ({ page }) => {
   const opts: Parameters<typeof serve>[1] = {};
   const jobs = await serve(page, opts);
   await strip(page);
@@ -141,14 +151,14 @@ test('asked whether to publish without Kai: once Kai finishes, the question give
     j!.version++;
   };
   await expect(line(page)).toHaveText('Stripped 6, 4 of 6 set', { timeout: 15_000 });
-  await page.getByRole('button', { name: 'Publish 4 boulders' }).click();
-  await expect(page.getByText('Kai still has 2 to set')).toBeVisible();
+  await page.getByRole('button', { name: 'Publish 6 boulders' }).click();
+  await expect(page.getByText('Not finished: Kai has 2 left')).toBeVisible();
+  expect(jobs[0]!.state).toBe('open');
   opts.crew = ([j]) => {
     j!.spots = j!.spots.map((s) => ({ ...s, grade: 3, colorId: 'co-red' }));
     j!.version++;
   };
-  await expect(page.getByRole('button', { name: 'Publish 6 boulders' })).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText('to set')).toHaveCount(0);
+  await expect(line(page)).toHaveText('Stripped 6, 6 of 6 set', { timeout: 15_000 });
   expect(jobs[0]!.state).toBe('open');
   await page.getByRole('button', { name: 'Publish 6 boulders' }).click();
   await expect(line(page)).toHaveText('6 boulders up');
