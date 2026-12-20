@@ -107,6 +107,13 @@ describe('reset', () => {
     expect(f.db.prepare('select date_set from setter_climbs where set_id = ?').all(s.id)).toEqual([{ date_set: NOW }]);
   });
 
+  it('refuses a set date years away from today', async () => {
+    for (const setDate of [9e15, -9e15, Date.now() + 20 * 365 * 86_400_000]) {
+      const res = await f.call('POST', '/api/setter/walls/w1/sets', { name: 'Far', setDate, distribution: [{ colorId: purple, counts: { '3': 1 } }], setNow: false }, cookie);
+      expect([res.status, await res.json()]).toEqual([400, { error: 'invalid', field: 'setDate' }]);
+    }
+  });
+
   it('refuses a gym still run by Plastic', async () => {
     f.db.exec('update setter_gyms set run_by_vekt = 0');
     expect((await reset(false)).status).toBe(409);

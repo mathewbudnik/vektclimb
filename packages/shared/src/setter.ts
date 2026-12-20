@@ -184,9 +184,12 @@ export const DistributionSchema = z
   .max(20);
 export type Distribution = z.infer<typeof DistributionSchema>;
 
+const FIVE_YEARS_MS = 5 * 365 * 86_400_000;
+
 export const NewSetSchema = z.object({
   name: z.string().trim().min(1).max(60),
-  setDate: z.number().int(),
+  // a date no calendar has, or years off, breaks every screen that shows the wall
+  setDate: z.number().int().refine((ms) => Math.abs(ms - Date.now()) <= FIVE_YEARS_MS),
   notes: z.string().max(500).nullable().default(null),
   distribution: DistributionSchema,
   setNow: z.boolean(),
