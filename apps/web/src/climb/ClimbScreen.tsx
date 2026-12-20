@@ -39,8 +39,6 @@ import { sendFailed } from './sendResult';
 import { ListsGate } from '../lists/AddToList';
 import { useMe } from '../session';
 import { MissingClimbLink } from '../missing/MissingClimbLink';
-import { AnimatePresence } from 'motion/react';
-import { GlassMenu, boxOf } from '../design/GlassMenu';
 import { Sheet } from '../safety/PersonMenu';
 import { ReportSheet } from '../safety/ReportSheet';
 import { useNameFor } from '../safety/useNameFor';
@@ -163,7 +161,7 @@ function Actions({ c, gym, youSent, setDate, live }: { c: Facts; gym: GymSlug; y
   const [result, setResult] = useState<LogResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [sheet, setSheet] = useState(false);
-  const [more, setMore] = useState<HTMLElement | null>(null);
+  const [more, setMore] = useState(false);
   const [tagRun, setTagRun] = useState<TickRun | null>(null);
   // Today's goals already met when Done was tapped, so the line after it names only what this send met.
   const [goalsBefore, setGoalsBefore] = useState<ReadonlySet<string> | null>(null);
@@ -274,7 +272,7 @@ function Actions({ c, gym, youSent, setDate, live }: { c: Facts; gym: GymSlug; y
         >
           Try
         </button>
-        <button type="button" data-climb-more aria-label="More" aria-haspopup="menu" onClick={(e) => setMore(e.currentTarget)} className="vekt-chip size-12 shrink-0 justify-center px-0">
+        <button type="button" data-climb-more aria-label="More" onClick={() => setMore(true)} className="vekt-chip size-12 shrink-0 justify-center px-0">
           <RemixIcon name="moreVertical" className="size-5" />
         </button>
       </div>
@@ -321,30 +319,37 @@ function Actions({ c, gym, youSent, setDate, live }: { c: Facts; gym: GymSlug; y
           onCancel={() => setSheet(false)}
         />
       )}
-      <AnimatePresence>
-        {more && (
-          <GlassMenu
-            from={boxOf(more)}
-            align="right"
-            label={name}
-            groups={[
-              [
-                { id: 'project', label: state?.project ? 'Remove from projects' : 'Add to projects', icon: 'bookmark' },
-                ...(tries > 0 ? [{ id: 'undo', label: 'Take back a try', icon: 'arrowGoBack' as const }] : []),
-              ],
-            ]}
-            onPick={(id) => {
-              setMore(null);
-              if (id === 'project') toggleProject.mutate({ climbId: c.id, on: !(state?.project ?? false) });
-              else addTry.mutate({ climbId: c.id, delta: -1 }, { onSettled: refresh });
-            }}
-            onClose={() => {
-              setMore(null);
-              more.focus();
-            }}
-          />
-        )}
-      </AnimatePresence>
+      {more && (
+        <Sheet title={name} onClose={() => setMore(false)}>
+          <div className="flex flex-col">
+            <button
+              type="button"
+              data-project
+              aria-pressed={state?.project ?? false}
+              onClick={() => {
+                toggleProject.mutate({ climbId: c.id, on: !(state?.project ?? false) });
+                setMore(false);
+              }}
+              className="vekt-press min-h-12 text-left text-[16px]"
+            >
+              {state?.project ? 'Remove from projects' : 'Add to projects'}
+            </button>
+            {tries > 0 && (
+              <button
+                type="button"
+                data-try-undo
+                onClick={() => {
+                  addTry.mutate({ climbId: c.id, delta: -1 }, { onSettled: refresh });
+                  setMore(false);
+                }}
+                className="vekt-press min-h-12 border-t border-hair text-left text-[16px]"
+              >
+                Take back a try
+              </button>
+            )}
+          </div>
+        </Sheet>
+      )}
       {tagRun && <TagOnly key={tagRun.id} run={tagRun} userId={userId} tagsOnly onDone={() => setTagRun(null)} />}
     </div>
   );

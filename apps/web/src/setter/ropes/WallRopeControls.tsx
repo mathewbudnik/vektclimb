@@ -3,6 +3,7 @@
 // with the lead / top-rope filter, and can strip by anchor. At a boulder-only gym it renders nothing.
 import { useState } from 'react';
 import { anchorLayout, defaultPlaces, gradeLabelOf, gymInfo, isGymSlug, ROPE_LIMIT_WEEKS, ROPE_TARGET_WEEKS, type SetterRole, type SetterSet, type SetterWall, type WallKind } from '@vekt/shared';
+import { BottomAction } from '../../design/foot';
 import { useSetterGym } from '../api';
 import { saveRopeRotation, saveWallRope, useSetterRopes } from '../apiRopes';
 import { caption, chip, input } from '../fields';
@@ -121,11 +122,11 @@ function RopeSettings({ slug, wall, kind, start, end, places, staleWeeksRope, li
         </>
       )}
       {error && <p className="text-[15px] text-ink-vermilion-text" role="alert">{error}</p>}
-      <div className="flex gap-2">
-        <Btn kind="fill" className="flex-1" disabled={busy || (k === 'rope' && (!range || !turnoverOk))} onClick={() => void save()}>
+      <BottomAction>
+        <Btn kind="fill" className="w-full" disabled={busy || (k === 'rope' && (!range || !turnoverOk))} onClick={() => void save()}>
           Save
         </Btn>
-      </div>
+      </BottomAction>
     </Sheet>
   );
 }
