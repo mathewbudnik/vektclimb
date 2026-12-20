@@ -13,7 +13,7 @@ import { wallLabel } from './apiAdmin';
 import { gradeLabel } from './grades';
 import { useWallKind } from './apiRopes';
 import { useGymTags } from './apiTags';
-import { BottomAction } from './frame';
+import { BottomAction } from '../design/foot';
 import { Note, SetterShell, primary, secondary } from './SetterShell';
 import { ClimbRows, ClimbTop } from './climb/ClimbRows';
 import { zoneAccent } from './WallView3D';

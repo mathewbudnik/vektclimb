@@ -68,7 +68,7 @@ beforeEach(() => vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { s
 describe('add a climb: Select colour & grade', () => {
   it('shows colour circles with UD first, then grades with V? first, then OK', () => {
     const page = html(<AddClimbDialog slug="sst" wallId="w" setId="s1" onDone={() => undefined} onClose={() => undefined} />);
-    expect(page).toContain('Select colour &amp; grade');
+    expect(page).toContain('Select color &amp; grade');
     const circles = [...page.matchAll(/aria-label="(Undecided|Red|Black|Yellow)"/g)].map((m) => m[1]);
     expect(circles).toEqual(['Undecided', 'Red', 'Black', 'Yellow']);
     const grades = page.indexOf('>V?<');

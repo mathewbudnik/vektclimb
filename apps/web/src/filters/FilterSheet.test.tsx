@@ -18,7 +18,7 @@ describe('FilterSheet', () => {
     const html = sheet();
     expect(html).toContain('role="dialog"');
     expect(html).toContain('aria-modal="true"');
-    const at = ['Filters', 'Grade', 'Colour', 'Show', 'Order on a wall'].map((t) => html.indexOf(t));
+    const at = ['Filters', 'Grade', 'Color', 'Show', 'Order on a wall'].map((t) => html.indexOf(t));
     expect(at.every((n) => n >= 0)).toBe(true);
     expect([...at].sort((x, y) => x - y)).toEqual(at);
     expect(html).toContain('Left to right');

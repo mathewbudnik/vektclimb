@@ -8,7 +8,7 @@ import { call, useRefreshSetter, useSetterDay, useSetterDue, useSetterGym, useTa
 import { kindOf, useSetterRopes } from './apiRopes';
 import { gradeLabel as gradeLabelBy } from './grades';
 import { Btn, Field, Rows, StepButton, caption, input, sectionTitle, switchInput } from './fields';
-import { BottomAction } from './frame';
+import { BottomAction } from '../design/foot';
 import { Note, SetterShell } from './SetterShell';
 import { Sheet } from './Sheet';
 import { GymCurve } from './GymCurve';

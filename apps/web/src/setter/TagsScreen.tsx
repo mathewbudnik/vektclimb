@@ -7,7 +7,8 @@ import { TAG_COLORS, TAG_ICONS, TAG_TYPES, TAG_TYPE_NAMES, type GymTagBody, type
 import { RemixIcon } from '../design/remixIcons';
 import { SetterError, call, useSetterGym } from './api';
 import { Btn, Rows, caption, input, rowLight, select } from './fields';
-import { AddButton, BottomAction } from './frame';
+import { BottomAction } from '../design/foot';
+import { AddButton } from './frame';
 import { Note, SetterShell } from './SetterShell';
 import { Sheet } from './Sheet';
 import { useGymTags } from './apiTags';

@@ -2,12 +2,13 @@
 // It is never offered on yourself, your own crew or an FA you named, nor on an "A climber" stranger:
 // there's nobody nameable there to act on. Nothing here tells the other person anything.
 import { useQueryClient } from '@tanstack/react-query';
-import { motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { BlockForm } from '../climbsheet/forms';
 import { CREW_KEY, useCrew } from '../crew/useCrew';
 import { HOUSE_CURVE } from '../design/curves';
+import { GlassMenu, boxOf } from '../design/GlassMenu';
 import { RemixIcon } from '../design/remixIcons';
 import { INBOX_KEY } from '../inbox/useInbox';
 import { mapFirstOn } from '../map/mapFirst';
@@ -56,6 +57,10 @@ export function ReportMenu({ target, name, className }: { target: { type: 'crew'
 type MenuProps = { offered: boolean; target: Target; name: string; reported: boolean; className?: string; onChanged?: () => void; labels?: Labels };
 
 function Menu({ offered, target, name, reported, className = '', onChanged, labels }: MenuProps) {
+  // Map-first: the ⋮ is the kit's small pop-up, and a sheet comes up only for the step picked (owner 2026-12-20).
+  const [glass] = useState(mapFirstOn);
+  const [at, setAt] = useState<HTMLElement | null>(null);
+  const [step, setStep] = useState<Step>('menu');
   // The name at the moment of opening: a report turns it to "A climber" while the sheet is still up.
   const [openAs, setOpenAs] = useState<string | null>(null);
   if (!offered && openAs === null) return null;
@@ -65,29 +70,56 @@ function Menu({ offered, target, name, reported, className = '', onChanged, labe
         <button
           type="button"
           aria-label={`More for ${name}`}
-          aria-haspopup="dialog"
+          aria-haspopup={glass ? 'menu' : 'dialog'}
           data-person-menu
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation();
-            setOpenAs(name);
+            if (glass) setAt(e.currentTarget);
+            else setOpenAs(name);
           }}
           className={`vekt-press grid size-11 shrink-0 place-items-center text-fg-muted ${className}`}
         >
           <RemixIcon name="dotsThree" className="size-5" />
         </button>
       )}
-      {openAs !== null && <ActionSheet target={target} name={openAs} reported={reported} onChanged={onChanged} labels={labels} onClose={() => setOpenAs(null)} />}
+      <AnimatePresence>
+        {at && (
+          <GlassMenu
+            from={boxOf(at)}
+            align="right"
+            label={name}
+            width={220}
+            groups={[
+              [
+                reported ? { id: 'reported', label: 'Reported', icon: 'check' } : { id: 'report', label: labels?.report ?? 'Report', icon: 'flag' },
+                ...(target.type === 'player' ? [{ id: 'block', label: 'Block', icon: 'forbid' as const }] : []),
+              ],
+            ]}
+            onPick={(id) => {
+              setAt(null);
+              if (id === 'reported') return;
+              setStep(id as Step);
+              setOpenAs(name);
+            }}
+            onClose={() => {
+              setAt(null);
+              at.focus();
+            }}
+          />
+        )}
+      </AnimatePresence>
+      {openAs !== null && <ActionSheet start={step} target={target} name={openAs} reported={reported} onChanged={onChanged} labels={labels} onClose={() => setOpenAs(null)} />}
     </>
   );
 }
 
 type Step = 'menu' | 'report' | 'block';
 
-type SheetProps = { target: Target; name: string; reported: boolean; onClose: () => void; onChanged?: () => void; labels?: Labels };
+type SheetProps = { start: Step; target: Target; name: string; reported: boolean; onClose: () => void; onChanged?: () => void; labels?: Labels };
 
-function ActionSheet({ target, name, reported, onClose, onChanged, labels }: SheetProps) {
-  const [step, setStep] = useState<Step>('menu');
+function ActionSheet({ start, target, name, reported, onClose, onChanged, labels }: SheetProps) {
+  const [step, setStep] = useState<Step>(start);
   const player = target.type === 'player';
 
   const title = step === 'block' ? `Block ${name}?` : step === 'report' ? `Report ${name}` : name;
@@ -211,9 +243,9 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
         aria-labelledby={titleId}
         data-person-sheet
         {...motionProps}
-        className="fixed inset-x-0 bottom-0 z-50 flex max-h-[85%] flex-col overflow-y-auto border-t border-hair-strong bg-tile px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] lg:inset-y-0 lg:right-0 lg:left-auto lg:max-h-none lg:w-[440px] lg:border-t-0 lg:border-l lg:px-6 lg:pt-6"
+        className="fixed inset-x-0 bottom-0 z-50 flex max-h-[85%] flex-col overflow-y-auto rounded-t-[34px] border-t border-hair-strong bg-tile px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] lg:inset-y-0 lg:right-0 lg:left-auto lg:max-h-none lg:w-[440px] lg:rounded-none lg:border-t-0 lg:border-l lg:px-6 lg:pt-6"
       >
-        <header className="flex items-start justify-between gap-3 pb-3">
+        <header className="flex items-center justify-between gap-3 pb-3 pl-1">
           <h2 ref={heading} id={titleId} tabIndex={-1} className="type-title min-w-0 break-words outline-none">
             {title}
           </h2>

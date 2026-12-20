@@ -25,7 +25,7 @@ import { climbName, gradeLabel, nClimbs } from './grades';
 import { useWallKind } from './apiRopes';
 import { useGymTags } from './apiTags';
 import { useMediaEnabled, useSetMedia } from './apiMedia';
-import { BottomAction } from './frame';
+import { BottomAction } from '../design/foot';
 import { Note, SetterShell, primary, secondary } from './SetterShell';
 import { TagSheet } from './TagSheet';
 import { ClimbCard } from './ClimbCard';
@@ -331,7 +331,7 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
   const pick = (id: MenuId) => {
     setMenuAt(null);
     if (id === 'delete') setDeleting(true);
-    else if (id === 'print') void navigate({ to: '/setter/$gym/cards', params: { gym: slug } });
+    else if (id === 'print') void navigate({ to: '/setter/$gym/cards', params: { gym: slug }, state: { from: `/setter/${slug}/wall/${wallId}` } });
     else if (id === 'stripColours') setStripBy({ by: 'colour', picked: [] });
     else if (id === 'stripTags') setStripBy({ by: 'tag', picked: [] });
     else if (id === 'reset') void navigate({ to: '/setter/$gym/wall/$wall/reset', params: { gym: slug, wall: wallId } });

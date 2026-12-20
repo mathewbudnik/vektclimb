@@ -23,7 +23,7 @@
 //                    `accent` tints the grabber (a wall's colour). DOM: data-sheet={name}, data-detent, data-sheet-handle,
 //                    data-sheet-body (the scroller).
 //   SheetHeadButton  { name, icon: RemixName, label, onTap?(el), onHold?(el), forced?: 'down' }
-//                    A 34 px round glass button for a sheet's header (close, more). `forced` keeps it lit while its menu is open.
+//                    A 44 px round glass button for a sheet's header (close, more). `forced` keeps it lit while its menu is open.
 //   SheetRows        { children, className? }  A rounded group of rows with hairlines between (one group per topic).
 //                    `className` is added after the group's own classes. Tailwind orders utilities by property and
 //                    value, not by class order, so to undo the group's mx-4 / mt-5 use the important form (mx-0!).
@@ -66,13 +66,14 @@
 //   RATING_MIN       3
 //
 // Type (styles/tokens.css, all Bricolage Grotesque):
-//   .type-title    28/1.12, 800, -0.015em   sheet and screen titles
+//   .type-title    22/1.15, 800, -0.015em   sheet and screen titles
 //   .type-number   44/1, 800, -0.03em, tabular   big numbers
 //   .type-body     16/1.375, 400            rows, paragraphs
 //   .type-label    13/1.25, 600             tile and button labels
 //   .type-caption  12/1.3, 400              stat keys, small notes
 import { useMotionValue, usePresence, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { FootContext } from './foot';
 import { haptics } from './haptics';
 import { pressedAttr, usePress } from './press';
 import { holdLook } from '../map/holdLook';
@@ -230,6 +231,7 @@ export function GlassSheet({ name, detent, setDetent, onClose, header, accent, c
     },
   };
   const ctx = useMemo(() => ({ inSheet: true, close: onClose }), [onClose]);
+  const [foot, setFoot] = useState<HTMLElement | null>(null);
   return (
     <SheetContext.Provider value={ctx}>
       <section
@@ -246,8 +248,12 @@ export function GlassSheet({ name, detent, setDetent, onClose, header, accent, c
           {header}
         </div>
         <div ref={body} data-sheet-body className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain pb-10">
-          <SheetLanded.Provider value={landed}>{children}</SheetLanded.Provider>
+          <FootContext.Provider value={foot}>
+            <SheetLanded.Provider value={landed}>{children}</SheetLanded.Provider>
+          </FootContext.Provider>
         </div>
+        {/* The main button (design/foot.tsx). Below full height it is lifted by what hangs under the screen's edge. */}
+        <div ref={setFoot} data-sheet-action style={{ marginBottom: target }} className="shrink-0 border-t border-white/[0.08] px-5 pt-3 pb-[max(14px,env(safe-area-inset-bottom))] empty:hidden" />
       </section>
     </SheetContext.Provider>
   );
@@ -256,8 +262,8 @@ export function GlassSheet({ name, detent, setDetent, onClose, header, accent, c
 /** A round glass button in a sheet header (Apple's share / close). */
 export function SheetHeadButton({ name, icon, onTap, onHold, label, forced }: { name: string; icon: RemixName; onTap?: (el: HTMLElement) => void; onHold?: (el: HTMLElement) => void; label: string; forced?: 'down' }) {
   return (
-    <GlassTile name={name} label={label} onTap={onTap} onHold={onHold} forced={forced} className="grid size-[34px] place-items-center rounded-full">
-      <RemixIcon name={icon} className="size-[18px] text-[#D9D8DE]" />
+    <GlassTile name={name} label={label} onTap={onTap} onHold={onHold} forced={forced} className="grid size-11 place-items-center rounded-full">
+      <RemixIcon name={icon} className="size-5 text-[#D9D8DE]" />
     </GlassTile>
   );
 }

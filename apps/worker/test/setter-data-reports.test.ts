@@ -208,7 +208,7 @@ describe('exports', () => {
     expect(res.headers.get('content-type')).toContain('text/csv');
     expect(res.headers.get('content-disposition')).toMatch(/^attachment; filename="sst-setting-.+\.csv"$/);
     const lines = parseCsv(await res.text());
-    expect(lines[0]).toBe('Wall,Colour,Grade,Setters,Style,Date set,Date stripped,Status');
+    expect(lines[0]).toBe('Wall,Color,Grade,Setters,Style,Date set,Date stripped,Status');
     expect(lines).toHaveLength(3);
     expect(lines[1]).toBe(`The Arch,Red,V4,Ana,Crimp; Slab; League Boulder; Plastic tag 252,${d},${today()},Complete`);
     expect(lines[2]).toBe(`The Arch,,V?,,,${d},,Not set`);

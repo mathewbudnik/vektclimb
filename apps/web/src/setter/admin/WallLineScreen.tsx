@@ -6,7 +6,7 @@ import { clampToFrame, faceOf, moveLine, turnLine, type GymDrawing as Drawing } 
 import { SetterError, useRefreshSetter, useSetterGym } from '../api';
 import { saveWallLine, useAdminWalls, useGymDrawing } from '../apiAdmin';
 import { Btn, chip, switchInput } from '../fields';
-import { BottomAction } from '../frame';
+import { BottomAction } from '../../design/foot';
 import { Note, SetterShell } from '../SetterShell';
 import { GymDrawing } from './GymDrawing';
 

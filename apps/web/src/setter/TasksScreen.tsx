@@ -8,7 +8,8 @@ import { KEYS, SetterError, TASK_KINDS, call, myStaffId, useRefreshSetter, useSe
 import { taskDayText, taskOrder } from './calendar';
 import { RemixIcon } from '../design/remixIcons';
 import { Btn, CheckCircle, Choice, Field, Rows, caption, chipTall, input, rowLight, select } from './fields';
-import { AddButton, BottomAction } from './frame';
+import { BottomAction } from '../design/foot';
+import { AddButton } from './frame';
 import { Note, SetterShell } from './SetterShell';
 import { Sheet } from './Sheet';
 

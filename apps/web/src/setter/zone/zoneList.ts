@@ -102,7 +102,9 @@ export function menuItems(o: { runByVekt: boolean; kind: SetterSet['status']; sh
   return items;
 }
 
-/** What the ⋮ pop-up shows first, in this order (owner 2026-12-20, "A. Small pop-up"); the rest is behind More. */
+/** What is behind the ⋮ pop-up's More, in this order. */
+const REST: MenuId[] = ['stripTags', 'editSet', 'planDay', 'print', 'photoTab', 'wallTab', 'gymTab', 'settersTab', 'tagsTab', 'refresh', 'delete'];
+/** What the pop-up shows first, in this order (owner 2026-12-20, "A. Small pop-up"). */
 const MAIN: MenuId[] = ['publishFinished', 'select', 'tagMode', 'fill', 'stripColours', 'planned', 'reset'];
 /** A menu this short is shown whole. */
 const SHORT = 7;
@@ -110,7 +112,7 @@ const SHORT = 7;
 export function splitMenu(items: MenuItem[]): { main: MenuItem[]; rest: MenuItem[] } {
   if (items.length <= SHORT) return { main: items.filter((i) => i.id !== 'delete'), rest: items.filter((i) => i.id === 'delete') };
   const main = MAIN.flatMap((id) => items.filter((i) => i.id === id));
-  return { main, rest: items.filter((i) => !main.includes(i)) };
+  return { main, rest: items.filter((i) => !main.includes(i)).sort((a, b) => REST.indexOf(a.id) - REST.indexOf(b.id)) };
 }
 
 // ---- The map page (Plastic's GymMapFilterModal and the map ⋮) ----

@@ -8,7 +8,7 @@ import { HIDE_GRADES_ALWAYS, type ClimberView, type WallKind } from '@vekt/share
 import { useSetterGym } from '../api';
 import { DATA_KEYS, saveClimberView, useClimberView } from '../apiData';
 import { Btn, CheckRow, Field, Rows, caption, input, sectionTitle, switchInput } from '../fields';
-import { BottomAction } from '../frame';
+import { BottomAction } from '../../design/foot';
 import { Note, SetterShell } from '../SetterShell';
 
 type Mode = 'off' | 'days' | 'always';

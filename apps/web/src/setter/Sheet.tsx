@@ -14,7 +14,7 @@ import { Children, isValidElement, useEffect, useLayoutEffect, useRef, useState,
 import { createPortal } from 'react-dom';
 import { GlassSheet, SheetHeadButton, type Detent } from '../design/sheetKit';
 import { DETENT_FRACTION, detentOffset } from '../design/sheetDetents';
-import { FootContext } from './frame';
+import { FootContext } from '../design/foot';
 import { closeSheet, isTopSheet, openSheet } from './sheetStack';
 import './setter.css';
 
@@ -108,7 +108,7 @@ export function Sheet({ label, onClose, children, footer, header: pageHead, onRe
 
   const { title, rest } = splitTitle(children);
   const header = (
-    <div ref={head} className="flex items-start gap-3 px-5 pt-3 pb-1">
+    <div ref={head} className="flex items-center gap-3 px-5 pt-3 pb-1">
       {pages ? (
         <div className="min-w-0 flex-1">{pageHead}</div>
       ) : title ? (
@@ -118,7 +118,7 @@ export function Sheet({ label, onClose, children, footer, header: pageHead, onRe
       ) : (
         <span className="flex-1" />
       )}
-      <div className="shrink-0 pt-1">
+      <div className="shrink-0">
         <SheetHeadButton name="close" icon="close" label="Close" onTap={shut} />
       </div>
     </div>
@@ -143,7 +143,7 @@ export function Sheet({ label, onClose, children, footer, header: pageHead, onRe
         )}
         {shown && (
           <GlassSheet key="sheet" name="setter" detent={detent} setDetent={setDetent} onClose={shut} header={header}>
-            <div className={`-mb-10 flex flex-col ${detent === 'full' ? 'min-h-full' : ''}`}>
+            <div className={`-mb-10 flex flex-col ${detent === 'full' ? 'min-h-[calc(100%+2.5rem)]' : ''}`}>
               <FootContext.Provider value={footEl}>
                 <div ref={content} className={pages ? '' : 'flex flex-col gap-3 px-5 pt-2 pb-6'}>{rest}</div>
               </FootContext.Provider>

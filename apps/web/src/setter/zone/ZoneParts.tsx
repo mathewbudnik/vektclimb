@@ -235,7 +235,7 @@ export function ProgressBar({ done, total }: { done: number; total: number }) {
 
 /** Strip by colours or by tags: pick some, then strip every climb that has one. */
 export function StripSheet(p: { by: 'colour' | 'tag'; picked: string[]; onToggle: (v: string) => void; count: number; busy: boolean; onStrip: () => void; onClose: () => void; colorIds: string[]; colors: Map<string, SetterColor>; tags: string[]; gymTags: SetterTag[] }) {
-  const title = p.by === 'colour' ? 'Strip by colors' : 'Strip by tags';
+  const title = p.by === 'colour' ? 'Strip by color' : 'Strip by tag';
   return (
     <Sheet
       label={title}

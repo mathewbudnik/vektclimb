@@ -14,7 +14,8 @@ const ROLES = [
 ];
 import { SetterError, call, useRefreshSetter, useSetterGym, useSetterMe } from './api';
 import { changeRole } from './apiAdmin';
-import { AddButton, BottomAction } from './frame';
+import { BottomAction } from '../design/foot';
+import { AddButton } from './frame';
 import { Note, SetterShell } from './SetterShell';
 
 /** One person's sheet: their role, and Remove behind a confirm (nobody removes themselves). */

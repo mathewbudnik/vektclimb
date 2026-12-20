@@ -108,7 +108,7 @@ describe('planDay refuses rather than guesses', () => {
   it('lists unmatched colours and grades as not sent', () => {
     const p = plans[0]!;
     expect(p.skipped).toEqual([
-      { setterClimbId: 'a', reason: 'colour Teal has no Plastic colour' },
+      { setterClimbId: 'a', reason: 'color Teal has no Plastic color' },
       { setterClimbId: 'b', reason: 'no grade' },
       { setterClimbId: 'c', reason: 'grade V17 is not a Plastic grade' },
     ]);

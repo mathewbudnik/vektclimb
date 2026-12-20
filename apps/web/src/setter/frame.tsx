@@ -1,23 +1,9 @@
-// What a screen puts outside its own content, filled from inside it: the main button pinned at the foot of the screen or
-// sheet (BottomAction), and, for the Settings pages, the sheet they sit in (SettingsFrame.tsx).
+// What a setter screen puts outside its own content, filled from inside it: a button beside its title, and, for the
+// Settings pages, the sheet they sit in (SettingsFrame.tsx). The main button at the foot is design/foot.tsx.
 import { createContext, useContext, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { GlassButton } from '../design/GlassButton';
 import { RemixIcon } from '../design/remixIcons';
-
-/** The foot of the screen or sheet around this one. Undefined outside both; null until it is drawn. */
-export const FootContext = createContext<HTMLElement | null | undefined>(undefined);
-
-/**
- * The one main button (Save, Add, Strip), full width at the foot of its screen or sheet and always in the same place
- * (owner 2026-12-20). A submit button names its form (`form={id}`): it is drawn outside it. Outside a frame (a test's
- * render) it stays where it is written.
- */
-export function BottomAction({ children }: { children: ReactNode }) {
-  const foot = useContext(FootContext);
-  if (foot === undefined) return <>{children}</>;
-  return foot ? createPortal(children, foot) : null;
-}
 
 /** The place beside the screen's title for a round button its content fills (a list's + lives with the list's state). */
 export const HeadContext = createContext<HTMLElement | null | undefined>(undefined);

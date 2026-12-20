@@ -33,7 +33,7 @@ describe('wall section lines', () => {
     expect([c.loadingLists, c.listsLoadError, c.tryAgain]).toEqual(['Loading lists', "Couldn't load lists.", 'Try again']);
   });
   it('has the exact words for the new list form', () => {
-    expect([c.listNameLabel, c.descriptionLabel, c.colourLegend, c.makeList, c.cancel]).toEqual(['List name', 'Description (optional)', 'Colour', 'Make list', 'Cancel']);
+    expect([c.listNameLabel, c.descriptionLabel, c.colourLegend, c.makeList, c.cancel]).toEqual(['List name', 'Description (optional)', 'Color', 'Make list', 'Cancel']);
   });
 });
 

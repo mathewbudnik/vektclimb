@@ -7,7 +7,7 @@ import { AddClimbDialog } from '../AddClimbDialog';
 import { shownSetName } from '../assignment';
 import { dayOfMs } from '../calendar';
 import { SetterError, useSetterGym } from '../api';
-import { deleteSet, wallLabel } from '../apiAdmin';
+import { deleteSet } from '../apiAdmin';
 import { Btn, Field, input } from '../fields';
 import { AddButton } from '../frame';
 import { nClimbs } from '../grades';

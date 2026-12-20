@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { SetterError, useRefreshSetter, useSetterGym } from '../api';
 import { createWall, useGymDrawing } from '../apiAdmin';
 import { Btn, Field, caption, input } from '../fields';
-import { BottomAction } from '../frame';
+import { BottomAction } from '../../design/foot';
 import { Note, SetterShell } from '../SetterShell';
 import { GymDrawing } from './GymDrawing';
 

@@ -1,7 +1,7 @@
 // /setter/$gym/cards?wall=&set=: print climb tags for a wall's current or planned set. Pick the climbs (all by default),
 // what the tags show (the gym's saved choice) and a layout, look at the A4 or Letter sheets, then print through the
 // browser. The tag itself is described in tagLayout.ts.
-import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { useNavigate, useParams, useRouterState, useSearch } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import qrcode from 'qrcode-generator';
 import { useEffect, useMemo, useState } from 'react';
@@ -202,7 +202,7 @@ function Chooser({ slug, wallId, which }: { slug: string; wallId: string; which:
             className={chipTall}
             aria-pressed={which === w}
             disabled={!has[w]}
-            onClick={() => void navigate({ to: '/setter/$gym/cards', params: { gym: slug }, search: { wall: wallId, set: w }, replace: true })}
+            onClick={() => void navigate({ to: '/setter/$gym/cards', params: { gym: slug }, search: { wall: wallId, set: w }, replace: true, state: true })}
           >
             <span>
               {w === 'current' ? 'Up now' : 'Planned'}
@@ -297,13 +297,14 @@ export function CardsScreen() {
   const search = useSearch({ strict: false }) as Search;
   const navigate = useNavigate();
   const gym = useSetterGym(slug);
+  const from = useRouterState({ select: (s) => s.location.state.from });
   const title = 'Cards';
   if (gym.isPending) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
   if (!gym.data) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
   const shell = { slug: gym.data.slug, name: gym.data.name, role: gym.data.role };
   const wallId = search.wall && gym.data.walls.some((w) => w.id === search.wall) ? search.wall : '';
   return (
-    <SetterShell gym={shell} title={title}>
+    <SetterShell gym={shell} title={title} back={{ to: from ?? `/setter/${slug}/manage`, label: from ? 'Back to the wall' : 'Back to Settings' }}>
       <div className="flex min-w-0 flex-col gap-5 px-4 py-5 lg:max-w-[1100px] lg:px-8">
         <p className="text-[15px] text-fg-muted">Print the tags that go up beside each climb.</p>
         <label className={`flex flex-col gap-1.5 ${caption} sm:max-w-md`}>
@@ -311,7 +312,7 @@ export function CardsScreen() {
           <select
             className={select}
             value={wallId}
-            onChange={(e) => void navigate({ to: '/setter/$gym/cards', params: { gym: slug }, search: e.target.value ? { wall: e.target.value, set: search.set } : {}, replace: true })}
+            onChange={(e) => void navigate({ to: '/setter/$gym/cards', params: { gym: slug }, search: e.target.value ? { wall: e.target.value, set: search.set } : {}, replace: true, state: true })}
           >
             <option value="">Pick a wall</option>
             {gym.data.walls.map((w) => (

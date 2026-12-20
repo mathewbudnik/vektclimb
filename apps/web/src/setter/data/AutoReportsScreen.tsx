@@ -7,7 +7,6 @@ import { useState, type ReactNode } from 'react';
 import { rangeLabel, type AutoReportConfig, type Contact, type NewAutoReport, type ReportPeriod, type ReportRun } from '@vekt/shared';
 import { SetterError, useSetterGym } from '../api';
 import { DATA_KEYS, addAutoReport, makeReportNow, removeAutoReport, saveAutoReport, useAutoReports, useContacts, useRunHtml } from '../apiData';
-import { RemixIcon } from '../../design/remixIcons';
 import { SheetRow } from '../../design/sheetKit';
 import { Btn, CheckBox, Field, Rows, Segmented, caption, glassLink, input } from '../fields';
 import { AddButton, HeadAction } from '../frame';

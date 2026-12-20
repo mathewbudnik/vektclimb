@@ -84,7 +84,7 @@ function MainHeader({ grade, name, sub, more, onClose }: { grade: string; name: 
         </h1>
         <p className="mt-1 min-h-[1lh] text-[15px] text-fg-muted">{sub}</p>
       </div>
-      <div className="flex gap-2 pt-1">
+      <div className="flex gap-2">
         {more}
         <SheetHeadButton name="close" icon="close" label="Close" onTap={onClose} />
       </div>

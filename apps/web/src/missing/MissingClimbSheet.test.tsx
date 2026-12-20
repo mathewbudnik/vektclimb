@@ -31,7 +31,7 @@ describe('MissingClimbSheet markup', () => {
   it('has the labelled note field, the counter and Send', () => {
     const out = html();
     expect(out).toContain('Note (optional)');
-    expect(out).toContain('Colour, grade, where on the wall');
+    expect(out).toContain('Color, grade, where on the wall');
     expect(out).toContain('maxLength="200"');
     expect(out).toContain('rows="3"');
     expect(out).toContain('0/200');

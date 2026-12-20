@@ -63,7 +63,7 @@ describe('the charts', () => {
   it('the grade chart names each grade with its count and paints a block per colour', () => {
     const [s] = gymStats(floorOf(fw('a', [['red', 2], ['duo', 2], [null, null]])), COLORS, boulder);
     const html = renderToStaticMarkup(<GradeChart bars={s!.bars} kind="boulder" />);
-    expect(html).toContain('Climbs per grade, split by hold colour: V2 2, V? 1');
+    expect(html).toContain('Climbs per grade, split by hold color: V2 2, V? 1');
     expect(html).toContain('title="V2 Red: 1"');
     expect(html).toContain('linear-gradient(135deg, #ff66aa 50%, #ffffff 50%)');
     expect(html).toContain('data-colour="other"');

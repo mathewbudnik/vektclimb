@@ -33,7 +33,7 @@ describe('a tag', () => {
     const html = renderToStaticMarkup(<Tag t={tagContent(climb(), ctx, DEFAULT_TAG_SETTINGS)} layout="wide" />);
     expect(html).toContain('V4');
     expect(html).toContain('Comp Wall 15');
-    expect(html).toContain('>Red</span>'); // the colour's name, written on the band
+    expect(html).toContain('>Red</span>'); // the color's name, written on the band
     expect(html).toContain('background:#e11d48');
     expect(html).toContain('<svg viewBox');
     expect(html).not.toContain('Ana');
@@ -57,7 +57,7 @@ describe('a tag', () => {
 
   it('prints V? and "No colour" with a white band for a climb without them, and splits a two-colour band', () => {
     const t = tagContent(climb({ grade: null, colorId: null }), ctx, DEFAULT_TAG_SETTINGS);
-    expect([t.grade, t.colorName, t.hex]).toEqual(['V?', 'No colour', null]);
+    expect([t.grade, t.colorName, t.hex]).toEqual(['V?', 'No color', null]);
     const two = tagContent(climb(), { ...ctx, colors: [{ ...red, hex2: '#111111' }] }, DEFAULT_TAG_SETTINGS);
     expect(renderToStaticMarkup(<Tag t={two} layout="small" />)).toContain('linear-gradient(90deg, #e11d48 50%, #111111 50%)');
   });

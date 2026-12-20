@@ -440,7 +440,7 @@ export function ReportsScreen() {
   if (!gym.data) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
   const shell = { slug: gym.data.slug, name: gym.data.name, role: gym.data.role };
   return (
-    <SetterShell gym={shell} title={title}>
+    <SetterShell gym={shell} title={title} back={{ to: `/setter/${slug}`, label: 'Back to the gym' }}>
       <div className="flex min-w-0 flex-col gap-5 px-4 py-5 lg:max-w-[1100px] lg:px-8">
         <nav className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-wrap lg:px-0" aria-label="Reports">
           {tabs.map((t) => (

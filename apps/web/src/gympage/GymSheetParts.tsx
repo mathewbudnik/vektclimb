@@ -61,12 +61,12 @@ export function GymSheetHeader({ slug, onClose, title, now = Date.now() }: { slu
   const hours = page.data?.hours ?? null;
   const line = hours ? openLine(hours, now) : '';
   return (
-    <div className="flex items-start gap-3 px-5 pt-3 pb-1">
+    <div className="flex items-center gap-3 px-5 pt-3 pb-1">
       <div className="min-w-0 flex-1">
         <h2 className="type-title truncate">{title ?? (isGymSlug(slug) ? gymInfo(slug).name : 'Gym')}</h2>
         {line && <p data-open-line className="mt-1 text-[15px] text-fg-muted">{line}</p>}
       </div>
-      <div className="flex gap-2 pt-1">
+      <div className="flex gap-2">
         <SheetHeadButton name="close" icon="close" label="Close" onTap={onClose} />
       </div>
     </div>

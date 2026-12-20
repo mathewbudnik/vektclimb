@@ -7,6 +7,7 @@ import { csvHref } from '../apiData';
 import { Rows, caption, fillLink, input, rowLight, sectionTitle } from '../fields';
 import { rangeOf } from '../reports';
 import { RemixIcon } from '../../design/remixIcons';
+import { BottomAction } from '../../design/foot';
 import { Note, SetterShell } from '../SetterShell';
 
 const link = 'vekt-glass-row flex min-h-14 items-center justify-between gap-3 px-4 text-[16px]';
@@ -40,9 +41,11 @@ function Body({ slug, today }: { slug: string; today: string }) {
           </label>
         </div>
         {valid ? (
-          <a className={`${fillLink} self-start`} href={csvHref(slug, 'setting.csv', range)} download>
-            Download setting data
-          </a>
+          <BottomAction>
+            <a className={`${fillLink} w-full justify-center`} href={csvHref(slug, 'setting.csv', range)} download>
+              Download setting data
+            </a>
+          </BottomAction>
         ) : (
           <p className="text-[15px] text-ink-vermilion-text" role="alert">Pick a range of 1 to {MAX_DAYS} days, with From before To.</p>
         )}

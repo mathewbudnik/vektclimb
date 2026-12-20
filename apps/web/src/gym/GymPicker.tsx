@@ -47,7 +47,7 @@ export function GymSwitchTitle({ slug }: { slug: GymSlug }) {
         aria-haspopup="dialog"
         data-gym-switch
         onClick={() => button.current && setFrom(boxOf(button.current))}
-        className="type-title inline-flex max-w-full cursor-pointer items-center gap-1 text-left select-none [-webkit-tap-highlight-color:transparent]"
+        className="type-title inline-flex max-w-full cursor-pointer font-extrabold! items-center gap-1 text-left select-none [-webkit-tap-highlight-color:transparent]"
       >
         <span className="truncate">{name}</span>
         <RemixIcon name="caretDown" className="size-5 shrink-0 text-fg-muted" />

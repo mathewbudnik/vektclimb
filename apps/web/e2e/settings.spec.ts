@@ -157,7 +157,7 @@ test.describe('Appearance', () => {
     });
     await mockProfile(page, ME);
     await page.goto('/settings');
-    const accents = page.getByRole('radiogroup', { name: 'Accent colour (beta)' });
+    const accents = page.getByRole('radiogroup', { name: 'Accent color (beta)' });
     await expect(accents.getByRole('radio')).toHaveCount(3);
     for (const radio of await accents.getByRole('radio').all()) {
       expect((await radio.boundingBox())?.height).toBeGreaterThanOrEqual(44);

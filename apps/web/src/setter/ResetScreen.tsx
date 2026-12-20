@@ -13,7 +13,7 @@ import type { GradeBar, KindStats } from './overview/stats';
 import { GradeChart } from './overview/StatsCharts';
 import { countsOf, totalOf, toDistribution, type Counts } from './plan';
 import { perGrade, pourColour, pourInto, projectReset, targetLines } from './resetStats';
-import { BottomAction } from './frame';
+import { BottomAction } from '../design/foot';
 import { Note, SetterShell } from './SetterShell';
 import { expectedOf, targetsFor } from './targets';
 

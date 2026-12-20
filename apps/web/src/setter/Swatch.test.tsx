@@ -41,7 +41,7 @@ describe('GradeDot', () => {
   });
   it('names the colour for a screen reader, since the circle is the only place it shows', () => {
     expect(html(<GradeDot color={paint('Orange', ORANGE)} grade={5} />)).toContain('Orange V5');
-    expect(html(<GradeDot color={undefined} grade={null} />)).toContain('No colour V?');
+    expect(html(<GradeDot color={undefined} grade={null} />)).toContain('No color V?');
   });
   it('a route reads short so it fits: 5.10a is 10a', () => {
     const rope = html(<GradeDot color={paint('Blue', BLUE)} grade={7} kind="rope" />);

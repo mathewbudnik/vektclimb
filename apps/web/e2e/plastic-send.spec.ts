@@ -23,7 +23,7 @@ function serve(page: Page, start: Record<string, unknown> | null = null) {
     enabled: true,
     runByVekt: true,
     walls: [
-      wall({ vektWallId: 'sst-w4494', wallName: 'Hummingbird 8', plasticWallName: 'Zone 8', liveWallSetId: '71810', climbs, sent, skipped: [{ text: 'Orange V2', reason: 'not taken yet (no spot, no setter)' }, { text: 'Teal V3', reason: 'colour Teal has no Plastic colour' }] }),
+      wall({ vektWallId: 'sst-w4494', wallName: 'Hummingbird 8', plasticWallName: 'Zone 8', liveWallSetId: '71810', climbs, sent, skipped: [{ text: 'Orange V2', reason: 'not taken yet (no spot, no setter)' }, { text: 'Teal V3', reason: 'color Teal has no Plastic color' }] }),
       wall({ vektWallId: 'sst-w4493', wallName: 'Hummingbird 7', plasticWallName: 'Zone 7', liveWallSetId: '71809', skipped: [{ text: 'Blue V1', reason: 'not taken yet (no spot, no setter)' }] }),
       wall({ vektWallId: 'sst-new', wallName: 'Training board', refused: 'made in VEKT, no Plastic wall' }),
     ],
@@ -70,7 +70,7 @@ test('the owner checks what goes to Plastic, picks how, confirms, and is told to
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/plastic-send-${info.project.name}-1-list.png`, fullPage: true });
 
   await h8.getByText('2 climbs won’t be sent').click();
-  await expect(h8.getByText('Teal V3: colour Teal has no Plastic colour')).toBeVisible();
+  await expect(h8.getByText('Teal V3: color Teal has no Plastic color')).toBeVisible();
 
   await h8.locator('[data-row="plastic-mode-live"]').click();
   await expect(h8.locator('[data-row="plastic-mode-live"]')).toHaveAttribute('aria-pressed', 'true');

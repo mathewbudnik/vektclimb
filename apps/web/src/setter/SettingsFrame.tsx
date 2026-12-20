@@ -23,7 +23,9 @@ export function SettingsFrame() {
   const slot = useMemo(() => ({ back: backTo ? { to: backTo, label: 'Back' } : undefined, sheet: phone, head }), [backTo, phone, head]);
   // Each page starts at its top.
   const page = useRef<HTMLDivElement>(null);
-  useEffect(() => page.current?.closest('[data-sheet-body]')?.scrollTo(0, 0), [pathname]);
+  useEffect(() => {
+    page.current?.closest('[data-sheet-body]')?.scrollTo(0, 0);
+  }, [pathname]);
   if (!phone)
     return (
       <SettingsContext.Provider value={slot}>

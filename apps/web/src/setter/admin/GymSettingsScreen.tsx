@@ -5,7 +5,7 @@ import { TIMEZONES, type AdminGymSettings } from '@vekt/shared';
 import { SetterError, useRefreshSetter, useSetterGym } from '../api';
 import { saveGymSettings, useGymSettings } from '../apiAdmin';
 import { Btn, caption, input, select } from '../fields';
-import { BottomAction } from '../frame';
+import { BottomAction } from '../../design/foot';
 import { Note, SetterShell } from '../SetterShell';
 
 /** The zones to offer: the usual list, plus the gym's own if it isn't on it. */

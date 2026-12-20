@@ -42,9 +42,9 @@ export function PushAskSheet({ state, busy, failed = false, onTurnOn, onNotNow }
         aria-modal="true"
         aria-labelledby="push-ask"
         data-push-ask
-        className="w-full max-w-[440px] rounded-t-2xl border border-hair-strong bg-tile px-4 pt-5 pb-[max(env(safe-area-inset-bottom),1rem)] lg:rounded-2xl lg:pb-4"
+        className="w-full max-w-[440px] rounded-t-[34px] border border-hair-strong bg-tile px-4 pt-5 pb-[max(env(safe-area-inset-bottom),1rem)] lg:rounded-2xl lg:pb-4"
       >
-        <h2 id="push-ask" className="type-title text-[22px] leading-[1.2]">
+        <h2 id="push-ask" className="type-title">
           Get told when someone takes your wall
         </h2>
         {state === 'ready' ? (

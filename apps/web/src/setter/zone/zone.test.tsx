@@ -46,7 +46,7 @@ describe('the ⋮ menu', () => {
     const phone = { selecting: false, tagging: false, canPick: true, finished: null, planDay: false };
     expect(at({ phone, canDelete: true })).toEqual([
       ['select', 'tagMode', 'fill', 'stripColours', 'reset'],
-      ['wallTab', 'gymTab', 'settersTab', 'tagsTab', 'photoTab', 'refresh', 'print', 'stripTags', 'editSet', 'delete'],
+      ['stripTags', 'editSet', 'print', 'photoTab', 'wallTab', 'gymTab', 'settersTab', 'tagsTab', 'refresh', 'delete'],
     ]);
   });
 

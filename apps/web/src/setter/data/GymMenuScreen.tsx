@@ -11,8 +11,9 @@ import { moved } from '../apiAdmin';
 import { DATA_KEYS, saveGymMenu, useGymMenu } from '../apiData';
 import { GlassButton } from '../../design/GlassButton';
 import { RemixIcon } from '../../design/remixIcons';
-import { Btn, Rows, Segmented, caption, input } from '../fields';
-import { AddButton, BottomAction, HeadAction } from '../frame';
+import { Btn, Rows, Segmented, input } from '../fields';
+import { BottomAction } from '../../design/foot';
+import { AddButton, HeadAction } from '../frame';
 import { Note, SetterShell } from '../SetterShell';
 import { Sheet } from '../Sheet';
 

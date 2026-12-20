@@ -133,8 +133,8 @@ export function MapFilterSheet(p: {
           <h3 className="text-[15px] font-semibold">Strip</h3>
           <p className="text-[15px] text-fg-muted">Strip climbs on {p.strip.scope}.</p>
           <Rows>
-            <SheetRow title="Strip by colors" leading={<ZoneIcon name="strip" className="size-5 text-[#C9C8CE]" />} chevron={false} onTap={() => p.strip!.onPick('colour')} attrs={{ 'data-menu': 'stripColours' }} />
-            <SheetRow title="Strip by tags" leading={<ZoneIcon name="strip" className="size-5 text-[#C9C8CE]" />} chevron={false} onTap={() => p.strip!.onPick('tag')} attrs={{ 'data-menu': 'stripTags' }} />
+            <SheetRow title="Strip by color" leading={<ZoneIcon name="strip" className="size-5 text-[#C9C8CE]" />} chevron={false} onTap={() => p.strip!.onPick('colour')} attrs={{ 'data-menu': 'stripColours' }} />
+            <SheetRow title="Strip by tag" leading={<ZoneIcon name="strip" className="size-5 text-[#C9C8CE]" />} chevron={false} onTap={() => p.strip!.onPick('tag')} attrs={{ 'data-menu': 'stripTags' }} />
           </Rows>
         </section>
       )}
@@ -159,7 +159,7 @@ export function MapStripSheet(p: {
   tags: string[];
   gymTags: SetterTag[];
 }) {
-  const title = p.by === 'colour' ? 'Strip by colors' : 'Strip by tags';
+  const title = p.by === 'colour' ? 'Strip by color' : 'Strip by tag';
   const none = p.by === 'colour' ? p.colorIds.length === 0 : p.tags.length === 0;
   return (
     <Sheet
