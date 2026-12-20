@@ -1,330 +1,252 @@
-// /setter/$gym/cards?wall=&set=: print climb tags for a wall's current or planned set. Pick the climbs (all by default),
-// what the tags show (the gym's saved choice) and a layout, look at the A4 or Letter sheets, then print through the
-// browser. The tag itself is described in tagLayout.ts.
-import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { useQueryClient } from '@tanstack/react-query';
+// /setter/$gym/cards?wall=: print climb tags. The map is the picker: tap the walls to print, or take the walls set this
+// week in one tap. The card at the foot shows the first sheet (tap it for every sheet, where a tap leaves a tag out), the
+// tags to a sheet, and Print. What is up comes from the climber map's own read, so it is right whether the gym's climbs
+// come from VEKT or from Plastic; the grades are staff's own read, for a gym that hides them on new sets. The tag itself is tagLayout.ts.
+import { useQuery } from '@tanstack/react-query';
+import { useParams, useSearch } from '@tanstack/react-router';
 import qrcode from 'qrcode-generator';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { DEFAULT_TAG_SETTINGS, TAG_FIELDS_OPTIONAL, TAG_LAYOUTS, TAG_PAPERS, type SetterSet, type TagSettings } from '@vekt/shared';
-import { useSetterGym, useSetterWall, wallLabel } from '../api';
-import { DATA_KEYS, saveTagSettings, useClimberView } from '../apiData';
-import { Btn, CheckBox, CheckRow, Rows, Segmented, caption, chip, chipTall, sectionTitle, select } from '../fields';
-import { gradeLabel } from '../grades';
-import { useWallKind } from '../apiRopes';
-import { useGymTags } from '../apiTags';
+import type { GymPayload, GymSlug, RealGrades, SetterFloor } from '@vekt/shared';
+import { fetchGym, noRetryIfMissing } from '../../gym/fetchGym';
+import { printPage } from '../../native/print';
+import { useSetterFloor, useSetterGym, wallLabel } from '../api';
+import { useRealGrades } from '../apiData';
+import { Btn } from '../fields';
+import { GymFloorMap } from '../GymFloorMap';
 import { Note, SetterShell } from '../SetterShell';
-import { GAP_MM, LAYOUT_MM, MARGIN_MM, PAPER_MM, grid, pages, tagContent, type TagContent } from './tagLayout';
+import { GRID, PAGE, SIZES, newWalls, pages, shortDate, tagLayout, tagSize, tagsOf, type Measure, type Size, type TagContent } from './tagLayout';
 import './cards.css';
 
-type Search = { wall?: string; set?: 'current' | 'pending' };
 const PX_PER_MM = 96 / 25.4;
+const THUMB_H = 96;
 
-/** A QR as an SVG path, two modules of quiet zone around it. */
-export function QrSvg({ text }: { text: string }) {
-  const path = useMemo(() => {
-    const qr = qrcode(0, 'M');
+const widths = new Map<string, [number, number]>();
+/** Measured once per text on the page itself, at the size it prints: the font sets small type wider. */
+const measure: Measure = (text, weight, mm) => {
+  const key = `${weight}|${mm.toFixed(1)}|${text}`;
+  let w = widths.get(key);
+  if (!w) {
+    const el = document.createElement('span');
+    el.textContent = text;
+    el.style.cssText = `position:absolute;visibility:hidden;white-space:nowrap;font:${weight} ${mm}mm Tag;letter-spacing:-0.02em`;
+    document.body.append(el);
+    const at = (s: number) => {
+      el.style.fontStretch = `${s}%`;
+      return el.getBoundingClientRect().width / (mm * PX_PER_MM);
+    };
+    w = [at(75), at(100)];
+    el.remove();
+    widths.set(key, w);
+  }
+  return w;
+};
+
+const qrs = new Map<string, string>();
+/** Level L: fewer, bigger squares at the same small size. The white tag round it is its quiet zone. */
+function qrOf(text: string): string {
+  let url = qrs.get(text);
+  if (!url) {
+    const qr = qrcode(0, 'L');
     qr.addData(text);
     qr.make();
-    const n = qr.getModuleCount();
-    let d = '';
-    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c + 2} ${r + 2}h1v1h-1z`;
-    return { d, size: n + 4 };
-  }, [text]);
-  return (
-    <svg viewBox={`0 0 ${path.size} ${path.size}`} shapeRendering="crispEdges" role="img" aria-label={`QR code for ${text}`}>
-      <rect width={path.size} height={path.size} fill="#fff" />
-      <path d={path.d} fill="#000" />
-    </svg>
-  );
+    url = qr.createDataURL(8, 0);
+    qrs.set(text, url);
+  }
+  return url;
 }
 
-function CutMarks() {
-  // Ticks 2.5 mm long at each corner, drawn in the 3 mm of gap around the tag.
-  const t = 2.5;
+function Tag({ t, size, style }: { t: TagContent; size: Size; style?: CSSProperties }) {
+  const l = tagLayout(size, t, measure);
+  const at = (b: { x: number; y: number; w: number; h: number }) => ({ left: `${b.x}mm`, top: `${b.y}mm`, width: `${b.w}mm`, height: `${b.h}mm` });
   return (
-    <svg className="vt-cut" aria-hidden="true">
-      {[
-        ['0', '3mm', `${t}mm`, '3mm'],
-        ['3mm', '0', '3mm', `${t}mm`],
-        [`calc(100% - ${t}mm)`, '3mm', '100%', '3mm'],
-        ['calc(100% - 3mm)', '0', 'calc(100% - 3mm)', `${t}mm`],
-        ['0', 'calc(100% - 3mm)', `${t}mm`, 'calc(100% - 3mm)'],
-        ['3mm', `calc(100% - ${t}mm)`, '3mm', '100%'],
-        [`calc(100% - ${t}mm)`, 'calc(100% - 3mm)', '100%', 'calc(100% - 3mm)'],
-        ['calc(100% - 3mm)', `calc(100% - ${t}mm)`, 'calc(100% - 3mm)', '100%'],
-      ].map(([x1, y1, x2, y2], i) => (
-        <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#000" strokeWidth="0.25mm" />
+    <div className="vt-tag" data-tag={t.id} style={style}>
+      <img src={qrOf(t.qr)} alt="" className="vt-qr" style={at(l.qr)} />
+      {l.lines.map((x) => (
+        <div key={x.kind} style={{ ...at(x), fontSize: `${x.font.size}mm`, fontStretch: `${x.font.stretch}%`, lineHeight: `${x.h}mm`, fontWeight: x.kind === 'wall' ? 700 : 500 }}>
+          {x.text}
+        </div>
       ))}
-    </svg>
-  );
-}
-
-export function Tag({ t, layout }: { t: TagContent; layout: TagSettings['layout'] }) {
-  const size = LAYOUT_MM[layout];
-  const band = t.hex ? (t.hex2 ? `linear-gradient(90deg, ${t.hex} 50%, ${t.hex2} 50%)` : t.hex) : '#fff';
-  return (
-    <div className={`vt-tag vt-tag--${layout}`} style={{ width: `${size.w}mm`, height: `${size.h}mm` }} data-tag={t.id}>
-      <CutMarks />
-      <p className="vt-wall">{t.wallLine}</p>
-      <div className="vt-main">
-        <p className="vt-grade">{t.grade}</p>
-        {t.extras.length > 0 && (
-          <div className="vt-extras">
-            {t.extras.map((x) => (
-              <p key={x.key}>{x.text}</p>
-            ))}
-          </div>
-        )}
-      </div>
-      <div className="vt-qr">
-        <QrSvg text={t.qr} />
-      </div>
-      <div className="vt-band" style={{ background: band }}>
-        <span className="vt-band-name">{t.colorName}</span>
-      </div>
+      <svg className="vt-grade" style={at(l.grade)} viewBox={`0 0 ${l.grade.w} ${l.grade.h}`}>
+        <text x={l.grade.w / 2} y={l.grade.h} fontSize={l.grade.font.size}>{t.grade}</text>
+      </svg>
+      <div className="vt-band" style={{ ...at(l.band), background: t.color2 ? `linear-gradient(90deg, ${t.color} 50%, ${t.color2} 50%)` : t.color }} />
     </div>
   );
 }
 
-export function Sheets({ tags, settings }: { tags: TagContent[]; settings: TagSettings }) {
-  const paper = PAPER_MM[settings.paper];
-  const size = LAYOUT_MM[settings.layout];
-  const { cols, rows } = grid(settings.layout, settings.paper);
+function Sheet({ tags, size, out, onTag }: { tags: TagContent[]; size: Size; out?: ReadonlySet<string>; onTag?: (id: string) => void }) {
+  const { cols, rows } = GRID[size];
+  const { w, h } = tagSize(size);
   return (
-    <>
-      {pages(tags, cols * rows).map((page, i) => (
-        <div
-          key={i}
-          className="vt-sheet"
-          aria-label={`Sheet ${i + 1}`}
-          style={{ width: `${paper.w}mm`, height: `${paper.h}mm`, padding: `${MARGIN_MM}mm`, gap: `${GAP_MM}mm`, gridTemplateColumns: `repeat(${cols}, ${size.w}mm)`, gridAutoRows: `${size.h}mm` }}
-        >
-          {page.map((t) => (
-            <Tag key={t.id} t={t} layout={settings.layout} />
+    <div
+      className="vt-sheet"
+      style={{ width: `${PAGE.w}mm`, height: `${PAGE.h}mm`, padding: `${PAGE.margin}mm`, gap: `${PAGE.gap}mm`, gridTemplateColumns: `repeat(${cols}, ${w}mm)`, gridTemplateRows: `repeat(${rows}, ${h}mm)` }}
+      onClick={onTag && ((e) => { const id = (e.target as HTMLElement).closest<HTMLElement>('[data-tag]')?.dataset.tag; if (id) onTag(id); })}
+    >
+      {tags.map((t) => (
+        <Tag key={t.id} t={t} size={size} style={out?.has(t.id) ? { opacity: 0.2 } : undefined} />
+      ))}
+    </div>
+  );
+}
+
+/** A sheet at its real size, scaled to `width` px. */
+function Scaled({ width, children }: { width: number; children: ReactNode }) {
+  return (
+    <div className="relative shrink-0 overflow-hidden rounded-[3px]" style={{ width, height: (width * PAGE.h) / PAGE.w }}>
+      <div className="absolute top-0 left-0 origin-top-left" style={{ transform: `scale(${width / (PAGE.w * PX_PER_MM)})` }}>{children}</div>
+    </div>
+  );
+}
+
+/** True once the tag's font is in: its widths are measured, so nothing is laid out or printed before it. */
+function useTagFont(): boolean {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    void Promise.all([document.fonts.load('700 12px Tag'), document.fonts.load('500 12px Tag')]).finally(() => setReady(true));
+  }, []);
+  return ready;
+}
+
+const SIZE_KEY = 'vekt-tags-a-sheet';
+const storedSize = (): Size => SIZES.find((s) => String(s) === localStorage.getItem(SIZE_KEY)) ?? 16;
+const NO_COLORS = new Map();
+const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+function Picker({ slug, gym, grades, floor, first }: { slug: string; gym: GymPayload; grades: RealGrades; floor: SetterFloor; first?: string }) {
+  const { tags, ungraded } = useMemo(() => tagsOf(gym, grades, (n) => wallLabel(slug, n)), [gym, grades, slug]);
+  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set(first ? [first] : []));
+  const [out, setOut] = useState<ReadonlySet<string>>(new Set());
+  const [size, setSize] = useState<Size>(storedSize);
+  const [open, setOpen] = useState(false);
+  const font = useTagFont();
+  const [width, setWidth] = useState(window.innerWidth);
+  useEffect(() => {
+    const on = () => setWidth(window.innerWidth);
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
+
+  const newest = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const t of tags) m.set(t.wallId, Math.max(m.get(t.wallId) ?? 0, t.setAt));
+    return m;
+  }, [tags]);
+  const week = useMemo(() => newWalls(tags, Date.now()), [tags]);
+  const mine = tags.filter((t) => picked.has(t.wallId));
+  const printed = mine.filter((t) => !out.has(t.id));
+  const per = GRID[size].cols * GRID[size].rows;
+  const sheets = pages(printed, per);
+  const bare = [...picked].reduce((n, id) => n + (ungraded.get(id) ?? 0), 0);
+  const flip = (set: ReadonlySet<string>, id: string) => {
+    const next = new Set(set);
+    if (!next.delete(id)) next.add(id);
+    return next;
+  };
+
+  return (
+    <div className="absolute inset-0 overflow-hidden">
+      <GymFloorMap
+        floor={floor}
+        slug={slug}
+        climber={gym}
+        mapFirst
+        chips={false}
+        picked={picked}
+        colors={NO_COLORS}
+        label={() => ''}
+        nameOf={(n) => wallLabel(slug, n)}
+        nameTag={(id) => (newest.get(id) ? { node: null, chars: 0, line: shortDate(newest.get(id)!) } : null)}
+        onWall={(raw) => setPicked((p) => flip(p, raw.replace(/^name:/, '')))}
+        cornerTop={12}
+        className="h-full"
+      />
+      {open && (
+        <div data-sheets className="absolute inset-0 z-20 flex flex-col items-center gap-5 overflow-y-auto bg-[#121214] px-4 pt-20 pb-56">
+          <p className="text-[14px] text-fg-muted">Tap a tag to leave it out</p>
+          {pages(mine, per).map((page, i) => (
+            <Scaled key={i} width={Math.min(width - 32, 640)}>
+              <Sheet tags={page} size={size} out={out} onTag={(id) => setOut((o) => flip(o, id))} />
+            </Scaled>
           ))}
         </div>
-      ))}
-    </>
-  );
-}
-
-/** The print copy, outside the app's frame so it is the only thing on the page when printing. */
-function PrintCopy({ tags, settings }: { tags: TagContent[]; settings: TagSettings }) {
-  const paper = PAPER_MM[settings.paper];
-  return createPortal(
-    <div className="vt-print">
-      <style>{`@page { size: ${paper.w}mm ${paper.h}mm; margin: 0; }`}</style>
-      <Sheets tags={tags} settings={settings} />
-    </div>,
-    document.body,
-  );
-}
-
-/** How far to zoom the on-screen sheets so a page fits the column; measured once the preview is on the page. */
-function usePreviewZoom(paperMm: number) {
-  const [el, ref] = useState<HTMLDivElement | null>(null);
-  const [zoom, setZoom] = useState(0.5);
-  useEffect(() => {
-    if (!el) return;
-    const fit = () => setZoom(Math.min(1, el.clientWidth / (paperMm * PX_PER_MM)));
-    fit();
-    const ro = new ResizeObserver(fit);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [el, paperMm]);
-  return { ref, zoom };
-}
-
-/** Print waits for the gym's tag names, so no card goes on the wall reading "Gym tag"; a failed read says so. */
-export const printBlocked = (q: { isSuccess: boolean; isError: boolean }): { blocked: boolean; line: string | null } => ({
-  blocked: !q.isSuccess,
-  line: q.isError ? 'The gym’s tag names didn’t load, so Print is off. Reload the page to try again.' : null,
-});
-
-function Chooser({ slug, wallId, which }: { slug: string; wallId: string; which: 'current' | 'pending' }) {
-  const gym = useSetterGym(slug);
-  const wall = useSetterWall(wallId);
-  const kind = useWallKind(slug, wallId);
-  const gymTagsQuery = useGymTags(slug);
-  const gymTags = useMemo(() => gymTagsQuery.data ?? [], [gymTagsQuery.data]);
-  const held = printBlocked(gymTagsQuery);
-  const view = useClimberView(slug);
-  const qc = useQueryClient();
-  const navigate = useNavigate();
-  const [picked, setPicked] = useState<Set<string> | null>(null); // null = all
-  const [saveNote, setSaveNote] = useState<string | null>(null);
-  const settings = view.data?.tags ?? DEFAULT_TAG_SETTINGS;
-  const hideSetters = view.data?.view.hideSetters ?? false;
-  const { ref, zoom } = usePreviewZoom(PAPER_MM[settings.paper].w);
-  useEffect(() => setPicked(null), [wallId, which]);
-
-  const set: SetterSet | null = wall.data ? (which === 'pending' ? wall.data.pending : wall.data.current) : null;
-  const staffNames = useMemo(() => new Map((gym.data?.staff ?? []).map((s) => [s.id, s.name])), [gym.data]);
-  const climbs = useMemo(() => (set ? set.climbs.filter((c) => !c.stripped) : []), [set]);
-  const tags = useMemo(() => {
-    if (!gym.data || !wall.data || !set) return [];
-    const ctx = { gymSlug: gym.data.slug, wallId: wall.data.id, wallLine: wallLabel(slug, wall.data.name), colors: gym.data.colors, staffNames, setDate: set.setDate, kind, tags: gymTags };
-    return climbs.filter((c) => !picked || picked.has(c.id)).map((c) => tagContent(c, ctx, settings));
-  }, [gym.data, wall.data, set, climbs, picked, settings, staffNames, slug, kind, gymTags]);
-
-  const save = async (next: TagSettings) => {
-    qc.setQueryData(DATA_KEYS.view(slug), (old: typeof view.data) => (old ? { ...old, tags: next } : old));
-    try {
-      const saved = await saveTagSettings(slug, next);
-      qc.setQueryData(DATA_KEYS.view(slug), saved);
-      setSaveNote('Saved for the gym.');
-    } catch {
-      setSaveNote('That didn’t save. Try again.');
-      void qc.invalidateQueries({ queryKey: DATA_KEYS.view(slug) });
-    }
-  };
-  const toggle = (id: string) => {
-    const now = new Set(picked ?? climbs.map((c) => c.id));
-    if (now.has(id)) now.delete(id);
-    else now.add(id);
-    setPicked(now);
-  };
-
-  if (wall.isPending || view.isPending) return <Note>Loading…</Note>;
-  if (!wall.data) return <Note>That wall didn’t load. Go back and pick it again.</Note>;
-  const has = { current: !!wall.data.current, pending: !!wall.data.pending };
-  const { cols, rows } = grid(settings.layout, settings.paper);
-  const sheetCount = Math.ceil(tags.length / (cols * rows));
-
-  return (
-    <div className="flex min-w-0 flex-col gap-6">
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Which set">
-        {(['current', 'pending'] as const).map((w) => (
-          <button
-            key={w}
-            type="button"
-            className={chipTall}
-            aria-pressed={which === w}
-            disabled={!has[w]}
-            onClick={() => void navigate({ to: '/setter/$gym/cards', params: { gym: slug }, search: { wall: wallId, set: w }, replace: true })}
-          >
-            <span>
-              {w === 'current' ? 'Up now' : 'Planned'}
-              {!has[w] && <span className="font-normal text-fg-muted"> (none)</span>}
-            </span>
-          </button>
-        ))}
-      </div>
-
-      {!set ? (
-        <p className="text-[15px] text-fg-muted">{which === 'pending' ? 'This wall has no planned set.' : 'Nothing is up on this wall.'}</p>
-      ) : climbs.length === 0 ? (
-        <p className="text-[15px] text-fg-muted">This set has no climbs yet.</p>
-      ) : (
-        <>
-          <fieldset className="flex flex-col gap-2">
-            <legend className={`mb-2 flex w-full items-center justify-between gap-3 ${sectionTitle}`}>
-              <span>Climbs</span>
-              <span className="flex gap-2 text-[15px]">
-                <button type="button" className={chip} onClick={() => setPicked(null)}>All</button>
-                <button type="button" className={chip} onClick={() => setPicked(new Set())}>None</button>
-              </span>
-            </legend>
-            <Rows>
-              {climbs.map((c) => {
-                const color = gym.data?.colors.find((k) => k.id === c.colorId);
-                return (
-                  <div key={c.id}>
-                    <label className="flex min-h-[50px] cursor-pointer items-center gap-3 px-4 text-[16px]">
-                      <span className="size-4 shrink-0 rounded-full ring-1 ring-white/25" style={{ background: color?.hex ?? 'transparent' }} aria-hidden="true" />
-                      <span className="min-w-0 flex-1 truncate">{color?.name.toLowerCase() ?? 'no colour'}</span>
-                      <span className="font-semibold tabular-nums">{gradeLabel(c.grade, kind)}</span>
-                      <CheckBox checked={!picked || picked.has(c.id)} onChange={() => toggle(c.id)} />
-                    </label>
-                  </div>
-                );
-              })}
-            </Rows>
-          </fieldset>
-
-          <section className="flex flex-col gap-3" aria-label="What tags show">
-            <h2 className={sectionTitle}>What tags show</h2>
-            <p className="text-[14px] text-fg-muted">Always: the grade, the colour band with its name, the QR and the wall. Add:</p>
-            <Rows>
-              {TAG_FIELDS_OPTIONAL.map((field) => {
-                const locked = field.key === 'setters' && hideSetters;
-                return (
-                  <CheckRow key={field.key} title={field.label} checked={settings.fields[field.key]} disabled={locked} onTap={() => void save({ ...settings, fields: { ...settings.fields, [field.key]: !settings.fields[field.key] } })} />
-                );
-              })}
-            </Rows>
-            {hideSetters && <p className="text-[14px] text-fg-muted">Setter names are off: the gym hides them from climbers.</p>}
-            <h3 className={`mt-2 ${caption}`}>Layout</h3>
-            <Segmented
-              label="Layout"
-              value={settings.layout}
-              options={TAG_LAYOUTS.map((l) => ({ value: l, label: LAYOUT_MM[l].label, aria: `${LAYOUT_MM[l].label}, ${LAYOUT_MM[l].hint}` }))}
-              onChange={(l) => void save({ ...settings, layout: l })}
-            />
-            <p className="-mt-1 text-[13px] text-fg-muted">{LAYOUT_MM[settings.layout].hint}</p>
-            <h3 className={`mt-2 ${caption}`}>Paper</h3>
-            <Segmented label="Paper" value={settings.paper} options={TAG_PAPERS.map((p) => ({ value: p, label: PAPER_MM[p].label }))} onChange={(p) => void save({ ...settings, paper: p })} />
-            {saveNote && <p className="text-[14px] text-fg-muted" role="status">{saveNote}</p>}
-          </section>
-
-          <section className="flex flex-col gap-3" aria-label="Sheets">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-[15px]">
-                {tags.length} {tags.length === 1 ? 'tag' : 'tags'} on {sheetCount} {PAPER_MM[settings.paper].label} {sheetCount === 1 ? 'sheet' : 'sheets'}, {cols * rows} to a sheet.
+      )}
+      <div data-print-card className="absolute inset-x-3 bottom-3 z-30 flex gap-3 rounded-[24px] bg-[#26262A] p-3 lg:right-auto lg:left-6 lg:w-[460px]">
+        {picked.size === 0 ? (
+          <div className="flex min-w-0 flex-1 items-center justify-between gap-3 pl-2">
+            <p className="text-[15px]">Tap the walls to print</p>
+            {week.length > 0 && <Btn onClick={() => setPicked(new Set(week))}>This week’s walls</Btn>}
+          </div>
+        ) : (
+          <>
+            {font && !open && (
+              <button type="button" aria-label="See every sheet" onClick={() => setOpen(true)} className="vekt-press shrink-0 self-center">
+                <Scaled width={(THUMB_H * PAGE.w) / PAGE.h}>
+                  <Sheet tags={sheets[0] ?? []} size={size} />
+                </Scaled>
+              </button>
+            )}
+            <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
+              <p data-print-count className="text-[15px] leading-tight font-semibold tabular-nums">
+                {`${count(printed.length, 'tag')}, ${count(sheets.length, 'sheet')}`}
+                <span className="block text-[13px] font-normal text-fg-muted">
+                  {`${size} to a sheet${bare ? `, ${bare} with no grade left out` : ''}`}
+                </span>
               </p>
-              <Btn kind="fill" disabled={tags.length === 0 || held.blocked} onClick={() => window.print()}>
-                Print tags
-              </Btn>
-            </div>
-            {held.line && <p className="text-[14px] text-ink-vermilion-text" role="alert">{held.line}</p>}
-            <p className="text-[14px] text-fg-muted">Print at 100% scale (not “fit to page”). Cut along the corner marks. Each QR opens this wall on the VEKT map.</p>
-            <div ref={ref} className="min-w-0">
-              <div className="flex flex-col gap-4" style={{ zoom }}>
-                <Sheets tags={tags} settings={settings} />
+              <div className="flex items-center gap-2">
+                <input
+                  type="range"
+                  aria-label="Tag size"
+                  aria-valuetext={`${size} to a sheet`}
+                  min={0}
+                  max={SIZES.length - 1}
+                  value={SIZES.length - 1 - SIZES.indexOf(size)}
+                  onChange={(e) => {
+                    const next = SIZES[SIZES.length - 1 - Number(e.target.value)]!;
+                    localStorage.setItem(SIZE_KEY, String(next));
+                    setSize(next);
+                  }}
+                  className="h-11 min-w-0 flex-1 cursor-pointer accent-[#FF4FA3]"
+                />
+                {open ? <Btn onClick={() => setOpen(false)}>Map</Btn> : null}
+                <Btn kind="fill" disabled={!font || printed.length === 0} onClick={() => printPage('VEKT tags')}>
+                  Print
+                </Btn>
               </div>
             </div>
-          </section>
-          <PrintCopy tags={tags} settings={settings} />
-        </>
-      )}
+          </>
+        )}
+      </div>
+      {font &&
+        createPortal(
+          <div className="vt-print">
+            <style>{'@page { size: letter; margin: 0; }'}</style>
+            {sheets.map((page, i) => (
+              <Sheet key={i} tags={page} size={size} />
+            ))}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
 
 export function CardsScreen() {
   const { gym: slug } = useParams({ strict: false }) as { gym: string };
-  const search = useSearch({ strict: false }) as Search;
-  const navigate = useNavigate();
-  const gym = useSetterGym(slug);
-  const title = 'Cards';
-  if (gym.isPending) return <SetterShell title={title}><Note>Loading…</Note></SetterShell>;
-  if (!gym.data) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
-  const shell = { slug: gym.data.slug, name: gym.data.name, role: gym.data.role };
-  const wallId = search.wall && gym.data.walls.some((w) => w.id === search.wall) ? search.wall : '';
+  const { wall } = useSearch({ strict: false }) as { wall?: string };
+  const info = useSetterGym(slug);
+  const floor = useSetterFloor(slug);
+  const gym = useQuery({ queryKey: ['gym', slug], queryFn: () => fetchGym(slug as GymSlug), retry: noRetryIfMissing });
+  const grades = useRealGrades(slug);
+  const title = 'Print tags';
+  if (info.isError) return <SetterShell title={title}><Note>You don’t have access to this gym, or it doesn’t exist.</Note></SetterShell>;
+  const shell = info.data && { slug: info.data.slug, name: info.data.name, role: info.data.role };
+  if (floor.isError || gym.isError || grades.isError) return <SetterShell gym={shell} title={title}><Note>The map didn’t load. Reload and try again.</Note></SetterShell>;
+  if (!shell || !floor.data || !gym.data || !grades.data) return <SetterShell gym={shell} title={title}><Note>Loading…</Note></SetterShell>;
   return (
-    <SetterShell gym={shell} title={title}>
-      <div className="flex min-w-0 flex-col gap-5 px-4 py-5 lg:max-w-[1100px] lg:px-8">
-        <p className="text-[15px] text-fg-muted">Print the tags that go up beside each climb.</p>
-        <label className={`flex flex-col gap-1.5 ${caption} sm:max-w-md`}>
-          Wall
-          <select
-            className={select}
-            value={wallId}
-            onChange={(e) => void navigate({ to: '/setter/$gym/cards', params: { gym: slug }, search: e.target.value ? { wall: e.target.value, set: search.set } : {}, replace: true })}
-          >
-            <option value="">Pick a wall</option>
-            {gym.data.walls.map((w) => (
-              <option key={w.id} value={w.id}>
-                {wallLabel(slug, w.name)}
-                {w.climbs ? ` (${w.climbs} up)` : ''}
-                {w.pending ? ', planned set' : ''}
-              </option>
-            ))}
-          </select>
-        </label>
-        {wallId && <Chooser slug={slug} wallId={wallId} which={search.set ?? 'current'} />}
-      </div>
+    <SetterShell gym={shell} title={title} bare back={{ to: `/setter/${slug}`, search: { view: 'list' }, label: 'Back' }}>
+      <Picker slug={slug} gym={gym.data} grades={grades.data} floor={floor.data} first={gym.data.walls.some((w) => w.id === wall) ? wall : undefined} />
     </SetterShell>
   );
 }

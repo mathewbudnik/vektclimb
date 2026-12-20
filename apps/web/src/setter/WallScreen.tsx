@@ -329,7 +329,7 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
   };
   const pick = (id: MenuId) => {
     setMenuOpen(false);
-    if (id === 'print') void navigate({ to: '/setter/$gym/cards', params: { gym: slug } });
+    if (id === 'print') void navigate({ to: '/setter/$gym/cards', params: { gym: slug }, search: { wall: wallId } });
     else if (id === 'stripColours') setStripBy({ by: 'colour', picked: [] });
     else if (id === 'stripTags') setStripBy({ by: 'tag', picked: [] });
     else if (id === 'reset') void navigate({ to: '/setter/$gym/wall/$wall/reset', params: { gym: slug, wall: wallId } });

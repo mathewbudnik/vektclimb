@@ -70,6 +70,10 @@ export function tagSettingsOf(json: string | null, hideSetters = false): TagSett
 export const ClimberViewReadSchema = z.object({ view: ClimberViewSchema, tags: TagSettingsSchema });
 export type ClimberViewRead = z.infer<typeof ClimberViewReadSchema>;
 
+/** GET /gyms/:slug/real-grades (staff): every climb up now by id, whatever the climber map hides. Null: not graded yet. */
+export const RealGradesSchema = z.record(z.string(), z.object({ label: z.string(), numeric: z.number() }).nullable());
+export type RealGrades = z.infer<typeof RealGradesSchema>;
+
 /** The live site, so a tag printed from any copy of the app opens the real map. */
 export const PUBLIC_ORIGIN = 'https://vektclimb.com';
 /**

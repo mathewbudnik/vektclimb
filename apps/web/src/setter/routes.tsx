@@ -121,10 +121,7 @@ export const setterRoutes = <R extends AnyRoute>(root: R) => [
     getParentRoute: () => root,
     path: '/setter/$gym/cards',
     component: CardsScreen,
-    validateSearch: (search: Record<string, unknown>): { wall?: string; set?: 'current' | 'pending' } => ({
-      ...(typeof search.wall === 'string' && search.wall ? { wall: search.wall } : {}),
-      ...(search.set === 'current' || search.set === 'pending' ? { set: search.set } : {}),
-    }),
+    validateSearch: (search: Record<string, unknown>): { wall?: string } => (typeof search.wall === 'string' && search.wall ? { wall: search.wall } : {}),
   }),
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/export', component: ExportScreen }),
   createRoute({ getParentRoute: () => root, path: '/setter/$gym/climber-view', component: ClimberViewSettings }),

@@ -8,7 +8,6 @@ import { StyleChips } from './StyleChips';
 import { groupTags, tagName } from './tags';
 import { gymTagsOptions } from './apiTags';
 import { TagForm, gymLoadLine, putTags } from './TagsScreen';
-import { printBlocked } from './data/CardsScreen';
 import { SetterError } from './api';
 
 describe('a skill id the tag list lacks', () => {
@@ -91,11 +90,6 @@ describe('the tag form’s pickers (audit S10)', () => {
 describe('loading the gym’s tags', () => {
   it('retries a failed read like every other setter read (audit S5)', () => {
     expect(gymTagsOptions('sst')).not.toHaveProperty('retry');
-  });
-  it('holds Print until the tag names are in, and says why when they failed (audit S5)', () => {
-    expect(printBlocked({ isSuccess: false, isError: false })).toEqual({ blocked: true, line: null });
-    expect(printBlocked({ isSuccess: false, isError: true })).toEqual({ blocked: true, line: 'The gym’s tag names didn’t load, so Print is off. Reload the page to try again.' });
-    expect(printBlocked({ isSuccess: true, isError: false })).toEqual({ blocked: false, line: null });
   });
 });
 

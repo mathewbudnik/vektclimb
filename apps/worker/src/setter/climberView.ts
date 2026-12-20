@@ -2,7 +2,7 @@
 // for ropes; hide setter names)
 // and the gym's saved choice of what a printed tag shows. The climber map's climb read calls `hiddenGradeSets`.
 import { Hono } from 'hono';
-import { ClimberViewSchema, gradesHidden, tagSettingsOf, TagSettingsSchema, type ClimberView, type ClimberViewRead, type WallKind } from '@vekt/shared';
+import { ClimberViewSchema, gradesHidden, tagSettingsOf, TagSettingsSchema, type ClimberView, type ClimberViewRead, type RealGrades, type WallKind } from '@vekt/shared';
 import type { Env } from '../index';
 import { body, gymOf, requireStaff } from './access';
 import { localDay } from './assignment';
@@ -41,6 +41,21 @@ climberViewRoutes.put('/gyms/:slug/climber-view', async (c) => {
     .bind(gym.id, v.hideGradesDays, v.hideGradesDaysRope, v.hideSetters ? 1 : 0)
     .run();
   return c.json(await readView(c.env.DB, gym.id));
+});
+
+/** The grades printed tags carry: the climber map may hide a new set's, and staff print those tags that same week. */
+climberViewRoutes.get('/gyms/:slug/real-grades', async (c) => {
+  c.header('Cache-Control', 'private, no-store');
+  const gym = await gymOf(c, c.req.param('slug'));
+  await requireStaff(c, gym.id);
+  const { results } = await c.env.DB
+    .prepare(
+      `SELECT c.id, c.grade_label, c.grade_numeric FROM climbs c JOIN sets s ON s.id = c.set_id JOIN walls w ON w.id = s.wall_id
+       WHERE w.gym_id = ? AND s.status != 'archived' AND c.removed_at IS NULL`,
+    )
+    .bind(gym.id)
+    .all<{ id: string; grade_label: string; grade_numeric: number | null }>();
+  return c.json(Object.fromEntries(results.map((r) => [r.id, r.grade_numeric === null ? null : { label: r.grade_label, numeric: r.grade_numeric }])) satisfies RealGrades);
 });
 
 /** Any setter may save what the gym's tags show: it is the crew's printing choice. */

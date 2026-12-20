@@ -17,5 +17,6 @@ class VektBridgeViewController: CAPBridgeViewController {
         webView?.allowsBackForwardNavigationGestures = false
         // The app's own plugins (not npm packages), registered by hand.
         bridge?.registerPluginInstance(VektHealthPlugin())
+        bridge?.registerPluginInstance(VektPrintPlugin())
     }
 }
