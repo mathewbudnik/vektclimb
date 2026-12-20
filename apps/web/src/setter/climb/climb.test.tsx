@@ -1,5 +1,5 @@
 // The add-a-climb dialog (pick a colour and grade, OK makes the climb) and the Plastic row list of the climb sheet.
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import { createElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -344,6 +344,13 @@ describe('the Comments & ratings row', () => {
     qc.setQueryData(DATA_KEYS.feedback('sst', false), { climbs });
     return renderToStaticMarkup(<QueryClientProvider client={qc}><FeedbackRow slug="sst" climbId="c1" stripped={stripped} /></QueryClientProvider>);
   };
+
+  it('does not wait for feedback it can’t read with no signal', () => {
+    onlineManager.setOnline(false);
+    const page = renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><FeedbackRow slug="sst" climbId="c1" /></QueryClientProvider>);
+    onlineManager.setOnline(true);
+    expect(page).toContain('Couldn’t load climber feedback.');
+  });
 
   it('is left out on a stripped climb', () => {
     expect(show([entry], true)).toBe('');

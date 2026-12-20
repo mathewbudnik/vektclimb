@@ -14,7 +14,7 @@ import { tagName } from './tags';
 import { EntrySheet } from './EntrySheet';
 import { statusEdit, tagNotice } from './entry';
 import { notReadyLine, publishWall } from './apiPublish';
-import { sendOrQueue } from './live/offlineQueue';
+import { sendOrQueue, useWithWaiting } from './live/offlineQueue';
 import { afterStatus, seedClimbPage } from './zone/afterStatus';
 import { dayOfMs } from './calendar';
 import { shownSetName } from './assignment';
@@ -153,6 +153,7 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
   const still = entry === null && !tagging && !selecting && !editingSet && statusFor === null && !menuOpen && !filtering && stripBy === null && cardMenu === null && !deleting;
   const wall = useSetterWall(wallId, set, { poll: still });
   const { kind, shown } = shownOf(wall.data, set);
+  const shownClimbs = useWithWaiting(shown?.climbs ?? []);
   // One read of the set's media for every card's photo/video mark.
   const mediaOn = useMediaEnabled();
   const media = useSetMedia(shown?.id, mediaOn);
@@ -185,7 +186,7 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
   const w = wall.data;
   const colors = new Map(g.colors.map((c) => [c.id, c]));
   const staff = new Map(g.staff.map((s) => [s.id, s.name]));
-  const climbs = sortClimbs((shown?.climbs ?? []).filter((c) => !c.stripped), sort, dir, colors);
+  const climbs = sortClimbs(shownClimbs.filter((c) => !c.stripped), sort, dir, colors);
   // The drawing and the bulk tools see every climb; the cards follow the filter and Hide Completed.
   const filtered = filterClimbs(climbs, filter);
   const rows = hideCompleted(filtered, hide);
@@ -675,7 +676,7 @@ export function ZonePage({ slug, wallId, set, embedded = false, planDay }: { slu
             const row = line === null ? afterStatus(c, status) : null;
             if (row) {
               // offline the climb page can't fetch the climb, so it starts from the wall's copy with this change
-              seedClimbPage(qc, c, { status, setterIds: statusEdit(c, status, myStaffId(me.data?.email, g.staff)).setterIds });
+              seedClimbPage(qc, c, { status, setterIds: statusEdit(c, status, myStaffId(me.data?.email, g.staff)).setterIds }, w);
               void navigate({ to: '/setter/$gym/climb/$climb', params: { gym: slug, climb: c.id }, search: { row } });
             }
             return line;

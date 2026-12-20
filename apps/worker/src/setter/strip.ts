@@ -28,7 +28,6 @@ const takenByAnother = (rows: Target[], me: Staff) => rows.find((r) => r.set_sta
  */
 export async function takeDown(env: Env, targets: Target[], column: 'stripped_at' | 'deleted_at', at: number, me: Staff): Promise<{ changed: number; bare: string[] }> {
   const db = env.DB;
-  const live = targets.filter((t) => t.live_climb_id);
   // A pending slot someone else took after the read is left alone (an admin may still take it down): the guard is in the UPDATE.
   const guard = (t: Target) => (t.set_status === 'pending' && me.role !== 'admin' ? ' AND (claimed_by IS NULL OR claimed_by = ?)' : '');
   const done = await db.batch([
@@ -38,22 +37,26 @@ export async function takeDown(env: Env, targets: Target[], column: 'stripped_at
         .prepare(`UPDATE setter_climbs SET ${column} = ?, updated_at = ?${column === 'stripped_at' && t.set_status === 'pending' ? ', stretch = NULL, pos = NULL' : ''} WHERE id = ?${guard(t)}`)
         .bind(at, at, t.id, ...(guard(t) ? [me.staffId] : [])),
     ),
-    ...live.map((t) => db.prepare('UPDATE climbs SET removed_at = ? WHERE id = ? AND removed_at IS NULL').bind(at, t.live_climb_id)),
+    // the link is read here, not from the targets: a publish may have put the climb up since
+    ...targets.map((t) =>
+      db.prepare(`UPDATE climbs SET removed_at = ? WHERE removed_at IS NULL AND id = (SELECT live_climb_id FROM setter_climbs WHERE id = ? AND ${column} IS NOT NULL)`).bind(at, t.id),
+    ),
   ]);
   const changed = done.slice(0, targets.length).filter((r) => r.meta.changes > 0).length;
   const bare: string[] = [];
-  for (const wallId of new Set(live.map((t) => t.wall_id))) {
-    const left = await db
+  const touched = targets.filter((t, i) => t.live_climb_id || done[targets.length + i]!.meta.changes > 0);
+  for (const wallId of new Set(touched.map((t) => t.wall_id))) {
+    const open = await db
       .prepare(
-        `SELECT count(*) AS n FROM climbs c JOIN sets s ON s.id = c.set_id
-         WHERE s.wall_id = ? AND s.status != 'archived' AND s.ended_at IS NULL AND c.removed_at IS NULL`,
+        `SELECT s.id, (SELECT count(*) FROM climbs c WHERE c.set_id = s.id AND c.removed_at IS NULL) AS up
+         FROM sets s WHERE s.wall_id = ? AND s.status != 'archived' AND s.ended_at IS NULL`,
       )
       .bind(wallId)
-      .first<{ n: number }>();
-    const open = await db.prepare("SELECT 1 AS x FROM sets WHERE wall_id = ? AND status != 'archived' AND ended_at IS NULL").bind(wallId).first();
-    if (open && (left?.n ?? 0) === 0) {
-      await endSetAndBank(env, wallId, at);
-      await db.prepare("UPDATE setter_sets SET status = 'past', ended_at = ? WHERE wall_id = ? AND status = 'current'").bind(at, wallId).run();
+      .first<{ id: string; up: number }>();
+    // Only the set seen empty is ended: a publish may have put a new one up since.
+    if (open && open.up === 0) {
+      await endSetAndBank(env, wallId, at, open.id);
+      await db.prepare("UPDATE setter_sets SET status = 'past', ended_at = ? WHERE wall_id = ? AND status = 'current' AND live_set_id = ?").bind(at, wallId, open.id).run();
       bare.push(wallId);
     }
   }

@@ -5,6 +5,7 @@
 // "Couldn't send" until the setter opens it or dismisses it.
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useSyncExternalStore } from 'react';
+import type { SetterClimb } from '@vekt/shared';
 import { SetterError, call } from '../api';
 
 export type QueuedSave = {
@@ -20,8 +21,10 @@ export type QueuedSave = {
   climbId: string;
   slug: string;
   state: 'waiting' | 'failed';
+  /** A failed save's answer from the server: 409 someone changed the climb, 403 it isn't theirs. */
+  status?: number;
 };
-export type NewSave = Omit<QueuedSave, 'id' | 'at' | 'state'>;
+export type NewSave = Omit<QueuedSave, 'id' | 'at' | 'state' | 'status'>;
 
 export type Store = { all(): Promise<QueuedSave[]>; put(item: QueuedSave): Promise<void>; delete(id: string): Promise<void> };
 
@@ -94,6 +97,9 @@ export async function sendOrQueue<T>(save: NewSave): Promise<{ queued: true } | 
 const fieldsOf = (body: Record<string, unknown>) => Object.fromEntries(Object.entries(body).filter(([k]) => k !== 'version'));
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+/** An answer about the moment, not the save: a server error, too many requests, an expired sign-in. The save keeps waiting. */
+const isPassing = (e: unknown): boolean => e instanceof SetterError && (e.status >= 500 || e.status === 429 || e.status === 401);
+
 let running: Promise<number> | null = null;
 
 /** Sends what is waiting, oldest first; stops at the first save that still can't reach the server. Returns how many went. */
@@ -103,7 +109,10 @@ export function replay(): Promise<number> {
     try {
       // the version each climb is at after an earlier save in this replay, so two saves on one climb don't refuse each other
       const versions = new Map<string, number>();
+      // climbs with a save that has to wait: their later saves wait behind it
+      const held = new Set<string>();
       for (const item of (await store.all()).filter((x) => x.state === 'waiting').sort((a, b) => a.at - b.at)) {
+        if (held.has(item.climbId)) continue;
         const body = versions.has(item.climbId) && 'version' in item.body ? { ...item.body, version: versions.get(item.climbId) } : item.body;
         try {
           const res = await call<{ version?: number }>(item.method, item.path, body);
@@ -112,6 +121,11 @@ export function replay(): Promise<number> {
           sent += 1;
         } catch (e) {
           if (isNoConnection(e)) break;
+          if (isPassing(e)) {
+            held.add(item.climbId);
+            await store.put({ ...item, body }); // with the version an earlier save left
+            continue;
+          }
           // A save that landed but whose answer was lost comes back as 409: if the climb already reads as this save, it went.
           if (e instanceof SetterError && e.status === 409 && item.method === 'PUT') {
             const now = await call<Record<string, unknown>>('GET', `/climbs/${item.climbId}`).catch(() => null);
@@ -122,7 +136,7 @@ export function replay(): Promise<number> {
               continue;
             }
           }
-          await store.put({ ...item, state: 'failed' });
+          await store.put({ ...item, state: 'failed', status: e instanceof SetterError ? e.status : undefined });
         }
       }
     } finally {
@@ -144,6 +158,14 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l);
 };
 const snapshot = () => items;
+
+/** The climbs with what this phone has saved but not sent yet, so a row shows what the setter just did. The version stays the one that was read. */
+export const withWaiting = (climbs: SetterClimb[], queue: QueuedSave[]): SetterClimb[] => {
+  const waiting = queue.filter((x) => x.state === 'waiting' && x.method === 'PUT').sort((a, b) => a.at - b.at);
+  return climbs.map((c) => waiting.filter((x) => x.climbId === c.id).reduce((shown, x) => ({ ...shown, ...fieldsOf(x.body) }), c));
+};
+
+export const useWithWaiting = (climbs: SetterClimb[]) => withWaiting(climbs, useSyncExternalStore(subscribe, snapshot, snapshot));
 
 /** Replays, and reloads every setter read when anything went. */
 const sendAndRefresh = async (qc: ReturnType<typeof useQueryClient>) => {

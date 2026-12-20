@@ -1,5 +1,6 @@
 // setter_climbs / setter_sets rows → the API's SetterClimb / SetterSet.
 import type { SetterClimb, SetterSet } from '@vekt/shared';
+import { tagList } from '../db/snapshot';
 
 export type ClimbRow = {
   id: string;
@@ -42,7 +43,7 @@ export const toClimb = (r: ClimbRow): SetterClimb => ({
   grade: r.grade,
   status: r.status,
   setterIds: JSON.parse(r.setter_ids_json) as string[],
-  tags: JSON.parse(r.tags_json) as string[],
+  tags: tagList(JSON.parse(r.tags_json)),
   risk: r.risk,
   intensity: r.intensity,
   complexity: r.complexity,

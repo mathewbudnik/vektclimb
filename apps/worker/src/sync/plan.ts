@@ -1,7 +1,7 @@
 // Pure half of the Plastic sync: compare D1's live climbs with an incoming Snapshot and say what changes.
 import * as z from 'zod';
 import { parseGrade } from '@vekt/engine';
-import { spatialOrder, type Snapshot } from '../db/snapshot';
+import { spatialOrder, tagList, type Snapshot } from '../db/snapshot';
 import type { NewClimb } from '../sets/fresh';
 
 /** Share of a wall's (or the gym's) live climbs that must vanish to count as a reset (wall) or a freeze (gym). */
@@ -61,11 +61,6 @@ export type SyncPlan = { frozen: true; reason: string } | { frozen: false; walls
 export function parseSnapshot(raw: unknown): Snapshot | null {
   const r = snapshotSchema.safeParse(raw);
   return r.success ? (raw as Snapshot) : null;
-}
-
-/** Tag ids as strings, whether Plastic sent a list or a single bare id. */
-export function tagList(t: unknown): string[] {
-  return (Array.isArray(t) ? t : [t]).filter((x) => typeof x === 'string' || typeof x === 'number').map(String);
 }
 
 function toNewClimb(c: Snapshot['climbs'][number], spatialIndex: number): NewClimb {

@@ -1,7 +1,12 @@
 import { colorOfHex } from '@vekt/shared';
+import { tagList } from '../db/snapshot';
+import { HOUSE } from './mirror';
 
 // Taking a gym over from Plastic: from now on its setters run it in VEKT and the Plastic sync skips it.
 // Copies the live sets and climbs into the setter tables, linked to their climbs rows, so nothing on the map moves.
+// A gym can be taken over again after following Plastic for a while. What the setter tables already have is then kept and
+// caught up with the map (grade, colour and spot come from Plastic; setters, notes, styles and status stay), and only what
+// is new is copied. Planned sets are left as they are.
 
 type LiveClimb = {
   id: string;
@@ -15,6 +20,9 @@ type LiveClimb = {
   set_at: number | null;
   style_tags_json: string;
 };
+
+/** A setter climb that already has one of the live climbs. */
+type Had = { id: string; live_climb_id: string; color_id: string | null; hex: string | null; hex2: string | null; grade: number | null; pin_x: number | null; pin_y: number | null; stripped_at: number | null };
 
 const pairKey = (hex: string, hex2: string | null) => `${hex.toLowerCase()}|${hex2 && hex2.toLowerCase() !== hex.toLowerCase() ? hex2.toLowerCase() : ''}`;
 
@@ -40,12 +48,36 @@ export async function adoptGym(db: D1Database, gymId: string, by: string, at: nu
     .bind(gymId)
     .all<LiveClimb>();
 
+  // The setter set each live set already has; the current one, then the newest, when there are several.
+  const { results: hadSets } = await db
+    .prepare(
+      `SELECT ss.id, ss.live_set_id FROM setter_sets ss WHERE ss.gym_id = ? AND ss.deleted_at IS NULL AND ss.live_set_id IN (SELECT value FROM json_each(?))
+       ORDER BY ss.status != 'current', ss.created_at DESC`,
+    )
+    .bind(gymId, JSON.stringify(sets.map((s) => s.id)))
+    .all<{ id: string; live_set_id: string }>();
+  const setterSetOf = new Map<string, string>();
+  for (const s of hadSets) if (!setterSetOf.has(s.live_set_id)) setterSetOf.set(s.live_set_id, s.id);
+  const kept = JSON.stringify([...setterSetOf.values()]);
+  const { results: hadClimbs } = await db
+    .prepare(
+      `SELECT sc.id, sc.live_climb_id, sc.color_id, k.hex, k.hex2, sc.grade, sc.pin_x, sc.pin_y, sc.stripped_at
+       FROM setter_climbs sc LEFT JOIN setter_colors k ON k.id = sc.color_id
+       WHERE sc.set_id IN (SELECT value FROM json_each(?)) AND sc.deleted_at IS NULL AND sc.live_climb_id IS NOT NULL`,
+    )
+    .bind(kept)
+    .all<Had>();
+  const hadOf = new Map(hadClimbs.map((h) => [h.live_climb_id, h]));
+  // A climb published with no colour reads as this grey on the map: that isn't a colour Plastic gave it.
+  const uncoloured = (climb: LiveClimb) => hadOf.get(climb.id)?.color_id === null && climb.hold_color.toLowerCase() === HOUSE;
+
   const existing = await db.prepare('SELECT id, hex, hex2, name FROM setter_colors WHERE gym_id = ?').bind(gymId).all<{ id: string; hex: string; hex2: string | null; name: string }>();
   const taken = new Set(existing.results.map((r) => r.name));
   const colorIds = new Map(existing.results.map((r) => [pairKey(r.hex, r.hex2), r.id]));
   const stmts: D1PreparedStatement[] = [];
   let n = colorIds.size;
   for (const climb of climbs) {
+    if (uncoloured(climb)) continue;
     const key = pairKey(climb.hold_color, climb.hold_color2);
     if (colorIds.has(key)) continue;
     const id = crypto.randomUUID();
@@ -72,8 +104,25 @@ export async function adoptGym(db: D1Database, gymId: string, by: string, at: nu
       .bind(gymId),
   );
 
-  const setterSetOf = new Map<string, string>();
+  // Sets that came down while the gym followed Plastic, and any second one for a set that is up.
+  stmts.push(
+    db
+      .prepare(
+        `UPDATE setter_sets SET status = 'past', ended_at = coalesce((SELECT s.ended_at FROM sets s WHERE s.id = setter_sets.live_set_id), ?)
+         WHERE gym_id = ? AND status = 'current' AND id NOT IN (SELECT value FROM json_each(?))`,
+      )
+      .bind(at, gymId, kept),
+    db.prepare("UPDATE setter_sets SET status = 'current', ended_at = NULL WHERE status != 'current' AND id IN (SELECT value FROM json_each(?))").bind(kept),
+    db
+      .prepare(
+        `UPDATE setter_climbs SET stripped_at = (SELECT c.removed_at FROM climbs c WHERE c.id = live_climb_id), version = version + 1, updated_at = ?
+         WHERE set_id IN (SELECT value FROM json_each(?)) AND stripped_at IS NULL AND deleted_at IS NULL
+           AND EXISTS (SELECT 1 FROM climbs c WHERE c.id = live_climb_id AND c.removed_at IS NOT NULL)`,
+      )
+      .bind(at, kept),
+  );
   for (const s of sets) {
+    if (setterSetOf.has(s.id)) continue;
     const id = crypto.randomUUID();
     setterSetOf.set(s.id, id);
     stmts.push(
@@ -87,6 +136,19 @@ export async function adoptGym(db: D1Database, gymId: string, by: string, at: nu
   }
   // created_at steps by one per climb so the setter lists keep the wall's order (they sort by created_at).
   for (const [i, climb] of climbs.entries()) {
+    const had = hadOf.get(climb.id);
+    if (had) {
+      const sameColor = uncoloured(climb) || (had.hex !== null && pairKey(had.hex, had.hex2) === pairKey(climb.hold_color, climb.hold_color2));
+      const colorId = sameColor ? had.color_id : colorIds.get(pairKey(climb.hold_color, climb.hold_color2))!;
+      const grade = climb.grade_numeric ?? had.grade; // the map has no number for a route's grade
+      if (sameColor && grade === had.grade && climb.pin_x === had.pin_x && climb.pin_y === had.pin_y && had.stripped_at === null) continue;
+      stmts.push(
+        db
+          .prepare('UPDATE setter_climbs SET color_id = ?, grade = ?, pin_x = ?, pin_y = ?, stripped_at = NULL, version = version + 1, updated_at = ? WHERE id = ?')
+          .bind(colorId, grade, climb.pin_x, climb.pin_y, at, had.id),
+      );
+      continue;
+    }
     stmts.push(
       db
         .prepare(
@@ -95,7 +157,7 @@ export async function adoptGym(db: D1Database, gymId: string, by: string, at: nu
         )
         .bind(
           crypto.randomUUID(), setterSetOf.get(climb.set_id)!, climb.wall_id, colorIds.get(pairKey(climb.hold_color, climb.hold_color2))!,
-          climb.grade_numeric, climb.style_tags_json, climb.pin_x, climb.pin_y, climb.set_at, climb.id, at + i, at,
+          climb.grade_numeric, JSON.stringify(tagList(JSON.parse(climb.style_tags_json))), climb.pin_x, climb.pin_y, climb.set_at, climb.id, at + i, at,
         ),
     );
   }

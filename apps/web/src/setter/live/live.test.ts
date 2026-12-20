@@ -10,11 +10,11 @@ vi.mock('../api', async (orig) => {
 });
 
 const { SetterError } = await import('../api');
-const { dismiss, isNoConnection, memoryStore, replay, sendOrQueue, setStore } = await import('./offlineQueue');
+const { dismiss, isNoConnection, memoryStore, replay, sendOrQueue, setStore, withWaiting } = await import('./offlineQueue');
 const { badgeText } = await import('./Bell');
 const { ago } = await import('./NoticesSheet');
 const { deviceLine } = await import('./PushSettings');
-const { waitingLine } = await import('./OfflineBar');
+const { failedLine, waitingLine } = await import('./OfflineBar');
 const { keeps, NO_FILTER } = await import('../board/filter');
 const { latestUnread, LIVE_KEYS } = await import('../apiLive');
 const { QueryClient } = await import('@tanstack/react-query');
@@ -127,6 +127,77 @@ describe('offline queue', () => {
     };
     expect(await replay()).toBe(0);
     expect((await store.all()).sort((a, b) => a.at - b.at).map((x) => x.state)).toEqual(['failed', 'waiting']);
+  });
+
+  it.each([503, 500, 429, 401])('a passing %i on replay keeps the save waiting, and the next replay sends it', async (status) => {
+    offline();
+    await sendOrQueue(done('c1', 1, 5));
+    await sendOrQueue(done('c1', 1, 6)); // the same climb: never ahead of the save before it
+    await sendOrQueue(done('c2', 1));
+    online();
+    let v = 1;
+    let down = true;
+    answer = async (_m, path, body) => {
+      if (path !== '/climbs/c1') return { version: 2 };
+      if (down) throw new SetterError(status, 'unavailable');
+      if ((body as { version: number }).version !== v) throw new SetterError(409, 'stale');
+      return { version: ++v };
+    };
+    expect(await replay()).toBe(1);
+    expect(calls.map((c) => c.path)).toEqual(['/climbs/c1', '/climbs/c2']);
+    expect((await store.all()).map((x) => [x.climbId, x.state])).toEqual([['c1', 'waiting'], ['c1', 'waiting']]);
+    down = false;
+    expect(await replay()).toBe(2);
+    expect(await store.all()).toEqual([]);
+  });
+
+  it('a save that has to wait after an earlier one went keeps the version that one left', async () => {
+    offline();
+    await sendOrQueue(done('c1', 1, 5));
+    await sendOrQueue(done('c1', 1, 6));
+    online();
+    let v = 1;
+    let n = 0;
+    answer = async (method, _path, body) => {
+      if (method === 'GET') return { version: v, status: 5, pin: [1, 2] };
+      if (++n === 2) throw new SetterError(503, 'unavailable');
+      if ((body as { version: number }).version !== v) throw new SetterError(409, 'stale');
+      return { version: ++v };
+    };
+    expect(await replay()).toBe(1);
+    expect(await replay()).toBe(1);
+    expect(await store.all()).toEqual([]);
+  });
+
+  it('a climb shows what its waiting saves change, the newest last, and keeps the version it was read at', async () => {
+    offline();
+    await sendOrQueue(done('c1', 1, 5));
+    await sendOrQueue(done('c1', 1, 6));
+    const read = [{ id: 'c1', status: 1, version: 3 }, { id: 'c2', status: 1, version: 2 }] as never[];
+    const shown = withWaiting(read, await store.all());
+    expect(shown[0]).toMatchObject({ id: 'c1', status: 6, version: 3 });
+    expect(shown[1]).toBe(read[1]);
+    online();
+    answer = async (method) => {
+      if (method === 'GET') return { version: 9, status: 1, pin: null };
+      throw new SetterError(409, 'stale');
+    };
+    await replay();
+    expect(withWaiting(read, await store.all())).toEqual(read); // refused: the climb is what the server says
+  });
+
+  it('only a 409 is said to be someone else’s change', async () => {
+    offline();
+    await sendOrQueue(done('c1', 1));
+    await sendOrQueue(done('c2', 1));
+    online();
+    answer = async (method, path) => {
+      if (method === 'GET') return { version: 3, status: 1, pin: null };
+      throw path === '/climbs/c1' ? new SetterError(409, 'stale') : new SetterError(403, 'not_yours');
+    };
+    await replay();
+    const lines = (await store.all()).sort((a, b) => a.at - b.at || a.climbId.localeCompare(b.climbId)).map(failedLine);
+    expect(lines).toEqual(['Couldn’t send: Done on green V3 on Comp Wall 13. Someone changed it.', 'Couldn’t send: Done on green V3 on Comp Wall 13.']);
   });
 
   it('tells a lost connection from a refusal', () => {

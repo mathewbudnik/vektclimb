@@ -5,6 +5,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { DEFAULT_CONFIG, crewMap, latestTierOn, monthOf, scoreLayers, scoreSends, sectionPodium, territorySummary, weekOf, type Ascent, type Climb, type GymConfig, type LayerKey, type LayerState, type ScoredSend, type Tier, type Wall } from '@vekt/engine';
 import { CREW_MAX_MEMBERS, InkIdSchema, isCharacterId, type CrewMapDTO, type InkId, type LayerDiff, type LayerStateDTO, type LiveMessage, type SetEvent, type TerritoryState } from '@vekt/shared';
 import { claimClimbBounties } from './bounties';
+import { tagList } from './db/snapshot';
 import type { Env } from './index';
 import { HIDDEN_CREW, HIDDEN_NAME, NAME_CHUNK, publicCrewNames, publicPlayers } from './names';
 import { currentPlacement, nextPlacement, placementSends } from './placement';
@@ -228,7 +229,7 @@ export class GymRoom extends DurableObject<Env> {
         grade: r.grade_numeric,
         spatialIndex: r.spatial_index,
         holdColor: r.hold_color,
-        styleTags: JSON.parse(r.style_tags_json) as string[],
+        styleTags: tagList(JSON.parse(r.style_tags_json)),
         ...(r.removed_at === null ? {} : { removed: true }),
       })),
       ascents: new Map<string, Ascent>([

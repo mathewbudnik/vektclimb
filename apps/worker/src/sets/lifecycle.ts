@@ -10,6 +10,7 @@ import {
   type Wall,
 } from '@vekt/engine';
 import { isGymSlug, pieceName } from '@vekt/shared';
+import { tagList } from '../db/snapshot';
 import type { Env } from '../index';
 import { ownNames } from '../names';
 import { renderRecapCard } from '../recap/card';
@@ -25,12 +26,13 @@ type SetRow = { id: string; started_at: number; turf_started_at: number | null }
  * End the wall's live set and bank it: set archived, one bank_events + xp_ledger row per share, a banner
  * per (player, tier), all in one D1 batch. The wall then has no live set, which the map reads as STRIPPED.
  * Recap cards are written to BLOBS after the batch (best effort: a missing card is a 404, not a failure).
+ * Of several requests ending one set together, one banks it and the rest do nothing. With `setId`, only that set is ended.
  */
-export async function endSetAndBank(env: Env, wallId: string, at: number): Promise<BankEvent[]> {
+export async function endSetAndBank(env: Env, wallId: string, at: number, setId: string | null = null): Promise<BankEvent[]> {
   const db = env.DB;
   const set = await db
-    .prepare("SELECT id, started_at, turf_started_at FROM sets WHERE wall_id = ? AND status != 'archived' AND ended_at IS NULL ORDER BY started_at DESC LIMIT 1")
-    .bind(wallId)
+    .prepare("SELECT id, started_at, turf_started_at FROM sets WHERE wall_id = ?1 AND (?2 IS NULL OR id = ?2) AND status != 'archived' AND ended_at IS NULL ORDER BY started_at DESC LIMIT 1")
+    .bind(wallId, setId)
     .first<SetRow>();
   if (!set) return [];
   const x = await loadWall(db, wallId);
@@ -57,7 +59,7 @@ export async function endSetAndBank(env: Env, wallId: string, at: number): Promi
     grade: r.grade_numeric,
     spatialIndex: r.spatial_index,
     holdColor: r.hold_color,
-    styleTags: JSON.parse(r.style_tags_json) as string[],
+    styleTags: tagList(JSON.parse(r.style_tags_json)),
   }));
   const ascents: Ascent[] = a.results.map((r) => ({
     id: r.id,
@@ -80,21 +82,23 @@ export async function endSetAndBank(env: Env, wallId: string, at: number): Promi
   const champTiers = new Set(events.filter((e) => e.share === 'champ30').map((e) => `${e.userId}:${e.tier}`));
   const banners = [...new Set(events.map((e) => `${e.userId}:${e.tier}`))];
 
-  const statements: D1PreparedStatement[] = [
-    db.prepare("UPDATE sets SET status = 'archived', ended_at = ? WHERE id = ? AND status != 'archived'").bind(at, set.id),
-  ];
-  const insertBank = db.prepare('INSERT INTO bank_events (id, set_id, tier, user_id, xp, share, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)');
-  const insertXp = db.prepare("INSERT INTO xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at) VALUES (?, ?, ?, ?, 'bank', ?, ?)");
+  // Every insert holds only while the set is still up, and the set is archived last, so a set ended since the read isn't banked again.
+  const stillUp = "WHERE EXISTS (SELECT 1 FROM sets WHERE id = ? AND status != 'archived')";
+  const statements: D1PreparedStatement[] = [];
+  const insertBank = db.prepare(`INSERT INTO bank_events (id, set_id, tier, user_id, xp, share, created_at) SELECT ?, ?, ?, ?, ?, ?, ? ${stillUp}`);
+  const insertXp = db.prepare(`INSERT INTO xp_ledger (id, user_id, gym_id, xp, kind, ref_id, created_at) SELECT ?, ?, ?, ?, 'bank', ?, ? ${stillUp}`);
   events.forEach((e, i) => {
-    statements.push(insertBank.bind(ids[i], e.setId, e.tier, e.userId, e.xp, e.share, at));
-    statements.push(insertXp.bind(crypto.randomUUID(), e.userId, x.gymId, e.xp, ids[i], at));
+    statements.push(insertBank.bind(ids[i], e.setId, e.tier, e.userId, e.xp, e.share, at, set.id));
+    statements.push(insertXp.bind(crypto.randomUUID(), e.userId, x.gymId, e.xp, ids[i], at, set.id));
   });
-  const insertBanner = db.prepare('INSERT INTO banners (id, user_id, set_id, tier, is_champion, created_at) VALUES (?, ?, ?, ?, ?, ?)');
+  const insertBanner = db.prepare(`INSERT INTO banners (id, user_id, set_id, tier, is_champion, created_at) SELECT ?, ?, ?, ?, ?, ? ${stillUp}`);
   for (const key of banners) {
     const [userId, tier] = key.split(':') as [string, Tier];
-    statements.push(insertBanner.bind(crypto.randomUUID(), userId, set.id, tier, champTiers.has(key) ? 1 : 0, at));
+    statements.push(insertBanner.bind(crypto.randomUUID(), userId, set.id, tier, champTiers.has(key) ? 1 : 0, at, set.id));
   }
-  await db.batch(statements);
+  statements.push(db.prepare("UPDATE sets SET status = 'archived', ended_at = ? WHERE id = ? AND status != 'archived'").bind(at, set.id));
+  const done = await db.batch(statements);
+  if (done[done.length - 1]!.meta.changes === 0) return [];
 
   await writeRecaps(env, { wallId, setId: set.id, at, startedAt: set.started_at, events, climbs, ascents, walls, turfStartAt, cfg: x.cfg });
   await notifyRoom(env, x.slug, { type: 'reset', wallId, setId: set.id, at });

@@ -2,7 +2,7 @@
 import { Hono } from 'hono';
 import { PadsSchema, type SetterFloor } from '@vekt/shared';
 import type { Env } from '../index';
-import { validFloorLines, validParts } from '../db/snapshot';
+import { tagList, validFloorLines, validParts } from '../db/snapshot';
 import { gymOf, requireStaff } from './access';
 import { NOT_RETIRED_SQL, WALL_NAME_SQL } from './admin';
 import { labelPoint } from './wall';
@@ -78,7 +78,7 @@ floorRoutes.get('/gyms/:slug/floor', async (c) => {
         pin: r.pin_x != null && r.pin_y != null ? ([r.pin_x, r.pin_y] as Pt) : null,
         dateSet: r.date_set,
         setterIds: JSON.parse(r.setter_ids_json) as string[],
-        tags: JSON.parse(r.tags_json) as string[],
+        tags: tagList(JSON.parse(r.tags_json)),
         gem: r.gem === 1,
         benchmark: r.benchmark === 1,
       })),
