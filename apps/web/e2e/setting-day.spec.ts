@@ -97,16 +97,12 @@ test('a setting day: strip, take a section, set a boulder, publish, take it back
   expect(jobs[0]!.down).toHaveLength(6);
   await page.locator('[data-tap^="n_"]').first().click();
   await expect.poll(() => jobs[0]!.who[0]).toBe('me');
-  // The selected boulder is named, with what it still needs, and Publish stays in view, grey with its reason.
-  const says = page.locator('[data-picking-says]');
-  await expect(says).toHaveText('Boulder 1: pick a grade and color');
-  await expect(page.locator('[data-bar="boulder"] [data-why]')).toHaveText('You have 4 left to set, 2 boulders not claimed yet');
+  // One row at the foot: the grades, then the colors in their place.
+  await expect(page.locator('[data-mode="grade"]')).toBeVisible();
+  await expect(page.locator('[data-bar="boulder"] [data-strip]')).toHaveCount(1);
   await page.locator('[data-bar] [aria-label="V3"]').first().click();
-  await expect(says).toHaveText('Boulder 1: pick a color');
-  if (process.env.DAY_SHOTS) await page.screenshot({ path: `${process.env.DAY_SHOTS}/${test.info().project.name}-boulder-selected.png` });
-  // Grade and color sit together: picking a grade leaves the grades up, with the colors under them.
-  await expect(page.locator('[data-bar] [aria-label="V12"]')).toBeVisible();
-  await expect(page.locator('[data-bar] [aria-label="Blue"]')).toBeVisible();
+  await expect(page.locator('[data-mode="color"]')).toBeVisible();
+  await expect(page.locator('[data-strip="grades"]')).toHaveCount(0);
   await page.locator('[data-bar] [aria-label="Blue"]').first().click();
   await expect(line(page)).toHaveText('Stripped 6, 1 of 6 set');
   await expect.poll(() => jobs[0]!.spots[0]).toMatchObject({ grade: 3, colorId: 'co-blu' });
@@ -117,11 +113,6 @@ test('a setting day: strip, take a section, set a boulder, publish, take it back
   await expect.poll(() => jobs[0]!.spots[0]!.colorId).toBe('co-red');
   await page.waitForTimeout(400);
   await page.getByLabel('Boulder 1, V3').click();
-  await expect(says).toHaveText('Boulder 1: V3 Red');
-  // Done puts the boulder down: the panel goes, Publish stays.
-  await page.getByRole('button', { name: 'Done' }).click();
-  await expect(page.locator('[data-picking]')).toHaveCount(0);
-  await expect(page.locator('[data-bar="publish"]')).toBeVisible();
   await page.getByRole('button', { name: 'Back to the whole gym' }).click();
   await page.waitForTimeout(1500);
   await page.locator(`[data-setter-label="${W}"]`).click();
@@ -300,30 +291,34 @@ test.describe('on a touch phone', () => {
     seen.emptySlots = await least('[data-tap^="n_"]');
     await page.locator('[data-tap^="n_"]').first().click();
     await expect.poll(() => jobs[0]!.who[0]).toBe('me');
-    // Done keeps its place while the reason under the rows changes.
-    const doneY = () => page.locator('[data-done]').evaluate((e) => Math.round(e.getBoundingClientRect().y));
+    await expect(page.locator('[data-mode="grade"]')).toBeVisible();
     await page.waitForTimeout(600);
-    const y0 = await doneY();
-    await page.locator('[data-bar] [aria-label="V3"]').first().click();
-    await page.locator('[data-bar] [aria-label="Blue"]').first().click();
-    await page.waitForTimeout(500); // it moves on to the next boulder by itself
-    await page.locator('[data-tile="0"]').click();
-    await expect(page.locator('[data-picking-says]')).toHaveText('Boulder 1: V3 Blue');
-    await page.waitForTimeout(600);
-    expect(await doneY()).toBe(y0);
     await unscroll();
-    if (shots) await page.screenshot({ path: `${shots}/boulder-selected.png` });
-    seen.gradeButtons = await least('[data-strip="grades"] [data-strip-item]');
-    seen.colorButtons = await least('[data-strip="colors"] [data-strip-item]');
-    seen.yourFour = await least('[data-tile]');
-    seen.done = await least('[data-done]');
+    if (shots) await page.screenshot({ path: `${shots}/1-grade-slider.png` });
+    // Tapped again, the boulder is put down and nothing else: the section stays yours, and Publish is back with its reason.
+    const slot = page.locator('[data-tap^="n_"]').first();
+    const before = JSON.stringify(jobs);
+    await slot.tap();
+    await expect(page.locator('[data-bar="boulder"]')).toHaveCount(0);
+    await expect(page.locator('[data-why]')).toHaveText('You have 4 left to set, 2 boulders not claimed yet');
+    await page.waitForTimeout(600);
+    expect(JSON.stringify(jobs)).toBe(before);
+    await unscroll();
+    if (shots) await page.screenshot({ path: `${shots}/3-nothing-selected-gray-publish.png` });
     seen.publish = await least('[data-main]');
     seen.back = await least('[data-zoom-out]');
     seen.undo = await least('[data-undo]');
-    await page.getByRole('button', { name: 'Done' }).click();
+    await slot.tap();
+    await page.locator('[data-bar] [aria-label="V3"]').first().tap();
+    await expect(page.locator('[data-mode="color"]')).toBeVisible();
     await page.waitForTimeout(600);
     await unscroll();
-    if (shots) await page.screenshot({ path: `${shots}/publish-grey-with-reason.png` });
+    if (shots) await page.screenshot({ path: `${shots}/2-color-slider.png` });
+    // With a grade on it, the same tap still only puts it down.
+    await slot.tap();
+    await expect(page.locator('[data-bar="boulder"]')).toHaveCount(0);
+    expect(jobs[0]!.spots[0]).toMatchObject({ grade: 3, colorId: null });
+    expect(jobs[0]!.who[0]).toBe('me');
     console.log(JSON.stringify({ ...seen, overlappingNames: overlapping, pairTried: pair?.map((n) => n.id) }));
     for (const [k, v] of Object.entries(seen)) expect([k, v.w >= 44 && v.h >= 44]).toEqual([k, true]);
     expect(errors).toEqual([]);
