@@ -45,8 +45,8 @@ its end paid (`sets/putBack.ts`).
 climb. Any other climb that is up has its own route, `POST /gyms/:slug/climbs/:id/set`, by its climber-map id.
 
 **A swap** (`POST /gyms/:slug/swap`) trades the places of two climbs that are both up, or two boulders of sets still going up
-(an empty spot counts, so a boulder can move to one). A boulder is its id, so its grade, color, sends, comments, ratings and
-recorded setter go with it; the wall, the set, the place in the row and the point on the floor change hands. Its logged
+(an empty spot counts, so a boulder can move to one). A boulder is its id, so its grade, color, sends, comments and ratings
+go with it, and so does its recorded setter, except between two boulders of today's sets, where the credit is the section's; the wall, the set, the place in the row and the point on the floor change hands. Its logged
 sends take the new wall and set too, so territory points are on the wall the climb is on and bank once, with that set.
 Sections stay with their setters. Each side names the place it was picked up from: a press sent twice changes nothing, and
 a climb someone moved first is refused (`changed`). A climb that is up can't trade with a boulder that isn't (`not_up`): it

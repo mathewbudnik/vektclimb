@@ -441,6 +441,23 @@ describe('swapping two climbs', () => {
     expect(sends()).toMatchObject([{ w: 'w2', same: 1, g: 'V5' }]);
   });
 
+  it('two that went up today: the credit stays with each section, before and after taking it back', async () => {
+    const { id } = await strip(['c2'], 5);
+    await setAll(id, [1, 2, 3, 4]);
+    await edit(id, { op: 'claim', section: 1 }, kai);
+    const j = await job(id);
+    await edit(id, { op: 'set', id: j.spots[4]!.id, grade: 9, colorId: red }, kai);
+    await post(`/jobs/${id}/publish`);
+    const by = (i: number) => one(`select claimed_by as c from setter_climbs where id = '${j.spots[i]!.id}'`).c;
+    const [m, k] = [by(0), by(4)];
+    expect(m).not.toBe(k);
+    expect((await swap(of(j, 0), of(j, 4))).status).toBe(200);
+    expect([by(0), by(4)]).toEqual([k, m]);
+    await post(`/jobs/${id}/open`);
+    await post(`/jobs/${id}/publish`);
+    expect([by(0), by(4)]).toEqual([k, m]);
+  });
+
   it('two that went up today, and a boulder taken back then swapped onto another wall, keep their climbs and sends', async () => {
     const { id, res } = await strip(['c2', 'd1'], 2);
     expect(res.status).toBe(200);

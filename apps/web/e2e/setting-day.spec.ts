@@ -1,6 +1,6 @@
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { editJob, swapDocs, type JobEdit, type NewJob, type ResetPlan, type ResetWall, type SetClimb, type SetterJob, type Swap } from '@vekt/shared';
+import { editJob, SetClimbSchema, swapDocs, SwapSchema, type JobEdit, type NewJob, type ResetPlan, type ResetWall, type SetterJob } from '@vekt/shared';
 
 // The setting day (docs/plan/setting-day.md): tap the first and last climb coming down, strip, take a section, set a
 // boulder, publish, take back. The server here is a small stand-in that runs the same edit rules (editJob).
@@ -56,12 +56,12 @@ async function serve(page: Page, opts: { race?: boolean; crew?: ((jobs: SetterJo
       const climbs = up.filter((c) => b.down.includes(c.id)).map((c) => ({ id: c.id, wallId: c.wallId, grade: c.grade, hex: c.holdColor, pin: [0, 0] as [number, number], index: c.spatialIndex }));
       jobs.push({ ...b, who: Array.from({ length: Math.ceil(b.spots.length / 4) }, () => null), state: 'open', version: 1, at: Date.now(), upAt: null, busy: false, climbs, live: {} });
     } else if (path === '/gyms/sst/swap') {
-      const e = body as Swap;
+      const e = SwapSchema.parse(body);
       const docs = swapDocs(jobs, e);
       jobs.forEach((j, i) => (Object.assign(j, docs[i]), j.version++));
       for (const [me, to] of [[e.a, e.b], [e.b, e.a]] as const) if (!me.job) Object.assign(up.find((c) => c.id === me.id)!, { wallId: to.wallId, spatialIndex: to.order });
     } else if (/^\/gyms\/sst\/climbs\/.+\/set$/.test(path)) {
-      const e = body as SetClimb;
+      const e = SetClimbSchema.parse(body);
       const c = up.find((x) => x.id === path.split('/')[4])!;
       if (e.grade != null) Object.assign(c, { grade: `V${e.grade}`, gradeNumeric: e.grade });
       if (e.colorId) Object.assign(c, { holdColor: colors.find((k) => k.id === e.colorId)!.hex, holdColor2: colors.find((k) => k.id === e.colorId)!.hex });
@@ -480,7 +480,9 @@ test.describe('any climb', () => {
 
   test('one that is already up: a tap opens its grade, then its color; undo brings both back; bare map puts it down', async ({ page }) => {
     const climbs = mine(gym.climbs);
-    const jobs = await serve(page, { climbs });
+    // Every color on the walls is on the crew's list, as on a real one, so undo has the old one to go back to.
+    const rest = [...new Set(climbs.map((k) => k.holdColor))].filter((hex) => !COLORS.some((k) => k.hex === hex));
+    const jobs = await serve(page, { climbs, colors: [...COLORS, ...rest.map((hex, i) => ({ ...COLORS[0]!, id: `co-${i}`, name: hex, hex, sort: 2 + i }))] });
     const errors: string[] = [];
     page.on('console', (m) => m.type() === 'error' && !/404|WebSocket/.test(m.text()) && errors.push(m.text()));
     await openWall(page);
@@ -504,7 +506,11 @@ test.describe('any climb', () => {
     await page.locator(`[data-tap="${second}"]`).click();
     await expect(lit).toHaveAttribute('aria-label', climbs.find((x) => x.id === second)!.grade);
     await expect(page.getByRole('button', { name: /^Strip/ })).toHaveCount(0);
+    // One undo leaves the new grade on it, so it still isn't the start of a strip.
     await page.locator('[data-undo]').click();
+    await expect.poll(() => c.holdColor).toBe(was.holdColor);
+    await page.locator(`[data-tap="${second}"]`).click();
+    await expect(page.getByRole('button', { name: /^Strip/ })).toHaveCount(0);
     await page.locator('[data-undo]').click();
     await expect(line(page)).toHaveText(`${was.grade}, already up`);
     await expect.poll(() => c.grade).toBe(was.grade);

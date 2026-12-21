@@ -335,7 +335,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
       const j = jobs.find((x) => x.id === jid);
       if (!j) return;
       const who = heldBy(j, i);
-      if (!who) return j.state === 'up' ? calm() : claim(j, i);
+      if (!who && j.state === 'open') return claim(j, i);
       // Anyone's boulder: changing it for them leaves their section theirs.
       if (sel?.job !== jid || sel.i !== i) return (choose(j, i), offScreen(placesFor(line, j)[i]) && look(under(j, groupOf(j, i)), true));
       // The same spot again: puts it down, nothing more.
@@ -512,7 +512,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
         const [does, back] = 'grade' in patch
           ? [to(patch, { grade: `V${patch.grade}` }), to({ grade: own.grade }, { grade: picked.grade })]
           : [to(patch, { hex: hexOf.get(patch.colorId) }), to({ colorId: own.colorId }, { hex: picked.hex })];
-        act('grade' in patch ? `V${patch.grade}` : 'that color', [does], () => (change(back), setMarks({ a: id, b: null }), setEdited(false)), undefined, graded ? 'grade' : 'color');
+        act('grade' in patch ? `V${patch.grade}` : 'that color', [does], () => (change(back), setMarks({ a: id, b: null }), setEdited(edited)), undefined, graded ? 'grade' : 'color');
         setEdited(true);
       }
       return graded ? setMode('color') : undefined;
@@ -676,7 +676,8 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
                 const on = is.filter((i) => at[i]!.wallId === w);
                 const [a, z] = [on[0]!, on.at(-1)!];
                 const edge = (i: number, n: number, end: number) => (at[n]?.wallId === w ? at[i]!.u + (at[n]!.u - at[i]!.u) * 0.43 : end);
-                const p = ends.get(w) ?? { from: 0, to: 1 };
+                // A wall the job stripped nothing on: a boulder swapped over to it.
+                const p = ends.get(w) ?? { from: at[a]!.u - 0.06, to: at[z]!.u + 0.06 };
                 const f = line.faces.get(w);
                 return f ? bitsOf(f, w, Math.max(0, edge(a, a - 1, p.from)), Math.min(1, edge(z, z + 1, p.to)), hidden) : [];
               }),
@@ -769,7 +770,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     if (takenBy) link = null;
     else if (ask) link = { text: 'Cancel', on: () => setAsk(null) };
     else if (job.state === 'up') link = { text: 'Take it back', on: () => takeBack(job) };
-    else if (sel && heldBy(job, sel.i) !== me) {
+    else if (sel && heldBy(job, sel.i) && heldBy(job, sel.i) !== me) {
       hint = `${short(heldBy(job, sel.i)!)}’s ${job.kind === 'fill' ? 'boulder' : 'section'}`;
       if (data.admin && job.kind === 'strip') link = { text: 'Free it up', on: () => setAsk({ job: job.id, kind: 'give', i: sel.i }) };
     } else if (sel && job.kind === 'fill') link = { text: 'Take this one off', on: () => removeOne(job, sel.i) };

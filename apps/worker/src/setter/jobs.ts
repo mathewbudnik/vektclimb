@@ -280,16 +280,18 @@ const upClimb = (db: D1Database, gym: GymRef, s: SwapSide) =>
     )
     .bind(s.id, gym.id)
     .first<UpClimb>();
-type SetterSide = { id: string; version: number; set_id: string; wall_id: string; pin_x: number | null; pin_y: number | null; stretch: number | null; pos: number | null };
+type SetterSide = { id: string; version: number; set_id: string; wall_id: string; pin_x: number | null; pin_y: number | null; stretch: number | null; pos: number | null; setter_ids_json: string; claimed_by: string | null };
 
 /**
- * Two climbs that are up trade places. Each keeps its own row, so its grade, color, setter, tags, comments and sends go
- * with it; what changes hands is the wall, the set, the place in the row and the point on the floor. A send holds the
- * wall and set it counts for, and those go along, so its points are on the wall the climb is on and bank with that set.
+ * Two climbs that are up trade places. Each keeps its own row, so its grade, color, tags, comments and sends go with it;
+ * what changes hands is the wall, the set, the place in the row and the point on the floor. A send holds the wall and
+ * set it counts for, and those go along, so its points are on the wall the climb is on and bank with that set. Its setter
+ * goes with it, except between two of today's boulders (`sections`): there the credit is the section's, as publishing
+ * writes it.
  */
-async function tradePlaces(db: D1Database, x: UpClimb, y: UpClimb, at: number): Promise<D1PreparedStatement[]> {
+async function tradePlaces(db: D1Database, x: UpClimb, y: UpClimb, sections: boolean, at: number): Promise<D1PreparedStatement[]> {
   const mine = (id: string) =>
-    db.prepare('SELECT id, version, set_id, wall_id, pin_x, pin_y, stretch, pos FROM setter_climbs WHERE live_climb_id = ? AND deleted_at IS NULL AND stripped_at IS NULL').bind(id).first<SetterSide>();
+    db.prepare('SELECT id, version, set_id, wall_id, pin_x, pin_y, stretch, pos, setter_ids_json, claimed_by FROM setter_climbs WHERE live_climb_id = ? AND deleted_at IS NULL AND stripped_at IS NULL').bind(id).first<SetterSide>();
   const [p, q] = [await mine(x.id), await mine(y.id)];
   const still = 'SELECT count(*) FROM climbs WHERE id = ? AND set_id = ? AND spatial_index = ? AND removed_at IS NULL';
   const move = (from: UpClimb, to: UpClimb) => [
@@ -298,8 +300,8 @@ async function tradePlaces(db: D1Database, x: UpClimb, y: UpClimb, at: number): 
   ];
   const setter = (from: SetterSide, to: SetterSide) =>
     db
-      .prepare('UPDATE setter_climbs SET set_id = ?, wall_id = ?, pin_x = ?, pin_y = ?, stretch = ?, pos = ?, version = version + 1, updated_at = ? WHERE id = ?')
-      .bind(to.set_id, to.wall_id, to.pin_x, to.pin_y, to.stretch, to.pos, at, from.id);
+      .prepare('UPDATE setter_climbs SET set_id = ?, wall_id = ?, pin_x = ?, pin_y = ?, stretch = ?, pos = ?, setter_ids_json = ?, claimed_by = ?, version = version + 1, updated_at = ? WHERE id = ?')
+      .bind(to.set_id, to.wall_id, to.pin_x, to.pin_y, to.stretch, to.pos, (sections ? to : from).setter_ids_json, (sections ? to : from).claimed_by, at, from.id);
   return [
     ...guard(db, `2 - (${still}) - (${still})`, x.id, x.set_id, x.spatial_index, y.id, y.set_id, y.spatial_index),
     ...move(x, y),
@@ -353,7 +355,7 @@ jobRoutes.post('/gyms/:slug/swap', async (c) => {
       const stands = swapStands({ a: at_(x), b: at_(y) }, e);
       if (stands === 'done') return answer(c, gym, me);
       if (stands === 'moved') return fail(c, 409, 'changed');
-      moves = await tradePlaces(db, x!, y!, at);
+      moves = await tradePlaces(db, x!, y!, !!(e.a.job && e.b.job), at);
       walls = [x!.wall_id, y!.wall_id];
       swap = { a: { ...e.a, pin: [x!.pin_x, x!.pin_y] }, b: { ...e.b, pin: [y!.pin_x, y!.pin_y] } };
     }
