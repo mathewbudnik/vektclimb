@@ -17,6 +17,7 @@ import { useGymTags } from './apiTags';
 import { ClimbCard } from './ClimbCard';
 import { Btn, switchInput } from './fields';
 import { GymFloorMap } from './GymFloorMap';
+import { DayScreen } from './day/DayScreen';
 import { gradeLabel } from './grades';
 import { Corner, CornerStack, WallChip, useCornerTop } from './Corners';
 import { Notices } from './live/NoticesSheet';
@@ -318,6 +319,14 @@ function GymLinks({ slug }: { slug: string }) {
 }
 
 export function GymScreen() {
+  const { gym: slug } = useParams({ strict: false }) as { gym: string };
+  const { view } = useSearch({ strict: false }) as { view?: string };
+  const gym = useSetterGym(slug);
+  // MOCK ONLY: the Map tab is the new map.
+  if (localStorage.getItem('vekt.mock.cards') && view !== 'list' && gym.data) return <DayScreen slug={slug} date={new Date().toLocaleDateString('en-CA')} shell={{ slug, name: gym.data.name, role: gym.data.role }} />;
+  return <OldGymScreen />;
+}
+function OldGymScreen() {
   const { gym: slug } = useParams({ strict: false }) as { gym: string };
   const gym = useSetterGym(slug);
   const due = useSetterDue(slug);

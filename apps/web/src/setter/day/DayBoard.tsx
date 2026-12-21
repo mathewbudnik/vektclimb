@@ -23,8 +23,11 @@ import { doneOf, emptySpots, groupOf, gymLine, heldBy, layOut, lineOf, nextMarks
 import { applyToGym, useJobs, type Change } from './jobs';
 import { lateJobs } from './late';
 import { LensRow } from './lens/LensRow';
+import { WallSwipe } from '../zone/WallSwipe';
 import './day.css';
 
+/** MOCK ONLY: a = cards as soon as a zone opens, b = cards after a tap on a climb. */
+const MOCK = localStorage.getItem('vekt.mock.cards');
 type Pt = [number, number];
 const PINK = '#FF4FA3';
 const TAKEN = '#FF5A4F';
@@ -93,6 +96,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
   const [marks, setMarks] = useState<Marks>(none);
   /** The picked climb was changed: the next tap opens another climb, and strips nothing. */
   const [edited, setEdited] = useState(false);
+  const [card, setCard] = useState<string | null>(null);
   /** A climb held off the wall, the one it would trade places with, and whether that one can't. */
   const [lift, setLift] = useState<{ id: string; to: string | null; no: boolean } | null>(null);
   const [wall, setWall] = useState<string | null>(null);
@@ -343,6 +347,12 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     }
     const c = line.byId.get(id);
     if (!c) return;
+    if (MOCK && !marks.a && !job) {
+      calm();
+      setCard(id);
+      if (c.wallId !== wall) setWall(c.wallId);
+      return;
+    }
     const was = marks;
     calm();
     setCur(null);
@@ -410,6 +420,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     if (takenBy) return setTakenBy(null);
     if (sel || ask || adding) return calm();
     if (picked) return setMarks(none);
+    if (MOCK === 'b' && card) return setCard(null);
     if (marks.a) return;
     const at = spotAt(id ? [id] : line.walls.filter((w) => w.region === regionOf.get(wall)).map((w) => w.id), id ? 1e4 : 36);
     if (at) setAdding(at);
@@ -623,6 +634,16 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     },
   };
 
+  // MOCK: the open zone's climbs, left to right as they stand on the screen.
+  const walk = useMemo(() => {
+    if (!MOCK || !wall) return [];
+    const l = line.on(wall).filter((c) => !gone.has(c.id));
+    if (l.length < 2) return l;
+    const a = near?.angle ?? 0;
+    const sx = (c: DownClimb) => screenOf({ view: { x: 0, y: 0, k: 1 }, angle: a }, [c.pin[0], c.pin[1], 0])[0];
+    return sx(l[0]!) > sx(l.at(-1)!) ? [...l].reverse() : l;
+  }, [line, wall, gone, near?.angle]);
+  const cardAt = MOCK && !far && !job && !adding ? (walk.find((c) => c.id === card)?.id ?? (MOCK === 'a' ? walk[0]?.id : null) ?? null) : null;
   const pill = desktop ? { min: 18, max: 26 } : { min: 13, max: 24 };
   // ----- the map layer -----
   const layer = (o: MapOverlay) => {
@@ -654,7 +675,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     const empty = shown.filter((m) => !info.has(m.id));
     const faded = marks.b ? new Set([...info.keys()].filter((id) => !marked.has(id))) : null;
     const box = (m: Placed) => ({ left: m.at[0] - markWidth(m.d) / 2, top: m.at[1] - m.d / 2, width: markWidth(m.d), height: m.d, borderRadius: m.d * 0.34 });
-    const rings = new Set([marks.a, marks.b, sel && selJob ? sid(selJob, sel.i) : null]);
+    const rings = new Set([!marks.a && !sel && cardAt ? cardAt : null, marks.a, marks.b, sel && selJob ? sid(selJob, sel.i) : null]);
     // Each section's bracket: its share of the wall, up to half way to the next one, less a small gap.
     const hidden = hiddenFloor(o);
     const secs: Section[] = whole
@@ -778,8 +799,8 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     if (job.state === 'open' && !sel && !ask && !takenBy) hint = job.kind === 'fill' ? 'Tap bare wall to add more' : job.who.includes(null) ? 'Tap an open section to take it' : null;
     if (cutOff) hint = 'It went up before you finished. Take it back to keep setting.';
   } else {
-    status = 'Tap a climb to change or strip';
-    hint = 'Or bare wall, to add a boulder';
+    status = MOCK && wall ? nameOf(wall) : 'Tap a climb to change or strip';
+    hint = MOCK ? (cardAt ? `${walk.length} climbs` : `${walk.length} climbs. Tap one to see it`) : 'Or bare wall, to add a boulder';
   }
   const lateHere = whole ? late.jobs.length > 0 : !!job && !sel && late.jobs.some((j) => j.id === job.id);
   const said = offline ? 'No connection. It’s saved here and sends when you’re back.' : (note ?? (lateHere ? late.text : hint));
@@ -872,6 +893,16 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
       ),
     };
   else if (job && job.state === 'open') bar = { key: 'publish', node: publishing(job) };
+  else if (cardAt && wall) {
+    const fw = floor.walls.find((w) => w.id === wall);
+    const day = fw?.setDate ? new Date(fw.setDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : null;
+    bar = { key: 'cards', node: (
+      <div className="w-screen" data-mock-cards>
+        <style>{'[data-mock-cards] [data-swipe-card]>button{height:136px!important}'}</style>
+        <WallSwipe climbs={walk.map((c) => { const known = fw?.climbs.find((k) => k.live === c.id); const who = known?.setterIds?.[0]; return { id: c.id, grade: c.grade, hex: c.hex, hex2: null, date: day, initials: who ? short(who) : null, done: false, blank: false, name: c.grade }; })} at={cardAt} onAt={setCard} onOpen={(id) => { setEdited(false); setCard(id); setMarks(pick(line.byId.get(id)!)); }} busy={false} />
+      </div>
+    ) };
+  }
   // A question waits over whatever else is open.
   if (lift) bar = null;
   else if (clearing) {
