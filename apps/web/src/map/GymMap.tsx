@@ -633,12 +633,19 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     if (follow) live.frame({ view: v, angle: d.angle }, { to: v, from: d.view }, () => paintedRef.current);
   }, [live]);
 
-  /** One turn frame: project the walls at the camera's angle and write them into the SVG. */
+  /**
+   * One turn frame: the stages, the walls and the overlay go to the camera together. It asks for the next frame itself, and
+   * stops once the camera has: asked for by the camera's own frame instead, it ran every other one, and in between the
+   * stages had zoomed on without the walls and names (names fluttered in size).
+   */
   const turnFrame = useCallback(() => {
     const t = turnDom.current;
-    if (!t?.cam) return;
+    if (!t) return;
     t.raf = 0;
     const c = t.cam;
+    if (!c) return;
+    t.cam = null;
+    t.raf = requestAnimationFrame(turnFrame);
     t.ix ??= indexWalls(viewportRef.current!);
     const placedNow = payload.walls.map((w) => placeWall(w, { angle: c.angle }, { all: true }));
     if (t.ix) writeTurn(t.ix, placedNow, { angle: c.angle });
@@ -648,11 +655,12 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
     const d = drawn.current;
     if (sz && d) {
       const v = viewOf(c, sz);
+      moveStages(v, false);
       const byId = new Map(placedNow.map((p) => [p.wall.id, p]));
       let order: PlacedWall[] | null = null;
       live.frame({ view: v, angle: c.angle }, { to: v, from: d.view }, () => (order ??= paintOrder(placedNow.map((p) => p.wall), { angle: c.angle }).map((w) => byId.get(w.id)!)));
     }
-  }, [payload, live]);
+  }, [payload, live, moveStages]);
 
   /** Leave in-place mode: write the final frame, and hand React the DOM in the order it expects. */
   const endTurn = (final?: Camera) => {
@@ -713,7 +721,6 @@ export function GymMap({ payload, layers, flips, selectedWallId, onSelectWall, o
       const t = turnDom.current;
       if (t) {
         // Mid-turn: the SVG is rewritten in place, at most once per frame.
-        moveStages(v, false);
         t.cam = c;
         if (!t.raf) t.raf = requestAnimationFrame(turnFrame);
       } else if (d && Math.abs(c.angle - d.angle) < 1e-5) {
