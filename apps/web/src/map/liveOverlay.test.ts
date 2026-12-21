@@ -2,7 +2,7 @@ import { buildFaces } from '@vekt/geometry';
 import type { GymPayload } from '@vekt/shared';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { GLIDE_MS, GLIDE_STEP_MS, counterStage, coversScreen, facing, floorMatrix, glideAdvance, planAt3, screenOf, shiftOf, type Cam } from './liveOverlay';
+import { GLIDE_MS, GLIDE_STEP_MS, counterStage, coversScreen, facing, floorMatrix, glideAdvance, planAt3, screenOf, shiftOf, type Cam, glideFrom, markScale } from './liveOverlay';
 import { openingAngle, viewOf } from './camera';
 import { layoutRows, rowRuns } from './rowLayout';
 import { climbsByWall, type Pt } from './model';
@@ -134,5 +134,26 @@ describe('coversScreen', () => {
     expect(coversScreen([0.5, 0, 0, 0.5, 0, 0], size, 72)).toBe(false);
     // Zoomed in: always covers.
     expect(coversScreen([2, 0, 0, 2, -195, -422], size, 72)).toBe(true);
+  });
+});
+
+describe('glideFrom', () => {
+  it('starts a mark at the size the zoom left it, about its middle', () => {
+    expect(glideFrom({ left: 100, top: 100, width: 10, height: 5 }, { left: 90, top: 95, width: 40, height: 20 })).toEqual({ dx: -5, dy: -2.5, s: 0.25 });
+  });
+  it('never blows up a name that lost its date lines: it keeps its size and its top line glides', () => {
+    expect(glideFrom({ left: 100, top: 200, width: 80, height: 41 }, { left: 104, top: 215, width: 80, height: 15 })).toEqual({ dx: -4, dy: -15, s: 1 });
+  });
+  it('keeps the size of a name that was shortened, and of an element with no size', () => {
+    expect(glideFrom({ left: 0, top: 0, width: 84, height: 15 }, { left: 30, top: 0, width: 24, height: 15 }).s).toBe(1);
+    expect(glideFrom({ left: 0, top: 0, width: 0, height: 0 }, { left: 30, top: 0, width: 24, height: 15 }).s).toBe(1);
+  });
+});
+
+describe('markScale', () => {
+  const at = (k: number) => ({ k, x: 0, y: 0 });
+  it('shrinks marks with the walls on the way out and holds their size on the way in', () => {
+    expect(markScale(at(4), at(1))).toBe(0.25);
+    expect(markScale(at(4), at(9))).toBe(1);
   });
 });

@@ -91,7 +91,7 @@ export const liveAttrs = (p: Anchor, key: string, n?: Pt | null, prop?: 'transla
 /** What a frame hands the overlay's own painters (the heat): the live camera and the walls placed at its angle, in paint order. */
 export type LiveFrame = { cam: Cam; painted: () => PlacedWall[] };
 
-type Entry = { el: HTMLElement | SVGElement; p: Anchor; n: Pt | null; prop: 'transform' | 'translate'; face0: number };
+type Entry = { el: HTMLElement | SVGElement; p: Anchor; n: Pt | null; prop: 'transform' | 'translate'; face0: number; mark: boolean };
 /** `ms`: how far into the glide it is; `last`: when its last frame ran (null before the first). */
 type Glide = { dx: number; dy: number; s: number; ms: number; last: number | null };
 type Snap = Map<string, { el: Element; rect: DOMRect }>;
@@ -104,6 +104,23 @@ export const GLIDE_STEP_MS = 34;
 /** A glide's time after a frame at `now`: the first frame leaves it where it was, later ones add their gap, capped. */
 export const glideAdvance = (ms: number, last: number | null, now: number) => (last === null ? ms : ms + Math.min(GLIDE_STEP_MS, Math.max(0, now - last)));
 const ease = (t: number) => 1 - (1 - t) ** 3;
+
+/** A climb's mark, its touch area, ring and friend count (by key): these shrink with the walls as the map zooms out. */
+const MARK = /^[mhfor]:/;
+/** A mark's size as the map zooms from where it was laid out: held on the way in, and on the way out smaller with the walls, so a row never piles up. */
+export const markScale = (from: View, to: View) => Math.min(1, to.k / from.k);
+
+type Rect = Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>;
+/**
+ * Where a settle's glide starts, from the element's place before to its place now. Only a change of size that keeps its
+ * shape is a zoom. A name that lost its date lines, or was shortened, is not bigger: it keeps its size and its top line glides.
+ */
+export function glideFrom(was: Rect, now: Rect): { dx: number; dy: number; s: number } {
+  const dx = was.left + was.width / 2 - (now.left + now.width / 2);
+  const [sw, sh] = [was.width / now.width, was.height / now.height];
+  if (!(was.width > 0 && was.height > 0 && now.width > 0 && now.height > 0) || Math.abs(sw / sh - 1) > 0.1) return { dx, dy: was.top - now.top, s: 1 };
+  return { dx, dy: was.top + was.height / 2 - (now.top + now.height / 2), s: sh };
+}
 
 export class LiveOverlay {
   /** The overlay's container, inside the transformed stage. */
@@ -190,9 +207,7 @@ export class LiveOverlay {
         if (rect.width > 0 || rect.height > 0) el.animate([{ opacity: 0 }, {}], { duration: GLIDE_MS, easing: 'ease-out' });
         continue;
       }
-      const dx = was.rect.left + was.rect.width / 2 - (rect.left + rect.width / 2);
-      const dy = was.rect.top + was.rect.height / 2 - (rect.top + rect.height / 2);
-      const s = rect.height > 0 && was.rect.height > 0 ? was.rect.height / rect.height : 1;
+      const { dx, dy, s } = glideFrom(was.rect, rect);
       if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5 || Math.abs(s - 1) > 0.01) this.glides.set(el, { dx, dy, s, ms: 0, last: null });
     }
     // Gone: the element React let go of fades out where it was.
@@ -205,9 +220,9 @@ export class LiveOverlay {
       el.style[prop] = '';
       root.appendChild(el);
       const here = el.getBoundingClientRect();
-      const [dx, dy] = [rect.left - here.left, rect.top - here.top];
+      const { dx, dy, s } = glideFrom(rect, here);
       if (prop === 'translate') el.style.translate = `${dx}px ${dy}px`;
-      else el.style.transform = `translate(${dx}px, ${dy}px)`;
+      else el.style.transform = `translate(${dx}px, ${dy}px)${s !== 1 ? ` scale(${s})` : ''}`;
       el.animate([{ opacity: getComputedStyle(el).opacity }, { opacity: 0 }], { duration: GLIDE_MS, easing: 'ease-in' }).onfinish = () => el.remove();
     }
     if (this.glides.size) {
@@ -236,7 +251,7 @@ export class LiveOverlay {
       const [x, y, z] = el.getAttribute('data-live-at')!.split(' ').map(Number);
       const n = el.getAttribute('data-live-n')?.split(' ').map(Number);
       const normal: Pt | null = n ? [n[0]!, n[1]!] : null;
-      out.push({ el, p: [x!, y!, z!], n: normal, prop: el.getAttribute('data-live-prop') === 'translate' ? 'translate' : 'transform', face0: normal && this.at ? facing(this.at.angle, normal) : 1 });
+      out.push({ el, p: [x!, y!, z!], n: normal, prop: el.getAttribute('data-live-prop') === 'translate' ? 'translate' : 'transform', face0: normal && this.at ? facing(this.at.angle, normal) : 1, mark: MARK.test(el.getAttribute('data-live-key') ?? '') });
     }
     return (this.entries = out);
   }
@@ -259,6 +274,7 @@ export class LiveOverlay {
         [gx, gy, gs] = [g.dx * left, g.dy * left, 1 + (g.s - 1) * left];
         if (t >= 1) this.glides.delete(e.el);
       }
+      if (e.mark && cam && at) gs *= markScale(at.view, cam.view);
       const x = lx + gx;
       const y = ly + gy;
       if (!cam && !g) e.el.style[e.prop] = '';
