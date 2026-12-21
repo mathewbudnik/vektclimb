@@ -12,7 +12,7 @@ import { ClimbRows } from '../../map/ClimbRows';
 import type { MapOverlay } from '../../map/GymMap';
 import { holdLook } from '../../map/holdLook';
 import type { LeftClimb } from '../../map/leftClimbs';
-import { liveAttrs, screenOf, type Cam } from '../../map/liveOverlay';
+import { liveAttrs, planAt3, screenOf, type Cam } from '../../map/liveOverlay';
 import { markWidth, type Placed } from '../../map/rowLayout';
 import { resetWords } from '../board/ResetPlan';
 import { liftTarget } from '../board/useLift';
@@ -345,8 +345,24 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     if (!f || !o || !camNow.current) return;
     const inSight = (a: number) => seenOf(f, a, Math.max(0, p.u - 0.03), Math.min(1, p.u + 0.03)) >= 0.5;
     // Another zone comes into view whole, not hanging off the edge.
-    const there = Array.from({ length: 11 }, (_, i) => i / 10).filter((u) => !offScreen({ wallId: p.wallId, u }, 0, 200)).length;
-    if (inSight(camNow.current.at.angle) && !offScreen(p, 30, 230) && (p.wallId === wall || there >= 8)) return setWall(p.wallId);
+    const there = Array.from({ length: 11 }, (_, i) => i / 10).filter((u) => !offScreen({ wallId: p.wallId, u }, 12, 200)).length;
+    if (inSight(camNow.current.at.angle) && !offScreen(p, 30, 230) && (p.wallId === wall || there >= 10)) return setWall(p.wallId);
+    // It faces them already: the map only slides, at the zoom and turn they have, to the whole zone or, too long for the
+    // screen, to the climb.
+    const { at } = camNow.current;
+    const k = at.view.k;
+    const whole: Part[] = [{ wallId: p.wallId, from: 0, to: 1 }];
+    if (inSight(at.angle)) {
+      const on = (q: Pt) => screenOf(at, [q[0], q[1], 0]);
+      const ends = lineOf(f, 0, 1).map(on);
+      const mid = (i: 0 | 1) => (Math.min(...ends.map((q) => q[i])) + Math.max(...ends.map((q) => q[i]))) / 2;
+      const [x, y] = fitAt(whole, at.angle) >= k ? [mid(0), mid(1)] : on(lineOf(f, p.u, Math.min(1, p.u + 1e-3))[0]!);
+      const inset = desktop ? DESK : PHONE;
+      const [w, h] = [(o.size[0] - inset[0] - inset[2]) / 2, (o.size[1] - inset[1] - inset[3]) / 2];
+      const points = ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([i, j]): Pt => { const q = planAt3(at, [x + i * w, y + j * h], 0); return [q[0], q[1]]; });
+      setNear({ points, atLeast: k, angle: at.angle, n: ++glides.current });
+      return setWall(p.wallId);
+    }
     const bits = [1, 0.7, 0.5, 0.4].map((w): Part => { const from = Math.max(0, Math.min(1 - w, p.u - w / 2)); return { wallId: p.wallId, from, to: from + w }; });
     const fits = bits.find((b) => {
       const angle = facingAngle([b]);
