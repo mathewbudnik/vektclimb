@@ -1,6 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { editJob, type JobEdit, type NewJob, type ResetPlan, type ResetWall, type SetterJob } from '@vekt/shared';
+import { editJob, swapDocs, type JobEdit, type NewJob, type ResetPlan, type ResetWall, type SetClimb, type SetterJob, type Swap } from '@vekt/shared';
 
 // The setting day (docs/plan/setting-day.md): tap the first and last climb coming down, strip, take a section, set a
 // boulder, publish, take back. The server here is a small stand-in that runs the same edit rules (editJob).
@@ -16,15 +16,17 @@ const COLORS = [
 ];
 
 /** `race`: Kai takes the section a moment before this phone's tap lands. `crew`: run once, on the next check for news, as another phone's change. */
-async function serve(page: Page, opts: { race?: boolean; crew?: ((jobs: SetterJob[]) => void) | undefined; old?: ResetWall[]; sent?: ResetPlan[]; colors?: typeof COLORS } = {}) {
+async function serve(page: Page, opts: { race?: boolean; crew?: ((jobs: SetterJob[]) => void) | undefined; old?: ResetWall[]; sent?: ResetPlan[]; colors?: typeof COLORS; climbs?: Climb[] } = {}) {
   const colors = opts.colors ?? COLORS;
   let old = opts.old ?? [];
   const jobs: SetterJob[] = [];
+  /** The climbs that are up, as this server has them: the test's own copy, to look at. */
+  const up = opts.climbs ?? gym.climbs.map((c) => ({ ...c }));
   let rev = 0;
   const read = () => ({ rev: `r${rev}`, me: 'me', admin: false, timezone: 'America/Chicago', names: { me: 'Mathew Test', kai: 'Kai Reyes' }, jobs });
   const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
   await page.route('**/api/**', (r) => r.fulfill(json({ error: 'not_mocked' }, 404)));
-  await page.route('**/api/gyms/sst', (r) => r.fulfill(json({ ...gym, climbs: gym.climbs.filter((c) => !jobs.some((j) => j.down.includes(c.id)) && !old.some((w) => w.restore && w.wallId === c.wallId)) })));
+  await page.route('**/api/gyms/sst', (r) => r.fulfill(json({ ...gym, climbs: up.filter((c) => !jobs.some((j) => j.down.includes(c.id)) && !old.some((w) => w.restore && w.wallId === c.wallId)) })));
   await page.route('**/api/setter/**', (r) => {
     const url = new URL(r.request().url());
     const path = url.pathname.replace('/api/setter', '');
@@ -51,8 +53,18 @@ async function serve(page: Page, opts: { race?: boolean; crew?: ((jobs: SetterJo
     const body = r.request().postDataJSON() as unknown;
     if (path === '/gyms/sst/jobs') {
       const b = body as NewJob;
-      const climbs = gym.climbs.filter((c) => b.down.includes(c.id)).map((c) => ({ id: c.id, wallId: c.wallId, grade: c.grade, hex: c.holdColor, pin: [0, 0] as [number, number], index: c.spatialIndex }));
+      const climbs = up.filter((c) => b.down.includes(c.id)).map((c) => ({ id: c.id, wallId: c.wallId, grade: c.grade, hex: c.holdColor, pin: [0, 0] as [number, number], index: c.spatialIndex }));
       jobs.push({ ...b, who: Array.from({ length: Math.ceil(b.spots.length / 4) }, () => null), state: 'open', version: 1, at: Date.now(), upAt: null, busy: false, climbs, live: {} });
+    } else if (path === '/gyms/sst/swap') {
+      const e = body as Swap;
+      const docs = swapDocs(jobs, e);
+      jobs.forEach((j, i) => (Object.assign(j, docs[i]), j.version++));
+      for (const [me, to] of [[e.a, e.b], [e.b, e.a]] as const) if (!me.job) Object.assign(up.find((c) => c.id === me.id)!, { wallId: to.wallId, spatialIndex: to.order });
+    } else if (/^\/gyms\/sst\/climbs\/.+\/set$/.test(path)) {
+      const e = body as SetClimb;
+      const c = up.find((x) => x.id === path.split('/')[4])!;
+      if (e.grade != null) Object.assign(c, { grade: `V${e.grade}`, gradeNumeric: e.grade });
+      if (e.colorId) Object.assign(c, { holdColor: colors.find((k) => k.id === e.colorId)!.hex, holdColor2: colors.find((k) => k.id === e.colorId)!.hex });
     } else {
       const [, , id, act] = path.split('/');
       const j = jobs.find((x) => x.id === id)!;
@@ -81,7 +93,7 @@ async function strip(page: Page) {
   await page.goto(`/setter/sst/day/${DATE}`);
   await expect(line(page)).toHaveText('Tap the wall you’re working on');
   await page.locator(`[data-setter-label="${W}"]`).click();
-  await expect(line(page)).toHaveText('Tap the first climb coming down');
+  await expect(line(page)).toHaveText('Tap a climb to change or strip');
   await page.waitForTimeout(1600); // the camera's glide to the wall
   await tags(page).nth(1).click();
   await tags(page).nth(6).click();
@@ -164,7 +176,7 @@ test('on Hummingbird, two taps either side of its first zone mark the short way 
   };
   await page.goto(`/setter/sst/day/${DATE}`);
   await tapOn(12);
-  await expect(line(page)).toHaveText('Now tap the last one');
+  await expect(line(page)).toHaveText(/^V\d+, already up$/);
   await page.getByRole('button', { name: 'Whole gym' }).click();
   await page.waitForTimeout(1500);
   await tapOn(6);
@@ -410,5 +422,280 @@ test.describe('on a touch phone', () => {
     console.log(JSON.stringify({ ...seen, overlappingNames: overlapping, pairTried: pair?.map((n) => n.id) }));
     for (const [k, v] of Object.entries(seen)) expect([k, v.w >= 44 && v.h >= 44]).toEqual([k, true]);
     expect(errors).toEqual([]);
+  });
+});
+
+// ----- changing and swapping any climb -----
+
+/** Opens the wall and waits for the camera. */
+async function openWall(page: Page) {
+  await page.goto(`/setter/sst/day/${DATE}`);
+  await page.locator(`[data-setter-label="${W}"]`).click();
+  await expect(line(page)).toHaveText('Tap a climb to change or strip');
+  await page.waitForTimeout(1600);
+}
+const mine = (climbs: Climb[]) => climbs.map((c) => ({ ...c }));
+const shot = async (page: Page, name: string) => {
+  if (!process.env.EDIT_SHOTS) return;
+  await page.evaluate(() => document.querySelectorAll('*').forEach((e) => (e.scrollTop || e.scrollLeft) && !e.closest('[data-grade-scroll]') && e.scrollTo(0, 0)));
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: `${process.env.EDIT_SHOTS}/${name}-${test.info().project.name}.png` });
+};
+const middle = async (page: Page, id: string): Promise<[number, number]> => {
+  const b = (await page.locator(`[data-tap="${id}"]`).boundingBox())!;
+  return [b.x + b.width / 2, b.y + b.height / 2];
+};
+/** The wall's climbs from left to right on screen, clear of the words at the top. */
+const across = (page: Page, sel = `[data-tap][data-chip-wall="${W}"]`) =>
+  page.locator(sel).evaluateAll((els) => els.map((e) => ({ id: e.getAttribute('data-tap')!, b: e.getBoundingClientRect() })).filter(({ b }) => b.y > 170 && b.y < innerHeight - 180 && b.x > 60 && b.right < innerWidth - 70).sort((x, y) => x.b.x + x.b.y * 0.01 - y.b.x - y.b.y * 0.01).map((e) => e.id));
+
+/** One pointer for both: a finger through CDP where the page has touch, else the mouse. */
+async function pointer(page: Page) {
+  const touch = await page.evaluate(() => navigator.maxTouchPoints > 0);
+  const cdp: CDPSession | null = touch ? await page.context().newCDPSession(page) : null;
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', pts: [number, number][]) => cdp!.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id, radiusX: 4, radiusY: 4, force: 1 })) });
+  let at: [number, number] = [0, 0];
+  return {
+    send,
+    async down(p: [number, number]) {
+      at = p;
+      if (cdp) return void (await send('touchStart', [p]));
+      await page.mouse.move(...p);
+      await page.mouse.down();
+    },
+    async move(to: [number, number], steps = 10) {
+      const from = at;
+      for (let s = 1; s <= steps; s++) {
+        at = [from[0] + ((to[0] - from[0]) * s) / steps, from[1] + ((to[1] - from[1]) * s) / steps];
+        await (cdp ? send('touchMove', [at]) : page.mouse.move(...at));
+      }
+    },
+    up: async () => void (await (cdp ? send('touchEnd', []) : page.mouse.up())),
+  };
+}
+
+test.describe('any climb', () => {
+  // A finger on the phone, the mouse on the computer.
+  test.use({ hasTouch: async ({}, use, info) => use(info.project.name === 'mobile') }); // eslint-disable-line no-empty-pattern
+
+  test('one that is already up: a tap opens its grade, then its color; undo brings both back; bare map puts it down', async ({ page }) => {
+    const climbs = mine(gym.climbs);
+    const jobs = await serve(page, { climbs });
+    const errors: string[] = [];
+    page.on('console', (m) => m.type() === 'error' && !/404|WebSocket/.test(m.text()) && errors.push(m.text()));
+    await openWall(page);
+    const [first, second] = (await across(page)) as [string, string];
+    const c = climbs.find((x) => x.id === first)!;
+    const was = { ...c };
+    const lit = page.locator('[data-strip="grades"] [data-strip-item][data-on]');
+    await page.locator(`[data-tap="${first}"]`).click();
+    await expect(line(page)).toHaveText(`${was.grade}, already up`);
+    await expect(lit).toHaveAttribute('aria-label', was.grade);
+    await expect(page.locator('[data-ring]')).toHaveCount(1);
+    await shot(page, '1-already-up');
+    const to = was.grade === 'V6' ? 'V5' : 'V6';
+    await page.locator(`[data-bar] [aria-label="${to}"]`).first().click();
+    await expect(page.locator('[data-mode="color"]')).toBeVisible();
+    await expect(line(page)).toHaveText(`${to}, already up`);
+    await expect.poll(() => c.grade).toBe(to);
+    await page.locator('[data-bar] [aria-label="Blue"]').first().click();
+    await expect.poll(() => c.holdColor).toBe('#376bfb');
+    // It was changed: the next climb tapped is opened, not the end of a strip.
+    await page.locator(`[data-tap="${second}"]`).click();
+    await expect(lit).toHaveAttribute('aria-label', climbs.find((x) => x.id === second)!.grade);
+    await expect(page.getByRole('button', { name: /^Strip/ })).toHaveCount(0);
+    await page.locator('[data-undo]').click();
+    await page.locator('[data-undo]').click();
+    await expect(line(page)).toHaveText(`${was.grade}, already up`);
+    await expect.poll(() => c.grade).toBe(was.grade);
+    const [, y] = await middle(page, first);
+    await page.mouse.click((await middle(page, first))[0], y + 90);
+    await expect(page.locator('[data-bar="boulder"]')).toHaveCount(0);
+    await expect(line(page)).toHaveText('Tap a climb to change or strip');
+    expect(jobs).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  test('two taps still mark what is between, and the same climb twice marks just it', async ({ page }) => {
+    await serve(page);
+    await openWall(page);
+    const ids = await across(page);
+    await page.locator(`[data-tap="${ids[1]}"]`).click();
+    await expect(page.locator('[data-mode="grade"]')).toBeVisible();
+    await page.locator(`[data-tap="${ids[1]}"]`).click();
+    await expect(page.getByRole('button', { name: 'Strip 1 climb' })).toBeVisible();
+    await page.getByRole('button', { name: 'Start over' }).click();
+    await tags(page).nth(1).click();
+    await tags(page).nth(6).click();
+    await expect(page.locator('[data-mode]')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Strip 6 climbs' })).toBeVisible();
+    await shot(page, '5-two-taps');
+  });
+
+  test('Kai’s boulder opens too, and the section stays Kai’s', async ({ page }) => {
+    const opts: Parameters<typeof serve>[1] = {};
+    const jobs = await serve(page, opts);
+    await strip(page);
+    opts.crew = ([j]) => {
+      j!.who = ['kai', null];
+      j!.spots = j!.spots.map((s, i) => (i < 2 ? { ...s, grade: 3 + i, colorId: 'co-red' } : s));
+    };
+    await expect(line(page)).toHaveText('Stripped 6, 2 of 6 set', { timeout: 15_000 });
+    await page.locator('[data-tap^="n_"]').first().click();
+    await expect(page.locator('[data-note]')).toHaveText('Kai’s section');
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(page.locator('[data-strip="grades"] [data-strip-item][data-on]')).toHaveAttribute('aria-label', 'V3');
+    await expect(page.getByRole('button', { name: 'Give up this section' })).toHaveCount(0);
+    await shot(page, '2-kais-boulder');
+    await page.locator('[data-bar] [aria-label="V4"]').first().click();
+    await expect.poll(() => jobs[0]!.spots[0]!.grade).toBe(4);
+    expect(jobs[0]!.who).toEqual(['kai', null]);
+    await page.locator('[data-undo]').click();
+    await expect.poll(() => jobs[0]!.spots[0]!.grade).toBe(3);
+  });
+
+  test('hold a climb and drag it onto another: they trade places, and undo trades them back', async ({ page }) => {
+    const climbs = mine(gym.climbs);
+    await serve(page, { climbs });
+    await openWall(page);
+    const ids = await across(page);
+    const [a, b] = [ids[0]!, ids.at(-1)!];
+    const [ca, cb] = [climbs.find((c) => c.id === a)!, climbs.find((c) => c.id === b)!];
+    const [ia, ib] = [ca.spatialIndex, cb.spatialIndex];
+    const [pa, pb] = [await middle(page, a), await middle(page, b)];
+    const p = await pointer(page);
+    await p.down(pa);
+    await page.waitForTimeout(350);
+    await expect(line(page)).toHaveText('Drag onto another climb to swap');
+    await expect(page.locator('[data-lifted-tag]')).toHaveText(ca.grade);
+    // Let go over nothing: back where it was.
+    await p.move([pa[0], 150]);
+    await p.up();
+    await expect(page.locator('[data-lifted-tag]')).toHaveCount(0);
+    await expect(line(page)).toHaveText('Tap a climb to change or strip');
+    expect([ca.spatialIndex, cb.spatialIndex]).toEqual([ia, ib]);
+    await p.down(pa);
+    await page.waitForTimeout(350);
+    await p.move(await middle(page, b));
+    await expect(page.locator(`[data-ring="${b}"]`)).toBeVisible();
+    await shot(page, '3-lifted');
+    await p.up();
+    await expect.poll(() => [ca.spatialIndex, cb.spatialIndex]).toEqual([ib, ia]);
+    await page.waitForTimeout(600);
+    const now = await middle(page, a);
+    expect(Math.hypot(now[0] - pb[0], now[1] - pb[1])).toBeLessThan(6);
+    // Letting go was the swap, not a tap on the climb under it.
+    await expect(page.locator('[data-bar="boulder"]')).toHaveCount(0);
+    await shot(page, '4-swapped');
+    await page.locator('[data-undo]').click();
+    await expect.poll(() => [ca.spatialIndex, cb.spatialIndex]).toEqual([ia, ib]);
+  });
+
+  test('while a climb is held the other walls show theirs, and it trades with one of them', async ({ page }, info) => {
+    test.skip(info.project.name !== 'mobile', 'a wide screen opens this wall too close to see another');
+    const climbs = mine(gym.climbs);
+    await serve(page, { climbs });
+    await openWall(page);
+    const a = (await across(page))[1]!;
+    const p = await pointer(page);
+    await p.down(await middle(page, a));
+    await page.waitForTimeout(500);
+    const b = (await across(page, `[data-tap]:not([data-chip-wall="${W}"])`)).find((id) => climbs.find((c) => c.id === id)!.wallId !== W)!;
+    const [ca, cb] = [climbs.find((c) => c.id === a)!, climbs.find((c) => c.id === b)!];
+    const far = cb.wallId;
+    await p.move(await middle(page, b));
+    await expect(page.locator(`[data-ring="${b}"]`)).toBeVisible();
+    await p.up();
+    await expect.poll(() => [ca.wallId, cb.wallId]).toEqual([far, W]);
+    await page.waitForTimeout(1600);
+    await expect(page.locator(`[data-tap="${a}"]`)).toHaveAttribute('data-chip-wall', far);
+    await shot(page, '6-other-wall');
+    await page.locator('[data-undo]').click();
+    await expect.poll(() => [ca.wallId, cb.wallId]).toEqual([W, far]);
+  });
+
+  test('in a set still going up, a boulder drops on an empty spot of another section; an up climb won’t take it', async ({ page }) => {
+    const opts: Parameters<typeof serve>[1] = {};
+    const jobs = await serve(page, opts);
+    await strip(page);
+    opts.crew = ([j]) => {
+      j!.who = ['kai', null];
+      j!.spots = j!.spots.map((s, i) => (i === 0 ? { ...s, grade: 3, colorId: 'co-red' } : s));
+    };
+    await expect(line(page)).toHaveText('Stripped 6, 1 of 6 set', { timeout: 15_000 });
+    const id = jobs[0]!.spots[0]!.id;
+    const spots = await page.locator('[data-tap^="n_"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-tap')!));
+    const of = (i: number) => spots.find((s) => s.endsWith(`_${i}`))!;
+    const p = await pointer(page);
+    await p.down(await middle(page, of(0)));
+    await page.waitForTimeout(350);
+    await p.move(await middle(page, of(4)));
+    await page.waitForTimeout(100);
+    await p.up();
+    await expect.poll(() => jobs[0]!.spots[4]!.id).toBe(id);
+    expect(jobs[0]!.spots[4]).toMatchObject({ grade: 3, colorId: 'co-red' });
+    expect(jobs[0]!.spots[0]!.grade).toBeNull();
+    expect(jobs[0]!.who).toEqual(['kai', null]);
+    await page.waitForTimeout(600);
+    const before = JSON.stringify(jobs);
+    const old = (await tags(page).evaluateAll((els) => els.map((e) => ({ id: e.getAttribute('data-tap')!, y: e.getBoundingClientRect().y })).filter((e) => !e.id.startsWith('n_') && e.y > 60)))[0]!.id;
+    await p.down(await middle(page, of(4)));
+    await page.waitForTimeout(350);
+    await p.move(await middle(page, old));
+    await page.waitForTimeout(100);
+    await p.up();
+    await expect(page.locator('[data-note]')).toHaveText('One of those isn’t up yet, so they can’t swap.');
+    expect(JSON.stringify(jobs)).toBe(before);
+  });
+
+  test('a quick drag from a climb pans, a short press is a tap, a second finger puts a held climb back, and an edge slides the map', async ({ page }, info) => {
+    const climbs = mine(gym.climbs);
+    await serve(page, { climbs });
+    await openWall(page);
+    const ids = await across(page);
+    const id = ids[Math.floor(ids.length / 2)]!;
+    const p = await pointer(page);
+    const from = await middle(page, id);
+    await p.down(from);
+    await p.move([from[0] - 60, from[1] + 40], 6);
+    await expect(page.locator('[data-lifted-tag]')).toHaveCount(0);
+    await p.up();
+    await page.waitForTimeout(900);
+    const to = await middle(page, id);
+    expect(to[0]).toBeLessThan(from[0] - 30);
+    await expect(line(page)).toHaveText('Tap a climb to change or strip');
+    // Held a little long but never moved: still a tap.
+    await p.down(to);
+    await page.waitForTimeout(280);
+    await p.up();
+    await expect(line(page)).toHaveText(/already up$/);
+    await page.getByRole('button', { name: 'Done' }).click();
+    if (info.project.name === 'mobile') {
+      const at = await middle(page, id);
+      await p.send('touchStart', [at]);
+      await page.waitForTimeout(350);
+      await expect(page.locator('[data-lifted-tag]')).toHaveCount(1);
+      await p.send('touchStart', [at, [at[0] + 90, at[1] + 90]]);
+      await expect(page.locator('[data-lifted-tag]')).toHaveCount(0);
+      for (let s = 1; s <= 6; s++) await p.send('touchMove', [at, [at[0] + 90 + s * 5, at[1] + 90 + s * 5]]);
+      await p.send('touchEnd', []);
+      await page.waitForTimeout(900);
+      await expect(line(page)).toHaveText('Tap a climb to change or strip');
+    }
+    // At the edge of the screen the map slides, and goes on while the finger stays there.
+    const start = await middle(page, id);
+    await p.down(start);
+    await page.waitForTimeout(350);
+    await p.move([page.viewportSize()!.width - 8, start[1]]);
+    const x = async () => (await page.locator(`[data-tap="${id}"]`).boundingBox())?.x ?? -1e4;
+    const one = await x();
+    await page.waitForTimeout(700);
+    expect(await x()).toBeLessThan(one - 40);
+    // Far-off walls have their climbs to drop on.
+    expect(await page.locator('[data-tap]').evaluateAll((els) => new Set(els.map((e) => e.getAttribute('data-chip-wall'))).size)).toBeGreaterThan(1);
+    await p.move([page.viewportSize()!.width / 2, 130]);
+    await p.up();
+    await expect(page.locator('[data-lifted-tag]')).toHaveCount(0);
+    expect(climbs).toEqual(gym.climbs);
   });
 });

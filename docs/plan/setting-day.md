@@ -13,7 +13,10 @@ banked, so "Put climbs back" is exact, whoever presses it and however late.
 
 A piece of work is a **job**: one row in `setter_jobs` (migration 0081) holding a small JSON document, saved with a version.
 An edit is read, applied, and written only if the version hasn't moved, else tried again on the fresh copy. Two setters in
-different sections never refuse each other; two after the same section get one winner, and the other is told who has it.
+different sections never refuse each other; two after the same open section get one winner, and the other is told who has it.
+A section is who sets it, not a lock: anyone on the crew can change the grade or color of any boulder, and the section stays
+with whoever has it, in the reasons under Publish too (owner, 2026-12-20: "You shouldn't be blocked from changing someone
+else's climbs").
 
 | State | Means | Climber map |
 |---|---|---|
@@ -38,8 +41,18 @@ its end paid (`sets/putBack.ts`).
 **A boulder's place** is its wall, a point on the floor plan and an `order` on the scale the wall's climbs already use
 (`spatial_index`): 4.5 stands between climbs 4 and 5. Nothing already up is renumbered.
 
-**After publishing** a wrong grade or color can still be fixed: `set` and `swap` edits are allowed on an `up` job and correct
-the live climb.
+**After publishing** a wrong grade or color can still be fixed: a `set` edit is allowed on an `up` job and corrects the live
+climb. Any other climb that is up has its own route, `POST /gyms/:slug/climbs/:id/set`, by its climber-map id.
+
+**A swap** (`POST /gyms/:slug/swap`) trades the places of two climbs that are both up, or two boulders of sets still going up
+(an empty spot counts, so a boulder can move to one). A boulder is its id, so its grade, color, sends, comments, ratings and
+recorded setter go with it; the wall, the set, the place in the row and the point on the floor change hands. Its logged
+sends take the new wall and set too, so territory points are on the wall the climb is on and bank once, with that set.
+Sections stay with their setters. Each side names the place it was picked up from: a press sent twice changes nothing, and
+a climb someone moved first is refused (`changed`). A climb that is up can't trade with a boulder that isn't (`not_up`): it
+would have to leave the climbers' map until that set is published.
+
+Gyms that follow Plastic refuse all of it (`not_run_by_vekt`), as they do every other change here.
 
 Old paths are left alone: the pending-set board, the gym page's strip, Reset plan.
 
@@ -53,8 +66,15 @@ Old paths are left alone: the pending-set board, the gym page's strip, Reset pla
 ## Screen
 
 Ported from the mock-up: brackets along the wall, tags round corners, one smooth camera move, the scrolling V0 to V14 row,
-the red "has this section" bar, undo for your last ten steps. It opens on today; other dates keep the old board, and
+undo for your last ten steps. The red "has this section" bar is only for losing a race to an open section. It opens on today; other dates keep the old board, and
 `?board=1` opens the old board today until the new one has run a real day.
+
+**Tap any climb** and the slider opens on its grade, then its color. For a climb that is already up the change is live at
+once. The same tap may be the start of a strip: a second climb on that feature marks everything between, the same climb again
+marks just it. Once the climb was changed, the next tap opens another climb instead. Bare map puts it down.
+
+**Hold any climb and drag it** onto another to swap the two. While one is held every wall shows its climbs, and the edge of
+the screen slides the map. Moving before the hold pans; a second finger puts the climb back. There is no tap to swap.
 
 Publish stays gray until every boulder has a grade and a color. Tapping it then says who is left, e.g. "Not finished: Kai has
 2 left". Undo asks before it takes off others' work. Changes made

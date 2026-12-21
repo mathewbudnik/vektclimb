@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GymPayload, JobsRead, SetterJob } from '@vekt/shared';
-import { applyChange } from './jobs';
+import { applyChange, applyToGym } from './jobs';
 import { lateJobs } from './late';
 import { emptySpots, gymLine, layOut, nextMarks, orderAt, partsOf, placeAt, shortNames, stretchOf, uOf, whyNot, type LineClimb, type Marks } from './line';
 
@@ -127,6 +127,27 @@ describe('what shows before the server answers', () => {
     const off = applyChange(made, { do: 'off', job: 'j' });
     expect(off.jobs).toEqual([]);
     expect(applyChange(off, { do: 'open', job: 'j', was: made.jobs[0]! }).jobs[0]!.spots).toEqual(spots);
+  });
+
+  it('a swap shows at once: the boulders trade, the sections stay, and a climb moved since is left alone', () => {
+    const j = { ...made.jobs[0]!, who: ['me', 'kai'], spots: spots.map((s, i) => (i === 1 ? { ...s, grade: 4, colorId: 'red' } : s)) };
+    const side = (i: number) => ({ job: 'j', id: j.spots[i]!.id, wallId: j.spots[i]!.wallId, order: j.spots[i]!.order, pin: j.spots[i]!.pin });
+    const swap = { do: 'swap' as const, swap: { a: side(1), b: side(6) }, live: { a: null, b: null } };
+    const now = applyChange({ ...read, jobs: [j] }, swap);
+    expect(now.jobs[0]!.spots[6]).toEqual({ ...spots[6], id: spots[1]!.id, grade: 4, colorId: 'red' });
+    expect(now.jobs[0]!.who).toEqual(['me', 'kai']);
+    expect(applyChange(now, swap)).toBe(now);
+  });
+
+  it('two climbs that are up trade places on the map, and a new grade shows, until the gym is read again', () => {
+    const c = (id: string, wallId: string, spatialIndex: number) => ({ id, wallId, setId: `s-${wallId}`, spatialIndex, grade: 'V1', gradeNumeric: 1, holdColor: '#f00', holdColor2: '#f00' });
+    const g = { walls: [{ id: 'a', setId: 's-a' }, { id: 'b', setId: 's-b' }], climbs: [c('x', 'a', 0), c('y', 'b', 3)] } as unknown as GymPayload;
+    const side = (id: string, wallId: string, order: number) => ({ job: null, id, wallId, order, pin: [0, 0] as [number, number] });
+    const swap = { do: 'swap' as const, swap: { a: side('x', 'a', 0), b: side('y', 'b', 3) }, live: { a: 'x', b: 'y' } };
+    const now = applyToGym(g, swap);
+    expect(now.climbs).toEqual([{ ...c('x', 'b', 3) }, { ...c('y', 'a', 0) }]);
+    expect(applyToGym(now, swap)).toEqual(now); // the read had it already
+    expect(applyToGym(g, { do: 'climb', id: 'x', set: { grade: 6 }, look: { grade: 'V6' } }).climbs[0]).toMatchObject({ grade: 'V6', gradeNumeric: 6, holdColor: '#f00' });
   });
 
   it('asks about open work after 4 pm, and about yesterday’s at any hour', () => {
