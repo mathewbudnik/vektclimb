@@ -13,9 +13,10 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 /** Moving faster than this (cards a second) the grades start to smear. */
 const SMEAR_FROM = 5;
 const TELL_MS = 90;
-/** Cards a second at let-go: under this a swipe is one card; over it the belt runs on, by this much of the rest. */
-const THROW_FROM = 13;
-const THROW = 0.17;
+/** How far the belt runs on after a throw, from its speed in cards a second (owner, 2026-12-20: a finger keeps the
+ *  first, livelier movement; a mouse gets the calmer one). `per`: the travel that turns one card. */
+const FINGER = { per: 118, run: (v: number) => (Math.abs(v) < 9 ? 0 : v * 0.36) };
+const MOUSE = { run: (v: number) => Math.sign(v) * Math.max(0, Math.abs(v) - 13) * 0.17 };
 /** A trackpad sends dozens of small moves for one swipe: this much travel for the first card, and for each one after. */
 const WHEEL_FIRST = 24;
 const WHEEL_NEXT = 260;
@@ -121,6 +122,7 @@ export function Belt({ cards, loop, at, wide, onAt, onOpen }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [at]);
 
+  const feel = (e: RPE) => (e.pointerType === 'mouse' ? { ...MOUSE, per: PITCH } : FINGER);
   const down = (e: RPE) => {
     const q = s.current;
     if (q.down || (e.pointerType === 'mouse' && e.button !== 0)) return;
@@ -139,10 +141,10 @@ export function Belt({ cards, loop, at, wide, onAt, onOpen }: Props) {
     if (!g.moved) [g.moved, g.x, g.pos] = [true, e.clientX, q.pos];
     const now = performance.now();
     g.trail = [...g.trail.filter(([t]) => now - t < 90), [now, e.clientX]];
-    let p = g.pos - (e.clientX - g.x) / PITCH;
+    let p = g.pos - (e.clientX - g.x) / feel(e).per;
     if (!loop && (p < 0 || p > n - 1)) { const edge = p < 0 ? 0 : n - 1; p = edge + (p - edge) * 0.35; }
     const [t0, x0] = g.trail[0]!;
-    if (now - t0 > 12) q.vel = -(e.clientX - x0) / PITCH / ((now - t0) / 1000);
+    if (now - t0 > 12) q.vel = -(e.clientX - x0) / feel(e).per / ((now - t0) / 1000);
     q.pos = p;
     go();
   };
@@ -158,10 +160,10 @@ export function Belt({ cards, loop, at, wide, onAt, onOpen }: Props) {
     }
     const now = performance.now();
     const [t0, x0] = g.trail.find(([t]) => now - t < 90) ?? [now, e.clientX];
-    const v = now - t0 > 12 ? clamp(-(e.clientX - x0) / PITCH / ((now - t0) / 1000), -45, 45) : 0;
+    const v = now - t0 > 12 ? clamp(-(e.clientX - x0) / feel(e).per / ((now - t0) / 1000), -45, 45) : 0;
     q.vel = v;
     // A flick is one card at least; a throw runs on.
-    const reach = Math.sign(v) * Math.max(0, Math.abs(v) - THROW_FROM) * THROW;
+    const reach = feel(e).run(v);
     let k = Math.round(q.pos + reach);
     if (Math.abs(v) > 1.2 && k === Math.round(g.pos)) k += Math.sign(v);
     if (!loop) k = clamp(k, 0, n - 1);
