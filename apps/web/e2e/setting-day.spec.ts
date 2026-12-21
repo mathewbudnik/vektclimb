@@ -97,6 +97,10 @@ test('a setting day: strip, take a section, set a boulder, publish, take it back
   expect(jobs[0]!.down).toHaveLength(6);
   await page.locator('[data-tap^="n_"]').first().click();
   await expect.poll(() => jobs[0]!.who[0]).toBe('me');
+  if (process.env.DAY_SHOTS && test.info().project.name === 'desktop') {
+    await page.waitForTimeout(1600);
+    await page.screenshot({ path: `${process.env.DAY_SHOTS}/5-desktop-grades.png` });
+  }
   // One row at the foot: the grades, then the colors in their place.
   await expect(page.locator('[data-mode="grade"]')).toBeVisible();
   await expect(page.locator('[data-bar="boulder"] [data-strip]')).toHaveCount(1);
@@ -112,7 +116,8 @@ test('a setting day: strip, take a section, set a boulder, publish, take it back
   await page.locator('[data-bar] [aria-label="Red"]').first().click();
   await expect.poll(() => jobs[0]!.spots[0]!.colorId).toBe('co-red');
   await page.waitForTimeout(400);
-  await page.getByLabel('Boulder 1, V3').click();
+  // It moved on to the next boulder. The slider is all there is at the foot: no row of boulders over it.
+  await expect(page.locator('[data-bar="boulder"] button')).toHaveCount(0);
   await page.getByRole('button', { name: 'Back to the whole gym' }).click();
   await page.waitForTimeout(1500);
   await page.locator(`[data-setter-label="${W}"]`).click();
@@ -257,6 +262,8 @@ test.describe('on a touch phone', () => {
       return { n: l.length, w: Math.min(...l.map((r) => r.w)), h: Math.min(...l.map((r) => r.h)) };
     };
     const seen: Record<string, { n: number; w: number; h: number }> = {};
+    const pick = (label: string) => page.locator(`[data-bar] [aria-label="${label}"]`).tap();
+    const lit = (kind: string) => page.locator(`[data-strip="${kind}"] [data-strip-item][data-on]`);
     // A test click scrolls the map's clipped box to reach a tag near the top; a finger never does. Put it back before looking.
     const unscroll = () => page.evaluate(() => document.querySelectorAll('*').forEach((e) => (e.scrollTop || e.scrollLeft) && e.scrollTo(0, 0)));
     await page.goto(`/setter/sst/day/${DATE}`);
@@ -294,7 +301,7 @@ test.describe('on a touch phone', () => {
     await expect(page.locator('[data-mode="grade"]')).toBeVisible();
     await page.waitForTimeout(600);
     await unscroll();
-    if (shots) await page.screenshot({ path: `${shots}/1-grade-slider.png` });
+    if (shots) await page.screenshot({ path: `${shots}/1-grades.png` });
     // Tapped again, the boulder is put down and nothing else: the section stays yours, and Publish is back with its reason.
     const slot = page.locator('[data-tap^="n_"]').first();
     const before = JSON.stringify(jobs);
@@ -304,21 +311,67 @@ test.describe('on a touch phone', () => {
     await page.waitForTimeout(600);
     expect(JSON.stringify(jobs)).toBe(before);
     await unscroll();
-    if (shots) await page.screenshot({ path: `${shots}/3-nothing-selected-gray-publish.png` });
+    if (shots) await page.screenshot({ path: `${shots}/4-nothing-selected.png` });
     seen.publish = await least('[data-main]');
     seen.back = await least('[data-zoom-out]');
     seen.undo = await least('[data-undo]');
+    // Grades: big enough for a thumb, one of them cut by the edge of the screen.
     await slot.tap();
-    await page.locator('[data-bar] [aria-label="V3"]').first().tap();
+    const row = () => page.locator('[data-bar="boulder"] [data-strip]').evaluate((e) => { const b = e.getBoundingClientRect(); return { y: Math.round(b.y), h: Math.round(b.height) }; });
+    await page.waitForTimeout(600);
+    seen.gradeButtons = await least('[data-strip="grades"] [data-strip-item]');
+    const gradesAt = await row();
+    const cut = await page.locator('[data-strip="grades"] [data-lens-face]').evaluateAll((els) => els.filter((e) => { const b = e.getBoundingClientRect(); return b.left < innerWidth - 4 && b.right > innerWidth + 4; }).length);
+    expect(cut).toBe(1);
+    await pick('V3');
     await expect(page.locator('[data-mode="color"]')).toBeVisible();
     await page.waitForTimeout(600);
+    // Colors: same row, same place, all eight on screen.
+    expect(await row()).toEqual(gradesAt);
+    const dots = await sizes('[data-strip="colors"] [data-strip-item]');
+    expect(dots).toHaveLength(8);
+    expect(dots.every((d) => d.x >= 0 && d.x + d.w <= 390)).toBe(true);
+    seen.colorButtons = await least('[data-strip="colors"] [data-strip-item]');
     await unscroll();
-    if (shots) await page.screenshot({ path: `${shots}/2-color-slider.png` });
+    if (shots) await page.screenshot({ path: `${shots}/2-colors.png` });
     // With a grade on it, the same tap still only puts it down.
     await slot.tap();
     await expect(page.locator('[data-bar="boulder"]')).toHaveCount(0);
     expect(jobs[0]!.spots[0]).toMatchObject({ grade: 3, colorId: null });
     expect(jobs[0]!.who[0]).toBe('me');
+    // Its own grade again goes on to the colors; the color finishes it, and the slider moves on to the next boulder.
+    await slot.tap();
+    await expect(lit('grades')).toHaveAttribute('data-strip-item', '3');
+    await pick('V3');
+    await pick('Blue');
+    await expect.poll(() => jobs[0]!.spots[0]).toMatchObject({ grade: 3, colorId: 'co-4' });
+    await expect(page.locator('[data-mode="grade"]')).toBeVisible();
+    await expect(lit('grades')).toHaveCount(0);
+    // Back to the finished one: the grades, with its own lit. A new grade saves and leaves the color.
+    await slot.tap();
+    await expect(lit('grades')).toHaveAttribute('data-strip-item', '3');
+    await page.waitForTimeout(700);
+    await unscroll();
+    if (shots) await page.screenshot({ path: `${shots}/3-reopened-grade-lit.png` });
+    // The selected boulder stands clear of the row.
+    const [boulder, foot] = [(await slot.boundingBox())!, (await row()).y];
+    expect(boulder.y + boulder.height).toBeLessThan(foot);
+    await pick('V5');
+    await expect.poll(() => jobs[0]!.spots[0]).toMatchObject({ grade: 5, colorId: 'co-4' });
+    await expect(lit('colors')).toHaveAttribute('data-strip-item', 'co-4');
+    await page.waitForTimeout(700);
+    await unscroll();
+    if (shots) await page.screenshot({ path: `${shots}/6-reopened-color-lit.png` });
+    await slot.tap();
+    // Only the color: its own grade again saves nothing, then the new color.
+    await slot.tap();
+    let edits = 0;
+    page.on('request', (q) => q.url().endsWith('/edit') && edits++);
+    await pick('V5');
+    await expect(page.locator('[data-mode="color"]')).toBeVisible();
+    await pick('Green');
+    await expect.poll(() => jobs[0]!.spots[0]).toMatchObject({ grade: 5, colorId: 'co-3' });
+    expect(edits).toBe(1);
     console.log(JSON.stringify({ ...seen, overlappingNames: overlapping, pairTried: pair?.map((n) => n.id) }));
     for (const [k, v] of Object.entries(seen)) expect([k, v.w >= 44 && v.h >= 44]).toEqual([k, true]);
     expect(errors).toEqual([]);

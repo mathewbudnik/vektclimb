@@ -265,12 +265,13 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
     for (const i of is) if (at[i]) by.set(at[i]!.wallId, [...(by.get(at[i]!.wallId) ?? []), at[i]!.u]);
     return [...by].map(([wallId, us]) => ({ wallId, from: Math.max(0, Math.min(...us) - 0.06), to: Math.min(1, Math.max(...us) + 0.06) }));
   };
+  /** Off the screen, or under the row at the foot. */
   const offScreen = (j: SetterJob, i: number) => {
     const [o, p] = [over.current, placesFor(line, j)[i]];
     const q = p && lineOf(line.faces.get(p.wallId)!, p.u, Math.min(1, p.u + 1e-3))[0];
     if (!o || !q) return false;
     const s = screenOf({ view: o.view, angle: o.angle }, [q[0], q[1], 0]);
-    return s[0] < 10 || s[0] > o.size[0] - 10 || s[1] < 90 || s[1] > o.size[1] - 170;
+    return s[0] < 10 || s[0] > o.size[0] - 10 || s[1] < 90 || s[1] > o.size[1] - 150;
   };
   const calm = () => (clearTimeout(timer.current), setTakenBy(null), setSel(null), setAsk(null), setAdding(null));
   const openJob = (j: SetterJob, wallId = wallsFor(j)[0]!) => {
@@ -289,11 +290,12 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
   };
 
   // ----- taps -----
+  /** Always opens on the grades, its own lit: a wrong one is put right by tapping the boulder off and on. */
   const choose = (j: SetterJob, i: number) => {
     calm();
     setCur(j.id);
     setSel({ job: j.id, i });
-    setMode(j.spots[i]!.grade === null ? 'grade' : 'color');
+    setMode('grade');
   };
   const claim = (j: SetterJob, i: number) => {
     const section = Math.floor(i / PER_SECTION);
@@ -318,7 +320,7 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
         return setTakenBy({ job: jid, i });
       }
       if (!who) return j.state === 'up' ? calm() : claim(j, i);
-      if (sel?.job !== jid || sel.i !== i) return choose(j, i);
+      if (sel?.job !== jid || sel.i !== i) return (choose(j, i), offScreen(j, i) && look(under(j, groupOf(j, i)), true));
       // The same spot again: puts it down, nothing more.
       return calm();
     }
@@ -487,8 +489,10 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
     const was = spot;
     const next = { ...spot, ...patch };
     const graded = 'grade' in patch;
+    if (next.grade === was.grade && next.colorId === was.colorId) return graded ? setMode('color') : undefined; // The same one again: nothing to save.
     act(graded ? `V${patch.grade}` : 'that color', [ed(job, { op: 'set', id: was.id, ...patch })], () => change(ed(job, { op: 'set', id: was.id, grade: was.grade, colorId: was.colorId })), sel, graded ? 'grade' : 'color');
-    if (!isSpotSet(next)) return setMode(next.grade === null ? 'grade' : 'color');
+    if (graded) return setMode('color');
+    if (!isSpotSet(next)) return setMode('grade');
     if (isSpotSet(was)) return; // A change to a finished boulder: stay on it.
     const rest = job.spots.map((s, k) => (k === sel.i ? next : s));
     const g = groupOf(job, sel.i);
@@ -498,14 +502,8 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
       if (n < 0) return setSel(null);
       setSel({ job: job.id, i: n });
       setMode(rest[n]!.grade === null ? 'grade' : 'color');
-      if (!g.includes(n)) look(under(job, groupOf(job, n)), true);
+      if (!g.includes(n) || offScreen(job, n)) look(under(job, groupOf(job, n)), true);
     }, 260);
-  };
-  const swap = (j: SetterJob, x: number, y: number) => {
-    const [a, b] = [j.spots[x]!, j.spots[y]!];
-    const held = (s: JobSpot) => ({ grade: s.grade, colorId: s.colorId });
-    act('the swap', [ed(j, { op: 'swap', a: a.id, b: b.id, first: held(a) })], () => change(ed(j, { op: 'swap', a: a.id, b: b.id, first: held(b) })), { job: j.id, i: x });
-    setSel({ job: j.id, i: y });
   };
 
   const pill = desktop ? { min: 18, max: 26 } : { min: 13, max: 24 };
@@ -683,17 +681,20 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
       </div>
     ) : button;
   };
-  const face = (g: number) => <span className="text-[17px] font-semibold tabular-nums"><span className="opacity-50">V</span>{g}</span>;
-  const gradeRow = <LensRow kind="grades" scroll={!desktop} barClass="vekt-glass g6-nav" itemW={desktop ? 46 : 38} selected={spot?.grade != null ? String(spot.grade) : null} items={GRADES.map((g) => ({ key: String(g), label: `V${g}`, face: face(g) }))} onPick={(g) => put({ grade: Number(g) })} />;
+  const face = (g: number) => <span className="text-[19px] font-semibold tabular-nums"><span className="opacity-50">V</span>{g}</span>;
+  const gradeRow = <LensRow kind="grades" scroll={!desktop} barClass="vekt-glass g6-nav" height={ROW_H} itemW={desktop ? 50 : gradeW(innerWidth)} selected={spot?.grade != null ? String(spot.grade) : null} items={GRADES.map((g) => ({ key: String(g), label: `V${g}`, face: face(g) }))} onPick={(g) => put({ grade: Number(g) })} />;
+  // 50 wide on a computer: all fifteen fit beside the menu on a 1024 px screen.
   // On a phone the glass runs on past the edge of the screen, cut through a number, so it is plain there is more.
   const grades = desktop ? gradeRow : (
-    <div data-grade-scroll className="flex w-screen overflow-x-auto overscroll-x-contain px-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ paddingBlock: 20, marginBlock: -20 }}>
+    <div data-grade-scroll className="flex w-screen overflow-x-auto overscroll-x-contain px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ paddingBlock: 20, marginBlock: -20 }}>
       <div className="shrink-0">{gradeRow}</div>
-      <div aria-hidden className="w-3 shrink-0" />
+      <div aria-hidden className="w-2 shrink-0" />
     </div>
   );
-  const dot = (hex: string) => <span data-keep className="block size-[26px] rounded-full" style={{ background: holdLook(hex).background, boxShadow: `inset 0 0 0 1px ${holdLook(hex).edge}` }} />;
-  const colorRow = <LensRow kind="colors" barClass="vekt-glass g6-nav" itemW={desktop ? 48 : Math.min(44, Math.floor(362 / Math.max(1, colors.length)))} selected={spot?.colorId ?? null} items={colors.map((c) => ({ key: c.id, label: c.name, face: dot(c.hex) }))} onPick={(id) => put({ colorId: id })} />;
+  const colorW = desktop ? 52 : Math.min(44, Math.floor(352 / Math.max(1, colors.length)));
+  const dotW = Math.min(33, colorW - 10);
+  const dot = (hex: string) => <span data-keep className="block rounded-full" style={{ width: dotW, height: dotW, background: holdLook(hex).background, boxShadow: `inset 0 0 0 1px ${holdLook(hex).edge}` }} />;
+  const colorRow = <LensRow kind="colors" barClass="vekt-glass g6-nav" height={ROW_H} pad={11} itemW={colorW} selected={spot?.colorId ?? null} items={colors.map((c) => ({ key: c.id, label: c.name, face: dot(c.hex) }))} onPick={(id) => put({ colorId: id })} />;
 
   let bar: { key: string; node: ReactNode } | null = null;
   if (!data) bar = null;
@@ -726,12 +727,7 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
   } else if (sel && job && spot)
     bar = {
       key: 'boulder',
-      node: (
-        <div className="flex flex-col items-center gap-[10px]">
-          <Four job={job} is={groupOf(job, sel.i).filter((k) => heldBy(job, k) === me)} on={sel.i} hexOf={hexOf} pick={(i) => (i === sel.i ? setMode(mode === 'grade' ? 'color' : 'grade') : (choose(job, i), offScreen(job, i) && look(under(job, groupOf(job, i)), true)))} swap={(x, y) => swap(job, x, y)} />
-          <div data-mode={mode} key={mode}>{mode === 'grade' ? grades : colorRow}</div>
-        </div>
-      ),
+      node: <div data-mode={mode} key={mode}>{mode === 'grade' ? grades : colorRow}</div>,
     };
   else if (whole) bar = late.jobs[0] ? { key: 'late', node: main(`Open ${nameOf(wallsFor(late.jobs[0])[0]!)}`, () => openJob(late.jobs[0]!)) } : null;
   else if (job && job.state === 'open' && job.kind === 'strip' && !job.who.some(Boolean) && !job.spots.some(started))
@@ -864,40 +860,7 @@ export function DayBoard({ slug, floor, gym, gymAt, colors, boulder, pins, plans
 const NO_COLORS = new Map<string, SetterColor>();
 const DESK: [number, number, number, number] = [60, 130, 90, 180];
 const PHONE: [number, number, number, number] = [24, 130, 24, 220];
-
-/** The boulders in your hands, as the same tags the wall wears. Tap one to go to it, again to switch between grade and color; drag one onto another to swap them. */
-function Four({ job, is, on, hexOf, pick, swap }: { job: SetterJob; is: number[]; on: number; hexOf: Map<string, string>; pick: (i: number) => void; swap: (x: number, y: number) => void }) {
-  const [W, G] = [54, 8];
-  const moved = useRef(false);
-  return (
-    <div data-four className="flex" style={{ gap: G }}>
-      {is.map((i, n) => {
-        const s = job.spots[i]!;
-        const paint = s.colorId ? holdLook(hexOf.get(s.colorId) ?? '#888888') : null;
-        return (
-          <motion.button
-            key={s.id}
-            type="button"
-            data-tile={i}
-            aria-label={`Boulder ${n + 1}${s.grade === null ? '' : `, V${s.grade}`}`}
-            drag={s.grade !== null ? 'x' : false}
-            dragSnapToOrigin
-            dragElastic={0.1}
-            whileDrag={{ scale: 1.08, zIndex: 5 }}
-            onDragStart={() => (moved.current = true)}
-            onDragEnd={(_, e) => {
-              const to = Math.max(0, Math.min(is.length - 1, n + Math.round(e.offset.x / (W + G))));
-              if (to !== n) swap(i, is[to]!);
-              setTimeout(() => (moved.current = false), 50);
-            }}
-            onClick={() => !moved.current && pick(i)}
-            className="relative grid h-[44px] touch-none place-items-center text-[17px] font-semibold tabular-nums"
-            style={{ width: W, borderRadius: 14, background: paint?.background ?? '#1C1C20', color: paint?.color ?? INK, boxShadow: paint ? 'none' : `inset 0 0 0 1.5px ${PINK}`, outline: i === on ? `3px solid ${PINK}` : 'none', outlineOffset: 2 }}
-          >
-            {s.grade === null ? '' : `V${s.grade}`}
-          </motion.button>
-        );
-      })}
-    </div>
-  );
-}
+/** The grade and color row: one height, so nothing moves when it swaps. */
+const ROW_H = 62;
+/** A grade's width on a phone: 50 px or a little more, so the edge of the screen (8 px margin, 7 px of bar) cuts through the middle of one. */
+const gradeW = (screen: number) => Math.floor((screen - 15) / (Math.floor((screen - 15) / 50 - 0.5) + 0.5));
