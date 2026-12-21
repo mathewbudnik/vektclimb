@@ -32,7 +32,7 @@ export function DayScreen({ slug, date, shell, onDays }: { slug: string; date: s
   return (
     <SetterShell gym={shell} title="Today" bare float={{ focus: open }}>
       {ready ? (
-        <DayBoard slug={slug} floor={floor.data} gym={gym.data} gymAt={gym.dataUpdatedAt} colors={info.data.colors} boulder={boulder} pins={pins} plans={plans} old={others} lookOld={look} resetOld={send} desktop={desktop} onOpen={setOpen} onDays={onDays} />
+        <DayBoard viewOnly={!info.data.runByVekt} slug={slug} floor={floor.data} gym={gym.data} gymAt={gym.dataUpdatedAt} colors={info.data.colors} boulder={boulder} pins={pins} plans={plans} old={others} lookOld={look} resetOld={send} desktop={desktop} onOpen={setOpen} onDays={onDays} />
       ) : (
         <div className="pt-16"><Note key={String(failed)}>{failed ? 'The map didn’t load. Reload and try again.' : 'Loading…'}</Note></div>
       )}

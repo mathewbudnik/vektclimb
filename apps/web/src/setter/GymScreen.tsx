@@ -322,7 +322,7 @@ export function GymScreen() {
   const { gym: slug } = useParams({ strict: false }) as { gym: string };
   const { view } = useSearch({ strict: false }) as { view?: string };
   const gym = useSetterGym(slug);
-  // MOCK ONLY: the Map tab is the new map.
+  // The live, staging and app builds set VITE_BELT: there the Map tab is the setting map with the card belt.
   if ((localStorage.getItem('vekt.mock.cards') || location.search.includes('belt=1') || import.meta.env.VITE_BELT === '1') && view !== 'list' && gym.data) return <DayScreen slug={slug} date={new Date().toLocaleDateString('en-CA')} shell={{ slug, name: gym.data.name, role: gym.data.role }} />;
   return <OldGymScreen />;
 }

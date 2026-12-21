@@ -91,9 +91,11 @@ type Props = {
   onOpen: (open: boolean) => void;
   /** Other days: the list of set days, and planning ahead. */
   onDays?: () => void;
+  /** Plastic still runs this gym, and the server refuses changes: the map is to look at. */
+  viewOnly?: boolean;
 };
 
-export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pins, plans, old, lookOld, resetOld, desktop, onOpen, onDays }: Props) {
+export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pins, plans, old, lookOld, resetOld, desktop, onOpen, onDays, viewOnly = false }: Props) {
   const reduced = useReducedMotion() ?? false;
   /** One climb marked and no second: it is picked, to change it, and may be where a strip starts. */
   const [marks, setMarks] = useState<Marks>(none);
@@ -530,7 +532,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     if (sel || ask || adding) return calm();
     if (picked) return setMarks(none);
     if (cardAt) return info ? setInfo(false) : setCard(null);
-    if (marks.a) return;
+    if (marks.a || viewOnly) return;
     const at = spotAt(id ? [id] : line.walls.filter((w) => w.region === regionOf.get(wall)).map((w) => w.id), id ? 1e4 : 36);
     if (at) setAdding(at);
   };
@@ -905,7 +907,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     status = 'New boulder here';
     link = { text: 'Cancel', on: calm };
   } else if (whole) {
-    status = open.length ? `${open.length} ${open.length === 1 ? 'area' : 'areas'} open, ${sum(open, doneOf)} of ${sum(open, (j) => j.spots.length)} set` : upNow ? `${boulders(upNow)} up today` : 'Tap the wall you’re working on';
+    status = open.length ? `${open.length} ${open.length === 1 ? 'area' : 'areas'} open, ${sum(open, doneOf)} of ${sum(open, (j) => j.spots.length)} set` : upNow ? `${boulders(upNow)} up today` : (viewOnly ? 'Tap a wall' : 'Tap the wall you’re working on');
   } else if (job) {
     const n = doneOf(job);
     status = job.state === 'up' ? `${boulders(n)} up` : job.kind === 'fill' ? `${boulders(job.spots.length)} to add` : `Stripped ${job.down.length}, ${n} of ${job.spots.length} set`;
@@ -1032,7 +1034,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
       choose(jobs.find((j) => j.id === jid)!, i);
     };
     bar = info
-      ? { key: 'info', node: <BeltInfo id={c.live ?? c.id} grade={c.grade} hex={c.hex} zone={nameOf(c.wallId)} setAt={known?.dateSet ?? fw?.setDate ?? null} onChange={change} onClose={() => setInfo(false)} /> }
+      ? { key: 'info', node: <BeltInfo id={c.live ?? c.id} grade={c.grade} hex={c.hex} zone={nameOf(c.wallId)} setAt={known?.dateSet ?? fw?.setDate ?? null} onChange={viewOnly ? undefined : change} onClose={() => setInfo(false)} /> }
       : { key: 'belt', node: <div style={{ width: root.current?.clientWidth ?? innerWidth }}><Belt key={cardRegion} cards={belt.cards} loop={belt.loop} at={cardAt} wide={(root.current?.clientWidth ?? innerWidth) >= 700} onAt={beltAt} onOpen={(id) => { setCard(id); setInfo(true); pressFeedback('tick'); }} /></div> };
   }
   // A question waits over whatever else is open.
@@ -1102,7 +1104,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
         outline={{ ids: new Set(job ? wallsFor(job) : wall ? [wall] : []), color: PINK }}
         wallInset={desktop ? DESK : PHONE}
         cornerTop={12}
-        hold={hold}
+        hold={viewOnly ? undefined : hold}
         onReady={(api) => (pan.current = api.panBy)}
         className="h-full"
       />
@@ -1147,7 +1149,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
             <span className="rounded-full px-3 py-[7px]" style={{ background: SOLID }}>{link.text}</span>
           </button>
         )}
-        {whole && !plans && old.length > 0 && (
+        {whole && !viewOnly && !plans && old.length > 0 && (
           <button type="button" data-back data-old-plans onClick={() => void askOld()} className="vekt-press pointer-events-auto -ml-2 flex h-[44px] items-center text-[14px] font-medium" style={{ color: PINK, textShadow: 'none' }}>
             <span className="rounded-full px-3 py-[7px]" style={{ background: SOLID }}>{`${old.length} old ${old.length === 1 ? 'plan' : 'plans'} to reset`}</span>
           </button>

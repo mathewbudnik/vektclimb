@@ -13,7 +13,7 @@
     "build": "npm run build -w apps/web && npm run build -w apps/worker",
     "dev": "npm run dev -w apps/web",
     "deploy:preview": "npm run hold-model && npm run build -w apps/web && npm run deploy:preview -w apps/worker",
-    "deploy": "npm run hold-model && VITE_MAPFIRST_DEFAULT=1 npm run build -w apps/web && npm run deploy -w apps/worker",
+    "deploy": "npm run hold-model && VITE_MAPFIRST_DEFAULT=1 VITE_BELT=1 npm run build -w apps/web && npm run deploy -w apps/worker",
     "hold-model": "node tools/fetch-hold-model.mjs",
     "e2e": "playwright test",
     "db:migrate:local": "npm run db:migrate:local -w apps/worker",

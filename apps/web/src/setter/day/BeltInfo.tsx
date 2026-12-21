@@ -5,7 +5,7 @@ import { fetchClimbPage } from '../../climb/useClimbPage';
 import { colourName } from '../../climbsheet/climbFacts';
 import { holdLook } from '../../map/holdLook';
 
-type Props = { id: string; grade: string; hex: string; zone: string; setAt: number | null; onChange: () => void; onClose: () => void };
+type Props = { id: string; grade: string; hex: string; zone: string; setAt: number | null; /** Left out where climbs can't be changed. */ onChange?: () => void; onClose: () => void };
 export function BeltInfo({ id, grade, hex, zone, setAt, onChange, onClose }: Props) {
   // The press that opened it ends in a click: that one doesn't close it.
   const since = useRef(performance.now());
@@ -26,7 +26,7 @@ export function BeltInfo({ id, grade, hex, zone, setAt, onChange, onClose }: Pro
           <div className="text-[14px] font-medium text-white/75">{zone}</div>
           <div className="mt-1 text-[54px] leading-none font-semibold tracking-[-2px] tabular-nums">{grade}</div>
         </div>
-        <button type="button" onClick={() => performance.now() - since.current > 350 && onChange()} className="vekt-press pointer-events-auto h-11 rounded-full px-5 text-[15px] font-semibold" style={{ background: '#FF4FA3', color: '#121214' }}>Change</button>
+        {onChange && <button type="button" onClick={() => performance.now() - since.current > 350 && onChange()} className="vekt-press pointer-events-auto h-11 rounded-full px-5 text-[15px] font-semibold" style={{ background: '#FF4FA3', color: '#121214' }}>Change</button>}
       </div>
       <div className="pointer-events-none relative mt-4 grid grid-cols-4 gap-2">
         {facts.map(([k, v]) => (
