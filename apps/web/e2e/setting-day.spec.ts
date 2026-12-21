@@ -177,7 +177,8 @@ test('on Hummingbird, two taps either side of its first zone mark the short way 
   await page.goto(`/setter/sst/day/${DATE}`);
   await tapOn(12);
   await expect(line(page)).toHaveText(/^V\d+, already up$/);
-  await page.getByRole('button', { name: 'Whole gym' }).click();
+  // Zoomed out with the first climb still marked, as a pinch does it (Back would put the climb down).
+  await page.locator('[data-control="whole-gym"]').evaluate((b: HTMLElement) => b.click());
   await page.waitForTimeout(1500);
   await tapOn(6);
   await expect(line(page)).toHaveText(/^\d+ climbs marked$/);
@@ -675,7 +676,13 @@ test.describe('any climb', () => {
     await page.waitForTimeout(280);
     await p.up();
     await expect(line(page)).toHaveText(/already up$/);
-    await page.getByRole('button', { name: 'Done' }).click();
+    // No button for putting it down: Back is there as ever, and bare map does it.
+    await expect(page.getByRole('button', { name: 'Back to the whole gym' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Done' })).toHaveCount(0);
+    if (process.env.DAY_SHOTS) await page.screenshot({ path: `${process.env.DAY_SHOTS}/7-picked-back-${info.project.name}.png` });
+    const now = await middle(page, id);
+    await page.mouse.click(now[0], now[1] + 90);
+    await expect(line(page)).toHaveText('Tap a climb to change or strip');
     if (info.project.name === 'mobile') {
       const at = await middle(page, id);
       await p.send('touchStart', [at]);

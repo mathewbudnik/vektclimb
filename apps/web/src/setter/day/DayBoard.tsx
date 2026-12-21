@@ -738,9 +738,9 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
   const whole = (far || !wall) && !marks.a && !sel && !ask && !adding && !takenBy && !clearing;
   useEffect(() => onOpen(!whole), [whole, onOpen]);
   // Out to the whole gym, as the corner button does; the tab bar and gym chip come back. No work changes.
-  const zoomOut = () => (calm(), setCur(null), root.current?.querySelector<HTMLElement>('[data-control="whole-gym"]')?.click(), setWall(null));
+  const zoomOut = () => (calm(), picked && setMarks(none), setCur(null), root.current?.querySelector<HTMLElement>('[data-control="whole-gym"]')?.click(), setWall(null));
   // Marking a stretch and clearing old plans have their own way out (Start over, Cancel).
-  const canOut = !whole && !marks.a && !clearing;
+  const canOut = !whole && (!marks.a || !!picked) && !clearing;
   let status: string;
   let hint: string | null = null;
   let link: { text: string; on: () => void } | null = null;
@@ -749,7 +749,6 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
   else if (picked) {
     status = `${picked.grade}, already up`;
     hint = edited ? 'Tap another climb to change it' : 'To strip, tap the last one, or this one again';
-    link = { text: 'Done', on: () => setMarks(none) };
   }
   else if (clearing) {
     status = `${clearing.walls.length} old ${clearing.walls.length === 1 ? 'plan' : 'plans'}`;
