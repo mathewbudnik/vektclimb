@@ -128,6 +128,7 @@ describe('the worker writes the spot', () => {
   });
 
   it('a rope wall is left alone: a route\'s spot comes from its anchor', async () => {
+    f.db.exec(`update gyms set slug = 'katy' where id = 'sst'`); // Silver Street has no ropes; Katy does
     f.db.exec(`update setter_walls set kind = 'rope' where wall_id = 'w1'`);
     f.db.exec(`insert into setter_walls (wall_id, kind) select 'w1', 'rope' where not exists (select 1 from setter_walls where wall_id = 'w1')`);
     await claim(0, ana);

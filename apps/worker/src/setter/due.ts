@@ -10,7 +10,7 @@ import { wallOf } from './wall';
 import { placeHeld } from './claims';
 import { unreadOf } from './notices';
 import { NOT_RETIRED_SQL, WALL_NAME_SQL } from './admin';
-import { toWallRope, type WallRope, type WallRopeRow } from './ropes';
+import { gymHasRopes, toWallRope, type WallRope, type WallRopeRow } from './ropes';
 
 export const dueRoutes = new Hono<{ Bindings: Env }>();
 
@@ -73,7 +73,9 @@ export async function gymWallSettingsAndRopes(db: D1Database, gymId: string): Pr
     )
     .bind(gymId)
     .all<SettingsRow & WallRopeRow>();
-  return { settings: new Map(results.map((r) => [r.id, settingsOf(r)])), ropes: new Map(results.map((r) => [r.id, toWallRope(r)])) };
+  const slug = await db.prepare('SELECT slug FROM gyms WHERE id = ?').bind(gymId).first<string>('slug');
+  const hasRopes = slug != null && gymHasRopes(slug);
+  return { settings: new Map(results.map((r) => [r.id, settingsOf(r)])), ropes: new Map(results.map((r) => [r.id, toWallRope(r, hasRopes)])) };
 }
 
 
