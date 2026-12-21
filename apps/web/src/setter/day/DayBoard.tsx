@@ -663,8 +663,33 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
   const cardRegion = cardAt ? regionOf.get(cardOf.get(cardAt)!.wallId) : undefined;
   const belt = useMemo(() => {
     if (!cardRegion) return null;
+    // The wall from above, laid flat left to right as someone facing it sees it.
+    const walls = new Map<string, { d: string; at: (u: number) => [number, number] }>();
+    const wallOf = (id: string) => {
+      const kept = walls.get(id);
+      if (kept) return kept;
+      const f = line.faces.get(id)!;
+      const raw = lineOf(f);
+      const [a, z] = [raw[0]!, raw.at(-1)!];
+      const t = Math.atan2(z[1] - a[1], z[0] - a[0]) + (flip ? Math.PI : 0);
+      const turn = ([x, y]: Pt): Pt => [x * Math.cos(t) + y * Math.sin(t), -x * Math.sin(t) + y * Math.cos(t)];
+      const pts = raw.map((q) => turn([q[0], q[1]]));
+      const [xs, ys] = [pts.map((q) => q[0]), pts.map((q) => q[1])];
+      const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+      const k = Math.min(100 / (x1 - x0 || 1), 30 / (y1 - y0 || 1));
+      const fit = ([x, y]: Pt): [number, number] => [50 + (x - (x0 + x1) / 2) * k, 15 + (y - (y0 + y1) / 2) * k];
+      const made = { d: pts.map((q, i) => `${i ? 'L' : 'M'}${fit(q).map((v) => v.toFixed(1)).join(' ')}`).join(''), at: (u: number) => { const q = lineOf(f, Math.min(u, 0.998), 1)[0]!; return fit(turn([q[0], q[1]])); } };
+      walls.set(id, made);
+      return made;
+    };
+    const detail = (c: { id: string; live: string | null; wallId: string; u: number }) => {
+      const fw = floor.walls.find((w) => w.id === c.wallId);
+      const at = isNew(c.id) ? Date.now() : (fw?.climbs.find((k) => k.live === c.live)?.dateSet ?? fw?.setDate ?? null);
+      const w = wallOf(c.wallId);
+      return { days: at === null ? null : Math.max(0, Math.floor((Date.now() - at) / 864e5)), wall: w.d, dot: w.at(c.u) };
+    };
     const l = [...cardOf.values()].filter((c) => regionOf.get(c.wallId) === cardRegion);
-    return { loop: line.loops.has(cardRegion) && l.length > 9, cards: (flip ? [...l].reverse() : l).map((c) => ({ id: c.id, grade: c.grade, hex: c.hex, zone: nameOf(c.wallId) })) };
+    return { loop: line.loops.has(cardRegion) && l.length > 9, cards: (flip ? [...l].reverse() : l).map((c) => ({ id: c.id, grade: c.grade, hex: c.hex, zone: nameOf(c.wallId), ...detail(c) })) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [line, cardOf, flip, cardRegion]);
   /** The belt came to rest: the map turns or slides only if the climb can't be seen from here. */
@@ -945,7 +970,7 @@ export function DayBoard({ slug, floor, gym: gymRead, gymAt, colors, boulder, pi
     };
     bar = info
       ? { key: 'info', node: <BeltInfo id={c.live ?? c.id} grade={c.grade} hex={c.hex} zone={nameOf(c.wallId)} setAt={known?.dateSet ?? fw?.setDate ?? null} onChange={change} onClose={() => setInfo(false)} /> }
-      : { key: 'belt', node: <div style={{ width: root.current?.clientWidth ?? innerWidth }}><Belt key={cardRegion} cards={belt.cards} loop={belt.loop} at={cardAt} wide={desktop} onAt={beltAt} onOpen={(id) => { setCard(id); setInfo(true); pressFeedback('tick'); }} /></div> };
+      : { key: 'belt', node: <div style={{ width: root.current?.clientWidth ?? innerWidth }}><Belt key={cardRegion} cards={belt.cards} loop={belt.loop} at={cardAt} wide={(root.current?.clientWidth ?? innerWidth) >= 700} onAt={beltAt} onOpen={(id) => { setCard(id); setInfo(true); pressFeedback('tick'); }} /></div> };
   }
   // A question waits over whatever else is open.
   if (lift) bar = null;

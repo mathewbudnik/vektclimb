@@ -5,22 +5,32 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPE 
 import { haptics } from '../../design/haptics';
 import { holdLook } from '../../map/holdLook';
 
-export type BeltCard = { id: string; grade: string; hex: string; zone: string };
+export type BeltCard = { id: string; grade: string; hex: string; zone: string; /** Days since it was set. */ days: number | null; /** The zone's wall, drawn left to right in a 100 x 30 box, and where on it the climb is. */ wall: string; dot: [number, number] };
+/** MOCK: which look the cards wear: ?card=plain, wall, light, facts or both (wall and light); it is remembered. */
+const asked = typeof window === 'undefined' ? null : new URLSearchParams(location.search).get('card');
+if (asked) localStorage.setItem('vekt.mock.look', asked);
+const LOOK = typeof window === 'undefined' ? 'plain' : (localStorage.getItem('vekt.mock.look') ?? 'plain');
+const DRAWN = LOOK === 'wall' || LOOK === 'both';
 type Props = { cards: BeltCard[]; loop: boolean; at: string; wide: boolean; onAt: (id: string, settled: boolean) => void; onOpen: (id: string) => void };
 
 const mod = (k: number, n: number) => ((k % n) + n) % n;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
-const CARD_W = 116;
-const CARD_H = 132;
 /** Moving faster than this (cards a second) the grades start to smear. */
 const SMEAR_FROM = 5;
 const TELL_MS = 90;
+/** Cards a second at let-go: under this a swipe is one card; over it the belt runs on, by this much of the rest. */
+const THROW_FROM = 13;
+const THROW = 0.17;
+/** A trackpad sends dozens of small moves for one swipe: this much travel for the first card, and for each one after. */
+const WHEEL_FIRST = 24;
+const WHEEL_NEXT = 260;
 
 export function Belt({ cards, loop, at, wide, onAt, onOpen }: Props) {
   const n = cards.length;
-  const step = wide ? 11 : 21; // degrees of the drum between two cards
-  const R = 124 / Math.sin((step * Math.PI) / 180);
-  const side = Math.min(wide ? 7 : 4, loop ? Math.floor((n - 1) / 2) : 99);
+  const [CARD_W, CARD_H, PITCH] = wide ? [152, 172, 162] : [134, 154, 143];
+  const step = wide ? 13 : 21; // degrees of the drum between two cards
+  const R = PITCH / Math.sin((step * Math.PI) / 180);
+  const side = Math.min(wide ? 6 : 4, loop ? Math.floor((n - 1) / 2) : 99);
   const root = useRef<HTMLDivElement>(null);
   const els = useRef(new Map<number, HTMLElement>());
   const start = Math.max(0, cards.findIndex((c) => c.id === at));
@@ -134,10 +144,10 @@ export function Belt({ cards, loop, at, wide, onAt, onOpen }: Props) {
     if (!g.moved) [g.moved, g.x, g.pos] = [true, e.clientX, q.pos];
     const now = performance.now();
     g.trail = [...g.trail.filter(([t]) => now - t < 90), [now, e.clientX]];
-    let p = g.pos - (e.clientX - g.x) / 118;
+    let p = g.pos - (e.clientX - g.x) / PITCH;
     if (!loop && (p < 0 || p > n - 1)) { const edge = p < 0 ? 0 : n - 1; p = edge + (p - edge) * 0.35; }
     const [t0, x0] = g.trail[0]!;
-    if (now - t0 > 12) q.vel = -(e.clientX - x0) / 118 / ((now - t0) / 1000);
+    if (now - t0 > 12) q.vel = -(e.clientX - x0) / PITCH / ((now - t0) / 1000);
     q.pos = p;
     go();
   };
@@ -153,16 +163,40 @@ export function Belt({ cards, loop, at, wide, onAt, onOpen }: Props) {
     }
     const now = performance.now();
     const [t0, x0] = g.trail.find(([t]) => now - t < 90) ?? [now, e.clientX];
-    const v = now - t0 > 12 ? clamp(-(e.clientX - x0) / 118 / ((now - t0) / 1000), -45, 45) : 0;
+    const v = now - t0 > 12 ? clamp(-(e.clientX - x0) / PITCH / ((now - t0) / 1000), -45, 45) : 0;
     q.vel = v;
     // A flick is one card at least; a throw runs on.
-    const reach = Math.abs(v) < 9 ? 0 : v * 0.36; // an ordinary swipe is one card; only a throw runs on
+    const reach = Math.sign(v) * Math.max(0, Math.abs(v) - THROW_FROM) * THROW;
     let k = Math.round(q.pos + reach);
     if (Math.abs(v) > 1.2 && k === Math.round(g.pos)) k += Math.sign(v);
     if (!loop) k = clamp(k, 0, n - 1);
     const d = Math.abs(k - q.pos);
     to(k, Math.abs(v) > 3 && d > 0.6 ? clamp(Math.abs(v) / d, 3, 11) : 11);
   };
+
+  const wheel = useRef({ sum: 0, last: 0, steps: 0 });
+  const onWheel = (e: WheelEvent) => {
+    e.preventDefault();
+    const w = wheel.current;
+    const now = performance.now();
+    const d = clamp(Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY, -40, 40);
+    if (now - w.last > 140 || Math.sign(d) !== Math.sign(w.sum)) [w.sum, w.steps] = [0, 0];
+    w.last = now;
+    w.sum += d;
+    const due = Math.abs(w.sum) < WHEEL_FIRST ? 0 : 1 + Math.floor((Math.abs(w.sum) - WHEEL_FIRST) / WHEEL_NEXT);
+    if (due > w.steps) {
+      w.steps = due;
+      to(Math.round(s.current.to) + Math.sign(d));
+    }
+  };
+  const wheelRef = useRef(onWheel);
+  wheelRef.current = onWheel;
+  useEffect(() => {
+    const el = root.current!;
+    const on = (e: WheelEvent) => wheelRef.current(e);
+    el.addEventListener('wheel', on, { passive: false });
+    return () => el.removeEventListener('wheel', on);
+  }, []);
 
   const ks = Array.from({ length: side * 2 + 1 }, (_, i) => mid - side + i).filter((k) => loop || (k >= 0 && k < n));
   return (
@@ -178,7 +212,6 @@ export function Belt({ cards, loop, at, wide, onAt, onOpen }: Props) {
       onPointerMove={move}
       onPointerUp={up}
       onPointerCancel={up}
-      onWheel={(e) => { const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; if (Math.abs(d) < 4 || performance.now() - s.current.toldAt < 60) return; to(Math.round(s.current.to) + Math.sign(d)); }}
       className="relative w-full cursor-grab touch-none outline-none select-none active:cursor-grabbing"
       style={{ height: CARD_H + 22 }}
     >
@@ -193,11 +226,19 @@ export function Belt({ cards, loop, at, wide, onAt, onOpen }: Props) {
             role="option"
             aria-selected={k === mid}
             aria-label={`${c.grade}, ${c.zone}`}
-            className="belt-card absolute flex flex-col overflow-hidden px-[10px] pt-[11px]"
-            style={{ width: CARD_W, height: CARD_H, left: `calc(50% - ${CARD_W / 2}px)`, bottom: 4, borderRadius: 22 }}
+            data-look={LOOK}
+            className="belt-card absolute flex flex-col overflow-hidden px-3 pt-[13px]"
+            style={{ width: CARD_W, height: CARD_H, left: `calc(50% - ${CARD_W / 2}px)`, bottom: 4, borderRadius: 25, ['--hold' as string]: holdLook(c.hex).background }}
           >
-            <span className="truncate text-[11.5px] leading-tight font-medium tracking-[-0.1px] text-white/80">{c.zone}</span>
-            <span data-face className={`mt-auto pb-[13px] leading-none font-semibold tracking-[-1.5px] tabular-nums ${c.grade.length > 3 ? 'text-[34px]' : 'text-[46px]'}`}>{c.grade}</span>
+            <span className="truncate text-[13px] leading-tight font-medium tracking-[-0.1px] text-white/85">{c.zone}</span>
+            {LOOK === 'facts' && <span className="mt-1 text-[12.5px] leading-tight text-white/65">{c.days === null ? '' : c.days === 0 ? 'Set today' : `${c.days} ${c.days === 1 ? 'day' : 'days'} up`}</span>}
+            {DRAWN && (
+              <svg aria-hidden viewBox="-6 -6 112 42" className="mt-2 w-full overflow-visible" fill="none">
+                <path d={c.wall} stroke="rgb(255 255 255 / 0.5)" strokeWidth="3.5" strokeLinejoin="round" strokeLinecap="round" />
+                <circle cx={c.dot[0]} cy={c.dot[1]} r="6.5" fill={holdLook(c.hex).background} stroke="#f2f2f3" strokeWidth="2" />
+              </svg>
+            )}
+            <span data-face className={`mt-auto pb-[13px] leading-none font-semibold tracking-[-1.5px] tabular-nums ${c.grade.length > 3 ? 'text-[42px]' : DRAWN ? 'text-[46px]' : 'text-[56px]'}`}>{c.grade}</span>
             <span aria-hidden className="absolute inset-x-0 bottom-0 h-[8px]" style={{ background: holdLook(c.hex).background, boxShadow: `inset 0 1px 0 ${holdLook(c.hex).edge}` }} />
           </div>
         );
